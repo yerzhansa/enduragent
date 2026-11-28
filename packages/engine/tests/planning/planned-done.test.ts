@@ -89,6 +89,24 @@ const ENDURANCE_2H30: PlanWorkoutContent = {
   ],
 };
 
+const FTP_TEST: PlanWorkoutContent = {
+  version: 1,
+  zone: "ftp-test",
+  load: 70,
+  why: "set-ftp",
+  blocks: [
+    {
+      kind: "step",
+      step: { part: "warm-up", seconds: 840, target: { kind: "ramp", from: 45, to: 65 } },
+    },
+    { kind: "step", step: { part: "main", seconds: 1_200, target: { kind: "max" } } },
+    {
+      kind: "step",
+      step: { part: "cool-down", seconds: 900, target: { kind: "steady", percent: 45 } },
+    },
+  ],
+};
+
 function detail(overrides: Partial<RidePlanInput> & Pick<RidePlanInput, "laps" | "samples">) {
   return PlanCalendarRidePlanDetailSchema.parse(
     ridePlanDetail({
@@ -914,6 +932,48 @@ describe("planned against done for one ride", () => {
       power: { kind: "not-judged" },
     });
     expect(laps.chart).toEqual({ kind: "none", reason: "no-ftp" });
+  });
+
+  it("judges an FTP test's all-out step on length only, with no planned watts", () => {
+    const ride = ridden([
+      { seconds: 840, watts: 150 },
+      { seconds: 1_080, watts: 291 },
+      { seconds: 900, watts: 120 },
+    ]);
+    const result = detail({
+      content: FTP_TEST,
+      plannedS: null,
+      laps: ride.laps,
+      samples: ride.samples,
+    });
+
+    expect(steps(result).steps.map((step) => step.watts)).toEqual([
+      { kind: "ramp", from: 127, to: 183 },
+      null,
+      { kind: "steady", watts: 127 },
+    ]);
+    expect(byLaps(result).slots[1]?.done).toEqual({
+      kind: "done",
+      seconds: 1_080,
+      averagePowerW: 291,
+      averageHeartRateBpm: 150,
+      length: { kind: "short", seconds: 120 },
+      power: { kind: "not-judged" },
+    });
+  });
+
+  it("gives an FTP test no heart-rate comparison", () => {
+    const ride = ridden([840, 1_200, 900].map((seconds) => ({ seconds, watts: null })));
+    const result = detail({
+      content: FTP_TEST,
+      plannedS: null,
+      ride: { seconds: 2_940, load: 70, averagePowerW: null },
+      laps: ride.laps,
+      samples: ride.samples,
+      heartRateZoneSeconds: [300, 600, 900, 600, 540],
+    });
+
+    expect(steps(result).heartRate).toBeNull();
   });
 
   it("compares heart-rate zone time when the ride has no power", () => {

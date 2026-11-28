@@ -20,6 +20,7 @@ const TODAY = 19980114;
 const PLAN_ID = `${"0".repeat(25)}P`;
 const CONTROLLED_EFFORT = `${"0".repeat(24)}11`;
 const NO_CONTENT = `${"0".repeat(24)}12`;
+const FTP_TEST = `${"0".repeat(24)}13`;
 const RIDE = "a".repeat(64);
 const START_S = Date.parse("1998-01-14T06:40:00Z") / 1_000;
 const PROVIDER_ID = "i199801";
@@ -39,6 +40,17 @@ const AS_PLANNED: readonly Part[] = [
   { seconds: 360, watts: 231, bpm: 156 },
   { seconds: 180, watts: 124, bpm: 135 },
   { seconds: 480, watts: 112, bpm: 121 },
+];
+
+const FTP_TEST_RIDE: readonly Part[] = [
+  { seconds: 840, watts: 150, bpm: 125 },
+  { seconds: 60, watts: 280, bpm: 150 },
+  { seconds: 120, watts: 126, bpm: 135 },
+  { seconds: 60, watts: 282, bpm: 155 },
+  { seconds: 120, watts: 124, bpm: 138 },
+  { seconds: 300, watts: 125, bpm: 130 },
+  { seconds: 1_080, watts: 291, bpm: 172 },
+  { seconds: 900, watts: 112, bpm: 128 },
 ];
 
 function workout(id: string, dateKey: number, durationS: number, structureJson: string) {
@@ -110,6 +122,12 @@ async function harness() {
         canonicalJson({ content: workoutContent("hard", 45) }),
       ),
       workout(NO_CONTENT, TODAY - 1, 3_600, "{}"),
+      workout(
+        FTP_TEST,
+        TODAY - 2,
+        3_600,
+        canonicalJson({ content: workoutContent("ftp-test", 60) }),
+      ),
     ],
   );
   await store.run(
@@ -591,5 +609,98 @@ describe("plan.calendar ride-plan-detail", () => {
       averagePowerW: null,
       averageHeartRateBpm: 151,
     });
+  });
+
+  it("judges the FTP test's all-out step on length only", async () => {
+    const test = await harness();
+    await test.ride(FTP_TEST_RIDE, { icu_ftp: 250 });
+    await test.laps(FTP_TEST_RIDE.map((part) => part.seconds));
+    await test.fileStreams(FTP_TEST_RIDE);
+    await test.match(FTP_TEST, "confirmed");
+
+    const read = await test.stepsOf();
+
+    expect(read.whole).toMatchObject({
+      plannedS: 3_600,
+      plannedLoad: workoutContent("ftp-test", 60)?.load,
+      doneS: 3_480,
+      length: { kind: "as-planned" },
+    });
+    expect(read.steps.map((step) => [step.part, step.startS, step.seconds, step.watts])).toEqual([
+      ["warm-up", 0, 840, { kind: "ramp", from: 113, to: 163 }],
+      ["interval", 840, 60, { kind: "steady", watts: 275 }],
+      ["recovery", 900, 120, { kind: "steady", watts: 125 }],
+      ["interval", 1_020, 60, { kind: "steady", watts: 275 }],
+      ["recovery", 1_080, 120, { kind: "steady", watts: 125 }],
+      ["recovery", 1_200, 300, { kind: "steady", watts: 125 }],
+      ["main", 1_500, 1_200, null],
+      ["cool-down", 2_700, 900, { kind: "steady", watts: 113 }],
+    ]);
+    if (read.alignedBy.kind !== "laps") throw new Error("Expected laps");
+    expect(
+      read.alignedBy.slots.map(({ done }) =>
+        done.kind === "done" ? [done.length.kind, done.power.kind] : null,
+      ),
+    ).toEqual([
+      ["as-planned", "not-judged"],
+      ["as-planned", "in-band"],
+      ["as-planned", "not-judged"],
+      ["as-planned", "in-band"],
+      ["as-planned", "not-judged"],
+      ["as-planned", "not-judged"],
+      ["short", "not-judged"],
+      ["as-planned", "not-judged"],
+    ]);
+    expect(read.alignedBy.slots[6]?.done).toEqual({
+      kind: "done",
+      seconds: 1_080,
+      averagePowerW: 291,
+      averageHeartRateBpm: 172,
+      length: { kind: "short", seconds: 120 },
+      power: { kind: "not-judged" },
+    });
+    expect(read.alignedBy.rows).toEqual([
+      { kind: "step", slot: 0 },
+      {
+        kind: "repeat",
+        role: "work",
+        reps: [
+          { rep: 1, slot: 1 },
+          { rep: 2, slot: 3 },
+        ],
+        averagePowerW: 281,
+      },
+      {
+        kind: "repeat",
+        role: "rest",
+        reps: [
+          { rep: 1, slot: 2 },
+          { rep: 2, slot: 4 },
+        ],
+        averagePowerW: 125,
+      },
+      { kind: "step", slot: 5 },
+      { kind: "step", slot: 6 },
+      { kind: "step", slot: 7 },
+    ]);
+    expect(read.alignedBy.chart.kind).toBe("power");
+  });
+
+  it("gives an FTP test ride with no power no heart-rate comparison", async () => {
+    const test = await harness();
+    const unpowered = FTP_TEST_RIDE.map((part) => ({ ...part, watts: null }));
+    await test.ride(
+      unpowered,
+      { icu_ftp: 250, icu_hr_zone_times: [600, 700, 900, 400, 100] },
+      null,
+    );
+    await test.laps(unpowered.map((part) => part.seconds));
+    await test.fileStreams(unpowered);
+    await test.match(FTP_TEST, "confirmed");
+
+    const read = await test.stepsOf();
+
+    expect(read.heartRate).toBeNull();
+    expect(read.alignedBy.chart).toEqual({ kind: "none", reason: "no-power" });
   });
 });
