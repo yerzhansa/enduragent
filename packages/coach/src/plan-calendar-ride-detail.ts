@@ -83,12 +83,20 @@ async function fileSamples(
 
 async function intervalsSamples(
   store: SqlStore,
+  activityId: string,
   providerActivityId: string | null,
 ): Promise<RideSample[] | null> {
-  if (providerActivityId === null) return null;
-  const streams = (await readIcuStreams(store, new Set([providerActivityId]))).get(
-    providerActivityId,
+  const records = await store.all(
+    `SELECT DISTINCT external_id FROM source_record
+WHERE session_key=? AND source='intervals-icu' ORDER BY external_id`,
+    [activityId],
   );
+  const ids = [
+    ...(providerActivityId === null ? [] : [providerActivityId]),
+    ...records.flatMap((row) => (typeof row.external_id === "string" ? [row.external_id] : [])),
+  ];
+  const found = await readIcuStreams(store, new Set(ids));
+  const streams = ids.map((id) => found.get(id)).find((entry) => entry !== undefined);
   return streams === undefined
     ? null
     : samplesFrom(streams.time, streams.watts ?? [], streams.heartrate ?? []);
@@ -132,7 +140,7 @@ export function readRidePlanDetail(
         laps: await lapsOf(deps.store, activityId, rideStartS),
         samples:
           (await fileSamples(deps.store, activityId, rideStartS)) ??
-          (await intervalsSamples(deps.store, confirmed.record.providerActivityId)),
+          (await intervalsSamples(deps.store, activityId, confirmed.record.providerActivityId)),
         heartRateZoneSeconds: await heartRateZoneSeconds(deps.store, activityId),
       }),
     };

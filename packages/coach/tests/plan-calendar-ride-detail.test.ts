@@ -240,6 +240,16 @@ async function harness() {
       hlcPhysicalMs: 1,
       hlcCounter: 0,
     });
+  const rematch = async (planWorkoutId: string) =>
+    PlanCalendarRpcResultSchema.parse(
+      await operations["plan.calendar"]({
+        action: "decide-ride",
+        planId: PLAN_ID,
+        activityId: RIDE,
+        expected: { kind: "none" },
+        decision: { kind: "rematch", planWorkoutId },
+      }),
+    );
   const detail = async () => {
     const read = PlanCalendarRpcResultSchema.parse(
       await operations["plan.calendar"]({ action: "ride-plan-detail", activityId: RIDE }),
@@ -260,6 +270,8 @@ async function harness() {
     fileStreams,
     intervalsStreams,
     match,
+    matches,
+    rematch,
     detail,
     stepsOf,
     changed,
@@ -449,6 +461,23 @@ describe("plan.calendar ride-plan-detail", () => {
 
     const read = await test.stepsOf();
 
+    if (read.alignedBy.chart.kind !== "power") throw new Error("Expected a chart");
+    expect(read.alignedBy.chart.segments[1]?.points[0]).toEqual([0, 228]);
+  });
+
+  it("finds intervals.icu's streams under the session's other record after the athlete confirms", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.intervalsRecord("i1998", 1);
+    await test.intervalsStreams(AS_PLANNED);
+
+    expect(await test.rematch(CONTROLLED_EFFORT)).toMatchObject({ status: "ride" });
+    const stored = await test.matches.readForPlan(PLAN_ID);
+    const read = await test.stepsOf();
+
+    expect(stored.map((match) => [match.decision, match.providerActivityId])).toEqual([
+      ["confirmed", "i1998"],
+    ]);
     if (read.alignedBy.chart.kind !== "power") throw new Error("Expected a chart");
     expect(read.alignedBy.chart.segments[1]?.points[0]).toEqual([0, 228]);
   });
