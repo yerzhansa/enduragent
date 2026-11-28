@@ -1,0 +1,143 @@
+import { PLAN_WORKOUT_NOTE_MAX, type PlanCalendarRpcResult } from "@enduragent/coach-contract";
+
+export type WorkoutNoteStatus = "idle" | "saving" | "saved" | "failed";
+
+export type WorkoutNoteState =
+  | { readonly kind: "none" }
+  | {
+      readonly kind: "editing";
+      readonly planId: string;
+      readonly workoutId: string;
+      readonly text: string;
+      readonly status: WorkoutNoteStatus;
+    };
+
+export const WORKOUT_NOTE_NONE: WorkoutNoteState = Object.freeze({ kind: "none" });
+
+export const WORKOUT_NOTE_SAVE_DELAY_MS = 1_000;
+
+export interface WorkoutNoteController {
+  type(planId: string, workoutId: string, text: string): void;
+  blur(): void;
+  retry(): void;
+  sheetOpen(workoutId: string | null): void;
+}
+
+interface Session {
+  readonly planId: string;
+  readonly workoutId: string;
+  text: string;
+  status: WorkoutNoteStatus;
+  dirty: boolean;
+  saving: boolean;
+  cancel: (() => void) | null;
+}
+
+export function createWorkoutNoteController(deps: {
+  save(request: {
+    readonly planId: string;
+    readonly planWorkoutId: string;
+    readonly note: string;
+  }): Promise<PlanCalendarRpcResult>;
+  refresh(): void;
+  later(run: () => void): () => void;
+  publish(state: WorkoutNoteState): void;
+}): WorkoutNoteController {
+  let current: Session | null = null;
+  const publish = (): void => {
+    deps.publish(
+      current === null
+        ? WORKOUT_NOTE_NONE
+        : {
+            kind: "editing",
+            planId: current.planId,
+            workoutId: current.workoutId,
+            text: current.text,
+            status: current.status,
+          },
+    );
+  };
+  const show = (session: Session, status: WorkoutNoteStatus): void => {
+    session.status = status;
+    if (session === current) publish();
+  };
+  const settle = (session: Session, sent: string, result: PlanCalendarRpcResult | null): void => {
+    session.saving = false;
+    if (result?.status === "refused") {
+      session.dirty = false;
+      if (session === current) {
+        current = null;
+        publish();
+      }
+      deps.refresh();
+      return;
+    }
+    const saved = result?.status === "workout-note";
+    if (saved) deps.refresh();
+    if (session.text !== sent) {
+      if (session.cancel === null) void save(session);
+      return;
+    }
+    session.dirty = !saved;
+    show(session, saved ? "saved" : "failed");
+  };
+  const save = async (session: Session): Promise<void> => {
+    session.cancel?.();
+    session.cancel = null;
+    if (!session.dirty || session.saving) return;
+    const sent = session.text;
+    session.saving = true;
+    show(session, "saving");
+    let result: PlanCalendarRpcResult | null = null;
+    try {
+      result = await deps.save({
+        planId: session.planId,
+        planWorkoutId: session.workoutId,
+        note: sent,
+      });
+    } catch {
+      result = null;
+    }
+    settle(session, sent, result);
+  };
+  const leave = (): void => {
+    const session = current;
+    if (session === null) return;
+    current = null;
+    publish();
+    void save(session);
+  };
+  return {
+    type(planId, workoutId, text) {
+      if (current !== null && current.workoutId !== workoutId) leave();
+      const session: Session = current ?? {
+        planId,
+        workoutId,
+        text: "",
+        status: "idle",
+        dirty: false,
+        saving: false,
+        cancel: null,
+      };
+      current = session;
+      session.text = text.slice(0, PLAN_WORKOUT_NOTE_MAX);
+      session.dirty = true;
+      if (session.status !== "failed") session.status = "idle";
+      session.cancel?.();
+      session.cancel = deps.later(() => {
+        session.cancel = null;
+        void save(session);
+      });
+      publish();
+    },
+    blur() {
+      if (current !== null) void save(current);
+    },
+    retry() {
+      if (current !== null) void save(current);
+    },
+    sheetOpen(workoutId) {
+      if (current !== null && current.workoutId !== workoutId) leave();
+    },
+  };
+}
