@@ -162,6 +162,40 @@ function pausedRide(
   return { laps, samples };
 }
 
+interface Recording {
+  readonly written: (offsetS: number, lap: number) => boolean;
+  readonly powered?: (offsetS: number, lap: number) => boolean;
+}
+
+function recordedRide(
+  parts: readonly Ridden[],
+  { written, powered = () => true }: Recording,
+): { laps: RideLap[]; samples: RideSample[] } {
+  const laps: RideLap[] = [];
+  const samples: RideSample[] = [];
+  let startS = 0;
+  for (const [lap, part] of parts.entries()) {
+    for (let offset = 0; offset < part.seconds; offset += 1) {
+      if (!written(offset, lap)) continue;
+      const power = powered(offset, lap) ? part.watts : null;
+      samples.push({ offsetS: startS + offset, power, heartRate: 150 });
+    }
+    laps.push({ startS, elapsedS: part.seconds, timerS: part.seconds });
+    startS += part.seconds;
+  }
+  return { laps, samples };
+}
+
+const SMART_GAPS = [1, 3, 8, 2, 5, 7, 4, 6];
+const SMART_OFFSETS = new Set(
+  Array.from({ length: 400 }, (_, count) =>
+    Array.from({ length: count }, (__, index) => SMART_GAPS[index % SMART_GAPS.length] ?? 1).reduce(
+      (total, gap) => total + gap,
+      0,
+    ),
+  ),
+);
+
 function microIntervals(blocks: readonly number[]): PlanWorkoutContent {
   return {
     version: 1,
@@ -704,6 +738,38 @@ describe("planned against done for one ride", () => {
       expect(Math.max(...points.map(([offset]) => offset))).toBeGreaterThan(340);
       expect(points.every(([, watts]) => watts === 268)).toBe(true);
     }
+  });
+
+  it("ends each lap's line within one recording gap of its timer length at any rate", () => {
+    const rep2Gap = (offset: number, lap: number) => lap !== 3 || offset < 200 || offset >= 260;
+    const recordings: Readonly<Record<string, Recording>> = {
+      "every 2 s": { written: (offset) => offset % 2 === 0 },
+      "every 1 to 8 s": { written: (offset) => SMART_OFFSETS.has(offset) },
+      "60 s with no records while the timer runs": { written: rep2Gap },
+      "60 s with no power": { written: () => true, powered: rep2Gap },
+    };
+    const lineEnds = Object.entries(recordings).map(([name, recording]) => {
+      const ride = recordedRide(BOARD_PARTS, recording);
+      const alignment = byLaps(detail({ laps: ride.laps, samples: ride.samples }));
+      const chart = alignment.chart;
+      if (chart.kind !== "power") throw new Error("Expected a chart");
+      const bucketS = chart.segments[0]?.points[1]?.[0] ?? 0;
+      const shortS = chart.segments.map((segment, index) => {
+        const done = alignment.slots[index]?.done;
+        const plannedS = alignment.slots[index]?.plannedS ?? 0;
+        const endS = done?.kind === "done" ? Math.min(done.seconds, plannedS) : 0;
+        const powered = segment.points.filter(([, watts]) => watts !== null);
+        const lastS = Math.max(...powered.map(([offset]) => offset));
+        return endS - Math.min(endS, lastS + bucketS);
+      });
+      return [
+        name,
+        Math.max(...shortS) <= Math.max(...SMART_GAPS),
+        chart.segments[1]?.points.every(([, watts]) => watts === 274),
+      ];
+    });
+
+    expect(lineEnds).toEqual(Object.keys(recordings).map((name) => [name, true, true]));
   });
 
   it("keeps one point per step up to 300 steps and draws no chart past that", () => {

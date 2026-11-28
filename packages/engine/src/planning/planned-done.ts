@@ -468,18 +468,32 @@ function timeWindows(
   });
 }
 
+interface SampleGap {
+  readonly sample: RideSample | null;
+  seconds: number;
+}
+
 function movingSamples(samples: readonly RideSample[], lap: RideLap): RideSample[] {
-  const inLap = samplesIn(samples, lap.startS, lap.startS + lap.elapsedS);
-  const moving: RideSample[] = [];
-  let movingS = 0;
-  for (const [index, sample] of inLap.entries()) {
-    const previous = inLap[index - 1];
-    if (previous !== undefined) {
-      movingS += Math.min(sample.offsetS - previous.offsetS, SAMPLE_SECONDS);
-    }
-    moving.push({ ...sample, offsetS: movingS });
+  const endS = lap.startS + lap.elapsedS;
+  const inLap = samplesIn(samples, lap.startS, endS);
+  const gaps: SampleGap[] = [
+    ...inLap.map((sample, index) => ({
+      sample,
+      seconds: sample.offsetS - (inLap[index - 1]?.offsetS ?? lap.startS),
+    })),
+    { sample: null, seconds: endS - (inLap.at(-1)?.offsetS ?? lap.startS) },
+  ];
+  let pauseS = Math.max(0, lap.elapsedS - lap.timerS);
+  for (const gap of [...gaps].sort((left, right) => right.seconds - left.seconds)) {
+    const taken = Math.min(pauseS, gap.seconds);
+    gap.seconds -= taken;
+    pauseS -= taken;
   }
-  return moving;
+  let movingS = 0;
+  return gaps.flatMap(({ sample, seconds }) => {
+    movingS += seconds;
+    return sample === null ? [] : [{ ...sample, offsetS: movingS }];
+  });
 }
 
 function lapWindows(ridden: readonly LapWindow[], samples: readonly RideSample[]): ChartWindow[] {
