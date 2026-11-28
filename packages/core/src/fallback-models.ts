@@ -10,8 +10,10 @@ export function resolveFallbackModels(
   if (provider !== "openrouter") {
     throw new TypeError("llm.fallbackModels must be absent unless the provider is openrouter.");
   }
-  if (!Array.isArray(value) || !value.every((model) => typeof model === "string" && model !== "")) {
+  const list: readonly unknown[] = Array.isArray(value) ? value : [undefined];
+  const ids = list.filter((model): model is string => typeof model === "string" && model !== "");
+  if (!Array.isArray(value) || ids.length !== list.length) {
     throw new TypeError("llm.fallbackModels must be a list of non-empty model ids.");
   }
-  return value.length === 0 ? undefined : value.map((model: string) => normalize(model));
+  return ids.length === 0 ? undefined : ids.map((model) => normalize(model));
 }

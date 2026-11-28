@@ -31,11 +31,17 @@ export function openRouterFallbackModels(
     : undefined;
 }
 
-export function answeringModel(
+export function fallbackAnswer(
   steps: readonly { readonly response?: { readonly modelId?: unknown } }[],
+  primary: string,
+  fallbacks: readonly string[],
 ): string | undefined {
-  const modelId = steps.at(-1)?.response?.modelId;
-  return typeof modelId === "string" && modelId !== "" ? modelId : undefined;
+  return steps
+    .map((step) => step.response?.modelId)
+    .filter(
+      (id): id is string => typeof id === "string" && id !== primary && fallbacks.includes(id),
+    )
+    .at(-1);
 }
 
 export function buildAiSdkModel(

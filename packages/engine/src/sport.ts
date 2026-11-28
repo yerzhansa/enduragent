@@ -141,7 +141,7 @@ export interface GenerateResult {
   usage: LanguageModelUsage;
   totalUsage?: LanguageModelUsage;
   steps?: number;
-  answeringModel?: string;
+  answeredByFallback?: string;
   providerReportedCostUsd?: number;
   catalogRevision?: number;
   cacheReadSavingsUsd?: number;

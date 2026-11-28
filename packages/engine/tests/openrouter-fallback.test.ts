@@ -112,7 +112,8 @@ function streamBody(model: string): string {
       ...base,
       choices: [{ index: 0, delta: { content: " today." }, finish_reason: null }],
     }),
-    chunk({ ...base, choices: [{ index: 0, delta: {}, finish_reason: "stop" }], usage }),
+    chunk({ ...base, choices: [{ index: 0, delta: {}, finish_reason: "stop" }] }),
+    chunk({ ...base, choices: [], usage }),
     "data: [DONE]\n\n",
   ].join("");
 }
@@ -192,6 +193,19 @@ describe("OpenRouter fallback models", () => {
       const { sent, lines } = await generate([SECOND], PRIMARY, mode);
 
       expect(sent[0]?.body).toMatchObject({ model: PRIMARY, models: [SECOND] });
+      expect(lines[0]).toMatchObject({
+        model: PRIMARY,
+        providerReportedCostUsd: REPORTED_COST_USD,
+      });
+      expect(lines[0]?.cost?.total).toBeGreaterThan(0);
+    },
+  );
+
+  it.each(["generate", "stream"] as const)(
+    "keeps the configured model when the first choice answers under another id (%s)",
+    async (mode) => {
+      const { lines } = await generate([SECOND], `${PRIMARY}-2026-11`, mode);
+
       expect(lines[0]).toMatchObject({
         model: PRIMARY,
         providerReportedCostUsd: REPORTED_COST_USD,

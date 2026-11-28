@@ -46,11 +46,11 @@ llm:
 
 - **When OpenRouter falls back.** By OpenRouter's [model fallback guide](https://openrouter.ai/docs/guides/routing/model-fallbacks), any error can trigger a fallback. Its examples are a prompt too long for the model, a moderation flag, rate limiting and downtime. If the last model also fails, you get that model's error.
 - **What you pay.** OpenRouter bills the model that answered, at that model's price.
-- **What the ledger records.** The usage ledger and Settings › Spending show the model that answered. When the reply took several model calls, they show the model of the last call. The spend shown for an OpenRouter row is the cost OpenRouter reports.
+- **What the ledger records.** When a model on your list answered any part of a reply, the usage ledger and Settings › Spending show that model, the last one if several did. Otherwise they show your configured `model`, even when OpenRouter names it differently, for example with a dated id. A call that failed keeps your configured `model`. The spend shown for an OpenRouter row is the cost OpenRouter reports.
 - **Scope.**
-  - The list applies to the chat model only. Memory tidy-up and summaries keep their own model.
+  - The list applies to your chat model. When memory tidy-up or summaries run on your chat model (the default), they use the list too. A separate `flush_model` or `compact_model` gets no list.
   - It applies only while `provider` is `openrouter`. A list left in the file after you switch provider is ignored, and changing provider in the desktop app removes it.
-  - Picking a new model in the setup wizard rewrites the `llm` block, so add the list again afterwards. Changing the model in the desktop app keeps it.
+  - Going through the model step of the setup wizard again rewrites the `llm` block, so add the list again afterwards. Changing the model in the desktop app keeps it.
   - The desktop app has no control for this list.
 
 ## Storing secrets outside config.yaml

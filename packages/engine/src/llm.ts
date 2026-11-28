@@ -1,6 +1,6 @@
 import { markTurnToolFailure } from "./agent/turn-context.js";
 import { startModelCallSpan } from "./agent/turn-trace.js";
-import { answeringModel, buildAiSdkModel, openRouterFallbackModels } from "./ai-sdk-model.js";
+import { buildAiSdkModel, fallbackAnswer, openRouterFallbackModels } from "./ai-sdk-model.js";
 import { generateText, streamText } from "ai";
 import type { LanguageModel, LanguageModelUsage, ModelMessage } from "ai";
 import { isKeylessProvider, type ResolvedModelProfile } from "@enduragent/coach-contract";
@@ -86,7 +86,7 @@ export class LLM {
   private chatStreamTimeouts: ChatStreamTimeouts;
   private claudeCliPool: ClaudeCliSessionPool | null = null;
   private claudeWorkingArea: ClaudeWorkingAreaPort | null;
-  private readonly fallbackConfigured: boolean;
+  private readonly fallbackModels: readonly string[] | undefined;
 
   constructor(
     config: EngineConfig,
@@ -100,7 +100,7 @@ export class LLM {
       ? null
       : buildAiSdkModel(config, profile);
     this.breakpointKey = cacheBreakpointKey(profile.provider, profile.model);
-    this.fallbackConfigured = openRouterFallbackModels(config, profile) !== undefined;
+    this.fallbackModels = openRouterFallbackModels(config, profile);
     this.chatStreamTimeouts = validateChatStreamTimeouts(
       ports.chatStreamTimeouts ?? DEFAULT_CHAT_STREAM_TIMEOUTS,
     );
@@ -151,9 +151,8 @@ export class LLM {
           onStepUsage: handleStepUsage,
         },
       });
-      const answered = generated.answeringModel ?? this.profile.model;
       result =
-        answered === this.profile.model
+        generated.answeredByFallback === undefined
           ? applyResolvedModelMetadata(generated, this.profile)
           : generated;
     } catch (err) {
@@ -369,7 +368,7 @@ export class LLM {
         usage,
         totalUsage,
         steps: steps.length,
-        answeringModel: this.answeringModelOf(steps),
+        answeredByFallback: this.answeredByFallback(steps),
         providerReportedCostUsd:
           this.profile.provider === "openrouter" ? providerReportedCostFromSteps(steps) : undefined,
       };
@@ -388,7 +387,7 @@ export class LLM {
       usage: result.usage,
       totalUsage: result.totalUsage,
       steps: result.steps.length,
-      answeringModel: this.answeringModelOf(result.steps),
+      answeredByFallback: this.answeredByFallback(result.steps),
       providerReportedCostUsd:
         this.profile.provider === "openrouter"
           ? providerReportedCostFromSteps(result.steps)
@@ -405,13 +404,16 @@ export class LLM {
     };
   }
 
-  private answeringModelOf(steps: Parameters<typeof answeringModel>[0]): string | undefined {
-    return this.fallbackConfigured ? answeringModel(steps) : undefined;
+  private answeredByFallback(steps: Parameters<typeof fallbackAnswer>[0]): string | undefined {
+    const fallbacks = this.fallbackModels;
+    return fallbacks === undefined
+      ? undefined
+      : fallbackAnswer(steps, this.profile.model, fallbacks);
   }
 
   private recordGenerate(opts: GenerateOpts, result: GenerateResult, durationMs: number) {
     const line: UsageLedgerLine = {
-      ...this.generateLineBase(opts, durationMs, result.answeringModel),
+      ...this.generateLineBase(opts, durationMs, result.answeredByFallback),
       steps: result.steps,
       ...usageFieldsFromResult(result),
       stopReason: result.finishReason,

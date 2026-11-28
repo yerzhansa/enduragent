@@ -130,6 +130,42 @@ describe("spend meter service", () => {
     });
   });
 
+  it("prices an OpenRouter fallback row from the reported cost under the model that answered", async () => {
+    await ledger("usage-ledger.jsonl", [
+      line({
+        provider: "openrouter",
+        model: "synthetic/second-model",
+        inputTokens: 120,
+        outputTokens: 30,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        providerReportedCostUsd: 0.0042,
+      }),
+    ]);
+    const summary = await createSpendMeterService({
+      dataDir: root,
+      configDir,
+      timezone: "UTC",
+      now: () => Date.UTC(1998, 6, 6, 18),
+    }).getSpendSummary();
+
+    expect(summary).toMatchObject({
+      generationCount: 1,
+      pricedGenerationCount: 1,
+      unpricedGenerationCount: 0,
+      spendComplete: true,
+    });
+    expect(summary.knownSpendUsd).toBeCloseTo(0.0042, 12);
+    expect(summary.routes).toEqual([
+      expect.objectContaining({
+        provider: "openrouter",
+        model: "synthetic/second-model",
+        pricedGenerationCount: 1,
+        providerReportedGenerationCount: 1,
+      }),
+    ]);
+  });
+
   it("reuses a ledger aggregate while both retained files and the local date are unchanged", async () => {
     await ledger("usage-ledger.jsonl", [line({ providerReportedCostUsd: 0.1 })]);
     const readLedger = vi.fn(readUsageLedger);
