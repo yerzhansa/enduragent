@@ -194,6 +194,10 @@ async function completeFitness(scenario: Scenario): Promise<void> {
   await continueAnswer(scenario, true);
   await choose(scenario, "none");
   await expect(
+    scenario.page.getByRole("heading", { name: "Set your FTP before the Plan is built" }),
+  ).toBeVisible();
+  await choose(scenario, "by-feel");
+  await expect(
     scenario.page.getByText("The essentials are complete.", { exact: true }),
   ).toBeVisible();
 }

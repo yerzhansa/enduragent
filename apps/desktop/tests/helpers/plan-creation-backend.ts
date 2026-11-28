@@ -748,6 +748,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
     },
     goal: Extract<PlanCreationAnswerInput, { kind: "goal" }>["goal"] = { kind: "fitness" },
     mode: Extract<PlanCreationAnswerInput, { kind: "schedule-mode" }>["mode"] = "fixed",
+    ftp: "by-feel" | "ask" = "by-feel",
   ): Promise<PlanCreationCardModel> {
     const host = this.requireHost();
     if (goal.kind === "event-manual")
@@ -813,7 +814,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
         card = confirmed.planCreation;
       }
     }
-    return this.answerFtpByFeel(card);
+    return ftp === "ask" ? card : this.answerFtpByFeel(card);
   }
 
   async answerFtpByFeel(card: PlanCreationCardModel): Promise<PlanCreationCardModel> {
