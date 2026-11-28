@@ -199,7 +199,9 @@ test("an athlete whose saved model left the list is told so and switches with on
       throw new Error("Playwright did not find the Electron renderer");
     }
     await context.route(/^https?:\/\//u, (route) => route.abort("blockedbyclient"));
-    stopScreencast = await recordScreencast(context, page);
+    stopScreencast = await recordScreencast(context, page, {
+      testInfo: { retry: testInfo.retry },
+    });
 
     await finishSetupWithSavedKey(page);
     expect(coach.llmRequests.map((request) => request.model)).not.toContain("claude-opus-5-5");

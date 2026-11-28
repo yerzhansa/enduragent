@@ -68,10 +68,13 @@ const test = base.extend<{ scenario: Scenario }>({
       await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
       await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
       await use({ backend, calendar, page, firstPlanId: seed.planId, firstToday });
-      await context.tracing.stop({ path: testInfo.outputPath("trace.zip") }).catch(() => undefined);
+      const failed = testInfo.status !== testInfo.expectedStatus;
+      await context.tracing
+        .stop(failed ? { path: testInfo.outputPath("trace.zip") } : undefined)
+        .catch(() => undefined);
     } finally {
       calendar.refuseDeletes = false;
-      await browser?.close().catch(() => {});
+      await browser?.close().catch(() => undefined);
       try {
         if (fixture !== undefined)
           expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
