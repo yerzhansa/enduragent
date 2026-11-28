@@ -178,6 +178,22 @@ describe("the note controller", () => {
     expect(test.state()).toMatchObject({ text: "XYZ", status: "saved" });
   });
 
+  it("sends every unsaved note on flush, with the newest text even while a save is out", () => {
+    const test = harness();
+    test.controller.type(PLAN, FIRST, "A");
+    test.controller.blur();
+    test.controller.type(PLAN, FIRST, "AB");
+    test.controller.type(PLAN, SECOND, "Second workout");
+    test.controller.flush();
+    expect(test.pending.map((call) => call.request)).toEqual([
+      { planId: PLAN, planWorkoutId: FIRST, note: "A" },
+      { planId: PLAN, planWorkoutId: FIRST, note: "AB" },
+      { planId: PLAN, planWorkoutId: SECOND, note: "Second workout" },
+    ]);
+    test.fireTimers();
+    expect(test.pending).toHaveLength(3);
+  });
+
   it("drops the note and reloads the Calendar when the save is refused as read-only", async () => {
     const test = harness();
     test.controller.type(PLAN, FIRST, "Typed at midnight");

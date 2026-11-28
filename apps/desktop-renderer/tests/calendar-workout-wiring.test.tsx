@@ -39,6 +39,8 @@ afterEach(() => {
     chatActions: null,
     planLibraryActions: null,
     composerPrefill: null,
+    calendarWorkout: WORKOUT_CARD_CLOSED,
+    calendarWorkoutNote: WORKOUT_NOTE_NONE,
   });
 });
 
@@ -95,6 +97,23 @@ describe("saving the note for the coach as the workout card closes", () => {
       },
     ]);
     expect(state().calendarWorkoutNote).toEqual({ kind: "none" });
+    test.dispose();
+  });
+
+  it("sends the typed note when the window unloads, before the coach connection closes", async () => {
+    const test = started();
+    state().calendarWorkoutActions?.open(PLAN_ID, workoutId(1));
+    state().calendarWorkoutNoteActions?.type(PLAN_ID, workoutId(1), "Riding indoors.");
+    window.dispatchEvent(new Event("beforeunload"));
+    for (let tick = 0; tick < 5; tick += 1) await Promise.resolve();
+    expect(test.saves()).toEqual([
+      {
+        action: "save-workout-note",
+        planId: PLAN_ID,
+        planWorkoutId: workoutId(1),
+        note: "Riding indoors.",
+      },
+    ]);
     test.dispose();
   });
 
