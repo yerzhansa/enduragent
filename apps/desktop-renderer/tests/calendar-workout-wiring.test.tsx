@@ -1,11 +1,17 @@
 import type { CoachClient } from "@enduragent/coach-client";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DesktopCoachClientProvider } from "../src/coach-client";
+import { CALENDAR_START } from "../src/calendar/controller";
+import { WORKOUT_NOTE_NONE } from "../src/calendar/note-controller";
+import { WORKOUT_CARD_CLOSED } from "../src/calendar/workout-card-controller";
 import { startCalendar } from "../src/calendar/wiring";
 import type { ChatActions } from "../src/state/chat-slice";
 import type { PlanLibraryActions } from "../src/state/plan-slice";
 import { useEnduragentStore } from "../src/state/store";
-import { PLAN_ID, workoutId } from "./calendar-fixture";
+import { CalendarView } from "../src/ui/calendar/CalendarView";
+import { calendarRead, PLAN_ID, plan, week, workout, workoutId } from "./calendar-fixture";
+import { renderLocalized as render } from "./language-harness";
 
 const DRAFT = "Please change “Long endurance” on Wed 14 Jan:";
 
@@ -98,6 +104,90 @@ describe("saving the note for the coach as the workout card closes", () => {
     state().calendarWorkoutActions?.close();
     await test.settled();
     expect(test.saves()).toEqual([]);
+    test.dispose();
+  });
+});
+
+describe("merging a saved note into the Calendar", () => {
+  const TODAY = 19980114;
+
+  function started() {
+    const read = calendarRead(
+      TODAY,
+      plan(
+        19980112,
+        [week(1, 19980112), week(2, 19980119)],
+        [workout(1, 19980116, { name: "Tempo", noteEditable: true })],
+      ),
+    );
+    const call = vi.fn(
+      async (
+        _method: string,
+        params: {
+          readonly action: string;
+          readonly planWorkoutId?: string;
+          readonly note?: string;
+        },
+      ) => {
+        if (params.action === "read") return read;
+        if (params.action === "save-workout-note")
+          return {
+            status: "workout-note",
+            planWorkoutId: params.planWorkoutId,
+            note: { text: params.note?.trim(), savedAtMs: 884_764_800_000 },
+          };
+        return { status: "refused", reason: "no-active-plan" };
+      },
+    );
+    const client: CoachClient = {
+      handshake: {} as CoachClient["handshake"],
+      call: call as never,
+      close: vi.fn(async () => undefined),
+    };
+    const dispose = startCalendar(useEnduragentStore, {
+      getClient: async () => client,
+      reconnect: async () => client,
+      onConnectionOpen: () => () => undefined,
+      close: async () => undefined,
+    });
+    const reads = () => call.mock.calls.filter(([, params]) => params.action === "read").length;
+    return { dispose, reads };
+  }
+
+  const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  const field = () => screen.getByRole("textbox", { name: "Note for the coach" });
+  const openTempo = () => {
+    const card = document.querySelector<HTMLElement>(`[data-workout-id="${workoutId(1)}"]`);
+    if (card === null) throw new Error("No Tempo card");
+    fireEvent.click(card);
+  };
+
+  afterEach(() => {
+    act(() => {
+      useEnduragentStore.setState({
+        calendar: CALENDAR_START,
+        calendarWorkout: WORKOUT_CARD_CLOSED,
+        calendarWorkoutNote: WORKOUT_NOTE_NONE,
+      });
+    });
+  });
+
+  it("shows the saved note in the sheet and after a reopen, with no new Calendar read", async () => {
+    const test = started();
+    act(() => useEnduragentStore.getState().calendarActions?.showWeekOf(19980116));
+    await settled();
+    render(<CalendarView />);
+    expect(test.reads()).toBe(1);
+    openTempo();
+    fireEvent.change(field(), { target: { value: "Riding indoors." } });
+    fireEvent.blur(field());
+    await settled();
+    expect(document.querySelector("[data-workout-note-status]")).toHaveTextContent("Saved");
+    expect(test.reads()).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    openTempo();
+    expect(field()).toHaveValue("Riding indoors.");
+    expect(test.reads()).toBe(1);
     test.dispose();
   });
 });
