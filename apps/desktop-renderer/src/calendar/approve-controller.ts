@@ -1,8 +1,9 @@
-import type {
-  PlanCalendarRpcResult,
-  PlanCalendarStartFtp,
-  PlanCalendarStartFtpFailure,
-  PlanCalendarTick,
+import {
+  PLAN_START_FTP_SYNC_WAIT_MS,
+  type PlanCalendarRpcResult,
+  type PlanCalendarStartFtp,
+  type PlanCalendarStartFtpFailure,
+  type PlanCalendarTick,
 } from "@enduragent/coach-contract";
 import {
   approvalFor,
@@ -55,6 +56,14 @@ export type ApproveSheetState =
 export const APPROVE_SHEET_CLOSED: ApproveSheetState = Object.freeze({ kind: "closed" });
 
 export const SENDING_POLLS = 20;
+export const SENDING_POLL_MS = 1_500;
+export const FTP_SYNC_POLLS = Math.ceil(PLAN_START_FTP_SYNC_WAIT_MS / SENDING_POLL_MS);
+
+type Sending = Extract<ApproveSheetState, { kind: "sending" }>;
+
+function pollBudget(sending: Sending): number {
+  return sending.startFtp?.kind === "icu-has" ? SENDING_POLLS + FTP_SYNC_POLLS : SENDING_POLLS;
+}
 
 export interface ApproveController {
   pageOpened(): void;
@@ -126,8 +135,8 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
     });
   };
 
-  const nextPoll = (current: Extract<ApproveSheetState, { kind: "sending" }>): void => {
-    if (current.polls < SENDING_POLLS) {
+  const nextPoll = (current: Sending): void => {
+    if (current.polls < pollBudget(current)) {
       poll(current.weeks, current.scope, current.polls + 1, current.removing, current.startFtp);
       return;
     }
@@ -138,10 +147,7 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
     publish({ kind: "send-failed", scope: current.scope, weeks: current.weeks });
   };
 
-  const observeSending = (
-    read: PlanCalendarRead,
-    current: Extract<ApproveSheetState, { kind: "sending" }>,
-  ): void => {
+  const observeSending = (read: PlanCalendarRead, current: Sending): void => {
     if (current.removing !== undefined && read.replacing !== null) {
       if (read.replacing.cleanup === "failed") {
         publish({
@@ -257,6 +263,10 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
   return {
     pageOpened() {
       dismissed = "no";
+      if (state.kind === "ftp-failed" && state.cause === "signed-out") {
+        const { cause: _cause, ...choice } = state;
+        publish({ ...choice, kind: "open" });
+      }
     },
     observe(read, refresh) {
       if (refresh === "refreshing") return;

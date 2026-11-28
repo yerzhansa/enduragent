@@ -257,7 +257,6 @@ export function ApproveSheet(props: {
           })}
         </p>
       ) : null}
-      {phase.kind === "ftp-failed" ? <ApproveFtpFailure cause={phase.cause} /> : null}
       {phase.kind === "setting-ftp" ? (
         <p className="m-0 text-xs text-ink-2" role="status">
           {say("activity.review.ftp.notice.writing")}
@@ -286,53 +285,58 @@ export function ApproveSheet(props: {
       {props.connected || phase.kind === "ftp-failed" ? null : (
         <p className="m-0 text-xs text-ink-2">{say("plan.calendar.approve.notConnected")}</p>
       )}
-      <div className="flex flex-wrap gap-2">
-        {phase.kind === "ftp-failed" && phase.cause !== "signed-out" && props.connected ? (
-          <>
+      <div className="flex flex-col">
+        <div aria-live="polite" data-approve-ftp-alert="">
+          {phase.kind === "ftp-failed" ? <ApproveFtpFailure cause={phase.cause} /> : null}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {phase.kind === "ftp-failed" && phase.cause !== "signed-out" && props.connected ? (
+            <>
+              <Button type="button" className="flex-1" onClick={props.onRetry}>
+                {say("plan.calendar.approve.retry")}
+              </Button>
+              <Button type="button" variant="outline" onClick={props.onSendByFeel}>
+                {say("plan.calendar.approve.ftp.byFeel")}
+              </Button>
+            </>
+          ) : phase.kind === "ftp-failed" ? (
+            <Button type="button" className="flex-1" onClick={props.onConnect}>
+              {say("plan.calendar.approve.connect")}
+            </Button>
+          ) : phase.kind === "send-failed" || phase.kind === "remove-failed" ? (
             <Button type="button" className="flex-1" onClick={props.onRetry}>
               {say("plan.calendar.approve.retry")}
             </Button>
-            <Button type="button" variant="outline" onClick={props.onSendByFeel}>
-              {say("plan.calendar.approve.ftp.byFeel")}
+          ) : props.connected ? (
+            <Button
+              type="button"
+              className="flex-1"
+              disabled={phase.kind !== "open"}
+              onClick={props.onApprove}
+            >
+              {removing !== null
+                ? say("plan.calendar.approve.replace.approve", {
+                    off: removing.off.count,
+                    on: pending.count,
+                  })
+                : pending.count === 0
+                  ? say("plan.calendar.approve.approve")
+                  : say("plan.calendar.approve.approveCount", { count: pending.count })}
             </Button>
-          </>
-        ) : phase.kind === "ftp-failed" ? (
-          <Button type="button" className="flex-1" onClick={props.onConnect}>
-            {say("plan.calendar.approve.connect")}
-          </Button>
-        ) : phase.kind === "send-failed" || phase.kind === "remove-failed" ? (
-          <Button type="button" className="flex-1" onClick={props.onRetry}>
-            {say("plan.calendar.approve.retry")}
-          </Button>
-        ) : props.connected ? (
+          ) : (
+            <Button type="button" className="flex-1" onClick={props.onConnect}>
+              {say("plan.calendar.approve.connect")}
+            </Button>
+          )}
           <Button
             type="button"
-            className="flex-1"
-            disabled={phase.kind !== "open"}
-            onClick={props.onApprove}
+            variant="outline"
+            disabled={phase.kind === "approving" || phase.kind === "setting-ftp"}
+            onClick={props.onNotNow}
           >
-            {removing !== null
-              ? say("plan.calendar.approve.replace.approve", {
-                  off: removing.off.count,
-                  on: pending.count,
-                })
-              : pending.count === 0
-                ? say("plan.calendar.approve.approve")
-                : say("plan.calendar.approve.approveCount", { count: pending.count })}
+            {say("plan.calendar.approve.notNow")}
           </Button>
-        ) : (
-          <Button type="button" className="flex-1" onClick={props.onConnect}>
-            {say("plan.calendar.approve.connect")}
-          </Button>
-        )}
-        <Button
-          type="button"
-          variant="outline"
-          disabled={phase.kind === "approving" || phase.kind === "setting-ftp"}
-          onClick={props.onNotNow}
-        >
-          {say("plan.calendar.approve.notNow")}
-        </Button>
+        </div>
       </div>
     </aside>
   );

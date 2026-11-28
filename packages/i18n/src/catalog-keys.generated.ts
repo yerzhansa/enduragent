@@ -1080,6 +1080,7 @@ export type CatalogKey =
   | "plan.calendar.approve.ftp.fromToday"
   | "plan.calendar.approve.ftp.header"
   | "plan.calendar.approve.ftp.icuHas"
+  | "plan.calendar.approve.ftp.icuHasSame"
   | "plan.calendar.approve.ftp.noRide"
   | "plan.calendar.approve.ftp.sets"
   | "plan.calendar.approve.loginBody"

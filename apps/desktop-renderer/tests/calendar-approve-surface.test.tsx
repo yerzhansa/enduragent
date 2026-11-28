@@ -438,6 +438,67 @@ describe("the Approve sheet with the FTP chosen in Plan creation", () => {
     );
   });
 
+  it("says intervals.icu already has the chosen number instead of setting it", () => {
+    show(chosen, {
+      kind: "open",
+      scope: first,
+      startFtp: { kind: "icu-has", watts: 276, chosenWatts: 276 },
+    });
+    render(<CalendarView />);
+    expect(text(screen.getByRole("complementary").querySelector("[data-approve-ftp]"))).toBe(
+      "Your FTPintervals.icu already has your FTP of 276 W, so the app doesn’t need to set it.",
+    );
+  });
+
+  it("announces a change of the Your FTP line from a polite region already on the page", () => {
+    show(chosen, { kind: "setting-ftp", scope: first, startFtp: { kind: "sets", watts: 276 } });
+    render(<CalendarView />);
+    const line = screen.getByRole("complementary").querySelector("[data-approve-ftp-line]");
+    expect(line).toHaveAttribute("aria-live", "polite");
+    expect(text(line)).toBe(
+      "Sets your FTP in intervals.icu to 276 WFrom today. Past rides keep theirs.",
+    );
+    act(() => {
+      useEnduragentStore.setState({
+        calendarApproval: {
+          kind: "sending",
+          scope: first,
+          weeks: [1, 2],
+          polls: 0,
+          startFtp: { kind: "icu-has", watts: 281, chosenWatts: 276 },
+        },
+      });
+    });
+    const changed = screen.getByRole("complementary").querySelector("[data-approve-ftp-line]");
+    expect(changed).toBe(line);
+    expect(text(changed)).toBe(
+      "intervals.icu now has an FTP: 281 W. Your workouts use it, so the app won’t set 276 W.",
+    );
+  });
+
+  it("puts a failed write into a polite region already on the page", () => {
+    show(chosen, { kind: "setting-ftp", scope: first, startFtp: { kind: "sets", watts: 276 } });
+    render(<CalendarView />);
+    const region = screen.getByRole("complementary").querySelector("[data-approve-ftp-alert]");
+    expect(region).toHaveAttribute("aria-live", "polite");
+    expect(region).toBeEmptyDOMElement();
+    act(() => {
+      useEnduragentStore.setState({
+        calendarApproval: {
+          kind: "ftp-failed",
+          scope: first,
+          startFtp: { kind: "sets", watts: 276 },
+          cause: "no-answer",
+        },
+      });
+    });
+    const failed = screen.getByRole("complementary").querySelector("[data-approve-ftp-alert]");
+    expect(failed).toBe(region);
+    expect(text(failed)).toBe(
+      "Your FTP was not set: intervals.icu did not answer. Nothing was sent yet.",
+    );
+  });
+
   it("says it is setting the FTP and locks the buttons while it writes", () => {
     show(chosen, { kind: "setting-ftp", scope: first, startFtp: { kind: "sets", watts: 276 } });
     render(<CalendarView />);
@@ -460,7 +521,7 @@ describe("the Approve sheet with the FTP chosen in Plan creation", () => {
     render(<CalendarView />);
     const sheet = screen.getByRole("complementary");
     const alert = sheet.querySelector("[data-approve-ftp-failed]");
-    expect(alert).toHaveAttribute("aria-live", "polite");
+    expect(alert?.parentElement).toHaveAttribute("aria-live", "polite");
     expect(text(alert)).toBe(
       "Your FTP was not set: intervals.icu did not answer. Nothing was sent yet.",
     );

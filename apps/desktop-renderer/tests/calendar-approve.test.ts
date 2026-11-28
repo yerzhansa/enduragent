@@ -1,4 +1,8 @@
-import { PlanCalendarStatusSchema, type PlanCalendarRpcResult } from "@enduragent/coach-contract";
+import {
+  PLAN_START_FTP_SYNC_WAIT_MS,
+  PlanCalendarStatusSchema,
+  type PlanCalendarRpcResult,
+} from "@enduragent/coach-contract";
 import { describe, expect, it, vi } from "vitest";
 import {
   approvalFor,
@@ -10,6 +14,8 @@ import {
 } from "../src/calendar/approval";
 import {
   createApproveController,
+  FTP_SYNC_POLLS,
+  SENDING_POLL_MS,
   SENDING_POLLS,
   type ApproveSheetState,
 } from "../src/calendar/approve-controller";
@@ -564,6 +570,37 @@ describe("the FTP chosen in Plan creation, in the Approve sheet", () => {
     test.controller.pageOpened();
     test.controller.observe(chosen(), "idle");
     expect(test.last()).toEqual({ kind: "open", scope: first });
+  });
+
+  it("leaves the not-connected failure once the Calendar opens again", async () => {
+    const test = approveHarness({ status: "approved", weeks: [1, 2], startFtp: sets });
+    test.approve.mockResolvedValueOnce({ status: "ftp-not-set", cause: "signed-out" });
+    test.controller.observe(chosen(), "idle");
+    await test.controller.approve();
+    expect(test.last()).toMatchObject({ kind: "ftp-failed", cause: "signed-out" });
+
+    test.controller.pageOpened();
+    expect(test.last()).toEqual({ kind: "open", scope: first, startFtp: sets });
+    test.controller.observe(chosen(), "idle");
+    await test.controller.approve();
+    expect(test.approve).toHaveBeenCalledTimes(2);
+    expect(test.last()).toMatchObject({ kind: "sending", startFtp: sets });
+  });
+
+  it("gives the sync for intervals.icu's FTP its time before saying a send failed", async () => {
+    const found = { kind: "icu-has", watts: 281, chosenWatts: 276 } as const;
+    const test = approveHarness({ status: "approved", weeks: [1, 2], startFtp: found });
+    test.controller.observe(chosen(), "idle");
+    await test.controller.approve();
+    for (let poll = 0; poll <= SENDING_POLLS; poll += 1) {
+      test.controller.observe(sentRead("none"), "idle");
+    }
+    expect(test.last(), "the first send may wait for the sync").toMatchObject({ kind: "sending" });
+    expect(FTP_SYNC_POLLS * SENDING_POLL_MS).toBeGreaterThanOrEqual(PLAN_START_FTP_SYNC_WAIT_MS);
+    for (let poll = SENDING_POLLS + 1; poll <= SENDING_POLLS + FTP_SYNC_POLLS; poll += 1) {
+      test.controller.observe(sentRead("none"), "idle");
+    }
+    expect(test.last()).toMatchObject({ kind: "send-failed", weeks: [1, 2] });
   });
 
   it("ignores Not now while the FTP is being set", async () => {

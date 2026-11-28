@@ -2,7 +2,7 @@ import type { DesktopCoachClientProvider } from "../coach-client";
 import { rendererPlatformProjection } from "../platform-copy";
 import type { useEnduragentStore } from "../state/store";
 import { opensCalendarAfterActivate } from "./approval";
-import { createApproveController } from "./approve-controller";
+import { createApproveController, SENDING_POLL_MS } from "./approve-controller";
 import { createChangeController } from "./change-controller";
 import { createDetailsController, detailsEnding } from "./details-controller";
 import { createMoveController } from "./move-controller";
@@ -46,7 +46,7 @@ export function startCalendar(
     libraryChanged: () => void store.getState().planLibraryActions?.refresh(),
     refresh: () => void controller.refresh(),
     later: (run) => {
-      const timer = setTimeout(run, 1_500);
+      const timer = setTimeout(run, SENDING_POLL_MS);
       return () => clearTimeout(timer);
     },
     publish: (next) => store.getState().setCalendarApproval(next),

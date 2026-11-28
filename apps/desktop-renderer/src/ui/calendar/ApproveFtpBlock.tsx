@@ -14,12 +14,20 @@ export function ApproveFtpBlock(props: { readonly startFtp: PlanCalendarStartFtp
       <div className="bg-surface-2 px-2.5 py-1.5 text-xs font-semibold text-ink-2">
         {say("plan.calendar.approve.ftp.header")}
       </div>
-      <div className="flex flex-col gap-0.5 border-t border-line px-2.5 py-2 text-sm text-ink">
+      <div
+        className="flex flex-col gap-0.5 border-t border-line px-2.5 py-2 text-sm text-ink"
+        aria-live="polite"
+        data-approve-ftp-line=""
+      >
         {startFtp.kind === "sets" ? (
           <>
             <span>{say("plan.calendar.approve.ftp.sets", { watts: watts(startFtp.watts) })}</span>
             <span className="text-xs text-ink-2">{say("plan.calendar.approve.ftp.fromToday")}</span>
           </>
+        ) : startFtp.watts === startFtp.chosenWatts ? (
+          <span>
+            {say("plan.calendar.approve.ftp.icuHasSame", { watts: watts(startFtp.watts) })}
+          </span>
         ) : (
           <span>
             {say("plan.calendar.approve.ftp.icuHas", {
@@ -39,8 +47,7 @@ export function ApproveFtpFailure(props: {
   const { say } = usePhrasebook();
   return (
     <p
-      className="m-0 rounded-card border border-danger bg-danger/10 px-3 py-2.5 text-xs"
-      aria-live="polite"
+      className="mt-0 mb-3 rounded-card border border-danger bg-danger/10 px-3 py-2.5 text-xs"
       data-approve-ftp-failed={props.cause}
     >
       {props.cause === "no-ride"

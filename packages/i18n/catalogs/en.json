@@ -1220,6 +1220,7 @@
           "fromToday": "From today. Past rides keep theirs.",
           "header": "Your FTP",
           "icuHas": "intervals.icu now has an FTP: {{watts}} W. Your workouts use it, so the app won’t set {{chosen}} W.",
+          "icuHasSame": "intervals.icu already has your FTP of {{watts}} W, so the app doesn’t need to set it.",
           "noRide": "intervals.icu no longer has cycling settings. Add Ride in your sport settings, then retry.",
           "sets": "Sets your FTP in intervals.icu to {{watts}} W"
         },
