@@ -684,6 +684,15 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
     this.closeFails = true;
   }
 
+  async failWorkoutNoteSaves(fail: boolean): Promise<void> {
+    await this.requireStore().run(
+      fail
+        ? `CREATE TEMP TRIGGER reject_workout_note BEFORE INSERT ON plan_workout_note
+BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
+        : "DROP TRIGGER reject_workout_note",
+    );
+  }
+
   async bumpActivePlanVersion(): Promise<void> {
     await this.requireStore().run("UPDATE planning_plan SET version=version+1 WHERE plan_id=?", [
       activePlanId,
