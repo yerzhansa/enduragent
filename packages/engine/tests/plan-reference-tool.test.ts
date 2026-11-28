@@ -124,6 +124,64 @@ describe("read_plan_reference tool", () => {
     );
   });
 
+  it.each(["active_plan_summary", "current_week"] as const)(
+    "returns the athlete's notes for %s before the Plan starts, and records no card",
+    async (kind) => {
+      const notBegun: PlanningReadModel = {
+        schemaVersion: 1,
+        status: "ready",
+        asOfDateKey: 19980102,
+        plan: {
+          ...noted.plan,
+          startDateKey: 19980105,
+          currentWeek: null,
+          phase: null,
+          weekStartDateKey: null,
+          weekEndDateKey: null,
+          workouts: [],
+          upcomingNotes: [
+            {
+              planWorkoutId: "workout-1998-first",
+              dateKey: 19980105,
+              name: "Endurance ride",
+              text: "My knee is sore, please keep the first ride easy.",
+              savedAt: "1998-01-02T09:00:00.000Z",
+            },
+          ],
+          upcomingNotesLeftOut: 3,
+        },
+      };
+      const context = createTurnContext({
+        language: { language: "en", source: "default", locale: "en-GB" },
+        resolvedCs: null,
+        chatId: "desktop",
+        athleteText: "How should I ride on Monday?",
+        turnId: "turn-1",
+      });
+      const planTool = createPlanReferenceTool({
+        planning: { getPlanningReadModel: async () => notBegun },
+      });
+      const result = await (
+        planTool.execute as (input: unknown, options: unknown) => Promise<unknown>
+      )({ kind }, { experimental_context: context });
+      expect(result).toEqual({
+        status: "unavailable",
+        reason: "outside-plan-dates",
+        upcomingNotes: [
+          {
+            planWorkoutId: "workout-1998-first",
+            dateKey: 19980105,
+            name: "Endurance ride",
+            text: "My knee is sore, please keep the first ride easy.",
+            savedAt: "1998-01-02T09:00:00.000Z",
+          },
+        ],
+        upcomingNotesLeftOut: 3,
+      });
+      expect(context.planReference.selection).toBeNull();
+    },
+  );
+
   it.each([
     ["active_plan_summary", { kind: "active_plan_summary", planId: "plan-1" }],
     ["current_week", { kind: "current_week", planId: "plan-1", weekNumber: 1 }],
