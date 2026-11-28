@@ -10,7 +10,7 @@ const PLAN = `${"0".repeat(25)}P`;
 const FIRST = `${"0".repeat(24)}11`;
 const SECOND = `${"0".repeat(24)}12`;
 
-function saved(planWorkoutId: string, note: string): PlanCalendarRpcResult {
+function answer(planWorkoutId: string, note: string): PlanCalendarRpcResult {
   const text = note.trim();
   return {
     status: "workout-note",
@@ -28,11 +28,13 @@ function harness() {
   }> = [];
   const timers: Array<{ run: () => void; cancelled: boolean }> = [];
   const refresh = vi.fn();
+  const saved = vi.fn();
   const controller = createWorkoutNoteController({
     save: (request) =>
       new Promise<PlanCalendarRpcResult>((resolve, reject) => {
         pending.push({ request, resolve, reject });
       }),
+    saved,
     refresh,
     later: (run) => {
       const timer = { run, cancelled: false };
@@ -51,11 +53,11 @@ function harness() {
     const call = pending.shift();
     if (call === undefined) throw new Error("No save is waiting");
     if (result instanceof Error) call.reject(result);
-    else call.resolve(result ?? saved(call.request.planWorkoutId, call.request.note));
+    else call.resolve(result ?? answer(call.request.planWorkoutId, call.request.note));
     await Promise.resolve();
     await Promise.resolve();
   };
-  return { controller, state, pending, fireTimers, settle, refresh };
+  return { controller, state, pending, fireTimers, settle, refresh, saved };
 }
 
 describe("the note controller", () => {
@@ -76,7 +78,10 @@ describe("the note controller", () => {
     expect(test.state()).toMatchObject({ status: "saving" });
     await test.settle();
     expect(test.state()).toMatchObject({ text: "Riding indoors", status: "saved" });
-    expect(test.refresh).toHaveBeenCalledOnce();
+    expect(test.saved.mock.calls).toEqual([
+      [FIRST, { text: "Riding indoors", savedAtMs: 883_958_400_000 }],
+    ]);
+    expect(test.refresh).not.toHaveBeenCalled();
     test.controller.type(PLAN, FIRST, "Riding indoors.");
     expect(test.state()).toMatchObject({ status: "idle" });
   });
@@ -107,7 +112,9 @@ describe("the note controller", () => {
     expect(test.pending).toHaveLength(1);
     await test.settle();
     expect(test.state()).toEqual(WORKOUT_NOTE_NONE);
-    expect(test.refresh).toHaveBeenCalledOnce();
+    expect(test.saved.mock.calls).toEqual([
+      [FIRST, { text: "Closing now", savedAtMs: 883_958_400_000 }],
+    ]);
     test.controller.type(PLAN, SECOND, "Second workout");
     test.controller.sheetOpen(null);
     expect(test.pending.map((call) => call.request)).toEqual([
@@ -178,6 +185,7 @@ describe("the note controller", () => {
     await test.settle({ status: "refused", reason: "note-read-only" });
     expect(test.state()).toEqual(WORKOUT_NOTE_NONE);
     expect(test.refresh).toHaveBeenCalledOnce();
+    expect(test.saved).not.toHaveBeenCalled();
     test.controller.blur();
     expect(test.pending).toEqual([]);
   });

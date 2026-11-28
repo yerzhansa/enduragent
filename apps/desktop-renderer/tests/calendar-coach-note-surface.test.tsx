@@ -82,6 +82,7 @@ function show(options: { readonly fail?: boolean } = {}) {
     });
   const note = createWorkoutNoteController({
     save,
+    saved: refresh,
     refresh,
     later: (run) => {
       const timer = setTimeout(run, WORKOUT_NOTE_SAVE_DELAY_MS);
