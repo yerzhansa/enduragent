@@ -7179,6 +7179,79 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     await lifecycle.close();
   });
 
+  it("keeps the OpenRouter fallback list across a desktop model change and drops it with the provider", async () => {
+    const home = await freshHome();
+    await writeFile(
+      join(home.configDir, "config.yaml"),
+      toYaml({
+        llm: {
+          provider: "openrouter",
+          model: "synthetic/first",
+          api_key: "obviously-fake-persisted-llm-key",
+          fallback_models: ["synthetic/second"],
+        },
+      }),
+      { mode: 0o600 },
+    );
+    const received: CreateCoachEngineInput[] = [];
+    const initial: Config = {
+      ...config(home),
+      llm: {
+        provider: "openrouter",
+        model: "synthetic/first",
+        apiKey: "obviously-fake-active-llm-key",
+        fallbackModels: ["synthetic/second"],
+      },
+    };
+    const lifecycle = await compose(
+      home,
+      {
+        bootstrap: async () => reference(),
+        createRuntime: () => runtime(),
+        createBackend: (input) => {
+          received.push(input);
+          return backend();
+        },
+        createRepository: () => ({
+          insertIfAbsent: async () => false,
+          readCurrent: async () => undefined,
+        }),
+        createResolver: () => missingResolver(),
+      },
+      fakeContext(home),
+      undefined,
+      initial,
+    );
+    const persistedLlm = async (): Promise<Record<string, unknown>> =>
+      (
+        parseYaml(await readFile(join(home.configDir, "config.yaml"), "utf8")) as {
+          llm: Record<string, unknown>;
+        }
+      ).llm;
+
+    await lifecycle.operations.configureRuntime({
+      llm: { provider: "openrouter", model: "synthetic/other" },
+    });
+
+    expect(await persistedLlm()).toMatchObject({
+      model: "synthetic/other",
+      fallback_models: ["synthetic/second"],
+    });
+    expect(loadConfig(home.configDir).llm.fallbackModels).toEqual(["synthetic/second"]);
+    expect(received.at(-1)?.ports.config.llm).toMatchObject({
+      model: "synthetic/other",
+      fallbackModels: ["synthetic/second"],
+    });
+
+    await lifecycle.operations.configureRuntime({
+      llm: { provider: "deepseek", api_key: "obviously-fake-request-llm-key" },
+    });
+
+    expect(Object.hasOwn(await persistedLlm(), "fallback_models")).toBe(false);
+    expect(Object.hasOwn(received.at(-1)?.ports.config.llm ?? {}, "fallbackModels")).toBe(false);
+    await lifecycle.close();
+  });
+
   it("applies canonical defaults when switching from a one-million to a 200k context", async () => {
     const home = await freshHome();
     const received: CreateCoachEngineInput[] = [];

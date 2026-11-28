@@ -31,6 +31,28 @@ Env vars take precedence over YAML.
 
 The bot periodically summarizes a conversation into structured memory ("memory tidy-up"). This runs on your chat model by default, but it is a mechanical extract-the-facts task that a cheaper model handles just as well. Set `llm.flush_model` in `config.yaml` (or the `LLM_FLUSH_MODEL` env var) to route only the tidy-up through a cheaper model while your chat replies keep the default model. When unset, the tidy-up reuses your chat model (no change). Suggested cheap models per provider: Anthropic — a haiku-class model such as `claude-haiku-4-5-20251001`; OpenAI — a mini-class model such as `gpt-5.4-mini` or `gpt-4o-mini`; Google — a flash-class model such as `gemini-2.5-flash`.
 
+### Backup models on OpenRouter
+
+On the OpenRouter lane you can list backup models in `config.yaml`. OpenRouter tries your `model` first. If that request fails, it tries the next model in `llm.fallback_models`, in order:
+
+```yaml
+llm:
+  provider: openrouter
+  model: deepseek/deepseek-v4.1-flash-1017
+  api_key: sk-or-...
+  fallback_models:
+    - qwen/qwen4-max
+```
+
+- **When OpenRouter falls back.** By OpenRouter's [model fallback guide](https://openrouter.ai/docs/guides/routing/model-fallbacks), any error can trigger a fallback. Its examples are a prompt too long for the model, a moderation flag, rate limiting and downtime. If the last model also fails, you get that model's error.
+- **What you pay.** OpenRouter bills the model that answered, at that model's price.
+- **What the ledger records.** When a model on your list answered any part of a reply, the usage ledger and Settings › Spending show that model, the last one if several did. Otherwise they show your configured `model`, even when OpenRouter names it differently, for example with a dated id. A call that failed keeps your configured `model`. The spend shown for an OpenRouter row is the cost OpenRouter reports.
+- **Scope.**
+  - The list applies to your chat model. When memory tidy-up or summaries run on your chat model (the default), they use the list too. A separate `flush_model` or `compact_model` gets no list.
+  - It applies only while `provider` is `openrouter`. A list left in the file after you switch provider is ignored, and changing provider in the desktop app removes it.
+  - Going through the model step of the setup wizard again rewrites the `llm` block, so add the list again afterwards. Changing the model in the desktop app keeps it.
+  - The desktop app has no control for this list.
+
 ## Storing secrets outside config.yaml
 
 If you don't want API keys to live as plaintext in `~/.cycling-coach/config.yaml`, any secret field (`llm.api_key`, `intervals.api_key`, `telegram.bot_token`) can be replaced with a **SecretRef**. Two shapes are supported:
