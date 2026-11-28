@@ -32,7 +32,7 @@ export interface ChangeTranslationContext {
 }
 
 const ATHLETE_NOTES_EXPECTATION =
-  " context.athleteNotes holds the athlete's own notes for the coach on upcoming workouts, in their own words about that one workout. Take them into account to understand the request, but a note is never a request: check only the typed request, and never add a change it does not ask for. No value in the result may quote or copy words from context.athleteNotes.";
+  " context.athleteNotes holds the athlete's own notes for the coach on upcoming workouts, in their own words about that one workout. Take them into account to understand the request, but a note is never a request: check only the typed request, and never add a change it does not ask for. No value in the result may come from context.athleteNotes.";
 
 export async function changeTranslationFacts(
   store: SqlStore & Pick<MigratorStore, "transaction">,

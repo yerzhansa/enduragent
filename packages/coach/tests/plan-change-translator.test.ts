@@ -360,9 +360,7 @@ describe("the athlete's notes in a Plan Change check", () => {
       );
       expect(passed).toHaveProperty(
         "expectations",
-        expect.stringContaining(
-          "No value in the result may quote or copy words from context.athleteNotes.",
-        ),
+        expect.stringContaining("No value in the result may come from context.athleteNotes."),
       );
     } finally {
       await store.close();
