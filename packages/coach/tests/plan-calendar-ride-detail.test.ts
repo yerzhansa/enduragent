@@ -22,6 +22,7 @@ const CONTROLLED_EFFORT = `${"0".repeat(24)}11`;
 const NO_CONTENT = `${"0".repeat(24)}12`;
 const FTP_TEST = `${"0".repeat(24)}13`;
 const RIDE = "a".repeat(64);
+const OTHER_RIDE = "b".repeat(64);
 const START_S = Date.parse("1998-01-14T06:40:00Z") / 1_000;
 const PROVIDER_ID = "i199801";
 
@@ -29,6 +30,12 @@ interface Part {
   readonly seconds: number;
   readonly watts: number | null;
   readonly bpm?: number;
+}
+
+interface IntervalsRecord {
+  readonly averageWatts?: number | null;
+  readonly startS?: number;
+  readonly sessionKey?: string;
 }
 
 const AS_PLANNED: readonly Part[] = [
@@ -138,7 +145,7 @@ async function harness() {
   const intervalsRecord = async (
     externalId: string,
     index: number,
-    averageWatts: number | null = 171,
+    { averageWatts = 171, startS = START_S, sessionKey = RIDE }: IntervalsRecord = {},
   ) => {
     const artifact = `${"f".repeat(63)}${index}`;
     await store.run(
@@ -158,8 +165,8 @@ async function harness() {
       "INSERT INTO source_record(id,workout_key,session_key,source,external_id,raw_sha256,quality_rank,payload_json,artifact_key) VALUES(?,?,?,?,?,?,?,?,?)",
       [
         `${"e".repeat(63)}${index}`,
-        RIDE,
-        RIDE,
+        sessionKey,
+        sessionKey,
         "intervals-icu",
         externalId,
         "c".repeat(64),
@@ -175,7 +182,13 @@ async function harness() {
             type: "Ride",
           },
           concerns: {},
-          dedup: {},
+          dedup: {
+            distance_m: 24_100,
+            duration_s: 2_700,
+            is_transition: false,
+            sport_family: "cycling",
+            start_utc: startS,
+          },
           schema_version: 1,
         }),
         artifact,
@@ -198,7 +211,7 @@ async function harness() {
        VALUES (?, ?, 0, 'cycling', 'road', ?, 3600, ?, ?, 24100, 0, ?)`,
       [RIDE, RIDE, START_S, TODAY, seconds, JSON.stringify(summary)],
     );
-    await intervalsRecord(PROVIDER_ID, 0, averageWatts);
+    await intervalsRecord(PROVIDER_ID, 0, { averageWatts });
   };
   const laps = async (seconds: readonly number[]) => {
     let at = START_S;
@@ -230,22 +243,26 @@ async function harness() {
       );
     }
   };
-  const intervalsStreams = async (parts: readonly Part[]) => {
+  const intervalsStreams = async (parts: readonly Part[], providerActivityId = PROVIDER_ID) => {
     const ridden = samples(parts);
-    await landIcuStreams(store, PROVIDER_ID, {
+    await landIcuStreams(store, providerActivityId, {
       time: ridden.map((_, offset) => offset),
       watts: ridden.map(({ watts }) => watts),
       heartrate: ridden.map(({ bpm }) => bpm),
     });
   };
   const matches = createPlanWorkoutMatchRepository(store);
-  const match = async (planWorkoutId: string, decision: "confirmed" | "suggested") =>
+  const match = async (
+    planWorkoutId: string,
+    decision: "confirmed" | "suggested",
+    providerActivityId = PROVIDER_ID,
+  ) =>
     matches.observe({
       id: `${"0".repeat(24)}M1`,
       planId: PLAN_ID,
       planWorkoutId,
       activityId: RIDE,
-      providerActivityId: PROVIDER_ID,
+      providerActivityId,
       providerEventId: null,
       source: "heuristic",
       decision,
@@ -498,6 +515,63 @@ describe("plan.calendar ride-plan-detail", () => {
     ]);
     if (read.alignedBy.chart.kind !== "power") throw new Error("Expected a chart");
     expect(read.alignedBy.chart.segments[1]?.points[0]).toEqual([0, 228]);
+  });
+
+  it("never reads another ride's streams under a stored id that left the session", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.intervalsRecord("i1997", 1, { sessionKey: OTHER_RIDE });
+    await test.intervalsStreams(
+      AS_PLANNED.map((part) => ({ ...part, watts: 300 })),
+      "i1997",
+    );
+    await test.intervalsStreams(AS_PLANNED);
+    await test.match(CONTROLLED_EFFORT, "confirmed", "i1997");
+
+    const read = await test.stepsOf();
+
+    expect(read.alignedBy.chart.kind).toBe("power");
+    if (read.alignedBy.chart.kind !== "power") return;
+    expect(read.alignedBy.chart.segments[1]?.points[0]).toEqual([0, 228]);
+  });
+
+  it("prefers the session's intervals.icu record with power over one with heart rate only", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.intervalsRecord("i1998", 1);
+    await test.intervalsStreams(
+      AS_PLANNED.map((part) => ({ ...part, watts: null })),
+      "i1998",
+    );
+    await test.intervalsStreams(AS_PLANNED);
+    await test.match(CONTROLLED_EFFORT, "confirmed", "i1998");
+
+    const read = await test.stepsOf();
+
+    expect(read.alignedBy.chart.kind).toBe("power");
+    if (read.alignedBy.chart.kind !== "power") return;
+    expect(read.alignedBy.chart.segments[1]?.points[0]).toEqual([0, 228]);
+  });
+
+  it("shifts intervals.icu's streams to the session's start", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.laps(AS_PLANNED.map((part) => part.seconds));
+    await test.intervalsRecord("i1998", 1, { startS: START_S + 90 });
+    await test.intervalsStreams(
+      [{ seconds: 510, watts: 140, bpm: 118 }, ...AS_PLANNED.slice(1)],
+      "i1998",
+    );
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+
+    const read = await test.stepsOf();
+
+    if (read.alignedBy.kind !== "laps") throw new Error("Expected laps");
+    expect(
+      read.alignedBy.slots
+        .slice(0, 3)
+        .map(({ done }) => (done.kind === "done" ? done.averagePowerW : null)),
+    ).toEqual([140, 228, 126]);
   });
 
   it("reports no laps when a lap in the file has no start time", async () => {
