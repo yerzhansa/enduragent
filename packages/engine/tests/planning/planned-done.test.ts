@@ -673,6 +673,24 @@ describe("planned against done for one ride", () => {
     ).toEqual([asPlanned, ...rep, ...rep, ...rep, ...rep, asPlanned]);
   });
 
+  it("never lines up a ride that missed the lap press after the warm-up", () => {
+    const hard35 = intervalWorkout(3, [480, 240, 180, 360]);
+
+    expect([
+      readingOf(hard35, [720, 180, 240, 180, 240, 180, 360]),
+      readingOf(hard35, [720, 180, 240, 180, 150]),
+      readingOf(hard35, [720, 180, 240, 180, 240, 180, 180]),
+    ]).toEqual(Array(3).fill("time/laps-dont-match"));
+  });
+
+  it("lines up a warm-up one rep long when the laps after it follow the plan", () => {
+    const hard35 = intervalWorkout(3, [480, 240, 180, 360]);
+
+    expect(readingOf(hard35, [720, 240, 180, 240, 180, 240, 180, 360])).toEqual(
+      Array.from({ length: 8 }, (_, step) => [step, step, "done"]),
+    );
+  });
+
   it("keeps the whole-ride comparison when a ride ends inside its last step", () => {
     const easy = steadyWorkout([
       ["warm-up", 300],
