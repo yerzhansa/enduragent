@@ -150,6 +150,30 @@ test.describe("The note for the coach", () => {
     }
   });
 
+  test("keeps a note typed just before the window reloads", async ({ playwright }) => {
+    const { scenario, workouts } = await launchWithPlan(playwright);
+    try {
+      await openCalendar(scenario);
+      const typed = await openCard(scenario, workouts.later);
+      await typed.getByRole("textbox", { name: LABEL, exact: true }).fill(SHORT_NOTE);
+      await scenario.page.reload();
+      await expect(scenario.page.locator("[data-shell]")).toHaveAttribute(
+        "data-onboarding",
+        "settled",
+        { timeout: 30_000 },
+      );
+      await scenario.page.clock.setFixedTime(new Date(`${isoDay(MONDAY)}T12:00:00Z`));
+      await openCalendar(scenario);
+      const reopened = await openCard(scenario, workouts.later);
+      await expect(
+        reopened.getByRole("textbox", { name: LABEL, exact: true }),
+        "the note typed just before the reload is gone",
+      ).toHaveValue(SHORT_NOTE);
+    } finally {
+      await close(scenario);
+    }
+  });
+
   test("shows a past workout's note read-only and no block on a past workout without one", async ({
     playwright,
   }) => {
