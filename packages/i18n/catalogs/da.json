@@ -2075,6 +2075,16 @@
         "load": "Træningsbelastning ≈ {{load}}",
         "move": "Flyt…",
         "moving": "Flyttes i intervals.icu",
+        "note": {
+          "counter": "{{used}} af {{max}}",
+          "failed": "Din note blev ikke gemt.",
+          "help": "Kun træneren læser noten. Den sendes ikke til intervals.icu.",
+          "placeholder": "Er der noget, træneren skal vide før denne tur?",
+          "saved": "Gemt",
+          "saving": "Gemmer…",
+          "title": "Note til træneren",
+          "tryAgain": "Prøv igen"
+        },
         "onIntervals": "På intervals.icu",
         "onIntervalsYours": "På intervals.icu, med din ændring",
         "part": {

@@ -1471,6 +1471,16 @@
         "load": "Load ≈ {{load}}",
         "move": "Move…",
         "moving": "Moving on intervals.icu",
+        "note": {
+          "counter": "{{used}} of {{max}}",
+          "failed": "Your note was not saved.",
+          "help": "Only the coach reads this. It does not go to intervals.icu.",
+          "placeholder": "Anything the coach should know before this ride?",
+          "saved": "Saved",
+          "saving": "Saving…",
+          "title": "Note for the coach",
+          "tryAgain": "Try again"
+        },
         "onIntervals": "On intervals.icu",
         "onIntervalsYours": "On intervals.icu, with your edit",
         "part": {

@@ -1,8 +1,10 @@
 import { z } from "zod";
 import {
   ActivePlanReadModelSchema,
+  PLAN_UPCOMING_NOTES_MAX,
   PlanDateKeySchema,
   PlanNavigationTargetSchema,
+  PlanUpcomingNoteSchema,
   PlanWorkoutReadModelSchema,
 } from "./planning-read.js";
 
@@ -67,6 +69,8 @@ export const PlanReferenceToolResultSchema = z.discriminatedUnion("status", [
     .object({
       status: z.literal("unavailable"),
       reason: z.enum(["no-plan", "outside-plan-dates", "workout-not-found"]),
+      upcomingNotes: z.array(PlanUpcomingNoteSchema).max(PLAN_UPCOMING_NOTES_MAX).optional(),
+      upcomingNotesLeftOut: z.number().int().nonnegative().optional(),
     })
     .strict(),
   z

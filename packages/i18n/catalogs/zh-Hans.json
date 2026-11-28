@@ -2030,6 +2030,16 @@
         "load": "训练负荷 ≈ {{load}}",
         "move": "移动…",
         "moving": "正在 intervals.icu 中移动",
+        "note": {
+          "counter": "{{used}} / {{max}}",
+          "failed": "备注未保存。",
+          "help": "只有教练会阅读此备注，不会发送到 intervals.icu。",
+          "placeholder": "这次骑行前，有什么需要教练知道的吗？",
+          "saved": "已保存",
+          "saving": "正在保存…",
+          "title": "给教练的备注",
+          "tryAgain": "重试"
+        },
         "onIntervals": "已在 intervals.icu 上",
         "onIntervalsYours": "已在 intervals.icu 上，含你的修改",
         "part": {

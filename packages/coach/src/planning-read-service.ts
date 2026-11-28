@@ -6,13 +6,17 @@ import {
   type PlanWorkoutReadModel,
 } from "@enduragent/coach-contract";
 import {
+  addCivilDays,
   createPlanRepository,
+  createPlanWorkoutNoteRepository,
   planWeekIndex,
   planWeekRange,
+  type PlanWorkoutNote,
   type PlanWorkoutRecord,
 } from "@enduragent/kernel/planning";
 import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
 import { phaseForWeek } from "./plan-phase.js";
+import { athleteNoteOf, upcomingNotes } from "./workout-notes.js";
 
 export interface PlanningReadService {
   getPlanningReadModel(
@@ -70,7 +74,10 @@ function workoutDetails(row: PlanWorkoutRecord): {
   };
 }
 
-function workoutReadModel(row: PlanWorkoutRecord): PlanWorkoutReadModel {
+function workoutReadModel(
+  row: PlanWorkoutRecord,
+  note: PlanWorkoutNote | undefined,
+): PlanWorkoutReadModel {
   const details = workoutDetails(row);
   return {
     id: row.id,
@@ -81,6 +88,7 @@ function workoutReadModel(row: PlanWorkoutRecord): PlanWorkoutReadModel {
     ...details,
     origin: row.origin,
     navigation: { destination: "plan", focus: "workout", entityId: row.id },
+    ...(note === undefined ? {} : { athleteNote: athleteNoteOf(note) }),
   };
 }
 
@@ -106,6 +114,7 @@ export function createPlanningReadService(input: PlanningReadServiceInput): Plan
       const currentWeek = week.kind === "inside" ? week.weekIndex : null;
       const range = currentWeek === null ? null : planWeekRange(plan, currentWeek);
       const planWorkouts = await plans.readWorkouts(plan.id);
+      const notes = await createPlanWorkoutNoteRepository(input.store).readForPlan(plan.id);
       const currentWorkouts =
         range === null
           ? []
@@ -114,7 +123,7 @@ export function createPlanningReadService(input: PlanningReadServiceInput): Plan
                 (workout) =>
                   workout.dateKey >= range.startDateKey && workout.dateKey <= range.endDateKey,
               )
-              .map(workoutReadModel);
+              .map((workout) => workoutReadModel(workout, notes.get(workout.id)));
       const todayWorkout =
         currentWorkouts.find((workout) => workout.dateKey === asOfDateKey) ?? null;
 
@@ -137,6 +146,11 @@ export function createPlanningReadService(input: PlanningReadServiceInput): Plan
           workouts: currentWorkouts,
           todayWorkout,
           navigation: { destination: "plan", focus: "active-plan", entityId: plan.id },
+          ...upcomingNotes(
+            planWorkouts,
+            notes,
+            range === null ? asOfDateKey : addCivilDays(range.endDateKey, 1),
+          ),
         },
       });
     },

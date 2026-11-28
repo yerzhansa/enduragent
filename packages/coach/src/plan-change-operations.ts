@@ -59,7 +59,7 @@ import {
 import { dayStartInTZ, type PlanFtpAdapter } from "@enduragent/engine/sport";
 import { z } from "zod";
 import type { IntentTranslationPort } from "@enduragent/engine";
-import { supportedChangeKinds, translateChangeRequest } from "./plan-change-translator.js";
+import { changeTranslationFacts, translateChangeRequest } from "./plan-change-translator.js";
 
 export const PROPOSAL_STALE_AFTER_HOURS = 24;
 
@@ -788,12 +788,10 @@ export function createPlanChangeOperations(input: {
       )
         throw new PlanCreationStoreError("stale-version");
       const result = await translateChangeRequest(submission.text, {
-        allowedKinds: supportedChangeKinds,
         eligibleWorkouts: (choice?.eligible ?? []).map(({ workoutId }) => ({ workoutId })),
         supportingEvents: draft.supportingEvents.map(({ id }) => ({ id })),
         translator: input.translator,
-        today: civilDate(today),
-        ...(language === undefined ? {} : { language }),
+        ...(await changeTranslationFacts(input.store, request.planId, today, language)),
       });
       completed = PlanChangePendingCheckSchema.parse({ ...wire, state: "ready", result });
     } catch {

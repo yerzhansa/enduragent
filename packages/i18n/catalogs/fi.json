@@ -2075,6 +2075,16 @@
         "load": "Harjoituskuorma ≈ {{load}}",
         "move": "Siirrä…",
         "moving": "Siirretään intervals.icu-palvelussa",
+        "note": {
+          "counter": "{{used}} / {{max}}",
+          "failed": "Muistiinpanoasi ei tallennettu.",
+          "help": "Vain valmentaja lukee tämän. Sitä ei lähetetä intervals.icu-palveluun.",
+          "placeholder": "Onko jotain, mitä valmentajan pitäisi tietää ennen tätä lenkkiä?",
+          "saved": "Tallennettu",
+          "saving": "Tallennetaan…",
+          "title": "Muistiinpano valmentajalle",
+          "tryAgain": "Yritä uudelleen"
+        },
         "onIntervals": "intervals.icu-palvelussa",
         "onIntervalsYours": "intervals.icu-palvelussa, omalla muutoksellasi",
         "part": {

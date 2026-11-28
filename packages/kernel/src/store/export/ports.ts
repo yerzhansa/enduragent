@@ -115,6 +115,7 @@ export const PURE_AUTHORED_TABLES = [
   "plan_workout",
   "plan_workout_drift",
   "plan_workout_match",
+  "plan_workout_note",
   "plan_weekly_review",
   "planning_request",
   "planning_request_terminal_result",

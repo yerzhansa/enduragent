@@ -9,6 +9,11 @@ import { createMoveController } from "./move-controller";
 import { createCalendarController } from "./controller";
 import { createCalendarSettingsController } from "./settings-controller";
 import { localTodayDateKey } from "./dates";
+import {
+  createWorkoutNoteController,
+  withWorkoutNote,
+  WORKOUT_NOTE_SAVE_DELAY_MS,
+} from "./note-controller";
 import { createWorkoutCardController } from "./workout-card-controller";
 
 export function startCalendar(
@@ -117,10 +122,39 @@ export function startCalendar(
     },
     publish: (next) => store.getState().setCalendarWorkout(next),
   });
+  const note = createWorkoutNoteController({
+    save: async (request) =>
+      (await clients.getClient()).call("plan.calendar", {
+        action: "save-workout-note",
+        ...request,
+      }),
+    saved: (saved) => controller.update((read) => withWorkoutNote(read, saved)),
+    refresh: () => void controller.refresh(),
+    later: (run) => {
+      const timer = setTimeout(run, WORKOUT_NOTE_SAVE_DELAY_MS);
+      return () => clearTimeout(timer);
+    },
+    publish: (next) => store.getState().setCalendarWorkoutNote(next),
+  });
+  store.getState().bindCalendarWorkoutNoteActions({
+    type: (planId, workoutId, text) => note.type(planId, workoutId, text),
+    blur: () => note.blur(),
+    retry: () => note.retry(),
+    flush: () => note.flush(),
+  });
   store.getState().bindCalendarWorkoutActions({
-    open: (planId, workoutId) => workout.open(planId, workoutId),
-    close: () => workout.close(),
-    askCoach: (draft) => workout.askCoach(draft),
+    open: (planId, workoutId) => {
+      note.sheetOpen(workoutId);
+      workout.open(planId, workoutId);
+    },
+    close: () => {
+      note.sheetOpen(null);
+      workout.close();
+    },
+    askCoach: (draft) => {
+      note.sheetOpen(null);
+      workout.askCoach(draft);
+    },
   });
   store.getState().bindCalendarSettingsActions({
     load: () => void settings.load(),
@@ -155,6 +189,7 @@ export function startCalendar(
   return () => {
     dispose();
     approve.dispose();
+    note.dispose();
     store.getState().bindCalendarActions(null);
     store.getState().bindCalendarApproveActions(null);
     store.getState().bindCalendarSettingsActions(null);
@@ -162,5 +197,6 @@ export function startCalendar(
     store.getState().bindCalendarMoveActions(null);
     store.getState().bindCalendarDetailsActions(null);
     store.getState().bindCalendarWorkoutActions(null);
+    store.getState().bindCalendarWorkoutNoteActions(null);
   };
 }

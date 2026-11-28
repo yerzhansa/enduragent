@@ -2030,6 +2030,16 @@
         "load": "負荷 ≈ {{load}}",
         "move": "移動…",
         "moving": "正在 intervals.icu 中移動",
+        "note": {
+          "counter": "{{used}} / {{max}}",
+          "failed": "備註未儲存。",
+          "help": "只有教練會閱讀此備註，不會傳送到 intervals.icu。",
+          "placeholder": "這次騎乘前，有什麼需要教練知道的嗎？",
+          "saved": "已儲存",
+          "saving": "正在儲存…",
+          "title": "給教練的備註",
+          "tryAgain": "重試"
+        },
         "onIntervals": "已在 intervals.icu 上",
         "onIntervalsYours": "已在 intervals.icu 上，含你的修改",
         "part": {

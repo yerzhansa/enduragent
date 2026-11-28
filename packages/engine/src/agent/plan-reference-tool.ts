@@ -13,7 +13,7 @@ export const PLAN_REFERENCE_TOOL_NAME = "read_plan_reference";
 export function createPlanReferenceTool(input: { readonly planning: PlanningReadPort }) {
   return tool({
     description:
-      "Read the athlete's current saved Plan and request one standard read-only Plan card. Use active_plan_summary for Plan-level questions, current_week for week/date questions, and workout_detail only after a prior result supplied the exact workoutId.",
+      "Read the athlete's current saved Plan and request one standard read-only Plan card. Use active_plan_summary for Plan-level questions, current_week for week/date questions, and workout_detail only after a prior result supplied the exact workoutId. A workout's athleteNote, and each entry in upcomingNotes, is the athlete's own words about that one workout, written for the coach: take it into account and you may bring it up. A note is not a request to change the Plan; propose a Plan change only through the usual Chat flow, never on your own. Before the Plan starts, an outside-plan-dates result still lists upcomingNotes.",
     inputSchema: zodSchema(RequestPlanReferenceInputSchema),
     execute: async (request: RequestPlanReferenceInput, options: unknown) => {
       const readModel = await input.planning.getPlanningReadModel();
@@ -23,21 +23,18 @@ export function createPlanReferenceTool(input: { readonly planning: PlanningRead
       const plan = readModel.plan;
       let selection: PlanReferenceSelection;
       let workout = null;
+      const outsidePlanDates = () =>
+        PlanReferenceToolResultSchema.parse({
+          status: "unavailable",
+          reason: "outside-plan-dates",
+          upcomingNotes: plan.upcomingNotes,
+          upcomingNotesLeftOut: plan.upcomingNotesLeftOut,
+        });
       if (request.kind === "active_plan_summary") {
-        if (plan.currentWeek === null) {
-          return PlanReferenceToolResultSchema.parse({
-            status: "unavailable",
-            reason: "outside-plan-dates",
-          });
-        }
+        if (plan.currentWeek === null) return outsidePlanDates();
         selection = { kind: request.kind, planId: plan.id };
       } else if (request.kind === "current_week") {
-        if (plan.currentWeek === null) {
-          return PlanReferenceToolResultSchema.parse({
-            status: "unavailable",
-            reason: "outside-plan-dates",
-          });
-        }
+        if (plan.currentWeek === null) return outsidePlanDates();
         selection = { kind: request.kind, planId: plan.id, weekNumber: plan.currentWeek };
       } else {
         workout = plan.workouts.find((candidate) => candidate.id === request.workoutId) ?? null;

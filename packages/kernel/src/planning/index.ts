@@ -24,3 +24,4 @@ export * from "./pending-check-repository.js";
 export * from "./calendar-mirror-repository.js";
 export * from "./cleanup-hold-repository.js";
 export * from "./activity-review-repository.js";
+export * from "./workout-note-repository.js";

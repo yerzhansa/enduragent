@@ -2442,6 +2442,16 @@
         "load": "Belastning ≈ {{load}}",
         "move": "Flytta…",
         "moving": "Flyttas i intervals.icu",
+        "note": {
+          "counter": "{{used}} av {{max}}",
+          "failed": "Din anteckning sparades inte.",
+          "help": "Bara tränaren läser anteckningen. Den skickas inte till intervals.icu.",
+          "placeholder": "Något tränaren bör veta före den här cykelturen?",
+          "saved": "Sparat",
+          "saving": "Sparar…",
+          "title": "Anteckning till tränaren",
+          "tryAgain": "Försök igen"
+        },
         "onIntervals": "På intervals.icu",
         "onIntervalsYours": "På intervals.icu, med din ändring",
         "part": {

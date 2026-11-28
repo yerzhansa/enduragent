@@ -2075,6 +2075,16 @@
         "load": "Carga ≈ {{load}}",
         "move": "Mover…",
         "moving": "Movendo no intervals.icu",
+        "note": {
+          "counter": "{{used}} de {{max}}",
+          "failed": "Sua nota não foi salva.",
+          "help": "Só o treinador lê esta nota. Ela não vai para o intervals.icu.",
+          "placeholder": "Algo que o treinador deva saber antes desta pedalada?",
+          "saved": "Salvo",
+          "saving": "Salvando…",
+          "title": "Nota para o treinador",
+          "tryAgain": "Tentar novamente"
+        },
         "onIntervals": "No intervals.icu",
         "onIntervalsYours": "No intervals.icu, com sua alteração",
         "part": {

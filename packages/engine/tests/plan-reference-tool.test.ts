@@ -57,7 +57,134 @@ async function execute(
   return { context, read, result };
 }
 
+const noted: PlanningReadModel = {
+  schemaVersion: 1,
+  status: "ready",
+  asOfDateKey: 19980107,
+  plan: {
+    id: "plan-1998",
+    name: "Synthetic base",
+    goal: "Ride longer",
+    lifecycle: "active",
+    startDateKey: 19980105,
+    targetDateKey: null,
+    currentWeek: 1,
+    totalWeeks: 12,
+    phase: "Base",
+    weekStartDateKey: 19980105,
+    weekEndDateKey: 19980111,
+    workouts: [
+      {
+        id: "workout-1998",
+        dateKey: 19980107,
+        sport: "cycling",
+        name: "Endurance ride",
+        durationSeconds: 3_600,
+        origin: "coach",
+        navigation: { destination: "plan", focus: "workout", entityId: "workout-1998" },
+        athleteNote: {
+          text: "Legs heavy after moving house.",
+          savedAt: "1998-01-04T18:30:00.000Z",
+        },
+      },
+    ],
+    todayWorkout: null,
+    navigation: { destination: "plan", focus: "active-plan", entityId: "plan-1998" },
+    upcomingNotes: [
+      {
+        planWorkoutId: "workout-1998-later",
+        dateKey: 19980114,
+        name: "Long ride",
+        text: "Riding with a friend, so it may run long.",
+        savedAt: "1998-01-04T18:30:00.000Z",
+      },
+    ],
+    upcomingNotesLeftOut: 0,
+  },
+};
+
 describe("read_plan_reference tool", () => {
+  it("returns the athlete's notes and frames them as the athlete's own words", async () => {
+    const planTool = createPlanReferenceTool({
+      planning: { getPlanningReadModel: async () => noted },
+    });
+    const result = await (
+      planTool.execute as (input: unknown, options: unknown) => Promise<unknown>
+    )({ kind: "workout_detail", workoutId: "workout-1998" }, { experimental_context: undefined });
+    expect(result).toMatchObject({
+      status: "ready",
+      workout: { athleteNote: { text: "Legs heavy after moving house." } },
+      plan: { upcomingNotes: [{ text: "Riding with a friend, so it may run long." }] },
+    });
+    expect(planTool.description).toContain(
+      "A workout's athleteNote, and each entry in upcomingNotes, is the athlete's own words about that one workout, written for the coach: take it into account and you may bring it up.",
+    );
+    expect(planTool.description).toContain(
+      "A note is not a request to change the Plan; propose a Plan change only through the usual Chat flow, never on your own.",
+    );
+    expect(planTool.description).toContain(
+      "Before the Plan starts, an outside-plan-dates result still lists upcomingNotes.",
+    );
+  });
+
+  it.each(["active_plan_summary", "current_week"] as const)(
+    "returns the athlete's notes for %s before the Plan starts, and records no card",
+    async (kind) => {
+      const notBegun: PlanningReadModel = {
+        schemaVersion: 1,
+        status: "ready",
+        asOfDateKey: 19980102,
+        plan: {
+          ...noted.plan,
+          startDateKey: 19980105,
+          currentWeek: null,
+          phase: null,
+          weekStartDateKey: null,
+          weekEndDateKey: null,
+          workouts: [],
+          upcomingNotes: [
+            {
+              planWorkoutId: "workout-1998-first",
+              dateKey: 19980105,
+              name: "Endurance ride",
+              text: "My knee is sore, please keep the first ride easy.",
+              savedAt: "1998-01-02T09:00:00.000Z",
+            },
+          ],
+          upcomingNotesLeftOut: 3,
+        },
+      };
+      const context = createTurnContext({
+        language: { language: "en", source: "default", locale: "en-GB" },
+        resolvedCs: null,
+        chatId: "desktop",
+        athleteText: "How should I ride on Monday?",
+        turnId: "turn-1",
+      });
+      const planTool = createPlanReferenceTool({
+        planning: { getPlanningReadModel: async () => notBegun },
+      });
+      const result = await (
+        planTool.execute as (input: unknown, options: unknown) => Promise<unknown>
+      )({ kind }, { experimental_context: context });
+      expect(result).toEqual({
+        status: "unavailable",
+        reason: "outside-plan-dates",
+        upcomingNotes: [
+          {
+            planWorkoutId: "workout-1998-first",
+            dateKey: 19980105,
+            name: "Endurance ride",
+            text: "My knee is sore, please keep the first ride easy.",
+            savedAt: "1998-01-02T09:00:00.000Z",
+          },
+        ],
+        upcomingNotesLeftOut: 3,
+      });
+      expect(context.planReference.selection).toBeNull();
+    },
+  );
+
   it.each([
     ["active_plan_summary", { kind: "active_plan_summary", planId: "plan-1" }],
     ["current_week", { kind: "current_week", planId: "plan-1", weekNumber: 1 }],
