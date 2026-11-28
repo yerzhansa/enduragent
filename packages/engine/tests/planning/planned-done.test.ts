@@ -235,9 +235,9 @@ function microIntervals(blocks: readonly number[]): PlanWorkoutContent {
   };
 }
 
-function alignmentOf(parts: readonly Ridden[]) {
+function alignmentOf(parts: readonly Ridden[], content = THRESHOLD_4X8) {
   const ride = ridden(parts);
-  return steps(detail({ laps: ride.laps, samples: ride.samples })).alignedBy;
+  return steps(detail({ content, laps: ride.laps, samples: ride.samples })).alignedBy;
 }
 
 function spans(alignment: ReturnType<typeof byLaps>) {
@@ -731,6 +731,25 @@ describe("planned against done for one ride", () => {
         ? alignment.slots.map((slot) => (slot.done.kind === "done" ? slot.done.length : null))
         : alignment.reason,
     ).toEqual([{ kind: "long", seconds: 480 }, ...rep, ...rep, ...rep, ...rep, asPlanned]);
+  });
+
+  it("lines up a warm-up one rep long whenever there is a lap for every step", () => {
+    const hard35 = intervalWorkout(3, [480, 240, 180, 360]);
+    const laps = [690, 180, 120, 180, 120, 180, 120, 360];
+    const alignment = alignmentOf(
+      laps.map((seconds) => ({ seconds, watts: null })),
+      hard35,
+    );
+
+    expect(
+      alignment.kind === "laps"
+        ? alignment.slots.map((slot) => (slot.done.kind === "done" ? slot.done.length : null))
+        : alignment.reason,
+    ).toEqual([
+      { kind: "long", seconds: 210 },
+      ...Array(6).fill({ kind: "short", seconds: 60 }),
+      { kind: "as-planned" },
+    ]);
   });
 
   it("keeps the whole-ride comparison when a ride ends inside its last step", () => {
