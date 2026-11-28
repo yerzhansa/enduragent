@@ -153,6 +153,24 @@ describe("the note controller", () => {
     expect(test.pending.map((call) => call.request.note)).toEqual(["First, then closed"]);
   });
 
+  it("reopens a workout on its unsaved text while a save is out, and sends the last text last", async () => {
+    const test = harness();
+    test.controller.type(PLAN, FIRST, "A");
+    test.controller.blur();
+    test.controller.type(PLAN, FIRST, "AB");
+    test.controller.sheetOpen(null);
+    test.controller.sheetOpen(FIRST);
+    expect(test.state()).toMatchObject({ workoutId: FIRST, text: "AB" });
+    test.controller.type(PLAN, FIRST, "XYZ");
+    test.controller.blur();
+    expect(test.pending.map((call) => call.request.note)).toEqual(["A"]);
+    await test.settle();
+    expect(test.pending.map((call) => call.request.note)).toEqual(["XYZ"]);
+    await test.settle();
+    expect(test.pending).toEqual([]);
+    expect(test.state()).toMatchObject({ text: "XYZ", status: "saved" });
+  });
+
   it("drops the note and reloads the Calendar when the save is refused as read-only", async () => {
     const test = harness();
     test.controller.type(PLAN, FIRST, "Typed at midnight");
