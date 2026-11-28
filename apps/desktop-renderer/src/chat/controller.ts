@@ -263,13 +263,6 @@ export function createChatController(input: {
     !decisionLoaded ||
     decision?.status === "unanswered" ||
     (decision?.status === "answered" && decision.continuation.status === "pending");
-  const commitmentQuestionAllowsChat = (): boolean =>
-    planCreation !== null &&
-    (planCreation.pendingCommitment !== null ||
-      (!planCreationPaused &&
-        (planCreationEditingKey === "commitments" ||
-          (planCreationEditingKey === null &&
-            planCreation.openQuestion?.kind === "commitments-question"))));
   const planCreationBlocksWork = (): boolean =>
     planCreationDiscardConfirmationOpen ||
     planCreationActivateConfirmationOpen ||
@@ -278,7 +271,6 @@ export function createChatController(input: {
       planCreationEditingKey === null) ||
     (!planCreationPaused &&
       planCreation !== null &&
-      !commitmentQuestionAllowsChat() &&
       (planCreationEditingKey !== null || planCreation.openQuestion !== null));
   const decisionBlocksReset = (): boolean =>
     !decisionLoaded ||

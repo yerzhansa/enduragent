@@ -458,8 +458,9 @@ describe("chat view adapter", () => {
     });
     adapter.view.render(EMPTY_CHAT_STATE, controls({ planCreation: planCreation("commitments") }));
     expect(published.at(-1)).toMatchObject({
-      inputDisabled: false,
-      composerPlaceholder: "Message your coach",
+      sendDisabled: true,
+      inputDisabled: true,
+      composerPlaceholder: "Finish the Plan question above",
     });
     adapter.view.render(EMPTY_CHAT_STATE, controls({ planCreation: planCreation(null, true) }));
     expect(published.at(-1)).toMatchObject({
