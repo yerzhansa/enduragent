@@ -157,6 +157,8 @@
         "historyFirstSync": "앱이 처음 동기화했을 때 intervals.icu에 있던 값",
         "historyFrom": "출처",
         "historyLabel": "FTP 기록",
+        "historyPlanEstimate": "intervals.icu 추정값, 계획을 승인할 때 선택함",
+        "historyPlanTyped": "직접 입력함, 계획을 승인할 때 intervals.icu에 설정됨",
         "historyWatts": "FTP",
         "historyYou": "intervals.icu에서 직접 설정함",
         "indoorSource": "· {{source}}",
@@ -204,6 +206,7 @@
         "sourceCoach": "{{date}}에 코치의 제안으로 intervals.icu에 설정됨",
         "sourceFromIntervals": "intervals.icu에서 가져옴",
         "sourceInIntervals": "intervals.icu의 값",
+        "sourcePlan": "{{date}}에 계획을 승인할 때 intervals.icu에 설정됨",
         "sourceYou": "{{date}}에 intervals.icu에서 직접 설정함",
         "title": "FTP",
         "unavailable": "FTP를 읽을 수 없습니다. 이 창을 닫고 다시 시도하세요."
@@ -1797,6 +1800,15 @@
         "connect": "intervals.icu 연결",
         "dayRange": "{{first}}~{{last}}",
         "failed": "{{total}}개 중 {{sent}}개를 전송했습니다. 전송 실패: {{days}}. intervals.icu가 응답하지 않았습니다.",
+        "ftp": {
+          "byFeel": "느낌에 따른 목표로 보내기",
+          "failed": "FTP가 설정되지 않았습니다. intervals.icu가 응답하지 않았습니다. 아직 아무것도 전송되지 않았습니다.",
+          "fromToday": "오늘부터 적용됩니다. 지난 라이딩은 사용했던 FTP를 유지합니다.",
+          "header": "내 FTP",
+          "icuHas": "이제 intervals.icu에 FTP {{watts}} W가 설정되어 있습니다. 워크아웃에 이 값이 사용되므로 앱은 {{chosen}} W로 설정하지 않습니다.",
+          "noRide": "intervals.icu에 더 이상 사이클링 설정이 없습니다. 스포츠 설정에서 “Ride”를 추가한 다음 다시 시도하세요.",
+          "sets": "intervals.icu의 FTP를 {{watts}} W로 설정합니다"
+        },
         "loginBody": "이후 주차는 앱이 실행 중일 때만 전송됩니다. 창은 닫혀 있어도 괜찮습니다. 제때 전송되도록 이 옵션을 켜세요. 설정에 있는 것과 같은 스위치입니다.",
         "loginTitle": "로그인 시 Enduragent 시작",
         "notConnected": "intervals.icu가 연결되지 않았습니다. 계획은 저장되었으며, 이 워크아웃들은 “계획에만 있음”으로 표시되어 여기에서 대기합니다.",
@@ -1831,6 +1843,11 @@
       },
       "banner": {
         "detail_other": "워크아웃 {{count}}개, {{duration}}, {{date}}부터. 승인하면 전송됩니다.",
+        "firstLead": "계획이 아직 intervals.icu에 없습니다.",
+        "firstOne_other": "첫 훈련 주차(워크아웃 {{count}}개)가 승인을 기다리고 있습니다.",
+        "firstOneFtp_other": "첫 훈련 주차(워크아웃 {{count}}개)와 FTP {{watts}} W가 승인을 기다리고 있습니다.",
+        "firstTwo_other": "처음 두 훈련 주차(워크아웃 {{count}}개)가 승인을 기다리고 있습니다.",
+        "firstTwoFtp_other": "처음 두 훈련 주차(워크아웃 {{count}}개)와 FTP {{watts}} W가 승인을 기다리고 있습니다.",
         "lead": "{{week}}주차가 준비되었습니다:",
         "review": "검토 및 승인"
       },
@@ -2041,6 +2058,7 @@
         "close": "닫기",
         "export": "이 날의 워크아웃 내보내기",
         "ftpLine": "목표 기준 FTP는 intervals.icu에서 가져온 {{watts}} W입니다.",
+        "ftpLinePending": "목표 기준 FTP는 {{watts}} W이며, 승인하면 intervals.icu에 설정됩니다.",
         "load": "부하 ≈ {{load}}",
         "max": "최대",
         "move": "이동…",
