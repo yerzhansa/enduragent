@@ -46,7 +46,9 @@ export function differenceText(
         ? say("chat.planChange.ftpTestRemovedRaceWindow")
         : row.reason === "weekly-hours"
           ? say("chat.planChange.ftpTestRemovedWeeklyHours")
-          : say("chat.planChange.ftpTestRemoved");
+          : row.reason === "hard-week-done"
+            ? say("chat.planChange.ftpTestRemovedHardWeekDone")
+            : say("chat.planChange.ftpTestRemoved");
     if (after.date !== null && after.date !== before.date)
       return say("chat.planChange.ftpTestMoved", { date: formatCivilDate(after.date) });
   }

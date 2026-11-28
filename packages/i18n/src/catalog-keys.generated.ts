@@ -429,6 +429,7 @@ export type CatalogKey =
   | "chat.planChange.ftpSource.manual"
   | "chat.planChange.ftpTestMoved"
   | "chat.planChange.ftpTestRemoved"
+  | "chat.planChange.ftpTestRemovedHardWeekDone"
   | "chat.planChange.ftpTestRemovedRaceWindow"
   | "chat.planChange.ftpTestRemovedWeeklyHours"
   | "chat.planChange.ftpWatts"

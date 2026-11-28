@@ -721,6 +721,50 @@ describe("the FTP test through Plan Changes", () => {
     });
   });
 
+  it("says the only days left are in weeks that have already had their hard session", () => {
+    const value = input({
+      availability: {
+        mode: "fixed",
+        weeklyHoursLimit: 6,
+        longestWorkoutHours: 2,
+        usableWeekdays: [1, 2, 3, 4, 6],
+      },
+      restriction: { kind: "max-duration", hours: 0.75, endDate: "1998-01-07" },
+    });
+    const race = (draft: CreationDraft, date: string) => {
+      const result = applySupportingEventIntent({
+        draft,
+        intent: {
+          kind: "supporting-event",
+          operation: "add",
+          name: "Club race",
+          date,
+          role: "Important",
+        },
+        eventId: `club-${date}`,
+        todayDateKey: 19980106,
+        rules: rules(value),
+      });
+      if (result.status !== "changed") throw new Error(result.explanation);
+      return result;
+    };
+    const draft = testDraft(value);
+    expect(tests(draft)).toMatchObject([{ date: "1998-01-12" }]);
+    const first = race(draft, "1998-01-17").after;
+    expect(tests(first)).toMatchObject([{ date: "1998-01-19" }]);
+    const second = race(first, "1998-01-24").after;
+    const [moved] = tests(second);
+    expect(moved).toMatchObject({ date: "1998-01-26" });
+    const third = race(second, "1998-01-31");
+    expect(tests(third.after)).toEqual([]);
+    expect(third.diff).toContainEqual({
+      workoutId: moved?.id,
+      before: moved,
+      after: null,
+      reason: "hard-week-done",
+    });
+  });
+
   it("takes the place of the nearest hard session in the week it moves into, and Undo restores it", () => {
     const draft = testDraft(pool);
     const result = applySupportingEventIntent({

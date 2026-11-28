@@ -80,7 +80,7 @@ function insertByDate(week: Week, workout: Workout): void {
   week.workouts.splice(index === -1 ? week.workouts.length : index, 0, workout);
 }
 
-export type FtpTestRemoval = "race-window" | "weekly-hours";
+export type FtpTestRemoval = "race-window" | "weekly-hours" | "hard-week-done";
 
 interface Move {
   readonly week: Week;
@@ -93,6 +93,7 @@ interface Search {
   readonly before: number;
   readonly weekly: boolean;
   readonly outright: boolean;
+  readonly hardWeek: boolean;
 }
 
 export function keepFtpTestsFit(input: {
@@ -176,6 +177,7 @@ export function keepFtpTestsFit(input: {
   const target = (test: Workout, fromKey: number, home: Week, search: Search): Move | null => {
     for (const week of after.weeks) {
       if (
+        search.hardWeek &&
         week !== home &&
         week.workouts.some((workout) => isHardKind(workout.kind) && !live(workout))
       )
@@ -213,16 +215,18 @@ export function keepFtpTestsFit(input: {
       const fromKey = dateKeyFromText(from);
       const fit = (search: Search) => target(test, fromKey, home, search);
       const slot =
-        fit({ before: raceStart, weekly: true, outright: false }) ??
-        fit({ before: raceStart, weekly: true, outright: true });
+        fit({ before: raceStart, weekly: true, outright: false, hardWeek: true }) ??
+        fit({ before: raceStart, weekly: true, outright: true, hardWeek: true });
       const reason: FtpTestRemoval | null =
         slot !== null
           ? null
-          : fit({ before: eventKey, weekly: true, outright: true }) !== null
+          : fit({ before: eventKey, weekly: true, outright: true, hardWeek: true }) !== null
             ? "race-window"
-            : fit({ before: eventKey, weekly: false, outright: true }) !== null
+            : fit({ before: eventKey, weekly: false, outright: true, hardWeek: true }) !== null
               ? "weekly-hours"
-              : null;
+              : fit({ before: eventKey, weekly: false, outright: true, hardWeek: false }) !== null
+                ? "hard-week-done"
+                : null;
       if (reason !== null) removals.set(test.id, reason);
       home.workouts = home.workouts.filter((workout) => workout !== test);
       if (slot === null) continue;

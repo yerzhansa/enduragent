@@ -1212,6 +1212,13 @@ describe("Plan Change cards", () => {
       "Removed: no week left in your Plan has room for it within your weekly hours.",
     ],
     [
+      "removed because only weeks that had their hard session were left",
+      { kind: "hard-weekday", day: 1 },
+      null,
+      { reason: "hard-week-done" },
+      "Removed: the only days left are in weeks that have already had their hard session.",
+    ],
+    [
       "brought back by Undo",
       { kind: "inverse", changeId: "change-applied" },
       { ...workout, date: "1998-09-12" },

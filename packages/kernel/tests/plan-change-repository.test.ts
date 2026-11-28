@@ -223,6 +223,7 @@ describe("Plan Change diff rows", () => {
     removed,
     { ...removed, reason: "race-window" },
     { ...removed, reason: "weekly-hours" },
+    { ...removed, reason: "hard-week-done" },
   ] satisfies PlanChangeEnvelope["diff"])("stores and reads back the row %o", async (row) => {
     const { repository, previewInput } = await activePlan();
     expect(

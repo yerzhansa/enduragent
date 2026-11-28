@@ -16,7 +16,7 @@ export const PlanChangeEnvelopeSchema = z
         workoutId: z.string(),
         before: z.json(),
         after: z.json(),
-        reason: z.enum(["race-window", "weekly-hours"]).optional(),
+        reason: z.enum(["race-window", "weekly-hours", "hard-week-done"]).optional(),
       }),
     ),
     totals: z.object({ before: TotalsSchema, after: TotalsSchema }),

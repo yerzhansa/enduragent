@@ -318,7 +318,7 @@ export const PlanChangeModelSchema = z
           workoutId: z.string().min(1),
           before: PlanChangeWorkoutSchema.nullable(),
           after: PlanChangeWorkoutSchema.nullable(),
-          reason: z.enum(["race-window", "weekly-hours"]).optional(),
+          reason: z.enum(["race-window", "weekly-hours", "hard-week-done"]).optional(),
         })
         .strict(),
     ),

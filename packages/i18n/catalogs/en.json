@@ -491,6 +491,7 @@
       },
       "ftpTestMoved": "Moved to {{date}}: its day no longer allows 60 minutes of hard training.",
       "ftpTestRemoved": "Removed: no day left in your Plan allows 60 minutes of hard training.",
+      "ftpTestRemovedHardWeekDone": "Removed: the only days left are in weeks that have already had their hard session.",
       "ftpTestRemovedRaceWindow": "Removed: the only days left that could hold it are in the last 7 days before your Event.",
       "ftpTestRemovedWeeklyHours": "Removed: no week left in your Plan has room for it within your weekly hours.",
       "ftpWatts": "FTP in watts",
