@@ -718,6 +718,10 @@ describe("planned against done for one ride", () => {
     expect(readingOf(hard35, [720, 240, 180, 240, 180, 240, 180, 360])).toEqual(
       Array.from({ length: 8 }, (_, step) => [step, step, "done"]),
     );
+    expect(readingOf(hard35, [720, 240, 180, 240, 180, 240, 540])).toEqual([
+      ...Array.from({ length: 6 }, (_, step) => [step, step, "done"]),
+      [6, 7, "done"],
+    ]);
   });
 
   it("lines up a warm-up one rep long when every rep after it is off by one amount", () => {
