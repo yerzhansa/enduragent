@@ -187,14 +187,18 @@ function recordedRide(
 }
 
 const SMART_GAPS = [1, 3, 8, 2, 5, 7, 4, 6];
-const SMART_OFFSETS = new Set(
-  Array.from({ length: 400 }, (_, count) =>
-    Array.from({ length: count }, (__, index) => SMART_GAPS[index % SMART_GAPS.length] ?? 1).reduce(
-      (total, gap) => total + gap,
-      0,
-    ),
-  ),
-);
+
+function smartOffsets(untilS: number): ReadonlySet<number> {
+  const offsets = new Set<number>();
+  let at = 0;
+  for (let index = 0; at < untilS; index += 1) {
+    offsets.add(at);
+    at += SMART_GAPS[index % SMART_GAPS.length] ?? 1;
+  }
+  return offsets;
+}
+
+const SMART_OFFSETS = smartOffsets(1_200);
 
 function microIntervals(blocks: readonly number[]): PlanWorkoutContent {
   return {
