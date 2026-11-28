@@ -382,6 +382,24 @@ describe("plan.calendar ride-plan-detail", () => {
     expect(read.whole.length).toEqual({ kind: "as-planned" });
   });
 
+  it("compares only the whole ride when the file has automatic 10-minute laps", async () => {
+    const test = await harness();
+    const autoLapped = Array.from({ length: 18 }, (_, index) => ({
+      seconds: 600,
+      watts: 200 + (index % 3) * 10,
+      bpm: 140,
+    }));
+    await test.ride(autoLapped, { icu_ftp: 250 });
+    await test.laps(autoLapped.map((part) => part.seconds));
+    await test.fileStreams(autoLapped);
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+
+    const read = await test.stepsOf();
+
+    expect(read.alignedBy).toMatchObject({ kind: "time", reason: "laps-dont-match" });
+    expect(read.whole).toMatchObject({ plannedS: 2_700, doneS: 10_800 });
+  });
+
   it("uses intervals.icu's streams before the file arrives, past the summary's time stream", async () => {
     const test = await harness();
     await test.ride(AS_PLANNED, { icu_ftp: 250 });

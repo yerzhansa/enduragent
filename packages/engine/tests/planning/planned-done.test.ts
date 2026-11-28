@@ -58,6 +58,36 @@ function ridden(parts: readonly Ridden[]): { laps: RideLap[]; samples: RideSampl
   return { laps, samples };
 }
 
+function autoLaps(rideS: number, lapS: number): RideLap[] {
+  const laps: RideLap[] = [];
+  for (let startS = 0; startS < rideS; startS += lapS) {
+    const seconds = Math.min(lapS, rideS - startS);
+    laps.push({ startS, elapsedS: seconds, timerS: seconds });
+  }
+  return laps;
+}
+
+const ENDURANCE_2H30: PlanWorkoutContent = {
+  version: 1,
+  zone: "endurance",
+  load: 120,
+  why: "aerobic-base",
+  blocks: [
+    {
+      kind: "step",
+      step: { part: "warm-up", seconds: 900, target: { kind: "ramp", from: 50, to: 65 } },
+    },
+    {
+      kind: "step",
+      step: { part: "main", seconds: 7_200, target: { kind: "range", low: 65, high: 72 } },
+    },
+    {
+      kind: "step",
+      step: { part: "cool-down", seconds: 900, target: { kind: "steady", percent: 50 } },
+    },
+  ],
+};
+
 function detail(overrides: Partial<RidePlanInput> & Pick<RidePlanInput, "laps" | "samples">) {
   return PlanCalendarRidePlanDetailSchema.parse(
     ridePlanDetail({
@@ -83,7 +113,7 @@ function byLaps(value: ReturnType<typeof detail>) {
   return alignment;
 }
 
-const BOARD_RIDE = ridden([
+const BOARD_PARTS: readonly Ridden[] = [
   { seconds: 1_200, watts: 176 },
   { seconds: 480, watts: 274 },
   { seconds: 240, watts: 148 },
@@ -93,7 +123,32 @@ const BOARD_RIDE = ridden([
   { seconds: 240, watts: 148 },
   { seconds: 370, watts: 268 },
   { seconds: 660, watts: 140 },
-]);
+];
+
+const BOARD_RIDE = ridden(BOARD_PARTS);
+
+const AS_PLANNED: readonly Ridden[] = [
+  { seconds: 1_200, watts: 176 },
+  { seconds: 480, watts: 274 },
+  { seconds: 240, watts: 148 },
+  { seconds: 480, watts: 276 },
+  { seconds: 240, watts: 148 },
+  { seconds: 480, watts: 279 },
+  { seconds: 240, watts: 148 },
+  { seconds: 480, watts: 270 },
+  { seconds: 240, watts: 148 },
+  { seconds: 720, watts: 140 },
+];
+
+function alignmentOf(parts: readonly Ridden[]) {
+  const ride = ridden(parts);
+  return steps(detail({ laps: { kind: "placed", laps: ride.laps }, samples: ride.samples }))
+    .alignedBy;
+}
+
+function spans(alignment: ReturnType<typeof byLaps>) {
+  return alignment.slots.map((slot) => [slot.firstStep, slot.lastStep, slot.done.kind]);
+}
 
 describe("planned against done for one ride", () => {
   it("reproduces the board's rows when the last rest folds into the cool-down", () => {
@@ -284,31 +339,155 @@ describe("planned against done for one ride", () => {
     expect(laps.rows.at(-1)).toEqual({ kind: "step", slot: 9 });
   });
 
-  it("marks a step the ride never reached as not done and ignores laps after the plan", () => {
-    const ride = ridden([
-      { seconds: 1_200, watts: 176 },
-      { seconds: 480, watts: 274 },
-      { seconds: 240, watts: 148 },
-      { seconds: 480, watts: 276 },
-      { seconds: 240, watts: 148 },
-      { seconds: 480, watts: 279 },
-      { seconds: 240, watts: 148 },
-      { seconds: 480, watts: 270 },
-      { seconds: 240, watts: 148 },
-      { seconds: 0, watts: null },
-      { seconds: 900, watts: 120 },
-    ]);
-    const laps = byLaps(
-      detail({ laps: { kind: "placed", laps: ride.laps }, samples: ride.samples }),
-    );
+  it("marks every step after an early stop as not done", () => {
+    const afterRep2 = alignmentOf(AS_PLANNED.slice(0, 4));
+    const afterRep4 = alignmentOf(AS_PLANNED.slice(0, 8));
+    if (afterRep2.kind !== "laps" || afterRep4.kind !== "laps") throw new Error("Expected laps");
 
-    expect(laps.slots).toHaveLength(10);
-    expect(laps.slots[9]).toEqual({
+    expect(spans(afterRep2)).toEqual([
+      [0, 0, "done"],
+      [1, 1, "done"],
+      [2, 2, "done"],
+      [3, 3, "done"],
+      [4, 4, "not-done"],
+      [5, 5, "not-done"],
+      [6, 6, "not-done"],
+      [7, 7, "not-done"],
+      [8, 8, "not-done"],
+      [9, 9, "not-done"],
+    ]);
+    expect(afterRep2.slots[9]).toEqual({
       firstStep: 9,
       lastStep: 9,
       plannedS: 720,
       done: { kind: "not-done" },
     });
+    expect(afterRep2.rows).toEqual([
+      { kind: "step", slot: 0 },
+      {
+        kind: "repeat",
+        role: "work",
+        reps: [
+          { rep: 1, slot: 1 },
+          { rep: 2, slot: 3 },
+        ],
+        averagePowerW: 275,
+      },
+      { kind: "repeat", role: "work", reps: [{ rep: 3, slot: 5 }], averagePowerW: null },
+      { kind: "repeat", role: "work", reps: [{ rep: 4, slot: 7 }], averagePowerW: null },
+      { kind: "repeat", role: "rest", reps: [{ rep: 1, slot: 2 }], averagePowerW: 148 },
+      { kind: "repeat", role: "rest", reps: [{ rep: 2, slot: 4 }], averagePowerW: null },
+      { kind: "repeat", role: "rest", reps: [{ rep: 3, slot: 6 }], averagePowerW: null },
+      { kind: "repeat", role: "rest", reps: [{ rep: 4, slot: 8 }], averagePowerW: null },
+      { kind: "step", slot: 9 },
+    ]);
+    expect(afterRep4.rows).toEqual([
+      { kind: "step", slot: 0 },
+      {
+        kind: "repeat",
+        role: "work",
+        reps: [
+          { rep: 1, slot: 1 },
+          { rep: 2, slot: 3 },
+          { rep: 3, slot: 5 },
+          { rep: 4, slot: 7 },
+        ],
+        averagePowerW: 275,
+      },
+      {
+        kind: "repeat",
+        role: "rest",
+        reps: [
+          { rep: 1, slot: 2 },
+          { rep: 2, slot: 4 },
+          { rep: 3, slot: 6 },
+        ],
+        averagePowerW: 148,
+      },
+      { kind: "repeat", role: "rest", reps: [{ rep: 4, slot: 8 }], averagePowerW: null },
+      { kind: "step", slot: 9 },
+    ]);
+  });
+
+  it("lets the last lap before an early stop be any shorter length", () => {
+    const alignment = alignmentOf([
+      { seconds: 1_200, watts: 176 },
+      { seconds: 30, watts: 250 },
+    ]);
+    if (alignment.kind !== "laps") throw new Error("Expected laps");
+
+    expect(alignment.slots[1]?.done).toMatchObject({
+      seconds: 30,
+      length: { kind: "short", seconds: 450 },
+    });
+    expect(alignment.slots.slice(2).every((slot) => slot.done.kind === "not-done")).toBe(true);
+  });
+
+  it("reads an empty lap as a step not done", () => {
+    const alignment = alignmentOf([...AS_PLANNED.slice(0, 9), { seconds: 0, watts: null }]);
+    if (alignment.kind !== "laps") throw new Error("Expected laps");
+
+    expect(alignment.slots[9]?.done).toEqual({ kind: "not-done" });
+  });
+
+  it("counts a lap after the plan only when the plan's laps add up to the plan", () => {
+    const spinHome = { seconds: 300, watts: 110 };
+    const finished = alignmentOf([...AS_PLANNED, spinHome]);
+    const foldedFinished = alignmentOf([
+      ...AS_PLANNED.slice(0, 8),
+      { seconds: 960, watts: 140 },
+      spinHome,
+    ]);
+    const foldedShort = alignmentOf([...BOARD_PARTS, spinHome]);
+    if (finished.kind !== "laps" || foldedFinished.kind !== "laps")
+      throw new Error("Expected laps");
+
+    expect(finished.slots).toHaveLength(10);
+    expect(finished.slots[9]?.done).toMatchObject({ seconds: 720, length: { kind: "as-planned" } });
+    expect(spans(foldedFinished).at(-1)).toEqual([8, 9, "done"]);
+    expect(foldedFinished.slots).toHaveLength(9);
+    expect(foldedShort).toMatchObject({ kind: "time", reason: "laps-dont-match" });
+  });
+
+  it("prefers the fold when the file has one lap fewer than the steps and both readings fit", () => {
+    const alignment = alignmentOf(AS_PLANNED.slice(0, 9));
+    if (alignment.kind !== "laps") throw new Error("Expected laps");
+
+    expect(spans(alignment).at(-1)).toEqual([8, 9, "done"]);
+    expect(alignment.slots.at(-1)?.done).toMatchObject({
+      seconds: 240,
+      length: { kind: "short", seconds: 720 },
+    });
+  });
+
+  it("never lines automatic 5-minute or 1 km laps up with the steps", () => {
+    const plans = [
+      { content: THRESHOLD_4X8, plannedS: 4_800, steps: 10 },
+      { content: ENDURANCE_2H30, plannedS: 9_000, steps: 3 },
+    ];
+    const results = plans.flatMap(({ content, plannedS, steps: stepCount }) =>
+      [300, 120].flatMap((lapS) =>
+        [
+          ...Array.from({ length: stepCount + 1 }, (_, index) => (index + 2) * lapS),
+          plannedS,
+          plannedS + lapS,
+        ].map((rideS) => {
+          const result = steps(
+            detail({
+              content,
+              plannedS,
+              ride: { seconds: rideS, load: 50, averagePowerW: 200 },
+              laps: { kind: "placed", laps: autoLaps(rideS, lapS) },
+              samples: null,
+            }),
+          );
+          return { plannedS, lapS, rideS, alignedBy: result.alignedBy };
+        }),
+      ),
+    );
+
+    expect(results.filter((result) => result.alignedBy.kind === "laps")).toEqual([]);
+    expect(results).toHaveLength(38);
   });
 
   it("stops a long step's line at the end of its planned slot", () => {

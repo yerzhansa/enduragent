@@ -61,12 +61,20 @@ interface ExpandedStep {
   } | null;
 }
 
-interface LapWindow {
+interface PlannedSlot {
   readonly firstStep: number;
   readonly lastStep: number;
   readonly plannedS: number;
   readonly label: ExpandedStep;
+}
+
+interface LapWindow extends PlannedSlot {
   readonly lap: RideLap;
+}
+
+interface LapReading {
+  readonly ridden: readonly LapWindow[];
+  readonly notReached: readonly PlannedSlot[];
 }
 
 interface ChartWindow {
@@ -84,6 +92,8 @@ interface Rep {
 
 const LENGTH_TOLERANCE_S = 30;
 const LENGTH_TOLERANCE_SHARE = 0.05;
+const LONGEST_LAP_SHARE = 1.5;
+const LAPS_TOTAL_SHARE = 0.25;
 const STEADY_TOLERANCE = 0.05;
 const BAND_TOLERANCE = 0.02;
 const MAX_WATTS = 20_000;
@@ -190,43 +200,87 @@ function rounded(value: number | null, max: number): number | null {
   return value === null ? null : Math.min(max, Math.max(0, Math.round(value)));
 }
 
-function mean(values: readonly (number | null)[]): number | null {
-  const known = values.filter((value): value is number => value !== null && Number.isFinite(value));
-  return known.length === 0 ? null : known.reduce((sum, value) => sum + value, 0) / known.length;
+function sum(values: readonly number[]): number {
+  return values.reduce((total, value) => total + value, 0);
 }
 
-function lapWindows(steps: readonly ExpandedStep[], laps: readonly RideLap[]): LapWindow[] | null {
-  const last = steps.at(-1);
-  const folded =
-    laps.length === steps.length - 1 &&
-    last?.step.part === "cool-down" &&
-    steps.at(-2)?.repeat?.role === "rest";
-  if (laps.length < steps.length && !folded) return null;
-  const windows: LapWindow[] = [];
-  for (const [index, lap] of laps.entries()) {
-    const label = steps[index];
-    if (label === undefined) break;
-    windows.push({ firstStep: index, lastStep: index, plannedS: label.step.seconds, label, lap });
+function mean(values: readonly (number | null)[]): number | null {
+  const known = values.filter((value): value is number => value !== null && Number.isFinite(value));
+  return known.length === 0 ? null : sum(known) / known.length;
+}
+
+function lapSeconds(lap: RideLap): number {
+  return Math.round(lap.timerS);
+}
+
+function oneToOne(steps: readonly ExpandedStep[]): PlannedSlot[] {
+  return steps.map((label, index) => ({
+    firstStep: index,
+    lastStep: index,
+    plannedS: label.step.seconds,
+    label,
+  }));
+}
+
+function folded(steps: readonly ExpandedStep[]): PlannedSlot[] | null {
+  const rest = steps.at(-2);
+  const coolDown = steps.at(-1);
+  if (rest?.repeat?.role !== "rest" || coolDown?.step.part !== "cool-down") return null;
+  const index = steps.length - 2;
+  return [
+    ...oneToOne(steps).slice(0, index),
+    {
+      firstStep: index,
+      lastStep: index + 1,
+      plannedS: rest.step.seconds + coolDown.step.seconds,
+      label: coolDown,
+    },
+  ];
+}
+
+function readingsOf(steps: readonly ExpandedStep[], lapCount: number): PlannedSlot[][] {
+  const fold = folded(steps);
+  if (fold === null || lapCount < fold.length) return [oneToOne(steps)];
+  return lapCount === fold.length ? [fold, oneToOne(steps)] : [oneToOne(steps), fold];
+}
+
+function fitted(slots: readonly PlannedSlot[], laps: readonly RideLap[]): LapReading | null {
+  const ridden: LapWindow[] = [];
+  for (const [index, slot] of slots.entries()) {
+    const lap = laps[index];
+    if (lap === undefined) break;
+    ridden.push({ ...slot, lap });
   }
-  const rest = folded ? windows.pop() : undefined;
-  if (rest === undefined || last === undefined) return windows;
-  windows.push({
-    firstStep: rest.firstStep,
-    lastStep: rest.lastStep + 1,
-    plannedS: rest.plannedS + last.step.seconds,
-    label: last,
-    lap: rest.lap,
-  });
-  return windows;
+  const notReached = slots.slice(ridden.length);
+  const last = ridden.at(-1);
+  if (last === undefined) return null;
+  if (ridden.some(({ lap, plannedS }) => lapSeconds(lap) > plannedS * LONGEST_LAP_SHARE)) {
+    return null;
+  }
+  const doneS = sum(ridden.map(({ lap }) => lapSeconds(lap)));
+  const lastShortS = notReached.length > 0 ? Math.max(0, last.plannedS - lapSeconds(last.lap)) : 0;
+  const plannedS = sum(ridden.map((window) => window.plannedS)) - lastShortS;
+  if (Math.abs(doneS - plannedS) > plannedS * LAPS_TOTAL_SHARE) return null;
+  const extraLaps = laps.length > slots.length;
+  if (extraLaps && lengthDifference(plannedS, doneS).kind !== "as-planned") return null;
+  return { ridden, notReached };
+}
+
+function lapReading(steps: readonly ExpandedStep[], laps: readonly RideLap[]): LapReading | null {
+  for (const slots of readingsOf(steps, laps.length)) {
+    const reading = fitted(slots, laps);
+    if (reading !== null) return reading;
+  }
+  return null;
 }
 
 interface Placed {
-  readonly window: LapWindow;
+  readonly window: PlannedSlot;
   readonly done: PlanCalendarLapSlot["done"];
 }
 
 function placedOf(window: LapWindow, samples: readonly RideSample[] | null): Placed {
-  const seconds = Math.round(window.lap.timerS);
+  const seconds = lapSeconds(window.lap);
   if (seconds <= 0) return { window, done: { kind: "not-done" } };
   const inLap =
     samples === null
@@ -360,18 +414,19 @@ function alignmentOf(
   steps: readonly ExpandedStep[],
   input: RidePlanInput,
 ): PlanCalendarRideAlignment {
-  const windows = input.laps.kind === "placed" ? lapWindows(steps, input.laps.laps) : null;
-  if (windows === null) {
+  const laps = input.laps.kind === "placed" ? input.laps.laps : [];
+  const reading = laps.length === 0 ? null : lapReading(steps, laps);
+  if (reading === null) {
     return {
       kind: "time",
-      reason:
-        input.laps.kind === "placed" && input.laps.laps.length === 0
-          ? "no-laps"
-          : "laps-dont-match",
+      reason: input.laps.kind === "placed" && laps.length === 0 ? "no-laps" : "laps-dont-match",
       chart: chartOf(input.ftpWatts, input.samples, (samples) => timeWindows(steps, samples)),
     };
   }
-  const placed = windows.map((window) => placedOf(window, input.samples));
+  const placed = [
+    ...reading.ridden.map((window) => placedOf(window, input.samples)),
+    ...reading.notReached.map((window): Placed => ({ window, done: { kind: "not-done" } })),
+  ];
   return {
     kind: "laps",
     slots: placed.map(({ window, done }) => ({
@@ -382,7 +437,7 @@ function alignmentOf(
     })),
     rows: rowsOf(placed),
     chart: chartOf(input.ftpWatts, input.samples, () =>
-      windows.map((window) => ({
+      reading.ridden.map((window) => ({
         firstStep: window.firstStep,
         lastStep: window.lastStep,
         startS: window.lap.startS,
