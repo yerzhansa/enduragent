@@ -1,6 +1,7 @@
 import type { PlanningReadModel } from "@enduragent/coach-contract";
 import { describe, expect, it, vi } from "vitest";
 import { createPlanReferenceTool } from "../src/agent/plan-reference-tool.js";
+import { isUntrustedEnvelope, markUntrustedResult } from "../src/agent/prompt-fence.js";
 import { createTurnContext } from "../src/agent/turn-context.js";
 
 const planning: PlanningReadModel = {
@@ -104,6 +105,52 @@ const noted: PlanningReadModel = {
 };
 
 describe("read_plan_reference tool", () => {
+  it("returns each workout's purpose and % targets, and whether an FTP is set, inside the untrusted wrapper", async () => {
+    const steps = "warm-up 10m 45-65%; 40m 56-75%; cool-down 10m 45%";
+    const described: PlanningReadModel = {
+      ...noted,
+      plan: {
+        ...noted.plan,
+        ftpKnown: false,
+        workouts: [
+          {
+            id: "workout-1998",
+            dateKey: 19980107,
+            sport: "Ride",
+            name: "endurance 60",
+            durationSeconds: 3_600,
+            targets: steps,
+            purpose: "Builds your aerobic base.",
+            safetyGuardrail: null,
+            origin: "coach",
+            navigation: { destination: "plan", focus: "workout", entityId: "workout-1998" },
+          },
+        ],
+      },
+    };
+    const planTool = markUntrustedResult(
+      createPlanReferenceTool({ planning: { getPlanningReadModel: async () => described } }),
+    );
+    const execute = planTool.execute;
+    if (execute === undefined) throw new Error("Missing read_plan_reference");
+    const result: unknown = await execute(
+      { kind: "workout_detail", workoutId: "workout-1998" },
+      { toolCallId: "tool-1", messages: [] },
+    );
+    if (!isUntrustedEnvelope(result)) throw new TypeError("Expected the untrusted wrapper");
+    expect(result.data).toMatchObject({
+      status: "ready",
+      plan: { ftpKnown: false, workouts: [{ targets: steps }] },
+      workout: { purpose: "Builds your aerobic base.", targets: steps },
+    });
+    expect(planTool.description).toContain(
+      "A workout's targets list its steps in % of FTP, and its purpose says what the workout is for.",
+    );
+    expect(planTool.description).toContain(
+      "When the plan's ftpKnown is false, no FTP is set yet, so the athlete rides those targets by feel.",
+    );
+  });
+
   it("returns the athlete's notes and frames them as the athlete's own words", async () => {
     const planTool = createPlanReferenceTool({
       planning: { getPlanningReadModel: async () => noted },
