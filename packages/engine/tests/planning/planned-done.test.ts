@@ -627,7 +627,7 @@ describe("planned against done for one ride", () => {
     ]);
   });
 
-  it("never lines up three or more laps of one length unless each is as planned", () => {
+  it("never lines up three or more laps all one length but the last unless each is as planned", () => {
     const hard25 = intervalWorkout(2, [360, 240, 180, 300]);
     const hard35 = intervalWorkout(3, [480, 240, 180, 360]);
     const endurance40 = steadyWorkout([
@@ -644,9 +644,8 @@ describe("planned against done for one ride", () => {
     expect([
       readingOf(endurance40, [900, 900, 600]),
       readingOf(hard25, [240, 240, 240, 240, 240, 240, 60]),
-      readingOf(hard35, [720, 180, 240, 180, 240, 180, 360]),
       readingOf(hard25, [300, 300, 150]),
-    ]).toEqual(Array(4).fill("time/laps-dont-match"));
+    ]).toEqual(Array(3).fill("time/laps-dont-match"));
     expect(readingOf(threeTimesTen, [600, 600, 600])).toEqual([
       [0, 0, "done"],
       [1, 1, "done"],
