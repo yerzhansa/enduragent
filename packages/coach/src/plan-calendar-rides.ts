@@ -339,13 +339,12 @@ export interface RideInPlan {
 }
 
 const WEEK_WORKOUTS = 14;
-const NO_RIDE_FTP: RideFtpReader = async () => new Map();
 
 export async function readRideInPlan(
   store: RideStore,
   todayDateKey: number,
   activityId: string,
-  rideFtp: RideFtpReader = NO_RIDE_FTP,
+  rideFtp: RideFtpReader,
 ): Promise<RideInPlan | undefined> {
   const session = await store.get(
     "SELECT local_date_key FROM session WHERE session_key=? AND sport='cycling'",

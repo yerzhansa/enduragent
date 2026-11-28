@@ -79,7 +79,6 @@ export function createPlanCalendarOperations(
   },
 ): PlanCalendarOperations {
   const mirror = createPlanCalendarMirrorRepository(deps.store);
-  const review = createPlanCalendarReview(deps);
   const plans = createLegacyPlanRepository(deps.store);
   const ftp: OneFtpDeps = {
     store: deps.store,
@@ -96,6 +95,7 @@ export function createPlanCalendarOperations(
     athleteId: ftp.athleteId,
     dateKeyOfMs: deps.dateKeyOfMs,
   });
+  const review = createPlanCalendarReview({ ...deps, rideFtp });
   const describer = () =>
     readPlanWorkoutDescriber({ store: deps.store, athleteId: ftp.athleteId() });
   return {
