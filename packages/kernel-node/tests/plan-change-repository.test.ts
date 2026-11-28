@@ -754,7 +754,7 @@ describe("Plan Change repository", () => {
   it.each([
     { pinned: false, outcome: "applied" },
     { pinned: true, outcome: "rejected" },
-  ] as const)(
+  ])(
     "removes an undated Workout from the revision alone: pinned=$pinned is $outcome",
     async ({ pinned, outcome }) => {
       await activate(false, pinned);
