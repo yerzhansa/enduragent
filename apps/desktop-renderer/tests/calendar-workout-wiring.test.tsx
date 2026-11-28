@@ -3,7 +3,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DesktopCoachClientProvider } from "../src/coach-client";
 import { CALENDAR_START } from "../src/calendar/controller";
-import { WORKOUT_NOTE_NONE } from "../src/calendar/note-controller";
+import { WORKOUT_NOTE_NONE, WORKOUT_NOTE_SAVE_DELAY_MS } from "../src/calendar/note-controller";
 import { WORKOUT_CARD_CLOSED } from "../src/calendar/workout-card-controller";
 import { startCalendar } from "../src/calendar/wiring";
 import type { ChatActions } from "../src/state/chat-slice";
@@ -135,6 +135,18 @@ describe("saving the note for the coach as the workout card closes", () => {
       },
     ]);
     test.dispose();
+  });
+
+  it("sends no typed note once the Calendar stops", async () => {
+    vi.useFakeTimers();
+    const test = connected();
+    state().calendarWorkoutActions?.open(PLAN_ID, workoutId(1));
+    state().calendarWorkoutNoteActions?.type(PLAN_ID, workoutId(1), "Riding indoors.");
+    test.dispose();
+    vi.advanceTimersByTime(WORKOUT_NOTE_SAVE_DELAY_MS);
+    vi.useRealTimers();
+    await test.settled();
+    expect(test.saves()).toEqual([]);
   });
 
   it("saves nothing when the card closes with no new text", async () => {

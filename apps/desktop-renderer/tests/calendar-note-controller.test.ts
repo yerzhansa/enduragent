@@ -57,7 +57,16 @@ function harness() {
     await Promise.resolve();
     await Promise.resolve();
   };
-  return { controller, state, pending, fireTimers, settle, refresh, saved };
+  return {
+    controller,
+    state,
+    published: () => states.length,
+    pending,
+    fireTimers,
+    settle,
+    refresh,
+    saved,
+  };
 }
 
 describe("the note controller", () => {
@@ -204,6 +213,23 @@ describe("the note controller", () => {
     expect(test.saved).not.toHaveBeenCalled();
     test.controller.blur();
     expect(test.pending).toEqual([]);
+  });
+
+  it("sends and publishes nothing once disposed, not even when a save under way settles", async () => {
+    const test = harness();
+    test.controller.type(PLAN, FIRST, "A");
+    test.controller.blur();
+    test.controller.type(PLAN, FIRST, "AB");
+    test.controller.type(PLAN, SECOND, "Second workout");
+    const published = test.published();
+    test.controller.dispose();
+    test.fireTimers();
+    await test.settle();
+    test.controller.flush();
+    expect(test.pending).toEqual([]);
+    expect(test.saved).not.toHaveBeenCalled();
+    expect(test.refresh).not.toHaveBeenCalled();
+    expect(test.published()).toBe(published);
   });
 
   it("cuts the text at 500 characters", () => {

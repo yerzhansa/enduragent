@@ -13,6 +13,7 @@ import {
   createWorkoutNoteController,
   WORKOUT_NOTE_NONE,
   WORKOUT_NOTE_SAVE_DELAY_MS,
+  type WorkoutNoteController,
 } from "../src/calendar/note-controller";
 import {
   createWorkoutCardController,
@@ -27,6 +28,7 @@ const TODAY = 19980114;
 const SAVED_AT = 884_764_800_000;
 const LABEL = "Note for the coach";
 const HELP = "Only the coach reads this. It does not go to intervals.icu.";
+const controllers: WorkoutNoteController[] = [];
 
 function calendar(notes: ReadonlyMap<string, PlanCalendarWorkoutNote>): PlanCalendarRead {
   const noted = (entry: PlanCalendarWorkout): PlanCalendarWorkout => ({
@@ -90,6 +92,7 @@ function show(options: { readonly fail?: boolean } = {}) {
     },
     publish: (next) => useEnduragentStore.getState().setCalendarWorkoutNote(next),
   });
+  controllers.push(note);
   const card = createWorkoutCardController({
     prefillComposer: vi.fn(),
     openChangeInChat: vi.fn(),
@@ -140,6 +143,7 @@ async function wait(ms: number) {
 }
 
 afterEach(() => {
+  for (const note of controllers.splice(0)) note.dispose();
   vi.useRealTimers();
   act(() => {
     useEnduragentStore.setState({

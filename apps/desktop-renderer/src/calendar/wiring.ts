@@ -190,6 +190,7 @@ export function startCalendar(
   return () => {
     dispose();
     approve.dispose();
+    note.dispose();
     store.getState().bindCalendarActions(null);
     store.getState().bindCalendarApproveActions(null);
     store.getState().bindCalendarSettingsActions(null);

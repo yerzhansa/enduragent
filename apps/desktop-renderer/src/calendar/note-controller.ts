@@ -44,6 +44,7 @@ export interface WorkoutNoteController {
   retry(): void;
   sheetOpen(workoutId: string | null): void;
   flush(): void;
+  dispose(): void;
 }
 
 interface Session {
@@ -68,6 +69,7 @@ export function createWorkoutNoteController(deps: {
   publish(state: WorkoutNoteState): void;
 }): WorkoutNoteController {
   let current: Session | null = null;
+  let disposed = false;
   const live = new Map<string, Session>();
   const forget = (session: Session): void => {
     if (session !== current && !session.dirty && !session.saving) live.delete(session.workoutId);
@@ -91,6 +93,7 @@ export function createWorkoutNoteController(deps: {
   };
   const settle = (session: Session, sent: string, result: PlanCalendarRpcResult | null): void => {
     session.saving = false;
+    if (disposed) return;
     if (result?.status === "refused") {
       session.dirty = false;
       if (session === current) {
@@ -186,6 +189,15 @@ export function createWorkoutNoteController(deps: {
         session.cancel = null;
         if (session.dirty) void send(session);
       }
+    },
+    dispose() {
+      disposed = true;
+      for (const session of live.values()) {
+        session.cancel?.();
+        session.cancel = null;
+      }
+      live.clear();
+      current = null;
     },
   };
 }
