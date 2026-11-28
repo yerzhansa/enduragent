@@ -44,37 +44,57 @@ afterEach(() => {
   });
 });
 
-describe("saving the note for the coach as the workout card closes", () => {
-  function started() {
-    const call = vi.fn(async (_method: string, params: { readonly action: string }) =>
-      params.action === "save-workout-note"
-        ? { status: "workout-note", planWorkoutId: workoutId(1), note: null }
-        : { status: "refused", reason: "no-active-plan" },
+function connected() {
+  const read = calendarRead(
+    19980114,
+    plan(
+      19980112,
+      [week(1, 19980112), week(2, 19980119)],
+      [workout(1, 19980116, { name: "Tempo", noteEditable: true })],
+    ),
+  );
+  const call = vi.fn(
+    async (
+      _method: string,
+      params: { readonly action: string; readonly planWorkoutId?: string; readonly note?: string },
+    ) => {
+      if (params.action === "read") return read;
+      if (params.action !== "save-workout-note")
+        return { status: "refused", reason: "no-active-plan" };
+      const text = params.note?.trim() ?? "";
+      return {
+        status: "workout-note",
+        planWorkoutId: params.planWorkoutId,
+        note: text.length === 0 ? null : { text, savedAtMs: 884_764_800_000 },
+      };
+    },
+  );
+  const client: CoachClient = {
+    handshake: {} as CoachClient["handshake"],
+    call: call as never,
+    close: vi.fn(async () => undefined),
+  };
+  useEnduragentStore.setState({
+    planLibraryActions: {
+      changeInChat: vi.fn(),
+    } as Partial<PlanLibraryActions> as PlanLibraryActions,
+  });
+  const dispose = startCalendar(useEnduragentStore, {
+    getClient: async () => client,
+    reconnect: async () => client,
+    onConnectionOpen: () => () => undefined,
+    close: async () => undefined,
+  });
+  const saves = () =>
+    call.mock.calls.flatMap(([, params]) =>
+      params.action === "save-workout-note" ? [params] : [],
     );
-    const client: CoachClient = {
-      handshake: {} as CoachClient["handshake"],
-      call: call as never,
-      close: vi.fn(async () => undefined),
-    };
-    useEnduragentStore.setState({
-      planLibraryActions: {
-        changeInChat: vi.fn(),
-      } as Partial<PlanLibraryActions> as PlanLibraryActions,
-    });
-    const dispose = startCalendar(useEnduragentStore, {
-      getClient: async () => client,
-      reconnect: async () => client,
-      onConnectionOpen: () => () => undefined,
-      close: async () => undefined,
-    });
-    const saves = () =>
-      call.mock.calls.flatMap(([, params]) =>
-        params.action === "save-workout-note" ? [params] : [],
-      );
-    const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
-    return { dispose, saves, settled };
-  }
+  const reads = () => call.mock.calls.filter(([, params]) => params.action === "read").length;
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+  return { dispose, saves, reads, settled };
+}
 
+describe("saving the note for the coach as the workout card closes", () => {
   const state = () => useEnduragentStore.getState();
 
   it.each([
@@ -82,7 +102,7 @@ describe("saving the note for the coach as the workout card closes", () => {
     ["another workout", () => state().calendarWorkoutActions?.open(PLAN_ID, workoutId(2))],
     ["Ask the coach", () => state().calendarWorkoutActions?.askCoach(DRAFT)],
   ] as const)("saves the typed note at once on %s", async (_name, leave) => {
-    const test = started();
+    const test = connected();
     state().calendarWorkoutActions?.open(PLAN_ID, workoutId(1));
     state().calendarWorkoutNoteActions?.type(PLAN_ID, workoutId(1), "Riding indoors.");
     expect(test.saves()).toEqual([]);
@@ -101,7 +121,7 @@ describe("saving the note for the coach as the workout card closes", () => {
   });
 
   it("sends the typed note at once on flush, before the coach connection closes", async () => {
-    const test = started();
+    const test = connected();
     state().calendarWorkoutActions?.open(PLAN_ID, workoutId(1));
     state().calendarWorkoutNoteActions?.type(PLAN_ID, workoutId(1), "Riding indoors.");
     state().calendarWorkoutNoteActions?.flush();
@@ -118,7 +138,7 @@ describe("saving the note for the coach as the workout card closes", () => {
   });
 
   it("saves nothing when the card closes with no new text", async () => {
-    const test = started();
+    const test = connected();
     state().calendarWorkoutActions?.open(PLAN_ID, workoutId(1));
     state().calendarWorkoutActions?.close();
     await test.settled();
@@ -128,51 +148,6 @@ describe("saving the note for the coach as the workout card closes", () => {
 });
 
 describe("merging a saved note into the Calendar", () => {
-  const TODAY = 19980114;
-
-  function started() {
-    const read = calendarRead(
-      TODAY,
-      plan(
-        19980112,
-        [week(1, 19980112), week(2, 19980119)],
-        [workout(1, 19980116, { name: "Tempo", noteEditable: true })],
-      ),
-    );
-    const call = vi.fn(
-      async (
-        _method: string,
-        params: {
-          readonly action: string;
-          readonly planWorkoutId?: string;
-          readonly note?: string;
-        },
-      ) => {
-        if (params.action === "read") return read;
-        if (params.action === "save-workout-note")
-          return {
-            status: "workout-note",
-            planWorkoutId: params.planWorkoutId,
-            note: { text: params.note?.trim(), savedAtMs: 884_764_800_000 },
-          };
-        return { status: "refused", reason: "no-active-plan" };
-      },
-    );
-    const client: CoachClient = {
-      handshake: {} as CoachClient["handshake"],
-      call: call as never,
-      close: vi.fn(async () => undefined),
-    };
-    const dispose = startCalendar(useEnduragentStore, {
-      getClient: async () => client,
-      reconnect: async () => client,
-      onConnectionOpen: () => () => undefined,
-      close: async () => undefined,
-    });
-    const reads = () => call.mock.calls.filter(([, params]) => params.action === "read").length;
-    return { dispose, reads };
-  }
-
   const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
   const field = () => screen.getByRole("textbox", { name: "Note for the coach" });
   const openTempo = () => {
@@ -192,7 +167,7 @@ describe("merging a saved note into the Calendar", () => {
   });
 
   it("shows the saved note in the sheet and after a reopen, with no new Calendar read", async () => {
-    const test = started();
+    const test = connected();
     act(() => useEnduragentStore.getState().calendarActions?.showWeekOf(19980116));
     await settled();
     render(<CalendarView />);
