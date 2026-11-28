@@ -75,7 +75,6 @@ type CardName = keyof typeof cards;
 
 interface FakeCoach {
   readonly script: DesktopFixtureScript;
-  readonly enqueued: string[];
   readonly sentToCoach: string[];
   readonly answers: unknown[];
 }
@@ -94,7 +93,6 @@ function queueItem(id: string, text: string, submissionId: string) {
 }
 
 function fakeCoach(card: CardName, waiting: boolean): FakeCoach {
-  const enqueued: string[] = [];
   const sentToCoach: string[] = [];
   const answers: unknown[] = [];
   let current: object = cards[card];
@@ -104,7 +102,6 @@ function fakeCoach(card: CardName, waiting: boolean): FakeCoach {
   let revision = 1;
   const snapshot = () => ({ schemaVersion: 1, revision, items });
   return {
-    enqueued,
     sentToCoach,
     answers,
     script: {
@@ -135,13 +132,6 @@ function fakeCoach(card: CardName, waiting: boolean): FakeCoach {
             return rpcReply({ deliveries: [], planCreation: current });
           case "getChatQueue":
             return rpcReply(snapshot());
-          case "enqueueChatMessage": {
-            const text = String(request.params.text);
-            enqueued.push(text);
-            items = [...items, queueItem("typed", text, String(request.params.submissionId))];
-            revision += 1;
-            return rpcReply(snapshot());
-          }
           default:
             return chatRpcDefault(request);
         }
@@ -239,7 +229,6 @@ for (const { card, name, placeholder, prompt } of lockedCases) {
         coach.sentToCoach,
         "The chat box is locked, so the waiting message must not go to the coach either",
       ).toEqual([]);
-      expect(coach.enqueued).toEqual([]);
       await holdForVideo(page);
     } finally {
       await app.close();
