@@ -1,6 +1,6 @@
 import { flushSync } from "react-dom";
 import { createArchiveController } from "./archive/controller";
-import { refreshOpenCalendarPage, startCalendarPages } from "./page-wiring";
+import { refreshOpenCalendarPage, refreshOpenFtpQuestion, startCalendarPages } from "./page-wiring";
 import { createRideAnalysisController } from "./activity-analysis/controller";
 import { createChatController } from "./chat/controller";
 import { createDesktopCoachClientProvider } from "./coach-client";
@@ -158,6 +158,7 @@ export function bootRenderer(): Disposer {
       rideAnalysisController.invalidate();
       await Promise.all([trainingContextController.refresh(), planController.refresh()]);
       refreshOpenCalendarPage(store);
+      refreshOpenFtpQuestion(store, () => chatController.refreshPlanningRequests());
     },
     intervalsSignInSaved: () =>
       store.getState().onboarding.wizard.credentialStatus["intervals-icu"] === "configured",

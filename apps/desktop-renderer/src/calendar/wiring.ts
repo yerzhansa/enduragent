@@ -31,13 +31,16 @@ export function startCalendar(
     },
   });
   const approve = createApproveController({
-    approve: async ({ planId, scope, ticked }) =>
+    approve: async ({ planId, scope, ticked, ftp }) =>
       (await clients.getClient()).call("plan.calendar", {
         action: "approve-weeks",
         planId,
         scope,
         ticked: [...ticked],
+        ...(ftp === undefined ? {} : { ftp }),
       }),
+    readStartFtp: async (planId) =>
+      (await clients.getClient()).call("plan.calendar", { action: "read-start-ftp", planId }),
     sendAgain: async () =>
       (await clients.getClient()).call("plan.calendar", { action: "send-again" }),
     libraryChanged: () => void store.getState().planLibraryActions?.refresh(),
@@ -63,6 +66,7 @@ export function startCalendar(
     approve: () => void approve.approve(),
     notNow: () => approve.notNow(),
     retry: () => void approve.retry(),
+    sendByFeel: () => void approve.sendByFeel(),
     connect: () => store.getState().setActiveView("settings"),
   });
   const change = createChangeController({

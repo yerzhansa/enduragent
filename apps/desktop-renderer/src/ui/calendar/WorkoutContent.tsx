@@ -88,17 +88,13 @@ function wattsText(
   }
 }
 
-function targetText(
-  phrasebook: Phrasebook,
-  target: PlanWorkoutTarget,
-  ftp: PlanCalendarCurrentFtp | null,
-): string {
+function targetText(phrasebook: Phrasebook, target: PlanWorkoutTarget, ftp: number | null): string {
   const percent = percentText(phrasebook, target);
   return ftp === null || target.kind === "max"
     ? percent
     : phrasebook.say("plan.calendar.workout.targetWatts", {
         percent,
-        watts: wattsText(phrasebook, target, ftp.watts),
+        watts: wattsText(phrasebook, target, ftp),
       });
 }
 
@@ -106,7 +102,7 @@ function stepRow(
   phrasebook: Phrasebook,
   text: CalendarText,
   block: PlanWorkoutBlock,
-  ftp: PlanCalendarCurrentFtp | null,
+  ftp: number | null,
 ): StepRow {
   if (block.kind === "step") {
     return {
@@ -149,11 +145,14 @@ export function WorkoutContentMeta(props: { readonly content: PlanWorkoutContent
 export function WorkoutContentDetail(props: {
   readonly content: PlanWorkoutContent;
   readonly ftp: PlanCalendarCurrentFtp | null;
+  readonly pendingWatts?: number | null;
 }): ReactElement {
   const phrasebook = usePhrasebook();
   const text = useCalendarText();
   const { say } = phrasebook;
-  const rows = props.content.blocks.map((block) => stepRow(phrasebook, text, block, props.ftp));
+  const pending = props.ftp === null ? (props.pendingWatts ?? null) : null;
+  const watts = props.ftp?.watts ?? pending;
+  const rows = props.content.blocks.map((block) => stepRow(phrasebook, text, block, watts));
   return (
     <>
       <ul
@@ -174,13 +173,15 @@ export function WorkoutContentDetail(props: {
       </ul>
       <p
         className="m-0 rounded-ctl border border-line bg-surface-2 px-3 py-2 text-xs text-ink-2"
-        data-workout-ftp={props.ftp === null ? "unknown" : "known"}
+        data-workout-ftp={props.ftp !== null ? "known" : pending !== null ? "pending" : "unknown"}
       >
-        {props.ftp === null
-          ? say("plan.calendar.workout.byFeel")
-          : say("plan.calendar.workout.ftpLine", {
+        {props.ftp !== null
+          ? say("plan.calendar.workout.ftpLine", {
               watts: whole(phrasebook, props.ftp.watts),
-            })}
+            })
+          : pending !== null
+            ? say("plan.calendar.workout.ftpLinePending", { watts: whole(phrasebook, pending) })
+            : say("plan.calendar.workout.byFeel")}
       </p>
       <div className="flex flex-col gap-1" data-workout-why={props.content.why}>
         <h3 className="m-0 text-xs font-semibold text-ink">

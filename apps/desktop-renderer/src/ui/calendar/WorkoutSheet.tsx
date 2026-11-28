@@ -145,7 +145,11 @@ export function WorkoutSheet(props: {
         </span>
       </div>
       {workout.content === undefined ? null : (
-        <WorkoutContentDetail content={workout.content} ftp={read.ftp} />
+        <WorkoutContentDetail
+          content={workout.content}
+          ftp={read.ftp}
+          pendingWatts={read.startFtp?.kind === "sets" ? read.startFtp.watts : null}
+        />
       )}
       {read.plan === null ? null : <WorkoutNote planId={read.plan.planId} workout={workout} />}
       <div className="flex flex-wrap gap-2">

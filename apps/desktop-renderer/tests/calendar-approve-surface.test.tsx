@@ -49,6 +49,7 @@ function approveActions(): CalendarApproveActions {
     approve: vi.fn(),
     notNow: vi.fn(),
     retry: vi.fn(),
+    sendByFeel: vi.fn(),
     connect: vi.fn(),
   };
 }
@@ -405,5 +406,156 @@ describe("Calendar settings", () => {
       "true",
     );
     expect(screen.queryByRole("switch", { name: "Start Enduragent at login" })).toBeNull();
+  });
+});
+
+describe("the Approve sheet with the FTP chosen in Plan creation", () => {
+  const first = { kind: "first-weeks" } as const;
+  const chosen = { ...waitingRead(), startFtp: { kind: "sets" as const, watts: 276 } };
+  const text = (element: Element | null) => element?.textContent?.replaceAll(" ", " ") ?? "";
+
+  it("shows a Your FTP block above Week 1 and still counts only workouts", () => {
+    show(chosen, { kind: "open", scope: first });
+    render(<CalendarView />);
+    const sheet = screen.getByRole("complementary");
+    const block = sheet.querySelector("[data-approve-ftp]");
+    expect(text(block)).toBe(
+      "Your FTPSets your FTP in intervals.icu to 276 WFrom today. Past rides keep theirs.",
+    );
+    expect(text(sheet).indexOf("Your FTP")).toBeLessThan(text(sheet).indexOf("Week 1 · 5–11 Jan"));
+    expect(within(sheet).getByRole("button", { name: "Approve 4 workouts" })).toBeEnabled();
+  });
+
+  it("says intervals.icu's FTP wins when the sheet's reread found one", () => {
+    show(chosen, {
+      kind: "open",
+      scope: first,
+      startFtp: { kind: "icu-has", watts: 281, chosenWatts: 276 },
+    });
+    render(<CalendarView />);
+    expect(text(screen.getByRole("complementary").querySelector("[data-approve-ftp]"))).toBe(
+      "Your FTPintervals.icu now has an FTP: 281 W. Your workouts use it, so the app won’t set 276 W.",
+    );
+  });
+
+  it("says it is setting the FTP and locks the buttons while it writes", () => {
+    show(chosen, { kind: "setting-ftp", scope: first, startFtp: { kind: "sets", watts: 276 } });
+    render(<CalendarView />);
+    const sheet = screen.getByRole("complementary");
+    expect(within(sheet).getByRole("status")).toHaveTextContent(
+      "Setting your FTP in intervals.icu…",
+    );
+    expect(within(sheet).getByRole("button", { name: "Approve 4 workouts" })).toBeDisabled();
+    expect(within(sheet).getByRole("button", { name: "Not now" })).toBeDisabled();
+  });
+
+  it("says nothing was sent after a failed write and offers Retry, by feel and Not now", async () => {
+    const user = userEvent.setup();
+    const { approve } = show(chosen, {
+      kind: "ftp-failed",
+      scope: first,
+      startFtp: { kind: "sets", watts: 276 },
+      cause: "no-answer",
+    });
+    render(<CalendarView />);
+    const sheet = screen.getByRole("complementary");
+    const alert = sheet.querySelector("[data-approve-ftp-failed]");
+    expect(alert).toHaveAttribute("aria-live", "polite");
+    expect(text(alert)).toBe(
+      "Your FTP was not set: intervals.icu did not answer. Nothing was sent yet.",
+    );
+    expect(
+      within(sheet)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Retry", "Send with targets by feel", "Not now"]);
+    await user.click(within(sheet).getByRole("button", { name: "Retry" }));
+    await user.click(within(sheet).getByRole("button", { name: "Send with targets by feel" }));
+    await user.click(within(sheet).getByRole("button", { name: "Not now" }));
+    expect(approve.retry).toHaveBeenCalledOnce();
+    expect(approve.sendByFeel).toHaveBeenCalledOnce();
+    expect(approve.notNow).toHaveBeenCalledOnce();
+    expect(approve.approve).not.toHaveBeenCalled();
+  });
+
+  it("names a missing Ride record as the cause", () => {
+    show(chosen, {
+      kind: "ftp-failed",
+      scope: first,
+      startFtp: { kind: "sets", watts: 276 },
+      cause: "no-ride",
+    });
+    render(<CalendarView />);
+    expect(text(screen.getByRole("complementary").querySelector("[data-approve-ftp-failed]"))).toBe(
+      "intervals.icu no longer has cycling settings. Add Ride in your sport settings, then retry.",
+    );
+  });
+
+  it("uses the connection error and Connect for an expired sign-in", async () => {
+    const user = userEvent.setup();
+    const { approve } = show(chosen, {
+      kind: "ftp-failed",
+      scope: first,
+      startFtp: { kind: "sets", watts: 276 },
+      cause: "signed-out",
+    });
+    render(<CalendarView />);
+    const sheet = screen.getByRole("complementary");
+    expect(text(sheet.querySelector("[data-approve-ftp-failed]"))).toBe(
+      "intervals.icu is not connected. The Plan is saved and these workouts wait here, marked Plan only.",
+    );
+    expect(within(sheet).queryByRole("button", { name: "Retry" })).toBeNull();
+    await user.click(within(sheet).getByRole("button", { name: "Connect intervals.icu" }));
+    expect(approve.connect).toHaveBeenCalledOnce();
+  });
+
+  it("keeps intervals.icu's FTP in the block while the workouts are sent", () => {
+    show(chosen, {
+      kind: "sending",
+      scope: first,
+      weeks: [1, 2],
+      polls: 0,
+      startFtp: { kind: "icu-has", watts: 281, chosenWatts: 276 },
+    });
+    render(<CalendarView />);
+    const sheet = screen.getByRole("complementary");
+    expect(text(sheet.querySelector("[data-approve-ftp]"))).toContain(
+      "intervals.icu now has an FTP: 281 W.",
+    );
+    expect(within(sheet).getByRole("status")).toHaveTextContent(
+      "Sending 4 workouts to intervals.icu…",
+    );
+  });
+});
+
+describe("the first-Plan banner after Not now", () => {
+  it("says the first two weeks and the chosen FTP wait for Approve", async () => {
+    const user = userEvent.setup();
+    const { approve } = show(
+      { ...waitingRead(), startFtp: { kind: "sets", watts: 276 } },
+      APPROVE_SHEET_CLOSED,
+    );
+    render(<CalendarView />);
+    const banner = screen.getByRole("status");
+    expect(banner).toHaveTextContent(
+      "Your Plan is not on intervals.icu yet. Your first two Training Weeks, 4 workouts, and your FTP of 276 W wait for Approve.",
+    );
+    await user.click(within(banner).getByRole("button", { name: "Review and approve" }));
+    expect(approve.open).toHaveBeenCalledWith({ kind: "first-weeks" });
+  });
+
+  it("leaves the FTP out when none waits, or when intervals.icu already has one", () => {
+    show(
+      {
+        ...waitingRead(),
+        ftp: { watts: 281, dateKey: MONDAY },
+        startFtp: { kind: "icu-has", watts: 281, chosenWatts: 276 },
+      },
+      APPROVE_SHEET_CLOSED,
+    );
+    render(<CalendarView />);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Your Plan is not on intervals.icu yet. Your first two Training Weeks, 4 workouts, wait for Approve.",
+    );
   });
 });

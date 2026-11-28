@@ -1,4 +1,9 @@
-import type { PlanCalendarRpcResult, PlanCalendarTick } from "@enduragent/coach-contract";
+import type {
+  PlanCalendarRpcResult,
+  PlanCalendarStartFtp,
+  PlanCalendarStartFtpFailure,
+  PlanCalendarTick,
+} from "@enduragent/coach-contract";
 import {
   approvalFor,
   comingOff,
@@ -10,16 +15,29 @@ import {
 import type { CalendarRefresh } from "./controller";
 import type { PlanCalendarRead } from "./grid";
 
+interface SheetChoice {
+  readonly scope: ApprovalScope;
+  readonly removeChanges?: boolean;
+  readonly startFtp?: PlanCalendarStartFtp;
+}
+
 export type ApproveSheetState =
   | { readonly kind: "closed" }
-  | { readonly kind: "open"; readonly scope: ApprovalScope; readonly removeChanges?: boolean }
-  | { readonly kind: "approving"; readonly scope: ApprovalScope; readonly removeChanges?: boolean }
+  | ({ readonly kind: "open" } & SheetChoice)
+  | ({ readonly kind: "approving" } & SheetChoice)
+  | ({ readonly kind: "setting-ftp"; readonly startFtp: PlanCalendarStartFtp } & SheetChoice)
+  | ({
+      readonly kind: "ftp-failed";
+      readonly startFtp: PlanCalendarStartFtp;
+      readonly cause: PlanCalendarStartFtpFailure;
+    } & SheetChoice)
   | {
       readonly kind: "sending";
       readonly scope: ApprovalScope;
       readonly weeks: readonly number[];
       readonly polls: number;
       readonly removing?: number;
+      readonly startFtp?: PlanCalendarStartFtp;
     }
   | {
       readonly kind: "send-failed";
@@ -46,6 +64,7 @@ export interface ApproveController {
   approve(): Promise<void>;
   notNow(): void;
   retry(): Promise<void>;
+  sendByFeel(): Promise<void>;
   dispose(): void;
 }
 
@@ -54,7 +73,9 @@ export interface ApproveControllerDeps {
     readonly planId: string;
     readonly scope: ApprovalScope;
     readonly ticked: readonly PlanCalendarTick[];
+    readonly ftp?: "skip";
   }): Promise<PlanCalendarRpcResult>;
+  readStartFtp(planId: string): Promise<PlanCalendarRpcResult>;
   sendAgain(): Promise<PlanCalendarRpcResult>;
   libraryChanged(): void;
   refresh(): void;
@@ -88,6 +109,7 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
     scope: ApprovalScope,
     polls: number,
     removing: number | undefined,
+    startFtp?: PlanCalendarStartFtp,
   ): void => {
     publish({
       kind: "sending",
@@ -95,6 +117,7 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
       weeks,
       polls,
       ...(removing === undefined ? {} : { removing }),
+      ...(startFtp === undefined ? {} : { startFtp }),
     });
     cancelTimer();
     cancelTimer = deps.later(() => {
@@ -105,11 +128,11 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
 
   const nextPoll = (current: Extract<ApproveSheetState, { kind: "sending" }>): void => {
     if (current.polls < SENDING_POLLS) {
-      poll(current.weeks, current.scope, current.polls + 1, current.removing);
+      poll(current.weeks, current.scope, current.polls + 1, current.removing, current.startFtp);
       return;
     }
     if (current.removing !== undefined && (latest?.replacing ?? null) !== null) {
-      poll(current.weeks, current.scope, current.polls, current.removing);
+      poll(current.weeks, current.scope, current.polls, current.removing, current.startFtp);
       return;
     }
     publish({ kind: "send-failed", scope: current.scope, weeks: current.weeks });
@@ -137,7 +160,13 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
       nextPoll(
         current.removing === undefined
           ? current
-          : { kind: "sending", scope: current.scope, weeks: current.weeks, polls: 0 },
+          : {
+              kind: "sending",
+              scope: current.scope,
+              weeks: current.weeks,
+              polls: 0,
+              ...(current.startFtp === undefined ? {} : { startFtp: current.startFtp }),
+            },
       );
       return;
     }
@@ -146,6 +175,83 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
       return;
     }
     publish(APPROVE_SHEET_CLOSED);
+  };
+
+  const liveStartFtp = async (planId: string): Promise<PlanCalendarStartFtp | null> => {
+    try {
+      const result = await deps.readStartFtp(planId);
+      return result.status === "start-ftp" ? result.startFtp : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const openSheet = (scope: ApprovalScope): void => {
+    publish({ kind: "open", scope });
+    const planId = latest?.plan?.planId;
+    if (scope.kind !== "first-weeks" || planId === undefined || latest?.startFtp == null) return;
+    void liveStartFtp(planId).then((startFtp) => {
+      if (startFtp === null || state.kind !== "open" || state.scope.kind !== "first-weeks") return;
+      publish({ ...state, startFtp });
+    });
+  };
+
+  const run = async (
+    from: Extract<ApproveSheetState, { kind: "open" | "ftp-failed" }>,
+    ftp: "set" | "skip",
+  ): Promise<void> => {
+    const read = latest;
+    const plan = read?.plan;
+    if (read === null || plan === null || plan === undefined) return;
+    const scope = from.scope;
+    const removeChanges = from.removeChanges === true;
+    const planId = plan.planId;
+    const replacing = scope.kind === "first-weeks" ? replacingOf(read) : null;
+    const ticked =
+      replacing === null || !removeChanges
+        ? []
+        : replacing.athleteChanges.map((change) => change.tick);
+    const removing = replacing === null ? undefined : comingOff(replacing, removeChanges).length;
+    const startFtp =
+      ftp === "skip" || scope.kind !== "first-weeks"
+        ? undefined
+        : (from.startFtp ?? read.startFtp ?? undefined);
+    const choice: SheetChoice = {
+      scope,
+      ...(removeChanges ? { removeChanges } : {}),
+      ...(startFtp === undefined ? {} : { startFtp }),
+    };
+    publish(
+      startFtp?.kind === "sets"
+        ? { ...choice, kind: "setting-ftp", startFtp }
+        : { ...choice, kind: "approving" },
+    );
+    let result: PlanCalendarRpcResult;
+    try {
+      result = await deps.approve({ planId, scope, ticked, ...(ftp === "skip" ? { ftp } : {}) });
+    } catch {
+      publish(from);
+      return;
+    }
+    if (result.status === "ftp-not-set" && startFtp !== undefined) {
+      publish({ ...choice, kind: "ftp-failed", startFtp, cause: result.cause });
+      deps.refresh();
+      return;
+    }
+    if (result.status !== "approved") {
+      publish({ kind: "refused", scope });
+      deps.refresh();
+      return;
+    }
+    poll(
+      result.weeks,
+      scope,
+      0,
+      removing === 0 ? undefined : removing,
+      result.startFtp ?? startFtp,
+    );
+    deps.libraryChanged();
+    deps.refresh();
   };
 
   return {
@@ -162,14 +268,16 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
       switch (state.kind) {
         case "closed":
           if (dismissed === "no" && firstApproval(read) !== null) {
-            publish({ kind: "open", scope: { kind: "first-weeks" } });
+            openSheet({ kind: "first-weeks" });
           }
           return;
         case "open":
         case "refused":
+        case "ftp-failed":
           if (approvalFor(read, state.scope) === null) publish(APPROVE_SHEET_CLOSED);
           return;
         case "approving":
+        case "setting-ftp":
           return;
         case "sending":
           observeSending(read, state);
@@ -187,50 +295,26 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
       }
     },
     open(scope) {
-      publish({ kind: "open", scope });
+      openSheet(scope);
     },
     setRemoveChanges(remove) {
       if (state.kind !== "open") return;
-      publish(remove ? { ...state, removeChanges: true } : { kind: "open", scope: state.scope });
+      const { removeChanges: _removeChanges, ...kept } = state;
+      publish(remove ? { ...kept, removeChanges: true } : kept);
     },
     async approve() {
-      const read = latest;
-      const plan = read?.plan;
-      if (state.kind !== "open" || read === null || plan === null || plan === undefined) return;
-      const scope = state.scope;
-      const removeChanges = state.removeChanges === true;
-      const planId = plan.planId;
-      const replacing = scope.kind === "first-weeks" ? replacingOf(read) : null;
-      const ticked =
-        replacing === null || !removeChanges
-          ? []
-          : replacing.athleteChanges.map((change) => change.tick);
-      const removing = replacing === null ? undefined : comingOff(replacing, removeChanges).length;
-      publish(
-        removeChanges ? { kind: "approving", scope, removeChanges } : { kind: "approving", scope },
-      );
-      let result: PlanCalendarRpcResult;
-      try {
-        result = await deps.approve({ planId, scope, ticked });
-      } catch {
-        publish(removeChanges ? { kind: "open", scope, removeChanges } : { kind: "open", scope });
-        return;
-      }
-      if (result.status !== "approved") {
-        publish({ kind: "refused", scope });
-        deps.refresh();
-        return;
-      }
-      poll(result.weeks, scope, 0, removing === 0 ? undefined : removing);
-      deps.libraryChanged();
-      deps.refresh();
+      if (state.kind === "open") await run(state, "set");
     },
     notNow() {
-      if (state.kind === "approving") return;
+      if (state.kind === "approving" || state.kind === "setting-ftp") return;
       if (state.kind !== "closed" && state.scope.kind === "first-weeks") dismissed = "first-weeks";
       publish(APPROVE_SHEET_CLOSED);
     },
     async retry() {
+      if (state.kind === "ftp-failed") {
+        await run(state, "set");
+        return;
+      }
       if (state.kind !== "send-failed" && state.kind !== "remove-failed") return;
       const failed = state;
       const removing = failed.kind === "remove-failed" ? failed.removing : undefined;
@@ -242,6 +326,9 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
         return;
       }
       deps.refresh();
+    },
+    async sendByFeel() {
+      if (state.kind === "ftp-failed") await run(state, "skip");
     },
     dispose() {
       disposed = true;

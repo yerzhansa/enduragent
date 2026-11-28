@@ -129,8 +129,13 @@ function approveHarness(reply: PlanCalendarRpcResult | Error) {
     return { status: "sending" };
   });
   const libraryChanged = vi.fn();
+  const readStartFtp = vi.fn(async (): Promise<PlanCalendarRpcResult> => ({
+    status: "start-ftp",
+    startFtp: null,
+  }));
   const controller = createApproveController({
     approve,
+    readStartFtp,
     sendAgain,
     libraryChanged,
     refresh,
@@ -148,6 +153,7 @@ function approveHarness(reply: PlanCalendarRpcResult | Error) {
     order,
     refresh,
     approve,
+    readStartFtp,
     libraryChanged,
     sendAgain,
     last: () => states.at(-1),
@@ -372,6 +378,7 @@ describe("the Approve controller", () => {
         new Promise((resolve) => {
           answer = resolve;
         }),
+      readStartFtp: async () => ({ status: "start-ftp", startFtp: null }),
       sendAgain: async () => ({ status: "sending" }),
       libraryChanged: vi.fn(),
       refresh: vi.fn(),
@@ -456,5 +463,124 @@ describe("Calendar settings", () => {
     expect(states.at(-1)?.weekDelivery).toEqual({ kind: "ready", value: "approve-each-week" });
     await controller.setStartAtLogin(true);
     expect(states.at(-1)?.startAtLogin).toEqual({ kind: "ready", enabled: false });
+  });
+});
+
+describe("the FTP chosen in Plan creation, in the Approve sheet", () => {
+  const first = { kind: "first-weeks" } as const;
+  const chosen = () => ({ ...waitingRead(), startFtp: { kind: "sets" as const, watts: 276 } });
+  const sets = { kind: "sets", watts: 276 } as const;
+
+  it("rereads intervals.icu when the sheet opens and shows an FTP that appeared", async () => {
+    const test = approveHarness({ status: "approved", weeks: [1, 2] });
+    test.readStartFtp.mockResolvedValueOnce({
+      status: "start-ftp",
+      startFtp: { kind: "icu-has", watts: 281, chosenWatts: 276 },
+    });
+    const read = chosen();
+    test.controller.observe(read, "idle");
+    expect(test.last()).toEqual({ kind: "open", scope: first });
+    await vi.waitFor(() =>
+      expect(test.last()).toEqual({
+        kind: "open",
+        scope: first,
+        startFtp: { kind: "icu-has", watts: 281, chosenWatts: 276 },
+      }),
+    );
+    expect(test.readStartFtp).toHaveBeenCalledWith(read.plan?.planId);
+  });
+
+  it("does not reread intervals.icu when no FTP waits", () => {
+    const test = approveHarness({ status: "approved", weeks: [1, 2] });
+    test.controller.observe(waitingRead(), "idle");
+    expect(test.readStartFtp).not.toHaveBeenCalled();
+  });
+
+  it("sets the FTP first, then follows the sending with the block kept", async () => {
+    const test = approveHarness({ status: "approved", weeks: [1, 2], startFtp: sets });
+    test.controller.observe(chosen(), "idle");
+    await test.controller.approve();
+    expect(test.states.map((state) => state.kind)).toEqual(["open", "setting-ftp", "sending"]);
+    expect(test.states[1]).toEqual({ kind: "setting-ftp", scope: first, startFtp: sets });
+    expect(test.last()).toMatchObject({ kind: "sending", weeks: [1, 2], startFtp: sets });
+    expect(test.approve).toHaveBeenCalledWith({
+      planId: chosen().plan?.planId,
+      scope: first,
+      ticked: [],
+    });
+  });
+
+  it("keeps the block on intervals.icu's FTP when one was found only at the press", async () => {
+    const found = { kind: "icu-has", watts: 281, chosenWatts: 276 } as const;
+    const test = approveHarness({ status: "approved", weeks: [1, 2], startFtp: found });
+    test.controller.observe(chosen(), "idle");
+    await test.controller.approve();
+    expect(test.last()).toMatchObject({ kind: "sending", startFtp: found });
+  });
+
+  it("waits after a failed write, and Retry approves again instead of sending again", async () => {
+    const test = approveHarness({ status: "approved", weeks: [1, 2], startFtp: sets });
+    test.approve.mockResolvedValueOnce({ status: "ftp-not-set", cause: "no-answer" });
+    test.controller.observe(chosen(), "idle");
+    await test.controller.approve();
+    expect(test.last()).toEqual({
+      kind: "ftp-failed",
+      scope: first,
+      startFtp: sets,
+      cause: "no-answer",
+    });
+    expect(test.refresh).toHaveBeenCalled();
+    test.controller.observe(chosen(), "idle");
+    expect(test.last()).toMatchObject({ kind: "ftp-failed" });
+    await test.controller.retry();
+    expect(test.approve).toHaveBeenCalledTimes(2);
+    expect(test.sendAgain).not.toHaveBeenCalled();
+    expect(test.last()).toMatchObject({ kind: "sending", startFtp: sets });
+  });
+
+  it("sends with targets by feel by approving without the FTP", async () => {
+    const test = approveHarness({ status: "approved", weeks: [1, 2] });
+    test.approve.mockResolvedValueOnce({ status: "ftp-not-set", cause: "no-answer" });
+    test.controller.observe(chosen(), "idle");
+    await test.controller.approve();
+    await test.controller.sendByFeel();
+    expect(test.approve).toHaveBeenLastCalledWith({
+      planId: chosen().plan?.planId,
+      scope: first,
+      ticked: [],
+      ftp: "skip",
+    });
+    expect(test.states.at(-2)).toEqual({ kind: "approving", scope: first });
+    expect(test.last()).toEqual({ kind: "sending", scope: first, weeks: [1, 2], polls: 0 });
+  });
+
+  it("closes on Not now after a failed write and stays closed until the page opens again", async () => {
+    const test = approveHarness({ status: "ftp-not-set", cause: "no-ride" });
+    test.controller.observe(chosen(), "idle");
+    await test.controller.approve();
+    test.controller.notNow();
+    test.controller.observe(chosen(), "idle");
+    expect(test.last()).toEqual({ kind: "closed" });
+    test.controller.pageOpened();
+    test.controller.observe(chosen(), "idle");
+    expect(test.last()).toEqual({ kind: "open", scope: first });
+  });
+
+  it("ignores Not now while the FTP is being set", async () => {
+    let answer: (value: PlanCalendarRpcResult) => void = () => undefined;
+    const test = approveHarness({ status: "approved", weeks: [1, 2] });
+    test.approve.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    test.controller.observe(chosen(), "idle");
+    const approving = test.controller.approve();
+    test.controller.notNow();
+    expect(test.last()).toMatchObject({ kind: "setting-ftp" });
+    answer({ status: "approved", weeks: [1, 2] });
+    await approving;
+    expect(test.last()).toMatchObject({ kind: "sending" });
   });
 });
