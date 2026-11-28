@@ -97,17 +97,23 @@ const BAND_TOLERANCE = 0.02;
 const MAX_WATTS = 20_000;
 const MAX_BPM = 500;
 const WORK_PARTS: ReadonlySet<PlanWorkoutStep["part"]> = new Set(["main", "interval"]);
-const HEART_RATE_ZONES: Readonly<Record<PlanWorkoutContent["zone"], readonly [number, number]>> = {
+const HEART_RATE_ZONES: Readonly<
+  Record<PlanWorkoutContent["zone"], readonly [number, number] | null>
+> = {
   recovery: [1, 1],
   endurance: [2, 2],
   "sweet-spot": [3, 4],
+  "ftp-test": null,
 };
 
 function wattsAt(ftpWatts: number, percent: number): number {
   return Math.round((ftpWatts * percent) / 100);
 }
 
-function plannedWatts(target: PlanWorkoutTarget, ftpWatts: number): PlanCalendarPlannedWatts {
+function plannedWatts(
+  target: PlanWorkoutTarget,
+  ftpWatts: number,
+): PlanCalendarPlannedWatts | null {
   switch (target.kind) {
     case "steady":
       return { kind: "steady", watts: wattsAt(ftpWatts, target.percent) };
@@ -123,6 +129,8 @@ function plannedWatts(target: PlanWorkoutTarget, ftpWatts: number): PlanCalendar
         from: wattsAt(ftpWatts, target.from),
         to: wattsAt(ftpWatts, target.to),
       };
+    case "max":
+      return null;
   }
 }
 
@@ -539,8 +547,9 @@ function heartRateOf(
   const powered =
     input.ride.averagePowerW !== null ||
     (input.samples ?? []).some((sample) => sample.power !== null);
-  if (zones === null || powered) return null;
-  const [fromZone, toZone] = HEART_RATE_ZONES[zone];
+  const range = HEART_RATE_ZONES[zone];
+  if (zones === null || powered || range === null) return null;
+  const [fromZone, toZone] = range;
   const total = zones.reduce((sum, seconds) => sum + seconds, 0);
   if (zones.length < toZone || total <= 0) return null;
   const inZone = zones.slice(fromZone - 1, toZone).reduce((sum, seconds) => sum + seconds, 0);
