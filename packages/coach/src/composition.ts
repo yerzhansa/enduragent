@@ -59,7 +59,6 @@ import {
   type EngineHostPorts,
   type ChatAttachmentTurnPort,
   type ModelTransportDecorator,
-  type ReferenceStateSnapshot,
 } from "@enduragent/engine";
 import { resolveUserTimezone, todayInTZ } from "@enduragent/engine/sport";
 import type { CyclingFtpAnchorResolver } from "@enduragent/kernel/anchors";
@@ -77,7 +76,7 @@ import {
   type AnchorRepository,
 } from "@enduragent/kernel/store";
 import { createReferenceCapturePlan } from "@enduragent/kernel/reference/capture";
-import { ErrorStateSchema, LatestJsonSchema } from "@enduragent/kernel/reference/schemas";
+import { readLatestReference, readReferenceState } from "./reference-state-read.js";
 import { createAuthoredIdentity, type AthleteHome } from "@enduragent/kernel-node/home";
 import {
   createManagedActivityReader,
@@ -572,37 +571,6 @@ function runtimeConfigSnapshot(
       managedByEnvironment: sessionConfigEnvironmentOwnership(environment),
     },
   };
-}
-
-function readReferenceState(dataDir: string): ReferenceStateSnapshot {
-  const referenceDir = join(dataDir, "data");
-  const read = <T>(
-    path: string,
-    parse: (value: unknown) => { success: boolean; data?: T },
-  ): T | null => {
-    try {
-      const result = parse(JSON.parse(readFileSync(path, "utf8")) as unknown);
-      return result.success ? (result.data ?? null) : null;
-    } catch {
-      return null;
-    }
-  };
-  return {
-    errorState: read(join(referenceDir, "error_state.json"), (value) =>
-      ErrorStateSchema.safeParse(value),
-    ),
-    latest: read(join(referenceDir, "latest.json"), (value) => LatestJsonSchema.safeParse(value)),
-  };
-}
-
-function readLatestReference(dataDir: string) {
-  try {
-    const value = JSON.parse(readFileSync(join(dataDir, "data", "latest.json"), "utf8")) as unknown;
-    const result = LatestJsonSchema.safeParse(value);
-    return result.success ? result.data : null;
-  } catch {
-    return null;
-  }
 }
 
 export async function createLocalCoachComposition(
