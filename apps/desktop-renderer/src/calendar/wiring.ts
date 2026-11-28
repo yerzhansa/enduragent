@@ -137,12 +137,11 @@ export function startCalendar(
     },
     publish: (next) => store.getState().setCalendarWorkoutNote(next),
   });
-  const flushNotes = (): void => note.flush();
-  window.addEventListener("beforeunload", flushNotes);
   store.getState().bindCalendarWorkoutNoteActions({
     type: (planId, workoutId, text) => note.type(planId, workoutId, text),
     blur: () => note.blur(),
     retry: () => note.retry(),
+    flush: () => note.flush(),
   });
   store.getState().bindCalendarWorkoutActions({
     open: (planId, workoutId) => {
@@ -189,7 +188,6 @@ export function startCalendar(
     }
   });
   return () => {
-    window.removeEventListener("beforeunload", flushNotes);
     dispose();
     approve.dispose();
     store.getState().bindCalendarActions(null);

@@ -113,6 +113,7 @@ function show(options: { readonly fail?: boolean } = {}) {
         type: (planId, id, text) => note.type(planId, id, text),
         blur: () => note.blur(),
         retry: () => note.retry(),
+        flush: () => note.flush(),
       },
     });
   });

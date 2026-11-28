@@ -13,6 +13,7 @@ export interface CalendarWorkoutNoteActions {
   type(planId: string, workoutId: string, text: string): void;
   blur(): void;
   retry(): void;
+  flush(): void;
 }
 
 export interface CalendarWorkoutSlice {

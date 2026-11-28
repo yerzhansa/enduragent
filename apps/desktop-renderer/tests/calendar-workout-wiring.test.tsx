@@ -100,11 +100,11 @@ describe("saving the note for the coach as the workout card closes", () => {
     test.dispose();
   });
 
-  it("sends the typed note when the window unloads, before the coach connection closes", async () => {
+  it("sends the typed note at once on flush, before the coach connection closes", async () => {
     const test = started();
     state().calendarWorkoutActions?.open(PLAN_ID, workoutId(1));
     state().calendarWorkoutNoteActions?.type(PLAN_ID, workoutId(1), "Riding indoors.");
-    window.dispatchEvent(new Event("beforeunload"));
+    state().calendarWorkoutNoteActions?.flush();
     for (let tick = 0; tick < 5; tick += 1) await Promise.resolve();
     expect(test.saves()).toEqual([
       {
