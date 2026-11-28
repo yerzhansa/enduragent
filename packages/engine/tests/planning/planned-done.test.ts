@@ -709,6 +709,19 @@ describe("planned against done for one ride", () => {
     );
   });
 
+  it("lines up a warm-up one rep long when every rep after it is off by one amount", () => {
+    const laps = [1_680, ...Array.from({ length: 4 }, () => [408, 240]).flat(), 720];
+    const alignment = alignmentOf(laps.map((seconds) => ({ seconds, watts: null })));
+    const asPlanned = { kind: "as-planned" };
+    const rep = [{ kind: "short", seconds: 72 }, asPlanned];
+
+    expect(
+      alignment.kind === "laps"
+        ? alignment.slots.map((slot) => (slot.done.kind === "done" ? slot.done.length : null))
+        : alignment.reason,
+    ).toEqual([{ kind: "long", seconds: 480 }, ...rep, ...rep, ...rep, ...rep, asPlanned]);
+  });
+
   it("keeps the whole-ride comparison when a ride ends inside its last step", () => {
     const easy = steadyWorkout([
       ["warm-up", 300],
