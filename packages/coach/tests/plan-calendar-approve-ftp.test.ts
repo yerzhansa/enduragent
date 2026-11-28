@@ -2,6 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   PlanCalendarRpcResultSchema,
   type PlanCalendarRpcParams,
+  type PlanChangeIntent,
   type PlanCreationAnswerInput,
   type PlanCreationCardModel,
 } from "@enduragent/coach-contract";
@@ -16,7 +17,9 @@ import {
   landIcuRideSettings,
 } from "../../../apps/desktop/tests/helpers/icu-ftp-fake.js";
 import { createMemoryPlanCalendar } from "../../../apps/desktop/tests/helpers/plan-calendar-fake.js";
+import { createCyclingPlanFtpAdapter } from "@enduragent/sport-cycling";
 import { checkFtp } from "../src/one-ftp.js";
+import { createPlanChangeOperations } from "../src/plan-change-operations.js";
 import { createStoredFtpTestResults } from "../src/one-ftp-tests.js";
 import { createPlanCalendarDrain } from "../src/plan-calendar-drain.js";
 import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
@@ -130,6 +133,39 @@ async function harness(options: { readonly estimate?: number } = {}) {
       await sync();
     },
   });
+  const changes = createPlanChangeOperations({
+    store,
+    identity,
+    crypto: globalThis.crypto,
+    todayDateKey: () => TODAY,
+    now: () => nowMs,
+    calendarConnected: async () => false,
+    ftp: createCyclingPlanFtpAdapter({
+      readManual: async () => null,
+      readIntervalsFtp: async () => null,
+      readIntervalsEftp: async () => null,
+      saveManual: async () => {},
+      refreshIntervals: async () => {},
+    }),
+    logger: { warn: () => {} },
+    eventSources: { read: async () => [] },
+  });
+  const change = async (planId: string, intent: PlanChangeIntent, expectedVersion: number) => {
+    const preview = await changes["plan_change.preview"]({
+      commandId: `change-${++sequence}`,
+      planId,
+      expectedVersion,
+      intent,
+    });
+    if (preview.status !== "previewed") throw new Error(`Expected a preview: ${preview.status}`);
+    return changes["plan_change.apply"]({
+      commandId: `apply-${++sequence}`,
+      planId,
+      changeId: preview.change.changeId,
+      expectedVersion,
+      decision: "apply",
+    });
+  };
   const call = async (request: PlanCalendarRpcParams) =>
     PlanCalendarRpcResultSchema.parse(await operations["plan.calendar"](request));
   const draft = async (ftp: PlanCreationAnswerInput | null) => {
@@ -193,6 +229,7 @@ async function harness(options: { readonly estimate?: number } = {}) {
     draft,
     activate,
     approve,
+    change,
     read,
     accepted,
     outcome,
@@ -376,6 +413,26 @@ describe("the FTP chosen in Plan creation, at the first Approve", () => {
     const read = await test.read();
     expect(read.startFtp).toBeNull();
     expect(read.ftp).toBeNull();
+  });
+
+  it("keeps the chosen FTP through a Plan Change made before the first Approve", async () => {
+    const test = await harness({ estimate: 276 });
+    const planId = await test.activate(eftp);
+
+    expect(await test.change(planId, { kind: "hard-weekday", day: 1 }, 1)).toMatchObject({
+      status: "applied",
+    });
+    expect(
+      await test.store.get("SELECT current_revision_number FROM planning_plan WHERE plan_id=?", [
+        planId,
+      ]),
+    ).toEqual({ current_revision_number: 2 });
+
+    expect((await test.read()).startFtp).toEqual({ kind: "sets", watts: 276 });
+    expect(await test.approve(planId)).toMatchObject({ status: "approved" });
+    await test.settled();
+    expect(test.icu.writes.map((write) => write.watts)).toEqual([276]);
+    expect(await test.outcome()).toEqual([{ plan_id: planId, outcome: "written", watts: 276 }]);
   });
 
   it("writes nothing for a discarded Draft", async () => {
