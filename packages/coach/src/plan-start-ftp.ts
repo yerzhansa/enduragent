@@ -101,7 +101,7 @@ export function startFtpBlock(
   choice: PlanStartFtpChoice,
   icuWatts: number | null,
 ): PlanCalendarStartFtp {
-  return icuWatts === null || icuWatts === choice.watts
+  return icuWatts === null
     ? { kind: "sets", watts: choice.watts }
     : { kind: "icu-has", watts: icuWatts, chosenWatts: choice.watts };
 }
@@ -119,9 +119,12 @@ export function startFtpFailure(error: unknown): PlanCalendarStartFtpFailure {
   }
 }
 
-function settledOn(settings: IcuRideSettings, watts: number): PlanStartFtpStep | null {
-  if (settings.ftpWatts === watts) return { kind: "written", settings };
+function found(settings: IcuRideSettings): PlanStartFtpStep | null {
   return settings.ftpWatts === null ? null : { kind: "icu-has", watts: settings.ftpWatts };
+}
+
+function settledOn(settings: IcuRideSettings, watts: number): PlanStartFtpStep | null {
+  return settings.ftpWatts === watts ? { kind: "written", settings } : found(settings);
 }
 
 export async function setPlanStartFtp(
@@ -149,7 +152,7 @@ export async function setPlanStartFtp(
       return failed();
     case "unchanged":
     case "changed":
-      return settledOn(result.current, watts) ?? failed();
+      return found(result.current) ?? failed();
     case "written":
       if (result.written.ftpWatts === watts) return { kind: "written", settings: result.written };
       break;

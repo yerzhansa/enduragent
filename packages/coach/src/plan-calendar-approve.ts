@@ -1,4 +1,9 @@
-import type { PlanCalendarRpcParams, PlanCalendarRpcResult } from "@enduragent/coach-contract";
+import {
+  PLAN_START_FTP_SYNC_WAIT_MS,
+  type PlanCalendarRpcParams,
+  type PlanCalendarRpcResult,
+  type PlanCalendarStartFtpFailure,
+} from "@enduragent/coach-contract";
 import { readWeekDelivery, saveWeekDelivery, weekDeliveryStep } from "@enduragent/engine/calendar";
 import {
   createPlanCalendarMirrorRepository,
@@ -6,7 +11,8 @@ import {
 } from "@enduragent/kernel/planning";
 import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
 import { createLegacyPlanRepository } from "@enduragent/kernel-node/planning";
-import { ftpOwner, serially, type OneFtpDeps } from "./one-ftp.js";
+import { ftpOwner, readOneFtp, serially, type OneFtpDeps } from "./one-ftp.js";
+import type { IcuRideSettings } from "./one-ftp-icu.js";
 import { recordAcceptedFtp } from "./one-ftp-store.js";
 import { releaseReplacedPlans } from "./plan-calendar-replace.js";
 import {
@@ -20,12 +26,16 @@ import {
 } from "./plan-start-ftp.js";
 
 type ApproveRequest = Extract<PlanCalendarRpcParams, { action: "approve-weeks" }>;
-type SetStep = Exclude<PlanStartFtpStep, { kind: "failed" }>;
 
 interface StartFtp {
   readonly choice: PlanStartFtpChoice;
-  readonly step: SetStep | null;
+  readonly outcome: PlanStartFtpOutcome;
+  readonly syncFirst: boolean;
 }
+
+type Settled =
+  | { readonly kind: "settled"; readonly outcome: PlanStartFtpOutcome; readonly syncFirst: boolean }
+  | { readonly kind: "failed"; readonly cause: PlanCalendarStartFtpFailure };
 
 export interface PlanCalendarApproveDeps {
   readonly store: SqlStore & Pick<MigratorStore, "transaction">;
@@ -38,8 +48,6 @@ export interface PlanCalendarApproveDeps {
   readonly logger?: { warn(event: string): void };
   readonly ftp: OneFtpDeps;
 }
-
-const FTP_SYNC_WAIT_MS = 20_000;
 
 async function deliveryStep(deps: PlanCalendarApproveDeps, request: ApproveRequest) {
   const active = await deps.store.get(
@@ -64,36 +72,28 @@ async function deliveryStep(deps: PlanCalendarApproveDeps, request: ApproveReque
   return { status: "step", plan, state: result.state, todayDateKey } as const;
 }
 
-async function recordStart(
+async function recordWritten(
   deps: PlanCalendarApproveDeps,
-  planId: string,
-  start: StartFtp,
+  choice: PlanStartFtpChoice,
+  settings: IcuRideSettings,
 ): Promise<void> {
-  const outcome: PlanStartFtpOutcome =
-    start.step === null
-      ? { kind: "by-feel" }
-      : start.step.kind === "written"
-        ? { kind: "written", watts: start.choice.watts }
-        : { kind: "icu-has", watts: start.step.watts };
-  if (start.step?.kind === "written") {
-    const recordAthlete = start.step.settings.record.athlete_id;
-    const athleteId =
-      typeof recordAthlete === "string" && recordAthlete.length > 0
-        ? recordAthlete
-        : await ftpOwner(deps.store, deps.ftp.athleteId());
-    if (athleteId !== null) {
-      await recordAcceptedFtp(deps.store, {
-        id: deps.ftp.newId(),
-        athleteId,
-        watts: start.choice.watts,
-        previousWatts: null,
-        basis: start.choice.basis,
-        icuUpdatedMs: start.step.settings.updatedMs,
-        writtenAtMs: deps.now(),
-      });
-    }
-  }
-  await savePlanStartOutcome(deps.store, planId, outcome, deps.now());
+  const recordAthlete = settings.record.athlete_id;
+  const athleteId =
+    typeof recordAthlete === "string" && recordAthlete.length > 0
+      ? recordAthlete
+      : await ftpOwner(deps.store, deps.ftp.athleteId());
+  if (athleteId === null) return;
+  await deps.store.transaction(() =>
+    recordAcceptedFtp(deps.store, {
+      id: deps.ftp.newId(),
+      athleteId,
+      watts: choice.watts,
+      previousWatts: null,
+      basis: choice.basis,
+      icuUpdatedMs: settings.updatedMs,
+      writtenAtMs: deps.now(),
+    }),
+  );
 }
 
 async function approveInTransaction(
@@ -123,12 +123,14 @@ async function approveInTransaction(
         ticked: request.ticked ?? [],
       });
     }
-    if (start !== null) await recordStart(deps, plan.id, start);
+    if (start !== null) await savePlanStartOutcome(deps.store, plan.id, start.outcome, deps.now());
     await createPlanReconciliationRepository(deps.store).reopenFailedCleanups(deps.now());
     const weeks =
       request.scope.kind === "first-weeks" ? [...state.firstSetWeeks] : [request.scope.week];
-    if (start === null || start.step === null) return { status: "approved", weeks } as const;
-    const icuWatts = start.step.kind === "written" ? start.choice.watts : start.step.watts;
+    if (start === null || start.outcome.kind === "by-feel") {
+      return { status: "approved", weeks } as const;
+    }
+    const icuWatts = start.outcome.kind === "written" ? null : start.outcome.watts;
     return { status: "approved", weeks, startFtp: startFtpBlock(start.choice, icuWatts) } as const;
   });
 }
@@ -140,7 +142,7 @@ async function syncThenSend(deps: PlanCalendarApproveDeps): Promise<void> {
     await Promise.race([
       refresh().catch(() => deps.logger?.warn("plan_start_ftp_sync_failed")),
       new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, FTP_SYNC_WAIT_MS);
+        timer = setTimeout(resolve, PLAN_START_FTP_SYNC_WAIT_MS);
       }),
     ]);
     clearTimeout(timer);
@@ -155,9 +157,42 @@ async function approve(
 ): Promise<PlanCalendarRpcResult> {
   const approved = await approveInTransaction(deps, request, start);
   if (approved.status === "approved") {
-    void (start !== null && start.step !== null ? syncThenSend(deps) : deps.changed());
+    void (start?.syncFirst === true ? syncThenSend(deps) : deps.changed());
   }
   return approved;
+}
+
+async function settleStartFtp(
+  deps: PlanCalendarApproveDeps,
+  request: ApproveRequest,
+  choice: PlanStartFtpChoice,
+): Promise<Settled> {
+  const stored = (await readOneFtp(deps.store, deps.ftp.athleteId())).current;
+  const written = stored?.watts === choice.watts && stored.source === choice.basis;
+  const settled = (outcome: PlanStartFtpOutcome, syncFirst: boolean): Settled => ({
+    kind: "settled",
+    outcome,
+    syncFirst,
+  });
+  const found = (watts: number): Settled =>
+    written && watts === choice.watts
+      ? settled({ kind: "written", watts }, false)
+      : settled({ kind: "icu-has", watts }, watts !== stored?.watts);
+  if (request.ftp === "skip") {
+    return stored === null ? settled({ kind: "by-feel" }, false) : found(stored.watts);
+  }
+  const step: PlanStartFtpStep = deps.calendarConnected()
+    ? await setPlanStartFtp(deps.ftp.icu, choice.watts)
+    : { kind: "failed", cause: "signed-out" };
+  switch (step.kind) {
+    case "written":
+      await recordWritten(deps, choice, step.settings);
+      return settled({ kind: "written", watts: choice.watts }, false);
+    case "icu-has":
+      return found(step.watts);
+    case "failed":
+      return stored === null ? step : found(stored.watts);
+  }
 }
 
 export async function approveWeeks(
@@ -170,10 +205,12 @@ export async function approveWeeks(
     if (gate.status === "refused") return gate;
     const choice = await readPlanStartChoice(deps.store, request.planId);
     if (choice === null) return approve(deps, request, null);
-    if (request.ftp === "skip") return approve(deps, request, { choice, step: null });
-    if (!deps.calendarConnected()) return { status: "ftp-not-set", cause: "signed-out" } as const;
-    const step = await setPlanStartFtp(deps.ftp.icu, choice.watts);
-    if (step.kind === "failed") return { status: "ftp-not-set", cause: step.cause } as const;
-    return approve(deps, request, { choice, step });
+    const settled = await settleStartFtp(deps, request, choice);
+    if (settled.kind === "failed") return { status: "ftp-not-set", cause: settled.cause } as const;
+    return approve(deps, request, {
+      choice,
+      outcome: settled.outcome,
+      syncFirst: settled.syncFirst,
+    });
   });
 }

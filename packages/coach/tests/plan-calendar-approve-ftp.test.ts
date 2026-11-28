@@ -19,6 +19,7 @@ import {
 import { createMemoryPlanCalendar } from "../../../apps/desktop/tests/helpers/plan-calendar-fake.js";
 import { createCyclingPlanFtpAdapter } from "@enduragent/sport-cycling";
 import { checkFtp } from "../src/one-ftp.js";
+import type { IcuSportSettingsPort } from "../src/one-ftp-icu.js";
 import { createPlanChangeOperations } from "../src/plan-change-operations.js";
 import { createStoredFtpTestResults } from "../src/one-ftp-tests.js";
 import { createPlanCalendarDrain } from "../src/plan-calendar-drain.js";
@@ -47,7 +48,13 @@ const answers: readonly PlanCreationAnswerInput[] = [
   { kind: "restriction", restriction: { kind: "none" } },
 ];
 
-async function harness(options: { readonly estimate?: number } = {}) {
+interface HarnessOptions {
+  readonly estimate?: number;
+  readonly refreshFtp?: () => Promise<void>;
+  readonly port?: (base: IcuSportSettingsPort) => IcuSportSettingsPort;
+}
+
+async function harness(options: HarnessOptions = {}) {
   const store = openSqliteStorage(":memory:");
   await runMigrations(store, MIGRATIONS);
   let sequence = 100;
@@ -127,10 +134,10 @@ async function harness(options: { readonly estimate?: number } = {}) {
       await drain.idle();
       sent += 1;
     },
-    ftp: { icu: icu.port, athleteId: () => "i1998" },
+    ftp: { icu: options.port?.(icu.port) ?? icu.port, athleteId: () => "i1998" },
     refreshFtp: async () => {
       syncs += 1;
-      await sync();
+      await (options.refreshFtp ?? sync)();
     },
   });
   const changes = createPlanChangeOperations({
@@ -252,8 +259,26 @@ async function harness(options: { readonly estimate?: number } = {}) {
 const eftp: PlanCreationAnswerInput = { kind: "ftp", ftp: { kind: "eftp", watts: 276 } };
 const typed: PlanCreationAnswerInput = { kind: "ftp", ftp: { kind: "typed", watts: 250 } };
 
+type Harness = Awaited<ReturnType<typeof harness>>;
+
+async function closePlan(test: Harness, planId: string): Promise<void> {
+  const listed = await test.host["plan.list"]({});
+  await test.host["plan.close"]({
+    commandId: `close-${planId}`,
+    planId,
+    expectedVersion: listed.active?.version ?? 1,
+  });
+}
+
+async function closedDetail(test: Harness, planId: string): Promise<string | undefined> {
+  await closePlan(test, planId);
+  const history = await test.host["plan.history"]({ planId });
+  return history?.revision.snapshot.answeredSummaries.find((summary) => summary.answerKey === "ftp")
+    ?.detail;
+}
+
 describe("the FTP chosen in Plan creation, at the first Approve", () => {
-  it("writes the eFTP once with the full Ride record, records it, syncs, then sends with steps", async () => {
+  it("writes the eFTP once with the full Ride record, records it, then sends with steps at once", async () => {
     const test = await harness({ estimate: 276 });
     const planId = await test.activate(eftp);
     expect((await test.read()).startFtp).toEqual({ kind: "sets", watts: 276 });
@@ -283,7 +308,7 @@ describe("the FTP chosen in Plan creation, at the first Approve", () => {
       { watts: 276, basis: "plan-estimate", previous_watts: null },
     ]);
     expect(await test.outcome()).toEqual([{ plan_id: planId, outcome: "written", watts: 276 }]);
-    expect(test.syncs()).toBe(1);
+    expect(test.syncs()).toBe(0);
     expect(test.writesAtFirstCreate).toEqual([1]);
     expect(test.calendar.creates.length).toBeGreaterThan(0);
     for (const create of test.calendar.creates) expect(create.description).toMatch(STEPS);
@@ -460,7 +485,9 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic crash'); END`);
 
     await expect(test.approve(planId)).rejects.toThrow(/Synthetic crash/u);
     expect(test.icu.writes.map((write) => write.watts)).toEqual([276]);
-    expect(await test.accepted()).toEqual([]);
+    expect(await test.accepted()).toEqual([
+      { watts: 276, basis: "plan-estimate", previous_watts: null },
+    ]);
     expect((await test.read()).plan?.weeks[0]?.status).toEqual({
       kind: "waiting-for-first-approve",
     });
@@ -499,6 +526,143 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic crash'); END`);
     expect(test.icu.writes).toHaveLength(1);
   });
 
+  it("writes nothing and keeps 5a's label when intervals.icu already has the chosen number", async () => {
+    const test = await harness({ estimate: 276 });
+    const planId = await test.activate(eftp);
+    test.icu.settings = {
+      ...test.icu.settings,
+      ftp: 276,
+      updated: "1998-01-05T07:00:00.000+00:00",
+    };
+    const same = { kind: "icu-has", watts: 276, chosenWatts: 276 } as const;
+
+    expect(await test.call({ action: "read-start-ftp", planId })).toEqual({
+      status: "start-ftp",
+      startFtp: same,
+    });
+    const approved = await test.approve(planId);
+    await test.settled();
+
+    expect(approved).toMatchObject({ status: "approved", startFtp: same });
+    expect(test.icu.writes).toEqual([]);
+    expect(await test.accepted()).toEqual([]);
+    expect(await test.outcome()).toEqual([{ plan_id: planId, outcome: "icu-has", watts: 276 }]);
+    expect(test.calendar.creates.length).toBeGreaterThan(0);
+    for (const create of test.calendar.creates) expect(create.description).toMatch(STEPS);
+    expect(await test.call({ action: "ftp" })).toMatchObject({
+      current: { watts: 276, source: "intervals" },
+    });
+  });
+
+  it("sends at once after the write, without waiting for a sync", async () => {
+    const test = await harness({
+      estimate: 276,
+      refreshFtp: () => new Promise<void>(() => undefined),
+    });
+    const planId = await test.activate(eftp);
+
+    expect(await test.approve(planId)).toMatchObject({ status: "approved" });
+    await test.settled();
+
+    expect(test.syncs()).toBe(0);
+    expect(test.calendar.creates.length).toBeGreaterThan(0);
+    for (const create of test.calendar.creates) expect(create.description).toMatch(STEPS);
+  });
+
+  it("approves on intervals.icu's synced FTP when the reread at Approve fails", async () => {
+    const test = await harness({ estimate: 276 });
+    const planId = await test.activate(eftp);
+    test.icu.settings = {
+      ...test.icu.settings,
+      ftp: 281,
+      updated: "1998-01-05T07:00:00.000+00:00",
+    };
+    await test.sync();
+    test.icu.failReads = 1;
+
+    const approved = await test.approve(planId);
+    await test.settled();
+
+    expect(approved).toMatchObject({
+      status: "approved",
+      startFtp: { kind: "icu-has", watts: 281, chosenWatts: 276 },
+    });
+    expect(test.icu.writes).toEqual([]);
+    expect(await test.accepted()).toEqual([]);
+    expect(await test.outcome()).toEqual([{ plan_id: planId, outcome: "icu-has", watts: 281 }]);
+    expect(test.syncs()).toBe(0);
+    expect(test.calendar.creates.length).toBeGreaterThan(0);
+    for (const create of test.calendar.creates) expect(create.description).toMatch(STEPS);
+    expect(await closedDetail(test, planId)).toBe("281 W from intervals.icu");
+  });
+
+  it("approves on intervals.icu's synced FTP without asking to connect", async () => {
+    const test = await harness({ estimate: 276 });
+    const planId = await test.activate(eftp);
+    test.icu.settings = {
+      ...test.icu.settings,
+      ftp: 281,
+      updated: "1998-01-05T07:00:00.000+00:00",
+    };
+    await test.sync();
+    test.setConnected(false);
+    const reads = test.icu.reads;
+
+    expect(await test.approve(planId)).toMatchObject({
+      status: "approved",
+      startFtp: { kind: "icu-has", watts: 281, chosenWatts: 276 },
+    });
+    expect(test.icu.reads).toBe(reads);
+    expect(await test.outcome()).toEqual([{ plan_id: planId, outcome: "icu-has", watts: 281 }]);
+  });
+
+  it("records intervals.icu's FTP, not by feel, when it synced before Send with targets by feel", async () => {
+    const test = await harness({ estimate: 276 });
+    const planId = await test.activate(eftp);
+    test.icu.failReads = 1;
+    expect(await test.approve(planId)).toEqual({ status: "ftp-not-set", cause: "no-answer" });
+    test.icu.settings = {
+      ...test.icu.settings,
+      ftp: 281,
+      updated: "1998-01-05T07:00:00.000+00:00",
+    };
+    await test.sync();
+
+    expect(await test.approve(planId, "skip")).toMatchObject({ status: "approved" });
+    await test.settled();
+
+    expect(await test.outcome()).toEqual([{ plan_id: planId, outcome: "icu-has", watts: 281 }]);
+    expect(test.calendar.creates.length).toBeGreaterThan(0);
+    for (const create of test.calendar.creates) expect(create.description).toMatch(STEPS);
+  });
+
+  it("keeps the record of the FTP it set when the Plan ends during the write", async () => {
+    let ending: (() => Promise<void>) | null = null;
+    const test = await harness({
+      estimate: 276,
+      port: (base) => ({
+        readRide: () => base.readRide(),
+        writeRideFtp: async (input) => {
+          await ending?.();
+          return base.writeRideFtp(input);
+        },
+      }),
+    });
+    const planId = await test.activate(eftp);
+    ending = () => closePlan(test, planId);
+
+    expect(await test.approve(planId)).toEqual({ status: "refused", reason: "no-active-plan" });
+    await test.sync();
+
+    expect(test.icu.writes.map((write) => write.watts)).toEqual([276]);
+    expect(await test.accepted()).toEqual([
+      { watts: 276, basis: "plan-estimate", previous_watts: null },
+    ]);
+    expect(await test.call({ action: "ftp" })).toMatchObject({
+      current: { watts: 276, source: "plan-estimate" },
+    });
+  });
+
   it("has no FTP block when the Plan was built by feel", async () => {
     const test = await harness();
     const planId = await test.activate({ kind: "ftp", ftp: { kind: "by-feel" } });
@@ -511,23 +675,6 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic crash'); END`);
 });
 
 describe("Plan details of a closed Plan read the first Approve's FTP outcome", () => {
-  const closedDetail = async (
-    test: Awaited<ReturnType<typeof harness>>,
-    planId: string,
-  ): Promise<string | undefined> => {
-    const listed = await test.host["plan.list"]({});
-    const version = listed.active?.version ?? 1;
-    await test.host["plan.close"]({
-      commandId: `close-${planId}`,
-      planId,
-      expectedVersion: version,
-    });
-    const history = await test.host["plan.history"]({ planId });
-    return history?.revision.snapshot.answeredSummaries.find(
-      (summary) => summary.answerKey === "ftp",
-    )?.detail;
-  };
-
   it("says the FTP was set at Approve", async () => {
     const test = await harness({ estimate: 276 });
     const planId = await test.activate(eftp);
