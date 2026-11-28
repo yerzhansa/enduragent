@@ -296,7 +296,19 @@ function fitted(slots: readonly PlannedSlot[], laps: readonly RideLap[]): LapRea
   return { ridden, notReached };
 }
 
+function missedFirstPress(steps: readonly ExpandedStep[], laps: readonly RideLap[]): boolean {
+  const [first, second] = steps;
+  const [firstS, secondS] = laps.map(lapSeconds);
+  if (first === undefined || second === undefined || firstS === undefined) return false;
+  return (
+    !asPlanned(first.step.seconds, firstS) &&
+    asPlanned(first.step.seconds + second.step.seconds, firstS) &&
+    (secondS === undefined || !asPlanned(second.step.seconds, secondS))
+  );
+}
+
 function lapReading(steps: readonly ExpandedStep[], laps: readonly RideLap[]): LapReading | null {
+  if (missedFirstPress(steps, laps)) return null;
   for (const slots of readingsOf(steps, laps)) {
     const reading = fitted(slots, laps);
     if (reading !== null) return reading;
