@@ -12852,6 +12852,10 @@
       "sourceHash": "8e2ead6930138115e156e7b9d786ef09592e51c96115f9104817f60070a135be",
       "translatedBy": "model"
     },
+    "chat.planChange.ftpTestRemovedHardWeekDone": {
+      "sourceHash": "678d3e599c4fa0122619b9b9e11ea89e8ae24e51c18472c278dca910ed71442f",
+      "translatedBy": "model"
+    },
     "chat.planChange.ftpTestRemovedRaceWindow": {
       "sourceHash": "f788933411829a00afd20017507ad767f22a52ee1771998b387ff72c3556d795",
       "translatedBy": "model"

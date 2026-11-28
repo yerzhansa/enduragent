@@ -1417,6 +1417,7 @@
       },
       "ftpTestMoved": "Movida al {{date}}: el día previsto ya no permite 60 minutos de entrenamiento intenso.",
       "ftpTestRemoved": "Eliminada: ningún día restante de tu plan permite 60 minutos de entrenamiento intenso.",
+      "ftpTestRemovedHardWeekDone": "Eliminada: los únicos días restantes están en semanas que ya han tenido su sesión intensa.",
       "ftpTestRemovedRaceWindow": "Eliminada: los únicos días restantes que podrían acogerla están en los últimos 7 días antes de tu evento.",
       "ftpTestRemovedWeeklyHours": "Eliminada: ninguna semana restante de tu plan tiene espacio para ella dentro de tus horas semanales.",
       "ftpWatts": "FTP en vatios",

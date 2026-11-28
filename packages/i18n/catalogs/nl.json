@@ -1417,6 +1417,7 @@
       },
       "ftpTestMoved": "Verplaatst naar {{date}}: de oorspronkelijke dag laat geen 60 minuten zware training meer toe.",
       "ftpTestRemoved": "Verwijderd: geen enkele resterende dag in je trainingsschema laat 60 minuten zware training toe.",
+      "ftpTestRemovedHardWeekDone": "Verwijderd: de enige resterende dagen vallen in weken die hun zware training al hebben gehad.",
       "ftpTestRemovedRaceWindow": "Verwijderd: de enige resterende dagen waarop hij past, vallen in de laatste 7 dagen voor je evenement.",
       "ftpTestRemovedWeeklyHours": "Verwijderd: geen enkele resterende week in je trainingsschema heeft er ruimte voor binnen je uren per week.",
       "ftpWatts": "FTP in watt",

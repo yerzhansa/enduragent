@@ -1406,6 +1406,7 @@
       },
       "ftpTestMoved": "已移至 {{date}}：原定日期已无法安排 60 分钟高强度训练。",
       "ftpTestRemoved": "已移除：计划中剩余的每一天都无法安排 60 分钟高强度训练。",
+      "ftpTestRemovedHardWeekDone": "已移除：剩余的日子都在已经进行过高强度训练的周内。",
       "ftpTestRemovedRaceWindow": "已移除：剩余可安排的日子都在赛事前的最后 7 天内。",
       "ftpTestRemovedWeeklyHours": "已移除：计划中剩余的每一周在每周训练小时数内都没有空间安排。",
       "ftpWatts": "FTP（瓦）",

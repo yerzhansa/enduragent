@@ -1417,6 +1417,7 @@
       },
       "ftpTestMoved": "Flyttet til {{date}}: den opprinnelige dagen tillater ikke lenger 60 minutter hard trening.",
       "ftpTestRemoved": "Fjernet: ingen gjenværende dag i planen din tillater 60 minutter hard trening.",
+      "ftpTestRemovedHardWeekDone": "Fjernet: de eneste gjenværende dagene er i uker som allerede har hatt sin harde økt.",
       "ftpTestRemovedRaceWindow": "Fjernet: de eneste gjenværende dagene den kan legges på, er i de siste 7 dagene før arrangementet ditt.",
       "ftpTestRemovedWeeklyHours": "Fjernet: ingen gjenværende uke i planen din har plass til den innenfor de ukentlige timene dine.",
       "ftpWatts": "FTP i watt",

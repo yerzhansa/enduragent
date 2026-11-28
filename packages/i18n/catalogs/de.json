@@ -1417,6 +1417,7 @@
       },
       "ftpTestMoved": "Verschoben auf {{date}}: Sein bisheriger Tag erlaubt keine 60 Minuten hartes Training mehr.",
       "ftpTestRemoved": "Entfernt: Kein verbleibender Tag in deinem Plan erlaubt 60 Minuten hartes Training.",
+      "ftpTestRemovedHardWeekDone": "Entfernt: Die einzigen verbleibenden Tage liegen in Wochen, die ihre harte Einheit schon hatten.",
       "ftpTestRemovedRaceWindow": "Entfernt: Die einzigen verbleibenden Tage, die ihn aufnehmen könnten, liegen in den letzten 7 Tagen vor deiner Veranstaltung.",
       "ftpTestRemovedWeeklyHours": "Entfernt: Keine verbleibende Woche in deinem Plan hat innerhalb deiner Wochenstunden Platz für ihn.",
       "ftpWatts": "FTP in Watt",

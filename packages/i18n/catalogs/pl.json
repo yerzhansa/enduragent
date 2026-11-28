@@ -1439,6 +1439,7 @@
       },
       "ftpTestMoved": "Przeniesiono na {{date}}: dotychczasowy dzień nie pozwala już na 60 minut ciężkiego treningu.",
       "ftpTestRemoved": "Usunięto: żaden pozostały dzień w twoim planie nie pozwala na 60 minut ciężkiego treningu.",
+      "ftpTestRemovedHardWeekDone": "Usunięto: jedyne pozostałe dni przypadają na tygodnie, w których był już ciężki trening.",
       "ftpTestRemovedRaceWindow": "Usunięto: jedyne pozostałe dni, w które można go zmieścić, przypadają na ostatnie 7 dni przed twoim wydarzeniem.",
       "ftpTestRemovedWeeklyHours": "Usunięto: żaden pozostały tydzień twojego planu nie ma na niego miejsca w ramach twojej liczby godzin tygodniowo.",
       "ftpWatts": "FTP w watach",

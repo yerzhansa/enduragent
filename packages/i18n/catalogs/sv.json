@@ -1417,6 +1417,7 @@
       },
       "ftpTestMoved": "Flyttat till {{date}}: den ursprungliga dagen tillåter inte längre 60 minuter hård träning.",
       "ftpTestRemoved": "Borttaget: ingen återstående dag i din plan tillåter 60 minuter hård träning.",
+      "ftpTestRemovedHardWeekDone": "Borttaget: de enda återstående dagarna ligger i veckor som redan har haft sitt hårda pass.",
       "ftpTestRemovedRaceWindow": "Borttaget: de enda återstående dagarna där det får plats ligger inom de sista 7 dagarna före ditt evenemang.",
       "ftpTestRemovedWeeklyHours": "Borttaget: ingen återstående vecka i din plan har plats för det inom dina timmar per vecka.",
       "ftpWatts": "FTP i watt",
