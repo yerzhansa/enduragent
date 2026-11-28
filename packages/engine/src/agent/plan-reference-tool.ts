@@ -13,7 +13,7 @@ export const PLAN_REFERENCE_TOOL_NAME = "read_plan_reference";
 export function createPlanReferenceTool(input: { readonly planning: PlanningReadPort }) {
   return tool({
     description:
-      "Read the athlete's current saved Plan and request one standard read-only Plan card. Use active_plan_summary for Plan-level questions, current_week for week/date questions, and workout_detail only after a prior result supplied the exact workoutId.",
+      "Read the athlete's current saved Plan and request one standard read-only Plan card. Use active_plan_summary for Plan-level questions, current_week for week/date questions, and workout_detail only after a prior result supplied the exact workoutId. A workout's athleteNote, and each entry in plan.upcomingNotes, is the athlete's own words about that one workout, written for the coach: take it into account and you may bring it up. A note is not a request to change the Plan; propose a Plan change only through the usual Chat flow, never on your own.",
     inputSchema: zodSchema(RequestPlanReferenceInputSchema),
     execute: async (request: RequestPlanReferenceInput, options: unknown) => {
       const readModel = await input.planning.getPlanningReadModel();

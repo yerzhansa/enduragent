@@ -18,6 +18,20 @@ export const PlanNavigationTargetSchema = z
   .strict();
 export type PlanNavigationTarget = z.infer<typeof PlanNavigationTargetSchema>;
 
+export const PlanAthleteNoteSchema = z
+  .object({ text: z.string().min(1).max(500), savedAt: z.string().min(1).max(64) })
+  .strict();
+export type PlanAthleteNote = z.infer<typeof PlanAthleteNoteSchema>;
+
+export const PlanUpcomingNoteSchema = PlanAthleteNoteSchema.extend({
+  planWorkoutId: z.string().min(1),
+  dateKey: PlanDateKeySchema,
+  name: z.string().min(1),
+}).strict();
+export type PlanUpcomingNote = z.infer<typeof PlanUpcomingNoteSchema>;
+
+export const PLAN_UPCOMING_NOTES_MAX = 20;
+
 export const PlanWorkoutReadModelSchema = z
   .object({
     id: z.string().min(1),
@@ -30,6 +44,7 @@ export const PlanWorkoutReadModelSchema = z
     safetyGuardrail: z.string().min(1).max(2_000).nullable().optional(),
     origin: z.enum(["coach", "athlete"]),
     navigation: PlanNavigationTargetSchema,
+    athleteNote: PlanAthleteNoteSchema.optional(),
   })
   .strict();
 export type PlanWorkoutReadModel = z.infer<typeof PlanWorkoutReadModelSchema>;
@@ -50,6 +65,8 @@ export const ActivePlanReadModelSchema = z
     workouts: z.array(PlanWorkoutReadModelSchema),
     todayWorkout: PlanWorkoutReadModelSchema.nullable(),
     navigation: PlanNavigationTargetSchema,
+    upcomingNotes: z.array(PlanUpcomingNoteSchema).max(PLAN_UPCOMING_NOTES_MAX).optional(),
+    upcomingNotesLeftOut: z.number().int().nonnegative().optional(),
   })
   .strict()
   .superRefine((value, context) => {

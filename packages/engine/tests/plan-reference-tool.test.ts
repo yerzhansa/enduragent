@@ -31,10 +31,24 @@ const planning: PlanningReadModel = {
         safetyGuardrail: "Stop if the warm-up feels wrong",
         origin: "coach",
         navigation: { destination: "plan", focus: "workout", entityId: "workout-1" },
+        athleteNote: {
+          text: "Legs heavy after moving house.",
+          savedAt: "1998-01-04T18:30:00.000Z",
+        },
       },
     ],
     todayWorkout: null,
     navigation: { destination: "plan", focus: "active-plan", entityId: "plan-1" },
+    upcomingNotes: [
+      {
+        planWorkoutId: "workout-2",
+        dateKey: 20260902,
+        name: "Long ride",
+        text: "Riding with a friend, so it may run long.",
+        savedAt: "1998-01-04T18:30:00.000Z",
+      },
+    ],
+    upcomingNotesLeftOut: 0,
   },
 };
 
@@ -58,6 +72,24 @@ async function execute(
 }
 
 describe("read_plan_reference tool", () => {
+  it("returns the athlete's notes and frames them as the athlete's own words", async () => {
+    const value = await execute({ kind: "workout_detail", workoutId: "workout-1" });
+    expect(value.result).toMatchObject({
+      status: "ready",
+      workout: { athleteNote: { text: "Legs heavy after moving house." } },
+      plan: { upcomingNotes: [{ text: "Riding with a friend, so it may run long." }] },
+    });
+    const planTool = createPlanReferenceTool({
+      planning: { getPlanningReadModel: async () => planning },
+    });
+    expect(planTool.description).toContain(
+      "A workout's athleteNote, and each entry in plan.upcomingNotes, is the athlete's own words about that one workout, written for the coach: take it into account and you may bring it up.",
+    );
+    expect(planTool.description).toContain(
+      "A note is not a request to change the Plan; propose a Plan change only through the usual Chat flow, never on your own.",
+    );
+  });
+
   it.each([
     ["active_plan_summary", { kind: "active_plan_summary", planId: "plan-1" }],
     ["current_week", { kind: "current_week", planId: "plan-1", weekNumber: 1 }],
