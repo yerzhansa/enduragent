@@ -31,24 +31,10 @@ const planning: PlanningReadModel = {
         safetyGuardrail: "Stop if the warm-up feels wrong",
         origin: "coach",
         navigation: { destination: "plan", focus: "workout", entityId: "workout-1" },
-        athleteNote: {
-          text: "Legs heavy after moving house.",
-          savedAt: "1998-01-04T18:30:00.000Z",
-        },
       },
     ],
     todayWorkout: null,
     navigation: { destination: "plan", focus: "active-plan", entityId: "plan-1" },
-    upcomingNotes: [
-      {
-        planWorkoutId: "workout-2",
-        dateKey: 20260902,
-        name: "Long ride",
-        text: "Riding with a friend, so it may run long.",
-        savedAt: "1998-01-04T18:30:00.000Z",
-      },
-    ],
-    upcomingNotesLeftOut: 0,
   },
 };
 
@@ -71,16 +57,64 @@ async function execute(
   return { context, read, result };
 }
 
+const noted: PlanningReadModel = {
+  schemaVersion: 1,
+  status: "ready",
+  asOfDateKey: 19980107,
+  plan: {
+    id: "plan-1998",
+    name: "Synthetic base",
+    goal: "Ride longer",
+    lifecycle: "active",
+    startDateKey: 19980105,
+    targetDateKey: null,
+    currentWeek: 1,
+    totalWeeks: 12,
+    phase: "Base",
+    weekStartDateKey: 19980105,
+    weekEndDateKey: 19980111,
+    workouts: [
+      {
+        id: "workout-1998",
+        dateKey: 19980107,
+        sport: "cycling",
+        name: "Endurance ride",
+        durationSeconds: 3_600,
+        origin: "coach",
+        navigation: { destination: "plan", focus: "workout", entityId: "workout-1998" },
+        athleteNote: {
+          text: "Legs heavy after moving house.",
+          savedAt: "1998-01-04T18:30:00.000Z",
+        },
+      },
+    ],
+    todayWorkout: null,
+    navigation: { destination: "plan", focus: "active-plan", entityId: "plan-1998" },
+    upcomingNotes: [
+      {
+        planWorkoutId: "workout-1998-later",
+        dateKey: 19980114,
+        name: "Long ride",
+        text: "Riding with a friend, so it may run long.",
+        savedAt: "1998-01-04T18:30:00.000Z",
+      },
+    ],
+    upcomingNotesLeftOut: 0,
+  },
+};
+
 describe("read_plan_reference tool", () => {
   it("returns the athlete's notes and frames them as the athlete's own words", async () => {
-    const value = await execute({ kind: "workout_detail", workoutId: "workout-1" });
-    expect(value.result).toMatchObject({
+    const planTool = createPlanReferenceTool({
+      planning: { getPlanningReadModel: async () => noted },
+    });
+    const result = await (
+      planTool.execute as (input: unknown, options: unknown) => Promise<unknown>
+    )({ kind: "workout_detail", workoutId: "workout-1998" }, { experimental_context: undefined });
+    expect(result).toMatchObject({
       status: "ready",
       workout: { athleteNote: { text: "Legs heavy after moving house." } },
       plan: { upcomingNotes: [{ text: "Riding with a friend, so it may run long." }] },
-    });
-    const planTool = createPlanReferenceTool({
-      planning: { getPlanningReadModel: async () => planning },
     });
     expect(planTool.description).toContain(
       "A workout's athleteNote, and each entry in plan.upcomingNotes, is the athlete's own words about that one workout, written for the coach: take it into account and you may bring it up.",
