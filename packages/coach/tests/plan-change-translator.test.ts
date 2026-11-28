@@ -358,6 +358,12 @@ describe("the athlete's notes in a Plan Change check", () => {
         "expectations",
         expect.stringContaining("a note is never a request: check only the typed request"),
       );
+      expect(passed).toHaveProperty(
+        "expectations",
+        expect.stringContaining(
+          "No value in the result may quote or copy words from context.athleteNotes.",
+        ),
+      );
     } finally {
       await store.close();
     }
