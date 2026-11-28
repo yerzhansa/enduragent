@@ -812,7 +812,23 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
         card = confirmed.planCreation;
       }
     }
-    return card;
+    return this.answerFtpByFeel(card);
+  }
+
+  async answerFtpByFeel(card: PlanCreationCardModel): Promise<PlanCreationCardModel> {
+    const question = card.openQuestion;
+    if (question?.kind !== "ftp-question") return card;
+    if (!question.options.some((option) => option.choice === "by-feel"))
+      throw new TypeError("The FTP question offers no by-feel answer");
+    const answered = await this.requireHost()["plan_creation.answer"]({
+      commandId: "seed-training-answer-ftp",
+      creationId: card.creationId,
+      expectedVersion: card.version,
+      answer: { kind: "ftp", ftp: { kind: "by-feel" } },
+    });
+    if (answered.status !== "answered")
+      throw new TypeError("Training seed FTP answer was rejected");
+    return answered.planCreation;
   }
 
   async seedLegacyCommitments(text: string): Promise<void> {

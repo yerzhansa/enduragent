@@ -565,6 +565,7 @@ async function planCalendarFixture(credentials: {
     { kind: "baseline", baseline: "regular" },
     { kind: "success", success: { kind: "fitness-choice", choice: "climb-stronger" } },
     { kind: "restriction", restriction: { kind: "none" } },
+    { kind: "ftp", ftp: { kind: "by-feel" } },
   ];
   for (const [index, answer] of answers.entries()) {
     const result = await lifecycle.operations["plan_creation.answer"]({
@@ -3031,6 +3032,7 @@ describe("local coach composition", () => {
                 : { kind: "event-finish", choice: "finish-comfortably" },
           },
           { kind: "restriction", restriction: { kind: "no-hard-training", endDate: "1998-11-01" } },
+          { kind: "ftp", ftp: { kind: "by-feel" } },
         ];
         for (const [index, answer] of answers.entries()) {
           expect(card.openQuestion?.kind).toBe(`${answer.kind}-question`);
@@ -3569,6 +3571,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
           { kind: "baseline", baseline: "regular" },
           { kind: "success", success: { kind: "fitness-choice", choice: "climb-stronger" } },
           { kind: "restriction", restriction: { kind: "none" } },
+          { kind: "ftp", ftp: { kind: "by-feel" } },
         ];
         for (const [index, answer] of answers.entries()) {
           const result = await lifecycle.operations["plan_creation.answer"]({

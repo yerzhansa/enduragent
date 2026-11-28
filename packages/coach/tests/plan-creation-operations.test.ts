@@ -130,6 +130,8 @@ const noRestriction: PlanCreationAnswerInput = {
   kind: "restriction",
   restriction: { kind: "none" },
 };
+const buildByFeel: PlanCreationAnswerInput = { kind: "ftp", ftp: { kind: "by-feel" } };
+const notConnected = { kind: "not-connected" } as const;
 
 const stored = (
   sequence: number,
@@ -1142,6 +1144,7 @@ async function previewHarness(
       noRestriction,
     ])
       await answer(value);
+    if (card.openQuestion?.kind === "ftp-question") await answer(buildByFeel);
     return card;
   };
   return {
@@ -1349,7 +1352,10 @@ describe("Plan Creation command replay", () => {
     const originalStart = {
       status: "started",
       outcome: "created",
-      planCreation: { ...projectPlanCreationCard(started.snapshot, { today }), ftpWatts: null },
+      planCreation: {
+        ...projectPlanCreationCard(started.snapshot, { today, ftp: notConnected }),
+        ftpWatts: null,
+      },
     };
     const answerRequest = {
       commandId: "recorded-answer",
@@ -1367,7 +1373,10 @@ describe("Plan Creation command replay", () => {
     });
     const originalAnswer = {
       status: "answered",
-      planCreation: { ...projectPlanCreationCard(result.snapshot, { today }), ftpWatts: null },
+      planCreation: {
+        ...projectPlanCreationCard(result.snapshot, { today, ftp: notConnected }),
+        ftpWatts: null,
+      },
     };
     await test.host["plan_creation.discard"]({
       commandId: "discard-recorded",
@@ -1488,6 +1497,7 @@ describe("Plan Creation command replay", () => {
         eventCandidates: { read: unavailable },
         eventSources: { read: async () => [] },
         baselineEvidence: { read: unavailable },
+        ftp: { athleteId: () => "i1998" },
         today: () => today,
       });
       await expect(restarted["plan_creation.start"]({ commandId: "start" })).resolves.toEqual(
@@ -2339,6 +2349,7 @@ VALUES (?,'active',1,1,882748800000,882748800000,'test-device',882748800000,0)`,
           checkId: answeredCard.pendingCheck.checkId,
         });
     }
+    await test.answer(buildByFeel);
     const card = test.card();
     const reviewed = await test.host["plan_creation.preview"]({
       commandId: "preview",
@@ -2433,8 +2444,8 @@ VALUES (?,'active',1,1,882748800000,882748800000,'test-device',882748800000,0)`,
     await expect(test.host.readCard()).resolves.toEqual(pending);
     const current = await test.repository.readUnfinished();
     if (current === undefined) throw new Error("Expected creation");
-    expect(resolvePlanCreationDraftAnswers(current, { today })).toEqual(
-      resolvePlanCreationDraftAnswers(original, { today }),
+    expect(resolvePlanCreationDraftAnswers(current, { today, ftp: notConnected })).toEqual(
+      resolvePlanCreationDraftAnswers(original, { today, ftp: notConnected }),
     );
     const writes = vi.spyOn(test.store, "run");
     await expect(
