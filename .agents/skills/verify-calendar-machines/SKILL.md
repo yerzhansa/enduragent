@@ -116,4 +116,11 @@ Read a model's results with the `/statechart` skill: give it the `.tla`, a confi
 
 The models use one workout, three Training Weeks and one ride. The icu model has no drag action, so drags in the app are covered only by the TypeScript walk in `packages/engine/tests/planning/icu-copy.test.ts`. The engine walks stop at 8 to 12 steps. Neither covers real timing (the 6-hour timer, head-unit downloads), partial write failures and the drain's retries, indoor FTP in the models, or a drag across the sent and not-sent boundary.
 
+The weeks model checks only the order at the first Approve: the chosen FTP is set, found or dropped before consent. The coach tests in `packages/coach/tests/plan-calendar-approve-ftp.test.ts` cover what it leaves out:
+
+- The % steps. Weeks go out with steps once the FTP is set or found. The model has no FTP in the store, so `sent` says nothing about watts.
+- The settings sync after the Approve transaction. It runs only when intervals.icu's FTP is not in the store yet, and outside the FTP lock, so another drain trigger can send first.
+- A write that lands while its answer is lost, and a crash after the write. The model has no such branch and reaches both only through `YouSetFtpInIcu`, then `icu`. The code counts a lost answer, reread in the same Approve, as `set`. It records `ftp_accepted` before the Approve transaction, so after a crash it finds that row and counts `set` too. Only a crash between the write and that row comes back as `icu`.
+- An FTP already in the store. The code approves on it as `icu` even when the reread fails or intervals.icu is not connected. The model needs `conn` for `icu`.
+
 The plan model has one old Plan, so it cannot see a chain of Replaces. The calendar drain holds the new Plan while any closed Plan's cleanup is not verified, not only the newest. `packages/coach/tests/plan-calendar-cleanup-barrier.test.ts` guards that: `holds the new Plan behind an older failed cleanup after a later replacement's cleanup verifies`.
