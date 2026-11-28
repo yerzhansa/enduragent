@@ -3,6 +3,7 @@ import {
   PLAN_CALENDAR_SERIES_POINTS,
   PlanCalendarRidePlanDetailSchema,
   type PlanWorkoutContent,
+  type PlanWorkoutStep,
 } from "@enduragent/coach-contract";
 import {
   ridePlanDetail,
@@ -185,6 +186,66 @@ function alignmentOf(parts: readonly Ridden[]) {
 
 function spans(alignment: ReturnType<typeof byLaps>) {
   return alignment.slots.map((slot) => [slot.firstStep, slot.lastStep, slot.done.kind]);
+}
+
+function intervalWorkout(
+  times: number,
+  [warmUpS, workS, restS, coolDownS]: readonly [number, number, number, number],
+): PlanWorkoutContent {
+  return {
+    version: 1,
+    zone: "sweet-spot",
+    load: 30,
+    why: "sustained-power",
+    blocks: [
+      {
+        kind: "step",
+        step: { part: "warm-up", seconds: warmUpS, target: { kind: "range", low: 45, high: 65 } },
+      },
+      {
+        kind: "repeat",
+        times,
+        steps: [
+          { part: "interval", seconds: workS, target: { kind: "range", low: 88, high: 94 } },
+          { part: "recovery", seconds: restS, target: { kind: "steady", percent: 50 } },
+        ],
+      },
+      {
+        kind: "step",
+        step: { part: "cool-down", seconds: coolDownS, target: { kind: "steady", percent: 45 } },
+      },
+    ],
+  };
+}
+
+function steadyWorkout(
+  parts: readonly (readonly [PlanWorkoutStep["part"], number])[],
+): PlanWorkoutContent {
+  return {
+    version: 1,
+    zone: "endurance",
+    load: 40,
+    why: "aerobic-base",
+    blocks: parts.map(([part, seconds]) => ({
+      kind: "step",
+      step: { part, seconds, target: { kind: "range", low: 56, high: 75 } },
+    })),
+  };
+}
+
+function readingOf(content: PlanWorkoutContent, lapSeconds: readonly number[]) {
+  const { laps } = ridden(lapSeconds.map((seconds) => ({ seconds, watts: null })));
+  const rideS = lapSeconds.reduce((total, seconds) => total + seconds, 0);
+  const alignment = steps(
+    detail({
+      content,
+      plannedS: null,
+      ride: { seconds: rideS, load: 40, averagePowerW: null },
+      laps,
+      samples: null,
+    }),
+  ).alignedBy;
+  return alignment.kind === "laps" ? spans(alignment) : `${alignment.kind}/${alignment.reason}`;
 }
 
 describe("planned against done for one ride", () => {
@@ -482,15 +543,88 @@ describe("planned against done for one ride", () => {
     expect(foldedShort).toMatchObject({ kind: "time", reason: "laps-dont-match" });
   });
 
-  it("prefers the fold when the file has one lap fewer than the steps and both readings fit", () => {
+  it("reads a ride that stops right after the last rest as an early stop, not a fold", () => {
     const alignment = alignmentOf(AS_PLANNED.slice(0, 9));
     if (alignment.kind !== "laps") throw new Error("Expected laps");
 
-    expect(spans(alignment).at(-1)).toEqual([8, 9, "done"]);
-    expect(alignment.slots.at(-1)?.done).toMatchObject({
+    expect(spans(alignment).slice(-2)).toEqual([
+      [8, 8, "done"],
+      [9, 9, "not-done"],
+    ]);
+    expect(alignment.slots[8]?.done).toMatchObject({
       seconds: 240,
-      length: { kind: "short", seconds: 720 },
+      length: { kind: "as-planned" },
     });
+  });
+
+  it("folds the last rest into the cool-down when the last lap is as close to both or closer", () => {
+    const fourReps = AS_PLANNED.slice(0, 8);
+    const noCoolDownLap = alignmentOf([...fourReps, { seconds: 960, watts: 140 }]);
+    const halfWay = alignmentOf([...fourReps, { seconds: 600, watts: 140 }]);
+    if (noCoolDownLap.kind !== "laps" || halfWay.kind !== "laps") throw new Error("Expected laps");
+
+    expect(spans(noCoolDownLap).at(-1)).toEqual([8, 9, "done"]);
+    expect(spans(halfWay).at(-1)).toEqual([8, 9, "done"]);
+  });
+
+  it("tries only the closer of the fold and the early stop", () => {
+    expect(alignmentOf([...AS_PLANNED.slice(0, 8), { seconds: 400, watts: 140 }])).toMatchObject({
+      kind: "time",
+      reason: "laps-dont-match",
+    });
+  });
+
+  it("counts an early stop only when the ride is short of the plan", () => {
+    const endurance = steadyWorkout([
+      ["warm-up", 600],
+      ["main", 2_400],
+      ["cool-down", 600],
+    ]);
+
+    expect(readingOf(endurance, [600, 3_000])).toBe("time/laps-dont-match");
+    expect(readingOf(endurance, [600, 1_800])).toEqual([
+      [0, 0, "done"],
+      [1, 1, "done"],
+      [2, 2, "not-done"],
+    ]);
+  });
+
+  it("never lines up three or more laps of one length unless each is as planned", () => {
+    const hard25 = intervalWorkout(2, [360, 240, 180, 300]);
+    const hard35 = intervalWorkout(3, [480, 240, 180, 360]);
+    const endurance40 = steadyWorkout([
+      ["warm-up", 600],
+      ["main", 1_320],
+      ["cool-down", 480],
+    ]);
+    const threeTimesTen = steadyWorkout([
+      ["warm-up", 600],
+      ["main", 600],
+      ["cool-down", 600],
+    ]);
+
+    expect([
+      readingOf(endurance40, [900, 900, 600]),
+      readingOf(hard25, [240, 240, 240, 240, 240, 240, 60]),
+      readingOf(hard35, [720, 180, 240, 180, 240, 180, 360]),
+      readingOf(hard25, [300, 300, 150]),
+    ]).toEqual(Array(4).fill("time/laps-dont-match"));
+    expect(readingOf(threeTimesTen, [600, 600, 600])).toEqual([
+      [0, 0, "done"],
+      [1, 1, "done"],
+      [2, 2, "done"],
+    ]);
+    expect(readingOf(hard35, [480, 240, 180, 240, 180, 240, 180, 360])).toHaveLength(8);
+    expect(readingOf(hard35, [480, 240, 180, 240, 180, 120])).toHaveLength(8);
+  });
+
+  it("keeps the whole-ride comparison when a ride ends inside its last step", () => {
+    const easy = steadyWorkout([
+      ["warm-up", 300],
+      ["main", 3_300],
+    ]);
+
+    expect(readingOf(easy, [300, 1_650])).toBe("time/laps-dont-match");
   });
 
   it("never lines automatic 5-minute or 1 km laps up with the steps", () => {

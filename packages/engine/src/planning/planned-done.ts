@@ -90,6 +90,8 @@ const LENGTH_TOLERANCE_S = 30;
 const LENGTH_TOLERANCE_SHARE = 0.05;
 const LONGEST_LAP_SHARE = 1.5;
 const LAPS_TOTAL_SHARE = 0.25;
+const SAME_LENGTH_LAPS = 3;
+const SAME_LENGTH_TOLERANCE_S = 2;
 const STEADY_TOLERANCE = 0.05;
 const BAND_TOLERANCE = 0.02;
 const MAX_WATTS = 20_000;
@@ -218,26 +220,69 @@ function oneToOne(steps: readonly ExpandedStep[]): PlannedSlot[] {
   }));
 }
 
-function folded(steps: readonly ExpandedStep[]): PlannedSlot[] | null {
+interface Fold {
+  readonly slots: PlannedSlot[];
+  readonly restS: number;
+  readonly foldS: number;
+}
+
+function folded(steps: readonly ExpandedStep[]): Fold | null {
   const rest = steps.at(-2);
   const coolDown = steps.at(-1);
   if (rest?.repeat?.role !== "rest" || coolDown?.step.part !== "cool-down") return null;
   const index = steps.length - 2;
-  return [
-    ...oneToOne(steps).slice(0, index),
-    {
-      firstStep: index,
-      lastStep: index + 1,
-      plannedS: rest.step.seconds + coolDown.step.seconds,
-      label: coolDown,
-    },
-  ];
+  const foldS = rest.step.seconds + coolDown.step.seconds;
+  return {
+    slots: [
+      ...oneToOne(steps).slice(0, index),
+      { firstStep: index, lastStep: index + 1, plannedS: foldS, label: coolDown },
+    ],
+    restS: rest.step.seconds,
+    foldS,
+  };
 }
 
-function readingsOf(steps: readonly ExpandedStep[], lapCount: number): PlannedSlot[][] {
+function readingsOf(steps: readonly ExpandedStep[], laps: readonly RideLap[]): PlannedSlot[][] {
   const fold = folded(steps);
-  if (fold === null || lapCount < fold.length) return [oneToOne(steps)];
-  return lapCount === fold.length ? [fold, oneToOne(steps)] : [oneToOne(steps), fold];
+  const last = laps.at(-1);
+  if (fold === null || last === undefined || laps.length < fold.slots.length) {
+    return [oneToOne(steps)];
+  }
+  if (laps.length > fold.slots.length) return [oneToOne(steps), fold.slots];
+  const lastS = lapSeconds(last);
+  const stoppedAfterRest = Math.abs(lastS - fold.restS) < Math.abs(lastS - fold.foldS);
+  return [stoppedAfterRest ? oneToOne(steps) : fold.slots];
+}
+
+function sameLengthOffPlan(ridden: readonly LapWindow[], laps: readonly RideLap[]): boolean {
+  const last = laps.at(-1);
+  if (last === undefined) return false;
+  const lastS = lapSeconds(last);
+  const body = laps
+    .slice(0, -1)
+    .map((lap, index) => {
+      const seconds = lapSeconds(lap);
+      const window = ridden[index];
+      const asPlanned =
+        window !== undefined && lengthDifference(window.plannedS, seconds).kind === "as-planned";
+      return { seconds, asPlanned };
+    })
+    .sort((left, right) => left.seconds - right.seconds);
+  let end = 0;
+  let offPlan = 0;
+  for (const [start, shortest] of body.entries()) {
+    while (end < body.length) {
+      const next = body[end];
+      if (next === undefined || next.seconds - shortest.seconds > SAME_LENGTH_TOLERANCE_S) break;
+      if (!next.asPlanned) offPlan += 1;
+      end += 1;
+    }
+    const longestS = body[end - 1]?.seconds ?? shortest.seconds;
+    const count = end - start + (lastS <= longestS + SAME_LENGTH_TOLERANCE_S ? 1 : 0);
+    if (count >= SAME_LENGTH_LAPS && offPlan > 0) return true;
+    if (!shortest.asPlanned) offPlan -= 1;
+  }
+  return false;
 }
 
 function fitted(slots: readonly PlannedSlot[], laps: readonly RideLap[]): LapReading | null {
@@ -254,16 +299,20 @@ function fitted(slots: readonly PlannedSlot[], laps: readonly RideLap[]): LapRea
     return null;
   }
   const doneS = sum(ridden.map(({ lap }) => lapSeconds(lap)));
-  const lastShortS = notReached.length > 0 ? Math.max(0, last.plannedS - lapSeconds(last.lap)) : 0;
+  const stoppedEarly = notReached.length > 0;
+  const wholePlanS = sum(slots.map((slot) => slot.plannedS));
+  if (stoppedEarly && lengthDifference(wholePlanS, doneS).kind !== "short") return null;
+  const lastShortS = stoppedEarly ? Math.max(0, last.plannedS - lapSeconds(last.lap)) : 0;
   const plannedS = sum(ridden.map((window) => window.plannedS)) - lastShortS;
   if (Math.abs(doneS - plannedS) > plannedS * LAPS_TOTAL_SHARE) return null;
   const extraLaps = laps.length > slots.length;
   if (extraLaps && lengthDifference(plannedS, doneS).kind !== "as-planned") return null;
+  if (sameLengthOffPlan(ridden, laps)) return null;
   return { ridden, notReached };
 }
 
 function lapReading(steps: readonly ExpandedStep[], laps: readonly RideLap[]): LapReading | null {
-  for (const slots of readingsOf(steps, laps.length)) {
+  for (const slots of readingsOf(steps, laps)) {
     const reading = fitted(slots, laps);
     if (reading !== null) return reading;
   }
