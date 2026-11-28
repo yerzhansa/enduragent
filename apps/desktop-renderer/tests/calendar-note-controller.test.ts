@@ -16,6 +16,7 @@ function answer(planWorkoutId: string, note: string): PlanCalendarRpcResult {
     status: "workout-note",
     planWorkoutId,
     note: text.length === 0 ? null : { text, savedAtMs: 883_958_400_000 },
+    noteEditable: true,
   };
 }
 
@@ -87,9 +88,7 @@ describe("the note controller", () => {
     expect(test.state()).toMatchObject({ status: "saving" });
     await test.settle();
     expect(test.state()).toMatchObject({ text: "Riding indoors", status: "saved" });
-    expect(test.saved.mock.calls).toEqual([
-      [FIRST, { text: "Riding indoors", savedAtMs: 883_958_400_000 }],
-    ]);
+    expect(test.saved.mock.calls).toEqual([[answer(FIRST, "Riding indoors")]]);
     expect(test.refresh).not.toHaveBeenCalled();
     test.controller.type(PLAN, FIRST, "Riding indoors.");
     expect(test.state()).toMatchObject({ status: "idle" });
@@ -121,9 +120,7 @@ describe("the note controller", () => {
     expect(test.pending).toHaveLength(1);
     await test.settle();
     expect(test.state()).toEqual(WORKOUT_NOTE_NONE);
-    expect(test.saved.mock.calls).toEqual([
-      [FIRST, { text: "Closing now", savedAtMs: 883_958_400_000 }],
-    ]);
+    expect(test.saved.mock.calls).toEqual([[answer(FIRST, "Closing now")]]);
     test.controller.type(PLAN, SECOND, "Second workout");
     test.controller.sheetOpen(null);
     expect(test.pending.map((call) => call.request)).toEqual([
@@ -203,11 +200,11 @@ describe("the note controller", () => {
     expect(test.pending).toHaveLength(3);
   });
 
-  it("drops the note and reloads the Calendar when the save is refused as read-only", async () => {
+  it("drops the note and reloads the Calendar when its workout no longer exists", async () => {
     const test = harness();
-    test.controller.type(PLAN, FIRST, "Typed at midnight");
+    test.controller.type(PLAN, FIRST, "Typed as the Plan changed");
     test.fireTimers();
-    await test.settle({ status: "refused", reason: "note-read-only" });
+    await test.settle({ status: "refused", reason: "workout-not-found" });
     expect(test.state()).toEqual(WORKOUT_NOTE_NONE);
     expect(test.refresh).toHaveBeenCalledOnce();
     expect(test.saved).not.toHaveBeenCalled();

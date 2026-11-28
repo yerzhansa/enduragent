@@ -127,6 +127,7 @@ async function setup() {
   await match(TODAY_SUGGESTED, "suggested", TODAY);
   await match(TODAY_CONFIRMED, "confirmed", TODAY);
   await match(PAST_SUGGESTED, "suggested", TODAY - 2);
+  let today = TODAY;
   const changed = vi.fn(async () => undefined);
   const writeCoachText = vi.fn(async (): Promise<string> => {
     throw new Error("Saving a note must never write coach text");
@@ -145,7 +146,7 @@ async function setup() {
       hlcStamp: () => ({ physicalMs: SAVED_AT, counter: ++sequence }),
     },
     applyChange,
-    todayDateKey: () => TODAY,
+    todayDateKey: () => today,
     now: () => SAVED_AT,
     calendarConnected: () => true,
     dateKeyOfMs: () => TODAY,
@@ -161,8 +162,27 @@ async function setup() {
     if (read.status !== "calendar" || read.plan === null) throw new TypeError("No Calendar read");
     return new Map(read.plan.workouts.map((workout) => [workout.id, workout]));
   };
-  return { store, calendar, changed, writeCoachText, applyChange, save, workouts };
+  return {
+    store,
+    calendar,
+    changed,
+    writeCoachText,
+    applyChange,
+    save,
+    workouts,
+    match,
+    setToday: (next: number) => {
+      today = next;
+    },
+  };
 }
+
+type Setup = Awaited<ReturnType<typeof setup>>;
+
+const TURNS: ReadonlyArray<readonly [string, (test: Setup) => unknown]> = [
+  ["the day turns past", (test) => test.setToday(TODAY + 1)],
+  ["a ride is confirmed as the workout", (test) => test.match(TODAY_PLAIN, "confirmed", TODAY)],
+];
 
 describe("saving the athlete's note for the coach", () => {
   it("saves, replaces, trims and deletes the note, and the Calendar read shows it", async () => {
@@ -171,6 +191,7 @@ describe("saving the athlete's note for the coach", () => {
       status: "workout-note",
       planWorkoutId: workoutId(LATER),
       note: { text: "Riding indoors, it's raining all weekend.", savedAtMs: SAVED_AT },
+      noteEditable: true,
     });
     expect((await test.workouts()).get(workoutId(LATER))?.note).toEqual({
       text: "Riding indoors, it's raining all weekend.",
@@ -184,6 +205,7 @@ describe("saving the athlete's note for the coach", () => {
       status: "workout-note",
       planWorkoutId: workoutId(LATER),
       note: null,
+      noteEditable: true,
     });
     expect((await test.workouts()).get(workoutId(LATER))?.note).toBeNull();
     expect(await test.store.all("SELECT * FROM plan_workout_note")).toEqual([]);
@@ -196,35 +218,48 @@ describe("saving the athlete's note for the coach", () => {
     await expect(test.save(LATER, "x".repeat(501))).rejects.toThrow();
   });
 
-  it("refuses a past day and a confirmed match, and stays editable while Is this it? is pending", async () => {
+  it.each(TURNS)(
+    "keeps a note saved after %s, and the next read shows it read-only",
+    async (_name, turn) => {
+      const test = await setup();
+      expect((await test.workouts()).get(workoutId(TODAY_PLAIN))?.noteEditable).toBe(true);
+      await turn(test);
+      expect(await test.save(TODAY_PLAIN, "Riding after work.")).toEqual({
+        status: "workout-note",
+        planWorkoutId: workoutId(TODAY_PLAIN),
+        note: { text: "Riding after work.", savedAtMs: SAVED_AT },
+        noteEditable: false,
+      });
+      expect((await test.workouts()).get(workoutId(TODAY_PLAIN))).toMatchObject({
+        note: { text: "Riding after work.", savedAtMs: SAVED_AT },
+        noteEditable: false,
+      });
+    },
+  );
+
+  it("refuses a note only for a workout that no longer exists", async () => {
     const test = await setup();
-    expect(await test.save(PAST, "Too late")).toEqual({
-      status: "refused",
-      reason: "note-read-only",
-    });
-    expect(await test.save(PAST_SUGGESTED, "Too late")).toEqual({
-      status: "refused",
-      reason: "note-read-only",
-    });
-    expect(await test.save(TODAY_CONFIRMED, "Already ridden")).toEqual({
-      status: "refused",
-      reason: "note-read-only",
-    });
+    expect((await test.save(PAST, "Felt fine.")).status).toBe("workout-note");
     expect((await test.save(TODAY_SUGGESTED, "Was that my ride?")).status).toBe("workout-note");
-    expect((await test.save(TODAY_PLAIN, "Riding after work.")).status).toBe("workout-note");
-    expect(await test.save(9, "Old Plan", OTHER_PLAN_ID)).toEqual({
+    expect((await test.save(TODAY_CONFIRMED, "Already ridden.")).status).toBe("workout-note");
+    await test.store.run("DELETE FROM plan_workout WHERE id=?", [workoutId(LATER)]);
+    expect(await test.save(LATER, "Removed meanwhile")).toEqual({
       status: "refused",
-      reason: "no-active-plan",
+      reason: "workout-not-found",
     });
     expect(await test.save(9, "Not this Plan's workout")).toEqual({
       status: "refused",
-      reason: "note-read-only",
+      reason: "workout-not-found",
+    });
+    expect(await test.save(9, "Old Plan", OTHER_PLAN_ID)).toEqual({
+      status: "refused",
+      reason: "no-active-plan",
     });
     expect(
       (await test.store.all("SELECT plan_workout_id FROM plan_workout_note ORDER BY 1")).map(
         (row) => row.plan_workout_id,
       ),
-    ).toEqual([workoutId(TODAY_SUGGESTED), workoutId(TODAY_PLAIN)]);
+    ).toEqual([workoutId(PAST), workoutId(TODAY_SUGGESTED), workoutId(TODAY_CONFIRMED)]);
   });
 
   it("marks each workout's note editable or read-only in the Calendar read", async () => {

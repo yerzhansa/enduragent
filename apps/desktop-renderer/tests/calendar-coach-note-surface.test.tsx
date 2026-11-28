@@ -30,13 +30,42 @@ const LABEL = "Note for the coach";
 const HELP = "Only the coach reads this. It does not go to intervals.icu.";
 const controllers: WorkoutNoteController[] = [];
 
-function calendar(notes: ReadonlyMap<string, PlanCalendarWorkoutNote>): PlanCalendarRead {
+const DONE: PlanCalendarWorkout["outcome"] = {
+  kind: "done-as-planned",
+  activityId: "b".repeat(64),
+  actualDurationS: 3_500,
+};
+
+const TURNS: ReadonlyArray<
+  readonly [string, number, string, Partial<PlanCalendarWorkout>, number]
+> = [
+  ["the day turns past", 2, "Tempo", { noteEditable: false }, 19980117],
+  [
+    "a ride is confirmed as the workout",
+    1,
+    "Long endurance",
+    { noteEditable: false, outcome: DONE },
+    TODAY,
+  ],
+];
+
+interface Turned {
+  readonly today: number;
+  readonly workouts: ReadonlyMap<string, Partial<PlanCalendarWorkout>>;
+  readonly removed: ReadonlySet<string>;
+}
+
+function calendar(
+  notes: ReadonlyMap<string, PlanCalendarWorkoutNote>,
+  turned: Turned,
+): PlanCalendarRead {
   const noted = (entry: PlanCalendarWorkout): PlanCalendarWorkout => ({
     ...entry,
     note: notes.get(entry.id) ?? entry.note,
+    ...turned.workouts.get(entry.id),
   });
   return calendarRead(
-    TODAY,
+    turned.today,
     plan(
       MONDAY,
       [week(1, MONDAY), week(2, 19980119)],
@@ -49,13 +78,18 @@ function calendar(notes: ReadonlyMap<string, PlanCalendarWorkoutNote>): PlanCale
           note: { text: "Legs heavy after moving house.", savedAtMs: SAVED_AT },
         }),
         workout(4, 19980113, { name: "Recovery spin", outcome: { kind: "missed" } }),
-      ].map(noted),
+      ]
+        .filter((entry) => !turned.removed.has(entry.id))
+        .map(noted),
     ),
   );
 }
 
 function show(options: { readonly fail?: boolean } = {}) {
   const notes = new Map<string, PlanCalendarWorkoutNote>();
+  const workouts = new Map<string, Partial<PlanCalendarWorkout>>();
+  const removed = new Set<string>();
+  let today = TODAY;
   let failing = options.fail === true;
   const save = vi.fn(
     async (request: {
@@ -63,6 +97,8 @@ function show(options: { readonly fail?: boolean } = {}) {
       readonly note: string;
     }): Promise<PlanCalendarRpcResult> => {
       if (failing) throw new Error("synthetic store failure");
+      if (removed.has(request.planWorkoutId))
+        return { status: "refused", reason: "workout-not-found" };
       const text = request.note.trim();
       if (text.length === 0) notes.delete(request.planWorkoutId);
       else notes.set(request.planWorkoutId, { text, savedAtMs: SAVED_AT });
@@ -70,6 +106,7 @@ function show(options: { readonly fail?: boolean } = {}) {
         status: "workout-note",
         planWorkoutId: request.planWorkoutId,
         note: notes.get(request.planWorkoutId) ?? null,
+        noteEditable: workouts.get(request.planWorkoutId)?.noteEditable ?? true,
       };
     },
   );
@@ -77,7 +114,7 @@ function show(options: { readonly fail?: boolean } = {}) {
     useEnduragentStore.setState({
       calendar: {
         kind: "ready",
-        read: calendar(notes),
+        read: calendar(notes, { today, workouts, removed }),
         range: { firstRowStart: MONDAY, rowCount: 2 },
         refresh: "idle",
       },
@@ -126,6 +163,14 @@ function show(options: { readonly fail?: boolean } = {}) {
     notes,
     stopFailing: () => {
       failing = false;
+    },
+    turn: (id: string, patch: Partial<PlanCalendarWorkout>, nextToday: number) => {
+      workouts.set(id, patch);
+      today = nextToday;
+      act(() => refresh());
+    },
+    remove: (id: string) => {
+      removed.add(id);
     },
   };
 }
@@ -233,6 +278,7 @@ describe("the note for the coach on the workout card", () => {
               status: "workout-note",
               planWorkoutId: request.planWorkoutId,
               note: { text: request.note, savedAtMs: SAVED_AT },
+              noteEditable: true,
             });
         }),
     );
@@ -294,6 +340,43 @@ describe("the note for the coach on the workout card", () => {
     expect(test.notes.get(workoutId(2))?.text).toBe("Riding indoors");
     expect(error).toBeEmptyDOMElement();
     expect(document.querySelector("[data-workout-note-status]")).toHaveTextContent("Saved");
+  });
+
+  it.each(TURNS)(
+    "keeps the field editable and the note saved when %s while the sheet is open, and the next open shows it read-only",
+    async (_name, index, name, patch, today) => {
+      const user = userEvent.setup();
+      const test = show();
+      open(workoutId(index));
+      const field = screen.getByRole("textbox", { name: LABEL });
+      test.turn(workoutId(index), patch, today);
+      await user.type(field, "Riding indoors");
+      await user.tab();
+      expect(screen.getByRole("textbox", { name: LABEL })).toHaveValue("Riding indoors");
+      expect(document.querySelector("[data-workout-note-status]")).toHaveTextContent("Saved");
+      expect(test.notes.get(workoutId(index))?.text).toBe("Riding indoors");
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("dialog")).toBeNull();
+      open(workoutId(index));
+      const sheet = screen.getByRole("dialog", { name });
+      expect(within(sheet).queryByRole("textbox")).toBeNull();
+      expect(sheet.querySelector('[data-workout-note="read-only"]')).toHaveTextContent(
+        "Riding indoors",
+      );
+    },
+  );
+
+  it("closes the sheet when a save finds its workout no longer exists", async () => {
+    const user = userEvent.setup();
+    const test = show();
+    open(workoutId(2));
+    const field = screen.getByRole("textbox", { name: LABEL });
+    test.remove(workoutId(2));
+    await user.type(field, "Riding indoors");
+    await user.tab();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.querySelector(`[data-workout-id="${workoutId(2)}"]`)).toBeNull();
+    expect(test.notes.has(workoutId(2))).toBe(false);
   });
 
   it("shows a past or done workout's note as plain text under its heading", () => {

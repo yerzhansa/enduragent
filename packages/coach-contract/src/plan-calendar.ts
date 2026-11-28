@@ -171,7 +171,7 @@ export const PlanCalendarRefusalSchema = z.enum([
   "outside-plan",
   "match-changed",
   "review-changed",
-  "note-read-only",
+  "workout-not-found",
 ]);
 export type PlanCalendarRefusal = z.infer<typeof PlanCalendarRefusalSchema>;
 
@@ -530,6 +530,7 @@ export const PlanCalendarRpcResultSchema = z.discriminatedUnion("status", [
       status: z.literal("workout-note"),
       planWorkoutId: UlidSchema,
       note: PlanCalendarWorkoutNoteSchema.nullable(),
+      noteEditable: z.boolean(),
     })
     .strict(),
   z.object({ status: z.literal("end-choice-saved") }).strict(),

@@ -1,8 +1,4 @@
-import {
-  PLAN_WORKOUT_NOTE_MAX,
-  type PlanCalendarRpcResult,
-  type PlanCalendarWorkoutNote,
-} from "@enduragent/coach-contract";
+import { PLAN_WORKOUT_NOTE_MAX, type PlanCalendarRpcResult } from "@enduragent/coach-contract";
 import type { PlanCalendarRead } from "./grid";
 
 export type WorkoutNoteStatus = "idle" | "saving" | "saved" | "failed";
@@ -21,18 +17,18 @@ export const WORKOUT_NOTE_NONE: WorkoutNoteState = Object.freeze({ kind: "none" 
 
 export const WORKOUT_NOTE_SAVE_DELAY_MS = 1_000;
 
-export function withWorkoutNote(
-  read: PlanCalendarRead,
-  planWorkoutId: string,
-  note: PlanCalendarWorkoutNote | null,
-): PlanCalendarRead {
+export type WorkoutNoteSaved = Extract<PlanCalendarRpcResult, { readonly status: "workout-note" }>;
+
+export function withWorkoutNote(read: PlanCalendarRead, saved: WorkoutNoteSaved): PlanCalendarRead {
   if (read.plan === null) return read;
   return {
     ...read,
     plan: {
       ...read.plan,
       workouts: read.plan.workouts.map((workout) =>
-        workout.id === planWorkoutId ? { ...workout, note } : workout,
+        workout.id === saved.planWorkoutId
+          ? { ...workout, note: saved.note, noteEditable: saved.noteEditable }
+          : workout,
       ),
     },
   };
@@ -63,7 +59,7 @@ export function createWorkoutNoteController(deps: {
     readonly planWorkoutId: string;
     readonly note: string;
   }): Promise<PlanCalendarRpcResult>;
-  saved(planWorkoutId: string, note: PlanCalendarWorkoutNote | null): void;
+  saved(saved: WorkoutNoteSaved): void;
   refresh(): void;
   later(run: () => void): () => void;
   publish(state: WorkoutNoteState): void;
@@ -105,7 +101,7 @@ export function createWorkoutNoteController(deps: {
       return;
     }
     const saved = result?.status === "workout-note";
-    if (saved) deps.saved(result.planWorkoutId, result.note);
+    if (saved) deps.saved(result);
     if (session.text !== sent) {
       if (session.cancel === null) void save(session);
       return;

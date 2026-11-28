@@ -128,8 +128,7 @@ export function startCalendar(
         action: "save-workout-note",
         ...request,
       }),
-    saved: (planWorkoutId, saved) =>
-      controller.update((read) => withWorkoutNote(read, planWorkoutId, saved)),
+    saved: (saved) => controller.update((read) => withWorkoutNote(read, saved)),
     refresh: () => void controller.refresh(),
     later: (run) => {
       const timer = setTimeout(run, WORKOUT_NOTE_SAVE_DELAY_MS);

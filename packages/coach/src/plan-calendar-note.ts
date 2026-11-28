@@ -37,19 +37,21 @@ export async function saveWorkoutNote(
       request.planWorkoutId,
       request.planId,
     ]);
-    const editable =
-      row !== undefined &&
-      noteEditable({
+    if (row === undefined) return { status: "refused", reason: "workout-not-found" } as const;
+    const text = request.note.trim();
+    const note = text.length === 0 ? null : { text, savedAtMs: deps.now() };
+    await createPlanWorkoutNoteRepository(deps.store).save(request.planWorkoutId, note);
+    return {
+      status: "workout-note",
+      planWorkoutId: request.planWorkoutId,
+      note,
+      noteEditable: noteEditable({
         dateKey: WorkoutRowSchema.parse(row).date_key,
         todayDateKey: deps.todayDateKey(),
         matches: await createPlanWorkoutMatchRepository(deps.store).readForWorkout(
           request.planWorkoutId,
         ),
-      });
-    if (!editable) return { status: "refused", reason: "note-read-only" } as const;
-    const text = request.note.trim();
-    const note = text.length === 0 ? null : { text, savedAtMs: deps.now() };
-    await createPlanWorkoutNoteRepository(deps.store).save(request.planWorkoutId, note);
-    return { status: "workout-note", planWorkoutId: request.planWorkoutId, note } as const;
+      }),
+    } as const;
   });
 }

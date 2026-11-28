@@ -5,6 +5,7 @@ import {
   isoDay,
   launch,
   openCalendar,
+  rideKey,
   snap,
   type Playwright,
   type Scenario,
@@ -42,13 +43,17 @@ function nameOf(structureJson: string): string {
   return String(structure.name);
 }
 
-async function launchWithPlan(
-  playwright: Playwright,
-): Promise<{ readonly scenario: Scenario; readonly workouts: Workouts }> {
+async function launchWithPlan(playwright: Playwright): Promise<{
+  readonly scenario: Scenario;
+  readonly workouts: Workouts;
+  readonly planId: string;
+}> {
   let workouts: Workouts | null = null;
+  let planId: string | null = null;
   const scenario = await launch(playwright, async (backend) => {
     const seed = await backend.seedActiveTraining();
     if (seed.planId === null) throw new TypeError("Training Plan was not activated");
+    planId = seed.planId;
     await backend.calendarIdle();
     const rows = (await backend.physicalWorkouts(seed.planId))
       .filter((row) => row.dateKey !== null)
@@ -61,8 +66,8 @@ async function launchWithPlan(
     workouts = { later, monday };
     return isoDay(MONDAY);
   });
-  if (workouts === null) throw new TypeError("No workouts were picked");
-  return { scenario, workouts };
+  if (workouts === null || planId === null) throw new TypeError("No workouts were picked");
+  return { scenario, workouts, planId };
 }
 
 async function openCard(scenario: Scenario, workout: Picked): Promise<Locator> {
@@ -71,6 +76,36 @@ async function openCard(scenario: Scenario, workout: Picked): Promise<Locator> {
   await expect(card, "clicking a workout opens no card").toBeVisible();
   return card;
 }
+
+const TURNS: ReadonlyArray<{
+  readonly name: string;
+  readonly slug: string;
+  readonly pick: (workouts: Workouts) => Picked;
+  readonly turn: (scenario: Scenario, workout: Picked, planId: string) => Promise<void>;
+}> = [
+  {
+    name: "midnight passes",
+    slug: "midnight",
+    pick: (workouts) => workouts.later,
+    turn: async (scenario, workout) => {
+      scenario.backend.setCivilDate(isoDay(addCivilDays(workout.dateKey, 1)));
+    },
+  },
+  {
+    name: "a ride is confirmed as the workout",
+    slug: "confirmed",
+    pick: (workouts) => workouts.monday,
+    turn: (scenario, workout, planId) =>
+      scenario.backend.seedCalendarRide({
+        key: rideKey(1),
+        dateKey: workout.dateKey,
+        name: "Road ride",
+        movingS: 3_600,
+        distanceM: 30_000,
+        match: { planId, planWorkoutId: workout.id, decision: "confirmed" },
+      }),
+  },
+];
 
 function sent(scenario: Scenario) {
   return {
@@ -173,6 +208,40 @@ test.describe("The note for the coach", () => {
       await close(scenario);
     }
   });
+
+  for (const turn of TURNS) {
+    test(`keeps the field editable and the note saved when ${turn.name} while the sheet is open`, async ({
+      playwright,
+    }) => {
+      const { scenario, workouts, planId } = await launchWithPlan(playwright);
+      try {
+        await openCalendar(scenario);
+        const workout = turn.pick(workouts);
+        const card = await openCard(scenario, workout);
+        const field = card.getByRole("textbox", { name: LABEL, exact: true });
+        await expect(field, "the card has no Note for the coach").toBeVisible();
+        await turn.turn(scenario, workout, planId);
+        await field.fill(SHORT_NOTE);
+        await expect(
+          card.locator("[data-workout-note-status]"),
+          "the save was not kept",
+        ).toHaveText("Saved");
+        await expect(field, "the open sheet stopped being editable").toHaveValue(SHORT_NOTE);
+        await snap(scenario, `coach-note-5b-kept-after-${turn.slug}`);
+        await card.getByRole("button", { name: "Close", exact: true }).click();
+        await expect(card).toBeHidden();
+
+        const reopened = await openCard(scenario, workout);
+        await expect(reopened.getByRole("textbox"), "the next open is still editable").toHaveCount(
+          0,
+        );
+        await expect(reopened.locator('[data-workout-note="read-only"]')).toContainText(SHORT_NOTE);
+        await snap(scenario, `coach-note-6b-read-only-after-${turn.slug}`);
+      } finally {
+        await close(scenario);
+      }
+    });
+  }
 
   test("shows a past workout's note read-only and no block on a past workout without one", async ({
     playwright,

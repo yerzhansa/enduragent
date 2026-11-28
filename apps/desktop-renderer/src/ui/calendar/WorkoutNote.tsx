@@ -1,7 +1,7 @@
 import { PLAN_WORKOUT_NOTE_MAX, type PlanCalendarWorkout } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
-import { useId, type ReactElement } from "react";
+import { useId, useState, type ReactElement } from "react";
 import { useEnduragentStore } from "../../state/store";
 
 const COUNTER_FROM = 450;
@@ -18,7 +18,8 @@ export function WorkoutNote(props: {
   const actions = useEnduragentStore((store) => store.calendarWorkoutNoteActions);
   const id = useId();
   const { workout } = props;
-  if (!workout.noteEditable) {
+  const [editable] = useState(workout.noteEditable);
+  if (!editable) {
     if (workout.note === null) return null;
     return (
       <div className="flex flex-col gap-1" data-workout-note="read-only">

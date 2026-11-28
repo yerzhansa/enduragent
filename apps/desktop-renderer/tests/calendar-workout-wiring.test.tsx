@@ -1,5 +1,5 @@
 import type { CoachClient } from "@enduragent/coach-client";
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DesktopCoachClientProvider } from "../src/coach-client";
 import { CALENDAR_START } from "../src/calendar/controller";
@@ -44,7 +44,7 @@ afterEach(() => {
   });
 });
 
-function connected() {
+function connected(options: { readonly editableAfterSave?: boolean } = {}) {
   const read = calendarRead(
     19980114,
     plan(
@@ -66,6 +66,7 @@ function connected() {
         status: "workout-note",
         planWorkoutId: params.planWorkoutId,
         note: text.length === 0 ? null : { text, savedAtMs: 884_764_800_000 },
+        noteEditable: options.editableAfterSave ?? true,
       };
     },
   );
@@ -193,6 +194,28 @@ describe("merging a saved note into the Calendar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     openTempo();
     expect(field()).toHaveValue("Riding indoors.");
+    expect(test.reads()).toBe(1);
+    test.dispose();
+  });
+
+  it("keeps the open sheet editable when the save answers that the note is read-only now, and shows it read-only on the next open", async () => {
+    const test = connected({ editableAfterSave: false });
+    act(() => useEnduragentStore.getState().calendarActions?.showWeekOf(19980116));
+    await settled();
+    render(<CalendarView />);
+    openTempo();
+    fireEvent.change(field(), { target: { value: "Riding indoors." } });
+    fireEvent.blur(field());
+    await settled();
+    expect(field()).toHaveValue("Riding indoors.");
+    expect(document.querySelector("[data-workout-note-status]")).toHaveTextContent("Saved");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    openTempo();
+    const sheet = screen.getByRole("dialog", { name: "Tempo" });
+    expect(within(sheet).queryByRole("textbox")).toBeNull();
+    expect(sheet.querySelector('[data-workout-note="read-only"]')).toHaveTextContent(
+      "Riding indoors.",
+    );
     expect(test.reads()).toBe(1);
     test.dispose();
   });
