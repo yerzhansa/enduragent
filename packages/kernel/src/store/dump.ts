@@ -78,6 +78,7 @@ export const DUMP_TABLES = [
   { table: "plan_workout", orderBy: "plan_id, date_key, id" },
   { table: "plan_workout_drift", orderBy: "plan_id, detected_at_ms, id" },
   { table: "plan_workout_match", orderBy: "plan_id, activity_date_key, id" },
+  { table: "plan_workout_note", orderBy: "plan_workout_id" },
   { table: "plan_weekly_review", orderBy: "plan_id, week_start_date_key, id" },
   { table: "planned_workout", orderBy: "id" },
   { table: "planning_request", orderBy: "request_id" },

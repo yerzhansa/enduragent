@@ -214,7 +214,7 @@ describe("activity review repository", () => {
       {
         sink: createSqliteImportSink(destination),
         presence: { hasArtifact: async () => true },
-        targetUserVersion: 38,
+        targetUserVersion: 39,
         ...webCryptoExportEnv,
       },
       { container: built.container },
