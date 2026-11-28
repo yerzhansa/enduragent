@@ -117,10 +117,13 @@ describe("read_plan_reference tool", () => {
       plan: { upcomingNotes: [{ text: "Riding with a friend, so it may run long." }] },
     });
     expect(planTool.description).toContain(
-      "A workout's athleteNote, and each entry in plan.upcomingNotes, is the athlete's own words about that one workout, written for the coach: take it into account and you may bring it up.",
+      "A workout's athleteNote, and each entry in upcomingNotes, is the athlete's own words about that one workout, written for the coach: take it into account and you may bring it up.",
     );
     expect(planTool.description).toContain(
       "A note is not a request to change the Plan; propose a Plan change only through the usual Chat flow, never on your own.",
+    );
+    expect(planTool.description).toContain(
+      "Before the Plan starts, an outside-plan-dates result still lists upcomingNotes.",
     );
   });
 
