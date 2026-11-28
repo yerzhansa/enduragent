@@ -84,22 +84,38 @@ async function fileSamples(
 async function intervalsSamples(
   store: SqlStore,
   activityId: string,
+  rideStartS: number,
   providerActivityId: string | null,
 ): Promise<RideSample[] | null> {
-  const records = await store.all(
-    `SELECT DISTINCT external_id FROM source_record
-WHERE session_key=? AND source='intervals-icu' ORDER BY external_id`,
+  const rows = await store.all(
+    `SELECT external_id, json_extract(payload_json, '$.dedup.start_utc') AS start_utc
+FROM source_record WHERE session_key=? AND source='intervals-icu' ORDER BY external_id`,
     [activityId],
   );
-  const ids = [
-    ...(providerActivityId === null ? [] : [providerActivityId]),
-    ...records.flatMap((row) => (typeof row.external_id === "string" ? [row.external_id] : [])),
+  const records = rows.flatMap((row) =>
+    typeof row.external_id === "string" && typeof row.start_utc === "number"
+      ? [{ id: row.external_id, startS: row.start_utc }]
+      : [],
+  );
+  const ordered = [
+    ...records.filter((record) => record.id === providerActivityId),
+    ...records.filter((record) => record.id !== providerActivityId),
   ];
-  const found = await readIcuStreams(store, new Set(ids));
-  const streams = ids.map((id) => found.get(id)).find((entry) => entry !== undefined);
-  return streams === undefined
-    ? null
-    : samplesFrom(streams.time, streams.watts ?? [], streams.heartrate ?? []);
+  const found = await readIcuStreams(store, new Set(ordered.map((record) => record.id)));
+  const withStreams = ordered.flatMap((record) => {
+    const streams = found.get(record.id);
+    return streams === undefined ? [] : [{ startS: record.startS, streams }];
+  });
+  const chosen =
+    withStreams.find(({ streams }) => (streams.watts ?? []).some((watts) => watts !== null)) ??
+    withStreams[0];
+  if (chosen === undefined) return null;
+  const shiftS = chosen.startS - rideStartS;
+  return samplesFrom(
+    chosen.streams.time.map((at) => (at === null ? null : at + shiftS)),
+    chosen.streams.watts ?? [],
+    chosen.streams.heartrate ?? [],
+  );
 }
 
 async function heartRateZoneSeconds(
@@ -140,7 +156,12 @@ export function readRidePlanDetail(
         laps: await lapsOf(deps.store, activityId, rideStartS),
         samples:
           (await fileSamples(deps.store, activityId, rideStartS)) ??
-          (await intervalsSamples(deps.store, activityId, confirmed.record.providerActivityId)),
+          (await intervalsSamples(
+            deps.store,
+            activityId,
+            rideStartS,
+            confirmed.record.providerActivityId,
+          )),
         heartRateZoneSeconds: await heartRateZoneSeconds(deps.store, activityId),
       }),
     };
