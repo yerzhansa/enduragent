@@ -2075,6 +2075,16 @@
         "load": "Trainingsbelasting ≈ {{load}}",
         "move": "Verplaatsen…",
         "moving": "Wordt verplaatst in intervals.icu",
+        "note": {
+          "counter": "{{used}} van {{max}}",
+          "failed": "Je notitie is niet opgeslagen.",
+          "help": "Alleen de coach leest dit. Het gaat niet naar intervals.icu.",
+          "placeholder": "Is er iets wat de coach vóór deze rit moet weten?",
+          "saved": "Opgeslagen",
+          "saving": "Opslaan…",
+          "title": "Notitie voor de coach",
+          "tryAgain": "Opnieuw proberen"
+        },
         "onIntervals": "Op intervals.icu",
         "onIntervalsYours": "Op intervals.icu, met jouw wijziging",
         "part": {

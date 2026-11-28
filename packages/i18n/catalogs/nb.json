@@ -2075,6 +2075,16 @@
         "load": "Belastning ≈ {{load}}",
         "move": "Flytt…",
         "moving": "Flyttes i intervals.icu",
+        "note": {
+          "counter": "{{used}} av {{max}}",
+          "failed": "Notatet ditt ble ikke lagret.",
+          "help": "Bare treneren leser notatet. Det sendes ikke til intervals.icu.",
+          "placeholder": "Er det noe treneren bør vite før denne turen?",
+          "saved": "Lagret",
+          "saving": "Lagrer…",
+          "title": "Notat til treneren",
+          "tryAgain": "Prøv igjen"
+        },
         "onIntervals": "På intervals.icu",
         "onIntervalsYours": "På intervals.icu, med endringen din",
         "part": {

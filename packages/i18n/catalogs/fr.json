@@ -2075,6 +2075,16 @@
         "load": "Charge ≈ {{load}}",
         "move": "Déplacer…",
         "moving": "Déplacement dans intervals.icu",
+        "note": {
+          "counter": "{{used}} sur {{max}}",
+          "failed": "Ta note n’a pas été enregistrée.",
+          "help": "Seul le coach lit cette note. Elle n’est pas envoyée à intervals.icu.",
+          "placeholder": "Quelque chose que le coach devrait savoir avant cette sortie ?",
+          "saved": "Enregistré",
+          "saving": "Enregistrement…",
+          "title": "Note pour le coach",
+          "tryAgain": "Réessayer"
+        },
         "onIntervals": "Sur intervals.icu",
         "onIntervalsYours": "Sur intervals.icu, avec ta modification",
         "part": {

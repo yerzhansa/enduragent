@@ -2075,6 +2075,16 @@
         "load": "Trainingsbelastung ≈ {{load}}",
         "move": "Verschieben…",
         "moving": "Wird in intervals.icu verschoben",
+        "note": {
+          "counter": "{{used}} von {{max}}",
+          "failed": "Deine Notiz wurde nicht gespeichert.",
+          "help": "Nur der Coach liest diese Notiz. Sie geht nicht an intervals.icu.",
+          "placeholder": "Gibt es etwas, das der Coach vor dieser Fahrt wissen sollte?",
+          "saved": "Gespeichert",
+          "saving": "Wird gespeichert…",
+          "title": "Notiz für den Coach",
+          "tryAgain": "Erneut versuchen"
+        },
         "onIntervals": "In intervals.icu",
         "onIntervalsYours": "In intervals.icu, mit deiner Änderung",
         "part": {

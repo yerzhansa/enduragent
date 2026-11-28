@@ -2030,6 +2030,16 @@
         "load": "負荷 ≈ {{load}}",
         "move": "移動…",
         "moving": "intervals.icuで移動中",
+        "note": {
+          "counter": "{{used}} / {{max}}",
+          "failed": "メモは保存されませんでした。",
+          "help": "このメモを読むのはコーチだけです。intervals.icuには送信されません。",
+          "placeholder": "このライドの前に、コーチに伝えておきたいことはありますか？",
+          "saved": "保存済み",
+          "saving": "保存中…",
+          "title": "コーチへのメモ",
+          "tryAgain": "再試行"
+        },
         "onIntervals": "intervals.icuに送信済み",
         "onIntervalsYours": "intervals.icuに送信済み（自分の変更あり）",
         "part": {

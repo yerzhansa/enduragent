@@ -2165,6 +2165,16 @@
         "load": "Obciążenie treningowe ≈ {{load}}",
         "move": "Przenieś…",
         "moving": "Przenoszenie w intervals.icu",
+        "note": {
+          "counter": "{{used}} z {{max}}",
+          "failed": "Twoja notatka nie została zapisana.",
+          "help": "Tę notatkę czyta tylko trener. Nie trafia do intervals.icu.",
+          "placeholder": "Czy trener powinien coś wiedzieć przed tym przejazdem?",
+          "saved": "Zapisano",
+          "saving": "Zapisywanie…",
+          "title": "Notatka dla trenera",
+          "tryAgain": "Spróbuj ponownie"
+        },
         "onIntervals": "W intervals.icu",
         "onIntervalsYours": "W intervals.icu, z twoją zmianą",
         "part": {

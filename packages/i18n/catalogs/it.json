@@ -2075,6 +2075,16 @@
         "load": "Carico ≈ {{load}}",
         "move": "Sposta…",
         "moving": "Spostamento su intervals.icu",
+        "note": {
+          "counter": "{{used}} su {{max}}",
+          "failed": "La tua nota non è stata salvata.",
+          "help": "Solo il coach legge questa nota. Non viene inviata a intervals.icu.",
+          "placeholder": "C’è qualcosa che il coach dovrebbe sapere prima di questa uscita?",
+          "saved": "Salvato",
+          "saving": "Salvataggio…",
+          "title": "Nota per il coach",
+          "tryAgain": "Riprova"
+        },
         "onIntervals": "Su intervals.icu",
         "onIntervalsYours": "Su intervals.icu, con la tua modifica",
         "part": {

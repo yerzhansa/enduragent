@@ -12204,6 +12204,38 @@
       "sourceHash": "39a9866d461c2de8ec3b943e98dd2d48541368a07ed2fabcc8cbe3f1810cf77d",
       "translatedBy": "model"
     },
+    "plan.calendar.workout.note.counter": {
+      "sourceHash": "d20af6721b784e966d553b841d245974d48f7070e9ee4667f482943069215f68",
+      "translatedBy": "model"
+    },
+    "plan.calendar.workout.note.failed": {
+      "sourceHash": "46fe2aef8975da3ef4425794ae39b628774816730810bf7a6656386306dcb397",
+      "translatedBy": "model"
+    },
+    "plan.calendar.workout.note.help": {
+      "sourceHash": "bae0010ddce7549fae9f2388c1c5b2f331aa9da0f868e72462618732e51ff48a",
+      "translatedBy": "model"
+    },
+    "plan.calendar.workout.note.placeholder": {
+      "sourceHash": "97d1809beb467b662c7cb02fc6fe57ad67539fd50aa81412b6b97345b122f331",
+      "translatedBy": "model"
+    },
+    "plan.calendar.workout.note.saved": {
+      "sourceHash": "b5c120b316c237a0deab3140267aebedba61947d3ae268d708a53d5be119e9fb",
+      "translatedBy": "model"
+    },
+    "plan.calendar.workout.note.saving": {
+      "sourceHash": "23e39291d6135814ed7c936e278974544b0df5fbf0eb0427b6700979b7472a93",
+      "translatedBy": "model"
+    },
+    "plan.calendar.workout.note.title": {
+      "sourceHash": "ddbbd1dd4ec24820b977d367dd72ac2b0dc184458db928bf8be456e3e2302876",
+      "translatedBy": "model"
+    },
+    "plan.calendar.workout.note.tryAgain": {
+      "sourceHash": "d8b8392e2c542950ca64867168e4ef87d4ad606882d5898f826b51c6d553988f",
+      "translatedBy": "model"
+    },
     "chat.notice.discardMessage": {
       "sourceHash": "eb1a70e39274bb762b5d7c1adb5debeea2b05e12af28207f21a375b596853273",
       "translatedBy": "model"

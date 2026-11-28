@@ -2030,6 +2030,16 @@
         "load": "부하 ≈ {{load}}",
         "move": "이동…",
         "moving": "intervals.icu에서 이동 중",
+        "note": {
+          "counter": "{{used}} / {{max}}",
+          "failed": "메모가 저장되지 않았습니다.",
+          "help": "이 메모는 코치만 읽습니다. intervals.icu로 전송되지 않습니다.",
+          "placeholder": "이 라이딩 전에 코치가 알아야 할 내용이 있나요?",
+          "saved": "저장됨",
+          "saving": "저장 중…",
+          "title": "코치에게 남길 메모",
+          "tryAgain": "다시 시도"
+        },
         "onIntervals": "intervals.icu에 있음",
         "onIntervalsYours": "intervals.icu에 있음, 내 수정 반영",
         "part": {
