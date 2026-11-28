@@ -35,11 +35,15 @@ describe("CI cost contract", () => {
     expect(ci).not.toContain("test_shards:");
   });
 
-  it("runs one scoped macOS package and native UI job and preserves required status names", () => {
+  it("runs scoped macOS packaging and sharded E2E jobs in parallel and preserves required status names", () => {
     const native = job(ci, "desktop-packaged-native");
+    const e2e = job(ci, "desktop-e2e-macos");
     const packagedStatus = job(ci, "desktop-packaged-self-test");
     const secretsStatus = job(ci, "secrets-macos");
-    expect(ci.match(/runs-on: macos-[^\r\n]+/gu)).toEqual(["runs-on: macos-26"]);
+    expect(ci.match(/runs-on: macos-[^\r\n]+/gu)).toEqual([
+      "runs-on: macos-26",
+      "runs-on: macos-26",
+    ]);
     expect(native).toContain("runs-on: macos-26");
     expect(native).toContain("needs: desktop-scope");
     expect(native).toContain("if: needs.desktop-scope.outputs.native == 'true'");
@@ -53,9 +57,8 @@ describe("CI cost contract", () => {
     expect(native).toContain("tests/onboarding-first-run.integration.test.ts");
     expect(native).toContain("tests/spend-meter.integration.test.ts");
     expect(native).toContain("tests/chat-panels.integration.test.ts");
-    expect(native).toContain("Test Desktop E2E on macOS");
-    expect(native).toContain("test:e2e");
-    expect(native).toContain("desktop-e2e-macos-artifacts");
+    expect(native).not.toContain("test:e2e");
+    expect(native).toContain("desktop-ui-states-macos-artifacts");
     expect(native).toContain("if: failure() || cancelled()");
     expect(native).toContain(
       "run: pnpm --filter @enduragent/desktop package:telegram-acceptance:prepared",
@@ -64,10 +67,29 @@ describe("CI cost contract", () => {
     expect(native).toContain("node_version=\"$(node -p 'process.version')\"");
     expect(native).toContain("node ../../node_modules/vitest/vitest.mjs run tests/secrets");
     expect(native).not.toContain("@enduragent/core exec node");
+    expect(e2e).toContain("runs-on: macos-26");
+    expect(e2e).toContain("needs: desktop-scope");
+    expect(e2e).toContain("if: needs.desktop-scope.outputs.native == 'true'");
+    expect(e2e).toContain("fail-fast: false");
+    expect(e2e).toContain("shard: [1, 2]");
+    expect(e2e).toContain("run: pnpm --filter @enduragent/desktop build");
+    expect(e2e).not.toContain("package:dir");
+    expect(e2e).toContain(
+      "run: pnpm --filter @enduragent/desktop test:e2e --shard=${{ matrix.shard }}/2",
+    );
+    expect(e2e).not.toContain("test:e2e -- ");
+    expect(e2e).toContain("desktop-e2e-macos-artifacts-shard-${{ matrix.shard }}");
+    expect(e2e).toContain("if: failure() || cancelled()");
     expect(packagedStatus).toContain("runs-on: ubuntu-latest");
+    expect(packagedStatus).toContain(
+      "needs: [desktop-scope, desktop-packaged-native, desktop-e2e-macos]",
+    );
+    expect(packagedStatus).toContain("E2E_RESULT: ${{ needs.desktop-e2e-macos.result }}");
+    expect(packagedStatus).toContain('test "$E2E_RESULT" = success');
+    expect(packagedStatus).toContain('test "$E2E_RESULT" = skipped');
     expect(secretsStatus).toContain("runs-on: ubuntu-latest");
+    expect(secretsStatus).toContain("needs: [desktop-scope, desktop-packaged-native]");
     expect(ci).not.toContain("desktop-integration-macos:");
-    expect(ci).not.toContain("desktop-e2e-macos:");
   });
 
   it("detects native scope before installing workspace dependencies", () => {
