@@ -59,6 +59,7 @@ const PURPOSE: Readonly<Record<PlanWorkoutContent["why"], string>> = {
   "aerobic-base": "Builds your aerobic base.",
   endurance: "Builds endurance for long days.",
   "sustained-power": "Builds sustained power just under your threshold.",
+  "set-ftp": "Sets your FTP: the coach proposes 95% of your best 20 minutes, and you confirm it.",
 };
 
 const NAMED_PARTS: ReadonlySet<PlanWorkoutStep["part"]> = new Set(["warm-up", "cool-down"]);
@@ -78,6 +79,8 @@ function targetText(target: PlanWorkoutTarget): string {
       return `${target.low}-${target.high}%`;
     case "ramp":
       return `ramp ${target.from}-${target.to}%`;
+    case "max":
+      return "all out";
   }
 }
 
