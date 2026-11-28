@@ -7,6 +7,7 @@ import {
   signInWithOpenRouter,
   startOpenRouterCodeSignIn,
 } from "@enduragent/core";
+import type { SerializeCredentialEnvelopeMutation } from "./credential-envelope-lock.js";
 import { createCredentialVault, type CredentialEncryptionPort } from "./credential-vault.js";
 import type { OpenRouterAuthDependencies, OpenRouterSignInPorts } from "./openrouter-auth.js";
 
@@ -55,12 +56,14 @@ export function openRouterSignInPorts(input: {
 export function storedOpenRouterKeyReader(input: {
   readonly root: string;
   readonly encryption: CredentialEncryptionPort;
+  readonly serializeEnvelopeMutation?: SerializeCredentialEnvelopeMutation;
 }): () => Promise<string | undefined> {
   return async () => {
     let key: string | undefined;
     const reader = createCredentialVault({
       root: input.root,
       encryption: input.encryption,
+      serializeEnvelopeMutation: input.serializeEnvelopeMutation,
       applyCredential: () => Promise.reject(new TypeError()),
       reapplyCredential: async (slot, value) => {
         if (slot === "openrouter") key = value;
@@ -79,6 +82,7 @@ export function openRouterAuthDependencies(input: {
   readonly clipboard: Pick<Clipboard, "readText" | "clear">;
   readonly credentialRoot: string;
   readonly encryption: CredentialEncryptionPort;
+  readonly serializeEnvelopeMutation?: SerializeCredentialEnvelopeMutation;
 }): OpenRouterAuthDependencies {
   return {
     ports: openRouterSignInPorts(input),
@@ -86,6 +90,7 @@ export function openRouterAuthDependencies(input: {
     readStoredKey: storedOpenRouterKeyReader({
       root: input.credentialRoot,
       encryption: input.encryption,
+      serializeEnvelopeMutation: input.serializeEnvelopeMutation,
     }),
   };
 }

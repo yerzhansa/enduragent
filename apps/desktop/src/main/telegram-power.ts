@@ -11,6 +11,8 @@ import {
   classifyWindowsPrivatePathDurability,
   type WindowsPrivateDirectoryBinding,
 } from "@enduragent/core";
+import type { SerializeCredentialEnvelopeMutation } from "./credential-envelope-lock.js";
+import { syncDirectoryAt } from "./credential-vault-files.js";
 import { durableAtomicReplace, type DurableReplaceOutcome } from "./durable-atomic-replace.js";
 import { assertWindowsPrivateFileAtPath, readWindowsPrivateFile } from "./windows-private-file.js";
 
@@ -62,6 +64,7 @@ export interface CreateDesktopTelegramPowerLifecycleInput {
   readonly syncParentDirectory?: (root: string) => Promise<void>;
   readonly reportFailure?: (failure: TelegramPowerFailure) => void;
   readonly observeWarning?: (warning: TelegramGapWarning) => void;
+  readonly serializeEnvelopeMutation?: SerializeCredentialEnvelopeMutation;
   readonly platform?: NodeJS.Platform;
   readonly openFile?: typeof open;
 }
@@ -249,35 +252,17 @@ function createStateStore(input: {
   const target = join(input.root, TELEGRAM_POWER_STATE_FILE_NAME);
   let namespaceState: "pending" | "verified" | "uncertain" = "pending";
   let parentDirectoryVerified = false;
-  const defaultSynchronizeDirectory = async (root: string): Promise<void> => {
-    const directory = await open(root, "r");
-    try {
-      await directory.sync();
-    } catch (error) {
-      await directory.close().catch(() => undefined);
-      throw error;
-    }
-    await directory.close().catch(() => undefined);
-  };
+  const defaultSynchronizeDirectory = (root: string): Promise<void> => syncDirectoryAt(root, open);
   const rawSynchronizeDirectory = input.syncDirectory ?? defaultSynchronizeDirectory;
   const rawSynchronizeParentDirectory = input.syncParentDirectory ?? defaultSynchronizeDirectory;
+  const directorySyncUnavailable = (): boolean =>
+    input.platform === "win32" &&
+    classifyWindowsPrivatePathDurability("directory-sync").kind === "unavailable";
   const synchronizeDirectory = async (root: string): Promise<void> => {
-    if (
-      input.platform === "win32" &&
-      classifyWindowsPrivatePathDurability("directory-sync").kind === "unavailable"
-    ) {
-      return;
-    }
-    await rawSynchronizeDirectory(root);
+    if (!directorySyncUnavailable()) await rawSynchronizeDirectory(root);
   };
   const synchronizeParentDirectory = async (root: string): Promise<void> => {
-    if (
-      input.platform === "win32" &&
-      classifyWindowsPrivatePathDurability("directory-sync").kind === "unavailable"
-    ) {
-      return;
-    }
-    await rawSynchronizeParentDirectory(root);
+    if (!directorySyncUnavailable()) await rawSynchronizeParentDirectory(root);
   };
   let windowsDirectory: WindowsPrivateDirectoryBinding | undefined;
   const bindStateDirectory = (): WindowsPrivateDirectoryBinding => {
@@ -343,8 +328,9 @@ function createStateStore(input: {
             contentValid: false,
             authenticatedHomeBinding: true,
           });
+          throw new TypeError("invalid Telegram power state record");
         }
-        return state!;
+        return state;
       } finally {
         snapshot.contents.fill(0);
       }
@@ -475,34 +461,41 @@ export function createDesktopTelegramPowerLifecycle(
   const report = (failure: TelegramPowerFailure): void => {
     try {
       input.reportFailure?.(failure);
-    } catch {}
+    } catch {
+      return;
+    }
   };
   const publish = (warning: TelegramGapWarning): TelegramGapWarning => {
     cached = warning;
     try {
       input.observeWarning?.(warning);
-    } catch {}
+    } catch {
+      return warning;
+    }
     return warning;
   };
   const uncertain = (): TelegramGapWarning => {
     if (cached.state === "possible-message-loss") return publish(cached);
-    let detectedAt = "1970-01-01T00:00:00.000Z";
+    let detectedAt: string;
     try {
       detectedAt = timestamp(now);
-    } catch {}
+    } catch {
+      detectedAt = "1970-01-01T00:00:00.000Z";
+    }
     return publish({ state: "possible-message-loss", detectedAt });
   };
   const serialize = <T>(operation: () => Promise<T>): Promise<T> => {
     const result = pending.then(operation);
-    pending = result.then(
-      () => undefined,
-      () => undefined,
-    );
+    pending = Promise.allSettled([result]).then(() => undefined);
     return result;
   };
+  const runEnvelopeMutation = <T>(operation: () => Promise<T>): Promise<T> =>
+    input.serializeEnvelopeMutation === undefined
+      ? operation()
+      : input.serializeEnvelopeMutation(() => operation());
   const readState = async (): Promise<TelegramPowerStateRecord | undefined> => {
     try {
-      const state = await store.read();
+      const state = await runEnvelopeMutation(() => store.read());
       scopeMismatch = false;
       return state;
     } catch (error) {
@@ -516,7 +509,7 @@ export function createDesktopTelegramPowerLifecycle(
     state: TelegramPowerStateRecord,
   ): Promise<DurableReplaceOutcome["state"]> => {
     try {
-      const result = await store.write(state);
+      const result = await runEnvelopeMutation(() => store.write(state));
       if (result.state === "durably-committed") return result.state;
       report("write-state");
       uncertain();
@@ -609,10 +602,9 @@ export function createDesktopTelegramPowerLifecycle(
       });
     }
     if (health.state === "online") {
-      const successfulAt = laterTimestamp(
-        state.lastSuccessfulPollAt,
-        reportedSuccessfulAt ?? observationTime,
-      )!;
+      const successfulAt =
+        laterTimestamp(state.lastSuccessfulPollAt, reportedSuccessfulAt ?? observationTime) ??
+        observationTime;
       return publishState({
         ...state,
         gapStartedAt: null,
