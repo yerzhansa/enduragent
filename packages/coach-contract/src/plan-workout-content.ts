@@ -14,7 +14,7 @@ const PlanWorkoutTargetSchema = z.discriminatedUnion("kind", [
 ]);
 export type PlanWorkoutTarget = z.infer<typeof PlanWorkoutTargetSchema>;
 
-const PlanWorkoutStepSchema = z
+export const PlanWorkoutStepSchema = z
   .object({
     part: z.enum(["warm-up", "main", "interval", "recovery", "cool-down"]),
     seconds: z.number().int().min(10).max(86_400),

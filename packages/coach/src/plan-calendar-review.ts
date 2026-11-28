@@ -32,6 +32,7 @@ import {
 import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
 import { isoOf } from "./plan-calendar-read.js";
 import { readRideInPlan, type RideInPlan } from "./plan-calendar-rides.js";
+import type { RideFtpReader } from "./one-ftp-rides.js";
 
 export const VERDICT_JOB_MS = COACH_TEXT_DEADLINE_MS + 15_000;
 export const VERDICT_LEASE_MS = VERDICT_JOB_MS + 15_000;
@@ -44,6 +45,7 @@ export interface PlanCalendarReviewDeps {
   readonly store: SqlStore & Pick<MigratorStore, "transaction">;
   readonly todayDateKey: () => number;
   readonly now: () => number;
+  readonly rideFtp: RideFtpReader;
   readonly coachText?: RideVerdictModel;
   readonly logger?: { warn(event: string): void };
 }
@@ -350,7 +352,7 @@ export function createPlanCalendarReview(deps: PlanCalendarReviewDeps) {
   ): Promise<PlanCalendarRpcResult> => {
     let job: Job | null = null;
     const result = await deps.store.transaction(async (): Promise<PlanCalendarRpcResult> => {
-      const read = await readRideInPlan(deps.store, deps.todayDateKey(), activityId);
+      const read = await readRideInPlan(deps.store, deps.todayDateKey(), activityId, deps.rideFtp);
       if (read === undefined) return REFUSED;
       const record = await settled(activityId);
       if (expected !== null && !sameExpected(record, expected)) return REFUSED;
@@ -387,7 +389,12 @@ export function createPlanCalendarReview(deps: PlanCalendarReviewDeps) {
   return {
     async read(activityId: string): Promise<PlanCalendarRpcResult> {
       return deps.store.transaction(async () => {
-        const read = await readRideInPlan(deps.store, deps.todayDateKey(), activityId);
+        const read = await readRideInPlan(
+          deps.store,
+          deps.todayDateKey(),
+          activityId,
+          deps.rideFtp,
+        );
         if (read === undefined) return REFUSED;
         return reviewView(await settled(activityId), read, deps.coachText);
       });
@@ -420,7 +427,12 @@ export function createPlanCalendarReview(deps: PlanCalendarReviewDeps) {
       readonly note: string;
     }): Promise<PlanCalendarRpcResult> {
       return deps.store.transaction(async () => {
-        const read = await readRideInPlan(deps.store, deps.todayDateKey(), request.activityId);
+        const read = await readRideInPlan(
+          deps.store,
+          deps.todayDateKey(),
+          request.activityId,
+          deps.rideFtp,
+        );
         if (read === undefined) return REFUSED;
         const record = await settled(request.activityId);
         const text = request.note.trim();

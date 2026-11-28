@@ -167,18 +167,31 @@ function freeFor(context: ActivePlan, planWorkoutId: string, activityId: string)
   return owner === undefined || owner === activityId;
 }
 
+export interface ConfirmedMatch {
+  readonly record: PlanWorkoutMatchRecord;
+  readonly workout: PlanWorkoutRecord;
+}
+
+function confirmedIn(context: ActivePlan, activityId: string): ConfirmedMatch | undefined {
+  const record = context.records.find(
+    (entry) =>
+      entry.activityId === activityId &&
+      entry.decision === "confirmed" &&
+      context.workouts.has(entry.planWorkoutId),
+  );
+  const workout = record === undefined ? undefined : context.workouts.get(record.planWorkoutId);
+  return record === undefined || workout === undefined ? undefined : { record, workout };
+}
+
 function rideMatch(
   activityId: string,
   context: ActivePlan,
   todayDateKey: number,
 ): PlanCalendarRideMatch {
   const mine = context.records.filter((record) => record.activityId === activityId);
-  const confirmed = mine.find(
-    (record) => record.decision === "confirmed" && context.workouts.has(record.planWorkoutId),
-  );
-  const confirmedWorkout =
-    confirmed === undefined ? undefined : context.workouts.get(confirmed.planWorkoutId);
-  if (confirmed !== undefined && confirmedWorkout !== undefined) {
+  const found = confirmedIn(context, activityId);
+  if (found !== undefined) {
+    const { record: confirmed, workout: confirmedWorkout } = found;
     const outcome = workoutOutcome({
       workout: {
         dateKey: confirmed.activityDateKey,
@@ -332,6 +345,7 @@ async function ridesInside(
 export interface RideInPlan {
   readonly ride: PlanCalendarRide;
   readonly planned: boolean;
+  readonly confirmed: ConfirmedMatch | null;
   readonly week: {
     readonly index: number;
     readonly workouts: readonly PlanCalendarRideWorkout[];
@@ -339,13 +353,12 @@ export interface RideInPlan {
 }
 
 const WEEK_WORKOUTS = 14;
-const NO_RIDE_FTP: RideFtpReader = async () => new Map();
 
 export async function readRideInPlan(
   store: RideStore,
   todayDateKey: number,
   activityId: string,
-  rideFtp: RideFtpReader = NO_RIDE_FTP,
+  rideFtp: RideFtpReader,
 ): Promise<RideInPlan | undefined> {
   const session = await store.get(
     "SELECT local_date_key FROM session WHERE session_key=? AND sport='cycling'",
@@ -367,6 +380,7 @@ export async function readRideInPlan(
   return {
     ride,
     planned: context !== null,
+    confirmed: (context === null ? undefined : confirmedIn(context, activityId)) ?? null,
     week:
       context === null || week === undefined
         ? null
