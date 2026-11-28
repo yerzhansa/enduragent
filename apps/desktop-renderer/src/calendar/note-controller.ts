@@ -44,6 +44,10 @@ export function createWorkoutNoteController(deps: {
   publish(state: WorkoutNoteState): void;
 }): WorkoutNoteController {
   let current: Session | null = null;
+  const live = new Map<string, Session>();
+  const forget = (session: Session): void => {
+    if (session !== current && !session.dirty && !session.saving) live.delete(session.workoutId);
+  };
   const publish = (): void => {
     deps.publish(
       current === null
@@ -69,6 +73,7 @@ export function createWorkoutNoteController(deps: {
         current = null;
         publish();
       }
+      forget(session);
       deps.refresh();
       return;
     }
@@ -80,6 +85,7 @@ export function createWorkoutNoteController(deps: {
     }
     session.dirty = !saved;
     show(session, saved ? "saved" : "failed");
+    forget(session);
   };
   const save = async (session: Session): Promise<void> => {
     session.cancel?.();
@@ -106,20 +112,23 @@ export function createWorkoutNoteController(deps: {
     current = null;
     publish();
     void save(session);
+    forget(session);
   };
   return {
     type(planId, workoutId, text) {
       if (current !== null && current.workoutId !== workoutId) leave();
-      const session: Session = current ?? {
-        planId,
-        workoutId,
-        text: "",
-        status: "idle",
-        dirty: false,
-        saving: false,
-        cancel: null,
-      };
+      const session: Session = current ??
+        live.get(workoutId) ?? {
+          planId,
+          workoutId,
+          text: "",
+          status: "idle",
+          dirty: false,
+          saving: false,
+          cancel: null,
+        };
       current = session;
+      live.set(workoutId, session);
       session.text = text.slice(0, PLAN_WORKOUT_NOTE_MAX);
       session.dirty = true;
       if (session.status !== "failed") session.status = "idle";
@@ -138,6 +147,11 @@ export function createWorkoutNoteController(deps: {
     },
     sheetOpen(workoutId) {
       if (current !== null && current.workoutId !== workoutId) leave();
+      const reopened = workoutId === null ? undefined : live.get(workoutId);
+      if (current === null && reopened !== undefined) {
+        current = reopened;
+        publish();
+      }
     },
   };
 }
