@@ -319,6 +319,7 @@ function missedFirstPress(steps: readonly ExpandedStep[], laps: readonly RideLap
   const [first, second] = steps;
   const [lap, ...later] = laps;
   if (first === undefined || second === undefined || lap === undefined) return false;
+  if (laps.length >= steps.length) return false;
   const firstS = lapSeconds(lap);
   const covers =
     !asPlanned(first.step.seconds, firstS) &&
