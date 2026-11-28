@@ -42,7 +42,7 @@ import { movesByYou, workoutMovable } from "./plan-calendar-move.js";
 import { noteEditable } from "./plan-calendar-note.js";
 import { phaseForWeek } from "./plan-phase.js";
 import { readReplacing, sendsFrom } from "./plan-calendar-replace.js";
-import { readPendingStartFtp, startFtpBlock } from "./plan-start-ftp.js";
+import { pendingStartFtpBlock } from "./plan-start-ftp.js";
 
 export type PlanCalendarRead = Extract<PlanCalendarRpcResult, { status: "calendar" }>;
 
@@ -386,10 +386,10 @@ async function readInside(
     planId: plan.id,
     todayDateKey: deps.todayDateKey,
   });
-  const pendingFtp = await readPendingStartFtp(deps.store, plan.id);
+  const startFtp = await pendingStartFtpBlock(deps.store, plan.id, async () => ftp?.watts ?? null);
   return {
     ...base,
-    startFtp: pendingFtp === null ? null : startFtpBlock(pendingFtp, ftp?.watts ?? null),
+    startFtp,
     plan: {
       planId: plan.id,
       version: active.version,

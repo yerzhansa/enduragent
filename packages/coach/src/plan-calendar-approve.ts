@@ -17,9 +17,11 @@ import { recordAcceptedFtp } from "./one-ftp-store.js";
 import { releaseReplacedPlans } from "./plan-calendar-replace.js";
 import {
   readPlanStartChoice,
-  savePlanStartOutcome,
+  readPlanStartRecord,
+  savePlanStartRecord,
   setPlanStartFtp,
   startFtpBlock,
+  triedToSet,
   type PlanStartFtpChoice,
   type PlanStartFtpOutcome,
   type PlanStartFtpStep,
@@ -74,6 +76,7 @@ async function deliveryStep(deps: PlanCalendarApproveDeps, request: ApproveReque
 
 async function recordWritten(
   deps: PlanCalendarApproveDeps,
+  planId: string,
   choice: PlanStartFtpChoice,
   settings: IcuRideSettings,
 ): Promise<void> {
@@ -82,18 +85,27 @@ async function recordWritten(
     typeof recordAthlete === "string" && recordAthlete.length > 0
       ? recordAthlete
       : await ftpOwner(deps.store, deps.ftp.athleteId());
-  if (athleteId === null) return;
-  await deps.store.transaction(() =>
-    recordAcceptedFtp(deps.store, {
-      id: deps.ftp.newId(),
-      athleteId,
-      watts: choice.watts,
-      previousWatts: null,
-      basis: choice.basis,
-      icuUpdatedMs: settings.updatedMs,
-      writtenAtMs: deps.now(),
-    }),
-  );
+  await deps.store.transaction(async () => {
+    const record = await readPlanStartRecord(deps.store, planId);
+    if (record?.kind === "written" && record.watts === choice.watts) return;
+    if (athleteId !== null) {
+      await recordAcceptedFtp(deps.store, {
+        id: deps.ftp.newId(),
+        athleteId,
+        watts: choice.watts,
+        previousWatts: null,
+        basis: choice.basis,
+        icuUpdatedMs: settings.updatedMs,
+        writtenAtMs: deps.now(),
+      });
+    }
+    await savePlanStartRecord(
+      deps.store,
+      planId,
+      { kind: "written", watts: choice.watts },
+      deps.now(),
+    );
+  });
 }
 
 async function approveInTransaction(
@@ -123,7 +135,7 @@ async function approveInTransaction(
         ticked: request.ticked ?? [],
       });
     }
-    if (start !== null) await savePlanStartOutcome(deps.store, plan.id, start.outcome, deps.now());
+    if (start !== null) await savePlanStartRecord(deps.store, plan.id, start.outcome, deps.now());
     await createPlanReconciliationRepository(deps.store).reopenFailedCleanups(deps.now());
     const weeks =
       request.scope.kind === "first-weeks" ? [...state.firstSetWeeks] : [request.scope.week];
@@ -168,25 +180,34 @@ async function settleStartFtp(
   choice: PlanStartFtpChoice,
 ): Promise<Settled> {
   const stored = (await readOneFtp(deps.store, deps.ftp.athleteId())).current;
-  const written = stored?.watts === choice.watts && stored.source === choice.basis;
+  const record = await readPlanStartRecord(deps.store, request.planId);
   const settled = (outcome: PlanStartFtpOutcome, syncFirst: boolean): Settled => ({
     kind: "settled",
     outcome,
     syncFirst,
   });
   const found = (watts: number): Settled =>
-    written && watts === choice.watts
+    record?.kind === "written" && record.watts === watts && watts === choice.watts
       ? settled({ kind: "written", watts }, false)
       : settled({ kind: "icu-has", watts }, watts !== stored?.watts);
   if (request.ftp === "skip") {
     return stored === null ? settled({ kind: "by-feel" }, false) : found(stored.watts);
   }
   const step: PlanStartFtpStep = deps.calendarConnected()
-    ? await setPlanStartFtp(deps.ftp.icu, choice.watts)
+    ? await setPlanStartFtp(deps.ftp.icu, choice.watts, {
+        made: triedToSet(record, choice),
+        record: () =>
+          savePlanStartRecord(
+            deps.store,
+            request.planId,
+            { kind: "attempted", watts: choice.watts },
+            deps.now(),
+          ),
+      })
     : { kind: "failed", cause: "signed-out" };
   switch (step.kind) {
     case "written":
-      await recordWritten(deps, choice, step.settings);
+      await recordWritten(deps, request.planId, choice, step.settings);
       return settled({ kind: "written", watts: choice.watts }, false);
     case "icu-has":
       return found(step.watts);

@@ -1443,8 +1443,10 @@ VALUES ('${id}','i1998',276,NULL,'${basis}',884000000000,884000000000,8840000000
     const outcome = (outcomeKind: string, watts: number | null) =>
       `INSERT INTO plan_start_ftp (plan_id,outcome,watts,decided_at_ms) VALUES ('0000000000000000000000000P','${outcomeKind}',${watts === null ? "NULL" : watts},884000000000)`;
     expect(() => db?.exec(outcome("written", 276))).toThrow(/FOREIGN KEY/);
+    expect(() => db?.exec(outcome("attempted", 276))).toThrow(/FOREIGN KEY/);
     expect(() => db?.exec(outcome("by-feel", 276))).toThrow(/CHECK/);
     expect(() => db?.exec(outcome("icu-has", null))).toThrow(/CHECK/);
+    expect(() => db?.exec(outcome("attempted", null))).toThrow(/CHECK/);
     expect(() => db?.exec(outcome("skipped", null))).toThrow(/CHECK/);
   });
 });

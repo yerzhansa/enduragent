@@ -29,7 +29,7 @@ CREATE INDEX idx_ftp_accepted_set ON ftp_accepted (set_at_ms, id);
 
 CREATE TABLE plan_start_ftp (
   plan_id TEXT PRIMARY KEY REFERENCES planning_plan(plan_id) ON DELETE CASCADE,
-  outcome TEXT NOT NULL CHECK (outcome IN ('written','icu-has','by-feel')),
+  outcome TEXT NOT NULL CHECK (outcome IN ('attempted','written','icu-has','by-feel')),
   watts INTEGER CHECK (watts IS NULL OR watts BETWEEN 1 AND 9999),
   decided_at_ms INTEGER NOT NULL CHECK (decided_at_ms >= 0),
   CHECK ((outcome = 'by-feel') = (watts IS NULL))

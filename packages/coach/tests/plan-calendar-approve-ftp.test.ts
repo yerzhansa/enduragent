@@ -197,17 +197,18 @@ async function harness(options: HarnessOptions = {}) {
     if (preview.status !== "previewed") throw new Error("Expected a Draft");
     return preview.planCreation;
   };
-  const activate = async (ftp: PlanCreationAnswerInput) => {
-    const card = await draft(ftp);
+  const activateDraft = async (card: PlanCreationCardModel) => {
+    const active = (await host["plan.list"]({})).active;
     const activated = await host["plan_creation.activate"]({
       commandId: `activate-${++sequence}`,
-      incumbent: null,
+      incumbent: active == null ? null : { planId: active.planId, version: active.version },
       creationId: card.creationId,
       expectedVersion: card.version,
     });
     if (activated.planId === null) throw new Error("Expected an active Plan");
     return activated.planId;
   };
+  const activate = async (ftp: PlanCreationAnswerInput) => activateDraft(await draft(ftp));
   const approve = async (planId: string, ftp?: "set" | "skip") => {
     const result = await call({
       action: "approve-weeks",
@@ -225,7 +226,8 @@ async function harness(options: HarnessOptions = {}) {
   };
   const accepted = () =>
     store.all("SELECT watts, basis, previous_watts FROM ftp_accepted ORDER BY set_at_ms, id");
-  const outcome = () => store.all("SELECT plan_id, outcome, watts FROM plan_start_ftp");
+  const outcome = () =>
+    store.all("SELECT plan_id, outcome, watts FROM plan_start_ftp ORDER BY plan_id");
   return {
     store,
     host,
@@ -235,6 +237,7 @@ async function harness(options: HarnessOptions = {}) {
     call,
     draft,
     activate,
+    activateDraft,
     approve,
     change,
     read,
@@ -381,7 +384,7 @@ describe("the FTP chosen in Plan creation, at the first Approve", () => {
     expect(failed).toEqual({ status: "ftp-not-set", cause: "no-answer" });
     expect(test.icu.writes).toEqual([]);
     expect(test.calendar.creates).toEqual([]);
-    expect(await test.outcome()).toEqual([]);
+    expect(await test.outcome()).toEqual([{ plan_id: planId, outcome: "attempted", watts: 276 }]);
     const waiting = await test.read();
     expect(waiting.startFtp).toEqual({ kind: "sets", watts: 276 });
     expect(waiting.plan?.weeks[0]?.status).toEqual({ kind: "waiting-for-first-approve" });
@@ -480,7 +483,7 @@ describe("the FTP chosen in Plan creation, at the first Approve", () => {
   it("finishes after a crash between the write and the Approve, without writing twice", async () => {
     const test = await harness({ estimate: 276 });
     const planId = await test.activate(eftp);
-    await test.store.run(`CREATE TEMP TRIGGER crash_at_approve BEFORE INSERT ON plan_start_ftp
+    await test.store.run(`CREATE TEMP TRIGGER crash_at_approve BEFORE INSERT ON plan_week_delivery
 BEGIN SELECT RAISE(ABORT, 'Synthetic crash'); END`);
 
     await expect(test.approve(planId)).rejects.toThrow(/Synthetic crash/u);
@@ -488,21 +491,97 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic crash'); END`);
     expect(await test.accepted()).toEqual([
       { watts: 276, basis: "plan-estimate", previous_watts: null },
     ]);
-    expect((await test.read()).plan?.weeks[0]?.status).toEqual({
-      kind: "waiting-for-first-approve",
-    });
+    const waiting = await test.read();
+    expect(waiting.plan?.weeks[0]?.status).toEqual({ kind: "waiting-for-first-approve" });
     await test.store.run("DROP TRIGGER crash_at_approve");
+    const sets = { kind: "sets", watts: 276 } as const;
+    expect(waiting.startFtp).toEqual(sets);
+    expect(await test.call({ action: "read-start-ftp", planId })).toEqual({
+      status: "start-ftp",
+      startFtp: sets,
+    });
 
     const replayed = await test.approve(planId);
     await test.settled();
 
-    expect(replayed).toMatchObject({ status: "approved" });
+    expect(replayed).toMatchObject({ status: "approved", startFtp: sets });
     expect(test.icu.writes).toHaveLength(1);
     expect(await test.accepted()).toEqual([
       { watts: 276, basis: "plan-estimate", previous_watts: null },
     ]);
     expect(await test.outcome()).toEqual([{ plan_id: planId, outcome: "written", watts: 276 }]);
     for (const create of test.calendar.creates) expect(create.description).toMatch(STEPS);
+  });
+
+  it("writes nothing to intervals.icu when it cannot first record that it is setting the FTP", async () => {
+    const test = await harness({ estimate: 276 });
+    const planId = await test.activate(eftp);
+    await test.store.run(`CREATE TEMP TRIGGER crash_at_attempt BEFORE INSERT ON plan_start_ftp
+BEGIN SELECT RAISE(ABORT, 'Synthetic crash'); END`);
+
+    await expect(test.approve(planId)).rejects.toThrow(/Synthetic crash/u);
+    await test.drain.kick();
+    await test.drain.idle();
+
+    expect(test.icu.writes).toEqual([]);
+    expect(await test.accepted()).toEqual([]);
+    expect(test.calendar.creates).toEqual([]);
+    expect((await test.read()).startFtp).toEqual({ kind: "sets", watts: 276 });
+  });
+
+  it("counts its own write as set after a crash before the write was recorded", async () => {
+    const test = await harness({ estimate: 276 });
+    const planId = await test.activate(eftp);
+    await test.store.run(`CREATE TEMP TRIGGER crash_at_accept BEFORE INSERT ON ftp_accepted
+BEGIN SELECT RAISE(ABORT, 'Synthetic crash'); END`);
+
+    await expect(test.approve(planId)).rejects.toThrow(/Synthetic crash/u);
+    await test.store.run("DROP TRIGGER crash_at_accept");
+    expect(test.calendar.creates).toEqual([]);
+    await test.sync();
+
+    const replayed = await test.approve(planId);
+    await test.settled();
+
+    expect(replayed).toMatchObject({ status: "approved", startFtp: { kind: "sets", watts: 276 } });
+    expect(test.icu.writes).toHaveLength(1);
+    expect(await test.accepted()).toEqual([
+      { watts: 276, basis: "plan-estimate", previous_watts: null },
+    ]);
+    expect(await test.outcome()).toEqual([{ plan_id: planId, outcome: "written", watts: 276 }]);
+    for (const create of test.calendar.creates) expect(create.description).toMatch(STEPS);
+    expect(await closedDetail(test, planId)).toBe(
+      "276 W, set in intervals.icu when you approved your Plan",
+    );
+  });
+
+  it("counts its own write as set when its answer and the reread were both lost, then Retry finds it", async () => {
+    const test = await harness({ estimate: 276 });
+    const planId = await test.activate(eftp);
+    test.icu.loseWriteAnswers = 1;
+    test.icu.onRead = (count) => {
+      if (count === 2) test.icu.failReads = 1;
+    };
+
+    expect(await test.approve(planId)).toEqual({ status: "ftp-not-set", cause: "no-answer" });
+    test.icu.onRead = null;
+    expect(test.calendar.creates).toEqual([]);
+
+    const retried = await test.approve(planId);
+    await test.settled();
+
+    expect(retried).toMatchObject({ status: "approved", startFtp: { kind: "sets", watts: 276 } });
+    expect(test.icu.writes).toHaveLength(1);
+    expect(await test.accepted()).toEqual([
+      { watts: 276, basis: "plan-estimate", previous_watts: null },
+    ]);
+    expect(await test.outcome()).toEqual([{ plan_id: planId, outcome: "written", watts: 276 }]);
+    expect(test.writesAtFirstCreate).toEqual([1]);
+    expect(test.calendar.creates.length).toBeGreaterThan(0);
+    for (const create of test.calendar.creates) expect(create.description).toMatch(STEPS);
+    expect(await test.call({ action: "ftp" })).toMatchObject({
+      current: { watts: 276, source: "plan-estimate" },
+    });
   });
 
   it("accepts a write whose answer was lost once the reread shows the chosen FTP", async () => {
@@ -661,6 +740,52 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic crash'); END`);
     expect(await test.call({ action: "ftp" })).toMatchObject({
       current: { watts: 276, source: "plan-estimate" },
     });
+    expect(await test.outcome()).toEqual([{ plan_id: planId, outcome: "written", watts: 276 }]);
+    const history = await test.host["plan.history"]({ planId });
+    expect(
+      history?.revision.snapshot.answeredSummaries.find((summary) => summary.answerKey === "ftp")
+        ?.detail,
+    ).toBe("276 W, set in intervals.icu when you approved your Plan");
+  });
+
+  it("keeps a Plan activated during another Plan's write from taking that write as its own", async () => {
+    let replacing: (() => Promise<void>) | null = null;
+    const test = await harness({
+      estimate: 276,
+      port: (base) => ({
+        readRide: () => base.readRide(),
+        writeRideFtp: async (input) => {
+          await replacing?.();
+          return base.writeRideFtp(input);
+        },
+      }),
+    });
+    const oldPlanId = await test.activate(eftp);
+    const card = await test.draft(eftp);
+    let newPlanId = "";
+    replacing = async () => {
+      replacing = null;
+      newPlanId = await test.activateDraft(card);
+    };
+
+    expect(await test.approve(oldPlanId)).toEqual({ status: "refused", reason: "no-active-plan" });
+    const same = { kind: "icu-has", watts: 276, chosenWatts: 276 } as const;
+    expect(await test.call({ action: "read-start-ftp", planId: newPlanId })).toEqual({
+      status: "start-ftp",
+      startFtp: same,
+    });
+    const approved = await test.approve(newPlanId);
+    await test.settled();
+
+    expect(approved).toMatchObject({ status: "approved", startFtp: same });
+    expect(test.icu.writes.map((write) => write.watts)).toEqual([276]);
+    expect(await test.accepted()).toEqual([
+      { watts: 276, basis: "plan-estimate", previous_watts: null },
+    ]);
+    expect(await test.outcome()).toEqual([
+      { plan_id: oldPlanId, outcome: "written", watts: 276 },
+      { plan_id: newPlanId, outcome: "icu-has", watts: 276 },
+    ]);
   });
 
   it("has no FTP block when the Plan was built by feel", async () => {

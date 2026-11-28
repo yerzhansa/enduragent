@@ -27,11 +27,23 @@ export type PlanStartFtpOutcome =
   | { readonly kind: "written" | "icu-has"; readonly watts: number }
   | { readonly kind: "by-feel" };
 
+export type PlanStartFtpRecord =
+  | PlanStartFtpOutcome
+  | { readonly kind: "attempted"; readonly watts: number };
+
+export interface PlanStartFtpAttempt {
+  readonly made: boolean;
+  readonly record: () => Promise<void>;
+}
+
 const RevisionSchema = z.object({ answeredSummaries: z.array(z.object({ answer: z.unknown() })) });
 const FtpAnswerSchema = z.object({ kind: z.literal("ftp"), ftp: PlanCreationFtpChoiceSchema });
 const FailureSchema = z.object({ cause: z.object({ kind: z.string() }) });
 const OutcomeRowSchema = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.enum(["written", "icu-has"]), watts: z.number().int().min(1) }),
+  z.object({
+    outcome: z.enum(["attempted", "written", "icu-has"]),
+    watts: z.number().int().min(1),
+  }),
   z.object({ outcome: z.literal("by-feel"), watts: z.null() }),
 ]);
 
@@ -67,7 +79,7 @@ WHERE plan.plan_id = ?`,
     : null;
 }
 
-export async function readPendingStartFtp(
+async function readPendingStartFtp(
   store: SqlStore,
   planId: string,
 ): Promise<PlanStartFtpChoice | null> {
@@ -89,12 +101,24 @@ export interface StartFtpReadInput {
   readonly storeWatts: () => Promise<number | null>;
 }
 
+export async function pendingStartFtpBlock(
+  store: SqlStore,
+  planId: string,
+  icuWatts: () => Promise<number | null>,
+): Promise<PlanCalendarStartFtp | null> {
+  const choice = await readPendingStartFtp(store, planId);
+  if (choice === null) return null;
+  const watts = await icuWatts();
+  const own =
+    watts === choice.watts && triedToSet(await readPlanStartRecord(store, planId), choice);
+  return startFtpBlock(choice, own ? null : watts);
+}
+
 export async function readStartFtp(
   input: StartFtpReadInput,
   planId: string,
 ): Promise<PlanCalendarStartFtp | null> {
-  const choice = await readPendingStartFtp(input.store, planId);
-  return choice === null ? null : startFtpBlock(choice, await liveIcuWatts(input));
+  return pendingStartFtpBlock(input.store, planId, () => liveIcuWatts(input));
 }
 
 export function startFtpBlock(
@@ -130,8 +154,10 @@ function settledOn(settings: IcuRideSettings, watts: number): PlanStartFtpStep |
 export async function setPlanStartFtp(
   icu: IcuSportSettingsPort,
   watts: number,
+  attempt: PlanStartFtpAttempt,
 ): Promise<PlanStartFtpStep> {
   let failure: unknown = null;
+  let recording: Promise<void> = Promise.resolve();
   const noting = async <T>(run: () => Promise<T>): Promise<T> => {
     try {
       return await run();
@@ -145,12 +171,20 @@ export async function setPlanStartFtp(
     read: () => noting(() => icu.readRide()),
     alreadyWritten: (current) => current.ftpWatts === watts,
     stillAsSeen: (current) => current.ftpWatts === null,
-    write: (current) => noting(() => icu.writeRideFtp({ settings: current, watts })),
+    write: async (current) => {
+      recording = attempt.record();
+      await recording;
+      return noting(() => icu.writeRideFtp({ settings: current, watts }));
+    },
   });
+  await recording;
   switch (result.kind) {
     case "read-failed":
       return failed();
     case "unchanged":
+      return attempt.made
+        ? { kind: "written", settings: result.current }
+        : (found(result.current) ?? failed());
     case "changed":
       return found(result.current) ?? failed();
     case "written":
@@ -166,22 +200,32 @@ export async function setPlanStartFtp(
   }
 }
 
-export async function savePlanStartOutcome(
+export async function savePlanStartRecord(
   store: SqlStore,
   planId: string,
-  outcome: PlanStartFtpOutcome,
+  record: PlanStartFtpRecord,
   decidedAtMs: number,
 ): Promise<void> {
   await store.run(
-    "INSERT INTO plan_start_ftp (plan_id,outcome,watts,decided_at_ms) VALUES (?,?,?,?)",
-    [planId, outcome.kind, outcome.kind === "by-feel" ? null : outcome.watts, decidedAtMs],
+    `INSERT INTO plan_start_ftp (plan_id,outcome,watts,decided_at_ms) VALUES (?,?,?,?)
+ON CONFLICT(plan_id) DO UPDATE SET
+  outcome=excluded.outcome,
+  watts=excluded.watts,
+  decided_at_ms=excluded.decided_at_ms`,
+    [planId, record.kind, record.kind === "by-feel" ? null : record.watts, decidedAtMs],
   );
 }
 
-export async function readPlanStartOutcome(
+export function triedToSet(record: PlanStartFtpRecord | null, choice: PlanStartFtpChoice): boolean {
+  return (
+    (record?.kind === "attempted" || record?.kind === "written") && record.watts === choice.watts
+  );
+}
+
+export async function readPlanStartRecord(
   store: SqlStore,
   planId: string,
-): Promise<PlanStartFtpOutcome | null> {
+): Promise<PlanStartFtpRecord | null> {
   const row = await store.get("SELECT outcome, watts FROM plan_start_ftp WHERE plan_id=?", [
     planId,
   ]);
@@ -194,10 +238,11 @@ export async function readPlanStartOutcome(
 
 export function startFtpOutcomeDetail(
   choice: PlanStartFtpChoice,
-  outcome: PlanStartFtpOutcome | null,
+  outcome: PlanStartFtpRecord | null,
 ): string {
   switch (outcome?.kind) {
     case undefined:
+    case "attempted":
       return `${choice.watts} W, not set: the Plan ended before you approved it`;
     case "written":
       return `${outcome.watts} W, set in intervals.icu when you approved your Plan`;
