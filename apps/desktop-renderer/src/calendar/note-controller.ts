@@ -111,10 +111,7 @@ export function createWorkoutNoteController(deps: {
     show(session, saved ? "saved" : "failed");
     forget(session);
   };
-  const save = async (session: Session): Promise<void> => {
-    session.cancel?.();
-    session.cancel = null;
-    if (!session.dirty || session.saving) return;
+  const send = async (session: Session): Promise<void> => {
     const sent = session.text;
     session.saving = true;
     show(session, "saving");
@@ -129,6 +126,12 @@ export function createWorkoutNoteController(deps: {
       result = null;
     }
     settle(session, sent, result);
+  };
+  const save = async (session: Session): Promise<void> => {
+    session.cancel?.();
+    session.cancel = null;
+    if (!session.dirty || session.saving) return;
+    await send(session);
   };
   const leave = (): void => {
     const session = current;
@@ -181,10 +184,7 @@ export function createWorkoutNoteController(deps: {
       for (const session of live.values()) {
         session.cancel?.();
         session.cancel = null;
-        if (!session.dirty) continue;
-        void deps
-          .save({ planId: session.planId, planWorkoutId: session.workoutId, note: session.text })
-          .catch(() => null);
+        if (session.dirty) void send(session);
       }
     },
   };
