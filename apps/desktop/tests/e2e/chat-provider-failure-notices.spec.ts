@@ -1,8 +1,4 @@
-import { spawn } from "node:child_process";
-import { readdir } from "node:fs/promises";
-import { homedir } from "node:os";
-import { join } from "node:path";
-import type { Page } from "@playwright/test";
+import { recordScreencast } from "../helpers/screencast.js";
 import { expect, test } from "./fixtures/chat-desktop.js";
 
 const PROMPT = "How long should Saturday's endurance ride be?";
@@ -29,54 +25,13 @@ const FAILURES = [
   },
 ] as const;
 
-async function recordVideo(page: Page): Promise<(path: string) => Promise<void>> {
-  const session = await page.context().newCDPSession(page);
-  const frames: { readonly data: Buffer; readonly at: number }[] = [];
-  session.on("Page.screencastFrame", (event) => {
-    frames.push({ data: Buffer.from(event.data, "base64"), at: Date.now() });
-    void session.send("Page.screencastFrameAck", { sessionId: event.sessionId }).catch(() => {});
-  });
-  await session.send("Page.startScreencast", { format: "jpeg", quality: 70 });
-  return async (path) => {
-    await session.send("Page.stopScreencast").catch(() => undefined);
-    const cache = join(homedir(), "Library/Caches/ms-playwright");
-    const ffmpeg = (await readdir(cache).catch(() => [] as string[])).find((entry) =>
-      entry.startsWith("ffmpeg-"),
-    );
-    if (frames.length === 0 || ffmpeg === undefined) return;
-    const encoder = spawn(
-      join(cache, ffmpeg, "ffmpeg-mac"),
-      ["-loglevel", "error", "-f", "image2pipe", "-framerate", "10", "-c:v", "mjpeg"].concat([
-        "-i",
-        "pipe:0",
-        "-y",
-        "-an",
-        "-c:v",
-        "vp8",
-        "-b:v",
-        "1M",
-        "-deadline",
-        "realtime",
-        path,
-      ]),
-      { stdio: ["pipe", "ignore", "ignore"] },
-    );
-    const done = new Promise<void>((resolve) => encoder.once("close", () => resolve()));
-    let index = 0;
-    for (let at = frames[0]!.at; at <= frames.at(-1)!.at + 1_000; at += 100) {
-      while (index + 1 < frames.length && frames[index + 1]!.at <= at) index += 1;
-      encoder.stdin.write(frames[index]!.data);
-    }
-    encoder.stdin.end();
-    await done;
-  };
-}
-
 test("says what went wrong when the sign-in ends, credits run out or the model is gone", async ({
   chatDesktop,
 }, testInfo) => {
   const { page, coach } = chatDesktop;
-  const stopVideo = await recordVideo(page);
+  const stopVideo = await recordScreencast(page.context(), page, {
+    testInfo: { retry: testInfo.retry },
+  });
   try {
     const transcript = page.getByRole("log", { name: "Coach conversation" });
     const composer = page.getByRole("combobox", { name: "Message your coach" });
