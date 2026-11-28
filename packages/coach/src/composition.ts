@@ -155,8 +155,7 @@ import {
   type StoreRuntimeDependencies,
   type StoreRuntimeOptions,
 } from "./store-runtime.js";
-import { createCoachOperations } from "./operations.js";
-import type { CoachOperationsDependencies } from "./operations.js";
+import { createCoachOperations, type CoachOperationsDependencies } from "./operations.js";
 import { createSpendMeterService, type SpendMeterService } from "./spend-meter.js";
 import { createStoredActivityAnalysisService } from "./activity-analysis-service.js";
 import { createAerobicDriftAnalyzer } from "./aerobic-drift.js";
@@ -1770,6 +1769,7 @@ export async function createLocalCoachComposition(
       logger,
       coachText: reconfigurable.coachText,
       ftp: oneFtp.parts,
+      refreshFtp: () => coachOperations.sync({}).then(() => undefined),
       changed: () => (closing ? Promise.resolve() : drain.kick().then(() => drain.idle())),
     };
     const drain = createPlanCalendarDrain(calendarDeps);

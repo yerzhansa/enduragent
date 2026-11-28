@@ -42,6 +42,7 @@ import { movesByYou, workoutMovable } from "./plan-calendar-move.js";
 import { noteEditable } from "./plan-calendar-note.js";
 import { phaseForWeek } from "./plan-phase.js";
 import { readReplacing, sendsFrom } from "./plan-calendar-replace.js";
+import { readPendingStartFtp, startFtpBlock } from "./plan-start-ftp.js";
 
 export type PlanCalendarRead = Extract<PlanCalendarRpcResult, { status: "calendar" }>;
 
@@ -270,12 +271,13 @@ async function readInside(
   const active = await deps.store.get(
     "SELECT plan_id, version FROM planning_plan WHERE status='active'",
   );
+  const ftp = await currentFtp(deps);
   const base = {
     status: "calendar" as const,
     todayDateKey: deps.todayDateKey,
     calendarConnected: deps.calendarConnected,
     weekDelivery,
-    ftp: await currentFtp(deps),
+    ftp,
   };
   const plan =
     typeof active?.plan_id === "string"
@@ -284,6 +286,7 @@ async function readInside(
   if (plan === undefined || typeof active?.version !== "number") {
     return {
       ...base,
+      startFtp: null,
       plan: null,
       replacing: null,
       activities: activities.map((activity) => ({ ...activity, workoutId: null })),
@@ -383,8 +386,10 @@ async function readInside(
     planId: plan.id,
     todayDateKey: deps.todayDateKey,
   });
+  const pendingFtp = await readPendingStartFtp(deps.store, plan.id);
   return {
     ...base,
+    startFtp: pendingFtp === null ? null : startFtpBlock(pendingFtp, ftp?.watts ?? null),
     plan: {
       planId: plan.id,
       version: active.version,

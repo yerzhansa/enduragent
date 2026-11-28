@@ -215,7 +215,7 @@ export async function readAcceptedFtp(
   );
   return rows.map((row) => ({
     watts: WattsSchema.parse(row.watts),
-    basis: z.enum(["planned-test", "drift"]).parse(row.basis),
+    basis: z.enum(["planned-test", "drift", "plan-estimate", "plan-typed"]).parse(row.basis),
     setAtMs: z.number().int().nonnegative().parse(row.set_at_ms),
     icuUpdatedMs: z.number().int().nonnegative().nullable().parse(row.icu_updated_ms),
   }));

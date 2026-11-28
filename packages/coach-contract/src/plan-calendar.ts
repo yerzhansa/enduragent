@@ -23,6 +23,22 @@ export const PlanCalendarApproveScopeSchema = z.discriminatedUnion("kind", [
 ]);
 export type PlanCalendarApproveScope = z.infer<typeof PlanCalendarApproveScopeSchema>;
 
+const StartFtpWattsSchema = z.number().int().min(1).max(9_999);
+export const PlanCalendarStartFtpSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("sets"), watts: StartFtpWattsSchema }).strict(),
+  z
+    .object({
+      kind: z.literal("icu-has"),
+      watts: StartFtpWattsSchema,
+      chosenWatts: StartFtpWattsSchema,
+    })
+    .strict(),
+]);
+export type PlanCalendarStartFtp = z.infer<typeof PlanCalendarStartFtpSchema>;
+
+export const PlanCalendarStartFtpFailureSchema = z.enum(["no-answer", "no-ride", "signed-out"]);
+export type PlanCalendarStartFtpFailure = z.infer<typeof PlanCalendarStartFtpFailureSchema>;
+
 export const PlanCalendarTickSchema = z
   .object({
     planWorkoutId: UlidSchema,
@@ -103,8 +119,10 @@ export const PlanCalendarRpcParamsSchema = z.discriminatedUnion("action", [
       planId: UlidSchema,
       scope: PlanCalendarApproveScopeSchema,
       ticked: z.array(PlanCalendarTickSchema).max(500).optional(),
+      ftp: z.enum(["set", "skip"]).optional(),
     })
     .strict(),
+  z.object({ action: z.literal("read-start-ftp"), planId: UlidSchema }).strict(),
   z.object({ action: z.literal("read-settings") }).strict(),
   z.object({ action: z.literal("send-again") }).strict(),
   z
@@ -508,7 +526,12 @@ export const PlanCalendarRpcResultSchema = z.discriminatedUnion("status", [
     .object({
       status: z.literal("approved"),
       weeks: z.array(z.number().int().min(1).max(52)).max(52),
+      startFtp: PlanCalendarStartFtpSchema.optional(),
     })
+    .strict(),
+  z.object({ status: z.literal("ftp-not-set"), cause: PlanCalendarStartFtpFailureSchema }).strict(),
+  z
+    .object({ status: z.literal("start-ftp"), startFtp: PlanCalendarStartFtpSchema.nullable() })
     .strict(),
   z.object({ status: z.literal("refused"), reason: PlanCalendarRefusalSchema }).strict(),
   z.object({ status: z.literal("sending") }).strict(),
@@ -571,6 +594,7 @@ export const PlanCalendarRpcResultSchema = z.discriminatedUnion("status", [
       replacing: PlanCalendarReplacingSchema.nullable(),
       activities: z.array(PlanCalendarActivitySchema).max(1_000),
       ftp: PlanCalendarCurrentFtpSchema.nullable(),
+      startFtp: PlanCalendarStartFtpSchema.nullable(),
     })
     .strict(),
 ]);

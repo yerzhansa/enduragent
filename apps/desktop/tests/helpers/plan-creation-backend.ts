@@ -598,6 +598,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       calendar: { mirror: this.options.calendar?.mirror ?? NO_CALENDAR },
       coachText: this.verdicts,
       ftp: { icu: this.icuFtp.port, athleteId: () => "i1998" },
+      refreshFtp: () => this.syncFtp(),
       identity: {
         deviceId: async () => "fixture-device",
         newUlid: () => `${++this.sequence}`.padStart(26, "0"),

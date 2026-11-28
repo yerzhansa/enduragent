@@ -45,6 +45,8 @@
         "historyFirstSync": "In intervals.icu when the app first synced",
         "historyFrom": "Where it came from",
         "historyLabel": "FTP history",
+        "historyPlanEstimate": "intervals.icu’s estimate; you chose it when you approved your Plan",
+        "historyPlanTyped": "Typed by you; set in intervals.icu when you approved your Plan",
         "historyWatts": "FTP",
         "historyYou": "Set by you in intervals.icu",
         "indoorSource": "· {{source}}",
@@ -92,6 +94,7 @@
         "sourceCoach": "set in intervals.icu on {{date}} from the coach’s proposal",
         "sourceFromIntervals": "from intervals.icu",
         "sourceInIntervals": "in intervals.icu",
+        "sourcePlan": "set in intervals.icu on {{date}} when you approved your Plan",
         "sourceYou": "set by you in intervals.icu on {{date}}",
         "title": "FTP",
         "unavailable": "Your FTP could not be read. Close this and try again."

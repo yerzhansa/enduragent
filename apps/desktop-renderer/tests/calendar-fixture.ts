@@ -108,5 +108,6 @@ export function calendarRead(
     replacing: null,
     activities: [...activities],
     ftp: null,
+    startFtp: null,
   };
 }
