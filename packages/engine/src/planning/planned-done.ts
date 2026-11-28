@@ -304,15 +304,26 @@ function fitted(slots: readonly PlannedSlot[], laps: readonly RideLap[]): LapRea
   return { ridden, notReached };
 }
 
+function asPlannedFrom(
+  steps: readonly ExpandedStep[],
+  laps: readonly RideLap[],
+  firstStep: number,
+): number {
+  return laps.filter((lap, index) => {
+    const step = steps[firstStep + index];
+    return step !== undefined && asPlanned(step.step.seconds, lapSeconds(lap));
+  }).length;
+}
+
 function missedFirstPress(steps: readonly ExpandedStep[], laps: readonly RideLap[]): boolean {
   const [first, second] = steps;
-  const [firstS, secondS] = laps.map(lapSeconds);
-  if (first === undefined || second === undefined || firstS === undefined) return false;
-  return (
+  const [lap, ...later] = laps;
+  if (first === undefined || second === undefined || lap === undefined) return false;
+  const firstS = lapSeconds(lap);
+  const covers =
     !asPlanned(first.step.seconds, firstS) &&
-    asPlanned(first.step.seconds + second.step.seconds, firstS) &&
-    (secondS === undefined || !asPlanned(second.step.seconds, secondS))
-  );
+    asPlanned(first.step.seconds + second.step.seconds, firstS);
+  return covers && asPlannedFrom(steps, later, 2) > asPlannedFrom(steps, later, 1);
 }
 
 function lapReading(steps: readonly ExpandedStep[], laps: readonly RideLap[]): LapReading | null {
