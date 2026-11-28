@@ -149,6 +149,7 @@ function sheetView(read: PlanCalendarRead, sheet: ApproveSheetState): SheetView 
               total: sheet.removing,
               left,
             },
+            startFtp: sheet.startFtp ?? null,
           };
         }
         return {
@@ -158,6 +159,7 @@ function sheetView(read: PlanCalendarRead, sheet: ApproveSheetState): SheetView 
             kind: replacing.removes.length > 0 ? "removing" : "checking",
             count: sheet.removing,
           },
+          startFtp: sheet.startFtp ?? null,
         };
       }
       if (sheet.kind !== "send-failed")

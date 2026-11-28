@@ -50,6 +50,7 @@ export type ApproveSheetState =
       readonly scope: ApprovalScope;
       readonly weeks: readonly number[];
       readonly removing: number;
+      readonly startFtp?: PlanCalendarStartFtp;
     }
   | { readonly kind: "refused"; readonly scope: ApprovalScope };
 
@@ -155,6 +156,7 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
           scope: current.scope,
           weeks: current.weeks,
           removing: current.removing,
+          ...(current.startFtp === undefined ? {} : { startFtp: current.startFtp }),
         });
         return;
       }
@@ -300,7 +302,8 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
           return;
         }
         case "remove-failed":
-          if (read.replacing === null) poll(state.weeks, state.scope, 0, state.removing);
+          if (read.replacing === null)
+            poll(state.weeks, state.scope, 0, state.removing, state.startFtp);
           return;
       }
     },
@@ -328,7 +331,8 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
       if (state.kind !== "send-failed" && state.kind !== "remove-failed") return;
       const failed = state;
       const removing = failed.kind === "remove-failed" ? failed.removing : undefined;
-      poll(failed.weeks, failed.scope, 0, removing);
+      const startFtp = failed.kind === "remove-failed" ? failed.startFtp : undefined;
+      poll(failed.weeks, failed.scope, 0, removing, startFtp);
       try {
         await deps.sendAgain();
       } catch {

@@ -295,9 +295,11 @@ export function ApproveSheet(props: {
               <Button type="button" className="flex-1" onClick={props.onRetry}>
                 {say("plan.calendar.approve.retry")}
               </Button>
-              <Button type="button" variant="outline" onClick={props.onSendByFeel}>
-                {say("plan.calendar.approve.ftp.byFeel")}
-              </Button>
+              {props.startFtp?.kind === "icu-has" ? null : (
+                <Button type="button" variant="outline" onClick={props.onSendByFeel}>
+                  {say("plan.calendar.approve.ftp.byFeel")}
+                </Button>
+              )}
             </>
           ) : phase.kind === "ftp-failed" ? (
             <Button type="button" className="flex-1" onClick={props.onConnect}>

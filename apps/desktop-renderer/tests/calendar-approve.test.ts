@@ -524,6 +524,30 @@ describe("the FTP chosen in Plan creation, in the Approve sheet", () => {
     expect(test.last()).toMatchObject({ kind: "sending", startFtp: found });
   });
 
+  it("keeps the block through a Replace's failed removal and its Retry", async () => {
+    const test = approveHarness({ status: "approved", weeks: [1, 2], startFtp: sets });
+    const replacing = (cleanup: "held" | "running" | "failed") => ({
+      ...replacingRead(cleanup),
+      startFtp: sets,
+    });
+    test.controller.observe(replacing("held"), "idle");
+    await test.controller.approve();
+    expect(test.last()).toMatchObject({ kind: "sending", removing: 2, startFtp: sets });
+    test.controller.observe(replacing("failed"), "idle");
+    expect(test.last()).toEqual({
+      kind: "remove-failed",
+      scope: first,
+      weeks: [1, 2],
+      removing: 2,
+      startFtp: sets,
+    });
+    await test.controller.retry();
+    expect(test.last()).toMatchObject({ kind: "sending", removing: 2, polls: 0, startFtp: sets });
+    test.controller.observe(replacing("failed"), "idle");
+    test.controller.observe({ ...sentRead("none"), replacing: null }, "idle");
+    expect(test.last()).toMatchObject({ kind: "sending", removing: 2, polls: 0, startFtp: sets });
+  });
+
   it("waits after a failed write, and Retry approves again instead of sending again", async () => {
     const test = approveHarness({ status: "approved", weeks: [1, 2], startFtp: sets });
     test.approve.mockResolvedValueOnce({ status: "ftp-not-set", cause: "no-answer" });

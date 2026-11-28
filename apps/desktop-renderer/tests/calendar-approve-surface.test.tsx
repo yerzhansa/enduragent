@@ -539,6 +539,25 @@ describe("the Approve sheet with the FTP chosen in Plan creation", () => {
     expect(approve.approve).not.toHaveBeenCalled();
   });
 
+  it("offers Retry and Not now but not by feel when the reread failed after intervals.icu's FTP won", () => {
+    show(chosen, {
+      kind: "ftp-failed",
+      scope: first,
+      startFtp: { kind: "icu-has", watts: 281, chosenWatts: 276 },
+      cause: "no-answer",
+    });
+    render(<CalendarView />);
+    const sheet = screen.getByRole("complementary");
+    expect(text(sheet.querySelector("[data-approve-ftp]"))).toContain(
+      "intervals.icu now has an FTP: 281 W.",
+    );
+    expect(
+      within(sheet)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Retry", "Not now"]);
+  });
+
   it("names a missing Ride record as the cause", () => {
     show(chosen, {
       kind: "ftp-failed",
@@ -586,6 +605,77 @@ describe("the Approve sheet with the FTP chosen in Plan creation", () => {
     expect(within(sheet).getByRole("status")).toHaveTextContent(
       "Sending 4 workouts to intervals.icu…",
     );
+  });
+
+  it("keeps the Your FTP line on the page while the old Plan's workouts come off", () => {
+    const replacing = { ...replacingRead("running"), startFtp: chosen.startFtp };
+    const found = { kind: "icu-has", watts: 281, chosenWatts: 276 } as const;
+    show(replacing, { kind: "setting-ftp", scope: first, startFtp: chosen.startFtp });
+    render(<CalendarView />);
+    const line = () => screen.getByRole("complementary").querySelector("[data-approve-ftp-line]");
+    const before = line();
+    expect(text(before)).toBe(
+      "Sets your FTP in intervals.icu to 276 WFrom today. Past rides keep theirs.",
+    );
+    const sending = {
+      kind: "sending",
+      scope: first,
+      weeks: [1, 2],
+      polls: 0,
+      removing: 2,
+      startFtp: found,
+    } as const;
+    act(() => {
+      useEnduragentStore.setState({ calendarApproval: sending });
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("Removing 2 workouts from intervals.icu…");
+    expect(line()).toBe(before);
+    expect(text(line())).toBe(
+      "intervals.icu now has an FTP: 281 W. Your workouts use it, so the app won’t set 276 W.",
+    );
+    act(() => {
+      useEnduragentStore.setState({
+        calendar: {
+          kind: "ready",
+          read: { ...replacingRead("running", []), startFtp: chosen.startFtp },
+          range: { firstRowStart: MONDAY, rowCount: 3 },
+          refresh: "idle",
+        },
+      });
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("Checking they are gone…");
+    expect(line()).toBe(before);
+    act(() => {
+      useEnduragentStore.setState({
+        calendar: {
+          kind: "ready",
+          read: { ...chosen, replacing: null },
+          range: { firstRowStart: MONDAY, rowCount: 3 },
+          refresh: "idle",
+        },
+      });
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("Sending 4 workouts to intervals.icu…");
+    expect(line()).toBe(before);
+  });
+
+  it("keeps the Your FTP block while it names what did not come off", () => {
+    show(
+      { ...replacingRead("failed", [19980108]), startFtp: chosen.startFtp },
+      {
+        kind: "remove-failed",
+        scope: first,
+        weeks: [1, 2],
+        removing: 2,
+        startFtp: chosen.startFtp,
+      },
+    );
+    render(<CalendarView />);
+    const sheet = screen.getByRole("complementary");
+    expect(text(sheet.querySelector("[data-approve-ftp-line]"))).toBe(
+      "Sets your FTP in intervals.icu to 276 WFrom today. Past rides keep theirs.",
+    );
+    expect(within(sheet).getByRole("alert")).toHaveTextContent("1 of 2");
   });
 });
 
