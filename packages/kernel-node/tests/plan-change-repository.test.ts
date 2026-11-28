@@ -751,6 +751,55 @@ describe("Plan Change repository", () => {
     ).toEqual({ snapshot_json: canonicalJson(next) });
   });
 
+  it.each([
+    { pinned: false, outcome: "applied" },
+    { pinned: true, outcome: "rejected" },
+  ] as const)(
+    "removes an undated Workout from the revision alone: pinned=$pinned is $outcome",
+    async ({ pinned, outcome }) => {
+      await activate(false, pinned);
+      const pool = pinned ? { ...poolWorkout, pinned: true } : poolWorkout;
+      const next = {
+        ...draft,
+        weeks: [{ ...draft.weeks[0], workouts: [keptWorkout, removedWorkout] }],
+      };
+      await repository.preview({
+        ...previewInput(),
+        build: () => ({
+          afterSnapshotJson: JSON.stringify(next),
+          envelope: {
+            ...envelope,
+            diff: [{ workoutId: poolWorkout.id, before: pool, after: null }],
+          },
+        }),
+      });
+      const rows = await store.all("SELECT * FROM plan_workout ORDER BY id");
+      for (const operation of ["INSERT", "UPDATE", "DELETE"]) {
+        await store.exec(`CREATE TRIGGER reject_workout_${operation.toLowerCase()}
+          BEFORE ${operation} ON plan_workout
+          BEGIN SELECT RAISE(ABORT, 'Unexpected Workout row write'); END`);
+      }
+      const before = await dumpStore(store);
+      const materialize = vi.fn(() => ({ insert: [], update: [], delete: [] }));
+      const result = await repository.apply({ ...applyInput(), materialize });
+      expect(await store.all("SELECT * FROM plan_workout ORDER BY id")).toEqual(rows);
+      if (outcome === "rejected") {
+        expect(result).toEqual({ status: "rejected", reason: "stale-version" });
+        expect(materialize).not.toHaveBeenCalled();
+        expect(await dumpStore(store)).toBe(before);
+        return;
+      }
+      expect(result).toMatchObject({ status: "applied", revisionNumber: 2, version: 2 });
+      expect(materialize).toHaveBeenCalledWith(expect.any(String), expect.any(Array), new Set());
+      expect(
+        await store.get("SELECT snapshot_json FROM plan_revision WHERE revision_number=2"),
+      ).toEqual({ snapshot_json: canonicalJson(next) });
+      await expect(repository.listChanges(planId)).resolves.toMatchObject([
+        { status: "applied", diff: [{ workoutId: poolWorkout.id, before: pool, after: null }] },
+      ]);
+    },
+  );
+
   it.each(["undated-to-dated", "dated-to-undated"])(
     "refuses %s Workout changes without writes",
     async (direction) => {

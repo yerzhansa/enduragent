@@ -830,6 +830,69 @@ describe("Plan creation's FTP question", () => {
     ).toMatchObject({ after: null, reason: "weekly-hours" });
   });
 
+  it("applies the swap that drops a 3-hour flexible week's pool ride, and Undo brings the ride back", async () => {
+    const test = await harness(estimate);
+    await test.answerAll([
+      ...fitnessAnswers.map((value): PlanCreationAnswerInput =>
+        value.kind === "schedule-mode"
+          ? { kind: "schedule-mode", mode: "flexible" }
+          : value.kind === "availability"
+            ? {
+                kind: "availability",
+                mode: "flexible",
+                weeklyHoursLimit: 3,
+                longestWorkoutHours: 1,
+              }
+            : value,
+      ),
+      noRestriction,
+      ftp({ kind: "test-first" }),
+    ]);
+    const { card } = await test.preview();
+    await test.host["plan_creation.activate"]({
+      commandId: "activate",
+      creationId: card.creationId,
+      expectedVersion: card.version,
+      incumbent: null,
+    });
+    const latest = async () => {
+      const row = await test.store.get(
+        "SELECT snapshot_json FROM plan_revision ORDER BY revision_number DESC LIMIT 1",
+      );
+      return PlanCreationDraftSchema.parse(
+        JSON.parse(z.string().parse(row?.snapshot_json)),
+      ).weeks.flatMap((week) => week.workouts);
+    };
+    const pool = (await latest()).find((workout) => workout.id === "w2-template-1");
+    expect(pool).toMatchObject({ name: "Controlled effort", date: null });
+    const raced = await test.change(
+      {
+        kind: "supporting-event",
+        operation: "add",
+        name: "Club race",
+        date: "1998-01-10",
+        role: "Important",
+      },
+      1,
+    );
+    expect(raced.preview.diff.find((row) => row.workoutId === "w2-template-1")).toEqual({
+      workoutId: "w2-template-1",
+      before: pool,
+      after: null,
+    });
+    expect(raced.applied).toMatchObject({ status: "applied" });
+    expect(raced.rows.find((row) => row.name === "FTP test")).toMatchObject({
+      dateKey: 19980112,
+    });
+    expect((await latest()).map((workout) => workout.id)).not.toContain("w2-template-1");
+    const undone = await test.change({ kind: "inverse", changeId: raced.preview.changeId }, 2);
+    expect(undone.applied).toMatchObject({ status: "applied" });
+    expect(await latest()).toContainEqual(pool);
+    expect(undone.rows.find((row) => row.name === "FTP test")).toMatchObject({
+      dateKey: 19980105,
+    });
+  });
+
   it("lifts an undone Change's limit when a later Change moves the test", async () => {
     const test = await activated(estimate);
     const first = await test.change({ kind: "weekday-unavailable", day: 3 }, 1);

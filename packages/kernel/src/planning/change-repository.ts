@@ -382,9 +382,8 @@ export function createPlanChangeRepository(
       if (
         (workout.pinned && !mutablePinnedWorkoutIds.has(workout.id)) ||
         (workout.date === null
-          ? afterDate === undefined ||
-            (afterDate !== null &&
-              (workout.id !== chosenWorkoutId || dateKeyFromText(afterDate) !== todayDateKey))
+          ? typeof afterDate === "string" &&
+            (workout.id !== chosenWorkoutId || dateKeyFromText(afterDate) !== todayDateKey)
           : (afterDate === null &&
               (workout.id !== undoneChoiceWorkoutId ||
                 dateKeyFromText(workout.date) !== todayDateKey)) ||
@@ -392,7 +391,7 @@ export function createPlanChangeRepository(
         (row !== undefined && completedWorkoutIds.has(row.id))
       )
         return false;
-      if (workout.date === null && afterDate === null) diffIds.delete(workout.id);
+      if (workout.date === null && typeof afterDate !== "string") diffIds.delete(workout.id);
     }
     for (const workout of baseWorkouts) {
       if (!diffIds.has(workout.id)) continue;
