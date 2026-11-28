@@ -117,6 +117,53 @@ async function harness() {
      VALUES (?,'active',1,1,1,1,'test-device',1,0)`,
     [PLAN_ID],
   );
+  const intervalsRecord = async (
+    externalId: string,
+    index: number,
+    averageWatts: number | null = 171,
+  ) => {
+    const artifact = `${"f".repeat(63)}${index}`;
+    await store.run(
+      "INSERT INTO source_artifact(artifact_key,source,lane,external_id,artifact_kind,archive_address,archive_rel_path,archive_epoch_s) VALUES(?,?,?,?,?,?,?,?)",
+      [
+        artifact,
+        "intervals-icu",
+        "activities",
+        externalId,
+        "snapshot",
+        "d".repeat(64),
+        `1998/${artifact}.json.gz`,
+        START_S,
+      ],
+    );
+    await store.run(
+      "INSERT INTO source_record(id,workout_key,session_key,source,external_id,raw_sha256,quality_rank,payload_json,artifact_key) VALUES(?,?,?,?,?,?,?,?,?)",
+      [
+        `${"e".repeat(63)}${index}`,
+        RIDE,
+        RIDE,
+        "intervals-icu",
+        externalId,
+        "c".repeat(64),
+        1,
+        canonicalJson({
+          activity: {
+            id: externalId,
+            name: "Controlled effort",
+            icu_training_load: 48,
+            ...(averageWatts === null ? {} : { average_watts: averageWatts }),
+            average_heartrate: 140,
+            start_date_local: "1998-01-14T07:40:00",
+            type: "Ride",
+          },
+          concerns: {},
+          dedup: {},
+          schema_version: 1,
+        }),
+        artifact,
+      ],
+    );
+  };
   const ride = async (
     parts: readonly Part[],
     summary: Record<string, unknown> = {},
@@ -133,47 +180,7 @@ async function harness() {
        VALUES (?, ?, 0, 'cycling', 'road', ?, 3600, ?, ?, 24100, 0, ?)`,
       [RIDE, RIDE, START_S, TODAY, seconds, JSON.stringify(summary)],
     );
-    const artifact = `${RIDE.slice(0, 63)}f`;
-    await store.run(
-      "INSERT INTO source_artifact(artifact_key,source,lane,external_id,artifact_kind,archive_address,archive_rel_path,archive_epoch_s) VALUES(?,?,?,?,?,?,?,?)",
-      [
-        artifact,
-        "intervals-icu",
-        "activities",
-        PROVIDER_ID,
-        "snapshot",
-        "d".repeat(64),
-        `1998/${artifact}.json.gz`,
-        START_S,
-      ],
-    );
-    await store.run(
-      "INSERT INTO source_record(id,workout_key,session_key,source,external_id,raw_sha256,quality_rank,payload_json,artifact_key) VALUES(?,?,?,?,?,?,?,?,?)",
-      [
-        `${RIDE.slice(0, 63)}e`,
-        RIDE,
-        RIDE,
-        "intervals-icu",
-        PROVIDER_ID,
-        "c".repeat(64),
-        1,
-        canonicalJson({
-          activity: {
-            id: PROVIDER_ID,
-            name: "Controlled effort",
-            icu_training_load: 48,
-            ...(averageWatts === null ? {} : { average_watts: averageWatts }),
-            average_heartrate: 140,
-            start_date_local: "1998-01-14T07:40:00",
-            type: "Ride",
-          },
-          concerns: {},
-          dedup: {},
-          schema_version: 1,
-        }),
-        artifact,
-      ],
-    );
+    await intervalsRecord(PROVIDER_ID, 0, averageWatts);
   };
   const laps = async (seconds: readonly number[]) => {
     let at = START_S;
@@ -245,7 +252,18 @@ async function harness() {
     if (read.kind !== "steps") throw new Error("Expected steps");
     return read;
   };
-  return { store, ride, laps, fileStreams, intervalsStreams, match, detail, stepsOf, changed };
+  return {
+    store,
+    ride,
+    intervalsRecord,
+    laps,
+    fileStreams,
+    intervalsStreams,
+    match,
+    detail,
+    stepsOf,
+    changed,
+  };
 }
 
 describe("plan.calendar ride-plan-detail", () => {
@@ -420,6 +438,32 @@ describe("plan.calendar ride-plan-detail", () => {
     const points = read.alignedBy.chart.segments.flatMap((segment) => segment.points);
     expect(points.length).toBeLessThanOrEqual(300);
     expect(read.alignedBy.chart.segments[3]?.points[0]).toEqual([0, 230]);
+  });
+
+  it("reads intervals.icu's streams from the confirmed match's own record", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.intervalsRecord("i1998", 1);
+    await test.intervalsStreams(AS_PLANNED);
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+
+    const read = await test.stepsOf();
+
+    if (read.alignedBy.chart.kind !== "power") throw new Error("Expected a chart");
+    expect(read.alignedBy.chart.segments[1]?.points[0]).toEqual([0, 228]);
+  });
+
+  it("reports no laps when a lap in the file has no start time", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.laps(AS_PLANNED.map((part) => part.seconds));
+    await test.store.run("UPDATE lap SET start_utc=NULL WHERE lap_seq=3");
+    await test.fileStreams(AS_PLANNED);
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+
+    const read = await test.stepsOf();
+
+    expect(read.alignedBy).toMatchObject({ kind: "time", reason: "no-laps" });
   });
 
   it("returns only the whole ride when there is no stream and no lap", async () => {

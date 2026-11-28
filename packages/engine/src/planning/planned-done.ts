@@ -25,10 +25,6 @@ export interface RideLap {
   readonly timerS: number;
 }
 
-export type RideLaps =
-  | { readonly kind: "placed"; readonly laps: readonly RideLap[] }
-  | { readonly kind: "unplaced" };
-
 export interface RideSample {
   readonly offsetS: number;
   readonly power: number | null;
@@ -45,7 +41,7 @@ export interface RidePlanInput {
     readonly load: number | null;
     readonly averagePowerW: number | null;
   };
-  readonly laps: RideLaps;
+  readonly laps: readonly RideLap[];
   readonly samples: readonly RideSample[] | null;
   readonly heartRateZoneSeconds: readonly number[] | null;
 }
@@ -450,12 +446,11 @@ function alignmentOf(
   steps: readonly ExpandedStep[],
   input: RidePlanInput,
 ): PlanCalendarRideAlignment {
-  const laps = input.laps.kind === "placed" ? input.laps.laps : [];
-  const reading = laps.length === 0 ? null : lapReading(steps, laps);
+  const reading = input.laps.length === 0 ? null : lapReading(steps, input.laps);
   if (reading === null) {
     return {
       kind: "time",
-      reason: input.laps.kind === "placed" && laps.length === 0 ? "no-laps" : "laps-dont-match",
+      reason: input.laps.length === 0 ? "no-laps" : "laps-dont-match",
       chart: chartOf(input.ftpWatts, input.samples, (samples) => timeWindows(steps, samples)),
     };
   }

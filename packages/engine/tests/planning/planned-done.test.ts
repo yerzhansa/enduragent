@@ -180,8 +180,7 @@ function microIntervals(blocks: readonly number[]): PlanWorkoutContent {
 
 function alignmentOf(parts: readonly Ridden[]) {
   const ride = ridden(parts);
-  return steps(detail({ laps: { kind: "placed", laps: ride.laps }, samples: ride.samples }))
-    .alignedBy;
+  return steps(detail({ laps: ride.laps, samples: ride.samples })).alignedBy;
 }
 
 function spans(alignment: ReturnType<typeof byLaps>) {
@@ -191,7 +190,7 @@ function spans(alignment: ReturnType<typeof byLaps>) {
 describe("planned against done for one ride", () => {
   it("reproduces the board's rows when the last rest folds into the cool-down", () => {
     const result = detail({
-      laps: { kind: "placed", laps: BOARD_RIDE.laps },
+      laps: BOARD_RIDE.laps,
       samples: BOARD_RIDE.samples,
     });
     const laps = byLaps(result);
@@ -281,9 +280,7 @@ describe("planned against done for one ride", () => {
       { seconds: 480, watts: 284 },
       { seconds: 960, watts: 140 },
     ]);
-    const laps = byLaps(
-      detail({ laps: { kind: "placed", laps: ride.laps }, samples: ride.samples }),
-    );
+    const laps = byLaps(detail({ laps: ride.laps, samples: ride.samples }));
 
     expect(laps.slots.map((slot) => (slot.done.kind === "done" ? slot.done.power : null))).toEqual([
       { kind: "not-judged" },
@@ -330,7 +327,7 @@ describe("planned against done for one ride", () => {
         detail({
           content,
           plannedS: 1_800,
-          laps: { kind: "placed", laps: ride.laps },
+          laps: ride.laps,
           samples: ride.samples,
         }),
       );
@@ -356,9 +353,7 @@ describe("planned against done for one ride", () => {
       { seconds: 240, watts: 148 },
       { seconds: 720, watts: 140 },
     ]);
-    const laps = byLaps(
-      detail({ laps: { kind: "placed", laps: ride.laps }, samples: ride.samples }),
-    );
+    const laps = byLaps(detail({ laps: ride.laps, samples: ride.samples }));
 
     expect(laps.rows.filter((row) => row.kind === "repeat" && row.role === "rest")).toEqual([
       {
@@ -515,7 +510,7 @@ describe("planned against done for one ride", () => {
               content,
               plannedS,
               ride: { seconds: rideS, load: 50, averagePowerW: 200 },
-              laps: { kind: "placed", laps: autoLaps(rideS, lapS) },
+              laps: autoLaps(rideS, lapS),
               samples: null,
             }),
           );
@@ -540,9 +535,7 @@ describe("planned against done for one ride", () => {
       { seconds: 480, watts: 270 },
       { seconds: 960, watts: 140 },
     ]);
-    const laps = byLaps(
-      detail({ laps: { kind: "placed", laps: ride.laps }, samples: ride.samples }),
-    );
+    const laps = byLaps(detail({ laps: ride.laps, samples: ride.samples }));
     if (laps.chart.kind !== "power") throw new Error("Expected a chart");
     const rep = laps.chart.segments[1];
 
@@ -561,9 +554,7 @@ describe("planned against done for one ride", () => {
       readonly seconds: number;
     }) => {
       const ride = pausedRide(BOARD_PARTS, pause);
-      const alignment = byLaps(
-        detail({ laps: { kind: "placed", laps: ride.laps }, samples: ride.samples }),
-      );
+      const alignment = byLaps(detail({ laps: ride.laps, samples: ride.samples }));
       if (alignment.chart.kind !== "power") throw new Error("Expected a chart");
       return {
         done: alignment.slots[7]?.done,
@@ -600,7 +591,7 @@ describe("planned against done for one ride", () => {
           content,
           plannedS,
           ride: { seconds: plannedS, load: 150, averagePowerW: 230 },
-          laps: { kind: "placed", laps: ride.laps },
+          laps: ride.laps,
           samples: ride.samples,
         }),
       );
@@ -624,7 +615,7 @@ describe("planned against done for one ride", () => {
 
   it("keeps the series to 300 points with each segment starting on its step's boundary", () => {
     const result = detail({
-      laps: { kind: "placed", laps: BOARD_RIDE.laps },
+      laps: BOARD_RIDE.laps,
       samples: BOARD_RIDE.samples,
     });
     const chart = byLaps(result).chart;
@@ -650,7 +641,7 @@ describe("planned against done for one ride", () => {
 
   it("lines the series up by time from the start when the laps don't match", () => {
     const result = detail({
-      laps: { kind: "placed", laps: [{ startS: 0, elapsedS: 4_440, timerS: 4_440 }] },
+      laps: [{ startS: 0, elapsedS: 4_440, timerS: 4_440 }],
       samples: BOARD_RIDE.samples,
     });
     const alignment = steps(result).alignedBy;
@@ -672,7 +663,7 @@ describe("planned against done for one ride", () => {
   it("judges length only and draws no chart when the ride's FTP is unknown", () => {
     const result = detail({
       ftpWatts: null,
-      laps: { kind: "placed", laps: BOARD_RIDE.laps },
+      laps: BOARD_RIDE.laps,
       samples: BOARD_RIDE.samples,
     });
     const laps = byLaps(result);
@@ -690,7 +681,7 @@ describe("planned against done for one ride", () => {
     const ride = ridden(BOARD_RIDE.laps.map((lap) => ({ seconds: lap.elapsedS, watts: null })));
     const result = detail({
       ride: { seconds: 4_440, load: 80, averagePowerW: null },
-      laps: { kind: "placed", laps: ride.laps },
+      laps: ride.laps,
       samples: ride.samples,
       heartRateZoneSeconds: [600, 1_200, 1_800, 840, 0, 0, 0],
     });
@@ -700,7 +691,7 @@ describe("planned against done for one ride", () => {
     expect(
       steps(
         detail({
-          laps: { kind: "placed", laps: BOARD_RIDE.laps },
+          laps: BOARD_RIDE.laps,
           samples: BOARD_RIDE.samples,
           heartRateZoneSeconds: [600, 1_200, 1_800, 840, 0],
         }),
@@ -713,7 +704,7 @@ describe("planned against done for one ride", () => {
     const result = detail({
       ftpWatts: null,
       ride: { seconds: 4_440, load: 80, averagePowerW: null },
-      laps: { kind: "placed", laps: ride.laps },
+      laps: ride.laps,
       samples: ride.samples,
       heartRateZoneSeconds: [600, 1_200, 1_800, 840, 0],
     });
@@ -723,9 +714,7 @@ describe("planned against done for one ride", () => {
   });
 
   it("returns the planned length only for a workout with no content", () => {
-    expect(
-      detail({ content: undefined, plannedS: 3_600, laps: { kind: "unplaced" }, samples: null }),
-    ).toEqual({
+    expect(detail({ content: undefined, plannedS: 3_600, laps: [], samples: null })).toEqual({
       kind: "no-steps",
       planWorkoutId: WORKOUT,
       whole: {

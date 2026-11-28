@@ -167,18 +167,31 @@ function freeFor(context: ActivePlan, planWorkoutId: string, activityId: string)
   return owner === undefined || owner === activityId;
 }
 
+export interface ConfirmedMatch {
+  readonly record: PlanWorkoutMatchRecord;
+  readonly workout: PlanWorkoutRecord;
+}
+
+function confirmedIn(context: ActivePlan, activityId: string): ConfirmedMatch | undefined {
+  const record = context.records.find(
+    (entry) =>
+      entry.activityId === activityId &&
+      entry.decision === "confirmed" &&
+      context.workouts.has(entry.planWorkoutId),
+  );
+  const workout = record === undefined ? undefined : context.workouts.get(record.planWorkoutId);
+  return record === undefined || workout === undefined ? undefined : { record, workout };
+}
+
 function rideMatch(
   activityId: string,
   context: ActivePlan,
   todayDateKey: number,
 ): PlanCalendarRideMatch {
   const mine = context.records.filter((record) => record.activityId === activityId);
-  const confirmed = mine.find(
-    (record) => record.decision === "confirmed" && context.workouts.has(record.planWorkoutId),
-  );
-  const confirmedWorkout =
-    confirmed === undefined ? undefined : context.workouts.get(confirmed.planWorkoutId);
-  if (confirmed !== undefined && confirmedWorkout !== undefined) {
+  const found = confirmedIn(context, activityId);
+  if (found !== undefined) {
+    const { record: confirmed, workout: confirmedWorkout } = found;
     const outcome = workoutOutcome({
       workout: {
         dateKey: confirmed.activityDateKey,
@@ -332,7 +345,7 @@ async function ridesInside(
 export interface RideInPlan {
   readonly ride: PlanCalendarRide;
   readonly planned: boolean;
-  readonly confirmedWorkout: PlanWorkoutRecord | null;
+  readonly confirmed: ConfirmedMatch | null;
   readonly week: {
     readonly index: number;
     readonly workouts: readonly PlanCalendarRideWorkout[];
@@ -364,14 +377,10 @@ export async function readRideInPlan(
       : trainingWeeks(context.plan).find(
           (entry) => ride.dateKey >= entry.startDateKey && ride.dateKey <= entry.endDateKey,
         );
-  const match = ride.match;
   return {
     ride,
     planned: context !== null,
-    confirmedWorkout:
-      context === null || match.kind !== "confirmed"
-        ? null
-        : (context.workouts.get(match.planWorkoutId) ?? null),
+    confirmed: (context === null ? undefined : confirmedIn(context, activityId)) ?? null,
     week:
       context === null || week === undefined
         ? null

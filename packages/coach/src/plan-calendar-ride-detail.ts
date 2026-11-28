@@ -1,10 +1,5 @@
 import type { PlanCalendarRidePlanDetailRead } from "@enduragent/coach-contract";
-import {
-  ridePlanDetail,
-  type RideLap,
-  type RideLaps,
-  type RideSample,
-} from "@enduragent/engine/calendar";
+import { ridePlanDetail, type RideLap, type RideSample } from "@enduragent/engine/calendar";
 import {
   CanonicalActivityReadError,
   createCanonicalActivityReader,
@@ -47,21 +42,21 @@ function samplesFrom(
   return samples.sort((left, right) => left.offsetS - right.offsetS);
 }
 
-async function lapsOf(store: SqlStore, activityId: string, rideStartS: number): Promise<RideLaps> {
+async function lapsOf(store: SqlStore, activityId: string, rideStartS: number): Promise<RideLap[]> {
   const activity = await readable(() =>
     createCanonicalActivityReader(store).getActivity({ id: activityId }),
   );
-  if (activity === undefined) return { kind: "unplaced" };
+  if (activity === undefined) return [];
   const laps: RideLap[] = [];
   for (const lap of activity.laps) {
-    if (lap.startEpochSeconds === null || lap.elapsedSeconds === null) return { kind: "unplaced" };
+    if (lap.startEpochSeconds === null || lap.elapsedSeconds === null) return [];
     laps.push({
       startS: Math.max(0, Math.round(lap.startEpochSeconds - rideStartS)),
       elapsedS: Math.round(lap.elapsedSeconds),
       timerS: Math.round(lap.timerSeconds ?? lap.elapsedSeconds),
     });
   }
-  return { kind: "placed", laps };
+  return laps;
 }
 
 async function fileSamples(
@@ -86,14 +81,14 @@ async function fileSamples(
   );
 }
 
-async function intervalsSamples(store: SqlStore, activityId: string): Promise<RideSample[] | null> {
-  const row = await store.get(
-    `SELECT external_id FROM source_record WHERE session_key=? AND source='intervals-icu'
-ORDER BY external_id LIMIT 1`,
-    [activityId],
+async function intervalsSamples(
+  store: SqlStore,
+  providerActivityId: string | null,
+): Promise<RideSample[] | null> {
+  if (providerActivityId === null) return null;
+  const streams = (await readIcuStreams(store, new Set([providerActivityId]))).get(
+    providerActivityId,
   );
-  if (typeof row?.external_id !== "string") return null;
-  const streams = (await readIcuStreams(store, new Set([row.external_id]))).get(row.external_id);
   return streams === undefined
     ? null
     : samplesFrom(streams.time, streams.watts ?? [], streams.heartrate ?? []);
@@ -119,8 +114,8 @@ export function readRidePlanDetail(
 ): Promise<PlanCalendarRidePlanDetailRead> {
   return deps.store.transaction(async () => {
     const read = await readRideInPlan(deps.store, deps.todayDateKey(), activityId, deps.rideFtp);
-    const workout = read?.confirmedWorkout ?? null;
-    if (read === undefined || workout === null) {
+    const confirmed = read?.confirmed ?? null;
+    if (read === undefined || confirmed === null) {
       return { status: "ride-plan-detail", activityId, detail: { kind: "not-confirmed" } };
     }
     const ride = read.ride;
@@ -129,15 +124,15 @@ export function readRidePlanDetail(
       status: "ride-plan-detail",
       activityId,
       detail: ridePlanDetail({
-        planWorkoutId: workout.id,
-        plannedS: workout.durationS,
-        content: contentOf(workout.structureJson).content,
+        planWorkoutId: confirmed.workout.id,
+        plannedS: confirmed.workout.durationS,
+        content: contentOf(confirmed.workout.structureJson).content,
         ftpWatts: ride.ftp.kind === "known" ? ride.ftp.watts : null,
         ride: { seconds: ride.durationS, load: ride.load, averagePowerW: ride.averagePowerW },
         laps: await lapsOf(deps.store, activityId, rideStartS),
         samples:
           (await fileSamples(deps.store, activityId, rideStartS)) ??
-          (await intervalsSamples(deps.store, activityId)),
+          (await intervalsSamples(deps.store, confirmed.record.providerActivityId)),
         heartRateZoneSeconds: await heartRateZoneSeconds(deps.store, activityId),
       }),
     };
