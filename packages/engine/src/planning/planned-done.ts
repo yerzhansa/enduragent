@@ -1,0 +1,446 @@
+import {
+  PLAN_CALENDAR_SERIES_POINTS,
+  planWorkoutContentSeconds,
+  slotAsPlanned,
+  type PlanCalendarLapSlot,
+  type PlanCalendarLengthDifference,
+  type PlanCalendarPlannedDoneRow,
+  type PlanCalendarPlannedStep,
+  type PlanCalendarPlannedWatts,
+  type PlanCalendarPowerDifference,
+  type PlanCalendarRideAlignment,
+  type PlanCalendarRideChart,
+  type PlanCalendarRideHeartRate,
+  type PlanCalendarRidePlanDetail,
+  type PlanCalendarWholeRide,
+  type PlanWorkoutContent,
+  type PlanWorkoutStep,
+  type PlanWorkoutTarget,
+} from "@enduragent/coach-contract";
+import { SAMPLE_SECONDS } from "./ftp-history.js";
+
+export interface RideLap {
+  readonly startS: number;
+  readonly elapsedS: number;
+  readonly timerS: number;
+}
+
+export type RideLaps =
+  | { readonly kind: "placed"; readonly laps: readonly RideLap[] }
+  | { readonly kind: "unplaced" };
+
+export interface RideSample {
+  readonly offsetS: number;
+  readonly power: number | null;
+  readonly heartRate: number | null;
+}
+
+export interface RidePlanInput {
+  readonly planWorkoutId: string;
+  readonly plannedS: number | null;
+  readonly content: PlanWorkoutContent | undefined;
+  readonly ftpWatts: number | null;
+  readonly ride: {
+    readonly seconds: number | null;
+    readonly load: number | null;
+    readonly averagePowerW: number | null;
+  };
+  readonly laps: RideLaps;
+  readonly samples: readonly RideSample[] | null;
+  readonly heartRateZoneSeconds: readonly number[] | null;
+}
+
+export type RidePlanDetail = Exclude<PlanCalendarRidePlanDetail, { kind: "not-confirmed" }>;
+
+interface ExpandedStep {
+  readonly step: PlanCalendarPlannedStep;
+  readonly repeat: {
+    readonly block: number;
+    readonly rep: number;
+    readonly role: "work" | "rest";
+  } | null;
+}
+
+interface LapWindow {
+  readonly firstStep: number;
+  readonly lastStep: number;
+  readonly plannedS: number;
+  readonly label: ExpandedStep;
+  readonly lap: RideLap;
+}
+
+interface ChartWindow {
+  readonly firstStep: number;
+  readonly lastStep: number;
+  readonly startS: number;
+  readonly seconds: number;
+}
+
+interface Rep {
+  readonly rep: number;
+  readonly slot: number;
+  readonly done: PlanCalendarLapSlot["done"];
+}
+
+const LENGTH_TOLERANCE_S = 30;
+const LENGTH_TOLERANCE_SHARE = 0.05;
+const STEADY_TOLERANCE = 0.05;
+const BAND_TOLERANCE = 0.02;
+const MAX_WATTS = 20_000;
+const MAX_BPM = 500;
+const WORK_PARTS: ReadonlySet<PlanWorkoutStep["part"]> = new Set(["main", "interval"]);
+const HEART_RATE_ZONES: Readonly<Record<PlanWorkoutContent["zone"], readonly [number, number]>> = {
+  recovery: [1, 1],
+  endurance: [2, 2],
+  "sweet-spot": [3, 4],
+};
+
+function wattsAt(ftpWatts: number, percent: number): number {
+  return Math.round((ftpWatts * percent) / 100);
+}
+
+function plannedWatts(target: PlanWorkoutTarget, ftpWatts: number): PlanCalendarPlannedWatts {
+  switch (target.kind) {
+    case "steady":
+      return { kind: "steady", watts: wattsAt(ftpWatts, target.percent) };
+    case "range":
+      return {
+        kind: "range",
+        low: wattsAt(ftpWatts, target.low),
+        high: wattsAt(ftpWatts, target.high),
+      };
+    case "ramp":
+      return {
+        kind: "ramp",
+        from: wattsAt(ftpWatts, target.from),
+        to: wattsAt(ftpWatts, target.to),
+      };
+  }
+}
+
+function edges(watts: PlanCalendarPlannedWatts): readonly [number, number, number] {
+  switch (watts.kind) {
+    case "steady":
+      return [watts.watts, watts.watts, STEADY_TOLERANCE];
+    case "range":
+      return [watts.low, watts.high, BAND_TOLERANCE];
+    case "ramp":
+      return [Math.min(watts.from, watts.to), Math.max(watts.from, watts.to), BAND_TOLERANCE];
+  }
+}
+
+function expandedSteps(content: PlanWorkoutContent, ftpWatts: number | null): ExpandedStep[] {
+  const expanded: ExpandedStep[] = [];
+  let startS = 0;
+  const push = (step: PlanWorkoutStep, repeat: ExpandedStep["repeat"]): void => {
+    const watts = ftpWatts === null ? null : plannedWatts(step.target, ftpWatts);
+    expanded.push({ step: { ...step, startS, watts }, repeat });
+    startS += step.seconds;
+  };
+  for (const [block, entry] of content.blocks.entries()) {
+    if (entry.kind === "step") {
+      push(entry.step, null);
+      continue;
+    }
+    for (let rep = 1; rep <= entry.times; rep += 1) {
+      push(entry.steps[0], { block, rep, role: "work" });
+      push(entry.steps[1], { block, rep, role: "rest" });
+    }
+  }
+  return expanded;
+}
+
+function lengthDifference(plannedS: number, doneS: number): PlanCalendarLengthDifference {
+  const gap = doneS - plannedS;
+  const tolerance = Math.max(LENGTH_TOLERANCE_S, plannedS * LENGTH_TOLERANCE_SHARE);
+  if (Math.abs(gap) <= tolerance) return { kind: "as-planned" };
+  return { kind: gap < 0 ? "short" : "long", seconds: Math.abs(gap) };
+}
+
+function powerDifference(
+  step: PlanCalendarPlannedStep,
+  averagePowerW: number | null,
+): PlanCalendarPowerDifference {
+  if (!WORK_PARTS.has(step.part) || step.watts === null || averagePowerW === null) {
+    return { kind: "not-judged" };
+  }
+  const [low, high, tolerance] = edges(step.watts);
+  if (averagePowerW < low * (1 - tolerance)) return { kind: "below", watts: low - averagePowerW };
+  if (averagePowerW > high * (1 + tolerance)) return { kind: "above", watts: averagePowerW - high };
+  return { kind: "in-band" };
+}
+
+function firstAtOrAfter(samples: readonly RideSample[], offsetS: number): number {
+  let low = 0;
+  let high = samples.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    const sample = samples[middle];
+    if (sample !== undefined && sample.offsetS < offsetS) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+function samplesIn(samples: readonly RideSample[], fromS: number, toS: number): RideSample[] {
+  return samples.slice(firstAtOrAfter(samples, fromS), firstAtOrAfter(samples, toS));
+}
+
+function rounded(value: number | null, max: number): number | null {
+  return value === null ? null : Math.min(max, Math.max(0, Math.round(value)));
+}
+
+function mean(values: readonly (number | null)[]): number | null {
+  const known = values.filter((value): value is number => value !== null && Number.isFinite(value));
+  return known.length === 0 ? null : known.reduce((sum, value) => sum + value, 0) / known.length;
+}
+
+function lapWindows(steps: readonly ExpandedStep[], laps: readonly RideLap[]): LapWindow[] | null {
+  const last = steps.at(-1);
+  const folded =
+    laps.length === steps.length - 1 &&
+    last?.step.part === "cool-down" &&
+    steps.at(-2)?.repeat?.role === "rest";
+  if (laps.length < steps.length && !folded) return null;
+  const windows: LapWindow[] = [];
+  for (const [index, lap] of laps.entries()) {
+    const label = steps[index];
+    if (label === undefined) break;
+    windows.push({ firstStep: index, lastStep: index, plannedS: label.step.seconds, label, lap });
+  }
+  const rest = folded ? windows.pop() : undefined;
+  if (rest === undefined || last === undefined) return windows;
+  windows.push({
+    firstStep: rest.firstStep,
+    lastStep: rest.lastStep + 1,
+    plannedS: rest.plannedS + last.step.seconds,
+    label: last,
+    lap: rest.lap,
+  });
+  return windows;
+}
+
+interface Placed {
+  readonly window: LapWindow;
+  readonly done: PlanCalendarLapSlot["done"];
+}
+
+function placedOf(window: LapWindow, samples: readonly RideSample[] | null): Placed {
+  const seconds = Math.round(window.lap.timerS);
+  if (seconds <= 0) return { window, done: { kind: "not-done" } };
+  const inLap =
+    samples === null
+      ? []
+      : samplesIn(samples, window.lap.startS, window.lap.startS + window.lap.elapsedS);
+  const averagePowerW = rounded(mean(inLap.map((sample) => sample.power)), MAX_WATTS);
+  return {
+    window,
+    done: {
+      kind: "done",
+      seconds,
+      averagePowerW,
+      averageHeartRateBpm: rounded(mean(inLap.map((sample) => sample.heartRate)), MAX_BPM),
+      length: lengthDifference(window.plannedS, seconds),
+      power: powerDifference(window.label.step, averagePowerW),
+    },
+  };
+}
+
+function weightedPower(reps: readonly Rep[]): number | null {
+  let seconds = 0;
+  let work = 0;
+  for (const { done } of reps) {
+    if (done.kind !== "done" || done.averagePowerW === null) continue;
+    seconds += done.seconds;
+    work += done.seconds * done.averagePowerW;
+  }
+  return seconds === 0 ? null : Math.round(work / seconds);
+}
+
+function repeatRow(role: "work" | "rest", reps: readonly Rep[]): PlanCalendarPlannedDoneRow {
+  return {
+    kind: "repeat",
+    role,
+    reps: reps.map(({ rep, slot }) => ({ rep, slot })),
+    averagePowerW: weightedPower(reps),
+  };
+}
+
+function workRows(reps: readonly Rep[]): PlanCalendarPlannedDoneRow[] {
+  const runs: Rep[][] = [];
+  for (const rep of reps) {
+    const run = runs.at(-1);
+    const previous = run?.at(-1);
+    const joins = previous !== undefined && slotAsPlanned(previous.done) && slotAsPlanned(rep.done);
+    if (run !== undefined && joins) run.push(rep);
+    else runs.push([rep]);
+  }
+  return runs.map((run) => repeatRow("work", run));
+}
+
+function restRows(reps: readonly Rep[]): PlanCalendarPlannedDoneRow[] {
+  const shared = reps.filter((rep) => slotAsPlanned(rep.done));
+  const groups = [
+    ...(shared.length === 0 ? [] : [shared]),
+    ...reps.filter((rep) => !slotAsPlanned(rep.done)).map((rep) => [rep]),
+  ];
+  const firstRep = (group: readonly Rep[]): number => Math.min(...group.map(({ rep }) => rep));
+  return groups
+    .sort((left, right) => firstRep(left) - firstRep(right))
+    .map((group) => repeatRow("rest", group));
+}
+
+interface Block {
+  readonly index: number;
+  readonly work: Rep[];
+  readonly rest: Rep[];
+}
+
+function rowsOf(placed: readonly Placed[]): PlanCalendarPlannedDoneRow[] {
+  const rows: PlanCalendarPlannedDoneRow[] = [];
+  let block: Block | null = null;
+  for (const [slot, { window, done }] of placed.entries()) {
+    const repeat = window.firstStep === window.lastStep ? window.label.repeat : null;
+    if (block !== null && block.index !== repeat?.block) {
+      rows.push(...workRows(block.work), ...restRows(block.rest));
+      block = null;
+    }
+    if (repeat === null) {
+      rows.push({ kind: "step", slot });
+      continue;
+    }
+    block ??= { index: repeat.block, work: [], rest: [] };
+    block[repeat.role].push({ rep: repeat.rep, slot, done });
+  }
+  if (block !== null) rows.push(...workRows(block.work), ...restRows(block.rest));
+  return rows;
+}
+
+function chartOf(
+  ftpWatts: number | null,
+  samples: readonly RideSample[] | null,
+  windowsFor: (samples: readonly RideSample[]) => readonly ChartWindow[],
+): PlanCalendarRideChart {
+  if (ftpWatts === null) return { kind: "none", reason: "no-ftp" };
+  if (samples === null || samples.every((sample) => sample.power === null)) {
+    return { kind: "none", reason: "no-power" };
+  }
+  const windows = windowsFor(samples);
+  const total = windows.reduce((sum, window) => sum + window.seconds, 0);
+  const budget = Math.max(1, PLAN_CALENDAR_SERIES_POINTS - windows.length);
+  const width = Math.max(SAMPLE_SECONDS, Math.ceil(total / budget));
+  return {
+    kind: "power",
+    segments: windows.map((window) => {
+      const points: [number, number | null][] = [];
+      for (let offset = 0; offset < window.seconds; offset += width) {
+        const end = Math.min(offset + width, window.seconds);
+        const bucket = samplesIn(samples, window.startS + offset, window.startS + end);
+        points.push([offset, rounded(mean(bucket.map((sample) => sample.power)), MAX_WATTS)]);
+      }
+      return { firstStep: window.firstStep, lastStep: window.lastStep, points };
+    }),
+  };
+}
+
+function timeWindows(
+  steps: readonly ExpandedStep[],
+  samples: readonly RideSample[],
+): ChartWindow[] {
+  const endS = (samples.at(-1)?.offsetS ?? 0) + SAMPLE_SECONDS;
+  return steps.map(({ step }, index) => ({
+    firstStep: index,
+    lastStep: index,
+    startS: step.startS,
+    seconds: Math.max(0, Math.min(step.seconds, endS - step.startS)),
+  }));
+}
+
+function alignmentOf(
+  steps: readonly ExpandedStep[],
+  input: RidePlanInput,
+): PlanCalendarRideAlignment {
+  const windows = input.laps.kind === "placed" ? lapWindows(steps, input.laps.laps) : null;
+  if (windows === null) {
+    return {
+      kind: "time",
+      reason:
+        input.laps.kind === "placed" && input.laps.laps.length === 0
+          ? "no-laps"
+          : "laps-dont-match",
+      chart: chartOf(input.ftpWatts, input.samples, (samples) => timeWindows(steps, samples)),
+    };
+  }
+  const placed = windows.map((window) => placedOf(window, input.samples));
+  return {
+    kind: "laps",
+    slots: placed.map(({ window, done }) => ({
+      firstStep: window.firstStep,
+      lastStep: window.lastStep,
+      plannedS: window.plannedS,
+      done,
+    })),
+    rows: rowsOf(placed),
+    chart: chartOf(input.ftpWatts, input.samples, () =>
+      windows.map((window) => ({
+        firstStep: window.firstStep,
+        lastStep: window.lastStep,
+        startS: window.lap.startS,
+        seconds: Math.min(window.lap.elapsedS, window.plannedS),
+      })),
+    ),
+  };
+}
+
+function heartRateOf(
+  input: RidePlanInput,
+  zone: PlanWorkoutContent["zone"],
+): PlanCalendarRideHeartRate | null {
+  const zones = input.heartRateZoneSeconds;
+  const powered =
+    input.ride.averagePowerW !== null ||
+    (input.samples ?? []).some((sample) => sample.power !== null);
+  if (zones === null || powered) return null;
+  const [fromZone, toZone] = HEART_RATE_ZONES[zone];
+  const total = zones.reduce((sum, seconds) => sum + seconds, 0);
+  if (zones.length < toZone || total <= 0) return null;
+  const inZone = zones.slice(fromZone - 1, toZone).reduce((sum, seconds) => sum + seconds, 0);
+  return { fromZone, toZone, percent: Math.round((inZone / total) * 100) };
+}
+
+function wholeOf(
+  plannedS: number | null,
+  plannedLoad: number | null,
+  ride: RidePlanInput["ride"],
+): PlanCalendarWholeRide {
+  return {
+    plannedS,
+    plannedLoad,
+    doneS: ride.seconds,
+    doneLoad: ride.load,
+    doneAveragePowerW: ride.averagePowerW,
+    length:
+      plannedS === null || ride.seconds === null ? null : lengthDifference(plannedS, ride.seconds),
+  };
+}
+
+export function ridePlanDetail(input: RidePlanInput): RidePlanDetail {
+  const content = input.content;
+  if (content === undefined) {
+    return {
+      kind: "no-steps",
+      planWorkoutId: input.planWorkoutId,
+      whole: wholeOf(input.plannedS, null, input.ride),
+    };
+  }
+  const steps = expandedSteps(content, input.ftpWatts);
+  return {
+    kind: "steps",
+    planWorkoutId: input.planWorkoutId,
+    ftpWatts: input.ftpWatts,
+    whole: wholeOf(planWorkoutContentSeconds(content), content.load, input.ride),
+    steps: steps.map(({ step }) => step),
+    alignedBy: alignmentOf(steps, input),
+    heartRate: heartRateOf(input, content.zone),
+  };
+}
