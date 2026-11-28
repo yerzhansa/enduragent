@@ -12111,6 +12111,10 @@
     "plan.calendar.workout.ftpLinePending": {
       "sourceHash": "a54ffd7e334fabbad39fe0d1f07a3358763a85d240946c4da4cde0c2783b820a",
       "translatedBy": "model"
+    },
+    "plan.calendar.approve.ftp.icuHasSame": {
+      "sourceHash": "0402537f53e52cc572a059bfb533cd6780f3c702d8cef555d1a0df2f43ba16cb",
+      "translatedBy": "model"
     }
   }
 }

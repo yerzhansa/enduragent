@@ -1824,6 +1824,7 @@
           "fromToday": "À partir d’aujourd’hui. Les sorties passées gardent leur FTP.",
           "header": "Ta FTP",
           "icuHas": "intervals.icu a maintenant une FTP : {{watts}} W. Tes entraînements l’utilisent, donc l’application ne définira pas {{chosen}} W.",
+          "icuHasSame": "intervals.icu a déjà ta FTP de {{watts}} W, donc l’application n’a pas besoin de la définir.",
           "noRide": "intervals.icu n’a plus de paramètres pour le vélo. Ajoute le sport « Ride » dans tes paramètres de sport, puis réessaie.",
           "sets": "Définit ta FTP à {{watts}} W dans intervals.icu"
         },

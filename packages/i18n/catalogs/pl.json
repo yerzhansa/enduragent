@@ -1860,6 +1860,7 @@
           "fromToday": "Od dziś. Wcześniejsze przejazdy zachowują swoje FTP.",
           "header": "Twoje FTP",
           "icuHas": "intervals.icu ma teraz FTP: {{watts}} W. Twoje treningi z niego korzystają, więc aplikacja nie ustawi {{chosen}} W.",
+          "icuHasSame": "intervals.icu ma już twoje FTP o wartości {{watts}} W, więc aplikacja nie musi go ustawiać.",
           "noRide": "intervals.icu nie ma już ustawień dla kolarstwa. Dodaj sport „Ride” w ustawieniach sportów, a potem spróbuj ponownie.",
           "sets": "Ustawia twoje FTP w intervals.icu na {{watts}} W"
         },

@@ -1806,6 +1806,7 @@
           "fromToday": "오늘부터 적용됩니다. 지난 라이딩은 사용했던 FTP를 유지합니다.",
           "header": "내 FTP",
           "icuHas": "이제 intervals.icu에 FTP {{watts}} W가 설정되어 있습니다. 워크아웃에 이 값이 사용되므로 앱은 {{chosen}} W로 설정하지 않습니다.",
+          "icuHasSame": "intervals.icu에 이미 내 FTP {{watts}} W가 설정되어 있으므로 앱이 설정할 필요가 없습니다.",
           "noRide": "intervals.icu에 더 이상 사이클링 설정이 없습니다. 스포츠 설정에서 “Ride”를 추가한 다음 다시 시도하세요.",
           "sets": "intervals.icu의 FTP를 {{watts}} W로 설정합니다"
         },

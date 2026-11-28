@@ -1824,6 +1824,7 @@
           "fromToday": "Ab heute. Vergangene Fahrten behalten ihre FTP.",
           "header": "Deine FTP",
           "icuHas": "intervals.icu hat jetzt eine FTP: {{watts}} W. Deine Trainings verwenden sie, daher legt die App nicht {{chosen}} W fest.",
+          "icuHasSame": "intervals.icu hat bereits deine FTP von {{watts}} W, daher muss die App sie nicht festlegen.",
           "noRide": "intervals.icu hat keine Radsport-Einstellungen mehr. Füge in deinen Sporteinstellungen die Sportart „Ride“ hinzu und versuche es dann erneut.",
           "sets": "Legt deine FTP in intervals.icu auf {{watts}} W fest"
         },

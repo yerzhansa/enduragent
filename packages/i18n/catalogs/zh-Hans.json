@@ -1806,6 +1806,7 @@
           "fromToday": "从今天起生效。过去的骑行保留当时使用的 FTP。",
           "header": "你的 FTP",
           "icuHas": "intervals.icu 现已有 FTP：{{watts}} W。训练课程会使用此值，因此应用不会设置 {{chosen}} W。",
+          "icuHasSame": "intervals.icu 已有你的 FTP：{{watts}} W，因此应用无需设置。",
           "noRide": "intervals.icu 中已没有骑行设置。请在运动设置中添加“Ride”，然后重试。",
           "sets": "将 intervals.icu 中的 FTP 设置为 {{watts}} W"
         },

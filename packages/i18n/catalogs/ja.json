@@ -1806,6 +1806,7 @@
           "fromToday": "今日から適用されます。過去のライドは当時のFTPのままです。",
           "header": "あなたのFTP",
           "icuHas": "intervals.icuにFTPが設定されています: {{watts}} W。ワークアウトにはこの値が使われるため、アプリは{{chosen}} Wを設定しません。",
+          "icuHasSame": "intervals.icuにはすでにあなたのFTP（{{watts}} W）が設定されているため、アプリで設定する必要はありません。",
           "noRide": "intervals.icuにサイクリングの設定がなくなりました。スポーツ設定で「Ride」を追加してから、再試行してください。",
           "sets": "intervals.icuのFTPを{{watts}} Wに設定します"
         },

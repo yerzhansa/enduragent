@@ -1824,6 +1824,7 @@
           "fromToday": "Fra i dag. Tidligere ture beholder deres FTP.",
           "header": "Din FTP",
           "icuHas": "intervals.icu har nu en FTP: {{watts}} W. Dine træninger bruger den, så appen sætter ikke {{chosen}} W.",
+          "icuHasSame": "intervals.icu har allerede din FTP på {{watts}} W, så appen behøver ikke at sætte den.",
           "noRide": "intervals.icu har ikke længere cykelindstillinger. Tilføj sportsgrenen »Ride« i dine sportsindstillinger, og prøv så igen.",
           "sets": "Sætter din FTP i intervals.icu til {{watts}} W"
         },
