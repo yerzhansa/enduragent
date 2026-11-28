@@ -16,6 +16,7 @@ const ZONE: Readonly<Record<PlanWorkoutContent["zone"], CatalogKey>> = {
   recovery: "plan.calendar.workout.zone.recovery",
   endurance: "plan.calendar.workout.zone.endurance",
   "sweet-spot": "plan.calendar.workout.zone.sweetSpot",
+  "ftp-test": "plan.calendar.workout.zone.ftpTest",
 };
 
 const WHY: Readonly<Record<PlanWorkoutContent["why"], CatalogKey>> = {
@@ -23,6 +24,7 @@ const WHY: Readonly<Record<PlanWorkoutContent["why"], CatalogKey>> = {
   "aerobic-base": "plan.calendar.workout.why.aerobicBase",
   endurance: "plan.calendar.workout.why.endurance",
   "sustained-power": "plan.calendar.workout.why.sustainedPower",
+  "set-ftp": "plan.calendar.workout.why.setFtp",
 };
 
 const PART: Readonly<Record<PlanWorkoutStep["part"], CatalogKey>> = {
@@ -58,10 +60,16 @@ function percentText(phrasebook: Phrasebook, target: PlanWorkoutTarget): string 
         from: whole(phrasebook, target.from),
         to: whole(phrasebook, target.to),
       });
+    case "max":
+      return say("plan.calendar.workout.max");
   }
 }
 
-function wattsText(phrasebook: Phrasebook, target: PlanWorkoutTarget, ftp: number): string {
+function wattsText(
+  phrasebook: Phrasebook,
+  target: Exclude<PlanWorkoutTarget, { kind: "max" }>,
+  ftp: number,
+): string {
   const { say } = phrasebook;
   const watts = (percent: number) => whole(phrasebook, Math.round((ftp * percent) / 100));
   switch (target.kind) {
@@ -86,7 +94,7 @@ function targetText(
   ftp: PlanCalendarCurrentFtp | null,
 ): string {
   const percent = percentText(phrasebook, target);
-  return ftp === null
+  return ftp === null || target.kind === "max"
     ? percent
     : phrasebook.say("plan.calendar.workout.targetWatts", {
         percent,
@@ -103,7 +111,11 @@ function stepRow(
   if (block.kind === "step") {
     return {
       duration: text.duration(block.step.seconds),
-      label: phrasebook.say(PART[block.step.part]),
+      label: phrasebook.say(
+        block.step.target.kind === "max"
+          ? "plan.calendar.workout.part.allOut"
+          : PART[block.step.part],
+      ),
       target: targetText(phrasebook, block.step.target, ftp),
     };
   }

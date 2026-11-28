@@ -12247,6 +12247,78 @@
     "chat.queued.waitingForRetry": {
       "sourceHash": "8553b6c674d57eeea995a60d0678d7d2618a2176c57fdc7832060c53f06cb5d4",
       "translatedBy": "model"
+    },
+    "chat.planCreation.ftpAboveEstimate": {
+      "sourceHash": "8d02a8f518e71cf7cf05ce7c17869dfea498431bc475161826dadaf92f6b7ab1",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.ftpBelowEstimate": {
+      "sourceHash": "a445bc2eb8054bd110cf45d7cc1eb52c0946dd2e08df421f7239c38c535eaec5",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.ftpField": {
+      "sourceHash": "1e68ab487312005fb59cdec6a2ff210036a5d88b223619b5f84ffebf4e40746a",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.ftpHelp": {
+      "sourceHash": "f07377d4eefbc04335295724a73148150cec6715018321bac659c64d762e3337",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.ftpInvalid": {
+      "sourceHash": "e40b5a6874db0e40cac379193836b5007e82bfc6313d9001c5b2c331dd479fed",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.ftpLabel": {
+      "sourceHash": "e3a3425dc9db0e88eaf42607d522924bad10d3d4ad5601356d2024b57b6c5e3f",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.ftpUnit": {
+      "sourceHash": "fcb5f40df9be6bae66c1d77a6c15968866a9e6cbd7314ca432b019d17392f6f4",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.guidanceChosenFtp": {
+      "sourceHash": "643771a985bdfd690bd64973a3dfccc5c65332b3bfd44461c585b5c36219f292",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.guidanceFtpTest": {
+      "sourceHash": "c572f44a44a4e176bbd410d51d1170e21a0d9d10ecfb332d944aa9f15a796923",
+      "translatedBy": "model"
+    },
+    "plan.calendar.workout.max": {
+      "sourceHash": "a1a5936d3b0f8a69fd62c91ed9990d3bd414c5e78c603e2837c65c9f46a93eb8",
+      "translatedBy": "model"
+    },
+    "plan.calendar.workout.part.allOut": {
+      "sourceHash": "88398dc577cef59c7947f93237b1b82afa27fe36abb9e39bb80fd08cd23ddca3",
+      "translatedBy": "model"
+    },
+    "plan.calendar.workout.why.setFtp": {
+      "sourceHash": "9549659b17dfae06b7b9161502f0e4b83930d46f0d683a9c092d2a9572ddfee7",
+      "translatedBy": "model"
+    },
+    "plan.calendar.workout.zone.ftpTest": {
+      "sourceHash": "a2dce117b0cde316050404ce2b8f56b44139c1d70fea8642d2cc1327d2bf685e",
+      "translatedBy": "model"
+    },
+    "chat.planChange.ftpTestMoved": {
+      "sourceHash": "3f4374a8570a1df7bafcc5525ff051004c14e4d76f4c4e63da3661932ef4716c",
+      "translatedBy": "model"
+    },
+    "chat.planChange.ftpTestRemoved": {
+      "sourceHash": "8e2ead6930138115e156e7b9d786ef09592e51c96115f9104817f60070a135be",
+      "translatedBy": "model"
+    },
+    "chat.planChange.ftpTestRemovedHardWeekDone": {
+      "sourceHash": "678d3e599c4fa0122619b9b9e11ea89e8ae24e51c18472c278dca910ed71442f",
+      "translatedBy": "model"
+    },
+    "chat.planChange.ftpTestRemovedRaceWindow": {
+      "sourceHash": "f788933411829a00afd20017507ad767f22a52ee1771998b387ff72c3556d795",
+      "translatedBy": "model"
+    },
+    "chat.planChange.ftpTestRemovedWeeklyHours": {
+      "sourceHash": "a04812e0c537af55dd52e55f95fc0f162fa4943b3844fc8328cbd741dc341ed4",
+      "translatedBy": "model"
     }
   }
 }

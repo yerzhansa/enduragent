@@ -3,6 +3,7 @@ import { addCivilDays, type PlanCreationSnapshot } from "@enduragent/kernel/plan
 import type { SqlStore } from "@enduragent/kernel/store";
 import { readOneFtp } from "./one-ftp.js";
 import { projectPlanCreationCard } from "./plan-creation-answers.js";
+import type { FtpFacts } from "./plan-creation-ftp.js";
 import { dateText } from "./plan-calendar-status.js";
 
 export async function projectCreationCard(
@@ -13,6 +14,7 @@ export async function projectCreationCard(
     readonly todayDateKey: number;
     readonly calendarConnected: boolean;
     readonly ftp: { readonly athleteId: string | null } | null;
+    readonly ftpFacts: FtpFacts | undefined;
   },
 ): Promise<PlanCreationCardModel> {
   let calendarWindow: PlanCreationCardModel["calendarWindow"] = null;
@@ -25,7 +27,11 @@ export async function projectCreationCard(
   }
   const ftp = context.ftp === null ? null : await readOneFtp(context.store, context.ftp.athleteId);
   return {
-    ...projectPlanCreationCard(snapshot, { today: context.today, calendarWindow }),
+    ...projectPlanCreationCard(snapshot, {
+      today: context.today,
+      calendarWindow,
+      ftp: context.ftpFacts,
+    }),
     ftpWatts: ftp?.current?.watts ?? null,
   };
 }

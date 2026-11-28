@@ -144,6 +144,7 @@ export interface ActivatePlanCreationInput extends DiscardPlanCreationInput {
   readonly materialize: (snapshot: PlanCreationSnapshot) => {
     readonly plan: PlanRecord;
     readonly workouts: readonly PlanWorkoutRecord[];
+    readonly snapshotJson: string;
   };
 }
 
@@ -491,7 +492,9 @@ WHERE id=? AND status IN ('in-progress','review') AND version=?`,
         if (!draft.success || !draft.data.weeks.some((week) => week.workouts.length > 0))
           throw new PlanCreationStoreError("not-ready");
         if (draft.data.outputFingerprint !== revision.activationFingerprint) return fail();
-        const { plan, workouts } = materialize(current);
+        const { plan, workouts, snapshotJson } = materialize(current);
+        const snapshot = ActivationDraftSchema.safeParse(json(snapshotJson));
+        if (!snapshot.success) return fail();
         validatePlanRecord(plan);
         for (const workout of workouts) validatePlanWorkoutRecord(plan, workout);
         if (plan.status !== "active") return fail();
@@ -631,8 +634,8 @@ VALUES (?,?,1,NULL,'activation',?,?,?,?,?,?,?)`,
             revisionId,
             plan.id,
             creationId,
-            revision.outputSnapshotJson,
-            draft.data.outputFingerprint,
+            snapshotJson,
+            snapshot.data.outputFingerprint,
             command.nowMs,
             command.deviceId,
             command.hlcPhysicalMs,

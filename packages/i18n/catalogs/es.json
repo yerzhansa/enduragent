@@ -1415,6 +1415,11 @@
         "intervalsFtp": "FTP de {{provider}}",
         "manual": "FTP del deportista guardado"
       },
+      "ftpTestMoved": "Movida al {{date}}: el día previsto ya no permite 60 minutos de entrenamiento intenso.",
+      "ftpTestRemoved": "Eliminada: ningún día restante de tu plan permite 60 minutos de entrenamiento intenso.",
+      "ftpTestRemovedHardWeekDone": "Eliminada: los únicos días restantes están en semanas que ya han tenido su sesión intensa.",
+      "ftpTestRemovedRaceWindow": "Eliminada: los únicos días restantes que podrían acogerla están en los últimos 7 días antes de tu evento.",
+      "ftpTestRemovedWeeklyHours": "Eliminada: ninguna semana restante de tu plan tiene espacio para ella dentro de tus horas semanales.",
       "ftpWatts": "FTP en vatios",
       "futureChanges": "Los cambios afectan a los entrenamientos futuros sin completar.",
       "historicalEvidence": "Consultar datos de apoyo anteriores",
@@ -1545,10 +1550,19 @@
         "readLibrary": "Consulta la biblioteca de planes y vuelve a confirmar.",
         "workoutsUnavailable": "Ningún entrenamiento encaja en este plan con los límites que has confirmado. Edita esos límites para continuar."
       },
+      "ftpAboveEstimate": "{{watts}} W está un {{percent}}% por encima de tu eFTP de {{estimate}} W. Compruébalo: todos los objetivos son un porcentaje de este número.",
+      "ftpBelowEstimate": "{{watts}} W está un {{percent}}% por debajo de tu eFTP de {{estimate}} W. Compruébalo: todos los objetivos son un porcentaje de este número.",
+      "ftpField": "Tu FTP",
+      "ftpHelp": "Vatios enteros, de {{min}} a {{max}}.",
+      "ftpInvalid": "Introduce un número entero de vatios entre {{min}} y {{max}}.",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "Objetivo principal",
       "guidance": "Frecuencia cardiaca o esfuerzo percibido. Sin prueba de FTP.",
       "guidanceByFeel": "Objetivos por sensaciones hasta que se establezca un FTP.",
+      "guidanceChosenFtp": "Objetivos como % de un FTP de {{watts}} W.",
       "guidanceFtp": "Objetivos como % de tu FTP en intervals.icu.",
+      "guidanceFtpTest": "Objetivos por sensaciones hasta que tu prueba de FTP establezca un FTP.",
       "guidanceLabel": "Indicaciones",
       "improveFitness": "Mejorar la condición física",
       "inProgress": "En curso",
@@ -2073,6 +2087,7 @@
         "export": "Exportar los entrenamientos de este día",
         "ftpLine": "Los objetivos usan un FTP de {{watts}} W de intervals.icu.",
         "load": "Carga ≈ {{load}}",
+        "max": "Máximo",
         "move": "Mover…",
         "moving": "Moviéndose en intervals.icu",
         "note": {
@@ -2088,6 +2103,7 @@
         "onIntervals": "En intervals.icu",
         "onIntervalsYours": "En intervals.icu, con tu cambio",
         "part": {
+          "allOut": "Máximo esfuerzo, constante",
           "coolDown": "Enfriamiento",
           "interval": "Intervalo",
           "main": "Constante",
@@ -2112,11 +2128,13 @@
           "aerobicBase": "Desarrolla tu base aeróbica.",
           "endurance": "Desarrolla resistencia para los días largos.",
           "recover": "Te permite recuperar sin dejar de mover las piernas.",
+          "setFtp": "Establece tu FTP: el entrenador propone el 95% de tus mejores 20 minutos y tú lo confirmas.",
           "sustainedPower": "Desarrolla potencia sostenida justo por debajo de tu umbral."
         },
         "whyTitle": "Por qué este entrenamiento",
         "zone": {
           "endurance": "Resistencia",
+          "ftpTest": "Prueba de FTP",
           "recovery": "Recuperación",
           "sweetSpot": "Sweet Spot"
         }

@@ -1,12 +1,22 @@
 import { addCivilDays, dateKeyFromText, weekdayForDateKey } from "@enduragent/kernel/planning";
 import {
   type CreationDraft,
-  type CreationDraftInput,
   type SupportingEvent,
   digest,
+  isHardKind,
   rulesFor,
 } from "./creation-draft-builder.js";
+import {
+  combinedLimits,
+  everyDayLimit,
+  keepFtpTestsFit,
+  weekdayLimit,
+  type ChangeLimits,
+  type FtpTestRemoval,
+  type PlanDayRules,
+} from "./ftp-test-move.js";
 import { validateManualPlanFtp } from "./plan-ftp.js";
+import { raceWindowStartKey } from "./race-window.js";
 import { workoutContent } from "./workout-steps.js";
 
 export type ScheduleIntent =
@@ -20,10 +30,17 @@ export type ScheduleIntent =
 
 type Workout = CreationDraft["weeks"][number]["workouts"][number];
 
+export type LimitIntent = Exclude<ScheduleIntent, { kind: "ftp" | "choose-workout" }>;
+
+export type PlanRules = PlanDayRules & { readonly changes?: readonly LimitIntent[] };
+
+const IMPORTANT_WEEK_MINUTES = 30;
+
 export interface ScheduleChangeDiff {
   workoutId: string;
   before: Workout | null;
   after: Workout | null;
+  reason?: FtpTestRemoval;
 }
 
 export interface ScheduleChangeTotals {
@@ -80,14 +97,24 @@ function refreshContent(draft: CreationDraft, after: CreationDraft): void {
   }
 }
 
-function changeResult<Draft extends CreationDraft>(draft: Draft, after: Draft) {
+function changeResult<Draft extends CreationDraft>(
+  draft: Draft,
+  after: Draft,
+  removals: ReadonlyMap<string, FtpTestRemoval> = new Map(),
+) {
   const current = new Map(draft.weeks.flatMap((week) => week.workouts).map((w) => [w.id, w]));
   const remaining = new Map(after.weeks.flatMap((week) => week.workouts).map((w) => [w.id, w]));
   const diff: ScheduleChangeDiff[] = [];
   for (const before of current.values()) {
     const next = remaining.get(before.id) ?? null;
+    const reason = next === null ? removals.get(before.id) : undefined;
     if (next === null || changed(before, next)) {
-      diff.push({ workoutId: before.id, before: structuredClone(before), after: next });
+      diff.push({
+        workoutId: before.id,
+        before: structuredClone(before),
+        after: next,
+        ...(reason === undefined ? {} : { reason }),
+      });
     }
   }
   for (const next of remaining.values()) {
@@ -104,7 +131,7 @@ export function applyScheduleIntent<Draft extends CreationDraft>(
     todayDateKey: number;
     completedWorkoutIds?: ReadonlySet<string>;
   } & (
-    | { intent: ScheduleIntent }
+    | { intent: ScheduleIntent; rules: PlanRules }
     | { intent: { kind: "inverse"; changeId: string }; previousDraft: Draft }
   ),
 ): { after: Draft; diff: ScheduleChangeDiff[]; totals: ScheduleChangeTotals } {
@@ -113,7 +140,9 @@ export function applyScheduleIntent<Draft extends CreationDraft>(
     const after = structuredClone(input.previousDraft);
     const current = new Map(draft.weeks.flatMap((week) => week.workouts).map((w) => [w.id, w]));
     const restorable = (workout: Workout) =>
-      (!workout.pinned || (workout.kind === "event" && workout.supportingEventId !== undefined)) &&
+      (!workout.pinned ||
+        workout.kind === "ftp-test" ||
+        (workout.kind === "event" && workout.supportingEventId !== undefined)) &&
       !completedWorkoutIds.has(workout.id) &&
       (workout.date === null || dateKeyFromText(workout.date) >= todayDateKey);
     const previous = new Map(
@@ -241,12 +270,22 @@ export function applyScheduleIntent<Draft extends CreationDraft>(
     }
     return changeResult(draft, after);
   }
+  const removals = keepFtpTestsFit({
+    after,
+    rules: input.rules,
+    earlier: earlierLimits(input.rules, draft.supportingEvents ?? []),
+    limits: scheduleLimits(intent),
+    todayDateKey,
+    completedWorkoutIds,
+  });
+  const trims = (workout: Workout) =>
+    workout.kind !== "ftp-test" && mutable(workout, todayDateKey, completedWorkoutIds);
   for (const week of after.weeks) {
     if (intent.kind === "weekly-duration") {
       const budgetMinutes = Math.floor(intent.hours * 60);
       let used = totalMinutes(week.workouts);
       for (const workout of [...week.workouts].reverse()) {
-        if (!mutable(workout, todayDateKey, completedWorkoutIds) || used <= budgetMinutes) continue;
+        if (!trims(workout) || used <= budgetMinutes) continue;
         const remaining = workout.minutes - (used - budgetMinutes);
         const minutes = remaining < 15 ? 0 : remaining;
         used -= workout.minutes - minutes;
@@ -254,7 +293,7 @@ export function applyScheduleIntent<Draft extends CreationDraft>(
       }
     } else {
       for (const workout of week.workouts) {
-        if (!mutable(workout, todayDateKey, completedWorkoutIds) || workout.date === null) continue;
+        if (!trims(workout) || workout.date === null) continue;
         const weekday = weekdayForDateKey(dateKeyFromText(workout.date)) || 7;
         switch (intent.kind) {
           case "weekday-duration":
@@ -282,10 +321,42 @@ export function applyScheduleIntent<Draft extends CreationDraft>(
     week.workouts = week.workouts.filter((workout) => workout.minutes > 0);
   }
   refreshContent(draft, after);
-  return changeResult(draft, after);
+  return changeResult(draft, after, removals);
 }
 
-export const PLAN_CHANGE_RACE_WINDOW_DAYS = 7;
+function earlierLimits(rules: PlanRules, events: readonly SupportingEvent[]): ChangeLimits {
+  return combinedLimits([...(rules.changes ?? []).map(scheduleLimits), ...events.map(eventLimits)]);
+}
+
+function scheduleLimits(intent: LimitIntent): ChangeLimits {
+  switch (intent.kind) {
+    case "weekday-duration":
+      return weekdayLimit(intent.day, { minutes: intent.minutes });
+    case "weekday-unavailable":
+      return weekdayLimit(intent.day, { unavailable: true });
+    case "hard-weekday":
+      return weekdayLimit(intent.day, { noHard: true });
+    case "weekly-duration":
+      return everyDayLimit({}, Math.floor(intent.hours * 60));
+    case "longest-workout":
+      return everyDayLimit({ minutes: intent.minutes });
+  }
+}
+
+function eventLimits(event: SupportingEvent): ChangeLimits {
+  const key = dateKeyFromText(event.date);
+  const start = addCivilDays(key, 1 - (weekdayForDateKey(key) || 7));
+  const end = addCivilDays(start, 6);
+  const capped = (day: number) => event.role === "Important" && day >= start && day <= end;
+  return {
+    day: (day) => ({
+      unavailable: day === key,
+      noHard: capped(day),
+      minutes: capped(day) ? IMPORTANT_WEEK_MINUTES : Infinity,
+    }),
+    weekMinutes: Infinity,
+  };
+}
 
 type IncreaseWorkout = Pick<Workout, "date" | "minutes" | "kind"> & { power: number | null };
 
@@ -296,7 +367,7 @@ export function planChangeRaceWindow(input: {
 }): { start: string; end: string } | null {
   if (input.goal.kind !== "event") return null;
   const end = dateKeyFromText(input.goal.date);
-  const start = addCivilDays(end, 1 - PLAN_CHANGE_RACE_WINDOW_DAYS);
+  const start = raceWindowStartKey(input.goal.date);
   if (input.todayDateKey < start || input.todayDateKey > end) return null;
   const increases = input.diff.some(({ before, after }) => {
     if (after?.date == null) return false;
@@ -307,7 +378,7 @@ export function planChangeRaceWindow(input: {
       (before === null ||
         before.date === null ||
         after.minutes > before.minutes ||
-        (before.kind !== "hard" && after.kind === "hard") ||
+        (!isHardKind(before.kind) && isHardKind(after.kind)) ||
         (after.power ?? 0) > (before.power ?? 0))
     );
   });
@@ -335,10 +406,7 @@ export type SupportingEventIntent = { kind: "supporting-event" } & (
   | { operation: "name"; eventId: string; name: string }
 );
 
-export type SupportingEventRules = Pick<
-  CreationDraftInput["answers"],
-  "availability" | "restriction" | "commitments"
->;
+export type SupportingEventRules = PlanRules;
 
 export interface SupportingEventSourceCandidate {
   providerId: string;
@@ -398,11 +466,11 @@ export function applySupportingEventIntent<Draft extends CreationDraft>(input: {
   const invalid = (explanation: string) => ({ status: "invalid" as const, explanation });
   const after = structuredClone(draft);
   after.supportingEvents ??= [];
-  const result = () => {
+  const result = (removals: ReadonlyMap<string, FtpTestRemoval> = new Map()) => {
     refreshContent(draft, after);
     const explanation = supportingEventWorkoutLimitExplanation(after);
     return explanation === null
-      ? { status: "changed" as const, ...changeResult(draft, after) }
+      ? { status: "changed" as const, ...changeResult(draft, after, removals) }
       : invalid(explanation);
   };
   const existing =
@@ -523,6 +591,17 @@ export function applySupportingEventIntent<Draft extends CreationDraft>(input: {
     return invalid("Past or completed event Workouts cannot be changed.");
   }
   if (intent.operation === "add") after.supportingEvents.push(event);
+  const removals = keepFtpTestsFit({
+    after,
+    rules: input.rules,
+    earlier: earlierLimits(
+      input.rules,
+      after.supportingEvents.filter((other) => other.id !== event.id),
+    ),
+    limits: eventLimits(event),
+    todayDateKey,
+    completedWorkoutIds,
+  });
   for (const week of after.weeks) {
     week.workouts = week.workouts.filter(
       (workout) =>
@@ -555,7 +634,7 @@ export function applySupportingEventIntent<Draft extends CreationDraft>(input: {
           const date = dateKeyFromText(workout.date);
           if (date < todayDateKey || date < weekStart || date > weekEnd) continue;
         }
-        workout.minutes = Math.min(workout.minutes, 30);
+        workout.minutes = Math.min(workout.minutes, IMPORTANT_WEEK_MINUTES);
         if (workout.kind === "hard") {
           workout.kind = "endurance";
           workout.name = "Endurance ride";
@@ -563,5 +642,5 @@ export function applySupportingEventIntent<Draft extends CreationDraft>(input: {
       }
     }
   }
-  return result();
+  return result(removals);
 }

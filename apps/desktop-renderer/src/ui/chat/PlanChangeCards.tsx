@@ -3,12 +3,12 @@ import type { CatalogKey } from "@enduragent/i18n";
 import type { Phrasebook } from "@enduragent/i18n/messages";
 import { chatFeedbackMessage } from "./copy";
 import { useChatDate } from "./use-chat-date";
+import { differenceText } from "./plan-change-difference";
 import type {
   ListPlansResult,
   PlanChangeIntent,
   PlanChangeModel,
   PlanChangePendingCheck,
-  PlanChangeWorkout,
 } from "@enduragent/coach-contract";
 import {
   PlanChangeEventSourceSchema,
@@ -74,24 +74,6 @@ function ChangeCard(props: {
       headingTabIndex={-1}
       statusClassName="inline-flex shrink-0 items-center gap-[calc(var(--row-inset)/2)] text-xs font-normal whitespace-nowrap text-ink-2"
     />
-  );
-}
-
-function workoutValue(
-  workout: PlanChangeWorkout | null,
-  { say, format }: Phrasebook,
-  formatCivilDate: (value: string) => string,
-): string {
-  if (workout === null) return say("chat.planChange.notInPlan");
-  const date =
-    workout.date === null ? say("chat.planChange.undated") : formatCivilDate(workout.date);
-  return say(
-    workout.power === null ? "chat.planChange.workoutValue" : "chat.planChange.workoutPower",
-    {
-      date,
-      minutes: format.number(workout.minutes, { useGrouping: false }),
-      watts: workout.power === null ? "" : format.number(workout.power, { useGrouping: false }),
-    },
   );
 }
 
@@ -185,16 +167,7 @@ function Difference({
             key={row.workoutId}
             label={row.before?.name ?? row.after?.name ?? say("chat.planChange.workout")}
           >
-            {say(
-              row.before && row.after && row.before.name !== row.after.name
-                ? "chat.planChange.renamedDifference"
-                : "chat.planChange.difference",
-              {
-                before: workoutValue(row.before, phrasebook, formatCivilDate),
-                after: workoutValue(row.after, phrasebook, formatCivilDate),
-                name: row.after?.name ?? "",
-              },
-            )}
+            {differenceText(change, row, phrasebook, formatCivilDate)}
           </Fact>
         ))}
       </div>

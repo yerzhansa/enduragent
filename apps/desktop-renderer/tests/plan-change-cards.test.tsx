@@ -1182,6 +1182,102 @@ describe("Plan Change cards", () => {
     ]);
   });
 
+  it.each([
+    [
+      "moved",
+      { kind: "hard-weekday", day: 1 },
+      { ...workout, date: "1998-09-12" },
+      {},
+      "Moved to 12 Sept 1998: its day no longer allows 60 minutes of hard training.",
+    ],
+    [
+      "removed",
+      { kind: "longest-workout", minutes: 45 },
+      null,
+      {},
+      "Removed: no day left in your Plan allows 60 minutes of hard training.",
+    ],
+    [
+      "removed because only the race window could hold it",
+      { kind: "hard-weekday", day: 1 },
+      null,
+      { reason: "race-window" },
+      "Removed: the only days left that could hold it are in the last 7 days before your Event.",
+    ],
+    [
+      "removed because no week had room for it",
+      { kind: "weekly-duration", hours: 0.75 },
+      null,
+      { reason: "weekly-hours" },
+      "Removed: no week left in your Plan has room for it within your weekly hours.",
+    ],
+    [
+      "removed because only weeks that had their hard session were left",
+      { kind: "hard-weekday", day: 1 },
+      null,
+      { reason: "hard-week-done" },
+      "Removed: the only days left are in weeks that have already had their hard session.",
+    ],
+    [
+      "brought back by Undo",
+      { kind: "inverse", changeId: "change-applied" },
+      { ...workout, date: "1998-09-12" },
+      {},
+      "9 Sept 1998 · 60 min → 12 Sept 1998 · 60 min",
+    ],
+  ] satisfies [
+    string,
+    PlanChangeModel["intent"],
+    PlanChangeWorkout | null,
+    Pick<PlanChangeModel["diff"][number], "reason">,
+    string,
+  ][])("says why the FTP test was %s", (_label, intent, after, reason, line) => {
+    const test = { ...workout, id: "ftp-test", name: "FTP test", kind: "ftp-test" } as const;
+    setChanges([
+      change({
+        intent,
+        diff: [
+          {
+            workoutId: test.id,
+            before: test,
+            after: after === null ? null : { ...test, ...after },
+            ...reason,
+          },
+        ],
+      }),
+    ]);
+    render(<PlanChangeCards />);
+    const table = screen.getByRole("table", { name: "Affected individual Workouts" });
+    expect(within(table).getByRole("cell")).toHaveTextContent(line);
+  });
+
+  it("lists the ride the moved FTP test replaced as removed", () => {
+    const test = { ...workout, id: "ftp-test", name: "FTP test", kind: "ftp-test" } as const;
+    const long = { ...workout, id: "long", name: "Long ride", kind: "long", minutes: 100 } as const;
+    setChanges([
+      change({
+        intent: { kind: "hard-weekday", day: 1 },
+        diff: [
+          { workoutId: test.id, before: { ...test, date: "1998-09-07" }, after: test },
+          { workoutId: long.id, before: long, after: null },
+        ],
+      }),
+    ]);
+    render(<PlanChangeCards />);
+    const table = screen.getByRole("table", { name: "Affected individual Workouts" });
+    expect(
+      within(table)
+        .getAllByRole("row")
+        .map((row) => [
+          within(row).getByRole("rowheader").textContent,
+          within(row).getByRole("cell").textContent,
+        ]),
+    ).toEqual([
+      ["FTP test", "Moved to 9 Sept 1998: its day no longer allows 60 minutes of hard training."],
+      ["Long ride", "9 Sept 1998 · 100 min → Not in Plan"],
+    ]);
+  });
+
   it.each([true, false])("renders FTP sources with synchronized evidence %s", async (synced) => {
     setChanges([
       change({

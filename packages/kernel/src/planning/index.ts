@@ -19,6 +19,7 @@ export * from "./draft-build-repository.js";
 export * from "./creation-repository.js";
 export * from "./lifecycle-repository.js";
 export * from "./change-repository.js";
+export { PlanChangeEnvelopeSchema, type PlanChangeEnvelope } from "./change-envelope.js";
 export * from "./writer-fence.js";
 export * from "./pending-check-repository.js";
 export * from "./calendar-mirror-repository.js";

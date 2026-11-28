@@ -81,6 +81,7 @@ const activationInput = (
           hlcCounter: command.hlcCounter,
         },
       ],
+      snapshotJson: JSON.stringify(draft),
     }),
   } satisfies Parameters<PlanCreationRepository["activate"]>[0];
 };

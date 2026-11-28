@@ -2292,7 +2292,7 @@ VALUES (?,'active',1,1,882748800000,882748800000,'test-device',882748800000,0)`,
     const workouts = await plans.readWorkouts(result.planId);
     expect(workouts).toHaveLength(draftWorkouts.length);
     expect(workouts.map((workout) => JSON.parse(workout.structureJson))).toEqual(draftWorkouts);
-    expect(test.draft.builderVersion).toBe("3");
+    expect(test.draft.builderVersion).toBe("4");
     for (const workout of workouts)
       expect(JSON.parse(workout.structureJson).content).toMatchObject({
         version: 1,
@@ -2433,8 +2433,8 @@ VALUES (?,'active',1,1,882748800000,882748800000,'test-device',882748800000,0)`,
     await expect(test.host.readCard()).resolves.toEqual(pending);
     const current = await test.repository.readUnfinished();
     if (current === undefined) throw new Error("Expected creation");
-    expect(resolvePlanCreationDraftAnswers(current)).toEqual(
-      resolvePlanCreationDraftAnswers(original),
+    expect(resolvePlanCreationDraftAnswers(current, { today })).toEqual(
+      resolvePlanCreationDraftAnswers(original, { today }),
     );
     const writes = vi.spyOn(test.store, "run");
     await expect(
@@ -2525,7 +2525,7 @@ VALUES (?,'active',1,1,882748800000,882748800000,'test-device',882748800000,0)`,
         kind: "commitments",
         commitments: { kind: "interpreted", text: "Wednesday off", rules: [], status: "clarify" },
       });
-      expect(projectPlanCreationCard(legacy).pendingCommitment).toMatchObject({
+      expect(projectPlanCreationCard(legacy, { today }).pendingCommitment).toMatchObject({
         text: "Wednesday off",
         status: "clarify",
         rules: [],

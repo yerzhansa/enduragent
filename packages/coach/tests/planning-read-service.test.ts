@@ -379,6 +379,19 @@ describe("the coach reads each Chat Plan workout's content in the planning read"
     expect(JSON.stringify(plan.workouts)).not.toMatch(/210|FTP of/);
   });
 
+  it("tells the coach what the FTP test is for and writes its all-out step without a %", async () => {
+    await seed([chatRow(19980105, "ftp-test", 60)]);
+    const plan = await read();
+    expect(plan.workouts.map(({ purpose, targets }) => ({ purpose, targets }))).toEqual([
+      {
+        purpose:
+          "Sets your FTP: the coach proposes 95% of your best 20 minutes, and you confirm it.",
+        targets:
+          "warm-up 14m ramp 45-65%; 2x (1m 110%, 2m 50%); 5m 50%; 20m all out; cool-down 15m 45%",
+      },
+    ]);
+  });
+
   it("keeps today's mapping for a legacy row and for content it cannot read", async () => {
     await seed([
       row(19980105, "Legacy endurance", {

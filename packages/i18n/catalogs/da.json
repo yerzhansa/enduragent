@@ -1415,6 +1415,11 @@
         "intervalsFtp": "{{provider}} FTP",
         "manual": "Atletens gemte FTP"
       },
+      "ftpTestMoved": "Flyttet til {{date}}: den oprindelige dag tillader ikke længere 60 minutters hård træning.",
+      "ftpTestRemoved": "Fjernet: ingen af de resterende dage i din træningsplan tillader 60 minutters hård træning.",
+      "ftpTestRemovedHardWeekDone": "Fjernet: de eneste resterende dage ligger i uger, der allerede har haft deres hårde træningspas.",
+      "ftpTestRemovedRaceWindow": "Fjernet: de eneste resterende dage, hvor den kan placeres, ligger i de sidste 7 dage før din begivenhed.",
+      "ftpTestRemovedWeeklyHours": "Fjernet: ingen af de resterende uger i din træningsplan har plads til den inden for dine ugentlige timer.",
       "ftpWatts": "FTP i watt",
       "futureChanges": "Ændringer påvirker fremtidig træning, som endnu ikke er gennemført.",
       "historicalEvidence": "Læs tidligere grundlag",
@@ -1545,10 +1550,19 @@
         "readLibrary": "Gennemse biblioteket i Plan, og bekræft igen.",
         "workoutsUnavailable": "Ingen træninger passer ind nogen steder i denne træningsplan med dine bekræftede grænser. Redigér grænserne for at fortsætte."
       },
+      "ftpAboveEstimate": "{{watts}} W er {{percent}} % over din eFTP på {{estimate}} W. Kontrollér tallet: alle målværdier er en procentdel af det.",
+      "ftpBelowEstimate": "{{watts}} W er {{percent}} % under din eFTP på {{estimate}} W. Kontrollér tallet: alle målværdier er en procentdel af det.",
+      "ftpField": "Din FTP",
+      "ftpHelp": "Hele watt fra {{min}} til {{max}}.",
+      "ftpInvalid": "Angiv hele watt fra {{min}} til {{max}}.",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "Hovedmål",
       "guidance": "Puls eller oplevet anstrengelse. Ingen FTP-test.",
       "guidanceByFeel": "Målværdier efter fornemmelse, indtil en FTP er sat.",
+      "guidanceChosenFtp": "Målværdier som % af FTP {{watts}} W.",
       "guidanceFtp": "Målværdier som % af din FTP i intervals.icu.",
+      "guidanceFtpTest": "Målværdier efter fornemmelse, indtil din FTP-test sætter en FTP.",
       "guidanceLabel": "Træningsstyring",
       "improveFitness": "Forbedr din fitness",
       "inProgress": "I gang",
@@ -2073,6 +2087,7 @@
         "export": "Eksportér dagens træninger",
         "ftpLine": "Målværdierne bruger FTP {{watts}} W fra intervals.icu.",
         "load": "Træningsbelastning ≈ {{load}}",
+        "max": "Maks",
         "move": "Flyt…",
         "moving": "Flyttes i intervals.icu",
         "note": {
@@ -2088,6 +2103,7 @@
         "onIntervals": "På intervals.icu",
         "onIntervalsYours": "På intervals.icu, med din ændring",
         "part": {
+          "allOut": "Fuld indsats, jævnt",
           "coolDown": "Nedkøling",
           "interval": "Interval",
           "main": "Jævnt",
@@ -2112,11 +2128,13 @@
           "aerobicBase": "Opbygger din aerobe base.",
           "endurance": "Opbygger udholdenhed til lange dage.",
           "recover": "Du restituerer og holder benene i gang.",
+          "setFtp": "Fastlægger din FTP: træneren foreslår 95 % af dine bedste 20 minutter, og du bekræfter den.",
           "sustainedPower": "Opbygger vedvarende effekt lige under din tærskel."
         },
         "whyTitle": "Hvorfor denne træning",
         "zone": {
           "endurance": "Udholdenhed",
+          "ftpTest": "FTP-test",
           "recovery": "Restitution",
           "sweetSpot": "Sweet Spot"
         }

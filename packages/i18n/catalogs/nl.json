@@ -1415,6 +1415,11 @@
         "intervalsFtp": "{{provider}} FTP",
         "manual": "Opgeslagen FTP van de atleet"
       },
+      "ftpTestMoved": "Verplaatst naar {{date}}: de oorspronkelijke dag laat geen 60 minuten zware training meer toe.",
+      "ftpTestRemoved": "Verwijderd: geen enkele resterende dag in je trainingsschema laat 60 minuten zware training toe.",
+      "ftpTestRemovedHardWeekDone": "Verwijderd: de enige resterende dagen vallen in weken die hun zware training al hebben gehad.",
+      "ftpTestRemovedRaceWindow": "Verwijderd: de enige resterende dagen waarop hij past, vallen in de laatste 7 dagen voor je evenement.",
+      "ftpTestRemovedWeeklyHours": "Verwijderd: geen enkele resterende week in je trainingsschema heeft er ruimte voor binnen je uren per week.",
       "ftpWatts": "FTP in watt",
       "futureChanges": "Wijzigingen gelden voor toekomstige, nog niet voltooide trainingen.",
       "historicalEvidence": "Eerdere onderbouwing lezen",
@@ -1545,10 +1550,19 @@
         "readLibrary": "Bekijk de bibliotheek in Plan en bevestig opnieuw.",
         "workoutsUnavailable": "Binnen je bevestigde limieten past er nergens in dit trainingsschema een training. Pas die limieten aan om door te gaan."
       },
+      "ftpAboveEstimate": "{{watts}} W is {{percent}}% hoger dan je eFTP van {{estimate}} W. Controleer het: elke streefwaarde is een percentage van dit getal.",
+      "ftpBelowEstimate": "{{watts}} W is {{percent}}% lager dan je eFTP van {{estimate}} W. Controleer het: elke streefwaarde is een percentage van dit getal.",
+      "ftpField": "Je FTP",
+      "ftpHelp": "Hele watt, van {{min}} tot {{max}}.",
+      "ftpInvalid": "Voer een geheel aantal watt in van {{min}} tot {{max}}.",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "Hoofddoel",
       "guidance": "Hartslag of ervaren inspanning. Geen FTP-test.",
       "guidanceByFeel": "Streefwaarden op gevoel tot er een FTP is ingesteld.",
+      "guidanceChosenFtp": "Streefwaarden als % van FTP {{watts}} W.",
       "guidanceFtp": "Streefwaarden als % van je FTP in intervals.icu.",
+      "guidanceFtpTest": "Streefwaarden op gevoel tot je FTP-test een FTP instelt.",
       "guidanceLabel": "Trainingssturing",
       "improveFitness": "Conditie verbeteren",
       "inProgress": "Bezig",
@@ -2073,6 +2087,7 @@
         "export": "Trainingen van deze dag exporteren",
         "ftpLine": "Streefwaarden gebruiken FTP {{watts}} W uit intervals.icu.",
         "load": "Trainingsbelasting ≈ {{load}}",
+        "max": "Max",
         "move": "Verplaatsen…",
         "moving": "Wordt verplaatst in intervals.icu",
         "note": {
@@ -2088,6 +2103,7 @@
         "onIntervals": "Op intervals.icu",
         "onIntervalsYours": "Op intervals.icu, met jouw wijziging",
         "part": {
+          "allOut": "Voluit, constant",
           "coolDown": "Cooling-down",
           "interval": "Interval",
           "main": "Constant",
@@ -2112,11 +2128,13 @@
           "aerobicBase": "Bouwt je aerobe basis op.",
           "endurance": "Bouwt uithoudingsvermogen op voor lange dagen.",
           "recover": "Je herstelt terwijl je benen in beweging blijven.",
+          "setFtp": "Stelt je FTP vast: de coach stelt 95% van je beste 20 minuten voor, en jij bevestigt die.",
           "sustainedPower": "Bouwt vermogen op dat je lang volhoudt, net onder je drempel."
         },
         "whyTitle": "Waarom deze training",
         "zone": {
           "endurance": "Duur",
+          "ftpTest": "FTP-test",
           "recovery": "Herstel",
           "sweetSpot": "Sweet Spot"
         }

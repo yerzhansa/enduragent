@@ -14,6 +14,7 @@ import {
   fieldClass,
   type QuestionFormProps,
 } from "./plan-creation-choices";
+import { FtpForm } from "./PlanFtpForm";
 import { StartTimingForm } from "./PlanStartForm";
 import { SuccessForm } from "./PlanSuccessForm";
 
@@ -631,6 +632,8 @@ function QuestionForm(props: QuestionFormProps): ReactElement {
       return <BaselineForm {...props} />;
     case "restriction-question":
       return <RestrictionForm {...props} />;
+    case "ftp-question":
+      return <FtpForm {...props} />;
   }
 }
 
@@ -654,6 +657,8 @@ const questionAnswerKey = (question: PlanCreationOpenQuestion): PlanCreationAnsw
       return "baseline";
     case "restriction-question":
       return "restriction";
+    case "ftp-question":
+      return "ftp";
   }
 };
 

@@ -1404,6 +1404,11 @@
         "intervalsFtp": "{{provider}} FTP",
         "manual": "已儲存的運動員 FTP"
       },
+      "ftpTestMoved": "已移至 {{date}}：原定日期已無法安排 60 分鐘高強度訓練。",
+      "ftpTestRemoved": "已移除：計畫中剩餘的每一天都無法安排 60 分鐘高強度訓練。",
+      "ftpTestRemovedHardWeekDone": "已移除：剩餘的日子都在已經進行過高強度訓練的週內。",
+      "ftpTestRemovedRaceWindow": "已移除：剩餘可安排的日子都在賽事前的最後 7 天內。",
+      "ftpTestRemovedWeeklyHours": "已移除：計畫中剩餘的每一週在每週訓練小時數內都沒有空間安排。",
       "ftpWatts": "FTP（瓦）",
       "futureChanges": "變更會影響未來尚未完成的訓練。",
       "historicalEvidence": "檢視歷史依據",
@@ -1533,10 +1538,19 @@
         "readLibrary": "請檢視計畫庫後再次確認。",
         "workoutsUnavailable": "依已確認的限制，此計畫無法安排任何訓練課表。請編輯限制以繼續。"
       },
+      "ftpAboveEstimate": "{{watts}} W 比 eFTP（{{estimate}} W）高出 {{percent}}%。請檢查：所有目標都按這個數值的百分比計算。",
+      "ftpBelowEstimate": "{{watts}} W 比 eFTP（{{estimate}} W）低 {{percent}}%。請檢查：所有目標都按這個數值的百分比計算。",
+      "ftpField": "你的 FTP",
+      "ftpHelp": "{{min}} 至 {{max}} 的整數瓦數。",
+      "ftpInvalid": "請輸入 {{min}} 至 {{max}} 的整數瓦數。",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "主要目標",
       "guidance": "依心率或自覺強度訓練，無需 FTP 測試。",
       "guidanceByFeel": "設定 FTP 之前依體感設定目標。",
+      "guidanceChosenFtp": "目標以 FTP {{watts}} W 的 % 表示。",
       "guidanceFtp": "目標以 intervals.icu 中 FTP 的 % 表示。",
+      "guidanceFtpTest": "透過 FTP 測試得出 FTP 之前，依體感設定目標。",
       "guidanceLabel": "訓練指引",
       "improveFitness": "提升體能",
       "inProgress": "進行中",
@@ -2028,6 +2042,7 @@
         "export": "匯出這一天的訓練課表",
         "ftpLine": "目標使用來自 intervals.icu 的 FTP {{watts}} W。",
         "load": "負荷 ≈ {{load}}",
+        "max": "最大",
         "move": "移動…",
         "moving": "正在 intervals.icu 中移動",
         "note": {
@@ -2043,6 +2058,7 @@
         "onIntervals": "已在 intervals.icu 上",
         "onIntervalsYours": "已在 intervals.icu 上，含你的修改",
         "part": {
+          "allOut": "全力，穩定",
           "coolDown": "緩和",
           "interval": "間歇",
           "main": "穩定",
@@ -2067,11 +2083,13 @@
           "aerobicBase": "打好有氧基礎。",
           "endurance": "為長時間訓練日累積耐力。",
           "recover": "讓雙腿持續轉動的同時得到恢復。",
+          "setFtp": "設定 FTP：教練建議取你最好 20 分鐘的 95%，由你確認。",
           "sustainedPower": "提升略低於閾值的持續功率。"
         },
         "whyTitle": "為何安排此訓練課表",
         "zone": {
           "endurance": "耐力",
+          "ftpTest": "FTP 測試",
           "recovery": "恢復",
           "sweetSpot": "甜蜜點"
         }
