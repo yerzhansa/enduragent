@@ -673,6 +673,17 @@ describe("planned against done for one ride", () => {
     expect(readingOf(hard35, [480, 240, 180, 240, 180, 120])).toHaveLength(8);
   });
 
+  it("counts laps within 4 s of each other as one length", () => {
+    const threeTimesTen = steadyWorkout([
+      ["warm-up", 600],
+      ["main", 600],
+      ["cool-down", 600],
+    ]);
+
+    expect(readingOf(THRESHOLD_4X8, [603, 600, 237])).toBe("time/laps-dont-match");
+    expect(readingOf(threeTimesTen, [602, 598, 600])).toHaveLength(3);
+  });
+
   it.each([
     { pattern: "rests 60 s long", workS: 480, restS: 300, rest: { kind: "long", seconds: 60 } },
     { pattern: "rests 60 s short", workS: 480, restS: 180, rest: { kind: "short", seconds: 60 } },
