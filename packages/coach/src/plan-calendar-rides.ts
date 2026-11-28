@@ -332,6 +332,7 @@ async function ridesInside(
 export interface RideInPlan {
   readonly ride: PlanCalendarRide;
   readonly planned: boolean;
+  readonly confirmedWorkout: PlanWorkoutRecord | null;
   readonly week: {
     readonly index: number;
     readonly workouts: readonly PlanCalendarRideWorkout[];
@@ -363,9 +364,14 @@ export async function readRideInPlan(
       : trainingWeeks(context.plan).find(
           (entry) => ride.dateKey >= entry.startDateKey && ride.dateKey <= entry.endDateKey,
         );
+  const match = ride.match;
   return {
     ride,
     planned: context !== null,
+    confirmedWorkout:
+      context === null || match.kind !== "confirmed"
+        ? null
+        : (context.workouts.get(match.planWorkoutId) ?? null),
     week:
       context === null || week === undefined
         ? null

@@ -62,7 +62,7 @@ export interface PlanCalendarReadDeps {
   readonly athleteId: string | null;
 }
 
-function contentOf(structureJson: string): { readonly content?: PlanWorkoutContent } {
+export function contentOf(structureJson: string): { readonly content?: PlanWorkoutContent } {
   const structure: unknown = JSON.parse(structureJson);
   const content =
     typeof structure === "object" && structure !== null && "content" in structure

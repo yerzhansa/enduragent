@@ -22,6 +22,7 @@ import { planDetails, saveEndChoice } from "./plan-calendar-details.js";
 import { moveWorkout } from "./plan-calendar-move.js";
 import { saveWorkoutNote } from "./plan-calendar-note.js";
 import { readPlanCalendar } from "./plan-calendar-read.js";
+import { readRidePlanDetail } from "./plan-calendar-ride-detail.js";
 import { releaseReplacedPlans } from "./plan-calendar-replace.js";
 import { createPlanCalendarReview, type RideVerdictModel } from "./plan-calendar-review.js";
 import { decideRide, readRides } from "./plan-calendar-rides.js";
@@ -133,6 +134,11 @@ export function createPlanCalendarOperations(
           }
           return decided;
         }
+        case "ride-plan-detail":
+          return readRidePlanDetail(
+            { store: deps.store, todayDateKey: deps.todayDateKey, rideFtp },
+            request.activityId,
+          );
         case "read-review":
           return review.read(request.activityId);
         case "write-verdict":

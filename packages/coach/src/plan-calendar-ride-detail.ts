@@ -1,0 +1,145 @@
+import type { PlanCalendarRidePlanDetailRead } from "@enduragent/coach-contract";
+import {
+  ridePlanDetail,
+  type RideLap,
+  type RideLaps,
+  type RideSample,
+} from "@enduragent/engine/calendar";
+import {
+  CanonicalActivityReadError,
+  createCanonicalActivityReader,
+  type MigratorStore,
+  type SqlStore,
+} from "@enduragent/kernel/store";
+import { z } from "zod";
+import { readIcuStreams } from "./icu-streams.js";
+import type { RideFtpReader } from "./one-ftp-rides.js";
+import { contentOf } from "./plan-calendar-read.js";
+import { readRideInPlan } from "./plan-calendar-rides.js";
+
+export interface RidePlanDetailDeps {
+  readonly store: SqlStore & Pick<MigratorStore, "transaction">;
+  readonly todayDateKey: () => number;
+  readonly rideFtp: RideFtpReader;
+}
+
+const ZoneSecondsSchema = z.array(z.number().nonnegative());
+
+async function readable<T>(read: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await read();
+  } catch (error) {
+    if (error instanceof CanonicalActivityReadError) return undefined;
+    throw error;
+  }
+}
+
+function samplesFrom(
+  offsets: readonly (number | null)[],
+  power: readonly (number | null)[],
+  heartRate: readonly (number | null)[],
+): RideSample[] {
+  const samples: RideSample[] = [];
+  for (const [index, offsetS] of offsets.entries()) {
+    if (offsetS === null || !Number.isFinite(offsetS)) continue;
+    samples.push({ offsetS, power: power[index] ?? null, heartRate: heartRate[index] ?? null });
+  }
+  return samples.sort((left, right) => left.offsetS - right.offsetS);
+}
+
+async function lapsOf(store: SqlStore, activityId: string, rideStartS: number): Promise<RideLaps> {
+  const activity = await readable(() =>
+    createCanonicalActivityReader(store).getActivity({ id: activityId }),
+  );
+  if (activity === undefined) return { kind: "unplaced" };
+  const laps: RideLap[] = [];
+  for (const lap of activity.laps) {
+    if (lap.startEpochSeconds === null || lap.elapsedSeconds === null) return { kind: "unplaced" };
+    laps.push({
+      startS: Math.max(0, Math.round(lap.startEpochSeconds - rideStartS)),
+      elapsedS: Math.round(lap.elapsedSeconds),
+      timerS: Math.round(lap.timerSeconds ?? lap.elapsedSeconds),
+    });
+  }
+  return { kind: "placed", laps };
+}
+
+async function fileSamples(
+  store: SqlStore,
+  activityId: string,
+  rideStartS: number,
+): Promise<RideSample[] | null> {
+  const streams = await readable(() =>
+    createCanonicalActivityReader(store).getStreams({
+      id: activityId,
+      channels: ["time", "power", "heart_rate"],
+    }),
+  );
+  const time = streams?.channels.time;
+  const power = streams?.channels.power ?? [];
+  const heartRate = streams?.channels.heart_rate ?? [];
+  if (time === undefined || [...power, ...heartRate].every((value) => value === null)) return null;
+  return samplesFrom(
+    time.map((at) => (at === null ? null : at - rideStartS)),
+    power,
+    heartRate,
+  );
+}
+
+async function intervalsSamples(store: SqlStore, activityId: string): Promise<RideSample[] | null> {
+  const row = await store.get(
+    `SELECT external_id FROM source_record WHERE session_key=? AND source='intervals-icu'
+ORDER BY external_id LIMIT 1`,
+    [activityId],
+  );
+  if (typeof row?.external_id !== "string") return null;
+  const streams = (await readIcuStreams(store, new Set([row.external_id]))).get(row.external_id);
+  return streams === undefined
+    ? null
+    : samplesFrom(streams.time, streams.watts ?? [], streams.heartrate ?? []);
+}
+
+async function heartRateZoneSeconds(
+  store: SqlStore,
+  activityId: string,
+): Promise<readonly number[] | null> {
+  const row = await store.get(
+    `SELECT json_extract(summary_json, '$.icu_hr_zone_times') AS zones FROM session
+WHERE session_key=? AND json_valid(summary_json)`,
+    [activityId],
+  );
+  if (typeof row?.zones !== "string") return null;
+  const zones = ZoneSecondsSchema.safeParse(JSON.parse(row.zones));
+  return zones.success ? zones.data : null;
+}
+
+export function readRidePlanDetail(
+  deps: RidePlanDetailDeps,
+  activityId: string,
+): Promise<PlanCalendarRidePlanDetailRead> {
+  return deps.store.transaction(async () => {
+    const read = await readRideInPlan(deps.store, deps.todayDateKey(), activityId, deps.rideFtp);
+    const workout = read?.confirmedWorkout ?? null;
+    if (read === undefined || workout === null) {
+      return { status: "ride-plan-detail", activityId, detail: { kind: "not-confirmed" } };
+    }
+    const ride = read.ride;
+    const rideStartS = ride.startEpochSeconds;
+    return {
+      status: "ride-plan-detail",
+      activityId,
+      detail: ridePlanDetail({
+        planWorkoutId: workout.id,
+        plannedS: workout.durationS,
+        content: contentOf(workout.structureJson).content,
+        ftpWatts: ride.ftp.kind === "known" ? ride.ftp.watts : null,
+        ride: { seconds: ride.durationS, load: ride.load, averagePowerW: ride.averagePowerW },
+        laps: await lapsOf(deps.store, activityId, rideStartS),
+        samples:
+          (await fileSamples(deps.store, activityId, rideStartS)) ??
+          (await intervalsSamples(deps.store, activityId)),
+        heartRateZoneSeconds: await heartRateZoneSeconds(deps.store, activityId),
+      }),
+    };
+  });
+}

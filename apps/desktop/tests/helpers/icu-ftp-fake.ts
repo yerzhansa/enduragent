@@ -74,7 +74,11 @@ export async function landIcuRideSettings(
 export async function landIcuStreams(
   store: SqlStore,
   providerActivityId: string,
-  streams: { readonly time: readonly number[]; readonly watts: readonly (number | null)[] },
+  streams: {
+    readonly time: readonly number[];
+    readonly watts: readonly (number | null)[];
+    readonly heartrate?: readonly (number | null)[];
+  },
 ): Promise<void> {
   const sources = repository(store);
   const externalId = `streams:${providerActivityId}`;
@@ -93,7 +97,11 @@ export async function landIcuStreams(
     artifactKey,
     archiveAddress: address,
     endpoint: "streams",
-    normalizedPayloadJson: canonicalJson({ time: [...streams.time], watts: [...streams.watts] }),
+    normalizedPayloadJson: canonicalJson({
+      time: [...streams.time],
+      watts: [...streams.watts],
+      ...(streams.heartrate === undefined ? {} : { heartrate: [...streams.heartrate] }),
+    }),
   });
 }
 
