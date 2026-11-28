@@ -140,6 +140,44 @@ const AS_PLANNED: readonly Ridden[] = [
   { seconds: 720, watts: 140 },
 ];
 
+function pausedRide(
+  parts: readonly Ridden[],
+  pause: { readonly lap: number; readonly afterS: number; readonly seconds: number },
+): { laps: RideLap[]; samples: RideSample[] } {
+  const laps: RideLap[] = [];
+  const samples: RideSample[] = [];
+  let clockS = 0;
+  for (const [index, part] of parts.entries()) {
+    const startS = clockS;
+    const pausedS = index === pause.lap ? pause.seconds : 0;
+    for (let offset = 0; offset < part.seconds; offset += 1) {
+      if (offset === pause.afterS) clockS += pausedS;
+      samples.push({ offsetS: clockS, power: part.watts, heartRate: 150 });
+      clockS += 1;
+    }
+    if (pause.afterS >= part.seconds) clockS += pausedS;
+    laps.push({ startS, elapsedS: part.seconds + pausedS, timerS: part.seconds });
+  }
+  return { laps, samples };
+}
+
+function microIntervals(blocks: readonly number[]): PlanWorkoutContent {
+  return {
+    version: 1,
+    zone: "sweet-spot",
+    load: 150,
+    why: "sustained-power",
+    blocks: blocks.map((times) => ({
+      kind: "repeat",
+      times,
+      steps: [
+        { part: "interval", seconds: 30, target: { kind: "range", low: 110, high: 120 } },
+        { part: "recovery", seconds: 30, target: { kind: "steady", percent: 50 } },
+      ],
+    })),
+  };
+}
+
 function alignmentOf(parts: readonly Ridden[]) {
   const ride = ridden(parts);
   return steps(detail({ laps: { kind: "placed", laps: ride.laps }, samples: ride.samples }))
@@ -516,6 +554,74 @@ describe("planned against done for one ride", () => {
     expect(Math.max(...(rep?.points ?? []).map(([offset]) => offset))).toBeLessThan(480);
   });
 
+  it("ends a lap's line at the timer length the table reports when the ride paused in the lap", () => {
+    const rep4 = (pause: {
+      readonly lap: number;
+      readonly afterS: number;
+      readonly seconds: number;
+    }) => {
+      const ride = pausedRide(BOARD_PARTS, pause);
+      const alignment = byLaps(
+        detail({ laps: { kind: "placed", laps: ride.laps }, samples: ride.samples }),
+      );
+      if (alignment.chart.kind !== "power") throw new Error("Expected a chart");
+      return {
+        done: alignment.slots[7]?.done,
+        points: alignment.chart.segments.find((segment) => segment.firstStep === 7)?.points ?? [],
+      };
+    };
+    const atTheEnd = rep4({ lap: 7, afterS: 370, seconds: 110 });
+    const inTheMiddle = rep4({ lap: 7, afterS: 200, seconds: 110 });
+
+    for (const { done, points } of [atTheEnd, inTheMiddle]) {
+      expect(done).toMatchObject({ seconds: 370, length: { kind: "short", seconds: 110 } });
+      expect(Math.max(...points.map(([offset]) => offset))).toBeLessThan(370);
+      expect(Math.max(...points.map(([offset]) => offset))).toBeGreaterThan(340);
+      expect(points.every(([, watts]) => watts === 268)).toBe(true);
+    }
+  });
+
+  it("keeps one point per step up to 300 steps and draws no chart past that", () => {
+    const run = (blocks: readonly number[]) => {
+      const content = microIntervals(blocks);
+      const ride = ridden(
+        content.blocks.flatMap((block) =>
+          block.kind === "repeat"
+            ? Array.from({ length: block.times * 2 }, (_, index) => ({
+                seconds: 30,
+                watts: index % 2 === 0 ? 320 : 140,
+              }))
+            : [],
+        ),
+      );
+      const plannedS = ride.laps.length * 30;
+      const result = steps(
+        detail({
+          content,
+          plannedS,
+          ride: { seconds: plannedS, load: 150, averagePowerW: 230 },
+          laps: { kind: "placed", laps: ride.laps },
+          samples: ride.samples,
+        }),
+      );
+      return { result, alignment: byLaps(result) };
+    };
+    const atTheCap = run([20, 20, 20, 20, 20, 20, 20, 10]);
+    const pastTheCap = run([20, 20, 20, 20, 20, 20, 20, 20]);
+    if (atTheCap.alignment.chart.kind !== "power") throw new Error("Expected a chart");
+
+    expect(atTheCap.result.steps).toHaveLength(300);
+    expect(atTheCap.alignment.chart.segments).toHaveLength(300);
+    expect(atTheCap.alignment.chart.segments.every((segment) => segment.points.length === 1)).toBe(
+      true,
+    );
+    expect(pastTheCap.result.steps).toHaveLength(320);
+    expect(pastTheCap.alignment.chart).toEqual({ kind: "none", reason: "too-many-steps" });
+    expect(JSON.stringify(pastTheCap.result).length).toBeLessThan(
+      JSON.stringify(atTheCap.result).length * 1.1,
+    );
+  });
+
   it("keeps the series to 300 points with each segment starting on its step's boundary", () => {
     const result = detail({
       laps: { kind: "placed", laps: BOARD_RIDE.laps },
@@ -600,6 +706,20 @@ describe("planned against done for one ride", () => {
         }),
       ).heartRate,
     ).toBeNull();
+  });
+
+  it("reports no power, not no FTP, for a heart-rate-only ride with an unknown FTP", () => {
+    const ride = ridden(BOARD_PARTS.map((part) => ({ seconds: part.seconds, watts: null })));
+    const result = detail({
+      ftpWatts: null,
+      ride: { seconds: 4_440, load: 80, averagePowerW: null },
+      laps: { kind: "placed", laps: ride.laps },
+      samples: ride.samples,
+      heartRateZoneSeconds: [600, 1_200, 1_800, 840, 0],
+    });
+
+    expect(byLaps(result).chart).toEqual({ kind: "none", reason: "no-power" });
+    expect(steps(result).heartRate).toEqual({ fromZone: 3, toZone: 4, percent: 59 });
   });
 
   it("returns the planned length only for a workout with no content", () => {

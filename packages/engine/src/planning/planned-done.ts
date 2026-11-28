@@ -80,8 +80,8 @@ interface LapReading {
 interface ChartWindow {
   readonly firstStep: number;
   readonly lastStep: number;
-  readonly startS: number;
   readonly seconds: number;
+  readonly samples: readonly RideSample[];
 }
 
 interface Rep {
@@ -300,7 +300,7 @@ function placedOf(window: LapWindow, samples: readonly RideSample[] | null): Pla
   };
 }
 
-function weightedPower(reps: readonly Rep[]): number | null {
+function repsAveragePowerW(reps: readonly Rep[]): number | null {
   let seconds = 0;
   let work = 0;
   for (const { done } of reps) {
@@ -316,7 +316,7 @@ function repeatRow(role: "work" | "rest", reps: readonly Rep[]): PlanCalendarPla
     kind: "repeat",
     role,
     reps: reps.map(({ rep, slot }) => ({ rep, slot })),
-    averagePowerW: weightedPower(reps),
+    averagePowerW: repsAveragePowerW(reps),
   };
 }
 
@@ -375,12 +375,15 @@ function chartOf(
   samples: readonly RideSample[] | null,
   windowsFor: (samples: readonly RideSample[]) => readonly ChartWindow[],
 ): PlanCalendarRideChart {
-  if (ftpWatts === null) return { kind: "none", reason: "no-ftp" };
   if (samples === null || samples.every((sample) => sample.power === null)) {
     return { kind: "none", reason: "no-power" };
   }
+  if (ftpWatts === null) return { kind: "none", reason: "no-ftp" };
   const windows = windowsFor(samples);
-  const total = windows.reduce((sum, window) => sum + window.seconds, 0);
+  if (windows.length > PLAN_CALENDAR_SERIES_POINTS) {
+    return { kind: "none", reason: "too-many-steps" };
+  }
+  const total = sum(windows.map((window) => window.seconds));
   const budget = Math.max(1, PLAN_CALENDAR_SERIES_POINTS - windows.length);
   const width = Math.max(SAMPLE_SECONDS, Math.ceil(total / budget));
   return {
@@ -389,7 +392,7 @@ function chartOf(
       const points: [number, number | null][] = [];
       for (let offset = 0; offset < window.seconds; offset += width) {
         const end = Math.min(offset + width, window.seconds);
-        const bucket = samplesIn(samples, window.startS + offset, window.startS + end);
+        const bucket = samplesIn(window.samples, offset, end);
         points.push([offset, rounded(mean(bucket.map((sample) => sample.power)), MAX_WATTS)]);
       }
       return { firstStep: window.firstStep, lastStep: window.lastStep, points };
@@ -397,16 +400,49 @@ function chartOf(
   };
 }
 
+function shifted(samples: readonly RideSample[], fromS: number, toS: number): RideSample[] {
+  return samplesIn(samples, fromS, toS).map((sample) => ({
+    ...sample,
+    offsetS: sample.offsetS - fromS,
+  }));
+}
+
 function timeWindows(
   steps: readonly ExpandedStep[],
   samples: readonly RideSample[],
 ): ChartWindow[] {
   const endS = (samples.at(-1)?.offsetS ?? 0) + SAMPLE_SECONDS;
-  return steps.map(({ step }, index) => ({
-    firstStep: index,
-    lastStep: index,
-    startS: step.startS,
-    seconds: Math.max(0, Math.min(step.seconds, endS - step.startS)),
+  return steps.map(({ step }, index) => {
+    const seconds = Math.max(0, Math.min(step.seconds, endS - step.startS));
+    return {
+      firstStep: index,
+      lastStep: index,
+      seconds,
+      samples: shifted(samples, step.startS, step.startS + seconds),
+    };
+  });
+}
+
+function movingSamples(samples: readonly RideSample[], lap: RideLap): RideSample[] {
+  const inLap = samplesIn(samples, lap.startS, lap.startS + lap.elapsedS);
+  const moving: RideSample[] = [];
+  let movingS = 0;
+  for (const [index, sample] of inLap.entries()) {
+    const previous = inLap[index - 1];
+    if (previous !== undefined) {
+      movingS += Math.min(sample.offsetS - previous.offsetS, SAMPLE_SECONDS);
+    }
+    moving.push({ ...sample, offsetS: movingS });
+  }
+  return moving;
+}
+
+function lapWindows(ridden: readonly LapWindow[], samples: readonly RideSample[]): ChartWindow[] {
+  return ridden.map((window) => ({
+    firstStep: window.firstStep,
+    lastStep: window.lastStep,
+    seconds: Math.min(lapSeconds(window.lap), window.plannedS),
+    samples: movingSamples(samples, window.lap),
   }));
 }
 
@@ -436,14 +472,7 @@ function alignmentOf(
       done,
     })),
     rows: rowsOf(placed),
-    chart: chartOf(input.ftpWatts, input.samples, () =>
-      reading.ridden.map((window) => ({
-        firstStep: window.firstStep,
-        lastStep: window.lastStep,
-        startS: window.lap.startS,
-        seconds: Math.min(window.lap.elapsedS, window.plannedS),
-      })),
-    ),
+    chart: chartOf(input.ftpWatts, input.samples, (samples) => lapWindows(reading.ridden, samples)),
   };
 }
 

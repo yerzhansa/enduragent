@@ -87,7 +87,9 @@ export const PlanCalendarPlannedDoneRowSchema = z.discriminatedUnion("kind", [
 export type PlanCalendarPlannedDoneRow = z.infer<typeof PlanCalendarPlannedDoneRowSchema>;
 
 export const PlanCalendarRideChartSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("none"), reason: z.enum(["no-ftp", "no-power"]) }).strict(),
+  z
+    .object({ kind: z.literal("none"), reason: z.enum(["no-ftp", "no-power", "too-many-steps"]) })
+    .strict(),
   z
     .object({
       kind: z.literal("power"),
