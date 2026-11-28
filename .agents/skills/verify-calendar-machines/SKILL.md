@@ -48,6 +48,7 @@ Each rule is a TLA+ invariant with the same name. The test's walk checks it as a
 | `AnsweredTestIsNotAskedAgain` (engine only) | The coach asks again about a planned test the athlete already answered, or an older one. | `does not ask again about a planned test the athlete already answered`, `ignores an older planned test once a later one was answered` |
 | `NothingWithoutConsent` | A week reaches intervals.icu without the athlete's Approve. | `sends nothing before the first Approve`, `waits for each later week's Approve when the setting asks` |
 | `ThisWeekAndNextAreThere` | This Training Week or next is missing from intervals.icu after a run. | `sends this week and next when the first Change Set is approved late`, `sends every due week after the app was closed for more than seven days` |
+| `NothingSentBeforeTheFtp` | A first week goes out while the FTP the athlete chose in Plan creation is still unset, so its workouts reach the head unit without watts or with a number intervals.icu never held. | `sends nothing until the FTP is set or dropped, and Retry then sends` (coach `plan-calendar-approve-ftp.test.ts`) |
 | `TodayIsKept` | End or Replace deletes today's workout, or keeps the next day's when the cleanup retries a day later. | `keeps today's workout when the Plan ends`, `removes from the day after the Plan closed, even when the cleanup retries a day later` |
 | `NeverTwoPlansOnIntervals` | The new Plan's weeks go out while the old ones are still there. | `sends the new Plan's weeks only after the old ones are removed and checked` |
 | `LocalFirst` | A failed cleanup reopens the old Plan. | `closes the Plan locally before any cleanup runs` |
@@ -77,6 +78,8 @@ Each model has two variants:
 - `built`: the design as the engine implements it. Every rule holds.
 - `before`: the design as approved before the statechart pass. The rules in the table below break.
 
+The weeks model also has `without-ftp-gate`: the first Approve gives consent at once and the FTP chosen in Plan creation is written after it, instead of being set, found in intervals.icu, or dropped first.
+
 The icu model also has one variant per fix, with only that fix off, to show that each fix is needed on its own.
 
 | Variant | Breaks |
@@ -89,6 +92,7 @@ The icu model also has one variant per fix, with only that fix off, to show that
 | `text/before` | `KeptTextIsHonest`, `OpenAfterModelFailureSpendsNothing` |
 | `ftp/before` | `NeverOverwriteAnUnseenFtp`, `PlannedTestIsAnswered`, `ShownProposalFollowsIcu` |
 | `weeks/before` | `ThisWeekAndNextAreThere` |
+| `weeks/without-ftp-gate` | `NothingSentBeforeTheFtp`: the first Approve gives consent before the chosen FTP is set, so a run can send the weeks while the write is still to come or fails |
 | `plan/before` | `TodayIsKept`, `NeverTwoPlansOnIntervals`, `YourChangesAreNotDeletedByItself` |
 
 ## What is not built
