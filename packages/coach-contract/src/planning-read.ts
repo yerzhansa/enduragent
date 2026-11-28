@@ -67,6 +67,7 @@ export const ActivePlanReadModelSchema = z
     navigation: PlanNavigationTargetSchema,
     upcomingNotes: z.array(PlanUpcomingNoteSchema).max(PLAN_UPCOMING_NOTES_MAX).optional(),
     upcomingNotesLeftOut: z.number().int().nonnegative().optional(),
+    ftpKnown: z.boolean().optional(),
   })
   .strict()
   .superRefine((value, context) => {
