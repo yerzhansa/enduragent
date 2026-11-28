@@ -10,6 +10,7 @@ const PlanWorkoutTargetSchema = z.discriminatedUnion("kind", [
     .strict()
     .refine((target) => target.low < target.high, { message: "range low must be below high" }),
   z.object({ kind: z.literal("ramp"), from: PercentSchema, to: PercentSchema }).strict(),
+  z.object({ kind: z.literal("max") }).strict(),
 ]);
 export type PlanWorkoutTarget = z.infer<typeof PlanWorkoutTargetSchema>;
 
@@ -37,13 +38,32 @@ export type PlanWorkoutBlock = z.infer<typeof PlanWorkoutBlockSchema>;
 export const PlanWorkoutContentSchema = z
   .object({
     version: z.literal(1),
-    zone: z.enum(["recovery", "endurance", "sweet-spot"]),
+    zone: z.enum(["recovery", "endurance", "sweet-spot", "ftp-test"]),
     load: z.number().int().min(0).max(2_000),
-    why: z.enum(["recover", "aerobic-base", "endurance", "sustained-power"]),
+    why: z.enum(["recover", "aerobic-base", "endurance", "sustained-power", "set-ftp"]),
     blocks: z.array(PlanWorkoutBlockSchema).min(1).max(40),
   })
-  .strict();
+  .strict()
+  .superRefine((content, context) => {
+    content.blocks.forEach((block, index) => {
+      const allOut =
+        block.kind === "step"
+          ? block.step.target.kind === "max" &&
+            (block.step.part !== "main" || content.zone !== "ftp-test")
+          : block.steps.some((step) => step.target.kind === "max");
+      if (allOut)
+        context.addIssue({
+          code: "custom",
+          path: ["blocks", index],
+          message: "all out only in the FTP test's main step",
+        });
+    });
+  });
 export type PlanWorkoutContent = z.infer<typeof PlanWorkoutContentSchema>;
+
+function hasAllOut(content: PlanWorkoutContent): boolean {
+  return content.blocks.some((block) => block.kind === "step" && block.step.target.kind === "max");
+}
 
 export function planWorkoutContentSeconds(content: PlanWorkoutContent): number {
   return content.blocks.reduce(
@@ -60,7 +80,7 @@ export const PlanCreationDraftWorkoutSchema = z
   .object({
     id: z.string().min(1).max(128),
     name: z.string().min(1).max(512),
-    kind: z.enum(["hard", "endurance", "long", "easy", "event"]),
+    kind: z.enum(["hard", "endurance", "long", "easy", "event", "ftp-test"]),
     date: TrainingExportCivilDateSchema.nullable(),
     minutes: z.number().positive().max(1440),
     pinned: z.boolean(),
@@ -74,6 +94,12 @@ export const PlanCreationDraftWorkoutSchema = z
     if (workout.content === undefined) return;
     if (workout.kind === "event") {
       context.addIssue({ code: "custom", path: ["content"], message: "event has no content" });
+    } else if (workout.kind !== "ftp-test" && hasAllOut(workout.content)) {
+      context.addIssue({
+        code: "custom",
+        path: ["content"],
+        message: "all out only in the FTP test",
+      });
     } else if (planWorkoutContentSeconds(workout.content) !== workout.minutes * 60) {
       context.addIssue({ code: "custom", path: ["content"], message: "steps must fill minutes" });
     }

@@ -1533,10 +1533,19 @@
         "readLibrary": "プランライブラリを確認してから、再度確定してください。",
         "workoutsUnavailable": "確定した制限では、このプランのどの期間にもワークアウトを組み込めません。続けるには制限を編集してください。"
       },
+      "ftpAboveEstimate": "{{watts}} WはeFTPの{{estimate}} Wより{{percent}}%高い値です。確認してください。すべての目標値はこの数値に対する%で決まります。",
+      "ftpBelowEstimate": "{{watts}} WはeFTPの{{estimate}} Wより{{percent}}%低い値です。確認してください。すべての目標値はこの数値に対する%で決まります。",
+      "ftpField": "あなたのFTP",
+      "ftpHelp": "{{min}}〜{{max}}の整数のワット数で入力します。",
+      "ftpInvalid": "{{min}}〜{{max}}の整数でワット数を入力してください。",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "主な目標",
       "guidance": "心拍数または自覚的運動強度を使用します。FTPテストは行いません。",
       "guidanceByFeel": "FTPが設定されるまでは感覚で目標を決めます。",
+      "guidanceChosenFtp": "FTP {{watts}} Wに対する%で目標を示します。",
       "guidanceFtp": "intervals.icuのFTPに対する%で目標を示します。",
+      "guidanceFtpTest": "FTPテストでFTPが設定されるまでは感覚で目標を決めます。",
       "guidanceLabel": "強度の目安",
       "improveFitness": "フィットネスを向上",
       "inProgress": "進行中",
@@ -2028,6 +2037,7 @@
         "export": "この日のワークアウトをエクスポート",
         "ftpLine": "目標値はintervals.icuから取得したFTP {{watts}} Wを使用しています。",
         "load": "負荷 ≈ {{load}}",
+        "max": "最大",
         "move": "移動…",
         "moving": "intervals.icuで移動中",
         "note": {
@@ -2043,6 +2053,7 @@
         "onIntervals": "intervals.icuに送信済み",
         "onIntervalsYours": "intervals.icuに送信済み（自分の変更あり）",
         "part": {
+          "allOut": "全力・一定強度",
           "coolDown": "クールダウン",
           "interval": "インターバル",
           "main": "一定強度",
@@ -2067,11 +2078,13 @@
           "aerobicBase": "有酸素ベースを作ります。",
           "endurance": "長い日に備えてエンデュランスを高めます。",
           "recover": "脚を動かし続けながら回復できます。",
+          "setFtp": "FTPを設定します。コーチがベストの20分間の95%を提案し、確認して確定します。",
           "sustainedPower": "閾値のすぐ下で持続パワーを高めます。"
         },
         "whyTitle": "このワークアウトの目的",
         "zone": {
           "endurance": "エンデュランス",
+          "ftpTest": "FTPテスト",
           "recovery": "リカバリー",
           "sweetSpot": "スイートスポット"
         }

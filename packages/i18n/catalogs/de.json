@@ -1545,10 +1545,19 @@
         "readLibrary": "Sieh in der Planbibliothek nach und bestätige erneut.",
         "workoutsUnavailable": "Unter deinen bestätigten Limits passt kein Training in diesen Plan. Bearbeite die Limits, um fortzufahren."
       },
+      "ftpAboveEstimate": "{{watts}} W liegt {{percent}}% über deiner eFTP von {{estimate}} W. Prüfe den Wert: Jeder Zielwert ist ein Prozentsatz dieser Zahl.",
+      "ftpBelowEstimate": "{{watts}} W liegt {{percent}}% unter deiner eFTP von {{estimate}} W. Prüfe den Wert: Jeder Zielwert ist ein Prozentsatz dieser Zahl.",
+      "ftpField": "Deine FTP",
+      "ftpHelp": "Ganze Watt von {{min}} bis {{max}}.",
+      "ftpInvalid": "Gib eine ganze Wattzahl von {{min}} bis {{max}} ein.",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "Hauptziel",
       "guidance": "Herzfrequenz oder wahrgenommene Anstrengung. Kein FTP-Test.",
       "guidanceByFeel": "Zielwerte nach Gefühl, bis eine FTP festgelegt ist.",
+      "guidanceChosenFtp": "Zielwerte in % von FTP {{watts}} W.",
       "guidanceFtp": "Zielwerte in % deiner FTP in intervals.icu.",
+      "guidanceFtpTest": "Zielwerte nach Gefühl, bis dein FTP-Test eine FTP festlegt.",
       "guidanceLabel": "Steuerung",
       "improveFitness": "Fitness verbessern",
       "inProgress": "In Bearbeitung",
@@ -2073,6 +2082,7 @@
         "export": "Trainings dieses Tages exportieren",
         "ftpLine": "Zielwerte verwenden FTP {{watts}} W aus intervals.icu.",
         "load": "Trainingsbelastung ≈ {{load}}",
+        "max": "Maximal",
         "move": "Verschieben…",
         "moving": "Wird in intervals.icu verschoben",
         "note": {
@@ -2088,6 +2098,7 @@
         "onIntervals": "In intervals.icu",
         "onIntervalsYours": "In intervals.icu, mit deiner Änderung",
         "part": {
+          "allOut": "Vollgas, gleichmäßig",
           "coolDown": "Cooldown",
           "interval": "Intervall",
           "main": "Gleichmäßig",
@@ -2112,11 +2123,13 @@
           "aerobicBase": "Baut deine aerobe Grundlage auf.",
           "endurance": "Baut Ausdauer für lange Tage auf.",
           "recover": "Du erholst dich und hältst die Beine in Bewegung.",
+          "setFtp": "Legt deine FTP fest: Der Coach schlägt 95% deiner besten 20 Minuten vor, und du bestätigst sie.",
           "sustainedPower": "Baut Dauerleistung knapp unter deiner Schwelle auf."
         },
         "whyTitle": "Warum dieses Training",
         "zone": {
           "endurance": "Ausdauer",
+          "ftpTest": "FTP-Test",
           "recovery": "Erholung",
           "sweetSpot": "Sweet Spot"
         }

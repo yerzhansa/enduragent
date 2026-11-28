@@ -1533,10 +1533,19 @@
         "readLibrary": "请查看计划库后再次确认。",
         "workoutsUnavailable": "按已确认的限制，此计划无法安排任何训练课程。请编辑限制以继续。"
       },
+      "ftpAboveEstimate": "{{watts}} W 比 eFTP（{{estimate}} W）高出 {{percent}}%。请检查：所有目标都按这个数值的百分比计算。",
+      "ftpBelowEstimate": "{{watts}} W 比 eFTP（{{estimate}} W）低 {{percent}}%。请检查：所有目标都按这个数值的百分比计算。",
+      "ftpField": "你的 FTP",
+      "ftpHelp": "{{min}} 至 {{max}} 之间的整数瓦数。",
+      "ftpInvalid": "请输入 {{min}} 至 {{max}} 之间的整数瓦数。",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "主要目标",
       "guidance": "根据心率或主观用力程度训练，无需 FTP 测试。",
       "guidanceByFeel": "设置 FTP 之前按体感设定目标。",
+      "guidanceChosenFtp": "目标以 FTP {{watts}} W 的 % 表示。",
       "guidanceFtp": "目标以 intervals.icu 中 FTP 的 % 表示。",
+      "guidanceFtpTest": "通过 FTP 测试得出 FTP 之前，按体感设定目标。",
       "guidanceLabel": "训练指引",
       "improveFitness": "提升体能",
       "inProgress": "进行中",
@@ -2028,6 +2037,7 @@
         "export": "导出这一天的训练课程",
         "ftpLine": "目标使用来自 intervals.icu 的 FTP {{watts}} W。",
         "load": "训练负荷 ≈ {{load}}",
+        "max": "最大",
         "move": "移动…",
         "moving": "正在 intervals.icu 中移动",
         "note": {
@@ -2043,6 +2053,7 @@
         "onIntervals": "已在 intervals.icu 上",
         "onIntervalsYours": "已在 intervals.icu 上，含你的修改",
         "part": {
+          "allOut": "全力，匀速",
           "coolDown": "放松",
           "interval": "间歇",
           "main": "匀速",
@@ -2067,11 +2078,13 @@
           "aerobicBase": "打好有氧基础。",
           "endurance": "为长时间训练日积累耐力。",
           "recover": "让双腿保持转动的同时得到恢复。",
+          "setFtp": "设定 FTP：教练建议取你最好 20 分钟的 95%，由你确认。",
           "sustainedPower": "提升略低于阈值的持续功率。"
         },
         "whyTitle": "为何安排此训练课程",
         "zone": {
           "endurance": "耐力",
+          "ftpTest": "FTP 测试",
           "recovery": "恢复",
           "sweetSpot": "甜区"
         }

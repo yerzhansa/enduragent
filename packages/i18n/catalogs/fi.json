@@ -1545,10 +1545,19 @@
         "readLibrary": "Tarkista suunnitelmakirjasto ja vahvista uudelleen.",
         "workoutsUnavailable": "Yksikään harjoitus ei mahdu tähän suunnitelmaan vahvistamillasi rajoilla. Muokkaa rajoja jatkaaksesi."
       },
+      "ftpAboveEstimate": "{{watts}} W on {{percent}} % yli eFTP:si ({{estimate}} W). Tarkista arvo: jokainen tavoitearvo on prosenttiosuus tästä luvusta.",
+      "ftpBelowEstimate": "{{watts}} W on {{percent}} % alle eFTP:si ({{estimate}} W). Tarkista arvo: jokainen tavoitearvo on prosenttiosuus tästä luvusta.",
+      "ftpField": "Oma FTP",
+      "ftpHelp": "Kokonaisina watteina väliltä {{min}}–{{max}}.",
+      "ftpInvalid": "Anna kokonaisluku väliltä {{min}}–{{max}} wattia.",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "Päätavoite",
       "guidance": "Syke tai koettu rasitus. Ei FTP-testiä.",
       "guidanceByFeel": "Tavoitteet tuntuman mukaan, kunnes FTP on asetettu.",
+      "guidanceChosenFtp": "Tavoitteet %-arvoina FTP:stä {{watts}} W.",
       "guidanceFtp": "Tavoitteet %-arvoina FTP:stäsi intervals.icu-palvelussa.",
+      "guidanceFtpTest": "Tavoitteet tuntuman mukaan, kunnes FTP-testisi asettaa FTP:n.",
       "guidanceLabel": "Ohjaus",
       "improveFitness": "Paranna kuntoa",
       "inProgress": "Kesken",
@@ -2073,6 +2082,7 @@
         "export": "Vie tämän päivän harjoitukset",
         "ftpLine": "Tavoitearvot käyttävät FTP:tä {{watts}} W intervals.icu-palvelusta.",
         "load": "Harjoituskuorma ≈ {{load}}",
+        "max": "Maksimi",
         "move": "Siirrä…",
         "moving": "Siirretään intervals.icu-palvelussa",
         "note": {
@@ -2088,6 +2098,7 @@
         "onIntervals": "intervals.icu-palvelussa",
         "onIntervalsYours": "intervals.icu-palvelussa, omalla muutoksellasi",
         "part": {
+          "allOut": "Täysillä, tasaisesti",
           "coolDown": "Jäähdyttely",
           "interval": "Intervalli",
           "main": "Tasainen",
@@ -2112,11 +2123,13 @@
           "aerobicBase": "Kehittää aerobista perustaasi.",
           "endurance": "Kehittää kestävyyttä pitkiin päiviin.",
           "recover": "Palaudut ja pidät jalat liikkeessä.",
+          "setFtp": "Määrittää FTP:si. Valmentaja ehdottaa 95 % parhaan 20 minuutin tehostasi, ja sinä vahvistat sen.",
           "sustainedPower": "Kehittää pitkäkestoista tehoa juuri kynnyksesi alapuolella."
         },
         "whyTitle": "Miksi tämä harjoitus",
         "zone": {
           "endurance": "Kestävyys",
+          "ftpTest": "FTP-testi",
           "recovery": "Palautuminen",
           "sweetSpot": "Sweet spot"
         }

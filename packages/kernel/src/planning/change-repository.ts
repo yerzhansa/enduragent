@@ -7,28 +7,13 @@ import type { PlanCreationStore } from "./creation-repository.js";
 import { addCivilDays, dateKeyFromText } from "./date-keys.js";
 import { createPlanRepository, validatePlanWorkoutRecord } from "./repository.js";
 import type { PlanWorkoutRecord } from "./repository.js";
+import {
+  PlanChangeEnvelopeSchema,
+  RevisionNumberSchema,
+  UlidSchema,
+  type PlanChangeEnvelope,
+} from "./change-envelope.js";
 
-const UlidSchema = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/u);
-const RevisionNumberSchema = z.number().int().positive();
-const TotalsSchema = z.object({
-  plan: z.number().nonnegative(),
-  weeks: z.array(z.object({ number: RevisionNumberSchema, minutes: z.number().nonnegative() })),
-});
-export const PlanChangeEnvelopeSchema = z
-  .object({
-    title: z.string().min(1).max(20000),
-    details: z.string().min(1).max(20000).optional(),
-    intent: z.json(),
-    diff: z.array(z.object({ workoutId: z.string(), before: z.json(), after: z.json() })),
-    totals: z.object({ before: TotalsSchema, after: TotalsSchema }),
-    supersedes: UlidSchema.nullable(),
-    premises: z.array(
-      z.object({ id: z.string(), label: z.string(), source: z.string(), value: z.json() }),
-    ),
-    confidence: z.string(),
-  })
-  .strict();
-export type PlanChangeEnvelope = z.infer<typeof PlanChangeEnvelopeSchema>;
 export const PlanChangeRecordSchema = PlanChangeEnvelopeSchema.strip().extend({
   status: z.enum(["pending", "applied", "cancelled", "superseded", "stale"]),
   supersededBy: UlidSchema.nullable(),

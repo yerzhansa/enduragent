@@ -177,6 +177,7 @@ describe("Plan Change repository", () => {
           hlcPhysicalMs: command.hlcPhysicalMs,
           hlcCounter: command.hlcCounter,
         })),
+        snapshotJson: JSON.stringify(snapshot),
       }),
     });
   };

@@ -10,10 +10,21 @@ import {
   type PlanCreationPendingCommitment,
   type PlanCreationAnswerSummary,
   type PlanCreationCardModel,
+  type PlanCreationDraft,
   type PlanCreationGoal,
   type PlanCreationOpenQuestion,
 } from "@enduragent/coach-contract";
-import { type CreationDraftInput } from "@enduragent/sport-cycling";
+import {
+  ftpTestPlacement,
+  type CreationDraftInput,
+  type FtpTestPlacement,
+} from "@enduragent/sport-cycling";
+import {
+  ftpQuestion,
+  resolveFtpAnswer,
+  validFtpChoice,
+  type FtpFacts,
+} from "./plan-creation-ftp.js";
 import {
   goalEventDate,
   startTimingDetail,
@@ -36,10 +47,29 @@ export interface PlanCreationBaselineEvidence {
   readonly label: string;
 }
 
-export interface PlanCreationProjectionContext {
+export interface PlanCreationFlowContext {
   readonly today: string;
-  readonly calendarWindow?: PlanCreationCardModel["calendarWindow"];
+  readonly ftp?: FtpFacts;
 }
+
+export interface PlanCreationProjectionContext extends PlanCreationFlowContext {
+  readonly calendarWindow?: PlanCreationCardModel["calendarWindow"];
+  readonly draftTestDate?: string;
+}
+
+export function ftpTestDate(draft: {
+  readonly weeks: readonly {
+    readonly workouts: readonly { kind: string; date: string | null }[];
+  }[];
+}): string | undefined {
+  return (
+    draft.weeks.flatMap((week) => week.workouts).find((workout) => workout.kind === "ftp-test")
+      ?.date ?? undefined
+  );
+}
+
+const placedDate = (placement: FtpTestPlacement): string | null =>
+  placement.kind === "placed" ? placement.date : null;
 
 export function validateCommitmentInterpretation(value: unknown) {
   return CommitmentCheckResultSchema.parse(value);
@@ -245,7 +275,7 @@ function answerSummary(
         detail: startTimingDetail(
           answer.timing,
           context.today,
-          resolvePlanCreationDraftAnswers(snapshot),
+          earlierDraftAnswers(snapshot, flow),
           eventDateOf(snapshot, flow),
         ),
       };
@@ -275,6 +305,17 @@ function answerSummary(
         title: "Training Restriction",
         detail: restrictionDetail(answer.restriction),
       };
+    case "ftp":
+      return {
+        ...shared,
+        title: "FTP",
+        detail:
+          resolveFtpAnswer(
+            answer.ftp,
+            context.ftp ?? corrupt(),
+            context.draftTestDate ?? placedDate(testPlacement(snapshot, flow, context.today)),
+          )?.detail ?? corrupt(),
+      };
   }
 }
 
@@ -284,10 +325,7 @@ function questionForKey(
   context: PlanCreationProjectionContext,
   key: PlanCreationAnswerKey,
 ): PlanCreationOpenQuestion {
-  const step = {
-    current: flow.order.indexOf(key) + 1,
-    total: flow.order.length === 1 ? 9 : flow.order.length,
-  };
+  const step = { current: flow.order.indexOf(key) + 1, total: flow.total };
   switch (key) {
     case "goal":
       return {
@@ -511,6 +549,15 @@ function questionForKey(
           },
         ],
       };
+    case "ftp": {
+      const restriction = required(flow, "restriction").answer;
+      return ftpQuestion({
+        step,
+        facts: context.ftp ?? corrupt(),
+        placement: testPlacement(snapshot, flow, context.today),
+        restriction: restriction.kind === "restriction" ? restriction.restriction : corrupt(),
+      });
+    }
   }
 }
 
@@ -527,44 +574,75 @@ export function projectPlanCreationAnswerSummaries(
 
 export function isPlanCreationDraftCurrent(
   snapshot: PlanCreationSnapshot,
+  context: PlanCreationFlowContext,
   inputVersion = snapshot.currentDraft?.inputVersion,
 ): boolean {
   if (inputVersion === undefined) return false;
-  if (inputVersion + 1 === snapshot.version) return true;
-  const original = resolvePlanCreationDraftAnswers({
-    ...snapshot,
-    answers: snapshot.answers.filter((answer) => answer.creationVersion <= inputVersion),
-  });
-  const current = resolvePlanCreationDraftAnswers(snapshot);
+  if (inputVersion + 1 === snapshot.version)
+    return resolvePlanCreationFlow(snapshot, context).next === null;
+  const original = resolvePlanCreationDraftAnswers(
+    {
+      ...snapshot,
+      answers: snapshot.answers.filter((answer) => answer.creationVersion <= inputVersion),
+    },
+    context,
+  );
+  const current = resolvePlanCreationDraftAnswers(snapshot, context);
   return (
     original !== null && current !== null && canonicalJson(original) === canonicalJson(current)
   );
 }
 
+export function resolveDraftFtpSummary(
+  snapshot: PlanCreationSnapshot,
+  context: PlanCreationFlowContext,
+  draft: PlanCreationDraft,
+): PlanCreationDraft {
+  const flow = resolvePlanCreationFlow(snapshot, context);
+  const stored = flow.valid.get("ftp");
+  if (stored === undefined) return draft;
+  const ftp = answerSummary(
+    snapshot,
+    flow,
+    { ...context, draftTestDate: ftpTestDate(draft) },
+    stored,
+  );
+  return {
+    ...draft,
+    answeredSummaries: draft.answeredSummaries.map((summary) =>
+      summary.answerKey === "ftp" ? ftp : summary,
+    ),
+  };
+}
+
 export function projectPlanCreationCard(
   snapshot: PlanCreationSnapshot,
-  context: PlanCreationProjectionContext = {
-    today: new Date().toISOString().slice(0, 10),
-  },
+  context: PlanCreationProjectionContext,
 ): PlanCreationCardModel {
   if (snapshot.status !== "in-progress" && snapshot.status !== "review") return corrupt();
-  const flow = resolvePlanCreationAnswerFlow(snapshot);
+  const flow = resolvePlanCreationFlow(snapshot, context);
   const question = flow.next === null ? null : questionForKey(snapshot, flow, context, flow.next);
   const pendingCheck = pendingPlanCreationCheck(snapshot);
+  const draft =
+    snapshot.currentDraft === null
+      ? null
+      : PlanCreationDraftSchema.parse(JSON.parse(snapshot.currentDraft.outputSnapshotJson));
+  const current = draft !== null && isPlanCreationDraftCurrent(snapshot, context);
+  const summaries = projectPlanCreationAnswerSummaries(snapshot, flow, {
+    ...context,
+    ...(current ? { draftTestDate: ftpTestDate(draft) } : {}),
+  });
   return PlanCreationCardModelSchema.parse({
     creationId: snapshot.id,
     version: snapshot.version,
     status: snapshot.status,
-    draft:
-      snapshot.currentDraft === null
-        ? null
-        : PlanCreationDraftSchema.parse(JSON.parse(snapshot.currentDraft.outputSnapshotJson)),
-    draftStale: snapshot.currentDraft !== null && !isPlanCreationDraftCurrent(snapshot),
+    draft: current ? resolveDraftFtpSummary(snapshot, context, draft) : draft,
+    draftStale: draft !== null && !current,
     calendarWindow: context.calendarWindow ?? null,
     pendingCommitment: pendingPlanCreationCommitment(snapshot),
     pendingCheck,
     readiness: question === null && pendingCheck === null ? "ready" : "incomplete",
-    answeredSummaries: projectPlanCreationAnswerSummaries(snapshot, flow, context),
+    answeredSummaries: summaries,
     openQuestion: question,
   });
 }
@@ -574,7 +652,13 @@ export function validPlanCreationAnswer(
   flow: PlanCreationAnswerFlow,
   answer: PlanCreationAnswer,
   today: string,
+  ftp?: FtpFacts,
 ): boolean {
+  if (answer.kind === "ftp") {
+    return (
+      ftp !== undefined && validFtpChoice(answer.ftp, ftp, testPlacement(snapshot, flow, today))
+    );
+  }
   if (answer.kind === "commitments") {
     return answer.commitments.kind === "none" || answer.commitments.rules.length <= 20;
   }
@@ -608,11 +692,57 @@ export function validPlanCreationAnswer(
   return true;
 }
 
+export function resolvePlanCreationFlow(
+  snapshot: PlanCreationSnapshot,
+  context: PlanCreationFlowContext,
+): PlanCreationAnswerFlow {
+  const flow = resolvePlanCreationAnswerFlow(snapshot, context.ftp);
+  const stored = flow.valid.get("ftp");
+  if (stored?.answer.kind !== "ftp") return flow;
+  const resolved = resolveFtpAnswer(
+    stored.answer.ftp,
+    context.ftp ?? corrupt(),
+    stored.answer.ftp.kind === "test-first"
+      ? placedDate(testPlacement(snapshot, flow, context.today))
+      : null,
+  );
+  const valid = new Map(flow.valid);
+  if (resolved === null) {
+    valid.delete("ftp");
+    return { ...flow, valid, next: flow.next ?? "ftp" };
+  }
+  valid.set("ftp", { ...stored, answer: { kind: "ftp", ftp: resolved.choice } });
+  return { ...flow, valid };
+}
+
+function testPlacement(
+  snapshot: PlanCreationSnapshot,
+  flow: PlanCreationAnswerFlow,
+  today: string,
+): FtpTestPlacement {
+  const answers = earlierDraftAnswers(snapshot, flow);
+  return answers === null
+    ? { kind: "none", reason: "no-time" }
+    : ftpTestPlacement({ answers, today, ftp: null });
+}
+
 export function resolvePlanCreationDraftAnswers(
   snapshot: PlanCreationSnapshot,
+  context: PlanCreationFlowContext,
 ): CreationDraftInput["answers"] | null {
-  const flow = resolvePlanCreationAnswerFlow(snapshot);
+  const flow = resolvePlanCreationFlow(snapshot, context);
   if (flow.next !== null) return null;
+  const answers = earlierDraftAnswers(snapshot, flow);
+  const ftp = flow.valid.get("ftp")?.answer;
+  if (answers === null) return corrupt();
+  return ftp?.kind === "ftp" ? { ...answers, ftp: ftp.ftp } : answers;
+}
+
+function earlierDraftAnswers(
+  snapshot: PlanCreationSnapshot,
+  flow: PlanCreationAnswerFlow,
+): CreationDraftInput["answers"] | null {
+  if (flow.next !== null && flow.next !== "ftp") return null;
   const goalAnswer = flow.valid.get("goal")?.answer;
   const length = flow.valid.get("plan-length")?.answer;
   const availability = flow.valid.get("availability")?.answer;

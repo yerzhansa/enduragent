@@ -1545,10 +1545,19 @@
         "readLibrary": "Läs planbiblioteket och bekräfta igen.",
         "workoutsUnavailable": "Inga träningspass får plats i planen med de gränser du har bekräftat. Ändra gränserna för att fortsätta."
       },
+      "ftpAboveEstimate": "{{watts}} W är {{percent}}% över din eFTP på {{estimate}} W. Kontrollera värdet: alla målvärden är en procentandel av det här talet.",
+      "ftpBelowEstimate": "{{watts}} W är {{percent}}% under din eFTP på {{estimate}} W. Kontrollera värdet: alla målvärden är en procentandel av det här talet.",
+      "ftpField": "Din FTP",
+      "ftpHelp": "Hela watt från {{min}} till {{max}}.",
+      "ftpInvalid": "Ange hela watt från {{min}} till {{max}}.",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "Huvudmål",
       "guidance": "Puls eller upplevd ansträngning. Inget FTP-test.",
       "guidanceByFeel": "Målvärden efter känsla tills en FTP är inställd.",
+      "guidanceChosenFtp": "Målvärden som % av FTP {{watts}} W.",
       "guidanceFtp": "Målvärden som % av din FTP i intervals.icu.",
+      "guidanceFtpTest": "Målvärden efter känsla tills ditt FTP-test fastställer en FTP.",
       "guidanceLabel": "Vägledning",
       "improveFitness": "Förbättra konditionen",
       "inProgress": "Pågår",
@@ -2440,6 +2449,7 @@
         "export": "Exportera dagens träningspass",
         "ftpLine": "Målvärdena använder FTP {{watts}} W från intervals.icu.",
         "load": "Belastning ≈ {{load}}",
+        "max": "Max",
         "move": "Flytta…",
         "moving": "Flyttas i intervals.icu",
         "note": {
@@ -2455,6 +2465,7 @@
         "onIntervals": "På intervals.icu",
         "onIntervalsYours": "På intervals.icu, med din ändring",
         "part": {
+          "allOut": "Full insats, jämnt",
           "coolDown": "Nedvarvning",
           "interval": "Intervall",
           "main": "Jämnt",
@@ -2479,11 +2490,13 @@
           "aerobicBase": "Bygger din aeroba bas.",
           "endurance": "Bygger uthållighet för långa dagar.",
           "recover": "Du återhämtar dig och håller benen i rörelse.",
+          "setFtp": "Fastställer din FTP: tränaren föreslår 95% av dina bästa 20 minuter, och du bekräftar den.",
           "sustainedPower": "Bygger uthållig effekt strax under din tröskel."
         },
         "whyTitle": "Varför det här passet",
         "zone": {
           "endurance": "Uthållighet",
+          "ftpTest": "FTP-test",
           "recovery": "Återhämtning",
           "sweetSpot": "Sweet spot"
         }

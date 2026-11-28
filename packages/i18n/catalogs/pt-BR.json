@@ -1545,10 +1545,19 @@
         "readLibrary": "Consulte a biblioteca de planos e confirme novamente.",
         "workoutsUnavailable": "Nenhum treino cabe neste plano com os limites que você confirmou. Edite esses limites para continuar."
       },
+      "ftpAboveEstimate": "{{watts}} W está {{percent}}% acima do seu eFTP de {{estimate}} W. Confira: todas as metas são uma porcentagem deste número.",
+      "ftpBelowEstimate": "{{watts}} W está {{percent}}% abaixo do seu eFTP de {{estimate}} W. Confira: todas as metas são uma porcentagem deste número.",
+      "ftpField": "Seu FTP",
+      "ftpHelp": "Watts inteiros, de {{min}} a {{max}}.",
+      "ftpInvalid": "Insira um valor inteiro de {{min}} a {{max}} watts.",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "Objetivo principal",
       "guidance": "Frequência cardíaca ou esforço percebido. Sem teste de FTP.",
       "guidanceByFeel": "Metas por sensação até um FTP ser definido.",
+      "guidanceChosenFtp": "Metas em % do FTP de {{watts}} W.",
       "guidanceFtp": "Metas em % do seu FTP no intervals.icu.",
+      "guidanceFtpTest": "Metas por sensação até seu teste de FTP definir um FTP.",
       "guidanceLabel": "Orientação",
       "improveFitness": "Melhorar o condicionamento",
       "inProgress": "Em andamento",
@@ -2073,6 +2082,7 @@
         "export": "Exportar os treinos deste dia",
         "ftpLine": "As metas usam FTP de {{watts}} W do intervals.icu.",
         "load": "Carga ≈ {{load}}",
+        "max": "Máximo",
         "move": "Mover…",
         "moving": "Movendo no intervals.icu",
         "note": {
@@ -2088,6 +2098,7 @@
         "onIntervals": "No intervals.icu",
         "onIntervalsYours": "No intervals.icu, com sua alteração",
         "part": {
+          "allOut": "Esforço máximo, constante",
           "coolDown": "Desaquecimento",
           "interval": "Intervalo",
           "main": "Constante",
@@ -2112,11 +2123,13 @@
           "aerobicBase": "Desenvolve sua base aeróbica.",
           "endurance": "Desenvolve resistência para dias longos.",
           "recover": "Permite que você se recupere sem parar de mexer as pernas.",
+          "setFtp": "Define seu FTP: o treinador propõe 95% dos seus melhores 20 minutos, e você confirma.",
           "sustainedPower": "Desenvolve potência sustentada logo abaixo do seu limiar."
         },
         "whyTitle": "Por que este treino",
         "zone": {
           "endurance": "Resistência",
+          "ftpTest": "Teste de FTP",
           "recovery": "Recuperação",
           "sweetSpot": "Sweet Spot"
         }

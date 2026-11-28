@@ -7,6 +7,7 @@ import {
   createPlanChangeRepository,
   type PreviewPlanChangeInput,
 } from "../src/planning/change-repository.js";
+import type { PlanChangeEnvelope } from "../src/planning/change-envelope.js";
 import { openSqliteStorage } from "../../kernel-node/src/sqlite/index.js";
 
 const id = (value: number) => String(value).padStart(26, "0");
@@ -31,21 +32,24 @@ const snapshot = {
   outputFingerprint: "f".repeat(64),
   weeks: [{ number: 1, minutes: 60, workouts: [workout] }],
 };
-const build: PreviewPlanChangeInput["build"] = () => ({
-  afterSnapshotJson: JSON.stringify(snapshot),
-  envelope: {
-    title: "Limit weekly duration",
-    intent: { kind: "weekly-duration", hours: 1 },
-    diff: [],
-    totals: {
-      before: { plan: 60, weeks: [{ number: 1, minutes: 60 }] },
-      after: { plan: 60, weeks: [{ number: 1, minutes: 60 }] },
+const buildWith =
+  (diff: PlanChangeEnvelope["diff"]): PreviewPlanChangeInput["build"] =>
+  () => ({
+    afterSnapshotJson: JSON.stringify(snapshot),
+    envelope: {
+      title: "Limit weekly duration",
+      intent: { kind: "weekly-duration", hours: 1 },
+      diff,
+      totals: {
+        before: { plan: 60, weeks: [{ number: 1, minutes: 60 }] },
+        after: { plan: 60, weeks: [{ number: 1, minutes: 60 }] },
+      },
+      supersedes: null,
+      confidence: "Based on your confirmed limits.",
+      premises: [],
     },
-    supersedes: null,
-    confidence: "Based on your confirmed limits.",
-    premises: [],
-  },
-});
+  });
+const build = buildWith([]);
 
 async function activePlan() {
   const store = openSqliteStorage(":memory:");
@@ -113,6 +117,7 @@ async function activePlan() {
           hlcCounter: 0,
         },
       ],
+      snapshotJson: JSON.stringify(snapshot),
     }),
   });
   let sequence = 100;
@@ -194,5 +199,35 @@ describe("Plan Change publication sequence", () => {
     expect(await repository.listChanges(planId)).toMatchObject([
       { changeId: id(10), status: "cancelled" },
     ]);
+  });
+});
+
+describe("Plan Change diff rows", () => {
+  const removed = { workoutId: "ride", before: workout, after: null };
+
+  it.each([
+    ["an unknown key", { note: { any: "thing" } }],
+    ["an unknown reason", { reason: "restriction" }],
+  ])("refuses a row with %s and stores no Change", async (_label, extra) => {
+    const { repository, previewInput } = await activePlan();
+    await expect(
+      repository.preview({
+        ...previewInput(10),
+        build: buildWith(JSON.parse(JSON.stringify([{ ...removed, ...extra }]))),
+      }),
+    ).rejects.toThrow();
+    expect(await repository.listChanges(planId)).toEqual([]);
+  });
+
+  it.each([
+    removed,
+    { ...removed, reason: "race-window" },
+    { ...removed, reason: "weekly-hours" },
+  ] satisfies PlanChangeEnvelope["diff"])("stores and reads back the row %o", async (row) => {
+    const { repository, previewInput } = await activePlan();
+    expect(
+      await repository.preview({ ...previewInput(10), build: buildWith([row]) }),
+    ).toMatchObject({ status: "previewed", change: { diff: [row] } });
+    expect(await repository.listChanges(planId)).toMatchObject([{ diff: [row] }]);
   });
 });

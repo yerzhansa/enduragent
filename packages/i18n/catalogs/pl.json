@@ -1569,10 +1569,19 @@
         "readLibrary": "Sprawdź bibliotekę planów i potwierdź ponownie.",
         "workoutsUnavailable": "Żaden trening nie mieści się w tym planie przy potwierdzonych limitach. Edytuj limity, aby kontynuować."
       },
+      "ftpAboveEstimate": "{{watts}} W to {{percent}}% powyżej twojego eFTP ({{estimate}} W). Sprawdź tę wartość: każda wartość docelowa jest procentem tej liczby.",
+      "ftpBelowEstimate": "{{watts}} W to {{percent}}% poniżej twojego eFTP ({{estimate}} W). Sprawdź tę wartość: każda wartość docelowa jest procentem tej liczby.",
+      "ftpField": "Twoje FTP",
+      "ftpHelp": "Pełne waty, od {{min}} do {{max}}.",
+      "ftpInvalid": "Wpisz liczbę całkowitą od {{min}} do {{max}} watów.",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "Główny cel",
       "guidance": "Tętno lub odczuwany wysiłek. Bez testu FTP.",
       "guidanceByFeel": "Wartości docelowe według odczuć, dopóki FTP nie jest ustawione.",
+      "guidanceChosenFtp": "Wartości docelowe jako % FTP {{watts}} W.",
       "guidanceFtp": "Wartości docelowe jako % twojego FTP w intervals.icu.",
+      "guidanceFtpTest": "Wartości docelowe według odczuć, dopóki twój test FTP nie ustali FTP.",
       "guidanceLabel": "Wskazówki",
       "improveFitness": "Popraw wytrenowanie",
       "inProgress": "W toku",
@@ -2163,6 +2172,7 @@
         "export": "Eksportuj treningi z tego dnia",
         "ftpLine": "Wartości docelowe korzystają z FTP {{watts}} W z intervals.icu.",
         "load": "Obciążenie treningowe ≈ {{load}}",
+        "max": "Maks.",
         "move": "Przenieś…",
         "moving": "Przenoszenie w intervals.icu",
         "note": {
@@ -2178,6 +2188,7 @@
         "onIntervals": "W intervals.icu",
         "onIntervalsYours": "W intervals.icu, z twoją zmianą",
         "part": {
+          "allOut": "Maksymalnie, równe tempo",
           "coolDown": "Schłodzenie",
           "interval": "Interwał",
           "main": "Równe tempo",
@@ -2202,11 +2213,13 @@
           "aerobicBase": "Buduje twoją bazę tlenową.",
           "endurance": "Buduje wytrzymałość na długie dni.",
           "recover": "Regenerujesz się, nie przestając kręcić nogami.",
+          "setFtp": "Ustala twoje FTP: trener proponuje 95% twoich najlepszych 20 minut, a ty je potwierdzasz.",
           "sustainedPower": "Buduje długotrwałą moc tuż poniżej twojego progu."
         },
         "whyTitle": "Dlaczego ten trening",
         "zone": {
           "endurance": "Wytrzymałość",
+          "ftpTest": "Test FTP",
           "recovery": "Regeneracja",
           "sweetSpot": "Sweet spot"
         }

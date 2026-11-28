@@ -489,6 +489,10 @@
         "intervalsFtp": "{{provider}} FTP",
         "manual": "Saved athlete FTP"
       },
+      "ftpTestMoved": "Moved to {{date}}: its day no longer allows 60 minutes of hard training.",
+      "ftpTestRemoved": "Removed: no day left in your Plan allows 60 minutes of hard training.",
+      "ftpTestRemovedRaceWindow": "Removed: the only days left that could hold it are in the last 7 days before your Event.",
+      "ftpTestRemovedWeeklyHours": "Removed: no week left in your Plan has room for it within your weekly hours.",
       "ftpWatts": "FTP in watts",
       "futureChanges": "Changes affect future, uncompleted training.",
       "historicalEvidence": "Read historical evidence",
@@ -625,10 +629,19 @@
         "readLibrary": "Read the Plan library and confirm again.",
         "workoutsUnavailable": "No Workouts fit anywhere in this Plan under your confirmed limits. Edit those limits to continue."
       },
+      "ftpAboveEstimate": "{{watts}} W is {{percent}}% above your eFTP of {{estimate}} W. Check it: every target is a % of this number.",
+      "ftpBelowEstimate": "{{watts}} W is {{percent}}% below your eFTP of {{estimate}} W. Check it: every target is a % of this number.",
+      "ftpField": "Your FTP",
+      "ftpHelp": "Whole watts, from {{min}} to {{max}}.",
+      "ftpInvalid": "Enter whole watts from {{min}} to {{max}}.",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "Main Goal",
       "guidance": "Heart rate or perceived effort. No FTP test.",
       "guidanceByFeel": "Targets by feel until an FTP is set.",
+      "guidanceChosenFtp": "Targets as % of FTP {{watts}} W.",
       "guidanceFtp": "Targets as % of your FTP in intervals.icu.",
+      "guidanceFtpTest": "Targets by feel until your FTP test sets an FTP.",
       "guidanceLabel": "Guidance",
       "improveFitness": "Improve fitness",
       "inProgress": "In progress",
@@ -1469,6 +1482,7 @@
         "export": "Export this day’s workouts",
         "ftpLine": "Targets use FTP {{watts}} W from intervals.icu.",
         "load": "Load ≈ {{load}}",
+        "max": "Max",
         "move": "Move…",
         "moving": "Moving on intervals.icu",
         "note": {
@@ -1484,6 +1498,7 @@
         "onIntervals": "On intervals.icu",
         "onIntervalsYours": "On intervals.icu, with your edit",
         "part": {
+          "allOut": "All out, steady",
           "coolDown": "Cool-down",
           "interval": "Interval",
           "main": "Steady",
@@ -1508,11 +1523,13 @@
           "aerobicBase": "Builds your aerobic base.",
           "endurance": "Builds endurance for long days.",
           "recover": "Lets you recover while keeping your legs moving.",
+          "setFtp": "Sets your FTP: the coach proposes 95% of your best 20 minutes, and you confirm it.",
           "sustainedPower": "Builds sustained power just under your threshold."
         },
         "whyTitle": "Why this workout",
         "zone": {
           "endurance": "Endurance",
+          "ftpTest": "FTP test",
           "recovery": "Recovery",
           "sweetSpot": "Sweet spot"
         }

@@ -42,7 +42,7 @@ describe("the intervals.icu steps text for workout content", () => {
     (kind) => {
       for (let minutes = 10; minutes <= 180; minutes += 1) {
         const built = content(kind, minutes);
-        const text = intervalsStepsText(built);
+        const text = intervalsStepsText(built) ?? "";
         const lines = text.split("\n");
         for (const line of lines) {
           expect(
