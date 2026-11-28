@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadConfigFromYaml } from "../src/config.js";
 import { resolveRuntimeConfig, type EffectiveRuntimeConfig } from "../src/runtime-config.js";
 
-const KEY_ENV = ["OPENROUTER_API_KEY", "DEEPSEEK_API_KEY", "LLM_API_KEY", "LLM_PROVIDER", "LLM_MODEL"];
+const KEY_ENV = [
+  "OPENROUTER_API_KEY",
+  "DEEPSEEK_API_KEY",
+  "LLM_API_KEY",
+  "LLM_PROVIDER",
+  "LLM_MODEL",
+];
 
 const saved = new Map<string, string | undefined>();
 
