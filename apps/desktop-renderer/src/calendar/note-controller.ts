@@ -43,6 +43,7 @@ export interface WorkoutNoteController {
   blur(): void;
   retry(): void;
   sheetOpen(workoutId: string | null): void;
+  flush(): void;
 }
 
 interface Session {
@@ -174,6 +175,16 @@ export function createWorkoutNoteController(deps: {
       if (current === null && reopened !== undefined) {
         current = reopened;
         publish();
+      }
+    },
+    flush() {
+      for (const session of live.values()) {
+        session.cancel?.();
+        session.cancel = null;
+        if (!session.dirty) continue;
+        void deps
+          .save({ planId: session.planId, planWorkoutId: session.workoutId, note: session.text })
+          .catch(() => null);
       }
     },
   };
