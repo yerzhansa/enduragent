@@ -7,6 +7,7 @@ import {
   type KeylessLlmProvider,
 } from "@enduragent/coach-contract";
 import { GENERATED_MODEL_CATALOG_SEED } from "./model-catalog-seed.generated.js";
+import { resolveFallbackModels } from "./fallback-models.js";
 
 export { KEYLESS_LLM_PROVIDERS, isKeylessProvider };
 export type { KeylessLlmProvider };
@@ -240,6 +241,7 @@ export interface EffectiveRuntimeConfig {
     flushModel?: string;
     compactModel?: string;
     baseUrl?: string;
+    fallbackModels?: readonly string[];
     claudeCli?: ClaudeCliRuntimeSettings;
     codexAgent?: CodexAgentRuntimeSettings;
   };
@@ -280,6 +282,7 @@ export interface RuntimeConfigPatch {
     readonly flushModel?: string | null;
     readonly compactModel?: string | null;
     readonly baseUrl?: string | null;
+    readonly fallbackModels?: readonly string[] | null;
     readonly claudeCli?: ClaudeCliRuntimeConfigPatch;
     readonly codexAgent?: CodexAgentRuntimeConfigPatch;
   };
@@ -304,6 +307,7 @@ const LLM_FIELDS = new Set([
   "flushModel",
   "compactModel",
   "baseUrl",
+  "fallbackModels",
   "claudeCli",
   "codexAgent",
 ]);
@@ -569,25 +573,15 @@ export function resolveRuntimeConfig(
     : (current?.llm.provider ?? "anthropic");
   const providerChanged = current !== undefined && provider !== current.llm.provider;
   let baseUrl: string | undefined;
+  const endpointOwner = { "claude-cli": "the Claude Code CLI", "codex-agent": "the Codex CLI" };
   if (
-    provider === "claude-cli" &&
+    (provider === "claude-cli" || provider === "codex-agent") &&
     isSpecified(llmPatch, "baseUrl") &&
     llmPatch.baseUrl !== null &&
     llmPatch.baseUrl !== ""
   ) {
-    throw new TypeError(
-      "llm.baseUrl must be absent for claude-cli — the Claude Code CLI owns its endpoint.",
-    );
-  }
-  if (
-    provider === "codex-agent" &&
-    isSpecified(llmPatch, "baseUrl") &&
-    llmPatch.baseUrl !== null &&
-    llmPatch.baseUrl !== ""
-  ) {
-    throw new TypeError(
-      "llm.baseUrl must be absent for codex-agent — the Codex CLI owns its endpoint.",
-    );
+    const owner = endpointOwner[provider];
+    throw new TypeError(`llm.baseUrl must be absent for ${provider} — ${owner} owns its endpoint.`);
   }
   if (isSpecified(llmPatch, "baseUrl")) {
     baseUrl =
@@ -641,6 +635,13 @@ export function resolveRuntimeConfig(
           providerChanged ? undefined : current?.llm.codexAgent,
         )
       : undefined;
+
+  const fallbackModels = resolveFallbackModels(
+    llmPatch,
+    provider,
+    providerChanged ? undefined : current?.llm.fallbackModels,
+    (fallback) => currentModelId(provider, fallback, baseUrl),
+  );
 
   const astra = provider === "openai" && model === ASTRA_MODEL_ID;
   const previousBackground =
@@ -779,6 +780,7 @@ export function resolveRuntimeConfig(
       flushModel,
       compactModel,
       baseUrl,
+      ...(fallbackModels === undefined ? {} : { fallbackModels }),
       ...(claudeCli === undefined ? {} : { claudeCli }),
       ...(codexAgent === undefined ? {} : { codexAgent }),
     },
