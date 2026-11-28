@@ -1415,6 +1415,10 @@
         "intervalsFtp": "FTP de {{provider}}",
         "manual": "FTP salvo do atleta"
       },
+      "ftpTestMoved": "Movido para {{date}}: o dia original não permite mais 60 minutos de treino intenso.",
+      "ftpTestRemoved": "Removido: nenhum dia restante no seu plano permite 60 minutos de treino intenso.",
+      "ftpTestRemovedRaceWindow": "Removido: os únicos dias restantes que poderiam recebê-lo estão nos últimos 7 dias antes do seu evento.",
+      "ftpTestRemovedWeeklyHours": "Removido: nenhuma semana restante no seu plano tem espaço para ele dentro das suas horas semanais.",
       "ftpWatts": "FTP em watts",
       "futureChanges": "As alterações afetam os treinos futuros ainda não concluídos.",
       "historicalEvidence": "Ler evidências anteriores",

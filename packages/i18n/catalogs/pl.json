@@ -1437,6 +1437,10 @@
         "intervalsFtp": "{{provider}} FTP",
         "manual": "Zapisane FTP sportowca"
       },
+      "ftpTestMoved": "Przeniesiono na {{date}}: dotychczasowy dzień nie pozwala już na 60 minut ciężkiego treningu.",
+      "ftpTestRemoved": "Usunięto: żaden pozostały dzień w twoim planie nie pozwala na 60 minut ciężkiego treningu.",
+      "ftpTestRemovedRaceWindow": "Usunięto: jedyne pozostałe dni, w które można go zmieścić, przypadają na ostatnie 7 dni przed twoim wydarzeniem.",
+      "ftpTestRemovedWeeklyHours": "Usunięto: żaden pozostały tydzień twojego planu nie ma na niego miejsca w ramach twojej liczby godzin tygodniowo.",
       "ftpWatts": "FTP w watach",
       "futureChanges": "Zmiany dotyczą przyszłego, niewykonanego treningu.",
       "historicalEvidence": "Przeczytaj wcześniejsze dane uzasadniające",

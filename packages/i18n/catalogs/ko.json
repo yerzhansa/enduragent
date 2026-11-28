@@ -1404,6 +1404,10 @@
         "intervalsFtp": "{{provider}} FTP",
         "manual": "저장된 선수 FTP"
       },
+      "ftpTestMoved": "{{date}} 날짜로 이동됨: 기존 날짜에는 더 이상 60분 고강도 훈련을 할 수 없습니다.",
+      "ftpTestRemoved": "삭제됨: 계획에 남은 날 중 60분 고강도 훈련을 할 수 있는 날이 없습니다.",
+      "ftpTestRemovedRaceWindow": "삭제됨: 배치할 수 있는 남은 날이 모두 이벤트 전 마지막 7일 안에 있습니다.",
+      "ftpTestRemovedWeeklyHours": "삭제됨: 계획에 남은 주 중 주간 시간 안에 배치할 여유가 있는 주가 없습니다.",
       "ftpWatts": "FTP(와트)",
       "futureChanges": "변경은 아직 완료하지 않은 향후 훈련에 적용됩니다.",
       "historicalEvidence": "과거 근거 확인",

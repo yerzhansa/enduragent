@@ -1415,6 +1415,10 @@
         "intervalsFtp": "{{provider}} FTP",
         "manual": "Lagret FTP for utøveren"
       },
+      "ftpTestMoved": "Flyttet til {{date}}: den opprinnelige dagen tillater ikke lenger 60 minutter hard trening.",
+      "ftpTestRemoved": "Fjernet: ingen gjenværende dag i planen din tillater 60 minutter hard trening.",
+      "ftpTestRemovedRaceWindow": "Fjernet: de eneste gjenværende dagene den kan legges på, er i de siste 7 dagene før arrangementet ditt.",
+      "ftpTestRemovedWeeklyHours": "Fjernet: ingen gjenværende uke i planen din har plass til den innenfor de ukentlige timene dine.",
       "ftpWatts": "FTP i watt",
       "futureChanges": "Endringer gjelder fremtidig trening som ikke er fullført.",
       "historicalEvidence": "Les tidligere grunnlag",

@@ -1415,6 +1415,10 @@
         "intervalsFtp": "{{provider}} FTP",
         "manual": "Tallennettu urheilijan FTP"
       },
+      "ftpTestMoved": "Siirretty päivälle {{date}}: sen alkuperäinen päivä ei enää salli 60 minuuttia kovaa harjoittelua.",
+      "ftpTestRemoved": "Poistettu: yksikään suunnitelmasi jäljellä oleva päivä ei salli 60 minuuttia kovaa harjoittelua.",
+      "ftpTestRemovedRaceWindow": "Poistettu: ainoat jäljellä olevat päivät, joille sen voisi sijoittaa, ovat tapahtumaasi edeltävän 7 päivän aikana.",
+      "ftpTestRemovedWeeklyHours": "Poistettu: millään suunnitelmasi jäljellä olevalla viikolla ei ole sille tilaa viikoittaisten tuntiesi puitteissa.",
       "ftpWatts": "FTP watteina",
       "futureChanges": "Muutokset koskevat tulevaa, vielä tekemätöntä harjoittelua.",
       "historicalEvidence": "Lue aiemmat perustelut",

@@ -1404,6 +1404,10 @@
         "intervalsFtp": "{{provider}} FTP",
         "manual": "保存済みのアスリートのFTP"
       },
+      "ftpTestMoved": "{{date}}に移動: 予定日では60分の高強度トレーニングができなくなりました。",
+      "ftpTestRemoved": "削除済み: プランの残りの日に、60分の高強度トレーニングができる日がありません。",
+      "ftpTestRemovedRaceWindow": "削除済み: 実施できる残りの日は、イベント前の最後の7日間にしかありません。",
+      "ftpTestRemovedWeeklyHours": "削除済み: プランの残りの週に、週あたりの時間内で実施できる週がありません。",
       "ftpWatts": "FTP（ワット）",
       "futureChanges": "変更は、今後の未完了のトレーニングに適用されます。",
       "historicalEvidence": "過去の根拠を確認",

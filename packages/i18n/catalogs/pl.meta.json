@@ -12843,6 +12843,22 @@
     "plan.calendar.workout.zone.ftpTest": {
       "sourceHash": "a2dce117b0cde316050404ce2b8f56b44139c1d70fea8642d2cc1327d2bf685e",
       "translatedBy": "model"
+    },
+    "chat.planChange.ftpTestMoved": {
+      "sourceHash": "3f4374a8570a1df7bafcc5525ff051004c14e4d76f4c4e63da3661932ef4716c",
+      "translatedBy": "model"
+    },
+    "chat.planChange.ftpTestRemoved": {
+      "sourceHash": "8e2ead6930138115e156e7b9d786ef09592e51c96115f9104817f60070a135be",
+      "translatedBy": "model"
+    },
+    "chat.planChange.ftpTestRemovedRaceWindow": {
+      "sourceHash": "f788933411829a00afd20017507ad767f22a52ee1771998b387ff72c3556d795",
+      "translatedBy": "model"
+    },
+    "chat.planChange.ftpTestRemovedWeeklyHours": {
+      "sourceHash": "a04812e0c537af55dd52e55f95fc0f162fa4943b3844fc8328cbd741dc341ed4",
+      "translatedBy": "model"
     }
   }
 }
