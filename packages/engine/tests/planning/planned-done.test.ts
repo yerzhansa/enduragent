@@ -656,6 +656,24 @@ describe("planned against done for one ride", () => {
     expect(readingOf(hard35, [480, 240, 180, 240, 180, 120])).toHaveLength(8);
   });
 
+  it.each([
+    { pattern: "rests 60 s long", workS: 480, restS: 300, rest: { kind: "long", seconds: 60 } },
+    { pattern: "rests 60 s short", workS: 480, restS: 180, rest: { kind: "short", seconds: 60 } },
+    { pattern: "reps 15% short", workS: 408, restS: 240, work: { kind: "short", seconds: 72 } },
+    { pattern: "reps 15% long", workS: 552, restS: 240, work: { kind: "long", seconds: 72 } },
+  ])("lines up a ride with $pattern", ({ workS, restS, work, rest }) => {
+    const laps = [1_200, ...Array.from({ length: 4 }, () => [workS, restS]).flat(), 720];
+    const alignment = alignmentOf(laps.map((seconds) => ({ seconds, watts: null })));
+    const asPlanned = { kind: "as-planned" };
+    const rep = [work ?? asPlanned, rest ?? asPlanned];
+
+    expect(
+      alignment.kind === "laps"
+        ? alignment.slots.map((slot) => (slot.done.kind === "done" ? slot.done.length : null))
+        : alignment.reason,
+    ).toEqual([asPlanned, ...rep, ...rep, ...rep, ...rep, asPlanned]);
+  });
+
   it("keeps the whole-ride comparison when a ride ends inside its last step", () => {
     const easy = steadyWorkout([
       ["warm-up", 300],
