@@ -4,6 +4,7 @@
 "@enduragent/sport-cycling": minor
 "@enduragent/desktop": minor
 "@enduragent/i18n": minor
+"@enduragent/kernel": minor
 ---
 
 User-facing: Nothing changes for the athlete yet. The next change turns on the new last Chat Plan creation question, "Set your FTP before the Plan is built".
