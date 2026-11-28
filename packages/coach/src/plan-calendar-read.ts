@@ -27,6 +27,7 @@ import {
 import {
   createPlanCalendarMirrorRepository,
   createPlanWorkoutMatchRepository,
+  createPlanWorkoutNoteRepository,
   type PlanWorkoutMatchRecord,
   type PlanWorkoutRecord,
 } from "@enduragent/kernel/planning";
@@ -38,6 +39,7 @@ import {
 import { createLegacyPlanRepository } from "@enduragent/kernel-node/planning";
 import { readOneFtp } from "./one-ftp.js";
 import { movesByYou, workoutMovable } from "./plan-calendar-move.js";
+import { noteEditable } from "./plan-calendar-note.js";
 import { phaseForWeek } from "./plan-phase.js";
 import { readReplacing, sendsFrom } from "./plan-calendar-replace.js";
 
@@ -299,10 +301,12 @@ async function readInside(
       ? { kind: "never" }
       : { kind: "started-on", dateKey: deps.dateKeyOfMs(sync.lastSuccessfulSyncAtMs) };
   const moves = await movesByYou(deps.store, plan.id);
+  const notes = await createPlanWorkoutNoteRepository(deps.store).readForPlan(plan.id);
   const calendarWorkouts: PlanCalendarWorkout[] = workouts.map((workout) => {
     const stored = copies.get(workout.id);
     const copy = storedIcuCopy(stored);
-    const match = outcomeMatch(records.filter((record) => record.planWorkoutId === workout.id));
+    const own = records.filter((record) => record.planWorkoutId === workout.id);
+    const match = outcomeMatch(own);
     const outcome = workoutOutcome({
       workout: {
         dateKey: workout.dateKey,
@@ -331,6 +335,12 @@ async function readInside(
       }),
       movedByYou: movedByYouOf(moves.get(workout.id), workout.dateKey),
       ...contentOf(workout.structureJson),
+      note: notes.get(workout.id) ?? null,
+      noteEditable: noteEditable({
+        dateKey: workout.dateKey,
+        todayDateKey: deps.todayDateKey,
+        matches: own,
+      }),
     };
   });
   const delivery = await readWeekDelivery(mirror, plan.id);

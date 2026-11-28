@@ -48,6 +48,7 @@ export const PlanCalendarVerdictStateSchema = z.enum(["not-written", "writing", 
 export type PlanCalendarVerdictState = z.infer<typeof PlanCalendarVerdictStateSchema>;
 
 export const PLAN_CALENDAR_NOTE_MAX = 2_000;
+export const PLAN_WORKOUT_NOTE_MAX = 500;
 
 export const PlanCalendarVerdictExpectedSchema = z
   .object({
@@ -140,6 +141,14 @@ export const PlanCalendarRpcParamsSchema = z.discriminatedUnion("action", [
     .strict(),
   z
     .object({
+      action: z.literal("save-workout-note"),
+      planId: UlidSchema,
+      planWorkoutId: UlidSchema,
+      note: z.string().max(PLAN_WORKOUT_NOTE_MAX),
+    })
+    .strict(),
+  z
+    .object({
       action: z.literal("move-workout"),
       planId: UlidSchema,
       planWorkoutId: UlidSchema,
@@ -162,6 +171,7 @@ export const PlanCalendarRefusalSchema = z.enum([
   "outside-plan",
   "match-changed",
   "review-changed",
+  "note-read-only",
 ]);
 export type PlanCalendarRefusal = z.infer<typeof PlanCalendarRefusalSchema>;
 
@@ -212,6 +222,14 @@ export const PlanCalendarOutcomeSchema = z.discriminatedUnion("kind", [
 ]);
 export type PlanCalendarOutcome = z.infer<typeof PlanCalendarOutcomeSchema>;
 
+export const PlanCalendarWorkoutNoteSchema = z
+  .object({
+    text: z.string().min(1).max(PLAN_WORKOUT_NOTE_MAX),
+    savedAtMs: z.number().int().nonnegative(),
+  })
+  .strict();
+export type PlanCalendarWorkoutNote = z.infer<typeof PlanCalendarWorkoutNoteSchema>;
+
 export const PlanCalendarWorkoutSchema = z
   .object({
     id: UlidSchema,
@@ -226,6 +244,8 @@ export const PlanCalendarWorkoutSchema = z
     movable: z.boolean(),
     movedByYou: z.object({ fromDateKey: DateKeySchema }).strict().nullable(),
     content: PlanWorkoutContentSchema.optional(),
+    note: PlanCalendarWorkoutNoteSchema.nullable(),
+    noteEditable: z.boolean(),
   })
   .strict();
 export type PlanCalendarWorkout = z.infer<typeof PlanCalendarWorkoutSchema>;
@@ -503,6 +523,13 @@ export const PlanCalendarRpcResultSchema = z.discriminatedUnion("status", [
   z
     .object({
       status: z.literal("moved"),
+    })
+    .strict(),
+  z
+    .object({
+      status: z.literal("workout-note"),
+      planWorkoutId: UlidSchema,
+      note: PlanCalendarWorkoutNoteSchema.nullable(),
     })
     .strict(),
   z.object({ status: z.literal("end-choice-saved") }).strict(),

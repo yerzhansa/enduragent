@@ -20,6 +20,7 @@ import {
   createPlanCreationRepository,
   createPlanningPendingCheckRepository,
   createPlanWorkoutMatchRepository,
+  createPlanWorkoutNoteRepository,
 } from "@enduragent/kernel/planning";
 import { dumpStore, runMigrations } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
@@ -3131,5 +3132,116 @@ describe("workout content on an activated Chat Plan", () => {
       const stored = JSON.parse(String(row.structure_json));
       expect(stored.content).toEqual(workoutContent(stored.kind, stored.minutes));
     }
+  });
+});
+
+describe("the athlete's note for the coach through Plan Changes", () => {
+  const draftId = (row: Record<string, unknown>) =>
+    PlanCreationDraftSchema.shape.weeks.element.shape.workouts.element.parse(
+      JSON.parse(String(row.structure_json)),
+    ).id;
+
+  async function noteEveryWorkout(test: Awaited<ReturnType<typeof activatedPlan>>) {
+    const notes = createPlanWorkoutNoteRepository(test.store);
+    const rows = await test.workouts();
+    for (const row of rows)
+      await notes.save(String(row.id), { text: `Note on ${draftId(row)}`, savedAtMs: 1 });
+    return rows;
+  }
+
+  it.each([
+    { kind: "weekday-duration", day: 4, minutes: 20 },
+    { kind: "hard-weekday", day: 4 },
+    { kind: "longest-workout", minutes: 20 },
+  ] satisfies PlanChangeIntent[])(
+    "keeps every note when $kind edits workouts in place",
+    async (intent) => {
+      const test = await activatedPlan();
+      await noteEveryWorkout(test);
+      const preview = await test.preview(intent);
+      const edited = preview.change.diff.filter((row) => row.before !== null && row.after !== null);
+      expect(edited.length).toBeGreaterThan(0);
+      await applyChange(test, preview.change.changeId, 1, "apply-edit");
+      const notes = await createPlanWorkoutNoteRepository(test.store).readForPlan(test.planId);
+      const after = await test.workouts();
+      expect(after.map((row) => notes.get(String(row.id))?.text)).toEqual(
+        after.map((row) => `Note on ${draftId(row)}`),
+      );
+      expect(after.map((row) => draftId(row))).toEqual(
+        expect.arrayContaining(edited.map((row) => row.workoutId)),
+      );
+    },
+  );
+
+  it("keeps the note when a supporting-event date correction moves its workout", async () => {
+    const test = await activatedPlan();
+    const added = await test.preview({
+      kind: "supporting-event",
+      operation: "add",
+      name: "Local autumn ride",
+      date: "1998-09-05",
+      role: "Training",
+    });
+    await applyChange(test, added.change.changeId, 1, "add-event");
+    const event = (await revisionSnapshot(test, 2)).supportingEvents[0];
+    if (event === undefined) throw new Error("Expected Supporting Event");
+    const eventWorkout = `SELECT id,date_key FROM plan_workout WHERE plan_id=? AND json_extract(structure_json,'$.supportingEventId')=?`;
+    const before = await test.store.get(eventWorkout, [test.planId, event.id]);
+    await createPlanWorkoutNoteRepository(test.store).save(String(before?.id), {
+      text: "Riding there with a friend.",
+      savedAtMs: 1,
+    });
+    const corrected = await test.preview(
+      {
+        kind: "supporting-event",
+        operation: "manual",
+        eventId: event.id,
+        name: event.name,
+        date: "1998-09-08",
+      },
+      "correct-preview",
+      2,
+    );
+    await applyChange(test, corrected.change.changeId, 2, "correct-apply");
+    expect(await test.store.get(eventWorkout, [test.planId, event.id])).toEqual({
+      id: before?.id,
+      date_key: 19980908,
+    });
+    expect(
+      (await createPlanWorkoutNoteRepository(test.store).readForPlan(test.planId)).get(
+        String(before?.id),
+      ),
+    ).toEqual({ text: "Riding there with a friend.", savedAtMs: 1 });
+  });
+
+  it("drops the note of a workout a Plan Change removes, and Undo brings the workout back as a new row without it", async () => {
+    const test = await activatedPlan();
+    const before = await noteEveryWorkout(test);
+    const forward = await test.preview({ kind: "weekday-unavailable", day: 4 });
+    const removed = new Set(
+      forward.change.diff.filter((row) => row.after === null).map((row) => row.workoutId),
+    );
+    expect(removed.size).toBeGreaterThan(0);
+    await applyChange(test, forward.change.changeId, 1, "apply-forward");
+    const notes = createPlanWorkoutNoteRepository(test.store);
+    const kept = before.filter((row) => !removed.has(draftId(row)));
+    expect([...(await notes.readForPlan(test.planId)).keys()].sort()).toEqual(
+      kept.map((row) => String(row.id)).sort(),
+    );
+    const inverse = await test.preview(
+      { kind: "inverse", changeId: forward.change.changeId },
+      "inverse-preview",
+      2,
+    );
+    await applyChange(test, inverse.change.changeId, 2, "apply-inverse");
+    const restored = (await test.workouts()).filter((row) => removed.has(draftId(row)));
+    expect(restored.map((row) => draftId(row)).sort()).toEqual([...removed].sort());
+    const oldIds = new Set(
+      before.filter((row) => removed.has(draftId(row))).map((row) => String(row.id)),
+    );
+    expect(restored.some((row) => oldIds.has(String(row.id)))).toBe(false);
+    const after = await notes.readForPlan(test.planId);
+    expect(restored.map((row) => after.get(String(row.id)))).toEqual(restored.map(() => undefined));
+    expect([...after.keys()].sort()).toEqual(kept.map((row) => String(row.id)).sort());
   });
 });

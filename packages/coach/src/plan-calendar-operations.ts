@@ -20,6 +20,7 @@ import { changeDetail, keepChange, putBackChange } from "./plan-calendar-changes
 import type { PlanCalendarEditDeps } from "./plan-calendar-edit.js";
 import { planDetails, saveEndChoice } from "./plan-calendar-details.js";
 import { moveWorkout } from "./plan-calendar-move.js";
+import { saveWorkoutNote } from "./plan-calendar-note.js";
 import { readPlanCalendar } from "./plan-calendar-read.js";
 import { releaseReplacedPlans } from "./plan-calendar-replace.js";
 import { createPlanCalendarReview, type RideVerdictModel } from "./plan-calendar-review.js";
@@ -150,6 +151,8 @@ export function createPlanCalendarOperations(
           return { status: "settings", weekDelivery: await mirror.readWeekDeliverySetting() };
         case "move-workout":
           return moveWorkout(deps, request);
+        case "save-workout-note":
+          return saveWorkoutNote(deps, request);
         case "plan-details":
           return planDetails(deps, request);
         case "save-end-choice":
