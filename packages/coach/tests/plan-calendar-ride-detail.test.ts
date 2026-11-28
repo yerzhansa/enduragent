@@ -74,7 +74,9 @@ async function harness() {
       newUlid: () => String(++sequence).padStart(26, "0"),
       hlcStamp: () => ({ physicalMs: 884_764_800_000, counter: ++sequence }),
     },
-    applyChange: async () => ({ status: "rejected", reason: "stale-version" }) as never,
+    applyChange: async () => {
+      throw new TypeError("Plan Changes are not used here");
+    },
     todayDateKey: () => TODAY,
     now: () => 884_764_800_000,
     calendarConnected: () => true,
