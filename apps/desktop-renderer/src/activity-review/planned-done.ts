@@ -1,4 +1,5 @@
 import {
+  ridePowerOverTime,
   slotAsPlanned,
   type PlanCalendarLapSlot,
   type PlanCalendarRideHeartRate,
@@ -247,9 +248,7 @@ export type Evidence =
 
 export function evidenceOf(detail: StepsDetail): Evidence {
   if (detail.heartRate !== null) return { kind: "heart-rate", heartRate: detail.heartRate };
-  const chart = detail.alignedBy.chart;
-  const powerOverTime = chart.kind === "power" || chart.reason !== "no-power";
-  return powerOverTime ? { kind: "steps" } : { kind: "length" };
+  return ridePowerOverTime(detail.alignedBy.chart) ? { kind: "steps" } : { kind: "length" };
 }
 
 export function showsTargets(detail: PlanCalendarRidePlanDetail): boolean {

@@ -1,5 +1,9 @@
 import type { RideLaps } from "@enduragent/engine/calendar";
-import { createRideFileLapRepository, type RideFileRead } from "@enduragent/kernel/planning";
+import {
+  createRideFileLapRepository,
+  type RideFileLapRepository,
+  type RideFileRead,
+} from "@enduragent/kernel/planning";
 import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
 import type { RideFileAnswer, RideFilePort } from "./ride-file-icu.js";
 import {
@@ -36,6 +40,36 @@ const UNREADABLE_EVENTS: Readonly<Record<UnreadableCause, string>> = {
   "out-of-memory": "ride_file_parse_out_of_memory",
   "timed-out": "ride_file_parse_timed_out",
 };
+
+async function storedLaps(
+  repository: RideFileLapRepository,
+  ride: RideFileRide,
+): Promise<RideLaps | undefined> {
+  const stored = await repository.read(ride.activityId);
+  if (stored === undefined) return undefined;
+  if (stored.kind === "no-file") return { kind: "no-file", readAtMs: stored.readAtMs };
+  return {
+    kind: "read",
+    readAtMs: stored.readAtMs,
+    laps: stored.laps.map((lap) => ({
+      startS: Math.max(0, lap.startUtc - ride.startS),
+      elapsedS: lap.elapsedS,
+      timerS: lap.timerS,
+    })),
+  };
+}
+
+export function storedRideFileLaps(store: SqlStore): RideFileLaps {
+  const repository = createRideFileLapRepository(store);
+  return {
+    async read(ride) {
+      return { laps: (await storedLaps(repository, ride)) ?? READING, download: null };
+    },
+    start(download) {
+      if (download !== null) throw new TypeError("Stored ride laps never start a download.");
+    },
+  };
+}
 
 export function rideFileLaps(deps: {
   readonly store: SqlStore & Pick<MigratorStore, "transaction">;
@@ -81,24 +115,8 @@ export function rideFileLaps(deps: {
 
   return {
     async read(ride, open) {
-      const stored = await repository.read(ride.activityId);
-      if (stored?.kind === "no-file") {
-        return { laps: { kind: "no-file", readAtMs: stored.readAtMs }, download: null };
-      }
-      if (stored !== undefined) {
-        return {
-          laps: {
-            kind: "read",
-            readAtMs: stored.readAtMs,
-            laps: stored.laps.map((lap) => ({
-              startS: Math.max(0, lap.startUtc - ride.startS),
-              elapsedS: lap.elapsedS,
-              timerS: lap.timerS,
-            })),
-          },
-          download: null,
-        };
-      }
+      const stored = await storedLaps(repository, ride);
+      if (stored !== undefined) return { laps: stored, download: null };
       const known = pending.get(ride.activityId);
       if (known?.kind === "downloading") return { laps: READING, download: null };
       if (known?.kind === "failed" && (!open || deps.now() - known.atMs < OPEN_AGAIN_AFTER_MS)) {
