@@ -501,7 +501,11 @@ describe("Plan library", () => {
       },
     });
     render(<PlanView />);
-    expect(screen.getByText(notice, { exact: true })).toBeVisible();
+    expect(
+      screen.getByText("This Plan creation has ended. The Calendar shows its current result.", {
+        exact: true,
+      }),
+    ).toBeVisible();
     expect(screen.getByRole("region", { name: "Plan library" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Continue in Chat" })).toBeNull();
   });

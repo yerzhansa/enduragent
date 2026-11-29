@@ -1,4 +1,8 @@
-import type { PlanningReadModel } from "@enduragent/coach-contract";
+import type {
+  PlanningReadModel,
+  PlanWorkoutContent,
+  PlanWorkoutReadModel,
+} from "@enduragent/coach-contract";
 import { describe, expect, it, vi } from "vitest";
 import { createPlanReferenceTool } from "../src/agent/plan-reference-tool.js";
 import { isUntrustedEnvelope, markUntrustedResult } from "../src/agent/prompt-fence.js";
@@ -149,6 +153,57 @@ describe("read_plan_reference tool", () => {
     expect(planTool.description).toContain(
       "When the plan's ftpKnown is false, no FTP is set yet, so the athlete rides those targets by feel.",
     );
+  });
+
+  it("leaves out the step rows and FTP watts that the read keeps for the Chat card", async () => {
+    const workout: PlanWorkoutReadModel = {
+      id: "workout-1998",
+      dateKey: 19980107,
+      sport: "Ride",
+      name: "endurance 60",
+      durationSeconds: 3_600,
+      targets: "40m 56-75%",
+      purpose: "Builds your aerobic base.",
+      safetyGuardrail: null,
+      origin: "coach",
+      navigation: { destination: "plan", focus: "workout", entityId: "workout-1998" },
+    };
+    const content: PlanWorkoutContent = {
+      version: 1,
+      zone: "endurance",
+      load: 40,
+      why: "aerobic-base",
+      blocks: [
+        {
+          kind: "step",
+          step: { part: "main", seconds: 2_400, target: { kind: "range", low: 56, high: 75 } },
+        },
+      ],
+    };
+    const read = (withCardFields: boolean): PlanningReadModel => ({
+      ...noted,
+      plan: {
+        ...noted.plan,
+        ftpKnown: true,
+        ...(withCardFields ? { ftpWatts: 250 } : {}),
+        workouts: [withCardFields ? { ...workout, content } : workout],
+        todayWorkout: withCardFields ? { ...workout, content } : workout,
+      },
+    });
+    const run = async (model: PlanningReadModel): Promise<unknown> => {
+      const execute = createPlanReferenceTool({
+        planning: { getPlanningReadModel: async () => model },
+      }).execute;
+      if (execute === undefined) throw new Error("Missing read_plan_reference");
+      return execute(
+        { kind: "workout_detail", workoutId: "workout-1998" },
+        { toolCallId: "tool-1", messages: [] },
+      );
+    };
+    const seen = await run(read(true));
+    expect(seen).toEqual(await run(read(false)));
+    expect(JSON.stringify(seen)).not.toContain("ftpWatts");
+    expect(JSON.stringify(seen)).not.toContain("blocks");
   });
 
   it("returns the athlete's notes and frames them as the athlete's own words", async () => {

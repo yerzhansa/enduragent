@@ -486,7 +486,6 @@ export class CoachAgent {
       sportTools,
       decisionTool: this.decisionTool,
       planReferenceTool: this.planReferenceTool,
-      maxResultTokens,
     });
     ports.onToolsAssembled?.(Object.freeze(Object.keys(this.toolSets.chat)));
   }

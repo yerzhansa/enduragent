@@ -31,44 +31,15 @@ import { PlanCreationConversation, PlanCreationDiscardConsequence } from "./Plan
 import { AddOpenRouterCreditsButton } from "./Notice";
 import { useWireMessageText } from "./use-wire-message-text";
 
-function planHandoffSummary(suggestion: PlanHandoffSuggestion): Message {
-  if (suggestion.kind === "plan_creation") {
-    return msg("chat.transcript.handoff.creation");
-  }
-  if (suggestion.kind === "plan_change") {
-    return msg("chat.transcript.handoff.change");
-  }
-  return msg("chat.transcript.handoff.question");
-}
-
-function PlanHandoffCard(props: {
-  readonly messageId: string;
-  readonly suggestion: PlanHandoffSuggestion;
-}): ReactElement {
+function PlanHandoffCard(props: { readonly suggestion: PlanHandoffSuggestion }): ReactElement {
   const { say } = usePhrasebook();
-  const actions = useEnduragentStore((state) => state.chatActions);
-  const loaded = useEnduragentStore((state) => state.chat.planningRequestsLoaded);
-  const busyId = useEnduragentStore((state) => state.chat.planningRequestBusyId);
   return (
-    <aside className="mt-row grid gap-row rounded-card border border-line-2 bg-surface p-5 shadow-elev-1">
-      <div className="grid gap-inset">
-        <p className="m-0 text-xs font-semibold uppercase tracking-wide text-ink-2">
-          {say("chat.transcript.continue")}
-        </p>
-        <h3 className="m-0 text-base font-semibold leading-6">{props.suggestion.title}</h3>
-        <p className="m-0 text-sm leading-5 text-ink-2">
-          {say(planHandoffSummary(props.suggestion))}
-        </p>
-      </div>
-      <div className="flex justify-end">
-        <Button
-          type="button"
-          disabled={actions === null || !loaded || busyId !== null}
-          onClick={() => actions?.continueMessageInPlan(props.messageId, props.suggestion)}
-        >
-          {say("chat.transcript.continue")}
-        </Button>
-      </div>
+    <aside className="mt-row grid gap-inset rounded-card border border-line-2 bg-surface p-5 shadow-elev-1">
+      <p className="m-0 text-xs font-semibold uppercase tracking-wide text-ink-2">
+        {say("chat.transcript.request")}
+      </p>
+      <h3 className="m-0 text-base font-semibold leading-6">{props.suggestion.title}</h3>
+      <p className="m-0 text-sm leading-5 text-ink-2">{say("chat.transcript.handoff.ended")}</p>
     </aside>
   );
 }
@@ -150,7 +121,6 @@ function MessageRow(props: {
         delivery.source?.messageId === sourceMessageId && delivery.state !== "cancelled",
     ),
   );
-  const hasActivePlan = useEnduragentStore((state) => state.planLibrary.value?.active != null);
   const streaming = message.role === "coach" && message.delivery === "streaming";
   const silent = message.historical || message.role === "athlete";
 
@@ -217,10 +187,8 @@ function MessageRow(props: {
           {message.planReference === undefined ? null : (
             <PlanReferenceCard selection={message.planReference} />
           )}
-          {message.planHandoff === undefined ||
-          handoffDelivery !== undefined ||
-          (hasActivePlan && message.planHandoff.kind === "plan_change") ? null : (
-            <PlanHandoffCard messageId={sourceMessageId} suggestion={message.planHandoff} />
+          {message.planHandoff === undefined || handoffDelivery !== undefined ? null : (
+            <PlanHandoffCard suggestion={message.planHandoff} />
           )}
         </div>
       )}

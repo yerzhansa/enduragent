@@ -1062,11 +1062,11 @@ export async function createLocalCoachComposition(
         persistPlan,
         planReadGate: async () =>
           (await legacyWriterFence.read()).chatAuthoritySinceMs !== null
-            ? "This Plan is managed in Chat. Open the Plan page or ask in Chat about your Plan."
+            ? "This Plan is managed in the Enduragent desktop app. Change it in Chat there."
             : null,
         planWriteGate: async () =>
           (await legacyWriterFence.fenced())
-            ? "This Plan is managed in Chat. Change or stop it from Chat or the Plan library."
+            ? "This Plan is managed in the Enduragent desktop app. Change it in Chat there."
             : null,
       });
       await memory.refreshPlanReadGate?.();

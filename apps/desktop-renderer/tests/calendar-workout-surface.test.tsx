@@ -597,6 +597,9 @@ describe("one Calendar sheet at a time", () => {
           next: vi.fn(),
           today: vi.fn(),
           showWeekOf,
+          openDetails: vi.fn(),
+          openWorkout: vi.fn(),
+          openThisWeek: vi.fn(),
         },
       });
     });
@@ -628,6 +631,9 @@ describe("one Calendar sheet at a time", () => {
       next: vi.fn(),
       today: vi.fn(),
       showWeekOf: vi.fn(),
+      openDetails: vi.fn(),
+      openWorkout: vi.fn(),
+      openThisWeek: vi.fn(),
     };
     act(() => {
       useEnduragentStore.setState({ calendarActions: calendar });

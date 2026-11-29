@@ -212,7 +212,7 @@ async function navigate(scenario: Scenario, destination: "Chat" | "Plan") {
 
 async function enterChanges(scenario: Scenario) {
   await expect(changes(scenario)).toHaveCount(0);
-  await scenario.page.getByRole("button", { name: "Open Active Plan", exact: true }).click();
+  await navigate(scenario, "Plan");
   const library = scenario.page.getByRole("region", { name: "Plan library", exact: true });
   await expect(
     library.getByRole("button", { name: "Change one thing", exact: true }),

@@ -224,7 +224,7 @@
     "conversation": "Past conversation",
     "delete": {
       "action": "Delete conversation",
-      "description": "This permanently removes this past conversation and its original attachments from this computer. Imported activities in Training and work in Plan stay.",
+      "description": "This permanently removes this past conversation and its original attachments from this computer. Imported activities and your Plan stay.",
       "failure": "Deletion could not finish. Try again to complete it.",
       "title": "Delete this conversation?"
     },
@@ -271,7 +271,7 @@
       "imageDetail": "The configured model can view this image ({{width}} × {{height}}).",
       "imageTitle": "Image input available",
       "importDetail": "Send confirms the import; Plan and Calendar stay unchanged.",
-      "importTitle": "Will add to Training when sent",
+      "importTitle": "Will be imported when sent",
       "incompatibleDetail": "Remove it or choose a compatible model in Settings.",
       "incompatibleTitle": "This model can’t view this file",
       "kilobytes": "{{number}} KB",
@@ -295,7 +295,7 @@
       "storedScanned": "Stored locally — no text found",
       "unknownFormat": "Unknown format",
       "unsupportedTitle": "This file type isn’t supported",
-      "workoutDetail": "Send asks Coach to analyze it, or review it in Plan now."
+      "workoutDetail": "Send asks the coach to analyze it."
     },
     "coachDecision": {
       "answer": "Your answer",
@@ -388,7 +388,7 @@
       "creationDiscardConflict": "Plan Creation wasn’t discarded. Try again.",
       "creationDiscardMissing": "There is no unfinished Plan Creation to discard.",
       "creationDiscardStale": "Plan Creation changed before it could be discarded. The latest version is shown.",
-      "creationFinished": "This creation is no longer unfinished. Open the Plan library for its current result.",
+      "creationFinished": "This Plan creation has ended. The Calendar shows its current result.",
       "creationSaveFailure": "Plan Creation couldn’t save that. Try again.",
       "decisionFailure": "We couldn’t continue from your choice. Please try again.",
       "decisionLoadFailure": "We couldn’t check for a saved Coach question. Reconnect and try again.",
@@ -457,7 +457,7 @@
       "feedback": {
         "applied": "Change applied locally. Training now matches the confirmed preview.",
         "applyFailed": "This Change could not be applied. Training and the pending preview are unchanged.",
-        "applyUncertain": "The Change result could not be confirmed. The Plan library will show the current state after refresh.",
+        "applyUncertain": "The Change result could not be confirmed. The Calendar will show the current state after refresh.",
         "cancelled": "Change cancelled. Training is unchanged; the preview remains in history.",
         "confirmReview": "Review the exact changes before confirming.",
         "dayChanged": "The day changed while this choice was open. Request a fresh choice for today; no date was assigned.",
@@ -469,7 +469,7 @@
         "previewExpired": "This preview is no longer pending. Training is unchanged.",
         "previewFailed": "This Change could not be previewed. Training is unchanged.",
         "previewStale": "This preview is stale because the Plan or its sources changed. Request a fresh preview; no training changed.",
-        "previewUncertain": "The preview result could not be confirmed. The Plan library will show the current state after refresh.",
+        "previewUncertain": "The preview result could not be confirmed. The Calendar will show the current state after refresh.",
         "raceWindowNotApplied": "Only training reductions are allowed in the current race window. This Change was not applied.",
         "raceWindowReduction": "Only training reductions are allowed during this race window. Training is unchanged.",
         "requestTooLong": "Keep your change request to 500 characters or fewer.",
@@ -509,7 +509,7 @@
       "noChanges": "No Workout changes.",
       "none": "None",
       "notInPlan": "Not in Plan",
-      "openPlan": "Open Active Plan",
+      "openPlan": "Open Calendar",
       "option": {
         "ftp": "Correct FTP",
         "hardWeekday": "No hard training on a weekday",
@@ -625,13 +625,13 @@
       "feedback": {
         "activated": "Plan activated locally.",
         "activationFailed": "Activation could not be saved locally. Your previous Plan is unchanged.",
-        "activationUncertain": "The activation result could not be confirmed. The Plan library will show the current state after refresh.",
+        "activationUncertain": "The activation result could not be confirmed. The Calendar will show the current state after refresh.",
         "answerRequired": "Answer the remaining question before building.",
         "answersChanged": "The answers changed. Start a fresh build.",
         "buildFailed": "Build failed. Your answers and last complete Draft are preserved.",
-        "planChanged": "The Plan changed. Read the Plan library and confirm again.",
-        "planReadFailed": "The current Plan could not be read. Refresh the Plan library before activating.",
-        "readLibrary": "Read the Plan library and confirm again.",
+        "planChanged": "The Plan changed. Check it in the Calendar and confirm again.",
+        "planReadFailed": "The current Plan could not be read. Open the Calendar to refresh it before activating.",
+        "readLibrary": "Check your Plan in the Calendar and confirm again.",
         "workoutsUnavailable": "No Workouts fit anywhere in this Plan under your confirmed limits. Edit those limits to continue."
       },
       "ftpAboveEstimate": "{{watts}} W is {{percent}}% above your eFTP of {{estimate}} W. Check it: every target is a % of this number.",
@@ -736,7 +736,10 @@
       "emptyWeek": "No workouts in this week.",
       "minutes": "{{minutes}} min",
       "noGoal": "No goal recorded",
+      "openCalendar": "Open Calendar",
+      "openDetails": "Open Plan details",
       "openPlan": "Open Plan",
+      "openWorkout": "Open workout",
       "phase": "Phase",
       "purpose": "Purpose",
       "safetyGuardrail": "Safety guardrail",
@@ -810,7 +813,7 @@
       "noPlan": "No current Plan",
       "notAvailable": "Not available yet",
       "noWorkout": "No workout today",
-      "openPlan": "Open Plan",
+      "openPlan": "Open Calendar",
       "power": "{{watts}} W",
       "recentLoad": "Recent load",
       "refreshUnavailable": "Showing saved context; refresh is unavailable.",
@@ -830,6 +833,7 @@
       "handoff": {
         "change": "Review a structured Proposal in Plan. Nothing changes until you approve it.",
         "creation": "Answer the remaining details in Plan, then review the Draft before applying it.",
+        "ended": "This request went to the old Plan page. Ask here in Chat to continue.",
         "question": "Open Plan with this question and the relevant Chat context attached."
       },
       "label": "Coach conversation",

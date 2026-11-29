@@ -778,7 +778,7 @@
     "conversation": "過往對話",
     "delete": {
       "action": "刪除對話",
-      "description": "這會從此電腦永久移除此過往對話及其原始附件。「訓練」中已匯入的活動與「計畫」中的內容會保留。",
+      "description": "這會從此電腦永久移除此過往對話及其原始附件。已匯入的活動與計畫會保留。",
       "failure": "未能完成刪除。請重試以完成刪除。",
       "title": "要刪除此對話嗎？"
     },
@@ -1187,7 +1187,7 @@
       "imageDetail": "目前設定的模型可檢視此圖片（{{width}} × {{height}}）。",
       "imageTitle": "可使用圖片輸入",
       "importDetail": "傳送即確認匯入，計畫與行事曆維持不變。",
-      "importTitle": "傳送後將新增至訓練",
+      "importTitle": "傳送後將匯入",
       "incompatibleDetail": "請移除此檔案，或在設定中選擇相容的模型。",
       "incompatibleTitle": "此模型無法檢視此檔案",
       "kilobytes": "{{number}} KB",
@@ -1211,7 +1211,7 @@
       "storedScanned": "已儲存在本機，未找到文字",
       "unknownFormat": "未知格式",
       "unsupportedTitle": "不支援此檔案類型",
-      "workoutDetail": "傳送後可請教練分析，也可立即在計畫中檢視。"
+      "workoutDetail": "傳送後將請教練分析。"
     },
     "coachDecision": {
       "answer": "您的回答",
@@ -1302,7 +1302,7 @@
       "creationDiscardConflict": "未能捨棄此次計畫建立。請重試。",
       "creationDiscardMissing": "沒有尚未完成、可供捨棄的計畫建立。",
       "creationDiscardStale": "捨棄前，計畫建立已發生變更。現已顯示最新版本。",
-      "creationFinished": "此次計畫建立已結束。請開啟計畫庫查看目前結果。",
+      "creationFinished": "此次計畫建立已結束。行事曆會顯示其目前結果。",
       "creationSaveFailure": "無法儲存此次計畫建立內容。請重試。",
       "decisionFailure": "無法依所選答案繼續。請重試。",
       "decisionLoadFailure": "無法檢查已儲存的教練問題。請重新連線後重試。",
@@ -1373,7 +1373,7 @@
       "feedback": {
         "applied": "變更已在本機套用。訓練現已與確認的預覽一致。",
         "applyFailed": "無法套用此變更。訓練與待確認的預覽均未變更。",
-        "applyUncertain": "無法確認變更結果。重新整理後，計畫庫將顯示目前狀態。",
+        "applyUncertain": "無法確認變更結果。重新整理後，行事曆將顯示目前狀態。",
         "cancelled": "變更已取消。訓練未變更，預覽保留在歷史記錄中。",
         "confirmReview": "請在確認前檢視具體變更。",
         "dayChanged": "此選項開啟期間已跨日。請重新請求今天的選項，尚未指定日期。",
@@ -1385,7 +1385,7 @@
         "previewExpired": "此預覽已不再待確認。訓練未變更。",
         "previewFailed": "無法預覽此變更。訓練未變更。",
         "previewStale": "計畫或其來源已發生變更，此預覽已過期。請重新請求預覽，訓練未變更。",
-        "previewUncertain": "無法確認預覽結果。重新整理後，計畫庫將顯示目前狀態。",
+        "previewUncertain": "無法確認預覽結果。重新整理後，行事曆將顯示目前狀態。",
         "raceWindowNotApplied": "目前比賽期間內只允許減少訓練。未套用此變更。",
         "raceWindowReduction": "此比賽期間內只允許減少訓練。訓練未變更。",
         "requestTooLong": "變更請求請勿超過 500 個字元。",
@@ -1424,7 +1424,7 @@
       "noChanges": "訓練課表未變更。",
       "none": "無",
       "notInPlan": "不在計畫中",
-      "openPlan": "開啟目前計畫",
+      "openPlan": "開啟行事曆",
       "option": {
         "ftp": "修正 FTP",
         "hardWeekday": "每週某天不安排高強度訓練",
@@ -1533,13 +1533,13 @@
       "feedback": {
         "activated": "計畫已在本機啟用。",
         "activationFailed": "無法在本機儲存啟用結果。原計畫未變更。",
-        "activationUncertain": "無法確認啟用結果。重新整理後，計畫庫將顯示目前狀態。",
+        "activationUncertain": "無法確認啟用結果。重新整理後，行事曆將顯示目前狀態。",
         "answerRequired": "請先回答剩餘問題，再產生草稿。",
         "answersChanged": "回答已變更。請重新產生草稿。",
         "buildFailed": "草稿產生失敗。回答與上次完整的草稿已保留。",
-        "planChanged": "計畫已變更。請檢視計畫庫後再次確認。",
-        "planReadFailed": "無法讀取目前計畫。啟用前請重新整理計畫庫。",
-        "readLibrary": "請檢視計畫庫後再次確認。",
+        "planChanged": "計畫已變更。請在行事曆中檢視後再次確認。",
+        "planReadFailed": "無法讀取目前計畫。啟用前請開啟行事曆重新整理。",
+        "readLibrary": "請在行事曆中檢視計畫後再次確認。",
         "workoutsUnavailable": "依已確認的限制，此計畫無法安排任何訓練課表。請編輯限制以繼續。"
       },
       "ftpAboveEstimate": "{{watts}} W 比 eFTP（{{estimate}} W）高出 {{percent}}%。請檢查：所有目標都按這個數值的百分比計算。",
@@ -1649,7 +1649,10 @@
       "emptyWeek": "本週沒有訓練課表。",
       "minutes": "{{minutes}} 分鐘",
       "noGoal": "尚未記錄目標",
+      "openCalendar": "開啟行事曆",
+      "openDetails": "開啟計畫詳情",
       "openPlan": "開啟計畫",
+      "openWorkout": "開啟訓練課表",
       "phase": "階段",
       "purpose": "目的",
       "safetyGuardrail": "安全限制",
@@ -1721,7 +1724,7 @@
       "noPlan": "目前沒有計畫",
       "notAvailable": "尚無法使用",
       "noWorkout": "今天沒有訓練課表",
-      "openPlan": "開啟計畫",
+      "openPlan": "開啟行事曆",
       "power": "{{watts}} W",
       "recentLoad": "近期訓練負荷",
       "refreshUnavailable": "正在顯示已儲存的背景資訊，暫時無法重新整理。",
@@ -1741,6 +1744,7 @@
       "handoff": {
         "change": "請在計畫中檢視結構化方案。核准前，不會發生任何變更。",
         "creation": "請在計畫中補充剩餘資訊，然後在套用前檢視草稿。",
+        "ended": "此請求已傳送到舊的「計畫」頁面。如需繼續，請在此聊天中提問。",
         "question": "開啟計畫，並附上此問題與相關聊天背景。"
       },
       "label": "與教練的對話",
