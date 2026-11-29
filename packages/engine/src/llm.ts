@@ -8,6 +8,7 @@ import { dirname } from "node:path";
 
 import { splitSystemPromptAtBoundary } from "./agent/system-prompt.js";
 import { sendsCacheBreakpoints } from "./cache-breakpoints.js";
+import { ephemeral, markNewestMessage } from "./cache-markers.js";
 import { priceResolvedModelUsage, resolvedModelCacheReadSavingsUsd } from "./usage-cost.js";
 import {
   ASTRA_MODEL,
@@ -248,10 +249,6 @@ export class LLM {
     }
 
     const breakpointKey = this.breakpointKey;
-    const ephemeral = (key: "anthropic" | "openrouter") => ({
-      [key]: { cacheControl: { type: "ephemeral" as const } },
-    });
-
     let system:
       | string
       | Array<{ role: "system"; content: string; providerOptions: ReturnType<typeof ephemeral> }>
@@ -280,17 +277,16 @@ export class LLM {
           ];
     }
 
-    let messages = opts.messages ?? [];
-    if (breakpointKey !== undefined && messages.length > 0) {
-      const last = messages[messages.length - 1];
-      messages = [
-        ...messages.slice(0, -1),
-        {
-          ...last,
-          providerOptions: { ...last.providerOptions, ...ephemeral(breakpointKey) },
-        } as ModelMessage,
-      ];
-    }
+    const messages =
+      breakpointKey === undefined
+        ? (opts.messages ?? [])
+        : markNewestMessage(opts.messages ?? [], breakpointKey);
+    const prepareStep =
+      breakpointKey === undefined || opts.prompt !== undefined
+        ? undefined
+        : ({ messages: stepMessages }: { messages: ModelMessage[] }) => ({
+            messages: markNewestMessage(stepMessages, breakpointKey),
+          });
 
     const { provider, model } = this.profile;
     const astra = provider === "openai" && model === ASTRA_MODEL;
@@ -301,6 +297,7 @@ export class LLM {
       system,
       tools: opts.tools,
       stopWhen: opts.stopWhen,
+      ...(prepareStep === undefined ? {} : { prepareStep }),
       maxOutputTokens: callerMaxOutputTokens(provider, model, opts.caller, opts.maxOutputTokens),
       maxRetries: 0,
       abortSignal: opts.signal,
