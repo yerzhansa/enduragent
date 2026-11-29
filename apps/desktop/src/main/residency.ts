@@ -1,14 +1,18 @@
 import { desktopPlatformTokens } from "./platform-copy.js";
 import { desktopPhrasebook, refreshDesktopLanguage } from "./language.js";
+import { resolve } from "node:path";
 import {
   Menu,
   Tray,
   nativeImage,
   type App,
   type BrowserWindow,
+  type IpcMain,
+  type IpcMainInvokeEvent,
   type MenuItemConstructorOptions,
 } from "electron";
 import { DESKTOP_OPEN_SETTINGS_CHANNEL } from "./constants.js";
+import { installStartAtLoginIpc } from "./start-at-login-ipc.js";
 import {
   isLoginItemResidencyEnabled,
   loginItemResidencyMatchesRequest,
@@ -36,12 +40,22 @@ export type DesktopResidencyEvent =
   | { readonly type: "login-item-read"; readonly state: LoginItemResidencyState }
   | { readonly type: "login-item-set"; readonly state: LoginItemResidencyState };
 
+export function desktopTrayIconPath(mainDirectory: string, platform: NodeJS.Platform): string {
+  return resolve(
+    mainDirectory,
+    platform === "win32" ? "../../resources/tray.ico" : "../../resources/trayTemplate.png",
+  );
+}
+
 export interface DesktopResidencyInput {
   readonly app: App;
+  readonly ipcMain?: Pick<IpcMain, "handle" | "removeHandler">;
+  readonly isTrusted?: (event: Pick<IpcMainInvokeEvent, "sender" | "senderFrame">) => boolean;
   readonly mainWindow: MainWindowResidencyPort;
   readonly trayIconPath: string;
   readonly platform?: NodeJS.Platform;
   readonly loginItemExecutablePath?: string;
+  readonly loginItemAvailable?: boolean;
   readonly persistLoginPreference: (
     enabled: boolean,
   ) => Promise<BackgroundAtLoginPreferenceWriteResult>;
@@ -51,16 +65,32 @@ export interface DesktopResidencyInput {
   readonly observe?: (event: DesktopResidencyEvent) => void;
 }
 
+export type StartAtLoginState =
+  | { readonly kind: "unavailable" }
+  | { readonly kind: "known"; readonly enabled: boolean };
+
 export interface DesktopResidency {
   start(): Promise<void>;
+  startAtLogin(): StartAtLoginState;
+  setStartAtLogin(enabled: boolean): Promise<StartAtLoginState>;
   showMainWindow(): Promise<void>;
   manageMainWindow(window: BrowserWindow): void;
   quit(): void;
   close(): Promise<void>;
 }
 
+function durablePreferenceAfterCompensation(
+  compensation: BackgroundAtLoginPreferenceWriteResult,
+  requested: boolean,
+): boolean | undefined {
+  if (compensation.status === "stored") return compensation.enabled;
+  if (compensation.status === "refused") return requested;
+  return undefined;
+}
+
 export function createDesktopResidency(input: DesktopResidencyInput): DesktopResidency {
   const platform = input.platform ?? process.platform;
+  const loginItemAvailable = input.loginItemAvailable ?? process.windowsStore !== true;
   let tray: Tray | undefined;
   let startPromise: Promise<void> | undefined;
   let quitRequested = false;
@@ -103,6 +133,34 @@ export function createDesktopResidency(input: DesktopResidencyInput): DesktopRes
       return undefined;
     }
   };
+  const applyLoginState = (openAtLogin: boolean): LoginItemResidencyState | undefined => {
+    try {
+      const state = setLoginItemResidency(input.app, openAtLogin, {
+        platform,
+        executablePath: input.loginItemExecutablePath,
+      });
+      return loginItemResidencyMatchesRequest(state, openAtLogin, platform) ? state : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const observeConvergedLoginState = (state: LoginItemResidencyState): boolean => {
+    try {
+      input.observe?.({ type: "login-item-set", state });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const persistCompensation = async (
+    enabled: boolean,
+  ): Promise<BackgroundAtLoginPreferenceWriteResult> => {
+    try {
+      return await input.persistLoginPreference(enabled);
+    } catch {
+      return { status: "uncertain" };
+    }
+  };
   const setLoginState = (openAtLogin: boolean): void => {
     if (closed) return;
     const mutation = loginItemMutation.then(async () => {
@@ -120,58 +178,45 @@ export function createDesktopResidency(input: DesktopResidencyInput): DesktopRes
         input.reportFailure("set-login-item");
         return;
       }
-      let applied: LoginItemResidencyState | undefined;
-      try {
-        const state = setLoginItemResidency(input.app, openAtLogin, {
-          platform,
-          executablePath: input.loginItemExecutablePath,
-        });
-        if (!loginItemResidencyMatchesRequest(state, openAtLogin, platform)) throw new TypeError();
-        applied = state;
-      } catch {}
+      const applied = applyLoginState(openAtLogin);
       if (applied !== undefined) {
         input.observe?.({ type: "login-item-set", state: applied });
         return;
       }
-      let compensation: BackgroundAtLoginPreferenceWriteResult = { status: "uncertain" };
-      try {
-        compensation = await input.persistLoginPreference(previousEnabled);
-      } catch {}
-      let convergenceTarget: boolean | undefined;
-      if (compensation.status === "stored") {
-        convergenceTarget = compensation.enabled;
-      } else if (compensation.status === "refused") {
-        // The reversible write proved that its prior, the new preference, remains durable.
-        convergenceTarget = openAtLogin;
-      }
-      if (convergenceTarget !== undefined) {
-        let converged = false;
-        try {
-          const state = setLoginItemResidency(input.app, convergenceTarget, {
-            platform,
-            executablePath: input.loginItemExecutablePath,
-          });
-          if (!loginItemResidencyMatchesRequest(state, convergenceTarget, platform)) {
-            throw new TypeError();
-          }
-          input.observe?.({ type: "login-item-set", state });
-          converged = true;
-        } catch {}
-        if (!converged) readLoginState();
-      } else {
-        readLoginState();
-      }
+      const convergenceTarget = durablePreferenceAfterCompensation(
+        await persistCompensation(previousEnabled),
+        openAtLogin,
+      );
+      const converged =
+        convergenceTarget === undefined ? undefined : applyLoginState(convergenceTarget);
+      if (converged === undefined || !observeConvergedLoginState(converged)) readLoginState();
       input.reportFailure("set-login-item");
     });
-    loginItemMutation = mutation.then(
-      () => undefined,
-      () => undefined,
-    );
+    loginItemMutation = Promise.allSettled([mutation]).then(() => undefined);
+  };
+  const startAtLogin = (): StartAtLoginState => {
+    if (!loginItemAvailable || closed) return { kind: "unavailable" };
+    const state = readLoginState();
+    return state === undefined
+      ? { kind: "unavailable" }
+      : { kind: "known", enabled: isLoginItemResidencyEnabled(state, platform) };
+  };
+  const startAtLoginItem = (): MenuItemConstructorOptions[] => {
+    if (!loginItemAvailable) return [];
+    const state = readLoginState();
+    return [
+      {
+        label: desktopPhrasebook().say("desktop.tray.startAtLogin"),
+        type: "checkbox",
+        checked: state === undefined ? false : isLoginItemResidencyEnabled(state, platform),
+        enabled: state !== undefined,
+        click: (menuItem) => setLoginState(menuItem.checked),
+      },
+    ];
   };
   const showContextMenu = async (): Promise<void> => {
     await refreshDesktopLanguage();
     if (closed || tray === undefined) return;
-    const state = readLoginState();
     const template: MenuItemConstructorOptions[] = [
       {
         label: desktopPhrasebook().say("desktop.tray.open", {
@@ -184,13 +229,7 @@ export function createDesktopResidency(input: DesktopResidencyInput): DesktopRes
         label: desktopPhrasebook().say("desktop.tray.settings"),
         click: () => void showMainWindow("settings"),
       },
-      {
-        label: desktopPhrasebook().say("desktop.tray.startAtLogin"),
-        type: "checkbox",
-        checked: state === undefined ? false : isLoginItemResidencyEnabled(state, platform),
-        enabled: state !== undefined,
-        click: (menuItem) => setLoginState(menuItem.checked),
-      },
+      ...startAtLoginItem(),
       { type: "separator" },
       {
         label: desktopPhrasebook().say("desktop.tray.quit", {
@@ -227,6 +266,13 @@ export function createDesktopResidency(input: DesktopResidencyInput): DesktopRes
     },
     showMainWindow,
     manageMainWindow,
+    startAtLogin,
+    async setStartAtLogin(enabled) {
+      if (!loginItemAvailable || closed) return { kind: "unavailable" };
+      setLoginState(enabled);
+      await loginItemMutation;
+      return startAtLogin();
+    },
     quit() {
       if (quitRequested) return;
       quitRequested = true;
@@ -235,6 +281,7 @@ export function createDesktopResidency(input: DesktopResidencyInput): DesktopRes
     close() {
       if (closePromise !== undefined) return closePromise;
       closed = true;
+      disposeIpc?.();
       closePromise = loginItemMutation;
       if (tray !== undefined) {
         tray.removeAllListeners();
@@ -245,5 +292,13 @@ export function createDesktopResidency(input: DesktopResidencyInput): DesktopRes
       return closePromise;
     },
   };
+  const disposeIpc =
+    input.ipcMain === undefined || input.isTrusted === undefined
+      ? undefined
+      : installStartAtLoginIpc({
+          ipcMain: input.ipcMain,
+          isTrusted: input.isTrusted,
+          residency: () => (closed ? undefined : residency),
+        });
   return residency;
 }

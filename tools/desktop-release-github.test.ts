@@ -32,28 +32,53 @@ const candidateVersion = "0.1.7";
 const candidateTag = `enduragent-desktop@${candidateVersion}`;
 const candidateCommit = "a".repeat(40);
 const realSetImmediate = setImmediate;
+const realSetTimeout = setTimeout;
+const realClearTimeout = clearTimeout;
+const realHrtimeBigint = process.hrtime.bigint.bind(process.hrtime);
+const fakeTimerWaitDeadlineNs = 10_000_000_000n;
+const fakeTimerRealWaitMs = 2;
+
+async function waitRealSlice(signal?: Promise<void>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const delay = new Promise<void>((resolveDelay) => {
+    timer = realSetTimeout(resolveDelay, fakeTimerRealWaitMs);
+  });
+  try {
+    await (signal === undefined ? delay : Promise.race([signal, delay]));
+  } finally {
+    if (timer !== undefined) realClearTimeout(timer);
+  }
+}
 
 async function waitForPendingFakeTimer(): Promise<void> {
-  for (let turn = 0; turn < 10_000; turn += 1) {
-    if (vi.getTimerCount() > 0) return;
+  const deadlineNs = realHrtimeBigint() + fakeTimerWaitDeadlineNs;
+  while (vi.getTimerCount() === 0) {
     await new Promise<void>((resolveTurn) => realSetImmediate(resolveTurn));
+    if (vi.getTimerCount() > 0) return;
+    if (realHrtimeBigint() >= deadlineNs) break;
+    await waitRealSlice();
   }
+  if (vi.getTimerCount() > 0) return;
   throw new TypeError("release operation did not schedule its reconciliation timer");
 }
 
 async function settleFakeTimerOperation<T>(operation: Promise<T>): Promise<T> {
   let settled = false;
-  void operation.then(
-    () => {
-      settled = true;
-    },
-    () => {
-      settled = true;
-    },
-  );
-  for (let turn = 0; turn < 20_000 && !settled; turn += 1) {
+  const markSettled = () => {
+    settled = true;
+  };
+  const settlement = operation.then(markSettled, markSettled);
+  const deadlineNs = realHrtimeBigint() + fakeTimerWaitDeadlineNs;
+  while (!settled) {
+    if (vi.getTimerCount() > 0) {
+      await vi.runOnlyPendingTimersAsync();
+      if (settled || realHrtimeBigint() >= deadlineNs) break;
+      continue;
+    }
     await new Promise<void>((resolveTurn) => realSetImmediate(resolveTurn));
-    if (vi.getTimerCount() > 0) await vi.runOnlyPendingTimersAsync();
+    if (settled || vi.getTimerCount() > 0) continue;
+    if (realHrtimeBigint() >= deadlineNs) break;
+    await waitRealSlice(settlement);
   }
   if (!settled) throw new TypeError("release operation exceeded the fake-timer settlement bound");
   return operation;

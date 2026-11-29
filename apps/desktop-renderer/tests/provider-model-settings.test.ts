@@ -51,6 +51,7 @@ function configuration(
   active: OnboardingLlmConfiguration["active"] = {
     provider: "anthropic",
     model: "claude-sonnet",
+    kind: "listed",
   },
 ): OnboardingLlmConfiguration {
   return { schemaVersion: 1, catalogRevision: 7, providers: PROVIDERS, active };
@@ -94,7 +95,7 @@ function fakeView() {
 function createSubject(input: {
   readonly load?: () => Promise<OnboardingLlmConfiguration>;
   readonly apply?: (selection: OnboardingLlmSelection) => Promise<OnboardingLlmSelectionResult>;
-  readonly onSaved?: () => Promise<void> | void;
+  readonly onSaved?: () => void;
   readonly openSetup?: () => void;
   readonly codexAgentSupported?: boolean;
 }) {
@@ -129,6 +130,134 @@ function formState(controller: ProviderModelSettingsController) {
   return state;
 }
 
+describe("provider and model settings refresh", () => {
+  const OPENAI_ACTIVE = { provider: "openai", model: "gpt-standard", kind: "listed" } as const;
+
+  it("keeps the current route on screen until the refreshed route arrives", async () => {
+    const gate = deferred<OnboardingLlmConfiguration>();
+    const load = vi.fn(async () => configuration());
+    const { controller, subject } = createSubject({ load });
+    await controller.activate();
+    load.mockReturnValueOnce(gate.promise);
+    const renders = vi.mocked(subject.view.render).mock.calls.length;
+
+    const pending = controller.refresh();
+
+    expect(formState(controller)).toMatchObject({
+      status: "ready",
+      active: { model: "claude-sonnet" },
+    });
+    expect(subject.view.render).toHaveBeenCalledTimes(renders);
+    gate.resolve(configuration(OPENAI_ACTIVE));
+    await pending;
+    expect(formState(controller)).toMatchObject({
+      status: "ready",
+      active: OPENAI_ACTIVE,
+      draft: { provider: { provider: "openai" }, modelChoice: "gpt-standard" },
+      dirty: false,
+    });
+  });
+
+  it("keeps an unsaved draft when the refresh fails and shows the load error otherwise", async () => {
+    const load = vi.fn(async () => configuration());
+    const { controller, subject } = createSubject({ load });
+    await controller.activate();
+    subject.model(CUSTOM_MODEL_SELECTION);
+    subject.customModel("private-model-in-progress");
+    load.mockRejectedValueOnce(new Error("unavailable"));
+
+    await controller.refresh();
+
+    expect(formState(controller)).toMatchObject({
+      draft: { customModel: "private-model-in-progress" },
+      dirty: true,
+    });
+
+    subject.model("claude-sonnet");
+    load.mockRejectedValueOnce(new Error("unavailable"));
+    await controller.refresh();
+
+    expect(controller.state()).toEqual({
+      status: "error",
+      kind: "load",
+      reason: "configuration-unavailable",
+    });
+  });
+
+  it("clears credential required once Setup activates another model of the draft's provider", async () => {
+    const load = vi.fn(async () => configuration());
+    const { controller, subject } = createSubject({
+      load,
+      apply: vi.fn(async (): Promise<OnboardingLlmSelectionResult> => ({
+        status: "refused",
+        reason: "credential-required",
+      })),
+    });
+    await controller.activate();
+    subject.provider("openai");
+    await vi.waitFor(() => expect(controller.state().status).toBe("error"));
+
+    await controller.refresh();
+
+    expect(formState(controller)).toMatchObject({
+      status: "error",
+      reason: "credential-required",
+    });
+
+    const setupRoute = { provider: "openai", model: "gpt-reasoning", kind: "listed" } as const;
+    load.mockResolvedValueOnce(configuration(setupRoute));
+    await controller.refresh();
+
+    expect(controller.state()).not.toHaveProperty("reason");
+    expect(formState(controller)).toMatchObject({
+      status: "ready",
+      active: setupRoute,
+      draft: { provider: { provider: "openai" }, modelChoice: "gpt-standard" },
+      dirty: true,
+    });
+  });
+
+  it("reruns a refresh that Setup requested while a save was in flight", async () => {
+    const save = deferred<OnboardingLlmSelectionResult>();
+    const load = vi.fn(async () => configuration());
+    const { controller, subject } = createSubject({ load, apply: vi.fn(() => save.promise) });
+    await controller.activate();
+    subject.model("claude-opus");
+    expect(controller.state().status).toBe("saving");
+    load.mockResolvedValue(configuration(OPENAI_ACTIVE));
+
+    await controller.refresh();
+    save.resolve({ status: "configured", runtimeReady: true });
+
+    await vi.waitFor(() =>
+      expect(formState(controller)).toMatchObject({
+        status: "ready",
+        active: OPENAI_ACTIVE,
+        dirty: false,
+      }),
+    );
+  });
+
+  it("finishes the save when the dependent refresh throws", async () => {
+    const report = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { controller, subject } = createSubject({
+      onSaved: () => {
+        throw new Error("dependent refresh failed");
+      },
+    });
+    await controller.activate();
+    subject.model("claude-opus");
+
+    await vi.waitFor(() => expect(controller.state().status).toBe("saved"));
+    expect(formState(controller)).toMatchObject({
+      active: { model: "claude-opus" },
+      dirty: false,
+    });
+    expect(report).toHaveBeenCalledExactlyOnceWith("desktop-coach-on-saved-failed");
+    report.mockRestore();
+  });
+});
+
 describe("provider and model settings controller", () => {
   it("opens with visible loading state before resolving a known active model", async () => {
     const gate = deferred<OnboardingLlmConfiguration>();
@@ -157,7 +286,9 @@ describe("provider and model settings controller", () => {
 
   it("represents an unknown active model as Other without making it dirty", async () => {
     const { controller } = createSubject({
-      load: vi.fn(async () => configuration({ provider: "anthropic", model: "claude-future" })),
+      load: vi.fn(async () =>
+        configuration({ provider: "anthropic", model: "claude-future", kind: "custom" }),
+      ),
     });
 
     await controller.activate();
@@ -170,6 +301,57 @@ describe("provider and model settings controller", () => {
       },
       dirty: false,
       validationError: null,
+    });
+  });
+
+  const RETIRED_ACTIVE = {
+    provider: "anthropic",
+    model: "claude-legacy",
+    kind: "retired",
+    replacedBy: "claude-opus",
+  } as const;
+
+  it("keeps a retired saved model as its own choice without making it dirty", async () => {
+    const { controller } = createSubject({
+      load: vi.fn(async () => configuration(RETIRED_ACTIVE)),
+    });
+
+    await controller.activate();
+
+    expect(formState(controller)).toMatchObject({
+      status: "ready",
+      draft: { modelChoice: "claude-legacy", customModel: "" },
+      dirty: false,
+      validationError: null,
+    });
+  });
+
+  it("saves nothing until the athlete leaves the retired choice, then saves the pick", async () => {
+    const { controller, subject, apply } = createSubject({
+      load: vi.fn(async () => configuration(RETIRED_ACTIVE)),
+    });
+    await controller.activate();
+
+    subject.model(CUSTOM_MODEL_SELECTION);
+    subject.model("claude-legacy");
+    expect(formState(controller)).toMatchObject({
+      draft: { modelChoice: "claude-legacy" },
+      dirty: false,
+    });
+    expect(apply).not.toHaveBeenCalled();
+
+    subject.model("claude-opus");
+    await vi.waitFor(() => expect(controller.state().status).toBe("saved"));
+    expect(apply).toHaveBeenCalledExactlyOnceWith({
+      catalogRevision: 7,
+      provider: "anthropic",
+      model: "claude-opus",
+      endpoint: { mode: "automatic" },
+    });
+    expect(formState(controller).active).toEqual({
+      provider: "anthropic",
+      model: "claude-opus",
+      kind: "listed",
     });
   });
 
@@ -198,7 +380,9 @@ describe("provider and model settings controller", () => {
 
   it("keeps the panel usable when the active provider is absent from the catalogue", async () => {
     const { controller, subject, apply } = createSubject({
-      load: vi.fn(async () => configuration({ provider: "codex-agent", model: "gpt-codex" })),
+      load: vi.fn(async () =>
+        configuration({ provider: "codex-agent", model: "gpt-codex", kind: "custom" }),
+      ),
     });
 
     await controller.activate();
@@ -235,7 +419,9 @@ describe("provider and model settings controller", () => {
 
   it("requires a provider change when Windows reports Codex agent unsupported", async () => {
     const { controller, subject, apply } = createSubject({
-      load: vi.fn(async () => configuration({ provider: "codex-agent", model: "gpt-codex" })),
+      load: vi.fn(async () =>
+        configuration({ provider: "codex-agent", model: "gpt-codex", kind: "custom" }),
+      ),
       codexAgentSupported: false,
     });
 
@@ -496,7 +682,7 @@ describe("provider and model settings controller", () => {
     });
   });
 
-  it("closes Settings before opening Setup for credential recovery", async () => {
+  it("keeps the Coach pane open while Setup opens for credential recovery", async () => {
     const sequence: string[] = [];
     const { controller, subject } = createSubject({
       apply: vi.fn(async (): Promise<OnboardingLlmSelectionResult> => ({
@@ -512,8 +698,12 @@ describe("provider and model settings controller", () => {
 
     subject.openSetup();
 
-    expect(sequence).toEqual(["close", "setup"]);
-    expect(controller.state()).toEqual({ status: "closed" });
+    expect(sequence).toEqual(["setup"]);
+    expect(controller.state()).toMatchObject({
+      status: "error",
+      kind: "save",
+      reason: "credential-required",
+    });
   });
 
   it("ignores a stale load after close and reopen", async () => {
@@ -525,11 +715,11 @@ describe("provider and model settings controller", () => {
     controller.close();
     const secondOpen = controller.activate();
 
-    first.resolve(configuration({ provider: "anthropic", model: "claude-future" }));
+    first.resolve(configuration({ provider: "anthropic", model: "claude-future", kind: "custom" }));
     await firstOpen;
     expect(controller.state()).toEqual({ status: "loading" });
 
-    second.resolve(configuration({ provider: "openai", model: "gpt-standard" }));
+    second.resolve(configuration({ provider: "openai", model: "gpt-standard", kind: "listed" }));
     await secondOpen;
     expect(formState(controller)).toMatchObject({
       status: "ready",
@@ -629,7 +819,11 @@ describe("provider and model settings controller", () => {
     });
     second.resolve({ status: "configured", runtimeReady: true });
     await vi.waitFor(() => expect(controller.state().status).toBe("saved"));
-    expect(formState(controller).active).toEqual({ provider: "openai", model: "gpt-reasoning" });
+    expect(formState(controller).active).toEqual({
+      provider: "openai",
+      model: "gpt-reasoning",
+      kind: "listed",
+    });
   });
 
   it("queues a return to the previous active route while another route saves", async () => {
@@ -670,11 +864,9 @@ describe("provider and model settings controller", () => {
     });
   });
 
-  it("keeps successful persistence visible when dependent refresh rejects", async () => {
+  it("shows the saved route without waiting for the dependent refresh", async () => {
     const { controller, subject, apply } = createSubject({
-      onSaved: async () => {
-        throw new Error("refresh unavailable");
-      },
+      onSaved: () => new Promise<void>(() => undefined),
     });
     await controller.activate();
     subject.model("claude-opus");
@@ -707,7 +899,8 @@ describe("provider and model settings controller", () => {
 
   it("restores a committed custom route when returning to its provider", async () => {
     const { controller, subject, apply } = createSubject({
-      load: async () => configuration({ provider: "anthropic", model: "private-model" }),
+      load: async () =>
+        configuration({ provider: "anthropic", model: "private-model", kind: "custom" }),
     });
     await controller.activate();
     subject.provider("openai");

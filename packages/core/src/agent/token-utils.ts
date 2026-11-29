@@ -1,6 +1,7 @@
 import { APICallError } from "@ai-sdk/provider";
 import { isProviderAuthFailure } from "@enduragent/engine";
 import { readRefreshFailureReason } from "../auth/refresh-failure.js";
+import type { LlmProvider } from "../runtime-config.js";
 
 const OVERFLOW_MESSAGE_PATTERNS = [
   "context_length",
@@ -14,8 +15,6 @@ const OVERFLOW_MESSAGE_PATTERNS = [
   "input token count",
 ] as const;
 
-// A single OpenAI-family structured code; other providers signal overflow only
-// in the message text, handled by the pattern list above.
 const OVERFLOW_ERROR_CODES = new Set(["context_length_exceeded"]);
 
 function matchesOverflowText(text: string): boolean {
@@ -23,24 +22,40 @@ function matchesOverflowText(text: string): boolean {
   return OVERFLOW_MESSAGE_PATTERNS.some((p) => lower.includes(p));
 }
 
-// A 400 is the only status that can carry a context-overflow invalid request;
-// a generic 400 must stay invalid_request, so read the structured body rather
-// than treating every 400 as overflow.
+interface ProviderErrorBody {
+  readonly code?: unknown;
+  readonly type?: unknown;
+  readonly message?: unknown;
+}
+
+function parseResponseBody(body: string | undefined): unknown {
+  if (body === undefined) return undefined;
+  try {
+    return JSON.parse(body) as unknown;
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  }
+}
+
+function providerErrorBody(err: APICallError): ProviderErrorBody | undefined {
+  const parsed = (err.data ?? parseResponseBody(err.responseBody)) as
+    | { error?: unknown }
+    | null
+    | undefined;
+  const body = parsed?.error;
+  return typeof body === "object" && body !== null ? body : undefined;
+}
+
 function apiCallOverflowSignal(err: APICallError): boolean {
   if (err.statusCode !== 400) return false;
-  const data = err.data as
-    | { error?: { code?: unknown; message?: unknown } }
-    | undefined;
-  const code = data?.error?.code;
-  if (typeof code === "string" && OVERFLOW_ERROR_CODES.has(code)) return true;
-  const bodyMessage = data?.error?.message;
-  if (typeof bodyMessage === "string" && matchesOverflowText(bodyMessage)) return true;
-  if (typeof err.responseBody === "string" && matchesOverflowText(err.responseBody)) return true;
-  return false;
+  const body = providerErrorBody(err);
+  if (typeof body?.code === "string" && OVERFLOW_ERROR_CODES.has(body.code)) return true;
+  if (typeof body?.message === "string" && matchesOverflowText(body.message)) return true;
+  return typeof err.responseBody === "string" && matchesOverflowText(err.responseBody);
 }
 
 export function isContextOverflowError(err: unknown): boolean {
-  // Codex-normalized overflow is authoritative (the bridge sets this name).
   if (err instanceof Error && err.name === "ContextOverflowError") return true;
   if (APICallError.isInstance(err) && apiCallOverflowSignal(err)) return true;
   if (!(err instanceof Error)) return false;
@@ -63,7 +78,6 @@ export function isRateLimitError(err: unknown): boolean {
   if (APICallError.isInstance(err)) {
     return err.statusCode === 429;
   }
-  // Fallback for non-SDK errors
   if (!(err instanceof Error)) return false;
   const msg = err.message.toLowerCase();
   return msg.includes("rate limit") || msg.includes("too many requests");
@@ -77,6 +91,8 @@ export type FailureReason =
   | "network"
   | "auth"
   | "reauth"
+  | "payment_required"
+  | "model_unavailable"
   | "invalid_request"
   | "unknown";
 
@@ -87,8 +103,6 @@ export function isServerError(err: unknown): boolean {
     const statusCode = err.statusCode ?? -1;
     return statusCode >= 500 && statusCode <= 599;
   }
-  // A codex 5xx is normalized into a plain Error with this name so both
-  // providers route the server-error class identically.
   return err instanceof Error && err.name === "ServerError";
 }
 
@@ -99,7 +113,6 @@ interface Caused {
 
 export function isNetworkError(err: unknown): boolean {
   if (err instanceof Error && err.name === "NetworkError") return true;
-  // undici hides the conn code on the wrapped inner error, so chase the chain.
   let n = err as Caused | null | undefined;
   const seen = new Set<unknown>();
   for (let d = 0; d < 5 && n != null && !seen.has(n); d++, n = n.cause as Caused | null) {
@@ -114,13 +127,50 @@ export function isAuthError(err: unknown): boolean {
   return APICallError.isInstance(err) && (err.statusCode === 401 || err.statusCode === 403);
 }
 
+const PAYMENT_REQUIRED_STREAM_CODES: ReadonlySet<unknown> = new Set([402, "402"]);
+
+const OPENAI_BILLING_LIMIT_CODES: ReadonlySet<unknown> = new Set([
+  "insufficient_quota",
+  "credit_balance_exhausted",
+  "organization_spend_limit_exceeded",
+  "project_spend_limit_exceeded",
+  "organization_usage_limit_exceeded",
+]);
+
+function isOpenAiBillingLimit(err: APICallError): boolean {
+  if (err.statusCode !== 429) return false;
+  const body = providerErrorBody(err);
+  return body?.type === "insufficient_quota" || OPENAI_BILLING_LIMIT_CODES.has(body?.code);
+}
+
+export function isPaymentRequiredError(err: unknown, provider?: LlmProvider): boolean {
+  if (APICallError.isInstance(err)) {
+    return err.statusCode === 402 || (provider === "openai" && isOpenAiBillingLimit(err));
+  }
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    !(err instanceof Error) &&
+    PAYMENT_REQUIRED_STREAM_CODES.has((err as { code?: unknown }).code)
+  );
+}
+
+export function isModelUnavailableError(err: unknown, provider?: LlmProvider): boolean {
+  if (!APICallError.isInstance(err)) return false;
+  const body = providerErrorBody(err);
+  if (body?.code === "model_not_found" || body?.type === "model_not_found") return true;
+  return provider === "anthropic" && body?.type === "not_found_error";
+}
+
 export function isInvalidRequestError(err: unknown): boolean {
   return APICallError.isInstance(err) && err.statusCode === 400;
 }
 
-export function classifyFailure(err: unknown): FailureReason {
+export function classifyFailure(err: unknown, provider?: LlmProvider): FailureReason {
   const refreshFailureReason = readRefreshFailureReason(err);
   if (refreshFailureReason !== null) return refreshFailureReason;
+  if (isPaymentRequiredError(err, provider)) return "payment_required";
+  if (isModelUnavailableError(err, provider)) return "model_unavailable";
   if (isContextOverflowError(err)) return "overflow";
   if (isTimeoutError(err)) return "timeout";
   if (isRateLimitError(err)) return "rate_limit";
@@ -136,14 +186,12 @@ export function extractRetryAfterMs(err: unknown): number | null {
   const headers = err.responseHeaders;
   if (!headers) return null;
 
-  // Prefer precise ms header (OpenAI convention)
   const msHeader = headers["retry-after-ms"];
   if (msHeader) {
     const ms = parseInt(msHeader, 10);
     if (Number.isFinite(ms) && ms > 0) return ms;
   }
 
-  // Standard retry-after header (seconds)
   const retryAfter = headers["retry-after"];
   if (retryAfter) {
     const secs = parseInt(retryAfter, 10);

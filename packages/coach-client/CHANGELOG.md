@@ -1,5 +1,67 @@
 # @enduragent/coach-client
 
+## 0.1.9
+
+### Patch Changes
+
+- 3436f66: User-facing: Your Plan now keeps this Training Week and next on intervals.icu, sending each new week 7 days before it starts. Changes you make to a Plan workout in intervals.icu are kept instead of being put back by the app.
+
+  The desktop calendar mirror sends whole Training Weeks and keeps intervals.icu's own read-back of each workout as its baseline. It writes only after re-reading the event and finding it unchanged, and never sends a write that changes nothing. End and Replace remove the old Plan's own workouts from tomorrow on, and leave today's workout and the ones the athlete changed. A new `plan.calendar` call approves weeks and saves the "Approve each week" setting.
+
+- Updated dependencies [71a5e7d]
+- Updated dependencies [df8343a]
+- Updated dependencies [0bcd503]
+- Updated dependencies [95d3c9a]
+- Updated dependencies [d984b4f]
+- Updated dependencies [2efcf2b]
+- Updated dependencies [7cba733]
+- Updated dependencies [3436f66]
+- Updated dependencies [75e77dd]
+- Updated dependencies [5d9edbc]
+- Updated dependencies [dbe61e3]
+- Updated dependencies [8fb56b4]
+- Updated dependencies [6b2d249]
+- Updated dependencies [001b496]
+- Updated dependencies [b1c59e1]
+- Updated dependencies [2a0d62e]
+- Updated dependencies [60bd772]
+- Updated dependencies [1949824]
+- Updated dependencies [5de1cb7]
+- Updated dependencies [a94f8f2]
+- Updated dependencies [38b4cbd]
+- Updated dependencies [9f32ae9]
+- Updated dependencies [9ef4f21]
+  - @enduragent/coach-contract@0.3.0
+
+## 0.1.8
+
+### Patch Changes
+
+- c404a91: User-facing: You can now chat with your coach while your first training-data sync is still running. Before, typing a message or opening Settings during a long first sync could leave the app on "Connection interrupted" until you quit and reopened it.
+
+  A sync no longer holds the store lane while an intervals.icu request is in flight. The backfill, the capture and the curve refresh fetch through the store runtime, which frees the lane until the whole response has arrived and takes it back before the next store step; the wait for the legacy refresh frees it too. Preference reads, setup status, chat drafts and chat turns now run between the sync's store steps. File imports and intervals.icu sign-in changes still wait for the whole sync. A coach call that times out now fails alone instead of closing the shared connection and failing every other call on it; a caller's abort and a protocol fault still close it.
+
+- Updated dependencies [0eb83f7]
+  - @enduragent/coach-contract@0.2.0
+
+## 0.1.7
+
+### Patch Changes
+
+- 2fd6f2e: User-facing: Setup and Settings no longer ask for your injury status, so you can start coaching as soon as your AI and training data are connected.
+
+  The `injury-status` Setup row, its intake draft and persistence in the onboarding controller, the `saveIntake` RPC, the `intake` field of `getSetupStatus`, the kernel intake repository, and the `setup.intake.*` and intake error catalog keys are removed. Setup now has two required items. `PROTOCOL_VERSION` moves from 36 to 37. The `intake_flags` table and any row an earlier version saved stay in the store untouched; nothing reads or writes them anymore, and no migration runs.
+
+- Updated dependencies [2fd6f2e]
+  - @enduragent/coach-contract@0.1.7
+
+## 0.1.6
+
+### Patch Changes
+
+- Updated dependencies [29e7393]
+  - @enduragent/coach-contract@0.1.6
+
 ## 0.1.5
 
 ### Patch Changes

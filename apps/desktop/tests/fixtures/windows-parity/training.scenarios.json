@@ -4,26 +4,26 @@
     {
       "id": "training.setup.intervals-clipboard-connect",
       "surface": "training-setup",
-      "expected": "Intervals.icu setup has no secret field, reads and clears the copied API key before privileged work, verifies the key and training-history owner, and becomes connected only after an authoritative active result.",
+      "expected": "Intervals.icu setup has no secret field, signs in through the browser, verifies the signed-in credential and training-history owner before storing it, and becomes connected only after an authoritative active result.",
       "automation": "deterministic",
       "tests": [
-        "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > connects Intervals.icu from copied metadata without rendering a secret field",
-        "apps/desktop/tests/intervals-ipc.test.ts > clears the clipboard before verification or vault work",
+        "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > connects Intervals.icu through browser sign-in without rendering a secret field",
+        "apps/desktop/tests/intervals-ipc.test.ts > verifies and stores the signed-in credential and returns the athlete name",
         "apps/desktop/tests/intervals-ipc.test.ts > verifies a valid key before accepting a matching or ownerless store",
-        "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > uses a copied Intervals API key, closes the panel, and focuses Delete"
+        "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > signs in with Intervals.icu, closes the panel, and focuses Delete"
       ]
     },
     {
       "id": "training.setup.intervals-verification",
       "surface": "training-setup",
-      "expected": "Invalid clipboard content, a clipboard-clear failure, timed-out or malformed verification, and training-account mismatch fail closed without writing a candidate over an existing encrypted key or exposing secret details.",
+      "expected": "A denied, timed-out, cancelled, unreachable, or failed sign-in, timed-out or malformed verification, and training-account mismatch fail closed without writing a candidate over an existing encrypted credential or exposing secret details.",
       "automation": "deterministic",
       "tests": [
-        "apps/desktop/tests/intervals-ipc.test.ts > refuses the invalid key shape without verification: %j",
-        "apps/desktop/tests/intervals-ipc.test.ts > gives clear failure precedence over a captured credential",
+        "apps/desktop/tests/intervals-ipc.test.ts > maps the %s sign-in failure to %s without touching the vault",
+        "apps/desktop/tests/intervals-ipc.test.ts > maps an unexpected sign-in failure to sign-in-failed without private details",
         "apps/desktop/tests/intervals-ipc.test.ts > bounds the complete verification callback with the production overall deadline",
         "apps/desktop/tests/intervals-ipc.test.ts > closes thrown and malformed verification failures without private details",
-        "apps/desktop/tests/intervals-ipc.test.ts > keeps an existing encrypted key and runtime state unchanged after verification refusal"
+        "apps/desktop/tests/intervals-ipc.test.ts > keeps an existing encrypted credential and runtime state unchanged after verification refusal"
       ]
     },
     {
@@ -41,18 +41,19 @@
     {
       "id": "training.setup.readiness-sources",
       "surface": "training-setup",
-      "expected": "Training-data readiness is satisfied by an active Intervals.icu connection or durable locally imported rides, while the visible Intervals.icu row continues to report its own connected or connectable state.",
+      "expected": "Training-data readiness is satisfied by an active Intervals.icu connection or durable local rides, and the visible Intervals.icu row reads ready with saved rides while it still offers Connect, and needs attention when its saved sign-in is not active.",
       "automation": "deterministic",
       "tests": [
-        "apps/desktop-renderer/tests/setup-readiness.test.tsx > hydrates saved safety intake and accepts durable local rides without a training credential",
-        "apps/desktop-renderer/tests/setup-readiness.test.tsx > re-evaluates retained training data after an Intervals deletion refresh when provider ready is $providerReady, intake saved is $hasSavedIntake, and durable data is $durableTrainingData",
-        "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > keeps durable training ready while showing the exact first-time Intervals row"
+        "apps/desktop-renderer/tests/setup-readiness.test.tsx > accepts durable local rides without a training credential",
+        "apps/desktop-renderer/tests/setup-readiness.test.tsx > re-evaluates retained training data after an Intervals deletion refresh when provider ready is $providerReady and durable data is $durableTrainingData",
+        "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > shows saved rides as ready on the still-connectable Intervals row",
+        "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > marks a saved Intervals sign-in that is not working as needing attention (%s)"
       ]
     },
     {
       "id": "training.setup.readiness-recovery",
       "surface": "training-setup",
-      "expected": "Setup remains locked while authoritative readiness is loading, retries cold-start reads before reporting unavailable, blocks mutation controls when unavailable, and restores them through Retry only after a complete provider, training-data, and intake result.",
+      "expected": "Setup remains locked while authoritative readiness is loading, retries cold-start reads before reporting unavailable, blocks mutation controls when unavailable, and restores them through Retry only after a complete provider and training-data result.",
       "automation": "deterministic",
       "tests": [
         "apps/desktop-renderer/tests/setup-readiness.test.tsx > fails closed while the durable setup read is still loading",
@@ -63,11 +64,11 @@
     {
       "id": "training.setup.file-import-fallback",
       "surface": "training-setup",
-      "expected": "Intervals.icu setup offers Import ride files instead, and a successful local ride import can satisfy training-data readiness without connecting or hiding the still-connectable Intervals.icu row.",
+      "expected": "Intervals.icu setup offers Import ride files instead, and a successful local ride import satisfies training-data readiness and marks the still-connectable Intervals.icu row ready without connecting.",
       "automation": "deterministic",
       "tests": [
-        "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > connects Intervals.icu from copied metadata without rendering a secret field",
-        "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > keeps the first-time Intervals row after a ride import makes training ready"
+        "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > connects Intervals.icu through browser sign-in without rendering a secret field",
+        "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > marks the Intervals row ready after a ride import makes training ready"
       ]
     },
     {

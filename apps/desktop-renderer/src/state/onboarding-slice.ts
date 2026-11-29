@@ -1,8 +1,17 @@
 import type { StateCreator } from "zustand";
-import type { OnboardingController, OnboardingSurfaceState } from "../onboarding/controller";
+import {
+  onboardingCredentialMutationActive,
+  type OnboardingController,
+  type OnboardingSurfaceState,
+} from "../onboarding/controller";
 import { createOnboardingState } from "../onboarding/machine";
-import { repairRequiredCredential } from "../settings/credential-controller";
+import { IDLE_OPENROUTER_SIGN_IN } from "../onboarding/openrouter-sign-in";
+import {
+  credentialChangesBlocked,
+  repairRequiredCredential,
+} from "../settings/credential-controller";
 import { IDLE_RIDE_IMPORT } from "./ride-import-slice";
+import { nonTelegramSettingsMutationActive } from "./settings-slice";
 import type { EnduragentState } from "./store";
 
 export const CLOSED_ONBOARDING: OnboardingSurfaceState = Object.freeze({
@@ -18,9 +27,11 @@ export const CLOSED_ONBOARDING: OnboardingSurfaceState = Object.freeze({
   draft: null,
   rideImport: IDLE_RIDE_IMPORT,
   focusSeq: 0,
-  readiness: Object.freeze({ provider: false, trainingData: false, intake: false }),
+  readiness: Object.freeze({ provider: false, trainingData: false }),
   lastCommit: null,
   actionStatus: null,
+  intervalsSignIn: Object.freeze({ phase: "idle", athleteName: null }),
+  openRouter: IDLE_OPENROUTER_SIGN_IN,
 });
 
 export const READY_ONBOARDING: OnboardingSurfaceState = Object.freeze({
@@ -28,7 +39,7 @@ export const READY_ONBOARDING: OnboardingSurfaceState = Object.freeze({
   initialized: true,
   loading: false,
   hasSuccessfulLoad: true,
-  readiness: Object.freeze({ provider: true, trainingData: true, intake: true }),
+  readiness: Object.freeze({ provider: true, trainingData: true }),
 });
 
 export interface OnboardingSlice {
@@ -60,6 +71,24 @@ export function setupDisposition(
     return state.onboarding.loadUnavailable ? "required" : "unknown";
   }
   return "satisfied";
+}
+
+export function onboardingCredentialMutationsBlocked(
+  state: Pick<EnduragentState, "settings">,
+): boolean {
+  return credentialChangesBlocked(
+    state.settings.credentials,
+    nonTelegramSettingsMutationActive(state.settings),
+  );
+}
+
+export function setupSignInBlocked(
+  state: Pick<EnduragentState, "onboarding" | "settings">,
+): boolean {
+  return (
+    onboardingCredentialMutationActive(state.onboarding) ||
+    onboardingCredentialMutationsBlocked(state)
+  );
 }
 
 export function setupRequired(state: Pick<EnduragentState, "onboarding" | "settings">): boolean {

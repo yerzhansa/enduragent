@@ -2,171 +2,21 @@ import { chatFeedbackMessage } from "./copy";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { useChatDate } from "./use-chat-date";
 import type { PlanCreationAnswerInput, PlanCreationOpenQuestion } from "@enduragent/coach-contract";
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactElement,
-  type RefObject,
-} from "react";
-import { ChevronRight, Plus } from "lucide-react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement } from "react";
 import { Button } from "@enduragent/ui";
 import { Card, CardContent, CardHeader, CardTitle } from "@enduragent/ui";
-
-const fieldClass =
-  "min-h-[var(--ctl-h-lg)] rounded-ctl border border-line-2 bg-sunk px-ctl-px-sm py-2 text-sm font-semibold leading-5 text-ink outline-none focus:border-ring focus:ring-3 focus:ring-ring/20";
-const choiceClass =
-  "grid min-h-[calc(var(--ctl-h-lg)+var(--row-inset))] w-full grid-cols-[var(--ctl-h-sm)_minmax(0,1fr)_20px] max-md:grid-cols-[var(--ctl-h-sm)_minmax(0,1fr)] items-center gap-2 rounded-ctl border-0 bg-transparent px-2 py-1.5 text-left text-ink hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:bg-primary/10 disabled:pointer-events-none disabled:opacity-50";
-
-interface QuestionFormProps {
-  readonly commitmentStatus?: "confirm" | "clarify";
-  readonly question: PlanCreationOpenQuestion;
-  readonly currentAnswer: PlanCreationAnswerInput | null;
-  readonly editing: boolean;
-  readonly busy: boolean;
-  readonly onAnswer: (answer: PlanCreationAnswerInput) => void;
-  readonly onLater: () => void;
-  readonly onCancel: () => void;
-  readonly onEditorOpenChange: (open: boolean) => void;
-}
-
-function ChoiceRow(props: {
-  readonly answerId: string;
-  readonly label: string;
-  readonly detail?: string;
-  readonly number?: number;
-  readonly selected?: boolean;
-  readonly custom?: boolean;
-  readonly disabled: boolean;
-  readonly buttonRef?: RefObject<HTMLButtonElement | null>;
-  readonly onClick: () => void;
-}): ReactElement {
-  const { format } = usePhrasebook();
-  return (
-    <button
-      ref={props.buttonRef}
-      type="button"
-      className={choiceClass}
-      data-parity={props.custom === true ? "choice.custom" : "choice.row"}
-      data-answer={props.answerId}
-      aria-label={props.label}
-      aria-pressed={props.selected}
-      disabled={props.disabled}
-      onClick={props.onClick}
-    >
-      <span
-        className={
-          props.selected
-            ? "grid size-ctl-sm place-items-center rounded-full border border-primary bg-primary text-xs leading-4 text-primary-foreground"
-            : "grid size-ctl-sm place-items-center rounded-full border border-line-2 text-xs leading-4 text-ink-2"
-        }
-        data-parity="choice.row.number"
-      >
-        {props.number === undefined ? (
-          <Plus className="size-4" aria-hidden="true" />
-        ) : (
-          format.number(props.number, { useGrouping: false })
-        )}
-      </span>
-      <span className="block min-w-0">
-        <strong className="block text-sm font-medium leading-5" data-parity="choice.row.label">
-          {props.label}
-        </strong>
-        {props.detail === undefined ? null : (
-          <span
-            className="mt-[calc(var(--inset)/2)] block text-sm leading-5 text-ink-2"
-            data-parity="choice.row.detail"
-          >
-            {props.detail}
-          </span>
-        )}
-      </span>
-      <ChevronRight className="size-4 text-ink-2 max-md:hidden" aria-hidden="true" />
-    </button>
-  );
-}
-
-function ChoiceList(props: {
-  readonly children: ReactElement | readonly ReactElement[];
-}): ReactElement {
-  return (
-    <div
-      className="grid gap-inset px-inset pt-inset pb-[calc(var(--inset)/2)]"
-      data-parity="choice.list"
-    >
-      {props.children}
-    </div>
-  );
-}
-
-function ChoiceActions(props: QuestionFormProps): ReactElement | null {
-  const { say } = usePhrasebook();
-  if (!props.editing) return null;
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      className="mr-auto border-line bg-surface"
-      disabled={props.busy}
-      onClick={props.onCancel}
-    >
-      {say("chat.planCreation.backToAnswers")}
-    </Button>
-  );
-}
-
-function CustomActions(props: {
-  readonly submitLabel?: string;
-  readonly editing: boolean;
-  readonly onCancel: () => void;
-  readonly busy: boolean;
-  readonly continueDisabled: boolean;
-  readonly onBack: () => void;
-}): ReactElement {
-  const { say } = usePhrasebook();
-  return (
-    <div className="flex flex-wrap justify-end gap-inset" data-parity="custom.actions">
-      {props.editing ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="mr-auto border-line bg-surface"
-          disabled={props.busy}
-          onClick={props.onCancel}
-        >
-          {say("chat.planCreation.backToAnswers")}
-        </Button>
-      ) : null}
-      <div className="flex gap-inset">
-        <Button
-          type="button"
-          variant="outline"
-          className="border-line bg-surface"
-          disabled={props.busy}
-          onClick={props.onBack}
-        >
-          {say("chat.planCreation.back")}
-        </Button>
-        <Button type="submit" disabled={props.busy || props.continueDisabled}>
-          {props.submitLabel ?? say("chat.planCreation.continue")}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function ErrorText(props: {
-  readonly id: string;
-  readonly children?: string;
-}): ReactElement | null {
-  return props.children === undefined ? null : (
-    <p id={props.id} className="m-0 text-xs leading-4 text-danger" role="alert">
-      {props.children}
-    </p>
-  );
-}
+import {
+  ChoiceActions,
+  ChoiceList,
+  ChoiceRow,
+  CustomActions,
+  ErrorText,
+  fieldClass,
+  type QuestionFormProps,
+} from "./plan-creation-choices";
+import { FtpForm } from "./PlanFtpForm";
+import { StartTimingForm } from "./PlanStartForm";
+import { SuccessForm } from "./PlanSuccessForm";
 
 function GoalForm(props: QuestionFormProps): ReactElement {
   const { say } = usePhrasebook();
@@ -304,150 +154,6 @@ function GoalForm(props: QuestionFormProps): ReactElement {
             selected={currentGoal?.kind === "fitness"}
             disabled={props.busy}
             onClick={() => props.onAnswer({ kind: "goal", goal: { kind: "fitness" } })}
-          />,
-        ]}
-      </ChoiceList>
-      <ChoiceActions {...props} />
-    </div>
-  );
-}
-
-function SuccessForm(props: QuestionFormProps): ReactElement {
-  const { say } = usePhrasebook();
-  const question = props.question.kind === "success-question" ? props.question : null;
-  if (question === null) throw new TypeError("success question required");
-  const currentSuccess =
-    props.currentAnswer?.kind === "success" ? props.currentAnswer.success : null;
-  const [authored, setAuthored] = useState(currentSuccess?.kind === "authored");
-  const [text, setText] = useState(currentSuccess?.kind === "authored" ? currentSuccess.text : "");
-  const [error, setError] = useState<string>();
-  const editor = useRef<HTMLTextAreaElement>(null);
-  const customTrigger = useRef<HTMLButtonElement>(null);
-  const errorId = useId();
-  useEffect(() => {
-    props.onEditorOpenChange(authored);
-    if (authored) queueMicrotask(() => editor.current?.focus());
-    return () => props.onEditorOpenChange(false);
-  }, [authored, props.onEditorOpenChange]);
-  const back = (): void => {
-    setError(undefined);
-    setAuthored(false);
-    queueMicrotask(() => customTrigger.current?.focus());
-  };
-  if (authored) {
-    const custom =
-      question.input.kind === "event-finish"
-        ? question.input.authored
-        : { ...question.input.authored, placeholder: question.input.placeholder };
-    return (
-      <form
-        className="grid gap-inset pt-ctl-px pr-ctl-px-lg pb-ctl-px-lg pl-ctl-px-lg"
-        data-parity="custom.editor"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!/\S/u.test(text)) {
-            setError(say("chat.planCreation.successRequired"));
-            return;
-          }
-          setError(undefined);
-          props.onAnswer({
-            kind: "check-submit",
-            submission: { field: "success", text: text.trim() },
-          });
-        }}
-        onKeyDown={(event) => {
-          if (event.key !== "Escape") return;
-          event.preventDefault();
-          back();
-        }}
-        noValidate
-      >
-        <label className="grid gap-[calc(var(--inset)/2)] text-xs font-semibold leading-4 text-ink-2">
-          <span data-parity="custom.label">{custom.editorLabel}</span>
-          <textarea
-            ref={editor}
-            aria-label={say("chat.planCreation.successLabel")}
-            className={`${fieldClass} resize-y`}
-            data-parity="custom.textarea"
-            value={text}
-            placeholder={custom.placeholder}
-            maxLength={2000}
-            rows={3}
-            aria-describedby={error === undefined ? undefined : errorId}
-            aria-invalid={error !== undefined}
-            onChange={(event) => setText(event.currentTarget.value)}
-          />
-        </label>
-        <ErrorText id={errorId}>{error}</ErrorText>
-        <CustomActions
-          editing={props.editing}
-          onCancel={props.onCancel}
-          busy={props.busy}
-          continueDisabled={!/\S/u.test(text)}
-          onBack={back}
-        />
-      </form>
-    );
-  }
-  const options =
-    question.input.kind === "event-finish"
-      ? question.input.options.map((option, index) => (
-          <ChoiceRow
-            key={option.choice}
-            answerId={option.choice}
-            number={index + 1}
-            label={option.label}
-            detail={option.detail}
-            selected={
-              currentSuccess?.kind === "event-finish" && currentSuccess.choice === option.choice
-            }
-            disabled={props.busy}
-            onClick={() =>
-              props.onAnswer({
-                kind: "success",
-                success: { kind: "event-finish", choice: option.choice },
-              })
-            }
-          />
-        ))
-      : question.input.options.map((option, index) => (
-          <ChoiceRow
-            key={option.choice}
-            answerId={option.choice}
-            number={index + 1}
-            label={option.label}
-            detail={option.detail}
-            selected={
-              currentSuccess?.kind === "fitness-choice" && currentSuccess.choice === option.choice
-            }
-            disabled={props.busy}
-            onClick={() =>
-              props.onAnswer({
-                kind: "success",
-                success: { kind: "fitness-choice", choice: option.choice },
-              })
-            }
-          />
-        ));
-  const authoredOption = question.input.authored;
-  return (
-    <div>
-      <ChoiceList>
-        {[
-          ...options,
-          <ChoiceRow
-            key="custom"
-            buttonRef={customTrigger}
-            answerId="custom"
-            label={
-              authoredOption.label === "Something else"
-                ? say("chat.planCreation.customAnswer")
-                : say("chat.planCreation.addCommitments")
-            }
-            detail={authoredOption.detail}
-            custom
-            disabled={props.busy}
-            onClick={() => setAuthored(true)}
           />,
         ]}
       </ChoiceList>
@@ -632,108 +338,6 @@ function AvailabilityForm(props: QuestionFormProps): ReactElement {
         <Button type="submit" disabled={props.busy}>
           {say("chat.planCreation.continue")}
         </Button>
-      </div>
-    </form>
-  );
-}
-
-function StartTimingForm(props: QuestionFormProps): ReactElement {
-  const { say } = usePhrasebook();
-  const formatDate = useChatDate();
-  const question = props.question.kind === "start-timing-question" ? props.question : null;
-  if (question === null) throw new TypeError("start timing question required");
-  const current = props.currentAnswer?.kind === "start-timing" ? props.currentAnswer.timing : null;
-  const [timing, setTiming] = useState<"earliest" | null>(
-    current?.kind === "earliest" ? "earliest" : null,
-  );
-  const [date, setDate] = useState(current?.kind === "earliest" ? current.date : "");
-  const [error, setError] = useState<string>();
-  const errorId = useId();
-  const asap = question.options.find((option) => option.timing === "as-soon-as-possible")!;
-  const earliest = question.options.find((option) => option.timing === "earliest")!;
-  return (
-    <form
-      className="grid gap-inset"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (timing === null) {
-          setError(say("chat.planCreation.startTimingRequired"));
-          return;
-        }
-        if (date.length === 0 || date < question.earliestAllowed) {
-          setError(
-            say("chat.planCreation.startDateMinimum", {
-              date: formatDate(question.earliestAllowed),
-            }),
-          );
-          return;
-        }
-        setError(undefined);
-        props.onAnswer({ kind: "start-timing", timing: { kind: "earliest", date } });
-      }}
-      noValidate
-    >
-      <ChoiceList>
-        {[
-          <ChoiceRow
-            key="asap"
-            answerId="asap"
-            number={1}
-            label={asap.label}
-            detail={asap.detail}
-            selected={current?.kind === "as-soon-as-possible"}
-            disabled={props.busy}
-            onClick={() =>
-              props.onAnswer({ kind: "start-timing", timing: { kind: "as-soon-as-possible" } })
-            }
-          />,
-          <ChoiceRow
-            key="earliest"
-            answerId="earliest"
-            number={2}
-            label={earliest.label}
-            detail={earliest.detail}
-            selected={timing === "earliest"}
-            disabled={props.busy}
-            onClick={() => {
-              setTiming("earliest");
-              setError(undefined);
-            }}
-          />,
-        ]}
-      </ChoiceList>
-      {timing === "earliest" ? (
-        <label className="grid gap-[calc(var(--inset)/2)] px-4 text-xs font-semibold leading-4 text-ink-2">
-          {question.dateLabel}
-          <input
-            className={fieldClass}
-            type="date"
-            min={question.earliestAllowed}
-            value={date}
-            aria-describedby={error === undefined ? undefined : errorId}
-            aria-invalid={error !== undefined}
-            onChange={(event) => setDate(event.currentTarget.value)}
-          />
-        </label>
-      ) : null}
-      <ErrorText id={errorId}>{error}</ErrorText>
-      <div className="flex justify-end gap-inset px-4 pb-4">
-        {props.editing ? (
-          <Button
-            type="button"
-            variant="outline"
-            className="mr-auto border-line bg-surface"
-            disabled={props.busy}
-            onClick={props.onCancel}
-          >
-            {say("chat.planCreation.backToAnswers")}
-          </Button>
-        ) : null}
-        {timing === "earliest" ? (
-          <Button type="submit" disabled={props.busy}>
-            {say("chat.planCreation.continue")}
-          </Button>
-        ) : null}
       </div>
     </form>
   );
@@ -1028,6 +632,8 @@ function QuestionForm(props: QuestionFormProps): ReactElement {
       return <BaselineForm {...props} />;
     case "restriction-question":
       return <RestrictionForm {...props} />;
+    case "ftp-question":
+      return <FtpForm {...props} />;
   }
 }
 
@@ -1051,6 +657,8 @@ const questionAnswerKey = (question: PlanCreationOpenQuestion): PlanCreationAnsw
       return "baseline";
     case "restriction-question":
       return "restriction";
+    case "ftp-question":
+      return "ftp";
   }
 };
 

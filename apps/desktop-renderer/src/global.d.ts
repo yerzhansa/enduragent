@@ -29,7 +29,20 @@ interface EnduragentAuth {
     readonly value: string;
     readonly selection?: OnboardingLlmSelection;
   }): Promise<CredentialWriteResult>;
-  pasteIntervalsApiKeyFromClipboard(): Promise<DesktopIntervalsCredentialMutationResult>;
+  signInWithIntervals(): Promise<DesktopIntervalsCredentialMutationResult>;
+  cancelIntervalsSignIn(): Promise<boolean>;
+  reopenIntervalsSignIn(): Promise<boolean>;
+  onIntervalsSignInProgress(
+    listener: (phase: "waiting-for-browser" | "completing-sign-in") => void,
+  ): () => void;
+  openRouterSignIn(input: OpenRouterSignInInput): Promise<OpenRouterSignInResult>;
+  startOpenRouterCodeSignIn(input: OpenRouterSignInInput): Promise<OpenRouterSignInResult>;
+  useCopiedOpenRouterCode(operationId: string): Promise<OpenRouterSignInResult>;
+  cancelOpenRouterSignIn(operationId: string): Promise<boolean>;
+  reopenOpenRouterSignIn(operationId: string): Promise<boolean>;
+  openRouterCreditStatus(): Promise<OpenRouterCreditStatus>;
+  openOpenRouterPage(page: "credits" | "keys"): Promise<boolean>;
+  onOpenRouterSignInProgress(listener: (progress: OpenRouterSignInProgress) => void): () => void;
   deleteCredential(input: {
     readonly credential: DesktopCredentialId;
   }): Promise<CredentialDeleteResult>;
@@ -74,6 +87,10 @@ interface EnduragentAuth {
   getUpdateState(): Promise<DesktopUpdateState>;
   checkForUpdates(): Promise<DesktopUpdateState>;
   restartToUpdate(): Promise<DesktopUpdateState>;
+  readStartAtLogin(): Promise<import("./calendar/settings-controller").StartAtLoginReply>;
+  setStartAtLogin(
+    enabled: boolean,
+  ): Promise<import("./calendar/settings-controller").StartAtLoginReply>;
   onUpdateState(listener: (state: DesktopUpdateState) => void): () => void;
   submitAthleteFeedback(input: {
     readonly text: string;
@@ -101,6 +118,10 @@ type DesktopPlanTransitionResult =
   import("@enduragent/coach-contract").ExecutePlanTransitionRpcResult;
 type DesktopPlanProgressEvent = import("@enduragent/coach-contract").PlanProgressEvent;
 type CredentialRecoveryStatus = import("./onboarding/bridge").CredentialRecoveryStatus;
+type OpenRouterSignInInput = import("./onboarding/bridge").OpenRouterSignInInput;
+type OpenRouterSignInResult = import("./onboarding/bridge").OpenRouterSignInResult;
+type OpenRouterCreditStatus = import("./onboarding/bridge").OpenRouterCreditStatus;
+type OpenRouterSignInProgress = import("./onboarding/bridge").OpenRouterSignInProgress;
 type CredentialResetResult = import("./onboarding/bridge").CredentialResetResult;
 
 type DesktopTrainingExportRequest =
@@ -195,10 +216,22 @@ type DesktopTranscriptPage =
       readonly nextCursor: null;
     };
 
+interface DesktopUpdateDownloadProgress {
+  readonly percent: number;
+  readonly transferredBytes: number;
+  readonly totalBytes: number;
+  readonly bytesPerSecond: number;
+}
+
 type DesktopUpdateState =
   | { readonly status: "disabled" | "idle" | "checking" | "current" }
   | {
-      readonly status: "downloading" | "downloaded" | "installing";
+      readonly status: "downloading";
+      readonly version: string;
+      readonly progress?: DesktopUpdateDownloadProgress;
+    }
+  | {
+      readonly status: "preparing" | "downloaded" | "installing";
       readonly version: string;
     }
   | { readonly status: "restart-required"; readonly stage: "check" | "download" }
@@ -354,14 +387,17 @@ interface OnboardingLlmProviderConfiguration {
   readonly defaultBaseUrl?: string;
 }
 
+type SavedModel = { readonly provider: LlmProvider; readonly model: string } & (
+  | { readonly kind: "listed" }
+  | { readonly kind: "retired"; readonly replacedBy: string | null }
+  | { readonly kind: "custom" }
+);
+
 interface OnboardingLlmConfiguration {
   readonly schemaVersion: 1;
   readonly catalogRevision: number;
   readonly providers: readonly OnboardingLlmProviderConfiguration[];
-  readonly active: {
-    readonly provider: LlmProvider;
-    readonly model: string;
-  } | null;
+  readonly active: SavedModel | null;
 }
 
 type OnboardingLlmEndpointSelection =
@@ -402,10 +438,13 @@ interface CredentialSlotStatus {
   readonly runtimeState: CredentialRuntimeState | null;
 }
 
-interface ChatGptStatus {
-  readonly state: "configured" | "absent";
-  readonly runtimeReady: boolean;
-}
+type ChatGptStatus =
+  | { readonly state: "configured" | "absent"; readonly runtimeReady: boolean }
+  | {
+      readonly state: "configured";
+      readonly runtimeReady: false;
+      readonly reason: "sign-in-expired";
+    };
 
 type ClaudeCliState =
   | "absent-binary"
@@ -485,9 +524,15 @@ type CredentialWriteResult =
 
 type CredentialDeleteResult =
   | {
-      readonly credential: DesktopCredentialId;
+      readonly credential: Exclude<DesktopCredentialId, "intervals-icu">;
       readonly status: "deleted";
       readonly cleanupPending: boolean;
+    }
+  | {
+      readonly credential: "intervals-icu";
+      readonly status: "deleted";
+      readonly cleanupPending: boolean;
+      readonly revoke: "revoked" | "already-invalid" | "not-signed-in" | "failed";
     }
   | {
       readonly credential: DesktopCredentialId;
@@ -513,9 +558,11 @@ interface DesktopIntervalsCredentialStatus {
 }
 
 type DesktopIntervalsCredentialMutationRefusalReason =
-  | "clipboard-unavailable"
-  | "clipboard-clear-failed"
-  | "invalid-key-format"
+  | "sign-in-denied"
+  | "sign-in-failed"
+  | "sign-in-timed-out"
+  | "sign-in-cancelled"
+  | "sign-in-unreachable"
   | "credential-rejected"
   | "malformed-athlete-response"
   | "validation-timeout"
@@ -533,6 +580,7 @@ type DesktopIntervalsCredentialMutationResult =
   | {
       readonly outcome: "applied";
       readonly current: DesktopIntervalsCredentialStatus;
+      readonly athleteName?: string;
     }
   | {
       readonly outcome: "refused";
@@ -540,8 +588,12 @@ type DesktopIntervalsCredentialMutationResult =
       readonly current: DesktopIntervalsCredentialStatus;
     }
   | {
+      readonly outcome: "saved-not-active";
+      readonly current: DesktopIntervalsCredentialStatus;
+    }
+  | {
       readonly outcome: "uncertain";
-      readonly reason: "storage-uncertain" | "runtime-uncertain";
+      readonly reason: "storage-uncertain";
       readonly current: DesktopIntervalsCredentialStatus;
     };
 

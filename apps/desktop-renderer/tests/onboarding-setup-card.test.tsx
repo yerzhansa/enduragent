@@ -11,7 +11,6 @@ import { useEnduragentStore } from "../src/state/store";
 import {
   API_KEY_PANEL_HINT as API_KEY_PANEL_HINT_MESSAGE,
   FOOTER_NOTE as FOOTER_NOTE_MESSAGE,
-  RETRY_INTAKE_SAVE_LABEL as RETRY_INTAKE_SAVE_LABEL_MESSAGE,
   SETUP_MENU_LABEL as SETUP_MENU_LABEL_MESSAGE,
 } from "../src/ui/onboarding/copy";
 import {
@@ -40,13 +39,15 @@ import {
   testBridge,
   TEST_LLM_CONFIGURATION,
   type TestBridge,
+  type UserEvent,
 } from "./onboarding-harness";
 
 const english = await createPhrasebook({ tag: "en", locale: "en-US" });
 const API_KEY_PANEL_HINT = english.say(API_KEY_PANEL_HINT_MESSAGE);
 const FOOTER_NOTE = english.say(FOOTER_NOTE_MESSAGE);
-const RETRY_INTAKE_SAVE_LABEL = english.say(RETRY_INTAKE_SAVE_LABEL_MESSAGE);
 const SETUP_MENU_LABEL = english.say(SETUP_MENU_LABEL_MESSAGE);
+const LOCAL_RIDES_SUBTITLE = "Rides saved on this Mac · connect to sync new ones";
+const NOT_WORKING_SUBTITLE = "Signed in, but not working yet";
 
 const CLAUDE_CONFIGURATION: OnboardingLlmConfiguration = {
   ...TEST_LLM_CONFIGURATION,
@@ -58,7 +59,7 @@ const CLAUDE_CONFIGURATION: OnboardingLlmConfiguration = {
       models: [{ value: "sonnet", label: "Claude Sonnet" }],
     },
   ],
-  active: { provider: "claude-cli", model: "sonnet" },
+  active: { provider: "claude-cli", model: "sonnet", kind: "listed" },
 };
 
 function coldBridge(): TestBridge {
@@ -128,10 +129,6 @@ function bindCredentialPort(): CredentialSettingsPort {
   return port;
 }
 
-async function completeIntake(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  await selectSetupOption(user, "onboarding-injury-status", "none");
-}
-
 describe("setup card", () => {
   afterEach(() => {
     resetOnboardingStore();
@@ -149,7 +146,7 @@ describe("setup card", () => {
     expect(card.className).not.toContain("overflow-hidden");
     expect(setupRow("ai").parentElement).toBe(card);
     expect(setupRow("training").parentElement).toBe(card);
-    expect(setupRow("injury-status").parentElement).toBe(card);
+    expect(document.querySelector('[data-setup-row="injury-status"]')).toBeNull();
     wizard.controller.dispose();
   });
 
@@ -272,7 +269,7 @@ describe("setup card", () => {
     const bridge = readyEverythingBridge();
     bridge.llmConfiguration.mockResolvedValue({
       ...CLAUDE_CONFIGURATION,
-      active: { provider: "codex-agent", model: "synthetic-codex" },
+      active: { provider: "codex-agent", model: "synthetic-codex", kind: "custom" },
     });
     const wizard = mountWizard({ bridge, placement: "settings" });
     await wizard.open();
@@ -301,7 +298,7 @@ describe("setup card", () => {
     const bridge = readyEverythingBridge();
     bridge.llmConfiguration.mockResolvedValue({
       ...CLAUDE_CONFIGURATION,
-      active: { provider: "codex-agent", model: "synthetic-codex" },
+      active: { provider: "codex-agent", model: "synthetic-codex", kind: "custom" },
     });
     const wizard = mountWizard({
       bridge,
@@ -343,36 +340,6 @@ describe("setup card", () => {
     settings.controller.dispose();
   });
 
-  it("autosaves Settings intake and offers a retry only after a save error", async () => {
-    const user = userEvent.setup();
-    const bridge = readyEverythingBridge();
-    bridge.saveIntake
-      .mockRejectedValueOnce(new Error("private storage detail"))
-      .mockResolvedValueOnce();
-    const wizard = mountWizard({ bridge, placement: "settings" });
-    await wizard.open();
-
-    expect(screen.queryByRole("button", { name: RETRY_INTAKE_SAVE_LABEL })).toBeNull();
-    await selectSetupOption(user, "onboarding-injury-status", "none");
-
-    const retry = await screen.findByRole("button", { name: RETRY_INTAKE_SAVE_LABEL });
-    expect(retry.className).toContain("underline");
-    expect(retry.className).toContain("text-ink-2");
-    expect(retry.className).not.toContain("text-danger");
-    expect(document.querySelector("#onboarding-error")?.textContent).toBe(
-      "Your answers could not be saved. Please try again.",
-    );
-    expect(bridge.saveIntake).toHaveBeenCalledOnce();
-
-    await user.click(retry);
-    await waitFor(() => {
-      expect(bridge.saveIntake).toHaveBeenCalledTimes(2);
-      expect(wizard.controller.state().fixedError).toBeNull();
-    });
-    expect(screen.queryByRole("button", { name: RETRY_INTAKE_SAVE_LABEL })).toBeNull();
-    wizard.controller.dispose();
-  });
-
   it("outlines AI changes in the gate and gives connected Intervals only Delete", async () => {
     bindCredentialPort();
     const wizard = mountWizard({ bridge: readyEverythingBridge() });
@@ -384,8 +351,8 @@ describe("setup card", () => {
 
     expect(trigger("ai").className).toContain("border-input");
     expect(document.querySelector('[data-setup-trigger="training"]')).toBeNull();
-    const remove = screen.getByRole("button", { name: "Delete the Intervals.icu connection" });
-    expect(remove).toHaveTextContent("Delete");
+    const remove = screen.getByRole("button", { name: "Disconnect Intervals.icu" });
+    expect(remove).toHaveTextContent("Disconnect");
     expect(remove.className).toBe(cn(buttonVariants({ variant: "destructive", size: "sm" })));
     expect(setupRow("training").querySelectorAll("button")).toHaveLength(2);
     wizard.controller.dispose();
@@ -404,6 +371,7 @@ describe("setup card", () => {
     expect(laneItems().map((item) => item.dataset.lane)).toEqual([
       "claude-cli",
       "openai-codex",
+      "openrouter",
       "api-key",
     ]);
     expect(laneItems().filter((item) => item.getAttribute("aria-checked") === "true").length).toBe(
@@ -481,7 +449,7 @@ describe("setup card", () => {
     const bridge = claudeReadyBridge();
     bridge.llmConfiguration.mockResolvedValue({
       ...TEST_LLM_CONFIGURATION,
-      active: { provider: "openai-codex", model: "gpt-5.5" },
+      active: { provider: "openai-codex", model: "gpt-5.5", kind: "listed" },
     });
     bridge.chatGptStatus.mockResolvedValue({ state: "configured", runtimeReady: true });
     const wizard = mountWizard({ bridge, placement: "settings" });
@@ -508,7 +476,7 @@ describe("setup card", () => {
     const bridge = claudeReadyBridge();
     bridge.llmConfiguration.mockResolvedValue({
       ...CLAUDE_CONFIGURATION,
-      active: { provider: "openai-codex", model: "gpt-5.5" },
+      active: { provider: "openai-codex", model: "gpt-5.5", kind: "listed" },
     });
     bridge.chatGptStatus
       .mockResolvedValueOnce({ state: "configured", runtimeReady: false })
@@ -653,7 +621,7 @@ describe("setup card", () => {
     wizard.controller.dispose();
   });
 
-  it("connects Intervals.icu from copied metadata without rendering a secret field", async () => {
+  it("connects Intervals.icu through browser sign-in without rendering a secret field", async () => {
     const user = userEvent.setup();
     const wizard = mountWizard({ bridge: coldBridge() });
     await wizard.open();
@@ -665,17 +633,46 @@ describe("setup card", () => {
     expect(panel("training")?.querySelectorAll("input")).toHaveLength(0);
     expect(screen.getByRole("heading", { name: "Connect Intervals.icu" })).toHaveFocus();
     expect(panel("training")).toHaveTextContent(
-      "In Intervals.icu, open Settings → Developer Settings, copy the API key, then return here. Enduragent reads it without showing it.",
+      "Opens Intervals.icu in your browser. You approve access there, and Enduragent never sees your password.",
     );
     expect(buttonNames(panel("training"))).toEqual([
       "Cancel",
-      "Use copied API key",
+      "Sign in with Intervals.icu",
       "Import ride files instead",
     ]);
     wizard.controller.dispose();
   });
 
-  it("keeps saved-key recovery without exposing clipboard replacement", async () => {
+  it.each(["failed", "stored-inactive"] as const)(
+    "marks a saved Intervals sign-in that is not working as needing attention (%s)",
+    async (runtimeState) => {
+      bindCredentialPort();
+      const bridge = claudeReadyBridge();
+      bridge.credentialStatuses.mockResolvedValue([
+        { slot: "intervals-icu", state: "configured", runtimeState },
+      ]);
+      const wizard = mountWizard({ bridge });
+      await wizard.open();
+
+      expect(document.querySelector("[data-setup-readiness]")).toHaveTextContent(
+        "1 of 2 required ready",
+      );
+      expect(primaryButton()).toBeDisabled();
+      expect(
+        rowState("training"),
+        "training row should not look done while the badge says 1 of 2",
+      ).toBe("attention");
+      expect(setupRow("training").querySelector('[data-setup-disc="ready"]')).toBeNull();
+      expect(rowSubtitle("training")).toBe(NOT_WORKING_SUBTITLE);
+      expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeEnabled();
+      expect(screen.queryAllByRole("button", { name: "Retry saved keys" })).toHaveLength(
+        runtimeState === "failed" ? 1 : 0,
+      );
+      wizard.controller.dispose();
+    },
+  );
+
+  it("keeps saved-key recovery without exposing a sign-in replacement", async () => {
     const user = userEvent.setup();
     const bridge = claudeReadyBridge();
     bridge.credentialStatuses.mockResolvedValue([
@@ -686,6 +683,7 @@ describe("setup card", () => {
     ]);
     const wizard = mountWizard({ bridge });
     await wizard.open();
+    expect(rowState("training")).toBe("attention");
 
     await user.click(screen.getByRole("button", { name: "Retry saved keys" }));
 
@@ -693,7 +691,7 @@ describe("setup card", () => {
       expect(rowState("training")).toBe("ready");
       expect(panel("training")).toBeNull();
     });
-    expect(screen.queryByRole("button", { name: "Use copied API key" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign in with Intervals.icu" })).toBeNull();
     expect(bridge.retryFailedCredentials).toHaveBeenCalledOnce();
     wizard.controller.dispose();
   });
@@ -704,7 +702,6 @@ describe("setup card", () => {
     await wizard.open();
     await openApiKeyPanel(user);
     await openTrainingPanel(user);
-    await selectSetupOption(user, "onboarding-injury-status", "returning");
     await selectSetupOption(user, "onboarding-llm-model", "__custom__");
 
     const controls = Array.from(
@@ -712,7 +709,7 @@ describe("setup card", () => {
         '.setup-panel input:not([aria-hidden="true"]), .setup-panel select, .setup-panel textarea, .setup-panel [role="combobox"]',
       ),
     );
-    expect(controls.length).toBeGreaterThan(4);
+    expect(controls.length).toBeGreaterThan(3);
     for (const element of controls) {
       const id = element.getAttribute("id") ?? "";
       const label = document.querySelector(`label[for="${id}"]`);
@@ -763,6 +760,16 @@ describe("setup card", () => {
 
   it("keeps Start coaching disabled until every requirement is met", async () => {
     const user = userEvent.setup();
+    const cold = mountWizard({ bridge: coldBridge() });
+    await cold.open();
+    expect(primaryButton()).toBeDisabled();
+    expect(document.querySelector("[data-setup-readiness]")).toHaveTextContent(
+      "0 of 2 required ready",
+    );
+    cold.controller.dispose();
+    cold.rendered.unmount();
+    resetOnboardingStore();
+
     const bridge = readyEverythingBridge();
     const onComplete = vi.fn();
     const wizard = mountWizard({ bridge, onComplete });
@@ -771,48 +778,17 @@ describe("setup card", () => {
       expect(rowState("ai")).toBe("ready");
     });
     expect(rowState("training")).toBe("ready");
-    expect(primaryButton()).toBeDisabled();
-    expect(document.querySelector("[data-setup-readiness]")).toHaveTextContent(
-      "2 of 3 required ready",
-    );
-
-    await selectSetupOption(user, "onboarding-injury-status", "none");
-
     await waitFor(() => {
-      expect(rowState("injury-status")).toBe("ready");
       expect(primaryButton()).toBeEnabled();
       expect(document.querySelector("[data-setup-readiness]")).toHaveTextContent(
-        "3 of 3 required ready",
+        "2 of 2 required ready",
       );
     });
-    expect(bridge.saveIntake).not.toHaveBeenCalled();
     await user.click(primaryButton());
 
     await waitFor(() => {
       expect(onComplete).toHaveBeenCalledOnce();
     });
-    expect(bridge.saveIntake).toHaveBeenCalledOnce();
-    wizard.controller.dispose();
-  });
-
-  it("stays disabled when only the intake is complete", async () => {
-    const user = userEvent.setup();
-    const wizard = mountWizard({ bridge: coldBridge() });
-    await wizard.open();
-
-    expect(document.querySelector("[data-setup-readiness]")).toHaveTextContent(
-      "0 of 3 required ready",
-    );
-    expect(primaryButton()).toBeDisabled();
-
-    await completeIntake(user);
-
-    expect(rowState("ai")).toBe("pending");
-    expect(rowState("training")).toBe("pending");
-    expect(document.querySelector("[data-setup-readiness]")).toHaveTextContent(
-      "1 of 3 required ready",
-    );
-    expect(primaryButton()).toBeDisabled();
     wizard.controller.dispose();
   });
 
@@ -826,27 +802,15 @@ describe("setup card", () => {
     expect(primaryButton().className).toContain("bg-primary text-primary-foreground");
     const tick = setupRow("ai").querySelector<HTMLElement>('[data-setup-disc="ready"]');
     expect(tick?.className).toContain("text-ok");
-    const pending = setupRow("injury-status").querySelector('[data-setup-disc="pending"]');
-    expect(pending).not.toBeNull();
     wizard.controller.dispose();
   });
 
-  it("renders every setup row in order and adds no row for an injury answer", async () => {
-    const user = userEvent.setup();
+  it("renders every setup row in order without an injury row", async () => {
     const wizard = mountWizard({ bridge: coldBridge() });
     await wizard.open();
 
-    expect(rowIds()).toEqual(["ai", "training", "telegram", "injury-status"]);
-
-    await selectSetupOption(user, "onboarding-injury-status", "returning");
-
-    expect(rowIds()).toEqual(["ai", "training", "telegram", "injury-status"]);
-    expect(setupRow("injury-status").parentElement).toBe(setupCard());
+    expect(rowIds()).toEqual(["ai", "training", "telegram"]);
     expect(document.querySelector('[data-setup-row="clinician-cleared"]')).toBeNull();
-
-    await selectSetupOption(user, "onboarding-injury-status", "none");
-
-    expect(rowIds()).toEqual(["ai", "training", "telegram", "injury-status"]);
     wizard.controller.dispose();
   });
 
@@ -863,7 +827,7 @@ describe("setup card", () => {
     const wizard = mountWizard({ bridge: coldBridge() });
     await wizard.open();
 
-    expect(rowIds()).toEqual(["ai", "training", "telegram", "injury-status"]);
+    expect(rowIds()).toEqual(["ai", "training", "telegram"]);
     expect(setupRow("telegram")).toHaveTextContent("Telegram");
     expect(setupRow("telegram")).toHaveTextContent("Optional");
     expect(screen.getByRole("button", { name: "Delete the Telegram connection" })).toBeVisible();
@@ -892,14 +856,6 @@ describe("setup card", () => {
       "setup-panel-title",
     );
     settings.controller.dispose();
-  });
-
-  it("describes the intake questions without promising unsupported coaching behavior", async () => {
-    const wizard = mountWizard({ bridge: coldBridge() });
-    await wizard.open();
-
-    expect(rowSubtitle("injury-status")).toBe("Records your current injury or return context.");
-    wizard.controller.dispose();
   });
 
   it("marks a detected keyless lane ready and offers to change it without asking for a key", async () => {
@@ -950,6 +906,7 @@ describe("setup card", () => {
     expect(laneItems().map((item) => item.dataset.lane)).toEqual([
       "claude-cli",
       "openai-codex",
+      "openrouter",
       "api-key",
     ]);
     for (const item of laneItems()) {
@@ -1006,12 +963,124 @@ describe("setup card", () => {
     wizard.controller.dispose();
   });
 
+  async function openRetiredAnthropic(user: UserEvent, replacedBy: string | null) {
+    return openSavedAnthropic(user, {
+      provider: "anthropic",
+      model: "claude-sonnet-4",
+      kind: "retired",
+      replacedBy,
+    });
+  }
+
+  async function openSavedAnthropic(user: UserEvent, active: OnboardingLlmConfiguration["active"]) {
+    const bridge = coldBridge();
+    bridge.llmConfiguration.mockResolvedValue({ ...TEST_LLM_CONFIGURATION, active });
+    bridge.credentialStatuses.mockResolvedValue([
+      { slot: "anthropic", state: "configured", runtimeState: "active" },
+    ]);
+    const wizard = mountWizard({ bridge });
+    await wizard.open();
+    await waitFor(() => {
+      expect(rowState("ai")).toBe("ready");
+    });
+    await openApiKeyPanel(user);
+    return { bridge, wizard, apiKey: within(panel("api-key") as HTMLElement) };
+  }
+
+  it("shows a listed saved model in Advanced without the retired note", async () => {
+    const user = userEvent.setup();
+    const { wizard, apiKey } = await openSavedAnthropic(user, {
+      provider: "anthropic",
+      model: "claude-sonnet-4-6",
+      kind: "listed",
+    });
+
+    expect(control("onboarding-llm-model")).toHaveTextContent("Claude Sonnet 4.6");
+    expect(control("onboarding-llm-model")).not.toHaveAccessibleDescription();
+    expect(document.querySelector("#onboarding-custom-model")).toBeNull();
+    expect(apiKey.queryByText(/no longer on the model list/u)).toBeNull();
+    expect(apiKey.queryByRole("button", { name: /^Switch to/u })).toBeNull();
+    wizard.controller.dispose();
+  });
+
+  it("shows a typed saved model in Advanced as Other without the retired note", async () => {
+    const user = userEvent.setup();
+    const { wizard, apiKey } = await openSavedAnthropic(user, {
+      provider: "anthropic",
+      model: "athlete/typed-model",
+      kind: "custom",
+    });
+
+    expect(control("onboarding-llm-model")).toHaveTextContent("Other model…");
+    expect(control<HTMLInputElement>("onboarding-custom-model").value).toBe("athlete/typed-model");
+    expect(apiKey.queryByText(/no longer on the model list/u)).toBeNull();
+    expect(apiKey.queryByRole("button", { name: /^Switch to/u })).toBeNull();
+    wizard.controller.dispose();
+  });
+
+  it("names a retired saved model in Advanced and switches only when asked", async () => {
+    const user = userEvent.setup();
+    const { bridge, wizard, apiKey } = await openRetiredAnthropic(user, "claude-sonnet-4-6");
+
+    expect(control("onboarding-llm-model")).toHaveTextContent("claude-sonnet-4 (no longer listed)");
+    expect(control("onboarding-llm-model")).toHaveAccessibleDescription(
+      "claude-sonnet-4 is no longer on the model list. Your coach keeps using it until you switch.",
+    );
+    expect(apiKey.queryByRole("status")).toBeNull();
+    expect(document.querySelector("#onboarding-custom-model")).toBeNull();
+    expect(
+      apiKey.getByText(
+        "claude-sonnet-4 is no longer on the model list. Your coach keeps using it until you switch.",
+      ),
+    ).toBeInTheDocument();
+    expect(bridge.applyLlmSelection).not.toHaveBeenCalled();
+
+    await user.click(apiKey.getByRole("button", { name: "Switch to Claude Sonnet 4.6" }));
+
+    await waitFor(() => {
+      expect(bridge.applyLlmSelection).toHaveBeenCalledExactlyOnceWith({
+        catalogRevision: 7,
+        provider: "anthropic",
+        model: "claude-sonnet-4-6",
+        endpoint: { mode: "automatic" },
+      });
+    });
+    await waitFor(() => {
+      expect(panel("api-key")).toBeNull();
+    });
+    wizard.controller.dispose();
+  });
+
+  it("saves a retired saved model unchanged and offers no switch without a replacement", async () => {
+    const user = userEvent.setup();
+    const { bridge, wizard, apiKey } = await openRetiredAnthropic(user, null);
+
+    expect(
+      apiKey.getByText(
+        "claude-sonnet-4 is no longer on the model list. Your coach keeps using it until you switch. Pick another model when you’re ready.",
+      ),
+    ).toBeInTheDocument();
+    expect(apiKey.queryByRole("button", { name: /^Switch to/u })).toBeNull();
+
+    await user.click(apiKey.getByRole("button", { name: "Save API key" }));
+
+    await waitFor(() => {
+      expect(bridge.applyLlmSelection).toHaveBeenCalledExactlyOnceWith({
+        catalogRevision: 7,
+        provider: "anthropic",
+        model: "claude-sonnet-4",
+        endpoint: { mode: "automatic" },
+      });
+    });
+    wizard.controller.dispose();
+  });
+
   it("restores the complete provider draft when API-key editing is cancelled", async () => {
     const user = userEvent.setup();
     const bridge = coldBridge();
     bridge.llmConfiguration.mockResolvedValue({
       ...TEST_LLM_CONFIGURATION,
-      active: { provider: "openrouter", model: "saved/custom-model" },
+      active: { provider: "openrouter", model: "saved/custom-model", kind: "custom" },
     });
     bridge.credentialStatuses.mockResolvedValue([
       { slot: "openrouter", state: "configured", runtimeState: "active" },
@@ -1124,7 +1193,7 @@ describe("setup card", () => {
     wizard.controller.dispose();
   });
 
-  it("puts Cancel first and closes first-time Intervals setup without reading a key", async () => {
+  it("puts Cancel first and closes first-time Intervals setup without signing in", async () => {
     const user = userEvent.setup();
     const bridge = coldBridge();
     const wizard = mountWizard({ bridge });
@@ -1134,7 +1203,7 @@ describe("setup card", () => {
     expect(panel("training")?.querySelector("input")).toBeNull();
     expect(buttonNames(panel("training"))).toEqual([
       "Cancel",
-      "Use copied API key",
+      "Sign in with Intervals.icu",
       "Import ride files instead",
     ]);
 
@@ -1148,14 +1217,14 @@ describe("setup card", () => {
       expect(panel("training")).toBeNull();
     });
     expect(bridge.writeCredential).not.toHaveBeenCalled();
-    expect(bridge.pasteIntervalsApiKeyFromClipboard).not.toHaveBeenCalled();
+    expect(bridge.signInWithIntervals).not.toHaveBeenCalled();
     expect(rowState("training")).toBe("pending");
     expect(trigger("training").textContent).toBe("Connect");
     expect(trigger("training")).toHaveFocus();
     wizard.controller.dispose();
   });
 
-  it("uses a copied Intervals API key, closes the panel, and focuses Delete", async () => {
+  it("signs in with Intervals.icu, closes the panel, and focuses Delete", async () => {
     const user = userEvent.setup();
     const bridge = coldBridge();
     bindCredentialPort();
@@ -1165,7 +1234,7 @@ describe("setup card", () => {
 
     await user.click(
       within(panel("training") as HTMLElement).getByRole("button", {
-        name: "Use copied API key",
+        name: "Sign in with Intervals.icu",
       }),
     );
 
@@ -1175,10 +1244,10 @@ describe("setup card", () => {
     await waitFor(() => {
       expect(panel("training")).toBeNull();
     });
-    const remove = screen.getByRole("button", { name: "Delete the Intervals.icu connection" });
-    expect(remove).toHaveTextContent("Delete");
+    const remove = screen.getByRole("button", { name: "Disconnect Intervals.icu" });
+    expect(remove).toHaveTextContent("Disconnect");
     expect(remove).toHaveFocus();
-    expect(bridge.pasteIntervalsApiKeyFromClipboard).toHaveBeenCalledOnce();
+    expect(bridge.signInWithIntervals).toHaveBeenCalledOnce();
     expect(bridge.writeCredential).not.toHaveBeenCalled();
     wizard.controller.dispose();
   });
@@ -1207,17 +1276,17 @@ describe("setup card", () => {
     });
     expect(panel("training")).not.toBeNull();
     expect(panel("training")?.querySelector("input")).toBeNull();
-    expect(screen.getByRole("button", { name: "Use copied API key" })).toBeInTheDocument();
-    expect(bridge.pasteIntervalsApiKeyFromClipboard).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Sign in with Intervals.icu" })).toBeInTheDocument();
+    expect(bridge.signInWithIntervals).not.toHaveBeenCalled();
     wizard.controller.dispose();
   });
 
-  it("keeps an open AI draft when copied Intervals setup finishes", async () => {
+  it("keeps an open AI draft when Intervals sign-in finishes", async () => {
     const user = userEvent.setup();
     const bridge = coldBridge();
     bridge.llmConfiguration.mockResolvedValue({
       ...TEST_LLM_CONFIGURATION,
-      active: { provider: "anthropic", model: "claude-sonnet-4-6" },
+      active: { provider: "anthropic", model: "claude-sonnet-4-6", kind: "listed" },
     });
     bridge.credentialStatuses.mockResolvedValue([
       { slot: "anthropic", state: "configured", runtimeState: "active" },
@@ -1235,7 +1304,7 @@ describe("setup card", () => {
 
     await user.click(
       within(panel("training") as HTMLElement).getByRole("button", {
-        name: "Use copied API key",
+        name: "Sign in with Intervals.icu",
       }),
     );
 
@@ -1244,50 +1313,38 @@ describe("setup card", () => {
     });
     expect(panel("api-key")).not.toBeNull();
     expect(passwordInput("anthropic").value).toBe(aiSecret);
-    expect(
-      screen.getByRole("button", { name: "Delete the Intervals.icu connection" }),
-    ).toHaveFocus();
-    expect(bridge.pasteIntervalsApiKeyFromClipboard).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toHaveFocus();
+    expect(bridge.signInWithIntervals).toHaveBeenCalledOnce();
     wizard.controller.dispose();
   });
 
   it("keeps the footer privacy note visible while Start coaching is blocked", async () => {
-    const user = userEvent.setup();
-    const wizard = mountWizard({ bridge: readyEverythingBridge() });
+    const wizard = mountWizard({ bridge: coldBridge() });
     await wizard.open();
-    await waitFor(() => {
-      expect(rowState("training")).toBe("ready");
-    });
 
     expect(primaryButton()).toBeDisabled();
     expect(screen.getByText(FOOTER_NOTE).className).toContain("ml-auto");
     expect(document.querySelector("[data-setup-outstanding]")).toBeNull();
-
-    await selectSetupOption(user, "onboarding-injury-status", "returning");
-
-    await waitFor(() => {
-      expect(primaryButton()).toBeEnabled();
-    });
-    expect(screen.getByText(FOOTER_NOTE)).toBeInTheDocument();
     wizard.controller.dispose();
   });
 
-  it("keeps durable training ready while showing the exact first-time Intervals row", async () => {
+  it("shows saved rides as ready on the still-connectable Intervals row", async () => {
     const missingBridge = claudeReadyBridge();
     missingBridge.getSetupStatus = vi.fn(async () => ({
       schemaVersion: 1 as const,
-      intake: null,
       durableTrainingData: true,
     }));
     const missing = mountWizard({ bridge: missingBridge });
     await missing.open();
-    expect(rowSubtitle("training")).toBe("Connect or import ride files.");
-    expect(trigger("training").textContent).toBe("Connect");
-    expect(rowState("training")).toBe("pending");
-    expect(useEnduragentStore.getState().onboarding.readiness.trainingData).toBe(true);
     expect(document.querySelector("[data-setup-readiness]")).toHaveTextContent(
-      "2 of 3 required ready",
+      "2 of 2 required ready",
     );
+    expect(rowState("training"), "training row should agree with the 2 of 2 badge").toBe("ready");
+    expect(setupRow("training").querySelector('[data-setup-disc="ready"]')).not.toBeNull();
+    expect(rowSubtitle("training")).toBe(LOCAL_RIDES_SUBTITLE);
+    expect(trigger("training").textContent).toBe("Connect");
+    expect(screen.getByRole("button", { name: "Connect Intervals.icu" })).toBeEnabled();
+    expect(useEnduragentStore.getState().onboarding.readiness.trainingData).toBe(true);
     missing.controller.dispose();
     missing.rendered.unmount();
     resetOnboardingStore();
@@ -1301,18 +1358,19 @@ describe("setup card", () => {
     expect(rowState("training")).toBe("ready");
     expect(rowSubtitle("training")).toBe("Connected · where your rides come from");
     expect(document.querySelector('[data-setup-trigger="training"]')).toBeNull();
-    expect(
-      screen.getByRole("button", { name: "Delete the Intervals.icu connection" }),
-    ).toHaveTextContent("Delete");
+    expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toHaveTextContent(
+      "Disconnect",
+    );
     connected.controller.dispose();
   });
 
-  it("keeps the first-time Intervals row after a ride import makes training ready", async () => {
+  it("marks the Intervals row ready after a ride import makes training ready", async () => {
     const bridge = coldBridge();
     bridge.importFiles.mockResolvedValue(importResult({ total: 1, imported: 1, quarantined: 0 }));
     const wizard = mountWizard({ bridge });
     await wizard.open();
     expect(rowState("training")).toBe("pending");
+    expect(rowSubtitle("training")).toBe("Connect or import ride files.");
 
     act(() => {
       wizard.controller.importDroppedFiles(["/synthetic/ride.fit"]);
@@ -1321,9 +1379,10 @@ describe("setup card", () => {
     await waitFor(() => {
       expect(useEnduragentStore.getState().onboarding.readiness.trainingData).toBe(true);
     });
-    expect(rowState("training")).toBe("pending");
-    expect(rowSubtitle("training")).toBe("Connect or import ride files.");
+    expect(rowState("training"), "training row should read ready after the import").toBe("ready");
+    expect(rowSubtitle("training")).toBe(LOCAL_RIDES_SUBTITLE);
     expect(trigger("training").textContent).toBe("Connect");
+    expect(screen.getByRole("button", { name: "Connect Intervals.icu" })).toBeEnabled();
     wizard.controller.dispose();
   });
 
@@ -1387,12 +1446,12 @@ describe("setup card accessibility", () => {
     resetOnboardingStore();
   });
 
-  it("announces clipboard guidance when the copied Intervals API key has an invalid format", async () => {
+  it("announces sign-in guidance when Intervals.icu access is not allowed", async () => {
     const user = userEvent.setup();
     const bridge = coldBridge();
-    bridge.pasteIntervalsApiKeyFromClipboard.mockResolvedValue({
+    bridge.signInWithIntervals.mockResolvedValue({
       outcome: "refused",
-      reason: "invalid-key-format",
+      reason: "sign-in-denied",
       current: { slot: "intervals-icu", state: "missing", runtimeState: null },
     });
     const wizard = mountWizard({ bridge });
@@ -1401,15 +1460,15 @@ describe("setup card accessibility", () => {
     await openTrainingPanel(user);
     await user.click(
       within(panel("training") as HTMLElement).getByRole("button", {
-        name: "Use copied API key",
+        name: "Sign in with Intervals.icu",
       }),
     );
 
     await waitFor(() => {
-      expect(wizard.controller.state().fixedError).toBe("intervals-clipboard-unavailable");
+      expect(wizard.controller.state().fixedError).toBe("intervals-sign-in-denied");
     });
     expect(errorAnnouncer()?.textContent).toBe(
-      "Enduragent couldn’t read an API key from the clipboard. Copy it in Intervals.icu, then try again.",
+      "Access wasn’t allowed on Intervals.icu. Sign in again when you’re ready.",
     );
     wizard.controller.dispose();
   });
@@ -1417,7 +1476,7 @@ describe("setup card accessibility", () => {
   it("announces errors through a region that is mounted before the error exists", async () => {
     const user = userEvent.setup();
     const bridge = coldBridge();
-    bridge.pasteIntervalsApiKeyFromClipboard.mockResolvedValue({
+    bridge.signInWithIntervals.mockResolvedValue({
       outcome: "refused",
       reason: "credential-rejected",
       current: { slot: "intervals-icu", state: "missing", runtimeState: null },
@@ -1433,17 +1492,15 @@ describe("setup card accessibility", () => {
     await openTrainingPanel(user);
     await user.click(
       within(panel("training") as HTMLElement).getByRole("button", {
-        name: "Use copied API key",
+        name: "Sign in with Intervals.icu",
       }),
     );
 
     await waitFor(() => {
-      expect(wizard.controller.state().fixedError).toBe("intervals-key-rejected");
+      expect(wizard.controller.state().fixedError).toBe("intervals-sign-in-rejected");
     });
     expect(errorAnnouncer()).toBe(announcer);
-    expect(announcer?.textContent).toBe(
-      "Intervals.icu didn’t accept the copied API key. Copy a current API key, then try again.",
-    );
+    expect(announcer?.textContent).toBe("Intervals.icu didn’t accept the sign-in. Sign in again.");
     expect(document.querySelector("#onboarding-error")?.hasAttribute("aria-live")).toBe(false);
     wizard.controller.dispose();
   });
@@ -1461,7 +1518,6 @@ describe("setup card accessibility", () => {
     await openApiKeyPanel(user);
 
     expect(passwordInput("anthropic").hasAttribute("aria-describedby")).toBe(false);
-    expect(control("onboarding-injury-status").hasAttribute("aria-describedby")).toBe(false);
 
     seedSecret("anthropic", randomUUID());
     await user.click(
@@ -1472,7 +1528,6 @@ describe("setup card accessibility", () => {
       expect(wizard.controller.state().fixedError).toBe("invalid-input");
     });
     expect(passwordInput("anthropic").getAttribute("aria-describedby")).toBe("onboarding-error");
-    expect(control("onboarding-injury-status").hasAttribute("aria-describedby")).toBe(false);
     wizard.controller.dispose();
   });
 
@@ -1564,7 +1619,7 @@ describe("setup card accessibility", () => {
       "Cancel API key setup",
       "Save API key",
       "Cancel Intervals.icu setup",
-      "Use copied API key",
+      "Sign in with Intervals.icu",
       "Import ride files instead",
     ]) {
       expect(screen.getAllByRole("button", { name })).toHaveLength(1);
@@ -1590,8 +1645,6 @@ describe("setup card accessibility", () => {
       expect(element.className).toContain("border-input");
       expect(element.className).not.toContain("border-line-2");
     }
-    expect(control("onboarding-injury-status").className).toContain("border-input");
-    expect(control("onboarding-injury-status").className).not.toContain("border-line-2");
 
     await openLaneMenu(user);
     expect(within(laneMenu() as HTMLElement).getByText(SETUP_MENU_LABEL).className).toContain(

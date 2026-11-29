@@ -1,6 +1,11 @@
 import { LANGUAGE_OPTIONS } from "@enduragent/i18n";
 import type { CoachClient } from "@enduragent/coach-client";
-import type { LanguageTag, RuntimeConfigSnapshot, SpendSummary } from "@enduragent/coach-contract";
+import type {
+  LanguageTag,
+  RuntimeConfigSnapshot,
+  SpendCapMode,
+  SpendSummary,
+} from "@enduragent/coach-contract";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,10 +15,15 @@ import { createPhrasebook } from "@enduragent/i18n/messages";
 import { describeLanguage } from "@enduragent/i18n";
 import { Shell } from "../src/app/Shell";
 import type { DesktopCoachClientProvider } from "../src/coach-client";
+import {
+  createIntervalsSignInHealth,
+  type IntervalsSignInHealth,
+} from "../src/intervals-sign-in-health";
 import type {
   CredentialDeleteResult,
   CredentialRecoveryStatus,
   CredentialResetResult,
+  IntervalsCredentialMutationResult,
   OnboardingLlmConfiguration,
   OnboardingLlmSelection,
   OnboardingLlmSelectionResult,
@@ -34,6 +44,7 @@ import {
   credentialChangesBlocked,
   createCredentialSettingsController,
 } from "../src/settings/credential-controller";
+import { createSettingsPanes } from "../src/settings/panes";
 import { createProviderModelSettingsController } from "../src/settings/provider-model-controller";
 import { createSessionSettingsController } from "../src/settings/session-controller";
 import {
@@ -61,6 +72,7 @@ import { toManualSyncViewState } from "../src/training-context/manual-sync";
 import type { DesktopUpdateState } from "../src/update/controller";
 import { createDesktopUpdateController } from "../src/update/controller";
 import { SettingsView } from "../src/ui/settings/SettingsView";
+import { SyncChip } from "../src/ui/sidebar/SyncChip";
 import {
   clearTrainingRestrictionFocusRequest,
   requestTrainingRestrictionFocus,
@@ -129,7 +141,7 @@ function llmConfiguration(): OnboardingLlmConfiguration {
         models: [{ value: "vendor/synthetic", label: "Vendor synthetic" }],
       },
     ],
-    active: { provider: "anthropic", model: "synthetic-model" },
+    active: { provider: "anthropic", model: "synthetic-model", kind: "listed" },
   };
 }
 
@@ -197,13 +209,14 @@ function spendSummary(overrides: Partial<SpendSummary> = {}): SpendSummary {
     malformedLineCount: 0,
     spendComplete: false,
     capStatus: "reached",
+    capMode: "warn",
     cacheReadTokens: 400,
     knownCacheReadSavingsUsd: 0,
     cacheSavingsComplete: false,
     routes: [
       {
         provider: "openrouter",
-        model: "anthropic/synthetic",
+        model: "example/synthetic",
         generationCount: 2,
         pricedGenerationCount: 1,
         unpricedGenerationCount: 1,
@@ -269,6 +282,7 @@ interface HarnessOptions {
   readonly setSpendCap?: (value: number) => Promise<SpendSummary>;
   readonly telegram?: TelegramControlStatus;
   readonly codexAgentSupported?: boolean;
+  readonly wrapClients?: (clients: DesktopCoachClientProvider) => DesktopCoachClientProvider;
 }
 
 function createHarness(options: HarnessOptions = {}) {
@@ -309,19 +323,28 @@ function createHarness(options: HarnessOptions = {}) {
         return options.spend === undefined ? spendSummary() : await options.spend();
       }
       if (method === "setDailySpendCap") {
-        const cap = (params as { readonly dailyCapUsd: number }).dailyCapUsd;
+        const { dailyCapUsd: cap, mode } = params as {
+          readonly dailyCapUsd: number;
+          readonly mode?: SpendCapMode;
+        };
         return options.setSpendCap === undefined
-          ? spendSummary({ dailyCapUsd: cap, capStatus: "unknown" })
+          ? spendSummary({
+              dailyCapUsd: cap,
+              capStatus: "unknown",
+              ...(mode === undefined ? {} : { capMode: mode }),
+            })
           : await options.setSpendCap(cap);
       }
       throw new TypeError(`unexpected rpc ${method}`);
     }),
   } as unknown as CoachClient;
-  const clients: DesktopCoachClientProvider = {
+  const directClients: DesktopCoachClientProvider = {
     getClient: async () => client,
     reconnect: async () => client,
+    onConnectionOpen: () => () => {},
     close: async () => {},
   };
+  const clients = options.wrapClients?.(directClients) ?? directClients;
 
   const restartToUpdate = vi.fn(async (): Promise<DesktopUpdateState> => ({
     status: "installing",
@@ -483,30 +506,28 @@ function createHarness(options: HarnessOptions = {}) {
     setInterval: (() => 0) as unknown as typeof globalThis.setInterval,
     clearInterval: (() => {}) as unknown as typeof globalThis.clearInterval,
   });
+  let updateListener: ((state: DesktopUpdateState) => void) | undefined;
   const updateController = createDesktopUpdateController({
     bridge: {
       getUpdateState: async () => options.updateState ?? { status: "idle" },
       checkForUpdates,
       restartToUpdate,
-      onUpdateState: () => () => {},
+      onUpdateState: (listener) => {
+        updateListener = listener;
+        return () => {
+          updateListener = undefined;
+        };
+      },
     },
     view: updateAdapter.view,
   });
+  const panes = createSettingsPanes({
+    coach: coachController,
+    credentials: credentialController,
+    others: [athleteController, conversationController],
+  });
   store.getState().bindSettingsPorts({
-    panes: {
-      activate() {
-        void coachController.activate();
-        void credentialController.activate();
-        void athleteController.activate();
-        void conversationController.activate();
-      },
-      close() {
-        coachController.close();
-        credentialController.close();
-        athleteController.close();
-        conversationController.close();
-      },
-    },
+    panes,
     coach: coachAdapter.port,
     credentials: credentialAdapter.port,
     athlete: athleteAdapter.port,
@@ -538,7 +559,9 @@ function createHarness(options: HarnessOptions = {}) {
     credentialController,
     telegramController,
     spendController,
+    panes,
     startUpdate: () => updateController.start(),
+    publishUpdate: (state: DesktopUpdateState) => updateListener?.(state),
     dispose() {
       coachController.dispose();
       credentialController.dispose();
@@ -611,6 +634,7 @@ beforeEach(() => {
       setCustomModel() {},
       setEndpointMode() {},
       setCustomEndpoint() {},
+      openRouter: { checkCredits() {}, dismiss() {} },
     } as unknown as OnboardingController,
   });
 });
@@ -624,6 +648,7 @@ afterEach(() => {
     settings: EMPTY_SETTINGS_SURFACE,
     settingsPorts: null,
     sync: IDLE_MANUAL_SYNC,
+    intervalsSignInRejected: false,
   });
   clearTrainingRestrictionFocusRequest();
 });
@@ -712,7 +737,7 @@ describe("settings setup inventory", () => {
     ]);
     const bridge = testBridge(async () => ({ status: "configured", runtimeReady: true }));
     bridge.credentialStatuses.mockImplementation(loadCredentialStatuses);
-    bridge.pasteIntervalsApiKeyFromClipboard.mockImplementation(async () => {
+    bridge.signInWithIntervals.mockImplementation(async () => {
       intervalsConnected = true;
       return {
         outcome: "applied",
@@ -754,9 +779,9 @@ describe("settings setup inventory", () => {
       expect(loadCredentialStatuses).toHaveBeenCalledTimes(2);
 
       await user.click(screen.getByRole("button", { name: "Connect Intervals.icu" }));
-      await user.click(screen.getByRole("button", { name: "Use copied API key" }));
+      await user.click(screen.getByRole("button", { name: "Sign in with Intervals.icu" }));
       const remove = await screen.findByRole("button", {
-        name: "Delete the Intervals.icu connection",
+        name: "Disconnect Intervals.icu",
       });
       await waitFor(() => expect(remove).toHaveFocus());
       expect(useEnduragentStore.getState().settings.credentials).toMatchObject({
@@ -769,7 +794,7 @@ describe("settings setup inventory", () => {
 
       await user.click(remove);
 
-      expect(await screen.findByText("Delete the Intervals.icu connection?")).toBeInTheDocument();
+      expect(await screen.findByText("Disconnect Intervals.icu?")).toBeInTheDocument();
       const cancel = screen.getByRole("button", { name: "Cancel" });
       await waitFor(() => expect(cancel).toHaveFocus());
       expect(loadCredentialStatuses).toHaveBeenCalledTimes(3);
@@ -799,7 +824,7 @@ describe("settings setup inventory", () => {
     ).toContain("border-transparent");
     expect(
       within(trainingRow as HTMLElement).getByRole("button", {
-        name: "Delete the Intervals.icu connection",
+        name: "Disconnect Intervals.icu",
       }).className,
     ).toContain("text-destructive");
     expect(
@@ -825,7 +850,7 @@ describe("settings setup inventory", () => {
   it("shows Active ChatGPT in the first Setup row when draft still points at another provider", async () => {
     seedOnboardingPrimaryAi({
       draftProvider: "anthropic",
-      active: { provider: "openai-codex", model: "gpt-5.5" },
+      active: { provider: "openai-codex", model: "gpt-5.5", kind: "listed" },
       chatGpt: { state: "configured", runtimeReady: true },
     });
     await renderSettings({
@@ -838,7 +863,12 @@ describe("settings setup inventory", () => {
         { slot: "openrouter", state: "configured", runtimeState: "stored-inactive" },
         { slot: "intervals-icu", state: "configured", runtimeState: "active" },
       ],
-      llm: () => catalogueWith([CHATGPT_PROVIDER], { provider: "openai-codex", model: "gpt-5.5" }),
+      llm: () =>
+        catalogueWith([CHATGPT_PROVIDER], {
+          provider: "openai-codex",
+          model: "gpt-5.5",
+          kind: "listed",
+        }),
     });
 
     const setup = document.querySelector('[data-setup-host="settings"]');
@@ -938,7 +968,7 @@ describe("settings setup inventory", () => {
   it("shows Claude Code in the first Setup row when draft still points at an API key", async () => {
     seedOnboardingPrimaryAi({
       draftProvider: "anthropic",
-      active: { provider: "claude-cli", model: "sonnet" },
+      active: { provider: "claude-cli", model: "sonnet", kind: "listed" },
       extraProviders: [CLAUDE_PROVIDER],
     });
     await renderSettings({
@@ -982,6 +1012,11 @@ describe("settings setup inventory", () => {
     );
 
     await waitFor(() =>
+      expect(document.querySelector('[data-setup-panel="openrouter"]')).not.toBeNull(),
+    );
+    expect(screen.getByRole("button", { name: "Sign in with OpenRouter" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Paste a key instead" }));
+    await waitFor(() =>
       expect(document.querySelector('[data-setup-panel="api-key"]')).not.toBeNull(),
     );
     expect(document.querySelector('[data-setup-menu="ai"]')).toBeNull();
@@ -989,6 +1024,7 @@ describe("settings setup inventory", () => {
     expect(useEnduragentStore.getState().onboarding.configuration?.active).toEqual({
       provider: "anthropic",
       model: "synthetic-model",
+      kind: "listed",
     });
     expect(setupReady(useEnduragentStore.getState())).toBe(true);
   });
@@ -1346,14 +1382,6 @@ describe("settings lifecycle", () => {
     bridge.llmConfiguration.mockImplementation(async () => llmConfiguration());
     bridge.getSetupStatus = vi.fn(async () => ({
       schemaVersion: 1 as const,
-      intake: {
-        swim_skill_floor: null,
-        continuous_distance_capable: null,
-        open_water_comfort: null,
-        prior_bsi: false,
-        clinician_cleared: null,
-        injury_status: "none" as const,
-      },
       durableTrainingData: true,
     }));
     const onboardingView = createOnboardingViewAdapter({
@@ -1526,6 +1554,218 @@ describe("settings lifecycle", () => {
   });
 });
 
+describe("settings after a setup change", () => {
+  const OPENROUTER_ACTIVE = {
+    provider: "openrouter",
+    model: "vendor/synthetic",
+    kind: "listed",
+  } as const;
+
+  function recordPaneStatuses() {
+    const coach: string[] = [];
+    const credentials: string[] = [];
+    const stop = useEnduragentStore.subscribe((state, previous) => {
+      if (state.settings.coach !== previous.settings.coach) {
+        coach.push(state.settings.coach.status);
+      }
+      if (state.settings.credentials !== previous.settings.credentials) {
+        credentials.push(state.settings.credentials.status);
+      }
+    });
+    return { coach, credentials, stop };
+  }
+
+  async function coachActive(active: OnboardingLlmConfiguration["active"]): Promise<void> {
+    await waitFor(() => {
+      const coach = useEnduragentStore.getState().settings.coach;
+      expect(coach.status === "ready" ? coach.active : null).toEqual(active);
+    });
+  }
+
+  it("reloads the coach route and the credential rows in place once Setup connects a provider", async () => {
+    let active: OnboardingLlmConfiguration["active"] = {
+      provider: "anthropic",
+      model: "synthetic-model",
+      kind: "listed",
+    };
+    let statuses: readonly CredentialSlotStatus[] = [
+      { slot: "anthropic", state: "configured", runtimeState: "active" },
+    ];
+    const loadCredentialStatuses = vi.fn(async () => statuses);
+    const subject = await renderSettings({
+      llm: () => ({ ...llmConfiguration(), active }),
+      loadCredentialStatuses,
+    });
+    expect(screen.queryByRole("button", { name: "Delete the OpenRouter credential" })).toBeNull();
+
+    active = OPENROUTER_ACTIVE;
+    statuses = [
+      { slot: "anthropic", state: "configured", runtimeState: "stored-inactive" },
+      { slot: "openrouter", state: "configured", runtimeState: "active" },
+    ];
+    const recorded = recordPaneStatuses();
+    act(() => subject.panes.reloadAfterSetup());
+
+    await screen.findByRole("button", { name: "Delete the OpenRouter credential" });
+    await coachActive(active);
+    recorded.stop();
+    expect(recorded.coach).toEqual(["ready"]);
+    expect(recorded.credentials).toEqual(["ready"]);
+    const coach = within(screen.getByRole("region", { name: "Coach" }));
+    expect(coach.getByText("OpenRouter → Vendor synthetic")).toBeInTheDocument();
+    expect(coach.getByText("Active")).toHaveAttribute("data-state", "active");
+  });
+
+  it("keeps an unsaved custom model and its focus while Setup connects a provider", async () => {
+    const user = userEvent.setup();
+    let active: OnboardingLlmConfiguration["active"] = {
+      provider: "anthropic",
+      model: "synthetic-model",
+      kind: "listed",
+    };
+    const subject = await renderSettings({ llm: () => ({ ...llmConfiguration(), active }) });
+    await user.click(screen.getByRole("combobox", { name: /^Model$/u }));
+    await user.click(await screen.findByRole("option", { name: "Other model…" }));
+    const custom = await screen.findByLabelText("Custom model name");
+    await waitFor(() => expect(custom).toHaveFocus());
+    await user.type(custom, "vendor/experimental");
+
+    active = OPENROUTER_ACTIVE;
+    const recorded = recordPaneStatuses();
+    act(() => subject.panes.reloadAfterSetup());
+
+    await coachActive(active);
+    recorded.stop();
+    expect(recorded.coach).not.toContain("loading");
+    expect(recorded.coach).not.toContain("closed");
+    expect(recorded.credentials).not.toContain("loading");
+    expect(screen.getByLabelText("Custom model name")).toHaveValue("vendor/experimental");
+    expect(screen.getByLabelText("Custom model name")).toHaveFocus();
+    const coach = within(screen.getByRole("region", { name: "Coach" }));
+    expect(coach.getByText("Currently active: OpenRouter · vendor/synthetic")).toBeInTheDocument();
+    expect(coach.getByText("Unsaved")).toBeInTheDocument();
+    expect(subject.applyLlmSelection).not.toHaveBeenCalled();
+  });
+
+  it("clears a credential-required save once Setup connects that provider", async () => {
+    const user = userEvent.setup();
+    let active: OnboardingLlmConfiguration["active"] = {
+      provider: "anthropic",
+      model: "synthetic-model",
+      kind: "listed",
+    };
+    const subject = await renderSettings({
+      llm: () => ({ ...llmConfiguration(), active }),
+      applyLlmSelection: async () => ({ status: "refused", reason: "credential-required" }),
+    });
+    const coach = within(screen.getByRole("region", { name: "Coach" }));
+    await user.click(coach.getByRole("combobox", { name: /Provider/u }));
+    await user.click(await screen.findByRole("option", { name: "OpenRouter" }));
+    await coach.findByRole("button", { name: "Review setup" });
+
+    active = OPENROUTER_ACTIVE;
+    act(() => subject.panes.reloadAfterSetup());
+
+    await coachActive(active);
+    expect(coach.queryByRole("button", { name: "Review setup" })).toBeNull();
+    expect(coach.getByText("OpenRouter → Vendor synthetic")).toBeInTheDocument();
+    expect(coach.getByText("Active")).toHaveAttribute("data-state", "active");
+  });
+
+  it("keeps the Coach pane after Review setup and reloads it once Setup connects the provider", async () => {
+    const user = userEvent.setup();
+    let active: OnboardingLlmConfiguration["active"] = {
+      provider: "anthropic",
+      model: "synthetic-model",
+      kind: "listed",
+    };
+    const subject = await renderSettings({
+      llm: () => ({ ...llmConfiguration(), active }),
+      applyLlmSelection: async () => ({ status: "refused", reason: "credential-required" }),
+    });
+    const coach = within(screen.getByRole("region", { name: "Coach" }));
+    await user.click(coach.getByRole("combobox", { name: /Provider/u }));
+    await user.click(await screen.findByRole("option", { name: "OpenRouter" }));
+    await user.click(await coach.findByRole("button", { name: "Review setup" }));
+    expect(useEnduragentStore.getState().settings.coach.status).toBe("error");
+    expect(coach.getByRole("combobox", { name: /Provider/u })).toBeInTheDocument();
+
+    active = OPENROUTER_ACTIVE;
+    act(() => subject.panes.reloadAfterSetup());
+
+    await coachActive(active);
+    expect(coach.getByText("OpenRouter → Vendor synthetic")).toBeInTheDocument();
+  });
+
+  it("reloads the credential rows that Set up again left once Setup connects a provider", async () => {
+    const user = userEvent.setup();
+    let statuses: readonly CredentialSlotStatus[] = [
+      { slot: "anthropic", state: "configured", runtimeState: "active" },
+    ];
+    const subject = await renderSettings({
+      loadCredentialStatuses: async () => statuses,
+      credentialRecoveryStatus: async () => ({ state: "ready", unverifiedEnvelopes: 1 }),
+      resetAllCredentials: async () => {
+        statuses = [];
+        return { status: "reset", keyCleanupPending: false };
+      },
+    });
+    await user.click(screen.getByRole("button", { name: "Remove all credentials" }));
+    const confirmation = screen.getByRole("group", { name: "Remove all credentials?" });
+    await user.click(within(confirmation).getByRole("button", { name: "Remove all credentials" }));
+    await waitFor(() => {
+      useEnduragentStore.getState().settingsPorts?.credentials.openSetup();
+      expect(subject.credentialController.state().status).toBe("closed");
+    });
+    expect(subject.openSetup).toHaveBeenCalledOnce();
+
+    statuses = [{ slot: "openrouter", state: "configured", runtimeState: "active" }];
+    act(() => subject.panes.reloadAfterSetup());
+
+    await screen.findByRole("button", { name: "Delete the OpenRouter credential" });
+  });
+
+  it("does not reload Settings panes after Settings closes", async () => {
+    const llm = vi.fn(llmConfiguration);
+    const loadCredentialStatuses = vi.fn(async (): Promise<readonly CredentialSlotStatus[]> => []);
+    const subject = await renderSettings({ llm, loadCredentialStatuses });
+    act(() => useEnduragentStore.getState().closeSettingsPanes());
+    const loads = llm.mock.calls.length;
+    const credentialLoads = loadCredentialStatuses.mock.calls.length;
+
+    await act(async () => {
+      subject.panes.reloadAfterSetup();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(llm).toHaveBeenCalledTimes(loads);
+    expect(loadCredentialStatuses).toHaveBeenCalledTimes(credentialLoads);
+    expect(useEnduragentStore.getState().settings.coach.status).toBe("closed");
+  });
+
+  it("leaves closed Settings panes closed when Setup connects a provider", () => {
+    const llm = vi.fn(llmConfiguration);
+    const loadCredentialStatuses = vi.fn(async (): Promise<readonly CredentialSlotStatus[]> => []);
+    harness = createHarness({ llm, loadCredentialStatuses });
+    harness.panes.reloadAfterSetup();
+    expect(llm).not.toHaveBeenCalled();
+    expect(loadCredentialStatuses).not.toHaveBeenCalled();
+    expect(useEnduragentStore.getState().settings.coach.status).toBe("closed");
+  });
+
+  it("keeps an open delete confirmation when Setup connects a provider", async () => {
+    const user = userEvent.setup();
+    const loadCredentialStatuses = vi.fn(async (): Promise<readonly CredentialSlotStatus[]> => [
+      { slot: "anthropic", state: "configured", runtimeState: "active" },
+      { slot: "openrouter", state: "configured", runtimeState: "stored-inactive" },
+    ]);
+    const subject = await renderSettings({ loadCredentialStatuses });
+    await user.click(screen.getByRole("button", { name: "Delete the OpenRouter credential" }));
+    act(() => subject.panes.reloadAfterSetup());
+    expect(useEnduragentStore.getState().settings.credentials.status).toBe("confirming");
+    expect(loadCredentialStatuses).toHaveBeenCalledOnce();
+  });
+});
+
 describe("credential deletion", () => {
   it("does not offer full reset for verified credentials without repair", async () => {
     await renderSettings();
@@ -1588,9 +1828,7 @@ describe("credential deletion", () => {
 
     expect(screen.getByRole("button", { name: "Delete the Anthropic credential" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Delete the OpenRouter credential" })).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Delete the Intervals.icu connection" }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeDisabled();
     const reset = screen.getByRole("button", { name: "Remove all credentials" });
     expect(reset).toBeEnabled();
 
@@ -1648,9 +1886,7 @@ describe("credential deletion", () => {
 
     await user.click(screen.getByRole("button", { name: "Delete the OpenRouter credential" }));
     expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Delete the Intervals.icu connection" }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Change the OpenRouter credential" })).toBeDisabled();
 
     await user.click(
@@ -1664,9 +1900,7 @@ describe("credential deletion", () => {
     await user.click(coach.getByRole("combobox", { name: /Provider/u }));
     expect(screen.queryByRole("option", { name: "OpenRouter" })).not.toBeInTheDocument();
     expect(subject.applyLlmSelection).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole("button", { name: "Delete the Intervals.icu connection" }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeDisabled();
 
     act(() =>
       deletion.resolve({
@@ -1677,9 +1911,7 @@ describe("credential deletion", () => {
     );
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeEnabled();
-      expect(
-        screen.getByRole("button", { name: "Delete the Intervals.icu connection" }),
-      ).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeEnabled();
       expect(
         screen.getByRole("button", { name: "Change the OpenRouter credential" }),
       ).toBeEnabled();
@@ -1700,9 +1932,7 @@ describe("credential deletion", () => {
 
     expect(screen.getByRole("button", { name: "Delete the Anthropic credential" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Delete the OpenRouter credential" })).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Delete the Intervals.icu connection" }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Change the OpenRouter credential" })).toBeDisabled();
 
     act(() => {
@@ -1777,7 +2007,7 @@ describe("credential deletion", () => {
     await renderSettings();
 
     const remove = screen.getByRole("button", {
-      name: "Delete the Intervals.icu connection",
+      name: "Disconnect Intervals.icu",
     });
     await user.click(remove);
     await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus());
@@ -1785,7 +2015,7 @@ describe("credential deletion", () => {
     await user.keyboard("{Escape}");
 
     await waitFor(() => expect(remove).toHaveFocus());
-    expect(screen.queryByText("Delete the Intervals.icu connection?")).toBeNull();
+    expect(screen.queryByText("Disconnect Intervals.icu?")).toBeNull();
   });
 
   it("opens and focuses first-time Intervals setup after deletion without lowering durable readiness", async () => {
@@ -1806,6 +2036,7 @@ describe("credential deletion", () => {
           credential: "intervals-icu",
           status: "deleted",
           cleanupPending: false,
+          revoke: "revoked",
         };
       },
       onDeleted: () => {
@@ -1824,12 +2055,15 @@ describe("credential deletion", () => {
       },
     });
 
-    await user.click(screen.getByRole("button", { name: "Delete the Intervals.icu connection" }));
-    await user.click(screen.getByRole("button", { name: "Delete connection" }));
+    await user.click(screen.getByRole("button", { name: "Disconnect Intervals.icu" }));
+    await user.click(screen.getByRole("button", { name: "Disconnect" }));
 
     await waitFor(() => {
       expect(subject.deleteCredential).toHaveBeenCalledWith({ credential: "intervals-icu" });
       expect(subject.onDeleted).toHaveBeenCalledOnce();
+      expect(
+        screen.getByText("Disconnected. Enduragent’s access was revoked on Intervals.icu."),
+      ).toBeInTheDocument();
       expect(screen.getByRole("heading", { name: "Connect Intervals.icu" })).toHaveFocus();
     });
     expect(screen.getByRole("button", { name: "Connect Intervals.icu" })).toHaveAttribute(
@@ -1838,6 +2072,12 @@ describe("credential deletion", () => {
     );
     expect(useEnduragentStore.getState().onboarding.readiness.trainingData).toBe(true);
     expect(setupReady(useEnduragentStore.getState())).toBe(true);
+    const trainingRow = document.querySelector<HTMLElement>('[data-setup-row="training"]');
+    expect(trainingRow, "kept rides should leave the training row ready").toHaveAttribute(
+      "data-state",
+      "ready",
+    );
+    expect(trainingRow).toHaveTextContent("Rides saved on this Mac · connect to sync new ones");
     expect(useEnduragentStore.getState().settings.credentials).toMatchObject({
       status: "deleted",
       focus: null,
@@ -1855,6 +2095,7 @@ describe("credential deletion", () => {
     });
 
     await user.click(screen.getByRole("button", { name: "Change the OpenRouter credential" }));
+    await user.click(await screen.findByRole("button", { name: "Paste a key instead" }));
     const secret = await screen.findByLabelText("OpenRouter API key");
     await user.type(secret, "synthetic-openrouter-secret");
     expect(secret).toHaveValue("synthetic-openrouter-secret");
@@ -1881,9 +2122,7 @@ describe("credential deletion", () => {
     expect(screen.getByRole("button", { name: "Delete the Anthropic credential" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Change the OpenRouter credential" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Delete the OpenRouter credential" })).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Delete the Intervals.icu connection" }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeDisabled();
     expect(setupReady(useEnduragentStore.getState())).toBe(false);
 
     await user.click(screen.getByRole("button", { name: "Reload credential status" }));
@@ -1892,9 +2131,7 @@ describe("credential deletion", () => {
         screen.getByRole("button", { name: "Change the OpenRouter credential" }),
       ).toBeEnabled();
       expect(screen.getByRole("button", { name: "Change what powers your coach" })).toHaveFocus();
-      expect(
-        screen.getByRole("button", { name: "Delete the Intervals.icu connection" }),
-      ).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeEnabled();
     });
     expect(setupReady(useEnduragentStore.getState())).toBe(true);
   });
@@ -1923,9 +2160,7 @@ describe("credential deletion", () => {
       repairCredential: "openrouter",
     });
     expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Delete the Intervals.icu connection" }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeDisabled();
     expect(setupReady(useEnduragentStore.getState())).toBe(false);
 
     await user.click(screen.getByRole("button", { name: "Reload credential status" }));
@@ -1936,14 +2171,68 @@ describe("credential deletion", () => {
     expect(setupReady(useEnduragentStore.getState())).toBe(true);
   });
 
-  it("fails closed when deletion leaves saved and active runtime state diverged", async () => {
+  it("reconnects by itself when deletion leaves saved and active runtime state diverged", async () => {
     const user = userEvent.setup();
+    let coachReachable = true;
     const subject = await renderSettings({
       deleteCredential: async () => ({
         credential: "anthropic",
         status: "refused",
         reason: "runtime-state-diverged",
       }),
+      loadCredentialStatuses: async () => {
+        if (!coachReachable) throw new Error("synthetic coach outage");
+        return [
+          { slot: "anthropic", state: "configured", runtimeState: "active" },
+          { slot: "openrouter", state: "configured", runtimeState: "stored-inactive" },
+        ];
+      },
+    });
+
+    coachReachable = false;
+    await user.click(screen.getByRole("button", { name: "Delete the Anthropic credential" }));
+    await user.click(
+      screen.getByRole("button", { name: "Confirm deletion of the Anthropic credential" }),
+    );
+
+    const feedback = await screen.findByText(
+      "The credential was not deleted. Reconnecting to the coach…",
+    );
+    await waitFor(() => expect(feedback.parentElement).toHaveFocus());
+    expect(useEnduragentStore.getState().settings.credentials).toMatchObject({
+      status: "error",
+      kind: "delete",
+      reason: "runtime-state-diverged",
+      repairCredential: { retrying: "anthropic", failedResends: 0 },
+    });
+    expect(screen.queryByRole("button", { name: "Reload credential status" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeDisabled();
+    expect(setupReady(useEnduragentStore.getState())).toBe(true);
+
+    coachReachable = true;
+    await screen.findByText(
+      "The coach could not stop using this credential safely. It was not deleted.",
+      undefined,
+      { timeout: 4_000 },
+    );
+    expect(subject.onReconciled).toHaveBeenCalledExactlyOnceWith(false);
+    expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeEnabled();
+    expect(setupReady(useEnduragentStore.getState())).toBe(true);
+  });
+
+  it("asks for a reload when the coach answers but the key is still not in use", async () => {
+    const user = userEvent.setup();
+    let anthropicRuntime: "active" | "failed" = "active";
+    await renderSettings({
+      deleteCredential: async () => {
+        anthropicRuntime = "failed";
+        return { credential: "anthropic", status: "refused", reason: "runtime-state-diverged" };
+      },
+      loadCredentialStatuses: async () => [
+        { slot: "anthropic", state: "configured", runtimeState: anthropicRuntime },
+        { slot: "openrouter", state: "configured", runtimeState: "stored-inactive" },
+      ],
     });
 
     await user.click(screen.getByRole("button", { name: "Delete the Anthropic credential" }));
@@ -1951,28 +2240,82 @@ describe("credential deletion", () => {
       screen.getByRole("button", { name: "Confirm deletion of the Anthropic credential" }),
     );
 
-    const feedback = await screen.findByText(
+    await screen.findByText(
       "The saved and active credential states could not be reconciled. Reconnect and reload before trying again.",
+      undefined,
+      { timeout: 4_000 },
     );
-    await waitFor(() => expect(feedback.parentElement).toHaveFocus());
+    expect(screen.getByRole("button", { name: "Reload credential status" })).toBeEnabled();
     expect(useEnduragentStore.getState().settings.credentials).toMatchObject({
-      status: "error",
-      kind: "delete",
-      reason: "runtime-state-diverged",
       repairCredential: "anthropic",
     });
-    expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Delete the Intervals.icu connection" }),
-    ).toBeDisabled();
     expect(setupReady(useEnduragentStore.getState())).toBe(false);
+  });
 
-    await user.click(screen.getByRole("button", { name: "Reload credential status" }));
-    await waitFor(() => {
-      expect(subject.onReconciled).toHaveBeenCalledOnce();
-      expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeEnabled();
+  it("disconnects Intervals.icu with a busy confirmation and a warning when revoke fails", async () => {
+    const user = userEvent.setup();
+    let finish!: (result: CredentialDeleteResult) => void;
+    const subject = await renderSettings({
+      deleteCredential: () =>
+        new Promise<CredentialDeleteResult>((resolve) => {
+          finish = resolve;
+        }),
     });
-    expect(setupReady(useEnduragentStore.getState())).toBe(true);
+
+    const disconnect = screen.getByRole("button", { name: "Disconnect Intervals.icu" });
+    expect(disconnect).toHaveTextContent("Disconnect");
+    await user.click(disconnect);
+    const confirmation = document.querySelector<HTMLElement>(
+      '[data-inline-confirmation="delete-intervals-icu"]',
+    );
+    if (confirmation === null) throw new Error("Disconnect confirmation is missing");
+    expect(within(confirmation).getByText("Disconnect Intervals.icu?")).toBeInTheDocument();
+    expect(within(confirmation).getByRole("button", { name: "Cancel" })).toBeEnabled();
+    await user.click(within(confirmation).getByRole("button", { name: "Disconnect" }));
+
+    await waitFor(() => {
+      expect(within(confirmation).getByRole("button", { name: "Disconnecting…" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+    });
+    expect(within(confirmation).getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(subject.deleteCredential).toHaveBeenCalledWith({ credential: "intervals-icu" });
+
+    await act(async () => {
+      finish({
+        credential: "intervals-icu",
+        status: "deleted",
+        cleanupPending: false,
+        revoke: "failed",
+      });
+    });
+
+    const feedback = await screen.findByText(
+      "Disconnected on this Mac, but Enduragent couldn’t reach Intervals.icu to revoke its access. You can remove Enduragent there under Settings → Apps.",
+    );
+    expect(feedback).toHaveAttribute("data-tone", "warning");
+    expect(feedback).toHaveClass("text-warn");
+  });
+
+  it("tells a legacy API-key athlete that the key keeps working on Intervals.icu", async () => {
+    const user = userEvent.setup();
+    await renderSettings({
+      deleteCredential: async () => ({
+        credential: "intervals-icu",
+        status: "deleted",
+        cleanupPending: false,
+        revoke: "not-signed-in",
+      }),
+    });
+
+    await user.click(screen.getByRole("button", { name: "Disconnect Intervals.icu" }));
+    await user.click(screen.getByRole("button", { name: "Disconnect" }));
+
+    const feedback = await screen.findByText(
+      "Disconnected. The API key was removed from this Mac. It keeps working on Intervals.icu until you delete it there.",
+    );
+    expect(feedback).not.toHaveAttribute("data-tone");
   });
 
   it("keeps Intervals secrets out of the DOM and preserves repair feedback after uncertainty", async () => {
@@ -1986,14 +2329,14 @@ describe("credential deletion", () => {
     });
 
     expect(screen.queryByLabelText("Intervals.icu API key")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Delete the Intervals.icu connection" }));
-    expect(screen.getByText("Delete the Intervals.icu connection?")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Disconnect Intervals.icu" }));
+    expect(screen.getByText("Disconnect Intervals.icu?")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Your saved API key and imported connection will be removed. Your synced rides and past chats stay on this Mac.",
+        "Enduragent’s access is revoked on Intervals.icu and the sign-in is removed from this Mac. Your synced rides and past chats stay on this Mac.",
       ),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Delete connection" }));
+    await user.click(screen.getByRole("button", { name: "Disconnect" }));
 
     const feedback = await screen.findByText(
       "Credential deletion could not be confirmed because secure storage could not be verified. Restart Enduragent and reload before trying again.",
@@ -2007,9 +2350,7 @@ describe("credential deletion", () => {
     expect(screen.getByRole("button", { name: "Delete the Anthropic credential" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Change the OpenRouter credential" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Delete the OpenRouter credential" })).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Delete the Intervals.icu connection" }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeDisabled();
     expect(setupReady(useEnduragentStore.getState())).toBe(false);
 
     await user.click(screen.getByRole("button", { name: "Reload credential status" }));
@@ -2018,9 +2359,7 @@ describe("credential deletion", () => {
       expect(
         screen.getByRole("button", { name: "Change the OpenRouter credential" }),
       ).toBeEnabled();
-      expect(
-        screen.getByRole("button", { name: "Delete the Intervals.icu connection" }),
-      ).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeEnabled();
     });
     expect(setupReady(useEnduragentStore.getState())).toBe(true);
   });
@@ -2063,9 +2402,7 @@ describe("credential deletion", () => {
     });
     expect(screen.getByText(message)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Delete the Intervals.icu connection" }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeDisabled();
     expect(setupReady(useEnduragentStore.getState())).toBe(false);
 
     act(() => pendingReload.reject(new Error("synthetic reload failure")));
@@ -2079,18 +2416,14 @@ describe("credential deletion", () => {
       expect(screen.getByText(message).parentElement).toHaveFocus();
     });
     expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Delete the Intervals.icu connection" }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeDisabled();
     expect(setupReady(useEnduragentStore.getState())).toBe(false);
 
     await user.click(screen.getByRole("button", { name: "Reload credential status" }));
     await waitFor(() => {
       expect(loadCredentialStatuses).toHaveBeenCalledTimes(3);
       expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeEnabled();
-      expect(
-        screen.getByRole("button", { name: "Delete the Intervals.icu connection" }),
-      ).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeEnabled();
     });
     expect(setupReady(useEnduragentStore.getState())).toBe(true);
   });
@@ -2125,18 +2458,14 @@ describe("credential deletion", () => {
       });
     });
     expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Delete the Intervals.icu connection" }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeDisabled();
     expect(setupReady(useEnduragentStore.getState())).toBe(false);
 
     await user.click(screen.getByRole("button", { name: "Reload credential status" }));
     await waitFor(() => {
       expect(subject.onReconciled).toHaveBeenCalledTimes(2);
       expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeEnabled();
-      expect(
-        screen.getByRole("button", { name: "Delete the Intervals.icu connection" }),
-      ).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeEnabled();
     });
     expect(setupReady(useEnduragentStore.getState())).toBe(true);
   });
@@ -2185,9 +2514,7 @@ describe("credential deletion", () => {
       repairCredential: "openrouter",
     });
     expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Delete the Intervals.icu connection" }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeDisabled();
     expect(
       screen.getByText(
         "Credential deletion could not be confirmed because secure storage could not be verified. Restart Enduragent and reload before trying again.",
@@ -2198,12 +2525,310 @@ describe("credential deletion", () => {
     act(() => reentryReload.resolve(statuses));
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeEnabled();
-      expect(
-        screen.getByRole("button", { name: "Delete the Intervals.icu connection" }),
-      ).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeEnabled();
     });
     expect(harness.onReconciled).toHaveBeenCalledOnce();
     expect(setupReady(useEnduragentStore.getState())).toBe(true);
+  });
+});
+
+describe("disconnecting a sign-in Intervals.icu stopped accepting", () => {
+  const REJECTED_HEADLINE = "Intervals.icu needs you to sign in again";
+
+  type IntervalsRuntimeState = "rejected" | "accepted" | "removed";
+
+  function intervalsRuntime(state: () => IntervalsRuntimeState) {
+    return () =>
+      snapshot({
+        intervals: {
+          athlete_id: "i1",
+          credential_configured: state() !== "removed",
+          ...(state() === "rejected" ? { credential_rejected: true } : {}),
+          managedByEnvironment: { athleteId: false },
+        },
+      });
+  }
+
+  function signInHealth() {
+    const wired: { health?: IntervalsSignInHealth } = {};
+    return {
+      wrapClients(clients: DesktopCoachClientProvider): DesktopCoachClientProvider {
+        wired.health = createIntervalsSignInHealth(clients, useEnduragentStore);
+        return wired.health.clients;
+      },
+      async refresh(): Promise<void> {
+        const health = wired.health;
+        if (health === undefined) throw new Error("Sign-in health is not wired");
+        await act(async () => {
+          await health.refresh();
+        });
+      },
+    };
+  }
+
+  async function confirmDisconnect(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+    await user.click(
+      within(trainingRow()).getByRole("button", { name: "Disconnect Intervals.icu" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Disconnect" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Disconnecting…" })).toBeInTheDocument();
+    });
+  }
+
+  function markIntervalsMissing(): void {
+    useEnduragentStore.setState((state) => ({
+      onboarding: {
+        ...state.onboarding,
+        wizard: {
+          ...state.onboarding.wizard,
+          credentialStatus: {
+            ...state.onboarding.wizard.credentialStatus,
+            "intervals-icu": "missing",
+          },
+        },
+      },
+    }));
+  }
+
+  function trainingRow(): HTMLElement {
+    const row = document.querySelector<HTMLElement>('[data-setup-row="training"]');
+    if (row === null) throw new Error("Intervals.icu row is missing");
+    return row;
+  }
+
+  function syncNotice(): HTMLElement {
+    const notice = document.querySelector<HTMLElement>("[data-sync-chip]");
+    if (notice === null) throw new Error("Sidebar sync notice is missing");
+    return notice;
+  }
+
+  it("offers Disconnect, revokes, and clears the warning in Settings and the sidebar", async () => {
+    const user = userEvent.setup();
+    let runtimeState: IntervalsRuntimeState = "rejected";
+    const deleting = deferred<CredentialDeleteResult>();
+    const subject = await renderSettings({
+      wrapClients: signInHealth().wrapClients,
+      runtime: intervalsRuntime(() => runtimeState),
+      deleteCredential: () => deleting.promise,
+      onDeleted: markIntervalsMissing,
+    });
+    await render(<SyncChip />);
+
+    await waitFor(() => {
+      expect(trainingRow()).toHaveAttribute("data-state", "attention");
+    });
+    expect(syncNotice()).toHaveAttribute("data-status", "attention");
+    expect(syncNotice()).toHaveTextContent(REJECTED_HEADLINE);
+    const signInAgain = within(trainingRow()).getByRole("button", { name: "Sign in again" });
+    const disconnect = within(trainingRow()).getByRole("button", {
+      name: "Disconnect Intervals.icu",
+    });
+    expect(disconnect).toHaveTextContent("Disconnect");
+    expect(disconnect).toBeEnabled();
+    expect(signInAgain).toBeEnabled();
+
+    await user.click(disconnect);
+    expect(screen.getByText("Disconnect Intervals.icu?")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Enduragent’s access is revoked on Intervals.icu and the sign-in is removed from this Mac. Your synced rides and past chats stay on this Mac.",
+      ),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus());
+    expect(signInAgain).toBeDisabled();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(disconnect).toHaveFocus());
+    expect(screen.queryByText("Disconnect Intervals.icu?")).toBeNull();
+    expect(signInAgain).toBeEnabled();
+
+    await user.click(disconnect);
+    await user.click(screen.getByRole("button", { name: "Disconnect" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Disconnecting…" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+    });
+    expect(disconnect).toBeDisabled();
+    expect(signInAgain).toBeDisabled();
+    expect(subject.deleteCredential).toHaveBeenCalledWith({ credential: "intervals-icu" });
+
+    runtimeState = "removed";
+    await act(async () => {
+      deleting.resolve({
+        credential: "intervals-icu",
+        status: "deleted",
+        cleanupPending: false,
+        revoke: "already-invalid",
+      });
+    });
+
+    const feedback = await screen.findByText(
+      "Disconnected. Enduragent’s access was revoked on Intervals.icu.",
+    );
+    expect(feedback).not.toHaveAttribute("data-tone");
+    expect(screen.queryByText(/Settings → Apps/u)).toBeNull();
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Connect Intervals.icu" })).toHaveFocus();
+    });
+    expect(trainingRow()).toHaveAttribute("data-state", "ready");
+    expect(trainingRow()).toHaveTextContent("Rides saved on this Mac · connect to sync new ones");
+    expect(
+      within(trainingRow()).getByRole("button", { name: "Connect Intervals.icu" }),
+    ).toBeEnabled();
+    expect(within(trainingRow()).queryByRole("button", { name: "Sign in again" })).toBeNull();
+    expect(
+      within(trainingRow()).queryByRole("button", { name: "Disconnect Intervals.icu" }),
+    ).toBeNull();
+    expect(syncNotice()).not.toHaveAttribute("data-status", "attention");
+    expect(syncNotice()).not.toHaveTextContent(REJECTED_HEADLINE);
+    expect(syncNotice().querySelector("[data-sync-sign-in-again]")).toBeNull();
+    expect(useEnduragentStore.getState().intervalsSignInRejected).toBe(false);
+  });
+
+  it("keeps the warning, never Connected, until the disconnect finishes", async () => {
+    const user = userEvent.setup();
+    let runtimeState: IntervalsRuntimeState = "rejected";
+    const health = signInHealth();
+    const deleting = deferred<CredentialDeleteResult>();
+    const setupRefresh = deferred<void>();
+    await renderSettings({
+      wrapClients: health.wrapClients,
+      runtime: intervalsRuntime(() => runtimeState),
+      deleteCredential: () => deleting.promise,
+      onDeleted: async () => {
+        await setupRefresh.promise;
+        markIntervalsMissing();
+      },
+    });
+    await render(<SyncChip />);
+    await waitFor(() => {
+      expect(trainingRow()).toHaveAttribute("data-state", "attention");
+    });
+
+    await confirmDisconnect(user);
+
+    runtimeState = "removed";
+    await health.refresh();
+    expect(useEnduragentStore.getState().intervalsSignInRejected).toBe(false);
+    expect(trainingRow()).toHaveAttribute("data-state", "attention");
+    expect(trainingRow()).not.toHaveTextContent("Connected");
+
+    await act(async () => {
+      deleting.resolve({
+        credential: "intervals-icu",
+        status: "deleted",
+        cleanupPending: false,
+        revoke: "already-invalid",
+      });
+    });
+    expect(trainingRow()).toHaveAttribute("data-state", "attention");
+    expect(trainingRow()).not.toHaveTextContent("Connected");
+
+    await act(async () => {
+      setupRefresh.resolve();
+    });
+    await waitFor(() => {
+      expect(trainingRow()).toHaveAttribute("data-state", "ready");
+    });
+    expect(trainingRow()).toHaveTextContent("Rides saved on this Mac · connect to sync new ones");
+    expect(syncNotice()).not.toHaveTextContent(REJECTED_HEADLINE);
+    expect(useEnduragentStore.getState().intervalsSignInRejected).toBe(false);
+  });
+
+  it("follows intervals.icu again once a refused disconnect ends", async () => {
+    const user = userEvent.setup();
+    let runtimeState: IntervalsRuntimeState = "rejected";
+    const health = signInHealth();
+    const deleting = deferred<CredentialDeleteResult>();
+    await renderSettings({
+      wrapClients: health.wrapClients,
+      runtime: intervalsRuntime(() => runtimeState),
+      deleteCredential: () => deleting.promise,
+    });
+    await waitFor(() => {
+      expect(trainingRow()).toHaveAttribute("data-state", "attention");
+    });
+
+    await confirmDisconnect(user);
+
+    runtimeState = "accepted";
+    await health.refresh();
+    expect(useEnduragentStore.getState().intervalsSignInRejected).toBe(false);
+    expect(trainingRow()).toHaveAttribute("data-state", "attention");
+
+    await act(async () => {
+      deleting.resolve({
+        credential: "intervals-icu",
+        status: "refused",
+        reason: "storage-failed",
+      });
+    });
+
+    expect(
+      await screen.findByText(
+        "The credential remains stored. No deletion was completed. Try again.",
+      ),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(trainingRow()).toHaveAttribute("data-state", "ready");
+    });
+    expect(within(trainingRow()).queryByRole("button", { name: "Sign in again" })).toBeNull();
+  });
+
+  it("keeps Disconnect unavailable while signing in again", async () => {
+    const user = userEvent.setup();
+    const statuses = [
+      { slot: "anthropic", state: "configured", runtimeState: "active" },
+      { slot: "intervals-icu", state: "configured", runtimeState: "active" },
+    ] as const;
+    const signIn = deferred<IntervalsCredentialMutationResult>();
+    const bridge = testBridge(async () => ({ status: "configured", runtimeReady: true }));
+    bridge.credentialStatuses.mockResolvedValue(statuses);
+    bridge.signInWithIntervals.mockImplementation(() => signIn.promise);
+    const onboardingView = createOnboardingViewAdapter({
+      publish: (next) => useEnduragentStore.getState().setOnboarding(next),
+    });
+    const onboarding = createOnboardingController({
+      bridge,
+      credentials: credentialDrafts,
+      view: onboardingView.view,
+      focusOpener: vi.fn(),
+      onComplete: vi.fn(),
+    });
+    useEnduragentStore.getState().bindOnboardingActions(onboarding);
+
+    try {
+      await act(async () => onboarding.open());
+      await renderSettings({
+        wrapClients: signInHealth().wrapClients,
+        runtime: intervalsRuntime(() => "rejected"),
+      });
+      await waitFor(() => {
+        expect(trainingRow()).toHaveAttribute("data-state", "attention");
+      });
+      const disconnect = within(trainingRow()).getByRole("button", {
+        name: "Disconnect Intervals.icu",
+      });
+      expect(disconnect).toBeEnabled();
+
+      await user.click(within(trainingRow()).getByRole("button", { name: "Sign in again" }));
+      await waitFor(() => expect(bridge.signInWithIntervals).toHaveBeenCalledOnce());
+      expect(disconnect).toBeDisabled();
+      expect(within(trainingRow()).getByRole("button", { name: "Sign in again" })).toBeDisabled();
+
+      await act(async () => {
+        signIn.resolve({ outcome: "refused", reason: "sign-in-cancelled", current: statuses[1] });
+      });
+      await waitFor(() => expect(disconnect).toBeEnabled());
+      expect(trainingRow()).toHaveAttribute("data-state", "attention");
+    } finally {
+      onboarding.dispose();
+      onboardingView.dispose();
+      useEnduragentStore.getState().bindOnboardingActions(null);
+    }
   });
 });
 
@@ -2250,6 +2875,112 @@ describe("keyless provider status", () => {
 });
 
 describe("coach route", () => {
+  function savedOn(
+    model: string,
+    saved:
+      | { readonly kind: "listed" | "custom" }
+      | { readonly kind: "retired"; readonly replacedBy: string | null },
+  ): () => OnboardingLlmConfiguration {
+    return () => ({
+      ...llmConfiguration(),
+      providers: [
+        {
+          provider: "anthropic",
+          defaultModel: "claude-sonnet-5-5",
+          models: [
+            { value: "claude-sonnet-5-5", label: "Claude Sonnet 5.5" },
+            { value: "claude-opus-5-5", label: "Claude Opus 5.5" },
+          ],
+        },
+        ...llmConfiguration().providers.slice(1),
+      ],
+      active: { provider: "anthropic", model, ...saved },
+    });
+  }
+
+  it("names a retired saved model, keeps it, and switches only when asked", async () => {
+    const user = userEvent.setup();
+    const subject = await renderSettings({
+      llm: savedOn("claude-opus-5", { kind: "retired", replacedBy: "claude-opus-5-5" }),
+    });
+    const coach = within(screen.getByRole("region", { name: "Coach" }));
+
+    expect(coach.getByRole("combobox", { name: /^Model$/u })).toHaveTextContent(
+      "claude-opus-5 (no longer listed)",
+    );
+    expect(coach.getByRole("combobox", { name: /^Model$/u })).toHaveAccessibleDescription(
+      "claude-opus-5 is no longer on the model list. Your coach keeps using it until you switch.",
+    );
+    expect(coach.queryByRole("status")).toBeNull();
+    expect(coach.queryByLabelText("Custom model name")).toBeNull();
+    expect(coach.getByText("Anthropic → claude-opus-5")).toBeInTheDocument();
+    expect(
+      coach.getByText(
+        "claude-opus-5 is no longer on the model list. Your coach keeps using it until you switch.",
+      ),
+    ).toBeInTheDocument();
+    expect(subject.applyLlmSelection).not.toHaveBeenCalled();
+
+    await user.click(coach.getByRole("button", { name: "Switch to Claude Opus 5.5" }));
+
+    await waitFor(() => {
+      expect(subject.applyLlmSelection).toHaveBeenCalledExactlyOnceWith({
+        catalogRevision: 7,
+        provider: "anthropic",
+        model: "claude-opus-5-5",
+        endpoint: { mode: "automatic" },
+      });
+    });
+    expect(await coach.findByText("Anthropic → Claude Opus 5.5")).toBeInTheDocument();
+    expect(coach.queryByText(/is no longer on the model list/u)).toBeNull();
+    expect(coach.queryByRole("button", { name: /^Switch to/u })).toBeNull();
+  });
+
+  it("offers no switch when the list names no replacement for the retired model", async () => {
+    const user = userEvent.setup();
+    await renderSettings({
+      llm: savedOn("claude-fable-5-1", { kind: "retired", replacedBy: null }),
+    });
+    const coach = within(screen.getByRole("region", { name: "Coach" }));
+
+    expect(coach.getByRole("combobox", { name: /^Model$/u })).toHaveTextContent(
+      "claude-fable-5-1 (no longer listed)",
+    );
+    expect(
+      coach.getByText(
+        "claude-fable-5-1 is no longer on the model list. Your coach keeps using it until you switch. Pick another model when you’re ready.",
+      ),
+    ).toBeInTheDocument();
+    expect(coach.queryByRole("button", { name: /^Switch to/u })).toBeNull();
+
+    await user.click(coach.getByRole("combobox", { name: /^Model$/u }));
+    const options = (await screen.findAllByRole("option")).map((option) => option.textContent);
+    expect(options).toEqual([
+      "Claude Sonnet 5.5",
+      "Claude Opus 5.5",
+      "claude-fable-5-1 (no longer listed)",
+      "Other model…",
+    ]);
+  });
+
+  it("shows a listed saved model without the retired note", async () => {
+    await renderSettings({ llm: savedOn("claude-opus-5-5", { kind: "listed" }) });
+    const coach = within(screen.getByRole("region", { name: "Coach" }));
+
+    expect(coach.getByRole("combobox", { name: /^Model$/u })).toHaveTextContent("Claude Opus 5.5");
+    expect(coach.getByRole("combobox", { name: /^Model$/u })).not.toHaveAccessibleDescription();
+    expect(coach.queryByText(/no longer/u)).toBeNull();
+  });
+
+  it("shows a typed saved model as Other without the retired note", async () => {
+    await renderSettings({ llm: savedOn("athlete/typed-model", { kind: "custom" }) });
+    const coach = within(screen.getByRole("region", { name: "Coach" }));
+
+    expect(coach.getByRole("combobox", { name: /^Model$/u })).toHaveTextContent("Other model…");
+    expect(coach.getByLabelText("Custom model name")).toHaveValue("athlete/typed-model");
+    expect(coach.queryByText(/no longer/u)).toBeNull();
+  });
+
   it("saves a custom model through the sentinel option", async () => {
     const user = userEvent.setup();
     const subject = await renderSettings();
@@ -2372,7 +3103,7 @@ describe("coach route", () => {
     await renderSettings({
       llm: () => ({
         ...llmConfiguration(),
-        active: { provider: "codex-agent", model: "synthetic-codex" },
+        active: { provider: "codex-agent", model: "synthetic-codex", kind: "custom" },
       }),
     });
 
@@ -2391,7 +3122,7 @@ describe("coach route", () => {
       codexAgentSupported: false,
       llm: () => ({
         ...llmConfiguration(),
-        active: { provider: "codex-agent", model: "synthetic-codex" },
+        active: { provider: "codex-agent", model: "synthetic-codex", kind: "custom" },
       }),
     });
 
@@ -2492,9 +3223,172 @@ describe("application section", () => {
       expect(subject.restartToUpdate).not.toHaveBeenCalled();
     },
   );
+
+  it("renders connecting, live progress, and preparing states with accessible progressbars and calm announcements", async () => {
+    const connecting = await renderSettings({
+      updateState: { status: "downloading", version: "1998.7.7" },
+    });
+    await act(async () => {
+      await connecting.startUpdate();
+    });
+
+    const connectingSection = within(screen.getByRole("region", { name: "Application" }));
+    const connectingButton = connectingSection.getByRole("button", {
+      name: "Downloading update 1998.7.7",
+    });
+    expect(connectingButton).toBeDisabled();
+    expect(connectingButton).toHaveTextContent("Downloading…");
+    const connectingBar = connectingSection.getByRole("progressbar", {
+      name: "Downloading update 1998.7.7",
+    });
+    expect(connectingBar).not.toHaveAttribute("aria-valuenow");
+    expect(connectingBar).toHaveAttribute("aria-valuetext", "Downloading update 1998.7.7");
+    expect(connectingSection.getByRole("status")).toHaveTextContent("Downloading update 1998.7.7");
+
+    act(() => {
+      connecting.publishUpdate({
+        status: "downloading",
+        version: "1998.7.7",
+        progress: {
+          percent: 42,
+          transferredBytes: Math.round(14.2 * 1_048_576),
+          totalBytes: Math.round(33.8 * 1_048_576),
+          bytesPerSecond: Math.round(4.8 * 1_048_576),
+        },
+      });
+    });
+
+    const activeSection = within(screen.getByRole("region", { name: "Application" }));
+    expect(
+      activeSection.getByText("Downloading update 1998.7.7 — 42% (14.2 / 33.8 MB · 4.8 MB/s)"),
+    ).toBeInTheDocument();
+    const activeBar = activeSection.getByRole("progressbar", {
+      name: "Downloading update 1998.7.7",
+    });
+    expect(activeBar).toHaveAttribute("aria-valuemin", "0");
+    expect(activeBar).toHaveAttribute("aria-valuemax", "100");
+    expect(activeBar).toHaveAttribute("aria-valuenow", "42");
+    expect(activeBar).toHaveAttribute(
+      "aria-valuetext",
+      "Downloading update 1998.7.7 — 42% (14.2 / 33.8 MB · 4.8 MB/s)",
+    );
+    expect(activeSection.getByRole("status")).toHaveTextContent(
+      "Downloading update 1998.7.7 — 25%",
+    );
+
+    act(() => {
+      connecting.publishUpdate({
+        status: "downloading",
+        version: "1998.7.7",
+        progress: {
+          percent: 45,
+          transferredBytes: Math.round(15.2 * 1_048_576),
+          totalBytes: Math.round(33.8 * 1_048_576),
+          bytesPerSecond: Math.round(5.1 * 1_048_576),
+        },
+      });
+    });
+
+    expect(activeSection.getByRole("status")).toHaveTextContent(
+      "Downloading update 1998.7.7 — 25%",
+    );
+
+    act(() => {
+      connecting.publishUpdate({ status: "preparing", version: "1998.7.7" });
+    });
+
+    const preparingSection = within(screen.getByRole("region", { name: "Application" }));
+    const preparingButton = preparingSection.getByRole("button", {
+      name: "Preparing update 1998.7.7…",
+    });
+    expect(preparingButton).toBeDisabled();
+    expect(preparingButton).toHaveTextContent("Preparing…");
+    expect(preparingSection.queryByRole("button", { name: "Check for updates" })).toBeNull();
+    const preparingBar = preparingSection.getByRole("progressbar", {
+      name: "Preparing update 1998.7.7…",
+    });
+    expect(preparingBar).not.toHaveAttribute("aria-valuenow");
+    expect(preparingBar).toHaveAttribute("aria-valuetext", "Preparing update 1998.7.7…");
+    expect(preparingSection.getByRole("status")).toHaveTextContent("Preparing update 1998.7.7…");
+
+    act(() => {
+      connecting.publishUpdate({ status: "downloaded", version: "1998.7.7" });
+    });
+
+    expect(preparingSection.queryByRole("progressbar")).toBeNull();
+    expect(
+      preparingSection.getByRole("button", { name: "Restart to update to version 1998.7.7" }),
+    ).toBeEnabled();
+  });
 });
 
 describe("spending", () => {
+  it("switches the daily cap to Stop and back to Warn, keeping the saved amount", async () => {
+    const user = userEvent.setup();
+    const subject = await renderSettings();
+    act(() => {
+      subject.spendController.start();
+    });
+    const group = await screen.findByRole("group", { name: "When today’s cap is reached" });
+    const warn = within(group).getByRole("button", { name: "Warn" });
+    const stop = within(group).getByRole("button", { name: "Stop" });
+    await waitFor(() => {
+      expect(stop).toBeEnabled();
+    });
+    expect(warn).toHaveAttribute("aria-pressed", "true");
+    expect(stop).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.getByText("Warn: the coach keeps answering and Chat shows a notice."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "The cap is checked when a message starts, so one long reply can still go over it.",
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(stop);
+
+    await waitFor(() => {
+      expect(stop).toHaveAttribute("aria-pressed", "true");
+    });
+    expect(warn).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.getByText(
+        "Stop: the coach doesn’t answer new messages until tomorrow or until you raise the cap. A message you send in this app waits and goes out then.",
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(warn);
+
+    await waitFor(() => {
+      expect(warn).toHaveAttribute("aria-pressed", "true");
+    });
+    expect(subject.calls.filter((call) => call.method === "setDailySpendCap")).toEqual([
+      { method: "setDailySpendCap", params: { dailyCapUsd: 0.5, mode: "enforce" } },
+      { method: "setDailySpendCap", params: { dailyCapUsd: 0.5, mode: "warn" } },
+    ]);
+  });
+
+  it("publishes the Stop banner when an enforced cap is reached", async () => {
+    const subject = await renderSettings({
+      spend: async () => spendSummary({ capMode: "enforce" }),
+    });
+    act(() => {
+      subject.spendController.start();
+    });
+    await waitFor(() => {
+      expect(useEnduragentStore.getState().settings.spend.warning).toBe(
+        "You’ve reached today’s $0.50 spend cap. New messages wait until tomorrow, or raise the cap or switch to Warn in Settings › Spending.",
+      );
+    });
+    expect(
+      within(screen.getByRole("group", { name: "When today’s cap is reached" })).getByRole(
+        "button",
+        { name: "Stop" },
+      ),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("publishes the cap warning and saves a valid cap when the input loses focus", async () => {
     const user = userEvent.setup();
     const subject = await renderSettings();

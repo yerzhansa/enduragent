@@ -19,7 +19,6 @@ import {
   WORKOUT_PREPARATION_SAVED_INFORMATION_FAILED_MESSAGE,
 } from "./coach-agent-copy.js";
 import { COACH_DECISION_TOOL_NAME } from "./coach-decision-tool.js";
-import { PLAN_HANDOFF_TOOL_NAME } from "./plan-handoff-tool.js";
 import { PLAN_INTAKE_TOOL_NAME } from "./plan-intake-tool.js";
 
 export interface RecoveredText {
@@ -55,16 +54,12 @@ export interface ResolvedTurnReply {
   readonly recovered: RecoveredText;
 }
 
-function correctionTools(
-  tools: ToolSet,
-  replayUnsafeToolNames: ReadonlySet<string>,
-): ToolSet {
+function correctionTools(tools: ToolSet, replayUnsafeToolNames: ReadonlySet<string>): ToolSet {
   return Object.fromEntries(
     Object.entries(tools).filter(
       ([name]) =>
         !replayUnsafeToolNames.has(name) &&
         name !== COACH_DECISION_TOOL_NAME &&
-        name !== PLAN_HANDOFF_TOOL_NAME &&
         name !== PLAN_INTAKE_TOOL_NAME,
     ),
   );
@@ -157,6 +152,7 @@ async function verifyWorkoutReply(input: {
     budget: input.budget,
     signal: input.signal,
     cacheKey: input.cacheKey,
+    turnId: input.context.turnId,
   });
   input.budget.checkDeadline();
   input.signal.throwIfAborted();
@@ -185,6 +181,7 @@ async function verifyWorkoutReply(input: {
       stopWhen: stepCountIs(10),
       maxSteps: 10,
       caller: "chat",
+      turnId: input.context.turnId,
       context: input.context,
       cacheKey: input.cacheKey,
       deadlineMs: input.budget.remainingMs(),

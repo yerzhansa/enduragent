@@ -16,6 +16,7 @@ import {
 } from "react";
 import { Paperclip } from "lucide-react";
 import { filterSlashCommands } from "../../chat/commands";
+import { createDraftSaveTimer } from "../../chat/draft-save-timer";
 import { Button } from "@enduragent/ui";
 import { planChangePendingCheck, planChangePendingInLibrary } from "../../state/chat-slice";
 import { useEnduragentStore } from "../../state/store";
@@ -25,14 +26,21 @@ import { SlashPopup } from "./SlashPopup";
 export interface ComposerHandle {
   focus(): void;
   reset(): void;
+  replace(text: string): void;
+  sending(): string | null;
 }
 
 export function Composer(props: {
   readonly handle: RefObject<ComposerHandle | null>;
   readonly draftMemory?: RefObject<string>;
+  readonly draftSetAside?: boolean;
+  readonly draftSetAsideRef?: RefObject<boolean>;
+  readonly planChangeDraftRevision?: number | null;
+  readonly onPlanChangeDraftSubmitted?: (revision: number) => string | null;
   readonly inputId?: string;
   readonly hidden?: boolean;
   readonly leadingAction?: ReactNode;
+  readonly lockedPlaceholder?: string;
   readonly surface?: {
     readonly status: "idle" | "streaming" | "interrupted";
     readonly sendDisabled: boolean;
@@ -51,8 +59,10 @@ export function Composer(props: {
   const [selected, setSelected] = useState(0);
   const [dismissed, setDismissed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const inFlight = useRef<string | null>(null);
   const restoredRevision = useRef<string | null>(null);
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestDraft = useRef(props.draftMemory?.current ?? "");
+  const [draftSaveTimer] = useState(createDraftSaveTimer);
   const listboxId = useId();
   const chatSendDisabled = useEnduragentStore((state) => state.chat.sendDisabled);
   const changeCheckDocked = useEnduragentStore(
@@ -67,12 +77,21 @@ export function Composer(props: {
   const focusRequest = useEnduragentStore((state) => state.chat.planCreationFocusRequest);
   const chatStatus = useEnduragentStore((state) => state.chat.status);
   const actions = useEnduragentStore((state) => state.chatActions);
+  const actionsRef = useRef(actions);
+  actionsRef.current = actions;
+  const surfaceRef = useRef(props.surface);
+  surfaceRef.current = props.surface;
+  const draftSetAsidePropRef = useRef(props.draftSetAsideRef);
+  draftSetAsidePropRef.current = props.draftSetAsideRef;
   const chatReady = useEnduragentStore(setupReady);
   const attachmentSurface = useEnduragentStore((state) => state.chat.attachments);
   const attachmentIds =
     attachmentSurface?.draft?.attachments.map((attachment) => attachment.attachmentId) ?? [];
-  const sendDisabled = props.surface?.sendDisabled ?? (chatSendDisabled || changeCheckDocked);
-  const inputDisabled = props.surface?.inputDisabled ?? (chatInputDisabled || changeCheckDocked);
+  const locked = props.lockedPlaceholder !== undefined;
+  const sendDisabled =
+    locked || (props.surface?.sendDisabled ?? (chatSendDisabled || changeCheckDocked));
+  const inputDisabled =
+    locked || (props.surface?.inputDisabled ?? (chatInputDisabled || changeCheckDocked));
   const status = props.surface?.status ?? chatStatus;
   const canChat = props.surface === undefined ? chatReady : true;
   const inputId = props.inputId ?? "message";
@@ -91,7 +110,7 @@ export function Composer(props: {
   const active = selected < matches.length ? selected : 0;
 
   useEffect(() => {
-    if (props.surface !== undefined) return;
+    if (props.surface !== undefined || props.draftSetAside === true) return;
     const restored = attachmentSurface?.draft;
     if (restored === undefined || restored === null) return;
     const revision = `${restored.updatedAt}:${restored.text}`;
@@ -100,24 +119,18 @@ export function Composer(props: {
     const input = textarea.current;
     if (input === null || input.value === restored.text) return;
     if (input.value.length > 0 && restored.state !== "restored") return;
+    draftSaveTimer.cancel();
     input.value = restored.text;
+    latestDraft.current = restored.text;
     if (props.draftMemory !== undefined) props.draftMemory.current = restored.text;
     setDraft(restored.text);
-  }, [attachmentSurface, props.draftMemory, props.surface]);
+  }, [attachmentSurface, draftSaveTimer, props.draftMemory, props.draftSetAside, props.surface]);
 
   useEffect(
     () => () => {
-      if (
-        props.surface === undefined &&
-        textarea.current !== null &&
-        useEnduragentStore.getState().chat.composerStatus === null
-      ) {
-        actions?.saveAttachmentDraftText(textarea.current.value);
-      }
-      if (saveTimer.current !== null) clearTimeout(saveTimer.current);
-      saveTimer.current = null;
+      draftSaveTimer.flush();
     },
-    [actions, props.surface],
+    [draftSaveTimer],
   );
 
   useImperativeHandle(
@@ -127,59 +140,101 @@ export function Composer(props: {
         textarea.current?.focus();
       },
       reset() {
-        if (saveTimer.current !== null) clearTimeout(saveTimer.current);
-        saveTimer.current = null;
+        draftSaveTimer.cancel();
         const input = textarea.current;
         if (input !== null) {
           input.value = "";
           input.focus();
         }
+        latestDraft.current = "";
         if (props.draftMemory !== undefined) props.draftMemory.current = "";
         setDraft("");
         setSelected(0);
         setDismissed(false);
       },
+      replace(text: string) {
+        draftSaveTimer.cancel();
+        const input = textarea.current;
+        if (input !== null) input.value = text;
+        latestDraft.current = text;
+        if (props.draftMemory !== undefined) props.draftMemory.current = text;
+        setDraft(text);
+        setSelected(0);
+        setDismissed(false);
+      },
+      sending: () => inFlight.current,
     }),
-    [],
+    [draftSaveTimer],
   );
+
+  const persistDraft = (value: string): void => {
+    if (
+      surfaceRef.current === undefined &&
+      draftSetAsidePropRef.current?.current !== true &&
+      useEnduragentStore.getState().chat.composerStatus === null
+    ) {
+      actionsRef.current?.saveAttachmentDraftText(value);
+    }
+  };
+
+  const recordDraft = (value: string): void => {
+    latestDraft.current = value;
+    if (props.draftMemory !== undefined) props.draftMemory.current = value;
+    setDraft(value);
+    setSelected(0);
+    setDismissed(false);
+    draftSaveTimer.schedule(() => persistDraft(latestDraft.current));
+  };
 
   const submit = async (): Promise<void> => {
     const input = textarea.current;
-    if (
-      input === null ||
-      sendDisabled ||
-      submitting ||
-      !canChat ||
-      (props.surface === undefined && actions === null)
-    ) {
-      return;
-    }
+    const surface = props.surface;
+    const send =
+      surface !== undefined
+        ? (value: string) => surface.submit(value)
+        : actions === null
+          ? null
+          : (value: string) =>
+              attachmentIds.length === 0
+                ? actions.submit(value)
+                : actions.submit(value, attachmentIds);
+    if (input === null || send === null || sendDisabled || submitting || !canChat) return;
     const value = input.value;
-    if (!/\S/u.test(value) && (props.surface !== undefined || attachmentIds.length === 0)) return;
-    if (saveTimer.current !== null) {
-      clearTimeout(saveTimer.current);
-      saveTimer.current = null;
-    }
-    if (props.surface === undefined) actions!.saveAttachmentDraftText(value);
+    if (!/\S/u.test(value) && (surface !== undefined || attachmentIds.length === 0)) return;
+    draftSaveTimer.cancel();
+    const draftSetAside = props.draftSetAsideRef?.current === true;
+    const submittedPlanChangeRevision = props.planChangeDraftRevision ?? null;
+    if (surface === undefined && !draftSetAside) actions?.saveAttachmentDraftText(value);
     setSubmitting(true);
+    inFlight.current = value;
     try {
-      const acknowledged =
-        props.surface !== undefined
-          ? await props.surface.submit(value)
-          : attachmentIds.length === 0
-            ? await actions!.submit(value)
-            : await actions!.submit(value, attachmentIds);
+      const acknowledged = await send(value);
       if (!acknowledged) return;
+      const restored =
+        submittedPlanChangeRevision === null
+          ? null
+          : (props.onPlanChangeDraftSubmitted?.(submittedPlanChangeRevision) ?? null);
       if (input.value === value) {
-        input.value = "";
-        if (props.draftMemory !== undefined) props.draftMemory.current = "";
-        setDraft("");
+        const next = restored ?? "";
+        input.value = next;
+        latestDraft.current = next;
+        if (
+          props.draftMemory !== undefined &&
+          (input === textarea.current || props.draftMemory.current === value)
+        ) {
+          props.draftMemory.current = next;
+        }
+        setDraft(next);
         setSelected(0);
         setDismissed(false);
+        if (surface === undefined && restored !== null) {
+          actions?.saveAttachmentDraftText(restored);
+        }
       }
     } catch {
       input.focus();
     } finally {
+      inFlight.current = null;
       setSubmitting(false);
     }
   };
@@ -190,9 +245,7 @@ export function Composer(props: {
     if (match === undefined || input === null) return;
     const inserted = `${match.command} `;
     input.value = inserted;
-    setDraft(inserted);
-    setSelected(0);
-    setDismissed(false);
+    recordDraft(inserted);
     input.focus();
   };
 
@@ -320,7 +373,8 @@ export function Composer(props: {
           placeholder={
             status === "streaming"
               ? say("chat.composer.responding")
-              : (props.surface?.placeholder ??
+              : (props.lockedPlaceholder ??
+                props.surface?.placeholder ??
                 (chatPlaceholderMessage === null ? chatPlaceholder : say(chatPlaceholderMessage)))
           }
           disabled={inputDisabled || !canChat}
@@ -330,21 +384,7 @@ export function Composer(props: {
           aria-controls={open ? listboxId : undefined}
           aria-activedescendant={open ? `${listboxId}-option-${active}` : undefined}
           onChange={(event) => {
-            const value = event.currentTarget.value;
-            if (props.draftMemory !== undefined) props.draftMemory.current = value;
-            setDraft(value);
-            setSelected(0);
-            setDismissed(false);
-            if (saveTimer.current !== null) clearTimeout(saveTimer.current);
-            saveTimer.current = setTimeout(() => {
-              saveTimer.current = null;
-              if (
-                props.surface === undefined &&
-                useEnduragentStore.getState().chat.composerStatus === null
-              ) {
-                actions?.saveAttachmentDraftText(value);
-              }
-            }, 300);
+            recordDraft(event.currentTarget.value);
           }}
           onKeyDown={onKeyDown}
           onPaste={props.surface === undefined ? onPaste : undefined}

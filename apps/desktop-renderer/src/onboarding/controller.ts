@@ -4,26 +4,34 @@ import {
   type RideImportState,
 } from "../ride-import";
 import type {
-  CredentialWriteResult,
-  IntervalsCredentialMutationRefusalReason,
   IntervalsCredentialMutationResult,
   OnboardingBridge,
   OnboardingCredentialWriteInput,
   OnboardingLlmConfiguration,
-  OnboardingLlmEndpointSelection,
   OnboardingLlmSelection,
 } from "./bridge";
-import { CUSTOM_MODEL_SELECTION, DESKTOP_CREDENTIAL_SLOTS } from "./constants";
-import { handoffCredential, type CredentialDraftPort } from "./credentials";
-import type { SetupCommit } from "./lanes";
+import { CUSTOM_MODEL_SELECTION } from "./constants";
 import {
+  credentialSlotFor,
+  credentialWriteRefusalError,
+  handoffCredential,
+  type CredentialDraftPort,
+} from "./credentials";
+import { intervalsMutationError, type IntervalsSignInSurface } from "./intervals-sign-in";
+import {
+  createOpenRouterSignIn,
+  type OpenRouterSignInActions,
+  type OpenRouterSignInView,
+} from "./openrouter-sign-in";
+import type { SetupCommit } from "./lanes";
+import { setupOperationRunning, type SetupOperation } from "./setup-operation";
+import {
+  chatGptOperationActive,
   chatGptSignedIn,
   chatGptUiPhase,
   createOnboardingState,
   hasTrainingData,
-  intakeComplete,
   selectedProviderReady,
-  toDesktopIntakeFlags,
   toOnboardingCompletion,
   withBusy,
   withChatGptActivationPending,
@@ -36,11 +44,8 @@ import {
   withCredentialStatuses,
   withError,
   withImportedRideFileCount,
-  withIntake,
-  withPersistedIntake,
   type ChatGptUiPhase,
   type CredentialSlotStatus,
-  type DesktopIntakeDraft,
   type OnboardingCompletion,
   type OnboardingErrorCode,
   type OnboardingState,
@@ -49,13 +54,16 @@ import {
   draftForProvider,
   initialLlmDraft,
   llmSelectionFromDraft,
+  parseEndpointMode,
+  withSavedSelection,
   type LlmSelectionDraft,
 } from "./selection";
+import { ONBOARDING_STATUS_REFRESH_TIMEOUT_MS, readSetupStatus } from "./status-read";
+import { afterNextPaint, settleWithin } from "./timing";
 
 export interface OnboardingReadiness {
   readonly provider: boolean;
   readonly trainingData: boolean;
-  readonly intake: boolean;
 }
 
 export interface OnboardingSurfaceState {
@@ -74,17 +82,12 @@ export interface OnboardingSurfaceState {
   readonly readiness: OnboardingReadiness;
   readonly lastCommit: SetupCommit;
   readonly actionStatus: OnboardingActionStatus;
+  readonly intervalsSignIn: IntervalsSignInSurface;
+  readonly openRouter: OpenRouterSignInView;
 }
 
 export function onboardingCredentialMutationActive(surface: OnboardingSurfaceState): boolean {
-  return (
-    surface.loading ||
-    surface.loadUnavailable ||
-    surface.wizard.busy ||
-    surface.wizard.chatGptLoginPhase !== "idle" ||
-    surface.wizard.chatGptRuntimeState === "activating" ||
-    surface.rideImport.status === "running"
-  );
+  return surface.loading || surface.loadUnavailable || setupOperationRunning(surface);
 }
 
 export type OnboardingActionStatus =
@@ -102,10 +105,12 @@ export interface OnboardingView {
 export interface OnboardingActions {
   saveModelKey(): void;
   connectTrainingData(): void;
+  cancelIntervalsSignIn(): void;
+  reopenIntervalsSignIn(): void;
+  readonly openRouter: OpenRouterSignInActions;
   finish(): void;
   dismiss(): void;
   retrySavedKeys(): void;
-  retryIntakeSave(): void;
   startChatGptLogin(): void;
   cancelChatGptLogin(): void;
   retryChatGptActivation(): void;
@@ -116,29 +121,18 @@ export interface OnboardingActions {
   setCustomModel(model: string): void;
   setEndpointMode(mode: string): void;
   setCustomEndpoint(endpoint: string): void;
-  setIntake<Key extends keyof DesktopIntakeDraft>(
-    key: Key,
-    value: DesktopIntakeDraft[Key],
-    intent?: { readonly persistWhenComplete?: boolean },
-  ): void;
 }
 
 export interface OnboardingController extends OnboardingActions {
   open(): Promise<void>;
-  refresh(): Promise<void>;
+  refresh(moveFocus?: boolean): Promise<void>;
   requireCompletion(): void;
+  refreshSignInStatus(): void;
   close(): void;
   dispose(): void;
   state(): OnboardingState;
   ownsDroppedImportFiles(): boolean;
   importDroppedFiles(paths: readonly string[]): void;
-}
-
-function credentialSlotFor(
-  provider: string | undefined,
-): OnboardingCredentialWriteInput["slot"] | undefined {
-  const slot = DESKTOP_CREDENTIAL_SLOTS.find((candidate) => candidate === provider);
-  return slot === "intervals-icu" ? undefined : slot;
 }
 
 export interface OnboardingControllerOptions {
@@ -147,9 +141,10 @@ export interface OnboardingControllerOptions {
   readonly view: OnboardingView;
   readonly rideImports?: RideImportController;
   readonly onRideImportPresentationChange?: (presenting: boolean) => void;
-  readonly focusOpener: () => void;
+  readonly focusOpener?: () => void;
   readonly onComplete: (completion: OnboardingCompletion) => void;
   readonly onReady?: () => void;
+  readonly onActiveSelectionChanged?: () => void;
   readonly ownsDroppedImportFiles?: () => boolean;
   readonly credentialMutationsBlocked?: () => boolean;
   readonly createOperationId?: () => string;
@@ -158,156 +153,12 @@ export interface OnboardingControllerOptions {
 }
 
 export const CHATGPT_PROGRESS_DETAIL_DELAY_MS = 3_000;
-// The Desktop main process owns the 10-second runtime activation deadline. This
-// wider renderer deadline only catches a broken IPC response path after main has
-// had time to report its authoritative result.
 export const CHATGPT_ACTIVATION_TRANSPORT_TIMEOUT_MS = 12_000;
-export const ONBOARDING_STATUS_REFRESH_TIMEOUT_MS = 3_000;
-export const ONBOARDING_STATUS_COLD_START_TIMEOUT_MS = 8_000;
-export const ONBOARDING_STATUS_LOAD_ATTEMPTS = 4;
-export const ONBOARDING_STATUS_RETRY_BASE_DELAY_MS = 500;
-export const ONBOARDING_STATUS_RETRY_MAX_DELAY_MS = 2_000;
-export function onboardingStatusRetryDelayMs(attempt: number): number {
-  const delay = ONBOARDING_STATUS_RETRY_BASE_DELAY_MS * 2 ** attempt;
-  return delay > ONBOARDING_STATUS_RETRY_MAX_DELAY_MS
-    ? ONBOARDING_STATUS_RETRY_MAX_DELAY_MS
-    : delay;
-}
 
 export function setupStatusKnown(
   surface: Pick<OnboardingSurfaceState, "initialized" | "loadUnavailable">,
 ): boolean {
   return surface.initialized && !surface.loadUnavailable;
-}
-
-type BoundedResult<T> =
-  | { readonly status: "fulfilled"; readonly value: T }
-  | { readonly status: "rejected" };
-
-async function settleWithin<T>(promise: Promise<T>, timeoutMs: number): Promise<BoundedResult<T>> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      promise.then<BoundedResult<T>, BoundedResult<T>>(
-        (value) => ({ status: "fulfilled", value }),
-        () => ({ status: "rejected" }),
-      ),
-      new Promise<BoundedResult<T>>((resolve) => {
-        timer = setTimeout(() => resolve({ status: "rejected" }), timeoutMs);
-      }),
-    ]);
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
-  }
-}
-
-function afterNextPaint(callback: () => void): () => void {
-  if (typeof requestAnimationFrame !== "function") {
-    const timer = setTimeout(callback, 0);
-    return () => clearTimeout(timer);
-  }
-  let secondFrame: number | undefined;
-  let cancelled = false;
-  const firstFrame = requestAnimationFrame(() => {
-    if (cancelled) return;
-    secondFrame = requestAnimationFrame(() => {
-      if (!cancelled) callback();
-    });
-  });
-  return () => {
-    cancelled = true;
-    cancelAnimationFrame(firstFrame);
-    if (secondFrame !== undefined) cancelAnimationFrame(secondFrame);
-  };
-}
-
-type CredentialWriteFailureReason = Extract<
-  CredentialWriteResult,
-  { readonly status: "stale-draft" | "refused" | "uncertain" }
->["reason"];
-
-type IntakePersistenceResult = "saved" | "failed" | "stale";
-
-interface IntakeSaveRequest {
-  readonly revision: number;
-  readonly visit: number;
-  readonly generation: number;
-  readonly intake: ReturnType<typeof toDesktopIntakeFlags>;
-  readonly waiters: Array<(result: IntakePersistenceResult) => void>;
-  focusOnFailure: boolean;
-}
-
-function persistedIntakeMatchesDraft(
-  persisted: ReturnType<typeof toDesktopIntakeFlags> | null,
-  draft: DesktopIntakeDraft,
-): boolean {
-  if (persisted === null || !intakeComplete(draft)) return false;
-  const expected = toDesktopIntakeFlags(draft);
-  return (
-    persisted.swim_skill_floor === expected.swim_skill_floor &&
-    persisted.continuous_distance_capable === expected.continuous_distance_capable &&
-    persisted.open_water_comfort === expected.open_water_comfort &&
-    persisted.prior_bsi === expected.prior_bsi &&
-    persisted.injury_status === expected.injury_status
-  );
-}
-
-const CREDENTIAL_WRITE_REFUSAL_ERRORS = {
-  "invalid-input": "invalid-input",
-  "encryption-unavailable": "encryption-unavailable",
-  "unsafe-backend": "unsafe-backend",
-  "storage-failed": "storage-failed",
-  "runtime-unavailable": "runtime-unavailable",
-  "catalog-unavailable": "configuration-unavailable",
-  "training-account-mismatch": "training-account-mismatch",
-  "storage-uncertain": "storage-uncertain",
-} as const satisfies Readonly<Record<CredentialWriteFailureReason, OnboardingErrorCode>>;
-
-const INTERVALS_REFUSAL_ERRORS = {
-  "clipboard-unavailable": "intervals-clipboard-unavailable",
-  "clipboard-clear-failed": "intervals-clipboard-clear-failed",
-  "invalid-key-format": "intervals-clipboard-unavailable",
-  "credential-rejected": "intervals-key-rejected",
-  "malformed-athlete-response": "intervals-validation-unavailable",
-  "validation-timeout": "intervals-validation-unavailable",
-  "validation-aborted": "intervals-validation-unavailable",
-  "validation-unavailable": "intervals-validation-unavailable",
-  "training-account-mismatch": "training-account-mismatch",
-  "owner-unresolved": "intervals-owner-unavailable",
-  "store-unavailable": "intervals-owner-unavailable",
-  "encryption-unavailable": "encryption-unavailable",
-  "unsafe-backend": "unsafe-backend",
-  "storage-failed": "storage-failed",
-  "runtime-unavailable": "intervals-runtime-unavailable",
-} as const satisfies Readonly<
-  Record<IntervalsCredentialMutationRefusalReason, OnboardingErrorCode>
->;
-
-const ENDPOINT_MODES: readonly OnboardingLlmEndpointSelection["mode"][] = [
-  "automatic",
-  "default",
-  "custom",
-];
-
-function credentialWriteRefusalError(reason: unknown): OnboardingErrorCode {
-  if (typeof reason === "string" && Object.hasOwn(CREDENTIAL_WRITE_REFUSAL_ERRORS, reason)) {
-    return CREDENTIAL_WRITE_REFUSAL_ERRORS[reason as CredentialWriteFailureReason];
-  }
-  return "credential-save-failed";
-}
-
-function intervalsMutationError(
-  result: IntervalsCredentialMutationResult,
-): OnboardingErrorCode | null {
-  if (result.outcome === "applied") {
-    return result.current.state === "configured" && result.current.runtimeState === "active"
-      ? null
-      : "intervals-runtime-unavailable";
-  }
-  if (result.outcome === "refused") return INTERVALS_REFUSAL_ERRORS[result.reason];
-  return result.reason === "storage-uncertain"
-    ? "intervals-storage-uncertain"
-    : "intervals-runtime-uncertain";
 }
 
 export function createOnboardingController(
@@ -324,8 +175,6 @@ export function createOnboardingController(
   let completionRequired = false;
   let hasSuccessfulLoad = false;
   let durableTrainingData = false;
-  let intakeSaved = false;
-  const readsAuthoritativeSetupStatus = options.bridge.getSetupStatus !== undefined;
   let completed = false;
   let disposed = false;
   let opening = false;
@@ -334,25 +183,34 @@ export function createOnboardingController(
   let presentingRideImports = false;
   let llmConfiguration: OnboardingLlmConfiguration | undefined;
   let llmDraft: LlmSelectionDraft | undefined;
+  let draftOrigin: "configuration" | "athlete" = "configuration";
   let llmDrafts: Record<string, LlmSelectionDraft> = {};
   let lastCommit: SetupCommit = null;
   let actionStatus: OnboardingActionStatus = null;
+  let intervalsSignIn: IntervalsSignInSurface = { phase: "idle", athleteName: null };
   let authGeneration = 0;
   let statusRefreshGeneration = 0;
   let progressDetailTimer: ReturnType<typeof setTimeout> | undefined;
   let cancelScheduledActivation: (() => void) | undefined;
   let cancellingOperationId: string | undefined;
-  let intakeRevision = 0;
-  let savedIntakeRevision: number | null = null;
-  let intakePersistenceGeneration = 0;
-  let activeIntakeSave: IntakeSaveRequest | null = null;
-  let queuedIntakeSave: IntakeSaveRequest | null = null;
-  let autoPersistIntakeDraft = false;
 
   const createOperationId = options.createOperationId ?? (() => crypto.randomUUID());
   const scheduleAfterPaint = options.afterPaint ?? afterNextPaint;
   const credentialMutationsBlocked = (): boolean => options.credentialMutationsBlocked?.() ?? false;
   const setupStatusBlocksMutations = (): boolean => loading || loadUnavailable;
+  const setupLocked = (except?: SetupOperation): boolean =>
+    disposed ||
+    !presenting ||
+    setupStatusBlocksMutations() ||
+    setupOperationRunning(
+      {
+        wizard: state,
+        openRouter: openRouter.view(),
+        intervalsSignIn,
+        rideImport: rideImports.state(),
+      },
+      except,
+    );
 
   const selectedProviderIsReady = (): boolean => {
     const parsed = llmSelectionFromDraft(llmDraft);
@@ -371,7 +229,6 @@ export function createOnboardingController(
   const currentReadiness = (): OnboardingReadiness => ({
     provider: activeProviderIsReady(),
     trainingData: durableTrainingData || hasTrainingData(state),
-    intake: (readsAuthoritativeSetupStatus ? intakeSaved : true) && intakeComplete(state.intake),
   });
 
   const publish = (): void => {
@@ -392,6 +249,8 @@ export function createOnboardingController(
       readiness,
       lastCommit,
       actionStatus,
+      intervalsSignIn,
+      openRouter: openRouter.view(),
     });
   };
 
@@ -420,123 +279,12 @@ export function createOnboardingController(
     focusSeq += 1;
   };
 
-  const settleIntakeWaiters = (
-    request: IntakeSaveRequest,
-    result: IntakePersistenceResult,
+  const setLlmDraft = (
+    next: LlmSelectionDraft | undefined,
+    origin: "configuration" | "athlete",
   ): void => {
-    const waiters = request.waiters.splice(0);
-    for (const resolve of waiters) resolve(result);
-  };
-
-  const discardQueuedIntakeSave = (): void => {
-    if (queuedIntakeSave === null) return;
-    settleIntakeWaiters(queuedIntakeSave, "stale");
-    queuedIntakeSave = null;
-  };
-
-  const invalidateIntakePersistence = (): void => {
-    intakePersistenceGeneration += 1;
-    discardQueuedIntakeSave();
-    if (activeIntakeSave !== null) settleIntakeWaiters(activeIntakeSave, "stale");
-  };
-
-  const startIntakeSave = (request: IntakeSaveRequest): void => {
-    activeIntakeSave = request;
-    let save: Promise<void>;
-    try {
-      save = options.bridge.saveIntake(request.intake);
-    } catch {
-      save = Promise.reject();
-    }
-    void save
-      .then(
-        () => {
-          const current =
-            !disposed &&
-            presenting &&
-            visit === request.visit &&
-            intakePersistenceGeneration === request.generation &&
-            intakeRevision === request.revision;
-          if (current) {
-            intakeSaved = true;
-            savedIntakeRevision = request.revision;
-            if (state.fixedError === "intake-save-failed") {
-              state = { ...state, fixedError: null };
-            }
-            publish();
-          }
-          settleIntakeWaiters(request, current ? "saved" : "stale");
-        },
-        () => {
-          const current =
-            !disposed &&
-            presenting &&
-            visit === request.visit &&
-            intakePersistenceGeneration === request.generation &&
-            intakeRevision === request.revision;
-          if (current) {
-            intakeSaved = false;
-            savedIntakeRevision = null;
-            state = request.focusOnFailure
-              ? withError(state, "intake-save-failed")
-              : { ...state, fixedError: "intake-save-failed" };
-            if (request.focusOnFailure) focusTitle();
-            publish();
-          }
-          settleIntakeWaiters(request, current ? "failed" : "stale");
-        },
-      )
-      .finally(() => {
-        if (activeIntakeSave === request) activeIntakeSave = null;
-        const next = queuedIntakeSave;
-        queuedIntakeSave = null;
-        if (next !== null) startIntakeSave(next);
-      });
-  };
-
-  const persistIntake = (
-    revision: number,
-    intake: ReturnType<typeof toDesktopIntakeFlags>,
-    focusOnFailure = false,
-  ): Promise<IntakePersistenceResult> => {
-    if (intakeSaved && savedIntakeRevision === revision) {
-      return Promise.resolve("saved");
-    }
-
-    const matching = [activeIntakeSave, queuedIntakeSave].find(
-      (request) =>
-        request !== null &&
-        request.revision === revision &&
-        request.visit === visit &&
-        request.generation === intakePersistenceGeneration,
-    );
-    if (matching !== undefined && matching !== null) {
-      matching.focusOnFailure ||= focusOnFailure;
-      return new Promise((resolve) => matching.waiters.push(resolve));
-    }
-
-    const request: IntakeSaveRequest = {
-      revision,
-      visit,
-      generation: intakePersistenceGeneration,
-      intake,
-      waiters: [],
-      focusOnFailure,
-    };
-    const result = new Promise<IntakePersistenceResult>((resolve) => {
-      request.waiters.push(resolve);
-    });
-    if (activeIntakeSave === null) {
-      startIntakeSave(request);
-    } else {
-      discardQueuedIntakeSave();
-      queuedIntakeSave = request;
-    }
-    return result;
-  };
-
-  const setLlmDraft = (next: LlmSelectionDraft | undefined): void => {
     llmDraft = next;
+    draftOrigin = origin;
     if (next !== undefined) llmDrafts[next.provider.provider] = next;
   };
 
@@ -553,26 +301,52 @@ export function createOnboardingController(
 
   const recordActiveSelection = (selection: OnboardingLlmSelection): void => {
     if (llmConfiguration === undefined) return;
-    llmConfiguration = {
-      ...llmConfiguration,
-      active: { provider: selection.provider, model: selection.model },
-    };
+    llmConfiguration = withSavedSelection(llmConfiguration, selection);
+    draftOrigin = "configuration";
+    options.onActiveSelectionChanged?.();
+  };
+
+  const openRouter = createOpenRouterSignIn({
+    bridge: options.bridge,
+    createOperationId,
+    publish,
+    configuration: () => llmConfiguration,
+    draft: () => llmDraft,
+    canMutate: () => !setupLocked("openrouter-sign-in") && !credentialMutationsBlocked(),
+    active: () =>
+      llmConfiguration?.active?.provider === "openrouter" &&
+      state.credentialStatus.openrouter === "configured",
+    sync: async (selection) => {
+      const syncVisit = visit;
+      const refreshed = await refreshStatuses(syncVisit);
+      if (selection !== null) recordActiveSelection(selection);
+      if (refreshed || selection === null || visit !== syncVisit || !presenting) return;
+      lastCommit = "provider";
+      state = { ...state, fixedError: "credential-status-unavailable" };
+    },
+    fail: setFixedError,
+  });
+
+  const cancelActiveIntervalsSignIn = (): void => {
+    if (intervalsSignIn.phase !== "waiting-for-browser") return;
+    void options.bridge.cancelIntervalsSignIn().catch(() => false);
   };
 
   const close = (): void => {
     cancelActiveChatGptLogin();
+    cancelActiveIntervalsSignIn();
+    openRouter.reset();
     clearProgressDetailTimer();
     clearScheduledActivation();
     authGeneration += 1;
     statusRefreshGeneration += 1;
-    invalidateIntakePersistence();
     actionStatus = null;
     visit += 1;
     options.credentials.clear();
     presenting = false;
     setRideImportPresentation(false);
     publish();
-    options.focusOpener();
+    options.focusOpener?.();
   };
 
   const refreshStatuses = async (expectedVisit: number): Promise<boolean> => {
@@ -686,15 +460,7 @@ export function createOnboardingController(
   };
 
   const saveModelKey = async (): Promise<void> => {
-    if (
-      disposed ||
-      !presenting ||
-      setupStatusBlocksMutations() ||
-      state.busy ||
-      credentialMutationsBlocked()
-    ) {
-      return;
-    }
+    if (setupLocked() || credentialMutationsBlocked()) return;
     const submitVisit = visit;
     lastCommit = "provider";
     actionStatus = null;
@@ -713,7 +479,7 @@ export function createOnboardingController(
     if (saved === null) return;
     let saveError = saved.error;
     if (saveError === "runtime-unavailable") saveError = "model-runtime-unavailable";
-    if (saveError === null && saved.selectedApplied) {
+    if (saved.selectedApplied) {
       recordActiveSelection(parsedSelection.selection);
     } else if (saveError === null) {
       try {
@@ -729,11 +495,8 @@ export function createOnboardingController(
                 ? "model-runtime-unavailable"
                 : "invalid-input";
         } else {
-          if (!(await refreshStatuses(submitVisit))) {
-            saveError = "credential-status-unavailable";
-          } else {
-            recordActiveSelection(parsedSelection.selection);
-          }
+          if (!(await refreshStatuses(submitVisit))) saveError = "credential-status-unavailable";
+          recordActiveSelection(parsedSelection.selection);
         }
       } catch {
         if (visit !== submitVisit || !presenting) return;
@@ -743,12 +506,13 @@ export function createOnboardingController(
     state = withBusy(state, false);
     if (saveError !== null) state = withError(state, saveError);
     else if (!selectedProviderIsReady()) state = withError(state, "model-runtime-unavailable");
+    else if (parsedSelection.selection.provider === "openrouter") openRouter.connectedByKey();
     focusTitle();
     publish();
   };
 
   const checkClaudeCliForSelection = (forceRecheck: boolean): void => {
-    if (disposed || !presenting || setupStatusBlocksMutations() || state.busy) return;
+    if (setupLocked()) return;
     const expectedVisit = visit;
     actionStatus = null;
     state = withBusy(state, true);
@@ -775,38 +539,37 @@ export function createOnboardingController(
   };
 
   const connectTrainingData = async (): Promise<void> => {
-    if (
-      disposed ||
-      !presenting ||
-      setupStatusBlocksMutations() ||
-      state.busy ||
-      rideImports.isBusy() ||
-      credentialMutationsBlocked()
-    ) {
-      return;
-    }
+    if (setupLocked() || credentialMutationsBlocked()) return;
     const submitVisit = visit;
     lastCommit = "training";
     actionStatus = null;
     state = withBusy(state, true);
+    intervalsSignIn = { ...intervalsSignIn, phase: "waiting-for-browser" };
     publish();
     let result: IntervalsCredentialMutationResult;
     try {
-      result = await options.bridge.pasteIntervalsApiKeyFromClipboard();
+      result = await options.bridge.signInWithIntervals();
     } catch {
-      if (visit !== submitVisit || !presenting) return;
-      state = withError(state, "intervals-validation-unavailable");
+      intervalsSignIn = { ...intervalsSignIn, phase: "idle" };
+      if (disposed) return;
+      const current = visit === submitVisit && presenting;
+      state = withBusy(state, false);
+      if (current) state = withError(state, "intervals-validation-unavailable");
       publish();
       return;
     }
-    if (visit !== submitVisit || !presenting) return;
+    intervalsSignIn = {
+      phase: "idle",
+      athleteName:
+        result.outcome === "applied" ? (result.athleteName ?? null) : intervalsSignIn.athleteName,
+    };
+    if (disposed) return;
     credentialStatuses = [
       ...credentialStatuses.filter((entry) => entry.slot !== "intervals-icu"),
       result.current,
     ];
-    state = withCredentialStatuses(state, credentialStatuses);
-    const saveError = intervalsMutationError(result);
-    state = withBusy(state, false);
+    state = withBusy(withCredentialStatuses(state, credentialStatuses), false);
+    const saveError = visit === submitVisit && presenting ? intervalsMutationError(result) : null;
     if (saveError !== null) state = withError(state, saveError);
     publish();
   };
@@ -815,21 +578,11 @@ export function createOnboardingController(
     const readiness = currentReadiness();
     if (!readiness.provider) return "credential-required";
     if (!readiness.trainingData) return "training-data-required";
-    if (!intakeComplete(state.intake)) return "intake-incomplete";
     return null;
   };
 
   const finishSetup = async (): Promise<void> => {
-    if (
-      disposed ||
-      !presenting ||
-      setupStatusBlocksMutations() ||
-      state.busy ||
-      rideImports.isBusy() ||
-      credentialMutationsBlocked()
-    ) {
-      return;
-    }
+    if (setupLocked() || credentialMutationsBlocked()) return;
     const gateError = walkGates();
     if (gateError !== null) {
       state = withError(state, gateError);
@@ -837,30 +590,8 @@ export function createOnboardingController(
       publish();
       return;
     }
-    const finishVisit = visit;
     actionStatus = null;
-    state = withBusy(state, true);
-    publish();
-    let intake: ReturnType<typeof toDesktopIntakeFlags>;
-    try {
-      intake = toDesktopIntakeFlags(state.intake);
-    } catch {
-      state = withError(state, "intake-incomplete");
-      focusTitle();
-      publish();
-      return;
-    }
-    const finishRevision = intakeRevision;
-    const saved = await persistIntake(finishRevision, intake, true);
-    if (
-      saved !== "saved" ||
-      visit !== finishVisit ||
-      !presenting ||
-      intakeRevision !== finishRevision
-    ) {
-      return;
-    }
-    state = withBusy(state, false);
+    state = { ...state, fixedError: null };
     if (completed) {
       publish();
       return;
@@ -905,8 +636,6 @@ export function createOnboardingController(
       ) {
         return;
       }
-      // An activation result is terminal for this auth generation. Status
-      // refreshes that started while activation was pending must not overwrite it.
       authGeneration += 1;
       const ready = result.status === "fulfilled" && result.value.status === "configured";
       state = withChatGptActivationResult(state, ready);
@@ -934,6 +663,12 @@ export function createOnboardingController(
       beginChatGptActivation(selection, expectedVisit);
     });
   };
+
+  const disposeIntervalsProgress = options.bridge.onIntervalsSignInProgress((phase) => {
+    if (disposed || intervalsSignIn.phase === "idle" || intervalsSignIn.phase === phase) return;
+    intervalsSignIn = { ...intervalsSignIn, phase };
+    publish();
+  });
 
   const disposeChatGptProgress = options.bridge.onChatGptLoginProgress((progress) => {
     if (
@@ -967,19 +702,15 @@ export function createOnboardingController(
     publish();
   });
 
-  const load = async (hydrateIntake: boolean, retryWhileStarting: boolean): Promise<void> => {
+  const load = async (fromOpen: boolean, moveFocus = true): Promise<void> => {
     if (disposed || opening) return;
-    const currentIntake = state.intake;
-    const currentAutoPersistIntakeDraft = autoPersistIntakeDraft;
     const currentDraft = llmDraft;
     const currentDrafts = llmDrafts;
-    const hadActiveIntakeSave = activeIntakeSave !== null;
-    const hydrateAuthoritativeState = hydrateIntake || !hasSuccessfulLoad;
+    const keepAthleteDraft = !fromOpen && hasSuccessfulLoad && draftOrigin === "athlete";
     opening = true;
     presenting = true;
     loading = true;
     publish();
-    invalidateIntakePersistence();
     const openVisit = ++visit;
     authGeneration += 1;
     statusRefreshGeneration += 1;
@@ -994,45 +725,15 @@ export function createOnboardingController(
       initialized = true;
       loading = false;
       setRideImportPresentation(true);
-      focusTitle();
+      if (moveFocus) focusTitle();
       publish();
       opening = false;
     };
-    const coldStart = retryWhileStarting && !hasSuccessfulLoad;
-    const attemptTimeoutMs = coldStart
-      ? ONBOARDING_STATUS_COLD_START_TIMEOUT_MS
-      : ONBOARDING_STATUS_REFRESH_TIMEOUT_MS;
-    const maxAttempts = coldStart ? ONBOARDING_STATUS_LOAD_ATTEMPTS : 1;
-    const readAuthoritativeStatus = () =>
-      Promise.all([
-        settleWithin(options.bridge.credentialStatuses(), attemptTimeoutMs),
-        settleWithin(options.bridge.chatGptStatus(), attemptTimeoutMs),
-        settleWithin(options.bridge.llmConfiguration(), attemptTimeoutMs),
-        settleWithin(
-          options.bridge.getSetupStatus?.() ??
-            Promise.resolve({
-              schemaVersion: 1 as const,
-              intake: null,
-              durableTrainingData: false,
-            }),
-          attemptTimeoutMs,
-        ),
-      ]);
-    let read = await readAuthoritativeStatus();
-    let attempt = 0;
-    while (
-      read.some((entry) => entry.status !== "fulfilled") &&
-      attempt + 1 < maxAttempts &&
-      !disposed &&
-      visit === openVisit
-    ) {
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, onboardingStatusRetryDelayMs(attempt));
-      });
-      if (disposed || visit !== openVisit) break;
-      attempt += 1;
-      read = await readAuthoritativeStatus();
-    }
+    const read = await readSetupStatus(
+      options.bridge,
+      fromOpen && !hasSuccessfulLoad,
+      () => !disposed && visit === openVisit,
+    );
     const [statusesResult, chatGptResult, configurationResult, setupResult] = read;
     if (disposed || visit !== openVisit) {
       opening = false;
@@ -1049,41 +750,25 @@ export function createOnboardingController(
     }
     const statuses = statusesResult.value;
     const restoredChatGptStatus = chatGptResult.value;
-    if (hydrateAuthoritativeState) {
-      llmConfiguration = configurationResult.value;
-      llmDrafts = {};
-      setLlmDraft(initialLlmDraft(llmConfiguration, statuses, restoredChatGptStatus));
-    } else {
+    llmConfiguration = configurationResult.value;
+    if (keepAthleteDraft) {
       llmDrafts = currentDrafts;
-      setLlmDraft(currentDraft);
+      setLlmDraft(currentDraft, "athlete");
+    } else {
+      llmDrafts = {};
+      setLlmDraft(
+        initialLlmDraft(llmConfiguration, statuses, restoredChatGptStatus),
+        "configuration",
+      );
     }
     credentialStatuses = statuses;
-    state = createOnboardingState(statuses, restoredChatGptStatus);
-    if (hydrateAuthoritativeState) {
-      state = withPersistedIntake(state, setupResult.value.intake);
-      intakeSaved = setupResult.value.intake !== null;
-      autoPersistIntakeDraft = false;
-    } else {
-      state = withIntake(state, currentIntake);
-      intakeSaved = persistedIntakeMatchesDraft(setupResult.value.intake, currentIntake);
-      autoPersistIntakeDraft = currentAutoPersistIntakeDraft;
-    }
-    const invalidatedSaveNeedsReplacement =
-      !hydrateAuthoritativeState &&
-      hadActiveIntakeSave &&
-      autoPersistIntakeDraft &&
-      intakeComplete(state.intake);
-    if (invalidatedSaveNeedsReplacement) intakeSaved = false;
-    intakeRevision += 1;
-    savedIntakeRevision = intakeSaved ? intakeRevision : null;
-    const shouldResumeIntakePersistence =
-      !hydrateAuthoritativeState &&
-      autoPersistIntakeDraft &&
-      intakeComplete(state.intake) &&
-      !intakeSaved;
+    state = withBusy(
+      createOnboardingState(statuses, restoredChatGptStatus),
+      intervalsSignIn.phase !== "idle",
+    );
     durableTrainingData = setupResult.value.durableTrainingData;
     const readiness = currentReadiness();
-    if (!readiness.provider || !readiness.trainingData || !readiness.intake) {
+    if (!readiness.provider || !readiness.trainingData) {
       completionRequired = true;
     }
     if (chatGptUiPhase(state) === "signed-in") {
@@ -1096,37 +781,40 @@ export function createOnboardingController(
     initialized = true;
     loading = false;
     setRideImportPresentation(true);
-    focusTitle();
+    if (moveFocus) focusTitle();
     publish();
+    openRouter.refreshCredit();
     opening = false;
-    if (shouldResumeIntakePersistence) {
-      void persistIntake(intakeRevision, toDesktopIntakeFlags(state.intake));
-    }
   };
 
   return {
     open(): Promise<void> {
       if (disposed || presenting || opening) return Promise.resolve();
-      return load(true, true);
+      return load(true);
     },
-    refresh(): Promise<void> {
+    refresh(moveFocus = true): Promise<void> {
       if (disposed || opening) return Promise.resolve();
-      return load(false, false);
+      return load(false, moveFocus);
     },
     requireCompletion(): void {
       if (disposed || completionRequired) return;
       completionRequired = true;
       publish();
     },
+    refreshSignInStatus(): void {
+      if (disposed || opening || state.busy || chatGptOperationActive(state)) return;
+      void refreshStatuses(visit).then(publish);
+    },
     close,
     dispose(): void {
       cancelActiveChatGptLogin();
+      cancelActiveIntervalsSignIn();
+      openRouter.dispose();
       clearProgressDetailTimer();
       clearScheduledActivation();
       disposed = true;
       authGeneration += 1;
       statusRefreshGeneration += 1;
-      invalidateIntakePersistence();
       visit += 1;
       actionStatus = null;
       options.credentials.clear();
@@ -1134,6 +822,7 @@ export function createOnboardingController(
       setRideImportPresentation(false);
       publish();
       disposeChatGptProgress();
+      disposeIntervalsProgress();
       disposeImportState();
     },
     state: () => state,
@@ -1144,14 +833,7 @@ export function createOnboardingController(
       !credentialMutationsBlocked() &&
       (options.ownsDroppedImportFiles?.() ?? true),
     importDroppedFiles(paths) {
-      if (
-        !disposed &&
-        presenting &&
-        !setupStatusBlocksMutations() &&
-        !state.busy &&
-        !rideImports.isBusy() &&
-        !credentialMutationsBlocked()
-      ) {
+      if (!setupLocked() && !credentialMutationsBlocked()) {
         void rideImports.importPaths("onboarding", paths);
       }
     },
@@ -1161,20 +843,20 @@ export function createOnboardingController(
     connectTrainingData(): void {
       void connectTrainingData();
     },
+    cancelIntervalsSignIn(): void {
+      if (!disposed) cancelActiveIntervalsSignIn();
+    },
+    reopenIntervalsSignIn(): void {
+      if (disposed || intervalsSignIn.phase !== "waiting-for-browser") return;
+      void options.bridge.reopenIntervalsSignIn().catch(() => false);
+    },
+    openRouter: openRouter.actions,
     finish(): void {
       void finishSetup();
     },
     dismiss: close,
     retrySavedKeys(): void {
-      if (
-        disposed ||
-        !presenting ||
-        setupStatusBlocksMutations() ||
-        state.busy ||
-        credentialMutationsBlocked()
-      ) {
-        return;
-      }
+      if (setupLocked() || credentialMutationsBlocked()) return;
       const retryVisit = visit;
       const retryAuthGeneration = authGeneration;
       lastCommit = "training";
@@ -1207,33 +889,8 @@ export function createOnboardingController(
         }
       })();
     },
-    retryIntakeSave(): void {
-      if (
-        disposed ||
-        !presenting ||
-        setupStatusBlocksMutations() ||
-        state.busy ||
-        state.fixedError !== "intake-save-failed" ||
-        !intakeComplete(state.intake)
-      ) {
-        return;
-      }
-      const retryRevision = intakeRevision;
-      const intake = toDesktopIntakeFlags(state.intake);
-      void persistIntake(retryRevision, intake);
-    },
     startChatGptLogin(): void {
-      if (
-        disposed ||
-        !presenting ||
-        setupStatusBlocksMutations() ||
-        state.busy ||
-        credentialMutationsBlocked() ||
-        state.chatGptLoginPhase !== "idle" ||
-        state.chatGptRuntimeState === "activating"
-      ) {
-        return;
-      }
+      if (setupLocked() || credentialMutationsBlocked()) return;
       if (chatGptSignedIn(state)) {
         const parsed = llmSelectionFromDraft(llmDraft);
         if (parsed.error === null && parsed.selection.provider === "openai-codex") {
@@ -1252,6 +909,7 @@ export function createOnboardingController(
         }
         setLlmDraft(
           llmDrafts[chatGpt.provider] ?? draftForProvider(chatGpt, configuration.catalogRevision),
+          "athlete",
         );
       }
       const parsedSelection = llmSelectionFromDraft(llmDraft);
@@ -1340,14 +998,10 @@ export function createOnboardingController(
     },
     retryChatGptActivation(): void {
       if (
-        disposed ||
-        !presenting ||
-        setupStatusBlocksMutations() ||
-        state.busy ||
+        setupLocked() ||
         credentialMutationsBlocked() ||
         !chatGptSignedIn(state) ||
-        selectedProviderIsReady() ||
-        state.chatGptRuntimeState === "activating"
+        selectedProviderIsReady()
       ) {
         return;
       }
@@ -1362,16 +1016,7 @@ export function createOnboardingController(
       checkClaudeCliForSelection(true);
     },
     chooseImportFiles(): void {
-      if (
-        disposed ||
-        !presenting ||
-        setupStatusBlocksMutations() ||
-        state.busy ||
-        rideImports.isBusy() ||
-        credentialMutationsBlocked()
-      ) {
-        return;
-      }
+      if (setupLocked() || credentialMutationsBlocked()) return;
       void rideImports.chooseAndImport("onboarding");
     },
     selectProvider(provider): void {
@@ -1381,6 +1026,7 @@ export function createOnboardingController(
       if (next === undefined || configuration === undefined) return;
       setLlmDraft(
         llmDrafts[next.provider] ?? draftForProvider(next, configuration.catalogRevision),
+        "athlete",
       );
       setFixedError(null);
       if (provider === "openai-codex" && chatGptSignedIn(state) && !selectedProviderIsReady()) {
@@ -1404,42 +1050,32 @@ export function createOnboardingController(
     },
     selectModel(model): void {
       if (setupStatusBlocksMutations() || llmDraft === undefined) return;
-      setLlmDraft({
-        ...llmDraft,
-        modelChoice: model,
-        customModel: model === CUSTOM_MODEL_SELECTION ? llmDraft.customModel : "",
-      });
+      setLlmDraft(
+        {
+          ...llmDraft,
+          modelChoice: model,
+          customModel: model === CUSTOM_MODEL_SELECTION ? llmDraft.customModel : "",
+        },
+        "athlete",
+      );
       setFixedError(null);
     },
     setCustomModel(model): void {
       if (setupStatusBlocksMutations() || llmDraft === undefined) return;
-      setLlmDraft({ ...llmDraft, customModel: model });
+      setLlmDraft({ ...llmDraft, customModel: model }, "athlete");
       setFixedError(null);
     },
     setEndpointMode(mode): void {
       if (setupStatusBlocksMutations() || llmDraft === undefined) return;
-      const parsed = ENDPOINT_MODES.find((candidate) => candidate === mode);
+      const parsed = parseEndpointMode(mode);
       if (parsed === undefined) return;
-      setLlmDraft({ ...llmDraft, endpointMode: parsed });
+      setLlmDraft({ ...llmDraft, endpointMode: parsed }, "athlete");
       setFixedError(null);
     },
     setCustomEndpoint(endpoint): void {
       if (setupStatusBlocksMutations() || llmDraft === undefined) return;
-      setLlmDraft({ ...llmDraft, customEndpoint: endpoint });
+      setLlmDraft({ ...llmDraft, customEndpoint: endpoint }, "athlete");
       setFixedError(null);
-    },
-    setIntake(key, value, intent): void {
-      if (disposed || !presenting || setupStatusBlocksMutations() || state.busy) return;
-      intakeRevision += 1;
-      intakeSaved = false;
-      savedIntakeRevision = null;
-      autoPersistIntakeDraft = intent?.persistWhenComplete === true;
-      discardQueuedIntakeSave();
-      state = withIntake(state, { [key]: value });
-      publish();
-      if (autoPersistIntakeDraft && intakeComplete(state.intake)) {
-        void persistIntake(intakeRevision, toDesktopIntakeFlags(state.intake));
-      }
     },
   };
 }

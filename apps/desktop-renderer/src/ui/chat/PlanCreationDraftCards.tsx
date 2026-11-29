@@ -1,6 +1,7 @@
 import { chatFeedbackMessage } from "./copy";
 import type { CatalogKey } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
+import { workoutSummary } from "../plan/workout-summary";
 import { useChatDate } from "./use-chat-date";
 import type {
   PlanCreationAnswerSummary,
@@ -30,6 +31,7 @@ const answerLabels: ReadonlyArray<readonly [PlanCreationAnswerSummary["answerKey
   ["baseline", "chat.planCreation.baselineLabel"],
   ["success", "chat.planCreation.successLabelShort"],
   ["restriction", "chat.planCreation.restrictionLabel"],
+  ["ftp", "chat.planCreation.ftpLabel"],
 ];
 
 function AnswerFacts(props: {
@@ -72,6 +74,29 @@ export function resolvedAnswerSummaries(
   );
 }
 
+function guidanceLine(
+  { say, format }: ReturnType<typeof usePhrasebook>,
+  draft: PlanCreationDraft,
+  ftpWatts: number | null | undefined,
+): string {
+  const workouts = draft.weeks.flatMap((week) => week.workouts);
+  if (!workouts.some((workout) => workout.content !== undefined))
+    return say("chat.planCreation.guidance");
+  const answer = draft.answeredSummaries.find((summary) => summary.answerKey === "ftp")?.answer;
+  const chosen = answer?.kind === "ftp" ? answer.ftp : null;
+  if (ftpWatts != null || chosen?.kind === "intervals-ftp")
+    return say("chat.planCreation.guidanceFtp");
+  if (chosen?.kind === "eftp" || chosen?.kind === "typed")
+    return say("chat.planCreation.guidanceChosenFtp", {
+      watts: format.number(chosen.watts, { useGrouping: false }),
+    });
+  return say(
+    chosen?.kind === "test-first" && workouts.some((workout) => workout.kind === "ftp-test")
+      ? "chat.planCreation.guidanceFtpTest"
+      : "chat.planCreation.guidanceByFeel",
+  );
+}
+
 function ReviewCard(props: {
   readonly eyebrow?: string;
   readonly title: string;
@@ -92,7 +117,8 @@ export function PlanCreationDraftCards(props: {
   readonly draft: PlanCreationDraft;
   readonly onEditAnswers: () => void;
 }): ReactElement {
-  const { say, format } = usePhrasebook();
+  const phrasebook = usePhrasebook();
+  const { say, format } = phrasebook;
   const formatDate = useChatDate();
   const actions = useEnduragentStore((state) => state.chatActions);
   const busy = useEnduragentStore((state) => state.chat.planCreationBusy);
@@ -193,7 +219,7 @@ export function PlanCreationDraftCards(props: {
             aria-label={say("chat.planCreation.builtTitle")}
           >
             <Fact label={say("chat.planCreation.guidanceLabel")}>
-              {say("chat.planCreation.guidance")}
+              {guidanceLine(phrasebook, draft, props.model.ftpWatts)}
             </Fact>
             <Fact label={say("chat.planCreation.approachLabel")}>
               {say("chat.planCreation.approach")}
@@ -261,11 +287,7 @@ export function PlanCreationDraftCards(props: {
                         : formatDate(workout.date)}
                     </span>
                     <strong className="text-sm leading-5 font-semibold [overflow-wrap:anywhere]">
-                      {say("chat.planCreation.workoutSummary", {
-                        name: workout.name,
-                        minutes: format.number(workout.minutes, { useGrouping: false }),
-                        guidance: workout.guidance,
-                      })}
+                      {workoutSummary({ say, format }, workout)}
                     </strong>
                     <span className="inline-flex shrink-0 items-center justify-self-start gap-[calc(var(--row-inset)/2)] rounded-full bg-sunk px-2 py-0.75 text-xs font-normal whitespace-nowrap text-ink-2">
                       {workout.pinned

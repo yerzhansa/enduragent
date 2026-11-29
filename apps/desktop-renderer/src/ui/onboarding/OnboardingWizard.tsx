@@ -20,10 +20,9 @@ import {
   SETUP_STATUS_CHECKING_COPY,
   SETUP_STATUS_UNAVAILABLE_COPY,
 } from "./copy";
-import { IntakeRows } from "./IntakeRows";
-import { setupStatusKnown } from "../../onboarding/controller";
+import { onboardingCredentialMutationActive, setupStatusKnown } from "../../onboarding/controller";
 import { idleAiProvider } from "../../onboarding/lanes";
-import { chatGptReady, intakeComplete } from "../../onboarding/machine";
+import { chatGptReady } from "../../onboarding/machine";
 import {
   credentialChangesBlocked,
   repairRequiredCredential,
@@ -33,12 +32,15 @@ import {
   settingsMutationActive,
 } from "../../state/settings-slice";
 import { SetupCard } from "./SetupCard";
+import { shownSetupError, useIntervalsRecovery } from "./intervals-recovery";
 import { SetupError } from "./SetupRow";
 import { TelegramRow } from "./TelegramRow";
 import { TrainingRow } from "./TrainingRow";
 import { settingsStyles } from "../settings/styles";
 
 export type SetupPlacement = "gate" | "settings";
+
+const REQUIRED_SETUP_ITEMS = 2;
 
 export function SetupPanel(props: { readonly placement: SetupPlacement }): ReactElement {
   const { say, format } = usePhrasebook();
@@ -64,20 +66,22 @@ export function SetupPanel(props: { readonly placement: SetupPlacement }): React
   const focused = useRef(-1);
 
   useEffect(() => {
+    if (props.placement === "settings") actions?.openRouter.checkCredits();
+  }, [actions, props.placement]);
+
+  useEffect(() => {
     if (focused.current === surface.focusSeq) return;
     focused.current = surface.focusSeq;
     panel.current?.querySelector<HTMLElement>("#setup-panel-title")?.focus();
   }, [surface.focusSeq]);
 
   const wizard = surface.wizard;
+  const shownError = shownSetupError(wizard.fixedError, useIntervalsRecovery(surface));
   const readiness = surface.readiness;
   const statusKnown = setupStatusKnown(surface);
   const gateUnavailable = props.placement === "gate" && surface.loadUnavailable;
-  const intakeAnswered = readiness.intake || intakeComplete(wizard.intake);
-  const requiredReadyCount = [readiness.provider, readiness.trainingData, intakeAnswered].filter(
-    Boolean,
-  ).length;
-  const requiredSetupReady = requiredReadyCount === 3;
+  const requiredReadyCount = [readiness.provider, readiness.trainingData].filter(Boolean).length;
+  const requiredSetupReady = requiredReadyCount === REQUIRED_SETUP_ITEMS;
   const readinessState = !statusKnown ? "checking" : requiredSetupReady ? "ready" : "pending";
   const primaryAiProvider = idleAiProvider({
     activeProvider: surface.configuration?.active?.provider,
@@ -103,13 +107,9 @@ export function SetupPanel(props: { readonly placement: SetupPlacement }): React
   const importCopy = importMessage === null ? "" : say(importMessage);
   const blocked =
     credentialMutationBlocked ||
-    surface.loading ||
-    surface.loadUnavailable ||
-    wizard.busy ||
-    surface.rideImport.status === "running" ||
+    onboardingCredentialMutationActive(surface) ||
     !readiness.provider ||
-    !readiness.trainingData ||
-    !intakeComplete(wizard.intake);
+    !readiness.trainingData;
   return (
     <section
       ref={panel}
@@ -145,7 +145,7 @@ export function SetupPanel(props: { readonly placement: SetupPlacement }): React
               {statusKnown
                 ? say("setup.requiredReady", {
                     ready: format.number(requiredReadyCount),
-                    total: format.number(3),
+                    total: format.number(REQUIRED_SETUP_ITEMS),
                   })
                 : say(SETUP_STATUS_CHECKING_COPY)}
             </span>
@@ -188,7 +188,6 @@ export function SetupPanel(props: { readonly placement: SetupPlacement }): React
               primaryAiProvider={primaryAiProvider}
             />
           ) : null}
-          <IntakeRows surface={surface} actions={actions} placement={props.placement} />
           {credentialFeedbackVisible ? <CredentialSettingsFeedback /> : null}
         </SetupCard>
       )}
@@ -220,7 +219,7 @@ export function SetupPanel(props: { readonly placement: SetupPlacement }): React
         {importCopy}
       </p>
       <p className="onboarding-error-announcer sr-only" role="status" aria-live="polite">
-        {wizard.fixedError === null ? "" : say(ERROR_COPY[wizard.fixedError])}
+        {shownError === null ? "" : say(ERROR_COPY[shownError])}
       </p>
     </section>
   );

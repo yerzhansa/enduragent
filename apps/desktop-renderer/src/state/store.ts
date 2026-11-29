@@ -10,6 +10,13 @@ import {
   writeStoredPaletteId,
 } from "../theme/preferences";
 import { createArchiveSlice, type ArchiveSlice } from "./archive-slice";
+import { createCalendarSlice, type CalendarSlice } from "./calendar-slice";
+import { createCalendarApproveSlice, type CalendarApproveSlice } from "./calendar-approve-slice";
+import { createCalendarChangeSlice, type CalendarChangeSlice } from "./calendar-change-slice";
+import { createCalendarMoveSlice, type CalendarMoveSlice } from "./calendar-move-slice";
+import { createCalendarDetailsSlice, type CalendarDetailsSlice } from "./calendar-details-slice";
+import { createActivityReviewSlice, type ActivityReviewSlice } from "./activity-review-slice";
+import { createCalendarWorkoutSlice, type CalendarWorkoutSlice } from "./calendar-workout-slice";
 import { createActivityAnalysisSlice, type ActivityAnalysisSlice } from "./activity-analysis-slice";
 import { createChatSlice, type ChatSlice } from "./chat-slice";
 import { createOnboardingSlice, type OnboardingSlice } from "./onboarding-slice";
@@ -24,6 +31,13 @@ export interface EnduragentState
   extends
     ChatSlice,
     ArchiveSlice,
+    CalendarSlice,
+    CalendarApproveSlice,
+    CalendarChangeSlice,
+    CalendarMoveSlice,
+    CalendarDetailsSlice,
+    ActivityReviewSlice,
+    CalendarWorkoutSlice,
     SettingsSlice,
     TrainingSlice,
     PlanSlice,
@@ -56,6 +70,13 @@ function stamp(paletteId: string, appearance: Appearance): ResolvedTheme {
 export const useEnduragentStore = create<EnduragentState>((set, get, api) => ({
   ...createChatSlice(set, get, api),
   ...createArchiveSlice(set, get, api),
+  ...createCalendarSlice(set, get, api),
+  ...createCalendarApproveSlice(set, get, api),
+  ...createCalendarChangeSlice(set, get, api),
+  ...createCalendarMoveSlice(set, get, api),
+  ...createCalendarDetailsSlice(set, get, api),
+  ...createActivityReviewSlice(set, get, api),
+  ...createCalendarWorkoutSlice(set, get, api),
   ...createSettingsSlice(set, get, api),
   ...createTrainingSlice(set, get, api),
   ...createPlanSlice(set, get, api),

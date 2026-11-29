@@ -10,6 +10,8 @@ import type { LocalStoreRuntime } from "../src/composition.js";
 import { EMPTY_DROPPED_ACTIVITIES, type DroppedActivities } from "@enduragent/coach-contract";
 import type { CoachStoreWriterContext } from "../src/runtime.js";
 import { createCoachOperations } from "../src/operations.js";
+import { recordIntervalsCredentialResponse } from "@enduragent/core";
+import { encodeIntervalsOAuthCredential } from "../../core/src/intervals-credential.js";
 
 const home: AthleteHome = {
   root: "/synthetic/athlete",
@@ -69,7 +71,10 @@ function operationRuntime(
       counts: requestCounts(0, 0),
     };
   },
-): Pick<LocalStoreRuntime, "runWindowAfter" | "runExclusive" | "runActivityWrite"> {
+): Pick<
+  LocalStoreRuntime,
+  "runWindowAfter" | "runExclusive" | "runOutsideWindow" | "abortActiveWindow" | "runActivityWrite"
+> {
   let tail = Promise.resolve();
   const runExclusive: LocalStoreRuntime["runExclusive"] = (work) => {
     const run = () => work(new AbortController().signal);
@@ -82,13 +87,15 @@ function operationRuntime(
   };
   return {
     runExclusive,
+    runOutsideWindow: runExclusive,
+    abortActiveWindow: () => () => {},
     runActivityWrite: async (work) => ({
       value: await runExclusive(work),
       activityReadAvailable: true,
     }),
     runWindowAfter: (work) =>
       runExclusive(async () => {
-        const result = await runWindowAfter(work);
+        const result = await runWindowAfter((signal) => work(signal, globalThis.fetch));
         return {
           ...result,
           droppedActivities: result.droppedActivities ?? EMPTY_DROPPED_ACTIVITIES,
@@ -263,7 +270,6 @@ describe("coach operations", () => {
       expect(Number((await store.get("SELECT count(*) AS count FROM raw_file"))?.count)).toBe(3);
       await expect(operations.getSetupStatus?.({})).resolves.toEqual({
         schemaVersion: 1,
-        intake: null,
         durableTrainingData: true,
       });
       await store.close();
@@ -284,7 +290,6 @@ describe("coach operations", () => {
       });
       await expect(relaunchedOperations.getSetupStatus?.({})).resolves.toEqual({
         schemaVersion: 1,
-        intake: null,
         durableTrainingData: true,
       });
     } finally {
@@ -293,7 +298,7 @@ describe("coach operations", () => {
     }
   });
 
-  it("idempotently replaces one daemon-authored intake row", async () => {
+  it("leaves an intake row saved by an earlier version untouched and unread", async () => {
     const root = await mkdtemp(join(await realpath(tmpdir()), "coach-intake-"));
     const liveHome: AthleteHome = {
       root,
@@ -317,141 +322,21 @@ describe("coach operations", () => {
         calendarTimeZone: () => "UTC",
         applyRuntimeConfig: async () => {},
       });
-      await expect(
-        operations.saveIntake({
-          swim_skill_floor: null,
-          continuous_distance_capable: null,
-          open_water_comfort: null,
-          prior_bsi: false,
-          clinician_cleared: null,
-          injury_status: "none",
-        }),
-      ).resolves.toEqual({ schemaVersion: 1, saved: true });
-      const first = await store.get("SELECT * FROM intake_flags");
-      await operations.saveIntake({
-        swim_skill_floor: null,
-        continuous_distance_capable: null,
-        open_water_comfort: null,
-        prior_bsi: true,
-        clinician_cleared: true,
-        injury_status: "none",
-      });
-      const historical = await store.get("SELECT * FROM intake_flags");
-      expect(historical).toMatchObject({ clinician_cleared: null, injury_status: "none" });
-      expect(historical).not.toHaveProperty("prior_bsi");
-      await operations.saveIntake({
-        swim_skill_floor: null,
-        continuous_distance_capable: null,
-        open_water_comfort: null,
-        prior_bsi: false,
-        clinician_cleared: false,
-        injury_status: "managing",
-      });
-      const second = await store.get("SELECT * FROM intake_flags");
-      expect(await store.all("SELECT id FROM intake_flags")).toHaveLength(1);
-      expect(second).toMatchObject({
-        clinician_cleared: 0,
-        injury_status: "managing",
-        device_id: first?.device_id,
-      });
-      expect(second?.id).not.toBe(first?.id);
-      expect(Number(second?.hlc_counter)).toBeGreaterThanOrEqual(Number(first?.hlc_counter));
-      await expect(
-        operations.saveIntake({
-          swim_skill_floor: null,
-          continuous_distance_capable: null,
-          open_water_comfort: null,
-          prior_bsi: false,
-          clinician_cleared: null,
-          injury_status: "managing",
-        }),
-      ).resolves.toEqual({ schemaVersion: 1, saved: true });
-      expect(await store.get("SELECT * FROM intake_flags")).toMatchObject({
-        clinician_cleared: null,
-        injury_status: "managing",
-      });
+      await store.run(
+        "INSERT INTO intake_flags (id,swim_skill_floor,continuous_distance_capable,open_water_comfort,clinician_cleared,injury_status,device_id,hlc_physical_ms,hlc_counter) VALUES (?,?,?,?,?,?,?,?,?)",
+        ["0".repeat(26), null, null, null, 0, "managing", "device-a", 100, 0],
+      );
       await expect(operations.getSetupStatus?.({})).resolves.toEqual({
         schemaVersion: 1,
-        intake: {
-          swim_skill_floor: null,
-          continuous_distance_capable: null,
-          open_water_comfort: null,
-          prior_bsi: false,
-          clinician_cleared: null,
-          injury_status: "managing",
-        },
         durableTrainingData: false,
       });
-      await expect(async () =>
-        operations.saveIntake({
-          swim_skill_floor: null,
-          continuous_distance_capable: null,
-          open_water_comfort: null,
-          prior_bsi: false,
-          clinician_cleared: null,
-          injury_status: "none",
-          extra: true,
-        } as never),
-      ).rejects.toThrow();
-      await expect(
-        operations.saveIntake({
-          swim_skill_floor: null,
-          continuous_distance_capable: null,
-          open_water_comfort: null,
-          prior_bsi: false,
-          clinician_cleared: null,
-          injury_status: "returning",
-        }),
-      ).resolves.toEqual({ schemaVersion: 1, saved: true });
-      expect(await store.get("SELECT * FROM intake_flags")).toMatchObject({
-        clinician_cleared: null,
-        injury_status: "returning",
-      });
-      await expect(async () =>
-        operations.saveIntake({
-          swim_skill_floor: null,
-          continuous_distance_capable: null,
-          open_water_comfort: null,
-          prior_bsi: false,
-          clinician_cleared: true,
-          injury_status: "none",
-        }),
-      ).rejects.toThrow();
+      expect(await store.all("SELECT id, injury_status FROM intake_flags")).toEqual([
+        { id: "0".repeat(26), injury_status: "managing" },
+      ]);
     } finally {
       await store.close();
       await rm(root, { recursive: true, force: true });
     }
-  });
-
-  it("rejects setup status when persisted intake is unreadable", async () => {
-    const unreadableStore = {
-      get: vi.fn(async () => ({ present: 1 })),
-    } as unknown as CoachStoreWriterContext["store"];
-    const operations = createCoachOperations(
-      {
-        home,
-        context: {
-          home,
-          store: unreadableStore,
-          listener: {} as CoachStoreWriterContext["listener"],
-        },
-        runtime: operationRuntime(),
-        intervalsCredentials: intervalsCredentials(),
-        historyNewestDate: () => "1998-07-18",
-        calendarTimeZone: () => "UTC",
-        applyRuntimeConfig: async () => {},
-      },
-      {
-        createIntakeRepository: () => ({
-          replace: async () => {},
-          read: async () => {
-            throw new TypeError("corrupt intake row");
-          },
-        }),
-      },
-    );
-
-    await expect(operations.getSetupStatus?.({})).rejects.toThrow("corrupt intake row");
   });
 
   it("rejects setup status when durable workout evidence is unreadable", async () => {
@@ -460,27 +345,19 @@ describe("coach operations", () => {
         throw new TypeError("corrupt workout store");
       }),
     } as unknown as CoachStoreWriterContext["store"];
-    const operations = createCoachOperations(
-      {
+    const operations = createCoachOperations({
+      home,
+      context: {
         home,
-        context: {
-          home,
-          store: unreadableStore,
-          listener: {} as CoachStoreWriterContext["listener"],
-        },
-        runtime: operationRuntime(),
-        intervalsCredentials: intervalsCredentials(),
-        historyNewestDate: () => "1998-07-18",
-        calendarTimeZone: () => "UTC",
-        applyRuntimeConfig: async () => {},
+        store: unreadableStore,
+        listener: {} as CoachStoreWriterContext["listener"],
       },
-      {
-        createIntakeRepository: () => ({
-          replace: async () => {},
-          read: async () => undefined,
-        }),
-      },
-    );
+      runtime: operationRuntime(),
+      intervalsCredentials: intervalsCredentials(),
+      historyNewestDate: () => "1998-07-18",
+      calendarTimeZone: () => "UTC",
+      applyRuntimeConfig: async () => {},
+    });
 
     await expect(operations.getSetupStatus?.({})).rejects.toThrow("corrupt workout store");
   });
@@ -763,6 +640,7 @@ describe("coach operations", () => {
       historyNewestDate: "1998-07-18",
       calendarTimeZone: "UTC",
       signal: expect.any(AbortSignal),
+      baseFetch: expect.any(Function),
     });
     expect(result).toEqual({
       schemaVersion: 1,
@@ -1205,6 +1083,154 @@ describe("coach operations", () => {
       expect(JSON.stringify(result)).not.toContain("private");
     },
   );
+
+  it("reports a rejected intervals.icu sign-in only for the configured credential", async () => {
+    const signedIn = encodeIntervalsOAuthCredential("fixture-rejected-token");
+    const snapshot = (credentialConfigured: boolean) => ({
+      schemaVersion: 3 as const,
+      llm: { provider: "openai" as const, model: "model-a", credential_configured: true },
+      intervals: {
+        athlete_id: "synthetic-athlete",
+        credential_configured: credentialConfigured,
+        managedByEnvironment: { athleteId: false },
+      },
+      session: {
+        historyTokenBudgetRatio: 0.3,
+        idleMinutes: 0,
+        dailyResetHour: 4,
+        resetArchiveRetentionDays: 0,
+        timezone: "UTC",
+        managedByEnvironment: {
+          historyTokenBudgetRatio: false,
+          idleMinutes: false,
+          dailyResetHour: false,
+          resetArchiveRetentionDays: false,
+          timezone: false,
+        },
+      },
+    });
+    const read = (apiKey: string) =>
+      createCoachOperations({
+        home,
+        context: context(),
+        runtime: operationRuntime(),
+        intervalsCredentials: intervalsCredentials(apiKey),
+        historyNewestDate: () => "1998-07-18",
+        calendarTimeZone: () => "UTC",
+        applyRuntimeConfig: async () => {},
+        readRuntimeConfig: () => snapshot(true),
+      }).getRuntimeConfig({});
+    await expect(read(signedIn)).resolves.toEqual(snapshot(true));
+
+    recordIntervalsCredentialResponse(signedIn, 401);
+    const rejected = await read(signedIn);
+    expect(rejected.intervals.credential_rejected).toBe(true);
+    expect(JSON.stringify(rejected)).not.toContain("fixture-rejected-token");
+    await expect(read(encodeIntervalsOAuthCredential("fixture-new-token"))).resolves.toEqual(
+      snapshot(true),
+    );
+    await expect(read("")).resolves.toEqual(snapshot(true));
+
+    recordIntervalsCredentialResponse(signedIn, 200);
+    await expect(read(signedIn)).resolves.toEqual(snapshot(true));
+  });
+
+  it("backfills on a requested sync while intervals.icu rejects the sign-in", async () => {
+    const signedIn = encodeIntervalsOAuthCredential("fixture-rejected-sync-token");
+    recordIntervalsCredentialResponse(signedIn, 401);
+    const backfill = vi.fn(async () => ({
+      pages: 1,
+      artifacts: 1,
+      reports: [],
+      droppedActivityRows: {
+        sourceRestricted: 0,
+        other: 0,
+        datedLocalDates: [],
+        undatedCount: 0,
+      },
+    }));
+    const operations = createCoachOperations(
+      {
+        home,
+        context: context(),
+        runtime: operationRuntime(),
+        intervalsCredentials: intervalsCredentials(signedIn),
+        historyNewestDate: () => "1998-07-18",
+        calendarTimeZone: () => "UTC",
+        applyRuntimeConfig: async () => {},
+      },
+      { backfill },
+    );
+
+    await expect(operations.sync({})).resolves.toMatchObject({ backfill: "completed" });
+    expect(backfill).toHaveBeenCalledWith(expect.objectContaining({ apiKey: signedIn }));
+  });
+
+  it("reports a refused offered intervals.icu sign-in until it is replaced or removed", async () => {
+    const refusedOffer = encodeIntervalsOAuthCredential("fixture-refused-offer");
+    const replacement = encodeIntervalsOAuthCredential("fixture-replacement-offer");
+    const unconfigured = {
+      schemaVersion: 3 as const,
+      llm: { provider: "openai" as const, model: "model-a", credential_configured: true },
+      intervals: {
+        athlete_id: "",
+        credential_configured: false,
+        managedByEnvironment: { athleteId: false },
+      },
+      session: {
+        historyTokenBudgetRatio: 0.3,
+        idleMinutes: 0,
+        dailyResetHour: 4,
+        resetArchiveRetentionDays: 0,
+        timezone: "UTC",
+        managedByEnvironment: {
+          historyTokenBudgetRatio: false,
+          idleMinutes: false,
+          dailyResetHour: false,
+          resetArchiveRetentionDays: false,
+          timezone: false,
+        },
+      },
+    };
+    const operations = createCoachOperations({
+      home,
+      context: context(),
+      runtime: operationRuntime(),
+      intervalsCredentials: intervalsCredentials(""),
+      historyNewestDate: () => "1998-07-18",
+      calendarTimeZone: () => "UTC",
+      applyRuntimeConfig: async (request) => {
+        if (request.intervals?.api_key === undefined) return;
+        recordIntervalsCredentialResponse(request.intervals.api_key, 401);
+        return "ownership-unavailable";
+      },
+      readRuntimeConfig: () => unconfigured,
+    });
+
+    await expect(
+      operations.configureRuntime({ intervals: { api_key: refusedOffer } }),
+    ).resolves.toMatchObject({ status: "refused", reason: "ownership-unavailable" });
+    const rejected = await operations.getRuntimeConfig({});
+    expect(rejected.intervals).toMatchObject({
+      credential_configured: false,
+      credential_rejected: true,
+    });
+    expect(JSON.stringify(rejected)).not.toContain("fixture-refused-offer");
+
+    recordIntervalsCredentialResponse(replacement, 200);
+    await operations.configureRuntime({ intervals: { api_key: replacement } });
+    recordIntervalsCredentialResponse(replacement, 200);
+    await expect(operations.getRuntimeConfig({})).resolves.toEqual(unconfigured);
+
+    await operations.configureRuntime({ intervals: { api_key: refusedOffer } });
+    await expect(operations.getRuntimeConfig({})).resolves.toMatchObject({
+      intervals: { credential_rejected: true },
+    });
+    await expect(
+      operations.configureRuntime({ intervals: { clear_credential: true } }),
+    ).resolves.toMatchObject({ status: "applied" });
+    await expect(operations.getRuntimeConfig({})).resolves.toEqual(unconfigured);
+  });
 
   it("reads runtime configuration while a store sync is blocked", async () => {
     const syncStarted = promiseGate();

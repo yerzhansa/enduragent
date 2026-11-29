@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { APICallError } from "@ai-sdk/provider";
 import type { TurnEvent } from "@enduragent/coach-contract";
 import { cyclingSport } from "@enduragent/sport-cycling";
 import { createCoachEngine } from "../src/index.js";
@@ -59,11 +60,24 @@ function engineWithTransport(input: {
   generate: (request: ModelTransportRequest) => Promise<GenerateResult>;
   classifyFailure?: (error: unknown) => FailureReason;
   usage?: UsageLedgerLine[];
+  chatProvider?: EngineHostPorts["config"]["models"]["chat"]["provider"];
 }) {
   const dataDir = makeDir();
   const base = baseAgentConfig(dataDir);
+  const chatProvider = input.chatProvider;
   const ports: EngineHostPorts = {
     ...base,
+    ...(chatProvider === undefined
+      ? {}
+      : {
+          config: {
+            ...base.config,
+            models: {
+              ...base.config.models,
+              chat: { ...base.config.models.chat, provider: chatProvider },
+            },
+          },
+        }),
     randomId: () => "turn-stream-1",
     classifyFailure: input.classifyFailure ?? base.classifyFailure,
     usage: {
@@ -97,9 +111,147 @@ describe("coach agent streaming", () => {
 
     expect(events.at(-1)).toMatchObject({
       type: "error",
-      kind: "provider-auth",
+      kind: "subscription-signed-out",
       athleteMessage: "Your ChatGPT sign-in is no longer valid. Open Setup and sign in again.",
     });
+  });
+
+  function paymentRequired(): APICallError {
+    return new APICallError({
+      message: "Insufficient credits",
+      url: "https://openrouter.ai/api/v1/chat/completions",
+      requestBodyValues: {},
+      statusCode: 402,
+      responseBody: '{"error":{"code":402,"message":"Insufficient credits"}}',
+    });
+  }
+
+  it("emits the OpenRouter credits error once for an OpenRouter 402 without retrying", async () => {
+    const failure = paymentRequired();
+    const generate = vi.fn(async (): Promise<GenerateResult> => {
+      throw failure;
+    });
+    const { engine } = engineWithTransport({ generate, chatProvider: "openrouter" });
+    const events: TurnEvent[] = [];
+
+    await expect(
+      engine.chat({ chatId: "credits", message: "hello" }, (event) => events.push(event)),
+    ).rejects.toBe(failure);
+
+    expect(generate).toHaveBeenCalledTimes(1);
+    const errors = events.filter((event) => event.type === "error");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({
+      kind: "openrouter-credits",
+      error_class: "unknown",
+      message: { key: "coach.error.openRouterCredits", vars: { openrouter: "OpenRouter" } },
+      athleteMessage:
+        "Your OpenRouter account doesn't have enough credits. Add credits on OpenRouter, then send your message again.",
+    });
+    expect(JSON.stringify(events)).not.toContain("Insufficient credits");
+  });
+
+  it("keeps a 402 on a subscription lane on the generic error", async () => {
+    const { engine } = engineWithTransport({
+      generate: async () => {
+        throw paymentRequired();
+      },
+    });
+    const events: TurnEvent[] = [];
+
+    await expect(
+      engine.chat({ chatId: "other-402", message: "hello" }, (event) => events.push(event)),
+    ).rejects.toBeInstanceOf(APICallError);
+
+    expect(events.at(-1)).toMatchObject({
+      type: "error",
+      kind: "unknown",
+      message: { key: "coach.error.unknown" },
+    });
+  });
+
+  async function failedTurn(chatProvider: "deepseek" | "anthropic", failure: APICallError) {
+    const generate = vi.fn(async (): Promise<GenerateResult> => {
+      throw failure;
+    });
+    const { engine } = engineWithTransport({ generate, chatProvider });
+    const events: TurnEvent[] = [];
+    await expect(
+      engine.chat({ chatId: chatProvider, message: "hello" }, (event) => events.push(event)),
+    ).rejects.toBe(failure);
+    return {
+      attempts: generate.mock.calls.length,
+      errors: events.filter((e) => e.type === "error"),
+    };
+  }
+
+  function providerFailure(
+    statusCode: number,
+    message: string,
+    body: unknown = { error: { message } },
+  ): APICallError {
+    return new APICallError({
+      message,
+      url: "https://provider.invalid/v1/chat/completions",
+      requestBodyValues: {},
+      statusCode,
+      responseHeaders: { "retry-after-ms": "1" },
+      responseBody: JSON.stringify(body),
+    });
+  }
+
+  it("names a key provider that answers 402 and does not retry", async () => {
+    const { attempts, errors } = await failedTurn(
+      "deepseek",
+      providerFailure(402, "Insufficient Balance"),
+    );
+
+    expect(attempts).toBe(1);
+    expect(errors).toEqual([
+      expect.objectContaining({
+        kind: "provider-credits",
+        message: { key: "coach.error.providerCredits", vars: { provider: "DeepSeek" } },
+      }),
+    ]);
+    expect(JSON.stringify(errors)).not.toContain("Insufficient Balance");
+  });
+
+  it("tells the athlete to pick another model when Anthropic does not find it, without retrying", async () => {
+    const { attempts, errors } = await failedTurn(
+      "anthropic",
+      providerFailure(404, "model: claude-retired", {
+        type: "error",
+        error: { type: "not_found_error", message: "model: claude-retired" },
+      }),
+    );
+
+    expect(attempts).toBe(1);
+    expect(errors).toEqual([
+      expect.objectContaining({
+        kind: "model-unavailable",
+        athleteMessage:
+          "Anthropic no longer serves this model. Pick another model in Settings, Coach, then send your message again.",
+      }),
+    ]);
+  });
+
+  it("keeps a bare 404, such as a wrong base URL, on the generic error", async () => {
+    const { attempts, errors } = await failedTurn("anthropic", providerFailure(404, "Not Found"));
+
+    expect(attempts).toBe(1);
+    expect(errors).toEqual([
+      expect.objectContaining({ kind: "unknown", message: { key: "coach.error.unknown" } }),
+    ]);
+  });
+
+  it("keeps retrying a DeepSeek 429, which only means requests came too fast", async () => {
+    const { attempts, errors } = await failedTurn(
+      "deepseek",
+      providerFailure(429, "Rate Limit Reached"),
+    );
+
+    expect(attempts).toBe(4);
+    expect(errors).toEqual([expect.objectContaining({ kind: "rate_limit" })]);
   });
 
   it("emits ordered text_delta events before final-text", async () => {

@@ -1,21 +1,14 @@
+import { createHash } from "node:crypto";
 import type { IntentTranslationPort } from "@enduragent/engine";
 import { createPlanCreationChecks } from "./plan-creation-checks.js";
+import { projectCreationCard } from "./plan-creation-card.js";
+import {
+  createPlanLibraryOperations,
+  type PlanLibraryOperations,
+} from "./plan-library-operations.js";
 import { z } from "zod";
 import {
-  PlanCloseRpcParamsSchema,
-  PlanCloseResultSchema,
-  PlanHistoryParamsSchema,
-  PlanHistoryResultSchema,
-  type PlanCalendarStatus,
   type PlanChangeEventSource,
-  type PlanCloseRpcParams,
-  type PlanCloseResult,
-  type PlanHistoryParams,
-  type PlanHistoryResult,
-  ListPlansParamsSchema,
-  ListPlansResultSchema,
-  type ListPlansParams,
-  type ListPlansResult,
   type LegacyPlanSummary,
   PlanCreationActivateRpcParamsSchema,
   PlanCreationActivateRpcResultSchema,
@@ -34,12 +27,6 @@ import {
 import { buildCreationDraft } from "@enduragent/sport-cycling";
 import { canonicalJson } from "@enduragent/kernel/archive";
 import {
-  addCivilDays,
-  createPlanChangeRepository,
-  createPlanWorkoutMatchRepository,
-  createPlanLifecycleRepository,
-  createPlanReconciliationRepository,
-  createPlanRepository,
   dateKeyFromText,
   inclusiveCivilDays,
   MIN_FULL_PLAN_DAYS,
@@ -47,33 +34,29 @@ import {
   PlanCreationStoreError,
   type PlanCreationRepository,
   type PlanCreationSnapshot,
-  type PlanSummaryRecord,
-  type PlanReconciliationJobRecord,
 } from "@enduragent/kernel/planning";
 import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
 import type { AuthoredIdentity } from "@enduragent/kernel-node/home";
 import {
-  encodePlanCreationAnswer,
   isPlanCreationDraftCurrent,
   pendingPlanCreationCommitment,
   pendingPlanCreationCheck,
   resolvePlanCreationAnswer,
-  projectPlanCreationCard,
   projectPlanCreationAnswerSummaries,
-  resolvePlanCreationAnswerFlow,
   resolvePlanCreationDraftAnswers,
+  resolvePlanCreationFlow,
+  resolveDraftFtpSummary,
+  ftpTestDate,
   validPlanCreationAnswer,
-  type PlanCreationAnswerKey,
   type PlanCreationBaselineEvidence,
 } from "./plan-creation-answers.js";
-
 import {
-  projectPlanChanges,
-  projectPendingChangeCheck,
-  readPlanChangesPaused,
-  projectTodayChoice,
-  readClosedPlanOccupiesToday,
-} from "./plan-change-operations.js";
+  encodePlanCreationAnswer,
+  resolvePlanCreationAnswerFlow,
+  type PlanCreationAnswerKey,
+} from "./plan-creation-answer-flow.js";
+import type { FtpFacts, FtpFactsSource } from "./plan-creation-ftp.js";
+import { createStoredFtpFacts } from "./plan-creation-ftp-facts.js";
 
 export { projectPlanCreationCard } from "./plan-creation-answers.js";
 
@@ -91,10 +74,7 @@ export function expectedPlanCreationAnswerKind(
   return resolvePlanCreationAnswerFlow(snapshot).next;
 }
 
-export interface PlanCreationHost extends PlanCreationOperations {
-  "plan.list"(request: ListPlansParams): Promise<ListPlansResult>;
-  "plan.close"(request: PlanCloseRpcParams): Promise<PlanCloseResult>;
-  "plan.history"(request: PlanHistoryParams): Promise<PlanHistoryResult>;
+export interface PlanCreationHost extends PlanCreationOperations, PlanLibraryOperations {
   readCard(): Promise<PlanCreationCardModel | null>;
   ready(): Promise<void>;
 }
@@ -120,6 +100,9 @@ export function createPlanCreationOperations(input: {
   eventSources: { read(): Promise<PlanChangeEventSource[]> };
   baselineEvidence?: BaselineEvidenceSource;
   calendarConnected?: () => boolean;
+  ftp?: { readonly athleteId: () => string | null };
+  ftpFacts?: FtpFactsSource;
+  intervalsConfigured?: () => boolean;
   legacyPlan?: () => Promise<LegacyPlanSummary | null>;
   translator?: IntentTranslationPort;
   language?: (text: string) => Promise<string>;
@@ -128,16 +111,24 @@ export function createPlanCreationOperations(input: {
   timezone?: () => string;
   now?: () => number;
 }): PlanCreationHost {
-  const plans = createPlanRepository(input.store);
-  const lifecycle = createPlanLifecycleRepository(input.store, {
-    newId: () => input.identity.newUlid(),
-  });
   const baselineEvidence = input.baselineEvidence ?? defaultBaselineEvidence;
   const today = input.today ?? (() => new Date().toISOString().slice(0, 10));
   const todayDateKey = input.todayDateKey ?? (() => dateKeyFromText(today()));
   const timezone = input.timezone ?? (() => "UTC");
   const now = input.now ?? Date.now;
   const calendarConnected = input.calendarConnected ?? (() => false);
+  const ftpFacts =
+    input.ftpFacts ??
+    (input.ftp === undefined
+      ? undefined
+      : createStoredFtpFacts({
+          store: input.store,
+          athleteId: input.ftp.athleteId,
+          connected: calendarConnected,
+          todayDateKey,
+        }));
+  const readFtpFacts = async (): Promise<FtpFacts | undefined> => ftpFacts?.read();
+  const intervalsConfigured = input.intervalsConfigured ?? calendarConnected;
   const legacyPlan = input.legacyPlan ?? (async () => null);
   const stamp = async (commandId: string, digest: string) => {
     const clock = input.identity.hlcStamp();
@@ -191,21 +182,21 @@ export function createPlanCreationOperations(input: {
       throw error;
     }
   };
-  const project = async (
+  const projectWith = (
     snapshot: PlanCreationSnapshot,
-    questionToday = today(),
-  ): Promise<PlanCreationCardModel> => {
-    let calendarWindow: PlanCreationCardModel["calendarWindow"] = null;
-    if (calendarConnected()) {
-      const active = await input.store.get("SELECT id FROM plan WHERE status='active' LIMIT 1");
-      const today = todayDateKey();
-      calendarWindow = {
-        startDate: dateText(addCivilDays(today, active === undefined ? 0 : 1)),
-        endDate: dateText(addCivilDays(today, 6)),
-      };
-    }
-    return projectPlanCreationCard(snapshot, { today: questionToday, calendarWindow });
-  };
+    questionToday: string,
+    facts: FtpFacts | undefined,
+  ) =>
+    projectCreationCard(snapshot, {
+      store: input.store,
+      today: questionToday,
+      todayDateKey: todayDateKey(),
+      calendarConnected: calendarConnected(),
+      ftp: input.ftp === undefined ? null : { athleteId: input.ftp.athleteId() },
+      ftpFacts: facts,
+    });
+  const project = async (snapshot: PlanCreationSnapshot, questionToday = today()) =>
+    projectWith(snapshot, questionToday, await readFtpFacts());
   const replayRow = async (
     name: "plan_creation.start" | "plan_creation.answer",
     commandId: string,
@@ -241,29 +232,27 @@ export function createPlanCreationOperations(input: {
               input_version: z.number().int().positive(),
             })
             .parse(draftRow);
-    const card = await project({
+    const facts = await readFtpFacts();
+    const recorded = {
       ...snapshot,
-      status: "in-progress",
       version,
-      currentDraft: null,
-      pendingCheckJson: null,
       answers: snapshot.answers.filter((answer) => answer.creationVersion <= version),
-    });
-    return recordedDraft === null
-      ? card
-      : {
-          ...card,
-          status: "review" as const,
-          draft: PlanCreationDraftSchema.parse(JSON.parse(recordedDraft.output_snapshot_json)),
-          draftStale: !isPlanCreationDraftCurrent(
-            {
-              ...snapshot,
-              version,
-              answers: snapshot.answers.filter((answer) => answer.creationVersion <= version),
-            },
-            recordedDraft.input_version,
-          ),
-        };
+    };
+    const card = await projectWith(
+      { ...recorded, status: "in-progress", currentDraft: null, pendingCheckJson: null },
+      today(),
+      facts,
+    );
+    if (recordedDraft === null) return card;
+    const context = { today: today(), ftp: facts };
+    const draft = PlanCreationDraftSchema.parse(JSON.parse(recordedDraft.output_snapshot_json));
+    const current = isPlanCreationDraftCurrent(recorded, context, recordedDraft.input_version);
+    return {
+      ...card,
+      status: "review" as const,
+      draft: current ? resolveDraftFtpSummary(recorded, context, draft) : draft,
+      draftStale: !current,
+    };
   };
   const checks = createPlanCreationChecks({
     store: input.store,
@@ -280,240 +269,24 @@ export function createPlanCreationOperations(input: {
     const snapshot = await input.repository.readUnfinished();
     return snapshot === undefined ? null : project(snapshot);
   };
-  const dateText = (dateKey: number): string => {
-    const digits = String(dateKey).padStart(8, "0");
-    return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
-  };
-  const timestampDate = (value: number | null): string | null =>
-    value === null ? null : new Date(value).toISOString().slice(0, 10);
-  const summarizeCalendar = (job: PlanReconciliationJobRecord | undefined): PlanCalendarStatus => {
-    const window =
-      job === undefined
-        ? null
-        : {
-            start: dateText(job.windowStartDateKey),
-            end: dateText(job.windowEndDateKey),
-          };
-    if (job?.status === "verified") {
-      return {
-        status: "verified",
-        window,
-        currentThrough: dateText(job.windowEndDateKey),
-        error: null,
-      };
-    }
-    if (!calendarConnected()) {
-      return { status: "not-connected", window, currentThrough: null, error: null };
-    }
-    if (job === undefined || job.status === "pending") {
-      return { status: "pending", window, currentThrough: null, error: null };
-    }
-    if (job.status === "failed") {
-      const error = job.kind === "mirror" ? "Calendar sync failed." : "Calendar cleanup failed.";
-      return {
-        status: "failed",
-        window,
-        currentThrough: null,
-        error: job.failureCount >= 5 ? error : `${error} Retry available.`,
-      };
-    }
-    return { status: "running", window, currentThrough: null, error: null };
-  };
-  const summarizePlan = (plan: PlanSummaryRecord) => ({
-    planId: plan.planId,
-    version: plan.version,
-    name: plan.name,
-    start: dateText(plan.startDateKey),
-    end: dateText(addCivilDays(plan.startDateKey, plan.totalWeeks * 7 - 1)),
-    weeks: plan.totalWeeks,
-    status: plan.status,
-    closeReason: plan.closeReason,
-    closedAt: timestampDate(plan.closedAtMs),
-    activatedAt: timestampDate(plan.activatedAtMs),
-    creationId: plan.creationId,
-  });
-  const supportingEventCandidates = async (planId: string, sources: PlanChangeEventSource[]) => {
-    if (sources.length === 0) return [];
-    const revision = await input.store.get(
-      "SELECT snapshot_json FROM plan_revision WHERE plan_id=? ORDER BY revision_number DESC LIMIT 1",
-      [planId],
-    );
-    const accepted = new Set(
-      revision === undefined
-        ? []
-        : PlanCreationDraftSchema.parse(
-            JSON.parse(z.string().parse(revision.snapshot_json)),
-          ).supportingEvents.flatMap((event) =>
-            event.source.kind === "synced" ? [event.source.providerId] : [],
-          ),
-    );
-    return sources
-      .filter((source) => !accepted.has(source.providerId))
-      .map(({ providerId, name, date, category }) => ({
-        providerId,
-        name,
-        date,
-        category,
-        sourceLabel: "Intervals.icu event",
-      }));
-  };
   return {
-    async "plan.list"(request) {
-      ListPlansParamsSchema.parse(request);
-      await checks.ready();
-      const legacy = await legacyPlan();
-      const sources = calendarConnected() ? await input.eventSources.read() : [];
-      return input.store.transaction(async () => {
-        const transactionStore = {
-          exec: (sql: string) => input.store.exec(sql),
-          get: input.store.get.bind(input.store),
-          all: input.store.all.bind(input.store),
-          run: input.store.run.bind(input.store),
-          close: () => input.store.close(),
-          transaction: async <T>(run: () => Promise<T>): Promise<T> => run(),
-        };
-        await createPlanLifecycleRepository(transactionStore, {
-          newId: () => input.identity.newUlid(),
-        }).completeExpired({ todayDateKey: todayDateKey(), nowMs: now() });
-        const planChanges = createPlanChangeRepository(transactionStore, {
-          newId: () => input.identity.newUlid(),
-          sha256: async (text) => {
-            const digest = await input.crypto.subtle.digest(
-              "SHA-256",
-              new TextEncoder().encode(text),
-            );
-            return [...new Uint8Array(digest)]
-              .map((byte) => byte.toString(16).padStart(2, "0"))
-              .join("");
-          },
-        });
-        const creation = await input.repository.readUnfinished();
-        const records = await plans.listPlans();
-        const reconciliation = createPlanReconciliationRepository(transactionStore);
-        const jobs = new Map(
-          (await reconciliation.readLatestJobsForLibrary()).map((job) => [
-            `${job.planId}:${job.kind}`,
-            job,
-          ]),
-        );
-        const summaries = records.map((plan) => ({
-          ...summarizePlan(plan),
-          calendar: summarizeCalendar(
-            jobs.get(`${plan.planId}:${plan.status === "active" ? "mirror" : "cleanup"}`),
-          ),
-        }));
-        const active = summaries.find((plan) => plan.status === "active") ?? null;
-        const choiceDateKey = todayDateKey();
-        const activeRevision =
-          active === null
-            ? undefined
-            : await transactionStore.get(
-                `SELECT revision.snapshot_json FROM planning_plan plan
-          JOIN plan_revision revision ON revision.plan_id=plan.plan_id AND revision.revision_number=plan.current_revision_number
-          WHERE plan.plan_id=?`,
-                [active.planId],
-              );
-        const activeDraft =
-          activeRevision === undefined
-            ? null
-            : PlanCreationDraftSchema.safeParse(
-                JSON.parse(z.string().parse(activeRevision.snapshot_json)),
-              );
-        const todayChoice = !activeDraft?.success
-          ? null
-          : projectTodayChoice(
-              activeDraft.data,
-              choiceDateKey,
-              await readClosedPlanOccupiesToday(transactionStore, choiceDateKey),
-              new Set(),
-              timezone(),
-            );
-        return ListPlansResultSchema.parse({
-          calendarConnected: calendarConnected(),
-          legacy,
-          creation: creation === undefined ? null : await project(creation),
-          active:
-            active === null
-              ? null
-              : {
-                  ...active,
-                  todayChoice,
-                  supportingEventCandidates: await supportingEventCandidates(
-                    active.planId,
-                    sources,
-                  ),
-                },
-          changesPaused:
-            active === null
-              ? null
-              : await readPlanChangesPaused({
-                  calendarConnected: async () => calendarConnected(),
-                  syncStatus: () =>
-                    createPlanWorkoutMatchRepository(transactionStore).readSyncStatus(),
-                  now,
-                }),
-          pendingChangeCheck:
-            active === null
-              ? null
-              : await projectPendingChangeCheck(transactionStore, active.planId),
-          changes:
-            active === null
-              ? []
-              : await projectPlanChanges({
-                  repository: planChanges,
-                  store: transactionStore,
-                  planId: active.planId,
-                  todayDateKey: todayDateKey(),
-                }),
-          closed: summaries.filter((plan) => plan.status === "closed"),
-        });
-      });
-    },
-    async "plan.close"(request) {
-      const parsed = PlanCloseRpcParamsSchema.parse(request);
-      const command = await stamp(parsed.commandId, await requestDigest(input.crypto, parsed));
-      return PlanCloseResultSchema.parse(
-        await lifecycle.close({
-          command,
-          planId: parsed.planId,
-          expectedVersion: parsed.expectedVersion,
-          closedAtMs: now(),
-          todayDateKey: todayDateKey(),
-          cleanupJobId: input.identity.newUlid(),
-        }),
-      );
-    },
-    async "plan.history"(request) {
-      const parsed = PlanHistoryParamsSchema.parse(request);
-      return input.store.transaction(async () => {
-        const transactionStore = {
-          exec: (sql: string) => input.store.exec(sql),
-          get: input.store.get.bind(input.store),
-          all: input.store.all.bind(input.store),
-          run: input.store.run.bind(input.store),
-          close: () => input.store.close(),
-          transaction: async <T>(run: () => Promise<T>): Promise<T> => run(),
-        };
-        const detail = await createPlanLifecycleRepository(transactionStore, {
-          newId: () => input.identity.newUlid(),
-        }).readClosedDetail(parsed.planId);
-        return PlanHistoryResultSchema.parse(
-          detail === null
-            ? null
-            : {
-                ...detail,
-                plan: {
-                  ...summarizePlan(detail.plan),
-                  calendar: summarizeCalendar(
-                    await createPlanReconciliationRepository(
-                      transactionStore,
-                    ).readLatestJobByWindow(detail.plan.planId, "cleanup"),
-                  ),
-                },
-              },
-        );
-      });
-    },
+    ...createPlanLibraryOperations({
+      store: input.store,
+      repository: input.repository,
+      identity: input.identity,
+      crypto: input.crypto,
+      eventSources: input.eventSources,
+      calendarConnected,
+      intervalsConfigured,
+      legacyPlan,
+      todayDateKey,
+      timezone,
+      now,
+      stamp,
+      digest: (value) => requestDigest(input.crypto, value),
+      project,
+      ready: checks.ready,
+    }),
     async "plan_creation.start"(request) {
       const parsed = PlanCreationStartRpcParamsSchema.parse(request);
       const digest = await requestDigest(input.crypto, parsed);
@@ -595,8 +368,10 @@ export function createPlanCreationOperations(input: {
           planCreation: snapshot === undefined ? null : await project(snapshot),
         });
       }
+      const facts = await readFtpFacts();
+      const answeredOn = today();
       const answer = resolvePlanCreationAnswer(snapshot, parsed.answer);
-      const flow = resolvePlanCreationAnswerFlow(snapshot);
+      const flow = resolvePlanCreationFlow(snapshot, { today: answeredOn, ftp: facts });
       const answerKey =
         parsed.answer.kind === "commitments-confirm" ||
         parsed.answer.kind === "commitments-cancel" ||
@@ -611,17 +386,17 @@ export function createPlanCreationOperations(input: {
         return PlanCreationAnswerRpcResultSchema.parse({
           status: "rejected",
           reason: "answer-not-expected",
-          planCreation: await project(snapshot),
+          planCreation: await projectWith(snapshot, answeredOn, facts),
         });
       }
       if (
         snapshot.version === parsed.expectedVersion &&
-        (answer === null || !validPlanCreationAnswer(snapshot, flow, answer, today()))
+        (answer === null || !validPlanCreationAnswer(snapshot, flow, answer, answeredOn, facts))
       ) {
         return PlanCreationAnswerRpcResultSchema.parse({
           status: "rejected",
           reason: "invalid-answer",
-          planCreation: await project(snapshot),
+          planCreation: await projectWith(snapshot, answeredOn, facts),
         });
       }
       const stampValue = await stamp(parsed.commandId, digest);
@@ -642,7 +417,11 @@ export function createPlanCreationOperations(input: {
         const result = await record();
         const response = PlanCreationAnswerRpcResultSchema.parse({
           status: "answered",
-          planCreation: await project(await persistDerivedBaseline(result.snapshot)),
+          planCreation: await projectWith(
+            await persistDerivedBaseline(result.snapshot),
+            answeredOn,
+            facts,
+          ),
         });
         return response;
       } catch (error) {
@@ -700,7 +479,8 @@ export function createPlanCreationOperations(input: {
             planCreation: await project(snapshot),
           });
         }
-        const answers = resolvePlanCreationDraftAnswers(snapshot);
+        const flowContext = { today: today(), ftp: await readFtpFacts() };
+        const answers = resolvePlanCreationDraftAnswers(snapshot, flowContext);
         if (answers === null) {
           return PlanCreationPreviewRpcResultSchema.parse({
             status: "rejected",
@@ -708,14 +488,14 @@ export function createPlanCreationOperations(input: {
             planCreation: await project(snapshot),
           });
         }
-        const buildInput = { answers, today: today(), ftp: null } as const;
+        const buildInput = { answers, today: flowContext.today, ftp: null } as const;
         const built = buildCreationDraft(buildInput);
         if (built.kind === "no-workouts") {
           return PlanCreationPreviewRpcResultSchema.parse({
             status: "rejected",
             reason: "no-workouts",
             explanation: built.explanation,
-            planCreation: await project(snapshot, buildInput.today),
+            planCreation: await projectWith(snapshot, buildInput.today, flowContext.ftp),
           });
         }
         const { inputFingerprint, outputFingerprint: _builderOutputFingerprint, ...output } = built;
@@ -724,8 +504,8 @@ export function createPlanCreationOperations(input: {
           supportingEvents: [],
           answeredSummaries: projectPlanCreationAnswerSummaries(
             snapshot,
-            resolvePlanCreationAnswerFlow(snapshot),
-            { today: buildInput.today },
+            resolvePlanCreationFlow(snapshot, flowContext),
+            { ...flowContext, draftTestDate: ftpTestDate(built) },
           ),
         };
         const draft = PlanCreationDraftSchema.parse({
@@ -747,7 +527,7 @@ export function createPlanCreationOperations(input: {
         });
         return PlanCreationPreviewRpcResultSchema.parse({
           status: "previewed",
-          planCreation: await project(result.snapshot, buildInput.today),
+          planCreation: await projectWith(result.snapshot, buildInput.today, flowContext.ftp),
         });
       } catch (error) {
         if (
@@ -771,16 +551,16 @@ export function createPlanCreationOperations(input: {
     async "plan_creation.activate"(request) {
       const parsed = PlanCreationActivateRpcParamsSchema.parse(request);
       const command = await stamp(parsed.commandId, await requestDigest(input.crypto, parsed));
+      const flowContext = { today: today(), ftp: await readFtpFacts() };
       const result = await input.repository
         .activate({
           command,
           incumbent: parsed.incumbent,
           creationId: parsed.creationId,
           expectedVersion: parsed.expectedVersion,
-          activatedAt: today(),
+          activatedAt: flowContext.today,
           todayDateKey: todayDateKey(),
           mirrorJobId: input.identity.newUlid(),
-          cleanupJobId: input.identity.newUlid(),
           revisionId: input.identity.newUlid(),
           isDraftCurrent(snapshot) {
             if (
@@ -788,12 +568,12 @@ export function createPlanCreationOperations(input: {
               pendingPlanCreationCheck(snapshot) !== null
             )
               throw new PlanCreationStoreError("commitments-pending");
-            return isPlanCreationDraftCurrent(snapshot);
+            return isPlanCreationDraftCurrent(snapshot, flowContext);
           },
           materialize(snapshot) {
             if (
               snapshot.currentDraft === null ||
-              resolvePlanCreationDraftAnswers(snapshot) === null
+              resolvePlanCreationDraftAnswers(snapshot, flowContext) === null
             )
               throw new PlanCreationStoreError("not-ready");
             if (
@@ -801,9 +581,11 @@ export function createPlanCreationOperations(input: {
               pendingPlanCreationCheck(snapshot) !== null
             )
               throw new PlanCreationStoreError("commitments-pending");
-            const draft = PlanCreationDraftSchema.parse(
+            const stored = PlanCreationDraftSchema.parse(
               JSON.parse(snapshot.currentDraft.outputSnapshotJson),
             );
+            const draft = resolveDraftFtpSummary(snapshot, flowContext, stored);
+            const { inputFingerprint: _input, outputFingerprint: _output, ...output } = draft;
             const planId = input.identity.newUlid();
             const startDateKey = dateKeyFromText(draft.start);
             const targetDateKey = dateKeyFromText(draft.end);
@@ -863,6 +645,15 @@ export function createPlanCreationOperations(input: {
                       ],
                 ),
               ),
+              snapshotJson:
+                canonicalJson(draft) === canonicalJson(stored)
+                  ? snapshot.currentDraft.outputSnapshotJson
+                  : canonicalJson({
+                      ...draft,
+                      outputFingerprint: createHash("sha256")
+                        .update(canonicalJson(output))
+                        .digest("hex"),
+                    }),
             };
           },
         })

@@ -17,7 +17,7 @@ import {
   planChangePendingInLibrary,
 } from "../../state/chat-slice";
 import { useEnduragentStore } from "../../state/store";
-import { Button } from "@enduragent/ui";
+import { Button, cn } from "@enduragent/ui";
 import {
   Dialog,
   DialogContent,
@@ -45,6 +45,10 @@ import {
 } from "./conversation-timeline";
 
 const COMPACT_CHAT_WIDTH = 900;
+
+type PlanChangeDraftState =
+  | { readonly kind: "none" }
+  | { readonly kind: "clean"; readonly earlierDraft: string | null; readonly revision: number };
 
 function pendingElement(
   conversation: HTMLElement,
@@ -78,6 +82,17 @@ export function ChatView(): ReactElement {
   const conversation = useRef<HTMLElement>(null);
   const composer = useRef<ComposerHandle>(null);
   const composerDraft = useRef("");
+  const [planChangeDraft, setPlanChangeDraftState] = useState<PlanChangeDraftState>({
+    kind: "none",
+  });
+  const planChangeDraftRef = useRef<PlanChangeDraftState>(planChangeDraft);
+  const draftSetAsideRef = useRef(false);
+  const planChangeDraftRevision = useRef(0);
+  const setPlanChangeDraft = useCallback((next: PlanChangeDraftState): void => {
+    planChangeDraftRef.current = next;
+    draftSetAsideRef.current = next.kind === "clean" && next.earlierDraft !== null;
+    setPlanChangeDraftState(next);
+  }, []);
   const [contextOpen, setContextOpen] = useState(true);
   const [contextDrawerOpen, setContextDrawerOpen] = useState(false);
   const [compact, setCompact] = useState(false);
@@ -88,24 +103,36 @@ export function ChatView(): ReactElement {
   const [navigatingKey, setNavigatingKey] = useState<PendingNavigation["key"] | null>(null);
   const activeView = useEnduragentStore((state) => state.activeView);
   const status = useEnduragentStore((state) => state.chat.status);
+  const resetPhase = useEnduragentStore((state) => state.chat.resetPhase);
   const announcement = useEnduragentStore((state) => state.chat.announcement);
   const announcementMessage = announcement === null ? null : chatFeedbackMessage(announcement);
+  const newConversationCheck = useEnduragentStore((state) => state.chat.newConversationCheck);
+  const newConversationStatus =
+    resetPhase === "uncertain"
+      ? say("chat.notice.newConversationUncertain")
+      : announcementMessage === null
+        ? (announcement ?? "")
+        : say(announcementMessage);
   const composerStatus = useEnduragentStore((state) => state.chat.composerStatus);
   const composerStatusMessage =
     composerStatus === null ? null : chatFeedbackMessage(composerStatus);
   const hydrationStatus = useEnduragentStore((state) => state.chat.hydrationStatus);
   const hasEarlier = useEnduragentStore((state) => state.chat.hydrationHasEarlier);
   const workBlocked = useEnduragentStore((state) => state.chat.workBlocked);
-  const planningRequestFocusId = useEnduragentStore((state) => state.chat.planningRequestFocusId);
   const planCreationFocusRequest = useEnduragentStore(
     (state) => state.chat.planCreationFocusRequest,
   );
   const actions = useEnduragentStore((state) => state.chatActions);
+  const prefill = useEnduragentStore((state) => state.composerPrefill);
+  const clearPrefill = useEnduragentStore((state) => state.clearComposerPrefill);
   const planCreation = useEnduragentStore((state) => state.chat.planCreation);
   const chatNotice = useEnduragentStore((state) => state.chat.notice);
   const noticeRetry = useEnduragentStore((state) => state.chat.noticeRetry);
   const decision = useEnduragentStore((state) => state.chat.decision);
   const planLibrary = useEnduragentStore((state) => state.planLibrary.value);
+  const planChangeOpen = useEnduragentStore((state) => state.planChange.open);
+  const planChangeTextRouting = useEnduragentStore((state) => state.planChange.textRouting);
+  const planChangePlanId = useEnduragentStore((state) => state.planChange.planId);
   const planChangeNotice = useEnduragentStore((state) => state.planChange.notice);
   const planChangeFocusRequest = useEnduragentStore((state) => state.planChange.focusRequest);
   const planChangeBusy = useEnduragentStore((state) => state.planChange.busy);
@@ -114,13 +141,96 @@ export function ChatView(): ReactElement {
     (state) => planChangePendingCheck(state.planChange, state.planLibrary.value) !== null,
   );
   const spendWarning = useEnduragentStore((state) => state.settings.spend.warning);
-  const setActiveView = useEnduragentStore((state) => state.setActiveView);
+  const calendar = useEnduragentStore((state) => state.calendarActions);
   const changeSurfaceVisible = useEnduragentStore(
     (state) =>
       state.planLibrary.value?.active != null &&
       (planChangeOpenForActivePlan(state.planChange, state.planLibrary.value) ||
         planChangePendingInLibrary(state.planLibrary.value)),
   );
+  const applyComposerDraft = useCallback(
+    (next: string, persist: boolean): void => {
+      composerDraft.current = next;
+      composer.current?.replace(next);
+      if (persist) actions?.saveAttachmentDraftText(next);
+    },
+    [actions],
+  );
+  const restorePlanChangeDraft = useCallback((): void => {
+    const current = planChangeDraftRef.current;
+    if (current.kind !== "clean") return;
+    const next = current.earlierDraft ?? "";
+    setPlanChangeDraft({ kind: "none" });
+    applyComposerDraft(next, true);
+  }, [applyComposerDraft, setPlanChangeDraft]);
+  const cancelPlanChange = useCallback((): void => {
+    if (planChangeBusy) return;
+    actions?.backFromPlanChangeEditor();
+    restorePlanChangeDraft();
+    composer.current?.focus();
+  }, [actions, planChangeBusy, restorePlanChangeDraft]);
+  const onPlanChangeDraftSubmitted = useCallback(
+    (revision: number): string | null => {
+      const current = planChangeDraftRef.current;
+      if (current.kind !== "clean" || current.revision !== revision) return null;
+      setPlanChangeDraft({ kind: "none" });
+      return current.earlierDraft;
+    },
+    [setPlanChangeDraft],
+  );
+  const activePlanId = planLibrary?.active?.planId ?? null;
+  const planChangeRouting =
+    planChangeOpen &&
+    planChangeTextRouting &&
+    (planChangePlanId === null || planChangePlanId === activePlanId);
+  const wasPlanChangeRouting = useRef(planChangeRouting);
+  useEffect(() => {
+    const wasRouting = wasPlanChangeRouting.current;
+    wasPlanChangeRouting.current = planChangeRouting;
+    if (resetPhase === "resetting") {
+      if (planChangeDraftRef.current.kind !== "none") {
+        setPlanChangeDraft({ kind: "none" });
+      }
+      return;
+    }
+    if (wasRouting && !planChangeRouting) {
+      restorePlanChangeDraft();
+    }
+  }, [planChangeRouting, resetPhase, restorePlanChangeDraft, setPlanChangeDraft]);
+  useEffect(() => {
+    if (prefill === null) return;
+    clearPrefill(prefill.revision);
+    const inFlight = composer.current?.sending() ?? null;
+    const current = composerDraft.current === inFlight ? "" : composerDraft.current;
+    if (prefill.mode === "plan-change") {
+      const entering = planChangeDraftRef.current.kind === "none";
+      const earlierDraft =
+        planChangeDraftRef.current.kind === "clean"
+          ? planChangeDraftRef.current.earlierDraft
+          : current.trim().length > 0
+            ? current
+            : null;
+      const revision = planChangeDraftRevision.current + 1;
+      planChangeDraftRevision.current = revision;
+      setPlanChangeDraft({ kind: "clean", earlierDraft, revision });
+      if (entering && earlierDraft !== null) actions?.saveAttachmentDraftText(earlierDraft);
+      applyComposerDraft(prefill.text, earlierDraft === null);
+      return;
+    }
+    const base =
+      planChangeDraftRef.current.kind === "clean"
+        ? (planChangeDraftRef.current.earlierDraft ?? "")
+        : current;
+    if (planChangeDraftRef.current.kind === "clean") {
+      setPlanChangeDraft({ kind: "none" });
+    }
+    if (base.trimEnd().endsWith(prefill.text)) {
+      if (base !== current) applyComposerDraft(base, true);
+      return;
+    }
+    const next = base.trim().length === 0 ? prefill.text : `${base}\n\n${prefill.text}`;
+    applyComposerDraft(next, true);
+  }, [prefill, clearPrefill, actions, applyComposerDraft, setPlanChangeDraft]);
   const mountedView = useRef(activeView);
   const previousConversationTop = useRef<number | null>(null);
   const pending = useMemo(
@@ -242,17 +352,6 @@ export function ChatView(): ReactElement {
     chatScrollAnchor.reanchor();
   }, [activeView]);
 
-  useLayoutEffect(() => {
-    if (activeView !== "chat" || planningRequestFocusId === null) return;
-    const target = [...document.querySelectorAll<HTMLElement>("[data-planning-request-id]")].find(
-      (element) => element.dataset.planningRequestId === planningRequestFocusId,
-    );
-    if (target === undefined) return;
-    target.scrollIntoView({ block: "center" });
-    target.focus({ preventScroll: true });
-    actions?.clearPlanningRequestFocus();
-  }, [actions, activeView, planningRequestFocusId]);
-
   useEffect(() => {
     if (mountedView.current === "chat") composer.current?.focus();
   }, []);
@@ -310,6 +409,21 @@ export function ChatView(): ReactElement {
     };
   }, [actions, hasEarlier, hydrationStatus, updatePendingNavigation, workBlocked]);
 
+  const hasSetAsideDraft =
+    planChangeDraft.kind === "clean" && planChangeDraft.earlierDraft !== null;
+  const inlineEditorOpen = decisionCustomOpen || planCreationEditorOpen || planChangeEditorOpen;
+  const composerLockedPlaceholder = planCreationEditorOpen
+    ? say("chat.composer.finishPlanQuestion")
+    : inlineEditorOpen
+      ? say("chat.composer.finishAnswer")
+      : undefined;
+  const planChangeBarVisible =
+    !inlineEditorOpen &&
+    (hasSetAsideDraft ||
+      (planChangeRouting &&
+        !planChangeSurfaceEditorOpen &&
+        !planChangeCheckPending &&
+        !hasPendingPlanChange));
   const contextExpanded = compact ? contextDrawerOpen : contextOpen;
   const toggleContext = (): void => {
     if (compact) setContextDrawerOpen(true);
@@ -335,7 +449,12 @@ export function ChatView(): ReactElement {
         <div className="flex shrink-0 items-center gap-2">
           <PlanCreationHeaderActions />
           {planLibrary?.active == null ? null : (
-            <Button type="button" variant="ghost" size="xs" onClick={() => setActiveView("plan")}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={() => calendar?.openThisWeek()}
+            >
               {say("chat.planChange.openPlan")}
             </Button>
           )}
@@ -442,13 +561,33 @@ export function ChatView(): ReactElement {
           <div className="composer-wrap z-2 row-start-3 mx-auto grid max-h-full min-h-0 w-full max-w-[720px] grid-rows-[auto_auto_auto] bg-bg pb-3.5">
             <div className="composer-feedback empty:hidden">
               <div className="chat-notice-host empty:hidden">
-                <p
-                  className="new-conversation-status m-0 text-sm text-ink-2 not-empty:px-3.5 not-empty:pb-inset"
-                  role="status"
-                  aria-live="polite"
+                <div
+                  className={cn(
+                    "flex items-center justify-between gap-inset",
+                    newConversationStatus === "" ? undefined : "px-3.5 pb-inset",
+                  )}
                 >
-                  {announcementMessage === null ? (announcement ?? "") : say(announcementMessage)}
-                </p>
+                  <p
+                    className="new-conversation-status m-0 text-sm text-ink-2"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    {newConversationStatus}
+                  </p>
+                  {newConversationCheck === "hidden" ? null : (
+                    <Button
+                      type="button"
+                      className="shrink-0 text-ink-2 hover:text-ink"
+                      variant="ghost"
+                      size="xs"
+                      disabled={newConversationCheck === "busy"}
+                      focusableWhenDisabled
+                      onClick={() => actions?.checkNewConversation()}
+                    >
+                      {say("chat.notice.checkNewConversation")}
+                    </Button>
+                  )}
+                </div>
                 {composerStatus === null ? null : (
                   <p
                     className="composer-send-hold m-0 text-sm text-ink-2 not-empty:px-3.5 not-empty:pb-inset"
@@ -459,15 +598,44 @@ export function ChatView(): ReactElement {
                   </p>
                 )}
               </div>
+              {planChangeBarVisible ? (
+                <div
+                  className="flex items-center justify-between gap-inset px-3.5 pb-inset"
+                  data-plan-change-composer-bar=""
+                >
+                  <p className="m-0 text-xs leading-4 text-ink-2" role="status" aria-live="polite">
+                    {hasSetAsideDraft
+                      ? say("chat.planChange.draftSetAside")
+                      : say("chat.planChange.title")}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    disabled={planChangeBusy}
+                    onClick={cancelPlanChange}
+                  >
+                    {say("common.cancel")}
+                  </Button>
+                </div>
+              ) : null}
             </div>
             <div className="composer-shell grid max-h-full min-h-0 grid-rows-[minmax(0,1fr)_auto] rounded-card border border-line-2 bg-surface shadow-elev-2 transition-[border-color,box-shadow] duration-120 motion-reduce:transition-none focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20">
               <div className="composer-adjacent min-h-0 overflow-y-auto border-b border-line [scrollbar-width:none] overscroll-contain empty:hidden">
                 <AttachmentPanel />
                 <QueuedMessages />
               </div>
-              {decisionCustomOpen || planCreationEditorOpen || planChangeEditorOpen ? null : (
-                <Composer handle={composer} draftMemory={composerDraft} />
-              )}
+              <Composer
+                handle={composer}
+                draftMemory={composerDraft}
+                draftSetAside={hasSetAsideDraft}
+                draftSetAsideRef={draftSetAsideRef}
+                planChangeDraftRevision={
+                  planChangeDraft.kind === "clean" ? planChangeDraft.revision : null
+                }
+                onPlanChangeDraftSubmitted={onPlanChangeDraftSubmitted}
+                lockedPlaceholder={composerLockedPlaceholder}
+              />
             </div>
             <p className="mt-inset mb-0 text-center text-xs text-ink-3 max-md:hidden">
               {changeSurfaceVisible ? say("chat.view.confirmation") : say("chat.view.disclaimer")}
@@ -478,6 +646,7 @@ export function ChatView(): ReactElement {
       </div>
       <NewConversationDialog
         onComposerReset={() => {
+          setPlanChangeDraft({ kind: "none" });
           composer.current?.reset();
         }}
       />

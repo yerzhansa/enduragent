@@ -71,8 +71,6 @@ function ReadyPreview(props: { readonly attachment: ChatAttachmentComposerItem }
   const { say, format } = usePhrasebook();
   const actions = useEnduragentStore((state) => state.chatActions);
   const { duration, distance, date } = useAttachmentFormatting();
-  const planningRequestsLoaded = useEnduragentStore((state) => state.chat.planningRequestsLoaded);
-  const planningRequestBusyId = useEnduragentStore((state) => state.chat.planningRequestBusyId);
   const attachment = props.attachment;
   if (attachment.status !== "ready") throw new TypeError("attachment is not ready");
   if (attachment.preview.kind === "document") {
@@ -86,26 +84,28 @@ function ReadyPreview(props: { readonly attachment: ChatAttachmentComposerItem }
     );
   }
   if (attachment.preview.kind === "activity") {
-    const session = attachment.preview.sessions[0]!;
+    const session = attachment.preview.sessions[0];
     return (
       <>
-        <EvidenceList
-          className="border-t border-line"
-          label={say("chat.attachment.activity")}
-          rows={[
-            { id: "date", label: say("chat.attachment.date"), value: date(session.startUtc) },
-            {
-              id: "duration",
-              label: say("chat.attachment.duration"),
-              value: duration(session.durationSeconds),
-            },
-            {
-              id: "distance",
-              label: say("chat.attachment.distance"),
-              value: distance(session.distanceMeters),
-            },
-          ]}
-        />
+        {session === undefined ? null : (
+          <EvidenceList
+            className="border-t border-line"
+            label={say("chat.attachment.activity")}
+            rows={[
+              { id: "date", label: say("chat.attachment.date"), value: date(session.startUtc) },
+              {
+                id: "duration",
+                label: say("chat.attachment.duration"),
+                value: duration(session.durationSeconds),
+              },
+              {
+                id: "distance",
+                label: say("chat.attachment.distance"),
+                value: distance(session.distanceMeters),
+              },
+            ]}
+          />
+        )}
         <NoticeRow tone="neutral" title={say("chat.attachment.importTitle")}>
           {say("chat.attachment.importDetail")}
         </NoticeRow>
@@ -153,24 +153,7 @@ function ReadyPreview(props: { readonly attachment: ChatAttachmentComposerItem }
           })}
         </fieldset>
         {selected === undefined ? null : (
-          <NoticeRow
-            title={say("chat.attachment.selected", { title: selected.title })}
-            action={
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={
-                  actions === null || !planningRequestsLoaded || planningRequestBusyId !== null
-                }
-                onClick={() => actions?.reviewAttachmentInPlan(attachment.attachmentId)}
-              >
-                {planningRequestBusyId === null
-                  ? say("chat.attachment.review")
-                  : say("chat.attachment.opening")}
-              </Button>
-            }
-          >
+          <NoticeRow title={say("chat.attachment.selected", { title: selected.title })}>
             {say("chat.attachment.workoutDetail")}
           </NoticeRow>
         )}
@@ -342,12 +325,11 @@ export function AttachmentPanel(): ReactElement | null {
   const actions = useEnduragentStore((state) => state.chatActions);
   const attachmentError =
     surface.attachmentError === null ? null : chatFeedbackMessage(surface.attachmentError);
-  const draftError =
-    surface.draftError === null ? null : chatFeedbackMessage(surface.draftError);
-  const planningRequestError =
-    surface.planningRequestError === null
+  const draftError = surface.draftError === null ? null : chatFeedbackMessage(surface.draftError);
+  const planCreationLoadError =
+    surface.planCreationLoadError === null
       ? null
-      : chatFeedbackMessage(surface.planningRequestError);
+      : chatFeedbackMessage(surface.planCreationLoadError);
   const attachments = surface.attachments?.draft?.attachments ?? [];
   if (
     attachments.length === 0 &&
@@ -355,7 +337,7 @@ export function AttachmentPanel(): ReactElement | null {
     !surface.attachmentBusy &&
     surface.draftError === null &&
     surface.attachmentError === null &&
-    surface.planningRequestError === null
+    surface.planCreationLoadError === null
   ) {
     return null;
   }
@@ -386,22 +368,22 @@ export function AttachmentPanel(): ReactElement | null {
           {draftError === null ? surface.draftError : say(draftError)}
         </div>
       )}
-      {surface.planningRequestError === null ? null : (
+      {surface.planCreationLoadError === null ? null : (
         <div
           className="flex items-center justify-between gap-3 rounded-card border border-danger/40 bg-surface p-4 text-sm text-danger"
           role="alert"
         >
           <span>
-            {planningRequestError === null
-              ? surface.planningRequestError
-              : say(planningRequestError)}
+            {planCreationLoadError === null
+              ? surface.planCreationLoadError
+              : say(planCreationLoadError)}
           </span>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            disabled={surface.planningRequestBusyId !== null}
-            onClick={() => actions?.retryPlanningRequestLoad()}
+            disabled={surface.planCreationLoading}
+            onClick={() => actions?.retryPlanCreationLoad()}
           >
             {say("chat.attachment.retry")}
           </Button>

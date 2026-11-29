@@ -26,16 +26,39 @@ import {
   runtimeConfigurationForCredential,
 } from "../src/main/onboarding-ipc.js";
 import { createDesktopRendererUrl } from "../src/main/renderer-navigation.js";
+import type { ChatGptStatus } from "../src/main/chatgpt-auth.js";
 import {
   runtimeConfigurationForExistingSelection,
   type OnboardingLlmSelection,
   type OnboardingLlmSelectionResult,
 } from "../src/main/llm-selection.js";
 import type {
+  CredentialDeleteOptions,
   CredentialVault,
   CredentialWriteBehavior,
   CredentialWriteInput,
+  StoredCredentialRead,
 } from "../src/main/credential-vault.js";
+import {
+  OPENROUTER_KEYS_PAGE_URL,
+  revokeIntervalsAccess,
+  type IntervalsRevokeResult,
+  type OpenRouterSignInOptions,
+} from "@enduragent/core";
+import {
+  DESKTOP_OPENROUTER_CODE_SIGN_IN_CHANNEL,
+  DESKTOP_OPENROUTER_CREDIT_STATUS_CHANNEL,
+  DESKTOP_OPENROUTER_OPEN_PAGE_CHANNEL,
+  DESKTOP_OPENROUTER_SIGN_IN_CANCEL_CHANNEL,
+  DESKTOP_OPENROUTER_SIGN_IN_CHANNEL,
+  DESKTOP_OPENROUTER_SIGN_IN_PROGRESS_CHANNEL,
+  DESKTOP_OPENROUTER_SIGN_IN_REOPEN_CHANNEL,
+  DESKTOP_OPENROUTER_USE_COPIED_CODE_CHANNEL,
+} from "../src/main/constants.js";
+
+const OPENROUTER_KEY = `sk-or-v1-${"5".repeat(64)}`;
+const OPENROUTER_CODE = "synthetic-code-0001";
+const OPENROUTER_HEADLESS_URL = "https://openrouter.ai/auth?code_challenge=fixture";
 
 const RENDERER_URL = createDesktopRendererUrl("A".repeat(43));
 const CATALOG_REVISION = BUNDLED_MODEL_CATALOG.revision;
@@ -94,6 +117,10 @@ function harness(
     handle: vi.fn((channel: string, handler: Handler) => handlers.set(channel, handler)),
     removeHandler: vi.fn((channel: string) => handlers.delete(channel)),
   };
+  const trace: string[] = [];
+  const deletion: { stored: StoredCredentialRead } = {
+    stored: { state: "readable", value: "intervals-oauth:fixture-disconnect-token" },
+  };
   const vault: CredentialVault = {
     writeCredential: vi.fn(async (input, behavior) => ({
       slot: input.slot,
@@ -118,13 +145,18 @@ function harness(
         runtimeState: "active" as const,
       },
     ]),
-    deleteCredential: vi.fn(async (slot) => ({
-      slot,
-      status: "deleted" as const,
-      cleanupPending: false,
-    })),
+    deleteCredential: vi.fn(async (slot, options?: CredentialDeleteOptions) => {
+      await options?.beforeRemove?.(deletion.stored);
+      trace.push(`remove:${slot}`);
+      return {
+        slot,
+        status: "deleted" as const,
+        cleanupPending: false,
+      };
+    }),
     reapplyConfigured: vi.fn(async () => {}),
     retryFailed: vi.fn(async () => {}),
+    forgetStorageStateAfterReset: vi.fn(async () => {}),
   };
   const dialog = {
     showOpenDialog: vi.fn(async () => ({
@@ -134,7 +166,10 @@ function harness(
   };
   const chatGptAuth = {
     hasStoredProfile: vi.fn(async () => true),
-    status: vi.fn(async () => ({ state: "configured" as const, runtimeReady: true })),
+    status: vi.fn(async (): Promise<ChatGptStatus> => ({
+      state: "configured",
+      runtimeReady: true,
+    })),
     login: vi.fn(
       async (
         operationId: string,
@@ -194,6 +229,28 @@ function harness(
     status: "reset" as const,
     keyCleanupPending: false,
   }));
+  const revokeIntervals = vi.fn(async (_credential: string): Promise<IntervalsRevokeResult> => {
+    trace.push("revoke");
+    return "revoked";
+  });
+  const openRouter = {
+    ports: {
+      openExternal: vi.fn(async (_url: string) => undefined),
+      signIn: vi.fn(async (hooks: OpenRouterSignInOptions) => {
+        hooks.onAuthorizeUrl?.("https://openrouter.ai/auth?state=fixture");
+        hooks.onPhase?.("waiting-for-browser");
+        hooks.onPhase?.("completing-sign-in");
+        return OPENROUTER_KEY;
+      }),
+      startCodeSignIn: vi.fn(() => ({
+        authorizeUrl: OPENROUTER_HEADLESS_URL,
+        exchange: vi.fn(async (_text: string, _signal?: AbortSignal) => OPENROUTER_KEY),
+      })),
+      readCreditStatus: vi.fn(async (_key: string, _signal?: AbortSignal) => "never-paid" as const),
+    },
+    clipboard: { readText: vi.fn(async () => OPENROUTER_CODE), clear: vi.fn() },
+    readStoredKey: vi.fn(async (): Promise<string | undefined> => OPENROUTER_KEY),
+  };
   const progressSend = vi.fn();
   const trustedEvent = {
     sender: {
@@ -218,6 +275,8 @@ function harness(
     credentialRecoveryStatus,
     retryCredentialRecovery,
     resetAllCredentials,
+    revokeIntervalsAccess: (credential) => revokeIntervals(credential),
+    openRouter,
   });
   const invoke = (channel: string, event: IpcMainInvokeEvent, ...args: unknown[]) =>
     handlers.get(channel)!(event, ...args);
@@ -236,7 +295,11 @@ function harness(
     credentialRecoveryStatus,
     retryCredentialRecovery,
     resetAllCredentials,
+    revokeIntervals,
+    deletion,
+    trace,
     trustedEvent,
+    openRouter,
     dispose,
     invoke,
   };
@@ -422,6 +485,13 @@ describe("desktop onboarding IPC", () => {
         DESKTOP_CLAUDE_CLI_STATUS_CHANNEL,
         DESKTOP_CLAUDE_CLI_RECHECK_CHANNEL,
         DESKTOP_CHOOSE_IMPORT_FILES_CHANNEL,
+        DESKTOP_OPENROUTER_SIGN_IN_CHANNEL,
+        DESKTOP_OPENROUTER_SIGN_IN_CANCEL_CHANNEL,
+        DESKTOP_OPENROUTER_SIGN_IN_REOPEN_CHANNEL,
+        DESKTOP_OPENROUTER_CODE_SIGN_IN_CHANNEL,
+        DESKTOP_OPENROUTER_USE_COPIED_CODE_CHANNEL,
+        DESKTOP_OPENROUTER_CREDIT_STATUS_CHANNEL,
+        DESKTOP_OPENROUTER_OPEN_PAGE_CHANNEL,
       ].sort(),
     );
     await expect(
@@ -491,6 +561,51 @@ describe("desktop onboarding IPC", () => {
       { slot: "intervals-icu", state: "configured", runtimeState: "active" },
     ]);
 
+    const result = await subject.invoke(DESKTOP_CREDENTIAL_DELETE_CHANNEL, subject.trustedEvent, {
+      credential: "intervals-icu",
+    });
+
+    expect(result).toEqual({
+      credential: "intervals-icu",
+      status: "deleted",
+      cleanupPending: false,
+      revoke: "revoked",
+    });
+    expect(Object.keys(result as object)).toEqual([
+      "credential",
+      "status",
+      "cleanupPending",
+      "revoke",
+    ]);
+    expect(JSON.stringify(result)).not.toContain("fixture-disconnect-token");
+    expect(subject.revokeIntervals).toHaveBeenCalledExactlyOnceWith(
+      "intervals-oauth:fixture-disconnect-token",
+    );
+    expect(subject.trace).toEqual(["revoke", "remove:intervals-icu"]);
+    expect(subject.vault.deleteCredential).toHaveBeenCalledWith("intervals-icu", {
+      beforeRemove: expect.any(Function),
+    });
+    expect(subject.getRuntimeConfig).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "already-invalid",
+      async (): Promise<IntervalsRevokeResult> => "already-invalid",
+      "already-invalid",
+    ],
+    ["failed", async (): Promise<IntervalsRevokeResult> => "failed", "failed"],
+    [
+      "a thrown revoke",
+      async (): Promise<IntervalsRevokeResult> => {
+        throw new TypeError("offline");
+      },
+      "failed",
+    ],
+  ] as const)("still deletes locally after %s", async (_label, revoke, expected) => {
+    const subject = harness();
+    subject.revokeIntervals.mockImplementationOnce(revoke);
+
     await expect(
       subject.invoke(DESKTOP_CREDENTIAL_DELETE_CHANNEL, subject.trustedEvent, {
         credential: "intervals-icu",
@@ -499,9 +614,93 @@ describe("desktop onboarding IPC", () => {
       credential: "intervals-icu",
       status: "deleted",
       cleanupPending: false,
+      revoke: expected,
     });
-    expect(subject.vault.deleteCredential).toHaveBeenCalledWith("intervals-icu");
-    expect(subject.getRuntimeConfig).not.toHaveBeenCalled();
+    expect(subject.trace).toEqual(["remove:intervals-icu"]);
+  });
+
+  it("reports a legacy API key as not signed in without calling intervals.icu", async () => {
+    const subject = harness();
+    const network = vi.fn(async () => new Response(null, { status: 204 }));
+    subject.deletion.stored = { state: "readable", value: "fixture-api-key" };
+    subject.revokeIntervals.mockImplementationOnce((credential) =>
+      revokeIntervalsAccess({ credential, fetch: network }),
+    );
+
+    await expect(
+      subject.invoke(DESKTOP_CREDENTIAL_DELETE_CHANNEL, subject.trustedEvent, {
+        credential: "intervals-icu",
+      }),
+    ).resolves.toEqual({
+      credential: "intervals-icu",
+      status: "deleted",
+      cleanupPending: false,
+      revoke: "not-signed-in",
+    });
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  it("reports an unreadable Intervals.icu slot as a failed revoke and still deletes", async () => {
+    const subject = harness();
+    subject.deletion.stored = { state: "unreadable" };
+
+    await expect(
+      subject.invoke(DESKTOP_CREDENTIAL_DELETE_CHANNEL, subject.trustedEvent, {
+        credential: "intervals-icu",
+      }),
+    ).resolves.toEqual({
+      credential: "intervals-icu",
+      status: "deleted",
+      cleanupPending: false,
+      revoke: "failed",
+    });
+    expect(subject.revokeIntervals).not.toHaveBeenCalled();
+    expect(subject.trace).toEqual(["remove:intervals-icu"]);
+  });
+
+  it("keeps Intervals.icu refusals unchanged and never revokes for them", async () => {
+    const subject = harness();
+    vi.mocked(subject.vault.credentialStatuses).mockResolvedValueOnce([
+      { slot: "intervals-icu", state: "missing", runtimeState: null },
+    ]);
+    await expect(
+      subject.invoke(DESKTOP_CREDENTIAL_DELETE_CHANNEL, subject.trustedEvent, {
+        credential: "intervals-icu",
+      }),
+    ).resolves.toEqual({
+      credential: "intervals-icu",
+      status: "refused",
+      reason: "managed-by-environment",
+    });
+    expect(subject.vault.deleteCredential).not.toHaveBeenCalled();
+
+    vi.mocked(subject.vault.deleteCredential).mockResolvedValueOnce({
+      slot: "intervals-icu",
+      status: "refused",
+      reason: "managed-by-environment",
+    });
+    const refused = await subject.invoke(DESKTOP_CREDENTIAL_DELETE_CHANNEL, subject.trustedEvent, {
+      credential: "intervals-icu",
+    });
+    expect(refused).toEqual({
+      credential: "intervals-icu",
+      status: "refused",
+      reason: "managed-by-environment",
+    });
+    expect(Object.keys(refused as object)).toEqual(["credential", "status", "reason"]);
+    expect(subject.revokeIntervals).not.toHaveBeenCalled();
+  });
+
+  it("never revokes when deleting another credential", async () => {
+    const subject = harness();
+
+    const result = await subject.invoke(DESKTOP_CREDENTIAL_DELETE_CHANNEL, subject.trustedEvent, {
+      credential: "anthropic",
+    });
+
+    expect(Object.keys(result as object)).toEqual(["credential", "status", "cleanupPending"]);
+    expect(subject.vault.deleteCredential).toHaveBeenCalledExactlyOnceWith("anthropic");
+    expect(subject.revokeIntervals).not.toHaveBeenCalled();
   });
 
   it("projects Keychain deletion refusal without exposing private storage details", async () => {
@@ -621,8 +820,9 @@ describe("desktop onboarding IPC", () => {
     expect(result.active).toEqual({
       provider: "anthropic",
       model: "athlete-selected-model",
+      kind: "custom",
     });
-    expect(Object.keys(result.active).sort()).toEqual(["model", "provider"]);
+    expect(Object.keys(result.active).sort()).toEqual(["kind", "model", "provider"]);
     expect(JSON.stringify(result)).not.toMatch(/credential|api[_-]?key|path|error/i);
     await expect(
       subject.invoke(DESKTOP_LLM_CONFIGURATION_CHANNEL, {} as IpcMainInvokeEvent),
@@ -670,9 +870,31 @@ describe("desktop onboarding IPC", () => {
     expect(result.active).toEqual({
       provider: "claude-cli",
       model: "athlete-selected-model",
+      kind: "custom",
     });
-    expect(Object.keys(result.active).sort()).toEqual(["model", "provider"]);
+    expect(Object.keys(result.active).sort()).toEqual(["kind", "model", "provider"]);
     expect(JSON.stringify(result)).not.toMatch(/credential|api[_-]?key|path|error/i);
+  });
+
+  it("says a saved model the list dropped is retired and names its listed replacement", async () => {
+    const subject = harness();
+    const snapshot = runtimeConfigSnapshot();
+    subject.getRuntimeConfig.mockResolvedValueOnce({
+      ...snapshot,
+      llm: { ...snapshot.llm, model: "claude-opus-5" },
+    });
+
+    const result = (await subject.invoke(
+      DESKTOP_LLM_CONFIGURATION_CHANNEL,
+      subject.trustedEvent,
+    )) as { readonly active: Record<string, unknown> };
+
+    expect(result.active).toEqual({
+      provider: "anthropic",
+      model: "claude-opus-5",
+      kind: "retired",
+      replacedBy: "claude-opus-5-5",
+    });
   });
 
   it("keeps the catalogue available with a null active selection when snapshotting fails", async () => {
@@ -1278,6 +1500,19 @@ describe("desktop onboarding IPC", () => {
     expect(subject.vault.applyLlmSelection).not.toHaveBeenCalled();
   });
 
+  it("returns an expired ChatGPT sign-in status with its reason", async () => {
+    const subject = harness();
+    subject.chatGptAuth.status.mockResolvedValueOnce({
+      state: "configured",
+      runtimeReady: false,
+      reason: "sign-in-expired",
+    });
+
+    await expect(
+      subject.invoke(DESKTOP_CHATGPT_STATUS_CHANNEL, subject.trustedEvent),
+    ).resolves.toEqual({ state: "configured", runtimeReady: false, reason: "sign-in-expired" });
+  });
+
   it("gates correlated ChatGPT login, progress, and cancellation invokes", async () => {
     const subject = harness();
     await subject.invoke(DESKTOP_LLM_CONFIGURATION_CHANNEL, subject.trustedEvent);
@@ -1510,10 +1745,240 @@ describe("desktop onboarding IPC", () => {
     ).resolves.toEqual([]);
   });
 
-  it("disposes only its fifteen handlers", () => {
+  it("disposes only its twenty-two handlers", () => {
     const subject = harness();
     subject.dispose();
     expect(subject.handlers.size).toBe(0);
-    expect(subject.ipcMain.removeHandler).toHaveBeenCalledTimes(15);
+    expect(subject.ipcMain.removeHandler).toHaveBeenCalledTimes(22);
+  });
+});
+
+describe("desktop OpenRouter sign-in IPC", () => {
+  const selection = (endpoint: unknown = { mode: "default" }) => ({
+    catalogRevision: CATALOG_REVISION,
+    provider: "openrouter",
+    model: "athlete-model",
+    endpoint,
+  });
+
+  it("stores a signed-in key through the paste write path with the default endpoint", async () => {
+    const subject = harness();
+    await subject.invoke(DESKTOP_LLM_CONFIGURATION_CHANNEL, subject.trustedEvent);
+    const result = await subject.invoke(DESKTOP_OPENROUTER_SIGN_IN_CHANNEL, subject.trustedEvent, {
+      operationId: "or-1",
+      selection: selection(),
+    });
+    expect(result).toEqual({ status: "connected", operationId: "or-1", credit: "never-paid" });
+    expect(subject.vault.writeCredential).toHaveBeenCalledOnce();
+    expect(subject.vault.writeCredential).toHaveBeenCalledWith({
+      slot: "openrouter",
+      value: OPENROUTER_KEY,
+      selection: selection(),
+      catalogSnapshot: LOCAL_CATALOG.snapshot,
+    });
+    expect(subject.progressSend.mock.calls).toEqual([
+      [
+        DESKTOP_OPENROUTER_SIGN_IN_PROGRESS_CHANNEL,
+        { operationId: "or-1", phase: "waiting-for-browser" },
+      ],
+      [
+        DESKTOP_OPENROUTER_SIGN_IN_PROGRESS_CHANNEL,
+        { operationId: "or-1", phase: "completing-sign-in" },
+      ],
+    ]);
+    expect(JSON.stringify([result, subject.progressSend.mock.calls])).not.toContain(OPENROUTER_KEY);
+  });
+
+  it("writes a pasted OpenRouter key and a signed-in one with the same vault call", async () => {
+    const subject = harness();
+    await subject.invoke(DESKTOP_LLM_CONFIGURATION_CHANNEL, subject.trustedEvent);
+    await subject.invoke(DESKTOP_CREDENTIAL_WRITE_CHANNEL, subject.trustedEvent, {
+      slot: "openrouter",
+      value: "sk-or-v1-pasted",
+      selection: selection({ mode: "default" }),
+    });
+    await subject.invoke(DESKTOP_OPENROUTER_SIGN_IN_CHANNEL, subject.trustedEvent, {
+      operationId: "or-1",
+      selection: selection(),
+    });
+    const calls = vi.mocked(subject.vault.writeCredential).mock.calls;
+    expect(calls).toHaveLength(2);
+    expect(calls.map((call) => call.length)).toEqual([1, 1]);
+    expect({ ...calls[0]?.[0], value: "" }).toEqual({ ...calls[1]?.[0], value: "" });
+  });
+
+  it.each([
+    [DESKTOP_OPENROUTER_SIGN_IN_CHANNEL, { mode: "automatic" }],
+    [DESKTOP_OPENROUTER_SIGN_IN_CHANNEL, { mode: "custom", value: "https://elsewhere.example/v1" }],
+    [DESKTOP_OPENROUTER_CODE_SIGN_IN_CHANNEL, { mode: "automatic" }],
+    [
+      DESKTOP_OPENROUTER_CODE_SIGN_IN_CHANNEL,
+      { mode: "custom", value: "https://elsewhere.example/v1" },
+    ],
+  ])("rejects %s with the endpoint %o instead of rewriting it", async (channel, endpoint) => {
+    const subject = harness();
+    await subject.invoke(DESKTOP_LLM_CONFIGURATION_CHANNEL, subject.trustedEvent);
+    await expect(
+      Promise.resolve().then(() =>
+        subject.invoke(channel, subject.trustedEvent, {
+          operationId: "or-1",
+          selection: selection(endpoint),
+        }),
+      ),
+    ).rejects.toBeInstanceOf(TypeError);
+    expect(subject.openRouter.ports.signIn).not.toHaveBeenCalled();
+    expect(subject.openRouter.ports.startCodeSignIn).not.toHaveBeenCalled();
+    expect(subject.vault.writeCredential).not.toHaveBeenCalled();
+  });
+
+  it("refuses a selection whose catalog was not pinned before opening the browser", async () => {
+    const subject = harness();
+    await expect(
+      subject.invoke(DESKTOP_OPENROUTER_SIGN_IN_CHANNEL, subject.trustedEvent, {
+        operationId: "or-1",
+        selection: selection(),
+      }),
+    ).resolves.toEqual({ status: "refused", operationId: "or-1", reason: "invalid-input" });
+    expect(subject.openRouter.ports.signIn).not.toHaveBeenCalled();
+    expect(subject.vault.writeCredential).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ slot: "openrouter", status: "configured", runtimeReady: false }, "saved-not-active"],
+    [{ slot: "openrouter", status: "refused", reason: "encryption-unavailable" }, "not-saved"],
+    [{ slot: "openrouter", status: "refused", reason: "unsafe-backend" }, "not-saved"],
+    [{ slot: "openrouter", status: "refused", reason: "storage-failed" }, "not-saved"],
+    [{ slot: "openrouter", status: "uncertain", reason: "storage-uncertain" }, "not-saved"],
+  ] as const)("maps the vault result %o to %s", async (written, reason) => {
+    const subject = harness();
+    await subject.invoke(DESKTOP_LLM_CONFIGURATION_CHANNEL, subject.trustedEvent);
+    vi.mocked(subject.vault.writeCredential).mockResolvedValueOnce(written);
+    await expect(
+      subject.invoke(DESKTOP_OPENROUTER_SIGN_IN_CHANNEL, subject.trustedEvent, {
+        operationId: "or-1",
+        selection: selection(),
+      }),
+    ).resolves.toEqual({ status: "refused", operationId: "or-1", reason });
+    expect(subject.openRouter.ports.readCreditStatus).not.toHaveBeenCalled();
+  });
+
+  it("signs in with a copied code that main reads and clears", async () => {
+    const subject = harness();
+    await subject.invoke(DESKTOP_LLM_CONFIGURATION_CHANNEL, subject.trustedEvent);
+    expect(
+      subject.invoke(DESKTOP_OPENROUTER_CODE_SIGN_IN_CHANNEL, subject.trustedEvent, {
+        operationId: "or-code",
+        selection: selection(),
+      }),
+    ).toEqual({ status: "awaiting-code", operationId: "or-code" });
+    expect(subject.openRouter.ports.openExternal).toHaveBeenCalledWith(OPENROUTER_HEADLESS_URL);
+    await expect(
+      subject.invoke(DESKTOP_OPENROUTER_SIGN_IN_REOPEN_CHANNEL, subject.trustedEvent, {
+        operationId: "or-code",
+      }),
+    ).resolves.toBe(true);
+    const result = await subject.invoke(
+      DESKTOP_OPENROUTER_USE_COPIED_CODE_CHANNEL,
+      subject.trustedEvent,
+      { operationId: "or-code" },
+    );
+    expect(result).toEqual({ status: "connected", operationId: "or-code", credit: "never-paid" });
+    expect(subject.openRouter.clipboard.clear).toHaveBeenCalledOnce();
+    expect(subject.vault.writeCredential).toHaveBeenCalledWith(
+      expect.objectContaining({ slot: "openrouter", value: OPENROUTER_KEY }),
+    );
+    const sent = JSON.stringify([result, subject.progressSend.mock.calls]);
+    expect(sent).not.toContain(OPENROUTER_KEY);
+    expect(sent).not.toContain(OPENROUTER_CODE);
+  });
+
+  it("returns only the credit status of the stored key and opens fixed pages", async () => {
+    const subject = harness();
+    await expect(
+      subject.invoke(DESKTOP_OPENROUTER_CREDIT_STATUS_CHANNEL, subject.trustedEvent),
+    ).resolves.toBe("never-paid");
+    expect(subject.openRouter.ports.readCreditStatus).toHaveBeenCalledWith(
+      OPENROUTER_KEY,
+      expect.any(AbortSignal),
+    );
+    await expect(
+      subject.invoke(DESKTOP_OPENROUTER_OPEN_PAGE_CHANNEL, subject.trustedEvent, { page: "keys" }),
+    ).resolves.toBe(true);
+    expect(subject.openRouter.ports.openExternal).toHaveBeenLastCalledWith(
+      OPENROUTER_KEYS_PAGE_URL,
+    );
+  });
+
+  it("rejects untrusted senders and widened payloads before dispatch", async () => {
+    const subject = harness();
+    await subject.invoke(DESKTOP_LLM_CONFIGURATION_CHANNEL, subject.trustedEvent);
+    const untrusted = {} as IpcMainInvokeEvent;
+    const rejected: [string, IpcMainInvokeEvent, ...unknown[]][] = [
+      [
+        DESKTOP_OPENROUTER_SIGN_IN_CHANNEL,
+        untrusted,
+        { operationId: "or-1", selection: selection() },
+      ],
+      [DESKTOP_OPENROUTER_SIGN_IN_CHANNEL, subject.trustedEvent, { operationId: "or-1" }],
+      [
+        DESKTOP_OPENROUTER_SIGN_IN_CHANNEL,
+        subject.trustedEvent,
+        { operationId: "or-1", selection: selection(), authorizeUrl: "https://evil.example" },
+      ],
+      [
+        DESKTOP_OPENROUTER_SIGN_IN_CHANNEL,
+        subject.trustedEvent,
+        { operationId: "or-1", selection: { ...selection(), provider: "anthropic" } },
+      ],
+      [
+        DESKTOP_OPENROUTER_SIGN_IN_CHANNEL,
+        subject.trustedEvent,
+        { operationId: "../x", selection: selection() },
+      ],
+      [DESKTOP_OPENROUTER_SIGN_IN_CANCEL_CHANNEL, subject.trustedEvent, "or-1"],
+      [
+        DESKTOP_OPENROUTER_USE_COPIED_CODE_CHANNEL,
+        subject.trustedEvent,
+        { operationId: "or-1", code: "x" },
+      ],
+      [DESKTOP_OPENROUTER_CREDIT_STATUS_CHANNEL, subject.trustedEvent, {}],
+      [DESKTOP_OPENROUTER_CREDIT_STATUS_CHANNEL, untrusted],
+      [
+        DESKTOP_OPENROUTER_OPEN_PAGE_CHANNEL,
+        subject.trustedEvent,
+        { page: "https://evil.example" },
+      ],
+      [DESKTOP_OPENROUTER_OPEN_PAGE_CHANNEL, subject.trustedEvent, { page: "keys", url: "x" }],
+    ];
+    for (const [channel, event, ...args] of rejected) {
+      await expect(
+        Promise.resolve().then(() => subject.invoke(channel, event, ...args)),
+      ).rejects.toBeInstanceOf(TypeError);
+    }
+    expect(subject.openRouter.ports.signIn).not.toHaveBeenCalled();
+    expect(subject.openRouter.ports.openExternal).not.toHaveBeenCalled();
+    expect(subject.openRouter.clipboard.readText).not.toHaveBeenCalled();
+  });
+
+  it("aborts a waiting sign-in when the window's handlers are disposed", async () => {
+    const subject = harness();
+    await subject.invoke(DESKTOP_LLM_CONFIGURATION_CHANNEL, subject.trustedEvent);
+    subject.openRouter.ports.signIn.mockImplementationOnce(
+      (hooks: OpenRouterSignInOptions) =>
+        new Promise<string>((_resolve, reject) => {
+          hooks.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+        }),
+    );
+    const pending = subject.invoke(DESKTOP_OPENROUTER_SIGN_IN_CHANNEL, subject.trustedEvent, {
+      operationId: "or-1",
+      selection: selection(),
+    });
+    subject.dispose();
+    await expect(pending).resolves.toEqual({
+      status: "refused",
+      operationId: "or-1",
+      reason: "cancelled",
+    });
+    expect(subject.vault.writeCredential).not.toHaveBeenCalled();
   });
 });

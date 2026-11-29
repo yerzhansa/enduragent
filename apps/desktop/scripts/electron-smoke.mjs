@@ -125,8 +125,8 @@ async function runtime() {
     );
     const summary = summaryLine(result.stdout, "DESKTOP_RUNTIME_SMOKE");
     if (
-      summary.electron !== "44.4.3" ||
-      summary.node !== "24.21.0" ||
+      summary.electron !== "44.9.1" ||
+      summary.node !== "24.22.0" ||
       summary.result !== "tempo threshold" ||
       existsSync(summary.directory)
     ) {
@@ -293,6 +293,8 @@ async function security() {
             "applyLlmSelection",
             "beginTelegramPairing",
             "cancelChatgptLogin",
+            "cancelIntervalsSignIn",
+            "cancelOpenRouterSignIn",
             "cancelTelegramPairing",
             "chatgptLogin",
             "chatgptStatus",
@@ -323,24 +325,35 @@ async function security() {
             "onChatgptLoginProgress",
             "onDroppedChatAttachments",
             "onDroppedImportFiles",
+            "onIntervalsSignInProgress",
+            "onOpenRouterSignInProgress",
             "onOpenSettings",
             "onPlanProgress",
             "onUpdateState",
+            "openOpenRouterPage",
+            "openRouterCreditStatus",
+            "openRouterSignIn",
             "pasteChatAttachment",
-            "pasteIntervalsApiKeyFromClipboard",
             "pasteTelegramTokenFromClipboard",
             "platform",
+            "readStartAtLogin",
             "reconcileTelegram",
             "removeTelegram",
             "removeTelegramAllowedSender",
             "removeTelegramWebhook",
+            "reopenIntervalsSignIn",
+            "reopenOpenRouterSignIn",
             "resetAllCredentials",
             "restartToUpdate",
             "retryCredentialRecovery",
             "retryFailedCredentials",
             "setAppearance",
+            "setStartAtLogin",
+            "signInWithIntervals",
+            "startOpenRouterCodeSignIn",
             "submitAthleteFeedback",
             "telegramStatus",
+            "useCopiedOpenRouterCode",
             "writeCredential",
           ]),
         credentialMetadata: ready.credentialStatusesMetadataOnly === true,

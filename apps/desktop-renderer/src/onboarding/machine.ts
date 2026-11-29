@@ -1,9 +1,4 @@
-import {
-  KEYLESS_LLM_PROVIDERS,
-  SaveIntakeRpcParamsSchema,
-  isKeylessProvider,
-  type SaveIntakeRpcParams,
-} from "@enduragent/coach-contract";
+import { KEYLESS_LLM_PROVIDERS, isKeylessProvider } from "@enduragent/coach-contract";
 import {
   DESKTOP_CREDENTIAL_SLOTS,
   ONBOARDING_STEP_IDS,
@@ -26,10 +21,13 @@ export interface CredentialSlotStatus {
   readonly runtimeState: CredentialRuntimeState | null;
 }
 
-export interface ChatGptStatus {
-  readonly state: "configured" | "absent";
-  readonly runtimeReady: boolean;
-}
+export type ChatGptStatus =
+  | { readonly state: "configured" | "absent"; readonly runtimeReady: boolean }
+  | {
+      readonly state: "configured";
+      readonly runtimeReady: false;
+      readonly reason: "sign-in-expired";
+    };
 
 export type ChatGptLoginPhase = "idle" | "waiting-for-browser" | "completing-sign-in";
 
@@ -43,7 +41,8 @@ export type ChatGptUiPhase =
   | "activating-coach"
   | "ready"
   | "login-failed"
-  | "activation-failed";
+  | "activation-failed"
+  | "sign-in-expired";
 
 export interface ChatGptLoginProgress {
   readonly operationId: string;
@@ -76,10 +75,6 @@ export type ChatGptCancelLoginResult = {
   readonly operationId: string;
 };
 
-export interface DesktopIntakeDraft {
-  readonly injuryStatus: "none" | "managing" | "returning" | null;
-}
-
 export type OnboardingErrorCode =
   | "credential-required"
   | "credential-save-failed"
@@ -96,17 +91,17 @@ export type OnboardingErrorCode =
   | "endpoint-invalid"
   | "model-runtime-unavailable"
   | "training-account-mismatch"
-  | "intervals-clipboard-unavailable"
-  | "intervals-clipboard-clear-failed"
-  | "intervals-key-rejected"
+  | "intervals-sign-in-denied"
+  | "intervals-sign-in-timed-out"
+  | "intervals-sign-in-unreachable"
+  | "intervals-sign-in-failed"
+  | "intervals-sign-in-rejected"
   | "intervals-validation-unavailable"
   | "intervals-owner-unavailable"
   | "intervals-storage-uncertain"
   | "intervals-runtime-unavailable"
-  | "intervals-runtime-uncertain"
-  | "training-data-required"
-  | "intake-incomplete"
-  | "intake-save-failed";
+  | "intervals-saved-not-active"
+  | "training-data-required";
 
 export interface OnboardingState {
   readonly step: OnboardingStepId;
@@ -114,7 +109,7 @@ export interface OnboardingState {
   readonly credentialRuntimeStatus: Readonly<
     Record<DesktopCredentialSlot, CredentialRuntimeState | null>
   >;
-  readonly chatGptCredentialState: "absent" | "stored";
+  readonly chatGptCredentialState: "absent" | "stored" | "expired";
   readonly chatGptRuntimeState: ChatGptRuntimeState;
   readonly chatGptLoginPhase: ChatGptLoginPhase;
   readonly chatGptOperationId: string | null;
@@ -122,7 +117,6 @@ export interface OnboardingState {
   readonly claudeCliState: ClaudeCliState | null;
   readonly claudeCliIdentity: string | null;
   readonly importedRideFileCount: number;
-  readonly intake: DesktopIntakeDraft;
   readonly busy: boolean;
   readonly fixedError: OnboardingErrorCode | null;
 }
@@ -130,8 +124,12 @@ export interface OnboardingState {
 export interface OnboardingCompletion {
   readonly providerConfigured: true;
   readonly trainingDataConfigured: true;
-  readonly intakeSaved: true;
   readonly requiresProviderSync: boolean;
+}
+
+function chatGptCredentialState(status: ChatGptStatus): OnboardingState["chatGptCredentialState"] {
+  if ("reason" in status) return "expired";
+  return status.state === "configured" ? "stored" : "absent";
 }
 
 function statusRecord<T>(initial: T): Record<DesktopCredentialSlot, T> {
@@ -156,7 +154,7 @@ export function createOnboardingState(
     step: "coach-keys",
     credentialStatus,
     credentialRuntimeStatus,
-    chatGptCredentialState: chatGptStatus.state === "configured" ? "stored" : "absent",
+    chatGptCredentialState: chatGptCredentialState(chatGptStatus),
     chatGptRuntimeState:
       chatGptStatus.state === "configured" && chatGptStatus.runtimeReady ? "ready" : "inactive",
     chatGptLoginPhase: "idle",
@@ -165,7 +163,6 @@ export function createOnboardingState(
     claudeCliState: claudeCliStatus === null ? null : claudeCliStatus.state,
     claudeCliIdentity: claudeCliStatus === null ? null : claudeCliIdentityLine(claudeCliStatus),
     importedRideFileCount: 0,
-    intake: { injuryStatus: null },
     busy: false,
     fixedError: null,
   };
@@ -174,7 +171,7 @@ export function createOnboardingState(
 export function withChatGptStatus(state: OnboardingState, status: ChatGptStatus): OnboardingState {
   return {
     ...state,
-    chatGptCredentialState: status.state === "configured" ? "stored" : "absent",
+    chatGptCredentialState: chatGptCredentialState(status),
     chatGptRuntimeState:
       status.state === "configured" && status.runtimeReady ? "ready" : "inactive",
     chatGptLoginPhase: "idle",
@@ -290,7 +287,12 @@ export function chatGptUiPhase(state: OnboardingState): ChatGptUiPhase {
     if (state.chatGptRuntimeState === "failed") return "activation-failed";
     return "signed-in";
   }
-  return state.chatGptRefusal === null ? "idle" : "login-failed";
+  if (state.chatGptRefusal !== null) return "login-failed";
+  return state.chatGptCredentialState === "expired" ? "sign-in-expired" : "idle";
+}
+
+export function chatGptOperationActive(state: OnboardingState): boolean {
+  return state.chatGptLoginPhase !== "idle" || state.chatGptRuntimeState === "activating";
 }
 
 export function chatGptSignedIn(state: OnboardingState): boolean {
@@ -362,27 +364,6 @@ export function hasTrainingData(state: OnboardingState): boolean {
   );
 }
 
-export function toDesktopIntakeFlags(draft: DesktopIntakeDraft): SaveIntakeRpcParams {
-  if (draft.injuryStatus === null) throw new TypeError();
-  return SaveIntakeRpcParamsSchema.parse({
-    swim_skill_floor: null,
-    continuous_distance_capable: null,
-    open_water_comfort: null,
-    prior_bsi: false,
-    clinician_cleared: null,
-    injury_status: draft.injuryStatus,
-  });
-}
-
-export function intakeComplete(draft: DesktopIntakeDraft): boolean {
-  try {
-    toDesktopIntakeFlags(draft);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export function nextStep(
   state: OnboardingState,
   runtimeModelConfigured = hasConfiguredModel(state),
@@ -395,41 +376,16 @@ export function nextStep(
   if (state.step === "training-data" && !hasTrainingData(state)) {
     return { ...state, fixedError: "training-data-required" };
   }
-  if (state.step === "safety-intake") {
-    try {
-      toDesktopIntakeFlags(state.intake);
-    } catch {
-      return { ...state, fixedError: "intake-incomplete" };
-    }
-  }
-  return { ...state, step: ONBOARDING_STEP_IDS[index + 1]!, fixedError: null };
+  const next = ONBOARDING_STEP_IDS[index + 1];
+  return next === undefined ? state : { ...state, step: next, fixedError: null };
 }
 
 export function previousStep(state: OnboardingState): OnboardingState {
   const index = ONBOARDING_STEP_IDS.indexOf(state.step);
-  if (index <= 0) return state;
-  return { ...state, step: ONBOARDING_STEP_IDS[index - 1]!, fixedError: null };
-}
-
-export function withIntake(
-  state: OnboardingState,
-  update: Partial<DesktopIntakeDraft>,
-): OnboardingState {
-  const intake = { ...state.intake, ...update };
-  return {
-    ...state,
-    intake,
-    fixedError: null,
-  };
-}
-
-export function withPersistedIntake(
-  state: OnboardingState,
-  intake: SaveIntakeRpcParams | null,
-): OnboardingState {
-  if (intake === null) return state;
-  const parsed = SaveIntakeRpcParamsSchema.parse(intake);
-  return withIntake(state, { injuryStatus: parsed.injury_status });
+  const previous = ONBOARDING_STEP_IDS[index - 1];
+  return index <= 0 || previous === undefined
+    ? state
+    : { ...state, step: previous, fixedError: null };
 }
 
 export function withBusy(state: OnboardingState, busy: boolean): OnboardingState {
@@ -460,7 +416,6 @@ export function toOnboardingCompletion(state: OnboardingState): OnboardingComple
   return {
     providerConfigured: true,
     trainingDataConfigured: true,
-    intakeSaved: true,
     requiresProviderSync:
       state.credentialStatus["intervals-icu"] === "configured" &&
       state.credentialRuntimeStatus["intervals-icu"] === "active",

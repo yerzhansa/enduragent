@@ -34,12 +34,7 @@ function stubActions(): ChatActions {
     removeAttachment: vi.fn(),
     retryAttachment: vi.fn(),
     selectAttachmentWorkout: vi.fn(),
-    reviewAttachmentInPlan: vi.fn(),
-    continueMessageInPlan: vi.fn(),
-    openPlanningRequest: vi.fn(),
-    retryPlanningRequest: vi.fn(),
-    retryPlanningRequestLoad: vi.fn(),
-    clearPlanningRequestFocus: vi.fn(),
+    retryPlanCreationLoad: vi.fn(),
     startPlanCreation: vi.fn(),
     buildPlanCreationDraft: vi.fn(),
     answerPlanCreation: vi.fn(),
@@ -58,12 +53,15 @@ function stubActions(): ChatActions {
     runQueuedCommand: vi.fn(),
     retryQueuedTurn: vi.fn(),
     retry: vi.fn(),
+    discardRetry: vi.fn(),
     loadEarlier: vi.fn(),
     retryHydration: vi.fn(),
     openNewConversation: vi.fn(),
     cancelNewConversation: vi.fn(),
     confirmNewConversation: vi.fn(),
+    checkNewConversation: vi.fn(),
     retryFirstSync: vi.fn(),
+    openOpenRouterCredits: vi.fn(),
     answerDecision: vi.fn(),
     skipDecision: vi.fn(),
     retryDecision: vi.fn(),
@@ -222,6 +220,7 @@ afterEach(() => {
     settingsPorts: null,
     plan: EMPTY_PLAN_SURFACE,
     planActions: null,
+    intervalsSignInRejected: false,
   });
 });
 
@@ -280,6 +279,17 @@ describe("sidebar update action", () => {
       { status: "checking" },
       { status: "current" },
       { status: "downloading", version: "1998.7.7" },
+      {
+        status: "downloading",
+        version: "1998.7.7",
+        progress: {
+          percent: 42,
+          transferredBytes: 14_000_000,
+          totalBytes: 33_000_000,
+          bytesPerSecond: 4_200_000,
+        },
+      },
+      { status: "preparing", version: "1998.7.7" },
       { status: "failed", stage: "check" },
       { status: "failed", stage: "download" },
     ] as const;
@@ -287,7 +297,7 @@ describe("sidebar update action", () => {
       update({
         settings: {
           ...EMPTY_SETTINGS_SURFACE,
-          update: { state, actionDisabled: false },
+          update: { state, pendingAction: "none" },
         },
       });
       expect(screen.queryByText("Update available")).not.toBeInTheDocument();
@@ -298,7 +308,7 @@ describe("sidebar update action", () => {
         ...EMPTY_SETTINGS_SURFACE,
         update: {
           state: { status: "downloaded", version: "1998.7.7" },
-          actionDisabled: false,
+          pendingAction: "none",
         },
       },
     });
@@ -316,7 +326,7 @@ describe("sidebar update action", () => {
         ...EMPTY_SETTINGS_SURFACE,
         update: {
           state: { status: "downloaded", version: "1998.7.7" },
-          actionDisabled: false,
+          pendingAction: "none",
         },
       },
       settingsPorts: { update: { activate } } as never,
@@ -334,7 +344,7 @@ describe("sidebar update action", () => {
         ...EMPTY_SETTINGS_SURFACE,
         update: {
           state: { status: "downloaded", version: "1998.7.7" },
-          actionDisabled: true,
+          pendingAction: "restarting",
         },
       },
       settingsPorts: { update: { activate: vi.fn() } } as never,
@@ -353,7 +363,7 @@ describe("sidebar update action", () => {
         ...EMPTY_SETTINGS_SURFACE,
         update: {
           state: { status: "installing", version: "1998.7.8" },
-          actionDisabled: false,
+          pendingAction: "none",
         },
       },
     });
@@ -362,6 +372,28 @@ describe("sidebar update action", () => {
         name: "Restarting to install update version 1998.7.8",
       }),
     ).toBeDisabled();
+  });
+
+  it("does not flash Restarting while a manual check finishes downloading an update", () => {
+    useEnduragentStore.setState({
+      settings: {
+        ...EMPTY_SETTINGS_SURFACE,
+        update: {
+          state: { status: "downloaded", version: "1998.7.7" },
+          pendingAction: "checking",
+        },
+      },
+      settingsPorts: { update: { activate: vi.fn() } } as never,
+    });
+    render(<Sidebar />);
+
+    const button = screen.getByRole("button", { name: "Install update version 1998.7.7" });
+    expect(button).toHaveTextContent("Update available");
+    expect(button).toBeDisabled();
+    expect(button).not.toHaveAttribute("aria-busy", "true");
+    expect(document.querySelector(".update-announcement")).toHaveTextContent(
+      "Update version 1998.7.7 is available",
+    );
   });
 
   it("announces availability politely and respects sidebar locks", () => {
@@ -379,7 +411,7 @@ describe("sidebar update action", () => {
         ...EMPTY_SETTINGS_SURFACE,
         update: {
           state: { status: "downloaded", version: "1998.7.7" },
-          actionDisabled: false,
+          pendingAction: "none",
         },
       },
       onboarding: { ...CLOSED_ONBOARDING, open: true },
@@ -395,7 +427,7 @@ describe("sidebar update action", () => {
         savingOwners: ["synthetic-lock"],
         update: {
           state: { status: "downloaded", version: "1998.7.7" },
-          actionDisabled: false,
+          pendingAction: "none",
         },
       },
     });
@@ -585,7 +617,7 @@ describe("sidebar sync chip", () => {
           kind: "indeterminate",
           retryable: true,
         }),
-        "Connection interrupted. The sync may still be finishing. Enduragent won’t retry it automatically.",
+        "Connection interrupted. Enduragent will check the sync again when it reconnects.",
       ],
       [
         toManualSyncViewState({
@@ -609,7 +641,7 @@ describe("sidebar sync chip", () => {
   it("keeps Strava remedy navigation independent from syncing", async () => {
     const user = userEvent.setup();
     const request = vi.fn();
-    useEnduragentStore.setState({ syncActions: { request } });
+    useEnduragentStore.setState({ syncActions: { request, refreshQuietly: vi.fn() } });
     render(<Sidebar />);
 
     update({
@@ -732,7 +764,7 @@ describe("sidebar sync chip", () => {
   it("requests a manual sync and restores keyboard focus to the activator", async () => {
     const user = userEvent.setup();
     const request = vi.fn();
-    useEnduragentStore.setState({ syncActions: { request } });
+    useEnduragentStore.setState({ syncActions: { request, refreshQuietly: vi.fn() } });
     render(<Sidebar />);
 
     await user.click(chip());
@@ -751,7 +783,7 @@ describe("sidebar sync chip", () => {
 
   it("restores keyboard focus to the chip wrapper when the activator becomes disabled", () => {
     const request = vi.fn();
-    useEnduragentStore.setState({ syncActions: { request } });
+    useEnduragentStore.setState({ syncActions: { request, refreshQuietly: vi.fn() } });
     render(<Sidebar />);
 
     fireEvent.click(chip());
@@ -819,4 +851,72 @@ it("reads navigation and accessible labels from the selected language catalog", 
   expect(screen.getByText("Caricamento allenamenti")).toBeInTheDocument();
   expect(screen.getByText("Sincronizza ora")).toBeInTheDocument();
   useEnduragentStore.setState({ settings });
+});
+
+describe("Intervals.icu sign-in renewal in the sync chip", () => {
+  const CONNECTED_ONBOARDING = {
+    ...READY_ONBOARDING,
+    wizard: {
+      ...READY_ONBOARDING.wizard,
+      credentialStatus: {
+        ...READY_ONBOARDING.wizard.credentialStatus,
+        "intervals-icu": "configured",
+      },
+    },
+  } as const;
+
+  it("shows the amber sign-in headline and a Sign in again link that starts sign-in in Settings", async () => {
+    const user = userEvent.setup();
+    const request = vi.fn();
+    const connectTrainingData = vi.fn();
+    useEnduragentStore.setState({
+      syncActions: { request, refreshQuietly: vi.fn() },
+      onboarding: CONNECTED_ONBOARDING,
+      onboardingActions: { connectTrainingData } as never,
+      intervalsSignInRejected: true,
+      sync: toManualSyncViewState({
+        status: "failed",
+        operation: 1,
+        kind: "operation",
+        retryable: true,
+      }),
+    });
+    render(<Sidebar />);
+
+    expect(chip()).toHaveAttribute("data-status", "attention");
+    expect(chipSurface().querySelector('span[data-status="attention"]')).toHaveClass("bg-warn");
+    expect(chipSurface().querySelector("[data-sync-headline]")).toHaveTextContent(
+      "Intervals.icu needs you to sign in again",
+    );
+    expect(chipSurface().querySelector("[data-sync-detail]")).toHaveTextContent(
+      "Intervals.icu needs you to sign in again",
+    );
+    expect(chipSurface().querySelector("[data-sync-action]")).toBeNull();
+    expect(chipSurface()).not.toHaveTextContent("couldn’t complete the training-data check");
+
+    await user.click(screen.getByRole("button", { name: "Sign in again" }));
+
+    expect(useEnduragentStore.getState().activeView).toBe("settings");
+    expect(connectTrainingData).toHaveBeenCalledOnce();
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("keeps the normal sync states while syncing, after reconnecting, or when not connected", () => {
+    useEnduragentStore.setState({
+      onboarding: CONNECTED_ONBOARDING,
+      intervalsSignInRejected: true,
+      sync: toManualSyncViewState({ status: "running", operation: 2 }),
+    });
+    render(<Sidebar />);
+    expect(chip()).toHaveAttribute("data-status", "syncing");
+    expect(screen.queryByRole("button", { name: "Sign in again" })).toBeNull();
+
+    update({ sync: IDLE_MANUAL_SYNC, intervalsSignInRejected: false });
+    expect(chip()).not.toHaveAttribute("data-status", "attention");
+    expect(screen.queryByRole("button", { name: "Sign in again" })).toBeNull();
+
+    update({ intervalsSignInRejected: true, onboarding: READY_ONBOARDING });
+    expect(screen.queryByRole("button", { name: "Sign in again" })).toBeNull();
+    expect(chipSurface()).not.toHaveTextContent("needs you to sign in again");
+  });
 });

@@ -1,10 +1,11 @@
 import "./keychain-binding-probe-deprecation.js";
 import { desktopLanguage, initializeDesktopLanguage, refreshDesktopLanguage } from "./language.js";
+import { readPreferredSystemLanguages } from "./system-languages.js";
 import { bindDevelopmentUserData } from "./development-user-data.js";
 import { bindWindowsUserData } from "./windows-user-data.js";
 import {
   createAcceptanceKeychainTransport,
-  resolveAcceptanceCredentialBackend,
+  acceptanceCredentialBackendForApp,
 } from "./acceptance-credential-backend.js";
 import { realpath, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -52,6 +53,7 @@ import {
   shouldReleaseInitialRefreshAfterLoadRejection,
   shouldReleaseInitialRefreshForWindowEvent,
 } from "./initial-refresh.js";
+import { createIntervalsSignInRetry } from "./intervals-sign-in-retry.js";
 import { bindDesktopAppUserModelId, createDesktopActivationRelay } from "./desktop-lifecycle.js";
 import { installDesktopAppearanceIpc } from "./appearance-ipc.js";
 import { installDesktopExternalLinkIpc } from "./external-link-ipc.js";
@@ -71,6 +73,9 @@ import {
   createDesktopIntervalsCredentialVerifier,
   installDesktopIntervalsIpc,
 } from "./intervals-ipc.js";
+import { intervalsRevokePort, intervalsSignInPorts } from "./intervals-sign-in-ports.js";
+import { openRouterAuthDependencies } from "./openrouter-sign-in-ports.js";
+import { disableChromiumMediaSessionIntegration } from "./chromium-features.js";
 import {
   applyExplicitCredentialToRuntime,
   createActiveIntervalsCredentialPreflight,
@@ -134,7 +139,7 @@ import {
   type DesktopCredentialRecoveryStatus,
   type DesktopCredentialResetResult,
 } from "./onboarding-ipc.js";
-import { createDesktopResidency, type DesktopResidency } from "./residency.js";
+import { createDesktopResidency, desktopTrayIconPath, type DesktopResidency } from "./residency.js";
 import { adoptDeviceTimezoneAtStart } from "./session-timezone.js";
 import {
   BACKGROUND_AT_LOGIN_PREFERENCE_DIRECTORY_NAME,
@@ -206,27 +211,13 @@ import {
 } from "./planning-read-ipc.js";
 
 traceDesktopStartupStage("main-start");
-let preferredLanguages: readonly string[] = [];
-try {
-  preferredLanguages = app.getPreferredSystemLanguages();
-} catch {}
-await initializeDesktopLanguage(preferredLanguages);
+await initializeDesktopLanguage(readPreferredSystemLanguages(app));
 bindDesktopAppUserModelId(app);
 bindDevelopmentUserData(app, { isPackaged: app.isPackaged });
 bindWindowsUserData(app);
 startDesktopCrashReporter({ crashReporter });
 installDesktopCrashTelemetry({ app });
 registerDesktopScheme();
-
-function disableChromiumMediaSessionIntegration(): void {
-  const alreadyDisabled = app.commandLine.getSwitchValue("disable-features");
-  app.commandLine.appendSwitch(
-    "disable-features",
-    [alreadyDisabled, "MediaSessionService", "HardwareMediaKeyHandling"]
-      .filter((feature) => feature.length > 0)
-      .join(","),
-  );
-}
 
 let desktopIsClosing = false;
 let desktopStartedInBackground = false;
@@ -289,7 +280,7 @@ async function runDesktop(): Promise<void> {
     if (process.platform === "win32") {
       if (securitySmokeMode && desktopAcceptanceHidden) {
         void writeSecuritySmokePrimarySecondInstance(process.stdout).catch(() => {
-          void writeSecuritySmokePrimarySecondInstanceFailure(process.stderr).catch(() => {});
+          void Promise.allSettled([writeSecuritySmokePrimarySecondInstanceFailure(process.stderr)]);
         });
       }
       activation.request();
@@ -299,7 +290,7 @@ async function runDesktop(): Promise<void> {
     if (process.platform === "win32") activation.request();
     else void residency?.showMainWindow();
   });
-  app.on("window-all-closed", () => {});
+  app.on("window-all-closed", () => undefined);
   traceDesktopStartupStage("app-ready");
   await app.whenReady();
   if (desktopAcceptanceHidden) app.dock?.hide();
@@ -325,6 +316,7 @@ async function runDesktop(): Promise<void> {
     controller.signal.addEventListener("abort", cancel, { once: true });
   };
   const environment = { ...process.env };
+  const intervalsPortGate = { app, hidden: desktopAcceptanceHidden, environment };
   const rendererSource = resolveDesktopRendererSource(
     app.isPackaged,
     environment.ELECTRON_RENDERER_URL,
@@ -381,7 +373,10 @@ async function runDesktop(): Promise<void> {
   let closeTelegramCoordinator: (() => Promise<void>) | undefined;
   let daemonLifecycle: DesktopDaemonLifecycle | undefined;
   const initialRefreshCoordinator = createDesktopInitialRefreshCoordinator({
-    currentConnection: () => daemonLifecycle!.connection(),
+    currentConnection: () => {
+      if (daemonLifecycle === undefined) throw new TypeError();
+      return daemonLifecycle.connection();
+    },
     startInitialRefresh: startDesktopDaemonInitialRefresh,
     reportFailure: () => {
       process.stderr.write("desktop-initial-refresh-release-failure\n");
@@ -440,9 +435,12 @@ async function runDesktop(): Promise<void> {
         });
   const shutdown = (): Promise<void> => {
     shutdownPromise ??= (async () => {
-      const closingResidency = residency;
-      const residencyClose = closingResidency?.close();
-      if (closingResidency !== undefined) activation.unbind(closingResidency);
+      desktopUsagePingController?.close();
+      disposeUpdateIpc?.();
+      disposeUpdateIpc = undefined;
+      updateController.close();
+      const residencyClose = residency?.close();
+      if (residency !== undefined) activation.unbind(residency);
       residency = undefined;
       const intervalsIpcClose = disposeIntervalsIpc?.();
       disposeIntervalsIpc = undefined;
@@ -469,8 +467,6 @@ async function runDesktop(): Promise<void> {
       disposeExternalLinkIpc = undefined;
       disposeAppearanceIpc?.();
       disposeAppearanceIpc = undefined;
-      disposeUpdateIpc?.();
-      disposeUpdateIpc = undefined;
       disposeAthleteFeedbackIpc?.();
       disposeAthleteFeedbackIpc = undefined;
       await telegramPower?.close();
@@ -479,8 +475,6 @@ async function runDesktop(): Promise<void> {
       await closeTelegramCoordinator?.();
       closeTelegramCoordinator = undefined;
       await reportSecuritySmokeShutdownStage("telegram-coordinator-closed");
-      desktopUsagePingController?.close();
-      updateController.close();
       disposeOnboarding?.();
       disposeOnboarding = undefined;
       powerMonitor.off("resume", onModelCatalogResume);
@@ -498,6 +492,7 @@ async function runDesktop(): Promise<void> {
     drain: shutdown,
     updateController,
     exit: (code) => app.exit(code),
+    relaunch: () => app.relaunch(),
   });
   app.on("before-quit", (event) => {
     desktopIsClosing = true;
@@ -550,15 +545,10 @@ async function runDesktop(): Promise<void> {
     );
     const serializeCredentialMutation = createCredentialMutationLock();
     const serializeCredentialEnvelopeMutation = createCredentialEnvelopeMutationLock();
-    const acceptanceCredentialBackend = resolveAcceptanceCredentialBackend({
-      isPackaged: app.isPackaged,
+    const acceptanceCredentialBackend = acceptanceCredentialBackendForApp({
+      app,
       hidden: desktopAcceptanceHidden,
-      backend: environment.ENDURAGENT_ACCEPTANCE_CREDENTIAL_BACKEND,
-      appName: app.getName(),
-      appPath: app.getAppPath(),
-      userDataPath: app.getPath("userData"),
-      disposableContext:
-        environment.CI === "true" || environment.ENDURAGENT_DISPOSABLE_SAFE_STORAGE_CONTEXT === "1",
+      environment,
     });
     traceDesktopStartupStage("prepare-credential-encryption");
     const credentialEncryption = await prepareDesktopCredentialEncryption({
@@ -578,14 +568,11 @@ async function runDesktop(): Promise<void> {
           }
         : {}),
     });
-    const prepareCredentialEnvelopeWrite = async (
+    const prepareCredentialEnvelopeWrite = (proof: CredentialEnvelopeLockProof): Promise<void> =>
+      credentialEncryption.prepareEnvelopeWrite(proof);
+    const revalidateCredentialEnvelopeRemoval = (
       proof: CredentialEnvelopeLockProof,
-    ): Promise<void> => {
-      await credentialEncryption.prepareEnvelopeWrite(proof);
-    };
-    const revalidateCredentialEnvelopeRemoval = async (
-      proof: CredentialEnvelopeLockProof,
-    ): Promise<boolean> => await credentialEncryption.revalidateEnvelopeRemoval(proof);
+    ): Promise<boolean> => credentialEncryption.revalidateEnvelopeRemoval(proof);
     const retireCredentialEncryptionKey = async (
       proof: CredentialEnvelopeLockProof,
     ): Promise<void> => {
@@ -647,6 +634,7 @@ async function runDesktop(): Promise<void> {
       athleteHome: selectedAthleteHome,
       powerMonitor,
       controller: telegramCoordinator,
+      serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
       reportFailure: (failure) => {
         process.stderr.write(`desktop-telegram-power-failure ${failure}\n`);
       },
@@ -672,6 +660,16 @@ async function runDesktop(): Promise<void> {
         }
       });
       return navigation;
+    };
+    const reloadRenderer = (target: BrowserWindow | null, generation: number): boolean => {
+      if (target === null || connectionIpc === undefined) return false;
+      try {
+        const navigationUrl = connectionIpc.prepareDocumentNavigation(target, generation);
+        startRendererNavigation(target, navigationUrl);
+        return true;
+      } catch {
+        return false;
+      }
     };
     type RuntimeBinding = {
       readonly authority: RuntimeConfigurationAuthority;
@@ -709,10 +707,6 @@ async function runDesktop(): Promise<void> {
           readonly revisions: ReadonlyMap<DesktopCredentialSlot, number>;
         }
       | undefined;
-    let reapplyCredentials = async (
-      _connection: DesktopDaemonConnection,
-      _signal: AbortSignal,
-    ): Promise<void> => {};
     const publishLifecycle = (state: DesktopDaemonLifecycleState): void => {
       if (state.status === "ready") void refreshDesktopLanguage();
       else desktopLanguage.useSystem();
@@ -771,7 +765,7 @@ async function runDesktop(): Promise<void> {
         }
       }
     };
-    daemonLifecycle = new DesktopDaemonLifecycle(supervisor, resolution, {
+    const lifecycle = new DesktopDaemonLifecycle(supervisor, resolution, {
       prepareReady: ({ connection, signal }) => reapplyCredentials(connection, signal),
       onTransition: publishLifecycle,
       onReady({ previous, current }) {
@@ -795,15 +789,7 @@ async function runDesktop(): Promise<void> {
             const advanced =
               !portChanged &&
               (connectionIpc?.advanceCurrentDocumentGeneration(current.generation) ?? false);
-            if (!advanced) {
-              try {
-                const navigationUrl = connectionIpc!.prepareDocumentNavigation(
-                  visibleWindow,
-                  current.generation,
-                );
-                startRendererNavigation(visibleWindow, navigationUrl);
-              } catch {}
-            }
+            if (!advanced) reloadRenderer(visibleWindow, current.generation);
           }
           return;
         }
@@ -811,19 +797,12 @@ async function runDesktop(): Promise<void> {
           current,
           rendererPresent: visibleWindow !== null,
         });
-        if (recovery === "reload-required") {
-          try {
-            const navigationUrl = connectionIpc!.prepareDocumentNavigation(
-              visibleWindow!,
-              current.generation,
-            );
-            startRendererNavigation(visibleWindow!, navigationUrl);
-          } catch {
-            void initialRefreshCoordinator.releaseCurrent();
-          }
+        if (recovery === "reload-required" && !reloadRenderer(visibleWindow, current.generation)) {
+          void initialRefreshCoordinator.releaseCurrent();
         }
       },
     });
+    daemonLifecycle = lifecycle;
     const configDir = join(selectedAthleteHome, "config");
     const createRuntimeBinding = (
       connection: Pick<DesktopDaemonConnection, "url" | "token" | "athleteHome">,
@@ -957,9 +936,9 @@ async function runDesktop(): Promise<void> {
         };
       },
       async applyCredential(slot, value, selection, catalogSnapshot, verificationApproval) {
-        const binding = activeRuntimeBinding!;
+        const binding = activeRuntimeBinding;
         const lifecycleState = daemonLifecycle?.snapshot();
-        if (lifecycleState?.status !== "ready") throw new TypeError();
+        if (binding === undefined || lifecycleState?.status !== "ready") throw new TypeError();
         const request = runtimeConfigurationForCredential(slot, value, selection, catalogSnapshot);
         await applyExplicitCredentialToRuntime(binding.credentials, request, verificationApproval);
         const currentLifecycleState = daemonLifecycle?.snapshot();
@@ -972,30 +951,28 @@ async function runDesktop(): Promise<void> {
           throw new TypeError();
         }
       },
-      async reapplyCredential(slot, value, storedCredentialSlots) {
-        const binding = activeRuntimeBinding!;
-        const lifecycleState = daemonLifecycle?.snapshot();
-        if (lifecycleState?.status !== "ready") throw new TypeError();
-        const status = await binding.credentials.reapplyStoredCredential(
-          slot,
-          value,
-          storedCredentialSlots,
-        );
-        const currentLifecycleState = daemonLifecycle?.snapshot();
-        if (
-          activeRuntimeBinding !== binding ||
-          currentLifecycleState?.status !== "ready" ||
-          currentLifecycleState.generation !== lifecycleState.generation
-        ) {
-          if (slot !== "intervals-icu") failModelCredentialRuntimeStates();
-          throw new TypeError();
-        }
-        return status;
+      reapplyCredential(slot, value, stored) {
+        return signInRetry.observe(slot, async () => {
+          const binding = activeRuntimeBinding;
+          const lifecycleState = daemonLifecycle?.snapshot();
+          if (binding === undefined || lifecycleState?.status !== "ready") throw new TypeError();
+          const status = await binding.credentials.reapplyStoredCredential(slot, value, stored);
+          const currentLifecycleState = daemonLifecycle?.snapshot();
+          if (
+            activeRuntimeBinding !== binding ||
+            currentLifecycleState?.status !== "ready" ||
+            currentLifecycleState.generation !== lifecycleState.generation
+          ) {
+            if (slot !== "intervals-icu") failModelCredentialRuntimeStates();
+            throw new TypeError();
+          }
+          return status;
+        });
       },
       async clearCredential(slot) {
-        const binding = activeRuntimeBinding!;
+        const binding = activeRuntimeBinding;
         const lifecycleState = daemonLifecycle?.snapshot();
-        if (lifecycleState?.status !== "ready") throw new TypeError();
+        if (binding === undefined || lifecycleState?.status !== "ready") throw new TypeError();
         const result = await binding.credentials.clearCredential(slot);
         const currentLifecycleState = daemonLifecycle?.snapshot();
         if (
@@ -1009,7 +986,11 @@ async function runDesktop(): Promise<void> {
         return result;
       },
     });
-    reapplyCredentials = async (connection, signal) => {
+    const signInRetry = createIntervalsSignInRetry({ vault, net, powerMonitor }, controller.signal);
+    const reapplyCredentials = async (
+      connection: DesktopDaemonConnection,
+      signal: AbortSignal,
+    ): Promise<void> => {
       if (signal.aborted) throw signal.reason;
       const revisions = new Map(credentialRuntimeRevisions);
       const successor = createRuntimeBinding(connection);
@@ -1017,6 +998,7 @@ async function runDesktop(): Promise<void> {
         root: credentialRoot,
         encryption: credentialEncryption.encryption,
         serializeCredentialMutation,
+        serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
         async applyCredential(slot, value) {
           await successor.credentials.applyExplicit(runtimeConfigurationForCredential(slot, value));
         },
@@ -1065,9 +1047,9 @@ async function runDesktop(): Promise<void> {
     const chatGptAuth = createChatGptAuth({
       configDir,
       async applyRuntimeConfig(request, signal) {
-        const binding = activeRuntimeBinding!;
+        const binding = activeRuntimeBinding;
         const lifecycleState = daemonLifecycle?.snapshot();
-        if (lifecycleState?.status !== "ready") throw new TypeError();
+        if (binding === undefined || lifecycleState?.status !== "ready") throw new TypeError();
         await binding.credentials.applyExplicit(request, signal);
         const currentLifecycleState = daemonLifecycle?.snapshot();
         if (
@@ -1085,9 +1067,9 @@ async function runDesktop(): Promise<void> {
         );
       },
       async clearRuntimeCredential() {
-        const binding = activeRuntimeBinding!;
+        const binding = activeRuntimeBinding;
         const lifecycleState = daemonLifecycle?.snapshot();
-        if (lifecycleState?.status !== "ready") throw new TypeError();
+        if (binding === undefined || lifecycleState?.status !== "ready") throw new TypeError();
         const result = await binding.credentials.clearCredential("openai-codex");
         const currentLifecycleState = daemonLifecycle?.snapshot();
         if (
@@ -1128,19 +1110,19 @@ async function runDesktop(): Promise<void> {
         credentialRoot,
         telegramRoot: telegramCredentialRoot,
         serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
-        deleteKeyForCredentialReset: (proof) =>
-          credentialEncryption.deleteKeyForCredentialReset(proof),
+        deleteKeyForCredentialReset: credentialEncryption.deleteKeyForCredentialReset,
         credentialRuntimeState,
         onRuntimeStateChange: markCredentialRuntimeChange,
+        vault,
       });
     const claudeCli = createClaudeCliStatus({
       settings: () => readClaudeCliSettings({ configPath: join(configDir, "config.yaml") }),
       environment: () => environment,
       forbiddenRoots: [selectedAthleteHome, app.getPath("userData"), process.resourcesPath],
       async applyRuntimeConfig(request) {
-        const binding = activeRuntimeBinding!;
+        const binding = activeRuntimeBinding;
         const lifecycleState = daemonLifecycle?.snapshot();
-        if (lifecycleState?.status !== "ready") throw new TypeError();
+        if (binding === undefined || lifecycleState?.status !== "ready") throw new TypeError();
         await binding.credentials.applyExplicit(request);
         const currentLifecycleState = daemonLifecycle?.snapshot();
         if (
@@ -1176,7 +1158,7 @@ async function runDesktop(): Promise<void> {
     traceDesktopStartupStage("install-protocol");
     await installDesktopProtocol({
       session: session.defaultSession,
-      currentDaemonPort: () => daemonLifecycle!.currentPort(),
+      currentDaemonPort: () => lifecycle.currentPort(),
       rendererRoot: rendererOutputRoot(),
       rendererSource,
     });
@@ -1196,7 +1178,7 @@ async function runDesktop(): Promise<void> {
         }
         let creating: BrowserWindow | undefined;
         windowCreation = (async () => {
-          const navigationGeneration = daemonLifecycle!.connection().generation;
+          const navigationGeneration = lifecycle.connection().generation;
           const windowOptions = desktopWindowOptions(
             preloadEntry,
             nativeTheme.shouldUseDarkColors ? "dark" : "light",
@@ -1252,7 +1234,8 @@ async function runDesktop(): Promise<void> {
               return applied;
             },
             checkIntervalsCredentialOwner: async (value) => {
-              const snapshot = await activeRuntimeBinding!.authority.getRuntimeConfig();
+              if (activeRuntimeBinding === undefined) throw new TypeError();
+              const snapshot = await activeRuntimeBinding.authority.getRuntimeConfig();
               return checkIntervalsStoreOwnerAtPath(intervalsStorePath, {
                 apiKey: value,
                 athleteId: intervalsAthleteIdForOwnership(snapshot),
@@ -1262,13 +1245,19 @@ async function runDesktop(): Promise<void> {
               });
             },
             credentialRecoveryStatus,
-            retryCredentialRecovery: async () => {
-              await credentialEncryption.retryKeychain();
-              return await credentialRecoveryStatus();
-            },
+            retryCredentialRecovery: () =>
+              credentialEncryption.retryKeychain().then(() => credentialRecoveryStatus()),
             resetAllCredentials,
+            revokeIntervalsAccess: intervalsRevokePort(intervalsPortGate),
             isTrusted: (event) =>
               isTrustedConnectionRequest(event, mainWindow.current() ?? undefined),
+            openRouter: openRouterAuthDependencies({
+              ...intervalsPortGate,
+              clipboard,
+              credentialRoot,
+              encryption: credentialEncryption.encryption,
+              serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
+            }),
           });
           created.once("closed", () => {
             if (window === created) {
@@ -1301,7 +1290,8 @@ async function runDesktop(): Promise<void> {
               }
             },
           );
-          const navigationUrl = connectionIpc!.prepareDocumentNavigation(
+          if (connectionIpc === undefined) throw new TypeError();
+          const navigationUrl = connectionIpc.prepareDocumentNavigation(
             created,
             navigationGeneration,
           );
@@ -1438,7 +1428,7 @@ async function runDesktop(): Promise<void> {
     });
     disposeIntervalsIpc = installDesktopIntervalsIpc({
       ipcMain,
-      clipboard,
+      ...intervalsSignInPorts(intervalsPortGate),
       vault,
       signal: controller.signal,
       isTrusted: (event) => isTrustedConnectionRequest(event, mainWindow.current() ?? undefined),
@@ -1463,12 +1453,9 @@ async function runDesktop(): Promise<void> {
     residency = createDesktopResidency({
       app,
       mainWindow,
-      trayIconPath: resolve(
-        mainDirectory,
-        process.platform === "win32"
-          ? "../../resources/tray.ico"
-          : "../../resources/trayTemplate.png",
-      ),
+      ipcMain,
+      isTrusted: (event) => isTrustedConnectionRequest(event, mainWindow.current() ?? undefined),
+      trayIconPath: desktopTrayIconPath(mainDirectory, process.platform),
       platform: process.platform,
       loginItemExecutablePath: process.execPath,
       persistLoginPreference: (enabled) => backgroundAtLoginPreference.set(enabled),
@@ -1635,7 +1622,7 @@ if (process.argv.includes("--desktop-keychain-binding-probe")) {
   if (!primaryInstance) {
     void exitSecondaryDesktop();
   } else {
-    disableChromiumMediaSessionIntegration();
+    disableChromiumMediaSessionIntegration(app);
     const runPrimaryDesktop = process.argv.includes("--desktop-runtime-smoke")
       ? runRuntimeSmoke
       : runDesktop;

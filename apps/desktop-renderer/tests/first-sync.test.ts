@@ -23,7 +23,6 @@ import {
 const completion = {
   providerConfigured: true,
   trainingDataConfigured: true,
-  intakeSaved: true,
   requiresProviderSync: true,
 } as const;
 
@@ -123,12 +122,11 @@ describe("first sync controller", () => {
     const controller = createFirstSyncController(ports);
     for (const invalid of [
       {},
-      { ...completion, intakeSaved: false },
+      { ...completion, intakeSaved: true },
       { ...completion, requiresProviderSync: "yes" },
       {
         providerConfigured: true,
         trainingDataConfigured: true,
-        intakeSaved: true,
       },
       { ...completion, extra: true },
       null,
@@ -568,6 +566,7 @@ describe("first sync controller", () => {
     const clients: DesktopCoachClientProvider = {
       getClient: vi.fn(async () => client),
       reconnect: vi.fn(async () => client),
+      onConnectionOpen: () => () => {},
       close: vi.fn(async () => {}),
     };
     const refreshTrainingContext = vi.fn(async () => {});

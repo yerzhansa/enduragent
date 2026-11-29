@@ -46,6 +46,7 @@ export interface EngineConfig {
     readonly flushModel?: string;
     readonly compactModel?: string;
     readonly baseUrl?: string;
+    readonly fallbackModels?: readonly string[];
     readonly claudeCli?: {
       readonly enabled: boolean;
       readonly binaryPath?: string;
@@ -181,6 +182,7 @@ export interface ChatStorePort {
   completeChatQueueClaim?(chatId: string, claimId: string): ChatQueueSnapshot;
   requireChatQueueRetry?(chatId: string, claimId: string): ChatQueueSnapshot;
   retryChatQueueClaim?(chatId: string, claimId: string, turnId: string): ChatQueueSnapshot;
+  discardChatQueueClaim?(chatId: string, claimId: string): ChatQueueSnapshot;
   clearChatQueue?(chatId: string): ChatQueueSnapshot;
   getCompletedChatQueueClaim?(chatId: string): {
     readonly turnId: string;
@@ -347,7 +349,10 @@ export type AthleteReadResult<T> =
 
 export interface AthleteDataReaderPort {
   getAthlete(): Promise<AthleteReadResult<unknown>>;
-  listWellness(input: { start: string; end?: string }): Promise<AthleteReadResult<readonly WellnessDay[]>>;
+  listWellness(input: {
+    start: string;
+    end?: string;
+  }): Promise<AthleteReadResult<readonly WellnessDay[]>>;
   listActivities(input: { start: string; end?: string }): Promise<AthleteReadResult<unknown[]>>;
   getActivity(input: { id: string }): Promise<AthleteReadResult<unknown>>;
   getStreams(input: { id: string; keys: readonly string[] }): Promise<AthleteReadResult<unknown>>;
@@ -412,7 +417,8 @@ export type CallerRole =
   | "compact"
   | "sync-triage"
   | "dream"
-  | "intent-translation";
+  | "intent-translation"
+  | "coach-text";
 
 export interface UsageCost {
   readonly input: number;
@@ -424,6 +430,12 @@ export interface UsageCost {
 
 export type UsageCostBasis = "notional" | "actual";
 
+export type UsageCallOutcome = "ok" | "error";
+
+export type UsageErrorClass = FailureReason | "aborted";
+
+export type TurnErrorClass = UsageErrorClass | "budget";
+
 export interface UsageLedgerLine {
   readonly ts: number;
   readonly kind: "generate" | "turn" | "boot";
@@ -431,6 +443,9 @@ export interface UsageLedgerLine {
   readonly model: string;
   readonly durationMs: number;
   readonly caller?: CallerRole;
+  readonly turnId?: string;
+  readonly outcome?: UsageCallOutcome;
+  readonly errorClass?: TurnErrorClass;
   readonly templateHash?: string;
   readonly steps?: number;
   readonly inputTokens?: number;
@@ -448,6 +463,7 @@ export interface UsageLedgerLine {
 
 export interface UsagePort {
   append(line: UsageLedgerLine): void;
+  callsForTurn?(turnId: string): readonly UsageLedgerLine[];
 }
 
 export type FailureReason =
@@ -458,6 +474,8 @@ export type FailureReason =
   | "network"
   | "auth"
   | "reauth"
+  | "payment_required"
+  | "model_unavailable"
   | "invalid_request"
   | "unknown";
 
@@ -526,7 +544,7 @@ export interface EngineHostPorts {
     signal?: AbortSignal,
     rejectedAccessToken?: string,
   ) => Promise<string>;
-  readonly classifyFailure: (error: unknown) => FailureReason;
+  readonly classifyFailure: (error: unknown, provider?: EngineLlmProvider) => FailureReason;
   readonly extractRetryAfterMs: (error: unknown) => number | null;
   readonly now: () => number;
   readonly randomId: () => string;

@@ -140,14 +140,14 @@
     {
       "id": "settings.setup.inventory",
       "surface": "settings",
-      "expected": "Setup appears first as a full-window gate containing the shipped coach provider, Intervals.icu, optional Telegram and injury status rows, plus the Settings credential rows in the Settings placement.",
+      "expected": "Setup appears first as a full-window gate containing the shipped coach provider, Intervals.icu, and optional Telegram rows, plus the Settings credential rows in the Settings placement.",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > renders every setup row in order and adds no row for an injury answer"
+      "test": "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > renders every setup row in order without an injury row"
     },
     {
       "id": "settings.setup.readiness-gate",
       "surface": "settings",
-      "expected": "First-run coaching remains blocked until a supported coach provider, durable training data, and the required intake are ready; Telegram never counts toward readiness.",
+      "expected": "First-run coaching remains blocked until a supported coach provider and durable training data are ready; Telegram never counts toward readiness.",
       "automation": "deterministic",
       "test": "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > keeps Start coaching disabled until every requirement is met"
     },
@@ -220,9 +220,9 @@
     {
       "id": "settings.intervals.connect",
       "surface": "settings",
-      "expected": "Intervals.icu setup reads a copied API key without rendering the secret, validates ownership, and activates the connection only after an authoritative applied result.",
+      "expected": "Intervals.icu setup signs in through the browser without rendering a secret, validates ownership, and activates the connection only after an authoritative applied result.",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > connects Intervals.icu from copied metadata without rendering a secret field"
+      "test": "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > connects Intervals.icu through browser sign-in without rendering a secret field"
     },
     {
       "id": "settings.intervals.delete-only",

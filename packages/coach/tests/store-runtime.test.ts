@@ -1,7 +1,11 @@
 import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Config, ReferenceRuntime } from "@enduragent/core";
+import {
+  recordIntervalsCredentialResponse,
+  type Config,
+  type ReferenceRuntime,
+} from "@enduragent/core";
 import type { ReferenceCaptureManifest } from "@enduragent/kernel/reference/capture";
 import type { ProducedLocalBundle } from "@enduragent/kernel/reference/local-bundle";
 import type { SqlReadStore } from "@enduragent/kernel/store";
@@ -123,6 +127,7 @@ async function makeRuntime(
     },
   );
   const produce = vi.fn(async () => produced);
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response("{}"));
   const openReadonlyStore = vi.fn(() => readonlyStore);
   runtime = createStoreRuntime({
     env: {},
@@ -140,12 +145,24 @@ async function makeRuntime(
       capture,
       refreshCurves,
       produce,
+      fetch,
       now: () => new Date("1998-07-18T12:00:00.000Z"),
       monotonicNow: () => 1,
       openReadonlyStore,
+      schedulerDependencies: { nowEpochMs: () => Date.now() },
     },
   });
-  return { root, runtime, capture, refreshCurves, produce, reference, readonlyStore, openReadonlyStore };
+  return {
+    root,
+    runtime,
+    capture,
+    refreshCurves,
+    produce,
+    fetch,
+    reference,
+    readonlyStore,
+    openReadonlyStore,
+  };
 }
 
 describe("StoreRuntime read-only store", () => {
@@ -162,21 +179,36 @@ describe("StoreRuntime read-only store", () => {
     const { runtime, openReadonlyStore } = await makeRuntime();
     await runtime.close();
 
-    await expect(runtime.athleteData.listActivities({ start: "1998-07-01", end: "1998-07-18" }))
-      .resolves.toMatchObject({ ok: false, error: "store_read_unavailable" });
+    await expect(
+      runtime.athleteData.listActivities({ start: "1998-07-01", end: "1998-07-18" }),
+    ).resolves.toMatchObject({ ok: false, error: "store_read_unavailable" });
     expect(openReadonlyStore).not.toHaveBeenCalled();
   });
 });
 
 describe("StoreRuntime capture health", () => {
   const CLEAN: LaneReport = { fetched: 1, landed: 1, drops: [], unfetched: [] };
-  const rejectedDay = (payloadIndex: number): RowDrop => ({ lane: "wellness", payloadIndex,
-    externalId: `1998-07-1${payloadIndex}`, localDate: `1998-07-1${payloadIndex}`, phase: "landing", reason: "landing",
-    field: "restingHR", errorName: null });
-  const reportWith = (wellness: LaneReport): CaptureReport =>
-    ({ settings: CLEAN, activities: CLEAN, wellness, streams: CLEAN });
+  const rejectedDay = (payloadIndex: number): RowDrop => ({
+    lane: "wellness",
+    payloadIndex,
+    externalId: `1998-07-1${payloadIndex}`,
+    localDate: `1998-07-1${payloadIndex}`,
+    phase: "landing",
+    reason: "landing",
+    field: "restingHR",
+    errorName: null,
+  });
+  const reportWith = (wellness: LaneReport): CaptureReport => ({
+    settings: CLEAN,
+    activities: CLEAN,
+    wellness,
+    streams: CLEAN,
+  });
 
-  async function windowFor(report: CaptureReport | undefined, bundle: ProducedLocalBundle = produced) {
+  async function windowFor(
+    report: CaptureReport | undefined,
+    bundle: ProducedLocalBundle = produced,
+  ) {
     const made = await makeRuntime();
     made.produce.mockResolvedValue(bundle);
     made.capture.mockImplementation(async (options) => {
@@ -185,18 +217,28 @@ describe("StoreRuntime capture health", () => {
     });
     const window = await made.runtime.runWindow();
     const logs = async (): Promise<Record<string, unknown>[]> => {
-      const raw = await readFile(join(made.root, "logs", "log.jsonl"), "utf8").catch((error: NodeJS.ErrnoException) => {
-        if (error.code === "ENOENT") return "";
-        throw error;
-      });
-      return raw.split("\n").filter((line) => line.length > 0).map((line) => JSON.parse(line) as Record<string, unknown>);
+      const raw = await readFile(join(made.root, "logs", "log.jsonl"), "utf8").catch(
+        (error: NodeJS.ErrnoException) => {
+          if (error.code === "ENOENT") return "";
+          throw error;
+        },
+      );
+      return raw
+        .split("\n")
+        .filter((line) => line.length > 0)
+        .map((line) => JSON.parse(line) as Record<string, unknown>);
     };
     return { ...made, window, logs };
   }
 
   it("logs a lost wellness lane with its counts, still publishes, and tells the coach the sync failed", async () => {
     const { runtime, window, logs } = await windowFor(
-      reportWith({ fetched: 3, landed: 0, drops: [rejectedDay(5), rejectedDay(6), rejectedDay(7)], unfetched: [] }),
+      reportWith({
+        fetched: 3,
+        landed: 0,
+        drops: [rejectedDay(5), rejectedDay(6), rejectedDay(7)],
+        unfetched: [],
+      }),
     );
 
     expect(window.published).toBe(true);
@@ -224,63 +266,134 @@ describe("StoreRuntime capture health", () => {
   });
 
   it("warns about a lane that kept some rows, logs at most five drops, and tells the coach which days of a read are missing", async () => {
-    const kept: ProducedLocalBundle["bundle"]["wellness"] = ["1998-07-17", "1998-07-18"].map((id) => (
-      { id, weight: 70, restingHR: 50, hrv: 60, sleepSecs: 28_800, sleepQuality: 3 }));
+    const kept: ProducedLocalBundle["bundle"]["wellness"] = ["1998-07-17", "1998-07-18"].map(
+      (id) => ({ id, weight: 70, restingHR: 50, hrv: 60, sleepSecs: 28_800, sleepQuality: 3 }),
+    );
     const { runtime, window, logs } = await windowFor(
-      reportWith({ fetched: 9, landed: 2, drops: [0, 1, 2, 3, 4, 5, 6].map(rejectedDay), unfetched: [] }),
+      reportWith({
+        fetched: 9,
+        landed: 2,
+        drops: [0, 1, 2, 3, 4, 5, 6].map(rejectedDay),
+        unfetched: [],
+      }),
       { ...produced, bundle: { ...produced.bundle, wellness: kept } },
     );
 
     expect(window.published).toBe(true);
     const records = await logs();
-    expect(records).toEqual([expect.objectContaining({ level: "warn", event: "capture_lane_partial", lane: "wellness", fetched: 9, landed: 2 })]);
+    expect(records).toEqual([
+      expect.objectContaining({
+        level: "warn",
+        event: "capture_lane_partial",
+        lane: "wellness",
+        fetched: 9,
+        landed: 2,
+      }),
+    ]);
     expect(records[0]?.drops).toHaveLength(5);
-    await expect(runtime.athleteData.listWellness({ start: "1998-07-15", end: "1998-07-18" })).resolves.toMatchObject({
+    await expect(
+      runtime.athleteData.listWellness({ start: "1998-07-15", end: "1998-07-18" }),
+    ).resolves.toMatchObject({
       ok: true,
       value: kept,
       notice: "Wellness is incomplete: 2 of 4 days failed to sync and are missing here.",
     });
-    const complete = await runtime.athleteData.listWellness({ start: "1998-07-17", end: "1998-07-18" });
+    const complete = await runtime.athleteData.listWellness({
+      start: "1998-07-17",
+      end: "1998-07-18",
+    });
     expect(complete).toMatchObject({ ok: true, value: kept });
     expect(complete).not.toHaveProperty("notice");
   });
 
   it("logs the rows that lost a lane, not the rows the provider withheld before them", async () => {
-    const withheld = (payloadIndex: number): RowDrop => ({ lane: "activities", payloadIndex, externalId: null, localDate: null,
-      phase: "decode", reason: "source-restricted", field: null, errorName: null });
-    const broken: RowDrop = { lane: "activities", payloadIndex: 6, externalId: null, localDate: null, phase: "decode",
-      reason: "unclassified", field: null, errorName: "TypeError" };
-    const { logs } = await windowFor({ ...reportWith(CLEAN),
-      activities: { fetched: 7, landed: 0, drops: [...[0, 1, 2, 3, 4, 5].map(withheld), broken], unfetched: [] } });
+    const withheld = (payloadIndex: number): RowDrop => ({
+      lane: "activities",
+      payloadIndex,
+      externalId: null,
+      localDate: null,
+      phase: "decode",
+      reason: "source-restricted",
+      field: null,
+      errorName: null,
+    });
+    const broken: RowDrop = {
+      lane: "activities",
+      payloadIndex: 6,
+      externalId: null,
+      localDate: null,
+      phase: "decode",
+      reason: "unclassified",
+      field: null,
+      errorName: "TypeError",
+    };
+    const { logs } = await windowFor({
+      ...reportWith(CLEAN),
+      activities: {
+        fetched: 7,
+        landed: 0,
+        drops: [...[0, 1, 2, 3, 4, 5].map(withheld), broken],
+        unfetched: [],
+      },
+    });
 
-    expect(await logs()).toEqual([expect.objectContaining({ event: "capture_lane_lost", lane: "activities", fetched: 7, landed: 0,
-      drops: ["activities[6] decode: unclassified (TypeError)"] })]);
+    expect(await logs()).toEqual([
+      expect.objectContaining({
+        event: "capture_lane_lost",
+        lane: "activities",
+        fetched: 7,
+        landed: 0,
+        drops: ["activities[6] decode: unclassified (TypeError)"],
+      }),
+    ]);
   });
 
   it("keeps the published capture and its standing when the next capture cannot be turned into a bundle", async () => {
     const { runtime, capture, produce } = await windowFor(reportWith(CLEAN));
     capture.mockImplementation(async (options) => {
       options.attemptLedger!.charge("store", "store:settings");
-      return { manifest, report: reportWith({ fetched: 3, landed: 0, drops: [5, 6, 7].map(rejectedDay), unfetched: [] }) };
+      return {
+        manifest,
+        report: reportWith({
+          fetched: 3,
+          landed: 0,
+          drops: [5, 6, 7].map(rejectedDay),
+          unfetched: [],
+        }),
+      };
     });
     produce.mockRejectedValueOnce(new Error("synthetic produce failure"));
 
     await expect(runtime.runWindow()).rejects.toThrow("synthetic produce failure");
 
     expect(runtime.currentSnapshot()).toBe(produced);
-    await expect(runtime.athleteData.listWellness({ start: "1998-07-01" })).resolves.toMatchObject({ ok: true, value: [] });
+    await expect(runtime.athleteData.listWellness({ start: "1998-07-01" })).resolves.toMatchObject({
+      ok: true,
+      value: [],
+    });
   });
 
   it("logs a refused replacement under its own event with the capture it could not replace", async () => {
     const { runtime, capture, logs } = await windowFor(reportWith(CLEAN));
-    capture.mockRejectedValueOnce(new ReferenceCaptureRunError("capture",
-      { cause: new ReplacedCaptureNotReplayableError(manifest.capture_id, { cause: new Error("private detail") }) }));
+    capture.mockRejectedValueOnce(
+      new ReferenceCaptureRunError("capture", {
+        cause: new ReplacedCaptureNotReplayableError(manifest.capture_id, {
+          cause: new Error("private detail"),
+        }),
+      }),
+    );
 
     await expect(runtime.runWindow()).rejects.toBeInstanceOf(ReferenceCaptureRunError);
 
     const records = await logs();
-    expect(records).toEqual([expect.objectContaining({ level: "error", component: "sync",
-      event: "capture_replacement_refused", replacesCaptureId: manifest.capture_id })]);
+    expect(records).toEqual([
+      expect.objectContaining({
+        level: "error",
+        component: "sync",
+        event: "capture_replacement_refused",
+        replacesCaptureId: manifest.capture_id,
+      }),
+    ]);
     expect(JSON.stringify(records)).not.toContain("private detail");
     expect(runtime.currentSnapshot()).toBe(produced);
   });
@@ -299,7 +412,10 @@ describe("StoreRuntime capture health", () => {
 
     expect(window.published).toBe(true);
     expect(await logs()).toEqual([]);
-    await expect(runtime.athleteData.listWellness({ start: "1998-07-01" })).resolves.toMatchObject({ ok: true, value: [] });
+    await expect(runtime.athleteData.listWellness({ start: "1998-07-01" })).resolves.toMatchObject({
+      ok: true,
+      value: [],
+    });
   });
 });
 
@@ -458,6 +574,89 @@ describe("StoreRuntime", () => {
     await runtime.close();
   });
 
+  it("skips scheduled refreshes while intervals.icu rejects the sign-in and resumes after a new one", async () => {
+    vi.useFakeTimers();
+    try {
+      const rejected = "intervals-oauth:fixture-rejected-before-schedule";
+      const replacement = "intervals-oauth:fixture-replacement-sign-in";
+      recordIntervalsCredentialResponse(rejected, 401);
+      let active: Config = { ...config, intervals: { apiKey: rejected, athleteId: "0" } };
+      const { root, runtime, capture, refreshCurves, produce, reference } = await makeRuntime(
+        active,
+        () => active,
+      );
+      runtime.startScheduler();
+
+      await vi.advanceTimersByTimeAsync(STORE_REFRESH_INTERVAL_MS);
+      await vi.advanceTimersByTimeAsync(STORE_REFRESH_INTERVAL_MS);
+      expect(capture).not.toHaveBeenCalled();
+      expect(refreshCurves).not.toHaveBeenCalled();
+      expect(produce).not.toHaveBeenCalled();
+      expect(reference.runScheduledOnce).not.toHaveBeenCalled();
+      const lines = (await readFile(join(root, "logs", "log.jsonl"), "utf8"))
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line) as Record<string, unknown>);
+      expect(lines).toEqual([
+        expect.objectContaining({
+          level: "info",
+          component: "sync",
+          event: "scheduled_store_refresh_skipped",
+          reason: "credential-rejected",
+        }),
+        expect.objectContaining({ event: "scheduled_store_refresh_skipped" }),
+      ]);
+      expect(lines.map((line) => JSON.stringify(line)).join("\n")).not.toContain(
+        "fixture-rejected-before-schedule",
+      );
+
+      active = { ...active, intervals: { apiKey: replacement, athleteId: "0" } };
+      await vi.advanceTimersByTimeAsync(STORE_REFRESH_INTERVAL_MS);
+      expect(capture).toHaveBeenCalledOnce();
+      expect(capture).toHaveBeenCalledWith(expect.objectContaining({ apiKey: replacement }));
+      expect(reference.runScheduledOnce).toHaveBeenCalledOnce();
+      await runtime.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps scheduled refreshes for an API key that intervals.icu refused", async () => {
+    vi.useFakeTimers();
+    try {
+      const apiKey = "fixture-refused-scheduled-api-key";
+      recordIntervalsCredentialResponse(apiKey, 401);
+      const { runtime, capture, reference } = await makeRuntime({
+        ...config,
+        intervals: { apiKey, athleteId: "0" },
+      });
+      runtime.startScheduler();
+
+      await vi.advanceTimersByTimeAsync(STORE_REFRESH_INTERVAL_MS);
+      expect(capture).toHaveBeenCalledOnce();
+      expect(capture).toHaveBeenCalledWith(expect.objectContaining({ apiKey }));
+      expect(reference.runScheduledOnce).toHaveBeenCalledOnce();
+      await runtime.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("still refreshes on request while intervals.icu rejects the sign-in", async () => {
+    const rejected = "intervals-oauth:fixture-rejected-before-sync-now";
+    recordIntervalsCredentialResponse(rejected, 401);
+    const { runtime, capture, reference } = await makeRuntime({
+      ...config,
+      intervals: { apiKey: rejected, athleteId: "0" },
+    });
+
+    const result = await runtime.runWindowAfter(async () => {});
+    expect(capture).toHaveBeenCalledWith(expect.objectContaining({ apiKey: rejected }));
+    expect(reference.runScheduledOnce).toHaveBeenCalledOnce();
+    expect(result.counts.totalRequests).toBeGreaterThan(0);
+    await runtime.close();
+  });
+
   it("reads an applied intervals overlay at the next store window", async () => {
     let activeConfig: Config = {
       ...config,
@@ -525,6 +724,7 @@ describe("StoreRuntime", () => {
     const root = await mkdtemp(join(await realpath(tmpdir()), "store-runtime-scheduled-error-"));
     roots.push(root);
     const scheduled: Array<() => void> = [];
+    let schedulerNow = Date.parse("1998-07-18T12:00:00.000Z");
     let markRescheduled!: () => void;
     const rescheduled = new Promise<void>((resolve) => {
       markRescheduled = resolve;
@@ -570,7 +770,7 @@ describe("StoreRuntime", () => {
         monotonicNow: () => 1,
         openReadonlyStore: () => emptyReadonlyStore(),
         schedulerDependencies: {
-          nowEpochMs: () => new Date("1998-07-18T12:00:00.000Z").getTime(),
+          nowEpochMs: () => schedulerNow,
           setTimeout: vi.fn((callback: () => void) => {
             scheduled.push(callback);
             if (scheduled.length === 2) markRescheduled();
@@ -582,6 +782,7 @@ describe("StoreRuntime", () => {
     });
     await runtime.runWindow();
     runtime.startScheduler();
+    schedulerNow = Date.parse("1998-07-18T18:00:00.000Z");
     scheduled[0]!();
     await rescheduled;
 
@@ -607,12 +808,11 @@ describe("StoreRuntime", () => {
     await runtime.close();
   });
 
-  it("owns one unref'd six-hour timer, skips overlap, and closes once", async () => {
+  it("owns one unref'd scheduler timer, skips overlap, and closes once", async () => {
     const root = await mkdtemp(join(await realpath(tmpdir()), "store-runtime-timer-"));
     roots.push(root);
     const unref = vi.fn(),
       clear = vi.fn();
-    let delay = 0;
     const handle = { unref } as unknown as ReturnType<typeof setTimeout>;
     let release!: () => void;
     const reference = {
@@ -652,17 +852,13 @@ describe("StoreRuntime", () => {
         openReadonlyStore: () => emptyReadonlyStore(),
         schedulerDependencies: {
           nowEpochMs: () => new Date("1998-07-18T12:00:00.000Z").getTime(),
-          setTimeout: ((_: () => void, ms: number) => {
-            delay = ms;
-            return handle;
-          }) as typeof setTimeout,
+          setTimeout: (() => handle) as unknown as typeof setTimeout,
           clearTimeout: clear as unknown as typeof clearTimeout,
         },
       },
     });
     runtime.startScheduler();
     runtime.startScheduler();
-    expect(delay).toBe(STORE_REFRESH_INTERVAL_MS);
     expect(unref).toHaveBeenCalledTimes(1);
     const first = runtime.runWindow(),
       second = runtime.runWindow();
@@ -776,6 +972,235 @@ describe("StoreRuntime", () => {
       "write:after-window",
     ]);
     await runtime.close();
+  });
+
+  it("admits store work while a window's provider request is in flight, never beside its store steps", async () => {
+    const { runtime, capture, fetch } = await makeRuntime();
+    const trace: string[] = [];
+    let answerProvider!: (response: Response) => void;
+    fetch.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          answerProvider = resolve;
+        }),
+    );
+    capture.mockImplementationOnce(async (options) => {
+      trace.push("window:request");
+      await options.baseFetch!("https://intervals.icu/synthetic");
+      trace.push("window:store");
+      return { manifest };
+    });
+    const window = runtime.runWindow();
+    await expect(
+      runtime.runExclusive(async () => {
+        trace.push("read");
+        return "read";
+      }),
+    ).resolves.toBe("read");
+    expect(trace).toEqual(["window:request", "read"]);
+
+    let finishWrite!: () => void;
+    const write = runtime.runExclusive(async () => {
+      trace.push("write:start");
+      await new Promise<void>((resolve) => {
+        finishWrite = resolve;
+      });
+      trace.push("write:end");
+    });
+    answerProvider(new Response("{}"));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(trace).toEqual(["window:request", "read", "write:start"]);
+    finishWrite();
+    await write;
+    await expect(window).resolves.toMatchObject({ published: true });
+    expect(trace).toEqual(["window:request", "read", "write:start", "write:end", "window:store"]);
+    await runtime.close();
+  });
+
+  it("keeps the store lane free until the whole response body has arrived", async () => {
+    const { runtime, capture, fetch } = await makeRuntime();
+    const trace: string[] = [];
+    let sendBody!: () => void;
+    fetch.mockImplementationOnce(
+      async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              sendBody = () => {
+                controller.enqueue(new TextEncoder().encode('{"rides":3}'));
+                controller.close();
+              };
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+    );
+    capture.mockImplementationOnce(async (options) => {
+      const response = await options.baseFetch!("https://intervals.icu/synthetic");
+      trace.push(`window:${response.status}:${await response.text()}`);
+      return { manifest };
+    });
+    const window = runtime.runWindow();
+    while (sendBody === undefined) await new Promise((resolve) => setImmediate(resolve));
+    await runtime.runExclusive(async () => {
+      trace.push("read:before-body");
+    });
+    sendBody();
+    await window;
+    expect(trace).toEqual(["read:before-body", 'window:200:{"rides":3}']);
+    await runtime.close();
+  });
+
+  it("passes a response without a body through the off-lane fetch", async () => {
+    const { runtime, capture, fetch } = await makeRuntime();
+    fetch.mockImplementationOnce(async () => new Response(null, { status: 304 }));
+    let status: number | undefined;
+    capture.mockImplementationOnce(async (options) => {
+      status = (await options.baseFetch!("https://intervals.icu/synthetic")).status;
+      return { manifest };
+    });
+    await runtime.runWindow();
+    expect(status).toBe(304);
+    await runtime.close();
+  });
+
+  it("admits store work while pre-window work, the curve refresh and the legacy refresh wait on the provider", async () => {
+    const { runtime, reference, refreshCurves, fetch } = await makeRuntime();
+    const trace: string[] = [];
+    const pending: Array<(response: Response) => void> = [];
+    fetch.mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          pending.push(resolve);
+        }),
+    );
+    const nextRequest = async (): Promise<(response: Response) => void> => {
+      while (pending.length === 0) await new Promise((resolve) => setImmediate(resolve));
+      return pending.shift()!;
+    };
+    let answerLegacy!: (value: Awaited<ReturnType<ReferenceRuntime["runScheduledOnce"]>>) => void;
+    vi.mocked(reference.runScheduledOnce).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerLegacy = resolve;
+        }),
+    );
+    refreshCurves.mockImplementationOnce(async (options) => {
+      await options.baseFetch!("https://intervals.icu/synthetic-curves");
+      trace.push("curves:store");
+      return {
+        kind: "promoted" as const,
+        generationId: "a".repeat(64),
+        frozenAt: options.frozenAt.toISOString(),
+        physicalRequests: 4 as const,
+        decodedBytes: 0,
+      };
+    });
+    const window = runtime.runWindowAfter(async (_signal, fetchOffStoreLane) => {
+      await fetchOffStoreLane("https://intervals.icu/synthetic-backfill");
+      trace.push("backfill:store");
+    });
+
+    const answerBackfill = await nextRequest();
+    await runtime.runExclusive(async () => {
+      trace.push("read:during-backfill");
+    });
+    answerBackfill(new Response("{}"));
+
+    while (answerLegacy === undefined) await new Promise((resolve) => setImmediate(resolve));
+    await runtime.runExclusive(async () => {
+      trace.push("read:during-legacy");
+    });
+    answerLegacy({
+      kind: "ran",
+      lastSyncAt: "1998-07-18T12:00:00.000Z",
+      refreshed: [],
+      droppedActivities: {
+        overall: { total: 0, visible: 0, restrictions: [], other: 0 },
+        recent7Days: { total: 0, visible: 0, restrictions: [], other: 0 },
+      },
+    });
+
+    const answerCurves = await nextRequest();
+    await runtime.runExclusive(async () => {
+      trace.push("read:during-curves");
+    });
+    answerCurves(new Response("{}"));
+
+    await expect(window).resolves.toMatchObject({ published: true, legacySucceeded: true });
+    expect(trace).toEqual([
+      "read:during-backfill",
+      "backfill:store",
+      "read:during-legacy",
+      "read:during-curves",
+      "curves:store",
+    ]);
+    await runtime.close();
+  });
+
+  it("keeps windows, activity writes and outside-window work behind a window whose request is in flight", async () => {
+    const { runtime, capture, fetch } = await makeRuntime();
+    const trace: string[] = [];
+    let answerProvider!: (response: Response) => void;
+    fetch.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          answerProvider = resolve;
+        }),
+    );
+    capture.mockImplementationOnce(async (options) => {
+      trace.push("window:request");
+      await options.baseFetch!("https://intervals.icu/synthetic");
+      trace.push("window:store");
+      return { manifest };
+    });
+    const window = runtime.runWindow();
+    const write = runtime.runActivityWrite(
+      async () => {
+        trace.push("write");
+        return "written";
+      },
+      () => [],
+    );
+    const outside = runtime.runOutsideWindow(async () => {
+      trace.push("outside");
+    });
+    const after = runtime.runWindowAfter(async () => {
+      trace.push("after");
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(trace).toEqual(["window:request"]);
+    answerProvider(new Response("{}"));
+    await Promise.all([window, write, outside, after]);
+    expect(trace).toEqual(["window:request", "window:store", "write", "outside", "after"]);
+    await runtime.close();
+  });
+
+  it("aborts and drains a window whose request is in flight when closed", async () => {
+    const { runtime, capture, fetch } = await makeRuntime();
+    let signal!: AbortSignal;
+    fetch.mockImplementationOnce(
+      () =>
+        new Promise<Response>((_, reject) => {
+          signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        }),
+    );
+    capture.mockImplementationOnce(async (options) => {
+      signal = options.budget!.signal;
+      await options.baseFetch!("https://intervals.icu/synthetic");
+      return { manifest };
+    });
+    const window = runtime.runWindow();
+    while (signal === undefined) await Promise.resolve();
+    const behindWindow = runtime.runOutsideWindow(async () => "late");
+    const rejectedWindow = expect(window).rejects.toThrow("Store runtime closed.");
+    const rejectedLate = expect(behindWindow).rejects.toThrow("Store runtime is closed.");
+    await expect(runtime.close()).resolves.toBeUndefined();
+    await rejectedWindow;
+    await rejectedLate;
+    await expect(runtime.runExclusive(async () => "after")).rejects.toThrow(
+      "Store runtime is closed.",
+    );
   });
 
   it("does not let failed work poison a later exclusive admission", async () => {
