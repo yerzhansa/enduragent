@@ -262,9 +262,13 @@
         "proposal": {
           "driftAboveBody": "eFTP on näyttänyt {{date}} alkaen {{range}}, vähintään 3 % yli {{ftp}} W:n. Valmentaja ehdottaa {{watts}} W, hieman alle alimman arviosi 14 päivän ajalta ({{lowest}} W). Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 tällaista päivää.",
           "driftAboveLapsed": "intervals.icu-palvelun eFTP pysyi 14 päivän ajan vähintään 3 % yli {{ftp}} W:n. Valmentaja ehdottaa {{watts}} W. Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 tällaista päivää.",
+          "driftAboveLapsedRide": "intervals.icu-palvelun eFTP pysyi 14 päivän ajan vähintään 3 % yli {{ftp}} W:n. {{ride}} Valmentaja ehdottaa {{watts}} W. Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 tällaista päivää.",
+          "driftAboveRideBody": "eFTP on näyttänyt {{date}} alkaen {{range}}, vähintään 3 % yli {{ftp}} W:n. {{ride}} Valmentaja ehdottaa {{watts}} W, hieman alle alimman arviosi 14 päivän ajalta ({{lowest}} W). Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 tällaista päivää.",
           "driftAboveTitle": "intervals.icu-palvelun arvio on ollut 14 päivää FTP:si yläpuolella",
           "driftBelowBody": "eFTP on näyttänyt {{date}} alkaen {{range}}, vähintään 3 % alle {{ftp}} W:n. Valmentaja ehdottaa {{watts}} W, hieman alle alimman arviosi 14 päivän ajalta ({{lowest}} W). Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 tällaista päivää.",
           "driftBelowLapsed": "intervals.icu-palvelun eFTP pysyi 14 päivän ajan vähintään 3 % alle {{ftp}} W:n. Valmentaja ehdottaa {{watts}} W. Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 tällaista päivää.",
+          "driftBelowLapsedRide": "intervals.icu-palvelun eFTP pysyi 14 päivän ajan vähintään 3 % alle {{ftp}} W:n. {{ride}} Valmentaja ehdottaa {{watts}} W. Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 tällaista päivää.",
+          "driftBelowRideBody": "eFTP on näyttänyt {{date}} alkaen {{range}}, vähintään 3 % alle {{ftp}} W:n. {{ride}} Valmentaja ehdottaa {{watts}} W, hieman alle alimman arviosi 14 päivän ajalta ({{lowest}} W). Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 tällaista päivää.",
           "driftBelowTitle": "intervals.icu-palvelun arvio on ollut 14 päivää FTP:si alapuolella",
           "effectDown": "”Käytä {{watts}} W” kirjoittaa arvon intervals.icu-asetuksiisi vielä yhden vahvistuksen jälkeen. Kaikki tavoitearvot, myös jo olemassa olevat, laskevat itsestään noin {{percent}} %. Se on voimassa tästä päivästä alkaen: aiemmat lenkit ja aiemmat tarkastelut säilyttävät käyttämänsä FTP:n. Kun valitset ”Pidä”, valmentaja odottaa 4 viikkoa ennen kuin ehdottaa taas arvion perusteella; suunniteltuun FTP-testiin vastataan aina.",
           "effectNoFtp": "”Käytä {{watts}} W” kirjoittaa arvon intervals.icu-asetuksiisi vielä yhden vahvistuksen jälkeen. Se on voimassa tästä päivästä alkaen: aiemmat lenkit ja aiemmat tarkastelut säilyttävät käyttämänsä FTP:n. Kun valitset ”Pidä”, valmentaja odottaa 4 viikkoa ennen kuin ehdottaa taas arvion perusteella; suunniteltuun FTP-testiin vastataan aina.",
@@ -275,6 +279,9 @@
           "planTest": "Suunnittele 20 minuutin testi",
           "range": "{{low}}–{{high}} W",
           "rangeOne": "{{watts}} W",
+          "rideBelow": "Harjoituksessa {{workout}} {{date}} jäit alle tavoitearvojen.",
+          "rideHeld": "Harjoituksessa {{workout}} {{date}} pidit {{range}}.",
+          "rideHeldLevel": "Harjoituksessa {{workout}} {{date}} pidit {{range}}, ja syke pysyi tasaisena.",
           "tag": "Valmentajan ehdotus · {{date}}",
           "testBestBody": "Suunnitellussa 20 minuutin testissäsi {{date}} pidit parhaan 20 minuutin aikana {{best}} W. Valmentaja ehdottaa {{watts}} W, 95 % siitä. Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 päivää intervals.icu-palvelun arviota.",
           "testBody": "Suunniteltu 20 minuutin testisi {{date}} asettaa FTP:si arvoon {{watts}} W, 95 % sen parhaasta 20 minuutista. Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 päivää intervals.icu-palvelun arviota.",
@@ -1025,6 +1032,7 @@
       "subtitle": "Luetaan tälle tietokoneelle jo tallennettuja yhteyksiä. Tämä voi kestää hetken heti käynnistyksen jälkeen."
     },
     "error": {
+      "claudeCliCheckFailed": "{{product}} ei saanut {{claudeCode}}-tarkistusta valmiiksi tietokoneella {{computer}}.",
       "configurationUnavailable": "Valmentajan valinnat eivät ole juuri nyt käytettävissä. Tarkista käyttöönotto-osio uudelleen.",
       "credentialReenterRequired": "Tallennettua avainta ei voitu käyttää. Anna se uudelleen jatkaaksesi.",
       "credentialRequired": "Kirjaudu palvelulla {{chatgpt}} tai lisää vähintään yksi mallin avain jatkaaksesi.",

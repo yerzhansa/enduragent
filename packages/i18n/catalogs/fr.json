@@ -262,9 +262,13 @@
         "proposal": {
           "driftAboveBody": "L’eFTP indique {{range}} depuis le {{date}}, soit 3 % ou plus au-dessus de {{ftp}} W. Le coach propose {{watts}} W, juste en dessous de ta plus basse estimation sur 14 jours ({{lowest}} W). Une seule sortie ne déclenche jamais de proposition ; seuls un test FTP prévu ou 14 jours comme ceux-ci le font.",
           "driftAboveLapsed": "L’eFTP d’intervals.icu est restée 3 % ou plus au-dessus de {{ftp}} W pendant 14 jours. Le coach propose {{watts}} W. Une seule sortie ne déclenche jamais de proposition ; seuls un test FTP prévu ou 14 jours comme ceux-ci le font.",
+          "driftAboveLapsedRide": "L’eFTP d’intervals.icu est restée 3 % ou plus au-dessus de {{ftp}} W pendant 14 jours. {{ride}} Le coach propose {{watts}} W. Une seule sortie ne déclenche jamais de proposition ; seuls un test FTP prévu ou 14 jours comme ceux-ci le font.",
+          "driftAboveRideBody": "L’eFTP indique {{range}} depuis le {{date}}, soit 3 % ou plus au-dessus de {{ftp}} W. {{ride}} Le coach propose {{watts}} W, juste en dessous de ta plus basse estimation sur 14 jours ({{lowest}} W). Une seule sortie ne déclenche jamais de proposition ; seuls un test FTP prévu ou 14 jours comme ceux-ci le font.",
           "driftAboveTitle": "L’estimation d’intervals.icu est restée au-dessus de ta FTP pendant 14 jours",
           "driftBelowBody": "L’eFTP indique {{range}} depuis le {{date}}, soit 3 % ou plus en dessous de {{ftp}} W. Le coach propose {{watts}} W, juste en dessous de ta plus basse estimation sur 14 jours ({{lowest}} W). Une seule sortie ne déclenche jamais de proposition ; seuls un test FTP prévu ou 14 jours comme ceux-ci le font.",
           "driftBelowLapsed": "L’eFTP d’intervals.icu est restée 3 % ou plus en dessous de {{ftp}} W pendant 14 jours. Le coach propose {{watts}} W. Une seule sortie ne déclenche jamais de proposition ; seuls un test FTP prévu ou 14 jours comme ceux-ci le font.",
+          "driftBelowLapsedRide": "L’eFTP d’intervals.icu est restée 3 % ou plus en dessous de {{ftp}} W pendant 14 jours. {{ride}} Le coach propose {{watts}} W. Une seule sortie ne déclenche jamais de proposition ; seuls un test FTP prévu ou 14 jours comme ceux-ci le font.",
+          "driftBelowRideBody": "L’eFTP indique {{range}} depuis le {{date}}, soit 3 % ou plus en dessous de {{ftp}} W. {{ride}} Le coach propose {{watts}} W, juste en dessous de ta plus basse estimation sur 14 jours ({{lowest}} W). Une seule sortie ne déclenche jamais de proposition ; seuls un test FTP prévu ou 14 jours comme ceux-ci le font.",
           "driftBelowTitle": "L’estimation d’intervals.icu est restée en dessous de ta FTP pendant 14 jours",
           "effectDown": "« Utiliser {{watts}} W » l’enregistre dans tes paramètres intervals.icu après une confirmation de plus. Toutes les cibles, y compris celles déjà en place, baissent d’elles-mêmes d’environ {{percent}} %. Cela compte à partir d’aujourd’hui : les sorties et revues passées gardent la FTP qu’elles utilisaient. Après « Garder », le coach attend 4 semaines avant de proposer à nouveau d’après l’estimation ; un test FTP prévu reçoit toujours une réponse.",
           "effectNoFtp": "« Utiliser {{watts}} W » l’enregistre dans tes paramètres intervals.icu après une confirmation de plus. Cela compte à partir d’aujourd’hui : les sorties et revues passées gardent la FTP qu’elles utilisaient. Après « Garder », le coach attend 4 semaines avant de proposer à nouveau d’après l’estimation ; un test FTP prévu reçoit toujours une réponse.",
@@ -275,6 +279,9 @@
           "planTest": "Prévoir un test de 20 minutes",
           "range": "de {{low}} à {{high}} W",
           "rangeOne": "{{watts}} W",
+          "rideBelow": "Pendant {{workout}} du {{date}}, tu étais en dessous des cibles.",
+          "rideHeld": "Pendant {{workout}} du {{date}}, tu as tenu {{range}}.",
+          "rideHeldLevel": "Pendant {{workout}} du {{date}}, tu as tenu {{range}} avec une fréquence cardiaque stable.",
           "tag": "Proposé par le coach · {{date}}",
           "testBestBody": "Lors de ton test de 20 minutes prévu le {{date}}, tu as tenu {{best}} W sur tes 20 meilleures minutes. Le coach propose {{watts}} W, soit 95 % de cette valeur. Une seule sortie ne déclenche jamais de proposition ; seuls un test FTP prévu ou 14 jours d’estimation d’intervals.icu le font.",
           "testBody": "Ton test de 20 minutes prévu le {{date}} place ta FTP à {{watts}} W, soit 95 % de ses 20 meilleures minutes. Une seule sortie ne déclenche jamais de proposition ; seuls un test FTP prévu ou 14 jours d’estimation d’intervals.icu le font.",
@@ -1025,6 +1032,7 @@
       "subtitle": "Lecture des connexions déjà enregistrées sur cet ordinateur. Cela peut prendre un moment juste après le démarrage."
     },
     "error": {
+      "claudeCliCheckFailed": "{{product}} n’a pas pu terminer la vérification de {{claudeCode}} sur {{computer}}.",
       "configurationUnavailable": "Les choix du coach sont indisponibles pour le moment. Vérifie à nouveau la zone de configuration.",
       "credentialReenterRequired": "Cette clé enregistrée n’a pas pu être utilisée. Saisis-la à nouveau pour continuer.",
       "credentialRequired": "Connecte-toi avec {{chatgpt}} ou ajoute au moins une clé de modèle pour continuer.",

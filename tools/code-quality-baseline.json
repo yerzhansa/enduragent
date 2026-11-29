@@ -417,8 +417,8 @@
     "tools/shift-to-synthetic-epoch.ts": 3
   },
   "file-length": {
-    "apps/desktop-renderer/src/chat/controller.ts": 3056,
-    "apps/desktop-renderer/src/onboarding/controller.ts": 1081,
+    "apps/desktop-renderer/src/chat/controller.ts": 3048,
+    "apps/desktop-renderer/src/onboarding/controller.ts": 1047,
     "apps/desktop-renderer/src/settings/telegram-controller.ts": 862,
     "apps/desktop-renderer/src/state/adapters/plan.ts": 1479,
     "apps/desktop-renderer/src/ui/chat/PlanChangeCards.tsx": 897,

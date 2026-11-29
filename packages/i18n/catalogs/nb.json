@@ -262,9 +262,13 @@
         "proposal": {
           "driftAboveBody": "eFTP har vist {{range}} siden {{date}}, 3% eller mer over {{ftp}} W. Treneren foreslår {{watts}} W, rett under det laveste estimatet ditt på 14 dager ({{lowest}} W). En enkelt tur starter aldri et forslag; det gjør bare en planlagt FTP-test eller 14 slike dager.",
           "driftAboveLapsed": "eFTP fra intervals.icu lå 3% eller mer over {{ftp}} W i 14 dager. Treneren foreslår {{watts}} W. En enkelt tur starter aldri et forslag; det gjør bare en planlagt FTP-test eller 14 slike dager.",
+          "driftAboveLapsedRide": "eFTP fra intervals.icu lå 3% eller mer over {{ftp}} W i 14 dager. {{ride}} Treneren foreslår {{watts}} W. En enkelt tur starter aldri et forslag; det gjør bare en planlagt FTP-test eller 14 slike dager.",
+          "driftAboveRideBody": "eFTP har vist {{range}} siden {{date}}, 3% eller mer over {{ftp}} W. {{ride}} Treneren foreslår {{watts}} W, rett under det laveste estimatet ditt på 14 dager ({{lowest}} W). En enkelt tur starter aldri et forslag; det gjør bare en planlagt FTP-test eller 14 slike dager.",
           "driftAboveTitle": "Estimatet fra intervals.icu har ligget over FTP-en din i 14 dager",
           "driftBelowBody": "eFTP har vist {{range}} siden {{date}}, 3% eller mer under {{ftp}} W. Treneren foreslår {{watts}} W, rett under det laveste estimatet ditt på 14 dager ({{lowest}} W). En enkelt tur starter aldri et forslag; det gjør bare en planlagt FTP-test eller 14 slike dager.",
           "driftBelowLapsed": "eFTP fra intervals.icu lå 3% eller mer under {{ftp}} W i 14 dager. Treneren foreslår {{watts}} W. En enkelt tur starter aldri et forslag; det gjør bare en planlagt FTP-test eller 14 slike dager.",
+          "driftBelowLapsedRide": "eFTP fra intervals.icu lå 3% eller mer under {{ftp}} W i 14 dager. {{ride}} Treneren foreslår {{watts}} W. En enkelt tur starter aldri et forslag; det gjør bare en planlagt FTP-test eller 14 slike dager.",
+          "driftBelowRideBody": "eFTP har vist {{range}} siden {{date}}, 3% eller mer under {{ftp}} W. {{ride}} Treneren foreslår {{watts}} W, rett under det laveste estimatet ditt på 14 dager ({{lowest}} W). En enkelt tur starter aldri et forslag; det gjør bare en planlagt FTP-test eller 14 slike dager.",
           "driftBelowTitle": "Estimatet fra intervals.icu har ligget under FTP-en din i 14 dager",
           "effectDown": "«Bruk {{watts}} W» skriver verdien til intervals.icu-innstillingene dine etter én bekreftelse til. Alle mål, også de som allerede ligger der, synker av seg selv med omtrent {{percent}}%. Det gjelder fra i dag: tidligere turer og tidligere gjennomganger beholder FTP-en de brukte. Etter «Behold» venter treneren 4 uker før det kommer et nytt forslag ut fra estimatet; en planlagt FTP-test blir alltid besvart.",
           "effectNoFtp": "«Bruk {{watts}} W» skriver verdien til intervals.icu-innstillingene dine etter én bekreftelse til. Det gjelder fra i dag: tidligere turer og tidligere gjennomganger beholder FTP-en de brukte. Etter «Behold» venter treneren 4 uker før det kommer et nytt forslag ut fra estimatet; en planlagt FTP-test blir alltid besvart.",
@@ -275,6 +279,9 @@
           "planTest": "Planlegg en 20-minutterstest",
           "range": "{{low}} til {{high}} W",
           "rangeOne": "{{watts}} W",
+          "rideBelow": "På {{workout}} {{date}} lå du under målene.",
+          "rideHeld": "På {{workout}} {{date}} holdt du {{range}}.",
+          "rideHeldLevel": "På {{workout}} {{date}} holdt du {{range}} med stabil puls.",
           "tag": "Foreslått av treneren · {{date}}",
           "testBestBody": "På den planlagte 20-minutterstesten din {{date}} holdt du {{best}} W i de beste 20 minuttene. Treneren foreslår {{watts}} W, 95% av det. En enkelt tur starter aldri et forslag; det gjør bare en planlagt FTP-test eller 14 dager med estimatet fra intervals.icu.",
           "testBody": "Den planlagte 20-minutterstesten din {{date}} gir en FTP på {{watts}} W, 95% av de beste 20 minuttene. En enkelt tur starter aldri et forslag; det gjør bare en planlagt FTP-test eller 14 dager med estimatet fra intervals.icu.",
@@ -1025,6 +1032,7 @@
       "subtitle": "Leser tilkoblingene som allerede er lagret på denne datamaskinen. Dette kan ta litt tid rett etter oppstart."
     },
     "error": {
+      "claudeCliCheckFailed": "{{product}} kunne ikke fullføre sjekken av {{claudeCode}} på {{computer}}.",
       "configurationUnavailable": "Trenervalg er utilgjengelige akkurat nå. Sjekk oppsettområdet igjen.",
       "credentialReenterRequired": "Den lagrede nøkkelen kunne ikke brukes. Skriv den inn på nytt for å fortsette.",
       "credentialRequired": "Logg på med {{chatgpt}} eller legg til minst én modellnøkkel for å fortsette.",
