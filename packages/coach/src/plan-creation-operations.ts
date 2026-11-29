@@ -56,6 +56,7 @@ import {
   type PlanCreationAnswerKey,
 } from "./plan-creation-answer-flow.js";
 import type { FtpFacts, FtpFactsSource } from "./plan-creation-ftp.js";
+import { createStoredFtpFacts } from "./plan-creation-ftp-facts.js";
 
 export { projectPlanCreationCard } from "./plan-creation-answers.js";
 
@@ -111,12 +112,22 @@ export function createPlanCreationOperations(input: {
   now?: () => number;
 }): PlanCreationHost {
   const baselineEvidence = input.baselineEvidence ?? defaultBaselineEvidence;
-  const readFtpFacts = async (): Promise<FtpFacts | undefined> => input.ftpFacts?.read();
   const today = input.today ?? (() => new Date().toISOString().slice(0, 10));
   const todayDateKey = input.todayDateKey ?? (() => dateKeyFromText(today()));
   const timezone = input.timezone ?? (() => "UTC");
   const now = input.now ?? Date.now;
   const calendarConnected = input.calendarConnected ?? (() => false);
+  const ftpFacts =
+    input.ftpFacts ??
+    (input.ftp === undefined
+      ? undefined
+      : createStoredFtpFacts({
+          store: input.store,
+          athleteId: input.ftp.athleteId,
+          connected: calendarConnected,
+          todayDateKey,
+        }));
+  const readFtpFacts = async (): Promise<FtpFacts | undefined> => ftpFacts?.read();
   const intervalsConfigured = input.intervalsConfigured ?? calendarConnected;
   const legacyPlan = input.legacyPlan ?? (async () => null);
   const stamp = async (commandId: string, digest: string) => {

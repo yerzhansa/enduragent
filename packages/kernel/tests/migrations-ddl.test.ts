@@ -62,6 +62,7 @@ const EXPECTED_FULL_TABLES = [
   "planning_calendar_setting",
   "ftp_proposal_state",
   "ftp_accepted",
+  "plan_start_ftp",
   "plan_source_request",
   "plan_weekly_review",
   "plan_workout",
@@ -248,6 +249,7 @@ describe("001_init migration", () => {
       { version: 37, name: "037_activity_review" },
       { version: 38, name: "038_one_ftp" },
       { version: 39, name: "039_plan_workout_note" },
+      { version: 40, name: "040_plan_start_ftp" },
     ]);
     expect(typeof MIGRATIONS[0].sql).toBe("string");
     expect(MIGRATIONS[0].sql).toContain("CREATE TABLE athlete");
@@ -339,7 +341,7 @@ describe("001_init migration", () => {
     expect(MIGRATIONS[2]!.sql).toBe(MIGRATION_003);
   });
 
-  it("applies all migrations with exactly ninety-one tables and no foreign-key violations", () => {
+  it("applies all migrations with exactly ninety-two tables and no foreign-key violations", () => {
     db = openFull();
     const names = (
       db
@@ -349,7 +351,7 @@ describe("001_init migration", () => {
       .map((row) => row.name)
       .sort();
     expect(names).toEqual([...EXPECTED_FULL_TABLES].sort());
-    expect(names).toHaveLength(91);
+    expect(names).toHaveLength(92);
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   });
 
@@ -910,6 +912,7 @@ describe("001_init migration", () => {
       { table: "planning_calendar_setting", orderBy: "id" },
       { table: "ftp_proposal_state", orderBy: "id" },
       { table: "ftp_accepted", orderBy: "set_at_ms, id" },
+      { table: "plan_start_ftp", orderBy: "plan_id" },
       { table: "plan_source_request", orderBy: "conversation_id, created_at_ms, id" },
       { table: "plan_workout", orderBy: "plan_id, date_key, id" },
       { table: "plan_workout_drift", orderBy: "plan_id, detected_at_ms, id" },
@@ -938,7 +941,7 @@ describe("001_init migration", () => {
       { table: "workout", orderBy: "workout_key" },
       { table: "zone_set_history", orderBy: "id" },
     ]);
-    expect(DUMP_TABLES).toHaveLength(78);
+    expect(DUMP_TABLES).toHaveLength(79);
     expect(DUMP_TABLES.map(({ table }) => String(table))).not.toContain("source_watermark");
     expect(DUMP_TABLES.map(({ table }) => String(table))).not.toContain("sync_operation");
     expect(DUMP_TABLES.map(({ table }) => String(table))).not.toContain("sync_failure");
@@ -995,7 +998,7 @@ candidate_id,artifact_kind,artifact_id,member_id,source_kind,source_session_seq,
     }>;
     expect(tables.find((row) => row.name === "sync_failure")?.strict).toBe(1);
     expect(db.prepare("PRAGMA foreign_key_list(sync_failure)").all()).toEqual([]);
-    expect(DUMP_TABLES).toHaveLength(78);
+    expect(DUMP_TABLES).toHaveLength(79);
     expect(DERIVED_TABLES).toHaveLength(12);
     expect(PURE_AUTHORED_TABLES).not.toContain("sync_failure");
     expect(MIXED_AUTHORED_TABLES).not.toContain("sync_failure");
@@ -1054,7 +1057,7 @@ candidate_id,artifact_kind,artifact_id,member_id,source_kind,source_session_seq,
       expect(tables.find((row) => row.name === name)?.strict).toBe(1);
     }
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
-    expect(DUMP_TABLES).toHaveLength(78);
+    expect(DUMP_TABLES).toHaveLength(79);
     expect(DUMP_TABLES.map(({ table }) => table)).not.toContain("analytics_curve_refresh_failure");
     expect(DERIVED_TABLES).not.toContain("analytics_curve_generation");
   });
@@ -1394,7 +1397,56 @@ candidate_id,artifact_kind,artifact_id,member_id,source_kind,source_session_seq,
     expect(() => db!.prepare("DELETE FROM training_history_backfill_checkpoint").run()).toThrow(
       /append-only/,
     );
-    expect(DUMP_TABLES).toHaveLength(78);
+    expect(DUMP_TABLES).toHaveLength(79);
     expect(DERIVED_TABLES).toHaveLength(12);
+  });
+});
+
+describe("040_plan_start_ftp migration", () => {
+  const accepted = (id: string, basis: string) =>
+    `INSERT INTO ftp_accepted (id,athlete_id,watts,previous_watts,basis,set_at_ms,icu_updated_ms,written_at_ms)
+VALUES ('${id}','i1998',276,NULL,'${basis}',884000000000,884000000000,884000000000)`;
+
+  it("keeps earlier accepted FTPs and accepts the two FTPs set at a Plan's first Approve", () => {
+    db = openMigrated();
+    for (const migration of MIGRATIONS.slice(1).filter(({ version }) => version < 40))
+      db.exec(migration.sql);
+    db.exec(accepted("0000000000000000000000000A", "drift"));
+    expect(() => db?.exec(accepted("0000000000000000000000000B", "plan-typed"))).toThrow();
+
+    db.exec(MIGRATIONS.find(({ version }) => version === 40)?.sql ?? "");
+
+    db.exec(accepted("0000000000000000000000000B", "plan-estimate"));
+    db.exec(accepted("0000000000000000000000000C", "plan-typed"));
+    expect(() => db?.exec(accepted("0000000000000000000000000D", "chosen"))).toThrow();
+    expect(
+      db
+        .prepare("SELECT id, basis FROM ftp_accepted ORDER BY id")
+        .all()
+        .map((row) => ({ ...row })),
+    ).toEqual([
+      { id: "0000000000000000000000000A", basis: "drift" },
+      { id: "0000000000000000000000000B", basis: "plan-estimate" },
+      { id: "0000000000000000000000000C", basis: "plan-typed" },
+    ]);
+    expect(
+      db
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='ftp_accepted' AND name NOT LIKE 'sqlite_%'",
+        )
+        .all(),
+    ).toEqual([{ name: "idx_ftp_accepted_set" }]);
+  });
+
+  it("records one first-Approve FTP outcome per Plan, with watts unless it went by feel", () => {
+    db = openFull();
+    const outcome = (outcomeKind: string, watts: number | null) =>
+      `INSERT INTO plan_start_ftp (plan_id,outcome,watts,decided_at_ms) VALUES ('0000000000000000000000000P','${outcomeKind}',${watts === null ? "NULL" : watts},884000000000)`;
+    expect(() => db?.exec(outcome("written", 276))).toThrow(/FOREIGN KEY/);
+    expect(() => db?.exec(outcome("attempted", 276))).toThrow(/FOREIGN KEY/);
+    expect(() => db?.exec(outcome("by-feel", 276))).toThrow(/CHECK/);
+    expect(() => db?.exec(outcome("icu-has", null))).toThrow(/CHECK/);
+    expect(() => db?.exec(outcome("attempted", null))).toThrow(/CHECK/);
+    expect(() => db?.exec(outcome("skipped", null))).toThrow(/CHECK/);
   });
 });

@@ -12863,6 +12863,122 @@
     "chat.planChange.ftpTestRemovedWeeklyHours": {
       "sourceHash": "a04812e0c537af55dd52e55f95fc0f162fa4943b3844fc8328cbd741dc341ed4",
       "translatedBy": "model"
+    },
+    "activity.review.ftp.historyPlanEstimate": {
+      "sourceHash": "d0759d8be6696ef71390263ad9f441bde07a6693a76e32abf0077c3dfd69131d",
+      "translatedBy": "model"
+    },
+    "activity.review.ftp.historyPlanTyped": {
+      "sourceHash": "f45b7dd99b1aa3211199d6d83aea92ffb6b163678851d9771e3f4a78cbe2009e",
+      "translatedBy": "model"
+    },
+    "activity.review.ftp.sourcePlan": {
+      "sourceHash": "fade024f1dcbe208b3edf6517e9a538c4859bb7fd8961243038d1fa30aca1227",
+      "translatedBy": "model"
+    },
+    "plan.calendar.approve.ftp.byFeel": {
+      "sourceHash": "18f3efede384ea52733a606a76db93a88cc168a0b9f80800b1e6d1a3fc9f61a3",
+      "translatedBy": "model"
+    },
+    "plan.calendar.approve.ftp.failed": {
+      "sourceHash": "c64e6c354b36d5e06d45be889a663b116dbfa46d061c28b175b373ce858a14d3",
+      "translatedBy": "model"
+    },
+    "plan.calendar.approve.ftp.fromToday": {
+      "sourceHash": "4627761af2549371eab5a875814228f540ef2ceddebbf0b9a7f0ca68f1b5110e",
+      "translatedBy": "model"
+    },
+    "plan.calendar.approve.ftp.header": {
+      "sourceHash": "1e68ab487312005fb59cdec6a2ff210036a5d88b223619b5f84ffebf4e40746a",
+      "translatedBy": "model"
+    },
+    "plan.calendar.approve.ftp.icuHas": {
+      "sourceHash": "ca477763a5bf309b143066dc4756ffb877cc4472d13ba85a712dcc92befc09d1",
+      "translatedBy": "model"
+    },
+    "plan.calendar.approve.ftp.noRide": {
+      "sourceHash": "d4911c943b33b02b6f74ac609a8824d3e2a6faa6c61b0713d819e973110c2895",
+      "translatedBy": "model"
+    },
+    "plan.calendar.approve.ftp.sets": {
+      "sourceHash": "046dadc2622b8347335ada420ad7a5bbe00aa727082a5472fb3029281ccd957f",
+      "translatedBy": "model"
+    },
+    "plan.calendar.banner.firstLead": {
+      "sourceHash": "2dd2a21a1b4da23da04a67f7040f866320864707a4fe99665c455222cb761d73",
+      "translatedBy": "model"
+    },
+    "plan.calendar.banner.firstOne_one": {
+      "sourceHash": "3961f7d0722c3aedb8392985ba5d77fbea804cea0cae5d08207e96c4e95e1811",
+      "translatedBy": "model"
+    },
+    "plan.calendar.banner.firstOne_few": {
+      "sourceHash": "0abc028bd04e7df8ed5dd84df93d8efe964d9b70f6e03db20a9e6e91b4cdd2d7",
+      "translatedBy": "model"
+    },
+    "plan.calendar.banner.firstOne_many": {
+      "sourceHash": "0abc028bd04e7df8ed5dd84df93d8efe964d9b70f6e03db20a9e6e91b4cdd2d7",
+      "translatedBy": "model"
+    },
+    "plan.calendar.banner.firstOne_other": {
+      "sourceHash": "0abc028bd04e7df8ed5dd84df93d8efe964d9b70f6e03db20a9e6e91b4cdd2d7",
+      "translatedBy": "model"
+    },
+    "plan.calendar.banner.firstOneFtp_one": {
+      "sourceHash": "ae055abf34c03d27ecb37aa8ead56c66b1f15e0536e35b2b069abb0727574d7d",
+      "translatedBy": "model"
+    },
+    "plan.calendar.banner.firstOneFtp_few": {
+      "sourceHash": "d780dc2e26352a9c03a0d16bdb95f688887032175c330a00eb64ce37a35bdeee",
+      "translatedBy": "model"
+    },
+    "plan.calendar.banner.firstOneFtp_many": {
+      "sourceHash": "d780dc2e26352a9c03a0d16bdb95f688887032175c330a00eb64ce37a35bdeee",
+      "translatedBy": "model"
+    },
+    "plan.calendar.banner.firstOneFtp_other": {
+      "sourceHash": "d780dc2e26352a9c03a0d16bdb95f688887032175c330a00eb64ce37a35bdeee",
+      "translatedBy": "model"
+    },
+    "plan.calendar.banner.firstTwo_one": {
+      "sourceHash": "be1a2c4da570be8071bcd65b2701f411fd7b3a37894cb33b4c68a4904fd9b77b",
+      "translatedBy": "model"
+    },
+    "plan.calendar.banner.firstTwo_few": {
+      "sourceHash": "7e19783549d87b103e6fc929f3bd47ccf9eed3f059f9241c8be6c9eea6f74ca1",
+      "translatedBy": "model"
+    },
+    "plan.calendar.banner.firstTwo_many": {
+      "sourceHash": "7e19783549d87b103e6fc929f3bd47ccf9eed3f059f9241c8be6c9eea6f74ca1",
+      "translatedBy": "model"
+    },
+    "plan.calendar.banner.firstTwo_other": {
+      "sourceHash": "7e19783549d87b103e6fc929f3bd47ccf9eed3f059f9241c8be6c9eea6f74ca1",
+      "translatedBy": "model"
+    },
+    "plan.calendar.banner.firstTwoFtp_one": {
+      "sourceHash": "46049442009200367cba3b8683f16c4189b7c971c0f26b4cb12026a51bfbdc1b",
+      "translatedBy": "model"
+    },
+    "plan.calendar.banner.firstTwoFtp_few": {
+      "sourceHash": "94ff4e2d46d0cf9ada54922af7a7beb2652b8f2a4dcf640979a0da90b681a100",
+      "translatedBy": "model"
+    },
+    "plan.calendar.banner.firstTwoFtp_many": {
+      "sourceHash": "94ff4e2d46d0cf9ada54922af7a7beb2652b8f2a4dcf640979a0da90b681a100",
+      "translatedBy": "model"
+    },
+    "plan.calendar.banner.firstTwoFtp_other": {
+      "sourceHash": "94ff4e2d46d0cf9ada54922af7a7beb2652b8f2a4dcf640979a0da90b681a100",
+      "translatedBy": "model"
+    },
+    "plan.calendar.workout.ftpLinePending": {
+      "sourceHash": "a54ffd7e334fabbad39fe0d1f07a3358763a85d240946c4da4cde0c2783b820a",
+      "translatedBy": "model"
+    },
+    "plan.calendar.approve.ftp.icuHasSame": {
+      "sourceHash": "0402537f53e52cc572a059bfb533cd6780f3c702d8cef555d1a0df2f43ba16cb",
+      "translatedBy": "model"
     }
   }
 }

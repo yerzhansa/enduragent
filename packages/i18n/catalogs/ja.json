@@ -157,6 +157,8 @@
         "historyFirstSync": "アプリの初回同期時にintervals.icuにあった値",
         "historyFrom": "設定元",
         "historyLabel": "FTP履歴",
+        "historyPlanEstimate": "intervals.icuの推定値。プランの承認時に選択",
+        "historyPlanTyped": "ご自身で入力。プランの承認時にintervals.icuで設定",
         "historyWatts": "FTP",
         "historyYou": "intervals.icuでご自身が設定",
         "indoorSource": "· {{source}}",
@@ -204,6 +206,7 @@
         "sourceCoach": "{{date}}にコーチの提案からintervals.icuで設定",
         "sourceFromIntervals": "intervals.icuから取得",
         "sourceInIntervals": "intervals.icuの値",
+        "sourcePlan": "{{date}}のプラン承認時にintervals.icuで設定",
         "sourceYou": "{{date}}にintervals.icuでご自身が設定",
         "title": "FTP",
         "unavailable": "FTPを読み込めませんでした。閉じてからもう一度お試しください。"
@@ -1797,6 +1800,16 @@
         "connect": "intervals.icuに接続",
         "dayRange": "{{first}}〜{{last}}",
         "failed": "{{total}}件中{{sent}}件を送信しました。送信できなかった日: {{days}}。intervals.icuから応答がありませんでした。",
+        "ftp": {
+          "byFeel": "感覚による目標で送信",
+          "failed": "FTPを設定できませんでした。intervals.icuから応答がありませんでした。まだ何も送信されていません。",
+          "fromToday": "今日から適用されます。過去のライドは当時のFTPのままです。",
+          "header": "あなたのFTP",
+          "icuHas": "intervals.icuにFTPが設定されています: {{watts}} W。ワークアウトにはこの値が使われるため、アプリは{{chosen}} Wを設定しません。",
+          "icuHasSame": "intervals.icuにはすでにあなたのFTP（{{watts}} W）が設定されているため、アプリで設定する必要はありません。",
+          "noRide": "intervals.icuにサイクリングの設定がなくなりました。スポーツ設定で「Ride」を追加してから、再試行してください。",
+          "sets": "intervals.icuのFTPを{{watts}} Wに設定します"
+        },
         "loginBody": "以降の週は、アプリの実行中にのみ送信されます。ウィンドウは閉じていてもかまいません。予定どおりに送信されるよう、オンにしてください。設定と同じスイッチです。",
         "loginTitle": "ログイン時にEnduragentを起動",
         "notConnected": "intervals.icuに接続されていません。プランは保存済みで、これらのワークアウトは「プランのみ」としてここで待機します。",
@@ -1831,6 +1844,11 @@
       },
       "banner": {
         "detail_other": "ワークアウト{{count}}件、{{duration}}、{{date}}から。承認すると送信されます。",
+        "firstLead": "プランはまだintervals.icuにありません。",
+        "firstOne_other": "最初のトレーニング週（ワークアウト{{count}}件）が承認待ちです。",
+        "firstOneFtp_other": "最初のトレーニング週（ワークアウト{{count}}件）とFTP {{watts}} Wが承認待ちです。",
+        "firstTwo_other": "最初の2つのトレーニング週（ワークアウト{{count}}件）が承認待ちです。",
+        "firstTwoFtp_other": "最初の2つのトレーニング週（ワークアウト{{count}}件）とFTP {{watts}} Wが承認待ちです。",
         "lead": "第{{week}}週の準備ができました:",
         "review": "確認して承認"
       },
@@ -2041,6 +2059,7 @@
         "close": "閉じる",
         "export": "この日のワークアウトをエクスポート",
         "ftpLine": "目標値はintervals.icuから取得したFTP {{watts}} Wを使用しています。",
+        "ftpLinePending": "目標値はFTP {{watts}} Wを使用しています。この値は承認時にintervals.icuに設定されます。",
         "load": "負荷 ≈ {{load}}",
         "max": "最大",
         "move": "移動…",

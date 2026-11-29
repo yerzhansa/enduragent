@@ -157,6 +157,8 @@
         "historyFirstSync": "应用首次同步时 intervals.icu 中的值",
         "historyFrom": "来源",
         "historyLabel": "FTP 历史",
+        "historyPlanEstimate": "intervals.icu 的估算值；你在批准计划时选择了它",
+        "historyPlanTyped": "由你输入；批准计划时在 intervals.icu 中设置",
         "historyWatts": "FTP",
         "historyYou": "由你在 intervals.icu 中设置",
         "indoorSource": "· {{source}}",
@@ -204,6 +206,7 @@
         "sourceCoach": "于 {{date}} 根据教练的建议在 intervals.icu 中设置",
         "sourceFromIntervals": "来自 intervals.icu",
         "sourceInIntervals": "intervals.icu 中的值",
+        "sourcePlan": "于 {{date}} 批准计划时在 intervals.icu 中设置",
         "sourceYou": "由你于 {{date}} 在 intervals.icu 中设置",
         "title": "FTP",
         "unavailable": "无法读取 FTP。请关闭后重试。"
@@ -1797,6 +1800,16 @@
         "connect": "连接 intervals.icu",
         "dayRange": "{{first}}–{{last}}",
         "failed": "已发送 {{sent}}/{{total}}。发送失败：{{days}}，intervals.icu 没有响应。",
+        "ftp": {
+          "byFeel": "按体感目标发送",
+          "failed": "未能设置 FTP：intervals.icu 没有响应。尚未发送任何内容。",
+          "fromToday": "从今天起生效。过去的骑行保留当时使用的 FTP。",
+          "header": "你的 FTP",
+          "icuHas": "intervals.icu 现已有 FTP：{{watts}} W。训练课程会使用此值，因此应用不会设置 {{chosen}} W。",
+          "icuHasSame": "intervals.icu 已有你的 FTP：{{watts}} W，因此应用无需设置。",
+          "noRide": "intervals.icu 中已没有骑行设置。请在运动设置中添加“Ride”，然后重试。",
+          "sets": "将 intervals.icu 中的 FTP 设置为 {{watts}} W"
+        },
         "loginBody": "后续训练周只会在应用运行时发送；关闭窗口没有关系。开启此选项，确保按时发送。它与设置中的开关相同。",
         "loginTitle": "登录时启动 Enduragent",
         "notConnected": "intervals.icu 未连接。计划已保存，这些训练课程会标记为“仅在计划中”并在此等待。",
@@ -1831,6 +1844,11 @@
       },
       "banner": {
         "detail_other": "{{count}} 次训练课程，{{duration}}，{{date}}起。批准后发送。",
+        "firstLead": "计划尚未在 intervals.icu 上。",
+        "firstOne_other": "第一个训练周（共 {{count}} 次训练课程）正在等待批准。",
+        "firstOneFtp_other": "第一个训练周（共 {{count}} 次训练课程）和 {{watts}} W 的 FTP 正在等待批准。",
+        "firstTwo_other": "前两个训练周（共 {{count}} 次训练课程）正在等待批准。",
+        "firstTwoFtp_other": "前两个训练周（共 {{count}} 次训练课程）和 {{watts}} W 的 FTP 正在等待批准。",
         "lead": "第 {{week}} 周已就绪：",
         "review": "查看并批准"
       },
@@ -2041,6 +2059,7 @@
         "close": "关闭",
         "export": "导出这一天的训练课程",
         "ftpLine": "目标使用来自 intervals.icu 的 FTP {{watts}} W。",
+        "ftpLinePending": "目标使用 FTP {{watts}} W，批准后将在 intervals.icu 中设置。",
         "load": "训练负荷 ≈ {{load}}",
         "max": "最大",
         "move": "移动…",

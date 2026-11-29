@@ -110,6 +110,7 @@ function show(calendar = read()) {
         approve: vi.fn(),
         notNow: vi.fn(),
         retry: vi.fn(),
+        sendByFeel: vi.fn(),
         connect: vi.fn(),
       },
     });
@@ -213,6 +214,34 @@ describe("the workout card's content", () => {
     expect(plain(card.querySelector("[data-workout-ftp]"))).toBe(
       "Targets by feel until an FTP is set.",
     );
+  });
+
+  it("uses the chosen FTP until Approve and says it will be set then", async () => {
+    const card = await openControlledEffort({
+      ...withContent(null),
+      startFtp: { kind: "sets", watts: 276 },
+    });
+    const steps = within(card).getByRole("list", { name: "Steps" });
+    expect(within(steps).getAllByRole("listitem").map(plain)).toEqual([
+      "10mWarm-up45–65% · 124–179 W",
+      "3 × 6mIntervals, 3m easy after each88–94% · 243–259 W",
+      "8mCool-down45% · 124 W",
+    ]);
+    expect(card.querySelector("[data-workout-ftp]")).toHaveAttribute("data-workout-ftp", "pending");
+    expect(plain(card.querySelector("[data-workout-ftp]"))).toBe(
+      "Targets use FTP 276 W, set in intervals.icu when you approve.",
+    );
+  });
+
+  it("lets a synced intervals.icu FTP win over the chosen one", async () => {
+    const card = await openControlledEffort({
+      ...withContent({ watts: 281, dateKey: 19980105 }),
+      startFtp: { kind: "icu-has", watts: 281, chosenWatts: 276 },
+    });
+    expect(plain(card.querySelector("[data-workout-ftp]"))).toBe(
+      "Targets use FTP 281 W from intervals.icu.",
+    );
+    expect(plain(card)).not.toContain("276");
   });
 
   it("keeps today's card for a workout with no content", async () => {

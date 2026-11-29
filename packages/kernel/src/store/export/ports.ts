@@ -111,6 +111,7 @@ export const PURE_AUTHORED_TABLES = [
   "planning_calendar_setting",
   "ftp_proposal_state",
   "ftp_accepted",
+  "plan_start_ftp",
   "plan_source_request",
   "plan_workout",
   "plan_workout_drift",

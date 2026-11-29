@@ -1,6 +1,8 @@
 import type {
   PlanCalendarEndingWorkout,
   PlanCalendarReplacing,
+  PlanCalendarStartFtp,
+  PlanCalendarStartFtpFailure,
   PlanCalendarWorkout,
 } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
@@ -8,12 +10,15 @@ import { Button } from "@enduragent/ui";
 import { useEffect, useRef, type ReactElement } from "react";
 import { comingOff, type ApprovalWeek, type PendingApproval } from "../../calendar/approval";
 import type { LoginSwitch } from "../../calendar/settings-controller";
+import { ApproveFtpBlock, ApproveFtpFailure } from "./ApproveFtpBlock";
 import { useCalendarText, type CalendarText } from "./calendar-text";
 import { ComesOff, SHEET_ROW, StaysOn } from "./ReplaceBlocks";
 
 export type ApproveSheetPhase =
   | { readonly kind: "open" }
   | { readonly kind: "approving" }
+  | { readonly kind: "setting-ftp" }
+  | { readonly kind: "ftp-failed"; readonly cause: PlanCalendarStartFtpFailure }
   | { readonly kind: "sending" }
   | { readonly kind: "removing"; readonly count: number }
   | { readonly kind: "checking"; readonly count: number }
@@ -110,6 +115,7 @@ export function ApproveSheet(props: {
   readonly pending: PendingApproval;
   readonly phase: ApproveSheetPhase;
   readonly replace: ApproveSheetReplace | null;
+  readonly startFtp: PlanCalendarStartFtp | null;
   readonly connected: boolean;
   readonly login: LoginSwitch;
   readonly onRemoveChanges: (remove: boolean) => void;
@@ -117,6 +123,7 @@ export function ApproveSheet(props: {
   readonly onNotNow: () => void;
   readonly onConnect: () => void;
   readonly onRetry: () => void;
+  readonly onSendByFeel: () => void;
   readonly onLogin: (enabled: boolean) => void;
 }): ReactElement {
   const { say } = usePhrasebook();
@@ -189,7 +196,13 @@ export function ApproveSheet(props: {
             replacing={replace.replacing}
             removeChanges={replace.removeChanges}
             choosing={
-              phase.kind === "open" ? "open" : phase.kind === "approving" ? "locked" : "hidden"
+              phase.kind === "open"
+                ? "open"
+                : phase.kind === "approving" ||
+                    phase.kind === "setting-ftp" ||
+                    phase.kind === "ftp-failed"
+                  ? "locked"
+                  : "hidden"
             }
             onRemoveChanges={props.onRemoveChanges}
             text={text}
@@ -199,6 +212,7 @@ export function ApproveSheet(props: {
           </span>
         </>
       )}
+      {firstSet && props.startFtp !== null ? <ApproveFtpBlock startFtp={props.startFtp} /> : null}
       {pending.weeks.map((entry, index) => (
         <WeekRows key={entry.week.index} entry={entry} detailed={index === 0} text={text} />
       ))}
@@ -243,6 +257,11 @@ export function ApproveSheet(props: {
           })}
         </p>
       ) : null}
+      {phase.kind === "setting-ftp" ? (
+        <p className="m-0 text-xs text-ink-2" role="status">
+          {say("activity.review.ftp.notice.writing")}
+        </p>
+      ) : null}
       {phase.kind === "refused" ? (
         <p className="m-0 text-xs text-ink-2" role="status">
           {say("plan.calendar.approve.refused")}
@@ -263,43 +282,63 @@ export function ApproveSheet(props: {
           {say("plan.calendar.approve.sending", { count: pending.count })}
         </p>
       ) : null}
-      {props.connected ? null : (
+      {props.connected || phase.kind === "ftp-failed" ? null : (
         <p className="m-0 text-xs text-ink-2">{say("plan.calendar.approve.notConnected")}</p>
       )}
-      <div className="flex gap-2">
-        {phase.kind === "send-failed" || phase.kind === "remove-failed" ? (
-          <Button type="button" className="flex-1" onClick={props.onRetry}>
-            {say("plan.calendar.approve.retry")}
-          </Button>
-        ) : props.connected ? (
+      <div className="flex flex-col">
+        <div aria-live="polite" data-approve-ftp-alert="">
+          {phase.kind === "ftp-failed" ? <ApproveFtpFailure cause={phase.cause} /> : null}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {phase.kind === "ftp-failed" && phase.cause !== "signed-out" && props.connected ? (
+            <>
+              <Button type="button" className="flex-1" onClick={props.onRetry}>
+                {say("plan.calendar.approve.retry")}
+              </Button>
+              {props.startFtp?.kind === "icu-has" ? null : (
+                <Button type="button" variant="outline" onClick={props.onSendByFeel}>
+                  {say("plan.calendar.approve.ftp.byFeel")}
+                </Button>
+              )}
+            </>
+          ) : phase.kind === "ftp-failed" ? (
+            <Button type="button" className="flex-1" onClick={props.onConnect}>
+              {say("plan.calendar.approve.connect")}
+            </Button>
+          ) : phase.kind === "send-failed" || phase.kind === "remove-failed" ? (
+            <Button type="button" className="flex-1" onClick={props.onRetry}>
+              {say("plan.calendar.approve.retry")}
+            </Button>
+          ) : props.connected ? (
+            <Button
+              type="button"
+              className="flex-1"
+              disabled={phase.kind !== "open"}
+              onClick={props.onApprove}
+            >
+              {removing !== null
+                ? say("plan.calendar.approve.replace.approve", {
+                    off: removing.off.count,
+                    on: pending.count,
+                  })
+                : pending.count === 0
+                  ? say("plan.calendar.approve.approve")
+                  : say("plan.calendar.approve.approveCount", { count: pending.count })}
+            </Button>
+          ) : (
+            <Button type="button" className="flex-1" onClick={props.onConnect}>
+              {say("plan.calendar.approve.connect")}
+            </Button>
+          )}
           <Button
             type="button"
-            className="flex-1"
-            disabled={phase.kind !== "open"}
-            onClick={props.onApprove}
+            variant="outline"
+            disabled={phase.kind === "approving" || phase.kind === "setting-ftp"}
+            onClick={props.onNotNow}
           >
-            {removing !== null
-              ? say("plan.calendar.approve.replace.approve", {
-                  off: removing.off.count,
-                  on: pending.count,
-                })
-              : pending.count === 0
-                ? say("plan.calendar.approve.approve")
-                : say("plan.calendar.approve.approveCount", { count: pending.count })}
+            {say("plan.calendar.approve.notNow")}
           </Button>
-        ) : (
-          <Button type="button" className="flex-1" onClick={props.onConnect}>
-            {say("plan.calendar.approve.connect")}
-          </Button>
-        )}
-        <Button
-          type="button"
-          variant="outline"
-          disabled={phase.kind === "approving"}
-          onClick={props.onNotNow}
-        >
-          {say("plan.calendar.approve.notNow")}
-        </Button>
+        </div>
       </div>
     </aside>
   );

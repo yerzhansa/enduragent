@@ -14,6 +14,7 @@ export interface CalendarApproveActions {
   approve(): void;
   notNow(): void;
   retry(): void;
+  sendByFeel(): void;
   connect(): void;
 }
 

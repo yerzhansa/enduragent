@@ -7,6 +7,7 @@ import type {
 } from "@enduragent/coach-contract";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { refreshOpenFtpQuestion } from "../src/page-wiring";
 import { EMPTY_CHAT_SURFACE } from "../src/state/chat-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { WorkoutContentDetail, WorkoutContentMeta } from "../src/ui/calendar/WorkoutContent";
@@ -473,5 +474,34 @@ describe("the FTP test's workout card", () => {
     );
     expect(rows()[3]).toEqual(["20m", "All out, steady", "Max"]);
     expect(rows()[4]?.[2]).toBe("45% · 124 W");
+  });
+});
+
+describe("the FTP question after a sync", () => {
+  const card = (openQuestion: PlanCreationOpenQuestion | null): PlanCreationCardModel => ({
+    creationId: "creation-ftp",
+    version: 11,
+    status: "in-progress",
+    draft: null,
+    draftStale: false,
+    calendarWindow: null,
+    pendingCheck: null,
+    pendingCommitment: null,
+    readiness: "incomplete",
+    answeredSummaries: [],
+    openQuestion,
+    ftpWatts: null,
+  });
+
+  it.each([
+    ["rereads the open FTP question", question(), 1],
+    ["leaves another open question alone", null, 0],
+  ] as const)("%s", (_name, open, calls) => {
+    useEnduragentStore.setState({
+      chat: { ...useEnduragentStore.getState().chat, planCreation: card(open) },
+    });
+    const refresh = vi.fn();
+    refreshOpenFtpQuestion(useEnduragentStore, refresh);
+    expect(refresh).toHaveBeenCalledTimes(calls);
   });
 });

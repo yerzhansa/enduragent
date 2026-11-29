@@ -2,7 +2,7 @@ import type { DesktopCoachClientProvider } from "../coach-client";
 import { rendererPlatformProjection } from "../platform-copy";
 import type { useEnduragentStore } from "../state/store";
 import { opensCalendarAfterActivate } from "./approval";
-import { createApproveController } from "./approve-controller";
+import { createApproveController, SENDING_POLL_MS } from "./approve-controller";
 import { createChangeController } from "./change-controller";
 import { createDetailsController, detailsEnding } from "./details-controller";
 import { createMoveController } from "./move-controller";
@@ -31,19 +31,22 @@ export function startCalendar(
     },
   });
   const approve = createApproveController({
-    approve: async ({ planId, scope, ticked }) =>
+    approve: async ({ planId, scope, ticked, ftp }) =>
       (await clients.getClient()).call("plan.calendar", {
         action: "approve-weeks",
         planId,
         scope,
         ticked: [...ticked],
+        ...(ftp === undefined ? {} : { ftp }),
       }),
+    readStartFtp: async (planId) =>
+      (await clients.getClient()).call("plan.calendar", { action: "read-start-ftp", planId }),
     sendAgain: async () =>
       (await clients.getClient()).call("plan.calendar", { action: "send-again" }),
     libraryChanged: () => void store.getState().planLibraryActions?.refresh(),
     refresh: () => void controller.refresh(),
     later: (run) => {
-      const timer = setTimeout(run, 1_500);
+      const timer = setTimeout(run, SENDING_POLL_MS);
       return () => clearTimeout(timer);
     },
     publish: (next) => store.getState().setCalendarApproval(next),
@@ -63,6 +66,7 @@ export function startCalendar(
     approve: () => void approve.approve(),
     notNow: () => approve.notNow(),
     retry: () => void approve.retry(),
+    sendByFeel: () => void approve.sendByFeel(),
     connect: () => store.getState().setActiveView("settings"),
   });
   const change = createChangeController({
