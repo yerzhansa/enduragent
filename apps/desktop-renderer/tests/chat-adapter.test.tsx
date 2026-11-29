@@ -433,7 +433,7 @@ describe("chat view adapter", () => {
           prompt: "Any fixed commitments?",
           noneOption: { label: "No fixed commitments", detail: "Nothing fixed." },
           authoredOption: {
-            label: "Add commitments or time off",
+            label: "Add commitments or time off" as const,
             detail: "Add scheduling details.",
             editorLabel: "Commitments or time off",
             placeholder: "Your limits",
