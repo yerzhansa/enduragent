@@ -195,46 +195,47 @@ describe("LLM cache control — Anthropic system breakpoint", () => {
       cacheControl: { type: "ephemeral" },
     });
     expect(captured?.messages?.[0].providerOptions).toBeUndefined();
-    // The caller's array must be left untouched — it feeds the retry loop and
-    // the assembled-hash basis.
     expect((callerMessages[0] as { providerOptions?: unknown }).providerOptions).toBeUndefined();
     expect((callerMessages[1] as { providerOptions?: unknown }).providerOptions).toBeUndefined();
   });
 });
 
 describe("LLM cache control — OpenRouter routes", () => {
-  it("splits and stamps on the qwen/ route under providerOptions.openrouter", async () => {
-    let captured: CapturedArg | undefined;
-    vi.doMock("ai", () => ({
-      generateText: vi.fn(async (arg: CapturedArg) => {
-        captured = arg;
-        return MINIMAL_RESULT;
-      }),
-    }));
-    vi.doMock("@openrouter/ai-sdk-provider", () => ({
-      createOpenRouter: () => ({ chat: () => ({ provider: "openrouter-stub" }) }),
-    }));
+  it.each(["qwen/qwen3.5-plus", "anthropic/claude-sonnet-5"])(
+    "splits and stamps on the %s route under providerOptions.openrouter",
+    async (model) => {
+      let captured: CapturedArg | undefined;
+      vi.doMock("ai", () => ({
+        generateText: vi.fn(async (arg: CapturedArg) => {
+          captured = arg;
+          return MINIMAL_RESULT;
+        }),
+      }));
+      vi.doMock("@openrouter/ai-sdk-provider", () => ({
+        createOpenRouter: () => ({ chat: () => ({ provider: "openrouter-stub" }) }),
+      }));
 
-    const { LLM } = await import("../src/llm.js");
-    const llm = new LLM(openrouterConfig("qwen/qwen3.5-plus"), llmTestPorts());
-    await llm.generate({
-      system: MARKED,
-      messages: [
-        { role: "user", content: "a" },
-        { role: "user", content: "b" },
-      ],
-    });
+      const { LLM } = await import("../src/llm.js");
+      const llm = new LLM(openrouterConfig(model), llmTestPorts());
+      await llm.generate({
+        system: MARKED,
+        messages: [
+          { role: "user", content: "a" },
+          { role: "user", content: "b" },
+        ],
+      });
 
-    const blocks = captured?.system as CapturedBlock[];
-    expect(blocks).toHaveLength(2);
-    expect(blocks[0].providerOptions?.openrouter?.cacheControl?.type).toBe("ephemeral");
-    expect(blocks[1].providerOptions?.openrouter?.cacheControl?.type).toBe("ephemeral");
-    expect(captured?.messages?.[1].providerOptions?.openrouter).toEqual({
-      cacheControl: { type: "ephemeral" },
-    });
-  });
+      const blocks = captured?.system as CapturedBlock[];
+      expect(blocks).toHaveLength(2);
+      expect(blocks[0].providerOptions?.openrouter?.cacheControl?.type).toBe("ephemeral");
+      expect(blocks[1].providerOptions?.openrouter?.cacheControl?.type).toBe("ephemeral");
+      expect(captured?.messages?.[1].providerOptions?.openrouter).toEqual({
+        cacheControl: { type: "ephemeral" },
+      });
+    },
+  );
 
-  it("leaves a non-qwen/ route uncached (plain string, no providerOptions)", async () => {
+  it("leaves a self-caching route uncached (plain string, no providerOptions)", async () => {
     let captured: CapturedArg | undefined;
     vi.doMock("ai", () => ({
       generateText: vi.fn(async (arg: CapturedArg) => {

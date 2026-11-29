@@ -253,7 +253,10 @@ const test = base.extend<{ desktop: Desktop }>({
         timeout: 30_000,
       });
       await use({ page, fixture, coach });
-      await context.tracing.stop({ path: testInfo.outputPath("trace.zip") }).catch(() => undefined);
+      const failed = testInfo.status !== testInfo.expectedStatus;
+      await context.tracing
+        .stop(failed ? { path: testInfo.outputPath("trace.zip") } : undefined)
+        .catch(() => undefined);
     } finally {
       coach.release();
       if (fixture !== undefined) {

@@ -539,7 +539,6 @@ async function readRecoverySurface(fixture: RunningDesktopFixture) {
     readonly selectedWorkoutCount: number;
     readonly queueCount: number;
     readonly planRequestCount: number;
-    readonly planAction: string;
     readonly draft: string;
     readonly sendDisabled: boolean;
     readonly inputDisabled: boolean;
@@ -557,7 +556,6 @@ async function readRecoverySurface(fixture: RunningDesktopFixture) {
     const question = ${JSON.stringify(decisionQuestion)};
     const queueText = ${JSON.stringify(queuedMessageText)};
     const draftText = ${JSON.stringify(attachmentDraftText)};
-    const requestId = ${JSON.stringify(requestId)};
     const recoveryTexts = new Set(${JSON.stringify([
       recoveredAthleteText,
       recoveredPartialText,
@@ -576,7 +574,6 @@ async function readRecoverySurface(fixture: RunningDesktopFixture) {
     let decision;
     let attachment;
     let queue;
-    let plan;
     let composer;
     while (Date.now() < deadline) {
       decision = [...document.querySelectorAll('[data-conversation-projection^="coach-decision:"]')].find(
@@ -584,7 +581,6 @@ async function readRecoverySurface(fixture: RunningDesktopFixture) {
       );
       attachment = document.querySelector('section[aria-label="recovery-tempo.zwo attachment"]');
       queue = document.querySelector("section.chat-queue");
-      plan = document.querySelector('[data-planning-request-id="' + requestId + '"]');
       composer = document.querySelector("#message");
       const recoveryTranscript = [...document.querySelectorAll("article.chat-message")]
         .map((element) => element.querySelector(".chat-message__text")?.textContent?.trim() ?? "")
@@ -594,7 +590,6 @@ async function readRecoverySurface(fixture: RunningDesktopFixture) {
         attachment instanceof HTMLElement &&
         queue instanceof HTMLElement &&
         queue.textContent?.includes(queueText) &&
-        plan instanceof HTMLElement &&
         composer instanceof HTMLTextAreaElement &&
         composer.value === draftText &&
         JSON.stringify(recoveryTranscript) === JSON.stringify(expectedRecoveryTexts)
@@ -604,7 +599,6 @@ async function readRecoverySurface(fixture: RunningDesktopFixture) {
     if (!(decision instanceof HTMLElement)) throw new Error("Recovered decision missing");
     if (!(attachment instanceof HTMLElement)) throw new Error("Recovered attachment missing");
     if (!(queue instanceof HTMLElement)) throw new Error("Recovered queue missing");
-    if (!(plan instanceof HTMLElement)) throw new Error("Recovered Plan request missing");
     if (!(composer instanceof HTMLTextAreaElement)) throw new Error("Recovered composer missing");
     const send = document.querySelector('button[aria-label="Send message"]');
     if (!(send instanceof HTMLButtonElement)) throw new Error("Send action missing");
@@ -633,10 +627,7 @@ async function readRecoverySurface(fixture: RunningDesktopFixture) {
       queueCount: [...queue.querySelectorAll(".chat-queue__item")].filter(
         (element) => element.textContent?.includes(queueText),
       ).length,
-      planRequestCount: document.querySelectorAll(
-        '[data-planning-request-id="' + requestId + '"]',
-      ).length,
-      planAction: plan.querySelector("button")?.textContent?.trim() ?? "",
+      planRequestCount: document.querySelectorAll("[data-planning-request-id]").length,
       draft: composer.value,
       sendDisabled: send.disabled,
       inputDisabled: composer.disabled,
@@ -704,7 +695,7 @@ afterEach(async () => {
 describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
   "Chat durable recovery relaunch",
   () => {
-    it("restores queue, decision, attachment draft, and Plan request once in blocking order", async () => {
+    it("restores queue, decision and attachment draft once in blocking order, with no old Plan request card", async () => {
       const scratch = await mkdtemp(join(await realpath(tmpdir()), "chat-recovery-"));
       scratchPaths.push(scratch);
       const backend = new RecoveryBackend(
@@ -779,8 +770,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
         attachmentCount: 1,
         selectedWorkoutCount: 1,
         queueCount: 1,
-        planRequestCount: 1,
-        planAction: "Continue in Plan",
+        planRequestCount: 0,
         draft: attachmentDraftText,
         sendDisabled: true,
         inputDisabled: false,
@@ -879,7 +869,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
         attachmentCount: 1,
         selectedWorkoutCount: 1,
         queueCount: 1,
-        planRequestCount: 1,
+        planRequestCount: 0,
         draft: attachmentDraftText,
         historyAthleteCount: 1,
         historyCoachCount: 1,
@@ -929,7 +919,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
         attachmentCount: 1,
         selectedWorkoutCount: 1,
         queueCount: 1,
-        planRequestCount: 1,
+        planRequestCount: 0,
         draft: attachmentDraftText,
         historyAthleteCount: 1,
         historyCoachCount: 1,
@@ -971,7 +961,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
         attachmentCount: 1,
         selectedWorkoutCount: 1,
         queueCount: 1,
-        planRequestCount: 1,
+        planRequestCount: 0,
         draft: attachmentDraftText,
         historyAthleteCount: 1,
         historyCoachCount: 1,

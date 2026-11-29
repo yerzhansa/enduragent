@@ -32,6 +32,8 @@ const rawAssetPlugins = [
   },
 ];
 
+const testTimeout = process.env.CI ? 15_000 : 5_000;
+
 export default defineConfig({
   test: {
     // Pinned (not relying on vitest defaults): the parallel-safety contract —
@@ -40,6 +42,7 @@ export default defineConfig({
     // to shared-globals `threads` would silently break it.
     pool: "forks",
     isolate: true,
+    testTimeout,
     exclude: [
       ...configDefaults.exclude,
       "**/.claude/**",
@@ -68,6 +71,7 @@ export default defineConfig({
           name: "workspace",
           pool: "forks",
           isolate: true,
+          testTimeout,
           environment: "node",
           exclude: [
             ...configDefaults.exclude,
@@ -88,6 +92,7 @@ export default defineConfig({
           name: "renderer-dom",
           pool: "forks",
           isolate: true,
+          testTimeout,
           environment: "jsdom",
           include: ["tests/**/*.test.tsx"],
           setupFiles: ["tests/dom-setup.ts"],

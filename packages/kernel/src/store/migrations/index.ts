@@ -36,6 +36,10 @@ import planCalendarMirror035 from "./035_plan_calendar_mirror.sql";
 import planCleanupHold036 from "./036_plan_cleanup_hold.sql";
 import activityReview037 from "./037_activity_review.sql";
 import oneFtp038 from "./038_one_ftp.sql";
+import planWorkoutNote039 from "./039_plan_workout_note.sql";
+import planStartFtp040 from "./040_plan_start_ftp.sql";
+import rideFileLaps041 from "./041_ride_file_laps.sql";
+import planWorkoutMatchActivity042 from "./042_plan_workout_match_activity.sql";
 
 export interface Migration {
   readonly version: number;
@@ -82,4 +86,8 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 36, name: "036_plan_cleanup_hold", sql: planCleanupHold036 },
   { version: 37, name: "037_activity_review", sql: activityReview037 },
   { version: 38, name: "038_one_ftp", sql: oneFtp038 },
+  { version: 39, name: "039_plan_workout_note", sql: planWorkoutNote039 },
+  { version: 40, name: "040_plan_start_ftp", sql: planStartFtp040 },
+  { version: 41, name: "041_ride_file_laps", sql: rideFileLaps041 },
+  { version: 42, name: "042_plan_workout_match_activity", sql: planWorkoutMatchActivity042 },
 ];

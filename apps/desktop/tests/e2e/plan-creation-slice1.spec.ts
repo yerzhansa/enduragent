@@ -154,6 +154,10 @@ test("persists the Fitness success choice and restores the Restriction Card", as
     );
     const weekStart = `1998-01-0${1 + ((firstDay - 4 + 7) % 7)}`;
     await choose(scenario.page, scenario.backend, 10, "none");
+    await expect(
+      scenario.page.locator('[data-parity="question.card"][data-question="ftp"]'),
+    ).toContainText("intervals.icu isn’t connected, so the app can’t see an FTP or an estimate.");
+    await choose(scenario.page, scenario.backend, 11, "by-feel");
     await scenario.page.getByRole("button", { name: "Build Draft", exact: true }).click();
     await expect.poll(async () => (await scenario.backend.card())?.draft?.start).toBe(weekStart);
     expect((await scenario.backend.card())?.draft?.weeks.map((week) => week.start)).toEqual(

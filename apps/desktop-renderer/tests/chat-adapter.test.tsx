@@ -116,13 +116,11 @@ describe("chat view adapter", () => {
       attachmentBusy: false,
       draftError: null,
       attachmentError: null,
-      planningRequests: [],
-      planningRequestsLoaded: false,
-      planningRequestBusyId: null,
-      planningRequestError: null,
-      planningRequestFocusId: null,
+      sentHandoffMessageIds: null,
       planCreation: null,
       planCreationLoaded: false,
+      planCreationLoadError: null,
+      planCreationLoading: false,
       planCreationBusy: false,
       planCreationError: null,
       planCreationPaused: false,
@@ -1188,7 +1186,6 @@ describe("chat view adapter", () => {
     expect(
       published.at(-1)?.timeline.map((item) => {
         if (item.kind === "choice") return "choice";
-        if (item.kind === "planning-request") return "planning-request";
         if (item.kind === "plan-creation") return "plan-creation";
         if (item.kind === "plan-creation-discard") return "plan-creation-discard";
         return item.message.role === "athlete" ? "athlete" : item.message.delivery;

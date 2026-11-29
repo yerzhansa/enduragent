@@ -8,6 +8,9 @@ export interface CalendarActions {
   next(): void;
   today(): void;
   showWeekOf(dateKey: number): void;
+  openThisWeek(): void;
+  openDetails(planId: string): void;
+  openWorkout(planWorkoutId: string, dateKey: number): void;
 }
 
 export interface CalendarSlice {

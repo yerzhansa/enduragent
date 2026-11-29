@@ -4,7 +4,7 @@ import type {
   PlanCalendarRideMatch,
   PlanCalendarRpcResult,
 } from "@enduragent/coach-contract";
-import { reviewRange, selectedRide, type ActivityReviewRead } from "./rides";
+import { reviewRange, rideDecides, selectedRide, type ActivityReviewRead } from "./rides";
 
 export type ReviewChoices = "closed" | "open" | "other-day";
 
@@ -140,8 +140,8 @@ export function createActivityReviewController(
     async decide(decision) {
       if (state.kind !== "ready" || deciding) return;
       const ride = selectedRide(state.read, state.selectedId);
-      const planId = state.read.plan?.planId;
-      if (ride === null || planId === undefined) return;
+      if (ride === null || ride.plan === null || !rideDecides(ride)) return;
+      const planId = ride.plan.planId;
       if (
         decision.kind === "confirm" &&
         ride.match.kind === "confirmed" &&

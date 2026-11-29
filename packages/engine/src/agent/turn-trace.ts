@@ -25,7 +25,7 @@ interface OpenTurnSpan {
 }
 
 export interface ModelCallSpan {
-  end(line: UsageLedgerLine | undefined): void;
+  end(line: UsageLedgerLine | undefined, requestModel?: string): void;
 }
 
 const openTurnSpans = new Map<string, OpenTurnSpan>();
@@ -90,7 +90,7 @@ export function startModelCallSpan(turnId: string | undefined): ModelCallSpan {
   const attempt = turn === undefined ? undefined : turn.failedChatCalls + 1;
   const span = tracer().startSpan(MODEL_CALL_SPAN_NAME, {}, turn?.context ?? ROOT_CONTEXT);
   return {
-    end(line) {
+    end(line, requestModel) {
       if (line === undefined) return;
       if (turn !== undefined && line.outcome === "error") {
         turn.lastErrorClass = line.errorClass;
@@ -98,7 +98,9 @@ export function startModelCallSpan(turnId: string | undefined): ModelCallSpan {
       }
       finish(span, line, {
         "gen_ai.provider.name": line.provider,
-        "gen_ai.request.model": line.model,
+        "gen_ai.request.model": requestModel ?? line.model,
+        "gen_ai.response.model":
+          requestModel === undefined || requestModel === line.model ? undefined : line.model,
         "gen_ai.usage.input_tokens": line.inputTokens,
         "gen_ai.usage.output_tokens": line.outputTokens,
         "enduragent.llm.caller": line.caller,

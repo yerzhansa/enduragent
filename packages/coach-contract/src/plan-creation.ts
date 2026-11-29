@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   PLAN_CREATION_ANSWER_KEYS,
+  PlanCreationEstimateWattsSchema,
   PlanCreationAnswerInputSchema,
   PlanCreationAnswerSchema,
   PlanCreationPendingCheckSchema,
@@ -35,8 +36,8 @@ export type GoalEventCandidate = z.infer<typeof GoalEventCandidateSchema>;
 
 const PlanCreationQuestionStepSchema = z
   .object({
-    current: z.number().int().min(1).max(9),
-    total: z.number().int().min(1).max(9),
+    current: z.number().int().min(1).max(10),
+    total: z.number().int().min(1).max(10),
   })
   .strict()
   .refine((step) => step.current <= step.total, { path: ["current"] });
@@ -307,6 +308,61 @@ export const PlanCreationOpenQuestionSchema = z.discriminatedUnion("kind", [
         ),
     })
     .strict(),
+  z
+    .object({
+      kind: z.literal("ftp-question"),
+      step: PlanCreationQuestionStepSchema,
+      prompt: z.string().min(1).max(240),
+      options: z
+        .array(
+          z.discriminatedUnion("choice", [
+            z
+              .object({
+                choice: z.literal("eftp"),
+                watts: PlanCreationEstimateWattsSchema,
+                label: z.string().min(1).max(128),
+                detail: z.string().min(1).max(240),
+              })
+              .strict(),
+            z
+              .object({
+                choice: z.literal("test-first"),
+                label: z.string().min(1).max(128),
+                detail: z.string().min(1).max(240),
+              })
+              .strict(),
+            z
+              .object({
+                choice: z.literal("by-feel"),
+                label: z.string().min(1).max(128),
+                detail: z.string().min(1).max(240),
+              })
+              .strict(),
+            z
+              .object({
+                choice: z.literal("intervals-ftp"),
+                label: z.string().min(1).max(128),
+                detail: z.string().min(1).max(240),
+              })
+              .strict(),
+          ]),
+        )
+        .max(2)
+        .refine(
+          (options) => new Set(options.map((option) => option.choice)).size === options.length,
+        ),
+      typedOption: z
+        .object({
+          label: z.string().min(1).max(128),
+          detail: z.string().min(1).max(240),
+          estimateWatts: PlanCreationEstimateWattsSchema.nullable(),
+        })
+        .strict()
+        .optional(),
+      note: z.string().min(1).max(600),
+    })
+    .strict()
+    .refine((question) => question.options.length + (question.typedOption ? 1 : 0) > 0),
 ]);
 export type PlanCreationOpenQuestion = z.infer<typeof PlanCreationOpenQuestionSchema>;
 

@@ -4,6 +4,10 @@ import {
   PlanCalendarFtpReadSchema,
   PlanCalendarRideFtpSchema,
 } from "./plan-calendar-ftp.js";
+import {
+  PlanCalendarRidePlanDetailParamsSchema,
+  PlanCalendarRidePlanDetailReadSchema,
+} from "./plan-calendar-ride-detail.js";
 import { PlanWorkoutContentSchema } from "./plan-workout-content.js";
 
 const UlidSchema = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/u);
@@ -18,6 +22,24 @@ export const PlanCalendarApproveScopeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("week"), week: z.number().int().min(1).max(52) }).strict(),
 ]);
 export type PlanCalendarApproveScope = z.infer<typeof PlanCalendarApproveScopeSchema>;
+
+const StartFtpWattsSchema = z.number().int().min(1).max(9_999);
+export const PlanCalendarStartFtpSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("sets"), watts: StartFtpWattsSchema }).strict(),
+  z
+    .object({
+      kind: z.literal("icu-has"),
+      watts: StartFtpWattsSchema,
+      chosenWatts: StartFtpWattsSchema,
+    })
+    .strict(),
+]);
+export type PlanCalendarStartFtp = z.infer<typeof PlanCalendarStartFtpSchema>;
+
+export const PlanCalendarStartFtpFailureSchema = z.enum(["no-answer", "no-ride", "signed-out"]);
+export type PlanCalendarStartFtpFailure = z.infer<typeof PlanCalendarStartFtpFailureSchema>;
+
+export const PLAN_START_FTP_SYNC_WAIT_MS = 20_000;
 
 export const PlanCalendarTickSchema = z
   .object({
@@ -48,6 +70,7 @@ export const PlanCalendarVerdictStateSchema = z.enum(["not-written", "writing", 
 export type PlanCalendarVerdictState = z.infer<typeof PlanCalendarVerdictStateSchema>;
 
 export const PLAN_CALENDAR_NOTE_MAX = 2_000;
+export const PLAN_WORKOUT_NOTE_MAX = 500;
 
 export const PlanCalendarVerdictExpectedSchema = z
   .object({
@@ -75,6 +98,7 @@ export const PlanCalendarRpcParamsSchema = z.discriminatedUnion("action", [
     })
     .strict(),
   ...PlanCalendarFtpParamsSchemas,
+  PlanCalendarRidePlanDetailParamsSchema,
   z
     .object({
       action: z.literal("rides"),
@@ -97,8 +121,10 @@ export const PlanCalendarRpcParamsSchema = z.discriminatedUnion("action", [
       planId: UlidSchema,
       scope: PlanCalendarApproveScopeSchema,
       ticked: z.array(PlanCalendarTickSchema).max(500).optional(),
+      ftp: z.enum(["set", "skip"]).optional(),
     })
     .strict(),
+  z.object({ action: z.literal("read-start-ftp"), planId: UlidSchema }).strict(),
   z.object({ action: z.literal("read-settings") }).strict(),
   z.object({ action: z.literal("send-again") }).strict(),
   z
@@ -140,6 +166,14 @@ export const PlanCalendarRpcParamsSchema = z.discriminatedUnion("action", [
     .strict(),
   z
     .object({
+      action: z.literal("save-workout-note"),
+      planId: UlidSchema,
+      planWorkoutId: UlidSchema,
+      note: z.string().max(PLAN_WORKOUT_NOTE_MAX),
+    })
+    .strict(),
+  z
+    .object({
       action: z.literal("move-workout"),
       planId: UlidSchema,
       planWorkoutId: UlidSchema,
@@ -162,6 +196,7 @@ export const PlanCalendarRefusalSchema = z.enum([
   "outside-plan",
   "match-changed",
   "review-changed",
+  "workout-not-found",
 ]);
 export type PlanCalendarRefusal = z.infer<typeof PlanCalendarRefusalSchema>;
 
@@ -212,6 +247,14 @@ export const PlanCalendarOutcomeSchema = z.discriminatedUnion("kind", [
 ]);
 export type PlanCalendarOutcome = z.infer<typeof PlanCalendarOutcomeSchema>;
 
+export const PlanCalendarWorkoutNoteSchema = z
+  .object({
+    text: z.string().min(1).max(PLAN_WORKOUT_NOTE_MAX),
+    savedAtMs: z.number().int().nonnegative(),
+  })
+  .strict();
+export type PlanCalendarWorkoutNote = z.infer<typeof PlanCalendarWorkoutNoteSchema>;
+
 export const PlanCalendarWorkoutSchema = z
   .object({
     id: UlidSchema,
@@ -226,6 +269,8 @@ export const PlanCalendarWorkoutSchema = z
     movable: z.boolean(),
     movedByYou: z.object({ fromDateKey: DateKeySchema }).strict().nullable(),
     content: PlanWorkoutContentSchema.optional(),
+    note: PlanCalendarWorkoutNoteSchema.nullable(),
+    noteEditable: z.boolean(),
   })
   .strict();
 export type PlanCalendarWorkout = z.infer<typeof PlanCalendarWorkoutSchema>;
@@ -376,6 +421,17 @@ export const PlanCalendarRideMatchSchema = z.discriminatedUnion("kind", [
 ]);
 export type PlanCalendarRideMatch = z.infer<typeof PlanCalendarRideMatchSchema>;
 
+export const PlanCalendarRidePlanSchema = z
+  .object({
+    planId: UlidSchema,
+    name: z.string().min(1).max(512),
+    status: z.enum(["active", "closed", "closed-read-only"]),
+    lastDateKey: DateKeySchema,
+    trainingWeek: z.number().int().min(1).max(52).nullable(),
+  })
+  .strict();
+export type PlanCalendarRidePlan = z.infer<typeof PlanCalendarRidePlanSchema>;
+
 export const PlanCalendarRideSchema = z
   .object({
     activityId: ActivityIdSchema,
@@ -385,28 +441,25 @@ export const PlanCalendarRideSchema = z
     name: z.string().min(1).max(512).nullable(),
     kind: z.enum(["road", "indoor", "mountain", "gravel", "other"]),
     fromIntervals: z.boolean(),
+    intervalsActivityId: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{1,64}$/u)
+      .nullable(),
     sport: z.string().min(1).max(64),
     durationS: SecondsSchema.nullable(),
     distanceM: z.number().min(0).max(10_000_000).nullable(),
     load: z.number().min(0).max(10_000).nullable(),
     averagePowerW: z.number().min(0).max(20_000).nullable(),
+    weightedPowerW: z.number().int().min(0).max(20_000).nullable(),
     averageHeartRateBpm: z.number().min(0).max(500).nullable(),
     perceivedExertion: z.number().min(0).max(10).nullable(),
+    plan: PlanCalendarRidePlanSchema.nullable(),
     match: PlanCalendarRideMatchSchema,
     otherWorkouts: z.array(PlanCalendarRideWorkoutSchema).max(32),
     ftp: PlanCalendarRideFtpSchema,
   })
   .strict();
 export type PlanCalendarRide = z.infer<typeof PlanCalendarRideSchema>;
-
-export const PlanCalendarRideWeekSchema = z
-  .object({
-    index: z.number().int().min(1).max(52),
-    startDateKey: DateKeySchema,
-    endDateKey: DateKeySchema,
-  })
-  .strict();
-export type PlanCalendarRideWeek = z.infer<typeof PlanCalendarRideWeekSchema>;
 
 export const PlanCalendarVerdictMarkerSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("current") }).strict(),
@@ -463,17 +516,11 @@ export type PlanCalendarRideReview = z.infer<typeof PlanCalendarRideReviewSchema
 export const PlanCalendarRpcResultSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("review"), review: PlanCalendarRideReviewSchema }).strict(),
   PlanCalendarFtpReadSchema,
+  PlanCalendarRidePlanDetailReadSchema,
   z
     .object({
       status: z.literal("rides"),
       todayDateKey: DateKeySchema,
-      plan: z
-        .object({
-          planId: UlidSchema,
-          weeks: z.array(PlanCalendarRideWeekSchema).max(52),
-        })
-        .strict()
-        .nullable(),
       rides: z.array(PlanCalendarRideSchema).max(1_000),
     })
     .strict(),
@@ -482,7 +529,12 @@ export const PlanCalendarRpcResultSchema = z.discriminatedUnion("status", [
     .object({
       status: z.literal("approved"),
       weeks: z.array(z.number().int().min(1).max(52)).max(52),
+      startFtp: PlanCalendarStartFtpSchema.optional(),
     })
+    .strict(),
+  z.object({ status: z.literal("ftp-not-set"), cause: PlanCalendarStartFtpFailureSchema }).strict(),
+  z
+    .object({ status: z.literal("start-ftp"), startFtp: PlanCalendarStartFtpSchema.nullable() })
     .strict(),
   z.object({ status: z.literal("refused"), reason: PlanCalendarRefusalSchema }).strict(),
   z.object({ status: z.literal("sending") }).strict(),
@@ -503,6 +555,14 @@ export const PlanCalendarRpcResultSchema = z.discriminatedUnion("status", [
   z
     .object({
       status: z.literal("moved"),
+    })
+    .strict(),
+  z
+    .object({
+      status: z.literal("workout-note"),
+      planWorkoutId: UlidSchema,
+      note: PlanCalendarWorkoutNoteSchema.nullable(),
+      noteEditable: z.boolean(),
     })
     .strict(),
   z.object({ status: z.literal("end-choice-saved") }).strict(),
@@ -537,6 +597,7 @@ export const PlanCalendarRpcResultSchema = z.discriminatedUnion("status", [
       replacing: PlanCalendarReplacingSchema.nullable(),
       activities: z.array(PlanCalendarActivitySchema).max(1_000),
       ftp: PlanCalendarCurrentFtpSchema.nullable(),
+      startFtp: PlanCalendarStartFtpSchema.nullable(),
     })
     .strict(),
 ]);

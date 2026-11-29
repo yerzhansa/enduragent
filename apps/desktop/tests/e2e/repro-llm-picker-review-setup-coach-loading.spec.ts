@@ -5,56 +5,7 @@ import {
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "../helpers/desktop-fixture.js";
-import { spawn } from "node:child_process";
-import { readdir as readScreencastDirectory } from "node:fs/promises";
-import { homedir } from "node:os";
-import { join as joinScreencastPath } from "node:path";
-import type { BrowserContext } from "@playwright/test";
-
-async function recordScreencast(context: BrowserContext, page: Page) {
-  const session = await context.newCDPSession(page);
-  const frames: { readonly data: Buffer; readonly at: number }[] = [];
-  session.on("Page.screencastFrame", (event) => {
-    frames.push({ data: Buffer.from(event.data, "base64"), at: Date.now() });
-    void session.send("Page.screencastFrameAck", { sessionId: event.sessionId }).catch(() => {});
-  });
-  await session.send("Page.startScreencast", { format: "jpeg", quality: 70 });
-  return async (path: string): Promise<void> => {
-    await session.send("Page.stopScreencast").catch(() => undefined);
-    if (frames.length === 0) return;
-    const cache = joinScreencastPath(homedir(), "Library/Caches/ms-playwright");
-    const folder = (await readScreencastDirectory(cache).catch(() => [] as string[])).find(
-      (entry) => entry.startsWith("ffmpeg-"),
-    );
-    if (folder === undefined) return;
-    const encoder = spawn(
-      joinScreencastPath(cache, folder, "ffmpeg-mac"),
-      [
-        "-loglevel",
-        "error",
-        "-f",
-        "image2pipe",
-        "-framerate",
-        "10",
-        "-c:v",
-        "mjpeg",
-        "-i",
-        "pipe:0",
-      ].concat(["-y", "-an", "-c:v", "vp8", "-b:v", "1M", "-deadline", "realtime", path]),
-      { stdio: ["pipe", "ignore", "ignore"] },
-    );
-    const done = new Promise<void>((resolve) => encoder.once("close", () => resolve()));
-    const start = frames[0]!.at;
-    const end = frames.at(-1)!.at + 1_000;
-    let index = 0;
-    for (let at = start; at <= end; at += 100) {
-      while (index + 1 < frames.length && frames[index + 1]!.at <= at) index += 1;
-      encoder.stdin.write(frames[index]!.data);
-    }
-    encoder.stdin.end();
-    await done;
-  };
-}
+import { recordScreencast } from "../helpers/screencast.js";
 
 const TOKEN = "r".repeat(43);
 const ANTHROPIC_KEY = `sk-ant-api03-${"0".repeat(80)}`;
@@ -334,7 +285,7 @@ const test = base.extend<{ desktop: Desktop }>({
       }
       await context.route(/^https?:\/\//u, (route) => route.abort("blockedbyclient"));
       await context.tracing.start({ screenshots: true, snapshots: true });
-      stopScreencast = await recordScreencast(context, page);
+      stopScreencast = await recordScreencast(context, page, { testInfo });
       await expect(page.locator("[data-shell]")).toHaveAttribute("data-onboarding", "settled", {
         timeout: 30_000,
       });
@@ -346,7 +297,7 @@ const test = base.extend<{ desktop: Desktop }>({
       if (page !== undefined) {
         await page
           .context()
-          .tracing.stop({ path: testInfo.outputPath("trace.zip") })
+          .tracing.stop(failed ? { path: testInfo.outputPath("trace.zip") } : undefined)
           .catch(() => undefined);
       }
       if (failed && fixture !== undefined) {

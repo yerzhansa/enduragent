@@ -7,6 +7,7 @@ import {
 import { refreshPlanWorkoutMatches } from "@enduragent/engine";
 import { encodeIcuCopy } from "@enduragent/engine/calendar";
 import {
+  addCivilDays,
   createPlanCalendarMirrorRepository,
   createPlanRepository,
   createPlanWorkoutMatchRepository,
@@ -59,7 +60,11 @@ interface Facts {
 }
 
 async function harness(
-  options: { readonly plan: boolean; readonly extra?: readonly PlanWorkoutRecord[] } = {
+  options: {
+    readonly plan: boolean;
+    readonly extra?: readonly PlanWorkoutRecord[];
+    readonly totalWeeks?: number;
+  } = {
     plan: true,
   },
 ) {
@@ -70,6 +75,7 @@ async function harness(
   });
   let sequence = 500;
   const changed = vi.fn(async (): Promise<void> => undefined);
+  const logger = { warn: vi.fn() };
   let beforeSessionRead: (() => Promise<void>) | null = null;
   const watched = new Proxy(store, {
     get(target, property) {
@@ -92,16 +98,18 @@ async function harness(
     newUlid: () => String(++sequence).padStart(26, "0"),
     hlcStamp: () => ({ physicalMs: 904_694_400_000, counter: ++sequence }),
   };
+  let today = TODAY;
   const operations = createPlanCalendarOperations({
     store: watched,
     calendar: createMemoryPlanCalendar(),
     identity,
     applyChange: async () => ({ status: "rejected", reason: "stale-version" }) as never,
-    todayDateKey: () => TODAY,
+    todayDateKey: () => today,
     now: () => 904_694_400_000,
     calendarConnected: () => true,
     dateKeyOfMs: () => TODAY,
     changed,
+    logger,
   });
   const workouts = [
     planWorkout(1, MONDAY),
@@ -121,8 +129,8 @@ async function harness(
         startDateKey: MONDAY,
         targetDateKey: null,
         status: "active",
-        kind: "full_plan",
-        totalWeeks: 12,
+        kind: (options.totalWeeks ?? 12) >= 12 ? "full_plan" : "short_race_preparation",
+        totalWeeks: options.totalWeeks ?? 12,
         weekStartDay: 1,
         structureJson: "{}",
         createdAtMs: 1,
@@ -239,7 +247,7 @@ async function harness(
   const call = async (request: PlanCalendarRpcParams) =>
     PlanCalendarRpcResultSchema.parse(await operations["plan.calendar"](request));
   const rides = async () => {
-    const read = await call({ action: "rides", startDateKey: 19971229, endDateKey: TODAY });
+    const read = await call({ action: "rides", startDateKey: 19971229, endDateKey: today });
     if (read.status !== "rides") throw new Error("Expected rides");
     return read;
   };
@@ -251,9 +259,9 @@ async function harness(
   };
   const decide = (activityId: string, expected: Expected, decision: Decision) =>
     call({ action: "decide-ride", planId: PLAN_ID, activityId, expected, decision });
-  const onIntervals = (planWorkout: number, dateKey: number, eventId: number) =>
+  const onIntervals = (planWorkout: number, dateKey: number, eventId: number, planId = PLAN_ID) =>
     createPlanCalendarMirrorRepository(store).writeCopy({
-      planId: PLAN_ID,
+      planId,
       planWorkoutId: workoutId(planWorkout),
       dateKey,
       stateKind: "on-icu",
@@ -314,10 +322,57 @@ async function harness(
   const interleave = (hook: () => Promise<void>) => {
     beforeSessionRead = hook;
   };
+  const closePlan = async (reason: "completed" | "stopped") => {
+    await store.run(
+      `UPDATE planning_plan SET status='closed',close_reason=?,close_actor=?,closed_at_ms=2,updated_at_ms=2,
+       version=version+1 WHERE plan_id=?`,
+      [reason, reason === "completed" ? "system:plan-completion" : "athlete", PLAN_ID],
+    );
+    await store.run("UPDATE plan SET status='ended' WHERE id=?", [PLAN_ID]);
+  };
+  const activatePlan = async (
+    planId: string,
+    startDateKey: number,
+    weekStartDay: number,
+    planned: readonly PlanWorkoutRecord[],
+  ) => {
+    await createPlanRepository(store).replace(
+      {
+        id: planId,
+        originId: null,
+        name: "Synthetic next block",
+        primaryGoal: "Ride longer",
+        startDateKey,
+        targetDateKey: null,
+        status: "active",
+        kind: "short_race_preparation",
+        totalWeeks: 4,
+        weekStartDay,
+        structureJson: "{}",
+        createdAtMs: 3,
+        updatedAtMs: 3,
+        deviceId: "test-device",
+        hlcPhysicalMs: 3,
+        hlcCounter: 0,
+      },
+      planned.map((workout) => ({ ...workout, planId })),
+    );
+    await store.run(
+      `INSERT INTO planning_plan (plan_id,status,version,current_revision_number,activated_at_ms,updated_at_ms,device_id,hlc_physical_ms,hlc_counter)
+       VALUES (?,'active',1,1,3,3,'test-device',3,0)`,
+      [planId],
+    );
+  };
   return {
+    setToday: (dateKey: number) => {
+      today = dateKey;
+    },
+    closePlan,
+    activatePlan,
     store,
     identity,
     changed,
+    logger,
     ride,
     match,
     matches,
@@ -377,21 +432,17 @@ describe("the Activity review read", () => {
     await test.match(4, C, MONDAY + 7, 3_120, "suggested");
     const read = await test.rides();
     expect(read.todayDateKey).toBe(TODAY);
-    expect(read.plan?.weeks).toHaveLength(12);
-    expect(read.plan?.planId).toBe(PLAN_ID);
-    expect(
-      read.plan?.weeks.slice(0, 4).map((week) => [week.index, week.startDateKey, week.endDateKey]),
-    ).toEqual([
-      [1, MONDAY, MONDAY + 6],
-      [2, MONDAY + 7, MONDAY + 13],
-      [3, 19980119, 19980125],
-      [4, 19980126, 19980201],
-    ]);
-    expect(read.rides.map((ride) => [ride.activityId, ride.match.kind])).toEqual([
-      [C, "suggested"],
-      [D, "none"],
-      [B, "confirmed"],
-      [A, "confirmed"],
+    const plan = {
+      planId: PLAN_ID,
+      name: "Synthetic base",
+      status: "active",
+      lastDateKey: addCivilDays(MONDAY, 83),
+    };
+    expect(read.rides.map((ride) => [ride.activityId, ride.match.kind, ride.plan])).toEqual([
+      [C, "suggested", { ...plan, trainingWeek: 2 }],
+      [D, "none", { ...plan, trainingWeek: 1 }],
+      [B, "confirmed", { ...plan, trainingWeek: 1 }],
+      [A, "confirmed", { ...plan, trainingWeek: 1 }],
     ]);
     const [suggested, extra, differently, asPlanned] = read.rides;
     expect(suggested).toMatchObject({
@@ -432,23 +483,92 @@ describe("the Activity review read", () => {
     });
   });
 
+  it("gives each ride its weighted average power and its intervals.icu activity", async () => {
+    const test = await harness({ plan: false });
+    await test.ride(A, MONDAY, 3_600, { name: "Threshold 4×8", load: 96, watts: 214 });
+    await test.ride(B, MONDAY + 1, 3_600, { name: "Spin", load: 20 });
+    await test.ride(C, MONDAY + 2, 3_600, null);
+    await test.store.run("UPDATE session SET summary_json=? WHERE session_key=?", [
+      canonicalJson({ icu_weighted_avg_watts: 229.4 }),
+      A,
+    ]);
+    await test.store.run("UPDATE session SET summary_json=? WHERE session_key=?", [
+      canonicalJson({ icu_weighted_avg_watts: "229" }),
+      B,
+    ]);
+
+    const read = await test.rides();
+
+    expect(
+      read.rides.map((ride) => [ride.activityId, ride.weightedPowerW, ride.intervalsActivityId]),
+    ).toEqual([
+      [C, null, null],
+      [B, null, `i${B.slice(0, 6)}${MONDAY + 1}`],
+      [A, 229, `i${A.slice(0, 6)}${MONDAY}`],
+    ]);
+  });
+
   it("gives rides no match and no Training Weeks without a Plan", async () => {
     const test = await harness({ plan: false });
     await test.ride(A, TODAY, 3_300, { name: "Café ride", load: 41 });
     const read = await test.rides();
-    expect(read.plan).toBeNull();
     expect(read.rides).toMatchObject([
-      { activityId: A, name: "Café ride", match: { kind: "none" }, otherWorkouts: [] },
+      { activityId: A, name: "Café ride", plan: null, match: { kind: "none" }, otherWorkouts: [] },
     ]);
   });
-  it("suggests a match for a ride in an earlier Training Week the first time it is read", async () => {
+  it("asks about a ride in an earlier Training Week the first time the Calendar is read", async () => {
     const test = await harness();
-    await test.ride(A, MONDAY + 4, 3_500, { name: "Sunday ride", load: 40 });
-    expect(await test.calendarOutcome(3)).toBe("missed");
+    await test.ride(A, MONDAY + 4, 3_500, { name: "Friday ride", load: 40 });
+    expect(await test.calendarOutcome(3)).toBe("is-this-it");
     expect((await test.rides()).rides[0]?.match).toMatchObject({
       kind: "suggested",
       planWorkoutId: workoutId(3),
     });
+    expect(await test.calendarOutcome(3)).toBe("is-this-it");
+  });
+
+  it("asks about a Supporting Event in an earlier Training Week when the Calendar is read first", async () => {
+    const saturday = MONDAY + 5;
+    const criterium = JSON.stringify({
+      kind: "event",
+      name: "Synthetic criterium",
+      minutes: 60,
+      supportingEventId: "01HZZZZZZZZZZZZZZZZZZZZZZZ",
+    });
+    const test = await harness({ plan: true, extra: [planWorkout(6, saturday, 3_600, criterium)] });
+    await test.ride(A, saturday, 17_520, { name: "Criterium day", load: 300 });
+    expect(await test.calendarOutcome(6)).toBe("is-this-it");
+    expect((await test.rides()).rides[0]?.match).toMatchObject({
+      kind: "suggested",
+      planWorkoutId: workoutId(6),
+    });
+  });
+
+  it("asks on the Calendar only about rides Activity review lists, in its last 120 days", async () => {
+    const test = await harness({ plan: true, totalWeeks: 30 });
+    await test.ride(A, MONDAY, 3_500, { name: "Week 1 ride", load: 40 });
+    test.setToday(addCivilDays(MONDAY, 150));
+    expect(await test.calendarOutcome(1)).toBe("missed");
+    expect((await test.rides()).rides).toEqual([]);
+    expect(await test.matches.readForPlan(PLAN_ID)).toEqual([]);
+    test.setToday(addCivilDays(MONDAY, 120));
+    expect(await test.calendarOutcome(1)).toBe("missed");
+    expect((await test.rides()).rides).toEqual([]);
+    test.setToday(addCivilDays(MONDAY, 119));
+    expect(await test.calendarOutcome(1)).toBe("is-this-it");
+  });
+
+  it("still reads the Calendar when its suggestion refresh fails, and logs the failure", async () => {
+    const test = await harness();
+    await test.ride(A, MONDAY + 4, 3_500, { name: "Friday ride", load: 40 });
+    const deviceId = test.identity.deviceId;
+    test.identity.deviceId = async () => {
+      throw new Error("synthetic device-id failure");
+    };
+    await expect(test.calendarOutcome(3)).resolves.toBe("missed");
+    expect(test.logger.warn).toHaveBeenCalledWith("plan_calendar_suggestions_not_refreshed");
+    expect(await test.matches.readForPlan(PLAN_ID)).toEqual([]);
+    test.identity.deviceId = deviceId;
     expect(await test.calendarOutcome(3)).toBe("is-this-it");
   });
 
@@ -986,5 +1106,312 @@ describe("deciding a ride", () => {
       ]),
     ).toEqual([["heuristic", "confirmed", null]]);
     expect(await test.calendarOutcome(1)).toBe("done-as-planned");
+  });
+});
+
+describe("a closed Plan's rides", () => {
+  const LAST = 19980118;
+  const NEXT_ID = `${"0".repeat(25)}Q`;
+  const finished = async () => {
+    const test = await harness({ plan: true, totalWeeks: 2, extra: [planWorkout(6, LAST)] });
+    await test.ride(A, LAST, 3_500, { name: "Last day ride", load: 50 });
+    await test.ride(B, MONDAY + 7, 3_600, { name: "Threshold", load: 60 });
+    await test.match(4, B, MONDAY + 7, 3_600, "confirmed");
+    await test.closePlan("completed");
+    return test;
+  };
+  const shown = (read: Awaited<ReturnType<Awaited<ReturnType<typeof harness>>["rides"]>>) =>
+    read.rides.map((ride) => [
+      ride.activityId,
+      ride.plan === null
+        ? null
+        : {
+            planId: ride.plan.planId,
+            status: ride.plan.status,
+            trainingWeek: ride.plan.trainingWeek,
+          },
+      ride.match.kind === "none" ? null : ride.match.planWorkoutId,
+    ]);
+
+  it("keeps the Plan, the match and the Training Week the morning after the last day, and still confirms", async () => {
+    const test = await finished();
+    test.setToday(addCivilDays(LAST, 1));
+    const read = await test.rides();
+    expect(shown(read)).toEqual([
+      [A, { planId: PLAN_ID, status: "closed", trainingWeek: 2 }, workoutId(6)],
+      [B, { planId: PLAN_ID, status: "closed", trainingWeek: 2 }, workoutId(4)],
+    ]);
+    expect(read.rides[0]?.match.kind).toBe("suggested");
+    expect(read.rides[1]?.otherWorkouts.map((workout) => workout.planWorkoutId)).toEqual([
+      workoutId(3),
+      workoutId(5),
+    ]);
+    expect(
+      await test.decide(A, suggested(6), { kind: "confirm", planWorkoutId: workoutId(6) }),
+    ).toMatchObject({
+      status: "ride",
+      ride: {
+        activityId: A,
+        plan: { planId: PLAN_ID, status: "closed" },
+        match: { kind: "confirmed", planWorkoutId: workoutId(6), by: "you" },
+      },
+    });
+    expect(
+      await test.call({ action: "ride-plan-detail", activityId: A, open: false }),
+    ).toMatchObject({
+      status: "ride-plan-detail",
+      detail: { kind: "no-steps" },
+    });
+    expect(await test.decide(B, confirmed(4), { kind: "extra" })).toMatchObject({
+      status: "ride",
+      ride: { activityId: B, match: { kind: "none" } },
+    });
+  });
+
+  it("names each ride's Plan and the day it ended", async () => {
+    const test = await harness({ plan: true, extra: [planWorkout(6, TODAY)] });
+    await test.ride(A, TODAY - 1, 3_600, { name: "Before the stop", load: 50 });
+    await test.closePlan("stopped");
+    await test.activatePlan(NEXT_ID, TODAY + 1, 4, [planWorkout(8, TODAY + 2)]);
+    test.setToday(TODAY + 2);
+    await test.ride(B, TODAY + 2, 3_600, { name: "New Plan", load: 50 });
+    expect((await test.rides()).rides.map((ride) => ride.plan)).toEqual([
+      {
+        planId: NEXT_ID,
+        name: "Synthetic next block",
+        status: "active",
+        lastDateKey: addCivilDays(TODAY + 1, 27),
+        trainingWeek: 1,
+      },
+      {
+        planId: PLAN_ID,
+        name: "Synthetic base",
+        status: "closed",
+        lastDateKey: TODAY,
+        trainingWeek: 2,
+      },
+    ]);
+  });
+
+  it("keeps Confirm, Not this one and Change through the 14th day after the last day", async () => {
+    const test = await finished();
+    test.setToday(addCivilDays(LAST, 14));
+    expect(shown(await test.rides())).toEqual([
+      [A, { planId: PLAN_ID, status: "closed", trainingWeek: 2 }, workoutId(6)],
+      [B, { planId: PLAN_ID, status: "closed", trainingWeek: 2 }, workoutId(4)],
+    ]);
+    expect(await test.decide(A, suggested(6), { kind: "extra" })).toMatchObject({
+      status: "ride",
+      ride: { match: { kind: "none" } },
+    });
+  });
+
+  it("shows the rides read-only from the 15th day: no suggestion, no other day, and every answer refused", async () => {
+    const test = await finished();
+    test.setToday(addCivilDays(LAST, 1));
+    await test.rides();
+    test.setToday(addCivilDays(LAST, 15));
+    await test.ride(C, MONDAY + 4, 3_600, { name: "Late upload", load: 45 });
+    const read = await test.rides();
+    expect(shown(read)).toEqual([
+      [A, { planId: PLAN_ID, status: "closed-read-only", trainingWeek: 2 }, null],
+      [B, { planId: PLAN_ID, status: "closed-read-only", trainingWeek: 2 }, workoutId(4)],
+      [C, { planId: PLAN_ID, status: "closed-read-only", trainingWeek: 1 }, null],
+    ]);
+    expect(read.rides.every((ride) => ride.otherWorkouts.length === 0)).toBe(true);
+    const before = await test.matches.readForPlan(PLAN_ID);
+    expect(before.map((record) => record.activityId).sort()).toEqual([A, B]);
+    const refusal = { status: "refused", reason: "no-active-plan" };
+    expect(await test.decide(A, NONE, { kind: "confirm", planWorkoutId: workoutId(6) })).toEqual(
+      refusal,
+    );
+    expect(await test.decide(B, confirmed(4), { kind: "extra" })).toEqual(refusal);
+    expect(await test.decide(C, NONE, { kind: "rematch", planWorkoutId: workoutId(3) })).toEqual(
+      refusal,
+    );
+    expect(await test.matches.readForPlan(PLAN_ID)).toEqual(before);
+    expect(test.changed).not.toHaveBeenCalled();
+  });
+
+  it("ends a stopped Plan's span on the day it was stopped", async () => {
+    const test = await harness({ plan: true, extra: [planWorkout(6, TODAY + 1)] });
+    await test.ride(A, TODAY + 1, 3_600, { name: "After the stop", load: 50 });
+    await test.ride(B, MONDAY + 8, 3_500, { name: "Before the stop", load: 50 });
+    await test.closePlan("stopped");
+    test.setToday(TODAY + 2);
+    expect(shown(await test.rides())).toEqual([
+      [A, null, null],
+      [B, { planId: PLAN_ID, status: "closed", trainingWeek: 2 }, workoutId(5)],
+    ]);
+    expect((await test.matches.readForPlan(PLAN_ID)).map((record) => record.activityId)).toEqual([
+      B,
+    ]);
+  });
+
+  it("offers a stopped Plan's workouts only up to the stop day, and keeps a ride done early for a later one", async () => {
+    const test = await harness({
+      plan: true,
+      extra: [planWorkout(6, TODAY + 1), planWorkout(7, TODAY + 2)],
+    });
+    await test.ride(A, TODAY, 3_600, { name: "Stop day ride", load: 50 });
+    await test.ride(B, TODAY - 1, 3_600, { name: "Done early", load: 50 });
+    await test.match(7, B, TODAY - 1, 3_600, "confirmed");
+    await test.closePlan("stopped");
+    test.setToday(TODAY + 1);
+    const read = await test.rides();
+    const offered = (activityId: string) =>
+      read.rides
+        .find((ride) => ride.activityId === activityId)
+        ?.otherWorkouts.map((workout) => workout.planWorkoutId);
+    expect(offered(A)).toEqual([workoutId(4), workoutId(5)]);
+    expect(offered(B)).toEqual([workoutId(4), workoutId(5)]);
+    expect(read.rides.find((ride) => ride.activityId === B)?.match).toMatchObject({
+      kind: "confirmed",
+      planWorkoutId: workoutId(7),
+    });
+    expect(await test.decide(A, NONE, { kind: "rematch", planWorkoutId: workoutId(6) })).toEqual({
+      status: "refused",
+      reason: "match-changed",
+    });
+    expect(
+      (await test.matches.readForPlan(PLAN_ID)).map((record) => [
+        record.activityId,
+        record.planWorkoutId,
+        record.decision,
+      ]),
+    ).toEqual([[B, workoutId(7), "confirmed"]]);
+  });
+
+  it("keeps a ride confirmed in the stopped Plan with that Plan on the day a new Plan starts", async () => {
+    const test = await harness({ plan: true, extra: [planWorkout(6, TODAY)] });
+    await test.ride(A, TODAY, 3_600, { name: "Morning ride", load: 50 });
+    await test.match(6, A, TODAY, 3_600, "confirmed");
+    await test.closePlan("stopped");
+    await test.activatePlan(NEXT_ID, TODAY, 3, [planWorkout(8, TODAY), planWorkout(9, TODAY + 2)]);
+    const read = await test.rides();
+    expect(shown(read)).toEqual([
+      [A, { planId: PLAN_ID, status: "closed", trainingWeek: 2 }, workoutId(6)],
+    ]);
+    expect(read.rides[0]?.match).toMatchObject({ kind: "confirmed", by: "you" });
+    expect(await test.matches.readForPlan(NEXT_ID)).toEqual([]);
+    expect(await test.decide(A, confirmed(6), { kind: "extra" })).toMatchObject({
+      status: "ride",
+      ride: { activityId: A, plan: { planId: NEXT_ID, status: "active" } },
+    });
+  });
+
+  it("lets go of a stopped Plan's intervals.icu pairing once intervals.icu unpairs the ride or pairs it with the new Plan", async () => {
+    const paired = async () => {
+      const test = await harness({ plan: true, extra: [planWorkout(6, TODAY)] });
+      await test.onIntervals(6, TODAY, 777);
+      await test.ride(A, TODAY, 3_600, { name: "Paired ride", load: 50, pairedEventId: 777 });
+      await test.rides();
+      await test.closePlan("stopped");
+      await test.activatePlan(NEXT_ID, TODAY, 3, [planWorkout(8, TODAY)]);
+      await test.onIntervals(8, TODAY, 888, NEXT_ID);
+      return test;
+    };
+    const shownRide = async (test: Awaited<ReturnType<typeof harness>>) => {
+      const ride = (await test.rides()).rides[0];
+      return [ride?.plan?.planId, ride?.match];
+    };
+    const unpaired = await paired();
+    expect(await shownRide(unpaired)).toEqual([
+      PLAN_ID,
+      expect.objectContaining({ kind: "confirmed", planWorkoutId: workoutId(6), by: "intervals" }),
+    ]);
+    await unpaired.setPaired(A, null);
+    expect(await unpaired.calendarOutcome(8)).toBe("is-this-it");
+    expect(await shownRide(unpaired)).toEqual([
+      NEXT_ID,
+      expect.objectContaining({ kind: "suggested", planWorkoutId: workoutId(8) }),
+    ]);
+    expect(await unpaired.matches.readForPlan(PLAN_ID)).toEqual([]);
+    const repaired = await paired();
+    await repaired.setPaired(A, 888);
+    expect(await shownRide(repaired)).toEqual([
+      NEXT_ID,
+      expect.objectContaining({ kind: "confirmed", planWorkoutId: workoutId(8), by: "intervals" }),
+    ]);
+    expect(await repaired.matches.readForPlan(PLAN_ID)).toEqual([]);
+  });
+
+  it("drops the new Plan's older ask about a ride the stopped Plan confirmed, so the Calendar and Activity review ask about the same ride", async () => {
+    const test = await harness({ plan: true, extra: [planWorkout(6, TODAY)] });
+    await test.ride(A, TODAY, 3_000, { name: "Confirmed in the old Plan", load: 50 });
+    await test.ride(B, TODAY, 3_600, { name: "Second ride", load: 50 }, null, {
+      startUtc: "1998-01-14T15:00:00Z",
+    });
+    await test.match(6, A, TODAY, 3_000, "confirmed");
+    await test.closePlan("stopped");
+    await test.activatePlan(NEXT_ID, TODAY, 3, [planWorkout(8, TODAY)]);
+    await test.store.run(
+      `INSERT INTO plan_workout_match (id,plan_id,plan_workout_id,activity_id,provider_activity_id,
+provider_event_id,source,decision,activity_date_key,activity_sport,activity_duration_s,observed_at_ms,
+decided_at_ms,device_id,hlc_physical_ms,hlc_counter)
+VALUES (?,?,?,?,NULL,NULL,'heuristic','suggested',?,'cycling',3000,1,NULL,'device-1',1,0)`,
+      [`${"0".repeat(24)}99`, NEXT_ID, workoutId(8), A, TODAY],
+    );
+    const read = await test.call({ action: "read", startDateKey: MONDAY, endDateKey: TODAY + 7 });
+    if (read.status !== "calendar" || read.plan === null) throw new Error("Expected a Plan");
+    expect(
+      read.plan.workouts.find((workout) => workout.id === workoutId(8))?.outcome,
+    ).toMatchObject({ kind: "is-this-it", activityId: B });
+    expect(
+      (await test.rides()).rides.map((ride) => [
+        ride.activityId,
+        ride.plan?.planId,
+        ride.match.kind,
+      ]),
+    ).toEqual([
+      [B, NEXT_ID, "suggested"],
+      [A, PLAN_ID, "confirmed"],
+    ]);
+    const rows = async (planId: string) =>
+      (await test.matches.readForPlan(planId)).map((row) => [row.activityId, row.decision]);
+    expect(await rows(NEXT_ID)).toEqual([[B, "suggested"]]);
+    expect(await rows(PLAN_ID)).toEqual([[A, "confirmed"]]);
+  });
+
+  it("lets the new Plan ask about a ride the stopped Plan was told No about", async () => {
+    const test = await harness({ plan: true, extra: [planWorkout(6, TODAY)] });
+    await test.ride(A, TODAY, 3_600, { name: "Morning ride", load: 50 });
+    await test.rides();
+    expect(await test.decide(A, suggested(6), { kind: "extra" })).toMatchObject({
+      status: "ride",
+    });
+    await test.closePlan("stopped");
+    await test.activatePlan(NEXT_ID, TODAY, 3, [planWorkout(8, TODAY), planWorkout(9, TODAY + 2)]);
+    expect(shown(await test.rides())).toEqual([
+      [A, { planId: NEXT_ID, status: "active", trainingWeek: 1 }, workoutId(8)],
+    ]);
+  });
+
+  it("gives the active Plan its own days, and the closed Plan only the days before them", async () => {
+    const test = await harness({ plan: true, totalWeeks: 2, extra: [planWorkout(6, LAST)] });
+    await test.closePlan("completed");
+    await test.activatePlan(NEXT_ID, LAST, 0, [planWorkout(7, LAST), planWorkout(8, LAST + 2)]);
+    test.setToday(LAST + 3);
+    await test.ride(A, LAST, 3_600, { name: "Shared day", load: 50 });
+    await test.ride(B, MONDAY + 8, 3_500, { name: "Old Plan", load: 50 });
+    await test.ride(C, LAST + 2, 3_600, { name: "New Plan", load: 50 });
+    const read = await test.rides();
+    expect(shown(read)).toEqual([
+      [C, { planId: NEXT_ID, status: "active", trainingWeek: 1 }, workoutId(8)],
+      [A, { planId: NEXT_ID, status: "active", trainingWeek: 1 }, workoutId(7)],
+      [B, { planId: PLAN_ID, status: "closed", trainingWeek: 2 }, workoutId(5)],
+    ]);
+    expect((await test.matches.readForPlan(PLAN_ID)).map((record) => record.activityId)).toEqual([
+      B,
+    ]);
+    expect(
+      await test.call({
+        action: "decide-ride",
+        planId: PLAN_ID,
+        activityId: A,
+        expected: NONE,
+        decision: { kind: "confirm", planWorkoutId: workoutId(6) },
+      }),
+    ).toEqual({ status: "refused", reason: "no-active-plan" });
   });
 });

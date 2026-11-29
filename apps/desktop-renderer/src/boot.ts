@@ -1,6 +1,6 @@
 import { flushSync } from "react-dom";
 import { createArchiveController } from "./archive/controller";
-import { refreshOpenCalendarPage, startCalendarPages } from "./page-wiring";
+import { refreshOpenCalendarPage, refreshOpenFtpQuestion, startCalendarPages } from "./page-wiring";
 import { createRideAnalysisController } from "./activity-analysis/controller";
 import { createChatController } from "./chat/controller";
 import { createDesktopCoachClientProvider } from "./coach-client";
@@ -55,6 +55,7 @@ import {
   credentialChangesBlocked,
   createCredentialSettingsController,
 } from "./settings/credential-controller";
+import { credentialSettingsBridge } from "./settings/credential-bridge";
 import { createRideImportController, subscribeToDroppedRideImports } from "./ride-import";
 import { createTrainingExportController } from "./training-export/controller";
 import { settleInitialSetupStatus } from "./initial-setup-status";
@@ -158,6 +159,7 @@ export function bootRenderer(): Disposer {
       rideAnalysisController.invalidate();
       await Promise.all([trainingContextController.refresh(), planController.refresh()]);
       refreshOpenCalendarPage(store);
+      refreshOpenFtpQuestion(store, () => chatController.refreshPlanCreation());
     },
     intervalsSignInSaved: () =>
       store.getState().onboarding.wizard.credentialStatus["intervals-icu"] === "configured",
@@ -188,7 +190,6 @@ export function bootRenderer(): Disposer {
         store.getState().setChatSurface(next);
       }),
   });
-  let activePlanAdapter: ReturnType<typeof createPlanViewAdapter> | null = null;
   const chatController = createChatController({
     clients,
     view: chatAdapter.view,
@@ -226,15 +227,11 @@ export function bootRenderer(): Disposer {
       paste: () => window.enduragentAuth.pasteChatAttachment(),
     },
     submitAthleteFeedback: (text) => window.enduragentAuth.submitAthleteFeedback({ text }),
-    openPlanningRequest: (chatId, requestId) => {
-      store.getState().setActiveView("plan");
-      activePlanAdapter?.openChatRequest(chatId, requestId);
-    },
   });
   const disposeSetupReadiness = store.subscribe((state, previousState) => {
     if (!setupReady(previousState) && setupReady(state)) void chatController.resume();
   });
-  const disposeSpendCapResume = resumeChatWhenCapLifts(store, () => chatController.resume());
+  const disposeSpendCapResume = resumeChatWhenCapLifts(store, () => chatController.capLifted());
   function openPlanChangeInChat(): void {
     chatController.requestPlanLibraryFocus("change");
     chatController.pausePlanCreation();
@@ -305,7 +302,7 @@ export function bootRenderer(): Disposer {
   });
   const disposePlanToChatRefresh = store.subscribe((state, previousState) => {
     if (previousState.activeView === "plan" && state.activeView === "chat") {
-      chatController.refreshPlanningRequests();
+      chatController.refreshPlanCreation();
     }
     const libraryTarget = state.chat.planCreationFocusRequest?.libraryTarget;
     if (
@@ -330,21 +327,10 @@ export function bootRenderer(): Disposer {
     publishDatePicker: (open) => store.getState().setPlanDatePicker(open),
     publishSettingPending: (next) => store.getState().setPlanSettingPending(next),
   });
-  activePlanAdapter = planAdapter;
   store.getState().bindPlanningReadActions({
     refresh: () => void planController.refresh(),
-    openFromChat: (target) => {
-      planController.openFromChat(target);
-      planAdapter.open();
-      if (target.focus === "workout" && target.entityId !== null) {
-        planAdapter.openWorkout(target.entityId);
-      }
-    },
     backToChat: () => planController.backToChat(),
-    returnToChatRequest: (requestId) => {
-      chatController.focusPlanningRequest(requestId);
-      planController.backToChat();
-    },
+    returnToChatRequest: () => planController.backToChat(),
   });
   store.getState().bindPlanActions({
     open: () => planAdapter.open(),
@@ -471,13 +457,7 @@ export function bootRenderer(): Disposer {
     retryAttachment: (attachmentId) => chatController.retryAttachment(attachmentId),
     selectAttachmentWorkout: (attachmentId, workoutId) =>
       chatController.selectAttachmentWorkout(attachmentId, workoutId),
-    reviewAttachmentInPlan: (attachmentId) => chatController.reviewAttachmentInPlan(attachmentId),
-    continueMessageInPlan: (messageId, suggestion) =>
-      chatController.continueMessageInPlan(messageId, suggestion),
-    openPlanningRequest: (requestId) => chatController.openPlanningRequest(requestId),
-    retryPlanningRequest: (requestId) => chatController.retryPlanningRequest(requestId),
-    retryPlanningRequestLoad: () => chatController.retryPlanningRequestLoad(),
-    clearPlanningRequestFocus: () => chatController.clearPlanningRequestFocus(),
+    retryPlanCreationLoad: () => chatController.retryPlanCreationLoad(),
     startPlanCreation: () => void chatController.startPlanCreation(),
     answerPlanCreation: (answer) => void chatController.answerPlanCreation(answer),
     buildPlanCreationDraft: () => void chatController.buildPlanCreationDraft(),
@@ -569,19 +549,13 @@ export function bootRenderer(): Disposer {
     beginMutation: () => store.getState().beginSettingsMutation("session"),
     view: conversationAdapter.view,
   });
-  const refreshOnboardingCredentials = async (): Promise<void> => {
-    await onboarding.refresh();
+  const refreshOnboardingCredentials = async (moveFocus = true): Promise<void> => {
+    await onboarding.refresh(moveFocus);
     if (store.getState().onboarding.loadUnavailable) throw new TypeError();
   };
   const credentialSettingsController = createCredentialSettingsController({
     clients,
-    loadStatuses: () => window.enduragentAuth.credentialStatuses(),
-    loadChatGptStatus: () => window.enduragentAuth.chatgptStatus(),
-    loadRecoveryStatus: () => window.enduragentAuth.credentialRecoveryStatus(),
-    retryCredentialRecovery: () => window.enduragentAuth.retryCredentialRecovery(),
-    resetAllCredentials: () => window.enduragentAuth.resetAllCredentials(),
-    loadClaudeCliStatus: () => window.enduragentAuth.claudeCliStatus(),
-    deleteCredential: (value) => window.enduragentAuth.deleteCredential(value),
+    ...credentialSettingsBridge(window.enduragentAuth),
     openSetup: openSetupFromSettings,
     onDeleted: refreshOnboardingCredentials,
     onReconciled: refreshOnboardingCredentials,

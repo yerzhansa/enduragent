@@ -568,14 +568,11 @@ async function runDesktop(): Promise<void> {
           }
         : {}),
     });
-    const prepareCredentialEnvelopeWrite = async (
+    const prepareCredentialEnvelopeWrite = (proof: CredentialEnvelopeLockProof): Promise<void> =>
+      credentialEncryption.prepareEnvelopeWrite(proof);
+    const revalidateCredentialEnvelopeRemoval = (
       proof: CredentialEnvelopeLockProof,
-    ): Promise<void> => {
-      await credentialEncryption.prepareEnvelopeWrite(proof);
-    };
-    const revalidateCredentialEnvelopeRemoval = async (
-      proof: CredentialEnvelopeLockProof,
-    ): Promise<boolean> => await credentialEncryption.revalidateEnvelopeRemoval(proof);
+    ): Promise<boolean> => credentialEncryption.revalidateEnvelopeRemoval(proof);
     const retireCredentialEncryptionKey = async (
       proof: CredentialEnvelopeLockProof,
     ): Promise<void> => {
@@ -637,6 +634,7 @@ async function runDesktop(): Promise<void> {
       athleteHome: selectedAthleteHome,
       powerMonitor,
       controller: telegramCoordinator,
+      serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
       reportFailure: (failure) => {
         process.stderr.write(`desktop-telegram-power-failure ${failure}\n`);
       },
@@ -1000,6 +998,7 @@ async function runDesktop(): Promise<void> {
         root: credentialRoot,
         encryption: credentialEncryption.encryption,
         serializeCredentialMutation,
+        serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
         async applyCredential(slot, value) {
           await successor.credentials.applyExplicit(runtimeConfigurationForCredential(slot, value));
         },
@@ -1257,6 +1256,7 @@ async function runDesktop(): Promise<void> {
               clipboard,
               credentialRoot,
               encryption: credentialEncryption.encryption,
+              serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
             }),
           });
           created.once("closed", () => {

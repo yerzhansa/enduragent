@@ -17,6 +17,7 @@ const answerLabels: ReadonlyArray<readonly [PlanCreationAnswerSummary["answerKey
   ["baseline", "chat.planCreation.baselineLabel"],
   ["success", "chat.planCreation.successLabelShort"],
   ["restriction", "chat.planCreation.restrictionLabel"],
+  ["ftp", "chat.planCreation.ftpLabel"],
 ];
 const spanKinds = {
   "Short block": "chat.planCreation.spanKind.shortBlock",
