@@ -782,7 +782,7 @@
     "conversation": "Aiempi keskustelu",
     "delete": {
       "action": "Poista keskustelu",
-      "description": "Tämä poistaa tämän aiemman keskustelun ja sen alkuperäiset liitteet pysyvästi tältä tietokoneelta. Harjoittelu-näkymään tuodut suoritukset ja Suunnitelma-näkymässä tehty työ säilyvät.",
+      "description": "Tämä poistaa tämän aiemman keskustelun ja sen alkuperäiset liitteet pysyvästi tältä tietokoneelta. Tuodut suoritukset ja suunnitelmasi säilyvät.",
       "failure": "Poistoa ei voitu suorittaa loppuun. Viimeistele se yrittämällä uudelleen.",
       "title": "Poistetaanko tämä keskustelu?"
     },
@@ -1198,7 +1198,7 @@
       "imageDetail": "Valittu malli voi tarkastella tätä kuvaa ({{width}} × {{height}}).",
       "imageTitle": "Kuvan tarkastelu on käytettävissä",
       "importDetail": "Lähettäminen vahvistaa tuonnin. Suunnitelma ja kalenteri säilyvät ennallaan.",
-      "importTitle": "Lisätään harjoittelutietoihin lähetettäessä",
+      "importTitle": "Tuodaan lähetettäessä",
       "incompatibleDetail": "Poista tiedosto tai valitse yhteensopiva malli asetuksista.",
       "incompatibleTitle": "Tämä malli ei voi tarkastella tätä tiedostoa",
       "kilobytes": "{{number}} kt",
@@ -1222,7 +1222,7 @@
       "storedScanned": "Tallennettu paikallisesti. Tekstiä ei löytynyt",
       "unknownFormat": "Tuntematon muoto",
       "unsupportedTitle": "Tätä tiedostotyyppiä ei tueta",
-      "workoutDetail": "Lähettäminen pyytää valmentajaa analysoimaan sen. Voit myös tarkistaa sen suunnitelmassa nyt."
+      "workoutDetail": "Lähettäminen pyytää valmentajaa analysoimaan sen."
     },
     "coachDecision": {
       "answer": "Vastauksesi",
@@ -1313,7 +1313,7 @@
       "creationDiscardConflict": "Suunnitelman luontia ei hylätty. Yritä uudelleen.",
       "creationDiscardMissing": "Hylättävää keskeneräistä suunnitelman luontia ei ole.",
       "creationDiscardStale": "Suunnitelman luonti muuttui ennen kuin se voitiin hylätä. Uusin versio on näkyvissä.",
-      "creationFinished": "Tämä luonti ei ole enää kesken. Avaa suunnitelmakirjasto nähdäksesi nykyisen tuloksen.",
+      "creationFinished": "Tämä suunnitelman luonti on päättynyt. Kalenteri näyttää sen nykyisen tuloksen.",
       "creationSaveFailure": "Tietoa ei voitu tallentaa suunnitelman luontiin. Yritä uudelleen.",
       "decisionFailure": "Valinnastasi ei voitu jatkaa. Yritä uudelleen.",
       "decisionLoadFailure": "Valmentajan tallennettua kysymystä ei voitu tarkistaa. Yhdistä uudelleen ja yritä uudelleen.",
@@ -1384,7 +1384,7 @@
       "feedback": {
         "applied": "Muutos otettu käyttöön paikallisesti. Harjoittelu vastaa nyt vahvistettua esikatselua.",
         "applyFailed": "Tätä muutosta ei voitu ottaa käyttöön. Harjoittelu ja odottava esikatselu säilyvät ennallaan.",
-        "applyUncertain": "Muutoksen tulosta ei voitu vahvistaa. Suunnitelmakirjasto näyttää nykyisen tilan päivityksen jälkeen.",
+        "applyUncertain": "Muutoksen tulosta ei voitu vahvistaa. Kalenteri näyttää nykyisen tilan päivityksen jälkeen.",
         "cancelled": "Muutos peruutettu. Harjoittelu säilyy ennallaan ja esikatselu jää historiaan.",
         "confirmReview": "Tarkista täsmälliset muutokset ennen vahvistamista.",
         "dayChanged": "Päivä vaihtui tämän valinnan ollessa auki. Pyydä uusi valinta tälle päivälle. Päivämäärää ei asetettu.",
@@ -1396,7 +1396,7 @@
         "previewExpired": "Tämä esikatselu ei enää odota vahvistusta. Harjoittelu säilyy ennallaan.",
         "previewFailed": "Tätä muutosta ei voitu esikatsella. Harjoittelu säilyy ennallaan.",
         "previewStale": "Tämä esikatselu on vanhentunut, koska suunnitelma tai sen lähteet muuttuivat. Pyydä uusi esikatselu. Harjoittelu ei muuttunut.",
-        "previewUncertain": "Esikatselun tulosta ei voitu vahvistaa. Suunnitelmakirjasto näyttää nykyisen tilan päivityksen jälkeen.",
+        "previewUncertain": "Esikatselun tulosta ei voitu vahvistaa. Kalenteri näyttää nykyisen tilan päivityksen jälkeen.",
         "raceWindowNotApplied": "Tällä kilpailujaksolla sallitaan vain harjoittelun vähentäminen. Tätä muutosta ei otettu käyttöön.",
         "raceWindowReduction": "Tällä kilpailujaksolla sallitaan vain harjoittelun vähentäminen. Harjoittelu säilyy ennallaan.",
         "requestTooLong": "Pidä muutospyyntö enintään 500 merkin pituisena.",
@@ -1435,7 +1435,7 @@
       "noChanges": "Ei muutoksia harjoituksiin.",
       "none": "Ei mitään",
       "notInPlan": "Ei suunnitelmassa",
-      "openPlan": "Avaa aktiivinen suunnitelma",
+      "openPlan": "Avaa kalenteri",
       "option": {
         "ftp": "Korjaa FTP",
         "hardWeekday": "Ei kovaa harjoittelua tiettynä viikonpäivänä",
@@ -1545,13 +1545,13 @@
       "feedback": {
         "activated": "Suunnitelma aktivoitu paikallisesti.",
         "activationFailed": "Aktivointia ei voitu tallentaa paikallisesti. Aiempi suunnitelmasi säilyy ennallaan.",
-        "activationUncertain": "Aktivoinnin tulosta ei voitu vahvistaa. Suunnitelmakirjasto näyttää nykyisen tilan päivityksen jälkeen.",
+        "activationUncertain": "Aktivoinnin tulosta ei voitu vahvistaa. Kalenteri näyttää nykyisen tilan päivityksen jälkeen.",
         "answerRequired": "Vastaa jäljellä olevaan kysymykseen ennen luontia.",
         "answersChanged": "Vastaukset muuttuivat. Aloita luonti uudelleen.",
         "buildFailed": "Luonti epäonnistui. Vastauksesi ja viimeisin valmis luonnos säilyvät.",
-        "planChanged": "Suunnitelma muuttui. Tarkista suunnitelmakirjasto ja vahvista uudelleen.",
-        "planReadFailed": "Nykyistä suunnitelmaa ei voitu lukea. Päivitä suunnitelmakirjasto ennen aktivointia.",
-        "readLibrary": "Tarkista suunnitelmakirjasto ja vahvista uudelleen.",
+        "planChanged": "Suunnitelma muuttui. Tarkista se kalenterista ja vahvista uudelleen.",
+        "planReadFailed": "Nykyistä suunnitelmaa ei voitu lukea. Avaa kalenteri ja päivitä se ennen aktivointia.",
+        "readLibrary": "Tarkista suunnitelmasi kalenterista ja vahvista uudelleen.",
         "workoutsUnavailable": "Yksikään harjoitus ei mahdu tähän suunnitelmaan vahvistamillasi rajoilla. Muokkaa rajoja jatkaaksesi."
       },
       "ftpAboveEstimate": "{{watts}} W on {{percent}} % yli eFTP:si ({{estimate}} W). Tarkista arvo: jokainen tavoitearvo on prosenttiosuus tästä luvusta.",
@@ -1663,7 +1663,10 @@
       "emptyWeek": "Tällä viikolla ei ole harjoituksia.",
       "minutes": "{{minutes}} min",
       "noGoal": "Tavoitetta ei ole kirjattu",
+      "openCalendar": "Avaa kalenteri",
+      "openDetails": "Avaa suunnitelman tiedot",
       "openPlan": "Avaa suunnitelma",
+      "openWorkout": "Avaa harjoitus",
       "phase": "Vaihe",
       "purpose": "Tarkoitus",
       "safetyGuardrail": "Turvaraja",
@@ -1737,7 +1740,7 @@
       "noPlan": "Ei nykyistä suunnitelmaa",
       "notAvailable": "Ei vielä saatavilla",
       "noWorkout": "Ei harjoitusta tänään",
-      "openPlan": "Avaa suunnitelma",
+      "openPlan": "Avaa kalenteri",
       "power": "{{watts}} W",
       "recentLoad": "Viimeaikainen harjoituskuorma",
       "refreshUnavailable": "Näytetään tallennetut taustatiedot. Päivitys ei ole käytettävissä.",
@@ -1757,6 +1760,7 @@
       "handoff": {
         "change": "Tarkista jäsennelty ehdotus suunnitelmassa. Mikään ei muutu ennen hyväksyntääsi.",
         "creation": "Täydennä loput tiedot suunnitelmassa ja tarkista sitten luonnos ennen käyttöönottoa.",
+        "ended": "Tämä pyyntö meni vanhaan Suunnitelma-näkymään. Jatka kysymällä täällä keskustelussa.",
         "question": "Avaa suunnitelma niin, että tämä kysymys ja olennaiset keskustelun taustatiedot ovat mukana."
       },
       "label": "Keskustelu valmentajan kanssa",

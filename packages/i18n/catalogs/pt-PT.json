@@ -224,7 +224,7 @@
     "conversation": "Conversa anterior",
     "delete": {
       "action": "Eliminar conversa",
-      "description": "Isto remove permanentemente esta conversa anterior e os seus anexos originais deste computador. As atividades importadas em Treino e o trabalho em Plano mantêm-se.",
+      "description": "Isto remove permanentemente esta conversa anterior e os seus anexos originais deste computador. As atividades importadas e o teu plano mantêm-se.",
       "failure": "Não foi possível concluir a eliminação. Tenta novamente para a concluir.",
       "title": "Eliminar esta conversa?"
     },
@@ -1198,7 +1198,7 @@
       "imageDetail": "O modelo configurado pode ver esta imagem ({{width}} × {{height}}).",
       "imageTitle": "Entrada de imagens disponível",
       "importDetail": "Enviar confirma a importação; o Plano e o Calendário mantêm-se.",
-      "importTitle": "Será adicionado a Treino ao enviar",
+      "importTitle": "Será importado ao enviar",
       "incompatibleDetail": "Remove-o ou escolhe um modelo compatível nas Definições.",
       "incompatibleTitle": "Este modelo não consegue ver este ficheiro",
       "kilobytes": "{{number}} KB",
@@ -1222,7 +1222,7 @@
       "storedScanned": "Guardado localmente; não foi encontrado texto",
       "unknownFormat": "Formato desconhecido",
       "unsupportedTitle": "Este tipo de ficheiro não é suportado",
-      "workoutDetail": "Enviar pede ao treinador para o analisar. Também podes revê-lo já no Plano."
+      "workoutDetail": "Enviar pede ao treinador para o analisar."
     },
     "coachDecision": {
       "answer": "A tua resposta",
@@ -1313,7 +1313,7 @@
       "creationDiscardConflict": "A criação do plano não foi descartada. Tenta novamente.",
       "creationDiscardMissing": "Não há nenhuma criação de plano por concluir para descartar.",
       "creationDiscardStale": "A criação do plano mudou antes de poder ser descartada. É apresentada a versão mais recente.",
-      "creationFinished": "Esta criação já não está em curso. Abre a biblioteca de planos para veres o resultado atual.",
+      "creationFinished": "Esta criação do plano terminou. O Calendário mostra o resultado atual.",
       "creationSaveFailure": "Não foi possível guardar essa informação na criação do plano. Tenta novamente.",
       "decisionFailure": "Não foi possível continuar a partir da tua escolha. Tenta novamente.",
       "decisionLoadFailure": "Não foi possível verificar se existe uma pergunta guardada do treinador. Volta a ligar e tenta novamente.",
@@ -1384,7 +1384,7 @@
       "feedback": {
         "applied": "Alteração aplicada localmente. O Treino corresponde agora à pré-visualização confirmada.",
         "applyFailed": "Não foi possível aplicar esta alteração. O Treino e a pré-visualização pendente mantêm-se.",
-        "applyUncertain": "Não foi possível confirmar o resultado da alteração. A biblioteca de planos mostrará o estado atual após a atualização.",
+        "applyUncertain": "Não foi possível confirmar o resultado da alteração. O Calendário mostrará o estado atual após a atualização.",
         "cancelled": "Alteração cancelada. O Treino mantém-se; a pré-visualização continua no histórico.",
         "confirmReview": "Revê as alterações exatas antes de confirmares.",
         "dayChanged": "O dia mudou enquanto esta escolha estava aberta. Pede uma nova escolha para hoje; não foi atribuída nenhuma data.",
@@ -1396,7 +1396,7 @@
         "previewExpired": "Esta pré-visualização já não está pendente. O Treino mantém-se.",
         "previewFailed": "Não foi possível pré-visualizar esta alteração. O Treino mantém-se.",
         "previewStale": "Esta pré-visualização está desatualizada porque o plano ou as suas fontes mudaram. Pede uma nova pré-visualização; nenhum treino mudou.",
-        "previewUncertain": "Não foi possível confirmar o resultado da pré-visualização. A biblioteca de planos mostrará o estado atual após a atualização.",
+        "previewUncertain": "Não foi possível confirmar o resultado da pré-visualização. O Calendário mostrará o estado atual após a atualização.",
         "raceWindowNotApplied": "Só são permitidas reduções de treino no período atual em torno da prova. Esta alteração não foi aplicada.",
         "raceWindowReduction": "Só são permitidas reduções de treino neste período em torno da prova. O Treino mantém-se.",
         "requestTooLong": "Limita o teu pedido de alteração a 500 carateres.",
@@ -1435,7 +1435,7 @@
       "noChanges": "Nenhuma alteração aos treinos.",
       "none": "Nenhum",
       "notInPlan": "Fora do plano",
-      "openPlan": "Abrir Plano ativo",
+      "openPlan": "Abrir Calendário",
       "option": {
         "ftp": "Corrigir FTP",
         "hardWeekday": "Sem treino intenso num dia da semana",
@@ -1545,13 +1545,13 @@
       "feedback": {
         "activated": "Plano ativado localmente.",
         "activationFailed": "Não foi possível guardar a ativação localmente. O teu plano anterior mantém-se.",
-        "activationUncertain": "Não foi possível confirmar o resultado da ativação. A biblioteca de planos mostrará o estado atual após a atualização.",
+        "activationUncertain": "Não foi possível confirmar o resultado da ativação. O Calendário mostrará o estado atual após a atualização.",
         "answerRequired": "Responde à pergunta em falta antes de criar o rascunho.",
         "answersChanged": "As respostas mudaram. Inicia uma nova criação do rascunho.",
         "buildFailed": "A criação falhou. As tuas respostas e o último rascunho completo mantêm-se.",
-        "planChanged": "O plano mudou. Consulta a biblioteca de planos e confirma novamente.",
-        "planReadFailed": "Não foi possível ler o plano atual. Atualiza a biblioteca de planos antes de ativar.",
-        "readLibrary": "Consulta a biblioteca de planos e confirma novamente.",
+        "planChanged": "O plano mudou. Verifica-o no Calendário e confirma novamente.",
+        "planReadFailed": "Não foi possível ler o plano atual. Abre o Calendário para o atualizar antes de ativar.",
+        "readLibrary": "Verifica o teu plano no Calendário e confirma novamente.",
         "workoutsUnavailable": "Nenhum treino cabe neste plano com os limites que confirmaste. Edita esses limites para continuar."
       },
       "ftpAboveEstimate": "{{watts}} W está {{percent}}% acima do teu eFTP de {{estimate}} W. Verifica: todas as metas são uma percentagem deste número.",
@@ -1663,7 +1663,10 @@
       "emptyWeek": "Sem treinos nesta semana.",
       "minutes": "{{minutes}} min",
       "noGoal": "Nenhum objetivo registado",
+      "openCalendar": "Abrir Calendário",
+      "openDetails": "Abrir detalhes do plano",
       "openPlan": "Abrir Plano",
+      "openWorkout": "Abrir treino",
       "phase": "Fase",
       "purpose": "Finalidade",
       "safetyGuardrail": "Limite de segurança",
@@ -1737,7 +1740,7 @@
       "noPlan": "Sem plano atual",
       "notAvailable": "Ainda não disponível",
       "noWorkout": "Sem treino hoje",
-      "openPlan": "Abrir Plano",
+      "openPlan": "Abrir Calendário",
       "power": "{{watts}} W",
       "recentLoad": "Carga recente",
       "refreshUnavailable": "A mostrar o contexto guardado; a atualização está indisponível.",
@@ -1757,6 +1760,7 @@
       "handoff": {
         "change": "Revê uma proposta estruturada no Plano. Nada muda até a aprovares.",
         "creation": "Responde aos detalhes em falta no Plano e revê o rascunho antes de o aplicar.",
+        "ended": "Este pedido foi enviado para a antiga página Plano. Pergunta aqui na Conversa para continuar.",
         "question": "Abre o Plano com esta pergunta e o contexto relevante da Conversa anexados."
       },
       "label": "Conversa com o treinador",

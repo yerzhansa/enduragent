@@ -6,6 +6,7 @@ import {
   PlanChangesPausedSchema,
 } from "./plan-change.js";
 import { PlanCreationCardModelSchema, PlanCreationDraftSchema } from "./plan-creation.js";
+import { PlanWorkoutContentSchema } from "./plan-workout-content.js";
 
 export const PlanDateKeySchema = z.number().int().min(1_000_101).max(99_991_231);
 
@@ -42,6 +43,7 @@ export const PlanWorkoutReadModelSchema = z
     targets: z.string().min(1).max(2_000).nullable().optional(),
     purpose: z.string().min(1).max(2_000).nullable().optional(),
     safetyGuardrail: z.string().min(1).max(2_000).nullable().optional(),
+    content: PlanWorkoutContentSchema.optional(),
     origin: z.enum(["coach", "athlete"]),
     navigation: PlanNavigationTargetSchema,
     athleteNote: PlanAthleteNoteSchema.optional(),
@@ -68,6 +70,7 @@ export const ActivePlanReadModelSchema = z
     upcomingNotes: z.array(PlanUpcomingNoteSchema).max(PLAN_UPCOMING_NOTES_MAX).optional(),
     upcomingNotesLeftOut: z.number().int().nonnegative().optional(),
     ftpKnown: z.boolean().optional(),
+    ftpWatts: z.number().int().min(1).max(9_999).nullable().optional(),
   })
   .strict()
   .superRefine((value, context) => {

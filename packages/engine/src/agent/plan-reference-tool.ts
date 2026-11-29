@@ -2,13 +2,27 @@ import { tool, zodSchema } from "ai";
 import {
   PlanReferenceToolResultSchema,
   RequestPlanReferenceInputSchema,
+  type ActivePlanReadModel,
   type PlanReferenceSelection,
+  type PlanWorkoutReadModel,
   type RequestPlanReferenceInput,
 } from "@enduragent/coach-contract";
 import type { PlanningReadPort } from "../host-ports.js";
 import { getTurnContext } from "./turn-context.js";
 
 export const PLAN_REFERENCE_TOOL_NAME = "read_plan_reference";
+
+function coachWorkout({ content: _content, ...workout }: PlanWorkoutReadModel) {
+  return workout;
+}
+
+function coachPlan({ ftpWatts: _ftpWatts, ...plan }: ActivePlanReadModel) {
+  return {
+    ...plan,
+    workouts: plan.workouts.map(coachWorkout),
+    todayWorkout: plan.todayWorkout === null ? null : coachWorkout(plan.todayWorkout),
+  };
+}
 
 export function createPlanReferenceTool(input: { readonly planning: PlanningReadPort }) {
   return tool({
@@ -20,7 +34,7 @@ export function createPlanReferenceTool(input: { readonly planning: PlanningRead
       if (readModel.status === "no-plan") {
         return PlanReferenceToolResultSchema.parse({ status: "unavailable", reason: "no-plan" });
       }
-      const plan = readModel.plan;
+      const plan = coachPlan(readModel.plan);
       let selection: PlanReferenceSelection;
       let workout = null;
       const outsidePlanDates = () =>
