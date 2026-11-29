@@ -101,6 +101,23 @@ describe("lapsOffThread", () => {
     },
   );
 
+  it(
+    "reads a file whose worker answered in time while the coach was busy past the limit",
+    { timeout: 30_000 },
+    async () => {
+      const found = lapsOffThread(fixture("brick-cycling.fit"), BRICK_CYCLING_START_S, {
+        ms: 2_000,
+        heapMiB: 256,
+      });
+      setImmediate(() => {
+        const until = performance.now() + 5_000;
+        while (performance.now() < until);
+      });
+
+      expect(await found).toMatchObject({ kind: "ride-file" });
+    },
+  );
+
   it("fails, so the read can be tried again, when the FIT reader throws", async () => {
     await expect(lapsOffThread(DATA_BEFORE_DEFINITION_FIT, START_S)).rejects.toThrow();
   });
@@ -123,6 +140,60 @@ describe("lapsOffThread", () => {
       '"./ride-file-worker.js"',
     );
   });
+});
+
+describe("rideFileLaps reading two rides at once", () => {
+  it(
+    "reads one file at a time, and starts the second file's time limit only when its turn comes",
+    { timeout: 60_000 },
+    async () => {
+      const store = openSqliteStorage(":memory:");
+      await runMigrations(store, MIGRATIONS);
+      onTestFinished(async () => {
+        await store.close();
+      });
+      const slow = { ...RIDE, activityId: "b".repeat(64), providerActivityId: "i199802" };
+      const quick = {
+        activityId: "c".repeat(64),
+        providerActivityId: "i199803",
+        startS: BRICK_CYCLING_START_S,
+      };
+      const files = new Map([
+        [slow.providerActivityId, commentFlood()],
+        [quick.providerActivityId, fixture("brick-cycling.fit")],
+      ]);
+      const laps = rideFileLaps({
+        store,
+        now: () => NOW_MS,
+        file: {
+          read: async (providerActivityId) => {
+            const bytes = files.get(providerActivityId);
+            return bytes === undefined ? { kind: "none" } : { kind: "file", bytes };
+          },
+        },
+        parseLimits: { ms: 1_500, heapMiB: 256 },
+      });
+      const settledOrder: string[] = [];
+      const settle = (ride: typeof slow) =>
+        vi.waitFor(
+          async () => {
+            const answer = await laps.read(ride, false);
+            if (answer.laps.kind === "reading") throw new Error("The laps are still being read");
+            settledOrder.push(ride.providerActivityId);
+            return answer.laps;
+          },
+          { timeout: 30_000, interval: 20 },
+        );
+
+      laps.start((await laps.read(slow, true)).download);
+      laps.start((await laps.read(quick, true)).download);
+      const [slowLaps, quickLaps] = await Promise.all([settle(slow), settle(quick)]);
+
+      expect(slowLaps).toEqual({ kind: "read", readAtMs: NOW_MS, laps: [] });
+      expect(quickLaps.kind === "read" ? quickLaps.laps.length : 0).toBeGreaterThan(0);
+      expect(settledOrder).toEqual([slow.providerActivityId, quick.providerActivityId]);
+    },
+  );
 });
 
 describe("rideFileLaps and a file it can't read in time", () => {

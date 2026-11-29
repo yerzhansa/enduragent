@@ -64,6 +64,68 @@
         "saving": "Sparar din anteckning…",
         "title": "Din anteckning"
       },
+      "planned": {
+        "cell": {
+          "at": "{{length}} på {{target}}",
+          "easy": "{{length}} lugnt",
+          "load": "{{length}} · Belastning {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "Inte justerat efter varv, så ett stopp eller en lång uppvärmning förskjuter linjen.",
+          "captionLaps": "Stegen följer varven i din fil, så en lång uppvärmning eller ett stopp vid ett trafikljus förskjuter inte repetitionerna. För en cykeltur utan effekt visar diagrammet i stället din puls mot de planerade zonerna.",
+          "label": "Diagram: planerade steg skuggade, genomförd effekt som en linje.",
+          "legend": "Skuggat: planerat · linje: genomfört",
+          "long": "+{{time}}",
+          "short": "{{time}} kortare",
+          "title": "Planerade steg och din effekt, justerade efter varv",
+          "titleByTime": "Planerade steg och din effekt, efter tid från start",
+          "tooMany": "Det här träningspasset har för många steg för att kunna ritas."
+        },
+        "diff": {
+          "above": "{{watts}} W över",
+          "asPlanned": "Som planerat",
+          "below": "{{watts}} W under",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} längre",
+          "short": "{{length}} kortare"
+        },
+        "difference": "Skillnad",
+        "done": "Genomfört",
+        "heartRate": {
+          "ftpTest": "Ett FTP-test kräver effekt, så pulsen kan inte fastställa din FTP.",
+          "title": "Puls, ingen effekt",
+          "zone": "Planerat: {{planned}} i zon {{zone}}. Genomfört: {{done}}, varav {{percent}}% i pulszon {{zone}}.",
+          "zones": "Planerat: {{planned}} i zonerna {{from}} till {{to}}. Genomfört: {{done}}, varav {{percent}}% i pulszonerna {{from}} till {{to}}."
+        },
+        "length": {
+          "minutes": "{{minutes}} min",
+          "minutesSeconds": "{{minutes}} min {{seconds}} s",
+          "seconds": "{{seconds}} s"
+        },
+        "line": {
+          "failed": "Varven i din fil kunde inte läsas, så bara hela cykelturen jämförs.",
+          "lapsDontMatch": "Dina varv stämmer inte med de planerade stegen, så bara hela cykelturen jämförs.",
+          "noHeartRateZones": "Den här cykelturen har ingen effekt, och intervals.icu har inga pulszoner för den, så bara dess tid jämförs.",
+          "noLaps": "Inga varv hittades i din fil, så bara hela cykelturen jämförs.",
+          "noPowerOrHeartRate": "Den här cykelturen har varken effekt eller puls, så bara dess tid jämförs.",
+          "noPowerOverTime": "intervals.icu har cykelturens medeleffekt, men inte effekten över tid, så bara dess tid jämförs.",
+          "oneLap": "Din fil har ett enda varv för hela cykelturen, så bara hela cykelturen jämförs.",
+          "reading": "Läser varven i din fil…"
+        },
+        "notDone": "Inte genomfört",
+        "planned": "Planerat",
+        "step": {
+          "recoveries": "Återhämtningar",
+          "recovery": "Återhämtning {{rep}}",
+          "rep": "Repetition {{rep}}",
+          "reps": "Repetitioner {{first}} till {{last}}",
+          "repsTwo": "Repetitioner {{first}} och {{second}}",
+          "whole": "Hela cykelturen"
+        },
+        "title": "Planerat mot genomfört"
+      },
       "refreshFailed": "Cykelturerna kunde inte uppdateras. Det här visar det som lästes in tidigare.",
       "retry": "Försök igen",
       "showInCalendar": "Visa i kalendern",
@@ -75,12 +137,15 @@
         "heartRate": "Medelpuls",
         "kilometres": "{{kilometres}} km",
         "label": "Fakta om cykelturen",
+        "laps": "Varv och bästa insatser",
         "load": "Belastning",
         "notGiven": "Inte angivet",
         "notRecorded": "Inte registrerat",
+        "openIntervals": "Öppna i intervals.icu",
         "power": "Medeleffekt",
         "time": "Cykeltid",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "Viktad medeleffekt"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · ingen plan",
@@ -1206,13 +1271,11 @@
       "label": "Bilagan {{name}}",
       "megabytes": "{{number}} MB",
       "minutes": "{{number}} min",
-      "opening": "Öppnar Plan…",
       "processingDetail": "Filen kontrolleras och förbereds utan att dess råinnehåll skickas till en leverantör.",
       "processingSuffix": " · bearbetas lokalt",
       "processingTitle": "Bearbetas lokalt",
       "remove": "Ta bort",
       "retry": "Försök igen",
-      "review": "Granska i Plan",
       "safeDraft": "Ditt utkast finns kvar",
       "scannedDetail": "Tränaren kan granska PDF-sidor som bilder när bildinmatning är tillgänglig. OCR används inte.",
       "selected": "{{title}} valt",
@@ -1325,8 +1388,7 @@
       "newConversationUncertain": "Det gick inte att bekräfta om det nya samtalet startades. Ditt synliga samtal finns kvar.",
       "newConversationNotStarted": "Det nya samtalet startades inte. Ditt samtal är oförändrat.",
       "checkNewConversation": "Kontrollera igen",
-      "planningRequestFailure": "Plan kunde inte ta emot förfrågan. Din förfrågan finns kvar och inget ändrades i Plan.",
-      "planningRequestLoadFailure": "Det gick inte att kontrollera sparade planförfrågningar. Anslut på nytt och försök igen.",
+      "planCreationLoadFailure": "Det gick inte att kontrollera om det finns en påbörjad plan. Anslut på nytt och försök igen.",
       "protocolFailure": "Tränarens svar kunde inte verifieras. Försök igen.",
       "savedUnverified": "Jag sparade din information, men kunde inte verifiera mitt svar. Försök igen.",
       "questionSkipped": "Frågan hoppades över",
@@ -1665,13 +1727,11 @@
       "noGoal": "Inget mål registrerat",
       "openCalendar": "Öppna Kalender",
       "openDetails": "Öppna plandetaljer",
-      "openPlan": "Öppna Plan",
       "openWorkout": "Öppna träningspass",
       "phase": "Fas",
       "purpose": "Syfte",
       "safetyGuardrail": "Säkerhetsgräns",
       "status": "Status",
-      "targets": "Målvärden",
       "unavailable": "Otillgänglig",
       "weekProgress": "{{week}} av {{total}}",
       "weekTitle": "Vecka {{week}} av {{total}}",
@@ -1756,39 +1816,11 @@
       "athleteLabel": "Ditt meddelande",
       "choice": "Följd av valet",
       "coachLabel": "Tränarens svar",
-      "continue": "Fortsätt i Plan",
       "handoff": {
-        "change": "Granska ett strukturerat förslag i Plan. Inget ändras förrän du godkänner det.",
-        "creation": "Fyll i de återstående uppgifterna i Plan och granska sedan utkastet innan du tillämpar det.",
-        "ended": "Den här förfrågan gick till den gamla sidan Plan. Fråga här i Chatten för att fortsätta.",
-        "question": "Öppna Plan med den här frågan och relevant underlag från chatten bifogat."
+        "ended": "Den här förfrågan gick till den gamla sidan Plan. Fråga här i Chatten för att fortsätta."
       },
       "label": "Tränarsamtal",
-      "openPlan": "Öppna Plan",
-      "request": "Planförfrågan",
-      "result": "Planresultat",
-      "retry": "Försök igen",
-      "reviewPlan": "Granska i Plan",
-      "status": {
-        "applied": "Tillagt i Plan",
-        "checking": "Kontrollerar",
-        "dateConflict": "Datumkonflikt",
-        "failed": "Kunde inte öppna",
-        "notAdded": "Inte tillagt",
-        "opening": "Öppnar",
-        "review": "Behöver granskas",
-        "saveFailed": "Kunde inte spara",
-        "updated": "Uppdaterad granskning"
-      },
-      "summary": {
-        "applyFailed": "Förslaget finns kvar och den aktiva planen är oförändrad.",
-        "creation": "Plan väntar på de uppgifter som behövs för att skapa ett utkast.",
-        "draft": "Träningspasset är tillgängligt för utkastet som ännu inte har tillämpats.",
-        "failed": "Förfrågan kunde inte överföras säkert.",
-        "opening": "Träningspasset och underlaget från chatten hålls ihop.",
-        "retry": "Förfrågan har sparats. Ett nytt försök skapar ingen dubblett.",
-        "review": "Granska det strukturerade förslaget i Plan. Den aktiva planen är oförändrad."
-      }
+      "request": "Planförfrågan"
     },
     "view": {
       "closeContext": "Stäng",

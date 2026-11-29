@@ -441,11 +441,16 @@ export const PlanCalendarRideSchema = z
     name: z.string().min(1).max(512).nullable(),
     kind: z.enum(["road", "indoor", "mountain", "gravel", "other"]),
     fromIntervals: z.boolean(),
+    intervalsActivityId: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{1,64}$/u)
+      .nullable(),
     sport: z.string().min(1).max(64),
     durationS: SecondsSchema.nullable(),
     distanceM: z.number().min(0).max(10_000_000).nullable(),
     load: z.number().min(0).max(10_000).nullable(),
     averagePowerW: z.number().min(0).max(20_000).nullable(),
+    weightedPowerW: z.number().int().min(0).max(20_000).nullable(),
     averageHeartRateBpm: z.number().min(0).max(500).nullable(),
     perceivedExertion: z.number().min(0).max(10).nullable(),
     plan: PlanCalendarRidePlanSchema.nullable(),

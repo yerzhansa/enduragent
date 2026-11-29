@@ -8,7 +8,6 @@ import type { PlanLibraryState, PlanReadSurfaceState } from "../state/plan-slice
 export interface PlanController {
   start(): Promise<void>;
   refresh(afterPending?: boolean, shouldRefresh?: () => boolean): Promise<void>;
-  openFromChat(target: PlanNavigationTarget): void;
   backToChat(): void;
   dispose(): void;
 }
@@ -63,11 +62,6 @@ export function createPlanController(input: {
   return {
     start: refresh,
     refresh,
-    openFromChat(target) {
-      input.focus(target, true);
-      input.navigate("plan");
-      void refresh();
-    },
     backToChat() {
       input.focus(null, false);
       input.navigate("chat");

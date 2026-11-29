@@ -64,6 +64,68 @@
         "saving": "正在保存备注…",
         "title": "备注"
       },
+      "planned": {
+        "cell": {
+          "at": "以 {{target}} 骑 {{length}}",
+          "easy": "轻松骑 {{length}}",
+          "load": "{{length}} · 训练负荷 {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}，{{target}}"
+        },
+        "chart": {
+          "captionByTime": "未按计圈对齐，因此停车或较长的热身会让曲线偏移。",
+          "captionLaps": "步骤会与文件中的计圈对齐，因此较长的热身或等红灯停车不会让各组偏移。没有功率的骑行会改为显示心率与计划区间的对比。",
+          "label": "图表：计划步骤以阴影显示，实际功率以曲线显示。",
+          "legend": "阴影：计划 · 曲线：实际",
+          "long": "+{{time}}",
+          "short": "短 {{time}}",
+          "title": "计划步骤与你的功率（按计圈对齐）",
+          "titleByTime": "计划步骤与你的功率（按开始后的时间）",
+          "tooMany": "此训练课程的步骤太多，无法绘制。"
+        },
+        "diff": {
+          "above": "高 {{watts}} W",
+          "asPlanned": "按计划",
+          "below": "低 {{watts}} W",
+          "both": "{{length}} · {{power}}",
+          "long": "长 {{length}}",
+          "short": "短 {{length}}"
+        },
+        "difference": "差异",
+        "done": "实际",
+        "heartRate": {
+          "ftpTest": "FTP 测试需要功率，因此心率无法设定你的 FTP。",
+          "title": "心率（无功率）",
+          "zone": "计划：在区间 {{zone}} 内骑 {{planned}}。实际：{{done}}，其中 {{percent}}% 位于心率区间 {{zone}}。",
+          "zones": "计划：在区间 {{from}} 至 {{to}} 内骑 {{planned}}。实际：{{done}}，其中 {{percent}}% 位于心率区间 {{from}} 至 {{to}}。"
+        },
+        "length": {
+          "minutes": "{{minutes}}分钟",
+          "minutesSeconds": "{{minutes}}分{{seconds}}秒",
+          "seconds": "{{seconds}}秒"
+        },
+        "line": {
+          "failed": "无法读取文件中的计圈，因此只比较全程骑行。",
+          "lapsDontMatch": "你的计圈与计划步骤不一致，因此只比较全程骑行。",
+          "noHeartRateZones": "这次骑行没有功率数据，intervals.icu 也没有它的心率区间，因此只比较时长。",
+          "noLaps": "文件中找不到计圈，因此只比较全程骑行。",
+          "noPowerOrHeartRate": "这次骑行没有功率和心率数据，因此只比较时长。",
+          "noPowerOverTime": "intervals.icu 有这次骑行的平均功率，但没有随时间变化的功率，因此只比较时长。",
+          "oneLap": "文件中整次骑行只有一个计圈，因此只比较全程骑行。",
+          "reading": "正在读取文件中的计圈…"
+        },
+        "notDone": "未完成",
+        "planned": "计划",
+        "step": {
+          "recoveries": "组间恢复",
+          "recovery": "第 {{rep}} 组后恢复",
+          "rep": "第 {{rep}} 组",
+          "reps": "第 {{first}} 至 {{last}} 组",
+          "repsTwo": "第 {{first}} 和第 {{second}} 组",
+          "whole": "全程骑行"
+        },
+        "title": "计划与实际对比"
+      },
       "refreshFailed": "无法刷新骑行。这里显示的是之前读取的内容。",
       "retry": "重试",
       "showInCalendar": "在日历中显示",
@@ -75,12 +137,15 @@
         "heartRate": "平均心率",
         "kilometres": "{{kilometres}} km",
         "label": "骑行数据",
+        "laps": "计圈和最佳表现",
         "load": "训练负荷",
         "notGiven": "未填写",
         "notRecorded": "未记录",
+        "openIntervals": "在 intervals.icu 中打开",
         "power": "平均功率",
         "time": "骑行时间",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "加权平均功率"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · 无计划",
@@ -1195,13 +1260,11 @@
       "label": "附件 {{name}}",
       "megabytes": "{{number}} MB",
       "minutes": "{{number}} 分钟",
-      "opening": "正在打开计划…",
       "processingDetail": "正在检查并准备文件，不会将原始内容发送给提供商。",
       "processingSuffix": " · 正在本地处理",
       "processingTitle": "正在本地处理",
       "remove": "移除",
       "retry": "重试",
-      "review": "在计划中查看",
       "safeDraft": "草稿已保留",
       "scannedDetail": "支持图片输入时，教练可查看 PDF 页面图像，不使用 OCR。",
       "selected": "已选择 {{title}}",
@@ -1314,8 +1377,7 @@
       "newConversationUncertain": "无法确认是否已开始新对话。当前显示的对话已保留。",
       "newConversationNotStarted": "新对话未开始。你的对话没有变化。",
       "checkNewConversation": "重新检查",
-      "planningRequestFailure": "计划无法接收此请求。请求已保留，计划未发生变化。",
-      "planningRequestLoadFailure": "无法检查已保存的计划请求。请重新连接后重试。",
+      "planCreationLoadFailure": "无法检查尚未完成的计划创建。请重新连接后重试。",
       "protocolFailure": "无法验证教练回复。请重试。",
       "savedUnverified": "我保存了你的信息，但无法验证我的回复。请重试。",
       "questionSkipped": "已跳过问题",
@@ -1651,13 +1713,11 @@
       "noGoal": "尚未记录目标",
       "openCalendar": "打开日历",
       "openDetails": "打开计划详情",
-      "openPlan": "打开计划",
       "openWorkout": "打开训练课程",
       "phase": "阶段",
       "purpose": "目的",
       "safetyGuardrail": "安全限制",
       "status": "状态",
-      "targets": "目标",
       "unavailable": "不可用",
       "weekProgress": "第 {{week}} 周，共 {{total}} 周",
       "weekTitle": "第 {{week}} 周，共 {{total}} 周",
@@ -1740,39 +1800,11 @@
       "athleteLabel": "你的消息",
       "choice": "选择结果",
       "coachLabel": "教练回复",
-      "continue": "在计划中继续",
       "handoff": {
-        "change": "请在计划中查看结构化方案。批准前，不会发生任何更改。",
-        "creation": "请在计划中补充剩余信息，然后在应用前查看草稿。",
-        "ended": "此请求已发送到旧的“计划”页面。如需继续，请在此聊天中提问。",
-        "question": "打开计划，并附上此问题和相关聊天背景。"
+        "ended": "此请求已发送到旧的“计划”页面。如需继续，请在此聊天中提问。"
       },
       "label": "与教练的对话",
-      "openPlan": "打开计划",
-      "request": "计划请求",
-      "result": "计划结果",
-      "retry": "重试",
-      "reviewPlan": "在计划中查看",
-      "status": {
-        "applied": "已添加到计划",
-        "checking": "正在检查",
-        "dateConflict": "日期冲突",
-        "failed": "无法打开",
-        "notAdded": "未添加",
-        "opening": "正在打开",
-        "review": "需要查看",
-        "saveFailed": "保存失败",
-        "updated": "查看内容已更新"
-      },
-      "summary": {
-        "applyFailed": "方案已保留，当前启用的计划未改变。",
-        "creation": "计划正在等待生成草稿所需的详细信息。",
-        "draft": "尚未应用的草稿可使用此训练课程。",
-        "failed": "无法安全地传递请求。",
-        "opening": "训练课程和聊天背景将一同保留。",
-        "retry": "请求已保存。重试不会创建重复项。",
-        "review": "请在计划中查看结构化方案，当前启用的计划未改变。"
-      }
+      "request": "计划请求"
     },
     "view": {
       "closeContext": "关闭",

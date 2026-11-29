@@ -64,6 +64,68 @@
         "saving": "Je notitie wordt opgeslagen…",
         "title": "Je notitie"
       },
+      "planned": {
+        "cell": {
+          "at": "{{length}} op {{target}}",
+          "easy": "{{length}} rustig",
+          "load": "{{length}} · Trainingsbelasting {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "Niet per ronde uitgelijnd, dus een stop of een lange warming-up verschuift de lijn.",
+          "captionLaps": "De stappen worden uitgelijnd op de rondes in je bestand, dus een lange warming-up of een stop bij een verkeerslicht verschuift de herhalingen niet. Bij een rit zonder vermogen toont de grafiek in plaats daarvan je hartslag tegenover de geplande zones.",
+          "label": "Grafiek: geplande stappen gearceerd, geleverd vermogen als lijn.",
+          "legend": "Gearceerd: gepland · lijn: gedaan",
+          "long": "+{{time}}",
+          "short": "{{time}} korter",
+          "title": "Geplande stappen en je vermogen, uitgelijnd per ronde",
+          "titleByTime": "Geplande stappen en je vermogen, op tijd vanaf de start",
+          "tooMany": "Deze training heeft te veel stappen om te tekenen."
+        },
+        "diff": {
+          "above": "{{watts}} W hoger",
+          "asPlanned": "Volgens planning",
+          "below": "{{watts}} W lager",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} langer",
+          "short": "{{length}} korter"
+        },
+        "difference": "Verschil",
+        "done": "Gedaan",
+        "heartRate": {
+          "ftpTest": "Een FTP-test heeft vermogen nodig, dus je hartslag kan je FTP niet bepalen.",
+          "title": "Hartslag, geen vermogen",
+          "zone": "Gepland: {{planned}} in zone {{zone}}. Gedaan: {{done}}, waarvan {{percent}}% in hartslagzone {{zone}}.",
+          "zones": "Gepland: {{planned}} in zones {{from}} t/m {{to}}. Gedaan: {{done}}, waarvan {{percent}}% in hartslagzones {{from}} t/m {{to}}."
+        },
+        "length": {
+          "minutes": "{{minutes}} min",
+          "minutesSeconds": "{{minutes}} min {{seconds}} sec",
+          "seconds": "{{seconds}} sec"
+        },
+        "line": {
+          "failed": "De rondes in je bestand konden niet worden gelezen, dus wordt alleen de hele rit vergeleken.",
+          "lapsDontMatch": "Je rondes komen niet overeen met de geplande stappen, dus wordt alleen de hele rit vergeleken.",
+          "noHeartRateZones": "Deze rit heeft geen vermogen en intervals.icu heeft er geen hartslagzones voor, dus wordt alleen de duur vergeleken.",
+          "noLaps": "Er zijn geen rondes gevonden in je bestand, dus wordt alleen de hele rit vergeleken.",
+          "noPowerOrHeartRate": "Deze rit heeft geen vermogen of hartslag, dus wordt alleen de duur vergeleken.",
+          "noPowerOverTime": "intervals.icu heeft het gemiddelde vermogen van deze rit, maar niet het vermogen in de tijd, dus wordt alleen de duur vergeleken.",
+          "oneLap": "Je bestand heeft één ronde voor de hele rit, dus wordt alleen de hele rit vergeleken.",
+          "reading": "De rondes in je bestand worden gelezen…"
+        },
+        "notDone": "Niet gedaan",
+        "planned": "Gepland",
+        "step": {
+          "recoveries": "Herstelperiodes",
+          "recovery": "Herstel {{rep}}",
+          "rep": "Herhaling {{rep}}",
+          "reps": "Herhalingen {{first}} t/m {{last}}",
+          "repsTwo": "Herhalingen {{first}} en {{second}}",
+          "whole": "Hele rit"
+        },
+        "title": "Gepland tegenover gedaan"
+      },
       "refreshFailed": "De ritten konden niet worden vernieuwd. Dit is wat eerder is gelezen.",
       "retry": "Opnieuw proberen",
       "showInCalendar": "Tonen in kalender",
@@ -75,12 +137,15 @@
         "heartRate": "Gemiddelde hartslag",
         "kilometres": "{{kilometres}} km",
         "label": "Ritgegevens",
+        "laps": "Rondes en beste inspanningen",
         "load": "Trainingsbelasting",
         "notGiven": "Niet opgegeven",
         "notRecorded": "Niet geregistreerd",
+        "openIntervals": "Openen in intervals.icu",
         "power": "Gemiddeld vermogen",
         "time": "Rijtijd",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "Gewogen gemiddeld vermogen"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · geen trainingsschema",
@@ -1206,13 +1271,11 @@
       "label": "Bijlage {{name}}",
       "megabytes": "{{number}} MB",
       "minutes": "{{number}} min",
-      "opening": "Plan openen…",
       "processingDetail": "Het bestand wordt gecontroleerd en voorbereid zonder de onbewerkte inhoud naar een aanbieder te sturen.",
       "processingSuffix": " · lokaal verwerken",
       "processingTitle": "Lokaal verwerken",
       "remove": "Verwijderen",
       "retry": "Opnieuw proberen",
-      "review": "Bekijken in Plan",
       "safeDraft": "Je concept is veilig",
       "scannedDetail": "De coach kan PDF-pagina's als afbeelding bekijken wanneer afbeeldingsinvoer beschikbaar is. OCR wordt niet gebruikt.",
       "selected": "{{title}} geselecteerd",
@@ -1325,8 +1388,7 @@
       "newConversationUncertain": "Er kon niet worden bevestigd of het nieuwe gesprek is gestart. Je zichtbare gesprek blijft bewaard.",
       "newConversationNotStarted": "Het nieuwe gesprek is niet gestart. Je gesprek is ongewijzigd.",
       "checkNewConversation": "Opnieuw controleren",
-      "planningRequestFailure": "Plan kon dit verzoek niet ontvangen. Je verzoek blijft bewaard en er is niets gewijzigd in Plan.",
-      "planningRequestLoadFailure": "Opgeslagen verzoeken voor Plan konden niet worden gecontroleerd. Maak opnieuw verbinding en probeer het opnieuw.",
+      "planCreationLoadFailure": "Er kon niet worden gecontroleerd op een onafgerond trainingsschema. Maak opnieuw verbinding en probeer het opnieuw.",
       "protocolFailure": "Het antwoord van de coach kon niet worden geverifieerd. Probeer het opnieuw.",
       "savedUnverified": "Ik heb je informatie opgeslagen, maar kon mijn antwoord niet verifiëren. Probeer het opnieuw.",
       "questionSkipped": "Vraag overgeslagen",
@@ -1665,13 +1727,11 @@
       "noGoal": "Geen doel vastgelegd",
       "openCalendar": "Kalender openen",
       "openDetails": "Details van het trainingsschema openen",
-      "openPlan": "Plan openen",
       "openWorkout": "Training openen",
       "phase": "Fase",
       "purpose": "Doel",
       "safetyGuardrail": "Veiligheidsgrens",
       "status": "Status",
-      "targets": "Streefwaarden",
       "unavailable": "Niet beschikbaar",
       "weekProgress": "{{week}} van {{total}}",
       "weekTitle": "Week {{week}} van {{total}}",
@@ -1756,39 +1816,11 @@
       "athleteLabel": "Je bericht",
       "choice": "Gevolg van je keuze",
       "coachLabel": "Antwoord van de coach",
-      "continue": "Doorgaan in Plan",
       "handoff": {
-        "change": "Bekijk een gestructureerd voorstel in Plan. Er verandert niets totdat je het goedkeurt.",
-        "creation": "Vul de resterende gegevens in Plan in en bekijk daarna het concept voordat je het toepast.",
-        "ended": "Dit verzoek ging naar de oude pagina Plan. Stel je vraag hier in Chat om verder te gaan.",
-        "question": "Open Plan met deze vraag en de relevante chatcontext erbij."
+        "ended": "Dit verzoek ging naar de oude pagina Plan. Stel je vraag hier in Chat om verder te gaan."
       },
       "label": "Gesprek met de coach",
-      "openPlan": "Plan openen",
-      "request": "Verzoek voor Plan",
-      "result": "Resultaat in Plan",
-      "retry": "Opnieuw proberen",
-      "reviewPlan": "Bekijken in Plan",
-      "status": {
-        "applied": "Toegevoegd aan Plan",
-        "checking": "Controleren",
-        "dateConflict": "Datumconflict",
-        "failed": "Kon niet worden geopend",
-        "notAdded": "Niet toegevoegd",
-        "opening": "Openen",
-        "review": "Moet worden bekeken",
-        "saveFailed": "Opslaan mislukt",
-        "updated": "Bijgewerkt voorstel"
-      },
-      "summary": {
-        "applyFailed": "Het voorstel blijft bewaard en het actieve trainingsschema blijft ongewijzigd.",
-        "creation": "Plan wacht op de gegevens die nodig zijn om een concept te maken.",
-        "draft": "De training is beschikbaar voor het nog niet toegepaste concept.",
-        "failed": "Het verzoek kon niet veilig worden afgeleverd.",
-        "opening": "De training en je chatcontext blijven bij elkaar.",
-        "retry": "Het verzoek is opgeslagen. Opnieuw proberen maakt geen duplicaat.",
-        "review": "Bekijk het gestructureerde voorstel in Plan. Het actieve trainingsschema blijft ongewijzigd."
-      }
+      "request": "Verzoek voor Plan"
     },
     "view": {
       "closeContext": "Sluiten",

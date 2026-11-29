@@ -24,11 +24,6 @@ export const PlanHandoffSuggestionSchema = z
   .strict();
 export type PlanHandoffSuggestion = z.infer<typeof PlanHandoffSuggestionSchema>;
 
-export const PlanHandoffToolResultSchema = z
-  .object({ status: z.literal("ready"), suggestion: PlanHandoffSuggestionSchema })
-  .strict();
-export type PlanHandoffToolResult = z.infer<typeof PlanHandoffToolResultSchema>;
-
 export const PlanReferenceSelectionSchema = z.discriminatedUnion("kind", [
   z
     .object({

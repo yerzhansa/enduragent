@@ -158,7 +158,7 @@ export function bootRenderer(): Disposer {
       rideAnalysisController.invalidate();
       await Promise.all([trainingContextController.refresh(), planController.refresh()]);
       refreshOpenCalendarPage(store);
-      refreshOpenFtpQuestion(store, () => chatController.refreshPlanningRequests());
+      refreshOpenFtpQuestion(store, () => chatController.refreshPlanCreation());
     },
     intervalsSignInSaved: () =>
       store.getState().onboarding.wizard.credentialStatus["intervals-icu"] === "configured",
@@ -189,7 +189,6 @@ export function bootRenderer(): Disposer {
         store.getState().setChatSurface(next);
       }),
   });
-  let activePlanAdapter: ReturnType<typeof createPlanViewAdapter> | null = null;
   const chatController = createChatController({
     clients,
     view: chatAdapter.view,
@@ -227,10 +226,6 @@ export function bootRenderer(): Disposer {
       paste: () => window.enduragentAuth.pasteChatAttachment(),
     },
     submitAthleteFeedback: (text) => window.enduragentAuth.submitAthleteFeedback({ text }),
-    openPlanningRequest: (chatId, requestId) => {
-      store.getState().setActiveView("plan");
-      activePlanAdapter?.openChatRequest(chatId, requestId);
-    },
   });
   const disposeSetupReadiness = store.subscribe((state, previousState) => {
     if (!setupReady(previousState) && setupReady(state)) void chatController.resume();
@@ -306,7 +301,7 @@ export function bootRenderer(): Disposer {
   });
   const disposePlanToChatRefresh = store.subscribe((state, previousState) => {
     if (previousState.activeView === "plan" && state.activeView === "chat") {
-      chatController.refreshPlanningRequests();
+      chatController.refreshPlanCreation();
     }
     const libraryTarget = state.chat.planCreationFocusRequest?.libraryTarget;
     if (
@@ -331,21 +326,10 @@ export function bootRenderer(): Disposer {
     publishDatePicker: (open) => store.getState().setPlanDatePicker(open),
     publishSettingPending: (next) => store.getState().setPlanSettingPending(next),
   });
-  activePlanAdapter = planAdapter;
   store.getState().bindPlanningReadActions({
     refresh: () => void planController.refresh(),
-    openFromChat: (target) => {
-      planController.openFromChat(target);
-      planAdapter.open();
-      if (target.focus === "workout" && target.entityId !== null) {
-        planAdapter.openWorkout(target.entityId);
-      }
-    },
     backToChat: () => planController.backToChat(),
-    returnToChatRequest: (requestId) => {
-      chatController.focusPlanningRequest(requestId);
-      planController.backToChat();
-    },
+    returnToChatRequest: () => planController.backToChat(),
   });
   store.getState().bindPlanActions({
     open: () => planAdapter.open(),
@@ -472,13 +456,7 @@ export function bootRenderer(): Disposer {
     retryAttachment: (attachmentId) => chatController.retryAttachment(attachmentId),
     selectAttachmentWorkout: (attachmentId, workoutId) =>
       chatController.selectAttachmentWorkout(attachmentId, workoutId),
-    reviewAttachmentInPlan: (attachmentId) => chatController.reviewAttachmentInPlan(attachmentId),
-    continueMessageInPlan: (messageId, suggestion) =>
-      chatController.continueMessageInPlan(messageId, suggestion),
-    openPlanningRequest: (requestId) => chatController.openPlanningRequest(requestId),
-    retryPlanningRequest: (requestId) => chatController.retryPlanningRequest(requestId),
-    retryPlanningRequestLoad: () => chatController.retryPlanningRequestLoad(),
-    clearPlanningRequestFocus: () => chatController.clearPlanningRequestFocus(),
+    retryPlanCreationLoad: () => chatController.retryPlanCreationLoad(),
     startPlanCreation: () => void chatController.startPlanCreation(),
     answerPlanCreation: (answer) => void chatController.answerPlanCreation(answer),
     buildPlanCreationDraft: () => void chatController.buildPlanCreationDraft(),
