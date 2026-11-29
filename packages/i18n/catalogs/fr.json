@@ -149,6 +149,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · aucun plan",
+      "syncFailed": {
+        "body": "intervals.icu n’a pas répondu à {{time}}. Tes sorties et revues précédentes sont toujours là.",
+        "settings": "Se reconnecter dans les Paramètres"
+      },
       "unavailable": "Les sorties n’ont pas pu être lues. Réessaie.",
       "untitled": "Sortie",
       "verdict": {

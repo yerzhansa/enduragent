@@ -149,6 +149,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · ingen plan",
+      "syncFailed": {
+        "body": "intervals.icu svarade inte kl. {{time}}. Dina tidigare cykelturer och granskningar finns kvar här.",
+        "settings": "Logga in igen i Inställningar"
+      },
       "unavailable": "Cykelturerna kunde inte läsas in. Försök igen.",
       "untitled": "Cykeltur",
       "verdict": {

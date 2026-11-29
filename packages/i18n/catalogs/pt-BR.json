@@ -149,6 +149,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · sem plano",
+      "syncFailed": {
+        "body": "Às {{time}}, o intervals.icu não respondeu. Suas pedaladas e revisões anteriores continuam aqui.",
+        "settings": "Entrar novamente nas Configurações"
+      },
       "unavailable": "Não foi possível ler as pedaladas. Tente novamente.",
       "untitled": "Pedalada",
       "verdict": {

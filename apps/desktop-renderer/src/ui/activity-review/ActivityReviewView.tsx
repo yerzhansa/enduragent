@@ -9,6 +9,7 @@ import { FtpSheet } from "./FtpSheet";
 import { RideDetail } from "./RideDetail";
 import { RideList } from "./RideList";
 import { useReviewText } from "./review-text";
+import { SyncFailed } from "./SyncFailed";
 
 function RefreshFailed(props: { readonly onRetry: () => void }): ReactElement {
   const { say } = usePhrasebook();
@@ -89,27 +90,30 @@ export function ActivityReviewView(): ReactElement {
         </p>
       ) : null}
       {state.kind === "ready" && ride !== null ? (
-        <div className="relative flex h-full min-h-0" data-activity-review-state="ready">
-          <RideList
-            read={state.read}
-            firstDay={rendererPlatformProjection().firstDayOfWeek}
-            selectedId={ride.activityId}
-            onSelect={(activityId) => actions?.select(activityId)}
-          />
-          <div className="min-h-0 min-w-0 flex-1 overflow-auto" data-page-scroll="">
-            {state.refresh === "failed" ? (
-              <RefreshFailed onRetry={() => actions?.refresh()} />
-            ) : null}
-            <RideDetail
+        <div className="flex h-full min-h-0 flex-col">
+          <SyncFailed />
+          <div className="relative flex min-h-0 flex-1" data-activity-review-state="ready">
+            <RideList
               read={state.read}
-              ride={ride}
-              choices={state.choices}
-              saving={state.saving}
-              review={review}
-              actions={actions}
+              firstDay={rendererPlatformProjection().firstDayOfWeek}
+              selectedId={ride.activityId}
+              onSelect={(activityId) => actions?.select(activityId)}
             />
+            <div className="min-h-0 min-w-0 flex-1 overflow-auto" data-page-scroll="">
+              {state.refresh === "failed" ? (
+                <RefreshFailed onRetry={() => actions?.refresh()} />
+              ) : null}
+              <RideDetail
+                read={state.read}
+                ride={ride}
+                choices={state.choices}
+                saving={state.saving}
+                review={review}
+                actions={actions}
+              />
+            </div>
+            <FtpSheet state={ftpPanel} actions={ftpActions} />
           </div>
-          <FtpSheet state={ftpPanel} actions={ftpActions} />
         </div>
       ) : null}
     </Page>

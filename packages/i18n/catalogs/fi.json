@@ -149,6 +149,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · ei suunnitelmaa",
+      "syncFailed": {
+        "body": "intervals.icu ei vastannut klo {{time}}. Aiemmat lenkkisi ja tarkastelusi ovat yhä tässä.",
+        "settings": "Kirjaudu uudelleen asetuksissa"
+      },
       "unavailable": "Lenkkejä ei voitu lukea. Yritä uudelleen.",
       "untitled": "Lenkki",
       "verdict": {

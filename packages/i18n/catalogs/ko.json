@@ -149,6 +149,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · 계획 없음",
+      "syncFailed": {
+        "body": "{{time}}에 intervals.icu가 응답하지 않았습니다. 이전 라이딩과 검토는 그대로 남아 있습니다.",
+        "settings": "설정에서 다시 로그인"
+      },
       "unavailable": "라이딩을 읽을 수 없습니다. 다시 시도하세요.",
       "untitled": "라이딩",
       "verdict": {

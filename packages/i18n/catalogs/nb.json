@@ -149,6 +149,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · ingen plan",
+      "syncFailed": {
+        "body": "intervals.icu svarte ikke kl. {{time}}. De tidligere turene og gjennomgangene dine er fortsatt her.",
+        "settings": "Logg på igjen i Innstillinger"
+      },
       "unavailable": "Turene kunne ikke leses. Prøv igjen.",
       "untitled": "Tur",
       "verdict": {

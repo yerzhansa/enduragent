@@ -149,6 +149,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · プランなし",
+      "syncFailed": {
+        "body": "{{time}}にintervals.icuから応答がありませんでした。以前のライドと確認はそのまま残っています。",
+        "settings": "設定でもう一度サインイン"
+      },
       "unavailable": "ライドを読み込めませんでした。もう一度お試しください。",
       "untitled": "ライド",
       "verdict": {

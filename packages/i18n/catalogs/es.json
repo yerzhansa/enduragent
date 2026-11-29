@@ -149,6 +149,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · sin plan",
+      "syncFailed": {
+        "body": "intervals.icu no respondió a las {{time}}. Tus salidas y revisiones anteriores siguen aquí.",
+        "settings": "Volver a iniciar sesión en Ajustes"
+      },
       "unavailable": "No se pudieron leer las salidas. Inténtalo de nuevo.",
       "untitled": "Salida",
       "verdict": {

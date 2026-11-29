@@ -149,6 +149,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · kein Plan",
+      "syncFailed": {
+        "body": "intervals.icu hat um {{time}} nicht geantwortet. Deine früheren Fahrten und Auswertungen sind noch da.",
+        "settings": "In den Einstellungen erneut anmelden"
+      },
       "unavailable": "Die Fahrten konnten nicht gelesen werden. Versuche es erneut.",
       "untitled": "Fahrt",
       "verdict": {

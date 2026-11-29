@@ -149,6 +149,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · sem plano",
+      "syncFailed": {
+        "body": "Às {{time}}, o intervals.icu não respondeu. As tuas voltas e revisões anteriores continuam aqui.",
+        "settings": "Iniciar sessão novamente nas Definições"
+      },
       "unavailable": "Não foi possível ler as voltas. Tenta novamente.",
       "untitled": "Volta",
       "verdict": {
