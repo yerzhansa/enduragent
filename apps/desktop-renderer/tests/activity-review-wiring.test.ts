@@ -186,6 +186,31 @@ describe("the Activity review wiring", () => {
     }
   });
 
+  it("reads the FTP proposal again once the file check lands a waiting ride's file", async () => {
+    let landed = false;
+    const review = () => ({
+      status: "review",
+      review: {
+        activityId: rideId("a"),
+        verdict: { state: "not-written" },
+        replies: 0,
+        blocked: landed ? "none" : "waiting-for-file",
+        fileCheckedAtMs: 903_600_000_000,
+        note: null,
+      },
+    });
+    const test = started(null, (params) => {
+      if (params.action === "read-review") return review();
+      if (params.action !== "check-file") return undefined;
+      landed = true;
+      return review();
+    });
+    store.getState().setActiveView("activity-review");
+    await vi.waitFor(() => expect(test.count("check-file")).toBe(1));
+    await vi.waitFor(() => expect(test.count("ftp")).toBe(2));
+    test.dispose();
+  });
+
   it.each(["confirm", "extra", "rematch"] as const)(
     "reads the FTP proposal again after the athlete's ride decision: %s",
     async (decision) => {
