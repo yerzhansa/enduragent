@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  chatGptSignedIn,
+  chatGptUiPhase,
   claudeCliReady,
   createOnboardingState,
   hasConfiguredModel,
@@ -8,7 +10,6 @@ import {
   previousStep,
   selectedProviderReady,
   toOnboardingCompletion,
-  toDesktopIntakeFlags,
   withCredentialStatuses,
   withChatGptActivationPending,
   withChatGptActivationResult,
@@ -17,12 +18,11 @@ import {
   withChatGptProgress,
   withChatGptStatus,
   withClaudeCliStatus,
-  withIntake,
   withImportedRideFileCount,
 } from "../src/onboarding/machine";
 
 describe("desktop onboarding machine", () => {
-  it("keeps the four ordered steps and exact guards", () => {
+  it("keeps the three ordered steps and exact guards", () => {
     let state = createOnboardingState();
     expect(Object.keys(state).sort()).toEqual([
       "busy",
@@ -37,7 +37,6 @@ describe("desktop onboarding machine", () => {
       "credentialStatus",
       "fixedError",
       "importedRideFileCount",
-      "intake",
       "step",
     ]);
     expect(nextStep(state)).toMatchObject({
@@ -54,13 +53,6 @@ describe("desktop onboarding machine", () => {
       fixedError: "training-data-required",
     });
     state = withImportedRideFileCount(state, 1);
-    state = nextStep(state);
-    expect(state.step).toBe("safety-intake");
-    expect(nextStep(state)).toMatchObject({
-      step: "safety-intake",
-      fixedError: "intake-incomplete",
-    });
-    state = withIntake(state, { injuryStatus: "none" });
     state = nextStep(state);
     expect(state.step).toBe("ready");
   });
@@ -109,6 +101,36 @@ describe("desktop onboarding machine", () => {
     expect(state.chatGptCredentialState).toBe("absent");
   });
 
+  it("keeps a rejected ChatGPT sign-in out of activation until a new sign-in is stored", () => {
+    const expired = {
+      state: "configured",
+      runtimeReady: false,
+      reason: "sign-in-expired",
+    } as const;
+    let state = createOnboardingState([], expired);
+    expect(state.chatGptCredentialState).toBe("expired");
+    expect(chatGptUiPhase(state)).toBe("sign-in-expired");
+    expect(chatGptSignedIn(state)).toBe(false);
+    expect(hasConfiguredModel(state)).toBe(false);
+    expect(withChatGptActivationPending(state)).toBe(state);
+    expect(withChatGptActivationResult(state, true)).toBe(state);
+    state = withChatGptStatus(createOnboardingState(), expired);
+    expect(chatGptUiPhase(state)).toBe("sign-in-expired");
+    state = withChatGptPending(state, "operation-again");
+    expect(chatGptUiPhase(state)).toBe("waiting-for-browser");
+    state = withChatGptLoginResult(state, {
+      status: "refused",
+      operationId: "operation-again",
+      reason: "cancelled",
+    });
+    expect(state.chatGptCredentialState).toBe("expired");
+    expect(chatGptUiPhase(state)).toBe("login-failed");
+    state = withChatGptPending(state, "operation-final");
+    state = withChatGptLoginResult(state, { status: "stored", operationId: "operation-final" });
+    expect(state.chatGptCredentialState).toBe("stored");
+    expect(chatGptUiPhase(state)).toBe("signed-in");
+  });
+
   it("requires the selected provider to match an active, healthy runtime", () => {
     const selection = { provider: "anthropic", model: "claude-sonnet-4-6" };
     const failed = createOnboardingState([
@@ -150,7 +172,7 @@ describe("desktop onboarding machine", () => {
 
     state = withImportedRideFileCount(state, 1);
     expect(hasTrainingData(state)).toBe(true);
-    expect(nextStep(state).step).toBe("safety-intake");
+    expect(nextStep(state).step).toBe("ready");
     expect(toOnboardingCompletion(state).requiresProviderSync).toBe(false);
   });
 
@@ -214,7 +236,6 @@ describe("desktop onboarding machine", () => {
     expect(toOnboardingCompletion(fileOnly)).toEqual({
       providerConfigured: true,
       trainingDataConfigured: true,
-      intakeSaved: true,
       requiresProviderSync: false,
     });
 
@@ -225,23 +246,5 @@ describe("desktop onboarding machine", () => {
 
     const mixed = withImportedRideFileCount(platformOnly, 1);
     expect(toOnboardingCompletion(mixed).requiresProviderSync).toBe(true);
-  });
-
-  it("maps every cycling intake branch to the landed strict DTO", () => {
-    expect(toDesktopIntakeFlags({ injuryStatus: "none" })).toEqual({
-      swim_skill_floor: null,
-      continuous_distance_capable: null,
-      open_water_comfort: null,
-      prior_bsi: false,
-      clinician_cleared: null,
-      injury_status: "none",
-    });
-    for (const injuryStatus of ["managing", "returning"] as const) {
-      expect(toDesktopIntakeFlags({ injuryStatus })).toMatchObject({
-        injury_status: injuryStatus,
-        clinician_cleared: null,
-      });
-    }
-    expect(() => toDesktopIntakeFlags({ injuryStatus: null })).toThrow(TypeError);
   });
 });

@@ -21,6 +21,7 @@ export const DUMP_TABLES = [
     table: "activity_analysis_projection",
     orderBy: "canonical_activity_id, source_revision, contract_version, section",
   },
+  { table: "activity_review", orderBy: "activity_id" },
   { table: "analytics_curve_current", orderBy: "singleton" },
   { table: "analytics_curve_evidence", orderBy: "evidence_id" },
   { table: "analytics_curve_generation", orderBy: "generation_id" },
@@ -67,10 +68,18 @@ export const DUMP_TABLES = [
   { table: "plan_race_outcome", orderBy: "plan_id" },
   { table: "plan_replacement", orderBy: "previous_plan_id, created_at_ms, id" },
   { table: "plan_settings", orderBy: "plan_id" },
+  { table: "plan_icu_copy", orderBy: "plan_id, date_key, plan_workout_id" },
+  { table: "plan_week_delivery", orderBy: "plan_id" },
+  { table: "plan_cleanup_hold", orderBy: "plan_id" },
+  { table: "planning_calendar_setting", orderBy: "id" },
+  { table: "ftp_proposal_state", orderBy: "id" },
+  { table: "ftp_accepted", orderBy: "set_at_ms, id" },
+  { table: "plan_start_ftp", orderBy: "plan_id" },
   { table: "plan_source_request", orderBy: "conversation_id, created_at_ms, id" },
   { table: "plan_workout", orderBy: "plan_id, date_key, id" },
   { table: "plan_workout_drift", orderBy: "plan_id, detected_at_ms, id" },
   { table: "plan_workout_match", orderBy: "plan_id, activity_date_key, id" },
+  { table: "plan_workout_note", orderBy: "plan_workout_id" },
   { table: "plan_weekly_review", orderBy: "plan_id, week_start_date_key, id" },
   { table: "planned_workout", orderBy: "id" },
   { table: "planning_request", orderBy: "request_id" },
@@ -81,6 +90,8 @@ export const DUMP_TABLES = [
   { table: "raw_file", orderBy: "sha256" },
   { table: "repair_fixer_settings", orderBy: "fixer" },
   { table: "repair_log", orderBy: "repair_key" },
+  { table: "ride_file_lap", orderBy: "activity_id, lap_seq" },
+  { table: "ride_file_read", orderBy: "activity_id" },
   { table: "session", orderBy: "session_key" },
   { table: "source_artifact", orderBy: "artifact_key" },
   { table: "source_record", orderBy: "id" },
@@ -95,12 +106,10 @@ export const DUMP_TABLES = [
   { table: "zone_set_history", orderBy: "id" },
 ] as const;
 
-/** Pure: already-ordered rows → the canonical section for one table (header line + one line per row). */
 export function canonicalizeTable(table: string, rows: readonly Row[]): string {
   return [`# ${table}`, ...rows.map(canonicalRowJson)].join("\n");
 }
 
-/** Async: SELECT * ORDER BY <key> per table, canonicalize, concatenate. */
 export async function dumpStore(store: SqlStore): Promise<string> {
   const sections: string[] = [];
   for (const { table, orderBy } of DUMP_TABLES) {

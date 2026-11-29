@@ -6,11 +6,14 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import {
+  GetPlanningReadModelRpcResultSchema,
   ListPlansResultSchema,
   PlanCloseResultSchema,
   PlanChangePreviewResultSchema,
   PlanChangeApplyResultSchema,
   PlanHistoryResultSchema,
+  PlanCalendarRpcResultSchema,
+  type PlanCalendarRpcService,
 } from "@enduragent/coach-contract";
 import type {
   CoachEngine,
@@ -28,8 +31,10 @@ import type {
 import { acquireWriteLock } from "../../../../packages/kernel-node/src/lock/index.js";
 import { createHealthzRequestHandler } from "../../../../packages/coach/src/daemon/healthz-server.js";
 import { createCoachRpcServer } from "../../../../packages/coach/src/daemon/rpc-server.js";
+import type { InvocationCoordinator } from "../../../../packages/coach/src/daemon/invocation-coordinator.js";
 import type { DesktopTelegramController } from "../../../../packages/coach/src/desktop-telegram-controller.js";
 import { connectCdp, reservePort, waitForPage } from "../../scripts/support/desktop-cdp.js";
+import { DESKTOP_RENDERER_URL } from "../../src/main/constants.js";
 import { BACKGROUND_AT_LOGIN_PREFERENCE_DIRECTORY_NAME } from "../../src/main/login-item.js";
 import { SESSION_TIMEZONE_PIN_FILE_NAME } from "../../src/main/session-timezone-contract.js";
 import { desktopFixtureLaunchArgs } from "./desktop-fixture-launch-args.js";
@@ -245,6 +250,7 @@ export async function launchDesktopFixture(input: {
   readonly seedConfig?: boolean;
   readonly sessionTimezonePinned?: false | "embedded" | "legacy";
   readonly extraEnv?: Readonly<Record<string, string>>;
+  readonly invocations?: InvocationCoordinator;
 }): Promise<RunningDesktopFixture> {
   if (!/^[A-Za-z0-9_-]{43}$/.test(input.token)) throw new TypeError("invalid fixture token");
   if (!existsSync(join(desktopRoot, "out/main/index.js"))) {
@@ -358,6 +364,11 @@ export async function launchDesktopFixture(input: {
         0,
       )) as Awaited<ReturnType<NonNullable<CoachEngine["retryQueuedTurn"]>>>;
     },
+    async discardQueuedTurn(request) {
+      return finalFrame(await invoke("discardQueuedTurn", request)) as Awaited<
+        ReturnType<NonNullable<CoachEngine["discardQueuedTurn"]>>
+      >;
+    },
     async getCoachDecision(request) {
       return finalFrame(await invoke("getCoachDecision", request)) as Awaited<
         ReturnType<CoachEngine["getCoachDecision"]>
@@ -407,7 +418,8 @@ export async function launchDesktopFixture(input: {
     PlanningReadOperations &
     PlanningRequestOperations &
     PlanCreationOperations &
-    PlanChangeOperations = {
+    PlanChangeOperations &
+    PlanCalendarRpcService = {
     async importFiles(request, onEvent) {
       const frames = await invoke("importFiles", request);
       for (const event of eventFrames(frames)) onEvent?.(event as OperationProgressEvent);
@@ -417,11 +429,6 @@ export async function launchDesktopFixture(input: {
       const frames = await invoke("sync", request);
       for (const event of eventFrames(frames)) onEvent?.(event as OperationProgressEvent);
       return finalFrame(frames) as Awaited<ReturnType<CoachOperations["sync"]>>;
-    },
-    async saveIntake(request) {
-      return finalFrame(await invoke("saveIntake", request)) as Awaited<
-        ReturnType<CoachOperations["saveIntake"]>
-      >;
     },
     async getSetupStatus(request) {
       return finalFrame(await invoke("getSetupStatus", request)) as Awaited<
@@ -608,6 +615,9 @@ export async function launchDesktopFixture(input: {
     async "plan.history"(request) {
       return PlanHistoryResultSchema.parse(finalFrame(await invoke("plan.history", request)));
     },
+    async "plan.calendar"(request) {
+      return PlanCalendarRpcResultSchema.parse(finalFrame(await invoke("plan.calendar", request)));
+    },
     async "plan_creation.start"(request) {
       return finalFrame(await invoke("plan_creation.start", request)) as Awaited<
         ReturnType<PlanCreationOperations["plan_creation.start"]>
@@ -641,6 +651,11 @@ export async function launchDesktopFixture(input: {
       return finalFrame(await invoke("getPlanState", request)) as Awaited<
         ReturnType<NonNullable<PlanningOperations["getPlanState"]>>
       >;
+    },
+    async getPlanningReadModel(request) {
+      return GetPlanningReadModelRpcResultSchema.parse(
+        finalFrame(await invoke("getPlanningReadModel", request)),
+      );
     },
     async executePlanTransition(request, onEvent) {
       const frames = await invoke("executePlanTransition", request);
@@ -678,6 +693,7 @@ export async function launchDesktopFixture(input: {
     token: input.token,
     athleteHome,
     owner: "unmanaged-foreground",
+    invocations: input.invocations,
   });
   const binding = await lock.listener.bind({
     request: createHealthzRequestHandler({ appVersion: "0.0.1" }),
@@ -791,6 +807,7 @@ export async function launchDesktopFixture(input: {
     if (mainDebuggerPort !== undefined) {
       const deadline = Date.now() + DESKTOP_FIXTURE_LAUNCH_TIMEOUT_MS;
       let mainDebuggerUrl: string | undefined;
+      let lastProbeError: unknown;
       while (Date.now() < deadline && mainDebuggerUrl === undefined) {
         try {
           const response = await fetch(`http://127.0.0.1:${mainDebuggerPort}/json/list`, {
@@ -803,12 +820,16 @@ export async function launchDesktopFixture(input: {
             const target = entries.find((entry) => typeof entry.webSocketDebuggerUrl === "string");
             if (target !== undefined) mainDebuggerUrl = target.webSocketDebuggerUrl as string;
           }
-        } catch {}
+        } catch (error) {
+          lastProbeError = error;
+        }
         if (mainDebuggerUrl === undefined) {
           await new Promise((resolveDelay) => setTimeout(resolveDelay, 25));
         }
       }
-      if (mainDebuggerUrl === undefined) throw new Error("timed out waiting for desktop main");
+      if (mainDebuggerUrl === undefined) {
+        throw new Error("timed out waiting for desktop main", { cause: lastProbeError });
+      }
       mainCdp = await connectCdp(mainDebuggerUrl, () => {});
       await mainCdp.call("Runtime.enable");
     }
@@ -844,6 +865,20 @@ export async function launchDesktopFixture(input: {
       );
     }
     await Promise.all(setup);
+    const documentDeadline = Date.now() + DESKTOP_FIXTURE_LAUNCH_TIMEOUT_MS;
+    let documentLoaded = false;
+    while (Date.now() < documentDeadline && !documentLoaded) {
+      const response = await nextCdp.call("Runtime.evaluate", {
+        expression: `location.href.startsWith(${JSON.stringify(DESKTOP_RENDERER_URL)}) && document.readyState !== "loading"`,
+        returnByValue: true,
+      });
+      documentLoaded =
+        (response.result as { readonly value?: unknown } | undefined)?.value === true;
+      if (!documentLoaded) {
+        await new Promise((resolveDelay) => setTimeout(resolveDelay, 25));
+      }
+    }
+    if (!documentLoaded) throw new Error("timed out waiting for the desktop renderer document");
     await refreshSurfaces();
   };
   const cleanupFixture = async (): Promise<void> => {

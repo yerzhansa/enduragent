@@ -5,7 +5,11 @@ import type {
   ReferenceRuntime,
   SubsystemLogger,
 } from "@enduragent/core";
-import { createStoreAthleteDataReader, createSubsystemLogger } from "@enduragent/core";
+import {
+  createStoreAthleteDataReader,
+  createSubsystemLogger,
+  isIntervalsCredentialRejected,
+} from "@enduragent/core";
 import { resolveUserTimezone } from "@enduragent/engine/sport";
 import {
   createCanonicalActivityReader,
@@ -21,12 +25,21 @@ import type { ProducedLocalBundle } from "@enduragent/kernel/reference/local-bun
 import type { AthleteHome } from "@enduragent/kernel-node/home";
 import { openReadonlySqliteStorage } from "@enduragent/kernel-node/sqlite";
 import {
-  EMPTY_DROPPED_ACTIVITIES,
-  type DroppedActivities,
-} from "@enduragent/coach-contract";
+  CAPTURE_LANES,
+  captureHealth,
+  formatRowDrop,
+  judgedDrops,
+  laneStanding,
+  type CaptureReport,
+} from "@enduragent/sync-intervals-icu";
+import { EMPTY_DROPPED_ACTIVITIES, type DroppedActivities } from "@enduragent/coach-contract";
 import { join } from "node:path";
 import { runAnalyticsCurveRefresh } from "./analytics-curves.js";
-import { runReferenceCapture } from "./capture.js";
+import {
+  referenceCaptureRunError,
+  ReplacedCaptureNotReplayableError,
+  runReferenceCapture,
+} from "./capture.js";
 import { createLocalBundleProducer } from "./local-bundle-producer.js";
 import type { CoachStoreWriterContext } from "./runtime.js";
 import {
@@ -34,6 +47,7 @@ import {
   type WallClockScheduler,
   type WallClockSchedulerDependencies,
 } from "./daemon/scheduler.js";
+import { sameHome } from "./same-home.js";
 
 export const STORE_REFRESH_INTERVAL_MS = 21_600_000;
 export const STORE_REQUEST_LIMIT = 64 as const;
@@ -45,6 +59,7 @@ export const STORE_WINDOW_DEADLINE_MS = 600_000;
 const CANONICAL_KEY = /^[0-9a-f]{64}$/;
 const PUBLICATION_PAGE_SIZE = 200;
 const PUBLICATION_DEADLINE_MS = 30_000;
+const LOGGED_DROPS_PER_LANE = 5;
 
 export interface StoreWindowResult {
   readonly published: boolean;
@@ -53,15 +68,48 @@ export interface StoreWindowResult {
   readonly droppedActivities: DroppedActivities;
 }
 
+export interface WindowCapture {
+  readonly manifest: ReferenceCaptureManifest;
+  readonly report?: CaptureReport;
+}
+
+interface PublishedCapture {
+  readonly bundle: ProducedLocalBundle;
+  readonly report?: CaptureReport;
+}
+
 export interface StoreWriteResult<T> {
   readonly value: T;
   readonly activityReadAvailable: boolean;
 }
 
+interface Lane {
+  held: boolean;
+  readonly waiting: Array<() => void>;
+}
+
+type OffStoreLane = <T>(wait: () => Promise<T>) => Promise<T>;
+
+const BODILESS_STATUSES: ReadonlySet<number> = new Set([204, 205, 304]);
+
+async function fetchWholeResponse(
+  fetch: typeof globalThis.fetch,
+  ...request: Parameters<typeof globalThis.fetch>
+): Promise<Response> {
+  const response = await fetch(...request);
+  const body = await response.arrayBuffer();
+  return new Response(BODILESS_STATUSES.has(response.status) ? null : body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
+
 export interface StoreRuntimeDependencies {
-  readonly capture?: typeof runReferenceCapture;
+  readonly capture?: (...input: Parameters<typeof runReferenceCapture>) => Promise<WindowCapture>;
   readonly refreshCurves?: typeof runAnalyticsCurveRefresh;
   readonly produce?: (manifest: ReferenceCaptureManifest) => Promise<ProducedLocalBundle>;
+  readonly fetch?: typeof globalThis.fetch;
   readonly now?: () => Date;
   readonly monotonicNow?: () => number;
   readonly openReadonlyStore?: (path: string) => SqlReadStore;
@@ -79,15 +127,6 @@ export interface StoreRuntimeOptions {
   readonly platform?: NodeJS.Platform;
 }
 
-function sameHome(left: AthleteHome, right: AthleteHome): boolean {
-  return (
-    left.root === right.root &&
-    left.storeDir === right.storeDir &&
-    left.archiveDir === right.archiveDir &&
-    left.configDir === right.configDir
-  );
-}
-
 export class StoreRuntime {
   readonly athleteData: AthleteDataReader;
   private readonly openReadonlyStore: (path: string) => SqlReadStore;
@@ -95,20 +134,24 @@ export class StoreRuntime {
   private readonlyStore: SqlReadStore | undefined;
   private readonly canonicalActivities: CanonicalActivityReader;
   private readonly dependencies: Required<
-    Pick<StoreRuntimeDependencies, "capture" | "refreshCurves" | "produce" | "now" | "monotonicNow">
+    Pick<
+      StoreRuntimeDependencies,
+      "capture" | "refreshCurves" | "produce" | "fetch" | "now" | "monotonicNow"
+    >
   >;
   private readonly logger: SubsystemLogger;
   private readonly scheduler: WallClockScheduler;
-  private snapshotValue: ProducedLocalBundle | undefined;
+  private published: PublishedCapture | undefined;
   private activeLedger: PhysicalRequestLedger | undefined;
   private activeController: AbortController | undefined;
-  private activeBeforeWindowController: AbortController | undefined;
   private activeWindow: Promise<StoreWindowResult> | undefined;
   private droppedActivitiesValue = EMPTY_DROPPED_ACTIVITIES;
-  private admissionActive = false;
-  private readonly admissionQueue: Array<() => void> = [];
+  private readonly windowLane: Lane = { held: false, waiting: [] };
+  private readonly storeLane: Lane = { held: false, waiting: [] };
+  private readonly admissionControllers = new Set<AbortController>();
+  private readonly windowControllers = new Set<AbortController>();
+  private readonly windowAborts = new Set<Error>();
   private readonly admissionDrainWaiters = new Set<() => void>();
-  private activeAdmissionController: AbortController | undefined;
   private closePromise: Promise<void> | undefined;
   private closed = false;
 
@@ -133,23 +176,21 @@ export class StoreRuntime {
             storePath: join(options.home.storeDir, "store.db"),
             archiveRoot: options.home.archiveDir,
           }).produce(manifest)),
+      fetch: dependencies.fetch ?? ((...request) => globalThis.fetch(...request)),
       now,
       monotonicNow: dependencies.monotonicNow ?? (() => performance.now()),
     };
     this.openReadonlyStore = dependencies.openReadonlyStore ?? openReadonlySqliteStorage;
     this.storePath = join(options.home.storeDir, "store.db");
     this.canonicalActivities = {
-      listActivities: (input) => this.canonicalActivityReader().listActivities(input),
-      getActivity: (input) => this.canonicalActivityReader().getActivity(input),
-      getStreams: (input) => this.canonicalActivityReader().getStreams(input),
+      listActivities: (input) => this.canonicalActivityAccess().reader.listActivities(input),
+      getActivity: (input) => this.canonicalActivityAccess().reader.getActivity(input),
+      getStreams: (input) => this.canonicalActivityAccess().reader.getStreams(input),
     };
-    try {
-      this.canonicalActivityReader();
-    } catch {}
     this.scheduler = createWallClockScheduler({
       cadenceMs: STORE_REFRESH_INTERVAL_MS,
       run: async () => {
-        await this.runWindow();
+        await this.runScheduledWindow();
       },
       onError: (error) => {
         this.logger.error("scheduled_store_refresh_failed", error);
@@ -161,7 +202,11 @@ export class StoreRuntime {
       },
     });
     this.athleteData = createStoreAthleteDataReader({
-      snapshot: () => this.snapshotValue,
+      snapshot: () => this.published?.bundle,
+      wellnessLane: () => {
+        const report = this.published?.report;
+        return report === undefined ? undefined : laneStanding(report.wellness);
+      },
       canonicalActivities: this.canonicalActivities,
       clockNow: () => this.dependencies.now().getTime(),
     });
@@ -173,7 +218,7 @@ export class StoreRuntime {
   }
 
   currentSnapshot(): ProducedLocalBundle | undefined {
-    return this.snapshotValue;
+    return this.published?.bundle;
   }
 
   startScheduler(): void {
@@ -181,30 +226,52 @@ export class StoreRuntime {
     this.scheduler.start();
   }
 
+  private async runScheduledWindow(): Promise<void> {
+    if (isIntervalsCredentialRejected(this.currentConfig().intervals.apiKey)) {
+      this.logger.info("scheduled_store_refresh_skipped", { reason: "credential-rejected" });
+      return;
+    }
+    await this.runWindow();
+  }
+
+  private currentConfig(): Config {
+    return this.options.readConfig?.() ?? this.options.config;
+  }
+
   runWindow(): Promise<StoreWindowResult> {
     if (this.closed) return Promise.reject(new Error("Store runtime is closed."));
     if (this.activeWindow !== undefined) return this.activeWindow;
-    const task = this.runExclusive((signal) => this.runWindowInternal(signal));
+    const task = this.admit(
+      [this.windowLane, this.storeLane],
+      (signal, offStoreLane) => this.runWindowInternal(signal, offStoreLane),
+      "window",
+    );
     this.installActiveWindow(task);
     return task;
   }
 
-  runWindowAfter(work: (signal: AbortSignal) => Promise<void>): Promise<StoreWindowResult> {
+  runWindowAfter(
+    work: (signal: AbortSignal, fetchOffStoreLane: typeof globalThis.fetch) => Promise<void>,
+  ): Promise<StoreWindowResult> {
     if (typeof work !== "function")
       return Promise.reject(new TypeError("Window work must be a function."));
     if (this.closed) return Promise.reject(new Error("Store runtime is closed."));
-    const task = this.runExclusive(async (signal) => {
-      this.activeBeforeWindowController = this.activeAdmissionController;
-      try {
-        await work(signal);
+    const task = this.admit(
+      [this.windowLane, this.storeLane],
+      async (signal, offStoreLane) => {
+        await work(signal, this.fetchOffStoreLane(offStoreLane));
         signal.throwIfAborted();
-        return await this.runWindowInternal(signal);
-      } finally {
-        this.activeBeforeWindowController = undefined;
-      }
-    });
+        return await this.runWindowInternal(signal, offStoreLane);
+      },
+      "window",
+    );
     this.installActiveWindow(task);
     return task;
+  }
+
+  private fetchOffStoreLane(offStoreLane: OffStoreLane): typeof globalThis.fetch {
+    return (...request) =>
+      offStoreLane(() => fetchWholeResponse(this.dependencies.fetch, ...request));
   }
 
   currentDroppedActivities(): DroppedActivities {
@@ -215,56 +282,130 @@ export class StoreRuntime {
     if (typeof work !== "function") {
       return Promise.reject(new TypeError("Exclusive work must be a function."));
     }
+    return this.admit([this.storeLane], (signal) => work(signal));
+  }
+
+  runOutsideWindow<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    if (typeof work !== "function") {
+      return Promise.reject(new TypeError("Exclusive work must be a function."));
+    }
+    return this.admit([this.windowLane, this.storeLane], (signal) => work(signal));
+  }
+
+  abortActiveWindow(reason: Error): () => void {
+    this.windowAborts.add(reason);
+    for (const controller of this.windowControllers) controller.abort(reason);
+    return () => {
+      this.windowAborts.delete(reason);
+    };
+  }
+
+  private admit<T>(
+    lanes: readonly Lane[],
+    work: (signal: AbortSignal, offStoreLane: OffStoreLane) => Promise<T>,
+    kind: "window" | "other" = "other",
+  ): Promise<T> {
     if (this.closed) return Promise.reject(new Error("Store runtime is closed."));
     return new Promise<T>((resolve, reject) => {
-      const run = (): void => {
-        if (this.closed) {
-          reject(new Error("Store runtime is closed."));
-          this.advanceAdmission();
-          return;
+      const held: Lane[] = [];
+      let settled = false;
+      let offLane = false;
+      const leaveHeld = (): void => {
+        settled = true;
+        for (const lane of held.splice(0).reverse()) this.leave(lane);
+      };
+      const offStoreLane: OffStoreLane = async (wait) => {
+        if (offLane || settled || held.at(-1) !== this.storeLane) return wait();
+        offLane = true;
+        held.pop();
+        this.leave(this.storeLane);
+        try {
+          return await wait();
+        } finally {
+          await new Promise<void>((resume) => this.enter(this.storeLane, resume));
+          offLane = false;
+          if (settled) this.leave(this.storeLane);
+          else held.push(this.storeLane);
         }
-        this.admissionActive = true;
+      };
+      const run = (): void => {
         const controller = new AbortController();
-        this.activeAdmissionController = controller;
+        this.admissionControllers.add(controller);
+        if (kind === "window") {
+          this.windowControllers.add(controller);
+          const pending = this.windowAborts.values().next();
+          if (!pending.done) controller.abort(pending.value);
+        }
         let task: Promise<T>;
         try {
-          task = Promise.resolve(work(controller.signal));
+          task = Promise.resolve(work(controller.signal, offStoreLane));
         } catch (error) {
           task = Promise.reject(error);
         }
         void task.then(resolve, reject).finally(() => {
-          if (this.activeAdmissionController === controller) {
-            this.activeAdmissionController = undefined;
-          }
-          this.advanceAdmission();
+          this.admissionControllers.delete(controller);
+          this.windowControllers.delete(controller);
+          leaveHeld();
         });
       };
-      if (this.admissionActive) this.admissionQueue.push(run);
-      else run();
+      const enterNext = (): void => {
+        const lane = lanes[held.length];
+        if (lane === undefined) {
+          run();
+          return;
+        }
+        this.enter(lane, () => {
+          held.push(lane);
+          if (this.closed) {
+            reject(new Error("Store runtime is closed."));
+            leaveHeld();
+            return;
+          }
+          enterNext();
+        });
+      };
+      enterNext();
     });
   }
 
-  private advanceAdmission(): void {
-    this.admissionActive = false;
-    const next = this.admissionQueue.shift();
+  private enter(lane: Lane, proceed: () => void): void {
+    if (lane.held) {
+      lane.waiting.push(proceed);
+      return;
+    }
+    lane.held = true;
+    proceed();
+  }
+
+  private leave(lane: Lane): void {
+    const next = lane.waiting.shift();
     if (next !== undefined) {
       next();
       return;
     }
+    lane.held = false;
+    if (this.windowLane.held || this.storeLane.held) return;
     for (const resolve of this.admissionDrainWaiters) resolve();
     this.admissionDrainWaiters.clear();
   }
 
   private drainAdmissions(): Promise<void> {
-    if (!this.admissionActive && this.admissionQueue.length === 0) return Promise.resolve();
+    if (!this.windowLane.held && !this.storeLane.held) return Promise.resolve();
     return new Promise((resolve) => this.admissionDrainWaiters.add(resolve));
   }
 
-  private canonicalActivityReader(): CanonicalActivityReader {
+  private canonicalActivityAccess(): {
+    readonly reader: CanonicalActivityReader;
+    readonly store: SqlReadStore;
+  } {
     if (this.readonlyStore === undefined) {
+      if (this.closed) throw new Error("Store runtime is closed.");
       this.readonlyStore = this.openReadonlyStore(this.storePath);
     }
-    return createCanonicalActivityReader(this.readonlyStore);
+    return {
+      reader: createCanonicalActivityReader(this.readonlyStore),
+      store: this.readonlyStore,
+    };
   }
 
   private async attestCanonicalActivities(
@@ -276,7 +417,7 @@ export class StoreRuntime {
     }
     const uniqueWorkoutKeys = [...new Set(workoutKeys)];
     if (uniqueWorkoutKeys.length !== workoutKeys.length) return false;
-    const reader = this.canonicalActivityReader();
+    const { reader, store } = this.canonicalActivityAccess();
     const deadline = this.dependencies.monotonicNow() + PUBLICATION_DEADLINE_MS;
     const withinBudget = (): boolean => {
       signal.throwIfAborted();
@@ -285,7 +426,7 @@ export class StoreRuntime {
     let streamReadbackComplete = false;
     for (const workoutKey of uniqueWorkoutKeys) {
       if (!withinBudget()) return false;
-      const rows = await this.readonlyStore!.all(
+      const rows = await store.all(
         `SELECT
   s.session_key,
   count(st.channel) AS stream_count,
@@ -299,7 +440,7 @@ LIMIT 1`,
         [workoutKey],
       );
       if (!withinBudget() || rows.length !== 1) return false;
-      const row = rows[0]!;
+      const row = rows[0];
       if (typeof row.session_key !== "string" || !CANONICAL_KEY.test(row.session_key)) {
         return false;
       }
@@ -357,7 +498,7 @@ LIMIT 1`,
     work: (signal: AbortSignal) => Promise<T>,
     workoutKeys: (value: T) => readonly string[],
   ): Promise<StoreWriteResult<T>> {
-    return this.runExclusive(async (signal) => {
+    return this.runOutsideWindow(async (signal) => {
       const value = await work(signal);
       signal.throwIfAborted();
       let activityReadAvailable = false;
@@ -373,16 +514,18 @@ LIMIT 1`,
 
   private installActiveWindow(task: Promise<StoreWindowResult>): void {
     this.activeWindow = task;
-    void task
-      .finally(() => {
-        if (this.activeWindow === task) this.activeWindow = undefined;
-      })
-      .catch(() => {});
+    const clear = (): void => {
+      if (this.activeWindow === task) this.activeWindow = undefined;
+    };
+    void task.then(clear, clear);
   }
 
-  private async runWindowInternal(admissionSignal: AbortSignal): Promise<StoreWindowResult> {
+  private async runWindowInternal(
+    admissionSignal: AbortSignal,
+    offStoreLane: OffStoreLane,
+  ): Promise<StoreWindowResult> {
     admissionSignal.throwIfAborted();
-    const config = this.options.readConfig?.() ?? this.options.config;
+    const config = this.currentConfig();
     const calendarTimeZone = resolveUserTimezone(config.session.timezone);
     if (config.intervals.apiKey.length === 0) {
       return Object.freeze({
@@ -407,6 +550,7 @@ LIMIT 1`,
     else admissionSignal.addEventListener("abort", abortWindow, { once: true });
     this.activeLedger = ledger;
     this.activeController = controller;
+    const baseFetch = this.fetchOffStoreLane(offStoreLane);
     const now = this.dependencies.now();
     const monotonicStart = this.dependencies.monotonicNow();
     const budget: SyncBudget = {
@@ -428,22 +572,25 @@ LIMIT 1`,
         athleteId: config.intervals.athleteId,
         calendarTimeZone,
         reviewedOn: now.toISOString().slice(0, 10),
-        reason: this.snapshotValue === undefined ? "initial" : "provider-refresh",
-        ...(this.snapshotValue === undefined
+        reason: this.published === undefined ? "initial" : "provider-refresh",
+        ...(this.published === undefined
           ? {}
-          : { replacesCaptureId: this.snapshotValue.captureId }),
+          : { replacesCaptureId: this.published.bundle.captureId }),
         budget,
         attemptLedger: ledger,
+        baseFetch,
         ...(this.options.platform === undefined ? {} : { platform: this.options.platform }),
       });
       const legacyPromise = this.options.reference.runScheduledOnce(controller.signal);
-      const [captureResult, legacyResult] = await Promise.allSettled([
-        capturePromise,
-        legacyPromise,
-      ]);
+      const captureSettled = Promise.allSettled([capturePromise]);
+      const legacySettled = Promise.allSettled([legacyPromise]);
+      const [captureResult] = await captureSettled;
+      const [legacyResult] = await offStoreLane(() => legacySettled);
       controller.signal.throwIfAborted();
       let published = false;
       if (captureResult.status === "fulfilled" && captureResult.value !== undefined) {
+        const { manifest, report } = captureResult.value;
+        if (report !== undefined) this.logLaneLosses(report);
         try {
           await this.dependencies.refreshCurves({
             env: this.options.env,
@@ -453,20 +600,29 @@ LIMIT 1`,
             apiKey: config.intervals.apiKey,
             athleteId: config.intervals.athleteId,
             frozenAt: now,
-            frozenOn: captureResult.value.plan.frozenNow.slice(0, 10),
+            frozenOn: manifest.plan.frozenNow.slice(0, 10),
             budget,
             attemptLedger: ledger,
+            baseFetch,
           });
         } catch (error) {
           this.logger.warn("analytics_curve_refresh_failed", error);
         }
         controller.signal.throwIfAborted();
-        const produced = await this.dependencies.produce(captureResult.value);
-        this.snapshotValue = produced;
+        const bundle = await this.dependencies.produce(manifest);
+        this.published = report === undefined ? { bundle } : { bundle, report };
         published = true;
       }
       const counts = ledger.snapshot();
-      if (captureResult.status === "rejected") throw captureResult.reason;
+      if (captureResult.status === "rejected") {
+        const refusal = referenceCaptureRunError(captureResult.reason)?.cause;
+        if (refusal instanceof ReplacedCaptureNotReplayableError) {
+          this.logger.error("capture_replacement_refused", undefined, {
+            replacesCaptureId: refusal.replacesCaptureId,
+          });
+        }
+        throw captureResult.reason;
+      }
       const droppedActivities =
         legacyResult.status === "fulfilled" && legacyResult.value.kind === "ran"
           ? legacyResult.value.droppedActivities
@@ -488,12 +644,26 @@ LIMIT 1`,
     }
   }
 
+  private logLaneLosses(report: CaptureReport): void {
+    const health = captureHealth(report);
+    for (const lane of CAPTURE_LANES) {
+      if (health.lanes[lane] === "ok") continue;
+      const fields = {
+        lane,
+        fetched: report[lane].fetched,
+        landed: report[lane].landed,
+        drops: judgedDrops(report[lane]).slice(0, LOGGED_DROPS_PER_LANE).map(formatRowDrop),
+      };
+      if (health.lanes[lane] === "lost") this.logger.error("capture_lane_lost", undefined, fields);
+      else this.logger.warn("capture_lane_partial", undefined, fields);
+    }
+  }
+
   close(): Promise<void> {
     this.closePromise ??= (async () => {
       this.closed = true;
       const reason = new Error("Store runtime closed.");
-      this.activeAdmissionController?.abort(reason);
-      this.activeBeforeWindowController?.abort(reason);
+      for (const controller of this.admissionControllers) controller.abort(reason);
       this.activeController?.abort(reason);
       let failure: unknown;
       try {

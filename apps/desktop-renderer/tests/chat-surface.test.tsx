@@ -13,8 +13,7 @@ import type {
   PlanChangePendingCheck,
   PlanCreationCardModel,
   PlanCreationOpenQuestion,
-  PlanningRequestDelivery,
-  PlanningRequestReadModel,
+  PlanWorkoutContent,
 } from "@enduragent/coach-contract";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -31,6 +30,7 @@ import { EMPTY_TRAINING_SURFACE } from "../src/state/training-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { SLASH_COMMANDS } from "../src/chat/commands";
 import { ChatView } from "../src/ui/chat/ChatView";
+import { CoachDecisionPanel } from "../src/ui/chat/CoachDecisionPanel";
 import { PlanCreationSummary } from "../src/ui/chat/PlanCreationSummary";
 import { planCreationDraft } from "./plan-creation-draft-fixtures";
 import { planReadModel } from "./plan-fixtures";
@@ -50,12 +50,7 @@ function stubActions(): ChatActions {
     removeAttachment: vi.fn(),
     retryAttachment: vi.fn(),
     selectAttachmentWorkout: vi.fn(),
-    reviewAttachmentInPlan: vi.fn(),
-    continueMessageInPlan: vi.fn(),
-    openPlanningRequest: vi.fn(),
-    retryPlanningRequest: vi.fn(),
-    retryPlanningRequestLoad: vi.fn(),
-    clearPlanningRequestFocus: vi.fn(),
+    retryPlanCreationLoad: vi.fn(),
     startPlanCreation: vi.fn(),
     buildPlanCreationDraft: vi.fn(),
     answerPlanCreation: vi.fn(),
@@ -74,13 +69,16 @@ function stubActions(): ChatActions {
     runQueuedCommand: vi.fn(),
     retryQueuedTurn: vi.fn(),
     retry: vi.fn(),
+    discardRetry: vi.fn(),
     loadEarlier: vi.fn(),
     retryHydration: vi.fn(),
     retryDecision: vi.fn(),
     openNewConversation: vi.fn(),
     cancelNewConversation: vi.fn(),
     confirmNewConversation: vi.fn(),
+    checkNewConversation: vi.fn(),
     retryFirstSync: vi.fn(),
+    openOpenRouterCredits: vi.fn(),
     answerDecision: vi.fn(),
     skipDecision: vi.fn(),
   };
@@ -239,13 +237,13 @@ function startTimingQuestion(prompt: string, earliestAllowed: string): StartTimi
     earliestAllowed,
     options: [
       {
-        timing: "as-soon-as-possible",
-        label: "As soon as possible",
-        detail: "Start at the earliest suitable week.",
+        timing: "first-day-of-week",
+        label: "First day of your week",
+        detail: "One calendar row is one Training Week.",
       },
-      { timing: "earliest", label: "From a date", detail: "Set an earliest date." },
+      { timing: "earliest", label: "Pick another day", detail: "Start on that day." },
     ],
-    dateLabel: "Earliest start date",
+    dateLabel: "Plan starts",
   } satisfies PlanCreationOpenQuestion;
 }
 
@@ -383,6 +381,27 @@ function planCreationModel(
   };
 }
 
+const enduranceContent: PlanWorkoutContent = {
+  version: 1,
+  zone: "endurance",
+  load: 45,
+  why: "aerobic-base",
+  blocks: [
+    {
+      kind: "step",
+      step: { part: "warm-up", seconds: 600, target: { kind: "range", low: 45, high: 65 } },
+    },
+    {
+      kind: "step",
+      step: { part: "main", seconds: 2_400, target: { kind: "range", low: 56, high: 75 } },
+    },
+    {
+      kind: "step",
+      step: { part: "cool-down", seconds: 600, target: { kind: "steady", percent: 45 } },
+    },
+  ],
+};
+
 const ATTACHMENT_CAPABILITIES: AttachmentCapabilitiesReadModel = {
   schemaVersion: 1,
   active: { provider: "test", model: "vision", transport: "test" },
@@ -413,67 +432,6 @@ function attachmentSurface(
       state,
       updatedAt: "2026-08-26T00:00:00.000Z",
       attachments: [attachment],
-    },
-  };
-}
-
-function planningDelivery(
-  lifecycle: "open" | "applied" | "rejected" = "open",
-): PlanningRequestDelivery {
-  const terminal: PlanningRequestReadModel["terminalResult"] =
-    lifecycle === "applied"
-      ? {
-          kind: "applied",
-          resultId: "result-1",
-          completedAtMs: 3,
-          title: "Added to Plan",
-          detail: "Tempo 3 × 12 · Wednesday · 64 min",
-          workoutRef: { setId: "set-1", workoutId: "tempo" },
-          planRevisionId: "revision-1",
-        }
-      : lifecycle === "rejected"
-        ? {
-            kind: "rejected",
-            resultId: "result-1",
-            completedAtMs: 3,
-            title: "Proposal rejected",
-            detail: "The active Plan remains unchanged.",
-            workoutRef: { setId: "set-1", workoutId: "tempo" },
-            planRevisionId: null,
-          }
-        : null;
-  return {
-    requestId: "request-plan-1",
-    source: {
-      kind: "workout_review",
-      intent: "Review Tempo 3 × 12 in Plan.",
-      chatId: "desktop",
-      messageId: "message-plan-1",
-      attachmentId: "attachment-workout",
-    },
-    state: "delivered",
-    attemptCount: 1,
-    failureCode: null,
-    retryable: false,
-    createdAtMs: 1,
-    updatedAtMs: 3,
-    deliveredAtMs: 2,
-    planningRequest: {
-      requestId: "request-plan-1",
-      kind: "workout_review",
-      target: "active_plan",
-      intent: "Review Tempo 3 × 12 in Plan.",
-      planConversationId: "plan-conversation-1",
-      proposalId: lifecycle === "open" ? "proposal-1" : null,
-      requestedDateKey: null,
-      resolvedDateKey: null,
-      source: { chatId: "desktop", messageId: "message-plan-1", available: true },
-      lifecycle,
-      attention: lifecycle === "open" ? "needs_review" : "none",
-      revision: 1,
-      createdAtMs: 1,
-      updatedAtMs: 3,
-      terminalResult: terminal,
     },
   };
 }
@@ -704,6 +662,61 @@ describe("chat surface", () => {
       expect(actions.skipDecision).toHaveBeenCalledWith("decision-1");
     });
 
+    it("ignores Escape and number shortcuts while ChatView is hidden behind another view", async () => {
+      const user = userEvent.setup();
+      setChat({
+        decision: unansweredDecision(),
+        sendDisabled: true,
+        inputDisabled: false,
+      });
+      render(<Shell onReady={() => {}} />);
+
+      await user.click(screen.getByRole("button", { name: "Training" }));
+      expect(useEnduragentStore.getState().activeView).toBe("training");
+
+      await user.keyboard("1");
+      await user.keyboard("{Escape}");
+      expect(actions.answerDecision).not.toHaveBeenCalled();
+      expect(actions.skipDecision).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole("button", { name: "Chat" }));
+      expect(useEnduragentStore.getState().activeView).toBe("chat");
+
+      await user.keyboard("1");
+      expect(actions.answerDecision).toHaveBeenCalledWith("decision-1", {
+        kind: "option",
+        optionId: "recovery",
+      });
+      await user.keyboard("{Escape}");
+      expect(actions.skipDecision).toHaveBeenCalledWith("decision-1");
+    });
+
+    it("keeps surface-backed CoachDecisionPanel shortcuts active on the Plan view", async () => {
+      const user = userEvent.setup();
+      const surface = {
+        decision: unansweredDecision(),
+        phase: "idle" as const,
+        answerLabel: null,
+        error: null,
+        loadError: null,
+        answer: vi.fn(),
+        skip: vi.fn(),
+        retry: vi.fn(),
+      };
+      act(() => {
+        useEnduragentStore.getState().setActiveView("plan");
+      });
+      render(<CoachDecisionPanel onCustomOpenChange={vi.fn()} surface={surface} />);
+
+      await user.keyboard("1");
+      expect(surface.answer).toHaveBeenCalledWith("decision-1", {
+        kind: "option",
+        optionId: "recovery",
+      });
+      await user.keyboard("{Escape}");
+      expect(surface.skip).toHaveBeenCalledWith("decision-1");
+    });
+
     it("replaces all options with one custom editor and preserves the normal draft", async () => {
       const user = userEvent.setup();
       render(<Harness />);
@@ -713,7 +726,10 @@ describe("chat surface", () => {
 
       await user.click(screen.getByRole("button", { name: /Something else/u }));
       expect(screen.queryByRole("button", { name: /Prioritize recovery/u })).toBeNull();
-      expect(normalComposer).not.toBeVisible();
+      expect(composer()).toBe(normalComposer);
+      expect(normalComposer).toBeDisabled();
+      expect(normalComposer).toHaveValue("Keep this draft");
+      expect(normalComposer).toHaveAttribute("placeholder", "Finish your answer above");
       const custom = screen.getByLabelText("What would work better?");
       expect(
         document.querySelector('[data-pending-navigation-source="coach-decision:decision-1"]'),
@@ -732,7 +748,53 @@ describe("chat surface", () => {
       });
       await user.click(back);
       expect(composer()).toHaveValue("Keep this draft");
+      expect(composer()).toBeEnabled();
       expect(screen.getByRole("button", { name: /Something else/u })).toHaveFocus();
+    });
+
+    it("keeps Stop responding live under the locked message box while the custom editor is open", async () => {
+      const user = userEvent.setup();
+      render(<Harness />);
+      setChat({
+        decision: unansweredDecision(),
+        sendDisabled: true,
+        inputDisabled: false,
+        status: "streaming",
+      });
+
+      await user.click(screen.getByRole("button", { name: /Something else/u }));
+      const custom = screen.getByLabelText("What would work better?");
+      expect(composer()).toBeDisabled();
+      expect(composer()).toHaveAttribute("placeholder", "Coach is responding…");
+      const stop = screen.getByRole("button", { name: "Stop responding" });
+      expect(stop).toBeEnabled();
+
+      await user.type(custom, "/plan{Enter}");
+      expect(actions.submit).not.toHaveBeenCalled();
+      await user.click(stop);
+      expect(actions.stop).toHaveBeenCalledTimes(1);
+
+      setChat({ status: "interrupted" });
+      expect(composer()).toBeDisabled();
+      expect(composer()).toHaveAttribute("placeholder", "Finish your answer above");
+      expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
+    });
+
+    it("unlocks the message box with its draft when the decision closes while its custom editor is open", async () => {
+      const user = userEvent.setup();
+      render(<Harness />);
+      await user.type(composer(), "Keep this draft");
+      setChat({ decision: unansweredDecision(), sendDisabled: true, inputDisabled: false });
+
+      await user.click(screen.getByRole("button", { name: /Something else/u }));
+      expect(screen.getByLabelText("What would work better?")).toBeVisible();
+      expect(composer()).toBeDisabled();
+
+      setChat({ decision: null, sendDisabled: false });
+
+      expect(screen.queryByLabelText("What would work better?")).toBeNull();
+      expect(composer()).toBeEnabled();
+      expect(composer()).toHaveValue("Keep this draft");
     });
 
     it("shows continuing and relaunch recovery states", () => {
@@ -922,7 +984,7 @@ describe("chat surface", () => {
         await user.click(trigger);
         const dialog = screen.getByRole("dialog", { name: "Training context" });
 
-        expect(dialog.contains(document.activeElement)).toBe(true);
+        await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
         await user.tab();
         await user.tab();
         await user.tab({ shift: true });
@@ -932,7 +994,7 @@ describe("chat surface", () => {
         await user.keyboard("{Escape}");
 
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-        expect(trigger).toHaveFocus();
+        await waitFor(() => expect(trigger).toHaveFocus());
         expect(actions.skipDecision).not.toHaveBeenCalled();
       } finally {
         vi.unstubAllGlobals();
@@ -1179,6 +1241,42 @@ describe("chat surface", () => {
 
       expect(composer()).toHaveValue("/review ");
       expect(actions.submit).not.toHaveBeenCalled();
+    });
+
+    it("persists an accepted slash command and keeps it while a custom editor is open", async () => {
+      const user = userEvent.setup();
+      setChat({ decision: unansweredDecision(), sendDisabled: true, inputDisabled: false });
+      render(<Harness />);
+
+      await user.click(composer());
+      await user.keyboard("/rev");
+      await user.click(screen.getByRole("option", { name: /\/review/u }));
+      expect(composer()).toHaveValue("/review ");
+
+      await user.click(screen.getByRole("button", { name: /Something else/u }));
+      expect(composer()).toHaveValue("/review ");
+      await waitFor(() => expect(actions.saveAttachmentDraftText).toHaveBeenCalledWith("/review "));
+
+      await user.click(screen.getByRole("button", { name: "Back" }));
+      expect(composer()).toHaveValue("/review ");
+    });
+
+    it("flushes a pending debounced draft when Composer unmounts before the timer fires", () => {
+      vi.useFakeTimers();
+      try {
+        const view = render(<Harness />);
+        fireEvent.change(composer(), { target: { value: "Unsaved draft before unmount" } });
+        expect(actions.saveAttachmentDraftText).not.toHaveBeenCalled();
+
+        view.unmount();
+
+        expect(actions.saveAttachmentDraftText).toHaveBeenCalledWith(
+          "Unsaved draft before unmount",
+        );
+      } finally {
+        vi.clearAllTimers();
+        vi.useRealTimers();
+      }
     });
 
     it("closes on Escape and keeps the draft", async () => {
@@ -1521,7 +1619,7 @@ describe("chat surface", () => {
       });
       render(<Harness />);
 
-      expect(screen.getByText("Will add to Training when sent")).toBeVisible();
+      expect(screen.getByText("Will be imported when sent")).toBeVisible();
       expect(screen.getByText("68.4 km")).toBeVisible();
       const evidence = screen.getByRole("table", { name: "Recorded activity" });
       expect(evidence).toHaveTextContent("Duration2h 14m");
@@ -1572,10 +1670,8 @@ describe("chat surface", () => {
       expect(actions.selectAttachmentWorkout).toHaveBeenCalledWith("attachment-workout", "tempo");
     });
 
-    it("offers the selected Workout to Plan without changing the Send path", async () => {
-      const user = userEvent.setup();
+    it("says Send asks the coach about the selected Workout, with no Review in Plan", () => {
       setChat({
-        planningRequestsLoaded: true,
         attachments: attachmentSurface({
           schemaVersion: 1,
           attachmentId: "attachment-workout",
@@ -1603,38 +1699,11 @@ describe("chat surface", () => {
       render(<Harness />);
 
       expect(screen.getByText("Tempo 3 × 12 selected")).toBeVisible();
-      expect(screen.getByText(/Send asks Coach to analyze it/u)).toBeVisible();
-      await user.click(screen.getByRole("button", { name: "Review in Plan" }));
-      expect(actions.reviewAttachmentInPlan).toHaveBeenCalledWith("attachment-workout");
+      expect(screen.getByText("Send asks the coach to analyze it.")).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Review in Plan" })).toBeNull();
     });
 
-    it("renders open and terminal request cards with one typed Plan action", async () => {
-      const user = userEvent.setup();
-      const open = planningDelivery("open");
-      setChat({
-        planningRequests: [open],
-        planningRequestsLoaded: true,
-        timeline: [{ kind: "planning-request", delivery: open }],
-      });
-      render(<Harness />);
-
-      expect(screen.getByRole("heading", { name: "Review Tempo 3 × 12 in Plan." })).toBeVisible();
-      expect(screen.getByText("Needs review")).toBeVisible();
-      await user.click(screen.getByRole("button", { name: "Review in Plan" }));
-      expect(actions.openPlanningRequest).toHaveBeenCalledWith("request-plan-1");
-
-      const applied = planningDelivery("applied");
-      setChat({
-        planningRequests: [applied],
-        timeline: [{ kind: "planning-request", delivery: applied }],
-      });
-      expect(screen.getByText("Added to Plan")).toBeVisible();
-      await user.click(screen.getByRole("button", { name: "Open Plan" }));
-      expect(actions.openPlanningRequest).toHaveBeenLastCalledWith("request-plan-1");
-    });
-
-    it("renders one host-owned text handoff and keeps Plan unchanged until continued", async () => {
-      const user = userEvent.setup();
+    it("keeps an old handoff card's title, says the request went to the old Plan page and offers no button", () => {
       const message: ChatMessageView = {
         id: "message-live-1",
         turnId: "turn-1",
@@ -1650,19 +1719,27 @@ describe("chat surface", () => {
       };
       setChat({
         messages: [message],
-        planningRequestsLoaded: true,
         timeline: [{ kind: "message", message }],
+        sentHandoffMessageIds: [],
       });
       render(<Harness />);
 
-      expect(screen.getByRole("heading", { name: "Review a lighter Friday" })).toBeVisible();
-      expect(screen.getByText(/Nothing changes until you approve it/u)).toBeVisible();
-      await user.click(screen.getByRole("button", { name: "Continue in Plan" }));
-      expect(actions.continueMessageInPlan).toHaveBeenCalledWith("turn-1", message.planHandoff);
+      const card = screen
+        .getByRole("heading", { name: "Review a lighter Friday" })
+        .closest("aside");
+      if (card === null) throw new TypeError("the handoff card is missing");
+      expect(within(card).getByText("Plan request")).toBeVisible();
+      expect(
+        within(card).getByText(
+          "This request went to the old Plan page. Ask here in Chat to continue.",
+        ),
+      ).toBeVisible();
+      expect(within(card).queryByRole("button")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Continue in Plan" })).toBeNull();
     });
 
     it.each(["plan_change", "plan_question", "plan_creation"] as const)(
-      "hides only the legacy change suggestion with an active Plan: %s",
+      "shows the ended line for every kind with an active Plan: %s",
       (kind) => {
         useEnduragentStore.setState({
           planLibrary: {
@@ -1704,46 +1781,17 @@ describe("chat surface", () => {
         };
         setChat({
           messages: [message],
-          planningRequestsLoaded: true,
           timeline: [{ kind: "message", message }],
+          sentHandoffMessageIds: [],
         });
         render(<Harness />);
         expect(screen.getByText(message.text)).toBeVisible();
-        if (kind === "plan_change") {
-          expect(screen.queryByText(/Review a structured Proposal/u)).toBeNull();
-          expect(screen.queryByRole("button", { name: "Continue in Plan" })).toBeNull();
-        } else {
-          expect(screen.getByRole("button", { name: "Continue in Plan" })).toBeVisible();
-        }
+        expect(screen.getByText(/went to the old Plan page/u)).toBeVisible();
+        expect(screen.queryByRole("button", { name: "Continue in Plan" })).toBeNull();
       },
     );
 
-    it("shows a retry action for a safely saved failed Plan handoff", async () => {
-      const user = userEvent.setup();
-      const delivered = planningDelivery("open");
-      const failed: PlanningRequestDelivery = {
-        ...delivered,
-        state: "failed",
-        failureCode: "planning_unavailable",
-        retryable: true,
-        deliveredAtMs: null,
-        planningRequest: null,
-      };
-      setChat({
-        planningRequests: [failed],
-        planningRequestsLoaded: true,
-        timeline: [{ kind: "planning-request", delivery: failed }],
-      });
-      render(<Harness />);
-
-      expect(screen.getByText("Couldn’t open")).toBeVisible();
-      expect(screen.getAllByText(/will not create a duplicate/u)).not.toHaveLength(0);
-      await user.click(screen.getByRole("button", { name: "Try again" }));
-      expect(actions.retryPlanningRequest).toHaveBeenCalledWith(failed.requestId);
-    });
-
-    it("renders one host-owned text handoff and keeps Plan unchanged until continued while the library is unavailable", async () => {
-      const user = userEvent.setup();
+    it("keeps an old handoff card's title, says the request went to the old Plan page and offers no button while the library is unavailable", () => {
       const message: ChatMessageView = {
         id: "message-live-1",
         turnId: "turn-1",
@@ -1759,19 +1807,27 @@ describe("chat surface", () => {
       };
       setChat({
         messages: [message],
-        planningRequestsLoaded: true,
         timeline: [{ kind: "message", message }],
+        sentHandoffMessageIds: [],
       });
       render(<Harness />);
 
-      expect(screen.getByRole("heading", { name: "Review a lighter Friday" })).toBeVisible();
-      expect(screen.getByText(/Nothing changes until you approve it/u)).toBeVisible();
-      await user.click(screen.getByRole("button", { name: "Continue in Plan" }));
-      expect(actions.continueMessageInPlan).toHaveBeenCalledWith("turn-1", message.planHandoff);
+      const card = screen
+        .getByRole("heading", { name: "Review a lighter Friday" })
+        .closest("aside");
+      if (card === null) throw new TypeError("the handoff card is missing");
+      expect(within(card).getByText("Plan request")).toBeVisible();
+      expect(
+        within(card).getByText(
+          "This request went to the old Plan page. Ask here in Chat to continue.",
+        ),
+      ).toBeVisible();
+      expect(within(card).queryByRole("button")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Continue in Plan" })).toBeNull();
     });
 
     it.each(["plan_change", "plan_question", "plan_creation"] as const)(
-      "hides only the legacy change suggestion with an active Plan: %s",
+      "shows the ended line for every kind with an active Plan: %s",
       (kind) => {
         useEnduragentStore.setState({
           planLibrary: {
@@ -1813,43 +1869,15 @@ describe("chat surface", () => {
         };
         setChat({
           messages: [message],
-          planningRequestsLoaded: true,
           timeline: [{ kind: "message", message }],
+          sentHandoffMessageIds: [],
         });
         render(<Harness />);
         expect(screen.getByText(message.text)).toBeVisible();
-        if (kind === "plan_change") {
-          expect(screen.queryByText(/Review a structured Proposal/u)).toBeNull();
-          expect(screen.queryByRole("button", { name: "Continue in Plan" })).toBeNull();
-        } else {
-          expect(screen.getByRole("button", { name: "Continue in Plan" })).toBeVisible();
-        }
+        expect(screen.getByText(/went to the old Plan page/u)).toBeVisible();
+        expect(screen.queryByRole("button", { name: "Continue in Plan" })).toBeNull();
       },
     );
-
-    it("shows a retry action for a safely saved failed Plan handoff", async () => {
-      const user = userEvent.setup();
-      const delivered = planningDelivery("open");
-      const failed: PlanningRequestDelivery = {
-        ...delivered,
-        state: "failed",
-        failureCode: "planning_unavailable",
-        retryable: true,
-        deliveredAtMs: null,
-        planningRequest: null,
-      };
-      setChat({
-        planningRequests: [failed],
-        planningRequestsLoaded: true,
-        timeline: [{ kind: "planning-request", delivery: failed }],
-      });
-      render(<Harness />);
-
-      expect(screen.getByText("Couldn’t open")).toBeVisible();
-      expect(screen.getAllByText(/will not create a duplicate/u)).not.toHaveLength(0);
-      await user.click(screen.getByRole("button", { name: "Try again" }));
-      expect(actions.retryPlanningRequest).toHaveBeenCalledWith(failed.requestId);
-    });
 
     it("shows model-incompatible image recovery and retryable parser failure", async () => {
       const user = userEvent.setup();
@@ -1917,6 +1945,26 @@ describe("chat surface", () => {
       expect(screen.getByText("This file type isn’t supported")).toBeVisible();
       expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
       expect(actions.submit).not.toHaveBeenCalled();
+    });
+
+    it("lets the athlete dismiss an attachment admission failure while attachmentBusy is true", async () => {
+      const user = userEvent.setup();
+      setChat({
+        attachmentBusy: true,
+        attachmentAdmissions: [
+          {
+            selectionId: "selection-busy-dismiss",
+            displayName: "broken.xyz",
+            status: "rejected",
+            reason: "format_unsupported",
+          },
+        ],
+      });
+      render(<Harness />);
+
+      await user.click(screen.getByRole("button", { name: "Dismiss" }));
+      expect(actions.receiveAttachmentAdmissions).toHaveBeenCalledTimes(1);
+      expect(actions.receiveAttachmentAdmissions).toHaveBeenCalledWith([]);
     });
 
     it("shows a truthful draft-save failure with no attachments", () => {
@@ -2105,6 +2153,80 @@ describe("chat surface", () => {
       expect(actions.retry).toHaveBeenCalledTimes(1);
     });
 
+    it("offers Discard before Retry message only while a message waits for retry", async () => {
+      const user = userEvent.setup();
+      render(<Harness />);
+      setChat({ notice: "Connection interrupted.", noticeRetry: true, retryRequired: null });
+      expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
+
+      setChat({
+        notice: "Response stopped. Your partial response is preserved.",
+        retryRequired: {
+          claimId: "claim-1",
+          queuedMessageIds: ["queued-1"],
+          turnId: "turn-1",
+          status: "retry-required",
+        },
+      });
+      const discard = screen.getByRole("button", { name: "Discard" });
+      const pinned = discard.closest(".chat-notice");
+      if (!(pinned instanceof HTMLElement)) throw new TypeError("notice missing");
+      const buttons = Array.from(pinned.querySelectorAll("button")).filter((b) => !b.hidden);
+      expect(buttons.map((button) => button.textContent)).toEqual(["Discard", "Retry message"]);
+      await user.click(discard);
+      expect(actions.discardRetry).toHaveBeenCalledTimes(1);
+      expect(actions.retry).not.toHaveBeenCalled();
+
+      setChat({ workBlocked: true });
+      expect(discard).toBeDisabled();
+    });
+
+    it("puts Discard before Retry on a failed message and explains why later messages wait", async () => {
+      const user = userEvent.setup();
+      render(<Harness />);
+      setChat({
+        notice: null,
+        noticeRetry: false,
+        retryRequired: {
+          claimId: "claim-1",
+          queuedMessageIds: ["queued-1"],
+          turnId: "turn-1",
+          status: "retry-required",
+        },
+        queued: [{ id: "queued-2", text: "And my long ride?", command: false, restored: false }],
+        messages: [
+          {
+            id: "athlete-1",
+            role: "athlete",
+            delivery: "complete",
+            historical: false,
+            text: "How is my form?",
+            retry: true,
+          },
+        ],
+      });
+
+      const discard = screen.getByRole("button", { name: "Discard message" });
+      const athlete = discard.closest(".chat-message--athlete");
+      if (!(athlete instanceof HTMLElement)) throw new TypeError("athlete row missing");
+      expect(Array.from(athlete.querySelectorAll("button"))).toEqual([
+        discard,
+        screen.getByRole("button", { name: "Retry message" }),
+      ]);
+      await user.click(discard);
+      expect(actions.discardRetry).toHaveBeenCalledTimes(1);
+      const queue = screen.getByRole("region", { name: "Queued messages, 1 queued message" });
+      expect(queue).toHaveTextContent("Sends after you retry or discard the earlier message.");
+
+      setChat({ queueMutationError: "We couldn’t remove that saved message. Try again." });
+      expect(queue).not.toHaveTextContent("Sends after you retry");
+      expect(queue).toHaveTextContent("We couldn’t remove that saved message. Try again.");
+
+      setChat({ queueMutationError: null, retryRequired: null });
+      expect(queue).not.toHaveTextContent("Sends after you retry");
+      expect(screen.queryByRole("button", { name: "Discard message" })).toBeNull();
+    });
+
     it("retries restored recovery from the pinned notice when no athlete row is in view", async () => {
       const user = userEvent.setup();
       render(<Harness />);
@@ -2251,7 +2373,7 @@ describe("chat surface", () => {
 
       expect(notice().hidden).toBe(false);
       expect(retry().hidden).toBe(false);
-      expect(notice().firstElementChild).toBe(retry());
+      expect(notice().firstElementChild).toBe(retry().parentElement);
       expect(notice().textContent?.replace(/\s+/gu, " ").trim()).toBe("Retry message");
     });
 
@@ -2618,6 +2740,39 @@ describe("chat surface", () => {
       });
     });
 
+    it("offers Check again only while the reset outcome is uncertain", async () => {
+      const user = userEvent.setup();
+      render(<Harness />);
+      const status = (): Element | null => document.querySelector(".new-conversation-status");
+      const uncertainCopy =
+        "We couldn’t confirm whether the new conversation started. Your visible conversation is preserved.";
+
+      setChat({ resetPhase: "uncertain", announcement: uncertainCopy });
+      expect(status()).toHaveTextContent(uncertainCopy);
+      expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
+
+      setChat({ newConversationCheck: "ready", announcement: "Thanks — we received your note." });
+      expect(status()).toHaveTextContent(uncertainCopy);
+      await user.click(screen.getByRole("button", { name: "Check again" }));
+      expect(actions.checkNewConversation).toHaveBeenCalledTimes(1);
+
+      setChat({ newConversationCheck: "busy" });
+      expect(screen.getByRole("button", { name: "Check again" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+
+      setChat({
+        resetPhase: "idle",
+        newConversationCheck: "hidden",
+        announcement: "The new conversation didn’t start. Your conversation is unchanged.",
+      });
+      expect(status()).toHaveTextContent(
+        "The new conversation didn’t start. Your conversation is unchanged.",
+      );
+      expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
+    });
+
     it("names the restored history in the confirmation copy", () => {
       render(<Harness />);
       setChat({ resetPhase: "confirming" });
@@ -2700,7 +2855,8 @@ describe("chat surface", () => {
           expect(input).toHaveAccessibleDescription(
             "Give the weekday and exact limit, or the exact time-off dates.",
           );
-        expect(document.querySelector("#message")).toBeNull();
+        expect(composer()).toBeDisabled();
+        expect(composer()).toHaveAttribute("placeholder", "Finish the Plan question above");
         if (field === "event")
           expect(screen.getByLabelText("Event date")).toHaveValue("1998-10-18");
         await userEvent.click(screen.getByRole("button", { name: submit }));
@@ -2851,7 +3007,8 @@ describe("chat surface", () => {
       expect(screen.queryByRole("textbox", { name: "Success meaning" })).toBeNull();
       await userEvent.click(screen.getByRole("button", { name: "Something else" }));
       expect(screen.getByRole("textbox", { name: "Success meaning" })).toHaveValue("");
-      expect(document.querySelector('[data-parity="composer"]')).toBeNull();
+      expect(composer()).toBeDisabled();
+      expect(composer()).toHaveAttribute("placeholder", "Finish the Plan question above");
       expect(document.querySelector('[data-parity="custom.editor"]')).toBeVisible();
       expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
       await userEvent.click(screen.getByRole("button", { name: "Back" }));
@@ -2943,8 +3100,11 @@ describe("chat surface", () => {
         ),
       });
       expect(document.querySelector('[data-parity="choice.row"][aria-pressed="true"]')).toBeNull();
-      await user.click(screen.getByRole("button", { name: "From a date" }));
-      const startDate = screen.getByLabelText("Earliest start date");
+      expect(screen.getByRole("button", { name: "Mon 5 Oct" })).toHaveTextContent(
+        "First day of your week",
+      );
+      await user.click(screen.getByRole("button", { name: "Pick another day" }));
+      const startDate = screen.getByLabelText("Plan starts");
       expect(startDate).toHaveAttribute("min", "1998-10-01");
       fireEvent.change(startDate, { target: { value: "1998-10-05" } });
       await user.click(screen.getByRole("button", { name: "Continue" }));
@@ -3348,7 +3508,7 @@ describe("chat surface", () => {
             {
               answerKey: "start-timing",
               title: "Start timing",
-              detail: "Earliest start 10 Oct 1998",
+              detail: "Starts 10 Oct 1998",
               question: startTimingQuestion("When could this Plan start?", "1998-10-01"),
               answer: {
                 kind: "start-timing",
@@ -3390,7 +3550,7 @@ describe("chat surface", () => {
       ).toBeVisible();
 
       await user.click(screen.getByRole("button", { name: "Edit Start timing" }));
-      const startDate = screen.getByLabelText("Earliest start date");
+      const startDate = screen.getByLabelText("Plan starts");
       expect(startDate).toHaveAttribute("min", "1998-10-01");
       expect(startDate).toHaveValue("1998-10-10");
       fireEvent.change(startDate, { target: { value: "1998-10-05" } });
@@ -3459,7 +3619,8 @@ describe("chat surface", () => {
         }),
       );
       expect(document.querySelector('[data-parity="custom.editor"]')).not.toBeNull();
-      expect(document.querySelector('[data-parity="composer"]')).toBeNull();
+      expect(composer()).toBeDisabled();
+      expect(composer()).toHaveAttribute("placeholder", "Finish the Plan question above");
       await user.keyboard("{Escape}");
       expect(actions.pausePlanCreation).not.toHaveBeenCalled();
       expect(document.querySelector('[data-parity="custom.editor"]')).toBeNull();
@@ -3468,7 +3629,7 @@ describe("chat surface", () => {
           name: /^(Event not listed|Something else|Add commitments or time off)$/u,
         }),
       ).toBeVisible();
-      expect(document.querySelector('[data-parity="composer"]')).not.toBeNull();
+      expect(composer()).toBeEnabled();
     });
 
     it("lets Escape close command suggestions before it pauses the Card", async () => {
@@ -3585,6 +3746,46 @@ describe("chat surface", () => {
       await userEvent.click(discard);
       expect(actions.openPlanCreationDiscard).toHaveBeenCalledOnce();
       expect(composer()).toBeEnabled();
+    });
+
+    it.each([
+      [
+        "a Draft built before workout content",
+        false,
+        null,
+        "Heart rate or perceived effort. No FTP test.",
+      ],
+      ["workout content and no FTP yet", true, null, "Targets by feel until an FTP is set."],
+      [
+        "workout content and an FTP in intervals.icu",
+        true,
+        210,
+        "Targets as % of your FTP in intervals.icu.",
+      ],
+    ] as const)("states the Draft's targets for %s", async (_case, withContent, ftpWatts, text) => {
+      const draft = planCreationDraft();
+      if (withContent)
+        for (const workout of draft.weeks.flatMap((week) => week.workouts))
+          workout.content = structuredClone(enduranceContent);
+      const model: PlanCreationCardModel = {
+        ...planCreationModel(null),
+        status: "review",
+        draft,
+        ftpWatts,
+      };
+      setChat({
+        planCreationLoaded: true,
+        planCreation: model,
+        timeline: [{ kind: "plan-creation", model }],
+      });
+      render(<Harness />);
+      await userEvent.click(screen.getByText("How this Plan was built"));
+      const built = screen.getByRole("table", { name: "How this Plan was built" });
+      expect(
+        within(built)
+          .getAllByRole("row")
+          .find((row) => row.textContent?.startsWith("Guidance")),
+      ).toHaveTextContent(text);
     });
 
     it("offers Draft review only after its actions leave the viewport and returns to the Card", async () => {
@@ -3760,6 +3961,58 @@ describe("chat surface", () => {
         "Confirm this answer before continuing.",
       );
       expect(screen.queryByRole("region", { name: "Edit Plan answers" })).toBeNull();
+    });
+
+    it("leaves the guidance off a Draft row whose workout has content", () => {
+      const draft = planCreationDraft();
+      const workouts = [
+        {
+          id: "pinned-event",
+          name: "Autumn event",
+          kind: "event",
+          date: "1998-10-04",
+          minutes: 120,
+          pinned: true,
+          guidance: "Ride at a sustainable effort",
+          power: null,
+        },
+        {
+          id: "monday-endurance",
+          name: "Monday endurance ride",
+          kind: "endurance",
+          date: "1998-09-28",
+          minutes: 60,
+          pinned: false,
+          guidance: "Use comfortable perceived effort or your known heart-rate guidance",
+          power: null,
+          content: structuredClone(enduranceContent),
+        },
+      ] satisfies (typeof draft.weeks)[number]["workouts"];
+      draft.weeks = draft.weeks.map((week) =>
+        week.number === 4 ? { ...week, start: "1998-09-28", end: "1998-10-04", workouts } : week,
+      );
+      const model: PlanCreationCardModel = {
+        ...planCreationModel(null),
+        status: "review",
+        draft,
+      };
+      setChat({
+        planCreationLoaded: true,
+        planCreation: model,
+        timeline: [{ kind: "plan-creation", model }],
+      });
+      render(<Harness />);
+
+      const rows = within(screen.getByRole("list", { name: "Week 4 Workouts" })).getAllByRole(
+        "listitem",
+      );
+      expect(rows.map((row) => row.querySelector("strong")?.textContent)).toEqual([
+        "Autumn event · 120 min · Ride at a sustainable effort",
+        "Monday endurance ride · 60 min",
+      ]);
+      expect(draft.weeks[3]?.workouts[1]?.guidance).toBe(
+        "Use comfortable perceived effort or your known heart-rate guidance",
+      );
     });
 
     it("preserves pinned-event-first Workout order within the Draft week", () => {
@@ -4072,7 +4325,8 @@ describe("chat surface", () => {
       expect(editor).toHaveValue("Wednesday at most 45 minutes");
       await waitFor(() => expect(editor).toHaveFocus());
       expect(screen.queryByRole("region", { name: "Did I read this right?" })).toBeNull();
-      expect(document.querySelector("#message")).toBeNull();
+      expect(composer()).toBeDisabled();
+      expect(composer()).toHaveAttribute("placeholder", "Finish the Plan question above");
     });
 
     it("returns focus to the composer and enables building after skipping a pending answer", async () => {

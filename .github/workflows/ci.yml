@@ -42,6 +42,8 @@ jobs:
         if: needs.desktop-scope.result != 'success'
         run: exit 1
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         # Reads the exact `packageManager` pin from root package.json.
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -50,6 +52,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
       - name: Test workspace on Linux
         run: |
           pnpm exec vitest run --shard=1/2
@@ -134,7 +138,7 @@ jobs:
           fi
 
   desktop-packaged-self-test:
-    needs: [desktop-scope, desktop-packaged-native]
+    needs: [desktop-scope, desktop-packaged-native, desktop-e2e-macos]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -144,13 +148,16 @@ jobs:
           SCOPE_RESULT: ${{ needs.desktop-scope.result }}
           NATIVE_SCOPE: ${{ needs.desktop-scope.outputs.native }}
           NATIVE_RESULT: ${{ needs.desktop-packaged-native.result }}
+          E2E_RESULT: ${{ needs.desktop-e2e-macos.result }}
         run: |
-          printf 'scope=%s\nnative=%s\nvalidation=%s\n' "$SCOPE_RESULT" "$NATIVE_SCOPE" "$NATIVE_RESULT"
+          printf 'scope=%s\nnative=%s\nvalidation=%s\ne2e=%s\n' "$SCOPE_RESULT" "$NATIVE_SCOPE" "$NATIVE_RESULT" "$E2E_RESULT"
           test "$SCOPE_RESULT" = success
           if [ "$NATIVE_SCOPE" = true ]; then
             test "$NATIVE_RESULT" = success
+            test "$E2E_RESULT" = success
           else
             test "$NATIVE_RESULT" = skipped
+            test "$E2E_RESULT" = skipped
           fi
 
   desktop-packaged-native:
@@ -175,18 +182,14 @@ jobs:
         run: pnpm --filter @enduragent/desktop package:dir
       - name: Test Desktop integrations on macOS
         run: pnpm --filter @enduragent/desktop exec vitest run tests/onboarding-first-run.integration.test.ts tests/spend-meter.integration.test.ts tests/chat-panels.integration.test.ts --maxWorkers=1
-      - name: Test Desktop E2E on macOS
-        run: pnpm --filter @enduragent/desktop test:e2e
       - name: Verify native application UI states
         run: pnpm check:ui-states
-      - name: Upload Desktop E2E artifacts
+      - name: Upload Desktop UI state artifacts
         if: failure() || cancelled()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: desktop-e2e-macos-artifacts
-          path: |
-            apps/desktop/playwright-report/
-            apps/desktop/test-results/
+          name: desktop-ui-states-macos-artifacts
+          path: apps/desktop/test-results/ui-states/
           if-no-files-found: warn
       - name: Test prepared Desktop package
         run: pnpm --filter @enduragent/desktop test:packaged-self-test --prepared-package
@@ -211,6 +214,42 @@ jobs:
         working-directory: packages/core
         run: node ../../node_modules/vitest/vitest.mjs run tests/secrets
 
+  desktop-e2e-macos:
+    needs: desktop-scope
+    if: needs.desktop-scope.outputs.native == 'true'
+    runs-on: macos-26
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    env:
+      CI: macos
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: test "$(uname -m)" = "arm64"
+      - run: pnpm install --frozen-lockfile
+      - name: Build Desktop dependencies
+        run: pnpm --filter "@enduragent/desktop^..." build
+      - name: Build Desktop application
+        run: pnpm --filter @enduragent/desktop build
+      - name: Test Desktop E2E on macOS (shard ${{ matrix.shard }}/2)
+        run: pnpm --filter @enduragent/desktop test:e2e --shard=${{ matrix.shard }}/2
+      - name: Upload Desktop E2E artifacts
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: desktop-e2e-macos-artifacts-shard-${{ matrix.shard }}
+          path: |
+            apps/desktop/playwright-report/
+            apps/desktop/test-results/
+          if-no-files-found: warn
+
   windows-desktop-package:
     needs: desktop-scope
     if: needs.desktop-scope.outputs.native == 'true'
@@ -232,3 +271,99 @@ jobs:
         run: pnpm --filter @enduragent/desktop package:win
       - name: Install, test, and uninstall unsigned x64 NSIS package
         run: pnpm --filter @enduragent/desktop test:windows-installed-self-test --github-hosted --signature-policy unsigned-private
+      - name: Build unsigned x64 Microsoft Store package
+        env:
+          ENDURAGENT_STORE_IDENTITY_NAME: 00000Synthetic.EnduragentCi
+          ENDURAGENT_STORE_PUBLISHER: CN=00000000-0000-0000-0000-000000000000
+          ENDURAGENT_STORE_PUBLISHER_DISPLAY_NAME: Enduragent CI
+        run: pnpm --filter @enduragent/desktop package:win-store
+      - name: Check Microsoft Store package manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $packages = @(Get-ChildItem -LiteralPath apps/desktop/dist/windows-store -Filter *.appx)
+          if ($packages.Count -ne 1) { throw 'expected exactly one Store package' }
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($packages[0].FullName)
+          try {
+            if ($zip.Entries.FullName -contains 'AppxSignature.p7x') { throw 'Store package must be unsigned' }
+            $reader = [System.IO.StreamReader]::new($zip.GetEntry('AppxManifest.xml').Open())
+            try { [xml]$manifest = $reader.ReadToEnd() } finally { $reader.Dispose() }
+          } finally { $zip.Dispose() }
+          $version = (Get-Content -Raw apps/desktop/package.json | ConvertFrom-Json).version
+          $identity = $manifest.DocumentElement['Identity']
+          if ($identity.GetAttribute('Name') -cne '00000Synthetic.EnduragentCi') { throw 'Store identity name mismatch' }
+          if ($identity.GetAttribute('Publisher') -cne 'CN=00000000-0000-0000-0000-000000000000') { throw 'Store publisher mismatch' }
+          if ($identity.GetAttribute('Version') -cne "$version.0") { throw 'Store package version mismatch' }
+          if ($identity.GetAttribute('ProcessorArchitecture') -cne 'x64') { throw 'Store package must be x64' }
+          if ($manifest.DocumentElement['Properties']['PublisherDisplayName'].InnerText -cne 'Enduragent CI') { throw 'Store publisher display name mismatch' }
+          $languages = @($manifest.DocumentElement['Resources'].ChildNodes | Where-Object { $_.NodeType -eq 'Element' } | ForEach-Object { $_.GetAttribute('Language') })
+          if (($languages -join ',') -cne 'en-US') { throw 'Store package must declare only en-US' }
+          $family = $manifest.DocumentElement['Dependencies']['TargetDeviceFamily']
+          if ($family.GetAttribute('Name') -cne 'Windows.Desktop' -or $family.GetAttribute('MinVersion') -cne '10.0.19041.0' -or $family.GetAttribute('MaxVersionTested') -cne '10.0.26100.0') { throw 'Store package device family mismatch' }
+          $applications = @($manifest.DocumentElement['Applications'].ChildNodes | Where-Object { $_.NodeType -eq 'Element' })
+          if ($applications.Count -ne 1 -or $applications[0].GetAttribute('Id') -cne 'Enduragent') { throw 'Store application id mismatch' }
+          $capabilities = @($manifest.DocumentElement['Capabilities'].ChildNodes | Where-Object { $_.NodeType -eq 'Element' } | ForEach-Object { $_.GetAttribute('Name') })
+          if (($capabilities -join ',') -cne 'runFullTrust') { throw 'Store package must declare only runFullTrust' }
+          if ($manifest.OuterXml -match 'windows\.startupTask') { throw 'Store package must not declare a startup task' }
+          Write-Output "Store package manifest checked: $($packages[0].Name)"
+      - name: Upload unsigned x64 Microsoft Store package
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-store-package
+          path: apps/desktop/dist/windows-store/*.appx
+          if-no-files-found: error
+          retention-days: 3
+
+  windows-store-package-before-windows-11:
+    needs: windows-desktop-package
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the coach CLI the packaged self-test calls
+        run: pnpm --filter "@enduragent/coach..." build
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: windows-store-package
+          path: ${{ runner.temp }}/windows-store-package
+      - name: Register Microsoft Store package below Windows 11
+        id: register
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & { $ProgressPreference = 'Ignore'; Import-Module Appx -UseWindowsPowerShell 3>$null }
+          $build = [Environment]::OSVersion.Version.Build
+          if ($build -ge 22000) { throw "expected a Windows build below 22000, got $build" }
+          $packages = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'windows-store-package') -Filter *.appx)
+          if ($packages.Count -ne 1) { throw 'expected exactly one Store package' }
+          $layout = Join-Path $env:RUNNER_TEMP 'windows-store-layout'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::ExtractToDirectory($packages[0].FullName, $layout)
+          $unlock = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+          New-Item -Path $unlock -Force | Out-Null
+          Set-ItemProperty -Path $unlock -Name AllowDevelopmentWithoutDevLicense -Value 1 -Type DWord
+          Add-AppxPackage -Register (Join-Path $layout 'AppxManifest.xml')
+          $package = Get-AppxPackage -Name '00000Synthetic.EnduragentCi'
+          if ($null -eq $package -or "$($package.Status)" -ne 'Ok') { throw 'Store package did not register' }
+          $executable = Join-Path $package.InstallLocation 'app\Enduragent.exe'
+          if (-not (Test-Path -LiteralPath $executable)) { throw 'Store package executable is missing' }
+          "executable=$executable" >> $env:GITHUB_OUTPUT
+          Write-Output "Registered $($package.PackageFullName) on Windows build $build"
+      - name: Run packaged self-test from the Store package
+        shell: pwsh
+        env:
+          ENDURAGENT_STORE_EXECUTABLE: ${{ steps.register.outputs.executable }}
+        run: node apps/desktop/scripts/verify-windows-packaged-self-test.mjs --executable $env:ENDURAGENT_STORE_EXECUTABLE
+      - name: Remove Microsoft Store package
+        if: always()
+        shell: pwsh
+        run: |
+          & { $ProgressPreference = 'Ignore'; Import-Module Appx -UseWindowsPowerShell 3>$null }
+          Get-AppxPackage -Name '00000Synthetic.EnduragentCi' | Remove-AppxPackage

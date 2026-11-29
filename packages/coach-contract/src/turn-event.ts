@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CoachDecisionReadModelSchema } from "./coach-decision.js";
-import { PlanHandoffSuggestionSchema, PlanReferenceSelectionSchema } from "./plan-chat-card.js";
+import { PlanReferenceSelectionSchema } from "./plan-chat-card.js";
 
 export const MessageSchema = z
   .object({
@@ -9,7 +9,6 @@ export const MessageSchema = z
   })
   .strict();
 
-/** Engine-internal turn failure classification (frozen field vocabulary). */
 export const TurnErrorClassSchema = z.enum([
   "budget",
   "overflow",
@@ -19,7 +18,6 @@ export const TurnErrorClassSchema = z.enum([
 ]);
 export type TurnErrorClass = z.infer<typeof TurnErrorClassSchema>;
 
-/** Athlete-facing error classification, paired with displayable copy. */
 export const AgentErrorKindSchema = z.enum([
   "rate_limit",
   "provider-auth",
@@ -27,6 +25,10 @@ export const AgentErrorKindSchema = z.enum([
   "intervals",
   "unknown",
   "detached",
+  "openrouter-credits",
+  "subscription-signed-out",
+  "provider-credits",
+  "model-unavailable",
 ]);
 export type AgentErrorKind = z.infer<typeof AgentErrorKindSchema>;
 
@@ -55,10 +57,6 @@ export const ToolEndEventSchema = z
   })
   .strict();
 
-/**
- * Producers may emit zero or more step-text events per turn; consumers must
- * not assume any particular count.
- */
 export const StepTextEventSchema = z
   .object({
     type: z.literal("step-text"),
@@ -102,10 +100,6 @@ export const ErrorEventSchema = z
   })
   .strict();
 
-/**
- * Reserved for a future streaming producer. Nothing emits this variant today;
- * consumers must tolerate never receiving it.
- */
 export const TextDeltaEventSchema = z
   .object({
     type: z.literal("text_delta"),
@@ -147,21 +141,6 @@ export const PlanReferenceSelectedEventSchema = z
   })
   .strict();
 
-export const PlanHandoffRequestedEventSchema = z
-  .object({
-    type: z.literal("plan-handoff"),
-    turnId: z.string().min(1),
-    suggestion: PlanHandoffSuggestionSchema,
-  })
-  .strict();
-
-/**
- * Terminal shapes: a successful turn ends with `final-text` as its last event.
- * A failed turn with no committed writes ends with `error` and delivers no
- * final text. A turn that fails AFTER a committed write emits `error` and THEN
- * `final-text` carrying the delivered fallback copy — the two co-occur, in
- * that order.
- */
 export const TurnEventSchema = z.discriminatedUnion("type", [
   TurnStartEventSchema,
   ToolStartEventSchema,
@@ -173,12 +152,7 @@ export const TurnEventSchema = z.discriminatedUnion("type", [
   TextDeltaEventSchema,
   DecisionRequestedEventSchema,
   PlanReferenceSelectedEventSchema,
-  PlanHandoffRequestedEventSchema,
 ]);
 export type TurnEvent = z.infer<typeof TurnEventSchema>;
 
-/**
- * Events are advisory; a consumer callback throwing must never affect the
- * turn.
- */
 export type TurnEventHandler = (event: TurnEvent) => void;

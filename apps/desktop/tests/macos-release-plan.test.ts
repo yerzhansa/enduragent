@@ -24,6 +24,7 @@ import {
   createMacosReleasePlan,
   macosReleaseEnvelopePath,
   notarizeMacosDmg,
+  parseMacosReleaseUpdaterMetadata,
   promoteMacosReleaseEnvelope,
   requireDeveloperIdIdentity,
   requireMacosBaselineApplication,
@@ -87,6 +88,7 @@ function canonicalDmgSigningIdentityResult() {
       "Authority=Developer ID Application: Enduragent Test (FA494ACVTF)",
       "Authority=Developer ID Certification Authority",
       "Authority=Apple Root CA",
+      "Notarization Ticket=stapled",
       "TeamIdentifier=FA494ACVTF",
     ].join("\n"),
   };
@@ -237,7 +239,12 @@ describe.skipIf(process.platform === "win32")("macOS release plan", () => {
       "version",
     ]);
     expect(plan.builderOptions.config.publish).toEqual([
-      { provider: "generic", url: feedUrl, channel: "latest" },
+      {
+        provider: "generic",
+        url: feedUrl,
+        channel: "latest",
+        useMultipleRangeRequest: false,
+      },
     ]);
     expect(plan.builderOptions.config.mac).toEqual({
       target: [
@@ -480,9 +487,7 @@ describe.skipIf(process.platform === "win32")("macOS release plan", () => {
       ),
     ).rejects.toBe(failure);
     expect(prepareKeychainBinding).toHaveBeenCalledOnce();
-    expect(prepareKeychainBinding).toHaveBeenCalledWith(
-      "/synthetic/repository/apps/desktop",
-    );
+    expect(prepareKeychainBinding).toHaveBeenCalledWith("/synthetic/repository/apps/desktop");
     expect(build).not.toHaveBeenCalled();
   });
 
@@ -626,7 +631,6 @@ describe.skipIf(process.platform === "win32")("macOS release plan", () => {
     expect(executeFile.mock.calls).toEqual([
       ["/usr/bin/codesign", ["--verify", "--verbose=2", dmg]],
       ["/usr/bin/codesign", ["--display", "--verbose=4", dmg]],
-      ["/usr/bin/xcrun", ["stapler", "validate", "-v", dmg]],
       [
         "/usr/sbin/spctl",
         [
@@ -664,9 +668,7 @@ describe.skipIf(process.platform === "win32")("macOS release plan", () => {
       prepareKeychainBinding.mock.invocationCallOrder[0]!,
     );
     expect(prepareKeychainBinding).toHaveBeenCalledOnce();
-    expect(prepareKeychainBinding).toHaveBeenCalledWith(
-      "/synthetic/repository/apps/desktop",
-    );
+    expect(prepareKeychainBinding).toHaveBeenCalledWith("/synthetic/repository/apps/desktop");
     expect(prepareKeychainBinding.mock.invocationCallOrder[0]).toBeLessThan(
       build.mock.invocationCallOrder[0]!,
     );
@@ -857,7 +859,7 @@ describe.skipIf(process.platform === "win32")("macOS release plan", () => {
     expect(verifyPackageLayout).toHaveBeenCalledOnce();
     expect(notarize).toHaveBeenCalledOnce();
     expect(verifyIdentityContinuity).toHaveBeenCalledOnce();
-    expect(executeFile).toHaveBeenCalledTimes(4);
+    expect(executeFile).toHaveBeenCalledTimes(3);
     expect(sealReleaseMetadata).toHaveBeenCalledOnce();
     expect(promoteReleaseEnvelope).not.toHaveBeenCalled();
   });
@@ -1622,5 +1624,52 @@ describe.skipIf(process.platform === "win32")("macOS release plan", () => {
     };
     expect(plan.version).toBe(manifest.version);
     expect(plan.version).not.toBe("0.0.1");
+  });
+
+  it("requires useMultipleRangeRequest: false in macOS release updater metadata", () => {
+    const canonical = [
+      "provider: generic",
+      `url: ${feedUrl}`,
+      "channel: latest",
+      "useMultipleRangeRequest: false",
+      `updaterCacheDirName: '${DESKTOP_UPDATER_CACHE_DIRECTORY}'`,
+      "",
+    ].join("\n");
+    expect(parseMacosReleaseUpdaterMetadata(canonical)).toEqual({
+      provider: "generic",
+      url: feedUrl,
+      channel: "latest",
+      useMultipleRangeRequest: false,
+      updaterCacheDirName: DESKTOP_UPDATER_CACHE_DIRECTORY,
+    });
+    for (const invalid of [
+      [
+        "provider: generic",
+        `url: ${feedUrl}`,
+        "channel: latest",
+        `updaterCacheDirName: '${DESKTOP_UPDATER_CACHE_DIRECTORY}'`,
+        "",
+      ].join("\n"),
+      [
+        "provider: generic",
+        `url: ${feedUrl}`,
+        "channel: latest",
+        "useMultipleRangeRequest: true",
+        `updaterCacheDirName: '${DESKTOP_UPDATER_CACHE_DIRECTORY}'`,
+        "",
+      ].join("\n"),
+      [
+        "provider: generic",
+        `url: ${feedUrl}`,
+        "channel: latest",
+        "useMultipleRangeRequest: 'false'",
+        `updaterCacheDirName: '${DESKTOP_UPDATER_CACHE_DIRECTORY}'`,
+        "",
+      ].join("\n"),
+    ]) {
+      expect(() => parseMacosReleaseUpdaterMetadata(invalid)).toThrow(
+        "release updater metadata is invalid",
+      );
+    }
   });
 });

@@ -1,12 +1,13 @@
+import type { Message } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { Button } from "@enduragent/ui";
 import {
+  onboardingCredentialMutationActive,
   setupStatusKnown,
   type OnboardingActions,
   type OnboardingSurfaceState,
 } from "../../onboarding/controller";
-import { credentialPresentation } from "../../onboarding/credential-presentation";
 import { errorSection } from "../../onboarding/lanes";
 import {
   credentialChangesBlocked,
@@ -23,21 +24,84 @@ import {
   RETRY_SAVED_KEYS_LABEL,
   SETUP_ROW_CHECKING_SUBTITLE,
   TRAINING_CANCEL_LABEL,
+  TRAINING_CANCEL_SIGN_IN_LABEL,
   TRAINING_CONNECT_TITLE,
+  TRAINING_REOPEN_SIGN_IN_LABEL,
   TRAINING_ROW_SUBTITLES,
   TRAINING_ROW_TITLE,
   TRAINING_ROW_TOOLTIP,
+  TRAINING_SIGN_IN_AGAIN_LABEL,
+  TRAINING_SIGN_IN_LABEL,
+  TRAINING_SIGN_IN_PHASE_COPY,
   TRAINING_TRIGGER_LABELS,
-  TRAINING_USE_COPIED_KEY_LABEL,
+  trainingConnectedAsSubtitle,
 } from "./copy";
 import { InfoTip } from "./InfoTip";
+import { useIntervalsRecovery } from "./intervals-recovery";
 import {
   CredentialDeleteButton,
   CredentialDeleteConfirmation,
 } from "../settings/CredentialsSection";
 import { SETUP_LINK_BUTTON } from "./SetupCard";
-import { SetupError, SetupRow, SetupSubPanel } from "./SetupRow";
+import { SetupError, SetupRow, SetupSubPanel, type SetupRowStatus } from "./SetupRow";
 import type { SetupPlacement } from "./OnboardingWizard";
+
+type TrainingRowState =
+  | "checking"
+  | "missing"
+  | "saved-rides"
+  | "connected"
+  | "not-working"
+  | "rejected";
+
+type TrainingRowAction = "connect" | "disconnect" | "sign-in-again";
+
+const TRAINING_ROW_STATES: Readonly<
+  Record<
+    TrainingRowState,
+    {
+      readonly disc: SetupRowStatus;
+      readonly subtitle: Message;
+      readonly actions: readonly TrainingRowAction[];
+    }
+  >
+> = {
+  checking: { disc: "none", subtitle: SETUP_ROW_CHECKING_SUBTITLE, actions: [] },
+  missing: { disc: "pending", subtitle: TRAINING_ROW_SUBTITLES.missing, actions: ["connect"] },
+  "saved-rides": {
+    disc: "ready",
+    subtitle: TRAINING_ROW_SUBTITLES.savedRides,
+    actions: ["connect"],
+  },
+  connected: {
+    disc: "ready",
+    subtitle: TRAINING_ROW_SUBTITLES.connected,
+    actions: ["disconnect"],
+  },
+  "not-working": {
+    disc: "attention",
+    subtitle: TRAINING_ROW_SUBTITLES.notWorking,
+    actions: ["disconnect"],
+  },
+  rejected: {
+    disc: "attention",
+    subtitle: TRAINING_ROW_SUBTITLES.rejected,
+    actions: ["disconnect", "sign-in-again"],
+  },
+};
+
+function trainingRowState(input: {
+  readonly statusKnown: boolean;
+  readonly connected: boolean;
+  readonly signInWorking: boolean;
+  readonly rejected: boolean;
+  readonly trainingDataReady: boolean;
+}): TrainingRowState {
+  if (!input.statusKnown) return "checking";
+  if (input.rejected) return "rejected";
+  if (input.connected) return input.signInWorking ? "connected" : "not-working";
+  return input.trainingDataReady ? "saved-rides" : "missing";
+}
 
 export function TrainingRow(props: {
   readonly surface: OnboardingSurfaceState;
@@ -57,33 +121,35 @@ export function TrainingRow(props: {
   );
   const repairRequired = repairRequiredCredential(credentialSettings) !== null;
   const controlsDisabled =
-    busy ||
-    surface.loading ||
-    surface.loadUnavailable ||
+    onboardingCredentialMutationActive(surface) ||
     credentialChangesBlocked(credentialSettings, settingsMutating);
-  const importing = surface.rideImport.status === "running";
-  const connected = wizard.credentialStatus["intervals-icu"] === "configured";
-  const retryable = surface.statuses.some(
-    (entry) => entry.slot === "intervals-icu" && credentialPresentation(entry).retryable,
-  );
+  const recovery = useIntervalsRecovery(surface);
+  const { connected, rejected, retrySavedKeysShown: retryable } = recovery;
+  const signInWorking = wizard.credentialRuntimeStatus["intervals-icu"] === "active";
+  const signInPhase = surface.intervalsSignIn.phase;
+  const phaseCopy = signInPhase === "idle" ? null : TRAINING_SIGN_IN_PHASE_COPY[signInPhase];
+  const athleteName = surface.intervalsSignIn.athleteName;
   const ownsError = errorSection(wizard.fixedError, surface.lastCommit) === "training";
-  const [open, setOpen] = useState(false);
+  const [openRequested, setOpen] = useState(false);
+  const open = openRequested || signInPhase !== "idle";
   const [connectPhase, setConnectPhase] = useState<"idle" | "connecting">("idle");
   const triggerRef = useRef<HTMLButtonElement>(null);
   const deleteRef = useRef<HTMLButtonElement>(null);
+  const retryRef = useRef<HTMLButtonElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const focusHeadingAfterOpen = useRef<"delete" | "trigger" | null>(null);
   const panelId = "onboarding-training-panel";
+  const signInPanelOpen = (!connected || rejected) && open && !repairRequired;
   const credentialFocus = "focus" in credentialSettings ? credentialSettings.focus : null;
 
   useEffect(() => {
     if (connectPhase === "idle" || busy || surface.lastCommit !== "training") return;
     if (connected) {
       setOpen(false);
-      deleteRef.current?.focus();
+      (rejected ? triggerRef : !signInWorking && retryable ? retryRef : deleteRef).current?.focus();
     }
     setConnectPhase("idle");
-  }, [busy, connected, connectPhase, surface.lastCommit]);
+  }, [busy, connected, connectPhase, rejected, retryable, signInWorking, surface.lastCommit]);
 
   useEffect(() => {
     if (!repairRequired) return;
@@ -108,24 +174,80 @@ export function TrainingRow(props: {
     focusHeadingAfterOpen.current = null;
   }, [credentialPort, open]);
 
-  const statusKnown = setupStatusKnown(surface);
-  const subtitle = !statusKnown
-    ? say(SETUP_ROW_CHECKING_SUBTITLE)
-    : connected
-      ? say(TRAINING_ROW_SUBTITLES.connected)
-      : say(TRAINING_ROW_SUBTITLES.missing);
+  const rowState = trainingRowState({
+    statusKnown: setupStatusKnown(surface),
+    connected,
+    signInWorking,
+    rejected,
+    trainingDataReady: surface.readiness.trainingData,
+  });
+  const row = TRAINING_ROW_STATES[rowState];
+  const subtitle = say(
+    rowState === "connected" && athleteName !== null
+      ? trainingConnectedAsSubtitle(athleteName)
+      : row.subtitle,
+  );
 
   const connect = (): void => {
-    if (actions === null || controlsDisabled || importing) return;
+    if (actions === null || controlsDisabled) return;
     setConnectPhase("connecting");
     actions.connectTrainingData();
   };
+
+  const actionButton = (action: TrainingRowAction): ReactElement => {
+    switch (action) {
+      case "disconnect":
+        return <CredentialDeleteButton credential="intervals-icu" buttonRef={deleteRef} />;
+      case "sign-in-again":
+        return (
+          <Button
+            ref={triggerRef}
+            type="button"
+            data-setup-trigger="training"
+            variant="default"
+            size="sm"
+            disabled={controlsDisabled}
+            {...(open ? { "aria-controls": panelId } : {})}
+            onClick={connect}
+          >
+            {say(TRAINING_SIGN_IN_AGAIN_LABEL)}
+          </Button>
+        );
+      case "connect":
+        return (
+          <Button
+            ref={triggerRef}
+            type="button"
+            data-setup-trigger="training"
+            variant="outline"
+            size="sm"
+            disabled={controlsDisabled}
+            aria-expanded={open}
+            aria-label={say(TRAINING_TRIGGER_LABELS.disconnected)}
+            {...(open ? { "aria-controls": panelId } : {})}
+            onClick={() => {
+              if (open) {
+                setOpen(false);
+                return;
+              }
+              focusHeadingAfterOpen.current = "trigger";
+              setOpen(true);
+            }}
+          >
+            {say("setup.training.connect")}
+          </Button>
+        );
+    }
+  };
+  const rowActions = row.actions.map((action) => (
+    <Fragment key={action}>{actionButton(action)}</Fragment>
+  ));
 
   return (
     <>
       <SetupRow
         id="training"
-        status={!statusKnown ? "none" : connected ? "ready" : "pending"}
+        status={row.disc}
         title={TRAINING_ROW_TITLE}
         subtitle={subtitle}
         info={
@@ -136,35 +258,15 @@ export function TrainingRow(props: {
           />
         }
         trailing={
-          !statusKnown ? null : connected ? (
-            <CredentialDeleteButton credential="intervals-icu" buttonRef={deleteRef} />
+          rowActions.length > 1 ? (
+            <div className="flex flex-wrap items-center justify-end gap-2">{rowActions}</div>
           ) : (
-            <Button
-              ref={triggerRef}
-              type="button"
-              data-setup-trigger="training"
-              variant="outline"
-              size="sm"
-              disabled={controlsDisabled}
-              aria-expanded={open}
-              aria-label={say(TRAINING_TRIGGER_LABELS.disconnected)}
-              {...(open ? { "aria-controls": panelId } : {})}
-              onClick={() => {
-                if (open) {
-                  setOpen(false);
-                  return;
-                }
-                focusHeadingAfterOpen.current = "trigger";
-                setOpen(true);
-              }}
-            >
-              {say("setup.training.connect")}
-            </Button>
+            rowActions
           )
         }
       />
       <CredentialDeleteConfirmation credential="intervals-icu" />
-      {!connected && open && !repairRequired ? (
+      {signInPanelOpen ? (
         <SetupSubPanel name="training" id={panelId}>
           <div className="flex min-w-0 flex-wrap items-center gap-x-7 gap-y-3">
             <div className="min-w-52 flex-1">
@@ -175,59 +277,87 @@ export function TrainingRow(props: {
               >
                 {say(TRAINING_CONNECT_TITLE)}
               </h3>
-              <p className="mt-1 mb-0 text-xs text-ink-2">{say(INTERVALS_PANEL_HINT)}</p>
+              <p className="mt-1 mb-0 text-xs text-ink-2">
+                {say(phaseCopy === null ? INTERVALS_PANEL_HINT : phaseCopy.hint)}
+              </p>
             </div>
             <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={controlsDisabled}
-                aria-label={say(TRAINING_CANCEL_LABEL)}
-                onClick={() => {
-                  setOpen(false);
-                  triggerRef.current?.focus();
-                }}
-              >
-                {say("common.cancel")}
-              </Button>
+              {signInPhase === "idle" ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={controlsDisabled}
+                  aria-label={say(TRAINING_CANCEL_LABEL)}
+                  onClick={() => {
+                    setOpen(false);
+                    triggerRef.current?.focus();
+                  }}
+                >
+                  {say("common.cancel")}
+                </Button>
+              ) : null}
+              {signInPhase === "waiting-for-browser" ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={actions === null}
+                  onClick={() => actions?.cancelIntervalsSignIn()}
+                >
+                  {say(TRAINING_CANCEL_SIGN_IN_LABEL)}
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 variant="default"
                 size="sm"
-                disabled={controlsDisabled || importing}
+                disabled={controlsDisabled}
                 onClick={connect}
               >
-                {connectPhase === "idle"
-                  ? say(TRAINING_USE_COPIED_KEY_LABEL)
-                  : say("setup.training.connecting")}
+                {say(phaseCopy === null ? TRAINING_SIGN_IN_LABEL : phaseCopy.status)}
               </Button>
             </div>
           </div>
-          <Button
-            type="button"
-            variant="link"
-            size="sm"
-            className={SETUP_LINK_BUTTON}
-            disabled={controlsDisabled || importing}
-            onClick={() => {
-              actions?.chooseImportFiles();
-            }}
-          >
-            {say(IMPORT_FILES_LABEL)}
-          </Button>
-          <SetupError surface={surface} section="training" />
-        </SetupSubPanel>
-      ) : null}
-      {connected && (retryable || ownsError) ? (
-        <SetupSubPanel name="training-recovery">
-          {retryable ? (
+          {signInPhase === "idle" ? (
             <Button
               type="button"
               variant="link"
               size="sm"
               className={SETUP_LINK_BUTTON}
-              disabled={controlsDisabled || importing}
+              disabled={controlsDisabled}
+              onClick={() => {
+                actions?.chooseImportFiles();
+              }}
+            >
+              {say(IMPORT_FILES_LABEL)}
+            </Button>
+          ) : null}
+          {signInPhase === "waiting-for-browser" ? (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className={SETUP_LINK_BUTTON}
+              disabled={actions === null}
+              onClick={() => actions?.reopenIntervalsSignIn()}
+            >
+              {say(TRAINING_REOPEN_SIGN_IN_LABEL)}
+            </Button>
+          ) : null}
+          <SetupError surface={surface} section="training" />
+        </SetupSubPanel>
+      ) : null}
+      {connected && !signInPanelOpen && (retryable || ownsError) ? (
+        <SetupSubPanel name="training-recovery">
+          {retryable ? (
+            <Button
+              ref={retryRef}
+              type="button"
+              variant="link"
+              size="sm"
+              className={SETUP_LINK_BUTTON}
+              disabled={controlsDisabled}
               onClick={() => {
                 if (actions === null) return;
                 setConnectPhase("connecting");

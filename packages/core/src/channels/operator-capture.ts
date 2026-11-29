@@ -3,6 +3,7 @@ import type { Phrasebook } from "@enduragent/i18n/messages";
 import { createNpmCoachLanguage } from "../language-preference.js";
 import { randomBytes } from "node:crypto";
 import { Bot } from "grammy";
+import { telegramApiClientOptions } from "./telegram-transport.js";
 import type { BinaryConfig } from "../binary.js";
 import {
   defaultPairingState,
@@ -54,10 +55,8 @@ export async function captureAndPersistOperator(opts: CaptureOpts): Promise<Capt
   const book = opts.phrasebook ?? (await createNpmCoachLanguage(opts.dataDir).phrasebookFor({}));
   const log = opts.log ?? ((s: string) => console.log(s));
   const timeoutMs = opts.timeoutMs ?? 60_000;
-  const bot = new Bot(opts.botToken);
+  const bot = new Bot(opts.botToken, { client: telegramApiClientOptions(process.env) });
 
-  // Validate the token via getMe BEFORE opening any capture window — typo'd
-  // tokens fail fast with a clear error instead of silently 401-looping.
   let me: { is_bot: boolean; username?: string };
   try {
     me = await bot.api.getMe();
@@ -91,7 +90,6 @@ export async function captureAndPersistOperator(opts: CaptureOpts): Promise<Capt
       username: ctx.from.username,
       first_name: ctx.from.first_name,
     };
-    // Stop polling so bot.start() resolves and the race completes.
     void bot.stop();
   });
 
@@ -138,8 +136,6 @@ export async function captureAndPersistOperator(opts: CaptureOpts): Promise<Capt
     });
     return { status: "captured", capturedId, botUsername };
   } catch (err) {
-    // Map every save error to a non-fatal CaptureResult; helper never throws,
-    // so callers can surface a warning and continue starting the bot.
     if (err instanceof LockfileContentionError) {
       return {
         status: "lockfile-contention",

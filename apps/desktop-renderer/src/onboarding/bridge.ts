@@ -3,15 +3,14 @@ import { CoachClientDisconnectedError, connectCoachClient } from "@enduragent/co
 import {
   ImportFilesRpcParamsSchema,
   PlatformAbsolutePathSchema,
-  SaveIntakeRpcParamsSchema,
   type GetSetupStatusRpcResult,
   type CoachOperationProgressNotificationEnvelope,
   type ImportFilesRpcResult,
   type LlmProvider,
-  type SaveIntakeRpcParams,
 } from "@enduragent/coach-contract";
 import { validateRendererDaemonConnection } from "../daemon-connection";
 import { SUPPORTED_IMPORT_EXTENSIONS, type DesktopCredentialSlot } from "./constants";
+import { openRouterSignInBridge } from "./openrouter-sign-in";
 import type {
   ChatGptCancelLoginResult,
   ChatGptLoginProgress,
@@ -64,9 +63,15 @@ export type CredentialResetResult =
 
 export type CredentialDeleteResult =
   | {
-      readonly credential: DesktopCredentialId;
+      readonly credential: Exclude<DesktopCredentialId, "intervals-icu">;
       readonly status: "deleted";
       readonly cleanupPending: boolean;
+    }
+  | {
+      readonly credential: "intervals-icu";
+      readonly status: "deleted";
+      readonly cleanupPending: boolean;
+      readonly revoke: "revoked" | "already-invalid" | "not-signed-in" | "failed";
     }
   | {
       readonly credential: DesktopCredentialId;
@@ -92,9 +97,11 @@ export interface IntervalsCredentialStatus {
 }
 
 export type IntervalsCredentialMutationRefusalReason =
-  | "clipboard-unavailable"
-  | "clipboard-clear-failed"
-  | "invalid-key-format"
+  | "sign-in-denied"
+  | "sign-in-failed"
+  | "sign-in-timed-out"
+  | "sign-in-cancelled"
+  | "sign-in-unreachable"
   | "credential-rejected"
   | "malformed-athlete-response"
   | "validation-timeout"
@@ -108,10 +115,13 @@ export type IntervalsCredentialMutationRefusalReason =
   | "storage-failed"
   | "runtime-unavailable";
 
+export type IntervalsSignInPhase = "waiting-for-browser" | "completing-sign-in";
+
 export type IntervalsCredentialMutationResult =
   | {
       readonly outcome: "applied";
       readonly current: IntervalsCredentialStatus;
+      readonly athleteName?: string;
     }
   | {
       readonly outcome: "refused";
@@ -119,8 +129,12 @@ export type IntervalsCredentialMutationResult =
       readonly current: IntervalsCredentialStatus;
     }
   | {
+      readonly outcome: "saved-not-active";
+      readonly current: IntervalsCredentialStatus;
+    }
+  | {
       readonly outcome: "uncertain";
-      readonly reason: "storage-uncertain" | "runtime-uncertain";
+      readonly reason: "storage-uncertain";
       readonly current: IntervalsCredentialStatus;
     };
 
@@ -137,14 +151,17 @@ export interface OnboardingLlmProviderConfiguration {
   readonly defaultBaseUrl?: string;
 }
 
+export type SavedModel = { readonly provider: LlmProvider; readonly model: string } & (
+  | { readonly kind: "listed" }
+  | { readonly kind: "retired"; readonly replacedBy: string | null }
+  | { readonly kind: "custom" }
+);
+
 export interface OnboardingLlmConfiguration {
   readonly schemaVersion: 1;
   readonly catalogRevision: number;
   readonly providers: readonly OnboardingLlmProviderConfiguration[];
-  readonly active: {
-    readonly provider: LlmProvider;
-    readonly model: string;
-  } | null;
+  readonly active: SavedModel | null;
 }
 
 export type OnboardingLlmEndpointSelection =
@@ -182,12 +199,65 @@ export interface ChatGptLoginInput {
   readonly selection: OnboardingLlmSelection;
 }
 
-export interface OnboardingBridge {
+export type OpenRouterCreditStatus = "paid" | "never-paid" | "unknown";
+
+export type OpenRouterSignInPhase = "waiting-for-browser" | "completing-sign-in";
+
+export type OpenRouterSignInRefusal =
+  | "already-in-progress"
+  | "cancelled"
+  | "not-finished"
+  | "unreachable"
+  | "not-saved"
+  | "saved-not-active"
+  | "clipboard-no-code"
+  | "clipboard-unavailable"
+  | "code-expired"
+  | "invalid-input";
+
+export type OpenRouterSignInResult =
+  | {
+      readonly status: "connected";
+      readonly operationId: string;
+      readonly credit: OpenRouterCreditStatus;
+    }
+  | { readonly status: "awaiting-code"; readonly operationId: string }
+  | {
+      readonly status: "refused";
+      readonly operationId: string;
+      readonly reason: OpenRouterSignInRefusal;
+    };
+
+export interface OpenRouterSignInProgress {
+  readonly operationId: string;
+  readonly phase: OpenRouterSignInPhase;
+}
+
+export interface OpenRouterSignInInput {
+  readonly operationId: string;
+  readonly selection: OnboardingLlmSelection;
+}
+
+export interface OpenRouterSignInBridge {
+  openRouterSignIn(input: OpenRouterSignInInput): Promise<OpenRouterSignInResult>;
+  startOpenRouterCodeSignIn(input: OpenRouterSignInInput): Promise<OpenRouterSignInResult>;
+  useCopiedOpenRouterCode(operationId: string): Promise<OpenRouterSignInResult>;
+  cancelOpenRouterSignIn(operationId: string): Promise<boolean>;
+  reopenOpenRouterSignIn(operationId: string): Promise<boolean>;
+  openRouterCreditStatus(): Promise<OpenRouterCreditStatus>;
+  openOpenRouterPage(page: "credits" | "keys"): Promise<boolean>;
+  onOpenRouterSignInProgress(listener: (progress: OpenRouterSignInProgress) => void): () => void;
+}
+
+export interface OnboardingBridge extends OpenRouterSignInBridge {
   getSetupStatus?(): Promise<GetSetupStatusRpcResult>;
   credentialStatuses(): Promise<readonly CredentialSlotStatus[]>;
   retryFailedCredentials(): Promise<readonly CredentialSlotStatus[]>;
   writeCredential(input: OnboardingCredentialWriteInput): Promise<CredentialWriteResult>;
-  pasteIntervalsApiKeyFromClipboard(): Promise<IntervalsCredentialMutationResult>;
+  signInWithIntervals(): Promise<IntervalsCredentialMutationResult>;
+  cancelIntervalsSignIn(): Promise<boolean>;
+  reopenIntervalsSignIn(): Promise<boolean>;
+  onIntervalsSignInProgress(listener: (phase: IntervalsSignInPhase) => void): () => void;
   llmConfiguration(): Promise<OnboardingLlmConfiguration>;
   applyLlmSelection(input: OnboardingLlmSelection): Promise<OnboardingLlmSelectionResult>;
   chatGptStatus(): Promise<ChatGptStatus>;
@@ -202,10 +272,9 @@ export interface OnboardingBridge {
     paths: readonly string[],
     onProgress: (event: CoachOperationProgressNotificationEnvelope) => void,
   ): Promise<ImportFilesRpcResult>;
-  saveIntake(input: SaveIntakeRpcParams): Promise<void>;
 }
 
-export interface DesktopOnboardingAuth {
+export interface DesktopOnboardingAuth extends OpenRouterSignInBridge {
   getDaemonConnection(): Promise<{
     readonly url: `ws://127.0.0.1:${number}/rpc`;
     readonly rendererCapability: string;
@@ -214,7 +283,10 @@ export interface DesktopOnboardingAuth {
   credentialStatuses(): Promise<readonly CredentialSlotStatus[]>;
   retryFailedCredentials(): Promise<readonly CredentialSlotStatus[]>;
   writeCredential(input: OnboardingCredentialWriteInput): Promise<CredentialWriteResult>;
-  pasteIntervalsApiKeyFromClipboard(): Promise<IntervalsCredentialMutationResult>;
+  signInWithIntervals(): Promise<IntervalsCredentialMutationResult>;
+  cancelIntervalsSignIn(): Promise<boolean>;
+  reopenIntervalsSignIn(): Promise<boolean>;
+  onIntervalsSignInProgress(listener: (phase: IntervalsSignInPhase) => void): () => void;
   llmConfiguration(): Promise<OnboardingLlmConfiguration>;
   applyLlmSelection(input: OnboardingLlmSelection): Promise<OnboardingLlmSelectionResult>;
   chatgptStatus(): Promise<ChatGptStatus>;
@@ -249,9 +321,7 @@ export function validateImportPaths(paths: readonly string[]): readonly string[]
 }
 
 export function createOnboardingBridge(
-  auth: DesktopOnboardingAuth = (
-    window as unknown as Window & { readonly enduragentAuth: DesktopOnboardingAuth }
-  ).enduragentAuth,
+  auth: DesktopOnboardingAuth = window.enduragentAuth,
   connect: typeof connectCoachClient = connectCoachClient,
 ): OnboardingBridge {
   let clientPromise: Promise<CoachClient> | undefined;
@@ -275,7 +345,11 @@ export function createOnboardingBridge(
     retryFailedCredentials: () =>
       auth.retryFailedCredentials() as Promise<readonly CredentialSlotStatus[]>,
     writeCredential: (input) => auth.writeCredential(input) as Promise<CredentialWriteResult>,
-    pasteIntervalsApiKeyFromClipboard: () => auth.pasteIntervalsApiKeyFromClipboard(),
+    signInWithIntervals: () => auth.signInWithIntervals(),
+    cancelIntervalsSignIn: () => auth.cancelIntervalsSignIn(),
+    reopenIntervalsSignIn: () => auth.reopenIntervalsSignIn(),
+    onIntervalsSignInProgress: (listener) => auth.onIntervalsSignInProgress(listener),
+    ...openRouterSignInBridge(auth),
     llmConfiguration: () => auth.llmConfiguration(),
     applyLlmSelection: (input) => auth.applyLlmSelection(input),
     chatGptStatus: () => auth.chatgptStatus(),
@@ -295,16 +369,6 @@ export function createOnboardingBridge(
           { paths: [...parsedPaths] },
           { onNotificationEnvelope: onProgress },
         );
-      } catch (error) {
-        if (error instanceof CoachClientDisconnectedError) clientPromise = undefined;
-        throw error;
-      }
-    },
-    async saveIntake(input) {
-      const connected = await client();
-      try {
-        const result = await connected.call("saveIntake", SaveIntakeRpcParamsSchema.parse(input));
-        if (!result.saved) throw new TypeError();
       } catch (error) {
         if (error instanceof CoachClientDisconnectedError) clientPromise = undefined;
         throw error;

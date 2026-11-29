@@ -3,6 +3,7 @@ import { act, screen, waitFor, within, type RenderResult } from "@testing-librar
 import type userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import type {
+  IntervalsSignInPhase,
   OnboardingBridge,
   OnboardingLlmConfiguration,
   OnboardingLlmSelection,
@@ -28,6 +29,7 @@ import { CLOSED_ONBOARDING } from "../src/state/onboarding-slice";
 import { EMPTY_SETTINGS_SURFACE, type TelegramSettingsPort } from "../src/state/settings-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { OnboardingWizard, SetupPanel } from "../src/ui/onboarding/OnboardingWizard";
+import { openRouterTestBridge, type OpenRouterTestBridge } from "./openrouter-test-bridge";
 
 export type UserEvent = ReturnType<typeof userEvent.setup>;
 
@@ -97,6 +99,7 @@ export function mountWizard(input: {
   readonly afterPaint?: (callback: () => void) => () => void;
   readonly placement?: "gate" | "settings";
   readonly codexAgentSupported?: boolean;
+  readonly onActiveSelectionChanged?: () => void;
 }): MountedWizard {
   const focusOpener = vi.fn<() => void>();
   const adapter = createOnboardingViewAdapter({
@@ -122,6 +125,9 @@ export function mountWizard(input: {
     ...(input.codexAgentSupported === undefined
       ? {}
       : { codexAgentSupported: input.codexAgentSupported }),
+    ...(input.onActiveSelectionChanged === undefined
+      ? {}
+      : { onActiveSelectionChanged: input.onActiveSelectionChanged }),
   });
   useEnduragentStore.getState().bindOnboardingActions(controller);
   const rendered = render(
@@ -153,10 +159,6 @@ export function control<T extends HTMLElement>(id: string): T {
 }
 
 const SETUP_OPTION_LABELS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  "onboarding-injury-status": {
-    none: "No current injury",
-    returning: "Returning after an injury",
-  },
   "onboarding-llm-provider": {
     anthropic: "Anthropic",
     openrouter: "OpenRouter",
@@ -344,34 +346,44 @@ export const TEST_LLM_CONFIGURATION: OnboardingLlmConfiguration = {
       defaultBaseUrl: "https://api.z.ai/api/openai/v1",
     },
   ],
-  active: { provider: "openai-codex", model: "gpt-5.5" },
+  active: { provider: "openai-codex", model: "gpt-5.5", kind: "listed" },
 };
 
-export type TestBridge = OnboardingBridge & {
-  readonly credentialStatuses: ReturnType<typeof vi.fn<OnboardingBridge["credentialStatuses"]>>;
-  readonly retryFailedCredentials: ReturnType<
-    typeof vi.fn<OnboardingBridge["retryFailedCredentials"]>
-  >;
-  readonly llmConfiguration: ReturnType<typeof vi.fn<OnboardingBridge["llmConfiguration"]>>;
-  readonly applyLlmSelection: ReturnType<typeof vi.fn<OnboardingBridge["applyLlmSelection"]>>;
-  readonly chatGptStatus: ReturnType<typeof vi.fn<OnboardingBridge["chatGptStatus"]>>;
-  readonly chatGptLogin: ReturnType<typeof vi.fn<OnboardingBridge["chatGptLogin"]>>;
-  readonly cancelChatGptLogin: ReturnType<typeof vi.fn<OnboardingBridge["cancelChatGptLogin"]>>;
-  readonly onChatGptLoginProgress: ReturnType<
-    typeof vi.fn<OnboardingBridge["onChatGptLoginProgress"]>
-  >;
-  readonly claudeCliStatus: ReturnType<typeof vi.fn<OnboardingBridge["claudeCliStatus"]>>;
-  readonly claudeCliRecheck: ReturnType<typeof vi.fn<OnboardingBridge["claudeCliRecheck"]>>;
-  readonly writeCredential: ReturnType<typeof vi.fn<OnboardingBridge["writeCredential"]>>;
-  readonly pasteIntervalsApiKeyFromClipboard: ReturnType<
-    typeof vi.fn<OnboardingBridge["pasteIntervalsApiKeyFromClipboard"]>
-  >;
-  readonly importFiles: ReturnType<typeof vi.fn<OnboardingBridge["importFiles"]>>;
-  readonly chooseImportFiles: ReturnType<typeof vi.fn<OnboardingBridge["chooseImportFiles"]>>;
-  readonly onDroppedImportFiles: ReturnType<typeof vi.fn<OnboardingBridge["onDroppedImportFiles"]>>;
-  readonly saveIntake: ReturnType<typeof vi.fn<OnboardingBridge["saveIntake"]>>;
-  emitChatGptProgress(progress: ChatGptLoginProgress): void;
-};
+export type TestBridge = OnboardingBridge &
+  OpenRouterTestBridge & {
+    readonly credentialStatuses: ReturnType<typeof vi.fn<OnboardingBridge["credentialStatuses"]>>;
+    readonly retryFailedCredentials: ReturnType<
+      typeof vi.fn<OnboardingBridge["retryFailedCredentials"]>
+    >;
+    readonly llmConfiguration: ReturnType<typeof vi.fn<OnboardingBridge["llmConfiguration"]>>;
+    readonly applyLlmSelection: ReturnType<typeof vi.fn<OnboardingBridge["applyLlmSelection"]>>;
+    readonly chatGptStatus: ReturnType<typeof vi.fn<OnboardingBridge["chatGptStatus"]>>;
+    readonly chatGptLogin: ReturnType<typeof vi.fn<OnboardingBridge["chatGptLogin"]>>;
+    readonly cancelChatGptLogin: ReturnType<typeof vi.fn<OnboardingBridge["cancelChatGptLogin"]>>;
+    readonly onChatGptLoginProgress: ReturnType<
+      typeof vi.fn<OnboardingBridge["onChatGptLoginProgress"]>
+    >;
+    readonly claudeCliStatus: ReturnType<typeof vi.fn<OnboardingBridge["claudeCliStatus"]>>;
+    readonly claudeCliRecheck: ReturnType<typeof vi.fn<OnboardingBridge["claudeCliRecheck"]>>;
+    readonly writeCredential: ReturnType<typeof vi.fn<OnboardingBridge["writeCredential"]>>;
+    readonly signInWithIntervals: ReturnType<typeof vi.fn<OnboardingBridge["signInWithIntervals"]>>;
+    readonly cancelIntervalsSignIn: ReturnType<
+      typeof vi.fn<OnboardingBridge["cancelIntervalsSignIn"]>
+    >;
+    readonly reopenIntervalsSignIn: ReturnType<
+      typeof vi.fn<OnboardingBridge["reopenIntervalsSignIn"]>
+    >;
+    readonly onIntervalsSignInProgress: ReturnType<
+      typeof vi.fn<OnboardingBridge["onIntervalsSignInProgress"]>
+    >;
+    readonly importFiles: ReturnType<typeof vi.fn<OnboardingBridge["importFiles"]>>;
+    readonly chooseImportFiles: ReturnType<typeof vi.fn<OnboardingBridge["chooseImportFiles"]>>;
+    readonly onDroppedImportFiles: ReturnType<
+      typeof vi.fn<OnboardingBridge["onDroppedImportFiles"]>
+    >;
+    emitChatGptProgress(progress: ChatGptLoginProgress): void;
+    emitIntervalsSignInProgress(phase: IntervalsSignInPhase): void;
+  };
 
 type LegacyChatGptLoginResult =
   | ChatGptLoginResult<OnboardingLlmSelection>
@@ -383,7 +395,9 @@ type LegacyChatGptLoginResult =
 
 export function testBridge(login: () => Promise<LegacyChatGptLoginResult>): TestBridge {
   const progressListeners = new Set<(progress: ChatGptLoginProgress) => void>();
+  const intervalsProgressListeners = new Set<(phase: IntervalsSignInPhase) => void>();
   return {
+    ...openRouterTestBridge(),
     credentialStatuses: vi.fn<OnboardingBridge["credentialStatuses"]>(async () => []),
     retryFailedCredentials: vi.fn<OnboardingBridge["retryFailedCredentials"]>(async () => []),
     writeCredential: vi.fn<OnboardingBridge["writeCredential"]>(async ({ slot }) => ({
@@ -391,12 +405,16 @@ export function testBridge(login: () => Promise<LegacyChatGptLoginResult>): Test
       status: "configured",
       runtimeReady: true,
     })),
-    pasteIntervalsApiKeyFromClipboard: vi.fn<OnboardingBridge["pasteIntervalsApiKeyFromClipboard"]>(
-      async () => ({
-        outcome: "applied",
-        current: { slot: "intervals-icu", state: "configured", runtimeState: "active" },
-      }),
-    ),
+    signInWithIntervals: vi.fn<OnboardingBridge["signInWithIntervals"]>(async () => ({
+      outcome: "applied",
+      current: { slot: "intervals-icu", state: "configured", runtimeState: "active" },
+    })),
+    cancelIntervalsSignIn: vi.fn<OnboardingBridge["cancelIntervalsSignIn"]>(async () => true),
+    reopenIntervalsSignIn: vi.fn<OnboardingBridge["reopenIntervalsSignIn"]>(async () => true),
+    onIntervalsSignInProgress: vi.fn<OnboardingBridge["onIntervalsSignInProgress"]>((listener) => {
+      intervalsProgressListeners.add(listener);
+      return () => intervalsProgressListeners.delete(listener);
+    }),
     llmConfiguration: vi.fn<OnboardingBridge["llmConfiguration"]>(
       async () => TEST_LLM_CONFIGURATION,
     ),
@@ -447,9 +465,11 @@ export function testBridge(login: () => Promise<LegacyChatGptLoginResult>): Test
       },
       publication: { scope: "activities-and-streams", status: "available" },
     })),
-    saveIntake: vi.fn<OnboardingBridge["saveIntake"]>(async () => {}),
     emitChatGptProgress(progress) {
       for (const listener of progressListeners) listener(progress);
+    },
+    emitIntervalsSignInProgress(phase) {
+      for (const listener of intervalsProgressListeners) listener(phase);
     },
   };
 }

@@ -7,6 +7,7 @@ import {
   type KeylessLlmProvider,
 } from "@enduragent/coach-contract";
 import { GENERATED_MODEL_CATALOG_SEED } from "./model-catalog-seed.generated.js";
+import { resolveFallbackModels } from "./fallback-models.js";
 
 export { KEYLESS_LLM_PROVIDERS, isKeylessProvider };
 export type { KeylessLlmProvider };
@@ -28,23 +29,73 @@ export const LLM_PROVIDERS = [
 
 export type LlmProvider = (typeof LLM_PROVIDERS)[number];
 
+export const ASTRA_MODEL_ID = "gpt-6-astra";
+
 export function isModelEnabledForProvider(provider: LlmProvider, model: string): boolean {
-  return model !== "gpt-6-astra" || (provider !== "openai-codex" && provider !== "codex-agent");
+  return model !== ASTRA_MODEL_ID || (provider !== "openai-codex" && provider !== "codex-agent");
+}
+
+export const RETIRED_MODEL_REPLACEMENTS = {
+  google: { "gemini-3.7-flash": "gemini-3.8-flash" },
+  deepseek: { "deepseek-v4-flash": "deepseek-flash" },
+  minimax: { "MiniMax-M2.7": "MiniMax-M3", "MiniMax-M2.7-highspeed": "MiniMax-M3.1-Flash" },
+  openrouter: { "qwen/qwen3.8-max": "qwen/qwen4-max" },
+} as const satisfies Partial<Record<LlmProvider, Readonly<Record<string, string>>>>;
+
+export const DROPPED_MODELS = {
+  anthropic: { "claude-opus-5": "claude-opus-5-5", "claude-fable-5-1": "claude-fable-5-2" },
+  openai: { "gpt-5.6-terra": "gpt-6.1-terra", "gpt-5.6-luna": "gpt-6-luna" },
+  google: { "gemini-3.1-pro-preview": "gemini-4-neon" },
+  kimi: { "kimi-k2.6": "kimi-k3.1-pro", "kimi-k2.7-code": "kimi-k3.1-pro" },
+  qwen: { "qwen3.7-max": "qwen4-max", "qwen3.8-max": "qwen4-max" },
+  zai: { "glm-5.2": "glm-5.3", "glm-4.7-flashx": "glm-5.3-flash" },
+  openrouter: {
+    "z-ai/glm-5.2": "z-ai/glm-5.3",
+    "moonshotai/kimi-k2.7-code": "moonshotai/kimi-k3.1-pro",
+    "anthropic/claude-fable-5.1": null,
+    "openai/gpt-6-astra": null,
+    "deepseek/deepseek-v4.1-flash": "deepseek/deepseek-v4.1-flash-1017",
+  },
+} as const satisfies Partial<Record<LlmProvider, Readonly<Record<string, string | null>>>>;
+
+export function droppedModel(
+  provider: string,
+  model: string,
+): { readonly replacedBy: string | null } | null {
+  if (!Object.hasOwn(DROPPED_MODELS, provider)) return null;
+  const dropped: Readonly<Record<string, string | null>> =
+    DROPPED_MODELS[provider as keyof typeof DROPPED_MODELS];
+  return Object.hasOwn(dropped, model) ? { replacedBy: dropped[model] ?? null } : null;
+}
+
+export function currentModelId(
+  provider: string,
+  model: string,
+  baseUrl: string | undefined,
+): string {
+  if (!Object.hasOwn(RETIRED_MODEL_REPLACEMENTS, provider)) return model;
+  const replacements: Readonly<Record<string, string>> =
+    RETIRED_MODEL_REPLACEMENTS[provider as keyof typeof RETIRED_MODEL_REPLACEMENTS];
+  const providerEndpoint =
+    baseUrl === undefined ||
+    baseUrl === PROVIDER_BASE_URLS[provider as keyof typeof PROVIDER_BASE_URLS];
+  const replacement = Object.hasOwn(replacements, model) ? replacements[model] : undefined;
+  return providerEndpoint && replacement !== undefined ? replacement : model;
 }
 
 export const DEFAULT_MODELS = {
-  anthropic: "claude-sonnet-5",
-  openai: "gpt-5.6-sol",
-  google: "gemini-3.6-flash",
+  anthropic: "claude-sonnet-5-5",
+  openai: "gpt-6.2-sol",
+  google: "gemini-4-hydrogen",
   "openai-codex": "gpt-5.6-sol",
   "claude-cli": "sonnet",
   "codex-agent": "gpt-5.6-sol",
-  deepseek: "deepseek-v4-flash",
-  qwen: "qwen3.7-plus",
+  deepseek: "deepseek-flash",
+  qwen: "qwen4-max",
   minimax: "MiniMax-M3",
-  kimi: "kimi-k3",
-  zai: "glm-4.7",
-  openrouter: "deepseek/deepseek-v4-flash",
+  kimi: "kimi-k3.1-pro",
+  zai: "glm-5.3",
+  openrouter: "deepseek/deepseek-v4.1-flash-1017",
 } as const satisfies Record<LlmProvider, string>;
 
 export const PROVIDER_BASE_URLS = {
@@ -138,9 +189,9 @@ export const LLM_MODEL_CATALOGUE: readonly LlmModelCatalogueEntry[] = [
 ] as const;
 
 export const COMPACT_MODEL_DEFAULTS = {
-  anthropic: "claude-haiku-4-5-20251001",
+  anthropic: "claude-haiku-5-5",
   "claude-cli": "haiku",
-  openrouter: "deepseek/deepseek-v4-flash",
+  openrouter: "deepseek/deepseek-v4.1-flash-1017",
 } as const satisfies Partial<Record<LlmProvider, string>>;
 
 export const CLAUDE_CLI_BILLING_MODES = ["subscription", "api-key"] as const;
@@ -169,6 +220,18 @@ export interface CodexAgentRuntimeSettings {
 
 export { CODEX_AGENT_DISABLED_MESSAGE, CODEX_AGENT_WINDOWS_MESSAGE };
 
+export type BackgroundModelChoice =
+  | { readonly kind: "provider-default" }
+  | { readonly kind: "follow-chat" }
+  | { readonly kind: "astra-fallback"; readonly model: string }
+  | { readonly kind: "explicit"; readonly model: string };
+
+export interface LlmBackgroundModelChoices {
+  readonly compact: BackgroundModelChoice;
+  readonly flush: BackgroundModelChoice;
+  readonly beforeAstra?: string;
+}
+
 export interface EffectiveRuntimeConfig {
   llm: {
     provider: LlmProvider;
@@ -178,9 +241,11 @@ export interface EffectiveRuntimeConfig {
     flushModel?: string;
     compactModel?: string;
     baseUrl?: string;
+    fallbackModels?: readonly string[];
     claudeCli?: ClaudeCliRuntimeSettings;
     codexAgent?: CodexAgentRuntimeSettings;
   };
+  llmBackgroundModels?: LlmBackgroundModelChoices;
   intervals: {
     apiKey: string;
     athleteId: string;
@@ -217,6 +282,7 @@ export interface RuntimeConfigPatch {
     readonly flushModel?: string | null;
     readonly compactModel?: string | null;
     readonly baseUrl?: string | null;
+    readonly fallbackModels?: readonly string[] | null;
     readonly claudeCli?: ClaudeCliRuntimeConfigPatch;
     readonly codexAgent?: CodexAgentRuntimeConfigPatch;
   };
@@ -230,6 +296,7 @@ export interface RuntimeConfigPatch {
 export interface RuntimeConfigResolverOptions {
   readonly contextWindowTokens?: number;
   readonly authProfile?: string;
+  readonly beforeAstraModel?: string;
 }
 
 const ROOT_FIELDS = new Set(["llm", "intervals", "session"]);
@@ -240,6 +307,7 @@ const LLM_FIELDS = new Set([
   "flushModel",
   "compactModel",
   "baseUrl",
+  "fallbackModels",
   "claudeCli",
   "codexAgent",
 ]);
@@ -361,13 +429,50 @@ function compactModelDefault(provider: LlmProvider): string | undefined {
   return COMPACT_MODEL_DEFAULTS[provider as keyof typeof COMPACT_MODEL_DEFAULTS];
 }
 
+function optionalBeforeAstraModel(
+  value: unknown,
+  provider: LlmProvider,
+  baseUrl: string | undefined,
+): string | undefined {
+  if (typeof value !== "string" || value.length === 0 || value === ASTRA_MODEL_ID) return undefined;
+  const normalized = currentModelId(provider, value, baseUrl);
+  return normalized === ASTRA_MODEL_ID ? undefined : normalized;
+}
+
+export function inferBackgroundModelChoices(
+  llm: Pick<EffectiveRuntimeConfig["llm"], "provider" | "model" | "compactModel" | "flushModel">,
+): LlmBackgroundModelChoices {
+  const providerDefault = compactModelDefault(llm.provider);
+  const compact: BackgroundModelChoice =
+    llm.provider === "openai-codex"
+      ? { kind: "follow-chat" }
+      : llm.compactModel === undefined
+        ? providerDefault !== undefined
+          ? { kind: "provider-default" }
+          : { kind: "follow-chat" }
+        : providerDefault !== undefined && llm.compactModel === providerDefault
+          ? { kind: "provider-default" }
+          : providerDefault === undefined && llm.compactModel === llm.model
+            ? { kind: "follow-chat" }
+            : { kind: "explicit", model: llm.compactModel };
+  const flush: BackgroundModelChoice =
+    llm.flushModel === undefined
+      ? { kind: "follow-chat" }
+      : { kind: "explicit", model: llm.flushModel };
+  return { compact, flush };
+}
+
 function optionalModel(
   patch: NonNullable<RuntimeConfigPatch["llm"]>,
   field: "flushModel" | "compactModel",
+  provider: LlmProvider,
+  baseUrl: string | undefined,
 ): string | null | undefined {
   if (!isSpecified(patch, field)) return undefined;
   const value = patch[field];
-  return value === null ? null : requireString(value, `llm.${field}`);
+  return value === null
+    ? null
+    : currentModelId(provider, requireString(value, `llm.${field}`), baseUrl);
 }
 
 function requireBoolean(value: unknown, name: string): boolean {
@@ -467,8 +572,29 @@ export function resolveRuntimeConfig(
     ? resolveLlmProvider(llmPatch.provider)
     : (current?.llm.provider ?? "anthropic");
   const providerChanged = current !== undefined && provider !== current.llm.provider;
+  let baseUrl: string | undefined;
+  const endpointOwner = { "claude-cli": "the Claude Code CLI", "codex-agent": "the Codex CLI" };
+  if (
+    (provider === "claude-cli" || provider === "codex-agent") &&
+    isSpecified(llmPatch, "baseUrl") &&
+    llmPatch.baseUrl !== null &&
+    llmPatch.baseUrl !== ""
+  ) {
+    const owner = endpointOwner[provider];
+    throw new TypeError(`llm.baseUrl must be absent for ${provider} — ${owner} owns its endpoint.`);
+  }
+  if (isSpecified(llmPatch, "baseUrl")) {
+    baseUrl =
+      llmPatch.baseUrl === null
+        ? providerBaseUrl(provider)
+        : requireString(llmPatch.baseUrl, "llm.baseUrl", true) || undefined;
+  } else {
+    baseUrl =
+      current !== undefined && !providerChanged ? current.llm.baseUrl : providerBaseUrl(provider);
+  }
+
   const model = isSpecified(llmPatch, "model")
-    ? requireString(llmPatch.model, "llm.model")
+    ? currentModelId(provider, requireString(llmPatch.model, "llm.model"), baseUrl)
     : current !== undefined && !providerChanged
       ? current.llm.model
       : DEFAULT_MODELS[provider];
@@ -510,63 +636,80 @@ export function resolveRuntimeConfig(
         )
       : undefined;
 
-  const astra = provider === "openai" && model === "gpt-6-astra";
-  const backgroundModel = astra
-    ? current !== undefined && !providerChanged && current.llm.model !== "gpt-6-astra"
-      ? current.llm.model
-      : DEFAULT_MODELS.openai
-    : model;
-  const requestedFlushModel = optionalModel(llmPatch, "flushModel");
-  const flushModel =
+  const fallbackModels = resolveFallbackModels(
+    llmPatch,
+    provider,
+    providerChanged ? undefined : current?.llm.fallbackModels,
+    (fallback) => currentModelId(provider, fallback, baseUrl),
+  );
+
+  const astra = provider === "openai" && model === ASTRA_MODEL_ID;
+  const previousBackground =
+    current !== undefined && !providerChanged
+      ? (current.llmBackgroundModels ?? inferBackgroundModelChoices(current.llm))
+      : undefined;
+  const beforeAstra = !astra
+    ? undefined
+    : current === undefined
+      ? optionalBeforeAstraModel(options.beforeAstraModel, provider, baseUrl)
+      : providerChanged
+        ? undefined
+        : current.llm.model === ASTRA_MODEL_ID
+          ? previousBackground?.beforeAstra
+          : current.llm.model;
+  const astraFallback = beforeAstra ?? DEFAULT_MODELS.openai;
+
+  const requestedFlushModel = optionalModel(llmPatch, "flushModel", provider, baseUrl);
+  const explicitFlushModel =
     requestedFlushModel === null
       ? undefined
       : (requestedFlushModel ??
-        (current !== undefined && !providerChanged ? current.llm.flushModel : undefined) ??
-        (astra ? backgroundModel : undefined));
+        (previousBackground?.flush.kind === "explicit"
+          ? previousBackground.flush.model
+          : undefined));
+  const flushChoice: BackgroundModelChoice =
+    explicitFlushModel !== undefined
+      ? { kind: "explicit", model: explicitFlushModel }
+      : astra
+        ? { kind: "astra-fallback", model: astraFallback }
+        : { kind: "follow-chat" };
+  const flushModel =
+    flushChoice.kind === "explicit" || flushChoice.kind === "astra-fallback"
+      ? flushChoice.model
+      : undefined;
 
-  const requestedCompactModel = optionalModel(llmPatch, "compactModel");
-  const compactModel =
+  const requestedCompactModel = optionalModel(llmPatch, "compactModel", provider, baseUrl);
+  const explicitCompactModel =
     provider === "openai-codex"
-      ? model
+      ? undefined
       : requestedCompactModel === null
-        ? (compactModelDefault(provider) ?? backgroundModel)
+        ? undefined
         : (requestedCompactModel ??
-          (current !== undefined && !providerChanged
-            ? model !== current.llm.model && current.llm.compactModel === current.llm.model
-              ? backgroundModel
-              : current.llm.compactModel
-            : (compactModelDefault(provider) ?? backgroundModel)));
-
-  let baseUrl: string | undefined;
-  if (
-    provider === "claude-cli" &&
-    isSpecified(llmPatch, "baseUrl") &&
-    llmPatch.baseUrl !== null &&
-    llmPatch.baseUrl !== ""
-  ) {
-    throw new TypeError(
-      "llm.baseUrl must be absent for claude-cli — the Claude Code CLI owns its endpoint.",
-    );
-  }
-  if (
-    provider === "codex-agent" &&
-    isSpecified(llmPatch, "baseUrl") &&
-    llmPatch.baseUrl !== null &&
-    llmPatch.baseUrl !== ""
-  ) {
-    throw new TypeError(
-      "llm.baseUrl must be absent for codex-agent — the Codex CLI owns its endpoint.",
-    );
-  }
-  if (isSpecified(llmPatch, "baseUrl")) {
-    baseUrl =
-      llmPatch.baseUrl === null
-        ? providerBaseUrl(provider)
-        : requireString(llmPatch.baseUrl, "llm.baseUrl", true) || undefined;
-  } else {
-    baseUrl =
-      current !== undefined && !providerChanged ? current.llm.baseUrl : providerBaseUrl(provider);
-  }
+          (previousBackground?.compact.kind === "explicit"
+            ? previousBackground.compact.model
+            : undefined));
+  const providerCompactDefault = compactModelDefault(provider);
+  const compactChoice: BackgroundModelChoice =
+    provider === "openai-codex"
+      ? { kind: "follow-chat" }
+      : explicitCompactModel !== undefined
+        ? { kind: "explicit", model: explicitCompactModel }
+        : astra
+          ? { kind: "astra-fallback", model: astraFallback }
+          : providerCompactDefault !== undefined
+            ? { kind: "provider-default" }
+            : { kind: "follow-chat" };
+  const compactModel =
+    compactChoice.kind === "explicit" || compactChoice.kind === "astra-fallback"
+      ? compactChoice.model
+      : compactChoice.kind === "provider-default"
+        ? (providerCompactDefault ?? model)
+        : model;
+  const llmBackgroundModels: LlmBackgroundModelChoices = {
+    compact: compactChoice,
+    flush: flushChoice,
+    ...(beforeAstra === undefined ? {} : { beforeAstra }),
+  };
 
   const intervalsApiKeySpecified = isSpecified(intervalsPatch, "apiKey");
   const intervalsApiKey = intervalsApiKeySpecified
@@ -637,9 +780,11 @@ export function resolveRuntimeConfig(
       flushModel,
       compactModel,
       baseUrl,
+      ...(fallbackModels === undefined ? {} : { fallbackModels }),
       ...(claudeCli === undefined ? {} : { claudeCli }),
       ...(codexAgent === undefined ? {} : { codexAgent }),
     },
+    llmBackgroundModels,
     intervals,
     session,
     contextWindowTokens,

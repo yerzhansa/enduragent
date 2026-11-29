@@ -69,7 +69,7 @@ vi.mock("../src/training-context/controller", async (importOriginal) => ({
 }));
 vi.mock("../src/training-sync", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/training-sync")>()),
-  createTrainingSyncCoordinator: mocks.idle,
+  createTrainingSyncCoordinator: () => ({ ...mocks.idle(), subscribe: () => () => undefined }),
 }));
 vi.mock("../src/training-context/manual-sync", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/training-context/manual-sync")>()),
@@ -149,12 +149,12 @@ const creation: PlanCreationCardModel = {
     earliestAllowed: "1998-10-01",
     options: [
       {
-        timing: "as-soon-as-possible",
-        label: "As soon as possible",
-        detail: "Start at the earliest suitable week.",
+        timing: "first-day-of-week",
+        label: "First day of your week",
+        detail: "One calendar row is one Training Week.",
       },
     ],
-    dateLabel: "Earliest start date",
+    dateLabel: "Plan starts",
   },
 };
 const pendingChangeCheck: PlanChangePendingCheck = {
@@ -231,7 +231,7 @@ function controller() {
 
 let dispose: (() => void) | undefined;
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
   store.setState(store.getInitialState(), true);
   vi.stubGlobal("window", {
@@ -243,6 +243,8 @@ beforeEach(() => {
   vi.stubGlobal("document", { documentElement: { dataset: {} } });
   vi.stubGlobal("requestAnimationFrame", vi.fn());
   dispose = bootRenderer();
+  await vi.waitFor(() => expect(mocks.call).toHaveBeenCalledWith("getRuntimeConfig", {}));
+  mocks.call.mockClear();
 });
 
 afterEach(() => {
@@ -254,11 +256,17 @@ afterEach(() => {
 describe("Plan Change boot wiring", () => {
   it("starts Plan creation in Main Chat from the no-Plan action", async () => {
     store.getState().setActiveView("plan");
-    mocks.call.mockResolvedValueOnce({ status: "started", planCreation: creation });
+    mocks.call
+      .mockResolvedValueOnce({ deliveries: [], planCreation: null })
+      .mockResolvedValueOnce({ status: "started", planCreation: creation });
     store.getState().planActions?.startPlan();
     await vi.waitFor(() => expect(store.getState().chat.planCreation).toEqual(creation));
     expect(store.getState().activeView).toBe("chat");
-    expect(mocks.call).toHaveBeenCalledExactlyOnceWith("plan_creation.start", {
+    expect(mocks.call.mock.calls.map(([method]) => method)).toEqual([
+      "listPlanningRequests",
+      "plan_creation.start",
+    ]);
+    expect(mocks.call).toHaveBeenCalledWith("plan_creation.start", {
       commandId: expect.any(String),
     });
   });

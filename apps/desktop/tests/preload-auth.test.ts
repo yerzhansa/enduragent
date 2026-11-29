@@ -98,7 +98,18 @@ interface AuthBridge {
   claudeCliRecheck(): Promise<unknown>;
   telegramStatus(): Promise<unknown>;
   setAppearance(appearance: "system" | "light" | "dark"): void;
-  pasteIntervalsApiKeyFromClipboard(): Promise<unknown>;
+  signInWithIntervals(): Promise<unknown>;
+  cancelIntervalsSignIn(): Promise<unknown>;
+  reopenIntervalsSignIn(): Promise<unknown>;
+  onIntervalsSignInProgress(listener: (phase: unknown) => void): () => void;
+  openRouterSignIn(input: unknown): Promise<unknown>;
+  startOpenRouterCodeSignIn(input: unknown): Promise<unknown>;
+  useCopiedOpenRouterCode(operationId: unknown): Promise<unknown>;
+  cancelOpenRouterSignIn(operationId: unknown): Promise<unknown>;
+  reopenOpenRouterSignIn(operationId: unknown): Promise<unknown>;
+  openRouterCreditStatus(...args: unknown[]): Promise<unknown>;
+  openOpenRouterPage(page: unknown): Promise<unknown>;
+  onOpenRouterSignInProgress(listener: (progress: unknown) => void): () => void;
   pasteTelegramTokenFromClipboard(): Promise<unknown>;
   enableTelegram(): Promise<unknown>;
   disableTelegram(): Promise<unknown>;
@@ -130,6 +141,8 @@ interface AuthBridge {
   getUpdateState(): Promise<unknown>;
   checkForUpdates(): Promise<unknown>;
   restartToUpdate(): Promise<unknown>;
+  readStartAtLogin(...args: unknown[]): Promise<unknown>;
+  setStartAtLogin(enabled: unknown, ...args: unknown[]): Promise<unknown>;
   onUpdateState(listener: (state: unknown) => void): () => void;
   submitAthleteFeedback(input: unknown): Promise<unknown>;
 }
@@ -221,7 +234,7 @@ function llmConfiguration() {
           : {}),
       };
     }),
-    active: { provider: "anthropic", model: "athlete-custom-model" },
+    active: { provider: "anthropic", model: "athlete-custom-model", kind: "custom" },
   };
 }
 
@@ -240,6 +253,16 @@ let bridge: AuthBridge;
 
 function documentNavigationToken(): string {
   return (mocks.sendSync.mock.calls[0]![1] as { readonly navigationToken: string }).navigationToken;
+}
+
+function ipcListener(channel: string): (event: unknown, value: unknown) => void {
+  const registered: unknown = mocks.on.mock.calls.find(([name]) => name === channel)?.[1];
+  if (typeof registered !== "function") throw new Error(`${channel} listener missing`);
+  return registered as (event: unknown, value: unknown) => void;
+}
+
+function settleMicrotasks(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
 }
 
 beforeAll(async () => {
@@ -370,6 +393,8 @@ describe("desktop preload ChatGPT auth", () => {
         "beginTelegramPairing",
         "cancelTelegramPairing",
         "cancelChatgptLogin",
+        "cancelIntervalsSignIn",
+        "cancelOpenRouterSignIn",
         "chatgptLogin",
         "chatgptStatus",
         "chooseChatAttachments",
@@ -399,24 +424,35 @@ describe("desktop preload ChatGPT auth", () => {
         "onChatgptLoginProgress",
         "onDroppedChatAttachments",
         "onDroppedImportFiles",
+        "onIntervalsSignInProgress",
+        "onOpenRouterSignInProgress",
         "onPlanProgress",
         "onOpenSettings",
         "onUpdateState",
+        "openOpenRouterPage",
+        "openRouterCreditStatus",
+        "openRouterSignIn",
         "pasteChatAttachment",
-        "pasteIntervalsApiKeyFromClipboard",
         "pasteTelegramTokenFromClipboard",
         "platform",
+        "readStartAtLogin",
         "reconcileTelegram",
         "removeTelegram",
         "removeTelegramAllowedSender",
         "removeTelegramWebhook",
+        "reopenIntervalsSignIn",
+        "reopenOpenRouterSignIn",
         "restartToUpdate",
         "resetAllCredentials",
         "retryCredentialRecovery",
         "retryFailedCredentials",
         "setAppearance",
+        "setStartAtLogin",
+        "signInWithIntervals",
+        "startOpenRouterCodeSignIn",
         "submitAthleteFeedback",
         "telegramStatus",
+        "useCopiedOpenRouterCode",
         "writeCredential",
       ].sort(),
     );
@@ -751,37 +787,105 @@ describe("desktop preload ChatGPT auth", () => {
     }
   });
 
-  it("exposes a zero-argument Intervals.icu clipboard lane with a copied result", async () => {
+  it("exposes zero-argument Intervals.icu sign-in controls on their own channels", async () => {
     const current = {
       slot: "intervals-icu",
       state: "configured",
       runtimeState: "active",
     };
-    const result = { outcome: "applied", current };
-    mocks.invoke.mockResolvedValueOnce(result);
+    const result = { outcome: "applied", current, athleteName: "Test Athlete" };
+    mocks.invoke
+      .mockResolvedValueOnce(result)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
 
-    const copied = (await bridge.pasteIntervalsApiKeyFromClipboard()) as typeof result;
+    const copied = (await bridge.signInWithIntervals()) as typeof result;
+    await expect(bridge.cancelIntervalsSignIn()).resolves.toBe(true);
+    await expect(bridge.reopenIntervalsSignIn()).resolves.toBe(false);
 
     expect(copied).toEqual(result);
     expect(copied).not.toBe(result);
     expect(copied.current).not.toBe(current);
-    expect(mocks.invoke).toHaveBeenCalledWith("desktop:intervals:paste-credential");
+    expect(mocks.invoke.mock.calls).toEqual([
+      ["desktop:intervals:sign-in"],
+      ["desktop:intervals:sign-in-cancel"],
+      ["desktop:intervals:sign-in-reopen"],
+    ]);
 
     mocks.invoke.mockClear();
-    await expect(
-      (
-        bridge.pasteIntervalsApiKeyFromClipboard as unknown as (
-          ...args: unknown[]
-        ) => Promise<unknown>
-      )("must-not-cross"),
-    ).rejects.toBeInstanceOf(TypeError);
+    for (const operation of [
+      bridge.signInWithIntervals,
+      bridge.cancelIntervalsSignIn,
+      bridge.reopenIntervalsSignIn,
+    ]) {
+      await expect(
+        (operation as (...args: unknown[]) => Promise<unknown>)("must-not-cross"),
+      ).rejects.toBeInstanceOf(TypeError);
+    }
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
+  it("accepts an applied Intervals.icu sign-in without an athlete name", async () => {
+    const result = {
+      outcome: "applied",
+      current: { slot: "intervals-icu", state: "configured", runtimeState: "stored-inactive" },
+    };
+    mocks.invoke.mockResolvedValueOnce(result);
+
+    const copied = await bridge.signInWithIntervals();
+
+    expect(copied).toEqual(result);
+    expect(copied).not.toHaveProperty("athleteName");
+  });
+
   it.each([
-    "clipboard-unavailable",
-    "clipboard-clear-failed",
-    "invalid-key-format",
+    ["Test Athlete", "Test Athlete"],
+    ["  Test Athlete  ", "Test Athlete"],
+    ["a".repeat(200), "a".repeat(200)],
+  ])("copies the Intervals.icu athlete name %j as %j", async (athleteName, expected) => {
+    mocks.invoke.mockResolvedValueOnce({
+      outcome: "applied",
+      current: { slot: "intervals-icu", state: "configured", runtimeState: "active" },
+      athleteName,
+    });
+
+    await expect(bridge.signInWithIntervals()).resolves.toEqual({
+      outcome: "applied",
+      current: { slot: "intervals-icu", state: "configured", runtimeState: "active" },
+      athleteName: expected,
+    });
+  });
+
+  it.each([
+    ["an empty name", ""],
+    ["a blank name", "   "],
+    ["a name over 200 characters", "a".repeat(201)],
+    ["a NUL character", "Test\u0000Athlete"],
+    ["a line break", "Test\nAthlete"],
+    ["a DEL character", "Test\u007fAthlete"],
+    ["a C1 control character", "Test\u0085Athlete"],
+    ["a number", 101],
+    ["an explicit undefined", undefined],
+    ["an object", { name: "Test Athlete" }],
+  ])("rejects an Intervals.icu athlete name with %s", async (_label, athleteName) => {
+    mocks.invoke.mockResolvedValueOnce({
+      outcome: "applied",
+      current: { slot: "intervals-icu", state: "configured", runtimeState: "active" },
+      athleteName,
+    });
+
+    const failure = await bridge.signInWithIntervals().catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(TypeError);
+    expect((failure as TypeError).message).toBe("");
+  });
+
+  it.each([
+    "sign-in-denied",
+    "sign-in-failed",
+    "sign-in-timed-out",
+    "sign-in-cancelled",
+    "sign-in-unreachable",
     "credential-rejected",
     "malformed-athlete-response",
     "validation-timeout",
@@ -802,73 +906,271 @@ describe("desktop preload ChatGPT auth", () => {
     };
     mocks.invoke.mockResolvedValueOnce(result);
 
-    const copied = (await bridge.pasteIntervalsApiKeyFromClipboard()) as typeof result;
+    const copied = (await bridge.signInWithIntervals()) as typeof result;
 
     expect(copied).toEqual(result);
     expect(copied).not.toBe(result);
     expect(copied.current).not.toBe(result.current);
   });
 
-  it("accepts only exact secret-safe Intervals.icu clipboard envelopes", async () => {
+  it("accepts only exact secret-safe Intervals.icu sign-in envelopes", async () => {
     const current = { slot: "intervals-icu", state: "re-prompt", runtimeState: null };
     const uncertain = { outcome: "uncertain", reason: "storage-uncertain", current };
     mocks.invoke.mockResolvedValueOnce(uncertain);
 
-    const copied = (await bridge.pasteIntervalsApiKeyFromClipboard()) as typeof uncertain;
+    const copied = (await bridge.signInWithIntervals()) as typeof uncertain;
 
     expect(copied).toEqual(uncertain);
     expect(copied).not.toBe(uncertain);
     expect(copied.current).not.toBe(current);
 
-    const runtimeUncertain = { ...uncertain, reason: "runtime-uncertain" };
-    mocks.invoke.mockResolvedValueOnce(runtimeUncertain);
-    const copiedRuntimeUncertain =
-      (await bridge.pasteIntervalsApiKeyFromClipboard()) as typeof runtimeUncertain;
-    expect(copiedRuntimeUncertain).toEqual(runtimeUncertain);
-    expect(copiedRuntimeUncertain).not.toBe(runtimeUncertain);
-    expect(copiedRuntimeUncertain.current).not.toBe(current);
+    const failed = { slot: "intervals-icu", state: "configured", runtimeState: "failed" };
+    const savedNotActive = { outcome: "saved-not-active", current: failed };
+    mocks.invoke.mockResolvedValueOnce(savedNotActive);
+    const copiedSavedNotActive = (await bridge.signInWithIntervals()) as typeof savedNotActive;
+    expect(copiedSavedNotActive).toEqual(savedNotActive);
+    expect(copiedSavedNotActive).not.toBe(savedNotActive);
+    expect(copiedSavedNotActive.current).not.toBe(failed);
 
     for (const malformed of [
-      { ...uncertain, apiKey: "must-not-cross" },
+      { ...uncertain, credential: "intervals-oauth:fixture-token" },
       { ...uncertain, reason: "storage-failed" },
+      { ...uncertain, reason: "runtime-uncertain" },
+      { ...savedNotActive, reason: "runtime-uncertain" },
+      { ...savedNotActive, athleteName: "Test Athlete" },
+      { ...uncertain, athleteName: "Test Athlete" },
       { ...uncertain, current: { ...current, owner: "private" } },
       {
         outcome: "applied",
         current: { slot: "intervals-icu", state: "configured", runtimeState: null },
       },
       {
-        outcome: "refused",
-        reason: "private-network-detail",
-        current,
+        outcome: "applied",
+        current: { slot: "intervals-icu", state: "configured", runtimeState: "active" },
+        athleteName: "Test Athlete",
+        athleteId: "101",
       },
+      { outcome: "refused", reason: "credential-rejected", current, athleteName: "Test Athlete" },
+      { outcome: "refused", reason: "private-network-detail", current },
+      { outcome: "refused", reason: "clipboard-unavailable", current },
+      { outcome: "refused", reason: "clipboard-clear-failed", current },
+      { outcome: "refused", reason: "invalid-key-format", current },
       {
         outcome: "refused",
         reason: "credential-rejected",
         current: { slot: "other", state: "missing", runtimeState: null },
       },
+      { outcome: "pending", current },
+      null,
+      "applied",
     ]) {
       mocks.invoke.mockResolvedValueOnce(malformed);
-      const failure = await bridge
-        .pasteIntervalsApiKeyFromClipboard()
-        .catch((error: unknown) => error);
+      const failure = await bridge.signInWithIntervals().catch((error: unknown) => error);
       expect(failure).toBeInstanceOf(TypeError);
       expect((failure as TypeError).message).toBe("");
     }
   });
 
-  it("redacts Intervals.icu clipboard invocation failures", async () => {
+  it("accepts only boolean Intervals.icu cancel and reopen results", async () => {
+    for (const value of [true, false]) {
+      mocks.invoke.mockResolvedValueOnce(value).mockResolvedValueOnce(value);
+      await expect(bridge.cancelIntervalsSignIn()).resolves.toBe(value);
+      await expect(bridge.reopenIntervalsSignIn()).resolves.toBe(value);
+    }
+
+    for (const malformed of ["true", 1, 0, null, undefined, {}, [true]]) {
+      for (const operation of [bridge.cancelIntervalsSignIn, bridge.reopenIntervalsSignIn]) {
+        mocks.invoke.mockResolvedValueOnce(malformed);
+        const failure = await operation().catch((error: unknown) => error);
+        expect(failure).toBeInstanceOf(TypeError);
+        expect((failure as TypeError).message).toBe("");
+      }
+    }
+  });
+
+  it("redacts Intervals.icu sign-in invocation failures", async () => {
     const privateDetail =
-      "private-api-key at /Users/private/intervals-key and athlete-response-body";
-    mocks.invoke.mockRejectedValueOnce(new Error(privateDetail));
+      "intervals-oauth:fixture-token at /Users/private/intervals-token and athlete-response-body";
 
-    const failure = await bridge
-      .pasteIntervalsApiKeyFromClipboard()
-      .catch((error: unknown) => error);
+    for (const operation of [
+      () => bridge.signInWithIntervals(),
+      () => bridge.cancelIntervalsSignIn(),
+      () => bridge.reopenIntervalsSignIn(),
+    ]) {
+      mocks.invoke.mockRejectedValueOnce(new Error(privateDetail));
+      const failure = await operation().catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(TypeError);
+      expect((failure as TypeError).message).toBe("");
+      expect(String(failure)).not.toContain(privateDetail);
+      expect(String(failure)).not.toContain("fixture-token");
+    }
+  });
 
-    expect(failure).toBeInstanceOf(TypeError);
-    expect((failure as TypeError).message).toBe("");
-    expect(String(failure)).not.toContain(privateDetail);
-    expect(String(failure)).not.toContain("/Users/private/intervals-key");
+  it("forwards only closed Intervals.icu sign-in progress phases", async () => {
+    const onProgress = ipcListener("desktop:intervals:sign-in-progress");
+    const received: unknown[] = [];
+    const dispose = bridge.onIntervalsSignInProgress((phase) => received.push(phase));
+
+    onProgress(undefined, { phase: "waiting-for-browser" });
+    onProgress(undefined, { phase: "completing-sign-in" });
+    onProgress(undefined, { phase: "unknown" });
+    onProgress(undefined, { phase: "waiting-for-browser", url: "https://intervals.icu/oauth" });
+    onProgress(undefined, { phase: "completing-sign-in", credential: "fixture-token" });
+    onProgress(undefined, "waiting-for-browser");
+    onProgress(undefined, ["waiting-for-browser"]);
+    onProgress(undefined, null);
+    onProgress(undefined, undefined);
+    await settleMicrotasks();
+
+    expect(received).toEqual(["waiting-for-browser", "completing-sign-in"]);
+
+    dispose();
+    dispose();
+    onProgress(undefined, { phase: "completing-sign-in" });
+    await settleMicrotasks();
+    expect(received).toHaveLength(2);
+    expect(() => bridge.onIntervalsSignInProgress("listener" as never)).toThrow(TypeError);
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
+  it("delivers Intervals.icu progress to every listener and rethrows a listener failure", () => {
+    const onProgress = ipcListener("desktop:intervals:sign-in-progress");
+    const failure = new Error("synthetic listener failure");
+    const received: unknown[] = [];
+    const queued: Array<() => void> = [];
+    const disposeThrowing = bridge.onIntervalsSignInProgress(() => {
+      throw failure;
+    });
+    const disposeReceiving = bridge.onIntervalsSignInProgress((phase) => received.push(phase));
+    vi.stubGlobal("queueMicrotask", (callback: () => void) => {
+      queued.push(callback);
+    });
+    try {
+      onProgress(undefined, { phase: "waiting-for-browser" });
+    } finally {
+      vi.unstubAllGlobals();
+      disposeThrowing();
+      disposeReceiving();
+    }
+
+    expect(queued).toHaveLength(2);
+    const [throwing, receiving] = queued;
+    expect(() => throwing?.()).toThrow(failure);
+    receiving?.();
+    expect(received).toEqual(["waiting-for-browser"]);
+  });
+
+  it("sends OpenRouter sign-in requests on their own channels and copies closed results", async () => {
+    const selection = {
+      catalogRevision: 7,
+      provider: "openrouter",
+      model: "athlete-model",
+      endpoint: { mode: "default" },
+    };
+    mocks.invoke
+      .mockResolvedValueOnce({ status: "connected", operationId: "or-1", credit: "never-paid" })
+      .mockResolvedValueOnce({ status: "awaiting-code", operationId: "or-2" })
+      .mockResolvedValueOnce({
+        status: "refused",
+        operationId: "or-2",
+        reason: "clipboard-no-code",
+      })
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce("paid")
+      .mockResolvedValueOnce(true);
+
+    await expect(bridge.openRouterSignIn({ operationId: "or-1", selection })).resolves.toEqual({
+      status: "connected",
+      operationId: "or-1",
+      credit: "never-paid",
+    });
+    await expect(
+      bridge.startOpenRouterCodeSignIn({ operationId: "or-2", selection }),
+    ).resolves.toEqual({ status: "awaiting-code", operationId: "or-2" });
+    await expect(bridge.useCopiedOpenRouterCode("or-2")).resolves.toEqual({
+      status: "refused",
+      operationId: "or-2",
+      reason: "clipboard-no-code",
+    });
+    await expect(bridge.cancelOpenRouterSignIn("or-2")).resolves.toBe(true);
+    await expect(bridge.reopenOpenRouterSignIn("or-2")).resolves.toBe(false);
+    await expect(bridge.openRouterCreditStatus()).resolves.toBe("paid");
+    await expect(bridge.openOpenRouterPage("credits")).resolves.toBe(true);
+    expect(mocks.invoke.mock.calls).toEqual([
+      ["desktop:openrouter:sign-in", { operationId: "or-1", selection }],
+      ["desktop:openrouter:code-sign-in", { operationId: "or-2", selection }],
+      ["desktop:openrouter:use-copied-code", { operationId: "or-2" }],
+      ["desktop:openrouter:sign-in-cancel", { operationId: "or-2" }],
+      ["desktop:openrouter:sign-in-reopen", { operationId: "or-2" }],
+      ["desktop:openrouter:credit-status"],
+      ["desktop:openrouter:open-page", { page: "credits" }],
+    ]);
+  });
+
+  it("refuses OpenRouter requests and results that could carry a secret", async () => {
+    const selection = {
+      catalogRevision: 7,
+      provider: "openrouter",
+      model: "athlete-model",
+      endpoint: { mode: "default" },
+    };
+    const key = `sk-or-v1-${"9".repeat(64)}`;
+    for (const input of [
+      { operationId: "or-1", selection, code: "synthetic-code" },
+      { operationId: "or 1", selection },
+      { operationId: "or-1" },
+      { operationId: "or-1", selection: { ...selection, endpoint: { mode: "automatic" } } },
+      {
+        operationId: "or-1",
+        selection: {
+          ...selection,
+          endpoint: { mode: "custom", value: "https://elsewhere.example/v1" },
+        },
+      },
+    ]) {
+      await expect(bridge.openRouterSignIn(input)).rejects.toBeInstanceOf(TypeError);
+    }
+    await expect(
+      bridge.openOpenRouterPage("https://openrouter.ai/settings/keys"),
+    ).rejects.toBeInstanceOf(TypeError);
+    await expect(bridge.openRouterCreditStatus({})).rejects.toBeInstanceOf(TypeError);
+    expect(mocks.invoke).not.toHaveBeenCalled();
+
+    for (const reply of [
+      { status: "connected", operationId: "or-1", credit: "paid", key },
+      { status: "connected", operationId: "or-1", credit: key },
+      { status: "refused", operationId: "or-1", reason: key },
+      { status: "awaiting-code", operationId: "or-1", code: "synthetic-code" },
+      { status: "connected", operationId: "or-other", credit: "paid" },
+    ]) {
+      mocks.invoke.mockResolvedValueOnce(reply);
+      const rejection = await bridge.openRouterSignIn({ operationId: "or-1", selection }).then(
+        () => null,
+        (error: unknown) => error,
+      );
+      expect(rejection).toBeInstanceOf(TypeError);
+      expect(String((rejection as Error).message)).not.toContain(key);
+    }
+    mocks.invoke.mockResolvedValueOnce(key);
+    await expect(bridge.openRouterCreditStatus()).rejects.toBeInstanceOf(TypeError);
+  });
+
+  it("forwards only closed OpenRouter sign-in progress", async () => {
+    const onProgress = ipcListener("desktop:openrouter:sign-in-progress");
+    const received: unknown[] = [];
+    const dispose = bridge.onOpenRouterSignInProgress((progress) => received.push(progress));
+    onProgress(undefined, { operationId: "or-1", phase: "waiting-for-browser" });
+    onProgress(undefined, { operationId: "or-1", phase: "completing-sign-in", code: "x" });
+    onProgress(undefined, { operationId: "or-1", phase: "connected" });
+    onProgress(undefined, { phase: "completing-sign-in" });
+    onProgress(undefined, null);
+    await settleMicrotasks();
+    expect(received).toEqual([{ operationId: "or-1", phase: "waiting-for-browser" }]);
+    dispose();
+    onProgress(undefined, { operationId: "or-1", phase: "completing-sign-in" });
+    await settleMicrotasks();
+    expect(received).toHaveLength(1);
   });
 
   it("accepts only closed secret-safe Telegram mutation envelopes", async () => {
@@ -1459,6 +1761,24 @@ describe("desktop preload ChatGPT auth", () => {
     ]);
   });
 
+  it("reads and sets Start at login with strict arguments and copied states", async () => {
+    mocks.invoke
+      .mockResolvedValueOnce({ kind: "known", enabled: false })
+      .mockResolvedValueOnce({ kind: "known", enabled: true })
+      .mockResolvedValueOnce({ kind: "known", enabled: "yes" });
+    await expect(bridge.readStartAtLogin()).resolves.toEqual({ kind: "known", enabled: false });
+    await expect(bridge.setStartAtLogin(true)).resolves.toEqual({ kind: "known", enabled: true });
+    await expect(bridge.readStartAtLogin()).rejects.toThrow(TypeError);
+    await expect(bridge.readStartAtLogin("extra")).rejects.toThrow(TypeError);
+    await expect(bridge.setStartAtLogin("true")).rejects.toThrow(TypeError);
+    await expect(bridge.setStartAtLogin(true, "extra")).rejects.toThrow(TypeError);
+    expect(mocks.invoke.mock.calls).toEqual([
+      ["desktop:start-at-login:get"],
+      ["desktop:start-at-login:set", true],
+      ["desktop:start-at-login:get"],
+    ]);
+  });
+
   it("submits athlete feedback through a dedicated channel", async () => {
     mocks.invoke.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({
       ok: false,
@@ -1506,11 +1826,108 @@ describe("desktop preload ChatGPT auth", () => {
     expect(listener).toHaveBeenCalledOnce();
   });
 
+  it("rethrows an update listener failure without starving the next listener", () => {
+    const onState = ipcListener("desktop:update:state");
+    const failure = new Error("synthetic listener failure");
+    const receiving = vi.fn();
+    const queued: Array<() => void> = [];
+    const disposeThrowing = bridge.onUpdateState(() => {
+      throw failure;
+    });
+    const disposeReceiving = bridge.onUpdateState(receiving);
+    vi.stubGlobal("queueMicrotask", (callback: () => void) => {
+      queued.push(callback);
+    });
+    try {
+      onState(undefined, { status: "current" });
+    } finally {
+      vi.unstubAllGlobals();
+      disposeThrowing();
+      disposeReceiving();
+    }
+
+    expect(receiving).toHaveBeenCalledExactlyOnceWith({ status: "current" });
+    expect(queued).toHaveLength(1);
+    expect(() => queued[0]?.()).toThrow(failure);
+  });
+
   it("rejects malformed update state unions without exposing raw fields", async () => {
     for (const value of [
       null,
       { status: "idle", extra: true },
       { status: "downloading", version: "2026.7.23-beta.1" },
+      { status: "downloading", version: "0.7.0", progress: undefined },
+      {
+        status: "downloading",
+        version: "0.7.0",
+        progress: {
+          percent: 101,
+          transferredBytes: 10,
+          totalBytes: 10,
+          bytesPerSecond: 1,
+        },
+      },
+      {
+        status: "downloading",
+        version: "0.7.0",
+        progress: {
+          percent: 50,
+          transferredBytes: 20,
+          totalBytes: 10,
+          bytesPerSecond: 1,
+        },
+      },
+      {
+        status: "downloading",
+        version: "0.7.0",
+        progress: {
+          percent: 0,
+          transferredBytes: 0,
+          totalBytes: 0,
+          bytesPerSecond: 0,
+        },
+      },
+      {
+        status: "downloading",
+        version: "0.7.0",
+        progress: {
+          percent: 42.5,
+          transferredBytes: 14,
+          totalBytes: 33,
+          bytesPerSecond: 10,
+        },
+      },
+      {
+        status: "downloading",
+        version: "0.7.0",
+        progress: {
+          percent: 42,
+          transferredBytes: 14,
+          totalBytes: 33,
+          bytesPerSecond: -1,
+        },
+      },
+      {
+        status: "downloading",
+        version: "0.7.0",
+        progress: {
+          percent: 42,
+          transferredBytes: 14,
+          totalBytes: 33,
+          bytesPerSecond: 10,
+          extra: true,
+        },
+      },
+      {
+        status: "preparing",
+        version: "0.7.0",
+        progress: {
+          percent: 100,
+          transferredBytes: 33,
+          totalBytes: 33,
+          bytesPerSecond: 10,
+        },
+      },
       { status: "downloaded", version: " 2026.7.23" },
       { status: "failed", stage: "install" },
       { status: "failed", stage: "check", error: "Authorization: secret" },
@@ -1520,6 +1937,45 @@ describe("desktop preload ChatGPT auth", () => {
       mocks.invoke.mockResolvedValueOnce(value);
       await expect(bridge.getUpdateState()).rejects.toBeInstanceOf(TypeError);
     }
+  });
+
+  it("deep-copies downloading progress and accepts preparing update states", async () => {
+    const progress = {
+      percent: 42,
+      transferredBytes: 14_000_000,
+      totalBytes: 33_000_000,
+      bytesPerSecond: 4_200_000,
+    };
+    const downloading = { status: "downloading", version: "0.7.0", progress };
+    mocks.invoke
+      .mockResolvedValueOnce(downloading)
+      .mockResolvedValueOnce({ status: "preparing", version: "0.7.0" });
+
+    const copiedDownloading = (await bridge.getUpdateState()) as {
+      readonly status: "downloading";
+      readonly version: string;
+      readonly progress?: typeof progress;
+    };
+    expect(copiedDownloading).toEqual(downloading);
+    expect(copiedDownloading).not.toBe(downloading);
+    expect(copiedDownloading.progress).not.toBe(progress);
+    await expect(bridge.getUpdateState()).resolves.toEqual({
+      status: "preparing",
+      version: "0.7.0",
+    });
+
+    const listener = vi.fn();
+    const dispose = bridge.onUpdateState(listener);
+    const onState = ipcListener("desktop:update:state");
+    onState(undefined, downloading);
+    onState(undefined, { status: "preparing", version: "0.7.0" });
+    dispose();
+
+    expect(listener).toHaveBeenNthCalledWith(1, downloading);
+    expect((listener.mock.calls[0]?.[0] as { progress?: unknown } | undefined)?.progress).not.toBe(
+      progress,
+    );
+    expect(listener).toHaveBeenNthCalledWith(2, { status: "preparing", version: "0.7.0" });
   });
 
   it("sends a nested trusted target-blank anchor activation over the private channel", () => {
@@ -1685,21 +2141,47 @@ describe("desktop preload ChatGPT auth", () => {
     );
   });
 
-  it("accepts a successful Intervals.icu credential deletion result", async () => {
-    const result = {
+  it.each(["revoked", "already-invalid", "not-signed-in", "failed"])(
+    "accepts an Intervals.icu disconnect result with the %s revoke outcome",
+    async (revoke) => {
+      const result = {
+        credential: "intervals-icu",
+        status: "deleted",
+        cleanupPending: true,
+        revoke,
+      };
+      mocks.invoke.mockResolvedValueOnce(result);
+
+      const copied = await bridge.deleteCredential({ credential: "intervals-icu" });
+
+      expect(copied).toEqual(result);
+      expect(copied).not.toBe(result);
+      expect(mocks.invoke).toHaveBeenCalledWith("enduragent:settings:credential-delete", {
+        credential: "intervals-icu",
+      });
+    },
+  );
+
+  it("requires the revoke outcome only on an Intervals.icu disconnect", async () => {
+    const disconnected = {
       credential: "intervals-icu",
       status: "deleted",
       cleanupPending: false,
+      revoke: "revoked",
     };
-    mocks.invoke.mockResolvedValueOnce(result);
-
-    const copied = await bridge.deleteCredential({ credential: "intervals-icu" });
-
-    expect(copied).toEqual(result);
-    expect(copied).not.toBe(result);
-    expect(mocks.invoke).toHaveBeenCalledWith("enduragent:settings:credential-delete", {
-      credential: "intervals-icu",
-    });
+    for (const malformed of [
+      { credential: "intervals-icu", status: "deleted", cleanupPending: false },
+      { ...disconnected, revoke: "unknown" },
+      { ...disconnected, revoke: undefined },
+      { ...disconnected, extra: true },
+      { ...disconnected, credential: "anthropic" },
+      { credential: "intervals-icu", status: "refused", reason: "not-found", revoke: "failed" },
+    ]) {
+      mocks.invoke.mockResolvedValueOnce(malformed);
+      await expect(bridge.deleteCredential({ credential: "intervals-icu" })).rejects.toBeInstanceOf(
+        TypeError,
+      );
+    }
   });
 
   it("accepts only the exact Keychain deletion refusal envelope", async () => {
@@ -1789,6 +2271,42 @@ describe("desktop preload ChatGPT auth", () => {
     expect(copied.providers).not.toBe(configuration.providers);
     expect(copied.providers[0]?.models).not.toBe(configuration.providers[0]?.models);
     expect(mocks.invoke).toHaveBeenCalledWith("enduragent:onboarding:llm-configuration");
+  });
+
+  it("copies a retired saved model with or without its replacement", async () => {
+    const configuration = llmConfiguration();
+    for (const active of [
+      {
+        provider: "anthropic",
+        model: "claude-opus-5",
+        kind: "retired",
+        replacedBy: "claude-opus-5-5",
+      },
+      {
+        provider: "openrouter",
+        model: "anthropic/claude-fable-5.1",
+        kind: "retired",
+        replacedBy: null,
+      },
+      { provider: "anthropic", model: "anthropic-default", kind: "listed" },
+    ]) {
+      mocks.invoke.mockResolvedValueOnce({ ...configuration, active });
+      await expect(bridge.llmConfiguration()).resolves.toEqual({ ...configuration, active });
+    }
+  });
+
+  it("rejects a saved model whose kind and keys disagree", async () => {
+    const configuration = llmConfiguration();
+    for (const active of [
+      { provider: "anthropic", model: "claude-opus-5" },
+      { provider: "anthropic", model: "claude-opus-5", kind: "retired" },
+      { provider: "anthropic", model: "claude-opus-5", kind: "listed", replacedBy: null },
+      { provider: "anthropic", model: "claude-opus-5", kind: "retired", replacedBy: 5 },
+      { provider: "anthropic", model: "claude-opus-5", kind: "dropped" },
+    ]) {
+      mocks.invoke.mockResolvedValueOnce({ ...configuration, active });
+      await expect(bridge.llmConfiguration()).rejects.toBeInstanceOf(TypeError);
+    }
   });
 
   it("accepts published provider order and a custom-only provider", async () => {
@@ -2118,6 +2636,27 @@ describe("desktop preload ChatGPT auth", () => {
       "enduragent:onboarding:chatgpt-status",
       "enduragent:onboarding:chatgpt-login",
     ]);
+  });
+
+  it("copies an exact expired ChatGPT sign-in status", async () => {
+    mocks.invoke.mockResolvedValueOnce({
+      state: "configured",
+      runtimeReady: false,
+      reason: "sign-in-expired",
+    });
+    await expect(bridge.chatgptStatus()).resolves.toEqual({
+      state: "configured",
+      runtimeReady: false,
+      reason: "sign-in-expired",
+    });
+    for (const value of [
+      { state: "absent", runtimeReady: false, reason: "sign-in-expired" },
+      { state: "configured", runtimeReady: true, reason: "sign-in-expired" },
+      { state: "configured", runtimeReady: false, reason: "revoked" },
+    ]) {
+      mocks.invoke.mockResolvedValueOnce(value);
+      await expect(bridge.chatgptStatus()).rejects.toBeInstanceOf(TypeError);
+    }
   });
 
   it("copies only an exact ChatGPT stale-draft envelope", async () => {

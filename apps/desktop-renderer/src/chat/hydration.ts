@@ -54,7 +54,7 @@ export interface TranscriptHydrator {
   loadEarlier(): Promise<void>;
   retry(): Promise<void>;
   beginReset(): void;
-  resetSucceeded(): void;
+  resetSucceeded(page?: Extract<TranscriptPage, { readonly status: "page" }>): void;
   resetFailed(): void;
   dispose(): void;
 }
@@ -72,6 +72,10 @@ const EMPTY_HYDRATION: TranscriptHydrationSnapshot = Object.freeze({
   revision: 0,
   change: "none",
 });
+
+export async function readEmptyTranscript(): Promise<TranscriptPage> {
+  return { schemaVersion: 1, status: "page", turns: [], nextCursor: null };
+}
 
 export function emptyTranscriptHydration(): TranscriptHydrationSnapshot {
   return EMPTY_HYDRATION;
@@ -311,23 +315,24 @@ export function createTranscriptHydrator(input: {
       if (disposed || resetPending) return;
       resetPending = true;
       epoch += 1;
+      const empty = snapshot.turns.length === 0 && snapshot.entries.length === 0;
       interruptedRequest =
         snapshot.status === "loading"
           ? (failedRequest ?? {
-              cursor: snapshot.turns.length === 0 ? null : snapshot.nextCursor,
-              mode: snapshot.turns.length === 0 ? "initial" : "earlier",
+              cursor: empty ? null : snapshot.nextCursor,
+              mode: empty ? "initial" : "earlier",
             })
           : undefined;
       task = undefined;
       if (snapshot.status === "loading") {
         publish({
           ...snapshot,
-          status: snapshot.turns.length === 0 ? "idle" : "ready",
+          status: empty ? "idle" : "ready",
           change: "none",
         });
       }
     },
-    resetSucceeded() {
+    resetSucceeded(page) {
       if (disposed) return;
       resetPending = false;
       epoch += 1;
@@ -342,6 +347,7 @@ export function createTranscriptHydrator(input: {
         revision: snapshot.revision + 1,
         change: "clear",
       });
+      if (page !== undefined) applyPage(page, "initial");
     },
     resetFailed() {
       if (disposed) return;

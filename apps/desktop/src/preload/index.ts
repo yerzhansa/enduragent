@@ -26,7 +26,6 @@ import {
   DESKTOP_CHAT_ATTACHMENT_PICK_CHANNEL,
   DESKTOP_DOCUMENT_REGISTRATION_CHANNEL,
   DESKTOP_INITIAL_SETUP_STATUS_SETTLED_CHANNEL,
-  DESKTOP_INTERVALS_PASTE_CREDENTIAL_CHANNEL,
   DESKTOP_LIFECYCLE_CHANNEL,
   DESKTOP_PLANNING_READ_CHANNEL,
   DESKTOP_OPEN_EXTERNAL_CHANNEL,
@@ -54,11 +53,16 @@ import {
   DESKTOP_TELEGRAM_STATUS_CHANNEL,
   DESKTOP_TRAINING_EXPORT_CHANNEL,
   DESKTOP_ATHLETE_FEEDBACK_CHANNEL,
-  DESKTOP_UPDATE_CHECK_CHANNEL,
-  DESKTOP_UPDATE_GET_CHANNEL,
-  DESKTOP_UPDATE_RESTART_CHANNEL,
   DESKTOP_UPDATE_STATE_CHANNEL,
 } from "../main/constants.js";
+import { createIntervalsSignInBridge } from "./intervals-bridge.js";
+import { createOpenRouterSignInBridge } from "./openrouter-bridge.js";
+import { parseChatGptStatus } from "./chatgpt-status.js";
+import { createStartAtLoginBridge } from "./start-at-login-bridge.js";
+import { createUpdateBridge } from "./update-bridge.js";
+import { parseCredentialDeleteInput, parseDeleteResult } from "./credential-delete-result.js";
+import { exactKeys, record, RUNTIME_STATES, safeString, SLOTS } from "./shape.js";
+import { parseUpdateState, type PreloadUpdateState } from "./update-state.js";
 
 const DESKTOP_CREDENTIAL_STATUS_CHANNEL = "enduragent:onboarding:credential-status";
 const DESKTOP_CREDENTIAL_RETRY_CHANNEL = "enduragent:onboarding:credential-retry";
@@ -77,19 +81,6 @@ const DESKTOP_CLAUDE_CLI_STATUS_CHANNEL = "enduragent:onboarding:claude-cli-stat
 const DESKTOP_CLAUDE_CLI_RECHECK_CHANNEL = "enduragent:onboarding:claude-cli-recheck";
 const DESKTOP_CHOOSE_IMPORT_FILES_CHANNEL = "enduragent:onboarding:choose-import-files";
 
-const SLOTS = new Set([
-  "anthropic",
-  "openrouter",
-  "openai",
-  "google",
-  "deepseek",
-  "qwen",
-  "minimax",
-  "kimi",
-  "zai",
-  "intervals-icu",
-]);
-const CREDENTIALS = new Set([...SLOTS, "openai-codex"]);
 const LLM_PROVIDER_ORDER = [
   "anthropic",
   "openai",
@@ -118,7 +109,6 @@ const DEFAULT_ENDPOINT_PROVIDERS = new Set([
   "openrouter",
 ]);
 const STATES = new Set(["missing", "configured", "re-prompt"]);
-const RUNTIME_STATES = new Set(["active", "stored-inactive", "failed"]);
 const REASONS = new Set([
   "invalid-input",
   "encryption-unavailable",
@@ -126,14 +116,6 @@ const REASONS = new Set([
   "storage-failed",
   "runtime-unavailable",
   "training-account-mismatch",
-]);
-const DELETE_REASONS = new Set([
-  "not-found",
-  "managed-by-environment",
-  "encryption-unavailable",
-  "storage-failed",
-  "runtime-unavailable",
-  "runtime-state-diverged",
 ]);
 const CHATGPT_REASONS = new Set([
   "already-in-progress",
@@ -204,23 +186,6 @@ const TELEGRAM_MUTATION_REFUSAL_REASONS = new Set([
   "control-unavailable",
   "invalid-state",
 ]);
-const INTERVALS_CREDENTIAL_REFUSAL_REASONS = new Set([
-  "clipboard-unavailable",
-  "clipboard-clear-failed",
-  "invalid-key-format",
-  "credential-rejected",
-  "malformed-athlete-response",
-  "validation-timeout",
-  "validation-aborted",
-  "validation-unavailable",
-  "training-account-mismatch",
-  "owner-unresolved",
-  "store-unavailable",
-  "encryption-unavailable",
-  "unsafe-backend",
-  "storage-failed",
-  "runtime-unavailable",
-]);
 const TRANSCRIPT_PAGE_MAX_TURNS = 50;
 const TRANSCRIPT_PAGE_MAX_RESPONSE_BYTES = 266_240;
 const TRANSCRIPT_CURSOR_LENGTH = 152;
@@ -230,16 +195,7 @@ const ARCHIVED_TRANSCRIPT_CURSOR_VERSION = 2;
 const ARCHIVED_CONVERSATIONS_MAX_ENTRIES = 200;
 const BOUNDARY_REF_PATTERN = /^[a-f0-9]{64}$/;
 const BASE64URL_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-const STABLE_VERSION_RE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
 const textEncoder = new TextEncoder();
-
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function exactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
-  return JSON.stringify(Object.keys(value).sort()) === JSON.stringify([...keys].sort());
-}
 
 function isCivilDate(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -335,7 +291,9 @@ function decodedBase64Url(value: string): Uint8Array | null {
 function safeCursorOffset(bytes: Uint8Array, offset: number): number | null {
   let value = 0;
   for (let index = offset; index < offset + 8; index += 1) {
-    value = value * 256 + bytes[index]!;
+    const byte = bytes[index];
+    if (byte === undefined) return null;
+    value = value * 256 + byte;
     if (!Number.isSafeInteger(value)) return null;
   }
   return value;
@@ -472,22 +430,6 @@ function parseArchivedConversations(value: unknown): unknown {
     throw new TypeError();
   }
   return { schemaVersion: 1, conversations, truncated: value.truncated };
-}
-
-function safeString(value: unknown, maximumLength: number): value is string {
-  if (
-    typeof value !== "string" ||
-    value.length === 0 ||
-    value.length > maximumLength ||
-    value.trim() !== value
-  ) {
-    return false;
-  }
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index);
-    if (code <= 0x1f || code === 0x7f) return false;
-  }
-  return true;
 }
 
 function normalizedSelectionText(value: unknown, maximumLength: number): string {
@@ -631,53 +573,6 @@ function parseCredentialWriteInput(value: unknown): {
   return { slot: value.slot as string, value: value.value, selection };
 }
 
-function parseCredentialDeleteInput(value: unknown): { readonly credential: string } {
-  if (
-    !record(value) ||
-    !exactKeys(value, ["credential"]) ||
-    typeof value.credential !== "string" ||
-    !CREDENTIALS.has(value.credential)
-  ) {
-    throw new TypeError();
-  }
-  return { credential: value.credential };
-}
-
-type PreloadUpdateState =
-  | { readonly status: "disabled" | "idle" | "checking" | "current" }
-  | { readonly status: "downloading" | "downloaded" | "installing"; readonly version: string }
-  | { readonly status: "restart-required"; readonly stage: "check" | "download" }
-  | { readonly status: "failed"; readonly stage: "check" | "download" };
-
-function parseUpdateState(value: unknown): PreloadUpdateState {
-  if (!record(value) || typeof value.status !== "string") throw new TypeError();
-  if (["disabled", "idle", "checking", "current"].includes(value.status)) {
-    if (!exactKeys(value, ["status"])) throw new TypeError();
-    return { status: value.status as "disabled" | "idle" | "checking" | "current" };
-  }
-  if (["downloading", "downloaded", "installing"].includes(value.status)) {
-    if (
-      !exactKeys(value, ["status", "version"]) ||
-      !safeString(value.version, 64) ||
-      !STABLE_VERSION_RE.test(value.version)
-    ) {
-      throw new TypeError();
-    }
-    return {
-      status: value.status as "downloading" | "downloaded" | "installing",
-      version: value.version,
-    };
-  }
-  if (
-    (value.status !== "failed" && value.status !== "restart-required") ||
-    !exactKeys(value, ["status", "stage"]) ||
-    (value.stage !== "check" && value.stage !== "download")
-  ) {
-    throw new TypeError();
-  }
-  return { status: value.status, stage: value.stage };
-}
-
 function parseAthleteFeedbackResult(
   value: unknown,
 ):
@@ -759,44 +654,6 @@ function parseWriteResult(value: unknown): unknown {
     value.reason === "storage-uncertain"
   ) {
     return { slot: value.slot, status: "uncertain", reason: "storage-uncertain" };
-  }
-  throw new TypeError();
-}
-
-function parseDeleteResult(value: unknown): unknown {
-  if (
-    record(value) &&
-    value.status === "uncertain" &&
-    exactKeys(value, ["slot", "status", "reason"]) &&
-    SLOTS.has(value.slot as string) &&
-    value.reason === "storage-uncertain"
-  ) {
-    return { slot: value.slot, status: "uncertain", reason: "storage-uncertain" };
-  }
-  if (
-    !record(value) ||
-    typeof value.credential !== "string" ||
-    !CREDENTIALS.has(value.credential)
-  ) {
-    throw new TypeError();
-  }
-  if (
-    value.status === "deleted" &&
-    exactKeys(value, ["credential", "status", "cleanupPending"]) &&
-    typeof value.cleanupPending === "boolean"
-  ) {
-    return {
-      credential: value.credential,
-      status: "deleted",
-      cleanupPending: value.cleanupPending,
-    };
-  }
-  if (
-    value.status === "refused" &&
-    exactKeys(value, ["credential", "status", "reason"]) &&
-    DELETE_REASONS.has(value.reason as string)
-  ) {
-    return { credential: value.credential, status: "refused", reason: value.reason };
   }
   throw new TypeError();
 }
@@ -920,18 +777,21 @@ function parseLlmConfiguration(value: unknown): unknown {
   ) {
     throw new TypeError();
   }
-  let active: { readonly provider: string; readonly model: string } | null = null;
+  let active: Record<string, unknown> | null = null;
   if (value.active !== null) {
+    const retired = record(value.active) && value.active.kind === "retired";
     if (
       !record(value.active) ||
-      !exactKeys(value.active, ["provider", "model"]) ||
+      !exactKeys(value.active, ["provider", "model", "kind", ...(retired ? ["replacedBy"] : [])]) ||
       typeof value.active.provider !== "string" ||
       !LLM_PROVIDERS.has(value.active.provider) ||
-      !safeString(value.active.model, 512)
+      !safeString(value.active.model, 512) ||
+      !["listed", "retired", "custom"].includes(String(value.active.kind)) ||
+      (retired && value.active.replacedBy !== null && !safeString(value.active.replacedBy, 512))
     ) {
       throw new TypeError();
     }
-    active = { provider: value.active.provider, model: value.active.model };
+    active = { ...value.active };
   }
   return {
     schemaVersion: 1,
@@ -969,18 +829,6 @@ function parseLlmSelectionResult(value: unknown): unknown {
     return { status: "refused", reason: value.reason };
   }
   throw new TypeError();
-}
-
-function parseChatGptStatus(value: unknown): unknown {
-  if (
-    !record(value) ||
-    !exactKeys(value, ["state", "runtimeReady"]) ||
-    (value.state !== "configured" && value.state !== "absent") ||
-    typeof value.runtimeReady !== "boolean"
-  ) {
-    throw new TypeError();
-  }
-  return { state: value.state, runtimeReady: value.runtimeReady };
 }
 
 function parseChatGptLogin(value: unknown, operationId: string): unknown {
@@ -1263,59 +1111,6 @@ function parseTelegramMutationResult(value: unknown): unknown {
   throw new TypeError();
 }
 
-function parseIntervalsCredentialCurrent(value: unknown): unknown {
-  if (
-    !record(value) ||
-    !exactKeys(value, ["runtimeState", "slot", "state"]) ||
-    value.slot !== "intervals-icu" ||
-    (value.state !== "missing" && value.state !== "configured" && value.state !== "re-prompt") ||
-    (value.state === "configured"
-      ? !RUNTIME_STATES.has(value.runtimeState as string)
-      : value.runtimeState !== null)
-  ) {
-    throw new TypeError();
-  }
-  return {
-    slot: "intervals-icu",
-    state: value.state,
-    runtimeState: value.runtimeState,
-  };
-}
-
-function parseIntervalsCredentialMutationResult(value: unknown): unknown {
-  if (!record(value) || typeof value.outcome !== "string") throw new TypeError();
-  if (value.outcome === "applied" && exactKeys(value, ["current", "outcome"])) {
-    return {
-      outcome: "applied",
-      current: parseIntervalsCredentialCurrent(value.current),
-    };
-  }
-  if (
-    value.outcome === "refused" &&
-    typeof value.reason === "string" &&
-    INTERVALS_CREDENTIAL_REFUSAL_REASONS.has(value.reason) &&
-    exactKeys(value, ["current", "outcome", "reason"])
-  ) {
-    return {
-      outcome: "refused",
-      reason: value.reason,
-      current: parseIntervalsCredentialCurrent(value.current),
-    };
-  }
-  if (
-    value.outcome === "uncertain" &&
-    (value.reason === "storage-uncertain" || value.reason === "runtime-uncertain") &&
-    exactKeys(value, ["current", "outcome", "reason"])
-  ) {
-    return {
-      outcome: "uncertain",
-      reason: value.reason,
-      current: parseIntervalsCredentialCurrent(value.current),
-    };
-  }
-  throw new TypeError();
-}
-
 function parseTelegramSenderInput(value: unknown): { readonly senderId: number } {
   if (
     !record(value) ||
@@ -1384,6 +1179,27 @@ function parseTelegramSenderMutation(value: unknown): unknown {
   throw new TypeError();
 }
 
+function callListener<T>(call: () => T): T | undefined {
+  try {
+    return call();
+  } catch (error) {
+    queueMicrotask(() => {
+      throw error;
+    });
+    return undefined;
+  }
+}
+
+function attachmentAdmissionsOrNull(
+  value: unknown,
+): readonly AttachmentAdmissionReadModel[] | null {
+  try {
+    return parseAttachmentAdmissions(value);
+  } catch {
+    return null;
+  }
+}
+
 function requireZeroArguments(args: readonly unknown[]): void {
   if (args.length !== 0) throw new TypeError();
 }
@@ -1391,16 +1207,6 @@ function requireZeroArguments(args: readonly unknown[]): void {
 async function invokeTelegramMutation(channel: string): Promise<unknown> {
   try {
     return parseTelegramMutationResult(await ipcRenderer.invoke(channel));
-  } catch {
-    throw new TypeError();
-  }
-}
-
-async function invokeIntervalsCredentialMutation(): Promise<unknown> {
-  try {
-    return parseIntervalsCredentialMutationResult(
-      await ipcRenderer.invoke(DESKTOP_INTERVALS_PASTE_CREDENTIAL_CHANNEL),
-    );
   } catch {
     throw new TypeError();
   }
@@ -1472,11 +1278,7 @@ ipcRenderer.on(DESKTOP_UPDATE_STATE_CHANNEL, (_event, value: unknown) => {
   } catch {
     return;
   }
-  for (const listener of updateListeners) {
-    try {
-      listener(parseUpdateState(state));
-    } catch {}
-  }
+  for (const listener of updateListeners) callListener(() => listener(parseUpdateState(state)));
 });
 
 ipcRenderer.on(DESKTOP_CHATGPT_LOGIN_PROGRESS_CHANNEL, (_event, value: unknown) => {
@@ -1487,9 +1289,7 @@ ipcRenderer.on(DESKTOP_CHATGPT_LOGIN_PROGRESS_CHANNEL, (_event, value: unknown) 
     return;
   }
   for (const listener of chatGptLoginProgressListeners) {
-    try {
-      listener(parseChatGptLoginProgress(progress));
-    } catch {}
+    callListener(() => listener(parseChatGptLoginProgress(progress)));
   }
 });
 
@@ -1501,9 +1301,7 @@ ipcRenderer.on(DESKTOP_PLAN_PROGRESS_CHANNEL, (_event, value: unknown) => {
   const parsed = PlanProgressEventSchema.safeParse(value);
   if (!parsed.success) return;
   for (const listener of planProgressListeners) {
-    try {
-      listener(PlanProgressEventSchema.parse(parsed.data));
-    } catch {}
+    callListener(() => listener(PlanProgressEventSchema.parse(parsed.data)));
   }
 });
 
@@ -1688,10 +1486,8 @@ contextBridge.exposeInMainWorld(
       requireZeroArguments(args);
       return invokeTelegramStatus();
     },
-    pasteIntervalsApiKeyFromClipboard: async (...args: unknown[]) => {
-      requireZeroArguments(args);
-      return invokeIntervalsCredentialMutation();
-    },
+    ...createIntervalsSignInBridge(ipcRenderer),
+    ...createOpenRouterSignInBridge(ipcRenderer, parseLlmSelection),
     pasteTelegramTokenFromClipboard: async (...args: unknown[]) => {
       requireZeroArguments(args);
       return invokeTelegramMutation(DESKTOP_TELEGRAM_PASTE_CREDENTIAL_CHANNEL);
@@ -1789,12 +1585,8 @@ contextBridge.exposeInMainWorld(
         await ipcRenderer.invoke(DESKTOP_TRAINING_EXPORT_CHANNEL, request),
       );
     },
-    getUpdateState: async () =>
-      parseUpdateState(await ipcRenderer.invoke(DESKTOP_UPDATE_GET_CHANNEL)),
-    checkForUpdates: async () =>
-      parseUpdateState(await ipcRenderer.invoke(DESKTOP_UPDATE_CHECK_CHANNEL)),
-    restartToUpdate: async () =>
-      parseUpdateState(await ipcRenderer.invoke(DESKTOP_UPDATE_RESTART_CHANNEL)),
+    ...createUpdateBridge(ipcRenderer, parseUpdateState),
+    ...createStartAtLoginBridge(ipcRenderer),
     onUpdateState: (listener: unknown) => {
       if (typeof listener !== "function") throw new TypeError();
       const typedListener = listener as (state: PreloadUpdateState) => void;
@@ -1845,26 +1637,13 @@ contextBridge.exposeInMainWorld(
           .slice(0, CHAT_ATTACHMENT_LIMITS.attachmentsPerMessage);
         if (paths.length === 0) return;
         const operationId = `drop-${++chatAttachmentDropSequence}`;
-        let accepted = false;
-        try {
-          accepted = listener({ phase: "started", operationId }) === true;
-        } catch {}
-        if (!accepted) return;
+        if (callListener(() => listener({ phase: "started", operationId })) !== true) return;
         void ipcRenderer.invoke(DESKTOP_CHAT_ATTACHMENT_DROP_CHANNEL, paths).then(
           (value) => {
-            let results: readonly AttachmentAdmissionReadModel[] | null = null;
-            try {
-              results = parseAttachmentAdmissions(value);
-            } catch {}
-            try {
-              listener({ phase: "settled", operationId, results });
-            } catch {}
+            const results = attachmentAdmissionsOrNull(value);
+            callListener(() => listener({ phase: "settled", operationId, results }));
           },
-          () => {
-            try {
-              listener({ phase: "settled", operationId, results: null });
-            } catch {}
-          },
+          () => callListener(() => listener({ phase: "settled", operationId, results: null })),
         );
       };
       const onDragOver = (event: DragEvent): void => {

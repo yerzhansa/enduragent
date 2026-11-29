@@ -7,11 +7,11 @@ import type {
 } from "@enduragent/coach-contract";
 import type { CoachClient, CoachClientCallOptions } from "@enduragent/coach-client";
 import { CoachClientDisconnectedError } from "@enduragent/coach-client";
+import { createChatController } from "../src/chat/controller";
 import {
   CHAT_QUEUE_REMOVE_FAILURE_COPY,
-  createChatController,
   type ChatViewControls,
-} from "../src/chat/controller";
+} from "../src/chat/controller-helpers";
 import type { DesktopCoachClientProvider } from "../src/coach-client";
 import type { ChatState } from "../src/turn-state";
 
@@ -55,6 +55,7 @@ function harness(
   const provider: DesktopCoachClientProvider = clientProvider ?? {
     getClient: vi.fn(async () => client),
     reconnect: vi.fn(async () => client),
+    onConnectionOpen: () => () => {},
     close: vi.fn(async () => {}),
   };
   const controller = createChatController({
@@ -128,6 +129,7 @@ function disconnectedQueueHarness(
       providerClient = recovered;
       return recovered;
     }),
+    onConnectionOpen: () => () => {},
     close: vi.fn(async () => {}),
   };
   const subject = harness(failed, () => true, provider);
@@ -1205,6 +1207,7 @@ describe("durable chat queue controller", () => {
         providerClient = recovered;
         return recovered;
       }),
+      onConnectionOpen: () => () => {},
       close: vi.fn(async () => {}),
     };
     const { controller, states } = harness(failed, () => true, provider);

@@ -1,11 +1,12 @@
 import { WorkoutPreparationTurns, type WorkoutPreparationSession } from "./workout-preparation.js";
-import { resolveTurnReply, type StepExhaustedRecovery } from "./workout-reply.js";
+import { resolveTurnReply } from "./workout-reply.js";
+import { recoverStepExhaustedText } from "./step-limit-recovery.js";
 import { createPendingWorkoutTool } from "./pending-workout-tool.js";
 import { stepCountIs } from "ai";
-import type { FinishReason, ModelMessage, Tool, ToolSet } from "ai";
+import type { ModelMessage, Tool, ToolSet } from "ai";
 import { retryWithBackoff } from "@enduragent/kernel/concurrency";
 import type { ResolvedCs } from "@enduragent/kernel/reference/cs-resolution";
-import { msg, type LanguageResolution } from "@enduragent/i18n";
+import type { LanguageResolution } from "@enduragent/i18n";
 import { createPhrasebook, type Phrasebook } from "@enduragent/i18n/messages";
 import type {
   AnswerCoachDecisionRpcParams,
@@ -96,7 +97,7 @@ import type { MemoryFlushOutcome } from "./memory-flush.js";
 import { evaluateSessionFreshness, shouldDeferDailyReset } from "./session-freshness.js";
 import { LLM } from "../llm.js";
 import { createIntentTranslator, type IntentTranslationPort } from "../intent-translation.js";
-import { usageFieldsFromResult } from "../llm-types.js";
+import { TurnUsageLedger, type TurnStatus } from "./turn-usage.js";
 import { createMemorySnapshot } from "../sport/memory-snapshot.js";
 import { resolveUserTimezone, appendCurrentTimeLine, todayInTZ } from "../sport/user-time.js";
 import {
@@ -110,6 +111,8 @@ import {
   STEP_LIMIT_TRUNCATION_MESSAGE,
   coachReplyMessage,
   DISK_FULL_NOTE,
+  presentTurnFailure,
+  type TurnFailure,
 } from "./coach-agent-copy.js";
 import {
   COACH_DECISION_TOOL_NAME,
@@ -119,9 +122,9 @@ import {
   decisionRequestInput,
 } from "./coach-decision-tool.js";
 import { PLAN_REFERENCE_TOOL_NAME, createPlanReferenceTool } from "./plan-reference-tool.js";
-import { PLAN_HANDOFF_TOOL_NAME, createPlanHandoffTool } from "./plan-handoff-tool.js";
+import { assembleCoachToolSets, toolSetForChat, type CoachToolSets } from "./coach-tool-sets.js";
+import { traceTurn } from "./turn-trace.js";
 import { attachNativeMediaToCurrentUserMessage } from "../native-media-message.js";
-import { createPlanIntakeTool, PLAN_INTAKE_TOOL_NAME } from "./plan-intake-tool.js";
 import { assertPlanCoachReplyAuthority } from "./plan-coach-authority.js";
 
 const MAX_OVERFLOW_ATTEMPTS = 3;
@@ -132,10 +135,6 @@ const MAX_SERVER_ERROR_ATTEMPTS = 2;
 const SERVER_ERROR_BACKOFF_BASE_MS = 500;
 const SERVER_ERROR_BACKOFF_MAX_MS = 5_000;
 
-// The AI-SDK path exposes Retry-After via provider response headers
-// (extractRetryAfterMs). Codex-normalized ServerError/RateLimitError instead
-// carry the parsed hint as a numeric `retryAfterMs` property, so honor that too;
-// otherwise the bridge parses a header the retry loop never reads.
 function retryAfterFloorMs(
   err: unknown,
   extractRetryAfterMs: (error: unknown) => number | null,
@@ -161,40 +160,22 @@ const REPLAY_UNSAFE_TOOL_NAMES = new Set([
   "plan_save",
 ]);
 
-// The subset of write tools that mutate the state behind the memoized memory
-// read tools (memory_read / memory_query / plan_load); their execution evicts
-// those cache entries so a same-turn re-read sees the write.
 const MEMORY_MUTATING_TOOL_NAMES = new Set(["memory_write", "ledger_append", "plan_save"]);
-// Eviction runs inside wrapWriteTool, which early-returns for tools outside
-// REPLAY_UNSAFE_TOOL_NAMES — so a memory mutator outside that set would never
-// evict. Assert the subset relation at module load so the gap can't open silently.
 for (const name of MEMORY_MUTATING_TOOL_NAMES) {
   if (!REPLAY_UNSAFE_TOOL_NAMES.has(name)) {
     throw new Error(`memory-mutating tool "${name}" must be in REPLAY_UNSAFE_TOOL_NAMES`);
   }
 }
 
-// A turn that spent its whole step budget on tool calls (or hit the output-token
-// cap) and never emitted final text. Kept a single named predicate so the future
-// window-exceeded classification can extend the same switch rather than adding a
-// competing finishReason branch.
-function isStepExhaustedEmpty(text: string, finishReason: FinishReason): boolean {
-  return text.trim() === "" && (finishReason === "tool-calls" || finishReason === "length");
-}
-
-const RECOVERY_PROMPT =
-  "Answer the athlete's latest request directly. Do not recap earlier conversation, infer pending approvals, or claim that you took any action. No tools are available for this response.";
 const SECTION_UPDATED_STAMP = "_updated: ";
 
 function archiveMarker(archivedAt: string): string {
-  return `Previous session archived at ${archivedAt}. Briefly disclose this before answering.`;
+  return `Previous session archived at ${archivedAt}. The athlete is already shown a fresh-session notice; answer directly.`;
 }
 
 const WINDOW_EXCEEDED_FINISH_MESSAGE =
   "Provider reported the context window was exceeded on a successful finish";
 
-// The truncated text a window-exceeded finish streamed is unusable, so the
-// compaction rescue must run even though the attempt emitted deltas.
 function isWindowExceededFinishOverflow(err: unknown): boolean {
   return (
     err instanceof Error &&
@@ -203,8 +184,6 @@ function isWindowExceededFinishOverflow(err: unknown): boolean {
   );
 }
 
-// Disk-full is a host condition, not a per-chat one, so the athlete is told
-// once for the whole process rather than every turn the disk stays full.
 let persistenceNoticeShown = false;
 
 function noteForPersistenceFailure(err: unknown, book: Phrasebook): string {
@@ -227,9 +206,11 @@ type MemoryFlushTrigger =
   | "overflow-recovery"
   | "soft-threshold";
 
-// The per-turn terminal record. Field names are frozen by the operator spec:
-// error_class and duration_ms are snake_case, and the three *Attempts mirror the
-// in-scope retry counters exactly.
+interface FlushScope {
+  readonly budget?: Pick<TurnBudget, "chargeGenerateCall">;
+  readonly turnId?: string;
+}
+
 interface TurnOutcome {
   turnId: string;
   chatId: string;
@@ -240,18 +221,6 @@ interface TurnOutcome {
   rateLimitAttempts: number;
   duration_ms: number;
   compactions: number;
-}
-
-type ClassifiedTurnFailure = ReturnType<EngineHostPorts["classifyFailure"]> | "budget";
-
-function classifyError(
-  err: unknown,
-  classifyFailure: EngineHostPorts["classifyFailure"],
-): ClassifiedTurnFailure {
-  // TurnBudgetExceededError crosses a dynamic-import boundary in tests, so match
-  // on the structural name rather than instanceof.
-  if (err instanceof Error && err.name === "TurnBudgetExceededError") return "budget";
-  return classifyFailure(err);
 }
 
 function transcriptWriteFailureReason(
@@ -272,9 +241,6 @@ function transcriptWriteFailureReason(
   return "write-failed";
 }
 
-// Replays a pre-captured error to retryWithBackoff exactly once so it performs a
-// single capped backoff sleep: the first invocation rethrows `err`, the second
-// resolves. All scheduling (jitter, retry-after floor, onRetry) stays in opts.
 function backoffWithSentinelError(
   err: unknown,
   opts: Omit<Parameters<typeof retryWithBackoff>[1], "attempts" | "shouldRetry">,
@@ -292,8 +258,6 @@ function backoffWithSentinelError(
 }
 
 function committedWriteSummary(name: string, result: unknown): string | undefined {
-  // wrapWriteTool composes innermost (inside markUntrustedResult and the cap),
-  // so the ack inspected here is the tool's raw result.
   if (result === null || typeof result !== "object") return undefined;
   const out = result as {
     created?: unknown;
@@ -346,10 +310,6 @@ export function gateMutatingTool(
   } as Tool;
 }
 
-// ============================================================================
-// AGENT
-// ============================================================================
-
 export interface DeferredPlanTurn {
   readonly chatId: string;
   readonly turnId: string;
@@ -367,6 +327,7 @@ export class CoachAgent {
   readonly translateIntent: IntentTranslationPort["translateIntent"];
   private sport: Sport;
   private llm: LLM;
+  private readonly turnUsage: TurnUsageLedger;
   private flushLlm: LLM;
   private compactLlm: LLM;
   private compactContextWindowTokens: number;
@@ -375,15 +336,10 @@ export class CoachAgent {
   private memory: MemoryStorePort;
   private chatStore: ChatStorePort;
   private log: LoggerPort;
-  private tools: ToolSet;
-  private readonly desktopTools: ToolSet;
-  private readonly planTools: ToolSet;
+  private readonly toolSets: CoachToolSets;
   private readonly decisionTool: Tool | undefined;
   private readonly planReferenceTool: Tool | undefined;
   private tz: string;
-  // Derived once from getEffectiveSections(sport): the spec'd sections with
-  // inject === false, dropped from the Athlete Context. Orphan sections are
-  // never in this list, so they always inject.
   private readonly excludedSectionNames: readonly string[];
   private lastFlushMessageCount = new Map<string, number>();
   private pendingFlushMessages = new Map<string, ModelMessage[]>();
@@ -401,11 +357,10 @@ export class CoachAgent {
     }
     this.sport = sport;
     this.config = config;
-    this.ports = ports;
-    this.llm = new LLM(config, ports, config.models.chat);
+    this.turnUsage = new TurnUsageLedger(ports.usage, config.models.chat, ports.logger);
+    this.ports = { ...ports, usage: this.turnUsage.port };
+    this.llm = new LLM(config, this.ports, config.models.chat);
     this.translateIntent = createIntentTranslator(this.llm).translateIntent;
-    // Per-role lanes share one LLM instance per distinct model, so adding a
-    // lane never needs pairwise equality checks against the existing ones.
     const profileKey = (profile: EngineConfig["models"]["chat"]): string =>
       JSON.stringify([profile.provider, profile.model]);
     const llmByModel = new Map<string, LLM>([[profileKey(config.models.chat), this.llm]]);
@@ -413,7 +368,7 @@ export class CoachAgent {
       const key = profileKey(profile);
       let lane = llmByModel.get(key);
       if (lane === undefined) {
-        lane = new LLM(config, ports, profile);
+        lane = new LLM(config, this.ports, profile);
         llmByModel.set(key, lane);
       }
       return lane;
@@ -502,17 +457,17 @@ export class CoachAgent {
         ),
       ]),
     ) as ToolSet;
-    const decisionToolEnabled =
+    const coachDecisions = ports.coachDecisions;
+    this.decisionTool =
       config.models.chat.provider === "openai-codex" &&
       ports.modelTransportDecorator === undefined &&
-      ports.coachDecisions !== undefined;
-    this.decisionTool = decisionToolEnabled
-      ? createCoachDecisionTool({
-          store: ports.coachDecisions!,
-          randomId: ports.randomId,
-          now: ports.now,
-        })
-      : undefined;
+      coachDecisions !== undefined
+        ? createCoachDecisionTool({
+            store: coachDecisions,
+            randomId: ports.randomId,
+            now: ports.now,
+          })
+        : undefined;
     this.planReferenceTool =
       ports.planningRead === undefined
         ? undefined
@@ -527,34 +482,16 @@ export class CoachAgent {
               (options: unknown) => getTurnContext(options)?.readToolCache,
             ),
           );
-    this.tools = {
-      ...sportTools,
-      ...(this.decisionTool === undefined ? {} : { [COACH_DECISION_TOOL_NAME]: this.decisionTool }),
-      ...(this.planReferenceTool === undefined
-        ? {}
-        : { [PLAN_REFERENCE_TOOL_NAME]: this.planReferenceTool }),
-    };
-    this.desktopTools = {
-      ...this.tools,
-      [PLAN_HANDOFF_TOOL_NAME]: capToolResult(markUntrustedResult(createPlanHandoffTool()), {
-        maxResultTokens,
-      }),
-    };
-    const planIntakeTool = createPlanIntakeTool();
-    this.planTools = {
-      ...(this.decisionTool === undefined ? {} : { [COACH_DECISION_TOOL_NAME]: this.decisionTool }),
-      [PLAN_INTAKE_TOOL_NAME]: planIntakeTool,
-    };
-    ports.onToolsAssembled?.(Object.freeze(Object.keys(this.tools)));
-  }
-
-  private toolsForChat(chatId: string): ToolSet {
-    if (chatId.startsWith("plan:")) return this.planTools;
-    return chatId === "desktop" ? this.desktopTools : this.tools;
+    this.toolSets = assembleCoachToolSets({
+      sportTools,
+      decisionTool: this.decisionTool,
+      planReferenceTool: this.planReferenceTool,
+    });
+    ports.onToolsAssembled?.(Object.freeze(Object.keys(this.toolSets.chat)));
   }
 
   private toolsForTurn(chatId: string): ToolSet {
-    const tools = this.toolsForChat(chatId);
+    const tools = toolSetForChat(this.toolSets, chatId);
     if (!("memory_read" in tools) || this.hasUnshownMemorySection()) return tools;
     const { memory_read: _unshown, ...rest } = tools;
     return rest;
@@ -669,12 +606,6 @@ export class CoachAgent {
     } as Tool;
   }
 
-  // Agent-owned wrapper that records a committed tool write the moment its
-  // tool executes — at the execution boundary, not from the generate result,
-  // because result.toolCalls carries only the last agentic step and would miss
-  // a write committed on an earlier step. Non-write tools pass through untouched.
-  // Composed innermost so it inspects the raw ack (before the untrusted-data
-  // envelope and the size cap can reshape it).
   private wrapWriteTool(name: string, tool: Tool): Tool {
     if (!REPLAY_UNSAFE_TOOL_NAMES.has(name)) return tool;
     const inner = tool.execute;
@@ -693,9 +624,6 @@ export class CoachAgent {
           record.writesCommitted++;
           record.lastWriteSummary = summary;
         }
-        // Evict unconditionally (not just on a recognized summary): the write
-        // may have committed even when its result shape wasn't recognized, and
-        // a spurious eviction only costs one re-read.
         if (MEMORY_MUTATING_TOOL_NAMES.has(name)) {
           const cache = ctx?.readToolCache;
           if (cache !== undefined) evictMemoryReadEntries(cache);
@@ -705,20 +633,11 @@ export class CoachAgent {
     } as Tool;
   }
 
-  /**
-   * Read the sync error-state once at turn start and, when the last sync was
-   * rejected for a corruption-class (HARD) failure, return a degrade-and-disclose
-   * instruction block for the volatile prompt tail. The READ itself fails OPEN:
-   * a missing, unparseable, or schema-invalid error-state file must never brick
-   * a chat turn, so `safeReadJson` returning null yields no block.
-   */
   private buildDegradeBlock(): string | undefined {
     if (this.config.dataSource === "store") return undefined;
     const { errorState, latest } = this.ports.readReferenceState();
     if (errorState?.mitigation !== "block_coaching") return undefined;
 
-    // Prefer the cache's last successful-sync stamp as the "last synced" anchor;
-    // fall back to the failure timestamp when the cache is unavailable.
     const lastSynced = latest?.metadata?.last_updated ?? errorState.ts;
 
     return (
@@ -739,7 +658,7 @@ export class CoachAgent {
   private async flushMemory(
     messages: ModelMessage[],
     trigger: MemoryFlushTrigger,
-    budget?: Pick<TurnBudget, "chargeGenerateCall">,
+    scope: FlushScope = {},
   ): Promise<MemoryFlushOutcome> {
     let lastError: unknown;
     for (let attempt = 1; attempt <= MAX_FLUSH_ATTEMPTS; attempt++) {
@@ -750,7 +669,8 @@ export class CoachAgent {
           memory: this.memory,
           memorySections: getEffectiveSections(this.sport),
           tz: this.tz,
-          budget,
+          budget: scope.budget,
+          turnId: scope.turnId,
         });
       } catch (err) {
         lastError = err;
@@ -792,7 +712,7 @@ export class CoachAgent {
     chatId: string,
     history: ModelMessage[],
     trigger: MemoryFlushTrigger,
-    budget?: Pick<TurnBudget, "chargeGenerateCall">,
+    scope: FlushScope = {},
     currentTurn: ModelMessage[] = [],
   ): Promise<void> {
     const window = [
@@ -804,19 +724,20 @@ export class CoachAgent {
       this.log.info("memory_flush_skipped", { trigger, reason: "no_new_messages" });
       return;
     }
-    await this.flushMemory(window, trigger, budget);
+    await this.flushMemory(window, trigger, scope);
     this.markFlushed(chatId, history.length + currentTurn.length);
   }
 
   settle(chatId?: string): Promise<void> {
     if (chatId === undefined) return drainSessionLocks();
-    return withSessionLock(chatId, async () => {});
+    return withSessionLock(chatId, async () => undefined);
   }
 
   private queueFlush(
     chatId: string,
     messages: ModelMessage[],
     trigger: "stale-reset" | "soft-threshold",
+    turnId: string,
     onFlushed?: () => void,
   ): void {
     void withSessionLock(chatId, async () => {
@@ -827,7 +748,7 @@ export class CoachAgent {
         return;
       }
       try {
-        const outcome = await this.flushMemory(window, trigger);
+        const outcome = await this.flushMemory(window, trigger, { turnId });
         const zeroWrite =
           outcome.writes === 0 &&
           outcome.ledgerAppends === 0 &&
@@ -839,7 +760,7 @@ export class CoachAgent {
               messageCount: window.length,
             }),
           );
-          await this.flushMemory(window, trigger);
+          await this.flushMemory(window, trigger, { turnId });
         }
         this.pendingFlushMessages.delete(chatId);
         onFlushed?.();
@@ -849,79 +770,13 @@ export class CoachAgent {
     });
   }
 
-  // Step-exhaustion recovery: when the model spent all 10 steps on tool calls
-  // (or hit the output cap) and never emitted final text, run one no-tools
-  // completion asking it to summarize. If that yields nothing (or throws), fall
-  // to the static floor — the athlete always gets actionable text and is never
-  // told to blindly "try again", which would re-run already-committed paid side
-  // effects. The recovery call carries NO tools, so it cannot commit a new write.
-  private async recoverStepExhaustedText(
-    systemPrompt: string,
-    text: string,
-    finishReason: FinishReason,
-    messages: ModelMessage[],
-    cacheKey: string,
-    turnBudget: TurnBudget,
-    onTextDelta: (delta: string) => void,
-    signal: AbortSignal,
-  ): Promise<StepExhaustedRecovery> {
-    if (!isStepExhaustedEmpty(text, finishReason)) {
-      return {
-        kind: "unchanged",
-        reply: { text, attributionBasis: "attempt" },
-      };
-    }
-    // Charge OUTSIDE the recovery try/catch: a TurnBudgetExceededError is
-    // terminal everywhere else in the turn loop, so it must propagate to the
-    // outer terminal-budget handler, not degrade to the static floor.
-    turnBudget.chargeGenerateCall();
-    try {
-      const recovery = await this.llm.generate({
-        system: systemPrompt,
-        messages: [...messages, { role: "user", content: RECOVERY_PROMPT }],
-        tools: undefined,
-        caller: "chat",
-        cacheKey,
-        deadlineMs: turnBudget.remainingMs(),
-        onTextDelta,
-        signal,
-      });
-      return recovery.text.trim() !== ""
-        ? {
-            kind: "generated",
-            result: recovery,
-            reply: { text: recovery.text, attributionBasis: "prompt" },
-          }
-        : {
-            kind: "fixed",
-            reply: {
-              text: (await this.english).say(STEP_LIMIT_TRUNCATION_MESSAGE),
-              message: STEP_LIMIT_TRUNCATION_MESSAGE,
-              attributionBasis: "none",
-            },
-          };
-    } catch (recoveryErr) {
-      if (signal.aborted) throw recoveryErr;
-      console.warn("Step-limit recovery completion failed; using truncation floor", recoveryErr);
-      return {
-        kind: "fixed",
-        reply: {
-          text: (await this.english).say(STEP_LIMIT_TRUNCATION_MESSAGE),
-          message: STEP_LIMIT_TRUNCATION_MESSAGE,
-          attributionBasis: "none",
-        },
-      };
-    }
-  }
-
-  private compactionParams(budget?: Pick<TurnBudget, "chargeGenerateCall">) {
+  private compactionParams(budget: Pick<TurnBudget, "chargeGenerateCall">, turnId: string) {
     return {
       llm: this.compactLlm,
       caller: "compact" as const,
+      turnId,
       mustPreserveTokens: this.sport.mustPreserveTokens,
       memory: createMemorySnapshot(this.memory),
-      // Chunk sizing off the effective (capped) window so a 1M provider window
-      // does not scale summary chunks past the estimator ceiling.
       contextWindowTokens: effectiveEstimatorWindowTokens(this.compactContextWindowTokens),
       budget,
     };
@@ -936,12 +791,10 @@ export class CoachAgent {
   }
 
   private emitTurnOutcome(outcome: TurnOutcome): void {
-    // An observability write must never break a turn: a failed outcome emit is
-    // swallowed exactly like the usage-ledger and substrate writes.
     try {
       this.log.info("turn_outcome", { ...outcome });
-    } catch {
-      // Swallow.
+    } catch (error) {
+      this.log.warn("turn_outcome_log_failed", error);
     }
   }
 
@@ -988,6 +841,7 @@ export class CoachAgent {
       untrustedAttachmentText?: string;
       nativeMedia?: readonly ChatNativeMediaInput[];
       attachments?: readonly ChatAttachmentReference[];
+      resumesTurn?: boolean;
     },
     onEvent?: TurnEventHandler,
     onDecision?: (decision: CoachDecisionReadModel) => void,
@@ -1040,6 +894,7 @@ export class CoachAgent {
           this.repairCoachDecisionSession(existingDecision);
         }
         const turnStart = this.ports.now();
+        this.turnUsage.begin(turnId, turn?.resumesTurn === true);
         const emitEvent = (event: TurnEvent): void => {
           try {
             onEvent?.(event);
@@ -1050,10 +905,7 @@ export class CoachAgent {
         emitEvent({ type: "turn-start", turnId, chatId });
         let compactions = 0;
         const turnBudget = createTurnBudget(this.ports.now);
-        // One flush per turn: the latch flips on entry (before the await
-        // resolves) so a thrown flush still consumes the turn's single flush.
         let flushedThisTurn = false;
-        // Single file read: load history + last message time together
         let { messages: history, lastMessageTime } = this.chatStore.load(chatId);
 
         const { fresh, reason } = evaluateSessionFreshness({
@@ -1063,14 +915,8 @@ export class CoachAgent {
           tz: this.tz,
         });
 
-        // Defer a daily reset for one turn when the last exchange is still recent,
-        // so an athlete mid-conversation across the daily boundary isn't archived
-        // out from under them. Malformed timestamps (reason "daily", unparseable)
-        // and idle resets are never deferred.
         const deferDaily = !fresh && reason === "daily" && shouldDeferDailyReset(lastMessageTime);
 
-        // Set only when an automatic archive actually runs this turn — drives the
-        // one-turn model marker and the one-time post-reset athlete notice.
         let archivedAt: string | undefined;
 
         if (!fresh && !deferDaily) {
@@ -1102,6 +948,7 @@ export class CoachAgent {
               chatId,
               ramPending.length > 0 ? [] : (unflushed?.messages ?? []),
               "stale-reset",
+              turnId,
               markDiskFlushed,
             );
           }
@@ -1137,7 +984,7 @@ export class CoachAgent {
           if (!flushedThisTurn) {
             flushedThisTurn = true;
             try {
-              await this.flushNewMessages(chatId, history, "trim", turnBudget);
+              await this.flushNewMessages(chatId, history, "trim", { budget: turnBudget, turnId });
             } catch (err) {
               trimFlushFailed = true;
               this.log.warn(
@@ -1151,7 +998,7 @@ export class CoachAgent {
               dropped,
               previousSummary,
               previousSummaryProvenance,
-              ...this.compactionParams(turnBudget),
+              ...this.compactionParams(turnBudget, turnId),
             });
             compactions++;
             const summaryProvenance =
@@ -1192,16 +1039,16 @@ export class CoachAgent {
         ) {
           if (!flushedThisTurn && !recoveryFlushQueued) {
             flushedThisTurn = true;
-            this.queueFlush(chatId, this.unflushedMessages(chatId, history), "soft-threshold", () =>
-              this.markFlushed(chatId, history.length),
+            this.queueFlush(
+              chatId,
+              this.unflushedMessages(chatId, history),
+              "soft-threshold",
+              turnId,
+              () => this.markFlushed(chatId, history.length),
             );
           }
         }
 
-        // Append a fresh "Current time:" line to the user message so the LLM
-        // always sees the athlete's local time on this turn — the cached system
-        // prefix carries only the TZ name, not the date. Idempotent: safe
-        // across the retry/compaction loop below.
         const userMessageWithTime = appendCurrentTimeLine(userMessage, this.tz);
         const providerUserMessage =
           turn?.untrustedAttachmentText === undefined
@@ -1212,9 +1059,6 @@ export class CoachAgent {
                 truncationNotice: ATTACHMENT_TEXT_TRUNCATION_NOTICE,
               })}`;
 
-        // One-turn model-visible archive marker: after an automatic reset, tell
-        // the model to disclose the fresh session. Not persisted (it is rebuilt
-        // per turn and only emitted on the reset turn).
         const archiveMarkerMsg: ModelMessage | undefined =
           archivedAt !== undefined
             ? { role: "system", content: archiveMarker(archivedAt) }
@@ -1224,7 +1068,6 @@ export class CoachAgent {
             ? undefined
             : { role: "system", content: turn.attachmentContext };
 
-        // Build messages array with new user message
         const userTurnMessage = setMessageProvenance(
           { role: "user", content: userMessageWithTime },
           UNKNOWN_PROVENANCE,
@@ -1245,13 +1088,31 @@ export class CoachAgent {
         let plainTimeoutAttempts = 0;
         let rateLimitAttempts = 0;
         let serverErrorAttempts = 0;
-        let classifiedTerminalFailure: ClassifiedTurnFailure | undefined;
+        let classifiedTerminalFailure: TurnFailure | undefined;
         let streamedText = "";
+        const finishTurn = (status: TurnStatus, templateHash?: string): void => {
+          const ts = this.ports.now();
+          this.emitTurnOutcome({
+            turnId,
+            chatId,
+            ...status,
+            overflowAttempts,
+            timeoutAttempts,
+            rateLimitAttempts,
+            duration_ms: ts - turnStart,
+            compactions,
+          });
+          this.turnUsage.end(turnId, status, {
+            ts,
+            durationMs: ts - turnStart,
+            templateHash: templateHash ?? this.templateHashForChat(chatId, turnTools),
+          });
+        };
 
         const compactInTurn = async () => {
           const compacted = await summarizeInStages({
             messages,
-            ...this.compactionParams(turnBudget),
+            ...this.compactionParams(turnBudget, turnId),
           });
           if (
             shouldCompact({
@@ -1272,19 +1133,14 @@ export class CoachAgent {
           this.memory.reload();
         };
 
-        // Loop-invariant: the prompt cache key derives only from the chat id.
         const cacheKey = sha256_16(chatId);
 
         try {
           while (true) {
             abortController.signal.throwIfAborted();
-            // Between-attempt budget gates: the attempt charge and the wall-clock
-            // check run at the loop top so the deadline stops the NEXT attempt and
-            // never aborts a generate/compaction already in flight.
             turnBudget.chargeAttempt();
             turnBudget.checkDeadline();
 
-            // Preemptive: compact before sending if over budget
             if (
               shouldCompact({
                 messages,
@@ -1295,9 +1151,13 @@ export class CoachAgent {
               if (!flushedThisTurn) {
                 flushedThisTurn = true;
                 try {
-                  await this.flushNewMessages(chatId, history, "pre-compaction", turnBudget, [
-                    userTurnMessage,
-                  ]);
+                  await this.flushNewMessages(
+                    chatId,
+                    history,
+                    "pre-compaction",
+                    { budget: turnBudget, turnId },
+                    [userTurnMessage],
+                  );
                 } catch (err) {
                   this.log.warn("In-turn memory flush failed; compacting without flush", err);
                 }
@@ -1333,10 +1193,9 @@ export class CoachAgent {
                 stopWhen: stepCountIs(10),
                 maxSteps: 10,
                 caller: "chat",
+                turnId,
                 context: ctx,
                 cacheKey,
-                // Cap this call by the turn's remaining wall-clock budget so a retry
-                // after an early timeout inherits only the time the turn has left.
                 deadlineMs: turnBudget.remainingMs(),
                 onTextDelta: onAttemptTextDelta,
                 signal: abortController.signal,
@@ -1363,26 +1222,10 @@ export class CoachAgent {
                 }
                 onDecision?.(decision);
                 emitEvent({ type: "decision-requested", turnId, chatId, decision });
-                this.emitTurnOutcome({
-                  turnId,
-                  chatId,
-                  ok: true,
-                  overflowAttempts,
-                  timeoutAttempts,
-                  rateLimitAttempts,
-                  duration_ms: this.ports.now() - turnStart,
-                  compactions,
-                });
+                finishTurn({ ok: true });
                 return "";
               }
 
-              // A successful "length" finish whose prompt already filled the real
-              // provider window is a context overflow, not a long answer. Route it
-              // through the existing reactive overflow rescue (compact + retry) and
-              // never persist the truncated text — throw a normalized overflow so
-              // the catch block below handles it exactly like a thrown overflow.
-              // Plain output-length truncation (input below the window) falls
-              // through to recoverStepExhaustedText's existing empty-reply handling.
               if (
                 isWindowExceededFinish({
                   finishReason,
@@ -1395,7 +1238,6 @@ export class CoachAgent {
                 throw overflow;
               }
 
-              // Recovery runs only on this success path (before the catch below).
               const resolved = await resolveTurnReply({
                 session: workoutSession,
                 result,
@@ -1413,16 +1255,19 @@ export class CoachAgent {
                 log: this.log,
                 replayUnsafeToolNames: REPLAY_UNSAFE_TOOL_NAMES,
                 recoverStepExhausted: (recoveryText, recoveryFinish, recoveryMessages) =>
-                  this.recoverStepExhaustedText(
-                    systemPrompt,
-                    recoveryText,
-                    recoveryFinish,
-                    recoveryMessages,
+                  recoverStepExhaustedText({
+                    llm: this.llm,
+                    phrasebook: this.english,
+                    system: systemPrompt,
+                    text: recoveryText,
+                    finishReason: recoveryFinish,
+                    messages: recoveryMessages,
                     cacheKey,
-                    turnBudget,
-                    onAttemptTextDelta,
-                    abortController.signal,
-                  ),
+                    turnId,
+                    budget: turnBudget,
+                    onTextDelta: onAttemptTextDelta,
+                    signal: abortController.signal,
+                  }),
               });
               result = resolved.result;
               providerMessages = resolved.messages;
@@ -1471,35 +1316,8 @@ export class CoachAgent {
                 }
               }
 
-              // A turn can run several generations (retry/compaction/overflow
-              // recovery); these usage/cost figures are the FINAL successful
-              // generation's only — not a turn-wide sum across attempts. A true
-              // accumulator over all attempts is deferred.
-              this.ports.usage.append({
-                ts: this.ports.now(),
-                kind: "turn",
-                caller: "chat",
-                provider: this.config.models.chat.provider,
-                model: this.config.models.chat.model,
-                durationMs: this.ports.now() - turnStart,
-                templateHash,
-                ...usageFieldsFromResult(result),
-              });
+              finishTurn({ ok: true }, templateHash);
 
-              this.emitTurnOutcome({
-                turnId,
-                chatId,
-                ok: true,
-                overflowAttempts,
-                timeoutAttempts,
-                rateLimitAttempts,
-                duration_ms: this.ports.now() - turnStart,
-                compactions,
-              });
-
-              // Prefix the one-time post-reset notice onto the first reply after
-              // an automatic archive. Not persisted to history — it is a channel
-              // disclosure, not conversation content.
               responseMessage = coachReplyMessage({
                 reply: effectiveText,
                 message: responseMessage,
@@ -1533,9 +1351,6 @@ export class CoachAgent {
                   ...(ctx.planReference.selection === null
                     ? {}
                     : { planReference: ctx.planReference.selection }),
-                  ...(ctx.planHandoff.suggestion === null
-                    ? {}
-                    : { planHandoff: ctx.planHandoff.suggestion }),
                 });
               }
               if (ctx.planIntake.patch !== null) onPlanIntake?.(ctx.planIntake.patch);
@@ -1544,13 +1359,6 @@ export class CoachAgent {
                   type: "plan-reference",
                   turnId,
                   selection: ctx.planReference.selection,
-                });
-              }
-              if (ctx.planHandoff.suggestion !== null) {
-                emitEvent({
-                  type: "plan-handoff",
-                  turnId,
-                  suggestion: ctx.planHandoff.suggestion,
                 });
               }
               if (workoutSession !== undefined) {
@@ -1566,15 +1374,10 @@ export class CoachAgent {
               return responseText;
             } catch (err) {
               workoutSession?.fail();
-              // The classified budget error is terminal: re-throw it before any
-              // retry branch so a future reordering can never mistake it for one of
-              // the retryable classes and swallow it.
               if (err instanceof TurnBudgetExceededError) throw err;
-              // A committed tool write makes this turn non-replayable: retrying
-              // would re-send the pre-turn messages and could re-run the write.
               const committedWrites = ctx.turnWrites;
               if (committedWrites.writesCommitted > 0) {
-                const failure = classifyError(err, this.ports.classifyFailure);
+                const failure = this.classifyTurnFailure(err);
                 console.warn(
                   JSON.stringify({
                     event: "turn_failed_after_write",
@@ -1583,17 +1386,7 @@ export class CoachAgent {
                     error: (err instanceof Error ? err.message : String(err)).slice(0, 200),
                   }),
                 );
-                this.emitTurnOutcome({
-                  turnId,
-                  chatId,
-                  ok: false,
-                  error_class: failure,
-                  overflowAttempts,
-                  timeoutAttempts,
-                  rateLimitAttempts,
-                  duration_ms: this.ports.now() - turnStart,
-                  compactions,
-                });
+                finishTurn({ ok: false, error_class: failure });
                 emitEvent(
                   await this.createErrorEvent({
                     failure,
@@ -1623,8 +1416,7 @@ export class CoachAgent {
                 return book.say(TAINTED_BY_WRITES_MESSAGE);
               }
               if (attemptObservedText && !isWindowExceededFinishOverflow(err)) throw err;
-              const failure = this.ports.classifyFailure(err);
-              // Reactive: context overflow → flush + compact + retry
+              const failure = this.classifyTurnFailure(err);
               if (failure === "overflow" && overflowAttempts < MAX_OVERFLOW_ATTEMPTS) {
                 overflowAttempts++;
                 try {
@@ -1635,7 +1427,7 @@ export class CoachAgent {
                         chatId,
                         history,
                         "overflow-recovery",
-                        turnBudget,
+                        { budget: turnBudget, turnId },
                         [userTurnMessage],
                       );
                     } catch (flushErr) {
@@ -1659,7 +1451,6 @@ export class CoachAgent {
                 }
                 continue;
               }
-              // Timeout with high context usage → compact + retry (no flush)
               if (failure === "timeout" && timeoutAttempts < MAX_TIMEOUT_ATTEMPTS) {
                 const ratio =
                   estimatePromptTokens({ messages, systemPrompt }) /
@@ -1688,13 +1479,9 @@ export class CoachAgent {
                   continue;
                 }
               }
-              // Rate limit → backoff (respect retry-after) + retry
               if (failure === "rate_limit" && rateLimitAttempts < MAX_RATE_LIMIT_ATTEMPTS) {
                 rateLimitAttempts++;
                 const attemptNo = rateLimitAttempts;
-                // The server hint (if any) is a lower bound; absent one, fall back to a
-                // capped exponential. Either feeds the primitive as the Retry-After
-                // floor so the 120s ceiling and the clamp note are honored bit-for-bit.
                 const requestedMs =
                   retryAfterFloorMs(err, this.ports.extractRetryAfterMs) ??
                   Math.min(
@@ -1717,23 +1504,9 @@ export class CoachAgent {
                     );
                   },
                 });
-                // The backoff sleep is the one place a turn can silently burn
-                // minutes; converting a long Retry-After wait into a clean budget
-                // stop here means the deadline never wedges the session lock.
                 turnBudget.checkDeadline();
                 continue;
               }
-              // Transient server (5xx) or network failure → brief jittered retry.
-              // The residual class: only fires when overflow/timeout/rate_limit did
-              // not match, so a single 502 or connection blip no longer kills the
-              // turn on attempt 1 and discards paid multi-step tool work.
-              // A codex network throw is surfaced as a single attempt and tagged
-              // NetworkError by the bridge's normalizeError. We deliberately cap the
-              // codex network class at zero outer retries to keep it at exactly one
-              // layer; the outer network retry below is for the AI-SDK path, whose
-              // errors are plain TypeErrors (not name="NetworkError") and whose SDK
-              // does zero retries. (Unifying codex network retry with the AI-SDK
-              // path is tracked as a follow-up.)
               const alreadyRetriedNetwork =
                 failure === "network" && err instanceof Error && err.name === "NetworkError";
               if (
@@ -1752,7 +1525,6 @@ export class CoachAgent {
                 turnBudget.checkDeadline();
                 continue;
               }
-              // Rate limit retries exhausted → throw to caller (skip compaction — API is rate limited)
               classifiedTerminalFailure = failure;
               throw err;
             }
@@ -1785,35 +1557,12 @@ export class CoachAgent {
               coachText: streamedText,
               ...(turn?.attachments === undefined ? {} : { attachments: turn.attachments }),
             });
-            this.emitTurnOutcome({
-              turnId,
-              chatId,
-              ok: false,
-              error_class: "interrupted",
-              overflowAttempts,
-              timeoutAttempts,
-              rateLimitAttempts,
-              duration_ms: this.ports.now() - turnStart,
-              compactions,
-            });
+            finishTurn({ ok: false, error_class: "interrupted" }, templateHash);
             emitEvent({ type: "interrupted", turnId, chatId, text: streamedText });
             return streamedText;
           }
-          const failure =
-            classifiedTerminalFailure ?? classifyError(terminalErr, this.ports.classifyFailure);
-          // Single failure-emit point: every terminal throw out of the loop is one
-          // failed turn, so the outcome line fires exactly once before the rethrow.
-          this.emitTurnOutcome({
-            turnId,
-            chatId,
-            ok: false,
-            error_class: failure,
-            overflowAttempts,
-            timeoutAttempts,
-            rateLimitAttempts,
-            duration_ms: this.ports.now() - turnStart,
-            compactions,
-          });
+          const failure = classifiedTerminalFailure ?? this.classifyTurnFailure(terminalErr);
+          finishTurn({ ok: false, error_class: failure });
           emitEvent(
             await this.createErrorEvent({
               failure,
@@ -1835,6 +1584,7 @@ export class CoachAgent {
           if (this.activeChatTurns.get(chatId) === activeTurn) {
             this.activeChatTurns.delete(chatId);
           }
+          this.turnUsage.discard(turnId);
         }
       }
     });
@@ -1891,8 +1641,13 @@ export class CoachAgent {
     return true;
   }
 
+  private classifyTurnFailure(err: unknown): TurnFailure {
+    if (err instanceof Error && err.name === "TurnBudgetExceededError") return "budget";
+    return this.ports.classifyFailure(err, this.config.models.chat.provider);
+  }
+
   private async createErrorEvent(input: {
-    failure: ClassifiedTurnFailure;
+    failure: TurnFailure;
     turnId: string;
     chatId: string;
     overflowAttempts: number;
@@ -1909,31 +1664,10 @@ export class CoachAgent {
       failure === "rate_limit"
         ? failure
         : "unknown";
-    const presentation =
-      failure === "rate_limit"
-        ? {
-            kind: "rate_limit" as const,
-            message: msg("coach.error.rateLimit"),
-          }
-        : failure === "reauth"
-          ? {
-              kind: "provider-auth" as const,
-              message: msg("coach.error.reauthSetup", { provider: "ChatGPT" }),
-            }
-          : failure === "auth"
-            ? {
-                kind: "provider-auth" as const,
-                message: msg("coach.error.providerCredentials"),
-              }
-            : failure === "server_error" || failure === "network" || failure === "timeout"
-              ? {
-                  kind: "provider-down" as const,
-                  message: msg("coach.error.providerDown"),
-                }
-              : {
-                  kind: "unknown" as const,
-                  message: msg("coach.error.unknown"),
-                };
+    const presentation = presentTurnFailure(failure, {
+      provider: this.config.models.chat.provider,
+      claudeCliBilling: this.config.llm.claudeCli?.billing,
+    });
     return {
       type: "error",
       turnId: input.turnId,
@@ -2034,6 +1768,14 @@ export class CoachAgent {
     });
   }
 
+  private notifyDecisionEvent(onEvent: TurnEventHandler | undefined, event: TurnEvent): void {
+    try {
+      onEvent?.(event);
+    } catch (error) {
+      this.log.warn("decision_event_consumer_failed", error);
+    }
+  }
+
   private requireCoachDecisionStore() {
     if (this.ports.coachDecisions === undefined) {
       throw new Error("Coach decisions are unavailable for this engine.");
@@ -2088,21 +1830,17 @@ export class CoachAgent {
       if (!("turnId" in decision.continuation) || !("coachText" in decision.continuation)) {
         throw new Error("Completed decision continuation is incomplete.");
       }
-      try {
-        onEvent?.({
-          type: "turn-start",
-          turnId: decision.continuation.turnId,
-          chatId: decision.chatId,
-        });
-      } catch {}
+      this.notifyDecisionEvent(onEvent, {
+        type: "turn-start",
+        turnId: decision.continuation.turnId,
+        chatId: decision.chatId,
+      });
       this.repairCoachDecisionSession(decision);
-      try {
-        onEvent?.({
-          type: "final-text",
-          turnId: decision.continuation.turnId,
-          text: decision.continuation.coachText,
-        });
-      } catch {}
+      this.notifyDecisionEvent(onEvent, {
+        type: "final-text",
+        turnId: decision.continuation.turnId,
+        text: decision.continuation.coachText,
+      });
       return decision;
     }
     const store = this.requireCoachDecisionStore();
@@ -2111,9 +1849,7 @@ export class CoachAgent {
       throw new Error("Another Coach decision is active.");
     }
     const turnId = this.ports.randomId();
-    try {
-      onEvent?.({ type: "turn-start", turnId, chatId: decision.chatId });
-    } catch {}
+    this.notifyDecisionEvent(onEvent, { type: "turn-start", turnId, chatId: decision.chatId });
     const athleteText = store.getDecisionAthleteText(decision.chatId, decision.decisionId);
     if (athleteText === null) throw new Error("Decision athlete context was not found.");
     const latestAthleteText =
@@ -2129,9 +1865,9 @@ export class CoachAgent {
       turnId,
     });
     const isPlan = decision.chatId.startsWith("plan:");
-    const continuationTools = isPlan ? this.planTools : undefined;
+    const continuationTools = isPlan ? this.toolSets.plan : undefined;
     const lineageTemplateHash = isPlan
-      ? this.templateHashForChat(decision.chatId, this.planTools)
+      ? this.templateHashForChat(decision.chatId, this.toolSets.plan)
       : computeTemplateHash({
           soul: this.sport.soul,
           skills: this.sport.skills,
@@ -2207,51 +1943,56 @@ export class CoachAgent {
     const activeTurn = { turnId, controller: abortController };
     this.activeChatTurns.set(decision.chatId, activeTurn);
     try {
-      const result = await this.llm.generate({
-        system,
-        messages,
-        tools: continuationTools,
-        stopWhen: stepCountIs(10),
-        maxSteps: 10,
-        caller: "chat",
-        context,
-        cacheKey: sha256_16(decision.chatId),
-        signal: abortController.signal,
-        onTextDelta: (delta) => {
-          streamedText += delta;
-          if (!isPlan) {
-            try {
-              onEvent?.({ type: "text_delta", turnId, delta });
-            } catch {}
-          }
-        },
-      });
-      const coachText = result.text.trim();
-      if (coachText === "") throw new Error("Decision continuation returned no Coach text.");
-      if (isPlan) assertPlanCoachReplyAuthority(coachText);
-      const requestedPatch =
-        this.requireCoachDecisionStore().getDecisionPlanIntakePatch?.(
-          decision.chatId,
-          decision.decisionId,
-        ) ?? null;
-      const combinedPatch =
-        requestedPatch === null && context.planIntake.patch === null
-          ? null
-          : PlanIntakePatchSchema.parse({
-              ...requestedPatch,
-              ...context.planIntake.patch,
-            });
-      return this.completeCoachDecisionContinuation(
-        decision,
-        coachText,
+      return await traceTurn(
         turnId,
-        {
-          system,
-          messages,
-          templateHash: lineageTemplateHash,
-          planIntakePatch: combinedPatch,
+        async () => {
+          const result = await this.llm.generate({
+            system,
+            messages,
+            tools: continuationTools,
+            stopWhen: stepCountIs(10),
+            maxSteps: 10,
+            caller: "chat",
+            turnId,
+            context,
+            cacheKey: sha256_16(decision.chatId),
+            signal: abortController.signal,
+            onTextDelta: (delta) => {
+              streamedText += delta;
+              if (!isPlan) {
+                this.notifyDecisionEvent(onEvent, { type: "text_delta", turnId, delta });
+              }
+            },
+          });
+          const coachText = result.text.trim();
+          if (coachText === "") throw new Error("Decision continuation returned no Coach text.");
+          if (isPlan) assertPlanCoachReplyAuthority(coachText);
+          const requestedPatch =
+            this.requireCoachDecisionStore().getDecisionPlanIntakePatch?.(
+              decision.chatId,
+              decision.decisionId,
+            ) ?? null;
+          const combinedPatch =
+            requestedPatch === null && context.planIntake.patch === null
+              ? null
+              : PlanIntakePatchSchema.parse({
+                  ...requestedPatch,
+                  ...context.planIntake.patch,
+                });
+          return this.completeCoachDecisionContinuation(
+            decision,
+            coachText,
+            turnId,
+            {
+              system,
+              messages,
+              templateHash: lineageTemplateHash,
+              planIntakePatch: combinedPatch,
+            },
+            onEvent,
+          );
         },
-        onEvent,
+        (error) => this.classifyTurnFailure(error),
       );
     } catch (error) {
       if (!abortController.signal.aborted) throw error;
@@ -2262,10 +2003,19 @@ export class CoachAgent {
         athleteText: "",
         coachText: streamedText,
       });
-      try {
-        onEvent?.({ type: "interrupted", turnId, chatId: decision.chatId, text: streamedText });
-      } catch {}
-      return this.requireCoachDecisionStore().getDecision(decision.chatId, decision.decisionId)!;
+      this.notifyDecisionEvent(onEvent, {
+        type: "interrupted",
+        turnId,
+        chatId: decision.chatId,
+        text: streamedText,
+      });
+      const interruptedDecision = this.requireCoachDecisionStore().getDecision(
+        decision.chatId,
+        decision.decisionId,
+      );
+      if (interruptedDecision === null)
+        throw new Error("Interrupted Coach decision was not found.");
+      return interruptedDecision;
     } finally {
       if (this.activeChatTurns.get(decision.chatId) === activeTurn) {
         this.activeChatTurns.delete(decision.chatId);
@@ -2326,9 +2076,7 @@ export class CoachAgent {
     } catch (error) {
       this.log.warn("decision_session_continuation_write_failed", error);
     }
-    try {
-      onEvent?.({ type: "final-text", turnId, text: coachText });
-    } catch {}
+    this.notifyDecisionEvent(onEvent, { type: "final-text", turnId, text: coachText });
     return completed;
   }
 
@@ -2337,15 +2085,11 @@ export class CoachAgent {
   }
 
   async resetSession(chatId: string): Promise<{ memoryFlushed: boolean }> {
-    // Run under the same per-chat lock chat() uses so a reset cannot interleave
-    // with an in-flight turn for the same chat (which would archive history the
-    // turn is mid-write on).
     return withSessionLock(chatId, async () => {
       const decision = this.ports.coachDecisions?.getDecision(chatId);
       if (decision?.status === "answered" && decision.continuation.status === "pending") {
         throw new Error("Resume the active Coach decision before starting a new conversation.");
       }
-      // Flush before reset to avoid losing un-persisted context
       let memoryFlushed = true;
       let history: ModelMessage[] = [];
       try {

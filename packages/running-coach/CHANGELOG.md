@@ -1,5 +1,61 @@
 # running-coach
 
+## 0.0.18
+
+### Patch Changes
+
+- Updated dependencies [78c0c28]
+- Updated dependencies [dbe61e3]
+- Updated dependencies [a88cdea]
+- Updated dependencies [a4187b3]
+- Updated dependencies [4f34f17]
+- Updated dependencies [9912a8c]
+- Updated dependencies [a94f8f2]
+- Updated dependencies [d928eff]
+- Updated dependencies [c9a1cc7]
+- Updated dependencies [3cb16f8]
+- Updated dependencies [0e2786b]
+- Updated dependencies [02c7694]
+  - @enduragent/core@0.3.0
+  - @enduragent/sport-running@0.1.12
+
+## 0.0.17
+
+### Patch Changes
+
+- Updated dependencies [b0c88aa]
+- Updated dependencies [0eb83f7]
+  - @enduragent/core@0.2.0
+  - @enduragent/sport-running@0.1.11
+
+## 0.0.16
+
+### Patch Changes
+
+- @enduragent/core@0.1.11
+- @enduragent/sport-running@0.1.10
+
+## 0.0.15
+
+### Patch Changes
+
+- Updated dependencies [edd9d10]
+- Updated dependencies [29e7393]
+- Updated dependencies [4346aa2]
+  - @enduragent/core@0.1.10
+  - @enduragent/sport-running@0.1.9
+
+## 0.0.14
+
+### Patch Changes
+
+- Updated dependencies [129a0d1]
+- Updated dependencies [0852155]
+- Updated dependencies [1e3c8f9]
+- Updated dependencies [aae19b5]
+  - @enduragent/core@0.1.9
+  - @enduragent/sport-running@0.1.8
+
 ## 0.0.13
 
 ### Patch Changes

@@ -55,9 +55,20 @@ const EXPECTED_FULL_TABLES = [
   "plan_race_outcome",
   "plan_replacement",
   "plan_settings",
+  "plan_icu_copy",
+  "plan_week_delivery",
+  "plan_cleanup_hold",
+  "activity_review",
+  "ride_file_read",
+  "ride_file_lap",
+  "planning_calendar_setting",
+  "ftp_proposal_state",
+  "ftp_accepted",
+  "plan_start_ftp",
   "plan_source_request",
   "plan_weekly_review",
   "plan_workout",
+  "plan_workout_note",
   "plan_workout_drift",
   "plan_workout_match",
   "planning_request",
@@ -235,6 +246,14 @@ describe("001_init migration", () => {
       { version: 32, name: "032_planning_authority" },
       { version: 33, name: "033_athlete_language" },
       { version: 34, name: "034_planning_pending_checks" },
+      { version: 35, name: "035_plan_calendar_mirror" },
+      { version: 36, name: "036_plan_cleanup_hold" },
+      { version: 37, name: "037_activity_review" },
+      { version: 38, name: "038_one_ftp" },
+      { version: 39, name: "039_plan_workout_note" },
+      { version: 40, name: "040_plan_start_ftp" },
+      { version: 41, name: "041_ride_file_laps" },
+      { version: 42, name: "042_plan_workout_match_activity" },
     ]);
     expect(typeof MIGRATIONS[0].sql).toBe("string");
     expect(MIGRATIONS[0].sql).toContain("CREATE TABLE athlete");
@@ -326,7 +345,7 @@ describe("001_init migration", () => {
     expect(MIGRATIONS[2]!.sql).toBe(MIGRATION_003);
   });
 
-  it("applies all migrations with exactly eighty-three tables and no foreign-key violations", () => {
+  it("applies all migrations with exactly ninety-four tables and no foreign-key violations", () => {
     db = openFull();
     const names = (
       db
@@ -336,7 +355,7 @@ describe("001_init migration", () => {
       .map((row) => row.name)
       .sort();
     expect(names).toEqual([...EXPECTED_FULL_TABLES].sort());
-    expect(names).toHaveLength(83);
+    expect(names).toHaveLength(94);
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   });
 
@@ -623,6 +642,7 @@ describe("001_init migration", () => {
         "training_history_coverage_commit_no_delete",
         "training_history_backfill_checkpoint_no_update",
         "training_history_backfill_checkpoint_no_delete",
+        "ride_file_lap_needs_file",
       ]),
     );
 
@@ -844,6 +864,7 @@ describe("001_init migration", () => {
         table: "activity_analysis_projection",
         orderBy: "canonical_activity_id, source_revision, contract_version, section",
       },
+      { table: "activity_review", orderBy: "activity_id" },
       { table: "analytics_curve_current", orderBy: "singleton" },
       { table: "analytics_curve_evidence", orderBy: "evidence_id" },
       { table: "analytics_curve_generation", orderBy: "generation_id" },
@@ -890,10 +911,18 @@ describe("001_init migration", () => {
       { table: "plan_race_outcome", orderBy: "plan_id" },
       { table: "plan_replacement", orderBy: "previous_plan_id, created_at_ms, id" },
       { table: "plan_settings", orderBy: "plan_id" },
+      { table: "plan_icu_copy", orderBy: "plan_id, date_key, plan_workout_id" },
+      { table: "plan_week_delivery", orderBy: "plan_id" },
+      { table: "plan_cleanup_hold", orderBy: "plan_id" },
+      { table: "planning_calendar_setting", orderBy: "id" },
+      { table: "ftp_proposal_state", orderBy: "id" },
+      { table: "ftp_accepted", orderBy: "set_at_ms, id" },
+      { table: "plan_start_ftp", orderBy: "plan_id" },
       { table: "plan_source_request", orderBy: "conversation_id, created_at_ms, id" },
       { table: "plan_workout", orderBy: "plan_id, date_key, id" },
       { table: "plan_workout_drift", orderBy: "plan_id, detected_at_ms, id" },
       { table: "plan_workout_match", orderBy: "plan_id, activity_date_key, id" },
+      { table: "plan_workout_note", orderBy: "plan_workout_id" },
       { table: "plan_weekly_review", orderBy: "plan_id, week_start_date_key, id" },
       { table: "planned_workout", orderBy: "id" },
       { table: "planning_request", orderBy: "request_id" },
@@ -904,6 +933,8 @@ describe("001_init migration", () => {
       { table: "raw_file", orderBy: "sha256" },
       { table: "repair_fixer_settings", orderBy: "fixer" },
       { table: "repair_log", orderBy: "repair_key" },
+      { table: "ride_file_lap", orderBy: "activity_id, lap_seq" },
+      { table: "ride_file_read", orderBy: "activity_id" },
       { table: "session", orderBy: "session_key" },
       { table: "source_artifact", orderBy: "artifact_key" },
       { table: "source_record", orderBy: "id" },
@@ -917,7 +948,7 @@ describe("001_init migration", () => {
       { table: "workout", orderBy: "workout_key" },
       { table: "zone_set_history", orderBy: "id" },
     ]);
-    expect(DUMP_TABLES).toHaveLength(70);
+    expect(DUMP_TABLES).toHaveLength(81);
     expect(DUMP_TABLES.map(({ table }) => String(table))).not.toContain("source_watermark");
     expect(DUMP_TABLES.map(({ table }) => String(table))).not.toContain("sync_operation");
     expect(DUMP_TABLES.map(({ table }) => String(table))).not.toContain("sync_failure");
@@ -974,7 +1005,7 @@ candidate_id,artifact_kind,artifact_id,member_id,source_kind,source_session_seq,
     }>;
     expect(tables.find((row) => row.name === "sync_failure")?.strict).toBe(1);
     expect(db.prepare("PRAGMA foreign_key_list(sync_failure)").all()).toEqual([]);
-    expect(DUMP_TABLES).toHaveLength(70);
+    expect(DUMP_TABLES).toHaveLength(81);
     expect(DERIVED_TABLES).toHaveLength(12);
     expect(PURE_AUTHORED_TABLES).not.toContain("sync_failure");
     expect(MIXED_AUTHORED_TABLES).not.toContain("sync_failure");
@@ -1033,7 +1064,7 @@ candidate_id,artifact_kind,artifact_id,member_id,source_kind,source_session_seq,
       expect(tables.find((row) => row.name === name)?.strict).toBe(1);
     }
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
-    expect(DUMP_TABLES).toHaveLength(70);
+    expect(DUMP_TABLES).toHaveLength(81);
     expect(DUMP_TABLES.map(({ table }) => table)).not.toContain("analytics_curve_refresh_failure");
     expect(DERIVED_TABLES).not.toContain("analytics_curve_generation");
   });
@@ -1373,7 +1404,141 @@ candidate_id,artifact_kind,artifact_id,member_id,source_kind,source_session_seq,
     expect(() => db!.prepare("DELETE FROM training_history_backfill_checkpoint").run()).toThrow(
       /append-only/,
     );
-    expect(DUMP_TABLES).toHaveLength(70);
+    expect(DUMP_TABLES).toHaveLength(81);
     expect(DERIVED_TABLES).toHaveLength(12);
+  });
+});
+
+describe("040_plan_start_ftp migration", () => {
+  const accepted = (id: string, basis: string) =>
+    `INSERT INTO ftp_accepted (id,athlete_id,watts,previous_watts,basis,set_at_ms,icu_updated_ms,written_at_ms)
+VALUES ('${id}','i1998',276,NULL,'${basis}',884000000000,884000000000,884000000000)`;
+
+  it("keeps earlier accepted FTPs and accepts the two FTPs set at a Plan's first Approve", () => {
+    db = openMigrated();
+    for (const migration of MIGRATIONS.slice(1).filter(({ version }) => version < 40))
+      db.exec(migration.sql);
+    db.exec(accepted("0000000000000000000000000A", "drift"));
+    expect(() => db?.exec(accepted("0000000000000000000000000B", "plan-typed"))).toThrow();
+
+    db.exec(MIGRATIONS.find(({ version }) => version === 40)?.sql ?? "");
+
+    db.exec(accepted("0000000000000000000000000B", "plan-estimate"));
+    db.exec(accepted("0000000000000000000000000C", "plan-typed"));
+    expect(() => db?.exec(accepted("0000000000000000000000000D", "chosen"))).toThrow();
+    expect(
+      db
+        .prepare("SELECT id, basis FROM ftp_accepted ORDER BY id")
+        .all()
+        .map((row) => ({ ...row })),
+    ).toEqual([
+      { id: "0000000000000000000000000A", basis: "drift" },
+      { id: "0000000000000000000000000B", basis: "plan-estimate" },
+      { id: "0000000000000000000000000C", basis: "plan-typed" },
+    ]);
+    expect(
+      db
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='ftp_accepted' AND name NOT LIKE 'sqlite_%'",
+        )
+        .all(),
+    ).toEqual([{ name: "idx_ftp_accepted_set" }]);
+  });
+
+  it("records one first-Approve FTP outcome per Plan, with watts unless it went by feel", () => {
+    db = openFull();
+    const outcome = (outcomeKind: string, watts: number | null) =>
+      `INSERT INTO plan_start_ftp (plan_id,outcome,watts,decided_at_ms) VALUES ('0000000000000000000000000P','${outcomeKind}',${watts === null ? "NULL" : watts},884000000000)`;
+    expect(() => db?.exec(outcome("written", 276))).toThrow(/FOREIGN KEY/);
+    expect(() => db?.exec(outcome("attempted", 276))).toThrow(/FOREIGN KEY/);
+    expect(() => db?.exec(outcome("by-feel", 276))).toThrow(/CHECK/);
+    expect(() => db?.exec(outcome("icu-has", null))).toThrow(/CHECK/);
+    expect(() => db?.exec(outcome("attempted", null))).toThrow(/CHECK/);
+    expect(() => db?.exec(outcome("skipped", null))).toThrow(/CHECK/);
+  });
+});
+
+describe("migration versions", () => {
+  it("runs the migration versions 1 to N with no gap", () => {
+    expect(MIGRATIONS.map((migration) => migration.version)).toEqual(
+      Array.from({ length: MIGRATIONS.length }, (_, index) => index + 1),
+    );
+  });
+});
+
+describe("041_ride_file_laps migration", () => {
+  const RIDE = "a".repeat(64);
+  const read = (activityId: string, readAtMs: number | string, outcome = "'file'") =>
+    `INSERT INTO ride_file_read (activity_id,read_at_ms,outcome) VALUES ('${activityId}',${readAtMs},${outcome})`;
+  const lap = (seq: number, startUtc: number, elapsedS: number | string, timerS: number) =>
+    `INSERT INTO ride_file_lap (activity_id,lap_seq,start_utc,elapsed_s,timer_s) VALUES ('${RIDE}',${seq},${startUtc},${elapsedS},${timerS})`;
+
+  it("keeps one read per ride with its laps' times, and drops the laps with the read", () => {
+    db = openFull();
+    expect(() => db?.exec(lap(0, 903_508_800, 900, 900))).toThrow(/FOREIGN KEY/);
+    db.exec(read(RIDE, 903_484_800_000));
+    db.exec(lap(0, 903_508_800, 900, 900));
+    db.exec(lap(1, 903_509_700, 660, 600));
+    expect(() => db?.exec(read(RIDE, 903_484_800_001))).toThrow(/UNIQUE/);
+    expect(() => db?.exec(lap(1, 903_509_700, 660, 600))).toThrow(/UNIQUE/);
+
+    db.exec(`DELETE FROM ride_file_read WHERE activity_id='${RIDE}'`);
+
+    expect(db.prepare("SELECT count(*) AS laps FROM ride_file_lap").get()).toEqual({ laps: 0 });
+  });
+
+  it("keeps a ride with no original file apart from a file with no laps, and gives it no laps", () => {
+    db = openFull();
+    db.exec(read(RIDE, 903_484_800_000, "'no-file'"));
+    db.exec(read("b".repeat(64), 903_484_800_000));
+
+    expect(() => db?.exec(lap(0, 903_508_800, 900, 900))).toThrow(/no original file/);
+    expect(() => db?.exec(read("c".repeat(64), 1, "'laps'"))).toThrow(/CHECK/);
+    expect(() => db?.exec(read("c".repeat(64), 1, "NULL"))).toThrow(/NOT NULL/);
+    expect(
+      db
+        .prepare("SELECT activity_id, outcome FROM ride_file_read ORDER BY activity_id")
+        .all()
+        .map((row) => ({ ...row })),
+    ).toEqual([
+      { activity_id: RIDE, outcome: "no-file" },
+      { activity_id: "b".repeat(64), outcome: "file" },
+    ]);
+  });
+
+  it("refuses ids, times and types that can't come from a ride's file", () => {
+    db = openFull();
+    expect(() => db?.exec(read("A".repeat(64), 1))).toThrow(/CHECK/);
+    expect(() => db?.exec(read("a".repeat(63), 1))).toThrow(/CHECK/);
+    expect(() => db?.exec(read(RIDE, -1))).toThrow(/CHECK/);
+    expect(() => db?.exec(read(RIDE, 1.5))).toThrow();
+    db.exec(read(RIDE, 1));
+    expect(() => db?.exec(lap(-1, 0, 1, 1))).toThrow(/CHECK/);
+    expect(() => db?.exec(lap(0, -1, 1, 1))).toThrow(/CHECK/);
+    expect(() => db?.exec(lap(0, 0, -1, 1))).toThrow(/CHECK/);
+    expect(() => db?.exec(lap(0, 0, 1, -1))).toThrow(/CHECK/);
+    expect(() => db?.exec(lap(0, 0, 31_536_001, 1))).toThrow(/CHECK/);
+    expect(() => db?.exec(lap(0, 0, "'nine'", 1))).toThrow(/INTEGER/);
+    expect(
+      db
+        .prepare(
+          "SELECT name, strict FROM pragma_table_list WHERE name LIKE 'ride_file_%' ORDER BY name",
+        )
+        .all()
+        .map((row) => ({ ...row })),
+    ).toEqual([
+      { name: "ride_file_lap", strict: 1 },
+      { name: "ride_file_read", strict: 1 },
+    ]);
+  });
+
+  it("puts both tables in the dump and the export, the read before its laps", () => {
+    expect(DERIVED_TABLES).not.toContain("ride_file_read");
+    expect(DERIVED_TABLES).not.toContain("ride_file_lap");
+    expect(PURE_AUTHORED_TABLES.indexOf("ride_file_read")).toBeGreaterThanOrEqual(0);
+    expect(PURE_AUTHORED_TABLES.indexOf("ride_file_read")).toBeLessThan(
+      PURE_AUTHORED_TABLES.indexOf("ride_file_lap"),
+    );
+    expect(MIXED_AUTHORED_TABLES).not.toContain("ride_file_lap");
   });
 });
