@@ -20,8 +20,9 @@ import { readRidePlanDetail } from "./plan-calendar-ride-detail.js";
 import { approveWeeks } from "./plan-calendar-approve.js";
 import { createPlanCalendarReview, type RideVerdictModel } from "./plan-calendar-review.js";
 import { decideRide, readRides } from "./plan-calendar-rides.js";
-import { readFtp, readOneFtp, type OneFtpDeps } from "./one-ftp.js";
+import { readFtp, readOneFtp, type OneFtpReadDeps } from "./one-ftp.js";
 import { answerFtp } from "./one-ftp-answer.js";
+import { createFtpProposalRideReader } from "./one-ftp-ride.js";
 import { createRideFtpReader } from "./one-ftp-rides.js";
 import type { IcuSportSettingsPort } from "./one-ftp-icu.js";
 import { createStoredFtpTestResults, type FtpTestResultSource } from "./one-ftp-tests.js";
@@ -78,7 +79,13 @@ export function createPlanCalendarOperations(
   },
 ): PlanCalendarOperations {
   const mirror = createPlanCalendarMirrorRepository(deps.store);
-  const ftp: OneFtpDeps = {
+  const athleteId = () => deps.ftp?.athleteId() ?? null;
+  const rideFtp = createRideFtpReader({
+    store: deps.store,
+    athleteId,
+    dateKeyOfMs: deps.dateKeyOfMs,
+  });
+  const ftp: OneFtpReadDeps = {
     store: deps.store,
     icu: deps.ftp?.icu ?? NO_ICU_SETTINGS,
     tests: deps.ftp?.tests ?? createStoredFtpTestResults(deps.store),
@@ -86,13 +93,9 @@ export function createPlanCalendarOperations(
     now: deps.now,
     dateKeyOfMs: deps.dateKeyOfMs,
     newId: () => deps.identity.newUlid(),
-    athleteId: () => deps.ftp?.athleteId() ?? null,
+    athleteId,
+    proposalRide: createFtpProposalRideReader({ ...deps, rideFtp }),
   };
-  const rideFtp = createRideFtpReader({
-    store: deps.store,
-    athleteId: ftp.athleteId,
-    dateKeyOfMs: deps.dateKeyOfMs,
-  });
   const review = createPlanCalendarReview({ ...deps, rideFtp });
   const laps = rideFileLaps({
     store: deps.store,
