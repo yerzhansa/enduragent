@@ -249,9 +249,13 @@
         "proposal": {
           "driftAboveBody": "自 {{date}} 以来，eFTP 一直为 {{range}}，比 {{ftp}} W 高出 3% 或更多。教练建议 {{watts}} W，略低于 14 天内的最低估算值（{{lowest}} W）。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
           "driftAboveLapsed": "intervals.icu 的 eFTP 连续 14 天比 {{ftp}} W 高出 3% 或更多。教练建议 {{watts}} W。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
+          "driftAboveLapsedRide": "intervals.icu 的 eFTP 连续 14 天比 {{ftp}} W 高出 3% 或更多。{{ride}}教练建议 {{watts}} W。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
+          "driftAboveRideBody": "自 {{date}} 以来，eFTP 一直为 {{range}}，比 {{ftp}} W 高出 3% 或更多。{{ride}}教练建议 {{watts}} W，略低于 14 天内的最低估算值（{{lowest}} W）。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
           "driftAboveTitle": "intervals.icu 的估算值已连续 14 天高于你的 FTP",
           "driftBelowBody": "自 {{date}} 以来，eFTP 一直为 {{range}}，比 {{ftp}} W 低 3% 或更多。教练建议 {{watts}} W，略低于 14 天内的最低估算值（{{lowest}} W）。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
           "driftBelowLapsed": "intervals.icu 的 eFTP 连续 14 天比 {{ftp}} W 低 3% 或更多。教练建议 {{watts}} W。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
+          "driftBelowLapsedRide": "intervals.icu 的 eFTP 连续 14 天比 {{ftp}} W 低 3% 或更多。{{ride}}教练建议 {{watts}} W。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
+          "driftBelowRideBody": "自 {{date}} 以来，eFTP 一直为 {{range}}，比 {{ftp}} W 低 3% 或更多。{{ride}}教练建议 {{watts}} W，略低于 14 天内的最低估算值（{{lowest}} W）。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
           "driftBelowTitle": "intervals.icu 的估算值已连续 14 天低于你的 FTP",
           "effectDown": "选择“使用 {{watts}} W”后，再确认一次即可写入 intervals.icu 设置。所有目标（包括已有的）都会自动降低约 {{percent}}%。从今天起生效：过去的骑行和过去的回顾保留当时使用的 FTP。选择“保留”后，教练会等待 4 周才再次根据估算值提出建议；计划中的 FTP 测试则始终会得到回应。",
           "effectNoFtp": "选择“使用 {{watts}} W”后，再确认一次即可写入 intervals.icu 设置。从今天起生效：过去的骑行和过去的回顾保留当时使用的 FTP。选择“保留”后，教练会等待 4 周才再次根据估算值提出建议；计划中的 FTP 测试则始终会得到回应。",
@@ -262,6 +266,9 @@
           "planTest": "安排 20 分钟测试",
           "range": "{{low}} 至 {{high}} W",
           "rangeOne": "{{watts}} W",
+          "rideBelow": "在 {{date}} 的 {{workout}} 中未达到目标。",
+          "rideHeld": "在 {{date}} 的 {{workout}} 中保持了 {{range}}。",
+          "rideHeldLevel": "在 {{date}} 的 {{workout}} 中保持了 {{range}}，且心率平稳。",
           "tag": "教练建议 · {{date}}",
           "testBestBody": "在 {{date}} 计划的 20 分钟测试中，你最好的 20 分钟保持了 {{best}} W。教练建议 {{watts}} W，即其 95%。单次骑行绝不会触发建议；只有计划中的 FTP 测试或 14 天的 intervals.icu 估算值才会触发。",
           "testBody": "根据 {{date}} 计划的 20 分钟测试，你的 FTP 为 {{watts}} W，即最好 20 分钟的 95%。单次骑行绝不会触发建议；只有计划中的 FTP 测试或 14 天的 intervals.icu 估算值才会触发。",
@@ -1010,6 +1017,7 @@
       "subtitle": "正在读取此电脑上已保存的连接。刚启动时可能需要稍等。"
     },
     "error": {
+      "claudeCliCheckFailed": "{{product}} 无法完成对 {{computer}} 上 {{claudeCode}} 的检查。",
       "configurationUnavailable": "教练选项暂时不可用。请重新查看初始设置区域。",
       "credentialReenterRequired": "无法使用该已保存的密钥。请重新输入以继续。",
       "credentialRequired": "请使用 {{chatgpt}} 登录，或添加至少一个模型密钥以继续。",

@@ -90,6 +90,7 @@ export type OnboardingErrorCode =
   | "model-selection-required"
   | "endpoint-invalid"
   | "model-runtime-unavailable"
+  | "claude-cli-check-failed"
   | "training-account-mismatch"
   | "intervals-sign-in-denied"
   | "intervals-sign-in-timed-out"
@@ -301,6 +302,13 @@ export function chatGptSignedIn(state: OnboardingState): boolean {
 
 export function chatGptReady(state: OnboardingState): boolean {
   return state.chatGptCredentialState === "stored" && state.chatGptRuntimeState === "ready";
+}
+
+export function chatGptStatusFor(state: OnboardingState): ChatGptStatus {
+  return {
+    state: chatGptSignedIn(state) ? "configured" : "absent",
+    runtimeReady: chatGptReady(state),
+  };
 }
 
 export function withCredentialStatuses(

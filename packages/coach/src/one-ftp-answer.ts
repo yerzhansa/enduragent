@@ -6,7 +6,15 @@ import type {
 } from "@enduragent/coach-contract";
 import { ftpProposalStep, writeIfUnchanged, type FtpProposal } from "@enduragent/engine/calendar";
 import type { IcuRideSettings } from "./one-ftp-icu.js";
-import { check, ftpOwner, readModel, serially, settled, type OneFtpDeps } from "./one-ftp.js";
+import {
+  check,
+  ftpOwner,
+  readModel,
+  serially,
+  settled,
+  type OneFtpDeps,
+  type OneFtpReadDeps,
+} from "./one-ftp.js";
 import {
   readFtpRecord,
   recordAcceptedFtp,
@@ -171,7 +179,7 @@ async function answer(
 }
 
 export async function answerFtp(
-  deps: OneFtpDeps,
+  deps: OneFtpReadDeps,
   request: { readonly answer: PlanCalendarFtpAnswer; readonly expected: PlanCalendarFtpExpected },
 ): Promise<PlanCalendarFtpRead> {
   return serially(deps.store, async () => {

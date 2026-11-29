@@ -252,9 +252,13 @@
         "proposal": {
           "driftAboveBody": "O eFTP tem marcado {{range}} desde {{date}}, 3% ou mais acima de {{ftp}} W. O treinador propõe {{watts}} W, logo abaixo da sua menor estimativa em 14 dias ({{lowest}} W). Uma única pedalada nunca inicia uma proposta; só um teste de FTP planejado ou 14 dias assim fazem isso.",
           "driftAboveLapsed": "O eFTP do intervals.icu ficou 3% ou mais acima de {{ftp}} W por 14 dias. O treinador propõe {{watts}} W. Uma única pedalada nunca inicia uma proposta; só um teste de FTP planejado ou 14 dias assim fazem isso.",
+          "driftAboveLapsedRide": "O eFTP do intervals.icu ficou 3% ou mais acima de {{ftp}} W por 14 dias. {{ride}} O treinador propõe {{watts}} W. Uma única pedalada nunca inicia uma proposta; só um teste de FTP planejado ou 14 dias assim fazem isso.",
+          "driftAboveRideBody": "O eFTP tem marcado {{range}} desde {{date}}, 3% ou mais acima de {{ftp}} W. {{ride}} O treinador propõe {{watts}} W, logo abaixo da sua menor estimativa em 14 dias ({{lowest}} W). Uma única pedalada nunca inicia uma proposta; só um teste de FTP planejado ou 14 dias assim fazem isso.",
           "driftAboveTitle": "A estimativa do intervals.icu está acima do seu FTP há 14 dias",
           "driftBelowBody": "O eFTP tem marcado {{range}} desde {{date}}, 3% ou mais abaixo de {{ftp}} W. O treinador propõe {{watts}} W, logo abaixo da sua menor estimativa em 14 dias ({{lowest}} W). Uma única pedalada nunca inicia uma proposta; só um teste de FTP planejado ou 14 dias assim fazem isso.",
           "driftBelowLapsed": "O eFTP do intervals.icu ficou 3% ou mais abaixo de {{ftp}} W por 14 dias. O treinador propõe {{watts}} W. Uma única pedalada nunca inicia uma proposta; só um teste de FTP planejado ou 14 dias assim fazem isso.",
+          "driftBelowLapsedRide": "O eFTP do intervals.icu ficou 3% ou mais abaixo de {{ftp}} W por 14 dias. {{ride}} O treinador propõe {{watts}} W. Uma única pedalada nunca inicia uma proposta; só um teste de FTP planejado ou 14 dias assim fazem isso.",
+          "driftBelowRideBody": "O eFTP tem marcado {{range}} desde {{date}}, 3% ou mais abaixo de {{ftp}} W. {{ride}} O treinador propõe {{watts}} W, logo abaixo da sua menor estimativa em 14 dias ({{lowest}} W). Uma única pedalada nunca inicia uma proposta; só um teste de FTP planejado ou 14 dias assim fazem isso.",
           "driftBelowTitle": "A estimativa do intervals.icu está abaixo do seu FTP há 14 dias",
           "effectDown": "“Usar {{watts}} W” grava o valor nas suas configurações do intervals.icu depois de mais uma confirmação. Todas as metas, incluindo as que já estão lá, descem sozinhas cerca de {{percent}}%. Vale a partir de hoje: pedaladas e revisões anteriores mantêm o FTP que usaram. Depois de “Manter”, o treinador espera 4 semanas antes de propor de novo com base na estimativa; um teste de FTP planejado sempre tem resposta.",
           "effectNoFtp": "“Usar {{watts}} W” grava o valor nas suas configurações do intervals.icu depois de mais uma confirmação. Vale a partir de hoje: pedaladas e revisões anteriores mantêm o FTP que usaram. Depois de “Manter”, o treinador espera 4 semanas antes de propor de novo com base na estimativa; um teste de FTP planejado sempre tem resposta.",
@@ -265,6 +269,9 @@
           "planTest": "Planejar um teste de 20 minutos",
           "range": "{{low}} a {{high}} W",
           "rangeOne": "{{watts}} W",
+          "rideBelow": "Durante {{workout}} de {{date}}, você ficou abaixo das metas.",
+          "rideHeld": "Durante {{workout}} de {{date}}, você manteve {{range}}.",
+          "rideHeldLevel": "Durante {{workout}} de {{date}}, você manteve {{range}} com a frequência cardíaca estável.",
           "tag": "Proposto pelo treinador · {{date}}",
           "testBestBody": "No seu teste de 20 minutos planejado para {{date}}, você manteve {{best}} W nos melhores 20 minutos. O treinador propõe {{watts}} W, 95% disso. Uma única pedalada nunca inicia uma proposta; só um teste de FTP planejado ou 14 dias de estimativa do intervals.icu fazem isso.",
           "testBody": "Seu teste de 20 minutos planejado para {{date}} coloca seu FTP em {{watts}} W, 95% dos seus melhores 20 minutos. Uma única pedalada nunca inicia uma proposta; só um teste de FTP planejado ou 14 dias de estimativa do intervals.icu fazem isso.",
@@ -1015,6 +1022,7 @@
       "subtitle": "Lendo as conexões já salvas neste computador. Isso pode levar um momento logo após a abertura."
     },
     "error": {
+      "claudeCliCheckFailed": "{{product}} não conseguiu concluir a verificação do {{claudeCode}} em {{computer}}.",
       "configurationUnavailable": "As opções do treinador não estão disponíveis agora. Verifique a área de configuração novamente.",
       "credentialReenterRequired": "Não foi possível usar essa chave salva. Insira-a novamente para continuar.",
       "credentialRequired": "Entre com {{chatgpt}} ou adicione pelo menos uma chave de modelo para continuar.",
