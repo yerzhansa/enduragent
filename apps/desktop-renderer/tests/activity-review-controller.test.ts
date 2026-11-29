@@ -4,11 +4,19 @@ import {
   createActivityReviewController,
   type ActivityReviewState,
 } from "../src/activity-review/controller";
-import { PLAN_ID, TODAY, planWorkout, ride, rideId, rides } from "./activity-review-fixture";
+import {
+  PLAN_ID,
+  TODAY,
+  inPlan,
+  planWorkout,
+  ride,
+  rideId,
+  rides,
+} from "./activity-review-fixture";
 
 const ENDURANCE = planWorkout(1, TODAY, "Easy endurance");
-const ASKED = ride("a", TODAY, { match: { kind: "suggested", ...ENDURANCE } });
-const EARLIER = ride("b", 19980819);
+const ASKED = inPlan(ride("a", TODAY, { match: { kind: "suggested", ...ENDURANCE } }));
+const EARLIER = inPlan(ride("b", 19980819));
 
 interface Pending {
   resolve(value: PlanCalendarRpcResult): void;
@@ -231,5 +239,45 @@ describe("the Activity review controller", () => {
     await test.controller.decide({ kind: "confirm", planWorkoutId: ENDURANCE.planWorkoutId });
     expect(test.ready().choices).toBe("closed");
     expect(test.decisions).toEqual([]);
+  });
+
+  it("answers for the ride's own Plan, and sends nothing once that Plan is read-only", async () => {
+    const test = harness();
+    const closedPlan = `${"0".repeat(25)}Q`;
+    const closed = ride("c", 19980818, {
+      match: { kind: "suggested", ...ENDURANCE },
+      plan: {
+        planId: closedPlan,
+        name: "Synthetic base",
+        status: "closed",
+        lastDateKey: 19980818,
+        trainingWeek: 2,
+      },
+    });
+    const past = ride("p", 19980817, {
+      plan: {
+        planId: closedPlan,
+        name: "Synthetic base",
+        status: "closed-read-only",
+        lastDateKey: 19980818,
+        trainingWeek: 2,
+      },
+    });
+    const opening = test.controller.open();
+    test.readReplies.at(-1)?.resolve(rides([closed, past]));
+    await opening;
+    test.controller.select(rideId("p"));
+    await test.controller.decide({ kind: "extra" });
+    expect(test.decisions).toEqual([]);
+    test.controller.select(rideId("c"));
+    void test.controller.decide({ kind: "extra" });
+    expect(test.decisions).toEqual([
+      {
+        planId: closedPlan,
+        activityId: rideId("c"),
+        expected: { kind: "suggested", planWorkoutId: ENDURANCE.planWorkoutId },
+        decision: { kind: "extra" },
+      },
+    ]);
   });
 });

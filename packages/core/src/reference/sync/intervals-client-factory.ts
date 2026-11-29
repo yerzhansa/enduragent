@@ -13,6 +13,7 @@ export interface RunScopedHttpFactoryArgs {
 export type RunScopedHttpFactory = (args: RunScopedHttpFactoryArgs) => HttpPort;
 
 export const CHAT_PER_REQUEST_TIMEOUT_MS = 30_000;
+export const CHAT_ACTIVITY_FILE_TIMEOUT_MS = 120_000;
 
 const BUCKET_CAPACITY = 30;
 const BUCKET_REFILL_PER_SECOND = 10;
@@ -158,20 +159,25 @@ export function makeAbortableClient(opts: {
   });
 }
 
+function isActivityFile(input: Parameters<typeof globalThis.fetch>[0]): boolean {
+  const url = input instanceof Request ? input.url : String(input);
+  return /\/activity\/[^/]+\/file$/u.test(new URL(url).pathname);
+}
+
 export function makeChatClient(opts: {
   apiKey: string;
   athleteId?: string;
   fetch?: typeof globalThis.fetch;
 }): IntervalsClient {
+  const baseFetch = wrapFetchWithSharedBucket(
+    trackIntervalsCredentialHealth(opts.apiKey, opts.fetch ?? globalThis.fetch),
+  );
+  const chat = wrapFetchWithSignal({ baseFetch, perRequestMs: CHAT_PER_REQUEST_TIMEOUT_MS });
+  const file = wrapFetchWithSignal({ baseFetch, perRequestMs: CHAT_ACTIVITY_FILE_TIMEOUT_MS });
   return new IntervalsClient({
     ...intervalsClientAuth(opts.apiKey),
     athleteId: opts.athleteId,
-    fetch: wrapFetchWithSignal({
-      baseFetch: wrapFetchWithSharedBucket(
-        trackIntervalsCredentialHealth(opts.apiKey, opts.fetch ?? globalThis.fetch),
-      ),
-      perRequestMs: CHAT_PER_REQUEST_TIMEOUT_MS,
-    }),
+    fetch: (input, init) => (isActivityFile(input) ? file : chat)(input, init),
     retry: { maxAttempts: 1 },
   });
 }

@@ -18,6 +18,10 @@ import {
   type LegacyPlanSummary,
   type PlanningOperations,
   type PlanCreationCardModel,
+  type PlanningRequestDelivery,
+  type ChatAttachmentComposerItem,
+  type PlanReferenceSelection,
+  type TranscriptPageTurn,
 } from "@enduragent/coach-contract";
 import {
   createPlanCreationRepository,
@@ -31,8 +35,10 @@ import {
   createFakeIcuSportSettings,
   landIcuEstimate,
   landIcuRideSettings,
+  landIcuStreams,
 } from "./icu-ftp-fake.js";
 import { seedPastFtpChange } from "./past-ftp-change.js";
+import { createFakeRideFiles, type FakeRideFile } from "./ride-file-fake.js";
 import type { PlanMirrorCalendarPort } from "@enduragent/engine";
 import type { CalendarMirrorPort } from "@enduragent/engine/calendar";
 import { createCyclingPlanFtpAdapter } from "@enduragent/sport-cycling";
@@ -50,6 +56,7 @@ import {
   type PlanCreationHost,
 } from "../../../../packages/coach/src/plan-creation-operations.js";
 import { createPlanChangeOperations } from "../../../../packages/coach/src/plan-change-operations.js";
+import { createPlanningReadService } from "../../../../packages/coach/src/planning-read-service.js";
 import { createPlanChangeEventSourceReader } from "../../../../packages/coach/src/plan-change-event-source-reader.js";
 import type { RideVerdictModel } from "../../../../packages/coach/src/plan-calendar-review.js";
 import type { CoachTextFacts } from "@enduragent/engine/coach-text-writer";
@@ -96,11 +103,9 @@ interface QueuedMessage {
   readonly restored: false;
 }
 
-interface TranscriptTurn {
-  readonly turnId: string;
-  readonly completedAt: string;
-  readonly athleteText: string;
-  readonly coachText: string;
+interface CoachReply {
+  readonly text: string;
+  readonly planReference?: PlanReferenceSelection;
 }
 
 const ordinaryCoachReply = "Keep the effort conversational and finish feeling fresh.";
@@ -161,6 +166,8 @@ export class PlanCreationBackend {
     readonly result: PlanChangeApplyResult;
   }[] = [];
   readonly planListRequests: ScriptRequest[] = [];
+  readonly oldPlanRequests: PlanningRequestDelivery[] = [];
+  readonly legacyPlanRequestCalls: string[] = [];
   readonly verdictRequests: CoachTextFacts[] = [];
   readonly verdictReplies: string[] = [];
   private readonly verdicts: RideVerdictModel = {
@@ -176,8 +183,16 @@ export class PlanCreationBackend {
   private changes: ReturnType<typeof createPlanChangeOperations> | undefined;
   private planning: PlanningOperations | undefined;
   private calendarDrain: PlanCalendarDrain | undefined;
+  private calendar:
+    | {
+        readonly store: SqlStore & MigratorStore;
+        readonly operations: ReturnType<typeof createPlanCalendarOperations>;
+      }
+    | undefined;
+  readonly rideFiles = createFakeRideFiles();
   planStateReadFails = false;
   planListReadFails = false;
+  planningRequestsReadFails = false;
   private sequence = 0;
   private instant = 883_612_800_000;
   readonly icuFtp = createFakeIcuSportSettings(
@@ -188,7 +203,9 @@ export class PlanCreationBackend {
   private closeFails = false;
   private queueRevision = 0;
   private queue: QueuedMessage[] = [];
-  private transcript: TranscriptTurn[] = [];
+  private transcript: TranscriptPageTurn[] = [];
+  private nextReply: CoachReply | null = null;
+  private draftAttachments: ChatAttachmentComposerItem[] = [];
   private draftText = "";
   private syncedEventCandidate = {
     id: 17,
@@ -288,7 +305,7 @@ export class PlanCreationBackend {
           });
         }
         if (
-          this.options.keepsDraftText === true &&
+          (this.options.keepsDraftText === true || this.draftAttachments.length > 0) &&
           !coexistence &&
           (request.method === "getChatAttachmentComposer" ||
             request.method === "saveChatAttachmentDraftText")
@@ -324,9 +341,18 @@ export class PlanCreationBackend {
         if (request.method === "listArchivedConversations") {
           return response({ schemaVersion: 1, conversations: pastChats, truncated: false });
         }
-        if (request.method === "resumePlanningRequests") return response({ deliveries: [] });
+        if (request.method === "resumePlanningRequests") {
+          this.legacyPlanRequestCalls.push(request.method);
+          return response({ deliveries: [] });
+        }
         if (request.method === "listPlanningRequests") {
-          return response({ deliveries: [], planCreation: await this.requireHost().readCard() });
+          if (this.planningRequestsReadFails) {
+            throw new Error("Synthetic Plan request read failure");
+          }
+          return response({
+            deliveries: this.oldPlanRequests,
+            planCreation: await this.requireHost().readCard(),
+          });
         }
         if (
           this.planStateReadFails &&
@@ -340,6 +366,9 @@ export class PlanCreationBackend {
               retryable: true,
             },
           });
+        }
+        if (request.method === "getPlanningReadModel") {
+          return response(await this.planningReadModel());
         }
         if (readStoredPlans && request.method === "getPlanState") {
           return response(await this.planState());
@@ -583,8 +612,10 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
   }
 
   private calendarOperations() {
-    return createPlanCalendarOperations({
-      store: this.requireStore(),
+    const store = this.requireStore();
+    if (this.calendar?.store === store) return this.calendar.operations;
+    const operations = createPlanCalendarOperations({
+      store,
       todayDateKey: () => Number(this.civilDate.replaceAll("-", "")),
       calendarConnected: () =>
         this.options.calendarConnected ?? this.options.calendar !== undefined,
@@ -595,9 +626,13 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
         await this.calendarDrain?.kick();
         await this.calendarDrain?.idle();
       },
-      calendar: { mirror: this.options.calendar?.mirror ?? NO_CALENDAR },
+      calendar: {
+        mirror: this.options.calendar?.mirror ?? NO_CALENDAR,
+        rideFile: this.rideFiles.port,
+      },
       coachText: this.verdicts,
       ftp: { icu: this.icuFtp.port, athleteId: () => "i1998" },
+      refreshFtp: () => this.syncFtp(),
       identity: {
         deviceId: async () => "fixture-device",
         newUlid: () => `${++this.sequence}`.padStart(26, "0"),
@@ -609,6 +644,8 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
         return this.changes["plan_change.apply"](request);
       },
     });
+    this.calendar = { store, operations };
+    return operations;
   }
 
   async saveWeekDeliverySetting(weekDelivery: "send-each-week" | "approve-each-week") {
@@ -654,6 +691,26 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
     await this.calendarDrain?.idle();
   }
 
+  replyNext(reply: CoachReply): void {
+    this.nextReply = reply;
+  }
+
+  addPastTurn(turn: TranscriptPageTurn): void {
+    this.transcript.push(turn);
+  }
+
+  attachToDraft(attachment: ChatAttachmentComposerItem): void {
+    this.draftAttachments.push(attachment);
+  }
+
+  async planningReadModel() {
+    return createPlanningReadService({
+      store: this.requireStore(),
+      timezone: "UTC",
+      now: () => Date.parse(`${this.civilDate}T12:00:00.000Z`),
+    }).getPlanningReadModel({});
+  }
+
   setCivilDate(date: string): void {
     this.civilDate = date;
     this.instant = Date.parse(`${date}T00:00:00.000Z`);
@@ -682,6 +739,15 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
 
   failNextClose(): void {
     this.closeFails = true;
+  }
+
+  async failWorkoutNoteSaves(fail: boolean): Promise<void> {
+    await this.requireStore().run(
+      fail
+        ? `CREATE TEMP TRIGGER reject_workout_note BEFORE INSERT ON plan_workout_note
+BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
+        : "DROP TRIGGER reject_workout_note",
+    );
   }
 
   async bumpActivePlanVersion(): Promise<void> {
@@ -738,6 +804,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
     },
     goal: Extract<PlanCreationAnswerInput, { kind: "goal" }>["goal"] = { kind: "fitness" },
     mode: Extract<PlanCreationAnswerInput, { kind: "schedule-mode" }>["mode"] = "fixed",
+    ftp: "by-feel" | "ask" = "by-feel",
   ): Promise<PlanCreationCardModel> {
     const host = this.requireHost();
     if (goal.kind === "event-manual")
@@ -803,7 +870,23 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
         card = confirmed.planCreation;
       }
     }
-    return card;
+    return ftp === "ask" ? card : this.answerFtpByFeel(card);
+  }
+
+  async answerFtpByFeel(card: PlanCreationCardModel): Promise<PlanCreationCardModel> {
+    const question = card.openQuestion;
+    if (question?.kind !== "ftp-question") return card;
+    if (!question.options.some((option) => option.choice === "by-feel"))
+      throw new TypeError("The FTP question offers no by-feel answer");
+    const answered = await this.requireHost()["plan_creation.answer"]({
+      commandId: "seed-training-answer-ftp",
+      creationId: card.creationId,
+      expectedVersion: card.version,
+      answer: { kind: "ftp", ftp: { kind: "by-feel" } },
+    });
+    if (answered.status !== "answered")
+      throw new TypeError("Training seed FTP answer was rejected");
+    return answered.planCreation;
   }
 
   async seedLegacyCommitments(text: string): Promise<void> {
@@ -1120,6 +1203,17 @@ fingerprint,created_at_ms,device_id,hlc_physical_ms,hlc_counter
     }));
   }
 
+  async setWorkoutContent(
+    planWorkoutId: string,
+    content: { readonly blocks: readonly unknown[] },
+    minutes: number,
+  ): Promise<void> {
+    await this.requireStore().run(
+      "UPDATE plan_workout SET structure_json=json_set(structure_json,'$.content',json(?),'$.minutes',?) WHERE id=?",
+      [JSON.stringify(content), minutes, planWorkoutId],
+    );
+  }
+
   async inspectActivation() {
     const store = this.requireStore();
     return {
@@ -1215,7 +1309,18 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
     readonly movingS: number;
     readonly distanceM: number;
     readonly averageWatts?: number;
+    readonly averageHeartRate?: number;
+    readonly load?: number;
+    readonly rpe?: number;
     readonly subSport?: string;
+    readonly source?: string;
+    readonly file?: FakeRideFile;
+    readonly icu?: {
+      readonly ftp?: number;
+      readonly weightedWatts?: number;
+      readonly heartRateZoneSeconds?: readonly number[];
+      readonly streams?: Parameters<typeof landIcuStreams>[2];
+    };
     readonly match?: {
       readonly planId: string;
       readonly planWorkoutId: string;
@@ -1247,7 +1352,21 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
         ride.distanceM,
       ],
     );
-    if (ride.averageWatts !== undefined) {
+    if (ride.icu !== undefined) {
+      await store.run("UPDATE session SET summary_json=? WHERE session_key=?", [
+        canonicalJson({
+          ...(ride.icu.ftp === undefined ? {} : { icu_ftp: ride.icu.ftp }),
+          ...(ride.icu.weightedWatts === undefined
+            ? {}
+            : { icu_weighted_avg_watts: ride.icu.weightedWatts }),
+          ...(ride.icu.heartRateZoneSeconds === undefined
+            ? {}
+            : { icu_hr_zone_times: [...ride.icu.heartRateZoneSeconds] }),
+        }),
+        ride.key,
+      ]);
+    }
+    if (ride.averageWatts !== undefined || ride.icu !== undefined) {
       const artifact = `${ride.key.slice(0, 63)}f`;
       const external = `i${ride.key.slice(0, 6)}${ride.dateKey}`;
       await store.run(
@@ -1279,17 +1398,29 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
             activity: {
               id: external,
               name: ride.name,
-              average_watts: ride.averageWatts,
+              ...(ride.averageWatts === undefined ? {} : { average_watts: ride.averageWatts }),
+              ...(ride.averageHeartRate === undefined
+                ? {}
+                : { average_heartrate: ride.averageHeartRate }),
+              ...(ride.load === undefined ? {} : { icu_training_load: ride.load }),
+              ...(ride.rpe === undefined ? {} : { icu_rpe: ride.rpe }),
+              ...(ride.source === undefined ? {} : { source: ride.source }),
               start_date_local: `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}T08:00:00`,
               type: "Ride",
             },
             concerns: {},
-            dedup: {},
+            dedup: { start_utc: startUtc / 1000 },
             schema_version: 1,
           }),
           artifact,
         ],
       );
+      this.rideFiles.seed(
+        external,
+        { startS: startUtc / 1000, movingS: ride.movingS },
+        ride.file ?? {},
+      );
+      if (ride.icu?.streams !== undefined) await landIcuStreams(store, external, ride.icu.streams);
     }
     if (ride.match === undefined) return;
     const decided = ride.match.decision === "confirmed" ? this.instant : null;
@@ -1396,7 +1527,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
   }
 
   private attachmentComposer() {
-    return this.draftText.length === 0
+    return this.draftText.length === 0 && this.draftAttachments.length === 0
       ? emptyAttachmentComposer
       : {
           ...emptyAttachmentComposer,
@@ -1406,7 +1537,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
             text: this.draftText,
             state: "active",
             updatedAt: completedAt,
-            attachments: [],
+            attachments: this.draftAttachments,
           },
         };
   }
@@ -1433,25 +1564,32 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     return this.queueSnapshot();
   }
 
-  private runScriptedCoach(): readonly string[] {
+  private async runScriptedCoach(): Promise<readonly string[]> {
     const queued = this.queue[0];
     if (queued === undefined || this.queue.length !== 1 || queued.kind !== "ordinary") {
       throw new TypeError("Scripted Coach requires one ordinary queued message");
     }
     const turnId = `ordinary-turn-${this.transcript.length + 1}`;
+    const reply = this.nextReply ?? { text: ordinaryCoachReply };
+    this.nextReply = null;
+    const reference = reply.planReference;
     this.transcript.push({
       turnId,
       completedAt,
       athleteText: queued.text,
-      coachText: ordinaryCoachReply,
+      coachText: reply.text,
+      ...(reference === undefined ? {} : { planReference: reference }),
     });
     this.queue = [];
     this.queueRevision += 1;
     return [
       JSON.stringify({ type: "turn-start", turnId, chatId: "desktop" }),
-      JSON.stringify({ type: "text_delta", turnId, delta: ordinaryCoachReply }),
-      JSON.stringify({ type: "final-text", turnId, text: ordinaryCoachReply }),
-      JSON.stringify({ snapshot: this.queueSnapshot(), response: { text: ordinaryCoachReply } }),
+      JSON.stringify({ type: "text_delta", turnId, delta: reply.text }),
+      ...(reference === undefined
+        ? []
+        : [JSON.stringify({ type: "plan-reference", turnId, selection: reference })]),
+      JSON.stringify({ type: "final-text", turnId, text: reply.text }),
+      JSON.stringify({ snapshot: this.queueSnapshot(), response: { text: reply.text } }),
     ];
   }
 

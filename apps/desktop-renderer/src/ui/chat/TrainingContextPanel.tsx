@@ -36,7 +36,7 @@ export function TrainingContextPanel(props: {
   const { say, format } = usePhrasebook();
   const training = useEnduragentStore((state) => state.training);
   const planning = useEnduragentStore((state) => state.planSurface);
-  const planActions = useEnduragentStore((state) => state.planningReadActions);
+  const calendar = useEnduragentStore((state) => state.calendarActions);
   const context = training.trainingContext;
   const currentPlan = planning.value?.status === "ready" ? planning.value.plan : null;
   const todayWorkout = currentPlan?.todayWorkout ?? null;
@@ -181,8 +181,7 @@ export function TrainingContextPanel(props: {
           variant="ghost"
           size="sm"
           className="mt-inset -ml-inset text-ink-2"
-          onClick={() => planActions?.openFromChat(currentPlan.navigation)}
-          disabled={planActions === null}
+          onClick={() => calendar?.openThisWeek()}
         >
           {say("chat.trainingContext.openPlan")}
         </Button>

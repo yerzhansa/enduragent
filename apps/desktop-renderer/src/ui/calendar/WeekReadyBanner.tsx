@@ -36,6 +36,40 @@ export function WeekReadyBanner(props: {
   );
 }
 
+export function FirstWeeksBanner(props: {
+  readonly pending: PendingApproval;
+  readonly ftpWatts: number | null;
+  readonly onReview: () => void;
+}): ReactElement {
+  const { say, format } = usePhrasebook();
+  const { count, weeks } = props.pending;
+  const two = weeks.length > 1;
+  const watts =
+    props.ftpWatts === null ? null : format.number(props.ftpWatts, { useGrouping: false });
+  return (
+    <div
+      className="flex flex-wrap items-center gap-2.5 rounded-card border border-line-2 bg-surface px-3.5 py-2.5 text-sm"
+      role="status"
+      data-first-weeks-waiting={props.ftpWatts === null ? "" : "ftp"}
+    >
+      <Calendar className="size-4 text-brand" aria-hidden="true" />
+      <span className="min-w-0 flex-1">
+        <strong>{say("plan.calendar.banner.firstLead")}</strong>{" "}
+        {watts === null
+          ? two
+            ? say("plan.calendar.banner.firstTwo", { count })
+            : say("plan.calendar.banner.firstOne", { count })
+          : two
+            ? say("plan.calendar.banner.firstTwoFtp", { count, watts })
+            : say("plan.calendar.banner.firstOneFtp", { count, watts })}
+      </span>
+      <Button type="button" onClick={props.onReview}>
+        {say("plan.calendar.banner.review")}
+      </Button>
+    </div>
+  );
+}
+
 export function ReplaceWaitingBanner(props: {
   readonly replacing: PlanCalendarReplacing;
   readonly onReview: () => void;

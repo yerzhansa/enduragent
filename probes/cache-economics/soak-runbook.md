@@ -12,8 +12,8 @@ Measure the real cache economics of the desktop-branch build on your own bot
 over at least one week (the soak). The acceptance band is:
 
 - **>= 60% of chat-role input tokens billed at cache-read pricing**, scoped to
-  breakpoint-capable routes (direct Anthropic, and OpenRouter `qwen/`-prefixed
-  models), AND
+  breakpoint-capable routes (direct Anthropic, and OpenRouter `qwen/`- or
+  `anthropic/`-prefixed models), AND
 - **projected steady-state <= $0.25/day** on your real usage.
 
 Falling below either bound **reprices the product cost story — it is a report
@@ -52,9 +52,11 @@ is a required field in the report.
 1. Record the soak-start instant: `date -u +%Y-%m-%dT%H:%M:%SZ`.
 2. From the `desktop` branch, run the bot the way you normally run it locally
    (`pnpm dev` with your real `.env`), on a **breakpoint-capable chat route** —
-   a direct Anthropic key, or OpenRouter with a `qwen/`-prefixed model. The
-   stock OpenRouter default model is not `qwen/`-prefixed, so pin a `qwen/`
-   model explicitly. The ratio bound is only measurable on those routes;
+   a direct Anthropic key, or OpenRouter with a `qwen/`- or `anthropic/`-prefixed
+   model. The stock OpenRouter default model has neither prefix, so pin one
+   explicitly. OpenRouter `anthropic/` lines written before that route got
+   cache markers carry none, so start the soak after updating. The ratio bound
+   is only measurable on those routes;
    soaking on a non-breakpoint-capable route yields zero eligible lines and an
    UNDETERMINED verdict.
 3. Use your existing athlete home (a fresh empty home skews cache behavior). If

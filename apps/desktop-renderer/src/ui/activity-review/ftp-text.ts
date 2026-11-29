@@ -29,15 +29,24 @@ export function useFtpText(): FtpText {
         case "coach-test":
         case "coach-estimate":
           return say("activity.review.ftp.sourceCoach", { date: text.dayMonth(line.dateKey) });
+        case "plan-estimate":
+        case "plan-typed":
+          return say("activity.review.ftp.sourcePlan", { date: text.dayMonth(line.dateKey) });
       }
     },
     rideSource(ftp) {
       if (ftp.setBy === "unknown" || ftp.setOnDateKey === null) {
         return say("activity.review.ftp.sourceFromIntervals");
       }
-      return ftp.setBy === "you"
-        ? say("activity.review.ftp.sourceYou", { date: text.dayMonth(ftp.setOnDateKey) })
-        : say("activity.review.ftp.sourceCoach", { date: text.dayMonth(ftp.setOnDateKey) });
+      const date = text.dayMonth(ftp.setOnDateKey);
+      switch (ftp.setBy) {
+        case "you":
+          return say("activity.review.ftp.sourceYou", { date });
+        case "coach":
+          return say("activity.review.ftp.sourceCoach", { date });
+        case "plan":
+          return say("activity.review.ftp.sourcePlan", { date });
+      }
     },
     historySource(line) {
       switch (line.source) {
@@ -49,6 +58,10 @@ export function useFtpText(): FtpText {
           return say("activity.review.ftp.historyCoachTest");
         case "coach-estimate":
           return say("activity.review.ftp.historyCoachEstimate");
+        case "plan-estimate":
+          return say("activity.review.ftp.historyPlanEstimate");
+        case "plan-typed":
+          return say("activity.review.ftp.historyPlanTyped");
       }
     },
     dayMonth: text.dayMonth,

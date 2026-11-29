@@ -9,6 +9,7 @@ import {
   type PlanCreationAnswerRecord,
   type PlanCreationSnapshot,
 } from "@enduragent/kernel/planning";
+import type { FtpFacts } from "./plan-creation-ftp.js";
 import { startsAfterEvent } from "./plan-creation-start.js";
 
 export type PlanCreationAnswerKey = (typeof PLAN_CREATION_ANSWER_KEYS)[number];
@@ -25,6 +26,7 @@ export interface StoredPlanCreationAnswer {
 
 export interface PlanCreationAnswerFlow {
   readonly order: readonly PlanCreationAnswerKey[];
+  readonly total: number;
   readonly latest: ReadonlyMap<PlanCreationAnswerKey, StoredPlanCreationAnswer>;
   readonly valid: ReadonlyMap<PlanCreationAnswerKey, StoredPlanCreationAnswer>;
   readonly next: PlanCreationAnswerKey | null;
@@ -141,43 +143,52 @@ const currentScheduleModeRunStart = (
   return { mode, sequence };
 };
 
+const FITNESS_ORDER: readonly PlanCreationAnswerKey[] = [
+  "goal",
+  "plan-length",
+  "schedule-mode",
+  "availability",
+  "start-timing",
+  "commitments",
+  "baseline",
+  "success",
+  "restriction",
+];
+const EVENT_ORDER = FITNESS_ORDER.filter((key) => key !== "plan-length");
+
+const asksFtp = (
+  latest: ReadonlyMap<PlanCreationAnswerKey, StoredPlanCreationAnswer>,
+  ftp: FtpFacts | undefined,
+): boolean => {
+  const restriction = latest.get("restriction")?.answer;
+  if (restriction?.kind === "restriction" && restriction.restriction.kind === "no-training")
+    return false;
+  return latest.has("ftp") || (ftp !== undefined && ftp.kind !== "has-ftp");
+};
+
 export function resolvePlanCreationAnswerFlow(
   snapshot: PlanCreationSnapshot,
+  ftp?: FtpFacts,
 ): PlanCreationAnswerFlow {
   const answers = readPlanCreationAnswers(snapshot);
   const latest = new Map<PlanCreationAnswerKey, StoredPlanCreationAnswer>();
   for (const stored of answers) latest.set(stored.answer.kind, stored);
   const goalRun = currentGoalRunStart(answers);
   const scheduleModeRun = currentScheduleModeRunStart(answers);
+  const withFtp = (keys: readonly PlanCreationAnswerKey[]): readonly PlanCreationAnswerKey[] =>
+    asksFtp(latest, ftp) ? [...keys, "ftp"] : keys;
   const order: readonly PlanCreationAnswerKey[] =
     goalRun?.family === "fitness"
-      ? [
-          "goal",
-          "plan-length",
-          "schedule-mode",
-          "availability",
-          "start-timing",
-          "commitments",
-          "baseline",
-          "success",
-          "restriction",
-        ]
+      ? withFtp(FITNESS_ORDER)
       : goalRun !== undefined
-        ? [
-            "goal",
-            "schedule-mode",
-            "availability",
-            "start-timing",
-            "commitments",
-            "baseline",
-            "success",
-            "restriction",
-          ]
+        ? withFtp(EVENT_ORDER)
         : ["goal"];
   const valid = new Map<PlanCreationAnswerKey, StoredPlanCreationAnswer>();
   for (const key of order) {
     const stored = latest.get(key);
     if (stored === undefined) continue;
+    if (key === "ftp" && order.some((earlier) => earlier !== "ftp" && !valid.has(earlier)))
+      continue;
     if (key === "success") {
       const matchesGoal =
         goalRun?.family === "fitness"
@@ -211,5 +222,11 @@ export function resolvePlanCreationAnswerFlow(
     }
     valid.set(key, stored);
   }
-  return { order, latest, valid, next: order.find((key) => !valid.has(key)) ?? null };
+  return {
+    order,
+    total: order.length === 1 ? withFtp(FITNESS_ORDER).length : order.length,
+    latest,
+    valid,
+    next: order.find((key) => !valid.has(key)) ?? null,
+  };
 }

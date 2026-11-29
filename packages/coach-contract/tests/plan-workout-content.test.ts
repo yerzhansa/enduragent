@@ -65,7 +65,107 @@ function draft(builderVersion: string, workouts: readonly object[]) {
   };
 }
 
+const ftpTest: PlanWorkoutContent = {
+  version: 1,
+  zone: "ftp-test",
+  load: 53,
+  why: "set-ftp",
+  blocks: [
+    {
+      kind: "step",
+      step: { part: "warm-up", seconds: 840, target: { kind: "ramp", from: 45, to: 65 } },
+    },
+    {
+      kind: "repeat",
+      times: 2,
+      steps: [
+        { part: "interval", seconds: 60, target: { kind: "steady", percent: 110 } },
+        { part: "recovery", seconds: 120, target: { kind: "steady", percent: 50 } },
+      ],
+    },
+    {
+      kind: "step",
+      step: { part: "recovery", seconds: 300, target: { kind: "steady", percent: 50 } },
+    },
+    { kind: "step", step: { part: "main", seconds: 1_200, target: { kind: "max" } } },
+    {
+      kind: "step",
+      step: { part: "cool-down", seconds: 900, target: { kind: "steady", percent: 45 } },
+    },
+  ],
+};
+
 describe("Plan Workout content", () => {
+  it("keeps a v4 FTP test with its all-out step exactly as stored", () => {
+    const stored = draft("4", [
+      {
+        ...workout,
+        id: "w1-ftp-test",
+        name: "FTP test",
+        kind: "ftp-test",
+        minutes: 60,
+        content: ftpTest,
+      },
+    ]);
+    expect(PlanCreationDraftSchema.parse(structuredClone(stored))).toEqual(stored);
+  });
+
+  it.each([
+    ["a max target with a percent", { kind: "max", percent: 100 }],
+    ["an unknown target kind", { kind: "all-out" }],
+  ])("refuses %s", (_label, target) => {
+    expect(
+      PlanWorkoutContentSchema.safeParse({
+        ...ftpTest,
+        blocks: [{ kind: "step", step: { part: "main", seconds: 3_600, target } }],
+      }).success,
+    ).toBe(false);
+  });
+
+  const allOut = { kind: "max" } as const;
+  it.each([
+    [
+      "in a repeat",
+      {
+        ...ftpTest,
+        blocks: [
+          {
+            kind: "repeat",
+            times: 2,
+            steps: [
+              { part: "interval", seconds: 900, target: allOut },
+              { part: "recovery", seconds: 900, target: { kind: "steady", percent: 50 } },
+            ],
+          },
+        ],
+      },
+    ],
+    [
+      "in a warm-up step",
+      {
+        ...ftpTest,
+        blocks: [{ kind: "step", step: { part: "warm-up", seconds: 3_600, target: allOut } }],
+      },
+    ],
+    ["outside the FTP test zone", { ...ftpTest, zone: "sweet-spot" }],
+  ])("refuses an all-out target %s", (_label, content) => {
+    expect(PlanWorkoutContentSchema.safeParse(content).success).toBe(false);
+  });
+
+  it("refuses an all-out step on a workout that is not the FTP test", () => {
+    const stored = draft("4", [
+      {
+        ...workout,
+        id: "w1-hard",
+        name: "Controlled effort",
+        kind: "hard",
+        minutes: 60,
+        content: ftpTest,
+      },
+    ]);
+    expect(PlanCreationDraftSchema.safeParse(stored).success).toBe(false);
+  });
+
   it.each(["1", "2"])("parses a stored v%s Draft without content unchanged", (version) => {
     const stored = draft(version, [workout]);
     const parsed = PlanCreationDraftSchema.parse(structuredClone(stored));

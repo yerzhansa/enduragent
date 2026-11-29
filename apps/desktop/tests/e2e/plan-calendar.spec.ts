@@ -218,6 +218,10 @@ async function replacementDraft(scenario: Scenario, mode: "fixed" | "flexible" =
   await scenario.page.locator('[data-parity="custom.textarea"]').fill("Ride four steady hours");
   await continueAnswer(scenario, true);
   await choose(scenario, "none");
+  await expect(
+    scenario.page.getByRole("heading", { name: "Set your FTP before the Plan is built" }),
+  ).toBeVisible();
+  await choose(scenario, "by-feel");
   await scenario.page.getByRole("button", { name: "Build Draft", exact: true }).click();
   await expect(
     scenario.page.getByRole("button", { name: "Activate Plan", exact: true }),
@@ -245,12 +249,12 @@ async function confirmReplacement(scenario: Scenario, connected = true) {
   await expect(
     scenario.page.getByRole("region", { name: "Improve fitness", exact: true }),
   ).toHaveCount(0);
-  const openActivePlan = scenario.page.getByRole("button", {
-    name: "Open Active Plan",
-    exact: true,
-  });
-  await expect(openActivePlan).toBeEnabled();
-  await openActivePlan.click();
+  await expect(
+    scenario.page
+      .locator(".chat-surface > header")
+      .getByRole("button", { name: "Open Calendar", exact: true }),
+  ).toBeEnabled();
+  await navigate(scenario, "Plan");
   await expect(active(scenario)).toContainText("Improve fitness");
   await expect(
     active(scenario).getByText(

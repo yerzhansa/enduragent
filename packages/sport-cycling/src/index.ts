@@ -62,7 +62,13 @@ export {
   projectPowerCurveDelta,
 } from "./reference/index.js";
 
-export { buildCreationDraft, creationStart, pickedStart } from "./creation-draft-builder.js";
+export {
+  buildCreationDraft,
+  creationStart,
+  ftpTestPlacement,
+  pickedStart,
+  type FtpTestPlacement,
+} from "./creation-draft-builder.js";
 export {
   COOL_DOWN_PERCENT,
   POWER_RANGE,
@@ -77,8 +83,8 @@ export {
   applySupportingEventIntent,
   supportingEventWorkoutLimitExplanation,
   planChangeRaceWindow,
-  PLAN_CHANGE_RACE_WINDOW_DAYS,
 } from "./plan-change.js";
+export { PLAN_CHANGE_RACE_WINDOW_DAYS } from "./race-window.js";
 export type {
   ScheduleIntent,
   ScheduleChangeDiff,

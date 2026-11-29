@@ -14,7 +14,9 @@ function targetText(entry: WorkoutStep) {
     ? `${value.percent}`
     : value.kind === "range"
       ? `${value.low}-${value.high}`
-      : `${value.from}>${value.to}`;
+      : value.kind === "ramp"
+        ? `${value.from}>${value.to}`
+        : "max";
 }
 
 function rows(content: WorkoutContent | undefined): Row[] {

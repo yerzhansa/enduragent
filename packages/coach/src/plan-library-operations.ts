@@ -32,6 +32,7 @@ import {
   type PlanSummaryRecord,
 } from "@enduragent/kernel/planning";
 import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
+import { readPlanStartRecord, startChoiceOf, startFtpOutcomeDetail } from "./plan-start-ftp.js";
 import type { AuthoredIdentity } from "@enduragent/kernel-node/home";
 import {
   closedPlanCalendar,
@@ -277,7 +278,7 @@ export function createPlanLibraryOperations(input: {
         const detail = await createPlanLifecycleRepository(transactionStore, {
           newId: () => input.identity.newUlid(),
         }).readClosedDetail(parsed.planId);
-        return PlanHistoryResultSchema.parse(
+        const history = PlanHistoryResultSchema.parse(
           detail === null
             ? null
             : {
@@ -291,6 +292,21 @@ export function createPlanLibraryOperations(input: {
                 },
               },
         );
+        if (history === null) return null;
+        const snapshot = history.revision.snapshot;
+        const choice = startChoiceOf(snapshot);
+        if (choice === null) return history;
+        const detailText = startFtpOutcomeDetail(
+          choice,
+          await readPlanStartRecord(transactionStore, history.plan.planId),
+        );
+        const answeredSummaries = snapshot.answeredSummaries.map((summary) =>
+          summary.answerKey === "ftp" ? { ...summary, detail: detailText } : summary,
+        );
+        return {
+          ...history,
+          revision: { ...history.revision, snapshot: { ...snapshot, answeredSummaries } },
+        };
       });
     },
   };

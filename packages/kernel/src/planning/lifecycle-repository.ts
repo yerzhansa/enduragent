@@ -4,6 +4,7 @@ import { createPlanningCommandLedger, fail, PlanCreationStoreError } from "./com
 import type { PlanCreationCommandStamp, PlanCreationStore } from "./creation-repository.js";
 import { addCivilDays } from "./date-keys.js";
 import type { PlanSummaryRecord } from "./repository.js";
+import { deletePlanWorkoutNotesInWindow } from "./workout-note-repository.js";
 
 const UlidSchema = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/u);
 export const PlanCloseResultSchema = z.discriminatedUnion("status", [
@@ -150,6 +151,11 @@ export function createPlanLifecycleRepository(
         input.updatedAtMs,
       ],
     );
+    await deletePlanWorkoutNotesInWindow(store, {
+      planId: input.planId,
+      startDateKey: input.windowStart,
+      endDateKey: input.windowEnd,
+    });
     await store.run(
       `UPDATE plan_week_delivery SET close_choice_json='{"kind":"keep-them"}',updated_at_ms=?
       WHERE plan_id IN (SELECT plan_id FROM plan_cleanup_hold

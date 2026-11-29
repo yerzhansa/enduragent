@@ -74,7 +74,7 @@ function summary(dailyCapUsd = 0.5) {
     routes: [
       {
         provider: "openrouter",
-        model: "anthropic/synthetic",
+        model: "example/synthetic",
         generationCount: 2,
         pricedGenerationCount: 1,
         unpricedGenerationCount: 1,

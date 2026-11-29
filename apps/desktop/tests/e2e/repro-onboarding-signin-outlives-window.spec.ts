@@ -1,6 +1,5 @@
-import { spawn } from "node:child_process";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { homedir, tmpdir } from "node:os";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   expect,
@@ -14,6 +13,7 @@ import {
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "../helpers/desktop-fixture.js";
+import { createScreencastRecorder } from "../helpers/screencast.js";
 
 const TOKEN = "d".repeat(43);
 
@@ -153,69 +153,6 @@ class ScriptedCoach {
   }
 }
 
-interface ScreencastFrame {
-  readonly data: Buffer;
-  readonly at: number;
-}
-
-interface Screencast {
-  readonly name: string;
-  readonly frames: readonly ScreencastFrame[];
-  stop(): Promise<void>;
-}
-
-async function recordScreencast(
-  context: BrowserContext,
-  page: Page,
-  name: string,
-): Promise<Screencast> {
-  const session = await context.newCDPSession(page);
-  const frames: ScreencastFrame[] = [];
-  session.on("Page.screencastFrame", (event) => {
-    frames.push({ data: Buffer.from(event.data, "base64"), at: Date.now() });
-    void session.send("Page.screencastFrameAck", { sessionId: event.sessionId }).catch(() => {});
-  });
-  await session.send("Page.startScreencast", { format: "jpeg", quality: 70 });
-  return {
-    name,
-    frames,
-    stop: async () => {
-      await session.send("Page.stopScreencast").catch(() => undefined);
-    },
-  };
-}
-
-async function writeVideo(
-  path: string,
-  clips: readonly (readonly ScreencastFrame[])[],
-): Promise<void> {
-  const recorded = clips.filter((frames) => frames.length > 0);
-  if (recorded.length === 0) return;
-  const cache = join(homedir(), "Library/Caches/ms-playwright");
-  const folder = (await readdir(cache).catch(() => [] as string[])).find((entry) =>
-    entry.startsWith("ffmpeg-"),
-  );
-  if (folder === undefined) return;
-  const encoder = spawn(
-    join(cache, folder, "ffmpeg-mac"),
-    ["-loglevel", "error", "-f", "image2pipe", "-framerate", "10", "-c:v", "mjpeg", "-i", "pipe:0"]
-      .concat(["-vf", "scale=1180:820:force_original_aspect_ratio=decrease,pad=1180:820:-1:-1"])
-      .concat(["-y", "-an", "-c:v", "vp8", "-b:v", "1M", "-deadline", "realtime", path]),
-    { stdio: ["pipe", "ignore", "ignore"] },
-  );
-  const done = new Promise<void>((resolve) => encoder.once("close", () => resolve()));
-  for (const frames of recorded) {
-    const end = frames.at(-1)!.at + 1_000;
-    let index = 0;
-    for (let at = frames[0]!.at; at <= end; at += 100) {
-      while (index + 1 < frames.length && frames[index + 1]!.at <= at) index += 1;
-      encoder.stdin.write(frames[index]!.data);
-    }
-  }
-  encoder.stdin.end();
-  await done;
-}
-
 interface Desktop {
   readonly page: Page;
   readonly context: BrowserContext;
@@ -255,9 +192,10 @@ const test = base.extend<{ desktop: Desktop }>({
       }
       await context.route(/^https?:\/\//u, (route) => route.abort("blockedbyclient"));
       await context.tracing.start({ screenshots: true, snapshots: true });
-      const screencasts = [await recordScreencast(context, page, "first-window")];
+      const screencast = createScreencastRecorder(context, { testInfo });
+      await screencast.add(page, "first-window");
       const record = async (next: Page, name: string) => {
-        screencasts.push(await recordScreencast(context, next, name));
+        await screencast.add(next, name);
       };
       await expect(page.locator("[data-shell]")).toHaveAttribute("data-onboarding", "settled", {
         timeout: 30_000,
@@ -265,22 +203,16 @@ const test = base.extend<{ desktop: Desktop }>({
       try {
         await use({ page, context, fixture, coach, authorizeLog, record });
       } finally {
+        const failed = testInfo.status !== testInfo.expectedStatus;
+        await screencast.stopAndWrite((fileName) => testInfo.outputPath(fileName));
         const bounded = (work: Promise<unknown>) =>
           Promise.race([
             work.catch(() => undefined),
             new Promise((resolve) => setTimeout(resolve, 5_000)),
           ]);
-        await bounded(Promise.all(screencasts.map((screencast) => screencast.stop())));
-        for (const screencast of screencasts) {
-          await writeVideo(testInfo.outputPath(`${screencast.name}.webm`), [
-            screencast.frames,
-          ]).catch(() => undefined);
-        }
-        await writeVideo(
-          testInfo.outputPath("video.webm"),
-          screencasts.map((screencast) => screencast.frames),
-        ).catch(() => undefined);
-        await bounded(context.tracing.stop({ path: testInfo.outputPath("trace.zip") }));
+        await bounded(
+          context.tracing.stop(failed ? { path: testInfo.outputPath("trace.zip") } : undefined),
+        );
       }
     } finally {
       if (testInfo.status !== testInfo.expectedStatus && fixture !== undefined) {

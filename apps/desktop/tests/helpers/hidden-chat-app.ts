@@ -145,7 +145,9 @@ export async function openHiddenChatApp(input: {
     const page = context.pages().find((c) => c.url().startsWith("enduragent://app/"));
     if (page === undefined) throw new Error("Playwright did not find the Electron renderer");
     await context.route(/^https?:\/\//u, (route) => route.abort("blockedbyclient"));
-    const stopRecording = await recordScreencast(context, page);
+    const stopRecording = await recordScreencast(context, page, {
+      testInfo: { retry: input.testInfo.retry },
+    });
     await expect(page.locator("[data-shell]")).toHaveAttribute("data-onboarding", "settled", {
       timeout: 30_000,
     });

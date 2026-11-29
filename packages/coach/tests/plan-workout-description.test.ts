@@ -10,7 +10,7 @@ import {
   readPlanWorkoutDescriber,
 } from "../src/plan-workout-description.js";
 
-type Kind = "hard" | "endurance" | "long" | "easy" | "event";
+type Kind = "hard" | "endurance" | "long" | "easy" | "event" | "ftp-test";
 
 const GUIDANCE = "Use comfortable perceived effort or your known heart-rate guidance";
 
@@ -41,6 +41,31 @@ async function store(): Promise<SqlStore> {
 }
 
 describe("the intervals.icu text for a Plan workout", () => {
+  it("sends no steps for the FTP test, even with an FTP, so intervals.icu gets its name and length", () => {
+    const row = chatRow("ftp-test", 60, { name: "FTP test" });
+    expect(JSON.parse(row)).toMatchObject({ content: { zone: "ftp-test" } });
+    expect(withFtp(row)).toBeNull();
+    expect(withoutFtp(row)).toBeNull();
+  });
+
+  it("sends no steps for any workout with an all-out step inside a repeat", () => {
+    const content = workoutContent("hard", 45);
+    if (content === undefined) throw new TypeError("No content");
+    const allOut = {
+      ...content,
+      blocks: content.blocks.map((block) =>
+        block.kind === "repeat"
+          ? {
+              ...block,
+              steps: [{ ...block.steps[0], target: { kind: "max" } }, block.steps[1]],
+            }
+          : block,
+      ),
+    };
+    expect(withFtp(chatRow("hard", 45))).not.toBeNull();
+    expect(withFtp(chatRow("hard", 45, { content: allOut }))).toBeNull();
+  });
+
   it.each([
     [
       "hard",

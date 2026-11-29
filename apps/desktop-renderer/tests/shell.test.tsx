@@ -113,12 +113,7 @@ function stubActions(): ChatActions {
     removeAttachment: vi.fn(),
     retryAttachment: vi.fn(),
     selectAttachmentWorkout: vi.fn(),
-    reviewAttachmentInPlan: vi.fn(),
-    continueMessageInPlan: vi.fn(),
-    openPlanningRequest: vi.fn(),
-    retryPlanningRequest: vi.fn(),
-    retryPlanningRequestLoad: vi.fn(),
-    clearPlanningRequestFocus: vi.fn(),
+    retryPlanCreationLoad: vi.fn(),
     startPlanCreation: vi.fn(),
     buildPlanCreationDraft: vi.fn(),
     answerPlanCreation: vi.fn(),
@@ -773,6 +768,33 @@ describe("shell", () => {
       status: "closed",
       resetUncertain: true,
     });
+  });
+
+  it("keeps a retrying credential repair through pane close without raising the gate", async () => {
+    const requireCompletion = vi.fn();
+    useEnduragentStore.getState().bindOnboardingActions({
+      requireCompletion,
+      openRouter: { dismiss: () => undefined },
+    } as unknown as OnboardingController);
+    useEnduragentStore.setState({ onboarding: READY_ONBOARDING });
+    await renderWithLanguage(<Shell onReady={() => {}} />);
+
+    act(() => {
+      useEnduragentStore.getState().patchSettings({
+        credentials: {
+          status: "closed",
+          repairCredential: { retrying: "anthropic", failedResends: 0 },
+        },
+      });
+      useEnduragentStore.getState().closeSettingsPanes();
+    });
+
+    expect(useEnduragentStore.getState().settings.credentials).toEqual({
+      status: "closed",
+      repairCredential: { retrying: "anthropic", failedResends: 0 },
+    });
+    expect(requireCompletion).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-shell="app"]')).not.toBeNull();
   });
 
   it("holds a repair-triggered gate after reconciliation until Start coaching", async () => {

@@ -585,11 +585,6 @@ export function createChatViewAdapter(input: {
         else liveItems.splice(continuationIndex, 0, choiceItem);
       }
     }
-    const planningRequests =
-      controls?.planningRequests?.value ?? EMPTY_CHAT_SURFACE.planningRequests;
-    const planningItems: ChatTranscriptItemView[] = planningRequests
-      .filter((delivery) => delivery.state !== "cancelled")
-      .map((delivery) => ({ kind: "planning-request", delivery }));
     const planCreationItems: readonly ChatTranscriptItemView[] =
       planCreation?.loaded === true && (planCreation.value !== null || planActivated)
         ? [{ kind: "plan-creation", model: planCreation.value }]
@@ -600,7 +595,7 @@ export function createChatViewAdapter(input: {
       planCreation?.discardEvents ?? [],
       planCreationItems,
     );
-    const timeline = stampRecoveredTimeline([...conversationItems, ...planningItems], recovery);
+    const timeline = stampRecoveredTimeline(conversationItems, recovery);
     const planCreationPaused = planCreation?.paused ?? false;
     const planCreationEditingKey = planCreation?.editingKey ?? null;
     const planCreationBlocksWork =
@@ -652,13 +647,12 @@ export function createChatViewAdapter(input: {
       attachmentBusy: attachments?.busy ?? false,
       draftError: attachments?.draftError ?? null,
       attachmentError: attachments?.error ?? null,
-      planningRequests,
-      planningRequestsLoaded: controls?.planningRequests?.loaded ?? false,
-      planningRequestBusyId: controls?.planningRequests?.busyId ?? null,
-      planningRequestError: controls?.planningRequests?.error ?? null,
-      planningRequestFocusId: controls?.planningRequests?.focusId ?? null,
+      sentHandoffMessageIds:
+        controls?.sentHandoffMessageIds ?? EMPTY_CHAT_SURFACE.sentHandoffMessageIds,
       planCreation: planCreation?.value ?? null,
       planCreationLoaded: planCreation?.loaded ?? false,
+      planCreationLoadError: controls?.planCreationLoadError ?? null,
+      planCreationLoading: controls?.planCreationLoading ?? false,
       planCreationBusy: planCreation?.busy ?? false,
       planCreationError: planCreation?.error ?? null,
       planCreationPaused,

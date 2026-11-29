@@ -40,7 +40,7 @@ describe("Plan controller", () => {
     expect(states.at(-1)).toEqual({ status: "unavailable", value: model });
   });
 
-  it("records Chat return navigation without mutating Plan", () => {
+  it("returns to Chat without mutating Plan", () => {
     const navigate = vi.fn();
     const focus = vi.fn();
     const controller = createPlanController({
@@ -60,17 +60,9 @@ describe("Plan controller", () => {
       navigate,
       focus,
     });
-    const target = {
-      destination: "plan" as const,
-      focus: "active-plan" as const,
-      entityId: "plan-1",
-    };
-    controller.openFromChat(target);
-    expect(focus).toHaveBeenCalledWith(target, true);
-    expect(navigate).toHaveBeenCalledWith("plan");
     controller.backToChat();
-    expect(focus).toHaveBeenLastCalledWith(null, false);
-    expect(navigate).toHaveBeenLastCalledWith("chat");
+    expect(focus).toHaveBeenCalledExactlyOnceWith(null, false);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("chat");
   });
 });
 

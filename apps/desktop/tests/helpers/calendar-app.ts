@@ -1,7 +1,13 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, type Browser, type Page, type PlaywrightWorkerArgs } from "@playwright/test";
+import {
+  expect,
+  type Browser,
+  type Locator,
+  type Page,
+  type PlaywrightWorkerArgs,
+} from "@playwright/test";
 import { launchDesktopFixture, type RunningDesktopFixture } from "./desktop-fixture.js";
 import { createMemoryPlanCalendar } from "./plan-calendar-fake.js";
 import { PlanCreationBackend } from "./plan-creation-backend.js";
@@ -118,10 +124,12 @@ export async function openCalendar(scenario: Scenario) {
   await expect(scenario.page.locator('[data-calendar-state="ready"]')).toBeVisible();
 }
 
-export async function snap(scenario: Scenario, name: string) {
+export async function snap(scenario: Scenario, name: string, part?: Locator) {
   if (shots === undefined) return;
   await mkdir(shots, { recursive: true });
-  await scenario.page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
+  const path = join(shots, `${name}.png`);
+  if (part === undefined) await scenario.page.screenshot({ path, fullPage: true });
+  else await part.screenshot({ path });
 }
 
 export function cell(scenario: Scenario, dateKey: number) {
