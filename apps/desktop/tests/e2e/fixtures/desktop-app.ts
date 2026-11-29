@@ -3,7 +3,10 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
-import { desktopFixtureLaunchArgs } from "../../helpers/desktop-fixture-launch-args.js";
+import {
+  desktopFixtureLaunchArgs,
+  desktopFixtureWindowHidden,
+} from "../../helpers/desktop-fixture-launch-args.js";
 
 const require = createRequire(import.meta.url);
 const desktopRoot = resolve(import.meta.dirname, "../../..");
@@ -22,6 +25,11 @@ interface DesktopApplication {
 
 interface DesktopFixtures {
   readonly desktop: DesktopApplication;
+}
+
+interface DesktopOptions {
+  readonly savedConfig: string | undefined;
+  readonly recordDesktopVideo: boolean;
 }
 
 function isolatedEnvironment(paths: DesktopPaths): Record<string, string> {
@@ -43,15 +51,17 @@ function isolatedEnvironment(paths: DesktopPaths): Record<string, string> {
     ENDURAGENT_DEVELOPMENT_USER_DATA: paths.userData,
     ENDURAGENT_ACCEPTANCE_CREDENTIAL_BACKEND: "memory",
     ENDURAGENT_DISPOSABLE_SAFE_STORAGE_CONTEXT: "1",
-    ENDURAGENT_ACCEPTANCE_HIDDEN: "0",
+    ENDURAGENT_ACCEPTANCE_HIDDEN: desktopFixtureWindowHidden(process.env.PWDEBUG) ? "1" : "0",
     ENDURAGENT_STARTUP_TRACE: "1",
     LANG: "en_US.UTF-8",
     TZ: "UTC",
   };
 }
 
-export const test = base.extend<DesktopFixtures>({
-  desktop: async ({ playwright }, use, testInfo) => {
+export const test = base.extend<DesktopFixtures & DesktopOptions>({
+  savedConfig: [undefined, { option: true }],
+  recordDesktopVideo: [false, { option: true }],
+  desktop: async ({ playwright, savedConfig, recordDesktopVideo }, use, testInfo) => {
     const temporaryRoot = await realpath(process.platform === "darwin" ? "/tmp" : tmpdir());
     const scratch = await mkdtemp(join(temporaryRoot, "enduragent-e2e-"));
     const paths = {
@@ -62,6 +72,11 @@ export const test = base.extend<DesktopFixtures>({
       mkdir(paths.athleteHome, { recursive: true, mode: 0o700 }),
       mkdir(paths.userData, { recursive: true, mode: 0o700 }),
     ]);
+    if (savedConfig !== undefined) {
+      const configDirectory = join(paths.athleteHome, "config");
+      await mkdir(configDirectory, { recursive: true, mode: 0o700 });
+      await writeFile(join(configDirectory, "config.yaml"), savedConfig, { mode: 0o600 });
+    }
     const messages: string[] = [];
     let application: ElectronApplication | undefined;
     let page: Page | undefined;
@@ -75,6 +90,14 @@ export const test = base.extend<DesktopFixtures>({
         locale: "en-US",
         timezoneId: "UTC",
         timeout: launchTimeoutMs,
+        ...(recordDesktopVideo
+          ? {
+              recordVideo: {
+                dir: testInfo.outputPath("video"),
+                size: { width: 1180, height: 820 },
+              },
+            }
+          : {}),
       });
       application.process().stderr?.on("data", (chunk: Buffer) => {
         messages.push(chunk.toString());

@@ -192,7 +192,6 @@ const operations: CoachOperations &
       recent7Days: { total: 0, visible: 0, restrictions: [], other: 0 },
     },
   }),
-  saveIntake: async () => ({ schemaVersion: 1, saved: true }),
   getTranscriptPage: async () => ({
     schemaVersion: 1,
     status: "page",
@@ -285,6 +284,7 @@ const spendSummary: SpendSummary = {
   malformedLineCount: 0,
   spendComplete: true,
   capStatus: "below",
+  capMode: "warn",
   cacheReadTokens: 0,
   knownCacheReadSavingsUsd: 0,
   cacheSavingsComplete: true,
@@ -856,6 +856,10 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
           calls.push(`runQueuedCommand:${chatId}`);
           return { snapshot: { schemaVersion: 1, revision: 2, items: [] } };
         },
+        discardQueuedTurn: async ({ chatId, claimId }) => {
+          calls.push(`discardQueuedTurn:${chatId}:${claimId}`);
+          return { schemaVersion: 1, revision: 3, items: [] };
+        },
         retryQueuedTurn: async ({ chatId }) => {
           calls.push(`retryQueuedTurn:${chatId}`);
           return { snapshot: { schemaVersion: 1, revision: 2, items: [] } };
@@ -984,6 +988,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
         params: { chatId: "chat", queuedMessageId: "queued-1" },
       },
       { id: 40, method: "retryQueuedTurn", params: { chatId: "chat", claimId: "claim-1" } },
+      { id: 140, method: "discardQueuedTurn", params: { chatId: "chat", claimId: "claim-1" } },
       { id: 4, method: "getAthleteState", params: {} },
       { id: 41, method: "getPlanningReadModel", params: {} },
       { id: 42, method: "plan.list", params: {} },
@@ -1049,6 +1054,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       "resumeChatQueue:chat",
       "runQueuedCommand:chat",
       "retryQueuedTurn:chat",
+      "discardQueuedTurn:chat:claim-1",
       "getAthleteState",
       "getPlanningReadModel",
       "plan.list",
@@ -1260,19 +1266,10 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
     await client.close();
   });
 
-  it("dispatches authenticated setup, intake, and runtime operations without value echo", async () => {
+  it("dispatches authenticated setup and runtime operations without value echo", async () => {
     const token = "x".repeat(43);
-    const saveIntake = vi.fn(async () => ({ schemaVersion: 1 as const, saved: true as const }));
     const getSetupStatus = vi.fn(async () => ({
       schemaVersion: 1 as const,
-      intake: {
-        swim_skill_floor: null,
-        continuous_distance_capable: null,
-        open_water_comfort: null,
-        prior_bsi: false,
-        clinician_cleared: true,
-        injury_status: "returning" as const,
-      },
       durableTrainingData: true,
     }));
     const configureRuntime = vi.fn(async ({ llm, intervals, session }) => ({
@@ -1317,7 +1314,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       operations: {
         ...operations,
         getSetupStatus,
-        saveIntake,
         configureRuntime,
         getRuntimeConfig,
       },
@@ -1327,29 +1323,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
     const client = await openSocket(rpc);
     client.ws.send(JSON.stringify(createClientHandshakeFrame(token)));
     await client.frames.next();
-    const intake = {
-      swim_skill_floor: null,
-      continuous_distance_capable: null,
-      open_water_comfort: null,
-      prior_bsi: false,
-      clinician_cleared: null,
-      injury_status: "none",
-    } as const;
-    client.ws.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: "intake",
-        method: "saveIntake",
-        params: intake,
-      }),
-    );
-    expect(parseCoachRpcEnvelope(await client.frames.next())).toEqual({
-      jsonrpc: "2.0",
-      id: "intake",
-      result: { schemaVersion: 1, saved: true },
-    });
-    expect(saveIntake).toHaveBeenCalledWith(intake);
-
     client.ws.send(
       JSON.stringify({
         jsonrpc: "2.0",
@@ -1364,14 +1337,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       id: "setup-status",
       result: {
         schemaVersion: 1,
-        intake: {
-          swim_skill_floor: null,
-          continuous_distance_capable: null,
-          open_water_comfort: null,
-          prior_bsi: false,
-          clinician_cleared: true,
-          injury_status: "returning",
-        },
         durableTrainingData: true,
       },
     });
@@ -2056,6 +2021,16 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
     });
     expect(getSpendSummary).toHaveBeenCalledOnce();
     expect(setDailySpendCap).toHaveBeenCalledWith({ dailyCapUsd: 0.75 });
+    client.ws.send(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: "spend-stop",
+        method: "setDailySpendCap",
+        params: { dailyCapUsd: 0.75, mode: "enforce" },
+      }),
+    );
+    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({ id: "spend-stop" });
+    expect(setDailySpendCap).toHaveBeenLastCalledWith({ dailyCapUsd: 0.75, mode: "enforce" });
     client.ws.send(
       JSON.stringify({
         jsonrpc: "2.0",
@@ -3021,7 +2996,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       [
         JSON.stringify({
           jsonrpc: "2.0",
-          id: "strict-intake",
+          id: "removed-intake",
           method: "saveIntake",
           params: {
             swim_skill_floor: null,
@@ -3030,10 +3005,9 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
             prior_bsi: false,
             clinician_cleared: null,
             injury_status: "none",
-            extra: true,
           },
         }),
-        { id: "strict-intake", error: { code: -32602, message: "Invalid params" } },
+        { id: "removed-intake", error: { code: -32601, message: "Method not found" } },
       ],
       [
         JSON.stringify({ jsonrpc: "1.0", id: "recoverable", method: "chat", params: {} }),

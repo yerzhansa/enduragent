@@ -176,6 +176,26 @@ describe("intent translation", () => {
     expect(JSON.parse(options.prompt ?? "null")).toEqual({ text: "my threshold is 220", context });
   });
 
+  it("sends the athlete's notes for the coach to the model when the host supplies them", async () => {
+    const athleteNotes = [
+      {
+        date: "1998-09-10",
+        name: "Endurance ride",
+        text: "My knee was sore after Tuesday.",
+        savedAt: "1998-09-06T19:00:00.000Z",
+      },
+    ];
+    const model = createFakeLLM([JSON.stringify({ status: "unsupported" })]);
+    await createIntentTranslator(model).translateIntent("make Thursday easier", schema, {
+      ...context,
+      athleteNotes,
+    });
+    expect(JSON.parse(model.capturedOpts[0]?.prompt ?? "null")).toEqual({
+      text: "make Thursday easier",
+      context: { ...context, athleteNotes },
+    });
+  });
+
   it("excludes stored athlete fields from the serialized prompt", async () => {
     const privateContext = {
       ...context,

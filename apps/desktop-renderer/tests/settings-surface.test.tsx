@@ -1,6 +1,11 @@
 import { LANGUAGE_OPTIONS } from "@enduragent/i18n";
 import type { CoachClient } from "@enduragent/coach-client";
-import type { LanguageTag, RuntimeConfigSnapshot, SpendSummary } from "@enduragent/coach-contract";
+import type {
+  LanguageTag,
+  RuntimeConfigSnapshot,
+  SpendCapMode,
+  SpendSummary,
+} from "@enduragent/coach-contract";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -39,6 +44,7 @@ import {
   credentialChangesBlocked,
   createCredentialSettingsController,
 } from "../src/settings/credential-controller";
+import { createSettingsPanes } from "../src/settings/panes";
 import { createProviderModelSettingsController } from "../src/settings/provider-model-controller";
 import { createSessionSettingsController } from "../src/settings/session-controller";
 import {
@@ -135,7 +141,7 @@ function llmConfiguration(): OnboardingLlmConfiguration {
         models: [{ value: "vendor/synthetic", label: "Vendor synthetic" }],
       },
     ],
-    active: { provider: "anthropic", model: "synthetic-model" },
+    active: { provider: "anthropic", model: "synthetic-model", kind: "listed" },
   };
 }
 
@@ -203,13 +209,14 @@ function spendSummary(overrides: Partial<SpendSummary> = {}): SpendSummary {
     malformedLineCount: 0,
     spendComplete: false,
     capStatus: "reached",
+    capMode: "warn",
     cacheReadTokens: 400,
     knownCacheReadSavingsUsd: 0,
     cacheSavingsComplete: false,
     routes: [
       {
         provider: "openrouter",
-        model: "anthropic/synthetic",
+        model: "example/synthetic",
         generationCount: 2,
         pricedGenerationCount: 1,
         unpricedGenerationCount: 1,
@@ -316,9 +323,16 @@ function createHarness(options: HarnessOptions = {}) {
         return options.spend === undefined ? spendSummary() : await options.spend();
       }
       if (method === "setDailySpendCap") {
-        const cap = (params as { readonly dailyCapUsd: number }).dailyCapUsd;
+        const { dailyCapUsd: cap, mode } = params as {
+          readonly dailyCapUsd: number;
+          readonly mode?: SpendCapMode;
+        };
         return options.setSpendCap === undefined
-          ? spendSummary({ dailyCapUsd: cap, capStatus: "unknown" })
+          ? spendSummary({
+              dailyCapUsd: cap,
+              capStatus: "unknown",
+              ...(mode === undefined ? {} : { capMode: mode }),
+            })
           : await options.setSpendCap(cap);
       }
       throw new TypeError(`unexpected rpc ${method}`);
@@ -327,6 +341,7 @@ function createHarness(options: HarnessOptions = {}) {
   const directClients: DesktopCoachClientProvider = {
     getClient: async () => client,
     reconnect: async () => client,
+    onConnectionOpen: () => () => {},
     close: async () => {},
   };
   const clients = options.wrapClients?.(directClients) ?? directClients;
@@ -491,30 +506,28 @@ function createHarness(options: HarnessOptions = {}) {
     setInterval: (() => 0) as unknown as typeof globalThis.setInterval,
     clearInterval: (() => {}) as unknown as typeof globalThis.clearInterval,
   });
+  let updateListener: ((state: DesktopUpdateState) => void) | undefined;
   const updateController = createDesktopUpdateController({
     bridge: {
       getUpdateState: async () => options.updateState ?? { status: "idle" },
       checkForUpdates,
       restartToUpdate,
-      onUpdateState: () => () => {},
+      onUpdateState: (listener) => {
+        updateListener = listener;
+        return () => {
+          updateListener = undefined;
+        };
+      },
     },
     view: updateAdapter.view,
   });
+  const panes = createSettingsPanes({
+    coach: coachController,
+    credentials: credentialController,
+    others: [athleteController, conversationController],
+  });
   store.getState().bindSettingsPorts({
-    panes: {
-      activate() {
-        void coachController.activate();
-        void credentialController.activate();
-        void athleteController.activate();
-        void conversationController.activate();
-      },
-      close() {
-        coachController.close();
-        credentialController.close();
-        athleteController.close();
-        conversationController.close();
-      },
-    },
+    panes,
     coach: coachAdapter.port,
     credentials: credentialAdapter.port,
     athlete: athleteAdapter.port,
@@ -546,7 +559,9 @@ function createHarness(options: HarnessOptions = {}) {
     credentialController,
     telegramController,
     spendController,
+    panes,
     startUpdate: () => updateController.start(),
+    publishUpdate: (state: DesktopUpdateState) => updateListener?.(state),
     dispose() {
       coachController.dispose();
       credentialController.dispose();
@@ -619,6 +634,7 @@ beforeEach(() => {
       setCustomModel() {},
       setEndpointMode() {},
       setCustomEndpoint() {},
+      openRouter: { checkCredits() {}, dismiss() {} },
     } as unknown as OnboardingController,
   });
 });
@@ -834,7 +850,7 @@ describe("settings setup inventory", () => {
   it("shows Active ChatGPT in the first Setup row when draft still points at another provider", async () => {
     seedOnboardingPrimaryAi({
       draftProvider: "anthropic",
-      active: { provider: "openai-codex", model: "gpt-5.5" },
+      active: { provider: "openai-codex", model: "gpt-5.5", kind: "listed" },
       chatGpt: { state: "configured", runtimeReady: true },
     });
     await renderSettings({
@@ -847,7 +863,12 @@ describe("settings setup inventory", () => {
         { slot: "openrouter", state: "configured", runtimeState: "stored-inactive" },
         { slot: "intervals-icu", state: "configured", runtimeState: "active" },
       ],
-      llm: () => catalogueWith([CHATGPT_PROVIDER], { provider: "openai-codex", model: "gpt-5.5" }),
+      llm: () =>
+        catalogueWith([CHATGPT_PROVIDER], {
+          provider: "openai-codex",
+          model: "gpt-5.5",
+          kind: "listed",
+        }),
     });
 
     const setup = document.querySelector('[data-setup-host="settings"]');
@@ -947,7 +968,7 @@ describe("settings setup inventory", () => {
   it("shows Claude Code in the first Setup row when draft still points at an API key", async () => {
     seedOnboardingPrimaryAi({
       draftProvider: "anthropic",
-      active: { provider: "claude-cli", model: "sonnet" },
+      active: { provider: "claude-cli", model: "sonnet", kind: "listed" },
       extraProviders: [CLAUDE_PROVIDER],
     });
     await renderSettings({
@@ -991,6 +1012,11 @@ describe("settings setup inventory", () => {
     );
 
     await waitFor(() =>
+      expect(document.querySelector('[data-setup-panel="openrouter"]')).not.toBeNull(),
+    );
+    expect(screen.getByRole("button", { name: "Sign in with OpenRouter" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Paste a key instead" }));
+    await waitFor(() =>
       expect(document.querySelector('[data-setup-panel="api-key"]')).not.toBeNull(),
     );
     expect(document.querySelector('[data-setup-menu="ai"]')).toBeNull();
@@ -998,6 +1024,7 @@ describe("settings setup inventory", () => {
     expect(useEnduragentStore.getState().onboarding.configuration?.active).toEqual({
       provider: "anthropic",
       model: "synthetic-model",
+      kind: "listed",
     });
     expect(setupReady(useEnduragentStore.getState())).toBe(true);
   });
@@ -1355,14 +1382,6 @@ describe("settings lifecycle", () => {
     bridge.llmConfiguration.mockImplementation(async () => llmConfiguration());
     bridge.getSetupStatus = vi.fn(async () => ({
       schemaVersion: 1 as const,
-      intake: {
-        swim_skill_floor: null,
-        continuous_distance_capable: null,
-        open_water_comfort: null,
-        prior_bsi: false,
-        clinician_cleared: null,
-        injury_status: "none" as const,
-      },
       durableTrainingData: true,
     }));
     const onboardingView = createOnboardingViewAdapter({
@@ -1532,6 +1551,218 @@ describe("settings lifecycle", () => {
     harness.dispose();
     expect(harness.cancelTelegramPoll).toHaveBeenCalledWith(1);
     harness = undefined;
+  });
+});
+
+describe("settings after a setup change", () => {
+  const OPENROUTER_ACTIVE = {
+    provider: "openrouter",
+    model: "vendor/synthetic",
+    kind: "listed",
+  } as const;
+
+  function recordPaneStatuses() {
+    const coach: string[] = [];
+    const credentials: string[] = [];
+    const stop = useEnduragentStore.subscribe((state, previous) => {
+      if (state.settings.coach !== previous.settings.coach) {
+        coach.push(state.settings.coach.status);
+      }
+      if (state.settings.credentials !== previous.settings.credentials) {
+        credentials.push(state.settings.credentials.status);
+      }
+    });
+    return { coach, credentials, stop };
+  }
+
+  async function coachActive(active: OnboardingLlmConfiguration["active"]): Promise<void> {
+    await waitFor(() => {
+      const coach = useEnduragentStore.getState().settings.coach;
+      expect(coach.status === "ready" ? coach.active : null).toEqual(active);
+    });
+  }
+
+  it("reloads the coach route and the credential rows in place once Setup connects a provider", async () => {
+    let active: OnboardingLlmConfiguration["active"] = {
+      provider: "anthropic",
+      model: "synthetic-model",
+      kind: "listed",
+    };
+    let statuses: readonly CredentialSlotStatus[] = [
+      { slot: "anthropic", state: "configured", runtimeState: "active" },
+    ];
+    const loadCredentialStatuses = vi.fn(async () => statuses);
+    const subject = await renderSettings({
+      llm: () => ({ ...llmConfiguration(), active }),
+      loadCredentialStatuses,
+    });
+    expect(screen.queryByRole("button", { name: "Delete the OpenRouter credential" })).toBeNull();
+
+    active = OPENROUTER_ACTIVE;
+    statuses = [
+      { slot: "anthropic", state: "configured", runtimeState: "stored-inactive" },
+      { slot: "openrouter", state: "configured", runtimeState: "active" },
+    ];
+    const recorded = recordPaneStatuses();
+    act(() => subject.panes.reloadAfterSetup());
+
+    await screen.findByRole("button", { name: "Delete the OpenRouter credential" });
+    await coachActive(active);
+    recorded.stop();
+    expect(recorded.coach).toEqual(["ready"]);
+    expect(recorded.credentials).toEqual(["ready"]);
+    const coach = within(screen.getByRole("region", { name: "Coach" }));
+    expect(coach.getByText("OpenRouter → Vendor synthetic")).toBeInTheDocument();
+    expect(coach.getByText("Active")).toHaveAttribute("data-state", "active");
+  });
+
+  it("keeps an unsaved custom model and its focus while Setup connects a provider", async () => {
+    const user = userEvent.setup();
+    let active: OnboardingLlmConfiguration["active"] = {
+      provider: "anthropic",
+      model: "synthetic-model",
+      kind: "listed",
+    };
+    const subject = await renderSettings({ llm: () => ({ ...llmConfiguration(), active }) });
+    await user.click(screen.getByRole("combobox", { name: /^Model$/u }));
+    await user.click(await screen.findByRole("option", { name: "Other model…" }));
+    const custom = await screen.findByLabelText("Custom model name");
+    await waitFor(() => expect(custom).toHaveFocus());
+    await user.type(custom, "vendor/experimental");
+
+    active = OPENROUTER_ACTIVE;
+    const recorded = recordPaneStatuses();
+    act(() => subject.panes.reloadAfterSetup());
+
+    await coachActive(active);
+    recorded.stop();
+    expect(recorded.coach).not.toContain("loading");
+    expect(recorded.coach).not.toContain("closed");
+    expect(recorded.credentials).not.toContain("loading");
+    expect(screen.getByLabelText("Custom model name")).toHaveValue("vendor/experimental");
+    expect(screen.getByLabelText("Custom model name")).toHaveFocus();
+    const coach = within(screen.getByRole("region", { name: "Coach" }));
+    expect(coach.getByText("Currently active: OpenRouter · vendor/synthetic")).toBeInTheDocument();
+    expect(coach.getByText("Unsaved")).toBeInTheDocument();
+    expect(subject.applyLlmSelection).not.toHaveBeenCalled();
+  });
+
+  it("clears a credential-required save once Setup connects that provider", async () => {
+    const user = userEvent.setup();
+    let active: OnboardingLlmConfiguration["active"] = {
+      provider: "anthropic",
+      model: "synthetic-model",
+      kind: "listed",
+    };
+    const subject = await renderSettings({
+      llm: () => ({ ...llmConfiguration(), active }),
+      applyLlmSelection: async () => ({ status: "refused", reason: "credential-required" }),
+    });
+    const coach = within(screen.getByRole("region", { name: "Coach" }));
+    await user.click(coach.getByRole("combobox", { name: /Provider/u }));
+    await user.click(await screen.findByRole("option", { name: "OpenRouter" }));
+    await coach.findByRole("button", { name: "Review setup" });
+
+    active = OPENROUTER_ACTIVE;
+    act(() => subject.panes.reloadAfterSetup());
+
+    await coachActive(active);
+    expect(coach.queryByRole("button", { name: "Review setup" })).toBeNull();
+    expect(coach.getByText("OpenRouter → Vendor synthetic")).toBeInTheDocument();
+    expect(coach.getByText("Active")).toHaveAttribute("data-state", "active");
+  });
+
+  it("keeps the Coach pane after Review setup and reloads it once Setup connects the provider", async () => {
+    const user = userEvent.setup();
+    let active: OnboardingLlmConfiguration["active"] = {
+      provider: "anthropic",
+      model: "synthetic-model",
+      kind: "listed",
+    };
+    const subject = await renderSettings({
+      llm: () => ({ ...llmConfiguration(), active }),
+      applyLlmSelection: async () => ({ status: "refused", reason: "credential-required" }),
+    });
+    const coach = within(screen.getByRole("region", { name: "Coach" }));
+    await user.click(coach.getByRole("combobox", { name: /Provider/u }));
+    await user.click(await screen.findByRole("option", { name: "OpenRouter" }));
+    await user.click(await coach.findByRole("button", { name: "Review setup" }));
+    expect(useEnduragentStore.getState().settings.coach.status).toBe("error");
+    expect(coach.getByRole("combobox", { name: /Provider/u })).toBeInTheDocument();
+
+    active = OPENROUTER_ACTIVE;
+    act(() => subject.panes.reloadAfterSetup());
+
+    await coachActive(active);
+    expect(coach.getByText("OpenRouter → Vendor synthetic")).toBeInTheDocument();
+  });
+
+  it("reloads the credential rows that Set up again left once Setup connects a provider", async () => {
+    const user = userEvent.setup();
+    let statuses: readonly CredentialSlotStatus[] = [
+      { slot: "anthropic", state: "configured", runtimeState: "active" },
+    ];
+    const subject = await renderSettings({
+      loadCredentialStatuses: async () => statuses,
+      credentialRecoveryStatus: async () => ({ state: "ready", unverifiedEnvelopes: 1 }),
+      resetAllCredentials: async () => {
+        statuses = [];
+        return { status: "reset", keyCleanupPending: false };
+      },
+    });
+    await user.click(screen.getByRole("button", { name: "Remove all credentials" }));
+    const confirmation = screen.getByRole("group", { name: "Remove all credentials?" });
+    await user.click(within(confirmation).getByRole("button", { name: "Remove all credentials" }));
+    await waitFor(() => {
+      useEnduragentStore.getState().settingsPorts?.credentials.openSetup();
+      expect(subject.credentialController.state().status).toBe("closed");
+    });
+    expect(subject.openSetup).toHaveBeenCalledOnce();
+
+    statuses = [{ slot: "openrouter", state: "configured", runtimeState: "active" }];
+    act(() => subject.panes.reloadAfterSetup());
+
+    await screen.findByRole("button", { name: "Delete the OpenRouter credential" });
+  });
+
+  it("does not reload Settings panes after Settings closes", async () => {
+    const llm = vi.fn(llmConfiguration);
+    const loadCredentialStatuses = vi.fn(async (): Promise<readonly CredentialSlotStatus[]> => []);
+    const subject = await renderSettings({ llm, loadCredentialStatuses });
+    act(() => useEnduragentStore.getState().closeSettingsPanes());
+    const loads = llm.mock.calls.length;
+    const credentialLoads = loadCredentialStatuses.mock.calls.length;
+
+    await act(async () => {
+      subject.panes.reloadAfterSetup();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(llm).toHaveBeenCalledTimes(loads);
+    expect(loadCredentialStatuses).toHaveBeenCalledTimes(credentialLoads);
+    expect(useEnduragentStore.getState().settings.coach.status).toBe("closed");
+  });
+
+  it("leaves closed Settings panes closed when Setup connects a provider", () => {
+    const llm = vi.fn(llmConfiguration);
+    const loadCredentialStatuses = vi.fn(async (): Promise<readonly CredentialSlotStatus[]> => []);
+    harness = createHarness({ llm, loadCredentialStatuses });
+    harness.panes.reloadAfterSetup();
+    expect(llm).not.toHaveBeenCalled();
+    expect(loadCredentialStatuses).not.toHaveBeenCalled();
+    expect(useEnduragentStore.getState().settings.coach.status).toBe("closed");
+  });
+
+  it("keeps an open delete confirmation when Setup connects a provider", async () => {
+    const user = userEvent.setup();
+    const loadCredentialStatuses = vi.fn(async (): Promise<readonly CredentialSlotStatus[]> => [
+      { slot: "anthropic", state: "configured", runtimeState: "active" },
+      { slot: "openrouter", state: "configured", runtimeState: "stored-inactive" },
+    ]);
+    const subject = await renderSettings({ loadCredentialStatuses });
+    await user.click(screen.getByRole("button", { name: "Delete the OpenRouter credential" }));
+    act(() => subject.panes.reloadAfterSetup());
+    expect(useEnduragentStore.getState().settings.credentials.status).toBe("confirming");
+    expect(loadCredentialStatuses).toHaveBeenCalledOnce();
   });
 });
 
@@ -1841,6 +2072,12 @@ describe("credential deletion", () => {
     );
     expect(useEnduragentStore.getState().onboarding.readiness.trainingData).toBe(true);
     expect(setupReady(useEnduragentStore.getState())).toBe(true);
+    const trainingRow = document.querySelector<HTMLElement>('[data-setup-row="training"]');
+    expect(trainingRow, "kept rides should leave the training row ready").toHaveAttribute(
+      "data-state",
+      "ready",
+    );
+    expect(trainingRow).toHaveTextContent("Rides saved on this Mac · connect to sync new ones");
     expect(useEnduragentStore.getState().settings.credentials).toMatchObject({
       status: "deleted",
       focus: null,
@@ -1858,6 +2095,7 @@ describe("credential deletion", () => {
     });
 
     await user.click(screen.getByRole("button", { name: "Change the OpenRouter credential" }));
+    await user.click(await screen.findByRole("button", { name: "Paste a key instead" }));
     const secret = await screen.findByLabelText("OpenRouter API key");
     await user.type(secret, "synthetic-openrouter-secret");
     expect(secret).toHaveValue("synthetic-openrouter-secret");
@@ -1933,14 +2171,68 @@ describe("credential deletion", () => {
     expect(setupReady(useEnduragentStore.getState())).toBe(true);
   });
 
-  it("fails closed when deletion leaves saved and active runtime state diverged", async () => {
+  it("reconnects by itself when deletion leaves saved and active runtime state diverged", async () => {
     const user = userEvent.setup();
+    let coachReachable = true;
     const subject = await renderSettings({
       deleteCredential: async () => ({
         credential: "anthropic",
         status: "refused",
         reason: "runtime-state-diverged",
       }),
+      loadCredentialStatuses: async () => {
+        if (!coachReachable) throw new Error("synthetic coach outage");
+        return [
+          { slot: "anthropic", state: "configured", runtimeState: "active" },
+          { slot: "openrouter", state: "configured", runtimeState: "stored-inactive" },
+        ];
+      },
+    });
+
+    coachReachable = false;
+    await user.click(screen.getByRole("button", { name: "Delete the Anthropic credential" }));
+    await user.click(
+      screen.getByRole("button", { name: "Confirm deletion of the Anthropic credential" }),
+    );
+
+    const feedback = await screen.findByText(
+      "The credential was not deleted. Reconnecting to the coach…",
+    );
+    await waitFor(() => expect(feedback.parentElement).toHaveFocus());
+    expect(useEnduragentStore.getState().settings.credentials).toMatchObject({
+      status: "error",
+      kind: "delete",
+      reason: "runtime-state-diverged",
+      repairCredential: { retrying: "anthropic", failedResends: 0 },
+    });
+    expect(screen.queryByRole("button", { name: "Reload credential status" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeDisabled();
+    expect(setupReady(useEnduragentStore.getState())).toBe(true);
+
+    coachReachable = true;
+    await screen.findByText(
+      "The coach could not stop using this credential safely. It was not deleted.",
+      undefined,
+      { timeout: 4_000 },
+    );
+    expect(subject.onReconciled).toHaveBeenCalledExactlyOnceWith(false);
+    expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeEnabled();
+    expect(setupReady(useEnduragentStore.getState())).toBe(true);
+  });
+
+  it("asks for a reload when the coach answers but the key is still not in use", async () => {
+    const user = userEvent.setup();
+    let anthropicRuntime: "active" | "failed" = "active";
+    await renderSettings({
+      deleteCredential: async () => {
+        anthropicRuntime = "failed";
+        return { credential: "anthropic", status: "refused", reason: "runtime-state-diverged" };
+      },
+      loadCredentialStatuses: async () => [
+        { slot: "anthropic", state: "configured", runtimeState: anthropicRuntime },
+        { slot: "openrouter", state: "configured", runtimeState: "stored-inactive" },
+      ],
     });
 
     await user.click(screen.getByRole("button", { name: "Delete the Anthropic credential" }));
@@ -1948,26 +2240,16 @@ describe("credential deletion", () => {
       screen.getByRole("button", { name: "Confirm deletion of the Anthropic credential" }),
     );
 
-    const feedback = await screen.findByText(
+    await screen.findByText(
       "The saved and active credential states could not be reconciled. Reconnect and reload before trying again.",
+      undefined,
+      { timeout: 4_000 },
     );
-    await waitFor(() => expect(feedback.parentElement).toHaveFocus());
+    expect(screen.getByRole("button", { name: "Reload credential status" })).toBeEnabled();
     expect(useEnduragentStore.getState().settings.credentials).toMatchObject({
-      status: "error",
-      kind: "delete",
-      reason: "runtime-state-diverged",
       repairCredential: "anthropic",
     });
-    expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeDisabled();
     expect(setupReady(useEnduragentStore.getState())).toBe(false);
-
-    await user.click(screen.getByRole("button", { name: "Reload credential status" }));
-    await waitFor(() => {
-      expect(subject.onReconciled).toHaveBeenCalledOnce();
-      expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeEnabled();
-    });
-    expect(setupReady(useEnduragentStore.getState())).toBe(true);
   });
 
   it("disconnects Intervals.icu with a busy confirmation and a warning when revoke fails", async () => {
@@ -2391,7 +2673,11 @@ describe("disconnecting a sign-in Intervals.icu stopped accepting", () => {
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Connect Intervals.icu" })).toHaveFocus();
     });
-    expect(trainingRow()).toHaveAttribute("data-state", "pending");
+    expect(trainingRow()).toHaveAttribute("data-state", "ready");
+    expect(trainingRow()).toHaveTextContent("Rides saved on this Mac · connect to sync new ones");
+    expect(
+      within(trainingRow()).getByRole("button", { name: "Connect Intervals.icu" }),
+    ).toBeEnabled();
     expect(within(trainingRow()).queryByRole("button", { name: "Sign in again" })).toBeNull();
     expect(
       within(trainingRow()).queryByRole("button", { name: "Disconnect Intervals.icu" }),
@@ -2445,8 +2731,9 @@ describe("disconnecting a sign-in Intervals.icu stopped accepting", () => {
       setupRefresh.resolve();
     });
     await waitFor(() => {
-      expect(trainingRow()).toHaveAttribute("data-state", "pending");
+      expect(trainingRow()).toHaveAttribute("data-state", "ready");
     });
+    expect(trainingRow()).toHaveTextContent("Rides saved on this Mac · connect to sync new ones");
     expect(syncNotice()).not.toHaveTextContent(REJECTED_HEADLINE);
     expect(useEnduragentStore.getState().intervalsSignInRejected).toBe(false);
   });
@@ -2588,6 +2875,112 @@ describe("keyless provider status", () => {
 });
 
 describe("coach route", () => {
+  function savedOn(
+    model: string,
+    saved:
+      | { readonly kind: "listed" | "custom" }
+      | { readonly kind: "retired"; readonly replacedBy: string | null },
+  ): () => OnboardingLlmConfiguration {
+    return () => ({
+      ...llmConfiguration(),
+      providers: [
+        {
+          provider: "anthropic",
+          defaultModel: "claude-sonnet-5-5",
+          models: [
+            { value: "claude-sonnet-5-5", label: "Claude Sonnet 5.5" },
+            { value: "claude-opus-5-5", label: "Claude Opus 5.5" },
+          ],
+        },
+        ...llmConfiguration().providers.slice(1),
+      ],
+      active: { provider: "anthropic", model, ...saved },
+    });
+  }
+
+  it("names a retired saved model, keeps it, and switches only when asked", async () => {
+    const user = userEvent.setup();
+    const subject = await renderSettings({
+      llm: savedOn("claude-opus-5", { kind: "retired", replacedBy: "claude-opus-5-5" }),
+    });
+    const coach = within(screen.getByRole("region", { name: "Coach" }));
+
+    expect(coach.getByRole("combobox", { name: /^Model$/u })).toHaveTextContent(
+      "claude-opus-5 (no longer listed)",
+    );
+    expect(coach.getByRole("combobox", { name: /^Model$/u })).toHaveAccessibleDescription(
+      "claude-opus-5 is no longer on the model list. Your coach keeps using it until you switch.",
+    );
+    expect(coach.queryByRole("status")).toBeNull();
+    expect(coach.queryByLabelText("Custom model name")).toBeNull();
+    expect(coach.getByText("Anthropic → claude-opus-5")).toBeInTheDocument();
+    expect(
+      coach.getByText(
+        "claude-opus-5 is no longer on the model list. Your coach keeps using it until you switch.",
+      ),
+    ).toBeInTheDocument();
+    expect(subject.applyLlmSelection).not.toHaveBeenCalled();
+
+    await user.click(coach.getByRole("button", { name: "Switch to Claude Opus 5.5" }));
+
+    await waitFor(() => {
+      expect(subject.applyLlmSelection).toHaveBeenCalledExactlyOnceWith({
+        catalogRevision: 7,
+        provider: "anthropic",
+        model: "claude-opus-5-5",
+        endpoint: { mode: "automatic" },
+      });
+    });
+    expect(await coach.findByText("Anthropic → Claude Opus 5.5")).toBeInTheDocument();
+    expect(coach.queryByText(/is no longer on the model list/u)).toBeNull();
+    expect(coach.queryByRole("button", { name: /^Switch to/u })).toBeNull();
+  });
+
+  it("offers no switch when the list names no replacement for the retired model", async () => {
+    const user = userEvent.setup();
+    await renderSettings({
+      llm: savedOn("claude-fable-5-1", { kind: "retired", replacedBy: null }),
+    });
+    const coach = within(screen.getByRole("region", { name: "Coach" }));
+
+    expect(coach.getByRole("combobox", { name: /^Model$/u })).toHaveTextContent(
+      "claude-fable-5-1 (no longer listed)",
+    );
+    expect(
+      coach.getByText(
+        "claude-fable-5-1 is no longer on the model list. Your coach keeps using it until you switch. Pick another model when you’re ready.",
+      ),
+    ).toBeInTheDocument();
+    expect(coach.queryByRole("button", { name: /^Switch to/u })).toBeNull();
+
+    await user.click(coach.getByRole("combobox", { name: /^Model$/u }));
+    const options = (await screen.findAllByRole("option")).map((option) => option.textContent);
+    expect(options).toEqual([
+      "Claude Sonnet 5.5",
+      "Claude Opus 5.5",
+      "claude-fable-5-1 (no longer listed)",
+      "Other model…",
+    ]);
+  });
+
+  it("shows a listed saved model without the retired note", async () => {
+    await renderSettings({ llm: savedOn("claude-opus-5-5", { kind: "listed" }) });
+    const coach = within(screen.getByRole("region", { name: "Coach" }));
+
+    expect(coach.getByRole("combobox", { name: /^Model$/u })).toHaveTextContent("Claude Opus 5.5");
+    expect(coach.getByRole("combobox", { name: /^Model$/u })).not.toHaveAccessibleDescription();
+    expect(coach.queryByText(/no longer/u)).toBeNull();
+  });
+
+  it("shows a typed saved model as Other without the retired note", async () => {
+    await renderSettings({ llm: savedOn("athlete/typed-model", { kind: "custom" }) });
+    const coach = within(screen.getByRole("region", { name: "Coach" }));
+
+    expect(coach.getByRole("combobox", { name: /^Model$/u })).toHaveTextContent("Other model…");
+    expect(coach.getByLabelText("Custom model name")).toHaveValue("athlete/typed-model");
+    expect(coach.queryByText(/no longer/u)).toBeNull();
+  });
+
   it("saves a custom model through the sentinel option", async () => {
     const user = userEvent.setup();
     const subject = await renderSettings();
@@ -2710,7 +3103,7 @@ describe("coach route", () => {
     await renderSettings({
       llm: () => ({
         ...llmConfiguration(),
-        active: { provider: "codex-agent", model: "synthetic-codex" },
+        active: { provider: "codex-agent", model: "synthetic-codex", kind: "custom" },
       }),
     });
 
@@ -2729,7 +3122,7 @@ describe("coach route", () => {
       codexAgentSupported: false,
       llm: () => ({
         ...llmConfiguration(),
-        active: { provider: "codex-agent", model: "synthetic-codex" },
+        active: { provider: "codex-agent", model: "synthetic-codex", kind: "custom" },
       }),
     });
 
@@ -2830,9 +3223,172 @@ describe("application section", () => {
       expect(subject.restartToUpdate).not.toHaveBeenCalled();
     },
   );
+
+  it("renders connecting, live progress, and preparing states with accessible progressbars and calm announcements", async () => {
+    const connecting = await renderSettings({
+      updateState: { status: "downloading", version: "1998.7.7" },
+    });
+    await act(async () => {
+      await connecting.startUpdate();
+    });
+
+    const connectingSection = within(screen.getByRole("region", { name: "Application" }));
+    const connectingButton = connectingSection.getByRole("button", {
+      name: "Downloading update 1998.7.7",
+    });
+    expect(connectingButton).toBeDisabled();
+    expect(connectingButton).toHaveTextContent("Downloading…");
+    const connectingBar = connectingSection.getByRole("progressbar", {
+      name: "Downloading update 1998.7.7",
+    });
+    expect(connectingBar).not.toHaveAttribute("aria-valuenow");
+    expect(connectingBar).toHaveAttribute("aria-valuetext", "Downloading update 1998.7.7");
+    expect(connectingSection.getByRole("status")).toHaveTextContent("Downloading update 1998.7.7");
+
+    act(() => {
+      connecting.publishUpdate({
+        status: "downloading",
+        version: "1998.7.7",
+        progress: {
+          percent: 42,
+          transferredBytes: Math.round(14.2 * 1_048_576),
+          totalBytes: Math.round(33.8 * 1_048_576),
+          bytesPerSecond: Math.round(4.8 * 1_048_576),
+        },
+      });
+    });
+
+    const activeSection = within(screen.getByRole("region", { name: "Application" }));
+    expect(
+      activeSection.getByText("Downloading update 1998.7.7 — 42% (14.2 / 33.8 MB · 4.8 MB/s)"),
+    ).toBeInTheDocument();
+    const activeBar = activeSection.getByRole("progressbar", {
+      name: "Downloading update 1998.7.7",
+    });
+    expect(activeBar).toHaveAttribute("aria-valuemin", "0");
+    expect(activeBar).toHaveAttribute("aria-valuemax", "100");
+    expect(activeBar).toHaveAttribute("aria-valuenow", "42");
+    expect(activeBar).toHaveAttribute(
+      "aria-valuetext",
+      "Downloading update 1998.7.7 — 42% (14.2 / 33.8 MB · 4.8 MB/s)",
+    );
+    expect(activeSection.getByRole("status")).toHaveTextContent(
+      "Downloading update 1998.7.7 — 25%",
+    );
+
+    act(() => {
+      connecting.publishUpdate({
+        status: "downloading",
+        version: "1998.7.7",
+        progress: {
+          percent: 45,
+          transferredBytes: Math.round(15.2 * 1_048_576),
+          totalBytes: Math.round(33.8 * 1_048_576),
+          bytesPerSecond: Math.round(5.1 * 1_048_576),
+        },
+      });
+    });
+
+    expect(activeSection.getByRole("status")).toHaveTextContent(
+      "Downloading update 1998.7.7 — 25%",
+    );
+
+    act(() => {
+      connecting.publishUpdate({ status: "preparing", version: "1998.7.7" });
+    });
+
+    const preparingSection = within(screen.getByRole("region", { name: "Application" }));
+    const preparingButton = preparingSection.getByRole("button", {
+      name: "Preparing update 1998.7.7…",
+    });
+    expect(preparingButton).toBeDisabled();
+    expect(preparingButton).toHaveTextContent("Preparing…");
+    expect(preparingSection.queryByRole("button", { name: "Check for updates" })).toBeNull();
+    const preparingBar = preparingSection.getByRole("progressbar", {
+      name: "Preparing update 1998.7.7…",
+    });
+    expect(preparingBar).not.toHaveAttribute("aria-valuenow");
+    expect(preparingBar).toHaveAttribute("aria-valuetext", "Preparing update 1998.7.7…");
+    expect(preparingSection.getByRole("status")).toHaveTextContent("Preparing update 1998.7.7…");
+
+    act(() => {
+      connecting.publishUpdate({ status: "downloaded", version: "1998.7.7" });
+    });
+
+    expect(preparingSection.queryByRole("progressbar")).toBeNull();
+    expect(
+      preparingSection.getByRole("button", { name: "Restart to update to version 1998.7.7" }),
+    ).toBeEnabled();
+  });
 });
 
 describe("spending", () => {
+  it("switches the daily cap to Stop and back to Warn, keeping the saved amount", async () => {
+    const user = userEvent.setup();
+    const subject = await renderSettings();
+    act(() => {
+      subject.spendController.start();
+    });
+    const group = await screen.findByRole("group", { name: "When today’s cap is reached" });
+    const warn = within(group).getByRole("button", { name: "Warn" });
+    const stop = within(group).getByRole("button", { name: "Stop" });
+    await waitFor(() => {
+      expect(stop).toBeEnabled();
+    });
+    expect(warn).toHaveAttribute("aria-pressed", "true");
+    expect(stop).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.getByText("Warn: the coach keeps answering and Chat shows a notice."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "The cap is checked when a message starts, so one long reply can still go over it.",
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(stop);
+
+    await waitFor(() => {
+      expect(stop).toHaveAttribute("aria-pressed", "true");
+    });
+    expect(warn).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.getByText(
+        "Stop: the coach doesn’t answer new messages until tomorrow or until you raise the cap. A message you send in this app waits and goes out then.",
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(warn);
+
+    await waitFor(() => {
+      expect(warn).toHaveAttribute("aria-pressed", "true");
+    });
+    expect(subject.calls.filter((call) => call.method === "setDailySpendCap")).toEqual([
+      { method: "setDailySpendCap", params: { dailyCapUsd: 0.5, mode: "enforce" } },
+      { method: "setDailySpendCap", params: { dailyCapUsd: 0.5, mode: "warn" } },
+    ]);
+  });
+
+  it("publishes the Stop banner when an enforced cap is reached", async () => {
+    const subject = await renderSettings({
+      spend: async () => spendSummary({ capMode: "enforce" }),
+    });
+    act(() => {
+      subject.spendController.start();
+    });
+    await waitFor(() => {
+      expect(useEnduragentStore.getState().settings.spend.warning).toBe(
+        "You’ve reached today’s $0.50 spend cap. New messages wait until tomorrow, or raise the cap or switch to Warn in Settings › Spending.",
+      );
+    });
+    expect(
+      within(screen.getByRole("group", { name: "When today’s cap is reached" })).getByRole(
+        "button",
+        { name: "Stop" },
+      ),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("publishes the cap warning and saves a valid cap when the input loses focus", async () => {
     const user = userEvent.setup();
     const subject = await renderSettings();

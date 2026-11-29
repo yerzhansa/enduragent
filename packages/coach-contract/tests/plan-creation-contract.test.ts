@@ -151,17 +151,17 @@ const newQuestions = [
   {
     kind: "start-timing-question",
     step,
-    prompt: "When can this Plan start?",
+    prompt: "When should this Plan start?",
     earliestAllowed: "1998-09-03",
     options: [
       {
-        timing: "as-soon-as-possible",
-        label: "As soon as possible",
-        detail: "Start at the earliest suitable week.",
+        timing: "first-day-of-week",
+        label: "First day of your week",
+        detail: "One calendar row is one Training Week.",
       },
-      { timing: "earliest", label: "From a date", detail: "Set an earliest date." },
+      { timing: "earliest", label: "Pick another day", detail: "Start on that day." },
     ],
-    dateLabel: "Earliest start date",
+    dateLabel: "Plan starts",
   },
   {
     kind: "schedule-mode-question",
@@ -253,6 +253,16 @@ const invalidNewQuestions = [
     },
   ],
   ["start-timing", { ...newQuestions[1], earliestAllowed: "1998-02-31" }],
+  [
+    "start-timing",
+    {
+      ...newQuestions[1],
+      options: [
+        newQuestions[1].options[0],
+        { timing: "as-soon-as-possible", label: "As soon as possible", detail: "Start now." },
+      ],
+    },
+  ],
   [
     "schedule-mode",
     {
@@ -521,7 +531,7 @@ describe("Plan Creation contract", () => {
     expect(PlanCreationOpenQuestionSchema.safeParse(question).success).toBe(false);
   });
 
-  it("accepts the nine answer summary keys in flow order", () => {
+  it("accepts the ten answer summary keys in flow order", () => {
     expect(PLAN_CREATION_ANSWER_KEYS).toEqual([
       "goal",
       "plan-length",
@@ -532,6 +542,7 @@ describe("Plan Creation contract", () => {
       "baseline",
       "success",
       "restriction",
+      "ftp",
     ]);
     summaryFixtures.forEach((summary) =>
       expect(PlanCreationAnswerSummarySchema.parse(summary)).toEqual(summary),
@@ -1002,6 +1013,31 @@ describe("Plan Creation Draft contract", () => {
     );
   });
 
+  it("still reads a stored Draft whose start question offered As soon as possible", () => {
+    const legacyQuestion = {
+      ...newQuestions[1],
+      options: [
+        { timing: "as-soon-as-possible", label: "As soon as possible", detail: "Start now." },
+        newQuestions[1].options[1],
+      ],
+    };
+    const stored = {
+      ...draft,
+      answeredSummaries: [
+        ...draft.answeredSummaries,
+        {
+          answerKey: "start-timing",
+          title: "Start timing",
+          detail: "As soon as possible",
+          source: { kind: "athlete" },
+          question: legacyQuestion,
+          answer: { kind: "start-timing", timing: { kind: "as-soon-as-possible" } },
+        },
+      ],
+    };
+    expect(PlanCreationDraftSchema.parse(stored)).toEqual(stored);
+  });
+
   it("requires valid answer summaries and limits them to sixteen", () => {
     expect(PlanCreationDraftSchema.parse(draft).answeredSummaries).toEqual(draft.answeredSummaries);
     expect(
@@ -1087,5 +1123,101 @@ describe("Plan Creation Draft contract", () => {
     expect(
       PlanCreationPreviewRpcResultSchema.safeParse({ ...noWorkouts, explanation: "" }).success,
     ).toBe(false);
+  });
+});
+
+describe("Plan Creation FTP question contract", () => {
+  const ftpQuestion = {
+    kind: "ftp-question",
+    step: { current: 10, total: 10 },
+    prompt: "Set your FTP before the Plan is built",
+    options: [
+      { choice: "eftp", watts: 276, label: "Use 276 W as my FTP", detail: "The estimate." },
+      { choice: "test-first", label: "Plan a 20-minute test first", detail: "Test on Mon 5 Jan." },
+    ],
+    typedOption: {
+      label: "Type my FTP",
+      detail: "Whole watts, from 50 to 600.",
+      estimateWatts: 276,
+    },
+    note: "intervals.icu has no FTP for you, only an estimate.",
+  } as const;
+
+  it.each([
+    { kind: "eftp", watts: 276 },
+    { kind: "test-first" },
+    { kind: "typed", watts: 50 },
+    { kind: "typed", watts: 600 },
+    { kind: "by-feel" },
+  ])("accepts the FTP answer %o as input and as a stored answer", (ftp) => {
+    const answer = { kind: "ftp", ftp };
+    expect(PlanCreationAnswerInputSchema.parse(answer)).toEqual(answer);
+    expect(PlanCreationAnswerSchema.parse(answer)).toEqual(answer);
+  });
+
+  it.each([
+    { kind: "typed", watts: 49 },
+    { kind: "typed", watts: 601 },
+    { kind: "typed", watts: 276.5 },
+    { kind: "eftp", watts: 0 },
+    { kind: "eftp" },
+    { kind: "test-first", date: "1998-01-05" },
+    { kind: "guess" },
+  ])("rejects the FTP answer %o", (ftp) => {
+    expect(PlanCreationAnswerInputSchema.safeParse({ kind: "ftp", ftp }).success).toBe(false);
+  });
+
+  it("counts up to question 10 of 10 and no further", () => {
+    expect(PlanCreationOpenQuestionSchema.parse(ftpQuestion)).toEqual(ftpQuestion);
+    for (const step of [
+      { current: 11, total: 11 },
+      { current: 10, total: 9 },
+    ])
+      expect(PlanCreationOpenQuestionSchema.safeParse({ ...ftpQuestion, step }).success).toBe(
+        false,
+      );
+  });
+
+  it("accepts an FTP question with only Type my FTP or only a choice", () => {
+    for (const question of [
+      { ...ftpQuestion, options: [] },
+      { ...ftpQuestion, options: [ftpQuestion.options[0]], typedOption: undefined },
+    ])
+      expect(PlanCreationOpenQuestionSchema.safeParse(question).success).toBe(true);
+  });
+
+  it.each([
+    ["no rows", { ...ftpQuestion, options: [], typedOption: undefined }],
+    [
+      "a repeated row",
+      { ...ftpQuestion, options: [ftpQuestion.options[1], ftpQuestion.options[1]] },
+    ],
+    [
+      "an eFTP row without watts",
+      { ...ftpQuestion, options: [{ ...ftpQuestion.options[1], choice: "eftp" }] },
+    ],
+    ["no note", { ...ftpQuestion, note: "" }],
+  ])("rejects an FTP question with %s", (_label, question) => {
+    expect(PlanCreationOpenQuestionSchema.safeParse(question).success).toBe(false);
+  });
+
+  it("pairs the FTP summary with its question and answer", () => {
+    const summary = {
+      answerKey: "ftp",
+      title: "FTP",
+      detail: "276 W, set in intervals.icu when you approve",
+      source: { kind: "athlete" },
+      question: ftpQuestion,
+      answer: { kind: "ftp", ftp: { kind: "eftp", watts: 276 } },
+    };
+    expect(PlanCreationAnswerSummarySchema.parse(summary)).toEqual(summary);
+    expect(
+      PlanCreationAnswerSummarySchema.safeParse({ ...summary, answerKey: "restriction" }).success,
+    ).toBe(false);
+  });
+
+  it("parses a Draft from before the FTP question unchanged", () => {
+    const earlier = { ...draft, builderVersion: "3" };
+    expect(PlanCreationDraftSchema.parse(earlier)).toEqual(earlier);
   });
 });

@@ -1,8 +1,9 @@
-import type { LanguageTag, UnitsPreference } from "@enduragent/coach-contract";
+import type { LanguageTag, SpendCapMode, UnitsPreference } from "@enduragent/coach-contract";
 import type { StateCreator } from "zustand";
 import type { DesktopCredentialId } from "../onboarding/bridge";
 import type { AthleteSettingsState } from "../settings/athlete-controller";
 import {
+  closedCredentialSettings,
   repairRequiredCredential,
   type CredentialSettingsState,
 } from "../settings/credential-controller";
@@ -12,7 +13,7 @@ import type { SessionSettingField, SessionSettingsState } from "../settings/sess
 import type { TelegramSettingsState } from "../settings/telegram-controller";
 import { INITIAL_SPEND_METER_STATE, type SpendMeterState } from "../spend-meter/controller";
 import type { UnitsPreferenceViewState } from "../training-context/controller";
-import type { DesktopUpdateState } from "../update/controller";
+import type { DesktopUpdatePendingAction, DesktopUpdateState } from "../update/controller";
 import type { EnduragentState } from "./store";
 
 interface SettingsPanesPort {
@@ -56,6 +57,7 @@ export interface SpendSettingsPort {
   changeCap(value: string): void;
   commitCap(): void;
   retryCap(): void;
+  setMode(mode: SpendCapMode): void;
 }
 
 export interface TelegramSettingsPort {
@@ -105,7 +107,7 @@ export interface SpendSurfaceState extends SpendMeterState {
 
 export interface UpdateSurfaceState {
   readonly state: DesktopUpdateState;
-  readonly actionDisabled: boolean;
+  readonly pendingAction: DesktopUpdatePendingAction;
 }
 
 interface SettingsSurfaceState {
@@ -130,7 +132,7 @@ const EMPTY_SPEND_SURFACE: SpendSurfaceState = Object.freeze({
 
 const EMPTY_UPDATE_SURFACE: UpdateSurfaceState = Object.freeze({
   state: Object.freeze({ status: "idle" as const }),
-  actionDisabled: false,
+  pendingAction: "hydrating" as const,
 });
 
 export const EMPTY_SETTINGS_SURFACE: SettingsSurfaceState = Object.freeze({
@@ -204,22 +206,14 @@ export const createSettingsSlice: StateCreator<EnduragentState, [], [], Settings
   },
   closeSettingsPanes() {
     get().settingsPorts?.panes.close();
-    const credentials = get().settings.credentials;
-    const repairCredential = repairRequiredCredential(credentials);
-    const resetUncertain = credentials.resetUncertain === true;
-    if (repairCredential !== null) get().onboardingActions?.requireCompletion();
+    const credentials = closedCredentialSettings(get().settings.credentials);
+    if (repairRequiredCredential(credentials) !== null)
+      get().onboardingActions?.requireCompletion();
     set({
       settings: {
         ...get().settings,
         coach: CLOSED_PANE,
-        credentials:
-          repairCredential === null && !resetUncertain
-            ? CLOSED_PANE
-            : {
-                status: "closed",
-                ...(repairCredential === null ? {} : { repairCredential }),
-                ...(resetUncertain ? { resetUncertain: true } : {}),
-              },
+        credentials,
         athlete: CLOSED_PANE,
         conversation: CLOSED_PANE,
       },

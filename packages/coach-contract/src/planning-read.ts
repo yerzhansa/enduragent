@@ -6,6 +6,7 @@ import {
   PlanChangesPausedSchema,
 } from "./plan-change.js";
 import { PlanCreationCardModelSchema, PlanCreationDraftSchema } from "./plan-creation.js";
+import { PlanWorkoutContentSchema } from "./plan-workout-content.js";
 
 export const PlanDateKeySchema = z.number().int().min(1_000_101).max(99_991_231);
 
@@ -18,6 +19,20 @@ export const PlanNavigationTargetSchema = z
   .strict();
 export type PlanNavigationTarget = z.infer<typeof PlanNavigationTargetSchema>;
 
+export const PlanAthleteNoteSchema = z
+  .object({ text: z.string().min(1).max(500), savedAt: z.string().min(1).max(64) })
+  .strict();
+export type PlanAthleteNote = z.infer<typeof PlanAthleteNoteSchema>;
+
+export const PlanUpcomingNoteSchema = PlanAthleteNoteSchema.extend({
+  planWorkoutId: z.string().min(1),
+  dateKey: PlanDateKeySchema,
+  name: z.string().min(1),
+}).strict();
+export type PlanUpcomingNote = z.infer<typeof PlanUpcomingNoteSchema>;
+
+export const PLAN_UPCOMING_NOTES_MAX = 20;
+
 export const PlanWorkoutReadModelSchema = z
   .object({
     id: z.string().min(1),
@@ -28,8 +43,10 @@ export const PlanWorkoutReadModelSchema = z
     targets: z.string().min(1).max(2_000).nullable().optional(),
     purpose: z.string().min(1).max(2_000).nullable().optional(),
     safetyGuardrail: z.string().min(1).max(2_000).nullable().optional(),
+    content: PlanWorkoutContentSchema.optional(),
     origin: z.enum(["coach", "athlete"]),
     navigation: PlanNavigationTargetSchema,
+    athleteNote: PlanAthleteNoteSchema.optional(),
   })
   .strict();
 export type PlanWorkoutReadModel = z.infer<typeof PlanWorkoutReadModelSchema>;
@@ -50,6 +67,10 @@ export const ActivePlanReadModelSchema = z
     workouts: z.array(PlanWorkoutReadModelSchema),
     todayWorkout: PlanWorkoutReadModelSchema.nullable(),
     navigation: PlanNavigationTargetSchema,
+    upcomingNotes: z.array(PlanUpcomingNoteSchema).max(PLAN_UPCOMING_NOTES_MAX).optional(),
+    upcomingNotesLeftOut: z.number().int().nonnegative().optional(),
+    ftpKnown: z.boolean().optional(),
+    ftpWatts: z.number().int().min(1).max(9_999).nullable().optional(),
   })
   .strict()
   .superRefine((value, context) => {
@@ -109,6 +130,7 @@ const PlanCalendarBaseSchema = z
     window: PlanCalendarWindowSchema,
     currentThrough: z.iso.date().nullable(),
     error: z.string().nullable(),
+    waitingForApprove: z.literal(true).optional(),
   })
   .strict();
 
@@ -116,6 +138,7 @@ export const PlanCalendarStatusSchema = z
   .discriminatedUnion("status", [
     PlanCalendarBaseSchema.extend({ status: z.literal("not-connected"), error: z.null() }),
     PlanCalendarBaseSchema.extend({ status: z.literal("pending"), error: z.null() }),
+    PlanCalendarBaseSchema.extend({ status: z.literal("waiting-for-approve"), error: z.null() }),
     PlanCalendarBaseSchema.extend({ status: z.literal("running") }),
     PlanCalendarBaseSchema.extend({ status: z.literal("verified"), currentThrough: z.iso.date() }),
     PlanCalendarBaseSchema.extend({ status: z.literal("failed"), error: z.string() }),
@@ -219,7 +242,9 @@ export const PlanTodayChoiceSchema = z
   .strict();
 export type PlanTodayChoice = z.infer<typeof PlanTodayChoiceSchema>;
 
-export const ListPlansParamsSchema = z.object({}).strict();
+export const ListPlansParamsSchema = z
+  .object({ retryCalendar: z.literal(true).optional() })
+  .strict();
 export type ListPlansParams = z.infer<typeof ListPlansParamsSchema>;
 export const ListPlansResultSchema = z
   .object({

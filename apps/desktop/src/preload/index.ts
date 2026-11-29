@@ -53,14 +53,16 @@ import {
   DESKTOP_TELEGRAM_STATUS_CHANNEL,
   DESKTOP_TRAINING_EXPORT_CHANNEL,
   DESKTOP_ATHLETE_FEEDBACK_CHANNEL,
-  DESKTOP_UPDATE_CHECK_CHANNEL,
-  DESKTOP_UPDATE_GET_CHANNEL,
-  DESKTOP_UPDATE_RESTART_CHANNEL,
   DESKTOP_UPDATE_STATE_CHANNEL,
 } from "../main/constants.js";
 import { createIntervalsSignInBridge } from "./intervals-bridge.js";
-import { parseDeleteResult } from "./credential-delete-result.js";
-import { CREDENTIALS, exactKeys, record, RUNTIME_STATES, SLOTS } from "./shape.js";
+import { createOpenRouterSignInBridge } from "./openrouter-bridge.js";
+import { parseChatGptStatus } from "./chatgpt-status.js";
+import { createStartAtLoginBridge } from "./start-at-login-bridge.js";
+import { createUpdateBridge } from "./update-bridge.js";
+import { parseCredentialDeleteInput, parseDeleteResult } from "./credential-delete-result.js";
+import { exactKeys, record, RUNTIME_STATES, safeString, SLOTS } from "./shape.js";
+import { parseUpdateState, type PreloadUpdateState } from "./update-state.js";
 
 const DESKTOP_CREDENTIAL_STATUS_CHANNEL = "enduragent:onboarding:credential-status";
 const DESKTOP_CREDENTIAL_RETRY_CHANNEL = "enduragent:onboarding:credential-retry";
@@ -193,7 +195,6 @@ const ARCHIVED_TRANSCRIPT_CURSOR_VERSION = 2;
 const ARCHIVED_CONVERSATIONS_MAX_ENTRIES = 200;
 const BOUNDARY_REF_PATTERN = /^[a-f0-9]{64}$/;
 const BASE64URL_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-const STABLE_VERSION_RE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
 const textEncoder = new TextEncoder();
 
 function isCivilDate(value: unknown): value is string {
@@ -431,22 +432,6 @@ function parseArchivedConversations(value: unknown): unknown {
   return { schemaVersion: 1, conversations, truncated: value.truncated };
 }
 
-function safeString(value: unknown, maximumLength: number): value is string {
-  if (
-    typeof value !== "string" ||
-    value.length === 0 ||
-    value.length > maximumLength ||
-    value.trim() !== value
-  ) {
-    return false;
-  }
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index);
-    if (code <= 0x1f || code === 0x7f) return false;
-  }
-  return true;
-}
-
 function normalizedSelectionText(value: unknown, maximumLength: number): string {
   if (typeof value !== "string" || value.length === 0 || value.length > maximumLength) {
     throw new TypeError();
@@ -586,53 +571,6 @@ function parseCredentialWriteInput(value: unknown): {
   const selection = parseLlmSelection(value.selection);
   if (selection.provider !== value.slot) throw new TypeError();
   return { slot: value.slot as string, value: value.value, selection };
-}
-
-function parseCredentialDeleteInput(value: unknown): { readonly credential: string } {
-  if (
-    !record(value) ||
-    !exactKeys(value, ["credential"]) ||
-    typeof value.credential !== "string" ||
-    !CREDENTIALS.has(value.credential)
-  ) {
-    throw new TypeError();
-  }
-  return { credential: value.credential };
-}
-
-type PreloadUpdateState =
-  | { readonly status: "disabled" | "idle" | "checking" | "current" }
-  | { readonly status: "downloading" | "downloaded" | "installing"; readonly version: string }
-  | { readonly status: "restart-required"; readonly stage: "check" | "download" }
-  | { readonly status: "failed"; readonly stage: "check" | "download" };
-
-function parseUpdateState(value: unknown): PreloadUpdateState {
-  if (!record(value) || typeof value.status !== "string") throw new TypeError();
-  if (["disabled", "idle", "checking", "current"].includes(value.status)) {
-    if (!exactKeys(value, ["status"])) throw new TypeError();
-    return { status: value.status as "disabled" | "idle" | "checking" | "current" };
-  }
-  if (["downloading", "downloaded", "installing"].includes(value.status)) {
-    if (
-      !exactKeys(value, ["status", "version"]) ||
-      !safeString(value.version, 64) ||
-      !STABLE_VERSION_RE.test(value.version)
-    ) {
-      throw new TypeError();
-    }
-    return {
-      status: value.status as "downloading" | "downloaded" | "installing",
-      version: value.version,
-    };
-  }
-  if (
-    (value.status !== "failed" && value.status !== "restart-required") ||
-    !exactKeys(value, ["status", "stage"]) ||
-    (value.stage !== "check" && value.stage !== "download")
-  ) {
-    throw new TypeError();
-  }
-  return { status: value.status, stage: value.stage };
 }
 
 function parseAthleteFeedbackResult(
@@ -839,18 +777,21 @@ function parseLlmConfiguration(value: unknown): unknown {
   ) {
     throw new TypeError();
   }
-  let active: { readonly provider: string; readonly model: string } | null = null;
+  let active: Record<string, unknown> | null = null;
   if (value.active !== null) {
+    const retired = record(value.active) && value.active.kind === "retired";
     if (
       !record(value.active) ||
-      !exactKeys(value.active, ["provider", "model"]) ||
+      !exactKeys(value.active, ["provider", "model", "kind", ...(retired ? ["replacedBy"] : [])]) ||
       typeof value.active.provider !== "string" ||
       !LLM_PROVIDERS.has(value.active.provider) ||
-      !safeString(value.active.model, 512)
+      !safeString(value.active.model, 512) ||
+      !["listed", "retired", "custom"].includes(String(value.active.kind)) ||
+      (retired && value.active.replacedBy !== null && !safeString(value.active.replacedBy, 512))
     ) {
       throw new TypeError();
     }
-    active = { provider: value.active.provider, model: value.active.model };
+    active = { ...value.active };
   }
   return {
     schemaVersion: 1,
@@ -888,18 +829,6 @@ function parseLlmSelectionResult(value: unknown): unknown {
     return { status: "refused", reason: value.reason };
   }
   throw new TypeError();
-}
-
-function parseChatGptStatus(value: unknown): unknown {
-  if (
-    !record(value) ||
-    !exactKeys(value, ["state", "runtimeReady"]) ||
-    (value.state !== "configured" && value.state !== "absent") ||
-    typeof value.runtimeReady !== "boolean"
-  ) {
-    throw new TypeError();
-  }
-  return { state: value.state, runtimeReady: value.runtimeReady };
 }
 
 function parseChatGptLogin(value: unknown, operationId: string): unknown {
@@ -1558,6 +1487,7 @@ contextBridge.exposeInMainWorld(
       return invokeTelegramStatus();
     },
     ...createIntervalsSignInBridge(ipcRenderer),
+    ...createOpenRouterSignInBridge(ipcRenderer, parseLlmSelection),
     pasteTelegramTokenFromClipboard: async (...args: unknown[]) => {
       requireZeroArguments(args);
       return invokeTelegramMutation(DESKTOP_TELEGRAM_PASTE_CREDENTIAL_CHANNEL);
@@ -1655,12 +1585,8 @@ contextBridge.exposeInMainWorld(
         await ipcRenderer.invoke(DESKTOP_TRAINING_EXPORT_CHANNEL, request),
       );
     },
-    getUpdateState: async () =>
-      parseUpdateState(await ipcRenderer.invoke(DESKTOP_UPDATE_GET_CHANNEL)),
-    checkForUpdates: async () =>
-      parseUpdateState(await ipcRenderer.invoke(DESKTOP_UPDATE_CHECK_CHANNEL)),
-    restartToUpdate: async () =>
-      parseUpdateState(await ipcRenderer.invoke(DESKTOP_UPDATE_RESTART_CHANNEL)),
+    ...createUpdateBridge(ipcRenderer, parseUpdateState),
+    ...createStartAtLoginBridge(ipcRenderer),
     onUpdateState: (listener: unknown) => {
       if (typeof listener !== "function") throw new TypeError();
       const typedListener = listener as (state: PreloadUpdateState) => void;

@@ -221,14 +221,6 @@ const athleteState = {
 
 const readySetupStatus = {
   schemaVersion: 1,
-  intake: {
-    swim_skill_floor: null,
-    continuous_distance_capable: null,
-    open_water_comfort: null,
-    prior_bsi: false,
-    clinician_cleared: null,
-    injury_status: "none",
-  },
   durableTrainingData: true,
 } as const;
 
@@ -788,7 +780,6 @@ ${"nonwrapping".repeat(36)}
           publication: { scope: "activities-and-streams", status: "available" },
         });
       }
-      if (request.method === "saveIntake") return response({ schemaVersion: 1, saved: true });
       if (request.method === "configureRuntime") {
         return response({
           schemaVersion: 3,
@@ -948,7 +939,7 @@ async function stackedProjectionGeometry(fixture: RunningDesktopFixture): Promis
     const disclaimerAfter = disclaimer.getBoundingClientRect();
     return {
       attachmentIssue: text.includes("We couldn’t update that attachment. Your message draft is preserved."),
-      planningIssue: text.includes("We couldn’t check saved Plan requests. Reconnect and try again."),
+      planningIssue: text.includes("We couldn’t check for an unfinished Plan Creation. Reconnect and try again."),
       composerWithinViewport: wrapRect.top >= 0 && wrapRect.bottom <= window.innerHeight,
       disclaimerWithinViewport:
         disclaimerAfter.top >= 0 && disclaimerAfter.bottom <= window.innerHeight,
@@ -1997,6 +1988,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         "beginTelegramPairing",
         "cancelChatgptLogin",
         "cancelIntervalsSignIn",
+        "cancelOpenRouterSignIn",
         "cancelTelegramPairing",
         "chatgptLogin",
         "chatgptStatus",
@@ -2028,25 +2020,34 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         "onDroppedChatAttachments",
         "onDroppedImportFiles",
         "onIntervalsSignInProgress",
+        "onOpenRouterSignInProgress",
         "onOpenSettings",
         "onPlanProgress",
         "onUpdateState",
+        "openOpenRouterPage",
+        "openRouterCreditStatus",
+        "openRouterSignIn",
         "pasteChatAttachment",
         "pasteTelegramTokenFromClipboard",
         "platform",
+        "readStartAtLogin",
         "reconcileTelegram",
         "removeTelegram",
         "removeTelegramAllowedSender",
         "removeTelegramWebhook",
         "reopenIntervalsSignIn",
+        "reopenOpenRouterSignIn",
         "resetAllCredentials",
         "restartToUpdate",
         "retryCredentialRecovery",
         "retryFailedCredentials",
         "setAppearance",
+        "setStartAtLogin",
         "signInWithIntervals",
+        "startOpenRouterCodeSignIn",
         "submitAthleteFeedback",
         "telegramStatus",
+        "useCopiedOpenRouterCode",
         "writeCredential",
       ],
       thread: true,
@@ -3065,7 +3066,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       dialogOpen: true,
       cancelFocused: true,
       actionOrder: ["Cancel", "Delete conversation"],
-      impactCopy: expect.stringContaining("Imported activities in Training and work in Plan stay."),
+      impactCopy: expect.stringContaining("Imported activities and your Plan stay."),
     });
 
     await fixture.pressKey("Escape");

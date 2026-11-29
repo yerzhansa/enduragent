@@ -41,7 +41,7 @@ export type TrainingSyncState =
   | {
       readonly status: "failed";
       readonly operation: number;
-      readonly kind: "partial" | "operation" | "indeterminate" | "protocol";
+      readonly kind: "partial" | "operation" | "indeterminate" | "not-in-use" | "protocol";
       readonly retryable: boolean;
     };
 
@@ -50,9 +50,14 @@ export type TrainingSyncStateListener = (state: TrainingSyncState) => void;
 export interface TrainingSyncCoordinator {
   getState(): TrainingSyncState;
   subscribe(listener: TrainingSyncStateListener): () => void;
-  request(): Promise<void>;
+  request(options?: { readonly quiet?: boolean }): Promise<void>;
   dispose(): void;
 }
+
+const REASK_WAITS_MS = [0, 5_000, 30_000, 120_000];
+const REASK_EVERY_MS = 300_000;
+
+const ADMISSION_CLOSED_CODE = -32_005;
 
 function isIndeterminateFailure(error: unknown): boolean {
   return (
@@ -116,6 +121,7 @@ function isSameTrainingSyncState(left: TrainingSyncState, right: TrainingSyncSta
 export function createTrainingSyncCoordinator(input: {
   readonly clients: DesktopCoachClientProvider;
   readonly refreshTrainingContext: () => Promise<void>;
+  readonly intervalsSignInSaved?: () => boolean;
 }): TrainingSyncCoordinator {
   let state: TrainingSyncState = { status: "idle" };
   let operation = 0;
@@ -124,17 +130,28 @@ export function createTrainingSyncCoordinator(input: {
   let disposed = false;
   let needsReconnect = false;
   let failedClient: DesktopCoachClient | undefined;
+  let reasks = 0;
+  let pendingReask: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<TrainingSyncStateListener>();
+  let quietRun: { readonly operation: number; readonly before: TrainingSyncState } | undefined;
 
   const current = (selectedEpoch: number): boolean => !disposed && selectedEpoch === epoch;
-  const publish = (next: TrainingSyncState): void => {
+  const publish = (requested: TrainingSyncState): void => {
     if (disposed) return;
+    const next =
+      requested.status === "failed" &&
+      requested.kind !== "protocol" &&
+      quietRun?.operation === requested.operation
+        ? quietRun.before
+        : requested;
     if (isSameTrainingSyncState(state, next)) return;
     state = next;
     for (const listener of listeners) {
       try {
         listener(state);
-      } catch {}
+      } catch {
+        console.error("desktop-training-sync-listener-failed");
+      }
     }
   };
   const publishProtocol = (selectedEpoch: number, selectedOperation: number): void => {
@@ -152,9 +169,10 @@ export function createTrainingSyncCoordinator(input: {
   ): Promise<DesktopCoachClient> =>
     previous === undefined ? input.clients.getClient() : input.clients.reconnect(previous);
 
-  const begin = (): Promise<void> => {
+  const begin = (reasking: boolean, quiet = false): Promise<void> => {
     const selectedEpoch = ++epoch;
     const selectedOperation = ++operation;
+    quietRun = quiet ? { operation: selectedOperation, before: state } : undefined;
     publish({ status: "queued", operation: selectedOperation });
 
     let selectedClient: DesktopCoachClient | undefined;
@@ -224,8 +242,9 @@ export function createTrainingSyncCoordinator(input: {
       terminalValid =
         !protocolFault &&
         envelope.jsonrpc === "2.0" &&
-        envelope.id === requestId &&
-        ((successTerminal && progress === 2) || (errorTerminal && progress === 1));
+        (("error" in envelope && progress === 0 && envelope.error.code === ADMISSION_CLOSED_CODE) ||
+          (envelope.id === requestId &&
+            ((successTerminal && progress === 2) || (errorTerminal && progress === 1))));
       if (!terminalValid) failProtocol();
     };
 
@@ -272,14 +291,15 @@ export function createTrainingSyncCoordinator(input: {
       }
       if (terminal === undefined) {
         if (failure !== undefined && !admitted) {
-          if (isIndeterminateFailure(failure)) {
+          const connectionLost = isIndeterminateFailure(failure);
+          if (connectionLost) {
             needsReconnect = true;
             failedClient = selectedClient;
           }
           publish({
             status: "failed",
             operation: selectedOperation,
-            kind: "operation",
+            kind: reasking && connectionLost ? "indeterminate" : "operation",
             retryable: true,
           });
           return;
@@ -311,10 +331,21 @@ export function createTrainingSyncCoordinator(input: {
         publishProtocol(selectedEpoch, selectedOperation);
         return;
       }
+      if (progress === 0) {
+        publish({
+          status: "failed",
+          operation: selectedOperation,
+          kind: reasking ? "indeterminate" : "operation",
+          retryable: true,
+        });
+        return;
+      }
 
       try {
         await input.refreshTrainingContext();
-      } catch {}
+      } catch {
+        console.error("desktop-training-sync-refresh-failed");
+      }
       if (!current(selectedEpoch)) return;
       if (protocolFault) {
         publishProtocol(selectedEpoch, selectedOperation);
@@ -336,6 +367,16 @@ export function createTrainingSyncCoordinator(input: {
           status: "failed",
           operation: selectedOperation,
           kind: "operation",
+          retryable: true,
+        });
+      } else if (
+        result.backfill === "skipped-no-credential" &&
+        input.intervalsSignInSaved?.() === true
+      ) {
+        publish({
+          status: "failed",
+          operation: selectedOperation,
+          kind: "not-in-use",
           retryable: true,
         });
       } else if (result.published && result.referenceSucceeded) {
@@ -370,30 +411,65 @@ export function createTrainingSyncCoordinator(input: {
     })();
 
     inFlight = task;
-    void task
-      .finally(() => {
-        if (inFlight === task) inFlight = undefined;
-      })
-      .catch(() => {});
+    const settle = (): void => {
+      if (inFlight === task) inFlight = undefined;
+    };
+    void task.then(settle, settle);
     return task;
   };
+
+  const interrupted = (): boolean =>
+    !disposed &&
+    inFlight === undefined &&
+    state.status === "failed" &&
+    state.kind === "indeterminate";
+
+  const cancelReask = (): void => {
+    clearTimeout(pendingReask);
+    pendingReask = undefined;
+  };
+
+  const reask = (): void => {
+    pendingReask = undefined;
+    if (!interrupted()) return;
+    reasks += 1;
+    void begin(true);
+  };
+
+  const request = (options?: { readonly quiet?: boolean }): Promise<void> => {
+    if (disposed || (state.status === "failed" && state.kind === "protocol")) {
+      return Promise.resolve();
+    }
+    if (inFlight !== undefined) {
+      if (options?.quiet !== true) quietRun = undefined;
+      return inFlight;
+    }
+    cancelReask();
+    reasks = 0;
+    return begin(false, options?.quiet === true);
+  };
+
+  const stopFollowingConnections = input.clients.onConnectionOpen(() => {
+    if (pendingReask !== undefined || !interrupted()) return;
+    const wait = REASK_WAITS_MS.at(reasks) ?? REASK_EVERY_MS;
+    if (wait === 0) reask();
+    else pendingReask = setTimeout(reask, wait);
+  });
 
   return {
     getState: () => state,
     subscribe(listener) {
-      if (disposed) return () => {};
+      const unsubscribe = (): boolean => listeners.delete(listener);
+      if (disposed) return unsubscribe;
       listeners.add(listener);
       try {
         listener(state);
-      } catch {}
-      return () => listeners.delete(listener);
-    },
-    request() {
-      if (disposed || (state.status === "failed" && state.kind === "protocol")) {
-        return Promise.resolve();
+      } catch {
+        console.error("desktop-training-sync-listener-failed");
       }
-      return inFlight ?? begin();
+      return unsubscribe;
     },
+    request,
     dispose() {
       if (disposed) return;
       disposed = true;
@@ -402,6 +478,8 @@ export function createTrainingSyncCoordinator(input: {
       needsReconnect = false;
       failedClient = undefined;
       listeners.clear();
+      cancelReask();
+      stopFollowingConnections();
     },
   };
 }

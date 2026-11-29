@@ -1,5 +1,52 @@
 # @enduragent/coach-cli
 
+## 0.1.9
+
+### Patch Changes
+
+- Updated dependencies [71a5e7d]
+- Updated dependencies [df8343a]
+- Updated dependencies [0bcd503]
+- Updated dependencies [95d3c9a]
+- Updated dependencies [d984b4f]
+- Updated dependencies [2efcf2b]
+- Updated dependencies [7cba733]
+- Updated dependencies [3436f66]
+- Updated dependencies [75e77dd]
+- Updated dependencies [5d9edbc]
+- Updated dependencies [dbe61e3]
+- Updated dependencies [8fb56b4]
+- Updated dependencies [6b2d249]
+- Updated dependencies [001b496]
+- Updated dependencies [b1c59e1]
+- Updated dependencies [2a0d62e]
+- Updated dependencies [60bd772]
+- Updated dependencies [1949824]
+- Updated dependencies [5de1cb7]
+- Updated dependencies [a94f8f2]
+- Updated dependencies [38b4cbd]
+- Updated dependencies [9f32ae9]
+- Updated dependencies [9ef4f21]
+  - @enduragent/coach-contract@0.3.0
+  - @enduragent/coach-client@0.1.9
+
+## 0.1.8
+
+### Patch Changes
+
+- Updated dependencies [c404a91]
+- Updated dependencies [0eb83f7]
+  - @enduragent/coach-client@0.1.8
+  - @enduragent/coach-contract@0.2.0
+
+## 0.1.7
+
+### Patch Changes
+
+- Updated dependencies [2fd6f2e]
+  - @enduragent/coach-contract@0.1.7
+  - @enduragent/coach-client@0.1.7
+
 ## 0.1.6
 
 ### Patch Changes

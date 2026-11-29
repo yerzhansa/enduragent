@@ -7,8 +7,14 @@ import {
   weekdayForDateKey,
 } from "@enduragent/kernel/planning";
 import { describe, expect, it } from "vitest";
-import { buildCreationDraft, type CreationDraftInput } from "../src/creation-draft-builder.js";
+import {
+  buildCreationDraft,
+  creationStart,
+  pickedStart,
+  type CreationDraftInput,
+} from "../src/creation-draft-builder.js";
 import type { CommitmentRule } from "../src/commitments.js";
+import { workoutContent } from "../src/workout-steps.js";
 
 function input(): CreationDraftInput {
   return {
@@ -234,7 +240,87 @@ describe("creation draft builder", () => {
     value.answers.startTiming = { kind: "earliest", date: "1998-09-01" };
     expect(build(value).start).toBe("1998-09-01");
     value.answers.startTiming = { kind: "earliest", date: "1998-08-01" };
-    expect(build(value).start).toBe("1998-08-25");
+    expect(build(value).start).toBe("1998-08-29");
+  });
+
+  it("keeps a picked weekday when the Draft is built after the picked day", () => {
+    const value = input();
+    value.today = "1998-09-08";
+    value.answers.startTiming = { kind: "earliest", date: "1998-09-07" };
+    const draft = build(value);
+    expect(draft.start).toBe("1998-09-14");
+    expect(draft.weeks.map((week) => week.start)).toEqual([
+      "1998-09-14",
+      "1998-09-21",
+      "1998-09-28",
+      "1998-10-05",
+    ]);
+    expect(creationStart(value)).toBe("1998-09-14");
+    expect(pickedStart("1998-09-07", "1998-09-07", null)).toBe("1998-09-07");
+    expect(pickedStart("1998-09-07", "1998-09-14", null)).toBe("1998-09-14");
+    expect(pickedStart("1998-09-07", "1998-09-15", null)).toBe("1998-09-21");
+    expect(pickedStart("1998-09-07", "1998-09-08", "1998-09-20")).toBe("1998-09-14");
+  });
+
+  it("starts today when a passed pick moved by whole weeks would land after the event", () => {
+    const value = input();
+    value.today = "1998-09-08";
+    value.answers.goal = { kind: "event", name: "Synthetic Gran Fondo", date: "1998-09-10" };
+    value.answers.startTiming = { kind: "earliest", date: "1998-09-07" };
+    expect(pickedStart("1998-09-07", "1998-09-08", "1998-09-10")).toBe("1998-09-08");
+    expect(creationStart(value)).toBe("1998-09-08");
+    const draft = build(value);
+    expect(draft.start).toBe("1998-09-08");
+    expect(draft.weeks[0]?.workouts.some((workout) => workout.date === "1998-09-10")).toBe(true);
+  });
+
+  it.each([
+    ["Monday", "1998-08-31", [2, 4, 6]],
+    ["Sunday", "1998-08-30", [2, 4, 6]],
+    ["Saturday", "1998-08-29", [1, 3, 5]],
+  ] as const)(
+    "starts a picked %s exactly, so each Training Week begins on that day",
+    (_weekday, date, usableWeekdays) => {
+      const value = input();
+      value.answers.availability = {
+        mode: "fixed",
+        weeklyHoursLimit: 10,
+        longestWorkoutHours: 2,
+        usableWeekdays,
+      };
+      value.answers.startTiming = { kind: "earliest", date };
+      const draft = build(value);
+      expect(draft.start).toBe(date);
+      expect(draft.weeks.map((week) => week.start)).toEqual(
+        [0, 7, 14, 21].map((days) => {
+          const digits = String(addCivilDays(dateKeyFromText(date), days));
+          return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+        }),
+      );
+      expect(draft.weeks[0]?.workouts.map((workout) => workout.date)).not.toContain(date);
+      expect(draft.weeks[0]?.workouts).toHaveLength(3);
+    },
+  );
+
+  it("moves a picked start by whole weeks past weeks with no day to train", () => {
+    const value = input();
+    value.answers.startTiming = { kind: "earliest", date: "1998-08-31" };
+    value.answers.commitments = {
+      kind: "interpreted",
+      text: "Away the first week",
+      status: "confirmed",
+      rules: [{ kind: "time-off", start: "1998-08-31", end: "1998-09-06" }],
+    };
+    expect(build(value).start).toBe("1998-09-07");
+    value.answers.commitments = {
+      kind: "interpreted",
+      text: "Away until Wednesday",
+      status: "confirmed",
+      rules: [{ kind: "time-off", start: "1998-08-31", end: "1998-09-02" }],
+    };
+    const draft = build(value);
+    expect(draft.start).toBe("1998-08-31");
+    expect(draft.weeks[0]?.workouts.map((workout) => workout.date)).toEqual([null, null, null]);
   });
 
   it("caps each Workout and weekly totals and explains dropped Workouts", () => {
@@ -284,7 +370,7 @@ describe("creation draft builder", () => {
       "1998-09-02",
     ]);
     value.answers.startTiming = { kind: "earliest", date: "1998-08-25" };
-    expect(build(value).start).toBe("1998-08-28");
+    expect(build(value).start).toBe("1998-08-25");
     value.answers.startTiming = { kind: "earliest", date: "1998-08-31" };
     expect(build(value).start).toBe("1998-08-31");
   });
@@ -293,7 +379,7 @@ describe("creation draft builder", () => {
     const value = input();
     value.answers.startTiming = { kind: "earliest", date: "1998-08-31" };
     value.answers.restriction = { kind: "no-training", endDate: "1999-09-03" };
-    expect(build(value).start).toBe("1999-09-04");
+    expect(build(value).start).toBe("1999-08-30");
     value.answers.restriction.endDate = "1999-09-04";
     expect(buildCreationDraft(value)).toEqual({
       kind: "no-workouts",
@@ -394,5 +480,36 @@ describe("creation draft builder", () => {
         power: null,
         guidance: "Use comfortable perceived effort or your known heart-rate guidance",
       });
+    expect(JSON.stringify(first)).not.toMatch(/"(watts?|powerWatts|ftpWatts|cadence)"/u);
+  });
+
+  it("gives every non-event workout its steps as % of FTP, at builder version 4", () => {
+    const value = input();
+    value.answers.availability.weeklyHoursLimit = 10;
+    value.answers.goal = { kind: "event", name: "Local ride", date: eventDate(4) };
+    const draft = build(value);
+    expect(draft.builderVersion).toBe("4");
+    const workouts = draft.weeks.flatMap((week) => week.workouts);
+    expect(new Set(workouts.map((workout) => workout.kind))).toEqual(
+      new Set(["hard", "endurance", "long", "easy", "event"]),
+    );
+    for (const workout of workouts) {
+      if (workout.kind === "event") expect(workout).not.toHaveProperty("content");
+      else expect(workout.content).toEqual(workoutContent(workout.kind, workout.minutes));
+    }
+    expect(workouts.find((workout) => workout.kind === "hard")?.content).toMatchObject({
+      zone: "sweet-spot",
+      why: "sustained-power",
+    });
+  });
+
+  it("keeps content in step with minutes shortened by confirmed limits", () => {
+    const value = input();
+    value.answers.availability.longestWorkoutHours = 0.5;
+    const workouts = build(value).weeks.flatMap((week) => week.workouts);
+    expect(workouts.every((workout) => workout.minutes <= 30)).toBe(true);
+    for (const workout of workouts) {
+      expect(workout.content).toEqual(workoutContent(workout.kind, workout.minutes));
+    }
   });
 });

@@ -24,6 +24,7 @@ import {
   resetOnboardingStore,
   retryButtons,
   rowState,
+  rowSubtitle,
   saveModelKey,
   seedSecret,
   selectSetupOption,
@@ -43,6 +44,9 @@ function deferred<T>(): {
   return { promise, resolve };
 }
 
+const SAVED_SIGN_IN_NOT_WORKING =
+  "Your Intervals.icu sign-in is saved, but the coach couldn’t start using it. Choose Retry saved keys to try again.";
+
 function button(name: string): HTMLButtonElement {
   return screen.getByRole("button", { name });
 }
@@ -55,10 +59,6 @@ async function typeInto(user: UserEvent, id: string, value: string) {
   const element = control<HTMLInputElement>(id);
   await user.clear(element);
   await user.type(element, value);
-}
-
-async function answerIntake(user: UserEvent): Promise<void> {
-  await chooseOption(user, "onboarding-injury-status", "none");
 }
 
 function enableCredentialDeletion(): void {
@@ -416,10 +416,17 @@ describe("mounted onboarding", () => {
     await user.click(panelButton("training", "Sign in with Intervals.icu"));
 
     await waitFor(() => {
-      expect(wizard.controller.state().fixedError).toBe("intervals-runtime-unavailable");
+      expect(wizard.controller.state().busy).toBe(false);
     });
-    expect(errorText()).toBe("The Intervals.icu sign-in couldn’t be activated. Sign in again.");
+    expect(
+      errorText(),
+      "the row offers Retry saved keys, not Sign in again, so the message should too",
+    ).toBe(SAVED_SIGN_IN_NOT_WORKING);
     expect(retryButtons()).toHaveLength(1);
+    expect(rowState("training"), "a sign-in that cannot be used should not look connected").toBe(
+      "attention",
+    );
+    expect(rowSubtitle("training")).toBe("Signed in, but not working yet");
     expect(bridge.writeCredential).not.toHaveBeenCalled();
 
     await user.click(button("Retry saved keys"));
@@ -430,6 +437,49 @@ describe("mounted onboarding", () => {
     await waitFor(() => {
       expect(wizard.controller.state().busy).toBe(false);
     });
+    expect(retryButtons()).toHaveLength(1);
+    expect(bridge.signInWithIntervals).toHaveBeenCalledOnce();
+    wizard.controller.dispose();
+  });
+
+  it("says a saved Intervals sign-in the coach can't use needs Retry saved keys, and focuses it", async () => {
+    const user = userEvent.setup();
+    const failed = { slot: "intervals-icu", state: "configured", runtimeState: "failed" } as const;
+    const bridge = testBridge(async () => ({ status: "configured", runtimeReady: true }));
+    bridge.credentialStatuses.mockResolvedValue([]);
+    bridge.retryFailedCredentials.mockResolvedValue([failed]);
+    bridge.signInWithIntervals.mockResolvedValue({ outcome: "saved-not-active", current: failed });
+    const wizard = mountWizard({ bridge });
+    await wizard.open();
+    await openTrainingPanel(user);
+
+    await user.click(panelButton("training", "Sign in with Intervals.icu"));
+
+    await waitFor(() => {
+      expect(wizard.controller.state().busy).toBe(false);
+    });
+    expect(rowSubtitle("training")).toBe("Signed in, but not working yet");
+    expect(
+      errorText(),
+      "the message should say the sign-in is saved and name the Retry saved keys control",
+    ).toBe(SAVED_SIGN_IN_NOT_WORKING);
+    expect(errorText()).not.toContain("couldn’t confirm");
+    expect(errorText()).not.toContain("Reload credential status");
+    expect(retryButtons()).toHaveLength(1);
+    expect(
+      button("Retry saved keys"),
+      "keyboard focus should land on the control the message names",
+    ).toHaveFocus();
+
+    await user.click(button("Retry saved keys"));
+
+    await waitFor(() => {
+      expect(bridge.retryFailedCredentials).toHaveBeenCalledOnce();
+    });
+    await waitFor(() => {
+      expect(wizard.controller.state().busy).toBe(false);
+    });
+    expect(rowSubtitle("training")).toBe("Signed in, but not working yet");
     expect(retryButtons()).toHaveLength(1);
     expect(bridge.signInWithIntervals).toHaveBeenCalledOnce();
     wizard.controller.dispose();
@@ -551,7 +601,7 @@ describe("mounted onboarding", () => {
     bridge.chatGptStatus.mockResolvedValue({ state: "absent", runtimeReady: false });
     bridge.llmConfiguration.mockResolvedValue({
       ...TEST_LLM_CONFIGURATION,
-      active: { provider: "anthropic", model: "claude-sonnet-4-6" },
+      active: { provider: "anthropic", model: "claude-sonnet-4-6", kind: "listed" },
     });
     bridge.credentialStatuses.mockResolvedValue([]);
     const wizard = mountWizard({ bridge });
@@ -579,7 +629,7 @@ describe("mounted onboarding", () => {
     const bridge = testBridge(async () => ({ status: "refused", reason: "cancelled" }));
     bridge.llmConfiguration.mockResolvedValue({
       ...TEST_LLM_CONFIGURATION,
-      active: { provider: "openai-codex", model: "custom-chat-model" },
+      active: { provider: "openai-codex", model: "custom-chat-model", kind: "custom" },
     });
     bridge.chatGptStatus.mockResolvedValue({ state: "configured", runtimeReady: true });
     const wizard = mountWizard({ bridge });
@@ -597,7 +647,7 @@ describe("mounted onboarding", () => {
     bridge.chatGptStatus.mockResolvedValue({ state: "absent", runtimeReady: false });
     bridge.llmConfiguration.mockResolvedValue({
       ...TEST_LLM_CONFIGURATION,
-      active: { provider: "openrouter", model: "deepseek/deepseek-v4-flash" },
+      active: { provider: "openrouter", model: "deepseek/deepseek-v4-flash", kind: "listed" },
     });
     bridge.credentialStatuses.mockResolvedValue([
       { slot: "openrouter", state: "configured", runtimeState: "active" },
@@ -1012,7 +1062,6 @@ describe("mounted onboarding", () => {
     }));
     const wizard = mountWizard({ bridge });
     await wizard.open();
-    await answerIntake(user);
     expect(primaryButton()).toBeEnabled();
     await openApiKeyPanel(user);
     const secret = seedSecret("anthropic", randomUUID());
@@ -1046,7 +1095,6 @@ describe("mounted onboarding", () => {
     });
     const wizard = mountWizard({ bridge });
     await wizard.open();
-    await answerIntake(user);
     await openTrainingPanel(user);
 
     await user.click(panelButton("training", "Sign in with Intervals.icu"));
@@ -1222,7 +1270,7 @@ describe("mounted onboarding", () => {
     expect(document.body.textContent).toContain(
       "Local library import: 1 ride file imported. 1 ride file quarantined. Coaching access to activities and streams is available.",
     );
-    expect(rowState("training")).toBe("pending");
+    expect(rowState("training")).toBe("ready");
     expect(useEnduragentStore.getState().onboarding.readiness.trainingData).toBe(true);
 
     act(() => {
@@ -1310,7 +1358,6 @@ describe("mounted onboarding", () => {
           expect(wizard.controller.state().importedRideFileCount).toBe(1);
         });
       }
-      await answerIntake(user);
       await waitFor(() => {
         expect(primaryButton()).toBeEnabled();
       });
@@ -1320,81 +1367,14 @@ describe("mounted onboarding", () => {
       await waitFor(() => {
         expect(onComplete).toHaveBeenCalledOnce();
       });
-      expect(bridge.saveIntake).toHaveBeenCalledWith({
-        swim_skill_floor: null,
-        continuous_distance_capable: null,
-        open_water_comfort: null,
-        prior_bsi: false,
-        clinician_cleared: null,
-        injury_status: "none",
-      });
       expect(onComplete).toHaveBeenCalledWith({
         providerConfigured: true,
         trainingDataConfigured: true,
-        intakeSaved: true,
         requiresProviderSync,
       });
       wizard.controller.dispose();
     },
   );
-
-  it("finishes on the injury answer alone once an injury history is recorded", async () => {
-    const user = userEvent.setup();
-    const bridge = testBridge(async () => ({ status: "configured", runtimeReady: true }));
-    bridge.credentialStatuses.mockResolvedValue([
-      { slot: "intervals-icu", state: "configured", runtimeState: "active" },
-    ]);
-    const wizard = mountWizard({ bridge });
-    await wizard.open();
-
-    await chooseOption(user, "onboarding-injury-status", "returning");
-
-    expect(document.querySelector("#onboarding-clinician-cleared")).toBeNull();
-
-    await waitFor(() => {
-      expect(primaryButton()).toBeEnabled();
-    });
-    await user.click(primaryButton());
-
-    await waitFor(() => {
-      expect(bridge.saveIntake).toHaveBeenCalledOnce();
-    });
-    expect(bridge.saveIntake).toHaveBeenCalledWith({
-      swim_skill_floor: null,
-      continuous_distance_capable: null,
-      open_water_comfort: null,
-      prior_bsi: false,
-      clinician_cleared: null,
-      injury_status: "returning",
-    });
-    wizard.controller.dispose();
-  });
-
-  it("keeps the athlete on the screen when the intake write fails", async () => {
-    const user = userEvent.setup();
-    const bridge = testBridge(async () => ({ status: "configured", runtimeReady: true }));
-    bridge.credentialStatuses.mockResolvedValue([
-      { slot: "intervals-icu", state: "configured", runtimeState: "active" },
-    ]);
-    bridge.saveIntake.mockRejectedValue(new Error("intake detail must stay private"));
-    const onComplete = vi.fn();
-    const wizard = mountWizard({ bridge, onComplete });
-    await wizard.open();
-    await answerIntake(user);
-    await waitFor(() => {
-      expect(primaryButton()).toBeEnabled();
-    });
-
-    await user.click(primaryButton());
-
-    await waitFor(() => {
-      expect(wizard.controller.state().fixedError).toBe("intake-save-failed");
-    });
-    expect(errorText()).toBe("Your answers could not be saved. Please try again.");
-    expect(onComplete).not.toHaveBeenCalled();
-    expect(document.body.textContent).not.toContain("intake detail must stay private");
-    wizard.controller.dispose();
-  });
 
   it("refuses to finish while the provider gate is unmet", async () => {
     const bridge = testBridge(async () => ({ status: "refused", reason: "cancelled" }));
@@ -1406,10 +1386,6 @@ describe("mounted onboarding", () => {
     const wizard = mountWizard({ bridge, onComplete });
     await wizard.open();
     act(() => {
-      wizard.controller.setIntake("injuryStatus", "none");
-    });
-
-    act(() => {
       wizard.controller.finish();
     });
 
@@ -1417,7 +1393,6 @@ describe("mounted onboarding", () => {
       expect(wizard.controller.state().fixedError).toBe("credential-required");
     });
     expect(errorText()).toBe("Sign in with ChatGPT or add at least one model key to continue.");
-    expect(bridge.saveIntake).not.toHaveBeenCalled();
     expect(onComplete).not.toHaveBeenCalled();
     wizard.controller.dispose();
   });
@@ -1429,10 +1404,6 @@ describe("mounted onboarding", () => {
     const wizard = mountWizard({ bridge, onComplete });
     await wizard.open();
     act(() => {
-      wizard.controller.setIntake("injuryStatus", "none");
-    });
-
-    act(() => {
       wizard.controller.finish();
     });
 
@@ -1440,12 +1411,11 @@ describe("mounted onboarding", () => {
       expect(wizard.controller.state().fixedError).toBe("training-data-required");
     });
     expect(errorText()).toBe("Connect intervals.icu or import at least one ride file.");
-    expect(bridge.saveIntake).not.toHaveBeenCalled();
     expect(onComplete).not.toHaveBeenCalled();
     wizard.controller.dispose();
   });
 
-  it("refuses to finish while the intake gate is unmet", async () => {
+  it("finishes once the provider and training data are ready without any injury question", async () => {
     const bridge = testBridge(async () => ({ status: "configured", runtimeReady: true }));
     bridge.credentialStatuses.mockResolvedValue([
       { slot: "intervals-icu", state: "configured", runtimeState: "active" },
@@ -1454,16 +1424,16 @@ describe("mounted onboarding", () => {
     const wizard = mountWizard({ bridge, onComplete });
     await wizard.open();
 
+    expect(document.querySelector('[data-setup-row="injury-status"]')).toBeNull();
+    expect(primaryButton()).toBeEnabled();
     act(() => {
       wizard.controller.finish();
     });
 
     await waitFor(() => {
-      expect(wizard.controller.state().fixedError).toBe("intake-incomplete");
+      expect(onComplete).toHaveBeenCalledOnce();
     });
-    expect(errorText()).toBe("Answer the required safety questions to continue.");
-    expect(bridge.saveIntake).not.toHaveBeenCalled();
-    expect(onComplete).not.toHaveBeenCalled();
+    expect(wizard.controller.state().fixedError).toBeNull();
     wizard.controller.dispose();
   });
 

@@ -149,12 +149,12 @@ const creation: PlanCreationCardModel = {
     earliestAllowed: "1998-10-01",
     options: [
       {
-        timing: "as-soon-as-possible",
-        label: "As soon as possible",
-        detail: "Start at the earliest suitable week.",
+        timing: "first-day-of-week",
+        label: "First day of your week",
+        detail: "One calendar row is one Training Week.",
       },
     ],
-    dateLabel: "Earliest start date",
+    dateLabel: "Plan starts",
   },
 };
 const pendingChangeCheck: PlanChangePendingCheck = {
@@ -256,11 +256,17 @@ afterEach(() => {
 describe("Plan Change boot wiring", () => {
   it("starts Plan creation in Main Chat from the no-Plan action", async () => {
     store.getState().setActiveView("plan");
-    mocks.call.mockResolvedValueOnce({ status: "started", planCreation: creation });
+    mocks.call
+      .mockResolvedValueOnce({ deliveries: [], planCreation: null })
+      .mockResolvedValueOnce({ status: "started", planCreation: creation });
     store.getState().planActions?.startPlan();
     await vi.waitFor(() => expect(store.getState().chat.planCreation).toEqual(creation));
     expect(store.getState().activeView).toBe("chat");
-    expect(mocks.call).toHaveBeenCalledExactlyOnceWith("plan_creation.start", {
+    expect(mocks.call.mock.calls.map(([method]) => method)).toEqual([
+      "listPlanningRequests",
+      "plan_creation.start",
+    ]);
+    expect(mocks.call).toHaveBeenCalledWith("plan_creation.start", {
       commandId: expect.any(String),
     });
   });

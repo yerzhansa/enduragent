@@ -32,13 +32,14 @@ import {
 import { createChatPlanOutboxRepository, runMigrations } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
+import { landIcuRideSettings } from "../../../apps/desktop/tests/helpers/icu-ftp-fake.js";
+import { createCalendarMirrorAdapter } from "../src/planning-calendar.js";
+import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
 import { createPlanChangeOperations } from "../src/plan-change-operations.js";
 import { createPlanningReadService } from "../src/planning-read-service.js";
 import { createPlanningRequestDeliveryService } from "../src/planning-request-delivery.js";
-import {
-  readPlanCreationAnswers,
-  resolvePlanCreationDraftAnswers,
-} from "../src/plan-creation-answers.js";
+import { readPlanCreationAnswers } from "../src/plan-creation-answer-flow.js";
+import { resolvePlanCreationDraftAnswers } from "../src/plan-creation-answers.js";
 
 const unusedStore = () => {
   const store = openSqliteStorage(":memory:");
@@ -51,6 +52,33 @@ const unusedStore = () => {
 
 const id = (value: string) => `${"0".repeat(26 - value.length)}${value}`;
 const today = "1998-09-02";
+
+async function approveFirstWeeks(
+  store: Parameters<typeof createPlanCalendarOperations>[0]["store"],
+  planId: string | null,
+  on = today,
+): Promise<void> {
+  if (planId === null) throw new Error("Expected an active Plan");
+  const dateKey = Number(on.replaceAll("-", ""));
+  const result = await createPlanCalendarOperations({
+    store,
+    todayDateKey: () => dateKey,
+    now: () => 904_737_600_000,
+    calendarConnected: () => true,
+    dateKeyOfMs: () => dateKey,
+    changed: async () => undefined,
+    calendar: { mirror: createCalendarMirrorAdapter(() => null) },
+    identity: {
+      deviceId: async () => "approve-test-device",
+      newUlid: () => id("990"),
+      hlcStamp: () => ({ physicalMs: 904_737_600_000, counter: 0 }),
+    },
+    applyChange: async () => {
+      throw new TypeError("Plan Change operations are not used here");
+    },
+  })["plan.calendar"]({ action: "approve-weeks", planId, scope: { kind: "first-weeks" } });
+  if (result.status !== "approved") throw new Error(`Approve refused: ${JSON.stringify(result)}`);
+}
 const eventCandidate = {
   candidateId: id("2"),
   name: "Tour",
@@ -102,6 +130,8 @@ const noRestriction: PlanCreationAnswerInput = {
   kind: "restriction",
   restriction: { kind: "none" },
 };
+const buildByFeel: PlanCreationAnswerInput = { kind: "ftp", ftp: { kind: "by-feel" } };
+const notConnected = { kind: "not-connected" } as const;
 
 const stored = (
   sequence: number,
@@ -567,6 +597,162 @@ describe("Plan Creation operations", () => {
     expect(test.current().answers).toHaveLength(6);
   });
 
+  it("offers the first day of the week or another day, and keeps the picked day as the start", async () => {
+    const test = harness();
+    await answered(test.submit(eventGoal));
+    await answered(test.submit(fixedMode));
+    const asked = await answered(test.submit(fixedAvailability));
+    expect(asked.openQuestion).toMatchObject({
+      kind: "start-timing-question",
+      prompt: "When should this Plan start?",
+      earliestAllowed: today,
+      options: [
+        { timing: "first-day-of-week", label: "First day of your week" },
+        { timing: "earliest", label: "Pick another day" },
+      ],
+      dateLabel: "Plan starts",
+    });
+    await answered(
+      test.submit({ kind: "start-timing", timing: { kind: "earliest", date: "1998-09-07" } }),
+    );
+    expect((await test.host.readCard())?.answeredSummaries).toContainEqual(
+      expect.objectContaining({ answerKey: "start-timing", detail: "Starts 7 Sept 1998" }),
+    );
+  });
+
+  it("never lets the start fall after the event, so Build Draft is not dead-ended", async () => {
+    const test = harness();
+    await answered(test.submit(eventGoal));
+    await answered(test.submit(fixedMode));
+    const asked = await answered(test.submit(fixedAvailability));
+    expect(asked.openQuestion).toMatchObject({
+      kind: "start-timing-question",
+      earliestAllowed: today,
+      latestAllowed: eventCandidate.date,
+    });
+    await expect(
+      test.submit({ kind: "start-timing", timing: { kind: "earliest", date: "1998-10-19" } }),
+    ).resolves.toMatchObject({
+      status: "rejected",
+      reason: "invalid-answer",
+      planCreation: { openQuestion: { kind: "start-timing-question" } },
+    });
+    await answered(
+      test.submit({
+        kind: "start-timing",
+        timing: { kind: "earliest", date: eventCandidate.date },
+      }),
+    );
+  });
+
+  it("asks a Fitness Goal start with no latest day", async () => {
+    const test = harness();
+    await answered(test.submit(fitnessGoal));
+    await answered(test.submit({ kind: "plan-length", weeks: 4 }));
+    await answered(test.submit(fixedMode));
+    const asked = await answered(test.submit(fixedAvailability));
+    expect(asked.openQuestion?.kind).toBe("start-timing-question");
+    expect(asked.openQuestion).not.toHaveProperty("latestAllowed");
+  });
+
+  it("states the start the Draft will use when a picked day has already passed", () => {
+    const card = projectPlanCreationCard(
+      snapshot([
+        stored(1, eventGoal),
+        stored(2, fixedMode),
+        stored(3, fixedAvailability),
+        stored(4, { kind: "start-timing", timing: { kind: "earliest", date: "1998-08-31" } }),
+      ]),
+      { today },
+    );
+    expect(card.answeredSummaries).toContainEqual(
+      expect.objectContaining({ answerKey: "start-timing", detail: "Starts 7 Sept 1998" }),
+    );
+  });
+
+  it("states today when a passed pick moved by whole weeks would land after the event", () => {
+    const nearEvent: PlanCreationAnswerInput = {
+      kind: "goal",
+      goal: { kind: "event-manual", name: "Synthetic Gran Fondo", date: "1998-09-04" },
+    };
+    const card = projectPlanCreationCard(
+      snapshot([
+        stored(1, nearEvent),
+        stored(2, fixedMode),
+        stored(3, fixedAvailability),
+        stored(4, { kind: "start-timing", timing: { kind: "earliest", date: "1998-08-31" } }),
+      ]),
+      { today },
+    );
+    expect(card.answeredSummaries).toContainEqual(
+      expect.objectContaining({ answerKey: "start-timing", detail: "Starts 2 Sept 1998" }),
+    );
+  });
+
+  it("asks for the start again when the event moves before it", () => {
+    const event = (date: string): PlanCreationAnswerInput => ({
+      kind: "goal",
+      goal: { kind: "event-manual", name: "Synthetic Gran Fondo", date },
+    });
+    const card = projectPlanCreationCard(
+      snapshot([
+        stored(1, event("1998-09-20")),
+        stored(2, fixedMode),
+        stored(3, fixedAvailability),
+        stored(4, { kind: "start-timing", timing: { kind: "earliest", date: "1998-09-14" } }),
+        stored(5, event("1998-09-10")),
+      ]),
+      { today },
+    );
+    expect(card.openQuestion).toMatchObject({
+      kind: "start-timing-question",
+      latestAllowed: "1998-09-10",
+    });
+    expect(card.answeredSummaries.map((summary) => summary.answerKey)).not.toContain(
+      "start-timing",
+    );
+  });
+
+  it("keeps a start given after an event that has already passed", () => {
+    const pastEvent: PlanCreationAnswerInput = {
+      kind: "goal",
+      goal: { kind: "event-manual", name: "Synthetic Gran Fondo", date: "1998-08-30" },
+    };
+    const card = projectPlanCreationCard(
+      snapshot([
+        stored(1, pastEvent),
+        stored(2, fixedMode),
+        stored(3, fixedAvailability),
+        stored(4, { kind: "start-timing", timing: { kind: "earliest", date: today } }),
+      ]),
+      { today },
+    );
+    expect(card.openQuestion?.kind).toBe("commitments-question");
+    expect(card.answeredSummaries.map((summary) => summary.answerKey)).toContain("start-timing");
+  });
+
+  it("states the start the Draft will use when the first picked week has no day to train", () => {
+    const card = projectPlanCreationCard(
+      snapshot(
+        [
+          eventGoal,
+          fixedMode,
+          fixedAvailability,
+          { kind: "start-timing", timing: { kind: "earliest", date: "1998-09-07" } },
+          noCommitments,
+          regularBaseline,
+          eventSuccess,
+          { kind: "restriction", restriction: { kind: "no-training", endDate: "1998-09-13" } },
+        ].map((answer, index) => stored(index + 1, answer as PlanCreationAnswerInput)),
+      ),
+      { today },
+    );
+    expect(card.readiness).toBe("ready");
+    expect(card.answeredSummaries).toContainEqual(
+      expect.objectContaining({ answerKey: "start-timing", detail: "Starts 14 Sept 1998" }),
+    );
+  });
+
   it("rejects an earliest start before the host civil date", async () => {
     const test = harness();
     await answered(test.submit(eventGoal));
@@ -923,6 +1109,7 @@ async function previewHarness(
     eventCandidates: { read: async () => [candidateSource] },
     eventSources: { read: async () => [] },
     calendarConnected: () => connected,
+    ftp: { athleteId: () => "i1998" },
     legacyPlan,
     baselineEvidence,
     today: () => currentToday,
@@ -957,6 +1144,7 @@ async function previewHarness(
       noRestriction,
     ])
       await answer(value);
+    if (card.openQuestion?.kind === "ftp-question") await answer(buildByFeel);
     return card;
   };
   return {
@@ -1124,6 +1312,19 @@ describe("Plan Creation read projections", () => {
       endDate: "1998-09-07",
     });
   });
+
+  it("tells the Draft card whether intervals.icu has an FTP", async () => {
+    const test = await previewHarness();
+    expect((await test.host.readCard())?.ftpWatts).toBeNull();
+    await landIcuRideSettings(test.store, {
+      id: 77,
+      ftp: 210,
+      indoorFtp: null,
+      updated: "1998-08-01T08:00:00.000+00:00",
+    });
+    expect((await test.host.readCard())?.ftpWatts).toBe(210);
+    expect((await test.host["plan.list"]({})).creation?.ftpWatts).toBe(210);
+  });
 });
 
 describe("Plan Creation command replay", () => {
@@ -1151,7 +1352,10 @@ describe("Plan Creation command replay", () => {
     const originalStart = {
       status: "started",
       outcome: "created",
-      planCreation: projectPlanCreationCard(started.snapshot, { today }),
+      planCreation: {
+        ...projectPlanCreationCard(started.snapshot, { today, ftp: notConnected }),
+        ftpWatts: null,
+      },
     };
     const answerRequest = {
       commandId: "recorded-answer",
@@ -1169,7 +1373,10 @@ describe("Plan Creation command replay", () => {
     });
     const originalAnswer = {
       status: "answered",
-      planCreation: projectPlanCreationCard(result.snapshot, { today }),
+      planCreation: {
+        ...projectPlanCreationCard(result.snapshot, { today, ftp: notConnected }),
+        ftpWatts: null,
+      },
     };
     await test.host["plan_creation.discard"]({
       commandId: "discard-recorded",
@@ -1290,6 +1497,7 @@ describe("Plan Creation command replay", () => {
         eventCandidates: { read: unavailable },
         eventSources: { read: async () => [] },
         baselineEvidence: { read: unavailable },
+        ftp: { athleteId: () => "i1998" },
         today: () => today,
       });
       await expect(restarted["plan_creation.start"]({ commandId: "start" })).resolves.toEqual(
@@ -1630,6 +1838,13 @@ describe("Plan Creation activation", () => {
   it("projects pending, running, failed and verified mirror work across connection changes", async () => {
     const test = await review();
     const activated = await test.host["plan_creation.activate"](test.request);
+    expect((await test.host["plan.list"]({})).active?.calendar).toEqual({
+      status: "waiting-for-approve",
+      window: null,
+      currentThrough: null,
+      error: null,
+    });
+    await approveFirstWeeks(test.store, activated.planId);
     const repository = createPlanReconciliationRepository(test.store);
     const job = await repository.readLatestJobByWindow(activated.planId, "mirror");
     if (job === undefined) throw new Error("Expected mirror job");
@@ -1701,11 +1916,12 @@ describe("Plan Creation activation", () => {
   });
 
   it.each(["mirror", "cleanup"] as const)(
-    "offers retry only below the failure budget for %s work in the library",
+    "offers retry for failed %s work in the library, past the failure budget only for cleanup",
     async (kind) => {
       const test = await review();
       test.setConnected(true);
       const activated = await test.host["plan_creation.activate"](test.request);
+      await approveFirstWeeks(test.store, activated.planId);
       if (kind === "cleanup") {
         await test.host["plan.close"]({
           commandId: "close-calendar",
@@ -1728,7 +1944,7 @@ describe("Plan Creation activation", () => {
         const calendar = kind === "mirror" ? library.active?.calendar : library.closed[0]?.calendar;
         expect(calendar).toMatchObject({
           status: "failed",
-          error: failureCount >= 5 ? error : `${error} Retry available.`,
+          error: kind === "mirror" && failureCount >= 5 ? error : `${error} Retry available.`,
         });
       }
     },
@@ -1798,6 +2014,7 @@ describe("Plan Creation activation", () => {
     const test = await review();
     test.setConnected(true);
     const activated = await test.host["plan_creation.activate"](test.request);
+    await approveFirstWeeks(test.store, activated.planId);
     let sequence = 1000;
     const changes = createPlanChangeOperations({
       eventSources: { read: async () => [] },
@@ -1943,8 +2160,8 @@ VALUES (?,'active',1,1,882748800000,882748800000,'test-device',882748800000,0)`,
         activatedAt: "1998-01-01",
         creationId: test.request.creationId,
         calendar: {
-          status: "not-connected",
-          window: { start: "1998-01-01", end: "1998-01-07" },
+          status: "waiting-for-approve",
+          window: null,
           currentThrough: null,
           error: null,
         },
@@ -1963,8 +2180,8 @@ VALUES (?,'active',1,1,882748800000,882748800000,'test-device',882748800000,0)`,
           activatedAt: "1997-12-22",
           creationId: null,
           calendar: {
-            status: "not-connected",
-            window: { start: "1998-01-02", end: "1998-01-18" },
+            status: "waiting-for-approve",
+            window: null,
             currentThrough: null,
             error: null,
           },
@@ -2085,6 +2302,12 @@ VALUES (?,'active',1,1,882748800000,882748800000,'test-device',882748800000,0)`,
     const workouts = await plans.readWorkouts(result.planId);
     expect(workouts).toHaveLength(draftWorkouts.length);
     expect(workouts.map((workout) => JSON.parse(workout.structureJson))).toEqual(draftWorkouts);
+    expect(test.draft.builderVersion).toBe("4");
+    for (const workout of workouts)
+      expect(JSON.parse(workout.structureJson).content).toMatchObject({
+        version: 1,
+        load: expect.any(Number),
+      });
     const model = await createPlanningReadService({
       store: test.store,
       timezone: "UTC",
@@ -2126,6 +2349,7 @@ VALUES (?,'active',1,1,882748800000,882748800000,'test-device',882748800000,0)`,
           checkId: answeredCard.pendingCheck.checkId,
         });
     }
+    await test.answer(buildByFeel);
     const card = test.card();
     const reviewed = await test.host["plan_creation.preview"]({
       commandId: "preview",
@@ -2220,8 +2444,8 @@ VALUES (?,'active',1,1,882748800000,882748800000,'test-device',882748800000,0)`,
     await expect(test.host.readCard()).resolves.toEqual(pending);
     const current = await test.repository.readUnfinished();
     if (current === undefined) throw new Error("Expected creation");
-    expect(resolvePlanCreationDraftAnswers(current)).toEqual(
-      resolvePlanCreationDraftAnswers(original),
+    expect(resolvePlanCreationDraftAnswers(current, { today, ftp: notConnected })).toEqual(
+      resolvePlanCreationDraftAnswers(original, { today, ftp: notConnected }),
     );
     const writes = vi.spyOn(test.store, "run");
     await expect(
@@ -2312,7 +2536,7 @@ VALUES (?,'active',1,1,882748800000,882748800000,'test-device',882748800000,0)`,
         kind: "commitments",
         commitments: { kind: "interpreted", text: "Wednesday off", rules: [], status: "clarify" },
       });
-      expect(projectPlanCreationCard(legacy).pendingCommitment).toMatchObject({
+      expect(projectPlanCreationCard(legacy, { today }).pendingCommitment).toMatchObject({
         text: "Wednesday off",
         status: "clarify",
         rules: [],

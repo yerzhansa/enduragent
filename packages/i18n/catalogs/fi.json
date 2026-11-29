@@ -1,4 +1,287 @@
 {
+  "activity": {
+    "review": {
+      "ask": "Kysy valmentajalta tästä lenkistä",
+      "askDraft": "Mitä mieltä olet lenkistäni ”{{name}}” ({{day}})?",
+      "empty": "Viimeisen 120 päivän ajalta ei ole vielä lenkkejä. intervals.icu-palvelun lenkit näkyvät täällä synkronoinnin jälkeen.",
+      "header": {
+        "day": "{{date}} · {{kind}}",
+        "dayFromIntervals": "{{date}} · {{kind}} · intervals.icu-palvelusta",
+        "time": "{{date}}, {{time}} · {{kind}}",
+        "timeFromIntervals": "{{date}}, {{time}} · {{kind}} · intervals.icu-palvelusta"
+      },
+      "kind": {
+        "gravel": "Gravel-lenkki",
+        "indoor": "Sisäpyöräilylenkki",
+        "mountain": "Maastopyörälenkki",
+        "other": "Lenkki",
+        "road": "Maantiepyörälenkki"
+      },
+      "list": {
+        "doneAsPlanned": "Tehty suunnitellusti",
+        "doneDifferently": "Tehty eri tavalla",
+        "earlierPlanWeek": "{{plan}}, päättyi {{date}} · Harjoitusviikko {{week}}",
+        "extra": "Ylimääräinen",
+        "first": "Suoritukset · {{group}}",
+        "isThis": "Onko tämä {{name}}? Vahvista",
+        "label": "Suoritukset",
+        "ride": "{{name}} · {{duration}}",
+        "today": "{{day}} · Tänään",
+        "trainingWeek": "Harjoitusviikko {{week}}"
+      },
+      "match": {
+        "averagePower": "Keskiteho {{power}}",
+        "cancel": "Peruuta",
+        "change": "Muuta",
+        "confirmed": "Yhdistetty suunnitelman harjoitukseen ({{weekday}}) · vahvistit itse",
+        "extra": "Tähän lenkkiin ei ole yhdistetty suunnitelman harjoitusta, joten se lasketaan ylimääräiseksi.",
+        "failed": "Sovellus ei vastannut, joten mitään ei muutettu. Yritä uudelleen.",
+        "label": "Yhdistäminen suunnitelman harjoitukseen",
+        "no": "Ei, se oli jotain muuta",
+        "noPlan": "Ei suunnitelmaa, joten vertailtavaa suunniteltua ei ole.",
+        "otherDay": "Se oli toisen päivän harjoitus",
+        "paired": "Yhdistetty suunnitelman harjoitukseen ({{weekday}}) · yhdistetty intervals.icu-palvelussa",
+        "pickItem": "{{day}} · {{name}}",
+        "pickItemLength": "{{day}} · {{name}} · {{duration}}",
+        "pickNone": "Kolmen päivän sisällä tästä lenkistä ei ole muita vapaita suunnitelman harjoituksia.",
+        "pickTitle": "Mikä suunnitelman harjoitus se oli?",
+        "planWorkout": "Suunnitelman harjoitus · {{day}}",
+        "question": "Onko tämä {{name}} ({{weekday}})?",
+        "refused": "Tämän lenkin yhdistäminen muuttui sillä välin. Lista näyttää nyt uusimman tilanteen.",
+        "rideFacts": "{{distance}}, keskiteho {{power}}",
+        "rideTitle": "{{name}}, {{duration}}",
+        "saving": "Tallennetaan vastaustasi…",
+        "thisRide": "Tämä lenkki",
+        "waiting": "Kunnes vastaat, tätä lenkkiä ei lasketa suunnitelmaan, ja kalenteri näyttää päivän ({{weekday}}) odottavana, ei tehtynä eikä väliin jääneenä.",
+        "yes": "Kyllä on"
+      },
+      "note": {
+        "failed": "Muistiinpanoa ei voitu tallentaa. Yritä uudelleen.",
+        "hint": "Muistiinpanosi menee valmentajalle tämän lenkin mukana. Tallentaminen ei kirjoita arviota uudelleen, ellet pyydä sitä.",
+        "placeholder": "Miltä lenkki tuntui? Kerro valmentajalle se, mitä tiedosto ei kerro: uni, ruoka, kuinka raskaalta se tuntui.",
+        "save": "Tallenna muistiinpano",
+        "saved": "Muistiinpano tallennettu.",
+        "saving": "Tallennetaan muistiinpanoasi…",
+        "title": "Muistiinpanosi"
+      },
+      "planned": {
+        "cell": {
+          "at": "{{length}} teholla {{target}}",
+          "easy": "{{length}} kevyesti",
+          "load": "{{length}} · Harjoituskuorma {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "Kaaviota ei ole kohdistettu kierroksiin, joten pysähdys tai pitkä lämmittely siirtää viivaa.",
+          "captionLaps": "Vaiheet kohdistetaan tiedostosi kierroksiin, joten pitkä lämmittely tai pysähdys liikennevaloissa ei siirrä toistoja. Jos lenkillä ei ole tehoa, kaavio näyttää sen sijaan sykkeesi suunniteltuihin alueisiin verrattuna.",
+          "label": "Kaavio: suunnitellut vaiheet varjostettuina ja toteutunut teho viivana.",
+          "legend": "Varjostettu: suunniteltu · viiva: tehty",
+          "long": "+{{time}}",
+          "short": "{{time}} lyhyempi",
+          "title": "Suunnitellut vaiheet ja tehosi kierroksiin kohdistettuna",
+          "titleByTime": "Suunnitellut vaiheet ja tehosi ajan mukaan alusta",
+          "tooMany": "Tässä harjoituksessa on liian monta vaihetta piirrettäväksi."
+        },
+        "diff": {
+          "above": "{{watts}} W yli",
+          "asPlanned": "Suunnitelman mukainen",
+          "below": "{{watts}} W alle",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} pidempi",
+          "short": "{{length}} lyhyempi"
+        },
+        "difference": "Ero",
+        "done": "Tehty",
+        "heartRate": {
+          "ftpTest": "FTP-testi vaatii tehon, joten syke ei voi määrittää FTP:täsi.",
+          "title": "Syke ilman tehoa",
+          "zone": "Suunniteltu: {{planned}} alueella {{zone}}. Tehty: {{done}}, josta {{percent}} % sykealueella {{zone}}.",
+          "zones": "Suunniteltu: {{planned}} alueilla {{from}}–{{to}}. Tehty: {{done}}, josta {{percent}} % sykealueilla {{from}}–{{to}}."
+        },
+        "length": {
+          "minutes": "{{minutes}} min",
+          "minutesSeconds": "{{minutes}} min {{seconds}} s",
+          "seconds": "{{seconds}} s"
+        },
+        "line": {
+          "failed": "Tiedostosi kierroksia ei voitu lukea, joten vain koko lenkkiä verrataan.",
+          "lapsDontMatch": "Kierroksesi eivät vastaa suunniteltuja vaiheita, joten vain koko lenkkiä verrataan.",
+          "noHeartRateZones": "Tällä lenkillä ei ole tehoa, eikä intervals.icu:lla ole sille sykealueita, joten vain sen kestoa verrataan.",
+          "noLaps": "Tiedostostasi ei löytynyt kierroksia, joten vain koko lenkkiä verrataan.",
+          "noPowerOrHeartRate": "Tällä lenkillä ei ole tehoa eikä sykettä, joten vain sen kestoa verrataan.",
+          "noPowerOverTime": "intervals.icu:lla on tämän lenkin keskiteho mutta ei tehoa ajan mittaan, joten vain sen kestoa verrataan.",
+          "oneLap": "Tiedostossasi on yksi kierros koko lenkille, joten vain koko lenkkiä verrataan.",
+          "reading": "Luetaan tiedostosi kierroksia…"
+        },
+        "notDone": "Ei tehty",
+        "planned": "Suunniteltu",
+        "step": {
+          "recoveries": "Palautumisjaksot",
+          "recovery": "Palautuminen {{rep}}",
+          "rep": "Toisto {{rep}}",
+          "reps": "Toistot {{first}}–{{last}}",
+          "repsTwo": "Toistot {{first}} ja {{second}}",
+          "whole": "Koko lenkki"
+        },
+        "title": "Suunniteltu ja tehty rinnakkain"
+      },
+      "refreshFailed": "Lenkkejä ei voitu päivittää. Tässä näkyy aiemmin luettu tilanne.",
+      "retry": "Yritä uudelleen",
+      "showInCalendar": "Näytä kalenterissa",
+      "stats": {
+        "bpm": "{{bpm}} bpm",
+        "distance": "Matka",
+        "exertion": "Koettu rasitus",
+        "exertionValue": "{{value}}/10",
+        "heartRate": "Keskisyke",
+        "kilometres": "{{kilometres}} km",
+        "label": "Lenkin tiedot",
+        "laps": "Kierrokset ja parhaat suoritukset",
+        "load": "Harjoituskuorma",
+        "notGiven": "Ei annettu",
+        "notRecorded": "Ei tallennettu",
+        "openIntervals": "Avaa intervals.icu-palvelussa",
+        "power": "Keskiteho",
+        "time": "Ajoaika",
+        "watts": "{{watts}} W",
+        "weightedPower": "Painotettu keskiteho"
+      },
+      "subtitle": "{{day}} · {{name}}",
+      "subtitleNoPlan": "{{day}} · {{name}} · ei suunnitelmaa",
+      "unavailable": "Lenkkejä ei voitu lukea. Yritä uudelleen.",
+      "untitled": "Lenkki",
+      "verdict": {
+        "afterAnswer": "Valmentaja kirjoittaa arvionsa, kun olet vastannut: yksi vastaus omalla mallillasi.",
+        "before": {
+          "extra": "Kirjoitettu ennen kuin merkitsit tämän lenkin ylimääräiseksi",
+          "pending": "Kirjoitettu ennen kuin tämän lenkin yhdistäminen muuttui",
+          "workout": "Kirjoitettu ennen kuin yhdistit tämän lenkin harjoitukseen {{name}}"
+        },
+        "failed": "Valmentaja ei pystynyt kirjoittamaan arviotaan tällä kertaa, joten mitään ei tallennettu.",
+        "failedKeepsEarlier": "Valmentaja ei pystynyt kirjoittamaan uutta arviota tällä kertaa, joten aiempi arvio jää voimaan.",
+        "meta": "{{written}} · {{replies}} · tallennettu",
+        "metaNoPlan": "Kirjoitettu klo {{time}} · {{replies}}",
+        "metaNoPlanOn": "Kirjoitettu {{date}} klo {{time}} · {{replies}}",
+        "noFile": "Tässä lenkissä on vain aika ja matka, ilman tiedostosta saatua tehoa tai sykettä, joten valmentaja ei kirjoita siitä arviota.",
+        "noModel": "Valmentaja kirjoittaa arvionsa omalla mallillasi, eikä sellaista ole vielä määritetty. Valitse malli asetuksista ja avaa sitten tämä lenkki uudelleen.",
+        "replies_one": "{{count}} valmentajan vastaus",
+        "replies_other": "{{count}} valmentajan vastausta",
+        "title": "Valmentajan arvio",
+        "unavailable": "Valmentajan arviota ei voitu lukea. Yritä uudelleen.",
+        "writeAgain_one": "Kirjoita uudelleen · {{count}} vastaus",
+        "writeAgain_other": "Kirjoita uudelleen · {{count}} vastausta",
+        "writing": "Kirjoitetaan valmentajan arviota…",
+        "written": {
+          "asked": "Kirjoitettu klo {{time}}, kun kysyit uudelleen, lenkin tiedoston ja suunnitelmasi pohjalta",
+          "askedNote": "Kirjoitettu klo {{time}}, kun kysyit uudelleen, lenkin tiedoston, suunnitelmasi ja muistiinpanosi pohjalta",
+          "askedNoteOn": "Kirjoitettu {{date}} klo {{time}}, kun kysyit uudelleen, lenkin tiedoston, suunnitelmasi ja muistiinpanosi pohjalta",
+          "askedOn": "Kirjoitettu {{date}} klo {{time}}, kun kysyit uudelleen, lenkin tiedoston ja suunnitelmasi pohjalta",
+          "firstOpen": "Kirjoitettu klo {{time}}, kun avasit tämän lenkin ensimmäisen kerran, lenkin tiedoston ja suunnitelmasi pohjalta",
+          "firstOpenOn": "Kirjoitettu {{date}} klo {{time}}, kun avasit tämän lenkin ensimmäisen kerran, lenkin tiedoston ja suunnitelmasi pohjalta",
+          "matched": "Kirjoitettu klo {{time}}, kun vastasit, mikä harjoitus tämä lenkki oli, lenkin tiedoston ja suunnitelmasi pohjalta",
+          "matchedOn": "Kirjoitettu {{date}} klo {{time}}, kun vastasit, mikä harjoitus tämä lenkki oli, lenkin tiedoston ja suunnitelmasi pohjalta",
+          "opened": "Kirjoitettu klo {{time}}, kun avasit tämän lenkin uudelleen, lenkin tiedoston ja suunnitelmasi pohjalta",
+          "openedOn": "Kirjoitettu {{date}} klo {{time}}, kun avasit tämän lenkin uudelleen, lenkin tiedoston ja suunnitelmasi pohjalta"
+        }
+      },
+      "ftp": {
+        "chartCleared": "ei FTP:tä {{date}} alkaen",
+        "chartFirstSync": "{{watts}} W intervals.icu-palvelussa",
+        "chartLabel": "FTP {{start}}–{{end}}: {{steps}}. Pisteviiva näyttää intervals.icu-palvelun arvion.",
+        "chartNoFtp": "FTP:tä ei asetettu",
+        "chartProposed": "{{watts}} W ehdotettu",
+        "chartStep": "{{watts}} W {{date}} alkaen",
+        "chartWatts": "{{watts}} W",
+        "close": "Sulje",
+        "closing": "FTP on vain yksi: se, joka on intervals.icu-palvelussa. Jos muutat sitä siellä, sovellus lukee sen seuraavassa synkronoinnissa ja lisää tähän rivin; mitään ei tarvitse valita. Erillinen intervals.icu-palvelussa asetettu sisäpyöräilyn FTP näytetään sisäpyöräilylenkeille, eikä sovellus koskaan muuta sitä.",
+        "confirm": {
+          "cancel": "Peruuta",
+          "changed": "intervals.icu näyttää nyt {{watts}} W.",
+          "changedAt": "intervals.icu näyttää nyt {{watts}} W (asetit sen klo {{time}}).",
+          "changedNone": "intervals.icu-palvelussa ei nyt ole FTP:tä.",
+          "changes": "Lenkkien FTP intervals.icu-asetuksissasi: {{from}} W → {{to}} W tästä päivästä alkaen",
+          "changesLabel": "Muutokset",
+          "changesNone": "Lenkkien FTP intervals.icu-asetuksissasi: {{to}} W tästä päivästä alkaen",
+          "higher": "noin {{percent}} % enemmän",
+          "instead": "Asetetaanko sen sijaan {{watts}} W?",
+          "lower": "noin {{percent}} % vähemmän",
+          "same": "suunnilleen sama",
+          "set": "Aseta {{watts}} W intervals.icu-palveluun",
+          "stays": "Aiemmat lenkit säilyttävät arvon {{from}} W. Sisäpyöräilyn FTP:hen ei kosketa.",
+          "staysLabel": "Säilyy",
+          "staysNone": "Aiemmat lenkit säilyttävät käyttämänsä FTP:n. Sisäpyöräilyn FTP:hen ei kosketa.",
+          "title": "Asetetaanko FTP:ksesi {{watts}} W intervals.icu-palvelussa?",
+          "workouts_one": "intervals.icu laskee uudet watit jokaiselle suunnitellulle harjoitukselle, myös jo kalenterissa olevalle: {{change}}",
+          "workouts_other": "intervals.icu laskee uudet watit jokaiselle suunnitellulle harjoitukselle, myös {{count}} jo kalenterissa olevalle: {{change}}",
+          "workoutsLabel": "Harjoitukset",
+          "workoutsNone": "intervals.icu laskee uudet watit jokaiselle suunnitellulle harjoitukselle: {{change}}",
+          "workoutsUnknown": "intervals.icu laskee tämän FTP:n perusteella uudet watit jokaiselle suunnitellulle harjoitukselle"
+        },
+        "currentWatts": "{{watts}} W",
+        "explainer": "Yhtenäinen viiva: FTP:si, se yksi luku, jota jokainen tavoitearvo käyttää. Pisteviiva: intervals.icu-palvelun eFTP, arvio, joka näytetään vain tiedoksi; se ei koskaan muuta FTP:täsi itsestään.",
+        "historyCoachEstimate": "Valmentajan ehdotus intervals.icu-palvelun arvion perusteella; valitsit ”Käytä”",
+        "historyCoachTest": "Valmentajan ehdotus 20 minuutin testisi jälkeen; valitsit ”Käytä”",
+        "historyDate": "Päivämäärä",
+        "historyFirstSync": "intervals.icu-palvelussa sovelluksen ensimmäisessä synkronoinnissa",
+        "historyFrom": "Lähde",
+        "historyLabel": "FTP-historia",
+        "historyPlanEstimate": "intervals.icu-palvelun arvio; valitsit sen, kun hyväksyit suunnitelmasi",
+        "historyPlanTyped": "Itse syöttämäsi; asetettu intervals.icu-palvelussa, kun hyväksyit suunnitelmasi",
+        "historyWatts": "FTP",
+        "historyYou": "Itse asettamasi intervals.icu-palvelussa",
+        "indoorSource": "· {{source}}",
+        "indoorWatts": "FTP {{watts}} W sisäpyöräilyssä",
+        "line": "FTP {{watts}} W, {{source}}.",
+        "lineFrom": "FTP {{watts}} W intervals.icu-palvelusta.",
+        "lineNone": "Tälle lenkille ei tiedetä FTP:tä.",
+        "lineTargets": "Tavoitearvot käyttävät FTP:tä {{watts}} W, {{source}}.",
+        "lineTargetsFrom": "Tavoitearvot käyttävät FTP:tä {{watts}} W intervals.icu-palvelusta.",
+        "loading": "Luetaan FTP:täsi…",
+        "noCurrent": "intervals.icu-palvelussa ei ole vielä asetettu FTP:tä.",
+        "notice": {
+          "failed": "Sovellus ei vastannut, joten mitään ei muutettu. Yritä uudelleen.",
+          "reading": "Luetaan FTP:täsi intervals.icu-palvelusta…",
+          "refused": "Ehdotus muuttui sillä välin. Tässä näkyy nyt uusin.",
+          "unavailable": "intervals.icu ei vastannut, joten mitään ei muutettu. Yritä uudelleen.",
+          "writing": "Asetetaan FTP:täsi intervals.icu-palveluun…",
+          "written": "FTP-arvosi intervals.icu-palvelussa on nyt {{watts}} W. Jokainen suunniteltu harjoitus noudattaa sitä tästä päivästä alkaen."
+        },
+        "open": "FTP-historia",
+        "outdoorUses": "Ulkolenkit käyttävät arvoa {{watts}} W.",
+        "proposal": {
+          "driftAboveBody": "eFTP on näyttänyt {{date}} alkaen {{range}}, vähintään 3 % yli {{ftp}} W:n. Valmentaja ehdottaa {{watts}} W, hieman alle alimman arviosi 14 päivän ajalta ({{lowest}} W). Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 tällaista päivää.",
+          "driftAboveLapsed": "intervals.icu-palvelun eFTP pysyi 14 päivän ajan vähintään 3 % yli {{ftp}} W:n. Valmentaja ehdottaa {{watts}} W. Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 tällaista päivää.",
+          "driftAboveTitle": "intervals.icu-palvelun arvio on ollut 14 päivää FTP:si yläpuolella",
+          "driftBelowBody": "eFTP on näyttänyt {{date}} alkaen {{range}}, vähintään 3 % alle {{ftp}} W:n. Valmentaja ehdottaa {{watts}} W, hieman alle alimman arviosi 14 päivän ajalta ({{lowest}} W). Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 tällaista päivää.",
+          "driftBelowLapsed": "intervals.icu-palvelun eFTP pysyi 14 päivän ajan vähintään 3 % alle {{ftp}} W:n. Valmentaja ehdottaa {{watts}} W. Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 tällaista päivää.",
+          "driftBelowTitle": "intervals.icu-palvelun arvio on ollut 14 päivää FTP:si alapuolella",
+          "effectDown": "”Käytä {{watts}} W” kirjoittaa arvon intervals.icu-asetuksiisi vielä yhden vahvistuksen jälkeen. Kaikki tavoitearvot, myös jo olemassa olevat, laskevat itsestään noin {{percent}} %. Se on voimassa tästä päivästä alkaen: aiemmat lenkit ja aiemmat tarkastelut säilyttävät käyttämänsä FTP:n. Kun valitset ”Pidä”, valmentaja odottaa 4 viikkoa ennen kuin ehdottaa taas arvion perusteella; suunniteltuun FTP-testiin vastataan aina.",
+          "effectNoFtp": "”Käytä {{watts}} W” kirjoittaa arvon intervals.icu-asetuksiisi vielä yhden vahvistuksen jälkeen. Se on voimassa tästä päivästä alkaen: aiemmat lenkit ja aiemmat tarkastelut säilyttävät käyttämänsä FTP:n. Kun valitset ”Pidä”, valmentaja odottaa 4 viikkoa ennen kuin ehdottaa taas arvion perusteella; suunniteltuun FTP-testiin vastataan aina.",
+          "effectUp": "”Käytä {{watts}} W” kirjoittaa arvon intervals.icu-asetuksiisi vielä yhden vahvistuksen jälkeen. Kaikki tavoitearvot, myös jo olemassa olevat, nousevat itsestään noin {{percent}} %. Se on voimassa tästä päivästä alkaen: aiemmat lenkit ja aiemmat tarkastelut säilyttävät käyttämänsä FTP:n. Kun valitset ”Pidä”, valmentaja odottaa 4 viikkoa ennen kuin ehdottaa taas arvion perusteella; suunniteltuun FTP-testiin vastataan aina.",
+          "keep": "Pidä {{watts}} W",
+          "keepNone": "Ei nyt",
+          "label": "Valmentajan FTP-ehdotus",
+          "planTest": "Suunnittele 20 minuutin testi",
+          "range": "{{low}}–{{high}} W",
+          "rangeOne": "{{watts}} W",
+          "tag": "Valmentajan ehdotus · {{date}}",
+          "testBestBody": "Suunnitellussa 20 minuutin testissäsi {{date}} pidit parhaan 20 minuutin aikana {{best}} W. Valmentaja ehdottaa {{watts}} W, 95 % siitä. Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 päivää intervals.icu-palvelun arviota.",
+          "testBody": "Suunniteltu 20 minuutin testisi {{date}} asettaa FTP:si arvoon {{watts}} W, 95 % sen parhaasta 20 minuutista. Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 päivää intervals.icu-palvelun arviota.",
+          "testRequest": "Lisäätkö suunnitelmaani 20 minuutin FTP-testin, jotta voimme tarkistaa FTP:ni?",
+          "testTitle": "20 minuutin testisi viittaa arvoon {{watts}} W",
+          "use": "Käytä {{watts}} W tästä päivästä alkaen"
+        },
+        "sourceCoach": "asetettu intervals.icu-palvelussa {{date}} valmentajan ehdotuksesta",
+        "sourceFromIntervals": "intervals.icu-palvelusta",
+        "sourceInIntervals": "intervals.icu-palvelussa",
+        "sourcePlan": "asetettu intervals.icu-palvelussa {{date}}, kun hyväksyit suunnitelmasi",
+        "sourceYou": "itse asettamasi intervals.icu-palvelussa {{date}}",
+        "title": "FTP",
+        "unavailable": "FTP:täsi ei voitu lukea. Sulje tämä ja yritä uudelleen."
+      }
+    }
+  },
   "common": {
     "automatic": "Automaattinen",
     "back": "Takaisin",
@@ -8,7 +291,9 @@
   },
   "language": {
     "chooseTitle": "Valitse kielesi",
-    "continue": "Jatka"
+    "continue": "Jatka",
+    "retry": "Yritä uudelleen",
+    "saveFailed": "Kieltäsi ei voitu tallentaa. Yritä uudelleen."
   },
   "settings": {
     "appearance": {
@@ -17,6 +302,14 @@
       "light": "Vaalea",
       "system": "Järjestelmä",
       "title": "Ulkoasu"
+    },
+    "calendar": {
+      "approveEachWeek": "Hyväksy jokainen viikko",
+      "approveEachWeekDetail": "Jokainen uusi harjoitusviikko odottaa hyväksyntääsi sen sijaan, että se lähtisi itsestään 7 päivää etuajassa. Viikko, jota et hyväksy, ei koskaan päädy pyörätietokoneeseesi.",
+      "startAtLogin": "Käynnistä Enduragent sisäänkirjautumisen yhteydessä",
+      "startAtLoginDetail": "Myöhemmät viikot lähetetään vain, kun sovellus on käynnissä; suljettu ikkuna ei haittaa.",
+      "title": "Kalenteri",
+      "unavailable": "Kalenterin asetuksia ei voitu ladata."
     },
     "language": {
       "automaticDetail": "Automaattinen käyttää käyttöjärjestelmän {{operatingSystem}} kieltä. Valmentaja vastaa sillä kielellä, jolla kirjoitat.",
@@ -45,7 +338,12 @@
       "downloadFailed": "Päivityksen lataus epäonnistui. Yritä uudelleen",
       "downloading": "Ladataan päivitystä {{version}}",
       "downloadingAction": "Ladataan…",
+      "downloadingMilestone": "Ladataan päivitystä {{version}} — {{percent}} %",
+      "downloadingProgress": "Ladataan päivitystä {{version}} — {{percent}} % ({{transferred}} / {{total}} Mt)",
+      "downloadingProgressWithSpeed": "Ladataan päivitystä {{version}} — {{percent}} % ({{transferred}} / {{total}} Mt · {{speed}} Mt/s)",
       "downloadTimedOut": "Päivityksen lataus aikakatkaistiin. Sulje {{product}} ja avaa se uudelleen yrittääksesi uudelleen.",
+      "preparing": "Valmistellaan päivitystä {{version}}…",
+      "preparingAction": "Valmistellaan…",
       "reset": "Nollaa keskustelu",
       "resetDetail": "Tyhjentää näkyvän keskustelun. Harjoitustiedot ja valmentajan tallennettu muisti säilyvät.",
       "restart": "Käynnistä uudelleen päivittääksesi versioon {{version}}",
@@ -130,12 +428,16 @@
         "claude": "{{claude}}-tilaus",
         "codex": "{{codex}}-agentti (kokeellinen)"
       },
+      "retiredModel": "{{model}} (ei enää listalla)",
+      "retiredNotice": "{{model}} ei ole enää malliluettelossa. Valmentajasi käyttää sitä edelleen, kunnes vaihdat.",
+      "retiredNoticeNoReplacement": "{{model}} ei ole enää malliluettelossa. Valmentajasi käyttää sitä edelleen, kunnes vaihdat. Valitse toinen malli, kun olet valmis.",
       "retry": "Yritä uudelleen",
       "reviewSetup": "Tarkista käyttöönotto",
       "route": "Valmentajan yhteys",
       "save": "Tallenna valmentajan yhteys",
       "saved": "Valmentajan asetukset tallennettu.",
       "saving": "Tallennetaan valmentajan asetuksia…",
+      "switchModel": "Vaihda malliin {{model}}",
       "title": "Valmentaja",
       "unavailable": "Valmentajan asetukset eivät ole juuri nyt käytettävissä. Yritä uudelleen.",
       "unsaved": "Tallentamatta",
@@ -206,6 +508,7 @@
         "confirmAria": "Vahvista palveluntarjoajan {{provider}} tunnistautumistiedon poisto",
         "credential": "Poista tunnistautumistieto",
         "detail": "Tämä poistaa sen vain tietokoneelta {{computer}}. {{product}} lopettaa sen käytön, jos se on käytössä. Palveluntarjoajan tilisi säilyy ennallaan.",
+        "openrouterDetail": "Tämä poistaa sen vain tietokoneelta {{computer}}. {{product}} lopettaa sen käytön, jos se on käytössä. Avain toimii edelleen palvelussa {{openrouter}}, kunnes poistat sen sieltä.",
         "title": "Poistetaanko palveluntarjoajan {{provider}} tunnistautumistieto?"
       },
       "feedback": {
@@ -219,6 +522,7 @@
           "managed": "Tätä tunnistautumistietoa hallitaan asetusten ulkopuolella, eikä sitä voi poistaa täällä.",
           "notStored": "Tätä tunnistautumistietoa ei enää ole tallennettuna. Päivitä luettelo lataamalla uudelleen.",
           "reconcileFailed": "Tallennetun ja käytössä olevan tunnistautumistiedon tiloja ei voitu sovittaa yhteen. Yhdistä ja lataa uudelleen ennen uutta yritystä.",
+          "reconnecting": "Tunnistautumistietoa ei poistettu. Yhdistetään valmentajaan uudelleen…",
           "refreshFailed": "Tunnistautumistieto poistettu paikallisesti. Sen nykyistä tilaa ei voitu päivittää.",
           "retained": "Tunnistautumistieto säilyy tallennettuna. Poistoa ei suoritettu loppuun. Yritä uudelleen.",
           "setupRefreshFailed": "Tunnistautumistieto poistettu paikallisesti, mutta käyttöönoton valmiustilaa ei voitu päivittää. Lataa tunnistautumistietojen tila uudelleen.",
@@ -317,6 +621,14 @@
       "date": "{{day}}. {{month}}",
       "detail": "Kielimallin kulutus suhteessa tämän päivän rajaan",
       "minimumAmount": "{{amount}}+",
+      "mode": {
+        "detailEnforce": "Pysäytä: valmentaja ei vastaa uusiin viesteihin ennen huomista tai ennen kuin nostat rajaa. Sovelluksessa lähettämäsi viesti odottaa ja lähtee silloin.",
+        "detailWarn": "Varoita: valmentaja vastaa edelleen, ja Chat näyttää ilmoituksen.",
+        "enforce": "Pysäytä",
+        "overshoot": "Raja tarkistetaan, kun viesti alkaa, joten yksi pitkä vastaus voi silti ylittää sen.",
+        "title": "Kun tämän päivän raja täyttyy",
+        "warn": "Varoita"
+      },
       "month": {
         "april": "huhtik.",
         "august": "elok.",
@@ -536,7 +848,7 @@
     "conversation": "Aiempi keskustelu",
     "delete": {
       "action": "Poista keskustelu",
-      "description": "Tämä poistaa tämän aiemman keskustelun ja sen alkuperäiset liitteet pysyvästi tältä tietokoneelta. Harjoittelu-näkymään tuodut suoritukset ja Suunnitelma-näkymässä tehty työ säilyvät.",
+      "description": "Tämä poistaa tämän aiemman keskustelun ja sen alkuperäiset liitteet pysyvästi tältä tietokoneelta. Tuodut suoritukset ja suunnitelmasi säilyvät.",
       "failure": "Poistoa ei voitu suorittaa loppuun. Viimeistele se yrittämällä uudelleen.",
       "title": "Poistetaanko tämä keskustelu?"
     },
@@ -566,7 +878,8 @@
       "advanced": "Lisäasetukset",
       "announcement": {
         "apiKey": "API-avaimen käyttöönotto avautui tämän rivin alle.",
-        "chatgpt": "{{chatgpt}}-kirjautuminen avautui tämän rivin alle."
+        "chatgpt": "{{chatgpt}}-kirjautuminen avautui tämän rivin alle.",
+        "openrouter": "{{openrouter}}-kirjautuminen avautui tämän rivin alle."
       },
       "apiKeyHint": "Luodaan palveluntarjoajan hallintapaneelissa, laskutetaan käytön mukaan. Yleensä muutamia senttejä keskustelulta.",
       "cancelLabel": "Peruuta API-avaimen käyttöönotto",
@@ -621,7 +934,8 @@
       "laneHint": {
         "apiKey": "{{providers}} palveluntarjoajaa · maksa käytön mukaan",
         "claudeCli": "Tarkistaa {{claude}}-tilauksesi, kun valitset tämän",
-        "openaiCodex": "Käytä tilausta, josta jo maksat"
+        "openaiCodex": "Käytä tilausta, josta jo maksat",
+        "openrouter": "Kirjaudu · maksa käytön mukaan, monta mallia"
       },
       "menuLabel": "Valmentajasi käyttämä tekoäly",
       "model": "Malli",
@@ -645,15 +959,21 @@
         "activation": "Valmentajasi tekoäly · kirjautunut · käyttöönotto tarvitaan",
         "apiKey": "Valmentajasi tekoäly · viimeistele lisäämällä avain",
         "chatgpt": "Valmentajasi tekoäly · viimeistele kirjautumalla",
+        "chatgptExpired": "Valmentajasi tekoäly · kirjautuminen vanhentui, kirjaudu uudelleen",
         "checkingClaude": "Valmentajasi tekoäly · tarkistetaan {{claudeCode}}-kirjautumista",
-        "claude": "Valmentajasi tekoäly · viimeistele kirjautumalla päätteessä"
+        "claude": "Valmentajasi tekoäly · viimeistele kirjautumalla päätteessä",
+        "openrouterCredits": "Kirjautunut · lisää krediittejä palvelussa {{openrouter}}, niin saat vastauksia"
       },
       "provider": "Palveluntarjoaja",
+      "retiredModel": "{{model}} (ei enää listalla)",
+      "retiredNotice": "{{model}} ei ole enää malliluettelossa. Valmentajasi käyttää sitä edelleen, kunnes vaihdat.",
+      "retiredNoticeNoReplacement": "{{model}} ei ole enää malliluettelossa. Valmentajasi käyttää sitä edelleen, kunnes vaihdat. Valitse toinen malli, kun olet valmis.",
       "saveLabel": "Tallenna API-avain",
       "subtitle": "Pakollinen · {{product}} ei sisällä omaa tekoälyä",
+      "switchModel": "Vaihda malliin {{model}}",
       "title": "Valmentajasi käyttämä tekoäly",
       "tooltip": {
-        "body": "Se käyttää {{chatgpt}}-tilausta, {{claudeCode}}-kirjautumista tai antamaasi API-avainta. Valitsemasi tunnistautumistiedot säilyvät tietokoneella {{computer}}.",
+        "body": "Se käyttää {{chatgpt}}-tilausta, {{claudeCode}}-kirjautumista, {{openrouter}}-kirjautumista tai antamaasi API-avainta. Valitsemasi tunnistautumistiedot säilyvät tietokoneella {{computer}}.",
         "label": "Tietoa valmentajasi käyttämästä tekoälystä",
         "lead": "Sovelluksella {{product}} ei ole omaa tekoälyä"
       },
@@ -672,6 +992,7 @@
         "completingSignIn": "Viimeistellään kirjautumista…",
         "ready": "Valmis",
         "signedIn": "Kirjautunut",
+        "signInExpired": "{{chatgpt}}-kirjautumisesi on vanhentunut. Kirjaudu uudelleen, jotta voit jatkaa valmentajasi kanssa.",
         "waitingForBrowser": "Odotetaan selainta…"
       },
       "refusal": {
@@ -700,11 +1021,9 @@
       "credentialSaveFailed": "Avainta ei voitu tallentaa. Yritä antaa se uudelleen.",
       "credentialStatusUnavailable": "Avain tallennettiin, mutta sen tilaa ei voitu päivittää. Tarkista käyttöönotto-osio uudelleen.",
       "endpointInvalid": "Anna kelvollinen HTTPS-yhteysosoite tai loopback-osoitetta käyttävä HTTP-yhteysosoite.",
-      "intakeIncomplete": "Vastaa pakollisiin turvallisuuskysymyksiin jatkaaksesi.",
-      "intakeSaveFailed": "Vastauksiasi ei voitu tallentaa. Yritä uudelleen.",
       "intervalsOwnerUnavailable": "{{product}} ei voinut vahvistaa, että tämä {{intervals}}-tili vastaa tietokoneella {{computer}} olevia harjoitustietoja. Yritä uudelleen, kun harjoitustiedot ovat käytettävissä.",
       "intervalsRuntimeUnavailable": "{{intervals}}-kirjautumista ei voitu ottaa käyttöön. Kirjaudu uudelleen.",
-      "intervalsRuntimeUncertain": "{{product}} ei voinut vahvistaa, onko kirjautuminen käytössä. Lataa tunnistautumistietojen tila uudelleen ennen uutta yritystä.",
+      "intervalsSavedNotActive": "{{intervals}}-kirjautumisesi on tallennettu, mutta valmentaja ei voinut alkaa käyttää sitä. Yritä uudelleen valitsemalla Yritä tallennettuja avaimia uudelleen.",
       "intervalsSignInDenied": "Käyttöoikeutta ei myönnetty palvelussa {{intervals}}. Kirjaudu uudelleen, kun olet valmis.",
       "intervalsSignInFailed": "Kirjautuminen palvelulla {{intervals}} jäi kesken. Kirjaudu uudelleen.",
       "intervalsSignInRejected": "{{intervals}} ei hyväksynyt kirjautumista. Kirjaudu uudelleen.",
@@ -734,14 +1053,40 @@
       "unavailable": "Tuonti paikalliseen kirjastoon: {{imported}} tuotu. {{quarantined}} karanteenissa. Valmentaja ei tilapäisesti voi käyttää suorituksia ja niiden aikasarjoja. Yritä tuontia uudelleen.",
       "unconfirmed": "Tuonti paikalliseen kirjastoon epäonnistui. Tulosta ei voitu vahvistaa. Tarkista kirjasto ennen uutta yritystä."
     },
-    "intake": {
-      "managing": "Minulla on hoidettava vamma",
-      "none": "Ei tämänhetkistä vammaa",
-      "retrySave": "Yritä vastausten tallennusta uudelleen",
-      "returning": "Palaan harjoitteluun vamman jälkeen",
-      "select": "Valitse…",
-      "subtitle": "Tallentaa tiedot tämänhetkisestä vammastasi tai harjoitteluun paluustasi.",
-      "title": "Vammatilanne juuri nyt"
+    "openrouter": {
+      "code": {
+        "expired": "Koodi on vanhentunut tai jo käytetty. Valitse Hae uusi koodi ja kopioi sitten uusi koodi.",
+        "heading": "Kirjaudu koodilla",
+        "hint": "Käytä tätä, kun selain ei pysty palauttamaan kirjautumista sovellukselle {{product}}.",
+        "newCode": "Hae uusi koodi",
+        "noCode": "Leikepöydälläsi ei ole {{openrouter}}-koodia. Kopioi koodi selaimesta ja valitse sitten uudelleen Käytä kopioitua koodia. Tämä kirjautuminen pysyy auki.",
+        "open": "Avaa kirjautumissivu",
+        "status": "Koodi toimii kerran ja vanhenee 10 minuutin kuluttua.",
+        "step1": "Valitse Avaa kirjautumissivu ja hyväksy sitten selaimessasi.",
+        "step2": "Kopioi koodi, jonka {{openrouter}} näyttää.",
+        "step3": "Valitse Käytä kopioitua koodia. {{product}} lukee koodin ja tyhjentää sitten leikepöytäsi.",
+        "use": "Käytä kopioitua koodia"
+      },
+      "completingHint": "Hyväksytty. Tallennetaan avainta tietokoneelle {{computer}}…",
+      "enterCode": "Syötä koodi sen sijaan",
+      "failed": {
+        "notFinished": "Kirjautumista ei viety loppuun selaimessa. Yritä uudelleen, kun olet valmis.",
+        "notSaved": "{{openrouter}} loi avaimen, mutta sitä ei voitu tallentaa tietokoneelle {{computer}}. Yritä uudelleen. Käyttämätön avain säilyy palvelussa {{openrouter}}, kunnes poistat sen sieltä.",
+        "openKeys": "Avaa avaimeni palvelussa {{openrouter}}",
+        "savedHint": "Avain on tallennettu tietokoneelle {{computer}}.",
+        "savedNotActive": "Kirjautuminen onnistui, mutta valmentajaa ei voitu käynnistää. Yritä uudelleen kirjautumatta uudelleen.",
+        "unreachable": "{{openrouter}} ei vastannut, joten mitään ei tallennettu. Yritä uudelleen minuutin kuluttua."
+      },
+      "hint": "Avaa palvelun {{openrouter}} selaimessasi. Hyväksy siellä, niin luotu avain säilyy tietokoneella {{computer}}. Hyväksyntäsivulla tämän sovelluksen nimenä näkyy localhost.",
+      "noCredits": {
+        "addCredits": "Lisää krediittejä",
+        "hint": "Tälle {{openrouter}}-tilille ei ole koskaan ostettu krediittejä. Valmentaja tarvitsee krediittejä vastatakseen, yleensä muutamia senttejä keskustelulta.",
+        "status": "{{product}} tarkistaa uudelleen, kun palaat tähän ikkunaan."
+      },
+      "pasteInstead": "Liitä avain sen sijaan",
+      "signIn": "Kirjaudu palvelulla {{openrouter}}",
+      "signInAgainHint": "Uusi kirjautuminen korvaa avaimen tietokoneella {{computer}}. Vanha avain toimii edelleen palvelussa {{openrouter}}, kunnes poistat sen sieltä.",
+      "tryAgain": "Yritä uudelleen"
     },
     "requiredReady": "{{ready}}/{{total}} pakollista kohtaa valmiina",
     "retrySavedKeys": "Yritä tallennettuja avaimia uudelleen",
@@ -789,7 +1134,9 @@
         "connected": "Yhdistetty · lenkkiesi lähde",
         "connectedAs": "Yhdistetty käyttäjänä {{name}} · lenkkiesi lähde",
         "missing": "Yhdistä tai tuo lenkkitiedostoja.",
-        "rejected": "{{intervals}} ei enää hyväksy kirjautumista. Kirjaudu uudelleen, jotta synkronointi jatkuu."
+        "notWorking": "Kirjautunut, mutta ei vielä toimi",
+        "rejected": "{{intervals}} ei enää hyväksy kirjautumista. Kirjaudu uudelleen, jotta synkronointi jatkuu.",
+        "savedRides": "Lenkit tallennettu tietokoneelle {{computer}} · yhdistä, niin uudet synkronoidaan"
       },
       "tooltip": {
         "body": "Maksuton harjoittelusivusto, johon lenkkisi on jo tallennettu. {{product}} lukee ne sieltä sen sijaan, että ottaisi suoraan yhteyttä kellosi tai pyörätietokoneesi valmistajaan. Tarvitset maksuttoman tilin, johon kellosi tai pyörätietokoneesi on yhdistetty. Kirjaudu sitten sisään täällä.",
@@ -806,7 +1153,9 @@
   "shell": {
     "checkingSetup": "Tarkistetaan käyttöönottoa…",
     "loading": {
+      "activityReview": "Ladataan suoritusten tarkastelua…",
       "archive": "Ladataan aiempia keskusteluja…",
+      "calendar": "Ladataan kalenteria…",
       "chat": "Ladataan keskustelua…",
       "plan": "Ladataan suunnitelmaa…",
       "settings": "Ladataan asetuksia…",
@@ -849,7 +1198,7 @@
       },
       "message": {
         "external": "{{message}}",
-        "indeterminate": "Yhteys katkesi. Synkronointi saattaa vielä olla valmistumassa. {{product}} ei yritä sitä uudelleen automaattisesti.",
+        "indeterminate": "Yhteys katkesi. {{product}} tarkistaa synkronoinnin uudelleen, kun yhteys palaa.",
         "noChange": "Harjoitustietojen paikallinen käsittely valmistui.",
         "noChangeRestricted_one": "Harjoitustietojen paikallinen käsittely valmistui. {{source}} ei salli kolmansien osapuolten tekoälytyökalujen käyttää API-tietojaan, joten yhtä suoritusta ei ole mukana.",
         "noChangeRestricted_other": "Harjoitustietojen paikallinen käsittely valmistui. {{source}} ei salli kolmansien osapuolten tekoälytyökalujen käyttää API-tietojaan, joten {{formattedCount}} suoritusta ei ole mukana.",
@@ -860,7 +1209,8 @@
         "publishedRestricted_one": "Harjoitustietojen tarkistus valmistui. {{source}} ei salli kolmansien osapuolten tekoälytyökalujen käyttää API-tietojaan, joten yhtä suoritusta ei ole mukana.",
         "publishedRestricted_other": "Harjoitustietojen tarkistus valmistui. {{source}} ei salli kolmansien osapuolten tekoälytyökalujen käyttää API-tietojaan, joten {{formattedCount}} suoritusta ei ole mukana.",
         "queued": "Synkronointi jonossa.",
-        "running": "Synkronoidaan harjoitustietoja…"
+        "running": "Synkronoidaan harjoitustietoja…",
+        "signInNotInUse": "{{intervals}} ei ole juuri nyt yhdistettynä, joten mitään ei synkronoitu. {{product}} yrittää uudelleen, kun verkkoyhteytesi palaa."
       },
       "restriction": {
         "fixAction": "· Näin korjaat tämän",
@@ -883,7 +1233,9 @@
       "restartingVersion": "Käynnistetään uudelleen päivitysversion {{version}} asentamiseksi"
     },
     "views": {
+      "activityReview": "Suoritusten tarkastelu",
       "archive": "Aiemmat keskustelut",
+      "calendar": "Kalenteri",
       "chat": "Keskustelu",
       "plan": "Suunnitelma",
       "settings": "Asetukset",
@@ -912,7 +1264,7 @@
       "imageDetail": "Valittu malli voi tarkastella tätä kuvaa ({{width}} × {{height}}).",
       "imageTitle": "Kuvan tarkastelu on käytettävissä",
       "importDetail": "Lähettäminen vahvistaa tuonnin. Suunnitelma ja kalenteri säilyvät ennallaan.",
-      "importTitle": "Lisätään harjoittelutietoihin lähetettäessä",
+      "importTitle": "Tuodaan lähetettäessä",
       "incompatibleDetail": "Poista tiedosto tai valitse yhteensopiva malli asetuksista.",
       "incompatibleTitle": "Tämä malli ei voi tarkastella tätä tiedostoa",
       "kilobytes": "{{number}} kt",
@@ -920,13 +1272,11 @@
       "label": "Liite {{name}}",
       "megabytes": "{{number}} Mt",
       "minutes": "{{number}} min",
-      "opening": "Avataan suunnitelmaa…",
       "processingDetail": "Tiedosto tarkistetaan ja valmistellaan lähettämättä sen raakasisältöä palveluntarjoajalle.",
       "processingSuffix": " · käsitellään paikallisesti",
       "processingTitle": "Käsitellään paikallisesti",
       "remove": "Poista",
       "retry": "Yritä uudelleen",
-      "review": "Tarkista suunnitelmassa",
       "safeDraft": "Luonnoksesi on tallessa",
       "scannedDetail": "Valmentaja voi tarkastella PDF-sivuja kuvina, kun kuvien käsittely on käytettävissä. Tekstintunnistusta ei käytetä.",
       "selected": "{{title}} valittu",
@@ -936,7 +1286,7 @@
       "storedScanned": "Tallennettu paikallisesti. Tekstiä ei löytynyt",
       "unknownFormat": "Tuntematon muoto",
       "unsupportedTitle": "Tätä tiedostotyyppiä ei tueta",
-      "workoutDetail": "Lähettäminen pyytää valmentajaa analysoimaan sen. Voit myös tarkistaa sen suunnitelmassa nyt."
+      "workoutDetail": "Lähettäminen pyytää valmentajaa analysoimaan sen."
     },
     "coachDecision": {
       "answer": "Vastauksesi",
@@ -968,6 +1318,7 @@
     },
     "composer": {
       "attach": "Liitä tiedostoja",
+      "finishAnswer": "Viimeistele vastauksesi yllä",
       "finishPlanQuestion": "Vastaa ensin yllä olevaan suunnitelmakysymykseen",
       "label": "Lähetä viesti valmentajallesi",
       "messagePlaceholder": "Lähetä viesti valmentajallesi",
@@ -1026,7 +1377,7 @@
       "creationDiscardConflict": "Suunnitelman luontia ei hylätty. Yritä uudelleen.",
       "creationDiscardMissing": "Hylättävää keskeneräistä suunnitelman luontia ei ole.",
       "creationDiscardStale": "Suunnitelman luonti muuttui ennen kuin se voitiin hylätä. Uusin versio on näkyvissä.",
-      "creationFinished": "Tämä luonti ei ole enää kesken. Avaa suunnitelmakirjasto nähdäksesi nykyisen tuloksen.",
+      "creationFinished": "Tämä suunnitelman luonti on päättynyt. Kalenteri näyttää sen nykyisen tuloksen.",
       "creationSaveFailure": "Tietoa ei voitu tallentaa suunnitelman luontiin. Yritä uudelleen.",
       "decisionFailure": "Valinnastasi ei voitu jatkaa. Yritä uudelleen.",
       "decisionLoadFailure": "Valmentajan tallennettua kysymystä ei voitu tarkistaa. Yhdistä uudelleen ja yritä uudelleen.",
@@ -1036,8 +1387,9 @@
       "newConversationMemoryWarning": "Uusi keskustelu aloitettu. Joitakin viimeaikaisia tietoja ei ehkä tallennettu valmentajan muistiin.",
       "newConversationSuccess": "Uusi keskustelu aloitettu.",
       "newConversationUncertain": "Uuden keskustelun alkamista ei voitu vahvistaa. Näkyvä keskustelusi säilyy.",
-      "planningRequestFailure": "Suunnitelma ei voinut vastaanottaa tätä pyyntöä. Pyyntösi säilyy, eikä suunnitelmassa muuttunut mikään.",
-      "planningRequestLoadFailure": "Tallennettuja suunnitelmapyyntöjä ei voitu tarkistaa. Yhdistä uudelleen ja yritä uudelleen.",
+      "newConversationNotStarted": "Uutta keskustelua ei aloitettu. Keskustelusi on ennallaan.",
+      "checkNewConversation": "Tarkista uudelleen",
+      "planCreationLoadFailure": "Keskeneräistä suunnitelman luontia ei voitu tarkistaa. Yhdistä uudelleen ja yritä uudelleen.",
       "protocolFailure": "Valmentajan vastausta ei voitu varmistaa. Yritä uudelleen.",
       "savedUnverified": "Tallensin tietosi, mutta en pystynyt varmistamaan vastaustani. Yritä uudelleen.",
       "questionSkipped": "Kysymys ohitettu",
@@ -1051,7 +1403,10 @@
       "feedbackFailed": "Viestiä ei voitu lähettää. Se on yhä kentässä — yritä uudelleen.",
       "feedbackSent": "Kiitos — vastaanotimme viestisi.",
       "feedbackTooLong": "Pidä viesti enintään 4000 merkin pituisena. Mitään ei lähetetty.",
-      "feedbackUsage": "Lähetä /feedback ja sen perään viestisi."
+      "feedbackUsage": "Lähetä /feedback ja sen perään viestisi.",
+      "addCredits": "Lisää krediittejä",
+      "discardMessage": "Hylkää",
+      "discardMessageLabel": "Hylkää viesti"
     },
     "planChange": {
       "activePlan": "Aktiivinen suunnitelma",
@@ -1080,6 +1435,7 @@
         "wed": "ke"
       },
       "difference": "{{before}} → {{after}}",
+      "draftSetAside": "Aiempi luonnoksesi palautuu tämän muutoksen jälkeen.",
       "durationLimit": "Keston yläraja minuutteina",
       "editorTitle": "Mitä pitää muuttaa?",
       "events": "Muut tapahtumat",
@@ -1091,7 +1447,7 @@
       "feedback": {
         "applied": "Muutos otettu käyttöön paikallisesti. Harjoittelu vastaa nyt vahvistettua esikatselua.",
         "applyFailed": "Tätä muutosta ei voitu ottaa käyttöön. Harjoittelu ja odottava esikatselu säilyvät ennallaan.",
-        "applyUncertain": "Muutoksen tulosta ei voitu vahvistaa. Suunnitelmakirjasto näyttää nykyisen tilan päivityksen jälkeen.",
+        "applyUncertain": "Muutoksen tulosta ei voitu vahvistaa. Kalenteri näyttää nykyisen tilan päivityksen jälkeen.",
         "cancelled": "Muutos peruutettu. Harjoittelu säilyy ennallaan ja esikatselu jää historiaan.",
         "confirmReview": "Tarkista täsmälliset muutokset ennen vahvistamista.",
         "dayChanged": "Päivä vaihtui tämän valinnan ollessa auki. Pyydä uusi valinta tälle päivälle. Päivämäärää ei asetettu.",
@@ -1103,7 +1459,7 @@
         "previewExpired": "Tämä esikatselu ei enää odota vahvistusta. Harjoittelu säilyy ennallaan.",
         "previewFailed": "Tätä muutosta ei voitu esikatsella. Harjoittelu säilyy ennallaan.",
         "previewStale": "Tämä esikatselu on vanhentunut, koska suunnitelma tai sen lähteet muuttuivat. Pyydä uusi esikatselu. Harjoittelu ei muuttunut.",
-        "previewUncertain": "Esikatselun tulosta ei voitu vahvistaa. Suunnitelmakirjasto näyttää nykyisen tilan päivityksen jälkeen.",
+        "previewUncertain": "Esikatselun tulosta ei voitu vahvistaa. Kalenteri näyttää nykyisen tilan päivityksen jälkeen.",
         "raceWindowNotApplied": "Tällä kilpailujaksolla sallitaan vain harjoittelun vähentäminen. Tätä muutosta ei otettu käyttöön.",
         "raceWindowReduction": "Tällä kilpailujaksolla sallitaan vain harjoittelun vähentäminen. Harjoittelu säilyy ennallaan.",
         "requestTooLong": "Pidä muutospyyntö enintään 500 merkin pituisena.",
@@ -1126,6 +1482,11 @@
         "intervalsFtp": "{{provider}} FTP",
         "manual": "Tallennettu urheilijan FTP"
       },
+      "ftpTestMoved": "Siirretty päivälle {{date}}: sen alkuperäinen päivä ei enää salli 60 minuuttia kovaa harjoittelua.",
+      "ftpTestRemoved": "Poistettu: yksikään suunnitelmasi jäljellä oleva päivä ei salli 60 minuuttia kovaa harjoittelua.",
+      "ftpTestRemovedHardWeekDone": "Poistettu: ainoat jäljellä olevat päivät ovat viikoilla, joilla on jo ollut kova harjoitus.",
+      "ftpTestRemovedRaceWindow": "Poistettu: ainoat jäljellä olevat päivät, joille sen voisi sijoittaa, ovat tapahtumaasi edeltävän 7 päivän aikana.",
+      "ftpTestRemovedWeeklyHours": "Poistettu: millään suunnitelmasi jäljellä olevalla viikolla ei ole sille tilaa viikoittaisten tuntiesi puitteissa.",
       "ftpWatts": "FTP watteina",
       "futureChanges": "Muutokset koskevat tulevaa, vielä tekemätöntä harjoittelua.",
       "historicalEvidence": "Lue aiemmat perustelut",
@@ -1137,7 +1498,7 @@
       "noChanges": "Ei muutoksia harjoituksiin.",
       "none": "Ei mitään",
       "notInPlan": "Ei suunnitelmassa",
-      "openPlan": "Avaa aktiivinen suunnitelma",
+      "openPlan": "Avaa kalenteri",
       "option": {
         "ftp": "Korjaa FTP",
         "hardWeekday": "Ei kovaa harjoittelua tiettynä viikonpäivänä",
@@ -1185,7 +1546,8 @@
       "workout": "Harjoitus",
       "workoutOption": "{{name}} · {{minutes}} min",
       "workoutPower": "{{date}} · {{minutes}} min · {{watts}} W",
-      "workoutValue": "{{date}} · {{minutes}} min"
+      "workoutValue": "{{date}} · {{minutes}} min",
+      "ftpElsewhere": "Jos haluat muuttaa FTP:täsi, aseta se intervals.icu-palvelussa tai käytä FTP-historiaa Suoritusten tarkastelu -näkymässä."
     },
     "planCreation": {
       "activate": "Aktivoi suunnitelma",
@@ -1246,17 +1608,28 @@
       "feedback": {
         "activated": "Suunnitelma aktivoitu paikallisesti.",
         "activationFailed": "Aktivointia ei voitu tallentaa paikallisesti. Aiempi suunnitelmasi säilyy ennallaan.",
-        "activationUncertain": "Aktivoinnin tulosta ei voitu vahvistaa. Suunnitelmakirjasto näyttää nykyisen tilan päivityksen jälkeen.",
+        "activationUncertain": "Aktivoinnin tulosta ei voitu vahvistaa. Kalenteri näyttää nykyisen tilan päivityksen jälkeen.",
         "answerRequired": "Vastaa jäljellä olevaan kysymykseen ennen luontia.",
         "answersChanged": "Vastaukset muuttuivat. Aloita luonti uudelleen.",
         "buildFailed": "Luonti epäonnistui. Vastauksesi ja viimeisin valmis luonnos säilyvät.",
-        "planChanged": "Suunnitelma muuttui. Tarkista suunnitelmakirjasto ja vahvista uudelleen.",
-        "planReadFailed": "Nykyistä suunnitelmaa ei voitu lukea. Päivitä suunnitelmakirjasto ennen aktivointia.",
-        "readLibrary": "Tarkista suunnitelmakirjasto ja vahvista uudelleen.",
+        "planChanged": "Suunnitelma muuttui. Tarkista se kalenterista ja vahvista uudelleen.",
+        "planReadFailed": "Nykyistä suunnitelmaa ei voitu lukea. Avaa kalenteri ja päivitä se ennen aktivointia.",
+        "readLibrary": "Tarkista suunnitelmasi kalenterista ja vahvista uudelleen.",
         "workoutsUnavailable": "Yksikään harjoitus ei mahdu tähän suunnitelmaan vahvistamillasi rajoilla. Muokkaa rajoja jatkaaksesi."
       },
+      "ftpAboveEstimate": "{{watts}} W on {{percent}} % yli eFTP:si ({{estimate}} W). Tarkista arvo: jokainen tavoitearvo on prosenttiosuus tästä luvusta.",
+      "ftpBelowEstimate": "{{watts}} W on {{percent}} % alle eFTP:si ({{estimate}} W). Tarkista arvo: jokainen tavoitearvo on prosenttiosuus tästä luvusta.",
+      "ftpField": "Oma FTP",
+      "ftpHelp": "Kokonaisina watteina väliltä {{min}}–{{max}}.",
+      "ftpInvalid": "Anna kokonaisluku väliltä {{min}}–{{max}} wattia.",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "Päätavoite",
       "guidance": "Syke tai koettu rasitus. Ei FTP-testiä.",
+      "guidanceByFeel": "Tavoitteet tuntuman mukaan, kunnes FTP on asetettu.",
+      "guidanceChosenFtp": "Tavoitteet %-arvoina FTP:stä {{watts}} W.",
+      "guidanceFtp": "Tavoitteet %-arvoina FTP:stäsi intervals.icu-palvelussa.",
+      "guidanceFtpTest": "Tavoitteet tuntuman mukaan, kunnes FTP-testisi asettaa FTP:n.",
       "guidanceLabel": "Ohjaus",
       "improveFitness": "Paranna kuntoa",
       "inProgress": "Kesken",
@@ -1306,15 +1679,16 @@
       "spanLabel": "Suunnitelman ajanjakso",
       "stale": "Vanhentunut",
       "staleDetail": "Tämä luonnos säilyttää aiemmat vastaukset ja harjoitukset. Luo se uudelleen ennen aktivointia.",
+      "startBeforeEvent": "Tänään, ennen tapahtumaasi",
+      "startDateMaximum": "Valitse {{date}} tai sitä aiempi päivämäärä.",
       "startDateMinimum": "Valitse {{date}} tai sitä myöhempi päivämäärä.",
       "startLabel": "Aloitusajankohta",
-      "startTimingRequired": "Valitse, milloin tämä suunnitelma voi alkaa.",
       "submittedLabel": "Lähetetty",
       "successLabel": "Mitä onnistuminen tarkoittaa",
       "successLabelShort": "Onnistuminen",
       "successRequired": "Kuvaile, mitä onnistuminen tarkoittaa.",
-      "syncToday": "Päivätyt harjoitukset synkronoidaan tästä päivästä päivään {{date}} asti.",
-      "syncTomorrow": "Päivätyt harjoitukset synkronoidaan huomisesta päivään {{date}} asti.",
+      "syncToday": "Mitään ei lähetetä intervals.icu-palveluun ennen kuin hyväksyt. Seuraavaksi avautuu kalenteri, jossa ovat kaksi ensimmäistä harjoitusviikkoasi.",
+      "syncTomorrow": "intervals.icu-palvelussa ei muutu mitään ennen kuin hyväksyt. Seuraavaksi avautuu kalenteri, jossa on yksi muutoserä: vanhan suunnitelman harjoitukset huomisesta alkaen poistetaan, ja sitten uuden suunnitelman kaksi ensimmäistä harjoitusviikkoa lisätään.",
       "syncWait": "Kalenterin päivitykset odottavat, kunnes {{service}} on yhdistetty.",
       "timeOff": "Tauko {{start}}–{{end}}",
       "title": "Suunnitelman luonti",
@@ -1338,7 +1712,8 @@
       "didIReadThis": "Ymmärsinkö oikein?",
       "iUnderstood": "Ymmärsin näin",
       "skipForNow": "Ohita toistaiseksi",
-      "youWrote": "Kirjoitit"
+      "youWrote": "Kirjoitit",
+      "workoutSummaryNoGuidance": "{{name}} · {{minutes}} min"
     },
     "planReference": {
       "active": "Aktiivinen",
@@ -1351,12 +1726,13 @@
       "emptyWeek": "Tällä viikolla ei ole harjoituksia.",
       "minutes": "{{minutes}} min",
       "noGoal": "Tavoitetta ei ole kirjattu",
-      "openPlan": "Avaa suunnitelma",
+      "openCalendar": "Avaa kalenteri",
+      "openDetails": "Avaa suunnitelman tiedot",
+      "openWorkout": "Avaa harjoitus",
       "phase": "Vaihe",
       "purpose": "Tarkoitus",
       "safetyGuardrail": "Turvaraja",
       "status": "Tila",
-      "targets": "Tavoitearvot",
       "unavailable": "Ei käytettävissä",
       "weekProgress": "{{week}}/{{total}}",
       "weekTitle": "Viikko {{week}}/{{total}}",
@@ -1370,7 +1746,8 @@
       "removeLabel": "Poista jonossa oleva viesti {{number}}",
       "retry": "Yritä keskeytynyttä viestiä uudelleen",
       "run": "Suorita komento",
-      "title": "Jonossa olevat viestit"
+      "title": "Jonossa olevat viestit",
+      "waitingForRetry": "Lähetetään, kun yrität aiempaa viestiä uudelleen tai hylkäät sen."
     },
     "slashPopup": {
       "choose": "valitse",
@@ -1380,7 +1757,8 @@
     },
     "spend": {
       "belowAmount": "<{{amount}}",
-      "capReached": "Olet saavuttanut tämän päivän kulutusrajan {{amount}}. Voit jatkaa keskustelua. Tämä on varoitus, ei esto."
+      "capReached": "Olet saavuttanut tämän päivän kulutusrajan {{amount}}. Voit jatkaa keskustelua. Tämä on varoitus, ei esto.",
+      "capReachedStop": "Olet saavuttanut tämän päivän kulutusrajan {{amount}}. Uudet viestit odottavat huomiseen, tai voit nostaa rajaa tai vaihtaa tilaan Varoita kohdassa Asetukset › Kulutus."
     },
     "supportingEvent": {
       "accepted": "Hyväksytty muu tapahtuma",
@@ -1423,7 +1801,7 @@
       "noPlan": "Ei nykyistä suunnitelmaa",
       "notAvailable": "Ei vielä saatavilla",
       "noWorkout": "Ei harjoitusta tänään",
-      "openPlan": "Avaa suunnitelma",
+      "openPlan": "Avaa kalenteri",
       "power": "{{watts}} W",
       "recentLoad": "Viimeaikainen harjoituskuorma",
       "refreshUnavailable": "Näytetään tallennetut taustatiedot. Päivitys ei ole käytettävissä.",
@@ -1439,38 +1817,11 @@
       "athleteLabel": "Viestisi",
       "choice": "Valinnan seuraus",
       "coachLabel": "Valmentajan vastaus",
-      "continue": "Jatka suunnitelmassa",
       "handoff": {
-        "change": "Tarkista jäsennelty ehdotus suunnitelmassa. Mikään ei muutu ennen hyväksyntääsi.",
-        "creation": "Täydennä loput tiedot suunnitelmassa ja tarkista sitten luonnos ennen käyttöönottoa.",
-        "question": "Avaa suunnitelma niin, että tämä kysymys ja olennaiset keskustelun taustatiedot ovat mukana."
+        "ended": "Tämä pyyntö meni vanhaan Suunnitelma-näkymään. Jatka kysymällä täällä keskustelussa."
       },
       "label": "Keskustelu valmentajan kanssa",
-      "openPlan": "Avaa suunnitelma",
-      "request": "Suunnitelmapyyntö",
-      "result": "Suunnitelman tulos",
-      "retry": "Yritä uudelleen",
-      "reviewPlan": "Tarkista suunnitelmassa",
-      "status": {
-        "applied": "Lisätty suunnitelmaan",
-        "checking": "Tarkistetaan",
-        "dateConflict": "Päivämääräristiriita",
-        "failed": "Ei voitu avata",
-        "notAdded": "Ei lisätty",
-        "opening": "Avataan",
-        "review": "Vaatii tarkistuksen",
-        "saveFailed": "Tallennus epäonnistui",
-        "updated": "Päivitetty tarkistus"
-      },
-      "summary": {
-        "applyFailed": "Ehdotus säilyy ja aktiivinen suunnitelma pysyy ennallaan.",
-        "creation": "Suunnitelma odottaa luonnoksen luontiin tarvittavia tietoja.",
-        "draft": "Harjoitus on käytettävissä luonnoksessa, jota ei ole otettu käyttöön.",
-        "failed": "Pyyntöä ei voitu toimittaa turvallisesti.",
-        "opening": "Harjoitus ja keskustelun taustatiedot säilyvät yhdessä.",
-        "retry": "Pyyntö on tallennettu. Uusi yritys ei luo kaksoiskappaletta.",
-        "review": "Tarkista jäsennelty ehdotus suunnitelmassa. Aktiivinen suunnitelma pysyy ennallaan."
-      }
+      "request": "Suunnitelmapyyntö"
     },
     "view": {
       "closeContext": "Sulje",
@@ -1489,6 +1840,367 @@
     }
   },
   "plan": {
+    "calendar": {
+      "activity": {
+        "extra": "Ylimääräinen",
+        "untitled": "Lenkki"
+      },
+      "approve": {
+        "approve": "Hyväksy",
+        "approveCount_one": "Hyväksy {{count}} harjoitus",
+        "approveCount_other": "Hyväksy {{count}} harjoitusta",
+        "body_one": "{{count}} harjoitus lisätään intervals.icu-kalenteriisi. Mitään siellä jo olevaa ei muuteta tai poisteta. Pyörätietokoneesi lataa sen intervals.icu-palvelusta.",
+        "body_other": "{{count}} harjoitusta lisätään intervals.icu-kalenteriisi. Mitään siellä jo olevaa ei muuteta tai poisteta. Pyörätietokoneesi lataa jokaisen niistä intervals.icu-palvelusta.",
+        "captionFirst": "Harjoitusten muutoserä · uudesta suunnitelmastasi",
+        "captionWeek": "Harjoitusten muutoserä · seuraava harjoitusviikko",
+        "connect": "Yhdistä intervals.icu",
+        "dayRange": "{{first}}–{{last}}",
+        "failed": "Lähetetty: {{sent}}/{{total}}. Epäonnistui: {{days}}, koska intervals.icu ei vastannut.",
+        "ftp": {
+          "byFeel": "Lähetä tuntuman mukaisilla tavoitteilla",
+          "failed": "FTP:täsi ei asetettu: intervals.icu ei vastannut. Mitään ei ole vielä lähetetty.",
+          "fromToday": "Tästä päivästä alkaen. Aiemmat lenkit säilyttävät oman FTP:nsä.",
+          "header": "Oma FTP",
+          "icuHas": "intervals.icu-palvelussa on nyt FTP: {{watts}} W. Harjoituksesi käyttävät sitä, joten sovellus ei aseta arvoa {{chosen}} W.",
+          "icuHasSame": "intervals.icu-palvelussa on jo FTP:si {{watts}} W, joten sovelluksen ei tarvitse asettaa sitä.",
+          "noRide": "intervals.icu-palvelussa ei ole enää pyöräilyn asetuksia. Lisää laji ”Ride” lajiasetuksiisi ja yritä sitten uudelleen.",
+          "sets": "Asettaa FTP:ksesi {{watts}} W intervals.icu-palvelussa"
+        },
+        "loginBody": "Myöhemmät viikot lähetetään vain, kun sovellus on käynnissä; suljettu ikkuna ei haittaa. Ota tämä käyttöön, jotta ne lähtevät ajallaan. Se on sama kytkin kuin asetuksissa.",
+        "loginTitle": "Käynnistä Enduragent sisäänkirjautumisen yhteydessä",
+        "notConnected": "intervals.icu ei ole yhdistettynä. Suunnitelma on tallennettu, ja nämä harjoitukset odottavat täällä merkinnällä ”vain suunnitelmassa”.",
+        "notNow": "Ei nyt",
+        "refused": "Tämä muutoserä on vanhentunut. Kalenteri näyttää nyt uusimman suunnitelman.",
+        "replace": {
+          "approve": "Hyväksy: {{off}} pois, {{on}} lisää",
+          "bannerDetail_one": "{{count}} harjoitus suunnitelmasta {{old}} on yhä siellä, joten pyörätietokoneesi näyttää vanhan suunnitelman.",
+          "bannerDetail_other": "{{count}} harjoitusta suunnitelmasta {{old}} on yhä siellä, joten pyörätietokoneesi näyttää vanhan suunnitelman.",
+          "bannerLead": "Uusi suunnitelmasi ei ole vielä intervals.icu-palvelussa.",
+          "bodyOff_one": "{{count}} harjoitus suunnitelmasta {{old}} poistetaan huomisesta alkaen.",
+          "bodyOff_other": "{{count}} harjoitusta suunnitelmasta {{old}} poistetaan huomisesta alkaen.",
+          "bodyOn_one": "Kun ne on poistettu, uudesta suunnitelmastasi lisätään {{count}} harjoitus. Pyörätietokoneesi lataa sen intervals.icu-palvelusta.",
+          "bodyOn_other": "Kun ne on poistettu, uudesta suunnitelmastasi lisätään {{count}} harjoitusta. Pyörätietokoneesi lataa jokaisen uuden harjoituksen intervals.icu-palvelusta.",
+          "bodyOnAfterOne_one": "Kun se on poistettu, uudesta suunnitelmastasi lisätään {{count}} harjoitus. Pyörätietokoneesi lataa sen intervals.icu-palvelusta.",
+          "bodyOnAfterOne_other": "Kun se on poistettu, uudesta suunnitelmastasi lisätään {{count}} harjoitusta. Pyörätietokoneesi lataa jokaisen uuden harjoituksen intervals.icu-palvelusta.",
+          "caption": "Harjoitusten muutoserä · uusi suunnitelmasi korvaa suunnitelman {{old}}",
+          "checking_one": "Tarkistetaan, että se on poistettu…",
+          "checking_other": "Tarkistetaan, että ne on poistettu…",
+          "offHeader_one": "Poistuu · {{old}} · {{count}} harjoitus",
+          "offHeader_other": "Poistuu · {{old}} · {{count}} harjoitusta",
+          "onHeader": "Lisätään · uusi suunnitelmasi",
+          "removeChanges_one": "Poista myös se, jota muutit",
+          "removeChanges_other": "Poista myös ne {{count}}, joita muutit",
+          "removeFailed": "Poistettu: {{done}}/{{total}}. Epäonnistui: {{days}}, koska intervals.icu ei vastannut. Uudesta suunnitelmastasi ei ole vielä lähetetty mitään.",
+          "removing_one": "Poistetaan {{count}} harjoitus intervals.icu-palvelusta…",
+          "removing_other": "Poistetaan {{count}} harjoitusta intervals.icu-palvelusta…",
+          "staysChanged": "{{name}} · muutit tätä intervals.icu-palvelussa",
+          "staysHeader": "Jää intervals.icu-palveluun",
+          "staysToday": "{{name}} · tänään",
+          "title": "Vaihdetaanko intervals.icu uuteen suunnitelmaasi?"
+        },
+        "retry": "Yritä uudelleen",
+        "sending_one": "Lähetetään {{count}} harjoitus intervals.icu-palveluun…",
+        "sending_other": "Lähetetään {{count}} harjoitusta intervals.icu-palveluun…",
+        "titleFirstOne": "Lähetetäänkö tämä harjoitusviikko intervals.icu-palveluun?",
+        "titleFirstTwo": "Lähetetäänkö kaksi ensimmäistä harjoitusviikkoa intervals.icu-palveluun?",
+        "titleWeek": "Lähetetäänkö viikko {{week}} intervals.icu-palveluun?",
+        "weekHeader": "Viikko {{week}} · {{range}}",
+        "weekHeaderCount_one": "Viikko {{week}} · {{range}} · {{count}} harjoitus",
+        "weekHeaderCount_other": "Viikko {{week}} · {{range}} · {{count}} harjoitusta"
+      },
+      "banner": {
+        "detail_one": "{{count}} harjoitus, {{duration}}, alkaen {{date}}. Viikko lähetetään, kun hyväksyt sen.",
+        "detail_other": "{{count}} harjoitusta, {{duration}}, alkaen {{date}}. Viikko lähetetään, kun hyväksyt sen.",
+        "firstLead": "Suunnitelmasi ei ole vielä intervals.icu-palvelussa.",
+        "firstOne_one": "Ensimmäinen harjoitusviikkosi, {{count}} harjoitus, odottaa hyväksyntääsi.",
+        "firstOne_other": "Ensimmäinen harjoitusviikkosi, {{count}} harjoitusta, odottaa hyväksyntääsi.",
+        "firstOneFtp_one": "Ensimmäinen harjoitusviikkosi, {{count}} harjoitus, ja FTP-arvosi {{watts}} W odottavat hyväksyntääsi.",
+        "firstOneFtp_other": "Ensimmäinen harjoitusviikkosi, {{count}} harjoitusta, ja FTP-arvosi {{watts}} W odottavat hyväksyntääsi.",
+        "firstTwo_one": "Kaksi ensimmäistä harjoitusviikkoasi, {{count}} harjoitus, odottaa hyväksyntääsi.",
+        "firstTwo_other": "Kaksi ensimmäistä harjoitusviikkoasi, {{count}} harjoitusta, odottaa hyväksyntääsi.",
+        "firstTwoFtp_one": "Kaksi ensimmäistä harjoitusviikkoasi, {{count}} harjoitus, ja FTP-arvosi {{watts}} W odottavat hyväksyntääsi.",
+        "firstTwoFtp_other": "Kaksi ensimmäistä harjoitusviikkoasi, {{count}} harjoitusta, ja FTP-arvosi {{watts}} W odottavat hyväksyntääsi.",
+        "lead": "Viikko {{week}} on valmis:",
+        "review": "Tarkista ja hyväksy"
+      },
+      "column": {
+        "trainingWeek": "Harjoitusviikko",
+        "week": "Viikko"
+      },
+      "copy": {
+        "changed": "Muutettu intervals.icu-palvelussa",
+        "deleted": "Poistettu intervals.icu-palvelussa",
+        "moved": "Siirretty päivälle {{date}} intervals.icu-palvelussa",
+        "movedByYou": "Siirsit tämän, aiemmin {{weekday}}",
+        "notSent": "Ei lähetetty: intervals.icu ei vastannut",
+        "editedLength": "{{intervals}} täällä, {{plan}} suunnitelmassa",
+        "movedFrom": "alun perin {{date}}",
+        "movedIn": "Siirretty intervals.icu-palvelussa"
+      },
+      "day": {
+        "beforePlan": "Ennen suunnitelmaa",
+        "rest": "Lepopäivä",
+        "today": "{{day}} · Tänään",
+        "weekStarts": "{{day}} · Viikko {{week}}"
+      },
+      "details": {
+        "aWorkout": "Harjoitus",
+        "cancel": "Peruuta",
+        "close": "Sulje",
+        "datesLabel": "Päivämäärät",
+        "datesValue": "{{start}}–{{end}}",
+        "endAction": "Päätä suunnitelma",
+        "endChanged": "Suunnitelma muuttui sillä välin, joten sitä ei päätetty. Avaa suunnitelman tiedot uudelleen.",
+        "endChanges_one": "{{count}} harjoitus, jota muutit intervals.icu-palvelussa, jää omaksesi:",
+        "endChanges_other": "{{count}} harjoitusta, joita muutit intervals.icu-palvelussa, jää omiksesi:",
+        "endFailed": "Sovellus ei vastannut, joten päättämistä ei voitu vahvistaa. Yritä uudelleen.",
+        "endRemoveChanges_one": "Poista myös se",
+        "endRemoveChanges_other": "Poista myös ne {{count}}",
+        "endRemoves_one": "Poistaa {{count}} harjoituksen huomisesta alkaen.",
+        "endRemoves_other": "Poistaa {{count}} harjoitusta huomisesta alkaen.",
+        "endRemovesNone": "intervals.icu-palvelusta ei poisteta mitään.",
+        "endSectionBody": "Lopettaa suunnitelman tänään. Seuraavassa vaiheessa näet harjoitukset, jotka poistetaan huomisesta alkaen; tämän päivän harjoitus ja aiemmat harjoitukset säilyvät. Harjoitukset, joita muutit intervals.icu-palvelussa, jäävät omiksesi, ellet valitse niiden poistamista.",
+        "endSectionTitle": "Päätä suunnitelma",
+        "endTitle": "Päätetäänkö suunnitelma?",
+        "endToday": "Tämän päivän {{name}} jää intervals.icu-palveluun.",
+        "historyChange": "Suunnitelman muutos: {{title}}",
+        "historyKept": "{{day}}: muutettu intervals.icu-palvelussa; pidit keston {{length}}",
+        "historyKeptVersion": "{{day}}: muutettu intervals.icu-palvelussa; pidit oman versiosi",
+        "historyMoved": "Siirsit harjoituksen {{name}}: {{from}} → {{to}}",
+        "historySaved": "Suunnitelma tallennettu",
+        "historyTitle": "Suunnitelman historia",
+        "loading": "Luetaan suunnitelmaa…",
+        "open": "Suunnitelman tiedot",
+        "phasesLabel": "Vaiheet",
+        "planLabel": "Suunnitelma",
+        "planValue_one": "{{name}} · {{count}} harjoitusviikko",
+        "planValue_other": "{{name}} · {{count}} harjoitusviikkoa",
+        "progressTitle": "Edistyminen",
+        "raceLabel": "Kilpailu",
+        "replaceAction": "Korvaa suunnitelma",
+        "replaceBody": "Laatii uuden suunnitelman valmentajan kanssa. Muutokset intervals.icu-palveluun tulevat sinulle yhtenä muutoseränä ennen kuin mitään kirjoitetaan. Kun hyväksyt, vanhan suunnitelman harjoitukset huomisesta alkaen poistetaan ja tarkistetaan ensin, ja sitten uuden suunnitelman kaksi ensimmäistä viikkoa lähetetään.",
+        "replaceTitle": "Korvaa suunnitelma",
+        "title": "Suunnitelman tiedot",
+        "unavailable": "Suunnitelman tietoja ei voitu lukea. Yritä uudelleen.",
+        "weeksDone_one": "{{done}}/{{count}} harjoitusviikko tehty.",
+        "weeksDone_other": "{{done}}/{{count}} harjoitusviikkoa tehty.",
+        "workoutsDone_one": "{{done}}/{{count}} harjoitus tehty suunnitellusti tai eri tavalla. Väliin jäänyt: {{missed}}. Vahvistettavana: {{toConfirm}}.",
+        "workoutsDone_other": "{{done}}/{{count}} harjoitusta tehty suunnitellusti tai eri tavalla. Väliin jääneet: {{missed}}. Vahvistettavana: {{toConfirm}}."
+      },
+      "distance": {
+        "kilometres": "{{kilometres}} km"
+      },
+      "doneOf": "{{done}} / {{planned}}",
+      "duration": {
+        "hoursMinutes": "{{hours}} h {{minutes}} min",
+        "minutes": "{{minutes}} min"
+      },
+      "move": {
+        "beingMoved": "{{name}}, siirretään",
+        "cancel": "Peruuta",
+        "cardOpen": "Harjoitusta ({{day}}) muutettiin intervals.icu-palvelussa. Valitse ensin ”Pidä” tai ”Palauta” ja siirrä se sitten.",
+        "clash": "Samana päivänä ({{weekday}}) on jo {{workouts}}",
+        "confirm": "Siirrä",
+        "earlier": "Aiempi päivä",
+        "failed": "Sovellus ei vastannut, joten mitään ei siirretty. Yritä uudelleen.",
+        "keepBoth": "Pidä molemmat samana päivänä ({{weekday}})",
+        "later": "Myöhempi päivä",
+        "leaves": "Se poistetaan intervals.icu-palvelusta, kunnes viikko {{week}} lähetetään.",
+        "movedOff": "{{name}} poistetaan intervals.icu-palvelusta, kunnes viikko {{week}} lähetetään.",
+        "movedOn": "{{name}} lisätään intervals.icu-palveluun päivälle {{date}}.",
+        "notMovable": "Tätä harjoitusta ei voi siirtää sille päivälle, joten mitään ei siirretty.",
+        "onIntervals": "Se siirtyy myös intervals.icu-palvelussa, joten pyörätietokoneesi saa sen oikealle päivälle ({{weekday}}).",
+        "planOnly": "Se siirtyy suunnitelmassa. intervals.icu saa sen, kun sen viikko lähetetään.",
+        "refused": "Suunnitelma ei voinut ottaa tätä siirtoa vastaan, joten mitään ei siirretty.",
+        "swap_one": "Vaihda: {{names}} siirtyy toiselle päivälle ({{date}})",
+        "swap_other": "Vaihda: {{names}} siirtyvät toiselle päivälle ({{date}})",
+        "swappedOff_one": "{{names}} poistetaan intervals.icu-palvelusta, kunnes viikko {{week}} lähetetään.",
+        "swappedOff_other": "{{names}} poistetaan intervals.icu-palvelusta, kunnes viikko {{week}} lähetetään.",
+        "swappedOn_one": "{{names}} lisätään intervals.icu-palveluun päivälle {{date}}.",
+        "swappedOn_other": "{{names}} lisätään intervals.icu-palveluun päivälle {{date}}.",
+        "title": "Siirretäänkö {{name}} päivälle {{day}}?",
+        "weeksChange": "Viikon {{from}} kesto on {{fromTotal}} ja viikon {{to}} kesto {{toTotal}}.",
+        "weekStays": "Viikon kesto pysyy: {{total}}."
+      },
+      "next": "Seuraava viikko",
+      "noPlan": {
+        "body": "Suunnitelma lisää harjoituksia näille päiville ja intervals.icu-kalenteriisi, josta pyörätietokoneesi hakee ne. Valmentaja laatii sen kanssasi keskustelussa, eikä mitään lähetetä ennen kuin hyväksyt sen.",
+        "start": "Aloita suunnitelma keskustelussa",
+        "title": "Ei vielä suunnitelmaa"
+      },
+      "outcome": {
+        "doneAsPlanned": "Tehty suunnitellusti",
+        "doneDifferently": "Tehty eri tavalla",
+        "isThisIt": "Onko tämä se?",
+        "missed": "Väliin jäänyt",
+        "missedDetail": "{{planned}} · ei suoritusta",
+        "moved": "Siirretty päivälle {{date}}",
+        "notSyncedYet": "Ei vielä synkronoitu",
+        "removedByYou": "Poistit tämän",
+        "rideSynced": "Lenkki synkronoitiin",
+        "rideSyncedLength": "Lenkki ({{duration}}) synkronoitiin",
+        "noActivity": "Ei suoritusta"
+      },
+      "previous": "Edellinen viikko",
+      "range": {
+        "crossMonth": "{{start}}–{{end}}",
+        "sameMonth": "{{startDay}}.–{{end}}"
+      },
+      "refreshFailed": "Kalenteria ei voitu päivittää.",
+      "retry": "Yritä uudelleen",
+      "season": {
+        "race": "Kilpailu {{date}}",
+        "week": "Viikko {{week}}, {{range}}"
+      },
+      "separator": " · ",
+      "status": {
+        "approveFrom": "Hyväksy {{date}} alkaen",
+        "goesOut": "Lähetetään {{date}}",
+        "notSentYet": "Ei vielä intervals.icu-palvelussa",
+        "onIntervals": "intervals.icu-palvelussa",
+        "waitingForApprove": "Odottaa hyväksyntää",
+        "notConnected": "intervals.icu ei ole yhdistettynä"
+      },
+      "subtitle": {
+        "ended": "{{name}} · päättynyt",
+        "noPlan": "Ei suunnitelmaa · suorituksesi intervals.icu-palvelusta",
+        "starts": "{{name}} · alkaa {{date}}",
+        "week": "{{name}} · Harjoitusviikko {{week}}/{{total}}",
+        "weekPhase": "{{name}} · Harjoitusviikko {{week}}/{{total}} · {{phase}}"
+      },
+      "today": "Tänään",
+      "unavailable": "Kalenteria ei voitu ladata.",
+      "week": {
+        "activities_one": "{{duration}} · {{count}} suoritus",
+        "activities_other": "{{duration}} · {{count}} suoritusta",
+        "crossing": "Viikko {{from}} → {{to}}",
+        "endsOn": "{{date}} asti",
+        "label": "Viikko {{week}}",
+        "load": "Harjoituskuorma {{load}}",
+        "nextStarts": "Viikko {{week}} alkaa {{date}}",
+        "nothingPlanned": "Ei suunniteltua",
+        "planned": "Suunniteltu {{planned}}",
+        "planOnly": "{{planned}} · vain suunnitelmassa",
+        "soFar": "{{duration}} tähän mennessä",
+        "startsOn": "alkaa {{date}}",
+        "toConfirm_one": "{{count}} lenkki vahvistettavana",
+        "toConfirm_other": "{{count}} lenkkiä vahvistettavana"
+      },
+      "changes": {
+        "body": "Suunnitelma ja intervals.icu pysyvät ennallaan, kunnes valitset.",
+        "deleted_one": "{{count}} poistettu",
+        "deleted_other": "{{count}} poistettua",
+        "edited_one": "{{count}} muokattu",
+        "edited_other": "{{count}} muokattua",
+        "lead_one": "{{count}} harjoitus muutettiin intervals.icu-palvelussa.",
+        "lead_other": "{{count}} harjoitusta muutettiin intervals.icu-palvelussa.",
+        "leadSplit_one": "{{count}} harjoitus muutettiin intervals.icu-palvelussa:",
+        "leadSplit_other": "{{count}} harjoitusta muutettiin intervals.icu-palvelussa:",
+        "moved_one": "{{count}} siirretty",
+        "moved_other": "{{count}} siirrettyä",
+        "parts": "{{parts}}."
+      },
+      "change": {
+        "close": "Sulje",
+        "columnIntervals": "Nyt intervals.icu-palvelussa",
+        "columnPlan": "Suunnitelmassasi",
+        "compare": "Suunnitelma ja intervals.icu rinnakkain",
+        "editedAt": "Muokattu intervals.icu-palvelussa {{day}} klo {{time}}.",
+        "failed": "intervals.icu ei vastannut, joten mitään ei muutettu. Yritä uudelleen.",
+        "keepDeleted": "Pidä poistettuna",
+        "keepDeletedBody": "Suunnitelma merkitsee päivälle {{day}} merkinnän ”Poistit tämän”.",
+        "keepEditedAction": "Pidä {{length}}",
+        "keepEditedBody": "Suunnitelma ottaa päivälle {{day}} keston {{length}}.",
+        "keepEditedPlain": "Pidä oma versiosi",
+        "keepMovedAction": "Pidä päivä {{day}}",
+        "keepMovedBody": "Suunnitelma seuraa intervals.icu-palvelua ja siirtää harjoituksen päivälle {{day}}.",
+        "keepTitle": "Pidä oma versiosi",
+        "loading": "Luetaan harjoitusta intervals.icu-palvelusta…",
+        "putBackDeleted": "Palauta",
+        "putBackDeletedBody": "{{name}} palautetaan päivälle {{day}} intervals.icu-palvelussa, joten pyörätietokoneesi saa sen.",
+        "putBackDeletedLengthBody": "{{name}} ({{length}}) palautetaan päivälle {{day}} intervals.icu-palvelussa, joten pyörätietokoneesi saa sen.",
+        "putBackEditedAction": "Palauta {{length}}",
+        "putBackEditedBody": "intervals.icu palautetaan kestoon {{length}}.",
+        "putBackEditedPlain": "Palauta suunnitelman versio",
+        "putBackMovedAction": "Palauta päivälle {{day}}",
+        "putBackMovedBody": "intervals.icu siirtää harjoituksen takaisin päivälle {{day}}.",
+        "putBackTitle": "Palauta suunnitelman versio",
+        "putBackToday": "Pyörätietokoneesi saa sen, jos se ei ole vielä ladannut tämän päivän harjoitusta.",
+        "refused": "Suunnitelma ei voinut ottaa tätä muutosta vastaan, joten mitään ei muutettu.",
+        "rowDay": "Päivä",
+        "rowLength": "Kesto",
+        "rowName": "Nimi",
+        "rowSteps": "Vaiheet",
+        "sheet": "Muutettu intervals.icu-palvelussa",
+        "titleDeleted": "Poistit tämän harjoituksen intervals.icu-palvelussa",
+        "titleEdited": "Muutit tätä harjoitusta intervals.icu-palvelussa",
+        "titleMoved": "Siirsit tämän harjoituksen intervals.icu-palvelussa",
+        "unavailable": "intervals.icu ei vastannut, joten harjoitusta ei voitu lukea. Mitään ei muutettu.",
+        "weekDrops": "Viikko lyhenee kestoon {{total}}.",
+        "weekGrows": "Viikko pitenee kestoon {{total}}."
+      },
+      "workout": {
+        "ask": "Pyydä valmentajaa muuttamaan sitä",
+        "askDraft": "Muuta harjoitusta ”{{name}}” ({{day}}):",
+        "byFeel": "Tavoitteet tuntuman mukaan, kunnes FTP on asetettu.",
+        "close": "Sulje",
+        "export": "Vie tämän päivän harjoitukset",
+        "ftpLine": "Tavoitearvot käyttävät FTP:tä {{watts}} W intervals.icu-palvelusta.",
+        "ftpLinePending": "Tavoitearvot käyttävät FTP:tä {{watts}} W, joka asetetaan intervals.icu-palvelussa, kun hyväksyt.",
+        "load": "Harjoituskuorma ≈ {{load}}",
+        "max": "Maksimi",
+        "move": "Siirrä…",
+        "moving": "Siirretään intervals.icu-palvelussa",
+        "note": {
+          "counter": "{{used}} / {{max}}",
+          "failed": "Muistiinpanoasi ei tallennettu.",
+          "help": "Vain valmentaja lukee tämän. Sitä ei lähetetä intervals.icu-palveluun.",
+          "placeholder": "Onko jotain, mitä valmentajan pitäisi tietää ennen tätä lenkkiä?",
+          "saved": "Tallennettu",
+          "saving": "Tallennetaan…",
+          "title": "Muistiinpano valmentajalle",
+          "tryAgain": "Yritä uudelleen"
+        },
+        "onIntervals": "intervals.icu-palvelussa",
+        "onIntervalsYours": "intervals.icu-palvelussa, omalla muutoksellasi",
+        "part": {
+          "allOut": "Täysillä, tasaisesti",
+          "coolDown": "Jäähdyttely",
+          "interval": "Intervalli",
+          "main": "Tasainen",
+          "recovery": "Kevyt",
+          "warmUp": "Lämmittely"
+        },
+        "percent": "{{percent}} %",
+        "percentRamp": "{{from}} → {{to}} %",
+        "percentRange": "{{low}}–{{high}} %",
+        "planOnly": "Vain suunnitelmassa, ei vielä lähetetty",
+        "planOnlyGoesOut": "Vain suunnitelmassa, lähetetään {{date}}",
+        "planWorkout": "Suunnitelman harjoitus",
+        "repeat": "{{times}} × {{duration}}",
+        "repeatDetail": "Intervallit, jokaisen jälkeen {{duration}} kevyesti",
+        "steps": "Vaiheet",
+        "targetWatts": "{{percent}} · {{watts}}",
+        "today": "Tänään",
+        "watts": "{{watts}} W",
+        "wattsRamp": "{{from}} → {{to}} W",
+        "wattsRange": "{{low}}–{{high}} W",
+        "why": {
+          "aerobicBase": "Kehittää aerobista perustaasi.",
+          "endurance": "Kehittää kestävyyttä pitkiin päiviin.",
+          "recover": "Palaudut ja pidät jalat liikkeessä.",
+          "setFtp": "Määrittää FTP:si. Valmentaja ehdottaa 95 % parhaan 20 minuutin tehostasi, ja sinä vahvistat sen.",
+          "sustainedPower": "Kehittää pitkäkestoista tehoa juuri kynnyksesi alapuolella."
+        },
+        "whyTitle": "Miksi tämä harjoitus",
+        "zone": {
+          "endurance": "Kestävyys",
+          "ftpTest": "FTP-testi",
+          "recovery": "Palautuminen",
+          "sweetSpot": "Sweet spot"
+        }
+      }
+    },
     "details": {
       "calendar": {
         "complete": "Siivous valmis",
@@ -2643,7 +3355,10 @@
     "error": {
       "intervalsCredentials": "{{service}} hylkäsi pyynnön. Tarkista {{service}}-yhteytesi tai API-avaimesi.",
       "intervalsTransient": "En saanut juuri nyt yhteyttä palveluun {{service}}. Yritä pian uudelleen.",
+      "modelUnavailable": "{{provider}} ei enää tarjoa tätä mallia. Valitse toinen malli kohdassa Asetukset, Valmentaja ja lähetä sitten viestisi uudelleen.",
+      "openRouterCredits": "{{openrouter}}-tililläsi ei ole tarpeeksi krediittejä. Lisää krediittejä palvelussa {{openrouter}} ja lähetä sitten viestisi uudelleen.",
       "providerCredentials": "Mallin palveluntarjoaja hylkäsi API-avaimen. Tarkista palveluntarjoajan tunnistautumistietosi.",
+      "providerCredits": "{{provider}}-tililläsi ei ole tarpeeksi krediittejä. Lisää krediittejä palvelussa {{provider}} ja lähetä sitten viestisi uudelleen.",
       "providerDown": "Mallin palveluntarjoajalla on ongelmia. Yritä uudelleen muutaman minuutin kuluttua.",
       "rateLimit": "Pyyntöjä on nyt liikaa. Yritä pian uudelleen.",
       "rateLimitDefault": "Pyyntöjä on nyt liikaa. Yritä uudelleen noin minuutin kuluttua.",
@@ -2692,6 +3407,9 @@
       "trainingLoad": "harjoituskuormaksi {{load}}",
       "unnamed": "Nimetön harjoitus",
       "update": "Päivitä harjoitus \"{{name}}\" päivälle {{date}}. {{detail}}"
+    },
+    "refusal": {
+      "spendCapReached": "Tämän päivän kielimallin kulutus on saavuttanut päivärajasi {{cap}}, joten valmentaja ei vastannut. Jos haluat jatkaa tänään, nosta rajaa tai vaihda tilaan Varoita kohdassa Asetukset › Kulutus."
     }
   },
   "telegram": {

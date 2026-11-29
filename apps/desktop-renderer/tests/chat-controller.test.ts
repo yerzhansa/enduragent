@@ -1,4 +1,3 @@
-import { planReadModel } from "./plan-fixtures";
 import { describe, expect, it, vi } from "vitest";
 import {
   CoachClientCallAbortedError,
@@ -11,14 +10,11 @@ import {
 } from "@enduragent/coach-client";
 import { PlanCreationPendingCheckSchema } from "@enduragent/coach-contract";
 import type {
-  GetPlanStateRpcResult,
   ListPlansResult,
   ChatAttachmentComposerReadModel,
   ChatQueueSnapshot,
   CoachDecisionReadModel,
   CoachTurnEventNotificationEnvelope,
-  CreatePlanningRequestRpcParams,
-  CreateWorkoutPlanningRequestRpcParams,
   PlanCreationActivateRpcParams,
   PlanCreationActivateRpcResult,
   PlanCreationAnswerRpcParams,
@@ -36,6 +32,7 @@ import type {
   QueuedChatMessage,
   TurnEvent,
 } from "@enduragent/coach-contract";
+import { createChatController } from "../src/chat/controller";
 import {
   CHAT_ATTACHMENT_FAILURE_COPY,
   CHAT_CONNECTION_INTERRUPTED_COPY,
@@ -43,8 +40,10 @@ import {
   CHAT_EMPTY_RESPONSE_COPY,
   CHAT_PLAN_CREATION_FAILURE_COPY,
   CHAT_PROTOCOL_FAILURE_COPY,
+  CHAT_QUEUE_REMOVE_FAILURE_COPY,
   CHAT_RESPONSE_STOPPED_COPY,
   NEW_CONVERSATION_MEMORY_WARNING_COPY,
+  NEW_CONVERSATION_NOT_STARTED_COPY,
   NEW_CONVERSATION_SUCCESS_COPY,
   NEW_CONVERSATION_UNCERTAIN_COPY,
   FEEDBACK_FAILED_COPY,
@@ -52,8 +51,8 @@ import {
   FEEDBACK_TOO_LONG_COPY,
   FEEDBACK_USAGE_COPY,
   type ChatViewControls,
-  createChatController,
-} from "../src/chat/controller";
+} from "../src/chat/controller-helpers";
+import type { TranscriptPage } from "../src/chat/hydration";
 import { COACH_RESPONSE_CODE_UNIT_LIMIT, COACH_TURN_EVENT_LIMIT } from "../src/chat/limits";
 import type { DesktopCoachClientProvider } from "../src/coach-client";
 import { planCreationDraft } from "./plan-creation-draft-fixtures";
@@ -95,13 +94,13 @@ function startTimingQuestion(): Extract<
     earliestAllowed: "1998-10-01",
     options: [
       {
-        timing: "as-soon-as-possible",
-        label: "As soon as possible",
-        detail: "Start at the earliest suitable week.",
+        timing: "first-day-of-week",
+        label: "First day of your week",
+        detail: "One calendar row is one Training Week.",
       },
-      { timing: "earliest", label: "From a date", detail: "Set an earliest date." },
+      { timing: "earliest", label: "Pick another day", detail: "Start on that day." },
     ],
-    dateLabel: "Earliest start date",
+    dateLabel: "Plan starts",
   };
 }
 
@@ -360,6 +359,7 @@ function client(
     ) => Promise<ChatAttachmentComposerReadModel>;
     readonly clearAttachmentDraft?: () => Promise<ChatAttachmentComposerReadModel>;
     readonly getChatQueue?: () => Promise<ChatQueueSnapshot>;
+    readonly discardQueuedTurn?: () => Promise<ChatQueueSnapshot>;
     readonly enqueueChatMessage?: (request: {
       readonly chatId: string;
       readonly submissionId: string;
@@ -377,25 +377,6 @@ function client(
       readonly deliveries: readonly PlanningRequestDelivery[];
       readonly planCreation?: PlanCreationCardModel | null;
     }>;
-    readonly resumePlanningRequests?: () => Promise<{
-      readonly deliveries: readonly PlanningRequestDelivery[];
-    }>;
-    readonly createWorkoutPlanningRequest?: (
-      request: CreateWorkoutPlanningRequestRpcParams,
-    ) => Promise<
-      | { readonly status: "accepted"; readonly delivery: PlanningRequestDelivery }
-      | { readonly status: "rejected"; readonly reason: "invalid_request" | "request_conflict" }
-    >;
-    readonly createPlanningRequest?: (
-      request: CreatePlanningRequestRpcParams,
-    ) => Promise<
-      | { readonly status: "accepted"; readonly delivery: PlanningRequestDelivery }
-      | { readonly status: "rejected"; readonly reason: "invalid_request" | "request_conflict" }
-    >;
-    readonly retryPlanningRequest?: () => Promise<
-      | { readonly status: "found"; readonly delivery: PlanningRequestDelivery }
-      | { readonly status: "missing" }
-    >;
     readonly previewPlanCreation?: (
       request: PlanCreationPreviewRpcParams,
     ) => Promise<PlanCreationPreviewRpcResult>;
@@ -408,7 +389,7 @@ function client(
     readonly answerPlanCreation?: (
       request: PlanCreationAnswerRpcParams,
     ) => Promise<PlanCreationAnswerRpcResult>;
-    readonly getPlanState?: () => Promise<GetPlanStateRpcResult>;
+    readonly listPlans?: () => Promise<ListPlansResult>;
     readonly activatePlanCreation?: (
       request: PlanCreationActivateRpcParams,
     ) => Promise<PlanCreationActivateRpcResult>;
@@ -459,22 +440,6 @@ function client(
         .then((result) => ({ planCreation: null, ...result })) ??
         Promise.resolve({ deliveries: [], planCreation: null })) as never;
     }
-    if (method === "resumePlanningRequests") {
-      hideQueueCall();
-      return (sessions.resumePlanningRequests?.() ?? Promise.resolve({ deliveries: [] })) as never;
-    }
-    if (method === "createWorkoutPlanningRequest") {
-      return (sessions.createWorkoutPlanningRequest?.(
-        request as CreateWorkoutPlanningRequestRpcParams,
-      ) ?? Promise.resolve({ status: "rejected", reason: "invalid_request" })) as never;
-    }
-    if (method === "createPlanningRequest") {
-      return (sessions.createPlanningRequest?.(request as CreatePlanningRequestRpcParams) ??
-        Promise.resolve({ status: "rejected", reason: "invalid_request" })) as never;
-    }
-    if (method === "retryPlanningRequest") {
-      return (sessions.retryPlanningRequest?.() ?? Promise.resolve({ status: "missing" })) as never;
-    }
     if (method === "plan_creation.preview") {
       return (sessions.previewPlanCreation?.(request as PlanCreationPreviewRpcParams) ??
         Promise.resolve({
@@ -496,9 +461,8 @@ function client(
           planCreation: null,
         })) as never;
     }
-    if (method === "getPlanState") {
-      return (sessions.getPlanState?.() ??
-        Promise.resolve({ status: "ready", state: planReadModel() })) as never;
+    if (method === "plan.list") {
+      return (sessions.listPlans?.() ?? Promise.resolve(emptyLibrary())) as never;
     }
     if (method === "plan_creation.activate") {
       return (sessions.activatePlanCreation?.(request as PlanCreationActivateRpcParams) ??
@@ -568,6 +532,17 @@ function client(
       hideQueueCall();
       const value = request as { queuedMessageId: string };
       acknowledge(queued.filter((item) => item.queuedMessageId === value.queuedMessageId));
+      return Promise.resolve(snapshot()) as never;
+    }
+    if (method === "discardQueuedTurn") {
+      if (sessions.discardQueuedTurn !== undefined) return sessions.discardQueuedTurn() as never;
+      const claimId = (request as { claimId: string }).claimId;
+      if (retryRequired?.claimId !== claimId) {
+        return Promise.reject(new Error("The recovery claim changed before discard.")) as never;
+      }
+      const ids = new Set(retryRequired.queuedMessageIds);
+      retryRequired = undefined;
+      acknowledge(queued.filter((item) => ids.has(item.queuedMessageId)));
       return Promise.resolve(snapshot()) as never;
     }
     if (
@@ -657,6 +632,19 @@ function client(
   };
 }
 
+function emptyLibrary(): ListPlansResult {
+  return {
+    calendarConnected: false,
+    legacy: null,
+    creation: null,
+    active: null,
+    closed: [],
+    changes: [],
+    changesPaused: null,
+    pendingChangeCheck: null,
+  };
+}
+
 function replies(
   gate?: () => Promise<void>,
 ): (
@@ -688,7 +676,6 @@ function subject(
   spendRefreshImplementation: () => Promise<void> = async () => {},
   canChat: () => boolean = () => true,
   settleSubmissions = true,
-  openPlanningRequest = vi.fn(),
   initialQueueSnapshot: ChatQueueSnapshot = { schemaVersion: 1, revision: 0, items: [] },
   submitAthleteFeedback?: (
     text: string,
@@ -696,6 +683,7 @@ function subject(
     | { readonly ok: true }
     | { readonly ok: false; readonly reason: "invalid" | "rejected" | "unavailable" }
   >,
+  readTranscriptPage?: () => Promise<TranscriptPage>,
 ) {
   const states: ChatState[] = [];
   const controls: ChatViewControls[] = [];
@@ -719,6 +707,7 @@ function subject(
   const provider: DesktopCoachClientProvider = {
     getClient: vi.fn(async () => first),
     reconnect: vi.fn(async () => reconnected),
+    onConnectionOpen: () => () => {},
     close: vi.fn(async () => {}),
   };
   const controller = createChatController({
@@ -748,8 +737,8 @@ function subject(
     refreshSpend,
     canChat,
     initialQueueSnapshot,
-    openPlanningRequest,
     submitAthleteFeedback,
+    ...(readTranscriptPage === undefined ? {} : { readTranscriptPage }),
   });
   const submittedController = {
     ...controller,
@@ -780,7 +769,6 @@ function subject(
     readPlanLibrary,
     readPlanChange,
     openChat,
-    openPlanningRequest,
   };
 }
 
@@ -896,6 +884,40 @@ describe("chat controller", () => {
     expect(states.at(-1)?.messages.at(-1)?.text).toBe("");
     expect(states.at(-1)?.activeTurn?.error?.athleteMessage).toBe(transientCopy);
     expect(states.at(-1)?.activeTurn?.error?.athleteMessage).not.toContain("sign in again");
+  });
+
+  it("keeps an OpenRouter credits failure on the athlete's message without retrying it", async () => {
+    const creditsCopy =
+      "Your OpenRouter account doesn't have enough credits. Add credits on OpenRouter, then send your message again.";
+    const fake = client(async (_request, options) => {
+      deliver(options, {
+        ...errorEvent(creditsCopy),
+        kind: "openrouter-credits",
+        message: { key: "coach.error.openRouterCredits", vars: { openrouter: "OpenRouter" } },
+      });
+      options?.onTerminalEnvelope?.({
+        jsonrpc: "2.0",
+        id: 1,
+        error: { code: -32603, message: "Internal error" },
+      });
+      throw new Error("remote detail");
+    });
+    const { controller, states } = subject(fake);
+
+    await controller.submit("Plan my week");
+    await controller.resume();
+
+    expect(states.at(-1)?.activeTurn).toMatchObject({
+      userMessage: "Plan my week",
+      error: {
+        kind: "openrouter-credits",
+        athleteMessage: creditsCopy,
+        message: { key: "coach.error.openRouterCredits" },
+      },
+    });
+    expect(states.at(-1)?.messages.some((message) => message.text === "Plan my week")).toBe(true);
+    expect(JSON.stringify(states.at(-1))).not.toContain("remote detail");
+    expect(chatMessages(fake)).toEqual(["Plan my week"]);
   });
 
   it("does not wait for spend refresh before settling a completed chat", async () => {
@@ -1019,6 +1041,325 @@ describe("chat controller", () => {
     });
   });
 
+  it("discards a stopped reply, keeps what was said, and sends the message that waited", async () => {
+    let firstOptions: CoachClientCallOptions<"chat"> | undefined;
+    let finishFirst!: (value: { text: string }) => void;
+    let callCount = 0;
+    const firstResult = new Promise<{ text: string }>((resolve) => {
+      finishFirst = resolve;
+    });
+    const fake = client(
+      async (_request, options) => {
+        callCount += 1;
+        if (callCount === 1) {
+          firstOptions = options;
+          deliver(options, { type: "turn-start", turnId: "turn-1", chatId: "desktop" });
+          deliver(options, { type: "text_delta", turnId: "turn-1", delta: "Partial response" });
+          return firstResult;
+        }
+        deliver(options, { type: "turn-start", turnId: "turn-2", chatId: "desktop" });
+        deliver(options, { type: "final-text", turnId: "turn-2", text: "Second reply" });
+        options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 2, result: { text: "Second reply" } });
+        return { text: "Second reply" };
+      },
+      {
+        stopChat: async () => {
+          deliver(firstOptions, {
+            type: "interrupted",
+            turnId: "turn-1",
+            chatId: "desktop",
+            text: "Partial response",
+          });
+          firstOptions?.onTerminalEnvelope?.({
+            jsonrpc: "2.0",
+            id: 1,
+            result: { text: "Partial response" },
+          });
+          finishFirst({ text: "Partial response" });
+          return { stopped: true };
+        },
+      },
+    );
+    const { controller, states } = subject(fake);
+
+    const submission = controller.submit("Stop this");
+    await vi.waitFor(() => expect(states.at(-1)?.messages.at(-1)?.text).toBe("Partial response"));
+    await controller.submit("Send me next");
+    controller.stop();
+    await submission;
+    expect(states.at(-1)?.retryRequired?.claimId).toBe("claim-1");
+    expect(states.at(-1)?.queued.map((item) => item.text)).toEqual(["Stop this", "Send me next"]);
+
+    await Promise.all([controller.discardRetry(), controller.discardRetry()]);
+    await vi.waitFor(() =>
+      expect(states.at(-1)?.messages.at(-1)).toMatchObject({
+        text: "Second reply",
+        delivery: "complete",
+      }),
+    );
+
+    expect(
+      vi.mocked(fake.call).mock.calls.filter(([method]) => method === "discardQueuedTurn"),
+    ).toEqual([["discardQueuedTurn", { chatId: "desktop", claimId: "claim-1" }]]);
+    expect(chatMessages(fake)).toEqual(["Stop this", "Send me next"]);
+    expect(
+      states.at(-1)?.messages.map(({ role, text, delivery }) => ({ role, text, delivery })),
+    ).toEqual([
+      { role: "athlete", text: "Stop this", delivery: "complete" },
+      { role: "coach", text: "Partial response", delivery: "interrupted" },
+      { role: "athlete", text: "Send me next", delivery: "complete" },
+      { role: "coach", text: "Second reply", delivery: "complete" },
+    ]);
+    expect(states.at(-1)).toMatchObject({
+      status: "idle",
+      progress: null,
+      queued: [],
+      retryRequired: null,
+    });
+    await controller.retry();
+    expect(chatMessages(fake)).toEqual(["Stop this", "Send me next"]);
+    expect(controller.openNewConversation()).toBe(true);
+  });
+
+  it("drops a failed message on Discard, even after a failed retry, and never sends it again", async () => {
+    let attempt = 0;
+    const fake = client(async (_request, options) => {
+      attempt += 1;
+      if (attempt <= 2) {
+        deliver(options, { type: "turn-start", turnId: "turn-1", chatId: "desktop" });
+        throw new Error("synthetic model failure");
+      }
+      deliver(options, { type: "turn-start", turnId: "turn-2", chatId: "desktop" });
+      deliver(options, { type: "final-text", turnId: "turn-2", text: "Fresh reply" });
+      options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 3, result: { text: "Fresh reply" } });
+      return { text: "Fresh reply" };
+    });
+    const { controller, states } = subject(fake);
+
+    await controller.submit("This one fails");
+    expect(states.at(-1)?.retryRequired?.claimId).toBe("claim-1");
+    await controller.retryQueuedTurn("claim-1");
+    expect(states.at(-1)?.retryRequired?.claimId).toBe("claim-1");
+    expect(controller.openNewConversation()).toBe(true);
+    controller.cancelNewConversation();
+
+    await controller.discardRetry();
+    expect(states.at(-1)).toMatchObject({
+      status: "idle",
+      progress: null,
+      activeTurn: null,
+      messages: [],
+      queued: [],
+      retryRequired: null,
+    });
+
+    await controller.submit("Fresh question");
+    expect(chatMessages(fake)).toEqual(["This one fails", "This one fails", "Fresh question"]);
+    expect(states.at(-1)?.messages.map(({ role, text }) => ({ role, text }))).toEqual([
+      { role: "athlete", text: "Fresh question" },
+      { role: "coach", text: "Fresh reply" },
+    ]);
+  });
+
+  it("drops a message that failed twice before Coach started, once it is discarded", async () => {
+    const fake = client(async () => {
+      throw new Error("synthetic attachment preparation failure");
+    });
+    const { controller, states } = subject(fake);
+    await controller.submit("Read my ride file");
+    await controller.retry();
+    expect(states.at(-1)?.retryRequired?.claimId).toBe("claim-1");
+
+    await controller.discardRetry();
+
+    expect(states.at(-1)).toMatchObject({ messages: [], retryRequired: null, status: "idle" });
+  });
+
+  it("keeps the retry and says so when Discard cannot be saved", async () => {
+    const fake = client(
+      async (_request, options) => {
+        deliver(options, { type: "turn-start", turnId: "turn-1", chatId: "desktop" });
+        throw new Error("synthetic model failure");
+      },
+      { discardQueuedTurn: async () => Promise.reject(new Error("storage unavailable")) },
+    );
+    const { controller, states, controls } = subject(fake);
+    await controller.submit("Keep me");
+
+    await controller.discardRetry();
+
+    expect(controls.at(-1)?.queueMutationError).toBe(CHAT_QUEUE_REMOVE_FAILURE_COPY);
+    expect(states.at(-1)?.retryRequired?.claimId).toBe("claim-1");
+    expect(states.at(-1)?.messages.find((message) => message.role === "athlete")?.text).toBe(
+      "Keep me",
+    );
+  });
+
+  it("ignores Retry while a Discard is saving and keeps the stopped lines", async () => {
+    let firstOptions: CoachClientCallOptions<"chat"> | undefined;
+    let finishFirst!: (value: { text: string }) => void;
+    const firstResult = new Promise<{ text: string }>((resolve) => {
+      finishFirst = resolve;
+    });
+    let calls = 0;
+    const fake = client(
+      async (_request, options) => {
+        calls += 1;
+        if (calls === 1) {
+          firstOptions = options;
+          deliver(options, { type: "turn-start", turnId: "turn-1", chatId: "desktop" });
+          deliver(options, { type: "text_delta", turnId: "turn-1", delta: "Partial" });
+          return firstResult;
+        }
+        deliver(options, { type: "turn-start", turnId: "turn-2", chatId: "desktop" });
+        deliver(options, { type: "final-text", turnId: "turn-2", text: "Next reply" });
+        options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 2, result: { text: "Next reply" } });
+        return { text: "Next reply" };
+      },
+      {
+        stopChat: async () => {
+          deliver(firstOptions, {
+            type: "interrupted",
+            turnId: "turn-1",
+            chatId: "desktop",
+            text: "Partial",
+          });
+          firstOptions?.onTerminalEnvelope?.({
+            jsonrpc: "2.0",
+            id: 1,
+            result: { text: "Partial" },
+          });
+          finishFirst({ text: "Partial" });
+          return { stopped: true };
+        },
+      },
+    );
+    const { controller, states } = subject(fake);
+    const submission = controller.submit("Stop this");
+    await vi.waitFor(() => expect(states.at(-1)?.messages.at(-1)?.text).toBe("Partial"));
+    await controller.submit("Send me next");
+    controller.stop();
+    await submission;
+
+    const stoppedAt = states.length;
+    await Promise.all([controller.discardRetry(), controller.retry()]);
+    await vi.waitFor(() =>
+      expect(states.at(-1)?.messages.at(-1)).toMatchObject({ delivery: "complete" }),
+    );
+
+    const retried = states
+      .slice(stoppedAt)
+      .some(
+        (state) => state.status === "streaming" && state.activeTurn?.userMessage === "Stop this",
+      );
+    expect(retried).toBe(false);
+    expect(chatMessages(fake)).toEqual(["Stop this", "Send me next"]);
+    expect(states.at(-1)?.messages.map(({ text }) => text)).toEqual([
+      "Stop this",
+      "Partial",
+      "Send me next",
+      "Next reply",
+    ]);
+  });
+
+  it("clears a failed Discard's error once the message is retried", async () => {
+    let attempt = 0;
+    const fake = client(
+      async (_request, options) => {
+        attempt += 1;
+        deliver(options, { type: "turn-start", turnId: "turn-1", chatId: "desktop" });
+        if (attempt === 1) throw new Error("synthetic model failure");
+        deliver(options, { type: "final-text", turnId: "turn-1", text: "Recovered" });
+        options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 2, result: { text: "Recovered" } });
+        return { text: "Recovered" };
+      },
+      { discardQueuedTurn: async () => Promise.reject(new Error("storage unavailable")) },
+    );
+    const { controller, states, controls } = subject(fake);
+    await controller.submit("Keep me");
+    await controller.discardRetry();
+    expect(controls.at(-1)?.queueMutationError).toBe(CHAT_QUEUE_REMOVE_FAILURE_COPY);
+
+    await controller.retry();
+
+    expect(states.at(-1)?.retryRequired).toBeNull();
+    expect(controls.at(-1)?.queueMutationError).toBeNull();
+  });
+
+  it("clears a failed Discard's error when the athlete retries and that retry fails too", async () => {
+    const fake = client(
+      async (_request, options) => {
+        deliver(options, { type: "turn-start", turnId: "turn-1", chatId: "desktop" });
+        throw new Error("synthetic model failure");
+      },
+      { discardQueuedTurn: async () => Promise.reject(new Error("storage unavailable")) },
+    );
+    const { controller, states, controls } = subject(fake);
+    await controller.submit("Keep me");
+    await controller.discardRetry();
+    expect(controls.at(-1)?.queueMutationError).toBe(CHAT_QUEUE_REMOVE_FAILURE_COPY);
+
+    await controller.retry();
+
+    expect(states.at(-1)?.retryRequired?.claimId).toBe("claim-1");
+    expect(controls.at(-1)?.queueMutationError).toBeNull();
+  });
+
+  it("discards a retry restored at relaunch and sends the message waiting behind it", async () => {
+    const waiting = {
+      queuedMessageId: "queued-2",
+      messageId: "message-2",
+      submissionId: "submission-2",
+      text: "Send me next",
+      kind: "ordinary" as const,
+      attachmentIds: [],
+      position: 0,
+      restored: true,
+    };
+    const discardQueuedTurn = vi.fn(async () => ({
+      schemaVersion: 1 as const,
+      revision: 3,
+      items: [waiting],
+    }));
+    const resumeChatQueue = vi.fn(async () => ({
+      snapshot: { schemaVersion: 1 as const, revision: 4, items: [] },
+    }));
+    const restored: ChatQueueSnapshot = {
+      schemaVersion: 1,
+      revision: 2,
+      items: [
+        { ...waiting, queuedMessageId: "queued-1", messageId: "message-1", text: "Stale" },
+        { ...waiting, position: 1 },
+      ],
+      retryRequired: {
+        claimId: "claim-1",
+        queuedMessageIds: ["queued-1"],
+        turnId: "turn-1",
+        status: "retry-required",
+      },
+    };
+    const { controller, states } = subject(
+      client(replies(), {
+        discardQueuedTurn,
+        resumeChatQueue,
+        getChatQueue: async () => restored,
+      }),
+      undefined,
+      async () => {},
+      async () => {},
+      () => true,
+      true,
+      restored,
+    );
+    await controller.start();
+
+    await controller.discardRetry();
+
+    expect(discardQueuedTurn).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(resumeChatQueue).toHaveBeenCalledOnce());
+    expect(states.at(-1)).toMatchObject({ retryRequired: null, progress: null });
+  });
+
   it("restores stopped copy when relaunch hydrates a retry-required queue", () => {
     const { states } = subject(
       client(replies()),
@@ -1027,7 +1368,6 @@ describe("chat controller", () => {
       async () => {},
       () => true,
       true,
-      vi.fn(),
       {
         schemaVersion: 1,
         revision: 1,
@@ -1501,6 +1841,7 @@ describe("chat controller", () => {
     const provider: DesktopCoachClientProvider = {
       getClient: vi.fn(async () => fake),
       reconnect: vi.fn(async () => fake),
+      onConnectionOpen: () => () => {},
       close: vi.fn(async () => {}),
     };
     let latestState = EMPTY_CHAT_STATE;
@@ -1792,129 +2133,31 @@ describe("chat controller", () => {
     expect(controls.at(-1)?.attachments?.value).toEqual(mutatedSurface);
   });
 
-  it("creates one trusted Workout handoff and opens the delivered request in Plan", async () => {
-    const surface: ChatAttachmentComposerReadModel = {
-      schemaVersion: 1,
-      capabilities: {
-        schemaVersion: 1,
-        active: { provider: "test", model: "text-only", transport: "test" },
-        documents: { enabled: true, extensions: ["pdf", "txt", "csv", "docx"] },
-        completedActivities: { enabled: true, extensions: ["fit", "tcx", "gpx"] },
-        plannedWorkouts: { enabled: true, extensions: ["zwo", "erg", "mrc"] },
-        images: {
-          enabled: false,
-          mediaTypes: [],
-          reason: "model_incompatible",
-          source: "maintained_catalogue",
-          checkedAt: "1998-08-26T00:00:00.000Z",
-        },
-      },
-      draft: {
-        schemaVersion: 1,
+  it("reads which old handoffs became Plan requests, without resuming legacy Plan requests", async () => {
+    const restored = planningDelivery();
+    const cancelled: PlanningRequestDelivery = {
+      ...planningDelivery("cancelled"),
+      requestId: "request-plan-2",
+      source: {
+        kind: "plan_change",
+        intent: "Keep Friday easy.",
         chatId: "desktop",
-        text: "",
-        state: "active",
-        updatedAt: "1998-08-26T00:00:00.000Z",
-        attachments: [
-          {
-            schemaVersion: 1,
-            attachmentId: "attachment-workout",
-            displayName: "tempo.mrc",
-            kind: "workout",
-            extension: "mrc",
-            byteSize: 420,
-            status: "ready",
-            preview: {
-              kind: "workout",
-              sourceFormat: "mrc",
-              selectedWorkoutId: "tempo",
-              workouts: [
-                {
-                  workoutId: "tempo",
-                  title: "Tempo 3 × 12",
-                  durationSeconds: 3_840,
-                  target: "88–92% FTP",
-                  purpose: "Sustainable power",
-                },
-              ],
-            },
-          },
-        ],
+        messageId: "message-plan-2",
+        attachmentId: null,
       },
     };
-    let delivered = planningDelivery();
-    const create = vi.fn(async (request: CreateWorkoutPlanningRequestRpcParams) => {
-      delivered = {
-        ...delivered,
-        requestId: request.requestId,
-        source: delivered.source === null ? null : { ...delivered.source, ...request.source },
-        planningRequest:
-          delivered.planningRequest === null
-            ? null
-            : {
-                ...delivered.planningRequest,
-                requestId: request.requestId,
-                source: {
-                  ...delivered.planningRequest.source,
-                  chatId: request.source.chatId,
-                  messageId: request.source.messageId,
-                },
-              },
-      };
-      return { status: "accepted" as const, delivery: delivered };
-    });
-    const fake = client(replies(), {
-      composer: async () => surface,
-      listPlanningRequests: async () => ({ deliveries: [] }),
-      createWorkoutPlanningRequest: create,
-    });
-    const { controller, controls, openPlanningRequest } = subject(fake);
-    await controller.start();
-
-    controller.reviewAttachmentInPlan("attachment-workout");
-    await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
-    const createdRequestId = create.mock.calls[0]![0].requestId;
-    await vi.waitFor(() =>
-      expect(openPlanningRequest).toHaveBeenCalledWith("desktop", createdRequestId),
-    );
-    expect(vi.mocked(fake.call)).toHaveBeenCalledWith(
-      "createWorkoutPlanningRequest",
-      expect.objectContaining({
-        requestId: expect.any(String),
-        intent: "Review Tempo 3 × 12 in Plan.",
-        source: {
-          chatId: "desktop",
-          messageId: expect.any(String),
-          attachmentId: "attachment-workout",
-        },
-      }),
-    );
-    expect(controls.at(-1)?.planningRequests?.value).toContainEqual(delivered);
-  });
-
-  it("resumes durable Plan handoffs before restoring their Chat cards", async () => {
-    const order: string[] = [];
-    const restored = planningDelivery();
-    const resumePlanningRequests = vi.fn(async () => {
-      order.push("resume");
-      return { deliveries: [restored] };
-    });
-    const listPlanningRequests = vi.fn(async () => {
-      order.push("list");
-      return { deliveries: [restored] };
-    });
-    const fake = client(replies(), { resumePlanningRequests, listPlanningRequests });
+    const listPlanningRequests = vi.fn(async () => ({ deliveries: [restored, cancelled] }));
+    const fake = client(replies(), { listPlanningRequests });
     const { controller, controls } = subject(fake);
 
     await controller.start();
 
-    expect(order).toEqual(["resume", "list"]);
-    expect(resumePlanningRequests).toHaveBeenCalledOnce();
-    expect(controls.at(-1)?.planningRequests).toMatchObject({
-      loaded: true,
-      error: null,
-      value: [restored],
-    });
+    expect(vi.mocked(fake.call).mock.calls.map(([method]) => method)).not.toContain(
+      "resumePlanningRequests",
+    );
+    expect(listPlanningRequests).toHaveBeenCalledOnce();
+    expect(controls.at(-1)?.sentHandoffMessageIds).toEqual(["message-plan-1"]);
+    expect(controls.at(-1)?.planCreationLoadError).toBeNull();
   });
 
   it("gates coaching work only while a Plan Creation Card is visible", async () => {
@@ -1979,7 +2222,7 @@ describe("chat controller", () => {
       focusRequest: { target: "edit" },
     });
 
-    controller.refreshPlanningRequests();
+    controller.refreshPlanCreation();
     await vi.waitFor(() => expect(controls.at(-1)?.planCreation?.value).toEqual(ready));
     await expect(controller.submit("ready")).resolves.toBe(true);
 
@@ -2062,16 +2305,16 @@ describe("chat controller", () => {
       pendingCommitment: null,
     };
     let rejectRead!: (error: Error) => void;
-    const read = new Promise<GetPlanStateRpcResult>((_, reject) => {
+    const read = new Promise<ListPlansResult>((_, reject) => {
       rejectRead = reject;
     });
-    const getPlanState = vi.fn(() => read);
+    const listPlans = vi.fn(() => read);
     const activatePlanCreation =
       vi.fn<(request: PlanCreationActivateRpcParams) => Promise<PlanCreationActivateRpcResult>>();
     const { controller, controls } = subject(
       client(replies(), {
         listPlanningRequests: async () => ({ deliveries: [], planCreation: card }),
-        getPlanState,
+        listPlans,
         activatePlanCreation,
       }),
     );
@@ -2088,7 +2331,7 @@ describe("chat controller", () => {
       new Error("Activation could not be saved locally. Your previous Plan is unchanged."),
     );
     await opening;
-    expect(getPlanState).toHaveBeenCalledOnce();
+    expect(listPlans).toHaveBeenCalledOnce();
     expect(controls.at(-1)?.planCreation).toMatchObject({
       activePlanKnowledge: { kind: "unknown" },
       error: "The current Plan could not be read. Refresh the Plan library before activating.",
@@ -2099,6 +2342,39 @@ describe("chat controller", () => {
     expect(activatePlanCreation).not.toHaveBeenCalled();
     controller.cancelPlanCreationActivate();
     expect(controls.at(-1)?.planCreation?.activateConfirmationOpen).toBe(false);
+  });
+
+  it("opens Activate's confirm once the Plan list reads, without the legacy Plan state", async () => {
+    const card: PlanCreationCardModel = {
+      creationId: "01J00000000000000000000000",
+      version: 3,
+      status: "review",
+      readiness: "ready",
+      answeredSummaries: [],
+      openQuestion: null,
+      draft: planCreationDraft(),
+      calendarWindow: null,
+      draftStale: false,
+      pendingCheck: null,
+      pendingCommitment: null,
+    };
+    const listPlans = vi.fn(async () => emptyLibrary());
+    const fake = client(replies(), {
+      listPlanningRequests: async () => ({ deliveries: [], planCreation: card }),
+      listPlans,
+    });
+    const { controller, controls } = subject(fake);
+    await controller.start();
+
+    await controller.openPlanCreationActivate();
+
+    expect(controls.at(-1)?.planCreation).toMatchObject({
+      activateConfirmationOpen: true,
+      error: null,
+      busy: false,
+    });
+    expect(listPlans).toHaveBeenCalledOnce();
+    expect(vi.mocked(fake.call).mock.calls.map(([method]) => method)).not.toContain("getPlanState");
   });
 
   it("activates only after confirmation, blocks duplicate submission, and refreshes the Plan", async () => {
@@ -2590,7 +2866,7 @@ describe("chat controller", () => {
     await controller.start();
 
     controller.openPlanCreationDiscard();
-    controller.refreshPlanningRequests();
+    controller.refreshPlanCreation();
     await vi.waitFor(() => expect(listPlanningRequests).toHaveBeenCalledTimes(2));
 
     expect(controls.at(-1)?.planCreation).toMatchObject({
@@ -2626,7 +2902,7 @@ describe("chat controller", () => {
     const first = subject(fake);
     await first.controller.start();
     first.controller.pausePlanCreation();
-    first.controller.refreshPlanningRequests();
+    first.controller.refreshPlanCreation();
     await vi.waitFor(() => expect(listPlanningRequests).toHaveBeenCalledTimes(2));
     expect(first.controls.at(-1)?.planCreation).toMatchObject({
       paused: true,
@@ -2732,7 +3008,6 @@ describe("chat controller", () => {
       async () => {},
       () => true,
       true,
-      vi.fn(),
       restoredQueue,
     );
 
@@ -2819,7 +3094,7 @@ describe("chat controller", () => {
       answerPlanCreation.mock.calls[1]?.[0].commandId,
     );
     expect(controls.at(-1)?.planCreation?.value).toEqual(completeCard);
-    controller.refreshPlanningRequests();
+    controller.refreshPlanCreation();
     await vi.waitFor(() => expect(listPlanningRequests).toHaveBeenCalledTimes(2));
     expect(controls.at(-1)?.planCreation?.value).toEqual(completeCard);
     await expect(controller.submit("Chat continues")).resolves.toBe(true);
@@ -3358,7 +3633,7 @@ describe("chat controller", () => {
 
     controller.editPlanCreation("plan-length");
     const focusRevision = controls.at(-1)?.planCreation?.focusRevision;
-    controller.refreshPlanningRequests();
+    controller.refreshPlanCreation();
     await vi.waitFor(() => expect(listPlanningRequests).toHaveBeenCalledTimes(2));
 
     expect(controls.at(-1)?.planCreation).toMatchObject({
@@ -3450,12 +3725,12 @@ describe("chat controller", () => {
     controller.pausePlanCreation();
     controller.editPlanCreation("plan-length");
     expect(controls.at(-1)?.planCreation).toMatchObject({ editingKey: "plan-length" });
-    controller.refreshPlanningRequests();
+    controller.refreshPlanCreation();
     await vi.waitFor(() => expect(listPlanningRequests).toHaveBeenCalledTimes(2));
     expect(controls.at(-1)?.planCreation?.value).toEqual(replacement);
     expect(controls.at(-1)?.planCreation).toMatchObject({ paused: false, editingKey: null });
     controller.pausePlanCreation();
-    controller.refreshPlanningRequests();
+    controller.refreshPlanCreation();
     await vi.waitFor(() => expect(listPlanningRequests).toHaveBeenCalledTimes(3));
     expect(controls.at(-1)?.planCreation?.value).toBeNull();
     expect(controls.at(-1)?.planCreation).toMatchObject({ paused: false, editingKey: null });
@@ -3488,7 +3763,7 @@ describe("chat controller", () => {
     await controller.start();
     await controller.submit("Interrupt this message");
     expect(states.at(-1)).toMatchObject({ status: "interrupted", retryRequired: null });
-    controller.refreshPlanningRequests();
+    controller.refreshPlanCreation();
     await vi.waitFor(() => expect(controls.at(-1)?.planCreation?.value).toEqual(planCreation));
 
     await controller.retryInterrupted();
@@ -3497,220 +3772,23 @@ describe("chat controller", () => {
     expect(resumeChatQueue).toHaveBeenCalledOnce();
   });
 
-  it("keeps the last safe Plan cards when relaunch recovery cannot deliver", async () => {
-    const restored = planningDelivery("failed");
-    const resumePlanningRequests = vi.fn(async () => {
-      throw new Error("planning unavailable");
-    });
-    const listPlanningRequests = vi.fn(async () => ({ deliveries: [restored] }));
-    const fake = client(replies(), { resumePlanningRequests, listPlanningRequests });
+  it("says when the Plan creation read fails and reads it again on Retry", async () => {
+    const listPlanningRequests = vi
+      .fn<() => Promise<{ readonly deliveries: readonly PlanningRequestDelivery[] }>>()
+      .mockRejectedValueOnce(new Error("planning unavailable"))
+      .mockResolvedValueOnce({ deliveries: [] });
+    const fake = client(replies(), { listPlanningRequests });
     const { controller, controls } = subject(fake);
 
     await controller.start();
-
-    expect(resumePlanningRequests).toHaveBeenCalledOnce();
-    expect(listPlanningRequests).toHaveBeenCalledOnce();
-    expect(controls.at(-1)?.planningRequests).toMatchObject({
-      loaded: false,
-      error: expect.any(String),
-      value: [restored],
-    });
-  });
-
-  it("retries one saved failed Plan request without changing its identity", async () => {
-    const failed = planningDelivery("failed");
-    const delivered = planningDelivery();
-    const retry = vi.fn(async () => ({ status: "found" as const, delivery: delivered }));
-    const fake = client(replies(), {
-      listPlanningRequests: async () => ({ deliveries: [failed] }),
-      retryPlanningRequest: retry,
-    });
-    const { controller, openPlanningRequest } = subject(fake);
-    await controller.start();
-
-    controller.retryPlanningRequest(failed.requestId);
-    await vi.waitFor(() => expect(retry).toHaveBeenCalledOnce());
-    expect(vi.mocked(fake.call)).toHaveBeenCalledWith("retryPlanningRequest", {
-      requestId: failed.requestId,
-    });
-    await vi.waitFor(() =>
-      expect(openPlanningRequest).toHaveBeenCalledWith("desktop", failed.requestId),
+    expect(controls.at(-1)?.planCreationLoadError).toBe(
+      "We couldn’t check for an unfinished Plan Creation. Reconnect and try again.",
     );
-  });
 
-  it("retries an uncertain new Plan request with the same request and message identity", async () => {
-    const surface: ChatAttachmentComposerReadModel = {
-      schemaVersion: 1,
-      capabilities: {
-        schemaVersion: 1,
-        active: { provider: "test", model: "text-only", transport: "test" },
-        documents: { enabled: true, extensions: ["pdf", "txt", "csv", "docx"] },
-        completedActivities: { enabled: true, extensions: ["fit", "tcx", "gpx"] },
-        plannedWorkouts: { enabled: true, extensions: ["zwo", "erg", "mrc"] },
-        images: {
-          enabled: false,
-          mediaTypes: [],
-          reason: "model_incompatible",
-          source: "maintained_catalogue",
-          checkedAt: "1998-08-26T00:00:00.000Z",
-        },
-      },
-      draft: {
-        schemaVersion: 1,
-        chatId: "desktop",
-        text: "",
-        state: "active",
-        updatedAt: "1998-08-26T00:00:00.000Z",
-        attachments: [
-          {
-            schemaVersion: 1,
-            attachmentId: "attachment-workout",
-            displayName: "tempo.mrc",
-            kind: "workout",
-            extension: "mrc",
-            byteSize: 420,
-            status: "ready",
-            preview: {
-              kind: "workout",
-              sourceFormat: "mrc",
-              selectedWorkoutId: "tempo",
-              workouts: [
-                {
-                  workoutId: "tempo",
-                  title: "Tempo 3 × 12",
-                  durationSeconds: 3_840,
-                  target: "88–92% FTP",
-                  purpose: "Sustainable power",
-                },
-              ],
-            },
-          },
-        ],
-      },
-    };
-    let attempt = 0;
-    const create = vi.fn(async (request: CreateWorkoutPlanningRequestRpcParams) => {
-      attempt += 1;
-      if (attempt === 1) throw new CoachClientDisconnectedError(1006, "synthetic");
-      const delivery = planningDelivery();
-      return {
-        status: "accepted" as const,
-        delivery: {
-          ...delivery,
-          requestId: request.requestId,
-          source: delivery.source === null ? null : { ...delivery.source, ...request.source },
-          planningRequest:
-            delivery.planningRequest === null
-              ? null
-              : {
-                  ...delivery.planningRequest,
-                  requestId: request.requestId,
-                  source: {
-                    ...delivery.planningRequest.source,
-                    chatId: request.source.chatId,
-                    messageId: request.source.messageId,
-                  },
-                },
-        },
-      };
-    });
-    const fake = client(replies(), {
-      composer: async () => surface,
-      listPlanningRequests: async () => ({ deliveries: [] }),
-      createWorkoutPlanningRequest: create,
-    });
-    const { controller, openPlanningRequest } = subject(fake);
-    await controller.start();
-
-    controller.reviewAttachmentInPlan("attachment-workout");
-    await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
-    controller.retryPlanningRequestLoad();
-    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(2));
-
-    expect(create.mock.calls[1]![0]).toEqual(create.mock.calls[0]![0]);
-    await vi.waitFor(() =>
-      expect(openPlanningRequest).toHaveBeenCalledWith(
-        "desktop",
-        create.mock.calls[0]![0].requestId,
-      ),
-    );
-  });
-
-  it("retries an uncertain text-only Plan handoff with the same durable payload", async () => {
-    let attempt = 0;
-    const create = vi.fn(async (request: CreatePlanningRequestRpcParams) => {
-      attempt += 1;
-      if (attempt === 1) throw new CoachClientDisconnectedError(1006, "synthetic");
-      const payload = request.payload;
-      const delivery: PlanningRequestDelivery = {
-        requestId: payload.requestId,
-        source: {
-          kind: payload.kind,
-          intent: payload.intent,
-          chatId: payload.source.chatId,
-          messageId: payload.source.messageId,
-          attachmentId: null,
-        },
-        state: "delivered",
-        attemptCount: 2,
-        failureCode: null,
-        retryable: false,
-        createdAtMs: 1,
-        updatedAtMs: 2,
-        deliveredAtMs: 2,
-        planningRequest: {
-          requestId: payload.requestId,
-          kind: payload.kind,
-          target: "active_plan",
-          intent: payload.intent,
-          planConversationId: null,
-          proposalId: null,
-          requestedDateKey: 20260829,
-          resolvedDateKey: null,
-          source: { chatId: "desktop", messageId: "turn-1", available: true },
-          lifecycle: "open",
-          attention: "none",
-          revision: 1,
-          createdAtMs: 1,
-          updatedAtMs: 2,
-          terminalResult: null,
-        },
-      };
-      return { status: "accepted" as const, delivery };
-    });
-    const fake = client(replies(), {
-      listPlanningRequests: async () => ({ deliveries: [] }),
-      createPlanningRequest: create,
-    });
-    const { controller, openPlanningRequest } = subject(fake);
-    await controller.start();
-
-    controller.continueMessageInPlan("turn-1", {
-      kind: "plan_change",
-      title: "Review a lighter Friday",
-      intent: "Move Friday's endurance Workout to Saturday and keep Friday easy.",
-      requestedDate: "2026-08-29",
-    });
-    await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
-    controller.retryPlanningRequestLoad();
-    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(2));
-
-    expect(create.mock.calls[1]![0]).toEqual(create.mock.calls[0]![0]);
-    expect(create.mock.calls[0]![0]).toMatchObject({
-      payload: {
-        kind: "plan_change",
-        intent: "Move Friday's endurance Workout to Saturday and keep Friday easy.",
-        source: { chatId: "desktop", messageId: "turn-1" },
-        sourceSnapshot: { attachment: null, selectedWorkout: null },
-        requestedDate: "2026-08-29",
-      },
-    });
-    await vi.waitFor(() =>
-      expect(openPlanningRequest).toHaveBeenCalledWith(
-        "desktop",
-        create.mock.calls[0]![0].payload.requestId,
-      ),
-    );
+    controller.retryPlanCreationLoad();
+    await vi.waitFor(() => expect(controls.at(-1)?.planCreation?.loaded).toBe(true));
+    expect(listPlanningRequests).toHaveBeenCalledTimes(2);
+    expect(controls.at(-1)?.planCreationLoadError).toBeNull();
   });
 
   it("serializes the latest durable draft save before enqueueing Send", async () => {
@@ -4007,7 +4085,7 @@ describe("chat controller", () => {
     );
   });
 
-  it("blocks new conversation until durable retry resolves, then confirmation blocks submit", async () => {
+  it("keeps New chat open while a durable retry waits, then confirmation blocks submit and retry", async () => {
     let attempt = 0;
     const fake = client(async (_request, options) => {
       attempt += 1;
@@ -4021,13 +4099,16 @@ describe("chat controller", () => {
     });
     const { controller, states } = subject(fake);
     await controller.submit("Original");
-    expect(controller.openNewConversation()).toBe(false);
     expect(states.at(-1)?.retryRequired?.claimId).toBe("claim-1");
-    await controller.retryQueuedTurn("claim-1");
     expect(controller.openNewConversation()).toBe(true);
     vi.mocked(fake.call).mockClear();
 
-    await Promise.all([controller.submit("Blocked"), controller.retryInterrupted()]);
+    await Promise.all([
+      controller.submit("Blocked"),
+      controller.retryInterrupted(),
+      controller.retryQueuedTurn("claim-1"),
+      controller.discardRetry(),
+    ]);
     expect(fake.call).not.toHaveBeenCalled();
 
     controller.cancelNewConversation();
@@ -4094,16 +4175,42 @@ describe("chat controller", () => {
     new CoachClientCallTimeoutError("resetSession", 660_000),
     new CoachClientDisconnectedError(1006, "synthetic"),
     new CoachClientProtocolError(),
-  ])("preserves conversation and blocks a second reset after $name", async (failure) => {
+  ])("settles a reset that never started after $name without resending it", async (failure) => {
     const fake = client(
       async (_request, options) => {
+        deliver(options, { type: "turn-start", turnId: "turn-1", chatId: "desktop" });
         deliver(options, { type: "final-text", turnId: "turn-1", text: "Done" });
         options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 1, result: { text: "Done" } });
         return { text: "Done" };
       },
-      { resetSession: async () => Promise.reject(failure) },
+      {
+        hasSession: async () => ({ hasSession: true }),
+        resetSession: async () => Promise.reject(failure),
+      },
     );
-    const { controller, states } = subject(fake);
+    const { controller, states } = subject(
+      fake,
+      fake,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      async () => ({
+        schemaVersion: 1,
+        status: "page",
+        turns: [
+          {
+            turnId: "turn-1",
+            completedAt: "1998-08-25T08:00:00.000Z",
+            athleteText: "Original",
+            coachText: "Done",
+          },
+        ],
+        nextCursor: null,
+      }),
+    );
     await controller.submit("Original");
     const before = structuredClone(states.at(-1)!);
     expect(controller.openNewConversation()).toBe(true);
@@ -4112,28 +4219,75 @@ describe("chat controller", () => {
     expect(states.at(-1)).toMatchObject({
       status: before.status,
       messages: before.messages,
-      activeTurn: before.activeTurn,
-      progress: before.progress,
       session: {
-        presence: "present",
-        resetPhase: "uncertain",
-        announcement: NEW_CONVERSATION_UNCERTAIN_COPY,
+        resetPhase: "idle",
+        announcement: NEW_CONVERSATION_NOT_STARTED_COPY,
       },
     });
-    expect(controller.openNewConversation()).toBe(false);
-    await controller.confirmNewConversation();
+    expect(controller.openNewConversation()).toBe(true);
     expect(
       vi.mocked(fake.call).mock.calls.filter(([method]) => method === "resetSession"),
     ).toHaveLength(1);
-    expect(
-      vi.mocked(fake.call).mock.calls.filter(([method]) => method === "hasSession"),
-    ).toHaveLength(0);
   });
 
-  it("keeps the visible conversation and attachment draft when durable draft clearing fails", async () => {
+  it("finishes a reset that landed before its reply failed", async () => {
+    let turns: Extract<TranscriptPage, { readonly status: "page" }>["turns"] = [
+      {
+        turnId: "turn-old",
+        completedAt: "1998-08-25T08:00:00.000Z",
+        athleteText: "Earlier question",
+        coachText: "Earlier answer",
+      },
+    ];
+    const clearAttachmentDraft = vi.fn(async () => emptyComposer());
+    const fake = client(replies(), {
+      resetSession: async () => {
+        turns = [];
+        throw new CoachClientDisconnectedError(1006, "synthetic");
+      },
+      clearAttachmentDraft,
+    });
+    const { controller, states, controls } = subject(
+      fake,
+      fake,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      async () => ({ schemaVersion: 1, status: "page", turns, nextCursor: null }),
+    );
+    await controller.start();
+    expect(states.at(-1)?.messages.map((message) => message.text)).toEqual([
+      "Earlier question",
+      "Earlier answer",
+    ]);
+    expect(controller.openNewConversation()).toBe(true);
+    await controller.confirmNewConversation();
+
+    expect(states.at(-1)).toMatchObject({
+      messages: [],
+      session: {
+        presence: "absent",
+        resetPhase: "idle",
+        resetCount: 1,
+        announcement: NEW_CONVERSATION_MEMORY_WARNING_COPY,
+      },
+    });
+    expect(controls.at(-1)?.newConversationCheck).toBe("hidden");
+    expect(clearAttachmentDraft).toHaveBeenCalledOnce();
+    expect(
+      vi.mocked(fake.call).mock.calls.filter(([method]) => method === "resetSession"),
+    ).toHaveLength(1);
+  });
+
+  it("lets Check again finish a landed reset whose draft clear failed", async () => {
     const surface = imageComposer(true);
+    let clearFails = true;
     const clearAttachmentDraft = vi.fn(async () => {
-      throw new Error("private attachment clear failure");
+      if (clearFails) throw new Error("private attachment clear failure");
+      return emptyComposer();
     });
     const fake = client(replies(), {
       composer: async () => surface,
@@ -4157,43 +4311,261 @@ describe("chat controller", () => {
       },
     });
     expect(controls.at(-1)?.attachments?.value).toEqual(surface);
-    expect(clearAttachmentDraft).toHaveBeenCalledOnce();
+    expect(controls.at(-1)?.newConversationCheck).toBe("ready");
+    expect(controller.openNewConversation()).toBe(false);
+
+    clearFails = false;
+    await controller.checkNewConversation();
+
+    expect(states.at(-1)).toMatchObject({
+      messages: [],
+      session: {
+        resetPhase: "idle",
+        resetCount: 1,
+        announcement: NEW_CONVERSATION_MEMORY_WARNING_COPY,
+      },
+    });
+    expect(controls.at(-1)?.attachments?.value).toEqual(emptyComposer());
+    expect(controls.at(-1)?.newConversationCheck).toBe("hidden");
     expect(
       vi.mocked(fake.call).mock.calls.filter(([method]) => method === "resetSession"),
     ).toHaveLength(1);
   });
 
-  it("blocks reset while a durable retry is unresolved and preserves retry ownership", async () => {
-    let attempt = 0;
+  it("keeps what the athlete sent and typed while uncertain when Check again lands", async () => {
+    let checkFails = true;
+    let turns: Extract<TranscriptPage, { readonly status: "page" }>["turns"] = [];
+    const clearAttachmentDraft = vi.fn(async () => emptyComposer());
     const fake = client(
-      async (_request, options) => {
-        attempt += 1;
-        if (attempt === 1) {
-          deliver(options, { type: "text_delta", turnId: "turn-1", delta: "Partial" });
-          throw new CoachClientDisconnectedError(1006, "synthetic");
-        }
-        deliver(options, { type: "final-text", turnId: "turn-2", text: "Recovered" });
+      async (request, options) => {
+        const turnId = request.message === "Original" ? "turn-1" : "turn-2";
+        deliver(options, { type: "turn-start", turnId, chatId: "desktop" });
+        deliver(options, { type: "final-text", turnId, text: `Reply to ${request.message}` });
         options?.onTerminalEnvelope?.({
           jsonrpc: "2.0",
-          id: 2,
-          result: { text: "Recovered" },
+          id: 1,
+          result: { text: `Reply to ${request.message}` },
         });
-        return { text: "Recovered" };
+        turns = [
+          ...turns,
+          {
+            turnId,
+            completedAt: "1998-08-25T08:00:00.000Z",
+            athleteText: request.message,
+            coachText: `Reply to ${request.message}`,
+          },
+        ];
+        return { text: `Reply to ${request.message}` };
       },
-      { resetSession: async () => Promise.reject(new Error("uncertain")) },
+      {
+        hasSession: async () => {
+          if (checkFails) throw new Error("private blocked read");
+          return { hasSession: true };
+        },
+        resetSession: async () => {
+          turns = [];
+          throw new CoachClientDisconnectedError(1006, "synthetic");
+        },
+        clearAttachmentDraft,
+      },
     );
-    const { controller, provider, states } = subject(fake);
+    const { controller, states, controls } = subject(
+      fake,
+      fake,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      async () => ({ schemaVersion: 1, status: "page", turns, nextCursor: null }),
+    );
+    await controller.start();
     await controller.submit("Original");
-    expect(controller.openNewConversation()).toBe(false);
+    expect(controller.openNewConversation()).toBe(true);
     await controller.confirmNewConversation();
+    expect(states.at(-1)?.session.resetPhase).toBe("uncertain");
+    expect(controls.at(-1)?.newConversationCheck).toBe("ready");
+
+    await controller.submit("After the failure");
+    controller.saveAttachmentDraftText("Words typed after the failure");
+    await vi.waitFor(() => expect(controls.at(-1)?.newConversationCheck).toBe("ready"));
+    checkFails = false;
+    await controller.checkNewConversation();
+
+    expect(states.at(-1)?.session).toMatchObject({
+      resetPhase: "idle",
+      resetCount: 0,
+      announcement: NEW_CONVERSATION_MEMORY_WARNING_COPY,
+    });
+    expect(states.at(-1)?.messages.map((message) => message.text)).toEqual([
+      "After the failure",
+      "Reply to After the failure",
+    ]);
+    expect(clearAttachmentDraft).not.toHaveBeenCalled();
+    expect(
+      vi.mocked(fake.call).mock.calls.filter(([method]) => method === "resetSession"),
+    ).toHaveLength(1);
+  });
+
+  it("reports a reset that never started when history had not loaded yet", async () => {
+    const oldTurn = {
+      turnId: "turn-old",
+      completedAt: "1998-08-25T08:00:00.000Z",
+      athleteText: "Earlier question",
+      coachText: "Earlier answer",
+    };
+    let historyFails = true;
+    const fake = client(replies(), {
+      hasSession: async () => ({ hasSession: true }),
+      resetSession: async () => Promise.reject(new Error("private reset detail")),
+    });
+    const { controller, states } = subject(
+      fake,
+      fake,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      async () => {
+        if (historyFails) throw new Error("private history failure");
+        return { schemaVersion: 1, status: "page", turns: [oldTurn], nextCursor: null };
+      },
+    );
+    await controller.start();
+    expect(controller.openNewConversation()).toBe(true);
+    historyFails = false;
+
+    await controller.confirmNewConversation();
+
+    expect(states.at(-1)?.session).toMatchObject({
+      resetPhase: "idle",
+      resetCount: 0,
+      announcement: NEW_CONVERSATION_NOT_STARTED_COPY,
+    });
+  });
+
+  it("stays uncertain when the newest page no longer reaches what was showing", async () => {
+    let page: Extract<TranscriptPage, { readonly status: "page" }> = {
+      schemaVersion: 1,
+      status: "page",
+      turns: [
+        {
+          turnId: "turn-old",
+          completedAt: "1998-08-25T08:00:00.000Z",
+          athleteText: "Earlier question",
+          coachText: "Earlier answer",
+        },
+      ],
+      nextCursor: null,
+    };
+    const fake = client(replies(), {
+      resetSession: async () => {
+        page = {
+          schemaVersion: 1,
+          status: "page",
+          turns: [
+            {
+              turnId: "turn-newer",
+              completedAt: "1998-08-25T09:00:00.000Z",
+              athleteText: "Newer question",
+              coachText: "Newer answer",
+            },
+          ],
+          nextCursor: "older",
+        };
+        throw new Error("private reset detail");
+      },
+    });
+    const { controller, states, controls } = subject(
+      fake,
+      fake,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      async () => page,
+    );
+    await controller.start();
+    expect(controller.openNewConversation()).toBe(true);
+
+    await controller.confirmNewConversation();
+
+    expect(states.at(-1)?.session.resetPhase).toBe("uncertain");
+    expect(states.at(-1)?.messages.map((message) => message.text)).toEqual([
+      "Earlier question",
+      "Earlier answer",
+    ]);
+    expect(controls.at(-1)?.newConversationCheck).toBe("ready");
+  });
+
+  it("runs one Check again at a time and ignores its result after dispose", async () => {
+    let settleCheck!: (value: { hasSession: boolean }) => void;
+    let gateChecks = false;
+    const fake = client(replies(), {
+      hasSession: async () => {
+        if (!gateChecks) throw new Error("private blocked read");
+        return new Promise<{ hasSession: boolean }>((resolve) => {
+          settleCheck = resolve;
+        });
+      },
+      resetSession: async () => Promise.reject(new Error("private reset detail")),
+    });
+    const { controller, states, controls } = subject(fake);
+    await controller.submit("Original");
+    expect(controller.openNewConversation()).toBe(true);
+    await controller.confirmNewConversation();
+    expect(controls.at(-1)?.newConversationCheck).toBe("ready");
+    gateChecks = true;
+    vi.mocked(fake.call).mockClear();
+
+    const first = controller.checkNewConversation();
+    const second = controller.checkNewConversation();
+    await Promise.resolve();
+
+    expect(second).toBe(first);
+    expect(controls.at(-1)?.newConversationCheck).toBe("busy");
+    expect(controls.at(-1)?.workBlocked).toBe(true);
+    expect(
+      vi.mocked(fake.call).mock.calls.filter(([method]) => method === "hasSession"),
+    ).toHaveLength(1);
+    const renders = states.length;
+    controller.dispose();
+    settleCheck({ hasSession: false });
+    await first;
+
+    expect(states).toHaveLength(renders);
     expect(vi.mocked(fake.call).mock.calls.filter(([method]) => method === "resetSession")).toEqual(
       [],
     );
-    expect(states.at(-1)?.retryRequired?.claimId).toBe("claim-1");
-    await controller.retryQueuedTurn("claim-1");
+  });
 
-    expect(provider.reconnect).not.toHaveBeenCalled();
-    expect(states.at(-1)?.messages.at(-1)?.text).toBe("Recovered");
+  it("starts a New chat over an unresolved durable retry and never sends the stale message", async () => {
+    const fake = client(async (_request, options) => {
+      deliver(options, { type: "text_delta", turnId: "turn-1", delta: "Partial" });
+      throw new CoachClientDisconnectedError(1006, "synthetic");
+    });
+    const { controller, states } = subject(fake);
+    await controller.submit("Original");
+    expect(states.at(-1)?.retryRequired?.claimId).toBe("claim-1");
+    expect(controller.openNewConversation()).toBe(true);
+
+    await controller.confirmNewConversation();
+    expect(states.at(-1)).toMatchObject({
+      status: "idle",
+      messages: [],
+      queued: [],
+      retryRequired: null,
+      session: { resetPhase: "idle" },
+    });
+    vi.mocked(fake.call).mockClear();
+    await Promise.all([controller.retry(), controller.retryQueuedTurn("claim-1")]);
+
+    expect(chatMessages(fake)).toEqual([]);
   });
 
   it("holds one reset pending while repeated confirm, submit, and retry dispatch no chat", async () => {
@@ -4443,7 +4815,6 @@ describe("Plan library Chat entry", () => {
       async () => {},
       () => true,
       true,
-      vi.fn(),
       { schemaVersion: 1, revision: 0, items: [] },
       mailbox,
     );
@@ -4474,7 +4845,6 @@ describe("Plan library Chat entry", () => {
       async () => {},
       () => true,
       true,
-      vi.fn(),
       { schemaVersion: 1, revision: 0, items: [] },
       mailbox,
     );
@@ -4505,7 +4875,6 @@ describe("Plan library Chat entry", () => {
       async () => {},
       () => true,
       true,
-      vi.fn(),
       { schemaVersion: 1, revision: 0, items: [] },
       mailbox,
     );

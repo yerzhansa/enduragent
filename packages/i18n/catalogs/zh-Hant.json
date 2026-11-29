@@ -1,4 +1,284 @@
 {
+  "activity": {
+    "review": {
+      "ask": "向教練詢問這次騎乘",
+      "askDraft": "你覺得我{{day}}的騎乘「{{name}}」怎麼樣？",
+      "empty": "最近 120 天內還沒有騎乘。同步後，intervals.icu 中的騎乘會顯示在這裡。",
+      "header": {
+        "day": "{{date}} · {{kind}}",
+        "dayFromIntervals": "{{date}} · {{kind}} · 來自 intervals.icu",
+        "time": "{{date}} {{time}} · {{kind}}",
+        "timeFromIntervals": "{{date}} {{time}} · {{kind}} · 來自 intervals.icu"
+      },
+      "kind": {
+        "gravel": "礫石路騎乘",
+        "indoor": "室內騎乘",
+        "mountain": "登山車騎乘",
+        "other": "騎乘",
+        "road": "公路騎乘"
+      },
+      "list": {
+        "doneAsPlanned": "依計畫完成",
+        "doneDifferently": "完成內容與計畫不同",
+        "earlierPlanWeek": "{{plan}}，已於 {{date}} 結束 · 第 {{week}} 訓練週",
+        "extra": "額外",
+        "first": "活動 · {{group}}",
+        "isThis": "這是 {{name}} 嗎？確認",
+        "label": "活動",
+        "ride": "{{name}} · {{duration}}",
+        "today": "{{day}} · 今天",
+        "trainingWeek": "第 {{week}} 訓練週"
+      },
+      "match": {
+        "averagePower": "平均 {{power}}",
+        "cancel": "取消",
+        "change": "變更",
+        "confirmed": "已對應{{weekday}}的計畫訓練課表 · 由你確認",
+        "extra": "此騎乘沒有對應的計畫訓練課表，因此計為額外。",
+        "failed": "應用程式沒有回應，因此未做任何變更。請重試。",
+        "label": "計畫訓練課表對應",
+        "no": "不是，是別的訓練",
+        "noPlan": "沒有計畫，因此沒有可比較的安排。",
+        "otherDay": "是另一天的訓練課表",
+        "paired": "已對應{{weekday}}的計畫訓練課表 · 已在 intervals.icu 中配對",
+        "pickItem": "{{day}} · {{name}}",
+        "pickItemLength": "{{day}} · {{name}} · {{duration}}",
+        "pickNone": "此騎乘前後三天內沒有其他空閒的計畫訓練課表。",
+        "pickTitle": "是哪一份計畫訓練課表？",
+        "planWorkout": "計畫訓練課表 · {{day}}",
+        "question": "這是{{weekday}}的 {{name}} 嗎？",
+        "refused": "此騎乘的對應在此期間已變更。清單現在顯示最新內容。",
+        "rideFacts": "{{distance}}，平均 {{power}}",
+        "rideTitle": "{{name}}，{{duration}}",
+        "saving": "正在儲存你的回答…",
+        "thisRide": "此騎乘",
+        "waiting": "在你回答之前，此騎乘不計入計畫，行事曆會將{{weekday}}顯示為等待中，而不是已完成或未完成。",
+        "yes": "是的"
+      },
+      "note": {
+        "failed": "無法儲存備註。請重試。",
+        "hint": "備註會隨此騎乘一併傳送給教練。儲存備註不會重寫點評，除非你提出要求。",
+        "placeholder": "感覺如何？告訴教練檔案無法呈現的資訊：睡眠、飲食、主觀感受到的難度。",
+        "save": "儲存備註",
+        "saved": "備註已儲存。",
+        "saving": "正在儲存備註…",
+        "title": "備註"
+      },
+      "planned": {
+        "cell": {
+          "at": "以 {{target}} 騎 {{length}}",
+          "easy": "輕鬆騎 {{length}}",
+          "load": "{{length}} · 負荷 {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}，{{target}}"
+        },
+        "chart": {
+          "captionByTime": "未依計圈對齊，因此停車或較長的暖身會讓曲線偏移。",
+          "captionLaps": "步驟會與檔案中的計圈對齊，因此較長的暖身或等紅燈停車不會讓各組偏移。沒有功率的騎乘會改為顯示心率與計畫區間的對照。",
+          "label": "圖表：計畫步驟以陰影顯示，實際功率以曲線顯示。",
+          "legend": "陰影：計畫 · 曲線：實際",
+          "long": "+{{time}}",
+          "short": "短 {{time}}",
+          "title": "計畫步驟與你的功率（依計圈對齊）",
+          "titleByTime": "計畫步驟與你的功率（依開始後的時間）",
+          "tooMany": "此訓練課表的步驟太多，無法繪製。"
+        },
+        "diff": {
+          "above": "高 {{watts}} W",
+          "asPlanned": "依計畫",
+          "below": "低 {{watts}} W",
+          "both": "{{length}} · {{power}}",
+          "long": "長 {{length}}",
+          "short": "短 {{length}}"
+        },
+        "difference": "差異",
+        "done": "實際",
+        "heartRate": {
+          "ftpTest": "FTP 測試需要功率，因此心率無法設定你的 FTP。",
+          "title": "心率（無功率）",
+          "zone": "計畫：在第 {{zone}} 區間騎 {{planned}}。實際：{{done}}，其中 {{percent}}% 位於第 {{zone}} 心率區間。",
+          "zones": "計畫：在第 {{from}} 至 {{to}} 區間騎 {{planned}}。實際：{{done}}，其中 {{percent}}% 位於第 {{from}} 至 {{to}} 心率區間。"
+        },
+        "length": {
+          "minutes": "{{minutes}} 分鐘",
+          "minutesSeconds": "{{minutes}} 分 {{seconds}} 秒",
+          "seconds": "{{seconds}} 秒"
+        },
+        "line": {
+          "failed": "無法讀取檔案中的計圈，因此只比較整次騎乘。",
+          "lapsDontMatch": "你的計圈與計畫步驟不一致，因此只比較整次騎乘。",
+          "noHeartRateZones": "這次騎乘沒有功率資料，intervals.icu 也沒有它的心率區間，因此只比較時長。",
+          "noLaps": "檔案中找不到計圈，因此只比較整次騎乘。",
+          "noPowerOrHeartRate": "這次騎乘沒有功率和心率資料，因此只比較時長。",
+          "noPowerOverTime": "intervals.icu 有這次騎乘的平均功率，但沒有隨時間變化的功率，因此只比較時長。",
+          "oneLap": "檔案中整次騎乘只有一個計圈，因此只比較整次騎乘。",
+          "reading": "正在讀取檔案中的計圈…"
+        },
+        "notDone": "未完成",
+        "planned": "計畫",
+        "step": {
+          "recoveries": "組間恢復",
+          "recovery": "第 {{rep}} 組後恢復",
+          "rep": "第 {{rep}} 組",
+          "reps": "第 {{first}} 至 {{last}} 組",
+          "repsTwo": "第 {{first}} 和第 {{second}} 組",
+          "whole": "整次騎乘"
+        },
+        "title": "計畫與實際對照"
+      },
+      "refreshFailed": "無法重新整理騎乘。這裡顯示的是之前讀取的內容。",
+      "retry": "重試",
+      "showInCalendar": "在行事曆中顯示",
+      "stats": {
+        "bpm": "{{bpm}} bpm",
+        "distance": "距離",
+        "exertion": "自覺強度",
+        "exertionValue": "{{value}}/10",
+        "heartRate": "平均心率",
+        "kilometres": "{{kilometres}} 公里",
+        "label": "騎乘資料",
+        "laps": "計圈與最佳表現",
+        "load": "負荷",
+        "notGiven": "未填寫",
+        "notRecorded": "未記錄",
+        "openIntervals": "在 intervals.icu 中開啟",
+        "power": "平均功率",
+        "time": "騎乘時間",
+        "watts": "{{watts}} W",
+        "weightedPower": "加權平均功率"
+      },
+      "subtitle": "{{day}} · {{name}}",
+      "subtitleNoPlan": "{{day}} · {{name}} · 無計畫",
+      "unavailable": "無法讀取騎乘。請重試。",
+      "untitled": "騎乘",
+      "verdict": {
+        "afterAnswer": "你回答後，教練會撰寫點評：使用你自己的模型回覆一次。",
+        "before": {
+          "extra": "撰寫於你將此騎乘標記為額外之前",
+          "pending": "撰寫於此騎乘的對應變更之前",
+          "workout": "撰寫於你將此騎乘對應到{{name}}之前"
+        },
+        "failed": "教練這次未能寫出點評，因此未儲存任何內容。",
+        "failedKeepsEarlier": "教練這次未能寫出新的點評，因此保留之前的點評。",
+        "meta": "{{written}} · {{replies}} · 已儲存",
+        "metaNoPlan": "撰寫於 {{time}} · {{replies}}",
+        "metaNoPlanOn": "撰寫於 {{date}} {{time}} · {{replies}}",
+        "noFile": "此騎乘只有時間和距離，沒有來自檔案的功率或心率，因此教練不會為其撰寫點評。",
+        "noModel": "教練使用你自己的模型撰寫點評，但尚未設定模型。請在設定中選擇一個，然後重新開啟此騎乘。",
+        "replies_other": "教練回覆 {{count}} 次",
+        "title": "教練點評",
+        "unavailable": "無法讀取教練點評。請重試。",
+        "writeAgain_other": "重新撰寫 · 回覆 {{count}} 次",
+        "writing": "正在撰寫教練點評…",
+        "written": {
+          "asked": "撰寫於 {{time}}，在你再次詢問時，依據騎乘檔案和你的計畫",
+          "askedNote": "撰寫於 {{time}}，在你再次詢問時，依據騎乘檔案、你的計畫和你的備註",
+          "askedNoteOn": "撰寫於 {{date}} {{time}}，在你再次詢問時，依據騎乘檔案、你的計畫和你的備註",
+          "askedOn": "撰寫於 {{date}} {{time}}，在你再次詢問時，依據騎乘檔案和你的計畫",
+          "firstOpen": "撰寫於 {{time}}，在你首次開啟此騎乘時，依據騎乘檔案和你的計畫",
+          "firstOpenOn": "撰寫於 {{date}} {{time}}，在你首次開啟此騎乘時，依據騎乘檔案和你的計畫",
+          "matched": "撰寫於 {{time}}，在你回答此騎乘是哪一份訓練課表時，依據騎乘檔案和你的計畫",
+          "matchedOn": "撰寫於 {{date}} {{time}}，在你回答此騎乘是哪一份訓練課表時，依據騎乘檔案和你的計畫",
+          "opened": "撰寫於 {{time}}，在你再次開啟此騎乘時，依據騎乘檔案和你的計畫",
+          "openedOn": "撰寫於 {{date}} {{time}}，在你再次開啟此騎乘時，依據騎乘檔案和你的計畫"
+        }
+      },
+      "ftp": {
+        "chartCleared": "自 {{date}} 起無 FTP",
+        "chartFirstSync": "intervals.icu 中的 {{watts}} W",
+        "chartLabel": "{{start}} 至 {{end}} 的 FTP：{{steps}}。點線表示 intervals.icu 的估算值。",
+        "chartNoFtp": "未設定 FTP",
+        "chartProposed": "建議 {{watts}} W",
+        "chartStep": "自 {{date}} 起 {{watts}} W",
+        "chartWatts": "{{watts}} W",
+        "close": "關閉",
+        "closing": "FTP 只有一個，就是 intervals.icu 中的那個。如果你在那裡變更，應用程式會在下次同步時讀取，並在這裡新增一行；無須做任何選擇。在 intervals.icu 中另外設定的室內 FTP 會顯示於室內騎乘，應用程式絕不會變更它。",
+        "confirm": {
+          "cancel": "取消",
+          "changed": "intervals.icu 現在顯示為 {{watts}} W。",
+          "changedAt": "intervals.icu 現在顯示為 {{watts}} W（你在 {{time}} 設定）。",
+          "changedNone": "intervals.icu 現在沒有 FTP。",
+          "changes": "intervals.icu 設定中的騎乘 FTP：從今天起 {{from}} W → {{to}} W",
+          "changesLabel": "變更",
+          "changesNone": "intervals.icu 設定中的騎乘 FTP：從今天起 {{to}} W",
+          "higher": "約高 {{percent}}%",
+          "instead": "改為設定 {{watts}} W？",
+          "lower": "約低 {{percent}}%",
+          "same": "大致不變",
+          "set": "在 intervals.icu 中設定 {{watts}} W",
+          "stays": "過去的騎乘保留 {{from}} W。室內 FTP 不受影響。",
+          "staysLabel": "維持不變",
+          "staysNone": "過去的騎乘保留當時使用的 FTP。室內 FTP 不受影響。",
+          "title": "要在 intervals.icu 中將 FTP 設定為 {{watts}} W 嗎？",
+          "workouts_other": "intervals.icu 會為每個計畫中的訓練課表重新計算功率，包括已有的 {{count}} 個：{{change}}",
+          "workoutsLabel": "訓練課表",
+          "workoutsNone": "intervals.icu 會為每個計畫中的訓練課表重新計算功率：{{change}}",
+          "workoutsUnknown": "intervals.icu 會根據此 FTP 為每個計畫中的訓練課表重新計算功率"
+        },
+        "currentWatts": "{{watts}} W",
+        "explainer": "實線：FTP，所有目標都使用的唯一數值。點線：intervals.icu 的 eFTP，僅供參考的估算值；它絕不會自行變更 FTP。",
+        "historyCoachEstimate": "教練根據 intervals.icu 估算值提出的建議；你選擇了「使用」",
+        "historyCoachTest": "教練在你完成 20 分鐘測試後提出的建議；你選擇了「使用」",
+        "historyDate": "日期",
+        "historyFirstSync": "應用程式首次同步時 intervals.icu 中的值",
+        "historyFrom": "來源",
+        "historyLabel": "FTP 歷史紀錄",
+        "historyPlanEstimate": "intervals.icu 的估算值；你在核准計畫時選擇了它",
+        "historyPlanTyped": "由你輸入；核准計畫時在 intervals.icu 中設定",
+        "historyWatts": "FTP",
+        "historyYou": "由你在 intervals.icu 中設定",
+        "indoorSource": "· {{source}}",
+        "indoorWatts": "室內 FTP {{watts}} W",
+        "line": "FTP {{watts}} W（{{source}}）",
+        "lineFrom": "FTP {{watts}} W（來自 intervals.icu）",
+        "lineNone": "此騎乘沒有已知的 FTP。",
+        "lineTargets": "目標使用 FTP {{watts}} W（{{source}}）。",
+        "lineTargetsFrom": "目標使用來自 intervals.icu 的 FTP {{watts}} W。",
+        "loading": "正在讀取 FTP…",
+        "noCurrent": "intervals.icu 中尚未設定 FTP。",
+        "notice": {
+          "failed": "應用程式沒有回應，因此未做任何變更。請重試。",
+          "reading": "正在從 intervals.icu 讀取 FTP…",
+          "refused": "建議在此期間已變更。現在顯示的是最新內容。",
+          "unavailable": "intervals.icu 沒有回應，因此未做任何變更。請重試。",
+          "writing": "正在 intervals.icu 中設定 FTP…",
+          "written": "你在 intervals.icu 中的 FTP 現已設為 {{watts}} W。從今天起，所有計畫中的訓練課表都會依此調整。"
+        },
+        "open": "FTP 歷史紀錄",
+        "outdoorUses": "戶外騎乘使用 {{watts}} W。",
+        "proposal": {
+          "driftAboveBody": "自 {{date}} 以來，eFTP 一直為 {{range}}，比 {{ftp}} W 高出 3% 以上。教練建議 {{watts}} W，略低於 14 天內的最低估算值（{{lowest}} W）。單次騎乘絕不會觸發建議；只有計畫中的 FTP 測試或連續 14 天這樣的情況才會觸發。",
+          "driftAboveLapsed": "intervals.icu 的 eFTP 連續 14 天比 {{ftp}} W 高出 3% 以上。教練建議 {{watts}} W。單次騎乘絕不會觸發建議；只有計畫中的 FTP 測試或連續 14 天這樣的情況才會觸發。",
+          "driftAboveTitle": "intervals.icu 的估算值已連續 14 天高於你的 FTP",
+          "driftBelowBody": "自 {{date}} 以來，eFTP 一直為 {{range}}，比 {{ftp}} W 低 3% 以上。教練建議 {{watts}} W，略低於 14 天內的最低估算值（{{lowest}} W）。單次騎乘絕不會觸發建議；只有計畫中的 FTP 測試或連續 14 天這樣的情況才會觸發。",
+          "driftBelowLapsed": "intervals.icu 的 eFTP 連續 14 天比 {{ftp}} W 低 3% 以上。教練建議 {{watts}} W。單次騎乘絕不會觸發建議；只有計畫中的 FTP 測試或連續 14 天這樣的情況才會觸發。",
+          "driftBelowTitle": "intervals.icu 的估算值已連續 14 天低於你的 FTP",
+          "effectDown": "選擇「使用 {{watts}} W」後，再確認一次即可寫入 intervals.icu 設定。所有目標（包括已有的）都會自動降低約 {{percent}}%。從今天起生效：過去的騎乘和過去的回顧保留當時使用的 FTP。選擇「保留」後，教練會等待 4 週才再次根據估算值提出建議；計畫中的 FTP 測試則一定會得到回應。",
+          "effectNoFtp": "選擇「使用 {{watts}} W」後，再確認一次即可寫入 intervals.icu 設定。從今天起生效：過去的騎乘和過去的回顧保留當時使用的 FTP。選擇「保留」後，教練會等待 4 週才再次根據估算值提出建議；計畫中的 FTP 測試則一定會得到回應。",
+          "effectUp": "選擇「使用 {{watts}} W」後，再確認一次即可寫入 intervals.icu 設定。所有目標（包括已有的）都會自動提高約 {{percent}}%。從今天起生效：過去的騎乘和過去的回顧保留當時使用的 FTP。選擇「保留」後，教練會等待 4 週才再次根據估算值提出建議；計畫中的 FTP 測試則一定會得到回應。",
+          "keep": "保留 {{watts}} W",
+          "keepNone": "暫不",
+          "label": "教練的 FTP 建議",
+          "planTest": "安排 20 分鐘測試",
+          "range": "{{low}} 至 {{high}} W",
+          "rangeOne": "{{watts}} W",
+          "tag": "教練建議 · {{date}}",
+          "testBestBody": "在 {{date}} 計畫的 20 分鐘測試中，你最好的 20 分鐘維持了 {{best}} W。教練建議 {{watts}} W，即其 95%。單次騎乘絕不會觸發建議；只有計畫中的 FTP 測試或 14 天的 intervals.icu 估算值才會觸發。",
+          "testBody": "根據 {{date}} 計畫的 20 分鐘測試，你的 FTP 為 {{watts}} W，即最好 20 分鐘的 95%。單次騎乘絕不會觸發建議；只有計畫中的 FTP 測試或 14 天的 intervals.icu 估算值才會觸發。",
+          "testRequest": "請在我的計畫中加入一次 20 分鐘 FTP 測試，以便檢查我的 FTP。",
+          "testTitle": "20 分鐘測試結果為 {{watts}} W",
+          "use": "從今天起使用 {{watts}} W"
+        },
+        "sourceCoach": "於 {{date}} 依教練的建議在 intervals.icu 中設定",
+        "sourceFromIntervals": "來自 intervals.icu",
+        "sourceInIntervals": "intervals.icu 中的值",
+        "sourcePlan": "於 {{date}} 核准計畫時在 intervals.icu 中設定",
+        "sourceYou": "由你於 {{date}} 在 intervals.icu 中設定",
+        "title": "FTP",
+        "unavailable": "無法讀取 FTP。請關閉後重試。"
+      }
+    }
+  },
   "common": {
     "automatic": "自動",
     "back": "返回",
@@ -8,7 +288,9 @@
   },
   "language": {
     "chooseTitle": "選擇語言",
-    "continue": "繼續"
+    "continue": "繼續",
+    "retry": "重試",
+    "saveFailed": "無法儲存語言。請重試。"
   },
   "settings": {
     "appearance": {
@@ -17,6 +299,14 @@
       "light": "淺色",
       "system": "系統",
       "title": "外觀"
+    },
+    "calendar": {
+      "approveEachWeek": "每週核准",
+      "approveEachWeekDetail": "每個新的訓練週都會等待核准，而不會提前 7 天自動傳送。未核准的週次不會傳送到自行車碼表。",
+      "startAtLogin": "登入時啟動 Enduragent",
+      "startAtLoginDetail": "後續訓練週只會在應用程式執行時傳送；關閉視窗沒有關係。",
+      "title": "行事曆",
+      "unavailable": "行事曆設定無法載入。"
     },
     "language": {
       "automaticDetail": "自動會跟隨{{operatingSystem}}的語言。教練會使用您輸入的語言回覆。",
@@ -45,7 +335,12 @@
       "downloadFailed": "下載更新失敗。請重試",
       "downloading": "正在下載更新 {{version}}",
       "downloadingAction": "正在下載…",
+      "downloadingMilestone": "正在下載更新 {{version}} — {{percent}}%",
+      "downloadingProgress": "正在下載更新 {{version}} — {{percent}}%（{{transferred}} / {{total}} MB）",
+      "downloadingProgressWithSpeed": "正在下載更新 {{version}} — {{percent}}%（{{transferred}} / {{total}} MB · {{speed}} MB/s）",
       "downloadTimedOut": "下載更新逾時。請結束並重新開啟 {{product}} 後重試。",
+      "preparing": "正在準備更新 {{version}}…",
+      "preparingAction": "正在準備…",
       "reset": "重設對話",
       "resetDetail": "清除目前顯示的對話。訓練資料與已儲存的教練記憶會保留。",
       "restart": "重新啟動以更新至 {{version}} 版",
@@ -129,12 +424,16 @@
         "claude": "{{claude}} 訂閱",
         "codex": "{{codex}} 代理程式（實驗性）"
       },
+      "retiredModel": "{{model}}（已不在清單中）",
+      "retiredNotice": "{{model}} 已不在模型清單中。切換前，教練會繼續使用該模型。",
+      "retiredNoticeNoReplacement": "{{model}} 已不在模型清單中。切換前，教練會繼續使用該模型。準備好後請選擇其他模型。",
       "retry": "重試",
       "reviewSetup": "檢查初始設定",
       "route": "教練連線",
       "save": "儲存教練連線",
       "saved": "已儲存教練設定。",
       "saving": "正在儲存教練設定…",
+      "switchModel": "切換至 {{model}}",
       "title": "教練",
       "unavailable": "目前無法使用教練設定。請重試。",
       "unsaved": "未儲存",
@@ -205,6 +504,7 @@
         "confirmAria": "確認刪除 {{provider}} 憑證",
         "credential": "刪除憑證",
         "detail": "此操作僅會從 {{computer}} 移除此憑證。若憑證已啟用，{{product}} 將停止使用。供應商帳號不會變更。",
+        "openrouterDetail": "此操作僅會從 {{computer}} 移除此憑證。若憑證已啟用，{{product}} 將停止使用。在 {{openrouter}} 上刪除此金鑰之前，它仍可繼續使用。",
         "title": "要刪除 {{provider}} 憑證嗎？"
       },
       "feedback": {
@@ -218,6 +518,7 @@
           "managed": "此憑證由「設定」之外的方式管理，無法在這裡刪除。",
           "notStored": "此憑證已不存在。請重新載入以更新清單。",
           "reconcileFailed": "無法協調已儲存與已啟用憑證的狀態。請重新連線並重新載入後再試。",
+          "reconnecting": "憑證未刪除。正在重新連線教練…",
           "refreshFailed": "已從本機刪除憑證，但無法更新目前的憑證狀態。",
           "retained": "憑證仍保留在儲存空間中，未完成刪除。請重試。",
           "setupRefreshFailed": "已從本機刪除憑證，但無法更新初始設定的就緒狀態。請重新載入憑證狀態。",
@@ -316,6 +617,14 @@
       "date": "{{month}}{{day}} 日",
       "detail": "語言模型支出與今日上限",
       "minimumAmount": "{{amount}}+",
+      "mode": {
+        "detailEnforce": "停止：在明天或提高上限之前，教練不會回覆新訊息。在此應用程式中傳送的訊息會等待，屆時再送出。",
+        "detailWarn": "提醒：教練會繼續回覆，聊天中會顯示提示。",
+        "enforce": "停止",
+        "overshoot": "上限在訊息開始時檢查，因此一則較長的回覆仍可能超出上限。",
+        "title": "達到今日上限時",
+        "warn": "提醒"
+      },
       "month": {
         "april": "4 月",
         "august": "8 月",
@@ -535,7 +844,7 @@
     "conversation": "過往對話",
     "delete": {
       "action": "刪除對話",
-      "description": "這會從此電腦永久移除此過往對話及其原始附件。「訓練」中已匯入的活動與「計畫」中的內容會保留。",
+      "description": "這會從此電腦永久移除此過往對話及其原始附件。已匯入的活動與計畫會保留。",
       "failure": "未能完成刪除。請重試以完成刪除。",
       "title": "要刪除此對話嗎？"
     },
@@ -564,7 +873,8 @@
       "advanced": "進階",
       "announcement": {
         "apiKey": "API 金鑰設定已在此列下方開啟。",
-        "chatgpt": "{{chatgpt}} 登入已在此列下方開啟。"
+        "chatgpt": "{{chatgpt}} 登入已在此列下方開啟。",
+        "openrouter": "{{openrouter}} 登入已在此列下方開啟。"
       },
       "apiKeyHint": "在供應商控制台建立，依用量計費；每次對話通常只需幾美分。",
       "cancelLabel": "取消 API 金鑰設定",
@@ -619,7 +929,8 @@
       "laneHint": {
         "apiKey": "{{providers}} 家供應商 · 依用量付費",
         "claudeCli": "選取時會檢查 {{claude}} 訂閱",
-        "openaiCodex": "使用已付費的方案"
+        "openaiCodex": "使用已付費的方案",
+        "openrouter": "登入 · 依用量付費，多種模型"
       },
       "menuLabel": "教練使用的 AI",
       "model": "模型",
@@ -643,15 +954,21 @@
         "activation": "提供教練所需的 AI · 已登入 · 需要啟用",
         "apiKey": "提供教練所需的 AI · 新增金鑰以完成設定",
         "chatgpt": "提供教練所需的 AI · 登入以完成設定",
+        "chatgptExpired": "提供教練所需的 AI · 登入已過期，請重新登入",
         "checkingClaude": "提供教練所需的 AI · 正在檢查 {{claudeCode}} 登入狀態",
-        "claude": "提供教練所需的 AI · 從終端機登入以完成設定"
+        "claude": "提供教練所需的 AI · 從終端機登入以完成設定",
+        "openrouterCredits": "已登入 · 在 {{openrouter}} 新增額度後即可收到回覆"
       },
       "provider": "供應商",
+      "retiredModel": "{{model}}（已不在清單中）",
+      "retiredNotice": "{{model}} 已不在模型清單中。切換前，教練會繼續使用該模型。",
+      "retiredNoticeNoReplacement": "{{model}} 已不在模型清單中。切換前，教練會繼續使用該模型。準備好後請選擇其他模型。",
       "saveLabel": "儲存 API 金鑰",
       "subtitle": "必填 — {{product}} 未內含 AI",
+      "switchModel": "切換至 {{model}}",
       "title": "教練使用的 AI",
       "tooltip": {
-        "body": "可使用 {{chatgpt}} 訂閱、{{claudeCode}} 登入，或自行提供的 API 金鑰。無論選擇哪一種，登入資料或金鑰都會保留在 {{computer}}。",
+        "body": "可使用 {{chatgpt}} 訂閱、{{claudeCode}} 登入、{{openrouter}} 登入，或自行提供的 API 金鑰。無論選擇哪一種，登入資料或金鑰都會保留在 {{computer}}。",
         "label": "關於教練使用的 AI",
         "lead": "{{product}} 本身不含 AI"
       },
@@ -670,6 +987,7 @@
         "completingSignIn": "正在完成登入…",
         "ready": "已就緒",
         "signedIn": "已登入",
+        "signInExpired": "{{chatgpt}} 登入已過期。請重新登入以繼續使用教練。",
         "waitingForBrowser": "正在等待瀏覽器…"
       },
       "refusal": {
@@ -698,11 +1016,9 @@
       "credentialSaveFailed": "無法儲存此金鑰。請嘗試重新輸入。",
       "credentialStatusUnavailable": "已儲存此金鑰，但無法更新其狀態。請再次檢查初始設定區。",
       "endpointInvalid": "請輸入有效的 HTTPS 端點，或本機回環 HTTP 端點。",
-      "intakeIncomplete": "請回答必填的安全問題以繼續。",
-      "intakeSaveFailed": "無法儲存回答。請重試。",
       "intervalsOwnerUnavailable": "{{product}} 無法確認此 {{intervals}} 帳號是否與 {{computer}} 上的訓練資料相符。請待訓練資料可用時再試。",
       "intervalsRuntimeUnavailable": "無法啟用 {{intervals}} 登入。請重新登入。",
-      "intervalsRuntimeUncertain": "{{product}} 無法確認登入是否有效。請重新載入憑證狀態後再試。",
+      "intervalsSavedNotActive": "{{intervals}} 登入已儲存，但教練無法開始使用。請選擇「重試已儲存的金鑰」再試一次。",
       "intervalsSignInDenied": "未在 {{intervals}} 上允許存取。準備好後請重新登入。",
       "intervalsSignInFailed": "使用 {{intervals}} 登入未完成。請重新登入。",
       "intervalsSignInRejected": "{{intervals}} 未接受此次登入。請重新登入。",
@@ -731,14 +1047,40 @@
       "unavailable": "本機資料庫匯入：已匯入 {{imported}} 個，已隔離 {{quarantined}} 個。教練暫時無法存取活動與資料串流；請重試匯入。",
       "unconfirmed": "本機資料庫匯入失敗。無法確認結果；請先檢查資料庫再重試。"
     },
-    "intake": {
-      "managing": "目前有傷",
-      "none": "目前無傷",
-      "retrySave": "重試儲存回答",
-      "returning": "傷後恢復訓練",
-      "select": "選擇…",
-      "subtitle": "記錄目前傷勢或傷後恢復訓練的情況。",
-      "title": "目前傷勢狀態"
+    "openrouter": {
+      "code": {
+        "expired": "此授權碼已過期或已使用過。請選擇「取得新授權碼」，然後複製新的授權碼。",
+        "heading": "使用授權碼登入",
+        "hint": "當瀏覽器無法將登入結果交回 {{product}} 時，請使用此方式。",
+        "newCode": "取得新授權碼",
+        "noCode": "剪貼簿中沒有 {{openrouter}} 授權碼。請從瀏覽器複製授權碼，然後再次選擇「使用已複製的授權碼」。此登入流程會保持開啟。",
+        "open": "開啟登入頁面",
+        "status": "授權碼只能使用一次，10 分鐘後失效。",
+        "step1": "選擇「開啟登入頁面」，然後在瀏覽器中授權。",
+        "step2": "複製 {{openrouter}} 顯示的授權碼。",
+        "step3": "選擇「使用已複製的授權碼」。{{product}} 會讀取授權碼，然後清除剪貼簿。",
+        "use": "使用已複製的授權碼"
+      },
+      "completingHint": "已授權。正在將金鑰儲存至 {{computer}}…",
+      "enterCode": "改為輸入授權碼",
+      "failed": {
+        "notFinished": "未在瀏覽器中完成登入。準備好後請重試。",
+        "notSaved": "{{openrouter}} 已建立金鑰，但 {{computer}} 無法儲存。請重試。在 {{openrouter}} 上刪除之前，未使用的金鑰會一直保留在那裡。",
+        "openKeys": "在 {{openrouter}} 上開啟我的金鑰",
+        "savedHint": "金鑰已儲存在 {{computer}}。",
+        "savedNotActive": "已登入，但無法啟動教練。請重試，不必再次登入。",
+        "unreachable": "{{openrouter}} 沒有回應，因此未儲存任何內容。請一分鐘後重試。"
+      },
+      "hint": "在瀏覽器中開啟 {{openrouter}}。在該頁授權後，產生的金鑰會保留在 {{computer}}。授權頁面會將此應用程式顯示為 localhost。",
+      "noCredits": {
+        "addCredits": "新增額度",
+        "hint": "此 {{openrouter}} 帳號從未購買過額度。教練需要額度才能回覆，每次對話通常只需幾美分。",
+        "status": "回到此視窗時，{{product}} 會再次檢查。"
+      },
+      "pasteInstead": "改為貼上金鑰",
+      "signIn": "使用 {{openrouter}} 登入",
+      "signInAgainHint": "重新登入會取代 {{computer}} 上的金鑰。在 {{openrouter}} 上刪除舊金鑰之前，它仍可繼續使用。",
+      "tryAgain": "重試"
     },
     "requiredReady": "{{total}} 個必要項目中，{{ready}} 個已就緒",
     "retrySavedKeys": "重試已儲存的金鑰",
@@ -786,7 +1128,9 @@
         "connected": "已連結 · 騎乘資料來源",
         "connectedAs": "已以 {{name}} 身分連結 · 騎乘資料來源",
         "missing": "連結服務或匯入騎乘檔案。",
-        "rejected": "{{intervals}} 已不再接受此登入。請重新登入以繼續同步。"
+        "notWorking": "已登入，但尚未生效",
+        "rejected": "{{intervals}} 已不再接受此登入。請重新登入以繼續同步。",
+        "savedRides": "騎乘已儲存在 {{computer}} · 連結後可同步新的騎乘"
       },
       "tooltip": {
         "body": "這是已儲存騎乘資料的免費訓練網站。{{product}} 會從這裡讀取資料，而非直接連接手錶或自行車碼表供應商。需要一個已連結手錶或自行車碼表的免費帳號，再於此處登入。",
@@ -803,7 +1147,9 @@
   "shell": {
     "checkingSetup": "正在檢查初始設定…",
     "loading": {
+      "activityReview": "正在載入活動回顧…",
       "archive": "正在載入過往聊天…",
+      "calendar": "正在載入行事曆…",
       "chat": "正在載入聊天…",
       "plan": "正在載入計畫…",
       "settings": "正在載入設定…",
@@ -845,7 +1191,7 @@
       },
       "message": {
         "external": "{{message}}",
-        "indeterminate": "連線已中斷。同步可能仍在完成中。{{product}} 不會自動重試。",
+        "indeterminate": "連線已中斷。重新連線後，{{product}} 會再次檢查同步。",
         "noChange": "本機訓練資料處理完成。",
         "noChangeRestricted_other": "本機訓練資料處理已完成。{{source}} 不允許第三方 AI 工具使用其 API 資料，因此 {{formattedCount}} 筆活動未納入。",
         "operationFailure": "無法完成訓練資料檢查。既有資料仍可使用。",
@@ -854,7 +1200,8 @@
         "published": "訓練資料檢查完成。",
         "publishedRestricted_other": "訓練資料檢查完成。{{source}} 不允許第三方 AI 工具使用其 API 資料，因此 {{formattedCount}} 筆活動未納入。",
         "queued": "同步已排入佇列。",
-        "running": "正在同步訓練資料…"
+        "running": "正在同步訓練資料…",
+        "signInNotInUse": "{{intervals}} 目前未連線，因此沒有同步任何內容。網路恢復後，{{product}} 會再次嘗試。"
       },
       "restriction": {
         "fixAction": "· 解決方式",
@@ -875,7 +1222,9 @@
       "restartingVersion": "正在重新啟動以安裝 {{version}} 版更新"
     },
     "views": {
+      "activityReview": "活動回顧",
       "archive": "過往聊天",
+      "calendar": "行事曆",
       "chat": "聊天",
       "plan": "計畫",
       "settings": "設定",
@@ -904,7 +1253,7 @@
       "imageDetail": "目前設定的模型可檢視此圖片（{{width}} × {{height}}）。",
       "imageTitle": "可使用圖片輸入",
       "importDetail": "傳送即確認匯入，計畫與行事曆維持不變。",
-      "importTitle": "傳送後將新增至訓練",
+      "importTitle": "傳送後將匯入",
       "incompatibleDetail": "請移除此檔案，或在設定中選擇相容的模型。",
       "incompatibleTitle": "此模型無法檢視此檔案",
       "kilobytes": "{{number}} KB",
@@ -912,13 +1261,11 @@
       "label": "附件 {{name}}",
       "megabytes": "{{number}} MB",
       "minutes": "{{number}} 分鐘",
-      "opening": "正在開啟計畫…",
       "processingDetail": "正在檢查並準備檔案，不會將原始內容傳送給供應商。",
       "processingSuffix": " · 正在本機處理",
       "processingTitle": "正在本機處理",
       "remove": "移除",
       "retry": "重試",
-      "review": "在計畫中檢視",
       "safeDraft": "草稿已保留",
       "scannedDetail": "支援圖片輸入時，教練可檢視 PDF 頁面影像，不使用 OCR。",
       "selected": "已選擇 {{title}}",
@@ -928,7 +1275,7 @@
       "storedScanned": "已儲存在本機，未找到文字",
       "unknownFormat": "未知格式",
       "unsupportedTitle": "不支援此檔案類型",
-      "workoutDetail": "傳送後可請教練分析，也可立即在計畫中檢視。"
+      "workoutDetail": "傳送後將請教練分析。"
     },
     "coachDecision": {
       "answer": "您的回答",
@@ -960,6 +1307,7 @@
     },
     "composer": {
       "attach": "新增附件",
+      "finishAnswer": "請先完成上方的回答",
       "finishPlanQuestion": "請先回答上方的計畫問題",
       "label": "傳送訊息給教練",
       "messagePlaceholder": "傳送訊息給教練",
@@ -1018,7 +1366,7 @@
       "creationDiscardConflict": "未能捨棄此次計畫建立。請重試。",
       "creationDiscardMissing": "沒有尚未完成、可供捨棄的計畫建立。",
       "creationDiscardStale": "捨棄前，計畫建立已發生變更。現已顯示最新版本。",
-      "creationFinished": "此次計畫建立已結束。請開啟計畫庫查看目前結果。",
+      "creationFinished": "此次計畫建立已結束。行事曆會顯示其目前結果。",
       "creationSaveFailure": "無法儲存此次計畫建立內容。請重試。",
       "decisionFailure": "無法依所選答案繼續。請重試。",
       "decisionLoadFailure": "無法檢查已儲存的教練問題。請重新連線後重試。",
@@ -1028,8 +1376,9 @@
       "newConversationMemoryWarning": "已開始新對話。部分近期細節可能未儲存至教練記憶。",
       "newConversationSuccess": "已開始新對話。",
       "newConversationUncertain": "無法確認是否已開始新對話。目前顯示的對話已保留。",
-      "planningRequestFailure": "計畫無法接收此請求。請求已保留，計畫未發生變更。",
-      "planningRequestLoadFailure": "無法檢查已儲存的計畫請求。請重新連線後重試。",
+      "newConversationNotStarted": "新對話未開始。你的對話沒有變更。",
+      "checkNewConversation": "再次檢查",
+      "planCreationLoadFailure": "無法檢查尚未完成的計畫建立。請重新連線後重試。",
       "protocolFailure": "無法驗證教練回覆。請重試。",
       "savedUnverified": "我已儲存你的資訊，但無法驗證我的回覆。請重試。",
       "questionSkipped": "已略過問題",
@@ -1043,7 +1392,10 @@
       "feedbackFailed": "未能傳送該備註。內容仍在輸入框中，請再試一次。",
       "feedbackSent": "謝謝，我們已收到你的備註。",
       "feedbackTooLong": "請將備註控制在 4000 個字元以內。未傳送任何內容。",
-      "feedbackUsage": "傳送 /feedback，後接你的備註。"
+      "feedbackUsage": "傳送 /feedback，後接你的備註。",
+      "addCredits": "新增額度",
+      "discardMessage": "捨棄",
+      "discardMessageLabel": "捨棄訊息"
     },
     "planChange": {
       "activePlan": "目前啟用的計畫",
@@ -1072,6 +1424,7 @@
         "wed": "週三"
       },
       "difference": "{{before}} → {{after}}",
+      "draftSetAside": "此變更完成後，你先前的草稿會恢復。",
       "durationLimit": "時間上限（分鐘）",
       "editorTitle": "需要變更什麼？",
       "events": "輔助賽事",
@@ -1083,7 +1436,7 @@
       "feedback": {
         "applied": "變更已在本機套用。訓練現已與確認的預覽一致。",
         "applyFailed": "無法套用此變更。訓練與待確認的預覽均未變更。",
-        "applyUncertain": "無法確認變更結果。重新整理後，計畫庫將顯示目前狀態。",
+        "applyUncertain": "無法確認變更結果。重新整理後，行事曆將顯示目前狀態。",
         "cancelled": "變更已取消。訓練未變更，預覽保留在歷史記錄中。",
         "confirmReview": "請在確認前檢視具體變更。",
         "dayChanged": "此選項開啟期間已跨日。請重新請求今天的選項，尚未指定日期。",
@@ -1095,7 +1448,7 @@
         "previewExpired": "此預覽已不再待確認。訓練未變更。",
         "previewFailed": "無法預覽此變更。訓練未變更。",
         "previewStale": "計畫或其來源已發生變更，此預覽已過期。請重新請求預覽，訓練未變更。",
-        "previewUncertain": "無法確認預覽結果。重新整理後，計畫庫將顯示目前狀態。",
+        "previewUncertain": "無法確認預覽結果。重新整理後，行事曆將顯示目前狀態。",
         "raceWindowNotApplied": "目前比賽期間內只允許減少訓練。未套用此變更。",
         "raceWindowReduction": "此比賽期間內只允許減少訓練。訓練未變更。",
         "requestTooLong": "變更請求請勿超過 500 個字元。",
@@ -1118,6 +1471,11 @@
         "intervalsFtp": "{{provider}} FTP",
         "manual": "已儲存的運動員 FTP"
       },
+      "ftpTestMoved": "已移至 {{date}}：原定日期已無法安排 60 分鐘高強度訓練。",
+      "ftpTestRemoved": "已移除：計畫中剩餘的每一天都無法安排 60 分鐘高強度訓練。",
+      "ftpTestRemovedHardWeekDone": "已移除：剩餘的日子都在已經進行過高強度訓練的週內。",
+      "ftpTestRemovedRaceWindow": "已移除：剩餘可安排的日子都在賽事前的最後 7 天內。",
+      "ftpTestRemovedWeeklyHours": "已移除：計畫中剩餘的每一週在每週訓練小時數內都沒有空間安排。",
       "ftpWatts": "FTP（瓦）",
       "futureChanges": "變更會影響未來尚未完成的訓練。",
       "historicalEvidence": "檢視歷史依據",
@@ -1129,7 +1487,7 @@
       "noChanges": "訓練課表未變更。",
       "none": "無",
       "notInPlan": "不在計畫中",
-      "openPlan": "開啟目前計畫",
+      "openPlan": "開啟行事曆",
       "option": {
         "ftp": "修正 FTP",
         "hardWeekday": "每週某天不安排高強度訓練",
@@ -1176,7 +1534,8 @@
       "workout": "訓練課表",
       "workoutOption": "{{name}} · {{minutes}} 分鐘",
       "workoutPower": "{{date}} · {{minutes}} 分鐘 · {{watts}} W",
-      "workoutValue": "{{date}} · {{minutes}} 分鐘"
+      "workoutValue": "{{date}} · {{minutes}} 分鐘",
+      "ftpElsewhere": "若要變更 FTP，請在 intervals.icu 中設定，或使用「活動回顧」中的 FTP 歷史紀錄。"
     },
     "planCreation": {
       "activate": "啟用計畫",
@@ -1237,17 +1596,28 @@
       "feedback": {
         "activated": "計畫已在本機啟用。",
         "activationFailed": "無法在本機儲存啟用結果。原計畫未變更。",
-        "activationUncertain": "無法確認啟用結果。重新整理後，計畫庫將顯示目前狀態。",
+        "activationUncertain": "無法確認啟用結果。重新整理後，行事曆將顯示目前狀態。",
         "answerRequired": "請先回答剩餘問題，再產生草稿。",
         "answersChanged": "回答已變更。請重新產生草稿。",
         "buildFailed": "草稿產生失敗。回答與上次完整的草稿已保留。",
-        "planChanged": "計畫已變更。請檢視計畫庫後再次確認。",
-        "planReadFailed": "無法讀取目前計畫。啟用前請重新整理計畫庫。",
-        "readLibrary": "請檢視計畫庫後再次確認。",
+        "planChanged": "計畫已變更。請在行事曆中檢視後再次確認。",
+        "planReadFailed": "無法讀取目前計畫。啟用前請開啟行事曆重新整理。",
+        "readLibrary": "請在行事曆中檢視計畫後再次確認。",
         "workoutsUnavailable": "依已確認的限制，此計畫無法安排任何訓練課表。請編輯限制以繼續。"
       },
+      "ftpAboveEstimate": "{{watts}} W 比 eFTP（{{estimate}} W）高出 {{percent}}%。請檢查：所有目標都按這個數值的百分比計算。",
+      "ftpBelowEstimate": "{{watts}} W 比 eFTP（{{estimate}} W）低 {{percent}}%。請檢查：所有目標都按這個數值的百分比計算。",
+      "ftpField": "你的 FTP",
+      "ftpHelp": "{{min}} 至 {{max}} 的整數瓦數。",
+      "ftpInvalid": "請輸入 {{min}} 至 {{max}} 的整數瓦數。",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "主要目標",
       "guidance": "依心率或自覺強度訓練，無需 FTP 測試。",
+      "guidanceByFeel": "設定 FTP 之前依體感設定目標。",
+      "guidanceChosenFtp": "目標以 FTP {{watts}} W 的 % 表示。",
+      "guidanceFtp": "目標以 intervals.icu 中 FTP 的 % 表示。",
+      "guidanceFtpTest": "透過 FTP 測試得出 FTP 之前，依體感設定目標。",
       "guidanceLabel": "訓練指引",
       "improveFitness": "提升體能",
       "inProgress": "進行中",
@@ -1295,15 +1665,16 @@
       "spanLabel": "計畫起訖時間",
       "stale": "已過期",
       "staleDetail": "此草稿保留了先前的回答與訓練課表。啟用前請重新產生。",
+      "startBeforeEvent": "今天，在賽事之前",
+      "startDateMaximum": "請選擇 {{date}} 當天或之前的日期。",
       "startDateMinimum": "請選擇 {{date}} 當天或之後的日期。",
       "startLabel": "開始時間",
-      "startTimingRequired": "請選擇此計畫何時可以開始。",
       "submittedLabel": "已提交",
       "successLabel": "成功的標準",
       "successLabelShort": "成功",
       "successRequired": "請描述怎樣算成功。",
-      "syncToday": "有日期的訓練課表將從今天同步至 {{date}}。",
-      "syncTomorrow": "有日期的訓練課表將從明天同步至 {{date}}。",
+      "syncToday": "核准前，不會傳送任何內容到 intervals.icu。接下來會開啟行事曆，顯示前兩個訓練週。",
+      "syncTomorrow": "核准前，intervals.icu 上不會有任何變化。接下來會開啟行事曆，顯示一個變更集：先移除舊計畫從明天起的訓練課表，再新增新計畫的前兩個訓練週。",
       "syncWait": "連結 {{service}} 後才會更新行事曆。",
       "timeOff": "{{start}} 至 {{end}} 休假",
       "title": "建立計畫",
@@ -1327,7 +1698,8 @@
       "didIReadThis": "我理解得對嗎？",
       "iUnderstood": "我的理解",
       "skipForNow": "暫時略過",
-      "youWrote": "你寫的是"
+      "youWrote": "你寫的是",
+      "workoutSummaryNoGuidance": "{{name}} · {{minutes}} 分鐘"
     },
     "planReference": {
       "active": "已啟用",
@@ -1340,12 +1712,13 @@
       "emptyWeek": "本週沒有訓練課表。",
       "minutes": "{{minutes}} 分鐘",
       "noGoal": "尚未記錄目標",
-      "openPlan": "開啟計畫",
+      "openCalendar": "開啟行事曆",
+      "openDetails": "開啟計畫詳情",
+      "openWorkout": "開啟訓練課表",
       "phase": "階段",
       "purpose": "目的",
       "safetyGuardrail": "安全限制",
       "status": "狀態",
-      "targets": "目標",
       "unavailable": "無法使用",
       "weekProgress": "第 {{week}} 週，共 {{total}} 週",
       "weekTitle": "第 {{week}} 週，共 {{total}} 週",
@@ -1358,7 +1731,8 @@
       "removeLabel": "移除第 {{number}} 則佇列訊息",
       "retry": "重試中斷的訊息",
       "run": "執行指令",
-      "title": "佇列訊息"
+      "title": "佇列訊息",
+      "waitingForRetry": "重試或捨棄先前的訊息後傳送。"
     },
     "slashPopup": {
       "choose": "選擇",
@@ -1368,7 +1742,8 @@
     },
     "spend": {
       "belowAmount": "<{{amount}}",
-      "capReached": "今日花費已達到 {{amount}} 的上限。仍可繼續聊天，此提示不會阻止使用。"
+      "capReached": "今日花費已達到 {{amount}} 的上限。仍可繼續聊天，此提示不會阻止使用。",
+      "capReachedStop": "今日花費已達到 {{amount}} 的上限。新訊息會等到明天，或者提高上限，或在設定 › 支出中切換為「提醒」。"
     },
     "supportingEvent": {
       "accepted": "已接受的輔助賽事",
@@ -1410,7 +1785,7 @@
       "noPlan": "目前沒有計畫",
       "notAvailable": "尚無法使用",
       "noWorkout": "今天沒有訓練課表",
-      "openPlan": "開啟計畫",
+      "openPlan": "開啟行事曆",
       "power": "{{watts}} W",
       "recentLoad": "近期訓練負荷",
       "refreshUnavailable": "正在顯示已儲存的背景資訊，暫時無法重新整理。",
@@ -1426,38 +1801,11 @@
       "athleteLabel": "您的訊息",
       "choice": "選擇結果",
       "coachLabel": "教練回覆",
-      "continue": "在計畫中繼續",
       "handoff": {
-        "change": "請在計畫中檢視結構化方案。核准前，不會發生任何變更。",
-        "creation": "請在計畫中補充剩餘資訊，然後在套用前檢視草稿。",
-        "question": "開啟計畫，並附上此問題與相關聊天背景。"
+        "ended": "此請求已傳送到舊的「計畫」頁面。如需繼續，請在此聊天中提問。"
       },
       "label": "與教練的對話",
-      "openPlan": "開啟計畫",
-      "request": "計畫請求",
-      "result": "計畫結果",
-      "retry": "重試",
-      "reviewPlan": "在計畫中檢視",
-      "status": {
-        "applied": "已新增至計畫",
-        "checking": "正在檢查",
-        "dateConflict": "日期衝突",
-        "failed": "無法開啟",
-        "notAdded": "未新增",
-        "opening": "正在開啟",
-        "review": "需要檢視",
-        "saveFailed": "儲存失敗",
-        "updated": "檢視內容已更新"
-      },
-      "summary": {
-        "applyFailed": "方案已保留，目前啟用的計畫未變更。",
-        "creation": "計畫正在等待產生草稿所需的詳細資訊。",
-        "draft": "尚未套用的草稿可使用此訓練課表。",
-        "failed": "無法安全地傳遞請求。",
-        "opening": "訓練課表與聊天背景將一同保留。",
-        "retry": "請求已儲存。重試不會建立重複項目。",
-        "review": "請在計畫中檢視結構化方案，目前啟用的計畫未變更。"
-      }
+      "request": "計畫請求"
     },
     "view": {
       "closeContext": "關閉",
@@ -1476,6 +1824,334 @@
     }
   },
   "plan": {
+    "calendar": {
+      "activity": {
+        "extra": "額外",
+        "untitled": "騎乘"
+      },
+      "approve": {
+        "approve": "核准",
+        "approveCount_other": "核准 {{count}} 次訓練課表",
+        "body_other": "將有 {{count}} 次訓練課表加入 intervals.icu 行事曆。現有內容不會被變更或刪除。自行車碼表會從 intervals.icu 下載每次訓練課表。",
+        "captionFirst": "訓練課表變更集 · 來自新計畫",
+        "captionWeek": "訓練課表變更集 · 下一個訓練週",
+        "connect": "連結 intervals.icu",
+        "dayRange": "{{first}}–{{last}}",
+        "failed": "已傳送 {{sent}}/{{total}}。傳送失敗：{{days}}，intervals.icu 沒有回應。",
+        "ftp": {
+          "byFeel": "依體感目標傳送",
+          "failed": "未能設定 FTP：intervals.icu 沒有回應。尚未傳送任何內容。",
+          "fromToday": "從今天起生效。過去的騎乘保留當時使用的 FTP。",
+          "header": "你的 FTP",
+          "icuHas": "intervals.icu 現已有 FTP：{{watts}} W。訓練課表會使用此值，因此應用程式不會設定 {{chosen}} W。",
+          "icuHasSame": "intervals.icu 已有你的 FTP：{{watts}} W，因此應用程式無需設定。",
+          "noRide": "intervals.icu 中已沒有騎乘設定。請在運動設定中新增「Ride」，然後重試。",
+          "sets": "將 intervals.icu 中的 FTP 設定為 {{watts}} W"
+        },
+        "loginBody": "後續訓練週只會在應用程式執行時傳送；關閉視窗沒有關係。開啟此選項，確保準時傳送。這與設定中的開關相同。",
+        "loginTitle": "登入時啟動 Enduragent",
+        "notConnected": "intervals.icu 未連線。計畫已儲存，這些訓練課表會標示為「僅在計畫中」並在此等待。",
+        "notNow": "暫不",
+        "refused": "此變更集已過時。行事曆現在顯示最新計畫。",
+        "replace": {
+          "approve": "核准（移除 {{off}} 次，新增 {{on}} 次）",
+          "bannerDetail_other": "{{old}} 中仍有 {{count}} 次訓練課表，因此自行車碼表顯示的是舊計畫。",
+          "bannerLead": "新計畫尚未在 intervals.icu 上。",
+          "bodyOff_other": "從明天起，{{old}} 中的 {{count}} 次訓練課表會被移除。",
+          "bodyOn_other": "移除完成後，會新增新計畫中的 {{count}} 次訓練課表。自行車碼表會從 intervals.icu 下載每次新的訓練課表。",
+          "bodyOnAfterOne_other": "移除完成後，會新增新計畫中的 {{count}} 次訓練課表。自行車碼表會從 intervals.icu 下載每次新的訓練課表。",
+          "caption": "訓練課表變更集 · 新計畫將取代 {{old}}",
+          "checking_other": "正在確認是否已移除…",
+          "offHeader_other": "移除 · {{old}} · {{count}} 次訓練課表",
+          "onHeader": "新增 · 新計畫",
+          "removeChanges_other": "也移除你變更過的這 {{count}} 次",
+          "removeFailed": "已移除 {{done}}/{{total}}。移除失敗：{{days}}，intervals.icu 沒有回應。新計畫尚未傳送任何內容。",
+          "removing_other": "正在從 intervals.icu 移除 {{count}} 次訓練課表…",
+          "staysChanged": "{{name}} · 你在 intervals.icu 中變更過",
+          "staysHeader": "保留在 intervals.icu 上",
+          "staysToday": "{{name}} · 今天",
+          "title": "要將 intervals.icu 切換到新計畫嗎？"
+        },
+        "retry": "重試",
+        "sending_other": "正在將 {{count}} 次訓練課表傳送到 intervals.icu…",
+        "titleFirstOne": "要將這個訓練週傳送到 intervals.icu 嗎？",
+        "titleFirstTwo": "要將前兩個訓練週傳送到 intervals.icu 嗎？",
+        "titleWeek": "要將第 {{week}} 週傳送到 intervals.icu 嗎？",
+        "weekHeader": "第 {{week}} 週 · {{range}}",
+        "weekHeaderCount_other": "第 {{week}} 週 · {{range}} · {{count}} 次訓練課表"
+      },
+      "banner": {
+        "detail_other": "{{count}} 次訓練課表，{{duration}}，{{date}} 起。核准後傳送。",
+        "firstLead": "計畫尚未在 intervals.icu 上。",
+        "firstOne_other": "第一個訓練週（共 {{count}} 次訓練課表）正在等待核准。",
+        "firstOneFtp_other": "第一個訓練週（共 {{count}} 次訓練課表）和 {{watts}} W 的 FTP 正在等待核准。",
+        "firstTwo_other": "前兩個訓練週（共 {{count}} 次訓練課表）正在等待核准。",
+        "firstTwoFtp_other": "前兩個訓練週（共 {{count}} 次訓練課表）和 {{watts}} W 的 FTP 正在等待核准。",
+        "lead": "第 {{week}} 週已準備就緒：",
+        "review": "檢視並核准"
+      },
+      "column": {
+        "trainingWeek": "訓練週",
+        "week": "週"
+      },
+      "copy": {
+        "changed": "已在 intervals.icu 中變更",
+        "deleted": "已在 intervals.icu 中刪除",
+        "moved": "已在 intervals.icu 中移至 {{date}}",
+        "movedByYou": "已由你從{{weekday}}移來",
+        "notSent": "未傳送：intervals.icu 沒有回應",
+        "editedLength": "此處 {{intervals}}，計畫中 {{plan}}",
+        "movedFrom": "原為 {{date}}",
+        "movedIn": "已在 intervals.icu 中移動"
+      },
+      "day": {
+        "beforePlan": "計畫開始前",
+        "rest": "休息日",
+        "today": "{{day}} · 今天",
+        "weekStarts": "{{day}} · 第 {{week}} 週"
+      },
+      "details": {
+        "aWorkout": "一次訓練課表",
+        "cancel": "取消",
+        "close": "關閉",
+        "datesLabel": "日期",
+        "datesValue": "{{start}} 至 {{end}}",
+        "endAction": "結束計畫",
+        "endChanged": "計畫在此期間已變更，因此未結束。請重新開啟計畫詳情。",
+        "endChanges_other": "你在 intervals.icu 中變更的 {{count}} 次訓練課表會保留，歸你所有：",
+        "endFailed": "應用程式沒有回應，因此無法確認計畫是否已結束。請重試。",
+        "endRemoveChanges_other": "也刪除這 {{count}} 次",
+        "endRemoves_other": "從明天起刪除 {{count}} 次訓練課表。",
+        "endRemovesNone": "不會從 intervals.icu 中刪除任何內容。",
+        "endSectionBody": "今天停止計畫。下一步會列出從明天起刪除的訓練課表；今天和過去的訓練課表會保留。你在 intervals.icu 中變更的訓練課表會保留為你自己的，除非你選擇刪除。",
+        "endSectionTitle": "結束計畫",
+        "endTitle": "要結束計畫嗎？",
+        "endToday": "今天的 {{name}} 會保留在 intervals.icu 中。",
+        "historyChange": "計畫變更：{{title}}",
+        "historyKept": "{{day}} 在 intervals.icu 中被變更；你保留了 {{length}}",
+        "historyKeptVersion": "{{day}} 在 intervals.icu 中被變更；你保留了自己的版本",
+        "historyMoved": "你將 {{name}} 從 {{from}} 移到 {{to}}",
+        "historySaved": "計畫已儲存",
+        "historyTitle": "計畫記錄",
+        "loading": "正在讀取計畫…",
+        "open": "計畫詳情",
+        "phasesLabel": "階段",
+        "planLabel": "計畫",
+        "planValue_other": "{{name}} · {{count}} 個訓練週",
+        "progressTitle": "進度",
+        "raceLabel": "比賽",
+        "replaceAction": "替換計畫",
+        "replaceBody": "與教練一起制定新計畫。intervals.icu 中的變更會在寫入前以一個變更集交給你確認。核准後，會先移除並確認舊計畫從明天起的訓練課表，再傳送新計畫的前兩週。",
+        "replaceTitle": "替換計畫",
+        "title": "計畫詳情",
+        "unavailable": "無法讀取計畫詳情。請重試。",
+        "weeksDone_other": "已完成 {{done}}/{{count}} 個訓練週。",
+        "workoutsDone_other": "已完成 {{done}}/{{count}} 次訓練課表（依計畫或有所不同），未完成 {{missed}} 次，待確認 {{toConfirm}} 次。"
+      },
+      "distance": {
+        "kilometres": "{{kilometres}} 公里"
+      },
+      "doneOf": "{{done}} / {{planned}}",
+      "duration": {
+        "hoursMinutes": "{{hours}} 小時 {{minutes}} 分鐘",
+        "minutes": "{{minutes}} 分鐘"
+      },
+      "move": {
+        "beingMoved": "{{name}}，正在移動",
+        "cancel": "取消",
+        "cardOpen": "{{day}} 的訓練課表已在 intervals.icu 中變更。請先選擇「保留」或「還原」，然後再移動。",
+        "clash": "{{weekday}}已有 {{workouts}}",
+        "confirm": "移動",
+        "earlier": "前一天",
+        "failed": "應用程式沒有回應，因此未移動任何內容。請重試。",
+        "keepBoth": "兩個都保留在{{weekday}}",
+        "later": "後一天",
+        "leaves": "在第 {{week}} 週傳送之前，它會從 intervals.icu 中移除。",
+        "movedOff": "在第 {{week}} 週傳送之前，{{name}} 會從 intervals.icu 中移除。",
+        "movedOn": "{{name}} 會作為 {{date}} 的訓練加到 intervals.icu。",
+        "notMovable": "此訓練課表無法移到那一天，因此未移動任何內容。",
+        "onIntervals": "它在 intervals.icu 中也會移動，自行車碼表會依{{weekday}}收到。",
+        "planOnly": "它會在計畫中移動。intervals.icu 會在該週傳送時收到。",
+        "refused": "計畫無法接受此次移動，因此未移動任何內容。",
+        "swap_other": "互換：{{names}} 移到{{date}}",
+        "swappedOff_other": "在第 {{week}} 週傳送之前，{{names}} 會從 intervals.icu 中移除。",
+        "swappedOn_other": "{{names}} 會作為 {{date}} 的訓練加到 intervals.icu。",
+        "title": "要將 {{name}} 移到 {{day}} 嗎？",
+        "weeksChange": "第 {{from}} 週變為 {{fromTotal}}，第 {{to}} 週變為 {{toTotal}}。",
+        "weekStays": "本週總時長仍為 {{total}}。"
+      },
+      "next": "下週",
+      "noPlan": {
+        "body": "計畫會將訓練課表排入這些日期與 intervals.icu 行事曆，自行車碼表會從那裡取得課表。教練會在聊天中與你一起制定計畫，核准前不會傳送任何內容。",
+        "start": "在聊天中開始制定計畫",
+        "title": "尚無計畫"
+      },
+      "outcome": {
+        "doneAsPlanned": "依計畫完成",
+        "doneDifferently": "完成內容與計畫不同",
+        "isThisIt": "是這次嗎？",
+        "missed": "未完成",
+        "missedDetail": "{{planned}} · 無活動",
+        "moved": "已移至 {{date}}",
+        "notSyncedYet": "尚未同步",
+        "removedByYou": "已由你移除",
+        "rideSynced": "已同步一次騎乘",
+        "rideSyncedLength": "已同步一次 {{duration}} 的騎乘",
+        "noActivity": "無活動"
+      },
+      "previous": "上週",
+      "range": {
+        "crossMonth": "{{start}}–{{end}}",
+        "sameMonth": "{{startDay}}日–{{end}}"
+      },
+      "refreshFailed": "行事曆無法重新整理。",
+      "retry": "重試",
+      "season": {
+        "race": "比賽 {{date}}",
+        "week": "第 {{week}} 週，{{range}}"
+      },
+      "separator": " · ",
+      "status": {
+        "approveFrom": "{{date}} 起可核准",
+        "goesOut": "{{date}} 傳送",
+        "notSentYet": "尚未傳送到 intervals.icu",
+        "onIntervals": "已在 intervals.icu 上",
+        "waitingForApprove": "等待核准",
+        "notConnected": "intervals.icu 未連線"
+      },
+      "subtitle": {
+        "ended": "{{name}} · 已結束",
+        "noPlan": "無計畫 · 來自 intervals.icu 的活動",
+        "starts": "{{name}} · {{date}} 開始",
+        "week": "{{name}} · 第 {{week}} 訓練週，共 {{total}} 週",
+        "weekPhase": "{{name}} · 第 {{week}} 訓練週，共 {{total}} 週 · {{phase}}"
+      },
+      "today": "今天",
+      "unavailable": "行事曆無法載入。",
+      "week": {
+        "activities_other": "{{duration}} · {{count}} 次活動",
+        "crossing": "第 {{from}} 週 → 第 {{to}} 週",
+        "endsOn": "至 {{date}}",
+        "label": "第 {{week}} 週",
+        "load": "負荷 {{load}}",
+        "nextStarts": "第 {{week}} 週於 {{date}} 開始",
+        "nothingPlanned": "無安排",
+        "planned": "已規劃 {{planned}}",
+        "planOnly": "{{planned}} · 僅在計畫中",
+        "soFar": "目前 {{duration}}",
+        "startsOn": "{{date}} 開始",
+        "toConfirm_other": "{{count}} 次騎乘待確認"
+      },
+      "changes": {
+        "body": "做出選擇之前，計畫與 intervals.icu 都會維持不變。",
+        "deleted_other": "{{count}} 項已刪除",
+        "edited_other": "{{count}} 項已編輯",
+        "lead_other": "intervals.icu 中有 {{count}} 次訓練課表被變更。",
+        "leadSplit_other": "intervals.icu 中有 {{count}} 次訓練課表被變更：",
+        "moved_other": "{{count}} 項已移動",
+        "parts": "{{parts}}。"
+      },
+      "change": {
+        "close": "關閉",
+        "columnIntervals": "intervals.icu 目前版本",
+        "columnPlan": "計畫中的版本",
+        "compare": "計畫與 intervals.icu 對照",
+        "editedAt": "於 {{day}} {{time}} 在 intervals.icu 中編輯。",
+        "failed": "intervals.icu 沒有回應，因此未做任何變更。請重試。",
+        "keepDeleted": "維持刪除",
+        "keepDeletedBody": "計畫會將 {{day}} 標示為「已由你移除」。",
+        "keepEditedAction": "保留 {{length}}",
+        "keepEditedBody": "計畫中 {{day}} 的時長改為 {{length}}。",
+        "keepEditedPlain": "保留你的版本",
+        "keepMovedAction": "保留 {{day}}",
+        "keepMovedBody": "計畫會跟隨 intervals.icu，將其移至 {{day}}。",
+        "keepTitle": "保留你的版本",
+        "loading": "正在從 intervals.icu 讀取訓練課表…",
+        "putBackDeleted": "還原",
+        "putBackDeletedBody": "{{name}} 會還原到 intervals.icu 的 {{day}}，自行車碼表就能收到。",
+        "putBackDeletedLengthBody": "{{name}} {{length}} 會還原到 intervals.icu 的 {{day}}，自行車碼表就能收到。",
+        "putBackEditedAction": "還原為 {{length}}",
+        "putBackEditedBody": "intervals.icu 會還原為 {{length}}。",
+        "putBackEditedPlain": "還原計畫中的版本",
+        "putBackMovedAction": "移回 {{day}}",
+        "putBackMovedBody": "intervals.icu 會將其移回 {{day}}。",
+        "putBackTitle": "還原計畫中的版本",
+        "putBackToday": "如果自行車碼表尚未下載今天的訓練課表，就會收到此變更。",
+        "refused": "計畫無法接受此變更，因此未做任何變更。",
+        "rowDay": "日期",
+        "rowLength": "時長",
+        "rowName": "名稱",
+        "rowSteps": "步驟",
+        "sheet": "已在 intervals.icu 中變更",
+        "titleDeleted": "你在 intervals.icu 中刪除了此訓練課表",
+        "titleEdited": "你在 intervals.icu 中變更了此訓練課表",
+        "titleMoved": "你在 intervals.icu 中移動了此訓練課表",
+        "unavailable": "intervals.icu 沒有回應，因此無法讀取訓練課表。未做任何變更。",
+        "weekDrops": "本週總時長降至 {{total}}。",
+        "weekGrows": "本週總時長增至 {{total}}。"
+      },
+      "workout": {
+        "ask": "請教練修改",
+        "askDraft": "請修改 {{day}} 的「{{name}}」：",
+        "byFeel": "設定 FTP 之前依體感設定目標。",
+        "close": "關閉",
+        "export": "匯出這一天的訓練課表",
+        "ftpLine": "目標使用來自 intervals.icu 的 FTP {{watts}} W。",
+        "ftpLinePending": "目標使用 FTP {{watts}} W，核准後將在 intervals.icu 中設定。",
+        "load": "負荷 ≈ {{load}}",
+        "max": "最大",
+        "move": "移動…",
+        "moving": "正在 intervals.icu 中移動",
+        "note": {
+          "counter": "{{used}} / {{max}}",
+          "failed": "備註未儲存。",
+          "help": "只有教練會閱讀此備註，不會傳送到 intervals.icu。",
+          "placeholder": "這次騎乘前，有什麼需要教練知道的嗎？",
+          "saved": "已儲存",
+          "saving": "正在儲存…",
+          "title": "給教練的備註",
+          "tryAgain": "重試"
+        },
+        "onIntervals": "已在 intervals.icu 上",
+        "onIntervalsYours": "已在 intervals.icu 上，含你的修改",
+        "part": {
+          "allOut": "全力，穩定",
+          "coolDown": "緩和",
+          "interval": "間歇",
+          "main": "穩定",
+          "recovery": "輕鬆",
+          "warmUp": "暖身"
+        },
+        "percent": "{{percent}}%",
+        "percentRamp": "{{from}} → {{to}}%",
+        "percentRange": "{{low}}–{{high}}%",
+        "planOnly": "僅在計畫中，尚未傳送",
+        "planOnlyGoesOut": "僅在計畫中，{{date}} 傳送",
+        "planWorkout": "計畫訓練課表",
+        "repeat": "{{times}} × {{duration}}",
+        "repeatDetail": "間歇，每組後輕鬆騎 {{duration}}",
+        "steps": "步驟",
+        "targetWatts": "{{percent}} · {{watts}}",
+        "today": "今天",
+        "watts": "{{watts}} W",
+        "wattsRamp": "{{from}} → {{to}} W",
+        "wattsRange": "{{low}}–{{high}} W",
+        "why": {
+          "aerobicBase": "打好有氧基礎。",
+          "endurance": "為長時間訓練日累積耐力。",
+          "recover": "讓雙腿持續轉動的同時得到恢復。",
+          "setFtp": "設定 FTP：教練建議取你最好 20 分鐘的 95%，由你確認。",
+          "sustainedPower": "提升略低於閾值的持續功率。"
+        },
+        "whyTitle": "為何安排此訓練課表",
+        "zone": {
+          "endurance": "耐力",
+          "ftpTest": "FTP 測試",
+          "recovery": "恢復",
+          "sweetSpot": "甜蜜點"
+        }
+      }
+    },
     "details": {
       "calendar": {
         "complete": "清理完成",
@@ -2613,7 +3289,10 @@
     "error": {
       "intervalsCredentials": "{{service}} 拒絕了請求。請檢查 {{service}} 連線或 API 金鑰。",
       "intervalsTransient": "暫時無法連線至 {{service}}，請稍後重試。",
+      "modelUnavailable": "{{provider}} 已不再提供此模型。請在「設定」中的「教練」選擇其他模型，然後重新傳送訊息。",
+      "openRouterCredits": "{{openrouter}} 帳號額度不足。請在 {{openrouter}} 新增額度，然後重新傳送訊息。",
       "providerCredentials": "模型服務供應商拒絕了 API 金鑰，請檢查服務供應商憑證。",
+      "providerCredits": "{{provider}} 帳號額度不足。請在 {{provider}} 新增額度，然後重新傳送訊息。",
       "providerDown": "模型服務供應商遇到了問題，請過幾分鐘再試。",
       "rateLimit": "請求過於頻繁，請稍後重試。",
       "rateLimitDefault": "請求過於頻繁，請約一分鐘後重試。",
@@ -2649,6 +3328,9 @@
       "trainingLoad": "訓練負荷改為 {{load}}",
       "unnamed": "未命名訓練課表",
       "update": "更新 {{date}} 的訓練課表「{{name}}」：{{detail}}"
+    },
+    "refusal": {
+      "spendCapReached": "今日語言模型花費已達到每日上限 {{cap}}，因此教練沒有回覆。如需今天繼續，請提高上限，或在設定 › 支出中切換為「提醒」。"
     },
     "history": {
       "diskFull": "\n\n（提醒一下：磁碟已滿，無法將這次交流儲存到歷史記錄中，但訊息已收到。方便時請清出一些空間。）",

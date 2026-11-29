@@ -44,6 +44,7 @@ export {
   USAGE_LEDGER_MAX_BYTES,
   type UsageLedgerReadResult,
 } from "./usage-ledger.js";
+export { usageLedgerPort } from "./usage-ledger-port.js";
 export { atomicWriteJson } from "./io/atomic-write-json.js";
 export {
   MODEL_CATALOG_ENDPOINT,
@@ -236,6 +237,11 @@ export type {
   StoredProfile,
   StoredProfileSnapshot,
 } from "./auth/profile-store.js";
+export {
+  markSignInRejected,
+  signInRejected,
+  withoutSignInRejection,
+} from "./auth/sign-in-rejection.js";
 export { TokenRefreshError } from "./auth/refresh-failure.js";
 export type { RefreshFailure, RefreshFailureReason } from "./auth/refresh-failure.js";
 export { runCodexLogin } from "./auth/openai-codex-login.js";
@@ -259,6 +265,24 @@ export type {
   IntervalsSignInOptions,
   IntervalsSignInPhase,
 } from "./auth/intervals-oauth.js";
+export {
+  OPENROUTER_CREDITS_PAGE_URL,
+  OPENROUTER_KEYS_PAGE_URL,
+  OPENROUTER_KEY_EXCHANGE_URL,
+  OPENROUTER_KEY_STATUS_URL,
+  OpenRouterSignInError,
+  parseOpenRouterCode,
+  readOpenRouterCreditStatus,
+  signInWithOpenRouter,
+  startOpenRouterCodeSignIn,
+} from "./auth/openrouter-oauth.js";
+export type {
+  OpenRouterCodeSignIn,
+  OpenRouterCreditStatus,
+  OpenRouterSignInFailure,
+  OpenRouterSignInOptions,
+  OpenRouterSignInPhase,
+} from "./auth/openrouter-oauth.js";
 export { intervalsCredentialKind } from "./intervals-credential.js";
 export {
   isIntervalsCredentialRejected,
@@ -318,11 +342,13 @@ export {
   LLM_PROVIDERS,
   PROVIDER_BASE_URLS,
   contextWindowForModel,
+  droppedModel,
   isKeylessProvider,
   resolveLlmProvider,
   resolveRuntimeConfig,
 } from "./runtime-config.js";
 export type {
+  BackgroundModelChoice,
   ClaudeCliBilling,
   ClaudeCliRuntimeConfigPatch,
   ClaudeCliRuntimeSettings,
@@ -331,12 +357,18 @@ export type {
   CodexAgentRuntimeSettings,
   EffectiveRuntimeConfig,
   KeylessLlmProvider,
+  LlmBackgroundModelChoices,
   LlmModelCatalogueEntry,
   LlmModelOption,
   LlmProvider,
   RuntimeConfigPatch,
   RuntimeConfigResolverOptions,
 } from "./runtime-config.js";
+export {
+  assignPersistedLlmBackgroundModels,
+  persistedLlmBackgroundModels,
+} from "./background-model-persistence.js";
+export type { PersistedLlmBackgroundModels } from "./background-model-persistence.js";
 export {
   CLAUDE_CLI_DISABLED_MESSAGE,
   CODEX_AGENT_DISABLED_MESSAGE,

@@ -1,4 +1,287 @@
 {
+  "activity": {
+    "review": {
+      "ask": "De coach over deze rit vragen",
+      "askDraft": "Wat vind je van mijn rit “{{name}}” op {{day}}?",
+      "empty": "Nog geen ritten uit de afgelopen 120 dagen. Ritten uit intervals.icu verschijnen hier na een synchronisatie.",
+      "header": {
+        "day": "{{date}} · {{kind}}",
+        "dayFromIntervals": "{{date}} · {{kind}} · uit intervals.icu",
+        "time": "{{date}}, {{time}} · {{kind}}",
+        "timeFromIntervals": "{{date}}, {{time}} · {{kind}} · uit intervals.icu"
+      },
+      "kind": {
+        "gravel": "Gravelrit",
+        "indoor": "Binnenrit",
+        "mountain": "Mountainbikerit",
+        "other": "Rit",
+        "road": "Wegrit"
+      },
+      "list": {
+        "doneAsPlanned": "Gedaan volgens planning",
+        "doneDifferently": "Anders gedaan",
+        "earlierPlanWeek": "{{plan}}, beëindigd op {{date}} · Trainingsweek {{week}}",
+        "extra": "Extra",
+        "first": "Activiteiten · {{group}}",
+        "isThis": "Is dit {{name}}? Bevestigen",
+        "label": "Activiteiten",
+        "ride": "{{name}} · {{duration}}",
+        "today": "{{day}} · Vandaag",
+        "trainingWeek": "Trainingsweek {{week}}"
+      },
+      "match": {
+        "averagePower": "Gemiddeld {{power}}",
+        "cancel": "Annuleren",
+        "change": "Wijzigen",
+        "confirmed": "Hoort bij de training van {{weekday}} uit het trainingsschema · door jou bevestigd",
+        "extra": "Er is geen training uit het trainingsschema aan deze rit gekoppeld, dus die telt als extra.",
+        "failed": "De app reageerde niet, dus er is niets gewijzigd. Probeer het opnieuw.",
+        "label": "Koppeling met training uit het trainingsschema",
+        "no": "Nee, het was iets anders",
+        "noPlan": "Geen trainingsschema, dus er is niets gepland om mee te vergelijken.",
+        "otherDay": "Het was de training van een andere dag",
+        "paired": "Hoort bij de training van {{weekday}} uit het trainingsschema · gekoppeld in intervals.icu",
+        "pickItem": "{{day}} · {{name}}",
+        "pickItemLength": "{{day}} · {{name}} · {{duration}}",
+        "pickNone": "Binnen drie dagen rond deze rit is er geen andere training uit het trainingsschema vrij.",
+        "pickTitle": "Welke training uit het trainingsschema was het?",
+        "planWorkout": "Training uit het trainingsschema · {{day}}",
+        "question": "Is dit {{name}} van {{weekday}}?",
+        "refused": "De koppeling van deze rit is intussen gewijzigd. De lijst toont nu de nieuwste.",
+        "rideFacts": "{{distance}}, gemiddeld {{power}}",
+        "rideTitle": "{{name}}, {{duration}}",
+        "saving": "Je antwoord wordt opgeslagen…",
+        "thisRide": "Deze rit",
+        "waiting": "Tot je antwoordt, telt deze rit niet mee voor het trainingsschema en toont de kalender {{weekday}} als wachtend, niet als gedaan of gemist.",
+        "yes": "Ja, dat klopt"
+      },
+      "note": {
+        "failed": "De notitie kon niet worden opgeslagen. Probeer het opnieuw.",
+        "hint": "Je notitie gaat met deze rit naar de coach. Opslaan herschrijft het oordeel niet, tenzij je daarom vraagt.",
+        "placeholder": "Hoe voelde het? Vertel de coach wat het bestand niet kan: slaap, eten, hoe zwaar het voelde.",
+        "save": "Notitie opslaan",
+        "saved": "Notitie opgeslagen.",
+        "saving": "Je notitie wordt opgeslagen…",
+        "title": "Je notitie"
+      },
+      "planned": {
+        "cell": {
+          "at": "{{length}} op {{target}}",
+          "easy": "{{length}} rustig",
+          "load": "{{length}} · Trainingsbelasting {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "Niet per ronde uitgelijnd, dus een stop of een lange warming-up verschuift de lijn.",
+          "captionLaps": "De stappen worden uitgelijnd op de rondes in je bestand, dus een lange warming-up of een stop bij een verkeerslicht verschuift de herhalingen niet. Bij een rit zonder vermogen toont de grafiek in plaats daarvan je hartslag tegenover de geplande zones.",
+          "label": "Grafiek: geplande stappen gearceerd, geleverd vermogen als lijn.",
+          "legend": "Gearceerd: gepland · lijn: gedaan",
+          "long": "+{{time}}",
+          "short": "{{time}} korter",
+          "title": "Geplande stappen en je vermogen, uitgelijnd per ronde",
+          "titleByTime": "Geplande stappen en je vermogen, op tijd vanaf de start",
+          "tooMany": "Deze training heeft te veel stappen om te tekenen."
+        },
+        "diff": {
+          "above": "{{watts}} W hoger",
+          "asPlanned": "Volgens planning",
+          "below": "{{watts}} W lager",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} langer",
+          "short": "{{length}} korter"
+        },
+        "difference": "Verschil",
+        "done": "Gedaan",
+        "heartRate": {
+          "ftpTest": "Een FTP-test heeft vermogen nodig, dus je hartslag kan je FTP niet bepalen.",
+          "title": "Hartslag, geen vermogen",
+          "zone": "Gepland: {{planned}} in zone {{zone}}. Gedaan: {{done}}, waarvan {{percent}}% in hartslagzone {{zone}}.",
+          "zones": "Gepland: {{planned}} in zones {{from}} t/m {{to}}. Gedaan: {{done}}, waarvan {{percent}}% in hartslagzones {{from}} t/m {{to}}."
+        },
+        "length": {
+          "minutes": "{{minutes}} min",
+          "minutesSeconds": "{{minutes}} min {{seconds}} sec",
+          "seconds": "{{seconds}} sec"
+        },
+        "line": {
+          "failed": "De rondes in je bestand konden niet worden gelezen, dus wordt alleen de hele rit vergeleken.",
+          "lapsDontMatch": "Je rondes komen niet overeen met de geplande stappen, dus wordt alleen de hele rit vergeleken.",
+          "noHeartRateZones": "Deze rit heeft geen vermogen en intervals.icu heeft er geen hartslagzones voor, dus wordt alleen de duur vergeleken.",
+          "noLaps": "Er zijn geen rondes gevonden in je bestand, dus wordt alleen de hele rit vergeleken.",
+          "noPowerOrHeartRate": "Deze rit heeft geen vermogen of hartslag, dus wordt alleen de duur vergeleken.",
+          "noPowerOverTime": "intervals.icu heeft het gemiddelde vermogen van deze rit, maar niet het vermogen in de tijd, dus wordt alleen de duur vergeleken.",
+          "oneLap": "Je bestand heeft één ronde voor de hele rit, dus wordt alleen de hele rit vergeleken.",
+          "reading": "De rondes in je bestand worden gelezen…"
+        },
+        "notDone": "Niet gedaan",
+        "planned": "Gepland",
+        "step": {
+          "recoveries": "Herstelperiodes",
+          "recovery": "Herstel {{rep}}",
+          "rep": "Herhaling {{rep}}",
+          "reps": "Herhalingen {{first}} t/m {{last}}",
+          "repsTwo": "Herhalingen {{first}} en {{second}}",
+          "whole": "Hele rit"
+        },
+        "title": "Gepland tegenover gedaan"
+      },
+      "refreshFailed": "De ritten konden niet worden vernieuwd. Dit is wat eerder is gelezen.",
+      "retry": "Opnieuw proberen",
+      "showInCalendar": "Tonen in kalender",
+      "stats": {
+        "bpm": "{{bpm}} bpm",
+        "distance": "Afstand",
+        "exertion": "Ervaren inspanning",
+        "exertionValue": "{{value}} van 10",
+        "heartRate": "Gemiddelde hartslag",
+        "kilometres": "{{kilometres}} km",
+        "label": "Ritgegevens",
+        "laps": "Rondes en beste inspanningen",
+        "load": "Trainingsbelasting",
+        "notGiven": "Niet opgegeven",
+        "notRecorded": "Niet geregistreerd",
+        "openIntervals": "Openen in intervals.icu",
+        "power": "Gemiddeld vermogen",
+        "time": "Rijtijd",
+        "watts": "{{watts}} W",
+        "weightedPower": "Gewogen gemiddeld vermogen"
+      },
+      "subtitle": "{{day}} · {{name}}",
+      "subtitleNoPlan": "{{day}} · {{name}} · geen trainingsschema",
+      "unavailable": "De ritten konden niet worden gelezen. Probeer het opnieuw.",
+      "untitled": "Rit",
+      "verdict": {
+        "afterAnswer": "De coach schrijft zijn oordeel nadat je hebt geantwoord: één antwoord via je eigen model.",
+        "before": {
+          "extra": "Geschreven voordat je deze rit als extra markeerde",
+          "pending": "Geschreven voordat de koppeling van deze rit veranderde",
+          "workout": "Geschreven voordat je deze rit aan {{name}} koppelde"
+        },
+        "failed": "De coach kon zijn oordeel deze keer niet schrijven, dus er is niets bewaard.",
+        "failedKeepsEarlier": "De coach kon deze keer geen nieuw oordeel schrijven, dus het vorige blijft staan.",
+        "meta": "{{written}} · {{replies}} · bewaard",
+        "metaNoPlan": "Geschreven om {{time}} · {{replies}}",
+        "metaNoPlanOn": "Geschreven op {{date}} om {{time}} · {{replies}}",
+        "noFile": "Deze rit heeft alleen een tijd en een afstand, zonder vermogen of hartslag uit een bestand, dus de coach schrijft er geen oordeel over.",
+        "noModel": "De coach schrijft zijn oordeel via je eigen model en er is er nog geen ingesteld. Kies er een in Instellingen en open deze rit daarna opnieuw.",
+        "replies_one": "{{count}} antwoord van de coach",
+        "replies_other": "{{count}} antwoorden van de coach",
+        "title": "Oordeel van de coach",
+        "unavailable": "Het oordeel van de coach kon niet worden gelezen. Probeer het opnieuw.",
+        "writeAgain_one": "Opnieuw schrijven · {{count}} antwoord",
+        "writeAgain_other": "Opnieuw schrijven · {{count}} antwoorden",
+        "writing": "Het oordeel van de coach wordt geschreven…",
+        "written": {
+          "asked": "Geschreven om {{time}}, toen je het opnieuw vroeg, op basis van het ritbestand en je trainingsschema",
+          "askedNote": "Geschreven om {{time}}, toen je het opnieuw vroeg, op basis van het ritbestand, je trainingsschema en je notitie",
+          "askedNoteOn": "Geschreven op {{date}} om {{time}}, toen je het opnieuw vroeg, op basis van het ritbestand, je trainingsschema en je notitie",
+          "askedOn": "Geschreven op {{date}} om {{time}}, toen je het opnieuw vroeg, op basis van het ritbestand en je trainingsschema",
+          "firstOpen": "Geschreven om {{time}}, toen je deze rit voor het eerst opende, op basis van het ritbestand en je trainingsschema",
+          "firstOpenOn": "Geschreven op {{date}} om {{time}}, toen je deze rit voor het eerst opende, op basis van het ritbestand en je trainingsschema",
+          "matched": "Geschreven om {{time}}, toen je aangaf welke training deze rit was, op basis van het ritbestand en je trainingsschema",
+          "matchedOn": "Geschreven op {{date}} om {{time}}, toen je aangaf welke training deze rit was, op basis van het ritbestand en je trainingsschema",
+          "opened": "Geschreven om {{time}}, toen je deze rit opnieuw opende, op basis van het ritbestand en je trainingsschema",
+          "openedOn": "Geschreven op {{date}} om {{time}}, toen je deze rit opnieuw opende, op basis van het ritbestand en je trainingsschema"
+        }
+      },
+      "ftp": {
+        "chartCleared": "geen FTP vanaf {{date}}",
+        "chartFirstSync": "{{watts}} W in intervals.icu",
+        "chartLabel": "FTP van {{start}} tot {{end}}: {{steps}}. Een stippellijn toont de schatting van intervals.icu.",
+        "chartNoFtp": "geen FTP ingesteld",
+        "chartProposed": "{{watts}} W voorgesteld",
+        "chartStep": "{{watts}} W vanaf {{date}}",
+        "chartWatts": "{{watts}} W",
+        "close": "Sluiten",
+        "closing": "Er is één FTP: die in intervals.icu. Als je die daar wijzigt, leest de app die bij de volgende synchronisatie en voegt hier een regel toe; er valt niets te kiezen. Een aparte FTP voor binnen die in intervals.icu is ingesteld, wordt getoond bij binnenritten en wordt nooit door de app gewijzigd.",
+        "confirm": {
+          "cancel": "Annuleren",
+          "changed": "intervals.icu geeft nu {{watts}} W aan.",
+          "changedAt": "intervals.icu geeft nu {{watts}} W aan (door jou ingesteld om {{time}}).",
+          "changedNone": "intervals.icu heeft nu geen FTP.",
+          "changes": "FTP voor ritten in je intervals.icu-instellingen: {{from}} W → {{to}} W, vanaf vandaag",
+          "changesLabel": "Wijzigingen",
+          "changesNone": "FTP voor ritten in je intervals.icu-instellingen: {{to}} W, vanaf vandaag",
+          "higher": "ongeveer {{percent}}% hoger",
+          "instead": "In plaats daarvan {{watts}} W instellen?",
+          "lower": "ongeveer {{percent}}% lager",
+          "same": "ongeveer gelijk",
+          "set": "{{watts}} W instellen in intervals.icu",
+          "stays": "Eerdere ritten houden {{from}} W. Je FTP voor binnen blijft ongewijzigd.",
+          "staysLabel": "Blijft",
+          "staysNone": "Eerdere ritten houden de FTP die ze gebruikten. Je FTP voor binnen blijft ongewijzigd.",
+          "title": "Je FTP in intervals.icu instellen op {{watts}} W?",
+          "workouts_one": "intervals.icu berekent nieuwe wattages voor elke geplande training, ook voor degene die er al staat: {{change}}",
+          "workouts_other": "intervals.icu berekent nieuwe wattages voor elke geplande training, ook voor de {{count}} die er al staan: {{change}}",
+          "workoutsLabel": "Trainingen",
+          "workoutsNone": "intervals.icu berekent nieuwe wattages voor elke geplande training: {{change}}",
+          "workoutsUnknown": "intervals.icu berekent op basis van deze FTP nieuwe wattages voor elke geplande training"
+        },
+        "currentWatts": "{{watts}} W",
+        "explainer": "Doorgetrokken: je FTP, het ene getal dat elke streefwaarde gebruikt. Gestippeld: de eFTP van intervals.icu, een schatting die alleen ter informatie wordt getoond; die wijzigt je FTP nooit vanzelf.",
+        "historyCoachEstimate": "Voorstel van de coach op basis van de schatting van intervals.icu; je koos 'Gebruiken'",
+        "historyCoachTest": "Voorstel van de coach na je 20-minutentest; je koos 'Gebruiken'",
+        "historyDate": "Datum",
+        "historyFirstSync": "In intervals.icu bij de eerste synchronisatie van de app",
+        "historyFrom": "Herkomst",
+        "historyLabel": "FTP-geschiedenis",
+        "historyPlanEstimate": "Schatting van intervals.icu; je koos die toen je je trainingsschema goedkeurde",
+        "historyPlanTyped": "Door jou ingevoerd; ingesteld in intervals.icu toen je je trainingsschema goedkeurde",
+        "historyWatts": "FTP",
+        "historyYou": "Door jou ingesteld in intervals.icu",
+        "indoorSource": "· {{source}}",
+        "indoorWatts": "FTP {{watts}} W binnen",
+        "line": "FTP {{watts}} W, {{source}}.",
+        "lineFrom": "FTP {{watts}} W uit intervals.icu.",
+        "lineNone": "Voor deze rit is geen FTP bekend.",
+        "lineTargets": "Streefwaarden gebruiken FTP {{watts}} W, {{source}}.",
+        "lineTargetsFrom": "Streefwaarden gebruiken FTP {{watts}} W uit intervals.icu.",
+        "loading": "Je FTP wordt gelezen…",
+        "noCurrent": "In intervals.icu is nog geen FTP ingesteld.",
+        "notice": {
+          "failed": "De app reageerde niet, dus er is niets gewijzigd. Probeer het opnieuw.",
+          "reading": "Je FTP wordt gelezen in intervals.icu…",
+          "refused": "Het voorstel is intussen gewijzigd. Hier staat nu het nieuwste.",
+          "unavailable": "intervals.icu reageerde niet, dus er is niets gewijzigd. Probeer het opnieuw.",
+          "writing": "Je FTP wordt ingesteld in intervals.icu…",
+          "written": "Je FTP in intervals.icu is nu {{watts}} W. Elke geplande training volgt die vanaf vandaag."
+        },
+        "open": "FTP-geschiedenis",
+        "outdoorUses": "Buitenritten gebruiken {{watts}} W.",
+        "proposal": {
+          "driftAboveBody": "De eFTP geeft sinds {{date}} {{range}} aan, 3% of meer boven {{ftp}} W. De coach stelt {{watts}} W voor, net onder je laagste schatting in 14 dagen ({{lowest}} W). Eén rit leidt nooit tot een voorstel; dat doen alleen een geplande FTP-test of 14 dagen zoals deze.",
+          "driftAboveLapsed": "De eFTP van intervals.icu bleef 14 dagen lang 3% of meer boven {{ftp}} W. De coach stelt {{watts}} W voor. Eén rit leidt nooit tot een voorstel; dat doen alleen een geplande FTP-test of 14 dagen zoals deze.",
+          "driftAboveTitle": "De schatting van intervals.icu ligt al 14 dagen boven je FTP",
+          "driftBelowBody": "De eFTP geeft sinds {{date}} {{range}} aan, 3% of meer onder {{ftp}} W. De coach stelt {{watts}} W voor, net onder je laagste schatting in 14 dagen ({{lowest}} W). Eén rit leidt nooit tot een voorstel; dat doen alleen een geplande FTP-test of 14 dagen zoals deze.",
+          "driftBelowLapsed": "De eFTP van intervals.icu bleef 14 dagen lang 3% of meer onder {{ftp}} W. De coach stelt {{watts}} W voor. Eén rit leidt nooit tot een voorstel; dat doen alleen een geplande FTP-test of 14 dagen zoals deze.",
+          "driftBelowTitle": "De schatting van intervals.icu ligt al 14 dagen onder je FTP",
+          "effectDown": "'{{watts}} W gebruiken' zet die na nog één bevestiging in je intervals.icu-instellingen. Alle streefwaarden, ook die er al staan, dalen daardoor vanzelf met ongeveer {{percent}}%. Dit geldt vanaf vandaag: eerdere ritten en eerdere controles houden de FTP die ze gebruikten. Na 'Behouden' wacht de coach 4 weken voordat er weer een voorstel op basis van de schatting komt; op een geplande FTP-test komt altijd een antwoord.",
+          "effectNoFtp": "'{{watts}} W gebruiken' zet die na nog één bevestiging in je intervals.icu-instellingen. Dit geldt vanaf vandaag: eerdere ritten en eerdere controles houden de FTP die ze gebruikten. Na 'Behouden' wacht de coach 4 weken voordat er weer een voorstel op basis van de schatting komt; op een geplande FTP-test komt altijd een antwoord.",
+          "effectUp": "'{{watts}} W gebruiken' zet die na nog één bevestiging in je intervals.icu-instellingen. Alle streefwaarden, ook die er al staan, stijgen daardoor vanzelf met ongeveer {{percent}}%. Dit geldt vanaf vandaag: eerdere ritten en eerdere controles houden de FTP die ze gebruikten. Na 'Behouden' wacht de coach 4 weken voordat er weer een voorstel op basis van de schatting komt; op een geplande FTP-test komt altijd een antwoord.",
+          "keep": "{{watts}} W behouden",
+          "keepNone": "Niet nu",
+          "label": "FTP-voorstel van de coach",
+          "planTest": "Een 20-minutentest plannen",
+          "range": "{{low}} tot {{high}} W",
+          "rangeOne": "{{watts}} W",
+          "tag": "Voorgesteld door de coach · {{date}}",
+          "testBestBody": "Bij je geplande 20-minutentest op {{date}} hield je in de beste 20 minuten {{best}} W vast. De coach stelt {{watts}} W voor, 95% daarvan. Eén rit leidt nooit tot een voorstel; dat doen alleen een geplande FTP-test of 14 dagen schatting van intervals.icu.",
+          "testBody": "Je geplande 20-minutentest op {{date}} zet je FTP op {{watts}} W, 95% van de beste 20 minuten. Eén rit leidt nooit tot een voorstel; dat doen alleen een geplande FTP-test of 14 dagen schatting van intervals.icu.",
+          "testRequest": "Wil je een FTP-test van 20 minuten aan mijn trainingsschema toevoegen, zodat we mijn FTP kunnen controleren?",
+          "testTitle": "Je 20-minutentest wijst op {{watts}} W",
+          "use": "Vanaf vandaag {{watts}} W gebruiken"
+        },
+        "sourceCoach": "ingesteld in intervals.icu op {{date}} na het voorstel van de coach",
+        "sourceFromIntervals": "uit intervals.icu",
+        "sourceInIntervals": "in intervals.icu",
+        "sourcePlan": "ingesteld in intervals.icu op {{date}} toen je je trainingsschema goedkeurde",
+        "sourceYou": "door jou ingesteld in intervals.icu op {{date}}",
+        "title": "FTP",
+        "unavailable": "Je FTP kon niet worden gelezen. Sluit dit venster en probeer het opnieuw."
+      }
+    }
+  },
   "common": {
     "automatic": "Automatisch",
     "back": "Terug",
@@ -8,7 +291,9 @@
   },
   "language": {
     "chooseTitle": "Kies je taal",
-    "continue": "Doorgaan"
+    "continue": "Doorgaan",
+    "retry": "Opnieuw proberen",
+    "saveFailed": "Je taal kon niet worden opgeslagen. Probeer het opnieuw."
   },
   "settings": {
     "appearance": {
@@ -17,6 +302,14 @@
       "light": "Licht",
       "system": "Systeem",
       "title": "Weergave"
+    },
+    "calendar": {
+      "approveEachWeek": "Elke week goedkeuren",
+      "approveEachWeekDetail": "Elke nieuwe trainingsweek wacht op je goedkeuring in plaats van 7 dagen van tevoren vanzelf te worden verzonden. Een week die je niet goedkeurt, bereikt je fietscomputer nooit.",
+      "startAtLogin": "Enduragent starten bij inloggen",
+      "startAtLoginDetail": "Latere weken worden alleen verzonden terwijl de app draait; een gesloten venster is geen probleem.",
+      "title": "Kalender",
+      "unavailable": "De kalenderinstellingen konden niet worden geladen."
     },
     "language": {
       "automaticDetail": "Automatisch volgt de taal van {{operatingSystem}}. De coach antwoordt in de taal waarin je schrijft.",
@@ -45,7 +338,12 @@
       "downloadFailed": "Update downloaden mislukt. Probeer het opnieuw",
       "downloading": "Update {{version}} downloaden",
       "downloadingAction": "Downloaden…",
+      "downloadingMilestone": "Update {{version}} downloaden — {{percent}}%",
+      "downloadingProgress": "Update {{version}} downloaden — {{percent}}% ({{transferred}} / {{total}} MB)",
+      "downloadingProgressWithSpeed": "Update {{version}} downloaden — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
       "downloadTimedOut": "Het downloaden van de update duurde te lang. Sluit {{product}} af en open het opnieuw om het nogmaals te proberen.",
+      "preparing": "Update {{version}} voorbereiden…",
+      "preparingAction": "Voorbereiden…",
       "reset": "Gesprek opnieuw instellen",
       "resetDetail": "Wist het zichtbare gesprek. Trainingsgegevens en het opgeslagen coachgeheugen blijven bewaard.",
       "restart": "Opnieuw opstarten om bij te werken naar versie {{version}}",
@@ -130,12 +428,16 @@
         "claude": "{{claude}}-abonnement",
         "codex": "{{codex}}-agent (experimenteel)"
       },
+      "retiredModel": "{{model}} (niet meer in de lijst)",
+      "retiredNotice": "{{model}} staat niet meer in de modellenlijst. Je coach blijft het gebruiken tot je overstapt.",
+      "retiredNoticeNoReplacement": "{{model}} staat niet meer in de modellenlijst. Je coach blijft het gebruiken tot je overstapt. Kies een ander model wanneer je zover bent.",
       "retry": "Opnieuw proberen",
       "reviewSetup": "Configuratie bekijken",
       "route": "Coachroute",
       "save": "Coachroute opslaan",
       "saved": "Coachinstellingen opgeslagen.",
       "saving": "Coachinstellingen opslaan…",
+      "switchModel": "Overstappen naar {{model}}",
       "title": "Coach",
       "unavailable": "Coachinstellingen zijn nu niet beschikbaar. Probeer het opnieuw.",
       "unsaved": "Niet opgeslagen",
@@ -206,6 +508,7 @@
         "confirmAria": "Verwijderen van de toegangsgegevens voor {{provider}} bevestigen",
         "credential": "Toegangsgegevens verwijderen",
         "detail": "Dit verwijdert ze alleen van {{computer}}. {{product}} stopt met het gebruik ervan als ze actief zijn. Je account bij de aanbieder blijft ongewijzigd.",
+        "openrouterDetail": "Dit verwijdert ze alleen van {{computer}}. {{product}} stopt met het gebruik ervan als ze actief zijn. De sleutel blijft werken bij {{openrouter}} totdat je hem daar verwijdert.",
         "title": "De toegangsgegevens voor {{provider}} verwijderen?"
       },
       "feedback": {
@@ -219,6 +522,7 @@
           "managed": "Deze toegangsgegevens worden buiten Instellingen beheerd en kunnen hier niet worden verwijderd.",
           "notStored": "Die toegangsgegevens zijn niet meer opgeslagen. Laad opnieuw om de lijst te vernieuwen.",
           "reconcileFailed": "De opgeslagen en actieve status van de toegangsgegevens konden niet op elkaar worden afgestemd. Maak opnieuw verbinding en laad opnieuw voordat je het nogmaals probeert.",
+          "reconnecting": "De toegangsgegevens zijn niet verwijderd. Opnieuw verbinden met de coach…",
           "refreshFailed": "Toegangsgegevens lokaal verwijderd. De huidige status kon niet worden vernieuwd.",
           "retained": "De toegangsgegevens blijven opgeslagen. Het verwijderen is niet voltooid. Probeer het opnieuw.",
           "setupRefreshFailed": "Toegangsgegevens lokaal verwijderd, maar de configuratiestatus kon niet worden vernieuwd. Laad de status van de toegangsgegevens opnieuw.",
@@ -317,6 +621,14 @@
       "date": "{{day}} {{month}}",
       "detail": "Uitgaven aan taalmodellen ten opzichte van de limiet van vandaag",
       "minimumAmount": "{{amount}}+",
+      "mode": {
+        "detailEnforce": "Stoppen: de coach beantwoordt nieuwe berichten pas morgen weer of zodra je de limiet verhoogt. Een bericht dat je in de app stuurt, wacht en gaat dan alsnog weg.",
+        "detailWarn": "Waarschuwen: de coach blijft antwoorden en de chat toont een melding.",
+        "enforce": "Stoppen",
+        "overshoot": "De limiet wordt gecontroleerd als een bericht begint, dus één lang antwoord kan er nog overheen gaan.",
+        "title": "Als de limiet van vandaag is bereikt",
+        "warn": "Waarschuwen"
+      },
       "month": {
         "april": "apr",
         "august": "aug",
@@ -536,7 +848,7 @@
     "conversation": "Eerder gesprek",
     "delete": {
       "action": "Gesprek verwijderen",
-      "description": "Dit verwijdert dit eerdere gesprek en de oorspronkelijke bijlagen definitief van deze computer. Geïmporteerde activiteiten in Training en werk in Plan blijven bewaard.",
+      "description": "Dit verwijdert dit eerdere gesprek en de oorspronkelijke bijlagen definitief van deze computer. Geïmporteerde activiteiten en je trainingsschema blijven bewaard.",
       "failure": "Het verwijderen is niet voltooid. Probeer het opnieuw om het af te ronden.",
       "title": "Dit gesprek verwijderen?"
     },
@@ -566,7 +878,8 @@
       "advanced": "Geavanceerd",
       "announcement": {
         "apiKey": "De API-sleutelconfiguratie is onder deze rij geopend.",
-        "chatgpt": "Aanmelden bij {{chatgpt}} is onder deze rij geopend."
+        "chatgpt": "Aanmelden bij {{chatgpt}} is onder deze rij geopend.",
+        "openrouter": "Aanmelden bij {{openrouter}} is onder deze rij geopend."
       },
       "apiKeyHint": "Aangemaakt in de console van de aanbieder, afgerekend per gebruik. Meestal enkele centen per gesprek.",
       "cancelLabel": "API-sleutelconfiguratie annuleren",
@@ -621,7 +934,8 @@
       "laneHint": {
         "apiKey": "{{providers}} aanbieders · betalen per gebruik",
         "claudeCli": "Controleert je {{claude}}-abonnement bij selectie",
-        "openaiCodex": "Gebruik het abonnement waarvoor je al betaalt"
+        "openaiCodex": "Gebruik het abonnement waarvoor je al betaalt",
+        "openrouter": "Aanmelden · betalen per gebruik, veel modellen"
       },
       "menuLabel": "AI voor je coach",
       "model": "Model",
@@ -645,15 +959,21 @@
         "activation": "Stuurt je coach aan · aangemeld · activering nodig",
         "apiKey": "Stuurt je coach aan · voeg een sleutel toe om af te ronden",
         "chatgpt": "Stuurt je coach aan · meld je aan om af te ronden",
+        "chatgptExpired": "Stuurt je coach aan · aanmelding verlopen, meld je opnieuw aan",
         "checkingClaude": "Stuurt je coach aan · aanmelding bij {{claudeCode}} controleren",
-        "claude": "Stuurt je coach aan · meld je aan via een terminal om af te ronden"
+        "claude": "Stuurt je coach aan · meld je aan via een terminal om af te ronden",
+        "openrouterCredits": "Aangemeld · voeg tegoed toe bij {{openrouter}} om antwoorden te krijgen"
       },
       "provider": "Aanbieder",
+      "retiredModel": "{{model}} (niet meer in de lijst)",
+      "retiredNotice": "{{model}} staat niet meer in de modellenlijst. Je coach blijft het gebruiken tot je overstapt.",
+      "retiredNoticeNoReplacement": "{{model}} staat niet meer in de modellenlijst. Je coach blijft het gebruiken tot je overstapt. Kies een ander model wanneer je zover bent.",
       "saveLabel": "API-sleutel opslaan",
       "subtitle": "Vereist. {{product}} levert er geen mee",
+      "switchModel": "Overstappen naar {{model}}",
       "title": "AI voor je coach",
       "tooltip": {
-        "body": "Je coach werkt met een {{chatgpt}}-abonnement, een {{claudeCode}}-aanmelding of een API-sleutel die je zelf aanlevert. Wat je ook kiest, het blijft op {{computer}}.",
+        "body": "Je coach werkt met een {{chatgpt}}-abonnement, een {{claudeCode}}-aanmelding, een {{openrouter}}-aanmelding of een API-sleutel die je zelf aanlevert. Wat je ook kiest, het blijft op {{computer}}.",
         "label": "Over de AI voor je coach",
         "lead": "{{product}} heeft geen eigen AI"
       },
@@ -672,6 +992,7 @@
         "completingSignIn": "Aanmelden afronden…",
         "ready": "Klaar",
         "signedIn": "Aangemeld",
+        "signInExpired": "Je aanmelding bij {{chatgpt}} is verlopen. Meld je opnieuw aan om verder te gaan met je coach.",
         "waitingForBrowser": "Wachten op browser…"
       },
       "refusal": {
@@ -700,11 +1021,9 @@
       "credentialSaveFailed": "Die sleutel kon niet worden opgeslagen. Probeer deze opnieuw in te voeren.",
       "credentialStatusUnavailable": "Die sleutel is opgeslagen, maar de status kon niet worden vernieuwd. Controleer het configuratiegedeelte opnieuw.",
       "endpointInvalid": "Voer een geldig HTTPS-eindpunt of een HTTP-loopbackeindpunt in.",
-      "intakeIncomplete": "Beantwoord de verplichte veiligheidsvragen om door te gaan.",
-      "intakeSaveFailed": "Je antwoorden konden niet worden opgeslagen. Probeer het opnieuw.",
       "intervalsOwnerUnavailable": "{{product}} kon niet bevestigen dat dit {{intervals}}-account bij de trainingsgegevens op {{computer}} hoort. Probeer het opnieuw wanneer de trainingsgegevens beschikbaar zijn.",
       "intervalsRuntimeUnavailable": "De aanmelding bij {{intervals}} kon niet worden geactiveerd. Meld je opnieuw aan.",
-      "intervalsRuntimeUncertain": "{{product}} kon niet bevestigen of de aanmelding actief is. Laad de status van de toegangsgegevens opnieuw voordat je het nogmaals probeert.",
+      "intervalsSavedNotActive": "Je aanmelding bij {{intervals}} is opgeslagen, maar de coach kon deze niet gaan gebruiken. Kies Opgeslagen sleutels opnieuw proberen om het nog eens te proberen.",
       "intervalsSignInDenied": "Toegang is niet toegestaan op {{intervals}}. Meld je opnieuw aan wanneer je zover bent.",
       "intervalsSignInFailed": "Het aanmelden met {{intervals}} is niet voltooid. Meld je opnieuw aan.",
       "intervalsSignInRejected": "{{intervals}} heeft de aanmelding niet geaccepteerd. Meld je opnieuw aan.",
@@ -734,14 +1053,40 @@
       "unavailable": "Import in de lokale bibliotheek: {{imported}} geïmporteerd. {{quarantined}} in quarantaine geplaatst. De coach heeft tijdelijk geen toegang tot activiteiten en gegevensreeksen. Probeer de import opnieuw.",
       "unconfirmed": "Import in de lokale bibliotheek mislukt. Het resultaat kon niet worden bevestigd. Controleer de bibliotheek voordat je het opnieuw probeert."
     },
-    "intake": {
-      "managing": "Ik heb een blessure",
-      "none": "Geen huidige blessure",
-      "retrySave": "Antwoorden opnieuw opslaan",
-      "returning": "Ik hervat de training na een blessure",
-      "select": "Selecteren…",
-      "subtitle": "Legt je huidige blessure of terugkeer na een blessure vast.",
-      "title": "Huidige blessurestatus"
+    "openrouter": {
+      "code": {
+        "expired": "Die code is verlopen of al gebruikt. Kies Nieuwe code ophalen en kopieer daarna de nieuwe.",
+        "heading": "Aanmelden met een code",
+        "hint": "Gebruik dit als de browser de aanmelding niet aan {{product}} kan teruggeven.",
+        "newCode": "Nieuwe code ophalen",
+        "noCode": "Je klembord bevat geen {{openrouter}}-code. Kopieer de code uit de browser en kies daarna opnieuw Gekopieerde code gebruiken. Deze aanmelding blijft open.",
+        "open": "Aanmeldpagina openen",
+        "status": "Een code werkt één keer en verloopt na 10 minuten.",
+        "step1": "Kies Aanmeldpagina openen en geef daarna toegang in je browser.",
+        "step2": "Kopieer de code die {{openrouter}} toont.",
+        "step3": "Kies Gekopieerde code gebruiken. {{product}} leest de code en maakt daarna je klembord leeg.",
+        "use": "Gekopieerde code gebruiken"
+      },
+      "completingHint": "Toegang gegeven. Sleutel wordt op {{computer}} opgeslagen…",
+      "enterCode": "In plaats daarvan een code invoeren",
+      "failed": {
+        "notFinished": "Het aanmelden is niet afgerond in de browser. Probeer het opnieuw wanneer je zover bent.",
+        "notSaved": "{{openrouter}} heeft een sleutel gemaakt, maar {{computer}} kon hem niet opslaan. Probeer het opnieuw. De ongebruikte sleutel blijft bij {{openrouter}} totdat je hem daar verwijdert.",
+        "openKeys": "Mijn sleutels bij {{openrouter}} openen",
+        "savedHint": "De sleutel is opgeslagen op {{computer}}.",
+        "savedNotActive": "Aangemeld, maar de coach kon niet starten. Probeer het opnieuw zonder je opnieuw aan te melden.",
+        "unreachable": "{{openrouter}} reageerde niet, dus er is niets opgeslagen. Probeer het over een minuut opnieuw."
+      },
+      "hint": "Opent {{openrouter}} in je browser. Geef daar toegang, en de sleutel die wordt gemaakt blijft op {{computer}}. Op de toegangspagina heet deze app localhost.",
+      "noCredits": {
+        "addCredits": "Tegoed toevoegen",
+        "hint": "Voor dit {{openrouter}}-account is nog nooit tegoed gekocht. De coach heeft tegoed nodig om te antwoorden, meestal enkele centen per gesprek.",
+        "status": "{{product}} controleert opnieuw wanneer je terugkomt naar dit venster."
+      },
+      "pasteInstead": "In plaats daarvan een sleutel plakken",
+      "signIn": "Aanmelden met {{openrouter}}",
+      "signInAgainHint": "Als je je opnieuw aanmeldt, wordt de sleutel op {{computer}} vervangen. De oude sleutel blijft werken bij {{openrouter}} totdat je hem daar verwijdert.",
+      "tryAgain": "Opnieuw proberen"
     },
     "requiredReady": "{{ready}} van {{total}} vereiste onderdelen klaar",
     "retrySavedKeys": "Opgeslagen sleutels opnieuw proberen",
@@ -789,7 +1134,9 @@
         "connected": "Verbonden · de bron van je ritten",
         "connectedAs": "Verbonden als {{name}} · de bron van je ritten",
         "missing": "Verbind of importeer ritbestanden.",
-        "rejected": "{{intervals}} accepteert de aanmelding niet meer. Meld je opnieuw aan om te blijven synchroniseren."
+        "notWorking": "Aangemeld, maar werkt nog niet",
+        "rejected": "{{intervals}} accepteert de aanmelding niet meer. Meld je opnieuw aan om te blijven synchroniseren.",
+        "savedRides": "Ritten opgeslagen op {{computer}} · verbind om nieuwe te synchroniseren"
       },
       "tooltip": {
         "body": "Een gratis trainingssite waar je ritten al staan. {{product}} leest ze daar in plaats van rechtstreeks verbinding te maken met de fabrikant van je horloge of fietscomputer. Je hebt een gratis account nodig waaraan je horloge of fietscomputer is gekoppeld. Meld je daarna hier aan.",
@@ -806,7 +1153,9 @@
   "shell": {
     "checkingSetup": "Configuratie controleren…",
     "loading": {
+      "activityReview": "Activiteitencontrole laden…",
       "archive": "Eerdere chats laden…",
+      "calendar": "Kalender laden…",
       "chat": "Chat laden…",
       "plan": "Plan laden…",
       "settings": "Instellingen laden…",
@@ -849,7 +1198,7 @@
       },
       "message": {
         "external": "{{message}}",
-        "indeterminate": "Verbinding onderbroken. De synchronisatie wordt mogelijk nog afgerond. {{product}} probeert het niet automatisch opnieuw.",
+        "indeterminate": "Verbinding onderbroken. {{product}} controleert de synchronisatie opnieuw zodra de verbinding hersteld is.",
         "noChange": "Lokale verwerking van trainingsgegevens voltooid.",
         "noChangeRestricted_one": "Lokale verwerking van trainingsgegevens voltooid. {{source}} staat niet toe dat AI-tools van derden gegevens uit de API gebruiken, dus één activiteit is niet opgenomen.",
         "noChangeRestricted_other": "Lokale verwerking van trainingsgegevens voltooid. {{source}} staat niet toe dat AI-tools van derden gegevens uit de API gebruiken, dus {{formattedCount}} activiteiten zijn niet opgenomen.",
@@ -860,7 +1209,8 @@
         "publishedRestricted_one": "Controle van trainingsgegevens voltooid. {{source}} staat niet toe dat AI-tools van derden gegevens uit de API gebruiken, dus één activiteit is niet opgenomen.",
         "publishedRestricted_other": "Controle van trainingsgegevens voltooid. {{source}} staat niet toe dat AI-tools van derden gegevens uit de API gebruiken, dus {{formattedCount}} activiteiten zijn niet opgenomen.",
         "queued": "Synchronisatie in de wachtrij.",
-        "running": "Trainingsgegevens synchroniseren…"
+        "running": "Trainingsgegevens synchroniseren…",
+        "signInNotInUse": "{{intervals}} is nu niet verbonden, dus er is niets gesynchroniseerd. {{product}} probeert het opnieuw zodra je netwerk terug is."
       },
       "restriction": {
         "fixAction": "· Zo los je dit op",
@@ -883,7 +1233,9 @@
       "restartingVersion": "Opnieuw opstarten om updateversie {{version}} te installeren"
     },
     "views": {
+      "activityReview": "Activiteitencontrole",
       "archive": "Eerdere chats",
+      "calendar": "Kalender",
       "chat": "Chat",
       "plan": "Plan",
       "settings": "Instellingen",
@@ -912,7 +1264,7 @@
       "imageDetail": "Het ingestelde model kan deze afbeelding bekijken ({{width}} × {{height}}).",
       "imageTitle": "Afbeeldingsinvoer beschikbaar",
       "importDetail": "Verzenden bevestigt de import. Plan en Kalender blijven ongewijzigd.",
-      "importTitle": "Wordt bij verzenden aan Training toegevoegd",
+      "importTitle": "Wordt bij verzenden geïmporteerd",
       "incompatibleDetail": "Verwijder het bestand of kies een geschikt model in Instellingen.",
       "incompatibleTitle": "Dit model kan dit bestand niet bekijken",
       "kilobytes": "{{number}} KB",
@@ -920,13 +1272,11 @@
       "label": "Bijlage {{name}}",
       "megabytes": "{{number}} MB",
       "minutes": "{{number}} min",
-      "opening": "Plan openen…",
       "processingDetail": "Het bestand wordt gecontroleerd en voorbereid zonder de onbewerkte inhoud naar een aanbieder te sturen.",
       "processingSuffix": " · lokaal verwerken",
       "processingTitle": "Lokaal verwerken",
       "remove": "Verwijderen",
       "retry": "Opnieuw proberen",
-      "review": "Bekijken in Plan",
       "safeDraft": "Je concept is veilig",
       "scannedDetail": "De coach kan PDF-pagina's als afbeelding bekijken wanneer afbeeldingsinvoer beschikbaar is. OCR wordt niet gebruikt.",
       "selected": "{{title}} geselecteerd",
@@ -936,7 +1286,7 @@
       "storedScanned": "Lokaal opgeslagen. Geen tekst gevonden",
       "unknownFormat": "Onbekend formaat",
       "unsupportedTitle": "Dit bestandstype wordt niet ondersteund",
-      "workoutDetail": "Verzenden vraagt de coach om een analyse. Je kunt het ook nu in Plan bekijken."
+      "workoutDetail": "Verzenden vraagt de coach om een analyse."
     },
     "coachDecision": {
       "answer": "Je antwoord",
@@ -968,6 +1318,7 @@
     },
     "composer": {
       "attach": "Bestanden bijvoegen",
+      "finishAnswer": "Maak eerst je antwoord hierboven af",
       "finishPlanQuestion": "Beantwoord eerst de vraag over je trainingsschema hierboven",
       "label": "Stuur je coach een bericht",
       "messagePlaceholder": "Stuur je coach een bericht",
@@ -1026,7 +1377,7 @@
       "creationDiscardConflict": "Het aanmaken van het trainingsschema is niet verworpen. Probeer het opnieuw.",
       "creationDiscardMissing": "Er is geen onafgerond trainingsschema om te verwerpen.",
       "creationDiscardStale": "Het trainingsschema is tijdens het aanmaken gewijzigd voordat het kon worden verworpen. De nieuwste versie wordt getoond.",
-      "creationFinished": "Het aanmaken is al afgerond. Open de bibliotheek in Plan voor het huidige resultaat.",
+      "creationFinished": "Het aanmaken van dit trainingsschema is beëindigd. De Kalender toont het huidige resultaat.",
       "creationSaveFailure": "Dit kon tijdens het aanmaken van het trainingsschema niet worden opgeslagen. Probeer het opnieuw.",
       "decisionFailure": "Er kon niet worden doorgegaan met je keuze. Probeer het opnieuw.",
       "decisionLoadFailure": "Er kon niet worden gecontroleerd op een opgeslagen vraag van de coach. Maak opnieuw verbinding en probeer het opnieuw.",
@@ -1036,8 +1387,9 @@
       "newConversationMemoryWarning": "Nieuw gesprek gestart. Sommige recente details zijn mogelijk niet opgeslagen in het coachgeheugen.",
       "newConversationSuccess": "Nieuw gesprek gestart.",
       "newConversationUncertain": "Er kon niet worden bevestigd of het nieuwe gesprek is gestart. Je zichtbare gesprek blijft bewaard.",
-      "planningRequestFailure": "Plan kon dit verzoek niet ontvangen. Je verzoek blijft bewaard en er is niets gewijzigd in Plan.",
-      "planningRequestLoadFailure": "Opgeslagen verzoeken voor Plan konden niet worden gecontroleerd. Maak opnieuw verbinding en probeer het opnieuw.",
+      "newConversationNotStarted": "Het nieuwe gesprek is niet gestart. Je gesprek is ongewijzigd.",
+      "checkNewConversation": "Opnieuw controleren",
+      "planCreationLoadFailure": "Er kon niet worden gecontroleerd op een onafgerond trainingsschema. Maak opnieuw verbinding en probeer het opnieuw.",
       "protocolFailure": "Het antwoord van de coach kon niet worden geverifieerd. Probeer het opnieuw.",
       "savedUnverified": "Ik heb je informatie opgeslagen, maar kon mijn antwoord niet verifiëren. Probeer het opnieuw.",
       "questionSkipped": "Vraag overgeslagen",
@@ -1051,7 +1403,10 @@
       "feedbackFailed": "Dat bericht kon niet worden verzonden. Het blijft in het vak — probeer het opnieuw.",
       "feedbackSent": "Dank je — we hebben je bericht ontvangen.",
       "feedbackTooLong": "Houd je bericht op 4000 tekens of minder. Er is niets verzonden.",
-      "feedbackUsage": "Stuur /feedback gevolgd door je bericht."
+      "feedbackUsage": "Stuur /feedback gevolgd door je bericht.",
+      "addCredits": "Tegoed toevoegen",
+      "discardMessage": "Verwerpen",
+      "discardMessageLabel": "Bericht verwerpen"
     },
     "planChange": {
       "activePlan": "Actief trainingsschema",
@@ -1080,6 +1435,7 @@
         "wed": "wo"
       },
       "difference": "{{before}} → {{after}}",
+      "draftSetAside": "Je eerdere concept komt terug na deze wijziging.",
       "durationLimit": "Maximale duur in minuten",
       "editorTitle": "Wat moet er veranderen?",
       "events": "Aanvullende evenementen",
@@ -1091,7 +1447,7 @@
       "feedback": {
         "applied": "Wijziging lokaal toegepast. Training komt nu overeen met het bevestigde wijzigingsvoorbeeld.",
         "applyFailed": "Deze wijziging kon niet worden toegepast. Training en het te bevestigen wijzigingsvoorbeeld blijven ongewijzigd.",
-        "applyUncertain": "Het resultaat van de wijziging kon niet worden bevestigd. Na het vernieuwen toont de bibliotheek in Plan de huidige status.",
+        "applyUncertain": "Het resultaat van de wijziging kon niet worden bevestigd. Na het vernieuwen toont de Kalender de huidige status.",
         "cancelled": "Wijziging geannuleerd. Training is ongewijzigd. Het wijzigingsvoorbeeld blijft in de geschiedenis staan.",
         "confirmReview": "Bekijk de exacte wijzigingen voordat je bevestigt.",
         "dayChanged": "De dag is veranderd terwijl deze keuze openstond. Vraag een nieuwe keuze voor vandaag aan. Er is geen datum toegewezen.",
@@ -1103,7 +1459,7 @@
         "previewExpired": "Dit wijzigingsvoorbeeld wacht niet meer op bevestiging. Training is ongewijzigd.",
         "previewFailed": "Er kon geen voorbeeld van deze wijziging worden getoond. Training is ongewijzigd.",
         "previewStale": "Dit wijzigingsvoorbeeld is verouderd doordat het trainingsschema of de bronnen zijn gewijzigd. Vraag een nieuw wijzigingsvoorbeeld aan. Er is geen training gewijzigd.",
-        "previewUncertain": "Het resultaat van het wijzigingsvoorbeeld kon niet worden bevestigd. Na het vernieuwen toont de bibliotheek in Plan de huidige status.",
+        "previewUncertain": "Het resultaat van het wijzigingsvoorbeeld kon niet worden bevestigd. Na het vernieuwen toont de Kalender de huidige status.",
         "raceWindowNotApplied": "In de huidige periode rond de wedstrijd mag je alleen minder trainen. Deze wijziging is niet toegepast.",
         "raceWindowReduction": "In deze periode rond de wedstrijd mag je alleen minder trainen. Training is ongewijzigd.",
         "requestTooLong": "Beperk je wijzigingsverzoek tot maximaal 500 tekens.",
@@ -1126,6 +1482,11 @@
         "intervalsFtp": "{{provider}} FTP",
         "manual": "Opgeslagen FTP van de atleet"
       },
+      "ftpTestMoved": "Verplaatst naar {{date}}: de oorspronkelijke dag laat geen 60 minuten zware training meer toe.",
+      "ftpTestRemoved": "Verwijderd: geen enkele resterende dag in je trainingsschema laat 60 minuten zware training toe.",
+      "ftpTestRemovedHardWeekDone": "Verwijderd: de enige resterende dagen vallen in weken die hun zware training al hebben gehad.",
+      "ftpTestRemovedRaceWindow": "Verwijderd: de enige resterende dagen waarop hij past, vallen in de laatste 7 dagen voor je evenement.",
+      "ftpTestRemovedWeeklyHours": "Verwijderd: geen enkele resterende week in je trainingsschema heeft er ruimte voor binnen je uren per week.",
       "ftpWatts": "FTP in watt",
       "futureChanges": "Wijzigingen gelden voor toekomstige, nog niet voltooide trainingen.",
       "historicalEvidence": "Eerdere onderbouwing lezen",
@@ -1137,7 +1498,7 @@
       "noChanges": "Geen wijzigingen aan trainingen.",
       "none": "Geen",
       "notInPlan": "Niet in het trainingsschema",
-      "openPlan": "Actief Plan openen",
+      "openPlan": "Kalender openen",
       "option": {
         "ftp": "FTP corrigeren",
         "hardWeekday": "Geen zware training op een bepaalde dag van de week",
@@ -1185,7 +1546,8 @@
       "workout": "Training",
       "workoutOption": "{{name}} · {{minutes}} min",
       "workoutPower": "{{date}} · {{minutes}} min · {{watts}} W",
-      "workoutValue": "{{date}} · {{minutes}} min"
+      "workoutValue": "{{date}} · {{minutes}} min",
+      "ftpElsewhere": "Om je FTP te wijzigen, stel je die in intervals.icu in of gebruik je FTP-geschiedenis in Activiteitencontrole."
     },
     "planCreation": {
       "activate": "Trainingsschema activeren",
@@ -1246,17 +1608,28 @@
       "feedback": {
         "activated": "Trainingsschema lokaal geactiveerd.",
         "activationFailed": "De activering kon niet lokaal worden opgeslagen. Je vorige trainingsschema is ongewijzigd.",
-        "activationUncertain": "Het resultaat van de activering kon niet worden bevestigd. Na het vernieuwen toont de bibliotheek in Plan de huidige status.",
+        "activationUncertain": "Het resultaat van de activering kon niet worden bevestigd. Na het vernieuwen toont de Kalender de huidige status.",
         "answerRequired": "Beantwoord de resterende vraag voordat je het concept maakt.",
         "answersChanged": "De antwoorden zijn gewijzigd. Maak een nieuw concept.",
         "buildFailed": "Het concept kon niet worden gemaakt. Je antwoorden en het laatste volledige concept blijven bewaard.",
-        "planChanged": "Het trainingsschema is gewijzigd. Bekijk de bibliotheek in Plan en bevestig opnieuw.",
-        "planReadFailed": "Het huidige trainingsschema kon niet worden gelezen. Vernieuw de bibliotheek in Plan voordat je activeert.",
-        "readLibrary": "Bekijk de bibliotheek in Plan en bevestig opnieuw.",
+        "planChanged": "Het trainingsschema is gewijzigd. Bekijk het in de Kalender en bevestig opnieuw.",
+        "planReadFailed": "Het huidige trainingsschema kon niet worden gelezen. Open de Kalender om het te vernieuwen voordat je activeert.",
+        "readLibrary": "Bekijk je trainingsschema in de Kalender en bevestig opnieuw.",
         "workoutsUnavailable": "Binnen je bevestigde limieten past er nergens in dit trainingsschema een training. Pas die limieten aan om door te gaan."
       },
+      "ftpAboveEstimate": "{{watts}} W is {{percent}}% hoger dan je eFTP van {{estimate}} W. Controleer het: elke streefwaarde is een percentage van dit getal.",
+      "ftpBelowEstimate": "{{watts}} W is {{percent}}% lager dan je eFTP van {{estimate}} W. Controleer het: elke streefwaarde is een percentage van dit getal.",
+      "ftpField": "Je FTP",
+      "ftpHelp": "Hele watt, van {{min}} tot {{max}}.",
+      "ftpInvalid": "Voer een geheel aantal watt in van {{min}} tot {{max}}.",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "Hoofddoel",
       "guidance": "Hartslag of ervaren inspanning. Geen FTP-test.",
+      "guidanceByFeel": "Streefwaarden op gevoel tot er een FTP is ingesteld.",
+      "guidanceChosenFtp": "Streefwaarden als % van FTP {{watts}} W.",
+      "guidanceFtp": "Streefwaarden als % van je FTP in intervals.icu.",
+      "guidanceFtpTest": "Streefwaarden op gevoel tot je FTP-test een FTP instelt.",
       "guidanceLabel": "Trainingssturing",
       "improveFitness": "Conditie verbeteren",
       "inProgress": "Bezig",
@@ -1306,15 +1679,16 @@
       "spanLabel": "Periode van het trainingsschema",
       "stale": "Verouderd",
       "staleDetail": "Dit concept bevat de eerdere antwoorden en trainingen. Maak het opnieuw voordat je het activeert.",
+      "startBeforeEvent": "Vandaag, voor je evenement",
+      "startDateMaximum": "Kies een datum op of voor {{date}}.",
       "startDateMinimum": "Kies een datum op of na {{date}}.",
       "startLabel": "Startmoment",
-      "startTimingRequired": "Kies wanneer dit trainingsschema kan starten.",
       "submittedLabel": "Ingediend",
       "successLabel": "Wat succes betekent",
       "successLabelShort": "Succes",
       "successRequired": "Beschrijf wat succes voor je betekent.",
-      "syncToday": "Trainingen met een datum worden vanaf vandaag tot en met {{date}} gesynchroniseerd.",
-      "syncTomorrow": "Trainingen met een datum worden vanaf morgen tot en met {{date}} gesynchroniseerd.",
+      "syncToday": "Er gaat niets naar intervals.icu totdat je goedkeurt. Daarna opent de Kalender met je eerste twee trainingsweken.",
+      "syncTomorrow": "Er verandert niets in intervals.icu totdat je goedkeurt. Daarna opent de Kalender met één set wijzigingen: de trainingen van het oude trainingsschema vanaf morgen gaan eraf, daarna komen de eerste twee trainingsweken van het nieuwe trainingsschema erbij.",
       "syncWait": "Kalenderupdates wachten totdat {{service}} is verbonden.",
       "timeOff": "Afwezig van {{start}} tot {{end}}",
       "title": "Trainingsschema aanmaken",
@@ -1338,7 +1712,8 @@
       "didIReadThis": "Heb ik het goed begrepen?",
       "iUnderstood": "Zo begreep ik het",
       "skipForNow": "Voorlopig overslaan",
-      "youWrote": "Je schreef"
+      "youWrote": "Je schreef",
+      "workoutSummaryNoGuidance": "{{name}} · {{minutes}} min"
     },
     "planReference": {
       "active": "Actief",
@@ -1351,12 +1726,13 @@
       "emptyWeek": "Geen trainingen in deze week.",
       "minutes": "{{minutes}} min",
       "noGoal": "Geen doel vastgelegd",
-      "openPlan": "Plan openen",
+      "openCalendar": "Kalender openen",
+      "openDetails": "Details van het trainingsschema openen",
+      "openWorkout": "Training openen",
       "phase": "Fase",
       "purpose": "Doel",
       "safetyGuardrail": "Veiligheidsgrens",
       "status": "Status",
-      "targets": "Streefwaarden",
       "unavailable": "Niet beschikbaar",
       "weekProgress": "{{week}} van {{total}}",
       "weekTitle": "Week {{week}} van {{total}}",
@@ -1370,7 +1746,8 @@
       "removeLabel": "Bericht {{number}} uit de wachtrij verwijderen",
       "retry": "Onderbroken bericht opnieuw proberen",
       "run": "Opdracht uitvoeren",
-      "title": "Berichten in de wachtrij"
+      "title": "Berichten in de wachtrij",
+      "waitingForRetry": "Wordt verzonden nadat je het vorige bericht opnieuw probeert of verwerpt."
     },
     "slashPopup": {
       "choose": "kiezen",
@@ -1380,7 +1757,8 @@
     },
     "spend": {
       "belowAmount": "<{{amount}}",
-      "capReached": "Je hebt je uitgavenlimiet van {{amount}} voor vandaag bereikt. Je kunt blijven chatten. Dit is een waarschuwing en blokkeert niets."
+      "capReached": "Je hebt je uitgavenlimiet van {{amount}} voor vandaag bereikt. Je kunt blijven chatten. Dit is een waarschuwing en blokkeert niets.",
+      "capReachedStop": "Je hebt je uitgavenlimiet van {{amount}} voor vandaag bereikt. Nieuwe berichten wachten tot morgen, of verhoog de limiet of zet hem op Waarschuwen in Instellingen › Uitgaven."
     },
     "supportingEvent": {
       "accepted": "Geaccepteerd aanvullend evenement",
@@ -1423,7 +1801,7 @@
       "noPlan": "Geen huidig trainingsschema",
       "notAvailable": "Nog niet beschikbaar",
       "noWorkout": "Geen training vandaag",
-      "openPlan": "Plan openen",
+      "openPlan": "Kalender openen",
       "power": "{{watts}} W",
       "recentLoad": "Recente trainingsbelasting",
       "refreshUnavailable": "Opgeslagen context wordt getoond. Vernieuwen is niet beschikbaar.",
@@ -1439,38 +1817,11 @@
       "athleteLabel": "Je bericht",
       "choice": "Gevolg van je keuze",
       "coachLabel": "Antwoord van de coach",
-      "continue": "Doorgaan in Plan",
       "handoff": {
-        "change": "Bekijk een gestructureerd voorstel in Plan. Er verandert niets totdat je het goedkeurt.",
-        "creation": "Vul de resterende gegevens in Plan in en bekijk daarna het concept voordat je het toepast.",
-        "question": "Open Plan met deze vraag en de relevante chatcontext erbij."
+        "ended": "Dit verzoek ging naar de oude pagina Plan. Stel je vraag hier in Chat om verder te gaan."
       },
       "label": "Gesprek met de coach",
-      "openPlan": "Plan openen",
-      "request": "Verzoek voor Plan",
-      "result": "Resultaat in Plan",
-      "retry": "Opnieuw proberen",
-      "reviewPlan": "Bekijken in Plan",
-      "status": {
-        "applied": "Toegevoegd aan Plan",
-        "checking": "Controleren",
-        "dateConflict": "Datumconflict",
-        "failed": "Kon niet worden geopend",
-        "notAdded": "Niet toegevoegd",
-        "opening": "Openen",
-        "review": "Moet worden bekeken",
-        "saveFailed": "Opslaan mislukt",
-        "updated": "Bijgewerkt voorstel"
-      },
-      "summary": {
-        "applyFailed": "Het voorstel blijft bewaard en het actieve trainingsschema blijft ongewijzigd.",
-        "creation": "Plan wacht op de gegevens die nodig zijn om een concept te maken.",
-        "draft": "De training is beschikbaar voor het nog niet toegepaste concept.",
-        "failed": "Het verzoek kon niet veilig worden afgeleverd.",
-        "opening": "De training en je chatcontext blijven bij elkaar.",
-        "retry": "Het verzoek is opgeslagen. Opnieuw proberen maakt geen duplicaat.",
-        "review": "Bekijk het gestructureerde voorstel in Plan. Het actieve trainingsschema blijft ongewijzigd."
-      }
+      "request": "Verzoek voor Plan"
     },
     "view": {
       "closeContext": "Sluiten",
@@ -1489,6 +1840,367 @@
     }
   },
   "plan": {
+    "calendar": {
+      "activity": {
+        "extra": "Extra",
+        "untitled": "Rit"
+      },
+      "approve": {
+        "approve": "Goedkeuren",
+        "approveCount_one": "{{count}} training goedkeuren",
+        "approveCount_other": "{{count}} trainingen goedkeuren",
+        "body_one": "{{count}} training wordt toegevoegd aan je intervals.icu-kalender. Wat er al staat, wordt niet gewijzigd of verwijderd. Je fietscomputer downloadt deze van intervals.icu.",
+        "body_other": "{{count}} trainingen worden toegevoegd aan je intervals.icu-kalender. Wat er al staat, wordt niet gewijzigd of verwijderd. Je fietscomputer downloadt ze allemaal van intervals.icu.",
+        "captionFirst": "Set trainingswijzigingen · uit je nieuwe trainingsschema",
+        "captionWeek": "Set trainingswijzigingen · volgende trainingsweek",
+        "connect": "intervals.icu verbinden",
+        "dayRange": "{{first}}–{{last}}",
+        "failed": "Verzonden: {{sent}} van {{total}}. Mislukt: {{days}}, omdat intervals.icu niet reageerde.",
+        "ftp": {
+          "byFeel": "Verzenden met streefwaarden op gevoel",
+          "failed": "Je FTP is niet ingesteld: intervals.icu reageerde niet. Er is nog niets verzonden.",
+          "fromToday": "Vanaf vandaag. Eerdere ritten houden hun FTP.",
+          "header": "Je FTP",
+          "icuHas": "intervals.icu heeft nu een FTP: {{watts}} W. Je trainingen gebruiken die, dus de app stelt {{chosen}} W niet in.",
+          "icuHasSame": "intervals.icu heeft je FTP van {{watts}} W al, dus de app hoeft die niet in te stellen.",
+          "noRide": "intervals.icu heeft geen fietsinstellingen meer. Voeg de sport 'Ride' toe in je sportinstellingen en probeer het daarna opnieuw.",
+          "sets": "Stelt je FTP in intervals.icu in op {{watts}} W"
+        },
+        "loginBody": "Latere weken worden alleen verzonden terwijl de app draait; een gesloten venster is geen probleem. Zet dit aan zodat ze op tijd worden verzonden. Het is dezelfde schakelaar als in Instellingen.",
+        "loginTitle": "Enduragent starten bij inloggen",
+        "notConnected": "intervals.icu is niet verbonden. Het trainingsschema is opgeslagen en deze trainingen wachten hier, gemarkeerd als 'alleen in het trainingsschema'.",
+        "notNow": "Niet nu",
+        "refused": "Deze set wijzigingen is verouderd. De kalender toont nu het nieuwste trainingsschema.",
+        "replace": {
+          "approve": "Goedkeuren: {{off}} eraf, {{on}} erbij",
+          "bannerDetail_one": "{{count}} training uit {{old}} staat er nog, dus je fietscomputer toont het oude trainingsschema.",
+          "bannerDetail_other": "{{count}} trainingen uit {{old}} staan er nog, dus je fietscomputer toont het oude trainingsschema.",
+          "bannerLead": "Je nieuwe trainingsschema staat nog niet in intervals.icu.",
+          "bodyOff_one": "{{count}} training uit {{old}} wordt vanaf morgen weggehaald.",
+          "bodyOff_other": "{{count}} trainingen uit {{old}} worden vanaf morgen weggehaald.",
+          "bodyOn_one": "Zodra die weg zijn, wordt {{count}} training uit je nieuwe trainingsschema toegevoegd. Je fietscomputer downloadt die van intervals.icu.",
+          "bodyOn_other": "Zodra die weg zijn, worden {{count}} trainingen uit je nieuwe trainingsschema toegevoegd. Je fietscomputer downloadt elke nieuwe training van intervals.icu.",
+          "bodyOnAfterOne_one": "Zodra die weg is, wordt {{count}} training uit je nieuwe trainingsschema toegevoegd. Je fietscomputer downloadt die van intervals.icu.",
+          "bodyOnAfterOne_other": "Zodra die weg is, worden {{count}} trainingen uit je nieuwe trainingsschema toegevoegd. Je fietscomputer downloadt elke nieuwe training van intervals.icu.",
+          "caption": "Set trainingswijzigingen · je nieuwe trainingsschema vervangt {{old}}",
+          "checking_one": "Controleren of die weg is…",
+          "checking_other": "Controleren of die weg zijn…",
+          "offHeader_one": "Gaat eraf · {{old}} · {{count}} training",
+          "offHeader_other": "Gaan eraf · {{old}} · {{count}} trainingen",
+          "onHeader": "Komt erbij · je nieuwe trainingsschema",
+          "removeChanges_one": "Ook die je hebt gewijzigd verwijderen",
+          "removeChanges_other": "Ook die {{count}} die je hebt gewijzigd verwijderen",
+          "removeFailed": "Weggehaald: {{done}} van {{total}}. Mislukt: {{days}}, omdat intervals.icu niet reageerde. Er is nog niets uit je nieuwe trainingsschema verzonden.",
+          "removing_one": "{{count}} training uit intervals.icu weghalen…",
+          "removing_other": "{{count}} trainingen uit intervals.icu weghalen…",
+          "staysChanged": "{{name}} · door jou gewijzigd in intervals.icu",
+          "staysHeader": "Blijft in intervals.icu",
+          "staysToday": "{{name}} · vandaag",
+          "title": "intervals.icu overzetten naar je nieuwe trainingsschema?"
+        },
+        "retry": "Opnieuw proberen",
+        "sending_one": "{{count}} training naar intervals.icu verzenden…",
+        "sending_other": "{{count}} trainingen naar intervals.icu verzenden…",
+        "titleFirstOne": "Deze trainingsweek naar intervals.icu verzenden?",
+        "titleFirstTwo": "De eerste twee trainingsweken naar intervals.icu verzenden?",
+        "titleWeek": "Week {{week}} naar intervals.icu verzenden?",
+        "weekHeader": "Week {{week}} · {{range}}",
+        "weekHeaderCount_one": "Week {{week}} · {{range}} · {{count}} training",
+        "weekHeaderCount_other": "Week {{week}} · {{range}} · {{count}} trainingen"
+      },
+      "banner": {
+        "detail_one": "{{count}} training, {{duration}}, vanaf {{date}}. De week wordt verzonden zodra je goedkeurt.",
+        "detail_other": "{{count}} trainingen, {{duration}}, vanaf {{date}}. De week wordt verzonden zodra je goedkeurt.",
+        "firstLead": "Je trainingsschema staat nog niet in intervals.icu.",
+        "firstOne_one": "Je eerste trainingsweek, {{count}} training, wacht op je goedkeuring.",
+        "firstOne_other": "Je eerste trainingsweek, {{count}} trainingen, wacht op je goedkeuring.",
+        "firstOneFtp_one": "Je eerste trainingsweek, {{count}} training, en je FTP van {{watts}} W wachten op je goedkeuring.",
+        "firstOneFtp_other": "Je eerste trainingsweek, {{count}} trainingen, en je FTP van {{watts}} W wachten op je goedkeuring.",
+        "firstTwo_one": "Je eerste twee trainingsweken, {{count}} training, wachten op je goedkeuring.",
+        "firstTwo_other": "Je eerste twee trainingsweken, {{count}} trainingen, wachten op je goedkeuring.",
+        "firstTwoFtp_one": "Je eerste twee trainingsweken, {{count}} training, en je FTP van {{watts}} W wachten op je goedkeuring.",
+        "firstTwoFtp_other": "Je eerste twee trainingsweken, {{count}} trainingen, en je FTP van {{watts}} W wachten op je goedkeuring.",
+        "lead": "Week {{week}} is klaar:",
+        "review": "Bekijken en goedkeuren"
+      },
+      "column": {
+        "trainingWeek": "Trainingsweek",
+        "week": "Week"
+      },
+      "copy": {
+        "changed": "Gewijzigd in intervals.icu",
+        "deleted": "Verwijderd in intervals.icu",
+        "moved": "Verplaatst naar {{date}} in intervals.icu",
+        "movedByYou": "Door jou verplaatst van {{weekday}}",
+        "notSent": "Niet verzonden: intervals.icu reageerde niet",
+        "editedLength": "{{intervals}} hier, {{plan}} in het trainingsschema",
+        "movedFrom": "van {{date}}",
+        "movedIn": "Verplaatst in intervals.icu"
+      },
+      "day": {
+        "beforePlan": "Voor het trainingsschema",
+        "rest": "Rustdag",
+        "today": "{{day}} · Vandaag",
+        "weekStarts": "{{day}} · Week {{week}}"
+      },
+      "details": {
+        "aWorkout": "Een training",
+        "cancel": "Annuleren",
+        "close": "Sluiten",
+        "datesLabel": "Datums",
+        "datesValue": "{{start}} tot {{end}}",
+        "endAction": "Trainingsschema beëindigen",
+        "endChanged": "Het trainingsschema is intussen gewijzigd en is daarom niet beëindigd. Open de details van het trainingsschema opnieuw.",
+        "endChanges_one": "{{count}} training die je in intervals.icu hebt gewijzigd, blijft staan als je eigen training:",
+        "endChanges_other": "{{count}} trainingen die je in intervals.icu hebt gewijzigd, blijven staan als je eigen trainingen:",
+        "endFailed": "De app reageerde niet, dus het beëindigen kon niet worden bevestigd. Probeer het opnieuw.",
+        "endRemoveChanges_one": "Die ook verwijderen",
+        "endRemoveChanges_other": "Die {{count}} ook verwijderen",
+        "endRemoves_one": "Verwijdert vanaf morgen {{count}} training.",
+        "endRemoves_other": "Verwijdert vanaf morgen {{count}} trainingen.",
+        "endRemovesNone": "Er wordt niets uit intervals.icu verwijderd.",
+        "endSectionBody": "Stopt het trainingsschema vandaag. De volgende stap toont de trainingen die vanaf morgen worden verwijderd; de training van vandaag en eerdere trainingen blijven staan. Trainingen die je in intervals.icu hebt gewijzigd, blijven als je eigen trainingen staan, tenzij je kiest om ze te verwijderen.",
+        "endSectionTitle": "Trainingsschema beëindigen",
+        "endTitle": "Trainingsschema beëindigen?",
+        "endToday": "De training van vandaag, {{name}}, blijft in intervals.icu staan.",
+        "historyChange": "Wijziging aan het trainingsschema: {{title}}",
+        "historyKept": "{{day}} gewijzigd in intervals.icu; je hebt {{length}} behouden",
+        "historyKeptVersion": "{{day}} gewijzigd in intervals.icu; je hebt jouw versie behouden",
+        "historyMoved": "{{name}} door jou verplaatst van {{from}} naar {{to}}",
+        "historySaved": "Trainingsschema opgeslagen",
+        "historyTitle": "Geschiedenis van het trainingsschema",
+        "loading": "Trainingsschema lezen…",
+        "open": "Details van het trainingsschema",
+        "phasesLabel": "Fasen",
+        "planLabel": "Trainingsschema",
+        "planValue_one": "{{name}} · {{count}} trainingsweek",
+        "planValue_other": "{{name}} · {{count}} trainingsweken",
+        "progressTitle": "Voortgang",
+        "raceLabel": "Wedstrijd",
+        "replaceAction": "Trainingsschema vervangen",
+        "replaceBody": "Stelt met de coach een nieuw trainingsschema op. Wat er in intervals.icu verandert, krijg je als één set wijzigingen voordat er iets wordt geschreven. Na je goedkeuring worden eerst de trainingen van het oude trainingsschema vanaf morgen weggehaald en gecontroleerd, daarna worden de eerste twee weken van het nieuwe trainingsschema verzonden.",
+        "replaceTitle": "Trainingsschema vervangen",
+        "title": "Details van het trainingsschema",
+        "unavailable": "De details van het trainingsschema konden niet worden gelezen. Probeer het opnieuw.",
+        "weeksDone_one": "{{done}} van {{count}} trainingsweek voltooid.",
+        "weeksDone_other": "{{done}} van {{count}} trainingsweken voltooid.",
+        "workoutsDone_one": "{{done}} van {{count}} training gedaan, volgens planning of anders. Gemist: {{missed}}. Te bevestigen: {{toConfirm}}.",
+        "workoutsDone_other": "{{done}} van {{count}} trainingen gedaan, volgens planning of anders. Gemist: {{missed}}. Te bevestigen: {{toConfirm}}."
+      },
+      "distance": {
+        "kilometres": "{{kilometres}} km"
+      },
+      "doneOf": "{{done}} van {{planned}}",
+      "duration": {
+        "hoursMinutes": "{{hours}}u {{minutes}}m",
+        "minutes": "{{minutes}}m"
+      },
+      "move": {
+        "beingMoved": "{{name}}, wordt verplaatst",
+        "cancel": "Annuleren",
+        "cardOpen": "De training van {{day}} is gewijzigd in intervals.icu. Kies eerst 'Behouden' of 'Terugzetten' en verplaats de training daarna.",
+        "clash": "Op {{weekday}} staat al {{workouts}}",
+        "confirm": "Verplaatsen",
+        "earlier": "Eerdere dag",
+        "failed": "De app reageerde niet, dus er is niets verplaatst. Probeer het opnieuw.",
+        "keepBoth": "Beide op {{weekday}} houden",
+        "later": "Latere dag",
+        "leaves": "De training wordt uit intervals.icu gehaald totdat week {{week}} wordt verzonden.",
+        "movedOff": "{{name}} wordt uit intervals.icu gehaald totdat week {{week}} wordt verzonden.",
+        "movedOn": "{{name}} komt op intervals.icu voor {{date}}.",
+        "notMovable": "Deze training kan niet naar die dag, dus er is niets verplaatst.",
+        "onIntervals": "De training wordt ook in intervals.icu verplaatst, zodat je fietscomputer die voor {{weekday}} krijgt.",
+        "planOnly": "De training wordt in het trainingsschema verplaatst. intervals.icu krijgt die zodra de week wordt verzonden.",
+        "refused": "Het trainingsschema kon deze verplaatsing niet overnemen, dus er is niets verplaatst.",
+        "swap_one": "Wisselen: {{names}} gaat naar {{date}}",
+        "swap_other": "Wisselen: {{names}} gaan naar {{date}}",
+        "swappedOff_one": "{{names}} wordt uit intervals.icu gehaald totdat week {{week}} wordt verzonden.",
+        "swappedOff_other": "{{names}} worden uit intervals.icu gehaald totdat week {{week}} wordt verzonden.",
+        "swappedOn_one": "{{names}} komt op intervals.icu voor {{date}}.",
+        "swappedOn_other": "{{names}} komen op intervals.icu voor {{date}}.",
+        "title": "{{name}} naar {{day}} verplaatsen?",
+        "weeksChange": "Week {{from}} wordt {{fromTotal}} en week {{to}} wordt {{toTotal}}.",
+        "weekStays": "De week blijft {{total}}."
+      },
+      "next": "Volgende week",
+      "noPlan": {
+        "body": "Een trainingsschema zet trainingen op deze dagen en in je intervals.icu-kalender, waar je fietscomputer ze ophaalt. De coach stelt het samen met je op in Chat, en er wordt niets verzonden totdat je het goedkeurt.",
+        "start": "Een trainingsschema starten in Chat",
+        "title": "Nog geen trainingsschema"
+      },
+      "outcome": {
+        "doneAsPlanned": "Gedaan volgens planning",
+        "doneDifferently": "Anders gedaan",
+        "isThisIt": "Is het deze?",
+        "missed": "Gemist",
+        "missedDetail": "{{planned}} · geen activiteit",
+        "moved": "Verplaatst naar {{date}}",
+        "notSyncedYet": "Nog niet gesynchroniseerd",
+        "removedByYou": "Door jou verwijderd",
+        "rideSynced": "Een rit gesynchroniseerd",
+        "rideSyncedLength": "Een rit van {{duration}} gesynchroniseerd",
+        "noActivity": "Geen activiteit"
+      },
+      "previous": "Vorige week",
+      "range": {
+        "crossMonth": "{{start}}–{{end}}",
+        "sameMonth": "{{startDay}}–{{end}}"
+      },
+      "refreshFailed": "De kalender kon niet worden vernieuwd.",
+      "retry": "Opnieuw proberen",
+      "season": {
+        "race": "Wedstrijd op {{date}}",
+        "week": "Week {{week}}, {{range}}"
+      },
+      "separator": " · ",
+      "status": {
+        "approveFrom": "Goedkeuren vanaf {{date}}",
+        "goesOut": "Wordt verzonden op {{date}}",
+        "notSentYet": "Nog niet op intervals.icu",
+        "onIntervals": "Op intervals.icu",
+        "waitingForApprove": "Wacht op goedkeuring",
+        "notConnected": "intervals.icu is niet verbonden"
+      },
+      "subtitle": {
+        "ended": "{{name}} · beëindigd",
+        "noPlan": "Geen trainingsschema · je activiteiten uit intervals.icu",
+        "starts": "{{name}} · start op {{date}}",
+        "week": "{{name}} · Trainingsweek {{week}} van {{total}}",
+        "weekPhase": "{{name}} · Trainingsweek {{week}} van {{total}} · {{phase}}"
+      },
+      "today": "Vandaag",
+      "unavailable": "De kalender kon niet worden geladen.",
+      "week": {
+        "activities_one": "{{duration}} · {{count}} activiteit",
+        "activities_other": "{{duration}} · {{count}} activiteiten",
+        "crossing": "Week {{from}} → {{to}}",
+        "endsOn": "tot {{date}}",
+        "label": "Week {{week}}",
+        "load": "Trainingsbelasting {{load}}",
+        "nextStarts": "Week {{week}} start op {{date}}",
+        "nothingPlanned": "Niets gepland",
+        "planned": "{{planned}} gepland",
+        "planOnly": "{{planned}} · alleen in het trainingsschema",
+        "soFar": "{{duration}} tot nu toe",
+        "startsOn": "start op {{date}}",
+        "toConfirm_one": "{{count}} rit te bevestigen",
+        "toConfirm_other": "{{count}} ritten te bevestigen"
+      },
+      "changes": {
+        "body": "Het trainingsschema en intervals.icu blijven zoals ze zijn tot je kiest.",
+        "deleted_one": "{{count}} verwijderd",
+        "deleted_other": "{{count}} verwijderd",
+        "edited_one": "{{count}} bewerkt",
+        "edited_other": "{{count}} bewerkt",
+        "lead_one": "{{count}} training is gewijzigd in intervals.icu.",
+        "lead_other": "{{count}} trainingen zijn gewijzigd in intervals.icu.",
+        "leadSplit_one": "{{count}} training is gewijzigd in intervals.icu:",
+        "leadSplit_other": "{{count}} trainingen zijn gewijzigd in intervals.icu:",
+        "moved_one": "{{count}} verplaatst",
+        "moved_other": "{{count}} verplaatst",
+        "parts": "{{parts}}."
+      },
+      "change": {
+        "close": "Sluiten",
+        "columnIntervals": "Nu in intervals.icu",
+        "columnPlan": "In je trainingsschema",
+        "compare": "Het trainingsschema en intervals.icu naast elkaar",
+        "editedAt": "Bewerkt in intervals.icu op {{day}} om {{time}}.",
+        "failed": "intervals.icu reageerde niet, dus er is niets gewijzigd. Probeer het opnieuw.",
+        "keepDeleted": "Verwijderd laten",
+        "keepDeletedBody": "Het trainingsschema markeert {{day}} als 'Door jou verwijderd'.",
+        "keepEditedAction": "{{length}} behouden",
+        "keepEditedBody": "Het trainingsschema neemt {{length}} over voor {{day}}.",
+        "keepEditedPlain": "Jouw versie behouden",
+        "keepMovedAction": "{{day}} behouden",
+        "keepMovedBody": "Het trainingsschema volgt intervals.icu en verplaatst de training naar {{day}}.",
+        "keepTitle": "Jouw versie behouden",
+        "loading": "Training lezen uit intervals.icu…",
+        "putBackDeleted": "Terugzetten",
+        "putBackDeletedBody": "{{name}} gaat terug naar {{day}} in intervals.icu, zodat je fietscomputer de training krijgt.",
+        "putBackDeletedLengthBody": "{{name}} ({{length}}) gaat terug naar {{day}} in intervals.icu, zodat je fietscomputer de training krijgt.",
+        "putBackEditedAction": "{{length}} terugzetten",
+        "putBackEditedBody": "intervals.icu gaat terug naar {{length}}.",
+        "putBackEditedPlain": "Versie van het trainingsschema terugzetten",
+        "putBackMovedAction": "Terugzetten naar {{day}}",
+        "putBackMovedBody": "intervals.icu zet de training terug naar {{day}}.",
+        "putBackTitle": "Versie van het trainingsschema terugzetten",
+        "putBackToday": "Je fietscomputer krijgt de training als die de training van vandaag nog niet heeft gedownload.",
+        "refused": "Het trainingsschema kon deze wijziging niet overnemen, dus er is niets gewijzigd.",
+        "rowDay": "Dag",
+        "rowLength": "Duur",
+        "rowName": "Naam",
+        "rowSteps": "Stappen",
+        "sheet": "Gewijzigd in intervals.icu",
+        "titleDeleted": "Je hebt deze training verwijderd in intervals.icu",
+        "titleEdited": "Je hebt deze training gewijzigd in intervals.icu",
+        "titleMoved": "Je hebt deze training verplaatst in intervals.icu",
+        "unavailable": "intervals.icu reageerde niet, dus de training kon niet worden gelezen. Er is niets gewijzigd.",
+        "weekDrops": "De week daalt naar {{total}}.",
+        "weekGrows": "De week stijgt naar {{total}}."
+      },
+      "workout": {
+        "ask": "De coach vragen dit te wijzigen",
+        "askDraft": "Wijzig “{{name}}” op {{day}}:",
+        "byFeel": "Streefwaarden op gevoel tot er een FTP is ingesteld.",
+        "close": "Sluiten",
+        "export": "Trainingen van deze dag exporteren",
+        "ftpLine": "Streefwaarden gebruiken FTP {{watts}} W uit intervals.icu.",
+        "ftpLinePending": "Streefwaarden gebruiken FTP {{watts}} W, die in intervals.icu wordt ingesteld zodra je goedkeurt.",
+        "load": "Trainingsbelasting ≈ {{load}}",
+        "max": "Max",
+        "move": "Verplaatsen…",
+        "moving": "Wordt verplaatst in intervals.icu",
+        "note": {
+          "counter": "{{used}} van {{max}}",
+          "failed": "Je notitie is niet opgeslagen.",
+          "help": "Alleen de coach leest dit. Het gaat niet naar intervals.icu.",
+          "placeholder": "Is er iets wat de coach vóór deze rit moet weten?",
+          "saved": "Opgeslagen",
+          "saving": "Opslaan…",
+          "title": "Notitie voor de coach",
+          "tryAgain": "Opnieuw proberen"
+        },
+        "onIntervals": "Op intervals.icu",
+        "onIntervalsYours": "Op intervals.icu, met jouw wijziging",
+        "part": {
+          "allOut": "Voluit, constant",
+          "coolDown": "Cooling-down",
+          "interval": "Interval",
+          "main": "Constant",
+          "recovery": "Rustig",
+          "warmUp": "Warming-up"
+        },
+        "percent": "{{percent}}%",
+        "percentRamp": "{{from}} → {{to}}%",
+        "percentRange": "{{low}}–{{high}}%",
+        "planOnly": "Alleen in het trainingsschema, nog niet verzonden",
+        "planOnlyGoesOut": "Alleen in het trainingsschema, wordt verzonden op {{date}}",
+        "planWorkout": "Training uit het trainingsschema",
+        "repeat": "{{times}} × {{duration}}",
+        "repeatDetail": "Intervallen, na elk {{duration}} rustig",
+        "steps": "Stappen",
+        "targetWatts": "{{percent}} · {{watts}}",
+        "today": "Vandaag",
+        "watts": "{{watts}} W",
+        "wattsRamp": "{{from}} → {{to}} W",
+        "wattsRange": "{{low}}–{{high}} W",
+        "why": {
+          "aerobicBase": "Bouwt je aerobe basis op.",
+          "endurance": "Bouwt uithoudingsvermogen op voor lange dagen.",
+          "recover": "Je herstelt terwijl je benen in beweging blijven.",
+          "setFtp": "Stelt je FTP vast: de coach stelt 95% van je beste 20 minuten voor, en jij bevestigt die.",
+          "sustainedPower": "Bouwt vermogen op dat je lang volhoudt, net onder je drempel."
+        },
+        "whyTitle": "Waarom deze training",
+        "zone": {
+          "endurance": "Duur",
+          "ftpTest": "FTP-test",
+          "recovery": "Herstel",
+          "sweetSpot": "Sweet Spot"
+        }
+      }
+    },
     "details": {
       "calendar": {
         "complete": "Opschonen voltooid",
@@ -2800,7 +3512,10 @@
     "error": {
       "intervalsCredentials": "{{service}} heeft het verzoek geweigerd. Controleer je verbinding met {{service}} of je API-sleutel.",
       "intervalsTransient": "Ik kon {{service}} nu niet bereiken. Probeer het zo opnieuw.",
+      "modelUnavailable": "{{provider}} biedt dit model niet meer aan. Kies een ander model bij Instellingen, Coach en stuur je bericht daarna opnieuw.",
+      "openRouterCredits": "Je {{openrouter}}-account heeft niet genoeg tegoed. Voeg tegoed toe bij {{openrouter}} en stuur je bericht daarna opnieuw.",
       "providerCredentials": "De modelaanbieder heeft de API-sleutel geweigerd. Controleer je toegangsgegevens voor de aanbieder.",
+      "providerCredits": "Je {{provider}}-account heeft niet genoeg tegoed. Voeg tegoed toe bij {{provider}} en stuur je bericht daarna opnieuw.",
       "providerDown": "Er zijn problemen bij de modelaanbieder. Probeer het over een paar minuten opnieuw.",
       "rateLimit": "De aanvraaglimiet is bereikt. Probeer het zo opnieuw.",
       "rateLimitDefault": "De aanvraaglimiet is bereikt. Probeer het over ongeveer een minuut opnieuw.",
@@ -2849,6 +3564,9 @@
       "trainingLoad": "trainingsbelasting naar {{load}}",
       "unnamed": "Naamloze training",
       "update": "Training \"{{name}}\" op {{date}} bijwerken: {{detail}}"
+    },
+    "refusal": {
+      "spendCapReached": "De uitgaven aan het taalmodel hebben vandaag je daglimiet van {{cap}} bereikt, dus de coach heeft niet geantwoord. Wil je vandaag verder, verhoog dan de limiet of zet hem op Waarschuwen in Instellingen › Uitgaven."
     }
   },
   "desktop": {

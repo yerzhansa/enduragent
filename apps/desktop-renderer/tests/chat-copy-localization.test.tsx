@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { EMPTY_CHAT_SURFACE } from "../src/state/chat-slice";
 import { EMPTY_SETTINGS_SURFACE } from "../src/state/settings-slice";
 import { useEnduragentStore } from "../src/state/store";
+import { AttachmentPanel } from "../src/ui/chat/AttachmentPanel";
 import { Notice, CoachProgress, RetryBar } from "../src/ui/chat/Notice";
 import { SpendNotice } from "../src/ui/chat/SpendNotice";
 import { chatFeedbackMessage } from "../src/ui/chat/copy";
@@ -71,6 +72,7 @@ describe("Chat status catalog rendering", () => {
             malformedLineCount: 0,
             spendComplete: false,
             capStatus: "reached",
+            capMode: "warn",
             cacheReadTokens: 0,
             knownCacheReadSavingsUsd: 0,
             cacheSavingsComplete: false,
@@ -83,6 +85,27 @@ describe("Chat status catalog rendering", () => {
       chat: { spend: { capReached: "Hai raggiunto il limite di {{amount}}." } },
     });
     expect(screen.getByRole("status")).toHaveTextContent("Hai raggiunto il limite di 0,50 $.");
+  });
+
+  it("renders the Plan Creation load notice from the supplied Italian catalog", async () => {
+    useEnduragentStore.setState({
+      chat: {
+        ...EMPTY_CHAT_SURFACE,
+        planCreationLoadError:
+          "We couldn’t check for an unfinished Plan Creation. Reconnect and try again.",
+      },
+    });
+    await renderWithCatalog(<AttachmentPanel />, {
+      chat: {
+        notice: {
+          planCreationLoadFailure:
+            "Non abbiamo potuto verificare una Plan Creation non finita. Riconnettiti e riprova.",
+        },
+      },
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Non abbiamo potuto verificare una Plan Creation non finita. Riconnettiti e riprova.",
+    );
   });
 
   it("recognizes interpolated preview feedback without treating other text as copy", () => {

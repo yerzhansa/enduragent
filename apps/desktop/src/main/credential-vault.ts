@@ -173,6 +173,7 @@ export interface CredentialVault {
   ): Promise<CredentialDeleteResult>;
   reapplyConfigured(): Promise<void>;
   retryFailed(): Promise<void>;
+  forgetStorageStateAfterReset(): Promise<void>;
 }
 
 interface CredentialVaultOptions {
@@ -323,23 +324,14 @@ export function createCredentialVault(options: CredentialVaultOptions): Credenti
     ((root: string) => syncDirectoryAt(root, options.openCredentialDirectory ?? open));
   const rawSyncCredentialParentDirectory =
     options.syncCredentialParentDirectory ?? ((root: string) => syncDirectoryAt(root, open));
+  const directorySyncUnavailable = (): boolean =>
+    platform === "win32" &&
+    classifyWindowsPrivatePathDurability("directory-sync").kind === "unavailable";
   const syncCredentialDirectory = async (root: string): Promise<void> => {
-    if (
-      platform === "win32" &&
-      classifyWindowsPrivatePathDurability("directory-sync").kind === "unavailable"
-    ) {
-      return;
-    }
-    await rawSyncCredentialDirectory(root);
+    if (!directorySyncUnavailable()) await rawSyncCredentialDirectory(root);
   };
   const syncCredentialParentDirectory = async (root: string): Promise<void> => {
-    if (
-      platform === "win32" &&
-      classifyWindowsPrivatePathDurability("directory-sync").kind === "unavailable"
-    ) {
-      return;
-    }
-    await rawSyncCredentialParentDirectory(root);
+    if (!directorySyncUnavailable()) await rawSyncCredentialParentDirectory(root);
   };
   const renameCredentialFile = options.renameCredentialFile ?? rename;
   const removeCredentialFile = options.removeCredentialFile ?? rm;
@@ -805,12 +797,16 @@ export function createCredentialVault(options: CredentialVaultOptions): Credenti
     }));
   };
 
+  const exclusiveRead = <T>(operation: () => Promise<T>): Promise<T> =>
+    serializeCredentialMutation(async () => {
+      if (durabilityState === "pending") await envelopeExclusive(reconcileDurability);
+      return await exclusive(operation);
+    });
+
   return {
     writeCredential(input, behavior): Promise<CredentialWriteResult> {
       return serializeCredentialMutation(() =>
-        envelopeExclusive(async (proof) => {
-          return await writeCredential(input, behavior, proof);
-        }),
+        envelopeExclusive((proof) => writeCredential(input, behavior, proof)),
       );
     },
 
@@ -843,40 +839,37 @@ export function createCredentialVault(options: CredentialVaultOptions): Credenti
     },
 
     applyLlmSelection(input, catalogSnapshot): Promise<OnboardingLlmSelectionResult> {
-      return serializeCredentialMutation(() =>
-        exclusive(async () => {
-          let selection: OnboardingLlmSelection;
-          let slot: DesktopCredentialSlot;
-          try {
-            selection = parseOnboardingLlmSelection(input);
-            if (isKeylessProvider(selection.provider)) {
-              throw new TypeError();
-            }
-            slot = selection.provider;
-          } catch {
-            return { status: "refused", reason: "invalid-input" };
+      return exclusiveRead(async () => {
+        let selection: OnboardingLlmSelection;
+        let slot: DesktopCredentialSlot;
+        try {
+          selection = parseOnboardingLlmSelection(input);
+          if (isKeylessProvider(selection.provider)) {
+            throw new TypeError();
           }
-          const credential = await readSlot(slot);
-          if (credential.state !== "configured" || credential.value === undefined) {
-            return { status: "refused", reason: "credential-required" };
-          }
-          try {
-            const canPublish = options.createRuntimePublicationGuard?.(slot);
-            await options.applyCredential(slot, credential.value, selection, catalogSnapshot);
-            if (canPublish !== undefined && !canPublish()) throw new TypeError();
-            setRuntimeState(slot, "active");
-            return { status: "configured", runtimeReady: true };
-          } catch {
+          slot = selection.provider;
+        } catch {
+          return { status: "refused", reason: "invalid-input" };
+        }
+        const credential = await readSlot(slot);
+        if (credential.state !== "configured" || credential.value === undefined) {
+          return { status: "refused", reason: "credential-required" };
+        }
+        try {
+          const canPublish = options.createRuntimePublicationGuard?.(slot);
+          await options.applyCredential(slot, credential.value, selection, catalogSnapshot);
+          if (canPublish !== undefined && !canPublish()) throw new TypeError();
+          setRuntimeState(slot, "active");
+          return { status: "configured", runtimeReady: true };
+        } catch (error) {
+          if (!(error instanceof CredentialRuntimeRefusal && error.reason === "busy-replying"))
             setRuntimeState(slot, "failed");
-            return { status: "refused", reason: "runtime-unavailable" };
-          }
-        }),
-      );
+          return { status: "refused", reason: "runtime-unavailable" };
+        }
+      });
     },
 
-    credentialStatuses(): Promise<readonly CredentialSlotStatus[]> {
-      return exclusive(credentialStatuses);
-    },
+    credentialStatuses: () => envelopeExclusive(credentialStatuses),
 
     deleteCredential(slot, deleteOptions): Promise<CredentialDeleteResult> {
       return serializeCredentialMutation(() =>
@@ -914,24 +907,25 @@ export function createCredentialVault(options: CredentialVaultOptions): Credenti
           const shouldClearRuntime = runtimeStatus === "active" || runtimeStatus === "failed";
           let credential: ReadCredential | undefined;
           let authorizeRemoval: (() => Promise<boolean>) | undefined;
+          const removalRefusal = (read: ReadCredential): CredentialDeleteResult | undefined => {
+            if (read.state === "missing") return { slot, status: "refused", reason: "not-found" };
+            if (read.state === "configured" && read.value !== undefined) return undefined;
+            return {
+              slot,
+              status: "refused",
+              reason:
+                encryptionRefusal(options.encryption, platform) === undefined
+                  ? "storage-failed"
+                  : "encryption-unavailable",
+            };
+          };
           if (removalState === "keychain-dependent") {
             if (encryptionRefusal(options.encryption, platform) !== undefined) {
               return { slot, status: "refused", reason: "encryption-unavailable" };
             }
             credential = await readSlot(slot);
-            if (credential.state === "missing") {
-              return { slot, status: "refused", reason: "not-found" };
-            }
-            if (credential.state !== "configured" || credential.value === undefined) {
-              return {
-                slot,
-                status: "refused",
-                reason:
-                  encryptionRefusal(options.encryption, platform) === undefined
-                    ? "storage-failed"
-                    : "encryption-unavailable",
-              };
-            }
+            const refused = removalRefusal(credential);
+            if (refused !== undefined) return refused;
             const revalidate = options.revalidateEnvelopeRemoval;
             if (proof === undefined || revalidate === undefined) {
               return { slot, status: "refused", reason: "encryption-unavailable" };
@@ -949,19 +943,8 @@ export function createCredentialVault(options: CredentialVaultOptions): Credenti
           }
           if (removalState === "unverified" && platform !== "darwin" && shouldClearRuntime) {
             credential = await readSlot(slot);
-            if (credential.state === "missing") {
-              return { slot, status: "refused", reason: "not-found" };
-            }
-            if (credential.state !== "configured" || credential.value === undefined) {
-              return {
-                slot,
-                status: "refused",
-                reason:
-                  encryptionRefusal(options.encryption, platform) === undefined
-                    ? "storage-failed"
-                    : "encryption-unavailable",
-              };
-            }
+            const refused = removalRefusal(credential);
+            if (refused !== undefined) return refused;
           }
           let runtimeCleared = false;
           if (shouldClearRuntime) {
@@ -975,7 +958,10 @@ export function createCredentialVault(options: CredentialVaultOptions): Credenti
               }
               if (cleared !== "cleared" && cleared !== "not-active") throw new TypeError();
               runtimeCleared = cleared === "cleared";
-            } catch {
+            } catch (error) {
+              if (error instanceof CredentialRuntimeRefusal && error.reason === "busy-replying") {
+                return { slot, status: "refused", reason: "runtime-unavailable" };
+              }
               setRuntimeState(slot, "failed");
               return { slot, status: "refused", reason: "runtime-state-diverged" };
             }
@@ -1041,7 +1027,15 @@ export function createCredentialVault(options: CredentialVaultOptions): Credenti
       );
     },
 
-    reapplyConfigured: () => serializeCredentialMutation(() => exclusive(reapplyConfigured)),
-    retryFailed: () => serializeCredentialMutation(() => exclusive(retryFailed)),
+    reapplyConfigured: () => exclusiveRead(reapplyConfigured),
+    retryFailed: () => exclusiveRead(retryFailed),
+    forgetStorageStateAfterReset: () =>
+      exclusive(async () => {
+        uncertainSlots.clear();
+        durabilityState = "pending";
+        durabilityReconciliation = undefined;
+        parentDirectoryVerified = false;
+        windowsDirectory = undefined;
+      }),
   };
 }

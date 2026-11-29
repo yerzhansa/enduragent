@@ -1,10 +1,9 @@
 import { providerLabelMessage } from "../settings/copy";
 import {
   aiRowMessageCopy,
+  chatGptPanelMessages,
   claudeCliIdentityMessage,
   claudeCliNoteMessage,
-  modelHintMessage,
-  modelLabelMessage,
 } from "./copy";
 import { msg } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
@@ -12,10 +11,8 @@ import { Menu } from "@base-ui/react/menu";
 import { isKeylessProvider } from "@enduragent/coach-contract";
 import { Check } from "lucide-react";
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { Button, buttonVariants } from "@enduragent/ui";
-import { cn } from "@enduragent/ui";
+import { Button, buttonVariants, cn } from "@enduragent/ui";
 import {
-  CUSTOM_MODEL_SELECTION,
   DESKTOP_CREDENTIAL_SLOTS,
   ONBOARDING_LLM_PROVIDER_LABELS,
 } from "../../onboarding/constants";
@@ -25,6 +22,7 @@ import {
   type OnboardingSurfaceState,
 } from "../../onboarding/controller";
 import { chatGptReady, chatGptSignedIn, chatGptUiPhase } from "../../onboarding/machine";
+import { setupOperationRunning } from "../../onboarding/setup-operation";
 import {
   apiKeyProviders,
   errorSection,
@@ -53,20 +51,18 @@ import {
   API_KEY_PANEL_HINT,
   CHATGPT_CANCEL_LABEL,
   CHATGPT_CANCEL_SIGN_IN_LABEL,
-  CHATGPT_ACTIVATION_FAILURE_COPY,
   CHATGPT_PANEL_HINT,
-  CHATGPT_PHASE_COPY,
   CHATGPT_REFUSAL_COPY,
-  CHATGPT_RETRY_ACTIVATION_LABEL,
-  CHATGPT_SIGN_IN_LABEL,
   CLAUDE_CLI_RECHECK_LABEL,
   ERROR_COPY,
+  SETUP_LANE_LABELS,
   SETUP_LANE_MENU_HINTS,
   SETUP_MENU_LABEL,
   SETUP_ROW_CHECKING_SUBTITLE,
 } from "./copy";
 import { CredentialField } from "./CredentialField";
 import { InfoTip } from "./InfoTip";
+import { OpenRouterPanel, openRouterPanelState } from "./OpenRouterPanel";
 import {
   CredentialDeleteButton,
   CredentialDeleteConfirmation,
@@ -80,6 +76,7 @@ import {
   SETUP_LABEL_CLASS,
   SETUP_SELECT_CLASS,
 } from "./SetupCard";
+import { SetupModelFields } from "./SetupModelFields";
 import { SetupError, SetupRow, SetupSubPanel } from "./SetupRow";
 import type { SetupPlacement } from "./OnboardingWizard";
 
@@ -113,11 +110,13 @@ export function AiRow(props: {
       : nonTelegramSettingsMutationActive(state.settings),
   );
   const repairRequired = repairRequiredCredential(credentialSettings) !== null;
-  const controlsDisabled =
-    busy ||
+  const setupBlocked =
     surface.loading ||
     surface.loadUnavailable ||
     credentialChangesBlocked(credentialSettings, settingsMutating);
+  const controlsDisabled = setupBlocked || setupOperationRunning(surface);
+  const openRouterControlsDisabled =
+    setupBlocked || setupOperationRunning(surface, "openrouter-sign-in");
   const provider = draft?.provider.provider ?? null;
   const parsedDraft = llmSelectionFromDraft(draft ?? undefined);
   const chatGptIsReady = chatGptReady(wizard);
@@ -153,9 +152,18 @@ export function AiRow(props: {
     draftIsActive || showsActiveProviderOutsideCatalogue || (picked === null && idleProviderReady);
   const chatGptPhase = chatGptUiPhase(wizard);
   const chatGptStored = chatGptSignedIn(wizard);
+  const chatGptOnFile = wizard.chatGptCredentialState !== "absent";
   const chatGptLoginPending =
     chatGptPhase === "waiting-for-browser" || chatGptPhase === "completing-sign-in";
-  const chatGptActivating = chatGptPhase === "activating-coach";
+  const openRouter = surface.openRouter;
+  const openRouterStored = wizard.credentialStatus.openrouter === "configured";
+  const previousOpenRouterPhase = useRef(openRouter.signIn.phase);
+  const closePanel = (): void => {
+    actions?.openRouter.dismiss();
+    setPanelLane(null);
+    setPicked(null);
+    setRestoreDraft(null);
+  };
 
   useEffect(() => {
     if (operation === "provider-requested") {
@@ -169,21 +177,21 @@ export function AiRow(props: {
     }
     if (operation !== null && !busy) {
       const succeeded = wizard.fixedError === null && operation === "provider-running" && ready;
-      if (succeeded) {
-        setPanelLane(null);
-        setPicked(null);
-        setRestoreDraft(null);
-      }
+      if (succeeded) closePanel();
       setOperation(null);
     }
   }, [busy, operation, ready, surface.lastCommit, wizard.fixedError]);
 
   useEffect(() => {
-    if (chatGptPhase !== "ready" || panelLane !== "openai-codex") return;
-    setPanelLane(null);
-    setPicked(null);
-    setRestoreDraft(null);
+    if (chatGptPhase === "ready" && panelLane === "openai-codex") closePanel();
   }, [chatGptPhase, panelLane]);
+
+  useEffect(() => {
+    const previous = previousOpenRouterPhase.current;
+    previousOpenRouterPhase.current = openRouter.signIn.phase;
+    const settled = previous === "completing-sign-in" || previous === "failed";
+    if (openRouter.signIn.phase === "idle" && settled && ready) closePanel();
+  }, [openRouter.signIn.phase, ready]);
 
   useEffect(() => {
     const trigger = triggerRef.current;
@@ -209,7 +217,7 @@ export function AiRow(props: {
     (provider !== null &&
       isKeylessProvider(provider) &&
       provider !== "codex-agent" &&
-      (provider !== "openai-codex" || chatGptStored)) ||
+      (provider !== "openai-codex" || chatGptOnFile)) ||
     DESKTOP_CREDENTIAL_SLOTS.some(
       (slot) => slot === provider && wizard.credentialStatus[slot] === "configured",
     );
@@ -229,14 +237,22 @@ export function AiRow(props: {
       : idleProvider,
   );
   const autoChatGptPanel =
-    panelLane === null && provider === "openai-codex" && chatGptStored && !chatGptIsReady;
+    panelLane === null && provider === "openai-codex" && chatGptOnFile && !chatGptIsReady;
+  const openRouterConnected = ready && lane === "openrouter";
+  const autoOpenRouterPanel =
+    panelLane === null &&
+    lane === "openrouter" &&
+    (openRouter.signIn.phase !== "idle" ||
+      (openRouterConnected && openRouter.credit === "never-paid"));
   const panel = repairRequired
     ? null
     : (panelLane === "openai-codex" && chatGptPhase !== "ready") || autoChatGptPanel
       ? "chatgpt"
-      : panelLane === "api-key"
-        ? "api-key"
-        : null;
+      : panelLane === "openrouter" || autoOpenRouterPanel
+        ? "openrouter"
+        : panelLane === "api-key"
+          ? "api-key"
+          : null;
   const lanes = offeredLanes(configuration, wizard, lane);
   const note = claudeCliNoteMessage(configuration, wizard, lane);
   const statusKnown = setupStatusKnown(surface);
@@ -246,19 +262,12 @@ export function AiRow(props: {
     const message = providerLabelMessage(value);
     return message === null ? value : say(message);
   };
-  const modelLabel = (value: string): string => {
-    const message = modelLabelMessage(value);
-    return message === null ? value : say(message);
-  };
-  const modelHint = (value: string): string => {
-    const message = modelHintMessage(value);
-    return message === null ? value : say(message);
-  };
+  const outsideCatalogue = showsActiveProviderOutsideCatalogue ? configuration.active : null;
   const copy = !statusKnown
     ? { title: msg("setup.ai.title"), subtitle: SETUP_ROW_CHECKING_SUBTITLE }
-    : showsActiveProviderOutsideCatalogue
+    : outsideCatalogue !== null
       ? {
-          title: providerLabel(ONBOARDING_LLM_PROVIDER_LABELS[configuration.active!.provider]),
+          title: providerLabel(ONBOARDING_LLM_PROVIDER_LABELS[outsideCatalogue.provider]),
           subtitle: msg("setup.ai.connected"),
         }
       : aiRowMessageCopy(
@@ -266,6 +275,7 @@ export function AiRow(props: {
           wizard,
           ready,
           identityMessage === null ? wizard.claudeCliIdentity : say(identityMessage),
+          openRouter,
         );
   const hasDisplayedProvider = lane !== null || showsActiveProviderOutsideCatalogue;
   const keyProviders = apiKeyProviders(configuration);
@@ -275,12 +285,18 @@ export function AiRow(props: {
 
   const providerForLane = (next: SetupLane): string | null => {
     if (next !== "api-key") return next;
+    if (keyProviders.some((entry) => entry.provider === provider)) return provider;
     const anthropic = keyProviders.find((entry) => entry.provider === "anthropic");
     return (anthropic ?? keyProviders[0])?.provider ?? null;
   };
 
   const choose = (next: SetupLane): void => {
-    const opensPanel = next === "api-key" || (next === "openai-codex" && !chatGptIsReady);
+    if (next !== "openrouter") actions?.openRouter.dismiss();
+    const reactivatesOpenRouter = next === "openrouter" && lane !== next && openRouterStored;
+    const opensPanel =
+      next === "api-key" ||
+      (next === "openai-codex" && !chatGptIsReady) ||
+      (next === "openrouter" && !reactivatesOpenRouter);
     if (opensPanel && panelLane === null) {
       setRestoreDraft(draft === null ? null : { ...draft });
     } else if (!opensPanel) {
@@ -304,9 +320,16 @@ export function AiRow(props: {
       actions.selectProvider(target);
     }
     setPanelLane(opensPanel ? next : null);
+    if (reactivatesOpenRouter) save();
   };
 
-  const revert = (restoreFocus = true): void => {
+  const pasteKeyInstead = (): void => {
+    actions?.selectProvider("openrouter");
+    setPicked("api-key");
+    setPanelLane("api-key");
+  };
+
+  const restoreAndClose = (): void => {
     if (restoreDraft !== null) {
       actions?.selectProvider(restoreDraft.provider.provider);
       actions?.selectModel(restoreDraft.modelChoice);
@@ -314,24 +337,16 @@ export function AiRow(props: {
       actions?.setEndpointMode(restoreDraft.endpointMode);
       actions?.setCustomEndpoint(restoreDraft.customEndpoint);
     }
-    setPicked(null);
-    setRestoreDraft(null);
-    setPanelLane(null);
+    closePanel();
+  };
+
+  const revert = (restoreFocus = true): void => {
+    restoreAndClose();
     if (restoreFocus) triggerRef.current?.focus();
   };
 
   useEffect(() => {
-    if (!repairRequired) return;
-    if (restoreDraft !== null) {
-      actions?.selectProvider(restoreDraft.provider.provider);
-      actions?.selectModel(restoreDraft.modelChoice);
-      actions?.setCustomModel(restoreDraft.customModel);
-      actions?.setEndpointMode(restoreDraft.endpointMode);
-      actions?.setCustomEndpoint(restoreDraft.customEndpoint);
-    }
-    setPicked(null);
-    setRestoreDraft(null);
-    setPanelLane(null);
+    if (repairRequired) restoreAndClose();
   }, [actions, repairRequired, restoreDraft]);
 
   const save = (): void => {
@@ -341,35 +356,26 @@ export function AiRow(props: {
   };
 
   const login = (): void => {
-    if (actions === null || controlsDisabled || chatGptLoginPending || chatGptActivating) return;
+    if (actions === null || controlsDisabled) return;
     actions.startChatGptLogin();
   };
 
-  const chatGptPrimaryLabel = chatGptLoginPending
-    ? say(CHATGPT_PHASE_COPY[chatGptPhase])
-    : chatGptActivating
-      ? say(CHATGPT_PHASE_COPY["activating-coach"])
-      : chatGptStored && !chatGptIsReady
-        ? say(CHATGPT_RETRY_ACTIVATION_LABEL)
-        : say(CHATGPT_SIGN_IN_LABEL);
-  const chatGptStatusCopy =
-    chatGptPhase === "waiting-for-browser" || chatGptPhase === "completing-sign-in"
-      ? say(CHATGPT_PHASE_COPY[chatGptPhase])
-      : chatGptPhase === "signed-in"
-        ? say(CHATGPT_PHASE_COPY["signed-in"])
-        : chatGptPhase === "activating-coach"
-          ? say("setup.ai.chatgptActivating")
-          : chatGptPhase === "ready"
-            ? say(CHATGPT_PHASE_COPY.ready)
-            : chatGptPhase === "activation-failed"
-              ? say(CHATGPT_ACTIVATION_FAILURE_COPY)
-              : null;
+  const chatGptPanel = chatGptPanelMessages(chatGptPhase, chatGptStored && !chatGptIsReady);
+  const chatGptProblem = chatGptPhase === "activation-failed" || chatGptPhase === "sign-in-expired";
 
   return (
     <>
       <SetupRow
         id="ai"
-        status={!statusKnown ? "none" : ready ? "ready" : "pending"}
+        status={
+          !statusKnown
+            ? "none"
+            : !ready
+              ? "pending"
+              : lane === "openrouter" && openRouter.credit === "never-paid"
+                ? "attention"
+                : "ready"
+        }
         title={typeof copy.title === "string" ? copy.title : say(copy.title)}
         subtitle={say(copy.subtitle)}
         announce={panel === null ? "" : say(AI_PANEL_ANNOUNCEMENTS[panel])}
@@ -387,7 +393,7 @@ export function AiRow(props: {
                 <Menu.Trigger
                   ref={triggerRef}
                   data-setup-trigger="ai"
-                  disabled={controlsDisabled || chatGptActivating}
+                  disabled={controlsDisabled}
                   aria-label={
                     hasDisplayedProvider ? say(AI_TRIGGER_LABELS.set) : say(AI_TRIGGER_LABELS.unset)
                   }
@@ -425,8 +431,8 @@ export function AiRow(props: {
                           >
                             <span className="min-w-0 flex-1">
                               <b className="block text-sm font-medium">
-                                {entry === "claude-cli"
-                                  ? "Claude Code"
+                                {entry === "claude-cli" || entry === "openrouter"
+                                  ? SETUP_LANE_LABELS[entry]
                                   : say(
                                       entry === "openai-codex"
                                         ? "setup.ai.lane.chatgpt"
@@ -493,9 +499,7 @@ export function AiRow(props: {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  disabled={
-                    chatGptLoginPending ? surface.loading : controlsDisabled || chatGptActivating
-                  }
+                  disabled={chatGptLoginPending ? surface.loading : controlsDisabled}
                   {...(chatGptLoginPending
                     ? { "aria-label": say(CHATGPT_CANCEL_SIGN_IN_LABEL) }
                     : { "aria-label": say(CHATGPT_CANCEL_LABEL) })}
@@ -511,25 +515,25 @@ export function AiRow(props: {
                 type="button"
                 variant="default"
                 size="sm"
-                disabled={controlsDisabled || chatGptLoginPending || chatGptActivating}
+                disabled={controlsDisabled}
                 onClick={() => {
                   if (chatGptStored) actions?.retryChatGptActivation();
                   else login();
                 }}
               >
-                {chatGptPrimaryLabel}
+                {say(chatGptPanel.action)}
               </Button>
             </div>
           </div>
-          {chatGptStatusCopy === null ? null : (
+          {chatGptPanel.status === null ? null : (
             <p
-              className={`mt-[7px] text-xs ${chatGptPhase === "activation-failed" ? "text-danger" : "text-ink-2"}`}
+              className={`mt-[7px] text-xs ${chatGptProblem ? "text-danger" : "text-ink-2"}`}
               role="status"
               aria-live="polite"
               aria-atomic="true"
               data-chatgpt-phase={chatGptPhase}
             >
-              {chatGptStatusCopy}
+              {say(chatGptPanel.status)}
             </p>
           )}
           {wizard.chatGptRefusal !== null ? (
@@ -539,6 +543,19 @@ export function AiRow(props: {
           ) : null}
           <SetupError surface={surface} section="provider" />
         </SetupSubPanel>
+      ) : null}
+      {panel === "openrouter" ? (
+        <OpenRouterPanel
+          surface={surface}
+          actions={actions}
+          state={openRouterPanelState(openRouter, {
+            connected: openRouterConnected,
+            picked: panelLane === "openrouter",
+          })}
+          controlsDisabled={openRouterControlsDisabled}
+          onRevert={() => revert()}
+          onPasteKey={pasteKeyInstead}
+        />
       ) : null}
       {panel === "api-key" ? (
         <SetupSubPanel name="api-key">
@@ -614,72 +631,17 @@ export function AiRow(props: {
                   {say("setup.ai.advanced")}
                 </summary>
                 <div className="grid gap-[11px] pt-1.5">
-                  <div>
-                    <label className={SETUP_LABEL_CLASS} htmlFor="onboarding-llm-model">
-                      {say("setup.ai.model")}
-                    </label>
-                    <Select
-                      disabled={controlsDisabled}
-                      items={draft.provider.models
-                        .map((model) => ({
-                          value: model.value,
-                          label:
-                            model.hint === undefined
-                              ? modelLabel(model.label)
-                              : say("setup.ai.modelHint", {
-                                  model: modelLabel(model.label),
-                                  hint: modelHint(model.hint),
-                                }),
-                        }))
-                        .concat({
-                          value: CUSTOM_MODEL_SELECTION,
-                          label: say("setup.ai.otherModel"),
-                        })}
-                      value={draft.modelChoice}
-                      onValueChange={(value) => {
-                        if (value !== null) actions?.selectModel(value);
-                      }}
-                    >
-                      <SelectTrigger id="onboarding-llm-model" className={SETUP_SELECT_CLASS}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent align="start">
-                        {draft.provider.models.map((model) => (
-                          <SelectItem key={model.value} value={model.value}>
-                            {model.hint === undefined
-                              ? modelLabel(model.label)
-                              : say("setup.ai.modelHint", {
-                                  model: modelLabel(model.label),
-                                  hint: modelHint(model.hint),
-                                })}
-                          </SelectItem>
-                        ))}
-                        <SelectItem value={CUSTOM_MODEL_SELECTION}>
-                          {say("setup.ai.otherModel")}
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  {draft.modelChoice === CUSTOM_MODEL_SELECTION ? (
-                    <div>
-                      <label className={SETUP_LABEL_CLASS} htmlFor="onboarding-custom-model">
-                        {say("setup.ai.customModel")}
-                      </label>
-                      <input
-                        id="onboarding-custom-model"
-                        className={SETUP_FIELD_CLASS}
-                        type="text"
-                        autoComplete="off"
-                        maxLength={512}
-                        disabled={controlsDisabled}
-                        value={draft.customModel}
-                        aria-describedby={describedBy}
-                        onChange={(event) => {
-                          actions?.setCustomModel(event.target.value);
-                        }}
-                      />
-                    </div>
-                  ) : null}
+                  <SetupModelFields
+                    draft={draft}
+                    active={configuration.active}
+                    actions={actions}
+                    disabled={controlsDisabled}
+                    describedBy={describedBy}
+                    onSwitch={(model) => {
+                      actions?.selectModel(model);
+                      save();
+                    }}
+                  />
                   {draft.provider.defaultBaseUrl === undefined ? null : (
                     <>
                       <div>

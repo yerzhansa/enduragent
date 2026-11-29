@@ -1,6 +1,6 @@
 {
   "name": "@enduragent/engine",
-  "version": "0.0.8",
+  "version": "0.2.0",
   "private": true,
   "description": "Private coaching engine boundary and sport contract.",
   "type": "module",
@@ -15,6 +15,14 @@
     "./sport": {
       "types": "./dist/sport.d.ts",
       "import": "./dist/sport.js"
+    },
+    "./calendar": {
+      "types": "./dist/calendar.d.ts",
+      "import": "./dist/calendar.js"
+    },
+    "./coach-text-writer": {
+      "types": "./dist/coach-text-writer.d.ts",
+      "import": "./dist/coach-text-writer.js"
     }
   },
   "scripts": {
@@ -36,12 +44,14 @@
     "@enduragent/kernel": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.1",
     "@openrouter/ai-sdk-provider": "^2.9.1",
+    "@opentelemetry/api": "1.9.0",
     "ai": "^6.0.158",
     "intervals-icu-api": "^0.4.0",
     "zod": "^4.5.4"
   },
   "devDependencies": {
     "@ai-sdk/provider": "^3.0.10",
+    "@opentelemetry/sdk-trace-base": "^2.12.0",
     "@types/node": "^25.6.0",
     "tsup": "^8.4.0",
     "typescript": "^6.0.2",

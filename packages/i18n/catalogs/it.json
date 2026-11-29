@@ -1,4 +1,287 @@
 {
+  "activity": {
+    "review": {
+      "ask": "Chiedi al coach un parere su questa uscita",
+      "askDraft": "Cosa ne pensi della mia uscita «{{name}}» del {{day}}?",
+      "empty": "Ancora nessuna uscita negli ultimi 120 giorni. Le uscite da intervals.icu compaiono qui dopo una sincronizzazione.",
+      "header": {
+        "day": "{{date}} · {{kind}}",
+        "dayFromIntervals": "{{date}} · {{kind}} · da intervals.icu",
+        "time": "{{date}}, {{time}} · {{kind}}",
+        "timeFromIntervals": "{{date}}, {{time}} · {{kind}} · da intervals.icu"
+      },
+      "kind": {
+        "gravel": "Uscita gravel",
+        "indoor": "Uscita indoor",
+        "mountain": "Uscita in mountain bike",
+        "other": "Uscita",
+        "road": "Uscita su strada"
+      },
+      "list": {
+        "doneAsPlanned": "Svolto come programmato",
+        "doneDifferently": "Svolto diversamente",
+        "earlierPlanWeek": "{{plan}}, terminato il {{date}} · Settimana di allenamento {{week}}",
+        "extra": "Extra",
+        "first": "Attività · {{group}}",
+        "isThis": "È {{name}}? Conferma",
+        "label": "Attività",
+        "ride": "{{name}} · {{duration}}",
+        "today": "{{day}} · Oggi",
+        "trainingWeek": "Settimana di allenamento {{week}}"
+      },
+      "match": {
+        "averagePower": "Media {{power}}",
+        "cancel": "Annulla",
+        "change": "Modifica",
+        "confirmed": "Abbinata all’allenamento del piano di {{weekday}} · confermata da te",
+        "extra": "Nessun allenamento del piano è abbinato a questa uscita, quindi conta come extra.",
+        "failed": "L’app non ha risposto, quindi non è cambiato nulla. Riprova.",
+        "label": "Abbinamento all’allenamento del piano",
+        "no": "No, era un’altra cosa",
+        "noPlan": "Nessun piano, quindi non c’è nulla di programmato da confrontare.",
+        "otherDay": "Era l’allenamento di un altro giorno",
+        "paired": "Abbinata all’allenamento del piano di {{weekday}} · associata su intervals.icu",
+        "pickItem": "{{day}} · {{name}}",
+        "pickItemLength": "{{day}} · {{name}} · {{duration}}",
+        "pickNone": "Nessun altro allenamento del piano è libero nei tre giorni intorno a questa uscita.",
+        "pickTitle": "Quale allenamento del piano era?",
+        "planWorkout": "Allenamento del piano · {{day}}",
+        "question": "È {{name}} di {{weekday}}?",
+        "refused": "L’abbinamento di questa uscita è cambiato nel frattempo. L’elenco ora mostra quello più recente.",
+        "rideFacts": "{{distance}}, media {{power}}",
+        "rideTitle": "{{name}}, {{duration}}",
+        "saving": "Salvataggio della risposta…",
+        "thisRide": "Questa uscita",
+        "waiting": "Finché non rispondi, questa uscita non conta per il piano e il calendario mostra {{weekday}} come in attesa, né svolto né saltato.",
+        "yes": "Sì, è questo"
+      },
+      "note": {
+        "failed": "Impossibile salvare la nota. Riprova.",
+        "hint": "La tua nota arriva al coach insieme a questa uscita. Salvarla non riscrive il giudizio, a meno che tu non lo chieda.",
+        "placeholder": "Che sensazioni hai avuto? Racconta al coach ciò che il file non può dire: sonno, alimentazione, quanto è stata dura.",
+        "save": "Salva nota",
+        "saved": "Nota salvata.",
+        "saving": "Salvataggio della nota…",
+        "title": "La tua nota"
+      },
+      "planned": {
+        "cell": {
+          "at": "{{length}} a {{target}}",
+          "easy": "{{length}} facile",
+          "load": "{{length}} · Carico {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "Non è allineato per giri, quindi una sosta o un riscaldamento lungo sposta la linea.",
+          "captionLaps": "Le fasi si allineano ai giri del tuo file, quindi un riscaldamento lungo o una sosta a un semaforo non spostano le ripetute. Per un’uscita senza potenza il grafico mostra invece la frequenza cardiaca rispetto alle zone programmate.",
+          "label": "Grafico: fasi programmate ombreggiate, potenza svolta come linea.",
+          "legend": "Ombreggiato: programmato · linea: svolto",
+          "long": "+{{time}}",
+          "short": "{{time}} in meno",
+          "title": "Fasi programmate e la tua potenza, allineate per giro",
+          "titleByTime": "Fasi programmate e la tua potenza, in base al tempo dalla partenza",
+          "tooMany": "Questo allenamento ha troppe fasi per essere mostrato nel grafico."
+        },
+        "diff": {
+          "above": "{{watts}} W in più",
+          "asPlanned": "Come programmato",
+          "below": "{{watts}} W in meno",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} in più",
+          "short": "{{length}} in meno"
+        },
+        "difference": "Differenza",
+        "done": "Svolto",
+        "heartRate": {
+          "ftpTest": "Un test FTP richiede la potenza, quindi la frequenza cardiaca non può impostare la tua FTP.",
+          "title": "Frequenza cardiaca, senza potenza",
+          "zone": "Programmato: {{planned}} in zona {{zone}}. Svolto: {{done}}, di cui il {{percent}}% in zona di frequenza cardiaca {{zone}}.",
+          "zones": "Programmato: {{planned}} nelle zone da {{from}} a {{to}}. Svolto: {{done}}, di cui il {{percent}}% nelle zone di frequenza cardiaca da {{from}} a {{to}}."
+        },
+        "length": {
+          "minutes": "{{minutes}} min",
+          "minutesSeconds": "{{minutes}} min {{seconds}} s",
+          "seconds": "{{seconds}} s"
+        },
+        "line": {
+          "failed": "Non è stato possibile leggere i giri del tuo file, quindi viene confrontata solo l’intera uscita.",
+          "lapsDontMatch": "I tuoi giri non corrispondono alle fasi programmate, quindi viene confrontata solo l’intera uscita.",
+          "noHeartRateZones": "Questa uscita non ha potenza e intervals.icu non ha zone di frequenza cardiaca per essa, quindi viene confrontata solo la sua durata.",
+          "noLaps": "Nel tuo file non sono stati trovati giri, quindi viene confrontata solo l’intera uscita.",
+          "noPowerOrHeartRate": "Questa uscita non ha potenza né frequenza cardiaca, quindi viene confrontata solo la sua durata.",
+          "noPowerOverTime": "intervals.icu ha la potenza media di questa uscita, ma non la sua potenza nel tempo, quindi viene confrontata solo la sua durata.",
+          "oneLap": "Il tuo file ha un solo giro per tutta l’uscita, quindi viene confrontata solo l’intera uscita.",
+          "reading": "Lettura dei giri nel tuo file…"
+        },
+        "notDone": "Non svolto",
+        "planned": "Programmato",
+        "step": {
+          "recoveries": "Recuperi",
+          "recovery": "Recupero {{rep}}",
+          "rep": "Ripetuta {{rep}}",
+          "reps": "Ripetute da {{first}} a {{last}}",
+          "repsTwo": "Ripetute {{first}} e {{second}}",
+          "whole": "Intera uscita"
+        },
+        "title": "Programmato e svolto a confronto"
+      },
+      "refreshFailed": "Impossibile aggiornare le uscite. Viene mostrato ciò che era stato letto prima.",
+      "retry": "Riprova",
+      "showInCalendar": "Mostra nel calendario",
+      "stats": {
+        "bpm": "{{bpm}} bpm",
+        "distance": "Distanza",
+        "exertion": "Sforzo percepito",
+        "exertionValue": "{{value}} su 10",
+        "heartRate": "Frequenza cardiaca media",
+        "kilometres": "{{kilometres}} km",
+        "label": "Dati dell’uscita",
+        "laps": "Giri e migliori sforzi",
+        "load": "Carico",
+        "notGiven": "Non indicato",
+        "notRecorded": "Non registrato",
+        "openIntervals": "Apri in intervals.icu",
+        "power": "Potenza media",
+        "time": "Tempo in sella",
+        "watts": "{{watts}} W",
+        "weightedPower": "Potenza media ponderata"
+      },
+      "subtitle": "{{day}} · {{name}}",
+      "subtitleNoPlan": "{{day}} · {{name}} · nessun piano",
+      "unavailable": "Impossibile leggere le uscite. Riprova.",
+      "untitled": "Uscita",
+      "verdict": {
+        "afterAnswer": "Il coach scrive il suo giudizio dopo che hai risposto: una risposta con il tuo modello.",
+        "before": {
+          "extra": "Scritto prima che segnassi questa uscita come extra",
+          "pending": "Scritto prima che cambiasse l’abbinamento di questa uscita",
+          "workout": "Scritto prima che abbinassi questa uscita a {{name}}"
+        },
+        "failed": "Questa volta il coach non è riuscito a scrivere il suo giudizio, quindi non è stato conservato nulla.",
+        "failedKeepsEarlier": "Questa volta il coach non è riuscito a scrivere un nuovo giudizio, quindi resta quello precedente.",
+        "meta": "{{written}} · {{replies}} · conservato",
+        "metaNoPlan": "Scritto alle {{time}} · {{replies}}",
+        "metaNoPlanOn": "Scritto il {{date}} alle {{time}} · {{replies}}",
+        "noFile": "Questa uscita ha solo un tempo e una distanza, senza potenza né frequenza cardiaca da un file, quindi il coach non scrive alcun giudizio.",
+        "noModel": "Il coach scrive il suo giudizio con il tuo modello, ma non ne hai ancora configurato uno. Scegline uno nelle impostazioni, poi riapri questa uscita.",
+        "replies_one": "{{count}} risposta del coach",
+        "replies_other": "{{count}} risposte del coach",
+        "title": "Giudizio del coach",
+        "unavailable": "Impossibile leggere il giudizio del coach. Riprova.",
+        "writeAgain_one": "Riscrivi · {{count}} risposta",
+        "writeAgain_other": "Riscrivi · {{count}} risposte",
+        "writing": "Scrittura del giudizio del coach…",
+        "written": {
+          "asked": "Scritto alle {{time}}, quando hai chiesto di nuovo, in base al file dell’uscita e al tuo piano",
+          "askedNote": "Scritto alle {{time}}, quando hai chiesto di nuovo, in base al file dell’uscita, al tuo piano e alla tua nota",
+          "askedNoteOn": "Scritto il {{date}} alle {{time}}, quando hai chiesto di nuovo, in base al file dell’uscita, al tuo piano e alla tua nota",
+          "askedOn": "Scritto il {{date}} alle {{time}}, quando hai chiesto di nuovo, in base al file dell’uscita e al tuo piano",
+          "firstOpen": "Scritto alle {{time}}, quando hai aperto questa uscita per la prima volta, in base al file dell’uscita e al tuo piano",
+          "firstOpenOn": "Scritto il {{date}} alle {{time}}, quando hai aperto questa uscita per la prima volta, in base al file dell’uscita e al tuo piano",
+          "matched": "Scritto alle {{time}}, quando hai indicato quale allenamento fosse questa uscita, in base al file dell’uscita e al tuo piano",
+          "matchedOn": "Scritto il {{date}} alle {{time}}, quando hai indicato quale allenamento fosse questa uscita, in base al file dell’uscita e al tuo piano",
+          "opened": "Scritto alle {{time}}, quando hai riaperto questa uscita, in base al file dell’uscita e al tuo piano",
+          "openedOn": "Scritto il {{date}} alle {{time}}, quando hai riaperto questa uscita, in base al file dell’uscita e al tuo piano"
+        }
+      },
+      "ftp": {
+        "chartCleared": "nessuna FTP dal {{date}}",
+        "chartFirstSync": "{{watts}} W su intervals.icu",
+        "chartLabel": "FTP dal {{start}} al {{end}}: {{steps}}. Una linea punteggiata mostra la stima di intervals.icu.",
+        "chartNoFtp": "nessuna FTP impostata",
+        "chartProposed": "{{watts}} W proposti",
+        "chartStep": "{{watts}} W dal {{date}}",
+        "chartWatts": "{{watts}} W",
+        "close": "Chiudi",
+        "closing": "Esiste una sola FTP: quella di intervals.icu. Se la cambi lì, l’app la legge alla sincronizzazione successiva e aggiunge qui una riga; non c’è nulla da scegliere. Un’FTP indoor separata, impostata su intervals.icu, viene mostrata per le uscite indoor e l’app non la cambia mai.",
+        "confirm": {
+          "cancel": "Annulla",
+          "changed": "intervals.icu ora indica {{watts}} W.",
+          "changedAt": "intervals.icu ora indica {{watts}} W (l’hai impostata alle {{time}}).",
+          "changedNone": "intervals.icu ora non ha alcuna FTP.",
+          "changes": "FTP per le uscite nelle tue impostazioni di intervals.icu: {{from}} W → {{to}} W, da oggi",
+          "changesLabel": "Modifiche",
+          "changesNone": "FTP per le uscite nelle tue impostazioni di intervals.icu: {{to}} W, da oggi",
+          "higher": "circa il {{percent}}% in più",
+          "instead": "Impostare invece {{watts}} W?",
+          "lower": "circa il {{percent}}% in meno",
+          "same": "più o meno invariati",
+          "set": "Imposta {{watts}} W su intervals.icu",
+          "stays": "Le uscite passate mantengono {{from}} W. La tua FTP indoor non viene toccata.",
+          "staysLabel": "Resta invariato",
+          "staysNone": "Le uscite passate mantengono l’FTP che hanno usato. La tua FTP indoor non viene toccata.",
+          "title": "Impostare la tua FTP a {{watts}} W su intervals.icu?",
+          "workouts_one": "intervals.icu calcola nuovi watt per ogni allenamento programmato, compreso quello già presente: {{change}}",
+          "workouts_other": "intervals.icu calcola nuovi watt per ogni allenamento programmato, compresi i {{count}} già presenti: {{change}}",
+          "workoutsLabel": "Allenamenti",
+          "workoutsNone": "intervals.icu calcola nuovi watt per ogni allenamento programmato: {{change}}",
+          "workoutsUnknown": "intervals.icu calcola nuovi watt per ogni allenamento programmato in base a questa FTP"
+        },
+        "currentWatts": "{{watts}} W",
+        "explainer": "Linea continua: la tua FTP, l’unico numero usato da tutti gli obiettivi. Linea punteggiata: l’eFTP di intervals.icu, una stima mostrata solo a titolo informativo; non cambia mai la tua FTP da sola.",
+        "historyCoachEstimate": "Proposta del coach basata sulla stima di intervals.icu; hai scelto «Usa»",
+        "historyCoachTest": "Proposta del coach dopo il tuo test di 20 minuti; hai scelto «Usa»",
+        "historyDate": "Data",
+        "historyFirstSync": "Su intervals.icu alla prima sincronizzazione dell’app",
+        "historyFrom": "Provenienza",
+        "historyLabel": "Cronologia FTP",
+        "historyPlanEstimate": "Stima di intervals.icu; l’hai scelta quando hai approvato il tuo piano",
+        "historyPlanTyped": "Inserita da te; impostata su intervals.icu quando hai approvato il tuo piano",
+        "historyWatts": "FTP",
+        "historyYou": "Impostata da te su intervals.icu",
+        "indoorSource": "· {{source}}",
+        "indoorWatts": "FTP {{watts}} W indoor",
+        "line": "FTP {{watts}} W, {{source}}.",
+        "lineFrom": "FTP {{watts}} W da intervals.icu.",
+        "lineNone": "Nessuna FTP nota per questa uscita.",
+        "lineTargets": "Gli obiettivi usano un’FTP di {{watts}} W, {{source}}.",
+        "lineTargetsFrom": "Gli obiettivi usano un’FTP di {{watts}} W da intervals.icu.",
+        "loading": "Lettura della tua FTP…",
+        "noCurrent": "intervals.icu non ha ancora un’FTP impostata.",
+        "notice": {
+          "failed": "L’app non ha risposto, quindi non è cambiato nulla. Riprova.",
+          "reading": "Lettura della tua FTP su intervals.icu…",
+          "refused": "La proposta è cambiata nel frattempo. Ora viene mostrata quella più recente.",
+          "unavailable": "intervals.icu non ha risposto, quindi non è cambiato nulla. Riprova.",
+          "writing": "Impostazione della tua FTP su intervals.icu…",
+          "written": "La tua FTP su intervals.icu ora è {{watts}} W. Ogni allenamento programmato la segue da oggi."
+        },
+        "open": "Cronologia FTP",
+        "outdoorUses": "Le uscite all’aperto usano {{watts}} W.",
+        "proposal": {
+          "driftAboveBody": "Dal {{date}} l’eFTP indica {{range}}, il 3% o più sopra {{ftp}} W. Il coach propone {{watts}} W, appena sotto la tua stima più bassa degli ultimi 14 giorni ({{lowest}} W). Una singola uscita non avvia mai una proposta; lo fanno solo un test FTP programmato o 14 giorni come questi.",
+          "driftAboveLapsed": "L’eFTP di intervals.icu è rimasta il 3% o più sopra {{ftp}} W per 14 giorni. Il coach propone {{watts}} W. Una singola uscita non avvia mai una proposta; lo fanno solo un test FTP programmato o 14 giorni come questi.",
+          "driftAboveTitle": "La stima di intervals.icu è rimasta sopra la tua FTP per 14 giorni",
+          "driftBelowBody": "Dal {{date}} l’eFTP indica {{range}}, il 3% o più sotto {{ftp}} W. Il coach propone {{watts}} W, appena sotto la tua stima più bassa degli ultimi 14 giorni ({{lowest}} W). Una singola uscita non avvia mai una proposta; lo fanno solo un test FTP programmato o 14 giorni come questi.",
+          "driftBelowLapsed": "L’eFTP di intervals.icu è rimasta il 3% o più sotto {{ftp}} W per 14 giorni. Il coach propone {{watts}} W. Una singola uscita non avvia mai una proposta; lo fanno solo un test FTP programmato o 14 giorni come questi.",
+          "driftBelowTitle": "La stima di intervals.icu è rimasta sotto la tua FTP per 14 giorni",
+          "effectDown": "«Usa {{watts}} W» la scrive nelle tue impostazioni di intervals.icu dopo un’ulteriore conferma. Tutti gli obiettivi, compresi quelli già presenti, scendono da soli di circa il {{percent}}%. Vale da oggi: le uscite e le revisioni passate mantengono l’FTP che hanno usato. Dopo «Mantieni», il coach aspetta 4 settimane prima di proporre di nuovo in base alla stima; a un test FTP programmato risponde sempre.",
+          "effectNoFtp": "«Usa {{watts}} W» la scrive nelle tue impostazioni di intervals.icu dopo un’ulteriore conferma. Vale da oggi: le uscite e le revisioni passate mantengono l’FTP che hanno usato. Dopo «Mantieni», il coach aspetta 4 settimane prima di proporre di nuovo in base alla stima; a un test FTP programmato risponde sempre.",
+          "effectUp": "«Usa {{watts}} W» la scrive nelle tue impostazioni di intervals.icu dopo un’ulteriore conferma. Tutti gli obiettivi, compresi quelli già presenti, salgono da soli di circa il {{percent}}%. Vale da oggi: le uscite e le revisioni passate mantengono l’FTP che hanno usato. Dopo «Mantieni», il coach aspetta 4 settimane prima di proporre di nuovo in base alla stima; a un test FTP programmato risponde sempre.",
+          "keep": "Mantieni {{watts}} W",
+          "keepNone": "Non ora",
+          "label": "Proposta FTP del coach",
+          "planTest": "Programma un test di 20 minuti",
+          "range": "da {{low}} a {{high}} W",
+          "rangeOne": "{{watts}} W",
+          "tag": "Proposto dal coach · {{date}}",
+          "testBestBody": "Nel tuo test di 20 minuti programmato del {{date}} hai tenuto {{best}} W nei 20 minuti migliori. Il coach propone {{watts}} W, il 95% di quel valore. Una singola uscita non avvia mai una proposta; lo fanno solo un test FTP programmato o 14 giorni di stima di intervals.icu.",
+          "testBody": "Il tuo test di 20 minuti programmato del {{date}} porta la tua FTP a {{watts}} W, il 95% dei suoi 20 minuti migliori. Una singola uscita non avvia mai una proposta; lo fanno solo un test FTP programmato o 14 giorni di stima di intervals.icu.",
+          "testRequest": "Per favore, aggiungi un test FTP di 20 minuti al mio piano, così possiamo verificare la mia FTP.",
+          "testTitle": "Il tuo test di 20 minuti indica {{watts}} W",
+          "use": "Usa {{watts}} W da oggi"
+        },
+        "sourceCoach": "impostata su intervals.icu il {{date}} dalla proposta del coach",
+        "sourceFromIntervals": "da intervals.icu",
+        "sourceInIntervals": "su intervals.icu",
+        "sourcePlan": "impostata su intervals.icu il {{date}} quando hai approvato il tuo piano",
+        "sourceYou": "impostata da te su intervals.icu il {{date}}",
+        "title": "FTP",
+        "unavailable": "Non è stato possibile leggere la tua FTP. Chiudi e riprova."
+      }
+    }
+  },
   "common": {
     "automatic": "Automatico",
     "back": "Indietro",
@@ -8,7 +291,9 @@
   },
   "language": {
     "chooseTitle": "Scegli la tua lingua",
-    "continue": "Continua"
+    "continue": "Continua",
+    "retry": "Riprova",
+    "saveFailed": "Impossibile salvare la tua lingua. Riprova."
   },
   "settings": {
     "appearance": {
@@ -17,6 +302,14 @@
       "light": "Chiaro",
       "system": "Sistema",
       "title": "Aspetto"
+    },
+    "calendar": {
+      "approveEachWeek": "Approva ogni settimana",
+      "approveEachWeekDetail": "Ogni nuova settimana di allenamento attende la tua approvazione invece di partire da sola 7 giorni prima. Una settimana che non approvi non arriva mai al tuo ciclocomputer.",
+      "startAtLogin": "Avvia Enduragent all’accesso",
+      "startAtLoginDetail": "Le settimane successive vengono inviate solo mentre l’app è in esecuzione; la finestra può restare chiusa.",
+      "title": "Calendario",
+      "unavailable": "Impossibile caricare le impostazioni del calendario."
     },
     "language": {
       "automaticDetail": "Automatico usa la lingua di {{operatingSystem}}. Il coach risponde nella lingua in cui scrivi.",
@@ -45,7 +338,12 @@
       "downloadFailed": "Download dell’aggiornamento non riuscito. Riprova",
       "downloading": "Download dell’aggiornamento {{version}}",
       "downloadingAction": "Download…",
+      "downloadingMilestone": "Download dell’aggiornamento {{version}} — {{percent}}%",
+      "downloadingProgress": "Download dell’aggiornamento {{version}} — {{percent}}% ({{transferred}} / {{total}} MB)",
+      "downloadingProgressWithSpeed": "Download dell’aggiornamento {{version}} — {{percent}}% ({{transferred}} / {{total}} MB · {{speed}} MB/s)",
       "downloadTimedOut": "Tempo scaduto per il download dell’aggiornamento. Chiudi e riapri {{product}} per riprovare.",
+      "preparing": "Preparazione dell’aggiornamento {{version}}…",
+      "preparingAction": "Preparazione…",
       "reset": "Reimposta conversazione",
       "resetDetail": "Cancella la conversazione visibile. I dati di allenamento e la memoria salvata del coach rimangono.",
       "restart": "Riavvia per aggiornare alla versione {{version}}",
@@ -130,12 +428,16 @@
         "claude": "Abbonamento {{claude}}",
         "codex": "Agente {{codex}} (sperimentale)"
       },
+      "retiredModel": "{{model}} (non più in elenco)",
+      "retiredNotice": "{{model}} non è più nell’elenco dei modelli. Il tuo coach continua a usarlo finché non cambi.",
+      "retiredNoticeNoReplacement": "{{model}} non è più nell’elenco dei modelli. Il tuo coach continua a usarlo finché non cambi. Scegli un altro modello quando vuoi.",
       "retry": "Riprova",
       "reviewSetup": "Controlla configurazione",
       "route": "Configurazione del coach",
       "save": "Salva configurazione del coach",
       "saved": "Impostazioni del coach salvate.",
       "saving": "Salvataggio delle impostazioni del coach…",
+      "switchModel": "Passa a {{model}}",
       "title": "Coach",
       "unavailable": "Le impostazioni del coach non sono disponibili al momento. Riprova.",
       "unsaved": "Non salvato",
@@ -206,6 +508,7 @@
         "confirmAria": "Conferma l’eliminazione della credenziale di {{provider}}",
         "credential": "Elimina credenziale",
         "detail": "Verrà rimossa solo da {{computer}}. {{product}} smetterà di usarla se è attiva. Il tuo account del fornitore rimane invariato.",
+        "openrouterDetail": "Verrà rimossa solo da {{computer}}. {{product}} smetterà di usarla se è attiva. La chiave continua a funzionare su {{openrouter}} finché non la elimini lì.",
         "title": "Eliminare la credenziale di {{provider}}?"
       },
       "feedback": {
@@ -219,6 +522,7 @@
           "managed": "Questa credenziale è gestita al di fuori delle Impostazioni e non può essere eliminata qui.",
           "notStored": "Questa credenziale non è più memorizzata. Ricarica per aggiornare l’elenco.",
           "reconcileFailed": "Impossibile allineare lo stato della credenziale salvata con quello della credenziale attiva. Riconnetti e ricarica prima di riprovare.",
+          "reconnecting": "La credenziale non è stata eliminata. Riconnessione al coach…",
           "refreshFailed": "Credenziale eliminata localmente. Impossibile aggiornare lo stato attuale della credenziale.",
           "retained": "La credenziale rimane memorizzata. Nessuna eliminazione è stata completata. Riprova.",
           "setupRefreshFailed": "Credenziale eliminata localmente, ma impossibile aggiornare lo stato della configurazione. Ricarica lo stato delle credenziali.",
@@ -317,6 +621,14 @@
       "date": "{{day}} {{month}}",
       "detail": "Spesa per il modello linguistico rispetto al limite di oggi",
       "minimumAmount": "{{amount}}+",
+      "mode": {
+        "detailEnforce": "Ferma: il coach non risponde ai nuovi messaggi fino a domani o finché non alzi il limite. Un messaggio che invii nell’app resta in attesa e parte in quel momento.",
+        "detailWarn": "Avvisa: il coach continua a rispondere e la chat mostra un avviso.",
+        "enforce": "Ferma",
+        "overshoot": "Il limite viene controllato quando inizia un messaggio, quindi una risposta lunga può ancora superarlo.",
+        "title": "Quando si raggiunge il limite di oggi",
+        "warn": "Avvisa"
+      },
       "month": {
         "april": "apr",
         "august": "ago",
@@ -536,7 +848,7 @@
     "conversation": "Conversazione passata",
     "delete": {
       "action": "Elimina conversazione",
-      "description": "Questa azione elimina definitivamente da questo computer la conversazione passata e i suoi allegati originali. Le attività importate in Allenamento e il lavoro in Piano rimangono.",
+      "description": "Questa azione elimina definitivamente da questo computer la conversazione passata e i suoi allegati originali. Le attività importate e il tuo piano rimangono.",
       "failure": "Impossibile completare l’eliminazione. Riprova per completarla.",
       "title": "Eliminare questa conversazione?"
     },
@@ -566,7 +878,8 @@
       "advanced": "Avanzate",
       "announcement": {
         "apiKey": "Configurazione della chiave API aperta sotto questa riga.",
-        "chatgpt": "Accesso a {{chatgpt}} aperto sotto questa riga."
+        "chatgpt": "Accesso a {{chatgpt}} aperto sotto questa riga.",
+        "openrouter": "Accesso a {{openrouter}} aperto sotto questa riga."
       },
       "apiKeyHint": "Creata nella console del fornitore, con addebito in base all’uso, di solito pochi centesimi per conversazione.",
       "cancelLabel": "Annulla configurazione della chiave API",
@@ -621,7 +934,8 @@
       "laneHint": {
         "apiKey": "{{providers}} fornitori · pagamento in base all’uso",
         "claudeCli": "Verifica il tuo abbonamento {{claude}} quando selezionato",
-        "openaiCodex": "Usa il piano che paghi già"
+        "openaiCodex": "Usa il piano che paghi già",
+        "openrouter": "Accedi · pagamento in base all’uso, molti modelli"
       },
       "menuLabel": "IA che fa funzionare il tuo coach",
       "model": "Modello",
@@ -645,15 +959,21 @@
         "activation": "Fa funzionare il tuo coach · accesso effettuato · attivazione necessaria",
         "apiKey": "Fa funzionare il tuo coach · aggiungi una chiave per completare",
         "chatgpt": "Fa funzionare il tuo coach · accedi per completare",
+        "chatgptExpired": "Fa funzionare il tuo coach · accesso scaduto, accedi di nuovo",
         "checkingClaude": "Fa funzionare il tuo coach · verifica dell’accesso a {{claudeCode}}",
-        "claude": "Fa funzionare il tuo coach · accedi da un terminale per completare"
+        "claude": "Fa funzionare il tuo coach · accedi da un terminale per completare",
+        "openrouterCredits": "Accesso effettuato · aggiungi crediti su {{openrouter}} per ricevere risposte"
       },
       "provider": "Fornitore",
+      "retiredModel": "{{model}} (non più in elenco)",
+      "retiredNotice": "{{model}} non è più nell’elenco dei modelli. Il tuo coach continua a usarlo finché non cambi.",
+      "retiredNoticeNoReplacement": "{{model}} non è più nell’elenco dei modelli. Il tuo coach continua a usarlo finché non cambi. Scegli un altro modello quando vuoi.",
       "saveLabel": "Salva chiave API",
       "subtitle": "Obbligatoria. {{product}} non ne include una",
+      "switchModel": "Passa a {{model}}",
       "title": "IA che fa funzionare il tuo coach",
       "tooltip": {
-        "body": "Funziona con un abbonamento {{chatgpt}}, un accesso a {{claudeCode}} o una chiave API fornita da te. Qualunque opzione scegli rimane su {{computer}}.",
+        "body": "Funziona con un abbonamento {{chatgpt}}, un accesso a {{claudeCode}}, un accesso a {{openrouter}} o una chiave API fornita da te. Qualunque opzione scegli rimane su {{computer}}.",
         "label": "Informazioni sull’IA che fa funzionare il tuo coach",
         "lead": "{{product}} non ha un’IA propria"
       },
@@ -672,6 +992,7 @@
         "completingSignIn": "Completamento dell’accesso…",
         "ready": "Pronto",
         "signedIn": "Accesso effettuato",
+        "signInExpired": "Il tuo accesso a {{chatgpt}} è scaduto. Accedi di nuovo per continuare con il tuo coach.",
         "waitingForBrowser": "In attesa del browser…"
       },
       "refusal": {
@@ -700,11 +1021,9 @@
       "credentialSaveFailed": "Impossibile salvare la chiave. Prova a inserirla di nuovo.",
       "credentialStatusUnavailable": "La chiave è stata salvata, ma impossibile aggiornarne lo stato. Controlla di nuovo l’area di configurazione.",
       "endpointInvalid": "Inserisci un endpoint HTTPS valido o un endpoint HTTP di loopback.",
-      "intakeIncomplete": "Rispondi alle domande obbligatorie sulla sicurezza per continuare.",
-      "intakeSaveFailed": "Impossibile salvare le tue risposte. Riprova.",
       "intervalsOwnerUnavailable": "{{product}} non ha potuto confermare che questo account {{intervals}} corrisponda ai dati di allenamento su {{computer}}. Riprova quando i dati di allenamento saranno disponibili.",
       "intervalsRuntimeUnavailable": "Impossibile attivare l’accesso a {{intervals}}. Accedi di nuovo.",
-      "intervalsRuntimeUncertain": "{{product}} non ha potuto confermare se l’accesso è attivo. Ricarica lo stato delle credenziali prima di riprovare.",
+      "intervalsSavedNotActive": "L’accesso a {{intervals}} è salvato, ma il coach non è riuscito a usarlo. Scegli Riprova chiavi salvate per riprovare.",
       "intervalsSignInDenied": "L’accesso non è stato consentito su {{intervals}}. Accedi di nuovo quando vuoi.",
       "intervalsSignInFailed": "L’accesso con {{intervals}} non è stato completato. Accedi di nuovo.",
       "intervalsSignInRejected": "{{intervals}} non ha accettato l’accesso. Accedi di nuovo.",
@@ -734,14 +1053,40 @@
       "unavailable": "Importazione nella raccolta locale: {{imported}} importati. {{quarantined}} in quarantena. L’accesso del coach alle attività e alle serie di dati è temporaneamente non disponibile; riprova l’importazione.",
       "unconfirmed": "Importazione nella raccolta locale non riuscita. Impossibile confermare il risultato; controlla la raccolta prima di riprovare."
     },
-    "intake": {
-      "managing": "Ho un infortunio in corso",
-      "none": "Nessun infortunio attuale",
-      "retrySave": "Riprova a salvare le risposte",
-      "returning": "Sto riprendendo dopo un infortunio",
-      "select": "Seleziona…",
-      "subtitle": "Registra il contesto del tuo infortunio attuale o della ripresa.",
-      "title": "Stato attuale degli infortuni"
+    "openrouter": {
+      "code": {
+        "expired": "Questo codice è scaduto o è già stato usato. Scegli Ottieni un nuovo codice, poi copia quello nuovo.",
+        "heading": "Accedi con un codice",
+        "hint": "Usa questa opzione quando il browser non riesce a restituire l’accesso a {{product}}.",
+        "newCode": "Ottieni un nuovo codice",
+        "noCode": "Gli appunti non contengono un codice {{openrouter}}. Copia il codice dal browser, poi scegli di nuovo Usa codice copiato. Questo accesso resta aperto.",
+        "open": "Apri pagina di accesso",
+        "status": "Un codice funziona una sola volta e scade dopo 10 minuti.",
+        "step1": "Scegli Apri pagina di accesso, poi autorizza l’accesso nel browser.",
+        "step2": "Copia il codice mostrato da {{openrouter}}.",
+        "step3": "Scegli Usa codice copiato. {{product}} legge il codice, poi svuota gli appunti.",
+        "use": "Usa codice copiato"
+      },
+      "completingHint": "Autorizzato. Salvataggio della chiave su {{computer}}…",
+      "enterCode": "Inserisci invece un codice",
+      "failed": {
+        "notFinished": "L’accesso non è stato completato nel browser. Riprova quando vuoi.",
+        "notSaved": "{{openrouter}} ha creato una chiave, ma non è stato possibile salvarla su {{computer}}. Riprova. La chiave inutilizzata resta su {{openrouter}} finché non la elimini lì.",
+        "openKeys": "Apri le mie chiavi su {{openrouter}}",
+        "savedHint": "La chiave è salvata su {{computer}}.",
+        "savedNotActive": "Accesso effettuato, ma impossibile avviare il coach. Riprova senza effettuare di nuovo l’accesso.",
+        "unreachable": "{{openrouter}} non ha risposto, quindi non è stato salvato nulla. Riprova tra un minuto."
+      },
+      "hint": "Apre {{openrouter}} nel browser. Autorizza lì l’accesso e la chiave creata resta su {{computer}}. La pagina di autorizzazione chiama questa app localhost.",
+      "noCredits": {
+        "addCredits": "Aggiungi crediti",
+        "hint": "Questo account {{openrouter}} non ha mai acquistato crediti. Il coach ha bisogno di crediti per rispondere, di solito pochi centesimi per conversazione.",
+        "status": "{{product}} controlla di nuovo quando torni su questa finestra."
+      },
+      "pasteInstead": "Incolla invece una chiave",
+      "signIn": "Accedi con {{openrouter}}",
+      "signInAgainHint": "Accedere di nuovo sostituisce la chiave su {{computer}}. La vecchia chiave continua a funzionare su {{openrouter}} finché non la elimini lì.",
+      "tryAgain": "Riprova"
     },
     "requiredReady": "{{ready}} requisiti pronti su {{total}}",
     "retrySavedKeys": "Riprova chiavi salvate",
@@ -789,7 +1134,9 @@
         "connected": "Collegato · la fonte delle tue uscite",
         "connectedAs": "Collegato come {{name}} · la fonte delle tue uscite",
         "missing": "Collega o importa i file delle uscite.",
-        "rejected": "{{intervals}} non accetta più l’accesso. Accedi di nuovo per continuare la sincronizzazione."
+        "notWorking": "Accesso effettuato, ma non funziona ancora",
+        "rejected": "{{intervals}} non accetta più l’accesso. Accedi di nuovo per continuare la sincronizzazione.",
+        "savedRides": "Uscite salvate su {{computer}} · collega per sincronizzare le nuove"
       },
       "tooltip": {
         "body": "Un sito gratuito per l’allenamento che contiene già le tue uscite. {{product}} le legge da lì anziché comunicare direttamente con il fornitore del tuo orologio o ciclocomputer. Ti serve un account gratuito a cui collegare l’orologio o il ciclocomputer, poi accedi qui.",
@@ -806,7 +1153,9 @@
   "shell": {
     "checkingSetup": "Verifica della configurazione…",
     "loading": {
+      "activityReview": "Caricamento della revisione attività…",
       "archive": "Caricamento delle chat passate…",
+      "calendar": "Caricamento del calendario…",
       "chat": "Caricamento della chat…",
       "plan": "Caricamento del piano…",
       "settings": "Caricamento delle impostazioni…",
@@ -849,7 +1198,7 @@
       },
       "message": {
         "external": "{{message}}",
-        "indeterminate": "Connessione interrotta. La sincronizzazione potrebbe essere ancora in fase di completamento. {{product}} non la ritenterà automaticamente.",
+        "indeterminate": "Connessione interrotta. {{product}} verificherà di nuovo la sincronizzazione quando la connessione sarà ripristinata.",
         "noChange": "Elaborazione locale dei dati di allenamento completata.",
         "noChangeRestricted_one": "Elaborazione locale dei dati di allenamento completata. {{source}} non consente agli strumenti di IA di terze parti di usare i dati della sua API, quindi un’attività non è inclusa.",
         "noChangeRestricted_other": "Elaborazione locale dei dati di allenamento completata. {{source}} non consente agli strumenti di IA di terze parti di usare i dati della sua API, quindi {{formattedCount}} attività non sono incluse.",
@@ -860,7 +1209,8 @@
         "publishedRestricted_one": "Verifica dei dati di allenamento completata. {{source}} non consente agli strumenti di IA di terze parti di usare i dati della sua API, quindi un’attività non è inclusa.",
         "publishedRestricted_other": "Verifica dei dati di allenamento completata. {{source}} non consente agli strumenti di IA di terze parti di usare i dati della sua API, quindi {{formattedCount}} attività non sono incluse.",
         "queued": "Sincronizzazione in coda.",
-        "running": "Sincronizzazione dei dati di allenamento…"
+        "running": "Sincronizzazione dei dati di allenamento…",
+        "signInNotInUse": "{{intervals}} non è connesso in questo momento, quindi non è stato sincronizzato nulla. {{product}} riproverà quando la tua rete tornerà disponibile."
       },
       "restriction": {
         "fixAction": "· Come risolvere",
@@ -883,7 +1233,9 @@
       "restartingVersion": "Riavvio per installare l’aggiornamento alla versione {{version}}"
     },
     "views": {
+      "activityReview": "Revisione attività",
       "archive": "Chat passate",
+      "calendar": "Calendario",
       "chat": "Chat",
       "plan": "Piano",
       "settings": "Impostazioni",
@@ -912,7 +1264,7 @@
       "imageDetail": "Il modello configurato può visualizzare questa immagine ({{width}} × {{height}}).",
       "imageTitle": "Immagine disponibile per il modello",
       "importDetail": "L’invio conferma l’importazione. Il piano e il calendario restano invariati.",
-      "importTitle": "Verrà aggiunto agli allenamenti con l’invio",
+      "importTitle": "Verrà importato con l’invio",
       "incompatibleDetail": "Rimuovilo o scegli un modello compatibile nelle impostazioni.",
       "incompatibleTitle": "Questo modello non può visualizzare il file",
       "kilobytes": "{{number}} KB",
@@ -920,13 +1272,11 @@
       "label": "Allegato {{name}}",
       "megabytes": "{{number}} MB",
       "minutes": "{{number}} min",
-      "opening": "Apertura del piano…",
       "processingDetail": "Il file viene controllato e preparato senza inviare il contenuto originale a un fornitore.",
       "processingSuffix": " · elaborazione locale",
       "processingTitle": "Elaborazione locale",
       "remove": "Rimuovi",
       "retry": "Riprova",
-      "review": "Controlla nel piano",
       "safeDraft": "La tua bozza è al sicuro",
       "scannedDetail": "Il coach può esaminare le pagine del PDF come immagini se il modello le supporta. Non viene usato l’OCR.",
       "selected": "{{title}} selezionato",
@@ -936,7 +1286,7 @@
       "storedScanned": "Salvato localmente. Nessun testo trovato",
       "unknownFormat": "Formato sconosciuto",
       "unsupportedTitle": "Questo tipo di file non è supportato",
-      "workoutDetail": "Invia per chiedere al coach di analizzarlo, oppure controllalo subito nel piano."
+      "workoutDetail": "Invia per chiedere al coach di analizzarlo."
     },
     "coachDecision": {
       "answer": "La tua risposta",
@@ -968,6 +1318,7 @@
     },
     "composer": {
       "attach": "Allega file",
+      "finishAnswer": "Completa la tua risposta qui sopra",
       "finishPlanQuestion": "Completa la domanda sul piano qui sopra",
       "label": "Scrivi al tuo coach",
       "messagePlaceholder": "Scrivi al tuo coach",
@@ -1026,7 +1377,7 @@
       "creationDiscardConflict": "La creazione del piano non è stata eliminata. Riprova.",
       "creationDiscardMissing": "Non c’è una creazione del piano incompleta da eliminare.",
       "creationDiscardStale": "La creazione del piano è cambiata prima di poter essere eliminata. È mostrata l’ultima versione.",
-      "creationFinished": "Questa creazione non è più incompleta. Apri la raccolta dei piani per vedere il risultato attuale.",
+      "creationFinished": "Questa creazione del piano è terminata. Il calendario ne mostra il risultato attuale.",
       "creationSaveFailure": "Impossibile salvare durante la creazione del piano. Riprova.",
       "decisionFailure": "Impossibile proseguire con la tua scelta. Riprova.",
       "decisionLoadFailure": "Impossibile verificare se c’è una domanda salvata del coach. Riconnetti e riprova.",
@@ -1036,8 +1387,9 @@
       "newConversationMemoryWarning": "Nuova conversazione iniziata. Alcuni dettagli recenti potrebbero non essere stati salvati nella memoria del coach.",
       "newConversationSuccess": "Nuova conversazione iniziata.",
       "newConversationUncertain": "Impossibile confermare se la nuova conversazione è iniziata. La conversazione visibile è conservata.",
-      "planningRequestFailure": "Il piano non ha potuto ricevere questa richiesta. La richiesta è conservata e il piano non è cambiato.",
-      "planningRequestLoadFailure": "Impossibile controllare le richieste salvate per il piano. Riconnetti e riprova.",
+      "newConversationNotStarted": "La nuova conversazione non è iniziata. La conversazione non è cambiata.",
+      "checkNewConversation": "Controlla di nuovo",
+      "planCreationLoadFailure": "Impossibile verificare se c’è una creazione del piano incompleta. Riconnetti e riprova.",
       "protocolFailure": "Impossibile verificare la risposta del coach. Riprova.",
       "savedUnverified": "Ho salvato le tue informazioni, ma non sono riuscito a verificare la mia risposta. Riprova.",
       "questionSkipped": "Domanda saltata",
@@ -1051,7 +1403,10 @@
       "feedbackFailed": "Impossibile inviare quella nota. Resta nel riquadro: riprova.",
       "feedbackSent": "Grazie: abbiamo ricevuto la tua nota.",
       "feedbackTooLong": "Tieni la nota entro 4000 caratteri. Non è stato inviato nulla.",
-      "feedbackUsage": "Invia /feedback seguito dalla tua nota."
+      "feedbackUsage": "Invia /feedback seguito dalla tua nota.",
+      "addCredits": "Aggiungi crediti",
+      "discardMessage": "Scarta",
+      "discardMessageLabel": "Scarta messaggio"
     },
     "planChange": {
       "activePlan": "Piano attivo",
@@ -1080,6 +1435,7 @@
         "wed": "mer"
       },
       "difference": "{{before}} → {{after}}",
+      "draftSetAside": "La tua bozza precedente tornerà dopo questa modifica.",
       "durationLimit": "Limite di durata in minuti",
       "editorTitle": "Cosa vuoi modificare?",
       "events": "Eventi secondari",
@@ -1091,7 +1447,7 @@
       "feedback": {
         "applied": "Modifica applicata localmente. Gli allenamenti ora corrispondono all’anteprima confermata.",
         "applyFailed": "Impossibile applicare questa modifica. Gli allenamenti e l’anteprima in attesa restano invariati.",
-        "applyUncertain": "Impossibile confermare l’esito della modifica. La raccolta dei piani mostrerà lo stato attuale dopo l’aggiornamento.",
+        "applyUncertain": "Impossibile confermare l’esito della modifica. Il calendario mostrerà lo stato attuale dopo l’aggiornamento.",
         "cancelled": "Modifica annullata. Gli allenamenti restano invariati e l’anteprima rimane nella cronologia.",
         "confirmReview": "Controlla le modifiche esatte prima di confermare.",
         "dayChanged": "Il giorno è cambiato mentre questa scelta era aperta. Richiedi una nuova scelta per oggi. Non è stata assegnata alcuna data.",
@@ -1103,7 +1459,7 @@
         "previewExpired": "Questa anteprima non è più in attesa. Gli allenamenti restano invariati.",
         "previewFailed": "Impossibile mostrare l’anteprima di questa modifica. Gli allenamenti restano invariati.",
         "previewStale": "Questa anteprima non è aggiornata perché il piano o le sue fonti sono cambiati. Richiedi una nuova anteprima. Nessun allenamento è cambiato.",
-        "previewUncertain": "Impossibile confermare l’esito dell’anteprima. La raccolta dei piani mostrerà lo stato attuale dopo l’aggiornamento.",
+        "previewUncertain": "Impossibile confermare l’esito dell’anteprima. Il calendario mostrerà lo stato attuale dopo l’aggiornamento.",
         "raceWindowNotApplied": "Nel periodo di gara attuale sono consentite solo riduzioni degli allenamenti. Questa modifica non è stata applicata.",
         "raceWindowReduction": "Durante questo periodo di gara sono consentite solo riduzioni degli allenamenti. Gli allenamenti restano invariati.",
         "requestTooLong": "Limita la richiesta di modifica a 500 caratteri.",
@@ -1126,6 +1482,11 @@
         "intervalsFtp": "{{provider}} FTP",
         "manual": "FTP dell’atleta salvata"
       },
+      "ftpTestMoved": "Spostato a {{date}}: il giorno in cui era previsto non consente più 60 minuti di allenamento intenso.",
+      "ftpTestRemoved": "Rimosso: nessun giorno rimasto nel tuo piano consente 60 minuti di allenamento intenso.",
+      "ftpTestRemovedHardWeekDone": "Rimosso: gli unici giorni rimasti cadono in settimane che hanno già avuto la loro sessione intensa.",
+      "ftpTestRemovedRaceWindow": "Rimosso: gli unici giorni rimasti in cui potrebbe rientrare cadono negli ultimi 7 giorni prima del tuo evento.",
+      "ftpTestRemovedWeeklyHours": "Rimosso: nessuna settimana rimasta nel tuo piano ha spazio per inserirlo entro le tue ore settimanali.",
       "ftpWatts": "FTP in watt",
       "futureChanges": "Le modifiche riguardano gli allenamenti futuri non completati.",
       "historicalEvidence": "Leggi i dati precedenti a supporto",
@@ -1137,7 +1498,7 @@
       "noChanges": "Nessuna modifica agli allenamenti.",
       "none": "Nessuno",
       "notInPlan": "Non nel piano",
-      "openPlan": "Apri il piano attivo",
+      "openPlan": "Apri calendario",
       "option": {
         "ftp": "Correggi FTP",
         "hardWeekday": "Nessun allenamento intenso in un giorno della settimana",
@@ -1185,7 +1546,8 @@
       "workout": "Allenamento",
       "workoutOption": "{{name}} · {{minutes}} min",
       "workoutPower": "{{date}} · {{minutes}} min · {{watts}} W",
-      "workoutValue": "{{date}} · {{minutes}} min"
+      "workoutValue": "{{date}} · {{minutes}} min",
+      "ftpElsewhere": "Per cambiare la tua FTP, impostala su intervals.icu oppure usa Cronologia FTP in Revisione attività."
     },
     "planCreation": {
       "activate": "Attiva piano",
@@ -1246,17 +1608,28 @@
       "feedback": {
         "activated": "Piano attivato localmente.",
         "activationFailed": "Impossibile salvare l’attivazione localmente. Il piano precedente resta invariato.",
-        "activationUncertain": "Impossibile confermare l’esito dell’attivazione. La raccolta dei piani mostrerà lo stato attuale dopo l’aggiornamento.",
+        "activationUncertain": "Impossibile confermare l’esito dell’attivazione. Il calendario mostrerà lo stato attuale dopo l’aggiornamento.",
         "answerRequired": "Rispondi alla domanda rimanente prima di creare la bozza.",
         "answersChanged": "Le risposte sono cambiate. Avvia una nuova creazione della bozza.",
         "buildFailed": "Creazione della bozza non riuscita. Le tue risposte e l’ultima bozza completa sono conservate.",
-        "planChanged": "Il piano è cambiato. Consulta la raccolta dei piani e conferma di nuovo.",
-        "planReadFailed": "Impossibile leggere il piano attuale. Aggiorna la raccolta dei piani prima dell’attivazione.",
-        "readLibrary": "Consulta la raccolta dei piani e conferma di nuovo.",
+        "planChanged": "Il piano è cambiato. Controllalo nel calendario e conferma di nuovo.",
+        "planReadFailed": "Impossibile leggere il piano attuale. Apri il calendario per aggiornarlo prima dell’attivazione.",
+        "readLibrary": "Controlla il tuo piano nel calendario e conferma di nuovo.",
         "workoutsUnavailable": "Nessun allenamento può essere inserito in questo piano con i limiti confermati. Modifica i limiti per continuare."
       },
+      "ftpAboveEstimate": "{{watts}} W è il {{percent}}% sopra la tua eFTP di {{estimate}} W. Controlla il valore: ogni obiettivo è una percentuale di questo numero.",
+      "ftpBelowEstimate": "{{watts}} W è il {{percent}}% sotto la tua eFTP di {{estimate}} W. Controlla il valore: ogni obiettivo è una percentuale di questo numero.",
+      "ftpField": "La tua FTP",
+      "ftpHelp": "Watt interi, da {{min}} a {{max}}.",
+      "ftpInvalid": "Inserisci un numero intero di watt da {{min}} a {{max}}.",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "Obiettivo principale",
       "guidance": "Frequenza cardiaca o sforzo percepito. Nessun test FTP.",
+      "guidanceByFeel": "Obiettivi a sensazione finché non è impostata un’FTP.",
+      "guidanceChosenFtp": "Obiettivi in % di un’FTP di {{watts}} W.",
+      "guidanceFtp": "Obiettivi in % della tua FTP su intervals.icu.",
+      "guidanceFtpTest": "Obiettivi a sensazione finché il tuo test FTP non imposta un’FTP.",
       "guidanceLabel": "Indicazioni",
       "improveFitness": "Migliora il fitness",
       "inProgress": "In corso",
@@ -1306,15 +1679,16 @@
       "spanLabel": "Periodo del piano",
       "stale": "Non aggiornata",
       "staleDetail": "Questa bozza conserva le risposte e gli allenamenti precedenti. Ricreala prima dell’attivazione.",
+      "startBeforeEvent": "Oggi, prima del tuo evento",
+      "startDateMaximum": "Scegli una data entro il {{date}}.",
       "startDateMinimum": "Scegli una data a partire dal {{date}}.",
       "startLabel": "Inizio",
-      "startTimingRequired": "Scegli quando può iniziare questo piano.",
       "submittedLabel": "Inviato",
       "successLabel": "Cosa significa riuscire",
       "successLabelShort": "Successo",
       "successRequired": "Descrivi cosa significa riuscire.",
-      "syncToday": "Gli allenamenti con data vengono sincronizzati da oggi fino al {{date}}.",
-      "syncTomorrow": "Gli allenamenti con data vengono sincronizzati da domani fino al {{date}}.",
+      "syncToday": "Non viene inviato nulla a intervals.icu finché non approvi. Poi si apre il calendario con le tue prime due settimane di allenamento.",
+      "syncTomorrow": "Su intervals.icu non cambia nulla finché non approvi. Poi si apre il calendario con un unico set di modifiche: vengono tolti gli allenamenti del vecchio piano da domani in poi, poi vengono aggiunte le prime due settimane di allenamento del nuovo piano.",
       "syncWait": "Il calendario verrà aggiornato quando {{service}} sarà connesso.",
       "timeOff": "Pausa dal {{start}} al {{end}}",
       "title": "Creazione del piano",
@@ -1338,7 +1712,8 @@
       "didIReadThis": "Ho capito bene?",
       "iUnderstood": "Ho capito",
       "skipForNow": "Salta per ora",
-      "youWrote": "Hai scritto"
+      "youWrote": "Hai scritto",
+      "workoutSummaryNoGuidance": "{{name}} · {{minutes}} min"
     },
     "planReference": {
       "active": "Attivo",
@@ -1351,12 +1726,13 @@
       "emptyWeek": "Nessun allenamento in questa settimana.",
       "minutes": "{{minutes}} min",
       "noGoal": "Nessun obiettivo registrato",
-      "openPlan": "Apri piano",
+      "openCalendar": "Apri calendario",
+      "openDetails": "Apri dettagli del piano",
+      "openWorkout": "Apri allenamento",
       "phase": "Fase",
       "purpose": "Scopo",
       "safetyGuardrail": "Limite di sicurezza",
       "status": "Stato",
-      "targets": "Obiettivi",
       "unavailable": "Non disponibile",
       "weekProgress": "{{week}} di {{total}}",
       "weekTitle": "Settimana {{week}} di {{total}}",
@@ -1370,7 +1746,8 @@
       "removeLabel": "Rimuovi messaggio in coda {{number}}",
       "retry": "Riprova il messaggio interrotto",
       "run": "Esegui comando",
-      "title": "Messaggi in coda"
+      "title": "Messaggi in coda",
+      "waitingForRetry": "Verrà inviato dopo che riproverai o scarterai il messaggio precedente."
     },
     "slashPopup": {
       "choose": "scegli",
@@ -1380,7 +1757,8 @@
     },
     "spend": {
       "belowAmount": "<{{amount}}",
-      "capReached": "Hai raggiunto il limite di spesa di oggi di {{amount}}. Puoi continuare a chattare. È solo un avviso, non un blocco."
+      "capReached": "Hai raggiunto il limite di spesa di oggi di {{amount}}. Puoi continuare a chattare. È solo un avviso, non un blocco.",
+      "capReachedStop": "Hai raggiunto il limite di spesa di oggi di {{amount}}. I nuovi messaggi aspettano fino a domani, oppure alza il limite o passa ad Avvisa in Impostazioni › Spesa."
     },
     "supportingEvent": {
       "accepted": "Evento secondario accettato",
@@ -1423,7 +1801,7 @@
       "noPlan": "Nessun piano attuale",
       "notAvailable": "Non ancora disponibile",
       "noWorkout": "Nessun allenamento oggi",
-      "openPlan": "Apri piano",
+      "openPlan": "Apri calendario",
       "power": "{{watts}} W",
       "recentLoad": "Carico recente",
       "refreshUnavailable": "È mostrato il contesto salvato. L’aggiornamento non è disponibile.",
@@ -1439,38 +1817,11 @@
       "athleteLabel": "Il tuo messaggio",
       "choice": "Conseguenza della scelta",
       "coachLabel": "Risposta del coach",
-      "continue": "Continua nel piano",
       "handoff": {
-        "change": "Controlla una proposta strutturata nel piano. Nulla cambia finché non l’approvi.",
-        "creation": "Fornisci i dettagli rimanenti nel piano, poi controlla la bozza prima di applicarla.",
-        "question": "Apri il piano con questa domanda e il relativo contesto della chat allegati."
+        "ended": "Questa richiesta è stata inviata alla vecchia pagina Piano. Chiedi qui in chat per continuare."
       },
       "label": "Conversazione con il coach",
-      "openPlan": "Apri piano",
-      "request": "Richiesta per il piano",
-      "result": "Risultato nel piano",
-      "retry": "Riprova",
-      "reviewPlan": "Controlla nel piano",
-      "status": {
-        "applied": "Aggiunto al piano",
-        "checking": "Verifica in corso",
-        "dateConflict": "Conflitto di date",
-        "failed": "Apertura non riuscita",
-        "notAdded": "Non aggiunto",
-        "opening": "Apertura in corso",
-        "review": "Da controllare",
-        "saveFailed": "Salvataggio non riuscito",
-        "updated": "Revisione aggiornata"
-      },
-      "summary": {
-        "applyFailed": "La proposta è conservata e il piano attivo resta invariato.",
-        "creation": "Il piano è in attesa dei dettagli necessari per creare una bozza.",
-        "draft": "L’allenamento è disponibile per la bozza non ancora applicata.",
-        "failed": "Impossibile consegnare la richiesta in sicurezza.",
-        "opening": "L’allenamento e il contesto della chat vengono mantenuti insieme.",
-        "retry": "La richiesta è salvata. Riprovando non verrà creato un duplicato.",
-        "review": "Controlla la proposta strutturata nel piano. Il piano attivo resta invariato."
-      }
+      "request": "Richiesta per il piano"
     },
     "view": {
       "closeContext": "Chiudi",
@@ -1489,6 +1840,367 @@
     }
   },
   "plan": {
+    "calendar": {
+      "activity": {
+        "extra": "Extra",
+        "untitled": "Uscita"
+      },
+      "approve": {
+        "approve": "Approva",
+        "approveCount_one": "Approva {{count}} allenamento",
+        "approveCount_other": "Approva {{count}} allenamenti",
+        "body_one": "{{count}} allenamento viene aggiunto al tuo calendario intervals.icu. Nulla di ciò che c’è già viene modificato o eliminato. Il tuo ciclocomputer lo scarica da intervals.icu.",
+        "body_other": "{{count}} allenamenti vengono aggiunti al tuo calendario intervals.icu. Nulla di ciò che c’è già viene modificato o eliminato. Il tuo ciclocomputer li scarica uno per uno da intervals.icu.",
+        "captionFirst": "Set di modifiche agli allenamenti · dal tuo nuovo piano",
+        "captionWeek": "Set di modifiche agli allenamenti · prossima settimana di allenamento",
+        "connect": "Collega intervals.icu",
+        "dayRange": "{{first}}–{{last}}",
+        "failed": "Inviati: {{sent}} su {{total}}. Non inviati: {{days}}, perché intervals.icu non ha risposto.",
+        "ftp": {
+          "byFeel": "Invia con obiettivi a sensazione",
+          "failed": "La tua FTP non è stata impostata: intervals.icu non ha risposto. Non è stato ancora inviato nulla.",
+          "fromToday": "Da oggi. Le uscite passate mantengono la loro FTP.",
+          "header": "La tua FTP",
+          "icuHas": "intervals.icu ora ha un’FTP: {{watts}} W. I tuoi allenamenti la usano, quindi l’app non imposterà {{chosen}} W.",
+          "icuHasSame": "intervals.icu ha già la tua FTP di {{watts}} W, quindi l’app non ha bisogno di impostarla.",
+          "noRide": "intervals.icu non ha più impostazioni per il ciclismo. Aggiungi lo sport «Ride» nelle impostazioni degli sport, poi riprova.",
+          "sets": "Imposta la tua FTP a {{watts}} W su intervals.icu"
+        },
+        "loginBody": "Le settimane successive vengono inviate solo mentre l’app è in esecuzione; la finestra può restare chiusa. Attiva questa opzione perché vengano inviate in tempo. È lo stesso interruttore delle Impostazioni.",
+        "loginTitle": "Avvia Enduragent all’accesso",
+        "notConnected": "intervals.icu non è connesso. Il piano è salvato e questi allenamenti restano qui, contrassegnati come «solo nel piano».",
+        "notNow": "Non ora",
+        "refused": "Questo set di modifiche non è più aggiornato. Il calendario ora mostra il piano più recente.",
+        "replace": {
+          "approve": "Approva: togli {{off}}, aggiungi {{on}}",
+          "bannerDetail_one": "{{count}} allenamento di {{old}} è ancora lì, quindi il tuo ciclocomputer mostra il vecchio piano.",
+          "bannerDetail_other": "{{count}} allenamenti di {{old}} sono ancora lì, quindi il tuo ciclocomputer mostra il vecchio piano.",
+          "bannerLead": "Il tuo nuovo piano non è ancora su intervals.icu.",
+          "bodyOff_one": "{{count}} allenamento di {{old}} viene tolto da domani in poi.",
+          "bodyOff_other": "{{count}} allenamenti di {{old}} vengono tolti da domani in poi.",
+          "bodyOn_one": "Dopo che sono stati tolti, viene aggiunto {{count}} allenamento del tuo nuovo piano. Il tuo ciclocomputer lo scarica da intervals.icu.",
+          "bodyOn_other": "Dopo che sono stati tolti, vengono aggiunti {{count}} allenamenti del tuo nuovo piano. Il tuo ciclocomputer scarica ogni nuovo allenamento da intervals.icu.",
+          "bodyOnAfterOne_one": "Dopo che è stato tolto, viene aggiunto {{count}} allenamento del tuo nuovo piano. Il tuo ciclocomputer lo scarica da intervals.icu.",
+          "bodyOnAfterOne_other": "Dopo che è stato tolto, vengono aggiunti {{count}} allenamenti del tuo nuovo piano. Il tuo ciclocomputer scarica ogni nuovo allenamento da intervals.icu.",
+          "caption": "Set di modifiche agli allenamenti · il tuo nuovo piano sostituisce {{old}}",
+          "checking_one": "Verifica che sia stato tolto…",
+          "checking_other": "Verifica che siano stati tolti…",
+          "offHeader_one": "Viene tolto · {{old}} · {{count}} allenamento",
+          "offHeader_other": "Vengono tolti · {{old}} · {{count}} allenamenti",
+          "onHeader": "Viene aggiunto · il tuo nuovo piano",
+          "removeChanges_one": "Togli anche quello che hai modificato",
+          "removeChanges_other": "Togli anche quei {{count}} che hai modificato",
+          "removeFailed": "Tolti: {{done}} su {{total}}. Non tolti: {{days}}, perché intervals.icu non ha risposto. Non è stato ancora inviato nulla del tuo nuovo piano.",
+          "removing_one": "Rimozione di {{count}} allenamento da intervals.icu…",
+          "removing_other": "Rimozione di {{count}} allenamenti da intervals.icu…",
+          "staysChanged": "{{name}} · modificato da te su intervals.icu",
+          "staysHeader": "Resta su intervals.icu",
+          "staysToday": "{{name}} · oggi",
+          "title": "Passare intervals.icu al tuo nuovo piano?"
+        },
+        "retry": "Riprova",
+        "sending_one": "Invio di {{count}} allenamento a intervals.icu…",
+        "sending_other": "Invio di {{count}} allenamenti a intervals.icu…",
+        "titleFirstOne": "Inviare questa settimana di allenamento a intervals.icu?",
+        "titleFirstTwo": "Inviare le prime due settimane di allenamento a intervals.icu?",
+        "titleWeek": "Inviare la settimana {{week}} a intervals.icu?",
+        "weekHeader": "Settimana {{week}} · {{range}}",
+        "weekHeaderCount_one": "Settimana {{week}} · {{range}} · {{count}} allenamento",
+        "weekHeaderCount_other": "Settimana {{week}} · {{range}} · {{count}} allenamenti"
+      },
+      "banner": {
+        "detail_one": "{{count}} allenamento, {{duration}}, dal {{date}}. Viene inviata quando la approvi.",
+        "detail_other": "{{count}} allenamenti, {{duration}}, dal {{date}}. Viene inviata quando la approvi.",
+        "firstLead": "Il tuo piano non è ancora su intervals.icu.",
+        "firstOne_one": "La tua prima settimana di allenamento, {{count}} allenamento, attende la tua approvazione.",
+        "firstOne_other": "La tua prima settimana di allenamento, {{count}} allenamenti, attende la tua approvazione.",
+        "firstOneFtp_one": "La tua prima settimana di allenamento, {{count}} allenamento, e la tua FTP di {{watts}} W attendono la tua approvazione.",
+        "firstOneFtp_other": "La tua prima settimana di allenamento, {{count}} allenamenti, e la tua FTP di {{watts}} W attendono la tua approvazione.",
+        "firstTwo_one": "Le tue prime due settimane di allenamento, {{count}} allenamento, attendono la tua approvazione.",
+        "firstTwo_other": "Le tue prime due settimane di allenamento, {{count}} allenamenti, attendono la tua approvazione.",
+        "firstTwoFtp_one": "Le tue prime due settimane di allenamento, {{count}} allenamento, e la tua FTP di {{watts}} W attendono la tua approvazione.",
+        "firstTwoFtp_other": "Le tue prime due settimane di allenamento, {{count}} allenamenti, e la tua FTP di {{watts}} W attendono la tua approvazione.",
+        "lead": "La settimana {{week}} è pronta:",
+        "review": "Controlla e approva"
+      },
+      "column": {
+        "trainingWeek": "Settimana di allenamento",
+        "week": "Settimana"
+      },
+      "copy": {
+        "changed": "Modificato su intervals.icu",
+        "deleted": "Eliminato su intervals.icu",
+        "moved": "Spostato a {{date}} su intervals.icu",
+        "movedByYou": "Spostato da te (prima: {{weekday}})",
+        "notSent": "Non inviato: intervals.icu non ha risposto",
+        "editedLength": "{{intervals}} qui, {{plan}} nel piano",
+        "movedFrom": "dal {{date}}",
+        "movedIn": "Spostato su intervals.icu"
+      },
+      "day": {
+        "beforePlan": "Prima del piano",
+        "rest": "Giorno di riposo",
+        "today": "{{day}} · Oggi",
+        "weekStarts": "{{day}} · Settimana {{week}}"
+      },
+      "details": {
+        "aWorkout": "Un allenamento",
+        "cancel": "Annulla",
+        "close": "Chiudi",
+        "datesLabel": "Date",
+        "datesValue": "Da {{start}} a {{end}}",
+        "endAction": "Termina piano",
+        "endChanged": "Nel frattempo il piano è cambiato, quindi non è stato terminato. Riapri i dettagli del piano.",
+        "endChanges_one": "{{count}} allenamento che hai modificato su intervals.icu resta, come tuo:",
+        "endChanges_other": "{{count}} allenamenti che hai modificato su intervals.icu restano, come tuoi:",
+        "endFailed": "L’app non ha risposto, quindi è impossibile confermare la chiusura. Riprova.",
+        "endRemoveChanges_one": "Rimuovi anche quello",
+        "endRemoveChanges_other": "Rimuovi anche quei {{count}}",
+        "endRemoves_one": "Rimuove {{count}} allenamento da domani in poi.",
+        "endRemoves_other": "Rimuove {{count}} allenamenti da domani in poi.",
+        "endRemovesNone": "Non viene rimosso nulla da intervals.icu.",
+        "endSectionBody": "Interrompe il piano oggi. Il passaggio successivo elenca gli allenamenti che rimuove da domani in poi; l’allenamento di oggi e quelli passati restano. Gli allenamenti che hai modificato su intervals.icu restano tuoi, a meno che tu non scelga di rimuoverli.",
+        "endSectionTitle": "Termina piano",
+        "endTitle": "Terminare il piano?",
+        "endToday": "L’allenamento di oggi, {{name}}, resta su intervals.icu.",
+        "historyChange": "Modifica al piano: {{title}}",
+        "historyKept": "{{day}} modificato su intervals.icu; hai mantenuto {{length}}",
+        "historyKeptVersion": "{{day}} modificato su intervals.icu; hai mantenuto la tua versione",
+        "historyMoved": "{{name}} spostato da te da {{from}} a {{to}}",
+        "historySaved": "Piano salvato",
+        "historyTitle": "Cronologia del piano",
+        "loading": "Lettura del piano…",
+        "open": "Dettagli del piano",
+        "phasesLabel": "Fasi",
+        "planLabel": "Piano",
+        "planValue_one": "{{name}} · {{count}} settimana di allenamento",
+        "planValue_other": "{{name}} · {{count}} settimane di allenamento",
+        "progressTitle": "Progressi",
+        "raceLabel": "Gara",
+        "replaceAction": "Sostituisci piano",
+        "replaceBody": "Crea un nuovo piano con il coach. Ciò che cambia su intervals.icu ti arriva come un unico set di modifiche prima che venga scritto qualcosa. Dopo la tua approvazione, vengono prima tolti e verificati gli allenamenti del vecchio piano da domani in poi, poi vengono inviate le prime due settimane del nuovo piano.",
+        "replaceTitle": "Sostituisci piano",
+        "title": "Dettagli del piano",
+        "unavailable": "Impossibile leggere i dettagli del piano. Riprova.",
+        "weeksDone_one": "{{done}} di {{count}} settimana di allenamento completata.",
+        "weeksDone_other": "{{done}} di {{count}} settimane di allenamento completate.",
+        "workoutsDone_one": "{{done}} di {{count}} allenamento svolto, come programmato o diversamente. Saltati: {{missed}}. Da confermare: {{toConfirm}}.",
+        "workoutsDone_other": "{{done}} di {{count}} allenamenti svolti, come programmato o diversamente. Saltati: {{missed}}. Da confermare: {{toConfirm}}."
+      },
+      "distance": {
+        "kilometres": "{{kilometres}} km"
+      },
+      "doneOf": "{{done}} di {{planned}}",
+      "duration": {
+        "hoursMinutes": "{{hours}} h {{minutes}} min",
+        "minutes": "{{minutes}} min"
+      },
+      "move": {
+        "beingMoved": "{{name}}, in fase di spostamento",
+        "cancel": "Annulla",
+        "cardOpen": "L’allenamento di {{day}} è stato modificato su intervals.icu. Scegli prima «Mantieni» o «Ripristina», poi spostalo.",
+        "clash": "Già in programma {{weekday}}: {{workouts}}",
+        "confirm": "Sposta",
+        "earlier": "Giorno precedente",
+        "failed": "L’app non ha risposto, quindi non è stato spostato nulla. Riprova.",
+        "keepBoth": "Mantieni entrambi nello stesso giorno ({{weekday}})",
+        "later": "Giorno successivo",
+        "leaves": "Viene tolto da intervals.icu finché non viene inviata la settimana {{week}}.",
+        "movedOff": "{{name}} viene tolto da intervals.icu finché non viene inviata la settimana {{week}}.",
+        "movedOn": "{{name}} va su intervals.icu per {{date}}.",
+        "notMovable": "Questo allenamento non può essere spostato in quel giorno, quindi non è stato spostato nulla.",
+        "onIntervals": "Viene spostato anche su intervals.icu, così il tuo ciclocomputer lo riceve per {{weekday}}.",
+        "planOnly": "Viene spostato nel piano. intervals.icu lo riceve quando viene inviata la sua settimana.",
+        "refused": "Il piano non ha potuto accettare questo spostamento, quindi non è stato spostato nulla.",
+        "swap_one": "Scambia: {{names}} passa a {{date}}",
+        "swap_other": "Scambia: {{names}} passano a {{date}}",
+        "swappedOff_one": "{{names}} viene tolto da intervals.icu finché non viene inviata la settimana {{week}}.",
+        "swappedOff_other": "{{names}} vengono tolti da intervals.icu finché non viene inviata la settimana {{week}}.",
+        "swappedOn_one": "{{names}} va su intervals.icu per {{date}}.",
+        "swappedOn_other": "{{names}} vanno su intervals.icu per {{date}}.",
+        "title": "Spostare {{name}} a {{day}}?",
+        "weeksChange": "La settimana {{from}} passa a {{fromTotal}} e la settimana {{to}} a {{toTotal}}.",
+        "weekStays": "La settimana resta a {{total}}."
+      },
+      "next": "Settimana successiva",
+      "noPlan": {
+        "body": "Un piano inserisce gli allenamenti in questi giorni e nel tuo calendario intervals.icu, da cui il tuo ciclocomputer li scarica. Il coach lo crea con te in chat e non viene inviato nulla finché non lo approvi.",
+        "start": "Inizia un piano in chat",
+        "title": "Ancora nessun piano"
+      },
+      "outcome": {
+        "doneAsPlanned": "Svolto come programmato",
+        "doneDifferently": "Svolto diversamente",
+        "isThisIt": "È questa?",
+        "missed": "Saltato",
+        "missedDetail": "{{planned}} · nessuna attività",
+        "moved": "Spostato a {{date}}",
+        "notSyncedYet": "Non ancora sincronizzato",
+        "removedByYou": "Rimosso da te",
+        "rideSynced": "Un’uscita sincronizzata",
+        "rideSyncedLength": "Un’uscita di {{duration}} sincronizzata",
+        "noActivity": "Nessuna attività"
+      },
+      "previous": "Settimana precedente",
+      "range": {
+        "crossMonth": "{{start}}–{{end}}",
+        "sameMonth": "{{startDay}}–{{end}}"
+      },
+      "refreshFailed": "Impossibile aggiornare il calendario.",
+      "retry": "Riprova",
+      "season": {
+        "race": "Gara il {{date}}",
+        "week": "Settimana {{week}}, {{range}}"
+      },
+      "separator": " · ",
+      "status": {
+        "approveFrom": "Approva dal {{date}}",
+        "goesOut": "Invio il {{date}}",
+        "notSentYet": "Non ancora su intervals.icu",
+        "onIntervals": "Su intervals.icu",
+        "waitingForApprove": "In attesa di approvazione",
+        "notConnected": "intervals.icu non è connesso"
+      },
+      "subtitle": {
+        "ended": "{{name}} · terminato",
+        "noPlan": "Nessun piano · le tue attività da intervals.icu",
+        "starts": "{{name}} · inizia il {{date}}",
+        "week": "{{name}} · Settimana di allenamento {{week}} di {{total}}",
+        "weekPhase": "{{name}} · Settimana di allenamento {{week}} di {{total}} · {{phase}}"
+      },
+      "today": "Oggi",
+      "unavailable": "Impossibile caricare il calendario.",
+      "week": {
+        "activities_one": "{{duration}} · {{count}} attività",
+        "activities_other": "{{duration}} · {{count}} attività",
+        "crossing": "Settimana {{from}} → {{to}}",
+        "endsOn": "fino al {{date}}",
+        "label": "Settimana {{week}}",
+        "load": "Carico {{load}}",
+        "nextStarts": "La settimana {{week}} inizia il {{date}}",
+        "nothingPlanned": "Niente in programma",
+        "planned": "{{planned}} in programma",
+        "planOnly": "{{planned}} · solo nel piano",
+        "soFar": "{{duration}} finora",
+        "startsOn": "inizia il {{date}}",
+        "toConfirm_one": "{{count}} uscita da confermare",
+        "toConfirm_other": "{{count}} uscite da confermare"
+      },
+      "changes": {
+        "body": "Il piano e intervals.icu restano come sono finché non scegli.",
+        "deleted_one": "{{count}} eliminato",
+        "deleted_other": "{{count}} eliminati",
+        "edited_one": "{{count}} modificato",
+        "edited_other": "{{count}} modificati",
+        "lead_one": "{{count}} allenamento è stato modificato su intervals.icu.",
+        "lead_other": "{{count}} allenamenti sono stati modificati su intervals.icu.",
+        "leadSplit_one": "{{count}} allenamento è stato modificato su intervals.icu:",
+        "leadSplit_other": "{{count}} allenamenti sono stati modificati su intervals.icu:",
+        "moved_one": "{{count}} spostato",
+        "moved_other": "{{count}} spostati",
+        "parts": "{{parts}}."
+      },
+      "change": {
+        "close": "Chiudi",
+        "columnIntervals": "Ora su intervals.icu",
+        "columnPlan": "Nel tuo piano",
+        "compare": "Il piano e intervals.icu a confronto",
+        "editedAt": "Modificato su intervals.icu il {{day}} alle {{time}}.",
+        "failed": "intervals.icu non ha risposto, quindi non è cambiato nulla. Riprova.",
+        "keepDeleted": "Lascialo eliminato",
+        "keepDeletedBody": "Il piano segna {{day}} come «Rimosso da te».",
+        "keepEditedAction": "Mantieni {{length}}",
+        "keepEditedBody": "Il piano usa {{length}} per {{day}}.",
+        "keepEditedPlain": "Mantieni la tua versione",
+        "keepMovedAction": "Mantieni {{day}}",
+        "keepMovedBody": "Il piano segue intervals.icu e lo sposta a {{day}}.",
+        "keepTitle": "Mantieni la tua versione",
+        "loading": "Lettura dell’allenamento da intervals.icu…",
+        "putBackDeleted": "Ripristinalo",
+        "putBackDeletedBody": "{{name}} torna a {{day}} su intervals.icu, così il tuo ciclocomputer lo riceve.",
+        "putBackDeletedLengthBody": "{{name}} ({{length}}) torna a {{day}} su intervals.icu, così il tuo ciclocomputer lo riceve.",
+        "putBackEditedAction": "Ripristina {{length}}",
+        "putBackEditedBody": "intervals.icu torna a {{length}}.",
+        "putBackEditedPlain": "Ripristina la versione del piano",
+        "putBackMovedAction": "Riporta a {{day}}",
+        "putBackMovedBody": "intervals.icu lo riporta a {{day}}.",
+        "putBackTitle": "Ripristina la versione del piano",
+        "putBackToday": "Il tuo ciclocomputer lo riceve se non ha ancora scaricato l’allenamento di oggi.",
+        "refused": "Il piano non ha potuto accettare questa modifica, quindi non è cambiato nulla.",
+        "rowDay": "Giorno",
+        "rowLength": "Durata",
+        "rowName": "Nome",
+        "rowSteps": "Fasi",
+        "sheet": "Modificato su intervals.icu",
+        "titleDeleted": "Hai eliminato questo allenamento su intervals.icu",
+        "titleEdited": "Hai modificato questo allenamento su intervals.icu",
+        "titleMoved": "Hai spostato questo allenamento su intervals.icu",
+        "unavailable": "intervals.icu non ha risposto, quindi non è stato possibile leggere l’allenamento. Non è cambiato nulla.",
+        "weekDrops": "La settimana scende a {{total}}.",
+        "weekGrows": "La settimana sale a {{total}}."
+      },
+      "workout": {
+        "ask": "Chiedi al coach di modificarlo",
+        "askDraft": "Modifica «{{name}}» di {{day}}:",
+        "byFeel": "Obiettivi a sensazione finché non è impostata un’FTP.",
+        "close": "Chiudi",
+        "export": "Esporta gli allenamenti di questo giorno",
+        "ftpLine": "Gli obiettivi usano un’FTP di {{watts}} W da intervals.icu.",
+        "ftpLinePending": "Gli obiettivi usano un’FTP di {{watts}} W, impostata su intervals.icu quando approvi.",
+        "load": "Carico ≈ {{load}}",
+        "max": "Massimo",
+        "move": "Sposta…",
+        "moving": "Spostamento su intervals.icu",
+        "note": {
+          "counter": "{{used}} su {{max}}",
+          "failed": "La tua nota non è stata salvata.",
+          "help": "Solo il coach legge questa nota. Non viene inviata a intervals.icu.",
+          "placeholder": "C’è qualcosa che il coach dovrebbe sapere prima di questa uscita?",
+          "saved": "Salvato",
+          "saving": "Salvataggio…",
+          "title": "Nota per il coach",
+          "tryAgain": "Riprova"
+        },
+        "onIntervals": "Su intervals.icu",
+        "onIntervalsYours": "Su intervals.icu, con la tua modifica",
+        "part": {
+          "allOut": "A tutta, costante",
+          "coolDown": "Defaticamento",
+          "interval": "Intervallo",
+          "main": "Costante",
+          "recovery": "Facile",
+          "warmUp": "Riscaldamento"
+        },
+        "percent": "{{percent}}%",
+        "percentRamp": "{{from}} → {{to}}%",
+        "percentRange": "{{low}}–{{high}}%",
+        "planOnly": "Solo nel piano, non ancora inviato",
+        "planOnlyGoesOut": "Solo nel piano, invio il {{date}}",
+        "planWorkout": "Allenamento del piano",
+        "repeat": "{{times}} × {{duration}}",
+        "repeatDetail": "Intervalli, {{duration}} a ritmo facile dopo ciascuno",
+        "steps": "Fasi",
+        "targetWatts": "{{percent}} · {{watts}}",
+        "today": "Oggi",
+        "watts": "{{watts}} W",
+        "wattsRamp": "{{from}} → {{to}} W",
+        "wattsRange": "{{low}}–{{high}} W",
+        "why": {
+          "aerobicBase": "Costruisce la tua base aerobica.",
+          "endurance": "Costruisce la resistenza per le giornate lunghe.",
+          "recover": "Ti fa recuperare continuando a muovere le gambe.",
+          "setFtp": "Imposta la tua FTP: il coach propone il 95% dei tuoi 20 minuti migliori e tu la confermi.",
+          "sustainedPower": "Costruisce potenza sostenuta appena sotto la tua soglia."
+        },
+        "whyTitle": "Perché questo allenamento",
+        "zone": {
+          "endurance": "Resistenza",
+          "ftpTest": "Test FTP",
+          "recovery": "Recupero",
+          "sweetSpot": "Sweet Spot"
+        }
+      }
+    },
     "details": {
       "calendar": {
         "complete": "Pulizia completata",
@@ -2643,7 +3355,10 @@
     "error": {
       "intervalsCredentials": "{{service}} ha rifiutato la richiesta. Controlla la connessione a {{service}} o la chiave API.",
       "intervalsTransient": "Non riesco a raggiungere {{service}} in questo momento. Riprova tra poco.",
+      "modelUnavailable": "{{provider}} non offre più questo modello. Scegli un altro modello in Impostazioni, Coach, poi invia di nuovo il tuo messaggio.",
+      "openRouterCredits": "Il tuo account {{openrouter}} non ha crediti sufficienti. Aggiungi crediti su {{openrouter}}, poi invia di nuovo il tuo messaggio.",
       "providerCredentials": "Il fornitore del modello ha rifiutato la chiave API. Controlla le credenziali del fornitore.",
+      "providerCredits": "Il tuo account {{provider}} non ha crediti sufficienti. Aggiungi crediti con {{provider}}, poi invia di nuovo il tuo messaggio.",
       "providerDown": "Il fornitore del modello sta avendo problemi. Riprova tra qualche minuto.",
       "rateLimit": "Limite di richieste raggiunto. Riprova tra poco.",
       "rateLimitDefault": "Limite di richieste raggiunto. Riprova tra circa un minuto.",
@@ -2692,6 +3407,9 @@
       "trainingLoad": "carico di allenamento a {{load}}",
       "unnamed": "Allenamento senza nome",
       "update": "Aggiorna l’allenamento \"{{name}}\" del {{date}}: {{detail}}"
+    },
+    "refusal": {
+      "spendCapReached": "La spesa di oggi per il modello linguistico ha raggiunto il tuo limite giornaliero di {{cap}}, quindi il coach non ha risposto. Per continuare oggi, alza il limite o passa ad Avvisa in Impostazioni › Spesa."
     }
   },
   "telegram": {
