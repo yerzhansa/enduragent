@@ -27,7 +27,8 @@
         "label": "アクティビティ",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · 今日",
-        "trainingWeek": "第{{week}}トレーニング週"
+        "trainingWeek": "第{{week}}トレーニング週",
+        "race": "レース"
       },
       "match": {
         "averagePower": "平均{{power}}",
@@ -53,7 +54,9 @@
         "saving": "回答を保存中…",
         "thisRide": "このライド",
         "waiting": "回答するまで、このライドはプランにカウントされず、カレンダーでは{{weekday}}が完了でも未実施でもなく、確認待ちとして表示されます。",
-        "yes": "はい、そうです"
+        "yes": "はい、そうです",
+        "confirmedEvent": "{{weekday}}のイベントと対応 · 自分で確認済み",
+        "pairedEvent": "{{weekday}}のイベントと対応 · intervals.icuで紐付け済み"
       },
       "note": {
         "failed": "メモを保存できませんでした。もう一度お試しください。",
@@ -1946,7 +1949,8 @@
         "title": "プランの詳細",
         "unavailable": "プランの詳細を読み込めませんでした。もう一度お試しください。",
         "weeksDone_other": "{{count}}トレーニング週中{{done}}週が完了しました。",
-        "workoutsDone_other": "ワークアウト{{count}}件中{{done}}件が完了（予定どおり、または異なる内容で）、未実施{{missed}}件、確認待ち{{toConfirm}}件。"
+        "workoutsDone_other": "ワークアウト{{count}}件中{{done}}件が完了（予定どおり、または異なる内容で）、未実施{{missed}}件、確認待ち{{toConfirm}}件。",
+        "endsLabel": "終了日"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -1997,7 +2001,9 @@
         "removedByYou": "自分で削除済み",
         "rideSynced": "ライドが同期されました",
         "rideSyncedLength": "{{duration}}のライドが同期されました",
-        "noActivity": "アクティビティなし"
+        "noActivity": "アクティビティなし",
+        "raceLength": "レース · {{duration}}",
+        "race": "レース"
       },
       "previous": "前週",
       "range": {
@@ -2008,7 +2014,8 @@
       "retry": "再試行",
       "season": {
         "race": "レース {{date}}",
-        "week": "第{{week}}週、{{range}}"
+        "week": "第{{week}}週、{{range}}",
+        "ends": "終了 {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2150,6 +2157,11 @@
           "recovery": "リカバリー",
           "sweetSpot": "スイートスポット"
         }
+      },
+      "race": {
+        "goal": "レース · プランの目標",
+        "important": "レース · 重要",
+        "training": "レース · トレーニング"
       }
     },
     "details": {

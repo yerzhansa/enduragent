@@ -182,6 +182,7 @@ function repeatRow(
 export function plannedDoneRows(detail: ComparedDetail): readonly PlannedDoneRow[] {
   if (
     detail.kind === "no-steps" ||
+    detail.kind === "race" ||
     detail.alignedBy.kind === "time" ||
     evidenceOf(detail).kind === "length"
   ) {
@@ -224,7 +225,7 @@ function lengthLine(detail: StepsDetail, heartRateBpm: number | null): UnderLine
 }
 
 export function underLine(detail: ComparedDetail, heartRateBpm: number | null): UnderLine {
-  if (detail.kind === "no-steps") return null;
+  if (detail.kind === "no-steps" || detail.kind === "race") return null;
   const reason = detail.alignedBy.kind === "time" ? detail.alignedBy.reason : "laps";
   if (reason === "no-file") return null;
   if (reason === "reading") return reason;

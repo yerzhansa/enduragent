@@ -27,7 +27,8 @@
         "label": "활동",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · 오늘",
-        "trainingWeek": "훈련 {{week}}주차"
+        "trainingWeek": "훈련 {{week}}주차",
+        "race": "대회"
       },
       "match": {
         "averagePower": "평균 {{power}}",
@@ -53,7 +54,9 @@
         "saving": "답변을 저장하는 중…",
         "thisRide": "이 라이딩",
         "waiting": "답변하기 전까지 이 라이딩은 계획에 집계되지 않으며, 캘린더에는 {{weekday}}이 완료나 미실시가 아닌 대기 중으로 표시됩니다.",
-        "yes": "네, 맞습니다"
+        "yes": "네, 맞습니다",
+        "confirmedEvent": "{{weekday}} 이벤트와 연결됨 · 직접 확인함",
+        "pairedEvent": "{{weekday}} 이벤트와 연결됨 · intervals.icu에서 연결됨"
       },
       "note": {
         "failed": "메모를 저장하지 못했습니다. 다시 시도하세요.",
@@ -1946,7 +1949,8 @@
         "title": "계획 세부 정보",
         "unavailable": "계획 세부 정보를 읽을 수 없습니다. 다시 시도하세요.",
         "weeksDone_other": "훈련 {{count}}주 중 {{done}}주 완료.",
-        "workoutsDone_other": "워크아웃 {{count}}개 중 {{done}}개 완료(계획대로 또는 다르게), 미실시 {{missed}}개, 확인 대기 {{toConfirm}}개."
+        "workoutsDone_other": "워크아웃 {{count}}개 중 {{done}}개 완료(계획대로 또는 다르게), 미실시 {{missed}}개, 확인 대기 {{toConfirm}}개.",
+        "endsLabel": "종료일"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -1997,7 +2001,9 @@
         "removedByYou": "직접 삭제함",
         "rideSynced": "라이딩이 동기화됨",
         "rideSyncedLength": "{{duration}} 라이딩이 동기화됨",
-        "noActivity": "활동 없음"
+        "noActivity": "활동 없음",
+        "raceLength": "대회 · {{duration}}",
+        "race": "대회"
       },
       "previous": "이전 주",
       "range": {
@@ -2008,7 +2014,8 @@
       "retry": "다시 시도",
       "season": {
         "race": "대회 {{date}}",
-        "week": "{{week}}주차, {{range}}"
+        "week": "{{week}}주차, {{range}}",
+        "ends": "종료 {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2150,6 +2157,11 @@
           "recovery": "회복",
           "sweetSpot": "스윗스팟"
         }
+      },
+      "race": {
+        "goal": "대회 · 내 계획의 목표",
+        "important": "대회 · 중요",
+        "training": "대회 · 훈련"
       }
     },
     "details": {

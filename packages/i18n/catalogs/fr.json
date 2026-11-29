@@ -27,7 +27,8 @@
         "label": "Activités",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · Aujourd’hui",
-        "trainingWeek": "Semaine d’entraînement {{week}}"
+        "trainingWeek": "Semaine d’entraînement {{week}}",
+        "race": "Course"
       },
       "match": {
         "averagePower": "Moyenne {{power}}",
@@ -53,7 +54,9 @@
         "saving": "Enregistrement de ta réponse…",
         "thisRide": "Cette sortie",
         "waiting": "Tant que tu n’as pas répondu, cette sortie ne compte pas pour le plan, et le calendrier affiche {{weekday}} comme en attente, ni réalisé ni manqué.",
-        "yes": "Oui, c’est ça"
+        "yes": "Oui, c’est ça",
+        "confirmedEvent": "Associée à l’événement de {{weekday}} · confirmée par toi",
+        "pairedEvent": "Associée à l’événement de {{weekday}} · appariée dans intervals.icu"
       },
       "note": {
         "failed": "La note n’a pas pu être enregistrée. Réessaie.",
@@ -1985,7 +1988,8 @@
         "weeksDone_one": "{{done}} sur {{count}} semaine d’entraînement terminée.",
         "weeksDone_other": "{{done}} sur {{count}} semaines d’entraînement terminées.",
         "workoutsDone_one": "{{done}} sur {{count}} entraînement réalisé, comme prévu ou autrement. Manqués : {{missed}}. À confirmer : {{toConfirm}}.",
-        "workoutsDone_other": "{{done}} sur {{count}} entraînements réalisés, comme prévu ou autrement. Manqués : {{missed}}. À confirmer : {{toConfirm}}."
+        "workoutsDone_other": "{{done}} sur {{count}} entraînements réalisés, comme prévu ou autrement. Manqués : {{missed}}. À confirmer : {{toConfirm}}.",
+        "endsLabel": "Fin"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2039,7 +2043,9 @@
         "removedByYou": "Retiré par toi",
         "rideSynced": "Une sortie synchronisée",
         "rideSyncedLength": "Une sortie de {{duration}} synchronisée",
-        "noActivity": "Aucune activité"
+        "noActivity": "Aucune activité",
+        "raceLength": "Course · {{duration}}",
+        "race": "Course"
       },
       "previous": "Semaine précédente",
       "range": {
@@ -2050,7 +2056,8 @@
       "retry": "Réessayer",
       "season": {
         "race": "Course le {{date}}",
-        "week": "Semaine {{week}}, {{range}}"
+        "week": "Semaine {{week}}, {{range}}",
+        "ends": "Fin le {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2199,6 +2206,11 @@
           "recovery": "Récupération",
           "sweetSpot": "Sweet Spot"
         }
+      },
+      "race": {
+        "goal": "Course · objectif de ton plan",
+        "important": "Course · Important",
+        "training": "Course · Entraînement"
       }
     },
     "details": {

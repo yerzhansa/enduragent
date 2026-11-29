@@ -30,11 +30,12 @@ interface World {
   readonly lastFinishedSync: SyncCoverage;
   readonly match: OutcomeMatch;
   readonly place: "in-plan" | "removed-by-you";
+  readonly event: boolean;
 }
 
 function outcome(world: World): WorkoutOutcome {
   return workoutOutcome({
-    workout: { dateKey: DAY, durationS: 3_600, place: world.place },
+    workout: { dateKey: DAY, durationS: 3_600, place: world.place, event: world.event },
     match: world.match,
     todayDateKey: world.today,
     lastFinishedSync: world.lastFinishedSync,
@@ -117,6 +118,12 @@ const RULES = {
     world.place !== "removed-by-you" || outcome(world).kind !== "missed",
   OnlyConfirmedCounts: (world: World) =>
     outcomeCount(outcome(world)) !== "counts-done" || world.match.kind === "confirmed",
+  RaceOnlyForAnEventRiddenOnItsDay: (world: World) =>
+    (outcome(world).kind === "race") ===
+    (world.event &&
+      world.place === "in-plan" &&
+      world.match.kind === "confirmed" &&
+      world.match.activityDateKey === DAY),
   RideOnTheDayIsSuggested: (world: World) =>
     !(
       world.seen === "synced" &&
@@ -133,6 +140,7 @@ const START: World = {
   lastFinishedSync: { kind: "never" },
   match: { kind: "none" },
   place: "in-plan",
+  event: false,
 };
 
 function memoryMatches(activities: readonly PlanActivityObservation[]) {
@@ -167,14 +175,41 @@ function memoryMatches(activities: readonly PlanActivityObservation[]) {
 describe("a Plan Workout's result on the calendar", () => {
   it("keeps every rule on every path of up to eight steps", () => {
     const result = walk({
-      initial: [START],
+      initial: [START, { ...START, event: true }],
       next,
       key: (world) => JSON.stringify(world),
       rules: RULES,
       maxDepth: 8,
     });
     expect(result.broken).toEqual([]);
-    expect(result.states).toBeGreaterThan(30);
+    expect(result.states).toBeGreaterThan(60);
+  });
+
+  it("calls a confirmed ride on an event Race on its day, Moved on another day, and counts both done", () => {
+    const race: World = { ...START, event: true, ride: { kind: "rode", onDateKey: DAY } };
+    const asked = syncRuns(race);
+    expect(outcome(asked).kind).toBe("is-this-it");
+    const ids = { matchId: "m1", activityId: "a1" };
+    const reads: readonly (readonly [number, WorkoutOutcome])[] = [
+      [DAY, { kind: "race", ...ids }],
+      [OLD_DAY, { kind: "moved", ...ids, toDateKey: OLD_DAY }],
+    ];
+    for (const [activityDateKey, read] of reads) {
+      for (const activityDurationS of [3_500, 17_520]) {
+        const confirmed: World = {
+          ...asked,
+          match: { kind: "confirmed", ...ids, activityDateKey, activityDurationS },
+        };
+        expect(outcome(confirmed)).toEqual(read);
+        expect(outcomeCount(outcome(confirmed))).toBe("counts-done");
+        expect(outcome({ ...confirmed, event: false }).kind).not.toBe("race");
+      }
+    }
+  });
+
+  it("shows an event with no ride as Missed, like any workout", () => {
+    const morning = syncRuns({ ...START, event: true, today: NEXT_DAY });
+    expect(outcome(morning)).toEqual({ kind: "missed" });
   });
 
   it("says Not synced yet, not Missed, the morning after when no sync has run", () => {

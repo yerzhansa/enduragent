@@ -12219,6 +12219,46 @@
     "chat.notice.planCreationLoadFailure": {
       "sourceHash": "94d6e9d536db64ad8bc1aae2aaa0bb104f9f4e98c327931e3516151e3eab7f79",
       "translatedBy": "model"
+    },
+    "activity.review.list.race": {
+      "sourceHash": "73134ce128291dc366b5bf3cf75c167846a2823f56705437694879de7b336e9a",
+      "translatedBy": "model"
+    },
+    "activity.review.match.confirmedEvent": {
+      "sourceHash": "026bfa513c7e74b504bd7ec4fb5963f41156fdc623d401346ff0c4b3dcbb1af8",
+      "translatedBy": "model"
+    },
+    "activity.review.match.pairedEvent": {
+      "sourceHash": "bc5df0856be8a035d242f0e860b7876dab5c8ce25b86daf451067d082d9212cb",
+      "translatedBy": "model"
+    },
+    "plan.calendar.race.goal": {
+      "sourceHash": "ac613ccdcba16704ff57f6bd4c2ec303b88563582e7b8e1cabe997f8a9c769ec",
+      "translatedBy": "model"
+    },
+    "plan.calendar.race.important": {
+      "sourceHash": "1cc6df0e8c2075e583cde34367303caad73184105328cf1c7094658a4ebdb160",
+      "translatedBy": "model"
+    },
+    "plan.calendar.race.training": {
+      "sourceHash": "9e026125a8d2894da5f29a774a8b5bcebd90b2ad7c7425b987a3b92d5982f031",
+      "translatedBy": "model"
+    },
+    "plan.calendar.outcome.raceLength": {
+      "sourceHash": "90348cdc92f3f00ae201672c27762827a8da517f77303f2ecf9f4852dc477ea5",
+      "translatedBy": "model"
+    },
+    "plan.calendar.outcome.race": {
+      "sourceHash": "73134ce128291dc366b5bf3cf75c167846a2823f56705437694879de7b336e9a",
+      "translatedBy": "model"
+    },
+    "plan.calendar.season.ends": {
+      "sourceHash": "fcd68f487bcbb18047d54d5ef0bb29e5e733f81971e8e60d8ed209d6da3dd5e9",
+      "translatedBy": "model"
+    },
+    "plan.calendar.details.endsLabel": {
+      "sourceHash": "e98982c9f2ba33327b96c1016a93926533a029aedc82afd029bcb956f3f9b21a",
+      "translatedBy": "model"
     }
   }
 }
