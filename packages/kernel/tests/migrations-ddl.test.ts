@@ -1458,7 +1458,7 @@ VALUES ('${id}','i1998',276,NULL,'${basis}',884000000000,884000000000,8840000000
 });
 
 describe("migration versions", () => {
-  it.todo("runs the migration versions 1 to N with no gap", () => {
+  it("runs the migration versions 1 to N with no gap", () => {
     expect(MIGRATIONS.map((migration) => migration.version)).toEqual(
       Array.from({ length: MIGRATIONS.length }, (_, index) => index + 1),
     );
