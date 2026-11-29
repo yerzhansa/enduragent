@@ -150,6 +150,17 @@ async function expectChatBoxAtBottom(page: Page): Promise<void> {
   ).toBeGreaterThan(windowHeight * 0.7);
 }
 
+async function pauseQuestion(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Later", exact: true }).click();
+  await expect(page.getByText(QUESTION)).toBeHidden();
+  await expect(chatBox(page), "Pausing the Plan question should open chat").toBeEnabled();
+}
+
+async function continueQuestion(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByText(QUESTION)).toBeVisible();
+}
+
 test("keeps the chat box and Stop responding while the commitments editor is open during a reply", async ({
   playwright,
 }, testInfo) => {
@@ -158,11 +169,13 @@ test("keeps the chat box and Stop responding while the commitments editor is ope
   const { page } = app;
   try {
     await expect(page.getByText(QUESTION)).toBeVisible();
+    await pauseQuestion(page);
     await chatBox(page).fill(PROMPT);
     await chatBox(page).press("Enter");
     await expect(page.getByText(PARTIAL)).toBeVisible();
     await expect(page.getByRole("button", { name: "Stop responding" })).toBeVisible();
 
+    await continueQuestion(page);
     await page.getByRole("button", { name: /Add commitments or time off/u }).click();
     await expect(page.getByRole("textbox", { name: "Commitments or time off" })).toBeVisible();
 
@@ -210,8 +223,10 @@ test("locks the chat box at the bottom while the commitments editor is open", as
   const { page } = app;
   try {
     await expect(page.getByText(QUESTION)).toBeVisible();
+    await pauseQuestion(page);
     await chatBox(page).fill("Is Sunday still a long ride?");
 
+    await continueQuestion(page);
     await page.getByRole("button", { name: /Add commitments or time off/u }).click();
     const editor = page.getByRole("textbox", { name: "Commitments or time off" });
     await expect(editor).toBeVisible();
@@ -240,8 +255,9 @@ test("locks the chat box at the bottom while the commitments editor is open", as
 
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await expect(editor).toBeHidden();
-    await expect(chatBox(page)).toBeEnabled();
-    await expect(chatBox(page)).toHaveAttribute("placeholder", "Message your coach");
+    await expect(page.getByText(QUESTION)).toBeVisible();
+    await expect(chatBox(page), "The question is still open, so chat stays locked").toBeDisabled();
+    await expect(chatBox(page)).toHaveAttribute("placeholder", "Finish the Plan question above");
     await expect(chatBox(page)).toHaveValue("Is Sunday still a long ride?");
     await holdForVideo(page);
   } finally {
