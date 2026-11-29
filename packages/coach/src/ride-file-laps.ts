@@ -2,7 +2,11 @@ import type { RideLaps } from "@enduragent/engine/calendar";
 import { createRideFileLapRepository, type RideFileRead } from "@enduragent/kernel/planning";
 import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
 import type { RideFileAnswer, RideFilePort } from "./ride-file-icu.js";
-import { lapsInFile } from "./ride-file-parse.js";
+import {
+  lapsOffThread,
+  type RideFileParseLimits,
+  type UnreadableCause,
+} from "./ride-file-thread.js";
 
 export interface RideFileRide {
   readonly activityId: string;
@@ -28,37 +32,42 @@ type Pending =
 
 const READING: RideLaps = { kind: "reading" };
 const FAILED: RideLaps = { kind: "failed" };
-
-async function fileRead(
-  answer: RideFileAnswer,
-  rideStartS: number,
-  now: () => number,
-): Promise<RideFileRead> {
-  switch (answer.kind) {
-    case "none":
-      return { kind: "no-file", readAtMs: now() };
-    case "too-large":
-      return { kind: "file", laps: [], readAtMs: now() };
-    case "file": {
-      const found = await lapsInFile(answer.bytes, rideStartS);
-      if (found.kind === "not-a-ride-file") throw new Error("The answer is not a ride file.");
-      return { kind: "file", laps: found.laps, readAtMs: now() };
-    }
-  }
-}
+const UNREADABLE_EVENTS: Readonly<Record<UnreadableCause, string>> = {
+  "out-of-memory": "ride_file_parse_out_of_memory",
+  "timed-out": "ride_file_parse_timed_out",
+};
 
 export function rideFileLaps(deps: {
   readonly store: SqlStore & Pick<MigratorStore, "transaction">;
   readonly file: RideFilePort;
   readonly now: () => number;
   readonly logger?: { warn(event: string): void };
+  readonly parseLimits?: RideFileParseLimits;
 }): RideFileLaps {
   const repository = createRideFileLapRepository(deps.store);
   const pending = new Map<string, Pending>();
 
+  const fileRead = async (answer: RideFileAnswer, rideStartS: number): Promise<RideFileRead> => {
+    switch (answer.kind) {
+      case "none":
+        return { kind: "no-file", readAtMs: deps.now() };
+      case "too-large":
+        return { kind: "file", laps: [], readAtMs: deps.now() };
+      case "file": {
+        const found = await lapsOffThread(answer.bytes, rideStartS, deps.parseLimits);
+        if (found.kind === "not-a-ride-file") throw new Error("The answer is not a ride file.");
+        if (found.kind === "unreadable") {
+          deps.logger?.warn(UNREADABLE_EVENTS[found.cause]);
+          return { kind: "file", laps: [], readAtMs: deps.now() };
+        }
+        return { kind: "file", laps: found.laps, readAtMs: deps.now() };
+      }
+    }
+  };
+
   const download = async (ride: RideFileRide): Promise<void> => {
     const answer = await deps.file.read(ride.providerActivityId);
-    const read = await fileRead(answer, ride.startS, deps.now);
+    const read = await fileRead(answer, ride.startS);
     await deps.store.transaction(() => repository.save(ride.activityId, read));
   };
 

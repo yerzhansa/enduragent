@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { IntervalsClient } from "intervals-icu-api";
 import { canonicalJson } from "@enduragent/kernel/archive";
@@ -17,6 +18,7 @@ import { landIcuStreams } from "../../../apps/desktop/tests/helpers/icu-ftp-fake
 import { createMemoryPlanCalendar } from "../../../apps/desktop/tests/helpers/plan-calendar-fake.js";
 import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
 import { createPlanMirrorCalendarAdapter } from "../src/planning-calendar.js";
+import { DATA_BEFORE_DEFINITION_FIT, lapFloodFit } from "./helpers/fit-file.js";
 
 const MONDAY = 19980112;
 const TODAY = 19980114;
@@ -167,6 +169,7 @@ async function harness() {
   });
   let sequence = 500;
   const changed = vi.fn(async (): Promise<void> => undefined);
+  const warned = vi.fn();
   const clock = { nowMs: 884_764_800_000 };
   const intervals = fakeIntervals();
   const operations = createPlanCalendarOperations({
@@ -188,6 +191,7 @@ async function harness() {
     calendarConnected: () => true,
     dateKeyOfMs: () => TODAY,
     changed,
+    logger: { warn: warned },
   });
   await createPlanRepository(store).replace(
     {
@@ -458,21 +462,27 @@ async function harness() {
     return read;
   };
   const stepsOf = (activityId = RIDE) =>
-    vi.waitFor(async () => {
-      const read = await stepsNow(activityId, false);
-      if (read.alignedBy.kind === "time" && read.alignedBy.reason === "reading") {
-        throw new Error("The laps are still being read");
-      }
-      return read;
-    });
+    vi.waitFor(
+      async () => {
+        const read = await stepsNow(activityId, false);
+        if (read.alignedBy.kind === "time" && read.alignedBy.reason === "reading") {
+          throw new Error("The laps are still being read");
+        }
+        return read;
+      },
+      { timeout: 30_000 },
+    );
   const lapsRead = (activityId = RIDE) =>
-    vi.waitFor(async () => {
-      const row = await store.get("SELECT read_at_ms FROM ride_file_read WHERE activity_id=?", [
-        activityId,
-      ]);
-      if (row === undefined) throw new Error("The laps are not stored yet");
-      return row;
-    });
+    vi.waitFor(
+      async () => {
+        const row = await store.get("SELECT read_at_ms FROM ride_file_read WHERE activity_id=?", [
+          activityId,
+        ]);
+        if (row === undefined) throw new Error("The laps are not stored yet");
+        return row;
+      },
+      { timeout: 30_000 },
+    );
   return {
     store,
     clock,
@@ -496,6 +506,7 @@ async function harness() {
     stepsOf,
     lapsRead,
     changed,
+    warned,
   };
 }
 
@@ -1323,6 +1334,66 @@ describe("plan.calendar ride-plan-detail laps from the ride's original file", ()
       { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "file" },
     ]);
     expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
+  });
+
+  it(
+    "keeps a crafted FIT that runs its reader out of memory as a file with no laps, stays up, and never asks again",
+    { timeout: 60_000 },
+    async () => {
+      const test = await harness();
+      await test.ride(AS_PLANNED, { icu_ftp: 250 });
+      await test.match(CONTROLLED_EFFORT, "confirmed");
+      const crafted = gzipSync(lapFloodFit(20_000_000));
+      test.intervals.files.set(PROVIDER_ID, async () => new Response(crafted, { status: 200 }));
+      let longestTickMs = 0;
+      let lastTick = performance.now();
+      const ticker = setInterval(() => {
+        const now = performance.now();
+        longestTickMs = Math.max(longestTickMs, now - lastTick);
+        lastTick = now;
+      }, 10);
+      onTestFinished(() => clearInterval(ticker));
+
+      const first = await test.stepsNow();
+      const read = await test.stepsOf();
+      test.clock.nowMs += 60_000;
+      const reopened = await test.stepsNow();
+
+      expect(crafted.byteLength).toBeLessThan(64 * 1_024);
+      expect(first.alignedBy).toMatchObject({ kind: "time", reason: "reading" });
+      expect(read.alignedBy).toMatchObject({ kind: "time", reason: "no-laps" });
+      expect(reopened.alignedBy).toMatchObject({ kind: "time", reason: "no-laps" });
+      expect(longestTickMs).toBeLessThan(500);
+      expect(await test.store.all("SELECT * FROM ride_file_read")).toEqual([
+        { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "file" },
+      ]);
+      expect(test.warned).toHaveBeenCalledWith("ride_file_parse_out_of_memory");
+      expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
+    },
+  );
+
+  it("reads a FIT file its reader throws on again on the next open, and keeps nothing", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+    test.intervals.files.set(
+      PROVIDER_ID,
+      async () => new Response(DATA_BEFORE_DEFINITION_FIT, { status: 200 }),
+    );
+
+    const failed = await test.stepsOf();
+    test.clock.nowMs += 60_000;
+    const retrying = await test.stepsNow();
+    const failedAgain = await test.stepsOf();
+
+    expect(failed.alignedBy).toMatchObject({ kind: "time", reason: "failed" });
+    expect(retrying.alignedBy).toMatchObject({ kind: "time", reason: "reading" });
+    expect(failedAgain.alignedBy).toMatchObject({ kind: "time", reason: "failed" });
+    expect(await test.store.all("SELECT * FROM ride_file_read")).toEqual([]);
+    expect(test.intervals.requests).toEqual([
+      `GET /api/v1/activity/${PROVIDER_ID}/file`,
+      `GET /api/v1/activity/${PROVIDER_ID}/file`,
+    ]);
   });
 
   it("reads the file again on a later open when intervals.icu answered with something that isn't a ride file", async () => {

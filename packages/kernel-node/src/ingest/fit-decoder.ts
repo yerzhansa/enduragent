@@ -256,8 +256,8 @@ export function createFitDecoder(): FitDecoder {
       let parsed: unknown;
       try {
         parsed = await parser.parseAsync(Buffer.from(bytes));
-      } catch {
-        throw new FitSourceError("decode_failed");
+      } catch (error) {
+        throw new FitSourceError("decode_failed", { cause: error });
       }
       return adapt(parsed);
     },

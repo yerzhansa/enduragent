@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { mapFitArtifact } from "@enduragent/kernel/ingest";
 import { createFitDecoder, createNodeCrypto } from "@enduragent/kernel-node/ingest";
 import { lapsInFile } from "../src/ride-file-parse.js";
-import { fitFile } from "./helpers/fit-file.js";
+import { DATA_BEFORE_DEFINITION_FIT, fitFile } from "./helpers/fit-file.js";
+import { longTcx } from "./helpers/tcx-file.js";
 
 const BRICK_CYCLING_START_S = Date.parse("1998-07-04T20:53:20Z") / 1_000;
 const DUATHLON_CYCLING_START_S = Date.parse("1998-07-04T18:06:43Z") / 1_000;
@@ -59,26 +60,6 @@ function lapsOf(seconds: readonly number[], startS: number, pauseS = 0): TcxLap[
 
 function moved(laps: readonly TcxLap[], index: number, startS: number): TcxLap[] {
   return laps.map((lap, at) => (at === index ? { ...lap, startS } : lap));
-}
-
-function longTcx(startS: number, hours: number): string {
-  const seconds = hours * 3_600;
-  const parts = [
-    `<?xml version="1.0" encoding="UTF-8"?><TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:ns3="http://www.garmin.com/xmlschemas/ActivityExtension/v2"><Activities><Activity Sport="Biking"><Id>${isoOf(startS)}</Id>`,
-  ];
-  for (let lapStart = 0; lapStart < seconds; lapStart += 600) {
-    parts.push(
-      `<Lap StartTime="${isoOf(startS + lapStart)}"><TotalTimeSeconds>600</TotalTimeSeconds><DistanceMeters>4200</DistanceMeters><Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod><Track>`,
-    );
-    for (let at = lapStart; at < lapStart + 600; at += 1) {
-      parts.push(
-        `<Trackpoint><Time>${isoOf(startS + at)}</Time><Position><LatitudeDegrees>${(-46 + at * 1e-6).toFixed(7)}</LatitudeDegrees><LongitudeDegrees>${(-127 + at * 1e-6).toFixed(7)}</LongitudeDegrees></Position><AltitudeMeters>${100 + (at % 50)}.0</AltitudeMeters><DistanceMeters>${at * 7}.0</DistanceMeters><HeartRateBpm><Value>${120 + (at % 40)}</Value></HeartRateBpm><Cadence>${80 + (at % 15)}</Cadence><Extensions><ns3:TPX><ns3:Speed>7.0</ns3:Speed><ns3:Watts>${180 + (at % 60)}</ns3:Watts></ns3:TPX></Extensions></Trackpoint>`,
-      );
-    }
-    parts.push("</Track></Lap>");
-  }
-  parts.push("</Activity></Activities></TrainingCenterDatabase>");
-  return parts.join("");
 }
 
 function read(laps: readonly { startUtc: number; elapsedS: number; timerS: number }[]) {
@@ -207,6 +188,16 @@ describe("lapsInFile", () => {
     ]) {
       expect(await lapsInFile(body, START_S)).toEqual(NOT_A_RIDE_FILE);
     }
+  });
+
+  it("fails a FIT file its reader throws on, so the read can be tried again", async () => {
+    await expect(lapsInFile(DATA_BEFORE_DEFINITION_FIT, START_S)).rejects.toThrow();
+  });
+
+  it("finds no laps in a gzip that inflates past 128 MiB", async () => {
+    const bomb = new Uint8Array(gzipSync(Buffer.alloc(129 * 1_048_576, 0x20), { level: 1 }));
+
+    expect(await lapsInFile(bomb, START_S)).toEqual(NO_LAPS);
   });
 
   it.each([

@@ -21,6 +21,7 @@ export default defineConfig({
     "local-runner": "src/local-runner.ts",
     serve: "src/serve.ts",
     enduragent: "src/enduragent.ts",
+    "ride-file-worker": "src/ride-file-worker.ts",
   },
   format: ["esm"],
   dts: true,

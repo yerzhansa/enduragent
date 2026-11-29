@@ -44,8 +44,8 @@ function startsWith(bytes: Uint8Array, magic: readonly number[]): boolean {
   return magic.every((byte, index) => bytes[index] === byte);
 }
 
-function isCutOff(error: unknown): boolean {
-  return error instanceof Error && "code" in error && error.code === "Z_BUF_ERROR";
+function codeOf(error: unknown): unknown {
+  return error instanceof Error && "code" in error ? error.code : undefined;
 }
 
 function bodyOf(bytes: Uint8Array): Body {
@@ -62,7 +62,10 @@ function bodyOf(bytes: Uint8Array): Body {
       }),
     };
   } catch (error) {
-    return isCutOff(error) ? { kind: "cut-off" } : { kind: "unreadable" };
+    const code = codeOf(error);
+    if (code === "Z_BUF_ERROR") return { kind: "cut-off" };
+    if (code === "Z_DATA_ERROR" || code === "ERR_BUFFER_TOO_LARGE") return { kind: "unreadable" };
+    throw error;
   }
 }
 
@@ -295,7 +298,7 @@ async function fitLaps(file: Buffer, rideStartS: number): Promise<readonly RideF
   try {
     decoded = await createFitDecoder().decode(file);
   } catch (error) {
-    if (!(error instanceof FitSourceError)) throw error;
+    if (!(error instanceof FitSourceError) || error.cause instanceof Error) throw error;
     return [];
   }
   const session = nearest(
@@ -317,7 +320,7 @@ async function fitLaps(file: Buffer, rideStartS: number): Promise<readonly RideF
   return laps;
 }
 
-function storable(laps: readonly RideFileLap[]): boolean {
+export function storable(laps: readonly RideFileLap[]): boolean {
   if (laps.length > MAX_LAPS) return false;
   let previousStartUtc = 0;
   for (const lap of laps) {

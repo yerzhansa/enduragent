@@ -31,14 +31,13 @@ export interface FitRide {
   readonly recordOffsetsS: readonly number[];
 }
 
-function crc16(bytes: readonly number[]): number {
+function crcStep(crc: number, nibble: number): number {
+  return ((crc >> 4) & 0x0fff) ^ (CRC_TABLE[crc & 0xf] ?? 0) ^ (CRC_TABLE[nibble] ?? 0);
+}
+
+function crc16(bytes: Uint8Array): number {
   let crc = 0;
-  for (const byte of bytes) {
-    for (const nibble of [byte & 0xf, (byte >> 4) & 0xf]) {
-      const low = CRC_TABLE[crc & 0xf] ?? 0;
-      crc = ((crc >> 4) & 0x0fff) ^ low ^ (CRC_TABLE[nibble] ?? 0);
-    }
-  }
+  for (const byte of bytes) crc = crcStep(crcStep(crc, byte & 0xf), (byte >> 4) & 0xf);
   return crc;
 }
 
@@ -70,7 +69,7 @@ function lapMessage(lap: FitLap): Message {
   };
 }
 
-export function fitFile(ride: FitRide): Uint8Array {
+export function fitFile(ride: FitRide): Uint8Array<ArrayBuffer> {
   const first = ride.laps[0];
   const last = ride.laps.at(-1);
   if (first === undefined || last === undefined) throw new TypeError("A FIT ride needs a lap");
@@ -113,10 +112,29 @@ export function fitFile(ride: FitRide): Uint8Array {
       ],
     },
   ];
-  const data = messages.flatMap(encoded);
-  const header = [14, 0x20, ...littleEndian(2_132, 2), ...littleEndian(data.length, 4)];
-  header.push(...[...".FIT"].map((char) => char.charCodeAt(0)));
-  header.push(...littleEndian(crc16(header), 2));
-  const body = [...header, ...data];
-  return new Uint8Array([...body, ...littleEndian(crc16(body), 2)]);
+  return framedFit(new Uint8Array(messages.flatMap(encoded)));
 }
+
+export function framedFit(data: Uint8Array): Uint8Array<ArrayBuffer> {
+  const file = new Uint8Array(14 + data.byteLength + 2);
+  file.set([14, 0x20, ...littleEndian(2_132, 2), ...littleEndian(data.byteLength, 4)]);
+  file.set(
+    [...".FIT"].map((char) => char.charCodeAt(0)),
+    8,
+  );
+  file.set(littleEndian(crc16(file.subarray(0, 12)), 2), 12);
+  file.set(data, 14);
+  file.set(littleEndian(crc16(file.subarray(0, 14 + data.byteLength)), 2), 14 + data.byteLength);
+  return file;
+}
+
+export function lapFloodFit(laps: number): Uint8Array<ArrayBuffer> {
+  const definition = [0x40, 0, 0, ...littleEndian(19, 2), 1, 0, 1, ENUM];
+  const data = new Uint8Array(definition.length + laps * 2);
+  data.set(definition);
+  data.fill(0x01, definition.length);
+  for (let at = definition.length; at < data.length; at += 2) data[at] = 0x00;
+  return framedFit(data);
+}
+
+export const DATA_BEFORE_DEFINITION_FIT = framedFit(new Uint8Array([0x00, 0x01]));

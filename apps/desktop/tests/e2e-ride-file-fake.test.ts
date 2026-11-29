@@ -62,11 +62,14 @@ async function confirmedRide(file: {
     return read.detail.alignedBy.kind === "time" ? read.detail.alignedBy.reason : "laps";
   };
   const settled = () =>
-    vi.waitFor(async () => {
-      const found = await reason(false);
-      if (found === "reading") throw new Error("The laps are still being read");
-      return found;
-    });
+    vi.waitFor(
+      async () => {
+        const found = await reason(false);
+        if (found === "reading") throw new Error("The laps are still being read");
+        return found;
+      },
+      { timeout: 15_000 },
+    );
   return { backend, reason, settled };
 }
 
