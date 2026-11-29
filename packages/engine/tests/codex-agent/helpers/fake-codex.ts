@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -70,7 +70,8 @@ function gatherEnums(root: SchemaNode, node: unknown, out: string[], depth = 0):
   if (resolved === null || depth > 16) return;
   const values = resolved.enum;
   if (Array.isArray(values)) {
-    for (const value of values) if (typeof value === "string" && !out.includes(value)) out.push(value);
+    for (const value of values)
+      if (typeof value === "string" && !out.includes(value)) out.push(value);
   }
   for (const branch of branchesOf(resolved)) gatherEnums(root, branch, out, depth + 1);
 }
@@ -152,10 +153,16 @@ function hangForever() {
 }
 
 function claimSpawnIndex() {
-  const current = Number.parseInt(readPointer("spawns", "0"), 10);
-  const index = Number.isFinite(current) ? current : 0;
-  fs.writeFileSync(path.join(STUB_DIR, "spawns"), String(index + 1));
-  return index;
+  for (let index = 0; ; index += 1) {
+    try {
+      const fd = fs.openSync(path.join(STUB_DIR, "spawn." + index), "wx");
+      fs.closeSync(fd);
+      return index;
+    } catch (error) {
+      if (error && error.code === "EEXIST") continue;
+      throw error;
+    }
+  }
 }
 
 if (argv.includes("--version")) {
@@ -393,7 +400,6 @@ export async function createFakeCodex(options: FakeCodexOptions = {}): Promise<F
   await writeFile(join(dir, "version"), options.version ?? DEFAULT_FAKE_CODEX_VERSION);
   await writeFile(join(dir, "script"), options.script ?? DEFAULT_FAKE_CODEX_SCRIPT);
   await writeFile(join(dir, "script-sequence"), (options.scriptSequence ?? []).join(","));
-  await writeFile(join(dir, "spawns"), "0");
 
   const readLines = async (name: string): Promise<Array<Record<string, unknown>>> => {
     let raw: string;
@@ -422,8 +428,8 @@ export async function createFakeCodex(options: FakeCodexOptions = {}): Promise<F
       await writeFile(join(dir, "script-sequence"), scripts.join(","));
     },
     spawnCount: async () => {
-      const raw = await readFile(join(dir, "spawns"), "utf8");
-      return Number.parseInt(raw.trim(), 10);
+      const entries = await readdir(dir);
+      return entries.filter((entry) => /^spawn\.\d+$/u.test(entry)).length;
     },
     readArgv: async (index = 0) => {
       const raw = await readFile(join(dir, `argv.${index}`), "utf8");

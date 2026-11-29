@@ -1,4 +1,3 @@
-import { planReadModel } from "./plan-fixtures";
 import { describe, expect, it, vi } from "vitest";
 import {
   CoachClientCallAbortedError,
@@ -11,14 +10,11 @@ import {
 } from "@enduragent/coach-client";
 import { PlanCreationPendingCheckSchema } from "@enduragent/coach-contract";
 import type {
-  GetPlanStateRpcResult,
   ListPlansResult,
   ChatAttachmentComposerReadModel,
   ChatQueueSnapshot,
   CoachDecisionReadModel,
   CoachTurnEventNotificationEnvelope,
-  CreatePlanningRequestRpcParams,
-  CreateWorkoutPlanningRequestRpcParams,
   PlanCreationActivateRpcParams,
   PlanCreationActivateRpcResult,
   PlanCreationAnswerRpcParams,
@@ -381,25 +377,6 @@ function client(
       readonly deliveries: readonly PlanningRequestDelivery[];
       readonly planCreation?: PlanCreationCardModel | null;
     }>;
-    readonly resumePlanningRequests?: () => Promise<{
-      readonly deliveries: readonly PlanningRequestDelivery[];
-    }>;
-    readonly createWorkoutPlanningRequest?: (
-      request: CreateWorkoutPlanningRequestRpcParams,
-    ) => Promise<
-      | { readonly status: "accepted"; readonly delivery: PlanningRequestDelivery }
-      | { readonly status: "rejected"; readonly reason: "invalid_request" | "request_conflict" }
-    >;
-    readonly createPlanningRequest?: (
-      request: CreatePlanningRequestRpcParams,
-    ) => Promise<
-      | { readonly status: "accepted"; readonly delivery: PlanningRequestDelivery }
-      | { readonly status: "rejected"; readonly reason: "invalid_request" | "request_conflict" }
-    >;
-    readonly retryPlanningRequest?: () => Promise<
-      | { readonly status: "found"; readonly delivery: PlanningRequestDelivery }
-      | { readonly status: "missing" }
-    >;
     readonly previewPlanCreation?: (
       request: PlanCreationPreviewRpcParams,
     ) => Promise<PlanCreationPreviewRpcResult>;
@@ -412,7 +389,7 @@ function client(
     readonly answerPlanCreation?: (
       request: PlanCreationAnswerRpcParams,
     ) => Promise<PlanCreationAnswerRpcResult>;
-    readonly getPlanState?: () => Promise<GetPlanStateRpcResult>;
+    readonly listPlans?: () => Promise<ListPlansResult>;
     readonly activatePlanCreation?: (
       request: PlanCreationActivateRpcParams,
     ) => Promise<PlanCreationActivateRpcResult>;
@@ -463,22 +440,6 @@ function client(
         .then((result) => ({ planCreation: null, ...result })) ??
         Promise.resolve({ deliveries: [], planCreation: null })) as never;
     }
-    if (method === "resumePlanningRequests") {
-      hideQueueCall();
-      return (sessions.resumePlanningRequests?.() ?? Promise.resolve({ deliveries: [] })) as never;
-    }
-    if (method === "createWorkoutPlanningRequest") {
-      return (sessions.createWorkoutPlanningRequest?.(
-        request as CreateWorkoutPlanningRequestRpcParams,
-      ) ?? Promise.resolve({ status: "rejected", reason: "invalid_request" })) as never;
-    }
-    if (method === "createPlanningRequest") {
-      return (sessions.createPlanningRequest?.(request as CreatePlanningRequestRpcParams) ??
-        Promise.resolve({ status: "rejected", reason: "invalid_request" })) as never;
-    }
-    if (method === "retryPlanningRequest") {
-      return (sessions.retryPlanningRequest?.() ?? Promise.resolve({ status: "missing" })) as never;
-    }
     if (method === "plan_creation.preview") {
       return (sessions.previewPlanCreation?.(request as PlanCreationPreviewRpcParams) ??
         Promise.resolve({
@@ -500,9 +461,8 @@ function client(
           planCreation: null,
         })) as never;
     }
-    if (method === "getPlanState") {
-      return (sessions.getPlanState?.() ??
-        Promise.resolve({ status: "ready", state: planReadModel() })) as never;
+    if (method === "plan.list") {
+      return (sessions.listPlans?.() ?? Promise.resolve(emptyLibrary())) as never;
     }
     if (method === "plan_creation.activate") {
       return (sessions.activatePlanCreation?.(request as PlanCreationActivateRpcParams) ??
@@ -672,6 +632,19 @@ function client(
   };
 }
 
+function emptyLibrary(): ListPlansResult {
+  return {
+    calendarConnected: false,
+    legacy: null,
+    creation: null,
+    active: null,
+    closed: [],
+    changes: [],
+    changesPaused: null,
+    pendingChangeCheck: null,
+  };
+}
+
 function replies(
   gate?: () => Promise<void>,
 ): (
@@ -703,7 +676,6 @@ function subject(
   spendRefreshImplementation: () => Promise<void> = async () => {},
   canChat: () => boolean = () => true,
   settleSubmissions = true,
-  openPlanningRequest = vi.fn(),
   initialQueueSnapshot: ChatQueueSnapshot = { schemaVersion: 1, revision: 0, items: [] },
   submitAthleteFeedback?: (
     text: string,
@@ -765,7 +737,6 @@ function subject(
     refreshSpend,
     canChat,
     initialQueueSnapshot,
-    openPlanningRequest,
     submitAthleteFeedback,
     ...(readTranscriptPage === undefined ? {} : { readTranscriptPage }),
   });
@@ -798,7 +769,6 @@ function subject(
     readPlanLibrary,
     readPlanChange,
     openChat,
-    openPlanningRequest,
   };
 }
 
@@ -1379,7 +1349,6 @@ describe("chat controller", () => {
       async () => {},
       () => true,
       true,
-      vi.fn(),
       restored,
     );
     await controller.start();
@@ -1399,7 +1368,6 @@ describe("chat controller", () => {
       async () => {},
       () => true,
       true,
-      vi.fn(),
       {
         schemaVersion: 1,
         revision: 1,
@@ -2165,129 +2133,31 @@ describe("chat controller", () => {
     expect(controls.at(-1)?.attachments?.value).toEqual(mutatedSurface);
   });
 
-  it("creates one trusted Workout handoff and opens the delivered request in Plan", async () => {
-    const surface: ChatAttachmentComposerReadModel = {
-      schemaVersion: 1,
-      capabilities: {
-        schemaVersion: 1,
-        active: { provider: "test", model: "text-only", transport: "test" },
-        documents: { enabled: true, extensions: ["pdf", "txt", "csv", "docx"] },
-        completedActivities: { enabled: true, extensions: ["fit", "tcx", "gpx"] },
-        plannedWorkouts: { enabled: true, extensions: ["zwo", "erg", "mrc"] },
-        images: {
-          enabled: false,
-          mediaTypes: [],
-          reason: "model_incompatible",
-          source: "maintained_catalogue",
-          checkedAt: "1998-08-26T00:00:00.000Z",
-        },
-      },
-      draft: {
-        schemaVersion: 1,
+  it("reads which old handoffs became Plan requests, without resuming legacy Plan requests", async () => {
+    const restored = planningDelivery();
+    const cancelled: PlanningRequestDelivery = {
+      ...planningDelivery("cancelled"),
+      requestId: "request-plan-2",
+      source: {
+        kind: "plan_change",
+        intent: "Keep Friday easy.",
         chatId: "desktop",
-        text: "",
-        state: "active",
-        updatedAt: "1998-08-26T00:00:00.000Z",
-        attachments: [
-          {
-            schemaVersion: 1,
-            attachmentId: "attachment-workout",
-            displayName: "tempo.mrc",
-            kind: "workout",
-            extension: "mrc",
-            byteSize: 420,
-            status: "ready",
-            preview: {
-              kind: "workout",
-              sourceFormat: "mrc",
-              selectedWorkoutId: "tempo",
-              workouts: [
-                {
-                  workoutId: "tempo",
-                  title: "Tempo 3 × 12",
-                  durationSeconds: 3_840,
-                  target: "88–92% FTP",
-                  purpose: "Sustainable power",
-                },
-              ],
-            },
-          },
-        ],
+        messageId: "message-plan-2",
+        attachmentId: null,
       },
     };
-    let delivered = planningDelivery();
-    const create = vi.fn(async (request: CreateWorkoutPlanningRequestRpcParams) => {
-      delivered = {
-        ...delivered,
-        requestId: request.requestId,
-        source: delivered.source === null ? null : { ...delivered.source, ...request.source },
-        planningRequest:
-          delivered.planningRequest === null
-            ? null
-            : {
-                ...delivered.planningRequest,
-                requestId: request.requestId,
-                source: {
-                  ...delivered.planningRequest.source,
-                  chatId: request.source.chatId,
-                  messageId: request.source.messageId,
-                },
-              },
-      };
-      return { status: "accepted" as const, delivery: delivered };
-    });
-    const fake = client(replies(), {
-      composer: async () => surface,
-      listPlanningRequests: async () => ({ deliveries: [] }),
-      createWorkoutPlanningRequest: create,
-    });
-    const { controller, controls, openPlanningRequest } = subject(fake);
-    await controller.start();
-
-    controller.reviewAttachmentInPlan("attachment-workout");
-    await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
-    const createdRequestId = create.mock.calls[0]![0].requestId;
-    await vi.waitFor(() =>
-      expect(openPlanningRequest).toHaveBeenCalledWith("desktop", createdRequestId),
-    );
-    expect(vi.mocked(fake.call)).toHaveBeenCalledWith(
-      "createWorkoutPlanningRequest",
-      expect.objectContaining({
-        requestId: expect.any(String),
-        intent: "Review Tempo 3 × 12 in Plan.",
-        source: {
-          chatId: "desktop",
-          messageId: expect.any(String),
-          attachmentId: "attachment-workout",
-        },
-      }),
-    );
-    expect(controls.at(-1)?.planningRequests?.value).toContainEqual(delivered);
-  });
-
-  it("resumes durable Plan handoffs before restoring their Chat cards", async () => {
-    const order: string[] = [];
-    const restored = planningDelivery();
-    const resumePlanningRequests = vi.fn(async () => {
-      order.push("resume");
-      return { deliveries: [restored] };
-    });
-    const listPlanningRequests = vi.fn(async () => {
-      order.push("list");
-      return { deliveries: [restored] };
-    });
-    const fake = client(replies(), { resumePlanningRequests, listPlanningRequests });
+    const listPlanningRequests = vi.fn(async () => ({ deliveries: [restored, cancelled] }));
+    const fake = client(replies(), { listPlanningRequests });
     const { controller, controls } = subject(fake);
 
     await controller.start();
 
-    expect(order).toEqual(["resume", "list"]);
-    expect(resumePlanningRequests).toHaveBeenCalledOnce();
-    expect(controls.at(-1)?.planningRequests).toMatchObject({
-      loaded: true,
-      error: null,
-      value: [restored],
-    });
+    expect(vi.mocked(fake.call).mock.calls.map(([method]) => method)).not.toContain(
+      "resumePlanningRequests",
+    );
+    expect(listPlanningRequests).toHaveBeenCalledOnce();
+    expect(controls.at(-1)?.sentHandoffMessageIds).toEqual(["message-plan-1"]);
+    expect(controls.at(-1)?.planCreationLoadError).toBeNull();
   });
 
   it("gates coaching work only while a Plan Creation Card is visible", async () => {
@@ -2352,7 +2222,7 @@ describe("chat controller", () => {
       focusRequest: { target: "edit" },
     });
 
-    controller.refreshPlanningRequests();
+    controller.refreshPlanCreation();
     await vi.waitFor(() => expect(controls.at(-1)?.planCreation?.value).toEqual(ready));
     await expect(controller.submit("ready")).resolves.toBe(true);
 
@@ -2435,16 +2305,16 @@ describe("chat controller", () => {
       pendingCommitment: null,
     };
     let rejectRead!: (error: Error) => void;
-    const read = new Promise<GetPlanStateRpcResult>((_, reject) => {
+    const read = new Promise<ListPlansResult>((_, reject) => {
       rejectRead = reject;
     });
-    const getPlanState = vi.fn(() => read);
+    const listPlans = vi.fn(() => read);
     const activatePlanCreation =
       vi.fn<(request: PlanCreationActivateRpcParams) => Promise<PlanCreationActivateRpcResult>>();
     const { controller, controls } = subject(
       client(replies(), {
         listPlanningRequests: async () => ({ deliveries: [], planCreation: card }),
-        getPlanState,
+        listPlans,
         activatePlanCreation,
       }),
     );
@@ -2461,7 +2331,7 @@ describe("chat controller", () => {
       new Error("Activation could not be saved locally. Your previous Plan is unchanged."),
     );
     await opening;
-    expect(getPlanState).toHaveBeenCalledOnce();
+    expect(listPlans).toHaveBeenCalledOnce();
     expect(controls.at(-1)?.planCreation).toMatchObject({
       activePlanKnowledge: { kind: "unknown" },
       error: "The current Plan could not be read. Refresh the Plan library before activating.",
@@ -2472,6 +2342,39 @@ describe("chat controller", () => {
     expect(activatePlanCreation).not.toHaveBeenCalled();
     controller.cancelPlanCreationActivate();
     expect(controls.at(-1)?.planCreation?.activateConfirmationOpen).toBe(false);
+  });
+
+  it("opens Activate's confirm once the Plan list reads, without the legacy Plan state", async () => {
+    const card: PlanCreationCardModel = {
+      creationId: "01J00000000000000000000000",
+      version: 3,
+      status: "review",
+      readiness: "ready",
+      answeredSummaries: [],
+      openQuestion: null,
+      draft: planCreationDraft(),
+      calendarWindow: null,
+      draftStale: false,
+      pendingCheck: null,
+      pendingCommitment: null,
+    };
+    const listPlans = vi.fn(async () => emptyLibrary());
+    const fake = client(replies(), {
+      listPlanningRequests: async () => ({ deliveries: [], planCreation: card }),
+      listPlans,
+    });
+    const { controller, controls } = subject(fake);
+    await controller.start();
+
+    await controller.openPlanCreationActivate();
+
+    expect(controls.at(-1)?.planCreation).toMatchObject({
+      activateConfirmationOpen: true,
+      error: null,
+      busy: false,
+    });
+    expect(listPlans).toHaveBeenCalledOnce();
+    expect(vi.mocked(fake.call).mock.calls.map(([method]) => method)).not.toContain("getPlanState");
   });
 
   it("activates only after confirmation, blocks duplicate submission, and refreshes the Plan", async () => {
@@ -2963,7 +2866,7 @@ describe("chat controller", () => {
     await controller.start();
 
     controller.openPlanCreationDiscard();
-    controller.refreshPlanningRequests();
+    controller.refreshPlanCreation();
     await vi.waitFor(() => expect(listPlanningRequests).toHaveBeenCalledTimes(2));
 
     expect(controls.at(-1)?.planCreation).toMatchObject({
@@ -2999,7 +2902,7 @@ describe("chat controller", () => {
     const first = subject(fake);
     await first.controller.start();
     first.controller.pausePlanCreation();
-    first.controller.refreshPlanningRequests();
+    first.controller.refreshPlanCreation();
     await vi.waitFor(() => expect(listPlanningRequests).toHaveBeenCalledTimes(2));
     expect(first.controls.at(-1)?.planCreation).toMatchObject({
       paused: true,
@@ -3105,7 +3008,6 @@ describe("chat controller", () => {
       async () => {},
       () => true,
       true,
-      vi.fn(),
       restoredQueue,
     );
 
@@ -3192,7 +3094,7 @@ describe("chat controller", () => {
       answerPlanCreation.mock.calls[1]?.[0].commandId,
     );
     expect(controls.at(-1)?.planCreation?.value).toEqual(completeCard);
-    controller.refreshPlanningRequests();
+    controller.refreshPlanCreation();
     await vi.waitFor(() => expect(listPlanningRequests).toHaveBeenCalledTimes(2));
     expect(controls.at(-1)?.planCreation?.value).toEqual(completeCard);
     await expect(controller.submit("Chat continues")).resolves.toBe(true);
@@ -3731,7 +3633,7 @@ describe("chat controller", () => {
 
     controller.editPlanCreation("plan-length");
     const focusRevision = controls.at(-1)?.planCreation?.focusRevision;
-    controller.refreshPlanningRequests();
+    controller.refreshPlanCreation();
     await vi.waitFor(() => expect(listPlanningRequests).toHaveBeenCalledTimes(2));
 
     expect(controls.at(-1)?.planCreation).toMatchObject({
@@ -3823,12 +3725,12 @@ describe("chat controller", () => {
     controller.pausePlanCreation();
     controller.editPlanCreation("plan-length");
     expect(controls.at(-1)?.planCreation).toMatchObject({ editingKey: "plan-length" });
-    controller.refreshPlanningRequests();
+    controller.refreshPlanCreation();
     await vi.waitFor(() => expect(listPlanningRequests).toHaveBeenCalledTimes(2));
     expect(controls.at(-1)?.planCreation?.value).toEqual(replacement);
     expect(controls.at(-1)?.planCreation).toMatchObject({ paused: false, editingKey: null });
     controller.pausePlanCreation();
-    controller.refreshPlanningRequests();
+    controller.refreshPlanCreation();
     await vi.waitFor(() => expect(listPlanningRequests).toHaveBeenCalledTimes(3));
     expect(controls.at(-1)?.planCreation?.value).toBeNull();
     expect(controls.at(-1)?.planCreation).toMatchObject({ paused: false, editingKey: null });
@@ -3861,7 +3763,7 @@ describe("chat controller", () => {
     await controller.start();
     await controller.submit("Interrupt this message");
     expect(states.at(-1)).toMatchObject({ status: "interrupted", retryRequired: null });
-    controller.refreshPlanningRequests();
+    controller.refreshPlanCreation();
     await vi.waitFor(() => expect(controls.at(-1)?.planCreation?.value).toEqual(planCreation));
 
     await controller.retryInterrupted();
@@ -3870,220 +3772,23 @@ describe("chat controller", () => {
     expect(resumeChatQueue).toHaveBeenCalledOnce();
   });
 
-  it("keeps the last safe Plan cards when relaunch recovery cannot deliver", async () => {
-    const restored = planningDelivery("failed");
-    const resumePlanningRequests = vi.fn(async () => {
-      throw new Error("planning unavailable");
-    });
-    const listPlanningRequests = vi.fn(async () => ({ deliveries: [restored] }));
-    const fake = client(replies(), { resumePlanningRequests, listPlanningRequests });
+  it("says when the Plan creation read fails and reads it again on Retry", async () => {
+    const listPlanningRequests = vi
+      .fn<() => Promise<{ readonly deliveries: readonly PlanningRequestDelivery[] }>>()
+      .mockRejectedValueOnce(new Error("planning unavailable"))
+      .mockResolvedValueOnce({ deliveries: [] });
+    const fake = client(replies(), { listPlanningRequests });
     const { controller, controls } = subject(fake);
 
     await controller.start();
-
-    expect(resumePlanningRequests).toHaveBeenCalledOnce();
-    expect(listPlanningRequests).toHaveBeenCalledOnce();
-    expect(controls.at(-1)?.planningRequests).toMatchObject({
-      loaded: false,
-      error: expect.any(String),
-      value: [restored],
-    });
-  });
-
-  it("retries one saved failed Plan request without changing its identity", async () => {
-    const failed = planningDelivery("failed");
-    const delivered = planningDelivery();
-    const retry = vi.fn(async () => ({ status: "found" as const, delivery: delivered }));
-    const fake = client(replies(), {
-      listPlanningRequests: async () => ({ deliveries: [failed] }),
-      retryPlanningRequest: retry,
-    });
-    const { controller, openPlanningRequest } = subject(fake);
-    await controller.start();
-
-    controller.retryPlanningRequest(failed.requestId);
-    await vi.waitFor(() => expect(retry).toHaveBeenCalledOnce());
-    expect(vi.mocked(fake.call)).toHaveBeenCalledWith("retryPlanningRequest", {
-      requestId: failed.requestId,
-    });
-    await vi.waitFor(() =>
-      expect(openPlanningRequest).toHaveBeenCalledWith("desktop", failed.requestId),
+    expect(controls.at(-1)?.planCreationLoadError).toBe(
+      "We couldn’t check for an unfinished Plan Creation. Reconnect and try again.",
     );
-  });
 
-  it("retries an uncertain new Plan request with the same request and message identity", async () => {
-    const surface: ChatAttachmentComposerReadModel = {
-      schemaVersion: 1,
-      capabilities: {
-        schemaVersion: 1,
-        active: { provider: "test", model: "text-only", transport: "test" },
-        documents: { enabled: true, extensions: ["pdf", "txt", "csv", "docx"] },
-        completedActivities: { enabled: true, extensions: ["fit", "tcx", "gpx"] },
-        plannedWorkouts: { enabled: true, extensions: ["zwo", "erg", "mrc"] },
-        images: {
-          enabled: false,
-          mediaTypes: [],
-          reason: "model_incompatible",
-          source: "maintained_catalogue",
-          checkedAt: "1998-08-26T00:00:00.000Z",
-        },
-      },
-      draft: {
-        schemaVersion: 1,
-        chatId: "desktop",
-        text: "",
-        state: "active",
-        updatedAt: "1998-08-26T00:00:00.000Z",
-        attachments: [
-          {
-            schemaVersion: 1,
-            attachmentId: "attachment-workout",
-            displayName: "tempo.mrc",
-            kind: "workout",
-            extension: "mrc",
-            byteSize: 420,
-            status: "ready",
-            preview: {
-              kind: "workout",
-              sourceFormat: "mrc",
-              selectedWorkoutId: "tempo",
-              workouts: [
-                {
-                  workoutId: "tempo",
-                  title: "Tempo 3 × 12",
-                  durationSeconds: 3_840,
-                  target: "88–92% FTP",
-                  purpose: "Sustainable power",
-                },
-              ],
-            },
-          },
-        ],
-      },
-    };
-    let attempt = 0;
-    const create = vi.fn(async (request: CreateWorkoutPlanningRequestRpcParams) => {
-      attempt += 1;
-      if (attempt === 1) throw new CoachClientDisconnectedError(1006, "synthetic");
-      const delivery = planningDelivery();
-      return {
-        status: "accepted" as const,
-        delivery: {
-          ...delivery,
-          requestId: request.requestId,
-          source: delivery.source === null ? null : { ...delivery.source, ...request.source },
-          planningRequest:
-            delivery.planningRequest === null
-              ? null
-              : {
-                  ...delivery.planningRequest,
-                  requestId: request.requestId,
-                  source: {
-                    ...delivery.planningRequest.source,
-                    chatId: request.source.chatId,
-                    messageId: request.source.messageId,
-                  },
-                },
-        },
-      };
-    });
-    const fake = client(replies(), {
-      composer: async () => surface,
-      listPlanningRequests: async () => ({ deliveries: [] }),
-      createWorkoutPlanningRequest: create,
-    });
-    const { controller, openPlanningRequest } = subject(fake);
-    await controller.start();
-
-    controller.reviewAttachmentInPlan("attachment-workout");
-    await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
-    controller.retryPlanningRequestLoad();
-    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(2));
-
-    expect(create.mock.calls[1]![0]).toEqual(create.mock.calls[0]![0]);
-    await vi.waitFor(() =>
-      expect(openPlanningRequest).toHaveBeenCalledWith(
-        "desktop",
-        create.mock.calls[0]![0].requestId,
-      ),
-    );
-  });
-
-  it("retries an uncertain text-only Plan handoff with the same durable payload", async () => {
-    let attempt = 0;
-    const create = vi.fn(async (request: CreatePlanningRequestRpcParams) => {
-      attempt += 1;
-      if (attempt === 1) throw new CoachClientDisconnectedError(1006, "synthetic");
-      const payload = request.payload;
-      const delivery: PlanningRequestDelivery = {
-        requestId: payload.requestId,
-        source: {
-          kind: payload.kind,
-          intent: payload.intent,
-          chatId: payload.source.chatId,
-          messageId: payload.source.messageId,
-          attachmentId: null,
-        },
-        state: "delivered",
-        attemptCount: 2,
-        failureCode: null,
-        retryable: false,
-        createdAtMs: 1,
-        updatedAtMs: 2,
-        deliveredAtMs: 2,
-        planningRequest: {
-          requestId: payload.requestId,
-          kind: payload.kind,
-          target: "active_plan",
-          intent: payload.intent,
-          planConversationId: null,
-          proposalId: null,
-          requestedDateKey: 20260829,
-          resolvedDateKey: null,
-          source: { chatId: "desktop", messageId: "turn-1", available: true },
-          lifecycle: "open",
-          attention: "none",
-          revision: 1,
-          createdAtMs: 1,
-          updatedAtMs: 2,
-          terminalResult: null,
-        },
-      };
-      return { status: "accepted" as const, delivery };
-    });
-    const fake = client(replies(), {
-      listPlanningRequests: async () => ({ deliveries: [] }),
-      createPlanningRequest: create,
-    });
-    const { controller, openPlanningRequest } = subject(fake);
-    await controller.start();
-
-    controller.continueMessageInPlan("turn-1", {
-      kind: "plan_change",
-      title: "Review a lighter Friday",
-      intent: "Move Friday's endurance Workout to Saturday and keep Friday easy.",
-      requestedDate: "2026-08-29",
-    });
-    await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
-    controller.retryPlanningRequestLoad();
-    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(2));
-
-    expect(create.mock.calls[1]![0]).toEqual(create.mock.calls[0]![0]);
-    expect(create.mock.calls[0]![0]).toMatchObject({
-      payload: {
-        kind: "plan_change",
-        intent: "Move Friday's endurance Workout to Saturday and keep Friday easy.",
-        source: { chatId: "desktop", messageId: "turn-1" },
-        sourceSnapshot: { attachment: null, selectedWorkout: null },
-        requestedDate: "2026-08-29",
-      },
-    });
-    await vi.waitFor(() =>
-      expect(openPlanningRequest).toHaveBeenCalledWith(
-        "desktop",
-        create.mock.calls[0]![0].payload.requestId,
-      ),
-    );
+    controller.retryPlanCreationLoad();
+    await vi.waitFor(() => expect(controls.at(-1)?.planCreation?.loaded).toBe(true));
+    expect(listPlanningRequests).toHaveBeenCalledTimes(2);
+    expect(controls.at(-1)?.planCreationLoadError).toBeNull();
   });
 
   it("serializes the latest durable draft save before enqueueing Send", async () => {
@@ -4492,7 +4197,6 @@ describe("chat controller", () => {
       undefined,
       undefined,
       undefined,
-      undefined,
       async () => ({
         schemaVersion: 1,
         status: "page",
@@ -4546,7 +4250,6 @@ describe("chat controller", () => {
     const { controller, states, controls } = subject(
       fake,
       fake,
-      undefined,
       undefined,
       undefined,
       undefined,
@@ -4675,7 +4378,6 @@ describe("chat controller", () => {
       undefined,
       undefined,
       undefined,
-      undefined,
       async () => ({ schemaVersion: 1, status: "page", turns, nextCursor: null }),
     );
     await controller.start();
@@ -4721,7 +4423,6 @@ describe("chat controller", () => {
     const { controller, states } = subject(
       fake,
       fake,
-      undefined,
       undefined,
       undefined,
       undefined,
@@ -4781,7 +4482,6 @@ describe("chat controller", () => {
     const { controller, states, controls } = subject(
       fake,
       fake,
-      undefined,
       undefined,
       undefined,
       undefined,
@@ -5115,7 +4815,6 @@ describe("Plan library Chat entry", () => {
       async () => {},
       () => true,
       true,
-      vi.fn(),
       { schemaVersion: 1, revision: 0, items: [] },
       mailbox,
     );
@@ -5146,7 +4845,6 @@ describe("Plan library Chat entry", () => {
       async () => {},
       () => true,
       true,
-      vi.fn(),
       { schemaVersion: 1, revision: 0, items: [] },
       mailbox,
     );
@@ -5177,7 +4875,6 @@ describe("Plan library Chat entry", () => {
       async () => {},
       () => true,
       true,
-      vi.fn(),
       { schemaVersion: 1, revision: 0, items: [] },
       mailbox,
     );

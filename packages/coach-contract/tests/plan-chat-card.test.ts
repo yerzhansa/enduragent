@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   PlanChatCardReadModelSchema,
+  type PlanChatCardReadModel,
   PlanHandoffSuggestionSchema,
   PlanReferenceSelectionSchema,
   TranscriptPageTurnSchema,
@@ -51,6 +52,62 @@ describe("Plan Chat card contract", () => {
     ).toBe(false);
   });
 
+  it("accepts a Chat Plan's cards, which have no phase or guardrail, and keeps the Open Plan literal", () => {
+    const card: PlanChatCardReadModel = {
+      kind: "workout_detail",
+      cardId: "plan:plan-1:workout:workout-1",
+      planId: "plan-1",
+      workoutId: "workout-1",
+      title: "Controlled effort",
+      summary: "Ride",
+      dateKey: 19980105,
+      durationMinutes: 45,
+      targets: "10m 56-75%",
+      purpose: "Builds your aerobic base.",
+      safetyGuardrail: null,
+      content: {
+        version: 1,
+        zone: "endurance",
+        load: 30,
+        why: "aerobic-base",
+        blocks: [
+          {
+            kind: "step",
+            step: { part: "main", seconds: 600, target: { kind: "range", low: 56, high: 75 } },
+          },
+        ],
+      },
+      applicationState: "current",
+      action: {
+        label: "Open Plan",
+        target: { destination: "plan", focus: "workout", entityId: "workout-1" },
+      },
+    };
+    const week: PlanChatCardReadModel = {
+      kind: "current_week",
+      cardId: "plan:plan-1:week:1",
+      planId: "plan-1",
+      title: "Week 1 of 4",
+      summary: null,
+      weekNumber: 1,
+      totalWeeks: 4,
+      phase: null,
+      workouts: [],
+      action: {
+        label: "Open Plan",
+        target: { destination: "plan", focus: "current-week", entityId: "plan-1" },
+      },
+    };
+    expect(PlanChatCardReadModelSchema.parse(card)).toEqual(card);
+    expect(PlanChatCardReadModelSchema.parse(week)).toEqual(week);
+    expect(
+      PlanChatCardReadModelSchema.safeParse({
+        ...card,
+        action: { ...card.action, label: "Open workout" },
+      }).success,
+    ).toBe(false);
+  });
+
   it("carries the same selection through live events and transcript pages", () => {
     expect(
       TurnEventSchema.parse({ type: "plan-reference", turnId: "turn-1", selection }),
@@ -66,15 +123,16 @@ describe("Plan Chat card contract", () => {
     ).toMatchObject({ planReference: selection });
   });
 
-  it("carries one strict Plan handoff suggestion through live events and transcript pages", () => {
+  it("reads an old strict Plan handoff from transcript pages, and no live event carries one", () => {
     expect(PlanHandoffSuggestionSchema.parse(handoff)).toEqual(handoff);
     expect(
       PlanHandoffSuggestionSchema.safeParse({ ...handoff, markup: "<button>Apply</button>" })
         .success,
     ).toBe(false);
     expect(
-      TurnEventSchema.parse({ type: "plan-handoff", turnId: "turn-1", suggestion: handoff }),
-    ).toMatchObject({ suggestion: handoff });
+      TurnEventSchema.safeParse({ type: "plan-handoff", turnId: "turn-1", suggestion: handoff })
+        .success,
+    ).toBe(false);
     expect(
       TranscriptPageTurnSchema.parse({
         turnId: "turn-1",

@@ -6,6 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import {
+  GetPlanningReadModelRpcResultSchema,
   ListPlansResultSchema,
   PlanCloseResultSchema,
   PlanChangePreviewResultSchema,
@@ -650,6 +651,11 @@ export async function launchDesktopFixture(input: {
       return finalFrame(await invoke("getPlanState", request)) as Awaited<
         ReturnType<NonNullable<PlanningOperations["getPlanState"]>>
       >;
+    },
+    async getPlanningReadModel(request) {
+      return GetPlanningReadModelRpcResultSchema.parse(
+        finalFrame(await invoke("getPlanningReadModel", request)),
+      );
     },
     async executePlanTransition(request, onEvent) {
       const frames = await invoke("executePlanTransition", request);

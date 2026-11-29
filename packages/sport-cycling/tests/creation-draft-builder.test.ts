@@ -483,12 +483,12 @@ describe("creation draft builder", () => {
     expect(JSON.stringify(first)).not.toMatch(/"(watts?|powerWatts|ftpWatts|cadence)"/u);
   });
 
-  it("gives every non-event workout its steps as % of FTP, at builder version 3", () => {
+  it("gives every non-event workout its steps as % of FTP, at builder version 4", () => {
     const value = input();
     value.answers.availability.weeklyHoursLimit = 10;
     value.answers.goal = { kind: "event", name: "Local ride", date: eventDate(4) };
     const draft = build(value);
-    expect(draft.builderVersion).toBe("3");
+    expect(draft.builderVersion).toBe("4");
     const workouts = draft.weeks.flatMap((week) => week.workouts);
     expect(new Set(workouts.map((workout) => workout.kind))).toEqual(
       new Set(["hard", "endurance", "long", "easy", "event"]),

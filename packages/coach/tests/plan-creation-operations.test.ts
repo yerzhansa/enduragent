@@ -38,10 +38,8 @@ import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js
 import { createPlanChangeOperations } from "../src/plan-change-operations.js";
 import { createPlanningReadService } from "../src/planning-read-service.js";
 import { createPlanningRequestDeliveryService } from "../src/planning-request-delivery.js";
-import {
-  readPlanCreationAnswers,
-  resolvePlanCreationDraftAnswers,
-} from "../src/plan-creation-answers.js";
+import { readPlanCreationAnswers } from "../src/plan-creation-answer-flow.js";
+import { resolvePlanCreationDraftAnswers } from "../src/plan-creation-answers.js";
 
 const unusedStore = () => {
   const store = openSqliteStorage(":memory:");
@@ -132,6 +130,8 @@ const noRestriction: PlanCreationAnswerInput = {
   kind: "restriction",
   restriction: { kind: "none" },
 };
+const buildByFeel: PlanCreationAnswerInput = { kind: "ftp", ftp: { kind: "by-feel" } };
+const notConnected = { kind: "not-connected" } as const;
 
 const stored = (
   sequence: number,
@@ -1144,6 +1144,7 @@ async function previewHarness(
       noRestriction,
     ])
       await answer(value);
+    if (card.openQuestion?.kind === "ftp-question") await answer(buildByFeel);
     return card;
   };
   return {
@@ -1351,7 +1352,10 @@ describe("Plan Creation command replay", () => {
     const originalStart = {
       status: "started",
       outcome: "created",
-      planCreation: { ...projectPlanCreationCard(started.snapshot, { today }), ftpWatts: null },
+      planCreation: {
+        ...projectPlanCreationCard(started.snapshot, { today, ftp: notConnected }),
+        ftpWatts: null,
+      },
     };
     const answerRequest = {
       commandId: "recorded-answer",
@@ -1369,7 +1373,10 @@ describe("Plan Creation command replay", () => {
     });
     const originalAnswer = {
       status: "answered",
-      planCreation: { ...projectPlanCreationCard(result.snapshot, { today }), ftpWatts: null },
+      planCreation: {
+        ...projectPlanCreationCard(result.snapshot, { today, ftp: notConnected }),
+        ftpWatts: null,
+      },
     };
     await test.host["plan_creation.discard"]({
       commandId: "discard-recorded",
@@ -1490,6 +1497,7 @@ describe("Plan Creation command replay", () => {
         eventCandidates: { read: unavailable },
         eventSources: { read: async () => [] },
         baselineEvidence: { read: unavailable },
+        ftp: { athleteId: () => "i1998" },
         today: () => today,
       });
       await expect(restarted["plan_creation.start"]({ commandId: "start" })).resolves.toEqual(
@@ -2294,7 +2302,7 @@ VALUES (?,'active',1,1,882748800000,882748800000,'test-device',882748800000,0)`,
     const workouts = await plans.readWorkouts(result.planId);
     expect(workouts).toHaveLength(draftWorkouts.length);
     expect(workouts.map((workout) => JSON.parse(workout.structureJson))).toEqual(draftWorkouts);
-    expect(test.draft.builderVersion).toBe("3");
+    expect(test.draft.builderVersion).toBe("4");
     for (const workout of workouts)
       expect(JSON.parse(workout.structureJson).content).toMatchObject({
         version: 1,
@@ -2341,6 +2349,7 @@ VALUES (?,'active',1,1,882748800000,882748800000,'test-device',882748800000,0)`,
           checkId: answeredCard.pendingCheck.checkId,
         });
     }
+    await test.answer(buildByFeel);
     const card = test.card();
     const reviewed = await test.host["plan_creation.preview"]({
       commandId: "preview",
@@ -2435,8 +2444,8 @@ VALUES (?,'active',1,1,882748800000,882748800000,'test-device',882748800000,0)`,
     await expect(test.host.readCard()).resolves.toEqual(pending);
     const current = await test.repository.readUnfinished();
     if (current === undefined) throw new Error("Expected creation");
-    expect(resolvePlanCreationDraftAnswers(current)).toEqual(
-      resolvePlanCreationDraftAnswers(original),
+    expect(resolvePlanCreationDraftAnswers(current, { today, ftp: notConnected })).toEqual(
+      resolvePlanCreationDraftAnswers(original, { today, ftp: notConnected }),
     );
     const writes = vi.spyOn(test.store, "run");
     await expect(
@@ -2527,7 +2536,7 @@ VALUES (?,'active',1,1,882748800000,882748800000,'test-device',882748800000,0)`,
         kind: "commitments",
         commitments: { kind: "interpreted", text: "Wednesday off", rules: [], status: "clarify" },
       });
-      expect(projectPlanCreationCard(legacy).pendingCommitment).toMatchObject({
+      expect(projectPlanCreationCard(legacy, { today }).pendingCommitment).toMatchObject({
         text: "Wednesday off",
         status: "clarify",
         rules: [],

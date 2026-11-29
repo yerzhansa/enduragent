@@ -20,7 +20,8 @@ export const SWEET_SPOT_SET = Object.freeze({ repeats: 3, recoveryMinutes: 3 });
 export type WorkoutTarget =
   | { readonly kind: "steady"; readonly percent: number }
   | { readonly kind: "range"; readonly low: number; readonly high: number }
-  | { readonly kind: "ramp"; readonly from: number; readonly to: number };
+  | { readonly kind: "ramp"; readonly from: number; readonly to: number }
+  | { readonly kind: "max" };
 
 export interface WorkoutStep {
   readonly part: "warm-up" | "main" | "interval" | "recovery" | "cool-down";
@@ -38,13 +39,16 @@ export type WorkoutBlock =
 
 export interface WorkoutContent {
   readonly version: 1;
-  readonly zone: "recovery" | "endurance" | "sweet-spot";
+  readonly zone: "recovery" | "endurance" | "sweet-spot" | "ftp-test";
   readonly load: number;
-  readonly why: "recover" | "aerobic-base" | "endurance" | "sustained-power";
+  readonly why: "recover" | "aerobic-base" | "endurance" | "sustained-power" | "set-ftp";
   readonly blocks: readonly WorkoutBlock[];
 }
 
-export type ContentWorkoutKind = "hard" | "endurance" | "long" | "easy" | "event";
+export type ContentWorkoutKind = "hard" | "endurance" | "long" | "easy" | "event" | "ftp-test";
+
+export const FTP_TEST_MINUTES = 60;
+const OPENER_PERCENT = 110;
 
 const SHORTEST_SWEET_SPOT_MINUTES = 25;
 const SHORTEST_THREE_SET_MINUTES = 35;
@@ -111,11 +115,26 @@ function easyRide(minutes: number): WorkoutBlock[] {
       ];
 }
 
+const FTP_TEST_BLOCKS: readonly WorkoutBlock[] = [
+  ...step("warm-up", 14, { kind: "ramp", from: WARM_UP_PERCENT.low, to: WARM_UP_PERCENT.high }),
+  {
+    kind: "repeat",
+    times: 2,
+    steps: [
+      { part: "interval", seconds: 60, target: { kind: "steady", percent: OPENER_PERCENT } },
+      { part: "recovery", seconds: 120, target: { kind: "steady", percent: SET_RECOVERY_PERCENT } },
+    ],
+  },
+  ...step("recovery", 5, { kind: "steady", percent: SET_RECOVERY_PERCENT }),
+  ...step("main", 20, { kind: "max" }),
+  ...step("cool-down", 15, COOL_DOWN),
+];
+
 type Shape = Pick<WorkoutContent, "zone" | "why"> & {
   readonly blocks: (minutes: number) => WorkoutBlock[];
 };
 
-const SHAPES: Readonly<Record<Exclude<ContentWorkoutKind, "event">, Shape>> = {
+const SHAPES: Readonly<Record<Exclude<ContentWorkoutKind, "event" | "ftp-test">, Shape>> = {
   hard: { zone: "sweet-spot", why: "sustained-power", blocks: sweetSpotRide },
   endurance: { zone: "endurance", why: "aerobic-base", blocks: steadyRide },
   long: { zone: "endurance", why: "endurance", blocks: steadyRide },
@@ -130,6 +149,8 @@ function doubledPercent(target: WorkoutTarget): number {
       return target.low + target.high;
     case "ramp":
       return target.from + target.to;
+    case "max":
+      return 200;
   }
 }
 
@@ -154,6 +175,17 @@ export function workoutContent(
   minutes: number,
 ): WorkoutContent | undefined {
   if (kind === "event" || !Number.isInteger(minutes) || minutes <= 0) return undefined;
+  if (kind === "ftp-test") {
+    return minutes === FTP_TEST_MINUTES
+      ? {
+          version: 1,
+          zone: "ftp-test",
+          load: workoutLoad(FTP_TEST_BLOCKS),
+          why: "set-ftp",
+          blocks: FTP_TEST_BLOCKS,
+        }
+      : undefined;
+  }
   const shape =
     kind === "hard" && minutes < SHORTEST_SWEET_SPOT_MINUTES ? SHAPES.endurance : SHAPES[kind];
   const blocks = shape.blocks(minutes);
@@ -167,7 +199,7 @@ function durationText(seconds: number): string {
   return rest === 0 ? `${minutes}m` : `${minutes}m${rest}`;
 }
 
-function targetText(target: WorkoutTarget): string {
+function targetText(target: WorkoutTarget): string | null {
   switch (target.kind) {
     case "steady":
       return `${target.percent}%`;
@@ -175,11 +207,14 @@ function targetText(target: WorkoutTarget): string {
       return `${target.low}-${target.high}%`;
     case "ramp":
       return `ramp ${target.from}-${target.to}%`;
+    case "max":
+      return null;
   }
 }
 
-function stepLine(entry: WorkoutStep): string {
-  return `- ${durationText(entry.seconds)} ${targetText(entry.target)}`;
+function stepLine(entry: WorkoutStep): string | null {
+  const target = targetText(entry.target);
+  return target === null ? null : `- ${durationText(entry.seconds)} ${target}`;
 }
 
 const SECTION_HEADER: Readonly<Partial<Record<WorkoutStep["part"], string>>> = {
@@ -187,7 +222,7 @@ const SECTION_HEADER: Readonly<Partial<Record<WorkoutStep["part"], string>>> = {
   "cool-down": "Cooldown",
 };
 
-function blockLines(block: WorkoutBlock): readonly string[] {
+function blockLines(block: WorkoutBlock): readonly (string | null)[] {
   if (block.kind === "repeat") return [`${block.times}x`, ...block.steps.map(stepLine)];
   const header = SECTION_HEADER[block.step.part];
   return header === undefined ? [stepLine(block.step)] : [header, stepLine(block.step)];
@@ -197,12 +232,11 @@ function startsSection(block: WorkoutBlock): boolean {
   return block.kind === "repeat" || SECTION_HEADER[block.step.part] !== undefined;
 }
 
-export function intervalsStepsText(content: WorkoutContent): string {
-  return content.blocks
-    .flatMap((block, index) => {
-      const previous = content.blocks[index - 1];
-      const apart = previous !== undefined && (startsSection(block) || previous.kind === "repeat");
-      return apart ? ["", ...blockLines(block)] : blockLines(block);
-    })
-    .join("\n");
+export function intervalsStepsText(content: WorkoutContent): string | null {
+  const lines = content.blocks.flatMap((block, index) => {
+    const previous = content.blocks[index - 1];
+    const apart = previous !== undefined && (startsSection(block) || previous.kind === "repeat");
+    return apart ? ["", ...blockLines(block)] : blockLines(block);
+  });
+  return lines.every((line): line is string => line !== null) ? lines.join("\n") : null;
 }

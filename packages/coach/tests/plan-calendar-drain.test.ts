@@ -860,12 +860,24 @@ describe("Plan calendar drain", () => {
     const event = test.calendar.events.find((entry) => entry.dateKey > test.today());
     if (event === undefined) throw new Error("Expected a later event");
     const planWorkoutId = event.externalId?.split(":").at(-1) ?? "";
+    await test.calendarOperations["plan.calendar"]({
+      action: "save-workout-note",
+      planId,
+      planWorkoutId,
+      note: "Shorter this week, travelling.",
+    });
     test.calendar.editByAthlete(event.id, { durationS: 1_800 });
     await test.drain.kick();
     expect(await choose(test, "keep-change", { planId, planWorkoutId })).toEqual({
       status: "change-resolved",
       outcome: "kept",
     });
+    expect(
+      await test.store.all(
+        "SELECT plan_workout_id,text FROM plan_workout_note WHERE plan_workout_id=?",
+        [planWorkoutId],
+      ),
+    ).toEqual([{ plan_workout_id: planWorkoutId, text: "Shorter this week, travelling." }]);
     const listed = await test.creation["plan.list"]({});
     const kept = listed.changes.find((change) => change.intent.kind === "keep-intervals-change");
     expect(kept).toMatchObject({
@@ -917,6 +929,12 @@ describe("Plan calendar drain", () => {
     const { first, free } = await movable(test, planId);
     const event = test.calendar.events.find((entry) => entry.externalId?.endsWith(first.id));
     if (event === undefined) throw new Error("Expected the workout on intervals.icu");
+    await test.calendarOperations["plan.calendar"]({
+      action: "save-workout-note",
+      planId,
+      planWorkoutId: first.id,
+      note: "Riding indoors this week.",
+    });
     expect(await move(test, { planId, planWorkoutId: first.id, toDateKey: free })).toEqual({
       status: "moved",
     });
@@ -941,7 +959,11 @@ describe("Plan calendar drain", () => {
       dateKey: free,
       movedByYou: { fromDateKey: first.dateKey },
       copy: { kind: "on-intervals" },
+      note: { text: "Riding indoors this week." },
     });
+    expect(
+      test.calendar.updates.some((update) => JSON.stringify(update).includes("Riding indoors")),
+    ).toBe(false);
   });
 
   it("sends a drag once, with the steps, when an FTP lands before the run", async () => {

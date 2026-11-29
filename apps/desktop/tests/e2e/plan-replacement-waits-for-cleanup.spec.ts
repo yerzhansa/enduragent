@@ -68,10 +68,13 @@ const test = base.extend<{ scenario: Scenario }>({
       await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
       await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
       await use({ backend, calendar, page, firstPlanId: seed.planId, firstToday });
-      await context.tracing.stop({ path: testInfo.outputPath("trace.zip") }).catch(() => undefined);
+      const failed = testInfo.status !== testInfo.expectedStatus;
+      await context.tracing
+        .stop(failed ? { path: testInfo.outputPath("trace.zip") } : undefined)
+        .catch(() => undefined);
     } finally {
       calendar.refuseDeletes = false;
-      await browser?.close().catch(() => {});
+      await browser?.close().catch(() => undefined);
       try {
         if (fixture !== undefined)
           expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
@@ -173,6 +176,10 @@ async function replace(scenario: Scenario): Promise<{ planId: string; draft: Dra
   await scenario.page.locator('[data-parity="custom.textarea"]').fill("Ride four steady hours");
   await continueAnswer(scenario, true);
   await choose(scenario, "none");
+  await expect(
+    scenario.page.getByRole("heading", { name: "Set your FTP before the Plan is built" }),
+  ).toBeVisible();
+  await choose(scenario, "by-feel");
   await scenario.page.getByRole("button", { name: "Build Draft", exact: true }).click();
   await expect(
     scenario.page.getByRole("button", { name: "Activate Plan", exact: true }),
@@ -185,12 +192,15 @@ async function replace(scenario: Scenario): Promise<{ planId: string; draft: Dra
   await expect(dialog).toContainText("Today’s calendar Workout stays. The new Plan activates now.");
   await dialog.getByRole("button", { name: "Activate new Plan", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  const openActivePlan = scenario.page.getByRole("button", {
-    name: "Open Active Plan",
-    exact: true,
-  });
-  await expect(openActivePlan).toBeEnabled();
-  await openActivePlan.click();
+  await expect(
+    scenario.page
+      .locator(".chat-surface > header")
+      .getByRole("button", { name: "Open Calendar", exact: true }),
+  ).toBeEnabled();
+  await scenario.page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: "Plan", exact: true })
+    .click();
   await expect(active(scenario)).toContainText("Improve fitness");
   await scenario.backend.calendarIdle();
   const planId = await activePlanId(scenario);

@@ -44,8 +44,6 @@ function transcriptItemOccurredAtMs(item: ChatTranscriptItemView): number | null
       return item.message.occurredAtMs ?? null;
     case "choice":
       return item.choice.occurredAtMs ?? null;
-    case "planning-request":
-      return item.delivery.createdAtMs;
     case "plan-creation":
       return item.model === null ? null : conversationUlidTime(item.model.creationId);
     case "plan-creation-discard":
@@ -60,13 +58,6 @@ function transcriptItemOccurredAtMs(item: ChatTranscriptItemView): number | null
 function restoredCardProjection(
   item: ChatTranscriptItemView,
 ): ConversationProjectionRow<ReactElement> | null {
-  if (item.kind === "planning-request") {
-    return {
-      projection: { kind: "planning-request", id: item.delivery.requestId },
-      value: <TranscriptItem item={item} bufferedStreaming />,
-      occurredAtMs: item.delivery.createdAtMs,
-    };
-  }
   if (item.kind !== "plan-creation" || item.model === null) return null;
   const occurredAtMs = conversationUlidTime(item.model.creationId);
   if (occurredAtMs === null) return null;

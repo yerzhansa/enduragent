@@ -7,6 +7,7 @@ import type { PlanCalendarRead } from "../../calendar/grid";
 import { WorkoutArchiveExportControl } from "../training/TrainingExportControls";
 import { useCalendarText, type CalendarText } from "./calendar-text";
 import { WorkoutContentDetail, WorkoutContentMeta } from "./WorkoutContent";
+import { WorkoutNote } from "./WorkoutNote";
 
 type Say = ReturnType<typeof usePhrasebook>["say"];
 
@@ -144,8 +145,13 @@ export function WorkoutSheet(props: {
         </span>
       </div>
       {workout.content === undefined ? null : (
-        <WorkoutContentDetail content={workout.content} ftp={read.ftp} />
+        <WorkoutContentDetail
+          content={workout.content}
+          ftp={read.ftp}
+          pendingWatts={read.startFtp?.kind === "sets" ? read.startFtp.watts : null}
+        />
       )}
+      {read.plan === null ? null : <WorkoutNote planId={read.plan.planId} workout={workout} />}
       <div className="flex flex-wrap gap-2">
         {props.canMove ? (
           <Button type="button" variant="outline" onClick={props.onMove}>

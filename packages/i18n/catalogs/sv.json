@@ -20,6 +20,7 @@
       "list": {
         "doneAsPlanned": "Genomfört som planerat",
         "doneDifferently": "Genomfört annorlunda",
+        "earlierPlanWeek": "{{plan}}, avslutad {{date}} · Träningsvecka {{week}}",
         "extra": "Extra",
         "first": "Aktiviteter · {{group}}",
         "isThis": "Är det {{name}}? Bekräfta",
@@ -63,6 +64,68 @@
         "saving": "Sparar din anteckning…",
         "title": "Din anteckning"
       },
+      "planned": {
+        "cell": {
+          "at": "{{length}} på {{target}}",
+          "easy": "{{length}} lugnt",
+          "load": "{{length}} · Belastning {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "Inte justerat efter varv, så ett stopp eller en lång uppvärmning förskjuter linjen.",
+          "captionLaps": "Stegen följer varven i din fil, så en lång uppvärmning eller ett stopp vid ett trafikljus förskjuter inte repetitionerna. För en cykeltur utan effekt visar diagrammet i stället din puls mot de planerade zonerna.",
+          "label": "Diagram: planerade steg skuggade, genomförd effekt som en linje.",
+          "legend": "Skuggat: planerat · linje: genomfört",
+          "long": "+{{time}}",
+          "short": "{{time}} kortare",
+          "title": "Planerade steg och din effekt, justerade efter varv",
+          "titleByTime": "Planerade steg och din effekt, efter tid från start",
+          "tooMany": "Det här träningspasset har för många steg för att kunna ritas."
+        },
+        "diff": {
+          "above": "{{watts}} W över",
+          "asPlanned": "Som planerat",
+          "below": "{{watts}} W under",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} längre",
+          "short": "{{length}} kortare"
+        },
+        "difference": "Skillnad",
+        "done": "Genomfört",
+        "heartRate": {
+          "ftpTest": "Ett FTP-test kräver effekt, så pulsen kan inte fastställa din FTP.",
+          "title": "Puls, ingen effekt",
+          "zone": "Planerat: {{planned}} i zon {{zone}}. Genomfört: {{done}}, varav {{percent}}% i pulszon {{zone}}.",
+          "zones": "Planerat: {{planned}} i zonerna {{from}} till {{to}}. Genomfört: {{done}}, varav {{percent}}% i pulszonerna {{from}} till {{to}}."
+        },
+        "length": {
+          "minutes": "{{minutes}} min",
+          "minutesSeconds": "{{minutes}} min {{seconds}} s",
+          "seconds": "{{seconds}} s"
+        },
+        "line": {
+          "failed": "Varven i din fil kunde inte läsas, så bara hela cykelturen jämförs.",
+          "lapsDontMatch": "Dina varv stämmer inte med de planerade stegen, så bara hela cykelturen jämförs.",
+          "noHeartRateZones": "Den här cykelturen har ingen effekt, och intervals.icu har inga pulszoner för den, så bara dess tid jämförs.",
+          "noLaps": "Inga varv hittades i din fil, så bara hela cykelturen jämförs.",
+          "noPowerOrHeartRate": "Den här cykelturen har varken effekt eller puls, så bara dess tid jämförs.",
+          "noPowerOverTime": "intervals.icu har cykelturens medeleffekt, men inte effekten över tid, så bara dess tid jämförs.",
+          "oneLap": "Din fil har ett enda varv för hela cykelturen, så bara hela cykelturen jämförs.",
+          "reading": "Läser varven i din fil…"
+        },
+        "notDone": "Inte genomfört",
+        "planned": "Planerat",
+        "step": {
+          "recoveries": "Återhämtningar",
+          "recovery": "Återhämtning {{rep}}",
+          "rep": "Repetition {{rep}}",
+          "reps": "Repetitioner {{first}} till {{last}}",
+          "repsTwo": "Repetitioner {{first}} och {{second}}",
+          "whole": "Hela cykelturen"
+        },
+        "title": "Planerat mot genomfört"
+      },
       "refreshFailed": "Cykelturerna kunde inte uppdateras. Det här visar det som lästes in tidigare.",
       "retry": "Försök igen",
       "showInCalendar": "Visa i kalendern",
@@ -74,12 +137,15 @@
         "heartRate": "Medelpuls",
         "kilometres": "{{kilometres}} km",
         "label": "Fakta om cykelturen",
+        "laps": "Varv och bästa insatser",
         "load": "Belastning",
         "notGiven": "Inte angivet",
         "notRecorded": "Inte registrerat",
+        "openIntervals": "Öppna i intervals.icu",
         "power": "Medeleffekt",
         "time": "Cykeltid",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "Viktad medeleffekt"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · ingen plan",
@@ -160,6 +226,8 @@
         "historyFirstSync": "I intervals.icu när appen synkroniserade första gången",
         "historyFrom": "Källa",
         "historyLabel": "FTP-historik",
+        "historyPlanEstimate": "Uppskattningen från intervals.icu; du valde den när du godkände din plan",
+        "historyPlanTyped": "Angiven av dig; inställd i intervals.icu när du godkände din plan",
         "historyWatts": "FTP",
         "historyYou": "Inställd av dig i intervals.icu",
         "indoorSource": "· {{source}}",
@@ -207,6 +275,7 @@
         "sourceCoach": "inställd i intervals.icu {{date}} utifrån tränarens förslag",
         "sourceFromIntervals": "från intervals.icu",
         "sourceInIntervals": "i intervals.icu",
+        "sourcePlan": "inställd i intervals.icu {{date}} när du godkände din plan",
         "sourceYou": "inställd av dig i intervals.icu {{date}}",
         "title": "FTP",
         "unavailable": "Din FTP kunde inte läsas in. Stäng det här och försök igen."
@@ -553,6 +622,14 @@
       "date": "{{day}} {{month}}",
       "detail": "Kostnader för språkmodellen jämfört med dagens gräns",
       "minimumAmount": "{{amount}}+",
+      "mode": {
+        "detailEnforce": "Stoppa: coachen svarar inte på nya meddelanden förrän i morgon eller tills du höjer gränsen. Ett meddelande du skickar i appen väntar och går iväg då.",
+        "detailWarn": "Varna: coachen fortsätter att svara och chatten visar ett meddelande.",
+        "enforce": "Stoppa",
+        "overshoot": "Gränsen kontrolleras när ett meddelande börjar, så ett långt svar kan ändå gå över den.",
+        "title": "När dagens gräns är nådd",
+        "warn": "Varna"
+      },
       "month": {
         "april": "apr",
         "august": "aug",
@@ -771,7 +848,7 @@
     "conversation": "Tidigare samtal",
     "delete": {
       "action": "Ta bort samtal",
-      "description": "Det här tar permanent bort det tidigare samtalet och dess ursprungliga bilagor från den här datorn. Importerade aktiviteter i Träning och arbete i Plan finns kvar.",
+      "description": "Det här tar permanent bort det tidigare samtalet och dess ursprungliga bilagor från den här datorn. Importerade aktiviteter och din plan finns kvar.",
       "failure": "Borttagningen kunde inte slutföras. Försök igen för att slutföra den.",
       "title": "Ta bort det här samtalet?"
     },
@@ -1187,7 +1264,7 @@
       "imageDetail": "Den valda modellen kan se bilden ({{width}} × {{height}}).",
       "imageTitle": "Bildinmatning tillgänglig",
       "importDetail": "När du skickar bekräftas importen. Plan och Kalender ändras inte.",
-      "importTitle": "Läggs till i Träning när du skickar",
+      "importTitle": "Importeras när du skickar",
       "incompatibleDetail": "Ta bort filen eller välj en kompatibel modell i Inställningar.",
       "incompatibleTitle": "Den här modellen kan inte se filen",
       "kilobytes": "{{number}} KB",
@@ -1195,13 +1272,11 @@
       "label": "Bilagan {{name}}",
       "megabytes": "{{number}} MB",
       "minutes": "{{number}} min",
-      "opening": "Öppnar Plan…",
       "processingDetail": "Filen kontrolleras och förbereds utan att dess råinnehåll skickas till en leverantör.",
       "processingSuffix": " · bearbetas lokalt",
       "processingTitle": "Bearbetas lokalt",
       "remove": "Ta bort",
       "retry": "Försök igen",
-      "review": "Granska i Plan",
       "safeDraft": "Ditt utkast finns kvar",
       "scannedDetail": "Tränaren kan granska PDF-sidor som bilder när bildinmatning är tillgänglig. OCR används inte.",
       "selected": "{{title}} valt",
@@ -1211,7 +1286,7 @@
       "storedScanned": "Lagrad lokalt. Ingen text hittades",
       "unknownFormat": "Okänt format",
       "unsupportedTitle": "Den här filtypen stöds inte",
-      "workoutDetail": "Skicka för att be tränaren analysera filen, eller granska den i Plan nu."
+      "workoutDetail": "Skicka för att be tränaren analysera filen."
     },
     "coachDecision": {
       "answer": "Ditt svar",
@@ -1302,7 +1377,7 @@
       "creationDiscardConflict": "Den påbörjade planen kastades inte. Försök igen.",
       "creationDiscardMissing": "Det finns ingen påbörjad plan att kasta.",
       "creationDiscardStale": "Den påbörjade planen ändrades innan den kunde kastas. Den senaste versionen visas.",
-      "creationFinished": "Planen är inte längre under arbete. Öppna planbiblioteket för att se det aktuella resultatet.",
+      "creationFinished": "Skapandet av den här planen har avslutats. Kalender visar det aktuella resultatet.",
       "creationSaveFailure": "Uppgiften kunde inte sparas i den påbörjade planen. Försök igen.",
       "decisionFailure": "Det gick inte att fortsätta med ditt val. Försök igen.",
       "decisionLoadFailure": "Det gick inte att kontrollera om tränaren har en sparad fråga. Anslut på nytt och försök igen.",
@@ -1314,8 +1389,7 @@
       "newConversationUncertain": "Det gick inte att bekräfta om det nya samtalet startades. Ditt synliga samtal finns kvar.",
       "newConversationNotStarted": "Det nya samtalet startades inte. Ditt samtal är oförändrat.",
       "checkNewConversation": "Kontrollera igen",
-      "planningRequestFailure": "Plan kunde inte ta emot förfrågan. Din förfrågan finns kvar och inget ändrades i Plan.",
-      "planningRequestLoadFailure": "Det gick inte att kontrollera sparade planförfrågningar. Anslut på nytt och försök igen.",
+      "planCreationLoadFailure": "Det gick inte att kontrollera om det finns en påbörjad plan. Anslut på nytt och försök igen.",
       "protocolFailure": "Tränarens svar kunde inte verifieras. Försök igen.",
       "savedUnverified": "Jag sparade din information, men kunde inte verifiera mitt svar. Försök igen.",
       "questionSkipped": "Frågan hoppades över",
@@ -1373,7 +1447,7 @@
       "feedback": {
         "applied": "Ändringen har tillämpats lokalt. Träningen stämmer nu med den bekräftade förhandsgranskningen.",
         "applyFailed": "Ändringen kunde inte tillämpas. Träningen och den väntande förhandsgranskningen är oförändrade.",
-        "applyUncertain": "Resultatet av ändringen kunde inte bekräftas. Planbiblioteket visar det aktuella läget efter uppdatering.",
+        "applyUncertain": "Resultatet av ändringen kunde inte bekräftas. Kalender visar det aktuella läget efter uppdatering.",
         "cancelled": "Ändringen avbröts. Träningen är oförändrad. Förhandsgranskningen finns kvar i historiken.",
         "confirmReview": "Granska de exakta ändringarna innan du bekräftar.",
         "dayChanged": "Dagen ändrades medan det här valet var öppet. Begär ett nytt val för idag. Inget datum tilldelades.",
@@ -1385,7 +1459,7 @@
         "previewExpired": "Den här förhandsgranskningen väntar inte längre på bekräftelse. Träningen är oförändrad.",
         "previewFailed": "Ändringen kunde inte förhandsgranskas. Träningen är oförändrad.",
         "previewStale": "Förhandsgranskningen är inaktuell eftersom planen eller dess källor har ändrats. Begär en ny förhandsgranskning. Ingen träning har ändrats.",
-        "previewUncertain": "Resultatet av förhandsgranskningen kunde inte bekräftas. Planbiblioteket visar det aktuella läget efter uppdatering.",
+        "previewUncertain": "Resultatet av förhandsgranskningen kunde inte bekräftas. Kalender visar det aktuella läget efter uppdatering.",
         "raceWindowNotApplied": "Under den aktuella tävlingsperioden får träningen bara minskas. Ändringen tillämpades inte.",
         "raceWindowReduction": "Under den här tävlingsperioden får träningen bara minskas. Träningen är oförändrad.",
         "requestTooLong": "Beskriv ändringen med högst 500 tecken.",
@@ -1408,6 +1482,11 @@
         "intervalsFtp": "{{provider}} FTP",
         "manual": "Ditt sparade FTP-värde"
       },
+      "ftpTestMoved": "Flyttat till {{date}}: den ursprungliga dagen tillåter inte längre 60 minuter hård träning.",
+      "ftpTestRemoved": "Borttaget: ingen återstående dag i din plan tillåter 60 minuter hård träning.",
+      "ftpTestRemovedHardWeekDone": "Borttaget: de enda återstående dagarna ligger i veckor som redan har haft sitt hårda pass.",
+      "ftpTestRemovedRaceWindow": "Borttaget: de enda återstående dagarna där det får plats ligger inom de sista 7 dagarna före ditt evenemang.",
+      "ftpTestRemovedWeeklyHours": "Borttaget: ingen återstående vecka i din plan har plats för det inom dina timmar per vecka.",
       "ftpWatts": "FTP i watt",
       "futureChanges": "Ändringar påverkar framtida träning som inte har genomförts.",
       "historicalEvidence": "Läs tidigare underlag",
@@ -1419,7 +1498,7 @@
       "noChanges": "Inga ändringar av träningspass.",
       "none": "Inget",
       "notInPlan": "Ingår inte i planen",
-      "openPlan": "Öppna aktiv Plan",
+      "openPlan": "Öppna Kalender",
       "option": {
         "ftp": "Korrigera FTP",
         "hardWeekday": "Ingen hård träning på en veckodag",
@@ -1529,19 +1608,28 @@
       "feedback": {
         "activated": "Planen har aktiverats lokalt.",
         "activationFailed": "Aktiveringen kunde inte sparas lokalt. Din tidigare plan är oförändrad.",
-        "activationUncertain": "Resultatet av aktiveringen kunde inte bekräftas. Planbiblioteket visar det aktuella läget efter uppdatering.",
+        "activationUncertain": "Resultatet av aktiveringen kunde inte bekräftas. Kalender visar det aktuella läget efter uppdatering.",
         "answerRequired": "Besvara den återstående frågan innan du skapar utkastet.",
         "answersChanged": "Svaren har ändrats. Skapa ett nytt utkast.",
         "buildFailed": "Utkastet kunde inte skapas. Dina svar och det senaste färdiga utkastet finns kvar.",
-        "planChanged": "Planen har ändrats. Läs planbiblioteket och bekräfta igen.",
-        "planReadFailed": "Den aktuella planen kunde inte läsas in. Uppdatera planbiblioteket innan du aktiverar.",
-        "readLibrary": "Läs planbiblioteket och bekräfta igen.",
+        "planChanged": "Planen har ändrats. Kontrollera den i Kalender och bekräfta igen.",
+        "planReadFailed": "Den aktuella planen kunde inte läsas in. Öppna Kalender och uppdatera den innan du aktiverar.",
+        "readLibrary": "Kontrollera din plan i Kalender och bekräfta igen.",
         "workoutsUnavailable": "Inga träningspass får plats i planen med de gränser du har bekräftat. Ändra gränserna för att fortsätta."
       },
+      "ftpAboveEstimate": "{{watts}} W är {{percent}}% över din eFTP på {{estimate}} W. Kontrollera värdet: alla målvärden är en procentandel av det här talet.",
+      "ftpBelowEstimate": "{{watts}} W är {{percent}}% under din eFTP på {{estimate}} W. Kontrollera värdet: alla målvärden är en procentandel av det här talet.",
+      "ftpField": "Din FTP",
+      "ftpHelp": "Hela watt från {{min}} till {{max}}.",
+      "ftpInvalid": "Ange hela watt från {{min}} till {{max}}.",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "Huvudmål",
       "guidance": "Puls eller upplevd ansträngning. Inget FTP-test.",
       "guidanceByFeel": "Målvärden efter känsla tills en FTP är inställd.",
+      "guidanceChosenFtp": "Målvärden som % av FTP {{watts}} W.",
       "guidanceFtp": "Målvärden som % av din FTP i intervals.icu.",
+      "guidanceFtpTest": "Målvärden efter känsla tills ditt FTP-test fastställer en FTP.",
       "guidanceLabel": "Vägledning",
       "improveFitness": "Förbättra konditionen",
       "inProgress": "Pågår",
@@ -1638,12 +1726,13 @@
       "emptyWeek": "Inga träningspass den här veckan.",
       "minutes": "{{minutes}} min",
       "noGoal": "Inget mål registrerat",
-      "openPlan": "Öppna Plan",
+      "openCalendar": "Öppna Kalender",
+      "openDetails": "Öppna plandetaljer",
+      "openWorkout": "Öppna träningspass",
       "phase": "Fas",
       "purpose": "Syfte",
       "safetyGuardrail": "Säkerhetsgräns",
       "status": "Status",
-      "targets": "Målvärden",
       "unavailable": "Otillgänglig",
       "weekProgress": "{{week}} av {{total}}",
       "weekTitle": "Vecka {{week}} av {{total}}",
@@ -1668,7 +1757,8 @@
     },
     "spend": {
       "belowAmount": "<{{amount}}",
-      "capReached": "Du har nått dagens kostnadsgräns på {{amount}}. Du kan fortsätta chatta. Det här är en varning och spärrar inte chatten."
+      "capReached": "Du har nått dagens kostnadsgräns på {{amount}}. Du kan fortsätta chatta. Det här är en varning och spärrar inte chatten.",
+      "capReachedStop": "Du har nått dagens kostnadsgräns på {{amount}}. Nya meddelanden väntar till i morgon, eller höj gränsen eller byt till Varna under Inställningar › Kostnader."
     },
     "supportingEvent": {
       "accepted": "Godkänt sekundärt evenemang",
@@ -1711,7 +1801,7 @@
       "noPlan": "Ingen aktuell plan",
       "notAvailable": "Inte tillgängligt än",
       "noWorkout": "Inget träningspass idag",
-      "openPlan": "Öppna Plan",
+      "openPlan": "Öppna Kalender",
       "power": "{{watts}} W",
       "recentLoad": "Senaste träningsbelastningen",
       "refreshUnavailable": "Visar sparat underlag. Uppdatering är inte tillgänglig.",
@@ -1727,38 +1817,11 @@
       "athleteLabel": "Ditt meddelande",
       "choice": "Följd av valet",
       "coachLabel": "Tränarens svar",
-      "continue": "Fortsätt i Plan",
       "handoff": {
-        "change": "Granska ett strukturerat förslag i Plan. Inget ändras förrän du godkänner det.",
-        "creation": "Fyll i de återstående uppgifterna i Plan och granska sedan utkastet innan du tillämpar det.",
-        "question": "Öppna Plan med den här frågan och relevant underlag från chatten bifogat."
+        "ended": "Den här förfrågan gick till den gamla sidan Plan. Fråga här i Chatten för att fortsätta."
       },
       "label": "Tränarsamtal",
-      "openPlan": "Öppna Plan",
-      "request": "Planförfrågan",
-      "result": "Planresultat",
-      "retry": "Försök igen",
-      "reviewPlan": "Granska i Plan",
-      "status": {
-        "applied": "Tillagt i Plan",
-        "checking": "Kontrollerar",
-        "dateConflict": "Datumkonflikt",
-        "failed": "Kunde inte öppna",
-        "notAdded": "Inte tillagt",
-        "opening": "Öppnar",
-        "review": "Behöver granskas",
-        "saveFailed": "Kunde inte spara",
-        "updated": "Uppdaterad granskning"
-      },
-      "summary": {
-        "applyFailed": "Förslaget finns kvar och den aktiva planen är oförändrad.",
-        "creation": "Plan väntar på de uppgifter som behövs för att skapa ett utkast.",
-        "draft": "Träningspasset är tillgängligt för utkastet som ännu inte har tillämpats.",
-        "failed": "Förfrågan kunde inte överföras säkert.",
-        "opening": "Träningspasset och underlaget från chatten hålls ihop.",
-        "retry": "Förfrågan har sparats. Ett nytt försök skapar ingen dubblett.",
-        "review": "Granska det strukturerade förslaget i Plan. Den aktiva planen är oförändrad."
-      }
+      "request": "Planförfrågan"
     },
     "view": {
       "closeContext": "Stäng",
@@ -2160,6 +2223,16 @@
         "connect": "Anslut intervals.icu",
         "dayRange": "{{first}}–{{last}}",
         "failed": "Skickat: {{sent}} av {{total}}. Misslyckades: {{days}}, eftersom intervals.icu inte svarade.",
+        "ftp": {
+          "byFeel": "Skicka med målvärden efter känsla",
+          "failed": "Din FTP ställdes inte in: intervals.icu svarade inte. Inget har skickats än.",
+          "fromToday": "Från i dag. Tidigare cykelturer behåller sin FTP.",
+          "header": "Din FTP",
+          "icuHas": "intervals.icu har nu en FTP: {{watts}} W. Dina träningspass använder den, så appen ställer inte in {{chosen}} W.",
+          "icuHasSame": "intervals.icu har redan din FTP på {{watts}} W, så appen behöver inte ställa in den.",
+          "noRide": "intervals.icu har inte längre några cykelinställningar. Lägg till sporten ”Ride” i dina sportinställningar och försök sedan igen.",
+          "sets": "Ställer in din FTP i intervals.icu på {{watts}} W"
+        },
         "loginBody": "Senare veckor skickas bara medan appen körs; ett stängt fönster går bra. Slå på det här så att de skickas i tid. Det är samma reglage som i Inställningar.",
         "loginTitle": "Starta Enduragent vid inloggning",
         "notConnected": "intervals.icu är inte anslutet. Planen är sparad och de här träningspassen väntar här, markerade med ”bara i planen”.",
@@ -2205,6 +2278,15 @@
       "banner": {
         "detail_one": "{{count}} träningspass, {{duration}}, från {{date}}. Veckan skickas när du godkänner den.",
         "detail_other": "{{count}} träningspass, {{duration}}, från {{date}}. Veckan skickas när du godkänner den.",
+        "firstLead": "Din plan finns inte på intervals.icu än.",
+        "firstOne_one": "Din första träningsvecka, {{count}} träningspass, väntar på ditt godkännande.",
+        "firstOne_other": "Din första träningsvecka, {{count}} träningspass, väntar på ditt godkännande.",
+        "firstOneFtp_one": "Din första träningsvecka, {{count}} träningspass, och din FTP på {{watts}} W väntar på ditt godkännande.",
+        "firstOneFtp_other": "Din första träningsvecka, {{count}} träningspass, och din FTP på {{watts}} W väntar på ditt godkännande.",
+        "firstTwo_one": "Dina två första träningsveckor, {{count}} träningspass, väntar på ditt godkännande.",
+        "firstTwo_other": "Dina två första träningsveckor, {{count}} träningspass, väntar på ditt godkännande.",
+        "firstTwoFtp_one": "Dina två första träningsveckor, {{count}} träningspass, och din FTP på {{watts}} W väntar på ditt godkännande.",
+        "firstTwoFtp_other": "Dina två första träningsveckor, {{count}} träningspass, och din FTP på {{watts}} W väntar på ditt godkännande.",
         "lead": "Vecka {{week}} är klar:",
         "review": "Granska och godkänn"
       },
@@ -2431,12 +2513,25 @@
         "close": "Stäng",
         "export": "Exportera dagens träningspass",
         "ftpLine": "Målvärdena använder FTP {{watts}} W från intervals.icu.",
+        "ftpLinePending": "Målvärdena använder FTP {{watts}} W, som ställs in i intervals.icu när du godkänner.",
         "load": "Belastning ≈ {{load}}",
+        "max": "Max",
         "move": "Flytta…",
         "moving": "Flyttas i intervals.icu",
+        "note": {
+          "counter": "{{used}} av {{max}}",
+          "failed": "Din anteckning sparades inte.",
+          "help": "Bara tränaren läser anteckningen. Den skickas inte till intervals.icu.",
+          "placeholder": "Något tränaren bör veta före den här cykelturen?",
+          "saved": "Sparat",
+          "saving": "Sparar…",
+          "title": "Anteckning till tränaren",
+          "tryAgain": "Försök igen"
+        },
         "onIntervals": "På intervals.icu",
         "onIntervalsYours": "På intervals.icu, med din ändring",
         "part": {
+          "allOut": "Full insats, jämnt",
           "coolDown": "Nedvarvning",
           "interval": "Intervall",
           "main": "Jämnt",
@@ -2461,11 +2556,13 @@
           "aerobicBase": "Bygger din aeroba bas.",
           "endurance": "Bygger uthållighet för långa dagar.",
           "recover": "Du återhämtar dig och håller benen i rörelse.",
+          "setFtp": "Fastställer din FTP: tränaren föreslår 95% av dina bästa 20 minuter, och du bekräftar den.",
           "sustainedPower": "Bygger uthållig effekt strax under din tröskel."
         },
         "whyTitle": "Varför det här passet",
         "zone": {
           "endurance": "Uthållighet",
+          "ftpTest": "FTP-test",
           "recovery": "Återhämtning",
           "sweetSpot": "Sweet spot"
         }
@@ -3310,6 +3407,9 @@
       "trainingLoad": "träningsbelastning till {{load}}",
       "unnamed": "Namnlöst träningspass",
       "update": "Uppdatera träningspasset \"{{name}}\" den {{date}}. {{detail}}"
+    },
+    "refusal": {
+      "spendCapReached": "Dagens kostnader för språkmodellen har nått din dagliga gräns på {{cap}}, så coachen svarade inte. För att fortsätta i dag kan du höja gränsen eller byta till Varna under Inställningar › Kostnader."
     }
   },
   "telegram": {

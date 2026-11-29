@@ -13,7 +13,7 @@ export function projectPlanChatCard(
   const plan = planning.plan;
 
   if (selection.kind === "active_plan_summary") {
-    if (plan.currentWeek === null || plan.phase === null) return null;
+    if (plan.currentWeek === null) return null;
     return PlanChatCardReadModelSchema.parse({
       kind: selection.kind,
       cardId: `plan:${plan.id}:summary`,
@@ -32,7 +32,7 @@ export function projectPlanChatCard(
   }
 
   if (selection.kind === "current_week") {
-    if (plan.currentWeek !== selection.weekNumber || plan.phase === null) return null;
+    if (plan.currentWeek !== selection.weekNumber) return null;
     return PlanChatCardReadModelSchema.parse({
       kind: selection.kind,
       cardId: `plan:${plan.id}:week:${selection.weekNumber}`,
@@ -51,14 +51,7 @@ export function projectPlanChatCard(
   }
 
   const workout = plan.workouts.find((candidate) => candidate.id === selection.workoutId);
-  if (
-    workout === undefined ||
-    workout.targets == null ||
-    workout.purpose == null ||
-    workout.safetyGuardrail == null
-  ) {
-    return null;
-  }
+  if (workout === undefined) return null;
   return PlanChatCardReadModelSchema.parse({
     kind: selection.kind,
     cardId: `plan:${plan.id}:workout:${workout.id}`,
@@ -69,9 +62,10 @@ export function projectPlanChatCard(
     dateKey: workout.dateKey,
     durationMinutes:
       workout.durationSeconds === null ? null : Math.round(workout.durationSeconds / 60),
-    targets: workout.targets,
-    purpose: workout.purpose,
-    safetyGuardrail: workout.safetyGuardrail,
+    targets: workout.targets ?? null,
+    purpose: workout.purpose ?? null,
+    safetyGuardrail: workout.safetyGuardrail ?? null,
+    ...(workout.content === undefined ? {} : { content: workout.content }),
     applicationState: "current",
     action: { label: "Open Plan", target: workout.navigation },
   });

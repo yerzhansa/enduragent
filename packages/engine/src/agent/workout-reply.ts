@@ -19,7 +19,6 @@ import {
   WORKOUT_PREPARATION_SAVED_INFORMATION_FAILED_MESSAGE,
 } from "./coach-agent-copy.js";
 import { COACH_DECISION_TOOL_NAME } from "./coach-decision-tool.js";
-import { PLAN_HANDOFF_TOOL_NAME } from "./plan-handoff-tool.js";
 import { PLAN_INTAKE_TOOL_NAME } from "./plan-intake-tool.js";
 
 export interface RecoveredText {
@@ -61,7 +60,6 @@ function correctionTools(tools: ToolSet, replayUnsafeToolNames: ReadonlySet<stri
       ([name]) =>
         !replayUnsafeToolNames.has(name) &&
         name !== COACH_DECISION_TOOL_NAME &&
-        name !== PLAN_HANDOFF_TOOL_NAME &&
         name !== PLAN_INTAKE_TOOL_NAME,
     ),
   );

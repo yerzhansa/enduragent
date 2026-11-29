@@ -82,6 +82,7 @@ async function harness(
     readonly model?: boolean;
     readonly logger?: { warn(event: string): void };
     readonly writer?: RideVerdictModel;
+    readonly extra?: readonly PlanWorkoutRecord[];
   } = {},
 ) {
   const store = openSqliteStorage(":memory:");
@@ -147,7 +148,12 @@ async function harness(
         hlcPhysicalMs: 1,
         hlcCounter: 0,
       },
-      [planWorkout(1, MONDAY), planWorkout(2, MONDAY + 1), planWorkout(3, MONDAY + 4)],
+      [
+        planWorkout(1, MONDAY),
+        planWorkout(2, MONDAY + 1),
+        planWorkout(3, MONDAY + 4),
+        ...(options.extra ?? []),
+      ],
     );
     await store.run(
       `INSERT INTO planning_plan (plan_id,status,version,current_revision_number,activated_at_ms,updated_at_ms,device_id,hlc_physical_ms,hlc_counter)
@@ -698,6 +704,40 @@ describe("the coach's verdict on Activity review", () => {
     });
     h.scripted.pending[0]?.resolve("An easy ride before the Plan began.");
     expect(await h.settle("kept")).toMatchObject({ verdict: { usedPlan: false } });
+  });
+
+  it("writes from a closed Plan's match and week, as it did while the Plan ran", async () => {
+    const h = await harness();
+    await h.ride(RIDE, MONDAY, { watts: 181 });
+    await h.match(1, "confirmed");
+    await h.store.run(
+      `UPDATE planning_plan SET status='closed',close_reason='completed',close_actor='system:plan-completion',
+       closed_at_ms=2,updated_at_ms=2,version=version+1 WHERE plan_id=?`,
+      [PLAN_ID],
+    );
+    await h.write("opens", { state: "not-written", replies: 0 });
+    expect(h.scripted.pending[0]?.facts).toMatchObject({
+      matched: { kind: "workout", workout: { name: "Endurance 1" } },
+      week: { trainingWeek: 1 },
+    });
+    h.scripted.pending[0]?.resolve("Steady, as the Plan asked.");
+    expect(await h.settle("kept")).toMatchObject({ verdict: { usedPlan: true } });
+  });
+
+  it("writes a stopped Plan's week from the workouts up to the day it was stopped", async () => {
+    const h = await harness({ extra: [planWorkout(4, TODAY - 1), planWorkout(5, TODAY + 1)] });
+    await h.ride(RIDE, TODAY - 1, { watts: 181 });
+    await h.match(4, "confirmed", TODAY - 1);
+    await h.store.run(
+      `UPDATE planning_plan SET status='closed',close_reason='stopped',close_actor='athlete',
+       closed_at_ms=2,updated_at_ms=2,version=version+1 WHERE plan_id=?`,
+      [PLAN_ID],
+    );
+    await h.write("opens", { state: "not-written", replies: 0 });
+    expect(h.scripted.pending[0]?.facts.week).toEqual({
+      trainingWeek: 2,
+      workouts: [{ date: "1998-01-13", name: "Endurance 4", durationS: 3_600 }],
+    });
   });
 
   it("writes from the ride alone when there is no Plan", async () => {

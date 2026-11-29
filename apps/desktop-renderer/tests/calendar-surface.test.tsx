@@ -18,6 +18,9 @@ function actions(): CalendarActions {
     next: vi.fn(),
     today: vi.fn(),
     showWeekOf: vi.fn(),
+    openDetails: vi.fn(),
+    openWorkout: vi.fn(),
+    openThisWeek: vi.fn(),
   };
 }
 

@@ -486,7 +486,6 @@ export class CoachAgent {
       sportTools,
       decisionTool: this.decisionTool,
       planReferenceTool: this.planReferenceTool,
-      maxResultTokens,
     });
     ports.onToolsAssembled?.(Object.freeze(Object.keys(this.toolSets.chat)));
   }
@@ -1352,9 +1351,6 @@ export class CoachAgent {
                   ...(ctx.planReference.selection === null
                     ? {}
                     : { planReference: ctx.planReference.selection }),
-                  ...(ctx.planHandoff.suggestion === null
-                    ? {}
-                    : { planHandoff: ctx.planHandoff.suggestion }),
                 });
               }
               if (ctx.planIntake.patch !== null) onPlanIntake?.(ctx.planIntake.patch);
@@ -1363,13 +1359,6 @@ export class CoachAgent {
                   type: "plan-reference",
                   turnId,
                   selection: ctx.planReference.selection,
-                });
-              }
-              if (ctx.planHandoff.suggestion !== null) {
-                emitEvent({
-                  type: "plan-handoff",
-                  turnId,
-                  suggestion: ctx.planHandoff.suggestion,
                 });
               }
               if (workoutSession !== undefined) {

@@ -111,7 +111,7 @@ function workouts(draft: CreationDraft) {
 }
 
 function run(intent: ScheduleIntent) {
-  return applyScheduleIntent({ draft: fixture(), intent, todayDateKey });
+  return applyScheduleIntent({ draft: fixture(), intent, todayDateKey, rules: eventRules });
 }
 
 describe("Schedule Plan Changes", () => {
@@ -218,6 +218,7 @@ describe("Schedule Plan Changes", () => {
       draft,
       intent: { kind: "weekday-unavailable", day: 7 },
       todayDateKey,
+      rules: eventRules,
     });
     expect(result.diff.map((row) => row.workoutId)).toEqual(["w2-long"]);
     expect(workouts(result.after).find((w) => w.id === "event")).toEqual(
@@ -235,7 +236,7 @@ describe("Schedule Plan Changes", () => {
 
   it.each(intents)("preserves past, pinned and undated Workouts for $kind", (intent) => {
     const draft = fixture();
-    const result = applyScheduleIntent({ draft, intent, todayDateKey });
+    const result = applyScheduleIntent({ draft, intent, todayDateKey, rules: eventRules });
     const protectedWorkouts = workouts(draft).filter(
       (w) => w.pinned || w.date === null || w.date < "1998-08-24",
     );
@@ -259,7 +260,13 @@ describe("Schedule Plan Changes", () => {
   it.each(intents)("preserves completed Workouts today for $kind", (intent) => {
     const draft = fixture();
     const completedWorkoutIds = new Set(["w2-hard"]);
-    const result = applyScheduleIntent({ draft, intent, todayDateKey, completedWorkoutIds });
+    const result = applyScheduleIntent({
+      draft,
+      intent,
+      todayDateKey,
+      completedWorkoutIds,
+      rules: eventRules,
+    });
     const completed = workouts(draft).find((workout) => workout.id === "w2-hard");
     expect(completed?.date).toBe("1998-08-24");
     expect(workouts(result.after).find((workout) => workout.id === "w2-hard")).toEqual(completed);
@@ -278,7 +285,12 @@ describe("Schedule Plan Changes", () => {
     );
     expect(outputFingerprint).not.toBe(fixture().outputFingerprint);
     expect(first.after.inputFingerprint).toBe(fixture().inputFingerprint);
-    const repeat = applyScheduleIntent({ draft: first.after, intent, todayDateKey });
+    const repeat = applyScheduleIntent({
+      draft: first.after,
+      intent,
+      todayDateKey,
+      rules: eventRules,
+    });
     expect(repeat.after).toEqual(first.after);
     expect(repeat.diff).toEqual([]);
   });
@@ -305,7 +317,12 @@ describe("Inverse Plan Changes", () => {
 
   it.each(intents)("restores the exact prior snapshot after $kind", (intent) => {
     const previousDraft = fixture();
-    const changed = applyScheduleIntent({ draft: previousDraft, intent, todayDateKey });
+    const changed = applyScheduleIntent({
+      draft: previousDraft,
+      intent,
+      todayDateKey,
+      rules: eventRules,
+    });
     const current = structuredClone(changed.after);
     const result = applyScheduleIntent({
       draft: current,
@@ -349,6 +366,7 @@ describe("Inverse Plan Changes", () => {
       draft: previousDraft,
       intent: { kind: "longest-workout", minutes: 20 },
       todayDateKey,
+      rules: eventRules,
     });
     draft.weeks[2].workouts[0].pinned = true;
     const completedWorkoutIds = new Set(["w3-long"]);
@@ -375,6 +393,7 @@ describe("Inverse Plan Changes", () => {
       draft: previousDraft,
       intent: { kind: "weekday-unavailable", day: 1 },
       todayDateKey,
+      rules: eventRules,
     });
     previousDraft.weeks[3].workouts[0].pinned = true;
     previousDraft.weeks[4].workouts[0].date = null;
@@ -431,6 +450,7 @@ describe("Inverse Plan Changes", () => {
       draft: previousDraft,
       intent: { kind: "longest-workout", minutes: 20 },
       todayDateKey,
+      rules: eventRules,
     });
     const result = applyScheduleIntent({
       draft,
@@ -520,6 +540,20 @@ describe("race window protection", () => {
     },
   );
 
+  it.each(["easy", "endurance", "long"] as const)(
+    "counts the all-out FTP test as hard training, from %s",
+    (kind) => {
+      const ride = { ...workout, date: "1998-01-28", kind };
+      expect(
+        planChangeRaceWindow({
+          goal: { kind: "event", name: "Spring ride", date: "1998-01-31" },
+          todayDateKey: 19980125,
+          diff: [{ before: ride, after: { ...ride, kind: "ftp-test" } }],
+        }),
+      ).toEqual({ start: "1998-01-25", end: "1998-01-31" });
+    },
+  );
+
   it("compares numeric power and treats null as zero", () => {
     const check = (before: number | null, after: number | null) =>
       planChangeRaceWindow({
@@ -566,6 +600,7 @@ describe("FTP Plan Changes", () => {
       intent: { kind: "ftp", watts: 235 },
       todayDateKey,
       completedWorkoutIds,
+      rules: eventRules,
     });
     expect(result.after.ftp).toBe(235);
     expect(result.totals.after).toEqual(result.totals.before);
@@ -607,6 +642,7 @@ describe("FTP Plan Changes", () => {
       draft: before,
       intent: { kind: "ftp", watts: 235 },
       todayDateKey,
+      rules: eventRules,
     });
     const restored = applyScheduleIntent({
       draft: corrected.after,
@@ -1196,6 +1232,7 @@ it("preserves a legacy revision fingerprint when inverse restores its defaulted 
     draft: previousDraft,
     intent: { kind: "longest-workout", minutes: 20 },
     todayDateKey,
+    rules: eventRules,
   });
   const inverse = applyScheduleIntent({
     draft: changed.after,
@@ -1433,6 +1470,7 @@ describe("flexible daily choice", () => {
       draft,
       todayDateKey,
       intent: { kind: "choose-workout", workoutId: "w2-hard" },
+      rules: eventRules,
     });
     expect(result.diff).toEqual([
       {
@@ -1459,6 +1497,7 @@ describe("flexible daily choice", () => {
         draft: flexibleDraft(),
         todayDateKey,
         intent: { kind: "choose-workout", workoutId },
+        rules: eventRules,
       }),
     ).toThrow("This Workout is no longer eligible.");
   });
@@ -1633,6 +1672,7 @@ describe("workout content through Plan Changes", () => {
       draft,
       intent: { kind: "longest-workout", minutes: 50 },
       todayDateKey,
+      rules: eventRules,
     });
     for (const workout of workouts(capped.after))
       expect(workout.content).toEqual(workoutContent(workout.kind, workout.minutes));
@@ -1643,6 +1683,7 @@ describe("workout content through Plan Changes", () => {
       draft,
       intent: { kind: "hard-weekday", day: 1 },
       todayDateKey,
+      rules: eventRules,
     });
     expect(workouts(eased.after).find((workout) => workout.id === "w3-hard")).toMatchObject({
       kind: "easy",
@@ -1656,6 +1697,7 @@ describe("workout content through Plan Changes", () => {
         draft: previousDraft,
         intent: { kind: "weekday-duration", day: 1, minutes: 30 },
         todayDateKey,
+        rules: eventRules,
       });
       const undone = applyScheduleIntent({
         draft: changed.after,
@@ -1672,6 +1714,7 @@ describe("workout content through Plan Changes", () => {
       draft: fixture(),
       intent: { kind: "longest-workout", minutes: 60 },
       todayDateKey,
+      rules: eventRules,
     });
     const changedIds = new Set(capped.diff.map((row) => row.workoutId));
     expect([...changedIds]).toEqual(["w2-long", "w3-long", "w4-long", "w5-long", "w6-long"]);
@@ -1684,6 +1727,7 @@ describe("workout content through Plan Changes", () => {
       draft: capped.after,
       intent: { kind: "longest-workout", minutes: 60 },
       todayDateKey,
+      rules: eventRules,
     });
     expect(again.diff).toEqual([]);
   });

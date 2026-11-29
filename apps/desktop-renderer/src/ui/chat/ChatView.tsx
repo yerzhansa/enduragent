@@ -119,7 +119,6 @@ export function ChatView(): ReactElement {
   const hydrationStatus = useEnduragentStore((state) => state.chat.hydrationStatus);
   const hasEarlier = useEnduragentStore((state) => state.chat.hydrationHasEarlier);
   const workBlocked = useEnduragentStore((state) => state.chat.workBlocked);
-  const planningRequestFocusId = useEnduragentStore((state) => state.chat.planningRequestFocusId);
   const planCreationFocusRequest = useEnduragentStore(
     (state) => state.chat.planCreationFocusRequest,
   );
@@ -142,7 +141,7 @@ export function ChatView(): ReactElement {
     (state) => planChangePendingCheck(state.planChange, state.planLibrary.value) !== null,
   );
   const spendWarning = useEnduragentStore((state) => state.settings.spend.warning);
-  const setActiveView = useEnduragentStore((state) => state.setActiveView);
+  const calendar = useEnduragentStore((state) => state.calendarActions);
   const changeSurfaceVisible = useEnduragentStore(
     (state) =>
       state.planLibrary.value?.active != null &&
@@ -353,17 +352,6 @@ export function ChatView(): ReactElement {
     chatScrollAnchor.reanchor();
   }, [activeView]);
 
-  useLayoutEffect(() => {
-    if (activeView !== "chat" || planningRequestFocusId === null) return;
-    const target = [...document.querySelectorAll<HTMLElement>("[data-planning-request-id]")].find(
-      (element) => element.dataset.planningRequestId === planningRequestFocusId,
-    );
-    if (target === undefined) return;
-    target.scrollIntoView({ block: "center" });
-    target.focus({ preventScroll: true });
-    actions?.clearPlanningRequestFocus();
-  }, [actions, activeView, planningRequestFocusId]);
-
   useEffect(() => {
     if (mountedView.current === "chat") composer.current?.focus();
   }, []);
@@ -461,7 +449,12 @@ export function ChatView(): ReactElement {
         <div className="flex shrink-0 items-center gap-2">
           <PlanCreationHeaderActions />
           {planLibrary?.active == null ? null : (
-            <Button type="button" variant="ghost" size="xs" onClick={() => setActiveView("plan")}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={() => calendar?.openThisWeek()}
+            >
               {say("chat.planChange.openPlan")}
             </Button>
           )}

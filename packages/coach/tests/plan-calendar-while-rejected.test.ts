@@ -250,6 +250,7 @@ async function planCalendarFixture(
     { kind: "baseline", baseline: "regular" },
     { kind: "success", success: { kind: "fitness-choice", choice: "climb-stronger" } },
     { kind: "restriction", restriction: { kind: "none" } },
+    { kind: "ftp", ftp: { kind: "by-feel" } },
   ];
   for (const [index, answer] of answers.entries()) {
     const result = await lifecycle.operations["plan_creation.answer"]({

@@ -4,19 +4,16 @@ import {
   type ChatAttachmentComposerReadModel,
   type CoachDecisionAnswer,
   type CoachDecisionReadModel,
-  type CreatePlanningRequestRpcParams,
-  type CreateWorkoutPlanningRequestRpcParams,
   type PlanChangeIntent,
   type PlanChangeRequest,
   type PlanCreationAnswerInput,
   type PlanCreationAnswerSummary,
   type PlanCreationCardModel,
   type PlanCreationOpenQuestion,
-  type PlanHandoffSuggestion,
-  type PlanningRequestDelivery,
   type TranscriptPageEntry,
+  type TurnRefusal,
 } from "@enduragent/coach-contract";
-import type { NewConversationCheck } from "../turn-state";
+import type { ChatAction, NewConversationCheck } from "../turn-state";
 import type { TranscriptHydrationChange, TranscriptHydrationStatus } from "./hydration";
 import type { ChatState } from "./message-state";
 
@@ -50,10 +47,8 @@ export const CHAT_ATTACHMENT_FAILURE_COPY =
 export const CHAT_DRAFT_SAVE_FAILURE_COPY =
   "Couldn’t reach the coach, so your message is still in the box.";
 export const CHAT_SEND_CONNECTING_COPY = "Chat is still connecting, so Send isn’t ready yet.";
-export const CHAT_PLANNING_REQUEST_LOAD_FAILURE_COPY =
-  "We couldn’t check saved Plan requests. Reconnect and try again.";
-export const CHAT_PLANNING_REQUEST_FAILURE_COPY =
-  "Plan couldn’t receive this request. Your request is preserved and nothing changed in Plan.";
+export const CHAT_PLAN_CREATION_LOAD_FAILURE_COPY =
+  "We couldn’t check for an unfinished Plan Creation. Reconnect and try again.";
 export const CHAT_PLAN_CREATION_FAILURE_COPY = "Plan Creation couldn’t save that. Try again.";
 export const CHAT_PLAN_CREATION_DISCARD_STALE_COPY =
   "Plan Creation changed before it could be discarded. The latest version is shown.";
@@ -110,15 +105,74 @@ export interface ActiveStopRequest {
   request(): void;
 }
 
-export type PendingPlanningRequestCreate =
-  | {
-      readonly kind: "generic";
-      readonly request: CreatePlanningRequestRpcParams;
-    }
-  | {
-      readonly kind: "workout";
-      readonly request: CreateWorkoutPlanningRequestRpcParams;
-    };
+const SPEND_CAP_REFUSAL_PREFIX = "Today’s model spend has reached your ";
+
+export function spendCapRefusalCopy(refusal: TurnRefusal): string {
+  const cap = refusal.dailyCapUsd.toFixed(2);
+  return `${SPEND_CAP_REFUSAL_PREFIX}$${cap} daily cap, so the coach didn’t answer. To keep going today, raise the cap or switch it to Warn in Settings › Spending.`;
+}
+
+export function savedChoicePending(
+  decision: CoachDecisionReadModel | null | undefined,
+): decision is Extract<CoachDecisionReadModel, { status: "answered" }> {
+  return decision?.status === "answered" && decision.continuation.status === "pending";
+}
+
+export function liftedSpendRefusal(
+  decision: CoachDecisionReadModel | null,
+  error: string | null,
+): { readonly error: string | null; readonly resume: CoachDecisionReadModel | null } {
+  if (error === null || !error.startsWith(SPEND_CAP_REFUSAL_PREFIX)) return { error, resume: null };
+  const saved = savedChoicePending(decision);
+  return { error: saved ? error : null, resume: saved ? decision : null };
+}
+
+export function stillRefusedChoice(
+  lifted: CoachDecisionReadModel | null,
+  decision: CoachDecisionReadModel | null,
+  error: string | null,
+): CoachDecisionReadModel | null {
+  const current = liftedSpendRefusal(decision, error).resume;
+  return lifted !== null && current?.decisionId === lifted.decisionId ? current : null;
+}
+
+export function idleBootProbes(): Record<
+  "decision" | "session" | "queue" | "attachments" | "planCreation",
+  BootProbeStatus
+> {
+  return {
+    decision: "idle",
+    session: "idle",
+    queue: "idle",
+    attachments: "idle",
+    planCreation: "idle",
+  };
+}
+
+export function unansweredDrainAction(
+  requestKey: number,
+  refusal: TurnRefusal | undefined,
+): ChatAction {
+  return refusal === undefined
+    ? { type: "discard-submission", requestKey }
+    : { type: "discard-submission", requestKey, copy: spendCapRefusalCopy(refusal) };
+}
+
+export function decisionFailureCopy(refusal: TurnRefusal | undefined): string {
+  return refusal === undefined ? CHAT_DECISION_FAILURE_COPY : spendCapRefusalCopy(refusal);
+}
+
+export function unfinishedDecision(result: {
+  readonly decision: CoachDecisionReadModel | null;
+  readonly refusal?: TurnRefusal;
+}): { readonly phase: "idle" | "recovering"; readonly error: string } {
+  const { decision, refusal } = result;
+  const saved = decision?.status === "answered" && decision.continuation.status === "pending";
+  return {
+    phase: refusal === undefined || saved ? "recovering" : "idle",
+    error: decisionFailureCopy(refusal),
+  };
+}
 
 export interface ChatAppendDelta {
   readonly messageId: string;
@@ -147,13 +201,9 @@ export interface ChatViewControls {
     readonly draftError: string | null;
     readonly error: string | null;
   };
-  readonly planningRequests?: {
-    readonly value: readonly PlanningRequestDelivery[];
-    readonly loaded: boolean;
-    readonly busyId: string | null;
-    readonly error: string | null;
-    readonly focusId: string | null;
-  };
+  readonly sentHandoffMessageIds?: readonly string[] | null;
+  readonly planCreationLoadError?: string | null;
+  readonly planCreationLoading?: boolean;
   readonly planCreation?: {
     readonly value: PlanCreationCardModel | null;
     readonly loaded: boolean;
@@ -209,6 +259,7 @@ export interface ChatController {
   applyPlanChange(decision: "apply" | "cancel"): Promise<void>;
   start(): Promise<void>;
   resume(): Promise<void>;
+  capLifted(): Promise<void>;
   refreshAttachments(): Promise<void>;
   beginDroppedAttachmentAdmission(operationId: string): boolean;
   settleDroppedAttachmentAdmission(
@@ -223,14 +274,8 @@ export interface ChatController {
   removeAttachment(attachmentId: string): void;
   retryAttachment(attachmentId: string): void;
   selectAttachmentWorkout(attachmentId: string, workoutId: string): void;
-  reviewAttachmentInPlan(attachmentId: string): void;
-  continueMessageInPlan(messageId: string, suggestion: PlanHandoffSuggestion): void;
-  openPlanningRequest(requestId: string): void;
-  retryPlanningRequest(requestId: string): void;
-  retryPlanningRequestLoad(): void;
-  refreshPlanningRequests(): void;
-  focusPlanningRequest(requestId: string): void;
-  clearPlanningRequestFocus(): void;
+  retryPlanCreationLoad(): void;
+  refreshPlanCreation(): void;
   requestPlanLibraryFocus(target: "continue" | "change"): void;
   resumeCreation(model: PlanCreationCardModel | null): void;
   continueCreationFromLibrary(creationId: string): Promise<void>;

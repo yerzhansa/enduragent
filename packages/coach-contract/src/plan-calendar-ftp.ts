@@ -3,7 +3,14 @@ import { z } from "zod";
 const DateKeySchema = z.number().int().min(10101).max(99991231);
 const WattsSchema = z.number().int().min(1).max(9_999);
 
-const FtpSourceSchema = z.enum(["first-sync", "intervals", "coach-test", "coach-estimate"]);
+const FtpSourceSchema = z.enum([
+  "first-sync",
+  "intervals",
+  "coach-test",
+  "coach-estimate",
+  "plan-estimate",
+  "plan-typed",
+]);
 
 export const PlanCalendarFtpLineSchema = z
   .object({ watts: WattsSchema, dateKey: DateKeySchema, source: FtpSourceSchema })
@@ -17,7 +24,7 @@ export const PlanCalendarRideFtpSchema = z.discriminatedUnion("kind", [
       kind: z.literal("known"),
       watts: WattsSchema,
       use: z.enum(["outdoor", "indoor"]),
-      setBy: z.enum(["unknown", "you", "coach"]),
+      setBy: z.enum(["unknown", "you", "coach", "plan"]),
       setOnDateKey: DateKeySchema.nullable(),
       outdoorWatts: WattsSchema.nullable(),
     })

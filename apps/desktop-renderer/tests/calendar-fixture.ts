@@ -48,6 +48,8 @@ export function workout(
     doneS: 0,
     movable: false,
     movedByYou: null,
+    note: null,
+    noteEditable: false,
     ...extra,
   };
 }
@@ -106,5 +108,6 @@ export function calendarRead(
     replacing: null,
     activities: [...activities],
     ftp: null,
+    startFtp: null,
   };
 }

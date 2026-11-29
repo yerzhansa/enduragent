@@ -123,7 +123,7 @@ export type ChatAction =
   | { readonly type: "event"; readonly requestKey: number; readonly event: TurnEvent }
   | { readonly type: "complete"; readonly requestKey: number }
   | { readonly type: "discard"; readonly requestKey: number }
-  | { readonly type: "discard-submission"; readonly requestKey: number }
+  | { readonly type: "discard-submission"; readonly requestKey: number; readonly copy?: string }
   | { readonly type: "discard-recovery"; readonly turnId: string }
   | { readonly type: "interrupt"; readonly requestKey: number; readonly copy: string }
   | { readonly type: "retry-pending"; readonly requestKey: number }
@@ -361,17 +361,6 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
             ),
           };
         }
-        case "plan-handoff": {
-          const suggestion = action.event.suggestion;
-          return {
-            ...state,
-            messages: state.messages.map((message) =>
-              message.id === active.assistantMessageId
-                ? { ...message, planHandoff: suggestion }
-                : message,
-            ),
-          };
-        }
         case "error":
           return {
             ...state,
@@ -434,7 +423,7 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
       return {
         ...state,
         status: "idle",
-        progress: null,
+        progress: action.copy ?? null,
         activeTurn: null,
         messages: state.messages.filter(
           (message) =>

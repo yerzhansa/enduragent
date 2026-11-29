@@ -20,6 +20,7 @@
       "list": {
         "doneAsPlanned": "Feito conforme planeado",
         "doneDifferently": "Feito de outra forma",
+        "earlierPlanWeek": "{{plan}}, terminado a {{date}} · Semana de treino {{week}}",
         "extra": "Extra",
         "first": "Atividades · {{group}}",
         "isThis": "É {{name}}? Confirmar",
@@ -63,6 +64,68 @@
         "saving": "A guardar a tua nota…",
         "title": "A tua nota"
       },
+      "planned": {
+        "cell": {
+          "at": "{{length}} a {{target}}",
+          "easy": "{{length}} leve",
+          "load": "{{length}} · Carga {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "Não está alinhado por voltas, por isso uma paragem ou um aquecimento longo desloca a linha.",
+          "captionLaps": "Os passos alinham-se com as voltas do teu ficheiro, por isso um aquecimento longo ou uma paragem num semáforo não desloca as repetições. Numa atividade sem potência, o gráfico mostra antes a tua frequência cardíaca face às zonas planeadas.",
+          "label": "Gráfico: passos planeados sombreados, com a potência realizada como linha.",
+          "legend": "Sombreado: planeado · linha: realizado",
+          "long": "+{{time}}",
+          "short": "{{time}} a menos",
+          "title": "Passos planeados e a tua potência, alinhados por volta",
+          "titleByTime": "Passos planeados e a tua potência, pelo tempo desde o início",
+          "tooMany": "Este treino tem demasiados passos para ser desenhado."
+        },
+        "diff": {
+          "above": "{{watts}} W acima",
+          "asPlanned": "Conforme planeado",
+          "below": "{{watts}} W abaixo",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} a mais",
+          "short": "{{length}} a menos"
+        },
+        "difference": "Diferença",
+        "done": "Realizado",
+        "heartRate": {
+          "ftpTest": "Um teste de FTP precisa de potência, por isso a frequência cardíaca não pode definir o teu FTP.",
+          "title": "Frequência cardíaca, sem potência",
+          "zone": "Planeado: {{planned}} na zona {{zone}}. Realizado: {{done}}, com {{percent}}% na zona de frequência cardíaca {{zone}}.",
+          "zones": "Planeado: {{planned}} nas zonas {{from}} a {{to}}. Realizado: {{done}}, com {{percent}}% nas zonas de frequência cardíaca {{from}} a {{to}}."
+        },
+        "length": {
+          "minutes": "{{minutes}} min",
+          "minutesSeconds": "{{minutes}} min {{seconds}} s",
+          "seconds": "{{seconds}} s"
+        },
+        "line": {
+          "failed": "Não foi possível ler as voltas do teu ficheiro, por isso só se compara a atividade completa.",
+          "lapsDontMatch": "As tuas voltas não correspondem aos passos planeados, por isso só se compara a atividade completa.",
+          "noHeartRateZones": "Esta atividade não tem potência e o intervals.icu não tem zonas de frequência cardíaca para ela, por isso só se compara a duração.",
+          "noLaps": "Não foram encontradas voltas no teu ficheiro, por isso só se compara a atividade completa.",
+          "noPowerOrHeartRate": "Esta atividade não tem potência nem frequência cardíaca, por isso só se compara a duração.",
+          "noPowerOverTime": "O intervals.icu tem a potência média desta atividade, mas não a potência ao longo do tempo, por isso só se compara a duração.",
+          "oneLap": "O teu ficheiro tem uma única volta para toda a atividade, por isso só se compara a atividade completa.",
+          "reading": "A ler as voltas do teu ficheiro…"
+        },
+        "notDone": "Não realizado",
+        "planned": "Planeado",
+        "step": {
+          "recoveries": "Recuperações",
+          "recovery": "Recuperação {{rep}}",
+          "rep": "Repetição {{rep}}",
+          "reps": "Repetições {{first}} a {{last}}",
+          "repsTwo": "Repetições {{first}} e {{second}}",
+          "whole": "Atividade completa"
+        },
+        "title": "Planeado face ao realizado"
+      },
       "refreshFailed": "Não foi possível atualizar as voltas. Isto mostra o que foi lido antes.",
       "retry": "Tentar novamente",
       "showInCalendar": "Mostrar no calendário",
@@ -74,12 +137,15 @@
         "heartRate": "Frequência cardíaca média",
         "kilometres": "{{kilometres}} km",
         "label": "Dados da volta",
+        "laps": "Voltas e melhores esforços",
         "load": "Carga",
         "notGiven": "Não indicado",
         "notRecorded": "Não registado",
+        "openIntervals": "Abrir no intervals.icu",
         "power": "Potência média",
         "time": "Tempo a pedalar",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "Potência média ponderada"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · sem plano",
@@ -160,6 +226,8 @@
         "historyFirstSync": "No intervals.icu quando a aplicação sincronizou pela primeira vez",
         "historyFrom": "Origem",
         "historyLabel": "Histórico de FTP",
+        "historyPlanEstimate": "Estimativa do intervals.icu; escolheste-a quando aprovaste o teu plano",
+        "historyPlanTyped": "Introduzido por ti; definido no intervals.icu quando aprovaste o teu plano",
         "historyWatts": "FTP",
         "historyYou": "Definido por ti no intervals.icu",
         "indoorSource": "· {{source}}",
@@ -207,6 +275,7 @@
         "sourceCoach": "definido no intervals.icu a {{date}} a partir da proposta do treinador",
         "sourceFromIntervals": "do intervals.icu",
         "sourceInIntervals": "no intervals.icu",
+        "sourcePlan": "definido no intervals.icu a {{date}} quando aprovaste o teu plano",
         "sourceYou": "definido por ti no intervals.icu a {{date}}",
         "title": "FTP",
         "unavailable": "Não foi possível ler o teu FTP. Fecha isto e tenta novamente."
@@ -220,7 +289,7 @@
     "conversation": "Conversa anterior",
     "delete": {
       "action": "Eliminar conversa",
-      "description": "Isto remove permanentemente esta conversa anterior e os seus anexos originais deste computador. As atividades importadas em Treino e o trabalho em Plano mantêm-se.",
+      "description": "Isto remove permanentemente esta conversa anterior e os seus anexos originais deste computador. As atividades importadas e o teu plano mantêm-se.",
       "failure": "Não foi possível concluir a eliminação. Tenta novamente para a concluir.",
       "title": "Eliminar esta conversa?"
     },
@@ -575,6 +644,14 @@
       "date": "{{day}} {{month}}",
       "detail": "Gastos com modelos de linguagem face ao limite de hoje",
       "minimumAmount": "{{amount}}+",
+      "mode": {
+        "detailEnforce": "Parar: o treinador não responde a novas mensagens até amanhã ou até aumentares o limite. Uma mensagem que envies na aplicação fica à espera e segue nessa altura.",
+        "detailWarn": "Avisar: o treinador continua a responder e o chat mostra um aviso.",
+        "enforce": "Parar",
+        "overshoot": "O limite é verificado quando uma mensagem começa, por isso uma resposta longa ainda pode ultrapassá-lo.",
+        "title": "Quando o limite de hoje for atingido",
+        "warn": "Avisar"
+      },
       "month": {
         "april": "abr.",
         "august": "ago.",
@@ -1187,7 +1264,7 @@
       "imageDetail": "O modelo configurado pode ver esta imagem ({{width}} × {{height}}).",
       "imageTitle": "Entrada de imagens disponível",
       "importDetail": "Enviar confirma a importação; o Plano e o Calendário mantêm-se.",
-      "importTitle": "Será adicionado a Treino ao enviar",
+      "importTitle": "Será importado ao enviar",
       "incompatibleDetail": "Remove-o ou escolhe um modelo compatível nas Definições.",
       "incompatibleTitle": "Este modelo não consegue ver este ficheiro",
       "kilobytes": "{{number}} KB",
@@ -1195,13 +1272,11 @@
       "label": "Anexo {{name}}",
       "megabytes": "{{number}} MB",
       "minutes": "{{number}} min",
-      "opening": "A abrir o Plano…",
       "processingDetail": "O ficheiro está a ser verificado e preparado sem enviar o seu conteúdo em bruto a um fornecedor.",
       "processingSuffix": " · a processar localmente",
       "processingTitle": "A processar localmente",
       "remove": "Remover",
       "retry": "Tentar novamente",
-      "review": "Rever no Plano",
       "safeDraft": "O teu rascunho está seguro",
       "scannedDetail": "O treinador pode examinar as páginas visuais do PDF quando a entrada de imagens está disponível; não é utilizado OCR.",
       "selected": "{{title}} selecionado",
@@ -1211,7 +1286,7 @@
       "storedScanned": "Guardado localmente; não foi encontrado texto",
       "unknownFormat": "Formato desconhecido",
       "unsupportedTitle": "Este tipo de ficheiro não é suportado",
-      "workoutDetail": "Enviar pede ao treinador para o analisar. Também podes revê-lo já no Plano."
+      "workoutDetail": "Enviar pede ao treinador para o analisar."
     },
     "coachDecision": {
       "answer": "A tua resposta",
@@ -1302,7 +1377,7 @@
       "creationDiscardConflict": "A criação do plano não foi descartada. Tenta novamente.",
       "creationDiscardMissing": "Não há nenhuma criação de plano por concluir para descartar.",
       "creationDiscardStale": "A criação do plano mudou antes de poder ser descartada. É apresentada a versão mais recente.",
-      "creationFinished": "Esta criação já não está em curso. Abre a biblioteca de planos para veres o resultado atual.",
+      "creationFinished": "Esta criação do plano terminou. O Calendário mostra o resultado atual.",
       "creationSaveFailure": "Não foi possível guardar essa informação na criação do plano. Tenta novamente.",
       "decisionFailure": "Não foi possível continuar a partir da tua escolha. Tenta novamente.",
       "decisionLoadFailure": "Não foi possível verificar se existe uma pergunta guardada do treinador. Volta a ligar e tenta novamente.",
@@ -1314,8 +1389,7 @@
       "newConversationUncertain": "Não foi possível confirmar se a nova conversa foi iniciada. A conversa visível mantém-se.",
       "newConversationNotStarted": "A nova conversa não foi iniciada. A sua conversa não foi alterada.",
       "checkNewConversation": "Verificar novamente",
-      "planningRequestFailure": "O Plano não conseguiu receber este pedido. O teu pedido mantém-se e nada mudou no Plano.",
-      "planningRequestLoadFailure": "Não foi possível verificar os pedidos guardados do Plano. Volta a ligar e tenta novamente.",
+      "planCreationLoadFailure": "Não foi possível verificar se existe uma criação de plano por concluir. Volta a ligar e tenta novamente.",
       "protocolFailure": "Não foi possível verificar a resposta do treinador. Tenta novamente.",
       "savedUnverified": "Guardei as tuas informações, mas não consegui verificar a minha resposta. Tenta novamente.",
       "questionSkipped": "Pergunta saltada",
@@ -1373,7 +1447,7 @@
       "feedback": {
         "applied": "Alteração aplicada localmente. O Treino corresponde agora à pré-visualização confirmada.",
         "applyFailed": "Não foi possível aplicar esta alteração. O Treino e a pré-visualização pendente mantêm-se.",
-        "applyUncertain": "Não foi possível confirmar o resultado da alteração. A biblioteca de planos mostrará o estado atual após a atualização.",
+        "applyUncertain": "Não foi possível confirmar o resultado da alteração. O Calendário mostrará o estado atual após a atualização.",
         "cancelled": "Alteração cancelada. O Treino mantém-se; a pré-visualização continua no histórico.",
         "confirmReview": "Revê as alterações exatas antes de confirmares.",
         "dayChanged": "O dia mudou enquanto esta escolha estava aberta. Pede uma nova escolha para hoje; não foi atribuída nenhuma data.",
@@ -1385,7 +1459,7 @@
         "previewExpired": "Esta pré-visualização já não está pendente. O Treino mantém-se.",
         "previewFailed": "Não foi possível pré-visualizar esta alteração. O Treino mantém-se.",
         "previewStale": "Esta pré-visualização está desatualizada porque o plano ou as suas fontes mudaram. Pede uma nova pré-visualização; nenhum treino mudou.",
-        "previewUncertain": "Não foi possível confirmar o resultado da pré-visualização. A biblioteca de planos mostrará o estado atual após a atualização.",
+        "previewUncertain": "Não foi possível confirmar o resultado da pré-visualização. O Calendário mostrará o estado atual após a atualização.",
         "raceWindowNotApplied": "Só são permitidas reduções de treino no período atual em torno da prova. Esta alteração não foi aplicada.",
         "raceWindowReduction": "Só são permitidas reduções de treino neste período em torno da prova. O Treino mantém-se.",
         "requestTooLong": "Limita o teu pedido de alteração a 500 carateres.",
@@ -1408,6 +1482,11 @@
         "intervalsFtp": "FTP de {{provider}}",
         "manual": "FTP do atleta guardado"
       },
+      "ftpTestMoved": "Movido para {{date}}: o dia original já não permite 60 minutos de treino intenso.",
+      "ftpTestRemoved": "Removido: nenhum dia restante no teu plano permite 60 minutos de treino intenso.",
+      "ftpTestRemovedHardWeekDone": "Removido: os únicos dias restantes estão em semanas que já tiveram o seu treino intenso.",
+      "ftpTestRemovedRaceWindow": "Removido: os únicos dias restantes que o poderiam receber estão nos últimos 7 dias antes do teu evento.",
+      "ftpTestRemovedWeeklyHours": "Removido: nenhuma semana restante no teu plano tem espaço para ele dentro das tuas horas semanais.",
       "ftpWatts": "FTP em watts",
       "futureChanges": "As alterações afetam os treinos futuros por concluir.",
       "historicalEvidence": "Ler evidências anteriores",
@@ -1419,7 +1498,7 @@
       "noChanges": "Nenhuma alteração aos treinos.",
       "none": "Nenhum",
       "notInPlan": "Fora do plano",
-      "openPlan": "Abrir Plano ativo",
+      "openPlan": "Abrir Calendário",
       "option": {
         "ftp": "Corrigir FTP",
         "hardWeekday": "Sem treino intenso num dia da semana",
@@ -1529,19 +1608,28 @@
       "feedback": {
         "activated": "Plano ativado localmente.",
         "activationFailed": "Não foi possível guardar a ativação localmente. O teu plano anterior mantém-se.",
-        "activationUncertain": "Não foi possível confirmar o resultado da ativação. A biblioteca de planos mostrará o estado atual após a atualização.",
+        "activationUncertain": "Não foi possível confirmar o resultado da ativação. O Calendário mostrará o estado atual após a atualização.",
         "answerRequired": "Responde à pergunta em falta antes de criar o rascunho.",
         "answersChanged": "As respostas mudaram. Inicia uma nova criação do rascunho.",
         "buildFailed": "A criação falhou. As tuas respostas e o último rascunho completo mantêm-se.",
-        "planChanged": "O plano mudou. Consulta a biblioteca de planos e confirma novamente.",
-        "planReadFailed": "Não foi possível ler o plano atual. Atualiza a biblioteca de planos antes de ativar.",
-        "readLibrary": "Consulta a biblioteca de planos e confirma novamente.",
+        "planChanged": "O plano mudou. Verifica-o no Calendário e confirma novamente.",
+        "planReadFailed": "Não foi possível ler o plano atual. Abre o Calendário para o atualizar antes de ativar.",
+        "readLibrary": "Verifica o teu plano no Calendário e confirma novamente.",
         "workoutsUnavailable": "Nenhum treino cabe neste plano com os limites que confirmaste. Edita esses limites para continuar."
       },
+      "ftpAboveEstimate": "{{watts}} W está {{percent}}% acima do teu eFTP de {{estimate}} W. Verifica: todas as metas são uma percentagem deste número.",
+      "ftpBelowEstimate": "{{watts}} W está {{percent}}% abaixo do teu eFTP de {{estimate}} W. Verifica: todas as metas são uma percentagem deste número.",
+      "ftpField": "O teu FTP",
+      "ftpHelp": "Watts inteiros, de {{min}} a {{max}}.",
+      "ftpInvalid": "Introduz um número inteiro de watts entre {{min}} e {{max}}.",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "Objetivo principal",
       "guidance": "Frequência cardíaca ou esforço percebido. Sem teste de FTP.",
       "guidanceByFeel": "Metas por sensação até haver um FTP definido.",
+      "guidanceChosenFtp": "Metas em % do FTP de {{watts}} W.",
       "guidanceFtp": "Metas em % do teu FTP no intervals.icu.",
+      "guidanceFtpTest": "Metas por sensação até o teu teste de FTP definir um FTP.",
       "guidanceLabel": "Orientação",
       "improveFitness": "Melhorar a condição física",
       "inProgress": "Em curso",
@@ -1638,12 +1726,13 @@
       "emptyWeek": "Sem treinos nesta semana.",
       "minutes": "{{minutes}} min",
       "noGoal": "Nenhum objetivo registado",
-      "openPlan": "Abrir Plano",
+      "openCalendar": "Abrir Calendário",
+      "openDetails": "Abrir detalhes do plano",
+      "openWorkout": "Abrir treino",
       "phase": "Fase",
       "purpose": "Finalidade",
       "safetyGuardrail": "Limite de segurança",
       "status": "Estado",
-      "targets": "Metas",
       "unavailable": "Indisponível",
       "weekProgress": "{{week}} de {{total}}",
       "weekTitle": "Semana {{week}} de {{total}}",
@@ -1668,7 +1757,8 @@
     },
     "spend": {
       "belowAmount": "<{{amount}}",
-      "capReached": "Atingiste o limite de despesa de {{amount}} para hoje. Podes continuar a conversar; este aviso não bloqueia a conversa."
+      "capReached": "Atingiste o limite de despesa de {{amount}} para hoje. Podes continuar a conversar; este aviso não bloqueia a conversa.",
+      "capReachedStop": "Atingiste o limite de despesa de {{amount}} para hoje. As novas mensagens esperam até amanhã, ou aumenta o limite ou muda para Avisar em Definições › Gastos."
     },
     "supportingEvent": {
       "accepted": "Evento secundário aceite",
@@ -1711,7 +1801,7 @@
       "noPlan": "Sem plano atual",
       "notAvailable": "Ainda não disponível",
       "noWorkout": "Sem treino hoje",
-      "openPlan": "Abrir Plano",
+      "openPlan": "Abrir Calendário",
       "power": "{{watts}} W",
       "recentLoad": "Carga recente",
       "refreshUnavailable": "A mostrar o contexto guardado; a atualização está indisponível.",
@@ -1727,38 +1817,11 @@
       "athleteLabel": "A tua mensagem",
       "choice": "Consequência da escolha",
       "coachLabel": "Resposta do treinador",
-      "continue": "Continuar no Plano",
       "handoff": {
-        "change": "Revê uma proposta estruturada no Plano. Nada muda até a aprovares.",
-        "creation": "Responde aos detalhes em falta no Plano e revê o rascunho antes de o aplicar.",
-        "question": "Abre o Plano com esta pergunta e o contexto relevante da Conversa anexados."
+        "ended": "Este pedido foi enviado para a antiga página Plano. Pergunta aqui na Conversa para continuar."
       },
       "label": "Conversa com o treinador",
-      "openPlan": "Abrir Plano",
-      "request": "Pedido ao Plano",
-      "result": "Resultado do Plano",
-      "retry": "Tentar novamente",
-      "reviewPlan": "Rever no Plano",
-      "status": {
-        "applied": "Adicionado ao Plano",
-        "checking": "A verificar",
-        "dateConflict": "Conflito de datas",
-        "failed": "Não foi possível abrir",
-        "notAdded": "Não adicionado",
-        "opening": "A abrir",
-        "review": "Precisa de revisão",
-        "saveFailed": "Não foi possível guardar",
-        "updated": "Revisão atualizada"
-      },
-      "summary": {
-        "applyFailed": "A proposta mantém-se e o plano ativo não foi alterado.",
-        "creation": "O Plano aguarda os detalhes necessários para criar um rascunho.",
-        "draft": "O treino está disponível para o rascunho ainda não aplicado.",
-        "failed": "Não foi possível entregar o pedido em segurança.",
-        "opening": "O treino e o contexto da tua conversa mantêm-se juntos.",
-        "retry": "O pedido está guardado. Tentar novamente não criará um duplicado.",
-        "review": "Revê a proposta estruturada no Plano; o plano ativo mantém-se."
-      }
+      "request": "Pedido ao Plano"
     },
     "view": {
       "closeContext": "Fechar",
@@ -1793,6 +1856,16 @@
         "connect": "Ligar intervals.icu",
         "dayRange": "{{first}}–{{last}}",
         "failed": "Enviados: {{sent}} de {{total}}. Com falha: {{days}}, porque o intervals.icu não respondeu.",
+        "ftp": {
+          "byFeel": "Enviar com metas por sensação",
+          "failed": "O teu FTP não foi definido: o intervals.icu não respondeu. Ainda não foi enviado nada.",
+          "fromToday": "A partir de hoje. As voltas anteriores mantêm o FTP que usaram.",
+          "header": "O teu FTP",
+          "icuHas": "O intervals.icu tem agora um FTP: {{watts}} W. Os teus treinos usam este valor, por isso a aplicação não vai definir {{chosen}} W.",
+          "icuHasSame": "O intervals.icu já tem o teu FTP de {{watts}} W, por isso a aplicação não precisa de o definir.",
+          "noRide": "O intervals.icu já não tem definições de ciclismo. Adiciona o desporto «Ride» nas tuas definições de desporto e tenta novamente.",
+          "sets": "Define o teu FTP no intervals.icu para {{watts}} W"
+        },
         "loginBody": "As semanas seguintes só são enviadas enquanto a aplicação está em execução; não faz mal se a janela estiver fechada. Ativa isto para que sejam enviadas a tempo. É o mesmo interruptor que nas Definições.",
         "loginTitle": "Iniciar Enduragent ao iniciar sessão",
         "notConnected": "O intervals.icu não está ligado. O plano está guardado e estes treinos aguardam aqui, marcados como «só no plano».",
@@ -1838,6 +1911,15 @@
       "banner": {
         "detail_one": "{{count}} treino, {{duration}}, a partir de {{date}}. A semana é enviada quando a aprovares.",
         "detail_other": "{{count}} treinos, {{duration}}, a partir de {{date}}. A semana é enviada quando a aprovares.",
+        "firstLead": "O teu plano ainda não está no intervals.icu.",
+        "firstOne_one": "A tua primeira semana de treino, {{count}} treino, aguarda a tua aprovação.",
+        "firstOne_other": "A tua primeira semana de treino, {{count}} treinos, aguarda a tua aprovação.",
+        "firstOneFtp_one": "A tua primeira semana de treino, {{count}} treino, e o teu FTP de {{watts}} W aguardam a tua aprovação.",
+        "firstOneFtp_other": "A tua primeira semana de treino, {{count}} treinos, e o teu FTP de {{watts}} W aguardam a tua aprovação.",
+        "firstTwo_one": "As tuas duas primeiras semanas de treino, {{count}} treino, aguardam a tua aprovação.",
+        "firstTwo_other": "As tuas duas primeiras semanas de treino, {{count}} treinos, aguardam a tua aprovação.",
+        "firstTwoFtp_one": "As tuas duas primeiras semanas de treino, {{count}} treino, e o teu FTP de {{watts}} W aguardam a tua aprovação.",
+        "firstTwoFtp_other": "As tuas duas primeiras semanas de treino, {{count}} treinos, e o teu FTP de {{watts}} W aguardam a tua aprovação.",
         "lead": "A semana {{week}} está pronta:",
         "review": "Rever e aprovar"
       },
@@ -2064,12 +2146,25 @@
         "close": "Fechar",
         "export": "Exportar os treinos deste dia",
         "ftpLine": "As metas usam o FTP de {{watts}} W do intervals.icu.",
+        "ftpLinePending": "As metas usam o FTP de {{watts}} W, definido no intervals.icu quando aprovares.",
         "load": "Carga ≈ {{load}}",
+        "max": "Máximo",
         "move": "Mover…",
         "moving": "A mover no intervals.icu",
+        "note": {
+          "counter": "{{used}} de {{max}}",
+          "failed": "A tua nota não foi guardada.",
+          "help": "Só o treinador lê esta nota. Não vai para o intervals.icu.",
+          "placeholder": "Algo que o treinador deva saber antes desta volta?",
+          "saved": "Guardado",
+          "saving": "A guardar…",
+          "title": "Nota para o treinador",
+          "tryAgain": "Tentar novamente"
+        },
         "onIntervals": "No intervals.icu",
         "onIntervalsYours": "No intervals.icu, com a tua alteração",
         "part": {
+          "allOut": "Esforço máximo, constante",
           "coolDown": "Arrefecimento",
           "interval": "Intervalo",
           "main": "Constante",
@@ -2094,11 +2189,13 @@
           "aerobicBase": "Desenvolve a tua base aeróbica.",
           "endurance": "Desenvolve resistência para dias longos.",
           "recover": "Permite-te recuperar sem parar de mexer as pernas.",
+          "setFtp": "Define o teu FTP: o treinador propõe 95% dos teus melhores 20 minutos, e tu confirmas.",
           "sustainedPower": "Desenvolve potência sustentada mesmo abaixo do teu limiar."
         },
         "whyTitle": "Porquê este treino",
         "zone": {
           "endurance": "Resistência",
+          "ftpTest": "Teste de FTP",
           "recovery": "Recuperação",
           "sweetSpot": "Sweet Spot"
         }
@@ -3310,6 +3407,9 @@
       "trainingLoad": "carga de treino para {{load}}",
       "unnamed": "Treino sem nome",
       "update": "Atualizar o treino \"{{name}}\" em {{date}}. {{detail}}"
+    },
+    "refusal": {
+      "spendCapReached": "A despesa de hoje com o modelo de linguagem atingiu o teu limite diário de {{cap}}, por isso o treinador não respondeu. Para continuares hoje, aumenta o limite ou muda para Avisar em Definições › Gastos."
     }
   },
   "telegram": {
