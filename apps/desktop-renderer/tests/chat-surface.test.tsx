@@ -13,8 +13,6 @@ import type {
   PlanChangePendingCheck,
   PlanCreationCardModel,
   PlanCreationOpenQuestion,
-  PlanningRequestDelivery,
-  PlanningRequestReadModel,
   PlanWorkoutContent,
 } from "@enduragent/coach-contract";
 import type { ReactElement } from "react";
@@ -52,12 +50,7 @@ function stubActions(): ChatActions {
     removeAttachment: vi.fn(),
     retryAttachment: vi.fn(),
     selectAttachmentWorkout: vi.fn(),
-    reviewAttachmentInPlan: vi.fn(),
-    continueMessageInPlan: vi.fn(),
-    openPlanningRequest: vi.fn(),
-    retryPlanningRequest: vi.fn(),
-    retryPlanningRequestLoad: vi.fn(),
-    clearPlanningRequestFocus: vi.fn(),
+    retryPlanCreationLoad: vi.fn(),
     startPlanCreation: vi.fn(),
     buildPlanCreationDraft: vi.fn(),
     answerPlanCreation: vi.fn(),
@@ -439,67 +432,6 @@ function attachmentSurface(
       state,
       updatedAt: "2026-08-26T00:00:00.000Z",
       attachments: [attachment],
-    },
-  };
-}
-
-function planningDelivery(
-  lifecycle: "open" | "applied" | "rejected" = "open",
-): PlanningRequestDelivery {
-  const terminal: PlanningRequestReadModel["terminalResult"] =
-    lifecycle === "applied"
-      ? {
-          kind: "applied",
-          resultId: "result-1",
-          completedAtMs: 3,
-          title: "Added to Plan",
-          detail: "Tempo 3 × 12 · Wednesday · 64 min",
-          workoutRef: { setId: "set-1", workoutId: "tempo" },
-          planRevisionId: "revision-1",
-        }
-      : lifecycle === "rejected"
-        ? {
-            kind: "rejected",
-            resultId: "result-1",
-            completedAtMs: 3,
-            title: "Proposal rejected",
-            detail: "The active Plan remains unchanged.",
-            workoutRef: { setId: "set-1", workoutId: "tempo" },
-            planRevisionId: null,
-          }
-        : null;
-  return {
-    requestId: "request-plan-1",
-    source: {
-      kind: "workout_review",
-      intent: "Review Tempo 3 × 12 in Plan.",
-      chatId: "desktop",
-      messageId: "message-plan-1",
-      attachmentId: "attachment-workout",
-    },
-    state: "delivered",
-    attemptCount: 1,
-    failureCode: null,
-    retryable: false,
-    createdAtMs: 1,
-    updatedAtMs: 3,
-    deliveredAtMs: 2,
-    planningRequest: {
-      requestId: "request-plan-1",
-      kind: "workout_review",
-      target: "active_plan",
-      intent: "Review Tempo 3 × 12 in Plan.",
-      planConversationId: "plan-conversation-1",
-      proposalId: lifecycle === "open" ? "proposal-1" : null,
-      requestedDateKey: null,
-      resolvedDateKey: null,
-      source: { chatId: "desktop", messageId: "message-plan-1", available: true },
-      lifecycle,
-      attention: lifecycle === "open" ? "needs_review" : "none",
-      revision: 1,
-      createdAtMs: 1,
-      updatedAtMs: 3,
-      terminalResult: terminal,
     },
   };
 }
@@ -1740,7 +1672,6 @@ describe("chat surface", () => {
 
     it("says Send asks the coach about the selected Workout, with no Review in Plan", () => {
       setChat({
-        planningRequestsLoaded: true,
         attachments: attachmentSurface({
           schemaVersion: 1,
           attachmentId: "attachment-workout",
@@ -1772,31 +1703,6 @@ describe("chat surface", () => {
       expect(screen.queryByRole("button", { name: "Review in Plan" })).toBeNull();
     });
 
-    it("renders open and terminal request cards with one typed Plan action", async () => {
-      const user = userEvent.setup();
-      const open = planningDelivery("open");
-      setChat({
-        planningRequests: [open],
-        planningRequestsLoaded: true,
-        timeline: [{ kind: "planning-request", delivery: open }],
-      });
-      render(<Harness />);
-
-      expect(screen.getByRole("heading", { name: "Review Tempo 3 × 12 in Plan." })).toBeVisible();
-      expect(screen.getByText("Needs review")).toBeVisible();
-      await user.click(screen.getByRole("button", { name: "Review in Plan" }));
-      expect(actions.openPlanningRequest).toHaveBeenCalledWith("request-plan-1");
-
-      const applied = planningDelivery("applied");
-      setChat({
-        planningRequests: [applied],
-        timeline: [{ kind: "planning-request", delivery: applied }],
-      });
-      expect(screen.getByText("Added to Plan")).toBeVisible();
-      await user.click(screen.getByRole("button", { name: "Open Plan" }));
-      expect(actions.openPlanningRequest).toHaveBeenLastCalledWith("request-plan-1");
-    });
-
     it("keeps an old handoff card's title, says the request went to the old Plan page and offers no button", () => {
       const message: ChatMessageView = {
         id: "message-live-1",
@@ -1813,8 +1719,8 @@ describe("chat surface", () => {
       };
       setChat({
         messages: [message],
-        planningRequestsLoaded: true,
         timeline: [{ kind: "message", message }],
+        sentHandoffMessageIds: [],
       });
       render(<Harness />);
 
@@ -1875,8 +1781,8 @@ describe("chat surface", () => {
         };
         setChat({
           messages: [message],
-          planningRequestsLoaded: true,
           timeline: [{ kind: "message", message }],
+          sentHandoffMessageIds: [],
         });
         render(<Harness />);
         expect(screen.getByText(message.text)).toBeVisible();
@@ -1884,30 +1790,6 @@ describe("chat surface", () => {
         expect(screen.queryByRole("button", { name: "Continue in Plan" })).toBeNull();
       },
     );
-
-    it("shows a retry action for a safely saved failed Plan handoff", async () => {
-      const user = userEvent.setup();
-      const delivered = planningDelivery("open");
-      const failed: PlanningRequestDelivery = {
-        ...delivered,
-        state: "failed",
-        failureCode: "planning_unavailable",
-        retryable: true,
-        deliveredAtMs: null,
-        planningRequest: null,
-      };
-      setChat({
-        planningRequests: [failed],
-        planningRequestsLoaded: true,
-        timeline: [{ kind: "planning-request", delivery: failed }],
-      });
-      render(<Harness />);
-
-      expect(screen.getByText("Couldn’t open")).toBeVisible();
-      expect(screen.getAllByText(/will not create a duplicate/u)).not.toHaveLength(0);
-      await user.click(screen.getByRole("button", { name: "Try again" }));
-      expect(actions.retryPlanningRequest).toHaveBeenCalledWith(failed.requestId);
-    });
 
     it("keeps an old handoff card's title, says the request went to the old Plan page and offers no button while the library is unavailable", () => {
       const message: ChatMessageView = {
@@ -1925,8 +1807,8 @@ describe("chat surface", () => {
       };
       setChat({
         messages: [message],
-        planningRequestsLoaded: true,
         timeline: [{ kind: "message", message }],
+        sentHandoffMessageIds: [],
       });
       render(<Harness />);
 
@@ -1987,8 +1869,8 @@ describe("chat surface", () => {
         };
         setChat({
           messages: [message],
-          planningRequestsLoaded: true,
           timeline: [{ kind: "message", message }],
+          sentHandoffMessageIds: [],
         });
         render(<Harness />);
         expect(screen.getByText(message.text)).toBeVisible();
@@ -1996,30 +1878,6 @@ describe("chat surface", () => {
         expect(screen.queryByRole("button", { name: "Continue in Plan" })).toBeNull();
       },
     );
-
-    it("shows a retry action for a safely saved failed Plan handoff", async () => {
-      const user = userEvent.setup();
-      const delivered = planningDelivery("open");
-      const failed: PlanningRequestDelivery = {
-        ...delivered,
-        state: "failed",
-        failureCode: "planning_unavailable",
-        retryable: true,
-        deliveredAtMs: null,
-        planningRequest: null,
-      };
-      setChat({
-        planningRequests: [failed],
-        planningRequestsLoaded: true,
-        timeline: [{ kind: "planning-request", delivery: failed }],
-      });
-      render(<Harness />);
-
-      expect(screen.getByText("Couldn’t open")).toBeVisible();
-      expect(screen.getAllByText(/will not create a duplicate/u)).not.toHaveLength(0);
-      await user.click(screen.getByRole("button", { name: "Try again" }));
-      expect(actions.retryPlanningRequest).toHaveBeenCalledWith(failed.requestId);
-    });
 
     it("shows model-incompatible image recovery and retryable parser failure", async () => {
       const user = userEvent.setup();

@@ -225,8 +225,6 @@ describe("BUG-02 & BUG-03: unified drain scheduling", () => {
         if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
-        if (method === "resumePlanningRequests")
-          return Promise.resolve({ deliveries: [] }) as never;
         if (method === "listPlanningRequests") {
           return Promise.resolve({ deliveries: [], planCreation: null }) as never;
         }
@@ -315,8 +313,6 @@ describe("BUG-02 & BUG-03: unified drain scheduling", () => {
         if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
-        if (method === "resumePlanningRequests")
-          return Promise.resolve({ deliveries: [] }) as never;
         if (method === "listPlanningRequests") {
           return Promise.resolve({ deliveries: [], planCreation: null }) as never;
         }
@@ -372,8 +368,6 @@ describe("BUG-02 & BUG-03: unified drain scheduling", () => {
         if (method === "hasSession") return Promise.resolve({ hasSession: true }) as never;
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
-        if (method === "resumePlanningRequests")
-          return Promise.resolve({ deliveries: [] }) as never;
         if (method === "listPlanningRequests") {
           return Promise.resolve({ deliveries: [], planCreation: null }) as never;
         }
@@ -821,7 +815,6 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
       hasSession: 0,
       attachments: 0,
       hydration: 0,
-      resumePlanning: 0,
       listPlanning: 0,
     };
     const delivery: PlanningRequestDelivery = {
@@ -862,11 +855,6 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
           counts.attachments += 1;
           if (counts.attachments === 1) throw new Error("attachments offline");
           return emptyComposer() as never;
-        }
-        if (method === "resumePlanningRequests") {
-          counts.resumePlanning += 1;
-          if (counts.resumePlanning === 1) throw new Error("planning offline");
-          return { deliveries: [delivery] } as never;
         }
         if (method === "listPlanningRequests") {
           counts.listPlanning += 1;
@@ -913,7 +901,9 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
     expect(states.at(-1)?.session.presence).toBe("unknown");
     expect(controls.at(-1)?.hydration?.status).toBe("failed");
     expect(controls.at(-1)?.attachments?.value).toBeNull();
-    expect(controls.at(-1)?.planningRequests?.loaded).toBe(false);
+    expect(controls.at(-1)?.planCreationLoadError).toBe(
+      "We couldn’t check for an unfinished Plan Creation. Reconnect and try again.",
+    );
 
     await controller.resume();
 
@@ -922,18 +912,19 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
     expect(counts.hasSession).toBe(2);
     expect(counts.attachments).toBe(2);
     expect(counts.hydration).toBe(2);
-    expect(counts.resumePlanning).toBe(2);
+    expect(counts.listPlanning).toBe(2);
     expect(states.at(-1)?.session.presence).toBe("present");
     expect(controls.at(-1)?.hydration?.status).toBe("ready");
     expect(controls.at(-1)?.attachments?.value).toEqual(emptyComposer());
-    expect(controls.at(-1)?.planningRequests?.loaded).toBe(true);
-    expect(controls.at(-1)?.planningRequests?.value).toEqual([delivery]);
+    expect(controls.at(-1)?.planCreationLoadError).toBeNull();
+    expect(controls.at(-1)?.planCreation?.loaded).toBe(true);
+    expect(controls.at(-1)?.sentHandoffMessageIds).toEqual(["msg-1"]);
 
     await controller.start();
     expect(counts.hasSession).toBe(2);
     expect(counts.attachments).toBe(2);
     expect(counts.hydration).toBe(2);
-    expect(counts.resumePlanning).toBe(2);
+    expect(counts.listPlanning).toBe(2);
     controller.dispose();
   });
 
@@ -960,9 +951,6 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
         if (method === "getChatAttachmentComposer") {
           if (attempt === 0) throw new Error("offline");
           return emptyComposer() as never;
-        }
-        if (method === "resumePlanningRequests") {
-          return { deliveries: [] } as never;
         }
         if (method === "listPlanningRequests") {
           return { deliveries: [], planCreation: null } as never;
@@ -1003,7 +991,7 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
     expect(states.at(-1)?.session.presence).toBe("unknown");
     expect(controls.at(-1)?.hydration?.status).toBe("failed");
     expect(controls.at(-1)?.attachments?.value).toBeNull();
-    expect(controls.at(-1)?.planningRequests?.loaded).toBe(true);
+    expect(controls.at(-1)?.planCreation?.loaded).toBe(true);
 
     calls.length = 0;
     await controller.retryDecision();
@@ -1146,16 +1134,23 @@ describe("BUG-15: ghost bubble, preview epoch stomp, and Plan Creation disposed 
         }
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
-        if (method === "resumePlanningRequests")
-          return Promise.resolve({ deliveries: [] }) as never;
         if (method === "listPlanningRequests") {
           listPlanningCalls += 1;
           return Promise.resolve({ deliveries: [], planCreation: card }) as never;
         }
         if (method === "plan_creation.discard") return discardGate.promise as never;
         if (method === "plan_creation.preview") return previewGate.promise as never;
-        if (method === "getPlanState") {
-          return Promise.resolve({ status: "ready", state: { lifecycle: "none" } }) as never;
+        if (method === "plan.list") {
+          return Promise.resolve({
+            calendarConnected: false,
+            legacy: null,
+            creation: null,
+            active: null,
+            closed: [],
+            changes: [],
+            changesPaused: null,
+            pendingChangeCheck: null,
+          }) as never;
         }
         if (method === "plan_creation.activate") return activateGate.promise as never;
         throw new TypeError(String(method));
@@ -1425,11 +1420,6 @@ describe("Recovery and drain race guards", () => {
             nextCursor: null,
           }) as never;
         }
-        if (method === "resumePlanningRequests") {
-          return listPlanningCalls === 0
-            ? Promise.reject(new Error("boot planning down"))
-            : (Promise.resolve({ deliveries: [] }) as never);
-        }
         if (method === "listPlanningRequests") {
           listPlanningCalls += 1;
           if (listPlanningCalls === 1) return Promise.reject(new Error("boot planning down"));
@@ -1515,8 +1505,6 @@ describe("Recovery and drain race guards", () => {
             nextCursor: null,
           }) as never;
         }
-        if (method === "resumePlanningRequests")
-          return Promise.resolve({ deliveries: [] }) as never;
         if (method === "listPlanningRequests") {
           return Promise.resolve({ deliveries: [], planCreation: null }) as never;
         }
@@ -1581,8 +1569,6 @@ describe("Recovery and drain race guards", () => {
             nextCursor: null,
           }) as never;
         }
-        if (method === "resumePlanningRequests")
-          return Promise.resolve({ deliveries: [] }) as never;
         if (method === "listPlanningRequests") {
           return Promise.resolve({ deliveries: [], planCreation: null }) as never;
         }
@@ -1636,8 +1622,6 @@ describe("Recovery and drain race guards", () => {
         }
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
-        if (method === "resumePlanningRequests")
-          return Promise.resolve({ deliveries: [] }) as never;
         if (method === "listPlanningRequests") {
           return Promise.resolve({ deliveries: [], planCreation: null }) as never;
         }

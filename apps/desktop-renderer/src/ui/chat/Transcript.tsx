@@ -1,5 +1,4 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { msg, type Message } from "@enduragent/i18n";
 import { ChatTurn } from "@enduragent/ui";
 import {
   Activity,
@@ -8,12 +7,11 @@ import {
   CircleAlert,
   FileText,
   Image as ImageIcon,
-  LoaderCircle,
   RefreshCw,
   X,
 } from "lucide-react";
 import type { ReactElement } from "react";
-import type { PlanHandoffSuggestion, PlanningRequestDelivery } from "@enduragent/coach-contract";
+import type { PlanHandoffSuggestion } from "@enduragent/coach-contract";
 import type {
   ChatChoiceView,
   ChatMessageView,
@@ -115,12 +113,10 @@ function MessageRow(props: {
   const { say } = usePhrasebook();
   const message = props.message;
   const sourceMessageId = message.turnId ?? message.id;
-  const handoffDelivery = useEnduragentStore((state) =>
-    state.chat.planningRequests.find(
-      (delivery) =>
-        delivery.source?.messageId === sourceMessageId && delivery.state !== "cancelled",
-    ),
-  );
+  const handoffHidden = useEnduragentStore((state) => {
+    const sent = state.chat.sentHandoffMessageIds;
+    return sent === null || sent.includes(sourceMessageId);
+  });
   const streaming = message.role === "coach" && message.delivery === "streaming";
   const silent = message.historical || message.role === "athlete";
 
@@ -187,7 +183,7 @@ function MessageRow(props: {
           {message.planReference === undefined ? null : (
             <PlanReferenceCard selection={message.planReference} />
           )}
-          {message.planHandoff === undefined || handoffDelivery !== undefined ? null : (
+          {message.planHandoff === undefined || handoffHidden ? null : (
             <PlanHandoffCard suggestion={message.planHandoff} />
           )}
         </div>
@@ -243,128 +239,12 @@ function ChoiceRow(props: { readonly choice: ChatChoiceView }): ReactElement {
   );
 }
 
-function planningRequestStatus(delivery: PlanningRequestDelivery): Message {
-  if (delivery.state === "pending") return msg("chat.transcript.status.opening");
-  if (delivery.state === "failed") return msg("chat.transcript.status.failed");
-  const request = delivery.planningRequest;
-  if (request === null) return msg("chat.transcript.request");
-  if (request.lifecycle === "applied") return msg("chat.transcript.status.applied");
-  if (request.lifecycle === "rejected" || request.lifecycle === "ended")
-    return msg("chat.transcript.status.notAdded");
-  if (request.attention === "date_conflict") return msg("chat.transcript.status.dateConflict");
-  if (request.attention === "revalidating") return msg("chat.transcript.status.checking");
-  if (request.attention === "stale_base") return msg("chat.transcript.status.updated");
-  if (request.attention === "apply_failed") return msg("chat.transcript.status.saveFailed");
-  if (request.proposalId !== null) return msg("chat.transcript.status.review");
-  return msg("chat.transcript.continue");
-}
-
-function planningRequestSummary(delivery: PlanningRequestDelivery): Message | string {
-  const request = delivery.planningRequest;
-  if (delivery.state === "pending") return msg("chat.transcript.summary.opening");
-  if (delivery.state === "failed") {
-    return delivery.retryable
-      ? msg("chat.transcript.summary.retry")
-      : msg("chat.transcript.summary.failed");
-  }
-  if (request?.terminalResult !== null && request?.terminalResult !== undefined) {
-    return request.terminalResult.detail;
-  }
-  if (request?.attention === "apply_failed") {
-    return msg("chat.transcript.summary.applyFailed");
-  }
-  if (request?.target === "draft") {
-    return msg("chat.transcript.summary.draft");
-  }
-  if (request?.target === "plan_creation") {
-    return msg("chat.transcript.summary.creation");
-  }
-  return msg("chat.transcript.summary.review");
-}
-
-function PlanningRequestRow(props: { readonly delivery: PlanningRequestDelivery }): ReactElement {
-  const { say } = usePhrasebook();
-  const actions = useEnduragentStore((state) => state.chatActions);
-  const busyId = useEnduragentStore((state) => state.chat.planningRequestBusyId);
-  const delivery = props.delivery;
-  const summary = planningRequestSummary(delivery);
-  const request = delivery.planningRequest;
-  const pending = delivery.state === "pending";
-  const failed = delivery.state === "failed";
-  const terminal = request !== null && request.lifecycle !== "open";
-  const buttonLabel = failed
-    ? say("chat.transcript.retry")
-    : terminal
-      ? say("chat.transcript.openPlan")
-      : request?.proposalId !== null && request?.proposalId !== undefined
-        ? say("chat.transcript.reviewPlan")
-        : say("chat.transcript.continue");
-  return (
-    <article
-      className="grid gap-row rounded-card border border-line-2 bg-surface p-5 shadow-elev-1 outline-none focus-visible:ring-2 focus-visible:ring-primary"
-      data-planning-request-id={delivery.requestId}
-      tabIndex={-1}
-      aria-label={say("chat.transcript.request")}
-    >
-      <div className="flex items-start justify-between gap-row">
-        <div className="min-w-0">
-          <p className="m-0 text-xs font-semibold uppercase tracking-wide text-ink-2">
-            {terminal ? say("chat.transcript.result") : say("chat.transcript.request")}
-          </p>
-          <h3 className="mt-inset mb-0 text-base font-semibold">
-            {delivery.source?.intent ?? request?.intent ?? say("chat.transcript.request")}
-          </h3>
-        </div>
-        <span
-          className={cn(
-            "inline-flex min-h-7 shrink-0 items-center rounded-full px-3 text-xs font-medium",
-            request?.lifecycle === "applied"
-              ? "bg-ok/14 text-ok"
-              : request?.attention === "none" && !pending
-                ? "bg-sunk text-ink-2"
-                : "bg-warn/14 text-warn",
-          )}
-        >
-          {pending ? (
-            <LoaderCircle
-              className="mr-1.5 size-3.5 animate-spin motion-reduce:animate-none"
-              aria-hidden="true"
-            />
-          ) : null}
-          {say(planningRequestStatus(delivery))}
-        </span>
-      </div>
-      <p className="m-0 text-sm leading-5 text-ink-2">
-        {typeof summary === "string" ? summary : say(summary)}
-      </p>
-      {pending ? null : (
-        <div className="flex justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={actions === null || busyId !== null || (failed && !delivery.retryable)}
-            onClick={() =>
-              failed
-                ? actions?.retryPlanningRequest(delivery.requestId)
-                : actions?.openPlanningRequest(delivery.requestId)
-            }
-          >
-            {buttonLabel}
-          </Button>
-        </div>
-      )}
-    </article>
-  );
-}
-
 export function transcriptItemKey(item: ChatTranscriptItemView): string {
   switch (item.kind) {
     case "message":
       return `message:${item.message.id}`;
     case "choice":
       return `choice:${item.choice.id}`;
-    case "planning-request":
-      return `planning-request:${item.delivery.requestId}`;
     case "plan-creation":
       return `plan-creation:${item.model?.creationId ?? "active"}`;
     case "plan-creation-discard":
@@ -386,8 +266,6 @@ export function TranscriptItem(props: {
       return <MessageRow message={item.message} bufferedStreaming={props.bufferedStreaming} />;
     case "choice":
       return <ChoiceRow choice={item.choice} />;
-    case "planning-request":
-      return <PlanningRequestRow delivery={item.delivery} />;
     case "plan-creation":
       return <PlanCreationConversation model={item.model} />;
     case "plan-creation-discard":

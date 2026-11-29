@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, type Browser, type Page, type PlaywrightWorkerArgs } from "@playwright/test";
-import type { PlanCreationCardModel } from "@enduragent/coach-contract";
+import type { PlanCreationCardModel, PlanningRequestDelivery } from "@enduragent/coach-contract";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
@@ -57,6 +57,7 @@ async function launch(
   playwright: Playwright,
   appearance: { readonly width: number; readonly colorScheme: "light" | "dark" },
   activePlan: boolean,
+  prepare?: (backend: PlanCreationBackend) => void,
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "plan-activation-"));
   const backend = new PlanCreationBackend(join(scratch, "store.db"), false, true);
@@ -64,6 +65,7 @@ async function launch(
   try {
     await backend.open();
     if (activePlan) await backend.seedUnrelatedPlans();
+    prepare?.(backend);
     fixture = await launchDesktopFixture({
       script: backend.script,
       token,
@@ -486,12 +488,13 @@ test("prevents activation when the current Plan cannot be read", async ({ playwr
     await completeFitness(scenario);
     const reviewed = await build(scenario);
     const before = await scenario.backend.inspectActivation();
-    scenario.backend.planStateReadFails = true;
+    scenario.backend.planListReadFails = true;
     await scenario.page.getByRole("button", { name: "Activate Plan", exact: true }).click();
     const dialog = scenario.page.getByRole("dialog");
     await expect(scenario.page.getByRole("alert")).toHaveText(
       "The current Plan could not be read. Open the Calendar to refresh it before activating.",
     );
+    scenario.backend.planListReadFails = false;
     await expect(dialog).toHaveCount(0);
     await expect(scenario.page.getByRole("alert")).toBeInViewport();
     const trigger = scenario.page.getByRole("button", { name: "Activate Plan", exact: true });
@@ -504,7 +507,6 @@ test("prevents activation when the current Plan cannot be read", async ({ playwr
     expect(await scenario.backend.inspectActivation()).toEqual(before);
     expect(await scenario.backend.card()).toEqual(reviewed);
     await capture(scenario, "plan-read-error");
-    scenario.backend.planStateReadFails = false;
     await trigger.click();
     await expect(dialog).toHaveAccessibleName("Close and activate?");
     await expect(dialog.getByRole("alert")).toHaveCount(0);
@@ -515,6 +517,194 @@ test("prevents activation when the current Plan cannot be read", async ({ playwr
         (request) => request.method === "plan_creation.activate",
       ),
     ).toHaveLength(0);
+  } finally {
+    await close(scenario);
+  }
+});
+
+function oldPlanRequest(input: {
+  readonly requestId: string;
+  readonly messageId: string;
+  readonly intent: string;
+  readonly createdAt: string;
+  readonly attachmentId: string | null;
+}): PlanningRequestDelivery {
+  const createdAtMs = Date.parse(input.createdAt);
+  const kind = input.attachmentId === null ? "plan_creation" : "workout_review";
+  return {
+    requestId: input.requestId,
+    source: {
+      kind,
+      intent: input.intent,
+      chatId: "desktop",
+      messageId: input.messageId,
+      attachmentId: input.attachmentId,
+    },
+    state: "delivered",
+    attemptCount: 1,
+    failureCode: null,
+    retryable: false,
+    createdAtMs,
+    updatedAtMs: createdAtMs + 2,
+    deliveredAtMs: createdAtMs + 1,
+    planningRequest: {
+      requestId: input.requestId,
+      kind,
+      target: "active_plan",
+      intent: input.intent,
+      planConversationId: `plan-conversation-${input.requestId}`,
+      proposalId: "proposal-old",
+      requestedDateKey: null,
+      resolvedDateKey: null,
+      source: { chatId: "desktop", messageId: input.messageId, available: true },
+      lifecycle: "open",
+      attention: "needs_review",
+      revision: 1,
+      createdAtMs,
+      updatedAtMs: createdAtMs + 2,
+      terminalResult: null,
+    },
+  };
+}
+
+function seedOldPlanRequests(backend: PlanCreationBackend): void {
+  backend.addPastTurn({
+    turnId: "turn-old-continued",
+    completedAt: "1998-02-14T09:10:00.000Z",
+    athleteText: "Can you build me a Plan for a spring race?",
+    coachText: "Let us set that up in Plan.",
+    planHandoff: {
+      kind: "plan_creation",
+      title: "Build a spring race Plan",
+      intent: "Build a Plan for a spring 1998 race.",
+    },
+  });
+  backend.addPastTurn({
+    turnId: "turn-old-waiting",
+    completedAt: "1998-02-14T09:30:00.000Z",
+    athleteText: "Could Friday be lighter?",
+    coachText: "That change is best reviewed in Plan.",
+    planHandoff: {
+      kind: "plan_change",
+      title: "Review a lighter Friday",
+      intent: "Keep Friday easy and move the endurance ride to Saturday.",
+    },
+  });
+  backend.oldPlanRequests.push(
+    oldPlanRequest({
+      requestId: "request-old-continued",
+      messageId: "turn-old-continued",
+      intent: "Build a Plan for a spring 1998 race.",
+      createdAt: "1998-02-14T09:12:00.000Z",
+      attachmentId: null,
+    }),
+    oldPlanRequest({
+      requestId: "request-old-workout",
+      messageId: "message-old-workout",
+      intent: "Review Tempo 3 × 12 in Plan.",
+      createdAt: "1998-02-14T09:20:00.000Z",
+      attachmentId: "attachment-old-workout",
+    }),
+  );
+}
+
+test("shows an old transcript without its Plan request cards, then replaces the active Plan", async ({
+  playwright,
+}) => {
+  test.setTimeout(120_000);
+  const scenario = await launch(
+    playwright,
+    { width: 1180, colorScheme: "light" },
+    true,
+    seedOldPlanRequests,
+  );
+  try {
+    const page = scenario.page;
+    await expect(page.getByText("Let us set that up in Plan.", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("That change is best reviewed in Plan.", { exact: true }),
+    ).toBeVisible();
+    await expect(page.locator("[data-planning-request-id]")).toHaveCount(0);
+    await expect(page.getByRole("article", { name: "Plan request", exact: true })).toHaveCount(0);
+    await expect(page.getByText("Review Tempo 3 × 12 in Plan.", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Needs review", { exact: true })).toHaveCount(0);
+    const waiting = page
+      .locator("aside")
+      .filter({ has: page.getByRole("heading", { name: "Review a lighter Friday" }) });
+    await expect(
+      waiting.getByText("This request went to the old Plan page. Ask here in Chat to continue.", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Build a spring race Plan" })).toHaveCount(0);
+    await expect(waiting.getByRole("button")).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await capture(scenario, "old-transcript");
+
+    await completeFitness(scenario);
+    const reviewed = await build(scenario);
+    const before = await scenario.backend.inspectActivation();
+    await page.getByRole("button", { name: "Activate Plan", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Close and activate?", exact: true });
+    await expect(
+      dialog.getByText(
+        "Active endurance Plan closes. Today’s calendar Workout stays. The new Plan activates now.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await capture(scenario, "old-transcript-replace");
+    await dialog.getByRole("button", { name: "Activate new Plan", exact: true }).click();
+    await assertActivated(scenario, reviewed, before);
+    await expect(
+      page.getByText("That change is best reviewed in Plan.", { exact: true }),
+    ).toBeVisible();
+    await expect(page.locator("[data-planning-request-id]")).toHaveCount(0);
+    expect(scenario.backend.legacyPlanRequestCalls).toEqual([]);
+  } finally {
+    await close(scenario);
+  }
+});
+
+test("hides every old handoff card while Chat can't check them, then shows the one that never reached the old Plan page", async ({
+  playwright,
+}) => {
+  test.setTimeout(120_000);
+  const scenario = await launch(
+    playwright,
+    { width: 1180, colorScheme: "light" },
+    true,
+    (backend) => {
+      seedOldPlanRequests(backend);
+      backend.planningRequestsReadFails = true;
+    },
+  );
+  try {
+    const page = scenario.page;
+    await expect(page.getByText("Let us set that up in Plan.", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("That change is best reviewed in Plan.", { exact: true }),
+    ).toBeVisible();
+    const notice = page.getByRole("alert").filter({
+      hasText: "We couldn’t check for an unfinished Plan Creation. Reconnect and try again.",
+    });
+    await expect(notice).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Build a spring race Plan" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Review a lighter Friday" })).toHaveCount(0);
+    await capture(scenario, "old-transcript-check-failed");
+
+    scenario.backend.planningRequestsReadFails = false;
+    await notice.getByRole("button", { name: "Try again", exact: true }).click();
+    await expect(notice).toHaveCount(0);
+    const waiting = page
+      .locator("aside")
+      .filter({ has: page.getByRole("heading", { name: "Review a lighter Friday" }) });
+    await expect(
+      waiting.getByText("This request went to the old Plan page. Ask here in Chat to continue.", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Build a spring race Plan" })).toHaveCount(0);
+    await capture(scenario, "old-transcript-check-retried");
   } finally {
     await close(scenario);
   }

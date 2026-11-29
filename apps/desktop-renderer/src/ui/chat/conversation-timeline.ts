@@ -1,7 +1,6 @@
 import type { CoachDecisionReadModel, PlanChangeModel } from "@enduragent/coach-contract";
 
 export type ConversationProjection =
-  | { readonly kind: "planning-request"; readonly id: string }
   | { readonly kind: "plan-creation"; readonly id: string }
   | { readonly kind: "coach-decision"; readonly id: string }
   | { readonly kind: "coach-decision-availability" }

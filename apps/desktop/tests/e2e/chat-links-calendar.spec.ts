@@ -422,28 +422,6 @@ test.describe("Chat opens the Calendar where the old Plan page used to open", ()
       await close(scenario);
     }
   });
-
-  test("the coach can no longer ask for a Plan handoff, so no new card names the old Plan page", async ({
-    playwright,
-  }) => {
-    const { scenario } = await launchChat(playwright);
-    try {
-      const page = scenario.page;
-      await ask(scenario, "Can you build me a new Plan for a spring race?", {
-        text: "Let us set that up here in Chat.",
-        asksForHandoff: {
-          kind: "plan_creation",
-          title: "Build a spring race Plan",
-          intent: "The athlete wants a new Plan for a spring race.",
-        },
-      });
-      await expect(page.getByRole("heading", { name: "Build a spring race Plan" })).toHaveCount(0);
-      await expect(page.getByText("Plan request", { exact: true })).toHaveCount(0);
-      await expect(page.getByText(/went to the old Plan page/u)).toHaveCount(0);
-    } finally {
-      await close(scenario);
-    }
-  });
 });
 
 const OPEN_CALENDAR = [

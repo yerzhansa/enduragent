@@ -18,8 +18,8 @@ import {
   type LegacyPlanSummary,
   type PlanningOperations,
   type PlanCreationCardModel,
+  type PlanningRequestDelivery,
   type ChatAttachmentComposerItem,
-  type PlanHandoffSuggestion,
   type PlanReferenceSelection,
   type TranscriptPageTurn,
 } from "@enduragent/coach-contract";
@@ -56,11 +56,6 @@ import {
 } from "../../../../packages/coach/src/plan-creation-operations.js";
 import { createPlanChangeOperations } from "../../../../packages/coach/src/plan-change-operations.js";
 import { createPlanningReadService } from "../../../../packages/coach/src/planning-read-service.js";
-import {
-  assembleCoachToolSets,
-  toolSetForChat,
-} from "../../../../packages/engine/src/agent/coach-tool-sets.js";
-import { createTurnContext } from "../../../../packages/engine/src/agent/turn-context.js";
 import { createPlanChangeEventSourceReader } from "../../../../packages/coach/src/plan-change-event-source-reader.js";
 import type { RideVerdictModel } from "../../../../packages/coach/src/plan-calendar-review.js";
 import type { CoachTextFacts } from "@enduragent/engine/coach-text-writer";
@@ -110,37 +105,6 @@ interface QueuedMessage {
 interface CoachReply {
   readonly text: string;
   readonly planReference?: PlanReferenceSelection;
-  readonly asksForHandoff?: PlanHandoffSuggestion;
-}
-
-async function desktopHandoff(
-  request: PlanHandoffSuggestion,
-  athleteText: string,
-  turnId: string,
-): Promise<PlanHandoffSuggestion | null> {
-  const tools = toolSetForChat(
-    assembleCoachToolSets({
-      sportTools: {},
-      decisionTool: undefined,
-      planReferenceTool: undefined,
-    }),
-    "desktop",
-  );
-  const handoff = tools["request_plan_handoff"];
-  if (handoff?.execute === undefined) return null;
-  const context = createTurnContext({
-    language: { language: "en", source: "default", locale: "en-GB" },
-    resolvedCs: null,
-    chatId: "desktop",
-    athleteText,
-    turnId,
-  });
-  await handoff.execute(request, {
-    toolCallId: "scripted-handoff",
-    messages: [],
-    experimental_context: context,
-  });
-  return context.planHandoff.suggestion;
 }
 
 const ordinaryCoachReply = "Keep the effort conversational and finish feeling fresh.";
@@ -201,6 +165,8 @@ export class PlanCreationBackend {
     readonly result: PlanChangeApplyResult;
   }[] = [];
   readonly planListRequests: ScriptRequest[] = [];
+  readonly oldPlanRequests: PlanningRequestDelivery[] = [];
+  readonly legacyPlanRequestCalls: string[] = [];
   readonly verdictRequests: CoachTextFacts[] = [];
   readonly verdictReplies: string[] = [];
   private readonly verdicts: RideVerdictModel = {
@@ -225,6 +191,7 @@ export class PlanCreationBackend {
   readonly rideFiles = createFakeRideFiles();
   planStateReadFails = false;
   planListReadFails = false;
+  planningRequestsReadFails = false;
   private sequence = 0;
   private instant = 883_612_800_000;
   readonly icuFtp = createFakeIcuSportSettings(
@@ -373,9 +340,18 @@ export class PlanCreationBackend {
         if (request.method === "listArchivedConversations") {
           return response({ schemaVersion: 1, conversations: pastChats, truncated: false });
         }
-        if (request.method === "resumePlanningRequests") return response({ deliveries: [] });
+        if (request.method === "resumePlanningRequests") {
+          this.legacyPlanRequestCalls.push(request.method);
+          return response({ deliveries: [] });
+        }
         if (request.method === "listPlanningRequests") {
-          return response({ deliveries: [], planCreation: await this.requireHost().readCard() });
+          if (this.planningRequestsReadFails) {
+            throw new Error("Synthetic Plan request read failure");
+          }
+          return response({
+            deliveries: this.oldPlanRequests,
+            planCreation: await this.requireHost().readCard(),
+          });
         }
         if (
           this.planStateReadFails &&
@@ -1554,17 +1530,12 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     const reply = this.nextReply ?? { text: ordinaryCoachReply };
     this.nextReply = null;
     const reference = reply.planReference;
-    const handoff =
-      reply.asksForHandoff === undefined
-        ? null
-        : await desktopHandoff(reply.asksForHandoff, queued.text, turnId);
     this.transcript.push({
       turnId,
       completedAt,
       athleteText: queued.text,
       coachText: reply.text,
       ...(reference === undefined ? {} : { planReference: reference }),
-      ...(handoff === null ? {} : { planHandoff: handoff }),
     });
     this.queue = [];
     this.queueRevision += 1;
@@ -1574,9 +1545,6 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
       ...(reference === undefined
         ? []
         : [JSON.stringify({ type: "plan-reference", turnId, selection: reference })]),
-      ...(handoff === null
-        ? []
-        : [JSON.stringify({ type: "plan-handoff", turnId, suggestion: handoff })]),
       JSON.stringify({ type: "final-text", turnId, text: reply.text }),
       JSON.stringify({ snapshot: this.queueSnapshot(), response: { text: reply.text } }),
     ];

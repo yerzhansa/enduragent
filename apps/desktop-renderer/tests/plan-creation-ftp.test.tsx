@@ -7,7 +7,9 @@ import type {
 } from "@enduragent/coach-contract";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createChatController } from "../src/chat/controller";
 import { refreshOpenFtpQuestion } from "../src/page-wiring";
+import { createChatViewAdapter } from "../src/state/adapters/chat";
 import { EMPTY_CHAT_SURFACE } from "../src/state/chat-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { WorkoutContentDetail, WorkoutContentMeta } from "../src/ui/calendar/WorkoutContent";
@@ -503,5 +505,39 @@ describe("the FTP question after a sync", () => {
     const refresh = vi.fn();
     refreshOpenFtpQuestion(useEnduragentStore, refresh);
     expect(refresh).toHaveBeenCalledTimes(calls);
+  });
+
+  it("rereads the open FTP question through the Plan creation read alone", async () => {
+    const before = card(question());
+    const after = { ...card(question({ typedOption: typedRow(281) })), version: 12 };
+    const call = vi
+      .fn()
+      .mockResolvedValueOnce({ deliveries: [], planCreation: before })
+      .mockResolvedValueOnce({ deliveries: [], planCreation: after });
+    const client = { call, close: vi.fn().mockResolvedValue(undefined) };
+    const controller = createChatController({
+      clients: {
+        getClient: vi.fn().mockResolvedValue(client),
+        reconnect: vi.fn().mockResolvedValue(client),
+        onConnectionOpen: () => vi.fn(),
+        close: vi.fn().mockResolvedValue(undefined),
+      },
+      view: createChatViewAdapter({
+        publish: (next) => useEnduragentStore.getState().setChatSurface(next),
+      }).view,
+      refreshTrainingContext: vi.fn().mockResolvedValue(undefined),
+      refreshSpend: vi.fn().mockResolvedValue(undefined),
+    });
+    controller.refreshPlanCreation();
+    await waitFor(() => expect(useEnduragentStore.getState().chat.planCreation).toEqual(before));
+
+    refreshOpenFtpQuestion(useEnduragentStore, () => controller.refreshPlanCreation());
+
+    await waitFor(() => expect(useEnduragentStore.getState().chat.planCreation).toEqual(after));
+    expect(call.mock.calls).toEqual([
+      ["listPlanningRequests", { chatId: "desktop" }],
+      ["listPlanningRequests", { chatId: "desktop" }],
+    ]);
+    controller.dispose();
   });
 });
