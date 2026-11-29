@@ -160,6 +160,18 @@
         },
         "failed": "教練這次未能寫出點評，因此未儲存任何內容。",
         "failedKeepsEarlier": "教練這次未能寫出新的點評，因此保留之前的點評。",
+        "fileArrived": "撰寫於此騎乘的檔案送達之前。重新撰寫即可使用該檔案。",
+        "from": {
+          "file": "依據騎乘檔案和你的計畫",
+          "fileAfter": "依據騎乘檔案、你的計畫和你騎乘後寫的備註",
+          "fileBefore": "依據騎乘檔案、你的計畫和你騎乘前寫的備註",
+          "fileBoth": "依據騎乘檔案、你的計畫和你騎乘前後寫的兩則備註",
+          "summary": "依據騎乘摘要和你的計畫",
+          "summaryAfter": "依據騎乘摘要、你的計畫和你騎乘後寫的備註",
+          "summaryBefore": "依據騎乘摘要、你的計畫和你騎乘前寫的備註",
+          "summaryBoth": "依據騎乘摘要、你的計畫和你騎乘前後寫的兩則備註"
+        },
+        "lapsArrived": "撰寫於此騎乘的計圈送達之前。重新撰寫即可使用這些計圈。",
         "meta": "{{written}} · {{replies}} · 已儲存",
         "metaNoPlan": "撰寫於 {{time}} · {{replies}}",
         "metaNoPlanOn": "撰寫於 {{date}} {{time}} · {{replies}}",
@@ -171,17 +183,24 @@
         "writeAgain_other": "重新撰寫 · 回覆 {{count}} 次",
         "writing": "正在撰寫教練點評…",
         "written": {
-          "asked": "撰寫於 {{time}}，在你再次詢問時，依據騎乘檔案和你的計畫",
-          "askedNote": "撰寫於 {{time}}，在你再次詢問時，依據騎乘檔案、你的計畫和你的備註",
-          "askedNoteOn": "撰寫於 {{date}} {{time}}，在你再次詢問時，依據騎乘檔案、你的計畫和你的備註",
-          "askedOn": "撰寫於 {{date}} {{time}}，在你再次詢問時，依據騎乘檔案和你的計畫",
-          "firstOpen": "撰寫於 {{time}}，在你首次開啟此騎乘時，依據騎乘檔案和你的計畫",
-          "firstOpenOn": "撰寫於 {{date}} {{time}}，在你首次開啟此騎乘時，依據騎乘檔案和你的計畫",
-          "matched": "撰寫於 {{time}}，在你回答此騎乘是哪一份訓練課表時，依據騎乘檔案和你的計畫",
-          "matchedOn": "撰寫於 {{date}} {{time}}，在你回答此騎乘是哪一份訓練課表時，依據騎乘檔案和你的計畫",
-          "opened": "撰寫於 {{time}}，在你再次開啟此騎乘時，依據騎乘檔案和你的計畫",
-          "openedOn": "撰寫於 {{date}} {{time}}，在你再次開啟此騎乘時，依據騎乘檔案和你的計畫"
+          "arrived": "撰寫於 {{time}}，在檔案送達時，{{from}}",
+          "arrivedOn": "撰寫於 {{date}} {{time}}，在檔案送達時，{{from}}",
+          "asked": "撰寫於 {{time}}，在你再次詢問時，{{from}}",
+          "askedOn": "撰寫於 {{date}} {{time}}，在你再次詢問時，{{from}}",
+          "firstOpen": "撰寫於 {{time}}，在你首次開啟此騎乘時，{{from}}",
+          "firstOpenOn": "撰寫於 {{date}} {{time}}，在你首次開啟此騎乘時，{{from}}",
+          "matched": "撰寫於 {{time}}，在你回答此騎乘是哪一份訓練課表時，{{from}}",
+          "matchedOn": "撰寫於 {{date}} {{time}}，在你回答此騎乘是哪一份訓練課表時，{{from}}",
+          "opened": "撰寫於 {{time}}，在你再次開啟此騎乘時，{{from}}",
+          "openedOn": "撰寫於 {{date}} {{time}}，在你再次開啟此騎乘時，{{from}}"
         }
+      },
+      "waiting": {
+        "body": "碼錶或訓練應用程式尚未將檔案傳送到 intervals.icu，或 intervals.icu 仍在處理該檔案。檔案送達後，回顧會自動開始。",
+        "checkNow": "立即檢查",
+        "lastChecked": "上次檢查於 {{time}}。",
+        "lastCheckedOn": "上次檢查於 {{date}} {{time}}。",
+        "title": "正在等待此騎乘的檔案"
       },
       "ftp": {
         "chartCleared": "自 {{date}} 起無 FTP",

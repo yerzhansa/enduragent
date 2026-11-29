@@ -160,6 +160,18 @@
         },
         "failed": "O treinador não conseguiu escrever a avaliação desta vez, por isso nada foi guardado.",
         "failedKeepsEarlier": "O treinador não conseguiu escrever uma nova avaliação desta vez, por isso a anterior mantém-se.",
+        "fileArrived": "Escrita antes de o ficheiro desta volta chegar. Escreve a avaliação de novo para o usar.",
+        "from": {
+          "file": "com base no ficheiro da volta e no teu plano",
+          "fileAfter": "com base no ficheiro da volta, no teu plano e na nota que escreveste depois da volta",
+          "fileBefore": "com base no ficheiro da volta, no teu plano e na nota que escreveste antes da volta",
+          "fileBoth": "com base no ficheiro da volta, no teu plano e nas tuas duas notas",
+          "summary": "com base no resumo da volta e no teu plano",
+          "summaryAfter": "com base no resumo da volta, no teu plano e na nota que escreveste depois da volta",
+          "summaryBefore": "com base no resumo da volta, no teu plano e na nota que escreveste antes da volta",
+          "summaryBoth": "com base no resumo da volta, no teu plano e nas tuas duas notas"
+        },
+        "lapsArrived": "Escrita antes de chegarem as voltas desta atividade. Escreve a avaliação de novo para as usar.",
         "meta": "{{written}} · {{replies}} · guardada",
         "metaNoPlan": "Escrita às {{time}} · {{replies}}",
         "metaNoPlanOn": "Escrita a {{date}}, às {{time}} · {{replies}}",
@@ -173,17 +185,24 @@
         "writeAgain_other": "Escrever de novo · {{count}} respostas",
         "writing": "A escrever a avaliação do treinador…",
         "written": {
-          "asked": "Escrita às {{time}}, quando voltaste a perguntar, com base no ficheiro da volta e no teu plano",
-          "askedNote": "Escrita às {{time}}, quando voltaste a perguntar, com base no ficheiro da volta, no teu plano e na tua nota",
-          "askedNoteOn": "Escrita a {{date}}, às {{time}}, quando voltaste a perguntar, com base no ficheiro da volta, no teu plano e na tua nota",
-          "askedOn": "Escrita a {{date}}, às {{time}}, quando voltaste a perguntar, com base no ficheiro da volta e no teu plano",
-          "firstOpen": "Escrita às {{time}}, quando abriste esta volta pela primeira vez, com base no ficheiro da volta e no teu plano",
-          "firstOpenOn": "Escrita a {{date}}, às {{time}}, quando abriste esta volta pela primeira vez, com base no ficheiro da volta e no teu plano",
-          "matched": "Escrita às {{time}}, quando indicaste que treino era esta volta, com base no ficheiro da volta e no teu plano",
-          "matchedOn": "Escrita a {{date}}, às {{time}}, quando indicaste que treino era esta volta, com base no ficheiro da volta e no teu plano",
-          "opened": "Escrita às {{time}}, quando abriste novamente esta volta, com base no ficheiro da volta e no teu plano",
-          "openedOn": "Escrita a {{date}}, às {{time}}, quando abriste novamente esta volta, com base no ficheiro da volta e no teu plano"
+          "arrived": "Escrita às {{time}}, quando o ficheiro chegou, {{from}}",
+          "arrivedOn": "Escrita a {{date}}, às {{time}}, quando o ficheiro chegou, {{from}}",
+          "asked": "Escrita às {{time}}, quando voltaste a perguntar, {{from}}",
+          "askedOn": "Escrita a {{date}}, às {{time}}, quando voltaste a perguntar, {{from}}",
+          "firstOpen": "Escrita às {{time}}, quando abriste esta volta pela primeira vez, {{from}}",
+          "firstOpenOn": "Escrita a {{date}}, às {{time}}, quando abriste esta volta pela primeira vez, {{from}}",
+          "matched": "Escrita às {{time}}, quando indicaste que treino era esta volta, {{from}}",
+          "matchedOn": "Escrita a {{date}}, às {{time}}, quando indicaste que treino era esta volta, {{from}}",
+          "opened": "Escrita às {{time}}, quando abriste novamente esta volta, {{from}}",
+          "openedOn": "Escrita a {{date}}, às {{time}}, quando abriste novamente esta volta, {{from}}"
         }
+      },
+      "waiting": {
+        "body": "O teu ciclocomputador ou a tua aplicação de treino ainda não enviou o ficheiro para o intervals.icu, ou o intervals.icu ainda o está a processar. A revisão começa sozinha quando o ficheiro chegar.",
+        "checkNow": "Verificar agora",
+        "lastChecked": "Última verificação às {{time}}.",
+        "lastCheckedOn": "Última verificação a {{date}}, às {{time}}.",
+        "title": "À espera do ficheiro desta volta"
       },
       "ftp": {
         "chartCleared": "sem FTP a partir de {{date}}",

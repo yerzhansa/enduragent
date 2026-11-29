@@ -1,13 +1,10 @@
 import type { CoachClient } from "@enduragent/coach-client";
-import type {
-  PlanCalendarFtpOutcome,
-  PlanCalendarFtpRead,
-  PlanCalendarRidePlanDetail,
-} from "@enduragent/coach-contract";
+import type { PlanCalendarFtpOutcome, PlanCalendarFtpRead } from "@enduragent/coach-contract";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACTIVITY_REVIEW_START } from "../src/activity-review/controller";
 import { FTP_PANEL_START } from "../src/activity-review/ftp-controller";
 import { RIDE_DETAIL_NONE } from "../src/activity-review/ride-detail-controller";
+import { RIDE_REVIEW_NONE } from "../src/activity-review/review-controller";
 import { refreshOpenCalendarPage, startCalendarPages } from "../src/page-wiring";
 import { useEnduragentStore as store } from "../src/state/store";
 import { TODAY, ride, rideId, rides } from "./activity-review-fixture";
@@ -54,18 +51,12 @@ function ftpRead(outcome: PlanCalendarFtpOutcome): PlanCalendarFtpRead {
 
 function started(
   answered: PlanCalendarFtpOutcome | null = null,
-  detail: (read: number) => PlanCalendarRidePlanDetail | null = () => null,
+  answer: (params: CallParams) => unknown = () => undefined,
 ) {
-  let detailCalls = 0;
   const call = vi.fn(async (_method: string, params: CallParams) => {
+    const custom = answer(params);
+    if (custom !== undefined) return custom;
     if (params.action === "rides") return rides([ride("a", TODAY)]);
-    if (params.action === "ride-plan-detail") {
-      detailCalls += 1;
-      const shown = detail(detailCalls);
-      if (shown !== null) {
-        return { status: "ride-plan-detail", activityId: params.activityId, detail: shown };
-      }
-    }
     if (answered !== null && params.action === "ftp") return ftpRead("none");
     if (answered !== null && params.action === "ftp-answer") return ftpRead(answered);
     return { status: "refused", reason: "no-active-plan" };
@@ -93,8 +84,9 @@ function started(
     );
   const calendarReads = () =>
     call.mock.calls.flatMap(([, params]) => (params.action === "read" ? [params] : []));
-  const ftpReads = () => call.mock.calls.filter(([, params]) => params.action === "ftp").length;
-  return { dispose, actions, calendarReads, detailReads, ftpReads };
+  const count = (action: string) =>
+    call.mock.calls.filter(([, params]) => params.action === action).length;
+  return { dispose, actions, calendarReads, detailReads, count };
 }
 
 afterEach(() => {
@@ -102,6 +94,7 @@ afterEach(() => {
     activeView: "chat",
     activityReview: ACTIVITY_REVIEW_START,
     rideDetail: RIDE_DETAIL_NONE,
+    rideReview: RIDE_REVIEW_NONE,
     ftpPanel: FTP_PANEL_START,
     syncActions: null,
   });
@@ -160,26 +153,32 @@ describe("the Activity review wiring", () => {
       const reading = stepsDetail({
         alignedBy: { kind: "time", reason: "reading", chart: { kind: "none", reason: "no-power" } },
       });
-      const test = started(null, (read) => (read < 3 ? reading : stepsDetail()));
+      let detailReads = 0;
+      const test = started(null, (params) => {
+        if (params.action !== "ride-plan-detail") return undefined;
+        detailReads += 1;
+        const detail = detailReads < 3 ? reading : stepsDetail();
+        return { status: "ride-plan-detail", activityId: params.activityId, detail };
+      });
       const settle = async () => {
         for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
       };
       store.getState().setActiveView("activity-review");
       await settle();
       expect(test.detailReads()).toEqual(["open"]);
-      expect(test.ftpReads()).toBe(1);
+      expect(test.count("ftp")).toBe(1);
       await vi.advanceTimersByTimeAsync(1_500);
       await settle();
       expect(test.detailReads()).toEqual(["open", "poll"]);
-      expect(test.ftpReads()).toBe(1);
+      expect(test.count("ftp")).toBe(1);
       await vi.advanceTimersByTimeAsync(1_500);
       await settle();
       expect(test.detailReads()).toEqual(["open", "poll", "poll"]);
-      expect(test.ftpReads()).toBe(2);
+      expect(test.count("ftp")).toBe(2);
       await vi.advanceTimersByTimeAsync(3_000);
       await settle();
       expect(test.detailReads()).toHaveLength(3);
-      expect(test.ftpReads()).toBe(2);
+      expect(test.count("ftp")).toBe(2);
       expect(store.getState().rideDetail).toMatchObject({ activityId: rideId("a") });
       test.dispose();
     } finally {
@@ -192,12 +191,12 @@ describe("the Activity review wiring", () => {
     async (decision) => {
       const test = started();
       store.getState().setActiveView("activity-review");
-      await vi.waitFor(() => expect(test.ftpReads()).toBe(1));
+      await vi.waitFor(() => expect(test.count("ftp")).toBe(1));
       const actions = store.getState().activityReviewActions;
       if (decision === "extra") actions?.extra();
       else actions?.[decision]("0000000000000000000000000W");
       await vi.waitFor(() => expect(test.actions()).toContain("plan.calendar:decide-ride"));
-      await vi.waitFor(() => expect(test.ftpReads()).toBe(2));
+      await vi.waitFor(() => expect(test.count("ftp")).toBe(2));
       test.dispose();
     },
   );
@@ -309,6 +308,87 @@ describe("the Activity review wiring", () => {
     const shown = test.calendarReads().at(-1);
     expect(shown?.startDateKey).toBeLessThanOrEqual(19980105);
     expect(shown?.endDateKey).toBeGreaterThanOrEqual(19980105);
+    test.dispose();
+  });
+
+  it("reads the verdict again once the shown ride's laps are read, and checks for its file on Check now", async () => {
+    const detailOf = (reason: "reading" | "failed") => ({
+      kind: "steps",
+      planWorkoutId: "0".repeat(26),
+      ftpWatts: null,
+      whole: {
+        plannedS: 3_600,
+        plannedLoad: 50,
+        doneS: 3_600,
+        doneLoad: 50,
+        doneAveragePowerW: null,
+        length: { kind: "as-planned" },
+      },
+      steps: [
+        {
+          part: "main",
+          seconds: 3_600,
+          target: { kind: "steady", percent: 60 },
+          startS: 0,
+          watts: null,
+        },
+      ],
+      alignedBy: { kind: "time", reason, chart: { kind: "none", reason: "no-ftp" } },
+      lapsReadAtMs: null,
+      heartRate: null,
+    });
+    let detailReads = 0;
+    const test = started(null, (params) => {
+      if (params.action !== "ride-plan-detail") return undefined;
+      detailReads += 1;
+      return {
+        status: "ride-plan-detail",
+        activityId: params.activityId,
+        detail: detailOf(detailReads === 1 ? "reading" : "failed"),
+      };
+    });
+    const reviewReads = () => test.count("read-review");
+    store.getState().setActiveView("activity-review");
+    await vi.waitFor(() => expect(reviewReads()).toBe(1));
+    await vi.waitFor(() => expect(detailReads).toBe(2), { timeout: 4_000 });
+    await vi.waitFor(() => expect(reviewReads()).toBe(2));
+    const request = vi.fn();
+    store.getState().bindSyncActions({ request, refreshQuietly: vi.fn() });
+    store.getState().activityReviewActions?.checkNow();
+    expect(request).toHaveBeenCalledWith("pointer");
+    test.dispose();
+  });
+
+  it("checks a waiting ride's file when it is shown and on Check now, and reads its detail again once the file is there", async () => {
+    let waiting = true;
+    const review = (verdict: "not-written" | "writing" = "not-written") => ({
+      status: "review",
+      review: {
+        activityId: rideId("a"),
+        verdict: { state: verdict },
+        replies: verdict === "writing" ? 1 : 0,
+        blocked: waiting ? "waiting-for-file" : "none",
+        fileCheckedAtMs: 903_600_000_000,
+        note: null,
+      },
+    });
+    const test = started(null, (params) => {
+      if (params.action === "read-review") return review();
+      if (params.action === "check-file") return review();
+      if (params.action === "write-verdict") return review("writing");
+      return undefined;
+    });
+    store.getState().setActiveView("activity-review");
+    await vi.waitFor(() => expect(test.count("check-file")).toBe(1));
+    const request = vi.fn();
+    store.getState().bindSyncActions({ request, refreshQuietly: vi.fn() });
+    const detailBefore = test.detailReads().length;
+    waiting = false;
+    store.getState().activityReviewActions?.checkNow();
+    expect(request).toHaveBeenCalledWith("pointer");
+    await vi.waitFor(() => expect(test.count("check-file")).toBe(2));
+    await vi.waitFor(() => expect(test.count("write-verdict")).toBe(1));
+    await vi.waitFor(() => expect(test.detailReads().length).toBeGreaterThan(detailBefore));
     test.dispose();
   });
 });

@@ -82,6 +82,7 @@ export type PlanCalendarVerdictExpected = z.infer<typeof PlanCalendarVerdictExpe
 
 export const PlanCalendarRpcParamsSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("read-review"), activityId: ActivityIdSchema }).strict(),
+  z.object({ action: z.literal("check-file"), activityId: ActivityIdSchema }).strict(),
   z
     .object({
       action: z.literal("write-verdict"),
@@ -466,15 +467,28 @@ export const PlanCalendarVerdictMarkerSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("matched-to"), name: z.string().min(1).max(512) }).strict(),
   z.object({ kind: z.literal("matched-extra") }).strict(),
   z.object({ kind: z.literal("match-pending") }).strict(),
+  z.object({ kind: z.literal("laps-arrived") }).strict(),
+  z.object({ kind: z.literal("file-arrived") }).strict(),
 ]);
 export type PlanCalendarVerdictMarker = z.infer<typeof PlanCalendarVerdictMarkerSchema>;
+
+export const PlanCalendarVerdictTriggerSchema = z.enum([
+  "opened",
+  "reopened",
+  "arrived",
+  "matched",
+  "asked",
+]);
+export type PlanCalendarVerdictTrigger = z.infer<typeof PlanCalendarVerdictTriggerSchema>;
 
 const PlanCalendarKeptVerdictShape = {
   text: z.string().min(1).max(3_000),
   writtenAtMs: z.number().int().nonnegative(),
-  trigger: z.enum(["opened", "matched", "asked"]),
+  trigger: PlanCalendarVerdictTriggerSchema,
+  from: z.enum(["file", "summary"]),
   usedPlan: z.boolean(),
-  usedNote: z.boolean(),
+  usedWorkoutNote: z.boolean(),
+  usedRideNote: z.boolean(),
   marker: PlanCalendarVerdictMarkerSchema,
 };
 
@@ -501,7 +515,8 @@ export const PlanCalendarRideReviewSchema = z
     activityId: ActivityIdSchema,
     verdict: PlanCalendarVerdictSchema,
     replies: z.number().int().min(0).max(1_000_000),
-    blocked: z.enum(["none", "no-file", "no-model", "waiting-for-match"]),
+    blocked: z.enum(["none", "waiting-for-file", "no-file", "no-model", "waiting-for-match"]),
+    fileCheckedAtMs: z.number().int().nonnegative().nullable(),
     note: z
       .object({
         text: z.string().min(1).max(PLAN_CALENDAR_NOTE_MAX),

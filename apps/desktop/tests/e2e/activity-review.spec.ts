@@ -100,6 +100,12 @@ test.describe("Activity review", () => {
         movingS: seconds,
         distanceM: seconds * 7,
         averageWatts: 214,
+        icu: {
+          streams: {
+            time: Array.from({ length: seconds }, (_, at) => at),
+            watts: Array.from({ length: seconds }, () => 214),
+          },
+        },
         match: { planId: seed.planId, planWorkoutId: first.id, decision: "confirmed" },
       });
       backend.verdictReplies.push(
@@ -132,16 +138,18 @@ test.describe("Activity review", () => {
       await page.getByRole("button", { name: "Save note" }).click();
       await expect(page.getByText("Note saved.")).toBeVisible();
       await expect(verdict).toContainText("1 coach reply · kept");
-      expect(scenario.backend.verdictRequests.map((request) => request.note)).toEqual([null]);
+      expect(scenario.backend.verdictRequests.map((request) => request.noteAfterRide)).toEqual([
+        null,
+      ]);
       await verdict.getByRole("button", { name: "Write again · 1 reply" }).click();
       await expect(verdict).toContainText(
         "With heavy legs after Tuesday, holding the targets was the right call.",
         { timeout: 15_000 },
       );
       await expect(verdict).toContainText(
-        /when you asked again, from its file, your Plan and your note · 2 coach replies · kept/u,
+        /when you asked again, from its file, your Plan and your note after the ride · 2 coach replies · kept/u,
       );
-      expect(scenario.backend.verdictRequests.map((request) => request.note)).toEqual([
+      expect(scenario.backend.verdictRequests.map((request) => request.noteAfterRide)).toEqual([
         null,
         "Legs heavy after Tuesday.",
       ]);

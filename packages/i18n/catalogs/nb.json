@@ -160,6 +160,18 @@
         },
         "failed": "Treneren klarte ikke å skrive vurderingen sin denne gangen, så ingenting ble lagret.",
         "failedKeepsEarlier": "Treneren klarte ikke å skrive en ny vurdering denne gangen, så den forrige blir stående.",
+        "fileArrived": "Skrevet før filen til denne turen kom inn. Skriv vurderingen på nytt for å bruke filen.",
+        "from": {
+          "file": "ut fra turens fil og planen din",
+          "fileAfter": "ut fra turens fil, planen din og notatet ditt etter turen",
+          "fileBefore": "ut fra turens fil, planen din og notatet ditt før turen",
+          "fileBoth": "ut fra turens fil, planen din og begge notatene dine",
+          "summary": "ut fra turens sammendrag og planen din",
+          "summaryAfter": "ut fra turens sammendrag, planen din og notatet ditt etter turen",
+          "summaryBefore": "ut fra turens sammendrag, planen din og notatet ditt før turen",
+          "summaryBoth": "ut fra turens sammendrag, planen din og begge notatene dine"
+        },
+        "lapsArrived": "Skrevet før rundene til denne turen kom inn. Skriv vurderingen på nytt for å bruke rundene.",
         "meta": "{{written}} · {{replies}} · lagret",
         "metaNoPlan": "Skrevet kl. {{time}} · {{replies}}",
         "metaNoPlanOn": "Skrevet {{date}} kl. {{time}} · {{replies}}",
@@ -173,17 +185,24 @@
         "writeAgain_other": "Skriv på nytt · {{count}} svar",
         "writing": "Skriver trenerens vurdering…",
         "written": {
-          "asked": "Skrevet kl. {{time}}, da du spurte på nytt, ut fra turens fil og planen din",
-          "askedNote": "Skrevet kl. {{time}}, da du spurte på nytt, ut fra turens fil, planen din og notatet ditt",
-          "askedNoteOn": "Skrevet {{date}} kl. {{time}}, da du spurte på nytt, ut fra turens fil, planen din og notatet ditt",
-          "askedOn": "Skrevet {{date}} kl. {{time}}, da du spurte på nytt, ut fra turens fil og planen din",
-          "firstOpen": "Skrevet kl. {{time}}, da du åpnet denne turen første gang, ut fra turens fil og planen din",
-          "firstOpenOn": "Skrevet {{date}} kl. {{time}}, da du åpnet denne turen første gang, ut fra turens fil og planen din",
-          "matched": "Skrevet kl. {{time}}, da du svarte hvilken treningsøkt denne turen var, ut fra turens fil og planen din",
-          "matchedOn": "Skrevet {{date}} kl. {{time}}, da du svarte hvilken treningsøkt denne turen var, ut fra turens fil og planen din",
-          "opened": "Skrevet kl. {{time}}, da du åpnet denne turen igjen, ut fra turens fil og planen din",
-          "openedOn": "Skrevet {{date}} kl. {{time}}, da du åpnet denne turen igjen, ut fra turens fil og planen din"
+          "arrived": "Skrevet kl. {{time}}, da filen kom inn, {{from}}",
+          "arrivedOn": "Skrevet {{date}} kl. {{time}}, da filen kom inn, {{from}}",
+          "asked": "Skrevet kl. {{time}}, da du spurte på nytt, {{from}}",
+          "askedOn": "Skrevet {{date}} kl. {{time}}, da du spurte på nytt, {{from}}",
+          "firstOpen": "Skrevet kl. {{time}}, da du åpnet denne turen første gang, {{from}}",
+          "firstOpenOn": "Skrevet {{date}} kl. {{time}}, da du åpnet denne turen første gang, {{from}}",
+          "matched": "Skrevet kl. {{time}}, da du svarte hvilken treningsøkt denne turen var, {{from}}",
+          "matchedOn": "Skrevet {{date}} kl. {{time}}, da du svarte hvilken treningsøkt denne turen var, {{from}}",
+          "opened": "Skrevet kl. {{time}}, da du åpnet denne turen igjen, {{from}}",
+          "openedOn": "Skrevet {{date}} kl. {{time}}, da du åpnet denne turen igjen, {{from}}"
         }
+      },
+      "waiting": {
+        "body": "Sykkelcomputeren eller treningsappen din har ikke sendt filen til intervals.icu ennå, eller så behandler intervals.icu den fortsatt. Gjennomgangen starter av seg selv når filen kommer inn.",
+        "checkNow": "Sjekk nå",
+        "lastChecked": "Sist sjekket kl. {{time}}.",
+        "lastCheckedOn": "Sist sjekket {{date}} kl. {{time}}.",
+        "title": "Venter på filen til denne turen"
       },
       "ftp": {
         "chartCleared": "ingen FTP fra {{date}}",

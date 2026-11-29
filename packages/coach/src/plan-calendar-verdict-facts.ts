@@ -1,0 +1,89 @@
+import type { CoachTextFrom } from "@enduragent/engine/calendar";
+import {
+  coachTextComparison,
+  type CoachTextFacts,
+  type CoachTextMatched,
+} from "@enduragent/engine/coach-text-writer";
+import { createPlanWorkoutNoteRepository } from "@enduragent/kernel/planning";
+import type { SqlStore } from "@enduragent/kernel/store";
+import type { RideDetailRead } from "./plan-calendar-ride-detail.js";
+import { isoOf } from "./plan-calendar-read.js";
+import type { RideInPlan } from "./plan-calendar-rides.js";
+
+export interface VerdictContext {
+  readonly read: RideInPlan;
+  readonly shown: RideDetailRead;
+}
+
+export interface VerdictFacts {
+  readonly facts: CoachTextFacts;
+  readonly from: CoachTextFrom;
+}
+
+export function verdictFrom(context: VerdictContext): CoachTextFrom {
+  const file = context.shown.data.file;
+  if (file === "typed-in" || file === "summary-only") return "summary";
+  const detail = context.shown.detail;
+  return detail !== null && coachTextComparison(detail).comparedBy === "laps" ? "laps" : "file";
+}
+
+async function matchedOf(
+  store: SqlStore,
+  context: VerdictContext,
+  hasWeek: boolean,
+): Promise<CoachTextMatched> {
+  const { read, shown } = context;
+  const match = read.ride.match;
+  if (match.kind === "confirmed") {
+    const note = await createPlanWorkoutNoteRepository(store).read(match.planWorkoutId);
+    return {
+      kind: "workout",
+      workout: { date: isoOf(match.dateKey), name: match.name, durationS: match.durationS },
+      outcome: match.outcome,
+      comparison: shown.detail === null ? null : coachTextComparison(shown.detail),
+      noteBeforeRide: note?.text ?? null,
+    };
+  }
+  if (hasWeek) return { kind: "extra" };
+  return read.planned ? { kind: "outside-plan" } : { kind: "no-plan" };
+}
+
+export async function verdictFactsOf(
+  store: SqlStore,
+  context: VerdictContext,
+  noteAfterRide: string | null,
+): Promise<VerdictFacts> {
+  const { read, shown } = context;
+  const ride = read.ride;
+  const week =
+    read.week === null
+      ? null
+      : {
+          trainingWeek: read.week.index,
+          workouts: read.week.workouts.map((workout) => ({
+            date: isoOf(workout.dateKey),
+            name: workout.name,
+            durationS: workout.durationS,
+          })),
+        };
+  return {
+    from: verdictFrom(context),
+    facts: {
+      ride: {
+        recorded: shown.data.file === "typed-in" ? "typed-in" : "file",
+        date: isoOf(ride.dateKey),
+        kind: ride.kind,
+        name: ride.name,
+        durationS: ride.durationS,
+        distanceM: ride.distanceM,
+        load: ride.load,
+        averagePowerW: ride.averagePowerW,
+        averageHeartRateBpm: ride.averageHeartRateBpm,
+        perceivedExertion: ride.perceivedExertion,
+      },
+      matched: await matchedOf(store, context, week !== null),
+      week,
+      noteAfterRide,
+    },
+  };
+}

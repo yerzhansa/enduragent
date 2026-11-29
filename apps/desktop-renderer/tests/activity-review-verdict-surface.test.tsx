@@ -28,6 +28,7 @@ function actions(): ActivityReviewActions {
     writeAgain: vi.fn(),
     saveNote: vi.fn(),
     askCoach: vi.fn(),
+    checkNow: vi.fn(),
   };
 }
 
@@ -47,8 +48,10 @@ function kept(patch: Partial<Extract<PlanCalendarVerdict, { state: "kept" }>> = 
     text: "Three reps on target and the fourth stopped at 6 minutes.",
     writtenAtMs: WRITTEN_AT,
     trigger: "opened" as const,
+    from: "file" as const,
     usedPlan: true,
-    usedNote: false,
+    usedWorkoutNote: false,
+    usedRideNote: false,
     marker: { kind: "current" as const },
     ...patch,
   };
@@ -66,6 +69,7 @@ function reviewed(
       verdict: kept(),
       replies: 1,
       blocked: "none",
+      fileCheckedAtMs: null,
       note: null,
       ...patch,
     },
@@ -144,10 +148,115 @@ describe("the coach's verdict on Activity review", () => {
   });
 
   it("names the note and the reply count when the athlete asked again", () => {
-    show(reviewed({ verdict: kept({ trigger: "asked", usedNote: true }), replies: 2 }));
+    show(reviewed({ verdict: kept({ trigger: "asked", usedRideNote: true }), replies: 2 }));
     render(<ActivityReviewView />);
     expect(verdict()).toHaveTextContent(
-      "Written at 7:58 AM, when you asked again, from its file, your Plan and your note · 2 coach replies · kept",
+      "Written at 7:58 AM, when you asked again, from its file, your Plan and your note after the ride · 2 coach replies · kept",
+    );
+  });
+
+  it("names the note before the ride, both notes, and a typed-in ride's summary", () => {
+    show(reviewed({ verdict: kept({ usedWorkoutNote: true }) }));
+    const view = render(<ActivityReviewView />);
+    expect(verdict()).toHaveTextContent(
+      "Written at 7:58 AM, when you first opened this ride, from its file, your Plan and your note before the ride · 1 coach reply · kept",
+    );
+    show(
+      reviewed({
+        verdict: kept({ trigger: "asked", usedWorkoutNote: true, usedRideNote: true }),
+        replies: 2,
+      }),
+    );
+    view.rerender(<ActivityReviewView />);
+    expect(verdict()).toHaveTextContent(
+      "Written at 7:58 AM, when you asked again, from its file, your Plan and both your notes · 2 coach replies · kept",
+    );
+    show(reviewed({ verdict: kept({ from: "summary", trigger: "matched" }) }));
+    view.rerender(<ActivityReviewView />);
+    expect(verdict()).toHaveTextContent(
+      "Written at 7:58 AM, when you answered which workout this ride was, from its summary and your Plan · 1 coach reply · kept",
+    );
+  });
+
+  it("says a kept verdict was written before the ride's laps arrived, under its meta line", () => {
+    show(reviewed({ verdict: kept({ marker: { kind: "laps-arrived" } }) }));
+    render(<ActivityReviewView />);
+    const line = verdict().querySelector("[data-laps-arrived]");
+    expect(line).toHaveTextContent(
+      "Written before this ride’s laps arrived. Write again to use them.",
+    );
+    expect(verdict()).toHaveTextContent(
+      "Written at 7:58 AM, when you first opened this ride, from its file and your Plan · 1 coach reply · kept",
+    );
+    expect(verdict().textContent?.indexOf("· kept")).toBeLessThan(
+      verdict().textContent?.indexOf("Written before this ride") ?? 0,
+    );
+    expect(within(verdict()).getByRole("button", { name: "Write again · 1 reply" })).toBeVisible();
+  });
+
+  it("shows the waiting card instead of a verdict and the table while the ride's file data is on its way", async () => {
+    const user = userEvent.setup();
+    const waiting = (fileCheckedAtMs: number | null) =>
+      reviewed({
+        verdict: { state: "not-written" },
+        replies: 0,
+        blocked: "waiting-for-file",
+        fileCheckedAtMs,
+      });
+    const bound = show(waiting(null));
+    const view = render(<ActivityReviewView />);
+    expect(screen.queryByRole("region", { name: "Coach’s verdict" })).toBeNull();
+    const card = screen.getByRole("region", { name: "Waiting for this ride’s file" });
+    expect(card).toHaveTextContent(
+      "Your bike computer or training app has not sent the file to intervals.icu yet, or intervals.icu is still processing it. The review starts by itself when the file arrives.",
+    );
+    const checked = card.querySelector('[aria-live="polite"]');
+    expect(checked).toHaveTextContent("");
+    show(waiting(new Date(1998, 7, 20, 13, 12).getTime()), matched(), bound);
+    view.rerender(<ActivityReviewView />);
+    expect(card.querySelector('[aria-live="polite"]')).toBe(checked);
+    expect(checked).toHaveTextContent("Last checked 1:12 PM.");
+    expect(card).not.toHaveTextContent("every 10 minutes");
+    show(waiting(new Date(1998, 7, 19, 13, 12).getTime()), matched(), bound);
+    view.rerender(<ActivityReviewView />);
+    expect(checked).toHaveTextContent("Last checked on Wed 19 Aug at 1:12 PM.");
+    expect(document.querySelector("[data-planned-done]")).toBeNull();
+    await user.click(within(card).getByRole("button", { name: "Check now" }));
+    expect(bound.checkNow).toHaveBeenCalledOnce();
+  });
+
+  it("says a verdict written from the summary was written before the ride's file arrived", () => {
+    show(reviewed({ verdict: kept({ from: "summary", marker: { kind: "file-arrived" } }) }));
+    render(<ActivityReviewView />);
+    expect(verdict().querySelector("[data-file-arrived]")).toHaveTextContent(
+      "Written before this ride’s file arrived. Write again to use it.",
+    );
+    expect(verdict().querySelector("[data-laps-arrived]")).toBeNull();
+    expect(verdict()).toHaveTextContent(
+      "Written at 7:58 AM, when you first opened this ride, from its summary and your Plan · 1 coach reply · kept",
+    );
+    expect(within(verdict()).getByRole("button", { name: "Write again · 1 reply" })).toBeVisible();
+  });
+
+  it("says a verdict was written once its file arrived, or when the athlete opened the ride again", () => {
+    show(reviewed({ verdict: kept({ trigger: "arrived" }) }));
+    const view = render(<ActivityReviewView />);
+    expect(verdict()).toHaveTextContent(
+      "Written at 7:58 AM, once its file arrived, from its file and your Plan · 1 coach reply · kept",
+    );
+    show(
+      reviewed({
+        verdict: kept({ trigger: "arrived", writtenAtMs: new Date(1998, 7, 20, 9, 5).getTime() }),
+      }),
+    );
+    view.rerender(<ActivityReviewView />);
+    expect(verdict()).toHaveTextContent(
+      "Written on Thu 20 Aug at 9:05 AM, once its file arrived, from its file and your Plan · 1 coach reply · kept",
+    );
+    show(reviewed({ verdict: kept({ trigger: "reopened", from: "summary" }) }));
+    view.rerender(<ActivityReviewView />);
+    expect(verdict()).toHaveTextContent(
+      "Written at 7:58 AM, when you opened this ride again, from its summary and your Plan · 1 coach reply · kept",
     );
   });
 
@@ -182,7 +291,7 @@ describe("the coach's verdict on Activity review", () => {
         verdict: kept({
           writtenAtMs: new Date(1998, 7, 26, 10, 22).getTime(),
           trigger: "asked",
-          usedNote: true,
+          usedRideNote: true,
         }),
         replies: 2,
       }),
@@ -190,7 +299,7 @@ describe("the coach's verdict on Activity review", () => {
     );
     view.rerender(<ActivityReviewView />);
     expect(verdict()).toHaveTextContent(
-      "Written on Wed 26 Aug 1998 at 10:22 AM, when you asked again, from its file, your Plan and your note · 2 coach replies · kept",
+      "Written on Wed 26 Aug 1998 at 10:22 AM, when you asked again, from its file, your Plan and your note after the ride · 2 coach replies · kept",
     );
   });
 
@@ -200,8 +309,10 @@ describe("the coach's verdict on Activity review", () => {
       text: "Three reps on target and the fourth stopped at 6 minutes.",
       writtenAtMs: WRITTEN_AT,
       trigger: "opened" as const,
+      from: "file" as const,
       usedPlan: true,
-      usedNote: false,
+      usedWorkoutNote: false,
+      usedRideNote: false,
       marker: { kind: "current" as const },
       replies: 1,
     };

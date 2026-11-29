@@ -2,6 +2,7 @@ import type { PlanCalendarRideDecision } from "@enduragent/coach-contract";
 import type { DesktopCoachClientProvider } from "../coach-client";
 import { localTodayDateKey } from "../calendar/dates";
 import { planChangePendingCheck } from "../state/chat-slice";
+import { setManualSyncFocusTarget } from "../state/manual-sync-focus";
 import type { EnduragentState, useEnduragentStore } from "../state/store";
 import { createActivityReviewController } from "./controller";
 import { createFtpController, type FtpPanelState } from "./ftp-controller";
@@ -10,6 +11,7 @@ import { createRideReviewController } from "./review-controller";
 import { selectedRide } from "./rides";
 
 const POLL_MS = 1_500;
+const WAITING_READ_MS = 60_000;
 
 function ftpHistorySignature(panel: Extract<FtpPanelState, { readonly kind: "ready" }>): string {
   const current = panel.read.current;
@@ -58,12 +60,24 @@ export function startActivityReview(
       (await clients.getClient()).call("plan.calendar", { action: "write-verdict", ...request }),
     saveNote: async (request) =>
       (await clients.getClient()).call("plan.calendar", { action: "save-note", ...request }),
+    check: async (activityId) =>
+      (await clients.getClient()).call("plan.calendar", { action: "check-file", activityId }),
     later: (run) => {
       const timer = setTimeout(run, POLL_MS);
       return () => clearTimeout(timer);
     },
-    publish: (next) => store.getState().setRideReview(next),
+    whileWaiting: (run) => {
+      const timer = setTimeout(run, WAITING_READ_MS);
+      return () => clearTimeout(timer);
+    },
+    publish: (next) => {
+      store.getState().setRideReview(next);
+      const waiting = next.kind === "ready" && next.review.blocked === "waiting-for-file";
+      if (waitedForFile && !waiting && next.kind === "ready") void detail.refresh();
+      waitedForFile = waiting;
+    },
   });
+  let waitedForFile = false;
   let lapsReadingFor: string | null = null;
   const detail = createRideDetailController({
     read: async (request) =>
@@ -78,7 +92,9 @@ export function startActivityReview(
       const lapsLanded =
         next.kind === "ready" && reading === null && lapsReadingFor === next.activityId;
       lapsReadingFor = reading;
-      if (lapsLanded) void ftp.load();
+      if (!lapsLanded) return;
+      void review.refresh();
+      void ftp.load();
     },
   });
   const refreshRides = (): void => {
@@ -140,6 +156,11 @@ export function startActivityReview(
     writeAgain: () => void review.writeAgain(),
     saveNote: (text) => void review.saveNote(text),
     askCoach: (draft) => askCoach(store, draft),
+    checkNow: () => {
+      setManualSyncFocusTarget(null);
+      store.getState().syncActions?.request("pointer");
+      void review.check();
+    },
   });
   let shown: string | null = null;
   const dispose = store.subscribe((state, previous) => {

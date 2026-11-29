@@ -160,6 +160,18 @@
         },
         "failed": "이번에는 코치가 평가를 작성하지 못해 아무것도 저장되지 않았습니다.",
         "failedKeepsEarlier": "이번에는 코치가 새 평가를 작성하지 못해 이전 평가가 그대로 유지됩니다.",
+        "fileArrived": "이 라이딩의 파일이 도착하기 전에 작성되었습니다. 파일을 반영하려면 다시 작성하세요.",
+        "from": {
+          "file": "라이딩 파일과 내 계획을 바탕으로",
+          "fileAfter": "라이딩 파일, 내 계획, 라이딩 후 메모를 바탕으로",
+          "fileBefore": "라이딩 파일, 내 계획, 라이딩 전 메모를 바탕으로",
+          "fileBoth": "라이딩 파일, 내 계획, 라이딩 전후 메모를 바탕으로",
+          "summary": "라이딩 요약과 내 계획을 바탕으로",
+          "summaryAfter": "라이딩 요약, 내 계획, 라이딩 후 메모를 바탕으로",
+          "summaryBefore": "라이딩 요약, 내 계획, 라이딩 전 메모를 바탕으로",
+          "summaryBoth": "라이딩 요약, 내 계획, 라이딩 전후 메모를 바탕으로"
+        },
+        "lapsArrived": "이 라이딩의 랩이 도착하기 전에 작성되었습니다. 랩을 반영하려면 다시 작성하세요.",
         "meta": "{{written}} · {{replies}} · 저장됨",
         "metaNoPlan": "{{time}}에 작성됨 · {{replies}}",
         "metaNoPlanOn": "{{date}} {{time}}에 작성됨 · {{replies}}",
@@ -171,17 +183,24 @@
         "writeAgain_other": "다시 작성 · 답변 {{count}}회",
         "writing": "코치의 평가를 작성하는 중…",
         "written": {
-          "asked": "{{time}}에 다시 요청했을 때 라이딩 파일과 내 계획을 바탕으로 작성됨",
-          "askedNote": "{{time}}에 다시 요청했을 때 라이딩 파일, 내 계획, 내 메모를 바탕으로 작성됨",
-          "askedNoteOn": "{{date}} {{time}}에 다시 요청했을 때 라이딩 파일, 내 계획, 내 메모를 바탕으로 작성됨",
-          "askedOn": "{{date}} {{time}}에 다시 요청했을 때 라이딩 파일과 내 계획을 바탕으로 작성됨",
-          "firstOpen": "{{time}}에 이 라이딩을 처음 열었을 때 라이딩 파일과 내 계획을 바탕으로 작성됨",
-          "firstOpenOn": "{{date}} {{time}}에 이 라이딩을 처음 열었을 때 라이딩 파일과 내 계획을 바탕으로 작성됨",
-          "matched": "{{time}}에 이 라이딩이 어떤 워크아웃인지 답변했을 때 라이딩 파일과 내 계획을 바탕으로 작성됨",
-          "matchedOn": "{{date}} {{time}}에 이 라이딩이 어떤 워크아웃인지 답변했을 때 라이딩 파일과 내 계획을 바탕으로 작성됨",
-          "opened": "{{time}}에 이 라이딩을 다시 열었을 때 라이딩 파일과 내 계획을 바탕으로 작성됨",
-          "openedOn": "{{date}} {{time}}에 이 라이딩을 다시 열었을 때 라이딩 파일과 내 계획을 바탕으로 작성됨"
+          "arrived": "{{time}}에 파일이 도착했을 때 {{from}} 작성됨",
+          "arrivedOn": "{{date}} {{time}}에 파일이 도착했을 때 {{from}} 작성됨",
+          "asked": "{{time}}에 다시 요청했을 때 {{from}} 작성됨",
+          "askedOn": "{{date}} {{time}}에 다시 요청했을 때 {{from}} 작성됨",
+          "firstOpen": "{{time}}에 이 라이딩을 처음 열었을 때 {{from}} 작성됨",
+          "firstOpenOn": "{{date}} {{time}}에 이 라이딩을 처음 열었을 때 {{from}} 작성됨",
+          "matched": "{{time}}에 이 라이딩이 어떤 워크아웃인지 답변했을 때 {{from}} 작성됨",
+          "matchedOn": "{{date}} {{time}}에 이 라이딩이 어떤 워크아웃인지 답변했을 때 {{from}} 작성됨",
+          "opened": "{{time}}에 이 라이딩을 다시 열었을 때 {{from}} 작성됨",
+          "openedOn": "{{date}} {{time}}에 이 라이딩을 다시 열었을 때 {{from}} 작성됨"
         }
+      },
+      "waiting": {
+        "body": "사이클 컴퓨터나 훈련 앱이 아직 intervals.icu로 파일을 보내지 않았거나 intervals.icu가 아직 파일을 처리하고 있습니다. 파일이 도착하면 검토가 자동으로 시작됩니다.",
+        "checkNow": "지금 확인",
+        "lastChecked": "{{time}}에 마지막으로 확인했습니다.",
+        "lastCheckedOn": "{{date}} {{time}}에 마지막으로 확인했습니다.",
+        "title": "이 라이딩의 파일을 기다리는 중"
       },
       "ftp": {
         "chartCleared": "{{date}}부터 FTP 없음",

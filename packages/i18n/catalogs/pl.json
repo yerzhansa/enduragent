@@ -160,6 +160,18 @@
         },
         "failed": "Tym razem trener nie zdołał napisać oceny, więc nic nie zostało zapisane.",
         "failedKeepsEarlier": "Tym razem trener nie zdołał napisać nowej oceny, więc zostaje poprzednia.",
+        "fileArrived": "Napisana, zanim dotarł plik tego przejazdu. Napisz ocenę ponownie, aby go użyć.",
+        "from": {
+          "file": "na podstawie pliku przejazdu i twojego planu",
+          "fileAfter": "na podstawie pliku przejazdu, twojego planu i twojej notatki po przejeździe",
+          "fileBefore": "na podstawie pliku przejazdu, twojego planu i twojej notatki przed przejazdem",
+          "fileBoth": "na podstawie pliku przejazdu, twojego planu i obu twoich notatek",
+          "summary": "na podstawie podsumowania przejazdu i twojego planu",
+          "summaryAfter": "na podstawie podsumowania przejazdu, twojego planu i twojej notatki po przejeździe",
+          "summaryBefore": "na podstawie podsumowania przejazdu, twojego planu i twojej notatki przed przejazdem",
+          "summaryBoth": "na podstawie podsumowania przejazdu, twojego planu i obu twoich notatek"
+        },
+        "lapsArrived": "Napisana, zanim dotarły okrążenia tego przejazdu. Napisz ocenę ponownie, aby ich użyć.",
         "meta": "{{written}} · {{replies}} · zapisana",
         "metaNoPlan": "Napisana o {{time}} · {{replies}}",
         "metaNoPlanOn": "Napisana {{date}} o {{time}} · {{replies}}",
@@ -177,17 +189,24 @@
         "writeAgain_other": "Napisz ponownie · {{count}} odpowiedzi",
         "writing": "Trener pisze ocenę…",
         "written": {
-          "asked": "Napisana o {{time}}, po ponownym pytaniu, na podstawie pliku przejazdu i twojego planu",
-          "askedNote": "Napisana o {{time}}, po ponownym pytaniu, na podstawie pliku przejazdu, twojego planu i twojej notatki",
-          "askedNoteOn": "Napisana {{date}} o {{time}}, po ponownym pytaniu, na podstawie pliku przejazdu, twojego planu i twojej notatki",
-          "askedOn": "Napisana {{date}} o {{time}}, po ponownym pytaniu, na podstawie pliku przejazdu i twojego planu",
-          "firstOpen": "Napisana o {{time}}, przy pierwszym otwarciu tego przejazdu, na podstawie pliku przejazdu i twojego planu",
-          "firstOpenOn": "Napisana {{date}} o {{time}}, przy pierwszym otwarciu tego przejazdu, na podstawie pliku przejazdu i twojego planu",
-          "matched": "Napisana o {{time}}, po wskazaniu, jakim treningiem był ten przejazd, na podstawie pliku przejazdu i twojego planu",
-          "matchedOn": "Napisana {{date}} o {{time}}, po wskazaniu, jakim treningiem był ten przejazd, na podstawie pliku przejazdu i twojego planu",
-          "opened": "Napisana o {{time}}, przy ponownym otwarciu tego przejazdu, na podstawie pliku przejazdu i twojego planu",
-          "openedOn": "Napisana {{date}} o {{time}}, przy ponownym otwarciu tego przejazdu, na podstawie pliku przejazdu i twojego planu"
+          "arrived": "Napisana o {{time}}, po nadejściu pliku, {{from}}",
+          "arrivedOn": "Napisana {{date}} o {{time}}, po nadejściu pliku, {{from}}",
+          "asked": "Napisana o {{time}}, po ponownym pytaniu, {{from}}",
+          "askedOn": "Napisana {{date}} o {{time}}, po ponownym pytaniu, {{from}}",
+          "firstOpen": "Napisana o {{time}}, przy pierwszym otwarciu tego przejazdu, {{from}}",
+          "firstOpenOn": "Napisana {{date}} o {{time}}, przy pierwszym otwarciu tego przejazdu, {{from}}",
+          "matched": "Napisana o {{time}}, po wskazaniu, jakim treningiem był ten przejazd, {{from}}",
+          "matchedOn": "Napisana {{date}} o {{time}}, po wskazaniu, jakim treningiem był ten przejazd, {{from}}",
+          "opened": "Napisana o {{time}}, przy ponownym otwarciu tego przejazdu, {{from}}",
+          "openedOn": "Napisana {{date}} o {{time}}, przy ponownym otwarciu tego przejazdu, {{from}}"
         }
+      },
+      "waiting": {
+        "body": "Twój licznik rowerowy lub aplikacja treningowa nie wysłały jeszcze pliku do intervals.icu albo intervals.icu wciąż go przetwarza. Przegląd zacznie się sam, gdy plik dotrze.",
+        "checkNow": "Sprawdź teraz",
+        "lastChecked": "Ostatnio sprawdzono o {{time}}.",
+        "lastCheckedOn": "Ostatnio sprawdzono {{date}} o {{time}}.",
+        "title": "Oczekiwanie na plik tego przejazdu"
       },
       "ftp": {
         "chartCleared": "brak FTP od {{date}}",

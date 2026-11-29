@@ -160,6 +160,18 @@
         },
         "failed": "Questa volta il coach non è riuscito a scrivere il suo giudizio, quindi non è stato conservato nulla.",
         "failedKeepsEarlier": "Questa volta il coach non è riuscito a scrivere un nuovo giudizio, quindi resta quello precedente.",
+        "fileArrived": "Scritto prima che arrivasse il file di questa uscita. Riscrivi il giudizio per tenerne conto.",
+        "from": {
+          "file": "in base al file dell’uscita e al tuo piano",
+          "fileAfter": "in base al file dell’uscita, al tuo piano e alla tua nota scritta dopo l’uscita",
+          "fileBefore": "in base al file dell’uscita, al tuo piano e alla tua nota scritta prima dell’uscita",
+          "fileBoth": "in base al file dell’uscita, al tuo piano e a entrambe le tue note",
+          "summary": "in base al riepilogo dell’uscita e al tuo piano",
+          "summaryAfter": "in base al riepilogo dell’uscita, al tuo piano e alla tua nota scritta dopo l’uscita",
+          "summaryBefore": "in base al riepilogo dell’uscita, al tuo piano e alla tua nota scritta prima dell’uscita",
+          "summaryBoth": "in base al riepilogo dell’uscita, al tuo piano e a entrambe le tue note"
+        },
+        "lapsArrived": "Scritto prima che arrivassero i giri di questa uscita. Riscrivi il giudizio per tenerne conto.",
         "meta": "{{written}} · {{replies}} · conservato",
         "metaNoPlan": "Scritto alle {{time}} · {{replies}}",
         "metaNoPlanOn": "Scritto il {{date}} alle {{time}} · {{replies}}",
@@ -173,17 +185,24 @@
         "writeAgain_other": "Riscrivi · {{count}} risposte",
         "writing": "Scrittura del giudizio del coach…",
         "written": {
-          "asked": "Scritto alle {{time}}, quando hai chiesto di nuovo, in base al file dell’uscita e al tuo piano",
-          "askedNote": "Scritto alle {{time}}, quando hai chiesto di nuovo, in base al file dell’uscita, al tuo piano e alla tua nota",
-          "askedNoteOn": "Scritto il {{date}} alle {{time}}, quando hai chiesto di nuovo, in base al file dell’uscita, al tuo piano e alla tua nota",
-          "askedOn": "Scritto il {{date}} alle {{time}}, quando hai chiesto di nuovo, in base al file dell’uscita e al tuo piano",
-          "firstOpen": "Scritto alle {{time}}, quando hai aperto questa uscita per la prima volta, in base al file dell’uscita e al tuo piano",
-          "firstOpenOn": "Scritto il {{date}} alle {{time}}, quando hai aperto questa uscita per la prima volta, in base al file dell’uscita e al tuo piano",
-          "matched": "Scritto alle {{time}}, quando hai indicato quale allenamento fosse questa uscita, in base al file dell’uscita e al tuo piano",
-          "matchedOn": "Scritto il {{date}} alle {{time}}, quando hai indicato quale allenamento fosse questa uscita, in base al file dell’uscita e al tuo piano",
-          "opened": "Scritto alle {{time}}, quando hai riaperto questa uscita, in base al file dell’uscita e al tuo piano",
-          "openedOn": "Scritto il {{date}} alle {{time}}, quando hai riaperto questa uscita, in base al file dell’uscita e al tuo piano"
+          "arrived": "Scritto alle {{time}}, quando è arrivato il file, {{from}}",
+          "arrivedOn": "Scritto il {{date}} alle {{time}}, quando è arrivato il file, {{from}}",
+          "asked": "Scritto alle {{time}}, quando hai chiesto di nuovo, {{from}}",
+          "askedOn": "Scritto il {{date}} alle {{time}}, quando hai chiesto di nuovo, {{from}}",
+          "firstOpen": "Scritto alle {{time}}, quando hai aperto questa uscita per la prima volta, {{from}}",
+          "firstOpenOn": "Scritto il {{date}} alle {{time}}, quando hai aperto questa uscita per la prima volta, {{from}}",
+          "matched": "Scritto alle {{time}}, quando hai indicato quale allenamento fosse questa uscita, {{from}}",
+          "matchedOn": "Scritto il {{date}} alle {{time}}, quando hai indicato quale allenamento fosse questa uscita, {{from}}",
+          "opened": "Scritto alle {{time}}, quando hai riaperto questa uscita, {{from}}",
+          "openedOn": "Scritto il {{date}} alle {{time}}, quando hai riaperto questa uscita, {{from}}"
         }
+      },
+      "waiting": {
+        "body": "Il tuo ciclocomputer o la tua app di allenamento non ha ancora inviato il file a intervals.icu, oppure intervals.icu lo sta ancora elaborando. La revisione parte da sola quando arriva il file.",
+        "checkNow": "Controlla ora",
+        "lastChecked": "Ultimo controllo alle {{time}}.",
+        "lastCheckedOn": "Ultimo controllo il {{date}} alle {{time}}.",
+        "title": "In attesa del file di questa uscita"
       },
       "ftp": {
         "chartCleared": "nessuna FTP dal {{date}}",

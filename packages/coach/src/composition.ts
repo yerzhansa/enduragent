@@ -1744,7 +1744,7 @@ export async function createLocalCoachComposition(
         ? null
         : makeChatClient({ apiKey: intervals.apiKey, athleteId: intervals.athleteId });
     };
-    const planCalendar = createPlanMirrorCalendarAdapter(intervalsClient);
+    const planCalendar = createPlanMirrorCalendarAdapter(intervalsClient, analysisImport.archive);
     const dateKeyOfMs = dateKeyOfMsIn(() => planningTimezone);
     const oneFtp = createOneFtpWiring({
       store: input.context.store,

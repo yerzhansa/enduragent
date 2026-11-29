@@ -1,12 +1,12 @@
-import type {
-  PlanCalendarRide,
-  PlanCalendarRideHeartRate,
-  PlanCalendarRidePlanDetail,
+import {
+  ridePlanEvidence,
+  type PlanCalendarRide,
+  type PlanCalendarRideHeartRate,
+  type PlanCalendarRidePlanDetail,
 } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import type { ReactElement } from "react";
 import {
-  evidenceOf,
   lapsReadSaid,
   plannedDoneRows,
   summaryOnly,
@@ -173,7 +173,7 @@ function Comparison(props: {
 }): ReactElement | null {
   const detail = props.detail;
   if (detail.kind === "not-confirmed" || summaryOnly(detail)) return null;
-  const evidence = detail.kind === "steps" ? evidenceOf(detail) : null;
+  const evidence = detail.kind === "steps" ? ridePlanEvidence(detail) : null;
   if (detail.kind === "steps" && evidence?.kind === "heart-rate") {
     return <HeartRateCard detail={detail} heartRate={evidence.heartRate} />;
   }

@@ -12,17 +12,26 @@ import {
   createPlanWorkoutMatchRepository,
   type PlanWorkoutRecord,
 } from "@enduragent/kernel/planning";
+import { canonicalJson } from "@enduragent/kernel/archive";
+import { encodeStream } from "@enduragent/kernel/ingest";
 import { runMigrations } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
+import { landIcuStreams } from "../../../apps/desktop/tests/helpers/icu-ftp-fake.js";
 import { createMemoryPlanCalendar } from "../../../apps/desktop/tests/helpers/plan-calendar-fake.js";
+import { createFakeRideFiles } from "../../../apps/desktop/tests/helpers/ride-file-fake.js";
 import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
 import {
   VERDICT_JOB_MS,
   VERDICT_LEASE_MS,
   type RideVerdictModel,
 } from "../src/plan-calendar-review.js";
-import { seedReviewRide, type ReviewRideFacts } from "./helpers/review-ride.js";
+import {
+  reviewRideExternal,
+  reviewRideStart,
+  seedReviewRide,
+  type ReviewRideFacts,
+} from "./helpers/review-ride.js";
 
 const MONDAY = 19980105;
 const TODAY = 19980114;
@@ -83,14 +92,17 @@ async function harness(
     readonly logger?: { warn(event: string): void };
     readonly writer?: RideVerdictModel;
     readonly extra?: readonly PlanWorkoutRecord[];
+    readonly content?: unknown;
+    readonly nowMs?: number;
   } = {},
 ) {
+  const rideFiles = createFakeRideFiles();
   const store = openSqliteStorage(":memory:");
   await runMigrations(store, MIGRATIONS);
   onTestFinished(async () => {
     await store.close();
   });
-  let now = START_MS;
+  let now = options.nowMs ?? START_MS;
   let sequence = 500;
   const scripted = scriptedModel();
   let held: Promise<void> | null = null;
@@ -112,7 +124,7 @@ async function harness(
   const operationsOver = (processStore: typeof store) =>
     createPlanCalendarOperations({
       store: processStore,
-      calendar: createMemoryPlanCalendar(),
+      calendar: { mirror: createMemoryPlanCalendar().mirror, rideFile: rideFiles.port },
       identity: {
         deviceId: async () => "review-test-device",
         newUlid: () => String(++sequence).padStart(26, "0"),
@@ -149,7 +161,12 @@ async function harness(
         hlcCounter: 0,
       },
       [
-        planWorkout(1, MONDAY),
+        options.content === undefined
+          ? planWorkout(1, MONDAY)
+          : {
+              ...planWorkout(1, MONDAY),
+              structureJson: JSON.stringify({ content: options.content, minutes: 60 }),
+            },
         planWorkout(2, MONDAY + 1),
         planWorkout(3, MONDAY + 4),
         ...(options.extra ?? []),
@@ -201,6 +218,7 @@ async function harness(
   return {
     store,
     scripted,
+    rideFiles,
     ride,
     match,
     call,
@@ -208,6 +226,7 @@ async function harness(
     write,
     settle,
     saveNote: (note: string) => reviewOf({ action: "save-note", activityId: RIDE, note }),
+    check: () => reviewOf({ action: "check-file", activityId: RIDE }),
     advance(ms: number) {
       now += ms;
     },
@@ -246,6 +265,7 @@ describe("the coach's verdict on Activity review", () => {
       verdict: { state: "not-written" },
       replies: 0,
       blocked: "none",
+      fileCheckedAtMs: null,
       note: null,
     });
     const opened = await h.write("opens", { state: "not-written", replies: 0 });
@@ -256,9 +276,11 @@ describe("the coach's verdict on Activity review", () => {
       matched: {
         kind: "workout",
         workout: { date: "1998-01-05", name: "Endurance 1", durationS: 3_600 },
+        comparison: { comparedBy: "whole-ride", because: "no-steps" },
+        noteBeforeRide: null,
       },
       week: { trainingWeek: 1 },
-      note: null,
+      noteAfterRide: null,
     });
     expect(h.scripted.pending[0]?.facts.week?.workouts.map((workout) => workout.name)).toEqual([
       "Endurance 1",
@@ -273,12 +295,15 @@ describe("the coach's verdict on Activity review", () => {
         text: "Steady and on plan.",
         writtenAtMs: START_MS,
         trigger: "opened",
+        from: "file",
         usedPlan: true,
-        usedNote: false,
+        usedWorkoutNote: false,
+        usedRideNote: false,
         marker: { kind: "current" },
       },
       replies: 1,
       blocked: "none",
+      fileCheckedAtMs: null,
       note: null,
     });
     const again = await h.write("opens", { state: "kept", replies: 1 });
@@ -293,7 +318,7 @@ describe("the coach's verdict on Activity review", () => {
     expect(asked).toMatchObject({ review: { verdict: { state: "writing" }, replies: 2 } });
     h.scripted.pending[1]?.resolve("Second look: still steady.");
     expect(await h.settle("kept")).toMatchObject({
-      verdict: { text: "Second look: still steady.", trigger: "asked", usedNote: false },
+      verdict: { text: "Second look: still steady.", trigger: "asked", usedRideNote: false },
       replies: 2,
     });
     expect(h.scripted.pending).toHaveLength(2);
@@ -375,14 +400,17 @@ describe("the coach's verdict on Activity review", () => {
           text: "The first verdict.",
           writtenAtMs: START_MS,
           trigger: "opened",
+          from: "file",
           usedPlan: true,
-          usedNote: false,
+          usedWorkoutNote: false,
+          usedRideNote: false,
           marker: { kind: "matched-extra" },
           replies: 1,
         },
       },
       replies: 2,
       blocked: "none",
+      fileCheckedAtMs: null,
       note: null,
     });
     await h.write("asks-again", { state: "failed", replies: 2 });
@@ -497,17 +525,17 @@ describe("the coach's verdict on Activity review", () => {
     const h = await harness();
     await keptOnFirstOpen(h);
     expect(await h.saveNote("  Legs heavy after Tuesday.  ")).toMatchObject({
-      verdict: { state: "kept", text: "Steady and on plan.", usedNote: false },
+      verdict: { state: "kept", text: "Steady and on plan.", usedRideNote: false },
       replies: 1,
       note: { text: "Legs heavy after Tuesday.", savedAtMs: START_MS },
     });
     await h.write("opens", { state: "kept", replies: 1 });
     expect(h.scripted.pending).toHaveLength(1);
     await h.write("asks-again", { state: "kept", replies: 1 });
-    expect(h.scripted.pending[1]?.facts.note).toBe("Legs heavy after Tuesday.");
+    expect(h.scripted.pending[1]?.facts.noteAfterRide).toBe("Legs heavy after Tuesday.");
     h.scripted.pending[1]?.resolve("Heavy legs explain the fade.");
     expect(await h.settle("kept")).toMatchObject({
-      verdict: { usedNote: true, trigger: "asked" },
+      verdict: { usedRideNote: true, trigger: "asked" },
       note: { text: "Legs heavy after Tuesday." },
     });
     expect(await h.saveNote("   ")).toMatchObject({ note: null, verdict: { state: "kept" } });
@@ -522,7 +550,7 @@ describe("the coach's verdict on Activity review", () => {
     h.advance(VERDICT_LEASE_MS);
     await h.saveNote("Legs heavy.");
     await h.write("opens", { state: "failed", replies: 1 });
-    expect(h.scripted.pending[1]?.facts.note).toBeNull();
+    expect(h.scripted.pending[1]?.facts.noteAfterRide).toBeNull();
   });
 
   it("fails a write left by an earlier process once its lease ran out, and ignores its late reply", async () => {
@@ -757,6 +785,515 @@ describe("the coach's verdict on Activity review", () => {
     expect(await h.call({ action: "read-review", activityId: "f".repeat(64) })).toEqual({
       status: "refused",
       reason: "review-changed",
+    });
+  });
+
+  describe("reading the ride's file, steps and notes", () => {
+    const CONTENT = {
+      version: 1,
+      zone: "sweet-spot",
+      load: 50,
+      why: "sustained-power",
+      blocks: [
+        {
+          kind: "step",
+          step: { part: "warm-up", seconds: 600, target: { kind: "steady", percent: 60 } },
+        },
+        {
+          kind: "repeat",
+          times: 2,
+          steps: [
+            { part: "interval", seconds: 480, target: { kind: "range", low: 94, high: 99 } },
+            { part: "recovery", seconds: 240, target: { kind: "steady", percent: 50 } },
+          ],
+        },
+        {
+          kind: "step",
+          step: { part: "cool-down", seconds: 540, target: { kind: "steady", percent: 45 } },
+        },
+      ],
+    };
+    const LAPS = [600, 480, 240, 480, 240, 540];
+    const LAP_WATTS = [160, 258, 135, 260, 135, 120];
+    const EXTERNAL = reviewRideExternal(RIDE, MONDAY);
+
+    function streams() {
+      const time: number[] = [];
+      const watts: number[] = [];
+      let at = 0;
+      for (const [index, seconds] of LAPS.entries()) {
+        for (let offset = 0; offset < seconds; offset += 1) {
+          time.push(at + offset);
+          watts.push(LAP_WATTS[index] ?? 0);
+        }
+        at += seconds;
+      }
+      return { time, watts };
+    }
+
+    async function deviceRide(
+      h: Awaited<ReturnType<typeof harness>>,
+      file: { readonly fails?: boolean; readonly held?: boolean } = {},
+    ) {
+      await h.ride(RIDE, MONDAY, { watts: 181, heartRate: 140, dated: true });
+      h.rideFiles.seed(
+        EXTERNAL,
+        { startS: reviewRideStart(MONDAY), movingS: 2_580 },
+        {
+          laps: LAPS,
+          ...file,
+        },
+      );
+      await h.match(1, "confirmed");
+    }
+
+    function slowStreams(h: Awaited<ReturnType<typeof harness>>, ms: number) {
+      const streams = h.rideFiles.port.streams;
+      h.rideFiles.port.streams = (providerActivityId, startS) => {
+        h.advance(ms);
+        return streams(providerActivityId, startS);
+      };
+    }
+
+    it("shows the waiting state and writes nothing until the ride's file data arrives", async () => {
+      const h = await harness();
+      await deviceRide(h);
+      expect(await h.read()).toMatchObject({
+        verdict: { state: "not-written" },
+        blocked: "waiting-for-file",
+      });
+      expect(await h.write("opens", { state: "not-written", replies: 0 })).toMatchObject({
+        review: { verdict: { state: "not-written" }, replies: 0, blocked: "waiting-for-file" },
+      });
+      expect(h.scripted.pending).toHaveLength(0);
+      await landIcuStreams(h.store, EXTERNAL, streams());
+      expect(await h.read()).toMatchObject({ blocked: "none" });
+      expect(await h.write("opens", { state: "not-written", replies: 0 })).toMatchObject({
+        review: { verdict: { state: "writing" }, replies: 1 },
+      });
+      expect(h.scripted.pending[0]?.facts.ride.recorded).toBe("file");
+    });
+
+    it("keeps waiting when the ride's streams come back empty, and never writes from its summary", async () => {
+      const h = await harness();
+      await deviceRide(h);
+      await landIcuStreams(h.store, EXTERNAL, { time: [], watts: [] });
+      expect(await h.read()).toMatchObject({ blocked: "waiting-for-file" });
+      await h.write("opens", { state: "not-written", replies: 0 });
+      await h.call({
+        action: "decide-ride",
+        planId: PLAN_ID,
+        activityId: RIDE,
+        expected: { kind: "confirmed", planWorkoutId: workoutId(1) },
+        decision: { kind: "extra" },
+      });
+      expect(await h.read()).toMatchObject({
+        verdict: { state: "not-written" },
+        replies: 0,
+        blocked: "waiting-for-file",
+      });
+      expect(h.scripted.pending).toHaveLength(0);
+    });
+
+    it("writes a typed-in ride's verdict from its summary", async () => {
+      const h = await harness();
+      await h.ride(RIDE, MONDAY, { source: "MANUAL", dated: true });
+      await h.match(1, "confirmed");
+      expect(await h.read()).toMatchObject({ blocked: "none" });
+      await h.write("opens", { state: "not-written", replies: 0 });
+      expect(h.scripted.pending[0]?.facts).toMatchObject({
+        ride: { recorded: "typed-in", averagePowerW: null },
+        matched: { kind: "workout", comparison: { comparedBy: "whole-ride" } },
+      });
+      h.scripted.pending[0]?.resolve("Logged an hour, as planned.");
+      expect(await h.settle("kept")).toMatchObject({
+        verdict: { from: "summary", marker: { kind: "current" } },
+      });
+    });
+
+    it("reads the Plan Workout's note on every write, and the ride's note only on Write again", async () => {
+      const h = await harness();
+      await h.ride(RIDE, MONDAY, { watts: 181 });
+      await h.match(1, "confirmed");
+      await h.call({
+        action: "save-workout-note",
+        planId: PLAN_ID,
+        planWorkoutId: workoutId(1),
+        note: "Legs heavy after Tuesday.",
+      });
+      await h.write("opens", { state: "not-written", replies: 0 });
+      expect(h.scripted.pending[0]?.facts).toMatchObject({
+        matched: { noteBeforeRide: "Legs heavy after Tuesday." },
+        noteAfterRide: null,
+      });
+      h.scripted.pending[0]?.resolve("Steady despite heavy legs.");
+      expect(await h.settle("kept")).toMatchObject({
+        verdict: { usedWorkoutNote: true, usedRideNote: false },
+      });
+      await h.saveNote("Felt better after the first rep.");
+      await h.write("asks-again", { state: "kept", replies: 1 });
+      expect(h.scripted.pending[1]?.facts).toMatchObject({
+        matched: { noteBeforeRide: "Legs heavy after Tuesday." },
+        noteAfterRide: "Felt better after the first rep.",
+      });
+      h.scripted.pending[1]?.resolve("Both notes read.");
+      expect(await h.settle("kept")).toMatchObject({
+        verdict: { usedWorkoutNote: true, usedRideNote: true, trigger: "asked" },
+      });
+      await h.call({
+        action: "decide-ride",
+        planId: PLAN_ID,
+        activityId: RIDE,
+        expected: { kind: "confirmed", planWorkoutId: workoutId(1) },
+        decision: { kind: "extra" },
+      });
+      await h.write("asks-again", { state: "kept", replies: 2 });
+      expect(h.scripted.pending[2]?.facts.matched).toEqual({ kind: "extra" });
+    });
+
+    it("holds the first write while the ride's laps are read, then writes from them", async () => {
+      const h = await harness({ content: CONTENT });
+      await deviceRide(h, { held: true });
+      await landIcuStreams(h.store, EXTERNAL, streams());
+      await h.write("opens", { state: "not-written", replies: 0 });
+      expect(await h.read()).toMatchObject({ verdict: { state: "writing" } });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(h.scripted.pending).toHaveLength(0);
+      h.rideFiles.release(EXTERNAL);
+      await vi.waitFor(() => expect(h.scripted.pending).toHaveLength(1));
+      expect(h.scripted.pending[0]?.facts.matched).toMatchObject({
+        comparison: { comparedBy: "laps", ftpW: null },
+      });
+      h.scripted.pending[0]?.resolve("Both reps on target.");
+      expect(await h.settle("kept")).toMatchObject({
+        verdict: { from: "file", marker: { kind: "current" } },
+      });
+    });
+
+    it("says a verdict was written before the ride's laps arrived until it is written again", async () => {
+      const h = await harness({ content: CONTENT });
+      await deviceRide(h, { fails: true });
+      await landIcuStreams(h.store, EXTERNAL, streams());
+      await h.write("opens", { state: "not-written", replies: 0 });
+      await vi.waitFor(() => expect(h.scripted.pending).toHaveLength(1));
+      expect(h.scripted.pending[0]?.facts.matched).toMatchObject({
+        comparison: { comparedBy: "whole-ride", because: "laps-not-read" },
+      });
+      h.scripted.pending[0]?.resolve("The whole ride was on time.");
+      expect(await h.settle("kept")).toMatchObject({ verdict: { marker: { kind: "current" } } });
+      h.rideFiles.repair(EXTERNAL);
+      h.advance(11_000);
+      await h.call({ action: "ride-plan-detail", activityId: RIDE, open: true });
+      await vi.waitFor(async () => {
+        const detail = await h.call({ action: "ride-plan-detail", activityId: RIDE, open: false });
+        expect(detail).toMatchObject({ detail: { alignedBy: { kind: "laps" } } });
+      });
+      expect(await h.read()).toMatchObject({
+        verdict: { state: "kept", marker: { kind: "laps-arrived" } },
+      });
+      await h.write("asks-again", { state: "kept", replies: 1 });
+      expect(h.scripted.pending[1]?.facts.matched).toMatchObject({
+        comparison: { comparedBy: "laps" },
+      });
+      h.scripted.pending[1]?.resolve("Both reps on target.");
+      expect(await h.settle("kept")).toMatchObject({ verdict: { marker: { kind: "current" } } });
+    });
+
+    const SOON_MS = (reviewRideStart(MONDAY) + 3_600) * 1_000;
+    const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1_000;
+
+    async function intervalsRecord(
+      h: Awaited<ReturnType<typeof harness>>,
+      tag: string,
+      external: string,
+      activity: Record<string, unknown>,
+    ) {
+      const start = reviewRideStart(MONDAY);
+      const artifact = tag.repeat(64);
+      await h.store.run(
+        "INSERT INTO source_artifact(artifact_key,source,lane,external_id,artifact_kind,archive_address,archive_rel_path,archive_epoch_s) VALUES(?,?,?,?,?,?,?,?)",
+        [
+          artifact,
+          "intervals-icu",
+          "activities",
+          external,
+          "snapshot",
+          "d".repeat(64),
+          `1998/${artifact}.json.gz`,
+          start,
+        ],
+      );
+      await h.store.run(
+        "INSERT INTO source_record(id,workout_key,session_key,source,external_id,raw_sha256,quality_rank,payload_json,artifact_key) VALUES(?,?,?,?,?,?,?,?,?)",
+        [
+          `${tag.repeat(63)}e`,
+          RIDE,
+          RIDE,
+          "intervals-icu",
+          external,
+          "c".repeat(64),
+          1,
+          canonicalJson({
+            activity: { id: external, start_date_local: "1998-01-05T07:40:00", ...activity },
+            concerns: {},
+            dedup: { start_utc: start },
+            schema_version: 1,
+          }),
+          artifact,
+        ],
+      );
+    }
+
+    it("reads a waiting gravel ride's file data straight from intervals.icu when it is checked", async () => {
+      const h = await harness({ nowMs: SOON_MS });
+      await h.ride(RIDE, MONDAY, { watts: 181, heartRate: 140, dated: true, type: "GravelRide" });
+      await h.match(1, "confirmed");
+      h.rideFiles.sendStreams(EXTERNAL, streams());
+      expect(await h.read()).toMatchObject({
+        blocked: "waiting-for-file",
+        fileCheckedAtMs: null,
+      });
+      expect(await h.check()).toMatchObject({ blocked: "none", fileCheckedAtMs: SOON_MS });
+      expect(h.rideFiles.streamRequests).toEqual([EXTERNAL]);
+      expect(await h.write("opens", { state: "not-written", replies: 0 })).toMatchObject({
+        review: { verdict: { state: "writing" }, replies: 1 },
+      });
+      expect(h.scripted.pending[0]?.facts.ride.recorded).toBe("file");
+      h.scripted.pending[0]?.resolve("Steady on the gravel.");
+      expect(await h.settle("kept")).toMatchObject({
+        verdict: { from: "file", trigger: "arrived", marker: { kind: "current" } },
+      });
+      await h.check();
+      expect(h.rideFiles.streamRequests).toEqual([EXTERNAL]);
+    });
+
+    it("keeps a ride waiting while checks in its first 3 days find nothing, then writes from its summary", async () => {
+      const h = await harness({ content: CONTENT, nowMs: SOON_MS });
+      await deviceRide(h);
+      expect(await h.check()).toMatchObject({
+        blocked: "waiting-for-file",
+        fileCheckedAtMs: SOON_MS,
+      });
+      await h.write("opens", { state: "not-written", replies: 0 });
+      expect(h.scripted.pending).toHaveLength(0);
+      h.advance(THREE_DAYS_MS);
+      expect(await h.read()).toMatchObject({ blocked: "waiting-for-file" });
+      expect(await h.check()).toMatchObject({
+        blocked: "none",
+        fileCheckedAtMs: SOON_MS + THREE_DAYS_MS,
+      });
+      await h.write("opens", { state: "not-written", replies: 0 });
+      await vi.waitFor(() => expect(h.scripted.pending).toHaveLength(1));
+      expect(h.scripted.pending[0]?.facts).toMatchObject({
+        ride: { recorded: "file", averagePowerW: 181 },
+        matched: {
+          comparison: { comparedBy: "whole-ride", because: "no-power-over-time" },
+        },
+      });
+      h.scripted.pending[0]?.resolve("The whole ride was on time.");
+      expect(await h.settle("kept")).toMatchObject({
+        verdict: { from: "summary", trigger: "reopened", marker: { kind: "current" } },
+      });
+      await landIcuStreams(h.store, EXTERNAL, streams());
+      expect(await h.read()).toMatchObject({
+        blocked: "none",
+        verdict: {
+          state: "kept",
+          from: "summary",
+          trigger: "reopened",
+          marker: { kind: "file-arrived" },
+        },
+      });
+      await h.write("asks-again", { state: "kept", replies: 1 });
+      await vi.waitFor(() => expect(h.scripted.pending).toHaveLength(2));
+      expect(h.scripted.pending[1]?.facts.matched).toMatchObject({
+        comparison: { comparedBy: "laps" },
+      });
+      h.scripted.pending[1]?.resolve("Both reps on target.");
+      expect(await h.settle("kept")).toMatchObject({
+        verdict: { from: "file", trigger: "asked", marker: { kind: "current" } },
+      });
+    });
+
+    it("says a ride first opened after its 3 days was first opened, though its check took time", async () => {
+      const h = await harness({ content: CONTENT, nowMs: SOON_MS + THREE_DAYS_MS });
+      await deviceRide(h);
+      slowStreams(h, 300);
+      expect(await h.check()).toMatchObject({ blocked: "none" });
+      expect(h.rideFiles.streamRequests).toEqual([EXTERNAL]);
+      await h.write("opens", { state: "not-written", replies: 0 });
+      await vi.waitFor(() => expect(h.scripted.pending).toHaveLength(1));
+      h.scripted.pending[0]?.resolve("The whole ride was on time.");
+      expect(await h.settle("kept")).toMatchObject({
+        replies: 1,
+        verdict: { from: "summary", trigger: "opened" },
+      });
+    });
+
+    it("says the ride was last checked by the later of its own check and the last sync's capture", async () => {
+      const h = await harness({ nowMs: SOON_MS });
+      await deviceRide(h);
+      expect(await h.check()).toMatchObject({ fileCheckedAtMs: SOON_MS });
+      const captured = (at: number, id: string) =>
+        h.store.run(
+          `INSERT INTO training_history_coverage_commit (source, lane, authority_kind, authority_id,
+            calendar_timezone, covered_oldest_date_key, covered_newest_date_key,
+            committed_epoch_seconds, gap_state)
+           VALUES ('intervals-icu','activities','reference-capture',?,'UTC',19971215,19980104,?,'none')`,
+          [id, Math.floor(at / 1_000)],
+        );
+      await captured(SOON_MS - 600_000, "capture-before");
+      expect(await h.read()).toMatchObject({ fileCheckedAtMs: SOON_MS });
+      await captured(SOON_MS + 600_000, "capture-after");
+      expect(await h.read()).toMatchObject({
+        blocked: "waiting-for-file",
+        fileCheckedAtMs: SOON_MS + 600_000,
+      });
+    });
+
+    it("never gives up the wait when a check of intervals.icu fails", async () => {
+      const warn = vi.fn();
+      const h = await harness({ nowMs: SOON_MS + THREE_DAYS_MS, logger: { warn } });
+      await deviceRide(h);
+      h.rideFiles.failStreams(EXTERNAL, true);
+      expect(await h.check()).toMatchObject({
+        blocked: "waiting-for-file",
+        fileCheckedAtMs: null,
+      });
+      expect(warn).toHaveBeenCalledWith("ride_streams_not_read");
+      h.rideFiles.failStreams(EXTERNAL, false);
+      expect(await h.check()).toMatchObject({ blocked: "none" });
+    });
+
+    it("says a verdict was written once the ride's file arrived when the athlete opened it while it waited", async () => {
+      const h = await harness({ nowMs: SOON_MS });
+      await deviceRide(h);
+      await h.check();
+      h.advance(60_000);
+      await landIcuStreams(h.store, EXTERNAL, streams());
+      await h.write("opens", { state: "not-written", replies: 0 });
+      h.scripted.pending[0]?.resolve("Steady once the file came in.");
+      expect(await h.settle("kept")).toMatchObject({
+        verdict: { from: "file", trigger: "arrived" },
+      });
+    });
+
+    it("treats a verdict kept before its source was stored as read from the file without laps", async () => {
+      const h = await harness({ content: CONTENT });
+      await deviceRide(h, { fails: true });
+      await landIcuStreams(h.store, EXTERNAL, streams());
+      await h.write("opens", { state: "not-written", replies: 0 });
+      await vi.waitFor(() => expect(h.scripted.pending).toHaveLength(1));
+      h.scripted.pending[0]?.resolve("The whole ride was on time.");
+      await h.settle("kept");
+      await h.store.run(
+        "UPDATE activity_review SET verdict_from=NULL, verdict_used_workout_note=NULL WHERE activity_id=?",
+        [RIDE],
+      );
+      h.rideFiles.repair(EXTERNAL);
+      h.advance(11_000);
+      await h.call({ action: "ride-plan-detail", activityId: RIDE, open: true });
+      await vi.waitFor(async () => {
+        const detail = await h.call({ action: "ride-plan-detail", activityId: RIDE, open: false });
+        expect(detail).toMatchObject({ detail: { alignedBy: { kind: "laps" } } });
+      });
+      expect(await h.read()).toMatchObject({
+        verdict: { state: "kept", from: "file", marker: { kind: "laps-arrived" } },
+      });
+    });
+
+    it("treats a verdict kept before its source was stored on a ride with no file data as read from its summary", async () => {
+      const h = await harness({ content: CONTENT, nowMs: SOON_MS + THREE_DAYS_MS });
+      await deviceRide(h);
+      expect(await h.check()).toMatchObject({ blocked: "none" });
+      await h.write("opens", { state: "not-written", replies: 0 });
+      await vi.waitFor(() => expect(h.scripted.pending).toHaveLength(1));
+      h.scripted.pending[0]?.resolve("The whole ride was on time.");
+      await h.settle("kept");
+      await h.store.run(
+        "UPDATE activity_review SET verdict_from=NULL, verdict_used_workout_note=NULL WHERE activity_id=?",
+        [RIDE],
+      );
+      expect(await h.read()).toMatchObject({
+        blocked: "none",
+        verdict: { state: "kept", from: "summary", marker: { kind: "current" } },
+      });
+    });
+
+    it("treats a typed-in ride's verdict kept before its source was stored as read from its summary", async () => {
+      const h = await harness();
+      await h.ride(RIDE, MONDAY, { source: "MANUAL", dated: true });
+      await h.match(1, "confirmed");
+      await h.write("opens", { state: "not-written", replies: 0 });
+      h.scripted.pending[0]?.resolve("Logged an hour, as planned.");
+      await h.settle("kept");
+      await h.store.run("UPDATE activity_review SET verdict_from=NULL WHERE activity_id=?", [RIDE]);
+      expect(await h.read()).toMatchObject({
+        verdict: { state: "kept", from: "summary", marker: { kind: "current" } },
+      });
+    });
+
+    it("marks a typed-in ride's verdict once a record with its file joins the ride, and writes it again from the file", async () => {
+      const h = await harness();
+      await h.ride(RIDE, MONDAY, { source: "MANUAL", dated: true, watts: 185 });
+      await h.match(1, "confirmed");
+      await h.write("opens", { state: "not-written", replies: 0 });
+      h.scripted.pending[0]?.resolve("Logged an hour, as planned.");
+      await h.settle("kept");
+      await intervalsRecord(h, "b", "i900002", {
+        type: "Ride",
+        source: "GARMIN_CONNECT",
+        average_watts: 190,
+      });
+      await landIcuStreams(h.store, "i900002", streams());
+      expect(await h.read()).toMatchObject({
+        blocked: "none",
+        verdict: { state: "kept", from: "summary", marker: { kind: "file-arrived" } },
+      });
+      await h.write("asks-again", { state: "kept", replies: 1 });
+      expect(h.scripted.pending[1]?.facts.ride.recorded).toBe("file");
+      h.scripted.pending[1]?.resolve("Read from the file now.");
+      expect(await h.settle("kept")).toMatchObject({
+        verdict: { from: "file", marker: { kind: "current" } },
+      });
+    });
+
+    it("reads a ride from the athlete's own imported file before a typed-in record of it", async () => {
+      const h = await harness();
+      await h.ride(RIDE, MONDAY, { source: "MANUAL", dated: true, watts: 181 });
+      await h.match(1, "confirmed");
+      const start = reviewRideStart(MONDAY);
+      const { time, watts } = streams();
+      const channels: readonly (readonly [string, "time" | "value", readonly number[]])[] = [
+        ["time", "time", time.map((at) => start + at)],
+        ["power", "value", watts],
+      ];
+      for (const [index, [channel, kind, values]] of channels.entries()) {
+        const encoded = encodeStream(kind, [...values]);
+        await h.store.run(
+          "INSERT INTO stream (stream_key, session_key, channel, encoding, sample_rate, n, data) VALUES (?, ?, ?, ?, NULL, ?, ?)",
+          [`${index}`.padStart(64, "b"), RIDE, channel, encoded.encoding, encoded.n, encoded.data],
+        );
+      }
+      await h.write("opens", { state: "not-written", replies: 0 });
+      expect(h.scripted.pending[0]?.facts.ride.recorded).toBe("file");
+      h.scripted.pending[0]?.resolve("Read from the athlete's own file.");
+      expect(await h.settle("kept")).toMatchObject({ verdict: { from: "file" } });
+    });
+
+    it("counts no reply for a write the app quit while it waited for the ride's laps", async () => {
+      const h = await harness({ content: CONTENT });
+      await deviceRide(h, { held: true });
+      await landIcuStreams(h.store, EXTERNAL, streams());
+      await h.write("opens", { state: "not-written", replies: 0 });
+      expect(await h.read()).toMatchObject({ verdict: { state: "writing" } });
+      h.restart();
+      h.advance(VERDICT_LEASE_MS);
+      expect(await h.read()).toMatchObject({ verdict: { state: "not-written" }, replies: 0 });
+      expect(h.scripted.pending).toHaveLength(0);
+      expect(await h.write("opens", { state: "not-written", replies: 0 })).toMatchObject({
+        review: { verdict: { state: "writing" } },
+      });
     });
   });
 });

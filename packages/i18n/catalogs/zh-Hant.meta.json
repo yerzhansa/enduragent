@@ -11201,43 +11201,35 @@
       "translatedBy": "model"
     },
     "activity.review.verdict.written.asked": {
-      "sourceHash": "7864d98ad4340798b9d6a6d0abddac5946e2e43fc52b3551184300ace7f05d4d",
-      "translatedBy": "model"
-    },
-    "activity.review.verdict.written.askedNote": {
-      "sourceHash": "365fb311d23d5d8345cdcf8e0f3bfc235aee4c367d364a1a289e0ccb6b6b5746",
-      "translatedBy": "model"
-    },
-    "activity.review.verdict.written.askedNoteOn": {
-      "sourceHash": "9fb697750e21d8553acdb4858d4e248542a476995a558b060b973191917f9c5a",
+      "sourceHash": "9b18ff88990289d92c6880584999a237a79ca6a6e5e8bae55abb60ab366bb316",
       "translatedBy": "model"
     },
     "activity.review.verdict.written.askedOn": {
-      "sourceHash": "50a11a441ba48bf7bc43093db0883567c8b20ffafd13b7e03444a312c11b7e65",
+      "sourceHash": "cab68f4a4305e1c0570b3f7dc276ae04ddb2017d56c881afe6b03d89d06f0549",
       "translatedBy": "model"
     },
     "activity.review.verdict.written.firstOpen": {
-      "sourceHash": "c691345f24feffae1e910594d3f2cb99b1a945296dce4bd038c6a9778a14ba06",
+      "sourceHash": "41fdd30d7ff4d35deb9b2f03c05ed68e738625075f1df8e4e30c9a0d8957c31e",
       "translatedBy": "model"
     },
     "activity.review.verdict.written.firstOpenOn": {
-      "sourceHash": "4b96c99781be82cc56ba78b771e83bb22afc32c1956e4af2b56fca8081eb41da",
+      "sourceHash": "875ec9c8b4945d55e79e68fd6a737a10492e1c3aa95407c07eda2e4554fcea9b",
       "translatedBy": "model"
     },
     "activity.review.verdict.written.matched": {
-      "sourceHash": "601a1393e38c37949ace56442c0100b03d8724ea25923b794ab8097d2117a9ef",
+      "sourceHash": "33282762978ae4d226b8d65d1ccfb3c0456d6b2eba26534086e4a1ee1c233b68",
       "translatedBy": "model"
     },
     "activity.review.verdict.written.matchedOn": {
-      "sourceHash": "5171487a59f759e38c301008eb89e06155503e532f71c43f1fdbf05a906c22f0",
+      "sourceHash": "0cbc081e4440b651e6634ac5bbd33202d94631f5b4909d4233e32823a0f34cbf",
       "translatedBy": "model"
     },
     "activity.review.verdict.written.opened": {
-      "sourceHash": "eceea0115bd48937d68ed7f1311b9515624439f84f139c787e7ddd403f8b6e2e",
+      "sourceHash": "12ff03895c7db8f575560f3e4805acf4d7d36e0f88bc1b6597380649284310ce",
       "translatedBy": "model"
     },
     "activity.review.verdict.written.openedOn": {
-      "sourceHash": "f6e33f3dc9c346015fca39d846f667cbae5fc817ac71500c95929cf240ac4f72",
+      "sourceHash": "4a1f36767761837dbcfc9f1e4616ca259e2278826646548ef1b5b075a6c434ad",
       "translatedBy": "model"
     },
     "chat.planCreation.startBeforeEvent": {
@@ -12218,6 +12210,74 @@
     },
     "chat.notice.planCreationLoadFailure": {
       "sourceHash": "94d6e9d536db64ad8bc1aae2aaa0bb104f9f4e98c327931e3516151e3eab7f79",
+      "translatedBy": "model"
+    },
+    "activity.review.verdict.fileArrived": {
+      "sourceHash": "a9e3a847134682d9227e29f40d9c7d64abf003fb941ba7e54b3cbfd4688c88fe",
+      "translatedBy": "model"
+    },
+    "activity.review.verdict.from.file": {
+      "sourceHash": "4c636d267ae9ebdbe6c7e5c6809f601633f022b8e984ac24aca2a6394dcd70e6",
+      "translatedBy": "model"
+    },
+    "activity.review.verdict.from.fileAfter": {
+      "sourceHash": "c9c1d5e43ad619aeb393ebb595d86bc8280f993b9fb3e123a254061a05549996",
+      "translatedBy": "model"
+    },
+    "activity.review.verdict.from.fileBefore": {
+      "sourceHash": "29c2a84e858d14eafe3baa81e7e354f48538276aad82de1ade6a451fe577201e",
+      "translatedBy": "model"
+    },
+    "activity.review.verdict.from.fileBoth": {
+      "sourceHash": "789398fd01716264484278f2d5a6cf314255ad3acdf92c496ef25f2bc3e8ef1d",
+      "translatedBy": "model"
+    },
+    "activity.review.verdict.from.summary": {
+      "sourceHash": "1e657384a1227f39ffbce78466e9090f3deb1223f3966b19d842b78ff7270e97",
+      "translatedBy": "model"
+    },
+    "activity.review.verdict.from.summaryAfter": {
+      "sourceHash": "948bd1350a742944b591bb39fdc6019b0c2b2e23dba07124123e1fb212749456",
+      "translatedBy": "model"
+    },
+    "activity.review.verdict.from.summaryBefore": {
+      "sourceHash": "9aa6dfb0caa9a9dc7c0f5487d87a0b31079864ab7aa85f8717ccae7c4de140ae",
+      "translatedBy": "model"
+    },
+    "activity.review.verdict.from.summaryBoth": {
+      "sourceHash": "61a34f5ffcf1e817ac13f750a5b65ae436dfa9a94c95db68853d8613a30bb61f",
+      "translatedBy": "model"
+    },
+    "activity.review.verdict.lapsArrived": {
+      "sourceHash": "9834bdef19970868d229b331a63d42a7f5cdbd1aed924a569b5835c32d2aee4f",
+      "translatedBy": "model"
+    },
+    "activity.review.verdict.written.arrived": {
+      "sourceHash": "2c30b68077983baeb4b250050ed08c2cf1bda0d5e08bf0f9273951b176df3ca3",
+      "translatedBy": "model"
+    },
+    "activity.review.verdict.written.arrivedOn": {
+      "sourceHash": "9acef88fe114d80ea6d6f4d59b2ee69b03b0f7a90e4cf2f85e98721649f1976b",
+      "translatedBy": "model"
+    },
+    "activity.review.waiting.body": {
+      "sourceHash": "141d27edab6dd07109d5a870b5ba490a5b4cfa25aba527ad17f2abcbbc61adde",
+      "translatedBy": "model"
+    },
+    "activity.review.waiting.checkNow": {
+      "sourceHash": "2937cffb37abce97fcdf262d7f3187fe2a83f67ea0f3c0c841195fa7d12b00ed",
+      "translatedBy": "model"
+    },
+    "activity.review.waiting.lastChecked": {
+      "sourceHash": "5c6804a14306f032e147a97d20c796eded25d6048424196749d31852deaea83b",
+      "translatedBy": "model"
+    },
+    "activity.review.waiting.lastCheckedOn": {
+      "sourceHash": "636e0f600face9c44342f414d031fe9caa643b6feb09f3cfb5101cbc7f9ef5ff",
+      "translatedBy": "model"
+    },
+    "activity.review.waiting.title": {
+      "sourceHash": "2af1854dc76202234afc5d54db1ccf7808bf15bf923c9d15374ed69e3fc9e003",
       "translatedBy": "model"
     },
     "setup.error.claudeCliCheckFailed": {

@@ -152,6 +152,7 @@ function review(patch: Partial<PlanCalendarRideReview> = {}): PlanCalendarRideRe
     verdict: { state: "not-written" },
     replies: 0,
     blocked: "none",
+    fileCheckedAtMs: null,
     note: null,
     ...patch,
   };

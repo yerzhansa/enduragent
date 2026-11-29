@@ -11,6 +11,7 @@ import { RideFtpLine } from "./FtpLine";
 import { PlannedAgainstDone } from "./PlannedDone";
 import { useReviewText } from "./review-text";
 import { RideNote } from "./RideNote";
+import { WaitingForFile } from "./WaitingForFile";
 
 interface ChoiceProps {
   readonly ride: PlanCalendarRide;
@@ -325,6 +326,9 @@ export function RideDetail(props: {
   readonly actions: ActivityReviewActions | null;
 }): ReactElement {
   const text = useReviewText();
+  const review = props.review;
+  const waiting =
+    review.kind === "ready" && review.review.blocked === "waiting-for-file" ? review.review : null;
   return (
     <article
       className="flex max-w-215 min-w-0 flex-col gap-4 px-7 pt-5.5 pb-9"
@@ -340,7 +344,15 @@ export function RideDetail(props: {
         days={{ rideDateKey: props.ride.dateKey, todayDateKey: props.read.todayDateKey }}
         actions={props.actions}
       />
-      <PlannedAgainstDone ride={props.ride} />
+      {review.kind === "loading" ? null : waiting !== null ? (
+        <WaitingForFile
+          todayDateKey={props.read.todayDateKey}
+          checkedAtMs={waiting.fileCheckedAtMs}
+          actions={props.actions}
+        />
+      ) : (
+        <PlannedAgainstDone ride={props.ride} />
+      )}
       <RideFtpLine ride={props.ride} />
       <Stats ride={props.ride} />
       <RideNote state={props.review} actions={props.actions} />

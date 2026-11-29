@@ -7,6 +7,7 @@ import {
   RIDE_DETAIL_NONE,
   type RideDetailState,
 } from "../src/activity-review/ride-detail-controller";
+import { RIDE_REVIEW_NONE, type RideReviewState } from "../src/activity-review/review-controller";
 import { useEnduragentStore } from "../src/state/store";
 import { ActivityReviewView } from "../src/ui/activity-review/ActivityReviewView";
 import { planWorkout, ride, rideId, rides } from "./activity-review-fixture";
@@ -221,6 +222,7 @@ afterEach(() => {
     useEnduragentStore.setState({
       activityReview: ACTIVITY_REVIEW_START,
       rideDetail: RIDE_DETAIL_NONE,
+      rideReview: RIDE_REVIEW_NONE,
     });
   });
 });
@@ -828,6 +830,43 @@ describe("planned against done on a confirmed ride", () => {
       );
     },
   );
+
+  it("shows the length line only once the verdict's state is read, never before the waiting card", () => {
+    const detail = ftpTestWithoutStream(231);
+    show(detail, { ...NO_POWER, averagePowerW: 231 });
+    const review = (blocked: "none" | "waiting-for-file"): RideReviewState => ({
+      kind: "ready",
+      activityId: RIDE,
+      review: {
+        activityId: RIDE,
+        verdict: { state: "not-written" },
+        replies: 0,
+        blocked,
+        fileCheckedAtMs: null,
+        note: null,
+      },
+      asking: "idle",
+      note: "idle",
+    });
+    act(() => {
+      useEnduragentStore.setState({ rideReview: { kind: "loading", activityId: RIDE } });
+    });
+    const view = render(<ActivityReviewView />);
+    expect(document.querySelector("[data-planned-done-line]")).toBeNull();
+    act(() => {
+      useEnduragentStore.setState({ rideReview: review("waiting-for-file") });
+    });
+    view.rerender(<ActivityReviewView />);
+    expect(document.querySelector("[data-planned-done-line]")).toBeNull();
+    expect(screen.getByRole("region", { name: "Waiting for this ride’s file" })).toBeVisible();
+    act(() => {
+      useEnduragentStore.setState({ rideReview: review("none") });
+    });
+    view.rerender(<ActivityReviewView />);
+    expect(document.querySelector("[data-planned-done-line]")).toHaveTextContent(
+      NO_POWER_OVER_TIME,
+    );
+  });
 
   it("gives an FTP test with average power but no power over time the average power line, not the FTP test line", () => {
     const detail = ftpTestWithoutStream(231);

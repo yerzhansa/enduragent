@@ -4,6 +4,18 @@ import type { SqlStore } from "@enduragent/kernel/store";
 export interface ReviewRideFacts {
   readonly watts?: number;
   readonly heartRate?: number;
+  readonly source?: string;
+  readonly dated?: boolean;
+  readonly type?: string;
+}
+
+export function reviewRideExternal(key: string, dateKey: number): string {
+  return `i${key.slice(0, 6)}${dateKey}`;
+}
+
+export function reviewRideStart(dateKey: number): number {
+  const day = String(dateKey);
+  return Date.parse(`${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}T06:40:00Z`) / 1000;
 }
 
 export async function seedReviewRide(
@@ -26,7 +38,7 @@ export async function seedReviewRide(
     [key, key, start, dateKey],
   );
   const artifact = `${key.slice(0, 63)}f`;
-  const external = `i${key.slice(0, 6)}${dateKey}`;
+  const external = reviewRideExternal(key, dateKey);
   await store.run(
     "INSERT INTO source_artifact(artifact_key,source,lane,external_id,artifact_kind,archive_address,archive_rel_path,archive_epoch_s) VALUES(?,?,?,?,?,?,?,?)",
     [
@@ -57,11 +69,12 @@ export async function seedReviewRide(
           icu_training_load: 52,
           ...(facts.watts === undefined ? {} : { average_watts: facts.watts }),
           ...(facts.heartRate === undefined ? {} : { average_heartrate: facts.heartRate }),
+          ...(facts.source === undefined ? {} : { source: facts.source }),
           start_date_local: `${iso}T07:40:00`,
-          type: "Ride",
+          type: facts.type ?? "Ride",
         },
         concerns: {},
-        dedup: {},
+        dedup: facts.dated === true ? { start_utc: start } : {},
         schema_version: 1,
       }),
       artifact,

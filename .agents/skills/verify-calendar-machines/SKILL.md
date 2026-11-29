@@ -39,7 +39,7 @@ Each rule is a TLA+ invariant with the same name. The test's walk checks it as a
 | `OpenAfterModelFailureSpendsNothing` | Opening a text the model failed to write spends another reply, instead of showing the failure and Write again. | `tries a text the model failed again only when the athlete asks`, `records whether the model failed or the write was interrupted` |
 | `NeverStuckWriting` (engine only) | A text left half-written when the app quit can never be written. | `recovers a text left writing when the app quit, on the next open` |
 | `NoTextBeforeTheMatch` | The coach writes before the athlete confirms the match. | `waits for Confirm or Not this one before writing` |
-| `KeptTextIsHonest` | A kept review describes a match that changed, and nothing says so. | `says which match a kept review was written for after the match changes` |
+| `KeptTextIsHonest` | A kept review describes a match that changed, and nothing says so; a ride with a file keeps a review written from its summary before the wait for its file data was given up; a review written from the summary says nothing once the file's data arrives; or a review written before the steps lined up by lap says nothing once they do. | `says which match a kept review was written for after the match changes`, `waits for the ride's file data before the first verdict, then writes it on the open`, `says a kept verdict was written before the ride's laps arrived`, `says a verdict written from a ride's summary was written before its file arrived` |
 | `OneFtp` | The coach and the head unit use different FTPs. | `uses only intervals.icu's FTP, the indoor one for indoor rides` |
 | `NeverOverwriteAnUnseenFtp` | The app writes over an FTP the confirm did not show. | `shows a number set in intervals.icu while the confirm is open before writing` |
 | `NoProposalFromOneRide` | One ride makes the coach propose a new FTP. | `keeps every rule on every path of up to nine steps` (ftp-proposal), `finds drift only after 14 days at least 3% away since the FTP was set`, `does not raise drift on the first check after the FTP changed`, `never raises drift on the first check, before it has seen an FTP` |
@@ -62,6 +62,7 @@ The walks are wider than the models in four places:
 - The End walk lets a day pass before the cleanup and lets the athlete edit again after the confirm.
 - The FTP walk keeps a planned test as evidence after Keep, as intervals.icu does.
 - The coach text walk lets the app quit mid-write while the page stays open, and checks `NeverStuckWriting` on top of the model's rules.
+- The coach text walk and model both let the file's data arrive at any point, let the wait for it be given up 3 days after the ride, and let a device record with the file join a typed-in ride. Laps arrive only for a ride matched to a Plan Workout. The app also holds a first review in memory while that ride's laps are being read, for up to 30 s; neither covers that wait, which only narrows when laps can arrive after a review.
 
 ## Run the models
 
@@ -80,7 +81,7 @@ Each model has two variants:
 
 The weeks model also has `without-ftp-gate`: the first Approve gives consent at once and the FTP chosen in Plan creation is written after it, instead of being set, found in intervals.icu, or dropped first.
 
-The icu model also has one variant per fix, with only that fix off, to show that each fix is needed on its own.
+The icu model also has one variant per fix, with only that fix off, to show that each fix is needed on its own. The text model has three more: `summary-verdict`, where the first review of a ride with a file does not wait for the file's data; `without-laps-line`, where a review written before the laps lined up gets no line; and `without-file-line`, where a review written from the summary gets no line once the file's data arrives.
 
 | Variant | Breaks |
 |---|---|
@@ -90,6 +91,9 @@ The icu model also has one variant per fix, with only that fix off, to show that
 | `icu/without-staleSet` | `KeptEditReplacedOnlyWhenFlagged` |
 | `outcome/before` | `MissedIsTrue`, `RideOnTheDayIsSuggested` |
 | `text/before` | `KeptTextIsHonest`, `OpenAfterModelFailureSpendsNothing` |
+| `text/summary-verdict` | `KeptTextIsHonest`: the first review of a ride with a file is written from its summary before the file's data arrives |
+| `text/without-laps-line` | `KeptTextIsHonest`: a review written before the laps lined up stays without the line once they do |
+| `text/without-file-line` | `KeptTextIsHonest`: a review written from the summary stays without the line once the file's data arrives |
 | `ftp/before` | `NeverOverwriteAnUnseenFtp`, `PlannedTestIsAnswered`, `ShownProposalFollowsIcu` |
 | `weeks/before` | `ThisWeekAndNextAreThere` |
 | `weeks/without-ftp-gate` | `NothingSentBeforeTheFtp`: the first Approve gives consent before the chosen FTP is set, so a run can send the weeks while the write is still to come or fails |
