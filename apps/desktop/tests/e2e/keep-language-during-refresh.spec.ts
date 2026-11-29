@@ -31,25 +31,6 @@ function response(value: unknown): readonly string[] {
   return [JSON.stringify(value)];
 }
 
-const emptyAttachmentComposer = {
-  schemaVersion: 1,
-  capabilities: {
-    schemaVersion: 1,
-    active: { provider: "test", model: "text-only", transport: "test" },
-    documents: { enabled: true, extensions: ["pdf", "txt", "csv", "docx"] },
-    completedActivities: { enabled: true, extensions: ["fit", "tcx", "gpx"] },
-    plannedWorkouts: { enabled: true, extensions: ["zwo", "erg", "mrc"] },
-    images: {
-      enabled: false,
-      mediaTypes: [],
-      reason: "model_incompatible",
-      source: "maintained_catalogue",
-      checkedAt: "1998-08-26T00:00:00.000Z",
-    },
-  },
-  draft: null,
-} as const;
-
 const runtimeConfig = {
   schemaVersion: 3,
   llm: { provider: "codex-agent", model: "synthetic-codex", credential_configured: true },
@@ -80,11 +61,13 @@ class DelayedLanguageCoach {
   private holdNextRead = false;
   private holdStarted = deferred<void>();
   private holdRelease = deferred<void>();
+  private holdCompleted = deferred<void>();
 
   armHoldOnNextLanguageRead(): void {
     this.holdNextRead = true;
     this.holdStarted = deferred<void>();
     this.holdRelease = deferred<void>();
+    this.holdCompleted = deferred<void>();
   }
 
   waitForHeldLanguageRead(): Promise<void> {
@@ -94,6 +77,10 @@ class DelayedLanguageCoach {
   releaseHeldLanguageRead(): void {
     this.holdNextRead = false;
     this.holdRelease.resolve();
+  }
+
+  waitForHeldLanguageReadCompleted(): Promise<void> {
+    return this.holdCompleted.promise;
   }
 
   readonly script: DesktopFixtureScript = {
@@ -108,6 +95,7 @@ class DelayedLanguageCoach {
             this.holdNextRead = false;
             this.holdStarted.resolve();
             await this.holdRelease.promise;
+            this.holdCompleted.resolve();
           }
           return response({ value: "de" });
         case "setLanguagePreference":
@@ -118,13 +106,6 @@ class DelayedLanguageCoach {
           return response({ value: "metric", source: "cycling" });
         case "getChatQueue":
           return response({ schemaVersion: 1, revision: 0, items: [] });
-        case "getChatAttachmentComposer":
-        case "saveChatAttachmentDraftText":
-        case "removeChatAttachment":
-        case "retryChatAttachment":
-        case "selectChatAttachmentWorkout":
-        case "clearChatAttachmentDraft":
-          return response(emptyAttachmentComposer);
         case "hasSession":
           return response({ hasSession: false });
         case "getCoachDecision":
@@ -157,6 +138,7 @@ class DelayedLanguageCoach {
           });
         case "getPlanState":
         case "getPlanningReadModel":
+        case "plan.calendar":
         case "plan.list":
           throw new Error("Plan unavailable in this fixture");
         default:
@@ -211,10 +193,10 @@ const test = base.extend<{ desktop: Desktop }>({
       await context.route(/^https?:\/\//u, (route) => route.abort("blockedbyclient"));
       await context.tracing.start({ screenshots: true, snapshots: true }).catch(() => undefined);
       const stopScreencast = await recordScreencast(context, page, { testInfo });
-      await expect(page.locator("[data-shell]")).toHaveAttribute("data-onboarding", "settled", {
-        timeout: 30_000,
-      });
       try {
+        await expect(page.locator("[data-shell]")).toHaveAttribute("data-onboarding", "settled", {
+          timeout: 30_000,
+        });
         await use({ page, coach });
       } finally {
         coach.releaseHeldLanguageRead();
@@ -265,6 +247,7 @@ test("opening Settings keeps the saved non-OS language on screen while refreshin
   await page.screenshot({ path: testInfo.outputPath("while-refreshing.png") });
 
   coach.releaseHeldLanguageRead();
+  await coach.waitForHeldLanguageReadCompleted();
   await page.waitForTimeout(500);
   await page.screenshot({ path: testInfo.outputPath("after-refresh.png") });
 
@@ -292,6 +275,8 @@ test("opening Settings keeps the saved non-OS language on screen while refreshin
     observedLangs,
     "The app briefly flashed to another language while opening Settings",
   ).toEqual(["de"]);
+  expect(coach.languageReads).toBeGreaterThanOrEqual(2);
+  expect(coach.unexpected).toEqual([]);
   await expect(
     page.getByText("Die App und der Coach verwenden diese Sprache.", { exact: true }),
   ).toBeVisible();
