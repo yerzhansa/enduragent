@@ -183,6 +183,14 @@
           "openedOn": "{{date}} {{time}}、このライドを再び開いたときにライドのファイルとプランをもとに作成"
         }
       },
+      "zones": {
+        "label": "ゾーン1は{{zone1}}パーセント、ゾーン2は{{zone2}}パーセント、ゾーン3は{{zone3}}パーセント、ゾーン4以上は{{zone4Up}}パーセント",
+        "title": "パワーゾーン別の時間",
+        "zone1": "ゾーン1 · {{time}}",
+        "zone2": "ゾーン2 · {{time}}",
+        "zone3": "ゾーン3 · {{time}}",
+        "zone4Up": "ゾーン4以上 · {{time}}"
+      },
       "ftp": {
         "chartCleared": "{{date}}からFTPなし",
         "chartFirstSync": "intervals.icuの{{watts}} W",
@@ -234,6 +242,8 @@
         "lineNone": "このライドのFTPは不明です。",
         "lineTargets": "目標値はFTP {{watts}} Wを使用しています（{{source}}）。",
         "lineTargetsFrom": "目標値はintervals.icuから取得したFTP {{watts}} Wを使用しています。",
+        "lineZones": "ゾーンはFTP {{watts}} Wを使用しています（{{source}}）。",
+        "lineZonesFrom": "ゾーンはintervals.icuから取得したFTP {{watts}} Wを使用しています。",
         "loading": "FTPを読み込んでいます…",
         "noCurrent": "intervals.icuにはまだFTPが設定されていません。",
         "notice": {

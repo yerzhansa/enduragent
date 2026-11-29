@@ -1319,6 +1319,7 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
       readonly ftp?: number;
       readonly weightedWatts?: number;
       readonly heartRateZoneSeconds?: readonly number[];
+      readonly zoneTimes?: readonly { readonly id: string; readonly secs: number }[];
       readonly streams?: Parameters<typeof landIcuStreams>[2];
     };
     readonly match?: {
@@ -1362,6 +1363,9 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
           ...(ride.icu.heartRateZoneSeconds === undefined
             ? {}
             : { icu_hr_zone_times: [...ride.icu.heartRateZoneSeconds] }),
+          ...(ride.icu.zoneTimes === undefined
+            ? {}
+            : { icu_zone_times: ride.icu.zoneTimes.map((zone) => ({ ...zone })) }),
         }),
         ride.key,
       ]);

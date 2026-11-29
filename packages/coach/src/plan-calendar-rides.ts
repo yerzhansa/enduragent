@@ -250,6 +250,7 @@ function rideView(
     load: rounded(row.load, 10_000),
     averagePowerW: rounded(row.averagePowerWatts, 20_000),
     weightedPowerW: fileFacts.weightedPowerW,
+    powerZoneSeconds: fileFacts.powerZoneSeconds,
     averageHeartRateBpm: rounded(row.averageHeartRateBpm, 500),
     perceivedExertion: recorded(row.perceivedExertion, 10),
     plan: context === null ? null : ridePlanView(context, dateKey),

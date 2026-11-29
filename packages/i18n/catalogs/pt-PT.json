@@ -185,6 +185,14 @@
           "openedOn": "Escrita a {{date}}, às {{time}}, quando abriste novamente esta volta, com base no ficheiro da volta e no teu plano"
         }
       },
+      "zones": {
+        "label": "Zona 1 {{zone1}} por cento, zona 2 {{zone2}} por cento, zona 3 {{zone3}} por cento, zona 4 e acima {{zone4Up}} por cento",
+        "title": "Tempo nas zonas de potência",
+        "zone1": "Zona 1 · {{time}}",
+        "zone2": "Zona 2 · {{time}}",
+        "zone3": "Zona 3 · {{time}}",
+        "zone4Up": "Zona 4 e acima · {{time}}"
+      },
       "ftp": {
         "chartCleared": "sem FTP a partir de {{date}}",
         "chartFirstSync": "{{watts}} W no intervals.icu",
@@ -237,6 +245,8 @@
         "lineNone": "Não se conhece nenhum FTP para esta volta.",
         "lineTargets": "As metas usam o FTP de {{watts}} W, {{source}}.",
         "lineTargetsFrom": "As metas usam o FTP de {{watts}} W do intervals.icu.",
+        "lineZones": "As zonas usam o FTP de {{watts}} W, {{source}}.",
+        "lineZonesFrom": "As zonas usam o FTP de {{watts}} W do intervals.icu.",
         "loading": "A ler o teu FTP…",
         "noCurrent": "O intervals.icu ainda não tem nenhum FTP definido.",
         "notice": {

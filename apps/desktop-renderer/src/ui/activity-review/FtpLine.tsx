@@ -4,13 +4,16 @@ import { Button } from "@enduragent/ui";
 import type { ReactElement } from "react";
 import { registerFtpOpener } from "../../activity-review/ftp-opener";
 import { showsTargets } from "../../activity-review/planned-done";
+import { shownPowerZones } from "../../activity-review/power-zones";
 import { shownRideDetail } from "../../activity-review/ride-detail-controller";
 import { useEnduragentStore } from "../../state/store";
 import { useFtpText } from "./ftp-text";
 
+type FtpUse = "targets" | "zones" | "ride";
+
 function RideFtpText(props: {
   readonly ride: PlanCalendarRide;
-  readonly targets: boolean;
+  readonly use: FtpUse;
 }): ReactElement {
   const { say } = usePhrasebook();
   const text = useFtpText();
@@ -35,22 +38,24 @@ function RideFtpText(props: {
     );
   }
   if (ftp.setBy === "unknown") {
-    return (
-      <span>
-        {props.targets
-          ? say("activity.review.ftp.lineTargetsFrom", { watts })
-          : say("activity.review.ftp.lineFrom", { watts })}
-      </span>
-    );
+    switch (props.use) {
+      case "targets":
+        return <span>{say("activity.review.ftp.lineTargetsFrom", { watts })}</span>;
+      case "zones":
+        return <span>{say("activity.review.ftp.lineZonesFrom", { watts })}</span>;
+      case "ride":
+        return <span>{say("activity.review.ftp.lineFrom", { watts })}</span>;
+    }
   }
   const values = { watts, source: text.rideSource(ftp) };
-  return (
-    <span>
-      {props.targets
-        ? say("activity.review.ftp.lineTargets", values)
-        : say("activity.review.ftp.line", values)}
-    </span>
-  );
+  switch (props.use) {
+    case "targets":
+      return <span>{say("activity.review.ftp.lineTargets", values)}</span>;
+    case "zones":
+      return <span>{say("activity.review.ftp.lineZones", values)}</span>;
+    case "ride":
+      return <span>{say("activity.review.ftp.line", values)}</span>;
+  }
 }
 
 export function RideFtpLine(props: { readonly ride: PlanCalendarRide }): ReactElement {
@@ -64,7 +69,13 @@ export function RideFtpLine(props: { readonly ride: PlanCalendarRide }): ReactEl
     <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2" data-ride-ftp="">
       <RideFtpText
         ride={props.ride}
-        targets={props.ride.match.kind === "confirmed" && shownTargets}
+        use={
+          props.ride.match.kind === "confirmed" && shownTargets
+            ? "targets"
+            : shownPowerZones(props.ride) === null
+              ? "ride"
+              : "zones"
+        }
       />
       <Button
         ref={registerFtpOpener}

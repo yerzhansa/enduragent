@@ -183,6 +183,14 @@
           "openedOn": "撰写于 {{date}} {{time}}，在你再次打开此骑行时，依据骑行文件和你的计划"
         }
       },
+      "zones": {
+        "label": "区间 1 占百分之 {{zone1}}，区间 2 占百分之 {{zone2}}，区间 3 占百分之 {{zone3}}，区间 4 及以上占百分之 {{zone4Up}}",
+        "title": "功率区间时间",
+        "zone1": "区间 1 · {{time}}",
+        "zone2": "区间 2 · {{time}}",
+        "zone3": "区间 3 · {{time}}",
+        "zone4Up": "区间 4 及以上 · {{time}}"
+      },
       "ftp": {
         "chartCleared": "自 {{date}} 起无 FTP",
         "chartFirstSync": "intervals.icu 中的 {{watts}} W",
@@ -234,6 +242,8 @@
         "lineNone": "此骑行没有已知的 FTP。",
         "lineTargets": "目标使用 FTP {{watts}} W（{{source}}）。",
         "lineTargetsFrom": "目标使用来自 intervals.icu 的 FTP {{watts}} W。",
+        "lineZones": "区间使用 FTP {{watts}} W（{{source}}）。",
+        "lineZonesFrom": "区间使用来自 intervals.icu 的 FTP {{watts}} W。",
         "loading": "正在读取 FTP…",
         "noCurrent": "intervals.icu 中尚未设置 FTP。",
         "notice": {
