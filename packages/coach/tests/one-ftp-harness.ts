@@ -19,6 +19,7 @@ import {
 import { createMemoryPlanCalendar } from "../../../apps/desktop/tests/helpers/plan-calendar-fake.js";
 import { checkFtp } from "../src/one-ftp.js";
 import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
+import type { RideFilePort } from "../src/ride-file-icu.js";
 
 export const ATHLETE = "i1998";
 export const SET_DAY = 19980713;
@@ -93,7 +94,7 @@ export interface FtpTestFixture {
 
 export async function ftpHarness(
   initial: IcuRideSettingsFixture | null = RIDE,
-  options: { readonly athleteId?: string | null } = {},
+  options: { readonly athleteId?: string | null; readonly rideFile?: RideFilePort } = {},
 ): Promise<FtpHarness> {
   const store = openSqliteStorage(":memory:");
   await runMigrations(store, MIGRATIONS);
@@ -112,7 +113,7 @@ export async function ftpHarness(
   const testSource = { read: async () => tests };
   const operations = createPlanCalendarOperations({
     store,
-    calendar: createMemoryPlanCalendar(),
+    calendar: { mirror: createMemoryPlanCalendar().mirror, rideFile: options.rideFile },
     identity: {
       deviceId: async () => "ftp-test-device",
       newUlid: () => String(++sequence).padStart(26, "0"),

@@ -22,6 +22,7 @@ function read(extra: Partial<PlanCalendarFtpRead> = {}): PlanCalendarFtpRead {
         lowWatts: 291,
         highWatts: 291,
         lowestWatts: 291,
+        ride: null,
       },
     },
     outcome: "none",

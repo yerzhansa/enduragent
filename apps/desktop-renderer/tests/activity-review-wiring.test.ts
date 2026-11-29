@@ -35,6 +35,7 @@ function ftpRead(outcome: PlanCalendarFtpOutcome): PlanCalendarFtpRead {
         lowWatts: 291,
         highWatts: 291,
         lowestWatts: 291,
+        ride: null,
       },
       icuWatts: 282,
       changedSinceUse: false,
