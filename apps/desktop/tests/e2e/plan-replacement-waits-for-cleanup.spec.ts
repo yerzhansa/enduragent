@@ -176,6 +176,10 @@ async function replace(scenario: Scenario): Promise<{ planId: string; draft: Dra
   await scenario.page.locator('[data-parity="custom.textarea"]').fill("Ride four steady hours");
   await continueAnswer(scenario, true);
   await choose(scenario, "none");
+  await expect(
+    scenario.page.getByRole("heading", { name: "Set your FTP before the Plan is built" }),
+  ).toBeVisible();
+  await choose(scenario, "by-feel");
   await scenario.page.getByRole("button", { name: "Build Draft", exact: true }).click();
   await expect(
     scenario.page.getByRole("button", { name: "Activate Plan", exact: true }),
