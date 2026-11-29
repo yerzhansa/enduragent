@@ -12508,6 +12508,10 @@
       "sourceHash": "94d6e9d536db64ad8bc1aae2aaa0bb104f9f4e98c327931e3516151e3eab7f79",
       "translatedBy": "model"
     },
+    "setup.error.claudeCliCheckFailed": {
+      "sourceHash": "6d86fff9f58df7e1878bbd321b98883379cf5a154edfce78edc00f1dbe8d3afa",
+      "translatedBy": "model"
+    },
     "activity.review.list.race": {
       "sourceHash": "73134ce128291dc366b5bf3cf75c167846a2823f56705437694879de7b336e9a",
       "translatedBy": "model"
