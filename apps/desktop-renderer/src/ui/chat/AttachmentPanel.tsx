@@ -326,10 +326,10 @@ export function AttachmentPanel(): ReactElement | null {
   const attachmentError =
     surface.attachmentError === null ? null : chatFeedbackMessage(surface.attachmentError);
   const draftError = surface.draftError === null ? null : chatFeedbackMessage(surface.draftError);
-  const planningRequestError =
-    surface.planningRequestError === null
+  const planCreationLoadError =
+    surface.planCreationLoadError === null
       ? null
-      : chatFeedbackMessage(surface.planningRequestError);
+      : chatFeedbackMessage(surface.planCreationLoadError);
   const attachments = surface.attachments?.draft?.attachments ?? [];
   if (
     attachments.length === 0 &&
@@ -337,7 +337,7 @@ export function AttachmentPanel(): ReactElement | null {
     !surface.attachmentBusy &&
     surface.draftError === null &&
     surface.attachmentError === null &&
-    surface.planningRequestError === null
+    surface.planCreationLoadError === null
   ) {
     return null;
   }
@@ -368,22 +368,22 @@ export function AttachmentPanel(): ReactElement | null {
           {draftError === null ? surface.draftError : say(draftError)}
         </div>
       )}
-      {surface.planningRequestError === null ? null : (
+      {surface.planCreationLoadError === null ? null : (
         <div
           className="flex items-center justify-between gap-3 rounded-card border border-danger/40 bg-surface p-4 text-sm text-danger"
           role="alert"
         >
           <span>
-            {planningRequestError === null
-              ? surface.planningRequestError
-              : say(planningRequestError)}
+            {planCreationLoadError === null
+              ? surface.planCreationLoadError
+              : say(planCreationLoadError)}
           </span>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            disabled={surface.planningRequestBusyId !== null}
-            onClick={() => actions?.retryPlanningRequestLoad()}
+            disabled={surface.planCreationLoading}
+            onClick={() => actions?.retryPlanCreationLoad()}
           >
             {say("chat.attachment.retry")}
           </Button>

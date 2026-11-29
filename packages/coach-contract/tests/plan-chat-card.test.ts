@@ -123,15 +123,16 @@ describe("Plan Chat card contract", () => {
     ).toMatchObject({ planReference: selection });
   });
 
-  it("carries one strict Plan handoff suggestion through live events and transcript pages", () => {
+  it("reads an old strict Plan handoff from transcript pages, and no live event carries one", () => {
     expect(PlanHandoffSuggestionSchema.parse(handoff)).toEqual(handoff);
     expect(
       PlanHandoffSuggestionSchema.safeParse({ ...handoff, markup: "<button>Apply</button>" })
         .success,
     ).toBe(false);
     expect(
-      TurnEventSchema.parse({ type: "plan-handoff", turnId: "turn-1", suggestion: handoff }),
-    ).toMatchObject({ suggestion: handoff });
+      TurnEventSchema.safeParse({ type: "plan-handoff", turnId: "turn-1", suggestion: handoff })
+        .success,
+    ).toBe(false);
     expect(
       TranscriptPageTurnSchema.parse({
         turnId: "turn-1",
