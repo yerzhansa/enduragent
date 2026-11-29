@@ -412,6 +412,60 @@ describe("chat view adapter", () => {
     });
   });
 
+  it("locks the composer for an open commitments question until Plan creation is paused", () => {
+    const published: ChatSurfaceState[] = [];
+    const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
+    const planCreation = (paused: boolean) => ({
+      value: {
+        draft: null,
+        draftStale: false,
+        calendarWindow: null,
+        pendingCheck: null,
+        pendingCommitment: null,
+        creationId: "01J00000000000000000000000",
+        version: 1,
+        status: "in-progress" as const,
+        readiness: "incomplete" as const,
+        answeredSummaries: [],
+        openQuestion: {
+          kind: "commitments-question" as const,
+          step: { current: 7, total: 9 },
+          prompt: "Any fixed commitments?",
+          noneOption: { label: "No fixed commitments", detail: "Nothing fixed." },
+          authoredOption: {
+            label: "Add commitments or time off" as const,
+            detail: "Add scheduling details.",
+            editorLabel: "Commitments or time off",
+            placeholder: "Your limits",
+          },
+        },
+      },
+      loaded: true,
+      busy: false,
+      error: null,
+      paused,
+      editingKey: null,
+      focusRevision: 1,
+      discardConfirmationOpen: false,
+      activateConfirmationOpen: false,
+      activePlanKnowledge: { kind: "unknown" as const },
+      discardEvents: [],
+      notice: null,
+      focusRequest: null,
+    });
+    adapter.view.render(EMPTY_CHAT_STATE, controls({ planCreation: planCreation(false) }));
+    expect(published.at(-1)).toMatchObject({
+      sendDisabled: true,
+      inputDisabled: true,
+      composerPlaceholder: "Finish the Plan question above",
+    });
+    adapter.view.render(EMPTY_CHAT_STATE, controls({ planCreation: planCreation(true) }));
+    expect(published.at(-1)).toMatchObject({
+      inputDisabled: false,
+      composerPlaceholder: "Message your coach",
+    });
+  });
+
   it("blocks the composer while an unresolved typed commitment is docked", () => {
     const published: ChatSurfaceState[] = [];
     const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
@@ -456,8 +510,9 @@ describe("chat view adapter", () => {
     });
     adapter.view.render(EMPTY_CHAT_STATE, controls({ planCreation: planCreation("commitments") }));
     expect(published.at(-1)).toMatchObject({
-      inputDisabled: false,
-      composerPlaceholder: "Message your coach",
+      sendDisabled: true,
+      inputDisabled: true,
+      composerPlaceholder: "Finish the Plan question above",
     });
     adapter.view.render(EMPTY_CHAT_STATE, controls({ planCreation: planCreation(null, true) }));
     expect(published.at(-1)).toMatchObject({

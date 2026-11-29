@@ -3151,7 +3151,7 @@ describe("chat controller", () => {
         readPlanChange.mockReturnValue({ ...EMPTY_PLAN_CHANGE_SURFACE, open: true });
       await controller.start();
       if (surface === "paused" || surface === "paused-pending") controller.pausePlanCreation();
-      const blocked = surface === "pending" || surface === "change";
+      const blocked = surface === "question" || surface === "pending" || surface === "change";
       await expect(controller.submit("Wed at most 45 min")).resolves.toBe(!blocked);
       expect(answerPlanCreation).not.toHaveBeenCalled();
       expect(chatMessages(fake)).toEqual(blocked ? [] : ["Wed at most 45 min"]);
