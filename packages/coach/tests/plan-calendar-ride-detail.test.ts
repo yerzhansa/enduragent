@@ -1396,6 +1396,47 @@ describe("plan.calendar ride-plan-detail laps from the ride's original file", ()
     ]);
   });
 
+  it.each([
+    { status: 503, reason: "failed" },
+    { status: 404, reason: "no-file" },
+  ])(
+    "stops reading the body of a $status answer at once, and answers $reason",
+    async ({ status, reason }) => {
+      const test = await harness();
+      await test.ride(AS_PLANNED, { icu_ftp: 250 });
+      await test.match(CONTROLLED_EFFORT, "confirmed");
+      const chunk = new Uint8Array(1_048_576).fill(0x20);
+      const sent = { bytes: 0, cancelled: false };
+      test.intervals.files.set(
+        PROVIDER_ID,
+        async () =>
+          new Response(
+            new ReadableStream<Uint8Array>({
+              pull(controller) {
+                if (sent.bytes >= 256 * chunk.byteLength) {
+                  controller.close();
+                  return;
+                }
+                sent.bytes += chunk.byteLength;
+                controller.enqueue(chunk);
+              },
+              cancel() {
+                sent.cancelled = true;
+              },
+            }),
+            { status },
+          ),
+      );
+
+      const read = await test.stepsOf();
+
+      expect(read.alignedBy).toMatchObject({ kind: "time", reason });
+      expect(sent.cancelled).toBe(true);
+      expect(sent.bytes).toBeLessThanOrEqual(4 * chunk.byteLength);
+      expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
+    },
+  );
+
   it("reads the file again on a later open when intervals.icu answered with something that isn't a ride file", async () => {
     const test = await harness();
     await test.ride(AS_PLANNED, { icu_ftp: 250 });

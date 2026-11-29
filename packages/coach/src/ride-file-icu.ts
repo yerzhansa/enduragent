@@ -32,6 +32,16 @@ async function boundedFile(body: ReadableStream<Uint8Array> | null): Promise<Rid
   }
 }
 
+async function bodilessError(response: Response): Promise<Response> {
+  if (response.ok) return response;
+  await response.body?.cancel();
+  return new Response(null, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
+
 export function createIcuRideFilePort(readClient: () => IntervalsClient | null): RideFilePort {
   return Object.freeze({
     async read(providerActivityId: string): Promise<RideFileAnswer> {
@@ -40,6 +50,7 @@ export function createIcuRideFilePort(readClient: () => IntervalsClient | null):
       const { response } = await client.raw.GET("/api/v1/activity/{id}/file", {
         params: { path: { id: providerActivityId } },
         parseAs: "stream",
+        middleware: [{ onResponse: ({ response: answer }) => bodilessError(answer) }],
       });
       if (response.status === 404) return { kind: "none" };
       if (!response.ok) {
