@@ -8,6 +8,7 @@ import {
 import {
   ridePlanDetail,
   type RideLap,
+  type RideLaps,
   type RidePlanInput,
   type RideSample,
 } from "../../src/planning/planned-done.js";
@@ -107,7 +108,13 @@ const FTP_TEST: PlanWorkoutContent = {
   ],
 };
 
-function detail(overrides: Partial<RidePlanInput> & Pick<RidePlanInput, "laps" | "samples">) {
+const READ_AT_MS = 903_484_800_000;
+
+function detail({
+  laps,
+  ...overrides
+}: Partial<Omit<RidePlanInput, "laps">> &
+  Pick<RidePlanInput, "samples"> & { readonly laps: readonly RideLap[] | RideLaps }) {
   return PlanCalendarRidePlanDetailSchema.parse(
     ridePlanDetail({
       planWorkoutId: WORKOUT,
@@ -116,6 +123,7 @@ function detail(overrides: Partial<RidePlanInput> & Pick<RidePlanInput, "laps" |
       ftpWatts: 282,
       ride: { seconds: 4_440, load: 96, averagePowerW: 214 },
       heartRateZoneSeconds: null,
+      laps: "kind" in laps ? laps : { kind: "read", laps, readAtMs: READ_AT_MS },
       ...overrides,
     }),
   );
@@ -945,7 +953,10 @@ describe("planned against done for one ride", () => {
 
   it("lines the series up by time from the start when the laps don't match", () => {
     const result = detail({
-      laps: [{ startS: 0, elapsedS: 4_440, timerS: 4_440 }],
+      laps: [
+        { startS: 0, elapsedS: 2_220, timerS: 2_220 },
+        { startS: 2_220, elapsedS: 2_220, timerS: 2_220 },
+      ],
       samples: BOARD_RIDE.samples,
     });
     const alignment = steps(result).alignedBy;
@@ -1072,5 +1083,61 @@ describe("planned against done for one ride", () => {
         length: { kind: "long", seconds: 840 },
       },
     });
+  });
+
+  it("compares the whole ride by time while the file's laps are read, or after the read failed", () => {
+    const reading = steps(detail({ laps: { kind: "reading" }, samples: BOARD_RIDE.samples }));
+    const failed = steps(detail({ laps: { kind: "failed" }, samples: BOARD_RIDE.samples }));
+    const read = steps(detail({ laps: BOARD_RIDE.laps, samples: BOARD_RIDE.samples }));
+
+    expect(reading.alignedBy).toMatchObject({ kind: "time", reason: "reading" });
+    expect(failed.alignedBy).toMatchObject({ kind: "time", reason: "failed" });
+    expect(reading.alignedBy.chart.kind).toBe("power");
+    expect(reading.whole).toEqual(read.whole);
+    expect([reading.lapsReadAtMs, failed.lapsReadAtMs, read.lapsReadAtMs]).toEqual([
+      null,
+      null,
+      READ_AT_MS,
+    ]);
+  });
+
+  it("says the file has one lap when that one lap covers the whole ride", () => {
+    const result = steps(
+      detail({
+        laps: [{ startS: 0, elapsedS: 4_440, timerS: 4_440 }],
+        samples: BOARD_RIDE.samples,
+      }),
+    );
+
+    expect(result.alignedBy).toMatchObject({ kind: "time", reason: "one-lap" });
+    expect(result.alignedBy.chart.kind).toBe("power");
+  });
+
+  it("says there are no laps when the file has none", () => {
+    const result = steps(detail({ laps: [], samples: BOARD_RIDE.samples }));
+
+    expect(result.alignedBy).toMatchObject({ kind: "time", reason: "no-laps" });
+    expect(result.lapsReadAtMs).toBe(READ_AT_MS);
+  });
+
+  it("says the ride has no original file apart from a file with no laps, and keeps the read time", () => {
+    const result = steps(
+      detail({ laps: { kind: "no-file", readAtMs: READ_AT_MS }, samples: BOARD_RIDE.samples }),
+    );
+
+    expect(result.alignedBy).toMatchObject({ kind: "time", reason: "no-file" });
+    expect(result.lapsReadAtMs).toBe(READ_AT_MS);
+  });
+
+  it("keeps no read time for laps that came with the ride's own file", () => {
+    const result = steps(
+      detail({
+        laps: { kind: "read", laps: BOARD_RIDE.laps, readAtMs: null },
+        samples: BOARD_RIDE.samples,
+      }),
+    );
+
+    expect(result.alignedBy.kind).toBe("laps");
+    expect(result.lapsReadAtMs).toBeNull();
   });
 });

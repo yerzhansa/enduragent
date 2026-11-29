@@ -10,6 +10,7 @@ import {
   type CalendarEventUpdate,
   type CalendarMirrorPort,
 } from "@enduragent/engine/calendar";
+import { createIcuRideFilePort, type RideFilePort } from "./ride-file-icu.js";
 
 function clientValue<T>(result: { ok: true; value: T } | { ok: false; error: unknown }): T {
   if (!result.ok) throw new Error("Intervals calendar request failed.", { cause: result.error });
@@ -157,6 +158,7 @@ export function createCalendarMirrorAdapter(
 
 export interface PlanMirrorCalendarAdapter extends PlanMirrorCalendarPort {
   readonly mirror: CalendarMirrorPort;
+  readonly rideFile: RideFilePort;
 }
 
 export function createPlanMirrorCalendarAdapter(
@@ -169,6 +171,7 @@ export function createPlanMirrorCalendarAdapter(
   };
   const adapter: PlanMirrorCalendarAdapter = {
     mirror: createCalendarMirrorAdapter(readClient),
+    rideFile: createIcuRideFilePort(readClient),
     async listEvents(input) {
       const events = clientValue(
         await requiredClient().events.list({

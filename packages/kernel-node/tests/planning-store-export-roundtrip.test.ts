@@ -425,7 +425,7 @@ describe("planning-domain SQLite export round-trip", () => {
           {
             sink: createSqliteImportSink(destination),
             presence: completePresence,
-            targetUserVersion: 40,
+            targetUserVersion: 41,
             ...webCryptoExportEnv,
           },
           { container },
@@ -470,7 +470,7 @@ describe("planning-domain SQLite export round-trip", () => {
         {
           sink: createSqliteImportSink(destination),
           presence: completePresence,
-          targetUserVersion: 40,
+          targetUserVersion: 41,
           ...webCryptoExportEnv,
         },
         { container },
@@ -508,7 +508,7 @@ describe("planning-domain SQLite export round-trip", () => {
           {
             sink: createSqliteImportSink(destination),
             presence: completePresence,
-            targetUserVersion: 40,
+            targetUserVersion: 41,
             ...webCryptoExportEnv,
           },
           { container },
@@ -558,7 +558,7 @@ describe("planning-domain SQLite export round-trip", () => {
           {
             sink: createSqliteImportSink(destination),
             presence: completePresence,
-            targetUserVersion: 40,
+            targetUserVersion: 41,
             ...webCryptoExportEnv,
           },
           { container },
@@ -606,7 +606,7 @@ describe("planning-domain SQLite export round-trip", () => {
         {
           sink: createSqliteImportSink(destination),
           presence: completePresence,
-          targetUserVersion: 40,
+          targetUserVersion: 41,
           ...webCryptoExportEnv,
         },
         { container: built.container },
@@ -622,7 +622,7 @@ describe("planning-domain SQLite export round-trip", () => {
         {
           sink: createSqliteImportSink(destination),
           presence: completePresence,
-          targetUserVersion: 40,
+          targetUserVersion: 41,
           ...webCryptoExportEnv,
         },
         { container: built.container },
@@ -675,7 +675,7 @@ describe("planning-domain SQLite export round-trip", () => {
         {
           sink: createSqliteImportSink(destination),
           presence: completePresence,
-          targetUserVersion: 40,
+          targetUserVersion: 41,
           ...webCryptoExportEnv,
         },
         { container: built.container },
@@ -737,7 +737,7 @@ describe("planning-domain SQLite export round-trip", () => {
         {
           sink: createSqliteImportSink(destination),
           presence: completePresence,
-          targetUserVersion: 40,
+          targetUserVersion: 41,
           ...webCryptoExportEnv,
         },
         { container: built.container },
@@ -783,7 +783,7 @@ describe("planning-domain SQLite export round-trip", () => {
         {
           sink: createSqliteImportSink(destination),
           presence: completePresence,
-          targetUserVersion: 40,
+          targetUserVersion: 41,
           ...webCryptoExportEnv,
         },
         { container: built.container },
@@ -817,7 +817,7 @@ describe("planning-domain SQLite export round-trip", () => {
           {
             sink: createSqliteImportSink(destination),
             presence: completePresence,
-            targetUserVersion: 40,
+            targetUserVersion: 41,
             ...webCryptoExportEnv,
           },
           { container },

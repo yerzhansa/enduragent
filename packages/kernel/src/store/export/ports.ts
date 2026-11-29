@@ -122,6 +122,8 @@ export const PURE_AUTHORED_TABLES = [
   "planning_request_terminal_result",
   "planning_request_tombstone",
   "activity_review",
+  "ride_file_read",
+  "ride_file_lap",
 ] as const;
 
 export const MIXED_AUTHORED_TABLES = [

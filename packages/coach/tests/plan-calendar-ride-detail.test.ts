@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { IntervalsClient } from "intervals-icu-api";
 import { canonicalJson } from "@enduragent/kernel/archive";
 import { PlanCalendarRpcResultSchema } from "@enduragent/coach-contract";
 import { encodeStream } from "@enduragent/kernel/ingest";
@@ -14,6 +17,8 @@ import { workoutContent } from "@enduragent/sport-cycling";
 import { landIcuStreams } from "../../../apps/desktop/tests/helpers/icu-ftp-fake.js";
 import { createMemoryPlanCalendar } from "../../../apps/desktop/tests/helpers/plan-calendar-fake.js";
 import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
+import { createPlanMirrorCalendarAdapter } from "../src/planning-calendar.js";
+import { DATA_BEFORE_DEFINITION_FIT, lapFloodFit } from "./helpers/fit-file.js";
 
 const MONDAY = 19980112;
 const TODAY = 19980114;
@@ -21,6 +26,7 @@ const PLAN_ID = `${"0".repeat(25)}P`;
 const CONTROLLED_EFFORT = `${"0".repeat(24)}11`;
 const NO_CONTENT = `${"0".repeat(24)}12`;
 const FTP_TEST = `${"0".repeat(24)}13`;
+const MEASURED = `${"0".repeat(24)}14`;
 const RIDE = "a".repeat(64);
 const OTHER_RIDE = "b".repeat(64);
 const START_S = Date.parse("1998-01-14T06:40:00Z") / 1_000;
@@ -30,6 +36,12 @@ interface Part {
   readonly seconds: number;
   readonly watts: number | null;
   readonly bpm?: number;
+}
+
+interface FileLaps {
+  readonly providerActivityId?: string;
+  readonly startS?: number;
+  readonly position?: boolean;
 }
 
 interface IntervalsRecord {
@@ -60,6 +72,78 @@ const FTP_TEST_RIDE: readonly Part[] = [
   { seconds: 900, watts: 112, bpm: 128 },
 ];
 
+const MEASURED_CONTENT = {
+  version: 1,
+  zone: "sweet-spot",
+  load: 70,
+  why: "sustained-power",
+  blocks: [
+    {
+      kind: "step",
+      step: { part: "warm-up", seconds: 900, target: { kind: "ramp", from: 50, to: 70 } },
+    },
+    {
+      kind: "repeat",
+      times: 3,
+      steps: [
+        { part: "interval", seconds: 600, target: { kind: "range", low: 88, high: 94 } },
+        { part: "recovery", seconds: 300, target: { kind: "steady", percent: 50 } },
+      ],
+    },
+    {
+      kind: "step",
+      step: { part: "cool-down", seconds: 300, target: { kind: "steady", percent: 45 } },
+    },
+  ],
+};
+
+const DEVICE_LAPS = [900, 600, 300, 600, 300, 600, 600];
+const GENERATED_LAPS = [967, 532, 301, 599, 301, 599, 601];
+const SYNTHETIC_POSITION = { lat: -46.000173, lon: -126.999871 };
+
+function isoOf(epochS: number): string {
+  return new Date(epochS * 1_000).toISOString().replace(".000Z", "Z");
+}
+
+function tcxFile(startS: number, laps: readonly number[], position: boolean): string {
+  let at = startS;
+  const point = position
+    ? `<Position><LatitudeDegrees>${SYNTHETIC_POSITION.lat}</LatitudeDegrees><LongitudeDegrees>${SYNTHETIC_POSITION.lon}</LongitudeDegrees></Position>`
+    : "";
+  const body = laps
+    .map((seconds) => {
+      const lap = `<Lap StartTime="${isoOf(at)}"><TotalTimeSeconds>${seconds}</TotalTimeSeconds><DistanceMeters>0</DistanceMeters><Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod><Track><Trackpoint><Time>${isoOf(at)}</Time>${point}</Trackpoint></Track></Lap>`;
+      at += seconds;
+      return lap;
+    })
+    .join("");
+  return `<?xml version="1.0" encoding="UTF-8"?><TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Activities><Activity Sport="Biking"><Id>${isoOf(startS)}</Id>${body}</Activity></Activities></TrainingCenterDatabase>`;
+}
+
+type FileAnswer = () => Promise<Response>;
+
+function fakeIntervals() {
+  const files = new Map<string, FileAnswer>();
+  const requests: string[] = [];
+  const client = new IntervalsClient({
+    apiKey: "synthetic-key",
+    athleteId: "i1998",
+    retry: { maxAttempts: 1 },
+    fetch: async (input, init) => {
+      const request = new Request(input, init);
+      const path = new URL(request.url).pathname;
+      requests.push(`${request.method} ${path}`);
+      const found = /^\/api\/v1\/activity\/([^/]+)\/file$/u.exec(path);
+      if (request.method !== "GET" || found === null) {
+        throw new TypeError(`Unexpected intervals.icu request ${request.method} ${path}`);
+      }
+      const answer = files.get(decodeURIComponent(found[1] ?? ""));
+      return answer === undefined ? new Response("", { status: 404 }) : answer();
+    },
+  });
+  return { client, files, requests };
+}
+
 function workout(id: string, dateKey: number, durationS: number, structureJson: string) {
   const record: PlanWorkoutRecord = {
     id,
@@ -85,9 +169,15 @@ async function harness() {
   });
   let sequence = 500;
   const changed = vi.fn(async (): Promise<void> => undefined);
+  const warned = vi.fn();
+  const clock = { nowMs: 884_764_800_000 };
+  const intervals = fakeIntervals();
   const operations = createPlanCalendarOperations({
     store,
-    calendar: createMemoryPlanCalendar(),
+    calendar: {
+      mirror: createMemoryPlanCalendar().mirror,
+      rideFile: createPlanMirrorCalendarAdapter(() => intervals.client).rideFile,
+    },
     identity: {
       deviceId: async () => "detail-test-device",
       newUlid: () => String(++sequence).padStart(26, "0"),
@@ -97,10 +187,11 @@ async function harness() {
       throw new TypeError("Plan Changes are not used here");
     },
     todayDateKey: () => TODAY,
-    now: () => 884_764_800_000,
+    now: () => clock.nowMs,
     calendarConnected: () => true,
     dateKeyOfMs: () => TODAY,
     changed,
+    logger: { warn: warned },
   });
   await createPlanRepository(store).replace(
     {
@@ -135,6 +226,7 @@ async function harness() {
         3_600,
         canonicalJson({ content: workoutContent("ftp-test", 60) }),
       ),
+      workout(MEASURED, TODAY - 1, 3_900, canonicalJson({ content: MEASURED_CONTENT })),
     ],
   );
   await store.run(
@@ -199,21 +291,82 @@ async function harness() {
     parts: readonly Part[],
     summary: Record<string, unknown> = {},
     averageWatts: number | null = 171,
+    {
+      fromIntervals = true,
+      sessionKey = RIDE,
+      providerActivityId = PROVIDER_ID,
+      recordIndex = 0,
+    }: {
+      fromIntervals?: boolean;
+      sessionKey?: string;
+      providerActivityId?: string;
+      recordIndex?: number;
+    } = {},
   ) => {
     const seconds = parts.reduce((sum, part) => sum + part.seconds, 0);
     await store.run(
       "INSERT INTO workout (workout_key, start_utc, tz_offset_s, name, dedup_cluster_id) VALUES (?, ?, 3600, NULL, ?)",
-      [RIDE, START_S, RIDE],
+      [sessionKey, START_S, sessionKey],
     );
     await store.run(
       `INSERT INTO session (session_key, workout_key, session_seq, sport, sub_sport, start_utc, tz_offset_s,
         local_date_key, moving_s, distance_m, is_transition, summary_json)
        VALUES (?, ?, 0, 'cycling', 'road', ?, 3600, ?, ?, 24100, 0, ?)`,
-      [RIDE, RIDE, START_S, TODAY, seconds, JSON.stringify(summary)],
+      [sessionKey, sessionKey, START_S, TODAY, seconds, JSON.stringify(summary)],
     );
-    await intervalsRecord(PROVIDER_ID, 0, { averageWatts });
+    if (fromIntervals)
+      await intervalsRecord(providerActivityId, recordIndex, { averageWatts, sessionKey });
   };
-  const laps = async (seconds: readonly number[]) => {
+  const lapsSource = async ({
+    candidateId,
+    rank,
+    bulkFit = false,
+  }: {
+    readonly candidateId: string;
+    readonly rank: number;
+    readonly bulkFit?: boolean;
+  }) => {
+    await store.run(
+      "INSERT INTO ingest_cluster_state (cluster_id, workout_key, topology_signature_json, cluster_report_json) VALUES (?, ?, '{}', ?)",
+      [
+        `cluster-${RIDE}`,
+        RIDE,
+        JSON.stringify({
+          canonical_sources: [
+            { concern: "0:lap[]", candidate_id: candidateId, rank },
+            { concern: "0:session.sport", candidate_id: candidateId, rank },
+          ],
+        }),
+      ],
+    );
+    if (!bulkFit) return;
+    await store.run(
+      "INSERT INTO source_artifact(artifact_key,source,lane,external_id,artifact_kind,archive_address,archive_rel_path,archive_epoch_s) VALUES(?,?,?,?,?,?,?,?)",
+      [
+        "8".repeat(64),
+        "intervals-icu",
+        "bulk-fit",
+        PROVIDER_ID,
+        "raw_file",
+        candidateId.slice(4, 68),
+        `1998/${candidateId.slice(4, 68)}.fit`,
+        START_S,
+      ],
+    );
+  };
+  const fileLaps = (
+    seconds: readonly number[],
+    { providerActivityId = PROVIDER_ID, startS = START_S, position = false }: FileLaps = {},
+  ) => {
+    const text = tcxFile(startS, seconds, position);
+    intervals.files.set(
+      providerActivityId,
+      async () =>
+        new Response(text, { status: 200, headers: { "content-type": "application/xml" } }),
+    );
+    return text;
+  };
+  const storedLaps = async (seconds: readonly number[]) => {
     let at = START_S;
     for (const [index, length] of seconds.entries()) {
       await store.run(
@@ -256,12 +409,13 @@ async function harness() {
     planWorkoutId: string,
     decision: "confirmed" | "suggested",
     providerActivityId = PROVIDER_ID,
+    activityId = RIDE,
   ) =>
     matches.observe({
-      id: `${"0".repeat(24)}M1`,
+      id: `${"0".repeat(24)}${activityId === RIDE ? "M1" : "M2"}`,
       planId: PLAN_ID,
       planWorkoutId,
-      activityId: RIDE,
+      activityId,
       providerActivityId,
       providerEventId: null,
       source: "heuristic",
@@ -285,31 +439,74 @@ async function harness() {
         decision: { kind: "rematch", planWorkoutId },
       }),
     );
-  const detail = async () => {
+  const confirm = async (planWorkoutId: string) =>
+    PlanCalendarRpcResultSchema.parse(
+      await operations["plan.calendar"]({
+        action: "decide-ride",
+        planId: PLAN_ID,
+        activityId: RIDE,
+        expected: { kind: "suggested", planWorkoutId },
+        decision: { kind: "confirm", planWorkoutId },
+      }),
+    );
+  const detail = async (activityId = RIDE, open = true) => {
     const read = PlanCalendarRpcResultSchema.parse(
-      await operations["plan.calendar"]({ action: "ride-plan-detail", activityId: RIDE }),
+      await operations["plan.calendar"]({ action: "ride-plan-detail", activityId, open }),
     );
     if (read.status !== "ride-plan-detail") throw new Error("Expected a ride plan detail");
     return read.detail;
   };
-  const stepsOf = async () => {
-    const read = await detail();
+  const stepsNow = async (activityId = RIDE, open = true) => {
+    const read = await detail(activityId, open);
     if (read.kind !== "steps") throw new Error("Expected steps");
     return read;
   };
+  const stepsOf = (activityId = RIDE) =>
+    vi.waitFor(
+      async () => {
+        const read = await stepsNow(activityId, false);
+        if (read.alignedBy.kind === "time" && read.alignedBy.reason === "reading") {
+          throw new Error("The laps are still being read");
+        }
+        return read;
+      },
+      { timeout: 30_000 },
+    );
+  const lapsRead = (activityId = RIDE) =>
+    vi.waitFor(
+      async () => {
+        const row = await store.get("SELECT read_at_ms FROM ride_file_read WHERE activity_id=?", [
+          activityId,
+        ]);
+        if (row === undefined) throw new Error("The laps are not stored yet");
+        return row;
+      },
+      { timeout: 30_000 },
+    );
   return {
     store,
+    clock,
     ride,
     intervalsRecord,
-    laps,
+    intervals,
+    lapsSource,
+    fileLaps,
+    laps: async (seconds: readonly number[]) => {
+      fileLaps(seconds);
+    },
+    storedLaps,
     fileStreams,
     intervalsStreams,
     match,
     matches,
     rematch,
+    confirm,
     detail,
+    stepsNow,
     stepsOf,
+    lapsRead,
     changed,
+    warned,
   };
 }
 
@@ -481,7 +678,7 @@ describe("plan.calendar ride-plan-detail", () => {
     if (read.alignedBy.kind !== "time" || read.alignedBy.chart.kind !== "power") {
       throw new Error("Expected a time chart");
     }
-    expect(read.alignedBy.reason).toBe("no-laps");
+    expect(read.alignedBy.reason).toBe("no-file");
     const points = read.alignedBy.chart.segments.flatMap((segment) => segment.points);
     expect(points.length).toBeLessThanOrEqual(300);
     expect(read.alignedBy.chart.segments[3]?.points[0]).toEqual([0, 230]);
@@ -574,17 +771,19 @@ describe("plan.calendar ride-plan-detail", () => {
     ).toEqual([140, 228, 126]);
   });
 
-  it("reports no laps when a lap in the file has no start time", async () => {
+  it("reports no laps when a lap in the athlete's own imported file has no start time", async () => {
     const test = await harness();
-    await test.ride(AS_PLANNED, { icu_ftp: 250 });
-    await test.laps(AS_PLANNED.map((part) => part.seconds));
+    await test.ride(AS_PLANNED, { icu_ftp: 250 }, 171, { fromIntervals: false });
+    await test.storedLaps(AS_PLANNED.map((part) => part.seconds));
     await test.store.run("UPDATE lap SET start_utc=NULL WHERE lap_seq=3");
     await test.fileStreams(AS_PLANNED);
     await test.match(CONTROLLED_EFFORT, "confirmed");
 
-    const read = await test.stepsOf();
+    const read = await test.stepsNow();
 
     expect(read.alignedBy).toMatchObject({ kind: "time", reason: "no-laps" });
+    expect(read.lapsReadAtMs).toBeNull();
+    expect(test.intervals.requests).toEqual([]);
   });
 
   it("returns only the whole ride when there is no stream and no lap", async () => {
@@ -596,7 +795,7 @@ describe("plan.calendar ride-plan-detail", () => {
 
     expect(read.alignedBy).toEqual({
       kind: "time",
-      reason: "no-laps",
+      reason: "no-file",
       chart: { kind: "none", reason: "no-power" },
     });
     expect(read.whole).toMatchObject({ doneS: 2_700, doneLoad: 48, doneAveragePowerW: 171 });
@@ -640,6 +839,8 @@ describe("plan.calendar ride-plan-detail", () => {
     await test.match(CONTROLLED_EFFORT, "suggested");
 
     expect(await test.detail()).toEqual({ kind: "not-confirmed" });
+    expect(await test.detail()).toEqual({ kind: "not-confirmed" });
+    expect(test.intervals.requests).toEqual([]);
   });
 
   it("returns the planned length only for a workout with no content", async () => {
@@ -660,6 +861,7 @@ describe("plan.calendar ride-plan-detail", () => {
         length: { kind: "short", seconds: 900 },
       },
     });
+    expect(test.intervals.requests).toEqual([]);
   });
 
   it("compares heart-rate zone time for a ride with no power", async () => {
@@ -776,5 +978,641 @@ describe("plan.calendar ride-plan-detail", () => {
 
     expect(read.heartRate).toBeNull();
     expect(read.alignedBy.chart).toEqual({ kind: "none", reason: "no-power" });
+  });
+});
+
+async function tableContents(store: {
+  all: (sql: string) => Promise<readonly Record<string, unknown>[]>;
+}) {
+  const tables = await store.all(
+    "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+  );
+  const contents = new Map<string, string>();
+  for (const { name } of tables) {
+    if (typeof name !== "string") continue;
+    const rows = await store.all(`SELECT * FROM "${name}"`);
+    contents.set(
+      name,
+      JSON.stringify(rows, (_, value: unknown) =>
+        value instanceof Uint8Array ? Buffer.from(value).toString("latin1") : value,
+      ),
+    );
+  }
+  return contents;
+}
+
+const MEASURED_PARTS: readonly Part[] = [
+  { seconds: 900, watts: 150, bpm: 120 },
+  { seconds: 600, watts: 228, bpm: 150 },
+  { seconds: 300, watts: 125, bpm: 130 },
+  { seconds: 600, watts: 229, bpm: 152 },
+  { seconds: 300, watts: 124, bpm: 131 },
+  { seconds: 600, watts: 230, bpm: 154 },
+  { seconds: 600, watts: 118, bpm: 125 },
+];
+
+describe("plan.calendar ride-plan-detail laps from the ride's original file", () => {
+  it("lines the device laps up with the plan and never counts intervals.icu's generated laps", async () => {
+    const test = await harness();
+    await test.ride(MEASURED_PARTS, { icu_ftp: 250 });
+    await test.storedLaps(GENERATED_LAPS);
+    test.fileLaps(DEVICE_LAPS);
+    await test.fileStreams(MEASURED_PARTS);
+    await test.match(MEASURED, "confirmed");
+
+    const read = await test.stepsOf();
+
+    if (read.alignedBy.kind !== "laps") throw new Error("Expected laps");
+    expect(
+      read.alignedBy.slots.map(({ firstStep, lastStep, plannedS, done }) => [
+        firstStep,
+        lastStep,
+        plannedS,
+        done.kind === "done" ? [done.seconds, done.length.kind] : null,
+      ]),
+    ).toEqual([
+      [0, 0, 900, [900, "as-planned"]],
+      [1, 1, 600, [600, "as-planned"]],
+      [2, 2, 300, [300, "as-planned"]],
+      [3, 3, 600, [600, "as-planned"]],
+      [4, 4, 300, [300, "as-planned"]],
+      [5, 5, 600, [600, "as-planned"]],
+      [6, 7, 600, [600, "as-planned"]],
+    ]);
+    expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
+  });
+
+  it("answers reading while the file downloads, and the laps on the next read", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.fileStreams(AS_PLANNED);
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+    const text = tcxFile(
+      START_S,
+      AS_PLANNED.map((part) => part.seconds),
+      false,
+    );
+    const pending: { answer?: (response: Response) => void } = {};
+    test.intervals.files.set(
+      PROVIDER_ID,
+      () =>
+        new Promise<Response>((resolve) => {
+          pending.answer = resolve;
+        }),
+    );
+
+    const first = await test.stepsNow();
+    await vi.waitFor(() => {
+      if (pending.answer === undefined) throw new Error("The file was not asked for yet");
+    });
+    const second = await test.stepsNow();
+    pending.answer?.(new Response(text, { status: 200 }));
+    await test.lapsRead();
+    const third = await test.stepsNow();
+
+    expect(first.alignedBy).toMatchObject({ kind: "time", reason: "reading" });
+    expect(second.alignedBy).toMatchObject({ kind: "time", reason: "reading" });
+    expect(first.lapsReadAtMs).toBeNull();
+    expect(first.whole).toEqual(third.whole);
+    expect(third.alignedBy.kind).toBe("laps");
+    expect(third.lapsReadAtMs).toBe(884_764_800_000);
+    expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
+  });
+
+  it("answers failed when the download fails, and tries again on the next open", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+    const text = tcxFile(
+      START_S,
+      AS_PLANNED.map((part) => part.seconds),
+      false,
+    );
+    let calls = 0;
+    test.intervals.files.set(PROVIDER_ID, async () => {
+      calls += 1;
+      return calls === 1 ? new Response("", { status: 503 }) : new Response(text);
+    });
+
+    const first = await test.stepsNow();
+    const failed = await test.stepsOf();
+    test.clock.nowMs += 60_000;
+    const retrying = await test.stepsNow();
+    await test.lapsRead();
+    const retried = await test.stepsNow();
+
+    expect(first.alignedBy).toMatchObject({ kind: "time", reason: "reading" });
+    expect(failed.alignedBy).toMatchObject({ kind: "time", reason: "failed" });
+    expect(failed.lapsReadAtMs).toBeNull();
+    expect(retrying.alignedBy).toMatchObject({ kind: "time", reason: "reading" });
+    expect(retried.alignedBy.kind).toBe("laps");
+    expect(test.intervals.requests).toEqual([
+      `GET /api/v1/activity/${PROVIDER_ID}/file`,
+      `GET /api/v1/activity/${PROVIDER_ID}/file`,
+    ]);
+  });
+
+  it("answers reading on the open that retries a failed read, and on every open while it runs", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+    const text = tcxFile(
+      START_S,
+      AS_PLANNED.map((part) => part.seconds),
+      false,
+    );
+    const retry: { answer?: (response: Response) => void } = {};
+    let calls = 0;
+    test.intervals.files.set(PROVIDER_ID, () => {
+      calls += 1;
+      if (calls === 1) return Promise.resolve(new Response("", { status: 503 }));
+      return new Promise<Response>((resolve) => {
+        retry.answer = resolve;
+      });
+    });
+
+    await test.stepsOf();
+    test.clock.nowMs += 1_000;
+    const soonAfter = await test.stepsNow();
+    const getsSoonAfter = test.intervals.requests.length;
+    test.clock.nowMs += 10_000;
+    const retrying = await test.stepsNow();
+    await vi.waitFor(() => {
+      if (retry.answer === undefined) throw new Error("The retry has not asked for the file yet");
+    });
+    test.clock.nowMs += 60_000;
+    const whileRetrying = await test.stepsNow();
+    retry.answer?.(new Response(text, { status: 200 }));
+    await test.lapsRead();
+
+    expect(soonAfter.alignedBy).toMatchObject({ kind: "time", reason: "failed" });
+    expect(getsSoonAfter).toBe(1);
+    expect(retrying.alignedBy).toMatchObject({ kind: "time", reason: "reading" });
+    expect(whileRetrying.alignedBy).toMatchObject({ kind: "time", reason: "reading" });
+    expect((await test.stepsNow()).alignedBy.kind).toBe("laps");
+    expect(test.intervals.requests).toHaveLength(2);
+  });
+
+  it("lets a poll that runs while the laps are read stop at a failed read, with one download", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+    test.intervals.files.set(PROVIDER_ID, async () => new Response("", { status: 503 }));
+
+    const reasons: string[] = [];
+    for (let poll = 0; poll < 20; poll += 1) {
+      const read = await test.stepsNow();
+      const reason = read.alignedBy.kind === "time" ? read.alignedBy.reason : "laps";
+      reasons.push(reason);
+      if (reason !== "reading") break;
+      await vi.waitFor(() => {
+        if (test.intervals.requests.length === 0) throw new Error("The file was not asked for yet");
+      });
+      test.clock.nowMs += 1_500;
+    }
+
+    expect(reasons.at(-1)).toBe("failed");
+    expect(reasons.length).toBeLessThan(20);
+    expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
+  });
+
+  it("answers failed to a poll long after a failed read without downloading again, and reads again on the next open", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+    test.intervals.files.set(PROVIDER_ID, async () => new Response("", { status: 503 }));
+
+    await test.stepsNow();
+    await test.stepsOf();
+    test.clock.nowMs += 60_000;
+    const polled = await test.stepsNow(RIDE, false);
+    const getsAfterPoll = test.intervals.requests.length;
+    const opened = await test.stepsNow(RIDE, true);
+
+    expect(polled.alignedBy).toMatchObject({ kind: "time", reason: "failed" });
+    expect(getsAfterPoll).toBe(1);
+    expect(opened.alignedBy).toMatchObject({ kind: "time", reason: "reading" });
+    await vi.waitFor(() => {
+      expect(test.intervals.requests).toHaveLength(2);
+    });
+  });
+
+  it("answers one-lap when the file has one lap for the whole ride", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    test.fileLaps([2_700]);
+    await test.fileStreams(AS_PLANNED);
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+
+    const read = await test.stepsOf();
+
+    expect(read.alignedBy).toMatchObject({ kind: "time", reason: "one-lap" });
+    expect(read.lapsReadAtMs).toBe(884_764_800_000);
+    expect(read.whole.length).toEqual({ kind: "as-planned" });
+  });
+
+  it("says intervals.icu has no original file for a ride, and never asks again", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.storedLaps(AS_PLANNED.map((part) => part.seconds));
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+
+    const read = await test.stepsOf();
+    await test.stepsNow();
+    await test.stepsNow();
+
+    expect(read.alignedBy).toMatchObject({ kind: "time", reason: "no-file" });
+    expect(read.lapsReadAtMs).toBe(884_764_800_000);
+    expect(await test.store.all("SELECT * FROM ride_file_read")).toEqual([
+      { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "no-file" },
+    ]);
+    expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
+  });
+
+  it("finds no laps in an original GPX file, keeps that apart from no file, and never asks again", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+    const gpx = readFileSync(
+      new URL("../../kernel-node/tests/fixtures/ingest/fallback-cycling.gpx", import.meta.url),
+    );
+    test.intervals.files.set(PROVIDER_ID, async () => new Response(gpx, { status: 200 }));
+
+    const read = await test.stepsOf();
+    await test.stepsNow();
+
+    expect(read.alignedBy).toMatchObject({ kind: "time", reason: "no-laps" });
+    expect(read.lapsReadAtMs).toBe(884_764_800_000);
+    expect(await test.store.all("SELECT * FROM ride_file_read")).toEqual([
+      { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "file" },
+    ]);
+    expect(await test.store.all("SELECT * FROM ride_file_lap")).toEqual([]);
+    expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
+  });
+
+  it("keeps a file whose laps can't be stored as a file with no laps, and never asks again", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+    test.fileLaps([40_000_000]);
+
+    const read = await test.stepsOf();
+    test.clock.nowMs += 60_000;
+    await test.stepsNow();
+    test.clock.nowMs += 60_000;
+    await test.stepsNow();
+
+    expect(read.alignedBy).toMatchObject({ kind: "time", reason: "no-laps" });
+    expect(await test.store.all("SELECT * FROM ride_file_read")).toEqual([
+      { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "file" },
+    ]);
+    expect(await test.store.all("SELECT * FROM ride_file_lap")).toEqual([]);
+    expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
+  });
+
+  it("keeps a file it recognises but can't read as a file with no laps, and never asks again", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+    const text = tcxFile(START_S, [2_700], false);
+    test.intervals.files.set(
+      PROVIDER_ID,
+      async () =>
+        new Response(new Uint8Array([0x50, 0x4b, 0x03, 0x04, ...new TextEncoder().encode(text)]), {
+          status: 200,
+        }),
+    );
+
+    const read = await test.stepsOf();
+    test.clock.nowMs += 60_000;
+    const reopened = await test.stepsNow();
+
+    expect(read.alignedBy).toMatchObject({ kind: "time", reason: "no-laps" });
+    expect(reopened.alignedBy).toMatchObject({ kind: "time", reason: "no-laps" });
+    expect(await test.store.all("SELECT * FROM ride_file_read")).toEqual([
+      { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "file" },
+    ]);
+    expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
+  });
+
+  it("stops downloading a file once it passes 128 MiB, and keeps it as a file with no laps", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+    const cap = 128 * 1_048_576;
+    const chunk = new Uint8Array(1_048_576).fill(0x20);
+    const sent = { bytes: 0, cancelled: false };
+    test.intervals.files.set(
+      PROVIDER_ID,
+      async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            pull(controller) {
+              if (sent.bytes >= cap + 8 * chunk.byteLength) {
+                controller.close();
+                return;
+              }
+              sent.bytes += chunk.byteLength;
+              controller.enqueue(chunk);
+            },
+            cancel() {
+              sent.cancelled = true;
+            },
+          }),
+          { status: 200 },
+        ),
+    );
+
+    await test.stepsNow();
+    await test.lapsRead();
+    const read = await test.stepsNow();
+
+    expect(read.alignedBy).toMatchObject({ kind: "time", reason: "no-laps" });
+    expect(sent.cancelled).toBe(true);
+    expect(sent.bytes).toBeLessThanOrEqual(cap + 4 * chunk.byteLength);
+    expect(await test.store.all("SELECT * FROM ride_file_read")).toEqual([
+      { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "file" },
+    ]);
+    expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
+  });
+
+  it(
+    "keeps a crafted FIT that runs its reader out of memory or time as a file with no laps, stays up, and never asks again",
+    { timeout: 60_000 },
+    async () => {
+      const test = await harness();
+      await test.ride(AS_PLANNED, { icu_ftp: 250 });
+      await test.match(CONTROLLED_EFFORT, "confirmed");
+      const crafted = gzipSync(lapFloodFit(20_000_000));
+      test.intervals.files.set(PROVIDER_ID, async () => new Response(crafted, { status: 200 }));
+      let longestTickMs = 0;
+      let lastTick = performance.now();
+      const ticker = setInterval(() => {
+        const now = performance.now();
+        longestTickMs = Math.max(longestTickMs, now - lastTick);
+        lastTick = now;
+      }, 10);
+      onTestFinished(() => clearInterval(ticker));
+
+      const first = await test.stepsNow();
+      const read = await test.stepsOf();
+      test.clock.nowMs += 60_000;
+      const reopened = await test.stepsNow();
+
+      expect(crafted.byteLength).toBeLessThan(64 * 1_024);
+      expect(first.alignedBy).toMatchObject({ kind: "time", reason: "reading" });
+      expect(read.alignedBy).toMatchObject({ kind: "time", reason: "no-laps" });
+      expect(reopened.alignedBy).toMatchObject({ kind: "time", reason: "no-laps" });
+      expect(longestTickMs).toBeLessThan(500);
+      expect(await test.store.all("SELECT * FROM ride_file_read")).toEqual([
+        { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "file" },
+      ]);
+      expect(test.warned).toHaveBeenCalledWith(
+        expect.stringMatching(/^ride_file_parse_(?:out_of_memory|timed_out)$/u),
+      );
+      expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
+    },
+  );
+
+  it("reads a FIT file its reader throws on again on the next open, and keeps nothing", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+    test.intervals.files.set(
+      PROVIDER_ID,
+      async () => new Response(DATA_BEFORE_DEFINITION_FIT, { status: 200 }),
+    );
+
+    const failed = await test.stepsOf();
+    test.clock.nowMs += 60_000;
+    const retrying = await test.stepsNow();
+    const failedAgain = await test.stepsOf();
+
+    expect(failed.alignedBy).toMatchObject({ kind: "time", reason: "failed" });
+    expect(retrying.alignedBy).toMatchObject({ kind: "time", reason: "reading" });
+    expect(failedAgain.alignedBy).toMatchObject({ kind: "time", reason: "failed" });
+    expect(await test.store.all("SELECT * FROM ride_file_read")).toEqual([]);
+    expect(test.intervals.requests).toEqual([
+      `GET /api/v1/activity/${PROVIDER_ID}/file`,
+      `GET /api/v1/activity/${PROVIDER_ID}/file`,
+    ]);
+  });
+
+  it.each([
+    { status: 503, reason: "failed" },
+    { status: 404, reason: "no-file" },
+  ])(
+    "stops reading the body of a $status answer at once, and answers $reason",
+    async ({ status, reason }) => {
+      const test = await harness();
+      await test.ride(AS_PLANNED, { icu_ftp: 250 });
+      await test.match(CONTROLLED_EFFORT, "confirmed");
+      const chunk = new Uint8Array(1_048_576).fill(0x20);
+      const sent = { bytes: 0, cancelled: false };
+      test.intervals.files.set(
+        PROVIDER_ID,
+        async () =>
+          new Response(
+            new ReadableStream<Uint8Array>({
+              pull(controller) {
+                if (sent.bytes >= 256 * chunk.byteLength) {
+                  controller.close();
+                  return;
+                }
+                sent.bytes += chunk.byteLength;
+                controller.enqueue(chunk);
+              },
+              cancel() {
+                sent.cancelled = true;
+              },
+            }),
+            { status },
+          ),
+      );
+
+      const read = await test.stepsOf();
+
+      expect(read.alignedBy).toMatchObject({ kind: "time", reason });
+      expect(sent.cancelled).toBe(true);
+      expect(sent.bytes).toBeLessThanOrEqual(4 * chunk.byteLength);
+      expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
+    },
+  );
+
+  it("reads the file again on a later open when intervals.icu answered with something that isn't a ride file", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+    const text = tcxFile(
+      START_S,
+      AS_PLANNED.map((part) => part.seconds),
+      false,
+    );
+    let calls = 0;
+    test.intervals.files.set(PROVIDER_ID, async () => {
+      calls += 1;
+      return calls === 1
+        ? new Response("<html><body>Sign in to this network</body></html>", { status: 200 })
+        : new Response(text, { status: 200 });
+    });
+
+    const failed = await test.stepsOf();
+    test.clock.nowMs += 60_000;
+    await test.stepsNow();
+    await test.lapsRead();
+    const retried = await test.stepsNow();
+
+    expect(failed.alignedBy).toMatchObject({ kind: "time", reason: "failed" });
+    expect(failed.lapsReadAtMs).toBeNull();
+    expect(retried.alignedBy.kind).toBe("laps");
+    expect(test.intervals.requests).toEqual([
+      `GET /api/v1/activity/${PROVIDER_ID}/file`,
+      `GET /api/v1/activity/${PROVIDER_ID}/file`,
+    ]);
+  });
+
+  it("downloads each confirmed ride's file once, and none before the match is confirmed", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.ride(FTP_TEST_RIDE, { icu_ftp: 250 }, 171, {
+      sessionKey: OTHER_RIDE,
+      providerActivityId: "i199802",
+      recordIndex: 2,
+    });
+    test.fileLaps(AS_PLANNED.map((part) => part.seconds));
+    test.fileLaps(
+      FTP_TEST_RIDE.map((part) => part.seconds),
+      { providerActivityId: "i199802" },
+    );
+    await test.match(CONTROLLED_EFFORT, "suggested");
+
+    await test.detail();
+    await test.detail();
+    const before = [...test.intervals.requests];
+    expect(await test.confirm(CONTROLLED_EFFORT)).toMatchObject({ status: "ride" });
+    const confirmed = await test.stepsOf();
+    await test.stepsNow();
+    await test.stepsNow();
+    await test.match(FTP_TEST, "confirmed", "i199802", OTHER_RIDE);
+    const other = await test.stepsOf(OTHER_RIDE);
+    await test.stepsNow(OTHER_RIDE);
+    await test.stepsNow();
+
+    expect(before).toEqual([]);
+    expect(confirmed.alignedBy.kind).toBe("laps");
+    expect(other.alignedBy.kind).toBe("laps");
+    expect(test.intervals.requests).toEqual([
+      `GET /api/v1/activity/${PROVIDER_ID}/file`,
+      "GET /api/v1/activity/i199802/file",
+    ]);
+  });
+
+  it("lines up a ride imported from the athlete's own file with its laps, without asking intervals.icu", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 }, 171, { fromIntervals: false });
+    await test.storedLaps(AS_PLANNED.map((part) => part.seconds));
+    await test.fileStreams(AS_PLANNED);
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+
+    const read = await test.stepsNow();
+
+    expect(read.alignedBy.kind).toBe("laps");
+    expect(read.lapsReadAtMs).toBeNull();
+    expect(test.intervals.requests).toEqual([]);
+  });
+
+  it("lines a ride up with the laps of the athlete's own FIT file, without downloading, when intervals.icu also has it", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.storedLaps(AS_PLANNED.map((part) => part.seconds));
+    await test.lapsSource({ candidateId: `fit:${"9".repeat(64)}:0:0`, rank: 400 });
+    test.fileLaps([2_700]);
+    await test.fileStreams(AS_PLANNED);
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+
+    const read = await test.stepsNow();
+
+    expect(read.alignedBy.kind).toBe("laps");
+    expect(read.lapsReadAtMs).toBeNull();
+    expect(test.intervals.requests).toEqual([]);
+  });
+
+  it("downloads the original file when the stored laps came from intervals.icu's generated FIT file", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.storedLaps(AS_PLANNED.map((part) => part.seconds));
+    await test.lapsSource({ candidateId: `fit:${"9".repeat(64)}:0:0`, rank: 400, bulkFit: true });
+    test.fileLaps([2_700]);
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+
+    const read = await test.stepsOf();
+
+    expect(read.alignedBy).toMatchObject({ kind: "time", reason: "one-lap" });
+    expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
+  });
+
+  it("downloads the original file when the athlete's own file is a TCX, which ranks below intervals.icu", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.storedLaps(AS_PLANNED.map((part) => part.seconds));
+    await test.lapsSource({ candidateId: `tcx:${"9".repeat(64)}:0:0`, rank: 200 });
+    test.fileLaps([2_700]);
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+
+    const read = await test.stepsOf();
+
+    expect(read.alignedBy).toMatchObject({ kind: "time", reason: "one-lap" });
+    expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
+  });
+
+  it("keeps only each lap's start, elapsed and timer seconds, and nothing else from the file", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+    const text = test.fileLaps(
+      AS_PLANNED.map((part) => part.seconds),
+      { position: true },
+    );
+    const before = await tableContents(test.store);
+
+    await test.stepsOf();
+    const after = await tableContents(test.store);
+
+    const columns = async (table: string) =>
+      (await test.store.all(`PRAGMA table_info(${table})`)).map((column) => column.name);
+    expect(await columns("ride_file_read")).toEqual(["activity_id", "read_at_ms", "outcome"]);
+    expect(await columns("ride_file_lap")).toEqual([
+      "activity_id",
+      "lap_seq",
+      "start_utc",
+      "elapsed_s",
+      "timer_s",
+    ]);
+    expect([...after.keys()].filter((table) => after.get(table) !== before.get(table))).toEqual([
+      "ride_file_lap",
+      "ride_file_read",
+    ]);
+    expect(await test.store.all("SELECT * FROM ride_file_read")).toEqual([
+      { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "file" },
+    ]);
+    let at = START_S;
+    expect(await test.store.all("SELECT * FROM ride_file_lap ORDER BY lap_seq")).toEqual(
+      AS_PLANNED.map((part, index) => {
+        const lap = {
+          activity_id: RIDE,
+          lap_seq: index,
+          start_utc: at,
+          elapsed_s: part.seconds,
+          timer_s: part.seconds,
+        };
+        at += part.seconds;
+        return lap;
+      }),
+    );
+    const stored = [...after.values()].join("\n");
+    expect(text).toContain(String(SYNTHETIC_POSITION.lat));
+    expect(stored).not.toContain(String(SYNTHETIC_POSITION.lat));
+    expect(stored).not.toContain(String(SYNTHETIC_POSITION.lon));
+    expect(stored).not.toContain("TrainingCenterDatabase");
   });
 });

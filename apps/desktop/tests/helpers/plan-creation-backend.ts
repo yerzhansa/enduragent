@@ -33,6 +33,7 @@ import {
   landIcuRideSettings,
 } from "./icu-ftp-fake.js";
 import { seedPastFtpChange } from "./past-ftp-change.js";
+import { createFakeRideFiles, type FakeRideFile } from "./ride-file-fake.js";
 import type { PlanMirrorCalendarPort } from "@enduragent/engine";
 import type { CalendarMirrorPort } from "@enduragent/engine/calendar";
 import { createCyclingPlanFtpAdapter } from "@enduragent/sport-cycling";
@@ -176,6 +177,13 @@ export class PlanCreationBackend {
   private changes: ReturnType<typeof createPlanChangeOperations> | undefined;
   private planning: PlanningOperations | undefined;
   private calendarDrain: PlanCalendarDrain | undefined;
+  private calendar:
+    | {
+        readonly store: SqlStore & MigratorStore;
+        readonly operations: ReturnType<typeof createPlanCalendarOperations>;
+      }
+    | undefined;
+  readonly rideFiles = createFakeRideFiles();
   planStateReadFails = false;
   planListReadFails = false;
   private sequence = 0;
@@ -583,8 +591,10 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
   }
 
   private calendarOperations() {
-    return createPlanCalendarOperations({
-      store: this.requireStore(),
+    const store = this.requireStore();
+    if (this.calendar?.store === store) return this.calendar.operations;
+    const operations = createPlanCalendarOperations({
+      store,
       todayDateKey: () => Number(this.civilDate.replaceAll("-", "")),
       calendarConnected: () =>
         this.options.calendarConnected ?? this.options.calendar !== undefined,
@@ -595,7 +605,10 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
         await this.calendarDrain?.kick();
         await this.calendarDrain?.idle();
       },
-      calendar: { mirror: this.options.calendar?.mirror ?? NO_CALENDAR },
+      calendar: {
+        mirror: this.options.calendar?.mirror ?? NO_CALENDAR,
+        rideFile: this.rideFiles.port,
+      },
       coachText: this.verdicts,
       ftp: { icu: this.icuFtp.port, athleteId: () => "i1998" },
       refreshFtp: () => this.syncFtp(),
@@ -610,6 +623,8 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
         return this.changes["plan_change.apply"](request);
       },
     });
+    this.calendar = { store, operations };
+    return operations;
   }
 
   async saveWeekDeliverySetting(weekDelivery: "send-each-week" | "approve-each-week") {
@@ -1243,6 +1258,7 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
     readonly distanceM: number;
     readonly averageWatts?: number;
     readonly subSport?: string;
+    readonly file?: FakeRideFile;
     readonly match?: {
       readonly planId: string;
       readonly planWorkoutId: string;
@@ -1311,11 +1327,16 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
               type: "Ride",
             },
             concerns: {},
-            dedup: {},
+            dedup: { start_utc: startUtc / 1000 },
             schema_version: 1,
           }),
           artifact,
         ],
+      );
+      this.rideFiles.seed(
+        external,
+        { startS: startUtc / 1000, movingS: ride.movingS },
+        ride.file ?? {},
       );
     }
     if (ride.match === undefined) return;
