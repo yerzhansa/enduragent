@@ -20,6 +20,7 @@
       "list": {
         "doneAsPlanned": "계획대로 완료",
         "doneDifferently": "계획과 다르게 완료",
+        "earlierPlanWeek": "{{plan}}, {{date}} 종료 · 훈련 {{week}}주차",
         "extra": "추가",
         "first": "활동 · {{group}}",
         "isThis": "{{name}} 워크아웃인가요? 확인",

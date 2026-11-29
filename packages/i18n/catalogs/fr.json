@@ -20,6 +20,7 @@
       "list": {
         "doneAsPlanned": "Réalisé comme prévu",
         "doneDifferently": "Réalisé autrement",
+        "earlierPlanWeek": "{{plan}}, terminé le {{date}} · Semaine d’entraînement {{week}}",
         "extra": "Supplémentaire",
         "first": "Activités · {{group}}",
         "isThis": "Est-ce {{name}} ? Confirmer",

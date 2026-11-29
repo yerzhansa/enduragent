@@ -110,23 +110,17 @@ export function createPlanCalendarOperations(
           return readPlanCalendar(
             {
               store: deps.store,
+              identity: deps.identity,
               todayDateKey: deps.todayDateKey(),
               calendarConnected: deps.calendarConnected(),
               dateKeyOfMs: deps.dateKeyOfMs,
               athleteId: ftp.athleteId(),
+              logger: deps.logger,
             },
             request,
           );
         case "rides":
-          return readRides(
-            {
-              store: deps.store,
-              identity: deps.identity,
-              todayDateKey: deps.todayDateKey(),
-              rideFtp,
-            },
-            request,
-          );
+          return readRides({ ...deps, rideFtp }, request);
         case "decide-ride": {
           const decided = await decideRide({ ...deps, rideFtp }, request);
           if (decided.status !== "ride") return decided;
@@ -138,11 +132,7 @@ export function createPlanCalendarOperations(
           return decided;
         }
         case "ride-plan-detail":
-          return readRidePlanDetail(
-            { store: deps.store, todayDateKey: deps.todayDateKey, rideFtp, laps },
-            request.activityId,
-            request.open,
-          );
+          return readRidePlanDetail({ ...deps, rideFtp, laps }, request.activityId, request.open);
         case "read-review":
           return review.read(request.activityId);
         case "write-verdict":

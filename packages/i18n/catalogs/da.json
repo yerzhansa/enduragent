@@ -20,6 +20,7 @@
       "list": {
         "doneAsPlanned": "Gennemført som planlagt",
         "doneDifferently": "Gennemført anderledes",
+        "earlierPlanWeek": "{{plan}}, afsluttet {{date}} · Træningsuge {{week}}",
         "extra": "Ekstra",
         "first": "Aktiviteter · {{group}}",
         "isThis": "Er det {{name}}? Bekræft",

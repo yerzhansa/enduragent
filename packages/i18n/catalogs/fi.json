@@ -20,6 +20,7 @@
       "list": {
         "doneAsPlanned": "Tehty suunnitellusti",
         "doneDifferently": "Tehty eri tavalla",
+        "earlierPlanWeek": "{{plan}}, päättyi {{date}} · Harjoitusviikko {{week}}",
         "extra": "Ylimääräinen",
         "first": "Suoritukset · {{group}}",
         "isThis": "Onko tämä {{name}}? Vahvista",

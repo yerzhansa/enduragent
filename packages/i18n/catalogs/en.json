@@ -115,6 +115,7 @@
       "list": {
         "doneAsPlanned": "Done as planned",
         "doneDifferently": "Done differently",
+        "earlierPlanWeek": "{{plan}}, ended {{date}} · Training Week {{week}}",
         "extra": "Extra",
         "first": "Activities · {{group}}",
         "isThis": "Is this {{name}}? Confirm",

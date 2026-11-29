@@ -253,6 +253,7 @@ describe("001_init migration", () => {
       { version: 39, name: "039_plan_workout_note" },
       { version: 40, name: "040_plan_start_ftp" },
       { version: 41, name: "041_ride_file_laps" },
+      { version: 42, name: "042_plan_workout_match_activity" },
     ]);
     expect(typeof MIGRATIONS[0].sql).toBe("string");
     expect(MIGRATIONS[0].sql).toContain("CREATE TABLE athlete");

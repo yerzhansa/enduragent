@@ -20,6 +20,7 @@
       "list": {
         "doneAsPlanned": "按计划完成",
         "doneDifferently": "完成情况与计划不同",
+        "earlierPlanWeek": "{{plan}}，已于 {{date}} 结束 · 第 {{week}} 训练周",
         "extra": "额外",
         "first": "活动 · {{group}}",
         "isThis": "这是 {{name}} 吗？确认",

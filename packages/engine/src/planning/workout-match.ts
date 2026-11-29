@@ -88,6 +88,21 @@ export function isRacePlanWorkout(workout: Pick<PlanWorkoutRecord, "structureJso
   }
 }
 
+function isEventPlanWorkout(workout: Pick<PlanWorkoutRecord, "structureJson">): boolean {
+  let structure: unknown;
+  try {
+    structure = JSON.parse(workout.structureJson);
+  } catch {
+    return false;
+  }
+  return (
+    typeof structure === "object" &&
+    structure !== null &&
+    "kind" in structure &&
+    structure.kind === "event"
+  );
+}
+
 function qualified(workout: PlanWorkoutRecord, activity: PlanActivityObservation): boolean {
   if (
     workout.dateKey !== activity.dateKey ||
@@ -95,8 +110,16 @@ function qualified(workout: PlanWorkoutRecord, activity: PlanActivityObservation
   ) {
     return false;
   }
-  if (workout.durationS === null || activity.durationS === null) return true;
+  if (isEventPlanWorkout(workout) || workout.durationS === null || activity.durationS === null) {
+    return true;
+  }
   return Math.abs(workout.durationS - activity.durationS) <= differenceLimit(workout.durationS);
+}
+
+function candidateRank(workout: PlanWorkoutRecord, activity: PlanActivityObservation) {
+  return isEventPlanWorkout(workout)
+    ? { group: 0, order: -(activity.durationS ?? 0) }
+    : { group: 1, order: durationDifference(workout, activity) ?? 0 };
 }
 
 function positiveSeconds(value: number | null): number | null {
@@ -127,10 +150,12 @@ export async function refreshPlanWorkoutMatches(input: {
   readonly activities: readonly PlanActivityObservation[];
   readonly matches: readonly PlanWorkoutMatchRecord[];
 }> {
-  const [activities, providerIdentities, existing] = await Promise.all([
+  await input.repository.dropHeldSuggestions(input.planId);
+  const [activities, providerIdentities, existing, pairings] = await Promise.all([
     input.repository.listActivities(input.startDateKey, input.endDateKey),
     input.repository.readProviderIdentities(input.planId),
     input.repository.readForPlan(input.planId),
+    input.repository.readPairings(input.startDateKey, input.endDateKey),
   ]);
   const eligibleWorkouts = input.workouts.filter(
     (workout) =>
@@ -144,9 +169,11 @@ export async function refreshPlanWorkoutMatches(input: {
   const workoutById = new Map(eligibleWorkouts.map((workout) => [workout.id, workout]));
   const activityById = new Map(activities.map((activity) => [activity.activityId, activity]));
   const deviceId = await input.identity.deviceId();
-  const stale = existing.filter((match) => stalePairing(match, activityById));
-  for (const match of stale) await input.repository.withdraw(match.id);
-  const held = existing.filter((match) => match.decision === "confirmed" && !stale.includes(match));
+  const stale = new Set(
+    pairings.filter((match) => stalePairing(match, activityById)).map((match) => match.id),
+  );
+  for (const id of stale) await input.repository.withdraw(id);
+  const held = existing.filter((match) => match.decision === "confirmed" && !stale.has(match.id));
   const usedWorkoutIds = new Set(held.map((match) => match.planWorkoutId));
   const usedActivityIds = new Set(held.map((match) => match.activityId));
 
@@ -180,6 +207,30 @@ export async function refreshPlanWorkoutMatches(input: {
     }
   }
 
+  const known = new Set(input.workouts.map((workout) => workout.id));
+  const open = new Map(
+    existing
+      .filter(
+        (match) =>
+          match.decision === "suggested" &&
+          known.has(match.planWorkoutId) &&
+          !usedWorkoutIds.has(match.planWorkoutId) &&
+          !usedActivityIds.has(match.activityId),
+      )
+      .map((match) => [match.id, match]),
+  );
+  const longestRide = new Map(
+    eligibleWorkouts.filter(isEventPlanWorkout).flatMap((workout): [string, string][] => {
+      const longest = activities
+        .filter((activity) => qualified(workout, activity))
+        .sort(
+          (left, right) =>
+            (right.durationS ?? 0) - (left.durationS ?? 0) ||
+            left.activityId.localeCompare(right.activityId),
+        )[0];
+      return longest === undefined ? [] : [[workout.id, longest.activityId]];
+    }),
+  );
   const candidates = eligibleWorkouts
     .filter((workout) => !usedWorkoutIds.has(workout.id))
     .flatMap((workout) =>
@@ -187,47 +238,53 @@ export async function refreshPlanWorkoutMatches(input: {
         .filter(
           (activity) => !usedActivityIds.has(activity.activityId) && qualified(workout, activity),
         )
-        .map((activity) => ({
-          workout,
-          activity,
-          difference: durationDifference(workout, activity) ?? 0,
-        })),
+        .map((activity) => ({ workout, activity, rank: candidateRank(workout, activity) })),
     )
     .sort(
       (left, right) =>
-        left.difference - right.difference ||
+        left.rank.group - right.rank.group ||
+        left.rank.order - right.rank.order ||
         left.workout.id.localeCompare(right.workout.id) ||
         left.activity.activityId.localeCompare(right.activity.activityId),
     );
-  for (const candidate of candidates) {
-    if (
-      usedWorkoutIds.has(candidate.workout.id) ||
-      usedActivityIds.has(candidate.activity.activityId)
-    ) {
-      continue;
-    }
+  for (const { workout, activity } of candidates) {
+    if (usedWorkoutIds.has(workout.id) || usedActivityIds.has(activity.activityId)) continue;
+    const takesTheDay = longestRide.get(workout.id) === activity.activityId;
+    const askedByAnother = [...open.values()].some(
+      (match) => match.activityId === activity.activityId && match.planWorkoutId !== workout.id,
+    );
+    if (askedByAnother && !takesTheDay) continue;
     const stamp = input.identity.stamp();
     const match = await input.repository.observe({
       id: input.identity.newId(),
       planId: input.planId,
-      planWorkoutId: candidate.workout.id,
-      activityId: candidate.activity.activityId,
-      providerActivityId: candidate.activity.providerActivityId,
+      planWorkoutId: workout.id,
+      activityId: activity.activityId,
+      providerActivityId: activity.providerActivityId,
       providerEventId: null,
       source: "heuristic",
       decision: "suggested",
-      activityDateKey: candidate.activity.dateKey,
-      activitySport: candidate.activity.sport,
-      activityDurationS: positiveSeconds(candidate.activity.durationS),
+      activityDateKey: activity.dateKey,
+      activitySport: activity.sport,
+      activityDurationS: positiveSeconds(activity.durationS),
       observedAtMs: stamp.physicalMs,
       decidedAtMs: null,
       deviceId,
       hlcPhysicalMs: stamp.physicalMs,
       hlcCounter: stamp.counter,
     });
-    if (match !== null && match.decision !== "rejected" && match.decision !== "unpaired") {
-      usedWorkoutIds.add(candidate.workout.id);
-      usedActivityIds.add(candidate.activity.activityId);
+    if (match === null || match.decision === "rejected" || match.decision === "unpaired") continue;
+    usedWorkoutIds.add(workout.id);
+    usedActivityIds.add(activity.activityId);
+    if (match.decision !== "suggested" || !isEventPlanWorkout(workout)) continue;
+    for (const other of open.values()) {
+      if (
+        other.id !== match.id &&
+        (other.activityId === activity.activityId || other.planWorkoutId === workout.id)
+      ) {
+        await input.repository.withdraw(other.id);
+        open.delete(other.id);
+      }
     }
   }
   return {
