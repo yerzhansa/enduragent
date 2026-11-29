@@ -195,8 +195,6 @@ describe("LLM cache control — Anthropic system breakpoint", () => {
       cacheControl: { type: "ephemeral" },
     });
     expect(captured?.messages?.[0].providerOptions).toBeUndefined();
-    // The caller's array must be left untouched — it feeds the retry loop and
-    // the assembled-hash basis.
     expect((callerMessages[0] as { providerOptions?: unknown }).providerOptions).toBeUndefined();
     expect((callerMessages[1] as { providerOptions?: unknown }).providerOptions).toBeUndefined();
   });
