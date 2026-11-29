@@ -64,6 +64,68 @@
         "saving": "Zapisywanie notatki…",
         "title": "Twoja notatka"
       },
+      "planned": {
+        "cell": {
+          "at": "{{length}} przy {{target}}",
+          "easy": "{{length}} lekko",
+          "load": "{{length}} · Obciążenie treningowe {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "Wykres nie jest dopasowany do okrążeń, więc postój lub długa rozgrzewka przesuwa linię.",
+          "captionLaps": "Kroki są dopasowane do okrążeń w twoim pliku, więc długa rozgrzewka lub postój na światłach nie przesuwa powtórzeń. Przy przejeździe bez pomiaru mocy wykres pokazuje zamiast tego twoje tętno na tle zaplanowanych stref.",
+          "label": "Wykres: zaplanowane kroki jako cieniowane pola, wykonana moc jako linia.",
+          "legend": "Cieniowane: zaplanowane · linia: wykonane",
+          "long": "+{{time}}",
+          "short": "{{time}} krócej",
+          "title": "Zaplanowane kroki i twoja moc, dopasowane do okrążeń",
+          "titleByTime": "Zaplanowane kroki i twoja moc według czasu od startu",
+          "tooMany": "Ten trening ma zbyt wiele kroków, by go narysować."
+        },
+        "diff": {
+          "above": "{{watts}} W powyżej",
+          "asPlanned": "Zgodnie z planem",
+          "below": "{{watts}} W poniżej",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} dłużej",
+          "short": "{{length}} krócej"
+        },
+        "difference": "Różnica",
+        "done": "Wykonane",
+        "heartRate": {
+          "ftpTest": "Test FTP wymaga pomiaru mocy, więc tętno nie może ustalić twojego FTP.",
+          "title": "Tętno, bez pomiaru mocy",
+          "zone": "Zaplanowane: {{planned}} w strefie {{zone}}. Wykonane: {{done}}, w tym {{percent}}% w strefie tętna {{zone}}.",
+          "zones": "Zaplanowane: {{planned}} w strefach {{from}}–{{to}}. Wykonane: {{done}}, w tym {{percent}}% w strefach tętna {{from}}–{{to}}."
+        },
+        "length": {
+          "minutes": "{{minutes}} min",
+          "minutesSeconds": "{{minutes}} min {{seconds}} s",
+          "seconds": "{{seconds}} s"
+        },
+        "line": {
+          "failed": "Nie udało się odczytać okrążeń z twojego pliku, więc porównywany jest tylko cały przejazd.",
+          "lapsDontMatch": "Twoje okrążenia nie pasują do zaplanowanych kroków, więc porównywany jest tylko cały przejazd.",
+          "noHeartRateZones": "Ten przejazd nie ma pomiaru mocy, a intervals.icu nie ma dla niego stref tętna, więc porównywany jest tylko czas trwania.",
+          "noLaps": "W twoim pliku nie znaleziono okrążeń, więc porównywany jest tylko cały przejazd.",
+          "noPowerOrHeartRate": "Ten przejazd nie ma pomiaru mocy ani tętna, więc porównywany jest tylko czas trwania.",
+          "noPowerOverTime": "intervals.icu ma średnią moc tego przejazdu, ale nie ma mocy w czasie, więc porównywany jest tylko czas trwania.",
+          "oneLap": "Twój plik ma jedno okrążenie na cały przejazd, więc porównywany jest tylko cały przejazd.",
+          "reading": "Odczytywanie okrążeń z twojego pliku…"
+        },
+        "notDone": "Niewykonane",
+        "planned": "Zaplanowane",
+        "step": {
+          "recoveries": "Regeneracje",
+          "recovery": "Regeneracja {{rep}}",
+          "rep": "Powtórzenie {{rep}}",
+          "reps": "Powtórzenia {{first}}–{{last}}",
+          "repsTwo": "Powtórzenia {{first}} i {{second}}",
+          "whole": "Cały przejazd"
+        },
+        "title": "Zaplanowane a wykonane"
+      },
       "refreshFailed": "Nie udało się odświeżyć przejazdów. Widzisz to, co odczytano wcześniej.",
       "retry": "Spróbuj ponownie",
       "showInCalendar": "Pokaż w kalendarzu",
@@ -75,12 +137,15 @@
         "heartRate": "Średnie tętno",
         "kilometres": "{{kilometres}} km",
         "label": "Dane przejazdu",
+        "laps": "Okrążenia i najlepsze wysiłki",
         "load": "Obciążenie treningowe",
         "notGiven": "Nie podano",
         "notRecorded": "Nie zarejestrowano",
+        "openIntervals": "Otwórz w intervals.icu",
         "power": "Średnia moc",
         "time": "Czas jazdy",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "Średnia moc ważona"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · brak planu",
@@ -1228,13 +1293,11 @@
       "label": "Załącznik {{name}}",
       "megabytes": "{{number}} MB",
       "minutes": "{{number}} min",
-      "opening": "Otwieranie planu…",
       "processingDetail": "Plik jest sprawdzany i przygotowywany bez wysyłania jego surowej zawartości do dostawcy.",
       "processingSuffix": " · przetwarzanie lokalne",
       "processingTitle": "Przetwarzanie lokalne",
       "remove": "Usuń",
       "retry": "Spróbuj ponownie",
-      "review": "Sprawdź w planie",
       "safeDraft": "Twoja wersja robocza jest bezpieczna",
       "scannedDetail": "Trener może oglądać strony PDF jako obrazy, gdy obsługa obrazów jest dostępna. OCR nie jest używany.",
       "selected": "Wybrano: {{title}}",
@@ -1347,8 +1410,7 @@
       "newConversationUncertain": "Nie udało się potwierdzić rozpoczęcia nowej rozmowy. Widoczna rozmowa została zachowana.",
       "newConversationNotStarted": "Nowa rozmowa nie została rozpoczęta. Twoja rozmowa się nie zmieniła.",
       "checkNewConversation": "Sprawdź ponownie",
-      "planningRequestFailure": "Plan nie mógł odebrać tej prośby. Twoja prośba została zachowana, a plan pozostał bez zmian.",
-      "planningRequestLoadFailure": "Nie udało się sprawdzić zapisanych próśb dotyczących planu. Połącz ponownie i spróbuj jeszcze raz.",
+      "planCreationLoadFailure": "Nie udało się sprawdzić niedokończonego tworzenia planu. Połącz ponownie i spróbuj jeszcze raz.",
       "protocolFailure": "Nie udało się zweryfikować odpowiedzi trenera. Spróbuj ponownie.",
       "savedUnverified": "Zapisałem twoje informacje, ale nie udało mi się zweryfikować mojej odpowiedzi. Spróbuj ponownie.",
       "questionSkipped": "Pytanie pominięte",
@@ -1693,13 +1755,11 @@
       "noGoal": "Nie zapisano celu",
       "openCalendar": "Otwórz kalendarz",
       "openDetails": "Otwórz szczegóły planu",
-      "openPlan": "Otwórz plan",
       "openWorkout": "Otwórz trening",
       "phase": "Faza",
       "purpose": "Przeznaczenie",
       "safetyGuardrail": "Limit bezpieczeństwa",
       "status": "Status",
-      "targets": "Wartości docelowe",
       "unavailable": "Niedostępne",
       "weekProgress": "{{week}} z {{total}}",
       "weekTitle": "Tydzień {{week}} z {{total}}",
@@ -1788,39 +1848,11 @@
       "athleteLabel": "Twoja wiadomość",
       "choice": "Skutek wyboru",
       "coachLabel": "Odpowiedź trenera",
-      "continue": "Kontynuuj w planie",
       "handoff": {
-        "change": "Sprawdź uporządkowaną propozycję w planie. Nic się nie zmieni, dopóki jej nie zatwierdzisz.",
-        "creation": "Uzupełnij pozostałe szczegóły w planie, a potem sprawdź wersję roboczą przed jej zastosowaniem.",
-        "ended": "Ta prośba trafiła na dawną stronę Plan. Zapytaj tutaj na czacie, aby kontynuować.",
-        "question": "Otwórz plan z tym pytaniem i dołączonym istotnym kontekstem czatu."
+        "ended": "Ta prośba trafiła na dawną stronę Plan. Zapytaj tutaj na czacie, aby kontynuować."
       },
       "label": "Rozmowa z trenerem",
-      "openPlan": "Otwórz plan",
-      "request": "Prośba dotycząca planu",
-      "result": "Wynik w planie",
-      "retry": "Spróbuj ponownie",
-      "reviewPlan": "Sprawdź w planie",
-      "status": {
-        "applied": "Dodano do planu",
-        "checking": "Sprawdzanie",
-        "dateConflict": "Konflikt dat",
-        "failed": "Nie udało się otworzyć",
-        "notAdded": "Nie dodano",
-        "opening": "Otwieranie",
-        "review": "Wymaga sprawdzenia",
-        "saveFailed": "Zapis nie powiódł się",
-        "updated": "Zaktualizowane sprawdzenie"
-      },
-      "summary": {
-        "applyFailed": "Propozycja została zachowana, a aktywny plan pozostaje bez zmian.",
-        "creation": "Plan czeka na szczegóły potrzebne do utworzenia wersji roboczej.",
-        "draft": "Trening jest dostępny dla niezastosowanej wersji roboczej.",
-        "failed": "Nie udało się bezpiecznie dostarczyć prośby.",
-        "opening": "Trening i kontekst twojego czatu pozostają razem.",
-        "retry": "Prośba została zapisana. Ponowienie nie utworzy duplikatu.",
-        "review": "Sprawdź uporządkowaną propozycję w planie. Aktywny plan pozostaje bez zmian."
-      }
+      "request": "Prośba dotycząca planu"
     },
     "view": {
       "closeContext": "Zamknij",

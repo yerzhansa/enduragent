@@ -18,8 +18,8 @@ import {
   type LegacyPlanSummary,
   type PlanningOperations,
   type PlanCreationCardModel,
+  type PlanningRequestDelivery,
   type ChatAttachmentComposerItem,
-  type PlanHandoffSuggestion,
   type PlanReferenceSelection,
   type TranscriptPageTurn,
 } from "@enduragent/coach-contract";
@@ -35,6 +35,7 @@ import {
   createFakeIcuSportSettings,
   landIcuEstimate,
   landIcuRideSettings,
+  landIcuStreams,
 } from "./icu-ftp-fake.js";
 import { seedPastFtpChange } from "./past-ftp-change.js";
 import { createFakeRideFiles, type FakeRideFile } from "./ride-file-fake.js";
@@ -56,11 +57,6 @@ import {
 } from "../../../../packages/coach/src/plan-creation-operations.js";
 import { createPlanChangeOperations } from "../../../../packages/coach/src/plan-change-operations.js";
 import { createPlanningReadService } from "../../../../packages/coach/src/planning-read-service.js";
-import {
-  assembleCoachToolSets,
-  toolSetForChat,
-} from "../../../../packages/engine/src/agent/coach-tool-sets.js";
-import { createTurnContext } from "../../../../packages/engine/src/agent/turn-context.js";
 import { createPlanChangeEventSourceReader } from "../../../../packages/coach/src/plan-change-event-source-reader.js";
 import type { RideVerdictModel } from "../../../../packages/coach/src/plan-calendar-review.js";
 import type { CoachTextFacts } from "@enduragent/engine/coach-text-writer";
@@ -110,37 +106,6 @@ interface QueuedMessage {
 interface CoachReply {
   readonly text: string;
   readonly planReference?: PlanReferenceSelection;
-  readonly asksForHandoff?: PlanHandoffSuggestion;
-}
-
-async function desktopHandoff(
-  request: PlanHandoffSuggestion,
-  athleteText: string,
-  turnId: string,
-): Promise<PlanHandoffSuggestion | null> {
-  const tools = toolSetForChat(
-    assembleCoachToolSets({
-      sportTools: {},
-      decisionTool: undefined,
-      planReferenceTool: undefined,
-    }),
-    "desktop",
-  );
-  const handoff = tools["request_plan_handoff"];
-  if (handoff?.execute === undefined) return null;
-  const context = createTurnContext({
-    language: { language: "en", source: "default", locale: "en-GB" },
-    resolvedCs: null,
-    chatId: "desktop",
-    athleteText,
-    turnId,
-  });
-  await handoff.execute(request, {
-    toolCallId: "scripted-handoff",
-    messages: [],
-    experimental_context: context,
-  });
-  return context.planHandoff.suggestion;
 }
 
 const ordinaryCoachReply = "Keep the effort conversational and finish feeling fresh.";
@@ -201,6 +166,8 @@ export class PlanCreationBackend {
     readonly result: PlanChangeApplyResult;
   }[] = [];
   readonly planListRequests: ScriptRequest[] = [];
+  readonly oldPlanRequests: PlanningRequestDelivery[] = [];
+  readonly legacyPlanRequestCalls: string[] = [];
   readonly verdictRequests: CoachTextFacts[] = [];
   readonly verdictReplies: string[] = [];
   private readonly verdicts: RideVerdictModel = {
@@ -225,6 +192,7 @@ export class PlanCreationBackend {
   readonly rideFiles = createFakeRideFiles();
   planStateReadFails = false;
   planListReadFails = false;
+  planningRequestsReadFails = false;
   private sequence = 0;
   private instant = 883_612_800_000;
   readonly icuFtp = createFakeIcuSportSettings(
@@ -373,9 +341,18 @@ export class PlanCreationBackend {
         if (request.method === "listArchivedConversations") {
           return response({ schemaVersion: 1, conversations: pastChats, truncated: false });
         }
-        if (request.method === "resumePlanningRequests") return response({ deliveries: [] });
+        if (request.method === "resumePlanningRequests") {
+          this.legacyPlanRequestCalls.push(request.method);
+          return response({ deliveries: [] });
+        }
         if (request.method === "listPlanningRequests") {
-          return response({ deliveries: [], planCreation: await this.requireHost().readCard() });
+          if (this.planningRequestsReadFails) {
+            throw new Error("Synthetic Plan request read failure");
+          }
+          return response({
+            deliveries: this.oldPlanRequests,
+            planCreation: await this.requireHost().readCard(),
+          });
         }
         if (
           this.planStateReadFails &&
@@ -1226,6 +1203,17 @@ fingerprint,created_at_ms,device_id,hlc_physical_ms,hlc_counter
     }));
   }
 
+  async setWorkoutContent(
+    planWorkoutId: string,
+    content: { readonly blocks: readonly unknown[] },
+    minutes: number,
+  ): Promise<void> {
+    await this.requireStore().run(
+      "UPDATE plan_workout SET structure_json=json_set(structure_json,'$.content',json(?),'$.minutes',?) WHERE id=?",
+      [JSON.stringify(content), minutes, planWorkoutId],
+    );
+  }
+
   async inspectActivation() {
     const store = this.requireStore();
     return {
@@ -1321,8 +1309,18 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
     readonly movingS: number;
     readonly distanceM: number;
     readonly averageWatts?: number;
+    readonly averageHeartRate?: number;
+    readonly load?: number;
+    readonly rpe?: number;
     readonly subSport?: string;
+    readonly source?: string;
     readonly file?: FakeRideFile;
+    readonly icu?: {
+      readonly ftp?: number;
+      readonly weightedWatts?: number;
+      readonly heartRateZoneSeconds?: readonly number[];
+      readonly streams?: Parameters<typeof landIcuStreams>[2];
+    };
     readonly match?: {
       readonly planId: string;
       readonly planWorkoutId: string;
@@ -1354,7 +1352,21 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
         ride.distanceM,
       ],
     );
-    if (ride.averageWatts !== undefined) {
+    if (ride.icu !== undefined) {
+      await store.run("UPDATE session SET summary_json=? WHERE session_key=?", [
+        canonicalJson({
+          ...(ride.icu.ftp === undefined ? {} : { icu_ftp: ride.icu.ftp }),
+          ...(ride.icu.weightedWatts === undefined
+            ? {}
+            : { icu_weighted_avg_watts: ride.icu.weightedWatts }),
+          ...(ride.icu.heartRateZoneSeconds === undefined
+            ? {}
+            : { icu_hr_zone_times: [...ride.icu.heartRateZoneSeconds] }),
+        }),
+        ride.key,
+      ]);
+    }
+    if (ride.averageWatts !== undefined || ride.icu !== undefined) {
       const artifact = `${ride.key.slice(0, 63)}f`;
       const external = `i${ride.key.slice(0, 6)}${ride.dateKey}`;
       await store.run(
@@ -1386,7 +1398,13 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
             activity: {
               id: external,
               name: ride.name,
-              average_watts: ride.averageWatts,
+              ...(ride.averageWatts === undefined ? {} : { average_watts: ride.averageWatts }),
+              ...(ride.averageHeartRate === undefined
+                ? {}
+                : { average_heartrate: ride.averageHeartRate }),
+              ...(ride.load === undefined ? {} : { icu_training_load: ride.load }),
+              ...(ride.rpe === undefined ? {} : { icu_rpe: ride.rpe }),
+              ...(ride.source === undefined ? {} : { source: ride.source }),
               start_date_local: `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}T08:00:00`,
               type: "Ride",
             },
@@ -1402,6 +1420,7 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
         { startS: startUtc / 1000, movingS: ride.movingS },
         ride.file ?? {},
       );
+      if (ride.icu?.streams !== undefined) await landIcuStreams(store, external, ride.icu.streams);
     }
     if (ride.match === undefined) return;
     const decided = ride.match.decision === "confirmed" ? this.instant : null;
@@ -1554,17 +1573,12 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     const reply = this.nextReply ?? { text: ordinaryCoachReply };
     this.nextReply = null;
     const reference = reply.planReference;
-    const handoff =
-      reply.asksForHandoff === undefined
-        ? null
-        : await desktopHandoff(reply.asksForHandoff, queued.text, turnId);
     this.transcript.push({
       turnId,
       completedAt,
       athleteText: queued.text,
       coachText: reply.text,
       ...(reference === undefined ? {} : { planReference: reference }),
-      ...(handoff === null ? {} : { planHandoff: handoff }),
     });
     this.queue = [];
     this.queueRevision += 1;
@@ -1574,9 +1588,6 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
       ...(reference === undefined
         ? []
         : [JSON.stringify({ type: "plan-reference", turnId, selection: reference })]),
-      ...(handoff === null
-        ? []
-        : [JSON.stringify({ type: "plan-handoff", turnId, suggestion: handoff })]),
       JSON.stringify({ type: "final-text", turnId, text: reply.text }),
       JSON.stringify({ snapshot: this.queueSnapshot(), response: { text: reply.text } }),
     ];

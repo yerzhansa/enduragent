@@ -64,6 +64,68 @@
         "saving": "Deine Notiz wird gespeichert…",
         "title": "Deine Notiz"
       },
+      "planned": {
+        "cell": {
+          "at": "{{length}} bei {{target}}",
+          "easy": "{{length}} locker",
+          "load": "{{length}} · Trainingsbelastung {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "Nicht nach Runden ausgerichtet, daher verschiebt ein Stopp oder ein langes Aufwärmen die Linie.",
+          "captionLaps": "Die Schritte richten sich nach den Runden in deiner Datei, daher verschieben ein langes Aufwärmen oder ein Halt an der Ampel die Wiederholungen nicht. Bei einer Fahrt ohne Leistung zeigt das Diagramm stattdessen die Herzfrequenz im Vergleich zu den geplanten Zonen.",
+          "label": "Diagramm: geplante Schritte als schattierte Flächen, absolvierte Leistung als Linie.",
+          "legend": "Schattiert: geplant · Linie: absolviert",
+          "long": "+{{time}}",
+          "short": "{{time}} kürzer",
+          "title": "Geplante Schritte und deine Leistung, nach Runden ausgerichtet",
+          "titleByTime": "Geplante Schritte und deine Leistung, nach Zeit ab dem Start",
+          "tooMany": "Dieses Training hat zu viele Schritte für ein Diagramm."
+        },
+        "diff": {
+          "above": "{{watts}} W mehr",
+          "asPlanned": "Wie geplant",
+          "below": "{{watts}} W weniger",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} länger",
+          "short": "{{length}} kürzer"
+        },
+        "difference": "Abweichung",
+        "done": "Absolviert",
+        "heartRate": {
+          "ftpTest": "Ein FTP-Test braucht Leistung, daher kann die Herzfrequenz deine FTP nicht festlegen.",
+          "title": "Herzfrequenz ohne Leistung",
+          "zone": "Geplant: {{planned}} in Zone {{zone}}. Absolviert: {{done}}, davon {{percent}}% in Herzfrequenzzone {{zone}}.",
+          "zones": "Geplant: {{planned}} in den Zonen {{from}} bis {{to}}. Absolviert: {{done}}, davon {{percent}}% in den Herzfrequenzzonen {{from}} bis {{to}}."
+        },
+        "length": {
+          "minutes": "{{minutes}} min",
+          "minutesSeconds": "{{minutes}} min {{seconds}} s",
+          "seconds": "{{seconds}} s"
+        },
+        "line": {
+          "failed": "Die Runden in deiner Datei konnten nicht gelesen werden, daher wird nur die gesamte Fahrt verglichen.",
+          "lapsDontMatch": "Deine Runden passen nicht zu den geplanten Schritten, daher wird nur die gesamte Fahrt verglichen.",
+          "noHeartRateZones": "Diese Fahrt hat keine Leistung, und intervals.icu hat keine Herzfrequenzzonen dafür, daher wird nur ihre Dauer verglichen.",
+          "noLaps": "In deiner Datei wurden keine Runden gefunden, daher wird nur die gesamte Fahrt verglichen.",
+          "noPowerOrHeartRate": "Diese Fahrt hat weder Leistung noch Herzfrequenz, daher wird nur ihre Dauer verglichen.",
+          "noPowerOverTime": "intervals.icu hat die Durchschnittsleistung dieser Fahrt, aber nicht ihren Leistungsverlauf, daher wird nur ihre Dauer verglichen.",
+          "oneLap": "Deine Datei hat nur eine Runde für die gesamte Fahrt, daher wird nur die gesamte Fahrt verglichen.",
+          "reading": "Die Runden in deiner Datei werden gelesen…"
+        },
+        "notDone": "Nicht absolviert",
+        "planned": "Geplant",
+        "step": {
+          "recoveries": "Erholungsphasen",
+          "recovery": "Erholung {{rep}}",
+          "rep": "Wiederholung {{rep}}",
+          "reps": "Wiederholungen {{first}} bis {{last}}",
+          "repsTwo": "Wiederholungen {{first}} und {{second}}",
+          "whole": "Gesamte Fahrt"
+        },
+        "title": "Geplant und absolviert im Vergleich"
+      },
       "refreshFailed": "Die Fahrten konnten nicht aktualisiert werden. Angezeigt wird der zuletzt gelesene Stand.",
       "retry": "Erneut versuchen",
       "showInCalendar": "Im Kalender anzeigen",
@@ -75,12 +137,15 @@
         "heartRate": "Durchschnittliche Herzfrequenz",
         "kilometres": "{{kilometres}} km",
         "label": "Fahrtdaten",
+        "laps": "Runden und Bestleistungen",
         "load": "Trainingsbelastung",
         "notGiven": "Nicht angegeben",
         "notRecorded": "Nicht aufgezeichnet",
+        "openIntervals": "In intervals.icu öffnen",
         "power": "Durchschnittliche Leistung",
         "time": "Fahrzeit",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "Gewichtete Durchschnittsleistung"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · kein Plan",
@@ -1206,13 +1271,11 @@
       "label": "Anhang {{name}}",
       "megabytes": "{{number}} MB",
       "minutes": "{{number}} min",
-      "opening": "Plan wird geöffnet…",
       "processingDetail": "Die Datei wird geprüft und vorbereitet, ohne ihren Rohinhalt an einen Anbieter zu senden.",
       "processingSuffix": " · wird lokal verarbeitet",
       "processingTitle": "Wird lokal verarbeitet",
       "remove": "Entfernen",
       "retry": "Erneut versuchen",
-      "review": "Im Plan prüfen",
       "safeDraft": "Dein Entwurf bleibt erhalten",
       "scannedDetail": "Der Coach kann PDF-Seiten als Bilder prüfen, wenn Bildeingabe verfügbar ist; OCR wird nicht verwendet.",
       "selected": "{{title}} ausgewählt",
@@ -1325,8 +1388,7 @@
       "newConversationUncertain": "Es konnte nicht bestätigt werden, ob das neue Gespräch gestartet wurde. Dein sichtbares Gespräch bleibt erhalten.",
       "newConversationNotStarted": "Das neue Gespräch wurde nicht gestartet. Dein Gespräch ist unverändert.",
       "checkNewConversation": "Erneut prüfen",
-      "planningRequestFailure": "Plan konnte diese Anfrage nicht empfangen. Deine Anfrage bleibt erhalten und im Plan wurde nichts geändert.",
-      "planningRequestLoadFailure": "Gespeicherte Plananfragen konnten nicht geprüft werden. Verbinde dich erneut und versuche es noch einmal.",
+      "planCreationLoadFailure": "Es konnte nicht nach einer unvollständigen Planerstellung gesucht werden. Verbinde dich erneut und versuche es noch einmal.",
       "protocolFailure": "Die Antwort des Coaches konnte nicht überprüft werden. Bitte versuche es erneut.",
       "savedUnverified": "Ich habe deine Informationen gespeichert, konnte meine Antwort aber nicht überprüfen. Bitte versuche es erneut.",
       "questionSkipped": "Frage übersprungen",
@@ -1665,13 +1727,11 @@
       "noGoal": "Kein Ziel erfasst",
       "openCalendar": "Kalender öffnen",
       "openDetails": "Plandetails öffnen",
-      "openPlan": "Plan öffnen",
       "openWorkout": "Training öffnen",
       "phase": "Phase",
       "purpose": "Zweck",
       "safetyGuardrail": "Sicherheitsgrenze",
       "status": "Status",
-      "targets": "Zielwerte",
       "unavailable": "Nicht verfügbar",
       "weekProgress": "{{week}} von {{total}}",
       "weekTitle": "Woche {{week}} von {{total}}",
@@ -1756,39 +1816,11 @@
       "athleteLabel": "Deine Nachricht",
       "choice": "Folge der Auswahl",
       "coachLabel": "Antwort des Coaches",
-      "continue": "Im Plan fortfahren",
       "handoff": {
-        "change": "Prüfe einen strukturierten Vorschlag im Plan. Es ändert sich nichts, bis du zustimmst.",
-        "creation": "Ergänze die fehlenden Angaben im Plan und prüfe dann den Entwurf, bevor du ihn anwendest.",
-        "ended": "Diese Anfrage ging an die alte Plan-Seite. Frag hier im Chat, um weiterzumachen.",
-        "question": "Öffne den Plan mit dieser Frage und dem zugehörigen Chatkontext."
+        "ended": "Diese Anfrage ging an die alte Plan-Seite. Frag hier im Chat, um weiterzumachen."
       },
       "label": "Gespräch mit dem Coach",
-      "openPlan": "Plan öffnen",
-      "request": "Plananfrage",
-      "result": "Planergebnis",
-      "retry": "Erneut versuchen",
-      "reviewPlan": "Im Plan prüfen",
-      "status": {
-        "applied": "Zum Plan hinzugefügt",
-        "checking": "Wird geprüft",
-        "dateConflict": "Datumskonflikt",
-        "failed": "Konnte nicht geöffnet werden",
-        "notAdded": "Nicht hinzugefügt",
-        "opening": "Wird geöffnet",
-        "review": "Prüfung erforderlich",
-        "saveFailed": "Speichern fehlgeschlagen",
-        "updated": "Aktualisierte Prüfung"
-      },
-      "summary": {
-        "applyFailed": "Der Vorschlag bleibt erhalten und der aktive Plan bleibt unverändert.",
-        "creation": "Plan wartet auf die Angaben, die zum Erstellen eines Entwurfs benötigt werden.",
-        "draft": "Das Training steht dem noch nicht angewendeten Entwurf zur Verfügung.",
-        "failed": "Die Anfrage konnte nicht sicher übermittelt werden.",
-        "opening": "Das Training und dein Chatkontext bleiben zusammen.",
-        "retry": "Die Anfrage ist gespeichert. Ein erneuter Versuch erstellt kein Duplikat.",
-        "review": "Prüfe den strukturierten Vorschlag im Plan; der aktive Plan bleibt unverändert."
-      }
+      "request": "Plananfrage"
     },
     "view": {
       "closeContext": "Schließen",

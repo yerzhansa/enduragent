@@ -4,11 +4,9 @@ import type {
   ChatQueueRecoveryClaim,
   CoachDecisionAnswer,
   CoachDecisionReadModel,
-  PlanningRequestDelivery,
   PlanCreationAnswerInput,
   PlanCreationAnswerSummary,
   PlanCreationCardModel,
-  PlanHandoffSuggestion,
   ListPlansResult,
   PlanChangeIntent,
   PlanChangeRequest,
@@ -67,7 +65,6 @@ export interface ChatChoiceView {
 export type ChatTranscriptItemView =
   | { readonly kind: "message"; readonly message: ChatMessageView }
   | { readonly kind: "choice"; readonly choice: ChatChoiceView }
-  | { readonly kind: "planning-request"; readonly delivery: PlanningRequestDelivery }
   | { readonly kind: "plan-creation"; readonly model: PlanCreationCardModel | null }
   | { readonly kind: "plan-creation-discard"; readonly eventId: string };
 
@@ -88,13 +85,11 @@ export interface ChatSurfaceState {
   readonly attachmentBusy: boolean;
   readonly draftError: string | null;
   readonly attachmentError: string | null;
-  readonly planningRequests: readonly PlanningRequestDelivery[];
-  readonly planningRequestsLoaded: boolean;
-  readonly planningRequestBusyId: string | null;
-  readonly planningRequestError: string | null;
-  readonly planningRequestFocusId: string | null;
+  readonly sentHandoffMessageIds: readonly string[] | null;
   readonly planCreation: PlanCreationCardModel | null;
   readonly planCreationLoaded: boolean;
+  readonly planCreationLoadError: string | null;
+  readonly planCreationLoading: boolean;
   readonly planCreationBusy: boolean;
   readonly planCreationError: string | null;
   readonly planCreationPaused: boolean;
@@ -149,12 +144,7 @@ export interface ChatActions {
   removeAttachment(attachmentId: string): void;
   retryAttachment(attachmentId: string): void;
   selectAttachmentWorkout(attachmentId: string, workoutId: string): void;
-  reviewAttachmentInPlan(attachmentId: string): void;
-  continueMessageInPlan(messageId: string, suggestion: PlanHandoffSuggestion): void;
-  openPlanningRequest(requestId: string): void;
-  retryPlanningRequest(requestId: string): void;
-  retryPlanningRequestLoad(): void;
-  clearPlanningRequestFocus(): void;
+  retryPlanCreationLoad(): void;
   startPlanCreation(): void;
   answerPlanCreation(answer: PlanCreationAnswerInput): void;
   buildPlanCreationDraft(): void;
@@ -202,13 +192,11 @@ export const EMPTY_CHAT_SURFACE: ChatSurfaceState = Object.freeze({
   attachmentBusy: false,
   draftError: null,
   attachmentError: null,
-  planningRequests: Object.freeze([]),
-  planningRequestsLoaded: false,
-  planningRequestBusyId: null,
-  planningRequestError: null,
-  planningRequestFocusId: null,
+  sentHandoffMessageIds: null,
   planCreation: null,
   planCreationLoaded: false,
+  planCreationLoadError: null,
+  planCreationLoading: false,
   planCreationBusy: false,
   planCreationError: null,
   planCreationPaused: false,
@@ -429,9 +417,6 @@ export function sameChatTimeline(
         item.choice.historical === other.choice.historical
       );
     }
-    if (item.kind === "planning-request" && other.kind === "planning-request") {
-      return JSON.stringify(item.delivery) === JSON.stringify(other.delivery);
-    }
     if (item.kind === "plan-creation" && other.kind === "plan-creation") {
       return JSON.stringify(item.model) === JSON.stringify(other.model);
     }
@@ -464,13 +449,11 @@ export function sameChatSurface(left: ChatSurfaceState, right: ChatSurfaceState)
     left.attachmentBusy === right.attachmentBusy &&
     left.draftError === right.draftError &&
     left.attachmentError === right.attachmentError &&
-    left.planningRequestsLoaded === right.planningRequestsLoaded &&
-    left.planningRequestBusyId === right.planningRequestBusyId &&
-    left.planningRequestError === right.planningRequestError &&
-    left.planningRequestFocusId === right.planningRequestFocusId &&
-    JSON.stringify(left.planningRequests) === JSON.stringify(right.planningRequests) &&
+    JSON.stringify(left.sentHandoffMessageIds) === JSON.stringify(right.sentHandoffMessageIds) &&
     JSON.stringify(left.planCreation) === JSON.stringify(right.planCreation) &&
     left.planCreationLoaded === right.planCreationLoaded &&
+    left.planCreationLoadError === right.planCreationLoadError &&
+    left.planCreationLoading === right.planCreationLoading &&
     left.planCreationBusy === right.planCreationBusy &&
     left.planCreationError === right.planCreationError &&
     left.planCreationPaused === right.planCreationPaused &&

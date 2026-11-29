@@ -419,7 +419,7 @@
     "tools/shift-to-synthetic-epoch.ts": 3
   },
   "file-length": {
-    "apps/desktop-renderer/src/chat/controller.ts": 3337,
+    "apps/desktop-renderer/src/chat/controller.ts": 3056,
     "apps/desktop-renderer/src/onboarding/controller.ts": 1081,
     "apps/desktop-renderer/src/settings/credential-controller.ts": 838,
     "apps/desktop-renderer/src/settings/telegram-controller.ts": 862,
@@ -451,7 +451,7 @@
     "packages/core/src/setup.ts": 1365,
     "packages/engine/src/agent/claude-cli/session.ts": 850,
     "packages/engine/src/agent/claude-cli/working-area.ts": 829,
-    "packages/engine/src/agent/coach-agent.ts": 2133,
+    "packages/engine/src/agent/coach-agent.ts": 2123,
     "packages/kernel-node/src/service/launchd-plist.ts": 803,
     "packages/kernel/src/chat-attachments/repository.ts": 854,
     "packages/kernel/src/ingest/dedup-rekey.ts": 1073,

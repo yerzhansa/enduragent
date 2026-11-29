@@ -361,17 +361,6 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
             ),
           };
         }
-        case "plan-handoff": {
-          const suggestion = action.event.suggestion;
-          return {
-            ...state,
-            messages: state.messages.map((message) =>
-              message.id === active.assistantMessageId
-                ? { ...message, planHandoff: suggestion }
-                : message,
-            ),
-          };
-        }
         case "error":
           return {
             ...state,

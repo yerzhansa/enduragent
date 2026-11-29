@@ -64,6 +64,68 @@
         "saving": "正在儲存備註…",
         "title": "備註"
       },
+      "planned": {
+        "cell": {
+          "at": "以 {{target}} 騎 {{length}}",
+          "easy": "輕鬆騎 {{length}}",
+          "load": "{{length}} · 負荷 {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}，{{target}}"
+        },
+        "chart": {
+          "captionByTime": "未依計圈對齊，因此停車或較長的暖身會讓曲線偏移。",
+          "captionLaps": "步驟會與檔案中的計圈對齊，因此較長的暖身或等紅燈停車不會讓各組偏移。沒有功率的騎乘會改為顯示心率與計畫區間的對照。",
+          "label": "圖表：計畫步驟以陰影顯示，實際功率以曲線顯示。",
+          "legend": "陰影：計畫 · 曲線：實際",
+          "long": "+{{time}}",
+          "short": "短 {{time}}",
+          "title": "計畫步驟與你的功率（依計圈對齊）",
+          "titleByTime": "計畫步驟與你的功率（依開始後的時間）",
+          "tooMany": "此訓練課表的步驟太多，無法繪製。"
+        },
+        "diff": {
+          "above": "高 {{watts}} W",
+          "asPlanned": "依計畫",
+          "below": "低 {{watts}} W",
+          "both": "{{length}} · {{power}}",
+          "long": "長 {{length}}",
+          "short": "短 {{length}}"
+        },
+        "difference": "差異",
+        "done": "實際",
+        "heartRate": {
+          "ftpTest": "FTP 測試需要功率，因此心率無法設定你的 FTP。",
+          "title": "心率（無功率）",
+          "zone": "計畫：在第 {{zone}} 區間騎 {{planned}}。實際：{{done}}，其中 {{percent}}% 位於第 {{zone}} 心率區間。",
+          "zones": "計畫：在第 {{from}} 至 {{to}} 區間騎 {{planned}}。實際：{{done}}，其中 {{percent}}% 位於第 {{from}} 至 {{to}} 心率區間。"
+        },
+        "length": {
+          "minutes": "{{minutes}} 分鐘",
+          "minutesSeconds": "{{minutes}} 分 {{seconds}} 秒",
+          "seconds": "{{seconds}} 秒"
+        },
+        "line": {
+          "failed": "無法讀取檔案中的計圈，因此只比較整次騎乘。",
+          "lapsDontMatch": "你的計圈與計畫步驟不一致，因此只比較整次騎乘。",
+          "noHeartRateZones": "這次騎乘沒有功率資料，intervals.icu 也沒有它的心率區間，因此只比較時長。",
+          "noLaps": "檔案中找不到計圈，因此只比較整次騎乘。",
+          "noPowerOrHeartRate": "這次騎乘沒有功率和心率資料，因此只比較時長。",
+          "noPowerOverTime": "intervals.icu 有這次騎乘的平均功率，但沒有隨時間變化的功率，因此只比較時長。",
+          "oneLap": "檔案中整次騎乘只有一個計圈，因此只比較整次騎乘。",
+          "reading": "正在讀取檔案中的計圈…"
+        },
+        "notDone": "未完成",
+        "planned": "計畫",
+        "step": {
+          "recoveries": "組間恢復",
+          "recovery": "第 {{rep}} 組後恢復",
+          "rep": "第 {{rep}} 組",
+          "reps": "第 {{first}} 至 {{last}} 組",
+          "repsTwo": "第 {{first}} 和第 {{second}} 組",
+          "whole": "整次騎乘"
+        },
+        "title": "計畫與實際對照"
+      },
       "refreshFailed": "無法重新整理騎乘。這裡顯示的是之前讀取的內容。",
       "retry": "重試",
       "showInCalendar": "在行事曆中顯示",
@@ -75,12 +137,15 @@
         "heartRate": "平均心率",
         "kilometres": "{{kilometres}} 公里",
         "label": "騎乘資料",
+        "laps": "計圈與最佳表現",
         "load": "負荷",
         "notGiven": "未填寫",
         "notRecorded": "未記錄",
+        "openIntervals": "在 intervals.icu 中開啟",
         "power": "平均功率",
         "time": "騎乘時間",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "加權平均功率"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · 無計畫",
@@ -1195,13 +1260,11 @@
       "label": "附件 {{name}}",
       "megabytes": "{{number}} MB",
       "minutes": "{{number}} 分鐘",
-      "opening": "正在開啟計畫…",
       "processingDetail": "正在檢查並準備檔案，不會將原始內容傳送給供應商。",
       "processingSuffix": " · 正在本機處理",
       "processingTitle": "正在本機處理",
       "remove": "移除",
       "retry": "重試",
-      "review": "在計畫中檢視",
       "safeDraft": "草稿已保留",
       "scannedDetail": "支援圖片輸入時，教練可檢視 PDF 頁面影像，不使用 OCR。",
       "selected": "已選擇 {{title}}",
@@ -1314,8 +1377,7 @@
       "newConversationUncertain": "無法確認是否已開始新對話。目前顯示的對話已保留。",
       "newConversationNotStarted": "新對話未開始。你的對話沒有變更。",
       "checkNewConversation": "再次檢查",
-      "planningRequestFailure": "計畫無法接收此請求。請求已保留，計畫未發生變更。",
-      "planningRequestLoadFailure": "無法檢查已儲存的計畫請求。請重新連線後重試。",
+      "planCreationLoadFailure": "無法檢查尚未完成的計畫建立。請重新連線後重試。",
       "protocolFailure": "無法驗證教練回覆。請重試。",
       "savedUnverified": "我已儲存你的資訊，但無法驗證我的回覆。請重試。",
       "questionSkipped": "已略過問題",
@@ -1651,13 +1713,11 @@
       "noGoal": "尚未記錄目標",
       "openCalendar": "開啟行事曆",
       "openDetails": "開啟計畫詳情",
-      "openPlan": "開啟計畫",
       "openWorkout": "開啟訓練課表",
       "phase": "階段",
       "purpose": "目的",
       "safetyGuardrail": "安全限制",
       "status": "狀態",
-      "targets": "目標",
       "unavailable": "無法使用",
       "weekProgress": "第 {{week}} 週，共 {{total}} 週",
       "weekTitle": "第 {{week}} 週，共 {{total}} 週",
@@ -1740,39 +1800,11 @@
       "athleteLabel": "您的訊息",
       "choice": "選擇結果",
       "coachLabel": "教練回覆",
-      "continue": "在計畫中繼續",
       "handoff": {
-        "change": "請在計畫中檢視結構化方案。核准前，不會發生任何變更。",
-        "creation": "請在計畫中補充剩餘資訊，然後在套用前檢視草稿。",
-        "ended": "此請求已傳送到舊的「計畫」頁面。如需繼續，請在此聊天中提問。",
-        "question": "開啟計畫，並附上此問題與相關聊天背景。"
+        "ended": "此請求已傳送到舊的「計畫」頁面。如需繼續，請在此聊天中提問。"
       },
       "label": "與教練的對話",
-      "openPlan": "開啟計畫",
-      "request": "計畫請求",
-      "result": "計畫結果",
-      "retry": "重試",
-      "reviewPlan": "在計畫中檢視",
-      "status": {
-        "applied": "已新增至計畫",
-        "checking": "正在檢查",
-        "dateConflict": "日期衝突",
-        "failed": "無法開啟",
-        "notAdded": "未新增",
-        "opening": "正在開啟",
-        "review": "需要檢視",
-        "saveFailed": "儲存失敗",
-        "updated": "檢視內容已更新"
-      },
-      "summary": {
-        "applyFailed": "方案已保留，目前啟用的計畫未變更。",
-        "creation": "計畫正在等待產生草稿所需的詳細資訊。",
-        "draft": "尚未套用的草稿可使用此訓練課表。",
-        "failed": "無法安全地傳遞請求。",
-        "opening": "訓練課表與聊天背景將一同保留。",
-        "retry": "請求已儲存。重試不會建立重複項目。",
-        "review": "請在計畫中檢視結構化方案，目前啟用的計畫未變更。"
-      }
+      "request": "計畫請求"
     },
     "view": {
       "closeContext": "關閉",

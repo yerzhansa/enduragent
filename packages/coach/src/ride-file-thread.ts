@@ -12,6 +12,8 @@ const RIDE_FILE_PARSE_LIMITS: RideFileParseLimits = Object.freeze({
   heapMiB: 256,
 });
 
+const YOUNG_GENERATION_MIB = 16;
+
 export type UnreadableCause = "out-of-memory" | "timed-out";
 
 type ThreadLaps = FileLaps | { readonly kind: "unreadable"; readonly cause: UnreadableCause };
@@ -72,7 +74,10 @@ export function lapsOffThread(
       ...source.options,
       workerData: { bytes: owned, rideStartS },
       transferList: [owned.buffer],
-      resourceLimits: { maxOldGenerationSizeMb: limits.heapMiB },
+      resourceLimits: {
+        maxOldGenerationSizeMb: limits.heapMiB,
+        maxYoungGenerationSizeMb: YOUNG_GENERATION_MIB,
+      },
     });
     let settled = false;
     const settle = (finish: () => void): void => {
@@ -83,7 +88,7 @@ export function lapsOffThread(
       void worker.terminate();
     };
     const timer = setTimeout(
-      () => settle(() => resolve({ kind: "unreadable", cause: "timed-out" })),
+      () => setImmediate(() => settle(() => resolve({ kind: "unreadable", cause: "timed-out" }))),
       limits.ms,
     );
     timer.unref();

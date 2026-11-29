@@ -64,6 +64,68 @@
         "saving": "Tallennetaan muistiinpanoasi…",
         "title": "Muistiinpanosi"
       },
+      "planned": {
+        "cell": {
+          "at": "{{length}} teholla {{target}}",
+          "easy": "{{length}} kevyesti",
+          "load": "{{length}} · Harjoituskuorma {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "Kaaviota ei ole kohdistettu kierroksiin, joten pysähdys tai pitkä lämmittely siirtää viivaa.",
+          "captionLaps": "Vaiheet kohdistetaan tiedostosi kierroksiin, joten pitkä lämmittely tai pysähdys liikennevaloissa ei siirrä toistoja. Jos lenkillä ei ole tehoa, kaavio näyttää sen sijaan sykkeesi suunniteltuihin alueisiin verrattuna.",
+          "label": "Kaavio: suunnitellut vaiheet varjostettuina ja toteutunut teho viivana.",
+          "legend": "Varjostettu: suunniteltu · viiva: tehty",
+          "long": "+{{time}}",
+          "short": "{{time}} lyhyempi",
+          "title": "Suunnitellut vaiheet ja tehosi kierroksiin kohdistettuna",
+          "titleByTime": "Suunnitellut vaiheet ja tehosi ajan mukaan alusta",
+          "tooMany": "Tässä harjoituksessa on liian monta vaihetta piirrettäväksi."
+        },
+        "diff": {
+          "above": "{{watts}} W yli",
+          "asPlanned": "Suunnitelman mukainen",
+          "below": "{{watts}} W alle",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} pidempi",
+          "short": "{{length}} lyhyempi"
+        },
+        "difference": "Ero",
+        "done": "Tehty",
+        "heartRate": {
+          "ftpTest": "FTP-testi vaatii tehon, joten syke ei voi määrittää FTP:täsi.",
+          "title": "Syke ilman tehoa",
+          "zone": "Suunniteltu: {{planned}} alueella {{zone}}. Tehty: {{done}}, josta {{percent}} % sykealueella {{zone}}.",
+          "zones": "Suunniteltu: {{planned}} alueilla {{from}}–{{to}}. Tehty: {{done}}, josta {{percent}} % sykealueilla {{from}}–{{to}}."
+        },
+        "length": {
+          "minutes": "{{minutes}} min",
+          "minutesSeconds": "{{minutes}} min {{seconds}} s",
+          "seconds": "{{seconds}} s"
+        },
+        "line": {
+          "failed": "Tiedostosi kierroksia ei voitu lukea, joten vain koko lenkkiä verrataan.",
+          "lapsDontMatch": "Kierroksesi eivät vastaa suunniteltuja vaiheita, joten vain koko lenkkiä verrataan.",
+          "noHeartRateZones": "Tällä lenkillä ei ole tehoa, eikä intervals.icu:lla ole sille sykealueita, joten vain sen kestoa verrataan.",
+          "noLaps": "Tiedostostasi ei löytynyt kierroksia, joten vain koko lenkkiä verrataan.",
+          "noPowerOrHeartRate": "Tällä lenkillä ei ole tehoa eikä sykettä, joten vain sen kestoa verrataan.",
+          "noPowerOverTime": "intervals.icu:lla on tämän lenkin keskiteho mutta ei tehoa ajan mittaan, joten vain sen kestoa verrataan.",
+          "oneLap": "Tiedostossasi on yksi kierros koko lenkille, joten vain koko lenkkiä verrataan.",
+          "reading": "Luetaan tiedostosi kierroksia…"
+        },
+        "notDone": "Ei tehty",
+        "planned": "Suunniteltu",
+        "step": {
+          "recoveries": "Palautumisjaksot",
+          "recovery": "Palautuminen {{rep}}",
+          "rep": "Toisto {{rep}}",
+          "reps": "Toistot {{first}}–{{last}}",
+          "repsTwo": "Toistot {{first}} ja {{second}}",
+          "whole": "Koko lenkki"
+        },
+        "title": "Suunniteltu ja tehty rinnakkain"
+      },
       "refreshFailed": "Lenkkejä ei voitu päivittää. Tässä näkyy aiemmin luettu tilanne.",
       "retry": "Yritä uudelleen",
       "showInCalendar": "Näytä kalenterissa",
@@ -75,12 +137,15 @@
         "heartRate": "Keskisyke",
         "kilometres": "{{kilometres}} km",
         "label": "Lenkin tiedot",
+        "laps": "Kierrokset ja parhaat suoritukset",
         "load": "Harjoituskuorma",
         "notGiven": "Ei annettu",
         "notRecorded": "Ei tallennettu",
+        "openIntervals": "Avaa intervals.icu-palvelussa",
         "power": "Keskiteho",
         "time": "Ajoaika",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "Painotettu keskiteho"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · ei suunnitelmaa",
@@ -1206,13 +1271,11 @@
       "label": "Liite {{name}}",
       "megabytes": "{{number}} Mt",
       "minutes": "{{number}} min",
-      "opening": "Avataan suunnitelmaa…",
       "processingDetail": "Tiedosto tarkistetaan ja valmistellaan lähettämättä sen raakasisältöä palveluntarjoajalle.",
       "processingSuffix": " · käsitellään paikallisesti",
       "processingTitle": "Käsitellään paikallisesti",
       "remove": "Poista",
       "retry": "Yritä uudelleen",
-      "review": "Tarkista suunnitelmassa",
       "safeDraft": "Luonnoksesi on tallessa",
       "scannedDetail": "Valmentaja voi tarkastella PDF-sivuja kuvina, kun kuvien käsittely on käytettävissä. Tekstintunnistusta ei käytetä.",
       "selected": "{{title}} valittu",
@@ -1325,8 +1388,7 @@
       "newConversationUncertain": "Uuden keskustelun alkamista ei voitu vahvistaa. Näkyvä keskustelusi säilyy.",
       "newConversationNotStarted": "Uutta keskustelua ei aloitettu. Keskustelusi on ennallaan.",
       "checkNewConversation": "Tarkista uudelleen",
-      "planningRequestFailure": "Suunnitelma ei voinut vastaanottaa tätä pyyntöä. Pyyntösi säilyy, eikä suunnitelmassa muuttunut mikään.",
-      "planningRequestLoadFailure": "Tallennettuja suunnitelmapyyntöjä ei voitu tarkistaa. Yhdistä uudelleen ja yritä uudelleen.",
+      "planCreationLoadFailure": "Keskeneräistä suunnitelman luontia ei voitu tarkistaa. Yhdistä uudelleen ja yritä uudelleen.",
       "protocolFailure": "Valmentajan vastausta ei voitu varmistaa. Yritä uudelleen.",
       "savedUnverified": "Tallensin tietosi, mutta en pystynyt varmistamaan vastaustani. Yritä uudelleen.",
       "questionSkipped": "Kysymys ohitettu",
@@ -1665,13 +1727,11 @@
       "noGoal": "Tavoitetta ei ole kirjattu",
       "openCalendar": "Avaa kalenteri",
       "openDetails": "Avaa suunnitelman tiedot",
-      "openPlan": "Avaa suunnitelma",
       "openWorkout": "Avaa harjoitus",
       "phase": "Vaihe",
       "purpose": "Tarkoitus",
       "safetyGuardrail": "Turvaraja",
       "status": "Tila",
-      "targets": "Tavoitearvot",
       "unavailable": "Ei käytettävissä",
       "weekProgress": "{{week}}/{{total}}",
       "weekTitle": "Viikko {{week}}/{{total}}",
@@ -1756,39 +1816,11 @@
       "athleteLabel": "Viestisi",
       "choice": "Valinnan seuraus",
       "coachLabel": "Valmentajan vastaus",
-      "continue": "Jatka suunnitelmassa",
       "handoff": {
-        "change": "Tarkista jäsennelty ehdotus suunnitelmassa. Mikään ei muutu ennen hyväksyntääsi.",
-        "creation": "Täydennä loput tiedot suunnitelmassa ja tarkista sitten luonnos ennen käyttöönottoa.",
-        "ended": "Tämä pyyntö meni vanhaan Suunnitelma-näkymään. Jatka kysymällä täällä keskustelussa.",
-        "question": "Avaa suunnitelma niin, että tämä kysymys ja olennaiset keskustelun taustatiedot ovat mukana."
+        "ended": "Tämä pyyntö meni vanhaan Suunnitelma-näkymään. Jatka kysymällä täällä keskustelussa."
       },
       "label": "Keskustelu valmentajan kanssa",
-      "openPlan": "Avaa suunnitelma",
-      "request": "Suunnitelmapyyntö",
-      "result": "Suunnitelman tulos",
-      "retry": "Yritä uudelleen",
-      "reviewPlan": "Tarkista suunnitelmassa",
-      "status": {
-        "applied": "Lisätty suunnitelmaan",
-        "checking": "Tarkistetaan",
-        "dateConflict": "Päivämääräristiriita",
-        "failed": "Ei voitu avata",
-        "notAdded": "Ei lisätty",
-        "opening": "Avataan",
-        "review": "Vaatii tarkistuksen",
-        "saveFailed": "Tallennus epäonnistui",
-        "updated": "Päivitetty tarkistus"
-      },
-      "summary": {
-        "applyFailed": "Ehdotus säilyy ja aktiivinen suunnitelma pysyy ennallaan.",
-        "creation": "Suunnitelma odottaa luonnoksen luontiin tarvittavia tietoja.",
-        "draft": "Harjoitus on käytettävissä luonnoksessa, jota ei ole otettu käyttöön.",
-        "failed": "Pyyntöä ei voitu toimittaa turvallisesti.",
-        "opening": "Harjoitus ja keskustelun taustatiedot säilyvät yhdessä.",
-        "retry": "Pyyntö on tallennettu. Uusi yritys ei luo kaksoiskappaletta.",
-        "review": "Tarkista jäsennelty ehdotus suunnitelmassa. Aktiivinen suunnitelma pysyy ennallaan."
-      }
+      "request": "Suunnitelmapyyntö"
     },
     "view": {
       "closeContext": "Sulje",

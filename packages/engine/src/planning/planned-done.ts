@@ -28,7 +28,7 @@ export interface RideLap {
 export type RideLaps =
   | { readonly kind: "reading" }
   | { readonly kind: "failed" }
-  | { readonly kind: "no-file"; readonly readAtMs: number }
+  | { readonly kind: "no-file"; readonly readAtMs: number | null }
   | {
       readonly kind: "read";
       readonly laps: readonly RideLap[];

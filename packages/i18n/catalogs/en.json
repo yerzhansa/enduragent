@@ -159,6 +159,68 @@
         "saving": "Saving your note…",
         "title": "Your note"
       },
+      "planned": {
+        "cell": {
+          "at": "{{length}} at {{target}}",
+          "easy": "{{length}} easy",
+          "load": "{{length}} · Load {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "Not lined up by lap, so a stop or a long warm-up shifts the line.",
+          "captionLaps": "Steps line up with the laps in your file, so a long warm-up or a stop at a light does not shift the reps. A ride with no power shows heart rate against the planned zones instead.",
+          "label": "Chart: planned steps shaded with done power as a line.",
+          "legend": "Shaded: planned · line: done",
+          "long": "+{{time}}",
+          "short": "{{time}} short",
+          "title": "Planned steps and your power, lined up by lap",
+          "titleByTime": "Planned steps and your power, by time from the start",
+          "tooMany": "This workout has too many steps to draw."
+        },
+        "diff": {
+          "above": "{{watts}} W above",
+          "asPlanned": "As planned",
+          "below": "{{watts}} W below",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} long",
+          "short": "{{length}} short"
+        },
+        "difference": "Difference",
+        "done": "Done",
+        "heartRate": {
+          "ftpTest": "An FTP test needs power, so heart rate can’t set your FTP.",
+          "title": "Heart rate, no power",
+          "zone": "Planned: {{planned}} in Zone {{zone}}. Done: {{done}}, {{percent}}% in heart-rate Zone {{zone}}.",
+          "zones": "Planned: {{planned}} in Zones {{from}} to {{to}}. Done: {{done}}, {{percent}}% in heart-rate Zones {{from}} to {{to}}."
+        },
+        "length": {
+          "minutes": "{{minutes}} min",
+          "minutesSeconds": "{{minutes}} min {{seconds}} s",
+          "seconds": "{{seconds}} s"
+        },
+        "line": {
+          "failed": "The laps in your file couldn’t be read, so only the whole ride is compared.",
+          "lapsDontMatch": "Your laps don’t match the planned steps, so only the whole ride is compared.",
+          "noHeartRateZones": "This ride has no power, and intervals.icu has no heart-rate zones for it, so only its length is compared.",
+          "noLaps": "No laps could be found in your file, so only the whole ride is compared.",
+          "noPowerOrHeartRate": "This ride has no power or heart rate, so only its length is compared.",
+          "noPowerOverTime": "intervals.icu has this ride’s average power but not its power over time, so only its length is compared.",
+          "oneLap": "Your file has one lap for the whole ride, so only the whole ride is compared.",
+          "reading": "Reading the laps in your file…"
+        },
+        "notDone": "Not done",
+        "planned": "Planned",
+        "step": {
+          "recoveries": "Recoveries",
+          "recovery": "Recovery {{rep}}",
+          "rep": "Rep {{rep}}",
+          "reps": "Reps {{first}} to {{last}}",
+          "repsTwo": "Reps {{first}} and {{second}}",
+          "whole": "Whole ride"
+        },
+        "title": "Planned against done"
+      },
       "refreshFailed": "The rides could not be refreshed. This shows what was read before.",
       "retry": "Retry",
       "showInCalendar": "Show in calendar",
@@ -170,12 +232,15 @@
         "heartRate": "Average heart rate",
         "kilometres": "{{kilometres}} km",
         "label": "Ride facts",
+        "laps": "Laps and best efforts",
         "load": "Load",
         "notGiven": "Not given",
         "notRecorded": "Not recorded",
+        "openIntervals": "Open in intervals.icu",
         "power": "Average power",
         "time": "Riding time",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "Weighted average power"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · no Plan",
@@ -279,13 +344,11 @@
       "label": "{{name}} attachment",
       "megabytes": "{{number}} MB",
       "minutes": "{{number}} min",
-      "opening": "Opening Plan…",
       "processingDetail": "The file is being checked and prepared without sending its raw contents to a provider.",
       "processingSuffix": " · processing locally",
       "processingTitle": "Processing locally",
       "remove": "Remove",
       "retry": "Try again",
-      "review": "Review in Plan",
       "safeDraft": "Your draft is safe",
       "scannedDetail": "Coach can inspect visual PDF pages when image input is available; OCR is not used.",
       "selected": "{{title}} selected",
@@ -405,8 +468,7 @@
       "newConversationNotStarted": "The new conversation didn’t start. Your conversation is unchanged.",
       "newConversationSuccess": "New conversation started.",
       "newConversationUncertain": "We couldn’t confirm whether the new conversation started. Your visible conversation is preserved.",
-      "planningRequestFailure": "Plan couldn’t receive this request. Your request is preserved and nothing changed in Plan.",
-      "planningRequestLoadFailure": "We couldn’t check saved Plan requests. Reconnect and try again.",
+      "planCreationLoadFailure": "We couldn’t check for an unfinished Plan Creation. Reconnect and try again.",
       "protocolFailure": "The coaching response could not be verified. Please try again.",
       "questionSkipped": "Question skipped",
       "queueLoadFailure": "We couldn’t check your saved messages. Reconnect and try again.",
@@ -738,13 +800,11 @@
       "noGoal": "No goal recorded",
       "openCalendar": "Open Calendar",
       "openDetails": "Open Plan details",
-      "openPlan": "Open Plan",
       "openWorkout": "Open workout",
       "phase": "Phase",
       "purpose": "Purpose",
       "safetyGuardrail": "Safety guardrail",
       "status": "Status",
-      "targets": "Targets",
       "unavailable": "Unavailable",
       "weekProgress": "{{week}} of {{total}}",
       "weekTitle": "Week {{week}} of {{total}}",
@@ -829,39 +889,11 @@
       "athleteLabel": "Your message",
       "choice": "Choice consequence",
       "coachLabel": "Coach response",
-      "continue": "Continue in Plan",
       "handoff": {
-        "change": "Review a structured Proposal in Plan. Nothing changes until you approve it.",
-        "creation": "Answer the remaining details in Plan, then review the Draft before applying it.",
-        "ended": "This request went to the old Plan page. Ask here in Chat to continue.",
-        "question": "Open Plan with this question and the relevant Chat context attached."
+        "ended": "This request went to the old Plan page. Ask here in Chat to continue."
       },
       "label": "Coach conversation",
-      "openPlan": "Open Plan",
-      "request": "Plan request",
-      "result": "Plan result",
-      "retry": "Try again",
-      "reviewPlan": "Review in Plan",
-      "status": {
-        "applied": "Added to Plan",
-        "checking": "Checking",
-        "dateConflict": "Date conflict",
-        "failed": "Couldn’t open",
-        "notAdded": "Not added",
-        "opening": "Opening",
-        "review": "Needs review",
-        "saveFailed": "Save failed",
-        "updated": "Updated review"
-      },
-      "summary": {
-        "applyFailed": "The Proposal is preserved and the active Plan is unchanged.",
-        "creation": "Plan is waiting for the details needed to build a Draft.",
-        "draft": "The workout is available to the unapplied Draft.",
-        "failed": "The request could not be delivered safely.",
-        "opening": "The workout and your Chat context are staying together.",
-        "retry": "The request is saved. Trying again will not create a duplicate.",
-        "review": "Review the structured Proposal in Plan; the active Plan is unchanged."
-      }
+      "request": "Plan request"
     },
     "view": {
       "closeContext": "Close",

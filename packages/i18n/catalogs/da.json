@@ -64,6 +64,68 @@
         "saving": "Gemmer din note…",
         "title": "Din note"
       },
+      "planned": {
+        "cell": {
+          "at": "{{length}} på {{target}}",
+          "easy": "{{length}} roligt",
+          "load": "{{length}} · Træningsbelastning {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "Ikke justeret efter omgange, så et stop eller en lang opvarmning forskyder linjen.",
+          "captionLaps": "Trinnene følger omgangene i din fil, så en lang opvarmning eller et stop ved et lyskryds forskyder ikke gentagelserne. For en tur uden effekt viser diagrammet i stedet din puls i forhold til de planlagte zoner.",
+          "label": "Diagram: planlagte trin skraveret, gennemført effekt som en linje.",
+          "legend": "Skraveret: planlagt · linje: gennemført",
+          "long": "+{{time}}",
+          "short": "{{time}} kortere",
+          "title": "Planlagte trin og din effekt, justeret efter omgange",
+          "titleByTime": "Planlagte trin og din effekt, efter tid fra start",
+          "tooMany": "Denne træning har for mange trin til at blive tegnet."
+        },
+        "diff": {
+          "above": "{{watts}} W over",
+          "asPlanned": "Som planlagt",
+          "below": "{{watts}} W under",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} længere",
+          "short": "{{length}} kortere"
+        },
+        "difference": "Forskel",
+        "done": "Gennemført",
+        "heartRate": {
+          "ftpTest": "En FTP-test kræver effekt, så din puls kan ikke fastsætte din FTP.",
+          "title": "Puls, ingen effekt",
+          "zone": "Planlagt: {{planned}} i zone {{zone}}. Gennemført: {{done}}, heraf {{percent}} % i pulszone {{zone}}.",
+          "zones": "Planlagt: {{planned}} i zonerne {{from}} til {{to}}. Gennemført: {{done}}, heraf {{percent}} % i pulszonerne {{from}} til {{to}}."
+        },
+        "length": {
+          "minutes": "{{minutes}} min",
+          "minutesSeconds": "{{minutes}} min {{seconds}} sek.",
+          "seconds": "{{seconds}} sek."
+        },
+        "line": {
+          "failed": "Omgangene i din fil kunne ikke læses, så kun hele turen sammenlignes.",
+          "lapsDontMatch": "Dine omgange passer ikke til de planlagte trin, så kun hele turen sammenlignes.",
+          "noHeartRateZones": "Denne tur har ingen effekt, og intervals.icu har ingen pulszoner for den, så kun dens varighed sammenlignes.",
+          "noLaps": "Der blev ikke fundet nogen omgange i din fil, så kun hele turen sammenlignes.",
+          "noPowerOrHeartRate": "Denne tur har hverken effekt eller puls, så kun dens varighed sammenlignes.",
+          "noPowerOverTime": "intervals.icu har turens gennemsnitlige effekt, men ikke effekten over tid, så kun dens varighed sammenlignes.",
+          "oneLap": "Din fil har én omgang for hele turen, så kun hele turen sammenlignes.",
+          "reading": "Læser omgangene i din fil…"
+        },
+        "notDone": "Ikke gennemført",
+        "planned": "Planlagt",
+        "step": {
+          "recoveries": "Restitutionsperioder",
+          "recovery": "Restitution {{rep}}",
+          "rep": "Gentagelse {{rep}}",
+          "reps": "Gentagelser {{first}} til {{last}}",
+          "repsTwo": "Gentagelser {{first}} og {{second}}",
+          "whole": "Hele turen"
+        },
+        "title": "Planlagt over for gennemført"
+      },
       "refreshFailed": "Turene kunne ikke opdateres. Her vises det, der blev læst før.",
       "retry": "Prøv igen",
       "showInCalendar": "Vis i kalenderen",
@@ -75,12 +137,15 @@
         "heartRate": "Gennemsnitspuls",
         "kilometres": "{{kilometres}} km",
         "label": "Turdata",
+        "laps": "Omgange og bedste præstationer",
         "load": "Træningsbelastning",
         "notGiven": "Ikke angivet",
         "notRecorded": "Ikke registreret",
+        "openIntervals": "Åbn i intervals.icu",
         "power": "Gennemsnitlig effekt",
         "time": "Køretid",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "Vægtet gennemsnitlig effekt"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · ingen træningsplan",
@@ -1206,13 +1271,11 @@
       "label": "Vedhæftet fil: {{name}}",
       "megabytes": "{{number}} MB",
       "minutes": "{{number}} min",
-      "opening": "Åbner Plan…",
       "processingDetail": "Filen bliver kontrolleret og klargjort uden at sende dens rå indhold til en udbyder.",
       "processingSuffix": " · behandles lokalt",
       "processingTitle": "Behandles lokalt",
       "remove": "Fjern",
       "retry": "Prøv igen",
-      "review": "Gennemse i Plan",
       "safeDraft": "Din kladde er i sikkerhed",
       "scannedDetail": "Træneren kan se PDF-sider som billeder, når billedinput er tilgængeligt. OCR bruges ikke.",
       "selected": "{{title}} er valgt",
@@ -1325,8 +1388,7 @@
       "newConversationUncertain": "Vi kunne ikke bekræfte, om den nye samtale blev startet. Din synlige samtale bliver bevaret.",
       "newConversationNotStarted": "Den nye samtale blev ikke startet. Din samtale er uændret.",
       "checkNewConversation": "Kontrollér igen",
-      "planningRequestFailure": "Plan kunne ikke modtage denne anmodning. Din anmodning bliver bevaret, og intet er ændret i Plan.",
-      "planningRequestLoadFailure": "Vi kunne ikke kontrollere gemte anmodninger til Plan. Opret forbindelse igen, og prøv igen.",
+      "planCreationLoadFailure": "Vi kunne ikke kontrollere, om der er en ufærdig oprettelse af en træningsplan. Opret forbindelse igen, og prøv igen.",
       "protocolFailure": "Trænerens svar kunne ikke bekræftes. Prøv igen.",
       "savedUnverified": "Jeg gemte dine oplysninger, men kunne ikke bekræfte mit svar. Prøv igen.",
       "questionSkipped": "Spørgsmålet blev sprunget over",
@@ -1665,13 +1727,11 @@
       "noGoal": "Intet mål registreret",
       "openCalendar": "Åbn Kalender",
       "openDetails": "Åbn detaljer om træningsplanen",
-      "openPlan": "Åbn Plan",
       "openWorkout": "Åbn træning",
       "phase": "Fase",
       "purpose": "Formål",
       "safetyGuardrail": "Sikkerhedsgrænse",
       "status": "Status",
-      "targets": "Målværdier",
       "unavailable": "Utilgængelig",
       "weekProgress": "{{week}} af {{total}}",
       "weekTitle": "Uge {{week}} af {{total}}",
@@ -1756,39 +1816,11 @@
       "athleteLabel": "Din besked",
       "choice": "Konsekvens af valget",
       "coachLabel": "Trænerens svar",
-      "continue": "Fortsæt i Plan",
       "handoff": {
-        "change": "Gennemgå et struktureret forslag i Plan. Intet ændres, før du godkender det.",
-        "creation": "Besvar de resterende detaljer i Plan, og gennemgå derefter kladden, før du anvender den.",
-        "ended": "Denne anmodning gik til den gamle side Plan. Spørg her i Chat for at fortsætte.",
-        "question": "Åbn Plan med dette spørgsmål og den relevante chatkontekst vedhæftet."
+        "ended": "Denne anmodning gik til den gamle side Plan. Spørg her i Chat for at fortsætte."
       },
       "label": "Samtale med træneren",
-      "openPlan": "Åbn Plan",
-      "request": "Anmodning til Plan",
-      "result": "Resultat i Plan",
-      "retry": "Prøv igen",
-      "reviewPlan": "Gennemse i Plan",
-      "status": {
-        "applied": "Tilføjet til Plan",
-        "checking": "Kontrollerer",
-        "dateConflict": "Datokonflikt",
-        "failed": "Kunne ikke åbne",
-        "notAdded": "Ikke tilføjet",
-        "opening": "Åbner",
-        "review": "Kræver gennemgang",
-        "saveFailed": "Kunne ikke gemme",
-        "updated": "Opdateret gennemgang"
-      },
-      "summary": {
-        "applyFailed": "Forslaget bliver bevaret, og den aktive træningsplan er uændret.",
-        "creation": "Plan afventer de oplysninger, der er nødvendige for at oprette en kladde.",
-        "draft": "Træningen er tilgængelig for den kladde, der endnu ikke er anvendt.",
-        "failed": "Anmodningen kunne ikke leveres sikkert.",
-        "opening": "Træningen og din chatkontekst bliver holdt sammen.",
-        "retry": "Anmodningen er gemt. Et nyt forsøg opretter ikke en dublet.",
-        "review": "Gennemgå det strukturerede forslag i Plan. Den aktive træningsplan er uændret."
-      }
+      "request": "Anmodning til Plan"
     },
     "view": {
       "closeContext": "Luk",

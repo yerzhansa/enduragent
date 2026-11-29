@@ -49,10 +49,8 @@ export function chatFeedbackMessage(value: string): Message | null {
       return msg("chat.notice.draftSaveFailure");
     case "Chat is still connecting, so Send isn’t ready yet.":
       return msg("chat.composer.sendConnecting");
-    case "We couldn’t check saved Plan requests. Reconnect and try again.":
-      return msg("chat.notice.planningRequestLoadFailure");
-    case "Plan couldn’t receive this request. Your request is preserved and nothing changed in Plan.":
-      return msg("chat.notice.planningRequestFailure");
+    case "We couldn’t check for an unfinished Plan Creation. Reconnect and try again.":
+      return msg("chat.notice.planCreationLoadFailure");
     case "Plan Creation couldn’t save that. Try again.":
       return msg("chat.notice.creationSaveFailure");
     case "Plan Creation changed before it could be discarded. The latest version is shown.":

@@ -46,6 +46,14 @@ export function rideFileLaps(deps: {
 }): RideFileLaps {
   const repository = createRideFileLapRepository(deps.store);
   const pending = new Map<string, Pending>();
+  let parsing: Promise<unknown> = Promise.resolve();
+
+  const parsedInTurn = (bytes: Uint8Array, rideStartS: number) => {
+    const start = () => lapsOffThread(bytes, rideStartS, deps.parseLimits);
+    const turn = parsing.then(start, start);
+    parsing = turn;
+    return turn;
+  };
 
   const fileRead = async (answer: RideFileAnswer, rideStartS: number): Promise<RideFileRead> => {
     switch (answer.kind) {
@@ -54,7 +62,7 @@ export function rideFileLaps(deps: {
       case "too-large":
         return { kind: "file", laps: [], readAtMs: deps.now() };
       case "file": {
-        const found = await lapsOffThread(answer.bytes, rideStartS, deps.parseLimits);
+        const found = await parsedInTurn(answer.bytes, rideStartS);
         if (found.kind === "not-a-ride-file") throw new Error("The answer is not a ride file.");
         if (found.kind === "unreadable") {
           deps.logger?.warn(UNREADABLE_EVENTS[found.cause]);
