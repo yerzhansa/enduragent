@@ -359,8 +359,6 @@
     "tools/measure-reference-coverage.ts": 3,
     "tools/native-check-gate.test.ts": 8,
     "tools/native-check-gate.ts": 5,
-    "tools/sanitize-fixture-transform.test.ts": 37,
-    "tools/sanitize-fixture-transform.ts": 57,
     "tools/seed-usage-ledger.ts": 25,
     "tools/shift-to-synthetic-epoch.ts": 28,
     "tools/snapshot-manifest.test.ts": 6,
@@ -420,7 +418,7 @@
   },
   "file-length": {
     "apps/desktop-renderer/src/chat/controller.ts": 3048,
-    "apps/desktop-renderer/src/onboarding/controller.ts": 1081,
+    "apps/desktop-renderer/src/onboarding/controller.ts": 1047,
     "apps/desktop-renderer/src/settings/telegram-controller.ts": 862,
     "apps/desktop-renderer/src/state/adapters/plan.ts": 1479,
     "apps/desktop-renderer/src/ui/chat/PlanChangeCards.tsx": 897,
