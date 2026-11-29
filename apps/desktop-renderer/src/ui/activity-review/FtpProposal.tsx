@@ -1,4 +1,9 @@
-import type { PlanCalendarFtpProposal, PlanCalendarFtpRead } from "@enduragent/coach-contract";
+import type {
+  PlanCalendarFtpBasis,
+  PlanCalendarFtpProposal,
+  PlanCalendarFtpRead,
+  PlanCalendarFtpRide,
+} from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
 import { useEffect, useId, useRef, type ReactElement, type RefObject } from "react";
@@ -9,6 +14,7 @@ import { useFtpText, type FtpText } from "./ftp-text";
 type Say = ReturnType<typeof usePhrasebook>["say"];
 type Open = Exclude<PlanCalendarFtpProposal, { kind: "none" }>;
 type Confirming = Extract<PlanCalendarFtpProposal, { kind: "confirming" }>;
+type Drift = Extract<PlanCalendarFtpBasis, { kind: "drift" }>;
 
 const CARD = "flex flex-col gap-2.5 rounded-card border-2 border-brand bg-surface px-4.5 py-4";
 
@@ -19,6 +25,38 @@ function reasonTitle(proposal: Open, text: FtpText, say: Say): string {
   return proposal.basis.direction === "above"
     ? say("activity.review.ftp.proposal.driftAboveTitle")
     : say("activity.review.ftp.proposal.driftBelowTitle");
+}
+
+function range(low: number, high: number, text: FtpText, say: Say): string {
+  return low === high
+    ? say("activity.review.ftp.proposal.rangeOne", { watts: text.watts(low) })
+    : say("activity.review.ftp.proposal.range", {
+        low: text.watts(low),
+        high: text.watts(high),
+      });
+}
+
+function rideSentence(ride: PlanCalendarFtpRide, text: FtpText, say: Say): string {
+  const values = { workout: ride.name, date: text.weekdayDayMonth(ride.dateKey) };
+  const result = ride.result;
+  if (result.kind === "below") return say("activity.review.ftp.proposal.rideBelow", values);
+  const held = { ...values, range: range(result.lowWatts, result.highWatts, text, say) };
+  return result.heartRateLevel
+    ? say("activity.review.ftp.proposal.rideHeldLevel", held)
+    : say("activity.review.ftp.proposal.rideHeld", held);
+}
+
+function lapsedBody(basis: Drift, ftp: string, watts: string, text: FtpText, say: Say): string {
+  const values = { ftp, watts };
+  if (basis.ride === null) {
+    return basis.direction === "above"
+      ? say("activity.review.ftp.proposal.driftAboveLapsed", values)
+      : say("activity.review.ftp.proposal.driftBelowLapsed", values);
+  }
+  const withRide = { ...values, ride: rideSentence(basis.ride, text, say) };
+  return basis.direction === "above"
+    ? say("activity.review.ftp.proposal.driftAboveLapsedRide", withRide)
+    : say("activity.review.ftp.proposal.driftBelowLapsedRide", withRide);
 }
 
 function reasonBody(proposal: Open, current: number | null, text: FtpText, say: Say): string {
@@ -41,26 +79,24 @@ function reasonBody(proposal: Open, current: number | null, text: FtpText, say: 
     basis.highWatts === null ||
     basis.lowestWatts === null
   ) {
-    return basis.direction === "above"
-      ? say("activity.review.ftp.proposal.driftAboveLapsed", { ftp, watts })
-      : say("activity.review.ftp.proposal.driftBelowLapsed", { ftp, watts });
+    return lapsedBody(basis, ftp, watts, text, say);
   }
   const values = {
-    range:
-      basis.lowWatts === basis.highWatts
-        ? say("activity.review.ftp.proposal.rangeOne", { watts: text.watts(basis.lowWatts) })
-        : say("activity.review.ftp.proposal.range", {
-            low: text.watts(basis.lowWatts),
-            high: text.watts(basis.highWatts),
-          }),
+    range: range(basis.lowWatts, basis.highWatts, text, say),
     date: text.weekdayDayMonth(basis.sinceDateKey),
     lowest: text.watts(basis.lowestWatts),
     ftp,
     watts,
   };
+  if (basis.ride === null) {
+    return basis.direction === "above"
+      ? say("activity.review.ftp.proposal.driftAboveBody", values)
+      : say("activity.review.ftp.proposal.driftBelowBody", values);
+  }
+  const withRide = { ...values, ride: rideSentence(basis.ride, text, say) };
   return basis.direction === "above"
-    ? say("activity.review.ftp.proposal.driftAboveBody", values)
-    : say("activity.review.ftp.proposal.driftBelowBody", values);
+    ? say("activity.review.ftp.proposal.driftAboveRideBody", withRide)
+    : say("activity.review.ftp.proposal.driftBelowRideBody", withRide);
 }
 
 function effect(proposal: Open, text: FtpText, say: Say): string {
