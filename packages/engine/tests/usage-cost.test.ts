@@ -43,7 +43,7 @@ describe("usage cost", () => {
     ["anthropic", "claude-sonnet-4-6", "explicit"],
     ["openrouter", "qwen/synthetic", "explicit"],
     ["openrouter", "anthropic/synthetic", "explicit"],
-    ["openrouter", "google/synthetic", "unavailable"],
+    ["openrouter", "google/synthetic", "provider-dependent"],
     ["openrouter", "openai/synthetic", "provider-dependent"],
     ["openai", "synthetic", "provider-dependent"],
     ["google", "synthetic", "provider-dependent"],
