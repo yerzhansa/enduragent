@@ -8,7 +8,7 @@ import {
   CHAT_SEND_CONNECTING_COPY,
   type ChatView,
   type ChatViewControls,
-} from "../src/chat/controller";
+} from "../src/chat/controller-helpers";
 import { mergeHydratedMessages } from "../src/chat/hydration";
 import { createChatViewAdapter } from "../src/state/adapters/chat";
 import { EMPTY_CHAT_SURFACE, type ChatSurfaceState } from "../src/state/chat-slice";
@@ -116,13 +116,11 @@ describe("chat view adapter", () => {
       attachmentBusy: false,
       draftError: null,
       attachmentError: null,
-      planningRequests: [],
-      planningRequestsLoaded: false,
-      planningRequestBusyId: null,
-      planningRequestError: null,
-      planningRequestFocusId: null,
+      sentHandoffMessageIds: null,
       planCreation: null,
       planCreationLoaded: false,
+      planCreationLoadError: null,
+      planCreationLoading: false,
       planCreationBusy: false,
       planCreationError: null,
       planCreationPaused: false,
@@ -159,6 +157,7 @@ describe("chat view adapter", () => {
       composerPlaceholder: "Message your coach",
       composerStatus: null,
       newConversationUnavailable: false,
+      newConversationCheck: "hidden",
       resetPhase: "idle",
       resetCount: 0,
       announcement: null,
@@ -1132,7 +1131,6 @@ describe("chat view adapter", () => {
     expect(
       published.at(-1)?.timeline.map((item) => {
         if (item.kind === "choice") return "choice";
-        if (item.kind === "planning-request") return "planning-request";
         if (item.kind === "plan-creation") return "plan-creation";
         if (item.kind === "plan-creation-discard") return "plan-creation-discard";
         return item.message.role === "athlete" ? "athlete" : item.message.delivery;
@@ -1522,6 +1520,39 @@ describe("chat view adapter", () => {
     expect(surface?.notice).toBe(CHAT_RESPONSE_STOPPED_COPY);
     expect(surface?.messages.some((message) => message.retry === true)).toBe(false);
     expect(surface?.queued.map((message) => message.id)).toEqual(["q2"]);
+  });
+
+  it("shows a failed Discard on the notice when no other message waits", () => {
+    const published: ChatSurfaceState[] = [];
+    const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
+    const failure = "We couldn’t remove that saved message. Try again.";
+    const recovering: ChatState = {
+      ...submitted(),
+      status: "idle",
+      retryRequired: {
+        claimId: "claim-1",
+        queuedMessageIds: ["q1"],
+        turnId: TURN_ID,
+        status: "retry-required",
+      },
+      queued: [{ id: "q1", text: "How is my form?", command: false, restored: true }],
+    };
+
+    adapter.view.render(recovering, controls({ queueMutationError: failure }));
+    expect(published.at(-1)).toMatchObject({ notice: failure, noticeTone: "danger" });
+
+    adapter.view.render(
+      {
+        ...recovering,
+        queued: [
+          ...recovering.queued,
+          { id: "q2", text: "And my long ride?", command: false, restored: true },
+        ],
+      },
+      controls({ queueMutationError: failure }),
+    );
+    expect(published.at(-1)?.notice).not.toBe(failure);
+    expect(published.at(-1)?.queueMutationError).toBe(failure);
   });
 
   it("retries a restored failed send from the hydrated athlete message", () => {

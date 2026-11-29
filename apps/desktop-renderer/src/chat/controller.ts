@@ -8,7 +8,6 @@ import {
 } from "@enduragent/coach-client";
 import {
   PlanChangeIntentSchema,
-  PlanActiveProjectionDataSchema,
   parseFeedbackCommand,
   type AttachmentAdmissionReadModel,
   type ChatAttachmentComposerReadModel,
@@ -16,8 +15,6 @@ import {
   type CoachDecisionReadModel,
   type ChatQueueSnapshot,
   type CoachTurnEventNotificationEnvelope,
-  type CreatePlanningRequestRpcParams,
-  type CreateWorkoutPlanningRequestRpcParams,
   type ListPlansResult,
   PlanChangeRequestSchema,
   type PlanChangePreviewRpcParams,
@@ -27,7 +24,6 @@ import {
   type PlanCreationAnswerInput,
   type PlanCreationAnswerSummary,
   type PlanCreationCardModel,
-  type PlanningRequestDelivery,
   type TurnEvent,
 } from "@enduragent/coach-contract";
 import {
@@ -39,24 +35,25 @@ import {
   CHAT_DRAFT_SAVE_FAILURE_COPY,
   CHAT_EMPTY_RESPONSE_COPY,
   CHAT_FAILURE_COPY,
-  CHAT_PLANNING_REQUEST_FAILURE_COPY,
-  CHAT_PLANNING_REQUEST_LOAD_FAILURE_COPY,
   CHAT_PLAN_CREATION_CONTINUE_MISSING_COPY,
-  CHAT_PLAN_CREATION_DISCARD_CONFLICT_COPY,
   CHAT_PLAN_CREATION_DISCARD_MISSING_COPY,
-  CHAT_PLAN_CREATION_DISCARD_STALE_COPY,
   CHAT_PLAN_CREATION_FAILURE_COPY,
+  CHAT_PLAN_CREATION_LOAD_FAILURE_COPY,
   CHAT_PROTOCOL_FAILURE_COPY,
   CHAT_QUEUE_LOAD_FAILURE_COPY,
   CHAT_QUEUE_REMOVE_FAILURE_COPY,
   CHAT_RESPONSE_STOPPED_COPY,
-  CHAT_SEND_CONNECTING_COPY,
   DROPPED_ATTACHMENT_ADMISSION_TIMEOUT_MS,
   FEEDBACK_FAILED_COPY,
   FEEDBACK_SENT_COPY,
   FEEDBACK_TOO_LONG_COPY,
   FEEDBACK_USAGE_COPY,
+  idleBootProbes,
+  liftedSpendRefusal,
+  savedChoicePending,
+  stillRefusedChoice,
   NEW_CONVERSATION_MEMORY_WARNING_COPY,
+  NEW_CONVERSATION_NOT_STARTED_COPY,
   NEW_CONVERSATION_SUCCESS_COPY,
   NEW_CONVERSATION_UNCERTAIN_COPY,
   PLAN_CHANGE_TEXT_LENGTH_COPY,
@@ -71,12 +68,23 @@ import {
   reportBestEffortSync,
   writePlanCreationPause,
   type ActivePlanKnowledge,
+  type ActiveStopRequest,
   type ChatAppendDelta,
   type ChatController,
+  type ChatQueueCall,
+  type ChatRun,
   type ChatView,
-  type ChatViewControls,
+  type InterruptedQueueOrigin,
   type PlanCreationDiscardEvent,
+  type QueuedRetry,
+  unansweredDrainAction,
+  unfinishedDecision,
 } from "./controller-helpers";
+import {
+  newConversationEvidence,
+  readResetOutcome,
+  type NewConversationEvidence,
+} from "./new-conversation";
 import { previewPlanChange, applyPlanChange } from "../state/adapters/plan";
 import {
   EMPTY_PLAN_CHANGE_SURFACE,
@@ -91,98 +99,17 @@ import {
   hasClearableConversation,
   nextDrainGroup,
   type ChatSentAttachment,
+  type NewConversationCheck,
 } from "../turn-state";
 import { reduceChatState } from "./message-state";
 import {
   createTranscriptHydrator,
   emptyTranscriptHydration,
   mergeHydratedMessages,
+  readEmptyTranscript,
   type TranscriptPage,
 } from "./hydration";
 import { COACH_RESPONSE_CODE_UNIT_LIMIT, COACH_TURN_EVENT_LIMIT } from "./limits";
-
-export {
-  CHAT_ATTACHMENT_FAILURE_COPY,
-  CHAT_CONNECTION_INTERRUPTED_COPY,
-  CHAT_DECISION_FAILURE_COPY,
-  CHAT_DECISION_LOAD_FAILURE_COPY,
-  CHAT_DECISION_SKIP_FAILURE_COPY,
-  CHAT_DRAFT_SAVE_FAILURE_COPY,
-  CHAT_EMPTY_RESPONSE_COPY,
-  CHAT_FAILURE_COPY,
-  CHAT_PLANNING_REQUEST_FAILURE_COPY,
-  CHAT_PLANNING_REQUEST_LOAD_FAILURE_COPY,
-  CHAT_PLAN_CREATION_CONTINUE_MISSING_COPY,
-  CHAT_PLAN_CREATION_DISCARD_CONFLICT_COPY,
-  CHAT_PLAN_CREATION_DISCARD_MISSING_COPY,
-  CHAT_PLAN_CREATION_DISCARD_STALE_COPY,
-  CHAT_PLAN_CREATION_FAILURE_COPY,
-  CHAT_PROTOCOL_FAILURE_COPY,
-  CHAT_QUEUE_LOAD_FAILURE_COPY,
-  CHAT_QUEUE_REMOVE_FAILURE_COPY,
-  CHAT_RESPONSE_STOPPED_COPY,
-  CHAT_SEND_CONNECTING_COPY,
-  DROPPED_ATTACHMENT_ADMISSION_TIMEOUT_MS,
-  FEEDBACK_FAILED_COPY,
-  FEEDBACK_SENT_COPY,
-  FEEDBACK_TOO_LONG_COPY,
-  FEEDBACK_USAGE_COPY,
-  NEW_CONVERSATION_MEMORY_WARNING_COPY,
-  NEW_CONVERSATION_SUCCESS_COPY,
-  NEW_CONVERSATION_UNCERTAIN_COPY,
-  type ActivePlanKnowledge,
-  type ChatAppendDelta,
-  type ChatController,
-  type ChatView,
-  type ChatViewControls,
-  type PlanCreationDiscardEvent,
-};
-
-interface QueuedRetry {
-  readonly requestKey: number;
-  readonly promise: Promise<void>;
-  readonly token: object;
-}
-
-type ChatQueueCall =
-  | {
-      readonly method: "runQueuedCommand";
-      readonly queuedMessageId: string;
-      readonly queuedMessageIds: readonly string[];
-    }
-  | {
-      readonly method: "retryQueuedTurn";
-      readonly claimId: string;
-      readonly queuedMessageIds: readonly string[];
-    }
-  | { readonly method: "resumeChatQueue"; readonly queuedMessageIds: readonly string[] };
-
-interface InterruptedQueueOrigin {
-  readonly requestKey: number;
-  readonly call: ChatQueueCall;
-}
-
-interface ChatRun {
-  readonly task: Promise<void>;
-  allowInterruptedDrain(): boolean;
-}
-
-type BootProbeStatus = "idle" | "succeeded" | "failed";
-
-interface ActiveStopRequest {
-  readonly requestKey: number;
-  request(): void;
-}
-
-type PendingPlanningRequestCreate =
-  | {
-      readonly kind: "generic";
-      readonly request: CreatePlanningRequestRpcParams;
-    }
-  | {
-      readonly kind: "workout";
-      readonly request: CreateWorkoutPlanningRequestRpcParams;
-    };
 
 export function createChatController(input: {
   readonly clients: DesktopCoachClientProvider;
@@ -206,7 +133,6 @@ export function createChatController(input: {
     readonly choose: () => Promise<readonly AttachmentAdmissionReadModel[]>;
     readonly paste: () => Promise<readonly AttachmentAdmissionReadModel[]>;
   };
-  readonly openPlanningRequest?: (chatId: string, requestId: string) => void;
   readonly submitAthleteFeedback?: (text: string) => Promise<SubmitFeedbackResult>;
 }): ChatController {
   let state =
@@ -227,6 +153,10 @@ export function createChatController(input: {
   let retryClient: DesktopCoachClient | undefined;
   let probeTask: Promise<void> | undefined;
   let resetTask: Promise<void> | undefined;
+  let resetEvidence: NewConversationEvidence | null = null;
+  let newConversationCheck:
+    | { readonly trigger: "automatic" | "athlete"; readonly task: Promise<void> }
+    | undefined;
   let activeStopRequest: ActiveStopRequest | undefined;
   let retryReconnect = true;
   let decision: CoachDecisionReadModel | null = null;
@@ -261,15 +191,11 @@ export function createChatController(input: {
     }
   >();
   const attachmentSummaries = new Map<string, ChatSentAttachment>();
-  let planningRequests: readonly PlanningRequestDelivery[] = [];
-  let planningRequestsLoaded = false;
-  let planningRequestBusyId: string | null = null;
-  let planningRequestError: string | null = null;
-  let planningRequestFocusId: string | null = null;
-  let planningRequestLoadTask: Promise<void> | undefined;
-  let pendingPlanningRequestCreate: PendingPlanningRequestCreate | null = null;
+  let sentHandoffMessageIds: readonly string[] | null = null;
   let planCreation: PlanCreationCardModel | null = null;
   let planCreationLoaded = false;
+  let planCreationLoadError: string | null = null;
+  let planCreationLoadTask: Promise<void> | undefined;
   let planCreationBusy = false;
   let activationAttempt: PlanCreationActivateRpcParams | null = null;
   let previewAttempt: PlanChangePreviewRpcParams | null = null;
@@ -295,19 +221,7 @@ export function createChatController(input: {
   let initialized = false;
   let stalledDrainHeadId: string | null = null;
   let activeDrainTask: Promise<void> | undefined;
-  const bootProbes: {
-    decision: BootProbeStatus;
-    session: BootProbeStatus;
-    queue: BootProbeStatus;
-    attachments: BootProbeStatus;
-    planningRequests: BootProbeStatus;
-  } = {
-    decision: "idle",
-    session: "idle",
-    queue: "idle",
-    attachments: "idle",
-    planningRequests: "idle",
-  };
+  const bootProbes = idleBootProbes();
   let epoch = 0;
   const canChat = input.canChat ?? (() => true);
 
@@ -316,17 +230,15 @@ export function createChatController(input: {
     reportBestEffortAsync("desktop-chat-refresh-plan-library-failed", () =>
       input.refreshPlanLibrary?.(),
     );
-  const loadPlanningRequestsBestEffort = (): Promise<void> =>
-    reportBestEffortAsync("desktop-chat-load-planning-requests-failed", () =>
-      loadPlanningRequests(),
-    );
+  const loadPlanCreationBestEffort = (): Promise<void> =>
+    reportBestEffortAsync("desktop-chat-load-plan-creation-failed", () => loadPlanCreation());
   const now = input.now ?? Date.now;
   const resetBlocksWork = (): boolean =>
-    state.session.resetPhase === "confirming" || state.session.resetPhase === "resetting";
+    state.session.resetPhase === "confirming" ||
+    state.session.resetPhase === "resetting" ||
+    (state.session.resetPhase === "uncertain" && newConversationCheck !== undefined);
   const decisionBlocksWork = (): boolean =>
-    !decisionLoaded ||
-    decision?.status === "unanswered" ||
-    (decision?.status === "answered" && decision.continuation.status === "pending");
+    !decisionLoaded || decision?.status === "unanswered" || savedChoicePending(decision);
   const commitmentQuestionAllowsChat = (): boolean =>
     planCreation !== null &&
     (planCreation.pendingCommitment !== null ||
@@ -344,9 +256,15 @@ export function createChatController(input: {
       planCreation !== null &&
       !commitmentQuestionAllowsChat() &&
       (planCreationEditingKey !== null || planCreation.openQuestion !== null));
-  const decisionBlocksReset = (): boolean =>
-    !decisionLoaded ||
-    (decision?.status === "answered" && decision.continuation.status === "pending");
+  const decisionBlocksReset = (): boolean => !decisionLoaded || savedChoicePending(decision);
+  const chatWorkInFlight = (): boolean =>
+    state.status === "streaming" ||
+    activeTask !== undefined ||
+    decisionActionTask !== undefined ||
+    outstandingChatTasks.size > 0 ||
+    attachmentWriteTokens.size > 0 ||
+    queueMutationCount > 0 ||
+    queuedRetry !== undefined;
   const canOpenNewConversation = (): boolean =>
     canChat() &&
     queueLoaded &&
@@ -356,16 +274,17 @@ export function createChatController(input: {
       hydration.entries.length > 0 ||
       attachmentSurface?.draft != null) &&
     state.session.resetPhase === "idle" &&
-    state.status !== "streaming" &&
+    !chatWorkInFlight() &&
     !decisionBlocksReset() &&
-    activeTask === undefined &&
-    decisionActionTask === undefined &&
-    outstandingChatTasks.size === 0 &&
-    attachmentWriteTokens.size === 0 &&
-    state.retryRequired == null &&
-    queueMutationCount === 0 &&
-    queuedRetry === undefined &&
     resetTask === undefined;
+  const newConversationCheckControl = (): NewConversationCheck => {
+    if (state.session.resetPhase !== "uncertain" || newConversationCheck?.trigger === "automatic") {
+      return "hidden";
+    }
+    return canChat() && newConversationCheck === undefined && !chatWorkInFlight()
+      ? "ready"
+      : "busy";
+  };
   const render = (appendDelta?: ChatAppendDelta): void => {
     if (disposed) return;
     reportBestEffortSync("desktop-chat-view-render-failed", () => {
@@ -378,6 +297,7 @@ export function createChatController(input: {
             },
         {
           newConversationDisabled: !canOpenNewConversation(),
+          newConversationCheck: newConversationCheckControl(),
           workBlocked: resetBlocksWork() || !queueLoaded,
           decisionLoading: !decisionLoaded,
           decisionLoadError,
@@ -390,13 +310,9 @@ export function createChatController(input: {
             draftError,
             error: attachmentError,
           },
-          planningRequests: {
-            value: planningRequests,
-            loaded: planningRequestsLoaded,
-            busyId: planningRequestBusyId,
-            error: planningRequestError,
-            focusId: planningRequestFocusId,
-          },
+          sentHandoffMessageIds,
+          planCreationLoadError,
+          planCreationLoading: planCreationLoadTask !== undefined,
           planCreation: {
             value: planCreation,
             loaded: planCreationLoaded,
@@ -481,21 +397,43 @@ export function createChatController(input: {
     render(appendDelta);
   };
   const applyQueueSnapshot = (snapshot: ChatQueueSnapshot): void => {
+    const claimId = state.retryRequired?.claimId;
     state = reduceChatState(state, { type: "queue-snapshot", snapshot });
+    if (state.retryRequired?.claimId !== claimId) queueMutationError = null;
     if (stalledDrainHeadId !== null && state.queued[0]?.id !== stalledDrainHeadId) {
       stalledDrainHeadId = null;
     }
     render();
   };
+  const readPage = input.readTranscriptPage ?? readEmptyTranscript;
+  const queueRunBlocked = (): boolean =>
+    disposed ||
+    !queueLoaded ||
+    queueMutationCount > 0 ||
+    resetBlocksWork() ||
+    decisionBlocksWork() ||
+    planCreationBlocksWork();
+  const mutateQueue = async (
+    request: (client: DesktopCoachClient) => Promise<ChatQueueSnapshot>,
+    beforeSnapshot: () => void = () => undefined,
+  ): Promise<void> => {
+    queueMutationError = null;
+    queueMutationCount += 1;
+    render();
+    try {
+      const snapshot = await request(await input.clients.getClient());
+      if (disposed) return;
+      beforeSnapshot();
+      applyQueueSnapshot(snapshot);
+    } catch {
+      if (!disposed) queueMutationError = CHAT_QUEUE_REMOVE_FAILURE_COPY;
+    } finally {
+      queueMutationCount -= 1;
+      render();
+    }
+  };
   const hydrator = createTranscriptHydrator({
-    readPage:
-      input.readTranscriptPage ??
-      (async () => ({
-        schemaVersion: 1,
-        status: "page",
-        turns: [],
-        nextCursor: null,
-      })),
+    readPage,
     onChange(next) {
       hydration = next;
       if (!hydrationRenderSuppressed) render();
@@ -513,6 +451,97 @@ export function createChatController(input: {
       hydrationRenderSuppressed = false;
     }
     render();
+  };
+  const finishNewConversation = (
+    nextAttachmentSurface: ChatAttachmentComposerReadModel | null,
+    action: Extract<
+      Parameters<typeof reduceChatState>[1],
+      { readonly type: "reset-succeeded" | "reset-checked" }
+    >,
+    page?: Extract<TranscriptPage, { readonly status: "page" }>,
+  ): void => {
+    resetEvidence = null;
+    attachmentSurface = nextAttachmentSurface;
+    attachmentAdmissions = [];
+    clearDroppedAttachmentAdmissions();
+    draftError = null;
+    attachmentError = null;
+    stalledDrainHeadId = null;
+    sequence += 1;
+    retryClient = undefined;
+    queuedRetry = undefined;
+    interruptedQueueOrigin = undefined;
+    decision = null;
+    decisionLoaded = true;
+    decisionLoadError = null;
+    decisionPhase = "idle";
+    decisionAnswerLabel = null;
+    decisionError = null;
+    attachmentSummaries.clear();
+    planCreationDiscardEvents = [];
+    implicitPlanChangeRouting = false;
+    input.publishPlanChange?.(EMPTY_PLAN_CHANGE_SURFACE);
+    updateReset(() => hydrator.resetSucceeded(page), action);
+  };
+  const settleNewConversation = async (
+    before: NewConversationEvidence,
+    current: () => boolean,
+  ): Promise<void> => {
+    try {
+      const client = await input.clients.getClient();
+      const reading = await readResetOutcome(client, readPage, before, () => state.messages);
+      if (!current() || reading.outcome === "unknown") return;
+      if (reading.outcome === "not-started") {
+        resetEvidence = null;
+        reduce({
+          type: "reset-checked",
+          outcome: "not-started",
+          announcement: NEW_CONVERSATION_NOT_STARTED_COPY,
+        });
+        return;
+      }
+      const keepDraft = attachmentOperationSequence !== before.draftWrites;
+      await attachmentTextSaveTask;
+      if (!current()) return;
+      const nextAttachmentSurface = keepDraft
+        ? attachmentSurface
+        : await client.call("clearChatAttachmentDraft", { chatId: DESKTOP_CHAT_ID });
+      if (!current()) return;
+      finishNewConversation(
+        nextAttachmentSurface,
+        {
+          type: "reset-checked",
+          outcome: "landed",
+          announcement: NEW_CONVERSATION_MEMORY_WARNING_COPY,
+          keepDraft,
+        },
+        reading.page,
+      );
+      applyQueueSnapshot(reading.queue);
+    } catch {
+      return;
+    }
+  };
+  const runNewConversationCheck = (trigger: "automatic" | "athlete"): Promise<void> => {
+    if (newConversationCheck !== undefined) return newConversationCheck.task;
+    const before = resetEvidence;
+    if (disposed || before === null || state.session.resetPhase !== "uncertain") {
+      return Promise.resolve();
+    }
+    const checkAttachmentGeneration = ++attachmentGeneration;
+    claimAttachmentSurface();
+    const task: Promise<void> = settleNewConversation(
+      before,
+      () =>
+        attachmentGenerationIsCurrent(checkAttachmentGeneration) &&
+        state.session.resetPhase === "uncertain",
+    ).finally(() => {
+      if (newConversationCheck?.task === task) newConversationCheck = undefined;
+      render();
+    });
+    newConversationCheck = { trigger, task };
+    render();
+    return task;
   };
 
   const run = (
@@ -774,7 +803,7 @@ export function createChatController(input: {
           if (headId !== undefined && activeQueueCall?.queuedMessageIds.includes(headId) === true) {
             stalledDrainHeadId = headId;
           }
-          reduce({ type: "discard-submission", requestKey });
+          reduce(unansweredDrainAction(requestKey, queuedResult.refusal));
           return;
         }
         if (interruptedText !== undefined) {
@@ -934,10 +963,7 @@ export function createChatController(input: {
     const result = await activeClient.call("getCoachDecision", { chatId: DESKTOP_CHAT_ID });
     if (disposed) return null;
     decision = result.decision;
-    decisionPhase =
-      decision?.status === "answered" && decision.continuation.status === "pending"
-        ? "recovering"
-        : "idle";
+    decisionPhase = savedChoicePending(decision) ? "recovering" : "idle";
     if (decision?.status !== "answered") decisionAnswerLabel = null;
     decisionError = null;
     decisionLoaded = true;
@@ -999,25 +1025,16 @@ export function createChatController(input: {
     return true;
   };
 
-  const replacePlanningRequest = (delivery: PlanningRequestDelivery): void => {
-    planningRequests = [
-      ...planningRequests.filter((item) => item.requestId !== delivery.requestId),
-      delivery,
-    ].sort(
-      (left, right) =>
-        left.createdAtMs - right.createdAtMs || left.requestId.localeCompare(right.requestId),
-    );
-  };
-
-  const loadPlanningRequests = async (client?: DesktopCoachClient): Promise<void> => {
+  const loadPlanCreation = async (client?: DesktopCoachClient): Promise<void> => {
     const activeClient = client ?? (await input.clients.getClient());
     const result = await activeClient.call("listPlanningRequests", { chatId: DESKTOP_CHAT_ID });
     if (disposed) return;
-    planningRequests = result.deliveries;
+    sentHandoffMessageIds = result.deliveries.flatMap((delivery) =>
+      delivery.state !== "delivered" || delivery.source === null ? [] : [delivery.source.messageId],
+    );
     installPlanCreation(result.planCreation);
     planCreationLoaded = true;
-    planningRequestsLoaded = true;
-    planningRequestError = null;
+    planCreationLoadError = null;
     render();
   };
 
@@ -1099,26 +1116,19 @@ export function createChatController(input: {
     };
   };
   const planCreationDiscardNotice = planCreationDiscardNoticeCopy;
-  const trackPlanningRequestLoad = (task: Promise<void>): Promise<void> => {
-    planningRequestLoadTask = task;
-    void task.then(
-      () => {
-        if (planningRequestLoadTask === task) {
-          planningRequestLoadTask = undefined;
-          scheduleDrainIfEligible();
-        }
-      },
-      () => {
-        if (planningRequestLoadTask === task) {
-          planningRequestLoadTask = undefined;
-          scheduleDrainIfEligible();
-        }
-      },
-    );
+  const trackPlanCreationLoad = (task: Promise<void>): Promise<void> => {
+    planCreationLoadTask = task;
+    render();
+    const settle = (): void => {
+      if (planCreationLoadTask !== task) return;
+      planCreationLoadTask = undefined;
+      render();
+    };
+    void task.then(settle, settle);
     return task;
   };
-  const waitForPlanningRequestLoad = async (): Promise<void> => {
-    while (planningRequestLoadTask !== undefined) await planningRequestLoadTask;
+  const waitForPlanCreationLoad = async (): Promise<void> => {
+    while (planCreationLoadTask !== undefined) await planCreationLoadTask;
   };
   const planCommandId = (key: string): string => {
     if (pendingPlanCreationCommand?.key !== key) {
@@ -1127,29 +1137,20 @@ export function createChatController(input: {
     return pendingPlanCreationCommand.id;
   };
 
-  const recoverPlanningRequests = async (client?: DesktopCoachClient): Promise<void> => {
-    const activeClient = client ?? (await input.clients.getClient());
-    let recoveryFailed = false;
-    try {
-      await activeClient.call("resumePlanningRequests", {});
-    } catch {
-      recoveryFailed = true;
-    }
-    await loadPlanningRequests(activeClient);
-    if (recoveryFailed) throw new Error("Planning request recovery failed.");
-    bootProbes.planningRequests = "succeeded";
-  };
-
-  const runPlanningRecovery = (client?: DesktopCoachClient): Promise<void> =>
-    trackPlanningRequestLoad(
-      recoverPlanningRequests(client).catch(() => {
-        bootProbes.planningRequests = "failed";
-        if (!disposed) {
-          planningRequestsLoaded = false;
-          planningRequestError = CHAT_PLANNING_REQUEST_LOAD_FAILURE_COPY;
-          render();
-        }
-      }),
+  const runPlanCreationLoad = (client?: DesktopCoachClient): Promise<void> =>
+    trackPlanCreationLoad(
+      loadPlanCreation(client).then(
+        () => {
+          bootProbes.planCreation = "succeeded";
+        },
+        () => {
+          bootProbes.planCreation = "failed";
+          if (!disposed) {
+            planCreationLoadError = CHAT_PLAN_CREATION_LOAD_FAILURE_COPY;
+            render();
+          }
+        },
+      ),
     );
 
   const runSessionProbe = async (client?: DesktopCoachClient): Promise<void> => {
@@ -1163,113 +1164,6 @@ export function createChatController(input: {
     } catch {
       if (bootProbes.session !== "succeeded") bootProbes.session = "failed";
     }
-  };
-
-  const routeToPlanningRequest = (requestId: string): void => {
-    const delivery = planningRequests.find((item) => item.requestId === requestId);
-    if (delivery?.state !== "delivered") return;
-    input.openPlanningRequest?.(DESKTOP_CHAT_ID, requestId);
-  };
-
-  const retrySavedPlanningRequest = (requestId: string): void => {
-    const delivery = planningRequests.find((item) => item.requestId === requestId);
-    if (
-      disposed ||
-      planningRequestBusyId !== null ||
-      delivery?.state !== "failed" ||
-      !delivery.retryable
-    ) {
-      return;
-    }
-    planningRequestBusyId = requestId;
-    planningRequestError = null;
-    render();
-    void input.clients
-      .getClient()
-      .then((client) => client.call("retryPlanningRequest", { requestId }))
-      .then((result) => {
-        if (disposed) return;
-        planningRequestBusyId = null;
-        if (result.status === "missing") {
-          planningRequestError = CHAT_PLANNING_REQUEST_FAILURE_COPY;
-          render();
-          return;
-        }
-        replacePlanningRequest(result.delivery);
-        planningRequestError = null;
-        render();
-        routeToPlanningRequest(requestId);
-      })
-      .catch(() => {
-        if (disposed) return;
-        planningRequestBusyId = null;
-        planningRequestError = CHAT_PLANNING_REQUEST_FAILURE_COPY;
-        render();
-      });
-  };
-
-  const deliverWorkoutPlanningRequest = (request: CreateWorkoutPlanningRequestRpcParams): void => {
-    if (disposed || planningRequestBusyId !== null) return;
-    pendingPlanningRequestCreate = { kind: "workout", request };
-    planningRequestBusyId = request.requestId;
-    planningRequestError = null;
-    render();
-    void input.clients
-      .getClient()
-      .then((client) => client.call("createWorkoutPlanningRequest", request))
-      .then((result) => {
-        if (disposed) return;
-        planningRequestBusyId = null;
-        if (result.status === "rejected") {
-          pendingPlanningRequestCreate = null;
-          planningRequestError = CHAT_PLANNING_REQUEST_FAILURE_COPY;
-          render();
-          return;
-        }
-        pendingPlanningRequestCreate = null;
-        replacePlanningRequest(result.delivery);
-        planningRequestError = null;
-        render();
-        routeToPlanningRequest(request.requestId);
-      })
-      .catch(() => {
-        if (disposed) return;
-        planningRequestBusyId = null;
-        planningRequestError = CHAT_PLANNING_REQUEST_FAILURE_COPY;
-        render();
-      });
-  };
-
-  const deliverPlanningRequest = (request: CreatePlanningRequestRpcParams): void => {
-    if (disposed || planningRequestBusyId !== null) return;
-    pendingPlanningRequestCreate = { kind: "generic", request };
-    planningRequestBusyId = request.payload.requestId;
-    planningRequestError = null;
-    render();
-    void input.clients
-      .getClient()
-      .then((client) => client.call("createPlanningRequest", request))
-      .then((result) => {
-        if (disposed) return;
-        planningRequestBusyId = null;
-        if (result.status === "rejected") {
-          pendingPlanningRequestCreate = null;
-          planningRequestError = CHAT_PLANNING_REQUEST_FAILURE_COPY;
-          render();
-          return;
-        }
-        pendingPlanningRequestCreate = null;
-        replacePlanningRequest(result.delivery);
-        planningRequestError = null;
-        render();
-        routeToPlanningRequest(request.payload.requestId);
-      })
-      .catch(() => {
-        if (disposed) return;
-        planningRequestBusyId = null;
-        planningRequestError = CHAT_PLANNING_REQUEST_FAILURE_COPY;
-        render();
-      });
   };
 
   const receiveAdmissions = (
@@ -1337,9 +1231,7 @@ export function createChatController(input: {
     answer: CoachDecisionAnswer | undefined,
   ): Promise<void> => {
     if (decisionActionTask !== undefined) return decisionActionTask;
-    if (disposed || resetBlocksWork() || state.status === "streaming") {
-      return Promise.resolve();
-    }
+    if (disposed || resetBlocksWork() || state.status === "streaming") return Promise.resolve();
     const requestKey = Number(nextId("request").slice("request-".length));
     const userMessageId = nextId("message");
     const assistantMessageId = nextId("message");
@@ -1564,8 +1456,7 @@ export function createChatController(input: {
           return;
         }
         reduce({ type: "discard", requestKey });
-        decisionPhase = "recovering";
-        decisionError = CHAT_DECISION_FAILURE_COPY;
+        ({ phase: decisionPhase, error: decisionError } = unfinishedDecision(result));
       } catch {
         if (!current()) return;
         reduce({ type: "discard", requestKey });
@@ -1622,7 +1513,7 @@ export function createChatController(input: {
       decisionBlocksWork() ||
       planCreationBlocksWork() ||
       planCreationBusy ||
-      planningRequestLoadTask !== undefined ||
+      planCreationLoadTask !== undefined ||
       decisionLoadTask !== undefined ||
       queueMutationCount > 0 ||
       activeTask !== undefined ||
@@ -1647,7 +1538,7 @@ export function createChatController(input: {
       try {
         let allow = allowInterrupted;
         while (true) {
-          await waitForPlanningRequestLoad();
+          await waitForPlanCreationLoad();
           if (!canDrainState(allow)) return;
           const group = nextDrainGroup(state);
           if (group === null) return;
@@ -1695,11 +1586,7 @@ export function createChatController(input: {
       const loadTask = (async () => {
         try {
           const loaded = await refreshDecision();
-          if (
-            loaded?.status === "answered" &&
-            loaded.continuation.status === "pending" &&
-            decisionActionTask === undefined
-          ) {
+          if (savedChoicePending(loaded) && decisionActionTask === undefined) {
             await continueDecision("resumeCoachDecision", loaded, undefined);
           }
         } catch {
@@ -1737,8 +1624,8 @@ export function createChatController(input: {
       const attachmentLoadGeneration = attachmentGeneration;
       tasks.push(refreshAttachments(undefined, attachmentLoadGeneration).then(() => undefined));
     }
-    if (bootProbes.planningRequests !== "succeeded") {
-      tasks.push(runPlanningRecovery());
+    if (bootProbes.planCreation !== "succeeded") {
+      tasks.push(runPlanCreationLoad());
     }
     if (tasks.length === 0) return drain();
     const task = Promise.all(tasks)
@@ -2191,6 +2078,17 @@ export function createChatController(input: {
       stalledDrainHeadId = null;
       return start().then(() => drain());
     },
+    capLifted() {
+      const lifted = liftedSpendRefusal(decision, decisionError);
+      decisionError = lifted.error;
+      render();
+      return controller.resume().finally(() => {
+        const choice = stillRefusedChoice(lifted.resume, decision, decisionError);
+        return choice === null || !canChat()
+          ? undefined
+          : continueDecision("resumeCoachDecision", choice, undefined);
+      });
+    },
     async refreshAttachments() {
       if (disposed || resetBlocksWork()) return;
       const generation = attachmentGeneration;
@@ -2221,7 +2119,7 @@ export function createChatController(input: {
     async submit(message, attachmentIds = []) {
       const submittedTextRevision = attachmentTextRevision;
       const submittedAttachmentGeneration = attachmentGeneration;
-      await waitForPlanningRequestLoad();
+      await waitForPlanCreationLoad();
       const feedback = parseFeedbackCommand(message);
       if (feedback.kind !== "other") {
         if (disposed || resetBlocksWork() || attachmentIds.length !== 0) {
@@ -2418,140 +2316,14 @@ export function createChatController(input: {
         }),
       );
     },
-    reviewAttachmentInPlan(attachmentId) {
-      if (
-        disposed ||
-        resetBlocksWork() ||
-        !planningRequestsLoaded ||
-        planningRequestBusyId !== null
-      ) {
-        return;
-      }
-      const attachment = attachmentSurface?.draft?.attachments.find(
-        (item) => item.attachmentId === attachmentId,
-      );
-      if (
-        attachment?.status !== "ready" ||
-        attachment.preview.kind !== "workout" ||
-        attachment.preview.selectedWorkoutId === null
-      ) {
-        return;
-      }
-      const existing = planningRequests.find(
-        (delivery) =>
-          delivery.source?.attachmentId === attachmentId &&
-          (delivery.state !== "delivered" || delivery.planningRequest?.lifecycle === "open"),
-      );
-      if (existing !== undefined) {
-        if (existing.state === "failed" && existing.retryable) {
-          retrySavedPlanningRequest(existing.requestId);
-        } else {
-          routeToPlanningRequest(existing.requestId);
-        }
-        return;
-      }
-      const preview = attachment.preview;
-      const selected = preview.workouts.find(
-        (workout) => workout.workoutId === preview.selectedWorkoutId,
-      );
-      if (selected === undefined) return;
-      const requestId = globalThis.crypto.randomUUID();
-      deliverWorkoutPlanningRequest({
-        requestId,
-        intent: `Review ${selected.title} in Plan.`,
-        source: {
-          chatId: DESKTOP_CHAT_ID,
-          messageId: globalThis.crypto.randomUUID(),
-          attachmentId,
-        },
-      });
-    },
-    continueMessageInPlan(messageId, suggestion) {
-      if (
-        disposed ||
-        resetBlocksWork() ||
-        !planningRequestsLoaded ||
-        planningRequestBusyId !== null
-      ) {
-        return;
-      }
-      const existing = planningRequests.find(
-        (delivery) => delivery.source?.messageId === messageId && delivery.state !== "cancelled",
-      );
-      if (existing !== undefined) {
-        if (existing.state === "failed" && existing.retryable) {
-          retrySavedPlanningRequest(existing.requestId);
-        } else {
-          routeToPlanningRequest(existing.requestId);
-        }
-        return;
-      }
-      const requestId = globalThis.crypto.randomUUID();
-      deliverPlanningRequest({
-        payload: {
-          requestId,
-          kind: suggestion.kind,
-          intent: suggestion.intent,
-          source: { chatId: DESKTOP_CHAT_ID, messageId },
-          sourceSnapshot: {
-            capturedAt: new Date().toISOString(),
-            attachment: null,
-            selectedWorkout: null,
-          },
-          ...(suggestion.requestedDate === undefined
-            ? {}
-            : { requestedDate: suggestion.requestedDate }),
-        },
-      });
-    },
-    openPlanningRequest(requestId) {
-      if (disposed) return;
-      routeToPlanningRequest(requestId);
-    },
-    retryPlanningRequest(requestId) {
-      retrySavedPlanningRequest(requestId);
-    },
-    retryPlanningRequestLoad() {
-      if (disposed || planningRequestBusyId !== null) return;
-      if (pendingPlanningRequestCreate !== null) {
-        if (pendingPlanningRequestCreate.kind === "generic") {
-          deliverPlanningRequest(pendingPlanningRequestCreate.request);
-        } else {
-          deliverWorkoutPlanningRequest(pendingPlanningRequestCreate.request);
-        }
-        return;
-      }
-      planningRequestError = null;
+    retryPlanCreationLoad() {
+      if (disposed || planCreationLoadTask !== undefined) return;
+      planCreationLoadError = null;
       render();
-      void trackPlanningRequestLoad(
-        recoverPlanningRequests().catch(() => {
-          if (disposed) return;
-          planningRequestsLoaded = false;
-          planningRequestError = CHAT_PLANNING_REQUEST_LOAD_FAILURE_COPY;
-          render();
-        }),
-      );
+      void runPlanCreationLoad();
     },
-    refreshPlanningRequests() {
-      if (disposed || planningRequestBusyId !== null) return;
-      void trackPlanningRequestLoad(
-        loadPlanningRequests().catch(() => {
-          if (disposed) return;
-          planningRequestsLoaded = false;
-          planningRequestError = CHAT_PLANNING_REQUEST_LOAD_FAILURE_COPY;
-          render();
-        }),
-      );
-    },
-    focusPlanningRequest(requestId) {
-      if (disposed) return;
-      planningRequestFocusId = requestId;
-      render();
-    },
-    clearPlanningRequestFocus() {
-      if (disposed || planningRequestFocusId === null) return;
-      planningRequestFocusId = null;
-      render();
+    refreshPlanCreation() {
+      if (!disposed) void runPlanCreationLoad();
     },
     resumeCreation(model) {
       if (disposed || planCreationBusy) return;
@@ -2678,7 +2450,7 @@ export function createChatController(input: {
         installPlanCreation(result.planCreation);
         if (result.status === "rejected" && result.reason === "commitments-pending") {
           planCreationError = result.explanation;
-          await loadPlanningRequestsBestEffort();
+          await loadPlanCreationBestEffort();
         } else if (result.status === "rejected") {
           planCreationNotice = planCreationBuildRejectionCopy(result.reason);
         }
@@ -2693,7 +2465,7 @@ export function createChatController(input: {
         ) {
           pendingPlanCreationCommand = null;
           planCreationError = error.message;
-          await loadPlanningRequestsBestEffort();
+          await loadPlanCreationBestEffort();
         } else {
           planCreationNotice = "Build failed. Your answers and last complete Draft are preserved.";
         }
@@ -2879,16 +2651,10 @@ export function createChatController(input: {
       planCreationNotice = null;
       render();
       try {
-        const result = await (await input.clients.getClient()).call("getPlanState", {});
+        const { active } = await (await input.clients.getClient()).call("plan.list", {});
         if (disposed || activePlanKnowledge !== knowledge) return;
-        if (result.status !== "ready") throw new Error("plan-state-unavailable");
         activePlanKnowledge =
-          result.state.lifecycle === "active"
-            ? {
-                kind: "active",
-                name: PlanActiveProjectionDataSchema.parse(result.state.data).plan.name,
-              }
-            : { kind: "none" };
+          active === null ? { kind: "none" } : { kind: "active", name: active.name };
         planCreationActivateConfirmationOpen = true;
       } catch {
         if (disposed || activePlanKnowledge !== knowledge) return;
@@ -2956,7 +2722,7 @@ export function createChatController(input: {
           activationAttempt = null;
           planCreationActivateConfirmationOpen = false;
           planCreationError = error.message;
-          await loadPlanningRequestsBestEffort();
+          await loadPlanCreationBestEffort();
         } else if (
           rejection === "version-conflict" ||
           rejection === "not-ready" ||
@@ -2991,52 +2757,12 @@ export function createChatController(input: {
     },
     removeQueued(id) {
       if (disposed || resetBlocksWork()) return;
-      queueMutationError = null;
-      queueMutationCount += 1;
-      render();
-      void input.clients
-        .getClient()
-        .then(
-          async (client) => {
-            try {
-              const acknowledged = await client.call("removeQueuedChatMessage", {
-                chatId: DESKTOP_CHAT_ID,
-                queuedMessageId: id,
-              });
-              if (!disposed) {
-                queueMutationError = null;
-                applyQueueSnapshot(acknowledged);
-              }
-            } catch {
-              if (!disposed) {
-                queueMutationError = CHAT_QUEUE_REMOVE_FAILURE_COPY;
-                render();
-              }
-            }
-          },
-          () => {
-            if (!disposed) {
-              queueMutationError = CHAT_QUEUE_REMOVE_FAILURE_COPY;
-              render();
-            }
-          },
-        )
-        .finally(() => {
-          queueMutationCount -= 1;
-          render();
-        });
+      void mutateQueue((client) =>
+        client.call("removeQueuedChatMessage", { chatId: DESKTOP_CHAT_ID, queuedMessageId: id }),
+      );
     },
     runQueuedCommand(id) {
-      if (
-        disposed ||
-        !queueLoaded ||
-        resetBlocksWork() ||
-        decisionBlocksWork() ||
-        planCreationBlocksWork() ||
-        state.status !== "idle"
-      ) {
-        return activeTask ?? Promise.resolve();
-      }
+      if (queueRunBlocked() || state.status !== "idle") return activeTask ?? Promise.resolve();
       const head = state.queued[0];
       if (head?.id !== id || !head.command) return Promise.resolve();
       return dispatchQueue(head.text, {
@@ -3046,14 +2772,7 @@ export function createChatController(input: {
       });
     },
     retryQueuedTurn(claimId) {
-      if (
-        disposed ||
-        !queueLoaded ||
-        resetBlocksWork() ||
-        decisionBlocksWork() ||
-        planCreationBlocksWork() ||
-        (state.status !== "idle" && state.status !== "interrupted")
-      ) {
+      if (queueRunBlocked() || (state.status !== "idle" && state.status !== "interrupted")) {
         return activeTask ?? Promise.resolve();
       }
       if (state.retryRequired?.claimId !== claimId) return Promise.resolve();
@@ -3062,6 +2781,7 @@ export function createChatController(input: {
         .filter((item) => ids.has(item.id))
         .map((item) => item.text)
         .join("\n\n");
+      queueMutationError = null;
       return dispatchQueue(
         text,
         { method: "retryQueuedTurn", claimId, queuedMessageIds: [...ids] },
@@ -3120,6 +2840,22 @@ export function createChatController(input: {
       if (claim != null) return controller.retryQueuedTurn(claim.claimId);
       return controller.retryInterrupted();
     },
+    async discardRetry() {
+      const claim = state.retryRequired;
+      if (disposed || claim == null || resetBlocksWork() || queueMutationCount > 0) return;
+      if (state.status === "streaming") return;
+      await mutateQueue(
+        (client) =>
+          client.call("discardQueuedTurn", { chatId: DESKTOP_CHAT_ID, claimId: claim.claimId }),
+        () => {
+          if (state.retryRequired?.claimId !== claim.claimId || state.status === "streaming")
+            return;
+          queuedRetry = undefined;
+          interruptedQueueOrigin = undefined;
+          state = reduceChatState(state, { type: "discard-recovery", turnId: claim.turnId });
+        },
+      );
+    },
     loadEarlier() {
       return hydrator.loadEarlier();
     },
@@ -3143,15 +2879,11 @@ export function createChatController(input: {
           if (bootProbes.attachments === "failed") {
             recoveryTasks.push(refreshAttachments(client, attachmentGeneration));
           }
-          if (bootProbes.planningRequests === "failed") {
-            recoveryTasks.push(runPlanningRecovery(client));
+          if (bootProbes.planCreation === "failed") {
+            recoveryTasks.push(runPlanCreationLoad(client));
           }
           if (recoveryTasks.length > 0) await Promise.allSettled(recoveryTasks);
-          if (
-            loaded?.status === "answered" &&
-            loaded.continuation.status === "pending" &&
-            decisionActionTask === undefined
-          ) {
+          if (savedChoicePending(loaded) && decisionActionTask === undefined) {
             await continueDecision("resumeCoachDecision", loaded, undefined);
           }
         } catch {
@@ -3194,85 +2926,44 @@ export function createChatController(input: {
       if (!canChat() || disposed || state.session.resetPhase !== "confirming") {
         return Promise.resolve();
       }
+      resetEvidence = newConversationEvidence(
+        hydration,
+        state,
+        decision?.decisionId,
+        attachmentOperationSequence,
+      );
       updateReset(() => hydrator.beginReset(), { type: "begin-reset" });
       const resetEpoch = ++epoch;
       const resetAttachmentGeneration = ++attachmentGeneration;
+      const resetIsCurrent = (): boolean =>
+        epoch === resetEpoch && attachmentGenerationIsCurrent(resetAttachmentGeneration);
       claimAttachmentSurface();
       const task = (async () => {
         try {
           if (attachmentWriteTokens.size > 0) await waitForAttachmentWrites();
-          if (
-            disposed ||
-            epoch !== resetEpoch ||
-            !attachmentGenerationIsCurrent(resetAttachmentGeneration)
-          ) {
-            return;
-          }
+          if (!resetIsCurrent()) return;
           const client = await input.clients.getClient();
           const result = await client.call("resetSession", { chatId: DESKTOP_CHAT_ID });
-          if (
-            disposed ||
-            epoch !== resetEpoch ||
-            !attachmentGenerationIsCurrent(resetAttachmentGeneration)
-          ) {
-            return;
-          }
+          if (!resetIsCurrent()) return;
           await attachmentTextSaveTask;
-          if (
-            disposed ||
-            epoch !== resetEpoch ||
-            !attachmentGenerationIsCurrent(resetAttachmentGeneration)
-          ) {
-            return;
-          }
+          if (!resetIsCurrent()) return;
           const clearedAttachmentSurface = await client.call("clearChatAttachmentDraft", {
             chatId: DESKTOP_CHAT_ID,
           });
-          if (
-            disposed ||
-            epoch !== resetEpoch ||
-            !attachmentGenerationIsCurrent(resetAttachmentGeneration)
-          ) {
-            return;
-          }
-          attachmentSurface = clearedAttachmentSurface;
-          attachmentAdmissions = [];
-          clearDroppedAttachmentAdmissions();
-          draftError = null;
-          attachmentError = null;
-          stalledDrainHeadId = null;
-          sequence += 1;
-          retryClient = undefined;
-          queuedRetry = undefined;
-          interruptedQueueOrigin = undefined;
-          decision = null;
-          decisionLoaded = true;
-          decisionLoadError = null;
-          decisionPhase = "idle";
-          decisionAnswerLabel = null;
-          decisionError = null;
-          attachmentSummaries.clear();
-          planCreationDiscardEvents = [];
-          implicitPlanChangeRouting = false;
-          input.publishPlanChange?.(EMPTY_PLAN_CHANGE_SURFACE);
-          updateReset(() => hydrator.resetSucceeded(), {
+          if (!resetIsCurrent()) return;
+          finishNewConversation(clearedAttachmentSurface, {
             type: "reset-succeeded",
             announcement: result.memoryFlushed
               ? NEW_CONVERSATION_SUCCESS_COPY
               : NEW_CONVERSATION_MEMORY_WARNING_COPY,
           });
         } catch {
-          if (
-            disposed ||
-            epoch !== resetEpoch ||
-            !attachmentGenerationIsCurrent(resetAttachmentGeneration)
-          ) {
-            return;
-          }
+          if (!resetIsCurrent()) return;
           updateReset(() => hydrator.resetFailed(), {
             type: "reset-failed",
             announcement: NEW_CONVERSATION_UNCERTAIN_COPY,
           });
+          await runNewConversationCheck("automatic");
         } finally {
           if (!disposed && epoch === resetEpoch) {
             void reportBestEffortAsync("desktop-chat-refresh-spend-failed", () =>
@@ -3289,6 +2980,11 @@ export function createChatController(input: {
         }
       });
       return task;
+    },
+    checkNewConversation() {
+      return newConversationCheckControl() === "ready"
+        ? runNewConversationCheck("athlete")
+        : (newConversationCheck?.task ?? Promise.resolve());
     },
     answerDecision(decisionId, answer) {
       if (

@@ -20,6 +20,7 @@
       "list": {
         "doneAsPlanned": "Gjennomført som planlagt",
         "doneDifferently": "Gjennomført annerledes",
+        "earlierPlanWeek": "{{plan}}, avsluttet {{date}} · Treningsuke {{week}}",
         "extra": "Ekstra",
         "first": "Aktiviteter · {{group}}",
         "isThis": "Er dette {{name}}? Bekreft",
@@ -63,6 +64,68 @@
         "saving": "Lagrer notatet ditt…",
         "title": "Notatet ditt"
       },
+      "planned": {
+        "cell": {
+          "at": "{{length}} på {{target}}",
+          "easy": "{{length}} rolig",
+          "load": "{{length}} · Belastning {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "Ikke justert etter runder, så et stopp eller en lang oppvarming forskyver linjen.",
+          "captionLaps": "Trinnene følger rundene i filen din, så en lang oppvarming eller et stopp ved et lyskryss forskyver ikke dragene. For en tur uten watt viser diagrammet i stedet pulsen din mot de planlagte sonene.",
+          "label": "Diagram: planlagte trinn skravert, gjennomført watt som en linje.",
+          "legend": "Skravert: planlagt · linje: gjennomført",
+          "long": "+{{time}}",
+          "short": "{{time}} kortere",
+          "title": "Planlagte trinn og wattene dine, justert etter runder",
+          "titleByTime": "Planlagte trinn og wattene dine, etter tid fra start",
+          "tooMany": "Denne treningsøkten har for mange trinn til å tegnes."
+        },
+        "diff": {
+          "above": "{{watts}} W over",
+          "asPlanned": "Som planlagt",
+          "below": "{{watts}} W under",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} lengre",
+          "short": "{{length}} kortere"
+        },
+        "difference": "Forskjell",
+        "done": "Gjennomført",
+        "heartRate": {
+          "ftpTest": "En FTP-test krever watt, så pulsen kan ikke sette FTP-en din.",
+          "title": "Puls, uten watt",
+          "zone": "Planlagt: {{planned}} i sone {{zone}}. Gjennomført: {{done}}, hvorav {{percent}}% i pulssone {{zone}}.",
+          "zones": "Planlagt: {{planned}} i sonene {{from}} til {{to}}. Gjennomført: {{done}}, hvorav {{percent}}% i pulssonene {{from}} til {{to}}."
+        },
+        "length": {
+          "minutes": "{{minutes}} min",
+          "minutesSeconds": "{{minutes}} min {{seconds}} sek",
+          "seconds": "{{seconds}} sek"
+        },
+        "line": {
+          "failed": "Rundene i filen din kunne ikke leses, så bare hele turen sammenlignes.",
+          "lapsDontMatch": "Rundene dine passer ikke med de planlagte trinnene, så bare hele turen sammenlignes.",
+          "noHeartRateZones": "Denne turen har ikke watt, og intervals.icu har ingen pulssoner for den, så bare varigheten sammenlignes.",
+          "noLaps": "Ingen runder ble funnet i filen din, så bare hele turen sammenlignes.",
+          "noPowerOrHeartRate": "Denne turen har verken watt eller puls, så bare varigheten sammenlignes.",
+          "noPowerOverTime": "intervals.icu har turens gjennomsnittlige watt, men ikke watt over tid, så bare varigheten sammenlignes.",
+          "oneLap": "Filen din har én runde for hele turen, så bare hele turen sammenlignes.",
+          "reading": "Leser rundene i filen din…"
+        },
+        "notDone": "Ikke gjennomført",
+        "planned": "Planlagt",
+        "step": {
+          "recoveries": "Restitusjonsperioder",
+          "recovery": "Restitusjon {{rep}}",
+          "rep": "Drag {{rep}}",
+          "reps": "Drag {{first}} til {{last}}",
+          "repsTwo": "Drag {{first}} og {{second}}",
+          "whole": "Hele turen"
+        },
+        "title": "Planlagt mot gjennomført"
+      },
       "refreshFailed": "Turene kunne ikke oppdateres. Dette viser det som ble lest tidligere.",
       "retry": "Prøv igjen",
       "showInCalendar": "Vis i kalenderen",
@@ -74,12 +137,15 @@
         "heartRate": "Gjennomsnittspuls",
         "kilometres": "{{kilometres}} km",
         "label": "Turdata",
+        "laps": "Runder og beste prestasjoner",
         "load": "Belastning",
         "notGiven": "Ikke oppgitt",
         "notRecorded": "Ikke registrert",
+        "openIntervals": "Åpne i intervals.icu",
         "power": "Gjennomsnittlig watt",
         "time": "Sykkeltid",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "Vektet gjennomsnittlig watt"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · ingen plan",
@@ -160,6 +226,8 @@
         "historyFirstSync": "I intervals.icu da appen synkroniserte første gang",
         "historyFrom": "Kilde",
         "historyLabel": "FTP-historikk",
+        "historyPlanEstimate": "Estimatet fra intervals.icu; du valgte det da du godkjente planen din",
+        "historyPlanTyped": "Skrevet inn av deg; satt i intervals.icu da du godkjente planen din",
         "historyWatts": "FTP",
         "historyYou": "Satt av deg i intervals.icu",
         "indoorSource": "· {{source}}",
@@ -207,6 +275,7 @@
         "sourceCoach": "satt i intervals.icu {{date}} ut fra trenerens forslag",
         "sourceFromIntervals": "fra intervals.icu",
         "sourceInIntervals": "i intervals.icu",
+        "sourcePlan": "satt i intervals.icu {{date}} da du godkjente planen din",
         "sourceYou": "satt av deg i intervals.icu {{date}}",
         "title": "FTP",
         "unavailable": "FTP-en din kunne ikke leses. Lukk dette og prøv igjen."
@@ -359,12 +428,16 @@
         "claude": "{{claude}}-abonnement",
         "codex": "{{codex}}-agent (eksperimentell)"
       },
+      "retiredModel": "{{model}} (ikke lenger på listen)",
+      "retiredNotice": "{{model}} er ikke lenger på modellisten. Treneren din fortsetter å bruke den til du bytter.",
+      "retiredNoticeNoReplacement": "{{model}} er ikke lenger på modellisten. Treneren din fortsetter å bruke den til du bytter. Velg en annen modell når du er klar.",
       "retry": "Prøv igjen",
       "reviewSetup": "Se gjennom oppsettet",
       "route": "Treneroppsett",
       "save": "Lagre treneroppsett",
       "saved": "Trenerinnstillinger lagret.",
       "saving": "Lagrer trenerinnstillinger…",
+      "switchModel": "Bytt til {{model}}",
       "title": "Trener",
       "unavailable": "Trenerinnstillingene er ikke tilgjengelige akkurat nå. Prøv igjen.",
       "unsaved": "Ikke lagret",
@@ -449,6 +522,7 @@
           "managed": "Disse tilgangsopplysningene administreres utenfor Innstillinger og kan ikke slettes her.",
           "notStored": "Disse tilgangsopplysningene er ikke lenger lagret. Last inn på nytt for å oppdatere listen.",
           "reconcileFailed": "De lagrede og aktive tilgangsopplysningene kunne ikke samordnes. Koble til og last inn på nytt før du prøver igjen.",
+          "reconnecting": "Tilgangsopplysningene ble ikke slettet. Kobler til treneren på nytt…",
           "refreshFailed": "Tilgangsopplysningene er slettet lokalt. Den nåværende statusen for tilgangsopplysninger kunne ikke oppdateres.",
           "retained": "Tilgangsopplysningene er fortsatt lagret. Ingen sletting ble fullført. Prøv igjen.",
           "setupRefreshFailed": "Tilgangsopplysningene er slettet lokalt, men oppsettstatusen kunne ikke oppdateres. Last inn statusen for tilgangsopplysninger på nytt.",
@@ -547,6 +621,14 @@
       "date": "{{day}}. {{month}}",
       "detail": "Kostnader for språkmodellen sammenlignet med dagens grense",
       "minimumAmount": "{{amount}}+",
+      "mode": {
+        "detailEnforce": "Stopp: coachen svarer ikke på nye meldinger før i morgen eller til du hever grensen. En melding du sender i appen, venter og går ut da.",
+        "detailWarn": "Varsle: coachen fortsetter å svare, og Chat viser et varsel.",
+        "enforce": "Stopp",
+        "overshoot": "Grensen sjekkes når en melding starter, så ett langt svar kan likevel gå over den.",
+        "title": "Når dagens grense er nådd",
+        "warn": "Varsle"
+      },
       "month": {
         "april": "apr.",
         "august": "aug.",
@@ -766,7 +848,7 @@
     "conversation": "Tidligere samtale",
     "delete": {
       "action": "Slett samtale",
-      "description": "Dette fjerner denne tidligere samtalen og de opprinnelige vedleggene permanent fra denne datamaskinen. Importerte aktiviteter i Trening og arbeid i Plan beholdes.",
+      "description": "Dette fjerner denne tidligere samtalen og de opprinnelige vedleggene permanent fra denne datamaskinen. Importerte aktiviteter og planen din beholdes.",
       "failure": "Slettingen kunne ikke fullføres. Prøv igjen for å fullføre den.",
       "title": "Slette denne samtalen?"
     },
@@ -883,8 +965,12 @@
         "openrouterCredits": "Pålogget · legg til kreditter hos {{openrouter}} for å få svar"
       },
       "provider": "Leverandør",
+      "retiredModel": "{{model}} (ikke lenger på listen)",
+      "retiredNotice": "{{model}} er ikke lenger på modellisten. Treneren din fortsetter å bruke den til du bytter.",
+      "retiredNoticeNoReplacement": "{{model}} er ikke lenger på modellisten. Treneren din fortsetter å bruke den til du bytter. Velg en annen modell når du er klar.",
       "saveLabel": "Lagre API-nøkkel",
       "subtitle": "Påkrevd — {{product}} inkluderer ingen",
+      "switchModel": "Bytt til {{model}}",
       "title": "KI-en som driver treneren din",
       "tooltip": {
         "body": "Den bruker et {{chatgpt}}-abonnement, en {{claudeCode}}-pålogging, en {{openrouter}}-pålogging eller en API-nøkkel du oppgir. Uansett hva du velger, beholdes det på {{computer}}.",
@@ -1179,7 +1265,7 @@
       "imageDetail": "Den valgte modellen kan se dette bildet ({{width}} × {{height}}).",
       "imageTitle": "Bilder støttes",
       "importDetail": "Når du sender, bekrefter du importen. Planen og kalenderen forblir uendret.",
-      "importTitle": "Legges til i Trening når du sender",
+      "importTitle": "Importeres når du sender",
       "incompatibleDetail": "Fjern filen eller velg en kompatibel modell i Innstillinger.",
       "incompatibleTitle": "Denne modellen kan ikke se denne filen",
       "kilobytes": "{{number}} KB",
@@ -1187,13 +1273,11 @@
       "label": "Vedlegget {{name}}",
       "megabytes": "{{number}} MB",
       "minutes": "{{number}} min",
-      "opening": "Åpner planen…",
       "processingDetail": "Filen kontrolleres og klargjøres uten at råinnholdet sendes til en leverandør.",
       "processingSuffix": " · behandles lokalt",
       "processingTitle": "Behandles lokalt",
       "remove": "Fjern",
       "retry": "Prøv igjen",
-      "review": "Se gjennom i Plan",
       "safeDraft": "Utkastet ditt er bevart",
       "scannedDetail": "Treneren kan se på PDF-sidene som bilder når bilder støttes. OCR brukes ikke.",
       "selected": "{{title}} valgt",
@@ -1203,7 +1287,7 @@
       "storedScanned": "Lagret lokalt – ingen tekst funnet",
       "unknownFormat": "Ukjent format",
       "unsupportedTitle": "Denne filtypen støttes ikke",
-      "workoutDetail": "Send for å be treneren analysere filen, eller se gjennom den i Plan nå."
+      "workoutDetail": "Send for å be treneren analysere filen."
     },
     "coachDecision": {
       "answer": "Svaret ditt",
@@ -1235,6 +1319,7 @@
     },
     "composer": {
       "attach": "Legg ved filer",
+      "finishAnswer": "Gjør ferdig svaret ditt ovenfor",
       "finishPlanQuestion": "Svar ferdig på planspørsmålet ovenfor",
       "label": "Skriv til treneren din",
       "messagePlaceholder": "Skriv til treneren din",
@@ -1293,7 +1378,7 @@
       "creationDiscardConflict": "Planopprettingen ble ikke forkastet. Prøv igjen.",
       "creationDiscardMissing": "Det finnes ingen uferdig planoppretting å forkaste.",
       "creationDiscardStale": "Planopprettingen ble endret før den kunne forkastes. Den nyeste versjonen vises.",
-      "creationFinished": "Denne opprettingen er ikke lenger uferdig. Åpne planbiblioteket for å se det nåværende resultatet.",
+      "creationFinished": "Denne planopprettingen er avsluttet. Kalender viser det nåværende resultatet.",
       "creationSaveFailure": "Planopprettingen kunne ikke lagre dette. Prøv igjen.",
       "decisionFailure": "Vi kunne ikke fortsette fra valget ditt. Prøv igjen.",
       "decisionLoadFailure": "Vi kunne ikke se etter et lagret spørsmål fra treneren. Koble til på nytt og prøv igjen.",
@@ -1303,8 +1388,9 @@
       "newConversationMemoryWarning": "Ny samtale startet. Enkelte nylige detaljer er kanskje ikke lagret i trenerens hukommelse.",
       "newConversationSuccess": "Ny samtale startet.",
       "newConversationUncertain": "Vi kunne ikke bekrefte om den nye samtalen startet. Den synlige samtalen er bevart.",
-      "planningRequestFailure": "Plan kunne ikke motta denne forespørselen. Forespørselen er bevart, og ingenting ble endret i Plan.",
-      "planningRequestLoadFailure": "Vi kunne ikke sjekke lagrede planforespørsler. Koble til på nytt og prøv igjen.",
+      "newConversationNotStarted": "Den nye samtalen startet ikke. Samtalen din er uendret.",
+      "checkNewConversation": "Sjekk igjen",
+      "planCreationLoadFailure": "Vi kunne ikke se etter en uferdig planoppretting. Koble til på nytt og prøv igjen.",
       "protocolFailure": "Trenerens svar kunne ikke bekreftes. Prøv igjen.",
       "savedUnverified": "Jeg lagret informasjonen din, men kunne ikke bekrefte svaret mitt. Prøv igjen.",
       "questionSkipped": "Spørsmålet er hoppet over",
@@ -1319,7 +1405,9 @@
       "feedbackSent": "Takk — vi har mottatt notatet ditt.",
       "feedbackTooLong": "Hold notatet på 4000 tegn eller færre. Ingenting ble sendt.",
       "feedbackUsage": "Send /feedback etterfulgt av notatet ditt.",
-      "addCredits": "Legg til kreditter"
+      "addCredits": "Legg til kreditter",
+      "discardMessage": "Forkast",
+      "discardMessageLabel": "Forkast meldingen"
     },
     "planChange": {
       "activePlan": "Aktiv plan",
@@ -1360,7 +1448,7 @@
       "feedback": {
         "applied": "Endringen er tatt i bruk lokalt. Treningen samsvarer nå med den bekreftede forhåndsvisningen.",
         "applyFailed": "Denne endringen kunne ikke tas i bruk. Treningen og forhåndsvisningen som venter, er uendret.",
-        "applyUncertain": "Resultatet av endringen kunne ikke bekreftes. Planbiblioteket viser gjeldende status etter oppdatering.",
+        "applyUncertain": "Resultatet av endringen kunne ikke bekreftes. Kalender viser gjeldende status etter oppdatering.",
         "cancelled": "Endringen er avbrutt. Treningen er uendret, og forhåndsvisningen beholdes i historikken.",
         "confirmReview": "Se gjennom de nøyaktige endringene før du bekrefter.",
         "dayChanged": "Det ble en ny dag mens dette valget var åpent. Be om et nytt valg for i dag. Ingen dato ble satt.",
@@ -1372,7 +1460,7 @@
         "previewExpired": "Denne forhåndsvisningen venter ikke lenger på bekreftelse. Treningen er uendret.",
         "previewFailed": "Denne endringen kunne ikke forhåndsvises. Treningen er uendret.",
         "previewStale": "Denne forhåndsvisningen er utdatert fordi planen eller kildene er endret. Be om en ny forhåndsvisning. Ingen trening er endret.",
-        "previewUncertain": "Resultatet av forhåndsvisningen kunne ikke bekreftes. Planbiblioteket viser gjeldende status etter oppdatering.",
+        "previewUncertain": "Resultatet av forhåndsvisningen kunne ikke bekreftes. Kalender viser gjeldende status etter oppdatering.",
         "raceWindowNotApplied": "Bare redusert trening er tillatt i denne konkurranseperioden. Denne endringen ble ikke tatt i bruk.",
         "raceWindowReduction": "Bare redusert trening er tillatt i denne konkurranseperioden. Treningen er uendret.",
         "requestTooLong": "Hold endringsforespørselen til 500 tegn eller færre.",
@@ -1395,6 +1483,11 @@
         "intervalsFtp": "{{provider}} FTP",
         "manual": "Lagret FTP for utøveren"
       },
+      "ftpTestMoved": "Flyttet til {{date}}: den opprinnelige dagen tillater ikke lenger 60 minutter hard trening.",
+      "ftpTestRemoved": "Fjernet: ingen gjenværende dag i planen din tillater 60 minutter hard trening.",
+      "ftpTestRemovedHardWeekDone": "Fjernet: de eneste gjenværende dagene er i uker som allerede har hatt sin harde økt.",
+      "ftpTestRemovedRaceWindow": "Fjernet: de eneste gjenværende dagene den kan legges på, er i de siste 7 dagene før arrangementet ditt.",
+      "ftpTestRemovedWeeklyHours": "Fjernet: ingen gjenværende uke i planen din har plass til den innenfor de ukentlige timene dine.",
       "ftpWatts": "FTP i watt",
       "futureChanges": "Endringer gjelder fremtidig trening som ikke er fullført.",
       "historicalEvidence": "Les tidligere grunnlag",
@@ -1406,7 +1499,7 @@
       "noChanges": "Ingen endringer i treningsøkter.",
       "none": "Ingen",
       "notInPlan": "Ikke i planen",
-      "openPlan": "Åpne aktiv Plan",
+      "openPlan": "Åpne Kalender",
       "option": {
         "ftp": "Korriger FTP",
         "hardWeekday": "Ingen hard trening på en ukedag",
@@ -1516,17 +1609,28 @@
       "feedback": {
         "activated": "Planen er aktivert lokalt.",
         "activationFailed": "Aktiveringen kunne ikke lagres lokalt. Den forrige planen din er uendret.",
-        "activationUncertain": "Resultatet av aktiveringen kunne ikke bekreftes. Planbiblioteket viser gjeldende status etter oppdatering.",
+        "activationUncertain": "Resultatet av aktiveringen kunne ikke bekreftes. Kalender viser gjeldende status etter oppdatering.",
         "answerRequired": "Svar på det siste spørsmålet før du lager utkastet.",
         "answersChanged": "Svarene er endret. Lag et nytt utkast.",
         "buildFailed": "Utkastet kunne ikke lages. Svarene dine og det siste fullstendige utkastet er bevart.",
-        "planChanged": "Planen er endret. Les planbiblioteket og bekreft igjen.",
-        "planReadFailed": "Den nåværende planen kunne ikke leses. Oppdater planbiblioteket før du aktiverer.",
-        "readLibrary": "Les planbiblioteket og bekreft igjen.",
+        "planChanged": "Planen er endret. Sjekk den i Kalender og bekreft igjen.",
+        "planReadFailed": "Den nåværende planen kunne ikke leses. Åpne Kalender for å oppdatere den før du aktiverer.",
+        "readLibrary": "Sjekk planen din i Kalender og bekreft igjen.",
         "workoutsUnavailable": "Ingen treningsøkter passer inn noe sted i denne planen med grensene du har bekreftet. Rediger grensene for å fortsette."
       },
+      "ftpAboveEstimate": "{{watts}} W er {{percent}}% over eFTP-en din på {{estimate}} W. Sjekk tallet: alle mål er en prosentandel av det.",
+      "ftpBelowEstimate": "{{watts}} W er {{percent}}% under eFTP-en din på {{estimate}} W. Sjekk tallet: alle mål er en prosentandel av det.",
+      "ftpField": "FTP-en din",
+      "ftpHelp": "Hele watt fra {{min}} til {{max}}.",
+      "ftpInvalid": "Angi hele watt fra {{min}} til {{max}}.",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "Hovedmål",
       "guidance": "Puls eller opplevd anstrengelse. Ingen FTP-test.",
+      "guidanceByFeel": "Mål etter følelse til en FTP er satt.",
+      "guidanceChosenFtp": "Mål som % av FTP {{watts}} W.",
+      "guidanceFtp": "Mål som % av FTP-en din i intervals.icu.",
+      "guidanceFtpTest": "Mål etter følelse til FTP-testen din setter en FTP.",
       "guidanceLabel": "Veiledning",
       "improveFitness": "Kom i bedre form",
       "inProgress": "Pågår",
@@ -1623,12 +1727,13 @@
       "emptyWeek": "Ingen treningsøkter denne uken.",
       "minutes": "{{minutes}} min",
       "noGoal": "Ingen mål registrert",
-      "openPlan": "Åpne Plan",
+      "openCalendar": "Åpne Kalender",
+      "openDetails": "Åpne plandetaljer",
+      "openWorkout": "Åpne treningsøkt",
       "phase": "Fase",
       "purpose": "Formål",
       "safetyGuardrail": "Sikkerhetsgrense",
       "status": "Status",
-      "targets": "Mål",
       "unavailable": "Utilgjengelig",
       "weekProgress": "{{week}} av {{total}}",
       "weekTitle": "Uke {{week}} av {{total}}",
@@ -1642,7 +1747,8 @@
       "removeLabel": "Fjern melding {{number}} fra køen",
       "retry": "Prøv den avbrutte meldingen igjen",
       "run": "Kjør kommando",
-      "title": "Meldinger i kø"
+      "title": "Meldinger i kø",
+      "waitingForRetry": "Sendes når du prøver den forrige meldingen igjen eller forkaster den."
     },
     "slashPopup": {
       "choose": "velg",
@@ -1652,7 +1758,8 @@
     },
     "spend": {
       "belowAmount": "<{{amount}}",
-      "capReached": "Du har nådd dagens kostnadsgrense på {{amount}}. Du kan fortsette å chatte. Dette er et varsel, ikke en sperre."
+      "capReached": "Du har nådd dagens kostnadsgrense på {{amount}}. Du kan fortsette å chatte. Dette er et varsel, ikke en sperre.",
+      "capReachedStop": "Du har nådd dagens kostnadsgrense på {{amount}}. Nye meldinger venter til i morgen, eller hev grensen eller bytt til Varsle under Innstillinger › Kostnader."
     },
     "supportingEvent": {
       "accepted": "Godtatt delmålarrangement",
@@ -1695,7 +1802,7 @@
       "noPlan": "Ingen nåværende plan",
       "notAvailable": "Ikke tilgjengelig ennå",
       "noWorkout": "Ingen treningsøkt i dag",
-      "openPlan": "Åpne Plan",
+      "openPlan": "Åpne Kalender",
       "power": "{{watts}} W",
       "recentLoad": "Nylig belastning",
       "refreshUnavailable": "Viser lagret kontekst. Oppdatering er utilgjengelig.",
@@ -1711,38 +1818,11 @@
       "athleteLabel": "Meldingen din",
       "choice": "Konsekvens av valget",
       "coachLabel": "Trenerens svar",
-      "continue": "Fortsett i Plan",
       "handoff": {
-        "change": "Se gjennom et strukturert forslag i Plan. Ingenting endres før du godkjenner det.",
-        "creation": "Svar på de resterende detaljene i Plan, og se gjennom utkastet før du tar det i bruk.",
-        "question": "Åpne Plan med dette spørsmålet og den relevante chatkonteksten vedlagt."
+        "ended": "Denne forespørselen gikk til den gamle siden Plan. Spør her i chatten for å fortsette."
       },
       "label": "Samtale med treneren",
-      "openPlan": "Åpne Plan",
-      "request": "Planforespørsel",
-      "result": "Planresultat",
-      "retry": "Prøv igjen",
-      "reviewPlan": "Se gjennom i Plan",
-      "status": {
-        "applied": "Lagt til i planen",
-        "checking": "Sjekker",
-        "dateConflict": "Datokonflikt",
-        "failed": "Kunne ikke åpne",
-        "notAdded": "Ikke lagt til",
-        "opening": "Åpner",
-        "review": "Trenger gjennomgang",
-        "saveFailed": "Lagring mislyktes",
-        "updated": "Oppdatert gjennomgang"
-      },
-      "summary": {
-        "applyFailed": "Forslaget er bevart, og den aktive planen er uendret.",
-        "creation": "Plan venter på detaljene som trengs for å lage et utkast.",
-        "draft": "Treningsøkten er tilgjengelig for utkastet som ikke er tatt i bruk.",
-        "failed": "Forespørselen kunne ikke leveres på en trygg måte.",
-        "opening": "Treningsøkten og chatkonteksten din beholdes sammen.",
-        "retry": "Forespørselen er lagret. Et nytt forsøk oppretter ikke et duplikat.",
-        "review": "Se gjennom det strukturerte forslaget i Plan. Den aktive planen er uendret."
-      }
+      "request": "Planforespørsel"
     },
     "view": {
       "closeContext": "Lukk",
@@ -1777,6 +1857,16 @@
         "connect": "Koble til intervals.icu",
         "dayRange": "{{first}}–{{last}}",
         "failed": "Sendt: {{sent}} av {{total}}. Mislyktes: {{days}}, fordi intervals.icu ikke svarte.",
+        "ftp": {
+          "byFeel": "Send med mål etter følelse",
+          "failed": "FTP-en din ble ikke satt: intervals.icu svarte ikke. Ingenting er sendt ennå.",
+          "fromToday": "Fra i dag. Tidligere turer beholder sin FTP.",
+          "header": "FTP-en din",
+          "icuHas": "intervals.icu har nå en FTP: {{watts}} W. Treningsøktene dine bruker den, så appen setter ikke {{chosen}} W.",
+          "icuHasSame": "intervals.icu har allerede FTP-en din på {{watts}} W, så appen trenger ikke å sette den.",
+          "noRide": "intervals.icu har ikke lenger sykkelinnstillinger. Legg til sporten «Ride» i sportsinnstillingene dine, og prøv igjen etterpå.",
+          "sets": "Setter FTP-en din i intervals.icu til {{watts}} W"
+        },
         "loginBody": "Senere uker sendes bare mens appen kjører; et lukket vindu er greit. Slå dette på så de sendes i tide. Det er den samme bryteren som i Innstillinger.",
         "loginTitle": "Start Enduragent ved pålogging",
         "notConnected": "intervals.icu er ikke tilkoblet. Planen er lagret, og disse treningsøktene venter her, merket «bare i planen».",
@@ -1822,6 +1912,15 @@
       "banner": {
         "detail_one": "{{count}} treningsøkt, {{duration}}, fra {{date}}. Uken sendes når du godkjenner den.",
         "detail_other": "{{count}} treningsøkter, {{duration}}, fra {{date}}. Uken sendes når du godkjenner den.",
+        "firstLead": "Planen din er ikke på intervals.icu ennå.",
+        "firstOne_one": "Den første treningsuken din, {{count}} treningsøkt, venter på godkjenningen din.",
+        "firstOne_other": "Den første treningsuken din, {{count}} treningsøkter, venter på godkjenningen din.",
+        "firstOneFtp_one": "Den første treningsuken din, {{count}} treningsøkt, og FTP-en din på {{watts}} W venter på godkjenningen din.",
+        "firstOneFtp_other": "Den første treningsuken din, {{count}} treningsøkter, og FTP-en din på {{watts}} W venter på godkjenningen din.",
+        "firstTwo_one": "De to første treningsukene dine, {{count}} treningsøkt, venter på godkjenningen din.",
+        "firstTwo_other": "De to første treningsukene dine, {{count}} treningsøkter, venter på godkjenningen din.",
+        "firstTwoFtp_one": "De to første treningsukene dine, {{count}} treningsøkt, og FTP-en din på {{watts}} W venter på godkjenningen din.",
+        "firstTwoFtp_other": "De to første treningsukene dine, {{count}} treningsøkter, og FTP-en din på {{watts}} W venter på godkjenningen din.",
         "lead": "Uke {{week}} er klar:",
         "review": "Se gjennom og godkjenn"
       },
@@ -2044,16 +2143,63 @@
       "workout": {
         "ask": "Be treneren endre den",
         "askDraft": "Endre «{{name}}» {{day}}:",
+        "byFeel": "Mål etter følelse til en FTP er satt.",
         "close": "Lukk",
         "export": "Eksporter dagens treningsøkter",
+        "ftpLine": "Målene bruker FTP {{watts}} W fra intervals.icu.",
+        "ftpLinePending": "Målene bruker FTP {{watts}} W, som settes i intervals.icu når du godkjenner.",
+        "load": "Belastning ≈ {{load}}",
+        "max": "Maks",
         "move": "Flytt…",
         "moving": "Flyttes i intervals.icu",
+        "note": {
+          "counter": "{{used}} av {{max}}",
+          "failed": "Notatet ditt ble ikke lagret.",
+          "help": "Bare treneren leser notatet. Det sendes ikke til intervals.icu.",
+          "placeholder": "Er det noe treneren bør vite før denne turen?",
+          "saved": "Lagret",
+          "saving": "Lagrer…",
+          "title": "Notat til treneren",
+          "tryAgain": "Prøv igjen"
+        },
         "onIntervals": "På intervals.icu",
         "onIntervalsYours": "På intervals.icu, med endringen din",
+        "part": {
+          "allOut": "Full innsats, jevnt",
+          "coolDown": "Nedtrapping",
+          "interval": "Intervall",
+          "main": "Jevnt",
+          "recovery": "Rolig",
+          "warmUp": "Oppvarming"
+        },
+        "percent": "{{percent}}%",
+        "percentRamp": "{{from}} → {{to}}%",
+        "percentRange": "{{low}}–{{high}}%",
         "planOnly": "Bare i planen, ikke sendt ennå",
         "planOnlyGoesOut": "Bare i planen, sendes {{date}}",
         "planWorkout": "Treningsøkt i planen",
-        "today": "I dag"
+        "repeat": "{{times}} × {{duration}}",
+        "repeatDetail": "Intervaller, {{duration}} rolig etter hvert",
+        "steps": "Trinn",
+        "targetWatts": "{{percent}} · {{watts}}",
+        "today": "I dag",
+        "watts": "{{watts}} W",
+        "wattsRamp": "{{from}} → {{to}} W",
+        "wattsRange": "{{low}}–{{high}} W",
+        "why": {
+          "aerobicBase": "Bygger den aerobe basen din.",
+          "endurance": "Bygger utholdenhet for lange dager.",
+          "recover": "Du restituerer og holder beina i gang.",
+          "setFtp": "Setter FTP-en din: treneren foreslår 95% av de beste 20 minuttene dine, og du bekrefter den.",
+          "sustainedPower": "Bygger vedvarende effekt rett under terskelen din."
+        },
+        "whyTitle": "Hvorfor denne økten",
+        "zone": {
+          "endurance": "Utholdenhet",
+          "ftpTest": "FTP-test",
+          "recovery": "Restitusjon",
+          "sweetSpot": "Sweet spot"
+        }
       }
     },
     "details": {
@@ -3261,6 +3407,9 @@
       "trainingLoad": "treningsbelastning til {{load}}",
       "unnamed": "Treningsøkt uten navn",
       "update": "Oppdater treningsøkten «{{name}}» den {{date}} — {{detail}}"
+    },
+    "refusal": {
+      "spendCapReached": "Dagens kostnader til språkmodellen har nådd den daglige grensen din på {{cap}}, så coachen svarte ikke. For å fortsette i dag kan du heve grensen eller bytte til Varsle under Innstillinger › Kostnader."
     }
   },
   "cli": {

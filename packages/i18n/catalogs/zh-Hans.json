@@ -20,6 +20,7 @@
       "list": {
         "doneAsPlanned": "按计划完成",
         "doneDifferently": "完成情况与计划不同",
+        "earlierPlanWeek": "{{plan}}，已于 {{date}} 结束 · 第 {{week}} 训练周",
         "extra": "额外",
         "first": "活动 · {{group}}",
         "isThis": "这是 {{name}} 吗？确认",
@@ -63,6 +64,68 @@
         "saving": "正在保存备注…",
         "title": "备注"
       },
+      "planned": {
+        "cell": {
+          "at": "以 {{target}} 骑 {{length}}",
+          "easy": "轻松骑 {{length}}",
+          "load": "{{length}} · 训练负荷 {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}，{{target}}"
+        },
+        "chart": {
+          "captionByTime": "未按计圈对齐，因此停车或较长的热身会让曲线偏移。",
+          "captionLaps": "步骤会与文件中的计圈对齐，因此较长的热身或等红灯停车不会让各组偏移。没有功率的骑行会改为显示心率与计划区间的对比。",
+          "label": "图表：计划步骤以阴影显示，实际功率以曲线显示。",
+          "legend": "阴影：计划 · 曲线：实际",
+          "long": "+{{time}}",
+          "short": "短 {{time}}",
+          "title": "计划步骤与你的功率（按计圈对齐）",
+          "titleByTime": "计划步骤与你的功率（按开始后的时间）",
+          "tooMany": "此训练课程的步骤太多，无法绘制。"
+        },
+        "diff": {
+          "above": "高 {{watts}} W",
+          "asPlanned": "按计划",
+          "below": "低 {{watts}} W",
+          "both": "{{length}} · {{power}}",
+          "long": "长 {{length}}",
+          "short": "短 {{length}}"
+        },
+        "difference": "差异",
+        "done": "实际",
+        "heartRate": {
+          "ftpTest": "FTP 测试需要功率，因此心率无法设定你的 FTP。",
+          "title": "心率（无功率）",
+          "zone": "计划：在区间 {{zone}} 内骑 {{planned}}。实际：{{done}}，其中 {{percent}}% 位于心率区间 {{zone}}。",
+          "zones": "计划：在区间 {{from}} 至 {{to}} 内骑 {{planned}}。实际：{{done}}，其中 {{percent}}% 位于心率区间 {{from}} 至 {{to}}。"
+        },
+        "length": {
+          "minutes": "{{minutes}}分钟",
+          "minutesSeconds": "{{minutes}}分{{seconds}}秒",
+          "seconds": "{{seconds}}秒"
+        },
+        "line": {
+          "failed": "无法读取文件中的计圈，因此只比较全程骑行。",
+          "lapsDontMatch": "你的计圈与计划步骤不一致，因此只比较全程骑行。",
+          "noHeartRateZones": "这次骑行没有功率数据，intervals.icu 也没有它的心率区间，因此只比较时长。",
+          "noLaps": "文件中找不到计圈，因此只比较全程骑行。",
+          "noPowerOrHeartRate": "这次骑行没有功率和心率数据，因此只比较时长。",
+          "noPowerOverTime": "intervals.icu 有这次骑行的平均功率，但没有随时间变化的功率，因此只比较时长。",
+          "oneLap": "文件中整次骑行只有一个计圈，因此只比较全程骑行。",
+          "reading": "正在读取文件中的计圈…"
+        },
+        "notDone": "未完成",
+        "planned": "计划",
+        "step": {
+          "recoveries": "组间恢复",
+          "recovery": "第 {{rep}} 组后恢复",
+          "rep": "第 {{rep}} 组",
+          "reps": "第 {{first}} 至 {{last}} 组",
+          "repsTwo": "第 {{first}} 和第 {{second}} 组",
+          "whole": "全程骑行"
+        },
+        "title": "计划与实际对比"
+      },
       "refreshFailed": "无法刷新骑行。这里显示的是之前读取的内容。",
       "retry": "重试",
       "showInCalendar": "在日历中显示",
@@ -74,12 +137,15 @@
         "heartRate": "平均心率",
         "kilometres": "{{kilometres}} km",
         "label": "骑行数据",
+        "laps": "计圈和最佳表现",
         "load": "训练负荷",
         "notGiven": "未填写",
         "notRecorded": "未记录",
+        "openIntervals": "在 intervals.icu 中打开",
         "power": "平均功率",
         "time": "骑行时间",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "加权平均功率"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · 无计划",
@@ -157,6 +223,8 @@
         "historyFirstSync": "应用首次同步时 intervals.icu 中的值",
         "historyFrom": "来源",
         "historyLabel": "FTP 历史",
+        "historyPlanEstimate": "intervals.icu 的估算值；你在批准计划时选择了它",
+        "historyPlanTyped": "由你输入；批准计划时在 intervals.icu 中设置",
         "historyWatts": "FTP",
         "historyYou": "由你在 intervals.icu 中设置",
         "indoorSource": "· {{source}}",
@@ -204,6 +272,7 @@
         "sourceCoach": "于 {{date}} 根据教练的建议在 intervals.icu 中设置",
         "sourceFromIntervals": "来自 intervals.icu",
         "sourceInIntervals": "intervals.icu 中的值",
+        "sourcePlan": "于 {{date}} 批准计划时在 intervals.icu 中设置",
         "sourceYou": "由你于 {{date}} 在 intervals.icu 中设置",
         "title": "FTP",
         "unavailable": "无法读取 FTP。请关闭后重试。"
@@ -355,12 +424,16 @@
         "claude": "{{claude}} 订阅",
         "codex": "{{codex}} 智能体（实验性）"
       },
+      "retiredModel": "{{model}}（已不在列表中）",
+      "retiredNotice": "{{model}} 已不在模型列表中。切换前，教练会继续使用该模型。",
+      "retiredNoticeNoReplacement": "{{model}} 已不在模型列表中。切换前，教练会继续使用该模型。准备好后请选择其他模型。",
       "retry": "重试",
       "reviewSetup": "查看初始设置",
       "route": "教练配置",
       "save": "保存教练配置",
       "saved": "教练设置已保存。",
       "saving": "正在保存教练设置…",
+      "switchModel": "切换到 {{model}}",
       "title": "教练",
       "unavailable": "教练设置暂时不可用。请重试。",
       "unsaved": "未保存",
@@ -445,6 +518,7 @@
           "managed": "此凭据由设置之外的方式管理，无法在此删除。",
           "notStored": "此凭据已不再存储。请重新加载以刷新列表。",
           "reconcileFailed": "无法使已保存凭据与当前使用的凭据状态保持一致。请重新连接并加载后重试。",
+          "reconnecting": "凭据未删除。正在重新连接教练…",
           "refreshFailed": "凭据已在本地删除。无法刷新当前凭据状态。",
           "retained": "凭据仍在存储中，未完成删除。请重试。",
           "setupRefreshFailed": "凭据已在本地删除，但无法刷新初始设置的就绪状态。请重新加载凭据状态。",
@@ -543,6 +617,14 @@
       "date": "{{month}}{{day}}日",
       "detail": "语言模型费用与今日上限的对比",
       "minimumAmount": "{{amount}}+",
+      "mode": {
+        "detailEnforce": "停止：在明天或提高上限之前，教练不会回复新消息。在此应用中发送的消息会等待，届时再发出。",
+        "detailWarn": "提醒：教练会继续回复，聊天中会显示提示。",
+        "enforce": "停止",
+        "overshoot": "上限在消息开始时检查，因此一条较长的回复仍可能超出上限。",
+        "title": "达到今日上限时",
+        "warn": "提醒"
+      },
       "month": {
         "april": "4月",
         "august": "8月",
@@ -762,7 +844,7 @@
     "conversation": "历史对话",
     "delete": {
       "action": "删除对话",
-      "description": "这会从此电脑永久删除这段历史对话及其原始附件。“训练”中已导入的活动和“计划”中的内容会保留。",
+      "description": "这会从此电脑永久删除这段历史对话及其原始附件。已导入的活动和计划会保留。",
       "failure": "未能完成删除。请重试以完成删除。",
       "title": "删除这段对话？"
     },
@@ -878,8 +960,12 @@
         "openrouterCredits": "已登录 · 在 {{openrouter}} 添加额度后即可收到回复"
       },
       "provider": "服务商",
+      "retiredModel": "{{model}}（已不在列表中）",
+      "retiredNotice": "{{model}} 已不在模型列表中。切换前，教练会继续使用该模型。",
+      "retiredNoticeNoReplacement": "{{model}} 已不在模型列表中。切换前，教练会继续使用该模型。准备好后请选择其他模型。",
       "saveLabel": "保存 API 密钥",
       "subtitle": "必需 · {{product}} 不包含 AI",
+      "switchModel": "切换到 {{model}}",
       "title": "教练使用的 AI",
       "tooltip": {
         "body": "可使用 {{chatgpt}} 订阅、{{claudeCode}} 登录、{{openrouter}} 登录或自行提供的 API 密钥。无论选择哪种，其凭据都会保留在 {{computer}} 上。",
@@ -1168,7 +1254,7 @@
       "imageDetail": "当前配置的模型可查看此图片（{{width}} × {{height}}）。",
       "imageTitle": "可使用图片输入",
       "importDetail": "发送即确认导入，计划和日历保持不变。",
-      "importTitle": "发送后将添加到训练",
+      "importTitle": "发送后将导入",
       "incompatibleDetail": "请移除此文件，或在设置中选择兼容的模型。",
       "incompatibleTitle": "此模型无法查看此文件",
       "kilobytes": "{{number}} KB",
@@ -1176,13 +1262,11 @@
       "label": "附件 {{name}}",
       "megabytes": "{{number}} MB",
       "minutes": "{{number}} 分钟",
-      "opening": "正在打开计划…",
       "processingDetail": "正在检查并准备文件，不会将原始内容发送给提供商。",
       "processingSuffix": " · 正在本地处理",
       "processingTitle": "正在本地处理",
       "remove": "移除",
       "retry": "重试",
-      "review": "在计划中查看",
       "safeDraft": "草稿已保留",
       "scannedDetail": "支持图片输入时，教练可查看 PDF 页面图像，不使用 OCR。",
       "selected": "已选择 {{title}}",
@@ -1192,7 +1276,7 @@
       "storedScanned": "已保存在本地，未找到文本",
       "unknownFormat": "未知格式",
       "unsupportedTitle": "不支持此文件类型",
-      "workoutDetail": "发送后可请教练分析，也可立即在计划中查看。"
+      "workoutDetail": "发送后将请教练分析。"
     },
     "coachDecision": {
       "answer": "你的回答",
@@ -1224,6 +1308,7 @@
     },
     "composer": {
       "attach": "添加附件",
+      "finishAnswer": "请先完成上方的回答",
       "finishPlanQuestion": "请先回答上方的计划问题",
       "label": "给教练发消息",
       "messagePlaceholder": "给教练发消息",
@@ -1282,7 +1367,7 @@
       "creationDiscardConflict": "未能放弃此次计划创建。请重试。",
       "creationDiscardMissing": "没有尚未完成、可供放弃的计划创建。",
       "creationDiscardStale": "放弃前，计划创建已发生变化。现已显示最新版本。",
-      "creationFinished": "此次计划创建已结束。请打开计划库查看当前结果。",
+      "creationFinished": "此次计划创建已结束。日历会显示其当前结果。",
       "creationSaveFailure": "无法保存此次计划创建内容。请重试。",
       "decisionFailure": "无法根据所选答案继续。请重试。",
       "decisionLoadFailure": "无法检查已保存的教练问题。请重新连接后重试。",
@@ -1292,8 +1377,9 @@
       "newConversationMemoryWarning": "已开始新对话。部分近期细节可能未保存到教练记忆。",
       "newConversationSuccess": "已开始新对话。",
       "newConversationUncertain": "无法确认是否已开始新对话。当前显示的对话已保留。",
-      "planningRequestFailure": "计划无法接收此请求。请求已保留，计划未发生变化。",
-      "planningRequestLoadFailure": "无法检查已保存的计划请求。请重新连接后重试。",
+      "newConversationNotStarted": "新对话未开始。你的对话没有变化。",
+      "checkNewConversation": "重新检查",
+      "planCreationLoadFailure": "无法检查尚未完成的计划创建。请重新连接后重试。",
       "protocolFailure": "无法验证教练回复。请重试。",
       "savedUnverified": "我保存了你的信息，但无法验证我的回复。请重试。",
       "questionSkipped": "已跳过问题",
@@ -1308,7 +1394,9 @@
       "feedbackSent": "谢谢，我们已收到你的备注。",
       "feedbackTooLong": "请将备注控制在 4000 个字符以内。未发送任何内容。",
       "feedbackUsage": "发送 /feedback，后接你的备注。",
-      "addCredits": "添加额度"
+      "addCredits": "添加额度",
+      "discardMessage": "放弃",
+      "discardMessageLabel": "放弃消息"
     },
     "planChange": {
       "activePlan": "当前启用的计划",
@@ -1349,7 +1437,7 @@
       "feedback": {
         "applied": "更改已在本地应用。训练现已与确认的预览一致。",
         "applyFailed": "无法应用此更改。训练和待确认的预览均未改变。",
-        "applyUncertain": "无法确认更改结果。刷新后，计划库将显示当前状态。",
+        "applyUncertain": "无法确认更改结果。刷新后，日历将显示当前状态。",
         "cancelled": "更改已取消。训练未改变，预览保留在历史记录中。",
         "confirmReview": "请在确认前查看具体更改。",
         "dayChanged": "此选项打开期间已跨日。请重新请求今天的选项，尚未指定日期。",
@@ -1361,7 +1449,7 @@
         "previewExpired": "此预览已不再待确认。训练未改变。",
         "previewFailed": "无法预览此更改。训练未改变。",
         "previewStale": "计划或其来源已发生变化，此预览已过期。请重新请求预览，训练未改变。",
-        "previewUncertain": "无法确认预览结果。刷新后，计划库将显示当前状态。",
+        "previewUncertain": "无法确认预览结果。刷新后，日历将显示当前状态。",
         "raceWindowNotApplied": "当前比赛时段内只允许减少训练。未应用此更改。",
         "raceWindowReduction": "此比赛时段内只允许减少训练。训练未改变。",
         "requestTooLong": "更改请求请勿超过 500 个字符。",
@@ -1384,6 +1472,11 @@
         "intervalsFtp": "{{provider}} FTP",
         "manual": "已保存的运动员 FTP"
       },
+      "ftpTestMoved": "已移至 {{date}}：原定日期已无法安排 60 分钟高强度训练。",
+      "ftpTestRemoved": "已移除：计划中剩余的每一天都无法安排 60 分钟高强度训练。",
+      "ftpTestRemovedHardWeekDone": "已移除：剩余的日子都在已经进行过高强度训练的周内。",
+      "ftpTestRemovedRaceWindow": "已移除：剩余可安排的日子都在赛事前的最后 7 天内。",
+      "ftpTestRemovedWeeklyHours": "已移除：计划中剩余的每一周在每周训练小时数内都没有空间安排。",
       "ftpWatts": "FTP（瓦）",
       "futureChanges": "更改会影响未来尚未完成的训练。",
       "historicalEvidence": "查看历史依据",
@@ -1395,7 +1488,7 @@
       "noChanges": "训练课程未更改。",
       "none": "无",
       "notInPlan": "不在计划中",
-      "openPlan": "打开当前计划",
+      "openPlan": "打开日历",
       "option": {
         "ftp": "修正 FTP",
         "hardWeekday": "每周某天不安排高强度训练",
@@ -1504,17 +1597,28 @@
       "feedback": {
         "activated": "计划已在本地启用。",
         "activationFailed": "无法在本地保存启用结果。原计划未改变。",
-        "activationUncertain": "无法确认启用结果。刷新后，计划库将显示当前状态。",
+        "activationUncertain": "无法确认启用结果。刷新后，日历将显示当前状态。",
         "answerRequired": "请先回答剩余问题，再生成草稿。",
         "answersChanged": "回答已更改。请重新生成草稿。",
         "buildFailed": "草稿生成失败。回答和上次完整的草稿已保留。",
-        "planChanged": "计划已更改。请查看计划库后再次确认。",
-        "planReadFailed": "无法读取当前计划。启用前请刷新计划库。",
-        "readLibrary": "请查看计划库后再次确认。",
+        "planChanged": "计划已更改。请在日历中查看后再次确认。",
+        "planReadFailed": "无法读取当前计划。启用前请打开日历进行刷新。",
+        "readLibrary": "请在日历中查看计划后再次确认。",
         "workoutsUnavailable": "按已确认的限制，此计划无法安排任何训练课程。请编辑限制以继续。"
       },
+      "ftpAboveEstimate": "{{watts}} W 比 eFTP（{{estimate}} W）高出 {{percent}}%。请检查：所有目标都按这个数值的百分比计算。",
+      "ftpBelowEstimate": "{{watts}} W 比 eFTP（{{estimate}} W）低 {{percent}}%。请检查：所有目标都按这个数值的百分比计算。",
+      "ftpField": "你的 FTP",
+      "ftpHelp": "{{min}} 至 {{max}} 之间的整数瓦数。",
+      "ftpInvalid": "请输入 {{min}} 至 {{max}} 之间的整数瓦数。",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "主要目标",
       "guidance": "根据心率或主观用力程度训练，无需 FTP 测试。",
+      "guidanceByFeel": "设置 FTP 之前按体感设定目标。",
+      "guidanceChosenFtp": "目标以 FTP {{watts}} W 的 % 表示。",
+      "guidanceFtp": "目标以 intervals.icu 中 FTP 的 % 表示。",
+      "guidanceFtpTest": "通过 FTP 测试得出 FTP 之前，按体感设定目标。",
       "guidanceLabel": "训练指引",
       "improveFitness": "提升体能",
       "inProgress": "进行中",
@@ -1609,12 +1713,13 @@
       "emptyWeek": "本周没有训练课程。",
       "minutes": "{{minutes}} 分钟",
       "noGoal": "尚未记录目标",
-      "openPlan": "打开计划",
+      "openCalendar": "打开日历",
+      "openDetails": "打开计划详情",
+      "openWorkout": "打开训练课程",
       "phase": "阶段",
       "purpose": "目的",
       "safetyGuardrail": "安全限制",
       "status": "状态",
-      "targets": "目标",
       "unavailable": "不可用",
       "weekProgress": "第 {{week}} 周，共 {{total}} 周",
       "weekTitle": "第 {{week}} 周，共 {{total}} 周",
@@ -1627,7 +1732,8 @@
       "removeLabel": "移除第 {{number}} 条排队消息",
       "retry": "重试中断的消息",
       "run": "执行命令",
-      "title": "排队消息"
+      "title": "排队消息",
+      "waitingForRetry": "重试或放弃之前的消息后发送。"
     },
     "slashPopup": {
       "choose": "选择",
@@ -1637,7 +1743,8 @@
     },
     "spend": {
       "belowAmount": "<{{amount}}",
-      "capReached": "今日花费已达到 {{amount}} 的上限。仍可继续聊天，此提示不会阻止使用。"
+      "capReached": "今日花费已达到 {{amount}} 的上限。仍可继续聊天，此提示不会阻止使用。",
+      "capReachedStop": "今日花费已达到 {{amount}} 的上限。新消息会等到明天，或者提高上限，或在设置 › 费用中切换为“提醒”。"
     },
     "supportingEvent": {
       "accepted": "已接受的辅助赛事",
@@ -1679,7 +1786,7 @@
       "noPlan": "当前没有计划",
       "notAvailable": "尚不可用",
       "noWorkout": "今天没有训练课程",
-      "openPlan": "打开计划",
+      "openPlan": "打开日历",
       "power": "{{watts}} W",
       "recentLoad": "近期训练负荷",
       "refreshUnavailable": "正在显示已保存的背景信息，暂时无法刷新。",
@@ -1695,38 +1802,11 @@
       "athleteLabel": "你的消息",
       "choice": "选择结果",
       "coachLabel": "教练回复",
-      "continue": "在计划中继续",
       "handoff": {
-        "change": "请在计划中查看结构化方案。批准前，不会发生任何更改。",
-        "creation": "请在计划中补充剩余信息，然后在应用前查看草稿。",
-        "question": "打开计划，并附上此问题和相关聊天背景。"
+        "ended": "此请求已发送到旧的“计划”页面。如需继续，请在此聊天中提问。"
       },
       "label": "与教练的对话",
-      "openPlan": "打开计划",
-      "request": "计划请求",
-      "result": "计划结果",
-      "retry": "重试",
-      "reviewPlan": "在计划中查看",
-      "status": {
-        "applied": "已添加到计划",
-        "checking": "正在检查",
-        "dateConflict": "日期冲突",
-        "failed": "无法打开",
-        "notAdded": "未添加",
-        "opening": "正在打开",
-        "review": "需要查看",
-        "saveFailed": "保存失败",
-        "updated": "查看内容已更新"
-      },
-      "summary": {
-        "applyFailed": "方案已保留，当前启用的计划未改变。",
-        "creation": "计划正在等待生成草稿所需的详细信息。",
-        "draft": "尚未应用的草稿可使用此训练课程。",
-        "failed": "无法安全地传递请求。",
-        "opening": "训练课程和聊天背景将一同保留。",
-        "retry": "请求已保存。重试不会创建重复项。",
-        "review": "请在计划中查看结构化方案，当前启用的计划未改变。"
-      }
+      "request": "计划请求"
     },
     "view": {
       "closeContext": "关闭",
@@ -1759,6 +1839,16 @@
         "connect": "连接 intervals.icu",
         "dayRange": "{{first}}–{{last}}",
         "failed": "已发送 {{sent}}/{{total}}。发送失败：{{days}}，intervals.icu 没有响应。",
+        "ftp": {
+          "byFeel": "按体感目标发送",
+          "failed": "未能设置 FTP：intervals.icu 没有响应。尚未发送任何内容。",
+          "fromToday": "从今天起生效。过去的骑行保留当时使用的 FTP。",
+          "header": "你的 FTP",
+          "icuHas": "intervals.icu 现已有 FTP：{{watts}} W。训练课程会使用此值，因此应用不会设置 {{chosen}} W。",
+          "icuHasSame": "intervals.icu 已有你的 FTP：{{watts}} W，因此应用无需设置。",
+          "noRide": "intervals.icu 中已没有骑行设置。请在运动设置中添加“Ride”，然后重试。",
+          "sets": "将 intervals.icu 中的 FTP 设置为 {{watts}} W"
+        },
         "loginBody": "后续训练周只会在应用运行时发送；关闭窗口没有关系。开启此选项，确保按时发送。它与设置中的开关相同。",
         "loginTitle": "登录时启动 Enduragent",
         "notConnected": "intervals.icu 未连接。计划已保存，这些训练课程会标记为“仅在计划中”并在此等待。",
@@ -1793,6 +1883,11 @@
       },
       "banner": {
         "detail_other": "{{count}} 次训练课程，{{duration}}，{{date}}起。批准后发送。",
+        "firstLead": "计划尚未在 intervals.icu 上。",
+        "firstOne_other": "第一个训练周（共 {{count}} 次训练课程）正在等待批准。",
+        "firstOneFtp_other": "第一个训练周（共 {{count}} 次训练课程）和 {{watts}} W 的 FTP 正在等待批准。",
+        "firstTwo_other": "前两个训练周（共 {{count}} 次训练课程）正在等待批准。",
+        "firstTwoFtp_other": "前两个训练周（共 {{count}} 次训练课程）和 {{watts}} W 的 FTP 正在等待批准。",
         "lead": "第 {{week}} 周已就绪：",
         "review": "查看并批准"
       },
@@ -1999,16 +2094,63 @@
       "workout": {
         "ask": "请教练修改",
         "askDraft": "请修改 {{day}} 的“{{name}}”：",
+        "byFeel": "设置 FTP 之前按体感设定目标。",
         "close": "关闭",
         "export": "导出这一天的训练课程",
+        "ftpLine": "目标使用来自 intervals.icu 的 FTP {{watts}} W。",
+        "ftpLinePending": "目标使用 FTP {{watts}} W，批准后将在 intervals.icu 中设置。",
+        "load": "训练负荷 ≈ {{load}}",
+        "max": "最大",
         "move": "移动…",
         "moving": "正在 intervals.icu 中移动",
+        "note": {
+          "counter": "{{used}} / {{max}}",
+          "failed": "备注未保存。",
+          "help": "只有教练会阅读此备注，不会发送到 intervals.icu。",
+          "placeholder": "这次骑行前，有什么需要教练知道的吗？",
+          "saved": "已保存",
+          "saving": "正在保存…",
+          "title": "给教练的备注",
+          "tryAgain": "重试"
+        },
         "onIntervals": "已在 intervals.icu 上",
         "onIntervalsYours": "已在 intervals.icu 上，含你的修改",
+        "part": {
+          "allOut": "全力，匀速",
+          "coolDown": "放松",
+          "interval": "间歇",
+          "main": "匀速",
+          "recovery": "轻松",
+          "warmUp": "热身"
+        },
+        "percent": "{{percent}}%",
+        "percentRamp": "{{from}} → {{to}}%",
+        "percentRange": "{{low}}–{{high}}%",
         "planOnly": "仅在计划中，尚未发送",
         "planOnlyGoesOut": "仅在计划中，{{date}} 发送",
         "planWorkout": "计划训练课程",
-        "today": "今天"
+        "repeat": "{{times}} × {{duration}}",
+        "repeatDetail": "间歇，每组后轻松骑 {{duration}}",
+        "steps": "步骤",
+        "targetWatts": "{{percent}} · {{watts}}",
+        "today": "今天",
+        "watts": "{{watts}} W",
+        "wattsRamp": "{{from}} → {{to}} W",
+        "wattsRange": "{{low}}–{{high}} W",
+        "why": {
+          "aerobicBase": "打好有氧基础。",
+          "endurance": "为长时间训练日积累耐力。",
+          "recover": "让双腿保持转动的同时得到恢复。",
+          "setFtp": "设定 FTP：教练建议取你最好 20 分钟的 95%，由你确认。",
+          "sustainedPower": "提升略低于阈值的持续功率。"
+        },
+        "whyTitle": "为何安排此训练课程",
+        "zone": {
+          "endurance": "耐力",
+          "ftpTest": "FTP 测试",
+          "recovery": "恢复",
+          "sweetSpot": "甜区"
+        }
       }
     },
     "details": {
@@ -3187,6 +3329,9 @@
       "trainingLoad": "训练负荷改为 {{load}}",
       "unnamed": "未命名训练课程",
       "update": "更新 {{date}} 的训练课程“{{name}}”：{{detail}}"
+    },
+    "refusal": {
+      "spendCapReached": "今日语言模型花费已达到每日上限 {{cap}}，因此教练没有回复。如需今天继续，请提高上限，或在设置 › 费用中切换为“提醒”。"
     },
     "history": {
       "diskFull": "\n\n（提醒一下：磁盘已满，无法将这次交流保存到历史记录中，但消息已收到。方便时请清理一些空间。）",

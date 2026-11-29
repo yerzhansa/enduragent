@@ -17,6 +17,7 @@ import type { CalendarActions } from "../../state/calendar-slice";
 import {
   approvalFor,
   approvedWeeks,
+  firstApproval,
   replacingOf,
   replaceWaiting,
   sendingFailures,
@@ -25,14 +26,14 @@ import {
 } from "../../calendar/approval";
 import type { ApproveSheetState } from "../../calendar/approve-controller";
 import { ApproveSheet, type ApproveSheetPhase, type ApproveSheetReplace } from "./ApproveSheet";
-import type { PlanCalendarWorkout } from "@enduragent/coach-contract";
+import type { PlanCalendarStartFtp, PlanCalendarWorkout } from "@enduragent/coach-contract";
 import { CalendarGrid, type CalendarMoving } from "./CalendarGrid";
 import { ChangeSheet } from "./ChangeSheet";
 import { MoveDialog } from "./MoveDialog";
 import { PlanDetailsSheet } from "./PlanDetailsSheet";
 import { dropDayFrom, firstDropDay, movePreview } from "../../calendar/move";
 import { detailsEnding } from "../../calendar/details-controller";
-import { ReplaceWaitingBanner, WeekReadyBanner } from "./WeekReadyBanner";
+import { FirstWeeksBanner, ReplaceWaitingBanner, WeekReadyBanner } from "./WeekReadyBanner";
 import { SeasonStrip } from "./SeasonStrip";
 import { WorkoutSheet } from "./WorkoutSheet";
 import { useCalendarText } from "./calendar-text";
@@ -101,6 +102,7 @@ interface SheetView {
   readonly pending: PendingApproval;
   readonly phase: ApproveSheetPhase;
   readonly replace: ApproveSheetReplace | null;
+  readonly startFtp?: PlanCalendarStartFtp | null;
 }
 
 function sheetView(read: PlanCalendarRead, sheet: ApproveSheetState): SheetView | null {
@@ -109,16 +111,23 @@ function sheetView(read: PlanCalendarRead, sheet: ApproveSheetState): SheetView 
       return null;
     case "open":
     case "approving":
+    case "setting-ftp":
+    case "ftp-failed":
     case "refused": {
       const pending = approvalFor(read, sheet.scope);
       const replacing = sheet.scope.kind === "first-weeks" ? replacingOf(read) : null;
       const removeChanges = sheet.kind !== "refused" && sheet.removeChanges === true;
+      const startFtp = sheet.kind === "refused" ? null : (sheet.startFtp ?? null);
       return pending === null
         ? null
         : {
             pending,
-            phase: { kind: sheet.kind },
+            phase:
+              sheet.kind === "ftp-failed"
+                ? { kind: "ftp-failed", cause: sheet.cause }
+                : { kind: sheet.kind },
             replace: replacing === null ? null : { replacing, removeChanges },
+            startFtp: startFtp ?? (sheet.scope.kind === "first-weeks" ? read.startFtp : null),
           };
     }
     case "sending":
@@ -140,6 +149,7 @@ function sheetView(read: PlanCalendarRead, sheet: ApproveSheetState): SheetView 
               total: sheet.removing,
               left,
             },
+            startFtp: sheet.startFtp ?? null,
           };
         }
         return {
@@ -149,10 +159,16 @@ function sheetView(read: PlanCalendarRead, sheet: ApproveSheetState): SheetView 
             kind: replacing.removes.length > 0 ? "removing" : "checking",
             count: sheet.removing,
           },
+          startFtp: sheet.startFtp ?? null,
         };
       }
       if (sheet.kind !== "send-failed")
-        return { pending, phase: { kind: "sending" }, replace: null };
+        return {
+          pending,
+          phase: { kind: "sending" },
+          replace: null,
+          startFtp: sheet.kind === "sending" ? (sheet.startFtp ?? null) : null,
+        };
       const progress = sendingFailures(read, sheet.weeks);
       return {
         pending,
@@ -172,7 +188,8 @@ function sheetView(read: PlanCalendarRead, sheet: ApproveSheetState): SheetView 
 const NOTHING_HIGHLIGHTED: ReadonlySet<string> = new Set();
 
 function beingApproved(read: PlanCalendarRead, sheet: ApproveSheetState): ReadonlySet<string> {
-  if (sheet.kind !== "open" && sheet.kind !== "approving") return NOTHING_HIGHLIGHTED;
+  if (sheet.kind !== "open" && sheet.kind !== "approving" && sheet.kind !== "setting-ftp")
+    return NOTHING_HIGHLIGHTED;
   const pending = approvalFor(read, sheet.scope);
   if (pending === null) return NOTHING_HIGHLIGHTED;
   return new Set(pending.weeks.flatMap((entry) => entry.workouts.map((workout) => workout.id)));
@@ -194,6 +211,7 @@ function ApprovalLayer(props: { readonly read: PlanCalendarRead }): ReactElement
       pending={view.pending}
       phase={view.phase}
       replace={view.replace}
+      startFtp={view.startFtp ?? null}
       connected={props.read.calendarConnected}
       login={login}
       onRemoveChanges={(remove) => actions?.setRemoveChanges(remove)}
@@ -201,6 +219,7 @@ function ApprovalLayer(props: { readonly read: PlanCalendarRead }): ReactElement
       onNotNow={() => actions?.notNow()}
       onConnect={() => actions?.connect()}
       onRetry={() => actions?.retry()}
+      onSendByFeel={() => actions?.sendByFeel()}
       onLogin={(enabled) => settingsActions?.setStartAtLogin(enabled)}
     />
   );
@@ -475,11 +494,23 @@ function WeekReady(props: {
   const actions = useEnduragentStore((store) => store.calendarApproveActions);
   const pending = weekApprovals(props.read)[0];
   const replacing = replaceWaiting(props.read);
+  const first = firstApproval(props.read);
   if (sheet.kind !== "closed") return null;
   if (replacing !== null) {
     return (
       <ReplaceWaitingBanner
         replacing={replacing}
+        onReview={() => {
+          if (props.clear()) actions?.open({ kind: "first-weeks" });
+        }}
+      />
+    );
+  }
+  if (first !== null) {
+    return (
+      <FirstWeeksBanner
+        pending={first}
+        ftpWatts={props.read.startFtp?.kind === "sets" ? props.read.startFtp.watts : null}
         onReview={() => {
           if (props.clear()) actions?.open({ kind: "first-weeks" });
         }}

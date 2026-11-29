@@ -43,7 +43,9 @@ export function createRideFtpReader(input: {
           ? "unknown"
           : line.source === "intervals"
             ? "you"
-            : "coach";
+            : line.source === "plan-estimate" || line.source === "plan-typed"
+              ? "plan"
+              : "coach";
       found.set(ride.activityId, {
         kind: "known",
         watts: ftp.watts,

@@ -284,6 +284,7 @@ const spendSummary: SpendSummary = {
   malformedLineCount: 0,
   spendComplete: true,
   capStatus: "below",
+  capMode: "warn",
   cacheReadTokens: 0,
   knownCacheReadSavingsUsd: 0,
   cacheSavingsComplete: true,
@@ -855,6 +856,10 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
           calls.push(`runQueuedCommand:${chatId}`);
           return { snapshot: { schemaVersion: 1, revision: 2, items: [] } };
         },
+        discardQueuedTurn: async ({ chatId, claimId }) => {
+          calls.push(`discardQueuedTurn:${chatId}:${claimId}`);
+          return { schemaVersion: 1, revision: 3, items: [] };
+        },
         retryQueuedTurn: async ({ chatId }) => {
           calls.push(`retryQueuedTurn:${chatId}`);
           return { snapshot: { schemaVersion: 1, revision: 2, items: [] } };
@@ -983,6 +988,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
         params: { chatId: "chat", queuedMessageId: "queued-1" },
       },
       { id: 40, method: "retryQueuedTurn", params: { chatId: "chat", claimId: "claim-1" } },
+      { id: 140, method: "discardQueuedTurn", params: { chatId: "chat", claimId: "claim-1" } },
       { id: 4, method: "getAthleteState", params: {} },
       { id: 41, method: "getPlanningReadModel", params: {} },
       { id: 42, method: "plan.list", params: {} },
@@ -1048,6 +1054,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       "resumeChatQueue:chat",
       "runQueuedCommand:chat",
       "retryQueuedTurn:chat",
+      "discardQueuedTurn:chat:claim-1",
       "getAthleteState",
       "getPlanningReadModel",
       "plan.list",
@@ -2014,6 +2021,16 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
     });
     expect(getSpendSummary).toHaveBeenCalledOnce();
     expect(setDailySpendCap).toHaveBeenCalledWith({ dailyCapUsd: 0.75 });
+    client.ws.send(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: "spend-stop",
+        method: "setDailySpendCap",
+        params: { dailyCapUsd: 0.75, mode: "enforce" },
+      }),
+    );
+    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({ id: "spend-stop" });
+    expect(setDailySpendCap).toHaveBeenLastCalledWith({ dailyCapUsd: 0.75, mode: "enforce" });
     client.ws.send(
       JSON.stringify({
         jsonrpc: "2.0",

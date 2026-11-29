@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { SqlStore } from "../store/ports.js";
 import { addCivilDays } from "./date-keys.js";
+import { deletePlanWorkoutNotesInWindow } from "./workout-note-repository.js";
 
 const UlidSchema = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/u);
 
@@ -87,6 +88,11 @@ created_at_ms,updated_at_ms,completed_at_ms
 ON CONFLICT(plan_id,kind,window_start_date_key,window_end_date_key) DO NOTHING`,
         [release.newId(), hold.planId, windowStart, windowEnd, release.nowMs, release.nowMs],
       );
+      await deletePlanWorkoutNotesInWindow(store, {
+        planId: hold.planId,
+        startDateKey: windowStart,
+        endDateKey: windowEnd,
+      });
       await store.run(
         `UPDATE plan_cleanup_hold SET released_at_ms=?,updated_at_ms=?
 WHERE plan_id=? AND released_at_ms IS NULL`,

@@ -43,12 +43,7 @@ function stubActions(): ChatActions {
     removeAttachment: vi.fn(),
     retryAttachment: vi.fn(),
     selectAttachmentWorkout: vi.fn(),
-    reviewAttachmentInPlan: vi.fn(),
-    continueMessageInPlan: vi.fn(),
-    openPlanningRequest: vi.fn(),
-    retryPlanningRequest: vi.fn(),
-    retryPlanningRequestLoad: vi.fn(),
-    clearPlanningRequestFocus: vi.fn(),
+    retryPlanCreationLoad: vi.fn(),
     startPlanCreation: vi.fn(),
     buildPlanCreationDraft: vi.fn(),
     answerPlanCreation: vi.fn(),
@@ -67,12 +62,14 @@ function stubActions(): ChatActions {
     runQueuedCommand: vi.fn(),
     retryQueuedTurn: vi.fn(),
     retry: vi.fn(),
+    discardRetry: vi.fn(),
     loadEarlier: vi.fn(),
     retryHydration: vi.fn(),
     retryDecision: vi.fn(),
     openNewConversation: vi.fn(),
     cancelNewConversation: vi.fn(),
     confirmNewConversation: vi.fn(),
+    checkNewConversation: vi.fn(),
     retryFirstSync: vi.fn(),
     openOpenRouterCredits: vi.fn(),
     answerDecision: vi.fn(),
@@ -499,7 +496,11 @@ describe("Plan library", () => {
       },
     });
     render(<PlanView />);
-    expect(screen.getByText(notice, { exact: true })).toBeVisible();
+    expect(
+      screen.getByText("This Plan creation has ended. The Calendar shows its current result.", {
+        exact: true,
+      }),
+    ).toBeVisible();
     expect(screen.getByRole("region", { name: "Plan library" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Continue in Chat" })).toBeNull();
   });
@@ -756,7 +757,6 @@ describe("Plan library", () => {
       planLibrary: { status: "ready", value: library },
       planningReadActions: {
         refresh,
-        openFromChat: vi.fn(),
         backToChat: vi.fn(),
         returnToChatRequest: vi.fn(),
       },
@@ -802,7 +802,6 @@ describe("Plan library", () => {
       });
       store.getState().bindPlanningReadActions({
         refresh: () => void controller.refresh(),
-        openFromChat: controller.openFromChat,
         backToChat: controller.backToChat,
         returnToChatRequest: vi.fn(),
       });
@@ -861,7 +860,6 @@ describe("Plan library refresh subscription", () => {
     const unsubscribe = subscribePlanLibraryRefresh({
       refresh,
       start: vi.fn(async () => {}),
-      openFromChat: vi.fn(),
       backToChat: vi.fn(),
       dispose: vi.fn(),
     });
@@ -902,7 +900,7 @@ describe("Plan library refresh subscription", () => {
       });
     });
     const unsubscribe = subscribePlanLibraryRefresh(
-      { refresh, start: refresh, dispose: vi.fn(), openFromChat: vi.fn(), backToChat: vi.fn() },
+      { refresh, start: refresh, dispose: vi.fn(), backToChat: vi.fn() },
       { setTimeout, clearTimeout },
     );
     try {

@@ -29,6 +29,7 @@ export interface CalendarController {
   next(): Promise<void>;
   today(): Promise<void>;
   showWeekOf(dateKey: number): Promise<void>;
+  update(edit: (read: PlanCalendarRead) => PlanCalendarRead): void;
 }
 
 export interface CalendarControllerDeps {
@@ -45,6 +46,7 @@ export function createCalendarController(deps: CalendarControllerDeps): Calendar
   let state: CalendarViewState = CALENDAR_START;
   let target: CalendarRange | null = null;
   let generation = 0;
+  let edits: ((read: PlanCalendarRead) => PlanCalendarRead)[] = [];
 
   const publish = (next: CalendarViewState): void => {
     state = next;
@@ -67,6 +69,7 @@ export function createCalendarController(deps: CalendarControllerDeps): Calendar
     target = range;
     generation += 1;
     const mine = generation;
+    edits = [];
     publish(
       state.kind === "ready" ? { ...state, refresh: "refreshing" } : { kind: "loading", range },
     );
@@ -82,7 +85,12 @@ export function createCalendarController(deps: CalendarControllerDeps): Calendar
       failed(range);
       return;
     }
-    publish({ kind: "ready", read: result, range, refresh: "idle" });
+    publish({
+      kind: "ready",
+      read: edits.reduce((read, edit) => edit(read), result),
+      range,
+      refresh: "idle",
+    });
   };
 
   return {
@@ -92,5 +100,9 @@ export function createCalendarController(deps: CalendarControllerDeps): Calendar
     next: () => load(shiftRange(target ?? todayRange(), 1)),
     today: () => load(todayRange()),
     showWeekOf: (dateKey) => load(defaultRange(dateKey, deps.firstDayOfWeek())),
+    update(edit) {
+      edits.push(edit);
+      if (state.kind === "ready") publish({ ...state, read: edit(state.read) });
+    },
   };
 }

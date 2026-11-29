@@ -1,4 +1,9 @@
-import { rulesFor, type CreationDraft, type CreationDraftInput } from "./creation-draft-builder.js";
+import {
+  isHardKind,
+  rulesFor,
+  type CreationDraft,
+  type CreationDraftInput,
+} from "./creation-draft-builder.js";
 
 type Workout = CreationDraft["weeks"][number]["workouts"][number];
 
@@ -41,7 +46,7 @@ export function readTodayChoice(input: {
       planReason ??
       (workout.minutes > minutes
         ? `Today is limited to ${minutes} minutes.`
-        : workout.kind === "hard" && hardReplacement !== null
+        : isHardKind(workout.kind) && hardReplacement !== null
           ? "No hard training today."
           : null);
     if (reason) {

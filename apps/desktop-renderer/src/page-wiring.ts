@@ -15,6 +15,13 @@ export function startCalendarPages(
   };
 }
 
+export function refreshOpenFtpQuestion(
+  store: typeof useEnduragentStore,
+  refresh: () => void,
+): void {
+  if (store.getState().chat.planCreation?.openQuestion?.kind === "ftp-question") refresh();
+}
+
 export function refreshOpenCalendarPage(store: typeof useEnduragentStore): void {
   const state = store.getState();
   if (state.activeView === "calendar") state.calendarActions?.refresh();

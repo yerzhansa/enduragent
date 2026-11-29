@@ -20,6 +20,7 @@
       "list": {
         "doneAsPlanned": "계획대로 완료",
         "doneDifferently": "계획과 다르게 완료",
+        "earlierPlanWeek": "{{plan}}, {{date}} 종료 · 훈련 {{week}}주차",
         "extra": "추가",
         "first": "활동 · {{group}}",
         "isThis": "{{name}} 워크아웃인가요? 확인",
@@ -63,6 +64,68 @@
         "saving": "메모를 저장하는 중…",
         "title": "내 메모"
       },
+      "planned": {
+        "cell": {
+          "at": "{{target}}로 {{length}}",
+          "easy": "{{length}} 가볍게",
+          "load": "{{length}} · 부하 {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "랩 기준으로 맞추지 않아 정지하거나 웜업이 길어지면 선이 밀립니다.",
+          "captionLaps": "단계를 파일의 랩에 맞추므로 웜업이 길거나 신호등에서 멈춰도 회차가 밀리지 않습니다. 파워가 없는 라이딩은 대신 계획한 존과 비교한 심박수를 표시합니다.",
+          "label": "차트: 계획한 단계는 음영으로, 실제 파워는 선으로 표시합니다.",
+          "legend": "음영: 계획 · 선: 실제",
+          "long": "+{{time}}",
+          "short": "{{time}} 부족",
+          "title": "계획한 단계와 내 파워, 랩 기준 정렬",
+          "titleByTime": "계획한 단계와 내 파워, 시작 후 시간 기준",
+          "tooMany": "이 워크아웃은 단계가 너무 많아 그릴 수 없습니다."
+        },
+        "diff": {
+          "above": "{{watts}} W 높음",
+          "asPlanned": "계획대로",
+          "below": "{{watts}} W 낮음",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} 초과",
+          "short": "{{length}} 부족"
+        },
+        "difference": "차이",
+        "done": "실제",
+        "heartRate": {
+          "ftpTest": "FTP 테스트에는 파워가 필요하므로 심박수로는 FTP를 설정할 수 없습니다.",
+          "title": "심박수, 파워 없음",
+          "zone": "계획: 존 {{zone}}에서 {{planned}}. 실제: {{done}}, 그중 {{percent}}%를 심박존 {{zone}}에서 보냈습니다.",
+          "zones": "계획: 존 {{from}}~{{to}}에서 {{planned}}. 실제: {{done}}, 그중 {{percent}}%를 심박존 {{from}}~{{to}}에서 보냈습니다."
+        },
+        "length": {
+          "minutes": "{{minutes}}분",
+          "minutesSeconds": "{{minutes}}분 {{seconds}}초",
+          "seconds": "{{seconds}}초"
+        },
+        "line": {
+          "failed": "파일의 랩을 읽을 수 없어 전체 라이딩만 비교합니다.",
+          "lapsDontMatch": "랩이 계획한 단계와 맞지 않아 전체 라이딩만 비교합니다.",
+          "noHeartRateZones": "이 라이딩에는 파워가 없고 intervals.icu에 심박수 존 정보도 없어 시간만 비교합니다.",
+          "noLaps": "파일에서 랩을 찾을 수 없어 전체 라이딩만 비교합니다.",
+          "noPowerOrHeartRate": "이 라이딩에는 파워와 심박수가 없어 시간만 비교합니다.",
+          "noPowerOverTime": "intervals.icu에 이 라이딩의 평균 파워는 있지만 시간대별 파워는 없어 시간만 비교합니다.",
+          "oneLap": "파일에 라이딩 전체가 하나의 랩으로 기록되어 있어 전체 라이딩만 비교합니다.",
+          "reading": "파일의 랩을 읽는 중…"
+        },
+        "notDone": "미실시",
+        "planned": "계획",
+        "step": {
+          "recoveries": "회차 간 회복",
+          "recovery": "{{rep}}회차 회복",
+          "rep": "{{rep}}회차",
+          "reps": "{{first}}~{{last}}회차",
+          "repsTwo": "{{first}}회차와 {{second}}회차",
+          "whole": "전체 라이딩"
+        },
+        "title": "계획과 실제 비교"
+      },
       "refreshFailed": "라이딩을 새로 고칠 수 없습니다. 이전에 읽은 내용을 표시합니다.",
       "retry": "다시 시도",
       "showInCalendar": "캘린더에서 보기",
@@ -74,12 +137,15 @@
         "heartRate": "평균 심박수",
         "kilometres": "{{kilometres}} km",
         "label": "라이딩 정보",
+        "laps": "랩 및 최고 기록",
         "load": "부하",
         "notGiven": "입력 안 함",
         "notRecorded": "기록되지 않음",
+        "openIntervals": "intervals.icu에서 열기",
         "power": "평균 파워",
         "time": "라이딩 시간",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "가중 평균 파워"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · 계획 없음",
@@ -157,6 +223,8 @@
         "historyFirstSync": "앱이 처음 동기화했을 때 intervals.icu에 있던 값",
         "historyFrom": "출처",
         "historyLabel": "FTP 기록",
+        "historyPlanEstimate": "intervals.icu 추정값, 계획을 승인할 때 선택함",
+        "historyPlanTyped": "직접 입력함, 계획을 승인할 때 intervals.icu에 설정됨",
         "historyWatts": "FTP",
         "historyYou": "intervals.icu에서 직접 설정함",
         "indoorSource": "· {{source}}",
@@ -204,6 +272,7 @@
         "sourceCoach": "{{date}}에 코치의 제안으로 intervals.icu에 설정됨",
         "sourceFromIntervals": "intervals.icu에서 가져옴",
         "sourceInIntervals": "intervals.icu의 값",
+        "sourcePlan": "{{date}}에 계획을 승인할 때 intervals.icu에 설정됨",
         "sourceYou": "{{date}}에 intervals.icu에서 직접 설정함",
         "title": "FTP",
         "unavailable": "FTP를 읽을 수 없습니다. 이 창을 닫고 다시 시도하세요."
@@ -355,12 +424,16 @@
         "claude": "{{claude}} 구독",
         "codex": "{{codex}} 에이전트(실험적)"
       },
+      "retiredModel": "{{model}} (목록에서 제외됨)",
+      "retiredNotice": "{{model}}은(는) 더 이상 모델 목록에 없습니다. 전환할 때까지 코치는 이 모델을 계속 사용합니다.",
+      "retiredNoticeNoReplacement": "{{model}}은(는) 더 이상 모델 목록에 없습니다. 전환할 때까지 코치는 이 모델을 계속 사용합니다. 준비되면 다른 모델을 선택하세요.",
       "retry": "다시 시도",
       "reviewSetup": "초기 설정 확인",
       "route": "코치 연결",
       "save": "코치 연결 저장",
       "saved": "코치 설정이 저장되었습니다.",
       "saving": "코치 설정 저장 중…",
+      "switchModel": "{{model}}(으)로 전환",
       "title": "코치",
       "unavailable": "지금은 코치 설정을 사용할 수 없습니다. 다시 시도하세요.",
       "unsaved": "저장되지 않음",
@@ -445,6 +518,7 @@
           "managed": "이 인증 정보는 설정 외부에서 관리하므로 여기에서 삭제할 수 없습니다.",
           "notStored": "해당 인증 정보는 더 이상 저장되어 있지 않습니다. 새로고침하여 목록을 갱신하세요.",
           "reconcileFailed": "저장된 인증 정보와 활성 인증 정보의 상태를 일치시키지 못했습니다. 다시 연결하고 새로고침한 후 다시 시도하세요.",
+          "reconnecting": "인증 정보가 삭제되지 않았습니다. 코치에 다시 연결하는 중…",
           "refreshFailed": "이 기기에서 인증 정보가 삭제되었습니다. 현재 인증 정보 상태를 갱신하지 못했습니다.",
           "retained": "인증 정보가 그대로 저장되어 있습니다. 삭제가 완료되지 않았습니다. 다시 시도하세요.",
           "setupRefreshFailed": "이 기기에서 인증 정보가 삭제되었지만 설정 준비 상태를 갱신하지 못했습니다. 인증 정보 상태를 새로고침하세요.",
@@ -544,6 +618,14 @@
       "date": "{{month}} {{day}}일",
       "detail": "오늘의 한도 대비 언어 모델 지출",
       "minimumAmount": "{{amount}}+",
+      "mode": {
+        "detailEnforce": "중지: 내일이 되거나 한도를 올릴 때까지 코치가 새 메시지에 답하지 않습니다. 이 앱에서 보낸 메시지는 대기했다가 그때 전송됩니다.",
+        "detailWarn": "경고: 코치는 계속 답하고 채팅에 알림이 표시됩니다.",
+        "enforce": "중지",
+        "overshoot": "한도는 메시지가 시작될 때 확인되므로 긴 답변 하나가 한도를 넘을 수 있습니다.",
+        "title": "오늘 한도에 도달하면",
+        "warn": "경고"
+      },
       "month": {
         "april": "4월",
         "august": "8월",
@@ -762,7 +844,7 @@
     "conversation": "이전 대화",
     "delete": {
       "action": "대화 삭제",
-      "description": "이 컴퓨터에서 이 이전 대화와 원본 첨부 파일을 영구적으로 삭제합니다. 훈련에 가져온 활동과 계획에서 진행한 작업은 유지됩니다.",
+      "description": "이 컴퓨터에서 이 이전 대화와 원본 첨부 파일을 영구적으로 삭제합니다. 가져온 활동과 계획은 유지됩니다.",
       "failure": "삭제를 완료하지 못했습니다. 다시 시도해 완료하세요.",
       "title": "이 대화를 삭제할까요?"
     },
@@ -878,8 +960,12 @@
         "openrouterCredits": "로그인됨 · 답변을 받으려면 {{openrouter}}에서 크레딧을 추가하세요"
       },
       "provider": "제공업체",
+      "retiredModel": "{{model}} (목록에서 제외됨)",
+      "retiredNotice": "{{model}}은(는) 더 이상 모델 목록에 없습니다. 전환할 때까지 코치는 이 모델을 계속 사용합니다.",
+      "retiredNoticeNoReplacement": "{{model}}은(는) 더 이상 모델 목록에 없습니다. 전환할 때까지 코치는 이 모델을 계속 사용합니다. 준비되면 다른 모델을 선택하세요.",
       "saveLabel": "API 키 저장",
       "subtitle": "필수 · {{product}}에 AI는 포함되어 있지 않습니다",
+      "switchModel": "{{model}}(으)로 전환",
       "title": "코치에 사용할 AI",
       "tooltip": {
         "body": "{{chatgpt}} 구독, {{claudeCode}} 로그인, {{openrouter}} 로그인 또는 직접 제공한 API 키로 작동합니다. 어떤 것을 선택해도 {{computer}}에 보관됩니다.",
@@ -1168,7 +1254,7 @@
       "imageDetail": "설정된 모델이 이 이미지({{width}} × {{height}})를 볼 수 있습니다.",
       "imageTitle": "이미지 입력 가능",
       "importDetail": "전송하면 가져오기가 확정됩니다. 계획과 캘린더는 변경되지 않습니다.",
-      "importTitle": "전송 시 훈련에 추가됩니다",
+      "importTitle": "전송하면 가져옵니다",
       "incompatibleDetail": "파일을 삭제하거나 설정에서 호환되는 모델을 선택하세요.",
       "incompatibleTitle": "이 모델은 이 파일을 볼 수 없습니다",
       "kilobytes": "{{number}} KB",
@@ -1176,13 +1262,11 @@
       "label": "첨부 파일 {{name}}",
       "megabytes": "{{number}} MB",
       "minutes": "{{number}}분",
-      "opening": "계획 여는 중…",
       "processingDetail": "파일 원본 내용을 제공업체에 보내지 않고 파일을 확인하고 준비하고 있습니다.",
       "processingSuffix": " · 로컬에서 처리 중",
       "processingTitle": "로컬에서 처리 중",
       "remove": "삭제",
       "retry": "다시 시도",
-      "review": "계획에서 검토",
       "safeDraft": "초안은 안전하게 보관되어 있습니다",
       "scannedDetail": "이미지 입력이 가능하면 코치가 PDF 페이지를 이미지로 확인할 수 있습니다. OCR은 사용하지 않습니다.",
       "selected": "{{title}} 선택됨",
@@ -1192,7 +1276,7 @@
       "storedScanned": "로컬에 저장됨 · 텍스트를 찾지 못함",
       "unknownFormat": "알 수 없는 형식",
       "unsupportedTitle": "지원하지 않는 파일 형식입니다",
-      "workoutDetail": "전송하면 코치에게 분석을 요청합니다. 지금 계획에서 검토할 수도 있습니다."
+      "workoutDetail": "전송하면 코치에게 분석을 요청합니다."
     },
     "coachDecision": {
       "answer": "내 답변",
@@ -1224,6 +1308,7 @@
     },
     "composer": {
       "attach": "파일 첨부",
+      "finishAnswer": "위의 답변을 마치세요",
       "finishPlanQuestion": "위의 계획 질문에 답변을 마치세요",
       "label": "코치에게 메시지 보내기",
       "messagePlaceholder": "코치에게 메시지 보내기",
@@ -1282,7 +1367,7 @@
       "creationDiscardConflict": "계획 생성을 취소하지 못했습니다. 다시 시도하세요.",
       "creationDiscardMissing": "취소할 미완료 계획 생성이 없습니다.",
       "creationDiscardStale": "취소하기 전에 계획 생성 내용이 변경되었습니다. 최신 버전이 표시됩니다.",
-      "creationFinished": "이 계획 생성은 이미 마무리되었습니다. 현재 결과는 계획 라이브러리에서 확인하세요.",
+      "creationFinished": "이 계획 생성은 종료되었습니다. 캘린더에 현재 결과가 표시됩니다.",
       "creationSaveFailure": "계획 생성 내용을 저장하지 못했습니다. 다시 시도하세요.",
       "decisionFailure": "선택한 내용으로 계속 진행하지 못했습니다. 다시 시도하세요.",
       "decisionLoadFailure": "저장된 코치 질문을 확인하지 못했습니다. 다시 연결하고 시도하세요.",
@@ -1292,8 +1377,9 @@
       "newConversationMemoryWarning": "새 대화를 시작했습니다. 최근 내용 중 일부가 코치 기억에 저장되지 않았을 수 있습니다.",
       "newConversationSuccess": "새 대화를 시작했습니다.",
       "newConversationUncertain": "새 대화가 시작되었는지 확인하지 못했습니다. 화면의 대화는 유지됩니다.",
-      "planningRequestFailure": "계획에서 이 요청을 받지 못했습니다. 요청은 유지되며 계획은 변경되지 않았습니다.",
-      "planningRequestLoadFailure": "저장된 계획 요청을 확인하지 못했습니다. 다시 연결하고 시도하세요.",
+      "newConversationNotStarted": "새 대화가 시작되지 않았습니다. 대화는 그대로입니다.",
+      "checkNewConversation": "다시 확인",
+      "planCreationLoadFailure": "미완료 계획 생성을 확인하지 못했습니다. 다시 연결하고 시도하세요.",
       "protocolFailure": "코칭 답변을 검증하지 못했습니다. 다시 시도하세요.",
       "savedUnverified": "정보를 저장했지만 제 답변을 검증하지 못했습니다. 다시 시도하세요.",
       "questionSkipped": "질문을 건너뛰었습니다",
@@ -1308,7 +1394,9 @@
       "feedbackSent": "감사합니다. 메모를 받았습니다.",
       "feedbackTooLong": "메모는 4000자 이하로 적어 주세요. 아무것도 전송되지 않았습니다.",
       "feedbackUsage": "/feedback 다음에 메모를 보내세요.",
-      "addCredits": "크레딧 추가"
+      "addCredits": "크레딧 추가",
+      "discardMessage": "버리기",
+      "discardMessageLabel": "메시지 버리기"
     },
     "planChange": {
       "activePlan": "활성 계획",
@@ -1349,7 +1437,7 @@
       "feedback": {
         "applied": "변경 사항이 로컬에 적용되었습니다. 훈련이 확인한 미리보기와 일치합니다.",
         "applyFailed": "이 변경을 적용하지 못했습니다. 훈련과 대기 중인 미리보기는 변경되지 않았습니다.",
-        "applyUncertain": "변경 결과를 확인하지 못했습니다. 계획 라이브러리를 새로고침하면 현재 상태가 표시됩니다.",
+        "applyUncertain": "변경 결과를 확인하지 못했습니다. 새로고침하면 캘린더에 현재 상태가 표시됩니다.",
         "cancelled": "변경이 취소되었습니다. 훈련은 변경되지 않았으며 미리보기는 기록에 남습니다.",
         "confirmReview": "확정하기 전에 변경 내용을 정확히 검토하세요.",
         "dayChanged": "이 선택 항목을 열어 둔 동안 날짜가 바뀌었습니다. 오늘 날짜에 맞는 새 선택 항목을 요청하세요. 날짜는 지정되지 않았습니다.",
@@ -1361,7 +1449,7 @@
         "previewExpired": "이 미리보기는 더 이상 대기 중이 아닙니다. 훈련은 변경되지 않았습니다.",
         "previewFailed": "이 변경의 미리보기를 만들지 못했습니다. 훈련은 변경되지 않았습니다.",
         "previewStale": "계획 또는 출처가 변경되어 이 미리보기가 오래되었습니다. 새 미리보기를 요청하세요. 훈련은 변경되지 않았습니다.",
-        "previewUncertain": "미리보기 결과를 확인하지 못했습니다. 계획 라이브러리를 새로고침하면 현재 상태가 표시됩니다.",
+        "previewUncertain": "미리보기 결과를 확인하지 못했습니다. 새로고침하면 캘린더에 현재 상태가 표시됩니다.",
         "raceWindowNotApplied": "현재 대회 관련 기간에는 훈련을 줄이는 변경만 허용됩니다. 이 변경은 적용되지 않았습니다.",
         "raceWindowReduction": "이 대회 관련 기간에는 훈련을 줄이는 변경만 허용됩니다. 훈련은 변경되지 않았습니다.",
         "requestTooLong": "변경 요청은 500자 이내로 작성하세요.",
@@ -1384,6 +1472,11 @@
         "intervalsFtp": "{{provider}} FTP",
         "manual": "저장된 선수 FTP"
       },
+      "ftpTestMoved": "{{date}} 날짜로 이동됨: 기존 날짜에는 더 이상 60분 고강도 훈련을 할 수 없습니다.",
+      "ftpTestRemoved": "삭제됨: 계획에 남은 날 중 60분 고강도 훈련을 할 수 있는 날이 없습니다.",
+      "ftpTestRemovedHardWeekDone": "삭제됨: 남은 날이 모두 이미 고강도 훈련을 한 주에 있습니다.",
+      "ftpTestRemovedRaceWindow": "삭제됨: 배치할 수 있는 남은 날이 모두 이벤트 전 마지막 7일 안에 있습니다.",
+      "ftpTestRemovedWeeklyHours": "삭제됨: 계획에 남은 주 중 주간 시간 안에 배치할 여유가 있는 주가 없습니다.",
       "ftpWatts": "FTP(와트)",
       "futureChanges": "변경은 아직 완료하지 않은 향후 훈련에 적용됩니다.",
       "historicalEvidence": "과거 근거 확인",
@@ -1395,7 +1488,7 @@
       "noChanges": "워크아웃 변경 사항이 없습니다.",
       "none": "없음",
       "notInPlan": "계획에 없음",
-      "openPlan": "활성 계획 열기",
+      "openPlan": "캘린더 열기",
       "option": {
         "ftp": "FTP 수정",
         "hardWeekday": "특정 요일에 고강도 훈련 제외",
@@ -1504,17 +1597,28 @@
       "feedback": {
         "activated": "계획이 로컬에서 활성화되었습니다.",
         "activationFailed": "활성화 상태를 로컬에 저장하지 못했습니다. 이전 계획은 변경되지 않았습니다.",
-        "activationUncertain": "활성화 결과를 확인하지 못했습니다. 계획 라이브러리를 새로고침하면 현재 상태가 표시됩니다.",
+        "activationUncertain": "활성화 결과를 확인하지 못했습니다. 새로고침하면 캘린더에 현재 상태가 표시됩니다.",
         "answerRequired": "생성하기 전에 남은 질문에 답변하세요.",
         "answersChanged": "답변이 변경되었습니다. 새로 생성하세요.",
         "buildFailed": "생성에 실패했습니다. 답변과 마지막으로 완성된 초안은 유지됩니다.",
-        "planChanged": "계획이 변경되었습니다. 계획 라이브러리를 확인하고 다시 확정하세요.",
-        "planReadFailed": "현재 계획을 읽지 못했습니다. 활성화하기 전에 계획 라이브러리를 새로고침하세요.",
-        "readLibrary": "계획 라이브러리를 확인하고 다시 확정하세요.",
+        "planChanged": "계획이 변경되었습니다. 캘린더에서 확인하고 다시 확정하세요.",
+        "planReadFailed": "현재 계획을 읽지 못했습니다. 활성화하기 전에 캘린더를 열어 새로고침하세요.",
+        "readLibrary": "캘린더에서 계획을 확인하고 다시 확정하세요.",
         "workoutsUnavailable": "확인한 제한을 적용하면 이 계획 어디에도 워크아웃을 배치할 수 없습니다. 계속하려면 제한을 수정하세요."
       },
+      "ftpAboveEstimate": "{{watts}} W는 eFTP {{estimate}} W보다 {{percent}}% 높습니다. 확인하세요. 모든 목표가 이 값에 대한 %로 정해집니다.",
+      "ftpBelowEstimate": "{{watts}} W는 eFTP {{estimate}} W보다 {{percent}}% 낮습니다. 확인하세요. 모든 목표가 이 값에 대한 %로 정해집니다.",
+      "ftpField": "내 FTP",
+      "ftpHelp": "{{min}}~{{max}} 사이의 정수 와트 값입니다.",
+      "ftpInvalid": "{{min}}~{{max}} 사이의 정수 와트 값을 입력하세요.",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "주요 목표",
       "guidance": "심박수 또는 자각 강도를 기준으로 합니다. FTP 테스트는 없습니다.",
+      "guidanceByFeel": "FTP가 설정될 때까지는 느낌에 따라 목표를 정합니다.",
+      "guidanceChosenFtp": "FTP {{watts}} W 대비 %로 목표를 정합니다.",
+      "guidanceFtp": "intervals.icu의 FTP 대비 %로 목표를 정합니다.",
+      "guidanceFtpTest": "FTP 테스트로 FTP가 설정될 때까지는 느낌에 따라 목표를 정합니다.",
       "guidanceLabel": "훈련 기준",
       "improveFitness": "체력 향상",
       "inProgress": "진행 중",
@@ -1609,12 +1713,13 @@
       "emptyWeek": "이 주에는 워크아웃이 없습니다.",
       "minutes": "{{minutes}}분",
       "noGoal": "기록된 목표 없음",
-      "openPlan": "계획 열기",
+      "openCalendar": "캘린더 열기",
+      "openDetails": "계획 세부 정보 열기",
+      "openWorkout": "워크아웃 열기",
       "phase": "단계",
       "purpose": "목적",
       "safetyGuardrail": "안전 제한",
       "status": "상태",
-      "targets": "목표",
       "unavailable": "사용 불가",
       "weekProgress": "{{total}}주 중 {{week}}주차",
       "weekTitle": "{{total}}주 중 {{week}}주차",
@@ -1627,7 +1732,8 @@
       "removeLabel": "대기 중인 메시지 {{number}} 삭제",
       "retry": "중단된 메시지 재시도",
       "run": "명령 실행",
-      "title": "대기 중인 메시지"
+      "title": "대기 중인 메시지",
+      "waitingForRetry": "이전 메시지를 재시도하거나 버리면 전송됩니다."
     },
     "slashPopup": {
       "choose": "선택",
@@ -1637,7 +1743,8 @@
     },
     "spend": {
       "belowAmount": "<{{amount}}",
-      "capReached": "오늘의 지출 한도 {{amount}}에 도달했습니다. 계속 채팅할 수 있습니다. 사용을 차단하지 않는 경고입니다."
+      "capReached": "오늘의 지출 한도 {{amount}}에 도달했습니다. 계속 채팅할 수 있습니다. 사용을 차단하지 않는 경고입니다.",
+      "capReachedStop": "오늘의 지출 한도 {{amount}}에 도달했습니다. 새 메시지는 내일까지 대기합니다. 한도를 올리거나 설정 › 지출에서 경고로 바꾸세요."
     },
     "supportingEvent": {
       "accepted": "반영된 보조 이벤트",
@@ -1679,7 +1786,7 @@
       "noPlan": "현재 계획 없음",
       "notAvailable": "아직 사용 불가",
       "noWorkout": "오늘 워크아웃 없음",
-      "openPlan": "계획 열기",
+      "openPlan": "캘린더 열기",
       "power": "{{watts}} W",
       "recentLoad": "최근 부하",
       "refreshUnavailable": "저장된 맥락을 표시하고 있습니다. 새로고침을 사용할 수 없습니다.",
@@ -1695,38 +1802,11 @@
       "athleteLabel": "내 메시지",
       "choice": "선택 결과",
       "coachLabel": "코치 답변",
-      "continue": "계획에서 계속",
       "handoff": {
-        "change": "계획에서 구체적인 제안을 검토하세요. 승인할 때까지 변경 사항은 적용되지 않습니다.",
-        "creation": "계획에서 나머지 세부 사항에 답변한 후 적용하기 전에 초안을 검토하세요.",
-        "question": "이 질문과 관련 채팅 맥락을 첨부하여 계획을 여세요."
+        "ended": "이 요청은 이전 “계획” 페이지로 전달되었습니다. 계속하려면 여기 채팅에서 질문하세요."
       },
       "label": "코치와의 대화",
-      "openPlan": "계획 열기",
-      "request": "계획 요청",
-      "result": "계획 결과",
-      "retry": "다시 시도",
-      "reviewPlan": "계획에서 검토",
-      "status": {
-        "applied": "계획에 추가됨",
-        "checking": "확인 중",
-        "dateConflict": "날짜 충돌",
-        "failed": "열지 못함",
-        "notAdded": "추가되지 않음",
-        "opening": "여는 중",
-        "review": "검토 필요",
-        "saveFailed": "저장 실패",
-        "updated": "검토 내용 업데이트됨"
-      },
-      "summary": {
-        "applyFailed": "제안은 유지되며 활성 계획은 변경되지 않았습니다.",
-        "creation": "계획에서 초안 생성에 필요한 세부 정보를 기다리고 있습니다.",
-        "draft": "아직 적용하지 않은 초안에서 워크아웃을 사용할 수 있습니다.",
-        "failed": "요청을 안전하게 전달하지 못했습니다.",
-        "opening": "워크아웃과 채팅 맥락은 함께 유지됩니다.",
-        "retry": "요청이 저장되었습니다. 다시 시도해도 중복으로 생성되지 않습니다.",
-        "review": "계획에서 구체적인 제안을 검토하세요. 활성 계획은 변경되지 않았습니다."
-      }
+      "request": "계획 요청"
     },
     "view": {
       "closeContext": "닫기",
@@ -1759,6 +1839,16 @@
         "connect": "intervals.icu 연결",
         "dayRange": "{{first}}~{{last}}",
         "failed": "{{total}}개 중 {{sent}}개를 전송했습니다. 전송 실패: {{days}}. intervals.icu가 응답하지 않았습니다.",
+        "ftp": {
+          "byFeel": "느낌에 따른 목표로 보내기",
+          "failed": "FTP가 설정되지 않았습니다. intervals.icu가 응답하지 않았습니다. 아직 아무것도 전송되지 않았습니다.",
+          "fromToday": "오늘부터 적용됩니다. 지난 라이딩은 사용했던 FTP를 유지합니다.",
+          "header": "내 FTP",
+          "icuHas": "이제 intervals.icu에 FTP {{watts}} W가 설정되어 있습니다. 워크아웃에 이 값이 사용되므로 앱은 {{chosen}} W로 설정하지 않습니다.",
+          "icuHasSame": "intervals.icu에 이미 내 FTP {{watts}} W가 설정되어 있으므로 앱이 설정할 필요가 없습니다.",
+          "noRide": "intervals.icu에 더 이상 사이클링 설정이 없습니다. 스포츠 설정에서 “Ride”를 추가한 다음 다시 시도하세요.",
+          "sets": "intervals.icu의 FTP를 {{watts}} W로 설정합니다"
+        },
         "loginBody": "이후 주차는 앱이 실행 중일 때만 전송됩니다. 창은 닫혀 있어도 괜찮습니다. 제때 전송되도록 이 옵션을 켜세요. 설정에 있는 것과 같은 스위치입니다.",
         "loginTitle": "로그인 시 Enduragent 시작",
         "notConnected": "intervals.icu가 연결되지 않았습니다. 계획은 저장되었으며, 이 워크아웃들은 “계획에만 있음”으로 표시되어 여기에서 대기합니다.",
@@ -1793,6 +1883,11 @@
       },
       "banner": {
         "detail_other": "워크아웃 {{count}}개, {{duration}}, {{date}}부터. 승인하면 전송됩니다.",
+        "firstLead": "계획이 아직 intervals.icu에 없습니다.",
+        "firstOne_other": "첫 훈련 주차(워크아웃 {{count}}개)가 승인을 기다리고 있습니다.",
+        "firstOneFtp_other": "첫 훈련 주차(워크아웃 {{count}}개)와 FTP {{watts}} W가 승인을 기다리고 있습니다.",
+        "firstTwo_other": "처음 두 훈련 주차(워크아웃 {{count}}개)가 승인을 기다리고 있습니다.",
+        "firstTwoFtp_other": "처음 두 훈련 주차(워크아웃 {{count}}개)와 FTP {{watts}} W가 승인을 기다리고 있습니다.",
         "lead": "{{week}}주차가 준비되었습니다:",
         "review": "검토 및 승인"
       },
@@ -1999,16 +2094,63 @@
       "workout": {
         "ask": "코치에게 변경 요청",
         "askDraft": "{{day}} “{{name}}” 워크아웃을 변경해 주세요:",
+        "byFeel": "FTP가 설정될 때까지는 느낌에 따라 목표를 정합니다.",
         "close": "닫기",
         "export": "이 날의 워크아웃 내보내기",
+        "ftpLine": "목표 기준 FTP는 intervals.icu에서 가져온 {{watts}} W입니다.",
+        "ftpLinePending": "목표 기준 FTP는 {{watts}} W이며, 승인하면 intervals.icu에 설정됩니다.",
+        "load": "부하 ≈ {{load}}",
+        "max": "최대",
         "move": "이동…",
         "moving": "intervals.icu에서 이동 중",
+        "note": {
+          "counter": "{{used}} / {{max}}",
+          "failed": "메모가 저장되지 않았습니다.",
+          "help": "이 메모는 코치만 읽습니다. intervals.icu로 전송되지 않습니다.",
+          "placeholder": "이 라이딩 전에 코치가 알아야 할 내용이 있나요?",
+          "saved": "저장됨",
+          "saving": "저장 중…",
+          "title": "코치에게 남길 메모",
+          "tryAgain": "다시 시도"
+        },
         "onIntervals": "intervals.icu에 있음",
         "onIntervalsYours": "intervals.icu에 있음, 내 수정 반영",
+        "part": {
+          "allOut": "전력, 일정 강도",
+          "coolDown": "쿨다운",
+          "interval": "인터벌",
+          "main": "일정 강도",
+          "recovery": "가볍게",
+          "warmUp": "웜업"
+        },
+        "percent": "{{percent}}%",
+        "percentRamp": "{{from}} → {{to}}%",
+        "percentRange": "{{low}}~{{high}}%",
         "planOnly": "계획에만 있음, 아직 전송 안 됨",
         "planOnlyGoesOut": "계획에만 있음, {{date}}에 전송",
         "planWorkout": "계획 워크아웃",
-        "today": "오늘"
+        "repeat": "{{times}} × {{duration}}",
+        "repeatDetail": "인터벌, 매회 후 {{duration}} 가볍게",
+        "steps": "단계",
+        "targetWatts": "{{percent}} · {{watts}}",
+        "today": "오늘",
+        "watts": "{{watts}} W",
+        "wattsRamp": "{{from}} → {{to}} W",
+        "wattsRange": "{{low}}~{{high}} W",
+        "why": {
+          "aerobicBase": "유산소 기반을 다집니다.",
+          "endurance": "긴 훈련일을 위한 지구력을 기릅니다.",
+          "recover": "다리를 계속 움직이면서 회복할 수 있습니다.",
+          "setFtp": "FTP를 설정합니다. 코치가 가장 좋은 20분의 95%를 제안하고, 직접 확인해 확정합니다.",
+          "sustainedPower": "역치 바로 아래에서 지속 파워를 기릅니다."
+        },
+        "whyTitle": "이 워크아웃을 하는 이유",
+        "zone": {
+          "endurance": "지구력",
+          "ftpTest": "FTP 테스트",
+          "recovery": "회복",
+          "sweetSpot": "스윗스팟"
+        }
       }
     },
     "details": {
@@ -3197,6 +3339,9 @@
       "trainingLoad": "훈련 부하를 {{load}}(으)로",
       "unnamed": "이름 없는 워크아웃",
       "update": "{{date}}의 워크아웃 \"{{name}}\" 수정: {{detail}}"
+    },
+    "refusal": {
+      "spendCapReached": "오늘 언어 모델 지출이 하루 한도 {{cap}}에 도달해 코치가 답하지 않았습니다. 오늘 계속하려면 한도를 올리거나 설정 › 지출에서 경고로 바꾸세요."
     }
   },
   "telegram": {

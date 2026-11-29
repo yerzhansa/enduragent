@@ -44,12 +44,7 @@ function chatActions(): ChatActions {
     removeAttachment: vi.fn(),
     retryAttachment: vi.fn(),
     selectAttachmentWorkout: vi.fn(),
-    reviewAttachmentInPlan: vi.fn(),
-    continueMessageInPlan: vi.fn(),
-    openPlanningRequest: vi.fn(),
-    retryPlanningRequest: vi.fn(),
-    retryPlanningRequestLoad: vi.fn(),
-    clearPlanningRequestFocus: vi.fn(),
+    retryPlanCreationLoad: vi.fn(),
     startPlanCreation: vi.fn(),
     buildPlanCreationDraft: vi.fn(),
     answerPlanCreation: vi.fn(),
@@ -68,11 +63,13 @@ function chatActions(): ChatActions {
     removeQueued: vi.fn(),
     runQueuedCommand: vi.fn(),
     retryQueuedTurn: vi.fn(),
+    discardRetry: vi.fn(),
     loadEarlier: vi.fn(),
     retryHydration: vi.fn(),
     openNewConversation: vi.fn(),
     cancelNewConversation: vi.fn(),
     confirmNewConversation: vi.fn(),
+    checkNewConversation: vi.fn(),
     retryFirstSync: vi.fn(),
     openOpenRouterCredits: vi.fn(),
     answerDecision: vi.fn(),
@@ -337,7 +334,7 @@ describe("past chats reader", () => {
     expect(requestDeletion).toHaveBeenCalledWith(NEWER);
     const dialog = screen.getByRole("dialog", { name: "Delete this conversation?" });
     expect(dialog).toHaveTextContent(
-      "This permanently removes this past conversation and its original attachments from this computer. Imported activities in Training and work in Plan stay.",
+      "This permanently removes this past conversation and its original attachments from this computer. Imported activities and your Plan stay.",
     );
     const buttons = within(dialog).getAllByRole("button");
     expect(buttons.map((button) => button.textContent)).toEqual(["Cancel", "Delete conversation"]);

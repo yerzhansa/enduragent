@@ -244,7 +244,11 @@ async function answerThroughBaseline(scenario: Scenario): Promise<void> {
 
 async function answerAuthoredSuccess(scenario: Scenario): Promise<void> {
   await scenario.page.locator('[data-parity="choice.custom"][data-answer="custom"]').click();
-  await expect(scenario.page.locator('[data-parity="composer"]')).toHaveCount(0);
+  await expect(scenario.page.locator("#message")).toBeDisabled();
+  await expect(scenario.page.locator("#message")).toHaveAttribute(
+    "placeholder",
+    "Finish the Plan question above",
+  );
   const editor = scenario.page.locator('[data-parity="custom.textarea"]');
   await editor.fill("Ride four steady hours");
   await scenario.page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -261,6 +265,8 @@ async function answerRestriction(scenario: Scenario): Promise<void> {
   await scenario.page.getByLabel("Optional end date", { exact: true }).fill("1998-11-01");
   await scenario.page.getByRole("button", { name: "Continue", exact: true }).click();
   await waitForVersion(scenario.backend, 10);
+  expect((await requireCard(scenario.backend)).openQuestion?.kind).toBe("ftp-question");
+  await choose(scenario.page, scenario.backend, 11, "by-feel");
   const card = await requireCard(scenario.backend);
   expect(card.readiness).toBe("ready");
   expect(card.openQuestion).toBeNull();
@@ -318,13 +324,14 @@ test("completes the Fitness Goal with an authored success answer", async ({ play
       "baseline",
       "success",
       "restriction",
+      "ftp",
     ]);
-    expect(answers).toHaveLength(9);
+    expect(answers).toHaveLength(10);
     for (const answer of answers) {
       expect(answer.scope).toBe("plan-creation");
       expect(JSON.parse(answer.value_json)).toMatchObject({ source: { kind: "athlete" } });
     }
-    expect(JSON.parse(answers.at(-1)?.value_json ?? "null")).toMatchObject({
+    expect(JSON.parse(answers.at(-2)?.value_json ?? "null")).toMatchObject({
       answer: {
         kind: "restriction",
         restriction: { kind: "no-hard-training", endDate: "1998-11-01" },
@@ -349,7 +356,11 @@ test("edits the goal, pauses, and resumes the Event success Card", async ({ play
       "true",
     );
     await scenario.page.locator('[data-answer="event-not-listed"]').click();
-    await expect(scenario.page.locator('[data-parity="composer"]')).toHaveCount(0);
+    await expect(scenario.page.locator("#message")).toBeDisabled();
+    await expect(scenario.page.locator("#message")).toHaveAttribute(
+      "placeholder",
+      "Finish the Plan question above",
+    );
     await scenario.page
       .getByRole("textbox", { name: "Event name", exact: true })
       .fill("Highland Classic");
@@ -363,7 +374,7 @@ test("edits the goal, pauses, and resumes the Event success Card", async ({ play
       .getByRole("region", { name: "Did I read this right?", exact: true })
       .getByRole("button", { name: "Confirm", exact: true })
       .click();
-    const changed = await waitForVersion(scenario.backend, 11);
+    const changed = await waitForVersion(scenario.backend, 12);
     expect(changed.answeredSummaries.map((summary) => summary.answerKey)).toEqual([
       "goal",
       "schedule-mode",
@@ -374,7 +385,7 @@ test("edits the goal, pauses, and resumes the Event success Card", async ({ play
       "restriction",
     ]);
     const editedRows = await scenario.backend.answers();
-    expect(editedRows.slice(0, 9)).toEqual(persisted);
+    expect(editedRows.slice(0, 10)).toEqual(persisted);
     expect(editedRows.at(-1)?.answer_key).toBe("goal");
     await scenario.page.getByRole("button", { name: "Later", exact: true }).click();
     await expect(scenario.page.getByRole("button", { name: "Send message" })).toBeEnabled();
@@ -387,11 +398,11 @@ test("edits the goal, pauses, and resumes the Event success Card", async ({ play
     await expect(
       scenario.page.locator('[data-parity="question.card"][data-question="success"]'),
     ).toBeVisible();
-    await choose(scenario.page, scenario.backend, 12, "finish-comfortably");
+    await choose(scenario.page, scenario.backend, 13, "finish-comfortably");
     const ready = await requireCard(scenario.backend);
     expect(ready.readiness).toBe("ready");
     expect(ready.openQuestion).toBeNull();
-    expect(await scenario.backend.answers()).toHaveLength(11);
+    expect(await scenario.backend.answers()).toHaveLength(12);
   } finally {
     await close(scenario);
   }
@@ -454,7 +465,11 @@ for (const appearance of [
       await expect(editor).toBeFocused();
       if (title === "Commitments") await expect(editor).toHaveValue("Fridays off");
       await editor.fill("Unsaved change");
-      await expect(scenario.page.locator('[data-parity="composer"]')).toHaveCount(0);
+      await expect(scenario.page.locator("#message")).toBeDisabled();
+      await expect(scenario.page.locator("#message")).toHaveAttribute(
+        "placeholder",
+        "Finish the Plan question above",
+      );
       await capture(`edit-${title}`);
       if (appearance.width === 760 && title === "Goal") {
         const cdp = await scenario.page.context().newCDPSession(scenario.page);
@@ -642,6 +657,10 @@ for (const appearance of [
       }
       await scenario.page.getByRole("button", { name: "Continue", exact: true }).click();
       await waitForVersion(scenario.backend, 9);
+      await expect(question("ftp")).toContainText(
+        "intervals.icu isn’t connected, so the app can’t see an FTP or an estimate.",
+      );
+      await choose(scenario.page, scenario.backend, 10, "by-feel");
       const card = await requireCard(scenario.backend);
       expect(card).toMatchObject({ readiness: "ready", openQuestion: null });
       expect(card.answeredSummaries.map((summary) => summary.answerKey)).toEqual([
@@ -653,10 +672,11 @@ for (const appearance of [
         "baseline",
         "success",
         "restriction",
+        "ftp",
       ]);
       const answers = await scenario.backend.answers();
-      expect(answers).toHaveLength(8);
-      expect(answers.map((row) => row.creation_version)).toEqual([2, 3, 4, 5, 6, 7, 8, 9]);
+      expect(answers).toHaveLength(9);
+      expect(answers.map((row) => row.creation_version)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
       expect(answers.map((row) => row.answer_key)).toEqual([
         "goal",
         "schedule-mode",
@@ -666,8 +686,9 @@ for (const appearance of [
         "baseline",
         "success",
         "restriction",
+        "ftp",
       ]);
-      expect(JSON.parse(answers.at(-1)?.value_json ?? "null")).toEqual({
+      expect(JSON.parse(answers.at(-2)?.value_json ?? "null")).toEqual({
         answer: {
           kind: "restriction",
           restriction: { kind: "max-duration", hours: 1.5, endDate: "1998-11-01" },

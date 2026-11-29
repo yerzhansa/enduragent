@@ -45,6 +45,8 @@
         "historyFirstSync": "In intervals.icu when the app first synced",
         "historyFrom": "Where it came from",
         "historyLabel": "FTP history",
+        "historyPlanEstimate": "intervals.icu’s estimate; you chose it when you approved your Plan",
+        "historyPlanTyped": "Typed by you; set in intervals.icu when you approved your Plan",
         "historyWatts": "FTP",
         "historyYou": "Set by you in intervals.icu",
         "indoorSource": "· {{source}}",
@@ -92,6 +94,7 @@
         "sourceCoach": "set in intervals.icu on {{date}} from the coach’s proposal",
         "sourceFromIntervals": "from intervals.icu",
         "sourceInIntervals": "in intervals.icu",
+        "sourcePlan": "set in intervals.icu on {{date}} when you approved your Plan",
         "sourceYou": "set by you in intervals.icu on {{date}}",
         "title": "FTP",
         "unavailable": "Your FTP could not be read. Close this and try again."
@@ -112,6 +115,7 @@
       "list": {
         "doneAsPlanned": "Done as planned",
         "doneDifferently": "Done differently",
+        "earlierPlanWeek": "{{plan}}, ended {{date}} · Training Week {{week}}",
         "extra": "Extra",
         "first": "Activities · {{group}}",
         "isThis": "Is this {{name}}? Confirm",
@@ -155,6 +159,68 @@
         "saving": "Saving your note…",
         "title": "Your note"
       },
+      "planned": {
+        "cell": {
+          "at": "{{length}} at {{target}}",
+          "easy": "{{length}} easy",
+          "load": "{{length}} · Load {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "Not lined up by lap, so a stop or a long warm-up shifts the line.",
+          "captionLaps": "Steps line up with the laps in your file, so a long warm-up or a stop at a light does not shift the reps. A ride with no power shows heart rate against the planned zones instead.",
+          "label": "Chart: planned steps shaded with done power as a line.",
+          "legend": "Shaded: planned · line: done",
+          "long": "+{{time}}",
+          "short": "{{time}} short",
+          "title": "Planned steps and your power, lined up by lap",
+          "titleByTime": "Planned steps and your power, by time from the start",
+          "tooMany": "This workout has too many steps to draw."
+        },
+        "diff": {
+          "above": "{{watts}} W above",
+          "asPlanned": "As planned",
+          "below": "{{watts}} W below",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} long",
+          "short": "{{length}} short"
+        },
+        "difference": "Difference",
+        "done": "Done",
+        "heartRate": {
+          "ftpTest": "An FTP test needs power, so heart rate can’t set your FTP.",
+          "title": "Heart rate, no power",
+          "zone": "Planned: {{planned}} in Zone {{zone}}. Done: {{done}}, {{percent}}% in heart-rate Zone {{zone}}.",
+          "zones": "Planned: {{planned}} in Zones {{from}} to {{to}}. Done: {{done}}, {{percent}}% in heart-rate Zones {{from}} to {{to}}."
+        },
+        "length": {
+          "minutes": "{{minutes}} min",
+          "minutesSeconds": "{{minutes}} min {{seconds}} s",
+          "seconds": "{{seconds}} s"
+        },
+        "line": {
+          "failed": "The laps in your file couldn’t be read, so only the whole ride is compared.",
+          "lapsDontMatch": "Your laps don’t match the planned steps, so only the whole ride is compared.",
+          "noHeartRateZones": "This ride has no power, and intervals.icu has no heart-rate zones for it, so only its length is compared.",
+          "noLaps": "No laps could be found in your file, so only the whole ride is compared.",
+          "noPowerOrHeartRate": "This ride has no power or heart rate, so only its length is compared.",
+          "noPowerOverTime": "intervals.icu has this ride’s average power but not its power over time, so only its length is compared.",
+          "oneLap": "Your file has one lap for the whole ride, so only the whole ride is compared.",
+          "reading": "Reading the laps in your file…"
+        },
+        "notDone": "Not done",
+        "planned": "Planned",
+        "step": {
+          "recoveries": "Recoveries",
+          "recovery": "Recovery {{rep}}",
+          "rep": "Rep {{rep}}",
+          "reps": "Reps {{first}} to {{last}}",
+          "repsTwo": "Reps {{first}} and {{second}}",
+          "whole": "Whole ride"
+        },
+        "title": "Planned against done"
+      },
       "refreshFailed": "The rides could not be refreshed. This shows what was read before.",
       "retry": "Retry",
       "showInCalendar": "Show in calendar",
@@ -166,12 +232,15 @@
         "heartRate": "Average heart rate",
         "kilometres": "{{kilometres}} km",
         "label": "Ride facts",
+        "laps": "Laps and best efforts",
         "load": "Load",
         "notGiven": "Not given",
         "notRecorded": "Not recorded",
+        "openIntervals": "Open in intervals.icu",
         "power": "Average power",
         "time": "Riding time",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "Weighted average power"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · no Plan",
@@ -220,7 +289,7 @@
     "conversation": "Past conversation",
     "delete": {
       "action": "Delete conversation",
-      "description": "This permanently removes this past conversation and its original attachments from this computer. Imported activities in Training and work in Plan stay.",
+      "description": "This permanently removes this past conversation and its original attachments from this computer. Imported activities and your Plan stay.",
       "failure": "Deletion could not finish. Try again to complete it.",
       "title": "Delete this conversation?"
     },
@@ -267,7 +336,7 @@
       "imageDetail": "The configured model can view this image ({{width}} × {{height}}).",
       "imageTitle": "Image input available",
       "importDetail": "Send confirms the import; Plan and Calendar stay unchanged.",
-      "importTitle": "Will add to Training when sent",
+      "importTitle": "Will be imported when sent",
       "incompatibleDetail": "Remove it or choose a compatible model in Settings.",
       "incompatibleTitle": "This model can’t view this file",
       "kilobytes": "{{number}} KB",
@@ -275,13 +344,11 @@
       "label": "{{name}} attachment",
       "megabytes": "{{number}} MB",
       "minutes": "{{number}} min",
-      "opening": "Opening Plan…",
       "processingDetail": "The file is being checked and prepared without sending its raw contents to a provider.",
       "processingSuffix": " · processing locally",
       "processingTitle": "Processing locally",
       "remove": "Remove",
       "retry": "Try again",
-      "review": "Review in Plan",
       "safeDraft": "Your draft is safe",
       "scannedDetail": "Coach can inspect visual PDF pages when image input is available; OCR is not used.",
       "selected": "{{title}} selected",
@@ -291,7 +358,7 @@
       "storedScanned": "Stored locally — no text found",
       "unknownFormat": "Unknown format",
       "unsupportedTitle": "This file type isn’t supported",
-      "workoutDetail": "Send asks Coach to analyze it, or review it in Plan now."
+      "workoutDetail": "Send asks the coach to analyze it."
     },
     "coachDecision": {
       "answer": "Your answer",
@@ -323,6 +390,7 @@
     },
     "composer": {
       "attach": "Attach files",
+      "finishAnswer": "Finish your answer above",
       "finishPlanQuestion": "Finish the Plan question above",
       "label": "Message your coach",
       "messagePlaceholder": "Message your coach",
@@ -377,16 +445,19 @@
       "addCredits": "Add credits",
       "attachmentFailure": "We couldn’t update that attachment. Your message draft is preserved.",
       "checkingTraining": "Checking your training data…",
+      "checkNewConversation": "Check again",
       "choiceUnchanged": "No coaching choice was applied.",
       "connectionInterrupted": "Connection interrupted. Your partial response is preserved.",
       "creationDiscardConflict": "Plan Creation wasn’t discarded. Try again.",
       "creationDiscardMissing": "There is no unfinished Plan Creation to discard.",
       "creationDiscardStale": "Plan Creation changed before it could be discarded. The latest version is shown.",
-      "creationFinished": "This creation is no longer unfinished. Open the Plan library for its current result.",
+      "creationFinished": "This Plan creation has ended. The Calendar shows its current result.",
       "creationSaveFailure": "Plan Creation couldn’t save that. Try again.",
       "decisionFailure": "We couldn’t continue from your choice. Please try again.",
       "decisionLoadFailure": "We couldn’t check for a saved Coach question. Reconnect and try again.",
       "decisionSkipFailure": "We couldn’t skip this question. Please try again.",
+      "discardMessage": "Discard",
+      "discardMessageLabel": "Discard message",
       "draftSaveFailure": "Couldn’t reach the coach, so your message is still in the box.",
       "emptyResponse": "The coach returned an empty response. Please try again.",
       "feedbackFailed": "Couldn't send that note. It's still in the box — try again.",
@@ -394,10 +465,10 @@
       "feedbackTooLong": "Keep your note to 4000 characters or fewer. Nothing was sent.",
       "feedbackUsage": "Send /feedback followed by your note.",
       "newConversationMemoryWarning": "New conversation started. Some recent details may not have been saved to coach memory.",
+      "newConversationNotStarted": "The new conversation didn’t start. Your conversation is unchanged.",
       "newConversationSuccess": "New conversation started.",
       "newConversationUncertain": "We couldn’t confirm whether the new conversation started. Your visible conversation is preserved.",
-      "planningRequestFailure": "Plan couldn’t receive this request. Your request is preserved and nothing changed in Plan.",
-      "planningRequestLoadFailure": "We couldn’t check saved Plan requests. Reconnect and try again.",
+      "planCreationLoadFailure": "We couldn’t check for an unfinished Plan Creation. Reconnect and try again.",
       "protocolFailure": "The coaching response could not be verified. Please try again.",
       "questionSkipped": "Question skipped",
       "queueLoadFailure": "We couldn’t check your saved messages. Reconnect and try again.",
@@ -448,7 +519,7 @@
       "feedback": {
         "applied": "Change applied locally. Training now matches the confirmed preview.",
         "applyFailed": "This Change could not be applied. Training and the pending preview are unchanged.",
-        "applyUncertain": "The Change result could not be confirmed. The Plan library will show the current state after refresh.",
+        "applyUncertain": "The Change result could not be confirmed. The Calendar will show the current state after refresh.",
         "cancelled": "Change cancelled. Training is unchanged; the preview remains in history.",
         "confirmReview": "Review the exact changes before confirming.",
         "dayChanged": "The day changed while this choice was open. Request a fresh choice for today; no date was assigned.",
@@ -460,7 +531,7 @@
         "previewExpired": "This preview is no longer pending. Training is unchanged.",
         "previewFailed": "This Change could not be previewed. Training is unchanged.",
         "previewStale": "This preview is stale because the Plan or its sources changed. Request a fresh preview; no training changed.",
-        "previewUncertain": "The preview result could not be confirmed. The Plan library will show the current state after refresh.",
+        "previewUncertain": "The preview result could not be confirmed. The Calendar will show the current state after refresh.",
         "raceWindowNotApplied": "Only training reductions are allowed in the current race window. This Change was not applied.",
         "raceWindowReduction": "Only training reductions are allowed during this race window. Training is unchanged.",
         "requestTooLong": "Keep your change request to 500 characters or fewer.",
@@ -484,6 +555,11 @@
         "intervalsFtp": "{{provider}} FTP",
         "manual": "Saved athlete FTP"
       },
+      "ftpTestMoved": "Moved to {{date}}: its day no longer allows 60 minutes of hard training.",
+      "ftpTestRemoved": "Removed: no day left in your Plan allows 60 minutes of hard training.",
+      "ftpTestRemovedHardWeekDone": "Removed: the only days left are in weeks that have already had their hard session.",
+      "ftpTestRemovedRaceWindow": "Removed: the only days left that could hold it are in the last 7 days before your Event.",
+      "ftpTestRemovedWeeklyHours": "Removed: no week left in your Plan has room for it within your weekly hours.",
       "ftpWatts": "FTP in watts",
       "futureChanges": "Changes affect future, uncompleted training.",
       "historicalEvidence": "Read historical evidence",
@@ -495,7 +571,7 @@
       "noChanges": "No Workout changes.",
       "none": "None",
       "notInPlan": "Not in Plan",
-      "openPlan": "Open Active Plan",
+      "openPlan": "Open Calendar",
       "option": {
         "ftp": "Correct FTP",
         "hardWeekday": "No hard training on a weekday",
@@ -611,17 +687,28 @@
       "feedback": {
         "activated": "Plan activated locally.",
         "activationFailed": "Activation could not be saved locally. Your previous Plan is unchanged.",
-        "activationUncertain": "The activation result could not be confirmed. The Plan library will show the current state after refresh.",
+        "activationUncertain": "The activation result could not be confirmed. The Calendar will show the current state after refresh.",
         "answerRequired": "Answer the remaining question before building.",
         "answersChanged": "The answers changed. Start a fresh build.",
         "buildFailed": "Build failed. Your answers and last complete Draft are preserved.",
-        "planChanged": "The Plan changed. Read the Plan library and confirm again.",
-        "planReadFailed": "The current Plan could not be read. Refresh the Plan library before activating.",
-        "readLibrary": "Read the Plan library and confirm again.",
+        "planChanged": "The Plan changed. Check it in the Calendar and confirm again.",
+        "planReadFailed": "The current Plan could not be read. Open the Calendar to refresh it before activating.",
+        "readLibrary": "Check your Plan in the Calendar and confirm again.",
         "workoutsUnavailable": "No Workouts fit anywhere in this Plan under your confirmed limits. Edit those limits to continue."
       },
+      "ftpAboveEstimate": "{{watts}} W is {{percent}}% above your eFTP of {{estimate}} W. Check it: every target is a % of this number.",
+      "ftpBelowEstimate": "{{watts}} W is {{percent}}% below your eFTP of {{estimate}} W. Check it: every target is a % of this number.",
+      "ftpField": "Your FTP",
+      "ftpHelp": "Whole watts, from {{min}} to {{max}}.",
+      "ftpInvalid": "Enter whole watts from {{min}} to {{max}}.",
+      "ftpLabel": "FTP",
+      "ftpUnit": "W",
       "goalLabel": "Main Goal",
       "guidance": "Heart rate or perceived effort. No FTP test.",
+      "guidanceByFeel": "Targets by feel until an FTP is set.",
+      "guidanceChosenFtp": "Targets as % of FTP {{watts}} W.",
+      "guidanceFtp": "Targets as % of your FTP in intervals.icu.",
+      "guidanceFtpTest": "Targets by feel until your FTP test sets an FTP.",
       "guidanceLabel": "Guidance",
       "improveFitness": "Improve fitness",
       "inProgress": "In progress",
@@ -711,12 +798,13 @@
       "emptyWeek": "No workouts in this week.",
       "minutes": "{{minutes}} min",
       "noGoal": "No goal recorded",
-      "openPlan": "Open Plan",
+      "openCalendar": "Open Calendar",
+      "openDetails": "Open Plan details",
+      "openWorkout": "Open workout",
       "phase": "Phase",
       "purpose": "Purpose",
       "safetyGuardrail": "Safety guardrail",
       "status": "Status",
-      "targets": "Targets",
       "unavailable": "Unavailable",
       "weekProgress": "{{week}} of {{total}}",
       "weekTitle": "Week {{week}} of {{total}}",
@@ -730,7 +818,8 @@
       "removeLabel": "Remove queued message {{number}}",
       "retry": "Retry interrupted message",
       "run": "Run command",
-      "title": "Queued messages"
+      "title": "Queued messages",
+      "waitingForRetry": "Sends after you retry or discard the earlier message."
     },
     "slashPopup": {
       "choose": "choose",
@@ -740,7 +829,8 @@
     },
     "spend": {
       "belowAmount": "<{{amount}}",
-      "capReached": "You’ve reached today’s {{amount}} spend cap. You can keep chatting; this is a warning, not a block."
+      "capReached": "You’ve reached today’s {{amount}} spend cap. You can keep chatting; this is a warning, not a block.",
+      "capReachedStop": "You’ve reached today’s {{amount}} spend cap. New messages wait until tomorrow, or raise the cap or switch to Warn in Settings › Spending."
     },
     "supportingEvent": {
       "accepted": "Accepted Supporting Event",
@@ -783,7 +873,7 @@
       "noPlan": "No current Plan",
       "notAvailable": "Not available yet",
       "noWorkout": "No workout today",
-      "openPlan": "Open Plan",
+      "openPlan": "Open Calendar",
       "power": "{{watts}} W",
       "recentLoad": "Recent load",
       "refreshUnavailable": "Showing saved context; refresh is unavailable.",
@@ -799,38 +889,11 @@
       "athleteLabel": "Your message",
       "choice": "Choice consequence",
       "coachLabel": "Coach response",
-      "continue": "Continue in Plan",
       "handoff": {
-        "change": "Review a structured Proposal in Plan. Nothing changes until you approve it.",
-        "creation": "Answer the remaining details in Plan, then review the Draft before applying it.",
-        "question": "Open Plan with this question and the relevant Chat context attached."
+        "ended": "This request went to the old Plan page. Ask here in Chat to continue."
       },
       "label": "Coach conversation",
-      "openPlan": "Open Plan",
-      "request": "Plan request",
-      "result": "Plan result",
-      "retry": "Try again",
-      "reviewPlan": "Review in Plan",
-      "status": {
-        "applied": "Added to Plan",
-        "checking": "Checking",
-        "dateConflict": "Date conflict",
-        "failed": "Couldn’t open",
-        "notAdded": "Not added",
-        "opening": "Opening",
-        "review": "Needs review",
-        "saveFailed": "Save failed",
-        "updated": "Updated review"
-      },
-      "summary": {
-        "applyFailed": "The Proposal is preserved and the active Plan is unchanged.",
-        "creation": "Plan is waiting for the details needed to build a Draft.",
-        "draft": "The workout is available to the unapplied Draft.",
-        "failed": "The request could not be delivered safely.",
-        "opening": "The workout and your Chat context are staying together.",
-        "retry": "The request is saved. Trying again will not create a duplicate.",
-        "review": "Review the structured Proposal in Plan; the active Plan is unchanged."
-      }
+      "request": "Plan request"
     },
     "view": {
       "closeContext": "Close",
@@ -1064,6 +1127,9 @@
       "unnamed": "Unnamed workout",
       "update": "Update workout \"{{name}}\" on {{date}} — {{detail}}"
     },
+    "refusal": {
+      "spendCapReached": "Today’s model spend has reached your {{cap}} daily cap, so the coach didn’t answer. To keep going today, raise the cap or switch it to Warn in Settings › Spending."
+    },
     "workoutPreparation": {
       "failed": "I couldn't prepare this workout review. No changes were applied.",
       "prepared": "Your workout review is ready for approval.",
@@ -1185,6 +1251,16 @@
         "connect": "Connect intervals.icu",
         "dayRange": "{{first}}–{{last}}",
         "failed": "{{sent}} of {{total}} sent. {{days}} failed: intervals.icu did not answer.",
+        "ftp": {
+          "byFeel": "Send with targets by feel",
+          "failed": "Your FTP was not set: intervals.icu did not answer. Nothing was sent yet.",
+          "fromToday": "From today. Past rides keep theirs.",
+          "header": "Your FTP",
+          "icuHas": "intervals.icu now has an FTP: {{watts}} W. Your workouts use it, so the app won’t set {{chosen}} W.",
+          "icuHasSame": "intervals.icu already has your FTP of {{watts}} W, so the app doesn’t need to set it.",
+          "noRide": "intervals.icu no longer has cycling settings. Add Ride in your sport settings, then retry.",
+          "sets": "Sets your FTP in intervals.icu to {{watts}} W"
+        },
         "loginBody": "Later weeks go out only while the app is running; a closed window is fine. Turn this on so they go out on time. It is the same switch as in Settings.",
         "loginTitle": "Start Enduragent at login",
         "notConnected": "intervals.icu is not connected. The Plan is saved and these workouts wait here, marked Plan only.",
@@ -1230,6 +1306,15 @@
       "banner": {
         "detail_one": "{{count}} workout, {{duration}}, from {{date}}. It goes out when you approve.",
         "detail_other": "{{count}} workouts, {{duration}}, from {{date}}. It goes out when you approve.",
+        "firstLead": "Your Plan is not on intervals.icu yet.",
+        "firstOne_one": "Your first Training Week, {{count}} workout, waits for Approve.",
+        "firstOne_other": "Your first Training Week, {{count}} workouts, waits for Approve.",
+        "firstOneFtp_one": "Your first Training Week, {{count}} workout, and your FTP of {{watts}} W wait for Approve.",
+        "firstOneFtp_other": "Your first Training Week, {{count}} workouts, and your FTP of {{watts}} W wait for Approve.",
+        "firstTwo_one": "Your first two Training Weeks, {{count}} workout, wait for Approve.",
+        "firstTwo_other": "Your first two Training Weeks, {{count}} workouts, wait for Approve.",
+        "firstTwoFtp_one": "Your first two Training Weeks, {{count}} workout, and your FTP of {{watts}} W wait for Approve.",
+        "firstTwoFtp_other": "Your first two Training Weeks, {{count}} workouts, and your FTP of {{watts}} W wait for Approve.",
         "lead": "Week {{week}} is ready:",
         "review": "Review and approve"
       },
@@ -1452,16 +1537,63 @@
       "workout": {
         "ask": "Ask the coach to change it",
         "askDraft": "Please change “{{name}}” on {{day}}:",
+        "byFeel": "Targets by feel until an FTP is set.",
         "close": "Close",
         "export": "Export this day’s workouts",
+        "ftpLine": "Targets use FTP {{watts}} W from intervals.icu.",
+        "ftpLinePending": "Targets use FTP {{watts}} W, set in intervals.icu when you approve.",
+        "load": "Load ≈ {{load}}",
+        "max": "Max",
         "move": "Move…",
         "moving": "Moving on intervals.icu",
+        "note": {
+          "counter": "{{used}} of {{max}}",
+          "failed": "Your note was not saved.",
+          "help": "Only the coach reads this. It does not go to intervals.icu.",
+          "placeholder": "Anything the coach should know before this ride?",
+          "saved": "Saved",
+          "saving": "Saving…",
+          "title": "Note for the coach",
+          "tryAgain": "Try again"
+        },
         "onIntervals": "On intervals.icu",
         "onIntervalsYours": "On intervals.icu, with your edit",
+        "part": {
+          "allOut": "All out, steady",
+          "coolDown": "Cool-down",
+          "interval": "Interval",
+          "main": "Steady",
+          "recovery": "Easy",
+          "warmUp": "Warm-up"
+        },
+        "percent": "{{percent}}%",
+        "percentRamp": "{{from}} → {{to}}%",
+        "percentRange": "{{low}}–{{high}}%",
         "planOnly": "In the Plan only, not sent yet",
         "planOnlyGoesOut": "In the Plan only, goes out {{date}}",
         "planWorkout": "Plan Workout",
-        "today": "Today"
+        "repeat": "{{times}} × {{duration}}",
+        "repeatDetail": "Intervals, {{duration}} easy after each",
+        "steps": "Steps",
+        "targetWatts": "{{percent}} · {{watts}}",
+        "today": "Today",
+        "watts": "{{watts}} W",
+        "wattsRamp": "{{from}} → {{to}} W",
+        "wattsRange": "{{low}}–{{high}} W",
+        "why": {
+          "aerobicBase": "Builds your aerobic base.",
+          "endurance": "Builds endurance for long days.",
+          "recover": "Lets you recover while keeping your legs moving.",
+          "setFtp": "Sets your FTP: the coach proposes 95% of your best 20 minutes, and you confirm it.",
+          "sustainedPower": "Builds sustained power just under your threshold."
+        },
+        "whyTitle": "Why this workout",
+        "zone": {
+          "endurance": "Endurance",
+          "ftpTest": "FTP test",
+          "recovery": "Recovery",
+          "sweetSpot": "Sweet spot"
+        }
       }
     },
     "details": {
@@ -2199,12 +2331,16 @@
         "claude": "{{claude}} subscription",
         "codex": "{{codex}} agent (experimental)"
       },
+      "retiredModel": "{{model}} (no longer listed)",
+      "retiredNotice": "{{model}} is no longer on the model list. Your coach keeps using it until you switch.",
+      "retiredNoticeNoReplacement": "{{model}} is no longer on the model list. Your coach keeps using it until you switch. Pick another model when you’re ready.",
       "retry": "Retry",
       "reviewSetup": "Review setup",
       "route": "Coach route",
       "save": "Save coach route",
       "saved": "Coach settings saved.",
       "saving": "Saving coach settings…",
+      "switchModel": "Switch to {{model}}",
       "title": "Coach",
       "unavailable": "Coach settings aren’t available right now. Try again.",
       "unsaved": "Unsaved",
@@ -2296,6 +2432,7 @@
           "managed": "This credential is managed outside Settings and can’t be deleted here.",
           "notStored": "That credential is no longer stored. Reload to refresh the list.",
           "reconcileFailed": "The saved and active credential states could not be reconciled. Reconnect and reload before trying again.",
+          "reconnecting": "The credential was not deleted. Reconnecting to the coach…",
           "refreshFailed": "Credential deleted locally. Current credential status couldn’t be refreshed.",
           "retained": "The credential remains stored. No deletion was completed. Try again.",
           "setupRefreshFailed": "Credential deleted locally, but setup readiness couldn’t be refreshed. Reload credential status.",
@@ -2395,6 +2532,14 @@
       "date": "{{month}} {{day}}",
       "detail": "Language model spend against today’s cap",
       "minimumAmount": "{{amount}}+",
+      "mode": {
+        "detailEnforce": "Stop: the coach doesn’t answer new messages until tomorrow or until you raise the cap. A message you send in this app waits and goes out then.",
+        "detailWarn": "Warn: the coach keeps answering and Chat shows a notice.",
+        "enforce": "Stop",
+        "overshoot": "The cap is checked when a message starts, so one long reply can still go over it.",
+        "title": "When today’s cap is reached",
+        "warn": "Warn"
+      },
       "month": {
         "april": "Apr",
         "august": "Aug",
@@ -2708,8 +2853,12 @@
         "openrouterCredits": "Signed in · add credits on {{openrouter}} to get replies"
       },
       "provider": "Provider",
+      "retiredModel": "{{model}} (no longer listed)",
+      "retiredNotice": "{{model}} is no longer on the model list. Your coach keeps using it until you switch.",
+      "retiredNoticeNoReplacement": "{{model}} is no longer on the model list. Your coach keeps using it until you switch. Pick another model when you’re ready.",
       "saveLabel": "Save API key",
       "subtitle": "Required — {{product}} doesn't include one",
+      "switchModel": "Switch to {{model}}",
       "title": "AI that powers your coach",
       "tooltip": {
         "body": "It runs on a {{chatgpt}} subscription, a {{claudeCode}} sign-in, an {{openrouter}} sign-in, or an API key you supply. Whichever you pick stays on {{computer}}.",

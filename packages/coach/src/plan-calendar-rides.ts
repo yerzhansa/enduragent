@@ -6,19 +6,12 @@ import type {
   PlanCalendarRideWorkout,
   PlanCalendarRpcResult,
 } from "@enduragent/coach-contract";
-import { isRacePlanWorkout, refreshPlanWorkoutMatches } from "@enduragent/engine";
-import {
-  readIcuCopies,
-  storedIcuCopy,
-  trainingWeeks,
-  workoutOutcome,
-} from "@enduragent/engine/calendar";
+import { isRacePlanWorkout } from "@enduragent/engine";
+import { trainingWeeks, workoutOutcome } from "@enduragent/engine/calendar";
 import {
   addCivilDays,
-  createPlanCalendarMirrorRepository,
   createPlanWorkoutMatchRepository,
   PlanWorkoutMatchValidationError,
-  type PlanRecord,
   type PlanWorkoutMatchDecision,
   type PlanWorkoutMatchRecord,
   type PlanWorkoutRecord,
@@ -30,9 +23,26 @@ import {
   type SqlStore,
   type TrainingHistoryFactRow,
 } from "@enduragent/kernel/store";
-import { createLegacyPlanRepository } from "@enduragent/kernel-node/planning";
 import type { PlanCalendarEditDeps } from "./plan-calendar-edit.js";
 import { isoOf, latestRange } from "./plan-calendar-read.js";
+import {
+  comparedIntervalsActivity,
+  readRideFileFacts,
+  rideFileFactsOf,
+  type RideFileFacts,
+} from "./plan-calendar-ride-facts.js";
+import {
+  loadRidePlan,
+  readHeldBy,
+  readPlanSpans,
+  readRidePlans,
+  refreshSuggestions,
+  ridePlanLoader,
+  ridePlanView,
+  spanForRide,
+  type RidePlan,
+  type RidePlanFor,
+} from "./plan-calendar-ride-plans.js";
 import type { RideFtpReader } from "./one-ftp-rides.js";
 
 export type PlanCalendarRidesRead = Extract<PlanCalendarRpcResult, { status: "rides" }>;
@@ -41,25 +51,21 @@ type RideStore = SqlStore & Pick<MigratorStore, "transaction">;
 
 type Identity = PlanCalendarEditDeps["identity"];
 
-export interface PlanCalendarRidesDeps {
+export interface RideReadDeps {
   readonly store: RideStore;
-  readonly identity: Identity;
   readonly todayDateKey: () => number;
-  readonly changed: () => Promise<void>;
+  readonly dateKeyOfMs: (ms: number) => number;
   readonly rideFtp: RideFtpReader;
+}
+
+export interface PlanCalendarRidesDeps extends RideReadDeps {
+  readonly identity: Identity;
+  readonly changed: () => Promise<void>;
 }
 
 interface DateRange {
   readonly startDateKey: number;
   readonly endDateKey: number;
-}
-
-interface ActivePlan {
-  readonly plan: PlanRecord;
-  readonly workouts: ReadonlyMap<string, PlanWorkoutRecord>;
-  readonly records: readonly PlanWorkoutMatchRecord[];
-  readonly confirmedBy: ReadonlyMap<string, string>;
-  readonly removed: ReadonlySet<string>;
 }
 
 const NEARBY_DAYS = 3;
@@ -93,66 +99,6 @@ function rounded(fact: RecordedFact<number>, max: number): number | null {
   return value === null ? null : Math.round(value);
 }
 
-async function activePlanRecord(store: RideStore): Promise<PlanRecord | null> {
-  const active = await store.get("SELECT plan_id FROM planning_plan WHERE status='active'");
-  if (typeof active?.plan_id !== "string") return null;
-  return (await createLegacyPlanRepository(store).read(active.plan_id)) ?? null;
-}
-
-async function activePlan(store: RideStore): Promise<ActivePlan | null> {
-  const plan = await activePlanRecord(store);
-  if (plan === null) return null;
-  const workouts = await createLegacyPlanRepository(store).readWorkouts(plan.id);
-  const records = await createPlanWorkoutMatchRepository(store).readForPlan(plan.id);
-  const copies = await readIcuCopies(createPlanCalendarMirrorRepository(store), plan.id);
-  return {
-    plan,
-    workouts: new Map(workouts.map((workout) => [workout.id, workout])),
-    records,
-    confirmedBy: new Map(
-      records
-        .filter((record) => record.decision === "confirmed")
-        .map((record) => [record.planWorkoutId, record.activityId]),
-    ),
-    removed: new Set(
-      workouts
-        .filter((workout) => storedIcuCopy(copies.get(workout.id)).kind === "removed-by-you")
-        .map((workout) => workout.id),
-    ),
-  };
-}
-
-async function refreshSuggestions(
-  store: RideStore,
-  identity: Identity,
-  range: DateRange,
-): Promise<void> {
-  const plan = await activePlanRecord(store);
-  if (plan === null) return;
-  const startDateKey = Math.max(range.startDateKey, plan.startDateKey);
-  const endDateKey = Math.min(
-    range.endDateKey,
-    addCivilDays(plan.startDateKey, plan.totalWeeks * 7 - 1),
-  );
-  if (endDateKey < startDateKey) return;
-  const copies = await readIcuCopies(createPlanCalendarMirrorRepository(store), plan.id);
-  const workouts = await createLegacyPlanRepository(store).readWorkouts(plan.id);
-  await refreshPlanWorkoutMatches({
-    planId: plan.id,
-    workouts: workouts.filter(
-      (workout) => storedIcuCopy(copies.get(workout.id)).kind !== "removed-by-you",
-    ),
-    startDateKey,
-    endDateKey,
-    repository: createPlanWorkoutMatchRepository(store),
-    identity: {
-      newId: () => identity.newUlid(),
-      deviceId: () => identity.deviceId(),
-      stamp: () => identity.hlcStamp(),
-    },
-  });
-}
-
 function workoutView(workout: PlanWorkoutRecord): PlanCalendarRideWorkout {
   return {
     planWorkoutId: workout.id,
@@ -162,23 +108,36 @@ function workoutView(workout: PlanWorkoutRecord): PlanCalendarRideWorkout {
   };
 }
 
-function freeFor(context: ActivePlan, planWorkoutId: string, activityId: string): boolean {
+function freeFor(context: RidePlan, planWorkoutId: string, activityId: string): boolean {
   const owner = context.confirmedBy.get(planWorkoutId);
   return owner === undefined || owner === activityId;
 }
 
+export interface ConfirmedMatch {
+  readonly record: PlanWorkoutMatchRecord;
+  readonly workout: PlanWorkoutRecord;
+}
+
+function confirmedIn(context: RidePlan, activityId: string): ConfirmedMatch | undefined {
+  const record = context.records.find(
+    (entry) =>
+      entry.activityId === activityId &&
+      entry.decision === "confirmed" &&
+      context.workouts.has(entry.planWorkoutId),
+  );
+  const workout = record === undefined ? undefined : context.workouts.get(record.planWorkoutId);
+  return record === undefined || workout === undefined ? undefined : { record, workout };
+}
+
 function rideMatch(
   activityId: string,
-  context: ActivePlan,
+  context: RidePlan,
   todayDateKey: number,
 ): PlanCalendarRideMatch {
   const mine = context.records.filter((record) => record.activityId === activityId);
-  const confirmed = mine.find(
-    (record) => record.decision === "confirmed" && context.workouts.has(record.planWorkoutId),
-  );
-  const confirmedWorkout =
-    confirmed === undefined ? undefined : context.workouts.get(confirmed.planWorkoutId);
-  if (confirmed !== undefined && confirmedWorkout !== undefined) {
+  const found = confirmedIn(context, activityId);
+  if (found !== undefined) {
+    const { record: confirmed, workout: confirmedWorkout } = found;
     const outcome = workoutOutcome({
       workout: {
         dateKey: confirmed.activityDateKey,
@@ -202,6 +161,7 @@ function rideMatch(
       by: confirmed.source === "platform" ? "intervals" : "you",
     };
   }
+  if (context.status === "closed-read-only") return { kind: "none" };
   const suggested = mine.find(
     (record) =>
       record.decision === "suggested" &&
@@ -219,7 +179,7 @@ function rideMatch(
 function eligible(
   workout: PlanWorkoutRecord,
   ride: { readonly activityId: string; readonly dateKey: number },
-  context: ActivePlan,
+  context: RidePlan,
 ): boolean {
   return (
     workout.dateKey >= addCivilDays(ride.dateKey, -NEARBY_DAYS) &&
@@ -233,8 +193,9 @@ function eligible(
 function otherWorkouts(
   ride: { readonly activityId: string; readonly dateKey: number },
   match: PlanCalendarRideMatch,
-  context: ActivePlan,
+  context: RidePlan,
 ): PlanCalendarRideWorkout[] {
+  if (context.status === "closed-read-only") return [];
   return [...context.workouts.values()]
     .filter(
       (workout) =>
@@ -261,14 +222,16 @@ WHERE sr.source='intervals-icu' AND s.local_date_key BETWEEN ? AND ?`,
 function rideView(
   row: TrainingHistoryFactRow,
   fromIntervals: boolean,
-  context: ActivePlan | null,
+  context: RidePlan | null,
   todayDateKey: number,
   ftp: PlanCalendarRide["ftp"],
+  fileFacts: RideFileFacts,
 ): PlanCalendarRide {
   const dateKey = Number(row.localDate.replaceAll("-", ""));
   const seconds = row.movingSeconds ?? row.elapsedSeconds;
   const match: PlanCalendarRideMatch =
     context === null ? { kind: "none" } : rideMatch(row.id, context, todayDateKey);
+  const confirmed = context === null ? undefined : confirmedIn(context, row.id);
   return {
     activityId: row.id,
     dateKey,
@@ -277,13 +240,19 @@ function rideView(
     name: row.title === null || row.title.trim().length === 0 ? null : row.title.trim(),
     kind: rideKind(row.subSport),
     fromIntervals,
+    intervalsActivityId: comparedIntervalsActivity(
+      fileFacts.intervalsActivityIds,
+      confirmed?.record.providerActivityId ?? null,
+    ),
     sport: "cycling",
     durationS: seconds === null ? null : Math.max(0, Math.round(seconds)),
     distanceM: row.distanceMeters,
     load: rounded(row.load, 10_000),
     averagePowerW: rounded(row.averagePowerWatts, 20_000),
+    weightedPowerW: fileFacts.weightedPowerW,
     averageHeartRateBpm: rounded(row.averageHeartRateBpm, 500),
     perceivedExertion: recorded(row.perceivedExertion, 10),
+    plan: context === null ? null : ridePlanView(context, dateKey),
     match,
     otherWorkouts:
       context === null ? [] : otherWorkouts({ activityId: row.id, dateKey }, match, context),
@@ -291,19 +260,25 @@ function rideView(
   };
 }
 
+interface ShownRide {
+  readonly ride: PlanCalendarRide;
+  readonly context: RidePlan | null;
+}
+
 async function ridesInside(
   store: SqlStore,
   todayDateKey: number,
   range: DateRange,
-  context: ActivePlan | null,
+  plans: RidePlanFor,
   rideFtp: RideFtpReader,
-): Promise<PlanCalendarRide[]> {
+): Promise<ShownRide[]> {
   if (range.endDateKey < range.startDateKey) return [];
   const window = await createTrainingHistoryReader(store).readWindow({
     start: isoOf(range.startDateKey),
     end: isoOf(range.endDateKey),
   });
   const fromIntervals = await intervalsRides(store, range);
+  const fileFacts = await readRideFileFacts(store, range);
   const ftps = await rideFtp(
     window.rows.map((row) => ({
       activityId: row.id,
@@ -311,27 +286,37 @@ async function ridesInside(
       indoor: rideKind(row.subSport) === "indoor",
     })),
   );
-  return [...window.rows]
-    .sort(
-      (left, right) =>
-        right.localDate.localeCompare(left.localDate) ||
-        right.startEpochSeconds - left.startEpochSeconds ||
-        left.id.localeCompare(right.id),
-    )
-    .map((row) =>
-      rideView(
+  const rows = [...window.rows].sort(
+    (left, right) =>
+      right.localDate.localeCompare(left.localDate) ||
+      right.startEpochSeconds - left.startEpochSeconds ||
+      left.id.localeCompare(right.id),
+  );
+  const shown: ShownRide[] = [];
+  for (const row of rows) {
+    const context = await plans({
+      activityId: row.id,
+      dateKey: Number(row.localDate.replaceAll("-", "")),
+    });
+    shown.push({
+      ride: rideView(
         row,
         fromIntervals.has(row.id),
         context,
         todayDateKey,
         ftps.get(row.id) ?? { kind: "unknown" },
+        rideFileFactsOf(fileFacts, row.id),
       ),
-    );
+      context,
+    });
+  }
+  return shown;
 }
 
 export interface RideInPlan {
   readonly ride: PlanCalendarRide;
   readonly planned: boolean;
+  readonly confirmed: ConfirmedMatch | null;
   readonly week: {
     readonly index: number;
     readonly workouts: readonly PlanCalendarRideWorkout[];
@@ -339,25 +324,34 @@ export interface RideInPlan {
 }
 
 const WEEK_WORKOUTS = 14;
-const NO_RIDE_FTP: RideFtpReader = async () => new Map();
 
 export async function readRideInPlan(
-  store: RideStore,
-  todayDateKey: number,
+  deps: RideReadDeps,
   activityId: string,
-  rideFtp: RideFtpReader = NO_RIDE_FTP,
 ): Promise<RideInPlan | undefined> {
-  const session = await store.get(
+  const session = await deps.store.get(
     "SELECT local_date_key FROM session WHERE session_key=? AND sport='cycling'",
     [activityId],
   );
   if (typeof session?.local_date_key !== "number") return undefined;
   const day = { startDateKey: session.local_date_key, endDateKey: session.local_date_key };
-  const context = await activePlan(store);
-  const ride = (await ridesInside(store, todayDateKey, day, context, rideFtp)).find(
-    (entry) => entry.activityId === activityId,
+  const todayDateKey = deps.todayDateKey();
+  const plans = await readRidePlans(
+    deps.store,
+    { todayDateKey, dateKeyOfMs: deps.dateKeyOfMs },
+    day,
   );
-  if (ride === undefined) return undefined;
+  const shown = (
+    await ridesInside(
+      deps.store,
+      todayDateKey,
+      day,
+      ridePlanLoader(deps.store, plans),
+      deps.rideFtp,
+    )
+  ).find((entry) => entry.ride.activityId === activityId);
+  if (shown === undefined) return undefined;
+  const { ride, context } = shown;
   const week =
     context === null
       ? undefined
@@ -367,6 +361,7 @@ export async function readRideInPlan(
   return {
     ride,
     planned: context !== null,
+    confirmed: (context === null ? undefined : confirmedIn(context, activityId)) ?? null,
     week:
       context === null || week === undefined
         ? null
@@ -389,37 +384,28 @@ export async function readRideInPlan(
 }
 
 export async function readRides(
-  deps: {
-    readonly store: RideStore;
-    readonly identity: Identity;
-    readonly todayDateKey: number;
-    readonly rideFtp: RideFtpReader;
-  },
+  deps: RideReadDeps & { readonly identity: Identity },
   requested: DateRange,
 ): Promise<PlanCalendarRidesRead> {
   const range = latestRange(requested);
   return deps.store.transaction(async () => {
+    const todayDateKey = deps.todayDateKey();
+    const spans = await readPlanSpans(deps.store, {
+      todayDateKey,
+      dateKeyOfMs: deps.dateKeyOfMs,
+    });
     if (range.endDateKey >= range.startDateKey) {
-      await refreshSuggestions(deps.store, deps.identity, range);
+      await refreshSuggestions(deps, spans, range);
     }
-    const context = await activePlan(deps.store);
-    const rides = await ridesInside(deps.store, deps.todayDateKey, range, context, deps.rideFtp);
-    return {
-      status: "rides",
-      todayDateKey: deps.todayDateKey,
-      plan:
-        context === null
-          ? null
-          : {
-              planId: context.plan.id,
-              weeks: trainingWeeks(context.plan).map((week) => ({
-                index: week.index,
-                startDateKey: week.startDateKey,
-                endDateKey: week.endDateKey,
-              })),
-            },
-      rides,
-    };
+    const heldBy = await readHeldBy(deps.store, range);
+    const shown = await ridesInside(
+      deps.store,
+      todayDateKey,
+      range,
+      ridePlanLoader(deps.store, { spans, heldBy }),
+      deps.rideFtp,
+    );
+    return { status: "rides", todayDateKey, rides: shown.map((entry) => entry.ride) };
   });
 }
 
@@ -451,7 +437,7 @@ function decisionFits(
   current: PlanCalendarRideMatch,
   target: PlanWorkoutRecord | null,
   ride: { readonly activityId: string; readonly dateKey: number },
-  context: ActivePlan,
+  context: RidePlan,
 ): boolean {
   switch (decision.kind) {
     case "extra":
@@ -478,14 +464,26 @@ export async function decideRide(
 ): Promise<PlanCalendarRpcResult> {
   const refusal = await deps.store
     .transaction(async (): Promise<Refusal | null> => {
-      const context = await activePlan(deps.store);
-      if (context === null || context.plan.id !== request.planId) return refused("no-active-plan");
+      const spans = await readPlanSpans(deps.store, {
+        todayDateKey: deps.todayDateKey(),
+        dateKeyOfMs: deps.dateKeyOfMs,
+      });
+      const span = spans.find((entry) => entry.planId === request.planId);
+      const context =
+        span === undefined || span.status === "closed-read-only"
+          ? null
+          : await loadRidePlan(deps.store, span);
+      if (context === null) return refused("no-active-plan");
       const session = await deps.store.get(
         "SELECT local_date_key FROM session WHERE session_key=? AND sport='cycling'",
         [request.activityId],
       );
       const dateKey = session?.local_date_key;
       if (typeof dateKey !== "number") return refused("match-changed");
+      const heldBy = await readHeldBy(deps.store, { startDateKey: dateKey, endDateKey: dateKey });
+      if (spanForRide({ spans, heldBy }, { activityId: request.activityId, dateKey }) !== span) {
+        return refused("no-active-plan");
+      }
       const matches = createPlanWorkoutMatchRepository(deps.store);
       const observation = (await matches.listActivities(dateKey, dateKey)).find(
         (activity) => activity.activityId === request.activityId,
@@ -600,8 +598,6 @@ export async function decideRide(
     });
   if (refusal !== null) return refusal;
   void deps.changed();
-  const read = await deps.store.transaction(() =>
-    readRideInPlan(deps.store, deps.todayDateKey(), request.activityId, deps.rideFtp),
-  );
+  const read = await deps.store.transaction(() => readRideInPlan(deps, request.activityId));
   return read === undefined ? refused("match-changed") : { status: "ride", ride: read.ride };
 }

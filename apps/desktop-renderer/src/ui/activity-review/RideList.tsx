@@ -35,11 +35,23 @@ function outcomeView(
   }
 }
 
+function groupName(label: RideGroupLabel, say: Say, text: ReviewText): string {
+  switch (label.kind) {
+    case "training-week":
+      return say("activity.review.list.trainingWeek", { week: label.week });
+    case "earlier-plan-week":
+      return say("activity.review.list.earlierPlanWeek", {
+        plan: label.planName,
+        date: text.dayMonth(label.lastDateKey),
+        week: label.week,
+      });
+    case "week":
+      return text.weekRange(label.startDateKey, label.endDateKey);
+  }
+}
+
 function groupText(label: RideGroupLabel, first: boolean, say: Say, text: ReviewText): string {
-  const name =
-    label.kind === "training-week"
-      ? say("activity.review.list.trainingWeek", { week: label.week })
-      : text.weekRange(label.startDateKey, label.endDateKey);
+  const name = groupName(label, say, text);
   return first ? say("activity.review.list.first", { group: name }) : name;
 }
 
@@ -52,7 +64,7 @@ function RideRow(props: {
   const { say } = usePhrasebook();
   const text = useReviewText();
   const day = text.weekdayDay(props.ride.dateKey);
-  const outcome = outcomeView(rideOutcome(props.read, props.ride), say);
+  const outcome = outcomeView(rideOutcome(props.ride), say);
   return (
     <li className="m-0 p-0">
       <button

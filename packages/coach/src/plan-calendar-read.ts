@@ -1,10 +1,13 @@
-import type {
-  PlanCalendarActivity,
-  PlanCalendarCopy,
-  PlanCalendarOutcome,
-  PlanCalendarRpcResult,
-  PlanCalendarWeek,
-  PlanCalendarWorkout,
+import {
+  PlanWorkoutContentSchema,
+  type PlanCalendarActivity,
+  type PlanCalendarCopy,
+  type PlanCalendarCurrentFtp,
+  type PlanCalendarOutcome,
+  type PlanCalendarRpcResult,
+  type PlanCalendarWeek,
+  type PlanCalendarWorkout,
+  type PlanWorkoutContent,
 } from "@enduragent/coach-contract";
 import {
   icuFingerprintParts,
@@ -24,6 +27,7 @@ import {
 import {
   createPlanCalendarMirrorRepository,
   createPlanWorkoutMatchRepository,
+  createPlanWorkoutNoteRepository,
   type PlanWorkoutMatchRecord,
   type PlanWorkoutRecord,
 } from "@enduragent/kernel/planning";
@@ -33,9 +37,14 @@ import {
   type SqlStore,
 } from "@enduragent/kernel/store";
 import { createLegacyPlanRepository } from "@enduragent/kernel-node/planning";
+import { readOneFtp } from "./one-ftp.js";
 import { movesByYou, workoutMovable } from "./plan-calendar-move.js";
+import { noteEditable } from "./plan-calendar-note.js";
 import { phaseForWeek } from "./plan-phase.js";
 import { readReplacing, sendsFrom } from "./plan-calendar-replace.js";
+import { pendingStartFtpBlock } from "./plan-start-ftp.js";
+import type { PlanCalendarEditDeps } from "./plan-calendar-edit.js";
+import { readPlanSpans, refreshSuggestions } from "./plan-calendar-ride-plans.js";
 
 export type PlanCalendarRead = Extract<PlanCalendarRpcResult, { status: "calendar" }>;
 
@@ -50,9 +59,28 @@ function movedByYouOf(
 
 export interface PlanCalendarReadDeps {
   readonly store: SqlStore & Pick<MigratorStore, "transaction">;
+  readonly identity: PlanCalendarEditDeps["identity"];
   readonly todayDateKey: number;
   readonly calendarConnected: boolean;
   readonly dateKeyOfMs: (ms: number) => number;
+  readonly athleteId: string | null;
+  readonly logger?: { warn(event: string): void };
+}
+
+export function contentOf(structureJson: string): { readonly content?: PlanWorkoutContent } {
+  const structure: unknown = JSON.parse(structureJson);
+  const content =
+    typeof structure === "object" && structure !== null && "content" in structure
+      ? PlanWorkoutContentSchema.safeParse(structure.content)
+      : null;
+  return content?.success === true ? { content: content.data } : {};
+}
+
+async function currentFtp(deps: PlanCalendarReadDeps): Promise<PlanCalendarCurrentFtp | null> {
+  const { current } = await readOneFtp(deps.store, deps.athleteId);
+  return current === null
+    ? null
+    : { watts: current.watts, dateKey: deps.dateKeyOfMs(current.setAtMs) };
 }
 
 function copyView(copy: IcuCopy): PlanCalendarCopy {
@@ -234,7 +262,27 @@ export async function readPlanCalendar(
   deps: PlanCalendarReadDeps,
   range: { readonly startDateKey: number; readonly endDateKey: number },
 ): Promise<PlanCalendarRead> {
-  return deps.store.transaction(() => readInside(deps, boundedRange(range)));
+  const bounded = boundedRange(range);
+  const asked = {
+    startDateKey: Math.max(
+      bounded.startDateKey,
+      civilShift(deps.todayDateKey, 1 - RANGE_LIMIT_DAYS),
+    ),
+    endDateKey: Math.min(bounded.endDateKey, deps.todayDateKey),
+  };
+  if (asked.endDateKey >= asked.startDateKey) {
+    await deps.store
+      .transaction(async () => {
+        const spans = await readPlanSpans(deps.store, deps);
+        await refreshSuggestions(
+          deps,
+          spans.filter((span) => span.status === "active"),
+          asked,
+        );
+      })
+      .catch(() => deps.logger?.warn("plan_calendar_suggestions_not_refreshed"));
+  }
+  return deps.store.transaction(() => readInside(deps, bounded));
 }
 
 async function readInside(
@@ -247,11 +295,13 @@ async function readInside(
   const active = await deps.store.get(
     "SELECT plan_id, version FROM planning_plan WHERE status='active'",
   );
+  const ftp = await currentFtp(deps);
   const base = {
     status: "calendar" as const,
     todayDateKey: deps.todayDateKey,
     calendarConnected: deps.calendarConnected,
     weekDelivery,
+    ftp,
   };
   const plan =
     typeof active?.plan_id === "string"
@@ -260,6 +310,7 @@ async function readInside(
   if (plan === undefined || typeof active?.version !== "number") {
     return {
       ...base,
+      startFtp: null,
       plan: null,
       replacing: null,
       activities: activities.map((activity) => ({ ...activity, workoutId: null })),
@@ -277,10 +328,12 @@ async function readInside(
       ? { kind: "never" }
       : { kind: "started-on", dateKey: deps.dateKeyOfMs(sync.lastSuccessfulSyncAtMs) };
   const moves = await movesByYou(deps.store, plan.id);
+  const notes = await createPlanWorkoutNoteRepository(deps.store).readForPlan(plan.id);
   const calendarWorkouts: PlanCalendarWorkout[] = workouts.map((workout) => {
     const stored = copies.get(workout.id);
     const copy = storedIcuCopy(stored);
-    const match = outcomeMatch(records.filter((record) => record.planWorkoutId === workout.id));
+    const own = records.filter((record) => record.planWorkoutId === workout.id);
+    const match = outcomeMatch(own);
     const outcome = workoutOutcome({
       workout: {
         dateKey: workout.dateKey,
@@ -308,6 +361,13 @@ async function readInside(
         todayDateKey: deps.todayDateKey,
       }),
       movedByYou: movedByYouOf(moves.get(workout.id), workout.dateKey),
+      ...contentOf(workout.structureJson),
+      note: notes.get(workout.id) ?? null,
+      noteEditable: noteEditable({
+        dateKey: workout.dateKey,
+        todayDateKey: deps.todayDateKey,
+        matches: own,
+      }),
     };
   });
   const delivery = await readWeekDelivery(mirror, plan.id);
@@ -350,8 +410,10 @@ async function readInside(
     planId: plan.id,
     todayDateKey: deps.todayDateKey,
   });
+  const startFtp = await pendingStartFtpBlock(deps.store, plan.id, async () => ftp?.watts ?? null);
   return {
     ...base,
+    startFtp,
     plan: {
       planId: plan.id,
       version: active.version,

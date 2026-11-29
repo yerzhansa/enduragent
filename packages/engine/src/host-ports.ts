@@ -46,6 +46,7 @@ export interface EngineConfig {
     readonly flushModel?: string;
     readonly compactModel?: string;
     readonly baseUrl?: string;
+    readonly fallbackModels?: readonly string[];
     readonly claudeCli?: {
       readonly enabled: boolean;
       readonly binaryPath?: string;
@@ -181,6 +182,7 @@ export interface ChatStorePort {
   completeChatQueueClaim?(chatId: string, claimId: string): ChatQueueSnapshot;
   requireChatQueueRetry?(chatId: string, claimId: string): ChatQueueSnapshot;
   retryChatQueueClaim?(chatId: string, claimId: string, turnId: string): ChatQueueSnapshot;
+  discardChatQueueClaim?(chatId: string, claimId: string): ChatQueueSnapshot;
   clearChatQueue?(chatId: string): ChatQueueSnapshot;
   getCompletedChatQueueClaim?(chatId: string): {
     readonly turnId: string;
