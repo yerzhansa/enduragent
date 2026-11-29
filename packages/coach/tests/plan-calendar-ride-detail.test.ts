@@ -1337,7 +1337,7 @@ describe("plan.calendar ride-plan-detail laps from the ride's original file", ()
   });
 
   it(
-    "keeps a crafted FIT that runs its reader out of memory as a file with no laps, stays up, and never asks again",
+    "keeps a crafted FIT that runs its reader out of memory or time as a file with no laps, stays up, and never asks again",
     { timeout: 60_000 },
     async () => {
       const test = await harness();
@@ -1367,7 +1367,9 @@ describe("plan.calendar ride-plan-detail laps from the ride's original file", ()
       expect(await test.store.all("SELECT * FROM ride_file_read")).toEqual([
         { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "file" },
       ]);
-      expect(test.warned).toHaveBeenCalledWith("ride_file_parse_out_of_memory");
+      expect(test.warned).toHaveBeenCalledWith(
+        expect.stringMatching(/^ride_file_parse_(?:out_of_memory|timed_out)$/u),
+      );
       expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
     },
   );

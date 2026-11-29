@@ -8,7 +8,7 @@ import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { rideFileLaps } from "../src/ride-file-laps.js";
 import { lapsInFile } from "../src/ride-file-parse.js";
 import { lapsOffThread } from "../src/ride-file-thread.js";
-import { DATA_BEFORE_DEFINITION_FIT, fitFile } from "./helpers/fit-file.js";
+import { DATA_BEFORE_DEFINITION_FIT, fitFile, lapFloodFit } from "./helpers/fit-file.js";
 import { longTcx } from "./helpers/tcx-file.js";
 
 const START_S = Date.parse("1998-01-14T06:40:00Z") / 1_000;
@@ -126,6 +126,50 @@ describe("lapsOffThread", () => {
 });
 
 describe("rideFileLaps and a file it can't read in time", () => {
+  it(
+    "keeps a crafted FIT that runs its reader out of memory as a file with no laps, stays up, and never asks again",
+    { timeout: 60_000 },
+    async () => {
+      const store = openSqliteStorage(":memory:");
+      await runMigrations(store, MIGRATIONS);
+      onTestFinished(async () => {
+        await store.close();
+      });
+      const crafted = gzipSync(lapFloodFit(1_000_000));
+      const warned = vi.fn();
+      let gets = 0;
+      const laps = rideFileLaps({
+        store,
+        now: () => NOW_MS,
+        file: {
+          read: async () => {
+            gets += 1;
+            return { kind: "file", bytes: new Uint8Array(crafted) };
+          },
+        },
+        logger: { warn: warned },
+        parseLimits: { ms: 120_000, heapMiB: 32 },
+      });
+
+      const first = await laps.read(RIDE, true);
+      laps.start(first.download);
+      const settled = await vi.waitFor(
+        async () => {
+          const answer = await laps.read(RIDE, false);
+          if (answer.laps.kind === "reading") throw new Error("The laps are still being read");
+          return answer.laps;
+        },
+        { timeout: 50_000 },
+      );
+      const reopened = await laps.read(RIDE, true);
+
+      expect(settled).toEqual({ kind: "read", readAtMs: NOW_MS, laps: [] });
+      expect(reopened).toEqual({ laps: settled, download: null });
+      expect(warned).toHaveBeenCalledWith("ride_file_parse_out_of_memory");
+      expect(gets).toBe(1);
+    },
+  );
+
   it(
     "keeps a TCX flood that runs past the time limit as a file with no laps, stays up, and never asks again",
     { timeout: 60_000 },
