@@ -483,6 +483,31 @@ describe("the Activity review read", () => {
     });
   });
 
+  it("gives each ride its weighted average power and its intervals.icu activity", async () => {
+    const test = await harness({ plan: false });
+    await test.ride(A, MONDAY, 3_600, { name: "Threshold 4×8", load: 96, watts: 214 });
+    await test.ride(B, MONDAY + 1, 3_600, { name: "Spin", load: 20 });
+    await test.ride(C, MONDAY + 2, 3_600, null);
+    await test.store.run("UPDATE session SET summary_json=? WHERE session_key=?", [
+      canonicalJson({ icu_weighted_avg_watts: 229.4 }),
+      A,
+    ]);
+    await test.store.run("UPDATE session SET summary_json=? WHERE session_key=?", [
+      canonicalJson({ icu_weighted_avg_watts: "229" }),
+      B,
+    ]);
+
+    const read = await test.rides();
+
+    expect(
+      read.rides.map((ride) => [ride.activityId, ride.weightedPowerW, ride.intervalsActivityId]),
+    ).toEqual([
+      [C, null, null],
+      [B, null, `i${B.slice(0, 6)}${MONDAY + 1}`],
+      [A, 229, `i${A.slice(0, 6)}${MONDAY}`],
+    ]);
+  });
+
   it("gives rides no match and no Training Weeks without a Plan", async () => {
     const test = await harness({ plan: false });
     await test.ride(A, TODAY, 3_300, { name: "Café ride", load: 41 });

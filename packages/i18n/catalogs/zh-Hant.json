@@ -64,6 +64,68 @@
         "saving": "正在儲存備註…",
         "title": "備註"
       },
+      "planned": {
+        "cell": {
+          "at": "以 {{target}} 騎 {{length}}",
+          "easy": "輕鬆騎 {{length}}",
+          "load": "{{length}} · 負荷 {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}，{{target}}"
+        },
+        "chart": {
+          "captionByTime": "未依計圈對齊，因此停車或較長的暖身會讓曲線偏移。",
+          "captionLaps": "步驟會與檔案中的計圈對齊，因此較長的暖身或等紅燈停車不會讓各組偏移。沒有功率的騎乘會改為顯示心率與計畫區間的對照。",
+          "label": "圖表：計畫步驟以陰影顯示，實際功率以曲線顯示。",
+          "legend": "陰影：計畫 · 曲線：實際",
+          "long": "+{{time}}",
+          "short": "短 {{time}}",
+          "title": "計畫步驟與你的功率（依計圈對齊）",
+          "titleByTime": "計畫步驟與你的功率（依開始後的時間）",
+          "tooMany": "此訓練課表的步驟太多，無法繪製。"
+        },
+        "diff": {
+          "above": "高 {{watts}} W",
+          "asPlanned": "依計畫",
+          "below": "低 {{watts}} W",
+          "both": "{{length}} · {{power}}",
+          "long": "長 {{length}}",
+          "short": "短 {{length}}"
+        },
+        "difference": "差異",
+        "done": "實際",
+        "heartRate": {
+          "ftpTest": "FTP 測試需要功率，因此心率無法設定你的 FTP。",
+          "title": "心率（無功率）",
+          "zone": "計畫：在第 {{zone}} 區間騎 {{planned}}。實際：{{done}}，其中 {{percent}}% 位於第 {{zone}} 心率區間。",
+          "zones": "計畫：在第 {{from}} 至 {{to}} 區間騎 {{planned}}。實際：{{done}}，其中 {{percent}}% 位於第 {{from}} 至 {{to}} 心率區間。"
+        },
+        "length": {
+          "minutes": "{{minutes}} 分鐘",
+          "minutesSeconds": "{{minutes}} 分 {{seconds}} 秒",
+          "seconds": "{{seconds}} 秒"
+        },
+        "line": {
+          "failed": "無法讀取檔案中的計圈，因此只比較整次騎乘。",
+          "lapsDontMatch": "你的計圈與計畫步驟不一致，因此只比較整次騎乘。",
+          "noHeartRateZones": "這次騎乘沒有功率資料，intervals.icu 也沒有它的心率區間，因此只比較時長。",
+          "noLaps": "檔案中找不到計圈，因此只比較整次騎乘。",
+          "noPowerOrHeartRate": "這次騎乘沒有功率和心率資料，因此只比較時長。",
+          "noPowerOverTime": "intervals.icu 有這次騎乘的平均功率，但沒有隨時間變化的功率，因此只比較時長。",
+          "oneLap": "檔案中整次騎乘只有一個計圈，因此只比較整次騎乘。",
+          "reading": "正在讀取檔案中的計圈…"
+        },
+        "notDone": "未完成",
+        "planned": "計畫",
+        "step": {
+          "recoveries": "組間恢復",
+          "recovery": "第 {{rep}} 組後恢復",
+          "rep": "第 {{rep}} 組",
+          "reps": "第 {{first}} 至 {{last}} 組",
+          "repsTwo": "第 {{first}} 和第 {{second}} 組",
+          "whole": "整次騎乘"
+        },
+        "title": "計畫與實際對照"
+      },
       "refreshFailed": "無法重新整理騎乘。這裡顯示的是之前讀取的內容。",
       "retry": "重試",
       "showInCalendar": "在行事曆中顯示",
@@ -75,12 +137,15 @@
         "heartRate": "平均心率",
         "kilometres": "{{kilometres}} 公里",
         "label": "騎乘資料",
+        "laps": "計圈與最佳表現",
         "load": "負荷",
         "notGiven": "未填寫",
         "notRecorded": "未記錄",
+        "openIntervals": "在 intervals.icu 中開啟",
         "power": "平均功率",
         "time": "騎乘時間",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "加權平均功率"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · 無計畫",

@@ -3,6 +3,7 @@ import type { RideFilePort } from "../../../../packages/coach/src/ride-file-icu.
 export interface FakeRideFile {
   readonly laps?: readonly number[] | null;
   readonly fails?: boolean;
+  readonly held?: boolean;
 }
 
 function isoOf(epochS: number): string {
@@ -24,10 +25,13 @@ export function syntheticRideTcx(startS: number, lapSeconds: readonly number[]):
 export function createFakeRideFiles() {
   const files = new Map<string, Uint8Array>();
   const failing = new Set<string>();
+  const held = new Map<string, Promise<void>>();
+  const releases = new Map<string, () => void>();
   const requests: string[] = [];
   const port: RideFilePort = {
     async read(providerActivityId) {
       requests.push(providerActivityId);
+      await held.get(providerActivityId);
       if (failing.has(providerActivityId)) throw new Error("Synthetic ride file download failed.");
       const bytes = files.get(providerActivityId);
       return bytes === undefined ? { kind: "none" } : { kind: "file", bytes };
@@ -39,8 +43,20 @@ export function createFakeRideFiles() {
     file: FakeRideFile,
   ) => {
     if (file.fails === true) failing.add(providerActivityId);
+    if (file.held === true) {
+      held.set(
+        providerActivityId,
+        new Promise((resolve) => {
+          releases.set(providerActivityId, resolve);
+        }),
+      );
+    }
     if (file.laps === null) return;
     files.set(providerActivityId, syntheticRideTcx(ride.startS, file.laps ?? [ride.movingS]));
   };
-  return { port, requests, seed };
+  const release = (providerActivityId: string) => {
+    held.delete(providerActivityId);
+    releases.get(providerActivityId)?.();
+  };
+  return { port, requests, seed, release };
 }

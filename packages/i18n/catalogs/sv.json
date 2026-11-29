@@ -64,6 +64,68 @@
         "saving": "Sparar din anteckning…",
         "title": "Din anteckning"
       },
+      "planned": {
+        "cell": {
+          "at": "{{length}} på {{target}}",
+          "easy": "{{length}} lugnt",
+          "load": "{{length}} · Belastning {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "Inte justerat efter varv, så ett stopp eller en lång uppvärmning förskjuter linjen.",
+          "captionLaps": "Stegen följer varven i din fil, så en lång uppvärmning eller ett stopp vid ett trafikljus förskjuter inte repetitionerna. För en cykeltur utan effekt visar diagrammet i stället din puls mot de planerade zonerna.",
+          "label": "Diagram: planerade steg skuggade, genomförd effekt som en linje.",
+          "legend": "Skuggat: planerat · linje: genomfört",
+          "long": "+{{time}}",
+          "short": "{{time}} kortare",
+          "title": "Planerade steg och din effekt, justerade efter varv",
+          "titleByTime": "Planerade steg och din effekt, efter tid från start",
+          "tooMany": "Det här träningspasset har för många steg för att kunna ritas."
+        },
+        "diff": {
+          "above": "{{watts}} W över",
+          "asPlanned": "Som planerat",
+          "below": "{{watts}} W under",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} längre",
+          "short": "{{length}} kortare"
+        },
+        "difference": "Skillnad",
+        "done": "Genomfört",
+        "heartRate": {
+          "ftpTest": "Ett FTP-test kräver effekt, så pulsen kan inte fastställa din FTP.",
+          "title": "Puls, ingen effekt",
+          "zone": "Planerat: {{planned}} i zon {{zone}}. Genomfört: {{done}}, varav {{percent}}% i pulszon {{zone}}.",
+          "zones": "Planerat: {{planned}} i zonerna {{from}} till {{to}}. Genomfört: {{done}}, varav {{percent}}% i pulszonerna {{from}} till {{to}}."
+        },
+        "length": {
+          "minutes": "{{minutes}} min",
+          "minutesSeconds": "{{minutes}} min {{seconds}} s",
+          "seconds": "{{seconds}} s"
+        },
+        "line": {
+          "failed": "Varven i din fil kunde inte läsas, så bara hela cykelturen jämförs.",
+          "lapsDontMatch": "Dina varv stämmer inte med de planerade stegen, så bara hela cykelturen jämförs.",
+          "noHeartRateZones": "Den här cykelturen har ingen effekt, och intervals.icu har inga pulszoner för den, så bara dess tid jämförs.",
+          "noLaps": "Inga varv hittades i din fil, så bara hela cykelturen jämförs.",
+          "noPowerOrHeartRate": "Den här cykelturen har varken effekt eller puls, så bara dess tid jämförs.",
+          "noPowerOverTime": "intervals.icu har cykelturens medeleffekt, men inte effekten över tid, så bara dess tid jämförs.",
+          "oneLap": "Din fil har ett enda varv för hela cykelturen, så bara hela cykelturen jämförs.",
+          "reading": "Läser varven i din fil…"
+        },
+        "notDone": "Inte genomfört",
+        "planned": "Planerat",
+        "step": {
+          "recoveries": "Återhämtningar",
+          "recovery": "Återhämtning {{rep}}",
+          "rep": "Repetition {{rep}}",
+          "reps": "Repetitioner {{first}} till {{last}}",
+          "repsTwo": "Repetitioner {{first}} och {{second}}",
+          "whole": "Hela cykelturen"
+        },
+        "title": "Planerat mot genomfört"
+      },
       "refreshFailed": "Cykelturerna kunde inte uppdateras. Det här visar det som lästes in tidigare.",
       "retry": "Försök igen",
       "showInCalendar": "Visa i kalendern",
@@ -75,12 +137,15 @@
         "heartRate": "Medelpuls",
         "kilometres": "{{kilometres}} km",
         "label": "Fakta om cykelturen",
+        "laps": "Varv och bästa insatser",
         "load": "Belastning",
         "notGiven": "Inte angivet",
         "notRecorded": "Inte registrerat",
+        "openIntervals": "Öppna i intervals.icu",
         "power": "Medeleffekt",
         "time": "Cykeltid",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "Viktad medeleffekt"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · ingen plan",

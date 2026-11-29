@@ -64,6 +64,68 @@
         "saving": "메모를 저장하는 중…",
         "title": "내 메모"
       },
+      "planned": {
+        "cell": {
+          "at": "{{target}}로 {{length}}",
+          "easy": "{{length}} 가볍게",
+          "load": "{{length}} · 부하 {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "랩 기준으로 맞추지 않아 정지하거나 웜업이 길어지면 선이 밀립니다.",
+          "captionLaps": "단계를 파일의 랩에 맞추므로 웜업이 길거나 신호등에서 멈춰도 회차가 밀리지 않습니다. 파워가 없는 라이딩은 대신 계획한 존과 비교한 심박수를 표시합니다.",
+          "label": "차트: 계획한 단계는 음영으로, 실제 파워는 선으로 표시합니다.",
+          "legend": "음영: 계획 · 선: 실제",
+          "long": "+{{time}}",
+          "short": "{{time}} 부족",
+          "title": "계획한 단계와 내 파워, 랩 기준 정렬",
+          "titleByTime": "계획한 단계와 내 파워, 시작 후 시간 기준",
+          "tooMany": "이 워크아웃은 단계가 너무 많아 그릴 수 없습니다."
+        },
+        "diff": {
+          "above": "{{watts}} W 높음",
+          "asPlanned": "계획대로",
+          "below": "{{watts}} W 낮음",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} 초과",
+          "short": "{{length}} 부족"
+        },
+        "difference": "차이",
+        "done": "실제",
+        "heartRate": {
+          "ftpTest": "FTP 테스트에는 파워가 필요하므로 심박수로는 FTP를 설정할 수 없습니다.",
+          "title": "심박수, 파워 없음",
+          "zone": "계획: 존 {{zone}}에서 {{planned}}. 실제: {{done}}, 그중 {{percent}}%를 심박존 {{zone}}에서 보냈습니다.",
+          "zones": "계획: 존 {{from}}~{{to}}에서 {{planned}}. 실제: {{done}}, 그중 {{percent}}%를 심박존 {{from}}~{{to}}에서 보냈습니다."
+        },
+        "length": {
+          "minutes": "{{minutes}}분",
+          "minutesSeconds": "{{minutes}}분 {{seconds}}초",
+          "seconds": "{{seconds}}초"
+        },
+        "line": {
+          "failed": "파일의 랩을 읽을 수 없어 전체 라이딩만 비교합니다.",
+          "lapsDontMatch": "랩이 계획한 단계와 맞지 않아 전체 라이딩만 비교합니다.",
+          "noHeartRateZones": "이 라이딩에는 파워가 없고 intervals.icu에 심박수 존 정보도 없어 시간만 비교합니다.",
+          "noLaps": "파일에서 랩을 찾을 수 없어 전체 라이딩만 비교합니다.",
+          "noPowerOrHeartRate": "이 라이딩에는 파워와 심박수가 없어 시간만 비교합니다.",
+          "noPowerOverTime": "intervals.icu에 이 라이딩의 평균 파워는 있지만 시간대별 파워는 없어 시간만 비교합니다.",
+          "oneLap": "파일에 라이딩 전체가 하나의 랩으로 기록되어 있어 전체 라이딩만 비교합니다.",
+          "reading": "파일의 랩을 읽는 중…"
+        },
+        "notDone": "미실시",
+        "planned": "계획",
+        "step": {
+          "recoveries": "회차 간 회복",
+          "recovery": "{{rep}}회차 회복",
+          "rep": "{{rep}}회차",
+          "reps": "{{first}}~{{last}}회차",
+          "repsTwo": "{{first}}회차와 {{second}}회차",
+          "whole": "전체 라이딩"
+        },
+        "title": "계획과 실제 비교"
+      },
       "refreshFailed": "라이딩을 새로 고칠 수 없습니다. 이전에 읽은 내용을 표시합니다.",
       "retry": "다시 시도",
       "showInCalendar": "캘린더에서 보기",
@@ -75,12 +137,15 @@
         "heartRate": "평균 심박수",
         "kilometres": "{{kilometres}} km",
         "label": "라이딩 정보",
+        "laps": "랩 및 최고 기록",
         "load": "부하",
         "notGiven": "입력 안 함",
         "notRecorded": "기록되지 않음",
+        "openIntervals": "intervals.icu에서 열기",
         "power": "평균 파워",
         "time": "라이딩 시간",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "가중 평균 파워"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · 계획 없음",

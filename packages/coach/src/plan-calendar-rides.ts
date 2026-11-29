@@ -26,6 +26,12 @@ import {
 import type { PlanCalendarEditDeps } from "./plan-calendar-edit.js";
 import { isoOf, latestRange } from "./plan-calendar-read.js";
 import {
+  comparedIntervalsActivity,
+  readRideFileFacts,
+  rideFileFactsOf,
+  type RideFileFacts,
+} from "./plan-calendar-ride-facts.js";
+import {
   loadRidePlan,
   readHeldBy,
   readPlanSpans,
@@ -219,11 +225,13 @@ function rideView(
   context: RidePlan | null,
   todayDateKey: number,
   ftp: PlanCalendarRide["ftp"],
+  fileFacts: RideFileFacts,
 ): PlanCalendarRide {
   const dateKey = Number(row.localDate.replaceAll("-", ""));
   const seconds = row.movingSeconds ?? row.elapsedSeconds;
   const match: PlanCalendarRideMatch =
     context === null ? { kind: "none" } : rideMatch(row.id, context, todayDateKey);
+  const confirmed = context === null ? undefined : confirmedIn(context, row.id);
   return {
     activityId: row.id,
     dateKey,
@@ -232,11 +240,16 @@ function rideView(
     name: row.title === null || row.title.trim().length === 0 ? null : row.title.trim(),
     kind: rideKind(row.subSport),
     fromIntervals,
+    intervalsActivityId: comparedIntervalsActivity(
+      fileFacts.intervalsActivityIds,
+      confirmed?.record.providerActivityId ?? null,
+    ),
     sport: "cycling",
     durationS: seconds === null ? null : Math.max(0, Math.round(seconds)),
     distanceM: row.distanceMeters,
     load: rounded(row.load, 10_000),
     averagePowerW: rounded(row.averagePowerWatts, 20_000),
+    weightedPowerW: fileFacts.weightedPowerW,
     averageHeartRateBpm: rounded(row.averageHeartRateBpm, 500),
     perceivedExertion: recorded(row.perceivedExertion, 10),
     plan: context === null ? null : ridePlanView(context, dateKey),
@@ -265,6 +278,7 @@ async function ridesInside(
     end: isoOf(range.endDateKey),
   });
   const fromIntervals = await intervalsRides(store, range);
+  const fileFacts = await readRideFileFacts(store, range);
   const ftps = await rideFtp(
     window.rows.map((row) => ({
       activityId: row.id,
@@ -291,6 +305,7 @@ async function ridesInside(
         context,
         todayDateKey,
         ftps.get(row.id) ?? { kind: "unknown" },
+        rideFileFactsOf(fileFacts, row.id),
       ),
       context,
     });

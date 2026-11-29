@@ -64,6 +64,68 @@
         "saving": "Salvataggio della nota…",
         "title": "La tua nota"
       },
+      "planned": {
+        "cell": {
+          "at": "{{length}} a {{target}}",
+          "easy": "{{length}} facile",
+          "load": "{{length}} · Carico {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "Non è allineato per giri, quindi una sosta o un riscaldamento lungo sposta la linea.",
+          "captionLaps": "Le fasi si allineano ai giri del tuo file, quindi un riscaldamento lungo o una sosta a un semaforo non spostano le ripetute. Per un’uscita senza potenza il grafico mostra invece la frequenza cardiaca rispetto alle zone programmate.",
+          "label": "Grafico: fasi programmate ombreggiate, potenza svolta come linea.",
+          "legend": "Ombreggiato: programmato · linea: svolto",
+          "long": "+{{time}}",
+          "short": "{{time}} in meno",
+          "title": "Fasi programmate e la tua potenza, allineate per giro",
+          "titleByTime": "Fasi programmate e la tua potenza, in base al tempo dalla partenza",
+          "tooMany": "Questo allenamento ha troppe fasi per essere mostrato nel grafico."
+        },
+        "diff": {
+          "above": "{{watts}} W in più",
+          "asPlanned": "Come programmato",
+          "below": "{{watts}} W in meno",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} in più",
+          "short": "{{length}} in meno"
+        },
+        "difference": "Differenza",
+        "done": "Svolto",
+        "heartRate": {
+          "ftpTest": "Un test FTP richiede la potenza, quindi la frequenza cardiaca non può impostare la tua FTP.",
+          "title": "Frequenza cardiaca, senza potenza",
+          "zone": "Programmato: {{planned}} in zona {{zone}}. Svolto: {{done}}, di cui il {{percent}}% in zona di frequenza cardiaca {{zone}}.",
+          "zones": "Programmato: {{planned}} nelle zone da {{from}} a {{to}}. Svolto: {{done}}, di cui il {{percent}}% nelle zone di frequenza cardiaca da {{from}} a {{to}}."
+        },
+        "length": {
+          "minutes": "{{minutes}} min",
+          "minutesSeconds": "{{minutes}} min {{seconds}} s",
+          "seconds": "{{seconds}} s"
+        },
+        "line": {
+          "failed": "Non è stato possibile leggere i giri del tuo file, quindi viene confrontata solo l’intera uscita.",
+          "lapsDontMatch": "I tuoi giri non corrispondono alle fasi programmate, quindi viene confrontata solo l’intera uscita.",
+          "noHeartRateZones": "Questa uscita non ha potenza e intervals.icu non ha zone di frequenza cardiaca per essa, quindi viene confrontata solo la sua durata.",
+          "noLaps": "Nel tuo file non sono stati trovati giri, quindi viene confrontata solo l’intera uscita.",
+          "noPowerOrHeartRate": "Questa uscita non ha potenza né frequenza cardiaca, quindi viene confrontata solo la sua durata.",
+          "noPowerOverTime": "intervals.icu ha la potenza media di questa uscita, ma non la sua potenza nel tempo, quindi viene confrontata solo la sua durata.",
+          "oneLap": "Il tuo file ha un solo giro per tutta l’uscita, quindi viene confrontata solo l’intera uscita.",
+          "reading": "Lettura dei giri nel tuo file…"
+        },
+        "notDone": "Non svolto",
+        "planned": "Programmato",
+        "step": {
+          "recoveries": "Recuperi",
+          "recovery": "Recupero {{rep}}",
+          "rep": "Ripetuta {{rep}}",
+          "reps": "Ripetute da {{first}} a {{last}}",
+          "repsTwo": "Ripetute {{first}} e {{second}}",
+          "whole": "Intera uscita"
+        },
+        "title": "Programmato e svolto a confronto"
+      },
       "refreshFailed": "Impossibile aggiornare le uscite. Viene mostrato ciò che era stato letto prima.",
       "retry": "Riprova",
       "showInCalendar": "Mostra nel calendario",
@@ -75,12 +137,15 @@
         "heartRate": "Frequenza cardiaca media",
         "kilometres": "{{kilometres}} km",
         "label": "Dati dell’uscita",
+        "laps": "Giri e migliori sforzi",
         "load": "Carico",
         "notGiven": "Non indicato",
         "notRecorded": "Non registrato",
+        "openIntervals": "Apri in intervals.icu",
         "power": "Potenza media",
         "time": "Tempo in sella",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "Potenza media ponderata"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · nessun piano",

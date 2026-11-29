@@ -64,6 +64,68 @@
         "saving": "メモを保存中…",
         "title": "メモ"
       },
+      "planned": {
+        "cell": {
+          "at": "{{target}}で{{length}}",
+          "easy": "{{length}}軽め",
+          "load": "{{length}} · 負荷{{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}、{{target}}"
+        },
+        "chart": {
+          "captionByTime": "ラップで揃えていないため、停止や長めのウォームアップがあると線がずれます。",
+          "captionLaps": "ステップをファイル内のラップに揃えるため、長めのウォームアップや信号での停止があっても各回の位置はずれません。パワーのないライドでは、代わりに心拍数を予定のゾーンと比べて表示します。",
+          "label": "グラフ: 予定のステップを網掛けで、実施したパワーを線で示しています。",
+          "legend": "網掛け: 予定 · 線: 実施",
+          "long": "+{{time}}",
+          "short": "{{time}}短い",
+          "title": "予定のステップとパワー（ラップごとに揃えて表示）",
+          "titleByTime": "予定のステップとパワー（スタートからの時間で表示）",
+          "tooMany": "このワークアウトはステップが多すぎるため、グラフを描けません。"
+        },
+        "diff": {
+          "above": "{{watts}} W高い",
+          "asPlanned": "予定どおり",
+          "below": "{{watts}} W低い",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}}長い",
+          "short": "{{length}}短い"
+        },
+        "difference": "差",
+        "done": "実施",
+        "heartRate": {
+          "ftpTest": "FTPテストにはパワーが必要なため、心拍数からFTPを設定することはできません。",
+          "title": "心拍数（パワーなし）",
+          "zone": "予定: ゾーン{{zone}}で{{planned}}。実施: {{done}}、そのうち{{percent}}%が心拍ゾーン{{zone}}でした。",
+          "zones": "予定: ゾーン{{from}}〜{{to}}で{{planned}}。実施: {{done}}、そのうち{{percent}}%が心拍ゾーン{{from}}〜{{to}}でした。"
+        },
+        "length": {
+          "minutes": "{{minutes}}分",
+          "minutesSeconds": "{{minutes}}分{{seconds}}秒",
+          "seconds": "{{seconds}}秒"
+        },
+        "line": {
+          "failed": "ファイル内のラップを読み取れなかったため、ライド全体のみを比較します。",
+          "lapsDontMatch": "ラップが予定のステップと一致しないため、ライド全体のみを比較します。",
+          "noHeartRateZones": "このライドにはパワーがなく、intervals.icu にも心拍ゾーンがないため、時間のみを比較します。",
+          "noLaps": "ファイル内にラップが見つからなかったため、ライド全体のみを比較します。",
+          "noPowerOrHeartRate": "このライドにはパワーも心拍数もないため、時間のみを比較します。",
+          "noPowerOverTime": "intervals.icu にはこのライドの平均パワーはありますが、時間ごとのパワーがないため、時間のみを比較します。",
+          "oneLap": "ファイルにはライド全体で1つのラップしかないため、ライド全体のみを比較します。",
+          "reading": "ファイル内のラップを読み込んでいます…"
+        },
+        "notDone": "未実施",
+        "planned": "予定",
+        "step": {
+          "recoveries": "各回のリカバリー",
+          "recovery": "{{rep}}回目のリカバリー",
+          "rep": "{{rep}}回目",
+          "reps": "{{first}}〜{{last}}回目",
+          "repsTwo": "{{first}}回目と{{second}}回目",
+          "whole": "ライド全体"
+        },
+        "title": "予定と実施の比較"
+      },
       "refreshFailed": "ライドを更新できませんでした。以前に読み込んだ内容を表示しています。",
       "retry": "再試行",
       "showInCalendar": "カレンダーで表示",
@@ -75,12 +137,15 @@
         "heartRate": "平均心拍数",
         "kilometres": "{{kilometres}} km",
         "label": "ライドのデータ",
+        "laps": "ラップとベスト記録",
         "load": "負荷",
         "notGiven": "未入力",
         "notRecorded": "記録なし",
+        "openIntervals": "intervals.icuで開く",
         "power": "平均パワー",
         "time": "ライド時間",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "加重平均パワー"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · プランなし",

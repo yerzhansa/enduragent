@@ -9,10 +9,12 @@ import type {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACTIVITY_REVIEW_START } from "../src/activity-review/controller";
 import { FTP_PANEL_START, type FtpPanelState } from "../src/activity-review/ftp-controller";
+import { RIDE_DETAIL_NONE } from "../src/activity-review/ride-detail-controller";
 import type { ActivityReviewActions, FtpActions } from "../src/state/activity-review-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { ActivityReviewView } from "../src/ui/activity-review/ActivityReviewView";
-import { TODAY, planWorkout, ride, rides } from "./activity-review-fixture";
+import { TODAY, planWorkout, ride, rideId, rides } from "./activity-review-fixture";
+import { stepsDetail } from "./planned-done-fixture";
 
 const THRESHOLD = planWorkout(2, 19980819, "Threshold 4×8", 4_800);
 
@@ -128,6 +130,19 @@ function show(
   return bound;
 }
 
+function showTargets(letter: string): void {
+  act(() => {
+    useEnduragentStore.setState({
+      rideDetail: {
+        kind: "ready",
+        activityId: rideId(letter),
+        detail: stepsDetail(),
+        waitedForLaps: false,
+      },
+    });
+  });
+}
+
 function ready(read: PlanCalendarFtpRead, extra: Partial<FtpPanelState> = {}): FtpPanelState {
   return { kind: "ready", read, open: true, busy: null, notice: "none", ...extra } as FtpPanelState;
 }
@@ -143,6 +158,7 @@ afterEach(() => {
       activityReviewActions: null,
       ftpPanel: FTP_PANEL_START,
       ftpActions: null,
+      rideDetail: RIDE_DETAIL_NONE,
     });
   });
 });
@@ -150,6 +166,7 @@ afterEach(() => {
 describe("FTP on Activity review", () => {
   it("says which FTP the ride's targets used and opens the FTP history", async () => {
     const actions = show(ready(ftpRead(), { open: false }));
+    showTargets("b");
     render(<ActivityReviewView />);
     expect(text(document.querySelector("[data-ride-ftp]"))).toBe(
       "Targets use FTP 282 W, set by you in intervals.icu on 13 Jul.FTP history",
@@ -197,6 +214,7 @@ describe("FTP on Activity review", () => {
         },
       }),
     ]);
+    showTargets("d");
     render(<ActivityReviewView />);
     expect(text(document.querySelector("[data-ride-ftp]"))).toBe(
       "Targets use FTP 282 W from intervals.icu.FTP history",
@@ -409,7 +427,7 @@ describe("the FTP history panel", () => {
       undefined,
       bound,
     );
-    const notice = screen.getByRole("status");
+    const notice = within(screen.getByRole("complementary", { name: "FTP" })).getByRole("status");
     expect(notice).toHaveTextContent(
       "Your FTP in intervals.icu is now 288 W. Every planned workout follows it from today.",
     );
