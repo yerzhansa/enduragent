@@ -303,7 +303,11 @@ describe("lead: Setup and Coach saving routes at the same time", () => {
           coach: coachState.active,
         },
         "Setup and Coach show one route while the coach runs another",
-      ).toEqual({ running: main.active, setup: main.active, coach: main.active });
+      ).toEqual({
+        running: main.active,
+        setup: { kind: "listed", ...main.active },
+        coach: main.active,
+      });
     },
   );
   it.each([
