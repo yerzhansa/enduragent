@@ -32,7 +32,6 @@ import {
   CHAT_DECISION_FAILURE_COPY,
   CHAT_DECISION_LOAD_FAILURE_COPY,
   CHAT_DECISION_SKIP_FAILURE_COPY,
-  CHAT_DRAFT_SAVE_FAILURE_COPY,
   CHAT_EMPTY_RESPONSE_COPY,
   CHAT_FAILURE_COPY,
   CHAT_PLAN_CREATION_CONTINUE_MISSING_COPY,
@@ -110,6 +109,7 @@ import {
   type TranscriptPage,
 } from "./hydration";
 import { COACH_RESPONSE_CODE_UNIT_LIMIT, COACH_TURN_EVENT_LIMIT } from "./limits";
+import { createFailedDraftSaveTracker, sendStopRequest } from "./failed-draft-save";
 
 export function createChatController(input: {
   readonly clients: DesktopCoachClientProvider;
@@ -172,7 +172,7 @@ export function createChatController(input: {
   let queueMutationCount = 0;
   let attachmentSurface: ChatAttachmentComposerReadModel | null = null;
   let attachmentAdmissions: readonly AttachmentAdmissionReadModel[] = [];
-  let draftError: string | null = null;
+  const failedDraftSaves = createFailedDraftSaveTracker();
   let attachmentError: string | null = null;
   let attachmentTextRevision = 0;
   let attachmentTextSaveTask: Promise<void> = Promise.resolve();
@@ -299,7 +299,7 @@ export function createChatController(input: {
             value: attachmentSurface,
             admissions: attachmentAdmissions,
             busy: attachmentBusyTokens.size > 0,
-            draftError,
+            draftError: failedDraftSaves.error(),
             error: attachmentError,
           },
           sentHandoffMessageIds,
@@ -456,7 +456,7 @@ export function createChatController(input: {
     attachmentSurface = nextAttachmentSurface;
     attachmentAdmissions = [];
     clearDroppedAttachmentAdmissions();
-    draftError = null;
+    failedDraftSaves.clear();
     attachmentError = null;
     stalledDrainHeadId = null;
     sequence += 1;
@@ -578,7 +578,7 @@ export function createChatController(input: {
       const callAbortController = new AbortController();
       let client: DesktopCoachClient | undefined;
       let stopRequested = false;
-      let stopTask: Promise<void> | undefined;
+      let stopSent = false;
       const current = (): boolean => !disposed && state.activeTurn?.requestKey === requestKey;
       const preserveInterruptedQueueOrigin = (): void => {
         interruptedQueueOrigin =
@@ -593,12 +593,9 @@ export function createChatController(input: {
       };
       const requestStop = (): void => {
         stopRequested = true;
-        if (client === undefined || boundTurnId === undefined || stopTask !== undefined) return;
-        const stopClient = client;
-        const stopTurnId = boundTurnId;
-        stopTask = reportBestEffortAsync("desktop-chat-stop-chat-failed", () =>
-          stopClient.call("stopChat", { chatId: DESKTOP_CHAT_ID, turnId: stopTurnId }),
-        );
+        if (client === undefined || boundTurnId === undefined || stopSent) return;
+        stopSent = true;
+        sendStopRequest(client, boundTurnId, () => (stopSent = false));
       };
       activeStopRequest = { requestKey, request: requestStop };
 
@@ -1298,7 +1295,7 @@ export function createChatController(input: {
       let protocolFault = false;
       const callAbortController = new AbortController();
       let stopRequested = false;
-      let stopTask: Promise<void> | undefined;
+      let stopSent = false;
       const current = (): boolean =>
         !disposed &&
         state.activeTurn?.requestKey === requestKey &&
@@ -1310,12 +1307,9 @@ export function createChatController(input: {
       };
       const requestStop = (): void => {
         stopRequested = true;
-        if (client === undefined || boundTurnId === undefined || stopTask !== undefined) return;
-        const stopClient = client;
-        const stopTurnId = boundTurnId;
-        stopTask = reportBestEffortAsync("desktop-chat-stop-chat-failed", () =>
-          stopClient.call("stopChat", { chatId: DESKTOP_CHAT_ID, turnId: stopTurnId }),
-        );
+        if (client === undefined || boundTurnId === undefined || stopSent) return;
+        stopSent = true;
+        sendStopRequest(client, boundTurnId, () => (stopSent = false));
       };
       activeStopRequest = { requestKey, request: requestStop };
       const callOptions = {
@@ -1657,9 +1651,10 @@ export function createChatController(input: {
 
   render();
   initialized = true;
-  const clearSubmittedDraftError = (submittedTextRevision: number): void => {
-    if (submittedTextRevision === attachmentTextRevision) draftError = null;
-  };
+  const stopFollowingConnections = input.clients.onConnectionOpen(() => {
+    const text = failedDraftSaves.retryTextFor(attachmentTextRevision);
+    if (text !== undefined) saveAttachmentDraftText(text);
+  });
   function saveAttachmentDraftText(text: string): void {
     const ownership = beginAttachmentWrite(false);
     if (ownership === null) return;
@@ -1681,7 +1676,7 @@ export function createChatController(input: {
             return;
           }
           attachmentSurface = surface;
-          draftError = null;
+          failedDraftSaves.clear();
           render();
         } catch {
           if (
@@ -1690,7 +1685,7 @@ export function createChatController(input: {
           ) {
             return;
           }
-          draftError = CHAT_DRAFT_SAVE_FAILURE_COPY;
+          failedDraftSaves.record(text, textRevision);
           render();
         }
       })
@@ -2143,7 +2138,7 @@ export function createChatController(input: {
           reduce({ type: "announce", announcement: FEEDBACK_FAILED_COPY });
           return false;
         }
-        clearSubmittedDraftError(submittedTextRevision);
+        failedDraftSaves.clearThrough(submittedTextRevision);
         reduce({ type: "announce", announcement: FEEDBACK_SENT_COPY });
         if (
           attachmentGenerationIsCurrent(submittedAttachmentGeneration) &&
@@ -2167,7 +2162,7 @@ export function createChatController(input: {
         else if (planCreationPaused) controller.continuePlanCreation();
         else return false;
         if (disposed || planCreation === null) return false;
-        clearSubmittedDraftError(submittedTextRevision);
+        failedDraftSaves.clearThrough(submittedTextRevision);
         if (
           attachmentGenerationIsCurrent(submittedAttachmentGeneration) &&
           submittedTextRevision === attachmentTextRevision
@@ -2203,7 +2198,7 @@ export function createChatController(input: {
           publishChange({ error: PLAN_CHANGE_TEXT_LENGTH_COPY });
           return false;
         }
-        clearSubmittedDraftError(submittedTextRevision);
+        failedDraftSaves.clearThrough(submittedTextRevision);
         publishChange({ busy: true, error: null, notice: null });
         reduce({
           type: "append-athlete-message",
@@ -2254,7 +2249,7 @@ export function createChatController(input: {
               attachmentSurface =
                 attachmentSurface === null ? null : { ...attachmentSurface, draft: null };
             }
-            clearSubmittedDraftError(submittedTextRevision);
+            failedDraftSaves.clearThrough(submittedTextRevision);
             planCreationNotice = null;
             stalledDrainHeadId = null;
             applyQueueSnapshot(acknowledged);
@@ -3028,6 +3023,7 @@ export function createChatController(input: {
     },
     dispose() {
       disposed = true;
+      stopFollowingConnections();
       activeStopRequest = undefined;
       interruptedQueueOrigin = undefined;
       hydrator.dispose();
