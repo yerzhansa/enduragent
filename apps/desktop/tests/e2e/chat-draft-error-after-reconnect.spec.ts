@@ -10,7 +10,6 @@ import { TRAINING_CURRENT_ATHLETE_STATE } from "../helpers/training-current-athl
 const TOKEN = "d".repeat(43);
 const DRAFT = "Synthetic question for the coach about tomorrow's ride";
 const DRAFT_ERROR = "Couldn’t reach the coach, so your message is still in the box.";
-const RESAVE_ANSWER_MS = 1_500;
 
 interface ScriptRequest {
   readonly method: string;
@@ -101,6 +100,7 @@ class ReconnectingCoach {
   readonly draftSavesAfterDrop: string[] = [];
   private readonly syncRelease = deferred<void>();
   private readonly heldSaveRelease = deferred<void>();
+  private readonly resaveRelease = deferred<void>();
   private readonly athleteStateReads: boolean[] = [];
   private holdingDraftSave = false;
   connectionDropped = false;
@@ -114,6 +114,10 @@ class ReconnectingCoach {
     this.heldSaveRelease.resolve();
   }
 
+  releaseResave(): void {
+    this.resaveRelease.resolve();
+  }
+
   athleteStateReadsAfterSync(): number {
     return this.athleteStateReads.filter((afterSync) => afterSync).length;
   }
@@ -122,7 +126,7 @@ class ReconnectingCoach {
     const text = (params as { readonly text: string }).text;
     if (this.connectionDropped) {
       this.draftSavesAfterDrop.push(text);
-      await new Promise((resolve) => setTimeout(resolve, RESAVE_ANSWER_MS));
+      await this.resaveRelease.promise;
     } else if (text === DRAFT && !this.holdingDraftSave) {
       this.holdingDraftSave = true;
       this.draftSaveHeld.resolve();
@@ -271,24 +275,29 @@ const test = base.extend<{ desktop: Desktop }>({
       }
       await context.route(/^https?:\/\//u, (route) => route.abort("blockedbyclient"));
       await context.tracing.start({ screenshots: true, snapshots: true }).catch(() => undefined);
-      const shell = page.locator("[data-shell]");
-      await expect(shell).toHaveAttribute("data-onboarding", "settled", { timeout: 30_000 });
-      await context.addInitScript(trackCoachSockets);
-      await page.reload();
-      await expect(shell).toHaveAttribute("data-onboarding", "settled", { timeout: 30_000 });
-      await expect
-        .poll(() => page.evaluate(trackedSocketCount), {
-          message: "The window's coach connection is tracked after the reload",
-        })
-        .toBeGreaterThan(0);
-      await use({ page, coach });
-      const failed = testInfo.status !== testInfo.expectedStatus;
-      await context.tracing
-        .stop(failed ? { path: testInfo.outputPath("trace.zip") } : undefined)
-        .catch(() => undefined);
+      try {
+        const shell = page.locator("[data-shell]");
+        await expect(shell).toHaveAttribute("data-onboarding", "settled", { timeout: 30_000 });
+        await context.addInitScript(trackCoachSockets);
+        await page.reload();
+        await expect(shell).toHaveAttribute("data-onboarding", "settled", { timeout: 30_000 });
+        await expect
+          .poll(() => page.evaluate(trackedSocketCount), {
+            message: "The window's coach connection is tracked after the reload",
+          })
+          .toBeGreaterThan(0);
+        await use({ page, coach });
+      } finally {
+        coach.releaseResave();
+        const failed = testInfo.status !== testInfo.expectedStatus;
+        await context.tracing
+          .stop(failed ? { path: testInfo.outputPath("trace.zip") } : undefined)
+          .catch(() => undefined);
+      }
     } finally {
       coach.finishSync();
       coach.releaseHeldDraftSave();
+      coach.releaseResave();
       if (fixture !== undefined) {
         const surfaces = (["console", "stderr", "dom"] as const).map(
           (surface) => `${surface}\n${fixture?.readCapturedSurface(surface) ?? ""}`,
@@ -336,6 +345,7 @@ test("after the connection drops while a typed message is being saved, the windo
   const dropped = await page.evaluate(dropCoachSockets);
   expect(dropped).toBeGreaterThan(0);
   await expect(draftError, "The chat box says the message could not reach the coach").toBeVisible();
+  coach.releaseResave();
   await expect
     .poll(() => page.evaluate(syncDetails), {
       message: "The sidebar showed that the connection was interrupted during the sync",
