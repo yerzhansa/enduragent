@@ -12,7 +12,7 @@
     "structuralNegativeControls": 4
   },
   "sourceRevision": {
-    "commit": "f82a9d6c660de26a0407fb3e5291b46d80f97c8e",
+    "commit": "f74d02c77a6fa9eb08825f532670a400df7bda8c",
     "dirty": true
   },
   "identity": {
@@ -24,7 +24,7 @@
     },
     "applicationSource": {
       "fileCount": 352,
-      "sha256": "7f5e5e77e9718477209d0ffe5d17ea8e14c18e763a7aab7d48800318fd99ca76"
+      "sha256": "7bdac486f7d4aefbcbf736ebe32f6914e613d4a43a80887f25a6ae7d2e2053a2"
     },
     "verificationSource": {
       "fileCount": 12,
@@ -32,7 +32,7 @@
     },
     "applicationBuild": {
       "fileCount": 46,
-      "sha256": "9620be27bb2ec2e030fe709b3c81f39fdd60fd964d22bbe338f94fecd6b4de77",
+      "sha256": "c161e30dfcd2dd0e1dc9c480554735811be6bc9a909365c9584f6568a2910c0d",
       "desktopVersion": "0.8.0",
       "rendererVersion": "0.6.0"
     },
@@ -112,21 +112,21 @@
   },
   "scenarioMappings": {},
   "screenshots": {
-    "compact-dark/desktop--chat-empty.png": "da7443787d3b80dbdd77241417eccc5789f51b88d5a8711f5f7b2215f2fdfc66",
-    "compact-dark/desktop--chat-sync-failed.png": "9ed3b40128231c0899eff38b1b2439755be097c76465552fe662899034f94e3f",
-    "compact-dark/desktop--chat-syncing.png": "f5a25fe49f885eeee4b9eafd5c1186bfd9863f443932fc2e634adf38636ef3a9",
-    "compact-dark/desktop--settings-preferences.png": "0431c63dd259f0373367e8aa2636e07787f1a760d3a6be3a221a9b2bfafb9887",
-    "compact-light/desktop--chat-empty.png": "eaa262a4784bcb129c00758624cdc5df66ae3adef0faac8e0c8b42bfd058aea2",
-    "compact-light/desktop--chat-sync-failed.png": "a5d758713d6177add4edb5e1b47a3e7ed783156cd84abee1573d37796ee48a71",
-    "compact-light/desktop--chat-syncing.png": "79c67526f10031a9a0d62ecde05cd0a2d8c192017e0b1a07d853d341b05bb721",
-    "compact-light/desktop--settings-preferences.png": "9da39d7a77f32ef525a06a9754140aed61e55328c13c660adc17d8fd01946fe4",
-    "wide-dark/desktop--chat-empty.png": "2e7eade3c7d0a86e8864654859d8e3b1229d784bceb03e8d49cb6322a153e9f0",
-    "wide-dark/desktop--chat-sync-failed.png": "84229d0e16d571a43c64602fe089d0ebdc5d5227fe6845be34b4aa2c23b3b20e",
-    "wide-dark/desktop--chat-syncing.png": "015e57093386410830198e80cb996311d0659e252e8b83911f8e3edfb547990b",
-    "wide-dark/desktop--settings-preferences.png": "7cd1821bde8cbc929ab4d021d0f677a1d5861c74b3be817582650f17cf8c8091",
-    "wide-light/desktop--chat-empty.png": "024b4a08bb3c6601965faa1f6712ae06cf59ea63b1cd36c38c43e881b53a5c80",
-    "wide-light/desktop--chat-sync-failed.png": "4e0abb5cbfcedf82f650575efd6ccdd09416ad51ec1c01e1c731a628f0cf5ec6",
-    "wide-light/desktop--chat-syncing.png": "76f47b24c44037a1f9396f113599bbb5b14468a5da54c916330edaeb9224fcad",
-    "wide-light/desktop--settings-preferences.png": "4778b4c3708a8125af43c4c1bd5bc3eaa529b17a8c5ac79280b8af4923b57a23"
+    "compact-dark/desktop--chat-empty.png": "bc15596229ccdeb5c9390a03f1f6eee9e25a0a46af59013aa3bbadf8993e7c2c",
+    "compact-dark/desktop--chat-sync-failed.png": "1f64cd3869903950e13721476a4aca1b3bc0f91ddce9d0cb21571ebf62b35ca6",
+    "compact-dark/desktop--chat-syncing.png": "4ccc1e484023db6dfdbe6944b42d21f91012152dffc298de29e925d05d94113b",
+    "compact-dark/desktop--settings-preferences.png": "1591cbb028f6583d99e1f05bb21af5db11d3711c548e3fe19e4244f0c846c409",
+    "compact-light/desktop--chat-empty.png": "77d7ecefb91266b484ada59a22762c388b33c00bc9aaa493997a16b054ce3c9d",
+    "compact-light/desktop--chat-sync-failed.png": "a4f8453f9c7831b3bcfd6533874dd6f2c30ac720b928cd83ef7b94dd80f6889f",
+    "compact-light/desktop--chat-syncing.png": "825048ca4bb4d9cf6d37d996c4f07cd99b822f128c4988edc01d8aa8b90fc36c",
+    "compact-light/desktop--settings-preferences.png": "589863d28b3d8961d2b52d34ae06772c8aecf71932420fd695c24fca1ae1876a",
+    "wide-dark/desktop--chat-empty.png": "4f502d76cddfe12698d052df40bf2e8a27c7d70b6d2be11f36cdab323412042f",
+    "wide-dark/desktop--chat-sync-failed.png": "8ab642ea534f00f4c7fed8f1ca0da600e4ef4ca0dd86e2eb29e3c4e9086af5f5",
+    "wide-dark/desktop--chat-syncing.png": "d66da95270d4ae9c81ad07616fc2e7522c16932696a6f2728a1a13e970a5cd6a",
+    "wide-dark/desktop--settings-preferences.png": "53cf05d589282f22ab2aa70f00cd5d5daf028464785ddfa892b5a412b32d3879",
+    "wide-light/desktop--chat-empty.png": "e81547fe0c06684bb39cb4e933fc4db64946b2669f908c3a91b46854af473985",
+    "wide-light/desktop--chat-sync-failed.png": "a06d8ebd3d37d659328bde28a65f0be3ea199471646c7645699468d4230ce839",
+    "wide-light/desktop--chat-syncing.png": "9c725a6e00c924b19d1b5c7e4fb9f3666e7dbf66b472bc38368bfbbe186b61ee",
+    "wide-light/desktop--settings-preferences.png": "bd0347c5f9a909dadb4aab9985514d853ccee1b8e73bf7079cd1df18f4e40458"
   }
 }
