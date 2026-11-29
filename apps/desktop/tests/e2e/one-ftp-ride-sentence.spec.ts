@@ -148,6 +148,19 @@ for (const theme of THEMES) {
         "8 min at 274, 276, 279 W",
         { timeout: 20_000 },
       );
+      await page.evaluate(() => {
+        const reasons: string[] = [];
+        const look = (): void => {
+          const text = document.querySelector("[data-ftp-proposal] p")?.textContent ?? "";
+          if (text !== "" && reasons.at(-1) !== text) reasons.push(text);
+        };
+        new MutationObserver(look).observe(document.body, {
+          subtree: true,
+          childList: true,
+          characterData: true,
+        });
+        Reflect.set(window, "ftpReasonsSeen", reasons);
+      });
       await page.locator("[data-ride-ftp]").getByRole("button", { name: "FTP history" }).click();
       const sheet = page.getByRole("complementary", { name: "FTP" });
       const card = sheet.getByRole("region", { name: "The coach’s FTP proposal" });
@@ -168,6 +181,14 @@ for (const theme of THEMES) {
         `, 3% or more above 282 W. ${workoutName} on ${date} held 274 to 279 W with heart rate level. The coach proposes 288 W, just under your lowest estimate in 14 days (291 W).`,
       );
       await expect(reason).toHaveText(/^eFTP has read 291 W since /u);
+      const seen = await page.evaluate(() => Reflect.get(window, "ftpReasonsSeen"));
+      const reasons = Array.isArray(seen) ? seen.map(String) : [];
+      const sentence = `${workoutName} on ${date} held 274 to 279 W with heart rate level.`;
+      expect(reasons.length, "the FTP sheet showed a reason").toBeGreaterThan(0);
+      expect(
+        reasons.filter((text) => !text.includes(sentence)),
+        "the FTP sheet first showed the reason without the ride sentence",
+      ).toEqual([]);
       await snap(scenario, `ftp-proposal-ride-sentence-${theme}`, sheet);
     } finally {
       await close(scenario);
