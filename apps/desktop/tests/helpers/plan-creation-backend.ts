@@ -1214,6 +1214,17 @@ fingerprint,created_at_ms,device_id,hlc_physical_ms,hlc_counter
     );
   }
 
+  async markFtpTestRide(planWorkoutId: string, activityId: string, name: string): Promise<void> {
+    const store = this.requireStore();
+    await store.run("UPDATE plan_workout SET name=? WHERE id=?", [name, planWorkoutId]);
+    await store.run(
+      `UPDATE plan_workout_match SET provider_activity_id=(
+        SELECT external_id FROM source_record WHERE session_key=? AND source='intervals-icu'
+      ) WHERE activity_id=? AND plan_workout_id=?`,
+      [activityId, activityId, planWorkoutId],
+    );
+  }
+
   async inspectActivation() {
     const store = this.requireStore();
     return {

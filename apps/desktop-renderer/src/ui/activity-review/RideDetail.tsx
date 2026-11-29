@@ -10,6 +10,7 @@ import { CoachVerdict } from "./CoachVerdict";
 import { RideFtpLine } from "./FtpLine";
 import { PlannedAgainstDone } from "./PlannedDone";
 import { useReviewText } from "./review-text";
+import { RideNext } from "./RideNext";
 import { RideNote } from "./RideNote";
 
 interface ChoiceProps {
@@ -342,6 +343,7 @@ export function RideDetail(props: {
       />
       <PlannedAgainstDone ride={props.ride} />
       <RideFtpLine ride={props.ride} />
+      <RideNext read={props.read} ride={props.ride} actions={props.actions} />
       <Stats ride={props.ride} />
       <RideNote state={props.review} actions={props.actions} />
     </article>

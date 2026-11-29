@@ -283,6 +283,18 @@
         "sourceYou": "{{date}}에 intervals.icu에서 직접 설정함",
         "title": "FTP",
         "unavailable": "FTP를 읽을 수 없습니다. 이 창을 닫고 다시 시도하세요."
+      },
+      "next": {
+        "askPlan": "코치에게 계획 요청",
+        "askPlanDraft": "훈련 계획을 세우도록 도와주세요.",
+        "ftpTest": "FTP 테스트가 끝났습니다. 다음 워크아웃 전에 테스트가 제안하는 FTP를 확인하세요.",
+        "noPlan": "아직 계획이 없어 예정된 일정이 없습니다.",
+        "openDay": "{{weekday}} 워크아웃 열기",
+        "openWorkout": "워크아웃 열기",
+        "reviewFtp": "FTP 제안 검토",
+        "title": "다음",
+        "workout": "{{day}}: {{name}}, {{duration}}.",
+        "workoutNoLength": "{{day}}: {{name}}."
       }
     }
   },

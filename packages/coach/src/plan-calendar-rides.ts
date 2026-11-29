@@ -31,6 +31,7 @@ import {
   rideFileFactsOf,
   type RideFileFacts,
 } from "./plan-calendar-ride-facts.js";
+import { readNextWorkout } from "./plan-calendar-ride-next.js";
 import {
   loadRidePlan,
   readHeldBy,
@@ -405,7 +406,9 @@ export async function readRides(
       ridePlanLoader(deps.store, { spans, heldBy }),
       deps.rideFtp,
     );
-    return { status: "rides", todayDateKey, rides: shown.map((entry) => entry.ride) };
+    const rides = shown.map((entry) => entry.ride);
+    const nextWorkout = await readNextWorkout(deps.store, spans, rides, todayDateKey);
+    return { status: "rides", todayDateKey, rides, nextWorkout };
   });
 }
 

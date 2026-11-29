@@ -12220,6 +12220,46 @@
       "sourceHash": "94d6e9d536db64ad8bc1aae2aaa0bb104f9f4e98c327931e3516151e3eab7f79",
       "translatedBy": "model"
     },
+    "activity.review.next.askPlan": {
+      "sourceHash": "99271340f8a05b87e02188e8601a9d662a620e7618bdbb78af0c3bcb0c080380",
+      "translatedBy": "model"
+    },
+    "activity.review.next.askPlanDraft": {
+      "sourceHash": "a2aa6bfcb098da5b535e5a7db52937c330a23a97991bb47f0b0c4ece83eed6d2",
+      "translatedBy": "model"
+    },
+    "activity.review.next.ftpTest": {
+      "sourceHash": "a2802587f40ead68756889c0c8c8b5653bcb95f259e7fc0c44825f52e6536d5e",
+      "translatedBy": "model"
+    },
+    "activity.review.next.noPlan": {
+      "sourceHash": "77cec7f94d4eb5c237b70ef0e96da79c678368796f43d071033143bd6dcdbede",
+      "translatedBy": "model"
+    },
+    "activity.review.next.openDay": {
+      "sourceHash": "6f9c5b6d1ec49d40aa80e75fb47d32d796f74c407b0cea6eec677c2eabf17939",
+      "translatedBy": "model"
+    },
+    "activity.review.next.openWorkout": {
+      "sourceHash": "d97279a3d5094c00bcb3eff0751d23d36853f10362f96317e211f345466c9d57",
+      "translatedBy": "model"
+    },
+    "activity.review.next.reviewFtp": {
+      "sourceHash": "15ae7aa42b6c6e5e52d23d8c0c78bfc34ef5c136dfc59462a5c38ccfd79fefe1",
+      "translatedBy": "model"
+    },
+    "activity.review.next.title": {
+      "sourceHash": "1ff57a29d7c9d11bdf61c1b80f2b289b44c1ea844824d4b94a0d52b6ba5fc858",
+      "translatedBy": "model"
+    },
+    "activity.review.next.workout": {
+      "sourceHash": "dcc12a9dd5d7b02c86ceb4dad98af5050c6aa07797bb924574839c7cd2b6a2a2",
+      "translatedBy": "model"
+    },
+    "activity.review.next.workoutNoLength": {
+      "sourceHash": "99ff197e1f5a2bf33eac67313cd961c84a99277f01974e9d177a46000c9d9e60",
+      "translatedBy": "model"
+    },
     "setup.error.claudeCliCheckFailed": {
       "sourceHash": "6d86fff9f58df7e1878bbd321b98883379cf5a154edfce78edc00f1dbe8d3afa",
       "translatedBy": "model"

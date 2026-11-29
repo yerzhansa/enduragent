@@ -286,6 +286,18 @@
         "sourceYou": "inställd av dig i intervals.icu {{date}}",
         "title": "FTP",
         "unavailable": "Din FTP kunde inte läsas in. Stäng det här och försök igen."
+      },
+      "next": {
+        "askPlan": "Be tränaren om en plan",
+        "askPlanDraft": "Hjälp mig att lägga upp en träningsplan.",
+        "ftpTest": "Ditt FTP-test är klart. Kontrollera vilken FTP testet föreslår före ditt nästa träningspass.",
+        "noPlan": "Ingen plan än, så inget är inplanerat.",
+        "openDay": "Öppna träningspasset på {{weekday}}",
+        "openWorkout": "Öppna träningspasset",
+        "reviewFtp": "Granska FTP-förslaget",
+        "title": "Härnäst",
+        "workout": "{{day}}: {{name}}, {{duration}}.",
+        "workoutNoLength": "{{day}}: {{name}}."
       }
     }
   },

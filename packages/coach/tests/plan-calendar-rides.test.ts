@@ -1415,3 +1415,78 @@ VALUES (?,?,?,?,NULL,NULL,'heuristic','suggested',?,'cycling',3000,1,NULL,'devic
     ).toEqual({ status: "refused", reason: "no-active-plan" });
   });
 });
+
+describe("the next Plan Workout", () => {
+  const NEXT_ID = `${"0".repeat(25)}Q`;
+  const ahead = [
+    planWorkout(6, TODAY),
+    planWorkout(7, TODAY + 2),
+    planWorkout(8, TODAY + 4),
+    planWorkout(9, TODAY + 7),
+  ];
+  const view = (index: number, dateKey: number) => ({
+    planWorkoutId: workoutId(index),
+    name: `Endurance ${index}`,
+    dateKey,
+    durationS: 3_600,
+  });
+
+  it("names the first Plan Workout from today on, never one from an earlier day", async () => {
+    const test = await harness({ plan: true, extra: ahead });
+    expect((await test.rides()).nextWorkout).toEqual(view(6, TODAY));
+    test.setToday(TODAY + 1);
+    expect((await test.rides()).nextWorkout).toEqual(view(7, TODAY + 2));
+  });
+
+  it("skips a workout with a ride waiting for Is this it? or confirmed", async () => {
+    const test = await harness({ plan: true, extra: ahead });
+    await test.ride(A, TODAY, 3_600, { name: "Morning ride", load: 50 });
+    const waiting = await test.rides();
+    expect(waiting.rides.find((ride) => ride.activityId === A)?.match).toMatchObject({
+      kind: "suggested",
+      planWorkoutId: workoutId(6),
+    });
+    expect(waiting.nextWorkout).toEqual(view(7, TODAY + 2));
+    expect(
+      await test.decide(A, suggested(6), { kind: "confirm", planWorkoutId: workoutId(6) }),
+    ).toMatchObject({ status: "ride" });
+    expect((await test.rides()).nextWorkout).toEqual(view(7, TODAY + 2));
+    await test.ride(B, TODAY, 2_000, { name: "Ridden early", load: 30 });
+    await test.match(7, B, TODAY, 2_000, "confirmed");
+    expect((await test.rides()).nextWorkout).toEqual(view(8, TODAY + 4));
+  });
+
+  it("skips a workout the athlete removed, or kept as their own in intervals.icu", async () => {
+    const test = await harness({ plan: true, extra: ahead });
+    await test.removed(6, TODAY);
+    await createPlanCalendarMirrorRepository(test.store).writeCopy({
+      planId: PLAN_ID,
+      planWorkoutId: workoutId(7),
+      dateKey: TODAY + 2,
+      stateKind: "kept-as-yours",
+      stateJson: encodeIcuCopy({ kind: "kept-as-yours", eventId: 4_242 }),
+      lastWrite: { kind: "none" },
+      updatedAtMs: 1,
+    });
+    expect((await test.rides()).nextWorkout).toEqual(view(8, TODAY + 4));
+  });
+
+  it("has none without a Plan, or once no Plan Workout is left", async () => {
+    expect((await (await harness({ plan: false })).rides()).nextWorkout).toBeNull();
+    expect((await (await harness()).rides()).nextWorkout).toBeNull();
+  });
+
+  it("has none once the Plan is closed, and names the new Plan's first workout before it starts", async () => {
+    const test = await harness({ plan: true, extra: ahead });
+    await test.ride(A, TODAY, 3_100, { name: "Last Plan ride", load: 50 });
+    await test.closePlan("completed");
+    const closed = await test.rides();
+    expect(closed.rides[0]?.plan).toMatchObject({ planId: PLAN_ID, status: "closed" });
+    expect(closed.nextWorkout).toBeNull();
+    await test.activatePlan(NEXT_ID, TODAY + 5, 1, [
+      planWorkout(20, TODAY + 9),
+      planWorkout(21, TODAY + 6),
+    ]);
+    expect((await test.rides()).nextWorkout).toEqual(view(21, TODAY + 6));
+  });
+});

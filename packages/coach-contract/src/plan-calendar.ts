@@ -522,6 +522,7 @@ export const PlanCalendarRpcResultSchema = z.discriminatedUnion("status", [
       status: z.literal("rides"),
       todayDateKey: DateKeySchema,
       rides: z.array(PlanCalendarRideSchema).max(1_000),
+      nextWorkout: PlanCalendarRideWorkoutSchema.nullable(),
     })
     .strict(),
   z.object({ status: z.literal("ride"), ride: PlanCalendarRideSchema }).strict(),

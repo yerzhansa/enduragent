@@ -157,6 +157,18 @@
         "waiting": "Until you answer, this ride does not count toward the Plan, and the calendar shows {{weekday}} as waiting, not done or missed.",
         "yes": "Yes, it is"
       },
+      "next": {
+        "askPlan": "Ask the coach for a Plan",
+        "askPlanDraft": "Help me build a training Plan.",
+        "ftpTest": "Your FTP test is done. Check the FTP it proposes before your next workout.",
+        "noPlan": "No Plan yet, so nothing is scheduled.",
+        "openDay": "Open {{weekday}}’s workout",
+        "openWorkout": "Open the workout",
+        "reviewFtp": "Review the FTP proposal",
+        "title": "Next",
+        "workout": "{{day}}: {{name}}, {{duration}}.",
+        "workoutNoLength": "{{day}}: {{name}}."
+      },
       "note": {
         "failed": "The note could not be saved. Try again.",
         "hint": "Your note goes to the coach with this ride. Saving it does not rewrite the verdict unless you ask.",

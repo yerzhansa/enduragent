@@ -88,6 +88,7 @@ export function rides(
     weeks: 4,
   },
   todayDateKey = TODAY,
+  nextWorkout: PlanCalendarRideWorkout | null = null,
 ): ActivityReviewRead {
   return {
     status: "rides",
@@ -95,5 +96,6 @@ export function rides(
     rides: list.map((entry) =>
       plan === null || entry.plan !== null ? entry : inPlan(entry, plan),
     ),
+    nextWorkout,
   };
 }

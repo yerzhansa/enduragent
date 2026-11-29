@@ -283,6 +283,18 @@
         "sourceYou": "由你于 {{date}} 在 intervals.icu 中设置",
         "title": "FTP",
         "unavailable": "无法读取 FTP。请关闭后重试。"
+      },
+      "next": {
+        "askPlan": "请教练制定计划",
+        "askPlanDraft": "请帮我制定一份训练计划。",
+        "ftpTest": "FTP 测试已完成。请在下一次训练课程前查看测试建议的 FTP。",
+        "noPlan": "还没有计划，因此没有任何安排。",
+        "openDay": "打开{{weekday}}的训练课程",
+        "openWorkout": "打开训练课程",
+        "reviewFtp": "查看 FTP 建议",
+        "title": "接下来",
+        "workout": "{{day}}：{{name}}，{{duration}}。",
+        "workoutNoLength": "{{day}}：{{name}}。"
       }
     }
   },
