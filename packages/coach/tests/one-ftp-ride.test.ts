@@ -92,7 +92,7 @@ const FTP_TEST_NO_ALL_OUT: PlanWorkoutContent = {
 
 interface Part {
   readonly seconds: number;
-  readonly watts: number;
+  readonly watts: number | null;
   readonly bpm: number;
 }
 
@@ -268,9 +268,9 @@ async function seedConfirmedRide(
   const samples = ride.parts.flatMap((part) =>
     Array.from({ length: part.seconds }, () => ({ watts: part.watts, bpm: part.bpm })),
   );
-  const power: [string, "time" | "value", number[]][] =
+  const power: [string, "time" | "value", (number | null)[]][] =
     ride.power === false ? [] : [["power", "value", samples.map(({ watts }) => watts)]];
-  const channels: [string, "time" | "value", number[]][] = [
+  const channels: [string, "time" | "value", (number | null)[]][] = [
     ["time", "time", samples.map((_, offset) => startS + offset)],
     ...power,
     ["heart_rate", "value", samples.map(({ bpm }) => bpm)],
