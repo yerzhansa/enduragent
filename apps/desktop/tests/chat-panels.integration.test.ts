@@ -939,7 +939,7 @@ async function stackedProjectionGeometry(fixture: RunningDesktopFixture): Promis
     const disclaimerAfter = disclaimer.getBoundingClientRect();
     return {
       attachmentIssue: text.includes("We couldn’t update that attachment. Your message draft is preserved."),
-      planningIssue: text.includes("We couldn’t check saved Plan requests. Reconnect and try again."),
+      planningIssue: text.includes("We couldn’t check for an unfinished Plan Creation. Reconnect and try again."),
       composerWithinViewport: wrapRect.top >= 0 && wrapRect.bottom <= window.innerHeight,
       disclaimerWithinViewport:
         disclaimerAfter.top >= 0 && disclaimerAfter.bottom <= window.innerHeight,
@@ -2030,6 +2030,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         "pasteChatAttachment",
         "pasteTelegramTokenFromClipboard",
         "platform",
+        "readStartAtLogin",
         "reconcileTelegram",
         "removeTelegram",
         "removeTelegramAllowedSender",
@@ -2041,6 +2042,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         "retryCredentialRecovery",
         "retryFailedCredentials",
         "setAppearance",
+        "setStartAtLogin",
         "signInWithIntervals",
         "startOpenRouterCodeSignIn",
         "submitAthleteFeedback",
@@ -3064,7 +3066,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       dialogOpen: true,
       cancelFocused: true,
       actionOrder: ["Cancel", "Delete conversation"],
-      impactCopy: expect.stringContaining("Imported activities in Training and work in Plan stay."),
+      impactCopy: expect.stringContaining("Imported activities and your Plan stay."),
     });
 
     await fixture.pressKey("Escape");

@@ -17,6 +17,11 @@ import {
 } from "./engine.js";
 import { TurnEventSchema, type TurnEvent } from "./turn-event.js";
 import { PlatformAbsolutePathSchema } from "./platform-path.js";
+import {
+  PlanCalendarRpcParamsSchema,
+  PlanCalendarRpcResultSchema,
+  type PlanCalendarRpcService,
+} from "./plan-calendar.js";
 import { PlanHandoffSuggestionSchema, PlanReferenceSelectionSchema } from "./plan-chat-card.js";
 import {
   AdmitPastedChatAttachmentRequestSchema,
@@ -116,6 +121,7 @@ import {
 import {
   ChatQueueRunResultSchema,
   ChatQueueSnapshotSchema,
+  DiscardQueuedTurnRequestSchema,
   EnqueueChatMessageRequestSchema,
   GetChatQueueRequestSchema,
   RemoveQueuedChatMessageRequestSchema,
@@ -280,6 +286,7 @@ export const COACH_RPC_METHOD_NAMES = [
   "resumeChatQueue",
   "runQueuedCommand",
   "retryQueuedTurn",
+  "discardQueuedTurn",
   "resetSession",
   "hasSession",
   "getCoachDecision",
@@ -295,6 +302,7 @@ export const COACH_RPC_METHOD_NAMES = [
   "plan.list",
   "plan.close",
   "plan.history",
+  "plan.calendar",
   "getActivityAnalysis",
   "exportTrainingFile",
   "importFiles",
@@ -1032,6 +1040,7 @@ export const ConfigureRuntimeRpcRefusalReasonSchema = z.enum([
   "ownership-unavailable",
   "training-account-mismatch",
   "managed-by-environment",
+  "busy-replying",
 ]);
 export type ConfigureRuntimeRpcRefusalReason = z.infer<
   typeof ConfigureRuntimeRpcRefusalReasonSchema
@@ -1079,7 +1088,6 @@ export const IntervalsCredentialApprovalSchema = z
   .string()
   .length(64)
   .regex(/^[0-9a-f]{64}$/);
-export type IntervalsCredentialApproval = z.infer<typeof IntervalsCredentialApprovalSchema>;
 
 export const VerifyIntervalsCredentialRpcParamsSchema = z
   .object({
@@ -1326,10 +1334,20 @@ export type CoachRpcService = CoachEngine &
   PlanningRequestOperations &
   PlanCreationOperations &
   PlanChangeOperations &
+  PlanCalendarRpcService &
   SpendOperations &
   CoachSelfTestOperations &
   TelegramControlOperations &
   PlanningOperations;
+
+function requestEnvelope<Method extends string, Params extends z.ZodType>(
+  method: Method,
+  params: Params,
+) {
+  return z
+    .object({ jsonrpc: z.literal("2.0"), id: JsonRpcIdSchema, method: z.literal(method), params })
+    .strict();
+}
 
 export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
   z
@@ -1412,54 +1430,13 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
       params: ClearChatAttachmentDraftRequestSchema,
     })
     .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("enqueueChatMessage"),
-      params: EnqueueChatMessageRequestSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("getChatQueue"),
-      params: GetChatQueueRequestSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("removeQueuedChatMessage"),
-      params: RemoveQueuedChatMessageRequestSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("resumeChatQueue"),
-      params: ResumeChatQueueRequestSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("runQueuedCommand"),
-      params: RunQueuedCommandRequestSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("retryQueuedTurn"),
-      params: RetryQueuedTurnRequestSchema,
-    })
-    .strict(),
+  requestEnvelope("enqueueChatMessage", EnqueueChatMessageRequestSchema),
+  requestEnvelope("getChatQueue", GetChatQueueRequestSchema),
+  requestEnvelope("removeQueuedChatMessage", RemoveQueuedChatMessageRequestSchema),
+  requestEnvelope("resumeChatQueue", ResumeChatQueueRequestSchema),
+  requestEnvelope("runQueuedCommand", RunQueuedCommandRequestSchema),
+  requestEnvelope("retryQueuedTurn", RetryQueuedTurnRequestSchema),
+  requestEnvelope("discardQueuedTurn", DiscardQueuedTurnRequestSchema),
   z
     .object({
       jsonrpc: z.literal("2.0"),
@@ -1540,62 +1517,14 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
       params: GetArchivedTranscriptPageRpcParamsSchema,
     })
     .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("getAthleteState"),
-      params: EmptyRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("getPlanningReadModel"),
-      params: GetPlanningReadModelRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("plan.list"),
-      params: ListPlansParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("plan.close"),
-      params: PlanCloseRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("plan.history"),
-      params: PlanHistoryParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("getActivityAnalysis"),
-      params: ActivityAnalysisRequestSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("exportTrainingFile"),
-      params: ExportTrainingFileRpcParamsSchema,
-    })
-    .strict(),
+  requestEnvelope("getAthleteState", EmptyRpcParamsSchema),
+  requestEnvelope("getPlanningReadModel", GetPlanningReadModelRpcParamsSchema),
+  requestEnvelope("plan.list", ListPlansParamsSchema),
+  requestEnvelope("plan.close", PlanCloseRpcParamsSchema),
+  requestEnvelope("plan.history", PlanHistoryParamsSchema),
+  requestEnvelope("plan.calendar", PlanCalendarRpcParamsSchema),
+  requestEnvelope("getActivityAnalysis", ActivityAnalysisRequestSchema),
+  requestEnvelope("exportTrainingFile", ExportTrainingFileRpcParamsSchema),
   z
     .object({
       jsonrpc: z.literal("2.0"),
@@ -2188,6 +2117,12 @@ export const COACH_RPC_METHOD_REGISTRY = {
     responseSchema: ChatQueueRunResultSchema,
     eventSchema: TurnEventSchema,
   },
+  discardQueuedTurn: {
+    wireName: "discardQueuedTurn",
+    requestSchema: DiscardQueuedTurnRequestSchema,
+    responseSchema: ChatQueueSnapshotSchema,
+    eventSchema: NoRpcEventSchema,
+  },
   resetSession: {
     wireName: "resetSession",
     requestSchema: ResetSessionRequestSchema,
@@ -2276,6 +2211,12 @@ export const COACH_RPC_METHOD_REGISTRY = {
     wireName: "plan.history",
     requestSchema: PlanHistoryParamsSchema,
     responseSchema: PlanHistoryResultSchema,
+    eventSchema: NoRpcEventSchema,
+  },
+  "plan.calendar": {
+    wireName: "plan.calendar",
+    requestSchema: PlanCalendarRpcParamsSchema,
+    responseSchema: PlanCalendarRpcResultSchema,
     eventSchema: NoRpcEventSchema,
   },
   getActivityAnalysis: {

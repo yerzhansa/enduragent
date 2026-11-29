@@ -63,6 +63,7 @@ import {
 } from "./invocation-coordinator.js";
 import { HANDOFF_CAPABILITY_BYTES, type MonotonicTimer } from "./upgrade-fence.js";
 import { serializeBoundaryError } from "./error-boundary.js";
+import { callPlanLibraryMethod, type PlanLibraryOperations } from "./plan-library-rpc.js";
 import type { DesktopTelegramController } from "../desktop-telegram-controller.js";
 
 const AUTH_TIMEOUT_MS = 1_000;
@@ -306,6 +307,7 @@ export interface CoachRpcServerInput {
     PlanningRequestOperations &
     PlanCreationOperations &
     PlanChangeOperations &
+    PlanLibraryOperations &
     PlanningOperations;
   readonly spend: SpendRpcHandlers;
   readonly selfTestOperations: CoachSelfTestOperations;
@@ -519,6 +521,7 @@ const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
   "resumeChatQueue",
   "runQueuedCommand",
   "retryQueuedTurn",
+  "discardQueuedTurn",
   "getCoachDecision",
   "answerCoachDecision",
   "skipCoachDecision",
@@ -533,6 +536,7 @@ const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
   "getPlanningReadModel",
   "plan.list",
   "plan.close",
+  "plan.calendar",
   "plan_change.preview",
   "plan_change.apply",
   "plan.history",
@@ -935,6 +939,7 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
       generic.data.method === "resumeChatQueue" ||
       generic.data.method === "runQueuedCommand" ||
       generic.data.method === "retryQueuedTurn" ||
+      generic.data.method === "discardQueuedTurn" ||
       generic.data.method === "getCoachDecision" ||
       generic.data.method === "answerCoachDecision" ||
       generic.data.method === "skipCoachDecision" ||
@@ -1135,40 +1140,16 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
             }
             break;
           case "enqueueChatMessage":
-            try {
-              if (input.engine.enqueueChatMessage === undefined) {
-                throw new TypeError("Chat queue is unavailable.");
-              }
-              result = await input.engine.enqueueChatMessage(
-                COACH_RPC_METHOD_REGISTRY.enqueueChatMessage.requestSchema.parse(
-                  generic.data.params,
-                ),
-              );
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
           case "getChatQueue":
-            try {
-              if (input.engine.getChatQueue === undefined) {
-                throw new TypeError("Chat queue is unavailable.");
-              }
-              result = await input.engine.getChatQueue(
-                COACH_RPC_METHOD_REGISTRY.getChatQueue.requestSchema.parse(generic.data.params),
-              );
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
           case "removeQueuedChatMessage":
+          case "discardQueuedTurn":
             try {
-              if (input.engine.removeQueuedChatMessage === undefined) {
+              const method = registry.wireName;
+              if (input.engine[method] === undefined) {
                 throw new TypeError("Chat queue is unavailable.");
               }
-              result = await input.engine.removeQueuedChatMessage(
-                COACH_RPC_METHOD_REGISTRY.removeQueuedChatMessage.requestSchema.parse(
-                  generic.data.params,
-                ),
+              result = await input.engine[method]?.(
+                COACH_RPC_METHOD_REGISTRY[method].requestSchema.parse(generic.data.params) as never,
               );
             } catch (error) {
               invocationFailure = { error };
@@ -1371,27 +1352,15 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
             }
             break;
           case "plan.list":
-            try {
-              const request = COACH_RPC_METHOD_REGISTRY["plan.list"].requestSchema.parse(
-                generic.data.params,
-              );
-              if (input.operations["plan.list"] === undefined) {
-                throw new TypeError("Plan library operation is unavailable.");
-              }
-              result = await input.operations["plan.list"](request);
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
           case "plan.close":
+          case "plan.history":
+          case "plan.calendar":
             try {
-              const request = COACH_RPC_METHOD_REGISTRY["plan.close"].requestSchema.parse(
+              result = await callPlanLibraryMethod(
+                registry.wireName,
                 generic.data.params,
+                input.operations,
               );
-              if (input.operations["plan.close"] === undefined) {
-                throw new TypeError("Plan closure operation is unavailable.");
-              }
-              result = await input.operations["plan.close"](request);
             } catch (error) {
               invocationFailure = { error };
             }
@@ -1434,19 +1403,6 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
                 throw new TypeError("Plan Change apply operation is unavailable.");
               }
               result = await input.operations["plan_change.apply"](request);
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "plan.history":
-            try {
-              const request = COACH_RPC_METHOD_REGISTRY["plan.history"].requestSchema.parse(
-                generic.data.params,
-              );
-              if (input.operations["plan.history"] === undefined) {
-                throw new TypeError("Plan history operation is unavailable.");
-              }
-              result = await input.operations["plan.history"](request);
             } catch (error) {
               invocationFailure = { error };
             }

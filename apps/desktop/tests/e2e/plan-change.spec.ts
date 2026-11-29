@@ -1,3 +1,4 @@
+import { PlanChangeIntentSchema } from "@enduragent/coach-contract";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,6 +13,7 @@ import {
   type PlanCreationDraft,
 } from "@enduragent/coach-contract";
 import { canonicalJson } from "@enduragent/kernel/archive";
+import { workoutContent } from "@enduragent/sport-cycling";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
@@ -173,7 +175,6 @@ const options = [
   "No hard training on a weekday",
   "Weekly duration cap",
   "Longest-Workout cap",
-  "Correct FTP",
   "Supporting Event",
 ];
 const confidence =
@@ -211,7 +212,7 @@ async function navigate(scenario: Scenario, destination: "Chat" | "Plan") {
 
 async function enterChanges(scenario: Scenario) {
   await expect(changes(scenario)).toHaveCount(0);
-  await scenario.page.getByRole("button", { name: "Open Active Plan", exact: true }).click();
+  await navigate(scenario, "Plan");
   const library = scenario.page.getByRole("region", { name: "Plan library", exact: true });
   await expect(
     library.getByRole("button", { name: "Change one thing", exact: true }),
@@ -258,6 +259,12 @@ function weekday(workout: PlanChangeWorkout): number | null {
   return workout.date === null ? null : new Date(`${workout.date}T12:00:00Z`).getUTCDay() || 7;
 }
 
+function withContent(workout: PlanChangeWorkout): PlanChangeWorkout {
+  const { content: _stale, ...rest } = workout;
+  const content = workoutContent(workout.kind, workout.minutes);
+  return PlanChangeWorkoutSchema.parse(content === undefined ? rest : { ...rest, content });
+}
+
 function expectedChange(draft: PlanCreationDraft, intent: PlanChangeIntent) {
   const diff: PlanChangeModel["diff"] = [];
   const weeks = draft.weeks.map((week) => {
@@ -285,6 +292,7 @@ function expectedChange(draft: PlanCreationDraft, intent: PlanChangeIntent) {
           if (before.minutes > intent.minutes) after = { ...before, minutes: intent.minutes };
           break;
       }
+      if (after !== null && after !== before) after = withContent(after);
       if (after !== before) diff.push({ workoutId: before.id, before, after });
       return after === null ? [] : [after];
     });
@@ -467,7 +475,10 @@ async function assertApplied(scenario: Scenario, pending: PlanChangeModel, befor
     source_kind: "plan-change",
     source_id: pending.changeId,
   });
-  const expected = expectedChange(scenario.seed.draft, pending.intent);
+  const expected = expectedChange(
+    scenario.seed.draft,
+    PlanChangeIntentSchema.parse(pending.intent),
+  );
   const revision = PlanCreationDraftSchema.parse(
     JSON.parse(String(after.revisions[1]?.snapshot_json)),
   );

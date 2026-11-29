@@ -7,12 +7,17 @@ import type { ChatStreamTimeouts } from "../src/index.js";
 const timeoutTypeProof: ChatStreamTimeouts = { ttftMs: 1, interChunkMs: 1 };
 
 describe("engine public export surface", () => {
-  it("keeps only the root, sport and calendar package subpaths", () => {
+  it("keeps only the root, sport, calendar and coach text writer package subpaths", () => {
     const packagePath = fileURLToPath(new URL("../package.json", import.meta.url));
     const packageJson = JSON.parse(readFileSync(packagePath, "utf-8")) as {
       exports: Record<string, unknown>;
     };
-    expect(Object.keys(packageJson.exports).sort()).toEqual([".", "./calendar", "./sport"]);
+    expect(Object.keys(packageJson.exports).sort()).toEqual([
+      ".",
+      "./calendar",
+      "./coach-text-writer",
+      "./sport",
+    ]);
   });
 
   it("exports only the canonical factory and the authorized JWT account helper at runtime", () => {
@@ -97,6 +102,7 @@ describe("engine public export surface", () => {
       "getMessageProvenance",
       "invalidateClaudeAccountProbeCache",
       "invalidateCodexAgentProbeCache",
+      "isFailedCallWithoutKnownUsage",
       "isNonEmptyData",
       "isProviderAuthFailure",
       "isRacePlanWorkout",

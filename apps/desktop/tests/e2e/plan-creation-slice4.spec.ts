@@ -201,13 +201,19 @@ async function completeFitness(scenario: Scenario): Promise<void> {
   await scenario.page.locator('[data-answer="hours-6"]').click();
   await scenario.page.locator('[data-parity="availability.longest"]').fill("2");
   await continueAnswer(scenario);
-  await choose(scenario, "asap");
+  await scenario.page.locator('[data-answer="earliest"]').click();
+  await scenario.page.getByLabel("Plan starts", { exact: true }).fill("1998-01-01");
+  await continueAnswer(scenario);
   await choose(scenario, "none");
   await choose(scenario, "regular");
   await scenario.page.locator('[data-parity="choice.custom"][data-answer="custom"]').click();
   await scenario.page.locator('[data-parity="custom.textarea"]').fill("Ride four steady hours");
   await continueAnswer(scenario, true);
   await choose(scenario, "none");
+  await expect(
+    scenario.page.getByRole("heading", { name: "Set your FTP before the Plan is built" }),
+  ).toBeVisible();
+  await choose(scenario, "by-feel");
   await expect(
     scenario.page.getByText("The essentials are complete.", { exact: true }),
   ).toBeVisible();
@@ -279,7 +285,7 @@ for (const appearance of [
         .filter({ has: scenario.page.locator("summary", { hasText: "How this Plan was built" }) });
       await expect(disclosure).not.toHaveAttribute("open", "");
       await disclosure.locator("summary").click();
-      await expect(disclosure).toContainText("Heart rate or perceived effort. No FTP test.");
+      await expect(disclosure).toContainText("Targets by feel until an FTP is set.");
       await disclosure.locator("summary").click();
       for (const week of first.draft.weeks) {
         await expect(scenario.page.getByText(new RegExp(`^Week ${week.number} ·`))).toHaveCount(1);
@@ -288,9 +294,14 @@ for (const appearance of [
           .getByRole("listitem");
         await expect(rows).toHaveCount(week.workouts.length);
         for (const [index, workout] of week.workouts.entries()) {
-          await expect(rows.nth(index)).toContainText(
-            `${workout.name} · ${workout.minutes} min · ${workout.guidance}`,
-          );
+          if (workout.content === undefined) {
+            await expect(rows.nth(index)).toContainText(
+              `${workout.name} · ${workout.minutes} min · ${workout.guidance}`,
+            );
+          } else {
+            await expect(rows.nth(index)).toContainText(`${workout.name} · ${workout.minutes} min`);
+            await expect(rows.nth(index)).not.toContainText(workout.guidance);
+          }
         }
       }
       await expect(scenario.page.getByText("Priority 1 · Undated", { exact: true })).toHaveCount(4);

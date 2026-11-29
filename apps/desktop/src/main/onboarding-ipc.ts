@@ -37,6 +37,7 @@ import {
   parseOnboardingLlmSelection,
   publicLlmProviderConfiguration,
   runtimeConfigurationForSelection,
+  savedModel,
   type OnboardingLlmConfiguration,
   type OnboardingLlmSelection,
   type OnboardingLlmSelectionResult,
@@ -283,7 +284,9 @@ function minimizeSelection(value: OnboardingLlmSelectionResult): OnboardingLlmSe
 }
 
 function minimizeChatGptStatus(value: ChatGptStatus): ChatGptStatus {
-  return { state: value.state, runtimeReady: value.runtimeReady };
+  return "reason" in value
+    ? { state: value.state, runtimeReady: value.runtimeReady, reason: value.reason }
+    : { state: value.state, runtimeReady: value.runtimeReady };
 }
 
 function minimizeClaudeCliStatus(value: ClaudeCliStatus): ClaudeCliStatus {
@@ -345,25 +348,22 @@ async function llmConfiguration(
   getRuntimeConfig: () => Promise<RuntimeConfigSnapshot>,
   catalog: LocalModelCatalogSnapshot,
 ): Promise<OnboardingLlmConfiguration> {
+  const providers = publicLlmProviderConfiguration(catalog);
   let active: OnboardingLlmConfiguration["active"] = null;
   try {
     const snapshot = await getRuntimeConfig();
     if (snapshot.llm.credential_configured) {
-      active = { provider: snapshot.llm.provider, model: snapshot.llm.model };
+      active = savedModel(providers, snapshot.llm.provider, snapshot.llm.model);
     }
   } catch {
     active = null;
   }
-  return {
-    schemaVersion: 1,
-    catalogRevision: catalog.revision,
-    providers: publicLlmProviderConfiguration(catalog),
-    active,
-  };
+  return { schemaVersion: 1, catalogRevision: catalog.revision, providers, active };
 }
 
 export function registerOnboardingIpc(options: RegisterOnboardingIpcOptions): () => void {
   let disposed = false;
+  const windowLogins = new Set<string>();
   const pinnedCatalogs = new Map<number, LocalModelCatalogSnapshot>();
   const pinCatalog = (catalog: LocalModelCatalogSnapshot): void => {
     pinnedCatalogs.set(catalog.revision, catalog);
@@ -648,11 +648,16 @@ export function registerOnboardingIpc(options: RegisterOnboardingIpcOptions): ()
         selection: input.selection,
       };
     }
-    return minimizeChatGptLogin(
-      await options.chatGptAuth.login(input.operationId, input.selection, (phase) => {
-        publishChatGptProgress(event.sender, input.operationId, phase);
-      }),
-    );
+    windowLogins.add(input.operationId);
+    try {
+      return minimizeChatGptLogin(
+        await options.chatGptAuth.login(input.operationId, input.selection, (phase) => {
+          publishChatGptProgress(event.sender, input.operationId, phase);
+        }),
+      );
+    } finally {
+      windowLogins.delete(input.operationId);
+    }
   });
   options.ipcMain.handle(DESKTOP_CHATGPT_LOGIN_CANCEL_CHANNEL, (event, ...args) => {
     requireTrusted(event);
@@ -701,6 +706,7 @@ export function registerOnboardingIpc(options: RegisterOnboardingIpcOptions): ()
   });
   return () => {
     disposed = true;
+    for (const operationId of windowLogins) options.chatGptAuth.cancelLogin(operationId);
     disposeOpenRouter();
     pinnedCatalogs.clear();
     options.ipcMain.removeHandler(DESKTOP_CREDENTIAL_STATUS_CHANNEL);

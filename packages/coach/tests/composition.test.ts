@@ -1,4 +1,5 @@
 import * as calendarDrain from "../src/plan-calendar-drain.js";
+import { landIcuRideSettings } from "../../../apps/desktop/tests/helpers/icu-ftp-fake.js";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { existsSync, unlinkSync } from "node:fs";
@@ -23,7 +24,9 @@ import {
   loadConfig,
   loadStoredProfileSnapshot,
   recordIntervalsCredentialResponse,
+  resolveRuntimeConfig,
   saveStoredProfile,
+  signInRejected,
   type Config,
 } from "@enduragent/core";
 import type {
@@ -63,6 +66,7 @@ import {
 import { INTERVALS_CREDENTIAL_APPROVAL_TTL_MS } from "../src/intervals-credential-approval.js";
 import { checkHomeReadiness } from "../src/readiness.js";
 import type { CoachStoreWriterContext } from "../src/runtime.js";
+import { seedReviewRide } from "./helpers/review-ride.js";
 
 async function seedLegacyConversation(
   store: CoachStoreWriterContext["store"],
@@ -230,7 +234,7 @@ async function writeAcceptedModelCatalog(
   snapshot.provenance = { kind: "published", publishedAt: "1998-07-18T00:00:00.000Z" };
   const anthropic = snapshot.providers.find((provider) => provider.providerId === "anthropic");
   if (anthropic === undefined) throw new Error("Bundled catalog is missing Anthropic");
-  const overlay = ["claude-sonnet-5", "claude-haiku-4-5-20251001", "claude-opus-5"] as const;
+  const overlay = ["claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5"] as const;
   for (const [order, modelId] of overlay.entries()) {
     const model = anthropic.models.find((entry) => entry.modelId === modelId);
     if (model === undefined) throw new Error(`Bundled catalog is missing ${modelId}`);
@@ -344,6 +348,7 @@ function runtime(
     },
     runExclusive,
     runOutsideWindow: runExclusive,
+    abortActiveWindow: () => () => {},
     async runActivityWrite(work) {
       return {
         value: await runExclusive(work),
@@ -479,6 +484,7 @@ async function intervalsApprovalFixture(
 async function planCalendarFixture(credentials: {
   readonly refused: string;
   readonly accepted: string;
+  readonly approve?: boolean;
 }) {
   const requests: {
     readonly credential: string;
@@ -559,6 +565,7 @@ async function planCalendarFixture(credentials: {
     { kind: "baseline", baseline: "regular" },
     { kind: "success", success: { kind: "fitness-choice", choice: "climb-stronger" } },
     { kind: "restriction", restriction: { kind: "none" } },
+    { kind: "ftp", ftp: { kind: "by-feel" } },
   ];
   for (const [index, answer] of answers.entries()) {
     const result = await lifecycle.operations["plan_creation.answer"]({
@@ -582,8 +589,21 @@ async function planCalendarFixture(credentials: {
     expectedVersion: draft.planCreation.version,
     incumbent: null,
   });
-  if (activated.planId === null) throw new Error("Expected active Plan");
+  const planId = activated.planId;
+  if (planId === null) throw new Error("Expected active Plan");
+  const approve = async () => {
+    await expect(
+      lifecycle.operations["plan.calendar"]({
+        action: "approve-weeks",
+        planId,
+        scope: { kind: "first-weeks" },
+      }),
+    ).resolves.toMatchObject({ status: "approved" });
+    await created.value.idle();
+  };
+  if (credentials.approve !== false) await approve();
   return {
+    approve,
     lifecycle,
     requests,
     async apply(apiKey: string) {
@@ -813,6 +833,29 @@ describe("local coach composition", () => {
     ).toBe(false);
     expect(policy!.requiresConfirmation({ chatId: "unknown", toolName: "plan_save" })).toBe(true);
     expect(lifecycle.confirmations.peek("telegram:73")).toBeUndefined();
+
+    await lifecycle.close();
+  });
+
+  it("gives the desktop coach the one-FTP rules instead of the shared FTP memory save", async () => {
+    const home = await freshHome();
+    const { engineInput, lifecycle } = await composeWithCapturedEngineInput(home);
+
+    expect(engineInput.sport.skills["one-ftp"]).toContain("the app reads it at the next sync");
+    expect(engineInput.sport.soul).toContain("personal details (weight, schedule, goals");
+    expect(engineInput.sport.soul).not.toContain("personal details (FTP,");
+    expect(engineInput.sport.memorySections[0]?.description).toMatch(/^Max HR, resting HR/);
+    engineInput.ports.memory.writeSection(
+      "cycling-profile",
+      "- FTP 250W (athlete, 1998-08-19)\n- Max HR 188 bpm (athlete, 1998-08-19)",
+      "chat-tool",
+    );
+    expect(engineInput.ports.memory.getContext()).toContain(
+      "- FTP (see intervals.icu) (athlete, 1998-08-19)\n- Max HR 188 bpm",
+    );
+    expect(engineInput.ports.memory.getContextWithProvenance?.().text).toContain(
+      "- FTP 250W (athlete, 1998-08-19)\n- Max HR 188 bpm",
+    );
 
     await lifecycle.close();
   });
@@ -1271,6 +1314,79 @@ describe("local coach composition", () => {
     expect(failure).toMatchObject({ refreshFailureReason: "reauth" });
     expect(received!.ports.classifyFailure(failure)).toBe("reauth");
     expect(fetchStub).toHaveBeenCalledTimes(2);
+    const stored = loadStoredProfileSnapshot(
+      join(home.configDir, "auth-profiles.json"),
+      "openai-codex",
+    );
+    expect(stored?.profile).toMatchObject({ refresh: "synthetic-refresh" });
+    expect(signInRejected(stored!.profile)).toBe(true);
+    await lifecycle.close();
+  });
+
+  it("leaves a new sign-in saved during a rejected refresh unmarked", async () => {
+    const home = await freshHome();
+    await writeExpiredOAuthProfile(home);
+    const profilesPath = join(home.configDir, "auth-profiles.json");
+    let requests = 0;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+      requests += 1;
+      if (requests === 2) {
+        saveStoredProfile(profilesPath, "openai-codex", {
+          type: "oauth",
+          access: "synthetic-new-login-access",
+          refresh: "synthetic-new-login-refresh",
+          expires: 0,
+          accountId: "synthetic-account",
+        });
+      }
+      return new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 });
+    });
+    const { engineInput, lifecycle } = await composeWithCapturedEngineInput(home);
+
+    vi.useFakeTimers();
+    const settled = engineInput.ports
+      .getAccessToken("openai-codex", undefined, "synthetic-expired-access")
+      .then(
+        () => null,
+        (error: unknown) => error,
+      );
+    await vi.advanceTimersByTimeAsync(2_000);
+
+    expect(await settled).toBeInstanceOf(RefreshTokenReusedError);
+    const stored = loadStoredProfileSnapshot(profilesPath, "openai-codex");
+    expect(stored?.profile).toMatchObject({ refresh: "synthetic-new-login-refresh" });
+    expect(signInRejected(stored!.profile)).toBe(false);
+    await lifecycle.close();
+  });
+
+  it("clears an earlier sign-in rejection once a refresh succeeds", async () => {
+    const home = await freshHome();
+    const profilesPath = join(home.configDir, "auth-profiles.json");
+    await writeFile(
+      profilesPath,
+      JSON.stringify({
+        "openai-codex": {
+          type: "oauth",
+          access: "synthetic-expired-access",
+          refresh: "synthetic-refresh",
+          expires: 0,
+          accountId: "synthetic-account",
+          signInRejected: true,
+        },
+      }),
+      { mode: 0o600 },
+    );
+    const refreshedAccess = codexAccessToken("synthetic-account");
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(tokenResponse(refreshedAccess));
+    const { engineInput, lifecycle } = await composeWithCapturedEngineInput(home);
+
+    await expect(
+      engineInput.ports.getAccessToken("openai-codex", undefined, "synthetic-expired-access"),
+    ).resolves.toBe(refreshedAccess);
+
+    const stored = loadStoredProfileSnapshot(profilesPath, "openai-codex");
+    expect(stored?.profile).toMatchObject({ access: refreshedAccess });
+    expect(signInRejected(stored!.profile)).toBe(false);
     await lifecycle.close();
   });
 
@@ -2232,10 +2348,11 @@ describe("local coach composition", () => {
     for (let poll = 0; poll < 5; poll += 1) await fixture.listPlans();
     expect(fixture.requests).toHaveLength(1);
     await expect(fixture.jobs()).resolves.toEqual([
+      { kind: "mirror", status: "verified", failure_count: 0 },
       { kind: "mirror", status: "failed", failure_count: 1 },
     ]);
     await expect(fixture.listPlans()).resolves.toMatchObject({
-      active: { calendar: { status: "failed", error: "Calendar sync failed. Retry available." } },
+      active: { calendar: { status: "not-connected", error: null } },
     });
 
     await expect(fixture.apply(accepted)).resolves.toMatchObject({ status: "applied" });
@@ -2246,11 +2363,33 @@ describe("local coach composition", () => {
       path: "/api/v1/athlete/synthetic/events",
     });
     await expect(fixture.jobs()).resolves.toEqual([
+      { kind: "mirror", status: "verified", failure_count: 0 },
       { kind: "mirror", status: "verified", failure_count: 1 },
     ]);
     await expect(fixture.listPlans()).resolves.toMatchObject({
       active: { calendar: { status: "verified" } },
     });
+    await fixture.lifecycle.close();
+  });
+
+  it("tells the Plan library a new Plan waits for Approve until the athlete approves it", async () => {
+    const accepted = "fixture-calendar-waiting-key";
+    const fixture = await planCalendarFixture({
+      refused: "fixture-calendar-unused-key",
+      accepted,
+      approve: false,
+    });
+    await expect(fixture.apply(accepted)).resolves.toMatchObject({ status: "applied" });
+    await expect(fixture.listPlans()).resolves.toMatchObject({
+      active: { calendar: { status: "waiting-for-approve", window: null, currentThrough: null } },
+    });
+    expect(fixture.requests.filter((request) => request.method === "POST")).toEqual([]);
+    await fixture.approve();
+    const listed = await fixture.listPlans();
+    expect(listed.active?.calendar.status).not.toBe("waiting-for-approve");
+    expect(fixture.requests.filter((request) => request.method === "POST").length).toBeGreaterThan(
+      0,
+    );
     await fixture.lifecycle.close();
   });
 
@@ -2268,6 +2407,7 @@ describe("local coach composition", () => {
       })),
     );
     await expect(fixture.jobs()).resolves.toEqual([
+      { kind: "mirror", status: "verified", failure_count: 0 },
       { kind: "mirror", status: "failed", failure_count: 5 },
     ]);
     await fixture.lifecycle.close();
@@ -2458,13 +2598,13 @@ describe("local coach composition", () => {
 
   it("reuses queued credential approval when explicit startup reaches the refresh window", async () => {
     const home = await freshHome();
-    let releaseTurn!: () => void;
-    const turnGate = new Promise<void>((resolve) => {
-      releaseTurn = resolve;
+    let releaseCall!: () => void;
+    const callGate = new Promise<void>((resolve) => {
+      releaseCall = resolve;
     });
-    let markTurnEntered!: () => void;
-    const turnEntered = new Promise<void>((resolve) => {
-      markTurnEntered = resolve;
+    let markCallEntered!: () => void;
+    const callEntered = new Promise<void>((resolve) => {
+      markCallEntered = resolve;
     });
     const windows: Config["intervals"][] = [];
     const trace: string[] = [];
@@ -2490,7 +2630,7 @@ describe("local coach composition", () => {
         };
       }),
     );
-    let holdTurn = true;
+    let holdCall = true;
     const lifecycle = await compose(
       home,
       {
@@ -2501,13 +2641,13 @@ describe("local coach composition", () => {
         },
         createBackend: () =>
           backend({
-            chat: async () => {
-              if (holdTurn) {
-                holdTurn = false;
-                markTurnEntered();
-                await turnGate;
+            hasSession: async () => {
+              if (holdCall) {
+                holdCall = false;
+                markCallEntered();
+                await callGate;
               }
-              return { text: "ok" };
+              return { hasSession: true };
             },
           }),
         createRepository: () => ({
@@ -2532,8 +2672,8 @@ describe("local coach composition", () => {
       true,
     );
 
-    const activeTurn = lifecycle.engine.chat({ chatId: "race", message: "hold" });
-    await turnEntered;
+    const activeCall = lifecycle.engine.hasSession({ chatId: "race" });
+    await callEntered;
     const replacement = lifecycle.operations.configureRuntime({
       intervals: { api_key: "new-key", athlete_id: "new-athlete" },
     });
@@ -2541,8 +2681,8 @@ describe("local coach composition", () => {
     await Promise.resolve();
     const initialization = lifecycle.startInitialRefresh();
 
-    releaseTurn();
-    await activeTurn;
+    releaseCall();
+    await expect(activeCall).resolves.toEqual({ hasSession: true });
     await expect(replacement).resolves.toMatchObject({ status: "applied" });
     await expect(initialization).resolves.toBeUndefined();
     await vi.waitFor(() => expect(windows).toHaveLength(1));
@@ -2636,15 +2776,22 @@ describe("local coach composition", () => {
     const store = openSqliteStorage(join(home.storeDir, "store.db"));
     stores.push(store);
     await runMigrations(store, MIGRATIONS);
+    await landIcuRideSettings(store, {
+      id: 7,
+      ftp: 275,
+      indoorFtp: null,
+      updated: "1998-07-17T23:46:40.250+00:00",
+      athleteId: "synthetic",
+    });
     await store.run(
       "INSERT INTO anchor_history (id, sport, anchor_type, value, unit, valid_from, source, confidence, note, provenance, device_id, hlc_physical_ms, hlc_counter) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
       [
         "anchor-1",
         "cycling",
         "ftp",
-        275,
+        290,
         "W",
-        1_752_796_000,
+        900_720_000,
         "synthetic",
         "manual",
         null,
@@ -2693,30 +2840,19 @@ describe("local coach composition", () => {
     await lifecycle.close();
   });
 
-  it("composes Plan FTP precedence from Intervals anchors, eFTP, and athlete input", async () => {
+  it("composes Plan FTP from intervals.icu's settings, ignoring a typed correction", async () => {
     const home = await freshHome();
     await mkdir(home.storeDir, { recursive: true });
     const store = openSqliteStorage(join(home.storeDir, "store.db"));
     stores.push(store);
     await runMigrations(store, MIGRATIONS);
-    await store.run(
-      "INSERT INTO anchor_history (id, sport, anchor_type, value, unit, valid_from, source, confidence, note, provenance, device_id, hlc_physical_ms, hlc_counter) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-      [
-        "intervals-ftp",
-        "cycling",
-        "ftp",
-        275,
-        "W",
-        1_752_796_000,
-        "intervals-icu",
-        "platform",
-        null,
-        "sync",
-        null,
-        null,
-        null,
-      ],
-    );
+    await landIcuRideSettings(store, {
+      id: 7,
+      ftp: 275,
+      indoorFtp: null,
+      updated: "1998-07-17T23:46:40.250+00:00",
+      athleteId: "synthetic",
+    });
     const lifecycle = await compose(
       home,
       {
@@ -2736,7 +2872,7 @@ describe("local coach composition", () => {
             usedSource: "intervals-ftp",
             usedWatts: 275,
             intervalsEftp: { watts: 260 },
-            conflict: true,
+            conflict: false,
           },
         },
       },
@@ -2752,8 +2888,14 @@ describe("local coach composition", () => {
     ).resolves.toMatchObject({
       status: "completed",
       state: {
-        scenarioId: "PL-S060",
-        data: { ftp: { usedSource: "manual", usedWatts: 282, conflict: true } },
+        data: {
+          ftp: {
+            manual: { watts: 282 },
+            usedSource: "intervals-ftp",
+            usedWatts: 275,
+            conflict: false,
+          },
+        },
       },
     });
     await expect(
@@ -2766,7 +2908,7 @@ describe("local coach composition", () => {
       }),
     ).resolves.toMatchObject({
       status: "completed",
-      state: { data: { ftp: { usedSource: "manual", usedWatts: 285 } } },
+      state: { data: { ftp: { manual: { watts: 285 }, usedSource: "intervals-ftp" } } },
     });
     await expect(
       store.get(
@@ -2890,6 +3032,7 @@ describe("local coach composition", () => {
                 : { kind: "event-finish", choice: "finish-comfortably" },
           },
           { kind: "restriction", restriction: { kind: "no-hard-training", endDate: "1998-11-01" } },
+          { kind: "ftp", ftp: { kind: "by-feel" } },
         ];
         for (const [index, answer] of answers.entries()) {
           expect(card.openQuestion?.kind).toBe(`${answer.kind}-question`);
@@ -3428,6 +3571,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
           { kind: "baseline", baseline: "regular" },
           { kind: "success", success: { kind: "fitness-choice", choice: "climb-stronger" } },
           { kind: "restriction", restriction: { kind: "none" } },
+          { kind: "ftp", ftp: { kind: "by-feel" } },
         ];
         for (const [index, answer] of answers.entries()) {
           const result = await lifecycle.operations["plan_creation.answer"]({
@@ -3995,9 +4139,9 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
       ...config(home),
       llm: {
         provider: "anthropic" as const,
-        model: "claude-sonnet-5",
-        compactModel: "claude-haiku-4-5-20251001",
-        flushModel: "claude-opus-5",
+        model: "claude-sonnet-5-5",
+        compactModel: "claude-haiku-5-5",
+        flushModel: "claude-opus-5-5",
         apiKey: "",
       },
     };
@@ -4019,12 +4163,13 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
           received.push(input);
           const models = input.ports.config.models;
           return backend({
-            chat: async () => {
+            chat: async () => ({ text: String(models.catalogRevision) }),
+            hasSession: async () => {
               if (models.catalogRevision === 17) {
                 enterOld();
                 await oldRelease;
               }
-              return { text: String(models.catalogRevision) };
+              return { hasSession: models.catalogRevision === 17 };
             },
           });
         },
@@ -4040,7 +4185,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     );
 
     expect(received[0]?.ports.config.models.catalogRevision).toBe(17);
-    const pending = lifecycle.engine.chat({ chatId: "catalog", message: "hold revision 17" });
+    const pending = lifecycle.engine.hasSession({ chatId: "catalog" });
     await oldEntered;
     await writeAcceptedModelCatalog(home, 18, 410_000, 18);
     let configurationSettled = false;
@@ -4092,7 +4237,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     expect(configurationSettled).toBe(false);
 
     releaseOld();
-    await expect(pending).resolves.toEqual({ text: "17" });
+    await expect(pending).resolves.toEqual({ hasSession: true });
     await expect(configuration).resolves.toMatchObject({ status: "applied" });
     await expect(
       lifecycle.engine.chat({ chatId: "catalog", message: "use revision 18" }),
@@ -4107,9 +4252,9 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
       ...config(home),
       llm: {
         provider: "anthropic" as const,
-        model: "claude-sonnet-5",
-        compactModel: "claude-haiku-4-5-20251001",
-        flushModel: "claude-opus-5",
+        model: "claude-sonnet-5-5",
+        compactModel: "claude-haiku-5-5",
+        flushModel: "claude-opus-5-5",
         apiKey: "",
       },
     };
@@ -4138,7 +4283,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     await lifecycle.operations.configureRuntime({
       llm: {
         provider: "anthropic",
-        model: "claude-opus-5",
+        model: "claude-opus-5-5",
         api_key: "replacement",
         catalog_snapshot: pinnedSnapshot,
       },
@@ -4148,10 +4293,90 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     expect(received[1]?.ports.config.models).toMatchObject({
       catalogRevision: 17,
       chat: {
-        model: "claude-opus-5",
+        model: "claude-opus-5-5",
         contextWindowTokens: 312_000,
         pricing: { kind: "token-rates", inputUsdPerMillion: 19 },
       },
+    });
+    await lifecycle.close();
+  });
+
+  it("keeps the old model and the live catalog when a model change is refused during a reply", async () => {
+    const home = await freshHome();
+    const pinnedSnapshot = await writeAcceptedModelCatalog(home, 17, 310_000, 17);
+    const catalogConfig = {
+      ...config(home),
+      llm: {
+        provider: "anthropic" as const,
+        model: "claude-sonnet-5-5",
+        compactModel: "claude-haiku-5-5",
+        flushModel: "claude-opus-5-5",
+        apiKey: "synthetic",
+      },
+    };
+    const received: CreateCoachEngineInput[] = [];
+    let enterOld!: () => void;
+    let releaseOld!: () => void;
+    const oldEntered = new Promise<void>((resolve) => {
+      enterOld = resolve;
+    });
+    const oldRelease = new Promise<void>((resolve) => {
+      releaseOld = resolve;
+    });
+    const lifecycle = await compose(
+      home,
+      {
+        bootstrap: async () => reference(),
+        createRuntime: () => runtime(),
+        createBackend: (input) => {
+          received.push(input);
+          const generation = received.length;
+          return backend({
+            chat: async () => {
+              if (generation === 1) {
+                enterOld();
+                await oldRelease;
+              }
+              return { text: input.ports.config.models.chat.model };
+            },
+          });
+        },
+        createRepository: () => ({
+          insertIfAbsent: async () => false,
+          readCurrent: async () => undefined,
+        }),
+        createResolver: () => missingResolver(),
+      },
+      fakeContext(home),
+      undefined,
+      catalogConfig,
+    );
+
+    await writeAcceptedModelCatalog(home, 18, 410_000, 18);
+    const oldTurn = lifecycle.engine.chat({ chatId: "catalog", message: "hold" });
+    await oldEntered;
+    await expect(
+      lifecycle.operations.configureRuntime({
+        llm: { model: "claude-opus-5-5", catalog_snapshot: pinnedSnapshot },
+      }),
+    ).resolves.toEqual({ schemaVersion: 3, status: "refused", reason: "busy-replying" });
+    expect(received).toHaveLength(1);
+    await expect(lifecycle.operations.getRuntimeConfig({})).resolves.toMatchObject({
+      llm: { provider: "anthropic", model: "claude-sonnet-5-5", credential_configured: true },
+    });
+
+    releaseOld();
+    await expect(oldTurn).resolves.toEqual({ text: "claude-sonnet-5-5" });
+    await expect(
+      lifecycle.operations.configureRuntime({ session: { timezone: "Europe/Berlin" } }),
+    ).resolves.toMatchObject({ status: "applied" });
+    expect(received).toHaveLength(2);
+    expect(received[1]?.ports.config.models).toMatchObject({
+      catalogRevision: 18,
+      chat: { model: "claude-sonnet-5-5", contextWindowTokens: 410_000 },
+    });
+    await expect(lifecycle.engine.chat({ chatId: "catalog", message: "after" })).resolves.toEqual({
+      text: "claude-sonnet-5-5",
     });
     await lifecycle.close();
   });
@@ -4176,12 +4401,13 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
         received.push(input);
         const generation = received.length;
         return backend({
-          chat: async () => {
+          chat: async () => ({ text: input.ports.config.session.timezone }),
+          hasSession: async () => {
             if (generation === 1) {
               enterOld();
               await oldRelease;
             }
-            return { text: input.ports.config.session.timezone };
+            return { hasSession: input.ports.config.session.timezone === "UTC" };
           },
         });
       },
@@ -4192,7 +4418,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
       createResolver: () => missingResolver(),
     });
 
-    const oldTurn = lifecycle.engine.chat({ chatId: "bundle", message: "hold old bundle" });
+    const oldCall = lifecycle.engine.hasSession({ chatId: "bundle" });
     await oldEntered;
     let configurationSettled = false;
     const configuration = lifecycle.operations
@@ -4225,7 +4451,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     expect(runWindowAfter).not.toHaveBeenCalled();
 
     releaseOld();
-    await expect(oldTurn).resolves.toEqual({ text: "UTC" });
+    await expect(oldCall).resolves.toEqual({ hasSession: true });
     await expect(configuration).resolves.toEqual({
       schemaVersion: 3,
       status: "applied",
@@ -4270,7 +4496,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     await lifecycle.close();
   });
 
-  it("drains the active turn before clearing an LLM credential and reports truthful readiness", async () => {
+  it("refuses to clear an LLM credential while a turn runs, then clears it with truthful readiness", async () => {
     const home = await freshHome();
     let buildCount = 0;
     const readiness: boolean[] = [];
@@ -4318,32 +4544,109 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
 
     const oldTurn = lifecycle.engine.chat({ chatId: "credential", message: "hold" });
     await oldEntered;
-    let deletionSettled = false;
-    const deletion = lifecycle.operations
-      .configureRuntime({ llm: { provider: "anthropic", clear_credential: true } })
-      .then((result) => {
-        deletionSettled = true;
-        return result;
-      });
-    for (let attempt = 0; attempt < 20 && buildCount < 2; attempt += 1) {
-      await Promise.resolve();
-    }
-    expect(readiness).toEqual([true, false]);
-    await Promise.resolve();
-    expect(deletionSettled).toBe(false);
+    await expect(
+      lifecycle.operations.configureRuntime({
+        llm: { provider: "anthropic", clear_credential: true },
+      }),
+    ).resolves.toEqual({ schemaVersion: 3, status: "refused", reason: "busy-replying" });
+    expect(readiness).toEqual([true]);
+    await expect(lifecycle.operations.getRuntimeConfig({})).resolves.toMatchObject({
+      llm: { credential_configured: true },
+    });
 
     releaseOld();
     await expect(oldTurn).resolves.toEqual({ text: "true" });
-    await expect(deletion).resolves.toMatchObject({
+    await expect(
+      lifecycle.operations.configureRuntime({
+        llm: { provider: "anthropic", clear_credential: true },
+      }),
+    ).resolves.toMatchObject({
       status: "applied",
       applied: { llm: true, intervals: false },
     });
+    expect(readiness).toEqual([true, false]);
     await expect(lifecycle.operations.getRuntimeConfig({})).resolves.toMatchObject({
       llm: { credential_configured: false },
     });
     await expect(
       lifecycle.engine.chat({ chatId: "credential", message: "after" }),
     ).resolves.toEqual({ text: "false" });
+    await lifecycle.close();
+  });
+
+  it.each([
+    { name: "a bare route", llm: { provider: "anthropic" as const, model: "synthetic" } },
+    {
+      name: "a catalog route",
+      llm: {
+        provider: "anthropic" as const,
+        model: "claude-sonnet-5",
+        compactModel: "claude-haiku-4-5-20251001",
+        flushModel: "claude-opus-5-5",
+      },
+    },
+  ])("waits for the turn when the stored key is re-applied unchanged on $name", async ({ llm }) => {
+    const home = await freshHome();
+    let enterOld!: () => void;
+    let releaseOld!: () => void;
+    const oldEntered = new Promise<void>((resolve) => {
+      enterOld = resolve;
+    });
+    const oldRelease = new Promise<void>((resolve) => {
+      releaseOld = resolve;
+    });
+    let builds = 0;
+    const lifecycle = await compose(
+      home,
+      {
+        bootstrap: async () => reference(),
+        createRuntime: () => runtime(),
+        createBackend: () => {
+          builds += 1;
+          const generation = builds;
+          return backend({
+            chat: async () => {
+              if (generation === 1) {
+                enterOld();
+                await oldRelease;
+              }
+              return { text: String(generation) };
+            },
+          });
+        },
+        createRepository: () => ({
+          insertIfAbsent: async () => false,
+          readCurrent: async () => undefined,
+        }),
+        createResolver: () => missingResolver(),
+      },
+      fakeContext(home),
+      undefined,
+      { ...config(home), ...resolveRuntimeConfig({ llm: { ...llm, apiKey: "synthetic" } }) },
+    );
+
+    const oldTurn = lifecycle.engine.chat({ chatId: "reapply", message: "hold" });
+    await oldEntered;
+    let reapplySettled = false;
+    const reapply = lifecycle.operations
+      .configureRuntime({ llm: { provider: "anthropic", api_key: "synthetic" } })
+      .then((result) => {
+        reapplySettled = true;
+        return result;
+      });
+    await vi.waitFor(() => expect(builds).toBe(2));
+    expect(reapplySettled).toBe(false);
+
+    releaseOld();
+    await expect(oldTurn).resolves.toEqual({ text: "1" });
+    await expect(reapply).resolves.toEqual({
+      schemaVersion: 3,
+      status: "applied",
+      applied: { llm: true, intervals: false, session: false },
+    });
+    await expect(lifecycle.operations.getRuntimeConfig({})).resolves.toMatchObject({
+      llm: { provider: "anthropic", model: llm.model, credential_configured: true },
+    });
     await lifecycle.close();
   });
 
@@ -4858,12 +5161,13 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
         builds += 1;
         const generation = builds;
         return backend({
-          chat: async () => {
+          chat: async () => ({ text: input.ports.config.session.timezone }),
+          hasSession: async () => {
             if (generation === 1) {
               enterOld();
               await oldRelease;
             }
-            return { text: input.ports.config.session.timezone };
+            return { hasSession: input.ports.config.session.timezone === "UTC" };
           },
         });
       },
@@ -4875,7 +5179,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
       operationsDependencies: { runtimeConfigurationDeadlineMs: 5 },
     });
 
-    const oldTurn = lifecycle.engine.chat({ chatId: "timeout", message: "hold" });
+    const oldCall = lifecycle.engine.hasSession({ chatId: "timeout" });
     await oldEntered;
     const expired = lifecycle.operations.configureRuntime({
       session: { timezone: "Europe/Berlin" },
@@ -4883,7 +5187,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     await new Promise((resolve) => setTimeout(resolve, 20));
     releaseOld();
 
-    await expect(oldTurn).resolves.toEqual({ text: "UTC" });
+    await expect(oldCall).resolves.toEqual({ hasSession: true });
     await expect(expired).rejects.toThrow();
     await expect(lifecycle.operations.getRuntimeConfig({})).resolves.toMatchObject({
       session: { timezone: "UTC" },
@@ -6501,7 +6805,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
         provider: "anthropic",
         model: "new-model",
         api_key: "obviously-fake-implicit-provider-key",
-        compact_model: "claude-haiku-4-5-20251001",
+        compact_model: "claude-haiku-5-5",
         retained_llm_field: true,
       },
     });
@@ -6509,6 +6813,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
       provider: "anthropic",
       model: "new-model",
       apiKey: "obviously-fake-implicit-provider-key",
+      compactModel: "claude-haiku-5-5",
     });
     const snapshot = await lifecycle.operations.getRuntimeConfig({});
     expect(snapshot.llm).toMatchObject({
@@ -6808,6 +7113,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
         base_url: "https://invalid.example.test/v1",
         flush_model: "previous-flush-model",
         compact_model: "previous-compact-model",
+        explicit_background_models: ["compact", "flush"],
         retained_llm_field: true,
       },
       intervals: {
@@ -6876,6 +7182,79 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     await lifecycle.close();
   });
 
+  it("keeps the OpenRouter fallback list across a desktop model change and drops it with the provider", async () => {
+    const home = await freshHome();
+    await writeFile(
+      join(home.configDir, "config.yaml"),
+      toYaml({
+        llm: {
+          provider: "openrouter",
+          model: "synthetic/first",
+          api_key: "obviously-fake-persisted-llm-key",
+          fallback_models: ["synthetic/second"],
+        },
+      }),
+      { mode: 0o600 },
+    );
+    const received: CreateCoachEngineInput[] = [];
+    const initial: Config = {
+      ...config(home),
+      llm: {
+        provider: "openrouter",
+        model: "synthetic/first",
+        apiKey: "obviously-fake-active-llm-key",
+        fallbackModels: ["synthetic/second"],
+      },
+    };
+    const lifecycle = await compose(
+      home,
+      {
+        bootstrap: async () => reference(),
+        createRuntime: () => runtime(),
+        createBackend: (input) => {
+          received.push(input);
+          return backend();
+        },
+        createRepository: () => ({
+          insertIfAbsent: async () => false,
+          readCurrent: async () => undefined,
+        }),
+        createResolver: () => missingResolver(),
+      },
+      fakeContext(home),
+      undefined,
+      initial,
+    );
+    const persistedLlm = async (): Promise<Record<string, unknown>> =>
+      (
+        parseYaml(await readFile(join(home.configDir, "config.yaml"), "utf8")) as {
+          llm: Record<string, unknown>;
+        }
+      ).llm;
+
+    await lifecycle.operations.configureRuntime({
+      llm: { provider: "openrouter", model: "synthetic/other" },
+    });
+
+    expect(await persistedLlm()).toMatchObject({
+      model: "synthetic/other",
+      fallback_models: ["synthetic/second"],
+    });
+    expect(loadConfig(home.configDir).llm.fallbackModels).toEqual(["synthetic/second"]);
+    expect(received.at(-1)?.ports.config.llm).toMatchObject({
+      model: "synthetic/other",
+      fallbackModels: ["synthetic/second"],
+    });
+
+    await lifecycle.operations.configureRuntime({
+      llm: { provider: "deepseek", api_key: "obviously-fake-request-llm-key" },
+    });
+
+    expect(Object.hasOwn(await persistedLlm(), "fallback_models")).toBe(false);
+    expect(Object.hasOwn(received.at(-1)?.ports.config.llm ?? {}, "fallbackModels")).toBe(false);
+    await lifecycle.close();
+  });
+
   it("applies canonical defaults when switching from a one-million to a 200k context", async () => {
     const home = await freshHome();
     const received: CreateCoachEngineInput[] = [];
@@ -6912,7 +7291,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     );
 
     await lifecycle.operations.configureRuntime({
-      llm: { provider: "zai", api_key: "obviously-fake-zai-key" },
+      llm: { provider: "zai", model: "glm-4.7", api_key: "obviously-fake-zai-key" },
     });
 
     expect(received.at(-1)?.ports.config).toMatchObject({
@@ -6931,8 +7310,12 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
         provider: "zai",
         model: "glm-4.7",
         base_url: "https://api.z.ai/api/openai/v1",
-        compact_model: "glm-4.7",
       },
+    });
+    expect(loadConfig(home.configDir).llm).toMatchObject({
+      provider: "zai",
+      model: "glm-4.7",
+      compactModel: "glm-4.7",
     });
     await expect(lifecycle.operations.getRuntimeConfig({})).resolves.toMatchObject({
       llm: {
@@ -6999,7 +7382,6 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
       llm: {
         provider: "google",
         model: "replacement-model",
-        compact_model: "replacement-model",
       },
     });
     expect(loadConfig(home.configDir).llm).toMatchObject({
@@ -7007,6 +7389,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
       model: "replacement-model",
       apiKey: "",
       authProfile: undefined,
+      compactModel: "replacement-model",
     });
     await lifecycle.operations.configureRuntime({
       llm: { provider: "openai-codex", model: "gpt-5.5" },
@@ -7021,7 +7404,6 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
         provider: "openai-codex",
         model: "gpt-5.5",
         auth_profile: "openai-codex",
-        compact_model: "gpt-5.5",
       },
     });
     expect(loadConfig(home.configDir).llm).toMatchObject({
@@ -7029,6 +7411,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
       model: "gpt-5.5",
       apiKey: "",
       authProfile: "openai-codex",
+      compactModel: "gpt-5.5",
     });
     await lifecycle.close();
   });
@@ -7220,5 +7603,73 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     await expect(second).rejects.toBe(hostFailure);
     expect(runtimeCloseCalls).toBe(1);
     expect(trace.at(-1)).toBe("runtime-close-end");
+  });
+});
+
+describe("the coach's verdict on Activity review", () => {
+  async function composeForVerdict(apiKey: string) {
+    const home = await freshHome();
+    await mkdir(home.storeDir, { recursive: true });
+    const store = openSqliteStorage(join(home.storeDir, "store.db"));
+    stores.push(store);
+    await runMigrations(store, MIGRATIONS);
+    const activityId = "7".repeat(64);
+    await seedReviewRide(store, activityId, 19980901, { watts: 181 });
+    const callers: (string | undefined)[] = [];
+    const lifecycle = await compose(
+      home,
+      {
+        bootstrap: async () => reference(),
+        createRuntime: () => runtime(),
+        createBackend: () => backend(),
+        modelTransportDecorator: () => ({
+          generate: async (request) => {
+            callers.push(request.options.caller);
+            return generation("Steady ride on a synthetic day.");
+          },
+        }),
+        now: () => Date.UTC(1998, 8, 2, 12),
+      },
+      { home, store, listener: inertWriterProtocolListener },
+      undefined,
+      { ...config(home), llm: { provider: "anthropic", model: "synthetic", apiKey } },
+    );
+    return { lifecycle, activityId, callers, calendar: lifecycle.operations["plan.calendar"] };
+  }
+
+  it("writes the verdict on the athlete's configured model as one coach-text reply", async () => {
+    const { lifecycle, activityId, callers, calendar } = await composeForVerdict("synthetic-key");
+    await expect(
+      calendar({
+        action: "write-verdict",
+        activityId,
+        event: "opens",
+        expected: { state: "not-written", replies: 0 },
+      }),
+    ).resolves.toMatchObject({ status: "review", review: { verdict: { state: "writing" } } });
+    await vi.waitFor(async () => {
+      await expect(calendar({ action: "read-review", activityId })).resolves.toMatchObject({
+        review: { verdict: { state: "kept", text: "Steady ride on a synthetic day." }, replies: 1 },
+      });
+    });
+    expect(callers).toEqual(["coach-text"]);
+    await lifecycle.close();
+  });
+
+  it("says no model is set up instead of writing when the athlete has no credential", async () => {
+    const { lifecycle, activityId, callers, calendar } = await composeForVerdict("");
+    await expect(
+      calendar({
+        action: "write-verdict",
+        activityId,
+        event: "opens",
+        expected: { state: "not-written", replies: 0 },
+      }),
+    ).resolves.toMatchObject({
+      status: "review",
+      review: { verdict: { state: "not-written" }, blocked: "no-model", replies: 0 },
+    });
+    expect(callers).toEqual([]);
+    await lifecycle.close();
   });
 });

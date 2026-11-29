@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import {
   INTERVALS_CREDENTIAL_REQUEST_TIMEOUT_MS,
   INTERVALS_CREDENTIAL_VERIFICATION_TIMEOUT_MS,
@@ -125,14 +126,14 @@ function runtimeSnapshot(athleteId = "synthetic-athlete"): RuntimeConfigSnapshot
 function rendererSender(url = RENDERER_URL) {
   const state = { destroyed: false, url };
   const send = vi.fn((_channel: string, _payload: unknown) => undefined);
-  const sender = {
+  const sender = Object.assign(new EventEmitter(), {
     send,
     isDestroyed: () => state.destroyed,
     get mainFrame() {
       if (state.destroyed) throw new TypeError("Object has been destroyed");
       return { url: state.url };
     },
-  };
+  });
   return { send, sender, state };
 }
 
@@ -1062,7 +1063,7 @@ describe("Desktop Intervals.icu sign-in IPC", () => {
     );
   }
 
-  it("retains a coherent verified candidate when runtime application is uncertain", async () => {
+  it("retains a coherent verified candidate when the coach cannot use it", async () => {
     const value = await temporaryVault({});
     try {
       await expect(
@@ -1080,8 +1081,7 @@ describe("Desktop Intervals.icu sign-in IPC", () => {
       const result = await runtime.signIn();
 
       expect(result).toEqual({
-        outcome: "uncertain",
-        reason: "runtime-uncertain",
+        outcome: "saved-not-active",
         current: status("configured", "failed"),
       });
       expect(await readFile(join(value.root, "intervals-icu.bin"))).not.toEqual(before);
@@ -1102,7 +1102,7 @@ describe("Desktop Intervals.icu sign-in IPC", () => {
     }
   });
 
-  it("retains an initial verified candidate when runtime application is uncertain", async () => {
+  it("retains an initial verified candidate when the coach cannot use it", async () => {
     const value = await temporaryVault({});
     try {
       let ownerClaimed = false;
@@ -1113,8 +1113,7 @@ describe("Desktop Intervals.icu sign-in IPC", () => {
       const runtime = setup({ vault: value.vault });
 
       await expect(runtime.signIn()).resolves.toEqual({
-        outcome: "uncertain",
-        reason: "runtime-uncertain",
+        outcome: "saved-not-active",
         current: status("configured", "failed"),
       });
       const ciphertext = await readFile(join(value.root, "intervals-icu.bin"));

@@ -53,6 +53,7 @@ import {
   shouldReleaseInitialRefreshAfterLoadRejection,
   shouldReleaseInitialRefreshForWindowEvent,
 } from "./initial-refresh.js";
+import { createIntervalsSignInRetry } from "./intervals-sign-in-retry.js";
 import { bindDesktopAppUserModelId, createDesktopActivationRelay } from "./desktop-lifecycle.js";
 import { installDesktopAppearanceIpc } from "./appearance-ipc.js";
 import { installDesktopExternalLinkIpc } from "./external-link-ipc.js";
@@ -138,7 +139,7 @@ import {
   type DesktopCredentialRecoveryStatus,
   type DesktopCredentialResetResult,
 } from "./onboarding-ipc.js";
-import { createDesktopResidency, type DesktopResidency } from "./residency.js";
+import { createDesktopResidency, desktopTrayIconPath, type DesktopResidency } from "./residency.js";
 import { adoptDeviceTimezoneAtStart } from "./session-timezone.js";
 import {
   BACKGROUND_AT_LOGIN_PREFERENCE_DIRECTORY_NAME,
@@ -434,9 +435,12 @@ async function runDesktop(): Promise<void> {
         });
   const shutdown = (): Promise<void> => {
     shutdownPromise ??= (async () => {
-      const closingResidency = residency;
-      const residencyClose = closingResidency?.close();
-      if (closingResidency !== undefined) activation.unbind(closingResidency);
+      desktopUsagePingController?.close();
+      disposeUpdateIpc?.();
+      disposeUpdateIpc = undefined;
+      updateController.close();
+      const residencyClose = residency?.close();
+      if (residency !== undefined) activation.unbind(residency);
       residency = undefined;
       const intervalsIpcClose = disposeIntervalsIpc?.();
       disposeIntervalsIpc = undefined;
@@ -463,8 +467,6 @@ async function runDesktop(): Promise<void> {
       disposeExternalLinkIpc = undefined;
       disposeAppearanceIpc?.();
       disposeAppearanceIpc = undefined;
-      disposeUpdateIpc?.();
-      disposeUpdateIpc = undefined;
       disposeAthleteFeedbackIpc?.();
       disposeAthleteFeedbackIpc = undefined;
       await telegramPower?.close();
@@ -473,8 +475,6 @@ async function runDesktop(): Promise<void> {
       await closeTelegramCoordinator?.();
       closeTelegramCoordinator = undefined;
       await reportSecuritySmokeShutdownStage("telegram-coordinator-closed");
-      desktopUsagePingController?.close();
-      updateController.close();
       disposeOnboarding?.();
       disposeOnboarding = undefined;
       powerMonitor.off("resume", onModelCatalogResume);
@@ -492,6 +492,7 @@ async function runDesktop(): Promise<void> {
     drain: shutdown,
     updateController,
     exit: (code) => app.exit(code),
+    relaunch: () => app.relaunch(),
   });
   app.on("before-quit", (event) => {
     desktopIsClosing = true;
@@ -567,14 +568,11 @@ async function runDesktop(): Promise<void> {
           }
         : {}),
     });
-    const prepareCredentialEnvelopeWrite = async (
+    const prepareCredentialEnvelopeWrite = (proof: CredentialEnvelopeLockProof): Promise<void> =>
+      credentialEncryption.prepareEnvelopeWrite(proof);
+    const revalidateCredentialEnvelopeRemoval = (
       proof: CredentialEnvelopeLockProof,
-    ): Promise<void> => {
-      await credentialEncryption.prepareEnvelopeWrite(proof);
-    };
-    const revalidateCredentialEnvelopeRemoval = async (
-      proof: CredentialEnvelopeLockProof,
-    ): Promise<boolean> => await credentialEncryption.revalidateEnvelopeRemoval(proof);
+    ): Promise<boolean> => credentialEncryption.revalidateEnvelopeRemoval(proof);
     const retireCredentialEncryptionKey = async (
       proof: CredentialEnvelopeLockProof,
     ): Promise<void> => {
@@ -636,6 +634,7 @@ async function runDesktop(): Promise<void> {
       athleteHome: selectedAthleteHome,
       powerMonitor,
       controller: telegramCoordinator,
+      serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
       reportFailure: (failure) => {
         process.stderr.write(`desktop-telegram-power-failure ${failure}\n`);
       },
@@ -952,25 +951,23 @@ async function runDesktop(): Promise<void> {
           throw new TypeError();
         }
       },
-      async reapplyCredential(slot, value, storedCredentialSlots) {
-        const binding = activeRuntimeBinding;
-        const lifecycleState = daemonLifecycle?.snapshot();
-        if (binding === undefined || lifecycleState?.status !== "ready") throw new TypeError();
-        const status = await binding.credentials.reapplyStoredCredential(
-          slot,
-          value,
-          storedCredentialSlots,
-        );
-        const currentLifecycleState = daemonLifecycle?.snapshot();
-        if (
-          activeRuntimeBinding !== binding ||
-          currentLifecycleState?.status !== "ready" ||
-          currentLifecycleState.generation !== lifecycleState.generation
-        ) {
-          if (slot !== "intervals-icu") failModelCredentialRuntimeStates();
-          throw new TypeError();
-        }
-        return status;
+      reapplyCredential(slot, value, stored) {
+        return signInRetry.observe(slot, async () => {
+          const binding = activeRuntimeBinding;
+          const lifecycleState = daemonLifecycle?.snapshot();
+          if (binding === undefined || lifecycleState?.status !== "ready") throw new TypeError();
+          const status = await binding.credentials.reapplyStoredCredential(slot, value, stored);
+          const currentLifecycleState = daemonLifecycle?.snapshot();
+          if (
+            activeRuntimeBinding !== binding ||
+            currentLifecycleState?.status !== "ready" ||
+            currentLifecycleState.generation !== lifecycleState.generation
+          ) {
+            if (slot !== "intervals-icu") failModelCredentialRuntimeStates();
+            throw new TypeError();
+          }
+          return status;
+        });
       },
       async clearCredential(slot) {
         const binding = activeRuntimeBinding;
@@ -989,6 +986,7 @@ async function runDesktop(): Promise<void> {
         return result;
       },
     });
+    const signInRetry = createIntervalsSignInRetry({ vault, net, powerMonitor }, controller.signal);
     const reapplyCredentials = async (
       connection: DesktopDaemonConnection,
       signal: AbortSignal,
@@ -1000,6 +998,7 @@ async function runDesktop(): Promise<void> {
         root: credentialRoot,
         encryption: credentialEncryption.encryption,
         serializeCredentialMutation,
+        serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
         async applyCredential(slot, value) {
           await successor.credentials.applyExplicit(runtimeConfigurationForCredential(slot, value));
         },
@@ -1111,10 +1110,10 @@ async function runDesktop(): Promise<void> {
         credentialRoot,
         telegramRoot: telegramCredentialRoot,
         serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
-        deleteKeyForCredentialReset: (proof) =>
-          credentialEncryption.deleteKeyForCredentialReset(proof),
+        deleteKeyForCredentialReset: credentialEncryption.deleteKeyForCredentialReset,
         credentialRuntimeState,
         onRuntimeStateChange: markCredentialRuntimeChange,
+        vault,
       });
     const claudeCli = createClaudeCliStatus({
       settings: () => readClaudeCliSettings({ configPath: join(configDir, "config.yaml") }),
@@ -1257,6 +1256,7 @@ async function runDesktop(): Promise<void> {
               clipboard,
               credentialRoot,
               encryption: credentialEncryption.encryption,
+              serializeEnvelopeMutation: serializeCredentialEnvelopeMutation,
             }),
           });
           created.once("closed", () => {
@@ -1453,12 +1453,9 @@ async function runDesktop(): Promise<void> {
     residency = createDesktopResidency({
       app,
       mainWindow,
-      trayIconPath: resolve(
-        mainDirectory,
-        process.platform === "win32"
-          ? "../../resources/tray.ico"
-          : "../../resources/trayTemplate.png",
-      ),
+      ipcMain,
+      isTrusted: (event) => isTrustedConnectionRequest(event, mainWindow.current() ?? undefined),
+      trayIconPath: desktopTrayIconPath(mainDirectory, process.platform),
       platform: process.platform,
       loginItemExecutablePath: process.execPath,
       persistLoginPreference: (enabled) => backgroundAtLoginPreference.set(enabled),

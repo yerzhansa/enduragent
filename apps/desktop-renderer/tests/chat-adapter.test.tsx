@@ -8,11 +8,17 @@ import {
   CHAT_SEND_CONNECTING_COPY,
   type ChatView,
   type ChatViewControls,
-} from "../src/chat/controller";
+} from "../src/chat/controller-helpers";
 import { mergeHydratedMessages } from "../src/chat/hydration";
 import { createChatViewAdapter } from "../src/state/adapters/chat";
 import { EMPTY_CHAT_SURFACE, type ChatSurfaceState } from "../src/state/chat-slice";
-import { createChatScrollAnchor, resetChatStream } from "../src/state/chat-stream";
+import {
+  chatStreamBuffer,
+  createChatScrollAnchor,
+  createChatStreamBuffer,
+  resetChatStream,
+} from "../src/state/chat-stream";
+import { StreamingMessage } from "../src/ui/chat/StreamingMessage";
 import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import {
@@ -110,13 +116,11 @@ describe("chat view adapter", () => {
       attachmentBusy: false,
       draftError: null,
       attachmentError: null,
-      planningRequests: [],
-      planningRequestsLoaded: false,
-      planningRequestBusyId: null,
-      planningRequestError: null,
-      planningRequestFocusId: null,
+      sentHandoffMessageIds: null,
       planCreation: null,
       planCreationLoaded: false,
+      planCreationLoadError: null,
+      planCreationLoading: false,
       planCreationBusy: false,
       planCreationError: null,
       planCreationPaused: false,
@@ -153,6 +157,7 @@ describe("chat view adapter", () => {
       composerPlaceholder: "Message your coach",
       composerStatus: null,
       newConversationUnavailable: false,
+      newConversationCheck: "hidden",
       resetPhase: "idle",
       resetCount: 0,
       announcement: null,
@@ -1126,7 +1131,6 @@ describe("chat view adapter", () => {
     expect(
       published.at(-1)?.timeline.map((item) => {
         if (item.kind === "choice") return "choice";
-        if (item.kind === "planning-request") return "planning-request";
         if (item.kind === "plan-creation") return "plan-creation";
         if (item.kind === "plan-creation-discard") return "plan-creation-discard";
         return item.message.role === "athlete" ? "athlete" : item.message.delivery;
@@ -1292,6 +1296,79 @@ describe("chat view adapter", () => {
     ]);
   });
 
+  it("filters live turns out of reloaded hydrated entries without dropping older historical turns", () => {
+    const published: ChatSurfaceState[] = [];
+    const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
+    let live = submitted("Current live question");
+    live = reduceChatState(live, { type: "bind-turn", requestKey: 1, turnId: "turn-live" });
+    live = reduceChatState(live, {
+      type: "event",
+      requestKey: 1,
+      event: { type: "final-text", turnId: "turn-live", text: "Current live reply" },
+    });
+    live = reduceChatState(live, { type: "complete", requestKey: 1 });
+    const entries = [
+      {
+        kind: "turn" as const,
+        turnId: "turn-old",
+        completedAt: "1998-03-04T08:00:00.000Z",
+        athleteText: "Earlier question",
+        coachText: "Earlier reply",
+      },
+      {
+        kind: "turn" as const,
+        turnId: "turn-live",
+        completedAt: "1998-03-04T08:05:00.000Z",
+        athleteText: "Current live question",
+        coachText: "Current live reply",
+      },
+      {
+        kind: "decision-continuation-completed" as const,
+        recordedAt: "1998-03-04T08:06:00.000Z",
+        completedAt: "1998-03-04T08:06:00.000Z",
+        decisionId: "decision-other",
+        continuationId: "continuation-live",
+        turnId: "turn-live",
+        coachText: "Current live reply",
+      },
+    ];
+    const mergedState: ChatState = {
+      ...live,
+      messages: mergeHydratedMessages([], live.messages, entries),
+    };
+
+    adapter.view.render(
+      mergedState,
+      controls({
+        hydration: {
+          status: "ready",
+          hasEarlier: false,
+          revision: 2,
+          change: "initial",
+          entries,
+        },
+      }),
+    );
+
+    const timelineMessages =
+      published
+        .at(-1)
+        ?.timeline.flatMap((item) => (item.kind === "message" ? [item.message] : [])) ?? [];
+    expect(
+      timelineMessages.map(({ turnId, role, text, historical }) => ({
+        turnId,
+        role,
+        text,
+        historical,
+      })),
+    ).toEqual([
+      { turnId: "turn-old", role: "athlete", text: "Earlier question", historical: true },
+      { turnId: "turn-old", role: "coach", text: "Earlier reply", historical: true },
+      { turnId: "turn-live", role: "athlete", text: "Current live question", historical: false },
+      { turnId: "turn-live", role: "coach", text: "Current live reply", historical: false },
+    ]);
+  });
+
   it("derives the controls the port leaves optional", () => {
     const published: ChatSurfaceState[] = [];
     const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
@@ -1443,6 +1520,39 @@ describe("chat view adapter", () => {
     expect(surface?.notice).toBe(CHAT_RESPONSE_STOPPED_COPY);
     expect(surface?.messages.some((message) => message.retry === true)).toBe(false);
     expect(surface?.queued.map((message) => message.id)).toEqual(["q2"]);
+  });
+
+  it("shows a failed Discard on the notice when no other message waits", () => {
+    const published: ChatSurfaceState[] = [];
+    const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
+    const failure = "We couldn’t remove that saved message. Try again.";
+    const recovering: ChatState = {
+      ...submitted(),
+      status: "idle",
+      retryRequired: {
+        claimId: "claim-1",
+        queuedMessageIds: ["q1"],
+        turnId: TURN_ID,
+        status: "retry-required",
+      },
+      queued: [{ id: "q1", text: "How is my form?", command: false, restored: true }],
+    };
+
+    adapter.view.render(recovering, controls({ queueMutationError: failure }));
+    expect(published.at(-1)).toMatchObject({ notice: failure, noticeTone: "danger" });
+
+    adapter.view.render(
+      {
+        ...recovering,
+        queued: [
+          ...recovering.queued,
+          { id: "q2", text: "And my long ride?", command: false, restored: true },
+        ],
+      },
+      controls({ queueMutationError: failure }),
+    );
+    expect(published.at(-1)?.notice).not.toBe(failure);
+    expect(published.at(-1)?.queueMutationError).toBe(failure);
   });
 
   it("retries a restored failed send from the hydrated athlete message", () => {
@@ -2076,6 +2186,40 @@ describe("streaming fast path", () => {
 
     expect(document.querySelector(".chat-message--coach")).toBe(row);
     expect(coachText()).toBe("Easy spin.");
+  });
+
+  it("preserves buffered streaming text across host detach and remount until retained out", () => {
+    const buffer = createChatStreamBuffer();
+    const firstHost = document.createElement("div");
+    const secondHost = document.createElement("div");
+
+    buffer.set("m2", "Partial ");
+    buffer.attach("m2", firstHost);
+    expect(firstHost.textContent).toBe("Partial ");
+
+    buffer.attach("m2", null);
+    expect(buffer.read("m2")).toBe("Partial ");
+
+    buffer.append("m2", "reply.");
+    expect(buffer.read("m2")).toBe("Partial reply.");
+
+    buffer.attach("m2", secondHost);
+    expect(secondHost.textContent).toBe("Partial reply.");
+
+    buffer.retain(new Set());
+    expect(buffer.read("m2")).toBe("");
+  });
+
+  it("re-paints buffered streaming text immediately when StreamingMessage remounts", () => {
+    chatStreamBuffer.set("m2", "Already streamed");
+    const firstMount = render(<StreamingMessage messageId="m2" />);
+    expect(firstMount.container.textContent).toBe("Already streamed");
+
+    firstMount.unmount();
+    expect(chatStreamBuffer.read("m2")).toBe("Already streamed");
+
+    const secondMount = render(<StreamingMessage messageId="m2" />);
+    expect(secondMount.container.textContent).toBe("Already streamed");
   });
 });
 

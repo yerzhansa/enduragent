@@ -227,16 +227,16 @@ describe("desktop turn state", () => {
     expect(state.progress).toBeNull();
   });
 
-  it("ignores an equal queue revision after successful reset", () => {
-    const snapshot = {
+  it("accepts equal and lower queue revisions after a successful reset", () => {
+    const preReset = {
       schemaVersion: 1 as const,
-      revision: 2,
+      revision: 3,
       items: [
         {
           queuedMessageId: "queued-1",
           messageId: "message-1",
           submissionId: "submission-1",
-          text: "Later",
+          text: "Before reset",
           kind: "ordinary" as const,
           attachmentIds: [],
           position: 0,
@@ -244,7 +244,42 @@ describe("desktop turn state", () => {
         },
       ],
     };
-    const queuedState = reduceChatState(EMPTY_CHAT_STATE, { type: "queue-snapshot", snapshot });
+    const postResetEqual = {
+      schemaVersion: 1 as const,
+      revision: 3,
+      items: [
+        {
+          queuedMessageId: "queued-equal",
+          messageId: "message-equal",
+          submissionId: "submission-equal",
+          text: "Equal after reset",
+          kind: "ordinary" as const,
+          attachmentIds: [],
+          position: 0,
+          restored: false,
+        },
+      ],
+    };
+    const postResetLower = {
+      schemaVersion: 1 as const,
+      revision: 1,
+      items: [
+        {
+          queuedMessageId: "queued-lower",
+          messageId: "message-lower",
+          submissionId: "submission-lower",
+          text: "Restarted after reset",
+          kind: "ordinary" as const,
+          attachmentIds: [],
+          position: 0,
+          restored: false,
+        },
+      ],
+    };
+    const queuedState = reduceChatState(EMPTY_CHAT_STATE, {
+      type: "queue-snapshot",
+      snapshot: preReset,
+    });
     const resetting = {
       ...queuedState,
       session: {
@@ -257,7 +292,87 @@ describe("desktop turn state", () => {
       type: "reset-succeeded",
       announcement: "Done",
     });
-    expect(reduceChatState(reset, { type: "queue-snapshot", snapshot }).queued).toEqual([]);
+    expect(reset.queueRevision).toBeUndefined();
+    expect(
+      reduceChatState(reset, { type: "queue-snapshot", snapshot: postResetEqual }).queued.map(
+        ({ id }) => id,
+      ),
+    ).toEqual(["queued-equal"]);
+    expect(
+      reduceChatState(reset, { type: "queue-snapshot", snapshot: postResetLower }).queued.map(
+        ({ id }) => id,
+      ),
+    ).toEqual(["queued-lower"]);
+  });
+
+  it("accepts initial zero, equal, and idle restarted zero revisions while ignoring stale out-of-order snapshots", () => {
+    const item = (id: string, position: number) => ({
+      queuedMessageId: id,
+      messageId: `message-${id}`,
+      submissionId: `submission-${id}`,
+      text: id,
+      kind: "ordinary" as const,
+      attachmentIds: [],
+      position,
+      restored: false,
+    });
+    const initialZero = reduceChatState(EMPTY_CHAT_STATE, {
+      type: "queue-snapshot",
+      snapshot: { schemaVersion: 1, revision: 0, items: [] },
+    });
+    expect(initialZero.queueRevision).toBe(0);
+
+    let state = reduceChatState(initialZero, {
+      type: "queue-snapshot",
+      snapshot: { schemaVersion: 1, revision: 2, items: [item("first", 0)] },
+    });
+    state = reduceChatState(state, {
+      type: "queue-snapshot",
+      snapshot: { schemaVersion: 1, revision: 2, items: [] },
+    });
+    expect(state.queued).toEqual([]);
+    expect(state.queueRevision).toBe(2);
+
+    const streaming = reduceChatState(
+      reduceChatState(started(), {
+        type: "queue-snapshot",
+        snapshot: { schemaVersion: 1, revision: 3, items: [item("keep", 0)] },
+      }),
+      {
+        type: "queue-snapshot",
+        snapshot: { schemaVersion: 1, revision: 2, items: [item("stale", 0)] },
+      },
+    );
+    expect(streaming.queued.map(({ id }) => id)).toEqual(["keep"]);
+    expect(streaming.queueRevision).toBe(3);
+
+    const streamingZero = reduceChatState(streaming, {
+      type: "queue-snapshot",
+      snapshot: { schemaVersion: 1, revision: 0, items: [] },
+    });
+    expect(streamingZero).toBe(streaming);
+
+    const idleHigh = reduceChatState(EMPTY_CHAT_STATE, {
+      type: "queue-snapshot",
+      snapshot: { schemaVersion: 1, revision: 4, items: [item("old", 0)] },
+    });
+    const idleStale = reduceChatState(idleHigh, {
+      type: "queue-snapshot",
+      snapshot: { schemaVersion: 1, revision: 3, items: [item("stale-idle", 0)] },
+    });
+    expect(idleStale).toBe(idleHigh);
+
+    const idleRestarted = reduceChatState(idleHigh, {
+      type: "queue-snapshot",
+      snapshot: { schemaVersion: 1, revision: 0, items: [] },
+    });
+    expect(idleRestarted.queueRevision).toBe(0);
+    expect(idleRestarted.queued).toEqual([]);
+    const afterRestart = reduceChatState(idleRestarted, {
+      type: "queue-snapshot",
+      snapshot: { schemaVersion: 1, revision: 1, items: [item("fresh", 0)] },
+    });
+    expect(afterRestart.queued.map(({ id }) => id)).toEqual(["fresh"]);
   });
   it("owns the one desktop conversation identity", () => {
     expect(DESKTOP_CHAT_ID).toBe("desktop");
@@ -506,6 +621,207 @@ describe("desktop turn state", () => {
     });
   });
 
+  it("keeps a stopped turn's text but leaves recovery when its retry is discarded", () => {
+    const bound = reduceChatState(started(), {
+      type: "bind-turn",
+      requestKey: 1,
+      turnId: "turn-1",
+    });
+    const stopped = reduceChatState(bound, {
+      type: "event",
+      requestKey: 1,
+      event: { type: "interrupted", turnId: "turn-1", chatId: DESKTOP_CHAT_ID, text: "Partial" },
+    });
+
+    const discarded = reduceChatState(stopped, { type: "discard-recovery", turnId: "turn-1" });
+
+    expect(discarded).toMatchObject({ status: "idle", progress: null, activeTurn: null });
+    expect(discarded.messages).toEqual(stopped.messages);
+  });
+
+  it("keeps only a stopped turn's saved lines when later retries of it fail and it is discarded", () => {
+    const stopped = reduceChatState(
+      reduceChatState(started(), { type: "bind-turn", requestKey: 1, turnId: "turn-1" }),
+      {
+        type: "event",
+        requestKey: 1,
+        event: { type: "interrupted", turnId: "turn-1", chatId: DESKTOP_CHAT_ID, text: "Partial" },
+      },
+    );
+    const failRetry = (state: ChatState, requestKey: number, draft: string): ChatState => {
+      const retrying = reduceChatState(
+        reduceChatState(state, {
+          type: "submit",
+          requestKey,
+          occurredAtMs: requestKey,
+          userMessage: "How should I train?",
+          userMessageId: `retry-athlete-${requestKey}`,
+          assistantMessageId: `retry-coach-${requestKey}`,
+          includeUser: false,
+        }),
+        { type: "bind-turn", requestKey, turnId: "turn-1" },
+      );
+      const drafted =
+        draft === ""
+          ? retrying
+          : reduceChatState(retrying, {
+              type: "event",
+              requestKey,
+              event: { type: "text_delta", turnId: "turn-1", delta: draft },
+            });
+      return reduceChatState(drafted, { type: "fail", requestKey, copy: "failed" });
+    };
+
+    const stopAgain = (state: ChatState, requestKey: number): ChatState =>
+      reduceChatState(
+        reduceChatState(
+          reduceChatState(state, {
+            type: "submit",
+            requestKey,
+            occurredAtMs: requestKey,
+            userMessage: "How should I train?",
+            userMessageId: `retry-athlete-${requestKey}`,
+            assistantMessageId: `retry-coach-${requestKey}`,
+            includeUser: false,
+          }),
+          { type: "bind-turn", requestKey, turnId: "turn-1" },
+        ),
+        {
+          type: "event",
+          requestKey,
+          event: { type: "interrupted", turnId: "turn-1", chatId: DESKTOP_CHAT_ID, text: "" },
+        },
+      );
+
+    const saved = [
+      { id: "message-1", text: "How should I train?" },
+      { id: "message-2", text: "Partial" },
+    ];
+    for (const [failed, expected] of [
+      [failRetry(stopped, 2, ""), saved],
+      [failRetry(failRetry(stopped, 2, "Failed draft"), 3, ""), saved],
+      [
+        stopAgain(failRetry(stopped, 2, "Failed draft"), 3),
+        [...saved, { id: "retry-coach-3", text: "" }],
+      ],
+    ] as const) {
+      const discarded = reduceChatState(failed, { type: "discard-recovery", turnId: "turn-1" });
+      expect(discarded.messages.map(({ id, text }) => ({ id, text }))).toEqual(expected);
+    }
+  });
+
+  it("binds a failure before turn-start to the retry claim so Discard drops every attempt", () => {
+    const claim = {
+      claimId: "claim-1",
+      queuedMessageIds: ["queued-1"],
+      turnId: "turn-1",
+      status: "retry-required" as const,
+    };
+    const firstFailure = reduceChatState(
+      { ...started(), retryRequired: claim },
+      { type: "fail", requestKey: 1, copy: "failed" },
+    );
+    expect(firstFailure.messages.map(({ turnId }) => turnId)).toEqual(["turn-1", "turn-1"]);
+    const retryFailure = reduceChatState(
+      reduceChatState(firstFailure, {
+        type: "submit",
+        requestKey: 2,
+        occurredAtMs: 2,
+        userMessage: "How should I train?",
+        userMessageId: "message-3",
+        assistantMessageId: "message-4",
+        includeUser: false,
+      }),
+      { type: "fail", requestKey: 2, copy: "failed" },
+    );
+
+    expect(
+      reduceChatState(retryFailure, { type: "discard-recovery", turnId: "turn-1" }).messages,
+    ).toEqual([]);
+  });
+
+  it("drops a failed attempt's draft when the turn is stopped on a later retry", () => {
+    const failed = reduceChatState(
+      reduceChatState(
+        reduceChatState(started(), { type: "bind-turn", requestKey: 1, turnId: "turn-1" }),
+        {
+          type: "event",
+          requestKey: 1,
+          event: { type: "text_delta", turnId: "turn-1", delta: "D1" },
+        },
+      ),
+      { type: "fail", requestKey: 1, copy: "failed" },
+    );
+    const stoppedRetry = reduceChatState(
+      reduceChatState(
+        reduceChatState(failed, {
+          type: "submit",
+          requestKey: 2,
+          occurredAtMs: 2,
+          userMessage: "How should I train?",
+          userMessageId: "message-3",
+          assistantMessageId: "message-4",
+          includeUser: false,
+        }),
+        { type: "bind-turn", requestKey: 2, turnId: "turn-1" },
+      ),
+      {
+        type: "event",
+        requestKey: 2,
+        event: { type: "interrupted", turnId: "turn-1", chatId: DESKTOP_CHAT_ID, text: "S2" },
+      },
+    );
+
+    const discarded = reduceChatState(stoppedRetry, { type: "discard-recovery", turnId: "turn-1" });
+
+    expect(discarded.messages.map(({ id, text }) => ({ id, text }))).toEqual([
+      { id: "message-1", text: "How should I train?" },
+      { id: "message-4", text: "S2" },
+    ]);
+  });
+
+  it("drops a failed turn's lines when its retry is discarded, bound or not", () => {
+    const failedUnbound = reduceChatState(started(), {
+      type: "fail",
+      requestKey: 1,
+      copy: "The coach couldn't respond. Please try again.",
+    });
+    expect(
+      reduceChatState(failedUnbound, { type: "discard-recovery", turnId: "turn-1" }),
+    ).toMatchObject({ status: "idle", progress: null, activeTurn: null, messages: [] });
+
+    const firstAttempt = reduceChatState(
+      reduceChatState(started(), { type: "bind-turn", requestKey: 1, turnId: "turn-1" }),
+      { type: "fail", requestKey: 1, copy: "failed" },
+    );
+    const retried = reduceChatState(
+      reduceChatState(
+        reduceChatState(firstAttempt, {
+          type: "submit",
+          requestKey: 2,
+          occurredAtMs: 1,
+          userMessage: "How should I train?",
+          userMessageId: "message-3",
+          assistantMessageId: "message-4",
+          includeUser: false,
+        }),
+        { type: "bind-turn", requestKey: 2, turnId: "turn-1" },
+      ),
+      { type: "fail", requestKey: 2, copy: "failed" },
+    );
+    const earlier = {
+      id: "older",
+      role: "athlete" as const,
+      text: "Hi",
+      delivery: "complete" as const,
+    };
+    const discarded = reduceChatState(
+      { ...retried, messages: [earlier, ...retried.messages] },
+      { type: "discard-recovery", turnId: "turn-1" },
+    );
+    expect(discarded.messages).toEqual([earlier]);
+  });
+
   it("records probe presence without letting a stale absence erase proven server presence", () => {
     const present = reduceChatState(EMPTY_CHAT_STATE, {
       type: "session-probe",
@@ -674,6 +990,64 @@ describe("desktop turn state", () => {
     });
   });
 
+  it("settles an uncertain reset from what the engine reports", () => {
+    const local = reduceChatState(started(), {
+      type: "interrupt",
+      requestKey: 1,
+      copy: "Interrupted",
+    });
+    let uncertain = reduceChatState(local, { type: "open-new-conversation" });
+    uncertain = reduceChatState(uncertain, { type: "begin-reset" });
+    uncertain = reduceChatState(uncertain, { type: "reset-failed", announcement: "Uncertain" });
+
+    const unchanged = reduceChatState(uncertain, {
+      type: "reset-checked",
+      outcome: "not-started",
+      announcement: "Not started",
+    });
+    expect(unchanged.messages).toBe(local.messages);
+    expect(unchanged.activeTurn).toBe(local.activeTurn);
+    expect(unchanged.session).toEqual({
+      ...uncertain.session,
+      resetPhase: "idle",
+      announcement: "Not started",
+    });
+
+    const landed = reduceChatState(uncertain, {
+      type: "reset-checked",
+      outcome: "landed",
+      announcement: "Started",
+      keepDraft: false,
+    });
+    expect(landed).toMatchObject({ status: "idle", messages: [], activeTurn: null, queued: [] });
+    expect(landed.session).toEqual({
+      presence: "absent",
+      resetPhase: "idle",
+      resetCount: uncertain.session.resetCount + 1,
+      announcement: "Started",
+    });
+    expect(
+      reduceChatState(uncertain, {
+        type: "reset-checked",
+        outcome: "landed",
+        announcement: "Started",
+        keepDraft: true,
+      }).session.resetCount,
+    ).toBe(uncertain.session.resetCount);
+  });
+
+  it("ignores a reset check outside an uncertain reset", () => {
+    const idle = started();
+    expect(
+      reduceChatState(idle, {
+        type: "reset-checked",
+        outcome: "landed",
+        announcement: "Started",
+        keepDraft: false,
+      }),
+    ).toBe(idle);
+  });
+
   it("clears a reset announcement only when the next submit is accepted", () => {
     const announced = {
       ...EMPTY_CHAT_STATE,
@@ -727,9 +1101,12 @@ describe("desktop turn state", () => {
     expect(announced.status).toBe("idle");
     expect(announced.messages).toEqual([]);
     expect(announced.session.announcement).toBe("Thanks — we received your note.");
-    expect(reduceChatState(announced, { type: "announce", announcement: "Thanks — we received your note." })).toBe(
-      announced,
-    );
+    expect(
+      reduceChatState(announced, {
+        type: "announce",
+        announcement: "Thanks — we received your note.",
+      }),
+    ).toBe(announced);
   });
 
   it("ignores old turn events after reset success", () => {

@@ -43,6 +43,7 @@ export const ATHLETE_SAVE_ERROR_COPY: Readonly<Record<AthleteSettingsSaveError, 
   "request-failed": msg("settings.athlete.error.requestFailed"),
   "not-applied": msg("settings.athlete.error.notApplied"),
   "runtime-unavailable": msg("settings.athlete.error.runtimeUnavailable"),
+  "busy-replying": msg("settings.athlete.error.requestFailed"),
 };
 
 export const MANAGED_BY_ENVIRONMENT_COPY = msg("settings.managedByEnvironment", {
@@ -319,6 +320,8 @@ export function credentialFeedbackMessage(value: string): Message | null {
       return msg("settings.credentials.feedback.delete.reconcileFailed");
     case "The coach could not stop using this credential safely. It was not deleted.":
       return msg("settings.credentials.feedback.delete.stopFailed");
+    case "The credential was not deleted. Reconnecting to the coach…":
+      return msg("settings.credentials.feedback.delete.reconnecting");
     case "Saved credentials aren’t available. Reconnect and reload.":
       return msg("settings.credentials.feedback.unavailable");
     case "Confirm removal of all credentials.":

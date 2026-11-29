@@ -257,6 +257,7 @@ const spendSummary = SpendSummarySchema.parse({
   malformedLineCount: 0,
   spendComplete: true,
   capStatus: "below",
+  capMode: "warn",
   cacheReadTokens: 0,
   knownCacheReadSavingsUsd: 0,
   cacheSavingsComplete: true,
@@ -1150,6 +1151,7 @@ describe("coach request and event projection", () => {
       retryQueuedTurn: async () => ({
         snapshot: { schemaVersion: 1, revision: 2, items: [] },
       }),
+      discardQueuedTurn: async () => ({ schemaVersion: 1, revision: 3, items: [] }),
       resetSession: async () => ({ memoryFlushed: true }),
       hasSession: async () => ({ hasSession: false }),
       getCoachDecision: async () => ({ decision: null }),
@@ -1293,6 +1295,7 @@ describe("coach request and event projection", () => {
       }),
       "plan.close": async () => ({ status: "rejected", reason: "no-active-plan" }),
       "plan.history": async () => null,
+      "plan.calendar": async () => ({ status: "settings", weekDelivery: "send-each-week" }),
       getActivityAnalysis: async () => {
         throw new Error("not exercised by registry exhaustiveness");
       },
@@ -1926,7 +1929,7 @@ describe("coach request and event projection", () => {
 });
 
 describe("handshake", () => {
-  it("round trips a protocol-37 accepted frame with its authenticated home and renderer capability", () => {
+  it("round trips a protocol-40 accepted frame with its authenticated home and renderer capability", () => {
     const accepted = createAcceptedServerHandshakeFrame("service-managed", PROTOCOL_VERSION, {
       ...acceptedHandshakeBinding,
     });
@@ -1934,8 +1937,8 @@ describe("handshake", () => {
     expect(ServerHandshakeFrameSchema.parse(JSON.parse(JSON.stringify(accepted)))).toEqual({
       type: "handshake",
       status: "accepted",
-      clientProtocolVersion: 37,
-      serverProtocolVersion: 37,
+      clientProtocolVersion: 40,
+      serverProtocolVersion: 40,
       owner: "service-managed",
       athleteHome: "/synthetic/athlete",
       rendererCapability: "A".repeat(43),
@@ -1944,7 +1947,7 @@ describe("handshake", () => {
 
   it("refuses a previous-protocol client with a version-mismatch frame instead of a parse error", () => {
     const previous = PROTOCOL_VERSION - 1;
-    expect(previous).toBe(36);
+    expect(previous).toBe(39);
     expect(() =>
       createAcceptedServerHandshakeFrame("service-managed", previous, {
         ...acceptedHandshakeBinding,
@@ -2017,9 +2020,9 @@ describe("handshake", () => {
     }
   });
 
-  it("accepts aligned protocol 37 peers and classifies mismatches in both directions", () => {
+  it("accepts aligned protocol 40 peers and classifies mismatches in both directions", () => {
     const client = createClientHandshakeFrame("synthetic-test-token");
-    expect(client.clientProtocolVersion).toBe(37);
+    expect(client.clientProtocolVersion).toBe(40);
     expect(ClientHandshakeFrameSchema.parse(JSON.parse(JSON.stringify(client)))).toEqual(client);
     const accepted = createAcceptedServerHandshakeFrame(
       "service-managed",
@@ -2131,8 +2134,8 @@ describe("handshake", () => {
 });
 
 describe("additive protocol signals", () => {
-  it("keeps all existing error kinds and adds only detached and openrouter-credits", () => {
-    expect(AgentErrorKindSchema.options).toEqual([
+  it("keeps all existing error kinds and only appends new ones", () => {
+    const kinds = [
       "rate_limit",
       "provider-auth",
       "provider-down",
@@ -2140,23 +2143,19 @@ describe("additive protocol signals", () => {
       "unknown",
       "detached",
       "openrouter-credits",
-    ]);
-    for (const kind of [
-      "rate_limit",
-      "provider-auth",
-      "provider-down",
-      "intervals",
-      "unknown",
-      "detached",
-      "openrouter-credits",
-    ] as const) {
+      "subscription-signed-out",
+      "provider-credits",
+      "model-unavailable",
+    ] as const;
+    expect(AgentErrorKindSchema.options).toEqual(kinds);
+    for (const kind of kinds) {
       expect(AgentErrorKindSchema.parse(kind)).toBe(kind);
     }
     expect(AgentErrorKindSchema.safeParse("aborted").success).toBe(false);
   });
 
-  it("uses protocol version 37", () => {
-    expect(PROTOCOL_VERSION).toBe(37);
+  it("uses protocol version 40", () => {
+    expect(PROTOCOL_VERSION).toBe(40);
   });
 });
 

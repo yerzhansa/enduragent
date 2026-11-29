@@ -60,7 +60,11 @@ const MODELS: Readonly<Record<string, Model>> = {
   weeks: {
     dir: "weeks",
     module: "WeekDelivery",
-    variants: { built: ["Fixed = TRUE"], before: ["Fixed = FALSE"] },
+    variants: {
+      built: ["Fixed = TRUE", "FtpGate = TRUE"],
+      before: ["Fixed = FALSE", "FtpGate = TRUE"],
+      "without-ftp-gate": ["Fixed = TRUE", "FtpGate = FALSE"],
+    },
   },
   plan: {
     dir: "plan",
@@ -102,16 +106,28 @@ const RULES: Readonly<Record<keyof typeof MODELS, readonly (readonly [string, st
     ["NoReplyWithoutAsking", "coach-text: never rewrites a kept text by itself"],
     ["NoTextBeforeTheMatch", "coach-text: waits for Confirm or Not this one"],
     ["KeptTextIsHonest", "coach-text: says which match a kept review was written for"],
+    [
+      "OpenAfterModelFailureSpendsNothing",
+      "coach-text: tries a text the model failed again only when the athlete asks",
+    ],
   ],
   ftp: [
     ["OneFtp", "ftp-proposal: uses only intervals.icu's FTP"],
     ["NeverOverwriteAnUnseenFtp", "ftp-proposal: shows a number set in intervals.icu"],
     ["NoProposalFromOneRide", "ftp-proposal: keeps every rule on every path"],
     ["PlannedTestIsAnswered", "ftp-proposal: answers a planned test within four weeks"],
+    [
+      "ShownProposalFollowsIcu",
+      "ftp-proposal: retires a shown drift card when the athlete sets a new FTP",
+    ],
   ],
   weeks: [
     ["NothingWithoutConsent", "week-delivery: sends nothing before the first Approve"],
     ["ThisWeekAndNextAreThere", "week-delivery: sends every due week after the app was closed"],
+    [
+      "NothingSentBeforeTheFtp",
+      "plan-calendar-approve-ftp: sends nothing until the FTP is set or dropped",
+    ],
   ],
   plan: [
     ["TodayIsKept", "plan-ending: keeps today's workout when the Plan ends"],
@@ -134,9 +150,10 @@ const BREAKS_BEFORE: Readonly<Record<string, readonly string[]>> = {
   "icu/without-recheck": ["NeverUndoneByItself"],
   "icu/without-staleSet": ["KeptEditReplacedOnlyWhenFlagged"],
   "outcome/before": ["MissedIsTrue", "RideOnTheDayIsSuggested"],
-  "text/before": ["KeptTextIsHonest"],
-  "ftp/before": ["NeverOverwriteAnUnseenFtp", "PlannedTestIsAnswered"],
+  "text/before": ["KeptTextIsHonest", "OpenAfterModelFailureSpendsNothing"],
+  "ftp/before": ["NeverOverwriteAnUnseenFtp", "PlannedTestIsAnswered", "ShownProposalFollowsIcu"],
   "weeks/before": ["ThisWeekAndNextAreThere"],
+  "weeks/without-ftp-gate": ["NothingSentBeforeTheFtp"],
   "plan/before": ["TodayIsKept", "NeverTwoPlansOnIntervals", "YourChangesAreNotDeletedByItself"],
 };
 

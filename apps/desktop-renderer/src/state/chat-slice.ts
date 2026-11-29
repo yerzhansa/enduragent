@@ -4,22 +4,25 @@ import type {
   ChatQueueRecoveryClaim,
   CoachDecisionAnswer,
   CoachDecisionReadModel,
-  PlanningRequestDelivery,
   PlanCreationAnswerInput,
   PlanCreationAnswerSummary,
   PlanCreationCardModel,
-  PlanHandoffSuggestion,
   ListPlansResult,
   PlanChangeIntent,
   PlanChangeRequest,
   PlanChangePendingCheck,
 } from "@enduragent/coach-contract";
-import type { ActivePlanKnowledge } from "../chat/controller";
+import type { ActivePlanKnowledge } from "../chat/controller-helpers";
 import type { WireMessage } from "../chat/message-state";
 import type { StateCreator } from "zustand";
 import type { TranscriptHydrationChange, TranscriptHydrationStatus } from "../chat/hydration";
 import type { FirstSyncState } from "../first-sync";
-import type { ChatStatus, ChatTranscriptMessage, SessionResetPhase } from "../turn-state";
+import type {
+  ChatStatus,
+  ChatTranscriptMessage,
+  NewConversationCheck,
+  SessionResetPhase,
+} from "../turn-state";
 import type { EnduragentState } from "./store";
 
 export interface ChatMessageView {
@@ -38,8 +41,10 @@ export interface ChatMessageView {
   readonly retry?: true;
   readonly error?: string;
   readonly errorMessage?: WireMessage;
-  readonly addCredits?: true;
+  readonly errorNotice?: FailedMessageNotice;
 }
+
+export type FailedMessageNotice = "message" | "add-credits";
 
 export interface ChatQueuedView {
   readonly id: string;
@@ -60,7 +65,6 @@ export interface ChatChoiceView {
 export type ChatTranscriptItemView =
   | { readonly kind: "message"; readonly message: ChatMessageView }
   | { readonly kind: "choice"; readonly choice: ChatChoiceView }
-  | { readonly kind: "planning-request"; readonly delivery: PlanningRequestDelivery }
   | { readonly kind: "plan-creation"; readonly model: PlanCreationCardModel | null }
   | { readonly kind: "plan-creation-discard"; readonly eventId: string };
 
@@ -81,13 +85,11 @@ export interface ChatSurfaceState {
   readonly attachmentBusy: boolean;
   readonly draftError: string | null;
   readonly attachmentError: string | null;
-  readonly planningRequests: readonly PlanningRequestDelivery[];
-  readonly planningRequestsLoaded: boolean;
-  readonly planningRequestBusyId: string | null;
-  readonly planningRequestError: string | null;
-  readonly planningRequestFocusId: string | null;
+  readonly sentHandoffMessageIds: readonly string[] | null;
   readonly planCreation: PlanCreationCardModel | null;
   readonly planCreationLoaded: boolean;
+  readonly planCreationLoadError: string | null;
+  readonly planCreationLoading: boolean;
   readonly planCreationBusy: boolean;
   readonly planCreationError: string | null;
   readonly planCreationPaused: boolean;
@@ -116,6 +118,7 @@ export interface ChatSurfaceState {
   readonly composerPlaceholder: string;
   readonly composerStatus: string | null;
   readonly newConversationUnavailable: boolean;
+  readonly newConversationCheck: NewConversationCheck;
   readonly resetPhase: SessionResetPhase;
   readonly resetCount: number;
   readonly announcement: string | null;
@@ -141,12 +144,7 @@ export interface ChatActions {
   removeAttachment(attachmentId: string): void;
   retryAttachment(attachmentId: string): void;
   selectAttachmentWorkout(attachmentId: string, workoutId: string): void;
-  reviewAttachmentInPlan(attachmentId: string): void;
-  continueMessageInPlan(messageId: string, suggestion: PlanHandoffSuggestion): void;
-  openPlanningRequest(requestId: string): void;
-  retryPlanningRequest(requestId: string): void;
-  retryPlanningRequestLoad(): void;
-  clearPlanningRequestFocus(): void;
+  retryPlanCreationLoad(): void;
   startPlanCreation(): void;
   answerPlanCreation(answer: PlanCreationAnswerInput): void;
   buildPlanCreationDraft(): void;
@@ -165,6 +163,7 @@ export interface ChatActions {
   runQueuedCommand(id: string): void;
   retryQueuedTurn(claimId: string): void;
   retry(): void;
+  discardRetry(): void;
   openOpenRouterCredits(): void;
   loadEarlier(): void;
   retryHydration(): void;
@@ -172,6 +171,7 @@ export interface ChatActions {
   openNewConversation(): void;
   cancelNewConversation(): void;
   confirmNewConversation(): void;
+  checkNewConversation(): void;
   retryFirstSync(): void;
   answerDecision(decisionId: string, answer: CoachDecisionAnswer): void;
   skipDecision(decisionId: string): void;
@@ -192,13 +192,11 @@ export const EMPTY_CHAT_SURFACE: ChatSurfaceState = Object.freeze({
   attachmentBusy: false,
   draftError: null,
   attachmentError: null,
-  planningRequests: Object.freeze([]),
-  planningRequestsLoaded: false,
-  planningRequestBusyId: null,
-  planningRequestError: null,
-  planningRequestFocusId: null,
+  sentHandoffMessageIds: null,
   planCreation: null,
   planCreationLoaded: false,
+  planCreationLoadError: null,
+  planCreationLoading: false,
   planCreationBusy: false,
   planCreationError: null,
   planCreationPaused: false,
@@ -222,6 +220,7 @@ export const EMPTY_CHAT_SURFACE: ChatSurfaceState = Object.freeze({
   composerPlaceholder: "Message your coach",
   composerStatus: null,
   newConversationUnavailable: true,
+  newConversationCheck: "hidden",
   resetPhase: "idle",
   resetCount: 0,
   announcement: null,
@@ -308,7 +307,18 @@ export function currentPlanChangeCardsVisible(
   );
 }
 
+export type ComposerPrefillMode = "append" | "plan-change";
+
+export interface ComposerPrefill {
+  readonly text: string;
+  readonly mode: ComposerPrefillMode;
+  readonly revision: number;
+}
+
 export interface ChatSlice {
+  readonly composerPrefill: ComposerPrefill | null;
+  requestComposerPrefill: (text: string, mode?: ComposerPrefillMode) => void;
+  clearComposerPrefill: (revision: number) => void;
   readonly planChange: PlanChangeSurfaceState;
   setPlanChange: (next: PlanChangeSurfaceState) => void;
   readonly chat: ChatSurfaceState;
@@ -343,7 +353,7 @@ export function sameChatMessages(
       message.retry === other.retry &&
       message.error === other.error &&
       JSON.stringify(message.errorMessage) === JSON.stringify(other.errorMessage) &&
-      message.addCredits === other.addCredits &&
+      message.errorNotice === other.errorNotice &&
       sameAttachments(message.attachments, other.attachments)
     );
   });
@@ -407,9 +417,6 @@ export function sameChatTimeline(
         item.choice.historical === other.choice.historical
       );
     }
-    if (item.kind === "planning-request" && other.kind === "planning-request") {
-      return JSON.stringify(item.delivery) === JSON.stringify(other.delivery);
-    }
     if (item.kind === "plan-creation" && other.kind === "plan-creation") {
       return JSON.stringify(item.model) === JSON.stringify(other.model);
     }
@@ -442,13 +449,11 @@ export function sameChatSurface(left: ChatSurfaceState, right: ChatSurfaceState)
     left.attachmentBusy === right.attachmentBusy &&
     left.draftError === right.draftError &&
     left.attachmentError === right.attachmentError &&
-    left.planningRequestsLoaded === right.planningRequestsLoaded &&
-    left.planningRequestBusyId === right.planningRequestBusyId &&
-    left.planningRequestError === right.planningRequestError &&
-    left.planningRequestFocusId === right.planningRequestFocusId &&
-    JSON.stringify(left.planningRequests) === JSON.stringify(right.planningRequests) &&
+    JSON.stringify(left.sentHandoffMessageIds) === JSON.stringify(right.sentHandoffMessageIds) &&
     JSON.stringify(left.planCreation) === JSON.stringify(right.planCreation) &&
     left.planCreationLoaded === right.planCreationLoaded &&
+    left.planCreationLoadError === right.planCreationLoadError &&
+    left.planCreationLoading === right.planCreationLoading &&
     left.planCreationBusy === right.planCreationBusy &&
     left.planCreationError === right.planCreationError &&
     left.planCreationPaused === right.planCreationPaused &&
@@ -467,6 +472,7 @@ export function sameChatSurface(left: ChatSurfaceState, right: ChatSurfaceState)
     left.composerPlaceholder === right.composerPlaceholder &&
     left.composerStatus === right.composerStatus &&
     left.newConversationUnavailable === right.newConversationUnavailable &&
+    left.newConversationCheck === right.newConversationCheck &&
     left.resetPhase === right.resetPhase &&
     left.resetCount === right.resetCount &&
     left.announcement === right.announcement &&
@@ -481,7 +487,16 @@ export function sameChatSurface(left: ChatSurfaceState, right: ChatSurfaceState)
   );
 }
 
-export const createChatSlice: StateCreator<EnduragentState, [], [], ChatSlice> = (set) => ({
+export const createChatSlice: StateCreator<EnduragentState, [], [], ChatSlice> = (set, get) => ({
+  composerPrefill: null,
+  requestComposerPrefill(text, mode = "append") {
+    set({
+      composerPrefill: { text, mode, revision: (get().composerPrefill?.revision ?? 0) + 1 },
+    });
+  },
+  clearComposerPrefill(revision) {
+    if (get().composerPrefill?.revision === revision) set({ composerPrefill: null });
+  },
   planChange: EMPTY_PLAN_CHANGE_SURFACE,
   setPlanChange(next) {
     set({ planChange: next });

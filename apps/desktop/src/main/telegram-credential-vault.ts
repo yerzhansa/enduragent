@@ -19,6 +19,7 @@ import {
   type WindowsPrivateDirectoryBinding,
 } from "@enduragent/core";
 import type { CredentialEncryptionPort } from "./credential-vault.js";
+import { settle, syncDirectoryAt } from "./credential-vault-files.js";
 import type {
   CredentialEnvelopeLockProof,
   SerializeCredentialEnvelopeMutation,
@@ -360,8 +361,9 @@ async function targetState(
   try {
     const entry = await lstat(path);
     if (platform === "win32") {
+      if (windowsDirectory === undefined) return "unsafe";
       assertWindowsPrivateFileAtPath(
-        windowsDirectory!,
+        windowsDirectory,
         path,
         entry,
         1,
@@ -380,16 +382,7 @@ async function targetState(
   }
 }
 
-async function syncDirectory(root: string): Promise<void> {
-  const directory = await open(root, "r");
-  try {
-    await directory.sync();
-  } catch (error) {
-    await directory.close().catch(() => undefined);
-    throw error;
-  }
-  await directory.close().catch(() => undefined);
-}
+const syncDirectory = (root: string): Promise<void> => syncDirectoryAt(root, open);
 
 export function createTelegramCredentialVault(
   options: TelegramCredentialVaultOptions,
@@ -463,10 +456,7 @@ export function createTelegramCredentialVault(
 
   const exclusive = <T>(operation: () => Promise<T>): Promise<T> => {
     const result = operationQueue.then(operation, operation);
-    operationQueue = result.then(
-      () => undefined,
-      () => undefined,
-    );
+    operationQueue = Promise.allSettled([result]).then(() => undefined);
     return result;
   };
   const envelopeExclusive = <T>(
@@ -815,7 +805,9 @@ export function createTelegramCredentialVault(
       let removalReady = false;
       try {
         removalReady = await options.revalidateEnvelopeRemoval(proof);
-      } catch {}
+      } catch {
+        removalReady = false;
+      }
       if (!removalReady) {
         return { outcome: "refused", reason: "encryption-unavailable" };
       }
@@ -825,7 +817,7 @@ export function createTelegramCredentialVault(
 
   return {
     profileStatus(): Promise<TelegramProfileStatus> {
-      return exclusive(async () => {
+      return envelopeExclusive(async () => {
         if (!(await prepareNamespace())) return { state: "uncertain" };
         if (profileUncertain) return { state: "uncertain" };
         const profile = await readProfile();
@@ -862,14 +854,13 @@ export function createTelegramCredentialVault(
           return { outcome: "refused", reason: "invalid-input" };
         }
         let initialEncryptionFailure = observedEncryptionRefusal();
+        const prepareEnvelopeWrite = options.prepareEnvelopeWrite;
         if (
           initialEncryptionFailure === "encryption-unavailable" &&
           proof !== undefined &&
-          options.prepareEnvelopeWrite !== undefined
+          prepareEnvelopeWrite !== undefined
         ) {
-          try {
-            await options.prepareEnvelopeWrite(proof);
-          } catch {}
+          await settle(() => prepareEnvelopeWrite(proof));
           initialEncryptionFailure = observedEncryptionRefusal();
         }
         if (initialEncryptionFailure !== undefined) {
@@ -951,11 +942,10 @@ export function createTelegramCredentialVault(
       authenticatedAthleteHome,
       applyProfile,
     ): Promise<TelegramProfileApplyResult> {
-      return exclusive(async () => {
-        if (!(await prepareNamespace())) {
+      return envelopeExclusive(async () => {
+        if (!(await prepareNamespace()) || profileUncertain) {
           return { outcome: "uncertain", reason: "storage-uncertain" };
         }
-        if (profileUncertain) return { outcome: "uncertain", reason: "storage-uncertain" };
         const authenticated = parseAthleteHome(authenticatedAthleteHome);
         if (authenticated === undefined || authenticated !== athleteHome) {
           return { outcome: "refused", reason: "wrong-home" };
@@ -1001,11 +991,15 @@ export function createTelegramCredentialVault(
       return envelopeExclusive(async (proof) => {
         const authorization = await authorizeProfileRemoval(proof, false);
         if (authorization.outcome !== "authorized") return authorization;
+        const revalidate = options.revalidateEnvelopeRemoval;
+        if (authorization.keychainDependent && (proof === undefined || revalidate === undefined)) {
+          return { outcome: "refused", reason: "encryption-unavailable" };
+        }
         const removed = await removeStoredProfile(
-          authorization.keychainDependent
+          authorization.keychainDependent && proof !== undefined && revalidate !== undefined
             ? async () => {
                 try {
-                  return await options.revalidateEnvelopeRemoval!(proof!);
+                  return await revalidate(proof);
                 } catch {
                   return false;
                 }
@@ -1014,9 +1008,7 @@ export function createTelegramCredentialVault(
         );
         if (removed === "deleted" || removed === "cleanup-pending") {
           if (proof !== undefined) {
-            try {
-              await options.observeEnvelopeRemoved?.(proof);
-            } catch {}
+            await settle(async () => options.observeEnvelopeRemoved?.(proof));
           }
           return { outcome: "applied", cleanupPending: removed === "cleanup-pending" };
         }
@@ -1035,7 +1027,7 @@ export function createTelegramCredentialVault(
     },
 
     desiredState(): Promise<TelegramDesiredState> {
-      return exclusive(async () => {
+      return envelopeExclusive(async () => {
         if (!(await prepareNamespace()) || desiredStateUncertain) {
           return { state: "uncertain", enabled: false };
         }
@@ -1044,7 +1036,7 @@ export function createTelegramCredentialVault(
     },
 
     setDesiredState(enabled): Promise<TelegramDesiredStateWriteResult> {
-      return exclusive(async () => {
+      return envelopeExclusive(async () => {
         if (typeof enabled !== "boolean") {
           return { status: "refused", reason: "invalid-input" };
         }

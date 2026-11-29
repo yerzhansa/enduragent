@@ -1,9 +1,9 @@
-import { CoachClientDisconnectedError } from "@enduragent/coach-client";
 import { flushSync } from "react-dom";
 import { createArchiveController } from "./archive/controller";
+import { refreshOpenCalendarPage, refreshOpenFtpQuestion, startCalendarPages } from "./page-wiring";
 import { createRideAnalysisController } from "./activity-analysis/controller";
 import { createChatController } from "./chat/controller";
-import { createDesktopCoachClientProvider, type DesktopCoachClient } from "./coach-client";
+import { createDesktopCoachClientProvider } from "./coach-client";
 import { createFirstSyncController } from "./first-sync";
 import { createIntervalsSignInHealth } from "./intervals-sign-in-health";
 import { readPlanReturnOnLaunch, writePlanReturnOnLaunch } from "./plan-return-storage";
@@ -11,12 +11,7 @@ import { createArchiveViewAdapter } from "./state/adapters/archive";
 import { createChatViewAdapter } from "./state/adapters/chat";
 import { createFirstSyncViewAdapter } from "./state/adapters/first-sync";
 import { createOnboardingViewAdapter } from "./state/adapters/onboarding";
-import {
-  closePlan,
-  createPlanViewAdapter,
-  listPlans,
-  readPlanHistory,
-} from "./state/adapters/plan";
+import { closePlan, createPlanViewAdapter, readPlanHistory } from "./state/adapters/plan";
 import { createRideImportAdapter } from "./state/adapters/ride-import";
 import {
   createAthleteSettingsAdapter,
@@ -24,7 +19,7 @@ import {
   createCoachSettingsAdapter,
   createCredentialSettingsAdapter,
 } from "./state/adapters/settings";
-import { createSpendSettingsAdapter } from "./state/adapters/spend";
+import { createSpendSettingsAdapter, resumeChatWhenCapLifts } from "./state/adapters/spend";
 import { createTelegramSettingsAdapter } from "./state/adapters/telegram";
 import { createManualSyncViewAdapter } from "./state/adapters/sync";
 import { createTrainingViewAdapter } from "./state/adapters/training";
@@ -32,11 +27,13 @@ import { createUpdateSettingsAdapter } from "./state/adapters/update";
 import { EMPTY_PLAN_CHANGE_SURFACE, planChangePendingCheck } from "./state/chat-slice";
 import { credentialDrafts } from "./state/credential-drafts";
 import { restoreManualSyncFocus } from "./state/manual-sync-focus";
-import { useEnduragentStore, type EnduragentState } from "./state/store";
-import { setupReady, setupSurfaceOnScreen } from "./state/onboarding-slice";
-import { nonTelegramSettingsMutationActive } from "./state/settings-slice";
-import { validateImportPaths, type OnboardingBridge } from "./onboarding/bridge";
-import { openRouterSignInBridge } from "./onboarding/openrouter-sign-in";
+import { useEnduragentStore } from "./state/store";
+import {
+  onboardingCredentialMutationsBlocked,
+  setupReady,
+  setupSurfaceOnScreen,
+} from "./state/onboarding-slice";
+import { createClientOnboardingBridge } from "./onboarding/client-bridge";
 import { createOnboardingCompletionController } from "./onboarding/completion";
 import {
   createOnboardingController,
@@ -58,26 +55,18 @@ import {
   credentialChangesBlocked,
   createCredentialSettingsController,
 } from "./settings/credential-controller";
+import { credentialSettingsBridge } from "./settings/credential-bridge";
 import { createRideImportController, subscribeToDroppedRideImports } from "./ride-import";
 import { createTrainingExportController } from "./training-export/controller";
 import { settleInitialSetupStatus } from "./initial-setup-status";
 import { createPlanController } from "./plan/controller";
-import { subscribePlanLibraryRefresh } from "./plan/library-refresh";
+import { subscribePlanLibraryRefresh, takePlanCalendarRetry } from "./plan/library-refresh";
 
 export type Disposer = () => void;
 
 function focusComposer(): void {
   const composer = document.querySelector("#message");
   if (composer instanceof HTMLTextAreaElement) composer.focus();
-}
-
-export function onboardingCredentialMutationsBlocked(
-  state: Pick<EnduragentState, "settings">,
-): boolean {
-  return credentialChangesBlocked(
-    state.settings.credentials,
-    nonTelegramSettingsMutationActive(state.settings),
-  );
 }
 
 export function bootRenderer(): Disposer {
@@ -92,7 +81,9 @@ export function bootRenderer(): Disposer {
   store.getState().setOnboardingStartupSettled(false);
   const onLifecycle = (event: WindowEventMap["enduragent-lifecycle"]): void => {
     document.documentElement.dataset.rpc = event.detail.status;
-    if (event.detail.status === "ready") void languageSettingsController.refresh();
+    if (event.detail.status !== "ready") return;
+    void languageSettingsController.refresh();
+    if (store.getState().onboarding.loadUnavailable) void onboarding.refresh();
   };
   window.addEventListener("enduragent-lifecycle", onLifecycle);
 
@@ -145,7 +136,7 @@ export function bootRenderer(): Disposer {
     view: { render: (language) => store.getState().patchSettings({ language }) },
   });
   const planController = createPlanController({
-    listPlans: () => listPlans(clients),
+    listPlans: async () => (await clients.getClient()).call("plan.list", takePlanCalendarRetry()),
     renderLibrary: (next) => {
       const previous = store.getState().planLibrary;
       store.getState().setPlanLibrary(next);
@@ -167,7 +158,11 @@ export function bootRenderer(): Disposer {
     refreshTrainingContext: async () => {
       rideAnalysisController.invalidate();
       await Promise.all([trainingContextController.refresh(), planController.refresh()]);
+      refreshOpenCalendarPage(store);
+      refreshOpenFtpQuestion(store, () => chatController.refreshPlanCreation());
     },
+    intervalsSignInSaved: () =>
+      store.getState().onboarding.wizard.credentialStatus["intervals-icu"] === "configured",
   });
   const disposeSignInHealth = signInHealth.follow(trainingSyncCoordinator, window);
   const syncAdapter = createManualSyncViewAdapter({
@@ -183,21 +178,18 @@ export function bootRenderer(): Disposer {
   });
   store.getState().bindSyncActions({
     request: (kind) => void manualSyncController.activate(kind),
+    refreshQuietly: () => void trainingSyncCoordinator.request({ quiet: true }),
   });
   const spendAdapter = createSpendSettingsAdapter({
     publish: (next) => store.getState().patchSettings({ spend: next }),
   });
-  const spendController = createSpendMeterController({
-    clients,
-    view: spendAdapter.view,
-  });
+  const spendController = createSpendMeterController({ clients, view: spendAdapter.view });
   const chatAdapter = createChatViewAdapter({
     publish: (next) =>
       flushSync(() => {
         store.getState().setChatSurface(next);
       }),
   });
-  let activePlanAdapter: ReturnType<typeof createPlanViewAdapter> | null = null;
   const chatController = createChatController({
     clients,
     view: chatAdapter.view,
@@ -235,14 +227,11 @@ export function bootRenderer(): Disposer {
       paste: () => window.enduragentAuth.pasteChatAttachment(),
     },
     submitAthleteFeedback: (text) => window.enduragentAuth.submitAthleteFeedback({ text }),
-    openPlanningRequest: (chatId, requestId) => {
-      store.getState().setActiveView("plan");
-      activePlanAdapter?.openChatRequest(chatId, requestId);
-    },
   });
   const disposeSetupReadiness = store.subscribe((state, previousState) => {
     if (!setupReady(previousState) && setupReady(state)) void chatController.resume();
   });
+  const disposeSpendCapResume = resumeChatWhenCapLifts(store, () => chatController.capLifted());
   function openPlanChangeInChat(): void {
     chatController.requestPlanLibraryFocus("change");
     chatController.pausePlanCreation();
@@ -313,7 +302,7 @@ export function bootRenderer(): Disposer {
   });
   const disposePlanToChatRefresh = store.subscribe((state, previousState) => {
     if (previousState.activeView === "plan" && state.activeView === "chat") {
-      chatController.refreshPlanningRequests();
+      chatController.refreshPlanCreation();
     }
     const libraryTarget = state.chat.planCreationFocusRequest?.libraryTarget;
     if (
@@ -338,21 +327,10 @@ export function bootRenderer(): Disposer {
     publishDatePicker: (open) => store.getState().setPlanDatePicker(open),
     publishSettingPending: (next) => store.getState().setPlanSettingPending(next),
   });
-  activePlanAdapter = planAdapter;
   store.getState().bindPlanningReadActions({
     refresh: () => void planController.refresh(),
-    openFromChat: (target) => {
-      planController.openFromChat(target);
-      planAdapter.open();
-      if (target.focus === "workout" && target.entityId !== null) {
-        planAdapter.openWorkout(target.entityId);
-      }
-    },
     backToChat: () => planController.backToChat(),
-    returnToChatRequest: (requestId) => {
-      chatController.focusPlanningRequest(requestId);
-      planController.backToChat();
-    },
+    returnToChatRequest: () => planController.backToChat(),
   });
   store.getState().bindPlanActions({
     open: () => planAdapter.open(),
@@ -457,6 +435,7 @@ export function bootRenderer(): Disposer {
     confirmDeletion: () => void archiveController.confirmDeletion(),
   });
 
+  const disposeCalendar = startCalendarPages(store, clients);
   const firstSyncController = createFirstSyncController({
     coordinator: trainingSyncCoordinator,
     focusComposer,
@@ -478,13 +457,7 @@ export function bootRenderer(): Disposer {
     retryAttachment: (attachmentId) => chatController.retryAttachment(attachmentId),
     selectAttachmentWorkout: (attachmentId, workoutId) =>
       chatController.selectAttachmentWorkout(attachmentId, workoutId),
-    reviewAttachmentInPlan: (attachmentId) => chatController.reviewAttachmentInPlan(attachmentId),
-    continueMessageInPlan: (messageId, suggestion) =>
-      chatController.continueMessageInPlan(messageId, suggestion),
-    openPlanningRequest: (requestId) => chatController.openPlanningRequest(requestId),
-    retryPlanningRequest: (requestId) => chatController.retryPlanningRequest(requestId),
-    retryPlanningRequestLoad: () => chatController.retryPlanningRequestLoad(),
-    clearPlanningRequestFocus: () => chatController.clearPlanningRequestFocus(),
+    retryPlanCreationLoad: () => chatController.retryPlanCreationLoad(),
     startPlanCreation: () => void chatController.startPlanCreation(),
     answerPlanCreation: (answer) => void chatController.answerPlanCreation(answer),
     buildPlanCreationDraft: () => void chatController.buildPlanCreationDraft(),
@@ -503,6 +476,7 @@ export function bootRenderer(): Disposer {
     runQueuedCommand: (id) => void chatController.runQueuedCommand(id),
     retryQueuedTurn: (claimId) => void chatController.retryQueuedTurn(claimId),
     retry: () => void chatController.retry(),
+    discardRetry: () => void chatController.discardRetry(),
     openOpenRouterCredits: () =>
       void window.enduragentAuth.openOpenRouterPage("credits").catch(() => false),
     loadEarlier: () => void chatController.loadEarlier(),
@@ -511,63 +485,13 @@ export function bootRenderer(): Disposer {
     openNewConversation: () => void chatController.openNewConversation(),
     cancelNewConversation: () => chatController.cancelNewConversation(),
     confirmNewConversation: () => void chatController.confirmNewConversation(),
+    checkNewConversation: () => void chatController.checkNewConversation(),
     retryFirstSync: () => void firstSyncController.retry(),
     answerDecision: (decisionId, answer) => void chatController.answerDecision(decisionId, answer),
     skipDecision: (decisionId) => void chatController.skipDecision(decisionId),
   });
 
-  let onboardingNeedsReconnect = false;
-  let onboardingFailedClient: DesktopCoachClient | undefined;
-  const onboardingClient = async () => {
-    const client = onboardingNeedsReconnect
-      ? await clients.reconnect(onboardingFailedClient)
-      : await clients.getClient();
-    onboardingNeedsReconnect = false;
-    onboardingFailedClient = undefined;
-    return client;
-  };
-  const onboardingBridge: OnboardingBridge = {
-    async getSetupStatus() {
-      const client = await onboardingClient();
-      return client.call("getSetupStatus", {});
-    },
-    credentialStatuses: () => window.enduragentAuth.credentialStatuses(),
-    retryFailedCredentials: () => window.enduragentAuth.retryFailedCredentials(),
-    writeCredential: (value) => window.enduragentAuth.writeCredential(value),
-    signInWithIntervals: () => signInHealth.signedIn(window.enduragentAuth.signInWithIntervals()),
-    cancelIntervalsSignIn: () => window.enduragentAuth.cancelIntervalsSignIn(),
-    reopenIntervalsSignIn: () => window.enduragentAuth.reopenIntervalsSignIn(),
-    onIntervalsSignInProgress: (listener) =>
-      window.enduragentAuth.onIntervalsSignInProgress(listener),
-    ...openRouterSignInBridge(window.enduragentAuth),
-    llmConfiguration: () => window.enduragentAuth.llmConfiguration(),
-    applyLlmSelection: (value) => window.enduragentAuth.applyLlmSelection(value),
-    chatGptStatus: () => window.enduragentAuth.chatgptStatus(),
-    chatGptLogin: (value) => window.enduragentAuth.chatgptLogin(value),
-    cancelChatGptLogin: (operationId) => window.enduragentAuth.cancelChatgptLogin(operationId),
-    onChatGptLoginProgress: (listener) => window.enduragentAuth.onChatgptLoginProgress(listener),
-    claudeCliStatus: () => window.enduragentAuth.claudeCliStatus(),
-    claudeCliRecheck: () => window.enduragentAuth.claudeCliRecheck(),
-    chooseImportFiles: () => window.enduragentAuth.chooseImportFiles(),
-    onDroppedImportFiles: (listener) => window.enduragentAuth.onDroppedImportFiles(listener),
-    async importFiles(paths, onProgress) {
-      let client: DesktopCoachClient | undefined;
-      try {
-        client = await onboardingClient();
-        return await client.call(
-          "importFiles",
-          { paths: [...validateImportPaths(paths)] },
-          { onNotificationEnvelope: onProgress },
-        );
-      } catch (error) {
-        if (error instanceof CoachClientDisconnectedError) {
-          onboardingNeedsReconnect = true;
-          onboardingFailedClient = client;
-        }
-        throw error;
-      }
-    },
-  };
+  const onboardingBridge = createClientOnboardingBridge(clients, signInHealth);
 
   const rideImports = createRideImportController(onboardingBridge);
   const rideImportAdapter = createRideImportAdapter({
@@ -625,19 +549,13 @@ export function bootRenderer(): Disposer {
     beginMutation: () => store.getState().beginSettingsMutation("session"),
     view: conversationAdapter.view,
   });
-  const refreshOnboardingCredentials = async (): Promise<void> => {
-    await onboarding.refresh();
+  const refreshOnboardingCredentials = async (moveFocus = true): Promise<void> => {
+    await onboarding.refresh(moveFocus);
     if (store.getState().onboarding.loadUnavailable) throw new TypeError();
   };
   const credentialSettingsController = createCredentialSettingsController({
     clients,
-    loadStatuses: () => window.enduragentAuth.credentialStatuses(),
-    loadChatGptStatus: () => window.enduragentAuth.chatgptStatus(),
-    loadRecoveryStatus: () => window.enduragentAuth.credentialRecoveryStatus(),
-    retryCredentialRecovery: () => window.enduragentAuth.retryCredentialRecovery(),
-    resetAllCredentials: () => window.enduragentAuth.resetAllCredentials(),
-    loadClaudeCliStatus: () => window.enduragentAuth.claudeCliStatus(),
-    deleteCredential: (value) => window.enduragentAuth.deleteCredential(value),
+    ...credentialSettingsBridge(window.enduragentAuth),
     openSetup: openSetupFromSettings,
     onDeleted: refreshOnboardingCredentials,
     onReconciled: refreshOnboardingCredentials,
@@ -655,7 +573,10 @@ export function bootRenderer(): Disposer {
   const providerModelSettingsController = createProviderModelSettingsController({
     load: () => window.enduragentAuth.llmConfiguration(),
     apply: (selection) => window.enduragentAuth.applyLlmSelection(selection),
-    onSaved: () => void chatController.refreshAttachments(),
+    onSaved: () => {
+      void chatController.refreshAttachments();
+      void onboarding.refresh(false);
+    },
     openSetup: openSetupFromSettings,
     beginMutation: () => store.getState().beginSettingsMutation("provider-model"),
     codexAgentSupported: platform.capabilities.codexAgent,
@@ -687,7 +608,10 @@ export function bootRenderer(): Disposer {
     coach: providerModelSettingsController,
     credentials: credentialSettingsController,
     others: [athleteSettingsController, sessionSettingsController],
-    onActivate: () => void languageSettingsController.refresh(),
+    onActivate: () => {
+      void languageSettingsController.refresh();
+      onboarding.refreshSignInStatus();
+    },
   });
   store.getState().bindSettingsPorts({
     panes: settingsPanes,
@@ -757,10 +681,12 @@ export function bootRenderer(): Disposer {
     store.getState().bindOnboardingActions(null);
     disposeRideAnalysisSelection();
     disposeSetupReadiness();
+    disposeSpendCapResume();
     disposePlanReturn();
     disposePlanToChatRefresh();
     disposePlanLibraryRefresh();
     disposePendingChangeRestore();
+    disposeCalendar();
     store.getState().bindPlanLibraryActions(null);
     window.removeEventListener("enduragent-lifecycle", onLifecycle);
     window.removeEventListener("pagehide", dispose);

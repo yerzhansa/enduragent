@@ -4,7 +4,7 @@ import {
   type ChatView,
   type ChatViewControls,
   type PlanCreationDiscardEvent,
-} from "../../chat/controller";
+} from "../../chat/controller-helpers";
 import type { ChatState, WireMessage } from "../../chat/message-state";
 import {
   EMPTY_CHAT_SURFACE,
@@ -17,6 +17,7 @@ import {
   type ChatTranscriptItemView,
   type ChatQueuedView,
   type ChatSurfaceState,
+  type FailedMessageNotice,
 } from "../chat-slice";
 import {
   chatScrollAnchor,
@@ -24,7 +25,7 @@ import {
   type ChatScrollAnchor,
   type ChatStreamBuffer,
 } from "../chat-stream";
-import { CHAT_RESPONSE_STOPPED_COPY } from "../../turn-state";
+import { CHAT_RESPONSE_STOPPED_COPY, type ChatErrorView } from "../../turn-state";
 
 type StreamAction =
   | { readonly kind: "append"; readonly messageId: string; readonly delta: string }
@@ -118,11 +119,24 @@ function coachHasVisibleText(state: ChatState, entries: readonly TranscriptPageE
   );
 }
 
+const FAILED_MESSAGE_NOTICES = {
+  rate_limit: null,
+  "provider-auth": null,
+  "provider-down": null,
+  intervals: null,
+  unknown: null,
+  detached: null,
+  "openrouter-credits": "add-credits",
+  "subscription-signed-out": "message",
+  "provider-credits": "message",
+  "model-unavailable": "message",
+} as const satisfies Record<ChatErrorView["kind"], FailedMessageNotice | null>;
+
 type TurnRecovery = {
   readonly messageId: string | null;
   readonly messageError: string | null;
   readonly messageErrorMessage: WireMessage | undefined;
-  readonly messageAddCredits: boolean;
+  readonly messageNotice: FailedMessageNotice | null;
   readonly notice: string | null;
   readonly noticeTone: "danger" | "neutral";
   readonly noticeMessage: WireMessage | undefined;
@@ -139,7 +153,7 @@ function stampRecoveredMessage(message: ChatMessageView, recovery: TurnRecovery)
     ...(recovery.messageErrorMessage === undefined
       ? {}
       : { errorMessage: recovery.messageErrorMessage }),
-    ...(recovery.messageAddCredits ? { addCredits: true as const } : {}),
+    ...(recovery.messageNotice === null ? {} : { errorNotice: recovery.messageNotice }),
   };
 }
 
@@ -170,7 +184,7 @@ function projectTurnRecovery(
     messageId: null,
     messageError: null,
     messageErrorMessage: undefined,
-    messageAddCredits: false,
+    messageNotice: null,
     notice: null,
     noticeTone: "neutral",
     noticeMessage: undefined,
@@ -183,7 +197,7 @@ function projectTurnRecovery(
     : (input.planNotice ?? (input.planValueMissing ? (input.planError ?? null) : null));
   if (input.decisionBlocksWork) return empty;
   const turnError = state.activeTurn?.error ?? null;
-  const addCredits = turnError?.kind === "openrouter-credits";
+  const failedNotice = turnError === null ? null : FAILED_MESSAGE_NOTICES[turnError.kind];
   const errorNotice: Pick<
     TurnRecovery,
     "notice" | "noticeTone" | "noticeMessage" | "noticeAddCredits"
@@ -191,7 +205,7 @@ function projectTurnRecovery(
     notice: turnError?.athleteMessage ?? planNotice ?? null,
     noticeTone: turnError != null || planDanger ? "danger" : "neutral",
     noticeMessage: turnError?.message,
-    noticeAddCredits: addCredits,
+    noticeAddCredits: failedNotice === "add-credits",
   };
   if (state.status === "streaming") {
     return { ...empty, ...errorNotice };
@@ -203,7 +217,7 @@ function projectTurnRecovery(
       messageId: athleteId,
       messageError: turnError?.athleteMessage ?? null,
       messageErrorMessage: turnError?.message,
-      messageAddCredits: addCredits,
+      messageNotice: failedNotice,
       notice: planNotice,
       noticeTone: planDanger ? "danger" : "neutral",
       noticeMessage: undefined,
@@ -254,6 +268,7 @@ function choiceFromDecision(
 function historicalTimeline(
   entries: readonly TranscriptPageEntry[],
   liveDecisionIds: ReadonlySet<string>,
+  liveTurnIds: ReadonlySet<string>,
 ): readonly ChatTranscriptItemView[] {
   const requested = new Map<string, CoachDecisionReadModel>();
   const answered = new Map<
@@ -264,6 +279,7 @@ function historicalTimeline(
   const timeline: ChatTranscriptItemView[] = [];
   for (const entry of entries) {
     if (entry.kind === "turn") {
+      if (liveTurnIds.has(entry.turnId)) continue;
       const attempt = (turnAttempts.get(entry.turnId) ?? 0) + 1;
       turnAttempts.set(entry.turnId, attempt);
       if (
@@ -363,7 +379,7 @@ function historicalTimeline(
           },
         });
       }
-      if (!/\S/u.test(entry.coachText)) continue;
+      if (liveTurnIds.has(entry.turnId) || !/\S/u.test(entry.coachText)) continue;
       timeline.push({
         kind: "message",
         message: {
@@ -483,10 +499,25 @@ export function createChatViewAdapter(input: {
         command: message.command,
         restored: message.restored === true,
       }));
-    const liveDecisionIds = new Set(
-      messages.flatMap((message) => (message.decisionId === undefined ? [] : [message.decisionId])),
+    const discardFailure =
+      state.retryRequired != null && queued.length === 0 && state.status !== "streaming"
+        ? (controls?.queueMutationError ?? null)
+        : null;
+    const liveTurnIds = new Set(
+      messages.flatMap((message) =>
+        !message.historical && message.turnId !== undefined ? [message.turnId] : [],
+      ),
     );
-    const historicalItems = historicalTimeline(hydration?.entries ?? [], liveDecisionIds);
+    const liveDecisionIds = new Set(
+      messages.flatMap((message) =>
+        !message.historical && message.decisionId !== undefined ? [message.decisionId] : [],
+      ),
+    );
+    const historicalItems = historicalTimeline(
+      hydration?.entries ?? [],
+      liveDecisionIds,
+      liveTurnIds,
+    );
     const historicalMessageIds = new Set(
       historicalItems.flatMap((item) => (item.kind === "message" ? [item.message.id] : [])),
     );
@@ -518,11 +549,6 @@ export function createChatViewAdapter(input: {
         else liveItems.splice(continuationIndex, 0, choiceItem);
       }
     }
-    const planningRequests =
-      controls?.planningRequests?.value ?? EMPTY_CHAT_SURFACE.planningRequests;
-    const planningItems: ChatTranscriptItemView[] = planningRequests
-      .filter((delivery) => delivery.state !== "cancelled")
-      .map((delivery) => ({ kind: "planning-request", delivery }));
     const planCreationItems: readonly ChatTranscriptItemView[] =
       planCreation?.loaded === true && (planCreation.value !== null || planActivated)
         ? [{ kind: "plan-creation", model: planCreation.value }]
@@ -533,7 +559,7 @@ export function createChatViewAdapter(input: {
       planCreation?.discardEvents ?? [],
       planCreationItems,
     );
-    const timeline = stampRecoveredTimeline([...conversationItems, ...planningItems], recovery);
+    const timeline = stampRecoveredTimeline(conversationItems, recovery);
     const planCreationPaused = planCreation?.paused ?? false;
     const planCreationEditingKey = planCreation?.editingKey ?? null;
     const planCreationBlocksWork =
@@ -585,13 +611,12 @@ export function createChatViewAdapter(input: {
       attachmentBusy: attachments?.busy ?? false,
       draftError: attachments?.draftError ?? null,
       attachmentError: attachments?.error ?? null,
-      planningRequests,
-      planningRequestsLoaded: controls?.planningRequests?.loaded ?? false,
-      planningRequestBusyId: controls?.planningRequests?.busyId ?? null,
-      planningRequestError: controls?.planningRequests?.error ?? null,
-      planningRequestFocusId: controls?.planningRequests?.focusId ?? null,
+      sentHandoffMessageIds:
+        controls?.sentHandoffMessageIds ?? EMPTY_CHAT_SURFACE.sentHandoffMessageIds,
       planCreation: planCreation?.value ?? null,
       planCreationLoaded: planCreation?.loaded ?? false,
+      planCreationLoadError: controls?.planCreationLoadError ?? null,
+      planCreationLoading: controls?.planCreationLoading ?? false,
       planCreationBusy: planCreation?.busy ?? false,
       planCreationError: planCreation?.error ?? null,
       planCreationPaused,
@@ -604,9 +629,9 @@ export function createChatViewAdapter(input: {
       planCreationFocusRequest: planCreation?.focusRequest ?? null,
       timeline: sameChatTimeline(published.timeline, timeline) ? published.timeline : timeline,
       status: state.status,
-      noticeMessage: recovery.noticeMessage,
-      notice: recovery.notice,
-      noticeTone: recovery.noticeTone,
+      noticeMessage: discardFailure === null ? recovery.noticeMessage : undefined,
+      notice: discardFailure ?? recovery.notice,
+      noticeTone: discardFailure === null ? recovery.noticeTone : "danger",
       noticeRetry: recovery.noticeRetry,
       noticeAddCredits: recovery.noticeAddCredits,
       coachProgress:
@@ -637,6 +662,7 @@ export function createChatViewAdapter(input: {
           ? CHAT_SEND_CONNECTING_COPY
           : null,
       newConversationUnavailable: newConversationUnavailable || decisionUnavailable,
+      newConversationCheck: controls?.newConversationCheck ?? "hidden",
       resetPhase: state.session.resetPhase,
       resetCount: state.session.resetCount,
       announcement: state.session.announcement,

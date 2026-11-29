@@ -6,6 +6,7 @@ import {
   createLanguagePreferenceService,
 } from "./language-preference.js";
 import { createPlanCalendarDrain } from "./plan-calendar-drain.js";
+import { createAccessTokenReader, credential } from "./oauth-access-token.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import {
   chmodSync,
@@ -19,14 +20,12 @@ import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { parse as parseYaml, stringify as toYaml } from "yaml";
 import {
-  Memory,
   ConfirmationGate,
-  RefreshTokenReusedError,
-  appendUsageLine,
+  usageLedgerPort,
   acceptModelCatalogSnapshot,
+  assignPersistedLlmBackgroundModels,
   bootstrapReference,
   classifyFailure,
-  compareAndSaveStoredProfile,
   createConversationStore,
   createProposalSummarizers,
   createToolConfirmationPort,
@@ -40,7 +39,6 @@ import {
   loadStoredProfileSnapshot,
   makeChatClient,
   persistResolvedModelProfiles,
-  refreshCodexToken,
   resolveRuntimeConfig,
   resolveSecretRef,
   sessionConfigEnvironmentOwnership,
@@ -50,8 +48,6 @@ import {
   type AcceptedModelCatalogRecord,
   type ReferenceRuntime,
   type RuntimeConfigPatch,
-  type StoredProfile,
-  type StoredProfileSnapshot,
 } from "@enduragent/core";
 import {
   createAttachmentCapabilityResolver,
@@ -63,14 +59,9 @@ import {
   type EngineHostPorts,
   type ChatAttachmentTurnPort,
   type ModelTransportDecorator,
-  type PlanFtpSourceValue,
-  type ReferenceStateSnapshot,
 } from "@enduragent/engine";
 import { resolveUserTimezone, todayInTZ } from "@enduragent/engine/sport";
-import {
-  createCyclingFtpAnchorResolver,
-  type CyclingFtpAnchorResolver,
-} from "@enduragent/kernel/anchors";
+import type { CyclingFtpAnchorResolver } from "@enduragent/kernel/anchors";
 import {
   createAnchorRepository,
   createChatPlanOutboxRepository,
@@ -85,7 +76,7 @@ import {
   type AnchorRepository,
 } from "@enduragent/kernel/store";
 import { createReferenceCapturePlan } from "@enduragent/kernel/reference/capture";
-import { ErrorStateSchema, LatestJsonSchema } from "@enduragent/kernel/reference/schemas";
+import { readLatestReference, readReferenceState } from "./reference-state-read.js";
 import { createAuthoredIdentity, type AthleteHome } from "@enduragent/kernel-node/home";
 import {
   createManagedActivityReader,
@@ -115,25 +106,20 @@ import {
 import type { CoachStoreWriterContext } from "./runtime.js";
 import { CatalogSession } from "./catalog-session.js";
 import { createReconfigurableRuntimeBundle, type RuntimeBundle } from "./runtime-bundle.js";
+import { modelWriters } from "./model-writers.js";
+import { runtimeConfigUnchanged } from "./runtime-config-unchanged.js";
 import {
   CHAT_ATTACHMENT_LIMITS,
   type ChatAttachmentReference,
   type CoachEngine,
-  type CoachOperations,
   type ConfigureRuntimeRpcParams,
   type ConfigureRuntimeRpcRefusalReason,
   type GetRuntimeConfigRpcResult,
-  type PlanningReadOperations,
   type CreatePlanningRequestPayload,
-  type PlanCreationOperations,
-  type PlanChangeOperations,
-  type PlanningRequestOperations,
-  type PlanningOperations,
   type VerifyIntervalsCredentialRpcParams,
   type VerifyIntervalsCredentialRpcResult,
 } from "@enduragent/coach-contract";
 import {
-  createCyclingPlanFtpAdapter,
   cyclingSport,
   projectCyclingEstimatedCp,
   projectCyclingReadinessInput,
@@ -169,8 +155,7 @@ import {
   type StoreRuntimeDependencies,
   type StoreRuntimeOptions,
 } from "./store-runtime.js";
-import { createCoachOperations } from "./operations.js";
-import type { CoachOperationsDependencies } from "./operations.js";
+import { createCoachOperations, type CoachOperationsDependencies } from "./operations.js";
 import { createSpendMeterService, type SpendMeterService } from "./spend-meter.js";
 import { createStoredActivityAnalysisService } from "./activity-analysis-service.js";
 import { createAerobicDriftAnalyzer } from "./aerobic-drift.js";
@@ -205,7 +190,13 @@ import {
 import { createTrainingExportService } from "./training-export.js";
 import { createPlanningOperations } from "./planning-operations.js";
 import { createCyclingPlanDraftBuilder } from "./cycling-plan-draft-builder.js";
+import { createPlanCalendarOperations, dateKeyOfMsIn } from "./plan-calendar-operations.js";
+import type { LocalCoachOperations } from "./composition-operations.js";
 import { createPlanMirrorCalendarAdapter } from "./planning-calendar.js";
+import { createOneFtpAnchorResolver } from "./one-ftp-anchor.js";
+import { createOneFtpPlanAdapter } from "./one-ftp-plan.js";
+import { OneFtpMemory, oneFtpCyclingSport } from "./one-ftp-coach.js";
+import { createOneFtpWiring } from "./one-ftp-wiring.js";
 import { createNodePlanRaceCourseAdapter } from "./planning-race-course.js";
 import { serializeBoundaryError } from "./daemon/error-boundary.js";
 import { createManagedChatAttachmentOperations } from "./attachment-operations.js";
@@ -223,25 +214,12 @@ import {
   createPlanningRequestIntakeService,
   createPlanningRequestPremiseReader,
 } from "./planning-request-intake.js";
-
-interface OAuthCredential extends StoredProfile {
-  readonly type: "oauth";
-  readonly access: string;
-  readonly refresh: string;
-  readonly expires: number;
-  readonly accountId?: string;
-  readonly email?: string;
-}
+import { sameHome } from "./same-home.js";
 
 export interface LocalCoachComposition {
   readonly language: CoachLanguage;
   readonly engine: CoachEngine;
-  readonly operations: CoachOperations &
-    PlanningReadOperations &
-    PlanningRequestOperations &
-    PlanCreationOperations &
-    PlanChangeOperations &
-    PlanningOperations;
+  readonly operations: LocalCoachOperations;
   readonly spendMeter: SpendMeterService;
   readonly confirmations: Pick<ConfirmationGate, "peek" | "confirm" | "cancel">;
   startInitialRefresh(): Promise<void>;
@@ -288,15 +266,14 @@ export interface LocalReferenceRuntime {
   runScheduledOnce(signal?: AbortSignal): ReturnType<ReferenceRuntime["runScheduledOnce"]>;
 }
 
-export interface LocalStoreRuntime {
+export interface LocalStoreRuntime extends Pick<
+  StoreRuntime,
+  "runWindowAfter" | "runExclusive" | "runOutsideWindow" | "abortActiveWindow" | "runActivityWrite"
+> {
   readonly athleteData: StoreRuntime["athleteData"];
   currentDroppedActivities(): ReturnType<StoreRuntime["currentDroppedActivities"]>;
   attemptLedgerForRun(): ReturnType<StoreRuntime["attemptLedgerForRun"]>;
   runWindow(): ReturnType<StoreRuntime["runWindow"]>;
-  runWindowAfter: StoreRuntime["runWindowAfter"];
-  runExclusive: StoreRuntime["runExclusive"];
-  runOutsideWindow: StoreRuntime["runOutsideWindow"];
-  runActivityWrite: StoreRuntime["runActivityWrite"];
   startScheduler(): void;
   close(): Promise<void>;
 }
@@ -385,6 +362,14 @@ function runtimePatch(request: ConfigureRuntimeRpcParams, config: Config): Runti
 function mergedRuntimeConfig(config: Config, request: ConfigureRuntimeRpcParams): Config {
   return { ...config, ...resolveRuntimeConfig(runtimePatch(request, config), config) };
 }
+
+const SESSION_FIELDS = [
+  "historyTokenBudgetRatio",
+  "idleMinutes",
+  "dailyResetHour",
+  "resetArchiveRetentionDays",
+  "timezone",
+] as const;
 
 const LLM_CREDENTIAL_ENVIRONMENT_KEYS = {
   anthropic: "ANTHROPIC_API_KEY",
@@ -497,8 +482,7 @@ function persistRuntimeConfig(
       llm.auth_profile = candidate.llm.authProfile ?? "openai-codex";
     } else delete llm.auth_profile;
     assignOptionalField(llm, "base_url", candidate.llm.baseUrl);
-    assignOptionalField(llm, "flush_model", candidate.llm.flushModel);
-    assignOptionalField(llm, "compact_model", candidate.llm.compactModel);
+    assignPersistedLlmBackgroundModels(llm, candidate);
     if (request.llm.claude_cli !== undefined) {
       const block: Record<string, unknown> = isRecord(llm.claude_cli) ? { ...llm.claude_cli } : {};
       for (const [field, value] of Object.entries(request.llm.claude_cli)) {
@@ -529,13 +513,7 @@ function persistRuntimeConfig(
     const session: Record<string, unknown> = {
       ...(isRecord(parsed.session) ? parsed.session : {}),
     };
-    for (const field of [
-      "historyTokenBudgetRatio",
-      "idleMinutes",
-      "dailyResetHour",
-      "resetArchiveRetentionDays",
-      "timezone",
-    ] as const) {
+    for (const field of SESSION_FIELDS) {
       if (request.session[field] !== undefined) {
         session[field] = candidate.session[field];
       }
@@ -594,165 +572,6 @@ function runtimeConfigSnapshot(
   };
 }
 
-function readReferenceState(dataDir: string): ReferenceStateSnapshot {
-  const referenceDir = join(dataDir, "data");
-  const read = <T>(
-    path: string,
-    parse: (value: unknown) => { success: boolean; data?: T },
-  ): T | null => {
-    try {
-      const result = parse(JSON.parse(readFileSync(path, "utf8")) as unknown);
-      return result.success ? (result.data ?? null) : null;
-    } catch {
-      return null;
-    }
-  };
-  return {
-    errorState: read(join(referenceDir, "error_state.json"), (value) =>
-      ErrorStateSchema.safeParse(value),
-    ),
-    latest: read(join(referenceDir, "latest.json"), (value) => LatestJsonSchema.safeParse(value)),
-  };
-}
-
-function readLatestReference(dataDir: string) {
-  try {
-    const value = JSON.parse(readFileSync(join(dataDir, "data", "latest.json"), "utf8")) as unknown;
-    const result = LatestJsonSchema.safeParse(value);
-    return result.success ? result.data : null;
-  } catch {
-    return null;
-  }
-}
-
-function isOAuthCredential(value: unknown): value is OAuthCredential {
-  return (
-    isRecord(value) &&
-    value.type === "oauth" &&
-    typeof value.access === "string" &&
-    value.access.length > 0 &&
-    typeof value.refresh === "string" &&
-    value.refresh.length > 0 &&
-    typeof value.expires === "number" &&
-    Number.isFinite(value.expires) &&
-    (value.accountId === undefined || typeof value.accountId === "string") &&
-    (value.email === undefined || typeof value.email === "string")
-  );
-}
-
-function credential(value: unknown): OAuthCredential {
-  if (!isOAuthCredential(value)) throw new TypeError("OAuth profile is invalid.");
-  return value;
-}
-
-function createAccessTokenReader(configDir: string): EngineHostPorts["getAccessToken"] {
-  const path = join(configDir, "auth-profiles.json");
-  const queues = new Map<string, Promise<string>>();
-  const delay = (milliseconds: number, signal?: AbortSignal): Promise<void> => {
-    signal?.throwIfAborted();
-    if (signal === undefined) {
-      return new Promise((resolve) => setTimeout(resolve, milliseconds));
-    }
-    return new Promise((resolve, reject) => {
-      const onAbort = (): void => {
-        clearTimeout(timeout);
-        reject(signal.reason);
-      };
-      const timeout = setTimeout(() => {
-        signal.removeEventListener("abort", onAbort);
-        resolve();
-      }, milliseconds);
-      signal.addEventListener("abort", onAbort, { once: true });
-    });
-  };
-  const refresh = async (
-    profileName: string,
-    initial: StoredProfileSnapshot,
-    current: OAuthCredential,
-    signal?: AbortSignal,
-  ) => {
-    try {
-      return {
-        refreshed: await refreshCodexToken(current.refresh, signal),
-        requestSnapshot: initial,
-        requestProfile: current,
-      };
-    } catch (error) {
-      signal?.throwIfAborted();
-      if (classifyFailure(error) !== "reauth") throw error;
-      await delay(2_000, signal);
-      const requestSnapshot = loadStoredProfileSnapshot(path, profileName);
-      if (requestSnapshot === null) throw new TypeError("OAuth profile is invalid.");
-      const requestProfile = credential(requestSnapshot.profile);
-      try {
-        return {
-          refreshed: await refreshCodexToken(requestProfile.refresh, signal),
-          requestSnapshot,
-          requestProfile,
-        };
-      } catch (retryError) {
-        signal?.throwIfAborted();
-        if (classifyFailure(retryError) === "reauth") {
-          throw new RefreshTokenReusedError(profileName, retryError);
-        }
-        throw retryError;
-      }
-    }
-  };
-  const exclusive = async (
-    profileName: string,
-    signal?: AbortSignal,
-    rejectedAccessToken?: string,
-  ): Promise<string> => {
-    const snapshot = loadStoredProfileSnapshot(path, profileName);
-    if (snapshot === null) throw new TypeError("OAuth profile is invalid.");
-    const current = credential(snapshot.profile);
-    if (rejectedAccessToken === undefined || current.access !== rejectedAccessToken) {
-      return current.access;
-    }
-    const { refreshed, requestSnapshot, requestProfile } = await refresh(
-      profileName,
-      snapshot,
-      current,
-      signal,
-    );
-    const next = {
-      ...requestProfile,
-      type: "oauth",
-      access: refreshed.access,
-      refresh: refreshed.refresh,
-      expires: refreshed.expires,
-      accountId: refreshed.accountId ?? requestProfile.accountId,
-      email: requestProfile.email,
-    } satisfies OAuthCredential;
-    const saved = await compareAndSaveStoredProfile(path, profileName, requestSnapshot, next);
-    if (saved.status === "missing") throw new TypeError("OAuth profile is invalid.");
-    return credential(saved.profile).access;
-  };
-  return async (profileName, signal, rejectedAccessToken) => {
-    const previous = queues.get(profileName) ?? Promise.resolve("");
-    const current = previous.then(
-      () => exclusive(profileName, signal, rejectedAccessToken),
-      () => exclusive(profileName, signal, rejectedAccessToken),
-    );
-    queues.set(profileName, current);
-    try {
-      return await current;
-    } finally {
-      if (queues.get(profileName) === current) queues.delete(profileName);
-    }
-  };
-}
-
-function sameHome(left: AthleteHome, right: AthleteHome): boolean {
-  return (
-    left.root === right.root &&
-    left.storeDir === right.storeDir &&
-    left.archiveDir === right.archiveDir &&
-    left.configDir === right.configDir
-  );
-}
-
 export async function createLocalCoachComposition(
   input: LocalCoachCompositionInput,
   dependencies: LocalCoachCompositionDependencies = {},
@@ -769,6 +588,12 @@ export async function createLocalCoachComposition(
   const planningTimezone = resolveUserTimezone(input.config.session.timezone);
   const planningDateKey = (): number =>
     Number(todayInTZ(planningTimezone, new Date(now())).replaceAll("-", ""));
+  const intervalsConfigured = () => approvedConfig().intervals.apiKey.length > 0;
+  const calendarConnected = () => isIntervalsCredentialUsable(approvedConfig().intervals.apiKey);
+  const eventSources = createPlanChangeEventSourceReader({
+    calendarConnected: intervalsConfigured,
+    readLatest: () => readLatestReference(input.home.root),
+  });
   const planLifecycle = createPlanLifecycleRepository(input.context.store, {
     newId: () => planningIdentity.newUlid(),
   });
@@ -785,12 +610,10 @@ export async function createLocalCoachComposition(
     identity: planningIdentity,
     crypto: globalThis.crypto,
     eventCandidates: { read: async () => [] },
-    eventSources: createPlanChangeEventSourceReader({
-      calendarConnected: () => approvedConfig().intervals.apiKey.length > 0,
-      readLatest: () => readLatestReference(input.home.root),
-    }),
-    baselineEvidence: { read: async () => undefined },
-    calendarConnected: () => approvedConfig().intervals.apiKey.length > 0,
+    eventSources,
+    calendarConnected,
+    ftp: { athleteId: () => approvedConfig().intervals.athleteId },
+    intervalsConfigured,
     legacyPlan: () =>
       readLegacyCurrentPlanSummary({
         home: input.home,
@@ -1197,7 +1020,9 @@ export async function createLocalCoachComposition(
       input.context.store,
     );
     const cyclingFtpAnchorResolver = (
-      dependencies.createResolver ?? createCyclingFtpAnchorResolver
+      dependencies.createResolver ??
+      (() =>
+        createOneFtpAnchorResolver(input.context.store, () => approvedConfig().intervals.athleteId))
     )(repository);
     const powerProgress = createPowerProgressStateSource({
       store: input.context.store,
@@ -1232,16 +1057,16 @@ export async function createLocalCoachComposition(
               ...config,
               session: { ...config.session, timezone },
             };
-      const memory = new Memory(input.home.root, timezone, {
+      const memory = new OneFtpMemory(input.home.root, timezone, {
         platform: dependencies.platform,
         persistPlan,
         planReadGate: async () =>
           (await legacyWriterFence.read()).chatAuthoritySinceMs !== null
-            ? "This Plan is managed in Chat. Open the Plan page or ask in Chat about your Plan."
+            ? "This Plan is managed in the Enduragent desktop app. Change it in Chat there."
             : null,
         planWriteGate: async () =>
           (await legacyWriterFence.fenced())
-            ? "This Plan is managed in Chat. Change or stop it from Chat or the Plan library."
+            ? "This Plan is managed in the Enduragent desktop app. Change it in Chat there."
             : null,
       });
       await memory.refreshPlanReadGate?.();
@@ -1380,7 +1205,7 @@ export async function createLocalCoachComposition(
               : createPlatformCalendarMutations(legacyClient),
         },
         logger,
-        usage: { append: (line) => appendUsageLine(input.home.root, line) },
+        usage: usageLedgerPort(input.home.root),
         stateReader,
         readReferenceState: () => readReferenceState(input.home.root),
         getAccessToken,
@@ -1398,22 +1223,20 @@ export async function createLocalCoachComposition(
             chatId !== "desktop" && chatId !== "cli" && !chatId.startsWith("cli:"),
         }),
       };
-      const engineInput = { sport: cyclingSport, ports } satisfies CreateCoachEngineInput;
+      const engineInput = { sport: oneFtpCyclingSport, ports } satisfies CreateCoachEngineInput;
       const backend = (dependencies.createBackend ?? createCoachEngine)(engineInput);
+      const spendMeter = createSpendMeterService({
+        dataDir: input.home.root,
+        configDir: input.home.configDir,
+        timezone,
+        now,
+      });
       return {
-        ...(runtimeCredentialConfigured(input.home.configDir, config) &&
-        backend.translateIntent !== undefined
-          ? { intentTranslator: { translateIntent: backend.translateIntent.bind(backend) } }
-          : {}),
+        ...modelWriters(backend, ports, runtimeCredentialConfigured(input.home.configDir, config)),
         memory,
         chatStore: conversationStore,
         timezone,
-        spendMeter: createSpendMeterService({
-          dataDir: input.home.root,
-          configDir: input.home.configDir,
-          timezone,
-          now,
-        }),
+        spendMeter,
         confirmations,
         engine: createCoachEngineAdapter({
           coachLanguage,
@@ -1421,6 +1244,7 @@ export async function createLocalCoachComposition(
           getAthleteState: () => stateReader.getAthleteState(),
           cyclingFtpAnchorResolver,
           now,
+          spendCap: { reader: spendMeter, logger },
         }),
       };
     };
@@ -1448,32 +1272,18 @@ export async function createLocalCoachComposition(
         return "credential-required";
       }
       if (
-        request.llm?.clear_credential === true &&
-        llmCredentialManagedByEnvironment(input.env, unapprovedConfig.llm.provider)
-      ) {
-        return "managed-by-environment";
-      }
-      if (
-        request.intervals?.clear_credential === true &&
-        nonemptyEnvironmentValue(input.env, "INTERVALS_API_KEY")
-      ) {
-        return "managed-by-environment";
-      }
-      if (
-        request.intervals?.athlete_id !== undefined &&
-        input.env.INTERVALS_ATHLETE_ID !== undefined
+        (request.llm?.clear_credential === true &&
+          llmCredentialManagedByEnvironment(input.env, unapprovedConfig.llm.provider)) ||
+        (request.intervals?.clear_credential === true &&
+          nonemptyEnvironmentValue(input.env, "INTERVALS_API_KEY")) ||
+        (request.intervals?.athlete_id !== undefined &&
+          input.env.INTERVALS_ATHLETE_ID !== undefined)
       ) {
         return "managed-by-environment";
       }
       if (request.session !== undefined) {
         const ownership = sessionConfigEnvironmentOwnership(input.env);
-        for (const field of [
-          "historyTokenBudgetRatio",
-          "idleMinutes",
-          "dailyResetHour",
-          "resetArchiveRetentionDays",
-          "timezone",
-        ] as const) {
+        for (const field of SESSION_FIELDS) {
           if (request.session[field] !== undefined && ownership[field]) {
             throw new Error(`runtime session ${field} is controlled by the daemon environment`);
           }
@@ -1486,9 +1296,6 @@ export async function createLocalCoachComposition(
           : acceptModelCatalogSnapshot(request.llm.catalog_snapshot);
       if (request.llm?.catalog_snapshot !== undefined && pinnedCatalog === undefined) {
         throw new TypeError("runtime model catalog snapshot is not compatible");
-      }
-      if (pinnedCatalog !== undefined) {
-        catalogSession = CatalogSession.pin(pinnedCatalog);
       }
       let verificationEvidence: IntervalsCredentialVerificationEvidence | undefined;
       if (request.intervals?.verification_approval !== undefined) {
@@ -1592,10 +1399,18 @@ export async function createLocalCoachComposition(
       }
       const chatGptProfileClear =
         request.llm?.clear_credential === true && unapprovedConfig.llm.provider === "openai-codex";
+      const changesNothing =
+        pinnedCatalog === undefined &&
+        pendingOwnerClaim === undefined &&
+        !chatGptProfileClear &&
+        runtimeConfigUnchanged(unapprovedConfig, candidate);
       signal.throwIfAborted();
-      await reconfigurable.replace(
+      const replacement = await reconfigurable.replace(
         async () => {
           signal.throwIfAborted();
+          if (pinnedCatalog !== undefined) {
+            catalogSession = CatalogSession.pin(pinnedCatalog);
+          }
           const latestCandidate = mergedRuntimeConfig(unapprovedConfig, effectiveRequest);
           if (
             intervalsOwnerApproved &&
@@ -1656,7 +1471,9 @@ export async function createLocalCoachComposition(
           activeTimezone = replacement.timezone;
           return replacement;
         },
+        changesNothing ? "wait" : "refuse",
       );
+      if (replacement === "busy-replying") return "busy-replying";
       if (request.intervals !== undefined && candidate.intervals.apiKey.length > 0) {
         if (initialRefreshStarted && initialRefreshConfigCaptured && intervalsOwnerReady) {
           ensureSchedulerStarted();
@@ -1707,10 +1524,8 @@ export async function createLocalCoachComposition(
           });
         return initialRefreshPromise;
       }
-      if (initialRefreshRetryTimer !== undefined) {
-        clearTimeout(initialRefreshRetryTimer);
-        initialRefreshRetryTimer = undefined;
-      }
+      clearTimeout(initialRefreshRetryTimer);
+      initialRefreshRetryTimer = undefined;
       initialRefreshStarted = true;
       const refreshRevision = intervalsConfigRevision;
       let ownerSucceeded = false;
@@ -1747,7 +1562,7 @@ export async function createLocalCoachComposition(
           }),
         )
         .then(() => {
-          if (!closing) void drain.kick();
+          void resumeHistoryDownload(initialRefreshController.signal);
         })
         .finally(() => {
           if (ownerSucceeded && unapprovedConfig.intervals.apiKey.length > 0) {
@@ -1853,7 +1668,7 @@ export async function createLocalCoachComposition(
       credentials: options.liveIntervals,
       sources: trustedActivitySources,
     });
-    const coachOperations = createCoachOperations(
+    const { resumeHistoryDownload, ...coachOperations } = createCoachOperations(
       {
         languagePreference,
         home: input.home,
@@ -1899,94 +1714,19 @@ export async function createLocalCoachComposition(
       },
       dependencies.operationsDependencies,
     );
-    const readFtpAnchor = async (
-      confidence: "manual" | "platform",
-    ): Promise<PlanFtpSourceValue | null> => {
-      const row =
-        confidence === "manual"
-          ? await input.context.store.get(
-              "SELECT value, valid_from FROM anchor_history WHERE sport = ? AND anchor_type = ? AND confidence = ? ORDER BY valid_from DESC, id DESC LIMIT 1",
-              ["cycling", "ftp", confidence],
-            )
-          : await input.context.store.get(
-              "SELECT value, valid_from FROM anchor_history WHERE sport = ? AND anchor_type = ? AND confidence = ? AND source = ? ORDER BY valid_from DESC, id DESC LIMIT 1",
-              ["cycling", "ftp", confidence, "intervals-icu"],
-            );
-      if (
-        row === undefined ||
-        typeof row.value !== "number" ||
-        typeof row.valid_from !== "number"
-      ) {
-        return null;
-      }
-      return { watts: row.value, refreshedAtMs: row.valid_from * 1_000 };
-    };
-    const ftp = createCyclingPlanFtpAdapter({
-      readManual: () => readFtpAnchor("manual"),
-      readIntervalsFtp: () => readFtpAnchor("platform"),
-      async readIntervalsEftp() {
-        const latest = readReferenceState(input.home.root).latest;
-        const watts = latest?.derived_metrics?.eftp;
-        const refreshedAtMs = Date.parse(latest?.metadata?.last_updated ?? "");
-        return typeof watts === "number" && Number.isFinite(refreshedAtMs)
-          ? { watts, refreshedAtMs }
-          : null;
-      },
-      async saveManual(watts) {
-        const stamp = planningIdentity.hlcStamp();
-        const validFrom = Math.floor(stamp.physicalMs / 1_000);
-        const deviceId = await planningIdentity.deviceId();
-        const inserted = await repository.insertIfAbsent({
-          id: planningIdentity.newUlid(),
-          sport: "cycling",
-          anchor_type: "ftp",
-          value: watts,
-          unit: "W",
-          valid_from: validFrom,
-          source: "athlete",
-          confidence: "manual",
-          note: null,
-          provenance: "manual",
-          device_id: deviceId,
-          hlc_physical_ms: stamp.physicalMs,
-          hlc_counter: stamp.counter,
-        });
-        if (inserted) return;
-        const existing = await input.context.store.get(
-          "SELECT confidence FROM anchor_history WHERE sport = ? AND anchor_type = ? AND valid_from = ?",
-          ["cycling", "ftp", validFrom],
-        );
-        if (existing?.confidence !== "manual") throw new Error("Manual FTP could not be saved.");
-        await input.context.store.run(
-          "UPDATE anchor_history SET value = ?, unit = ?, source = ?, note = ?, provenance = ?, device_id = ?, hlc_physical_ms = ?, hlc_counter = ? WHERE sport = ? AND anchor_type = ? AND valid_from = ? AND confidence = ?",
-          [
-            watts,
-            "W",
-            "athlete",
-            null,
-            "manual",
-            deviceId,
-            stamp.physicalMs,
-            stamp.counter,
-            "cycling",
-            "ftp",
-            validFrom,
-            "manual",
-          ],
-        );
-      },
-      async refreshIntervals() {
-        await coachOperations.sync({});
-      },
+    const ftp = createOneFtpPlanAdapter({
+      store: input.context.store,
+      athleteId: () => approvedConfig().intervals.athleteId,
+      repository,
+      identity: planningIdentity,
+      readLatest: () => readReferenceState(input.home.root).latest,
+      refreshIntervals: () => coachOperations.sync({}).then(() => undefined),
     });
     const planChangeOperations = createPlanChangeOperations({
       language: (text) => planningLanguage(text),
       translator: reconfigurable.intentTranslator,
       ftp,
-      eventSources: createPlanChangeEventSourceReader({
-        calendarConnected: () => approvedConfig().intervals.apiKey.length > 0,
-        readLatest: () => readLatestReference(input.home.root),
-      }),
+      eventSources,
       logger,
       store: input.context.store,
       identity: planningIdentity,
@@ -1994,38 +1734,54 @@ export async function createLocalCoachComposition(
       todayDateKey: planningDateKey,
       timezone: () => planningTimezone,
       now,
-      calendarConnected: async () => approvedConfig().intervals.apiKey.length > 0,
+      calendarConnected: async () => intervalsConfigured(),
     });
     await planCreationOperations.ready();
     await planChangeOperations.ready();
-    const planCalendar = createPlanMirrorCalendarAdapter(() => {
+    const intervalsClient = () => {
       const intervals = approvedConfig().intervals;
       return intervals.apiKey.length === 0
         ? null
         : makeChatClient({ apiKey: intervals.apiKey, athleteId: intervals.athleteId });
-    });
-    const drain = createPlanCalendarDrain({
+    };
+    const planCalendar = createPlanMirrorCalendarAdapter(intervalsClient);
+    const dateKeyOfMs = dateKeyOfMsIn(() => planningTimezone);
+    const oneFtp = createOneFtpWiring({
       store: input.context.store,
-      calendar: planCalendar,
-      calendarConnected: () => isIntervalsCredentialUsable(approvedConfig().intervals.apiKey),
+      readClient: intervalsClient,
+      now,
+      dateKeyOfMs,
+      logger,
+      todayDateKey: planningDateKey,
       identity: planningIdentity,
+      closing: () => closing,
+      athleteId: () => approvedConfig().intervals.athleteId,
+    });
+    const calendarDeps = {
+      store: input.context.store,
+      calendarConnected,
       todayDateKey: planningDateKey,
       now,
+      dateKeyOfMs,
+      applyChange: planChangeOperations["plan_change.apply"],
+      calendar: planCalendar,
+      identity: planningIdentity,
       logger,
-    });
-    const runWindow = runtime.runWindow.bind(runtime);
-    runtime.runWindow = async () => {
-      const result = await runWindow();
-      if (!closing) void drain.kick();
-      return result;
+      coachText: reconfigurable.coachText,
+      ftp: oneFtp.parts,
+      refreshFtp: () => coachOperations.sync({}).then(() => undefined),
+      changed: () => (closing ? Promise.resolve() : drain.kick().then(() => drain.idle())),
     };
+    const drain = createPlanCalendarDrain(calendarDeps);
     const kickAfter =
-      <Params, Result>(operation: (params: Params) => Promise<Result>) =>
-      async (params: Params): Promise<Result> => {
-        const result = await operation(params);
+      <Args extends unknown[], Result>(operation: (...args: Args) => Promise<Result>) =>
+      async (...args: Args): Promise<Result> => {
+        const result = await operation(...args);
         if (!closing) void drain.kick();
         return result;
       };
+    runtime.runWindow = kickAfter(oneFtp.afterSync(runtime.runWindow.bind(runtime)));
+    runtime.runWindowAfter = kickAfter(oneFtp.afterSync(runtime.runWindowAfter.bind(runtime)));
     const readiness = {
       async read({
         plan,
@@ -2286,12 +2042,9 @@ export async function createLocalCoachComposition(
         activityAnalysis.getActivityAnalysis(request, signal),
       exportTrainingFile: (request, signal) => trainingExport.export(request, signal),
       ...planningRequestOperations,
-      "plan.list": async (params) => {
-        const result = await planCreationOperations["plan.list"](params);
-        if (!closing) void drain.kick();
-        return result;
-      },
+      "plan.list": kickAfter(planCreationOperations["plan.list"]),
       "plan.close": kickAfter(planCreationOperations["plan.close"]),
+      "plan.calendar": createPlanCalendarOperations(calendarDeps)["plan.calendar"],
       ...planChangeOperations,
       "plan_change.apply": kickAfter(planChangeOperations["plan_change.apply"]),
       "plan.history": planCreationOperations["plan.history"],
@@ -2301,12 +2054,7 @@ export async function createLocalCoachComposition(
       "plan_creation.discard": planCreationOperations["plan_creation.discard"],
       "plan_creation.activate": kickAfter(planCreationOperations["plan_creation.activate"]),
       ...planningOperations,
-    } satisfies CoachOperations &
-      PlanningReadOperations &
-      PlanningRequestOperations &
-      PlanCreationOperations &
-      PlanChangeOperations &
-      PlanningOperations;
+    } satisfies LocalCoachOperations;
     return {
       language: coachLanguage,
       engine: reconfigurable.engine,
@@ -2317,10 +2065,8 @@ export async function createLocalCoachComposition(
       close() {
         closePromise ??= (async () => {
           closing = true;
-          if (initialRefreshRetryTimer !== undefined) {
-            clearTimeout(initialRefreshRetryTimer);
-            initialRefreshRetryTimer = undefined;
-          }
+          clearTimeout(initialRefreshRetryTimer);
+          initialRefreshRetryTimer = undefined;
           initialRefreshController.abort(new Error("Coach lifecycle closed."));
           let failure: { readonly error: unknown } | undefined;
           const attempt = async (operation: () => void | Promise<void>): Promise<void> => {

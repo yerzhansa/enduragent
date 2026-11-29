@@ -141,6 +141,8 @@ interface AuthBridge {
   getUpdateState(): Promise<unknown>;
   checkForUpdates(): Promise<unknown>;
   restartToUpdate(): Promise<unknown>;
+  readStartAtLogin(...args: unknown[]): Promise<unknown>;
+  setStartAtLogin(enabled: unknown, ...args: unknown[]): Promise<unknown>;
   onUpdateState(listener: (state: unknown) => void): () => void;
   submitAthleteFeedback(input: unknown): Promise<unknown>;
 }
@@ -232,7 +234,7 @@ function llmConfiguration() {
           : {}),
       };
     }),
-    active: { provider: "anthropic", model: "athlete-custom-model" },
+    active: { provider: "anthropic", model: "athlete-custom-model", kind: "custom" },
   };
 }
 
@@ -433,6 +435,7 @@ describe("desktop preload ChatGPT auth", () => {
         "pasteChatAttachment",
         "pasteTelegramTokenFromClipboard",
         "platform",
+        "readStartAtLogin",
         "reconcileTelegram",
         "removeTelegram",
         "removeTelegramAllowedSender",
@@ -444,6 +447,7 @@ describe("desktop preload ChatGPT auth", () => {
         "retryCredentialRecovery",
         "retryFailedCredentials",
         "setAppearance",
+        "setStartAtLogin",
         "signInWithIntervals",
         "startOpenRouterCodeSignIn",
         "submitAthleteFeedback",
@@ -920,16 +924,20 @@ describe("desktop preload ChatGPT auth", () => {
     expect(copied).not.toBe(uncertain);
     expect(copied.current).not.toBe(current);
 
-    const runtimeUncertain = { ...uncertain, reason: "runtime-uncertain" };
-    mocks.invoke.mockResolvedValueOnce(runtimeUncertain);
-    const copiedRuntimeUncertain = (await bridge.signInWithIntervals()) as typeof runtimeUncertain;
-    expect(copiedRuntimeUncertain).toEqual(runtimeUncertain);
-    expect(copiedRuntimeUncertain).not.toBe(runtimeUncertain);
-    expect(copiedRuntimeUncertain.current).not.toBe(current);
+    const failed = { slot: "intervals-icu", state: "configured", runtimeState: "failed" };
+    const savedNotActive = { outcome: "saved-not-active", current: failed };
+    mocks.invoke.mockResolvedValueOnce(savedNotActive);
+    const copiedSavedNotActive = (await bridge.signInWithIntervals()) as typeof savedNotActive;
+    expect(copiedSavedNotActive).toEqual(savedNotActive);
+    expect(copiedSavedNotActive).not.toBe(savedNotActive);
+    expect(copiedSavedNotActive.current).not.toBe(failed);
 
     for (const malformed of [
       { ...uncertain, credential: "intervals-oauth:fixture-token" },
       { ...uncertain, reason: "storage-failed" },
+      { ...uncertain, reason: "runtime-uncertain" },
+      { ...savedNotActive, reason: "runtime-uncertain" },
+      { ...savedNotActive, athleteName: "Test Athlete" },
       { ...uncertain, athleteName: "Test Athlete" },
       { ...uncertain, current: { ...current, owner: "private" } },
       {
@@ -1753,6 +1761,24 @@ describe("desktop preload ChatGPT auth", () => {
     ]);
   });
 
+  it("reads and sets Start at login with strict arguments and copied states", async () => {
+    mocks.invoke
+      .mockResolvedValueOnce({ kind: "known", enabled: false })
+      .mockResolvedValueOnce({ kind: "known", enabled: true })
+      .mockResolvedValueOnce({ kind: "known", enabled: "yes" });
+    await expect(bridge.readStartAtLogin()).resolves.toEqual({ kind: "known", enabled: false });
+    await expect(bridge.setStartAtLogin(true)).resolves.toEqual({ kind: "known", enabled: true });
+    await expect(bridge.readStartAtLogin()).rejects.toThrow(TypeError);
+    await expect(bridge.readStartAtLogin("extra")).rejects.toThrow(TypeError);
+    await expect(bridge.setStartAtLogin("true")).rejects.toThrow(TypeError);
+    await expect(bridge.setStartAtLogin(true, "extra")).rejects.toThrow(TypeError);
+    expect(mocks.invoke.mock.calls).toEqual([
+      ["desktop:start-at-login:get"],
+      ["desktop:start-at-login:set", true],
+      ["desktop:start-at-login:get"],
+    ]);
+  });
+
   it("submits athlete feedback through a dedicated channel", async () => {
     mocks.invoke.mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({
       ok: false,
@@ -1830,6 +1856,78 @@ describe("desktop preload ChatGPT auth", () => {
       null,
       { status: "idle", extra: true },
       { status: "downloading", version: "2026.7.23-beta.1" },
+      { status: "downloading", version: "0.7.0", progress: undefined },
+      {
+        status: "downloading",
+        version: "0.7.0",
+        progress: {
+          percent: 101,
+          transferredBytes: 10,
+          totalBytes: 10,
+          bytesPerSecond: 1,
+        },
+      },
+      {
+        status: "downloading",
+        version: "0.7.0",
+        progress: {
+          percent: 50,
+          transferredBytes: 20,
+          totalBytes: 10,
+          bytesPerSecond: 1,
+        },
+      },
+      {
+        status: "downloading",
+        version: "0.7.0",
+        progress: {
+          percent: 0,
+          transferredBytes: 0,
+          totalBytes: 0,
+          bytesPerSecond: 0,
+        },
+      },
+      {
+        status: "downloading",
+        version: "0.7.0",
+        progress: {
+          percent: 42.5,
+          transferredBytes: 14,
+          totalBytes: 33,
+          bytesPerSecond: 10,
+        },
+      },
+      {
+        status: "downloading",
+        version: "0.7.0",
+        progress: {
+          percent: 42,
+          transferredBytes: 14,
+          totalBytes: 33,
+          bytesPerSecond: -1,
+        },
+      },
+      {
+        status: "downloading",
+        version: "0.7.0",
+        progress: {
+          percent: 42,
+          transferredBytes: 14,
+          totalBytes: 33,
+          bytesPerSecond: 10,
+          extra: true,
+        },
+      },
+      {
+        status: "preparing",
+        version: "0.7.0",
+        progress: {
+          percent: 100,
+          transferredBytes: 33,
+          totalBytes: 33,
+          bytesPerSecond: 10,
+        },
+      },
       { status: "downloaded", version: " 2026.7.23" },
       { status: "failed", stage: "install" },
       { status: "failed", stage: "check", error: "Authorization: secret" },
@@ -1839,6 +1937,45 @@ describe("desktop preload ChatGPT auth", () => {
       mocks.invoke.mockResolvedValueOnce(value);
       await expect(bridge.getUpdateState()).rejects.toBeInstanceOf(TypeError);
     }
+  });
+
+  it("deep-copies downloading progress and accepts preparing update states", async () => {
+    const progress = {
+      percent: 42,
+      transferredBytes: 14_000_000,
+      totalBytes: 33_000_000,
+      bytesPerSecond: 4_200_000,
+    };
+    const downloading = { status: "downloading", version: "0.7.0", progress };
+    mocks.invoke
+      .mockResolvedValueOnce(downloading)
+      .mockResolvedValueOnce({ status: "preparing", version: "0.7.0" });
+
+    const copiedDownloading = (await bridge.getUpdateState()) as {
+      readonly status: "downloading";
+      readonly version: string;
+      readonly progress?: typeof progress;
+    };
+    expect(copiedDownloading).toEqual(downloading);
+    expect(copiedDownloading).not.toBe(downloading);
+    expect(copiedDownloading.progress).not.toBe(progress);
+    await expect(bridge.getUpdateState()).resolves.toEqual({
+      status: "preparing",
+      version: "0.7.0",
+    });
+
+    const listener = vi.fn();
+    const dispose = bridge.onUpdateState(listener);
+    const onState = ipcListener("desktop:update:state");
+    onState(undefined, downloading);
+    onState(undefined, { status: "preparing", version: "0.7.0" });
+    dispose();
+
+    expect(listener).toHaveBeenNthCalledWith(1, downloading);
+    expect((listener.mock.calls[0]?.[0] as { progress?: unknown } | undefined)?.progress).not.toBe(
+      progress,
+    );
+    expect(listener).toHaveBeenNthCalledWith(2, { status: "preparing", version: "0.7.0" });
   });
 
   it("sends a nested trusted target-blank anchor activation over the private channel", () => {
@@ -2134,6 +2271,42 @@ describe("desktop preload ChatGPT auth", () => {
     expect(copied.providers).not.toBe(configuration.providers);
     expect(copied.providers[0]?.models).not.toBe(configuration.providers[0]?.models);
     expect(mocks.invoke).toHaveBeenCalledWith("enduragent:onboarding:llm-configuration");
+  });
+
+  it("copies a retired saved model with or without its replacement", async () => {
+    const configuration = llmConfiguration();
+    for (const active of [
+      {
+        provider: "anthropic",
+        model: "claude-opus-5",
+        kind: "retired",
+        replacedBy: "claude-opus-5-5",
+      },
+      {
+        provider: "openrouter",
+        model: "anthropic/claude-fable-5.1",
+        kind: "retired",
+        replacedBy: null,
+      },
+      { provider: "anthropic", model: "anthropic-default", kind: "listed" },
+    ]) {
+      mocks.invoke.mockResolvedValueOnce({ ...configuration, active });
+      await expect(bridge.llmConfiguration()).resolves.toEqual({ ...configuration, active });
+    }
+  });
+
+  it("rejects a saved model whose kind and keys disagree", async () => {
+    const configuration = llmConfiguration();
+    for (const active of [
+      { provider: "anthropic", model: "claude-opus-5" },
+      { provider: "anthropic", model: "claude-opus-5", kind: "retired" },
+      { provider: "anthropic", model: "claude-opus-5", kind: "listed", replacedBy: null },
+      { provider: "anthropic", model: "claude-opus-5", kind: "retired", replacedBy: 5 },
+      { provider: "anthropic", model: "claude-opus-5", kind: "dropped" },
+    ]) {
+      mocks.invoke.mockResolvedValueOnce({ ...configuration, active });
+      await expect(bridge.llmConfiguration()).rejects.toBeInstanceOf(TypeError);
+    }
   });
 
   it("accepts published provider order and a custom-only provider", async () => {
@@ -2463,6 +2636,27 @@ describe("desktop preload ChatGPT auth", () => {
       "enduragent:onboarding:chatgpt-status",
       "enduragent:onboarding:chatgpt-login",
     ]);
+  });
+
+  it("copies an exact expired ChatGPT sign-in status", async () => {
+    mocks.invoke.mockResolvedValueOnce({
+      state: "configured",
+      runtimeReady: false,
+      reason: "sign-in-expired",
+    });
+    await expect(bridge.chatgptStatus()).resolves.toEqual({
+      state: "configured",
+      runtimeReady: false,
+      reason: "sign-in-expired",
+    });
+    for (const value of [
+      { state: "absent", runtimeReady: false, reason: "sign-in-expired" },
+      { state: "configured", runtimeReady: true, reason: "sign-in-expired" },
+      { state: "configured", runtimeReady: false, reason: "revoked" },
+    ]) {
+      mocks.invoke.mockResolvedValueOnce(value);
+      await expect(bridge.chatgptStatus()).rejects.toBeInstanceOf(TypeError);
+    }
   });
 
   it("copies only an exact ChatGPT stale-draft envelope", async () => {

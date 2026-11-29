@@ -5,6 +5,7 @@ import {
   loadStoredProfileSnapshot,
   loginCodex,
   recoverAndSaveStoredProfile,
+  signInRejected,
   type CodexCredentials,
   type CodexLoginProgressPhase,
   type CodexLoginOptions,
@@ -21,6 +22,7 @@ import {
   type OnboardingLlmSelectionResult,
 } from "./llm-selection.js";
 import type { SerializeCredentialMutation } from "./credential-envelope-lock.js";
+import { CredentialRuntimeRefusal } from "./credential-vault.js";
 
 export const CHATGPT_PROFILE_NAME = "openai-codex" as const;
 export const CHATGPT_ACTIVATION_TIMEOUT_MS = 10_000;
@@ -36,10 +38,13 @@ export type ChatGptLoginRefusalReason =
   | "storage-failed"
   | "runtime-unavailable";
 
-export interface ChatGptStatus {
-  readonly state: "configured" | "absent";
-  readonly runtimeReady: boolean;
-}
+export type ChatGptStatus =
+  | { readonly state: "configured" | "absent"; readonly runtimeReady: boolean }
+  | {
+      readonly state: "configured";
+      readonly runtimeReady: false;
+      readonly reason: "sign-in-expired";
+    };
 
 export type ChatGptLoginResult =
   | { readonly status: "stored"; readonly operationId: string }
@@ -133,16 +138,21 @@ function validProfile(value: unknown): boolean {
   );
 }
 
-export async function hasChatGptProfile(configDir: string): Promise<boolean> {
+function storedChatGptProfile(configDir: string): "absent" | "usable" | "rejected" {
   try {
     const snapshot = loadStoredProfileSnapshot(
       join(configDir, "auth-profiles.json"),
       CHATGPT_PROFILE_NAME,
     );
-    return snapshot !== null && validProfile(snapshot.profile);
+    if (snapshot === null || !validProfile(snapshot.profile)) return "absent";
+    return signInRejected(snapshot.profile) ? "rejected" : "usable";
   } catch {
-    return false;
+    return "absent";
   }
+}
+
+export async function hasChatGptProfile(configDir: string): Promise<boolean> {
+  return storedChatGptProfile(configDir) !== "absent";
 }
 
 export async function writeChatGptProfile(
@@ -310,25 +320,30 @@ export function createChatGptAuth(options: CreateChatGptAuthOptions): ChatGptAut
         reason: classifyLoginFailure(error, attemptController.signal, options.signal),
       };
     }
-    try {
-      signal.throwIfAborted();
-      await storeProfile(options.configDir, credentials);
-    } catch {
-      if (signal.aborted) {
-        return { status: "refused", operationId, reason: "cancelled" };
+    return serializeCredentialMutation(async (): Promise<ChatGptLoginResult> => {
+      try {
+        signal.throwIfAborted();
+        await storeProfile(options.configDir, credentials);
+      } catch {
+        if (signal.aborted) {
+          return { status: "refused", operationId, reason: "cancelled" };
+        }
+        return { status: "refused", operationId, reason: "storage-failed" };
       }
-      return { status: "refused", operationId, reason: "storage-failed" };
-    }
-    return { status: "stored", operationId };
+      return { status: "stored", operationId };
+    });
   };
 
   return {
     hasStoredProfile: () => hasChatGptProfile(options.configDir),
     async status() {
-      const configured = await hasChatGptProfile(options.configDir);
+      const stored = storedChatGptProfile(options.configDir);
+      if (stored === "rejected") {
+        return { state: "configured", runtimeReady: false, reason: "sign-in-expired" };
+      }
       const runtimeReady = await configuredRuntime(options.getRuntimeConfig);
       return {
-        state: configured || runtimeReady === true ? "configured" : "absent",
+        state: stored === "usable" || runtimeReady === true ? "configured" : "absent",
         runtimeReady: runtimeReady ?? false,
       };
     },
@@ -339,8 +354,8 @@ export function createChatGptAuth(options: CreateChatGptAuthOptions): ChatGptAut
         return { status: "refused", operationId, reason: "already-in-progress" };
       }
       const controller = new AbortController();
-      const pending = serializeCredentialMutation(() =>
-        Promise.resolve().then(() => performLogin(operationId, controller, onProgress)),
+      const pending = Promise.resolve().then(() =>
+        performLogin(operationId, controller, onProgress),
       );
       activeLogin = { operationId, controller, promise: pending };
       try {
@@ -383,8 +398,13 @@ export function createChatGptAuth(options: CreateChatGptAuthOptions): ChatGptAut
             } else if (cleared !== "cleared") {
               throw new TypeError();
             }
-          } catch {
-            return { status: "refused", reason: "runtime-state-diverged" };
+          } catch (error) {
+            const busy =
+              error instanceof CredentialRuntimeRefusal && error.reason === "busy-replying";
+            return {
+              status: "refused",
+              reason: busy ? "runtime-unavailable" : "runtime-state-diverged",
+            };
           }
         } else {
           try {

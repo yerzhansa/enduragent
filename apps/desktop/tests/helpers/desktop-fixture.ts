@@ -6,11 +6,14 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import {
+  GetPlanningReadModelRpcResultSchema,
   ListPlansResultSchema,
   PlanCloseResultSchema,
   PlanChangePreviewResultSchema,
   PlanChangeApplyResultSchema,
   PlanHistoryResultSchema,
+  PlanCalendarRpcResultSchema,
+  type PlanCalendarRpcService,
 } from "@enduragent/coach-contract";
 import type {
   CoachEngine,
@@ -28,6 +31,7 @@ import type {
 import { acquireWriteLock } from "../../../../packages/kernel-node/src/lock/index.js";
 import { createHealthzRequestHandler } from "../../../../packages/coach/src/daemon/healthz-server.js";
 import { createCoachRpcServer } from "../../../../packages/coach/src/daemon/rpc-server.js";
+import type { InvocationCoordinator } from "../../../../packages/coach/src/daemon/invocation-coordinator.js";
 import type { DesktopTelegramController } from "../../../../packages/coach/src/desktop-telegram-controller.js";
 import { connectCdp, reservePort, waitForPage } from "../../scripts/support/desktop-cdp.js";
 import { DESKTOP_RENDERER_URL } from "../../src/main/constants.js";
@@ -246,6 +250,7 @@ export async function launchDesktopFixture(input: {
   readonly seedConfig?: boolean;
   readonly sessionTimezonePinned?: false | "embedded" | "legacy";
   readonly extraEnv?: Readonly<Record<string, string>>;
+  readonly invocations?: InvocationCoordinator;
 }): Promise<RunningDesktopFixture> {
   if (!/^[A-Za-z0-9_-]{43}$/.test(input.token)) throw new TypeError("invalid fixture token");
   if (!existsSync(join(desktopRoot, "out/main/index.js"))) {
@@ -359,6 +364,11 @@ export async function launchDesktopFixture(input: {
         0,
       )) as Awaited<ReturnType<NonNullable<CoachEngine["retryQueuedTurn"]>>>;
     },
+    async discardQueuedTurn(request) {
+      return finalFrame(await invoke("discardQueuedTurn", request)) as Awaited<
+        ReturnType<NonNullable<CoachEngine["discardQueuedTurn"]>>
+      >;
+    },
     async getCoachDecision(request) {
       return finalFrame(await invoke("getCoachDecision", request)) as Awaited<
         ReturnType<CoachEngine["getCoachDecision"]>
@@ -408,7 +418,8 @@ export async function launchDesktopFixture(input: {
     PlanningReadOperations &
     PlanningRequestOperations &
     PlanCreationOperations &
-    PlanChangeOperations = {
+    PlanChangeOperations &
+    PlanCalendarRpcService = {
     async importFiles(request, onEvent) {
       const frames = await invoke("importFiles", request);
       for (const event of eventFrames(frames)) onEvent?.(event as OperationProgressEvent);
@@ -604,6 +615,9 @@ export async function launchDesktopFixture(input: {
     async "plan.history"(request) {
       return PlanHistoryResultSchema.parse(finalFrame(await invoke("plan.history", request)));
     },
+    async "plan.calendar"(request) {
+      return PlanCalendarRpcResultSchema.parse(finalFrame(await invoke("plan.calendar", request)));
+    },
     async "plan_creation.start"(request) {
       return finalFrame(await invoke("plan_creation.start", request)) as Awaited<
         ReturnType<PlanCreationOperations["plan_creation.start"]>
@@ -637,6 +651,11 @@ export async function launchDesktopFixture(input: {
       return finalFrame(await invoke("getPlanState", request)) as Awaited<
         ReturnType<NonNullable<PlanningOperations["getPlanState"]>>
       >;
+    },
+    async getPlanningReadModel(request) {
+      return GetPlanningReadModelRpcResultSchema.parse(
+        finalFrame(await invoke("getPlanningReadModel", request)),
+      );
     },
     async executePlanTransition(request, onEvent) {
       const frames = await invoke("executePlanTransition", request);
@@ -674,6 +693,7 @@ export async function launchDesktopFixture(input: {
     token: input.token,
     athleteHome,
     owner: "unmanaged-foreground",
+    invocations: input.invocations,
   });
   const binding = await lock.listener.bind({
     request: createHealthzRequestHandler({ appVersion: "0.0.1" }),

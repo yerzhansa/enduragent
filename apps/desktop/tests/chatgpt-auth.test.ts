@@ -3,13 +3,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LlmProvider, RuntimeConfigSnapshot } from "@enduragent/coach-contract";
+import { loadStoredProfileSnapshot, markSignInRejected } from "@enduragent/core";
 import { BUNDLED_MODEL_CATALOG } from "../../../packages/core/src/model-catalog-seed.js";
+import { createCredentialMutationLock } from "../src/main/credential-envelope-lock.js";
 import {
   createChatGptAuth as createChatGptAuthSubject,
   deleteChatGptProfile,
   hasChatGptProfile,
   writeChatGptProfile,
 } from "../src/main/chatgpt-auth.js";
+import { CredentialRuntimeRefusal } from "../src/main/credential-vault.js";
 
 const roots: string[] = [];
 
@@ -167,6 +170,20 @@ describe("desktop ChatGPT auth", () => {
     await expect(ambiguous.deleteCredential()).resolves.toEqual({
       status: "refused",
       reason: "runtime-state-diverged",
+    });
+    await expect(hasChatGptProfile(directory)).resolves.toBe(true);
+
+    const busy = createChatGptAuth({
+      configDir: directory,
+      applyRuntimeConfig: vi.fn(async () => {}),
+      clearRuntimeCredential: vi.fn(async () => {
+        throw new CredentialRuntimeRefusal("busy-replying");
+      }),
+      openExternal: vi.fn(async () => {}),
+    });
+    await expect(busy.deleteCredential()).resolves.toEqual({
+      status: "refused",
+      reason: "runtime-unavailable",
     });
     await expect(hasChatGptProfile(directory)).resolves.toBe(true);
 
@@ -738,6 +755,46 @@ describe("desktop ChatGPT auth", () => {
     await expect(auth.status()).resolves.toEqual({ state: "configured", runtimeReady: true });
   });
 
+  it("reports a rejected sign-in as expired until a new browser sign-in replaces it", async () => {
+    const directory = await configDir();
+    const profilesPath = join(directory, "auth-profiles.json");
+    await writeChatGptProfile(directory, credentials());
+    await markSignInRejected(
+      profilesPath,
+      "openai-codex",
+      loadStoredProfileSnapshot(profilesPath, "openai-codex")!,
+    );
+    const openExternal = vi.fn(async () => {});
+    const auth = createChatGptAuth({
+      configDir: directory,
+      openExternal,
+      applyRuntimeConfig: async () => {},
+      dependencies: {
+        loginCodex: async (options) => {
+          options.onAuth({
+            url: "https://auth.openai.com/obviously-fake",
+            callbackAvailable: true,
+          });
+          return { ...credentials(), refresh: "obviously-fake-new-refresh" };
+        },
+      },
+    });
+
+    await expect(auth.status()).resolves.toEqual({
+      state: "configured",
+      runtimeReady: false,
+      reason: "sign-in-expired",
+    });
+    await expect(auth.hasStoredProfile()).resolves.toBe(true);
+
+    await expect(auth.login("sign-in-again", selection())).resolves.toEqual({
+      status: "stored",
+      operationId: "sign-in-again",
+    });
+    expect(openExternal).toHaveBeenCalledOnce();
+    await expect(auth.status()).resolves.toEqual({ state: "configured", runtimeReady: true });
+  });
+
   it("falls back to local default-profile status when the daemon read is unavailable", async () => {
     const directory = await configDir();
     await writeChatGptProfile(directory, credentials());
@@ -751,6 +808,46 @@ describe("desktop ChatGPT auth", () => {
     });
 
     await expect(auth.status()).resolves.toEqual({ state: "configured", runtimeReady: false });
+  });
+
+  it("opens the browser without the credential lock and ends a cancelled store as cancelled", async () => {
+    const directory = await configDir();
+    const lock = createCredentialMutationLock();
+    let releaseHolder!: () => void;
+    const holder = lock(
+      () =>
+        new Promise<void>((resolve) => {
+          releaseHolder = resolve;
+        }),
+    );
+    let browserOpened = false;
+    const writeProfile = vi.fn(async () => undefined);
+    const auth = createChatGptAuth({
+      configDir: directory,
+      openExternal: async () => {},
+      applyRuntimeConfig: async () => {},
+      serializeCredentialMutation: lock,
+      dependencies: {
+        loginCodex: async () => {
+          browserOpened = true;
+          return credentials();
+        },
+        writeProfile,
+      },
+    });
+
+    const login = auth.login("held", selection());
+    await vi.waitFor(() => expect(browserOpened).toBe(true));
+    expect(auth.cancelLogin("held")).toEqual({ status: "cancelling", operationId: "held" });
+    releaseHolder();
+    await holder;
+
+    await expect(login).resolves.toEqual({
+      status: "refused",
+      operationId: "held",
+      reason: "cancelled",
+    });
+    expect(writeProfile).not.toHaveBeenCalled();
   });
 
   it("refuses concurrent login and maps callback, storage, and runtime failures", async () => {

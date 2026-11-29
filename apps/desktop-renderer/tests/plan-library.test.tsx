@@ -12,7 +12,11 @@ import userEvent from "@testing-library/user-event";
 import { lazy, Suspense } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPlanController } from "../src/plan/controller";
-import { requestPlanCalendarRetry, subscribePlanLibraryRefresh } from "../src/plan/library-refresh";
+import {
+  requestPlanCalendarRetry,
+  subscribePlanLibraryRefresh,
+  takePlanCalendarRetry,
+} from "../src/plan/library-refresh";
 import {
   EMPTY_CHAT_SURFACE,
   EMPTY_PLAN_CHANGE_SURFACE,
@@ -39,12 +43,7 @@ function stubActions(): ChatActions {
     removeAttachment: vi.fn(),
     retryAttachment: vi.fn(),
     selectAttachmentWorkout: vi.fn(),
-    reviewAttachmentInPlan: vi.fn(),
-    continueMessageInPlan: vi.fn(),
-    openPlanningRequest: vi.fn(),
-    retryPlanningRequest: vi.fn(),
-    retryPlanningRequestLoad: vi.fn(),
-    clearPlanningRequestFocus: vi.fn(),
+    retryPlanCreationLoad: vi.fn(),
     startPlanCreation: vi.fn(),
     buildPlanCreationDraft: vi.fn(),
     answerPlanCreation: vi.fn(),
@@ -63,12 +62,14 @@ function stubActions(): ChatActions {
     runQueuedCommand: vi.fn(),
     retryQueuedTurn: vi.fn(),
     retry: vi.fn(),
+    discardRetry: vi.fn(),
     loadEarlier: vi.fn(),
     retryHydration: vi.fn(),
     retryDecision: vi.fn(),
     openNewConversation: vi.fn(),
     cancelNewConversation: vi.fn(),
     confirmNewConversation: vi.fn(),
+    checkNewConversation: vi.fn(),
     retryFirstSync: vi.fn(),
     openOpenRouterCredits: vi.fn(),
     answerDecision: vi.fn(),
@@ -387,6 +388,10 @@ describe("Plan library", () => {
       "Calendar · Updating calendar",
     ],
     [
+      { status: "waiting-for-approve", window: null, currentThrough: null, error: null },
+      "Calendar · Waiting for Approve",
+    ],
+    [
       {
         status: "running",
         window: { start: "1998-09-07", end: "1998-09-13" },
@@ -409,6 +414,15 @@ describe("Plan library", () => {
         window: null,
         currentThrough: null,
         error: "Calendar sync failed. Retry available.",
+      },
+      "Calendar sync failed. Retry available.",
+    ],
+    [
+      {
+        status: "failed",
+        window: null,
+        currentThrough: null,
+        error: "Calendar cleanup failed. Retry available.",
       },
       "Calendar sync failed. Retry available.",
     ],
@@ -453,6 +467,8 @@ describe("Plan library", () => {
         expect(retry).toBeVisible();
         fireEvent.click(within(card).getByRole("button", { name: "Retry calendar" }));
         expect(useEnduragentStore.getState().planLibraryActions?.refresh).toHaveBeenCalledOnce();
+        expect(takePlanCalendarRetry()).toEqual({ retryCalendar: true });
+        expect(takePlanCalendarRetry()).toEqual({});
       } else expect(retry).toBeNull();
       for (const card of screen.getAllByRole("region", { name: "Closed Plan" })) {
         expect(card).not.toHaveTextContent("Calendar");
@@ -480,7 +496,11 @@ describe("Plan library", () => {
       },
     });
     render(<PlanView />);
-    expect(screen.getByText(notice, { exact: true })).toBeVisible();
+    expect(
+      screen.getByText("This Plan creation has ended. The Calendar shows its current result.", {
+        exact: true,
+      }),
+    ).toBeVisible();
     expect(screen.getByRole("region", { name: "Plan library" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Continue in Chat" })).toBeNull();
   });
@@ -737,7 +757,6 @@ describe("Plan library", () => {
       planLibrary: { status: "ready", value: library },
       planningReadActions: {
         refresh,
-        openFromChat: vi.fn(),
         backToChat: vi.fn(),
         returnToChatRequest: vi.fn(),
       },
@@ -783,7 +802,6 @@ describe("Plan library", () => {
       });
       store.getState().bindPlanningReadActions({
         refresh: () => void controller.refresh(),
-        openFromChat: controller.openFromChat,
         backToChat: controller.backToChat,
         returnToChatRequest: vi.fn(),
       });
@@ -842,7 +860,6 @@ describe("Plan library refresh subscription", () => {
     const unsubscribe = subscribePlanLibraryRefresh({
       refresh,
       start: vi.fn(async () => {}),
-      openFromChat: vi.fn(),
       backToChat: vi.fn(),
       dispose: vi.fn(),
     });
@@ -883,7 +900,7 @@ describe("Plan library refresh subscription", () => {
       });
     });
     const unsubscribe = subscribePlanLibraryRefresh(
-      { refresh, start: refresh, dispose: vi.fn(), openFromChat: vi.fn(), backToChat: vi.fn() },
+      { refresh, start: refresh, dispose: vi.fn(), backToChat: vi.fn() },
       { setTimeout, clearTimeout },
     );
     try {

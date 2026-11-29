@@ -26,6 +26,7 @@ import {
   runtimeConfigurationForCredential,
 } from "../src/main/onboarding-ipc.js";
 import { createDesktopRendererUrl } from "../src/main/renderer-navigation.js";
+import type { ChatGptStatus } from "../src/main/chatgpt-auth.js";
 import {
   runtimeConfigurationForExistingSelection,
   type OnboardingLlmSelection,
@@ -155,6 +156,7 @@ function harness(
     }),
     reapplyConfigured: vi.fn(async () => {}),
     retryFailed: vi.fn(async () => {}),
+    forgetStorageStateAfterReset: vi.fn(async () => {}),
   };
   const dialog = {
     showOpenDialog: vi.fn(async () => ({
@@ -164,7 +166,10 @@ function harness(
   };
   const chatGptAuth = {
     hasStoredProfile: vi.fn(async () => true),
-    status: vi.fn(async () => ({ state: "configured" as const, runtimeReady: true })),
+    status: vi.fn(async (): Promise<ChatGptStatus> => ({
+      state: "configured",
+      runtimeReady: true,
+    })),
     login: vi.fn(
       async (
         operationId: string,
@@ -815,8 +820,9 @@ describe("desktop onboarding IPC", () => {
     expect(result.active).toEqual({
       provider: "anthropic",
       model: "athlete-selected-model",
+      kind: "custom",
     });
-    expect(Object.keys(result.active).sort()).toEqual(["model", "provider"]);
+    expect(Object.keys(result.active).sort()).toEqual(["kind", "model", "provider"]);
     expect(JSON.stringify(result)).not.toMatch(/credential|api[_-]?key|path|error/i);
     await expect(
       subject.invoke(DESKTOP_LLM_CONFIGURATION_CHANNEL, {} as IpcMainInvokeEvent),
@@ -864,9 +870,31 @@ describe("desktop onboarding IPC", () => {
     expect(result.active).toEqual({
       provider: "claude-cli",
       model: "athlete-selected-model",
+      kind: "custom",
     });
-    expect(Object.keys(result.active).sort()).toEqual(["model", "provider"]);
+    expect(Object.keys(result.active).sort()).toEqual(["kind", "model", "provider"]);
     expect(JSON.stringify(result)).not.toMatch(/credential|api[_-]?key|path|error/i);
+  });
+
+  it("says a saved model the list dropped is retired and names its listed replacement", async () => {
+    const subject = harness();
+    const snapshot = runtimeConfigSnapshot();
+    subject.getRuntimeConfig.mockResolvedValueOnce({
+      ...snapshot,
+      llm: { ...snapshot.llm, model: "claude-opus-5" },
+    });
+
+    const result = (await subject.invoke(
+      DESKTOP_LLM_CONFIGURATION_CHANNEL,
+      subject.trustedEvent,
+    )) as { readonly active: Record<string, unknown> };
+
+    expect(result.active).toEqual({
+      provider: "anthropic",
+      model: "claude-opus-5",
+      kind: "retired",
+      replacedBy: "claude-opus-5-5",
+    });
   });
 
   it("keeps the catalogue available with a null active selection when snapshotting fails", async () => {
@@ -1470,6 +1498,19 @@ describe("desktop onboarding IPC", () => {
       LOCAL_CATALOG.snapshot,
     );
     expect(subject.vault.applyLlmSelection).not.toHaveBeenCalled();
+  });
+
+  it("returns an expired ChatGPT sign-in status with its reason", async () => {
+    const subject = harness();
+    subject.chatGptAuth.status.mockResolvedValueOnce({
+      state: "configured",
+      runtimeReady: false,
+      reason: "sign-in-expired",
+    });
+
+    await expect(
+      subject.invoke(DESKTOP_CHATGPT_STATUS_CHANNEL, subject.trustedEvent),
+    ).resolves.toEqual({ state: "configured", runtimeReady: false, reason: "sign-in-expired" });
   });
 
   it("gates correlated ChatGPT login, progress, and cancellation invokes", async () => {

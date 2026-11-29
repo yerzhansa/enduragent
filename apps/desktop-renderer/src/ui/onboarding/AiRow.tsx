@@ -1,10 +1,9 @@
 import { providerLabelMessage } from "../settings/copy";
 import {
   aiRowMessageCopy,
+  chatGptPanelMessages,
   claudeCliIdentityMessage,
   claudeCliNoteMessage,
-  modelHintMessage,
-  modelLabelMessage,
 } from "./copy";
 import { msg } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
@@ -14,7 +13,6 @@ import { Check } from "lucide-react";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { Button, buttonVariants, cn } from "@enduragent/ui";
 import {
-  CUSTOM_MODEL_SELECTION,
   DESKTOP_CREDENTIAL_SLOTS,
   ONBOARDING_LLM_PROVIDER_LABELS,
 } from "../../onboarding/constants";
@@ -24,7 +22,7 @@ import {
   type OnboardingSurfaceState,
 } from "../../onboarding/controller";
 import { chatGptReady, chatGptSignedIn, chatGptUiPhase } from "../../onboarding/machine";
-import { openRouterSignInBusy } from "../../onboarding/openrouter-sign-in";
+import { setupOperationRunning } from "../../onboarding/setup-operation";
 import {
   apiKeyProviders,
   errorSection,
@@ -35,7 +33,6 @@ import {
 } from "../../onboarding/lanes";
 import { llmSelectionFromDraft, type LlmSelectionDraft } from "../../onboarding/selection";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@enduragent/ui";
-import { SELECT_LIST_FIT_CLASS } from "../select-list";
 import {
   credentialChangesBlocked,
   repairRequiredCredential,
@@ -54,12 +51,8 @@ import {
   API_KEY_PANEL_HINT,
   CHATGPT_CANCEL_LABEL,
   CHATGPT_CANCEL_SIGN_IN_LABEL,
-  CHATGPT_ACTIVATION_FAILURE_COPY,
   CHATGPT_PANEL_HINT,
-  CHATGPT_PHASE_COPY,
   CHATGPT_REFUSAL_COPY,
-  CHATGPT_RETRY_ACTIVATION_LABEL,
-  CHATGPT_SIGN_IN_LABEL,
   CLAUDE_CLI_RECHECK_LABEL,
   ERROR_COPY,
   SETUP_LANE_LABELS,
@@ -83,6 +76,7 @@ import {
   SETUP_LABEL_CLASS,
   SETUP_SELECT_CLASS,
 } from "./SetupCard";
+import { SetupModelFields } from "./SetupModelFields";
 import { SetupError, SetupRow, SetupSubPanel } from "./SetupRow";
 import type { SetupPlacement } from "./OnboardingWizard";
 
@@ -116,11 +110,13 @@ export function AiRow(props: {
       : nonTelegramSettingsMutationActive(state.settings),
   );
   const repairRequired = repairRequiredCredential(credentialSettings) !== null;
-  const controlsDisabled =
-    busy ||
+  const setupBlocked =
     surface.loading ||
     surface.loadUnavailable ||
     credentialChangesBlocked(credentialSettings, settingsMutating);
+  const controlsDisabled = setupBlocked || setupOperationRunning(surface);
+  const openRouterControlsDisabled =
+    setupBlocked || setupOperationRunning(surface, "openrouter-sign-in");
   const provider = draft?.provider.provider ?? null;
   const parsedDraft = llmSelectionFromDraft(draft ?? undefined);
   const chatGptIsReady = chatGptReady(wizard);
@@ -156,11 +152,10 @@ export function AiRow(props: {
     draftIsActive || showsActiveProviderOutsideCatalogue || (picked === null && idleProviderReady);
   const chatGptPhase = chatGptUiPhase(wizard);
   const chatGptStored = chatGptSignedIn(wizard);
+  const chatGptOnFile = wizard.chatGptCredentialState !== "absent";
   const chatGptLoginPending =
     chatGptPhase === "waiting-for-browser" || chatGptPhase === "completing-sign-in";
-  const chatGptActivating = chatGptPhase === "activating-coach";
   const openRouter = surface.openRouter;
-  const openRouterBusy = openRouterSignInBusy(openRouter);
   const openRouterStored = wizard.credentialStatus.openrouter === "configured";
   const previousOpenRouterPhase = useRef(openRouter.signIn.phase);
   const closePanel = (): void => {
@@ -222,7 +217,7 @@ export function AiRow(props: {
     (provider !== null &&
       isKeylessProvider(provider) &&
       provider !== "codex-agent" &&
-      (provider !== "openai-codex" || chatGptStored)) ||
+      (provider !== "openai-codex" || chatGptOnFile)) ||
     DESKTOP_CREDENTIAL_SLOTS.some(
       (slot) => slot === provider && wizard.credentialStatus[slot] === "configured",
     );
@@ -242,7 +237,7 @@ export function AiRow(props: {
       : idleProvider,
   );
   const autoChatGptPanel =
-    panelLane === null && provider === "openai-codex" && chatGptStored && !chatGptIsReady;
+    panelLane === null && provider === "openai-codex" && chatGptOnFile && !chatGptIsReady;
   const openRouterConnected = ready && lane === "openrouter";
   const autoOpenRouterPanel =
     panelLane === null &&
@@ -265,14 +260,6 @@ export function AiRow(props: {
     wizard.claudeCliIdentity === null ? null : claudeCliIdentityMessage(wizard.claudeCliIdentity);
   const providerLabel = (value: string): string => {
     const message = providerLabelMessage(value);
-    return message === null ? value : say(message);
-  };
-  const modelLabel = (value: string): string => {
-    const message = modelLabelMessage(value);
-    return message === null ? value : say(message);
-  };
-  const modelHint = (value: string): string => {
-    const message = modelHintMessage(value);
     return message === null ? value : say(message);
   };
   const outsideCatalogue = showsActiveProviderOutsideCatalogue ? configuration.active : null;
@@ -369,29 +356,12 @@ export function AiRow(props: {
   };
 
   const login = (): void => {
-    if (actions === null || controlsDisabled || chatGptLoginPending || chatGptActivating) return;
+    if (actions === null || controlsDisabled) return;
     actions.startChatGptLogin();
   };
 
-  const chatGptPrimaryLabel = chatGptLoginPending
-    ? say(CHATGPT_PHASE_COPY[chatGptPhase])
-    : chatGptActivating
-      ? say(CHATGPT_PHASE_COPY["activating-coach"])
-      : chatGptStored && !chatGptIsReady
-        ? say(CHATGPT_RETRY_ACTIVATION_LABEL)
-        : say(CHATGPT_SIGN_IN_LABEL);
-  const chatGptStatusCopy =
-    chatGptPhase === "waiting-for-browser" || chatGptPhase === "completing-sign-in"
-      ? say(CHATGPT_PHASE_COPY[chatGptPhase])
-      : chatGptPhase === "signed-in"
-        ? say(CHATGPT_PHASE_COPY["signed-in"])
-        : chatGptPhase === "activating-coach"
-          ? say("setup.ai.chatgptActivating")
-          : chatGptPhase === "ready"
-            ? say(CHATGPT_PHASE_COPY.ready)
-            : chatGptPhase === "activation-failed"
-              ? say(CHATGPT_ACTIVATION_FAILURE_COPY)
-              : null;
+  const chatGptPanel = chatGptPanelMessages(chatGptPhase, chatGptStored && !chatGptIsReady);
+  const chatGptProblem = chatGptPhase === "activation-failed" || chatGptPhase === "sign-in-expired";
 
   return (
     <>
@@ -423,7 +393,7 @@ export function AiRow(props: {
                 <Menu.Trigger
                   ref={triggerRef}
                   data-setup-trigger="ai"
-                  disabled={controlsDisabled || chatGptActivating || openRouterBusy}
+                  disabled={controlsDisabled}
                   aria-label={
                     hasDisplayedProvider ? say(AI_TRIGGER_LABELS.set) : say(AI_TRIGGER_LABELS.unset)
                   }
@@ -529,9 +499,7 @@ export function AiRow(props: {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  disabled={
-                    chatGptLoginPending ? surface.loading : controlsDisabled || chatGptActivating
-                  }
+                  disabled={chatGptLoginPending ? surface.loading : controlsDisabled}
                   {...(chatGptLoginPending
                     ? { "aria-label": say(CHATGPT_CANCEL_SIGN_IN_LABEL) }
                     : { "aria-label": say(CHATGPT_CANCEL_LABEL) })}
@@ -547,25 +515,25 @@ export function AiRow(props: {
                 type="button"
                 variant="default"
                 size="sm"
-                disabled={controlsDisabled || chatGptLoginPending || chatGptActivating}
+                disabled={controlsDisabled}
                 onClick={() => {
                   if (chatGptStored) actions?.retryChatGptActivation();
                   else login();
                 }}
               >
-                {chatGptPrimaryLabel}
+                {say(chatGptPanel.action)}
               </Button>
             </div>
           </div>
-          {chatGptStatusCopy === null ? null : (
+          {chatGptPanel.status === null ? null : (
             <p
-              className={`mt-[7px] text-xs ${chatGptPhase === "activation-failed" ? "text-danger" : "text-ink-2"}`}
+              className={`mt-[7px] text-xs ${chatGptProblem ? "text-danger" : "text-ink-2"}`}
               role="status"
               aria-live="polite"
               aria-atomic="true"
               data-chatgpt-phase={chatGptPhase}
             >
-              {chatGptStatusCopy}
+              {say(chatGptPanel.status)}
             </p>
           )}
           {wizard.chatGptRefusal !== null ? (
@@ -584,7 +552,7 @@ export function AiRow(props: {
             connected: openRouterConnected,
             picked: panelLane === "openrouter",
           })}
-          controlsDisabled={controlsDisabled}
+          controlsDisabled={openRouterControlsDisabled}
           onRevert={() => revert()}
           onPasteKey={pasteKeyInstead}
         />
@@ -663,72 +631,17 @@ export function AiRow(props: {
                   {say("setup.ai.advanced")}
                 </summary>
                 <div className="grid gap-[11px] pt-1.5">
-                  <div>
-                    <label className={SETUP_LABEL_CLASS} htmlFor="onboarding-llm-model">
-                      {say("setup.ai.model")}
-                    </label>
-                    <Select
-                      disabled={controlsDisabled}
-                      items={draft.provider.models
-                        .map((model) => ({
-                          value: model.value,
-                          label:
-                            model.hint === undefined
-                              ? modelLabel(model.label)
-                              : say("setup.ai.modelHint", {
-                                  model: modelLabel(model.label),
-                                  hint: modelHint(model.hint),
-                                }),
-                        }))
-                        .concat({
-                          value: CUSTOM_MODEL_SELECTION,
-                          label: say("setup.ai.otherModel"),
-                        })}
-                      value={draft.modelChoice}
-                      onValueChange={(value) => {
-                        if (value !== null) actions?.selectModel(value);
-                      }}
-                    >
-                      <SelectTrigger id="onboarding-llm-model" className={SETUP_SELECT_CLASS}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent align="start" className={SELECT_LIST_FIT_CLASS}>
-                        {draft.provider.models.map((model) => (
-                          <SelectItem key={model.value} value={model.value}>
-                            {model.hint === undefined
-                              ? modelLabel(model.label)
-                              : say("setup.ai.modelHint", {
-                                  model: modelLabel(model.label),
-                                  hint: modelHint(model.hint),
-                                })}
-                          </SelectItem>
-                        ))}
-                        <SelectItem value={CUSTOM_MODEL_SELECTION}>
-                          {say("setup.ai.otherModel")}
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  {draft.modelChoice === CUSTOM_MODEL_SELECTION ? (
-                    <div>
-                      <label className={SETUP_LABEL_CLASS} htmlFor="onboarding-custom-model">
-                        {say("setup.ai.customModel")}
-                      </label>
-                      <input
-                        id="onboarding-custom-model"
-                        className={SETUP_FIELD_CLASS}
-                        type="text"
-                        autoComplete="off"
-                        maxLength={512}
-                        disabled={controlsDisabled}
-                        value={draft.customModel}
-                        aria-describedby={describedBy}
-                        onChange={(event) => {
-                          actions?.setCustomModel(event.target.value);
-                        }}
-                      />
-                    </div>
-                  ) : null}
+                  <SetupModelFields
+                    draft={draft}
+                    active={configuration.active}
+                    actions={actions}
+                    disabled={controlsDisabled}
+                    describedBy={describedBy}
+                    onSwitch={(model) => {
+                      actions?.selectModel(model);
+                      save();
+                    }}
+                  />
                   {draft.provider.defaultBaseUrl === undefined ? null : (
                     <>
                       <div>

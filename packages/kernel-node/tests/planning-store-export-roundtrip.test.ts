@@ -425,7 +425,7 @@ describe("planning-domain SQLite export round-trip", () => {
           {
             sink: createSqliteImportSink(destination),
             presence: completePresence,
-            targetUserVersion: 34,
+            targetUserVersion: 42,
             ...webCryptoExportEnv,
           },
           { container },
@@ -470,7 +470,7 @@ describe("planning-domain SQLite export round-trip", () => {
         {
           sink: createSqliteImportSink(destination),
           presence: completePresence,
-          targetUserVersion: 34,
+          targetUserVersion: 42,
           ...webCryptoExportEnv,
         },
         { container },
@@ -508,7 +508,7 @@ describe("planning-domain SQLite export round-trip", () => {
           {
             sink: createSqliteImportSink(destination),
             presence: completePresence,
-            targetUserVersion: 34,
+            targetUserVersion: 42,
             ...webCryptoExportEnv,
           },
           { container },
@@ -558,7 +558,7 @@ describe("planning-domain SQLite export round-trip", () => {
           {
             sink: createSqliteImportSink(destination),
             presence: completePresence,
-            targetUserVersion: 34,
+            targetUserVersion: 42,
             ...webCryptoExportEnv,
           },
           { container },
@@ -606,7 +606,7 @@ describe("planning-domain SQLite export round-trip", () => {
         {
           sink: createSqliteImportSink(destination),
           presence: completePresence,
-          targetUserVersion: 34,
+          targetUserVersion: 42,
           ...webCryptoExportEnv,
         },
         { container: built.container },
@@ -622,7 +622,7 @@ describe("planning-domain SQLite export round-trip", () => {
         {
           sink: createSqliteImportSink(destination),
           presence: completePresence,
-          targetUserVersion: 34,
+          targetUserVersion: 42,
           ...webCryptoExportEnv,
         },
         { container: built.container },
@@ -634,6 +634,168 @@ describe("planning-domain SQLite export round-trip", () => {
       }
       expect(await dumpStore(destination)).toBe(sourceDump);
       expect(await destination.all("PRAGMA foreign_key_check")).toEqual([]);
+    } finally {
+      await source.close();
+      await destination.close();
+    }
+  });
+
+  it("restores the hold on a replaced Plan's cleanup", async () => {
+    const source = openSqliteStorage(":memory:");
+    const destination = openSqliteStorage(":memory:");
+    try {
+      await runMigrations(source, MIGRATIONS);
+      await runMigrations(destination, MIGRATIONS);
+      await populatePlanningDomain(source);
+      await source.run(
+        "UPDATE planning_authority SET chat_authority_since_ms = (SELECT MIN(created_at_ms) FROM plan_creation) WHERE singleton = 1",
+      );
+      const replacedPlanId = id(41);
+      await source.run(
+        `INSERT INTO plan (
+          id, origin_id, name, primary_goal, start_date_key, target_date_key, status, kind,
+          total_weeks, week_start_day, structure_json, created_at_ms, updated_at_ms,
+          device_id, hlc_physical_ms, hlc_counter
+        ) VALUES (?, NULL, 'Synthetic replaced Plan', 'Ride steady', 19980810, 19980920, 'ended',
+          'full_plan', 6, 1, '{"schemaVersion":1}', ?, ?, ?, ?, 0)`,
+        [replacedPlanId, BASE_MS, BASE_MS + 1, DEVICE_ID, BASE_MS + 1],
+      );
+      await source.run(
+        `INSERT INTO plan_cleanup_hold (plan_id,replacement_plan_id,held_at_ms,released_at_ms,updated_at_ms)
+        VALUES (?, ?, ?, NULL, ?)`,
+        [replacedPlanId, PLAN_ID, BASE_MS + 4, BASE_MS + 4],
+      );
+      const sourceDump = await dumpStore(source);
+      const built = await buildExport(
+        { source: sqliteExportSource(source), manifest: emptyManifest, ...webCryptoExportEnv },
+        {},
+      );
+      expect(built.tables.find((entry) => entry.table === "plan_cleanup_hold")?.count).toBe(1);
+      await importExport(
+        {
+          sink: createSqliteImportSink(destination),
+          presence: completePresence,
+          targetUserVersion: 42,
+          ...webCryptoExportEnv,
+        },
+        { container: built.container },
+      );
+      expect(await destination.all("SELECT * FROM plan_cleanup_hold")).toEqual(
+        await source.all("SELECT * FROM plan_cleanup_hold"),
+      );
+      expect(await dumpStore(destination)).toBe(sourceDump);
+      expect(await destination.all("PRAGMA foreign_key_check")).toEqual([]);
+    } finally {
+      await source.close();
+      await destination.close();
+    }
+  });
+
+  it("restores the coach's FTP proposal and the FTPs the athlete accepted", async () => {
+    const source = openSqliteStorage(":memory:");
+    const destination = openSqliteStorage(":memory:");
+    try {
+      await runMigrations(source, MIGRATIONS);
+      await runMigrations(destination, MIGRATIONS);
+      await populatePlanningDomain(source);
+      await source.run(
+        "UPDATE planning_authority SET chat_authority_since_ms = (SELECT MIN(created_at_ms) FROM plan_creation) WHERE singleton = 1",
+      );
+      await source.run(
+        `INSERT INTO ftp_accepted (id,athlete_id,watts,previous_watts,basis,set_at_ms,icu_updated_ms,written_at_ms)
+        VALUES (?, 'i1998', 288, 282, 'drift', ?, ?, ?)`,
+        [id(51), BASE_MS + 5, BASE_MS + 5, BASE_MS + 6],
+      );
+      await source.run(
+        "INSERT INTO ftp_proposal_state (id,state_json,updated_at_ms) VALUES (1, ?, ?)",
+        [
+          JSON.stringify({
+            proposal: {
+              kind: "quiet",
+              memory: {
+                pause: { kind: "until", dateKey: 19980916 },
+                answeredTest: { kind: "none" },
+                ftpSeen: { kind: "seen", watts: 288, sinceDateKey: 19980819 },
+              },
+            },
+            shownOnDateKey: null,
+            usedIcuWatts: null,
+            icuChangedAtMs: null,
+            athleteId: "i1998",
+          }),
+          BASE_MS + 6,
+        ],
+      );
+      const sourceDump = await dumpStore(source);
+      const built = await buildExport(
+        { source: sqliteExportSource(source), manifest: emptyManifest, ...webCryptoExportEnv },
+        {},
+      );
+      expect(built.tables.find((entry) => entry.table === "ftp_accepted")?.count).toBe(1);
+      expect(built.tables.find((entry) => entry.table === "ftp_proposal_state")?.count).toBe(1);
+      await importExport(
+        {
+          sink: createSqliteImportSink(destination),
+          presence: completePresence,
+          targetUserVersion: 42,
+          ...webCryptoExportEnv,
+        },
+        { container: built.container },
+      );
+      for (const table of ["ftp_accepted", "ftp_proposal_state"]) {
+        expect(await destination.all(`SELECT * FROM ${table}`)).toEqual(
+          await source.all(`SELECT * FROM ${table}`),
+        );
+      }
+      expect(await dumpStore(destination)).toBe(sourceDump);
+    } finally {
+      await source.close();
+      await destination.close();
+    }
+  });
+
+  it("restores the athlete's note for the coach on its Plan Workout", async () => {
+    const source = openSqliteStorage(":memory:");
+    const destination = openSqliteStorage(":memory:");
+    try {
+      await runMigrations(source, MIGRATIONS);
+      await runMigrations(destination, MIGRATIONS);
+      await populatePlanningDomain(source);
+      await source.run(
+        "UPDATE planning_authority SET chat_authority_since_ms = (SELECT MIN(created_at_ms) FROM plan_creation) WHERE singleton = 1",
+      );
+      await source.run(
+        `INSERT INTO plan_workout (id,plan_id,date_key,sport,name,duration_s,structure_json,origin,device_id,hlc_physical_ms,hlc_counter)
+        VALUES (?, ?, 19980826, 'Ride', 'Endurance ride', 3600, '{}', 'coach', ?, ?, 0)`,
+        [id(61), PLAN_ID, DEVICE_ID, BASE_MS + 5],
+      );
+      await source.run(
+        "INSERT INTO plan_workout_note (plan_workout_id,text,saved_at_ms) VALUES (?, ?, ?)",
+        [id(61), "Riding indoors, the roads are icy.", BASE_MS + 6],
+      );
+      const sourceDump = await dumpStore(source);
+      const built = await buildExport(
+        { source: sqliteExportSource(source), manifest: emptyManifest, ...webCryptoExportEnv },
+        {},
+      );
+      expect(built.tables.find((entry) => entry.table === "plan_workout_note")?.count).toBe(1);
+      await importExport(
+        {
+          sink: createSqliteImportSink(destination),
+          presence: completePresence,
+          targetUserVersion: 42,
+          ...webCryptoExportEnv,
+        },
+        { container: built.container },
+      );
+      expect(await destination.all("SELECT * FROM plan_workout_note")).toEqual([
+        {
+          plan_workout_id: id(61),
+          text: "Riding indoors, the roads are icy.",
+          saved_at_ms: BASE_MS + 6,
+        },
+      ]);
+      expect(await dumpStore(destination)).toBe(sourceDump);
     } finally {
       await source.close();
       await destination.close();
@@ -655,7 +817,7 @@ describe("planning-domain SQLite export round-trip", () => {
           {
             sink: createSqliteImportSink(destination),
             presence: completePresence,
-            targetUserVersion: 34,
+            targetUserVersion: 42,
             ...webCryptoExportEnv,
           },
           { container },

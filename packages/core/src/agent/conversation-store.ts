@@ -49,6 +49,7 @@ export interface ConversationStorePort extends ChatStorePort, TranscriptWriterPo
   completeChatQueueClaim(chatId: string, claimId: string): ChatQueueSnapshot;
   requireChatQueueRetry(chatId: string, claimId: string): ChatQueueSnapshot;
   retryChatQueueClaim(chatId: string, claimId: string, turnId: string): ChatQueueSnapshot;
+  discardChatQueueClaim(chatId: string, claimId: string): ChatQueueSnapshot;
   clearChatQueue(chatId: string): ChatQueueSnapshot;
   getCompletedChatQueueClaim(chatId: string): {
     readonly turnId: string;
@@ -314,6 +315,15 @@ export class ConversationStore implements ConversationStorePort {
     return this.queueStore().retry(chatId, claimId, turnId);
   }
 
+  discardChatQueueClaim(chatId: string, claimId: string): ChatQueueSnapshot {
+    this.recoverBeforeAccess(chatId);
+    const queue = this.queueStore();
+    if (queue.get(chatId).retryRequired?.claimId !== claimId) {
+      throw new Error("The recovery claim changed before discard.");
+    }
+    return queue.complete(chatId, claimId);
+  }
+
   clearChatQueue(chatId: string): ChatQueueSnapshot {
     this.recoverBeforeAccess(chatId);
     return this.queueStore().clear(chatId);
@@ -375,14 +385,20 @@ export class ConversationStore implements ConversationStorePort {
     }
 
     try {
-      this.archiveDurably(intent);
-      this.chatQueueStore?.clear(intent.chatId);
-      this.transcriptStore.removeResetIntent(intent);
+      this.finishReset(intent);
       this.blockedChats.delete(intent.chatId);
     } catch (error) {
       this.blockedChats.set(intent.chatId, error);
       throw error;
     }
+  }
+
+  private finishReset(intent: ResetIntentRecord): void {
+    this.archiveDurably(intent);
+    if (intent.reason === "explicit-reset") {
+      this.chatQueueStore?.clear(intent.chatId);
+    }
+    this.transcriptStore.removeResetIntent(intent);
   }
 
   private archiveDurably(intent: ResetIntentRecord): void {
@@ -437,15 +453,11 @@ export class ConversationStore implements ConversationStorePort {
     } catch (error) {
       if (!(error instanceof WindowsPrivatePathPolicyError)) throw error;
       this.transcriptStore.ensureConversationBoundary(intent);
-      this.archiveDurably(intent);
-      this.chatQueueStore?.clear(intent.chatId);
-      this.transcriptStore.removeResetIntent(intent);
+      this.finishReset(intent);
       return;
     }
     this.transcriptStore.ensureConversationBoundary(intent);
-    this.archiveDurably(intent);
-    this.chatQueueStore?.clear(intent.chatId);
-    this.transcriptStore.removeResetIntent(intent);
+    this.finishReset(intent);
   }
 }
 

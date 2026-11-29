@@ -142,6 +142,7 @@ function memoryMatches(activities: readonly PlanActivityObservation[]) {
     readProviderIdentities: async () => [],
     readForPlan: async () => records,
     readForWorkout: async () => records,
+    readPairings: async () => [],
     readSyncStatus: async () => {
       throw new Error("not used");
     },
@@ -150,6 +151,13 @@ function memoryMatches(activities: readonly PlanActivityObservation[]) {
       return input;
     },
     decide: async () => {
+      throw new Error("not used");
+    },
+    withdraw: async () => {
+      throw new Error("not used");
+    },
+    dropHeldSuggestions: async () => undefined,
+    clearUnpaired: async () => {
       throw new Error("not used");
     },
   };

@@ -24,6 +24,7 @@ export * from "./incremental-rekey.js";
 export {
   childElements,
   parseXmlDocument,
+  parseZonedTime,
   preprocessXml,
   validateDocumentShell,
 } from "./xml-common.js";

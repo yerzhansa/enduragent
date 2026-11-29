@@ -8,7 +8,6 @@ import type {
   OnboardingBridge,
   OnboardingCredentialWriteInput,
   OnboardingLlmConfiguration,
-  OnboardingLlmEndpointSelection,
   OnboardingLlmSelection,
 } from "./bridge";
 import { CUSTOM_MODEL_SELECTION } from "./constants";
@@ -21,12 +20,13 @@ import {
 import { intervalsMutationError, type IntervalsSignInSurface } from "./intervals-sign-in";
 import {
   createOpenRouterSignIn,
-  openRouterSignInBusy,
   type OpenRouterSignInActions,
   type OpenRouterSignInView,
 } from "./openrouter-sign-in";
 import type { SetupCommit } from "./lanes";
+import { setupOperationRunning, type SetupOperation } from "./setup-operation";
 import {
+  chatGptOperationActive,
   chatGptSignedIn,
   chatGptUiPhase,
   createOnboardingState,
@@ -54,8 +54,11 @@ import {
   draftForProvider,
   initialLlmDraft,
   llmSelectionFromDraft,
+  parseEndpointMode,
+  withSavedSelection,
   type LlmSelectionDraft,
 } from "./selection";
+import { ONBOARDING_STATUS_REFRESH_TIMEOUT_MS, readSetupStatus } from "./status-read";
 import { afterNextPaint, settleWithin } from "./timing";
 
 export interface OnboardingReadiness {
@@ -84,15 +87,7 @@ export interface OnboardingSurfaceState {
 }
 
 export function onboardingCredentialMutationActive(surface: OnboardingSurfaceState): boolean {
-  return (
-    surface.loading ||
-    surface.loadUnavailable ||
-    surface.wizard.busy ||
-    surface.wizard.chatGptLoginPhase !== "idle" ||
-    surface.wizard.chatGptRuntimeState === "activating" ||
-    openRouterSignInBusy(surface.openRouter) ||
-    surface.rideImport.status === "running"
-  );
+  return surface.loading || surface.loadUnavailable || setupOperationRunning(surface);
 }
 
 export type OnboardingActionStatus =
@@ -130,8 +125,9 @@ export interface OnboardingActions {
 
 export interface OnboardingController extends OnboardingActions {
   open(): Promise<void>;
-  refresh(): Promise<void>;
+  refresh(moveFocus?: boolean): Promise<void>;
   requireCompletion(): void;
+  refreshSignInStatus(): void;
   close(): void;
   dispose(): void;
   state(): OnboardingState;
@@ -158,29 +154,12 @@ export interface OnboardingControllerOptions {
 
 export const CHATGPT_PROGRESS_DETAIL_DELAY_MS = 3_000;
 export const CHATGPT_ACTIVATION_TRANSPORT_TIMEOUT_MS = 12_000;
-export const ONBOARDING_STATUS_REFRESH_TIMEOUT_MS = 3_000;
-export const ONBOARDING_STATUS_COLD_START_TIMEOUT_MS = 8_000;
-export const ONBOARDING_STATUS_LOAD_ATTEMPTS = 4;
-export const ONBOARDING_STATUS_RETRY_BASE_DELAY_MS = 500;
-export const ONBOARDING_STATUS_RETRY_MAX_DELAY_MS = 2_000;
-export function onboardingStatusRetryDelayMs(attempt: number): number {
-  const delay = ONBOARDING_STATUS_RETRY_BASE_DELAY_MS * 2 ** attempt;
-  return delay > ONBOARDING_STATUS_RETRY_MAX_DELAY_MS
-    ? ONBOARDING_STATUS_RETRY_MAX_DELAY_MS
-    : delay;
-}
 
 export function setupStatusKnown(
   surface: Pick<OnboardingSurfaceState, "initialized" | "loadUnavailable">,
 ): boolean {
   return surface.initialized && !surface.loadUnavailable;
 }
-
-const ENDPOINT_MODES: readonly OnboardingLlmEndpointSelection["mode"][] = [
-  "automatic",
-  "default",
-  "custom",
-];
 
 export function createOnboardingController(
   options: OnboardingControllerOptions,
@@ -204,6 +183,7 @@ export function createOnboardingController(
   let presentingRideImports = false;
   let llmConfiguration: OnboardingLlmConfiguration | undefined;
   let llmDraft: LlmSelectionDraft | undefined;
+  let draftOrigin: "configuration" | "athlete" = "configuration";
   let llmDrafts: Record<string, LlmSelectionDraft> = {};
   let lastCommit: SetupCommit = null;
   let actionStatus: OnboardingActionStatus = null;
@@ -218,6 +198,19 @@ export function createOnboardingController(
   const scheduleAfterPaint = options.afterPaint ?? afterNextPaint;
   const credentialMutationsBlocked = (): boolean => options.credentialMutationsBlocked?.() ?? false;
   const setupStatusBlocksMutations = (): boolean => loading || loadUnavailable;
+  const setupLocked = (except?: SetupOperation): boolean =>
+    disposed ||
+    !presenting ||
+    setupStatusBlocksMutations() ||
+    setupOperationRunning(
+      {
+        wizard: state,
+        openRouter: openRouter.view(),
+        intervalsSignIn,
+        rideImport: rideImports.state(),
+      },
+      except,
+    );
 
   const selectedProviderIsReady = (): boolean => {
     const parsed = llmSelectionFromDraft(llmDraft);
@@ -286,8 +279,12 @@ export function createOnboardingController(
     focusSeq += 1;
   };
 
-  const setLlmDraft = (next: LlmSelectionDraft | undefined): void => {
+  const setLlmDraft = (
+    next: LlmSelectionDraft | undefined,
+    origin: "configuration" | "athlete",
+  ): void => {
     llmDraft = next;
+    draftOrigin = origin;
     if (next !== undefined) llmDrafts[next.provider.provider] = next;
   };
 
@@ -304,10 +301,8 @@ export function createOnboardingController(
 
   const recordActiveSelection = (selection: OnboardingLlmSelection): void => {
     if (llmConfiguration === undefined) return;
-    llmConfiguration = {
-      ...llmConfiguration,
-      active: { provider: selection.provider, model: selection.model },
-    };
+    llmConfiguration = withSavedSelection(llmConfiguration, selection);
+    draftOrigin = "configuration";
     options.onActiveSelectionChanged?.();
   };
 
@@ -317,8 +312,7 @@ export function createOnboardingController(
     publish,
     configuration: () => llmConfiguration,
     draft: () => llmDraft,
-    canMutate: () =>
-      presenting && !setupStatusBlocksMutations() && !state.busy && !credentialMutationsBlocked(),
+    canMutate: () => !setupLocked("openrouter-sign-in") && !credentialMutationsBlocked(),
     active: () =>
       llmConfiguration?.active?.provider === "openrouter" &&
       state.credentialStatus.openrouter === "configured",
@@ -466,15 +460,7 @@ export function createOnboardingController(
   };
 
   const saveModelKey = async (): Promise<void> => {
-    if (
-      disposed ||
-      !presenting ||
-      setupStatusBlocksMutations() ||
-      state.busy ||
-      credentialMutationsBlocked()
-    ) {
-      return;
-    }
+    if (setupLocked() || credentialMutationsBlocked()) return;
     const submitVisit = visit;
     lastCommit = "provider";
     actionStatus = null;
@@ -526,7 +512,7 @@ export function createOnboardingController(
   };
 
   const checkClaudeCliForSelection = (forceRecheck: boolean): void => {
-    if (disposed || !presenting || setupStatusBlocksMutations() || state.busy) return;
+    if (setupLocked()) return;
     const expectedVisit = visit;
     actionStatus = null;
     state = withBusy(state, true);
@@ -553,16 +539,7 @@ export function createOnboardingController(
   };
 
   const connectTrainingData = async (): Promise<void> => {
-    if (
-      disposed ||
-      !presenting ||
-      setupStatusBlocksMutations() ||
-      state.busy ||
-      rideImports.isBusy() ||
-      credentialMutationsBlocked()
-    ) {
-      return;
-    }
+    if (setupLocked() || credentialMutationsBlocked()) return;
     const submitVisit = visit;
     lastCommit = "training";
     actionStatus = null;
@@ -605,16 +582,7 @@ export function createOnboardingController(
   };
 
   const finishSetup = async (): Promise<void> => {
-    if (
-      disposed ||
-      !presenting ||
-      setupStatusBlocksMutations() ||
-      state.busy ||
-      rideImports.isBusy() ||
-      credentialMutationsBlocked()
-    ) {
-      return;
-    }
+    if (setupLocked() || credentialMutationsBlocked()) return;
     const gateError = walkGates();
     if (gateError !== null) {
       state = withError(state, gateError);
@@ -734,11 +702,11 @@ export function createOnboardingController(
     publish();
   });
 
-  const load = async (hydrate: boolean, retryWhileStarting: boolean): Promise<void> => {
+  const load = async (fromOpen: boolean, moveFocus = true): Promise<void> => {
     if (disposed || opening) return;
     const currentDraft = llmDraft;
     const currentDrafts = llmDrafts;
-    const hydrateAuthoritativeState = hydrate || !hasSuccessfulLoad;
+    const keepAthleteDraft = !fromOpen && hasSuccessfulLoad && draftOrigin === "athlete";
     opening = true;
     presenting = true;
     loading = true;
@@ -757,44 +725,15 @@ export function createOnboardingController(
       initialized = true;
       loading = false;
       setRideImportPresentation(true);
-      focusTitle();
+      if (moveFocus) focusTitle();
       publish();
       opening = false;
     };
-    const coldStart = retryWhileStarting && !hasSuccessfulLoad;
-    const attemptTimeoutMs = coldStart
-      ? ONBOARDING_STATUS_COLD_START_TIMEOUT_MS
-      : ONBOARDING_STATUS_REFRESH_TIMEOUT_MS;
-    const maxAttempts = coldStart ? ONBOARDING_STATUS_LOAD_ATTEMPTS : 1;
-    const readAuthoritativeStatus = () =>
-      Promise.all([
-        settleWithin(options.bridge.credentialStatuses(), attemptTimeoutMs),
-        settleWithin(options.bridge.chatGptStatus(), attemptTimeoutMs),
-        settleWithin(options.bridge.llmConfiguration(), attemptTimeoutMs),
-        settleWithin(
-          options.bridge.getSetupStatus?.() ??
-            Promise.resolve({
-              schemaVersion: 1 as const,
-              durableTrainingData: false,
-            }),
-          attemptTimeoutMs,
-        ),
-      ]);
-    let read = await readAuthoritativeStatus();
-    let attempt = 0;
-    while (
-      read.some((entry) => entry.status !== "fulfilled") &&
-      attempt + 1 < maxAttempts &&
-      !disposed &&
-      visit === openVisit
-    ) {
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, onboardingStatusRetryDelayMs(attempt));
-      });
-      if (disposed || visit !== openVisit) break;
-      attempt += 1;
-      read = await readAuthoritativeStatus();
-    }
+    const read = await readSetupStatus(
+      options.bridge,
+      fromOpen && !hasSuccessfulLoad,
+      () => !disposed && visit === openVisit,
+    );
     const [statusesResult, chatGptResult, configurationResult, setupResult] = read;
     if (disposed || visit !== openVisit) {
       opening = false;
@@ -811,13 +750,16 @@ export function createOnboardingController(
     }
     const statuses = statusesResult.value;
     const restoredChatGptStatus = chatGptResult.value;
-    if (hydrateAuthoritativeState) {
-      llmConfiguration = configurationResult.value;
-      llmDrafts = {};
-      setLlmDraft(initialLlmDraft(llmConfiguration, statuses, restoredChatGptStatus));
-    } else {
+    llmConfiguration = configurationResult.value;
+    if (keepAthleteDraft) {
       llmDrafts = currentDrafts;
-      setLlmDraft(currentDraft);
+      setLlmDraft(currentDraft, "athlete");
+    } else {
+      llmDrafts = {};
+      setLlmDraft(
+        initialLlmDraft(llmConfiguration, statuses, restoredChatGptStatus),
+        "configuration",
+      );
     }
     credentialStatuses = statuses;
     state = withBusy(
@@ -839,7 +781,7 @@ export function createOnboardingController(
     initialized = true;
     loading = false;
     setRideImportPresentation(true);
-    focusTitle();
+    if (moveFocus) focusTitle();
     publish();
     openRouter.refreshCredit();
     opening = false;
@@ -848,16 +790,20 @@ export function createOnboardingController(
   return {
     open(): Promise<void> {
       if (disposed || presenting || opening) return Promise.resolve();
-      return load(true, true);
+      return load(true);
     },
-    refresh(): Promise<void> {
+    refresh(moveFocus = true): Promise<void> {
       if (disposed || opening) return Promise.resolve();
-      return load(false, false);
+      return load(false, moveFocus);
     },
     requireCompletion(): void {
       if (disposed || completionRequired) return;
       completionRequired = true;
       publish();
+    },
+    refreshSignInStatus(): void {
+      if (disposed || opening || state.busy || chatGptOperationActive(state)) return;
+      void refreshStatuses(visit).then(publish);
     },
     close,
     dispose(): void {
@@ -887,14 +833,7 @@ export function createOnboardingController(
       !credentialMutationsBlocked() &&
       (options.ownsDroppedImportFiles?.() ?? true),
     importDroppedFiles(paths) {
-      if (
-        !disposed &&
-        presenting &&
-        !setupStatusBlocksMutations() &&
-        !state.busy &&
-        !rideImports.isBusy() &&
-        !credentialMutationsBlocked()
-      ) {
+      if (!setupLocked() && !credentialMutationsBlocked()) {
         void rideImports.importPaths("onboarding", paths);
       }
     },
@@ -917,15 +856,7 @@ export function createOnboardingController(
     },
     dismiss: close,
     retrySavedKeys(): void {
-      if (
-        disposed ||
-        !presenting ||
-        setupStatusBlocksMutations() ||
-        state.busy ||
-        credentialMutationsBlocked()
-      ) {
-        return;
-      }
+      if (setupLocked() || credentialMutationsBlocked()) return;
       const retryVisit = visit;
       const retryAuthGeneration = authGeneration;
       lastCommit = "training";
@@ -959,17 +890,7 @@ export function createOnboardingController(
       })();
     },
     startChatGptLogin(): void {
-      if (
-        disposed ||
-        !presenting ||
-        setupStatusBlocksMutations() ||
-        state.busy ||
-        credentialMutationsBlocked() ||
-        state.chatGptLoginPhase !== "idle" ||
-        state.chatGptRuntimeState === "activating"
-      ) {
-        return;
-      }
+      if (setupLocked() || credentialMutationsBlocked()) return;
       if (chatGptSignedIn(state)) {
         const parsed = llmSelectionFromDraft(llmDraft);
         if (parsed.error === null && parsed.selection.provider === "openai-codex") {
@@ -988,6 +909,7 @@ export function createOnboardingController(
         }
         setLlmDraft(
           llmDrafts[chatGpt.provider] ?? draftForProvider(chatGpt, configuration.catalogRevision),
+          "athlete",
         );
       }
       const parsedSelection = llmSelectionFromDraft(llmDraft);
@@ -1076,14 +998,10 @@ export function createOnboardingController(
     },
     retryChatGptActivation(): void {
       if (
-        disposed ||
-        !presenting ||
-        setupStatusBlocksMutations() ||
-        state.busy ||
+        setupLocked() ||
         credentialMutationsBlocked() ||
         !chatGptSignedIn(state) ||
-        selectedProviderIsReady() ||
-        state.chatGptRuntimeState === "activating"
+        selectedProviderIsReady()
       ) {
         return;
       }
@@ -1098,16 +1016,7 @@ export function createOnboardingController(
       checkClaudeCliForSelection(true);
     },
     chooseImportFiles(): void {
-      if (
-        disposed ||
-        !presenting ||
-        setupStatusBlocksMutations() ||
-        state.busy ||
-        rideImports.isBusy() ||
-        credentialMutationsBlocked()
-      ) {
-        return;
-      }
+      if (setupLocked() || credentialMutationsBlocked()) return;
       void rideImports.chooseAndImport("onboarding");
     },
     selectProvider(provider): void {
@@ -1117,6 +1026,7 @@ export function createOnboardingController(
       if (next === undefined || configuration === undefined) return;
       setLlmDraft(
         llmDrafts[next.provider] ?? draftForProvider(next, configuration.catalogRevision),
+        "athlete",
       );
       setFixedError(null);
       if (provider === "openai-codex" && chatGptSignedIn(state) && !selectedProviderIsReady()) {
@@ -1140,28 +1050,31 @@ export function createOnboardingController(
     },
     selectModel(model): void {
       if (setupStatusBlocksMutations() || llmDraft === undefined) return;
-      setLlmDraft({
-        ...llmDraft,
-        modelChoice: model,
-        customModel: model === CUSTOM_MODEL_SELECTION ? llmDraft.customModel : "",
-      });
+      setLlmDraft(
+        {
+          ...llmDraft,
+          modelChoice: model,
+          customModel: model === CUSTOM_MODEL_SELECTION ? llmDraft.customModel : "",
+        },
+        "athlete",
+      );
       setFixedError(null);
     },
     setCustomModel(model): void {
       if (setupStatusBlocksMutations() || llmDraft === undefined) return;
-      setLlmDraft({ ...llmDraft, customModel: model });
+      setLlmDraft({ ...llmDraft, customModel: model }, "athlete");
       setFixedError(null);
     },
     setEndpointMode(mode): void {
       if (setupStatusBlocksMutations() || llmDraft === undefined) return;
-      const parsed = ENDPOINT_MODES.find((candidate) => candidate === mode);
+      const parsed = parseEndpointMode(mode);
       if (parsed === undefined) return;
-      setLlmDraft({ ...llmDraft, endpointMode: parsed });
+      setLlmDraft({ ...llmDraft, endpointMode: parsed }, "athlete");
       setFixedError(null);
     },
     setCustomEndpoint(endpoint): void {
       if (setupStatusBlocksMutations() || llmDraft === undefined) return;
-      setLlmDraft({ ...llmDraft, customEndpoint: endpoint });
+      setLlmDraft({ ...llmDraft, customEndpoint: endpoint }, "athlete");
       setFixedError(null);
     },
   };
