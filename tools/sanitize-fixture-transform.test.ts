@@ -1,10 +1,3 @@
-// Behavioral tests for `tools/sanitize-fixture-transform.ts` — an allowlist
-// privacy transform. Default-deny: every key not in the schema-derived
-// allowlist (plus a small EXTRA_ALLOW list) is dropped. Allowed keys ride
-// through verbatim; a few (id, paired_event_id, name, source) have value-level
-// transforms. Numeric signal is preserved at full precision. Lives in tools/
-// alongside the CLI per ADR-0013-companion (sanitizer-home decision).
-
 import { describe, expect, it } from "vitest";
 
 import {
@@ -15,9 +8,6 @@ import {
 
 describe("sanitizeFixture (allowlist)", () => {
   it("drops keys not in the schema-derived allowlist (default-deny)", () => {
-    // `athlete_id` is not in any input schema — dropped entirely (not redacted).
-    // `unknown_vendor_field` likewise. Compare with the old denylist behavior
-    // which would have redacted athlete_id to 12345.
     expect(
       sanitizeFixture({
         athlete_id: "operator-uuid-xyz",
@@ -32,10 +22,16 @@ describe("sanitizeFixture (allowlist)", () => {
   it("redacts numeric and prefixed-string id values to 12345 (activity / planned event)", () => {
     expect(
       sanitizeFixture({
-        activities: [{ id: 9876543, type: "Ride" }, { id: "i12345678", type: "Ride" }],
+        activities: [
+          { id: 9876543, type: "Ride" },
+          { id: "i12345678", type: "Ride" },
+        ],
       }),
     ).toEqual({
-      activities: [{ id: 12345, type: "Ride" }, { id: 12345, type: "Ride" }],
+      activities: [
+        { id: 12345, type: "Ride" },
+        { id: 12345, type: "Ride" },
+      ],
     });
   });
 
@@ -53,7 +49,7 @@ describe("sanitizeFixture (allowlist)", () => {
             icu_zone_times: [
               { id: "Z1", secs: 600 },
               { id: "Z2", secs: 1800 },
-              // intervals.icu also emits named cross-zone bins like "SS".
+
               { id: "SS", secs: 780 },
             ],
           },
@@ -61,7 +57,6 @@ describe("sanitizeFixture (allowlist)", () => {
       }),
     ).toEqual({
       wellness: [
-        // Date-shaped wellness ids shift back one full Gregorian cycle.
         { id: "1998-04-15", weight: 73.4 },
         { id: "1998-04-16", weight: 73.5 },
       ],
@@ -70,7 +65,6 @@ describe("sanitizeFixture (allowlist)", () => {
           id: 12345,
           average_watts: 200,
           icu_zone_times: [
-            // Zone-bin labels carry no calendar info — unchanged.
             { id: "Z1", secs: 600 },
             { id: "Z2", secs: 1800 },
             { id: "SS", secs: 780 },
@@ -111,9 +105,7 @@ describe("sanitizeFixture (allowlist)", () => {
   it("sanitizes `name` to the 'sanitized' sentinel (free-text PII via PlannedEventSchema field)", () => {
     expect(
       sanitizeFixture({
-        activities: [
-          { id: 1, type: "Ride", name: "Yerzhan's Friday ride near home" },
-        ],
+        activities: [{ id: 1, type: "Ride", name: "Yerzhan's Friday ride near home" }],
       }),
     ).toEqual({
       activities: [{ id: 12345, type: "Ride", name: "sanitized" }],
@@ -139,11 +131,6 @@ describe("sanitizeFixture (allowlist)", () => {
   });
 
   it("drops the hardware/source/route surfaces the prior denylist missed", () => {
-    // Regression guard for the four leaks the QA review surfaced —
-    // power_meter_serial (Favero hardware serial), power_meter (model),
-    // source (vendor fingerprint), skyline_chart_bytes (route polyline).
-    // None are in any schema, so default-deny drops them. Test inputs use
-    // synthetic placeholders only — never the operator's real values.
     expect(
       sanitizeFixture({
         activities: [
@@ -208,9 +195,6 @@ describe("sanitizeFixture (allowlist)", () => {
   });
 
   it("shifts ISO date strings to the synthetic epoch (no rounding, no jitter — preserves day-deltas)", () => {
-    // start_date_local is a schema field; its date value is shifted back one
-    // full Gregorian cycle so the committed fixture carries no real calendar.
-    // The time-of-day tail rides through unchanged.
     expect(
       sanitizeFixture({
         activities: [{ id: 1, type: "Ride", start_date_local: "2026-04-15T07:30:00" }],
@@ -262,9 +246,7 @@ describe("sanitizeFixture (allowlist)", () => {
             weeklyFitnessChange: 4.7,
           },
         ],
-        activities: [
-          { id: 1, type: "Ride", fitnessAtEnd: 52.1, fatigueAtEnd: 38.4 },
-        ],
+        activities: [{ id: 1, type: "Ride", fitnessAtEnd: 52.1, fatigueAtEnd: 38.4 }],
       }),
     ).toEqual({
       wellness: [
@@ -277,15 +259,11 @@ describe("sanitizeFixture (allowlist)", () => {
           weeklyFitnessChange: 4.7,
         },
       ],
-      activities: [
-        { id: 12345, type: "Ride", fitnessAtEnd: 52.1, fatigueAtEnd: 38.4 },
-      ],
+      activities: [{ id: 12345, type: "Ride", fitnessAtEnd: 52.1, fatigueAtEnd: 38.4 }],
     });
   });
 
   it("preserves sportInfo[].eftp — load-bearing for tools/fetch-real-athlete.ts ftp_history derivation", () => {
-    // sportInfo is not in any named schema but the deriver reads it.
-    // Explicit EXTRA_ALLOW entry — keep this passing or update the comment.
     expect(
       sanitizeFixture({
         wellness: [
@@ -319,11 +297,6 @@ describe("sanitizeFixture (allowlist)", () => {
   });
 
   it("filters `source` to FtpHistoryPoint enum values; activity-row vendor values are dropped", () => {
-    // FtpHistoryPointSchema allowlists `source` for "test"/"estimate". Real
-    // intervals.icu activities carry an unrelated `source: "GARMIN_CONNECT"`
-    // / "WAHOO" / etc. — operator-identifying. Value-level transform filters
-    // non-enum values out so activity rows lose their head-unit fingerprint
-    // while ftp_history rows keep theirs.
     expect(
       sanitizeFixture({
         ftp_history: [{ date: "2026-04-15", ftp: 285, source: "test" }],
@@ -381,19 +354,23 @@ describe("ALLOWED_FIXTURE_KEYS", () => {
   });
 
   it("excludes TP-trademarked source field names (rename layer strips them before sanitize sees them)", () => {
-    for (const banned of ["ctl", "atl", "tsb", "tss", "if", "ctlLoad", "atlLoad", "rampRate", "icu_ctl", "icu_atl"]) {
+    for (const banned of [
+      "ctl",
+      "atl",
+      "tsb",
+      "tss",
+      "if",
+      "ctlLoad",
+      "atlLoad",
+      "rampRate",
+      "icu_ctl",
+      "icu_atl",
+    ]) {
       expect(ALLOWED_FIXTURE_KEYS.has(banned)).toBe(false);
     }
   });
 
   it("excludes the operator-identifying hardware fields the prior denylist missed", () => {
-    // Regression guard — explicitly assert these don't leak back into the
-    // allowlist via a schema change without justification. Note: `source`
-    // is intentionally allowlisted because FtpHistoryPointSchema names it
-    // (z.enum(["test","estimate"])). The value-level transform in
-    // sanitize-fixture.ts filters non-enum `source` values (e.g.
-    // "GARMIN_CONNECT" on an activity row) — verified by the sanitizeFixture
-    // tests above.
     for (const banned of [
       "power_meter_serial",
       "power_meter",
@@ -443,15 +420,13 @@ describe("sanitizeFixtureWithSummary", () => {
 
     expect(data).toEqual(sanitizeFixture(dirty));
 
-    // Dropped: athlete_id (×1 top), ctl (×1), start_latlng (×1),
-    // power_meter_serial (×1), atl (×1), end_latlng (×1).
     expect(summary.droppedKeys.athlete_id).toBe(1);
     expect(summary.droppedKeys.ctl).toBe(1);
     expect(summary.droppedKeys.atl).toBe(1);
     expect(summary.droppedKeys.start_latlng).toBe(1);
     expect(summary.droppedKeys.end_latlng).toBe(1);
     expect(summary.droppedKeys.power_meter_serial).toBe(1);
-    // Transformed: id ×2, name ×2.
+
     expect(summary.transformedKeys.id).toBe(2);
     expect(summary.transformedKeys.name).toBe(2);
   });
