@@ -136,7 +136,6 @@ export function ChatView(): ReactElement {
   const planChangeNotice = useEnduragentStore((state) => state.planChange.notice);
   const planChangeFocusRequest = useEnduragentStore((state) => state.planChange.focusRequest);
   const planChangeBusy = useEnduragentStore((state) => state.planChange.busy);
-  const planChangeSurfaceEditorOpen = useEnduragentStore((state) => state.planChange.editorOpen);
   const planChangeCheckPending = useEnduragentStore(
     (state) => planChangePendingCheck(state.planChange, state.planLibrary.value) !== null,
   );
@@ -165,7 +164,7 @@ export function ChatView(): ReactElement {
   }, [applyComposerDraft, setPlanChangeDraft]);
   const cancelPlanChange = useCallback((): void => {
     if (planChangeBusy) return;
-    actions?.backFromPlanChangeEditor();
+    actions?.closePlanChange();
     restorePlanChangeDraft();
     composer.current?.focus();
   }, [actions, planChangeBusy, restorePlanChangeDraft]);
@@ -367,7 +366,6 @@ export function ChatView(): ReactElement {
       planChangeFocusRequest?.target !== "change" ||
       planChangeBusy ||
       hasPendingPlanChange ||
-      planChangeSurfaceEditorOpen ||
       planChangeCheckPending
     ) {
       return;
@@ -383,7 +381,6 @@ export function ChatView(): ReactElement {
     planChangeFocusRequest?.revision,
     planChangeFocusRequest?.target,
     planChangeCheckPending,
-    planChangeSurfaceEditorOpen,
     planChangesPaused,
   ]);
 
@@ -419,11 +416,7 @@ export function ChatView(): ReactElement {
       : undefined;
   const planChangeBarVisible =
     !inlineEditorOpen &&
-    (hasSetAsideDraft ||
-      (planChangeRouting &&
-        !planChangeSurfaceEditorOpen &&
-        !planChangeCheckPending &&
-        !hasPendingPlanChange));
+    (hasSetAsideDraft || (planChangeRouting && !planChangeCheckPending && !hasPendingPlanChange));
   const contextExpanded = compact ? contextDrawerOpen : contextOpen;
   const toggleContext = (): void => {
     if (compact) setContextDrawerOpen(true);

@@ -29,6 +29,7 @@ import { ApproveSheet, type ApproveSheetPhase, type ApproveSheetReplace } from "
 import type { PlanCalendarStartFtp, PlanCalendarWorkout } from "@enduragent/coach-contract";
 import { CalendarGrid, type CalendarMoving } from "./CalendarGrid";
 import { ChangeSheet } from "./ChangeSheet";
+import { CleanupBanner } from "./CleanupBanner";
 import { MoveDialog } from "./MoveDialog";
 import { PlanDetailsSheet } from "./PlanDetailsSheet";
 import { dropDayFrom, firstDropDay, movePreview } from "../../calendar/move";
@@ -223,6 +224,15 @@ function ApprovalLayer(props: { readonly read: PlanCalendarRead }): ReactElement
       onLogin={(enabled) => settingsActions?.setStartAtLogin(enabled)}
     />
   );
+}
+
+function OldPlanCleanup(props: { readonly read: PlanCalendarRead }): ReactElement | null {
+  const sheet = useEnduragentStore((store) => store.calendarApproval);
+  const state = useEnduragentStore((store) => store.calendarCleanup);
+  const actions = useEnduragentStore((store) => store.calendarCleanupActions);
+  if (sheet.kind !== "closed" || state.kind === "hidden") return null;
+  if (state.closed === "replaced" && replaceWaiting(props.read) !== null) return null;
+  return <CleanupBanner state={state} onRetry={() => actions?.retry()} />;
 }
 
 function ChangesBanner(props: { readonly read: PlanCalendarRead }): ReactElement | null {
@@ -654,6 +664,7 @@ export function CalendarView(): ReactElement {
                 }}
               />
             ) : null}
+            <OldPlanCleanup read={state.read} />
             <ChangesBanner read={state.read} />
             <WeekReady read={state.read} clear={() => clearSheets("approve")} />
             {state.read.plan === null ? (

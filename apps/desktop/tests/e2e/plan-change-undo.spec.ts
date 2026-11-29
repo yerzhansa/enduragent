@@ -9,6 +9,7 @@ import {
   PlanCreationDraftSchema,
   type PlanChangeModel,
 } from "@enduragent/coach-contract";
+import { askForChange } from "../helpers/calendar-app.js";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
@@ -192,28 +193,12 @@ function training(stored: Stored) {
 }
 
 async function applyDurationChange(scenario: Scenario) {
-  await scenario.page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("button", { name: "Plan", exact: true })
-    .click();
-  await scenario.page
-    .getByRole("region", { name: "Plan library", exact: true })
-    .getByRole("button", { name: "Change one thing", exact: true })
-    .click();
-  await expect(changes(scenario).last()).toBeVisible();
-  await expect(changes(scenario).getByRole("button", { name: "Undo", exact: true })).toHaveCount(0);
-  const editor = changes(scenario).getByRole("region", {
-    name: "What needs to change?",
-    exact: true,
+  await askForChange(scenario, "Keep Wednesday rides to 30 minutes", {
+    kind: "weekday-duration",
+    day: 3,
+    minutes: 30,
   });
-  await expect(editor.getByRole("combobox", { name: "Change", exact: true })).toContainText(
-    "Weekday duration cap",
-  );
-  await expect(editor.getByRole("combobox", { name: "Weekday", exact: true })).toContainText("Wed");
-  await expect(
-    editor.getByRole("spinbutton", { name: "Duration limit in minutes", exact: true }),
-  ).toHaveValue("30");
-  await editor.getByRole("button", { name: "Preview change", exact: true }).click();
+  await expect(changes(scenario).getByRole("button", { name: "Undo", exact: true })).toHaveCount(0);
   const pending = changeCard(scenario, changeTitle, "Pending");
   await expect(pending.getByRole("heading")).toBeFocused();
   await pending.getByRole("button", { name: "Apply to Plan", exact: true }).click();

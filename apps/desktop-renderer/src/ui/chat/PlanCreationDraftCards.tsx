@@ -1,7 +1,7 @@
 import { chatFeedbackMessage } from "./copy";
 import type { CatalogKey } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { workoutSummary } from "../plan/workout-summary";
+import { workoutSummary } from "./workout-summary";
 import { useChatDate } from "./use-chat-date";
 import type {
   PlanCreationAnswerSummary,
@@ -11,7 +11,7 @@ import type {
 } from "@enduragent/coach-contract";
 import { useEffect, useRef, type ReactElement, type ReactNode, type Ref } from "react";
 import { Button } from "@enduragent/ui";
-import { Fact, PlanCard } from "../plan/plan-card";
+import { Fact, PlanCard } from "./plan-card";
 import { useEnduragentStore } from "../../state/store";
 
 const spanLabels: Record<PlanCreationDraft["spanKind"], CatalogKey> = {

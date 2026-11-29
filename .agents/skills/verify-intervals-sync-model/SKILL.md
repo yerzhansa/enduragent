@@ -62,7 +62,7 @@ Read every counterexample, and every passing run you want to show someone, with 
 
 ### A real bug or a modeling error?
 
-- First, replay the path against the code, one step per action, as a test or a live run. Each fix pull request adds its replay as a regression test (for 411: `apps/desktop-renderer/tests/activity-analysis-shared-connection.test.ts` and `apps/desktop/tests/e2e/ride-analysis-cancel.spec.ts`). The audit's first failing replays are on the operator's local branch `test/state-bug-repros`, which is not on GitHub.
+- First, replay the path against the code, one step per action, as a test or a live run. Each fix pull request adds its replay as a regression test (for 411: `apps/desktop/tests/e2e/ride-analysis-cancel.spec.ts`, which now holds Activity review's ride-detail and original-file reads). The audit's first failing replays are on the operator's local branch `test/state-bug-repros`, which is not on GitHub.
 - If the replay does not fail, assume the model is wrong until you show otherwise. Look for an action that is one step in the model but several awaits in the code, or the reverse.
 - `TLC did not finish cleanly` means the model itself is broken, usually an `UNCHANGED` list that names a variable the action also sets. Fix the model.
 - Never weaken a rule or a witness to make the check pass.
@@ -77,7 +77,7 @@ Read every counterexample, and every passing run you want to show someone, with 
 6. Commit the code. Re-read each STALE function against its action. Only when the model describes the code, run `node .agents/skills/verify-intervals-sync-model/scripts/check.ts --confirm`. It refuses while covered files have uncommitted changes or any problem remains. It records the fingerprints and the sync commit (the `main` commit when the covered files match it, else your head). Put that commit on the "Sync commit" line above and commit both.
 7. When a fix closes a finding, its rule turns to `holds` because its cause now reads false from the code, and step 2 of the run checks it.
 
-Calendar and Activity review are replacing the Training page. If the ride analysis or Training refresh anchors move, re-point their needles in `facts.ts` and keep the rules.
+The Training page is gone. The ride analysis anchors now point at Activity review: `AnalysisPassesSignal` reads the `ride-plan-detail` call in `apps/desktop-renderer/src/activity-review/wiring.ts`, and the covered block is `startActivityReview`. Its reads pass no abort signal, so the flag reads false. The other STALE fingerprints need a `--confirm` run with TLC.
 
 ## Coverage
 
@@ -87,12 +87,12 @@ Each model action and the code it describes. `references/coverage.json` fingerpr
 |---|---|
 | `LatchTo` | `packages/coach-client/src/client.ts` `latchTerminal`, `call` (`onAbort`), `onSocketClose`; `apps/desktop-renderer/src/coach-client.ts` `onTerminal` |
 | `AnalysisTimesOut` | `client.ts` the call's timer and `timeOut`; `call-timeouts.ts` `getActivityAnalysis: 120_000` |
-| `CoachAnswersStaleAnalysis` | `client.ts` `handleTerminal` (an unknown id latches a protocol fault); `activity-analysis/controller.ts` generation check |
+| `CoachAnswersStaleAnalysis` | `client.ts` `handleTerminal` (an unknown id latches a protocol fault); `activity-review/wiring.ts` `startActivityReview` (the ride detail controller drops a stale read) |
 | `ProviderReconnects` | `coach-client.ts` `createDesktopCoachClientProvider`; `apps/desktop-renderer/src/intervals-sign-in-health.ts` `follow` and `refresh` |
 | `AthletePressesSync`, `WindowSettlesRejectedSync`, `WindowRereadsSyncState`, `WindowPublishesSyncResult`, `Shown` | `apps/desktop-renderer/src/training-sync.ts` `createTrainingSyncCoordinator` (`quietRun`, `publish`, `interrupted`); `training-context/manual-sync.ts` `toManualSyncViewState` |
 | `AthleteConfirmsFtp` | `apps/desktop-renderer/src/activity-review/wiring.ts` `written`; `boot.ts` `refreshQuietly` |
-| `WindowStartsRefresh`, `TrainingRefreshLands` | `apps/desktop-renderer/src/boot.ts` `refreshTrainingContext`; `activity-analysis/controller.ts` `invalidate`; `training-context/controller.ts` `fetchState` |
-| `AthleteOpensAnalysis`, `AthleteChangesRide`, `CoachAnswersAnalysis` | `apps/desktop-renderer/src/activity-analysis/controller.ts` `createRideAnalysisController` |
+| `WindowStartsRefresh`, `TrainingRefreshLands` | `apps/desktop-renderer/src/boot.ts` `refreshTrainingContext`; `training-context/controller.ts` `fetchState` |
+| `AthleteOpensAnalysis`, `AthleteChangesRide`, `CoachAnswersAnalysis` | `apps/desktop-renderer/src/activity-review/wiring.ts` `startActivityReview` |
 | `ChatDetectsProtocolFault` | `apps/desktop-renderer/src/chat/controller.ts` both `failProtocol`s |
 | `LaneGrants`, `CoachDeadlinePasses` | `packages/coach/src/store-runtime.ts` `admit`, `enter`, `leave`, `runWindowAfter`, `runOutsideWindow` |
 | `SchedulerStartsWindow` | `store-runtime.ts` `runScheduledWindow` |

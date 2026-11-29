@@ -28,10 +28,11 @@ import { createPlanChangeOperations } from "../src/plan-change-operations.js";
 import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
 import { createPlanCreationOperations } from "../src/plan-creation-operations.js";
 import { FtpUnreadableError, planWorkoutDescriber } from "../src/plan-workout-description.js";
+import { manualTimers, type Later } from "./helpers/manual-timers.js";
 
 const stepsOf = planWorkoutDescriber({ ftpKnown: true });
 
-async function harness() {
+async function harness(later?: Later) {
   const store = openSqliteStorage(":memory:");
   await runMigrations(store, MIGRATIONS);
   let sequence = 100;
@@ -95,9 +96,10 @@ async function harness() {
     calendar,
     logger,
     ftp: { athleteId: () => "i1998" },
+    ...(later === undefined ? {} : { later }),
   });
   onTestFinished(async () => {
-    await drain.idle();
+    await drain.close();
     await store.close();
   });
   const reconciliation = createPlanReconciliationRepository(store);
@@ -300,6 +302,7 @@ async function harness() {
     advanceMs: (ms: number) => {
       nowMs += ms;
     },
+    now: () => nowMs,
     disconnect: () => {
       connected = false;
     },
@@ -459,6 +462,109 @@ describe("Plan calendar drain", () => {
     expect(test.onIcu(planId)).toEqual(expect.arrayContaining(weekThree));
   });
 
+  it("sends weeks whose send failed 15 minutes later by itself, with no sync", async () => {
+    const timers = manualTimers();
+    const test = await harness(timers.later);
+    const { planId } = await test.activate();
+    await test.approve(planId);
+    test.calendar.failNextList = true;
+    await test.drain.kick();
+    expect(test.onIcu(planId)).toEqual([]);
+    expect(timers.delays()).toEqual([900_000]);
+
+    test.advanceMs(900_000);
+    timers.fire();
+    await test.drain.idle();
+
+    expect(test.onIcu(planId)).toEqual(await test.expectedOnIcu(planId, [1, 2]));
+    expect(timers.delays()).toEqual([]);
+  });
+
+  it("tries a failed send again every 15 minutes in the background, five tries in all", async () => {
+    const timers = manualTimers();
+    const test = await harness(timers.later);
+    const { planId } = await test.activate();
+    await test.approve(planId);
+    test.calendar.failNextCreate = true;
+    await test.drain.kick();
+    for (let tries = 2; tries <= 5; tries += 1) {
+      expect(timers.delays(), `the timer before try ${tries}`).toEqual([900_000]);
+      test.calendar.failNextList = true;
+      test.advanceMs(900_000);
+      timers.fire();
+      await test.drain.idle();
+      expect(await test.reconciliation.readLatestJob(planId, "mirror")).toMatchObject({
+        status: "failed",
+        failureCount: tries,
+      });
+    }
+
+    expect(timers.delays(), "no timer after the fifth try").toEqual([]);
+  });
+
+  it("still sends when the athlete acts after the five background tries are used up", async () => {
+    const timers = manualTimers();
+    const test = await harness(timers.later);
+    const { planId } = await test.activate();
+    await test.approve(planId);
+    test.calendar.failNextCreate = true;
+    await test.drain.kick();
+    for (let tries = 2; tries <= 5; tries += 1) {
+      test.calendar.failNextList = true;
+      test.advanceMs(900_000);
+      timers.fire();
+      await test.drain.idle();
+    }
+    expect(timers.delays(), "no background try is left").toEqual([]);
+
+    await test.drain.kick();
+
+    expect(test.onIcu(planId)).toEqual(await test.expectedOnIcu(planId, [1, 2]));
+    expect(await test.reconciliation.readLatestJob(planId, "mirror")).toMatchObject({
+      status: "verified",
+    });
+  });
+
+  it("sends a week that falls due by itself 15 minutes after its send failed", async () => {
+    const timers = manualTimers();
+    const test = await harness(timers.later);
+    const { planId } = await test.activate();
+    await test.approve(planId);
+    await test.drain.kick();
+    const plan = await test.legacyPlans.read(planId);
+    if (plan === undefined) throw new Error("Expected Plan");
+    while (test.today() < trainingWeek(plan, 2).startDateKey) test.advanceDay();
+    const weekThree = await test.expectedOnIcu(planId, [3]);
+    expect(weekThree.length).toBeGreaterThan(0);
+    test.calendar.failNextList = true;
+    await test.drain.kick();
+    expect(test.onIcu(planId).filter((id) => weekThree.includes(id ?? ""))).toEqual([]);
+    expect(timers.delays()).toEqual([900_000]);
+
+    test.advanceMs(900_000);
+    timers.fire();
+    await test.drain.idle();
+
+    expect(test.onIcu(planId)).toEqual(expect.arrayContaining(weekThree));
+  });
+
+  it("drops a failed send's next try once its Plan ends", async () => {
+    const timers = manualTimers();
+    const test = await harness(timers.later);
+    const { planId } = await test.activate();
+    await test.approve(planId);
+    test.calendar.failNextList = true;
+    await test.drain.kick();
+    expect(timers.delays()).toEqual([900_000]);
+
+    expect(
+      await test.creation["plan.close"]({ commandId: "close", planId, expectedVersion: 1 }),
+    ).toMatchObject({ status: "closed" });
+    await test.drain.kick();
+
+    expect(timers.delays()).toEqual([]);
+  });
+
   it("records a failed create, and Retry asks for the run that sends it without a copy", async () => {
     const test = await harness();
     const { planId } = await test.activate();
@@ -513,6 +619,7 @@ describe("Plan calendar drain", () => {
     await test.approve(replacement.planId);
     await test.drain.kick();
     expect(test.onIcu(replacement.planId)).toEqual([]);
+    test.advanceMs(900_000);
     await test.drain.kick();
     const oldLater = test.calendar.events.filter(
       (event) =>
@@ -528,7 +635,7 @@ describe("Plan calendar drain", () => {
     ).toEqual([]);
   });
 
-  it("keeps retrying the old Plan's cleanup after five failures, then sends the replacement", async () => {
+  it("stops trying the old Plan's cleanup in the background after five failures, and Retry then sends the replacement", async () => {
     const test = await harness();
     const incumbent = await test.activate();
     await test.approve(incumbent.planId);
@@ -538,16 +645,20 @@ describe("Plan calendar drain", () => {
     await test.approve(replacement.planId);
     for (let attempt = 0; attempt < 5; attempt += 1) {
       test.calendar.failNextList = true;
-      test.advanceMs(1_000);
+      test.advanceMs(900_000);
       await test.drain.kick();
     }
     expect(await test.reconciliation.readLatestJob(incumbent.planId, "cleanup")).toMatchObject({
       status: "failed",
       failureCount: 5,
     });
+    test.advanceMs(3_600_000);
     await test.drain.kick();
     expect(test.onIcu(replacement.planId)).toEqual([]);
-    test.advanceMs(900_000);
+    expect(await test.reconciliation.readLatestJob(incumbent.planId, "cleanup")).toMatchObject({
+      status: "failed",
+    });
+    await test.reconciliation.reopenFailedCleanups(test.now());
     await test.drain.kick();
     expect(await test.reconciliation.readLatestJob(incumbent.planId, "cleanup")).toMatchObject({
       status: "verified",

@@ -179,7 +179,6 @@ async function expectCalendarOnThisWeek(scenario: Scenario): Promise<void> {
   await expect(page.locator('[data-calendar-state="ready"]')).toBeVisible();
   await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeVisible();
   await expect(page.getByRole("cell").filter({ hasText: "5 · Today" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Plan library", exact: true })).toHaveCount(0);
 }
 
 function chatCard(scenario: Scenario, title: string): Locator {

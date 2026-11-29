@@ -99,8 +99,7 @@ export interface ChatSurfaceState {
   readonly planCreationActivateConfirmationOpen: boolean;
   readonly planCreationActivePlanKnowledge: ActivePlanKnowledge;
   readonly planCreationFocusRequest: {
-    readonly target: "discard" | "activate" | "start" | "continue" | "change" | "edit" | "composer";
-    readonly libraryTarget?: "continue" | "change";
+    readonly target: "discard" | "activate" | "start" | "change" | "edit" | "composer";
     readonly revision: number;
   } | null;
   readonly timeline: readonly ChatTranscriptItemView[];
@@ -130,8 +129,7 @@ export interface ChatSurfaceState {
 }
 
 export interface ChatActions {
-  openPlanChangeEditor(): void;
-  backFromPlanChangeEditor(): void;
+  closePlanChange(): void;
   previewPlanChange(
     intent: PlanChangeIntent | Extract<PlanChangeRequest, { kind: "text" | "check-action" }>,
   ): void;
@@ -244,12 +242,11 @@ export interface PlanChangeSurfaceState {
   readonly open: boolean;
   readonly textRouting: boolean;
   readonly planId: string | null;
-  readonly editorOpen: boolean;
   readonly busy: boolean;
   readonly error: string | null;
   readonly notice: string | null;
   readonly focusRequest: {
-    readonly target: "editor" | "preview" | "change" | "check";
+    readonly target: "preview" | "change" | "check";
     readonly revision: number;
   } | null;
 }
@@ -258,7 +255,6 @@ export const EMPTY_PLAN_CHANGE_SURFACE: PlanChangeSurfaceState = Object.freeze({
   open: false,
   textRouting: false,
   planId: null,
-  editorOpen: false,
   busy: false,
   error: null,
   notice: null,
@@ -301,10 +297,7 @@ export function currentPlanChangeCardsVisible(
   surface: PlanChangeSurfaceState,
   library: ListPlansResult | null,
 ): boolean {
-  return (
-    library?.active != null &&
-    (surface.editorOpen || surface.error !== null || library.active.todayChoice != null)
-  );
+  return library?.active != null && (surface.error !== null || library.active.todayChoice != null);
 }
 
 export type ComposerPrefillMode = "append" | "plan-change";
@@ -463,8 +456,6 @@ export function sameChatSurface(left: ChatSurfaceState, right: ChatSurfaceState)
     left.planCreationActivateConfirmationOpen === right.planCreationActivateConfirmationOpen &&
     left.planCreationActivePlanKnowledge === right.planCreationActivePlanKnowledge &&
     left.planCreationFocusRequest?.target === right.planCreationFocusRequest?.target &&
-    left.planCreationFocusRequest?.libraryTarget ===
-      right.planCreationFocusRequest?.libraryTarget &&
     left.planCreationFocusRequest?.revision === right.planCreationFocusRequest?.revision &&
     left.workBlocked === right.workBlocked &&
     left.sendDisabled === right.sendDisabled &&

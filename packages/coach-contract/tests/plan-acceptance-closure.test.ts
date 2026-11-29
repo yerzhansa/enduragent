@@ -41,20 +41,7 @@ function collectTestFiles(directory: string): string[] {
 const evidenceGroups = [
   {
     scenarios: [scenarioId(1), scenarioId(11), scenarioId(28)],
-    evidence: [
-      [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "renders the no-Plan hierarchy and starts Plan creation from the keyboard",
-      ],
-      [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "renders the server attention projection without deriving a count",
-      ],
-      [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "uses production token classes for wide, compact, Light, and Dark layouts",
-      ],
-    ],
+    evidence: [],
   },
   {
     scenarios: [
@@ -67,34 +54,6 @@ const evidenceGroups = [
       ...scenarioRange(103, 105),
     ],
     evidence: [
-      [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "keeps the Coach interview inside Plan and offers Draft creation when ready",
-      ],
-      [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "keeps Race Course selection and recovery inside the Plan surface",
-      ],
-      [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "resolves FTP with one compact whole-watts control and an Intervals refresh",
-      ],
-      [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "confirms Draft discard with Cancel focused before the destructive action",
-      ],
-      [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "uses a compact keyboard date picker and confirms a shorter valid block",
-      ],
-      [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "returns a revised Draft to review and exposes the approval command",
-      ],
-      [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "keeps a failed start-date recalculation visible with both recovery choices",
-      ],
       [
         "packages/coach/tests/planning-operations.test.ts",
         "keeps the current Plan active until an atomic replacement and blocks new writes until cleanup",
@@ -110,18 +69,6 @@ const evidenceGroups = [
       ...scenarioRange(32, 43),
     ],
     evidence: [
-      [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "keeps reconciliation failures inline on the active Plan with retry and verify actions",
-      ],
-      [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "highlights WorkoutMatch decisions and keeps drawer actions visible",
-      ],
-      [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "shows the outside-edit comparison and exposes explicit adopt or restore choices",
-      ],
       [
         "packages/coach/tests/planning-operations.test.ts",
         "hydrates an interrupted reconciliation as crash-resume work without attention",
@@ -139,24 +86,7 @@ const evidenceGroups = [
       scenarioId(100),
       scenarioId(101),
     ],
-    evidence: [
-      [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "renders structured Proposal diffs, read-only evidence, and explicit decisions",
-      ],
-      [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "renders connected Plan history and the applied, expired, and undone destinations",
-      ],
-      [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "saves Plan settings per control and shows an automatic reduction as one result",
-      ],
-      [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "shows the delivered Weekly review inside Plan without a response composer",
-      ],
-    ],
+    evidence: [],
   },
   {
     scenarios: [
@@ -167,18 +97,6 @@ const evidenceGroups = [
       scenarioId(102),
     ],
     evidence: [
-      [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "confirms End Plan with Cancel focused and keeps failed cleanup recoverable",
-      ],
-      [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "shows natural completion, records the race outcome, and preserves the ended Plan",
-      ],
-      [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "keeps replacement confirmation safe and cleanup recovery explicit",
-      ],
       [
         "packages/kernel-node/tests/plan-conversation-repository.test.ts",
         "makes ended conversations read-only and prevents reopening",
@@ -195,14 +113,6 @@ const evidenceGroups = [
     ],
     evidence: [
       [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "renders the complete Season and authoritative Race week at compact-safe widths",
-      ],
-      [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx",
-        "renders every Race readiness state and returns focus to its active-Plan trigger",
-      ],
-      [
         "packages/sport-cycling/tests/estimated-cp.test.ts",
         "selects one eligible effort in each band and rounds only the visible value",
       ],
@@ -211,14 +121,6 @@ const evidenceGroups = [
 ] as const;
 
 const canonicalFlows = [
-  {
-    name: "Discard Draft",
-    transitions: ["PL-T10", "PL-T05"],
-    evidence: [
-      "apps/desktop-renderer/tests/plan-surface.test.tsx",
-      "confirms Draft discard with Cancel focused before the destructive action",
-    ],
-  },
   {
     name: "Adjustment, provenance, apply, Undo",
     transitions: ["PL-T13", "PL-T17", "PL-T18", "PL-T19", "PL-T21"],
@@ -286,7 +188,7 @@ const canonicalFlows = [
 ] as const;
 
 describe("Plan acceptance closure", () => {
-  it("assigns every Plan-owned Scenario to executable acceptance evidence", () => {
+  it("registers every Plan-owned Scenario with a QA seed model", () => {
     const expected = scenarioRange(1, 105).filter((id) => id !== "PL-S099");
     const actual = PLAN_QA_SCENARIOS.map((entry) => entry.id);
 
@@ -308,7 +210,7 @@ describe("Plan acceptance closure", () => {
 
     for (const id of planOwnedTransitions)
       expect(testCorpus, `${id} needs test evidence`).toContain(id);
-    expect(canonicalFlows).toHaveLength(9);
+    expect(canonicalFlows).toHaveLength(8);
     for (const flow of canonicalFlows) {
       const [path, marker] = flow.evidence;
       expect(flow.transitions.every((id) => planOwnedTransitions.includes(id))).toBe(true);
@@ -316,56 +218,9 @@ describe("Plan acceptance closure", () => {
     }
   });
 
-  it("keeps prototype harness controls out while retaining real recovery actions", () => {
-    const productionCorpus = [
-      "apps/desktop-renderer/src/ui/plan/PlanView.tsx",
-      "apps/desktop-renderer/src/state/adapters/plan.ts",
-      "apps/desktop-renderer/src/app/views.ts",
-      "packages/i18n/catalogs/en.json",
-    ]
-      .map(readRepositoryFile)
-      .join("\n");
-
-    for (const excluded of [
-      "Screen or state",
-      "Show failure",
-      "Finish update",
-      "Resume after restart",
-      "data-flow-step",
-      "data-prototype-control",
-    ]) {
-      expect(productionCorpus).not.toContain(excluded);
-    }
-    const english: unknown = JSON.parse(readRepositoryFile("packages/i18n/catalogs/en.json"));
-    for (const [key, productAction] of [
-      ["plan.view.ended.retry", "Retry"],
-      ["plan.view.ended.verifyAgain", "Verify again"],
-      ["common.cancel", "Cancel"],
-    ] satisfies readonly (readonly [string, string])[]) {
-      expect(productionCorpus).toContain(`say("${key}")`);
-      const label = key.split(".").reduce<unknown>((value, segment) => {
-        if (typeof value !== "object" || value === null) return undefined;
-        return Reflect.get(value, segment);
-      }, english);
-      expect(label).toBe(productAction);
-    }
-  });
-
-  it("retains keyboard, focus, visual-matrix, and Estimated CP evidence", () => {
-    const surfaceEvidence = readRepositoryFile("apps/desktop-renderer/tests/plan-surface.test.tsx");
+  it("retains Estimated CP evidence", () => {
     const cpEvidence = readRepositoryFile("packages/sport-cycling/tests/estimated-cp.test.ts");
 
-    for (const marker of [
-      "starts Plan creation from the keyboard",
-      "Cancel focused before the destructive action",
-      "returns focus to its active-Plan trigger",
-      "wide, compact, Light, and Dark layouts",
-      "About Estimated CP",
-      "3:00 at 407 W",
-      "15:00 at 311 W",
-    ]) {
-      expect(surfaceEvidence).toContain(marker);
-    }
     expect(cpEvidence).toContain("averagePowerW: 407");
     expect(cpEvidence).toContain("averagePowerW: 311");
   });

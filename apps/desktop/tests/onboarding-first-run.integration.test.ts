@@ -1,5 +1,6 @@
 import { createServer } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
+import { activityReviewReply, reviewRideId } from "./helpers/activity-review-fake.js";
 import {
   launchDesktopFixture,
   type DesktopFixtureScript,
@@ -201,6 +202,7 @@ function makeScript(): DesktopFixtureScript {
           },
         });
       }
+      if (request.method === "plan.calendar") return response(activityReviewReply(request.params));
       if (request.method === "getTranscriptPage") {
         return response({ schemaVersion: 1, status: "page", turns: [], nextCursor: null });
       }
@@ -256,7 +258,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("onboarding live"
     { width: 1440, height: 900, colorScheme: "light", reducedMotion: false },
     { width: 800, height: 700, colorScheme: "dark", reducedMotion: true },
   ] as const)(
-    "finishes file-only onboarding into working Chat and Training pages at $width in $colorScheme",
+    "finishes file-only onboarding into working Chat and Activity review pages at $width in $colorScheme",
     async (appearance) => {
       const fixture = await launchDesktopFixture({
         script: makeScript(),
@@ -280,8 +282,8 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("onboarding live"
         readonly finished: boolean;
         readonly shellRestored: boolean;
         readonly chatWorking: boolean;
-        readonly trainingReady: boolean;
-        readonly recentRideVisible: boolean;
+        readonly activityReviewReady: boolean;
+        readonly rideListed: boolean;
         readonly syncNeedsAttention: boolean;
       }>(`
       const deadline = Date.now() + 10000;
@@ -380,19 +382,19 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("onboarding live"
       const composer = document.querySelector(
         '[data-view="chat"][data-onboarding="settled"] textarea#message',
       );
-      const trainingNav = Array.from(
+      const reviewNav = Array.from(
         document.querySelectorAll('nav[aria-label="Main navigation"] button'),
-      ).find((entry) => entry.textContent?.includes("Training"));
-      trainingNav?.click();
-      const trainingDeadline = Date.now() + 10000;
+      ).find((entry) => entry.textContent?.trim() === "Activity review");
+      reviewNav?.click();
+      const reviewDeadline = Date.now() + 10000;
+      const reviewPage = () => document.querySelector('section[aria-label="Activity review"]');
       while (
-        document.querySelector('section[aria-label="Training"]') === null &&
-        Date.now() < trainingDeadline
+        (reviewPage()?.querySelector('[data-activity-review-state="ready"]') ?? null) === null &&
+        Date.now() < reviewDeadline
       ) {
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
-      const training = document.querySelector('section[aria-label="Training"]');
-      const recentRides = training?.querySelector('[data-panel="recent-rides"]');
+      const review = reviewPage();
       const syncChip = document.querySelector(".sync-chip");
       return {
         trainingSubtitle,
@@ -410,12 +412,13 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("onboarding live"
         finished: document.querySelector("[data-setup-host]") === null,
         shellRestored: document.querySelector('nav[aria-label="Main navigation"]') !== null,
         chatWorking: composer !== null && composer.disabled === false,
-        trainingReady:
-          training !== null &&
-          training.getAttribute("aria-busy") !== "true" &&
-          training.querySelector('[data-panel="weekly-summary"]') !== null,
-        recentRideVisible:
-          recentRides?.querySelector('button[aria-label^="Open ride review:"]') !== null,
+        activityReviewReady:
+          review !== null &&
+          review.getAttribute("aria-busy") !== "true" &&
+          review.querySelector('[data-activity-review-state="ready"]') !== null,
+        rideListed:
+          (review?.querySelector('nav[aria-label="Activities"] [data-ride-id="${reviewRideId}"]') ??
+            null) !== null,
         syncNeedsAttention: syncChip?.getAttribute("data-status") === "attention",
       };
     `);
@@ -435,8 +438,8 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("onboarding live"
         finished: true,
         shellRestored: true,
         chatWorking: true,
-        trainingReady: true,
-        recentRideVisible: true,
+        activityReviewReady: true,
+        rideListed: true,
         syncNeedsAttention: false,
       });
     },

@@ -4,6 +4,7 @@ import type { useEnduragentStore } from "../state/store";
 import { opensCalendarAfterActivate } from "./approval";
 import { createApproveController, SENDING_POLL_MS } from "./approve-controller";
 import { createChangeController } from "./change-controller";
+import { createCleanupController } from "./cleanup-controller";
 import { createDetailsController, detailsEnding } from "./details-controller";
 import { createMoveController } from "./move-controller";
 import { createCalendarController } from "./controller";
@@ -28,9 +29,27 @@ export function startCalendar(
     localTodayDateKey: () => localTodayDateKey(),
     publish: (next) => {
       store.getState().setCalendar(next);
-      if (next.kind === "ready") approve.observe(next.read, next.refresh);
+      if (next.kind === "ready") {
+        approve.observe(next.read, next.refresh);
+        cleanup.observe(next.read, next.refresh);
+      }
       opener.observe(next);
     },
+  });
+  const sendAgain = async () =>
+    (await clients.getClient()).call("plan.calendar", { action: "send-again" });
+  const later = (run: () => void) => {
+    const timer = setTimeout(run, SENDING_POLL_MS);
+    return () => clearTimeout(timer);
+  };
+  const cleanup = createCleanupController({
+    sendAgain,
+    refresh: () => void controller.refresh(),
+    later: (delayMs, run) => {
+      const timer = setTimeout(run, delayMs);
+      return () => clearTimeout(timer);
+    },
+    publish: (next) => store.getState().setCalendarCleanup(next),
   });
   const approve = createApproveController({
     approve: async ({ planId, scope, ticked, ftp }) =>
@@ -43,15 +62,16 @@ export function startCalendar(
       }),
     readStartFtp: async (planId) =>
       (await clients.getClient()).call("plan.calendar", { action: "read-start-ftp", planId }),
-    sendAgain: async () =>
-      (await clients.getClient()).call("plan.calendar", { action: "send-again" }),
+    sendAgain,
+    leftRemoval: () => cleanup.keepShowing(),
     libraryChanged: () => void store.getState().planLibraryActions?.refresh(),
     refresh: () => void controller.refresh(),
-    later: (run) => {
-      const timer = setTimeout(run, SENDING_POLL_MS);
-      return () => clearTimeout(timer);
-    },
+    later,
     publish: (next) => store.getState().setCalendarApproval(next),
+  });
+  store.getState().bindCalendarCleanupActions({
+    retry: () => void cleanup.retry(),
+    windowShown: (visible) => cleanup.windowShown(visible),
   });
   const settings = createCalendarSettingsController({
     readSettings: async () =>
@@ -213,10 +233,15 @@ export function startCalendar(
       else store.getState().setActiveView("calendar");
     },
   });
+  if (store.getState().activeView === "calendar") cleanup.pageOpened();
   const dispose = store.subscribe((state, previousState) => {
     if (state.activeView === "calendar" && previousState.activeView !== "calendar") {
       approve.pageOpened();
+      cleanup.pageOpened();
       void controller.open();
+    }
+    if (state.activeView !== "calendar" && previousState.activeView === "calendar") {
+      cleanup.pageClosed();
     }
     const before = previousState.planLibrary.value;
     const activated = state.planLibrary.value?.active;
@@ -234,9 +259,11 @@ export function startCalendar(
   return () => {
     dispose();
     approve.dispose();
+    cleanup.dispose();
     note.dispose();
     store.getState().bindCalendarActions(null);
     store.getState().bindCalendarApproveActions(null);
+    store.getState().bindCalendarCleanupActions(null);
     store.getState().bindCalendarSettingsActions(null);
     store.getState().bindCalendarChangeActions(null);
     store.getState().bindCalendarMoveActions(null);

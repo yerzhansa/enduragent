@@ -726,6 +726,7 @@ export function createPlanChangeRepository(
           );
           await store.run(
             `UPDATE plan_reconciliation_job SET status='pending',last_error_code=NULL,
+            last_error_reason=NULL,last_failed_workouts=NULL,
             completed_at_ms=NULL,updated_at_ms=? WHERE id=?`,
             [input.nowMs, job.id],
           );

@@ -13,8 +13,6 @@ export function chatFeedbackMessage(value: string): Message | null {
   const refused = SPEND_CAP_REFUSAL.exec(value);
   if (refused !== null) return msg("coach.refusal.spendCapReached", { cap: refused[1] ?? "" });
   switch (value) {
-    case "This creation is no longer unfinished. Open the Plan library for its current result.":
-      return msg("chat.notice.creationFinished");
     case "Connection interrupted. Your partial response is preserved.":
       return msg("chat.notice.connectionInterrupted");
     case "Response stopped. Your partial response is preserved.":

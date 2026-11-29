@@ -614,6 +614,10 @@ async function planCalendarFixture(credentials: {
       await created.value.idle();
       return result;
     },
+    async kick() {
+      await created.value.kick();
+      await created.value.idle();
+    },
     async jobs() {
       return store.all(
         "SELECT kind, status, failure_count FROM plan_reconciliation_job ORDER BY created_at_ms",
@@ -752,7 +756,7 @@ afterEach(async () => {
 });
 
 describe("local coach composition", () => {
-  it("kicks after startup and successful refreshes and waits for calendar idle before closing", async () => {
+  it("kicks after startup and successful refreshes, not after a library read, and closes the calendar first", async () => {
     const home = await freshHome();
     let release: () => void = () => {};
     const completion = new Promise<void>((resolve) => {
@@ -760,7 +764,12 @@ describe("local coach composition", () => {
     });
     const kick = vi.fn(() => completion);
     const idle = vi.fn(() => completion);
-    vi.spyOn(calendarDrain, "createPlanCalendarDrain").mockReturnValue({ kick, idle });
+    const closeCalendar = vi.fn(() => completion);
+    vi.spyOn(calendarDrain, "createPlanCalendarDrain").mockReturnValue({
+      kick,
+      idle,
+      close: closeCalendar,
+    });
     const storeRuntime = runtime();
     const close = vi.spyOn(storeRuntime, "close");
     const lifecycle = await compose(home, {
@@ -779,13 +788,12 @@ describe("local coach composition", () => {
     const list = lifecycle.operations["plan.list"];
     if (list === undefined) throw new Error("Expected plan.list");
     await list({});
-    expect(kick).toHaveBeenLastCalledWith();
-    expect(kick).toHaveBeenCalledTimes(3);
+    expect(kick).toHaveBeenCalledTimes(2);
     await storeRuntime.runWindow();
     expect(kick).toHaveBeenLastCalledWith();
-    expect(kick).toHaveBeenCalledTimes(4);
+    expect(kick).toHaveBeenCalledTimes(3);
     const closing = lifecycle.close();
-    await vi.waitFor(() => expect(idle).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(closeCalendar).toHaveBeenCalledOnce());
     expect(close).not.toHaveBeenCalled();
     release();
     await closing;
@@ -2393,14 +2401,14 @@ describe("local coach composition", () => {
     await fixture.lifecycle.close();
   });
 
-  it("retries today's calendar push with a refused API key as before", async () => {
+  it("tries today's calendar push with a refused API key once for each sync or athlete action", async () => {
     const refused = "fixture-calendar-refused-key";
     const fixture = await planCalendarFixture({ refused, accepted: "fixture-calendar-other-key" });
     await expect(fixture.apply(refused)).resolves.toMatchObject({ status: "applied" });
 
-    for (let poll = 0; poll < 6; poll += 1) await fixture.listPlans();
+    for (let kick = 0; kick < 6; kick += 1) await fixture.kick();
     expect(fixture.requests).toEqual(
-      Array.from({ length: 5 }, () => ({
+      Array.from({ length: 7 }, () => ({
         credential: refused,
         method: "GET",
         path: "/api/v1/athlete/synthetic/events",
@@ -2408,7 +2416,7 @@ describe("local coach composition", () => {
     );
     await expect(fixture.jobs()).resolves.toEqual([
       { kind: "mirror", status: "verified", failure_count: 0 },
-      { kind: "mirror", status: "failed", failure_count: 5 },
+      { kind: "mirror", status: "failed", failure_count: 7 },
     ]);
     await fixture.lifecycle.close();
   });

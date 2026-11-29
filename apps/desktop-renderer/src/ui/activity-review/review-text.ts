@@ -1,7 +1,7 @@
 import type { PlanCalendarRide } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { useCalendarText, type CalendarText } from "../calendar/calendar-text";
-import { usePlanDate } from "../plan/plan-date";
+import { usePlanDate } from "../plan-date";
 
 export interface ReviewText extends CalendarText {
   rideName(ride: PlanCalendarRide): string;

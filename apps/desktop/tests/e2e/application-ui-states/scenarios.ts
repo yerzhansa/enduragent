@@ -113,7 +113,7 @@ async function waitFor<T>(
 
 async function navigate(
   harness: ApplicationUiHarness,
-  label: "Settings" | "Training",
+  label: "Settings" | "Calendar",
 ): Promise<void> {
   await waitFor<boolean>(
     harness,
@@ -425,53 +425,11 @@ async function verifySettingsPreferences(
   await capture(harness, "desktop--settings-preferences", info);
 }
 
-async function verifyTrainingLoading(harness: ApplicationUiHarness, info: TestInfo): Promise<void> {
-  await prepareDurableChat(harness);
-  await navigate(harness, "Training");
-  const state = await waitFor<{
-    readonly busy: string | null;
-    readonly heading: string;
-    readonly notices: readonly string[];
-    readonly text: string;
-  }>(
-    harness,
-    `(() => {
-      const page = document.querySelector('section[aria-label="Training"][aria-busy="true"]');
-      if (page === null) return false;
-      return {
-        busy: page.getAttribute("aria-busy"),
-        heading: page.querySelector("h1")?.textContent?.trim() ?? "",
-        notices: Array.from(page.querySelectorAll('[data-panel="data-notice"]')).map(
-          (notice) => (notice.textContent ?? "").replace(/\\s+/gu, " ").trim(),
-        ),
-        text: (page.textContent ?? "").replace(/\\s+/gu, " ").trim(),
-      };
-    })()`,
-    "the initial Training loading state",
-  );
-  expect(state.busy).toBe("true");
-  expect(state.heading).toBe("Training");
-  expect(state.text).toContain("Training history is not available yet.");
-  expect(state.text).toContain("Recent rides are not available for this period.");
-  expect(state.text).not.toContain("Loading training data…");
-  expect(state.notices).toEqual([]);
-  await info.attach("historical-scenario-mapping", {
-    body: JSON.stringify({
-      actualState: "loading",
-      baselineId: "desktop--training-loading",
-      historicalSourceId: "desktop--training-unavailable",
-    }),
-    contentType: "application/json",
-  });
-  await capture(harness, "desktop--training-loading", info);
-}
-
 const scenarioVerifiers = {
   "desktop--chat-syncing": verifyChatSyncing,
   "desktop--chat-sync-failed": verifyChatSyncFailed,
   "desktop--chat-empty": verifyChatEmpty,
   "desktop--settings-preferences": verifySettingsPreferences,
-  "desktop--training-loading": verifyTrainingLoading,
 } satisfies Readonly<Record<NativeScenarioId, ScenarioVerifier>>;
 
 export async function verifyNativeScenario(
@@ -570,11 +528,11 @@ export async function verifySettingsMutationRecovery(info: TestInfo): Promise<vo
         row.style.removeProperty("padding-inline");
         await new Promise(requestAnimationFrame);
       `);
-      await navigate(harness, "Training");
+      await navigate(harness, "Calendar");
       await waitFor<boolean>(
         harness,
-        `document.querySelector('section[aria-label="Training"]') !== null`,
-        "Training during regression recovery",
+        `document.querySelector('section[aria-label="Calendar"]') !== null`,
+        "Calendar during regression recovery",
       );
       await navigate(harness, "Settings");
       await waitFor<boolean>(

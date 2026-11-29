@@ -2,15 +2,13 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { expect, test, type Browser, type Page, type PlaywrightWorkerArgs } from "@playwright/test";
 import {
-  expect,
-  test,
-  type Browser,
-  type Locator,
-  type Page,
-  type PlaywrightWorkerArgs,
-} from "@playwright/test";
-import { PlanChangeWorkoutSchema, PlanCreationDraftSchema } from "@enduragent/coach-contract";
+  PlanChangeWorkoutSchema,
+  PlanCreationDraftSchema,
+  type PlanChangeIntent,
+} from "@enduragent/coach-contract";
+import { askForChange } from "../helpers/calendar-app.js";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
@@ -176,63 +174,13 @@ function changeCard(scenario: Scenario, title: string, status: string) {
     .filter({ has: scenario.page.getByText(status, { exact: true }) });
 }
 
-async function openChanges(scenario: Scenario) {
-  await scenario.page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("button", { name: "Plan", exact: true })
-    .click();
-  await scenario.page
-    .getByRole("region", { name: "Plan library", exact: true })
-    .getByRole("button", { name: "Change one thing", exact: true })
-    .click();
-  await expect(changes(scenario).last()).toBeVisible();
-}
-
-async function pickOptionWithKeyboard(scenario: Scenario, select: Locator, name: string) {
-  await select.click();
-  const listbox = scenario.page.getByRole("listbox");
-  const option = listbox.getByRole("option", { name, exact: true });
-  await expect(option).toHaveCount(1);
-  const parkMouseAwayFromHoverHighlight = () => scenario.page.mouse.move(0, 0);
-  await parkMouseAwayFromHoverHighlight();
-  const options = listbox.getByRole("option");
-  for (let presses = await options.count(); presses >= 0; presses -= 1) {
-    const distance = await options.evaluateAll(
-      (elements, target) =>
-        elements.findIndex((element) => element.textContent?.trim() === target) -
-        elements.findIndex((element) => element.hasAttribute("data-highlighted")),
-      name,
-    );
-    if (distance === 0) break;
-    await scenario.page.keyboard.press(distance > 0 ? "ArrowDown" : "ArrowUp");
-  }
-  await expect(option).toBeFocused();
-  await scenario.page.keyboard.press("Enter");
-  await expect(listbox).toBeHidden();
-  await expect(select).toContainText(name);
-}
-
-async function editEvent(scenario: Scenario, operation: string) {
-  const editor = changes(scenario).getByRole("region", {
-    name: "What needs to change?",
-    exact: true,
-  });
-  if (!(await editor.isVisible())) await openChanges(scenario);
-  await pickOptionWithKeyboard(
-    scenario,
-    editor.getByRole("combobox", { name: "Change", exact: true }),
-    "Supporting Event",
-  );
-  await pickOptionWithKeyboard(
-    scenario,
-    editor.getByRole("combobox", { name: "Supporting Event operation", exact: true }),
-    operation,
-  );
-  return editor;
-}
-
-async function previewEvent(scenario: Scenario, title: string) {
-  await changes(scenario).getByRole("button", { name: "Preview change", exact: true }).click();
+async function previewEvent(
+  scenario: Scenario,
+  title: string,
+  text: string,
+  intent: PlanChangeIntent,
+) {
+  await askForChange(scenario, text, intent);
   const card = changeCard(scenario, title, "Pending");
   await expect(card.getByRole("heading", { name: title, exact: true })).toBeFocused();
   await expect(card.getByText("Supporting Events before", { exact: true })).toBeVisible();
@@ -266,24 +214,35 @@ for (const appearance of appearances) {
     test.setTimeout(120_000);
     const scenario = await launch(playwright, appearance);
     try {
-      await openChanges(scenario);
-      const editor = await editEvent(scenario, "Add a Supporting Event");
-      await editor.getByRole("textbox", { name: "Event name", exact: true }).fill("Meadow ride");
-      await editor.getByLabel("Event date", { exact: true }).fill("1998-01-10");
-      await pickOptionWithKeyboard(
-        scenario,
-        editor.getByRole("combobox", { name: "Plan role", exact: true }),
-        "Training",
-      );
-      await capture(scenario, "manual-editor");
-      await editor.getByLabel("Event date", { exact: true }).fill("1998-01-09");
-      await editor.getByRole("button", { name: "Preview change", exact: true }).click();
-      await expect(editor.getByRole("alert")).toHaveText(
+      await askForChange(scenario, "Add Meadow ride on 9 January as a training ride", {
+        kind: "supporting-event",
+        operation: "add",
+        name: "Meadow ride",
+        date: "1998-01-09",
+        role: "Training",
+      });
+      const conflict = scenario.page.getByRole("region", {
+        name: "I could not check that answer",
+        exact: true,
+      });
+      await expect(conflict.getByRole("alert")).toHaveText(
         "The event date conflicts with a confirmed training limit.",
       );
       await capture(scenario, "invalid-event-date");
-      await editor.getByLabel("Event date", { exact: true }).fill("1998-01-10");
-      const addedCard = await previewEvent(scenario, "Add a Supporting Event");
+      await conflict.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(conflict).toHaveCount(0);
+      const addedCard = await previewEvent(
+        scenario,
+        "Add a Supporting Event",
+        "Add Meadow ride on 10 January as a training ride",
+        {
+          kind: "supporting-event",
+          operation: "add",
+          name: "Meadow ride",
+          date: "1998-01-10",
+          role: "Training",
+        },
+      );
       await expect(
         addedCard.getByText("Meadow ride · 10 Jan 1998 · Training", { exact: true }),
       ).toBeVisible();
@@ -307,16 +266,12 @@ for (const appearance of appearances) {
         date: "1998-01-10",
       });
 
-      const roleEditor = await editEvent(scenario, "Change a Supporting Event role");
-      await expect(
-        roleEditor.getByRole("combobox", { name: "Accepted Supporting Event", exact: true }),
-      ).toContainText("Meadow ride");
-      await pickOptionWithKeyboard(
+      const roleCard = await previewEvent(
         scenario,
-        roleEditor.getByRole("combobox", { name: "Plan role", exact: true }),
-        "Important",
+        "Change a Supporting Event role",
+        "Meadow ride is important",
+        { kind: "supporting-event", operation: "role", eventId: "event-1", role: "Important" },
       );
-      const roleCard = await previewEvent(scenario, "Change a Supporting Event role");
       await expect(
         roleCard.getByText("Meadow ride · 10 Jan 1998 · Important", { exact: true }),
       ).toBeVisible();
@@ -350,11 +305,12 @@ for (const appearance of appearances) {
         eventWorkout?.id,
       );
 
-      const nameEditor = await editEvent(scenario, "Rename a Supporting Event");
-      await nameEditor
-        .getByRole("textbox", { name: "Event name", exact: true })
-        .fill("Meadow loop");
-      const renameCard = await previewEvent(scenario, "Rename a Supporting Event");
+      const renameCard = await previewEvent(
+        scenario,
+        "Rename a Supporting Event",
+        "Call Meadow ride Meadow loop",
+        { kind: "supporting-event", operation: "name", eventId: "event-1", name: "Meadow loop" },
+      );
       await expect(renameCard.getByText("No Workout changes.", { exact: true })).toBeVisible();
       await expect(
         renameCard.getByText("Meadow loop · 10 Jan 1998 · Important", { exact: true }),
@@ -368,8 +324,12 @@ for (const appearance of appearances) {
       expect(renamed.weeks).toEqual(important.weeks);
       expect(renamed.supportingEvents[0]).toMatchObject({ id: event.id, name: "Meadow loop" });
 
-      await editEvent(scenario, "Remove a Supporting Event");
-      const removal = await previewEvent(scenario, "Remove a Supporting Event");
+      const removal = await previewEvent(
+        scenario,
+        "Remove a Supporting Event",
+        "Take Meadow loop out of the Plan",
+        { kind: "supporting-event", operation: "remove", eventId: "event-1" },
+      );
       await expect(removal.getByText("None", { exact: true })).toBeVisible();
       const removed = await applyEvent(scenario, "Remove a Supporting Event");
       expect(removed.supportingEvents).toEqual([]);
@@ -404,15 +364,19 @@ for (const appearance of appearances) {
     test.setTimeout(90_000);
     const scenario = await launch(playwright, appearance, true);
     try {
-      await openChanges(scenario);
-      const editor = await editEvent(scenario, "Add a Supporting Event");
-      await pickOptionWithKeyboard(
+      const pending = await previewEvent(
         scenario,
-        editor.getByRole("combobox", { name: "Synchronized event", exact: true }),
-        "Local supporting ride · Intervals.icu event",
+        "Add a Supporting Event",
+        "Add the Local supporting ride from intervals.icu",
+        {
+          kind: "supporting-event",
+          operation: "add",
+          name: "Local supporting ride",
+          date: "1998-01-10",
+          role: "Training",
+          providerId: "17",
+        },
       );
-      await capture(scenario, "synchronized-editor");
-      const pending = await previewEvent(scenario, "Add a Supporting Event");
       await expect(
         pending.getByText("Local supporting ride · 10 Jan 1998 · Training", { exact: true }),
       ).toBeVisible();

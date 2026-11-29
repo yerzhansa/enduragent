@@ -13,6 +13,7 @@ import { createMemoryPlanCalendar } from "../../../apps/desktop/tests/helpers/pl
 import { createPlanCalendarDrain } from "../src/plan-calendar-drain.js";
 import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
 import { createPlanCreationOperations } from "../src/plan-creation-operations.js";
+import { manualTimers, type Later } from "./helpers/manual-timers.js";
 
 const closedOn = 19980902;
 const retryableCleanup = "Calendar cleanup failed. Retry available.";
@@ -35,7 +36,11 @@ function pausingReads(store: SqlStoreOf, afterRead: (sql: string) => Promise<voi
   });
 }
 
-async function harness(start = closedOn, afterDrainRead?: (sql: string) => Promise<void>) {
+async function harness(
+  start = closedOn,
+  afterDrainRead?: (sql: string) => Promise<void>,
+  later?: Later,
+) {
   const store = openSqliteStorage(":memory:");
   await runMigrations(store, MIGRATIONS);
   let sequence = 100;
@@ -69,6 +74,7 @@ async function harness(start = closedOn, afterDrainRead?: (sql: string) => Promi
     calendar,
     logger: { warn: vi.fn() },
     ftp: { athleteId: () => "i1998" },
+    ...(later === undefined ? {} : { later }),
   });
   const calendarOperations = createPlanCalendarOperations({
     store,
@@ -84,7 +90,7 @@ async function harness(start = closedOn, afterDrainRead?: (sql: string) => Promi
     },
   });
   onTestFinished(async () => {
-    await drain.idle();
+    await drain.close();
     await store.close();
   });
   const activate = async (approve = true) => {
@@ -205,10 +211,11 @@ async function harness(start = closedOn, afterDrainRead?: (sql: string) => Promi
     },
     store,
     replacing: async () => (await read()).replacing,
+    oldPlanCleanup: async () => (await read()).oldPlanCleanup,
     sendsFrom: async () => (await read()).plan?.sendsFromDateKey,
     cleanup: (planId: string) => reconciliation.readLatestJob(planId, "cleanup"),
     retry: async () => {
-      await creation["plan.list"]({ retryCalendar: true });
+      await calendarOperations["plan.calendar"]({ action: "send-again" });
       await drain.kick();
     },
     writesOf: (planId: string) =>
@@ -245,8 +252,8 @@ async function mirroredPlanEndedWhileDeletesFail() {
   return { test, oldPlan, newPlan };
 }
 
-async function mirroredPlanReplacedWhileDeletesFail(approve = true) {
-  const test = await harness();
+async function mirroredPlanReplacedWhileDeletesFail(approve = true, later?: Later) {
+  const test = await harness(closedOn, undefined, later);
   const oldPlan = await test.activate();
   await test.drain.kick();
   const oldDates = test.datesOf(oldPlan);
@@ -258,6 +265,107 @@ async function mirroredPlanReplacedWhileDeletesFail(approve = true) {
 }
 
 describe("Plan calendar cleanup barrier", () => {
+  it("shows the banner after the first failed background try", async () => {
+    const { test } = await mirroredPlanReplacedWhileDeletesFail();
+    await test.drain.kick();
+
+    expect(await test.oldPlanCleanup()).toMatchObject({ status: "failed", quiet: false });
+  });
+
+  it("tries a failed cleanup again every 15 minutes in the background, five tries in all", async () => {
+    const timers = manualTimers();
+    const { test, oldPlan } = await mirroredPlanReplacedWhileDeletesFail(true, timers.later);
+    await test.drain.kick();
+    expect(await test.cleanup(oldPlan)).toMatchObject({ status: "failed", failureCount: 1 });
+
+    const early = test.calendar.deletes.length;
+    test.advanceMs(60_000);
+    await test.drain.kick();
+    expect(test.calendar.deletes, "a kick before 15 minutes have passed").toHaveLength(early);
+
+    for (let tries = 2; tries <= 5; tries += 1) {
+      expect(timers.delays(), `the timer before try ${tries}`).toEqual([
+        tries === 2 ? 840_000 : 900_000,
+      ]);
+      test.advanceMs(tries === 2 ? 840_000 : 900_000);
+      timers.fire();
+      await test.drain.idle();
+      expect(await test.cleanup(oldPlan)).toMatchObject({ status: "failed", failureCount: tries });
+    }
+
+    expect(timers.delays(), "no timer after the fifth try").toEqual([]);
+    const deletes = test.calendar.deletes.length;
+    test.advanceMs(7_200_000);
+    await test.drain.kick();
+    expect(test.calendar.deletes, "no background try after the fifth").toHaveLength(deletes);
+  });
+
+  it("counts a Retry as one extra try that leaves the background tries where they were", async () => {
+    const timers = manualTimers();
+    const { test, oldPlan } = await mirroredPlanReplacedWhileDeletesFail(true, timers.later);
+    await test.drain.kick();
+    test.advanceMs(300_000);
+    const deletes = test.calendar.deletes.length;
+
+    await test.calendarOperations["plan.calendar"]({ action: "send-again" });
+    await test.drain.kick();
+
+    expect(test.calendar.deletes.length, "Retry tried again").toBeGreaterThan(deletes);
+    expect(await test.cleanup(oldPlan)).toMatchObject({ status: "failed", failureCount: 1 });
+    expect(timers.delays(), "the next background try stays 15 minutes after the first").toEqual([
+      600_000,
+    ]);
+    test.advanceMs(600_000);
+    timers.fire();
+    await test.drain.idle();
+    expect(await test.cleanup(oldPlan)).toMatchObject({ status: "failed", failureCount: 2 });
+  });
+
+  it("tries again 15 minutes after a Retry made once a background try was due, and not before", async () => {
+    const timers = manualTimers();
+    const { test, oldPlan } = await mirroredPlanReplacedWhileDeletesFail(true, timers.later);
+    await test.drain.kick();
+    test.advanceMs(1_200_000);
+
+    await test.retry();
+    const deletes = test.calendar.deletes.length;
+
+    expect(timers.delays(), "the next background try").toEqual([900_000]);
+    await test.drain.kick();
+    test.advanceMs(-240_000);
+    timers.fire();
+    await test.drain.idle();
+    expect(test.calendar.deletes, "no second round of deletes").toHaveLength(deletes);
+    expect(timers.delays(), "after the clock went back").toEqual([1_140_000]);
+    expect(await test.cleanup(oldPlan)).toMatchObject({ status: "failed", failureCount: 1 });
+  });
+
+  it("waits a second before it tries again after a run that could not try the due cleanup", async () => {
+    const timers = manualTimers();
+    let failReads = false;
+    const test = await harness(
+      closedOn,
+      async (sql) => {
+        if (failReads && sql === "SELECT plan_id FROM planning_plan WHERE plan_id=?")
+          throw new Error("disk I/O error");
+      },
+      timers.later,
+    );
+    await test.activate();
+    await test.drain.kick();
+    test.calendar.refuseDeletes = true;
+    await test.activate();
+    await test.drain.kick();
+    expect(timers.delays()).toEqual([900_000]);
+
+    test.advanceMs(900_000);
+    failReads = true;
+    timers.fire();
+    await test.drain.idle();
+
+    expect(timers.delays()).toEqual([1_000]);
+  });
+
   it("writes no new-Plan workout while the old Plan's cleanup keeps failing", async () => {
     const { test, oldPlan, newPlan } = await mirroredPlanReplacedWhileDeletesFail();
     for (let run = 0; run < 7; run += 1) {
@@ -265,7 +373,7 @@ describe("Plan calendar cleanup barrier", () => {
       await test.drain.kick();
     }
 
-    expect(await test.cleanup(oldPlan)).toMatchObject({ status: "failed", failureCount: 7 });
+    expect(await test.cleanup(oldPlan)).toMatchObject({ status: "failed", failureCount: 5 });
     expect(
       test.writesOf(newPlan),
       "new Plan workouts written while the old Plan's cleanup is not verified",
@@ -273,7 +381,7 @@ describe("Plan calendar cleanup barrier", () => {
 
     test.calendar.refuseDeletes = false;
     test.advanceMs(900_000);
-    await test.drain.kick();
+    await test.retry();
 
     expect(await test.cleanup(oldPlan)).toMatchObject({ status: "verified" });
     expect(test.datesOf(oldPlan)).toEqual([closedOn]);
@@ -320,7 +428,7 @@ describe("Plan calendar cleanup barrier", () => {
   it("offers Retry on a cleanup that failed five times and runs it again at once", async () => {
     const { test, oldPlan, newPlan } = await mirroredPlanReplacedWhileDeletesFail();
     for (let run = 0; run < 5; run += 1) {
-      test.advanceMs(1_000);
+      test.advanceMs(900_000);
       await test.drain.kick();
     }
     expect(await test.cleanup(oldPlan)).toMatchObject({ status: "failed", failureCount: 5 });
@@ -337,11 +445,9 @@ describe("Plan calendar cleanup barrier", () => {
 
     test.calendar.refuseDeletes = false;
     const lists = test.calendar.lists.length;
+    test.advanceMs(900_000);
     await test.drain.kick();
-    expect(
-      test.calendar.lists,
-      "the automatic retry waits 15 minutes after five failures",
-    ).toHaveLength(lists);
+    expect(test.calendar.lists, "no background try after five").toHaveLength(lists);
 
     await test.retry();
 
@@ -431,7 +537,7 @@ describe("Plan calendar cleanup barrier", () => {
   it("runs a cleanup that failed five times again when the athlete approves", async () => {
     const { test, oldPlan, newPlan } = await mirroredPlanEndedWhileDeletesFail();
     for (let run = 0; run < 5; run += 1) {
-      test.advanceMs(1_000);
+      test.advanceMs(900_000);
       await test.drain.kick();
     }
     expect(await test.cleanup(oldPlan)).toMatchObject({ status: "failed", failureCount: 5 });
@@ -446,7 +552,7 @@ describe("Plan calendar cleanup barrier", () => {
   it("runs a cleanup that failed five times again when the Calendar's Retry sends again", async () => {
     const { test, oldPlan, newPlan } = await mirroredPlanReplacedWhileDeletesFail();
     for (let run = 0; run < 6; run += 1) {
-      test.advanceMs(1_000);
+      test.advanceMs(900_000);
       await test.drain.kick();
     }
     expect(await test.cleanup(oldPlan)).toMatchObject({ status: "failed", failureCount: 5 });
@@ -948,5 +1054,197 @@ describe("Replace as one Change Set", () => {
       status: "waiting-for-approve",
     });
     expect(history?.plan.calendar).toMatchObject({ status: "waiting-for-approve" });
+  });
+});
+
+describe("the Calendar's old Plan cleanup", () => {
+  async function failingDeletes(cause: unknown, deleteFirst = false) {
+    const test = await harness();
+    const oldPlan = await test.activate();
+    await test.drain.kick();
+    const deleteEvent = test.calendar.deleteEvent.bind(test.calendar);
+    test.calendar.deleteEvent = async (input: { eventId: number }) => {
+      if (deleteFirst) await deleteEvent(input);
+      throw new Error("Intervals calendar request failed.", { cause });
+    };
+    const newPlan = await test.activate();
+    await test.drain.kick();
+    return { test, oldPlan, newPlan };
+  }
+
+  it("counts only the workouts that failed, not 0 when only a duplicate was refused", async () => {
+    const test = await harness();
+    const oldPlan = await test.activate();
+    await test.drain.kick();
+    const original = test.calendar.events.find(
+      (event) =>
+        event.externalId?.startsWith(planMirrorExternalIdPrefix(oldPlan)) === true &&
+        event.dateKey > closedOn,
+    );
+    if (original === undefined) throw new Error("Expected an old workout after today");
+    const duplicateId = 9_000;
+    test.calendar.events.push({ ...original, id: duplicateId });
+    const deleteEvent = test.calendar.deleteEvent.bind(test.calendar);
+    test.calendar.deleteEvent = async (input: { eventId: number }) => {
+      if (input.eventId === duplicateId)
+        throw new Error("Intervals calendar request failed.", {
+          cause: { kind: "Forbidden", status: 403, body: null },
+        });
+      await deleteEvent(input);
+    };
+    await test.activate();
+    await test.drain.kick();
+
+    expect(await test.oldPlanCleanup()).toMatchObject({
+      status: "failed",
+      left: 1,
+      reason: "refused",
+    });
+  });
+
+  it.each([
+    [
+      "an answer the app could not read",
+      { kind: "Validation", issues: [{ path: "", message: "Response body was not valid JSON" }] },
+      "no-answer",
+    ],
+    ["too many requests", { kind: "RateLimit", status: 429, retryAfterMs: 1_000, body: null }],
+    ["a timeout", { kind: "Timeout", message: "timed out" }],
+    ["a network failure", { kind: "Network", message: "Network request failed" }],
+  ])("files %s under its reason", async (_name, cause, reason = "no-answer") => {
+    const { test } = await failingDeletes(cause, true);
+
+    expect(await test.oldPlanCleanup()).toMatchObject({ status: "failed", reason });
+  });
+
+  it("counts a workout already gone from intervals.icu when it deletes it as removed", async () => {
+    const { test, oldPlan, newPlan } = await failingDeletes(
+      { kind: "NotFound", status: 404, body: null },
+      true,
+    );
+
+    expect(await test.cleanup(oldPlan)).toMatchObject({ status: "verified" });
+    expect(await test.oldPlanCleanup()).toBeNull();
+    expect(test.datesOf(oldPlan)).toEqual([closedOn]);
+    expect(test.writesOf(newPlan).length).toBeGreaterThan(0);
+  });
+
+  it("shows an ended Plan's failed cleanup with no Plan active, and Retry clears it", async () => {
+    const test = await harness();
+    const oldPlan = await test.activate();
+    await test.drain.kick();
+    const later = test.datesOf(oldPlan).filter((dateKey) => dateKey > closedOn);
+    expect(later.length).toBeGreaterThan(0);
+    test.calendar.refuseDeletes = true;
+    await test.end(oldPlan);
+    await test.drain.kick();
+
+    expect(await test.oldPlanCleanup()).toMatchObject({
+      status: "failed",
+      closed: "ended",
+      left: later.length,
+      reason: "refused",
+      quiet: false,
+    });
+
+    test.calendar.refuseDeletes = false;
+    await test.retry();
+    expect(await test.oldPlanCleanup()).toBeNull();
+    expect(test.datesOf(oldPlan)).toEqual([closedOn]);
+  });
+
+  it("keeps an ended Plan's wording after a new Plan starts", async () => {
+    const { test } = await mirroredPlanEndedWhileDeletesFail();
+
+    expect(await test.oldPlanCleanup()).toMatchObject({ status: "failed", closed: "ended" });
+  });
+
+  it("words a replaced Plan's cleanup as the new Plan's", async () => {
+    const { test } = await mirroredPlanReplacedWhileDeletesFail();
+    expect(await test.oldPlanCleanup()).toMatchObject({ status: "running", closed: "replaced" });
+    await test.drain.kick();
+
+    expect(await test.oldPlanCleanup()).toMatchObject({ status: "failed", closed: "replaced" });
+  });
+
+  it("reports no count when intervals.icu could not list a Plan the app never sent", async () => {
+    const test = await harness();
+    const oldPlan = await test.activate(false);
+    await test.drain.kick();
+    expect(test.datesOf(oldPlan)).toEqual([]);
+    test.calendar.failNextList = true;
+    await test.end(oldPlan);
+    await test.drain.kick();
+
+    expect(await test.oldPlanCleanup()).toMatchObject({
+      status: "failed",
+      closed: "ended",
+      left: 0,
+      reason: "no-answer",
+    });
+  });
+
+  it("blames no one when the failure came from the app itself", async () => {
+    const { test } = await failingDeletes(undefined);
+
+    expect(await test.oldPlanCleanup()).toMatchObject({ status: "failed", reason: null });
+  });
+
+  it("says how many old workouts are left and when intervals.icu refused them", async () => {
+    const { test, oldPlan, oldDates, newPlan } = await mirroredPlanReplacedWhileDeletesFail();
+    const later = oldDates.filter((dateKey) => dateKey > closedOn);
+    expect(await test.oldPlanCleanup()).toEqual({
+      status: "running",
+      closed: "replaced",
+      left: later.length,
+    });
+
+    await test.drain.kick();
+    const first = await test.cleanup(oldPlan);
+    expect(await test.oldPlanCleanup()).toEqual({
+      status: "failed",
+      closed: "replaced",
+      left: later.length,
+      failedAtMs: first?.updatedAtMs,
+      reason: "refused",
+      quiet: false,
+    });
+
+    const byHand = test.calendar.events.find(
+      (event) =>
+        event.externalId?.startsWith(planMirrorExternalIdPrefix(oldPlan)) === true &&
+        event.dateKey > closedOn,
+    );
+    if (byHand === undefined) throw new Error("Expected an old workout after today");
+    test.calendar.deleteByAthlete(byHand.id);
+    test.advanceMs(60_000);
+    await test.calendarOperations["plan.calendar"]({ action: "send-again" });
+    await test.drain.kick();
+    const again = await test.cleanup(oldPlan);
+    expect(await test.oldPlanCleanup(), "the workout deleted by hand counts as removed").toEqual({
+      status: "failed",
+      closed: "replaced",
+      left: later.length - 1,
+      failedAtMs: again?.updatedAtMs,
+      reason: "refused",
+      quiet: false,
+    });
+    expect(again?.updatedAtMs).toBeGreaterThan(first?.updatedAtMs ?? Infinity);
+    expect(test.writesOf(newPlan)).toEqual([]);
+
+    test.calendar.refuseDeletes = false;
+    await test.calendarOperations["plan.calendar"]({ action: "send-again" });
+    await test.drain.kick();
+    expect(await test.oldPlanCleanup()).toBeNull();
+    expect(test.datesOf(oldPlan)).toEqual([closedOn]);
+    expect(test.writesOf(newPlan).length).toBeGreaterThan(0);
+  });
+
+  it("says intervals.icu did not answer when the old Plan's workouts could not be listed", async () => {
+    const { test } = await mirroredPlanReplacedWhileDeletesFail();
+    test.calendar.refuseDeletes = false;
+    test.calendar.failNextList = true;
+    await test.drain.kick();
+    expect(await test.oldPlanCleanup()).toMatchObject({ status: "failed", reason: "no-answer" });
   });
 });

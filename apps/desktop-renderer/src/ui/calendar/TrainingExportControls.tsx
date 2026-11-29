@@ -8,7 +8,13 @@ import {
   trainingExportStatusCopy,
   type TrainingExportTarget,
 } from "../../training-export/controller";
-import { overviewStyles as styles } from "./overviewStyles";
+
+const styles = {
+  support: "mt-2 [overflow-wrap:anywhere] text-sm leading-[1.45] text-ink-2",
+  exportControls:
+    "mt-3 flex flex-wrap items-center gap-[9px] [&_label]:text-xs [&_label]:text-ink-2",
+  exportStatus: "mt-2.5 text-xs leading-[1.45] text-ink-2",
+} as const;
 
 const WORKOUT_FORMATS = [
   { value: "zwo", label: "ZWO" },

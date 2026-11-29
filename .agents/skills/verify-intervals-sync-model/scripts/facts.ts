@@ -35,7 +35,6 @@ export interface FlagFact {
 }
 
 const CLIENT = "packages/coach-client/src/client.ts";
-const ANALYSIS = "apps/desktop-renderer/src/activity-analysis/controller.ts";
 const SYNC = "apps/desktop-renderer/src/training-sync.ts";
 const PROVIDER = "apps/desktop-renderer/src/coach-client.ts";
 const BOOT = "apps/desktop-renderer/src/boot.ts";
@@ -58,8 +57,8 @@ const REVIEW_WIRING = "apps/desktop-renderer/src/activity-review/wiring.ts";
 export const FLAGS: readonly FlagFact[] = [
   {
     name: "AnalysisPassesSignal",
-    says: "the ride analysis passes its AbortController's signal to getActivityAnalysis",
-    read: (s) => /\bsignal\b/.test(s.code(s.call(ANALYSIS, '"getActivityAnalysis"'))),
+    says: "Activity review's ride-detail read passes an abort signal to its plan.calendar call",
+    read: (s) => /\bsignal\b/.test(s.code(s.call(REVIEW_WIRING, '"ride-plan-detail"'))),
   },
   {
     name: "AbortLatches",
@@ -256,7 +255,7 @@ export const COVERED: readonly Covered[] = [
   { file: BOOT, needle: "refreshTrainingContext: async () =>", kind: "block", models: "WindowStartsRefresh (invalidate and reload, then the Training and Plan refresh)" },
   { file: BOOT, needle: "refreshQuietly: () =>", kind: "statement", models: "AthleteConfirmsFtp (request({ quiet: true }))" },
   { file: REVIEW_WIRING, needle: "written: () => {", kind: "block", models: "AthleteConfirmsFtp (a quiet sync after the FTP write)" },
-  { file: ANALYSIS, needle: "export function createRideAnalysisController(", kind: "block", models: "AthleteOpensAnalysis; AthleteChangesRide; CoachAnswersStaleAnalysis; AnalysisPassesSignal" },
+  { file: REVIEW_WIRING, needle: "export function startActivityReview(", kind: "block", models: "AthleteOpensAnalysis; AthleteChangesRide; CoachAnswersStaleAnalysis; AnalysisPassesSignal" },
   { file: CHAT, needle: "const failProtocol = (): void =>", kind: "block", models: "ChatDetectsProtocolFault (chat turn)" },
   { file: CHAT, needle: "const failProtocol = (): void =>", kind: "block", nth: 2, models: "ChatDetectsProtocolFault (decision turn)" },
   { file: HEALTH, needle: "follow(coordinator, focusTarget) {", kind: "block", models: "ProviderReconnects (a refresh after every sync result, on focus, and on the sign-in recheck timer)" },

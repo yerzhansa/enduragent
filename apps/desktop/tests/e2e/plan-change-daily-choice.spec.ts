@@ -191,14 +191,6 @@ for (const appearance of appearances) {
         throw new TypeError("Flexible Plan daily choice is unavailable");
       expect(choice.eligible.length).toBeGreaterThan(1);
       expect(initial.workouts).toHaveLength(0);
-      await scenario.page
-        .getByRole("navigation", { name: "Main navigation" })
-        .getByRole("button", { name: "Plan", exact: true })
-        .click();
-      await scenario.page
-        .getByRole("region", { name: "Plan library", exact: true })
-        .getByRole("button", { name: "Change in Chat", exact: true })
-        .click();
       const today = todayCard(scenario);
       await expect(today.getByText("Today", { exact: true })).toBeVisible();
       for (const workout of choice.eligible) {
@@ -307,60 +299,6 @@ for (const appearance of appearances) {
       ).toBeEnabled();
       await today.getByRole("heading").scrollIntoViewIfNeeded();
       await capture(scenario, "restored-choice");
-      await scenario.page
-        .getByRole("navigation", { name: "Main navigation" })
-        .getByRole("button", { name: "Plan", exact: true })
-        .click();
-      await scenario.page
-        .getByRole("region", { name: "Plan library", exact: true })
-        .getByRole("button", { name: "Change in Chat", exact: true })
-        .click();
-      const requestsBeforeChat = scenario.backend.creationRequests.length;
-      const composer = scenario.page.getByRole("combobox", { name: "Message your coach" });
-      await composer.fill("WHAT SHOULD I RIDE TODAY?!");
-      await scenario.page.getByRole("button", { name: "Send message", exact: true }).click();
-      await expect(composer).toHaveValue("");
-      await expect
-        .poll(
-          () =>
-            scenario.backend.creationRequests
-              .slice(requestsBeforeChat)
-              .filter((request) => request.method === "plan_change.preview").length,
-        )
-        .toBe(1);
-      const chatRequests = scenario.backend.creationRequests
-        .slice(requestsBeforeChat)
-        .filter((request) => request.method === "plan_change.preview");
-      expect(PlanChangePreviewRpcParamsSchema.parse(chatRequests[0]?.params)).toMatchObject({
-        planId: scenario.seed.planId,
-        expectedVersion: 3,
-        request: { kind: "text", text: "WHAT SHOULD I RIDE TODAY?!" },
-      });
-      expect(
-        (await scenario.backend.library()).changes.filter((change) => change.status === "pending"),
-      ).toHaveLength(0);
-      const typedCheck = scenario.page.getByRole("region", {
-        name: "Did I read this right?",
-        exact: true,
-      });
-      await expect(typedCheck).toBeVisible();
-      await typedCheck.getByRole("button", { name: "Confirm", exact: true }).click();
-      const chatPending = changeCard(scenario, choiceTitle, "Pending");
-      await expect(chatPending.getByRole("heading")).toBeFocused();
-      await chatPending.scrollIntoViewIfNeeded();
-      await capture(scenario, "chat-choice");
-      await chatPending.getByRole("button", { name: "Cancel", exact: true }).click();
-      await expect(changeCard(scenario, choiceTitle, "Cancelled")).toBeVisible();
-      await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(
-        "Change cancelled. Training is unchanged; the preview remains in history.",
-      );
-      const cancelled = await scenario.backend.inspectActivation();
-      expect(cancelled.workouts).toEqual(restored.workouts);
-      expect(cancelled.revisions).toEqual(restored.revisions);
-      const planValues = (rows: typeof cancelled.planningPlans) =>
-        rows.map(({ updated_at_ms: _updated, hlc_physical_ms: _physical, ...plan }) => plan);
-      expect(planValues(cancelled.planningPlans)).toEqual(planValues(restored.planningPlans));
-      expect((await scenario.backend.library()).active?.todayChoice).toEqual(choice);
     } finally {
       await close(scenario);
     }

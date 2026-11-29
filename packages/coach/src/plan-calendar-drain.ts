@@ -33,10 +33,15 @@ import {
 export interface PlanCalendarDrain {
   kick(options?: { reclaimRunning?: boolean }): Promise<void>;
   idle(): Promise<void>;
+  close(): Promise<void>;
 }
 
-const MIRROR_FAILURE_BUDGET = 5;
-const CLEANUP_RETRY_MS = 900_000;
+export type Later = (delayMs: number, run: () => void) => () => void;
+
+export const MIRROR_FAILURE_BUDGET = 5;
+export const CLEANUP_BACKGROUND_TRIES = 5;
+const BACKGROUND_RETRY_MS = 900_000;
+const SHORTEST_WAIT_MS = 1_000;
 const HELD_OBSERVE_MS = 300_000;
 
 function failureEvent(error: unknown): string {
@@ -90,6 +95,12 @@ async function todaysMirrorJob(
   });
 }
 
+function unrefLater(delayMs: number, run: () => void): () => void {
+  const timer = setTimeout(run, delayMs);
+  timer.unref?.();
+  return () => clearTimeout(timer);
+}
+
 function hasTransactions(store: SqlStore): store is SqlStore & Pick<MigratorStore, "transaction"> {
   return "transaction" in store && typeof store.transaction === "function";
 }
@@ -103,13 +114,17 @@ export function createPlanCalendarDrain(deps: {
   now: () => number;
   logger: { warn(event: string, fields?: Record<string, unknown>): void };
   ftp: { readonly athleteId: () => string | null };
+  later?: Later;
 }): PlanCalendarDrain {
   let active: Promise<void> | undefined;
   const observedAt = new Map<string, number>();
   let rerun = false;
   let reclaimRunning = false;
+  let closed = false;
+  let cancelNextTry: (() => void) | undefined;
+  const later = deps.later ?? unrefLater;
 
-  const run = async (reclaim: boolean): Promise<void> => {
+  const run = async (reclaim: boolean): Promise<number | undefined> => {
     const { store } = deps;
     if (!hasTransactions(store))
       throw new TypeError("Calendar reconciliation requires transactions.");
@@ -133,7 +148,8 @@ export function createPlanCalendarDrain(deps: {
       nowMs: deps.now(),
       leaseMs: reclaim ? 0 : 300_000,
       maxFailures: MIRROR_FAILURE_BUDGET,
-      cleanupRetryMs: CLEANUP_RETRY_MS,
+      cleanupTries: CLEANUP_BACKGROUND_TRIES,
+      cleanupRetryMs: BACKGROUND_RETRY_MS,
     });
     const mirrorDeps = {
       calendar: deps.calendar.mirror,
@@ -253,30 +269,50 @@ export function createPlanCalendarDrain(deps: {
       newId: () => deps.identity.newUlid(),
       nowMs: deps.now(),
     });
-    if (job.status === "failed" && job.failureCount >= MIRROR_FAILURE_BUDGET) return;
     if (job.status === "verified") await repository.reopenJob(job.id, deps.now());
     await repository.beginAttempt(job.id, deps.now());
+    let settled: PlanReconciliationJobRecord;
     try {
       const result = await mirrorPlanCalendar(input, await withDescriber());
       if (result.kind === "list-failed") {
-        await repository.failJob(job.id, "calendar-list-failed", deps.now());
+        settled = await repository.failJob(job.id, "calendar-list-failed", deps.now());
       } else if (result.kind === "ran" && result.failures.length > 0) {
-        await repository.failJob(job.id, jobErrorCode(result.failures[0]), deps.now());
+        settled = await repository.failJob(job.id, jobErrorCode(result.failures[0]), deps.now());
       } else {
-        await repository.verifyJob(job.id, deps.now());
+        settled = await repository.verifyJob(job.id, deps.now());
       }
     } catch (error) {
       deps.logger.warn(failureEvent(error), { planId: plan.id, kind: "mirror", error });
-      await repository.failJob(job.id, "calendar-verification-failed", deps.now());
+      settled = await repository.failJob(job.id, "calendar-verification-failed", deps.now());
     }
     const current = await store.get("SELECT version FROM planning_plan WHERE plan_id=?", [plan.id]);
     if (current?.version !== due.version) rerun = true;
+    return settled.status === "failed" && settled.failureCount < MIRROR_FAILURE_BUDGET
+      ? settled.updatedAtMs + BACKGROUND_RETRY_MS
+      : undefined;
   };
 
-  return {
+  const scheduleNextTry = async (mirrorTryAtMs: number | undefined): Promise<void> => {
+    cancelNextTry?.();
+    cancelNextTry = undefined;
+    const { store } = deps;
+    if (!hasTransactions(store)) return;
+    const cleanupTryAtMs = await createPlanReconciliationRepository(store).readNextCleanupTryAtMs({
+      cleanupTries: CLEANUP_BACKGROUND_TRIES,
+      cleanupRetryMs: BACKGROUND_RETRY_MS,
+    });
+    const due = Math.min(cleanupTryAtMs ?? Infinity, mirrorTryAtMs ?? Infinity);
+    if (due === Infinity || closed) return;
+    cancelNextTry = later(Math.max(SHORTEST_WAIT_MS, due - deps.now()), () => {
+      cancelNextTry = undefined;
+      void drain.kick();
+    });
+  };
+
+  const drain: PlanCalendarDrain = {
     kick(options) {
       reclaimRunning ||= options?.reclaimRunning === true;
-      if (!deps.calendarConnected()) return Promise.resolve();
+      if (closed || !deps.calendarConnected()) return Promise.resolve();
       if (active !== undefined) {
         rerun = true;
         return Promise.resolve();
@@ -284,17 +320,20 @@ export function createPlanCalendarDrain(deps: {
       rerun = false;
       active = Promise.resolve().then(async () => {
         try {
+          let mirrorTryAtMs: number | undefined;
           for (;;) {
             const reclaim = reclaimRunning;
             reclaimRunning = false;
-            try {
-              await run(reclaim);
-            } catch (error) {
+            mirrorTryAtMs = await run(reclaim).catch((error: unknown) => {
               deps.logger.warn("plan_calendar_drain_failed", { error });
-            }
+              return undefined;
+            });
             if (!rerun || !deps.calendarConnected()) break;
             rerun = false;
           }
+          await scheduleNextTry(mirrorTryAtMs).catch((error: unknown) => {
+            deps.logger.warn("plan_calendar_drain_failed", { error });
+          });
         } finally {
           active = undefined;
         }
@@ -304,5 +343,12 @@ export function createPlanCalendarDrain(deps: {
     async idle() {
       while (active !== undefined) await active;
     },
+    async close() {
+      closed = true;
+      cancelNextTry?.();
+      cancelNextTry = undefined;
+      await drain.idle();
+    },
   };
+  return drain;
 }

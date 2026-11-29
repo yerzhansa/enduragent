@@ -1,6 +1,6 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { dateOf, isoWeekday, type FirstDayOfWeek } from "../../calendar/dates";
-import { usePlanDate } from "../plan/plan-date";
+import { usePlanDate } from "../plan-date";
 
 export interface CalendarText {
   duration(seconds: number): string;

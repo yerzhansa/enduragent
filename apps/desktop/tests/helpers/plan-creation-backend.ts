@@ -593,11 +593,6 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
           void drain.kick();
           return result;
         },
-        "plan.list": async (input) => {
-          const result = await host["plan.list"](input);
-          void drain.kick();
-          return result;
-        },
       };
       const changes = this.changes;
       this.changes = {
@@ -763,7 +758,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
   }
 
   async crash(): Promise<void> {
-    void this.calendarDrain?.idle().catch(() => {});
+    void Promise.allSettled([this.calendarDrain?.close()]);
     this.calendarDrain = undefined;
     await this.store?.close();
     this.store = undefined;
@@ -774,7 +769,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
   }
 
   async close(): Promise<void> {
-    await this.calendarIdle();
+    await this.calendarDrain?.close();
     this.calendarDrain = undefined;
     await this.store?.close();
     this.store = undefined;

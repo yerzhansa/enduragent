@@ -89,7 +89,9 @@ class MemoryPlanCalendar implements PlanMirrorCalendarPort {
     await this.delay();
     if (this.failNextList) {
       this.failNextList = false;
-      throw new Error("unavailable");
+      throw new Error("Intervals calendar request failed.", {
+        cause: { kind: "Network", message: "Network request failed" },
+      });
     }
     return this.events.filter(
       (event) => event.dateKey >= input.startDateKey && event.dateKey <= input.endDateKey,
@@ -149,7 +151,10 @@ class MemoryPlanCalendar implements PlanMirrorCalendarPort {
   async deleteEvent(input: { eventId: number }) {
     this.deletes.push(input.eventId);
     await this.delay();
-    if (this.refuseDeletes) throw new Error("forbidden");
+    if (this.refuseDeletes)
+      throw new Error("Intervals calendar request failed.", {
+        cause: { kind: "Forbidden", status: 403, body: null },
+      });
     const index = this.events.findIndex((event) => event.id === input.eventId);
     if (index < 0) throw new Error("missing");
     this.events.splice(index, 1);

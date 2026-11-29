@@ -1,106 +1,59 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test as base, type Browser, type Page } from "@playwright/test";
+import { addCivilDays } from "@enduragent/kernel/planning";
+import { isoDay, rideKey } from "../helpers/calendar-app.js";
 import {
   launchDesktopFixture,
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "../helpers/desktop-fixture.js";
-import { TRAINING_CURRENT_ATHLETE_STATE } from "../helpers/training-current-athlete-state.js";
+import { createMemoryPlanCalendar } from "../helpers/plan-calendar-fake.js";
+import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
 const TOKEN = "r".repeat(43);
-
-interface ScriptRequest {
-  readonly method: string;
-  readonly params: unknown;
-}
+const TODAY = 19980115;
+const SURFACES: readonly ("console" | "stderr" | "dom")[] = ["console", "stderr", "dom"];
 
 function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
+  let settle: { resolve: (value: T) => void; reject: (reason: unknown) => void } | undefined;
+  const promise = new Promise<T>((resolve, reject) => {
+    settle = { resolve, reject };
   });
-  return { promise, resolve, reject };
+  if (settle === undefined) throw new TypeError("Promise executor did not run");
+  return { promise, ...settle };
+}
+
+function field(value: unknown, name: string): unknown {
+  return typeof value === "object" && value !== null ? Reflect.get(value, name) : undefined;
+}
+
+function text(value: unknown, name: string): string {
+  const found = field(value, name);
+  if (typeof found !== "string") throw new TypeError(`Request has no ${name}`);
+  return found;
 }
 
 function response(value: unknown): readonly string[] {
   return [JSON.stringify(value)];
 }
 
-const emptyAttachmentComposer = {
-  schemaVersion: 1,
-  capabilities: {
-    schemaVersion: 1,
-    active: { provider: "test", model: "text-only", transport: "test" },
-    documents: { enabled: true, extensions: ["pdf", "txt", "csv", "docx"] },
-    completedActivities: { enabled: true, extensions: ["fit", "tcx", "gpx"] },
-    plannedWorkouts: { enabled: true, extensions: ["zwo", "erg", "mrc"] },
-    images: {
-      enabled: false,
-      mediaTypes: [],
-      reason: "model_incompatible",
-      source: "maintained_catalogue",
-      checkedAt: "1998-08-22T00:00:00.000Z",
-    },
-  },
-  draft: null,
-} as const;
-
-const runtimeConfig = {
-  schemaVersion: 3,
-  llm: { provider: "codex-agent", model: "synthetic-codex", credential_configured: true },
-  intervals: {
-    athlete_id: "0",
-    credential_configured: true,
-    managedByEnvironment: { athleteId: false },
-  },
-  session: {
-    historyTokenBudgetRatio: 0.3,
-    idleMinutes: 0,
-    dailyResetHour: 4,
-    resetArchiveRetentionDays: 0,
-    timezone: "UTC",
-    managedByEnvironment: {
-      historyTokenBudgetRatio: false,
-      idleMinutes: false,
-      dailyResetHour: false,
-      resetArchiveRetentionDays: false,
-      timezone: false,
-    },
-  },
-} as const;
-
-const syncFrames = [
-  JSON.stringify({ event: { phase: "started", completed: 0, total: 1 } }),
-  JSON.stringify({ event: { phase: "completed", completed: 1, total: 1 } }),
-  JSON.stringify({
-    schemaVersion: 1,
-    backfill: "completed",
-    published: true,
-    referenceSucceeded: true,
-    requests: { store: 2, reference: 1, total: 3 },
-    droppedActivities: {
-      overall: { total: 0, visible: 0, restrictions: [], other: 0 },
-      recent7Days: { total: 0, visible: 0, restrictions: [], other: 0 },
-    },
-  }),
-];
-
 class HoldingCoach {
-  readonly calls: ScriptRequest[] = [];
-  readonly unexpected: string[] = [];
+  readonly calls: string[] = [];
   readonly syncRelease = deferred<void>();
-  readonly analysisRelease = deferred<void>();
+  readonly detailRelease = deferred<void>();
   readonly chatFinish = deferred<string>();
   readonly chatAttached = deferred<void>();
-  readonly analysisRequested = deferred<void>();
+  readonly detailRequested = deferred<void>();
   readonly syncRequested = deferred<void>();
   private emit: ((frame: string) => void) | undefined;
   private queueRevision = 0;
-  constructor() {
-    this.analysisRelease.promise.catch(() => undefined);
-  }
   private queueItems: unknown[] = [];
+
+  constructor(private readonly backend: DesktopFixtureScript) {
+    this.detailRelease.promise.catch(() => undefined);
+  }
 
   emitChat(event: unknown): void {
     this.emit?.(JSON.stringify(event));
@@ -108,7 +61,7 @@ class HoldingCoach {
 
   release(): void {
     this.syncRelease.resolve();
-    this.analysisRelease.reject(new Error("fixture closed"));
+    this.detailRelease.reject(new Error("fixture closed"));
     this.chatFinish.resolve("Closed.");
   }
 
@@ -118,120 +71,105 @@ class HoldingCoach {
 
   readonly script: DesktopFixtureScript = {
     onStreamRequest: async (value, emitFrame) => {
-      const request = value as ScriptRequest;
-      this.calls.push(request);
-      if (request.method !== "resumeChatQueue") {
-        this.unexpected.push(`stream:${request.method}`);
-        throw new Error(`Unexpected stream request ${request.method}`);
+      const method = text(value, "method");
+      this.calls.push(method);
+      if (method !== "resumeChatQueue") {
+        const stream = this.backend.onStreamRequest;
+        if (stream === undefined) throw new TypeError("The backend fake has no streamed requests");
+        return stream(value, emitFrame);
       }
       this.emit = emitFrame;
       this.chatAttached.resolve();
-      const text = await this.chatFinish.promise;
+      const reply = await this.chatFinish.promise;
       this.queueItems = [];
       this.queueRevision += 1;
-      return JSON.stringify({ snapshot: this.snapshot(), response: { text } });
+      return JSON.stringify({ snapshot: this.snapshot(), response: { text: reply } });
     },
     onRequest: async (value) => {
-      const request = value as ScriptRequest;
-      this.calls.push(request);
-      switch (request.method) {
-        case "getSetupStatus":
-          return response({ schemaVersion: 1, durableTrainingData: true });
-        case "getLanguagePreference":
-          return response({ value: null });
-        case "setLanguagePreference":
-          return response(request.params);
-        case "getUnitsPreference":
-          return response({ value: "metric", source: "default" });
-        case "setUnitsPreference":
-          return response({ value: "metric", source: "cycling" });
-        case "getChatQueue":
-          return response(this.snapshot());
-        case "enqueueChatMessage": {
-          const params = request.params as { submissionId: string; text: string };
-          this.queueRevision += 1;
-          this.queueItems = [
-            {
-              queuedMessageId: `queued-${this.queueRevision}`,
-              messageId: `message-${this.queueRevision}`,
-              submissionId: params.submissionId,
-              attachmentIds: [],
-              text: params.text,
-              kind: "ordinary",
-              position: 0,
-              restored: false,
-            },
-          ];
-          return response(this.snapshot());
-        }
-        case "getChatAttachmentComposer":
-        case "saveChatAttachmentDraftText":
-        case "removeChatAttachment":
-        case "retryChatAttachment":
-        case "selectChatAttachmentWorkout":
-        case "clearChatAttachmentDraft":
-          return response(emptyAttachmentComposer);
-        case "hasSession":
-          return response({ hasSession: true });
-        case "getCoachDecision":
-          return response({ decision: null });
-        case "getTranscriptPage":
-        case "getArchivedTranscriptPage":
-          return response({ schemaVersion: 1, status: "page", turns: [], nextCursor: null });
-        case "listArchivedConversations":
-          return response({ schemaVersion: 1, conversations: [], truncated: false });
-        case "resumePlanningRequests":
-          return response({ deliveries: [] });
-        case "listPlanningRequests":
-          return response({ deliveries: [], planCreation: null });
-        case "getSpendSummary":
-          return response({
-            schemaVersion: 1,
-            currency: "USD",
-            today: { spend: 0, cap: null },
-            routes: [],
-          });
-        case "getAthleteState":
-          return response(TRAINING_CURRENT_ATHLETE_STATE);
-        case "getRuntimeConfig":
-          return response(runtimeConfig);
-        case "configureRuntime":
-          return response({
-            schemaVersion: 3,
-            status: "applied",
-            applied: { llm: true, intervals: true, session: true },
-          });
-        case "sync":
-          this.syncRequested.resolve();
-          await this.syncRelease.promise;
-          return syncFrames;
-        case "getActivityAnalysis":
-          this.analysisRequested.resolve();
-          await this.analysisRelease.promise;
-          throw new Error("unreachable");
-        case "getPlanState":
-        case "plan.list":
-          throw new Error("Plan unavailable in this fixture");
-        default:
-          this.unexpected.push(request.method);
-          throw new Error(`Unexpected Coach request: ${request.method}`);
+      const method = text(value, "method");
+      this.calls.push(method);
+      const params = field(value, "params");
+      if (method === "getChatQueue") return response(this.snapshot());
+      if (method === "enqueueChatMessage") {
+        this.queueRevision += 1;
+        this.queueItems = [
+          {
+            queuedMessageId: `queued-${this.queueRevision}`,
+            messageId: `message-${this.queueRevision}`,
+            submissionId: text(params, "submissionId"),
+            attachmentIds: [],
+            text: text(params, "text"),
+            kind: "ordinary",
+            position: 0,
+            restored: false,
+          },
+        ];
+        return response(this.snapshot());
       }
+      if (method === "sync") {
+        this.syncRequested.resolve();
+        await this.syncRelease.promise;
+      }
+      if (method === "plan.calendar" && field(params, "action") === "ride-plan-detail") {
+        this.detailRequested.resolve();
+        await this.detailRelease.promise;
+      }
+      return this.backend.onRequest(value);
     },
   };
 }
 
 interface Desktop {
   readonly page: Page;
-  readonly fixture: RunningDesktopFixture;
   readonly coach: HoldingCoach;
+  readonly fileRequests: readonly string[];
+  readonly matchedFile: string;
 }
 
 const test = base.extend<{ desktop: Desktop }>({
   desktop: async ({ playwright }, use, testInfo) => {
-    const coach = new HoldingCoach();
+    const scratch = await mkdtemp(join(tmpdir(), "ride-review-slow-"));
+    const calendar = createMemoryPlanCalendar();
+    const backend = new PlanCreationBackend(join(scratch, "store.db"), false, true, {
+      calendar,
+      calendarConnected: true,
+    });
+    const coach = new HoldingCoach(backend.script);
+    let matchedFile = "";
     let fixture: RunningDesktopFixture | undefined;
     let browser: Browser | undefined;
     try {
+      backend.setCivilDate("1998-01-05");
+      await backend.open();
+      const seed = await backend.seedActiveTraining();
+      if (seed.planId === null) throw new TypeError("Training Plan was not activated");
+      await backend.calendarIdle();
+      backend.setCivilDate(isoDay(TODAY));
+      const matched = (await backend.physicalWorkouts(seed.planId))
+        .flatMap(({ id, dateKey }) =>
+          dateKey !== null && dateKey < TODAY ? [{ id, dateKey }] : [],
+        )
+        .sort((left, right) => right.dateKey - left.dateKey)[0];
+      if (matched === undefined) throw new TypeError("Training Plan has no Workout before today");
+      await backend.seedCalendarRide({
+        key: rideKey(1),
+        dateKey: matched.dateKey,
+        name: "Synthetic road ride",
+        movingS: 3_600,
+        distanceM: 28_000,
+        averageWatts: 180,
+        file: { laps: [3_600], held: true },
+        match: { planId: seed.planId, planWorkoutId: matched.id, decision: "confirmed" },
+      });
+      await backend.seedCalendarRide({
+        key: rideKey(2),
+        dateKey: addCivilDays(matched.dateKey, -1),
+        name: "Synthetic gravel ride",
+        movingS: 3_600,
+        distanceM: 28_000,
+      });
+      matchedFile = `i${rideKey(1).slice(0, 6)}${matched.dateKey}`;
+      await backend.recordSuccessfulSync(Date.parse(`${isoDay(TODAY)}T06:00:00Z`));
       fixture = await launchDesktopFixture({
         script: coach.script,
         token: TOKEN,
@@ -239,6 +177,8 @@ const test = base.extend<{ desktop: Desktop }>({
         height: 820,
         colorScheme: "light",
         reducedMotion: true,
+        hidden: true,
+        routeChatAttachmentComposer: true,
         extraEnv: { LANG: "en_US.UTF-8", TZ: "UTC" },
       });
       browser = await playwright.chromium.connectOverCDP(fixture.remoteDebuggingUrl);
@@ -252,40 +192,46 @@ const test = base.extend<{ desktop: Desktop }>({
       await expect(page.locator("[data-shell]")).toHaveAttribute("data-onboarding", "settled", {
         timeout: 30_000,
       });
-      await use({ page, fixture, coach });
+      await page.clock.setFixedTime(new Date(`${isoDay(TODAY)}T12:00:00Z`));
+      await use({ page, coach, fileRequests: backend.rideFiles.requests, matchedFile });
       const failed = testInfo.status !== testInfo.expectedStatus;
       await context.tracing
         .stop(failed ? { path: testInfo.outputPath("trace.zip") } : undefined)
         .catch(() => undefined);
     } finally {
       coach.release();
+      backend.rideFiles.release(matchedFile);
       if (fixture !== undefined) {
-        const surfaces = (["console", "stderr", "dom"] as const).map(
-          (surface) => `${surface}\n${fixture?.readCapturedSurface(surface) ?? ""}`,
+        const running = fixture;
+        const surfaces = SURFACES.map(
+          (surface) => `${surface}\n${running.readCapturedSurface(surface)}`,
         );
-        const { writeFile } = await import("node:fs/promises");
         await writeFile(
           testInfo.outputPath("desktop.log"),
-          [
-            `unexpected coach requests: ${coach.unexpected.join(", ")}`,
-            `coach calls: ${coach.calls.map((call) => call.method).join(", ")}`,
-            ...surfaces,
-          ].join("\n\n"),
+          [`coach calls: ${coach.calls.join(", ")}`, ...surfaces].join("\n\n"),
         ).catch(() => undefined);
       }
       await browser?.close().catch(() => undefined);
-      await fixture?.close();
+      try {
+        await fixture?.close();
+      } finally {
+        try {
+          await backend.close();
+        } finally {
+          await rm(scratch, { recursive: true, force: true });
+        }
+      }
     }
   },
 });
 
-test("moving to another ride while its analysis loads keeps the sync and the coach reply going", async ({
-  desktop,
-}, testInfo) => {
+function rides(page: Page) {
+  return page.getByRole("navigation", { name: "Activities" });
+}
+
+async function streamingReplySyncAndLoadingReview(desktop: Desktop): Promise<void> {
   const { page, coach } = desktop;
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
-  const chip = page.locator("[data-sync-chip]");
-
   const composer = page.locator("textarea#message");
   await expect(composer).toBeEnabled({ timeout: 15_000 });
   await composer.fill("How did my ride go?");
@@ -294,22 +240,25 @@ test("moving to another ride while its analysis loads keeps the sync and the coa
   coach.emitChat({ type: "turn-start", turnId: "turn-repro", chatId: "desktop" });
   coach.emitChat({ type: "text_delta", turnId: "turn-repro", delta: "Your ride looked " });
   await expect(page.locator("[data-chat-status]")).toHaveAttribute("data-chat-status", "streaming");
-
   await page.locator("button.sync-chip").click();
   await coach.syncRequested.promise;
-  await expect(chip).toHaveAttribute("data-status", "syncing");
+  await expect(page.locator("[data-sync-chip]")).toHaveAttribute("data-status", "syncing");
+  await navigation.getByRole("button", { name: "Activity review", exact: true }).click();
+  await expect(rides(page).locator(`[data-ride-id="${rideKey(1)}"]`)).toBeVisible();
+  await coach.detailRequested.promise;
+}
 
-  await navigation.getByRole("button", { name: "Training", exact: true }).click();
-  const rides = page.locator('[data-panel="recent-rides"] button');
-  await rides.first().click();
-  const review = page.locator('section[aria-label="Ride review"]');
-  await expect(review).toBeVisible();
-  await review.locator("summary", { hasText: "Recorded analysis" }).click();
-  await coach.analysisRequested.promise;
+test("moving to another ride while its detail loads keeps the sync and the coach reply going", async ({
+  desktop,
+}, testInfo) => {
+  const { page } = desktop;
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
+  const chip = page.locator("[data-sync-chip]");
+  await streamingReplySyncAndLoadingReview(desktop);
 
-  await page.getByRole("button", { name: "Back to training" }).click();
-  await rides.nth(1).click();
-  await expect(review).toBeVisible();
+  await rides(page)
+    .locator(`[data-ride-id="${rideKey(2)}"]`)
+    .click();
   await page.waitForTimeout(1_500);
   await page.screenshot({ path: testInfo.outputPath("bad-state.png") });
 
@@ -333,35 +282,17 @@ test("moving to another ride while its analysis loads keeps the sync and the coa
     .toHaveAttribute("data-chat-status", "streaming", { timeout: 2_000 });
 });
 
-async function streamingReplySyncAndLoadingAnalysis(desktop: Desktop): Promise<void> {
-  const { page, coach } = desktop;
-  const navigation = page.getByRole("navigation", { name: "Main navigation" });
-  const composer = page.locator("textarea#message");
-  await expect(composer).toBeEnabled({ timeout: 15_000 });
-  await composer.fill("How did my ride go?");
-  await composer.press("Enter");
-  await coach.chatAttached.promise;
-  coach.emitChat({ type: "turn-start", turnId: "turn-repro", chatId: "desktop" });
-  coach.emitChat({ type: "text_delta", turnId: "turn-repro", delta: "Your ride looked " });
-  await expect(page.locator("[data-chat-status]")).toHaveAttribute("data-chat-status", "streaming");
-  await page.locator("button.sync-chip").click();
-  await coach.syncRequested.promise;
-  await expect(page.locator("[data-sync-chip]")).toHaveAttribute("data-status", "syncing");
-  await navigation.getByRole("button", { name: "Training", exact: true }).click();
-  await page.locator('[data-panel="recent-rides"] button').first().click();
-  const review = page.locator('section[aria-label="Ride review"]');
-  await expect(review).toBeVisible();
-  await review.locator("summary", { hasText: "Recorded analysis" }).click();
-  await coach.analysisRequested.promise;
-}
-
-test("path B: a sync that finishes while a ride analysis loads does not cut off the coach reply", async ({
+test("path B: a sync that finishes while a ride's detail and file load does not cut off the coach reply", async ({
   desktop,
 }, testInfo) => {
   const { page, coach } = desktop;
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
-  await streamingReplySyncAndLoadingAnalysis(desktop);
+  await streamingReplySyncAndLoadingReview(desktop);
 
+  coach.detailRelease.resolve();
+  await expect
+    .poll(() => desktop.fileRequests, "the ride's original file is being read")
+    .toContain(desktop.matchedFile);
   coach.syncRelease.resolve();
   await expect(page.locator("[data-sync-chip]")).toHaveAttribute("data-status", "synced");
   await page.waitForTimeout(1_000);
@@ -373,13 +304,13 @@ test("path B: a sync that finishes while a ride analysis loads does not cut off 
   ).toHaveAttribute("data-chat-status", "streaming", { timeout: 2_000 });
 });
 
-test("control: with the analysis left loading and nothing else happening, the sync and the reply keep going", async ({
+test("control: with the detail left loading and nothing else happening, the sync and the reply keep going", async ({
   desktop,
 }) => {
   const { page, coach } = desktop;
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
   const chip = page.locator("[data-sync-chip]");
-  await streamingReplySyncAndLoadingAnalysis(desktop);
+  await streamingReplySyncAndLoadingReview(desktop);
   await page.waitForTimeout(1_500);
 
   await expect(chip).toHaveAttribute("data-status", "syncing");

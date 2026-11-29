@@ -84,6 +84,9 @@ class MemoryReconciliationRepository implements PlanReconciliationRepository {
       resumedCount: 0,
       lastResumedAttempt: null,
       lastErrorCode: null,
+      lastErrorReason: null,
+      lastFailedWorkouts: null,
+      backgroundFailedAtMs: null,
       updatedAtMs: record.createdAtMs,
       completedAtMs: null,
     };
@@ -156,6 +159,10 @@ class MemoryReconciliationRepository implements PlanReconciliationRepository {
           left.createdAtMs - right.createdAtMs ||
           left.id.localeCompare(right.id),
       );
+  }
+
+  async readNextCleanupTryAtMs(): Promise<number | undefined> {
+    return undefined;
   }
 
   async claim(
