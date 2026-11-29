@@ -46,6 +46,7 @@ llm:
 
 - **When OpenRouter falls back.** By OpenRouter's [model fallback guide](https://openrouter.ai/docs/guides/routing/model-fallbacks), any error can trigger a fallback. Its examples are a prompt too long for the model, a moderation flag, rate limiting and downtime. If the last model also fails, you get that model's error.
 - **What you pay.** OpenRouter bills the model that answered, at that model's price.
+- **Prompt caching.** The coach sets up caching for your configured `model`. With an `anthropic/` or `qwen/` model it marks its instructions and your latest message for caching. A backup model from another family answers without that setup, so a reply it gives can cost more.
 - **What the ledger records.** When a model on your list answered any part of a reply, the usage ledger and Settings › Spending show that model, the last one if several did. Otherwise they show your configured `model`, even when OpenRouter names it differently, for example with a dated id. A call that failed keeps your configured `model`. The spend shown for an OpenRouter row is the cost OpenRouter reports.
 - **Scope.**
   - The list applies to your chat model. When memory tidy-up or summaries run on your chat model (the default), they use the list too. A separate `flush_model` or `compact_model` gets no list.

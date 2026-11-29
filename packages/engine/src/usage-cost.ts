@@ -113,14 +113,18 @@ export function cacheReadSavingsUsd(
   return Number.isFinite(savings) && savings >= 0 ? savings : null;
 }
 
+const OPENROUTER_BREAKPOINT_FAMILIES = ["qwen/", "anthropic/"] as const;
+
+export function sendsCacheBreakpoints(provider: string, model: string): boolean {
+  return (
+    provider === "anthropic" ||
+    (provider === "openrouter" &&
+      OPENROUTER_BREAKPOINT_FAMILIES.some((family) => model.startsWith(family)))
+  );
+}
+
 export function classifySpendCaching(provider: string, model: string): SpendCaching {
-  if (provider === "anthropic") return "explicit";
-  if (provider === "openrouter" && model.startsWith("qwen/")) return "explicit";
-  if (
-    provider === "openrouter" &&
-    (model.startsWith("anthropic/") || model.startsWith("google/"))
-  ) {
-    return "unavailable";
-  }
+  if (sendsCacheBreakpoints(provider, model)) return "explicit";
+  if (provider === "openrouter" && model.startsWith("google/")) return "unavailable";
   return "provider-dependent";
 }

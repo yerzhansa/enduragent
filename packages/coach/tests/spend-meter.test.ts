@@ -166,6 +166,49 @@ describe("spend meter service", () => {
     ]);
   });
 
+  it("labels an OpenRouter Anthropic route as explicitly cached and keeps Google unavailable", async () => {
+    await ledger("usage-ledger.jsonl", [
+      line({
+        provider: "openrouter",
+        model: "anthropic/claude-sonnet-5",
+        inputTokens: 12_000,
+        outputTokens: 30,
+        cacheReadTokens: 10_000,
+        cacheWriteTokens: 1_500,
+        providerReportedCostUsd: 0.0031,
+      }),
+      line({
+        provider: "openrouter",
+        model: "google/synthetic",
+        inputTokens: 120,
+        outputTokens: 30,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        providerReportedCostUsd: 0.001,
+      }),
+    ]);
+    const summary = await createSpendMeterService({
+      dataDir: root,
+      configDir,
+      timezone: "UTC",
+      now: () => Date.UTC(1998, 6, 6, 18),
+    }).getSpendSummary();
+
+    expect(summary.routes).toEqual([
+      expect.objectContaining({
+        model: "anthropic/claude-sonnet-5",
+        cacheReadTokens: 10_000,
+        caching: "explicit",
+        disclosure: null,
+      }),
+      expect.objectContaining({
+        model: "google/synthetic",
+        caching: "unavailable",
+        disclosure: expect.stringContaining("caching unavailable"),
+      }),
+    ]);
+  });
+
   it("reuses a ledger aggregate while both retained files and the local date are unchanged", async () => {
     await ledger("usage-ledger.jsonl", [line({ providerReportedCostUsd: 0.1 })]);
     const readLedger = vi.fn(readUsageLedger);

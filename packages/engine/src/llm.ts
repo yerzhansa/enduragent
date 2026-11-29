@@ -7,7 +7,11 @@ import { isKeylessProvider, type ResolvedModelProfile } from "@enduragent/coach-
 import { dirname } from "node:path";
 
 import { splitSystemPromptAtBoundary } from "./agent/system-prompt.js";
-import { priceResolvedModelUsage, resolvedModelCacheReadSavingsUsd } from "./usage-cost.js";
+import {
+  priceResolvedModelUsage,
+  resolvedModelCacheReadSavingsUsd,
+  sendsCacheBreakpoints,
+} from "./usage-cost.js";
 import {
   ASTRA_MODEL,
   callerMaxOutputTokens,
@@ -71,9 +75,8 @@ export function cacheBreakpointKey(
   provider: string,
   model: string,
 ): "anthropic" | "openrouter" | undefined {
-  if (provider === "anthropic") return "anthropic";
-  if (provider === "openrouter" && model.startsWith("qwen/")) return "openrouter";
-  return undefined;
+  if (!sendsCacheBreakpoints(provider, model)) return undefined;
+  return provider === "anthropic" ? "anthropic" : "openrouter";
 }
 
 export class LLM {
