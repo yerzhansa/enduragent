@@ -3,7 +3,7 @@
   "version": "application-ui-extraction-darwin-25-6-v16",
   "reviewedBy": "Claude, Opus 5.5",
   "review": "native-application-regression-reference",
-  "reviewNote": "Placeholder: v15 captures copied without the training-loading scenario, before CI captures replace them. Not yet inspected.",
+  "reviewNote": "Inspected all 16 Electron application captures in light and dark, wide and compact layouts, taken by CI (macos-26) after removing the old Plan and Training pages. The only change from v15 is the sidebar: Plan and Training are gone and Settings moves up under Activity review; the diff images show no other pixel change. The training-loading scenario is removed with its page. The captures record current rendering and do not approve product behavior.",
   "coverage": {
     "projects": 4,
     "scenarios": 4,
