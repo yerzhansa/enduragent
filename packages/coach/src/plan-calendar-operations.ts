@@ -27,6 +27,8 @@ import type { IcuSportSettingsPort } from "./one-ftp-icu.js";
 import { createStoredFtpTestResults, type FtpTestResultSource } from "./one-ftp-tests.js";
 import { readPlanWorkoutDescriber } from "./plan-workout-description.js";
 import { readStartFtp } from "./plan-start-ftp.js";
+import { NO_RIDE_FILE, type RideFilePort } from "./ride-file-icu.js";
+import { rideFileLaps } from "./ride-file-laps.js";
 
 const SEND_AGAIN_WAIT_MS = 20_000;
 
@@ -63,7 +65,7 @@ export interface PlanCalendarOperations {
 export function createPlanCalendarOperations(
   deps: PlanCalendarEditDeps & {
     readonly store: SqlStore & Pick<MigratorStore, "transaction">;
-    readonly calendar: { readonly mirror: CalendarMirrorPort };
+    readonly calendar: { readonly mirror: CalendarMirrorPort; readonly rideFile?: RideFilePort };
     readonly todayDateKey: () => number;
     readonly now: () => number;
     readonly calendarConnected: () => boolean;
@@ -92,6 +94,12 @@ export function createPlanCalendarOperations(
     dateKeyOfMs: deps.dateKeyOfMs,
   });
   const review = createPlanCalendarReview({ ...deps, rideFtp });
+  const laps = rideFileLaps({
+    store: deps.store,
+    file: deps.calendar.rideFile ?? NO_RIDE_FILE,
+    now: deps.now,
+    logger: deps.logger,
+  });
   const describer = () =>
     readPlanWorkoutDescriber({ store: deps.store, athleteId: ftp.athleteId() });
   return {
@@ -131,8 +139,9 @@ export function createPlanCalendarOperations(
         }
         case "ride-plan-detail":
           return readRidePlanDetail(
-            { store: deps.store, todayDateKey: deps.todayDateKey, rideFtp },
+            { store: deps.store, todayDateKey: deps.todayDateKey, rideFtp, laps },
             request.activityId,
+            request.open,
           );
         case "read-review":
           return review.read(request.activityId);

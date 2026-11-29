@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IntervalsClient } from "intervals-icu-api";
 import { createPhysicalRequestLedger, PhysicalRequestLimitError } from "@enduragent/kernel/store";
 import {
+  CHAT_ACTIVITY_FILE_TIMEOUT_MS,
   CHAT_PER_REQUEST_TIMEOUT_MS,
   makeAbortableClient,
   makeChatClient,
@@ -322,6 +323,42 @@ describe("makeChatClient", () => {
         message: "Request aborted",
       },
     });
+  });
+
+  it("gives a ride's original file two minutes to download, and other chat requests 30 s", async () => {
+    vi.useFakeTimers();
+    mockAbortSignalTimeout();
+
+    const client = makeChatClient({
+      apiKey: "test-key",
+      athleteId: "i1",
+      fetch: hungFetch(),
+    });
+
+    let file: Awaited<ReturnType<typeof client.activities.downloadFile>> | undefined;
+    let generated: Awaited<ReturnType<typeof client.activities.downloadFitFile>> | undefined;
+    const downloads = Promise.all([
+      client.activities.downloadFile("i199801").then((value) => {
+        file = value;
+      }),
+      client.activities.downloadFitFile("i199801").then((value) => {
+        generated = value;
+      }),
+    ]);
+
+    await vi.advanceTimersByTimeAsync(CHAT_PER_REQUEST_TIMEOUT_MS);
+    expect(generated).toMatchObject({ ok: false, error: { kind: "Network" } });
+    expect(file).toBeUndefined();
+
+    expect(CHAT_ACTIVITY_FILE_TIMEOUT_MS).toBe(120_000);
+    await vi.advanceTimersByTimeAsync(
+      CHAT_ACTIVITY_FILE_TIMEOUT_MS - CHAT_PER_REQUEST_TIMEOUT_MS - 1,
+    );
+    expect(file).toBeUndefined();
+
+    await vi.advanceTimersByTimeAsync(1);
+    await downloads;
+    expect(file).toEqual({ ok: false, error: { kind: "Network", message: "Request aborted" } });
   });
 
   it("does not retry a POST that fails with HTTP 500", async () => {

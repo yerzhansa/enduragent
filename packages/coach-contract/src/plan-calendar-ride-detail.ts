@@ -123,7 +123,7 @@ export const PlanCalendarRideAlignmentSchema = z.discriminatedUnion("kind", [
   z
     .object({
       kind: z.literal("time"),
-      reason: z.enum(["no-laps", "laps-dont-match"]),
+      reason: z.enum(["reading", "failed", "no-file", "one-lap", "no-laps", "laps-dont-match"]),
       chart: PlanCalendarRideChartSchema,
     })
     .strict(),
@@ -168,6 +168,7 @@ export const PlanCalendarRidePlanDetailSchema = z.discriminatedUnion("kind", [
       whole: PlanCalendarWholeRideSchema,
       steps: z.array(PlanCalendarPlannedStepSchema).min(1).max(1_600),
       alignedBy: PlanCalendarRideAlignmentSchema,
+      lapsReadAtMs: z.number().int().nonnegative().nullable(),
       heartRate: PlanCalendarRideHeartRateSchema.nullable(),
     })
     .strict(),
@@ -175,7 +176,11 @@ export const PlanCalendarRidePlanDetailSchema = z.discriminatedUnion("kind", [
 export type PlanCalendarRidePlanDetail = z.infer<typeof PlanCalendarRidePlanDetailSchema>;
 
 export const PlanCalendarRidePlanDetailParamsSchema = z
-  .object({ action: z.literal("ride-plan-detail"), activityId: ActivityIdSchema })
+  .object({
+    action: z.literal("ride-plan-detail"),
+    activityId: ActivityIdSchema,
+    open: z.boolean(),
+  })
   .strict();
 
 export const PlanCalendarRidePlanDetailReadSchema = z

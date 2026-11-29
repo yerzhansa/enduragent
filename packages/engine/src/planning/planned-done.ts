@@ -25,6 +25,16 @@ export interface RideLap {
   readonly timerS: number;
 }
 
+export type RideLaps =
+  | { readonly kind: "reading" }
+  | { readonly kind: "failed" }
+  | { readonly kind: "no-file"; readonly readAtMs: number }
+  | {
+      readonly kind: "read";
+      readonly laps: readonly RideLap[];
+      readonly readAtMs: number | null;
+    };
+
 export interface RideSample {
   readonly offsetS: number;
   readonly power: number | null;
@@ -41,7 +51,7 @@ export interface RidePlanInput {
     readonly load: number | null;
     readonly averagePowerW: number | null;
   };
-  readonly laps: readonly RideLap[];
+  readonly laps: RideLaps;
   readonly samples: readonly RideSample[] | null;
   readonly heartRateZoneSeconds: readonly number[] | null;
 }
@@ -522,15 +532,24 @@ function lapWindows(ridden: readonly LapWindow[], samples: readonly RideSample[]
   }));
 }
 
+function timeReason(
+  laps: RideLaps,
+): Extract<PlanCalendarRideAlignment, { kind: "time" }>["reason"] {
+  if (laps.kind !== "read") return laps.kind;
+  if (laps.laps.length === 0) return "no-laps";
+  return laps.laps.length === 1 ? "one-lap" : "laps-dont-match";
+}
+
 function alignmentOf(
   steps: readonly ExpandedStep[],
   input: RidePlanInput,
 ): PlanCalendarRideAlignment {
-  const reading = input.laps.length === 0 ? null : lapReading(steps, input.laps);
+  const laps = input.laps.kind === "read" ? input.laps.laps : [];
+  const reading = laps.length === 0 ? null : lapReading(steps, laps);
   if (reading === null) {
     return {
       kind: "time",
-      reason: input.laps.length === 0 ? "no-laps" : "laps-dont-match",
+      reason: timeReason(input.laps),
       chart: chartOf(input.ftpWatts, input.samples, (samples) => timeWindows(steps, samples)),
     };
   }
@@ -601,6 +620,8 @@ export function ridePlanDetail(input: RidePlanInput): RidePlanDetail {
     whole: wholeOf(planWorkoutContentSeconds(content), content.load, input.ride),
     steps: steps.map(({ step }) => step),
     alignedBy: alignmentOf(steps, input),
+    lapsReadAtMs:
+      input.laps.kind === "read" || input.laps.kind === "no-file" ? input.laps.readAtMs : null,
     heartRate: heartRateOf(input, content.zone),
   };
 }

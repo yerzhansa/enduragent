@@ -11,12 +11,24 @@ import { readIcuStreams } from "./icu-streams.js";
 import type { RideFtpReader } from "./one-ftp-rides.js";
 import { contentOf } from "./plan-calendar-read.js";
 import { readRideInPlan } from "./plan-calendar-rides.js";
+import type { RideFileLaps, RideFileLapsRead, RideFileRide } from "./ride-file-laps.js";
 
 export interface RidePlanDetailDeps {
   readonly store: SqlStore & Pick<MigratorStore, "transaction">;
   readonly todayDateKey: () => number;
   readonly rideFtp: RideFtpReader;
+  readonly laps: RideFileLaps;
 }
+
+interface IntervalsRecord {
+  readonly id: string;
+  readonly startS: number;
+}
+
+const NOT_NEEDED: RideFileLapsRead = {
+  laps: { kind: "read", laps: [], readAtMs: null },
+  download: null,
+};
 
 const ZoneSecondsSchema = z.array(z.number().nonnegative());
 
@@ -81,12 +93,11 @@ async function fileSamples(
   );
 }
 
-async function intervalsSamples(
+async function intervalsRecords(
   store: SqlStore,
   activityId: string,
-  rideStartS: number,
   providerActivityId: string | null,
-): Promise<RideSample[] | null> {
+): Promise<IntervalsRecord[]> {
   const rows = await store.all(
     `SELECT external_id, json_extract(payload_json, '$.dedup.start_utc') AS start_utc
 FROM source_record WHERE session_key=? AND source='intervals-icu' ORDER BY external_id`,
@@ -97,10 +108,17 @@ FROM source_record WHERE session_key=? AND source='intervals-icu' ORDER BY exter
       ? [{ id: row.external_id, startS: row.start_utc }]
       : [],
   );
-  const ordered = [
+  return [
     ...records.filter((record) => record.id === providerActivityId),
     ...records.filter((record) => record.id !== providerActivityId),
   ];
+}
+
+async function intervalsSamples(
+  store: SqlStore,
+  rideStartS: number,
+  ordered: readonly IntervalsRecord[],
+): Promise<RideSample[] | null> {
   const found = await readIcuStreams(store, new Set(ordered.map((record) => record.id)));
   const withStreams = ordered.flatMap((record) => {
     const streams = found.get(record.id);
@@ -132,38 +150,87 @@ WHERE session_key=? AND json_valid(summary_json)`,
   return zones.success ? zones.data : null;
 }
 
-export function readRidePlanDetail(
+export async function ownFitLaps(store: SqlStore, activityId: string): Promise<boolean> {
+  const row = await store.get(
+    `SELECT 1 AS own
+FROM session s
+JOIN ingest_cluster_state c ON c.workout_key = s.workout_key
+JOIN json_each(c.cluster_report_json, '$.canonical_sources') AS source
+WHERE s.session_key = ?
+  AND json_extract(source.value, '$.concern') = s.session_seq || ':lap[]'
+  AND json_extract(source.value, '$.rank') = 400
+  AND json_extract(source.value, '$.candidate_id') GLOB 'fit:*'
+  AND NOT EXISTS (
+    SELECT 1 FROM source_artifact a
+    WHERE a.source = 'intervals-icu' AND a.lane = 'bulk-fit'
+      AND a.archive_address = substr(json_extract(source.value, '$.candidate_id'), 5, 64)
+  )
+LIMIT 1`,
+    [activityId],
+  );
+  return row !== undefined;
+}
+
+async function lapsOfRide(
   deps: RidePlanDetailDeps,
   activityId: string,
+  rideStartS: number,
+  providerActivityId: string | null,
+  open: boolean,
+): Promise<RideFileLapsRead> {
+  if (providerActivityId !== null && !(await ownFitLaps(deps.store, activityId))) {
+    return deps.laps.read({ activityId, providerActivityId, startS: rideStartS }, open);
+  }
+  return {
+    laps: { kind: "read", laps: await lapsOf(deps.store, activityId, rideStartS), readAtMs: null },
+    download: null,
+  };
+}
+
+export async function readRidePlanDetail(
+  deps: RidePlanDetailDeps,
+  activityId: string,
+  open: boolean,
 ): Promise<PlanCalendarRidePlanDetailRead> {
-  return deps.store.transaction(async () => {
-    const read = await readRideInPlan(deps.store, deps.todayDateKey(), activityId, deps.rideFtp);
-    const confirmed = read?.confirmed ?? null;
-    if (read === undefined || confirmed === null) {
-      return { status: "ride-plan-detail", activityId, detail: { kind: "not-confirmed" } };
-    }
-    const ride = read.ride;
-    const rideStartS = ride.startEpochSeconds;
-    return {
-      status: "ride-plan-detail",
-      activityId,
-      detail: ridePlanDetail({
-        planWorkoutId: confirmed.workout.id,
-        plannedS: confirmed.workout.durationS,
-        content: contentOf(confirmed.workout.structureJson).content,
-        ftpWatts: ride.ftp.kind === "known" ? ride.ftp.watts : null,
-        ride: { seconds: ride.durationS, load: ride.load, averagePowerW: ride.averagePowerW },
-        laps: await lapsOf(deps.store, activityId, rideStartS),
-        samples:
-          (await fileSamples(deps.store, activityId, rideStartS)) ??
-          (await intervalsSamples(
-            deps.store,
-            activityId,
-            rideStartS,
-            confirmed.record.providerActivityId,
-          )),
-        heartRateZoneSeconds: await heartRateZoneSeconds(deps.store, activityId),
-      }),
-    };
-  });
+  let download: RideFileRide | null = null;
+  try {
+    return await deps.store.transaction(async () => {
+      const read = await readRideInPlan(deps.store, deps.todayDateKey(), activityId, deps.rideFtp);
+      const confirmed = read?.confirmed ?? null;
+      if (read === undefined || confirmed === null) {
+        return { status: "ride-plan-detail", activityId, detail: { kind: "not-confirmed" } };
+      }
+      const ride = read.ride;
+      const rideStartS = ride.startEpochSeconds;
+      const content = contentOf(confirmed.workout.structureJson).content;
+      const records = await intervalsRecords(
+        deps.store,
+        activityId,
+        confirmed.record.providerActivityId,
+      );
+      const laps =
+        content === undefined
+          ? NOT_NEEDED
+          : await lapsOfRide(deps, activityId, rideStartS, records[0]?.id ?? null, open);
+      download = laps.download;
+      return {
+        status: "ride-plan-detail",
+        activityId,
+        detail: ridePlanDetail({
+          planWorkoutId: confirmed.workout.id,
+          plannedS: confirmed.workout.durationS,
+          content,
+          ftpWatts: ride.ftp.kind === "known" ? ride.ftp.watts : null,
+          ride: { seconds: ride.durationS, load: ride.load, averagePowerW: ride.averagePowerW },
+          laps: laps.laps,
+          samples:
+            (await fileSamples(deps.store, activityId, rideStartS)) ??
+            (await intervalsSamples(deps.store, rideStartS, records)),
+          heartRateZoneSeconds: await heartRateZoneSeconds(deps.store, activityId),
+        }),
+      };
+    });
+  } finally {
+    deps.laps.start(download);
+  }
 }
