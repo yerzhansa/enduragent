@@ -116,6 +116,5 @@ export function cacheReadSavingsUsd(
 
 export function classifySpendCaching(provider: string, model: string): SpendCaching {
   if (sendsCacheBreakpoints(provider, model)) return "explicit";
-  if (provider === "openrouter" && model.startsWith("google/")) return "unavailable";
   return "provider-dependent";
 }

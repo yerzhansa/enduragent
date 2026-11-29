@@ -166,7 +166,7 @@ describe("spend meter service", () => {
     ]);
   });
 
-  it("labels an OpenRouter Anthropic route as explicitly cached and keeps Google unavailable", async () => {
+  it("labels an OpenRouter Anthropic route as explicitly cached and a Google route as provider-dependent", async () => {
     await ledger("usage-ledger.jsonl", [
       line({
         provider: "openrouter",
@@ -203,8 +203,8 @@ describe("spend meter service", () => {
       }),
       expect.objectContaining({
         model: "google/synthetic",
-        caching: "unavailable",
-        disclosure: expect.stringContaining("caching unavailable"),
+        caching: "provider-dependent",
+        disclosure: null,
       }),
     ]);
   });
