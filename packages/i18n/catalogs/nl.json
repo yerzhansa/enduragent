@@ -64,6 +64,68 @@
         "saving": "Je notitie wordt opgeslagen…",
         "title": "Je notitie"
       },
+      "planned": {
+        "cell": {
+          "at": "{{length}} op {{target}}",
+          "easy": "{{length}} rustig",
+          "load": "{{length}} · Trainingsbelasting {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "Niet per ronde uitgelijnd, dus een stop of een lange warming-up verschuift de lijn.",
+          "captionLaps": "De stappen worden uitgelijnd op de rondes in je bestand, dus een lange warming-up of een stop bij een verkeerslicht verschuift de herhalingen niet. Bij een rit zonder vermogen toont de grafiek in plaats daarvan je hartslag tegenover de geplande zones.",
+          "label": "Grafiek: geplande stappen gearceerd, geleverd vermogen als lijn.",
+          "legend": "Gearceerd: gepland · lijn: gedaan",
+          "long": "+{{time}}",
+          "short": "{{time}} korter",
+          "title": "Geplande stappen en je vermogen, uitgelijnd per ronde",
+          "titleByTime": "Geplande stappen en je vermogen, op tijd vanaf de start",
+          "tooMany": "Deze training heeft te veel stappen om te tekenen."
+        },
+        "diff": {
+          "above": "{{watts}} W hoger",
+          "asPlanned": "Volgens planning",
+          "below": "{{watts}} W lager",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} langer",
+          "short": "{{length}} korter"
+        },
+        "difference": "Verschil",
+        "done": "Gedaan",
+        "heartRate": {
+          "ftpTest": "Een FTP-test heeft vermogen nodig, dus je hartslag kan je FTP niet bepalen.",
+          "title": "Hartslag, geen vermogen",
+          "zone": "Gepland: {{planned}} in zone {{zone}}. Gedaan: {{done}}, waarvan {{percent}}% in hartslagzone {{zone}}.",
+          "zones": "Gepland: {{planned}} in zones {{from}} t/m {{to}}. Gedaan: {{done}}, waarvan {{percent}}% in hartslagzones {{from}} t/m {{to}}."
+        },
+        "length": {
+          "minutes": "{{minutes}} min",
+          "minutesSeconds": "{{minutes}} min {{seconds}} sec",
+          "seconds": "{{seconds}} sec"
+        },
+        "line": {
+          "failed": "De rondes in je bestand konden niet worden gelezen, dus wordt alleen de hele rit vergeleken.",
+          "lapsDontMatch": "Je rondes komen niet overeen met de geplande stappen, dus wordt alleen de hele rit vergeleken.",
+          "noHeartRateZones": "Deze rit heeft geen vermogen en intervals.icu heeft er geen hartslagzones voor, dus wordt alleen de duur vergeleken.",
+          "noLaps": "Er zijn geen rondes gevonden in je bestand, dus wordt alleen de hele rit vergeleken.",
+          "noPowerOrHeartRate": "Deze rit heeft geen vermogen of hartslag, dus wordt alleen de duur vergeleken.",
+          "noPowerOverTime": "intervals.icu heeft het gemiddelde vermogen van deze rit, maar niet het vermogen in de tijd, dus wordt alleen de duur vergeleken.",
+          "oneLap": "Je bestand heeft één ronde voor de hele rit, dus wordt alleen de hele rit vergeleken.",
+          "reading": "De rondes in je bestand worden gelezen…"
+        },
+        "notDone": "Niet gedaan",
+        "planned": "Gepland",
+        "step": {
+          "recoveries": "Herstelperiodes",
+          "recovery": "Herstel {{rep}}",
+          "rep": "Herhaling {{rep}}",
+          "reps": "Herhalingen {{first}} t/m {{last}}",
+          "repsTwo": "Herhalingen {{first}} en {{second}}",
+          "whole": "Hele rit"
+        },
+        "title": "Gepland tegenover gedaan"
+      },
       "refreshFailed": "De ritten konden niet worden vernieuwd. Dit is wat eerder is gelezen.",
       "retry": "Opnieuw proberen",
       "showInCalendar": "Tonen in kalender",
@@ -75,12 +137,15 @@
         "heartRate": "Gemiddelde hartslag",
         "kilometres": "{{kilometres}} km",
         "label": "Ritgegevens",
+        "laps": "Rondes en beste inspanningen",
         "load": "Trainingsbelasting",
         "notGiven": "Niet opgegeven",
         "notRecorded": "Niet geregistreerd",
+        "openIntervals": "Openen in intervals.icu",
         "power": "Gemiddeld vermogen",
         "time": "Rijtijd",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "Gewogen gemiddeld vermogen"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · geen trainingsschema",

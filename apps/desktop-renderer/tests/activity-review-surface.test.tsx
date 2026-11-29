@@ -141,7 +141,7 @@ describe("the Activity review page", () => {
     );
     const stats = document.querySelector("dl");
     expect(stats).toHaveTextContent(
-      "Riding time52mDistance24.1 kmLoad38Average power181 WAverage heart rate131 bpmPerceived exertionNot given",
+      "Riding time52mDistance24.1 kmLoad38Average power181 WWeighted average powerNot recordedAverage heart rate131 bpmPerceived exertionNot givenLaps and best effortsOpen in intervals.icu",
     );
   });
 

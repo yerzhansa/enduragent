@@ -64,6 +64,68 @@
         "saving": "Deine Notiz wird gespeichert…",
         "title": "Deine Notiz"
       },
+      "planned": {
+        "cell": {
+          "at": "{{length}} bei {{target}}",
+          "easy": "{{length}} locker",
+          "load": "{{length}} · Trainingsbelastung {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "Nicht nach Runden ausgerichtet, daher verschiebt ein Stopp oder ein langes Aufwärmen die Linie.",
+          "captionLaps": "Die Schritte richten sich nach den Runden in deiner Datei, daher verschieben ein langes Aufwärmen oder ein Halt an der Ampel die Wiederholungen nicht. Bei einer Fahrt ohne Leistung zeigt das Diagramm stattdessen die Herzfrequenz im Vergleich zu den geplanten Zonen.",
+          "label": "Diagramm: geplante Schritte als schattierte Flächen, absolvierte Leistung als Linie.",
+          "legend": "Schattiert: geplant · Linie: absolviert",
+          "long": "+{{time}}",
+          "short": "{{time}} kürzer",
+          "title": "Geplante Schritte und deine Leistung, nach Runden ausgerichtet",
+          "titleByTime": "Geplante Schritte und deine Leistung, nach Zeit ab dem Start",
+          "tooMany": "Dieses Training hat zu viele Schritte für ein Diagramm."
+        },
+        "diff": {
+          "above": "{{watts}} W mehr",
+          "asPlanned": "Wie geplant",
+          "below": "{{watts}} W weniger",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} länger",
+          "short": "{{length}} kürzer"
+        },
+        "difference": "Abweichung",
+        "done": "Absolviert",
+        "heartRate": {
+          "ftpTest": "Ein FTP-Test braucht Leistung, daher kann die Herzfrequenz deine FTP nicht festlegen.",
+          "title": "Herzfrequenz ohne Leistung",
+          "zone": "Geplant: {{planned}} in Zone {{zone}}. Absolviert: {{done}}, davon {{percent}}% in Herzfrequenzzone {{zone}}.",
+          "zones": "Geplant: {{planned}} in den Zonen {{from}} bis {{to}}. Absolviert: {{done}}, davon {{percent}}% in den Herzfrequenzzonen {{from}} bis {{to}}."
+        },
+        "length": {
+          "minutes": "{{minutes}} min",
+          "minutesSeconds": "{{minutes}} min {{seconds}} s",
+          "seconds": "{{seconds}} s"
+        },
+        "line": {
+          "failed": "Die Runden in deiner Datei konnten nicht gelesen werden, daher wird nur die gesamte Fahrt verglichen.",
+          "lapsDontMatch": "Deine Runden passen nicht zu den geplanten Schritten, daher wird nur die gesamte Fahrt verglichen.",
+          "noHeartRateZones": "Diese Fahrt hat keine Leistung, und intervals.icu hat keine Herzfrequenzzonen dafür, daher wird nur ihre Dauer verglichen.",
+          "noLaps": "In deiner Datei wurden keine Runden gefunden, daher wird nur die gesamte Fahrt verglichen.",
+          "noPowerOrHeartRate": "Diese Fahrt hat weder Leistung noch Herzfrequenz, daher wird nur ihre Dauer verglichen.",
+          "noPowerOverTime": "intervals.icu hat die Durchschnittsleistung dieser Fahrt, aber nicht ihren Leistungsverlauf, daher wird nur ihre Dauer verglichen.",
+          "oneLap": "Deine Datei hat nur eine Runde für die gesamte Fahrt, daher wird nur die gesamte Fahrt verglichen.",
+          "reading": "Die Runden in deiner Datei werden gelesen…"
+        },
+        "notDone": "Nicht absolviert",
+        "planned": "Geplant",
+        "step": {
+          "recoveries": "Erholungsphasen",
+          "recovery": "Erholung {{rep}}",
+          "rep": "Wiederholung {{rep}}",
+          "reps": "Wiederholungen {{first}} bis {{last}}",
+          "repsTwo": "Wiederholungen {{first}} und {{second}}",
+          "whole": "Gesamte Fahrt"
+        },
+        "title": "Geplant und absolviert im Vergleich"
+      },
       "refreshFailed": "Die Fahrten konnten nicht aktualisiert werden. Angezeigt wird der zuletzt gelesene Stand.",
       "retry": "Erneut versuchen",
       "showInCalendar": "Im Kalender anzeigen",
@@ -75,12 +137,15 @@
         "heartRate": "Durchschnittliche Herzfrequenz",
         "kilometres": "{{kilometres}} km",
         "label": "Fahrtdaten",
+        "laps": "Runden und Bestleistungen",
         "load": "Trainingsbelastung",
         "notGiven": "Nicht angegeben",
         "notRecorded": "Nicht aufgezeichnet",
+        "openIntervals": "In intervals.icu öffnen",
         "power": "Durchschnittliche Leistung",
         "time": "Fahrzeit",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "Gewichtete Durchschnittsleistung"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · kein Plan",

@@ -3,10 +3,15 @@ import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
 import type { ReactElement } from "react";
 import { registerFtpOpener } from "../../activity-review/ftp-opener";
+import { showsTargets } from "../../activity-review/planned-done";
+import { shownRideDetail } from "../../activity-review/ride-detail-controller";
 import { useEnduragentStore } from "../../state/store";
 import { useFtpText } from "./ftp-text";
 
-function RideFtpText(props: { readonly ride: PlanCalendarRide }): ReactElement {
+function RideFtpText(props: {
+  readonly ride: PlanCalendarRide;
+  readonly targets: boolean;
+}): ReactElement {
   const { say } = usePhrasebook();
   const text = useFtpText();
   const ftp = props.ride.ftp;
@@ -29,11 +34,10 @@ function RideFtpText(props: { readonly ride: PlanCalendarRide }): ReactElement {
       </span>
     );
   }
-  const targets = props.ride.match.kind === "confirmed";
   if (ftp.setBy === "unknown") {
     return (
       <span>
-        {targets
+        {props.targets
           ? say("activity.review.ftp.lineTargetsFrom", { watts })
           : say("activity.review.ftp.lineFrom", { watts })}
       </span>
@@ -42,7 +46,7 @@ function RideFtpText(props: { readonly ride: PlanCalendarRide }): ReactElement {
   const values = { watts, source: text.rideSource(ftp) };
   return (
     <span>
-      {targets
+      {props.targets
         ? say("activity.review.ftp.lineTargets", values)
         : say("activity.review.ftp.line", values)}
     </span>
@@ -52,9 +56,16 @@ function RideFtpText(props: { readonly ride: PlanCalendarRide }): ReactElement {
 export function RideFtpLine(props: { readonly ride: PlanCalendarRide }): ReactElement {
   const { say } = usePhrasebook();
   const actions = useEnduragentStore((store) => store.ftpActions);
+  const shownTargets = useEnduragentStore((store) => {
+    const shown = shownRideDetail(store.rideDetail, props.ride.activityId);
+    return shown !== null && showsTargets(shown.detail);
+  });
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2" data-ride-ftp="">
-      <RideFtpText ride={props.ride} />
+      <RideFtpText
+        ride={props.ride}
+        targets={props.ride.match.kind === "confirmed" && shownTargets}
+      />
       <Button
         ref={registerFtpOpener}
         type="button"

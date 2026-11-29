@@ -48,6 +48,7 @@ interface IntervalsRecord {
   readonly averageWatts?: number | null;
   readonly startS?: number;
   readonly sessionKey?: string;
+  readonly source?: string;
 }
 
 const AS_PLANNED: readonly Part[] = [
@@ -237,7 +238,7 @@ async function harness() {
   const intervalsRecord = async (
     externalId: string,
     index: number,
-    { averageWatts = 171, startS = START_S, sessionKey = RIDE }: IntervalsRecord = {},
+    { averageWatts = 171, startS = START_S, sessionKey = RIDE, source }: IntervalsRecord = {},
   ) => {
     const artifact = `${"f".repeat(63)}${index}`;
     await store.run(
@@ -269,6 +270,7 @@ async function harness() {
             name: "Controlled effort",
             icu_training_load: 48,
             ...(averageWatts === null ? {} : { average_watts: averageWatts }),
+            ...(source === undefined ? {} : { source }),
             average_heartrate: 140,
             start_date_local: "1998-01-14T07:40:00",
             type: "Ride",
@@ -296,11 +298,13 @@ async function harness() {
       sessionKey = RIDE,
       providerActivityId = PROVIDER_ID,
       recordIndex = 0,
+      source,
     }: {
       fromIntervals?: boolean;
       sessionKey?: string;
       providerActivityId?: string;
       recordIndex?: number;
+      source?: string;
     } = {},
   ) => {
     const seconds = parts.reduce((sum, part) => sum + part.seconds, 0);
@@ -315,7 +319,7 @@ async function harness() {
       [sessionKey, sessionKey, START_S, TODAY, seconds, JSON.stringify(summary)],
     );
     if (fromIntervals)
-      await intervalsRecord(providerActivityId, recordIndex, { averageWatts, sessionKey });
+      await intervalsRecord(providerActivityId, recordIndex, { averageWatts, sessionKey, source });
   };
   const lapsSource = async ({
     candidateId,
@@ -456,6 +460,17 @@ async function harness() {
     if (read.status !== "ride-plan-detail") throw new Error("Expected a ride plan detail");
     return read.detail;
   };
+  const rides = async () => {
+    const read = PlanCalendarRpcResultSchema.parse(
+      await operations["plan.calendar"]({
+        action: "rides",
+        startDateKey: TODAY,
+        endDateKey: TODAY,
+      }),
+    );
+    if (read.status !== "rides") throw new Error("Expected rides");
+    return read.rides;
+  };
   const stepsNow = async (activityId = RIDE, open = true) => {
     const read = await detail(activityId, open);
     if (read.kind !== "steps") throw new Error("Expected steps");
@@ -502,6 +517,7 @@ async function harness() {
     rematch,
     confirm,
     detail,
+    rides,
     stepsNow,
     stepsOf,
     lapsRead,
@@ -748,6 +764,22 @@ describe("plan.calendar ride-plan-detail", () => {
     expect(read.alignedBy.chart.kind).toBe("power");
     if (read.alignedBy.chart.kind !== "power") return;
     expect(read.alignedBy.chart.segments[1]?.points[0]).toEqual([0, 228]);
+  });
+
+  it("links a ride with two intervals.icu activities to the one its comparison reads", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 });
+    await test.intervalsRecord("i1998", 1);
+    test.fileLaps(AS_PLANNED.map((part) => part.seconds));
+    test.fileLaps([2_700], { providerActivityId: "i1998" });
+    await test.match(CONTROLLED_EFFORT, "confirmed", PROVIDER_ID);
+
+    const read = await test.stepsOf();
+    const [ride] = await test.rides();
+
+    expect(read.alignedBy.kind).toBe("laps");
+    expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
+    expect(ride?.intervalsActivityId).toBe(PROVIDER_ID);
   });
 
   it("shifts intervals.icu's streams to the session's start", async () => {
@@ -1227,6 +1259,22 @@ describe("plan.calendar ride-plan-detail laps from the ride's original file", ()
       { activity_id: RIDE, read_at_ms: 884_764_800_000, outcome: "no-file" },
     ]);
     expect(test.intervals.requests).toEqual([`GET /api/v1/activity/${PROVIDER_ID}/file`]);
+  });
+
+  it("knows a ride typed into intervals.icu has no file, from the first open, without asking for one", async () => {
+    const test = await harness();
+    await test.ride(AS_PLANNED, { icu_ftp: 250 }, 171, { source: "MANUAL" });
+    await test.intervalsStreams(AS_PLANNED);
+    await test.match(CONTROLLED_EFFORT, "confirmed");
+
+    const opened = await test.stepsNow(RIDE, true);
+    const polled = await test.stepsNow(RIDE, false);
+
+    expect(opened.alignedBy).toMatchObject({ kind: "time", reason: "no-file" });
+    expect(opened.lapsReadAtMs).toBeNull();
+    expect(polled).toEqual(opened);
+    expect(await test.store.all("SELECT * FROM ride_file_read")).toEqual([]);
+    expect(test.intervals.requests).toEqual([]);
   });
 
   it("finds no laps in an original GPX file, keeps that apart from no file, and never asks again", async () => {

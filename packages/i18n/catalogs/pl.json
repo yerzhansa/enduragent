@@ -64,6 +64,68 @@
         "saving": "Zapisywanie notatki…",
         "title": "Twoja notatka"
       },
+      "planned": {
+        "cell": {
+          "at": "{{length}} przy {{target}}",
+          "easy": "{{length}} lekko",
+          "load": "{{length}} · Obciążenie treningowe {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "Wykres nie jest dopasowany do okrążeń, więc postój lub długa rozgrzewka przesuwa linię.",
+          "captionLaps": "Kroki są dopasowane do okrążeń w twoim pliku, więc długa rozgrzewka lub postój na światłach nie przesuwa powtórzeń. Przy przejeździe bez pomiaru mocy wykres pokazuje zamiast tego twoje tętno na tle zaplanowanych stref.",
+          "label": "Wykres: zaplanowane kroki jako cieniowane pola, wykonana moc jako linia.",
+          "legend": "Cieniowane: zaplanowane · linia: wykonane",
+          "long": "+{{time}}",
+          "short": "{{time}} krócej",
+          "title": "Zaplanowane kroki i twoja moc, dopasowane do okrążeń",
+          "titleByTime": "Zaplanowane kroki i twoja moc według czasu od startu",
+          "tooMany": "Ten trening ma zbyt wiele kroków, by go narysować."
+        },
+        "diff": {
+          "above": "{{watts}} W powyżej",
+          "asPlanned": "Zgodnie z planem",
+          "below": "{{watts}} W poniżej",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} dłużej",
+          "short": "{{length}} krócej"
+        },
+        "difference": "Różnica",
+        "done": "Wykonane",
+        "heartRate": {
+          "ftpTest": "Test FTP wymaga pomiaru mocy, więc tętno nie może ustalić twojego FTP.",
+          "title": "Tętno, bez pomiaru mocy",
+          "zone": "Zaplanowane: {{planned}} w strefie {{zone}}. Wykonane: {{done}}, w tym {{percent}}% w strefie tętna {{zone}}.",
+          "zones": "Zaplanowane: {{planned}} w strefach {{from}}–{{to}}. Wykonane: {{done}}, w tym {{percent}}% w strefach tętna {{from}}–{{to}}."
+        },
+        "length": {
+          "minutes": "{{minutes}} min",
+          "minutesSeconds": "{{minutes}} min {{seconds}} s",
+          "seconds": "{{seconds}} s"
+        },
+        "line": {
+          "failed": "Nie udało się odczytać okrążeń z twojego pliku, więc porównywany jest tylko cały przejazd.",
+          "lapsDontMatch": "Twoje okrążenia nie pasują do zaplanowanych kroków, więc porównywany jest tylko cały przejazd.",
+          "noHeartRateZones": "Ten przejazd nie ma pomiaru mocy, a intervals.icu nie ma dla niego stref tętna, więc porównywany jest tylko czas trwania.",
+          "noLaps": "W twoim pliku nie znaleziono okrążeń, więc porównywany jest tylko cały przejazd.",
+          "noPowerOrHeartRate": "Ten przejazd nie ma pomiaru mocy ani tętna, więc porównywany jest tylko czas trwania.",
+          "noPowerOverTime": "intervals.icu ma średnią moc tego przejazdu, ale nie ma mocy w czasie, więc porównywany jest tylko czas trwania.",
+          "oneLap": "Twój plik ma jedno okrążenie na cały przejazd, więc porównywany jest tylko cały przejazd.",
+          "reading": "Odczytywanie okrążeń z twojego pliku…"
+        },
+        "notDone": "Niewykonane",
+        "planned": "Zaplanowane",
+        "step": {
+          "recoveries": "Regeneracje",
+          "recovery": "Regeneracja {{rep}}",
+          "rep": "Powtórzenie {{rep}}",
+          "reps": "Powtórzenia {{first}}–{{last}}",
+          "repsTwo": "Powtórzenia {{first}} i {{second}}",
+          "whole": "Cały przejazd"
+        },
+        "title": "Zaplanowane a wykonane"
+      },
       "refreshFailed": "Nie udało się odświeżyć przejazdów. Widzisz to, co odczytano wcześniej.",
       "retry": "Spróbuj ponownie",
       "showInCalendar": "Pokaż w kalendarzu",
@@ -75,12 +137,15 @@
         "heartRate": "Średnie tętno",
         "kilometres": "{{kilometres}} km",
         "label": "Dane przejazdu",
+        "laps": "Okrążenia i najlepsze wysiłki",
         "load": "Obciążenie treningowe",
         "notGiven": "Nie podano",
         "notRecorded": "Nie zarejestrowano",
+        "openIntervals": "Otwórz w intervals.icu",
         "power": "Średnia moc",
         "time": "Czas jazdy",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "Średnia moc ważona"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · brak planu",

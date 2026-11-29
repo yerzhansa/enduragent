@@ -159,6 +159,68 @@
         "saving": "Saving your note…",
         "title": "Your note"
       },
+      "planned": {
+        "cell": {
+          "at": "{{length}} at {{target}}",
+          "easy": "{{length}} easy",
+          "load": "{{length}} · Load {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "Not lined up by lap, so a stop or a long warm-up shifts the line.",
+          "captionLaps": "Steps line up with the laps in your file, so a long warm-up or a stop at a light does not shift the reps. A ride with no power shows heart rate against the planned zones instead.",
+          "label": "Chart: planned steps shaded with done power as a line.",
+          "legend": "Shaded: planned · line: done",
+          "long": "+{{time}}",
+          "short": "{{time}} short",
+          "title": "Planned steps and your power, lined up by lap",
+          "titleByTime": "Planned steps and your power, by time from the start",
+          "tooMany": "This workout has too many steps to draw."
+        },
+        "diff": {
+          "above": "{{watts}} W above",
+          "asPlanned": "As planned",
+          "below": "{{watts}} W below",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} long",
+          "short": "{{length}} short"
+        },
+        "difference": "Difference",
+        "done": "Done",
+        "heartRate": {
+          "ftpTest": "An FTP test needs power, so heart rate can’t set your FTP.",
+          "title": "Heart rate, no power",
+          "zone": "Planned: {{planned}} in Zone {{zone}}. Done: {{done}}, {{percent}}% in heart-rate Zone {{zone}}.",
+          "zones": "Planned: {{planned}} in Zones {{from}} to {{to}}. Done: {{done}}, {{percent}}% in heart-rate Zones {{from}} to {{to}}."
+        },
+        "length": {
+          "minutes": "{{minutes}} min",
+          "minutesSeconds": "{{minutes}} min {{seconds}} s",
+          "seconds": "{{seconds}} s"
+        },
+        "line": {
+          "failed": "The laps in your file couldn’t be read, so only the whole ride is compared.",
+          "lapsDontMatch": "Your laps don’t match the planned steps, so only the whole ride is compared.",
+          "noHeartRateZones": "This ride has no power, and intervals.icu has no heart-rate zones for it, so only its length is compared.",
+          "noLaps": "No laps could be found in your file, so only the whole ride is compared.",
+          "noPowerOrHeartRate": "This ride has no power or heart rate, so only its length is compared.",
+          "noPowerOverTime": "intervals.icu has this ride’s average power but not its power over time, so only its length is compared.",
+          "oneLap": "Your file has one lap for the whole ride, so only the whole ride is compared.",
+          "reading": "Reading the laps in your file…"
+        },
+        "notDone": "Not done",
+        "planned": "Planned",
+        "step": {
+          "recoveries": "Recoveries",
+          "recovery": "Recovery {{rep}}",
+          "rep": "Rep {{rep}}",
+          "reps": "Reps {{first}} to {{last}}",
+          "repsTwo": "Reps {{first}} and {{second}}",
+          "whole": "Whole ride"
+        },
+        "title": "Planned against done"
+      },
       "refreshFailed": "The rides could not be refreshed. This shows what was read before.",
       "retry": "Retry",
       "showInCalendar": "Show in calendar",
@@ -170,12 +232,15 @@
         "heartRate": "Average heart rate",
         "kilometres": "{{kilometres}} km",
         "label": "Ride facts",
+        "laps": "Laps and best efforts",
         "load": "Load",
         "notGiven": "Not given",
         "notRecorded": "Not recorded",
+        "openIntervals": "Open in intervals.icu",
         "power": "Average power",
         "time": "Riding time",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "Weighted average power"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · no Plan",

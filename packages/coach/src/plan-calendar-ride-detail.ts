@@ -18,12 +18,15 @@ export interface RidePlanDetailDeps extends RideReadDeps {
 interface IntervalsRecord {
   readonly id: string;
   readonly startS: number;
+  readonly typedIn: boolean;
 }
 
 const NOT_NEEDED: RideFileLapsRead = {
   laps: { kind: "read", laps: [], readAtMs: null },
   download: null,
 };
+
+const TYPED_IN: RideFileLapsRead = { laps: { kind: "no-file", readAtMs: null }, download: null };
 
 const ZoneSecondsSchema = z.array(z.number().nonnegative());
 
@@ -94,13 +97,14 @@ async function intervalsRecords(
   providerActivityId: string | null,
 ): Promise<IntervalsRecord[]> {
   const rows = await store.all(
-    `SELECT external_id, json_extract(payload_json, '$.dedup.start_utc') AS start_utc
+    `SELECT external_id, json_extract(payload_json, '$.dedup.start_utc') AS start_utc,
+  json_extract(payload_json, '$.activity.source') AS activity_source
 FROM source_record WHERE session_key=? AND source='intervals-icu' ORDER BY external_id`,
     [activityId],
   );
   const records = rows.flatMap((row) =>
     typeof row.external_id === "string" && typeof row.start_utc === "number"
-      ? [{ id: row.external_id, startS: row.start_utc }]
+      ? [{ id: row.external_id, startS: row.start_utc, typedIn: row.activity_source === "MANUAL" }]
       : [],
   );
   return [
@@ -170,11 +174,12 @@ async function lapsOfRide(
   deps: RidePlanDetailDeps,
   activityId: string,
   rideStartS: number,
-  providerActivityId: string | null,
+  record: IntervalsRecord | undefined,
   open: boolean,
 ): Promise<RideFileLapsRead> {
-  if (providerActivityId !== null && !(await ownFitLaps(deps.store, activityId))) {
-    return deps.laps.read({ activityId, providerActivityId, startS: rideStartS }, open);
+  if (record !== undefined && !(await ownFitLaps(deps.store, activityId))) {
+    if (record.typedIn) return TYPED_IN;
+    return deps.laps.read({ activityId, providerActivityId: record.id, startS: rideStartS }, open);
   }
   return {
     laps: { kind: "read", laps: await lapsOf(deps.store, activityId, rideStartS), readAtMs: null },
@@ -206,7 +211,7 @@ export async function readRidePlanDetail(
       const laps =
         content === undefined
           ? NOT_NEEDED
-          : await lapsOfRide(deps, activityId, rideStartS, records[0]?.id ?? null, open);
+          : await lapsOfRide(deps, activityId, rideStartS, records[0], open);
       download = laps.download;
       return {
         status: "ride-plan-detail",

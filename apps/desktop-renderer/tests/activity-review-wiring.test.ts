@@ -3,12 +3,14 @@ import type { PlanCalendarFtpOutcome, PlanCalendarFtpRead } from "@enduragent/co
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACTIVITY_REVIEW_START } from "../src/activity-review/controller";
 import { FTP_PANEL_START } from "../src/activity-review/ftp-controller";
+import { RIDE_DETAIL_NONE } from "../src/activity-review/ride-detail-controller";
 import { refreshOpenCalendarPage, startCalendarPages } from "../src/page-wiring";
 import { useEnduragentStore as store } from "../src/state/store";
 import { TODAY, ride, rides } from "./activity-review-fixture";
 
 interface CallParams {
   readonly action: string;
+  readonly open?: boolean;
   readonly startDateKey?: number;
   readonly endDateKey?: number;
 }
@@ -63,17 +65,24 @@ function started(answered: PlanCalendarFtpOutcome | null = null) {
   });
   const actions = () =>
     call.mock.calls.flatMap(([method, params]) =>
-      params.action === "read-review" ? [] : [`${method}:${params.action}`],
+      params.action === "read-review" || params.action === "ride-plan-detail"
+        ? []
+        : [`${method}:${params.action}`],
+    );
+  const detailReads = () =>
+    call.mock.calls.flatMap(([, params]) =>
+      params.action === "ride-plan-detail" ? [params.open === true ? "open" : "poll"] : [],
     );
   const calendarReads = () =>
     call.mock.calls.flatMap(([, params]) => (params.action === "read" ? [params] : []));
-  return { dispose, actions, calendarReads };
+  return { dispose, actions, calendarReads, detailReads };
 }
 
 afterEach(() => {
   store.setState({
     activeView: "chat",
     activityReview: ACTIVITY_REVIEW_START,
+    rideDetail: RIDE_DETAIL_NONE,
     ftpPanel: FTP_PANEL_START,
     syncActions: null,
   });
@@ -102,6 +111,30 @@ describe("the Activity review wiring", () => {
     expect(store.getState().ftpActions).toBeNull();
   });
 
+  it("opens the shown ride's planned against done once each time the page opens, and stops when it closes", async () => {
+    const test = started();
+    store.getState().setActiveView("activity-review");
+    await vi.waitFor(() => expect(store.getState().rideDetail.kind).toBe("unavailable"));
+    expect(test.detailReads()).toEqual(["open"]);
+    store.getState().setActiveView("chat");
+    expect(store.getState().rideDetail).toEqual({ kind: "none" });
+    store.getState().setActiveView("activity-review");
+    await vi.waitFor(() => expect(test.detailReads()).toEqual(["open", "open"]));
+    test.dispose();
+  });
+
+  it("reads the shown ride's planned against done again after a sync, without opening its file again", async () => {
+    const test = started();
+    store.getState().setActiveView("activity-review");
+    await vi.waitFor(() => expect(store.getState().rideDetail.kind).toBe("unavailable"));
+    expect(test.detailReads()).toEqual(["open"]);
+
+    refreshOpenCalendarPage(store);
+
+    await vi.waitFor(() => expect(test.detailReads()).toEqual(["open", "poll"]));
+    test.dispose();
+  });
+
   it.each([
     ["written", 1],
     ["none", 0],
@@ -124,6 +157,9 @@ describe("the Activity review wiring", () => {
       });
       expect(refreshQuietly).toHaveBeenCalledTimes(syncs);
       expect(request).not.toHaveBeenCalled();
+      await vi.waitFor(() =>
+        expect(test.detailReads().filter((read) => read === "poll")).toHaveLength(syncs),
+      );
       test.dispose();
     },
   );
@@ -170,6 +206,10 @@ describe("the Activity review wiring", () => {
     });
     const rideReads = () =>
       call.mock.calls.filter(([, params]) => params.action === "rides").length;
+    const detailPolls = () =>
+      call.mock.calls.filter(
+        ([, params]) => params.action === "ride-plan-detail" && params.open === false,
+      ).length;
     store.getState().setActiveView("activity-review");
     await vi.waitFor(() => expect(store.getState().activityReview.kind).toBe("ready"));
     await vi.waitFor(() => expect(store.getState().ftpPanel.kind).toBe("ready"));
@@ -181,11 +221,13 @@ describe("the Activity review wiring", () => {
     );
     await Promise.resolve();
     expect(rideReads()).toBe(1);
+    expect(detailPolls()).toBe(0);
 
     store.getState().ftpActions?.close();
     currentWatts = 282;
     store.getState().ftpActions?.open();
     await vi.waitFor(() => expect(rideReads()).toBe(2));
+    await vi.waitFor(() => expect(detailPolls()).toBe(1));
     dispose();
   });
 

@@ -64,6 +64,68 @@
         "saving": "Salvando sua nota…",
         "title": "Sua nota"
       },
+      "planned": {
+        "cell": {
+          "at": "{{length}} a {{target}}",
+          "easy": "{{length}} leve",
+          "load": "{{length}} · Carga {{load}}",
+          "repeat": "{{times}} × {{length}}",
+          "with": "{{length}}, {{target}}"
+        },
+        "chart": {
+          "captionByTime": "Não está alinhado por volta, então uma parada ou um aquecimento longo desloca a linha.",
+          "captionLaps": "As etapas se alinham com as voltas do seu arquivo, então um aquecimento longo ou uma parada no semáforo não desloca as repetições. Em uma pedalada sem potência, o gráfico mostra, em vez disso, sua frequência cardíaca em relação às zonas planejadas.",
+          "label": "Gráfico: etapas planejadas sombreadas, com a potência realizada como linha.",
+          "legend": "Sombreado: planejado · linha: realizado",
+          "long": "+{{time}}",
+          "short": "{{time}} a menos",
+          "title": "Etapas planejadas e sua potência, alinhadas por volta",
+          "titleByTime": "Etapas planejadas e sua potência, pelo tempo desde o início",
+          "tooMany": "Este treino tem etapas demais para ser desenhado."
+        },
+        "diff": {
+          "above": "{{watts}} W acima",
+          "asPlanned": "Conforme planejado",
+          "below": "{{watts}} W abaixo",
+          "both": "{{length}} · {{power}}",
+          "long": "{{length}} a mais",
+          "short": "{{length}} a menos"
+        },
+        "difference": "Diferença",
+        "done": "Realizado",
+        "heartRate": {
+          "ftpTest": "Um teste de FTP precisa de potência, então a frequência cardíaca não pode definir seu FTP.",
+          "title": "Frequência cardíaca, sem potência",
+          "zone": "Planejado: {{planned}} na zona {{zone}}. Realizado: {{done}}, com {{percent}}% na zona de frequência cardíaca {{zone}}.",
+          "zones": "Planejado: {{planned}} nas zonas {{from}} a {{to}}. Realizado: {{done}}, com {{percent}}% nas zonas de frequência cardíaca {{from}} a {{to}}."
+        },
+        "length": {
+          "minutes": "{{minutes}} min",
+          "minutesSeconds": "{{minutes}} min {{seconds}} s",
+          "seconds": "{{seconds}} s"
+        },
+        "line": {
+          "failed": "Não foi possível ler as voltas do seu arquivo, então só a pedalada inteira é comparada.",
+          "lapsDontMatch": "Suas voltas não correspondem às etapas planejadas, então só a pedalada inteira é comparada.",
+          "noHeartRateZones": "Esta pedalada não tem potência, e o intervals.icu não tem zonas de frequência cardíaca para ela, então só a duração é comparada.",
+          "noLaps": "Nenhuma volta foi encontrada no seu arquivo, então só a pedalada inteira é comparada.",
+          "noPowerOrHeartRate": "Esta pedalada não tem potência nem frequência cardíaca, então só a duração é comparada.",
+          "noPowerOverTime": "O intervals.icu tem a potência média desta pedalada, mas não a potência ao longo do tempo, então só a duração é comparada.",
+          "oneLap": "Seu arquivo tem uma única volta para a pedalada inteira, então só a pedalada inteira é comparada.",
+          "reading": "Lendo as voltas do seu arquivo…"
+        },
+        "notDone": "Não realizado",
+        "planned": "Planejado",
+        "step": {
+          "recoveries": "Recuperações",
+          "recovery": "Recuperação {{rep}}",
+          "rep": "Repetição {{rep}}",
+          "reps": "Repetições {{first}} a {{last}}",
+          "repsTwo": "Repetições {{first}} e {{second}}",
+          "whole": "Pedalada inteira"
+        },
+        "title": "Planejado comparado ao realizado"
+      },
       "refreshFailed": "Não foi possível atualizar as pedaladas. Isto mostra o que foi lido antes.",
       "retry": "Tentar novamente",
       "showInCalendar": "Mostrar no calendário",
@@ -75,12 +137,15 @@
         "heartRate": "Frequência cardíaca média",
         "kilometres": "{{kilometres}} km",
         "label": "Dados da pedalada",
+        "laps": "Voltas e melhores esforços",
         "load": "Carga",
         "notGiven": "Não informado",
         "notRecorded": "Não registrado",
+        "openIntervals": "Abrir no intervals.icu",
         "power": "Potência média",
         "time": "Tempo pedalando",
-        "watts": "{{watts}} W"
+        "watts": "{{watts}} W",
+        "weightedPower": "Potência média ponderada"
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · sem plano",

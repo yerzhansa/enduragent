@@ -35,6 +35,7 @@ import {
   createFakeIcuSportSettings,
   landIcuEstimate,
   landIcuRideSettings,
+  landIcuStreams,
 } from "./icu-ftp-fake.js";
 import { seedPastFtpChange } from "./past-ftp-change.js";
 import { createFakeRideFiles, type FakeRideFile } from "./ride-file-fake.js";
@@ -1202,6 +1203,17 @@ fingerprint,created_at_ms,device_id,hlc_physical_ms,hlc_counter
     }));
   }
 
+  async setWorkoutContent(
+    planWorkoutId: string,
+    content: { readonly blocks: readonly unknown[] },
+    minutes: number,
+  ): Promise<void> {
+    await this.requireStore().run(
+      "UPDATE plan_workout SET structure_json=json_set(structure_json,'$.content',json(?),'$.minutes',?) WHERE id=?",
+      [JSON.stringify(content), minutes, planWorkoutId],
+    );
+  }
+
   async inspectActivation() {
     const store = this.requireStore();
     return {
@@ -1297,8 +1309,18 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
     readonly movingS: number;
     readonly distanceM: number;
     readonly averageWatts?: number;
+    readonly averageHeartRate?: number;
+    readonly load?: number;
+    readonly rpe?: number;
     readonly subSport?: string;
+    readonly source?: string;
     readonly file?: FakeRideFile;
+    readonly icu?: {
+      readonly ftp?: number;
+      readonly weightedWatts?: number;
+      readonly heartRateZoneSeconds?: readonly number[];
+      readonly streams?: Parameters<typeof landIcuStreams>[2];
+    };
     readonly match?: {
       readonly planId: string;
       readonly planWorkoutId: string;
@@ -1330,7 +1352,21 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
         ride.distanceM,
       ],
     );
-    if (ride.averageWatts !== undefined) {
+    if (ride.icu !== undefined) {
+      await store.run("UPDATE session SET summary_json=? WHERE session_key=?", [
+        canonicalJson({
+          ...(ride.icu.ftp === undefined ? {} : { icu_ftp: ride.icu.ftp }),
+          ...(ride.icu.weightedWatts === undefined
+            ? {}
+            : { icu_weighted_avg_watts: ride.icu.weightedWatts }),
+          ...(ride.icu.heartRateZoneSeconds === undefined
+            ? {}
+            : { icu_hr_zone_times: [...ride.icu.heartRateZoneSeconds] }),
+        }),
+        ride.key,
+      ]);
+    }
+    if (ride.averageWatts !== undefined || ride.icu !== undefined) {
       const artifact = `${ride.key.slice(0, 63)}f`;
       const external = `i${ride.key.slice(0, 6)}${ride.dateKey}`;
       await store.run(
@@ -1362,7 +1398,13 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
             activity: {
               id: external,
               name: ride.name,
-              average_watts: ride.averageWatts,
+              ...(ride.averageWatts === undefined ? {} : { average_watts: ride.averageWatts }),
+              ...(ride.averageHeartRate === undefined
+                ? {}
+                : { average_heartrate: ride.averageHeartRate }),
+              ...(ride.load === undefined ? {} : { icu_training_load: ride.load }),
+              ...(ride.rpe === undefined ? {} : { icu_rpe: ride.rpe }),
+              ...(ride.source === undefined ? {} : { source: ride.source }),
               start_date_local: `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}T08:00:00`,
               type: "Ride",
             },
@@ -1378,6 +1420,7 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
         { startS: startUtc / 1000, movingS: ride.movingS },
         ride.file ?? {},
       );
+      if (ride.icu?.streams !== undefined) await landIcuStreams(store, external, ride.icu.streams);
     }
     if (ride.match === undefined) return;
     const decided = ride.match.decision === "confirmed" ? this.instant : null;
