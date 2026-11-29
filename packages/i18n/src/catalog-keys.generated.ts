@@ -101,6 +101,7 @@ export type CatalogKey =
   | "activity.review.kind.road"
   | "activity.review.list.doneAsPlanned"
   | "activity.review.list.doneDifferently"
+  | "activity.review.list.earlierPlanWeek"
   | "activity.review.list.extra"
   | "activity.review.list.first"
   | "activity.review.list.isThis"

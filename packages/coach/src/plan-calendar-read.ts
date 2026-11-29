@@ -43,6 +43,8 @@ import { noteEditable } from "./plan-calendar-note.js";
 import { phaseForWeek } from "./plan-phase.js";
 import { readReplacing, sendsFrom } from "./plan-calendar-replace.js";
 import { pendingStartFtpBlock } from "./plan-start-ftp.js";
+import type { PlanCalendarEditDeps } from "./plan-calendar-edit.js";
+import { readPlanSpans, refreshSuggestions } from "./plan-calendar-ride-plans.js";
 
 export type PlanCalendarRead = Extract<PlanCalendarRpcResult, { status: "calendar" }>;
 
@@ -57,10 +59,12 @@ function movedByYouOf(
 
 export interface PlanCalendarReadDeps {
   readonly store: SqlStore & Pick<MigratorStore, "transaction">;
+  readonly identity: PlanCalendarEditDeps["identity"];
   readonly todayDateKey: number;
   readonly calendarConnected: boolean;
   readonly dateKeyOfMs: (ms: number) => number;
   readonly athleteId: string | null;
+  readonly logger?: { warn(event: string): void };
 }
 
 export function contentOf(structureJson: string): { readonly content?: PlanWorkoutContent } {
@@ -258,7 +262,27 @@ export async function readPlanCalendar(
   deps: PlanCalendarReadDeps,
   range: { readonly startDateKey: number; readonly endDateKey: number },
 ): Promise<PlanCalendarRead> {
-  return deps.store.transaction(() => readInside(deps, boundedRange(range)));
+  const bounded = boundedRange(range);
+  const asked = {
+    startDateKey: Math.max(
+      bounded.startDateKey,
+      civilShift(deps.todayDateKey, 1 - RANGE_LIMIT_DAYS),
+    ),
+    endDateKey: Math.min(bounded.endDateKey, deps.todayDateKey),
+  };
+  if (asked.endDateKey >= asked.startDateKey) {
+    await deps.store
+      .transaction(async () => {
+        const spans = await readPlanSpans(deps.store, deps);
+        await refreshSuggestions(
+          deps,
+          spans.filter((span) => span.status === "active"),
+          asked,
+        );
+      })
+      .catch(() => deps.logger?.warn("plan_calendar_suggestions_not_refreshed"));
+  }
+  return deps.store.transaction(() => readInside(deps, bounded));
 }
 
 async function readInside(

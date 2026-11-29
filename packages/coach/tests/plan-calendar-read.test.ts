@@ -90,8 +90,14 @@ async function ride(
 }
 
 function deps(opened: Store) {
+  let sequence = 700;
   return {
     store: opened,
+    identity: {
+      deviceId: async () => "read-test-device",
+      newUlid: () => String(++sequence).padStart(26, "0"),
+      hlcStamp: () => ({ physicalMs: 904_694_400_000, counter: ++sequence }),
+    },
     todayDateKey: TODAY,
     calendarConnected: true,
     dateKeyOfMs: () => TODAY,

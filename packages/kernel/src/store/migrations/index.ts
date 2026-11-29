@@ -39,6 +39,7 @@ import oneFtp038 from "./038_one_ftp.sql";
 import planWorkoutNote039 from "./039_plan_workout_note.sql";
 import planStartFtp040 from "./040_plan_start_ftp.sql";
 import rideFileLaps041 from "./041_ride_file_laps.sql";
+import planWorkoutMatchActivity042 from "./042_plan_workout_match_activity.sql";
 
 export interface Migration {
   readonly version: number;
@@ -88,4 +89,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 39, name: "039_plan_workout_note", sql: planWorkoutNote039 },
   { version: 40, name: "040_plan_start_ftp", sql: planStartFtp040 },
   { version: 41, name: "041_ride_file_laps", sql: rideFileLaps041 },
+  { version: 42, name: "042_plan_workout_match_activity", sql: planWorkoutMatchActivity042 },
 ];

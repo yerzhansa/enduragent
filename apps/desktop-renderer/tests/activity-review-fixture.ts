@@ -1,4 +1,8 @@
-import type { PlanCalendarRide, PlanCalendarRideWorkout } from "@enduragent/coach-contract";
+import type {
+  PlanCalendarRide,
+  PlanCalendarRidePlan,
+  PlanCalendarRideWorkout,
+} from "@enduragent/coach-contract";
 import { addDays } from "../src/calendar/dates";
 import type { ActivityReviewRead } from "../src/activity-review/rides";
 
@@ -45,6 +49,7 @@ export function ride(
     averagePowerW: 181,
     averageHeartRateBpm: 131,
     perceivedExertion: null,
+    plan: null,
     match: { kind: "none" },
     otherWorkouts: [],
     ftp: { kind: "unknown" },
@@ -52,25 +57,41 @@ export function ride(
   };
 }
 
+export function inPlan(
+  entry: PlanCalendarRide,
+  plan: { readonly weeks: number; readonly status?: PlanCalendarRidePlan["status"] } = {
+    weeks: 4,
+  },
+): PlanCalendarRide {
+  const index = Array.from({ length: plan.weeks }, (_, offset) => offset).find(
+    (offset) =>
+      entry.dateKey >= addDays(MONDAY, offset * 7 - 7) &&
+      entry.dateKey <= addDays(MONDAY, offset * 7 - 1),
+  );
+  return {
+    ...entry,
+    plan: {
+      planId: PLAN_ID,
+      name: "Synthetic base",
+      status: plan.status ?? "active",
+      lastDateKey: addDays(MONDAY, plan.weeks * 7 - 8),
+      trainingWeek: index === undefined ? null : index + 1,
+    },
+  };
+}
+
 export function rides(
   list: readonly PlanCalendarRide[],
-  plan: { readonly weeks: number } | null = { weeks: 4 },
+  plan: { readonly weeks: number; readonly status?: PlanCalendarRidePlan["status"] } | null = {
+    weeks: 4,
+  },
   todayDateKey = TODAY,
 ): ActivityReviewRead {
   return {
     status: "rides",
     todayDateKey,
-    plan:
-      plan === null
-        ? null
-        : {
-            planId: PLAN_ID,
-            weeks: Array.from({ length: plan.weeks }, (_, index) => ({
-              index: index + 1,
-              startDateKey: addDays(MONDAY, index * 7 - 7),
-              endDateKey: addDays(MONDAY, index * 7 - 1),
-            })),
-          },
-    rides: [...list],
+    rides: list.map((entry) =>
+      plan === null || entry.plan !== null ? entry : inPlan(entry, plan),
+    ),
   };
 }

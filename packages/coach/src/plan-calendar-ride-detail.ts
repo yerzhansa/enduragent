@@ -3,20 +3,15 @@ import { ridePlanDetail, type RideLap, type RideSample } from "@enduragent/engin
 import {
   CanonicalActivityReadError,
   createCanonicalActivityReader,
-  type MigratorStore,
   type SqlStore,
 } from "@enduragent/kernel/store";
 import { z } from "zod";
 import { readIcuStreams } from "./icu-streams.js";
-import type { RideFtpReader } from "./one-ftp-rides.js";
 import { contentOf } from "./plan-calendar-read.js";
-import { readRideInPlan } from "./plan-calendar-rides.js";
+import { readRideInPlan, type RideReadDeps } from "./plan-calendar-rides.js";
 import type { RideFileLaps, RideFileLapsRead, RideFileRide } from "./ride-file-laps.js";
 
-export interface RidePlanDetailDeps {
-  readonly store: SqlStore & Pick<MigratorStore, "transaction">;
-  readonly todayDateKey: () => number;
-  readonly rideFtp: RideFtpReader;
+export interface RidePlanDetailDeps extends RideReadDeps {
   readonly laps: RideFileLaps;
 }
 
@@ -195,7 +190,7 @@ export async function readRidePlanDetail(
   let download: RideFileRide | null = null;
   try {
     return await deps.store.transaction(async () => {
-      const read = await readRideInPlan(deps.store, deps.todayDateKey(), activityId, deps.rideFtp);
+      const read = await readRideInPlan(deps, activityId);
       const confirmed = read?.confirmed ?? null;
       if (read === undefined || confirmed === null) {
         return { status: "ride-plan-detail", activityId, detail: { kind: "not-confirmed" } };

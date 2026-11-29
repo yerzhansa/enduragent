@@ -12979,6 +12979,10 @@
     "plan.calendar.approve.ftp.icuHasSame": {
       "sourceHash": "0402537f53e52cc572a059bfb533cd6780f3c702d8cef555d1a0df2f43ba16cb",
       "translatedBy": "model"
+    },
+    "activity.review.list.earlierPlanWeek": {
+      "sourceHash": "46f59b6d3deae745a99b72f07ce1080bf4243ed3c4aa1a622c8a7e1d1c88e1a4",
+      "translatedBy": "model"
     }
   }
 }

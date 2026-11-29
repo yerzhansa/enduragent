@@ -421,6 +421,17 @@ export const PlanCalendarRideMatchSchema = z.discriminatedUnion("kind", [
 ]);
 export type PlanCalendarRideMatch = z.infer<typeof PlanCalendarRideMatchSchema>;
 
+export const PlanCalendarRidePlanSchema = z
+  .object({
+    planId: UlidSchema,
+    name: z.string().min(1).max(512),
+    status: z.enum(["active", "closed", "closed-read-only"]),
+    lastDateKey: DateKeySchema,
+    trainingWeek: z.number().int().min(1).max(52).nullable(),
+  })
+  .strict();
+export type PlanCalendarRidePlan = z.infer<typeof PlanCalendarRidePlanSchema>;
+
 export const PlanCalendarRideSchema = z
   .object({
     activityId: ActivityIdSchema,
@@ -437,21 +448,13 @@ export const PlanCalendarRideSchema = z
     averagePowerW: z.number().min(0).max(20_000).nullable(),
     averageHeartRateBpm: z.number().min(0).max(500).nullable(),
     perceivedExertion: z.number().min(0).max(10).nullable(),
+    plan: PlanCalendarRidePlanSchema.nullable(),
     match: PlanCalendarRideMatchSchema,
     otherWorkouts: z.array(PlanCalendarRideWorkoutSchema).max(32),
     ftp: PlanCalendarRideFtpSchema,
   })
   .strict();
 export type PlanCalendarRide = z.infer<typeof PlanCalendarRideSchema>;
-
-export const PlanCalendarRideWeekSchema = z
-  .object({
-    index: z.number().int().min(1).max(52),
-    startDateKey: DateKeySchema,
-    endDateKey: DateKeySchema,
-  })
-  .strict();
-export type PlanCalendarRideWeek = z.infer<typeof PlanCalendarRideWeekSchema>;
 
 export const PlanCalendarVerdictMarkerSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("current") }).strict(),
@@ -513,13 +516,6 @@ export const PlanCalendarRpcResultSchema = z.discriminatedUnion("status", [
     .object({
       status: z.literal("rides"),
       todayDateKey: DateKeySchema,
-      plan: z
-        .object({
-          planId: UlidSchema,
-          weeks: z.array(PlanCalendarRideWeekSchema).max(52),
-        })
-        .strict()
-        .nullable(),
       rides: z.array(PlanCalendarRideSchema).max(1_000),
     })
     .strict(),

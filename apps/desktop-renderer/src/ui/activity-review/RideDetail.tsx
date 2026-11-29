@@ -4,7 +4,7 @@ import { Button } from "@enduragent/ui";
 import type { ReactElement } from "react";
 import type { ReviewChoices, ReviewSaving } from "../../activity-review/controller";
 import type { RideReviewState } from "../../activity-review/review-controller";
-import { rideOutcome, type ActivityReviewRead } from "../../activity-review/rides";
+import { rideDecides, rideOutcome, type ActivityReviewRead } from "../../activity-review/rides";
 import type { ActivityReviewActions } from "../../state/activity-review-slice";
 import { CoachVerdict } from "./CoachVerdict";
 import { RideFtpLine } from "./FtpLine";
@@ -175,9 +175,7 @@ function MatchCard(
   );
 }
 
-function MatchSection(
-  props: ChoiceProps & { readonly read: ActivityReviewRead },
-): ReactElement | null {
+function MatchSection(props: ChoiceProps): ReactElement | null {
   const { say } = usePhrasebook();
   const text = useReviewText();
   const match = props.ride.match;
@@ -195,7 +193,7 @@ function MatchSection(
                 })
               : say("activity.review.match.paired", { weekday: text.weekdayLong(match.dateKey) })}
           </span>
-          {props.choices === "closed" ? (
+          {props.choices === "closed" && rideDecides(props.ride) ? (
             <Button
               type="button"
               variant="outline"
@@ -214,15 +212,15 @@ function MatchSection(
       </>
     );
   }
-  if (props.read.plan === null) {
+  if (props.ride.plan === null) {
     return <p className="m-0 text-xs text-ink-2">{say("activity.review.match.noPlan")}</p>;
   }
-  if (rideOutcome(props.read, props.ride).kind !== "extra") return null;
+  if (rideOutcome(props.ride).kind !== "extra") return null;
   return (
     <>
       <p className="m-0 flex flex-wrap items-center gap-2 text-xs text-ink-2">
         <span>{say("activity.review.match.extra")}</span>
-        {props.choices === "closed" ? (
+        {props.choices === "closed" && rideDecides(props.ride) ? (
           <Button
             type="button"
             variant="outline"
