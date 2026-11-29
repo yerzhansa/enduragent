@@ -26,7 +26,7 @@ Each rule is a TLA+ invariant with the same name. The test's walk checks it as a
 
 | Rule | What breaks for the athlete | Named test |
 |---|---|---|
-| `NeverUndoneByItself` | An edit, move or delete made in intervals.icu is replaced without the athlete pressing Put back on that version, or a drag in the app never reaches intervals.icu. | `refreshes the card instead of putting back over a newer edit`, `does not send the Plan's version over an edit made in intervals.icu`, `sees a move made in intervals.icu and keeps it through a later coach change`, `closes the card when the athlete deleted a workout the coach then removed`, `deletes an edited workout on Put back once the coach removed it from the Plan`, `sends a drag of a kept edit to intervals.icu and keeps it the athlete's`, `shows the card when intervals.icu changed after a drag` |
+| `NeverUndoneByItself` | An edit, move or delete made in intervals.icu is replaced without the athlete pressing Put back on that version, or a drag in the app never reaches intervals.icu. | `refreshes the card instead of putting back over a newer edit`, `does not send the Plan's version over an edit made in intervals.icu`, `sees a move made in intervals.icu and keeps it through a later coach change`, `closes the card when the athlete deleted a workout the coach then removed`, `deletes an edited workout on Put back once the coach removed it from the Plan`, `sends a drag of a kept edit to intervals.icu and keeps it the athlete's`, `sends a drag though the Plan's text for the workout changed before the run`, `shows the card when intervals.icu changed after a drag` |
 | `APlanWorkoutIsNeverAbandoned` (engine only) | A Plan Workout's event becomes the athlete's own while the Plan still has the workout, so it is never sent again. | `takes a dragged workout off intervals.icu until its new week is due`, `keeps a moving kept edit as the athlete's when the Plan drops the workout` |
 | `KeptEditReplacedOnlyWhenFlagged` | A kept edit is replaced by a coach change not marked "Replaces your intervals.icu edit", including after the athlete drags it, puts it back, or drags it out of the window and back. | `marks a coach change shown before a Keep as replacing the athlete's edit`, `never rewrites a kept edit for an unmarked Plan change`, `keeps a kept edit the athlete's after a drag out, a new edit and Put back`, `keeps a kept edit the athlete's after a drag out, a delete in intervals.icu and Put back` |
 | `CardOnlyForRealChanges` | "Changed in intervals.icu" appears though nobody changed anything. | `does not open the card when intervals.icu only stored our write in its own format` |
@@ -48,6 +48,7 @@ Each rule is a TLA+ invariant with the same name. The test's walk checks it as a
 | `AnsweredTestIsNotAskedAgain` (engine only) | The coach asks again about a planned test the athlete already answered, or an older one. | `does not ask again about a planned test the athlete already answered`, `ignores an older planned test once a later one was answered` |
 | `NothingWithoutConsent` | A week reaches intervals.icu without the athlete's Approve. | `sends nothing before the first Approve`, `waits for each later week's Approve when the setting asks` |
 | `ThisWeekAndNextAreThere` | This Training Week or next is missing from intervals.icu after a run. | `sends this week and next when the first Change Set is approved late`, `sends every due week after the app was closed for more than seven days` |
+| `NothingSentBeforeTheFtp` | A first week goes out while the FTP the athlete chose in Plan creation is still unset, so its workouts reach the head unit without watts or with a number intervals.icu never held. | `sends nothing until the FTP is set or dropped, and Retry then sends` (coach `plan-calendar-approve-ftp.test.ts`) |
 | `TodayIsKept` | End or Replace deletes today's workout, or keeps the next day's when the cleanup retries a day later. | `keeps today's workout when the Plan ends`, `removes from the day after the Plan closed, even when the cleanup retries a day later` |
 | `NeverTwoPlansOnIntervals` | The new Plan's weeks go out while the old ones are still there. | `sends the new Plan's weeks only after the old ones are removed and checked` |
 | `LocalFirst` | A failed cleanup reopens the old Plan. | `closes the Plan locally before any cleanup runs` |
@@ -77,6 +78,8 @@ Each model has two variants:
 - `built`: the design as the engine implements it. Every rule holds.
 - `before`: the design as approved before the statechart pass. The rules in the table below break.
 
+The weeks model also has `without-ftp-gate`: the first Approve gives consent at once and the FTP chosen in Plan creation is written after it, instead of being set, found in intervals.icu, or dropped first.
+
 The icu model also has one variant per fix, with only that fix off, to show that each fix is needed on its own.
 
 | Variant | Breaks |
@@ -89,6 +92,7 @@ The icu model also has one variant per fix, with only that fix off, to show that
 | `text/before` | `KeptTextIsHonest`, `OpenAfterModelFailureSpendsNothing` |
 | `ftp/before` | `NeverOverwriteAnUnseenFtp`, `PlannedTestIsAnswered`, `ShownProposalFollowsIcu` |
 | `weeks/before` | `ThisWeekAndNextAreThere` |
+| `weeks/without-ftp-gate` | `NothingSentBeforeTheFtp`: the first Approve gives consent before the chosen FTP is set, so a run can send the weeks while the write is still to come or fails |
 | `plan/before` | `TodayIsKept`, `NeverTwoPlansOnIntervals`, `YourChangesAreNotDeletedByItself` |
 
 ## What is not built
@@ -110,6 +114,16 @@ Read a model's results with the `/statechart` skill: give it the `.tla`, a confi
 
 ## Bounds
 
-The models use one workout, three Training Weeks and one ride. The engine walks stop at 8 to 12 steps. Neither covers real timing (the 6-hour timer, head-unit downloads), partial write failures and the drain's retries, indoor FTP in the models, or a drag across the sent and not-sent boundary.
+The models use one workout, three Training Weeks and one ride. The icu model has no drag action, so drags in the app are covered only by the TypeScript walk in `packages/engine/tests/planning/icu-copy.test.ts`. The engine walks stop at 8 to 12 steps. Neither covers real timing (the 6-hour timer, head-unit downloads), partial write failures and the drain's retries, indoor FTP in the models, or a drag across the sent and not-sent boundary.
+
+The weeks model checks only the order at the first Approve: the chosen FTP is set, found or dropped before consent. The coach tests in `packages/coach/tests/plan-calendar-approve-ftp.test.ts` cover what it leaves out:
+
+- The % steps. Weeks go out with steps once the FTP is set or found. The model has no FTP in the store, so `sent` says nothing about watts.
+- The settings sync after the Approve transaction. It runs only when intervals.icu's FTP is not in the store yet, and outside the FTP lock, so another drain trigger can send first.
+- A write that lands while its answer is lost, and a crash after the write. The model has no such branch and reaches both only through `YouSetFtpInIcu`, then `icu`. Before the write, the code records in `plan_start_ftp` that this Plan is setting the chosen FTP. If that record fails, nothing is written. A later reread that finds the chosen number counts `set` for this Plan, and never for another Plan. That holds in the same Approve, at a Retry after the answer and the reread were both lost, and after a crash anywhere after the record. Three cases still come back wrong:
+  - The athlete types the same number in intervals.icu after a write whose result the app never learned. The app counts it as its own `set`.
+  - The answer and the reread are both lost, and the Plan then ends before a Retry, or the Retry's reread fails too and the store's synced FTP is used. Plan details say "not set" or `icu`, and FTP history says "Set by you in intervals.icu".
+  - The answer and the reread are both lost, and the athlete then presses "Send with targets by feel", which no reread follows. With nothing in the store yet, the Plan goes by feel and the weeks can go out without steps, though intervals.icu holds the FTP the app set. Once the sync has landed it, the outcome is `icu`. FTP history says "Set by you in intervals.icu" in both.
+- An FTP already in the store. The code approves on it as `icu` even when the reread fails or intervals.icu is not connected. The model needs `conn` for `icu`.
 
 The plan model has one old Plan, so it cannot see a chain of Replaces. The calendar drain holds the new Plan while any closed Plan's cleanup is not verified, not only the newest. `packages/coach/tests/plan-calendar-cleanup-barrier.test.ts` guards that: `holds the new Plan behind an older failed cleanup after a later replacement's cleanup verifies`.

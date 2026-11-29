@@ -9,6 +9,7 @@ import {
 } from "@enduragent/kernel/planning";
 import { applyScheduleIntent } from "@enduragent/sport-cycling";
 import { materializePlanChange } from "../../../../packages/coach/src/plan-change-materialize.js";
+import { supportingEventRules } from "../../../../packages/coach/src/plan-change-rules.js";
 
 export interface PastFtpChange {
   readonly planId: string;
@@ -50,6 +51,7 @@ export async function seedPastFtpChange(
         todayDateKey: change.todayDateKey,
         completedWorkoutIds,
         intent,
+        rules: supportingEventRules(draft),
       });
       return {
         afterSnapshotJson: canonicalJson(after),

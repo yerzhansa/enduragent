@@ -172,6 +172,116 @@ describe("Plan WorkoutMatch repository", () => {
     ]);
   });
 
+  describe("across Plans", () => {
+    const NEXT_PLAN_ID = `${"0".repeat(24)}1N`;
+    const NEXT_WORKOUT_ID = `${"0".repeat(24)}2N`;
+    const RIDE_DAY = 19980106;
+    const twoPlans = async () => {
+      const first = { ...plan, startDateKey: 19980105 };
+      const firstWorkout = { ...workout, dateKey: RIDE_DAY };
+      await createPlanRepository(store).replace(first, [firstWorkout]);
+      await createPlanRepository(store).replace({ ...first, id: NEXT_PLAN_ID }, [
+        { ...firstWorkout, id: NEXT_WORKOUT_ID, planId: NEXT_PLAN_ID },
+      ]);
+    };
+    const inFirst = (overrides: Partial<PlanWorkoutMatchRecord> = {}) =>
+      suggestion({ activityDateKey: RIDE_DAY, ...overrides });
+    const inNext = (id: string, overrides: Partial<PlanWorkoutMatchRecord> = {}) =>
+      inFirst({ id, planId: NEXT_PLAN_ID, planWorkoutId: NEXT_WORKOUT_ID, ...overrides });
+    const stored = (row: PlanWorkoutMatchRecord) =>
+      store.run(
+        `INSERT INTO plan_workout_match (id,plan_id,plan_workout_id,activity_id,provider_activity_id,
+provider_event_id,source,decision,activity_date_key,activity_sport,activity_duration_s,observed_at_ms,
+decided_at_ms,device_id,hlc_physical_ms,hlc_counter)
+VALUES (?,?,?,?,NULL,NULL,'heuristic',?,?,'cycling',5100,10,?,'device-1',10,0)`,
+        [
+          row.id,
+          row.planId,
+          row.planWorkoutId,
+          row.activityId,
+          row.decision,
+          row.activityDateKey,
+          row.decidedAtMs,
+        ],
+      );
+
+    it("keeps a ride confirmed in one Plan out of every other Plan", async () => {
+      await twoPlans();
+      const repository = createPlanWorkoutMatchRepository(store);
+      const asked = await repository.observe(inNext(`${"0".repeat(24)}3N`));
+      expect(asked).toMatchObject({ decision: "suggested" });
+      await repository.observe(inFirst({ decision: "confirmed", decidedAtMs: 10 }));
+      expect(await repository.readForPlan(NEXT_PLAN_ID)).toEqual([]);
+      await expect(repository.observe(inNext(`${"0".repeat(24)}4N`))).resolves.toBeNull();
+      await expect(
+        repository.observe(
+          inNext(`${"0".repeat(24)}5N`, {
+            source: "platform",
+            providerEventId: 77,
+            decision: "confirmed",
+            decidedAtMs: 10,
+          }),
+        ),
+      ).resolves.toBeNull();
+      expect(await repository.readForPlan(NEXT_PLAN_ID)).toEqual([]);
+      expect((await repository.readForPlan(PLAN_ID)).map((row) => row.decision)).toEqual([
+        "confirmed",
+      ]);
+    });
+
+    it("refuses to confirm, in another Plan, a suggestion for a ride one Plan confirmed", async () => {
+      await twoPlans();
+      const repository = createPlanWorkoutMatchRepository(store);
+      const asked = inNext(`${"0".repeat(24)}3N`);
+      await repository.observe(asked);
+      await stored(inFirst({ decision: "confirmed", decidedAtMs: 10 }));
+      await expect(
+        repository.decide({
+          id: asked.id,
+          decision: "confirmed",
+          decidedAtMs: 20,
+          deviceId: "device-1",
+          hlcPhysicalMs: 20,
+          hlcCounter: 0,
+        }),
+      ).rejects.toMatchObject({ code: "already-confirmed" });
+    });
+
+    it("drops another Plan's older suggestion for a ride one Plan confirmed once it is seen again", async () => {
+      await twoPlans();
+      const repository = createPlanWorkoutMatchRepository(store);
+      const asked = inNext(`${"0".repeat(24)}3N`);
+      await stored(asked);
+      await stored(inFirst({ decision: "confirmed", decidedAtMs: 10 }));
+      await expect(
+        repository.observe(inNext(`${"0".repeat(24)}4N`, { activityDurationS: 5_200 })),
+      ).resolves.toBeNull();
+      await expect(repository.observe(inNext(`${"0".repeat(24)}5N`))).resolves.toBeNull();
+      expect(await repository.readForPlan(NEXT_PLAN_ID)).toEqual([]);
+      expect((await repository.readForPlan(PLAN_ID)).map((row) => row.decision)).toEqual([
+        "confirmed",
+      ]);
+    });
+
+    it("drops only a Plan's own older suggestions for rides another Plan confirmed", async () => {
+      await twoPlans();
+      const repository = createPlanWorkoutMatchRepository(store);
+      const otherRide = "b".repeat(64);
+      await stored(inFirst({ decision: "confirmed", decidedAtMs: 10 }));
+      await stored(inNext(`${"0".repeat(24)}3N`));
+      await stored(inNext(`${"0".repeat(24)}4N`, { activityId: otherRide }));
+      const rows = async (planId: string) =>
+        (await repository.readForPlan(planId)).map((row) => [row.activityId, row.decision]);
+      await repository.dropHeldSuggestions(PLAN_ID);
+      expect(await rows(PLAN_ID)).toEqual([[ACTIVITY_ID, "confirmed"]]);
+      expect(await rows(NEXT_PLAN_ID)).toHaveLength(2);
+      await repository.dropHeldSuggestions(NEXT_PLAN_ID);
+      await repository.dropHeldSuggestions(NEXT_PLAN_ID);
+      expect(await rows(NEXT_PLAN_ID)).toEqual([[otherRide, "suggested"]]);
+      expect(await rows(PLAN_ID)).toEqual([[ACTIVITY_ID, "confirmed"]]);
+    });
+  });
+
   it("refuses to confirm a ride for a workout another ride has, or a second workout for a ride", async () => {
     const second = { ...workout, id: `${"0".repeat(25)}5`, dateKey: 20260826 };
     await createPlanRepository(store).replace(plan, [workout, second]);

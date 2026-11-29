@@ -9,6 +9,12 @@ export interface IntentTranslationContext {
   readonly expectations?: string;
   readonly today?: string;
   readonly language?: string;
+  readonly athleteNotes?: readonly {
+    readonly date: string;
+    readonly name: string;
+    readonly text: string;
+    readonly savedAt: string;
+  }[];
 }
 
 export interface IntentTranslationPort {
@@ -76,6 +82,7 @@ export function createIntentTranslator(model: LanguageModelPort): IntentTranslat
           expectations: context.expectations,
           today: context.today,
           language: context.language,
+          athleteNotes: context.athleteNotes,
         },
       });
       const options = {

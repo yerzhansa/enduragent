@@ -74,7 +74,11 @@ export async function landIcuRideSettings(
 export async function landIcuStreams(
   store: SqlStore,
   providerActivityId: string,
-  streams: { readonly time: readonly number[]; readonly watts: readonly (number | null)[] },
+  streams: {
+    readonly time: readonly number[];
+    readonly watts: readonly (number | null)[];
+    readonly heartrate?: readonly (number | null)[];
+  },
 ): Promise<void> {
   const sources = repository(store);
   const externalId = `streams:${providerActivityId}`;
@@ -93,7 +97,11 @@ export async function landIcuStreams(
     artifactKey,
     archiveAddress: address,
     endpoint: "streams",
-    normalizedPayloadJson: canonicalJson({ time: [...streams.time], watts: [...streams.watts] }),
+    normalizedPayloadJson: canonicalJson({
+      time: [...streams.time],
+      watts: [...streams.watts],
+      ...(streams.heartrate === undefined ? {} : { heartrate: [...streams.heartrate] }),
+    }),
   });
 }
 
@@ -147,6 +155,7 @@ export interface FakeIcuSportSettings {
   extra: Readonly<Record<string, unknown>>;
   failReads: number;
   failWrites: number;
+  failureKind: "Network" | "NotFound" | "Unauthorized";
   loseWriteAnswers: number;
   reads: number;
   onRead: ((count: number) => void) | null;
@@ -183,6 +192,7 @@ export function createFakeIcuSportSettings(
     extra: FAKE_SETTINGS_EXTRA,
     failReads: 0,
     failWrites: 0,
+    failureKind: "Network",
     loseWriteAnswers: 0,
     reads: 0,
     onRead: null,
@@ -192,14 +202,18 @@ export function createFakeIcuSportSettings(
         fake.onRead?.(fake.reads);
         if (fake.failReads > 0) {
           fake.failReads -= 1;
-          throw new Error("Synthetic intervals.icu did not answer");
+          throw new Error("Synthetic intervals.icu did not answer", {
+            cause: { kind: fake.failureKind },
+          });
         }
         return read(fake.settings);
       },
       async writeRideFtp(input) {
         if (fake.failWrites > 0) {
           fake.failWrites -= 1;
-          throw new Error("Synthetic intervals.icu did not answer");
+          throw new Error("Synthetic intervals.icu did not answer", {
+            cause: { kind: fake.failureKind },
+          });
         }
         if (input.settings.settingsId !== fake.settings.id)
           throw new Error("Unknown sport settings");

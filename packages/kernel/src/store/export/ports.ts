@@ -111,15 +111,19 @@ export const PURE_AUTHORED_TABLES = [
   "planning_calendar_setting",
   "ftp_proposal_state",
   "ftp_accepted",
+  "plan_start_ftp",
   "plan_source_request",
   "plan_workout",
   "plan_workout_drift",
   "plan_workout_match",
+  "plan_workout_note",
   "plan_weekly_review",
   "planning_request",
   "planning_request_terminal_result",
   "planning_request_tombstone",
   "activity_review",
+  "ride_file_read",
+  "ride_file_lap",
 ] as const;
 
 export const MIXED_AUTHORED_TABLES = [

@@ -315,6 +315,7 @@ async function syntheticPackage(): Promise<SyntheticPackage> {
     writeArchive(KEYCHAIN_BINDING_ASAR_PATH, machoBundle(stagedBindingUuid)),
     writeArchive("resources/self-test/matrix.json", matrix),
     writeArchive("resources/self-test/matrix.sha256", matrixChecksum),
+    writeArchive("node_modules/@enduragent/coach/dist/ride-file-worker.js"),
     ...telegramRuntimePackages.flatMap((runtimePackage) => [
       writeArchive(
         `${runtimePackage.root}/package.json`,
@@ -492,6 +493,7 @@ describe("desktop package layout", () => {
         "provider: generic",
         `url: ${feedUrl}`,
         "channel: latest",
+        "useMultipleRangeRequest: false",
         "updaterCacheDirName: '@enduragentdesktop-updater'",
         "",
       ].join("\n"),
@@ -528,6 +530,7 @@ describe("desktop package layout", () => {
         "provider: generic",
         `url: ${feedUrl}`,
         "channel: latest",
+        "useMultipleRangeRequest: false",
         "updaterCacheDirName: '@enduragentdesktop-updater'",
         "",
       ].join("\n"),
@@ -559,6 +562,7 @@ describe("desktop package layout", () => {
         "provider: generic",
         "url: https://updates.example.test/other/",
         "channel: latest",
+        "useMultipleRangeRequest: false",
         "updaterCacheDirName: '@enduragentdesktop-updater'",
         "unexpected: true",
         "",
@@ -592,6 +596,7 @@ describe("desktop package layout", () => {
           "provider: generic",
           `url: ${feedUrl}`,
           "channel: latest",
+          "useMultipleRangeRequest: false",
           "updaterCacheDirName: '@enduragentdesktop-updater'",
           "",
         ].join("\n"),
@@ -996,6 +1001,7 @@ describe("desktop package layout", () => {
     "package.json",
     "resources/self-test/matrix.json",
     "resources/self-test/matrix.sha256",
+    "node_modules/@enduragent/coach/dist/ride-file-worker.js",
   ])("rejects missing required ASAR runtime %s", async (path) => {
     const fixture = await syntheticPackage();
     await rm(join(fixture.archiveSource, path));

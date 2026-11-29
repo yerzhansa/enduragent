@@ -138,7 +138,7 @@ jobs:
           fi
 
   desktop-packaged-self-test:
-    needs: [desktop-scope, desktop-packaged-native]
+    needs: [desktop-scope, desktop-packaged-native, desktop-e2e-macos]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -148,13 +148,16 @@ jobs:
           SCOPE_RESULT: ${{ needs.desktop-scope.result }}
           NATIVE_SCOPE: ${{ needs.desktop-scope.outputs.native }}
           NATIVE_RESULT: ${{ needs.desktop-packaged-native.result }}
+          E2E_RESULT: ${{ needs.desktop-e2e-macos.result }}
         run: |
-          printf 'scope=%s\nnative=%s\nvalidation=%s\n' "$SCOPE_RESULT" "$NATIVE_SCOPE" "$NATIVE_RESULT"
+          printf 'scope=%s\nnative=%s\nvalidation=%s\ne2e=%s\n' "$SCOPE_RESULT" "$NATIVE_SCOPE" "$NATIVE_RESULT" "$E2E_RESULT"
           test "$SCOPE_RESULT" = success
           if [ "$NATIVE_SCOPE" = true ]; then
             test "$NATIVE_RESULT" = success
+            test "$E2E_RESULT" = success
           else
             test "$NATIVE_RESULT" = skipped
+            test "$E2E_RESULT" = skipped
           fi
 
   desktop-packaged-native:
@@ -179,18 +182,14 @@ jobs:
         run: pnpm --filter @enduragent/desktop package:dir
       - name: Test Desktop integrations on macOS
         run: pnpm --filter @enduragent/desktop exec vitest run tests/onboarding-first-run.integration.test.ts tests/spend-meter.integration.test.ts tests/chat-panels.integration.test.ts --maxWorkers=1
-      - name: Test Desktop E2E on macOS
-        run: pnpm --filter @enduragent/desktop test:e2e
       - name: Verify native application UI states
         run: pnpm check:ui-states
-      - name: Upload Desktop E2E artifacts
+      - name: Upload Desktop UI state artifacts
         if: failure() || cancelled()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: desktop-e2e-macos-artifacts
-          path: |
-            apps/desktop/playwright-report/
-            apps/desktop/test-results/
+          name: desktop-ui-states-macos-artifacts
+          path: apps/desktop/test-results/ui-states/
           if-no-files-found: warn
       - name: Test prepared Desktop package
         run: pnpm --filter @enduragent/desktop test:packaged-self-test --prepared-package
@@ -214,6 +213,42 @@ jobs:
       - name: Test macOS Keychain secrets
         working-directory: packages/core
         run: node ../../node_modules/vitest/vitest.mjs run tests/secrets
+
+  desktop-e2e-macos:
+    needs: desktop-scope
+    if: needs.desktop-scope.outputs.native == 'true'
+    runs-on: macos-26
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    env:
+      CI: macos
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: test "$(uname -m)" = "arm64"
+      - run: pnpm install --frozen-lockfile
+      - name: Build Desktop dependencies
+        run: pnpm --filter "@enduragent/desktop^..." build
+      - name: Build Desktop application
+        run: pnpm --filter @enduragent/desktop build
+      - name: Test Desktop E2E on macOS (shard ${{ matrix.shard }}/2)
+        run: pnpm --filter @enduragent/desktop test:e2e --shard=${{ matrix.shard }}/2
+      - name: Upload Desktop E2E artifacts
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: desktop-e2e-macos-artifacts-shard-${{ matrix.shard }}
+          path: |
+            apps/desktop/playwright-report/
+            apps/desktop/test-results/
+          if-no-files-found: warn
 
   windows-desktop-package:
     needs: desktop-scope

@@ -301,6 +301,9 @@ export function loadConfigFromYaml(
         flushModel: env("LLM_FLUSH_MODEL") ?? savedBackgroundModels.flushModel,
         compactModel: env("LLM_COMPACT_MODEL") ?? savedBackgroundModels.compactModel,
         baseUrl: env("LLM_BASE_URL") ?? (llmYaml.base_url as string | undefined),
+        ...(provider === "openrouter" && llmYaml.fallback_models !== undefined
+          ? { fallbackModels: llmYaml.fallback_models as readonly string[] | null }
+          : {}),
         ...(provider === "claude-cli"
           ? { claudeCli: claudeCliPatchFrom(llmYaml.claude_cli, process.env) }
           : {}),

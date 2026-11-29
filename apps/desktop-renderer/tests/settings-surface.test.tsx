@@ -1,6 +1,11 @@
 import { LANGUAGE_OPTIONS } from "@enduragent/i18n";
 import type { CoachClient } from "@enduragent/coach-client";
-import type { LanguageTag, RuntimeConfigSnapshot, SpendSummary } from "@enduragent/coach-contract";
+import type {
+  LanguageTag,
+  RuntimeConfigSnapshot,
+  SpendCapMode,
+  SpendSummary,
+} from "@enduragent/coach-contract";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -204,13 +209,14 @@ function spendSummary(overrides: Partial<SpendSummary> = {}): SpendSummary {
     malformedLineCount: 0,
     spendComplete: false,
     capStatus: "reached",
+    capMode: "warn",
     cacheReadTokens: 400,
     knownCacheReadSavingsUsd: 0,
     cacheSavingsComplete: false,
     routes: [
       {
         provider: "openrouter",
-        model: "anthropic/synthetic",
+        model: "example/synthetic",
         generationCount: 2,
         pricedGenerationCount: 1,
         unpricedGenerationCount: 1,
@@ -317,9 +323,16 @@ function createHarness(options: HarnessOptions = {}) {
         return options.spend === undefined ? spendSummary() : await options.spend();
       }
       if (method === "setDailySpendCap") {
-        const cap = (params as { readonly dailyCapUsd: number }).dailyCapUsd;
+        const { dailyCapUsd: cap, mode } = params as {
+          readonly dailyCapUsd: number;
+          readonly mode?: SpendCapMode;
+        };
         return options.setSpendCap === undefined
-          ? spendSummary({ dailyCapUsd: cap, capStatus: "unknown" })
+          ? spendSummary({
+              dailyCapUsd: cap,
+              capStatus: "unknown",
+              ...(mode === undefined ? {} : { capMode: mode }),
+            })
           : await options.setSpendCap(cap);
       }
       throw new TypeError(`unexpected rpc ${method}`);
@@ -2158,14 +2171,68 @@ describe("credential deletion", () => {
     expect(setupReady(useEnduragentStore.getState())).toBe(true);
   });
 
-  it("fails closed when deletion leaves saved and active runtime state diverged", async () => {
+  it("reconnects by itself when deletion leaves saved and active runtime state diverged", async () => {
     const user = userEvent.setup();
+    let coachReachable = true;
     const subject = await renderSettings({
       deleteCredential: async () => ({
         credential: "anthropic",
         status: "refused",
         reason: "runtime-state-diverged",
       }),
+      loadCredentialStatuses: async () => {
+        if (!coachReachable) throw new Error("synthetic coach outage");
+        return [
+          { slot: "anthropic", state: "configured", runtimeState: "active" },
+          { slot: "openrouter", state: "configured", runtimeState: "stored-inactive" },
+        ];
+      },
+    });
+
+    coachReachable = false;
+    await user.click(screen.getByRole("button", { name: "Delete the Anthropic credential" }));
+    await user.click(
+      screen.getByRole("button", { name: "Confirm deletion of the Anthropic credential" }),
+    );
+
+    const feedback = await screen.findByText(
+      "The credential was not deleted. Reconnecting to the coach…",
+    );
+    await waitFor(() => expect(feedback.parentElement).toHaveFocus());
+    expect(useEnduragentStore.getState().settings.credentials).toMatchObject({
+      status: "error",
+      kind: "delete",
+      reason: "runtime-state-diverged",
+      repairCredential: { retrying: "anthropic", failedResends: 0 },
+    });
+    expect(screen.queryByRole("button", { name: "Reload credential status" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeDisabled();
+    expect(setupReady(useEnduragentStore.getState())).toBe(true);
+
+    coachReachable = true;
+    await screen.findByText(
+      "The coach could not stop using this credential safely. It was not deleted.",
+      undefined,
+      { timeout: 4_000 },
+    );
+    expect(subject.onReconciled).toHaveBeenCalledExactlyOnceWith(false);
+    expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeEnabled();
+    expect(setupReady(useEnduragentStore.getState())).toBe(true);
+  });
+
+  it("asks for a reload when the coach answers but the key is still not in use", async () => {
+    const user = userEvent.setup();
+    let anthropicRuntime: "active" | "failed" = "active";
+    await renderSettings({
+      deleteCredential: async () => {
+        anthropicRuntime = "failed";
+        return { credential: "anthropic", status: "refused", reason: "runtime-state-diverged" };
+      },
+      loadCredentialStatuses: async () => [
+        { slot: "anthropic", state: "configured", runtimeState: anthropicRuntime },
+        { slot: "openrouter", state: "configured", runtimeState: "stored-inactive" },
+      ],
     });
 
     await user.click(screen.getByRole("button", { name: "Delete the Anthropic credential" }));
@@ -2173,26 +2240,16 @@ describe("credential deletion", () => {
       screen.getByRole("button", { name: "Confirm deletion of the Anthropic credential" }),
     );
 
-    const feedback = await screen.findByText(
+    await screen.findByText(
       "The saved and active credential states could not be reconciled. Reconnect and reload before trying again.",
+      undefined,
+      { timeout: 4_000 },
     );
-    await waitFor(() => expect(feedback.parentElement).toHaveFocus());
+    expect(screen.getByRole("button", { name: "Reload credential status" })).toBeEnabled();
     expect(useEnduragentStore.getState().settings.credentials).toMatchObject({
-      status: "error",
-      kind: "delete",
-      reason: "runtime-state-diverged",
       repairCredential: "anthropic",
     });
-    expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeDisabled();
     expect(setupReady(useEnduragentStore.getState())).toBe(false);
-
-    await user.click(screen.getByRole("button", { name: "Reload credential status" }));
-    await waitFor(() => {
-      expect(subject.onReconciled).toHaveBeenCalledOnce();
-      expect(screen.getByRole("button", { name: "Change what powers your coach" })).toBeEnabled();
-    });
-    expect(setupReady(useEnduragentStore.getState())).toBe(true);
   });
 
   it("disconnects Intervals.icu with a busy confirmation and a warning when revoke fails", async () => {
@@ -3266,6 +3323,72 @@ describe("application section", () => {
 });
 
 describe("spending", () => {
+  it("switches the daily cap to Stop and back to Warn, keeping the saved amount", async () => {
+    const user = userEvent.setup();
+    const subject = await renderSettings();
+    act(() => {
+      subject.spendController.start();
+    });
+    const group = await screen.findByRole("group", { name: "When today’s cap is reached" });
+    const warn = within(group).getByRole("button", { name: "Warn" });
+    const stop = within(group).getByRole("button", { name: "Stop" });
+    await waitFor(() => {
+      expect(stop).toBeEnabled();
+    });
+    expect(warn).toHaveAttribute("aria-pressed", "true");
+    expect(stop).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.getByText("Warn: the coach keeps answering and Chat shows a notice."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "The cap is checked when a message starts, so one long reply can still go over it.",
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(stop);
+
+    await waitFor(() => {
+      expect(stop).toHaveAttribute("aria-pressed", "true");
+    });
+    expect(warn).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.getByText(
+        "Stop: the coach doesn’t answer new messages until tomorrow or until you raise the cap. A message you send in this app waits and goes out then.",
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(warn);
+
+    await waitFor(() => {
+      expect(warn).toHaveAttribute("aria-pressed", "true");
+    });
+    expect(subject.calls.filter((call) => call.method === "setDailySpendCap")).toEqual([
+      { method: "setDailySpendCap", params: { dailyCapUsd: 0.5, mode: "enforce" } },
+      { method: "setDailySpendCap", params: { dailyCapUsd: 0.5, mode: "warn" } },
+    ]);
+  });
+
+  it("publishes the Stop banner when an enforced cap is reached", async () => {
+    const subject = await renderSettings({
+      spend: async () => spendSummary({ capMode: "enforce" }),
+    });
+    act(() => {
+      subject.spendController.start();
+    });
+    await waitFor(() => {
+      expect(useEnduragentStore.getState().settings.spend.warning).toBe(
+        "You’ve reached today’s $0.50 spend cap. New messages wait until tomorrow, or raise the cap or switch to Warn in Settings › Spending.",
+      );
+    });
+    expect(
+      within(screen.getByRole("group", { name: "When today’s cap is reached" })).getByRole(
+        "button",
+        { name: "Stop" },
+      ),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("publishes the cap warning and saves a valid cap when the input loses focus", async () => {
     const user = userEvent.setup();
     const subject = await renderSettings();

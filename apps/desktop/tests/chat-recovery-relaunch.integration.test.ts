@@ -75,8 +75,7 @@ const historyAthleteText = "How should I pace the recovery block?";
 const historyCoachText = "Keep the opening rides conversational and controlled.";
 const interruptedAthleteText = "Compare the last two recovery rides.";
 const interruptedCoachText = "The first ride stayed controlled, while the second";
-const resetUncertaintyCopy =
-  "We couldn’t confirm whether the new conversation started. Your visible conversation is preserved.";
+const resetNotStartedCopy = "The new conversation didn’t start. Your conversation is unchanged.";
 const fixtures: RunningDesktopFixture[] = [];
 const backends: RecoveryBackend[] = [];
 const scratchPaths: string[] = [];
@@ -540,7 +539,6 @@ async function readRecoverySurface(fixture: RunningDesktopFixture) {
     readonly selectedWorkoutCount: number;
     readonly queueCount: number;
     readonly planRequestCount: number;
-    readonly planAction: string;
     readonly draft: string;
     readonly sendDisabled: boolean;
     readonly inputDisabled: boolean;
@@ -558,7 +556,6 @@ async function readRecoverySurface(fixture: RunningDesktopFixture) {
     const question = ${JSON.stringify(decisionQuestion)};
     const queueText = ${JSON.stringify(queuedMessageText)};
     const draftText = ${JSON.stringify(attachmentDraftText)};
-    const requestId = ${JSON.stringify(requestId)};
     const recoveryTexts = new Set(${JSON.stringify([
       recoveredAthleteText,
       recoveredPartialText,
@@ -577,7 +574,6 @@ async function readRecoverySurface(fixture: RunningDesktopFixture) {
     let decision;
     let attachment;
     let queue;
-    let plan;
     let composer;
     while (Date.now() < deadline) {
       decision = [...document.querySelectorAll('[data-conversation-projection^="coach-decision:"]')].find(
@@ -585,7 +581,6 @@ async function readRecoverySurface(fixture: RunningDesktopFixture) {
       );
       attachment = document.querySelector('section[aria-label="recovery-tempo.zwo attachment"]');
       queue = document.querySelector("section.chat-queue");
-      plan = document.querySelector('[data-planning-request-id="' + requestId + '"]');
       composer = document.querySelector("#message");
       const recoveryTranscript = [...document.querySelectorAll("article.chat-message")]
         .map((element) => element.querySelector(".chat-message__text")?.textContent?.trim() ?? "")
@@ -595,7 +590,6 @@ async function readRecoverySurface(fixture: RunningDesktopFixture) {
         attachment instanceof HTMLElement &&
         queue instanceof HTMLElement &&
         queue.textContent?.includes(queueText) &&
-        plan instanceof HTMLElement &&
         composer instanceof HTMLTextAreaElement &&
         composer.value === draftText &&
         JSON.stringify(recoveryTranscript) === JSON.stringify(expectedRecoveryTexts)
@@ -605,7 +599,6 @@ async function readRecoverySurface(fixture: RunningDesktopFixture) {
     if (!(decision instanceof HTMLElement)) throw new Error("Recovered decision missing");
     if (!(attachment instanceof HTMLElement)) throw new Error("Recovered attachment missing");
     if (!(queue instanceof HTMLElement)) throw new Error("Recovered queue missing");
-    if (!(plan instanceof HTMLElement)) throw new Error("Recovered Plan request missing");
     if (!(composer instanceof HTMLTextAreaElement)) throw new Error("Recovered composer missing");
     const send = document.querySelector('button[aria-label="Send message"]');
     if (!(send instanceof HTMLButtonElement)) throw new Error("Send action missing");
@@ -634,10 +627,7 @@ async function readRecoverySurface(fixture: RunningDesktopFixture) {
       queueCount: [...queue.querySelectorAll(".chat-queue__item")].filter(
         (element) => element.textContent?.includes(queueText),
       ).length,
-      planRequestCount: document.querySelectorAll(
-        '[data-planning-request-id="' + requestId + '"]',
-      ).length,
-      planAction: plan.querySelector("button")?.textContent?.trim() ?? "",
+      planRequestCount: document.querySelectorAll("[data-planning-request-id]").length,
       draft: composer.value,
       sendDisabled: send.disabled,
       inputDisabled: composer.disabled,
@@ -705,7 +695,7 @@ afterEach(async () => {
 describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
   "Chat durable recovery relaunch",
   () => {
-    it("restores queue, decision, attachment draft, and Plan request once in blocking order", async () => {
+    it("restores queue, decision and attachment draft once in blocking order, with no old Plan request card", async () => {
       const scratch = await mkdtemp(join(await realpath(tmpdir()), "chat-recovery-"));
       scratchPaths.push(scratch);
       const backend = new RecoveryBackend(
@@ -780,8 +770,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
         attachmentCount: 1,
         selectedWorkoutCount: 1,
         queueCount: 1,
-        planRequestCount: 1,
-        planAction: "Continue in Plan",
+        planRequestCount: 0,
         draft: attachmentDraftText,
         sendDisabled: true,
         inputDisabled: false,
@@ -880,7 +869,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
         attachmentCount: 1,
         selectedWorkoutCount: 1,
         queueCount: 1,
-        planRequestCount: 1,
+        planRequestCount: 0,
         draft: attachmentDraftText,
         historyAthleteCount: 1,
         historyCoachCount: 1,
@@ -930,7 +919,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
         attachmentCount: 1,
         selectedWorkoutCount: 1,
         queueCount: 1,
-        planRequestCount: 1,
+        planRequestCount: 0,
         draft: attachmentDraftText,
         historyAthleteCount: 1,
         historyCoachCount: 1,
@@ -950,7 +939,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
 
       reset.fail(new Error("private ambiguous reset detail"));
       await fixture.evaluate<void>(`
-        const expected = ${JSON.stringify(resetUncertaintyCopy)};
+        const expected = ${JSON.stringify(resetNotStartedCopy)};
         const deadline = Date.now() + 5000;
         while (
           (document.querySelector(".new-conversation-status")?.textContent?.trim() !== expected ||
@@ -960,7 +949,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
           await new Promise((resolve) => setTimeout(resolve, 20));
         }
         if (document.querySelector(".new-conversation-status")?.textContent?.trim() !== expected) {
-          throw new Error("Reset uncertainty did not render");
+          throw new Error("The reset that never started was not reported");
         }
         if (document.querySelector(".new-conversation-dialog[data-open]") !== null) {
           throw new Error("Reset confirmation did not close");
@@ -972,7 +961,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
         attachmentCount: 1,
         selectedWorkoutCount: 1,
         queueCount: 1,
-        planRequestCount: 1,
+        planRequestCount: 0,
         draft: attachmentDraftText,
         historyAthleteCount: 1,
         historyCoachCount: 1,
@@ -981,14 +970,14 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
         dialogOpen: false,
         dialogBusy: false,
         newChatDisabled: false,
-        newChatAriaDisabled: true,
-        announcement: resetUncertaintyCopy,
+        newChatAriaDisabled: false,
+        announcement: resetNotStartedCopy,
       });
       expect(await backend.snapshot()).toEqual(storedBefore);
       if (evidenceDirectory !== undefined) {
-        await fixture.screenshot(join(evidenceDirectory, "nav-03-reset-uncertain.png"));
+        await fixture.screenshot(join(evidenceDirectory, "nav-03-reset-not-started.png"));
       }
-      await visibleQaCheckpoint("nav-03-reset-uncertain");
+      await visibleQaCheckpoint("nav-03-reset-not-started");
 
       expect(
         await fixture.evaluate(`
@@ -996,7 +985,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
           if (!(opener instanceof HTMLButtonElement)) throw new Error("New chat action missing");
           opener.click();
           await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-          return document.querySelector(".new-conversation-dialog[data-open]") === null;
+          return document.querySelector(".new-conversation-dialog[data-open]") !== null;
         `),
       ).toBe(true);
       expect(backend.calls.filter((call) => call.method === "resetSession")).toHaveLength(1);

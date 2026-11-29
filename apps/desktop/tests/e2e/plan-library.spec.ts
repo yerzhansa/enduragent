@@ -179,7 +179,7 @@ async function assertMixedLibrary(scenario: Scenario): Promise<void> {
     "Read final details",
     "Read final details",
   ]);
-  await expect(library).toContainText("1 of 9 answered. Active endurance Plan keeps running.");
+  await expect(library).toContainText("1 of 10 answered. Active endurance Plan keeps running.");
   await expect(library).toContainText("1 Jan 1998 to 28 Jan 1998 · 4 weeks");
   await expect(library).toContainText("1 Nov 1997 to 28 Nov 1997 · 4 weeks · Completed");
   await expect(library).toContainText("1 Oct 1997 to 28 Oct 1997 · 4 weeks · Stopped");
@@ -323,7 +323,7 @@ for (const appearance of [
         "Improve fitness",
         "No active Plan",
       ]);
-      await expect(library()).toContainText("1 of 9 answered. No Plan is active.");
+      await expect(library()).toContainText("1 of 10 answered. No Plan is active.");
       await expect(
         scenario.page.getByRole("button", { name: "Start a Plan", exact: true }),
       ).toHaveCount(0);
@@ -406,10 +406,9 @@ test("refreshes a stale creation without leaving the library when Continue in Ch
     await expect(
       scenario.page
         .getByRole("region", { name: "Plan library", exact: true })
-        .getByText(
-          "This creation is no longer unfinished. Open the Plan library for its current result.",
-          { exact: true },
-        ),
+        .getByText("This Plan creation has ended. The Calendar shows its current result.", {
+          exact: true,
+        }),
     ).toBeVisible();
     await expect(
       scenario.page.getByRole("button", { name: "Continue in Chat", exact: true }),

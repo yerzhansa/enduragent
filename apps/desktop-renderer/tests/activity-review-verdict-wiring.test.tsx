@@ -107,7 +107,9 @@ function started() {
     close: async () => undefined,
   });
   const actions = () =>
-    call.mock.calls.flatMap(([, params]) => (params.action === "ftp" ? [] : [params.action]));
+    call.mock.calls.flatMap(([, params]) =>
+      params.action === "ftp" || params.action === "ride-plan-detail" ? [] : [params.action],
+    );
   return { dispose, actions };
 }
 

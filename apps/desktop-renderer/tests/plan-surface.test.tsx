@@ -3192,7 +3192,6 @@ describe("Plan surface", () => {
       planActions,
       planningReadActions: {
         refresh: vi.fn(),
-        openFromChat: vi.fn(),
         backToChat: vi.fn(),
         returnToChatRequest,
       },

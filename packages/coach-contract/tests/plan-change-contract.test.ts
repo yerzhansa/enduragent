@@ -201,6 +201,17 @@ describe("Plan Change contract", () => {
     ).toBeNull();
   });
 
+  it.each([
+    [undefined, true],
+    ["race-window", true],
+    ["weekly-hours", true],
+    ["hard-week-done", true],
+    ["restriction", false],
+  ])("reads a removed Workout's reason %s: accepted %s", (reason, accepted) => {
+    const removed = { workoutId: workout.id, before: workout, after: null, reason };
+    expect(PlanChangeModelSchema.safeParse({ ...change, diff: [removed] }).success).toBe(accepted);
+  });
+
   it.each(["pending", "applied", "cancelled", "superseded", "stale"])(
     "accepts athlete status %s",
     (status) => {

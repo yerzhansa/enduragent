@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CoachDecisionReadModelSchema } from "./coach-decision.js";
-import { PlanHandoffSuggestionSchema, PlanReferenceSelectionSchema } from "./plan-chat-card.js";
+import { PlanReferenceSelectionSchema } from "./plan-chat-card.js";
 
 export const MessageSchema = z
   .object({
@@ -141,14 +141,6 @@ export const PlanReferenceSelectedEventSchema = z
   })
   .strict();
 
-export const PlanHandoffRequestedEventSchema = z
-  .object({
-    type: z.literal("plan-handoff"),
-    turnId: z.string().min(1),
-    suggestion: PlanHandoffSuggestionSchema,
-  })
-  .strict();
-
 export const TurnEventSchema = z.discriminatedUnion("type", [
   TurnStartEventSchema,
   ToolStartEventSchema,
@@ -160,7 +152,6 @@ export const TurnEventSchema = z.discriminatedUnion("type", [
   TextDeltaEventSchema,
   DecisionRequestedEventSchema,
   PlanReferenceSelectedEventSchema,
-  PlanHandoffRequestedEventSchema,
 ]);
 export type TurnEvent = z.infer<typeof TurnEventSchema>;
 

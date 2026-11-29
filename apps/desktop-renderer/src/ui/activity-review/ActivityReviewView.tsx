@@ -2,7 +2,7 @@ import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button, Page } from "@enduragent/ui";
 import { TriangleAlert } from "lucide-react";
 import type { ReactElement } from "react";
-import { selectedRide } from "../../activity-review/rides";
+import { rideShowsInCalendar, selectedRide } from "../../activity-review/rides";
 import { rendererPlatformProjection } from "../../platform-copy";
 import { useEnduragentStore } from "../../state/store";
 import { FtpSheet } from "./FtpSheet";
@@ -40,7 +40,7 @@ export function ActivityReviewView(): ReactElement {
   const subtitle =
     state.kind !== "ready" || facts === null
       ? undefined
-      : state.read.plan === null
+      : ride?.plan === null
         ? say("activity.review.subtitleNoPlan", facts)
         : say("activity.review.subtitle", facts);
   return (
@@ -51,13 +51,15 @@ export function ActivityReviewView(): ReactElement {
       action={
         ride === null || facts === null ? undefined : (
           <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => actions?.showInCalendar(ride.dateKey)}
-            >
-              {say("activity.review.showInCalendar")}
-            </Button>
+            {rideShowsInCalendar(ride) ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => actions?.showInCalendar(ride.dateKey)}
+              >
+                {say("activity.review.showInCalendar")}
+              </Button>
+            ) : null}
             {ride.match.kind === "suggested" ? null : (
               <Button
                 type="button"
