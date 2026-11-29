@@ -46,6 +46,7 @@ const DRIFT_PROPOSAL: PlanCalendarFtpProposal = {
     lowWatts: 291,
     highWatts: 293,
     lowestWatts: 291,
+    ride: null,
   },
 };
 
