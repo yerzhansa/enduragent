@@ -142,35 +142,50 @@ export function WorkoutContentMeta(props: { readonly content: PlanWorkoutContent
   );
 }
 
+export function workoutWhy(content: PlanWorkoutContent): CatalogKey {
+  return WHY[content.why];
+}
+
+export function WorkoutSteps(props: {
+  readonly content: PlanWorkoutContent;
+  readonly watts: number | null;
+}): ReactElement {
+  const phrasebook = usePhrasebook();
+  const text = useCalendarText();
+  const rows = props.content.blocks.map((block) => stepRow(phrasebook, text, block, props.watts));
+  return (
+    <ul
+      className="@container m-0 list-none overflow-hidden rounded-ctl border border-line p-0 text-start font-normal normal-nums wrap-normal"
+      aria-label={phrasebook.say("plan.calendar.workout.steps")}
+      data-workout-steps=""
+    >
+      {rows.map((row, index) => (
+        <li
+          key={`${index}:${row.duration}:${row.label}`}
+          className="grid grid-cols-[4rem_minmax(0,1fr)_auto] gap-2 border-t border-line px-3 py-1.75 text-sm first:border-t-0 @max-[22rem]:grid-cols-[4rem_minmax(0,1fr)] @max-[22rem]:gap-y-1"
+        >
+          <span className="text-ink-2">{row.duration}</span>
+          <span className="min-w-0 break-words text-ink">{row.label}</span>
+          <span className="text-right text-ink tabular-nums @max-[22rem]:col-start-2 @max-[22rem]:text-left">
+            {row.target}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function WorkoutContentDetail(props: {
   readonly content: PlanWorkoutContent;
   readonly ftp: PlanCalendarCurrentFtp | null;
   readonly pendingWatts?: number | null;
 }): ReactElement {
   const phrasebook = usePhrasebook();
-  const text = useCalendarText();
   const { say } = phrasebook;
   const pending = props.ftp === null ? (props.pendingWatts ?? null) : null;
-  const watts = props.ftp?.watts ?? pending;
-  const rows = props.content.blocks.map((block) => stepRow(phrasebook, text, block, watts));
   return (
     <>
-      <ul
-        className="m-0 list-none overflow-hidden rounded-ctl border border-line p-0"
-        aria-label={say("plan.calendar.workout.steps")}
-        data-workout-steps=""
-      >
-        {rows.map((row, index) => (
-          <li
-            key={`${index}:${row.duration}:${row.label}`}
-            className="grid grid-cols-[4rem_minmax(0,1fr)_auto] gap-2 border-t border-line px-3 py-1.75 text-sm first:border-t-0"
-          >
-            <span className="text-ink-2">{row.duration}</span>
-            <span className="min-w-0 break-words text-ink">{row.label}</span>
-            <span className="text-right text-ink tabular-nums">{row.target}</span>
-          </li>
-        ))}
-      </ul>
+      <WorkoutSteps content={props.content} watts={props.ftp?.watts ?? pending} />
       <p
         className="m-0 rounded-ctl border border-line bg-surface-2 px-3 py-2 text-xs text-ink-2"
         data-workout-ftp={props.ftp !== null ? "known" : pending !== null ? "pending" : "unknown"}
@@ -187,7 +202,7 @@ export function WorkoutContentDetail(props: {
         <h3 className="m-0 text-xs font-semibold text-ink">
           {say("plan.calendar.workout.whyTitle")}
         </h3>
-        <p className="m-0 text-xs text-ink-2">{say(WHY[props.content.why])}</p>
+        <p className="m-0 text-xs text-ink-2">{say(workoutWhy(props.content))}</p>
       </div>
     </>
   );

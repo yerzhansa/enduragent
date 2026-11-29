@@ -790,7 +790,7 @@
     "conversation": "Wcześniejsza rozmowa",
     "delete": {
       "action": "Usuń rozmowę",
-      "description": "Spowoduje to trwałe usunięcie tej wcześniejszej rozmowy i jej oryginalnych załączników z tego komputera. Zaimportowane aktywności w Treningu i praca w Planie pozostaną.",
+      "description": "Spowoduje to trwałe usunięcie tej wcześniejszej rozmowy i jej oryginalnych załączników z tego komputera. Zaimportowane aktywności i twój plan pozostaną.",
       "failure": "Nie udało się dokończyć usuwania. Spróbuj ponownie, aby je ukończyć.",
       "title": "Usunąć tę rozmowę?"
     },
@@ -1220,7 +1220,7 @@
       "imageDetail": "Wybrany model może obejrzeć ten obraz ({{width}} × {{height}}).",
       "imageTitle": "Obsługa obrazu dostępna",
       "importDetail": "Wysłanie potwierdza import. Plan i kalendarz pozostają bez zmian.",
-      "importTitle": "Po wysłaniu trafi do danych treningowych",
+      "importTitle": "Import nastąpi po wysłaniu",
       "incompatibleDetail": "Usuń plik lub wybierz zgodny model w ustawieniach.",
       "incompatibleTitle": "Ten model nie może obejrzeć tego pliku",
       "kilobytes": "{{number}} KB",
@@ -1244,7 +1244,7 @@
       "storedScanned": "Zapisano lokalnie. Nie znaleziono tekstu",
       "unknownFormat": "Nieznany format",
       "unsupportedTitle": "Ten typ pliku nie jest obsługiwany",
-      "workoutDetail": "Wysłanie poprosi trenera o analizę. Możesz też sprawdzić plik w planie już teraz."
+      "workoutDetail": "Wysłanie poprosi trenera o analizę."
     },
     "coachDecision": {
       "answer": "Twoja odpowiedź",
@@ -1335,7 +1335,7 @@
       "creationDiscardConflict": "Nie odrzucono tworzenia planu. Spróbuj ponownie.",
       "creationDiscardMissing": "Nie ma niedokończonego tworzenia planu do odrzucenia.",
       "creationDiscardStale": "Dane tworzonego planu zmieniły się przed odrzuceniem. Wyświetlono najnowszą wersję.",
-      "creationFinished": "To tworzenie planu nie jest już w toku. Otwórz bibliotekę planów, aby zobaczyć jego bieżący wynik.",
+      "creationFinished": "To tworzenie planu zostało zakończone. Kalendarz pokazuje jego bieżący wynik.",
       "creationSaveFailure": "Nie udało się zapisać tych danych podczas tworzenia planu. Spróbuj ponownie.",
       "decisionFailure": "Nie udało się kontynuować po twoim wyborze. Spróbuj ponownie.",
       "decisionLoadFailure": "Nie udało się sprawdzić zapisanego pytania trenera. Połącz ponownie i spróbuj jeszcze raz.",
@@ -1406,7 +1406,7 @@
       "feedback": {
         "applied": "Zmianę zastosowano lokalnie. Trening odpowiada teraz zatwierdzonemu podglądowi.",
         "applyFailed": "Nie udało się zastosować tej zmiany. Trening i oczekujący podgląd pozostają bez zmian.",
-        "applyUncertain": "Nie udało się potwierdzić wyniku zmiany. Biblioteka planów pokaże bieżący stan po odświeżeniu.",
+        "applyUncertain": "Nie udało się potwierdzić wyniku zmiany. Kalendarz pokaże bieżący stan po odświeżeniu.",
         "cancelled": "Zmiana anulowana. Trening pozostaje bez zmian, a podgląd zostaje w historii.",
         "confirmReview": "Sprawdź dokładne zmiany przed zatwierdzeniem.",
         "dayChanged": "Dzień zmienił się, gdy ten wybór był otwarty. Poproś o nowy wybór na dziś. Nie przypisano daty.",
@@ -1418,7 +1418,7 @@
         "previewExpired": "Ten podgląd już nie oczekuje na zatwierdzenie. Trening pozostaje bez zmian.",
         "previewFailed": "Nie udało się przygotować podglądu tej zmiany. Trening pozostaje bez zmian.",
         "previewStale": "Ten podgląd jest nieaktualny, ponieważ plan lub jego źródła się zmieniły. Poproś o nowy podgląd. Trening pozostał bez zmian.",
-        "previewUncertain": "Nie udało się potwierdzić wyniku podglądu. Biblioteka planów pokaże bieżący stan po odświeżeniu.",
+        "previewUncertain": "Nie udało się potwierdzić wyniku podglądu. Kalendarz pokaże bieżący stan po odświeżeniu.",
         "raceWindowNotApplied": "W bieżącym okresie wokół zawodów można tylko ograniczać trening. Tej zmiany nie zastosowano.",
         "raceWindowReduction": "W tym okresie wokół zawodów można tylko ograniczać trening. Trening pozostaje bez zmian.",
         "requestTooLong": "Ogranicz prośbę o zmianę do 500 znaków.",
@@ -1457,7 +1457,7 @@
       "noChanges": "Brak zmian w treningach.",
       "none": "Brak",
       "notInPlan": "Poza planem",
-      "openPlan": "Otwórz aktywny plan",
+      "openPlan": "Otwórz kalendarz",
       "option": {
         "ftp": "Skoryguj FTP",
         "hardWeekday": "Bez ciężkiego treningu w wybrany dzień tygodnia",
@@ -1569,13 +1569,13 @@
       "feedback": {
         "activated": "Plan aktywowano lokalnie.",
         "activationFailed": "Nie udało się zapisać aktywacji lokalnie. Twój poprzedni plan pozostaje bez zmian.",
-        "activationUncertain": "Nie udało się potwierdzić wyniku aktywacji. Biblioteka planów pokaże bieżący stan po odświeżeniu.",
+        "activationUncertain": "Nie udało się potwierdzić wyniku aktywacji. Kalendarz pokaże bieżący stan po odświeżeniu.",
         "answerRequired": "Odpowiedz na pozostałe pytanie przed utworzeniem wersji roboczej.",
         "answersChanged": "Odpowiedzi się zmieniły. Rozpocznij tworzenie od nowa.",
         "buildFailed": "Tworzenie nie powiodło się. Twoje odpowiedzi i ostatnia kompletna wersja robocza zostały zachowane.",
-        "planChanged": "Plan się zmienił. Sprawdź bibliotekę planów i potwierdź ponownie.",
-        "planReadFailed": "Nie udało się odczytać bieżącego planu. Odśwież bibliotekę planów przed aktywacją.",
-        "readLibrary": "Sprawdź bibliotekę planów i potwierdź ponownie.",
+        "planChanged": "Plan się zmienił. Sprawdź go w kalendarzu i potwierdź ponownie.",
+        "planReadFailed": "Nie udało się odczytać bieżącego planu. Otwórz kalendarz, aby go odświeżyć przed aktywacją.",
+        "readLibrary": "Sprawdź swój plan w kalendarzu i potwierdź ponownie.",
         "workoutsUnavailable": "Żaden trening nie mieści się w tym planie przy potwierdzonych limitach. Edytuj limity, aby kontynuować."
       },
       "ftpAboveEstimate": "{{watts}} W to {{percent}}% powyżej twojego eFTP ({{estimate}} W). Sprawdź tę wartość: każda wartość docelowa jest procentem tej liczby.",
@@ -1691,7 +1691,10 @@
       "emptyWeek": "Brak treningów w tym tygodniu.",
       "minutes": "{{minutes}} min",
       "noGoal": "Nie zapisano celu",
+      "openCalendar": "Otwórz kalendarz",
+      "openDetails": "Otwórz szczegóły planu",
       "openPlan": "Otwórz plan",
+      "openWorkout": "Otwórz trening",
       "phase": "Faza",
       "purpose": "Przeznaczenie",
       "safetyGuardrail": "Limit bezpieczeństwa",
@@ -1769,7 +1772,7 @@
       "noPlan": "Brak bieżącego planu",
       "notAvailable": "Jeszcze niedostępne",
       "noWorkout": "Brak treningu na dziś",
-      "openPlan": "Otwórz plan",
+      "openPlan": "Otwórz kalendarz",
       "power": "{{watts}} W",
       "recentLoad": "Ostatnie obciążenie treningowe",
       "refreshUnavailable": "Wyświetlono zapisany kontekst. Odświeżanie jest niedostępne.",
@@ -1789,6 +1792,7 @@
       "handoff": {
         "change": "Sprawdź uporządkowaną propozycję w planie. Nic się nie zmieni, dopóki jej nie zatwierdzisz.",
         "creation": "Uzupełnij pozostałe szczegóły w planie, a potem sprawdź wersję roboczą przed jej zastosowaniem.",
+        "ended": "Ta prośba trafiła na dawną stronę Plan. Zapytaj tutaj na czacie, aby kontynuować.",
         "question": "Otwórz plan z tym pytaniem i dołączonym istotnym kontekstem czatu."
       },
       "label": "Rozmowa z trenerem",

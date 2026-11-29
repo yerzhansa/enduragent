@@ -192,12 +192,15 @@ async function replace(scenario: Scenario): Promise<{ planId: string; draft: Dra
   await expect(dialog).toContainText("Today’s calendar Workout stays. The new Plan activates now.");
   await dialog.getByRole("button", { name: "Activate new Plan", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  const openActivePlan = scenario.page.getByRole("button", {
-    name: "Open Active Plan",
-    exact: true,
-  });
-  await expect(openActivePlan).toBeEnabled();
-  await openActivePlan.click();
+  await expect(
+    scenario.page
+      .locator(".chat-surface > header")
+      .getByRole("button", { name: "Open Calendar", exact: true }),
+  ).toBeEnabled();
+  await scenario.page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: "Plan", exact: true })
+    .click();
   await expect(active(scenario)).toContainText("Improve fitness");
   await scenario.backend.calendarIdle();
   const planId = await activePlanId(scenario);

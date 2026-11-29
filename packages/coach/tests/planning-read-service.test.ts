@@ -437,9 +437,20 @@ describe("the coach reads each Chat Plan workout's content in the planning read"
     });
   });
 
+  it("keeps each workout's content for the Chat card's step rows", async () => {
+    await seed([chatRow(19980107, "hard", 45), chatRow(19980108, "event", 60)]);
+    const plan = await read();
+    expect(plan.workouts.map((workout) => workout.content)).toEqual([
+      workoutContent("hard", 45),
+      undefined,
+    ]);
+    expect(plan.todayWorkout?.content).toEqual(workoutContent("hard", 45));
+  });
+
   it("tells the coach whether the store's own athlete has an FTP behind the % targets", async () => {
     await seed([chatRow(19980107, "endurance", 60)]);
     expect((await read()).ftpKnown).toBe(false);
+    expect((await read()).ftpWatts).toBeNull();
     await landIcuRideSettings(store, {
       id: 77,
       ftp: 210,
@@ -447,6 +458,7 @@ describe("the coach reads each Chat Plan workout's content in the planning read"
       updated: "1998-01-02T08:00:00.000+00:00",
     });
     expect((await read()).ftpKnown).toBe(true);
+    expect((await read()).ftpWatts).toBe(210);
     await landIcuRideSettings(store, {
       id: 78,
       ftp: null,
@@ -458,6 +470,7 @@ describe("the coach reads each Chat Plan workout's content in the planning read"
       storeOwnerFingerprint("i1999"),
     ]);
     expect((await read()).ftpKnown).toBe(false);
+    expect((await read()).ftpWatts).toBeNull();
   });
 
   it("words each why as the card's English does", async () => {

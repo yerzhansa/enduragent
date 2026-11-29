@@ -782,7 +782,7 @@
     "conversation": "Früheres Gespräch",
     "delete": {
       "action": "Gespräch löschen",
-      "description": "Damit werden dieses frühere Gespräch und seine ursprünglichen Anhänge dauerhaft von diesem Computer entfernt. Importierte Aktivitäten unter Training und deine Arbeit unter Plan bleiben erhalten.",
+      "description": "Damit werden dieses frühere Gespräch und seine ursprünglichen Anhänge dauerhaft von diesem Computer entfernt. Importierte Aktivitäten und dein Plan bleiben erhalten.",
       "failure": "Das Löschen konnte nicht abgeschlossen werden. Versuche es erneut, um es abzuschließen.",
       "title": "Dieses Gespräch löschen?"
     },
@@ -1198,7 +1198,7 @@
       "imageDetail": "Das eingestellte Modell kann dieses Bild sehen ({{width}} × {{height}}).",
       "imageTitle": "Bildeingabe verfügbar",
       "importDetail": "Mit dem Senden bestätigst du den Import; Plan und Kalender bleiben unverändert.",
-      "importTitle": "Wird beim Senden zu Training hinzugefügt",
+      "importTitle": "Wird beim Senden importiert",
       "incompatibleDetail": "Entferne die Datei oder wähle in den Einstellungen ein kompatibles Modell.",
       "incompatibleTitle": "Dieses Modell kann diese Datei nicht sehen",
       "kilobytes": "{{number}} KB",
@@ -1222,7 +1222,7 @@
       "storedScanned": "Lokal gespeichert — kein Text gefunden",
       "unknownFormat": "Unbekanntes Format",
       "unsupportedTitle": "Dieser Dateityp wird nicht unterstützt",
-      "workoutDetail": "Sende die Datei, damit der Coach sie analysiert, oder prüfe sie jetzt im Plan."
+      "workoutDetail": "Sende die Datei, damit der Coach sie analysiert."
     },
     "coachDecision": {
       "answer": "Deine Antwort",
@@ -1313,7 +1313,7 @@
       "creationDiscardConflict": "Die Planerstellung wurde nicht verworfen. Versuche es erneut.",
       "creationDiscardMissing": "Es gibt keine unvollständige Planerstellung zum Verwerfen.",
       "creationDiscardStale": "Die Planerstellung hat sich geändert, bevor sie verworfen werden konnte. Die neueste Version wird angezeigt.",
-      "creationFinished": "Diese Planerstellung ist bereits abgeschlossen. Öffne die Planbibliothek, um das aktuelle Ergebnis zu sehen.",
+      "creationFinished": "Diese Planerstellung ist beendet. Der Kalender zeigt ihr aktuelles Ergebnis.",
       "creationSaveFailure": "Die Planerstellung konnte diese Angabe nicht speichern. Versuche es erneut.",
       "decisionFailure": "Mit deiner Auswahl konnte nicht fortgefahren werden. Bitte versuche es erneut.",
       "decisionLoadFailure": "Es konnte nicht nach einer gespeicherten Coach-Frage gesucht werden. Verbinde dich erneut und versuche es noch einmal.",
@@ -1384,7 +1384,7 @@
       "feedback": {
         "applied": "Änderung lokal angewendet. Training entspricht jetzt der bestätigten Vorschau.",
         "applyFailed": "Diese Änderung konnte nicht angewendet werden. Training und die ausstehende Vorschau bleiben unverändert.",
-        "applyUncertain": "Das Ergebnis der Änderung konnte nicht bestätigt werden. Die Planbibliothek zeigt nach dem Aktualisieren den aktuellen Stand.",
+        "applyUncertain": "Das Ergebnis der Änderung konnte nicht bestätigt werden. Der Kalender zeigt nach dem Aktualisieren den aktuellen Stand.",
         "cancelled": "Änderung abgebrochen. Training bleibt unverändert; die Vorschau bleibt im Verlauf.",
         "confirmReview": "Prüfe die genauen Änderungen, bevor du bestätigst.",
         "dayChanged": "Während diese Auswahl geöffnet war, hat ein neuer Tag begonnen. Fordere eine neue Auswahl für heute an; es wurde kein Datum zugewiesen.",
@@ -1396,7 +1396,7 @@
         "previewExpired": "Diese Vorschau ist nicht mehr ausstehend. Training bleibt unverändert.",
         "previewFailed": "Für diese Änderung konnte keine Vorschau erstellt werden. Training bleibt unverändert.",
         "previewStale": "Diese Vorschau ist veraltet, weil sich der Plan oder seine Quellen geändert haben. Fordere eine neue Vorschau an; kein Training wurde geändert.",
-        "previewUncertain": "Das Ergebnis der Vorschau konnte nicht bestätigt werden. Die Planbibliothek zeigt nach dem Aktualisieren den aktuellen Stand.",
+        "previewUncertain": "Das Ergebnis der Vorschau konnte nicht bestätigt werden. Der Kalender zeigt nach dem Aktualisieren den aktuellen Stand.",
         "raceWindowNotApplied": "Im aktuellen Wettkampfzeitraum sind nur Trainingsreduzierungen erlaubt. Diese Änderung wurde nicht angewendet.",
         "raceWindowReduction": "In diesem Wettkampfzeitraum sind nur Trainingsreduzierungen erlaubt. Training bleibt unverändert.",
         "requestTooLong": "Beschränke deinen Änderungswunsch auf höchstens 500 Zeichen.",
@@ -1435,7 +1435,7 @@
       "noChanges": "Keine Änderungen an Trainings.",
       "none": "Keine",
       "notInPlan": "Nicht im Plan",
-      "openPlan": "Aktiven Plan öffnen",
+      "openPlan": "Kalender öffnen",
       "option": {
         "ftp": "FTP korrigieren",
         "hardWeekday": "Kein hartes Training an einem Wochentag",
@@ -1545,13 +1545,13 @@
       "feedback": {
         "activated": "Plan lokal aktiviert.",
         "activationFailed": "Die Aktivierung konnte nicht lokal gespeichert werden. Dein bisheriger Plan bleibt unverändert.",
-        "activationUncertain": "Das Ergebnis der Aktivierung konnte nicht bestätigt werden. Die Planbibliothek zeigt nach dem Aktualisieren den aktuellen Stand.",
+        "activationUncertain": "Das Ergebnis der Aktivierung konnte nicht bestätigt werden. Der Kalender zeigt nach dem Aktualisieren den aktuellen Stand.",
         "answerRequired": "Beantworte die verbleibende Frage vor dem Erstellen.",
         "answersChanged": "Die Antworten haben sich geändert. Starte die Erstellung erneut.",
         "buildFailed": "Erstellung fehlgeschlagen. Deine Antworten und der letzte vollständige Entwurf bleiben erhalten.",
-        "planChanged": "Der Plan hat sich geändert. Sieh in der Planbibliothek nach und bestätige erneut.",
-        "planReadFailed": "Der aktuelle Plan konnte nicht gelesen werden. Aktualisiere die Planbibliothek vor dem Aktivieren.",
-        "readLibrary": "Sieh in der Planbibliothek nach und bestätige erneut.",
+        "planChanged": "Der Plan hat sich geändert. Prüfe ihn im Kalender und bestätige erneut.",
+        "planReadFailed": "Der aktuelle Plan konnte nicht gelesen werden. Öffne den Kalender, um ihn vor dem Aktivieren zu aktualisieren.",
+        "readLibrary": "Prüfe deinen Plan im Kalender und bestätige erneut.",
         "workoutsUnavailable": "Unter deinen bestätigten Limits passt kein Training in diesen Plan. Bearbeite die Limits, um fortzufahren."
       },
       "ftpAboveEstimate": "{{watts}} W liegt {{percent}}% über deiner eFTP von {{estimate}} W. Prüfe den Wert: Jeder Zielwert ist ein Prozentsatz dieser Zahl.",
@@ -1663,7 +1663,10 @@
       "emptyWeek": "Keine Trainings in dieser Woche.",
       "minutes": "{{minutes}} min",
       "noGoal": "Kein Ziel erfasst",
+      "openCalendar": "Kalender öffnen",
+      "openDetails": "Plandetails öffnen",
       "openPlan": "Plan öffnen",
+      "openWorkout": "Training öffnen",
       "phase": "Phase",
       "purpose": "Zweck",
       "safetyGuardrail": "Sicherheitsgrenze",
@@ -1737,7 +1740,7 @@
       "noPlan": "Kein aktueller Plan",
       "notAvailable": "Noch nicht verfügbar",
       "noWorkout": "Heute kein Training",
-      "openPlan": "Plan öffnen",
+      "openPlan": "Kalender öffnen",
       "power": "{{watts}} W",
       "recentLoad": "Letzte Trainingsbelastung",
       "refreshUnavailable": "Gespeicherter Kontext wird angezeigt; Aktualisierung nicht verfügbar.",
@@ -1757,6 +1760,7 @@
       "handoff": {
         "change": "Prüfe einen strukturierten Vorschlag im Plan. Es ändert sich nichts, bis du zustimmst.",
         "creation": "Ergänze die fehlenden Angaben im Plan und prüfe dann den Entwurf, bevor du ihn anwendest.",
+        "ended": "Diese Anfrage ging an die alte Plan-Seite. Frag hier im Chat, um weiterzumachen.",
         "question": "Öffne den Plan mit dieser Frage und dem zugehörigen Chatkontext."
       },
       "label": "Gespräch mit dem Coach",

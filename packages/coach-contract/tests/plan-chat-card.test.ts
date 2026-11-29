@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   PlanChatCardReadModelSchema,
+  type PlanChatCardReadModel,
   PlanHandoffSuggestionSchema,
   PlanReferenceSelectionSchema,
   TranscriptPageTurnSchema,
@@ -47,6 +48,62 @@ describe("Plan Chat card contract", () => {
       PlanChatCardReadModelSchema.safeParse({
         ...card,
         action: { ...card.action, target: { ...card.action.target, entityId: "workout-2" } },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("accepts a Chat Plan's cards, which have no phase or guardrail, and keeps the Open Plan literal", () => {
+    const card: PlanChatCardReadModel = {
+      kind: "workout_detail",
+      cardId: "plan:plan-1:workout:workout-1",
+      planId: "plan-1",
+      workoutId: "workout-1",
+      title: "Controlled effort",
+      summary: "Ride",
+      dateKey: 19980105,
+      durationMinutes: 45,
+      targets: "10m 56-75%",
+      purpose: "Builds your aerobic base.",
+      safetyGuardrail: null,
+      content: {
+        version: 1,
+        zone: "endurance",
+        load: 30,
+        why: "aerobic-base",
+        blocks: [
+          {
+            kind: "step",
+            step: { part: "main", seconds: 600, target: { kind: "range", low: 56, high: 75 } },
+          },
+        ],
+      },
+      applicationState: "current",
+      action: {
+        label: "Open Plan",
+        target: { destination: "plan", focus: "workout", entityId: "workout-1" },
+      },
+    };
+    const week: PlanChatCardReadModel = {
+      kind: "current_week",
+      cardId: "plan:plan-1:week:1",
+      planId: "plan-1",
+      title: "Week 1 of 4",
+      summary: null,
+      weekNumber: 1,
+      totalWeeks: 4,
+      phase: null,
+      workouts: [],
+      action: {
+        label: "Open Plan",
+        target: { destination: "plan", focus: "current-week", entityId: "plan-1" },
+      },
+    };
+    expect(PlanChatCardReadModelSchema.parse(card)).toEqual(card);
+    expect(PlanChatCardReadModelSchema.parse(week)).toEqual(week);
+    expect(
+      PlanChatCardReadModelSchema.safeParse({
+        ...card,
+        action: { ...card.action, label: "Open workout" },
       }).success,
     ).toBe(false);
   });

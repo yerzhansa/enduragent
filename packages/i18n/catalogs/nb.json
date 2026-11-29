@@ -782,7 +782,7 @@
     "conversation": "Tidligere samtale",
     "delete": {
       "action": "Slett samtale",
-      "description": "Dette fjerner denne tidligere samtalen og de opprinnelige vedleggene permanent fra denne datamaskinen. Importerte aktiviteter i Trening og arbeid i Plan beholdes.",
+      "description": "Dette fjerner denne tidligere samtalen og de opprinnelige vedleggene permanent fra denne datamaskinen. Importerte aktiviteter og planen din beholdes.",
       "failure": "Slettingen kunne ikke fullføres. Prøv igjen for å fullføre den.",
       "title": "Slette denne samtalen?"
     },
@@ -1198,7 +1198,7 @@
       "imageDetail": "Den valgte modellen kan se dette bildet ({{width}} × {{height}}).",
       "imageTitle": "Bilder støttes",
       "importDetail": "Når du sender, bekrefter du importen. Planen og kalenderen forblir uendret.",
-      "importTitle": "Legges til i Trening når du sender",
+      "importTitle": "Importeres når du sender",
       "incompatibleDetail": "Fjern filen eller velg en kompatibel modell i Innstillinger.",
       "incompatibleTitle": "Denne modellen kan ikke se denne filen",
       "kilobytes": "{{number}} KB",
@@ -1222,7 +1222,7 @@
       "storedScanned": "Lagret lokalt – ingen tekst funnet",
       "unknownFormat": "Ukjent format",
       "unsupportedTitle": "Denne filtypen støttes ikke",
-      "workoutDetail": "Send for å be treneren analysere filen, eller se gjennom den i Plan nå."
+      "workoutDetail": "Send for å be treneren analysere filen."
     },
     "coachDecision": {
       "answer": "Svaret ditt",
@@ -1313,7 +1313,7 @@
       "creationDiscardConflict": "Planopprettingen ble ikke forkastet. Prøv igjen.",
       "creationDiscardMissing": "Det finnes ingen uferdig planoppretting å forkaste.",
       "creationDiscardStale": "Planopprettingen ble endret før den kunne forkastes. Den nyeste versjonen vises.",
-      "creationFinished": "Denne opprettingen er ikke lenger uferdig. Åpne planbiblioteket for å se det nåværende resultatet.",
+      "creationFinished": "Denne planopprettingen er avsluttet. Kalender viser det nåværende resultatet.",
       "creationSaveFailure": "Planopprettingen kunne ikke lagre dette. Prøv igjen.",
       "decisionFailure": "Vi kunne ikke fortsette fra valget ditt. Prøv igjen.",
       "decisionLoadFailure": "Vi kunne ikke se etter et lagret spørsmål fra treneren. Koble til på nytt og prøv igjen.",
@@ -1384,7 +1384,7 @@
       "feedback": {
         "applied": "Endringen er tatt i bruk lokalt. Treningen samsvarer nå med den bekreftede forhåndsvisningen.",
         "applyFailed": "Denne endringen kunne ikke tas i bruk. Treningen og forhåndsvisningen som venter, er uendret.",
-        "applyUncertain": "Resultatet av endringen kunne ikke bekreftes. Planbiblioteket viser gjeldende status etter oppdatering.",
+        "applyUncertain": "Resultatet av endringen kunne ikke bekreftes. Kalender viser gjeldende status etter oppdatering.",
         "cancelled": "Endringen er avbrutt. Treningen er uendret, og forhåndsvisningen beholdes i historikken.",
         "confirmReview": "Se gjennom de nøyaktige endringene før du bekrefter.",
         "dayChanged": "Det ble en ny dag mens dette valget var åpent. Be om et nytt valg for i dag. Ingen dato ble satt.",
@@ -1396,7 +1396,7 @@
         "previewExpired": "Denne forhåndsvisningen venter ikke lenger på bekreftelse. Treningen er uendret.",
         "previewFailed": "Denne endringen kunne ikke forhåndsvises. Treningen er uendret.",
         "previewStale": "Denne forhåndsvisningen er utdatert fordi planen eller kildene er endret. Be om en ny forhåndsvisning. Ingen trening er endret.",
-        "previewUncertain": "Resultatet av forhåndsvisningen kunne ikke bekreftes. Planbiblioteket viser gjeldende status etter oppdatering.",
+        "previewUncertain": "Resultatet av forhåndsvisningen kunne ikke bekreftes. Kalender viser gjeldende status etter oppdatering.",
         "raceWindowNotApplied": "Bare redusert trening er tillatt i denne konkurranseperioden. Denne endringen ble ikke tatt i bruk.",
         "raceWindowReduction": "Bare redusert trening er tillatt i denne konkurranseperioden. Treningen er uendret.",
         "requestTooLong": "Hold endringsforespørselen til 500 tegn eller færre.",
@@ -1435,7 +1435,7 @@
       "noChanges": "Ingen endringer i treningsøkter.",
       "none": "Ingen",
       "notInPlan": "Ikke i planen",
-      "openPlan": "Åpne aktiv Plan",
+      "openPlan": "Åpne Kalender",
       "option": {
         "ftp": "Korriger FTP",
         "hardWeekday": "Ingen hard trening på en ukedag",
@@ -1545,13 +1545,13 @@
       "feedback": {
         "activated": "Planen er aktivert lokalt.",
         "activationFailed": "Aktiveringen kunne ikke lagres lokalt. Den forrige planen din er uendret.",
-        "activationUncertain": "Resultatet av aktiveringen kunne ikke bekreftes. Planbiblioteket viser gjeldende status etter oppdatering.",
+        "activationUncertain": "Resultatet av aktiveringen kunne ikke bekreftes. Kalender viser gjeldende status etter oppdatering.",
         "answerRequired": "Svar på det siste spørsmålet før du lager utkastet.",
         "answersChanged": "Svarene er endret. Lag et nytt utkast.",
         "buildFailed": "Utkastet kunne ikke lages. Svarene dine og det siste fullstendige utkastet er bevart.",
-        "planChanged": "Planen er endret. Les planbiblioteket og bekreft igjen.",
-        "planReadFailed": "Den nåværende planen kunne ikke leses. Oppdater planbiblioteket før du aktiverer.",
-        "readLibrary": "Les planbiblioteket og bekreft igjen.",
+        "planChanged": "Planen er endret. Sjekk den i Kalender og bekreft igjen.",
+        "planReadFailed": "Den nåværende planen kunne ikke leses. Åpne Kalender for å oppdatere den før du aktiverer.",
+        "readLibrary": "Sjekk planen din i Kalender og bekreft igjen.",
         "workoutsUnavailable": "Ingen treningsøkter passer inn noe sted i denne planen med grensene du har bekreftet. Rediger grensene for å fortsette."
       },
       "ftpAboveEstimate": "{{watts}} W er {{percent}}% over eFTP-en din på {{estimate}} W. Sjekk tallet: alle mål er en prosentandel av det.",
@@ -1663,7 +1663,10 @@
       "emptyWeek": "Ingen treningsøkter denne uken.",
       "minutes": "{{minutes}} min",
       "noGoal": "Ingen mål registrert",
+      "openCalendar": "Åpne Kalender",
+      "openDetails": "Åpne plandetaljer",
       "openPlan": "Åpne Plan",
+      "openWorkout": "Åpne treningsøkt",
       "phase": "Fase",
       "purpose": "Formål",
       "safetyGuardrail": "Sikkerhetsgrense",
@@ -1737,7 +1740,7 @@
       "noPlan": "Ingen nåværende plan",
       "notAvailable": "Ikke tilgjengelig ennå",
       "noWorkout": "Ingen treningsøkt i dag",
-      "openPlan": "Åpne Plan",
+      "openPlan": "Åpne Kalender",
       "power": "{{watts}} W",
       "recentLoad": "Nylig belastning",
       "refreshUnavailable": "Viser lagret kontekst. Oppdatering er utilgjengelig.",
@@ -1757,6 +1760,7 @@
       "handoff": {
         "change": "Se gjennom et strukturert forslag i Plan. Ingenting endres før du godkjenner det.",
         "creation": "Svar på de resterende detaljene i Plan, og se gjennom utkastet før du tar det i bruk.",
+        "ended": "Denne forespørselen gikk til den gamle siden Plan. Spør her i chatten for å fortsette.",
         "question": "Åpne Plan med dette spørsmålet og den relevante chatkonteksten vedlagt."
       },
       "label": "Samtale med treneren",

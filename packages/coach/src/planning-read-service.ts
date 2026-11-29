@@ -98,11 +98,13 @@ function blockText(block: PlanWorkoutBlock): string {
 function contentDetails(content: PlanWorkoutContent): {
   readonly targets: string | null;
   readonly purpose: string;
+  readonly content: PlanWorkoutContent;
 } {
   const targets = content.blocks.map(blockText).join("; ");
   return {
     targets: PlanWorkoutReadModelSchema.shape.targets.safeParse(targets).success ? targets : null,
     purpose: PURPOSE[content.why],
+    content,
   };
 }
 
@@ -110,6 +112,7 @@ function workoutDetails(row: PlanWorkoutRecord): {
   readonly targets: string | null;
   readonly purpose: string | null;
   readonly safetyGuardrail: string | null;
+  readonly content?: PlanWorkoutContent;
 } {
   let parsed: unknown;
   try {
@@ -209,6 +212,7 @@ export function createPlanningReadService(input: PlanningReadServiceInput): Plan
           todayWorkout,
           navigation: { destination: "plan", focus: "active-plan", entityId: plan.id },
           ftpKnown: ftp.current !== null,
+          ftpWatts: ftp.current?.watts ?? null,
           ...upcomingNotes(
             planWorkouts,
             notes,

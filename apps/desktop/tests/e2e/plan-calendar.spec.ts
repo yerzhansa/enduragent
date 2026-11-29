@@ -249,12 +249,12 @@ async function confirmReplacement(scenario: Scenario, connected = true) {
   await expect(
     scenario.page.getByRole("region", { name: "Improve fitness", exact: true }),
   ).toHaveCount(0);
-  const openActivePlan = scenario.page.getByRole("button", {
-    name: "Open Active Plan",
-    exact: true,
-  });
-  await expect(openActivePlan).toBeEnabled();
-  await openActivePlan.click();
+  await expect(
+    scenario.page
+      .locator(".chat-surface > header")
+      .getByRole("button", { name: "Open Calendar", exact: true }),
+  ).toBeEnabled();
+  await navigate(scenario, "Plan");
   await expect(active(scenario)).toContainText("Improve fitness");
   await expect(
     active(scenario).getByText(

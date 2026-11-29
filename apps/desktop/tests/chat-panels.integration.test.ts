@@ -3066,7 +3066,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       dialogOpen: true,
       cancelFocused: true,
       actionOrder: ["Cancel", "Delete conversation"],
-      impactCopy: expect.stringContaining("Imported activities in Training and work in Plan stay."),
+      impactCopy: expect.stringContaining("Imported activities and your Plan stay."),
     });
 
     await fixture.pressKey("Escape");

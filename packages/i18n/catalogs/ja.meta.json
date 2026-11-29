@@ -129,7 +129,7 @@
       "translatedBy": "model"
     },
     "archive.delete.description": {
-      "sourceHash": "89d6af5f4875e143f4b589ba8df1b65b98b7d29a213ad55a2d72b19223bc37e8",
+      "sourceHash": "725c8e4fe702ea10d45663cf5f21e9c64931f7632ccb41fd16cd2800e70ac6d8",
       "translatedBy": "model"
     },
     "archive.delete.failure": {
@@ -2897,7 +2897,7 @@
       "translatedBy": "model"
     },
     "chat.attachment.importTitle": {
-      "sourceHash": "70706c043533f44e0579473e86df172bdd6969e1c02d4228cbf6c189861f8ea9",
+      "sourceHash": "3d52de940b3be61104885f43d5cdf5eeb5b577e99f9fc6617e939a1eaa7d4fd0",
       "translatedBy": "model"
     },
     "chat.attachment.incompatibleDetail": {
@@ -2993,7 +2993,7 @@
       "translatedBy": "model"
     },
     "chat.attachment.workoutDetail": {
-      "sourceHash": "99ac7497b03fee7b141ba15e950cfcfacf1b7459fd51f8a27cba6293c0039e5d",
+      "sourceHash": "892041627390c34d57baed43656bd48c2a6cff4f4caac1cefcc4770928668d7d",
       "translatedBy": "model"
     },
     "chat.coachDecision.answer": {
@@ -3281,7 +3281,7 @@
       "translatedBy": "model"
     },
     "chat.notice.creationFinished": {
-      "sourceHash": "0c9778df341641207025c6f41aac27f9706ece7fb3f3da28533e5e05a4bea5af",
+      "sourceHash": "d2e905867971aff2338edf97a6d721eefd26490b692ac5106f40c767a7fc4ee1",
       "translatedBy": "model"
     },
     "chat.notice.creationSaveFailure": {
@@ -3505,7 +3505,7 @@
       "translatedBy": "model"
     },
     "chat.planChange.feedback.applyUncertain": {
-      "sourceHash": "b8825b131cdacc65c45d7ed01654d684a2ab1303c70ca52253ac114a0fa2f044",
+      "sourceHash": "37a668c813eabd15c2a70ae35ef4ba951a8b8a69a1c527c4030ebcc343f20b00",
       "translatedBy": "model"
     },
     "chat.planChange.feedback.cancelled": {
@@ -3553,7 +3553,7 @@
       "translatedBy": "model"
     },
     "chat.planChange.feedback.previewUncertain": {
-      "sourceHash": "d83ba4c707dda820e56538a03c308b66d2145109b07317c685ccb0e90f0b5748",
+      "sourceHash": "f47854356cf90407ef1a783dfbfe47afd017e4d0df31b0442271ace399cfe7e0",
       "translatedBy": "model"
     },
     "chat.planChange.feedback.raceWindowNotApplied": {
@@ -3677,7 +3677,7 @@
       "translatedBy": "model"
     },
     "chat.planChange.openPlan": {
-      "sourceHash": "2a35684add6a6e969da0c6e7b4a6602419706bc53758b7cfd7adfb73d07709d1",
+      "sourceHash": "35cdec8709fb1e0e2503839e35e0a20a8814db0ed14402b63c6c9a851b8e63a4",
       "translatedBy": "model"
     },
     "chat.planChange.option.ftp": {
@@ -4081,7 +4081,7 @@
       "translatedBy": "model"
     },
     "chat.planCreation.feedback.activationUncertain": {
-      "sourceHash": "919dcd0f3a1c10acc3f3468c878f2c4d219ed41f3c5fb96347122e269b286dca",
+      "sourceHash": "8900100cfc0da13d970447b844f7116b8240df38f69385a93d4bdb2bdf0af746",
       "translatedBy": "model"
     },
     "chat.planCreation.feedback.answerRequired": {
@@ -4097,15 +4097,15 @@
       "translatedBy": "model"
     },
     "chat.planCreation.feedback.planChanged": {
-      "sourceHash": "dc6a8ff051a477ff32f54d2e6220a3e6537a1eecc54698b9baed69889627232a",
+      "sourceHash": "f29c912fa4aa54447f3ad862515bb480b671a2f736047354697a10c71f1cd537",
       "translatedBy": "model"
     },
     "chat.planCreation.feedback.planReadFailed": {
-      "sourceHash": "dde4d63a172bbbe661a0c666c725431f3d7a91331d7afa7d5ba6740549b19c5f",
+      "sourceHash": "d24953e80ecc74de7bca560158bfd0a39838f4d7939fe24ba7293dddb8e129ea",
       "translatedBy": "model"
     },
     "chat.planCreation.feedback.readLibrary": {
-      "sourceHash": "7bde6222a61c7a3e20768a5625b885de600e7f4f3db80e652dbf565f76efac5d",
+      "sourceHash": "8a7721d84f0af2b5763f6d9447ec7f1a7afba8834693a411494b0ca41d902e6a",
       "translatedBy": "model"
     },
     "chat.planCreation.feedback.workoutsUnavailable": {
@@ -4649,7 +4649,7 @@
       "translatedBy": "model"
     },
     "chat.trainingContext.openPlan": {
-      "sourceHash": "eb6fc9da5268bc60bc45296d50f50bde0d3fa9c416af8ae66d3e773374332996",
+      "sourceHash": "35cdec8709fb1e0e2503839e35e0a20a8814db0ed14402b63c6c9a851b8e63a4",
       "translatedBy": "model"
     },
     "chat.trainingContext.power": {
@@ -12114,6 +12114,22 @@
     },
     "plan.calendar.approve.ftp.icuHasSame": {
       "sourceHash": "0402537f53e52cc572a059bfb533cd6780f3c702d8cef555d1a0df2f43ba16cb",
+      "translatedBy": "model"
+    },
+    "chat.planReference.openCalendar": {
+      "sourceHash": "35cdec8709fb1e0e2503839e35e0a20a8814db0ed14402b63c6c9a851b8e63a4",
+      "translatedBy": "model"
+    },
+    "chat.planReference.openDetails": {
+      "sourceHash": "9a44e84451d21aa822b3594cdb95831db47d4ab19451e42c8ebd97c9d3beb043",
+      "translatedBy": "model"
+    },
+    "chat.planReference.openWorkout": {
+      "sourceHash": "01d90e8c6d3e355f15cfdfed8d3839bc1adffa6fd0b2a7ed09e7eaa749c5779b",
+      "translatedBy": "model"
+    },
+    "chat.transcript.handoff.ended": {
+      "sourceHash": "d9209b233aefee7c7a2f2b86fd68081b7e1a566a96c86bc7915f2e3040a79e57",
       "translatedBy": "model"
     },
     "activity.review.list.earlierPlanWeek": {

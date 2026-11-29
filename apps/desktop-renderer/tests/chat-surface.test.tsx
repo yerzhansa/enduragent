@@ -1687,7 +1687,7 @@ describe("chat surface", () => {
       });
       render(<Harness />);
 
-      expect(screen.getByText("Will add to Training when sent")).toBeVisible();
+      expect(screen.getByText("Will be imported when sent")).toBeVisible();
       expect(screen.getByText("68.4 km")).toBeVisible();
       const evidence = screen.getByRole("table", { name: "Recorded activity" });
       expect(evidence).toHaveTextContent("Duration2h 14m");
@@ -1738,8 +1738,7 @@ describe("chat surface", () => {
       expect(actions.selectAttachmentWorkout).toHaveBeenCalledWith("attachment-workout", "tempo");
     });
 
-    it("offers the selected Workout to Plan without changing the Send path", async () => {
-      const user = userEvent.setup();
+    it("says Send asks the coach about the selected Workout, with no Review in Plan", () => {
       setChat({
         planningRequestsLoaded: true,
         attachments: attachmentSurface({
@@ -1769,9 +1768,8 @@ describe("chat surface", () => {
       render(<Harness />);
 
       expect(screen.getByText("Tempo 3 × 12 selected")).toBeVisible();
-      expect(screen.getByText(/Send asks Coach to analyze it/u)).toBeVisible();
-      await user.click(screen.getByRole("button", { name: "Review in Plan" }));
-      expect(actions.reviewAttachmentInPlan).toHaveBeenCalledWith("attachment-workout");
+      expect(screen.getByText("Send asks the coach to analyze it.")).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Review in Plan" })).toBeNull();
     });
 
     it("renders open and terminal request cards with one typed Plan action", async () => {
@@ -1799,8 +1797,7 @@ describe("chat surface", () => {
       expect(actions.openPlanningRequest).toHaveBeenLastCalledWith("request-plan-1");
     });
 
-    it("renders one host-owned text handoff and keeps Plan unchanged until continued", async () => {
-      const user = userEvent.setup();
+    it("keeps an old handoff card's title, says the request went to the old Plan page and offers no button", () => {
       const message: ChatMessageView = {
         id: "message-live-1",
         turnId: "turn-1",
@@ -1821,14 +1818,22 @@ describe("chat surface", () => {
       });
       render(<Harness />);
 
-      expect(screen.getByRole("heading", { name: "Review a lighter Friday" })).toBeVisible();
-      expect(screen.getByText(/Nothing changes until you approve it/u)).toBeVisible();
-      await user.click(screen.getByRole("button", { name: "Continue in Plan" }));
-      expect(actions.continueMessageInPlan).toHaveBeenCalledWith("turn-1", message.planHandoff);
+      const card = screen
+        .getByRole("heading", { name: "Review a lighter Friday" })
+        .closest("aside");
+      if (card === null) throw new TypeError("the handoff card is missing");
+      expect(within(card).getByText("Plan request")).toBeVisible();
+      expect(
+        within(card).getByText(
+          "This request went to the old Plan page. Ask here in Chat to continue.",
+        ),
+      ).toBeVisible();
+      expect(within(card).queryByRole("button")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Continue in Plan" })).toBeNull();
     });
 
     it.each(["plan_change", "plan_question", "plan_creation"] as const)(
-      "hides only the legacy change suggestion with an active Plan: %s",
+      "shows the ended line for every kind with an active Plan: %s",
       (kind) => {
         useEnduragentStore.setState({
           planLibrary: {
@@ -1875,12 +1880,8 @@ describe("chat surface", () => {
         });
         render(<Harness />);
         expect(screen.getByText(message.text)).toBeVisible();
-        if (kind === "plan_change") {
-          expect(screen.queryByText(/Review a structured Proposal/u)).toBeNull();
-          expect(screen.queryByRole("button", { name: "Continue in Plan" })).toBeNull();
-        } else {
-          expect(screen.getByRole("button", { name: "Continue in Plan" })).toBeVisible();
-        }
+        expect(screen.getByText(/went to the old Plan page/u)).toBeVisible();
+        expect(screen.queryByRole("button", { name: "Continue in Plan" })).toBeNull();
       },
     );
 
@@ -1908,8 +1909,7 @@ describe("chat surface", () => {
       expect(actions.retryPlanningRequest).toHaveBeenCalledWith(failed.requestId);
     });
 
-    it("renders one host-owned text handoff and keeps Plan unchanged until continued while the library is unavailable", async () => {
-      const user = userEvent.setup();
+    it("keeps an old handoff card's title, says the request went to the old Plan page and offers no button while the library is unavailable", () => {
       const message: ChatMessageView = {
         id: "message-live-1",
         turnId: "turn-1",
@@ -1930,14 +1930,22 @@ describe("chat surface", () => {
       });
       render(<Harness />);
 
-      expect(screen.getByRole("heading", { name: "Review a lighter Friday" })).toBeVisible();
-      expect(screen.getByText(/Nothing changes until you approve it/u)).toBeVisible();
-      await user.click(screen.getByRole("button", { name: "Continue in Plan" }));
-      expect(actions.continueMessageInPlan).toHaveBeenCalledWith("turn-1", message.planHandoff);
+      const card = screen
+        .getByRole("heading", { name: "Review a lighter Friday" })
+        .closest("aside");
+      if (card === null) throw new TypeError("the handoff card is missing");
+      expect(within(card).getByText("Plan request")).toBeVisible();
+      expect(
+        within(card).getByText(
+          "This request went to the old Plan page. Ask here in Chat to continue.",
+        ),
+      ).toBeVisible();
+      expect(within(card).queryByRole("button")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Continue in Plan" })).toBeNull();
     });
 
     it.each(["plan_change", "plan_question", "plan_creation"] as const)(
-      "hides only the legacy change suggestion with an active Plan: %s",
+      "shows the ended line for every kind with an active Plan: %s",
       (kind) => {
         useEnduragentStore.setState({
           planLibrary: {
@@ -1984,12 +1992,8 @@ describe("chat surface", () => {
         });
         render(<Harness />);
         expect(screen.getByText(message.text)).toBeVisible();
-        if (kind === "plan_change") {
-          expect(screen.queryByText(/Review a structured Proposal/u)).toBeNull();
-          expect(screen.queryByRole("button", { name: "Continue in Plan" })).toBeNull();
-        } else {
-          expect(screen.getByRole("button", { name: "Continue in Plan" })).toBeVisible();
-        }
+        expect(screen.getByText(/went to the old Plan page/u)).toBeVisible();
+        expect(screen.queryByRole("button", { name: "Continue in Plan" })).toBeNull();
       },
     );
 

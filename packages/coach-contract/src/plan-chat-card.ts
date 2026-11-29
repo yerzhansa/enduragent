@@ -7,6 +7,7 @@ import {
   PlanUpcomingNoteSchema,
   PlanWorkoutReadModelSchema,
 } from "./planning-read.js";
+import { PlanWorkoutContentSchema } from "./plan-workout-content.js";
 
 const PlanEntityIdSchema = z.string().min(1).max(256);
 
@@ -108,17 +109,18 @@ export const PlanChatCardReadModelSchema = z
         lifecycle: z.enum(["draft", "active"]),
         currentWeek: z.number().int().positive(),
         totalWeeks: z.number().int().positive(),
-        phase: z.string().min(1).max(500),
+        phase: z.string().min(1).max(500).nullable(),
       })
       .strict(),
     z
       .object({
         ...PlanChatCardBaseShape,
         kind: z.literal("current_week"),
+        summary: z.string().min(1).max(2_000).nullable(),
         planId: PlanEntityIdSchema,
         weekNumber: z.number().int().positive(),
         totalWeeks: z.number().int().positive(),
-        phase: z.string().min(1).max(500),
+        phase: z.string().min(1).max(500).nullable(),
         workouts: z.array(PlanWorkoutReadModelSchema).max(31),
       })
       .strict(),
@@ -130,9 +132,10 @@ export const PlanChatCardReadModelSchema = z
         workoutId: PlanEntityIdSchema,
         dateKey: PlanDateKeySchema,
         durationMinutes: z.number().int().nonnegative().nullable(),
-        targets: z.string().min(1).max(2_000),
-        purpose: z.string().min(1).max(2_000),
-        safetyGuardrail: z.string().min(1).max(2_000),
+        targets: z.string().min(1).max(2_000).nullable(),
+        purpose: z.string().min(1).max(2_000).nullable(),
+        safetyGuardrail: z.string().min(1).max(2_000).nullable(),
+        content: PlanWorkoutContentSchema.optional(),
         applicationState: z.literal("current"),
       })
       .strict(),

@@ -782,7 +782,7 @@
     "conversation": "Conversazione passata",
     "delete": {
       "action": "Elimina conversazione",
-      "description": "Questa azione elimina definitivamente da questo computer la conversazione passata e i suoi allegati originali. Le attività importate in Allenamento e il lavoro in Piano rimangono.",
+      "description": "Questa azione elimina definitivamente da questo computer la conversazione passata e i suoi allegati originali. Le attività importate e il tuo piano rimangono.",
       "failure": "Impossibile completare l’eliminazione. Riprova per completarla.",
       "title": "Eliminare questa conversazione?"
     },
@@ -1198,7 +1198,7 @@
       "imageDetail": "Il modello configurato può visualizzare questa immagine ({{width}} × {{height}}).",
       "imageTitle": "Immagine disponibile per il modello",
       "importDetail": "L’invio conferma l’importazione. Il piano e il calendario restano invariati.",
-      "importTitle": "Verrà aggiunto agli allenamenti con l’invio",
+      "importTitle": "Verrà importato con l’invio",
       "incompatibleDetail": "Rimuovilo o scegli un modello compatibile nelle impostazioni.",
       "incompatibleTitle": "Questo modello non può visualizzare il file",
       "kilobytes": "{{number}} KB",
@@ -1222,7 +1222,7 @@
       "storedScanned": "Salvato localmente. Nessun testo trovato",
       "unknownFormat": "Formato sconosciuto",
       "unsupportedTitle": "Questo tipo di file non è supportato",
-      "workoutDetail": "Invia per chiedere al coach di analizzarlo, oppure controllalo subito nel piano."
+      "workoutDetail": "Invia per chiedere al coach di analizzarlo."
     },
     "coachDecision": {
       "answer": "La tua risposta",
@@ -1313,7 +1313,7 @@
       "creationDiscardConflict": "La creazione del piano non è stata eliminata. Riprova.",
       "creationDiscardMissing": "Non c’è una creazione del piano incompleta da eliminare.",
       "creationDiscardStale": "La creazione del piano è cambiata prima di poter essere eliminata. È mostrata l’ultima versione.",
-      "creationFinished": "Questa creazione non è più incompleta. Apri la raccolta dei piani per vedere il risultato attuale.",
+      "creationFinished": "Questa creazione del piano è terminata. Il calendario ne mostra il risultato attuale.",
       "creationSaveFailure": "Impossibile salvare durante la creazione del piano. Riprova.",
       "decisionFailure": "Impossibile proseguire con la tua scelta. Riprova.",
       "decisionLoadFailure": "Impossibile verificare se c’è una domanda salvata del coach. Riconnetti e riprova.",
@@ -1384,7 +1384,7 @@
       "feedback": {
         "applied": "Modifica applicata localmente. Gli allenamenti ora corrispondono all’anteprima confermata.",
         "applyFailed": "Impossibile applicare questa modifica. Gli allenamenti e l’anteprima in attesa restano invariati.",
-        "applyUncertain": "Impossibile confermare l’esito della modifica. La raccolta dei piani mostrerà lo stato attuale dopo l’aggiornamento.",
+        "applyUncertain": "Impossibile confermare l’esito della modifica. Il calendario mostrerà lo stato attuale dopo l’aggiornamento.",
         "cancelled": "Modifica annullata. Gli allenamenti restano invariati e l’anteprima rimane nella cronologia.",
         "confirmReview": "Controlla le modifiche esatte prima di confermare.",
         "dayChanged": "Il giorno è cambiato mentre questa scelta era aperta. Richiedi una nuova scelta per oggi. Non è stata assegnata alcuna data.",
@@ -1396,7 +1396,7 @@
         "previewExpired": "Questa anteprima non è più in attesa. Gli allenamenti restano invariati.",
         "previewFailed": "Impossibile mostrare l’anteprima di questa modifica. Gli allenamenti restano invariati.",
         "previewStale": "Questa anteprima non è aggiornata perché il piano o le sue fonti sono cambiati. Richiedi una nuova anteprima. Nessun allenamento è cambiato.",
-        "previewUncertain": "Impossibile confermare l’esito dell’anteprima. La raccolta dei piani mostrerà lo stato attuale dopo l’aggiornamento.",
+        "previewUncertain": "Impossibile confermare l’esito dell’anteprima. Il calendario mostrerà lo stato attuale dopo l’aggiornamento.",
         "raceWindowNotApplied": "Nel periodo di gara attuale sono consentite solo riduzioni degli allenamenti. Questa modifica non è stata applicata.",
         "raceWindowReduction": "Durante questo periodo di gara sono consentite solo riduzioni degli allenamenti. Gli allenamenti restano invariati.",
         "requestTooLong": "Limita la richiesta di modifica a 500 caratteri.",
@@ -1435,7 +1435,7 @@
       "noChanges": "Nessuna modifica agli allenamenti.",
       "none": "Nessuno",
       "notInPlan": "Non nel piano",
-      "openPlan": "Apri il piano attivo",
+      "openPlan": "Apri calendario",
       "option": {
         "ftp": "Correggi FTP",
         "hardWeekday": "Nessun allenamento intenso in un giorno della settimana",
@@ -1545,13 +1545,13 @@
       "feedback": {
         "activated": "Piano attivato localmente.",
         "activationFailed": "Impossibile salvare l’attivazione localmente. Il piano precedente resta invariato.",
-        "activationUncertain": "Impossibile confermare l’esito dell’attivazione. La raccolta dei piani mostrerà lo stato attuale dopo l’aggiornamento.",
+        "activationUncertain": "Impossibile confermare l’esito dell’attivazione. Il calendario mostrerà lo stato attuale dopo l’aggiornamento.",
         "answerRequired": "Rispondi alla domanda rimanente prima di creare la bozza.",
         "answersChanged": "Le risposte sono cambiate. Avvia una nuova creazione della bozza.",
         "buildFailed": "Creazione della bozza non riuscita. Le tue risposte e l’ultima bozza completa sono conservate.",
-        "planChanged": "Il piano è cambiato. Consulta la raccolta dei piani e conferma di nuovo.",
-        "planReadFailed": "Impossibile leggere il piano attuale. Aggiorna la raccolta dei piani prima dell’attivazione.",
-        "readLibrary": "Consulta la raccolta dei piani e conferma di nuovo.",
+        "planChanged": "Il piano è cambiato. Controllalo nel calendario e conferma di nuovo.",
+        "planReadFailed": "Impossibile leggere il piano attuale. Apri il calendario per aggiornarlo prima dell’attivazione.",
+        "readLibrary": "Controlla il tuo piano nel calendario e conferma di nuovo.",
         "workoutsUnavailable": "Nessun allenamento può essere inserito in questo piano con i limiti confermati. Modifica i limiti per continuare."
       },
       "ftpAboveEstimate": "{{watts}} W è il {{percent}}% sopra la tua eFTP di {{estimate}} W. Controlla il valore: ogni obiettivo è una percentuale di questo numero.",
@@ -1663,7 +1663,10 @@
       "emptyWeek": "Nessun allenamento in questa settimana.",
       "minutes": "{{minutes}} min",
       "noGoal": "Nessun obiettivo registrato",
+      "openCalendar": "Apri calendario",
+      "openDetails": "Apri dettagli del piano",
       "openPlan": "Apri piano",
+      "openWorkout": "Apri allenamento",
       "phase": "Fase",
       "purpose": "Scopo",
       "safetyGuardrail": "Limite di sicurezza",
@@ -1737,7 +1740,7 @@
       "noPlan": "Nessun piano attuale",
       "notAvailable": "Non ancora disponibile",
       "noWorkout": "Nessun allenamento oggi",
-      "openPlan": "Apri piano",
+      "openPlan": "Apri calendario",
       "power": "{{watts}} W",
       "recentLoad": "Carico recente",
       "refreshUnavailable": "È mostrato il contesto salvato. L’aggiornamento non è disponibile.",
@@ -1757,6 +1760,7 @@
       "handoff": {
         "change": "Controlla una proposta strutturata nel piano. Nulla cambia finché non l’approvi.",
         "creation": "Fornisci i dettagli rimanenti nel piano, poi controlla la bozza prima di applicarla.",
+        "ended": "Questa richiesta è stata inviata alla vecchia pagina Piano. Chiedi qui in chat per continuare.",
         "question": "Apri il piano con questa domanda e il relativo contesto della chat allegati."
       },
       "label": "Conversazione con il coach",

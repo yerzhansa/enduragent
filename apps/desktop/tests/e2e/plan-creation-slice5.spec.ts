@@ -227,7 +227,10 @@ async function build(scenario: Scenario): Promise<PlanCreationCardModel> {
 }
 
 async function showActivePlan(scenario: Scenario, name = "active-plan"): Promise<void> {
-  await scenario.page.getByRole("button", { name: "Open Active Plan", exact: true }).click();
+  await scenario.page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: "Plan", exact: true })
+    .click();
   await expect(
     scenario.page.getByRole("heading", { name: "Plan active · week 1 of 4", exact: true }),
   ).toBeVisible();
@@ -401,7 +404,9 @@ for (const appearance of [
           scenario.page.getByRole("region", { name: "Improve fitness", exact: true }),
         ).toHaveCount(0);
         await expect(
-          scenario.page.getByRole("button", { name: "Open Active Plan", exact: true }),
+          scenario.page
+            .locator(".chat-surface > header")
+            .getByRole("button", { name: "Open Calendar", exact: true }),
         ).toBeEnabled();
         await expect(scenario.page.getByText("Plan activated locally.")).toHaveCount(0);
         const request = scenario.backend.creationRequests.at(-1);
@@ -449,7 +454,7 @@ test("keeps the dialog and stored Plans intact when activation rolls back, then 
     await dialog.getByRole("button", { name: "Activate new Plan", exact: true }).click();
     await expect(dialog.getByRole("alert")).toBeVisible();
     await expect(dialog.getByRole("alert")).toHaveText(
-      "The activation result could not be confirmed. The Plan library will show the current state after refresh.",
+      "The activation result could not be confirmed. The Calendar will show the current state after refresh.",
     );
     expect(await scenario.backend.inspectActivation()).toEqual(before);
     expect(await scenario.backend.card()).toEqual(reviewed);
@@ -485,7 +490,7 @@ test("prevents activation when the current Plan cannot be read", async ({ playwr
     await scenario.page.getByRole("button", { name: "Activate Plan", exact: true }).click();
     const dialog = scenario.page.getByRole("dialog");
     await expect(scenario.page.getByRole("alert")).toHaveText(
-      "The current Plan could not be read. Refresh the Plan library before activating.",
+      "The current Plan could not be read. Open the Calendar to refresh it before activating.",
     );
     await expect(dialog).toHaveCount(0);
     await expect(scenario.page.getByRole("alert")).toBeInViewport();

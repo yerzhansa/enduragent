@@ -406,10 +406,9 @@ test("refreshes a stale creation without leaving the library when Continue in Ch
     await expect(
       scenario.page
         .getByRole("region", { name: "Plan library", exact: true })
-        .getByText(
-          "This creation is no longer unfinished. Open the Plan library for its current result.",
-          { exact: true },
-        ),
+        .getByText("This Plan creation has ended. The Calendar shows its current result.", {
+          exact: true,
+        }),
     ).toBeVisible();
     await expect(
       scenario.page.getByRole("button", { name: "Continue in Chat", exact: true }),

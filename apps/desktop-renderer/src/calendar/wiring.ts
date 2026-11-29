@@ -15,6 +15,7 @@ import {
   WORKOUT_NOTE_SAVE_DELAY_MS,
 } from "./note-controller";
 import { createWorkoutCardController } from "./workout-card-controller";
+import { createWorkoutOpener } from "./workout-opener";
 
 export function startCalendar(
   store: typeof useEnduragentStore,
@@ -28,6 +29,7 @@ export function startCalendar(
     publish: (next) => {
       store.getState().setCalendar(next);
       if (next.kind === "ready") approve.observe(next.read, next.refresh);
+      opener.observe(next);
     },
   });
   const approve = createApproveController({
@@ -160,6 +162,31 @@ export function startCalendar(
       workout.askCoach(draft);
     },
   });
+  const opener = createWorkoutOpener({
+    showWeekOf: (dateKey) => void controller.showWeekOf(dateKey),
+    openCard: (planId, planWorkoutId) => {
+      note.sheetOpen(planWorkoutId);
+      workout.open(planId, planWorkoutId);
+    },
+    openChange: (planId, planWorkoutId) => void change.open(planId, planWorkoutId),
+  });
+  const clearFor = (keep: "details" | null): boolean => {
+    opener.cancel();
+    note.sheetOpen(null);
+    workout.close();
+    const state = store.getState();
+    if (
+      state.calendarChange.kind === "working" ||
+      state.calendarMove.kind === "moving" ||
+      detailsEnding(state.calendarDetails)
+    ) {
+      return false;
+    }
+    if (keep !== "details") details.close();
+    change.close();
+    move.cancel();
+    return true;
+  };
   store.getState().bindCalendarSettingsActions({
     load: () => void settings.load(),
     setWeekDelivery: (value) => void settings.setWeekDelivery(value),
@@ -171,6 +198,20 @@ export function startCalendar(
     next: () => void controller.next(),
     today: () => void controller.today(),
     showWeekOf: (dateKey) => void controller.showWeekOf(dateKey),
+    openThisWeek: () => {
+      clearFor(null);
+      if (store.getState().activeView === "calendar") void controller.today();
+      else store.getState().setActiveView("calendar");
+    },
+    openDetails: (planId) => {
+      if (clearFor("details")) void details.open(planId);
+      store.getState().setActiveView("calendar");
+    },
+    openWorkout: (planWorkoutId, dateKey) => {
+      opener.request({ planWorkoutId, dateKey, show: clearFor(null) ? "sheet" : "week" });
+      if (store.getState().activeView === "calendar") void controller.refresh();
+      else store.getState().setActiveView("calendar");
+    },
   });
   const dispose = store.subscribe((state, previousState) => {
     if (state.activeView === "calendar" && previousState.activeView !== "calendar") {

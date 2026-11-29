@@ -339,7 +339,7 @@ describe("past chats reader", () => {
     expect(requestDeletion).toHaveBeenCalledWith(NEWER);
     const dialog = screen.getByRole("dialog", { name: "Delete this conversation?" });
     expect(dialog).toHaveTextContent(
-      "This permanently removes this past conversation and its original attachments from this computer. Imported activities in Training and work in Plan stay.",
+      "This permanently removes this past conversation and its original attachments from this computer. Imported activities and your Plan stay.",
     );
     const buttons = within(dialog).getAllByRole("button");
     expect(buttons.map((button) => button.textContent)).toEqual(["Cancel", "Delete conversation"]);

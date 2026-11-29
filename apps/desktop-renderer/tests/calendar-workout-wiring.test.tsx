@@ -1,8 +1,10 @@
 import type { CoachClient } from "@enduragent/coach-client";
 import { act, fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DesktopCoachClientProvider } from "../src/coach-client";
+import { CHANGE_SHEET_CLOSED, type ChangeDetail } from "../src/calendar/change-controller";
 import { CALENDAR_START } from "../src/calendar/controller";
+import { DETAILS_SHEET_CLOSED } from "../src/calendar/details-controller";
 import { WORKOUT_NOTE_NONE, WORKOUT_NOTE_SAVE_DELAY_MS } from "../src/calendar/note-controller";
 import { WORKOUT_CARD_CLOSED } from "../src/calendar/workout-card-controller";
 import { startCalendar } from "../src/calendar/wiring";
@@ -44,7 +46,9 @@ afterEach(() => {
   });
 });
 
-function connected(options: { readonly editableAfterSave?: boolean } = {}) {
+function connected(
+  options: { readonly editableAfterSave?: boolean; readonly deferReads?: boolean } = {},
+) {
   const read = calendarRead(
     19980114,
     plan(
@@ -53,11 +57,15 @@ function connected(options: { readonly editableAfterSave?: boolean } = {}) {
       [workout(1, 19980116, { name: "Tempo", noteEditable: true })],
     ),
   );
+  const deferred: Array<() => void> = [];
   const call = vi.fn(
     async (
       _method: string,
       params: { readonly action: string; readonly planWorkoutId?: string; readonly note?: string },
     ) => {
+      if (options.deferReads === true) {
+        await new Promise<void>((resolve) => deferred.push(resolve));
+      }
       if (params.action === "read") return read;
       if (params.action !== "save-workout-note")
         return { status: "refused", reason: "no-active-plan" };
@@ -92,7 +100,14 @@ function connected(options: { readonly editableAfterSave?: boolean } = {}) {
     );
   const reads = () => call.mock.calls.filter(([, params]) => params.action === "read").length;
   const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
-  return { dispose, saves, reads, settled };
+  const answerDeferred = async () => {
+    await settled();
+    while (deferred.length > 0) {
+      deferred.splice(0).forEach((answer) => answer());
+      await settled();
+    }
+  };
+  return { dispose, saves, reads, settled, answerDeferred };
 }
 
 describe("saving the note for the coach as the workout card closes", () => {
@@ -241,6 +256,114 @@ describe("asking the coach from a workout card", () => {
     useEnduragentStore.getState().calendarWorkoutActions?.askCoach(DRAFT);
     expect(useEnduragentStore.getState().composerPrefill).toBeNull();
     expect(test.changeInChat).not.toHaveBeenCalled();
+    test.dispose();
+  });
+});
+
+describe("opening the Calendar from Chat", () => {
+  const state = () => useEnduragentStore.getState();
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const working: ChangeDetail = {
+    status: "change-detail",
+    planWorkoutId: workoutId(2),
+    basis: "7@19980115:seen",
+    change: "edited",
+    plan: { dateKey: 19980115, name: "Tempo", durationS: 3_600, description: null },
+    intervals: { dateKey: 19980115, name: "Tempo", durationS: 2_700, description: null },
+    editedAt: null,
+  };
+  const changeRunning = () =>
+    useEnduragentStore.setState({
+      calendarChange: { kind: "working", planId: PLAN_ID, detail: working, choice: "keep" },
+    });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date("1998-01-14T12:00:00"), toFake: ["Date"] });
+    state().setActiveView("chat");
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    useEnduragentStore.setState({
+      calendar: CALENDAR_START,
+      calendarChange: CHANGE_SHEET_CLOSED,
+      calendarDetails: DETAILS_SHEET_CLOSED,
+    });
+  });
+
+  it("Open Calendar closes a workout sheet left open from an earlier visit and shows this week", async () => {
+    const test = connected();
+    state().calendarWorkoutActions?.open(PLAN_ID, workoutId(1));
+    state().calendarActions?.openThisWeek();
+    await settled();
+    expect(state().activeView).toBe("calendar");
+    expect(state().calendarWorkout).toEqual(WORKOUT_CARD_CLOSED);
+    expect(state().calendar).toMatchObject({ kind: "ready", refresh: "idle" });
+    test.dispose();
+  });
+
+  it("Open Calendar keeps a running change open", async () => {
+    const test = connected();
+    changeRunning();
+    state().calendarActions?.openThisWeek();
+    await settled();
+    expect(state().activeView).toBe("calendar");
+    expect(state().calendarChange.kind).toBe("working");
+    test.dispose();
+  });
+
+  it("Open Calendar, clicked while an Open workout read is still in flight, shows this week with no sheet", async () => {
+    const test = connected({ deferReads: true });
+    state().calendarActions?.openWorkout(workoutId(1), 19980116);
+    await settled();
+    expect(test.reads()).toBe(1);
+    state().setActiveView("chat");
+    state().calendarActions?.openThisWeek();
+    await test.answerDeferred();
+    expect(state().activeView).toBe("calendar");
+    expect(state().calendar).toMatchObject({ kind: "ready", refresh: "idle" });
+    expect(state().calendarWorkout).toEqual(WORKOUT_CARD_CLOSED);
+    test.dispose();
+  });
+
+  it("Open Plan details, clicked while an Open workout read is still in flight, shows only Plan details", async () => {
+    const test = connected({ deferReads: true });
+    state().calendarActions?.openWorkout(workoutId(1), 19980116);
+    await settled();
+    expect(test.reads()).toBe(1);
+    state().setActiveView("chat");
+    state().calendarActions?.openDetails(PLAN_ID);
+    await test.answerDeferred();
+    expect(state().activeView).toBe("calendar");
+    expect(state().calendarDetails.kind).not.toBe("closed");
+    expect(state().calendarWorkout).toEqual(WORKOUT_CARD_CLOSED);
+    test.dispose();
+  });
+
+  it("Open workout closes another workout's sheet first, then opens the asked-for one", async () => {
+    const test = connected();
+    state().calendarWorkoutActions?.open(PLAN_ID, workoutId(2));
+    state().calendarActions?.openWorkout(workoutId(1), 19980116);
+    expect(state().calendarWorkout).toEqual(WORKOUT_CARD_CLOSED);
+    await settled();
+    expect(state().activeView).toBe("calendar");
+    expect(state().calendarWorkout).toEqual({
+      kind: "open",
+      planId: PLAN_ID,
+      workoutId: workoutId(1),
+    });
+    test.dispose();
+  });
+
+  it("Open workout closes the open sheet and opens none over a running change", async () => {
+    const test = connected();
+    state().calendarWorkoutActions?.open(PLAN_ID, workoutId(2));
+    changeRunning();
+    state().calendarActions?.openWorkout(workoutId(1), 19980116);
+    await settled();
+    expect(state().activeView).toBe("calendar");
+    expect(state().calendarWorkout).toEqual(WORKOUT_CARD_CLOSED);
+    expect(state().calendarChange.kind).toBe("working");
     test.dispose();
   });
 });

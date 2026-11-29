@@ -142,7 +142,7 @@ export function ChatView(): ReactElement {
     (state) => planChangePendingCheck(state.planChange, state.planLibrary.value) !== null,
   );
   const spendWarning = useEnduragentStore((state) => state.settings.spend.warning);
-  const setActiveView = useEnduragentStore((state) => state.setActiveView);
+  const calendar = useEnduragentStore((state) => state.calendarActions);
   const changeSurfaceVisible = useEnduragentStore(
     (state) =>
       state.planLibrary.value?.active != null &&
@@ -461,7 +461,12 @@ export function ChatView(): ReactElement {
         <div className="flex shrink-0 items-center gap-2">
           <PlanCreationHeaderActions />
           {planLibrary?.active == null ? null : (
-            <Button type="button" variant="ghost" size="xs" onClick={() => setActiveView("plan")}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={() => calendar?.openThisWeek()}
+            >
               {say("chat.planChange.openPlan")}
             </Button>
           )}
