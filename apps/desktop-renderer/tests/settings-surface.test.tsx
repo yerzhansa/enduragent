@@ -216,7 +216,7 @@ function spendSummary(overrides: Partial<SpendSummary> = {}): SpendSummary {
     routes: [
       {
         provider: "openrouter",
-        model: "google/synthetic",
+        model: "example/synthetic",
         generationCount: 2,
         pricedGenerationCount: 1,
         unpricedGenerationCount: 1,
