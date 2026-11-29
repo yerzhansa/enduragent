@@ -566,14 +566,7 @@ export function createChatViewAdapter(input: {
       planCreation?.discardConfirmationOpen === true ||
       planCreation?.activateConfirmationOpen === true ||
       (!planCreationPaused &&
-        planCreation?.value !== null &&
-        planCreation?.value !== undefined &&
-        planCreation.value.pendingCommitment === null &&
-        planCreationEditingKey !== "commitments" &&
-        !(
-          planCreationEditingKey === null &&
-          planCreation.value.openQuestion?.kind === "commitments-question"
-        ) &&
+        planCreation?.value != null &&
         (planCreationEditingKey !== null || planCreation.value.openQuestion !== null));
     const pendingCheckDocked =
       !planCreationPaused &&
