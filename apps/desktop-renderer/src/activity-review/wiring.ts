@@ -73,8 +73,11 @@ export function startActivityReview(
     publish: (next) => {
       store.getState().setRideReview(next);
       const waiting = next.kind === "ready" && next.review.blocked === "waiting-for-file";
-      if (waitedForFile && !waiting && next.kind === "ready") void detail.refresh();
+      const fileLanded = waitedForFile && !waiting && next.kind === "ready";
       waitedForFile = waiting;
+      if (!fileLanded) return;
+      void detail.refresh();
+      void ftp.load();
     },
   });
   let waitedForFile = false;
