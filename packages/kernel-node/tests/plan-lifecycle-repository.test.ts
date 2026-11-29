@@ -80,6 +80,7 @@ const activationInput = (key = "1") => {
           hlcCounter: command.hlcCounter,
         },
       ],
+      snapshotJson: JSON.stringify(draft),
     }),
   } satisfies Parameters<PlanCreationRepository["activate"]>[0];
 };
@@ -462,6 +463,7 @@ describe("Plan lifecycle repository", () => {
               kind: laterGoal ? "full_plan" : materialized.plan.kind,
               targetDateKey: finalDateKey,
             },
+            snapshotJson: JSON.stringify(snapshot),
           };
         },
       });

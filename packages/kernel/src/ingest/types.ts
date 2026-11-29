@@ -27,8 +27,8 @@ export type FitSourceErrorCode =
 
 export class FitSourceError extends Error {
   readonly code: FitSourceErrorCode;
-  constructor(code: FitSourceErrorCode) {
-    super(`FIT source rejected: ${code}`);
+  constructor(code: FitSourceErrorCode, options?: ErrorOptions) {
+    super(`FIT source rejected: ${code}`, options);
     this.name = "FitSourceError";
     this.code = code;
   }

@@ -11,14 +11,21 @@ export interface IcuFtpVersion {
   readonly indoorFtpWatts: number | null;
 }
 
+export type PlanStartFtpBasis = "plan-estimate" | "plan-typed";
+
 export interface AcceptedFtp {
   readonly watts: number;
   readonly setAtMs: number;
-  readonly basis: FtpProposalBasis["kind"];
+  readonly basis: FtpProposalBasis["kind"] | PlanStartFtpBasis;
   readonly icuUpdatedMs: number | null;
 }
 
-export type FtpLineSource = "first-sync" | "intervals" | "coach-test" | "coach-estimate";
+export type FtpLineSource =
+  | "first-sync"
+  | "intervals"
+  | "coach-test"
+  | "coach-estimate"
+  | PlanStartFtpBasis;
 
 export interface FtpPoint {
   readonly watts: number | null;
@@ -59,7 +66,15 @@ interface Sorted extends FtpPoint {
 }
 
 function acceptedSource(basis: AcceptedFtp["basis"]): FtpLineSource {
-  return basis === "planned-test" ? "coach-test" : "coach-estimate";
+  switch (basis) {
+    case "planned-test":
+      return "coach-test";
+    case "drift":
+      return "coach-estimate";
+    case "plan-estimate":
+    case "plan-typed":
+      return basis;
+  }
 }
 
 function echoesAccepted(version: IcuFtpVersion, accepted: readonly AcceptedFtp[]): boolean {

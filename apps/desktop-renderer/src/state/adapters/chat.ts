@@ -4,7 +4,7 @@ import {
   type ChatView,
   type ChatViewControls,
   type PlanCreationDiscardEvent,
-} from "../../chat/controller";
+} from "../../chat/controller-helpers";
 import type { ChatState, WireMessage } from "../../chat/message-state";
 import {
   EMPTY_CHAT_SURFACE,
@@ -499,6 +499,10 @@ export function createChatViewAdapter(input: {
         command: message.command,
         restored: message.restored === true,
       }));
+    const discardFailure =
+      state.retryRequired != null && queued.length === 0 && state.status !== "streaming"
+        ? (controls?.queueMutationError ?? null)
+        : null;
     const liveTurnIds = new Set(
       messages.flatMap((message) =>
         !message.historical && message.turnId !== undefined ? [message.turnId] : [],
@@ -545,11 +549,6 @@ export function createChatViewAdapter(input: {
         else liveItems.splice(continuationIndex, 0, choiceItem);
       }
     }
-    const planningRequests =
-      controls?.planningRequests?.value ?? EMPTY_CHAT_SURFACE.planningRequests;
-    const planningItems: ChatTranscriptItemView[] = planningRequests
-      .filter((delivery) => delivery.state !== "cancelled")
-      .map((delivery) => ({ kind: "planning-request", delivery }));
     const planCreationItems: readonly ChatTranscriptItemView[] =
       planCreation?.loaded === true && (planCreation.value !== null || planActivated)
         ? [{ kind: "plan-creation", model: planCreation.value }]
@@ -560,7 +559,7 @@ export function createChatViewAdapter(input: {
       planCreation?.discardEvents ?? [],
       planCreationItems,
     );
-    const timeline = stampRecoveredTimeline([...conversationItems, ...planningItems], recovery);
+    const timeline = stampRecoveredTimeline(conversationItems, recovery);
     const planCreationPaused = planCreation?.paused ?? false;
     const planCreationEditingKey = planCreation?.editingKey ?? null;
     const planCreationBlocksWork =
@@ -612,13 +611,12 @@ export function createChatViewAdapter(input: {
       attachmentBusy: attachments?.busy ?? false,
       draftError: attachments?.draftError ?? null,
       attachmentError: attachments?.error ?? null,
-      planningRequests,
-      planningRequestsLoaded: controls?.planningRequests?.loaded ?? false,
-      planningRequestBusyId: controls?.planningRequests?.busyId ?? null,
-      planningRequestError: controls?.planningRequests?.error ?? null,
-      planningRequestFocusId: controls?.planningRequests?.focusId ?? null,
+      sentHandoffMessageIds:
+        controls?.sentHandoffMessageIds ?? EMPTY_CHAT_SURFACE.sentHandoffMessageIds,
       planCreation: planCreation?.value ?? null,
       planCreationLoaded: planCreation?.loaded ?? false,
+      planCreationLoadError: controls?.planCreationLoadError ?? null,
+      planCreationLoading: controls?.planCreationLoading ?? false,
       planCreationBusy: planCreation?.busy ?? false,
       planCreationError: planCreation?.error ?? null,
       planCreationPaused,
@@ -631,9 +629,9 @@ export function createChatViewAdapter(input: {
       planCreationFocusRequest: planCreation?.focusRequest ?? null,
       timeline: sameChatTimeline(published.timeline, timeline) ? published.timeline : timeline,
       status: state.status,
-      noticeMessage: recovery.noticeMessage,
-      notice: recovery.notice,
-      noticeTone: recovery.noticeTone,
+      noticeMessage: discardFailure === null ? recovery.noticeMessage : undefined,
+      notice: discardFailure ?? recovery.notice,
+      noticeTone: discardFailure === null ? recovery.noticeTone : "danger",
       noticeRetry: recovery.noticeRetry,
       noticeAddCredits: recovery.noticeAddCredits,
       coachProgress:
@@ -664,6 +662,7 @@ export function createChatViewAdapter(input: {
           ? CHAT_SEND_CONNECTING_COPY
           : null,
       newConversationUnavailable: newConversationUnavailable || decisionUnavailable,
+      newConversationCheck: controls?.newConversationCheck ?? "hidden",
       resetPhase: state.session.resetPhase,
       resetCount: state.session.resetCount,
       announcement: state.session.announcement,

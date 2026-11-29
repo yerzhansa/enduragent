@@ -96,9 +96,6 @@ function coachClient(input: {
       if (method === "listPlanningRequests") {
         return Promise.resolve({ deliveries: [], planCreation: null }) as never;
       }
-      if (method === "resumePlanningRequests") {
-        return Promise.resolve({ deliveries: [] }) as never;
-      }
       if (method === "enqueueChatMessage") {
         const value = request as { submissionId: string; text: string };
         revision += 1;
@@ -206,11 +203,11 @@ describe("chat controller transcript hydration", () => {
       expect(readTranscriptPage).toHaveBeenCalledTimes(1);
       expect(states.at(-1)?.messages).toHaveLength(2);
     });
-    expect(client.call).toHaveBeenCalledTimes(6);
+    expect(client.call).toHaveBeenCalledTimes(5);
     expect(client.call).toHaveBeenCalledWith("hasSession", { chatId: "desktop" });
     expect(client.call).toHaveBeenCalledWith("getCoachDecision", { chatId: "desktop" });
-    expect(client.call).toHaveBeenCalledWith("resumePlanningRequests", {});
     expect(client.call).toHaveBeenCalledWith("listPlanningRequests", { chatId: "desktop" });
+    expect(client.call).not.toHaveBeenCalledWith("resumePlanningRequests", {});
   });
 
   it("renders the first persisted page alongside a still-pending live readiness probe", async () => {

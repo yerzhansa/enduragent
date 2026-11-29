@@ -7,6 +7,7 @@ import {
   type KeylessLlmProvider,
 } from "@enduragent/coach-contract";
 import { GENERATED_MODEL_CATALOG_SEED } from "./model-catalog-seed.generated.js";
+import { resolveFallbackModels } from "./fallback-models.js";
 
 export { KEYLESS_LLM_PROVIDERS, isKeylessProvider };
 export type { KeylessLlmProvider };
@@ -40,6 +41,32 @@ export const RETIRED_MODEL_REPLACEMENTS = {
   minimax: { "MiniMax-M2.7": "MiniMax-M3", "MiniMax-M2.7-highspeed": "MiniMax-M3.1-Flash" },
   openrouter: { "qwen/qwen3.8-max": "qwen/qwen4-max" },
 } as const satisfies Partial<Record<LlmProvider, Readonly<Record<string, string>>>>;
+
+export const DROPPED_MODELS = {
+  anthropic: { "claude-opus-5": "claude-opus-5-5", "claude-fable-5-1": "claude-fable-5-2" },
+  openai: { "gpt-5.6-terra": "gpt-6.1-terra", "gpt-5.6-luna": "gpt-6-luna" },
+  google: { "gemini-3.1-pro-preview": "gemini-4-neon" },
+  kimi: { "kimi-k2.6": "kimi-k3.1-pro", "kimi-k2.7-code": "kimi-k3.1-pro" },
+  qwen: { "qwen3.7-max": "qwen4-max", "qwen3.8-max": "qwen4-max" },
+  zai: { "glm-5.2": "glm-5.3", "glm-4.7-flashx": "glm-5.3-flash" },
+  openrouter: {
+    "z-ai/glm-5.2": "z-ai/glm-5.3",
+    "moonshotai/kimi-k2.7-code": "moonshotai/kimi-k3.1-pro",
+    "anthropic/claude-fable-5.1": null,
+    "openai/gpt-6-astra": null,
+    "deepseek/deepseek-v4.1-flash": "deepseek/deepseek-v4.1-flash-1017",
+  },
+} as const satisfies Partial<Record<LlmProvider, Readonly<Record<string, string | null>>>>;
+
+export function droppedModel(
+  provider: string,
+  model: string,
+): { readonly replacedBy: string | null } | null {
+  if (!Object.hasOwn(DROPPED_MODELS, provider)) return null;
+  const dropped: Readonly<Record<string, string | null>> =
+    DROPPED_MODELS[provider as keyof typeof DROPPED_MODELS];
+  return Object.hasOwn(dropped, model) ? { replacedBy: dropped[model] ?? null } : null;
+}
 
 export function currentModelId(
   provider: string,
@@ -214,6 +241,7 @@ export interface EffectiveRuntimeConfig {
     flushModel?: string;
     compactModel?: string;
     baseUrl?: string;
+    fallbackModels?: readonly string[];
     claudeCli?: ClaudeCliRuntimeSettings;
     codexAgent?: CodexAgentRuntimeSettings;
   };
@@ -254,6 +282,7 @@ export interface RuntimeConfigPatch {
     readonly flushModel?: string | null;
     readonly compactModel?: string | null;
     readonly baseUrl?: string | null;
+    readonly fallbackModels?: readonly string[] | null;
     readonly claudeCli?: ClaudeCliRuntimeConfigPatch;
     readonly codexAgent?: CodexAgentRuntimeConfigPatch;
   };
@@ -278,6 +307,7 @@ const LLM_FIELDS = new Set([
   "flushModel",
   "compactModel",
   "baseUrl",
+  "fallbackModels",
   "claudeCli",
   "codexAgent",
 ]);
@@ -543,25 +573,15 @@ export function resolveRuntimeConfig(
     : (current?.llm.provider ?? "anthropic");
   const providerChanged = current !== undefined && provider !== current.llm.provider;
   let baseUrl: string | undefined;
+  const endpointOwner = { "claude-cli": "the Claude Code CLI", "codex-agent": "the Codex CLI" };
   if (
-    provider === "claude-cli" &&
+    (provider === "claude-cli" || provider === "codex-agent") &&
     isSpecified(llmPatch, "baseUrl") &&
     llmPatch.baseUrl !== null &&
     llmPatch.baseUrl !== ""
   ) {
-    throw new TypeError(
-      "llm.baseUrl must be absent for claude-cli — the Claude Code CLI owns its endpoint.",
-    );
-  }
-  if (
-    provider === "codex-agent" &&
-    isSpecified(llmPatch, "baseUrl") &&
-    llmPatch.baseUrl !== null &&
-    llmPatch.baseUrl !== ""
-  ) {
-    throw new TypeError(
-      "llm.baseUrl must be absent for codex-agent — the Codex CLI owns its endpoint.",
-    );
+    const owner = endpointOwner[provider];
+    throw new TypeError(`llm.baseUrl must be absent for ${provider} — ${owner} owns its endpoint.`);
   }
   if (isSpecified(llmPatch, "baseUrl")) {
     baseUrl =
@@ -615,6 +635,13 @@ export function resolveRuntimeConfig(
           providerChanged ? undefined : current?.llm.codexAgent,
         )
       : undefined;
+
+  const fallbackModels = resolveFallbackModels(
+    llmPatch,
+    provider,
+    providerChanged ? undefined : current?.llm.fallbackModels,
+    (fallback) => currentModelId(provider, fallback, baseUrl),
+  );
 
   const astra = provider === "openai" && model === ASTRA_MODEL_ID;
   const previousBackground =
@@ -753,6 +780,7 @@ export function resolveRuntimeConfig(
       flushModel,
       compactModel,
       baseUrl,
+      ...(fallbackModels === undefined ? {} : { fallbackModels }),
       ...(claudeCli === undefined ? {} : { claudeCli }),
       ...(codexAgent === undefined ? {} : { codexAgent }),
     },

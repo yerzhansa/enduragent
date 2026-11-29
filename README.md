@@ -150,8 +150,11 @@ Neither subscription lane brokers a login — you sign in yourself with the CLI,
 reads or stores your tokens. Both are macOS/Linux only and don't work in containers or on Railway.
 Details, model choices and kill switches: [docs/providers.md](./guides/providers.md).
 
-A spend meter with a daily cap you set shows what the day cost before the invoice does. It's a
-local estimate, not a billing control — set limits with your provider too.
+A spend meter with a daily cap you set shows what the day cost before the invoice does. When the
+day reaches the cap, the coach either warns you and keeps answering (Warn, the default) or stops
+answering new messages until tomorrow (Stop); you choose in the desktop app's Settings › Spending.
+Stop is checked when a message starts, and one reply can make many model calls, so the day can
+still end over the cap. It's a local estimate, not a billing control — set limits with your provider too.
 
 ## Your data stays on your device
 
@@ -177,6 +180,12 @@ and a random installation UUID — no athlete data, messages, or credentials. Se
 `CYCLING_COACH_NO_UPDATE_CHECK=1` for the bot or `ENDURAGENT_NO_USAGE_PING=1` for Desktop to switch
 it off. Manual commands never initiate telemetry; Desktop update checks remain separate and go
 to `https://updates.enduragent.icu/`.
+
+Tracing is separate and off by default. Only when the coach starts with both `ENDURAGENT_OTEL=1`
+and `OTEL_EXPORTER_OTLP_ENDPOINT` set does it send OpenTelemetry traces of its turns, including
+turns you start by hand, and only to that endpoint. The spans carry token counts, cost, outcomes
+and durations, never your messages, replies, tool data or training data
+([guides/privacy.md](./guides/privacy.md#tracing-off-by-default)).
 
 Full policy: [enduragent.icu/privacy.html](https://enduragent.icu/privacy.html).
 

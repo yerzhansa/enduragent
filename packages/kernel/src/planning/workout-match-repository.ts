@@ -45,6 +45,10 @@ export interface PlanWorkoutMatchRepository {
   observe(record: PlanWorkoutMatchRecord): Promise<PlanWorkoutMatchRecord | null>;
   readForPlan(planId: string): Promise<readonly PlanWorkoutMatchRecord[]>;
   readForWorkout(planWorkoutId: string): Promise<readonly PlanWorkoutMatchRecord[]>;
+  readPairings(
+    startDateKey: number,
+    endDateKey: number,
+  ): Promise<readonly PlanWorkoutMatchRecord[]>;
   decide(input: {
     readonly id: string;
     readonly decision: Exclude<PlanWorkoutMatchDecision, "suggested">;
@@ -58,6 +62,7 @@ export interface PlanWorkoutMatchRepository {
     endDateKey: number,
   ): Promise<readonly PlanActivityObservation[]>;
   withdraw(id: string): Promise<void>;
+  dropHeldSuggestions(planId: string): Promise<void>;
   clearUnpaired(id: string): Promise<void>;
   readProviderIdentities(planId: string): Promise<readonly PlanWorkoutProviderIdentity[]>;
   readSyncStatus(): Promise<PlanWorkoutMatchSyncStatus>;
@@ -199,20 +204,34 @@ export function createPlanWorkoutMatchRepository(store: SqlStore): PlanWorkoutMa
   const clearOtherSuggestions = async (confirmed: PlanWorkoutMatchRecord): Promise<void> => {
     await store.run(
       `DELETE FROM plan_workout_match
-WHERE plan_id=? AND decision='suggested' AND id<>? AND (plan_workout_id=? OR activity_id=?)`,
-      [confirmed.planId, confirmed.id, confirmed.planWorkoutId, confirmed.activityId],
+WHERE decision='suggested' AND id<>? AND (plan_workout_id=? OR activity_id=?)`,
+      [confirmed.id, confirmed.planWorkoutId, confirmed.activityId],
     );
   };
 
   const repository: PlanWorkoutMatchRepository = {
     async observe(record) {
       validate(record);
+      if (record.decision === "suggested" || record.decision === "confirmed") {
+        await store.run(
+          `DELETE FROM plan_workout_match
+WHERE plan_workout_id=? AND activity_id=? AND decision='suggested' AND EXISTS (
+  SELECT 1 FROM plan_workout_match other
+  WHERE other.decision='confirmed'
+    AND NOT (other.plan_workout_id=plan_workout_match.plan_workout_id
+      AND other.activity_id=plan_workout_match.activity_id)
+    AND (other.plan_workout_id=plan_workout_match.plan_workout_id
+      OR other.activity_id=plan_workout_match.activity_id)
+)`,
+          [record.planWorkoutId, record.activityId],
+        );
+      }
       await store.run(
         `INSERT INTO plan_workout_match (${COLUMNS})
 SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 WHERE ? NOT IN ('suggested','confirmed') OR NOT EXISTS (
   SELECT 1 FROM plan_workout_match other
-  WHERE other.plan_id=? AND other.decision='confirmed'
+  WHERE other.decision='confirmed'
     AND NOT (other.plan_workout_id=? AND other.activity_id=?)
     AND (other.plan_workout_id=? OR other.activity_id=?)
 )
@@ -256,7 +275,6 @@ WHERE plan_workout_match.decision='suggested' AND (
           record.hlcPhysicalMs,
           record.hlcCounter,
           record.decision,
-          record.planId,
           record.planWorkoutId,
           record.activityId,
           record.planWorkoutId,
@@ -288,6 +306,21 @@ WHERE plan_workout_match.decision='suggested' AND (
         await store.all(
           `SELECT ${COLUMNS} FROM plan_workout_match WHERE plan_workout_id=? ORDER BY observed_at_ms DESC,id`,
           [planWorkoutId],
+        )
+      ).map(fromRow);
+    },
+    async readPairings(startDateKey, endDateKey) {
+      if (!validDateKey(startDateKey) || !validDateKey(endDateKey) || endDateKey < startDateKey) {
+        throw new PlanWorkoutMatchValidationError("invalid-match");
+      }
+      return (
+        await store.all(
+          `SELECT ${COLUMNS} FROM plan_workout_match
+WHERE source='platform' AND decision='confirmed' AND activity_id IN (
+  SELECT session_key FROM session WHERE local_date_key BETWEEN ? AND ?
+)
+ORDER BY activity_date_key,id`,
+          [startDateKey, endDateKey],
         )
       ).map(fromRow);
     },
@@ -327,7 +360,7 @@ WHERE plan_workout_match.decision='suggested' AND (
         `UPDATE plan_workout_match SET decision=?, decided_at_ms=?, device_id=?,
 hlc_physical_ms=?, hlc_counter=? WHERE id=? AND (? <> 'confirmed' OR NOT EXISTS (
   SELECT 1 FROM plan_workout_match other
-  WHERE other.plan_id=plan_workout_match.plan_id AND other.decision='confirmed'
+  WHERE other.decision='confirmed'
     AND other.id<>plan_workout_match.id
     AND (other.plan_workout_id=plan_workout_match.plan_workout_id
       OR other.activity_id=plan_workout_match.activity_id)
@@ -356,6 +389,19 @@ hlc_physical_ms=?, hlc_counter=? WHERE id=? AND (? <> 'confirmed' OR NOT EXISTS 
         `DELETE FROM plan_workout_match WHERE id=?
 AND (decision='suggested' OR (source='platform' AND decision='confirmed'))`,
         [id],
+      );
+    },
+    async dropHeldSuggestions(planId) {
+      if (!ULID.test(planId)) throw new PlanWorkoutMatchValidationError("invalid-match");
+      await store.run(
+        `DELETE FROM plan_workout_match
+WHERE plan_id=? AND decision='suggested' AND EXISTS (
+  SELECT 1 FROM plan_workout_match other
+  WHERE other.activity_id=plan_workout_match.activity_id
+    AND other.decision='confirmed'
+    AND other.plan_id<>plan_workout_match.plan_id
+)`,
+        [planId],
       );
     },
     async clearUnpaired(id) {

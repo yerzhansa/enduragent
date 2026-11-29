@@ -59,7 +59,7 @@ function place(plan: PlanCalendarPlan | null, dateKey: number): CalendarDayPlace
   return dateKey > addDays(plan.startDateKey, plan.totalWeeks * 7 - 1) ? "after-plan" : "in-plan";
 }
 
-function shownWorkout(workout: PlanCalendarWorkout): boolean {
+export function shownWorkout(workout: PlanCalendarWorkout): boolean {
   return workout.copy.kind !== "kept-as-yours";
 }
 

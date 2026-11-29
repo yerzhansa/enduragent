@@ -1,13 +1,22 @@
 import { renderLocalized as render } from "./language-harness";
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { PlanCalendarRidePlan } from "@enduragent/coach-contract";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACTIVITY_REVIEW_START, type ActivityReviewState } from "../src/activity-review/controller";
 import type { ActivityReviewRead } from "../src/activity-review/rides";
 import type { ActivityReviewActions } from "../src/state/activity-review-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { ActivityReviewView } from "../src/ui/activity-review/ActivityReviewView";
-import { TODAY, planWorkout, ride, rideId, rides, workoutId } from "./activity-review-fixture";
+import {
+  PLAN_ID,
+  TODAY,
+  planWorkout,
+  ride,
+  rideId,
+  rides,
+  workoutId,
+} from "./activity-review-fixture";
 
 const EASY = planWorkout(1, TODAY, "Easy endurance");
 const THRESHOLD = planWorkout(2, 19980819, "Threshold 4×8", 4_800);
@@ -78,6 +87,22 @@ function withPlan(): ActivityReviewRead {
   ]);
 }
 
+function closedPlan(
+  status: "closed" | "closed-read-only",
+  keep: (entry: ActivityReviewRead["rides"][number]) => boolean = () => true,
+): ActivityReviewRead {
+  return rides(
+    withPlan()
+      .rides.filter(keep)
+      .map((entry) => ({
+        ...entry,
+        plan: null,
+        otherWorkouts: status === "closed" ? entry.otherWorkouts : [],
+      })),
+    { weeks: 4, status },
+  );
+}
+
 afterEach(() => {
   act(() => {
     useEnduragentStore.setState({
@@ -116,7 +141,7 @@ describe("the Activity review page", () => {
     );
     const stats = document.querySelector("dl");
     expect(stats).toHaveTextContent(
-      "Riding time52mDistance24.1 kmLoad38Average power181 WAverage heart rate131 bpmPerceived exertionNot given",
+      "Riding time52mDistance24.1 kmLoad38Average power181 WWeighted average powerNot recordedAverage heart rate131 bpmPerceived exertionNot givenLaps and best effortsOpen in intervals.icu",
     );
   });
 
@@ -241,6 +266,89 @@ describe("the Activity review page", () => {
     expect(screen.getByRole("navigation", { name: "Activities" })).toHaveTextContent(
       "Thu 20 · Today",
     );
+  });
+
+  it("keeps a closed Plan's rides answerable for 14 days, without Show in calendar", async () => {
+    const user = userEvent.setup();
+    const bound = show(closedPlan("closed"));
+    render(<ActivityReviewView />);
+    expect(screen.getByText("Thu 20 Aug · Road ride")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show in calendar" })).not.toBeInTheDocument();
+    const list = screen.getByRole("navigation", { name: "Activities" });
+    expect(
+      within(list).getByText("Activities · Synthetic base, ended 30 Aug · Training Week 3"),
+    ).toBeInTheDocument();
+    expect(
+      within(list).getByText("Synthetic base, ended 30 Aug · Training Week 2"),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Yes, it is" }));
+    expect(bound.confirm).toHaveBeenCalledWith(EASY.planWorkoutId);
+    expect(screen.getByRole("button", { name: "No, it was something else" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "It was another day’s workout" })).toBeEnabled();
+    show(closedPlan("closed"), { selectedId: rideId("b") }, bound);
+    expect(screen.getByRole("button", { name: "Change" })).toBeInTheDocument();
+  });
+
+  it("shows a closed Plan's rides read-only after 14 days: no Change and no Show in calendar", () => {
+    const past = closedPlan("closed-read-only", (entry) => entry.match.kind !== "suggested");
+    const bound = show(past, { selectedId: rideId("b") });
+    const view = render(<ActivityReviewView />);
+    expect(
+      screen.getByText("Matched to Wednesday’s Plan Workout · confirmed by you"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Change" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show in calendar" })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Ask the coach about this ride" }),
+    ).toBeInTheDocument();
+    show(past, { selectedId: rideId("d") }, bound);
+    view.rerender(<ActivityReviewView />);
+    expect(
+      screen.getByText("No Plan Workout is matched to this ride, so it counts as Extra."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Change" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Plan Workout match" })).not.toBeInTheDocument();
+    const list = screen.getByRole("navigation", { name: "Activities" });
+    expect(within(list).getByText("Fri 14").closest("button")).toHaveTextContent("Extra");
+  });
+
+  it("lists the old Plan's held ride under one heading when the new Plan starts that day", () => {
+    const old: PlanCalendarRidePlan = {
+      planId: PLAN_ID,
+      name: "Synthetic base",
+      status: "closed",
+      lastDateKey: 19980819,
+      trainingWeek: 2,
+    };
+    const next: PlanCalendarRidePlan = {
+      planId: `${"0".repeat(25)}Q`,
+      name: "Synthetic next block",
+      status: "active",
+      lastDateKey: 19980915,
+      trainingWeek: 1,
+    };
+    const at = (iso: string) => Date.parse(iso) / 1000;
+    show(
+      rides([
+        ride("d", TODAY, { plan: next }),
+        ride("a", 19980819, { plan: old, startEpochSeconds: at("1998-08-19T15:00:00Z") }),
+        ride("b", 19980819, { plan: next, startEpochSeconds: at("1998-08-19T06:40:00Z") }),
+        ride("c", 19980818, { plan: old }),
+      ]),
+    );
+    const errors = vi.spyOn(console, "error");
+    render(<ActivityReviewView />);
+    const sameKey = errors.mock.calls.filter((call) =>
+      call.some((part) => /same key/.test(String(part))),
+    );
+    errors.mockRestore();
+    expect(sameKey).toEqual([]);
+    const list = screen.getByRole("navigation", { name: "Activities" });
+    expect(
+      within(list)
+        .getAllByRole("heading")
+        .map((heading) => heading.textContent),
+    ).toEqual(["Activities · Training Week 1", "Synthetic base, ended 19 Aug · Training Week 2"]);
   });
 
   it("offers Retry when the rides cannot be read", async () => {

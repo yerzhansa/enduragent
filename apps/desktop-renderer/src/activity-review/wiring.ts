@@ -5,6 +5,7 @@ import { planChangePendingCheck } from "../state/chat-slice";
 import type { EnduragentState, useEnduragentStore } from "../state/store";
 import { createActivityReviewController } from "./controller";
 import { createFtpController, type FtpPanelState } from "./ftp-controller";
+import { createRideDetailController } from "./ride-detail-controller";
 import { createRideReviewController } from "./review-controller";
 import { selectedRide } from "./rides";
 
@@ -63,6 +64,19 @@ export function startActivityReview(
     },
     publish: (next) => store.getState().setRideReview(next),
   });
+  const detail = createRideDetailController({
+    read: async (request) =>
+      (await clients.getClient()).call("plan.calendar", { action: "ride-plan-detail", ...request }),
+    later: (run) => {
+      const timer = setTimeout(run, POLL_MS);
+      return () => clearTimeout(timer);
+    },
+    publish: (next) => store.getState().setRideDetail(next),
+  });
+  const refreshRides = (): void => {
+    void controller.refresh();
+    void detail.refresh();
+  };
   let lastFtpHistory: string | null = null;
   const ftp = createFtpController({
     read: async () => (await clients.getClient()).call("plan.calendar", { action: "ftp" }),
@@ -74,11 +88,11 @@ export function startActivityReview(
         const signature = ftpHistorySignature(next);
         const changed = lastFtpHistory !== null && lastFtpHistory !== signature;
         lastFtpHistory = signature;
-        if (changed && next.notice !== "written") void controller.refresh();
+        if (changed && next.notice !== "written") refreshRides();
       }
     },
     written: () => {
-      void controller.refresh();
+      refreshRides();
       store.getState().syncActions?.refreshQuietly();
     },
   });
@@ -92,11 +106,14 @@ export function startActivityReview(
     },
   });
   const decide = (decision: PlanCalendarRideDecision): void => {
-    void controller.decide(decision).then(() => review.refresh());
+    void controller.decide(decision).then(() => {
+      void review.refresh();
+      void detail.reopen();
+    });
   };
   store.getState().bindActivityReviewActions({
     refresh: () => {
-      void controller.refresh();
+      refreshRides();
       void review.refresh();
       void ftp.load();
     },
@@ -125,10 +142,12 @@ export function startActivityReview(
     if (next === shown) return;
     shown = next;
     void review.show(next);
+    void detail.show(next);
   });
   return () => {
     dispose();
     review.dispose();
+    detail.dispose();
     store.getState().bindActivityReviewActions(null);
     store.getState().bindFtpActions(null);
   };
