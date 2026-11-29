@@ -4,47 +4,23 @@ import {
   type FtpTestResult,
 } from "@enduragent/engine/calendar";
 import { createPlanWorkoutMatchRepository } from "@enduragent/kernel/planning";
-import {
-  parseGenericLandingEnvelope,
-  type MigratorStore,
-  type SqlStore,
-} from "@enduragent/kernel/store";
+import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
 import { createLegacyPlanRepository } from "@enduragent/kernel-node/planning";
-import { z } from "zod";
+import { readIcuStreams } from "./icu-streams.js";
 
 export interface FtpTestResultSource {
   read(): Promise<readonly FtpTestResult[]>;
 }
-
-const ChannelSchema = z.array(z.number().nullable());
-const StreamLandingSchema = z.object({ time: ChannelSchema, watts: ChannelSchema }).passthrough();
 
 async function twentyMinuteWatts(
   store: SqlStore,
   providerActivityIds: ReadonlySet<string>,
 ): Promise<ReadonlyMap<string, number>> {
   const found = new Map<string, number>();
-  const externalIds = [...providerActivityIds].map((id) => `streams:${id}`);
-  if (externalIds.length === 0) return found;
-  const rows = await store.all(
-    `SELECT sr.external_id, r.payload_json
-FROM source_record AS sr
-JOIN source_record_current AS c ON c.source_record_id = sr.id
-JOIN source_record_revision AS r
-  ON r.source_record_id = c.source_record_id AND r.revision_id = c.revision_id
-JOIN source_artifact AS a ON a.artifact_key = r.artifact_key
-WHERE sr.source = 'intervals-icu' AND a.lane = 'streams'
-  AND sr.external_id IN (${externalIds.map(() => "?").join(",")})`,
-    externalIds,
-  );
-  for (const row of rows) {
-    if (typeof row.external_id !== "string" || typeof row.payload_json !== "string") continue;
-    const streams = StreamLandingSchema.safeParse(
-      parseGenericLandingEnvelope(row.payload_json, "streams").landing,
-    );
-    if (!streams.success) continue;
-    const watts = bestAveragePower(streams.data.time, streams.data.watts);
-    if (watts !== null) found.set(row.external_id.replace(/^streams:/u, ""), watts);
+  for (const [id, streams] of await readIcuStreams(store, providerActivityIds)) {
+    const watts =
+      streams.watts === undefined ? null : bestAveragePower(streams.time, streams.watts);
+    if (watts !== null) found.set(id, watts);
   }
   return found;
 }

@@ -16,6 +16,7 @@ export const QUEUED_MESSAGE_SEPARATOR = "\n\n";
 export type ChatStatus = "idle" | "streaming" | "interrupted";
 export type SessionPresence = "unknown" | "absent" | "present";
 export type SessionResetPhase = "idle" | "confirming" | "resetting" | "uncertain";
+export type NewConversationCheck = "hidden" | "ready" | "busy";
 
 export interface ChatSessionState {
   readonly presence: SessionPresence;
@@ -52,6 +53,7 @@ export interface ChatTranscriptMessage {
   readonly attachments?: readonly ChatSentAttachment[];
   readonly planReference?: PlanReferenceSelection;
   readonly planHandoff?: PlanHandoffSuggestion;
+  readonly stopped?: true;
 }
 
 export type ChatSentAttachment = Pick<
@@ -121,7 +123,8 @@ export type ChatAction =
   | { readonly type: "event"; readonly requestKey: number; readonly event: TurnEvent }
   | { readonly type: "complete"; readonly requestKey: number }
   | { readonly type: "discard"; readonly requestKey: number }
-  | { readonly type: "discard-submission"; readonly requestKey: number }
+  | { readonly type: "discard-submission"; readonly requestKey: number; readonly copy?: string }
+  | { readonly type: "discard-recovery"; readonly turnId: string }
   | { readonly type: "interrupt"; readonly requestKey: number; readonly copy: string }
   | { readonly type: "retry-pending"; readonly requestKey: number }
   | { readonly type: "fail"; readonly requestKey: number; readonly copy: string }
@@ -140,6 +143,17 @@ export type ChatAction =
   | { readonly type: "begin-reset" }
   | { readonly type: "reset-succeeded"; readonly announcement: string }
   | { readonly type: "reset-failed"; readonly announcement: string }
+  | {
+      readonly type: "reset-checked";
+      readonly outcome: "landed";
+      readonly announcement: string;
+      readonly keepDraft: boolean;
+    }
+  | {
+      readonly type: "reset-checked";
+      readonly outcome: "not-started";
+      readonly announcement: string;
+    }
   | { readonly type: "announce"; readonly announcement: string | null };
 
 function current(state: ChatState, requestKey: number): ActiveTurn | null {
@@ -194,6 +208,24 @@ export function hasClearableConversation(state: ChatState): boolean {
     state.queued.length > 0 ||
     state.messages.some((message) => message.role === "athlete" || /\S/u.test(message.text))
   );
+}
+
+function startedConversation(state: ChatState, announcement: string, keepDraft = false): ChatState {
+  return {
+    status: "idle",
+    messages: [],
+    activeTurn: null,
+    progress: null,
+    queued: [],
+    ...(state.activeQueueClaimIds === undefined ? {} : { activeQueueClaimIds: [] }),
+    ...(state.retryRequired === undefined ? {} : { retryRequired: null }),
+    session: {
+      presence: "absent",
+      resetPhase: "idle",
+      resetCount: keepDraft ? state.session.resetCount : state.session.resetCount + 1,
+      announcement,
+    },
+  };
 }
 
 export function reduceChatState(state: ChatState, action: ChatAction): ChatState {
@@ -329,17 +361,6 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
             ),
           };
         }
-        case "plan-handoff": {
-          const suggestion = action.event.suggestion;
-          return {
-            ...state,
-            messages: state.messages.map((message) =>
-              message.id === active.assistantMessageId
-                ? { ...message, planHandoff: suggestion }
-                : message,
-            ),
-          };
-        }
         case "error":
           return {
             ...state,
@@ -349,13 +370,18 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
             },
           };
         case "interrupted": {
-          const next = { ...active, draft: action.event.text };
+          const text = action.event.text;
+          const next = { ...active, draft: text };
           return {
             ...state,
             status: "interrupted",
             progress: CHAT_RESPONSE_STOPPED_COPY,
             activeTurn: next,
-            messages: updateAssistant(state, next, action.event.text, "interrupted"),
+            messages: state.messages.map((message) =>
+              message.id === active.assistantMessageId
+                ? { ...message, text, delivery: "interrupted", stopped: true }
+                : message,
+            ),
           };
         }
         case "tool-start":
@@ -397,11 +423,32 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
       return {
         ...state,
         status: "idle",
-        progress: null,
+        progress: action.copy ?? null,
         activeTurn: null,
         messages: state.messages.filter(
           (message) =>
             message.id !== active.assistantMessageId && message.id !== active.userMessageId,
+        ),
+      };
+    }
+    case "discard-recovery": {
+      const active = state.activeTurn;
+      const activeIds =
+        active !== null && (active.turnId === null || active.turnId === action.turnId)
+          ? [active.userMessageId, active.assistantMessageId]
+          : [];
+      const stopped = state.messages.some(
+        (message) => message.turnId === action.turnId && message.stopped === true,
+      );
+      return {
+        ...state,
+        status: "idle",
+        progress: null,
+        activeTurn: null,
+        messages: state.messages.filter((message) =>
+          message.turnId === action.turnId
+            ? stopped && (message.role === "athlete" || message.stopped === true)
+            : !activeIds.includes(message.id),
         ),
       };
     }
@@ -426,13 +473,22 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
           };
     }
     case "fail": {
-      const active = current(state, action.requestKey);
+      const claimTurnId = state.retryRequired?.turnId;
+      const bound =
+        current(state, action.requestKey)?.turnId === null && claimTurnId !== undefined
+          ? reduceChatState(state, {
+              type: "bind-turn",
+              requestKey: action.requestKey,
+              turnId: claimTurnId,
+            })
+          : state;
+      const active = current(bound, action.requestKey);
       if (active === null) return state;
       return {
-        ...state,
+        ...bound,
         status: "idle",
         progress: active.error === null ? action.copy : null,
-        messages: updateAssistant(state, active, visibleDraft(active.draft), "interrupted"),
+        messages: updateAssistant(bound, active, visibleDraft(active.draft), "interrupted"),
       };
     }
     case "queue-snapshot": {
@@ -550,21 +606,7 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
     case "reset-succeeded":
       return state.session.resetPhase !== "resetting"
         ? state
-        : {
-            status: "idle",
-            messages: [],
-            activeTurn: null,
-            progress: null,
-            queued: [],
-            ...(state.activeQueueClaimIds === undefined ? {} : { activeQueueClaimIds: [] }),
-            ...(state.retryRequired === undefined ? {} : { retryRequired: null }),
-            session: {
-              presence: "absent",
-              resetPhase: "idle",
-              resetCount: state.session.resetCount + 1,
-              announcement: action.announcement,
-            },
-          };
+        : startedConversation(state, action.announcement);
     case "reset-failed":
       return state.session.resetPhase !== "resetting"
         ? state
@@ -575,6 +617,14 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
               resetPhase: "uncertain",
               announcement: action.announcement,
             },
+          };
+    case "reset-checked":
+      if (state.session.resetPhase !== "uncertain") return state;
+      return action.outcome === "landed"
+        ? startedConversation(state, action.announcement, action.keepDraft)
+        : {
+            ...state,
+            session: { ...state.session, resetPhase: "idle", announcement: action.announcement },
           };
     case "announce":
       return action.announcement === state.session.announcement

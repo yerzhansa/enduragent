@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import type { CommitmentRule } from "./commitments.js";
+import { raceWindowStartKey } from "./race-window.js";
+import { FTP_TEST_MINUTES, workoutContent, type WorkoutContent } from "./workout-steps.js";
 import { canonicalJson } from "@enduragent/kernel/archive";
 import {
   addCivilDays,
@@ -39,6 +41,9 @@ export interface CreationDraftInput {
       | { kind: "fitness-choice"; choice: "train-consistently" | "climb-stronger" | "ride-farther" }
       | { kind: "event-finish"; choice: "finish-comfortably" | "finish-fast" | "race-for-result" }
       | { kind: "authored"; text: string };
+    ftp?:
+      | { kind: "eftp" | "typed"; watts: number }
+      | { kind: "test-first" | "by-feel" | "intervals-ftp" };
   };
   today: string;
   ftp: number | null;
@@ -55,13 +60,14 @@ export interface SupportingEvent {
 interface DraftWorkout {
   id: string;
   name: string;
-  kind: "hard" | "endurance" | "long" | "easy" | "event";
+  kind: "hard" | "endurance" | "long" | "easy" | "event" | "ftp-test";
   date: string | null;
   minutes: number;
   pinned: boolean;
   supportingEventId?: string;
   guidance: string;
   power: number | null;
+  content?: WorkoutContent;
 }
 
 interface DraftWeek {
@@ -93,6 +99,10 @@ export interface CreationDraft {
 
 export type CreationDraftResult = CreationDraft | { kind: "no-workouts"; explanation: string };
 
+export type FtpTestPlacement =
+  | { readonly kind: "placed"; readonly date: string }
+  | { readonly kind: "none"; readonly reason: "restriction" | "race-window" | "no-time" };
+
 const guidance = "Use comfortable perceived effort or your known heart-rate guidance";
 const templates: Pick<DraftWorkout, "name" | "kind" | "minutes">[] = [
   { name: "Controlled effort", kind: "hard", minutes: 45 },
@@ -102,7 +112,11 @@ const templates: Pick<DraftWorkout, "name" | "kind" | "minutes">[] = [
   { name: "Additional endurance ride", kind: "endurance", minutes: 45 },
 ];
 
-function civilText(key: number): string {
+export function isHardKind(kind: DraftWorkout["kind"]): boolean {
+  return kind === "hard" || kind === "ftp-test";
+}
+
+export function civilText(key: number): string {
   const digits = String(key).padStart(8, "0");
   return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
 }
@@ -146,6 +160,41 @@ export function rulesFor(
       ),
     ),
   };
+}
+
+export function nearestHard(
+  workouts: readonly DraftWorkout[],
+  testDate: string,
+  eligible: (workout: DraftWorkout) => boolean,
+): DraftWorkout | undefined {
+  const distance = (workout: DraftWorkout) =>
+    workout.date === null
+      ? Infinity
+      : Math.abs(Date.parse(`${workout.date}T00:00:00Z`) - Date.parse(`${testDate}T00:00:00Z`));
+  return workouts
+    .filter((workout) => workout.kind === "hard" && eligible(workout))
+    .reduce<DraftWorkout | undefined>(
+      (best, workout) =>
+        best === undefined || distance(workout) < distance(best) ? workout : best,
+      undefined,
+    );
+}
+
+export function displaceNearestHard(
+  workouts: readonly DraftWorkout[],
+  testDate: string,
+  eligible: (workout: DraftWorkout) => boolean,
+  dayMinutes: (key: number) => number,
+): void {
+  const nearest = nearestHard(workouts, testDate, eligible);
+  if (nearest === undefined) return;
+  nearest.kind = "endurance";
+  nearest.name = "Endurance ride";
+  if (nearest.date !== null)
+    nearest.minutes = Math.min(nearest.minutes, dayMinutes(dateKeyFromText(nearest.date)));
+  const content = workoutContent(nearest.kind, nearest.minutes);
+  if (content === undefined) delete nearest.content;
+  else nearest.content = content;
 }
 
 export function digest(value: unknown): string {
@@ -192,6 +241,14 @@ export function creationStart(input: CreationDraftInput): string | null {
 }
 
 export function buildCreationDraft(input: CreationDraftInput): CreationDraftResult {
+  const { goal } = input.answers;
+  return draftWithTestBefore(
+    input,
+    goal.kind === "event" ? raceWindowStartKey(goal.date) : Number.POSITIVE_INFINITY,
+  );
+}
+
+function draftWithTestBefore(input: CreationDraftInput, testBefore: number): CreationDraftResult {
   const { answers } = input;
   const { availability, goal } = answers;
   const start = creationStart(input);
@@ -224,6 +281,8 @@ export function buildCreationDraft(input: CreationDraftInput): CreationDraftResu
         ? 4
         : 5;
   const weeks: DraftWeek[] = [];
+  let testPending = answers.ftp?.kind === "test-first";
+  const ftpTestContent = workoutContent("ftp-test", FTP_TEST_MINUTES);
   for (let number = 1; number <= weekCount; number++) {
     const key = addCivilDays(startKey, (number - 1) * 7);
     const week: DraftWeek = {
@@ -236,6 +295,16 @@ export function buildCreationDraft(input: CreationDraftInput): CreationDraftResu
     let remaining = Math.floor(availability.weeklyHoursLimit * 60);
     const dates = Array.from({ length: 7 }, (_, index) => addCivilDays(key, index));
     const possible = dates.filter((date) => !rulesFor(answers, date).unavailable);
+    const fitsTest = (date: number): boolean => {
+      const rule = rulesFor(answers, date);
+      return (
+        remaining >= FTP_TEST_MINUTES &&
+        rule.hardReplacement === null &&
+        rule.minutes >= FTP_TEST_MINUTES &&
+        date < testBefore &&
+        !week.workouts.some((workout) => workout.date === civilText(date))
+      );
+    };
     if (goal.kind === "event" && goal.date >= week.start && goal.date <= week.end) {
       const rule = rulesFor(answers, dateKeyFromText(goal.date));
       const minutes = Math.min(60, rule.minutes, remaining);
@@ -279,6 +348,29 @@ export function buildCreationDraft(input: CreationDraftInput): CreationDraftResu
                   : null,
             }
           : rulesFor(answers, assigned);
+      const testDate = !testPending
+        ? undefined
+        : availability.mode === "fixed"
+          ? assigned !== undefined && fitsTest(assigned)
+            ? assigned
+            : undefined
+          : possible.find(fitsTest);
+      if (testDate !== undefined) {
+        testPending = false;
+        remaining -= FTP_TEST_MINUTES;
+        week.workouts.push({
+          id: `w${number}-ftp-test`,
+          name: "FTP test",
+          kind: "ftp-test",
+          date: civilText(testDate),
+          minutes: FTP_TEST_MINUTES,
+          pinned: availability.mode === "flexible",
+          power: null,
+          guidance,
+          ...(ftpTestContent === undefined ? {} : { content: ftpTestContent }),
+        });
+        continue;
+      }
       const minutes = Math.min(template.minutes, rule.minutes, remaining);
       if (
         (availability.mode === "fixed" && assigned === undefined) ||
@@ -303,18 +395,29 @@ export function buildCreationDraft(input: CreationDraftInput): CreationDraftResu
             ? "Hard training replaced with an easy ride under the confirmed restriction."
             : "Hard training replaced with an endurance ride under your confirmed limits.",
         );
+      const kind = replacement ?? template.kind;
+      const content = workoutContent(kind, minutes);
       week.workouts.push({
         id: `w${number}-template-${index + 1}`,
         name,
-        kind: replacement ?? template.kind,
+        kind,
         date: assigned === undefined ? null : civilText(assigned),
         minutes,
         pinned: false,
         power: null,
         guidance,
+        ...(content === undefined ? {} : { content }),
       });
       remaining -= minutes;
     }
+    const testDate = week.workouts.find((workout) => workout.kind === "ftp-test")?.date;
+    if (testDate != null)
+      displaceNearestHard(
+        week.workouts,
+        testDate,
+        () => true,
+        (date) => rulesFor(answers, date).minutes,
+      );
     if (week.workouts.length === 0)
       week.notes.push("Confirmed limits leave no Workouts in this week.");
     weeks.push(week);
@@ -339,7 +442,39 @@ export function buildCreationDraft(input: CreationDraftInput): CreationDraftResu
     guidance,
     ftp: null,
     builderId: "cycling-creation-draft",
-    builderVersion: "2",
+    builderVersion: "4",
   };
   return { ...draft, inputFingerprint: digest(input), outputFingerprint: digest(draft) };
+}
+
+function placedTestDate(built: CreationDraftResult): string | null {
+  return built.kind === "draft"
+    ? (built.weeks.flatMap((week) => week.workouts).find((workout) => workout.kind === "ftp-test")
+        ?.date ?? null)
+    : null;
+}
+
+export function ftpTestPlacement(input: CreationDraftInput): FtpTestPlacement {
+  const testFirst: CreationDraftInput = {
+    ...input,
+    answers: { ...input.answers, ftp: { kind: "test-first" } },
+  };
+  const built = buildCreationDraft(testFirst);
+  const date = placedTestDate(built);
+  if (date !== null) return { kind: "placed", date };
+  const { goal, restriction } = input.answers;
+  const coversPlan =
+    restriction.kind === "no-hard-training" &&
+    (restriction.endDate === undefined ||
+      (built.kind === "draft" &&
+        restriction.endDate >=
+          (goal.kind === "event" && goal.date <= built.end
+            ? civilText(addCivilDays(dateKeyFromText(goal.date), -1))
+            : built.end)));
+  if (coversPlan) return { kind: "none", reason: "restriction" };
+  const beforeEvent =
+    goal.kind === "event"
+      ? placedTestDate(draftWithTestBefore(testFirst, dateKeyFromText(goal.date)))
+      : null;
+  return { kind: "none", reason: beforeEvent === null ? "no-time" : "race-window" };
 }

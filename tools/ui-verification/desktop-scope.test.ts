@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { detectNativeScope, requiresNative } from "./desktop-scope";
+import { detectNativeScope, isPullRequestMergeRef, requiresNative } from "./desktop-scope";
 
 const temporaryRepositories: string[] = [];
 
@@ -38,7 +38,7 @@ function git(root: string, ...args: string[]): string {
 function fixture(): string {
   const root = mkdtempSync(join(tmpdir(), "desktop-ci-scope-"));
   temporaryRepositories.push(root);
-  git(root, "init", "-q");
+  git(root, "init", "-q", "-b", "main");
   write(root, "README.md");
   return root;
 }
@@ -52,20 +52,34 @@ function commit(root: string): string {
 describe("native desktop CI scope", () => {
   it.each([
     "apps/desktop/src/main/index.ts",
+    "apps/desktop/src/README.md",
     "apps/desktop/tests/e2e/application-ui-states.spec.ts",
     "apps/desktop-renderer/src/theme/application.css",
     "tools/ui-verification/desktop-scope.ts",
+    "tools/intentional-deviations.yaml",
+    "tools/desktop-update-contract.ts",
+    "tools/generate-sport-skills.ts",
+    "tools/model-catalog-bytes.ts",
+    "tools/bundled-model-catalog-artifact.ts",
     "packages/coach/src/planning.ts",
+    "packages/coach/tests/language-fixture.ts",
     "packages/coach-cli/src/index.ts",
     "packages/coach-client/src/index.ts",
     "packages/coach-contract/src/events.ts",
     "packages/core/src/agent.ts",
-    "packages/engine/tests/sync.test.ts",
+    "packages/core/tests/secrets/backends/keychain.test.ts",
+    "packages/core/tests/fixtures/snapshots/manifest.json",
+    "packages/engine/src/agent/coach-agent.ts",
+    "packages/engine/tests/helpers/model-profiles.ts",
+    "packages/i18n/src/index.ts",
+    "packages/i18n/catalogs/en.json",
     "packages/kernel/src/store.ts",
     "packages/kernel-node/src/index.ts",
+    "packages/kernel-node/tests/fixtures/ingest/fallback-cycling.gpx",
     "packages/sport-cycling/src/index.ts",
+    "packages/sport-cycling/SOUL.md",
+    "packages/sport-cycling/skills/review.md",
     "packages/sync-intervals-icu/src/index.ts",
-    "packages/core/CONTEXT.md",
   ])("runs native checks for %s", (path) => expect(requiresNative(path)).toBe(true));
 
   it.each([
@@ -75,7 +89,9 @@ describe("native desktop CI scope", () => {
     "tsconfig.check.json",
     ".github/workflows/ci.yml",
     ".npmrc",
+    ".changeset/config.json",
     "patches/example.patch",
+    "packages/core/package.json",
     "packages/unrelated/package.json",
     "packages/unrelated/tsup.config.ts",
     "unknown/build-input.json",
@@ -89,7 +105,29 @@ describe("native desktop CI scope", () => {
     "CONTEXT-MAP.md",
     "NOTICE.md",
     "LICENSE",
+    "AGENTS.md",
+    ".gitignore",
     ".changeset/example.md",
+    ".agents/skills/verify-update-download/SKILL.md",
+    "docs/issues/001-example.md",
+    "guides/getting-started.md",
+    "probes/experiment.ts",
+    "tools/check-code-quality.ts",
+    "tools/code-quality-baseline.json",
+    "tools/coach-eval/run.ts",
+    "packages/core/CONTEXT.md",
+    "packages/core/README.md",
+    "packages/core/CHANGELOG.md",
+    "packages/i18n/CONTEXT.md",
+    "packages/i18n/tests/resolution.test.ts",
+    "apps/desktop/CONTEXT.md",
+    "apps/desktop/README.md",
+    "apps/desktop/CHANGELOG.md",
+    "apps/desktop-renderer/CHANGELOG.md",
+    "packages/engine/tests/sync.test.ts",
+    "packages/engine/tests/turn-spans.test.ts",
+    "packages/core/tests/agent.test.ts",
+    "packages/kernel-node/tests/migrator-e2e.test.ts",
     "packages/unrelated/CONTEXT.md",
     "apps/unrelated/CONTEXT.md",
     "packages/unrelated/src/index.ts",
@@ -164,6 +202,117 @@ describe("native desktop CI scope", () => {
     write(root, "packages/unrelated/src/index.ts");
     commit(root);
     expect(detectNativeScope(root, base)).toBe(false);
+  });
+
+  it("ignores unrelated native commits that landed on main after a stale PR base", () => {
+    const root = fixture();
+    const base = commit(root);
+    git(root, "checkout", "-qb", "pr");
+    write(root, "README.md", "PR documentation change\n");
+    commit(root);
+    git(root, "checkout", "-q", "main");
+    write(root, "apps/desktop/src/main/index.ts", "export const desktop = 1;\n");
+    commit(root);
+    git(root, "merge", "--no-ff", "-qm", "merge pr", "pr");
+    expect(detectNativeScope(root, base, { pullRequestMergeRef: true })).toBe(false);
+  });
+
+  it("keeps comparing against base on a non-PR merge commit so earlier branch commits are not dropped", () => {
+    const root = fixture();
+    const base = commit(root);
+    git(root, "checkout", "-qb", "pr");
+    write(root, "apps/desktop/src/main/feature.ts", "export const feature = 1;\n");
+    commit(root);
+    git(root, "checkout", "-q", "main");
+    write(root, "README.md", "main documentation change\n");
+    commit(root);
+    git(root, "checkout", "-q", "pr");
+    git(root, "merge", "--no-ff", "-qm", "merge main into pr", "main");
+    expect(detectNativeScope(root, base)).toBe(true);
+    expect(detectNativeScope(root, base, { pullRequestMergeRef: false })).toBe(true);
+  });
+
+  it("runs native checks when a stale-base PR merge commit also changes a native file", () => {
+    const root = fixture();
+    const base = commit(root);
+    git(root, "checkout", "-qb", "pr");
+    write(root, "README.md", "PR documentation change\n");
+    write(root, "apps/desktop/src/main/feature.ts", "export const feature = 1;\n");
+    commit(root);
+    git(root, "checkout", "-q", "main");
+    write(root, "apps/desktop/src/main/index.ts", "export const desktop = 1;\n");
+    commit(root);
+    git(root, "merge", "--no-ff", "-qm", "merge pr", "pr");
+    expect(detectNativeScope(root, base, { pullRequestMergeRef: true })).toBe(true);
+  });
+
+  it("fails closed on a merge commit when base is unresolvable", () => {
+    const root = fixture();
+    commit(root);
+    git(root, "checkout", "-qb", "pr");
+    write(root, "README.md", "PR documentation change\n");
+    commit(root);
+    git(root, "checkout", "-q", "main");
+    write(root, "docs/note.md", "main doc change\n");
+    commit(root);
+    git(root, "merge", "--no-ff", "-qm", "merge pr", "pr");
+    expect(detectNativeScope(root, "f".repeat(40), { pullRequestMergeRef: true })).toBe(true);
+  });
+
+  it("compares against base on a merge commit when base is not an ancestor of HEAD^1", () => {
+    const root = fixture();
+    commit(root);
+    git(root, "checkout", "-qb", "unrelated-base");
+    write(root, "apps/desktop/src/main/index.ts", "export const desktop = 1;\n");
+    const unrelatedBase = commit(root);
+    git(root, "checkout", "-q", "main");
+    git(root, "checkout", "-qb", "pr");
+    write(root, "README.md", "PR documentation change\n");
+    commit(root);
+    git(root, "checkout", "-q", "main");
+    write(root, "docs/note.md", "main doc change\n");
+    commit(root);
+    git(root, "merge", "--no-ff", "-qm", "merge pr", "pr");
+    expect(detectNativeScope(root, unrelatedBase, { pullRequestMergeRef: true })).toBe(true);
+  });
+
+  it("fails closed to base on a three-parent octopus merge commit", () => {
+    const root = fixture();
+    const base = commit(root);
+    git(root, "checkout", "-qb", "pr-a");
+    write(root, "README.md", "PR A\n");
+    commit(root);
+    git(root, "checkout", "-q", "main");
+    git(root, "checkout", "-qb", "pr-b");
+    write(root, "docs/note.md", "PR B\n");
+    commit(root);
+    git(root, "checkout", "-q", "main");
+    write(root, "apps/desktop/src/main/index.ts", "export const desktop = 1;\n");
+    commit(root);
+    git(root, "merge", "--no-ff", "-qm", "octopus merge", "pr-a", "pr-b");
+    expect(detectNativeScope(root, base, { pullRequestMergeRef: true })).toBe(true);
+  });
+
+  it("recognizes only GitHub pull_request merge refs", () => {
+    expect(
+      isPullRequestMergeRef({
+        GITHUB_EVENT_NAME: "pull_request",
+        GITHUB_REF: "refs/pull/42/merge",
+      }),
+    ).toBe(true);
+    expect(
+      isPullRequestMergeRef({
+        GITHUB_EVENT_NAME: "push",
+        GITHUB_REF: "refs/heads/main",
+      }),
+    ).toBe(false);
+    expect(
+      isPullRequestMergeRef({
+        GITHUB_EVENT_NAME: "pull_request",
+        GITHUB_REF: "refs/pull/42/head",
+      }),
+    ).toBe(false);
+    expect(isPullRequestMergeRef({})).toBe(false);
   });
 
   it("writes only the native output with Node's built-in TypeScript support", () => {

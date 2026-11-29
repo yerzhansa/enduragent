@@ -1,6 +1,7 @@
 import type { PlanCalendarRpcResult } from "@enduragent/coach-contract";
 import { describe, expect, it } from "vitest";
 import { createCalendarController, type CalendarViewState } from "../src/calendar/controller";
+import type { PlanCalendarRead } from "../src/calendar/grid";
 import { calendarRead } from "./calendar-fixture";
 
 const TODAY = 19980114;
@@ -106,5 +107,28 @@ describe("the calendar controller", () => {
     expect(test.requests.at(-1)?.startDateKey).toBe(19980112);
     void test.controller.open();
     expect(test.requests.at(-1)?.startDateKey).toBe(19980105);
+  });
+
+  it("applies an edit to the shown read and to a read already under way, but not to a later read", async () => {
+    const test = harness();
+    const disconnect = (read: PlanCalendarRead): PlanCalendarRead => ({
+      ...read,
+      calendarConnected: false,
+    });
+    const first = test.controller.open();
+    test.replies[0]?.resolve(calendarRead(TODAY, null));
+    await first;
+    test.controller.update(disconnect);
+    expect(test.requests).toHaveLength(1);
+    expect(test.last()).toMatchObject({ refresh: "idle", read: { calendarConnected: false } });
+    const underWay = test.controller.refresh();
+    test.controller.update(disconnect);
+    test.replies[1]?.resolve(calendarRead(TODAY, null));
+    await underWay;
+    expect(test.last()).toMatchObject({ refresh: "idle", read: { calendarConnected: false } });
+    const later = test.controller.refresh();
+    test.replies[2]?.resolve(calendarRead(TODAY, null));
+    await later;
+    expect(test.last()).toMatchObject({ refresh: "idle", read: { calendarConnected: true } });
   });
 });

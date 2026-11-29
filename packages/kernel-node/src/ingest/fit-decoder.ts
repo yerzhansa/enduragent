@@ -91,12 +91,20 @@ function developerFields(message: PatchedParserMessage): readonly DecodedDevelop
     const nativeMessageType = envelope.nativeMessageType;
     const developerIndex = envelope.developer_data_index;
     const fieldNumber = envelope.field_definition_number;
-    if (typeof nativeMessageType !== "number" || typeof developerIndex !== "number" || typeof fieldNumber !== "number") {
+    if (
+      typeof nativeMessageType !== "number" ||
+      typeof developerIndex !== "number" ||
+      typeof fieldNumber !== "number"
+    ) {
       throw new FitSourceError("decode_failed");
     }
     const fieldName = envelope.field_name ?? null;
     const units = envelope.units ?? null;
-    if ((fieldName !== null && typeof fieldName !== "string") || (units !== null && typeof units !== "string") || envelope.value === undefined) {
+    if (
+      (fieldName !== null && typeof fieldName !== "string") ||
+      (units !== null && typeof units !== "string") ||
+      envelope.value === undefined
+    ) {
       throw new FitSourceError("decode_failed");
     }
     return {
@@ -113,13 +121,23 @@ function developerFields(message: PatchedParserMessage): readonly DecodedDevelop
 function leftRightBalance(message: PatchedParserMessage): number | null {
   const value = message.left_right_balance;
   if (value === undefined || value === null) return null;
-  if (typeof value !== "object" || Array.isArray(value)) throw new FitSourceError("invalid_numeric");
+  if (typeof value !== "object" || Array.isArray(value))
+    throw new FitSourceError("invalid_numeric");
   const keys = Object.keys(value).sort();
   const shape = keys.join(",");
-  if (shape !== "right,value" && shape !== "0,right,value") throw new FitSourceError("invalid_numeric");
+  if (shape !== "right,value" && shape !== "0,right,value")
+    throw new FitSourceError("invalid_numeric");
   const record = value as Record<string, unknown>;
-  if (shape === "0,right,value" && record["0"] !== false) throw new FitSourceError("invalid_numeric");
-  if (typeof record.right !== "boolean" || typeof record.value !== "number" || !Number.isFinite(record.value) || !Number.isInteger(record.value) || record.value < 0 || record.value > 127) {
+  if (shape === "0,right,value" && record["0"] !== false)
+    throw new FitSourceError("invalid_numeric");
+  if (
+    typeof record.right !== "boolean" ||
+    typeof record.value !== "number" ||
+    !Number.isFinite(record.value) ||
+    !Number.isInteger(record.value) ||
+    record.value < 0 ||
+    record.value > 127
+  ) {
     throw new FitSourceError("invalid_numeric");
   }
   return record.value;
@@ -135,59 +153,98 @@ function adapt(rootValue: unknown): DecodedFitFile {
     productName: nullableString(m, "product_name"),
   }));
   const activityValue = root.activity;
-  const activityMessage = activityValue === undefined || activityValue === null ? null : object(activityValue);
-  const activity = activityMessage === null ? null : {
-    timestamp: fitDate(activityMessage, "timestamp", true),
-    localTimestamp: fitDate(activityMessage, "local_timestamp", true),
-    numSessions: nullableNumber(activityMessage, "num_sessions"),
-    type: enumInput(activityMessage, "type"),
-    event: enumInput(activityMessage, "event"),
-    eventType: enumInput(activityMessage, "event_type"),
-  };
+  const activityMessage =
+    activityValue === undefined || activityValue === null ? null : object(activityValue);
+  const activity =
+    activityMessage === null
+      ? null
+      : {
+          timestamp: fitDate(activityMessage, "timestamp", true),
+          localTimestamp: fitDate(activityMessage, "local_timestamp", true),
+          numSessions: nullableNumber(activityMessage, "num_sessions"),
+          type: enumInput(activityMessage, "type"),
+          event: enumInput(activityMessage, "event"),
+          eventType: enumInput(activityMessage, "event_type"),
+        };
   const sessions = family(root, "sessions").map((m, sourceIndex) => ({
     sourceIndex,
-    sport: enumInput(m, "sport"), subSport: enumInput(m, "sub_sport"),
-    startTime: fitDate(m, "start_time", true), timestamp: fitDate(m, "timestamp", true),
-    trigger: enumInput(m, "trigger"), firstLapIndex: nullableNumber(m, "first_lap_index"),
-    numLaps: nullableNumber(m, "num_laps"), totalElapsedTime: nullableNumber(m, "total_elapsed_time"),
-    totalTimerTime: nullableNumber(m, "total_timer_time"), totalMovingTime: nullableNumber(m, "total_moving_time"),
-    totalDistance: nullableNumber(m, "total_distance"), developerFields: developerFields(m),
+    sport: enumInput(m, "sport"),
+    subSport: enumInput(m, "sub_sport"),
+    startTime: fitDate(m, "start_time", true),
+    timestamp: fitDate(m, "timestamp", true),
+    trigger: enumInput(m, "trigger"),
+    firstLapIndex: nullableNumber(m, "first_lap_index"),
+    numLaps: nullableNumber(m, "num_laps"),
+    totalElapsedTime: nullableNumber(m, "total_elapsed_time"),
+    totalTimerTime: nullableNumber(m, "total_timer_time"),
+    totalMovingTime: nullableNumber(m, "total_moving_time"),
+    totalDistance: nullableNumber(m, "total_distance"),
+    developerFields: developerFields(m),
   }));
   const laps = family(root, "laps").map((m, sourceIndex) => ({
-    sourceIndex, startTime: fitDate(m, "start_time", true), timestamp: fitDate(m, "timestamp", true),
-    firstLengthIndex: nullableNumber(m, "first_length_index"), numLengths: nullableNumber(m, "num_lengths"),
-    numActiveLengths: nullableNumber(m, "num_active_lengths"), totalElapsedTime: nullableNumber(m, "total_elapsed_time"),
-    totalTimerTime: nullableNumber(m, "total_timer_time"), totalDistance: nullableNumber(m, "total_distance"),
+    sourceIndex,
+    startTime: fitDate(m, "start_time", true),
+    timestamp: fitDate(m, "timestamp", true),
+    firstLengthIndex: nullableNumber(m, "first_length_index"),
+    numLengths: nullableNumber(m, "num_lengths"),
+    numActiveLengths: nullableNumber(m, "num_active_lengths"),
+    totalElapsedTime: nullableNumber(m, "total_elapsed_time"),
+    totalTimerTime: nullableNumber(m, "total_timer_time"),
+    totalDistance: nullableNumber(m, "total_distance"),
     developerFields: developerFields(m),
   }));
   const lengths = family(root, "lengths").map((m, sourceIndex) => ({
-    sourceIndex, startTime: fitDate(m, "start_time", true), timestamp: fitDate(m, "timestamp", true),
-    totalElapsedTime: nullableNumber(m, "total_elapsed_time"), totalTimerTime: nullableNumber(m, "total_timer_time"),
-    totalStrokes: nullableNumber(m, "total_strokes"), swimStroke: enumInput(m, "swim_stroke"), lengthType: enumInput(m, "length_type"),
+    sourceIndex,
+    startTime: fitDate(m, "start_time", true),
+    timestamp: fitDate(m, "timestamp", true),
+    totalElapsedTime: nullableNumber(m, "total_elapsed_time"),
+    totalTimerTime: nullableNumber(m, "total_timer_time"),
+    totalStrokes: nullableNumber(m, "total_strokes"),
+    swimStroke: enumInput(m, "swim_stroke"),
+    lengthType: enumInput(m, "length_type"),
   }));
   const records = family(root, "records").map((m, sourceIndex) => ({
-    sourceIndex, timestamp: fitDate(m, "timestamp", false), positionLat: nullableNumber(m, "position_lat"),
-    positionLong: nullableNumber(m, "position_long"), distance: nullableNumber(m, "distance"),
-    enhancedAltitude: enhancedNumber(m, "enhanced_altitude"), altitude: nullableNumber(m, "altitude"),
-    enhancedSpeed: enhancedNumber(m, "enhanced_speed"), speed: nullableNumber(m, "speed"),
-    heartRate: nullableNumber(m, "heart_rate"), cadence: nullableNumber(m, "cadence"),
-    fractionalCadence: nullableNumber(m, "fractional_cadence"), power: nullableNumber(m, "power"),
-    temperature: nullableNumber(m, "temperature"), stanceTime: nullableNumber(m, "stance_time"),
-    stanceTimeBalance: nullableNumber(m, "stance_time_balance"), verticalOscillation: nullableNumber(m, "vertical_oscillation"),
-    verticalRatio: nullableNumber(m, "vertical_ratio"), stepLength: nullableNumber(m, "step_length"),
-    leftRightBalance: leftRightBalance(m), respirationRate: nullableNumber(m, "respiration_rate"),
-    developerFields: developerFields(m), coordinateUnit: "degrees" as const,
+    sourceIndex,
+    timestamp: fitDate(m, "timestamp", false),
+    positionLat: nullableNumber(m, "position_lat"),
+    positionLong: nullableNumber(m, "position_long"),
+    distance: nullableNumber(m, "distance"),
+    enhancedAltitude: enhancedNumber(m, "enhanced_altitude"),
+    altitude: nullableNumber(m, "altitude"),
+    enhancedSpeed: enhancedNumber(m, "enhanced_speed"),
+    speed: nullableNumber(m, "speed"),
+    heartRate: nullableNumber(m, "heart_rate"),
+    cadence: nullableNumber(m, "cadence"),
+    fractionalCadence: nullableNumber(m, "fractional_cadence"),
+    power: nullableNumber(m, "power"),
+    temperature: nullableNumber(m, "temperature"),
+    stanceTime: nullableNumber(m, "stance_time"),
+    stanceTimeBalance: nullableNumber(m, "stance_time_balance"),
+    verticalOscillation: nullableNumber(m, "vertical_oscillation"),
+    verticalRatio: nullableNumber(m, "vertical_ratio"),
+    stepLength: nullableNumber(m, "step_length"),
+    leftRightBalance: leftRightBalance(m),
+    respirationRate: nullableNumber(m, "respiration_rate"),
+    developerFields: developerFields(m),
+    coordinateUnit: "degrees" as const,
   }));
   const events = family(root, "events").map((m, sourceIndex) => ({
-    sourceIndex, timestamp: fitDate(m, "timestamp", true), event: enumInput(m, "event"),
-    eventType: enumInput(m, "event_type"), data: nullableNumber(m, "data"),
+    sourceIndex,
+    timestamp: fitDate(m, "timestamp", true),
+    event: enumInput(m, "event"),
+    eventType: enumInput(m, "event_type"),
+    data: nullableNumber(m, "data"),
   }));
   const developerDataIds = family(root, "developer_data_ids").map((m) => {
     const index = nullableNumber(m, "developer_data_index");
     if (index === null) throw new FitSourceError("decode_failed");
     const app = m.application_id;
-    if (app !== undefined && app !== null && !Array.isArray(app)) throw new FitSourceError("decode_failed");
-    return { developerDataIndex: index, applicationId: app == null ? null : [...app] as number[] };
+    if (app !== undefined && app !== null && !Array.isArray(app))
+      throw new FitSourceError("decode_failed");
+    return {
+      developerDataIndex: index,
+      applicationId: app == null ? null : ([...app] as number[]),
+    };
   });
   return { fileIds, activity, sessions, laps, lengths, records, events, developerDataIds };
 }
@@ -199,8 +256,8 @@ export function createFitDecoder(): FitDecoder {
       let parsed: unknown;
       try {
         parsed = await parser.parseAsync(Buffer.from(bytes));
-      } catch {
-        throw new FitSourceError("decode_failed");
+      } catch (error) {
+        throw new FitSourceError("decode_failed", { cause: error });
       }
       return adapt(parsed);
     },

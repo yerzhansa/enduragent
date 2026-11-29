@@ -1,17 +1,13 @@
 import { markTurnToolFailure } from "./agent/turn-context.js";
+import { startModelCallSpan } from "./agent/turn-trace.js";
+import { buildAiSdkModel, fallbackAnswer, openRouterFallbackModels } from "./ai-sdk-model.js";
 import { generateText, streamText } from "ai";
-import { createAnthropic } from "@ai-sdk/anthropic";
-import { createOpenAI } from "@ai-sdk/openai";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { createDeepSeek } from "@ai-sdk/deepseek";
-import { createAlibaba } from "@ai-sdk/alibaba";
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import type { LanguageModel, LanguageModelUsage, ModelMessage } from "ai";
 import { isKeylessProvider, type ResolvedModelProfile } from "@enduragent/coach-contract";
 import { dirname } from "node:path";
 
 import { splitSystemPromptAtBoundary } from "./agent/system-prompt.js";
+import { sendsCacheBreakpoints } from "./cache-breakpoints.js";
 import { priceResolvedModelUsage, resolvedModelCacheReadSavingsUsd } from "./usage-cost.js";
 import {
   ASTRA_MODEL,
@@ -57,15 +53,6 @@ const DEFAULT_CHAT_STREAM_TIMEOUTS: ChatStreamTimeouts = {
   interChunkMs: 30_000,
 };
 
-const PROVIDER_BASE_URLS: Record<string, string> = {
-  deepseek: "https://api.deepseek.com/v1",
-  qwen: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
-  minimax: "https://api.minimax.io/v1",
-  kimi: "https://api.moonshot.ai/v1",
-  zai: "https://api.z.ai/api/openai/v1",
-  openrouter: "https://openrouter.ai/api/v1",
-};
-
 type LLMHostPorts = Pick<
   EngineHostPorts,
   | "usage"
@@ -85,9 +72,8 @@ export function cacheBreakpointKey(
   provider: string,
   model: string,
 ): "anthropic" | "openrouter" | undefined {
-  if (provider === "anthropic") return "anthropic";
-  if (provider === "openrouter" && model.startsWith("qwen/")) return "openrouter";
-  return undefined;
+  if (!sendsCacheBreakpoints(provider, model)) return undefined;
+  return provider === "anthropic" ? "anthropic" : "openrouter";
 }
 
 export class LLM {
@@ -100,6 +86,7 @@ export class LLM {
   private chatStreamTimeouts: ChatStreamTimeouts;
   private claudeCliPool: ClaudeCliSessionPool | null = null;
   private claudeWorkingArea: ClaudeWorkingAreaPort | null;
+  private readonly fallbackModels: readonly string[] | undefined;
 
   constructor(
     config: EngineConfig,
@@ -113,6 +100,7 @@ export class LLM {
       ? null
       : buildAiSdkModel(config, profile);
     this.breakpointKey = cacheBreakpointKey(profile.provider, profile.model);
+    this.fallbackModels = openRouterFallbackModels(config, profile);
     this.chatStreamTimeouts = validateChatStreamTimeouts(
       ports.chatStreamTimeouts ?? DEFAULT_CHAT_STREAM_TIMEOUTS,
     );
@@ -137,6 +125,7 @@ export class LLM {
     const signal =
       watchdog === undefined ? deadlineSignal : AbortSignal.any([deadlineSignal, watchdog.signal]);
     const tally = createStepUsageTally();
+    const span = startModelCallSpan(opts.turnId);
     const handleTextDelta = (delta: string): void => {
       watchdog?.textDelta(delta);
       notifyTextDelta(opts.onTextDelta, delta);
@@ -162,16 +151,19 @@ export class LLM {
           onStepUsage: handleStepUsage,
         },
       });
-      result = applyResolvedModelMetadata(generated, this.profile);
+      result =
+        generated.answeredByFallback === undefined
+          ? applyResolvedModelMetadata(generated, this.profile)
+          : generated;
     } catch (err) {
       const failure = relabelCallFailure(err, { watchdog, deadline, callerSignal: opts.signal });
-      this.recordFailedGenerate(opts, tally, this.ports.now() - start, failure);
+      span.end(this.recordFailedGenerate(opts, tally, this.ports.now() - start, failure));
       throw failure.error;
     } finally {
       watchdog?.clear();
     }
     const durationMs = this.ports.now() - start;
-    this.recordGenerate(opts, result, durationMs);
+    span.end(this.recordGenerate(opts, result, durationMs), this.profile.model);
     return result;
   }
 
@@ -376,6 +368,7 @@ export class LLM {
         usage,
         totalUsage,
         steps: steps.length,
+        answeredByFallback: this.answeredByFallback(steps),
         providerReportedCostUsd:
           this.profile.provider === "openrouter" ? providerReportedCostFromSteps(steps) : undefined,
       };
@@ -394,6 +387,7 @@ export class LLM {
       usage: result.usage,
       totalUsage: result.totalUsage,
       steps: result.steps.length,
+      answeredByFallback: this.answeredByFallback(result.steps),
       providerReportedCostUsd:
         this.profile.provider === "openrouter"
           ? providerReportedCostFromSteps(result.steps)
@@ -410,14 +404,23 @@ export class LLM {
     };
   }
 
-  private recordGenerate(opts: GenerateOpts, result: GenerateResult, durationMs: number): void {
-    this.ports.usage.append({
-      ...this.generateLineBase(opts, durationMs),
+  private answeredByFallback(steps: Parameters<typeof fallbackAnswer>[0]): string | undefined {
+    const fallbacks = this.fallbackModels;
+    return fallbacks === undefined
+      ? undefined
+      : fallbackAnswer(steps, this.profile.model, fallbacks);
+  }
+
+  private recordGenerate(opts: GenerateOpts, result: GenerateResult, durationMs: number) {
+    const line: UsageLedgerLine = {
+      ...this.generateLineBase(opts, durationMs, result.answeredByFallback),
       steps: result.steps,
       ...usageFieldsFromResult(result),
       stopReason: result.finishReason,
       outcome: "ok",
-    });
+    };
+    this.ports.usage.append(line);
+    return line;
   }
 
   private recordFailedGenerate(
@@ -425,17 +428,19 @@ export class LLM {
     tally: StepUsageTally,
     durationMs: number,
     failure: CallFailure,
-  ): void {
+  ): UsageLedgerLine | undefined {
     try {
-      this.ports.usage.append({
+      const line: UsageLedgerLine = {
         ...this.generateLineBase(opts, durationMs),
         steps: tally.finishedSteps(),
         ...usageFieldsFromResult(knownUsageOfFailedCall(tally, this.profile)),
         outcome: "error",
         errorClass: this.errorClassOf(failure),
-      });
+      };
+      this.ports.usage.append(line);
+      return line;
     } catch {
-      return;
+      return undefined;
     }
   }
 
@@ -451,6 +456,7 @@ export class LLM {
   private generateLineBase(
     opts: GenerateOpts,
     durationMs: number,
+    model: string = this.profile.model,
   ): Pick<
     UsageLedgerLine,
     "ts" | "kind" | "caller" | "provider" | "model" | "durationMs" | "turnId"
@@ -460,7 +466,7 @@ export class LLM {
       kind: "generate",
       caller: opts.caller,
       provider: this.profile.provider,
-      model: this.profile.model,
+      model,
       durationMs,
       ...(opts.turnId === undefined || opts.turnId === "" ? {} : { turnId: opts.turnId }),
     };
@@ -726,66 +732,4 @@ function toTimeoutError(err: unknown): Error {
   out.name = "TimeoutError";
   if (err instanceof Error) out.cause = err;
   return out;
-}
-
-function buildAiSdkModel(config: EngineConfig, profile: ResolvedModelProfile): LanguageModel {
-  switch (profile.provider) {
-    case "anthropic": {
-      const anthropic = createAnthropic({ apiKey: config.llm.apiKey });
-      return anthropic(profile.model);
-    }
-    case "openai": {
-      const openai = createOpenAI({ apiKey: config.llm.apiKey });
-      return openai(profile.model);
-    }
-    case "google": {
-      const google = createGoogleGenerativeAI({ apiKey: config.llm.apiKey });
-      return google(profile.model);
-    }
-    case "deepseek": {
-      const deepseek = createDeepSeek({ apiKey: config.llm.apiKey, baseURL: config.llm.baseUrl });
-      return deepseek(profile.model);
-    }
-    case "qwen": {
-      const alibaba = createAlibaba({ apiKey: config.llm.apiKey, baseURL: config.llm.baseUrl });
-      return alibaba(profile.model);
-    }
-    case "minimax": {
-      const minimax = createOpenAICompatible({
-        name: "minimax",
-        apiKey: config.llm.apiKey,
-        baseURL: config.llm.baseUrl ?? PROVIDER_BASE_URLS.minimax,
-      });
-      return minimax(profile.model);
-    }
-    case "kimi": {
-      const moonshot = createOpenAICompatible({
-        name: "moonshot",
-        apiKey: config.llm.apiKey,
-        baseURL: config.llm.baseUrl ?? PROVIDER_BASE_URLS.kimi,
-      });
-      return moonshot(profile.model);
-    }
-    case "zai": {
-      const zai = createOpenAICompatible({
-        name: "zai",
-        apiKey: config.llm.apiKey,
-        baseURL: config.llm.baseUrl ?? PROVIDER_BASE_URLS.zai,
-      });
-      return zai(profile.model);
-    }
-    case "openrouter": {
-      const openrouter = createOpenRouter({
-        apiKey: config.llm.apiKey,
-        baseURL: config.llm.baseUrl,
-      });
-      return openrouter.chat(profile.model, { usage: { include: true } });
-    }
-    case "openai-codex":
-      throw new Error("openai-codex is handled via the bridge, not AI SDK");
-    case "claude-cli":
-      throw new Error("claude-cli is handled via the bridge, not AI SDK");
-    case "codex-agent":
-      throw new Error("codex-agent is handled via the bridge, not AI SDK");
-  }
 }

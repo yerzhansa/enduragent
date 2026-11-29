@@ -1,23 +1,80 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
-import type { Phrasebook } from "@enduragent/i18n/messages";
+import type { CatalogKey } from "@enduragent/i18n";
 import type { PlanChatCardReadModel, PlanReferenceSelection } from "@enduragent/coach-contract";
 import type { ReactElement } from "react";
-import { ArtifactCard, Button, EvidenceList, WorkoutList } from "@enduragent/ui";
+import { ArtifactCard, Button, EvidenceList, WorkoutList, type EvidenceItem } from "@enduragent/ui";
 import { projectPlanChatCard } from "../../plan/chat-card";
 import { useEnduragentStore } from "../../state/store";
+import { useCalendarText } from "../calendar/calendar-text";
+import { WorkoutSteps, workoutWhy } from "../calendar/WorkoutContent";
 
-function dateLabel(dateKey: number, format: Phrasebook["format"]): string {
-  const value = String(dateKey);
-  return format.date(
-    new Date(
-      Date.UTC(Number(value.slice(0, 4)), Number(value.slice(4, 6)) - 1, Number(value.slice(6, 8))),
-    ),
-    { month: "short", day: "numeric" },
+const OPEN: Readonly<Record<PlanChatCardReadModel["kind"], CatalogKey>> = {
+  active_plan_summary: "chat.planReference.openDetails",
+  current_week: "chat.planReference.openCalendar",
+  workout_detail: "chat.planReference.openWorkout",
+};
+
+type WorkoutCard = Extract<PlanChatCardReadModel, { readonly kind: "workout_detail" }>;
+
+function WorkoutBody(props: {
+  readonly card: WorkoutCard;
+  readonly ftpWatts: number | null;
+}): ReactElement {
+  const { say, format } = usePhrasebook();
+  const text = useCalendarText();
+  const card = props.card;
+  const steps =
+    card.content !== undefined ? (
+      <WorkoutSteps content={card.content} watts={props.ftpWatts} />
+    ) : (
+      card.targets
+    );
+  const purpose = card.content !== undefined ? say(workoutWhy(card.content)) : card.purpose;
+  const rows: EvidenceItem[] = [
+    {
+      id: "date",
+      label: say("chat.planReference.date"),
+      value: text.weekdayDayMonth(card.dateKey),
+    },
+    {
+      id: "duration",
+      label: say("chat.planReference.duration"),
+      value:
+        card.durationMinutes === null
+          ? say("chat.planReference.unavailable")
+          : say("chat.planReference.minutes", {
+              minutes: format.number(card.durationMinutes, { useGrouping: false }),
+            }),
+    },
+  ];
+  if (steps !== null) {
+    rows.push({ id: "steps", label: say("plan.calendar.workout.steps"), value: steps });
+  }
+  if (purpose !== null) {
+    rows.push({ id: "purpose", label: say("chat.planReference.purpose"), value: purpose });
+  }
+  if (card.safetyGuardrail !== null) {
+    rows.push({
+      id: "guardrail",
+      label: say("chat.planReference.safetyGuardrail"),
+      value: card.safetyGuardrail,
+    });
+  }
+  return (
+    <EvidenceList
+      label={say("chat.planReference.workout")}
+      rows={rows}
+      className="min-[560px]:[&_[role=row]]:grid-cols-[110px_minmax(0,1fr)]"
+    />
   );
 }
 
-function CardBody(props: { readonly card: PlanChatCardReadModel }): ReactElement {
+function CardBody(props: {
+  readonly card: PlanChatCardReadModel;
+  readonly ftpWatts: number | null;
+}): ReactElement {
   const { say, format } = usePhrasebook();
+  const text = useCalendarText();
   const card = props.card;
   if (card.kind === "active_plan_summary") {
     return (
@@ -32,7 +89,9 @@ function CardBody(props: { readonly card: PlanChatCardReadModel }): ReactElement
               total: format.number(card.totalWeeks, { useGrouping: false }),
             }),
           },
-          { id: "phase", label: say("chat.planReference.phase"), value: card.phase },
+          ...(card.phase === null
+            ? []
+            : [{ id: "phase", label: say("chat.planReference.phase"), value: card.phase }]),
           {
             id: "status",
             label: say("chat.planReference.status"),
@@ -52,7 +111,7 @@ function CardBody(props: { readonly card: PlanChatCardReadModel }): ReactElement
         empty={say("chat.planReference.emptyWeek")}
         rows={card.workouts.map((workout) => ({
           id: workout.id,
-          when: dateLabel(workout.dateKey, format),
+          when: text.weekdayDayMonth(workout.dateKey),
           title: workout.name,
           detail: workout.sport,
           status:
@@ -67,35 +126,7 @@ function CardBody(props: { readonly card: PlanChatCardReadModel }): ReactElement
       />
     );
   }
-  return (
-    <EvidenceList
-      label={say("chat.planReference.workout")}
-      rows={[
-        {
-          id: "date",
-          label: say("chat.planReference.date"),
-          value: dateLabel(card.dateKey, format),
-        },
-        {
-          id: "duration",
-          label: say("chat.planReference.duration"),
-          value:
-            card.durationMinutes === null
-              ? say("chat.planReference.unavailable")
-              : say("chat.planReference.minutes", {
-                  minutes: format.number(card.durationMinutes, { useGrouping: false }),
-                }),
-        },
-        { id: "targets", label: say("chat.planReference.targets"), value: card.targets },
-        { id: "purpose", label: say("chat.planReference.purpose"), value: card.purpose },
-        {
-          id: "guardrail",
-          label: say("chat.planReference.safetyGuardrail"),
-          value: card.safetyGuardrail,
-        },
-      ]}
-    />
-  );
+  return <WorkoutBody card={card} ftpWatts={props.ftpWatts} />;
 }
 
 export function PlanReferenceCard(props: {
@@ -103,16 +134,24 @@ export function PlanReferenceCard(props: {
 }): ReactElement | null {
   const { say, format } = usePhrasebook();
   const surface = useEnduragentStore((state) => state.planSurface);
-  const actions = useEnduragentStore((state) => state.planningReadActions);
+  const calendar = useEnduragentStore((state) => state.calendarActions);
+  const plan =
+    surface.status === "ready" && surface.value?.status === "ready" ? surface.value.plan : null;
   const card =
     surface.status !== "ready" || surface.value === null
       ? null
       : projectPlanChatCard(props.selection, surface.value);
   if (card === null) return null;
 
+  const open = (): void => {
+    if (card.kind === "active_plan_summary") calendar?.openDetails(card.planId);
+    else if (card.kind === "workout_detail") calendar?.openWorkout(card.workoutId, card.dateKey);
+    else calendar?.openThisWeek();
+  };
+
   return (
     <ArtifactCard
-      className="mt-4 min-w-0"
+      className={`mt-4 min-w-0 ${card.kind === "workout_detail" ? "w-[520px] max-w-full" : "max-w-[520px]"}`}
       eyebrow={
         card.kind === "active_plan_summary"
           ? say("chat.planReference.currentPlan")
@@ -129,23 +168,23 @@ export function PlanReferenceCard(props: {
           : card.title
       }
       summary={
-        card.kind === "active_plan_summary" && surface.value?.plan?.goal.length === 0
+        card.kind === "active_plan_summary" && plan?.goal.length === 0
           ? say("chat.planReference.noGoal")
-          : card.summary
+          : (card.summary ?? undefined)
       }
       actions={
         <Button
           type="button"
           variant="outline"
           size="sm"
-          disabled={actions === null}
-          onClick={() => actions?.openFromChat(card.action.target)}
+          disabled={calendar === null}
+          onClick={open}
         >
-          {say("chat.planReference.openPlan")}
+          {say(OPEN[card.kind])}
         </Button>
       }
     >
-      <CardBody card={card} />
+      <CardBody card={card} ftpWatts={plan?.ftpWatts ?? null} />
     </ArtifactCard>
   );
 }

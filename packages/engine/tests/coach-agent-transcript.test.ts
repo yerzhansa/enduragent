@@ -212,42 +212,22 @@ describe("CoachAgent transcript recording", () => {
     ]);
   });
 
-  it("emits and persists one Desktop Plan handoff before final text", async () => {
+  it("offers the Desktop coach the same tools as the Telegram coach, with no Plan handoff", async () => {
+    const offered: string[][] = [];
     const setup = harness({
       generate: async (request) => {
-        const handoffTool = request.options.tools?.request_plan_handoff;
-        if (handoffTool?.execute === undefined) throw new TypeError("Plan handoff tool missing");
-        await (handoffTool.execute as (input: unknown, options: unknown) => Promise<unknown>)(
-          {
-            kind: "plan_change",
-            title: "Review a lighter Friday",
-            intent: "Move Friday's endurance Workout to Saturday and keep Friday easy.",
-          },
-          { toolCallId: "tool-1", experimental_context: request.options.context },
-        );
-        return result("I prepared a safe Plan review.");
+        offered.push(Object.keys(request.options.tools ?? {}).sort());
+        return result("Ask me here and I will change it with you.");
       },
     });
-    const events: TurnEvent[] = [];
 
-    await setup.agent.chat("desktop", "Can we move Friday?", undefined, (event) =>
-      events.push(event),
-    );
+    await setup.agent.chat("desktop", "Can we move Friday?");
+    await setup.agent.chat("telegram:42", "Can we move Friday?");
 
-    const suggestion = {
-      kind: "plan_change" as const,
-      title: "Review a lighter Friday",
-      intent: "Move Friday's endurance Workout to Saturday and keep Friday easy.",
-    };
-    expect(setup.completed).toMatchObject([{ planHandoff: suggestion }]);
-    expect(events.slice(-2)).toEqual([
-      { type: "plan-handoff", turnId: "turn-transcript-1", suggestion },
-      {
-        type: "final-text",
-        turnId: "turn-transcript-1",
-        text: "I prepared a safe Plan review.",
-      },
-    ]);
+    expect(offered).toHaveLength(2);
+    expect(offered[0]).not.toContain("request_plan_handoff");
+    expect(offered[0]).toEqual(offered[1]);
+    expect(setup.completed[0]).not.toHaveProperty("planHandoff");
   });
 
   it.each(["ENOSPC", "EACCES"])(
@@ -463,10 +443,9 @@ describe("CoachAgent transcript recording", () => {
       { mode: 0o600 },
     );
 
-    // An automatic archive prefixes the one-time post-reset notice on the reply.
-    const reply = await setup.agent.chat("stale-chat", "new athlete");
-    expect(reply.startsWith("Started a fresh session")).toBe(true);
-    expect(reply).toContain("new response");
+    const replyAfterArchive = await setup.agent.chat("stale-chat", "new athlete");
+    expect(replyAfterArchive.startsWith("Started a fresh session")).toBe(true);
+    expect(replyAfterArchive).toContain("new response");
     expect(setup.boundaries).toEqual([
       {
         chatId: "stale-chat",

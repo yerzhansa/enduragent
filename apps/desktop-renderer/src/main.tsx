@@ -10,6 +10,9 @@ const disposeOpenSettings = window.enduragentAuth.onOpenSettings(() => {
   useEnduragentStore.getState().setActiveView("settings");
 });
 window.addEventListener("beforeunload", disposeOpenSettings, { once: true });
+window.addEventListener("beforeunload", () =>
+  useEnduragentStore.getState().calendarWorkoutNoteActions?.flush(),
+);
 
 const container = document.querySelector("#root");
 if (!(container instanceof HTMLElement)) {

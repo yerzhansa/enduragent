@@ -1,4 +1,5 @@
 import type { CatalogPricing, SpendCaching } from "@enduragent/coach-contract";
+import { sendsCacheBreakpoints } from "./cache-breakpoints.js";
 import { PRICE_TABLE, isPriced, priceUsage } from "./agent/codex/cost.js";
 import type { UsageCost } from "./host-ports.js";
 
@@ -114,13 +115,7 @@ export function cacheReadSavingsUsd(
 }
 
 export function classifySpendCaching(provider: string, model: string): SpendCaching {
-  if (provider === "anthropic") return "explicit";
-  if (provider === "openrouter" && model.startsWith("qwen/")) return "explicit";
-  if (
-    provider === "openrouter" &&
-    (model.startsWith("anthropic/") || model.startsWith("google/"))
-  ) {
-    return "unavailable";
-  }
+  if (sendsCacheBreakpoints(provider, model)) return "explicit";
+  if (provider === "openrouter" && model.startsWith("google/")) return "unavailable";
   return "provider-dependent";
 }

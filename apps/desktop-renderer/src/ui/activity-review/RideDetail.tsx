@@ -4,10 +4,11 @@ import { Button } from "@enduragent/ui";
 import type { ReactElement } from "react";
 import type { ReviewChoices, ReviewSaving } from "../../activity-review/controller";
 import type { RideReviewState } from "../../activity-review/review-controller";
-import { rideOutcome, type ActivityReviewRead } from "../../activity-review/rides";
+import { rideDecides, rideOutcome, type ActivityReviewRead } from "../../activity-review/rides";
 import type { ActivityReviewActions } from "../../state/activity-review-slice";
 import { CoachVerdict } from "./CoachVerdict";
 import { RideFtpLine } from "./FtpLine";
+import { PlannedAgainstDone } from "./PlannedDone";
 import { useReviewText } from "./review-text";
 import { RideNote } from "./RideNote";
 
@@ -175,9 +176,7 @@ function MatchCard(
   );
 }
 
-function MatchSection(
-  props: ChoiceProps & { readonly read: ActivityReviewRead },
-): ReactElement | null {
+function MatchSection(props: ChoiceProps): ReactElement | null {
   const { say } = usePhrasebook();
   const text = useReviewText();
   const match = props.ride.match;
@@ -195,7 +194,7 @@ function MatchSection(
                 })
               : say("activity.review.match.paired", { weekday: text.weekdayLong(match.dateKey) })}
           </span>
-          {props.choices === "closed" ? (
+          {props.choices === "closed" && rideDecides(props.ride) ? (
             <Button
               type="button"
               variant="outline"
@@ -214,15 +213,15 @@ function MatchSection(
       </>
     );
   }
-  if (props.read.plan === null) {
+  if (props.ride.plan === null) {
     return <p className="m-0 text-xs text-ink-2">{say("activity.review.match.noPlan")}</p>;
   }
-  if (rideOutcome(props.read, props.ride).kind !== "extra") return null;
+  if (rideOutcome(props.ride).kind !== "extra") return null;
   return (
     <>
       <p className="m-0 flex flex-wrap items-center gap-2 text-xs text-ink-2">
         <span>{say("activity.review.match.extra")}</span>
-        {props.choices === "closed" ? (
+        {props.choices === "closed" && rideDecides(props.ride) ? (
           <Button
             type="button"
             variant="outline"
@@ -261,6 +260,7 @@ function Stats(props: { readonly ride: PlanCalendarRide }): ReactElement {
   const { say } = usePhrasebook();
   const text = useReviewText();
   const ride = props.ride;
+  const intervalsId = ride.intervalsActivityId;
   const missing = say("activity.review.stats.notRecorded");
   return (
     <dl
@@ -283,6 +283,12 @@ function Stats(props: { readonly ride: PlanCalendarRide }): ReactElement {
         label={say("activity.review.stats.power")}
         value={ride.averagePowerW === null ? missing : text.watts(ride.averagePowerW)}
       />
+      {intervalsId === null ? null : (
+        <Stat
+          label={say("activity.review.stats.weightedPower")}
+          value={ride.weightedPowerW === null ? missing : text.watts(ride.weightedPowerW)}
+        />
+      )}
       <Stat
         label={say("activity.review.stats.heartRate")}
         value={ride.averageHeartRateBpm === null ? missing : text.bpm(ride.averageHeartRateBpm)}
@@ -291,6 +297,21 @@ function Stats(props: { readonly ride: PlanCalendarRide }): ReactElement {
         label={say("activity.review.stats.exertion")}
         value={text.exertion(ride.perceivedExertion)}
       />
+      {intervalsId === null ? null : (
+        <div className="col-span-2 flex flex-col gap-0.5 bg-surface px-3.5 py-2.5">
+          <dt className="text-xs text-ink-2">{say("activity.review.stats.laps")}</dt>
+          <dd className="m-0 text-base font-semibold">
+            <a
+              className="text-sm text-brand underline-offset-2 hover:underline"
+              href={`https://intervals.icu/activities/${encodeURIComponent(intervalsId)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {say("activity.review.stats.openIntervals")}
+            </a>
+          </dd>
+        </div>
+      )}
     </dl>
   );
 }
@@ -319,8 +340,9 @@ export function RideDetail(props: {
         days={{ rideDateKey: props.ride.dateKey, todayDateKey: props.read.todayDateKey }}
         actions={props.actions}
       />
-      <Stats ride={props.ride} />
+      <PlannedAgainstDone ride={props.ride} />
       <RideFtpLine ride={props.ride} />
+      <Stats ride={props.ride} />
       <RideNote state={props.review} actions={props.actions} />
     </article>
   );

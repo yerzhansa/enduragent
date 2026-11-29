@@ -37,6 +37,7 @@ const requiredAsarFiles = [
   "package.json",
   "resources/self-test/matrix.json",
   "resources/self-test/matrix.sha256",
+  "node_modules/@enduragent/coach/dist/ride-file-worker.js",
 ];
 const telegramRuntimeRoots = ["grammy", "@grammyjs/auto-retry"];
 const requiredFilePatterns = [

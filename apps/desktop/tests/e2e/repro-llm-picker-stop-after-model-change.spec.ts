@@ -1,18 +1,12 @@
-import { spawn } from "node:child_process";
-import { copyFile, cp, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createRequire } from "node:module";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import {
-  expect,
-  test as base,
-  type BrowserContext,
-  type ElectronApplication,
-  type Page,
-} from "@playwright/test";
+import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
 import { desktopFixtureLaunchArgs } from "../helpers/desktop-fixture-launch-args.js";
+import { recordScreencast } from "../helpers/screencast.js";
 
 const require = createRequire(import.meta.url);
 const desktopRoot = resolve(import.meta.dirname, "../..");
@@ -117,51 +111,6 @@ class StubModelProvider {
   }
 }
 
-async function recordScreencast(context: BrowserContext, page: Page) {
-  const session = await context.newCDPSession(page);
-  const frames: { readonly data: Buffer; readonly at: number }[] = [];
-  session.on("Page.screencastFrame", (event) => {
-    frames.push({ data: Buffer.from(event.data, "base64"), at: Date.now() });
-    void session.send("Page.screencastFrameAck", { sessionId: event.sessionId }).catch(() => {});
-  });
-  await session.send("Page.startScreencast", { format: "jpeg", quality: 70 });
-  return async (path: string): Promise<void> => {
-    await session.send("Page.stopScreencast").catch(() => undefined);
-    if (frames.length === 0) return;
-    const cache = join(homedir(), "Library/Caches/ms-playwright");
-    const folder = (await readdir(cache).catch(() => [] as string[])).find((entry) =>
-      entry.startsWith("ffmpeg-"),
-    );
-    if (folder === undefined) return;
-    const encoder = spawn(
-      join(cache, folder, "ffmpeg-mac"),
-      [
-        "-loglevel",
-        "error",
-        "-f",
-        "image2pipe",
-        "-framerate",
-        "10",
-        "-c:v",
-        "mjpeg",
-        "-i",
-        "pipe:0",
-      ].concat(["-y", "-an", "-c:v", "vp8", "-b:v", "1M", "-deadline", "realtime", path]),
-      { stdio: ["pipe", "ignore", "ignore"] },
-    );
-    const done = new Promise<void>((resolve) => encoder.once("close", () => resolve()));
-    const start = frames[0]!.at;
-    const end = frames.at(-1)!.at + 1_000;
-    let index = 0;
-    for (let at = start; at <= end; at += 100) {
-      while (index + 1 < frames.length && frames[index + 1]!.at <= at) index += 1;
-      encoder.stdin.write(frames[index]!.data);
-    }
-    encoder.stdin.end();
-    await done;
-  };
-}
-
 function isolatedEnvironment(athleteHome: string, userData: string): Record<string, string> {
   const environment = Object.fromEntries(
     Object.entries(process.env).filter(
@@ -256,7 +205,7 @@ const test = base.extend<{ desktop: Desktop }>({
       await page.setViewportSize({ width: 1180, height: 820 });
       await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
       await page.context().route(/^https?:\/\//u, (route) => route.abort("blockedbyclient"));
-      stopScreencast = await recordScreencast(page.context(), page);
+      stopScreencast = await recordScreencast(page.context(), page, { testInfo });
       await use({ page, provider, rideFile });
     } finally {
       await stopScreencast?.(testInfo.outputPath("video.webm")).catch(() => undefined);
@@ -264,13 +213,13 @@ const test = base.extend<{ desktop: Desktop }>({
         await writeFile(
           testInfo.outputPath("desktop.log"),
           [`model requests: ${JSON.stringify(provider.requests)}`, ...messages].join("\n"),
-        ).catch(() => {});
+        ).catch(() => undefined);
         await cp(join(athleteHome, "logs"), testInfo.outputPath("coach-logs"), {
           recursive: true,
-        }).catch(() => {});
+        }).catch(() => undefined);
       }
       const applicationProcess = application?.process();
-      await application?.close().catch(() => {});
+      await application?.close().catch(() => undefined);
       if (applicationProcess !== undefined && applicationProcess.exitCode === null) {
         applicationProcess.kill("SIGKILL");
       }

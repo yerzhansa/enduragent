@@ -797,12 +797,16 @@ export function createCredentialVault(options: CredentialVaultOptions): Credenti
     }));
   };
 
+  const exclusiveRead = <T>(operation: () => Promise<T>): Promise<T> =>
+    serializeCredentialMutation(async () => {
+      if (durabilityState === "pending") await envelopeExclusive(reconcileDurability);
+      return await exclusive(operation);
+    });
+
   return {
     writeCredential(input, behavior): Promise<CredentialWriteResult> {
       return serializeCredentialMutation(() =>
-        envelopeExclusive(async (proof) => {
-          return await writeCredential(input, behavior, proof);
-        }),
+        envelopeExclusive((proof) => writeCredential(input, behavior, proof)),
       );
     },
 
@@ -835,41 +839,37 @@ export function createCredentialVault(options: CredentialVaultOptions): Credenti
     },
 
     applyLlmSelection(input, catalogSnapshot): Promise<OnboardingLlmSelectionResult> {
-      return serializeCredentialMutation(() =>
-        exclusive(async () => {
-          let selection: OnboardingLlmSelection;
-          let slot: DesktopCredentialSlot;
-          try {
-            selection = parseOnboardingLlmSelection(input);
-            if (isKeylessProvider(selection.provider)) {
-              throw new TypeError();
-            }
-            slot = selection.provider;
-          } catch {
-            return { status: "refused", reason: "invalid-input" };
+      return exclusiveRead(async () => {
+        let selection: OnboardingLlmSelection;
+        let slot: DesktopCredentialSlot;
+        try {
+          selection = parseOnboardingLlmSelection(input);
+          if (isKeylessProvider(selection.provider)) {
+            throw new TypeError();
           }
-          const credential = await readSlot(slot);
-          if (credential.state !== "configured" || credential.value === undefined) {
-            return { status: "refused", reason: "credential-required" };
-          }
-          try {
-            const canPublish = options.createRuntimePublicationGuard?.(slot);
-            await options.applyCredential(slot, credential.value, selection, catalogSnapshot);
-            if (canPublish !== undefined && !canPublish()) throw new TypeError();
-            setRuntimeState(slot, "active");
-            return { status: "configured", runtimeReady: true };
-          } catch (error) {
-            if (!(error instanceof CredentialRuntimeRefusal && error.reason === "busy-replying"))
-              setRuntimeState(slot, "failed");
-            return { status: "refused", reason: "runtime-unavailable" };
-          }
-        }),
-      );
+          slot = selection.provider;
+        } catch {
+          return { status: "refused", reason: "invalid-input" };
+        }
+        const credential = await readSlot(slot);
+        if (credential.state !== "configured" || credential.value === undefined) {
+          return { status: "refused", reason: "credential-required" };
+        }
+        try {
+          const canPublish = options.createRuntimePublicationGuard?.(slot);
+          await options.applyCredential(slot, credential.value, selection, catalogSnapshot);
+          if (canPublish !== undefined && !canPublish()) throw new TypeError();
+          setRuntimeState(slot, "active");
+          return { status: "configured", runtimeReady: true };
+        } catch (error) {
+          if (!(error instanceof CredentialRuntimeRefusal && error.reason === "busy-replying"))
+            setRuntimeState(slot, "failed");
+          return { status: "refused", reason: "runtime-unavailable" };
+        }
+      });
     },
 
-    credentialStatuses(): Promise<readonly CredentialSlotStatus[]> {
-      return exclusive(credentialStatuses);
-    },
+    credentialStatuses: () => envelopeExclusive(credentialStatuses),
 
     deleteCredential(slot, deleteOptions): Promise<CredentialDeleteResult> {
       return serializeCredentialMutation(() =>
@@ -1027,8 +1027,8 @@ export function createCredentialVault(options: CredentialVaultOptions): Credenti
       );
     },
 
-    reapplyConfigured: () => serializeCredentialMutation(() => exclusive(reapplyConfigured)),
-    retryFailed: () => serializeCredentialMutation(() => exclusive(retryFailed)),
+    reapplyConfigured: () => exclusiveRead(reapplyConfigured),
+    retryFailed: () => exclusiveRead(retryFailed),
     forgetStorageStateAfterReset: () =>
       exclusive(async () => {
         uncertainSlots.clear();

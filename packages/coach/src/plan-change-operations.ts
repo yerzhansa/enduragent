@@ -28,7 +28,8 @@ import {
   type PlanChangeModel,
   type PlanChangesPaused,
 } from "@enduragent/coach-contract";
-import { readAppliedIntent } from "./plan-change-applied-intent.js";
+import { readAppliedIntent, readStandingIntents } from "./plan-change-applied-intent.js";
+import { planChangeRules, supportingEventRules } from "./plan-change-rules.js";
 import { draftIdOf, materializePlanChange } from "./plan-change-materialize.js";
 import { canonicalJson } from "@enduragent/kernel/archive";
 import {
@@ -59,7 +60,7 @@ import {
 import { dayStartInTZ, type PlanFtpAdapter } from "@enduragent/engine/sport";
 import { z } from "zod";
 import type { IntentTranslationPort } from "@enduragent/engine";
-import { supportedChangeKinds, translateChangeRequest } from "./plan-change-translator.js";
+import { changeTranslationFacts, translateChangeRequest } from "./plan-change-translator.js";
 
 export const PROPOSAL_STALE_AFTER_HOURS = 24;
 
@@ -98,20 +99,6 @@ const eventTitles = {
   "source-update": "Accept synchronized event details",
   name: "Rename a Supporting Event",
 } satisfies Record<Extract<PlanChangeIntent, { kind: "supporting-event" }>["operation"], string>;
-
-function supportingEventRules(draft: PlanCreationDraft) {
-  const answers = draft.answeredSummaries.map((summary) => summary.answer);
-  const availability = answers.find((answer) => answer.kind === "availability");
-  const restriction = answers.find((answer) => answer.kind === "restriction");
-  if (availability === undefined || restriction === undefined)
-    throw new Error("The Plan snapshot is missing confirmed training limits.");
-  const commitments = answers.find((answer) => answer.kind === "commitments");
-  return {
-    availability,
-    restriction: restriction.restriction,
-    commitments: commitments?.commitments ?? { kind: "none" as const },
-  };
-}
 
 function metadataChanged(before: PlanCreationDraft, after: PlanCreationDraft): boolean {
   return (
@@ -406,6 +393,7 @@ export function createPlanChangeOperations(input: {
     let previewTodayDateKey: number;
     let ftpCandidates: Awaited<ReturnType<typeof readCyclingPlanFtpCandidates>> = [];
     let eventSources: PlanChangeEventSource[] = [];
+    let standing: Awaited<ReturnType<typeof readStandingIntents>> = [];
     const previewRepository = createPlanChangeRepository(store, {
       newId: () => input.identity.newUlid(),
       sha256,
@@ -416,6 +404,7 @@ export function createPlanChangeOperations(input: {
         const rejection = await admit(store);
         if (rejection !== null) return rejection;
         previewTodayDateKey = input.todayDateKey();
+        standing = await readStandingIntents(store, planId);
         if (intent.kind === "choose-workout")
           occupiedByClosedPlan = await readClosedPlanOccupiesToday(store, previewTodayDateKey);
         const original =
@@ -505,6 +494,7 @@ export function createPlanChangeOperations(input: {
               ? existingEvent.source.providerId
               : undefined;
         const eventSource = eventSources.find((source) => source.providerId === providerId);
+        const rules = planChangeRules(draft, standing);
         if (providerId !== undefined && eventSource === undefined)
           return {
             status: "rejected",
@@ -518,7 +508,7 @@ export function createPlanChangeOperations(input: {
                 intent,
                 ...(intent.operation === "add" ? { eventId: input.identity.newUlid() } : {}),
                 ...(eventSource === undefined ? {} : { source: eventSource }),
-                rules: supportingEventRules(draft),
+                rules,
               })
             : intent.kind === "inverse"
               ? applyScheduleIntent({
@@ -526,7 +516,7 @@ export function createPlanChangeOperations(input: {
                   intent,
                   previousDraft: previousDraft ?? PlanCreationDraftSchema.parse(null),
                 })
-              : applyScheduleIntent({ ...transformation, intent });
+              : applyScheduleIntent({ ...transformation, intent, rules });
         if (!("after" in transformed))
           return {
             status: "rejected",
@@ -788,12 +778,10 @@ export function createPlanChangeOperations(input: {
       )
         throw new PlanCreationStoreError("stale-version");
       const result = await translateChangeRequest(submission.text, {
-        allowedKinds: supportedChangeKinds,
         eligibleWorkouts: (choice?.eligible ?? []).map(({ workoutId }) => ({ workoutId })),
         supportingEvents: draft.supportingEvents.map(({ id }) => ({ id })),
         translator: input.translator,
-        today: civilDate(today),
-        ...(language === undefined ? {} : { language }),
+        ...(await changeTranslationFacts(input.store, request.planId, today, language)),
       });
       completed = PlanChangePendingCheckSchema.parse({ ...wire, state: "ready", result });
     } catch {
@@ -947,15 +935,14 @@ export function createPlanChangeOperations(input: {
             )
           )
             return "stale-version";
-          return changesEvents
-            ? {
-                mutablePinnedWorkoutIds: workouts.flatMap(({ before }) =>
-                  before?.kind === "event" && before.supportingEventId !== undefined
-                    ? [before.id]
-                    : [],
-                ),
-              }
-            : null;
+          return {
+            mutablePinnedWorkoutIds: workouts.flatMap(({ before }) =>
+              before?.kind === "ftp-test" ||
+              (changesEvents && before?.kind === "event" && before.supportingEventId !== undefined)
+                ? [before.id]
+                : [],
+            ),
+          };
         },
         command,
         planId: parsed.planId,

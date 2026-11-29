@@ -14,6 +14,12 @@ export type RideOutcome =
 
 export type RideGroupLabel =
   | { readonly kind: "training-week"; readonly week: number }
+  | {
+      readonly kind: "earlier-plan-week";
+      readonly week: number;
+      readonly planName: string;
+      readonly lastDateKey: number;
+    }
   | { readonly kind: "week"; readonly startDateKey: number; readonly endDateKey: number };
 
 export interface RideGroup {
@@ -29,39 +35,46 @@ export function reviewRange(todayDateKey: number): {
   return { startDateKey: addDays(todayDateKey, -(REVIEW_DAYS - 1)), endDateKey: todayDateKey };
 }
 
-function trainingWeekOf(read: ActivityReviewRead, dateKey: number): number | null {
-  return (
-    read.plan?.weeks.find((week) => dateKey >= week.startDateKey && dateKey <= week.endDateKey)
-      ?.index ?? null
-  );
+export function rideDecides(ride: PlanCalendarRide): boolean {
+  return ride.plan !== null && ride.plan.status !== "closed-read-only";
 }
 
-export function rideOutcome(read: ActivityReviewRead, ride: PlanCalendarRide): RideOutcome {
+export function rideShowsInCalendar(ride: PlanCalendarRide): boolean {
+  return ride.plan === null || ride.plan.status === "active";
+}
+
+export function rideOutcome(ride: PlanCalendarRide): RideOutcome {
   switch (ride.match.kind) {
     case "suggested":
       return { kind: "is-this", name: ride.match.name };
     case "confirmed":
       return { kind: ride.match.outcome };
     case "none":
-      return trainingWeekOf(read, ride.dateKey) === null ? { kind: "none" } : { kind: "extra" };
+      return (ride.plan?.trainingWeek ?? null) === null ? { kind: "none" } : { kind: "extra" };
   }
 }
 
-function groupLabel(
-  read: ActivityReviewRead,
-  dateKey: number,
-  firstDay: FirstDayOfWeek,
-): RideGroupLabel {
-  const week = trainingWeekOf(read, dateKey);
-  if (week !== null) return { kind: "training-week", week };
-  const startDateKey = rowStart(dateKey, firstDay);
-  return { kind: "week", startDateKey, endDateKey: addDays(startDateKey, 6) };
-}
-
-function labelKey(label: RideGroupLabel): string {
-  return label.kind === "training-week"
-    ? `training-week-${label.week}`
-    : `week-${label.startDateKey}`;
+function groupOf(ride: PlanCalendarRide, firstDay: FirstDayOfWeek): Omit<RideGroup, "rides"> {
+  const week = ride.plan?.trainingWeek ?? null;
+  if (ride.plan !== null && week !== null) {
+    return {
+      key: `training-week-${ride.plan.planId}-${week}`,
+      label:
+        ride.plan.status === "active"
+          ? { kind: "training-week", week }
+          : {
+              kind: "earlier-plan-week",
+              week,
+              planName: ride.plan.name,
+              lastDateKey: ride.plan.lastDateKey,
+            },
+    };
+  }
+  const startDateKey = rowStart(ride.dateKey, firstDay);
+  return {
+    key: `week-${startDateKey}`,
+    label: { kind: "week", startDateKey, endDateKey: addDays(startDateKey, 6) },
+  };
 }
 
 export function newestFirst(rides: readonly PlanCalendarRide[]): PlanCalendarRide[] {
@@ -74,15 +87,17 @@ export function newestFirst(rides: readonly PlanCalendarRide[]): PlanCalendarRid
 }
 
 export function rideGroups(read: ActivityReviewRead, firstDay: FirstDayOfWeek): RideGroup[] {
-  const groups: { key: string; label: RideGroupLabel; rides: PlanCalendarRide[] }[] = [];
+  const groups = new Map<
+    string,
+    { key: string; label: RideGroupLabel; rides: PlanCalendarRide[] }
+  >();
   for (const ride of newestFirst(read.rides)) {
-    const label = groupLabel(read, ride.dateKey, firstDay);
-    const key = labelKey(label);
-    const last = groups.at(-1);
-    if (last?.key === key) last.rides.push(ride);
-    else groups.push({ key, label, rides: [ride] });
+    const { key, label } = groupOf(ride, firstDay);
+    const group = groups.get(key);
+    if (group === undefined) groups.set(key, { key, label, rides: [ride] });
+    else group.rides.push(ride);
   }
-  return groups;
+  return [...groups.values()];
 }
 
 export function selectedRide(

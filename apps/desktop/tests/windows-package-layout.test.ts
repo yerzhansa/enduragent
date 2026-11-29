@@ -31,7 +31,7 @@ const sourceManifest = {
   name: "@enduragent/desktop",
   version,
   main: "out/main/index.js",
-  dependencies: { "@enduragent/core": "workspace:*" },
+  dependencies: { "@enduragent/coach": "workspace:*", "@enduragent/core": "workspace:*" },
 };
 const sourceManifestBytes = Buffer.from(`${JSON.stringify(sourceManifest)}\n`);
 const exclusions = [
@@ -382,6 +382,11 @@ async function syntheticWindowsPackage(): Promise<SyntheticWindowsPackage> {
     writeArchive("package.json", sourceManifestBytes),
     writeArchive("resources/self-test/matrix.json", matrix),
     writeArchive("resources/self-test/matrix.sha256", matrixChecksum),
+    writeArchive(
+      "node_modules/@enduragent/coach/package.json",
+      `${JSON.stringify({ name: "@enduragent/coach", version: "1.0.0", dependencies: {} })}\n`,
+    ),
+    writeArchive("node_modules/@enduragent/coach/dist/ride-file-worker.js"),
     writeArchive("resources/tray.ico", "tray ico\n"),
     writeArchive("resources/trayTemplate.png", "tray png\n"),
     writeArchive("resources/trayTemplate@2x.png", "tray 2x png\n"),
