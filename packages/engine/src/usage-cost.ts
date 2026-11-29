@@ -1,4 +1,5 @@
 import type { CatalogPricing, SpendCaching } from "@enduragent/coach-contract";
+import { sendsCacheBreakpoints } from "./cache-breakpoints.js";
 import { PRICE_TABLE, isPriced, priceUsage } from "./agent/codex/cost.js";
 import type { UsageCost } from "./host-ports.js";
 
@@ -111,16 +112,6 @@ export function cacheReadSavingsUsd(
   if (catalog === undefined) return null;
   const savings = (Math.max(0, catalog.input - catalog.cacheRead) * cacheReadTokens) / 1_000_000;
   return Number.isFinite(savings) && savings >= 0 ? savings : null;
-}
-
-const OPENROUTER_BREAKPOINT_FAMILIES = ["qwen/", "anthropic/"] as const;
-
-export function sendsCacheBreakpoints(provider: string, model: string): boolean {
-  return (
-    provider === "anthropic" ||
-    (provider === "openrouter" &&
-      OPENROUTER_BREAKPOINT_FAMILIES.some((family) => model.startsWith(family)))
-  );
 }
 
 export function classifySpendCaching(provider: string, model: string): SpendCaching {
