@@ -42,7 +42,7 @@ describe("usage cost", () => {
   it.each([
     ["anthropic", "claude-sonnet-4-6", "explicit"],
     ["openrouter", "qwen/synthetic", "explicit"],
-    ["openrouter", "anthropic/synthetic", "unavailable"],
+    ["openrouter", "anthropic/synthetic", "explicit"],
     ["openrouter", "google/synthetic", "unavailable"],
     ["openrouter", "openai/synthetic", "provider-dependent"],
     ["openai", "synthetic", "provider-dependent"],

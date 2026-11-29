@@ -196,8 +196,6 @@
     "packages/engine/tests/empty-section-guards.test.ts": 3,
     "packages/engine/tests/flush-dedupe-per-turn.test.ts": 7,
     "packages/engine/tests/helpers/fake-llm.ts": 2,
-    "packages/engine/tests/llm-cache-breakpoint.test.ts": 9,
-    "packages/engine/tests/llm-cache-control.test.ts": 2,
     "packages/engine/tests/llm-provider-build.test.ts": 8,
     "packages/engine/tests/prefix-token-ceiling.test.ts": 6,
     "packages/engine/tests/provider-error-taxonomy.test.ts": 14,
