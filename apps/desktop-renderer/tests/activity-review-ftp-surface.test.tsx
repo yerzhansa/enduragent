@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type {
   PlanCalendarFtpProposal,
   PlanCalendarFtpRead,
+  PlanCalendarFtpRide,
   PlanCalendarRide,
 } from "@enduragent/coach-contract";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -30,6 +31,7 @@ const DRIFT: PlanCalendarFtpProposal = {
     lowWatts: 291,
     highWatts: 293,
     lowestWatts: 291,
+    ride: null,
   },
 };
 
@@ -314,6 +316,80 @@ describe("the FTP history panel", () => {
     expect(vi.mocked(actions.answer).mock.calls).toEqual([["keep"], ["use"]]);
     expect(actions.planTest).toHaveBeenCalledWith(
       "Please add a 20-minute FTP test to my Plan, so we can check my FTP.",
+    );
+  });
+
+  it("puts the ride sentence after the eFTP sentence in each of its three forms", () => {
+    const reasonWith = (result: PlanCalendarFtpRide["result"]) => {
+      show(
+        ready(
+          ftpRead({
+            proposal: {
+              kind: "shown",
+              watts: 288,
+              shownOnDateKey: 19980819,
+              percent: 2,
+              basis: {
+                kind: "drift",
+                direction: "above",
+                sinceDateKey: 19980805,
+                lowWatts: 291,
+                highWatts: 293,
+                lowestWatts: 291,
+                ride: { name: "Threshold 4×8", dateKey: 19980819, result },
+              },
+            },
+          }),
+        ),
+      );
+      const view = render(<ActivityReviewView />);
+      const card = screen.getByRole("region", { name: "The coach’s FTP proposal" });
+      const reason = text(card.querySelector("p"));
+      view.unmount();
+      return reason;
+    };
+    expect(reasonWith({ kind: "held", lowWatts: 274, highWatts: 279, heartRateLevel: true })).toBe(
+      "eFTP has read 291 to 293 W since Wed 5 Aug, 3% or more above 282 W. Threshold 4×8 on Wed 19 Aug held 274 to 279 W with heart rate level. The coach proposes 288 W, just under your lowest estimate in 14 days (291 W). A single ride never starts a proposal; only a planned FTP test or 14 days like this do.",
+    );
+    expect(
+      reasonWith({ kind: "held", lowWatts: 274, highWatts: 279, heartRateLevel: false }),
+    ).toContain(
+      "3% or more above 282 W. Threshold 4×8 on Wed 19 Aug held 274 to 279 W. The coach proposes 288 W",
+    );
+    expect(
+      reasonWith({ kind: "held", lowWatts: 276, highWatts: 276, heartRateLevel: false }),
+    ).toContain("Threshold 4×8 on Wed 19 Aug held 276 W. The coach proposes");
+    expect(reasonWith({ kind: "below" })).toContain(
+      "3% or more above 282 W. Threshold 4×8 on Wed 19 Aug came in below its targets. The coach proposes 288 W",
+    );
+  });
+
+  it("adds the ride sentence to the reason when the estimate's dates are no longer known", () => {
+    show(
+      ready(
+        ftpRead({
+          proposal: {
+            kind: "shown",
+            watts: 288,
+            shownOnDateKey: 19980819,
+            percent: -2,
+            basis: {
+              kind: "drift",
+              direction: "below",
+              sinceDateKey: null,
+              lowWatts: null,
+              highWatts: null,
+              lowestWatts: null,
+              ride: { name: "Threshold 4×8", dateKey: 19980819, result: { kind: "below" } },
+            },
+          },
+        }),
+      ),
+    );
+    render(<ActivityReviewView />);
+    const card = screen.getByRole("region", { name: "The coach’s FTP proposal" });
+    expect(text(card.querySelector("p"))).toBe(
+      "intervals.icu’s eFTP stayed 3% or more below 282 W for 14 days. Threshold 4×8 on Wed 19 Aug came in below its targets. The coach proposes 288 W. A single ride never starts a proposal; only a planned FTP test or 14 days like this do.",
     );
   });
 

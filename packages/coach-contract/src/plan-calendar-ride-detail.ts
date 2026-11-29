@@ -112,6 +112,10 @@ export const PlanCalendarRideChartSchema = z.discriminatedUnion("kind", [
 ]);
 export type PlanCalendarRideChart = z.infer<typeof PlanCalendarRideChartSchema>;
 
+export function ridePowerOverTime(chart: PlanCalendarRideChart): boolean {
+  return chart.kind === "power" || chart.reason !== "no-power";
+}
+
 export const PlanCalendarRideAlignmentSchema = z.discriminatedUnion("kind", [
   z
     .object({

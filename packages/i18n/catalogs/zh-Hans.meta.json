@@ -12224,6 +12224,34 @@
       "sourceHash": "6d86fff9f58df7e1878bbd321b98883379cf5a154edfce78edc00f1dbe8d3afa",
       "translatedBy": "model"
     },
+    "activity.review.ftp.proposal.driftAboveLapsedRide": {
+      "sourceHash": "4c28530ca7669aaa03685089a437b6a35649a48a76299732f16ee48831c1d1d4",
+      "translatedBy": "model"
+    },
+    "activity.review.ftp.proposal.driftAboveRideBody": {
+      "sourceHash": "dea36727801b0d16585634c36c30cb0cc3842b29b5b0079a26db6d3748a0dce3",
+      "translatedBy": "model"
+    },
+    "activity.review.ftp.proposal.driftBelowLapsedRide": {
+      "sourceHash": "ff0cd9786585e1b899f44dfaa23d60d7a88864112e96ea7b86c213ba014b9d20",
+      "translatedBy": "model"
+    },
+    "activity.review.ftp.proposal.driftBelowRideBody": {
+      "sourceHash": "8addb80142e489a1e55b27c4ea1fb2fd93c2c12d9dfd9c8544da2a3c54729272",
+      "translatedBy": "model"
+    },
+    "activity.review.ftp.proposal.rideBelow": {
+      "sourceHash": "ba75c06dcdd9285c9916b8a11e33fe290a3dbb8a24f4e48f85071d739c39fbca",
+      "translatedBy": "model"
+    },
+    "activity.review.ftp.proposal.rideHeld": {
+      "sourceHash": "a293306f2d11294c1005084634349c304f91abd1183e2867883afd17e8b38ac3",
+      "translatedBy": "model"
+    },
+    "activity.review.ftp.proposal.rideHeldLevel": {
+      "sourceHash": "ab00ea039f2586f1f2c9fc4f720ccade5fea5ffdd5b13c49d8a4f8fa173158ec",
+      "translatedBy": "model"
+    },
     "activity.review.list.race": {
       "sourceHash": "73134ce128291dc366b5bf3cf75c167846a2823f56705437694879de7b336e9a",
       "translatedBy": "model"

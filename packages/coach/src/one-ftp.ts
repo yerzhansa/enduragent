@@ -5,6 +5,7 @@ import type {
   PlanCalendarFtpRead,
 } from "@enduragent/coach-contract";
 import {
+  FTP_DRIFT_DAYS,
   ftpChangePercent,
   ftpDriftEvidence,
   ftpDriftRun,
@@ -20,6 +21,7 @@ import {
 import { addCivilDays } from "@enduragent/kernel/planning";
 import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
 import type { IcuSportSettingsPort } from "./one-ftp-icu.js";
+import type { FtpProposalRideReader } from "./one-ftp-ride.js";
 import {
   countWorkoutsOnIntervals,
   readAcceptedFtp,
@@ -58,6 +60,10 @@ export interface OneFtpDeps {
   readonly dateKeyOfMs: (ms: number) => number;
   readonly newId: () => string;
   readonly athleteId: () => string | null;
+}
+
+export interface OneFtpReadDeps extends OneFtpDeps {
+  readonly proposalRide: FtpProposalRideReader;
 }
 
 export interface OneFtp {
@@ -195,12 +201,12 @@ export async function checkFtp(deps: OneFtpDeps): Promise<void> {
   await serially(deps.store, () => check(deps));
 }
 
-function basisOf(
-  deps: OneFtpDeps,
+async function basisOf(
+  deps: OneFtpReadDeps,
   proposal: Extract<FtpProposal, { kind: "shown" | "confirming" }>,
   state: Snapshot,
   results: readonly FtpTestResult[],
-): PlanCalendarFtpBasis {
+): Promise<PlanCalendarFtpBasis> {
   const basis = proposal.basis;
   if (basis.kind === "planned-test") {
     const best = results.find((result) => result.activityId === basis.activityId);
@@ -220,11 +226,18 @@ function basisOf(
     lowWatts: run?.lowWatts ?? null,
     highWatts: run?.highWatts ?? null,
     lowestWatts: run?.lowestRecentWatts ?? null,
+    ride:
+      proposal.kind === "confirming"
+        ? null
+        : await deps.proposalRide({
+            startDateKey: addCivilDays(state.today, -(FTP_DRIFT_DAYS - 1)),
+            endDateKey: state.today,
+          }),
   };
 }
 
 async function proposalOf(
-  deps: OneFtpDeps,
+  deps: OneFtpReadDeps,
   record: FtpProposalRecord,
   state: Snapshot,
   results: readonly FtpTestResult[],
@@ -233,7 +246,7 @@ async function proposalOf(
   if (proposal.kind === "quiet" || proposal.kind === "writing") return { kind: "none" };
   const shared = {
     watts: proposal.watts,
-    basis: basisOf(deps, proposal, state, results),
+    basis: await basisOf(deps, proposal, state, results),
     shownOnDateKey: record.shownOnDateKey ?? state.today,
   };
   if (proposal.kind === "shown") {
@@ -273,7 +286,7 @@ function chartOf(deps: OneFtpDeps, state: Snapshot): PlanCalendarFtpRead["chart"
 }
 
 export async function readModel(
-  deps: OneFtpDeps,
+  deps: OneFtpReadDeps,
   outcome: PlanCalendarFtpOutcome,
 ): Promise<PlanCalendarFtpRead> {
   const results = await deps.tests.read();
@@ -299,7 +312,7 @@ export async function readModel(
   };
 }
 
-export async function readFtp(deps: OneFtpDeps): Promise<PlanCalendarFtpRead> {
+export async function readFtp(deps: OneFtpReadDeps): Promise<PlanCalendarFtpRead> {
   return serially(deps.store, async () => {
     await check(deps);
     return readModel(deps, "none");
