@@ -187,6 +187,21 @@ describe("the Activity review wiring", () => {
     }
   });
 
+  it.each(["confirm", "extra", "rematch"] as const)(
+    "reads the FTP proposal again after the athlete's ride decision: %s",
+    async (decision) => {
+      const test = started();
+      store.getState().setActiveView("activity-review");
+      await vi.waitFor(() => expect(test.ftpReads()).toBe(1));
+      const actions = store.getState().activityReviewActions;
+      if (decision === "extra") actions?.extra();
+      else actions?.[decision]("0000000000000000000000000W");
+      await vi.waitFor(() => expect(test.actions()).toContain("plan.calendar:decide-ride"));
+      await vi.waitFor(() => expect(test.ftpReads()).toBe(2));
+      test.dispose();
+    },
+  );
+
   it.each([
     ["written", 1],
     ["none", 0],

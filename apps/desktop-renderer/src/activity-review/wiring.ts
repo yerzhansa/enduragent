@@ -117,6 +117,7 @@ export function startActivityReview(
     void controller.decide(decision).then(() => {
       void review.refresh();
       void detail.reopen();
+      void ftp.load();
     });
   };
   store.getState().bindActivityReviewActions({
