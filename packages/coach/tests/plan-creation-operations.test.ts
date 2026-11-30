@@ -1208,12 +1208,6 @@ describe("Plan Creation read projections", () => {
       const delivery = createPlanningRequestDeliveryService({
         outbox: createChatPlanOutboxRepository(test.store, crypto),
         requests: createPlanningRequestRepository(test.store, crypto),
-        identity: {
-          deviceId: async () => "read-test-device",
-          newUlid: () => id("900"),
-          hlcStamp: () => ({ physicalMs: 883_612_800_000, counter: 0 }),
-        },
-        resolveTarget: async () => "plan_creation",
         readPlanCreationCard: restored.readCard,
       });
       const listPlanningRequests = delivery.listPlanningRequests;

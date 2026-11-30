@@ -25,7 +25,6 @@ import {
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { createManagedChatAttachmentStore } from "@enduragent/kernel-node/chat-attachments";
 import { createNodeCrypto } from "@enduragent/kernel-node/ingest";
-import type { AuthoredIdentity } from "@enduragent/kernel-node/home";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { createManagedWorkoutReader } from "@enduragent/sport-cycling/workout-import";
 import { afterEach, describe, expect, it } from "vitest";
@@ -48,7 +47,7 @@ import {
   type RunningDesktopFixture,
   visibleQaCheckpoint,
 } from "./helpers/desktop-fixture.js";
-import { createPlanQaFixtureScript } from "./helpers/plan-qa-live.js";
+import { createBaseFixtureScript } from "./helpers/base-fixture-script.js";
 
 const hasLoopback = await new Promise<boolean>((resolveAvailability) => {
   const server = createServer();
@@ -181,7 +180,7 @@ class RecoveryBackend {
     private readonly conversationDir: string,
     private readonly archiveDir: string,
   ) {
-    const base = createPlanQaFixtureScript("PL-S004");
+    const base = createBaseFixtureScript();
     this.script = {
       onRequest: async (value) => {
         const request = value as ScriptRequest;
@@ -220,18 +219,8 @@ class RecoveryBackend {
           control.entered.resolve(undefined);
           return control.outcome.promise;
         }
-        if (request.method === "resumePlanningRequests") {
-          return response(await this.requirePlanning().resumePlanningRequests?.({}));
-        }
         if (request.method === "listPlanningRequests") {
           return response(await this.requirePlanning().listPlanningRequests?.({ chatId }));
-        }
-        if (request.method === "getPlanningRequest") {
-          return response(
-            await this.requirePlanning().getPlanningRequest?.({
-              requestId: String(request.params.requestId),
-            }),
-          );
         }
         return base.onRequest(value);
       },
@@ -295,9 +284,7 @@ class RecoveryBackend {
     this.planning = createPlanningRequestDeliveryService({
       outbox: this.outbox,
       requests: this.requests,
-      identity: this.identity(),
       readPlanCreationCard: async () => null,
-      resolveTarget: async () => "active_plan",
     });
   }
 
@@ -385,12 +372,25 @@ class RecoveryBackend {
       },
     });
 
-    const plan = await this.requirePlanning().createPlanningRequest?.({
-      payload: planningPayload(),
+    const payload = planningPayload();
+    await this.requireOutbox().createOrGet({ payload, createdAtMs: this.now() });
+    await this.requireOutbox().beginDelivery({
+      requestId: payload.requestId,
+      attemptedAtMs: this.now(),
     });
-    if (plan?.status !== "accepted" || plan.delivery.state !== "delivered") {
-      throw new TypeError("Planning request delivery failed");
-    }
+    const acceptedAtMs = this.now();
+    await this.requireRequests().createOrGet({
+      payload,
+      target: "active_plan",
+      createdAtMs: acceptedAtMs,
+      deviceId: "device-recovery",
+      hlcPhysicalMs: acceptedAtMs,
+      hlcCounter: 0,
+    });
+    await this.requireOutbox().markDelivered({
+      requestId: payload.requestId,
+      deliveredAtMs: this.now(),
+    });
   }
 
   async establishNavigationState(): Promise<void> {
@@ -454,14 +454,6 @@ class RecoveryBackend {
       outbox,
       attachmentId: this.attachmentId,
       workoutId: this.workoutId,
-    };
-  }
-
-  private identity(): AuthoredIdentity {
-    return {
-      deviceId: async () => "device-recovery",
-      newUlid: () => "01J60HFQ7T0000000000000002",
-      hlcStamp: () => ({ physicalMs: this.now(), counter: 0 }),
     };
   }
 

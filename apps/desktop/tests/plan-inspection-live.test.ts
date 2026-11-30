@@ -4,8 +4,6 @@ import {
   GetSetupStatusRpcResultSchema,
   GetTranscriptPageRpcResultSchema,
   ListPlanningRequestsRpcResultSchema,
-  PlanReadModelSchema,
-  ResumePlanningRequestsRpcResultSchema,
   ChatAttachmentComposerReadModelSchema,
   TrainingHistoryPanelSchema,
 } from "@enduragent/coach-contract";
@@ -15,7 +13,6 @@ import {
   createPlanInspectionFixtureScript,
   inspectionAthleteState,
   PLAN_CURRENT_INSPECTION_FIXTURE,
-  PLAN_INSPECTION_SCENARIO_ID,
   PLAN_INSPECTION_TURNS,
   TRAINING_CURRENT_INSPECTION_FIXTURE,
   TRAINING_INCOMPLETE_INSPECTION_FIXTURE,
@@ -348,39 +345,9 @@ describe("Plan inspection live fixture", () => {
       ),
     ).toMatchObject({ schemaVersion: 1, draft: null });
     expect(
-      ResumePlanningRequestsRpcResultSchema.parse(await result(script, "resumePlanningRequests")),
-    ).toEqual({ deliveries: [] });
-    expect(
       ListPlanningRequestsRpcResultSchema.parse(
         await result(script, "listPlanningRequests", { chatId: "main" }),
       ),
     ).toEqual({ deliveries: [], planCreation: null });
-  });
-
-  it("starts on the active Plan and follows the existing next-Plan transition", async () => {
-    const script = createPlanInspectionFixtureScript();
-    const initial = (await result(script, "getPlanState")) as {
-      readonly status: string;
-      readonly state: unknown;
-    };
-    const initialPlan = PlanReadModelSchema.parse(initial.state);
-    expect(initial.status).toBe("ready");
-    expect(initialPlan.scenarioId).toBe(PLAN_INSPECTION_SCENARIO_ID);
-    expect(initialPlan.lifecycle).toBe("active");
-
-    const transitioned = (await result(script, "executePlanTransition", {
-      transitionId: "PL-T25",
-      commandId: "inspection-command-start-plan",
-      planId: initialPlan.planId,
-    })) as { readonly status: string; readonly state: unknown };
-    const next = PlanReadModelSchema.parse(transitioned.state);
-    expect(transitioned.status).toBe("completed");
-    expect(next.scenarioId).toBe("PL-S079");
-
-    const refreshed = (await result(script, "getPlanState")) as {
-      readonly status: string;
-      readonly state: unknown;
-    };
-    expect(PlanReadModelSchema.parse(refreshed.state).scenarioId).toBe("PL-S079");
   });
 });

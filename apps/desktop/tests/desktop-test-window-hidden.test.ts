@@ -4,10 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const testsRoot = import.meta.dirname;
 const launcherDirectories = ["e2e", "helpers"];
-const operatorWatchedLaunchers = new Set([
-  "helpers/plan-inspection-live.ts",
-  "helpers/plan-qa-live.ts",
-]);
+const operatorWatchedLaunchers = new Set(["helpers/plan-inspection-live.ts"]);
 const visibleWindowRequest =
   /ENDURAGENT_ACCEPTANCE_HIDDEN["']?\s*[:=]\s*["']0["']|\bhidden:\s*false\b/;
 

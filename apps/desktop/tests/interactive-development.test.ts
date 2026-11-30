@@ -73,11 +73,7 @@ describe("interactive desktop development plan", () => {
     "launches the bounded %s inspection fixture through the isolated command",
     (inspectionFixture) => {
       const value = plan({
-        environment: {
-          [DESKTOP_INSPECTION_FIXTURE_ENV]: inspectionFixture,
-          PLAN_QA_SCENARIO: "PL-S089",
-          PLAN_QA_OUTCOME: "failure",
-        },
+        environment: { [DESKTOP_INSPECTION_FIXTURE_ENV]: inspectionFixture },
       });
 
       expect(value.args).toEqual([
@@ -89,8 +85,6 @@ describe("interactive desktop development plan", () => {
         "tests/helpers/plan-inspection-live.ts",
       ]);
       expect(value.environment[DESKTOP_INSPECTION_FIXTURE_ENV]).toBe(inspectionFixture);
-      expect(value.environment.PLAN_QA_SCENARIO).toBeUndefined();
-      expect(value.environment.PLAN_QA_OUTCOME).toBeUndefined();
     },
   );
 

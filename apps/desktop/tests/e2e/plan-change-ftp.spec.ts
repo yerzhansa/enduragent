@@ -61,7 +61,7 @@ async function launch(
   appearance: { readonly width: number; readonly colorScheme: "light" | "dark" },
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "plan-change-ftp-"));
-  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, true);
+  const backend = new PlanCreationBackend(join(scratch, "store.db"));
   let fixture: RunningDesktopFixture | undefined;
   try {
     await backend.open();

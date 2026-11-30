@@ -19,20 +19,3 @@ export interface PlanFtpAdapter {
   saveManual(watts: number): Promise<PlanFtpSnapshot>;
   refreshIntervals(): Promise<PlanFtpSnapshot>;
 }
-
-export interface PlanFtpTransitionInput {
-  readonly source: "manual" | "intervals" | "intervals-ftp" | "intervals-eftp";
-  readonly watts: number | null;
-}
-
-export async function executePlanFtpTransition(
-  adapter: PlanFtpAdapter,
-  input: PlanFtpTransitionInput,
-): Promise<PlanFtpSnapshot> {
-  if (input.source === "manual") {
-    if (input.watts === null) throw new TypeError("Manual FTP requires watts.");
-    return adapter.saveManual(input.watts);
-  }
-  if (input.watts !== null) throw new TypeError("Intervals refresh forbids manual watts.");
-  return adapter.refreshIntervals();
-}

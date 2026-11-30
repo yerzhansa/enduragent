@@ -4,14 +4,13 @@ import type { AthleteState } from "@enduragent/coach-contract";
 import type { DesktopFixtureScript, RunningDesktopFixture } from "./desktop-fixture.js";
 import { launchDesktopFixture } from "./desktop-fixture.js";
 import { PLAN_QA_ATHLETE_STATE } from "./inspection-athlete-states.js";
-import { createPlanQaFixtureScript } from "./plan-qa-live.js";
+import { createBaseFixtureScript } from "./base-fixture-script.js";
 import { TRAINING_CURRENT_ATHLETE_STATE } from "./training-current-athlete-state.js";
 import { TRAINING_INCOMPLETE_ATHLETE_STATE } from "./training-incomplete-athlete-state.js";
 import { TRAINING_LIMITED_ATHLETE_STATE } from "./training-limited-athlete-state.js";
 import { TRAINING_NO_POWER_ATHLETE_STATE } from "./training-no-power-athlete-state.js";
 import { TRAINING_STALE_ATHLETE_STATE } from "./training-stale-athlete-state.js";
 
-export const PLAN_INSPECTION_SCENARIO_ID = "PL-S004";
 export const PLAN_CURRENT_INSPECTION_FIXTURE = "plan-current";
 export const TRAINING_CURRENT_INSPECTION_FIXTURE = "training-current";
 export const TRAINING_NO_POWER_INSPECTION_FIXTURE = "training-no-power";
@@ -62,7 +61,7 @@ function response(value: unknown): readonly string[] {
 export function createPlanInspectionFixtureScript(
   athleteState: AthleteState = PLAN_QA_ATHLETE_STATE,
 ): DesktopFixtureScript {
-  const plan = createPlanQaFixtureScript(PLAN_INSPECTION_SCENARIO_ID, athleteState);
+  const base = createBaseFixtureScript(athleteState);
   return {
     onRequest(value) {
       const request = value as { readonly method: string };
@@ -78,11 +77,10 @@ export function createPlanInspectionFixtureScript(
       if (request.method === "getChatAttachmentComposer") {
         return response(PLAN_INSPECTION_ATTACHMENT_COMPOSER);
       }
-      if (request.method === "resumePlanningRequests") return response({ deliveries: [] });
       if (request.method === "listPlanningRequests") {
         return response({ deliveries: [], planCreation: null });
       }
-      return plan.onRequest(value);
+      return base.onRequest(value);
     },
   };
 }
@@ -136,7 +134,5 @@ if (directExecution) {
   });
   process.on("SIGINT", () => void close());
   process.on("SIGTERM", () => void close());
-  process.stdout.write(
-    `DESKTOP_INSPECTION_READY ${inspectionFixture} ${PLAN_INSPECTION_SCENARIO_ID}\n`,
-  );
+  process.stdout.write(`DESKTOP_INSPECTION_READY ${inspectionFixture}\n`);
 }

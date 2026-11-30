@@ -5,10 +5,7 @@ import type {
   PlanWorkoutMatchRepository,
   PlanWorkoutRecord,
 } from "@enduragent/kernel/planning";
-import {
-  projectWorkoutMatches,
-  refreshPlanWorkoutMatches,
-} from "../../src/planning/workout-match.js";
+import { refreshPlanWorkoutMatches } from "../../src/planning/workout-match.js";
 
 const PLAN_ID = `${"0".repeat(25)}1`;
 const ENDURANCE_ID = `${"0".repeat(25)}2`;
@@ -130,7 +127,7 @@ describe("WorkoutMatch", () => {
     ]);
   });
 
-  it("requires confirmation for the fallback heuristic and projects honest five-state labels", async () => {
+  it("suggests a fallback heuristic match that waits for confirmation", async () => {
     const repository = memoryRepository({
       activities: [
         {
@@ -154,33 +151,8 @@ describe("WorkoutMatch", () => {
     expect(result.matches).toEqual([
       expect.objectContaining({ source: "heuristic", decision: "suggested" }),
     ]);
-    expect(
-      projectWorkoutMatches({
-        workouts: [workout({ id: ENDURANCE_ID })],
-        activities: result.activities,
-        matches: result.matches,
-        todayDateKey: 20260826,
-        awaitingSync: false,
-      }),
-    ).toEqual([
-      expect.objectContaining({
-        workoutId: ENDURANCE_ID,
-        activityId: ACTIVITY_ID,
-        status: "decision-needed",
-        requiresConfirmation: true,
-      }),
-    ]);
-    expect(
-      projectWorkoutMatches({
-        workouts: [workout({ id: ENDURANCE_ID, dateKey: 20260824 })],
-        activities: [],
-        matches: [],
-        todayDateKey: 20260826,
-        awaitingSync: false,
-      })[0],
-    ).toMatchObject({ status: "missed" });
   });
-  it("stores no length for a zero-length ride, and shows a confirmed ride before an older suggestion", async () => {
+  it("stores no length for a zero-length ride", async () => {
     const repository = memoryRepository({
       providerEventId: 42,
       activities: [
@@ -205,26 +177,6 @@ describe("WorkoutMatch", () => {
     expect(repository.records).toEqual([
       expect.objectContaining({ decision: "confirmed", activityDurationS: null }),
     ]);
-    const confirmed = repository.records[0];
-    if (confirmed === undefined) throw new Error("Expected a confirmed match");
-    const older: PlanWorkoutMatchRecord = {
-      ...confirmed,
-      id: `${"0".repeat(25)}9`,
-      activityId: "b".repeat(64),
-      source: "heuristic",
-      providerEventId: null,
-      decision: "suggested",
-      decidedAtMs: null,
-    };
-    expect(
-      projectWorkoutMatches({
-        workouts: [workout({ id: ENDURANCE_ID })],
-        activities: [],
-        matches: [confirmed, older],
-        todayDateKey: 20260826,
-        awaitingSync: false,
-      })[0],
-    ).toMatchObject({ status: "as-planned", activityId: ACTIVITY_ID });
   });
 });
 

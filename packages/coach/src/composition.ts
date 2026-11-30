@@ -66,7 +66,6 @@ import {
   createAnchorRepository,
   createChatPlanOutboxRepository,
   createChatAttachmentRepository,
-  createAnalyticsCurveStateReader,
   createCanonicalActivityReader,
   createIntervalsSourceRepository,
   createTrainingCoverageReader,
@@ -84,8 +83,6 @@ import {
   createManagedDocumentReader,
   createManagedMediaReader,
 } from "@enduragent/kernel-node/chat-attachments";
-import { createVerifiedSnapshotReader } from "@enduragent/kernel-node/archive";
-import { nodeFileSystem } from "@enduragent/kernel-node/filesystem";
 import { createNodeCrypto, createNodeImportRuntime } from "@enduragent/kernel-node/ingest";
 import {
   createLegacyPlanRepository,
@@ -94,14 +91,9 @@ import {
 } from "@enduragent/kernel-node/planning";
 import {
   createLegacyWriterFence,
-  createPlanConversationRepository,
   createPlanCreationRepository,
-  createPlanDraftBuildRepository,
-  createPlanIntakeRepository,
   createPlanLifecycleRepository,
-  createPlanningRequestIntakeRepository,
   createPlanningRequestRepository,
-  createPlanRepository,
 } from "@enduragent/kernel/planning";
 import type { CoachStoreWriterContext } from "./runtime.js";
 import { CatalogSession } from "./catalog-session.js";
@@ -115,16 +107,10 @@ import {
   type ConfigureRuntimeRpcParams,
   type ConfigureRuntimeRpcRefusalReason,
   type GetRuntimeConfigRpcResult,
-  type CreatePlanningRequestPayload,
   type VerifyIntervalsCredentialRpcParams,
   type VerifyIntervalsCredentialRpcResult,
 } from "@enduragent/coach-contract";
-import {
-  cyclingSport,
-  projectCyclingEstimatedCp,
-  projectCyclingReadinessInput,
-} from "@enduragent/sport-cycling";
-import { projectAnalyticsCurveEvidence } from "@enduragent/sync-intervals-icu";
+import { cyclingSport } from "@enduragent/sport-cycling";
 import { createPersistedAthleteStateSource } from "./athlete-state-reader.js";
 import { createPowerProgressStateSource } from "./power-progress.js";
 import { createTrainingHistorySource } from "./training-history.js";
@@ -188,8 +174,6 @@ import {
   createProviderActivityPowerHeartRateReader,
 } from "./activity-power-heart-rate.js";
 import { createTrainingExportService } from "./training-export.js";
-import { createPlanningOperations } from "./planning-operations.js";
-import { createCyclingPlanDraftBuilder } from "./cycling-plan-draft-builder.js";
 import { createPlanCalendarOperations, dateKeyOfMsIn } from "./plan-calendar-operations.js";
 import type { LocalCoachOperations } from "./composition-operations.js";
 import { createPlanMirrorCalendarAdapter } from "./planning-calendar.js";
@@ -197,7 +181,6 @@ import { createOneFtpAnchorResolver } from "./one-ftp-anchor.js";
 import { createOneFtpPlanAdapter } from "./one-ftp-plan.js";
 import { OneFtpMemory, oneFtpCyclingSport } from "./one-ftp-coach.js";
 import { createOneFtpWiring } from "./one-ftp-wiring.js";
-import { createNodePlanRaceCourseAdapter } from "./planning-race-course.js";
 import { serializeBoundaryError } from "./daemon/error-boundary.js";
 import { createManagedChatAttachmentOperations } from "./attachment-operations.js";
 import { observeChatAttachment, type AttachmentObservation } from "./attachment-observability.js";
@@ -210,10 +193,6 @@ import { createAttachmentComposerOperations } from "./attachment-composer-operat
 import { createPlanningReadService } from "./planning-read-service.js";
 import { createPlanningRequestDeliveryService } from "./planning-request-delivery.js";
 import { createPlanningRequestSourceCleanup } from "./planning-request-source-cleanup.js";
-import {
-  createPlanningRequestIntakeService,
-  createPlanningRequestPremiseReader,
-} from "./planning-request-intake.js";
 import { sameHome } from "./same-home.js";
 
 export interface LocalCoachComposition {
@@ -1598,15 +1577,6 @@ export async function createLocalCoachComposition(
       store: input.context.store,
     });
     const analysisCrypto = createNodeCrypto();
-    const curveState = createAnalyticsCurveStateReader(input.context.store, (fields) => {
-      if (fields.length === 0) throw new TypeError("empty key tuple");
-      return H(analysisCrypto, ...(fields as [string | number, ...(string | number)[]]));
-    });
-    const curveSnapshots = createVerifiedSnapshotReader({
-      archiveRoot: input.home.archiveDir,
-      crypto: analysisCrypto,
-      fs: nodeFileSystem(),
-    });
     const analysisSources = createIntervalsSourceRepository(input.context.store, (fields) => {
       if (fields.length === 0) throw new TypeError("empty key tuple");
       return H(analysisCrypto, ...(fields as [string | number, ...(string | number)[]]));
@@ -1782,72 +1752,6 @@ export async function createLocalCoachComposition(
       };
     runtime.runWindow = kickAfter(oneFtp.afterSync(runtime.runWindow.bind(runtime)));
     runtime.runWindowAfter = kickAfter(oneFtp.afterSync(runtime.runWindowAfter.bind(runtime)));
-    const readiness = {
-      async read({
-        plan,
-        workouts,
-        todayDateKey,
-      }: {
-        readonly plan: { readonly targetDateKey: number | null };
-        readonly workouts: readonly {
-          readonly dateKey: number;
-          readonly name: string;
-          readonly durationS: number | null;
-          readonly structureJson: string;
-        }[];
-        readonly todayDateKey: number;
-      }) {
-        const latest = readLatestReference(input.home.root);
-        const civil = (dateKey: number): string => {
-          const value = String(dateKey).padStart(8, "0");
-          return `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}`;
-        };
-        const refreshedAtMs = Date.parse(latest?.metadata.last_updated ?? "");
-        let estimatedCp = projectCyclingEstimatedCp({
-          curves: undefined,
-          calculatedOn: civil(todayDateKey),
-          lastSuccessfulSyncAtMs: null,
-          stale: false,
-        });
-        try {
-          const state = await curveState.readState();
-          if (state.current !== null) {
-            const projected = await projectAnalyticsCurveEvidence(state.current, curveSnapshots);
-            const failedAt = state.refreshFailure?.failedEpochSeconds ?? null;
-            estimatedCp = projectCyclingEstimatedCp({
-              curves: projected.sustainabilityCurves?.cycling,
-              calculatedOn: state.current.generation.frozenOn,
-              lastSuccessfulSyncAtMs: state.current.promotedEpochSeconds * 1_000,
-              stale:
-                failedAt !== null && failedAt * 1_000 >= state.current.promotedEpochSeconds * 1_000,
-            });
-            if (estimatedCp.unavailableReason === "mathematically-invalid") {
-              logger.warn("estimated_cp_mathematically_invalid");
-            }
-          }
-        } catch (error) {
-          logger.warn("estimated_cp_load_failed", error);
-        }
-        return projectCyclingReadinessInput({
-          today: civil(todayDateKey),
-          raceDate: plan.targetDateKey === null ? null : civil(plan.targetDateKey),
-          wellness: latest?.wellness_data ?? null,
-          currentStatus: latest?.current_status ?? null,
-          estimatedCp,
-          lastSuccessfulRefreshAtMs: Number.isFinite(refreshedAtMs) ? refreshedAtMs : null,
-          workouts: workouts.map((workout) => ({
-            date: civil(workout.dateKey),
-            name: workout.name,
-            durationS: workout.durationS,
-            structureJson: workout.structureJson,
-          })),
-        });
-      },
-      async refresh() {
-        await coachOperations.sync({});
-      },
-    };
-    const planRepository = createPlanRepository(input.context.store);
     const planningRequestRepository = createPlanningRequestRepository(
       input.context.store,
       analysisCrypto,
@@ -1861,93 +1765,11 @@ export async function createLocalCoachComposition(
       requests: planningRequestRepository,
       identity: planningIdentity,
     });
-    const planConversationRepository = createPlanConversationRepository(input.context.store);
-    const planningRequestIntake = createPlanningRequestIntakeService({
+    const planningRequestOperations = createPlanningRequestDeliveryService({
+      outbox: chatPlanOutboxRepository,
       requests: planningRequestRepository,
-      intake: createPlanningRequestIntakeRepository(input.context.store),
-      plans: planRepository,
-      conversations: planConversationRepository,
-      identity: planningIdentity,
-      workoutLimits,
-      todayDateKey: planningDateKey,
+      readPlanCreationCard: planCreationOperations.readCard,
     });
-    const planIntakes = createPlanIntakeRepository(input.context.store);
-    const planDraftBuilds = createPlanDraftBuildRepository(input.context.store);
-    const planningOperations = createPlanningOperations(
-      {
-        context: input.context,
-        engine: reconfigurable.engine,
-        identity: planningIdentity,
-      },
-      {
-        intakes: planIntakes,
-        draftBuilds: planDraftBuilds,
-        ftp,
-        draftBuilder: createCyclingPlanDraftBuilder({
-          intakes: planIntakes,
-          checkpoints: planDraftBuilds,
-          ftp,
-          identity: planningIdentity,
-          todayDateKey: planningDateKey,
-        }),
-        course: createNodePlanRaceCourseAdapter(),
-        todayDateKey: planningDateKey,
-        calendar: planCalendar,
-        workoutDriftCalendar: planCalendar,
-        readiness,
-        requests: planningRequestRepository,
-        proposalPremiseReader: createPlanningRequestPremiseReader(planningRequestRepository),
-      },
-    );
-    const planningRequestOperations = createPlanningRequestDeliveryService(
-      {
-        outbox: chatPlanOutboxRepository,
-        requests: planningRequestRepository,
-        identity: planningIdentity,
-        readPlanCreationCard: planCreationOperations.readCard,
-        async resolveTarget() {
-          const latest = await planRepository.readLatest();
-          if (latest?.status === "active") return "active_plan";
-          if (latest?.status === "draft") return "draft";
-          return "plan_creation";
-        },
-        async resolveWorkoutSource({ chatId, attachmentId }) {
-          const attachment = await attachmentRepository.readAttachment(attachmentId);
-          if (
-            attachment === undefined ||
-            attachment.conversation_id !== chatId ||
-            attachment.kind !== "workout" ||
-            (attachment.status !== "ready" && attachment.status !== "sent")
-          ) {
-            throw new TypeError("Workout attachment is unavailable.");
-          }
-          const set = await workoutAttachmentOperations.readWorkoutSet(attachmentId);
-          const workout = set.workouts.find(
-            (candidate) => candidate.workoutId === set.selectedWorkoutId,
-          );
-          if (workout === undefined) throw new TypeError("Workout selection is unavailable.");
-          return {
-            attachment: {
-              attachmentId: attachment.id,
-              displayName: attachment.display_name,
-              extension: set.sourceFormat,
-            },
-            selectedWorkout: {
-              setId: set.setId,
-              workoutId: workout.workoutId,
-              workout: JSON.parse(JSON.stringify(workout)) as NonNullable<
-                CreatePlanningRequestPayload["sourceSnapshot"]["selectedWorkout"]
-              >["workout"],
-            },
-          };
-        },
-      },
-      {
-        afterPlanningAccepted: async (request) => {
-          await planningRequestIntake(request);
-        },
-      },
-    );
     const operations = {
       ...coachOperations,
       admitChatAttachment: async (request) => {
@@ -2053,7 +1875,6 @@ export async function createLocalCoachComposition(
       "plan_creation.preview": planCreationOperations["plan_creation.preview"],
       "plan_creation.discard": planCreationOperations["plan_creation.discard"],
       "plan_creation.activate": kickAfter(planCreationOperations["plan_creation.activate"]),
-      ...planningOperations,
     } satisfies LocalCoachOperations;
     return {
       language: coachLanguage,

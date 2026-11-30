@@ -69,7 +69,7 @@ async function launch(
   appearance: { readonly width: number; readonly colorScheme: "light" | "dark" },
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "plan-change-sync-age-"));
-  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, true, {
+  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {
     calendarConnected: true,
   });
   let fixture: RunningDesktopFixture | undefined;
