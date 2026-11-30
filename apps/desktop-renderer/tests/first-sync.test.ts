@@ -61,6 +61,10 @@ class FakeCoordinator implements TrainingSyncCoordinator {
     return this.state;
   }
 
+  lastFailedAtMs(): number | null {
+    return null;
+  }
+
   subscribe(listener: TrainingSyncStateListener): () => void {
     this.listeners.add(listener);
     listener(this.state);

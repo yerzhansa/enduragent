@@ -193,6 +193,8 @@ export class PlanCreationBackend {
   planStateReadFails = false;
   planListReadFails = false;
   planningRequestsReadFails = false;
+  syncFails = false;
+  syncs = 0;
   private sequence = 0;
   private instant = 883_612_800_000;
   readonly icuFtp = createFakeIcuSportSettings(
@@ -401,6 +403,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
           }
         }
         if (request.method === "sync") {
+          this.syncs += 1;
           const empty = { total: 0, visible: 0, restrictions: [], other: 0 };
           return [
             JSON.stringify({ event: { phase: "started", completed: 0, total: 1 } }),
@@ -408,7 +411,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
             JSON.stringify({
               schemaVersion: 1,
               published: false,
-              referenceSucceeded: true,
+              referenceSucceeded: !this.syncFails,
               requests: { store: 0, reference: 0, total: 0 },
               droppedActivities: { overall: empty, recent7Days: empty },
             }),

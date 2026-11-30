@@ -152,6 +152,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · 無計畫",
+      "syncFailed": {
+        "body": "intervals.icu 於 {{time}} 沒有回應。之前的騎乘和回顧仍保留在這裡。",
+        "settings": "在設定中重新登入"
+      },
       "unavailable": "無法讀取騎乘。請重試。",
       "untitled": "騎乘",
       "verdict": {

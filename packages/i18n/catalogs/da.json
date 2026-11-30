@@ -152,6 +152,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · ingen træningsplan",
+      "syncFailed": {
+        "body": "intervals.icu svarede ikke kl. {{time}}. Dine tidligere ture og gennemgange er her stadig.",
+        "settings": "Log ind igen i Indstillinger"
+      },
       "unavailable": "Turene kunne ikke læses. Prøv igen.",
       "untitled": "Tur",
       "verdict": {

@@ -152,6 +152,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · nessun piano",
+      "syncFailed": {
+        "body": "Alle {{time}} intervals.icu non ha risposto. Le tue uscite e revisioni precedenti sono ancora qui.",
+        "settings": "Accedi di nuovo nelle impostazioni"
+      },
       "unavailable": "Impossibile leggere le uscite. Riprova.",
       "untitled": "Uscita",
       "verdict": {

@@ -219,6 +219,8 @@ export type CatalogKey =
   | "activity.review.stats.weightedPower"
   | "activity.review.subtitle"
   | "activity.review.subtitleNoPlan"
+  | "activity.review.syncFailed.body"
+  | "activity.review.syncFailed.settings"
   | "activity.review.unavailable"
   | "activity.review.untitled"
   | "activity.review.verdict.afterAnswer"

@@ -12508,6 +12508,14 @@
       "sourceHash": "94d6e9d536db64ad8bc1aae2aaa0bb104f9f4e98c327931e3516151e3eab7f79",
       "translatedBy": "model"
     },
+    "activity.review.syncFailed.body": {
+      "sourceHash": "d487af82574de2d39ff6c05a0e852738f945e8648da5080a1f734ee0141a87a6",
+      "translatedBy": "model"
+    },
+    "activity.review.syncFailed.settings": {
+      "sourceHash": "5f53bcd199815272e33009013c8b1823c04a2d9810bcafbf0149def375e29334",
+      "translatedBy": "model"
+    },
     "setup.error.claudeCliCheckFailed": {
       "sourceHash": "6d86fff9f58df7e1878bbd321b98883379cf5a154edfce78edc00f1dbe8d3afa",
       "translatedBy": "model"

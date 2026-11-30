@@ -152,6 +152,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · geen trainingsschema",
+      "syncFailed": {
+        "body": "intervals.icu reageerde om {{time}} niet. Je eerdere ritten en controles staan er nog.",
+        "settings": "Opnieuw aanmelden in Instellingen"
+      },
       "unavailable": "De ritten konden niet worden gelezen. Probeer het opnieuw.",
       "untitled": "Rit",
       "verdict": {

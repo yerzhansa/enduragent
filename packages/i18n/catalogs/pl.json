@@ -152,6 +152,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · brak planu",
+      "syncFailed": {
+        "body": "O {{time}} intervals.icu nie odpowiedział. Twoje wcześniejsze przejazdy i przeglądy nadal tu są.",
+        "settings": "Zaloguj się ponownie w ustawieniach"
+      },
       "unavailable": "Nie udało się odczytać przejazdów. Spróbuj ponownie.",
       "untitled": "Przejazd",
       "verdict": {

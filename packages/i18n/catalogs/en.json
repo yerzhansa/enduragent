@@ -256,6 +256,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · no Plan",
+      "syncFailed": {
+        "body": "intervals.icu did not answer at {{time}}. Your earlier rides and reviews are still here.",
+        "settings": "Sign in again in Settings"
+      },
       "unavailable": "The rides could not be read. Try again.",
       "untitled": "Ride",
       "verdict": {
