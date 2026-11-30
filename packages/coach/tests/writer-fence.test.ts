@@ -115,7 +115,7 @@ describe("legacy writer fence", () => {
     await expect(fence.fenced()).resolves.toBe(false);
   });
 
-  it.each(["in-progress", "review"] as const)(
+  it.each<"in-progress" | "review">(["in-progress", "review"])(
     "fences legacy writes while a Chat Plan Creation is %s",
     async (status) => {
       const test = await fixture(status);
@@ -140,7 +140,7 @@ describe("legacy writer fence", () => {
     await expect(fence.fenced()).resolves.toBe(true);
   });
 
-  it.each(["closed", "discarded"] as const)(
+  it.each<"closed" | "discarded">(["closed", "discarded"])(
     "keeps Chat authority after the Chat Plan is %s",
     async (status) => {
       const test = await fixture(status);

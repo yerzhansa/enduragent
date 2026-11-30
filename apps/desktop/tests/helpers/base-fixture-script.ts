@@ -11,17 +11,18 @@ export function createBaseFixtureScript(
 ): DesktopFixtureScript {
   return {
     onRequest(value) {
-      const request = value as { readonly method: string };
-      if (request.method === "getSetupStatus") {
+      const method =
+        typeof value === "object" && value !== null && "method" in value ? value.method : null;
+      if (method === "getSetupStatus") {
         return response({
           schemaVersion: 1,
           durableTrainingData: true,
         });
       }
-      if (request.method === "getAthleteState") {
+      if (method === "getAthleteState") {
         return response(athleteState);
       }
-      if (request.method === "getRuntimeConfig") {
+      if (method === "getRuntimeConfig") {
         return response({
           schemaVersion: 3,
           llm: { provider: "codex-agent", model: "fixture", credential_configured: true },
@@ -46,16 +47,14 @@ export function createBaseFixtureScript(
           },
         });
       }
-      if (request.method === "getUnitsPreference")
-        return response({ value: "metric", source: "default" });
-      if (request.method === "getChatQueue")
-        return response({ schemaVersion: 1, revision: 0, items: [] });
-      if (request.method === "hasSession") return response({ hasSession: false });
-      if (request.method === "getCoachDecision") return response({ decision: null });
-      if (request.method === "getTranscriptPage") {
+      if (method === "getUnitsPreference") return response({ value: "metric", source: "default" });
+      if (method === "getChatQueue") return response({ schemaVersion: 1, revision: 0, items: [] });
+      if (method === "hasSession") return response({ hasSession: false });
+      if (method === "getCoachDecision") return response({ decision: null });
+      if (method === "getTranscriptPage") {
         return response({ schemaVersion: 1, status: "page", turns: [], nextCursor: null });
       }
-      if (request.method === "getSpendSummary") {
+      if (method === "getSpendSummary") {
         return response({
           schemaVersion: 1,
           status: "available",
@@ -65,7 +64,7 @@ export function createBaseFixtureScript(
           month: { month: "1998-08", amountUsd: 0 },
         });
       }
-      throw new TypeError(`unexpected fixture method ${request.method}`);
+      throw new TypeError(`unexpected fixture method ${String(method)}`);
     },
   };
 }

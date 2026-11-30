@@ -34,6 +34,7 @@ import {
   type CoachDecisionReadModel,
   type CoachEngine,
   type CoachOperations,
+  type GetPlanningReadModelRpcResult,
   type PlanCreationCardModel,
   type PlanCreationOperations,
   type PlanChangeOperations,
@@ -2918,9 +2919,9 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
       resumed: true,
     }));
     const getChatQueue = vi.fn(async () => ({ schemaVersion: 1 as const, revision: 0, items: [] }));
-    const getPlanningReadModel = vi.fn(async () => ({
-      schemaVersion: 1 as const,
-      status: "no-plan" as const,
+    const getPlanningReadModel = vi.fn(async (): Promise<GetPlanningReadModelRpcResult> => ({
+      schemaVersion: 1,
+      status: "no-plan",
       asOfDateKey: 20260826,
       plan: null,
     }));
