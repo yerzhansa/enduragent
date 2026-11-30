@@ -308,6 +308,13 @@
           "openedOn": "Written on {{date}} at {{time}}, when you opened this ride again, {{from}}"
         }
       },
+      "waiting": {
+        "body": "Your bike computer or training app has not sent the file to intervals.icu yet, or intervals.icu is still processing it. The review starts by itself when the file arrives.",
+        "checkNow": "Check now",
+        "lastChecked": "Last checked {{time}}.",
+        "lastCheckedOn": "Last checked on {{date}} at {{time}}.",
+        "title": "Waiting for this ride’s file"
+      },
       "zones": {
         "label": "Zone 1 {{zone1}} percent, Zone 2 {{zone2}} percent, Zone 3 {{zone3}} percent, Zone 4 and above {{zone4Up}} percent",
         "title": "Time in power zones",
@@ -315,13 +322,6 @@
         "zone2": "Zone 2 · {{time}}",
         "zone3": "Zone 3 · {{time}}",
         "zone4Up": "Zone 4 and above · {{time}}"
-      },
-      "waiting": {
-        "body": "Your bike computer or training app has not sent the file to intervals.icu yet, or intervals.icu is still processing it. The review starts by itself when the file arrives.",
-        "checkNow": "Check now",
-        "lastChecked": "Last checked {{time}}.",
-        "lastCheckedOn": "Last checked on {{date}} at {{time}}.",
-        "title": "Waiting for this ride’s file"
       }
     }
   },
