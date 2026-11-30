@@ -7,6 +7,8 @@ description: Model-check the six state machines behind the desktop Calendar and 
 
 The Calendar and Activity review hide six state machines. Each one is a small TLA+ model in `model/` and a discriminated union with one pure transition function in `packages/engine/src/planning/`. The models check every order of a few steps. The engine tests walk every event sequence of the real transition functions up to a fixed depth, with the same rules, and replay each path the models found as a named test.
 
+Sync commit: `96031cc80`. The six models and rules below were last confirmed against the engine and coach code at that commit.
+
 ## The six machines
 
 | Machine | Model | Engine module | Engine test |
@@ -28,12 +30,13 @@ Each rule is a TLA+ invariant with the same name. The test's walk checks it as a
 |---|---|---|
 | `NeverUndoneByItself` | An edit, move or delete made in intervals.icu is replaced without the athlete pressing Put back on that version, or a drag in the app never reaches intervals.icu. | `refreshes the card instead of putting back over a newer edit`, `does not send the Plan's version over an edit made in intervals.icu`, `sees a move made in intervals.icu and keeps it through a later coach change`, `closes the card when the athlete deleted a workout the coach then removed`, `deletes an edited workout on Put back once the coach removed it from the Plan`, `sends a drag of a kept edit to intervals.icu and keeps it the athlete's`, `sends a drag though the Plan's text for the workout changed before the run`, `shows the card when intervals.icu changed after a drag` |
 | `APlanWorkoutIsNeverAbandoned` (engine only) | A Plan Workout's event becomes the athlete's own while the Plan still has the workout, so it is never sent again. | `takes a dragged workout off intervals.icu until its new week is due`, `keeps a moving kept edit as the athlete's when the Plan drops the workout` |
-| `KeptEditReplacedOnlyWhenFlagged` | A kept edit is replaced by a coach change not marked "Replaces your intervals.icu edit", including after the athlete drags it, puts it back, or drags it out of the window and back. | `marks a coach change shown before a Keep as replacing the athlete's edit`, `never rewrites a kept edit for an unmarked Plan change`, `keeps a kept edit the athlete's after a drag out, a new edit and Put back`, `keeps a kept edit the athlete's after a drag out, a delete in intervals.icu and Put back` |
+| `KeptEditReplacedOnlyWhenFlagged` | A kept edit is replaced by a coach change not marked "Replaces your intervals.icu edit", including after the athlete drags it, puts it back, or drags it out of the window and back. | `marks a coach change shown before a Keep as replacing the athlete's edit`, `never rewrites a kept edit for an unmarked Plan change`, `keeps a kept edit the athlete's after a drag out, a new edit and Put back`, `keeps a kept edit the athlete's after a drag out, a delete in intervals.icu and Put back` (and coach `plan-change-kept-edits.test.ts`: `marks a coach change over a kept edit as replacing it`, `sends the coach's version over a kept edit only after Approve replaces it`, `keeps the athlete's edit and the Plan's kept version on Approve, keep my`, `re-proposes a coach change that a Keep superseded, marked as updated`, `refuses a plain Apply that would replace a kept edit`) |
 | `CardOnlyForRealChanges` | "Changed in intervals.icu" appears though nobody changed anything. | `does not open the card when intervals.icu only stored our write in its own format` |
 | `NoRewriteOfSameWorkout` | The app rewrites a workout that already matches. | `keeps every rule on every path of up to nine steps` (icu-copy), `sends one update for an event found without a receipt, and leaves an unknown one alone` |
 | `MissedIsTrue` | Missed shows before a sync covered the day. | `says Not synced yet, not Missed, the morning after when no sync has run`, `corrects a Missed by itself when a late sync brings the ride` |
 | `RemovedIsNeverMissed` | A workout removed by the athlete shows Missed. | `never counts Removed by you as Missed or as planned time` |
 | `OnlyConfirmedCounts` | An unconfirmed ride counts as done. | `does not count an unconfirmed ride` |
+| `RaceOnlyForAnEventRiddenOnItsDay` | A regular workout shows Race, or a confirmed event ridden on another day shows Race instead of Moved. | `calls a confirmed ride on an event Race on its day, Moved on another day, and counts both done` |
 | `RideOnTheDayIsSuggested` | A ride on the day a kept move set gets no "Is this it?". | `suggests a ride on the day a kept intervals.icu move set` |
 | `NoReplyWithoutAsking` | The coach spends a reply nobody asked for. | `never rewrites a kept text by itself`, `tries a text the model failed again only when the athlete asks` |
 | `OpenAfterModelFailureSpendsNothing` | Opening a text the model failed to write spends another reply, instead of showing the failure and Write again. | `tries a text the model failed again only when the athlete asks`, `records whether the model failed or the write was interrupted` |
@@ -54,7 +57,7 @@ Each rule is a TLA+ invariant with the same name. The test's walk checks it as a
 | `LocalFirst` | A failed cleanup reopens the old Plan. | `closes the Plan locally before any cleanup runs` |
 | `YourChangesAreNotDeletedByItself` | End or Replace deletes a workout the athlete changed in intervals.icu, or one changed again after the confirm. | `lists the workouts the athlete changed apart and removes only the ticked version`, `keeps a ticked change the athlete then moved to another day` |
 
-Each machine's walk test (`keeps every rule on every path…`) checks all of that machine's rules at once. The two rules marked "engine only" have no TLA+ invariant: the models clear their evidence and text state in ways the engine cannot, so only the walks see these cases.
+Each machine's walk test (`keeps every rule on every path…`) checks all of that machine's rules at once. The three rules marked "engine only" have no TLA+ invariant: the models clear their evidence and text state in ways the engine cannot, so only the walks see these cases.
 
 The walks are wider than the models in four places:
 
@@ -62,7 +65,8 @@ The walks are wider than the models in four places:
 - The End walk lets a day pass before the cleanup and lets the athlete edit again after the confirm.
 - The FTP walk keeps a planned test as evidence after Keep, as intervals.icu does.
 - The coach text walk lets the app quit mid-write while the page stays open, and checks `NeverStuckWriting` on top of the model's rules.
-- The coach text walk and model both let the file's data arrive at any point, let the wait for it be given up 3 days after the ride, and let a device record with the file join a typed-in ride. Laps arrive only for a ride matched to a Plan Workout. The app also holds a first review in memory while that ride's laps are being read, for up to 30 s; neither covers that wait, which only narrows when laps can arrive after a review.
+
+The coach text walk and model both let the file's data arrive at any point, let the wait for it be given up 3 days after the ride, and let a device record with the file join a typed-in ride. Laps arrive only for a ride matched to a non-event Plan Workout (a ride confirmed to a race/event uses hourly power from the file instead of step laps). The app also holds a first review in memory while that ride's laps are being read, for up to 30 s; neither covers that wait, which only narrows when laps can arrive after a review.
 
 ## Run the models
 
@@ -126,8 +130,10 @@ The weeks model checks only the order at the first Approve: the chosen FTP is se
 - The settings sync after the Approve transaction. It runs only when intervals.icu's FTP is not in the store yet, and outside the FTP lock, so another drain trigger can send first.
 - A write that lands while its answer is lost, and a crash after the write. The model has no such branch and reaches both only through `YouSetFtpInIcu`, then `icu`. Before the write, the code records in `plan_start_ftp` that this Plan is setting the chosen FTP. If that record fails, nothing is written. A later reread that finds the chosen number counts `set` for this Plan, and never for another Plan. That holds in the same Approve, at a Retry after the answer and the reread were both lost, and after a crash anywhere after the record. Three cases still come back wrong:
   - The athlete types the same number in intervals.icu after a write whose result the app never learned. The app counts it as its own `set`.
-  - The answer and the reread are both lost, and the Plan then ends before a Retry, or the Retry's reread fails too and the store's synced FTP is used. Plan details say "not set" or `icu`, and FTP history says "Set by you in intervals.icu".
+  - The answer and the reread are both lost, and the Plan then ends before a Retry, or the Retry's reread fails too and the store's synced FTP is used. `plan_start_ftp` stays `attempted` or records `icu-has` instead of `written`, and FTP history says "Set by you in intervals.icu".
   - The answer and the reread are both lost, and the athlete then presses "Send with targets by feel", which no reread follows. With nothing in the store yet, the Plan goes by feel and the weeks can go out without steps, though intervals.icu holds the FTP the app set. Once the sync has landed it, the outcome is `icu`. FTP history says "Set by you in intervals.icu" in both.
 - An FTP already in the store. The code approves on it as `icu` even when the reread fails or intervals.icu is not connected. The model needs `conn` for `icu`.
+
+The icu model has one workout, so it does not cover multi-workout Change Sets or the split transaction between applying the Plan change and handing kept edits back to the Plan. `packages/coach/src/plan-change-kept-edits.ts` and `packages/coach/tests/plan-change-kept-edits.test.ts` guard that layer: `admitKeptEdits` refuses a plain `plan_change.apply` over any kept edit, `keepChange` re-proposes a pending coach change, and `approveChange` hands kept edits back to the Plan only after `plan_change.apply` succeeds (so a failed Approve or a crash between the two leaves the athlete's edit owned by `"athlete-edit"`).
 
 The plan model has one old Plan, so it cannot see a chain of Replaces. The calendar drain holds the new Plan while any closed Plan's cleanup is not verified, not only the newest. `packages/coach/tests/plan-calendar-cleanup-barrier.test.ts` guards that: `holds the new Plan behind an older failed cleanup after a later replacement's cleanup verifies`.
