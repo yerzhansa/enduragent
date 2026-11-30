@@ -30,6 +30,23 @@ function read(extra: Partial<PlanCalendarFtpRead> = {}): PlanCalendarFtpRead {
   };
 }
 
+function written(
+  watts: number,
+  outcome: PlanCalendarFtpRead["outcome"] = "written",
+): PlanCalendarFtpRead {
+  const line = { watts, dateKey: 19980819, source: "intervals" } as const;
+  return read({
+    current: line,
+    history: [{ watts: 282, dateKey: 19980713, source: "intervals" }, line],
+    proposal: { kind: "none" },
+    outcome,
+  });
+}
+
+function sheetRead(state: FtpPanelState | undefined): PlanCalendarFtpRead | null {
+  return state?.kind === "ready" && state.open && state.checking !== true ? state.read : null;
+}
+
 function harness(reads: (() => Promise<PlanCalendarRpcResult>)[] = []) {
   const states: FtpPanelState[] = [];
   const answer = vi.fn(async (): Promise<PlanCalendarRpcResult> => read({ outcome: "none" }));
@@ -67,6 +84,7 @@ describe("the FTP panel controller", () => {
     const test = harness();
     await test.controller.load();
     test.controller.open();
+    await vi.waitFor(() => expect(sheetRead(test.last())).not.toBeNull());
     let finish: (value: PlanCalendarRpcResult) => void = () => undefined;
     test.answer.mockImplementationOnce(
       () =>
@@ -109,5 +127,85 @@ describe("the FTP panel controller", () => {
     await test.controller.load();
     await test.controller.answer("keep");
     expect(test.answer).not.toHaveBeenCalled();
+  });
+
+  it("shows the loading line, not the earlier read, until the read on open lands", async () => {
+    let finish: (value: PlanCalendarRpcResult) => void = () => undefined;
+    const test = harness([
+      async () => read(),
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    ]);
+    await test.controller.load();
+    test.controller.open();
+    expect(sheetRead(test.last())).toBeNull();
+    await test.controller.answer("use");
+    expect(test.answer).not.toHaveBeenCalled();
+    finish(read({ proposal: { kind: "none" } }));
+    await vi.waitFor(() =>
+      expect(sheetRead(test.last())).toMatchObject({ proposal: { kind: "none" } }),
+    );
+  });
+
+  it("says the FTP is unavailable when the read on open fails, rather than show the earlier read", async () => {
+    const test = harness([async () => read(), () => Promise.reject(new Error("offline"))]);
+    await test.controller.load();
+    test.controller.open();
+    await vi.waitFor(() => expect(test.last()).toEqual({ kind: "unavailable", open: true }));
+  });
+
+  it("keeps a background read from overwriting an answer in flight or the FTP it wrote", async () => {
+    let finishAnswer: (value: PlanCalendarRpcResult) => void = () => undefined;
+    let finishLoad: (value: PlanCalendarRpcResult) => void = () => undefined;
+    const test = harness([
+      async () => read(),
+      async () => read(),
+      () =>
+        new Promise((resolve) => {
+          finishLoad = resolve;
+        }),
+    ]);
+    await test.controller.load();
+    test.controller.open();
+    await vi.waitFor(() => expect(sheetRead(test.last())).not.toBeNull());
+    test.answer.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishAnswer = resolve;
+        }),
+    );
+    const pending = test.controller.answer("use");
+    const background = test.controller.load();
+    expect(test.last()).toMatchObject({ busy: "use" });
+    finishAnswer(written(291));
+    await pending;
+    finishLoad(read());
+    await background;
+    expect(test.last()).toMatchObject({
+      busy: null,
+      notice: "written",
+      read: { current: { watts: 291 }, proposal: { kind: "none" } },
+    });
+  });
+
+  it("keeps the written notice while the FTP stays the one written, and drops it once a later read brings another", async () => {
+    const test = harness([
+      async () => read(),
+      async () => read(),
+      async () => written(291, "none"),
+      async () => written(300, "none"),
+    ]);
+    await test.controller.load();
+    test.controller.open();
+    await vi.waitFor(() => expect(sheetRead(test.last())).not.toBeNull());
+    test.answer.mockResolvedValueOnce(written(291));
+    await test.controller.answer("use");
+    expect(test.last()).toMatchObject({ notice: "written" });
+    await test.controller.load();
+    expect(test.last()).toMatchObject({ notice: "written", read: { current: { watts: 291 } } });
+    await test.controller.load();
+    expect(test.last()).toMatchObject({ notice: "none", read: { current: { watts: 300 } } });
   });
 });

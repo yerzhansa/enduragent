@@ -133,7 +133,7 @@ export function FtpSheet(props: {
           {say("activity.review.ftp.close")}
         </Button>
       </div>
-      {props.state.kind === "loading" ? (
+      {props.state.kind === "loading" || (props.state.kind === "ready" && props.state.checking) ? (
         <p className="m-0 text-sm text-ink-2" role="status">
           {say("activity.review.ftp.loading")}
         </p>
@@ -143,7 +143,7 @@ export function FtpSheet(props: {
           {say("activity.review.ftp.unavailable")}
         </p>
       ) : null}
-      {props.state.kind === "ready" ? (
+      {props.state.kind === "ready" && !props.state.checking ? (
         <Body state={props.state} actions={props.actions} heading={heading} />
       ) : null}
     </aside>
