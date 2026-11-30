@@ -133,17 +133,19 @@ export function FtpSheet(props: {
           {say("activity.review.ftp.close")}
         </Button>
       </div>
-      {props.state.kind === "loading" || (props.state.kind === "ready" && props.state.checking) ? (
+      {props.state.kind === "loading" ||
+      (props.state.kind === "ready" && props.state.sheetRead === "checking") ? (
         <p className="m-0 text-sm text-ink-2" role="status">
           {say("activity.review.ftp.loading")}
         </p>
       ) : null}
-      {props.state.kind === "unavailable" ? (
+      {props.state.kind === "unavailable" ||
+      (props.state.kind === "ready" && props.state.sheetRead === "failed") ? (
         <p className="m-0 text-sm text-warn" role="alert">
           {say("activity.review.ftp.unavailable")}
         </p>
       ) : null}
-      {props.state.kind === "ready" && !props.state.checking ? (
+      {props.state.kind === "ready" && props.state.sheetRead === "fresh" ? (
         <Body state={props.state} actions={props.actions} heading={heading} />
       ) : null}
     </aside>

@@ -44,20 +44,26 @@ function written(
 }
 
 function sheetRead(state: FtpPanelState | undefined): PlanCalendarFtpRead | null {
-  return state?.kind === "ready" && state.open && state.checking !== true ? state.read : null;
+  return state?.kind === "ready" &&
+    state.open &&
+    state.sheetRead !== "checking" &&
+    state.sheetRead !== "failed"
+    ? state.read
+    : null;
 }
 
 function harness(reads: (() => Promise<PlanCalendarRpcResult>)[] = []) {
   const states: FtpPanelState[] = [];
   const answer = vi.fn(async (): Promise<PlanCalendarRpcResult> => read({ outcome: "none" }));
   const written = vi.fn();
+  const reader = vi.fn(async () => (reads.shift() ?? (async () => read()))());
   const controller = createFtpController({
-    read: vi.fn(async () => (reads.shift() ?? (async () => read()))()),
+    read: reader,
     answer,
     publish: (state) => states.push(state),
     written,
   });
-  return { controller, states, answer, written, last: () => states.at(-1) };
+  return { controller, states, answer, written, reader, last: () => states.at(-1) };
 }
 
 describe("the FTP panel controller", () => {
@@ -149,23 +155,29 @@ describe("the FTP panel controller", () => {
     );
   });
 
-  it("says the FTP is unavailable when the read on open fails, rather than show the earlier read", async () => {
+  it("says the FTP could not be read when the read on open fails, without showing the earlier read, and keeps it for the page", async () => {
     const test = harness([async () => read(), () => Promise.reject(new Error("offline"))]);
     await test.controller.load();
     test.controller.open();
-    await vi.waitFor(() => expect(test.last()).toEqual({ kind: "unavailable", open: true }));
+    await vi.waitFor(() =>
+      expect(test.last()).toMatchObject({
+        kind: "ready",
+        open: true,
+        sheetRead: "failed",
+        read: { current: { watts: 282 }, proposal: { kind: "shown" } },
+      }),
+    );
+    expect(sheetRead(test.last())).toBeNull();
+    await test.controller.answer("use");
+    expect(test.answer).not.toHaveBeenCalled();
   });
 
-  it("keeps a background read from overwriting an answer in flight or the FTP it wrote", async () => {
+  it("keeps a background read from overwriting an answer in flight or the FTP it wrote, and reads once the answer lands", async () => {
     let finishAnswer: (value: PlanCalendarRpcResult) => void = () => undefined;
-    let finishLoad: (value: PlanCalendarRpcResult) => void = () => undefined;
     const test = harness([
       async () => read(),
       async () => read(),
-      () =>
-        new Promise((resolve) => {
-          finishLoad = resolve;
-        }),
+      async () => written(291, "none"),
     ]);
     await test.controller.load();
     test.controller.open();
@@ -177,17 +189,47 @@ describe("the FTP panel controller", () => {
         }),
     );
     const pending = test.controller.answer("use");
-    const background = test.controller.load();
+    await test.controller.load();
     expect(test.last()).toMatchObject({ busy: "use" });
+    expect(test.reader, "a read went out while the answer was in flight").toHaveBeenCalledTimes(2);
     finishAnswer(written(291));
     await pending;
-    finishLoad(read());
-    await background;
-    expect(test.last()).toMatchObject({
-      busy: null,
-      notice: "written",
-      read: { current: { watts: 291 }, proposal: { kind: "none" } },
-    });
+    await vi.waitFor(() => expect(test.reader).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() =>
+      expect(test.last()).toMatchObject({
+        busy: null,
+        notice: "written",
+        read: { current: { watts: 291 }, proposal: { kind: "none" } },
+      }),
+    );
+  });
+
+  it("reads again once an answer that wrote nothing lands, when a read was asked for while it was in flight", async () => {
+    let finishAnswer: (value: PlanCalendarRpcResult) => void = () => undefined;
+    const test = harness([
+      async () => read(),
+      async () => read(),
+      async () => written(300, "none"),
+    ]);
+    await test.controller.load();
+    test.controller.open();
+    await vi.waitFor(() => expect(test.reader).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    test.answer.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishAnswer = resolve;
+        }),
+    );
+    const pending = test.controller.answer("use");
+    await test.controller.load();
+    finishAnswer(read({ outcome: "unavailable" }));
+    await pending;
+    expect(test.answer).toHaveBeenCalledOnce();
+    expect(test.written).not.toHaveBeenCalled();
+    await vi.waitFor(() =>
+      expect(test.last()).toMatchObject({ busy: null, read: { current: { watts: 300 } } }),
+    );
   });
 
   it("keeps the written notice while the FTP stays the one written, and drops it once a later read brings another", async () => {
@@ -199,7 +241,8 @@ describe("the FTP panel controller", () => {
     ]);
     await test.controller.load();
     test.controller.open();
-    await vi.waitFor(() => expect(sheetRead(test.last())).not.toBeNull());
+    await vi.waitFor(() => expect(test.reader).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve, 0));
     test.answer.mockResolvedValueOnce(written(291));
     await test.controller.answer("use");
     expect(test.last()).toMatchObject({ notice: "written" });

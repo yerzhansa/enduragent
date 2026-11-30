@@ -61,7 +61,7 @@ function ftp(proposal: PlanCalendarFtpProposal = { kind: "none" }): FtpPanelStat
     proposal,
     outcome: "none",
   };
-  return { kind: "ready", read, open: false, busy: null, notice: "none", checking: false };
+  return { kind: "ready", read, open: false, busy: null, notice: "none", sheetRead: "fresh" };
 }
 
 function shown(read: ReturnType<typeof rides>): PlanCalendarRide {

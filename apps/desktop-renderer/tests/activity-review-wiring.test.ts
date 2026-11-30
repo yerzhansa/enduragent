@@ -91,7 +91,12 @@ function started(
 
 function sheetShowsRead(): boolean {
   const panel = store.getState().ftpPanel;
-  return panel.kind === "ready" && panel.open && panel.checking !== true;
+  return (
+    panel.kind === "ready" &&
+    panel.open &&
+    panel.sheetRead !== "checking" &&
+    panel.sheetRead !== "failed"
+  );
 }
 
 afterEach(() => {
