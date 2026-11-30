@@ -8,11 +8,11 @@
     "should_trigger": true
   },
   {
-    "query": "Verify the Enduragent desktop Training page after the sync-retry change. Check its panel order, recovery state, ride-review navigation, and export requests through the mapped executors.",
+    "query": "Verify the Enduragent desktop Activity review page after the sync-retry change. Check the sync-failed banner, ride match confirmation, coach verdict, and sidebar sync recovery through the mapped executors.",
     "should_trigger": true
   },
   {
-    "query": "Use $verify-enduragent to verify Plan: No active Plan, Start a Plan, and the isolated calendar seven-day window.",
+    "query": "Use $verify-enduragent to verify Calendar: No Plan yet, Start a Plan in Chat, the four-week grid, workout sheet actions, and Plan details.",
     "should_trigger": true
   },
   {
