@@ -66,12 +66,9 @@ import {
   createAnchorRepository,
   createChatPlanOutboxRepository,
   createChatAttachmentRepository,
-  createCanonicalActivityReader,
-  createIntervalsSourceRepository,
   createTrainingCoverageReader,
   createTrainingHistoryReader,
   createTrustedActivitySourceResolver,
-  H,
   type AnchorRepository,
 } from "@enduragent/kernel/store";
 import { createReferenceCapturePlan } from "@enduragent/kernel/reference/capture";
@@ -143,36 +140,6 @@ import {
 } from "./store-runtime.js";
 import { createCoachOperations, type CoachOperationsDependencies } from "./operations.js";
 import { createSpendMeterService, type SpendMeterService } from "./spend-meter.js";
-import { createStoredActivityAnalysisService } from "./activity-analysis-service.js";
-import { createAerobicDriftAnalyzer } from "./aerobic-drift.js";
-import {
-  createProviderActivityAnalysisClientAccess,
-  createProviderActivityStreamReader,
-} from "./activity-analysis-provider.js";
-import {
-  createProviderActivityBestEffortsArchive,
-  createProviderActivityHistogramArchive,
-  createProviderActivityIntervalsArchive,
-  createProviderActivityPowerHeartRateArchive,
-  createProviderActivityStreamArchive,
-} from "./activity-analysis-archive.js";
-import {
-  createIntervalReviewAnalyzer,
-  createProviderActivityIntervalReader,
-} from "./activity-interval-review.js";
-import {
-  createBestEffortAnalyzer,
-  createProviderActivityBestEffortReader,
-} from "./activity-best-efforts.js";
-import {
-  createHeartRateDistributionAnalyzer,
-  createPowerDistributionAnalyzer,
-  createProviderActivityHistogramReader,
-} from "./activity-distribution.js";
-import {
-  createPowerHeartRateAnalyzer,
-  createProviderActivityPowerHeartRateReader,
-} from "./activity-power-heart-rate.js";
 import { createTrainingExportService } from "./training-export.js";
 import { createPlanCalendarOperations, dateKeyOfMsIn } from "./plan-calendar-operations.js";
 import type { LocalCoachOperations } from "./composition-operations.js";
@@ -1008,7 +975,6 @@ export async function createLocalCoachComposition(
       archiveRoot: input.home.archiveDir,
       now,
     });
-    const canonicalActivities = createCanonicalActivityReader(input.context.store);
     const trainingHistory = createTrainingHistorySource({
       facts: createTrainingHistoryReader(input.context.store),
       coverage: createTrainingCoverageReader(input.context.store),
@@ -1577,63 +1543,7 @@ export async function createLocalCoachComposition(
       store: input.context.store,
     });
     const analysisCrypto = createNodeCrypto();
-    const analysisSources = createIntervalsSourceRepository(input.context.store, (fields) => {
-      if (fields.length === 0) throw new TypeError("empty key tuple");
-      return H(analysisCrypto, ...(fields as [string | number, ...(string | number)[]]));
-    });
-    const providerAccess = createProviderActivityAnalysisClientAccess({
-      credentials: options.liveIntervals,
-    });
-    const archiveDependencies = {
-      archive: analysisImport.archive,
-      store: input.context.store,
-      sources: analysisSources,
-      runExclusive: <T>(work: () => Promise<T>) => runtime.runExclusive(work),
-      now,
-    };
-    const providerStreams = createProviderActivityStreamReader({
-      access: providerAccess,
-      archive: createProviderActivityStreamArchive({
-        ...archiveDependencies,
-      }),
-    });
-    const providerIntervals = createProviderActivityIntervalReader({
-      access: providerAccess,
-      archive: createProviderActivityIntervalsArchive({ ...archiveDependencies }),
-    });
-    const providerBestEfforts = createProviderActivityBestEffortReader({
-      access: providerAccess,
-      archive: createProviderActivityBestEffortsArchive({ ...archiveDependencies }),
-    });
-    const providerHistograms = createProviderActivityHistogramReader({
-      access: providerAccess,
-      archive: createProviderActivityHistogramArchive({ ...archiveDependencies }),
-    });
-    const providerPowerHeartRate = createProviderActivityPowerHeartRateReader({
-      access: providerAccess,
-      archive: createProviderActivityPowerHeartRateArchive({ ...archiveDependencies }),
-    });
     const trustedActivitySources = createTrustedActivitySourceResolver(input.context.store);
-    const activityAnalysis = createStoredActivityAnalysisService({
-      store: input.context.store,
-      activities: canonicalActivities,
-      sources: trustedActivitySources,
-      analyzers: {
-        aerobicDrift: createAerobicDriftAnalyzer({
-          activities: canonicalActivities,
-          provider: providerStreams,
-        }),
-        intervals: createIntervalReviewAnalyzer({ provider: providerIntervals }),
-        bestEfforts: createBestEffortAnalyzer({ provider: providerBestEfforts }),
-        powerDistribution: createPowerDistributionAnalyzer({ provider: providerHistograms }),
-        heartRateDistribution: createHeartRateDistributionAnalyzer({
-          provider: providerHistograms,
-        }),
-        powerHeartRate: createPowerHeartRateAnalyzer({ provider: providerPowerHeartRate }),
-      },
-      runCacheWrite: (work) => runtime.runExclusive(work),
-      now,
-    });
     const trainingExport = createTrainingExportService({
       credentials: options.liveIntervals,
       sources: trustedActivitySources,
@@ -1860,8 +1770,6 @@ export async function createLocalCoachComposition(
           timezone: activeTimezone,
           now,
         }).getPlanningReadModel(request),
-      getActivityAnalysis: (request, signal) =>
-        activityAnalysis.getActivityAnalysis(request, signal),
       exportTrainingFile: (request, signal) => trainingExport.export(request, signal),
       ...planningRequestOperations,
       "plan.list": planCreationOperations["plan.list"],
