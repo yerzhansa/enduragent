@@ -7,6 +7,11 @@ const ZONED = rideKey(71);
 const UNZONED = rideKey(72);
 const WIDTHS = [1180, 760] as const;
 
+function streams(seconds: number, watts: number | null, heartRate: number) {
+  const time = Array.from({ length: seconds }, (_, at) => at);
+  return { time, watts: time.map(() => watts), heartrate: time.map(() => heartRate) };
+}
+
 async function seed(backend: PlanCreationBackend): Promise<string> {
   backend.setCivilDate(isoDay(TODAY));
   await backend.seedCalendarRide({
@@ -22,6 +27,7 @@ async function seed(backend: PlanCreationBackend): Promise<string> {
     icu: {
       ftp: 282,
       weightedWatts: 184,
+      streams: streams(3_300, 176, 128),
       zoneTimes: [
         { id: "Z1", secs: 600 },
         { id: "Z2", secs: 2_100 },
@@ -41,7 +47,7 @@ async function seed(backend: PlanCreationBackend): Promise<string> {
     movingS: 1_800,
     distanceM: 9_000,
     averageHeartRate: 118,
-    icu: { ftp: 282 },
+    icu: { ftp: 282, streams: streams(1_800, null, 118) },
   });
   backend.icuFtp.settings = {
     id: 77,
