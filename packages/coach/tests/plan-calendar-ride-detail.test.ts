@@ -19,6 +19,7 @@ import { createMemoryPlanCalendar } from "../../../apps/desktop/tests/helpers/pl
 import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
 import { createPlanMirrorCalendarAdapter } from "../src/planning-calendar.js";
 import { DATA_BEFORE_DEFINITION_FIT, lapFloodFit } from "./helpers/fit-file.js";
+import { NO_PLAN_CHANGES } from "./helpers/no-plan-changes.js";
 
 const MONDAY = 19980112;
 const TODAY = 19980114;
@@ -187,9 +188,7 @@ async function harness() {
       newUlid: () => String(++sequence).padStart(26, "0"),
       hlcStamp: () => ({ physicalMs: 884_764_800_000, counter: ++sequence }),
     },
-    applyChange: async () => {
-      throw new TypeError("Plan Changes are not used here");
-    },
+    changes: NO_PLAN_CHANGES,
     todayDateKey: () => TODAY,
     now: () => clock.nowMs,
     calendarConnected: () => true,

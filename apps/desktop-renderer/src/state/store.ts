@@ -13,6 +13,10 @@ import { createArchiveSlice, type ArchiveSlice } from "./archive-slice";
 import { createCalendarSlice, type CalendarSlice } from "./calendar-slice";
 import { createCalendarApproveSlice, type CalendarApproveSlice } from "./calendar-approve-slice";
 import { createCalendarChangeSlice, type CalendarChangeSlice } from "./calendar-change-slice";
+import {
+  createCalendarCoachChangeSlice,
+  type CalendarCoachChangeSlice,
+} from "./calendar-coach-change-slice";
 import { createCalendarMoveSlice, type CalendarMoveSlice } from "./calendar-move-slice";
 import { createCalendarDetailsSlice, type CalendarDetailsSlice } from "./calendar-details-slice";
 import { createActivityReviewSlice, type ActivityReviewSlice } from "./activity-review-slice";
@@ -33,6 +37,7 @@ export interface EnduragentState
     CalendarSlice,
     CalendarApproveSlice,
     CalendarChangeSlice,
+    CalendarCoachChangeSlice,
     CalendarMoveSlice,
     CalendarDetailsSlice,
     ActivityReviewSlice,
@@ -71,6 +76,7 @@ export const useEnduragentStore = create<EnduragentState>((set, get, api) => ({
   ...createCalendarSlice(set, get, api),
   ...createCalendarApproveSlice(set, get, api),
   ...createCalendarChangeSlice(set, get, api),
+  ...createCalendarCoachChangeSlice(set, get, api),
   ...createCalendarMoveSlice(set, get, api),
   ...createCalendarDetailsSlice(set, get, api),
   ...createActivityReviewSlice(set, get, api),

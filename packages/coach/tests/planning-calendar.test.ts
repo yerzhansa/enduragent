@@ -21,6 +21,7 @@ import {
   createPlanMirrorCalendarAdapter,
 } from "../src/planning-calendar.js";
 import { planWorkoutDescriber } from "../src/plan-workout-description.js";
+import { NO_PLAN_CHANGES } from "./helpers/no-plan-changes.js";
 
 const NO_ARCHIVE = {
   writeSnapshot: () => Promise.reject(new Error("No archive is used by these calendar tests.")),
@@ -246,9 +247,7 @@ async function calendarMirror(
       newUlid: () => "0".repeat(25) + "9",
       hlcStamp: () => ({ physicalMs: 1, counter: 0 }),
     },
-    applyChange: async () => {
-      throw new TypeError("Plan Change operations are not used here");
-    },
+    changes: NO_PLAN_CHANGES,
   })["plan.calendar"]({
     action: "approve-weeks",
     planId: plan.id,

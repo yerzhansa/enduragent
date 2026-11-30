@@ -20,6 +20,7 @@ import { createMemoryPlanCalendar } from "../../../apps/desktop/tests/helpers/pl
 import { checkFtp } from "../src/one-ftp.js";
 import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
 import type { RideFilePort } from "../src/ride-file-icu.js";
+import { NO_PLAN_CHANGES } from "./helpers/no-plan-changes.js";
 
 export const ATHLETE = "i1998";
 export const SET_DAY = 19980713;
@@ -119,7 +120,7 @@ export async function ftpHarness(
       newUlid: () => String(++sequence).padStart(26, "0"),
       hlcStamp: () => ({ physicalMs: clock(), counter: ++sequence }),
     },
-    applyChange: async () => ({ status: "rejected", reason: "stale-version" }) as never,
+    changes: NO_PLAN_CHANGES,
     todayDateKey: () => today,
     now: clock,
     calendarConnected: () => true,

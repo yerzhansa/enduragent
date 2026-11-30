@@ -11,6 +11,7 @@ import {
 import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
 import { todayInTZ } from "@enduragent/engine/sport";
 import { changeDetail, keepChange, putBackChange } from "./plan-calendar-changes.js";
+import { approveChange } from "./plan-change-kept-edits.js";
 import type { PlanCalendarEditDeps } from "./plan-calendar-edit.js";
 import { planDetails, saveEndChoice } from "./plan-calendar-details.js";
 import { moveWorkout } from "./plan-calendar-move.js";
@@ -152,6 +153,7 @@ export function createPlanCalendarOperations(
           return saveEndChoice(deps, request);
         case "change-detail":
         case "keep-change":
+        case "approve-change":
         case "put-back": {
           const changeDeps = {
             ...deps,
@@ -160,6 +162,7 @@ export function createPlanCalendarOperations(
           };
           if (request.action === "change-detail") return changeDetail(changeDeps, request);
           if (request.action === "keep-change") return keepChange(changeDeps, request);
+          if (request.action === "approve-change") return approveChange(changeDeps, request);
           return putBackChange(changeDeps, request);
         }
         case "save-settings":

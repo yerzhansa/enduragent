@@ -4,6 +4,7 @@ import type { useEnduragentStore } from "../state/store";
 import { opensCalendarAfterActivate } from "./approval";
 import { createApproveController, SENDING_POLL_MS } from "./approve-controller";
 import { createChangeController } from "./change-controller";
+import { createCoachChangeController } from "./coach-change-controller";
 import { createCleanupController } from "./cleanup-controller";
 import { createDetailsController, detailsEnding } from "./details-controller";
 import { createMoveController } from "./move-controller";
@@ -102,6 +103,19 @@ export function startCalendar(
     keep: () => void change.keep(),
     putBack: () => void change.putBack(),
     close: () => change.close(),
+  });
+  const coachChange = createCoachChangeController({
+    call: async (request) => (await clients.getClient()).call("plan.calendar", request),
+    readLibrary: () => store.getState().planLibrary.value,
+    readSurface: () => store.getState().planChange,
+    publish: (next) => store.getState().setPlanChange(next),
+    libraryChanged: async () => {
+      await store.getState().planLibraryActions?.refresh();
+    },
+    calendarChanged: () => void controller.refresh(),
+  });
+  store.getState().bindCoachChangeActions({
+    approve: (choice) => void coachChange.approve(choice),
   });
   const move = createMoveController({
     call: async (request) => (await clients.getClient()).call("plan.calendar", request),
@@ -266,6 +280,7 @@ export function startCalendar(
     store.getState().bindCalendarCleanupActions(null);
     store.getState().bindCalendarSettingsActions(null);
     store.getState().bindCalendarChangeActions(null);
+    store.getState().bindCoachChangeActions(null);
     store.getState().bindCalendarMoveActions(null);
     store.getState().bindCalendarDetailsActions(null);
     store.getState().bindCalendarWorkoutActions(null);

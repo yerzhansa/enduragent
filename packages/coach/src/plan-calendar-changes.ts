@@ -24,6 +24,7 @@ import {
 import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
 import { createLegacyPlanRepository } from "@enduragent/kernel-node/planning";
 import { applyWorkoutEdits, type PlanCalendarEditDeps } from "./plan-calendar-edit.js";
+import { pendingCoachChange, reproposeAfterKeep } from "./plan-change-kept-edits.js";
 
 export interface PlanCalendarChangeDeps extends PlanCalendarEditDeps {
   readonly store: SqlStore & Pick<MigratorStore, "transaction">;
@@ -238,6 +239,7 @@ export async function keepChange(
   if (current === null) return UNAVAILABLE;
   const changedSince = await unseen(deps, request, found, current.sighting);
   if (changedSince !== null) return changedSince;
+  const coach = await pendingCoachChange(deps.store, request.planId);
   const plan = sendPlan(found.workout, deps.describe);
   const probe = icuCopyKeep(found.card, current.sighting, plan, plan.planFingerprint);
   if (probe.kind !== "done") {
@@ -246,6 +248,7 @@ export async function keepChange(
   }
   if (probe.effect.kind !== "adopt-into-plan" || current.event === null) {
     await save(deps, request.planId, found, probe.copy);
+    await reproposeAfterKeep(deps, request.planId, coach, found.workout.id);
     void deps.changed();
     return { status: "change-resolved", outcome: "kept" };
   }
@@ -278,6 +281,7 @@ export async function keepChange(
   const keptPlan = sendPlan(updated, deps.describe);
   const kept = icuCopyKeep(found.card, current.sighting, keptPlan, keptPlan.planFingerprint);
   await save(deps, request.planId, found, kept.copy);
+  await reproposeAfterKeep(deps, request.planId, coach, found.workout.id);
   void deps.changed();
   return { status: "change-resolved", outcome: "kept" };
 }

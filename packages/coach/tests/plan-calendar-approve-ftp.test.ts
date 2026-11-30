@@ -25,6 +25,7 @@ import { createStoredFtpTestResults } from "../src/one-ftp-tests.js";
 import { createPlanCalendarDrain } from "../src/plan-calendar-drain.js";
 import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
 import { createPlanCreationOperations } from "../src/plan-creation-operations.js";
+import { NO_PLAN_CHANGES } from "./helpers/no-plan-changes.js";
 
 const TODAY = 19980105;
 const NOW = Date.parse("1998-01-05T09:00:00.000Z");
@@ -122,9 +123,7 @@ async function harness(options: HarnessOptions = {}) {
     store,
     calendar,
     identity,
-    applyChange: async () => {
-      throw new Error("No Plan Changes in these tests");
-    },
+    changes: NO_PLAN_CHANGES,
     todayDateKey: () => TODAY,
     now: () => nowMs,
     calendarConnected: () => connected,

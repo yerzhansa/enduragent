@@ -81,6 +81,11 @@ export const PlanCalendarVerdictExpectedSchema = z
   .strict();
 export type PlanCalendarVerdictExpected = z.infer<typeof PlanCalendarVerdictExpectedSchema>;
 
+export const PlanCalendarShownEditSchema = z
+  .object({ planWorkoutId: UlidSchema, basis: z.string().regex(/^[0-9a-f]{64}$/u) })
+  .strict();
+export type PlanCalendarShownEdit = z.infer<typeof PlanCalendarShownEditSchema>;
+
 export const PlanCalendarRpcParamsSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("read-review"), activityId: ActivityIdSchema }).strict(),
   z.object({ action: z.literal("check-file"), activityId: ActivityIdSchema }).strict(),
@@ -164,6 +169,16 @@ export const PlanCalendarRpcParamsSchema = z.discriminatedUnion("action", [
       planId: UlidSchema,
       planWorkoutId: UlidSchema,
       basis: z.string().min(1).max(128),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("approve-change"),
+      planId: UlidSchema,
+      changeId: UlidSchema,
+      expectedVersion: z.number().int().positive(),
+      choice: z.enum(["replace-edits", "keep-edits"]),
+      shown: z.array(PlanCalendarShownEditSchema).max(500),
     })
     .strict(),
   z
@@ -625,6 +640,8 @@ export const PlanCalendarRpcResultSchema = z.discriminatedUnion("status", [
         .strict(),
     })
     .strict(),
+  z.object({ status: z.literal("change-approved") }).strict(),
+  z.object({ status: z.literal("change-updated") }).strict(),
   z
     .object({
       status: z.literal("change-resolved"),

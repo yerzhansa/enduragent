@@ -27,6 +27,7 @@ import { useEnduragentStore } from "../../state/store";
 
 import { AnswerCheckCard } from "./AnswerCheckCard";
 import { PendingChangeActions } from "./PendingChangeActions";
+import { KeptEditLines, KeptEditMark } from "./KeptEdit";
 import { supportingEventDifference } from "../../plan/supporting-events";
 
 const days: readonly CatalogKey[] = [
@@ -163,11 +164,14 @@ function Difference({
             valueAs="div"
             key={row.workoutId}
             label={row.before?.name ?? row.after?.name ?? say("chat.planChange.workout")}
+            className={row.keptEdit === undefined ? undefined : "-mx-2 bg-warn/10 px-2"}
           >
             {differenceText(change, row, phrasebook, formatCivilDate)}
+            {row.keptEdit === undefined ? null : <KeptEditMark keptEdit={row.keptEdit} />}
           </Fact>
         ))}
       </div>
+      <KeptEditLines change={change} />
       <div
         role="table"
         className="border-t border-line [&+[role=table]]:border-t-0"

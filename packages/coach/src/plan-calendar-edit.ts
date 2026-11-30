@@ -1,12 +1,9 @@
-import {
-  PlanCreationDraftSchema,
-  type PlanChangeApplyResult,
-  type PlanChangeApplyRpcParams,
-} from "@enduragent/coach-contract";
+import { PlanCreationDraftSchema } from "@enduragent/coach-contract";
 import { canonicalJson } from "@enduragent/kernel/archive";
 import { createPlanChangeRepository, type PlanChangeEnvelope } from "@enduragent/kernel/planning";
 import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
 import { createLegacyPlanRepository } from "@enduragent/kernel-node/planning";
+import type { PlanChangeHost } from "./plan-change-operations.js";
 
 export interface WorkoutEdit {
   readonly planWorkoutId: string;
@@ -22,7 +19,7 @@ export interface PlanCalendarEditDeps {
     hlcStamp(): { readonly physicalMs: number; readonly counter: number };
     deviceId(): Promise<string>;
   };
-  readonly applyChange: (request: PlanChangeApplyRpcParams) => Promise<PlanChangeApplyResult>;
+  readonly changes: Pick<PlanChangeHost, "plan_change.apply" | "repropose">;
 }
 
 type Draft = ReturnType<typeof PlanCreationDraftSchema.parse>;
@@ -34,7 +31,7 @@ function civilDate(dateKey: number): string {
   return `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6, 8)}`;
 }
 
-function draftIdOf(structureJson: string): string | null {
+export function draftIdOf(structureJson: string): string | null {
   try {
     const value: unknown = JSON.parse(structureJson);
     if (value === null || typeof value !== "object" || !("id" in value)) return null;
@@ -44,7 +41,7 @@ function draftIdOf(structureJson: string): string | null {
   }
 }
 
-async function sha256(text: string): Promise<string> {
+export async function sha256(text: string): Promise<string> {
   const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -153,7 +150,7 @@ export async function applyWorkoutEdits(
     },
   });
   if (preview.status !== "previewed") return "refused";
-  const applied = await deps.applyChange({
+  const applied = await deps.changes["plan_change.apply"]({
     commandId: deps.identity.newUlid(),
     planId: input.planId,
     changeId: preview.change.changeId,

@@ -20,6 +20,7 @@ import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { createMemoryPlanCalendar } from "../../../apps/desktop/tests/helpers/plan-calendar-fake.js";
 import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
+import { NO_PLAN_CHANGES } from "./helpers/no-plan-changes.js";
 
 const MONDAY = 19980105;
 const TODAY = 19980114;
@@ -103,7 +104,7 @@ async function harness(
     store: watched,
     calendar: createMemoryPlanCalendar(),
     identity,
-    applyChange: async () => ({ status: "rejected", reason: "stale-version" }) as never,
+    changes: NO_PLAN_CHANGES,
     todayDateKey: () => today,
     now: () => 904_694_400_000,
     calendarConnected: () => true,
