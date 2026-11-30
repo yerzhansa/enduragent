@@ -38,22 +38,36 @@ function newestMtime(directory: string): number {
   return newest;
 }
 
-const mainOutput = join(repoRoot, "apps/desktop/out/main/index.js");
-if (!existsSync(mainOutput)) {
-  problems.push("apps/desktop/out/main/index.js is missing; run the Prepare build");
+const requiredOutputs = [
+  "apps/desktop/out/main/index.js",
+  "apps/desktop/out/main/daemon-utility.js",
+  "apps/desktop/out/preload/index.cjs",
+  "apps/desktop/out/renderer/index.html",
+];
+const missingOutputs = requiredOutputs.filter((relPath) => !existsSync(join(repoRoot, relPath)));
+if (missingOutputs.length > 0) {
+  problems.push(
+    `missing built desktop output (${missingOutputs.join(", ")}); run the Prepare build`,
+  );
 } else {
-  const outputMtime = statSync(mainOutput).mtimeMs;
+  const oldestOutputMtime = Math.min(
+    ...requiredOutputs.map((relPath) => statSync(join(repoRoot, relPath)).mtimeMs),
+  );
   const sourceDirectories = [
     join(repoRoot, "apps/desktop/src"),
     join(repoRoot, "apps/desktop-renderer/src"),
   ];
   const stale = sourceDirectories.filter(
-    (directory) => existsSync(directory) && newestMtime(directory) > outputMtime,
+    (directory) => existsSync(directory) && newestMtime(directory) > oldestOutputMtime,
   );
   if (stale.length > 0) {
-    problems.push(`desktop out is older than source in ${stale.join(", ")}; rebuild before driving`);
+    problems.push(
+      `desktop out is older than source in ${stale.join(", ")}; rebuild before driving`,
+    );
   } else {
-    notes.push("apps/desktop/out is newer than desktop and renderer source");
+    notes.push(
+      "apps/desktop/out (main, daemon-utility, preload, renderer) is newer than desktop and renderer source",
+    );
   }
 }
 
@@ -67,15 +81,19 @@ const loopbackAvailable = await new Promise<boolean>((resolveAvailability) => {
 if (loopbackAvailable) notes.push("loopback 127.0.0.1 is available");
 else problems.push("cannot bind 127.0.0.1; the fixture RPC server needs loopback");
 
-const leftovers = readdirSync("/tmp").filter((name) => name.startsWith("eap-"));
-if (leftovers.length > 0) {
-  const preview = leftovers.slice(0, 5).join(", ");
-  const remainder = leftovers.length > 5 ? ` and ${leftovers.length - 5} more` : "";
-  notes.push(
-    `${leftovers.length} old fixture directories found (${preview}${remainder}); report them and do not delete state another run may own`,
+if (existsSync("/tmp")) {
+  const leftovers = readdirSync("/tmp").filter(
+    (name) => name.startsWith("eap-") || name.startsWith("enduragent-e2e-"),
   );
-} else {
-  notes.push("no leftover /tmp/eap-* directories");
+  if (leftovers.length > 0) {
+    const preview = leftovers.slice(0, 5).join(", ");
+    const remainder = leftovers.length > 5 ? ` and ${leftovers.length - 5} more` : "";
+    notes.push(
+      `${leftovers.length} old fixture directories found (${preview}${remainder}); report them and do not delete state another run may own`,
+    );
+  } else {
+    notes.push("no leftover /tmp/eap-* or /tmp/enduragent-e2e-* directories");
+  }
 }
 
 for (const note of notes) console.log(`ok: ${note}`);
