@@ -111,6 +111,7 @@ function show(
         open: false,
         busy: null,
         notice: "none",
+        checking: false,
       },
       ftpActions: actions.ftp,
       calendarActions: actions.calendar,

@@ -147,7 +147,15 @@ function showTargets(letter: string): void {
 }
 
 function ready(read: PlanCalendarFtpRead, extra: Partial<FtpPanelState> = {}): FtpPanelState {
-  return { kind: "ready", read, open: true, busy: null, notice: "none", ...extra } as FtpPanelState;
+  return {
+    kind: "ready",
+    read,
+    open: true,
+    busy: null,
+    notice: "none",
+    checking: false,
+    ...extra,
+  } as FtpPanelState;
 }
 
 function text(element: Element | null): string {

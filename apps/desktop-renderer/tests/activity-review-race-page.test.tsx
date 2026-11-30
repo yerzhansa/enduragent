@@ -87,6 +87,7 @@ const FTP_READY: FtpPanelState = {
   open: false,
   busy: null,
   notice: "none",
+  checking: false,
 };
 
 function reviewOf(activityId: string): RideReviewState {
