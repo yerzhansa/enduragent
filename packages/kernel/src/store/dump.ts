@@ -92,6 +92,7 @@ export const DUMP_TABLES = [
   { table: "repair_log", orderBy: "repair_key" },
   { table: "ride_file_lap", orderBy: "activity_id, lap_seq" },
   { table: "ride_file_read", orderBy: "activity_id" },
+  { table: "ride_stream_check", orderBy: "activity_id" },
   { table: "session", orderBy: "session_key" },
   { table: "source_artifact", orderBy: "artifact_key" },
   { table: "source_record", orderBy: "id" },

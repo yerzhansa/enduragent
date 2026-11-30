@@ -30,22 +30,13 @@ import { readPlanWorkoutDescriber } from "./plan-workout-description.js";
 import { readStartFtp } from "./plan-start-ftp.js";
 import { NO_RIDE_FILE, type RideFilePort } from "./ride-file-icu.js";
 import { rideFileLaps } from "./ride-file-laps.js";
+import { rideFileStreams } from "./ride-file-streams.js";
+import { settledWithin } from "./settled-within.js";
 
 const SEND_AGAIN_WAIT_MS = 20_000;
 
 export function dateKeyOfMsIn(timezone: () => string): (ms: number) => number {
   return (ms) => Number(todayInTZ(timezone(), new Date(ms)).replaceAll("-", ""));
-}
-
-async function settledWithin(settled: () => Promise<void>, ms: number): Promise<void> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([
-    settled(),
-    new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, ms);
-    }),
-  ]);
-  clearTimeout(timer);
 }
 
 const NO_ICU_SETTINGS: IcuSportSettingsPort = {
@@ -96,13 +87,10 @@ export function createPlanCalendarOperations(
     athleteId,
     proposalRide: createFtpProposalRideReader({ ...deps, rideFtp }),
   };
-  const review = createPlanCalendarReview({ ...deps, rideFtp });
-  const laps = rideFileLaps({
-    store: deps.store,
-    file: deps.calendar.rideFile ?? NO_RIDE_FILE,
-    now: deps.now,
-    logger: deps.logger,
-  });
+  const file = deps.calendar.rideFile ?? NO_RIDE_FILE;
+  const laps = rideFileLaps({ store: deps.store, file, now: deps.now, logger: deps.logger });
+  const streams = rideFileStreams({ store: deps.store, file, now: deps.now });
+  const review = createPlanCalendarReview({ ...deps, rideFtp, laps, streams });
   const describer = () =>
     readPlanWorkoutDescriber({ store: deps.store, athleteId: ftp.athleteId() });
   return {
@@ -138,6 +126,8 @@ export function createPlanCalendarOperations(
           return readRidePlanDetail({ ...deps, rideFtp, laps }, request.activityId, request.open);
         case "read-review":
           return review.read(request.activityId);
+        case "check-file":
+          return review.checkFile(request.activityId);
         case "write-verdict":
           return review.write(request);
         case "save-note":

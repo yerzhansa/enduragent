@@ -167,6 +167,18 @@
         },
         "failed": "Tränaren kunde inte skriva sin bedömning den här gången, så inget sparades.",
         "failedKeepsEarlier": "Tränaren kunde inte skriva en ny bedömning den här gången, så den tidigare ligger kvar.",
+        "fileArrived": "Skriven innan filen för den här cykelturen kom in. Skriv bedömningen igen för att använda filen.",
+        "from": {
+          "file": "utifrån cykelturens fil och din plan",
+          "fileAfter": "utifrån cykelturens fil, din plan och din anteckning efter cykelturen",
+          "fileBefore": "utifrån cykelturens fil, din plan och din anteckning före cykelturen",
+          "fileBoth": "utifrån cykelturens fil, din plan och båda dina anteckningar",
+          "summary": "utifrån cykelturens sammanfattning och din plan",
+          "summaryAfter": "utifrån cykelturens sammanfattning, din plan och din anteckning efter cykelturen",
+          "summaryBefore": "utifrån cykelturens sammanfattning, din plan och din anteckning före cykelturen",
+          "summaryBoth": "utifrån cykelturens sammanfattning, din plan och båda dina anteckningar"
+        },
+        "lapsArrived": "Skriven innan varven för den här cykelturen kom in. Skriv bedömningen igen för att använda varven.",
         "meta": "{{written}} · {{replies}} · sparad",
         "metaNoPlan": "Skriven kl. {{time}} · {{replies}}",
         "metaNoPlanOn": "Skriven {{date}} kl. {{time}} · {{replies}}",
@@ -180,16 +192,16 @@
         "writeAgain_other": "Skriv igen · {{count}} svar",
         "writing": "Skriver tränarens bedömning…",
         "written": {
-          "asked": "Skriven kl. {{time}}, när du frågade igen, utifrån cykelturens fil och din plan",
-          "askedNote": "Skriven kl. {{time}}, när du frågade igen, utifrån cykelturens fil, din plan och din anteckning",
-          "askedNoteOn": "Skriven {{date}} kl. {{time}}, när du frågade igen, utifrån cykelturens fil, din plan och din anteckning",
-          "askedOn": "Skriven {{date}} kl. {{time}}, när du frågade igen, utifrån cykelturens fil och din plan",
-          "firstOpen": "Skriven kl. {{time}}, när du öppnade den här cykelturen första gången, utifrån cykelturens fil och din plan",
-          "firstOpenOn": "Skriven {{date}} kl. {{time}}, när du öppnade den här cykelturen första gången, utifrån cykelturens fil och din plan",
-          "matched": "Skriven kl. {{time}}, när du svarade vilket träningspass cykelturen var, utifrån cykelturens fil och din plan",
-          "matchedOn": "Skriven {{date}} kl. {{time}}, när du svarade vilket träningspass cykelturen var, utifrån cykelturens fil och din plan",
-          "opened": "Skriven kl. {{time}}, när du öppnade den här cykelturen igen, utifrån cykelturens fil och din plan",
-          "openedOn": "Skriven {{date}} kl. {{time}}, när du öppnade den här cykelturen igen, utifrån cykelturens fil och din plan"
+          "arrived": "Skriven kl. {{time}}, när filen kom in, {{from}}",
+          "arrivedOn": "Skriven {{date}} kl. {{time}}, när filen kom in, {{from}}",
+          "asked": "Skriven kl. {{time}}, när du frågade igen, {{from}}",
+          "askedOn": "Skriven {{date}} kl. {{time}}, när du frågade igen, {{from}}",
+          "firstOpen": "Skriven kl. {{time}}, när du öppnade den här cykelturen första gången, {{from}}",
+          "firstOpenOn": "Skriven {{date}} kl. {{time}}, när du öppnade den här cykelturen första gången, {{from}}",
+          "matched": "Skriven kl. {{time}}, när du svarade vilket träningspass cykelturen var, {{from}}",
+          "matchedOn": "Skriven {{date}} kl. {{time}}, när du svarade vilket träningspass cykelturen var, {{from}}",
+          "opened": "Skriven kl. {{time}}, när du öppnade den här cykelturen igen, {{from}}",
+          "openedOn": "Skriven {{date}} kl. {{time}}, när du öppnade den här cykelturen igen, {{from}}"
         }
       },
       "zones": {
@@ -199,6 +211,13 @@
         "zone2": "Zon 2 · {{time}}",
         "zone3": "Zon 3 · {{time}}",
         "zone4Up": "Zon 4 och uppåt · {{time}}"
+      },
+      "waiting": {
+        "body": "Din cykeldator eller träningsapp har inte skickat filen till intervals.icu än, eller så bearbetar intervals.icu den fortfarande. Granskningen startar av sig själv när filen kommer in.",
+        "checkNow": "Kontrollera nu",
+        "lastChecked": "Senast kontrollerad kl. {{time}}.",
+        "lastCheckedOn": "Senast kontrollerad {{date}} kl. {{time}}.",
+        "title": "Väntar på filen för den här cykelturen"
       },
       "ftp": {
         "chartCleared": "ingen FTP från {{date}}",

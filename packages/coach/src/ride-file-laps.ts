@@ -26,6 +26,7 @@ export interface RideFileLapsRead {
 export interface RideFileLaps {
   read(ride: RideFileRide, open: boolean): Promise<RideFileLapsRead>;
   start(download: RideFileRide | null): void;
+  settled(activityId: string): Promise<void>;
 }
 
 const OPEN_AGAIN_AFTER_MS = 10_000;
@@ -68,18 +69,22 @@ export function storedRideFileLaps(store: SqlStore): RideFileLaps {
     start(download) {
       if (download !== null) throw new TypeError("Stored ride laps never start a download.");
     },
+    settled() {
+      return Promise.resolve();
+    },
   };
 }
 
 export function rideFileLaps(deps: {
   readonly store: SqlStore & Pick<MigratorStore, "transaction">;
-  readonly file: RideFilePort;
+  readonly file: Pick<RideFilePort, "read">;
   readonly now: () => number;
   readonly logger?: { warn(event: string): void };
   readonly parseLimits?: RideFileParseLimits;
 }): RideFileLaps {
   const repository = createRideFileLapRepository(deps.store);
   const pending = new Map<string, Pending>();
+  const downloads = new Map<string, Promise<void>>();
   let parsing: Promise<unknown> = Promise.resolve();
 
   const parsedInTurn = (bytes: Uint8Array, rideStartS: number) => {
@@ -127,7 +132,7 @@ export function rideFileLaps(deps: {
     },
     start(ride) {
       if (ride === null) return;
-      download(ride).then(
+      const running = download(ride).then(
         () => {
           pending.delete(ride.activityId);
         },
@@ -136,6 +141,13 @@ export function rideFileLaps(deps: {
           deps.logger?.warn("ride_file_laps_not_read");
         },
       );
+      downloads.set(ride.activityId, running);
+      void running.finally(() => {
+        if (downloads.get(ride.activityId) === running) downloads.delete(ride.activityId);
+      });
+    },
+    settled(activityId) {
+      return downloads.get(activityId) ?? Promise.resolve();
     },
   };
 }

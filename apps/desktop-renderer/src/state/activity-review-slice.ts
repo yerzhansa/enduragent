@@ -19,6 +19,7 @@ export interface ActivityReviewActions {
   writeAgain(): void;
   saveNote(text: string): void;
   askCoach(draft: string): void;
+  checkNow(): void;
 }
 
 export interface FtpActions {

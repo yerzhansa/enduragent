@@ -27,6 +27,7 @@ export const VERDICT_POLLS = 100;
 export interface RideReviewController {
   show(activityId: string | null): Promise<void>;
   refresh(): Promise<void>;
+  check(): Promise<void>;
   writeAgain(): Promise<void>;
   saveNote(text: string): Promise<void>;
   dispose(): void;
@@ -43,7 +44,9 @@ export interface RideReviewControllerDeps {
     readonly activityId: string;
     readonly note: string;
   }): Promise<PlanCalendarRpcResult>;
+  check(activityId: string): Promise<PlanCalendarRpcResult>;
   later(run: () => void): () => void;
+  whileWaiting(run: () => void): () => void;
   publish(state: RideReviewState): void;
 }
 
@@ -82,6 +85,7 @@ export function createRideReviewController(deps: RideReviewControllerDeps): Ride
   let state: RideReviewState = RIDE_REVIEW_NONE;
   let generation = 0;
   let opened = false;
+  let checkedThrough: number | null | undefined;
   let polls = 0;
   let cancelTimer: () => void = NO_TIMER;
   let disposed = false;
@@ -116,12 +120,27 @@ export function createRideReviewController(deps: RideReviewControllerDeps): Ride
       note: patch.note ?? before?.note ?? "idle",
     });
     stopPolling();
+    if (review.blocked === "waiting-for-file") {
+      cancelTimer = deps.whileWaiting(() => {
+        cancelTimer = NO_TIMER;
+        void reread(activityId, mine);
+      });
+      return;
+    }
     if (review.verdict.state !== "writing" || polls >= VERDICT_POLLS) return;
     cancelTimer = deps.later(() => {
       cancelTimer = NO_TIMER;
       polls += 1;
       void reread(activityId, mine);
     });
+  };
+
+  const checkFile = async (activityId: string, mine: number): Promise<void> => {
+    const result = await settle(() => deps.check(activityId));
+    if (mine !== generation || result?.status !== "review") return;
+    checkedThrough = result.review.fileCheckedAtMs;
+    shown(activityId, mine, result.review);
+    await open(activityId, mine, result.review);
   };
 
   const reread = async (activityId: string, mine: number): Promise<void> => {
@@ -132,6 +151,14 @@ export function createRideReviewController(deps: RideReviewControllerDeps): Ride
       return;
     }
     shown(activityId, mine, result.review);
+    const checked = result.review.fileCheckedAtMs;
+    if (
+      result.review.blocked === "waiting-for-file" &&
+      (checkedThrough === undefined || (checked !== null && checked !== checkedThrough))
+    ) {
+      await checkFile(activityId, mine);
+      return;
+    }
     await open(activityId, mine, result.review);
   };
 
@@ -160,6 +187,7 @@ export function createRideReviewController(deps: RideReviewControllerDeps): Ride
       generation += 1;
       const mine = generation;
       opened = false;
+      checkedThrough = undefined;
       polls = 0;
       stopPolling();
       if (activityId === null) {
@@ -173,6 +201,10 @@ export function createRideReviewController(deps: RideReviewControllerDeps): Ride
       if (state.kind === "none") return;
       polls = 0;
       await reread(state.activityId, generation);
+    },
+    async check() {
+      if (state.kind !== "ready" || state.review.blocked !== "waiting-for-file") return;
+      await checkFile(state.activityId, generation);
     },
     async writeAgain() {
       if (state.kind !== "ready" || state.asking === "asking") return;

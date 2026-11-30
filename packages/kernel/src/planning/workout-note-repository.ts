@@ -13,14 +13,24 @@ export interface PlanWorkoutNote {
 }
 
 export interface PlanWorkoutNoteRepository {
+  read(planWorkoutId: string): Promise<PlanWorkoutNote | undefined>;
   readForPlan(planId: string): Promise<ReadonlyMap<string, PlanWorkoutNote>>;
   save(planWorkoutId: string, note: PlanWorkoutNote | null): Promise<void>;
 }
 
-type NoteStore = Pick<SqlStore, "run" | "all">;
+type NoteStore = Pick<SqlStore, "run" | "all" | "get">;
 
 export function createPlanWorkoutNoteRepository(store: NoteStore): PlanWorkoutNoteRepository {
   return {
+    async read(planWorkoutId) {
+      const row = await store.get(
+        "SELECT plan_workout_id,text,saved_at_ms FROM plan_workout_note WHERE plan_workout_id=?",
+        [planWorkoutId],
+      );
+      if (row === undefined) return undefined;
+      const parsed = NoteRowSchema.parse(row);
+      return { text: parsed.text, savedAtMs: parsed.saved_at_ms };
+    },
     async readForPlan(planId) {
       const rows = await store.all(
         `SELECT note.plan_workout_id,note.text,note.saved_at_ms FROM plan_workout_note note

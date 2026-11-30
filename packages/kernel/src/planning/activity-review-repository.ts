@@ -7,6 +7,7 @@ const TimeSchema = z.number().int().nonnegative();
 const FlagSchema = z.union([z.literal(0), z.literal(1)]);
 const MatchKindSchema = z.enum(["no-workout", "workout"]);
 const TriggerSchema = z.enum(["opened", "matched", "asked"]);
+const FromSchema = z.enum(["summary", "file", "laps"]);
 
 export const ACTIVITY_REVIEW_NOTE_MAX = 2_000;
 export const ACTIVITY_REVIEW_TEXT_MAX = 3_000;
@@ -19,11 +20,15 @@ export type ActivityReviewTrigger = "opened" | "matched" | "asked";
 
 export type ActivityReviewFailure = "model" | "interrupted";
 
+export type ActivityReviewFrom = z.infer<typeof FromSchema>;
+
 export interface ActivityReviewAttempt {
   readonly for: ActivityReviewMatch;
   readonly trigger: ActivityReviewTrigger;
+  readonly from: ActivityReviewFrom | null;
   readonly usedPlan: boolean;
-  readonly usedNote: boolean;
+  readonly usedWorkoutNote: boolean;
+  readonly usedRideNote: boolean;
   readonly startedAtMs: number;
 }
 
@@ -42,8 +47,10 @@ export interface ActivityReviewEarlier {
   readonly writtenAtMs: number;
   readonly for: ActivityReviewMatch;
   readonly trigger: ActivityReviewTrigger;
+  readonly from: ActivityReviewFrom | null;
   readonly usedPlan: boolean;
-  readonly usedNote: boolean;
+  readonly usedWorkoutNote: boolean;
+  readonly usedRideNote: boolean;
   readonly replies: number;
 }
 
@@ -88,6 +95,10 @@ const RowSchema = z.object({
   earlier_replies: z.number().int().positive().nullable(),
   note: z.string().min(1).max(ACTIVITY_REVIEW_NOTE_MAX).nullable(),
   note_saved_at_ms: TimeSchema.nullable(),
+  verdict_from: FromSchema.nullable(),
+  verdict_used_workout_note: FlagSchema.nullable(),
+  earlier_from: FromSchema.nullable(),
+  earlier_used_workout_note: FlagSchema.nullable(),
 });
 
 type Row = z.infer<typeof RowSchema>;
@@ -125,8 +136,10 @@ function verdictOf(row: Row): ActivityReviewVerdict {
   const attempt: ActivityReviewAttempt = {
     for: matchOf(row.verdict_for, row.verdict_plan_workout_id),
     trigger: row.verdict_trigger,
+    from: row.verdict_from,
     usedPlan: row.verdict_used_plan === 1,
-    usedNote: row.verdict_used_note === 1,
+    usedWorkoutNote: row.verdict_used_workout_note === 1,
+    usedRideNote: row.verdict_used_note === 1,
     startedAtMs: row.verdict_started_at_ms,
   };
   switch (row.verdict_state) {
@@ -164,8 +177,10 @@ function earlierOf(row: Row): ActivityReviewEarlier | null {
     writtenAtMs: row.earlier_written_at_ms,
     for: matchOf(row.earlier_for, row.earlier_plan_workout_id),
     trigger: row.earlier_trigger,
+    from: row.earlier_from,
     usedPlan: row.earlier_used_plan === 1,
-    usedNote: row.earlier_used_note === 1,
+    usedWorkoutNote: row.earlier_used_workout_note === 1,
+    usedRideNote: row.earlier_used_note === 1,
     replies: row.earlier_replies,
   };
 }
@@ -205,7 +220,7 @@ function valuesOf(
     planWorkoutIdOf(attempt?.for),
     attempt?.trigger ?? null,
     flagOf(attempt?.usedPlan),
-    flagOf(attempt?.usedNote),
+    flagOf(attempt?.usedRideNote),
     verdict.state === "kept" ? verdict.text : null,
     attempt?.startedAtMs ?? null,
     verdict.state === "kept" ? verdict.writtenAtMs : null,
@@ -217,10 +232,14 @@ function valuesOf(
     planWorkoutIdOf(earlier?.for),
     earlier?.trigger ?? null,
     flagOf(earlier?.usedPlan),
-    flagOf(earlier?.usedNote),
+    flagOf(earlier?.usedRideNote),
     earlier?.replies ?? null,
     record.note?.text ?? null,
     record.note?.savedAtMs ?? null,
+    attempt?.from ?? null,
+    flagOf(attempt?.usedWorkoutNote),
+    earlier?.from ?? null,
+    flagOf(earlier?.usedWorkoutNote),
     nowMs,
   ];
 }

@@ -283,6 +283,18 @@
         },
         "failed": "The coach could not write its verdict this time, so nothing was kept.",
         "failedKeepsEarlier": "The coach could not write a new verdict this time, so the earlier one stays.",
+        "fileArrived": "Written before this ride’s file arrived. Write again to use it.",
+        "from": {
+          "file": "from its file and your Plan",
+          "fileAfter": "from its file, your Plan and your note after the ride",
+          "fileBefore": "from its file, your Plan and your note before the ride",
+          "fileBoth": "from its file, your Plan and both your notes",
+          "summary": "from its summary and your Plan",
+          "summaryAfter": "from its summary, your Plan and your note after the ride",
+          "summaryBefore": "from its summary, your Plan and your note before the ride",
+          "summaryBoth": "from its summary, your Plan and both your notes"
+        },
+        "lapsArrived": "Written before this ride’s laps arrived. Write again to use them.",
         "meta": "{{written}} · {{replies}} · kept",
         "metaNoPlan": "Written at {{time}} · {{replies}}",
         "metaNoPlanOn": "Written on {{date}} at {{time}} · {{replies}}",
@@ -296,17 +308,24 @@
         "writeAgain_other": "Write again · {{count}} replies",
         "writing": "Writing the coach’s verdict…",
         "written": {
-          "asked": "Written at {{time}}, when you asked again, from its file and your Plan",
-          "askedNote": "Written at {{time}}, when you asked again, from its file, your Plan and your note",
-          "askedNoteOn": "Written on {{date}} at {{time}}, when you asked again, from its file, your Plan and your note",
-          "askedOn": "Written on {{date}} at {{time}}, when you asked again, from its file and your Plan",
-          "firstOpen": "Written at {{time}}, when you first opened this ride, from its file and your Plan",
-          "firstOpenOn": "Written on {{date}} at {{time}}, when you first opened this ride, from its file and your Plan",
-          "matched": "Written at {{time}}, when you answered which workout this ride was, from its file and your Plan",
-          "matchedOn": "Written on {{date}} at {{time}}, when you answered which workout this ride was, from its file and your Plan",
-          "opened": "Written at {{time}}, when you opened this ride again, from its file and your Plan",
-          "openedOn": "Written on {{date}} at {{time}}, when you opened this ride again, from its file and your Plan"
+          "arrived": "Written at {{time}}, once its file arrived, {{from}}",
+          "arrivedOn": "Written on {{date}} at {{time}}, once its file arrived, {{from}}",
+          "asked": "Written at {{time}}, when you asked again, {{from}}",
+          "askedOn": "Written on {{date}} at {{time}}, when you asked again, {{from}}",
+          "firstOpen": "Written at {{time}}, when you first opened this ride, {{from}}",
+          "firstOpenOn": "Written on {{date}} at {{time}}, when you first opened this ride, {{from}}",
+          "matched": "Written at {{time}}, when you answered which workout this ride was, {{from}}",
+          "matchedOn": "Written on {{date}} at {{time}}, when you answered which workout this ride was, {{from}}",
+          "opened": "Written at {{time}}, when you opened this ride again, {{from}}",
+          "openedOn": "Written on {{date}} at {{time}}, when you opened this ride again, {{from}}"
         }
+      },
+      "waiting": {
+        "body": "Your bike computer or training app has not sent the file to intervals.icu yet, or intervals.icu is still processing it. The review starts by itself when the file arrives.",
+        "checkNow": "Check now",
+        "lastChecked": "Last checked {{time}}.",
+        "lastCheckedOn": "Last checked on {{date}} at {{time}}.",
+        "title": "Waiting for this ride’s file"
       },
       "zones": {
         "label": "Zone 1 {{zone1}} percent, Zone 2 {{zone2}} percent, Zone 3 {{zone3}} percent, Zone 4 and above {{zone4Up}} percent",

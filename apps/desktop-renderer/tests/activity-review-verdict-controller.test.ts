@@ -16,6 +16,7 @@ function review(patch: Partial<PlanCalendarRideReview> = {}): PlanCalendarRideRe
     verdict: { state: "not-written" },
     replies: 0,
     blocked: "none",
+    fileCheckedAtMs: null,
     note: null,
     ...patch,
   };
@@ -27,8 +28,10 @@ const KEPT = review({
     text: "Steady and on plan.",
     writtenAtMs: 903_945_600_000,
     trigger: "opened",
+    from: "file",
     usedPlan: true,
-    usedNote: false,
+    usedWorkoutNote: false,
+    usedRideNote: false,
     marker: { kind: "current" },
   },
   replies: 1,
@@ -43,10 +46,12 @@ function harness(script: {
   read: (activityId: string) => PlanCalendarRpcResult | Error;
   write?: (event: string) => PlanCalendarRpcResult | Error;
   saveNote?: (note: string) => PlanCalendarRpcResult | Error;
+  check?: () => PlanCalendarRpcResult | Error;
 }) {
   const states: RideReviewState[] = [];
   const calls: string[] = [];
   const timers: (() => void)[] = [];
+  const waits: (() => void)[] = [];
   const reply = async (value: PlanCalendarRpcResult | Error) => {
     if (value instanceof Error) throw value;
     return value;
@@ -64,11 +69,22 @@ function harness(script: {
       calls.push(`note:${request.note}`);
       return reply(script.saveNote?.(request.note) ?? new Error("no note expected"));
     },
+    check: (activityId) => {
+      calls.push(`check:${activityId.slice(0, 1)}`);
+      return reply(script.check?.() ?? new Error("no check expected"));
+    },
     later: (run) => {
       timers.push(run);
       return () => {
         const index = timers.indexOf(run);
         if (index >= 0) timers.splice(index, 1);
+      };
+    },
+    whileWaiting: (run) => {
+      waits.push(run);
+      return () => {
+        const index = waits.indexOf(run);
+        if (index >= 0) waits.splice(index, 1);
       };
     },
     publish: (state) => states.push(state),
@@ -79,7 +95,13 @@ function harness(script: {
     run();
     await new Promise((resolve) => setTimeout(resolve, 0));
   };
-  return { controller, states, calls, timers, tick, last: () => states.at(-1) };
+  const minute = async () => {
+    const run = waits.shift();
+    if (run === undefined) throw new Error("no waiting read is due");
+    run();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  };
+  return { controller, states, calls, timers, waits, tick, minute, last: () => states.at(-1) };
 }
 
 describe("the coach's verdict controller", () => {
@@ -242,5 +264,65 @@ describe("the coach's verdict controller", () => {
     const test = harness({ read: () => new Error("daemon gone") });
     await test.controller.show(RIDE);
     expect(test.last()).toEqual({ kind: "unavailable", activityId: RIDE });
+  });
+
+  it("checks intervals.icu for a waiting ride's file when it is opened, and writes once the file is there", async () => {
+    let state = review({ blocked: "waiting-for-file" });
+    const test = harness({
+      read: () => answer(state),
+      check: () => {
+        state = review({ fileCheckedAtMs: 1_000 });
+        return answer(state);
+      },
+      write: () => answer(review({ verdict: { state: "writing" }, replies: 1 })),
+    });
+    await test.controller.show(RIDE);
+    expect(test.calls).toEqual(["read:a", "check:a", "write:opens:not-written:0"]);
+    expect(test.waits).toHaveLength(0);
+  });
+
+  it("reads a waiting ride again every minute, and asks intervals.icu again only after a sync", async () => {
+    let state = review({ blocked: "waiting-for-file" });
+    const test = harness({
+      read: () => answer(state),
+      check: () => {
+        state = review({ blocked: "waiting-for-file", fileCheckedAtMs: 1_000 });
+        return answer(state);
+      },
+      write: () => answer(review({ verdict: { state: "writing" }, replies: 1 })),
+    });
+    await test.controller.show(RIDE);
+    expect(test.calls).toEqual(["read:a", "check:a"]);
+    expect(test.waits).toHaveLength(1);
+    await test.minute();
+    expect(test.calls).toEqual(["read:a", "check:a", "read:a"]);
+    state = review({ blocked: "waiting-for-file", fileCheckedAtMs: 2_000 });
+    await test.minute();
+    expect(test.calls).toEqual(["read:a", "check:a", "read:a", "read:a", "check:a"]);
+    state = review({ fileCheckedAtMs: 3_000 });
+    await test.minute();
+    expect(test.calls.at(-1)).toBe("write:opens:not-written:0");
+    expect(test.waits).toHaveLength(0);
+  });
+
+  it("asks intervals.icu for the shown ride's file on Check now", async () => {
+    const waiting = review({ blocked: "waiting-for-file", fileCheckedAtMs: 1_000 });
+    const test = harness({ read: () => answer(waiting), check: () => answer(waiting) });
+    await test.controller.show(RIDE);
+    await test.controller.check();
+    expect(test.calls).toEqual(["read:a", "check:a", "check:a"]);
+    const kept = harness({ read: () => answer(KEPT) });
+    await kept.controller.show(RIDE);
+    await kept.controller.check();
+    expect(kept.calls).toEqual(["read:a"]);
+  });
+
+  it("stops reading a waiting ride when the athlete leaves it", async () => {
+    const waiting = review({ blocked: "waiting-for-file", fileCheckedAtMs: 1_000 });
+    const test = harness({ read: () => answer(waiting), check: () => answer(waiting) });
+    await test.controller.show(RIDE);
+    expect(test.waits).toHaveLength(1);
+    await test.controller.show(null);
+    expect(test.waits).toHaveLength(0);
   });
 });

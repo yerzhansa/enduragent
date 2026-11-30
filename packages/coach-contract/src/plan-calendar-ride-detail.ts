@@ -205,3 +205,15 @@ export const PlanCalendarRidePlanDetailReadSchema = z
   })
   .strict();
 export type PlanCalendarRidePlanDetailRead = z.infer<typeof PlanCalendarRidePlanDetailReadSchema>;
+
+export type PlanCalendarRideStepsDetail = Extract<PlanCalendarRidePlanDetail, { kind: "steps" }>;
+
+export type PlanCalendarRideEvidence =
+  | { readonly kind: "heart-rate"; readonly heartRate: PlanCalendarRideHeartRate }
+  | { readonly kind: "length" }
+  | { readonly kind: "steps" };
+
+export function ridePlanEvidence(detail: PlanCalendarRideStepsDetail): PlanCalendarRideEvidence {
+  if (detail.heartRate !== null) return { kind: "heart-rate", heartRate: detail.heartRate };
+  return ridePowerOverTime(detail.alignedBy.chart) ? { kind: "steps" } : { kind: "length" };
+}

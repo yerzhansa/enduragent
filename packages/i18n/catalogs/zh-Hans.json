@@ -167,6 +167,18 @@
         },
         "failed": "教练这次未能写出点评，因此未保存任何内容。",
         "failedKeepsEarlier": "教练这次未能写出新的点评，因此保留之前的点评。",
+        "fileArrived": "撰写于此骑行的文件送达之前。重新撰写即可使用该文件。",
+        "from": {
+          "file": "依据骑行文件和你的计划",
+          "fileAfter": "依据骑行文件、你的计划和你骑行后写的备注",
+          "fileBefore": "依据骑行文件、你的计划和你骑行前写的备注",
+          "fileBoth": "依据骑行文件、你的计划和你骑行前后写的两条备注",
+          "summary": "依据骑行摘要和你的计划",
+          "summaryAfter": "依据骑行摘要、你的计划和你骑行后写的备注",
+          "summaryBefore": "依据骑行摘要、你的计划和你骑行前写的备注",
+          "summaryBoth": "依据骑行摘要、你的计划和你骑行前后写的两条备注"
+        },
+        "lapsArrived": "撰写于此骑行的计圈送达之前。重新撰写即可使用这些计圈。",
         "meta": "{{written}} · {{replies}} · 已保存",
         "metaNoPlan": "撰写于 {{time}} · {{replies}}",
         "metaNoPlanOn": "撰写于 {{date}} {{time}} · {{replies}}",
@@ -178,16 +190,16 @@
         "writeAgain_other": "重新撰写 · 回复 {{count}} 次",
         "writing": "正在撰写教练点评…",
         "written": {
-          "asked": "撰写于 {{time}}，在你再次询问时，依据骑行文件和你的计划",
-          "askedNote": "撰写于 {{time}}，在你再次询问时，依据骑行文件、你的计划和你的备注",
-          "askedNoteOn": "撰写于 {{date}} {{time}}，在你再次询问时，依据骑行文件、你的计划和你的备注",
-          "askedOn": "撰写于 {{date}} {{time}}，在你再次询问时，依据骑行文件和你的计划",
-          "firstOpen": "撰写于 {{time}}，在你首次打开此骑行时，依据骑行文件和你的计划",
-          "firstOpenOn": "撰写于 {{date}} {{time}}，在你首次打开此骑行时，依据骑行文件和你的计划",
-          "matched": "撰写于 {{time}}，在你回答此骑行是哪次训练课程时，依据骑行文件和你的计划",
-          "matchedOn": "撰写于 {{date}} {{time}}，在你回答此骑行是哪次训练课程时，依据骑行文件和你的计划",
-          "opened": "撰写于 {{time}}，在你再次打开此骑行时，依据骑行文件和你的计划",
-          "openedOn": "撰写于 {{date}} {{time}}，在你再次打开此骑行时，依据骑行文件和你的计划"
+          "arrived": "撰写于 {{time}}，在文件送达时，{{from}}",
+          "arrivedOn": "撰写于 {{date}} {{time}}，在文件送达时，{{from}}",
+          "asked": "撰写于 {{time}}，在你再次询问时，{{from}}",
+          "askedOn": "撰写于 {{date}} {{time}}，在你再次询问时，{{from}}",
+          "firstOpen": "撰写于 {{time}}，在你首次打开此骑行时，{{from}}",
+          "firstOpenOn": "撰写于 {{date}} {{time}}，在你首次打开此骑行时，{{from}}",
+          "matched": "撰写于 {{time}}，在你回答此骑行是哪次训练课程时，{{from}}",
+          "matchedOn": "撰写于 {{date}} {{time}}，在你回答此骑行是哪次训练课程时，{{from}}",
+          "opened": "撰写于 {{time}}，在你再次打开此骑行时，{{from}}",
+          "openedOn": "撰写于 {{date}} {{time}}，在你再次打开此骑行时，{{from}}"
         }
       },
       "zones": {
@@ -197,6 +209,13 @@
         "zone2": "区间 2 · {{time}}",
         "zone3": "区间 3 · {{time}}",
         "zone4Up": "区间 4 及以上 · {{time}}"
+      },
+      "waiting": {
+        "body": "码表或训练应用尚未将文件发送到 intervals.icu，或 intervals.icu 仍在处理该文件。文件送达后，回顾会自动开始。",
+        "checkNow": "立即检查",
+        "lastChecked": "上次检查于 {{time}}。",
+        "lastCheckedOn": "上次检查于 {{date}} {{time}}。",
+        "title": "正在等待此骑行的文件"
       },
       "ftp": {
         "chartCleared": "自 {{date}} 起无 FTP",

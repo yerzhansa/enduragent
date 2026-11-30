@@ -153,6 +153,15 @@ const HEART_RATE_ONLY = laps([
   { seconds: 600, watts: null },
 ]);
 
+function withoutPower(seconds: number, heartRate: number | null) {
+  const time = Array.from({ length: seconds }, (_, at) => at);
+  return {
+    time,
+    watts: time.map(() => null),
+    ...(heartRate === null ? {} : { heartrate: time.map(() => heartRate) }),
+  };
+}
+
 const MAIN_ROWS = [
   ["Planned against done", "Planned", "Done", "Difference"],
   ["Warm-up", "20 min, 147 → 201 W", "20 min, 176 W", "As planned"],
@@ -263,7 +272,11 @@ const RIDES: readonly {
       averageHeartRate: 138,
       load: 110,
       file: { laps: HEART_RATE_ONLY.laps },
-      icu: { ftp: FTP, heartRateZoneSeconds: [1_700, 6_048, 892] },
+      icu: {
+        ftp: FTP,
+        heartRateZoneSeconds: [1_700, 6_048, 892],
+        streams: withoutPower(8_640, 138),
+      },
     },
   },
   {
@@ -332,7 +345,7 @@ const RIDES: readonly {
       movingS: 4_440,
       distanceM: 38_200,
       file: { laps: FITS.laps },
-      icu: { ftp: FTP },
+      icu: { ftp: FTP, streams: withoutPower(4_440, null) },
     },
   },
   {
@@ -347,7 +360,11 @@ const RIDES: readonly {
       averageHeartRate: 152,
       load: 96,
       file: { laps: FITS.laps },
-      icu: { ftp: FTP, heartRateZoneSeconds: [600, 1_400, 1_740, 700] },
+      icu: {
+        ftp: FTP,
+        heartRateZoneSeconds: [600, 1_400, 1_740, 700],
+        streams: withoutPower(4_440, 152),
+      },
     },
   },
   {
@@ -361,7 +378,7 @@ const RIDES: readonly {
       averageHeartRate: 151,
       load: 92,
       file: { laps: FITS.laps },
-      icu: { ftp: FTP },
+      icu: { ftp: FTP, streams: withoutPower(4_440, 151) },
     },
   },
 ];

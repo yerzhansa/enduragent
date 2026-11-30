@@ -61,6 +61,7 @@ const EXPECTED_FULL_TABLES = [
   "activity_review",
   "ride_file_read",
   "ride_file_lap",
+  "ride_stream_check",
   "planning_calendar_setting",
   "ftp_proposal_state",
   "ftp_accepted",
@@ -255,6 +256,7 @@ describe("001_init migration", () => {
       { version: 41, name: "041_ride_file_laps" },
       { version: 42, name: "042_plan_workout_match_activity" },
       { version: 43, name: "043_plan_reconciliation_error_reason" },
+      { version: 44, name: "044_activity_review_reads" },
     ]);
     expect(typeof MIGRATIONS[0].sql).toBe("string");
     expect(MIGRATIONS[0].sql).toContain("CREATE TABLE athlete");
@@ -346,7 +348,7 @@ describe("001_init migration", () => {
     expect(MIGRATIONS[2]!.sql).toBe(MIGRATION_003);
   });
 
-  it("applies all migrations with exactly ninety-four tables and no foreign-key violations", () => {
+  it("applies all migrations with exactly ninety-five tables and no foreign-key violations", () => {
     db = openFull();
     const names = (
       db
@@ -356,7 +358,7 @@ describe("001_init migration", () => {
       .map((row) => row.name)
       .sort();
     expect(names).toEqual([...EXPECTED_FULL_TABLES].sort());
-    expect(names).toHaveLength(94);
+    expect(names).toHaveLength(95);
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   });
 
@@ -936,6 +938,7 @@ describe("001_init migration", () => {
       { table: "repair_log", orderBy: "repair_key" },
       { table: "ride_file_lap", orderBy: "activity_id, lap_seq" },
       { table: "ride_file_read", orderBy: "activity_id" },
+      { table: "ride_stream_check", orderBy: "activity_id" },
       { table: "session", orderBy: "session_key" },
       { table: "source_artifact", orderBy: "artifact_key" },
       { table: "source_record", orderBy: "id" },
@@ -949,7 +952,7 @@ describe("001_init migration", () => {
       { table: "workout", orderBy: "workout_key" },
       { table: "zone_set_history", orderBy: "id" },
     ]);
-    expect(DUMP_TABLES).toHaveLength(81);
+    expect(DUMP_TABLES).toHaveLength(82);
     expect(DUMP_TABLES.map(({ table }) => String(table))).not.toContain("source_watermark");
     expect(DUMP_TABLES.map(({ table }) => String(table))).not.toContain("sync_operation");
     expect(DUMP_TABLES.map(({ table }) => String(table))).not.toContain("sync_failure");
@@ -1006,7 +1009,7 @@ candidate_id,artifact_kind,artifact_id,member_id,source_kind,source_session_seq,
     }>;
     expect(tables.find((row) => row.name === "sync_failure")?.strict).toBe(1);
     expect(db.prepare("PRAGMA foreign_key_list(sync_failure)").all()).toEqual([]);
-    expect(DUMP_TABLES).toHaveLength(81);
+    expect(DUMP_TABLES).toHaveLength(82);
     expect(DERIVED_TABLES).toHaveLength(12);
     expect(PURE_AUTHORED_TABLES).not.toContain("sync_failure");
     expect(MIXED_AUTHORED_TABLES).not.toContain("sync_failure");
@@ -1065,7 +1068,7 @@ candidate_id,artifact_kind,artifact_id,member_id,source_kind,source_session_seq,
       expect(tables.find((row) => row.name === name)?.strict).toBe(1);
     }
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
-    expect(DUMP_TABLES).toHaveLength(81);
+    expect(DUMP_TABLES).toHaveLength(82);
     expect(DUMP_TABLES.map(({ table }) => table)).not.toContain("analytics_curve_refresh_failure");
     expect(DERIVED_TABLES).not.toContain("analytics_curve_generation");
   });
@@ -1405,7 +1408,7 @@ candidate_id,artifact_kind,artifact_id,member_id,source_kind,source_session_seq,
     expect(() => db!.prepare("DELETE FROM training_history_backfill_checkpoint").run()).toThrow(
       /append-only/,
     );
-    expect(DUMP_TABLES).toHaveLength(81);
+    expect(DUMP_TABLES).toHaveLength(82);
     expect(DERIVED_TABLES).toHaveLength(12);
   });
 });
@@ -1541,5 +1544,37 @@ describe("041_ride_file_laps migration", () => {
       PURE_AUTHORED_TABLES.indexOf("ride_file_lap"),
     );
     expect(MIXED_AUTHORED_TABLES).not.toContain("ride_file_lap");
+  });
+});
+
+describe("044_activity_review_reads migration", () => {
+  const RIDE = "a".repeat(64);
+  const check = (activityId: string, waitedAtMs: number | string, answeredAtMs: number | string) =>
+    `INSERT INTO ride_stream_check (activity_id,waited_at_ms,answered_at_ms) VALUES ('${activityId}',${waitedAtMs},${answeredAtMs})`;
+
+  it("keeps one strict check per ride: when it first waited and when intervals.icu last answered", () => {
+    db = openFull();
+    db.exec(check(RIDE, 884_764_800_000, "NULL"));
+    db.exec(check("b".repeat(64), 884_764_800_000, 884_764_860_000));
+
+    expect(() => db?.exec(check(RIDE, 884_764_800_001, "NULL"))).toThrow(/UNIQUE/);
+    expect(() => db?.exec(check("c".repeat(64), "NULL", "NULL"))).toThrow(/NOT NULL/);
+    expect(() => db?.exec(check("c".repeat(64), -1, "NULL"))).toThrow(/CHECK/);
+    expect(() => db?.exec(check("c".repeat(64), 1, -1))).toThrow(/CHECK/);
+    expect(() => db?.exec(check("C".repeat(64), 1, "NULL"))).toThrow(/CHECK/);
+    expect(() => db?.exec(check(RIDE.slice(1), 1, "NULL"))).toThrow(/CHECK/);
+    expect(() => db?.exec(check("d".repeat(64), "'soon'", "NULL"))).toThrow(/cannot store/);
+    expect(
+      db
+        .prepare("SELECT name, strict FROM pragma_table_list WHERE name = 'ride_stream_check'")
+        .all()
+        .map((row) => ({ ...row })),
+    ).toEqual([{ name: "ride_stream_check", strict: 1 }]);
+  });
+
+  it("puts the check in the dump and the export", () => {
+    expect(DERIVED_TABLES).not.toContain("ride_stream_check");
+    expect(PURE_AUTHORED_TABLES).toContain("ride_stream_check");
+    expect(MIXED_AUTHORED_TABLES).not.toContain("ride_stream_check");
   });
 });
