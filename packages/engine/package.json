@@ -44,7 +44,7 @@
     "@enduragent/kernel": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@openrouter/ai-sdk-provider": "^2.9.1",
-    "@opentelemetry/api": "1.9.0",
+    "@opentelemetry/api": "1.10.0",
     "ai": "^6.0.158",
     "intervals-icu-api": "^0.4.0",
     "zod": "^4.6.7"
