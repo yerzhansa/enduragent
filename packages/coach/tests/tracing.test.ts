@@ -17,7 +17,7 @@ vi.mock("@opentelemetry/sdk-trace-base", async (importOriginal) => {
 });
 vi.mock("@opentelemetry/exporter-trace-otlp-http", async (importOriginal) => {
   loaded.push("@opentelemetry/exporter-trace-otlp-http");
-  return { ...(await importOriginal<typeof import("@opentelemetry/exporter-trace-otlp-http")>()) };
+  return importOriginal();
 });
 vi.mock("@opentelemetry/resources", async (importOriginal) => {
   loaded.push("@opentelemetry/resources");

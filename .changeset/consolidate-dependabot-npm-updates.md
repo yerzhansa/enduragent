@@ -1,5 +1,6 @@
 ---
 "@enduragent/desktop": patch
+"@enduragent/desktop-renderer": patch
 "@enduragent/i18n": patch
 "@enduragent/kernel": patch
 "@enduragent/kernel-node": patch
@@ -13,6 +14,6 @@
 "cycling-coach": patch
 ---
 
-Consolidate Dependabot npm security patches and routine dependency updates, including `i18next` v26 and transitive runtime security fixes.
+User-facing: This update includes security fixes and behind-the-scenes updates across the desktop app and coach.
 
-User-facing: This update includes security fixes and routine library updates across the desktop app and coach service.
+Consolidate Dependabot npm security patches and routine dependency updates, including `i18next` v26 and transitive runtime security fixes.
