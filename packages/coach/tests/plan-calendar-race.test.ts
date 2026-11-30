@@ -310,6 +310,45 @@ describe("the race read", () => {
     expect(await test.detail(RACE_RIDE)).toEqual({ kind: "not-confirmed" });
   });
 
+  it("names the race's role on the ride's match and on the other workouts, and on no Plan Workout", async () => {
+    const test = await harness();
+    await test.ride(RACE_RIDE, EVENT_DAY, 4 * HOUR + 52 * 60);
+    await test.ride(SHORT_RIDE, IMPORTANT_DAY, 70 * 60);
+    await test.confirm(IMPORTANT, SHORT_RIDE, IMPORTANT_DAY, 70 * 60);
+    const rides = await test.rides();
+    const race = rides.find((ride) => ride.activityId === RACE_RIDE);
+    expect(race?.match).toEqual({
+      kind: "suggested",
+      planWorkoutId: GOAL,
+      name: "Local cycling event",
+      dateKey: EVENT_DAY,
+      durationS: HOUR,
+      race: "goal",
+    });
+    const important = rides.find((ride) => ride.activityId === SHORT_RIDE);
+    expect(important?.match).toMatchObject({ kind: "confirmed", race: "important" });
+    expect(
+      Object.fromEntries(
+        (important?.otherWorkouts ?? []).map((workout) => [workout.planWorkoutId, workout.race]),
+      ),
+    ).toEqual({ [TRAINING]: "training" });
+    const endurance = await harness();
+    await endurance.ride(SHORT_RIDE, MONDAY + 1, HOUR);
+    await endurance.confirm(ENDURANCE, SHORT_RIDE, MONDAY + 1, HOUR);
+    const plain = (await endurance.rides()).find((ride) => ride.activityId === SHORT_RIDE);
+    expect(plain?.match).toMatchObject({ kind: "confirmed", planWorkoutId: ENDURANCE });
+    expect(plain?.match).not.toHaveProperty("race");
+  });
+
+  it("leaves each race's 60-minute placeholder out of its week's planned total", async () => {
+    const test = await harness();
+    await test.ride(RACE_RIDE, EVENT_DAY, 4 * HOUR + 52 * 60);
+    await test.confirm(GOAL, RACE_RIDE, EVENT_DAY, 4 * HOUR + 52 * 60);
+    const weeks = (await test.calendar()).weeks;
+    expect(weeks.map((week) => week.plannedS)).toEqual([HOUR, 0]);
+    expect(weeks.map((week) => week.doneS)).toEqual([0, 4 * HOUR + 52 * 60]);
+  });
+
   it("gives a confirmed race its role and its power each hour, as % of the ride's FTP", async () => {
     const test = await harness();
     const watts = [219, 216, 210, 196, 184];

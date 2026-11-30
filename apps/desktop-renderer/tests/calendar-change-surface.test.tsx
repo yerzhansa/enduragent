@@ -16,7 +16,7 @@ import { calendarRead, PLAN_ID, plan, week, workout, workoutId } from "./calenda
 const MONDAY = 19980112;
 const TODAY = 19980113;
 
-function changedPlan() {
+function changedPlan(race: "goal" | null = null) {
   return calendarRead(
     TODAY,
     plan(
@@ -24,6 +24,7 @@ function changedPlan() {
       [week(1, MONDAY, { plannedS: 14_400 })],
       [
         workout(1, 19980114, {
+          ...(race === null ? {} : { race }),
           copy: {
             kind: "changed-in-intervals",
             change: "edited",
@@ -64,12 +65,16 @@ function actions(): CalendarChangeActions {
   return { open: vi.fn(), keep: vi.fn(), putBack: vi.fn(), close: vi.fn() };
 }
 
-function show(change: ChangeSheetState = CHANGE_SHEET_CLOSED, bound = actions()) {
+function show(
+  change: ChangeSheetState = CHANGE_SHEET_CLOSED,
+  bound = actions(),
+  race: "goal" | null = null,
+) {
   act(() => {
     useEnduragentStore.setState({
       calendar: {
         kind: "ready",
-        read: changedPlan(),
+        read: changedPlan(race),
         range: { firstRowStart: MONDAY, rowCount: 2 },
         refresh: "idle",
       },
@@ -137,6 +142,32 @@ describe("workouts changed in intervals.icu on the Calendar", () => {
     expect(bound.open).toHaveBeenNthCalledWith(2, PLAN_ID, workoutId(2));
     expect(bound.open).toHaveBeenNthCalledWith(3, PLAN_ID, workoutId(3));
     expect(bound.open).toHaveBeenCalledTimes(3);
+  });
+
+  it("leaves the week's total out of an edited race, whose placeholder the week does not count", () => {
+    show(
+      {
+        kind: "open",
+        planId: PLAN_ID,
+        detail: detail({
+          plan: { dateKey: 19980114, name: "Endurance 1", durationS: 3_600, description: null },
+          intervals: {
+            dateKey: 19980114,
+            name: "Endurance 1",
+            durationS: 18_000,
+            description: null,
+          },
+        }),
+      },
+      actions(),
+      "goal",
+    );
+    render(<CalendarView />);
+    const sheet = screen.getByRole("complementary", {
+      name: "You changed this workout in intervals.icu",
+    });
+    expect(sheet).toHaveTextContent("The Plan takes 5h 0m for Wed 14 Jan.");
+    expect(sheet).not.toHaveTextContent("The week");
   });
 
   it("compares an edit side by side and offers Keep and Put back with their lengths", async () => {

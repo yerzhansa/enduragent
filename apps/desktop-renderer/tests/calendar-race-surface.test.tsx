@@ -6,7 +6,16 @@ import { CALENDAR_START } from "../src/calendar/controller";
 import { DETAILS_SHEET_CLOSED, type PlanDetails } from "../src/calendar/details-controller";
 import { useEnduragentStore } from "../src/state/store";
 import { CalendarView } from "../src/ui/calendar/CalendarView";
-import { activity, calendarRead, PLAN_ID, plan, week, workout } from "./calendar-fixture";
+import { WORKOUT_CARD_CLOSED } from "../src/calendar/workout-card-controller";
+import {
+  activity,
+  calendarRead,
+  PLAN_ID,
+  plan,
+  week,
+  workout,
+  workoutId,
+} from "./calendar-fixture";
 
 const MONDAY = 19980105;
 const TODAY = 19980128;
@@ -64,6 +73,7 @@ afterEach(() => {
       calendar: CALENDAR_START,
       calendarActions: null,
       calendarDetails: DETAILS_SHEET_CLOSED,
+      calendarWorkout: WORKOUT_CARD_CLOSED,
     });
   });
 });
@@ -94,6 +104,37 @@ describe("the Calendar on race day", () => {
     expect(cell(19980124)).toHaveTextContent("Spring classicRace · Important");
     expect(cell(19980125)).toHaveTextContent("Club critRace · Training · no ActivityMissed");
     expect(cell(19980129)).toHaveTextContent("Openers1h 0m");
+  });
+
+  it("says Race day on the race's Workout sheet, not the placeholder length", () => {
+    show(
+      plan(
+        MONDAY,
+        WEEKS,
+        [
+          workout(3, RACE_DAY, { name: "Local cycling event", race: "goal" }),
+          workout(4, 19980129, { name: "Openers" }),
+        ],
+        { targetDateKey: RACE_DAY },
+      ),
+    );
+    const view = render(<CalendarView />);
+    act(() => {
+      useEnduragentStore.setState({
+        calendarWorkout: { kind: "open", planId: PLAN_ID, workoutId: workoutId(3) },
+      });
+    });
+    view.rerender(<CalendarView />);
+    const sheet = screen.getByRole("dialog", { name: "Local cycling event" });
+    expect(sheet).toHaveTextContent("Race day");
+    expect(sheet).not.toHaveTextContent("1h 0m");
+    act(() => {
+      useEnduragentStore.setState({
+        calendarWorkout: { kind: "open", planId: PLAN_ID, workoutId: workoutId(4) },
+      });
+    });
+    view.rerender(<CalendarView />);
+    expect(screen.getByRole("dialog", { name: "Openers" })).toHaveTextContent("1h 0m");
   });
 
   it("asks Is this it? when a ride synced, and reads Race with the ride's length once confirmed", () => {

@@ -393,7 +393,7 @@ async function readInside(
       startDateKey: range.startDateKey,
       endDateKey: range.endDateKey,
       plannedS: inWeek
-        .filter(counted)
+        .filter((workout) => counted(workout) && workout.race === undefined)
         .reduce((total, workout) => total + (workout.durationS ?? 0), 0),
       doneS: inWeek.filter(counted).reduce((total, workout) => total + workout.doneS, 0),
       toConfirm: inWeek.filter((workout) => workout.outcome.kind === "is-this-it").length,

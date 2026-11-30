@@ -56,7 +56,8 @@
         "waiting": "Bis du antwortest, zählt diese Fahrt nicht für den Plan, und der Kalender zeigt {{weekday}} als wartend, nicht als absolviert oder verpasst.",
         "yes": "Ja, das ist es",
         "confirmedEvent": "Der Veranstaltung vom {{weekday}} zugeordnet · von dir bestätigt",
-        "pairedEvent": "Der Veranstaltung vom {{weekday}} zugeordnet · in intervals.icu verknüpft"
+        "pairedEvent": "Der Veranstaltung vom {{weekday}} zugeordnet · in intervals.icu verknüpft",
+        "planWorkoutEvent": "Plan-Training · {{day}} · Veranstaltung"
       },
       "note": {
         "failed": "Die Notiz konnte nicht gespeichert werden. Versuche es erneut.",
@@ -330,10 +331,39 @@
         "noPlan": "Noch kein Plan, daher ist nichts angesetzt.",
         "openDay": "Training am {{weekday}} öffnen",
         "openWorkout": "Training öffnen",
+        "planGoal": "Nächstes Ziel planen",
+        "planGoalDraft": "Ich habe {{name}} geschafft. Hilf mir, mein nächstes Ziel auszuwählen.",
+        "raceOn": "Der Plan ist am {{date}} zu Ende gegangen. Fahr locker, bis sich deine Beine frisch anfühlen, und wähl dann mit dem Coach dein nächstes Ziel.",
+        "raceToday": "Der Plan ist heute zu Ende gegangen. Fahr locker, bis sich deine Beine frisch anfühlen, und wähl dann mit dem Coach dein nächstes Ziel.",
         "reviewFtp": "FTP-Vorschlag prüfen",
         "title": "Als Nächstes",
         "workout": "{{day}}: {{name}}, {{duration}}.",
         "workoutNoLength": "{{day}}: {{name}}."
+      },
+      "race": {
+        "chart": {
+          "captionHour": "Durchschnittliche Leistung in jeder Stunde des Rennens.",
+          "captionIntervals": "Runden und Bestleistungen findest du in intervals.icu.",
+          "captionTwenty": "Durchschnittliche Leistung in jedem 20-Minuten-Abschnitt des Rennens.",
+          "hours": "{{from}}–{{to}} h",
+          "hoursEnd": "{{from}} h–Ende",
+          "label": "{{title}}: {{values}}",
+          "minutes": "{{from}}–{{to}} min",
+          "minutesEnd": "{{from}} min–Ende",
+          "noFtp": "Für diese Fahrt ist keine FTP bekannt, daher wird die Leistung in Watt angezeigt.",
+          "noPower": "Keine Leistung",
+          "part": "Rennabschnitt",
+          "titleHour": "Leistung pro Stunde, % der FTP",
+          "titleHourWatts": "Leistung pro Stunde",
+          "titleTwenty": "Leistung pro 20 Minuten, % der FTP",
+          "titleTwentyWatts": "Leistung pro 20 Minuten",
+          "valueNone": "{{part}} keine Leistung",
+          "valuePercent_one": "{{part}} {{count}} Prozent",
+          "valuePercent_other": "{{part}} {{count}} Prozent",
+          "valueWatts_one": "{{part}} {{count}} Watt",
+          "valueWatts_other": "{{part}} {{count}} Watt"
+        },
+        "noteLine": "Platzierung und offizielle Zeit stehen nicht in der Datei der Fahrt. Trag sie in deine Notiz ein, wenn der Coach sie kennen soll."
       }
     }
   },
@@ -2241,7 +2271,8 @@
           "ftpTest": "FTP-Test",
           "recovery": "Erholung",
           "sweetSpot": "Sweet Spot"
-        }
+        },
+        "raceDay": "Renntag"
       },
       "race": {
         "goal": "Rennen · Ziel deines Plans",

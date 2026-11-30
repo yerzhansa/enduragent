@@ -14,6 +14,7 @@ import {
 import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
 import { createLegacyPlanRepository } from "@enduragent/kernel-node/planning";
 import type { PlanCalendarEditDeps } from "./plan-calendar-edit.js";
+import { readPlanRaces, type PlanRaces } from "./plan-races.js";
 
 export const CLOSED_PLAN_DECIDE_DAYS = 14;
 
@@ -39,6 +40,7 @@ export interface RidePlan {
   readonly records: readonly PlanWorkoutMatchRecord[];
   readonly confirmedBy: ReadonlyMap<string, string>;
   readonly removed: ReadonlySet<string>;
+  readonly races: PlanRaces;
 }
 
 function spanOf(plan: PlanSummaryRecord, clock: RidePlanClock): PlanSpan {
@@ -154,6 +156,7 @@ export async function loadRidePlan(store: PlanStore, span: PlanSpan): Promise<Ri
         .filter((workout) => storedIcuCopy(copies.get(workout.id)).kind === "removed-by-you")
         .map((workout) => workout.id),
     ),
+    races: await readPlanRaces(store, plan.id),
   };
 }
 

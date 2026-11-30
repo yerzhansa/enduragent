@@ -1,0 +1,11 @@
+---
+"@enduragent/coach": minor
+"@enduragent/coach-contract": minor
+"@enduragent/desktop": minor
+"@enduragent/desktop-renderer": minor
+"@enduragent/i18n": minor
+---
+
+User-facing: A ride confirmed as a race now gets its own page in Activity review: it names the race's role, shows your average power for each hour of the race, and reminds you to add your place and official time to your note. After your Plan's goal race, Next says the Plan has ended and offers to plan your next goal with the coach. The race card on Activity review and the workout sheet say "Race day", and a week's planned time no longer counts a race's placeholder length.
+
+A `ride-plan-detail` read of `kind: "race"` replaces the whole-ride table with an hourly power chart built from `power`: bars as % of the ride's FTP, or watts with no FTP, 20-minute bars under 2 hours, every bar in the brand colour, no chart with no power, an `aria-label` listing each part's value and an sr-only table. `PlanCalendarRideWorkout` gains an optional `race` role for event Plan Workouts, so the ride's match, its other workouts and the week's workouts carry it; the Activity review header shows it as an eyebrow ("Race · your Plan’s goal", "Race · Important", "Race · Training"), and the race-day match card reads "Plan Workout · {day} · Event" and "Race day". When the `rides` read's `nextWorkout` is null, the normal Next card gives way to the race Next: it shows on the newest ride when that ride is confirmed to the goal event, reading "The Plan ended today." on race day and "The Plan ended on {date}." later, and its "Plan the next goal" button adds "I finished {event}. Help me pick my next goal." to the Chat draft without sending. A Supporting Event's race page has the normal Next. The Workout sheet shows "Race day" for an event, the "Other day" picker lists an event by day and name only, and a Training Week's planned total leaves out each race's placeholder length (60 minutes for the goal, 45 for a Supporting Event), on the Calendar row, in the Approve sheet and in the "Week N is ready" banner alike. The move dialog, the Change sheet, Plan details' lists and Chat's training context still show the placeholder until races go to intervals.icu as race events.

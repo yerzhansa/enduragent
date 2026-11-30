@@ -44,6 +44,7 @@ import {
   type RidePlan,
   type RidePlanFor,
 } from "./plan-calendar-ride-plans.js";
+import { raceRoleOf } from "./plan-races.js";
 import type { RideFtpReader } from "./one-ftp-rides.js";
 
 export type PlanCalendarRidesRead = Extract<PlanCalendarRpcResult, { status: "rides" }>;
@@ -100,12 +101,14 @@ function rounded(fact: RecordedFact<number>, max: number): number | null {
   return value === null ? null : Math.round(value);
 }
 
-function workoutView(workout: PlanWorkoutRecord): PlanCalendarRideWorkout {
+function workoutView(workout: PlanWorkoutRecord, context: RidePlan): PlanCalendarRideWorkout {
+  const race = raceRoleOf(workout, context.races);
   return {
     planWorkoutId: workout.id,
     name: workout.name,
     dateKey: workout.dateKey,
     durationS: workout.durationS,
+    ...(race === null ? {} : { race }),
   };
 }
 
@@ -159,7 +162,7 @@ function rideMatch(
     });
     return {
       kind: "confirmed",
-      ...workoutView(confirmedWorkout),
+      ...workoutView(confirmedWorkout, context),
       outcome: event
         ? "race"
         : outcome.kind === "done-differently"
@@ -180,7 +183,7 @@ function rideMatch(
     suggested === undefined ? undefined : context.workouts.get(suggested.planWorkoutId);
   return suggestedWorkout === undefined
     ? { kind: "none" }
-    : { kind: "suggested", ...workoutView(suggestedWorkout) };
+    : { kind: "suggested", ...workoutView(suggestedWorkout, context) };
 }
 
 function eligible(
@@ -211,7 +214,7 @@ function otherWorkouts(
     )
     .sort((left, right) => left.dateKey - right.dateKey || left.id.localeCompare(right.id))
     .slice(0, 32)
-    .map(workoutView);
+    .map((workout) => workoutView(workout, context));
 }
 
 async function intervalsRides(store: SqlStore, range: DateRange): Promise<ReadonlySet<string>> {
@@ -386,7 +389,7 @@ export async function readRideInPlan(
                 (left, right) => left.dateKey - right.dateKey || left.id.localeCompare(right.id),
               )
               .slice(0, WEEK_WORKOUTS)
-              .map(workoutView),
+              .map((workout) => workoutView(workout, context)),
           },
   };
 }

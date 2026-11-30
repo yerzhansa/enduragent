@@ -56,7 +56,8 @@
         "waiting": "Dopóki nie odpowiesz, ten przejazd nie liczy się do planu, a kalendarz pokazuje dzień ({{weekday}}) jako oczekujący, a nie wykonany lub pominięty.",
         "yes": "Tak, to ten",
         "confirmedEvent": "Dopasowano do wydarzenia ({{weekday}}) · potwierdzone przez ciebie",
-        "pairedEvent": "Dopasowano do wydarzenia ({{weekday}}) · sparowane w intervals.icu"
+        "pairedEvent": "Dopasowano do wydarzenia ({{weekday}}) · sparowane w intervals.icu",
+        "planWorkoutEvent": "Trening z planu · {{day}} · Wydarzenie"
       },
       "note": {
         "failed": "Nie udało się zapisać notatki. Spróbuj ponownie.",
@@ -336,10 +337,43 @@
         "noPlan": "Nie masz jeszcze planu, więc nic nie jest zaplanowane.",
         "openDay": "Otwórz trening ({{weekday}})",
         "openWorkout": "Otwórz trening",
+        "planGoal": "Zaplanuj kolejny cel",
+        "planGoalDraft": "Mam już za sobą {{name}}. Pomóż mi wybrać kolejny cel.",
+        "raceOn": "Plan zakończył się {{date}}. Jeźdź spokojnie, aż poczujesz świeżość w nogach, a potem wybierz z trenerem kolejny cel.",
+        "raceToday": "Plan zakończył się dzisiaj. Jeźdź spokojnie, aż poczujesz świeżość w nogach, a potem wybierz z trenerem kolejny cel.",
         "reviewFtp": "Przejrzyj propozycję FTP",
         "title": "Co dalej",
         "workout": "{{day}}: {{name}}, {{duration}}.",
         "workoutNoLength": "{{day}}: {{name}}."
+      },
+      "race": {
+        "chart": {
+          "captionHour": "Średnia moc w każdej godzinie wyścigu.",
+          "captionIntervals": "Okrążenia i najlepsze wysiłki znajdziesz w intervals.icu.",
+          "captionTwenty": "Średnia moc w każdych 20 minutach wyścigu.",
+          "hours": "{{from}}–{{to}} godz.",
+          "hoursEnd": "{{from}} godz.–koniec",
+          "label": "{{title}}: {{values}}",
+          "minutes": "{{from}}–{{to}} min",
+          "minutesEnd": "{{from}} min–koniec",
+          "noFtp": "Dla tego przejazdu nie jest znane żadne FTP, więc moc jest podana w watach.",
+          "noPower": "Brak mocy",
+          "part": "Część wyścigu",
+          "titleHour": "Moc w każdej godzinie, % FTP",
+          "titleHourWatts": "Moc w każdej godzinie",
+          "titleTwenty": "Moc w każdych 20 minutach, % FTP",
+          "titleTwentyWatts": "Moc w każdych 20 minutach",
+          "valueNone": "{{part}} brak mocy",
+          "valuePercent_one": "{{part}} {{count}} procent",
+          "valuePercent_few": "{{part}} {{count}} procent",
+          "valuePercent_many": "{{part}} {{count}} procent",
+          "valuePercent_other": "{{part}} {{count}} procent",
+          "valueWatts_one": "{{part}} {{count}} wat",
+          "valueWatts_few": "{{part}} {{count}} waty",
+          "valueWatts_many": "{{part}} {{count}} watów",
+          "valueWatts_other": "{{part}} {{count}} wata"
+        },
+        "noteLine": "Miejsca i oficjalnego czasu nie ma w pliku przejazdu. Dodaj je do swojej notatki, jeśli chcesz, żeby trener o nich wiedział."
       }
     }
   },
@@ -2351,7 +2385,8 @@
           "ftpTest": "Test FTP",
           "recovery": "Regeneracja",
           "sweetSpot": "Sweet spot"
-        }
+        },
+        "raceDay": "Dzień wyścigu"
       },
       "race": {
         "goal": "Wyścig · cel twojego planu",

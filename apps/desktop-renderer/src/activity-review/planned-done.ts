@@ -9,7 +9,7 @@ import {
   type PlanCalendarWholeRide,
 } from "@enduragent/coach-contract";
 
-export type ComparedDetail = Exclude<PlanCalendarRidePlanDetail, { kind: "not-confirmed" }>;
+export type ComparedDetail = Extract<PlanCalendarRidePlanDetail, { kind: "no-steps" | "steps" }>;
 export type StepsDetail = Extract<PlanCalendarRidePlanDetail, { kind: "steps" }>;
 type SlotDone = PlanCalendarLapSlot["done"];
 type Done = Extract<SlotDone, { kind: "done" }>;
@@ -182,7 +182,6 @@ function repeatRow(
 export function plannedDoneRows(detail: ComparedDetail): readonly PlannedDoneRow[] {
   if (
     detail.kind === "no-steps" ||
-    detail.kind === "race" ||
     detail.alignedBy.kind === "time" ||
     ridePlanEvidence(detail).kind === "length"
   ) {
@@ -225,7 +224,7 @@ function lengthLine(detail: StepsDetail, heartRateBpm: number | null): UnderLine
 }
 
 export function underLine(detail: ComparedDetail, heartRateBpm: number | null): UnderLine {
-  if (detail.kind === "no-steps" || detail.kind === "race") return null;
+  if (detail.kind === "no-steps") return null;
   const reason = detail.alignedBy.kind === "time" ? detail.alignedBy.reason : "laps";
   if (reason === "no-file") return null;
   if (reason === "reading") return reason;

@@ -56,7 +56,8 @@
         "waiting": "Tills du svarar räknas den här cykelturen inte in i planen, och kalendern visar {{weekday}} som väntande, inte som genomfört eller missat.",
         "yes": "Ja, det är det",
         "confirmedEvent": "Kopplad till evenemanget på {{weekday}} · bekräftad av dig",
-        "pairedEvent": "Kopplad till evenemanget på {{weekday}} · ihopparad i intervals.icu"
+        "pairedEvent": "Kopplad till evenemanget på {{weekday}} · ihopparad i intervals.icu",
+        "planWorkoutEvent": "Träningspass i planen · {{day}} · Evenemang"
       },
       "note": {
         "failed": "Anteckningen kunde inte sparas. Försök igen.",
@@ -330,10 +331,39 @@
         "noPlan": "Ingen plan än, så inget är inplanerat.",
         "openDay": "Öppna träningspasset på {{weekday}}",
         "openWorkout": "Öppna träningspasset",
+        "planGoal": "Planera nästa mål",
+        "planGoalDraft": "Jag har genomfört {{name}}. Hjälp mig att välja mitt nästa mål.",
+        "raceOn": "Planen avslutades {{date}}. Cykla lugnt tills benen känns pigga, och välj sedan ditt nästa mål tillsammans med tränaren.",
+        "raceToday": "Planen avslutades i dag. Cykla lugnt tills benen känns pigga, och välj sedan ditt nästa mål tillsammans med tränaren.",
         "reviewFtp": "Granska FTP-förslaget",
         "title": "Härnäst",
         "workout": "{{day}}: {{name}}, {{duration}}.",
         "workoutNoLength": "{{day}}: {{name}}."
+      },
+      "race": {
+        "chart": {
+          "captionHour": "Medeleffekt under varje timme av tävlingen.",
+          "captionIntervals": "Varv och bästa insatser finns i intervals.icu.",
+          "captionTwenty": "Medeleffekt under varje 20-minutersperiod av tävlingen.",
+          "hours": "{{from}}–{{to}} h",
+          "hoursEnd": "{{from}} h–slut",
+          "label": "{{title}}: {{values}}",
+          "minutes": "{{from}}–{{to}} min",
+          "minutesEnd": "{{from}} min–slut",
+          "noFtp": "Ingen FTP är känd för den här cykelturen, så effekten visas i watt.",
+          "noPower": "Ingen effekt",
+          "part": "Del av tävlingen",
+          "titleHour": "Effekt per timme, % av FTP",
+          "titleHourWatts": "Effekt per timme",
+          "titleTwenty": "Effekt per 20 minuter, % av FTP",
+          "titleTwentyWatts": "Effekt per 20 minuter",
+          "valueNone": "{{part}} ingen effekt",
+          "valuePercent_one": "{{part}} {{count}} procent",
+          "valuePercent_other": "{{part}} {{count}} procent",
+          "valueWatts_one": "{{part}} {{count}} watt",
+          "valueWatts_other": "{{part}} {{count}} watt"
+        },
+        "noteLine": "Placering och officiell tid finns inte i cykelturens fil. Lägg till dem i din anteckning om du vill att tränaren ska känna till dem."
       }
     }
   },
@@ -2271,7 +2301,8 @@
           "ftpTest": "FTP-test",
           "recovery": "Återhämtning",
           "sweetSpot": "Sweet spot"
-        }
+        },
+        "raceDay": "Tävlingsdag"
       },
       "race": {
         "goal": "Tävling · målet för din plan",

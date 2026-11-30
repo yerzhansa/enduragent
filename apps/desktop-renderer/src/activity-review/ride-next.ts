@@ -5,6 +5,7 @@ import type {
 } from "@enduragent/coach-contract";
 import { daysBetween } from "../calendar/dates";
 import type { FtpPanelState } from "./ftp-controller";
+import { raceNext, type RaceNextCase } from "./race-next";
 import { newestFirst, type ActivityReviewRead } from "./rides";
 
 const DATE_FROM_DAYS = 7;
@@ -17,7 +18,8 @@ export type RideNextCase =
       readonly kind: "workout";
       readonly workout: PlanCalendarRideWorkout;
       readonly day: "weekday" | "date";
-    };
+    }
+  | RaceNextCase;
 
 const NONE: RideNextCase = { kind: "none" };
 
@@ -35,7 +37,7 @@ export function rideNext(
   if (ftp.kind === "ready" && testWaits(ftp.read.proposal)) return { kind: "ftp-test" };
   if (ride.plan === null) return { kind: "no-plan" };
   const workout = read.nextWorkout;
-  if (workout === null) return NONE;
+  if (workout === null) return raceNext(read, ride) ?? NONE;
   return {
     kind: "workout",
     workout,
