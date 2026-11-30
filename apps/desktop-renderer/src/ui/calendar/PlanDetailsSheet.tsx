@@ -74,7 +74,7 @@ function progress(read: PlanCalendarRead) {
   const workouts = plan?.workouts ?? [];
   const kinds = workouts.map((workout) => workout.outcome.kind);
   const done = kinds.filter(
-    (kind) => kind === "done-as-planned" || kind === "done-differently",
+    (kind) => kind === "done-as-planned" || kind === "done-differently" || kind === "race",
   ).length;
   const missed = kinds.filter((kind) => kind === "missed").length;
   const toConfirm = kinds.filter((kind) => kind === "is-this-it").length;
@@ -284,9 +284,11 @@ export function PlanDetailsSheet(props: {
       }),
     ],
   ];
-  if (plan.targetDateKey !== null) {
-    rows.push([say("plan.calendar.details.raceLabel"), text.weekdayDayMonth(plan.targetDateKey)]);
-  }
+  rows.push(
+    plan.targetDateKey === null
+      ? [say("plan.calendar.details.endsLabel"), text.weekdayDayMonth(lastDay)]
+      : [say("plan.calendar.details.raceLabel"), text.weekdayDayMonth(plan.targetDateKey)],
+  );
   if (phases !== null) rows.push([say("plan.calendar.details.phasesLabel"), phases]);
   return (
     <aside className={FRAME} aria-label={say("plan.calendar.details.title")} data-plan-details="">

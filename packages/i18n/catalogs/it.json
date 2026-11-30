@@ -27,7 +27,8 @@
         "label": "Attività",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · Oggi",
-        "trainingWeek": "Settimana di allenamento {{week}}"
+        "trainingWeek": "Settimana di allenamento {{week}}",
+        "race": "Gara"
       },
       "match": {
         "averagePower": "Media {{power}}",
@@ -53,7 +54,9 @@
         "saving": "Salvataggio della risposta…",
         "thisRide": "Questa uscita",
         "waiting": "Finché non rispondi, questa uscita non conta per il piano e il calendario mostra {{weekday}} come in attesa, né svolto né saltato.",
-        "yes": "Sì, è questo"
+        "yes": "Sì, è questo",
+        "confirmedEvent": "Abbinata all’evento di {{weekday}} · confermata da te",
+        "pairedEvent": "Abbinata all’evento di {{weekday}} · associata su intervals.icu"
       },
       "note": {
         "failed": "Impossibile salvare la nota. Riprova.",
@@ -2003,7 +2006,8 @@
         "weeksDone_one": "{{done}} di {{count}} settimana di allenamento completata.",
         "weeksDone_other": "{{done}} di {{count}} settimane di allenamento completate.",
         "workoutsDone_one": "{{done}} di {{count}} allenamento svolto, come programmato o diversamente. Saltati: {{missed}}. Da confermare: {{toConfirm}}.",
-        "workoutsDone_other": "{{done}} di {{count}} allenamenti svolti, come programmato o diversamente. Saltati: {{missed}}. Da confermare: {{toConfirm}}."
+        "workoutsDone_other": "{{done}} di {{count}} allenamenti svolti, come programmato o diversamente. Saltati: {{missed}}. Da confermare: {{toConfirm}}.",
+        "endsLabel": "Fine"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2057,7 +2061,9 @@
         "removedByYou": "Rimosso da te",
         "rideSynced": "Un’uscita sincronizzata",
         "rideSyncedLength": "Un’uscita di {{duration}} sincronizzata",
-        "noActivity": "Nessuna attività"
+        "noActivity": "Nessuna attività",
+        "raceLength": "Gara · {{duration}}",
+        "race": "Gara"
       },
       "previous": "Settimana precedente",
       "range": {
@@ -2068,7 +2074,8 @@
       "retry": "Riprova",
       "season": {
         "race": "Gara il {{date}}",
-        "week": "Settimana {{week}}, {{range}}"
+        "week": "Settimana {{week}}, {{range}}",
+        "ends": "Termina il {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2217,6 +2224,11 @@
           "recovery": "Recupero",
           "sweetSpot": "Sweet Spot"
         }
+      },
+      "race": {
+        "goal": "Gara · obiettivo del tuo piano",
+        "important": "Gara · Importante",
+        "training": "Gara · Allenamento"
       }
     },
     "details": {

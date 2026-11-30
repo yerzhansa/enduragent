@@ -27,7 +27,8 @@
         "label": "Atividades",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · Hoje",
-        "trainingWeek": "Semana de treino {{week}}"
+        "trainingWeek": "Semana de treino {{week}}",
+        "race": "Prova"
       },
       "match": {
         "averagePower": "Média de {{power}}",
@@ -53,7 +54,9 @@
         "saving": "A guardar a tua resposta…",
         "thisRide": "Esta volta",
         "waiting": "Até responderes, esta volta não conta para o plano e o calendário mostra {{weekday}} como pendente, não como feito nem como não realizado.",
-        "yes": "Sim, é"
+        "yes": "Sim, é",
+        "confirmedEvent": "Associada ao evento de {{weekday}} · confirmada por ti",
+        "pairedEvent": "Associada ao evento de {{weekday}} · emparelhada no intervals.icu"
       },
       "note": {
         "failed": "Não foi possível guardar a nota. Tenta novamente.",
@@ -2003,7 +2006,8 @@
         "weeksDone_one": "{{done}} de {{count}} semana de treino concluída.",
         "weeksDone_other": "{{done}} de {{count}} semanas de treino concluídas.",
         "workoutsDone_one": "{{done}} de {{count}} treino feito, conforme planeado ou de outra forma. Não realizados: {{missed}}. Por confirmar: {{toConfirm}}.",
-        "workoutsDone_other": "{{done}} de {{count}} treinos feitos, conforme planeado ou de outra forma. Não realizados: {{missed}}. Por confirmar: {{toConfirm}}."
+        "workoutsDone_other": "{{done}} de {{count}} treinos feitos, conforme planeado ou de outra forma. Não realizados: {{missed}}. Por confirmar: {{toConfirm}}.",
+        "endsLabel": "Fim"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2057,7 +2061,9 @@
         "removedByYou": "Removido por ti",
         "rideSynced": "Uma volta sincronizada",
         "rideSyncedLength": "Uma volta de {{duration}} sincronizada",
-        "noActivity": "Sem atividade"
+        "noActivity": "Sem atividade",
+        "raceLength": "Prova · {{duration}}",
+        "race": "Prova"
       },
       "previous": "Semana anterior",
       "range": {
@@ -2068,7 +2074,8 @@
       "retry": "Tentar novamente",
       "season": {
         "race": "Prova a {{date}}",
-        "week": "Semana {{week}}, {{range}}"
+        "week": "Semana {{week}}, {{range}}",
+        "ends": "Termina a {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2217,6 +2224,11 @@
           "recovery": "Recuperação",
           "sweetSpot": "Sweet Spot"
         }
+      },
+      "race": {
+        "goal": "Prova · objetivo do teu plano",
+        "important": "Prova · Importante",
+        "training": "Prova · Treino"
       }
     },
     "details": {

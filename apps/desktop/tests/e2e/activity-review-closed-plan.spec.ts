@@ -117,7 +117,7 @@ test.describe("Activity review after a Plan ends", () => {
       await expect(card).toBeHidden({ timeout: 15_000 });
       const raceDay = writtenDay(raceDateKey, { weekday: "long" });
       await expect(
-        page.getByText(`Matched to ${raceDay}’s Plan Workout · confirmed by you`),
+        page.getByText(`Matched to ${raceDay}’s Event · confirmed by you`),
       ).toBeVisible();
       await expect(page.getByRole("button", { name: "Show in calendar" })).toBeHidden();
       await snap(scenario, "closed-plan-race-confirmed-light");
