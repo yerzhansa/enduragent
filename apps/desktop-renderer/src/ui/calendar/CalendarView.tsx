@@ -1,7 +1,8 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { Button, Page, cn } from "@enduragent/ui";
+import { Button, cn } from "@enduragent/ui";
 import { ChevronLeft, ChevronRight, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, type ReactElement } from "react";
+import { Page } from "../Page";
 import {
   calendarRows,
   currentWeek,
@@ -581,7 +582,7 @@ export function CalendarView(): ReactElement {
   const subtitle = useSubtitle(read);
   const firstDay = rendererPlatformProjection().firstDayOfWeek;
   const navigation = (
-    <div className="flex items-center gap-2">
+    <div className="flex shrink-0 flex-nowrap items-center gap-2">
       <Button
         type="button"
         variant="outline"
