@@ -21,6 +21,7 @@ vi.mock("../src/coach-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/coach-client")>()),
   createDesktopCoachClientProvider: () => ({
     getClient: async () => ({ call: mocks.call }),
+    onConnectionOpen: () => () => undefined,
     close: async () => {},
   }),
 }));

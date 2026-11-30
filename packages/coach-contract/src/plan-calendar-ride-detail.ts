@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PlanCalendarRacePowerSchema, PlanCalendarRaceRoleSchema } from "./plan-calendar-race.js";
 import { PlanWorkoutStepSchema } from "./plan-workout-content.js";
 
 const ActivityIdSchema = z.string().regex(/^[0-9a-f]{64}$/u);
@@ -111,6 +112,10 @@ export const PlanCalendarRideChartSchema = z.discriminatedUnion("kind", [
 ]);
 export type PlanCalendarRideChart = z.infer<typeof PlanCalendarRideChartSchema>;
 
+export function ridePowerOverTime(chart: PlanCalendarRideChart): boolean {
+  return chart.kind === "power" || chart.reason !== "no-power";
+}
+
 export const PlanCalendarRideAlignmentSchema = z.discriminatedUnion("kind", [
   z
     .object({
@@ -170,6 +175,15 @@ export const PlanCalendarRidePlanDetailSchema = z.discriminatedUnion("kind", [
       alignedBy: PlanCalendarRideAlignmentSchema,
       lapsReadAtMs: z.number().int().nonnegative().nullable(),
       heartRate: PlanCalendarRideHeartRateSchema.nullable(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("race"),
+      planWorkoutId: UlidSchema,
+      role: PlanCalendarRaceRoleSchema,
+      whole: PlanCalendarWholeRideSchema,
+      power: PlanCalendarRacePowerSchema.nullable(),
     })
     .strict(),
 ]);

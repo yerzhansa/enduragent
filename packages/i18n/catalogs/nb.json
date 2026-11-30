@@ -27,7 +27,8 @@
         "label": "Aktiviteter",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · I dag",
-        "trainingWeek": "Treningsuke {{week}}"
+        "trainingWeek": "Treningsuke {{week}}",
+        "race": "Konkurranse"
       },
       "match": {
         "averagePower": "Snitt {{power}}",
@@ -53,7 +54,9 @@
         "saving": "Lagrer svaret ditt…",
         "thisRide": "Denne turen",
         "waiting": "Til du svarer, teller ikke denne turen i planen, og kalenderen viser {{weekday}} som ventende i stedet for gjennomført eller ikke gjennomført.",
-        "yes": "Ja, det er den"
+        "yes": "Ja, det er den",
+        "confirmedEvent": "Koblet til arrangementet på {{weekday}} · bekreftet av deg",
+        "pairedEvent": "Koblet til arrangementet på {{weekday}} · paret i intervals.icu"
       },
       "note": {
         "failed": "Notatet kunne ikke lagres. Prøv igjen.",
@@ -149,6 +152,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · ingen plan",
+      "syncFailed": {
+        "body": "intervals.icu svarte ikke kl. {{time}}. De tidligere turene og gjennomgangene dine er fortsatt her.",
+        "settings": "Logg på igjen i Innstillinger"
+      },
       "unavailable": "Turene kunne ikke leses. Prøv igjen.",
       "untitled": "Tur",
       "verdict": {
@@ -184,6 +191,14 @@
           "opened": "Skrevet kl. {{time}}, da du åpnet denne turen igjen, ut fra turens fil og planen din",
           "openedOn": "Skrevet {{date}} kl. {{time}}, da du åpnet denne turen igjen, ut fra turens fil og planen din"
         }
+      },
+      "zones": {
+        "label": "Sone 1 {{zone1}} prosent, sone 2 {{zone2}} prosent, sone 3 {{zone3}} prosent, sone 4 og oppover {{zone4Up}} prosent",
+        "title": "Tid i wattsoner",
+        "zone1": "Sone 1 · {{time}}",
+        "zone2": "Sone 2 · {{time}}",
+        "zone3": "Sone 3 · {{time}}",
+        "zone4Up": "Sone 4 og oppover · {{time}}"
       },
       "ftp": {
         "chartCleared": "ingen FTP fra {{date}}",
@@ -237,6 +252,8 @@
         "lineNone": "Ingen FTP er kjent for denne turen.",
         "lineTargets": "Målene bruker FTP {{watts}} W, {{source}}.",
         "lineTargetsFrom": "Målene bruker FTP {{watts}} W fra intervals.icu.",
+        "lineZones": "Sonene bruker FTP {{watts}} W, {{source}}.",
+        "lineZonesFrom": "Sonene bruker FTP {{watts}} W fra intervals.icu.",
         "loading": "Leser FTP-en din…",
         "noCurrent": "intervals.icu har ingen FTP satt ennå.",
         "notice": {
@@ -252,9 +269,13 @@
         "proposal": {
           "driftAboveBody": "eFTP har vist {{range}} siden {{date}}, 3% eller mer over {{ftp}} W. Treneren foreslår {{watts}} W, rett under det laveste estimatet ditt på 14 dager ({{lowest}} W). En enkelt tur starter aldri et forslag; det gjør bare en planlagt FTP-test eller 14 slike dager.",
           "driftAboveLapsed": "eFTP fra intervals.icu lå 3% eller mer over {{ftp}} W i 14 dager. Treneren foreslår {{watts}} W. En enkelt tur starter aldri et forslag; det gjør bare en planlagt FTP-test eller 14 slike dager.",
+          "driftAboveLapsedRide": "eFTP fra intervals.icu lå 3% eller mer over {{ftp}} W i 14 dager. {{ride}} Treneren foreslår {{watts}} W. En enkelt tur starter aldri et forslag; det gjør bare en planlagt FTP-test eller 14 slike dager.",
+          "driftAboveRideBody": "eFTP har vist {{range}} siden {{date}}, 3% eller mer over {{ftp}} W. {{ride}} Treneren foreslår {{watts}} W, rett under det laveste estimatet ditt på 14 dager ({{lowest}} W). En enkelt tur starter aldri et forslag; det gjør bare en planlagt FTP-test eller 14 slike dager.",
           "driftAboveTitle": "Estimatet fra intervals.icu har ligget over FTP-en din i 14 dager",
           "driftBelowBody": "eFTP har vist {{range}} siden {{date}}, 3% eller mer under {{ftp}} W. Treneren foreslår {{watts}} W, rett under det laveste estimatet ditt på 14 dager ({{lowest}} W). En enkelt tur starter aldri et forslag; det gjør bare en planlagt FTP-test eller 14 slike dager.",
           "driftBelowLapsed": "eFTP fra intervals.icu lå 3% eller mer under {{ftp}} W i 14 dager. Treneren foreslår {{watts}} W. En enkelt tur starter aldri et forslag; det gjør bare en planlagt FTP-test eller 14 slike dager.",
+          "driftBelowLapsedRide": "eFTP fra intervals.icu lå 3% eller mer under {{ftp}} W i 14 dager. {{ride}} Treneren foreslår {{watts}} W. En enkelt tur starter aldri et forslag; det gjør bare en planlagt FTP-test eller 14 slike dager.",
+          "driftBelowRideBody": "eFTP har vist {{range}} siden {{date}}, 3% eller mer under {{ftp}} W. {{ride}} Treneren foreslår {{watts}} W, rett under det laveste estimatet ditt på 14 dager ({{lowest}} W). En enkelt tur starter aldri et forslag; det gjør bare en planlagt FTP-test eller 14 slike dager.",
           "driftBelowTitle": "Estimatet fra intervals.icu har ligget under FTP-en din i 14 dager",
           "effectDown": "«Bruk {{watts}} W» skriver verdien til intervals.icu-innstillingene dine etter én bekreftelse til. Alle mål, også de som allerede ligger der, synker av seg selv med omtrent {{percent}}%. Det gjelder fra i dag: tidligere turer og tidligere gjennomganger beholder FTP-en de brukte. Etter «Behold» venter treneren 4 uker før det kommer et nytt forslag ut fra estimatet; en planlagt FTP-test blir alltid besvart.",
           "effectNoFtp": "«Bruk {{watts}} W» skriver verdien til intervals.icu-innstillingene dine etter én bekreftelse til. Det gjelder fra i dag: tidligere turer og tidligere gjennomganger beholder FTP-en de brukte. Etter «Behold» venter treneren 4 uker før det kommer et nytt forslag ut fra estimatet; en planlagt FTP-test blir alltid besvart.",
@@ -265,6 +286,9 @@
           "planTest": "Planlegg en 20-minutterstest",
           "range": "{{low}} til {{high}} W",
           "rangeOne": "{{watts}} W",
+          "rideBelow": "På {{workout}} {{date}} lå du under målene.",
+          "rideHeld": "På {{workout}} {{date}} holdt du {{range}}.",
+          "rideHeldLevel": "På {{workout}} {{date}} holdt du {{range}} med stabil puls.",
           "tag": "Foreslått av treneren · {{date}}",
           "testBestBody": "På den planlagte 20-minutterstesten din {{date}} holdt du {{best}} W i de beste 20 minuttene. Treneren foreslår {{watts}} W, 95% av det. En enkelt tur starter aldri et forslag; det gjør bare en planlagt FTP-test eller 14 dager med estimatet fra intervals.icu.",
           "testBody": "Den planlagte 20-minutterstesten din {{date}} gir en FTP på {{watts}} W, 95% av de beste 20 minuttene. En enkelt tur starter aldri et forslag; det gjør bare en planlagt FTP-test eller 14 dager med estimatet fra intervals.icu.",
@@ -1969,7 +1993,8 @@
         "weeksDone_one": "{{done}} av {{count}} treningsuke fullført.",
         "weeksDone_other": "{{done}} av {{count}} treningsuker fullført.",
         "workoutsDone_one": "{{done}} av {{count}} treningsøkt gjennomført, som planlagt eller annerledes. Ikke gjennomført: {{missed}}. Å bekrefte: {{toConfirm}}.",
-        "workoutsDone_other": "{{done}} av {{count}} treningsøkter gjennomført, som planlagt eller annerledes. Ikke gjennomført: {{missed}}. Å bekrefte: {{toConfirm}}."
+        "workoutsDone_other": "{{done}} av {{count}} treningsøkter gjennomført, som planlagt eller annerledes. Ikke gjennomført: {{missed}}. Å bekrefte: {{toConfirm}}.",
+        "endsLabel": "Slutt"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2023,7 +2048,9 @@
         "removedByYou": "Fjernet av deg",
         "rideSynced": "En tur ble synkronisert",
         "rideSyncedLength": "En tur på {{duration}} ble synkronisert",
-        "noActivity": "Ingen aktivitet"
+        "noActivity": "Ingen aktivitet",
+        "raceLength": "Konkurranse · {{duration}}",
+        "race": "Konkurranse"
       },
       "previous": "Forrige uke",
       "range": {
@@ -2034,7 +2061,8 @@
       "retry": "Prøv igjen",
       "season": {
         "race": "Konkurranse {{date}}",
-        "week": "Uke {{week}}, {{range}}"
+        "week": "Uke {{week}}, {{range}}",
+        "ends": "Slutter {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2183,6 +2211,11 @@
           "recovery": "Restitusjon",
           "sweetSpot": "Sweet spot"
         }
+      },
+      "race": {
+        "goal": "Konkurranse · målet for planen din",
+        "important": "Konkurranse · Viktig",
+        "training": "Konkurranse · Trening"
       }
     },
     "view": {

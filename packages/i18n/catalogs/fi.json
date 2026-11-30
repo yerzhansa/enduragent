@@ -27,7 +27,8 @@
         "label": "Suoritukset",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · Tänään",
-        "trainingWeek": "Harjoitusviikko {{week}}"
+        "trainingWeek": "Harjoitusviikko {{week}}",
+        "race": "Kilpailu"
       },
       "match": {
         "averagePower": "Keskiteho {{power}}",
@@ -53,7 +54,9 @@
         "saving": "Tallennetaan vastaustasi…",
         "thisRide": "Tämä lenkki",
         "waiting": "Kunnes vastaat, tätä lenkkiä ei lasketa suunnitelmaan, ja kalenteri näyttää päivän ({{weekday}}) odottavana, ei tehtynä eikä väliin jääneenä.",
-        "yes": "Kyllä on"
+        "yes": "Kyllä on",
+        "confirmedEvent": "Yhdistetty tapahtumaan ({{weekday}}) · vahvistit itse",
+        "pairedEvent": "Yhdistetty tapahtumaan ({{weekday}}) · yhdistetty intervals.icu-palvelussa"
       },
       "note": {
         "failed": "Muistiinpanoa ei voitu tallentaa. Yritä uudelleen.",
@@ -149,6 +152,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · ei suunnitelmaa",
+      "syncFailed": {
+        "body": "intervals.icu ei vastannut klo {{time}}. Aiemmat lenkkisi ja tarkastelusi ovat yhä tässä.",
+        "settings": "Kirjaudu uudelleen asetuksissa"
+      },
       "unavailable": "Lenkkejä ei voitu lukea. Yritä uudelleen.",
       "untitled": "Lenkki",
       "verdict": {
@@ -184,6 +191,14 @@
           "opened": "Kirjoitettu klo {{time}}, kun avasit tämän lenkin uudelleen, lenkin tiedoston ja suunnitelmasi pohjalta",
           "openedOn": "Kirjoitettu {{date}} klo {{time}}, kun avasit tämän lenkin uudelleen, lenkin tiedoston ja suunnitelmasi pohjalta"
         }
+      },
+      "zones": {
+        "label": "Alue 1 {{zone1}} prosenttia, alue 2 {{zone2}} prosenttia, alue 3 {{zone3}} prosenttia, alue 4 ja ylemmät {{zone4Up}} prosenttia",
+        "title": "Aika tehoalueilla",
+        "zone1": "Alue 1 · {{time}}",
+        "zone2": "Alue 2 · {{time}}",
+        "zone3": "Alue 3 · {{time}}",
+        "zone4Up": "Alue 4 ja ylemmät · {{time}}"
       },
       "ftp": {
         "chartCleared": "ei FTP:tä {{date}} alkaen",
@@ -237,6 +252,8 @@
         "lineNone": "Tälle lenkille ei tiedetä FTP:tä.",
         "lineTargets": "Tavoitearvot käyttävät FTP:tä {{watts}} W, {{source}}.",
         "lineTargetsFrom": "Tavoitearvot käyttävät FTP:tä {{watts}} W intervals.icu-palvelusta.",
+        "lineZones": "Alueet käyttävät FTP:tä {{watts}} W, {{source}}.",
+        "lineZonesFrom": "Alueet käyttävät FTP:tä {{watts}} W intervals.icu-palvelusta.",
         "loading": "Luetaan FTP:täsi…",
         "noCurrent": "intervals.icu-palvelussa ei ole vielä asetettu FTP:tä.",
         "notice": {
@@ -252,9 +269,13 @@
         "proposal": {
           "driftAboveBody": "eFTP on näyttänyt {{date}} alkaen {{range}}, vähintään 3 % yli {{ftp}} W:n. Valmentaja ehdottaa {{watts}} W, hieman alle alimman arviosi 14 päivän ajalta ({{lowest}} W). Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 tällaista päivää.",
           "driftAboveLapsed": "intervals.icu-palvelun eFTP pysyi 14 päivän ajan vähintään 3 % yli {{ftp}} W:n. Valmentaja ehdottaa {{watts}} W. Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 tällaista päivää.",
+          "driftAboveLapsedRide": "intervals.icu-palvelun eFTP pysyi 14 päivän ajan vähintään 3 % yli {{ftp}} W:n. {{ride}} Valmentaja ehdottaa {{watts}} W. Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 tällaista päivää.",
+          "driftAboveRideBody": "eFTP on näyttänyt {{date}} alkaen {{range}}, vähintään 3 % yli {{ftp}} W:n. {{ride}} Valmentaja ehdottaa {{watts}} W, hieman alle alimman arviosi 14 päivän ajalta ({{lowest}} W). Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 tällaista päivää.",
           "driftAboveTitle": "intervals.icu-palvelun arvio on ollut 14 päivää FTP:si yläpuolella",
           "driftBelowBody": "eFTP on näyttänyt {{date}} alkaen {{range}}, vähintään 3 % alle {{ftp}} W:n. Valmentaja ehdottaa {{watts}} W, hieman alle alimman arviosi 14 päivän ajalta ({{lowest}} W). Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 tällaista päivää.",
           "driftBelowLapsed": "intervals.icu-palvelun eFTP pysyi 14 päivän ajan vähintään 3 % alle {{ftp}} W:n. Valmentaja ehdottaa {{watts}} W. Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 tällaista päivää.",
+          "driftBelowLapsedRide": "intervals.icu-palvelun eFTP pysyi 14 päivän ajan vähintään 3 % alle {{ftp}} W:n. {{ride}} Valmentaja ehdottaa {{watts}} W. Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 tällaista päivää.",
+          "driftBelowRideBody": "eFTP on näyttänyt {{date}} alkaen {{range}}, vähintään 3 % alle {{ftp}} W:n. {{ride}} Valmentaja ehdottaa {{watts}} W, hieman alle alimman arviosi 14 päivän ajalta ({{lowest}} W). Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 tällaista päivää.",
           "driftBelowTitle": "intervals.icu-palvelun arvio on ollut 14 päivää FTP:si alapuolella",
           "effectDown": "”Käytä {{watts}} W” kirjoittaa arvon intervals.icu-asetuksiisi vielä yhden vahvistuksen jälkeen. Kaikki tavoitearvot, myös jo olemassa olevat, laskevat itsestään noin {{percent}} %. Se on voimassa tästä päivästä alkaen: aiemmat lenkit ja aiemmat tarkastelut säilyttävät käyttämänsä FTP:n. Kun valitset ”Pidä”, valmentaja odottaa 4 viikkoa ennen kuin ehdottaa taas arvion perusteella; suunniteltuun FTP-testiin vastataan aina.",
           "effectNoFtp": "”Käytä {{watts}} W” kirjoittaa arvon intervals.icu-asetuksiisi vielä yhden vahvistuksen jälkeen. Se on voimassa tästä päivästä alkaen: aiemmat lenkit ja aiemmat tarkastelut säilyttävät käyttämänsä FTP:n. Kun valitset ”Pidä”, valmentaja odottaa 4 viikkoa ennen kuin ehdottaa taas arvion perusteella; suunniteltuun FTP-testiin vastataan aina.",
@@ -265,6 +286,9 @@
           "planTest": "Suunnittele 20 minuutin testi",
           "range": "{{low}}–{{high}} W",
           "rangeOne": "{{watts}} W",
+          "rideBelow": "Harjoituksessa {{workout}} {{date}} jäit alle tavoitearvojen.",
+          "rideHeld": "Harjoituksessa {{workout}} {{date}} pidit {{range}}.",
+          "rideHeldLevel": "Harjoituksessa {{workout}} {{date}} pidit {{range}}, ja syke pysyi tasaisena.",
           "tag": "Valmentajan ehdotus · {{date}}",
           "testBestBody": "Suunnitellussa 20 minuutin testissäsi {{date}} pidit parhaan 20 minuutin aikana {{best}} W. Valmentaja ehdottaa {{watts}} W, 95 % siitä. Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 päivää intervals.icu-palvelun arviota.",
           "testBody": "Suunniteltu 20 minuutin testisi {{date}} asettaa FTP:si arvoon {{watts}} W, 95 % sen parhaasta 20 minuutista. Yksittäinen lenkki ei koskaan käynnistä ehdotusta; sen tekevät vain suunniteltu FTP-testi tai 14 päivää intervals.icu-palvelun arviota.",
@@ -1969,7 +1993,8 @@
         "weeksDone_one": "{{done}}/{{count}} harjoitusviikko tehty.",
         "weeksDone_other": "{{done}}/{{count}} harjoitusviikkoa tehty.",
         "workoutsDone_one": "{{done}}/{{count}} harjoitus tehty suunnitellusti tai eri tavalla. Väliin jäänyt: {{missed}}. Vahvistettavana: {{toConfirm}}.",
-        "workoutsDone_other": "{{done}}/{{count}} harjoitusta tehty suunnitellusti tai eri tavalla. Väliin jääneet: {{missed}}. Vahvistettavana: {{toConfirm}}."
+        "workoutsDone_other": "{{done}}/{{count}} harjoitusta tehty suunnitellusti tai eri tavalla. Väliin jääneet: {{missed}}. Vahvistettavana: {{toConfirm}}.",
+        "endsLabel": "Päättyy"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2023,7 +2048,9 @@
         "removedByYou": "Poistit tämän",
         "rideSynced": "Lenkki synkronoitiin",
         "rideSyncedLength": "Lenkki ({{duration}}) synkronoitiin",
-        "noActivity": "Ei suoritusta"
+        "noActivity": "Ei suoritusta",
+        "raceLength": "Kilpailu · {{duration}}",
+        "race": "Kilpailu"
       },
       "previous": "Edellinen viikko",
       "range": {
@@ -2034,7 +2061,8 @@
       "retry": "Yritä uudelleen",
       "season": {
         "race": "Kilpailu {{date}}",
-        "week": "Viikko {{week}}, {{range}}"
+        "week": "Viikko {{week}}, {{range}}",
+        "ends": "Päättyy {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2183,6 +2211,11 @@
           "recovery": "Palautuminen",
           "sweetSpot": "Sweet spot"
         }
+      },
+      "race": {
+        "goal": "Kilpailu · suunnitelmasi tavoite",
+        "important": "Kilpailu · Tärkeä",
+        "training": "Kilpailu · Harjoittelu"
       }
     },
     "view": {

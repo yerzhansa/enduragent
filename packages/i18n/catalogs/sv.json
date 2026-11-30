@@ -27,7 +27,8 @@
         "label": "Aktiviteter",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · Idag",
-        "trainingWeek": "Träningsvecka {{week}}"
+        "trainingWeek": "Träningsvecka {{week}}",
+        "race": "Tävling"
       },
       "match": {
         "averagePower": "Snitt {{power}}",
@@ -53,7 +54,9 @@
         "saving": "Sparar ditt svar…",
         "thisRide": "Den här cykelturen",
         "waiting": "Tills du svarar räknas den här cykelturen inte in i planen, och kalendern visar {{weekday}} som väntande, inte som genomfört eller missat.",
-        "yes": "Ja, det är det"
+        "yes": "Ja, det är det",
+        "confirmedEvent": "Kopplad till evenemanget på {{weekday}} · bekräftad av dig",
+        "pairedEvent": "Kopplad till evenemanget på {{weekday}} · ihopparad i intervals.icu"
       },
       "note": {
         "failed": "Anteckningen kunde inte sparas. Försök igen.",
@@ -149,6 +152,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · ingen plan",
+      "syncFailed": {
+        "body": "intervals.icu svarade inte kl. {{time}}. Dina tidigare cykelturer och granskningar finns kvar här.",
+        "settings": "Logga in igen i Inställningar"
+      },
       "unavailable": "Cykelturerna kunde inte läsas in. Försök igen.",
       "untitled": "Cykeltur",
       "verdict": {
@@ -184,6 +191,14 @@
           "opened": "Skriven kl. {{time}}, när du öppnade den här cykelturen igen, utifrån cykelturens fil och din plan",
           "openedOn": "Skriven {{date}} kl. {{time}}, när du öppnade den här cykelturen igen, utifrån cykelturens fil och din plan"
         }
+      },
+      "zones": {
+        "label": "Zon 1 {{zone1}} procent, zon 2 {{zone2}} procent, zon 3 {{zone3}} procent, zon 4 och uppåt {{zone4Up}} procent",
+        "title": "Tid i effektzoner",
+        "zone1": "Zon 1 · {{time}}",
+        "zone2": "Zon 2 · {{time}}",
+        "zone3": "Zon 3 · {{time}}",
+        "zone4Up": "Zon 4 och uppåt · {{time}}"
       },
       "ftp": {
         "chartCleared": "ingen FTP från {{date}}",
@@ -237,6 +252,8 @@
         "lineNone": "Ingen FTP är känd för den här cykelturen.",
         "lineTargets": "Målvärdena använder FTP {{watts}} W, {{source}}.",
         "lineTargetsFrom": "Målvärdena använder FTP {{watts}} W från intervals.icu.",
+        "lineZones": "Zonerna använder FTP {{watts}} W, {{source}}.",
+        "lineZonesFrom": "Zonerna använder FTP {{watts}} W från intervals.icu.",
         "loading": "Läser in din FTP…",
         "noCurrent": "Ingen FTP har ställts in i intervals.icu än.",
         "notice": {
@@ -252,9 +269,13 @@
         "proposal": {
           "driftAboveBody": "eFTP har visat {{range}} sedan {{date}}, 3% eller mer över {{ftp}} W. Tränaren föreslår {{watts}} W, strax under din lägsta uppskattning på 14 dagar ({{lowest}} W). En enskild cykeltur startar aldrig ett förslag; det gör bara ett planerat FTP-test eller 14 sådana dagar.",
           "driftAboveLapsed": "eFTP från intervals.icu låg 3% eller mer över {{ftp}} W i 14 dagar. Tränaren föreslår {{watts}} W. En enskild cykeltur startar aldrig ett förslag; det gör bara ett planerat FTP-test eller 14 sådana dagar.",
+          "driftAboveLapsedRide": "eFTP från intervals.icu låg 3% eller mer över {{ftp}} W i 14 dagar. {{ride}} Tränaren föreslår {{watts}} W. En enskild cykeltur startar aldrig ett förslag; det gör bara ett planerat FTP-test eller 14 sådana dagar.",
+          "driftAboveRideBody": "eFTP har visat {{range}} sedan {{date}}, 3% eller mer över {{ftp}} W. {{ride}} Tränaren föreslår {{watts}} W, strax under din lägsta uppskattning på 14 dagar ({{lowest}} W). En enskild cykeltur startar aldrig ett förslag; det gör bara ett planerat FTP-test eller 14 sådana dagar.",
           "driftAboveTitle": "Uppskattningen från intervals.icu har legat över din FTP i 14 dagar",
           "driftBelowBody": "eFTP har visat {{range}} sedan {{date}}, 3% eller mer under {{ftp}} W. Tränaren föreslår {{watts}} W, strax under din lägsta uppskattning på 14 dagar ({{lowest}} W). En enskild cykeltur startar aldrig ett förslag; det gör bara ett planerat FTP-test eller 14 sådana dagar.",
           "driftBelowLapsed": "eFTP från intervals.icu låg 3% eller mer under {{ftp}} W i 14 dagar. Tränaren föreslår {{watts}} W. En enskild cykeltur startar aldrig ett förslag; det gör bara ett planerat FTP-test eller 14 sådana dagar.",
+          "driftBelowLapsedRide": "eFTP från intervals.icu låg 3% eller mer under {{ftp}} W i 14 dagar. {{ride}} Tränaren föreslår {{watts}} W. En enskild cykeltur startar aldrig ett förslag; det gör bara ett planerat FTP-test eller 14 sådana dagar.",
+          "driftBelowRideBody": "eFTP har visat {{range}} sedan {{date}}, 3% eller mer under {{ftp}} W. {{ride}} Tränaren föreslår {{watts}} W, strax under din lägsta uppskattning på 14 dagar ({{lowest}} W). En enskild cykeltur startar aldrig ett förslag; det gör bara ett planerat FTP-test eller 14 sådana dagar.",
           "driftBelowTitle": "Uppskattningen från intervals.icu har legat under din FTP i 14 dagar",
           "effectDown": "”Använd {{watts}} W” skriver värdet till dina intervals.icu-inställningar efter ytterligare en bekräftelse. Alla målvärden, även de som redan finns, sänks av sig själva med cirka {{percent}}%. Det gäller från i dag: tidigare cykelturer och tidigare granskningar behåller den FTP de använde. Efter ”Behåll” väntar tränaren 4 veckor innan ett nytt förslag utifrån uppskattningen kommer; ett planerat FTP-test besvaras alltid.",
           "effectNoFtp": "”Använd {{watts}} W” skriver värdet till dina intervals.icu-inställningar efter ytterligare en bekräftelse. Det gäller från i dag: tidigare cykelturer och tidigare granskningar behåller den FTP de använde. Efter ”Behåll” väntar tränaren 4 veckor innan ett nytt förslag utifrån uppskattningen kommer; ett planerat FTP-test besvaras alltid.",
@@ -265,6 +286,9 @@
           "planTest": "Planera ett 20-minuterstest",
           "range": "{{low}} till {{high}} W",
           "rangeOne": "{{watts}} W",
+          "rideBelow": "I {{workout}} {{date}} låg du under målvärdena.",
+          "rideHeld": "I {{workout}} {{date}} höll du {{range}}.",
+          "rideHeldLevel": "I {{workout}} {{date}} höll du {{range}} med stabil puls.",
           "tag": "Föreslaget av tränaren · {{date}}",
           "testBestBody": "I ditt planerade 20-minuterstest {{date}} höll du {{best}} W under de bästa 20 minuterna. Tränaren föreslår {{watts}} W, 95% av det. En enskild cykeltur startar aldrig ett förslag; det gör bara ett planerat FTP-test eller 14 dagar med uppskattningen från intervals.icu.",
           "testBody": "Ditt planerade 20-minuterstest {{date}} ger en FTP på {{watts}} W, 95% av de bästa 20 minuterna. En enskild cykeltur startar aldrig ett förslag; det gör bara ett planerat FTP-test eller 14 dagar med uppskattningen från intervals.icu.",
@@ -1999,7 +2023,8 @@
         "weeksDone_one": "{{done}} av {{count}} träningsvecka klar.",
         "weeksDone_other": "{{done}} av {{count}} träningsveckor klara.",
         "workoutsDone_one": "{{done}} av {{count}} träningspass genomfört, som planerat eller annorlunda. Missade: {{missed}}. Att bekräfta: {{toConfirm}}.",
-        "workoutsDone_other": "{{done}} av {{count}} träningspass genomförda, som planerat eller annorlunda. Missade: {{missed}}. Att bekräfta: {{toConfirm}}."
+        "workoutsDone_other": "{{done}} av {{count}} träningspass genomförda, som planerat eller annorlunda. Missade: {{missed}}. Att bekräfta: {{toConfirm}}.",
+        "endsLabel": "Slut"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2053,7 +2078,9 @@
         "removedByYou": "Borttaget av dig",
         "rideSynced": "En cykeltur synkroniserades",
         "rideSyncedLength": "En cykeltur på {{duration}} synkroniserades",
-        "noActivity": "Ingen aktivitet"
+        "noActivity": "Ingen aktivitet",
+        "raceLength": "Tävling · {{duration}}",
+        "race": "Tävling"
       },
       "previous": "Föregående vecka",
       "range": {
@@ -2064,7 +2091,8 @@
       "retry": "Försök igen",
       "season": {
         "race": "Tävling {{date}}",
-        "week": "Vecka {{week}}, {{range}}"
+        "week": "Vecka {{week}}, {{range}}",
+        "ends": "Slutar {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2213,6 +2241,11 @@
           "recovery": "Återhämtning",
           "sweetSpot": "Sweet spot"
         }
+      },
+      "race": {
+        "goal": "Tävling · målet för din plan",
+        "important": "Tävling · Viktigt",
+        "training": "Tävling · Träning"
       }
     },
     "view": {

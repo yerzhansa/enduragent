@@ -37,6 +37,30 @@ export const PlanCalendarFtpEstimateSchema = z
   .strict();
 export type PlanCalendarFtpEstimate = z.infer<typeof PlanCalendarFtpEstimateSchema>;
 
+const RideWattsSchema = z.number().int().min(0).max(20_000);
+
+export const PlanCalendarFtpRideResultSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("held"),
+      lowWatts: RideWattsSchema,
+      highWatts: RideWattsSchema,
+      heartRateLevel: z.boolean(),
+    })
+    .strict(),
+  z.object({ kind: z.literal("below") }).strict(),
+]);
+export type PlanCalendarFtpRideResult = z.infer<typeof PlanCalendarFtpRideResultSchema>;
+
+export const PlanCalendarFtpRideSchema = z
+  .object({
+    name: z.string().min(1).max(512),
+    dateKey: DateKeySchema,
+    result: PlanCalendarFtpRideResultSchema,
+  })
+  .strict();
+export type PlanCalendarFtpRide = z.infer<typeof PlanCalendarFtpRideSchema>;
+
 export const PlanCalendarFtpBasisSchema = z.discriminatedUnion("kind", [
   z
     .object({
@@ -53,6 +77,7 @@ export const PlanCalendarFtpBasisSchema = z.discriminatedUnion("kind", [
       lowWatts: WattsSchema.nullable(),
       highWatts: WattsSchema.nullable(),
       lowestWatts: WattsSchema.nullable(),
+      ride: PlanCalendarFtpRideSchema.nullable(),
     })
     .strict(),
 ]);

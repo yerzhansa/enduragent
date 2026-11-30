@@ -27,7 +27,8 @@
         "label": "Aktywności",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · Dzisiaj",
-        "trainingWeek": "Tydzień treningowy {{week}}"
+        "trainingWeek": "Tydzień treningowy {{week}}",
+        "race": "Wyścig"
       },
       "match": {
         "averagePower": "Średnio {{power}}",
@@ -53,7 +54,9 @@
         "saving": "Zapisywanie odpowiedzi…",
         "thisRide": "Ten przejazd",
         "waiting": "Dopóki nie odpowiesz, ten przejazd nie liczy się do planu, a kalendarz pokazuje dzień ({{weekday}}) jako oczekujący, a nie wykonany lub pominięty.",
-        "yes": "Tak, to ten"
+        "yes": "Tak, to ten",
+        "confirmedEvent": "Dopasowano do wydarzenia ({{weekday}}) · potwierdzone przez ciebie",
+        "pairedEvent": "Dopasowano do wydarzenia ({{weekday}}) · sparowane w intervals.icu"
       },
       "note": {
         "failed": "Nie udało się zapisać notatki. Spróbuj ponownie.",
@@ -149,6 +152,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · brak planu",
+      "syncFailed": {
+        "body": "O {{time}} intervals.icu nie odpowiedział. Twoje wcześniejsze przejazdy i przeglądy nadal tu są.",
+        "settings": "Zaloguj się ponownie w ustawieniach"
+      },
       "unavailable": "Nie udało się odczytać przejazdów. Spróbuj ponownie.",
       "untitled": "Przejazd",
       "verdict": {
@@ -188,6 +195,14 @@
           "opened": "Napisana o {{time}}, przy ponownym otwarciu tego przejazdu, na podstawie pliku przejazdu i twojego planu",
           "openedOn": "Napisana {{date}} o {{time}}, przy ponownym otwarciu tego przejazdu, na podstawie pliku przejazdu i twojego planu"
         }
+      },
+      "zones": {
+        "label": "Strefa 1 {{zone1}} procent, strefa 2 {{zone2}} procent, strefa 3 {{zone3}} procent, strefa 4 i wyżej {{zone4Up}} procent",
+        "title": "Czas w strefach mocy",
+        "zone1": "Strefa 1 · {{time}}",
+        "zone2": "Strefa 2 · {{time}}",
+        "zone3": "Strefa 3 · {{time}}",
+        "zone4Up": "Strefa 4 i wyżej · {{time}}"
       },
       "ftp": {
         "chartCleared": "brak FTP od {{date}}",
@@ -243,6 +258,8 @@
         "lineNone": "Dla tego przejazdu nie jest znane żadne FTP.",
         "lineTargets": "Wartości docelowe korzystają z FTP {{watts}} W, {{source}}.",
         "lineTargetsFrom": "Wartości docelowe korzystają z FTP {{watts}} W z intervals.icu.",
+        "lineZones": "Strefy korzystają z FTP {{watts}} W, {{source}}.",
+        "lineZonesFrom": "Strefy korzystają z FTP {{watts}} W z intervals.icu.",
         "loading": "Odczytywanie twojego FTP…",
         "noCurrent": "W intervals.icu nie ustawiono jeszcze FTP.",
         "notice": {
@@ -258,9 +275,13 @@
         "proposal": {
           "driftAboveBody": "Od {{date}} eFTP wskazuje {{range}}, co najmniej 3% powyżej {{ftp}} W. Trener proponuje {{watts}} W, tuż poniżej twojego najniższego szacunku z 14 dni ({{lowest}} W). Pojedynczy przejazd nigdy nie uruchamia propozycji; robi to tylko zaplanowany test FTP lub 14 takich dni.",
           "driftAboveLapsed": "eFTP z intervals.icu utrzymywało się przez 14 dni co najmniej 3% powyżej {{ftp}} W. Trener proponuje {{watts}} W. Pojedynczy przejazd nigdy nie uruchamia propozycji; robi to tylko zaplanowany test FTP lub 14 takich dni.",
+          "driftAboveLapsedRide": "eFTP z intervals.icu utrzymywało się przez 14 dni co najmniej 3% powyżej {{ftp}} W. {{ride}} Trener proponuje {{watts}} W. Pojedynczy przejazd nigdy nie uruchamia propozycji; robi to tylko zaplanowany test FTP lub 14 takich dni.",
+          "driftAboveRideBody": "Od {{date}} eFTP wskazuje {{range}}, co najmniej 3% powyżej {{ftp}} W. {{ride}} Trener proponuje {{watts}} W, tuż poniżej twojego najniższego szacunku z 14 dni ({{lowest}} W). Pojedynczy przejazd nigdy nie uruchamia propozycji; robi to tylko zaplanowany test FTP lub 14 takich dni.",
           "driftAboveTitle": "Szacunek intervals.icu od 14 dni jest powyżej twojego FTP",
           "driftBelowBody": "Od {{date}} eFTP wskazuje {{range}}, co najmniej 3% poniżej {{ftp}} W. Trener proponuje {{watts}} W, tuż poniżej twojego najniższego szacunku z 14 dni ({{lowest}} W). Pojedynczy przejazd nigdy nie uruchamia propozycji; robi to tylko zaplanowany test FTP lub 14 takich dni.",
           "driftBelowLapsed": "eFTP z intervals.icu utrzymywało się przez 14 dni co najmniej 3% poniżej {{ftp}} W. Trener proponuje {{watts}} W. Pojedynczy przejazd nigdy nie uruchamia propozycji; robi to tylko zaplanowany test FTP lub 14 takich dni.",
+          "driftBelowLapsedRide": "eFTP z intervals.icu utrzymywało się przez 14 dni co najmniej 3% poniżej {{ftp}} W. {{ride}} Trener proponuje {{watts}} W. Pojedynczy przejazd nigdy nie uruchamia propozycji; robi to tylko zaplanowany test FTP lub 14 takich dni.",
+          "driftBelowRideBody": "Od {{date}} eFTP wskazuje {{range}}, co najmniej 3% poniżej {{ftp}} W. {{ride}} Trener proponuje {{watts}} W, tuż poniżej twojego najniższego szacunku z 14 dni ({{lowest}} W). Pojedynczy przejazd nigdy nie uruchamia propozycji; robi to tylko zaplanowany test FTP lub 14 takich dni.",
           "driftBelowTitle": "Szacunek intervals.icu od 14 dni jest poniżej twojego FTP",
           "effectDown": "„Użyj {{watts}} W” zapisze tę wartość w ustawieniach intervals.icu po jeszcze jednym potwierdzeniu. Wszystkie wartości docelowe, także te już zaplanowane, same spadną o około {{percent}}%. Obowiązuje to od dziś: wcześniejsze przejazdy i wcześniejsze przeglądy zachowują FTP, którego użyły. Po wybraniu „Zachowaj” trener czeka 4 tygodnie, zanim znów zaproponuje coś na podstawie szacunku; na zaplanowany test FTP zawsze jest odpowiedź.",
           "effectNoFtp": "„Użyj {{watts}} W” zapisze tę wartość w ustawieniach intervals.icu po jeszcze jednym potwierdzeniu. Obowiązuje to od dziś: wcześniejsze przejazdy i wcześniejsze przeglądy zachowują FTP, którego użyły. Po wybraniu „Zachowaj” trener czeka 4 tygodnie, zanim znów zaproponuje coś na podstawie szacunku; na zaplanowany test FTP zawsze jest odpowiedź.",
@@ -271,6 +292,9 @@
           "planTest": "Zaplanuj 20-minutowy test",
           "range": "{{low}}–{{high}} W",
           "rangeOne": "{{watts}} W",
+          "rideBelow": "Na treningu {{workout}} {{date}} moc była poniżej wartości docelowych.",
+          "rideHeld": "Na treningu {{workout}} {{date}} utrzymano {{range}}.",
+          "rideHeldLevel": "Na treningu {{workout}} {{date}} utrzymano {{range}} przy stabilnym tętnie.",
           "tag": "Propozycja trenera · {{date}}",
           "testBestBody": "Twój zaplanowany 20-minutowy test {{date}} dał {{best}} W w najlepszych 20 minutach. Trener proponuje {{watts}} W, czyli 95% tej wartości. Pojedynczy przejazd nigdy nie uruchamia propozycji; robi to tylko zaplanowany test FTP lub 14 dni szacunku intervals.icu.",
           "testBody": "Twój zaplanowany 20-minutowy test {{date}} wyznacza twoje FTP na {{watts}} W, czyli 95% najlepszych 20 minut. Pojedynczy przejazd nigdy nie uruchamia propozycji; robi to tylko zaplanowany test FTP lub 14 dni szacunku intervals.icu.",
@@ -2059,7 +2083,8 @@
         "workoutsDone_one": "Wykonano {{done}} z {{count}} treningu, zgodnie z planem lub inaczej. Pominięte: {{missed}}. Do potwierdzenia: {{toConfirm}}.",
         "workoutsDone_few": "Wykonano {{done}} z {{count}} treningów, zgodnie z planem lub inaczej. Pominięte: {{missed}}. Do potwierdzenia: {{toConfirm}}.",
         "workoutsDone_many": "Wykonano {{done}} z {{count}} treningów, zgodnie z planem lub inaczej. Pominięte: {{missed}}. Do potwierdzenia: {{toConfirm}}.",
-        "workoutsDone_other": "Wykonano {{done}} z {{count}} treningu, zgodnie z planem lub inaczej. Pominięte: {{missed}}. Do potwierdzenia: {{toConfirm}}."
+        "workoutsDone_other": "Wykonano {{done}} z {{count}} treningu, zgodnie z planem lub inaczej. Pominięte: {{missed}}. Do potwierdzenia: {{toConfirm}}.",
+        "endsLabel": "Koniec"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2119,7 +2144,9 @@
         "removedByYou": "Usunięty przez ciebie",
         "rideSynced": "Zsynchronizowano przejazd",
         "rideSyncedLength": "Zsynchronizowano przejazd trwający {{duration}}",
-        "noActivity": "Brak aktywności"
+        "noActivity": "Brak aktywności",
+        "raceLength": "Wyścig · {{duration}}",
+        "race": "Wyścig"
       },
       "previous": "Poprzedni tydzień",
       "range": {
@@ -2130,7 +2157,8 @@
       "retry": "Spróbuj ponownie",
       "season": {
         "race": "Wyścig {{date}}",
-        "week": "Tydzień {{week}}, {{range}}"
+        "week": "Tydzień {{week}}, {{range}}",
+        "ends": "Koniec {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2293,6 +2321,11 @@
           "recovery": "Regeneracja",
           "sweetSpot": "Sweet spot"
         }
+      },
+      "race": {
+        "goal": "Wyścig · cel twojego planu",
+        "important": "Wyścig · Ważne",
+        "training": "Wyścig · Treningowe"
       }
     },
     "view": {

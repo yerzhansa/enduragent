@@ -9,6 +9,7 @@ import type { ActivityReviewActions } from "../../state/activity-review-slice";
 import { CoachVerdict } from "./CoachVerdict";
 import { RideFtpLine } from "./FtpLine";
 import { PlannedAgainstDone } from "./PlannedDone";
+import { PowerZones } from "./PowerZones";
 import { useReviewText } from "./review-text";
 import { RideNote } from "./RideNote";
 
@@ -184,15 +185,18 @@ function MatchSection(props: ChoiceProps): ReactElement | null {
     return <MatchCard {...props} workout={match} waiting />;
   }
   if (match.kind === "confirmed") {
+    const weekday = text.weekdayLong(match.dateKey);
     return (
       <>
         <p className="m-0 flex flex-wrap items-center gap-2 text-xs text-ink-2">
           <span>
-            {match.by === "you"
-              ? say("activity.review.match.confirmed", {
-                  weekday: text.weekdayLong(match.dateKey),
-                })
-              : say("activity.review.match.paired", { weekday: text.weekdayLong(match.dateKey) })}
+            {match.outcome === "race"
+              ? match.by === "you"
+                ? say("activity.review.match.confirmedEvent", { weekday })
+                : say("activity.review.match.pairedEvent", { weekday })
+              : match.by === "you"
+                ? say("activity.review.match.confirmed", { weekday })
+                : say("activity.review.match.paired", { weekday })}
           </span>
           {props.choices === "closed" && rideDecides(props.ride) ? (
             <Button
@@ -341,6 +345,7 @@ export function RideDetail(props: {
         actions={props.actions}
       />
       <PlannedAgainstDone ride={props.ride} />
+      <PowerZones ride={props.ride} />
       <RideFtpLine ride={props.ride} />
       <Stats ride={props.ride} />
       <RideNote state={props.review} actions={props.actions} />

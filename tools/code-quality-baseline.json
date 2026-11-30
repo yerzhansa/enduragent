@@ -417,7 +417,7 @@
     "tools/shift-to-synthetic-epoch.ts": 3
   },
   "file-length": {
-    "apps/desktop-renderer/src/chat/controller.ts": 2954,
+    "apps/desktop-renderer/src/chat/controller.ts": 2926,
     "apps/desktop-renderer/src/onboarding/controller.ts": 1047,
     "apps/desktop-renderer/src/settings/telegram-controller.ts": 862,
     "apps/desktop/scripts/test-packaged-telegram.ts": 1742,
@@ -467,7 +467,6 @@
   },
   "no-empty": {
     "apps/desktop-renderer/src/archive/controller.ts": 1,
-    "apps/desktop-renderer/src/language.ts": 1,
     "apps/desktop-renderer/src/onboarding/completion.ts": 1,
     "apps/desktop/scripts/accept-residency.mjs": 10,
     "apps/desktop/scripts/build-keychain-binding.mjs": 1,
@@ -521,7 +520,6 @@
   },
   "no-empty-function": {
     "apps/desktop-renderer/src/initial-setup-status.ts": 1,
-    "apps/desktop-renderer/src/settings/language-controller.ts": 1,
     "apps/desktop-renderer/src/state/adapters/settings.ts": 1,
     "apps/desktop-renderer/src/ui/chat/use-wire-message-text.ts": 1,
     "apps/desktop/scripts/verify-windows-packaged-self-test.mjs": 1,
@@ -554,7 +552,6 @@
   },
   "swallowed-rejection": {
     "apps/desktop-renderer/src/initial-setup-status.ts": 1,
-    "apps/desktop-renderer/src/settings/language-controller.ts": 1,
     "apps/desktop-renderer/src/settings/telegram-controller.ts": 1,
     "apps/desktop-renderer/src/ui/chat/use-wire-message-text.ts": 1,
     "apps/desktop/scripts/test-packaged-telegram.ts": 4,

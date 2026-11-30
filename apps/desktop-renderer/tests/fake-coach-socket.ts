@@ -14,6 +14,7 @@ export interface FakeCoachReply {
   progress(event: OperationProgressEvent): void;
   result(value: unknown): void;
   error(code: number, message: string): void;
+  drop(): void;
 }
 
 export interface FakeCoachSocket {
@@ -95,6 +96,7 @@ export async function startFakeCoachSocket(
           socket.send(serializeCoachRpcEnvelope({ jsonrpc: "2.0", id, result: value })),
         error: (code, message) =>
           socket.send(serializeCoachRpcEnvelope({ jsonrpc: "2.0", id, error: { code, message } })),
+        drop: () => socket.terminate(),
       });
     });
   });

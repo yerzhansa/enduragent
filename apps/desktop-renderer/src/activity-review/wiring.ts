@@ -5,7 +5,7 @@ import { planChangePendingCheck } from "../state/chat-slice";
 import type { EnduragentState, useEnduragentStore } from "../state/store";
 import { createActivityReviewController } from "./controller";
 import { createFtpController, type FtpPanelState } from "./ftp-controller";
-import { createRideDetailController } from "./ride-detail-controller";
+import { createRideDetailController, readingLaps } from "./ride-detail-controller";
 import { createRideReviewController } from "./review-controller";
 import { selectedRide } from "./rides";
 
@@ -64,6 +64,7 @@ export function startActivityReview(
     },
     publish: (next) => store.getState().setRideReview(next),
   });
+  let lapsReadingFor: string | null = null;
   const detail = createRideDetailController({
     read: async (request) =>
       (await clients.getClient()).call("plan.calendar", { action: "ride-plan-detail", ...request }),
@@ -71,7 +72,14 @@ export function startActivityReview(
       const timer = setTimeout(run, POLL_MS);
       return () => clearTimeout(timer);
     },
-    publish: (next) => store.getState().setRideDetail(next),
+    publish: (next) => {
+      store.getState().setRideDetail(next);
+      const reading = next.kind === "ready" && readingLaps(next.detail) ? next.activityId : null;
+      const lapsLanded =
+        next.kind === "ready" && reading === null && lapsReadingFor === next.activityId;
+      lapsReadingFor = reading;
+      if (lapsLanded) void ftp.load();
+    },
   });
   const refreshRides = (): void => {
     void controller.refresh();
@@ -109,6 +117,7 @@ export function startActivityReview(
     void controller.decide(decision).then(() => {
       void review.refresh();
       void detail.reopen();
+      void ftp.load();
     });
   };
   store.getState().bindActivityReviewActions({

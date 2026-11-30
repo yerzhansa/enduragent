@@ -1,15 +1,21 @@
 import type { CoachClient } from "@enduragent/coach-client";
-import type { PlanCalendarFtpOutcome, PlanCalendarFtpRead } from "@enduragent/coach-contract";
+import type {
+  PlanCalendarFtpOutcome,
+  PlanCalendarFtpRead,
+  PlanCalendarRidePlanDetail,
+} from "@enduragent/coach-contract";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACTIVITY_REVIEW_START } from "../src/activity-review/controller";
 import { FTP_PANEL_START } from "../src/activity-review/ftp-controller";
 import { RIDE_DETAIL_NONE } from "../src/activity-review/ride-detail-controller";
 import { refreshOpenCalendarPage, startCalendarPages } from "../src/page-wiring";
 import { useEnduragentStore as store } from "../src/state/store";
-import { TODAY, ride, rides } from "./activity-review-fixture";
+import { TODAY, ride, rideId, rides } from "./activity-review-fixture";
+import { stepsDetail } from "./planned-done-fixture";
 
 interface CallParams {
   readonly action: string;
+  readonly activityId?: string;
   readonly open?: boolean;
   readonly startDateKey?: number;
   readonly endDateKey?: number;
@@ -35,6 +41,7 @@ function ftpRead(outcome: PlanCalendarFtpOutcome): PlanCalendarFtpRead {
         lowWatts: 291,
         highWatts: 291,
         lowestWatts: 291,
+        ride: null,
       },
       icuWatts: 282,
       changedSinceUse: false,
@@ -45,9 +52,20 @@ function ftpRead(outcome: PlanCalendarFtpOutcome): PlanCalendarFtpRead {
   };
 }
 
-function started(answered: PlanCalendarFtpOutcome | null = null) {
+function started(
+  answered: PlanCalendarFtpOutcome | null = null,
+  detail: (read: number) => PlanCalendarRidePlanDetail | null = () => null,
+) {
+  let detailCalls = 0;
   const call = vi.fn(async (_method: string, params: CallParams) => {
     if (params.action === "rides") return rides([ride("a", TODAY)]);
+    if (params.action === "ride-plan-detail") {
+      detailCalls += 1;
+      const shown = detail(detailCalls);
+      if (shown !== null) {
+        return { status: "ride-plan-detail", activityId: params.activityId, detail: shown };
+      }
+    }
     if (answered !== null && params.action === "ftp") return ftpRead("none");
     if (answered !== null && params.action === "ftp-answer") return ftpRead(answered);
     return { status: "refused", reason: "no-active-plan" };
@@ -75,7 +93,8 @@ function started(answered: PlanCalendarFtpOutcome | null = null) {
     );
   const calendarReads = () =>
     call.mock.calls.flatMap(([, params]) => (params.action === "read" ? [params] : []));
-  return { dispose, actions, calendarReads, detailReads };
+  const ftpReads = () => call.mock.calls.filter(([, params]) => params.action === "ftp").length;
+  return { dispose, actions, calendarReads, detailReads, ftpReads };
 }
 
 afterEach(() => {
@@ -134,6 +153,54 @@ describe("the Activity review wiring", () => {
     await vi.waitFor(() => expect(test.detailReads()).toEqual(["open", "poll"]));
     test.dispose();
   });
+
+  it("reads the FTP proposal again once the shown ride's laps are read, and not on each poll", async () => {
+    vi.useFakeTimers();
+    try {
+      const reading = stepsDetail({
+        alignedBy: { kind: "time", reason: "reading", chart: { kind: "none", reason: "no-power" } },
+      });
+      const test = started(null, (read) => (read < 3 ? reading : stepsDetail()));
+      const settle = async () => {
+        for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+      };
+      store.getState().setActiveView("activity-review");
+      await settle();
+      expect(test.detailReads()).toEqual(["open"]);
+      expect(test.ftpReads()).toBe(1);
+      await vi.advanceTimersByTimeAsync(1_500);
+      await settle();
+      expect(test.detailReads()).toEqual(["open", "poll"]);
+      expect(test.ftpReads()).toBe(1);
+      await vi.advanceTimersByTimeAsync(1_500);
+      await settle();
+      expect(test.detailReads()).toEqual(["open", "poll", "poll"]);
+      expect(test.ftpReads()).toBe(2);
+      await vi.advanceTimersByTimeAsync(3_000);
+      await settle();
+      expect(test.detailReads()).toHaveLength(3);
+      expect(test.ftpReads()).toBe(2);
+      expect(store.getState().rideDetail).toMatchObject({ activityId: rideId("a") });
+      test.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(["confirm", "extra", "rematch"] as const)(
+    "reads the FTP proposal again after the athlete's ride decision: %s",
+    async (decision) => {
+      const test = started();
+      store.getState().setActiveView("activity-review");
+      await vi.waitFor(() => expect(test.ftpReads()).toBe(1));
+      const actions = store.getState().activityReviewActions;
+      if (decision === "extra") actions?.extra();
+      else actions?.[decision]("0000000000000000000000000W");
+      await vi.waitFor(() => expect(test.actions()).toContain("plan.calendar:decide-ride"));
+      await vi.waitFor(() => expect(test.ftpReads()).toBe(2));
+      test.dispose();
+    },
+  );
 
   it.each([
     ["written", 1],

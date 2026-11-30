@@ -8,6 +8,7 @@ import {
   type PlanCalendarPlannedStep,
   type PlanCalendarPlannedWatts,
   type PlanCalendarPowerDifference,
+  type PlanCalendarRaceRole,
   type PlanCalendarRideAlignment,
   type PlanCalendarRideChart,
   type PlanCalendarRideHeartRate,
@@ -18,6 +19,7 @@ import {
   type PlanWorkoutTarget,
 } from "@enduragent/coach-contract";
 import { SAMPLE_SECONDS } from "./ftp-history.js";
+import { racePower } from "./race-power.js";
 
 export interface RideLap {
   readonly startS: number;
@@ -44,6 +46,7 @@ export interface RideSample {
 export interface RidePlanInput {
   readonly planWorkoutId: string;
   readonly plannedS: number | null;
+  readonly race: PlanCalendarRaceRole | null;
   readonly content: PlanWorkoutContent | undefined;
   readonly ftpWatts: number | null;
   readonly ride: {
@@ -605,6 +608,15 @@ function wholeOf(
 
 export function ridePlanDetail(input: RidePlanInput): RidePlanDetail {
   const content = input.content;
+  if (input.race !== null) {
+    return {
+      kind: "race",
+      planWorkoutId: input.planWorkoutId,
+      role: input.race,
+      whole: wholeOf(input.plannedS, null, input.ride),
+      power: racePower(input.samples, input.ftpWatts),
+    };
+  }
   if (content === undefined) {
     return {
       kind: "no-steps",

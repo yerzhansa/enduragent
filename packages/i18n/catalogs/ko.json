@@ -27,7 +27,8 @@
         "label": "활동",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · 오늘",
-        "trainingWeek": "훈련 {{week}}주차"
+        "trainingWeek": "훈련 {{week}}주차",
+        "race": "대회"
       },
       "match": {
         "averagePower": "평균 {{power}}",
@@ -53,7 +54,9 @@
         "saving": "답변을 저장하는 중…",
         "thisRide": "이 라이딩",
         "waiting": "답변하기 전까지 이 라이딩은 계획에 집계되지 않으며, 캘린더에는 {{weekday}}이 완료나 미실시가 아닌 대기 중으로 표시됩니다.",
-        "yes": "네, 맞습니다"
+        "yes": "네, 맞습니다",
+        "confirmedEvent": "{{weekday}} 이벤트와 연결됨 · 직접 확인함",
+        "pairedEvent": "{{weekday}} 이벤트와 연결됨 · intervals.icu에서 연결됨"
       },
       "note": {
         "failed": "메모를 저장하지 못했습니다. 다시 시도하세요.",
@@ -149,6 +152,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · 계획 없음",
+      "syncFailed": {
+        "body": "{{time}}에 intervals.icu가 응답하지 않았습니다. 이전 라이딩과 검토는 그대로 남아 있습니다.",
+        "settings": "설정에서 다시 로그인"
+      },
       "unavailable": "라이딩을 읽을 수 없습니다. 다시 시도하세요.",
       "untitled": "라이딩",
       "verdict": {
@@ -182,6 +189,14 @@
           "opened": "{{time}}에 이 라이딩을 다시 열었을 때 라이딩 파일과 내 계획을 바탕으로 작성됨",
           "openedOn": "{{date}} {{time}}에 이 라이딩을 다시 열었을 때 라이딩 파일과 내 계획을 바탕으로 작성됨"
         }
+      },
+      "zones": {
+        "label": "존 1은 {{zone1}}퍼센트, 존 2는 {{zone2}}퍼센트, 존 3은 {{zone3}}퍼센트, 존 4 이상은 {{zone4Up}}퍼센트",
+        "title": "파워존별 시간",
+        "zone1": "존 1 · {{time}}",
+        "zone2": "존 2 · {{time}}",
+        "zone3": "존 3 · {{time}}",
+        "zone4Up": "존 4 이상 · {{time}}"
       },
       "ftp": {
         "chartCleared": "{{date}}부터 FTP 없음",
@@ -234,6 +249,8 @@
         "lineNone": "이 라이딩의 FTP를 알 수 없습니다.",
         "lineTargets": "목표 기준 FTP는 {{watts}} W입니다({{source}}).",
         "lineTargetsFrom": "목표 기준 FTP는 intervals.icu에서 가져온 {{watts}} W입니다.",
+        "lineZones": "존 기준 FTP는 {{watts}} W입니다({{source}}).",
+        "lineZonesFrom": "존 기준 FTP는 intervals.icu에서 가져온 {{watts}} W입니다.",
         "loading": "FTP를 읽는 중…",
         "noCurrent": "intervals.icu에 아직 설정된 FTP가 없습니다.",
         "notice": {
@@ -249,9 +266,13 @@
         "proposal": {
           "driftAboveBody": "{{date}}부터 eFTP가 {{range}}로, {{ftp}} W보다 3% 이상 높았습니다. 코치는 14일 동안의 가장 낮은 추정값({{lowest}} W)보다 약간 낮은 {{watts}} W를 제안합니다. 라이딩 한 번으로는 제안이 시작되지 않으며, 계획된 FTP 테스트나 이런 상태가 14일 이어질 때만 제안이 시작됩니다.",
           "driftAboveLapsed": "intervals.icu의 eFTP가 14일 동안 {{ftp}} W보다 3% 이상 높게 유지되었습니다. 코치는 {{watts}} W를 제안합니다. 라이딩 한 번으로는 제안이 시작되지 않으며, 계획된 FTP 테스트나 이런 상태가 14일 이어질 때만 제안이 시작됩니다.",
+          "driftAboveLapsedRide": "intervals.icu의 eFTP가 14일 동안 {{ftp}} W보다 3% 이상 높게 유지되었습니다. {{ride}} 코치는 {{watts}} W를 제안합니다. 라이딩 한 번으로는 제안이 시작되지 않으며, 계획된 FTP 테스트나 이런 상태가 14일 이어질 때만 제안이 시작됩니다.",
+          "driftAboveRideBody": "{{date}}부터 eFTP가 {{range}}로, {{ftp}} W보다 3% 이상 높았습니다. {{ride}} 코치는 14일 동안의 가장 낮은 추정값({{lowest}} W)보다 약간 낮은 {{watts}} W를 제안합니다. 라이딩 한 번으로는 제안이 시작되지 않으며, 계획된 FTP 테스트나 이런 상태가 14일 이어질 때만 제안이 시작됩니다.",
           "driftAboveTitle": "intervals.icu의 추정값이 14일 동안 FTP보다 높게 유지되었습니다",
           "driftBelowBody": "{{date}}부터 eFTP가 {{range}}로, {{ftp}} W보다 3% 이상 낮았습니다. 코치는 14일 동안의 가장 낮은 추정값({{lowest}} W)보다 약간 낮은 {{watts}} W를 제안합니다. 라이딩 한 번으로는 제안이 시작되지 않으며, 계획된 FTP 테스트나 이런 상태가 14일 이어질 때만 제안이 시작됩니다.",
           "driftBelowLapsed": "intervals.icu의 eFTP가 14일 동안 {{ftp}} W보다 3% 이상 낮게 유지되었습니다. 코치는 {{watts}} W를 제안합니다. 라이딩 한 번으로는 제안이 시작되지 않으며, 계획된 FTP 테스트나 이런 상태가 14일 이어질 때만 제안이 시작됩니다.",
+          "driftBelowLapsedRide": "intervals.icu의 eFTP가 14일 동안 {{ftp}} W보다 3% 이상 낮게 유지되었습니다. {{ride}} 코치는 {{watts}} W를 제안합니다. 라이딩 한 번으로는 제안이 시작되지 않으며, 계획된 FTP 테스트나 이런 상태가 14일 이어질 때만 제안이 시작됩니다.",
+          "driftBelowRideBody": "{{date}}부터 eFTP가 {{range}}로, {{ftp}} W보다 3% 이상 낮았습니다. {{ride}} 코치는 14일 동안의 가장 낮은 추정값({{lowest}} W)보다 약간 낮은 {{watts}} W를 제안합니다. 라이딩 한 번으로는 제안이 시작되지 않으며, 계획된 FTP 테스트나 이런 상태가 14일 이어질 때만 제안이 시작됩니다.",
           "driftBelowTitle": "intervals.icu의 추정값이 14일 동안 FTP보다 낮게 유지되었습니다",
           "effectDown": "“{{watts}} W 사용”을 누르면 한 번 더 확인한 후 intervals.icu 설정에 기록됩니다. 이미 있는 목표를 포함해 모든 목표가 저절로 약 {{percent}}% 낮아집니다. 오늘부터 적용되며, 지난 라이딩과 지난 검토는 사용했던 FTP를 유지합니다. “유지”를 선택하면 코치는 4주 동안 추정값에 따른 제안을 하지 않지만, 계획된 FTP 테스트에는 항상 응답합니다.",
           "effectNoFtp": "“{{watts}} W 사용”을 누르면 한 번 더 확인한 후 intervals.icu 설정에 기록됩니다. 오늘부터 적용되며, 지난 라이딩과 지난 검토는 사용했던 FTP를 유지합니다. “유지”를 선택하면 코치는 4주 동안 추정값에 따른 제안을 하지 않지만, 계획된 FTP 테스트에는 항상 응답합니다.",
@@ -262,6 +283,9 @@
           "planTest": "20분 테스트 계획하기",
           "range": "{{low}}~{{high}} W",
           "rangeOne": "{{watts}} W",
+          "rideBelow": "{{date}} {{workout}}에서는 목표에 미치지 못했습니다.",
+          "rideHeld": "{{date}} {{workout}}에서 {{range}}를 유지했습니다.",
+          "rideHeldLevel": "{{date}} {{workout}}에서 심박수가 안정된 채로 {{range}}를 유지했습니다.",
           "tag": "코치 제안 · {{date}}",
           "testBestBody": "{{date}}에 계획된 20분 테스트에서 가장 좋은 20분 동안 {{best}} W를 유지했습니다. 코치는 그 95%인 {{watts}} W를 제안합니다. 라이딩 한 번으로는 제안이 시작되지 않으며, 계획된 FTP 테스트나 14일간의 intervals.icu 추정값으로만 제안이 시작됩니다.",
           "testBody": "{{date}}에 계획된 20분 테스트 결과, 가장 좋은 20분의 95%인 {{watts}} W가 FTP로 나왔습니다. 라이딩 한 번으로는 제안이 시작되지 않으며, 계획된 FTP 테스트나 14일간의 intervals.icu 추정값으로만 제안이 시작됩니다.",
@@ -1924,7 +1948,8 @@
         "title": "계획 세부 정보",
         "unavailable": "계획 세부 정보를 읽을 수 없습니다. 다시 시도하세요.",
         "weeksDone_other": "훈련 {{count}}주 중 {{done}}주 완료.",
-        "workoutsDone_other": "워크아웃 {{count}}개 중 {{done}}개 완료(계획대로 또는 다르게), 미실시 {{missed}}개, 확인 대기 {{toConfirm}}개."
+        "workoutsDone_other": "워크아웃 {{count}}개 중 {{done}}개 완료(계획대로 또는 다르게), 미실시 {{missed}}개, 확인 대기 {{toConfirm}}개.",
+        "endsLabel": "종료일"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -1975,7 +2000,9 @@
         "removedByYou": "직접 삭제함",
         "rideSynced": "라이딩이 동기화됨",
         "rideSyncedLength": "{{duration}} 라이딩이 동기화됨",
-        "noActivity": "활동 없음"
+        "noActivity": "활동 없음",
+        "raceLength": "대회 · {{duration}}",
+        "race": "대회"
       },
       "previous": "이전 주",
       "range": {
@@ -1986,7 +2013,8 @@
       "retry": "다시 시도",
       "season": {
         "race": "대회 {{date}}",
-        "week": "{{week}}주차, {{range}}"
+        "week": "{{week}}주차, {{range}}",
+        "ends": "종료 {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2128,6 +2156,11 @@
           "recovery": "회복",
           "sweetSpot": "스윗스팟"
         }
+      },
+      "race": {
+        "goal": "대회 · 내 계획의 목표",
+        "important": "대회 · 중요",
+        "training": "대회 · 훈련"
       }
     },
     "view": {

@@ -7,7 +7,7 @@ import type {
   PlanCalendarRpcResult,
 } from "@enduragent/coach-contract";
 import { isRacePlanWorkout } from "@enduragent/engine";
-import { trainingWeeks, workoutOutcome } from "@enduragent/engine/calendar";
+import { isEventPlanWorkout, trainingWeeks, workoutOutcome } from "@enduragent/engine/calendar";
 import {
   addCivilDays,
   createPlanWorkoutMatchRepository,
@@ -138,11 +138,13 @@ function rideMatch(
   const found = confirmedIn(context, activityId);
   if (found !== undefined) {
     const { record: confirmed, workout: confirmedWorkout } = found;
+    const event = isEventPlanWorkout(confirmedWorkout);
     const outcome = workoutOutcome({
       workout: {
         dateKey: confirmed.activityDateKey,
         durationS: confirmedWorkout.durationS,
         place: "in-plan",
+        event,
       },
       match: {
         kind: "confirmed",
@@ -157,7 +159,11 @@ function rideMatch(
     return {
       kind: "confirmed",
       ...workoutView(confirmedWorkout),
-      outcome: outcome.kind === "done-differently" ? "done-differently" : "done-as-planned",
+      outcome: event
+        ? "race"
+        : outcome.kind === "done-differently"
+          ? "done-differently"
+          : "done-as-planned",
       by: confirmed.source === "platform" ? "intervals" : "you",
     };
   }
@@ -250,6 +256,7 @@ function rideView(
     load: rounded(row.load, 10_000),
     averagePowerW: rounded(row.averagePowerWatts, 20_000),
     weightedPowerW: fileFacts.weightedPowerW,
+    powerZoneSeconds: fileFacts.powerZoneSeconds,
     averageHeartRateBpm: rounded(row.averageHeartRateBpm, 500),
     perceivedExertion: recorded(row.perceivedExertion, 10),
     plan: context === null ? null : ridePlanView(context, dateKey),

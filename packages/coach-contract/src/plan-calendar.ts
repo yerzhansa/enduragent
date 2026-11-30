@@ -4,6 +4,7 @@ import {
   PlanCalendarFtpReadSchema,
   PlanCalendarRideFtpSchema,
 } from "./plan-calendar-ftp.js";
+import { PlanCalendarRaceRoleSchema } from "./plan-calendar-race.js";
 import {
   PlanCalendarRidePlanDetailParamsSchema,
   PlanCalendarRidePlanDetailReadSchema,
@@ -231,7 +232,7 @@ export const PlanCalendarOutcomeSchema = z.discriminatedUnion("kind", [
     .strict(),
   z
     .object({
-      kind: z.enum(["done-as-planned", "done-differently"]),
+      kind: z.enum(["done-as-planned", "done-differently", "race"]),
       activityId: z.string().min(1),
       actualDurationS: SecondsSchema.nullable(),
     })
@@ -269,6 +270,7 @@ export const PlanCalendarWorkoutSchema = z
     movable: z.boolean(),
     movedByYou: z.object({ fromDateKey: DateKeySchema }).strict().nullable(),
     content: PlanWorkoutContentSchema.optional(),
+    race: PlanCalendarRaceRoleSchema.optional(),
     note: PlanCalendarWorkoutNoteSchema.nullable(),
     noteEditable: z.boolean(),
   })
@@ -439,7 +441,7 @@ export const PlanCalendarRideMatchSchema = z.discriminatedUnion("kind", [
   PlanCalendarRideWorkoutSchema.extend({ kind: z.literal("suggested") }).strict(),
   PlanCalendarRideWorkoutSchema.extend({
     kind: z.literal("confirmed"),
-    outcome: z.enum(["done-as-planned", "done-differently"]),
+    outcome: z.enum(["done-as-planned", "done-differently", "race"]),
     by: z.enum(["you", "intervals"]),
   }).strict(),
 ]);
@@ -475,6 +477,7 @@ export const PlanCalendarRideSchema = z
     load: z.number().min(0).max(10_000).nullable(),
     averagePowerW: z.number().min(0).max(20_000).nullable(),
     weightedPowerW: z.number().int().min(0).max(20_000).nullable(),
+    powerZoneSeconds: z.array(SecondsSchema).min(1).max(20).nullable(),
     averageHeartRateBpm: z.number().min(0).max(500).nullable(),
     perceivedExertion: z.number().min(0).max(10).nullable(),
     plan: PlanCalendarRidePlanSchema.nullable(),

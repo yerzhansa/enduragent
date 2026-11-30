@@ -193,6 +193,8 @@ export class PlanCreationBackend {
   planStateReadFails = false;
   planListReadFails = false;
   planningRequestsReadFails = false;
+  syncFails = false;
+  syncs = 0;
   private sequence = 0;
   private instant = 883_612_800_000;
   readonly icuFtp = createFakeIcuSportSettings(
@@ -401,6 +403,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
           }
         }
         if (request.method === "sync") {
+          this.syncs += 1;
           const empty = { total: 0, visible: 0, restrictions: [], other: 0 };
           return [
             JSON.stringify({ event: { phase: "started", completed: 0, total: 1 } }),
@@ -408,7 +411,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
             JSON.stringify({
               schemaVersion: 1,
               published: false,
-              referenceSucceeded: true,
+              referenceSucceeded: !this.syncFails,
               requests: { store: 0, reference: 0, total: 0 },
               droppedActivities: { overall: empty, recent7Days: empty },
             }),
@@ -915,6 +918,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
   async seedActiveTraining(
     options: {
       readonly goal?: "fitness" | "event";
+      readonly event?: { readonly name: string; readonly date: string };
       readonly mode?: Extract<PlanCreationAnswerInput, { kind: "schedule-mode" }>["mode"];
     } = {},
   ) {
@@ -928,10 +932,12 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
       options.goal === "event"
         ? {
             kind: "event-manual",
-            name: "Local cycling event",
-            date: new Date(Date.parse(`${this.civilDate}T00:00:00.000Z`) + 6 * 86_400_000)
-              .toISOString()
-              .slice(0, 10),
+            name: options.event?.name ?? "Local cycling event",
+            date:
+              options.event?.date ??
+              new Date(Date.parse(`${this.civilDate}T00:00:00.000Z`) + 6 * 86_400_000)
+                .toISOString()
+                .slice(0, 10),
           }
         : { kind: "fitness" },
       options.mode,
@@ -1314,6 +1320,7 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
       readonly ftp?: number;
       readonly weightedWatts?: number;
       readonly heartRateZoneSeconds?: readonly number[];
+      readonly zoneTimes?: readonly { readonly id: string; readonly secs: number }[];
       readonly streams?: Parameters<typeof landIcuStreams>[2];
     };
     readonly match?: {
@@ -1357,6 +1364,9 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
           ...(ride.icu.heartRateZoneSeconds === undefined
             ? {}
             : { icu_hr_zone_times: [...ride.icu.heartRateZoneSeconds] }),
+          ...(ride.icu.zoneTimes === undefined
+            ? {}
+            : { icu_zone_times: ride.icu.zoneTimes.map((zone) => ({ ...zone })) }),
         }),
         ride.key,
       ]);

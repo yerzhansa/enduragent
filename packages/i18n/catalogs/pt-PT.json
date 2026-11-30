@@ -27,7 +27,8 @@
         "label": "Atividades",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · Hoje",
-        "trainingWeek": "Semana de treino {{week}}"
+        "trainingWeek": "Semana de treino {{week}}",
+        "race": "Prova"
       },
       "match": {
         "averagePower": "Média de {{power}}",
@@ -53,7 +54,9 @@
         "saving": "A guardar a tua resposta…",
         "thisRide": "Esta volta",
         "waiting": "Até responderes, esta volta não conta para o plano e o calendário mostra {{weekday}} como pendente, não como feito nem como não realizado.",
-        "yes": "Sim, é"
+        "yes": "Sim, é",
+        "confirmedEvent": "Associada ao evento de {{weekday}} · confirmada por ti",
+        "pairedEvent": "Associada ao evento de {{weekday}} · emparelhada no intervals.icu"
       },
       "note": {
         "failed": "Não foi possível guardar a nota. Tenta novamente.",
@@ -149,6 +152,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · sem plano",
+      "syncFailed": {
+        "body": "Às {{time}}, o intervals.icu não respondeu. As tuas voltas e revisões anteriores continuam aqui.",
+        "settings": "Iniciar sessão novamente nas Definições"
+      },
       "unavailable": "Não foi possível ler as voltas. Tenta novamente.",
       "untitled": "Volta",
       "verdict": {
@@ -184,6 +191,14 @@
           "opened": "Escrita às {{time}}, quando abriste novamente esta volta, com base no ficheiro da volta e no teu plano",
           "openedOn": "Escrita a {{date}}, às {{time}}, quando abriste novamente esta volta, com base no ficheiro da volta e no teu plano"
         }
+      },
+      "zones": {
+        "label": "Zona 1 {{zone1}} por cento, zona 2 {{zone2}} por cento, zona 3 {{zone3}} por cento, zona 4 e acima {{zone4Up}} por cento",
+        "title": "Tempo nas zonas de potência",
+        "zone1": "Zona 1 · {{time}}",
+        "zone2": "Zona 2 · {{time}}",
+        "zone3": "Zona 3 · {{time}}",
+        "zone4Up": "Zona 4 e acima · {{time}}"
       },
       "ftp": {
         "chartCleared": "sem FTP a partir de {{date}}",
@@ -237,6 +252,8 @@
         "lineNone": "Não se conhece nenhum FTP para esta volta.",
         "lineTargets": "As metas usam o FTP de {{watts}} W, {{source}}.",
         "lineTargetsFrom": "As metas usam o FTP de {{watts}} W do intervals.icu.",
+        "lineZones": "As zonas usam o FTP de {{watts}} W, {{source}}.",
+        "lineZonesFrom": "As zonas usam o FTP de {{watts}} W do intervals.icu.",
         "loading": "A ler o teu FTP…",
         "noCurrent": "O intervals.icu ainda não tem nenhum FTP definido.",
         "notice": {
@@ -252,9 +269,13 @@
         "proposal": {
           "driftAboveBody": "O eFTP tem indicado {{range}} desde {{date}}, 3% ou mais acima de {{ftp}} W. O treinador propõe {{watts}} W, logo abaixo da tua estimativa mais baixa em 14 dias ({{lowest}} W). Uma única volta nunca dá origem a uma proposta; só um teste de FTP planeado ou 14 dias assim o fazem.",
           "driftAboveLapsed": "O eFTP do intervals.icu manteve-se 3% ou mais acima de {{ftp}} W durante 14 dias. O treinador propõe {{watts}} W. Uma única volta nunca dá origem a uma proposta; só um teste de FTP planeado ou 14 dias assim o fazem.",
+          "driftAboveLapsedRide": "O eFTP do intervals.icu manteve-se 3% ou mais acima de {{ftp}} W durante 14 dias. {{ride}} O treinador propõe {{watts}} W. Uma única volta nunca dá origem a uma proposta; só um teste de FTP planeado ou 14 dias assim o fazem.",
+          "driftAboveRideBody": "O eFTP tem indicado {{range}} desde {{date}}, 3% ou mais acima de {{ftp}} W. {{ride}} O treinador propõe {{watts}} W, logo abaixo da tua estimativa mais baixa em 14 dias ({{lowest}} W). Uma única volta nunca dá origem a uma proposta; só um teste de FTP planeado ou 14 dias assim o fazem.",
           "driftAboveTitle": "A estimativa do intervals.icu está acima do teu FTP há 14 dias",
           "driftBelowBody": "O eFTP tem indicado {{range}} desde {{date}}, 3% ou mais abaixo de {{ftp}} W. O treinador propõe {{watts}} W, logo abaixo da tua estimativa mais baixa em 14 dias ({{lowest}} W). Uma única volta nunca dá origem a uma proposta; só um teste de FTP planeado ou 14 dias assim o fazem.",
           "driftBelowLapsed": "O eFTP do intervals.icu manteve-se 3% ou mais abaixo de {{ftp}} W durante 14 dias. O treinador propõe {{watts}} W. Uma única volta nunca dá origem a uma proposta; só um teste de FTP planeado ou 14 dias assim o fazem.",
+          "driftBelowLapsedRide": "O eFTP do intervals.icu manteve-se 3% ou mais abaixo de {{ftp}} W durante 14 dias. {{ride}} O treinador propõe {{watts}} W. Uma única volta nunca dá origem a uma proposta; só um teste de FTP planeado ou 14 dias assim o fazem.",
+          "driftBelowRideBody": "O eFTP tem indicado {{range}} desde {{date}}, 3% ou mais abaixo de {{ftp}} W. {{ride}} O treinador propõe {{watts}} W, logo abaixo da tua estimativa mais baixa em 14 dias ({{lowest}} W). Uma única volta nunca dá origem a uma proposta; só um teste de FTP planeado ou 14 dias assim o fazem.",
           "driftBelowTitle": "A estimativa do intervals.icu está abaixo do teu FTP há 14 dias",
           "effectDown": "«Usar {{watts}} W» grava-o nas tuas definições do intervals.icu após mais uma confirmação. Todas as metas, incluindo as que já lá estão, descem sozinhas cerca de {{percent}}%. Conta a partir de hoje: as voltas e as revisões anteriores mantêm o FTP que usaram. Depois de «Manter», o treinador espera 4 semanas antes de voltar a propor com base na estimativa; um teste de FTP planeado tem sempre resposta.",
           "effectNoFtp": "«Usar {{watts}} W» grava-o nas tuas definições do intervals.icu após mais uma confirmação. Conta a partir de hoje: as voltas e as revisões anteriores mantêm o FTP que usaram. Depois de «Manter», o treinador espera 4 semanas antes de voltar a propor com base na estimativa; um teste de FTP planeado tem sempre resposta.",
@@ -265,6 +286,9 @@
           "planTest": "Planear um teste de 20 minutos",
           "range": "{{low}} a {{high}} W",
           "rangeOne": "{{watts}} W",
+          "rideBelow": "Durante {{workout}} de {{date}}, ficaste abaixo das metas.",
+          "rideHeld": "Durante {{workout}} de {{date}}, mantiveste {{range}}.",
+          "rideHeldLevel": "Durante {{workout}} de {{date}}, mantiveste {{range}} com a frequência cardíaca estável.",
           "tag": "Proposto pelo treinador · {{date}}",
           "testBestBody": "No teu teste de 20 minutos planeado para {{date}}, mantiveste {{best}} W nos melhores 20 minutos. O treinador propõe {{watts}} W, 95% desse valor. Uma única volta nunca dá origem a uma proposta; só um teste de FTP planeado ou 14 dias de estimativa do intervals.icu o fazem.",
           "testBody": "O teu teste de 20 minutos planeado para {{date}} coloca o teu FTP em {{watts}} W, 95% dos seus melhores 20 minutos. Uma única volta nunca dá origem a uma proposta; só um teste de FTP planeado ou 14 dias de estimativa do intervals.icu o fazem.",
@@ -1969,7 +1993,8 @@
         "weeksDone_one": "{{done}} de {{count}} semana de treino concluída.",
         "weeksDone_other": "{{done}} de {{count}} semanas de treino concluídas.",
         "workoutsDone_one": "{{done}} de {{count}} treino feito, conforme planeado ou de outra forma. Não realizados: {{missed}}. Por confirmar: {{toConfirm}}.",
-        "workoutsDone_other": "{{done}} de {{count}} treinos feitos, conforme planeado ou de outra forma. Não realizados: {{missed}}. Por confirmar: {{toConfirm}}."
+        "workoutsDone_other": "{{done}} de {{count}} treinos feitos, conforme planeado ou de outra forma. Não realizados: {{missed}}. Por confirmar: {{toConfirm}}.",
+        "endsLabel": "Fim"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2023,7 +2048,9 @@
         "removedByYou": "Removido por ti",
         "rideSynced": "Uma volta sincronizada",
         "rideSyncedLength": "Uma volta de {{duration}} sincronizada",
-        "noActivity": "Sem atividade"
+        "noActivity": "Sem atividade",
+        "raceLength": "Prova · {{duration}}",
+        "race": "Prova"
       },
       "previous": "Semana anterior",
       "range": {
@@ -2034,7 +2061,8 @@
       "retry": "Tentar novamente",
       "season": {
         "race": "Prova a {{date}}",
-        "week": "Semana {{week}}, {{range}}"
+        "week": "Semana {{week}}, {{range}}",
+        "ends": "Termina a {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2183,6 +2211,11 @@
           "recovery": "Recuperação",
           "sweetSpot": "Sweet Spot"
         }
+      },
+      "race": {
+        "goal": "Prova · objetivo do teu plano",
+        "important": "Prova · Importante",
+        "training": "Prova · Treino"
       }
     },
     "view": {

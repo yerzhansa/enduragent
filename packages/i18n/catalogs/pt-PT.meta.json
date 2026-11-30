@@ -9000,6 +9000,14 @@
       "sourceHash": "94d6e9d536db64ad8bc1aae2aaa0bb104f9f4e98c327931e3516151e3eab7f79",
       "translatedBy": "model"
     },
+    "activity.review.syncFailed.body": {
+      "sourceHash": "d487af82574de2d39ff6c05a0e852738f945e8648da5080a1f734ee0141a87a6",
+      "translatedBy": "model"
+    },
+    "activity.review.syncFailed.settings": {
+      "sourceHash": "5f53bcd199815272e33009013c8b1823c04a2d9810bcafbf0149def375e29334",
+      "translatedBy": "model"
+    },
     "plan.calendar.cleanup.lead": {
       "sourceHash": "a94902443ae9fe124cacbbb83c0d76f922b2fb0022fcbaef44730df037b114f8",
       "translatedBy": "model"
@@ -9094,6 +9102,106 @@
     },
     "setup.error.claudeCliCheckFailed": {
       "sourceHash": "6d86fff9f58df7e1878bbd321b98883379cf5a154edfce78edc00f1dbe8d3afa",
+      "translatedBy": "model"
+    },
+    "activity.review.ftp.proposal.driftAboveLapsedRide": {
+      "sourceHash": "4c28530ca7669aaa03685089a437b6a35649a48a76299732f16ee48831c1d1d4",
+      "translatedBy": "model"
+    },
+    "activity.review.ftp.proposal.driftAboveRideBody": {
+      "sourceHash": "dea36727801b0d16585634c36c30cb0cc3842b29b5b0079a26db6d3748a0dce3",
+      "translatedBy": "model"
+    },
+    "activity.review.ftp.proposal.driftBelowLapsedRide": {
+      "sourceHash": "ff0cd9786585e1b899f44dfaa23d60d7a88864112e96ea7b86c213ba014b9d20",
+      "translatedBy": "model"
+    },
+    "activity.review.ftp.proposal.driftBelowRideBody": {
+      "sourceHash": "8addb80142e489a1e55b27c4ea1fb2fd93c2c12d9dfd9c8544da2a3c54729272",
+      "translatedBy": "model"
+    },
+    "activity.review.ftp.proposal.rideBelow": {
+      "sourceHash": "ba75c06dcdd9285c9916b8a11e33fe290a3dbb8a24f4e48f85071d739c39fbca",
+      "translatedBy": "model"
+    },
+    "activity.review.ftp.proposal.rideHeld": {
+      "sourceHash": "a293306f2d11294c1005084634349c304f91abd1183e2867883afd17e8b38ac3",
+      "translatedBy": "model"
+    },
+    "activity.review.ftp.proposal.rideHeldLevel": {
+      "sourceHash": "ab00ea039f2586f1f2c9fc4f720ccade5fea5ffdd5b13c49d8a4f8fa173158ec",
+      "translatedBy": "model"
+    },
+    "activity.review.list.race": {
+      "sourceHash": "73134ce128291dc366b5bf3cf75c167846a2823f56705437694879de7b336e9a",
+      "translatedBy": "model"
+    },
+    "activity.review.match.confirmedEvent": {
+      "sourceHash": "026bfa513c7e74b504bd7ec4fb5963f41156fdc623d401346ff0c4b3dcbb1af8",
+      "translatedBy": "model"
+    },
+    "activity.review.match.pairedEvent": {
+      "sourceHash": "bc5df0856be8a035d242f0e860b7876dab5c8ce25b86daf451067d082d9212cb",
+      "translatedBy": "model"
+    },
+    "plan.calendar.race.goal": {
+      "sourceHash": "ac613ccdcba16704ff57f6bd4c2ec303b88563582e7b8e1cabe997f8a9c769ec",
+      "translatedBy": "model"
+    },
+    "plan.calendar.race.important": {
+      "sourceHash": "1cc6df0e8c2075e583cde34367303caad73184105328cf1c7094658a4ebdb160",
+      "translatedBy": "model"
+    },
+    "plan.calendar.race.training": {
+      "sourceHash": "9e026125a8d2894da5f29a774a8b5bcebd90b2ad7c7425b987a3b92d5982f031",
+      "translatedBy": "model"
+    },
+    "plan.calendar.outcome.raceLength": {
+      "sourceHash": "90348cdc92f3f00ae201672c27762827a8da517f77303f2ecf9f4852dc477ea5",
+      "translatedBy": "model"
+    },
+    "plan.calendar.outcome.race": {
+      "sourceHash": "73134ce128291dc366b5bf3cf75c167846a2823f56705437694879de7b336e9a",
+      "translatedBy": "model"
+    },
+    "plan.calendar.season.ends": {
+      "sourceHash": "fcd68f487bcbb18047d54d5ef0bb29e5e733f81971e8e60d8ed209d6da3dd5e9",
+      "translatedBy": "model"
+    },
+    "plan.calendar.details.endsLabel": {
+      "sourceHash": "e98982c9f2ba33327b96c1016a93926533a029aedc82afd029bcb956f3f9b21a",
+      "translatedBy": "model"
+    },
+    "activity.review.ftp.lineZones": {
+      "sourceHash": "58055c534bb694bb47a637cf65d943e29fef3774400361c537ef98c115574164",
+      "translatedBy": "model"
+    },
+    "activity.review.ftp.lineZonesFrom": {
+      "sourceHash": "e51f291faac9352cdbc7ac864fbcd37fdb74b9d6a32c9c372f99ecad32a1b959",
+      "translatedBy": "model"
+    },
+    "activity.review.zones.label": {
+      "sourceHash": "17e0a2a3666a4fed0a33aa34ec0a8586572f4c7b3a4802563d31a0a8207b46b7",
+      "translatedBy": "model"
+    },
+    "activity.review.zones.title": {
+      "sourceHash": "72ec3247eaa6c20079ed52bc34bac2027d4ad27ae2fcb66233d532f9cf7a843b",
+      "translatedBy": "model"
+    },
+    "activity.review.zones.zone1": {
+      "sourceHash": "cfb30e1e7beacc17f62d97ec0ac061adf5e91af4b71e7e6185077fbf64d9e488",
+      "translatedBy": "model"
+    },
+    "activity.review.zones.zone2": {
+      "sourceHash": "09d01902fd6d3cd82ec52bb321a8afbcaae068b913d245a8b8eca76381b49897",
+      "translatedBy": "model"
+    },
+    "activity.review.zones.zone3": {
+      "sourceHash": "65b56d1d0e9a736dcde67e2b62124c20323ef2d82102b8c8c68fbc0f597f7cb9",
+      "translatedBy": "model"
+    },
+    "activity.review.zones.zone4Up": {
+      "sourceHash": "14d17696898124c615cc45d20242a37da32297be1c5acade02ca46c1fa10f2aa",
       "translatedBy": "model"
     }
   }

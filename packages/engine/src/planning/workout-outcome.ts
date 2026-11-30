@@ -29,6 +29,7 @@ export interface OutcomeWorkout {
   readonly dateKey: number;
   readonly durationS: number | null;
   readonly place: "in-plan" | "removed-by-you";
+  readonly event: boolean;
 }
 
 export interface WorkoutOutcomeInput {
@@ -45,6 +46,7 @@ export type WorkoutOutcome =
   | { readonly kind: "is-this-it"; readonly matchId: string; readonly activityId: string }
   | { readonly kind: "done-as-planned"; readonly matchId: string; readonly activityId: string }
   | { readonly kind: "done-differently"; readonly matchId: string; readonly activityId: string }
+  | { readonly kind: "race"; readonly matchId: string; readonly activityId: string }
   | {
       readonly kind: "moved";
       readonly matchId: string;
@@ -78,6 +80,7 @@ export function workoutOutcome(input: WorkoutOutcomeInput): WorkoutOutcome {
     if (match.activityDateKey !== workout.dateKey) {
       return { kind: "moved", ...ids, toDateKey: match.activityDateKey };
     }
+    if (workout.event) return { kind: "race", ...ids };
     if (
       workout.durationS !== null &&
       match.activityDurationS !== null &&
@@ -99,6 +102,7 @@ export function outcomeCount(outcome: WorkoutOutcome): OutcomeCount {
   switch (outcome.kind) {
     case "done-as-planned":
     case "done-differently":
+    case "race":
     case "moved":
       return "counts-done";
     case "missed":

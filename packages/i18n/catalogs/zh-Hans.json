@@ -27,7 +27,8 @@
         "label": "活动",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · 今天",
-        "trainingWeek": "第 {{week}} 训练周"
+        "trainingWeek": "第 {{week}} 训练周",
+        "race": "比赛"
       },
       "match": {
         "averagePower": "平均 {{power}}",
@@ -53,7 +54,9 @@
         "saving": "正在保存你的回答…",
         "thisRide": "此骑行",
         "waiting": "在你回答之前，此骑行不计入计划，日历会将{{weekday}}显示为等待中，而不是已完成或未完成。",
-        "yes": "是的"
+        "yes": "是的",
+        "confirmedEvent": "已匹配{{weekday}}的赛事 · 由你确认",
+        "pairedEvent": "已匹配{{weekday}}的赛事 · 已在 intervals.icu 中配对"
       },
       "note": {
         "failed": "无法保存备注。请重试。",
@@ -149,6 +152,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · 无计划",
+      "syncFailed": {
+        "body": "intervals.icu 于 {{time}} 没有响应。之前的骑行和回顾仍保留在此处。",
+        "settings": "在设置中重新登录"
+      },
       "unavailable": "无法读取骑行。请重试。",
       "untitled": "骑行",
       "verdict": {
@@ -182,6 +189,14 @@
           "opened": "撰写于 {{time}}，在你再次打开此骑行时，依据骑行文件和你的计划",
           "openedOn": "撰写于 {{date}} {{time}}，在你再次打开此骑行时，依据骑行文件和你的计划"
         }
+      },
+      "zones": {
+        "label": "区间 1 占百分之 {{zone1}}，区间 2 占百分之 {{zone2}}，区间 3 占百分之 {{zone3}}，区间 4 及以上占百分之 {{zone4Up}}",
+        "title": "功率区间时间",
+        "zone1": "区间 1 · {{time}}",
+        "zone2": "区间 2 · {{time}}",
+        "zone3": "区间 3 · {{time}}",
+        "zone4Up": "区间 4 及以上 · {{time}}"
       },
       "ftp": {
         "chartCleared": "自 {{date}} 起无 FTP",
@@ -234,6 +249,8 @@
         "lineNone": "此骑行没有已知的 FTP。",
         "lineTargets": "目标使用 FTP {{watts}} W（{{source}}）。",
         "lineTargetsFrom": "目标使用来自 intervals.icu 的 FTP {{watts}} W。",
+        "lineZones": "区间使用 FTP {{watts}} W（{{source}}）。",
+        "lineZonesFrom": "区间使用来自 intervals.icu 的 FTP {{watts}} W。",
         "loading": "正在读取 FTP…",
         "noCurrent": "intervals.icu 中尚未设置 FTP。",
         "notice": {
@@ -249,9 +266,13 @@
         "proposal": {
           "driftAboveBody": "自 {{date}} 以来，eFTP 一直为 {{range}}，比 {{ftp}} W 高出 3% 或更多。教练建议 {{watts}} W，略低于 14 天内的最低估算值（{{lowest}} W）。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
           "driftAboveLapsed": "intervals.icu 的 eFTP 连续 14 天比 {{ftp}} W 高出 3% 或更多。教练建议 {{watts}} W。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
+          "driftAboveLapsedRide": "intervals.icu 的 eFTP 连续 14 天比 {{ftp}} W 高出 3% 或更多。{{ride}}教练建议 {{watts}} W。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
+          "driftAboveRideBody": "自 {{date}} 以来，eFTP 一直为 {{range}}，比 {{ftp}} W 高出 3% 或更多。{{ride}}教练建议 {{watts}} W，略低于 14 天内的最低估算值（{{lowest}} W）。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
           "driftAboveTitle": "intervals.icu 的估算值已连续 14 天高于你的 FTP",
           "driftBelowBody": "自 {{date}} 以来，eFTP 一直为 {{range}}，比 {{ftp}} W 低 3% 或更多。教练建议 {{watts}} W，略低于 14 天内的最低估算值（{{lowest}} W）。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
           "driftBelowLapsed": "intervals.icu 的 eFTP 连续 14 天比 {{ftp}} W 低 3% 或更多。教练建议 {{watts}} W。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
+          "driftBelowLapsedRide": "intervals.icu 的 eFTP 连续 14 天比 {{ftp}} W 低 3% 或更多。{{ride}}教练建议 {{watts}} W。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
+          "driftBelowRideBody": "自 {{date}} 以来，eFTP 一直为 {{range}}，比 {{ftp}} W 低 3% 或更多。{{ride}}教练建议 {{watts}} W，略低于 14 天内的最低估算值（{{lowest}} W）。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
           "driftBelowTitle": "intervals.icu 的估算值已连续 14 天低于你的 FTP",
           "effectDown": "选择“使用 {{watts}} W”后，再确认一次即可写入 intervals.icu 设置。所有目标（包括已有的）都会自动降低约 {{percent}}%。从今天起生效：过去的骑行和过去的回顾保留当时使用的 FTP。选择“保留”后，教练会等待 4 周才再次根据估算值提出建议；计划中的 FTP 测试则始终会得到回应。",
           "effectNoFtp": "选择“使用 {{watts}} W”后，再确认一次即可写入 intervals.icu 设置。从今天起生效：过去的骑行和过去的回顾保留当时使用的 FTP。选择“保留”后，教练会等待 4 周才再次根据估算值提出建议；计划中的 FTP 测试则始终会得到回应。",
@@ -262,6 +283,9 @@
           "planTest": "安排 20 分钟测试",
           "range": "{{low}} 至 {{high}} W",
           "rangeOne": "{{watts}} W",
+          "rideBelow": "在 {{date}} 的 {{workout}} 中未达到目标。",
+          "rideHeld": "在 {{date}} 的 {{workout}} 中保持了 {{range}}。",
+          "rideHeldLevel": "在 {{date}} 的 {{workout}} 中保持了 {{range}}，且心率平稳。",
           "tag": "教练建议 · {{date}}",
           "testBestBody": "在 {{date}} 计划的 20 分钟测试中，你最好的 20 分钟保持了 {{best}} W。教练建议 {{watts}} W，即其 95%。单次骑行绝不会触发建议；只有计划中的 FTP 测试或 14 天的 intervals.icu 估算值才会触发。",
           "testBody": "根据 {{date}} 计划的 20 分钟测试，你的 FTP 为 {{watts}} W，即最好 20 分钟的 95%。单次骑行绝不会触发建议；只有计划中的 FTP 测试或 14 天的 intervals.icu 估算值才会触发。",
@@ -1924,7 +1948,8 @@
         "title": "计划详情",
         "unavailable": "无法读取计划详情。请重试。",
         "weeksDone_other": "已完成 {{done}}/{{count}} 个训练周。",
-        "workoutsDone_other": "已完成 {{done}}/{{count}} 次训练课程（按计划或有所不同），未完成 {{missed}} 次，待确认 {{toConfirm}} 次。"
+        "workoutsDone_other": "已完成 {{done}}/{{count}} 次训练课程（按计划或有所不同），未完成 {{missed}} 次，待确认 {{toConfirm}} 次。",
+        "endsLabel": "结束日期"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -1975,7 +2000,9 @@
         "removedByYou": "已由你移除",
         "rideSynced": "已同步一次骑行",
         "rideSyncedLength": "已同步一次 {{duration}} 的骑行",
-        "noActivity": "无活动"
+        "noActivity": "无活动",
+        "raceLength": "比赛 · {{duration}}",
+        "race": "比赛"
       },
       "previous": "上周",
       "range": {
@@ -1986,7 +2013,8 @@
       "retry": "重试",
       "season": {
         "race": "比赛 {{date}}",
-        "week": "第 {{week}} 周，{{range}}"
+        "week": "第 {{week}} 周，{{range}}",
+        "ends": "结束 {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2128,6 +2156,11 @@
           "recovery": "恢复",
           "sweetSpot": "甜区"
         }
+      },
+      "race": {
+        "goal": "比赛 · 计划目标",
+        "important": "比赛 · 重要",
+        "training": "比赛 · 训练"
       }
     },
     "view": {

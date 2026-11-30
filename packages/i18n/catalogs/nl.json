@@ -27,7 +27,8 @@
         "label": "Activiteiten",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · Vandaag",
-        "trainingWeek": "Trainingsweek {{week}}"
+        "trainingWeek": "Trainingsweek {{week}}",
+        "race": "Wedstrijd"
       },
       "match": {
         "averagePower": "Gemiddeld {{power}}",
@@ -53,7 +54,9 @@
         "saving": "Je antwoord wordt opgeslagen…",
         "thisRide": "Deze rit",
         "waiting": "Tot je antwoordt, telt deze rit niet mee voor het trainingsschema en toont de kalender {{weekday}} als wachtend, niet als gedaan of gemist.",
-        "yes": "Ja, dat klopt"
+        "yes": "Ja, dat klopt",
+        "confirmedEvent": "Hoort bij het evenement van {{weekday}} · door jou bevestigd",
+        "pairedEvent": "Hoort bij het evenement van {{weekday}} · gekoppeld in intervals.icu"
       },
       "note": {
         "failed": "De notitie kon niet worden opgeslagen. Probeer het opnieuw.",
@@ -149,6 +152,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · geen trainingsschema",
+      "syncFailed": {
+        "body": "intervals.icu reageerde om {{time}} niet. Je eerdere ritten en controles staan er nog.",
+        "settings": "Opnieuw aanmelden in Instellingen"
+      },
       "unavailable": "De ritten konden niet worden gelezen. Probeer het opnieuw.",
       "untitled": "Rit",
       "verdict": {
@@ -184,6 +191,14 @@
           "opened": "Geschreven om {{time}}, toen je deze rit opnieuw opende, op basis van het ritbestand en je trainingsschema",
           "openedOn": "Geschreven op {{date}} om {{time}}, toen je deze rit opnieuw opende, op basis van het ritbestand en je trainingsschema"
         }
+      },
+      "zones": {
+        "label": "Zone 1 {{zone1}} procent, zone 2 {{zone2}} procent, zone 3 {{zone3}} procent, zone 4 en hoger {{zone4Up}} procent",
+        "title": "Tijd in vermogenszones",
+        "zone1": "Zone 1 · {{time}}",
+        "zone2": "Zone 2 · {{time}}",
+        "zone3": "Zone 3 · {{time}}",
+        "zone4Up": "Zone 4 en hoger · {{time}}"
       },
       "ftp": {
         "chartCleared": "geen FTP vanaf {{date}}",
@@ -237,6 +252,8 @@
         "lineNone": "Voor deze rit is geen FTP bekend.",
         "lineTargets": "Streefwaarden gebruiken FTP {{watts}} W, {{source}}.",
         "lineTargetsFrom": "Streefwaarden gebruiken FTP {{watts}} W uit intervals.icu.",
+        "lineZones": "Zones gebruiken FTP {{watts}} W, {{source}}.",
+        "lineZonesFrom": "Zones gebruiken FTP {{watts}} W uit intervals.icu.",
         "loading": "Je FTP wordt gelezen…",
         "noCurrent": "In intervals.icu is nog geen FTP ingesteld.",
         "notice": {
@@ -252,9 +269,13 @@
         "proposal": {
           "driftAboveBody": "De eFTP geeft sinds {{date}} {{range}} aan, 3% of meer boven {{ftp}} W. De coach stelt {{watts}} W voor, net onder je laagste schatting in 14 dagen ({{lowest}} W). Eén rit leidt nooit tot een voorstel; dat doen alleen een geplande FTP-test of 14 dagen zoals deze.",
           "driftAboveLapsed": "De eFTP van intervals.icu bleef 14 dagen lang 3% of meer boven {{ftp}} W. De coach stelt {{watts}} W voor. Eén rit leidt nooit tot een voorstel; dat doen alleen een geplande FTP-test of 14 dagen zoals deze.",
+          "driftAboveLapsedRide": "De eFTP van intervals.icu bleef 14 dagen lang 3% of meer boven {{ftp}} W. {{ride}} De coach stelt {{watts}} W voor. Eén rit leidt nooit tot een voorstel; dat doen alleen een geplande FTP-test of 14 dagen zoals deze.",
+          "driftAboveRideBody": "De eFTP geeft sinds {{date}} {{range}} aan, 3% of meer boven {{ftp}} W. {{ride}} De coach stelt {{watts}} W voor, net onder je laagste schatting in 14 dagen ({{lowest}} W). Eén rit leidt nooit tot een voorstel; dat doen alleen een geplande FTP-test of 14 dagen zoals deze.",
           "driftAboveTitle": "De schatting van intervals.icu ligt al 14 dagen boven je FTP",
           "driftBelowBody": "De eFTP geeft sinds {{date}} {{range}} aan, 3% of meer onder {{ftp}} W. De coach stelt {{watts}} W voor, net onder je laagste schatting in 14 dagen ({{lowest}} W). Eén rit leidt nooit tot een voorstel; dat doen alleen een geplande FTP-test of 14 dagen zoals deze.",
           "driftBelowLapsed": "De eFTP van intervals.icu bleef 14 dagen lang 3% of meer onder {{ftp}} W. De coach stelt {{watts}} W voor. Eén rit leidt nooit tot een voorstel; dat doen alleen een geplande FTP-test of 14 dagen zoals deze.",
+          "driftBelowLapsedRide": "De eFTP van intervals.icu bleef 14 dagen lang 3% of meer onder {{ftp}} W. {{ride}} De coach stelt {{watts}} W voor. Eén rit leidt nooit tot een voorstel; dat doen alleen een geplande FTP-test of 14 dagen zoals deze.",
+          "driftBelowRideBody": "De eFTP geeft sinds {{date}} {{range}} aan, 3% of meer onder {{ftp}} W. {{ride}} De coach stelt {{watts}} W voor, net onder je laagste schatting in 14 dagen ({{lowest}} W). Eén rit leidt nooit tot een voorstel; dat doen alleen een geplande FTP-test of 14 dagen zoals deze.",
           "driftBelowTitle": "De schatting van intervals.icu ligt al 14 dagen onder je FTP",
           "effectDown": "'{{watts}} W gebruiken' zet die na nog één bevestiging in je intervals.icu-instellingen. Alle streefwaarden, ook die er al staan, dalen daardoor vanzelf met ongeveer {{percent}}%. Dit geldt vanaf vandaag: eerdere ritten en eerdere controles houden de FTP die ze gebruikten. Na 'Behouden' wacht de coach 4 weken voordat er weer een voorstel op basis van de schatting komt; op een geplande FTP-test komt altijd een antwoord.",
           "effectNoFtp": "'{{watts}} W gebruiken' zet die na nog één bevestiging in je intervals.icu-instellingen. Dit geldt vanaf vandaag: eerdere ritten en eerdere controles houden de FTP die ze gebruikten. Na 'Behouden' wacht de coach 4 weken voordat er weer een voorstel op basis van de schatting komt; op een geplande FTP-test komt altijd een antwoord.",
@@ -265,6 +286,9 @@
           "planTest": "Een 20-minutentest plannen",
           "range": "{{low}} tot {{high}} W",
           "rangeOne": "{{watts}} W",
+          "rideBelow": "Bij {{workout}} op {{date}} bleef je onder de streefwaarden.",
+          "rideHeld": "Bij {{workout}} op {{date}} hield je {{range}} vast.",
+          "rideHeldLevel": "Bij {{workout}} op {{date}} hield je {{range}} vast, met een stabiele hartslag.",
           "tag": "Voorgesteld door de coach · {{date}}",
           "testBestBody": "Bij je geplande 20-minutentest op {{date}} hield je in de beste 20 minuten {{best}} W vast. De coach stelt {{watts}} W voor, 95% daarvan. Eén rit leidt nooit tot een voorstel; dat doen alleen een geplande FTP-test of 14 dagen schatting van intervals.icu.",
           "testBody": "Je geplande 20-minutentest op {{date}} zet je FTP op {{watts}} W, 95% van de beste 20 minuten. Eén rit leidt nooit tot een voorstel; dat doen alleen een geplande FTP-test of 14 dagen schatting van intervals.icu.",
@@ -1969,7 +1993,8 @@
         "weeksDone_one": "{{done}} van {{count}} trainingsweek voltooid.",
         "weeksDone_other": "{{done}} van {{count}} trainingsweken voltooid.",
         "workoutsDone_one": "{{done}} van {{count}} training gedaan, volgens planning of anders. Gemist: {{missed}}. Te bevestigen: {{toConfirm}}.",
-        "workoutsDone_other": "{{done}} van {{count}} trainingen gedaan, volgens planning of anders. Gemist: {{missed}}. Te bevestigen: {{toConfirm}}."
+        "workoutsDone_other": "{{done}} van {{count}} trainingen gedaan, volgens planning of anders. Gemist: {{missed}}. Te bevestigen: {{toConfirm}}.",
+        "endsLabel": "Einde"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2023,7 +2048,9 @@
         "removedByYou": "Door jou verwijderd",
         "rideSynced": "Een rit gesynchroniseerd",
         "rideSyncedLength": "Een rit van {{duration}} gesynchroniseerd",
-        "noActivity": "Geen activiteit"
+        "noActivity": "Geen activiteit",
+        "raceLength": "Wedstrijd · {{duration}}",
+        "race": "Wedstrijd"
       },
       "previous": "Vorige week",
       "range": {
@@ -2034,7 +2061,8 @@
       "retry": "Opnieuw proberen",
       "season": {
         "race": "Wedstrijd op {{date}}",
-        "week": "Week {{week}}, {{range}}"
+        "week": "Week {{week}}, {{range}}",
+        "ends": "Eindigt op {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2183,6 +2211,11 @@
           "recovery": "Herstel",
           "sweetSpot": "Sweet Spot"
         }
+      },
+      "race": {
+        "goal": "Wedstrijd · doel van je trainingsschema",
+        "important": "Wedstrijd · Belangrijk",
+        "training": "Wedstrijd · Training"
       }
     },
     "view": {

@@ -1,4 +1,5 @@
 import {
+  ridePowerOverTime,
   slotAsPlanned,
   type PlanCalendarLapSlot,
   type PlanCalendarRideHeartRate,
@@ -182,6 +183,7 @@ function repeatRow(
 export function plannedDoneRows(detail: ComparedDetail): readonly PlannedDoneRow[] {
   if (
     detail.kind === "no-steps" ||
+    detail.kind === "race" ||
     detail.alignedBy.kind === "time" ||
     evidenceOf(detail).kind === "length"
   ) {
@@ -224,7 +226,7 @@ function lengthLine(detail: StepsDetail, heartRateBpm: number | null): UnderLine
 }
 
 export function underLine(detail: ComparedDetail, heartRateBpm: number | null): UnderLine {
-  if (detail.kind === "no-steps") return null;
+  if (detail.kind === "no-steps" || detail.kind === "race") return null;
   const reason = detail.alignedBy.kind === "time" ? detail.alignedBy.reason : "laps";
   if (reason === "no-file") return null;
   if (reason === "reading") return reason;
@@ -247,9 +249,7 @@ export type Evidence =
 
 export function evidenceOf(detail: StepsDetail): Evidence {
   if (detail.heartRate !== null) return { kind: "heart-rate", heartRate: detail.heartRate };
-  const chart = detail.alignedBy.chart;
-  const powerOverTime = chart.kind === "power" || chart.reason !== "no-power";
-  return powerOverTime ? { kind: "steps" } : { kind: "length" };
+  return ridePowerOverTime(detail.alignedBy.chart) ? { kind: "steps" } : { kind: "length" };
 }
 
 export function showsTargets(detail: PlanCalendarRidePlanDetail): boolean {

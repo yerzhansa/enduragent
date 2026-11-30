@@ -27,7 +27,8 @@
         "label": "Activités",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · Aujourd’hui",
-        "trainingWeek": "Semaine d’entraînement {{week}}"
+        "trainingWeek": "Semaine d’entraînement {{week}}",
+        "race": "Course"
       },
       "match": {
         "averagePower": "Moyenne {{power}}",
@@ -53,7 +54,9 @@
         "saving": "Enregistrement de ta réponse…",
         "thisRide": "Cette sortie",
         "waiting": "Tant que tu n’as pas répondu, cette sortie ne compte pas pour le plan, et le calendrier affiche {{weekday}} comme en attente, ni réalisé ni manqué.",
-        "yes": "Oui, c’est ça"
+        "yes": "Oui, c’est ça",
+        "confirmedEvent": "Associée à l’événement de {{weekday}} · confirmée par toi",
+        "pairedEvent": "Associée à l’événement de {{weekday}} · appariée dans intervals.icu"
       },
       "note": {
         "failed": "La note n’a pas pu être enregistrée. Réessaie.",
@@ -149,6 +152,10 @@
       },
       "subtitle": "{{day}} · {{name}}",
       "subtitleNoPlan": "{{day}} · {{name}} · aucun plan",
+      "syncFailed": {
+        "body": "intervals.icu n’a pas répondu à {{time}}. Tes sorties et revues précédentes sont toujours là.",
+        "settings": "Se reconnecter dans les Paramètres"
+      },
       "unavailable": "Les sorties n’ont pas pu être lues. Réessaie.",
       "untitled": "Sortie",
       "verdict": {
@@ -184,6 +191,14 @@
           "opened": "Écrit à {{time}}, quand tu as rouvert cette sortie, à partir du fichier de la sortie et de ton plan",
           "openedOn": "Écrit le {{date}} à {{time}}, quand tu as rouvert cette sortie, à partir du fichier de la sortie et de ton plan"
         }
+      },
+      "zones": {
+        "label": "Zone 1 {{zone1}} pour cent, zone 2 {{zone2}} pour cent, zone 3 {{zone3}} pour cent, zone 4 et plus {{zone4Up}} pour cent",
+        "title": "Temps par zone de puissance",
+        "zone1": "Zone 1 · {{time}}",
+        "zone2": "Zone 2 · {{time}}",
+        "zone3": "Zone 3 · {{time}}",
+        "zone4Up": "Zone 4 et plus · {{time}}"
       },
       "ftp": {
         "chartCleared": "aucune FTP à partir du {{date}}",
@@ -237,6 +252,8 @@
         "lineNone": "Aucune FTP n’est connue pour cette sortie.",
         "lineTargets": "Les cibles utilisent une FTP de {{watts}} W, {{source}}.",
         "lineTargetsFrom": "Les cibles utilisent une FTP de {{watts}} W provenant d’intervals.icu.",
+        "lineZones": "Les zones utilisent une FTP de {{watts}} W, {{source}}.",
+        "lineZonesFrom": "Les zones utilisent une FTP de {{watts}} W provenant d’intervals.icu.",
         "loading": "Lecture de ta FTP…",
         "noCurrent": "intervals.icu n’a pas encore de FTP définie.",
         "notice": {
@@ -252,9 +269,13 @@
         "proposal": {
           "driftAboveBody": "L’eFTP indique {{range}} depuis le {{date}}, soit 3 % ou plus au-dessus de {{ftp}} W. Le coach propose {{watts}} W, juste en dessous de ta plus basse estimation sur 14 jours ({{lowest}} W). Une seule sortie ne déclenche jamais de proposition ; seuls un test FTP prévu ou 14 jours comme ceux-ci le font.",
           "driftAboveLapsed": "L’eFTP d’intervals.icu est restée 3 % ou plus au-dessus de {{ftp}} W pendant 14 jours. Le coach propose {{watts}} W. Une seule sortie ne déclenche jamais de proposition ; seuls un test FTP prévu ou 14 jours comme ceux-ci le font.",
+          "driftAboveLapsedRide": "L’eFTP d’intervals.icu est restée 3 % ou plus au-dessus de {{ftp}} W pendant 14 jours. {{ride}} Le coach propose {{watts}} W. Une seule sortie ne déclenche jamais de proposition ; seuls un test FTP prévu ou 14 jours comme ceux-ci le font.",
+          "driftAboveRideBody": "L’eFTP indique {{range}} depuis le {{date}}, soit 3 % ou plus au-dessus de {{ftp}} W. {{ride}} Le coach propose {{watts}} W, juste en dessous de ta plus basse estimation sur 14 jours ({{lowest}} W). Une seule sortie ne déclenche jamais de proposition ; seuls un test FTP prévu ou 14 jours comme ceux-ci le font.",
           "driftAboveTitle": "L’estimation d’intervals.icu est restée au-dessus de ta FTP pendant 14 jours",
           "driftBelowBody": "L’eFTP indique {{range}} depuis le {{date}}, soit 3 % ou plus en dessous de {{ftp}} W. Le coach propose {{watts}} W, juste en dessous de ta plus basse estimation sur 14 jours ({{lowest}} W). Une seule sortie ne déclenche jamais de proposition ; seuls un test FTP prévu ou 14 jours comme ceux-ci le font.",
           "driftBelowLapsed": "L’eFTP d’intervals.icu est restée 3 % ou plus en dessous de {{ftp}} W pendant 14 jours. Le coach propose {{watts}} W. Une seule sortie ne déclenche jamais de proposition ; seuls un test FTP prévu ou 14 jours comme ceux-ci le font.",
+          "driftBelowLapsedRide": "L’eFTP d’intervals.icu est restée 3 % ou plus en dessous de {{ftp}} W pendant 14 jours. {{ride}} Le coach propose {{watts}} W. Une seule sortie ne déclenche jamais de proposition ; seuls un test FTP prévu ou 14 jours comme ceux-ci le font.",
+          "driftBelowRideBody": "L’eFTP indique {{range}} depuis le {{date}}, soit 3 % ou plus en dessous de {{ftp}} W. {{ride}} Le coach propose {{watts}} W, juste en dessous de ta plus basse estimation sur 14 jours ({{lowest}} W). Une seule sortie ne déclenche jamais de proposition ; seuls un test FTP prévu ou 14 jours comme ceux-ci le font.",
           "driftBelowTitle": "L’estimation d’intervals.icu est restée en dessous de ta FTP pendant 14 jours",
           "effectDown": "« Utiliser {{watts}} W » l’enregistre dans tes paramètres intervals.icu après une confirmation de plus. Toutes les cibles, y compris celles déjà en place, baissent d’elles-mêmes d’environ {{percent}} %. Cela compte à partir d’aujourd’hui : les sorties et revues passées gardent la FTP qu’elles utilisaient. Après « Garder », le coach attend 4 semaines avant de proposer à nouveau d’après l’estimation ; un test FTP prévu reçoit toujours une réponse.",
           "effectNoFtp": "« Utiliser {{watts}} W » l’enregistre dans tes paramètres intervals.icu après une confirmation de plus. Cela compte à partir d’aujourd’hui : les sorties et revues passées gardent la FTP qu’elles utilisaient. Après « Garder », le coach attend 4 semaines avant de proposer à nouveau d’après l’estimation ; un test FTP prévu reçoit toujours une réponse.",
@@ -265,6 +286,9 @@
           "planTest": "Prévoir un test de 20 minutes",
           "range": "de {{low}} à {{high}} W",
           "rangeOne": "{{watts}} W",
+          "rideBelow": "Pendant {{workout}} du {{date}}, tu étais en dessous des cibles.",
+          "rideHeld": "Pendant {{workout}} du {{date}}, tu as tenu {{range}}.",
+          "rideHeldLevel": "Pendant {{workout}} du {{date}}, tu as tenu {{range}} avec une fréquence cardiaque stable.",
           "tag": "Proposé par le coach · {{date}}",
           "testBestBody": "Lors de ton test de 20 minutes prévu le {{date}}, tu as tenu {{best}} W sur tes 20 meilleures minutes. Le coach propose {{watts}} W, soit 95 % de cette valeur. Une seule sortie ne déclenche jamais de proposition ; seuls un test FTP prévu ou 14 jours d’estimation d’intervals.icu le font.",
           "testBody": "Ton test de 20 minutes prévu le {{date}} place ta FTP à {{watts}} W, soit 95 % de ses 20 meilleures minutes. Une seule sortie ne déclenche jamais de proposition ; seuls un test FTP prévu ou 14 jours d’estimation d’intervals.icu le font.",
@@ -1969,7 +1993,8 @@
         "weeksDone_one": "{{done}} sur {{count}} semaine d’entraînement terminée.",
         "weeksDone_other": "{{done}} sur {{count}} semaines d’entraînement terminées.",
         "workoutsDone_one": "{{done}} sur {{count}} entraînement réalisé, comme prévu ou autrement. Manqués : {{missed}}. À confirmer : {{toConfirm}}.",
-        "workoutsDone_other": "{{done}} sur {{count}} entraînements réalisés, comme prévu ou autrement. Manqués : {{missed}}. À confirmer : {{toConfirm}}."
+        "workoutsDone_other": "{{done}} sur {{count}} entraînements réalisés, comme prévu ou autrement. Manqués : {{missed}}. À confirmer : {{toConfirm}}.",
+        "endsLabel": "Fin"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2023,7 +2048,9 @@
         "removedByYou": "Retiré par toi",
         "rideSynced": "Une sortie synchronisée",
         "rideSyncedLength": "Une sortie de {{duration}} synchronisée",
-        "noActivity": "Aucune activité"
+        "noActivity": "Aucune activité",
+        "raceLength": "Course · {{duration}}",
+        "race": "Course"
       },
       "previous": "Semaine précédente",
       "range": {
@@ -2034,7 +2061,8 @@
       "retry": "Réessayer",
       "season": {
         "race": "Course le {{date}}",
-        "week": "Semaine {{week}}, {{range}}"
+        "week": "Semaine {{week}}, {{range}}",
+        "ends": "Fin le {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2183,6 +2211,11 @@
           "recovery": "Récupération",
           "sweetSpot": "Sweet Spot"
         }
+      },
+      "race": {
+        "goal": "Course · objectif de ton plan",
+        "important": "Course · Important",
+        "training": "Course · Entraînement"
       }
     },
     "view": {

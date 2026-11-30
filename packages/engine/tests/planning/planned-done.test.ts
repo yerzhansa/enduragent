@@ -119,6 +119,7 @@ function detail({
     ridePlanDetail({
       planWorkoutId: WORKOUT,
       plannedS: 4_800,
+      race: null,
       content: THRESHOLD_4X8,
       ftpWatts: 282,
       ride: { seconds: 4_440, load: 96, averagePowerW: 214 },
@@ -1082,6 +1083,51 @@ describe("planned against done for one ride", () => {
         doneAveragePowerW: 214,
         length: { kind: "long", seconds: 840 },
       },
+    });
+  });
+
+  it("reads a ride confirmed to an event as a race, with its role and its power by the hour", () => {
+    const samples = Array.from({ length: 2 * 3_600 + 30 * 60 }, (_, offsetS) => ({
+      offsetS,
+      power: offsetS < 3_600 ? 216 : 180,
+      heartRate: null,
+    }));
+    expect(
+      detail({
+        race: "important",
+        content: undefined,
+        plannedS: 2_700,
+        ftpWatts: 288,
+        ride: { seconds: 9_000, load: 160, averagePowerW: 199 },
+        laps: [],
+        samples,
+      }),
+    ).toEqual({
+      kind: "race",
+      planWorkoutId: WORKOUT,
+      role: "important",
+      whole: {
+        plannedS: 2_700,
+        plannedLoad: null,
+        doneS: 9_000,
+        doneLoad: 160,
+        doneAveragePowerW: 199,
+        length: { kind: "long", seconds: 6_300 },
+      },
+      power: {
+        bar: "hour",
+        unit: "percent-of-ftp",
+        bars: [
+          { startS: 0, endS: 3_600, value: 75 },
+          { startS: 3_600, endS: 7_200, value: 63 },
+          { startS: 7_200, endS: 9_000, value: 63 },
+        ],
+      },
+    });
+    expect(detail({ race: "goal", content: undefined, laps: [], samples: null })).toMatchObject({
+      kind: "race",
+      role: "goal",
+      power: null,
     });
   });
 
