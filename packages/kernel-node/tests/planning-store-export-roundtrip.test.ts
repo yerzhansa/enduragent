@@ -12,12 +12,7 @@ import {
   type AuthoredRow,
   type ExportSource,
 } from "@enduragent/kernel/store/export";
-import {
-  createLegacyWriterFence,
-  createPlanConversationRepository,
-  createPlanReplacementRepository,
-  createPlanRepository,
-} from "@enduragent/kernel/planning";
+import { createLegacyWriterFence, createPlanRepository } from "@enduragent/kernel/planning";
 import {
   dumpStore,
   runMigrations,
@@ -128,52 +123,77 @@ function legacyPlan(idValue: string, name: string, status: "draft" | "active" | 
 
 async function populateV28Replacement(store: SqlStore & MigratorStore): Promise<void> {
   const plans = createPlanRepository(store);
-  const conversations = createPlanConversationRepository(store);
   await plans.replace(legacyPlan(PREVIOUS_PLAN_ID, "Previous synthetic Plan", "active"), []);
   await plans.replace(legacyPlan(REPLACEMENT_PLAN_ID, "Replacement synthetic Plan", "draft"), []);
-  await conversations.saveConversation({
-    id: CONVERSATION_ID,
-    planId: REPLACEMENT_PLAN_ID,
-    replacesPlanId: PREVIOUS_PLAN_ID,
-    courseChoiceStatus: "omitted",
-    raceCourseJson: null,
-    status: "open",
-    endedAtMs: null,
-    createdAtMs: BASE_MS + 2,
-    updatedAtMs: BASE_MS + 2,
-    deviceId: DEVICE_ID,
-    hlcPhysicalMs: BASE_MS + 2,
-    hlcCounter: 0,
-  });
-  await conversations.saveDraftRevision({
-    id: LEGACY_DRAFT_ID,
-    conversationId: CONVERSATION_ID,
-    planId: REPLACEMENT_PLAN_ID,
-    revision: 1,
-    parentRevisionId: null,
-    status: "ready",
-    snapshotJson: '{"weeks":12}',
-    raceCourseJson: null,
-    createdAtMs: BASE_MS + 3,
-    updatedAtMs: BASE_MS + 3,
-    deviceId: DEVICE_ID,
-    hlcPhysicalMs: BASE_MS + 3,
-    hlcCounter: 0,
-  });
-  await createPlanReplacementRepository(store).approve({
-    id: REPLACEMENT_ID,
-    previousPlanId: PREVIOUS_PLAN_ID,
-    replacementPlanId: REPLACEMENT_PLAN_ID,
-    draftRevisionId: LEGACY_DRAFT_ID,
-    expectedRevision: 1,
-    cleanupJobId: CLEANUP_JOB_ID,
-    windowStartDateKey: 19980824,
-    windowEndDateKey: 19980830,
-    updatedAtMs: BASE_MS + 4,
-    deviceId: DEVICE_ID,
-    hlcPhysicalMs: BASE_MS + 4,
-    hlcCounter: 0,
-  });
+  await store.run(
+    `INSERT INTO plan_conversation (
+       id, plan_id, replaces_plan_id, course_choice_status, race_course_json, course_failure_json,
+       status, ended_at_ms, created_at_ms, updated_at_ms, device_id, hlc_physical_ms, hlc_counter
+     ) VALUES (?, ?, ?, 'omitted', NULL, NULL, 'open', NULL, ?, ?, ?, ?, 0)`,
+    [
+      CONVERSATION_ID,
+      REPLACEMENT_PLAN_ID,
+      PREVIOUS_PLAN_ID,
+      BASE_MS + 2,
+      BASE_MS + 2,
+      DEVICE_ID,
+      BASE_MS + 2,
+    ],
+  );
+  await store.run(
+    `INSERT INTO plan_draft_revision (
+       id, conversation_id, plan_id, revision, parent_revision_id, parent_revision, status,
+       snapshot_json, race_course_json, created_at_ms, updated_at_ms, device_id, hlc_physical_ms,
+       hlc_counter
+     ) VALUES (?, ?, ?, 1, NULL, NULL, 'ready', '{"weeks":12}', NULL, ?, ?, ?, ?, 0)`,
+    [
+      LEGACY_DRAFT_ID,
+      CONVERSATION_ID,
+      REPLACEMENT_PLAN_ID,
+      BASE_MS + 3,
+      BASE_MS + 3,
+      DEVICE_ID,
+      BASE_MS + 3,
+    ],
+  );
+  const approvedAtMs = BASE_MS + 4;
+  await store.run(
+    "UPDATE plan SET status='ended',updated_at_ms=?,device_id=?,hlc_physical_ms=?,hlc_counter=0 WHERE id=?",
+    [approvedAtMs, DEVICE_ID, approvedAtMs, PREVIOUS_PLAN_ID],
+  );
+  await store.run(
+    "UPDATE plan SET status='active',updated_at_ms=?,device_id=?,hlc_physical_ms=?,hlc_counter=0 WHERE id=?",
+    [approvedAtMs, DEVICE_ID, approvedAtMs, REPLACEMENT_PLAN_ID],
+  );
+  await store.run(
+    "UPDATE plan_draft_revision SET status='approved',updated_at_ms=?,device_id=?,hlc_physical_ms=?,hlc_counter=0 WHERE id=?",
+    [approvedAtMs, DEVICE_ID, approvedAtMs, LEGACY_DRAFT_ID],
+  );
+  await store.run(
+    `INSERT INTO plan_reconciliation_job (
+       id, plan_id, kind, status, window_start_date_key, window_end_date_key, attempt_count,
+       failure_count, resumed_count, last_resumed_attempt, last_error_code, created_at_ms,
+       updated_at_ms, completed_at_ms
+     ) VALUES (?, ?, 'cleanup', 'pending', 19980824, 19980830, 0, 0, 0, NULL, NULL, ?, ?, NULL)`,
+    [CLEANUP_JOB_ID, PREVIOUS_PLAN_ID, approvedAtMs, approvedAtMs],
+  );
+  await store.run(
+    `INSERT INTO plan_replacement (
+       id, previous_plan_id, replacement_plan_id, draft_revision_id, cleanup_job_id,
+       created_at_ms, updated_at_ms, device_id, hlc_physical_ms, hlc_counter
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+    [
+      REPLACEMENT_ID,
+      PREVIOUS_PLAN_ID,
+      REPLACEMENT_PLAN_ID,
+      LEGACY_DRAFT_ID,
+      CLEANUP_JOB_ID,
+      approvedAtMs,
+      approvedAtMs,
+      DEVICE_ID,
+      approvedAtMs,
+    ],
+  );
   await store.run(
     `UPDATE plan_settings
      SET updated_at_ms=?,hlc_physical_ms=?

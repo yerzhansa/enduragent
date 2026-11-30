@@ -1,17 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   canonicalizeCreatePlanningRequestPayload,
-  createPlanConversationRepository,
-  createPlanProposalRepository,
   createPlanningRequestRepository,
   createPlanRepository,
   hashCreatePlanningRequestPayload,
   PlanningRequestStoreError,
   type CreatePlanningRequestInput,
   type CreatePlanningRequestPayload,
-  type PlanConversationRecord,
-  type PlanProposalRecord,
-  type PlanProposalPremiseRecord,
   type PlanRecord,
   type PlanningRequestProvenanceSnapshot,
   type PlanningRequestTerminalResult,
@@ -139,62 +134,6 @@ function plan(): PlanRecord {
   };
 }
 
-function conversation(): PlanConversationRecord {
-  return {
-    id: CONVERSATION_ID,
-    planId: PLAN_ID,
-    replacesPlanId: null,
-    courseChoiceStatus: "undecided",
-    raceCourseJson: null,
-    status: "open",
-    endedAtMs: null,
-    createdAtMs: 20,
-    updatedAtMs: 20,
-    deviceId: "device-1",
-    hlcPhysicalMs: 20,
-    hlcCounter: 0,
-  };
-}
-
-function proposal(): PlanProposalRecord {
-  return {
-    id: PROPOSAL_ID,
-    planId: PLAN_ID,
-    parentProposalId: null,
-    revision: 1,
-    status: "proposed",
-    title: "Schedule Tempo 3 × 12",
-    rationale: "Wednesday has no existing workout.",
-    confidence: "High",
-    mutationJson: '{"changes":[],"schemaVersion":1,"weekLoad":null}',
-    baseSnapshotJson: '{"planUpdatedAtMs":10,"schemaVersion":1,"workouts":[]}',
-    refusalReason: null,
-    createdAtMs: 30,
-    updatedAtMs: 30,
-    resolvedAtMs: null,
-    deviceId: "device-1",
-    hlcPhysicalMs: 30,
-    hlcCounter: 0,
-  };
-}
-
-function premise(): PlanProposalPremiseRecord {
-  return {
-    id: PREMISE_ID,
-    proposalId: PROPOSAL_ID,
-    sourceType: "workout",
-    sourceId: "workout-1",
-    sourceLabel: "Tempo 3 × 12",
-    sourceDateKey: 19980826,
-    confidence: "High",
-    snapshotJson: '{"durationSeconds":3840}',
-    createdAtMs: 30,
-    deviceId: "device-1",
-    hlcPhysicalMs: 30,
-    hlcCounter: 0,
-  };
-}
-
 describe("Planning request repository", () => {
   let store: SqlStore & MigratorStore;
   let repository: ReturnType<typeof createPlanningRequestRepository>;
@@ -280,8 +219,33 @@ describe("Planning request repository", () => {
 
   it("binds the Plan conversation, Proposal, and attention with optimistic revision", async () => {
     await createPlanRepository(store).replace(plan(), []);
-    await createPlanConversationRepository(store).saveConversation(conversation());
-    await createPlanProposalRepository(store).save(proposal(), [premise()]);
+    await store.run(
+      `INSERT INTO plan_conversation (
+         id, plan_id, replaces_plan_id, course_choice_status, race_course_json, course_failure_json,
+         status, ended_at_ms, created_at_ms, updated_at_ms, device_id, hlc_physical_ms, hlc_counter
+       ) VALUES (?, ?, NULL, 'undecided', NULL, NULL, 'open', NULL, 20, 20, 'device-1', 20, 0)`,
+      [CONVERSATION_ID, PLAN_ID],
+    );
+    await store.run(
+      `INSERT INTO plan_proposal (
+         id, plan_id, parent_proposal_id, revision, status, title, rationale, confidence,
+         mutation_json, base_snapshot_json, refusal_reason, created_at_ms, updated_at_ms,
+         resolved_at_ms, device_id, hlc_physical_ms, hlc_counter
+       ) VALUES (?, ?, NULL, 1, 'proposed', 'Schedule Tempo 3 × 12',
+         'Wednesday has no existing workout.', 'High',
+         '{"changes":[],"schemaVersion":1,"weekLoad":null}',
+         '{"planUpdatedAtMs":10,"schemaVersion":1,"workouts":[]}', NULL, 30, 30, NULL,
+         'device-1', 30, 0)`,
+      [PROPOSAL_ID, PLAN_ID],
+    );
+    await store.run(
+      `INSERT INTO plan_proposal_premise (
+         id, proposal_id, source_type, source_id, source_label, source_date_key, confidence,
+         snapshot_json, created_at_ms, device_id, hlc_physical_ms, hlc_counter
+       ) VALUES (?, ?, 'workout', 'workout-1', 'Tempo 3 × 12', 19980826, 'High',
+         '{"durationSeconds":3840}', 30, 'device-1', 30, 0)`,
+      [PREMISE_ID, PROPOSAL_ID],
+    );
     await repository.createOrGet(createInput());
 
     const revised = await repository.reviseOpen({
