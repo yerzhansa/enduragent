@@ -106,6 +106,10 @@ const RULES: Readonly<Record<keyof typeof MODELS, readonly (readonly [string, st
     ["MissedIsTrue", "workout-outcome: says Not synced yet, not Missed"],
     ["RemovedIsNeverMissed", "workout-outcome: never counts Removed by you"],
     ["OnlyConfirmedCounts", "workout-outcome: does not count an unconfirmed ride"],
+    [
+      "RaceOnlyForAnEventRiddenOnItsDay",
+      "workout-outcome: calls a confirmed ride on an event Race on its day",
+    ],
     ["RideOnTheDayIsSuggested", "workout-outcome: suggests a ride on the day a kept move set"],
   ],
   text: [

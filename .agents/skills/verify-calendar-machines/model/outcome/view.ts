@@ -1,6 +1,6 @@
 const label = (v: any) => {
   if (v.removed) return "Removed by you";
-  if (v.match === "confirmed") return v.rideDay === "planned" ? "Done" : "Moved";
+  if (v.match === "confirmed") return v.rideDay === "planned" ? (v.event ? "Race" : "Done") : "Moved";
   if (v.seen && v.match === "suggested") return "Is this it?";
   if (v.day === "morning") return "Missed or not synced";
   return v.day === "before" ? "Planned" : "Day over, waiting for the morning";
