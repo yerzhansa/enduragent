@@ -56,7 +56,8 @@
         "waiting": "Indtil du svarer, tæller denne tur ikke med i træningsplanen, og kalenderen viser {{weekday}} som afventende i stedet for gennemført eller ikke gennemført.",
         "yes": "Ja, det er den",
         "confirmedEvent": "Hører til begivenheden {{weekday}} · bekræftet af dig",
-        "pairedEvent": "Hører til begivenheden {{weekday}} · koblet i intervals.icu"
+        "pairedEvent": "Hører til begivenheden {{weekday}} · koblet i intervals.icu",
+        "planWorkoutEvent": "Træning i træningsplanen · {{day}} · Begivenhed"
       },
       "note": {
         "failed": "Noten kunne ikke gemmes. Prøv igen.",
@@ -330,10 +331,39 @@
         "noPlan": "Ingen træningsplan endnu, så intet er planlagt.",
         "openDay": "Åbn træningen på {{weekday}}",
         "openWorkout": "Åbn træningen",
+        "planGoal": "Planlæg det næste mål",
+        "planGoalDraft": "Jeg har gennemført {{name}}. Hjælp mig med at vælge mit næste mål.",
+        "raceOn": "Træningsplanen sluttede {{date}}. Kør roligt, indtil dine ben føles friske, og vælg så dit næste mål sammen med træneren.",
+        "raceToday": "Træningsplanen sluttede i dag. Kør roligt, indtil dine ben føles friske, og vælg så dit næste mål sammen med træneren.",
         "reviewFtp": "Gennemgå FTP-forslaget",
         "title": "Næste",
         "workout": "{{day}}: {{name}}, {{duration}}.",
         "workoutNoLength": "{{day}}: {{name}}."
+      },
+      "race": {
+        "chart": {
+          "captionHour": "Gennemsnitlig effekt i hver time af konkurrencen.",
+          "captionIntervals": "Omgange og bedste præstationer finder du i intervals.icu.",
+          "captionTwenty": "Gennemsnitlig effekt i hver periode på 20 minutter af konkurrencen.",
+          "hours": "{{from}}–{{to}} t",
+          "hoursEnd": "{{from}} t–slut",
+          "label": "{{title}}: {{values}}",
+          "minutes": "{{from}}–{{to}} min",
+          "minutesEnd": "{{from}} min–slut",
+          "noFtp": "Der kendes ingen FTP for denne tur, så effekten vises i watt.",
+          "noPower": "Ingen effekt",
+          "part": "Del af konkurrencen",
+          "titleHour": "Effekt pr. time, % af FTP",
+          "titleHourWatts": "Effekt pr. time",
+          "titleTwenty": "Effekt pr. 20 minutter, % af FTP",
+          "titleTwentyWatts": "Effekt pr. 20 minutter",
+          "valueNone": "{{part}} ingen effekt",
+          "valuePercent_one": "{{part}} {{count}} procent",
+          "valuePercent_other": "{{part}} {{count}} procent",
+          "valueWatts_one": "{{part}} {{count}} watt",
+          "valueWatts_other": "{{part}} {{count}} watt"
+        },
+        "noteLine": "Placering og officiel tid er ikke med i turens fil. Tilføj dem i din note, hvis du vil have, at træneren skal kende dem."
       }
     }
   },
@@ -2241,7 +2271,8 @@
           "ftpTest": "FTP-test",
           "recovery": "Restitution",
           "sweetSpot": "Sweet Spot"
-        }
+        },
+        "raceDay": "Konkurrencedag"
       },
       "race": {
         "goal": "Konkurrence · målet for din træningsplan",

@@ -56,7 +56,8 @@
         "waiting": "回答するまで、このライドはプランにカウントされず、カレンダーでは{{weekday}}が完了でも未実施でもなく、確認待ちとして表示されます。",
         "yes": "はい、そうです",
         "confirmedEvent": "{{weekday}}のイベントと対応 · 自分で確認済み",
-        "pairedEvent": "{{weekday}}のイベントと対応 · intervals.icuで紐付け済み"
+        "pairedEvent": "{{weekday}}のイベントと対応 · intervals.icuで紐付け済み",
+        "planWorkoutEvent": "プランのワークアウト · {{day}} · イベント"
       },
       "note": {
         "failed": "メモを保存できませんでした。もう一度お試しください。",
@@ -327,10 +328,37 @@
         "noPlan": "プランがまだないため、予定はありません。",
         "openDay": "{{weekday}}のワークアウトを開く",
         "openWorkout": "ワークアウトを開く",
+        "planGoal": "次の目標を計画",
+        "planGoalDraft": "{{name}}を完走しました。次の目標を選ぶのを手伝ってください。",
+        "raceOn": "プランは{{date}}に終了しました。脚の疲れが抜けるまでは軽めに乗り、その後コーチと一緒に次の目標を選んでください。",
+        "raceToday": "プランは今日で終了しました。脚の疲れが抜けるまでは軽めに乗り、その後コーチと一緒に次の目標を選んでください。",
         "reviewFtp": "FTP提案を確認する",
         "title": "次のステップ",
         "workout": "{{day}}: {{name}}、{{duration}}。",
         "workoutNoLength": "{{day}}: {{name}}。"
+      },
+      "race": {
+        "chart": {
+          "captionHour": "レース中の1時間ごとの平均パワーです。",
+          "captionIntervals": "ラップとベスト記録はintervals.icuで確認できます。",
+          "captionTwenty": "レース中の20分ごとの平均パワーです。",
+          "hours": "{{from}}〜{{to}}時間",
+          "hoursEnd": "{{from}}時間〜終了",
+          "label": "{{title}}: {{values}}",
+          "minutes": "{{from}}〜{{to}}分",
+          "minutesEnd": "{{from}}分〜終了",
+          "noFtp": "このライドのFTPは不明なため、パワーをワットで表示しています。",
+          "noPower": "パワーなし",
+          "part": "レースの区間",
+          "titleHour": "1時間ごとのパワー（FTPに対する%）",
+          "titleHourWatts": "1時間ごとのパワー",
+          "titleTwenty": "20分ごとのパワー（FTPに対する%）",
+          "titleTwentyWatts": "20分ごとのパワー",
+          "valueNone": "{{part}} パワーなし",
+          "valuePercent_other": "{{part}} {{count}}パーセント",
+          "valueWatts_other": "{{part}} {{count}}ワット"
+        },
+        "noteLine": "順位と公式タイムはライドのファイルに含まれていません。コーチに知らせたい場合は、メモに追加してください。"
       }
     }
   },
@@ -2186,7 +2214,8 @@
           "ftpTest": "FTPテスト",
           "recovery": "リカバリー",
           "sweetSpot": "スイートスポット"
-        }
+        },
+        "raceDay": "レース当日"
       },
       "race": {
         "goal": "レース · プランの目標",

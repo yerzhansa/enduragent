@@ -19,6 +19,7 @@ import {
 import { shownRideDetail } from "../../activity-review/ride-detail-controller";
 import { useEnduragentStore } from "../../state/store";
 import { usePlannedDoneText } from "./planned-done-text";
+import { RaceChart } from "./RaceChart";
 import { RideChart } from "./RideChart";
 
 function PlannedDoneTable(props: {
@@ -169,9 +170,14 @@ function LapsReadStatus(props: { readonly said: LapsReadSaid | null }): ReactEle
 
 function Comparison(props: {
   readonly detail: PlanCalendarRidePlanDetail;
-  readonly heartRateBpm: number | null;
+  readonly ride: PlanCalendarRide;
 }): ReactElement | null {
   const detail = props.detail;
+  if (detail.kind === "race") {
+    return detail.power === null ? null : (
+      <RaceChart power={detail.power} intervalsActivityId={props.ride.intervalsActivityId} />
+    );
+  }
   if (detail.kind === "not-confirmed" || summaryOnly(detail)) return null;
   const evidence = detail.kind === "steps" ? ridePlanEvidence(detail) : null;
   if (detail.kind === "steps" && evidence?.kind === "heart-rate") {
@@ -179,7 +185,7 @@ function Comparison(props: {
   }
   return (
     <>
-      <PlannedDoneTable detail={detail} line={underLine(detail, props.heartRateBpm)} />
+      <PlannedDoneTable detail={detail} line={underLine(detail, props.ride.averageHeartRateBpm)} />
       {detail.kind === "steps" ? <StepsEvidence detail={detail} /> : null}
     </>
   );
@@ -198,9 +204,7 @@ export function PlannedAgainstDone(props: { readonly ride: PlanCalendarRide }): 
             : lapsReadSaid(shown.detail, shown.waitedForLaps, props.ride.averageHeartRateBpm)
         }
       />
-      {shown === null ? null : (
-        <Comparison detail={shown.detail} heartRateBpm={props.ride.averageHeartRateBpm} />
-      )}
+      {shown === null ? null : <Comparison detail={shown.detail} ride={props.ride} />}
     </>
   );
 }

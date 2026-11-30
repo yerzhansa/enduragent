@@ -433,6 +433,7 @@ export const PlanCalendarRideWorkoutSchema = z
     name: z.string().min(1).max(512),
     dateKey: DateKeySchema,
     durationS: SecondsSchema.nullable(),
+    race: PlanCalendarRaceRoleSchema.optional(),
   })
   .strict();
 export type PlanCalendarRideWorkout = z.infer<typeof PlanCalendarRideWorkoutSchema>;

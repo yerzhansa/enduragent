@@ -169,6 +169,12 @@ describe("Next on Activity review", () => {
     expect(lineOf(nextCard())).toBe("Saturday: Long endurance.");
   });
 
+  it("names a race by its day and name, without its placeholder length", () => {
+    show([CONFIRMED], { ...planWorkout(3, 19980822, "Local cycling event", 3_600), race: "goal" });
+    render(<ActivityReviewView />);
+    expect(lineOf(nextCard())).toBe("Saturday: Local cycling event.");
+  });
+
   it("sits after the FTP line and before the ride's facts", () => {
     show([CONFIRMED], SATURDAY);
     render(<ActivityReviewView />);

@@ -8,7 +8,12 @@ import type {
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
 import { useEffect, useRef, type ReactElement } from "react";
-import { comingOff, type ApprovalWeek, type PendingApproval } from "../../calendar/approval";
+import {
+  comingOff,
+  plannedSeconds,
+  type ApprovalWeek,
+  type PendingApproval,
+} from "../../calendar/approval";
 import type { LoginSwitch } from "../../calendar/settings-controller";
 import { ApproveFtpBlock, ApproveFtpFailure } from "./ApproveFtpBlock";
 import { useCalendarText, type CalendarText } from "./calendar-text";
@@ -100,11 +105,7 @@ function WeekRows(props: {
                 })}
           </span>
           <span>{text.names(entry.workouts.map((workout) => workout.name))}</span>
-          <span className="text-ink-2">
-            {text.duration(
-              entry.workouts.reduce((total, workout) => total + (workout.durationS ?? 0), 0),
-            )}
-          </span>
+          <span className="text-ink-2">{text.duration(plannedSeconds(entry.workouts))}</span>
         </div>
       )}
     </div>

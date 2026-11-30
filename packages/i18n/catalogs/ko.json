@@ -56,7 +56,8 @@
         "waiting": "답변하기 전까지 이 라이딩은 계획에 집계되지 않으며, 캘린더에는 {{weekday}}이 완료나 미실시가 아닌 대기 중으로 표시됩니다.",
         "yes": "네, 맞습니다",
         "confirmedEvent": "{{weekday}} 이벤트와 연결됨 · 직접 확인함",
-        "pairedEvent": "{{weekday}} 이벤트와 연결됨 · intervals.icu에서 연결됨"
+        "pairedEvent": "{{weekday}} 이벤트와 연결됨 · intervals.icu에서 연결됨",
+        "planWorkoutEvent": "계획 워크아웃 · {{day}} · 이벤트"
       },
       "note": {
         "failed": "메모를 저장하지 못했습니다. 다시 시도하세요.",
@@ -327,10 +328,37 @@
         "noPlan": "아직 계획이 없어 예정된 일정이 없습니다.",
         "openDay": "{{weekday}} 워크아웃 열기",
         "openWorkout": "워크아웃 열기",
+        "planGoal": "다음 목표 계획",
+        "planGoalDraft": "{{name}} 대회를 완주했습니다. 다음 목표를 고르도록 도와주세요.",
+        "raceOn": "계획이 {{date}}에 끝났습니다. 다리가 가뿐해질 때까지 가볍게 타고, 그다음 코치와 함께 다음 목표를 고르세요.",
+        "raceToday": "계획이 오늘 끝났습니다. 다리가 가뿐해질 때까지 가볍게 타고, 그다음 코치와 함께 다음 목표를 고르세요.",
         "reviewFtp": "FTP 제안 검토",
         "title": "다음",
         "workout": "{{day}}: {{name}}, {{duration}}.",
         "workoutNoLength": "{{day}}: {{name}}."
+      },
+      "race": {
+        "chart": {
+          "captionHour": "대회를 1시간 단위로 나눈 평균 파워입니다.",
+          "captionIntervals": "랩 및 최고 기록은 intervals.icu에서 확인할 수 있습니다.",
+          "captionTwenty": "대회를 20분 단위로 나눈 평균 파워입니다.",
+          "hours": "{{from}}~{{to}}시간",
+          "hoursEnd": "{{from}}시간~종료",
+          "label": "{{title}}: {{values}}",
+          "minutes": "{{from}}~{{to}}분",
+          "minutesEnd": "{{from}}분~종료",
+          "noFtp": "이 라이딩의 FTP를 알 수 없어 파워를 와트로 표시합니다.",
+          "noPower": "파워 없음",
+          "part": "대회 구간",
+          "titleHour": "시간별 파워, FTP 대비 %",
+          "titleHourWatts": "시간별 파워",
+          "titleTwenty": "20분 단위 파워, FTP 대비 %",
+          "titleTwentyWatts": "20분 단위 파워",
+          "valueNone": "{{part}} 파워 없음",
+          "valuePercent_other": "{{part}} {{count}}퍼센트",
+          "valueWatts_other": "{{part}} {{count}}와트"
+        },
+        "noteLine": "순위와 공식 기록은 라이딩 파일에 없습니다. 코치가 알기를 원하면 메모에 추가하세요."
       }
     }
   },
@@ -2186,7 +2214,8 @@
           "ftpTest": "FTP 테스트",
           "recovery": "회복",
           "sweetSpot": "스윗스팟"
-        }
+        },
+        "raceDay": "대회일"
       },
       "race": {
         "goal": "대회 · 내 계획의 목표",

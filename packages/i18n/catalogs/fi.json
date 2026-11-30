@@ -56,7 +56,8 @@
         "waiting": "Kunnes vastaat, tätä lenkkiä ei lasketa suunnitelmaan, ja kalenteri näyttää päivän ({{weekday}}) odottavana, ei tehtynä eikä väliin jääneenä.",
         "yes": "Kyllä on",
         "confirmedEvent": "Yhdistetty tapahtumaan ({{weekday}}) · vahvistit itse",
-        "pairedEvent": "Yhdistetty tapahtumaan ({{weekday}}) · yhdistetty intervals.icu-palvelussa"
+        "pairedEvent": "Yhdistetty tapahtumaan ({{weekday}}) · yhdistetty intervals.icu-palvelussa",
+        "planWorkoutEvent": "Suunnitelman harjoitus · {{day}} · Tapahtuma"
       },
       "note": {
         "failed": "Muistiinpanoa ei voitu tallentaa. Yritä uudelleen.",
@@ -330,10 +331,39 @@
         "noPlan": "Ei vielä suunnitelmaa, joten mitään ei ole ajoitettu.",
         "openDay": "Avaa harjoitus ({{weekday}})",
         "openWorkout": "Avaa harjoitus",
+        "planGoal": "Suunnittele seuraava tavoite",
+        "planGoalDraft": "Kilpailu {{name}} on takana. Auta minua valitsemaan seuraava tavoitteeni.",
+        "raceOn": "Suunnitelma päättyi {{date}}. Aja kevyesti, kunnes jalat tuntuvat taas tuoreilta, ja valitse sitten seuraava tavoitteesi valmentajan kanssa.",
+        "raceToday": "Suunnitelma päättyi tänään. Aja kevyesti, kunnes jalat tuntuvat taas tuoreilta, ja valitse sitten seuraava tavoitteesi valmentajan kanssa.",
         "reviewFtp": "Tarkista FTP-ehdotus",
         "title": "Seuraavaksi",
         "workout": "{{day}}: {{name}}, {{duration}}.",
         "workoutNoLength": "{{day}}: {{name}}."
+      },
+      "race": {
+        "chart": {
+          "captionHour": "Keskiteho kilpailun jokaisena tuntina.",
+          "captionIntervals": "Kierrokset ja parhaat suoritukset löytyvät intervals.icu-palvelusta.",
+          "captionTwenty": "Keskiteho kilpailun jokaisena 20 minuutin jaksona.",
+          "hours": "{{from}}–{{to}} h",
+          "hoursEnd": "{{from}} h–loppu",
+          "label": "{{title}}: {{values}}",
+          "minutes": "{{from}}–{{to}} min",
+          "minutesEnd": "{{from}} min–loppu",
+          "noFtp": "Tälle lenkille ei tiedetä FTP:tä, joten teho näytetään watteina.",
+          "noPower": "Ei tehoa",
+          "part": "Kilpailun osa",
+          "titleHour": "Teho tunneittain, % FTP:stä",
+          "titleHourWatts": "Teho tunneittain",
+          "titleTwenty": "Teho 20 minuutin jaksoissa, % FTP:stä",
+          "titleTwentyWatts": "Teho 20 minuutin jaksoissa",
+          "valueNone": "{{part}} ei tehoa",
+          "valuePercent_one": "{{part}} {{count}} prosentti",
+          "valuePercent_other": "{{part}} {{count}} prosenttia",
+          "valueWatts_one": "{{part}} {{count}} watti",
+          "valueWatts_other": "{{part}} {{count}} wattia"
+        },
+        "noteLine": "Sijoitus ja virallinen aika eivät ole lenkin tiedostossa. Lisää ne muistiinpanoosi, jos haluat valmentajan tietävän ne."
       }
     }
   },
@@ -2241,7 +2271,8 @@
           "ftpTest": "FTP-testi",
           "recovery": "Palautuminen",
           "sweetSpot": "Sweet spot"
-        }
+        },
+        "raceDay": "Kilpailupäivä"
       },
       "race": {
         "goal": "Kilpailu · suunnitelmasi tavoite",

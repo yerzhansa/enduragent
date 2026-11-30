@@ -85,6 +85,24 @@ describe("what the Approve sheet lists", () => {
     expect(weekApprovals(waitingRead())).toEqual([]);
   });
 
+  it("lists a race but leaves its placeholder length out of the total, as the week row does", () => {
+    const read = waitingRead();
+    const planned = read.plan;
+    if (planned === null) throw new Error("plan");
+    const withRace = {
+      ...read,
+      plan: {
+        ...planned,
+        workouts: planned.workouts.map((entry) =>
+          entry.dateKey === 19980113 ? { ...entry, race: "goal" as const } : entry,
+        ),
+      },
+    };
+    const pending = firstApproval(withRace);
+    expect(pending?.count).toBe(2);
+    expect(pending?.totalS).toBe(3_600);
+  });
+
   it("offers a later week on its own when Approve each week holds it", () => {
     const read = waitingRead();
     const planned = read.plan;

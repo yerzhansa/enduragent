@@ -137,7 +137,11 @@ export function WorkoutSheet(props: {
         {workout.name}
       </h2>
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-ink-2">
-        {workout.durationS === null ? null : <span>{text.duration(workout.durationS)}</span>}
+        {workout.race !== undefined ? (
+          <span>{say("plan.calendar.workout.raceDay")}</span>
+        ) : workout.durationS === null ? null : (
+          <span>{text.duration(workout.durationS)}</span>
+        )}
         {workout.content === undefined ? null : <WorkoutContentMeta content={workout.content} />}
         <span className="inline-flex items-center gap-1.25" data-workout-copy={workout.copy.kind}>
           <CopyIcon line={line} />

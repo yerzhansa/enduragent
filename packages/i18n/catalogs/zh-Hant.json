@@ -56,7 +56,8 @@
         "waiting": "在你回答之前，此騎乘不計入計畫，行事曆會將{{weekday}}顯示為等待中，而不是已完成或未完成。",
         "yes": "是的",
         "confirmedEvent": "已對應{{weekday}}的賽事 · 由你確認",
-        "pairedEvent": "已對應{{weekday}}的賽事 · 已在 intervals.icu 中配對"
+        "pairedEvent": "已對應{{weekday}}的賽事 · 已在 intervals.icu 中配對",
+        "planWorkoutEvent": "計畫訓練課表 · {{day}} · 賽事"
       },
       "note": {
         "failed": "無法儲存備註。請重試。",
@@ -327,10 +328,37 @@
         "noPlan": "尚無計畫，因此沒有任何安排。",
         "openDay": "開啟{{weekday}}的訓練課表",
         "openWorkout": "開啟訓練課表",
+        "planGoal": "規劃下一個目標",
+        "planGoalDraft": "我完成了{{name}}。請幫我選擇下一個目標。",
+        "raceOn": "計畫已於 {{date}} 結束。請輕鬆騎乘，直到雙腿恢復狀態，然後與教練一起選擇下一個目標。",
+        "raceToday": "計畫今天已結束。請輕鬆騎乘，直到雙腿恢復狀態，然後與教練一起選擇下一個目標。",
         "reviewFtp": "查看 FTP 建議",
         "title": "接下來",
         "workout": "{{day}}：{{name}}，{{duration}}。",
         "workoutNoLength": "{{day}}：{{name}}。"
+      },
+      "race": {
+        "chart": {
+          "captionHour": "比賽中每小時的平均功率。",
+          "captionIntervals": "計圈與最佳表現可在 intervals.icu 中查看。",
+          "captionTwenty": "比賽中每 20 分鐘的平均功率。",
+          "hours": "{{from}}–{{to}} 小時",
+          "hoursEnd": "{{from}} 小時–結束",
+          "label": "{{title}}：{{values}}",
+          "minutes": "{{from}}–{{to}} 分鐘",
+          "minutesEnd": "{{from}} 分鐘–結束",
+          "noFtp": "此騎乘沒有已知的 FTP，因此功率以瓦特顯示。",
+          "noPower": "無功率",
+          "part": "比賽階段",
+          "titleHour": "每小時功率（佔 FTP 的百分比）",
+          "titleHourWatts": "每小時功率",
+          "titleTwenty": "每 20 分鐘功率（佔 FTP 的百分比）",
+          "titleTwentyWatts": "每 20 分鐘功率",
+          "valueNone": "{{part}} 無功率",
+          "valuePercent_other": "{{part}} 百分之{{count}}",
+          "valueWatts_other": "{{part}} {{count}} 瓦"
+        },
+        "noteLine": "騎乘檔案中沒有名次和官方成績。如果希望教練知道，請將它們加入備註。"
       }
     }
   },
@@ -2186,7 +2214,8 @@
           "ftpTest": "FTP 測試",
           "recovery": "恢復",
           "sweetSpot": "甜蜜點"
-        }
+        },
+        "raceDay": "比賽日"
       },
       "race": {
         "goal": "比賽 · 計畫目標",

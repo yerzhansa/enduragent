@@ -56,7 +56,8 @@
         "waiting": "Til du svarer, teller ikke denne turen i planen, og kalenderen viser {{weekday}} som ventende i stedet for gjennomført eller ikke gjennomført.",
         "yes": "Ja, det er den",
         "confirmedEvent": "Koblet til arrangementet på {{weekday}} · bekreftet av deg",
-        "pairedEvent": "Koblet til arrangementet på {{weekday}} · paret i intervals.icu"
+        "pairedEvent": "Koblet til arrangementet på {{weekday}} · paret i intervals.icu",
+        "planWorkoutEvent": "Treningsøkt i planen · {{day}} · Arrangement"
       },
       "note": {
         "failed": "Notatet kunne ikke lagres. Prøv igjen.",
@@ -330,10 +331,39 @@
         "noPlan": "Ingen plan ennå, så ingenting er planlagt.",
         "openDay": "Åpne treningsøkten på {{weekday}}",
         "openWorkout": "Åpne treningsøkten",
+        "planGoal": "Planlegg neste mål",
+        "planGoalDraft": "Jeg har fullført {{name}}. Hjelp meg med å velge mitt neste mål.",
+        "raceOn": "Planen ble avsluttet {{date}}. Sykle rolig til beina kjennes friske, og velg så neste mål sammen med treneren.",
+        "raceToday": "Planen ble avsluttet i dag. Sykle rolig til beina kjennes friske, og velg så neste mål sammen med treneren.",
         "reviewFtp": "Se gjennom FTP-forslaget",
         "title": "Neste",
         "workout": "{{day}}: {{name}}, {{duration}}.",
         "workoutNoLength": "{{day}}: {{name}}."
+      },
+      "race": {
+        "chart": {
+          "captionHour": "Gjennomsnittlig watt i hver time av konkurransen.",
+          "captionIntervals": "Runder og beste prestasjoner finner du i intervals.icu.",
+          "captionTwenty": "Gjennomsnittlig watt i hver 20-minuttersperiode av konkurransen.",
+          "hours": "{{from}}–{{to}} t",
+          "hoursEnd": "{{from}} t–slutt",
+          "label": "{{title}}: {{values}}",
+          "minutes": "{{from}}–{{to}} min",
+          "minutesEnd": "{{from}} min–slutt",
+          "noFtp": "Ingen FTP er kjent for denne turen, så verdiene vises i watt.",
+          "noPower": "Uten watt",
+          "part": "Del av konkurransen",
+          "titleHour": "Watt hver time, % av FTP",
+          "titleHourWatts": "Watt hver time",
+          "titleTwenty": "Watt hvert 20. minutt, % av FTP",
+          "titleTwentyWatts": "Watt hvert 20. minutt",
+          "valueNone": "{{part}} uten watt",
+          "valuePercent_one": "{{part}} {{count}} prosent",
+          "valuePercent_other": "{{part}} {{count}} prosent",
+          "valueWatts_one": "{{part}} {{count}} watt",
+          "valueWatts_other": "{{part}} {{count}} watt"
+        },
+        "noteLine": "Plassering og offisiell tid står ikke i filen fra turen. Legg dem til i notatet ditt hvis du vil at treneren skal vite om dem."
       }
     }
   },
@@ -2241,7 +2271,8 @@
           "ftpTest": "FTP-test",
           "recovery": "Restitusjon",
           "sweetSpot": "Sweet spot"
-        }
+        },
+        "raceDay": "Konkurransedag"
       },
       "race": {
         "goal": "Konkurranse · målet for planen din",

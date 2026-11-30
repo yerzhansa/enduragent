@@ -56,7 +56,8 @@
         "waiting": "Até você responder, esta pedalada não conta para o plano e o calendário mostra {{weekday}} como pendente, não como feito nem como não realizado.",
         "yes": "Sim, é",
         "confirmedEvent": "Associada ao evento de {{weekday}} · confirmada por você",
-        "pairedEvent": "Associada ao evento de {{weekday}} · pareada no intervals.icu"
+        "pairedEvent": "Associada ao evento de {{weekday}} · pareada no intervals.icu",
+        "planWorkoutEvent": "Treino do plano · {{day}} · Evento"
       },
       "note": {
         "failed": "Não foi possível salvar a nota. Tente novamente.",
@@ -330,10 +331,39 @@
         "noPlan": "Nenhum plano ainda, então não há nada agendado.",
         "openDay": "Abrir o treino de {{weekday}}",
         "openWorkout": "Abrir o treino",
+        "planGoal": "Planejar o próximo objetivo",
+        "planGoalDraft": "Terminei {{name}}. Me ajude a escolher meu próximo objetivo.",
+        "raceOn": "O plano terminou em {{date}}. Pedale leve até sentir as pernas descansadas e depois escolha seu próximo objetivo com o treinador.",
+        "raceToday": "O plano terminou hoje. Pedale leve até sentir as pernas descansadas e depois escolha seu próximo objetivo com o treinador.",
         "reviewFtp": "Revisar a proposta de FTP",
         "title": "A seguir",
         "workout": "{{day}}: {{name}}, {{duration}}.",
         "workoutNoLength": "{{day}}: {{name}}."
+      },
+      "race": {
+        "chart": {
+          "captionHour": "Potência média em cada hora da prova.",
+          "captionIntervals": "As voltas e os melhores esforços estão no intervals.icu.",
+          "captionTwenty": "Potência média em cada bloco de 20 minutos da prova.",
+          "hours": "{{from}}–{{to}} h",
+          "hoursEnd": "{{from}} h–fim",
+          "label": "{{title}}: {{values}}",
+          "minutes": "{{from}}–{{to}} min",
+          "minutesEnd": "{{from}} min–fim",
+          "noFtp": "Nenhum FTP é conhecido para esta pedalada, então a potência é mostrada em watts.",
+          "noPower": "Sem potência",
+          "part": "Parte da prova",
+          "titleHour": "Potência hora a hora, % do FTP",
+          "titleHourWatts": "Potência hora a hora",
+          "titleTwenty": "Potência a cada 20 minutos, % do FTP",
+          "titleTwentyWatts": "Potência a cada 20 minutos",
+          "valueNone": "{{part}} sem potência",
+          "valuePercent_one": "{{part}} {{count}} por cento",
+          "valuePercent_other": "{{part}} {{count}} por cento",
+          "valueWatts_one": "{{part}} {{count}} watt",
+          "valueWatts_other": "{{part}} {{count}} watts"
+        },
+        "noteLine": "A colocação e o tempo oficial não estão no arquivo da pedalada. Adicione-os à sua nota se quiser que o treinador fique sabendo."
       }
     }
   },
@@ -2241,7 +2271,8 @@
           "ftpTest": "Teste de FTP",
           "recovery": "Recuperação",
           "sweetSpot": "Sweet Spot"
-        }
+        },
+        "raceDay": "Dia da prova"
       },
       "race": {
         "goal": "Prova · objetivo do seu plano",

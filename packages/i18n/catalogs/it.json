@@ -56,7 +56,8 @@
         "waiting": "Finché non rispondi, questa uscita non conta per il piano e il calendario mostra {{weekday}} come in attesa, né svolto né saltato.",
         "yes": "Sì, è questo",
         "confirmedEvent": "Abbinata all’evento di {{weekday}} · confermata da te",
-        "pairedEvent": "Abbinata all’evento di {{weekday}} · associata su intervals.icu"
+        "pairedEvent": "Abbinata all’evento di {{weekday}} · associata su intervals.icu",
+        "planWorkoutEvent": "Allenamento del piano · {{day}} · Evento"
       },
       "note": {
         "failed": "Impossibile salvare la nota. Riprova.",
@@ -330,10 +331,39 @@
         "noPlan": "Ancora nessun piano, quindi non c’è nulla in programma.",
         "openDay": "Apri l’allenamento di {{weekday}}",
         "openWorkout": "Apri l’allenamento",
+        "planGoal": "Pianifica il prossimo obiettivo",
+        "planGoalDraft": "Ho concluso {{name}}. Aiutami a scegliere il mio prossimo obiettivo.",
+        "raceOn": "Il piano è terminato {{date}}. Pedala tranquillo finché le gambe non tornano fresche, poi scegli il prossimo obiettivo con il coach.",
+        "raceToday": "Il piano è terminato oggi. Pedala tranquillo finché le gambe non tornano fresche, poi scegli il prossimo obiettivo con il coach.",
         "reviewFtp": "Rivedi la proposta FTP",
         "title": "A seguire",
         "workout": "{{day}}: {{name}}, {{duration}}.",
         "workoutNoLength": "{{day}}: {{name}}."
+      },
+      "race": {
+        "chart": {
+          "captionHour": "Potenza media in ogni ora della gara.",
+          "captionIntervals": "Giri e migliori sforzi sono su intervals.icu.",
+          "captionTwenty": "Potenza media in ogni blocco di 20 minuti della gara.",
+          "hours": "{{from}}–{{to}} h",
+          "hoursEnd": "{{from}} h–fine",
+          "label": "{{title}}: {{values}}",
+          "minutes": "{{from}}–{{to}} min",
+          "minutesEnd": "{{from}} min–fine",
+          "noFtp": "Nessuna FTP nota per questa uscita, quindi la potenza è indicata in watt.",
+          "noPower": "Senza potenza",
+          "part": "Parte della gara",
+          "titleHour": "Potenza ogni ora, % della FTP",
+          "titleHourWatts": "Potenza ogni ora",
+          "titleTwenty": "Potenza ogni 20 minuti, % della FTP",
+          "titleTwentyWatts": "Potenza ogni 20 minuti",
+          "valueNone": "{{part}} senza potenza",
+          "valuePercent_one": "{{part}} {{count}} per cento",
+          "valuePercent_other": "{{part}} {{count}} per cento",
+          "valueWatts_one": "{{part}} {{count}} watt",
+          "valueWatts_other": "{{part}} {{count}} watt"
+        },
+        "noteLine": "Piazzamento e tempo ufficiale non sono nel file dell’uscita. Aggiungili alla tua nota se vuoi che il coach li conosca."
       }
     }
   },
@@ -2241,7 +2271,8 @@
           "ftpTest": "Test FTP",
           "recovery": "Recupero",
           "sweetSpot": "Sweet Spot"
-        }
+        },
+        "raceDay": "Giorno della gara"
       },
       "race": {
         "goal": "Gara · obiettivo del tuo piano",

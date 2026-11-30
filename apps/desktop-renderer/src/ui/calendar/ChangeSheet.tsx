@@ -27,7 +27,8 @@ function weekLine(
   const week = read.plan?.weeks.find(
     (entry) => detail.plan.dateKey >= entry.startDateKey && detail.plan.dateKey <= entry.endDateKey,
   );
-  if (week === undefined) return null;
+  const race = read.plan?.workouts.find((workout) => workout.id === detail.planWorkoutId)?.race;
+  if (week === undefined || race !== undefined) return null;
   const planned = detail.plan.durationS ?? 0;
   const kept = detail.intervals === null ? 0 : (detail.intervals.durationS ?? planned);
   const after = week.plannedS - planned + kept;

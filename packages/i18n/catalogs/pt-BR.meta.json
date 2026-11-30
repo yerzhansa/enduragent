@@ -9192,6 +9192,94 @@
       "sourceHash": "1ff57a29d7c9d11bdf61c1b80f2b289b44c1ea844824d4b94a0d52b6ba5fc858",
       "translatedBy": "model"
     },
+    "activity.review.race.chart.captionHour": {
+      "sourceHash": "447c505ab7669573b77beb3cbba260b628605db02d20dfeccdfc50307dd37ef2",
+      "translatedBy": "model"
+    },
+    "activity.review.race.chart.captionIntervals": {
+      "sourceHash": "b2eddf0beae22e8a3a537aa3021c8e8c28c9ddbe515da7e410e5fb5270cfd1af",
+      "translatedBy": "model"
+    },
+    "activity.review.race.chart.captionTwenty": {
+      "sourceHash": "fa00f8d406357a1a326e6f2b4843b4a4e8c5b67eada4b6af394f883ab5ca1d4f",
+      "translatedBy": "model"
+    },
+    "activity.review.race.chart.hours": {
+      "sourceHash": "11b6749b3f518cba866a440725066070687e192ae77372ed2bbd3c43773895e5",
+      "translatedBy": "model"
+    },
+    "activity.review.race.chart.hoursEnd": {
+      "sourceHash": "b4acb84a8bfdcd3abd2ee410c17fb9db370fa68b9c327cb9004cfa5f39cfe33c",
+      "translatedBy": "model"
+    },
+    "activity.review.race.chart.label": {
+      "sourceHash": "68526390442f5cce50b673f52cb9e52ad0e9505c10266e183bd32c20df656440",
+      "translatedBy": "model"
+    },
+    "activity.review.race.chart.minutes": {
+      "sourceHash": "d9d4b4a1a3c7571865548959f9c411e81a8e7610cc47669dc58a8fde281c4a11",
+      "translatedBy": "model"
+    },
+    "activity.review.race.chart.minutesEnd": {
+      "sourceHash": "e02e3c8048231e2c76b4a6aed106f1751a25764128b6297d7c32a8142c0079bf",
+      "translatedBy": "model"
+    },
+    "activity.review.race.chart.noFtp": {
+      "sourceHash": "e63ea7119a7ebe79b89db170dbfe9eb8cee999286a2565f5a67ca288365e1463",
+      "translatedBy": "model"
+    },
+    "activity.review.race.chart.noPower": {
+      "sourceHash": "4639e9aebb1704dc451cb9610693b5e1db230062d492ebc251dc648c2d7e6f2f",
+      "translatedBy": "model"
+    },
+    "activity.review.race.chart.part": {
+      "sourceHash": "28d526be26e1a609c29ddfd2a2e4e513f22ddbf2189399793585aef90ee100c9",
+      "translatedBy": "model"
+    },
+    "activity.review.race.chart.titleHour": {
+      "sourceHash": "56c258da96e4de28284528df32e70ef0edbf667fc097594d048c9d7773c1c7dc",
+      "translatedBy": "model"
+    },
+    "activity.review.race.chart.titleHourWatts": {
+      "sourceHash": "3c095ef2dc01caa0a308c26a0c4cdcc04ba3a7fedee25da6f38528c57c95f1f4",
+      "translatedBy": "model"
+    },
+    "activity.review.race.chart.titleTwenty": {
+      "sourceHash": "5e1c0563b6cf892dea342f8e39ef8f01b96f8226568197baae8ac32045420ff0",
+      "translatedBy": "model"
+    },
+    "activity.review.race.chart.titleTwentyWatts": {
+      "sourceHash": "d90a6637c8cbeaf0fa3422c87a18679924db32ed05bb0c116a4cfb942664e5ff",
+      "translatedBy": "model"
+    },
+    "activity.review.race.chart.valueNone": {
+      "sourceHash": "97c2c96b02a98dbb4c8ea11ec25b3a72f3c3cb1a6161249cb0718a297e9a4d45",
+      "translatedBy": "model"
+    },
+    "activity.review.race.chart.valuePercent_one": {
+      "sourceHash": "c21c68873a8324455150d0f763104629ba51260475d3b31004f27f3ab8635fe1",
+      "translatedBy": "model"
+    },
+    "activity.review.race.chart.valuePercent_other": {
+      "sourceHash": "c21c68873a8324455150d0f763104629ba51260475d3b31004f27f3ab8635fe1",
+      "translatedBy": "model"
+    },
+    "activity.review.race.chart.valueWatts_one": {
+      "sourceHash": "1d9fbc4073927f96bc798ad92a803280e489bd5eeec3692a443e10f838420d2d",
+      "translatedBy": "model"
+    },
+    "activity.review.race.chart.valueWatts_other": {
+      "sourceHash": "2e5872a4b3266ed8d43f1a66a1ec17f838521dcd1302bcadd12e7745d016dcfa",
+      "translatedBy": "model"
+    },
+    "activity.review.race.noteLine": {
+      "sourceHash": "488936550a579a07d9a089b84e85a5853d0cfff6aa3fe53f37c7bdacb20e9e2e",
+      "translatedBy": "model"
+    },
+    "plan.calendar.workout.raceDay": {
+      "sourceHash": "b00324e727def0ec85a2d43c098fc733042c83d21c40519e5c69c28b7d22e940",
+      "translatedBy": "model"
+    },
     "activity.review.next.workout": {
       "sourceHash": "dcc12a9dd5d7b02c86ceb4dad98af5050c6aa07797bb924574839c7cd2b6a2a2",
       "translatedBy": "model"
@@ -9270,6 +9358,26 @@
     },
     "plan.calendar.details.endsLabel": {
       "sourceHash": "e98982c9f2ba33327b96c1016a93926533a029aedc82afd029bcb956f3f9b21a",
+      "translatedBy": "model"
+    },
+    "activity.review.match.planWorkoutEvent": {
+      "sourceHash": "7015924b5716551fd07dea6bbeb2380fc02b3eaf89e1c080262b4ee91926c3b1",
+      "translatedBy": "model"
+    },
+    "activity.review.next.planGoal": {
+      "sourceHash": "ba5e3a0cfc9eb42d36044eb730266caa8d0614aec4582e32fbc724316025fee8",
+      "translatedBy": "model"
+    },
+    "activity.review.next.planGoalDraft": {
+      "sourceHash": "c31a6aed3ec387f4023b4ce577809cbd817e0b7d507f62649a80700ba0901c8d",
+      "translatedBy": "model"
+    },
+    "activity.review.next.raceOn": {
+      "sourceHash": "d0e2934af8d4781ed1466710b02f694912668a1566efb4fec56972fde7c8350d",
+      "translatedBy": "model"
+    },
+    "activity.review.next.raceToday": {
+      "sourceHash": "20b4009a46361d23b11873444ffec4f65b8cd10d96d0c0d5e683407436a1c425",
       "translatedBy": "model"
     },
     "activity.review.ftp.lineZones": {

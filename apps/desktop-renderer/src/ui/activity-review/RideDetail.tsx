@@ -6,6 +6,7 @@ import type { ReviewChoices, ReviewSaving } from "../../activity-review/controll
 import type { RideReviewState } from "../../activity-review/review-controller";
 import { rideDecides, rideOutcome, type ActivityReviewRead } from "../../activity-review/rides";
 import type { ActivityReviewActions } from "../../state/activity-review-slice";
+import { raceRoleText } from "../calendar/race-text";
 import { CoachVerdict } from "./CoachVerdict";
 import { RideFtpLine } from "./FtpLine";
 import { PlannedAgainstDone } from "./PlannedDone";
@@ -60,7 +61,7 @@ function OtherWorkouts(props: ChoiceProps): ReactElement {
               disabled={busy}
               onClick={() => props.actions?.rematch(workout.planWorkoutId)}
             >
-              {workout.durationS === null
+              {workout.durationS === null || workout.race !== undefined
                 ? say("activity.review.match.pickItem", {
                     day: text.weekdayDay(workout.dateKey),
                     name: workout.name,
@@ -96,6 +97,7 @@ function MatchCard(
   const text = useReviewText();
   const busy = props.saving === "saving";
   const weekday = text.weekdayLong(props.workout.dateKey);
+  const day = text.weekdayDay(props.workout.dateKey);
   const distance = props.ride.distanceM === null ? null : text.distance(props.ride.distanceM);
   const power = props.ride.averagePowerW === null ? null : text.watts(props.ride.averagePowerW);
   const facts =
@@ -125,12 +127,14 @@ function MatchCard(
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-0.5 rounded-ctl border border-line px-3 py-2.5 text-sm">
           <span className="text-xs font-semibold text-ink-2 uppercase">
-            {say("activity.review.match.planWorkout", {
-              day: text.weekdayDay(props.workout.dateKey),
-            })}
+            {props.workout.race === undefined
+              ? say("activity.review.match.planWorkout", { day })
+              : say("activity.review.match.planWorkoutEvent", { day })}
           </span>
           <strong>{props.workout.name}</strong>
-          {props.workout.durationS === null ? null : (
+          {props.workout.race !== undefined ? (
+            <span>{say("plan.calendar.workout.raceDay")}</span>
+          ) : props.workout.durationS === null ? null : (
             <span>{text.duration(props.workout.durationS)}</span>
           )}
         </div>
@@ -330,10 +334,12 @@ export function RideDetail(props: {
   readonly review: RideReviewState;
   readonly actions: ActivityReviewActions | null;
 }): ReactElement {
+  const { say } = usePhrasebook();
   const text = useReviewText();
   const review = props.review;
   const waiting =
     review.kind === "ready" && review.review.blocked === "waiting-for-file" ? review.review : null;
+  const race = props.ride.match.kind === "confirmed" ? props.ride.match.race : undefined;
   return (
     <article
       className="flex max-w-215 min-w-0 flex-col gap-4 px-7 pt-5.5 pb-9"
@@ -341,6 +347,9 @@ export function RideDetail(props: {
     >
       <header className="flex flex-col gap-1">
         <p className="m-0 text-xs text-ink-2">{text.startLine(props.ride)}</p>
+        {race === undefined ? null : (
+          <p className="m-0 text-xs font-semibold text-brand">{raceRoleText(race, say)}</p>
+        )}
         <h2 className="m-0 text-xl font-semibold">{text.rideName(props.ride)}</h2>
       </header>
       <MatchSection {...props} />
@@ -362,6 +371,9 @@ export function RideDetail(props: {
       <RideFtpLine ride={props.ride} />
       <RideNext read={props.read} ride={props.ride} actions={props.actions} />
       <Stats ride={props.ride} />
+      {race === undefined || review.kind !== "ready" ? null : (
+        <p className="m-0 text-xs text-ink-2">{say("activity.review.race.noteLine")}</p>
+      )}
       <RideNote state={props.review} actions={props.actions} />
     </article>
   );

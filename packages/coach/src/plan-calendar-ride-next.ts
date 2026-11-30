@@ -2,7 +2,7 @@ import type { PlanCalendarRide, PlanCalendarRideWorkout } from "@enduragent/coac
 import { readIcuCopies, storedIcuCopy, type IcuCopy } from "@enduragent/engine/calendar";
 import { createPlanCalendarMirrorRepository } from "@enduragent/kernel/planning";
 import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
-import { loadRidePlan, type PlanSpan } from "./plan-calendar-ride-plans.js";
+import { loadRidePlan, workoutView, type PlanSpan } from "./plan-calendar-ride-plans.js";
 
 function showsOnItsDay(copy: IcuCopy): boolean {
   return copy.kind !== "removed-by-you" && copy.kind !== "kept-as-yours";
@@ -30,12 +30,5 @@ export async function readNextWorkout(
         showsOnItsDay(storedIcuCopy(copies.get(workout.id))),
     )
     .sort((left, right) => left.dateKey - right.dateKey || left.id.localeCompare(right.id))[0];
-  return next === undefined
-    ? null
-    : {
-        planWorkoutId: next.id,
-        name: next.name,
-        dateKey: next.dateKey,
-        durationS: next.durationS,
-      };
+  return next === undefined ? null : workoutView(next, context);
 }

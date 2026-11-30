@@ -63,8 +63,14 @@ function approval(
     scope,
     weeks: grouped,
     count: workouts.length,
-    totalS: workouts.reduce((total, workout) => total + (workout.durationS ?? 0), 0),
+    totalS: plannedSeconds(workouts),
   };
+}
+
+export function plannedSeconds(workouts: readonly PlanCalendarWorkout[]): number {
+  return workouts
+    .filter((workout) => workout.race === undefined)
+    .reduce((total, workout) => total + (workout.durationS ?? 0), 0);
 }
 
 export function firstApproval(read: PlanCalendarRead): PendingApproval | null {

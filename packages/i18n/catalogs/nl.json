@@ -56,7 +56,8 @@
         "waiting": "Tot je antwoordt, telt deze rit niet mee voor het trainingsschema en toont de kalender {{weekday}} als wachtend, niet als gedaan of gemist.",
         "yes": "Ja, dat klopt",
         "confirmedEvent": "Hoort bij het evenement van {{weekday}} · door jou bevestigd",
-        "pairedEvent": "Hoort bij het evenement van {{weekday}} · gekoppeld in intervals.icu"
+        "pairedEvent": "Hoort bij het evenement van {{weekday}} · gekoppeld in intervals.icu",
+        "planWorkoutEvent": "Training uit het trainingsschema · {{day}} · Evenement"
       },
       "note": {
         "failed": "De notitie kon niet worden opgeslagen. Probeer het opnieuw.",
@@ -330,10 +331,39 @@
         "noPlan": "Nog geen trainingsschema, dus er is niets ingepland.",
         "openDay": "Training van {{weekday}} openen",
         "openWorkout": "Training openen",
+        "planGoal": "Het volgende doel plannen",
+        "planGoalDraft": "Ik heb {{name}} uitgereden. Help me mijn volgende doel te kiezen.",
+        "raceOn": "Het trainingsschema is op {{date}} geëindigd. Rij rustig tot je benen weer fris aanvoelen en kies daarna met de coach je volgende doel.",
+        "raceToday": "Het trainingsschema is vandaag geëindigd. Rij rustig tot je benen weer fris aanvoelen en kies daarna met de coach je volgende doel.",
         "reviewFtp": "FTP-voorstel bekijken",
         "title": "Hierna",
         "workout": "{{day}}: {{name}}, {{duration}}.",
         "workoutNoLength": "{{day}}: {{name}}."
+      },
+      "race": {
+        "chart": {
+          "captionHour": "Gemiddeld vermogen in elk uur van de wedstrijd.",
+          "captionIntervals": "Rondes en beste inspanningen staan in intervals.icu.",
+          "captionTwenty": "Gemiddeld vermogen in elk blok van 20 minuten van de wedstrijd.",
+          "hours": "{{from}}–{{to}} u",
+          "hoursEnd": "{{from}} u–einde",
+          "label": "{{title}}: {{values}}",
+          "minutes": "{{from}}–{{to}} min",
+          "minutesEnd": "{{from}} min–einde",
+          "noFtp": "Voor deze rit is geen FTP bekend, dus het vermogen staat in watt.",
+          "noPower": "Geen vermogen",
+          "part": "Deel van de wedstrijd",
+          "titleHour": "Vermogen per uur, % van FTP",
+          "titleHourWatts": "Vermogen per uur",
+          "titleTwenty": "Vermogen per 20 minuten, % van FTP",
+          "titleTwentyWatts": "Vermogen per 20 minuten",
+          "valueNone": "{{part}} geen vermogen",
+          "valuePercent_one": "{{part}} {{count}} procent",
+          "valuePercent_other": "{{part}} {{count}} procent",
+          "valueWatts_one": "{{part}} {{count}} watt",
+          "valueWatts_other": "{{part}} {{count}} watt"
+        },
+        "noteLine": "Plaats en officiële tijd staan niet in het bestand van de rit. Zet ze in je notitie als je wilt dat de coach ze kent."
       }
     }
   },
@@ -2241,7 +2271,8 @@
           "ftpTest": "FTP-test",
           "recovery": "Herstel",
           "sweetSpot": "Sweet Spot"
-        }
+        },
+        "raceDay": "Wedstrijddag"
       },
       "race": {
         "goal": "Wedstrijd · doel van je trainingsschema",

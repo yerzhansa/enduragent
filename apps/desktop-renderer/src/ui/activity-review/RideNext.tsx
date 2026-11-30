@@ -51,7 +51,7 @@ function WorkoutNext(props: {
     <NextCard
       kind="workout"
       line={
-        workout.durationS === null
+        workout.durationS === null || workout.race !== undefined
           ? say("activity.review.next.workoutNoLength", { day, name: workout.name })
           : say("activity.review.next.workout", {
               day,
@@ -76,6 +76,7 @@ export function RideNext(props: {
   readonly actions: ActivityReviewActions | null;
 }): ReactElement | null {
   const { say } = usePhrasebook();
+  const text = useReviewText();
   const ftp = useEnduragentStore((store) => store.ftpPanel);
   const ftpActions = useEnduragentStore((store) => store.ftpActions);
   const next = rideNext(props.read, props.ride, ftp);
@@ -102,6 +103,22 @@ export function RideNext(props: {
           button={say("activity.review.next.askPlan")}
           primary={false}
           onOpen={() => props.actions?.askCoach(say("activity.review.next.askPlanDraft"))}
+        />
+      );
+    case "race":
+      return (
+        <NextCard
+          kind="race"
+          line={
+            next.day === "today"
+              ? say("activity.review.next.raceToday")
+              : say("activity.review.next.raceOn", { date: text.weekdayDayMonth(next.dateKey) })
+          }
+          button={say("activity.review.next.planGoal")}
+          primary
+          onOpen={() =>
+            props.actions?.askCoach(say("activity.review.next.planGoalDraft", { name: next.name }))
+          }
         />
       );
   }
