@@ -3,14 +3,15 @@ EXTENDS Naturals
 
 \* Renderer controller/store wiring for Activity review's FTP panel and sheet.
 \*
-\* Code anchors (sync commit 4c156f467):
+\* Code anchors (sync commit 0a46c925a):
 \*   - apps/desktop-renderer/src/activity-review/ftp-controller.ts:
 \*       createFtpController (load, open, close, answer)
 \*   - apps/desktop-renderer/src/ui/activity-review/FtpSheet.tsx: FtpSheet
 \*
-\* panelKind is what the FTP sheet renders. A ready state with checking = true
-\* (open() waits for a fresh read) renders FtpSheet's loading line, so it is
-\* panelKind = "loading" here; the page keeps the cached read for Next.
+\* panelKind is what the FTP sheet renders. A ready state with sheetRead = "checking"
+\* (open() waits for a fresh read) renders FtpSheet's reading line, so it is
+\* panelKind = "loading" here; sheetRead = "failed" renders its could-not-read
+\* line, panelKind = "unavailable". The page keeps the cached read for Next.
 \* ver abstracts the FTP history signature (ftpHistorySignature: current + history).
 \*   - apps/desktop-renderer/src/activity-review/wiring.ts:
 \*       startActivityReview (ftp publish + lastFtpHistory/refreshRides, written,
@@ -19,7 +20,7 @@ EXTENDS Naturals
 CONSTANTS
   OpenPublishesCachedRead,     \* ftp-controller.ts: open() lets FtpSheet render the cached read before load() resolves
   LeaveViewClosesFtpSheet,     \* activity-review/wiring.ts: leaving and entering activity-review call ftp.close()
-  LoadBlockedDuringAnswer,     \* ftp-controller.ts: load() returns before bumping generation while busy !== null
+  LoadBlockedDuringAnswer,     \* ftp-controller.ts: load() returns before bumping generation while busy !== null; its read once the answer lands is an ordinary later load here; its read once the answer lands is an ordinary later load here
   LoadClearsNotice,            \* ftp-controller.ts: load() resets notice to "none" when the FTP history signature changes
   AnswerGuardsBusyAndProposal, \* ftp-controller.ts: answer() guards busy !== null and proposal.kind === "none"
   CloseGuardsBusy              \* ftp-controller.ts: close() guards state.busy !== null
@@ -140,9 +141,12 @@ LeaveActivityReview ==
 
 \* Coach FTP or proposal reason/basis changes externally (intervals.icu edit, sync, or threshold ride laps).
 CoachFtpChangesExternally ==
-  /\ coachVer < MaxVer
-  /\ \E nextProp \in {"shown", "none"} :
-       /\ coachVer' = coachVer + 1
+  \* The FTP history changes (ver bumps) or only the proposal does (ver stays,
+  \* as ftpHistorySignature ignores the proposal).
+  /\ \E bump \in BOOLEAN, nextProp \in {"shown", "none"} :
+       /\ bump => coachVer < MaxVer
+       /\ bump \/ nextProp /= coachProposal
+       /\ coachVer' = IF bump THEN coachVer + 1 ELSE coachVer
        /\ coachProposal' = nextProp
   /\ UNCHANGED <<
        view, panelKind, panelOpen, panelVer, panelProposal, panelBusy,
@@ -170,7 +174,7 @@ OpenFtpSheet ==
             /\ panelKind' = IF panelKind /= "ready" THEN "loading" ELSE panelKind
             /\ loadInFlight' = [active |-> TRUE, mine |-> gen + 1, ver |-> coachVer, prop |-> coachProposal]
      ELSE
-       \* open() sets checking = true: FtpSheet shows its loading line, not the cached read,
+       \* open() sets sheetRead = "checking": FtpSheet shows its reading line, not the cached read,
        \* until the fresh read resolves (answer() refuses meanwhile).
        /\ panelNotice' = "none"
        /\ UNCHANGED staleOpenFlash
@@ -248,7 +252,8 @@ LoadResolvesOk ==
      >>
 
 \* In-flight ftp.load() RPC fails or returns non-ftp. A sheet still checking its
-\* open read (panelKind = "loading") says unavailable rather than show the cached read.
+\* open read (panelKind = "loading") marks sheetRead = "failed" and says the FTP could
+\* not be read rather than show the cached read; the page keeps that read.
 LoadResolvesFailed ==
   /\ loadInFlight.active
   /\ loadInFlight' = IdleLoad

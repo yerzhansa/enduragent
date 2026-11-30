@@ -7,7 +7,7 @@ description: Model-check the desktop renderer controller and store wiring for Ca
 
 The backend state machines behind Calendar and Activity review live in `verify-calendar-machines`. This skill verifies the renderer controller and store wiring that sits above them: how async syncs, FTP reloads, lap-read polling, file-landing callbacks, and open Calendar sheets interleave across `await` boundaries and microtasks.
 
-Sync commit: `4c156f467`. Every model action, code fact, and function fingerprint in `references/coverage.json` was last confirmed at that commit.
+Sync commit: `0a46c925a`. Every model action, code fact, and function fingerprint in `references/coverage.json` was last confirmed at that commit.
 
 ## When to run it
 
@@ -16,7 +16,7 @@ Run the check before and after changing any file in the coverage table below. If
 To check git history for covered files since the sync commit:
 
 ```bash
-git log --oneline 4c156f467..HEAD -- apps/desktop-renderer/src/page-wiring.ts apps/desktop-renderer/src/boot.ts apps/desktop-renderer/src/chat/controller.ts apps/desktop-renderer/src/activity-review/ftp-controller.ts apps/desktop-renderer/src/ui/activity-review/FtpSheet.tsx apps/desktop-renderer/src/activity-review/ride-detail-controller.ts apps/desktop-renderer/src/activity-review/wiring.ts apps/desktop-renderer/src/calendar/wiring.ts apps/desktop-renderer/src/calendar/workout-opener.ts
+git log --oneline 0a46c925a..HEAD -- apps/desktop-renderer/src/page-wiring.ts apps/desktop-renderer/src/boot.ts apps/desktop-renderer/src/chat/controller.ts apps/desktop-renderer/src/activity-review/ftp-controller.ts apps/desktop-renderer/src/ui/activity-review/FtpSheet.tsx apps/desktop-renderer/src/activity-review/ride-detail-controller.ts apps/desktop-renderer/src/activity-review/wiring.ts apps/desktop-renderer/src/calendar/wiring.ts apps/desktop-renderer/src/calendar/workout-opener.ts
 ```
 
 ## Run
@@ -55,7 +55,7 @@ Never weaken an invariant to make a run pass. Findings in current code stay repo
 
 ### 1. Plan creation FTP refresh (`model/plan-ftp/PlanFtpWiring.tla`)
 
-| Rule                              | Plain promise                                                                                                    | Harm when broken                                                                                                                                        | Status at `4c156f467`   |
+| Rule                              | Plain promise                                                                                                    | Harm when broken                                                                                                                                        | Status at `0a46c925a`   |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | `OpenFtpQuestionFreshAfterSync`   | When the FTP question is the active open question and no reload is in flight, it shows the latest synced FTP.    | After a sync brings a new FTP from intervals.icu, the open FTP question stays on stale FTP options.                                                     | Holds                   |
 | `NoSpuriousRefreshWithoutPlan`    | A sync while no Plan creation is active never calls `refreshPlanCreation()`.                                     | Every background sync sends unnecessary `listPlanningRequests` RPCs even with no active Plan creation.                                                  | Holds                   |
@@ -63,7 +63,7 @@ Never weaken an invariant to make a run pass. Findings in current code stay repo
 
 ### 2. Activity review FTP panel (`model/ftp-panel/FtpPanelWiring.tla`)
 
-| Rule                            | Plain promise                                                                                                                                 | Harm when broken                                                                                                                                                                                 | Status at `4c156f467`         |
+| Rule                            | Plain promise                                                                                                                                 | Harm when broken                                                                                                                                                                                 | Status at `0a46c925a`         |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
 | `SingleAnswerAndLockedClose`    | At most one FTP answer RPC runs at a time, only with a visible proposal, and `close()` cannot dismiss the sheet mid-answer.                   | Double-submitting or closing mid-write could send conflicting FTP writes to intervals.icu or drop write confirmation feedback.                                                                   | Holds                         |
 | `NoStaleFtpOnOpen`              | Opening the FTP sheet or returning to Activity review never renders stale cached FTP/proposal data before the fresh read lands.               | Opening the FTP sheet flashes the previous FTP proposal reason for 1+ frames until `load()` resolves, and leaving Activity review without closing keeps the sheet flashing stale data on return. | Holds (F2, F2b fixed)         |
@@ -72,7 +72,7 @@ Never weaken an invariant to make a run pass. Findings in current code stay repo
 
 ### 3. Activity review ride detail & lap polling (`model/ride-detail/RideDetailWiring.tla`)
 
-| Rule                                  | Plain promise                                                                                                                                           | Harm when broken                                                                                                                                                                                    | Status at `4c156f467`   |
+| Rule                                  | Plain promise                                                                                                                                           | Harm when broken                                                                                                                                                                                    | Status at `0a46c925a`   |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | `DetailMatchesShownRide`              | Displayed ride detail and any armed poll timer always match the currently shown ride, and clear when hidden or disposed.                                | Switching rides quickly or closing Activity review shows the wrong ride's planned-vs-done steps or leaks background polls.                                                                          | Holds                   |
 | `LapPollingBoundedAndIdleWhenSettled` | At most one 1.5 s lap-poll timer is armed, only while reading, and consecutive failures stop polling at `LAP_READ_FAILED_POLLS`.                        | Overlapping refreshes leak duplicate timers or coach errors spin forever on "Reading laps...".                                                                                                      | Holds                   |
@@ -81,7 +81,7 @@ Never weaken an invariant to make a run pass. Findings in current code stay repo
 
 ### 4. Calendar sheets, workout opener & navigation (`model/calendar-sheets/CalendarSheetsWiring.tla`)
 
-| Rule                                  | Plain promise                                                                                                                                                | Harm when broken                                                                                                                                                                         | Status at `4c156f467`   |
+| Rule                                  | Plain promise                                                                                                                                                | Harm when broken                                                                                                                                                                         | Status at `0a46c925a`   |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | `InFlightMutationProtectedByClearFor` | `openThisWeek`, `openDetails`, `openWorkout`, and `replace()` never close an in-flight Change (`working`), Move (`moving`), or End Plan (`ending`) mutation. | Opening Calendar or Replace mid-mutation hides the busy sheet and drops its confirmation/error feedback.                                                                                 | Holds                   |
 | `WorkoutNoteFollowsWorkoutSheet`      | The workout note controller's open sheet always matches the open workout card sheet.                                                                         | Closing or switching workout sheets would fail to flush typed notes or attach the wrong workout's draft.                                                                                 | Holds                   |
@@ -89,7 +89,7 @@ Never weaken an invariant to make a run pass. Findings in current code stay repo
 | `AtMostOneCalendarSheetOpen`          | At most one of Workout, Plan details, Changed in intervals.icu, or Move sheets is open in the store at once.                                                 | Opening Plan details, Change, Move, or another workout while `openWorkout`'s read is in flight lets `opener.observe` open a second sheet on top of it (even over an in-flight mutation). | **BREAKS (Finding F6)** |
 | `OpenerCancelledWhenNavigatingAway`   | A pending `openWorkout` request never hijacks navigation after the athlete leaves Calendar or explicitly pages weeks.                                        | Leaving Calendar or clicking Previous/Next week while `openWorkout`'s read is in flight still jumps back to the workout's week and opens its sheet when the read lands.                  | **BREAKS (Finding F7)** |
 
-## Open findings at `4c156f467`
+## Open findings at `0a46c925a`
 
 Every finding below is a real counterexample in `origin/main` (found at `96031cc80`), verified by TLC:
 
@@ -101,10 +101,10 @@ Every finding below is a real counterexample in `origin/main` (found at `96031cc
 
 Each fixed finding's cause in `scripts/facts.ts` no longer carries a `finding` key, so reverting the fix fails `check.ts` as a regression (exit 1). Each has a red-first Vitest replay of its counterexample.
 
-- **F1 (`EditedFtpQuestionFreshAfterSync`)**, fixed at `4c156f467`: `refreshOpenFtpQuestion` also rereads Plan creation when `answeredSummaries` includes the FTP answer, so a sync before or during Edit on FTP installs the coach's fresh FTP question (`tests/plan-creation-ftp.test.tsx`).
-- **F2 / F2b (`NoStaleFtpOnOpen`)**, fixed at `4c156f467`: `open()` marks the ready state `checking: true`; `FtpSheet` shows its loading line instead of the cached read until `load()` lands (a failed read says unavailable), `answer()` refuses while checking, and Next on the page keeps the cached read. Activity review wiring calls `ftp.close()` on leaving and on entering the page (`tests/activity-review-ftp-controller.test.ts`, `tests/activity-review-wiring.test.ts`).
-- **F3 (`AnswerNeverOverwrittenByLoad`)**, fixed at `4c156f467`: `load()` returns before bumping `generation` while an answer is busy (`tests/activity-review-ftp-controller.test.ts`).
-- **F4 (`WrittenNoticeMatchesLatestFtp`)**, fixed at `4c156f467`: `load()` clears the notice when `ftpHistorySignature` changes, the same signature the wiring uses to call `refreshRides()`; an unchanged FTP keeps "FTP set to …" (`tests/activity-review-ftp-controller.test.ts`, `tests/activity-review-wiring.test.ts`).
+- **F1 (`EditedFtpQuestionFreshAfterSync`)**, fixed at `0a46c925a`: `refreshOpenFtpQuestion` also rereads Plan creation when `answeredSummaries` includes the FTP answer, so a sync before or during Edit on FTP installs the coach's fresh FTP question (`tests/plan-creation-ftp.test.tsx`).
+- **F2 / F2b (`NoStaleFtpOnOpen`)**, fixed at `0a46c925a`: `open()` marks the ready state `sheetRead: "checking"`; `FtpSheet` shows its reading line instead of the cached read until `load()` lands (a failed read marks `sheetRead: "failed"` and the sheet says the FTP could not be read), `answer()` refuses until `sheetRead` is `"fresh"`, and Next on the page keeps the cached read. Activity review wiring calls `ftp.close()` on leaving and on entering the page (`tests/activity-review-ftp-controller.test.ts`, `tests/activity-review-wiring.test.ts`).
+- **F3 (`AnswerNeverOverwrittenByLoad`)**, fixed at `0a46c925a`: `load()` returns before bumping `generation` while an answer is busy, and reads once the answer lands (`tests/activity-review-ftp-controller.test.ts`).
+- **F4 (`WrittenNoticeMatchesLatestFtp`)**, fixed at `0a46c925a`: `load()` clears the notice when `ftpHistorySignature` changes, the same signature the wiring uses to call `refreshRides()`; an unchanged FTP keeps "FTP set to …" (`tests/activity-review-ftp-controller.test.ts`, `tests/activity-review-wiring.test.ts`).
 
 ## Read a result with `/statechart`
 
@@ -146,7 +146,7 @@ Every model action and its fingerprinted source anchor in `references/coverage.j
 Bounds checked by `scripts/check.ts` (full run finishes in ~30 s):
 
 - `plan-ftp`: 1 sync transition (`coachFtp \in {1, 2}`), 1 active Plan creation flow reaching FTP and Edit answers (13 distinct states).
-- `ftp-panel`: `MaxGen = 4`, `MaxVer = 3`, 1 open/close/answer/load surface with external FTP/proposal changes and background `ftp.load()` triggers (2,310 distinct states).
+- `ftp-panel`: `MaxGen = 4`, `MaxVer = 3`, 1 open/close/answer/load surface with external FTP-history and proposal-only changes and background `ftp.load()` triggers (5,062 distinct states).
 - `ride-detail`: 2 rides (`r1`, `r2`), `MaxGen = 4`, `MaxFailedPolls = 2` (models `LAP_READ_FAILED_POLLS = 20` at bound 2; 8,897 distinct states on current code; 7,574 fixed).
 - `calendar-sheets`: 2 workouts (`wA`, `wB`), 2 weeks (`w1`, `w2`), 4 sheet layers (`workout`, `details`, `change`, `move`), and 1 pending `opensCalendarAfterActivate` microtask (14,980 distinct states on current code; 2,492 fixed).
 

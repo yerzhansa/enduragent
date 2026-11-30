@@ -139,7 +139,7 @@ export const MODELS: readonly ModelSpec[] = [
         read: (s) => {
           const body = s.code(s.block(PAGE_WIRING, "export function refreshOpenFtpQuestion("));
           return (
-            /\bansweredSummaries\b/.test(body) ||
+            /\bansweredSummaries\b[\s\S]*?\banswerKey\s*===\s*"ftp"/.test(body) ||
             /planCreation\s*!==\s*null/.test(body) ||
             /planCreation\s*!=\s*null/.test(body)
           );
@@ -227,20 +227,27 @@ export const MODELS: readonly ModelSpec[] = [
     flags: [
       {
         name: "OpenPublishesCachedRead",
-        says: "ftp-controller.ts open() lets FtpSheet render the cached ready read before load() finishes (no loading state and no checking marker that FtpSheet hides behind its loading line)",
+        says: "ftp-controller.ts open() lets FtpSheet render the cached ready read before load() finishes (no loading state and no sheetRead marker that keeps FtpSheet on its reading line until a fresh read lands, and on its could-not-read line if that read fails)",
         read: (s) => {
           const openBlock = s.code(s.block(FTP_CONTROLLER, "open() {"));
           if (/kind:\s*"loading"/.test(openBlock)) return false;
           const load = s.code(s.block(FTP_CONTROLLER, "const load = async (): Promise<void> =>"));
           const answer = s.code(s.block(FTP_CONTROLLER, "async answer(answer) {"));
           const sheet = s.code(s.block(FTP_SHEET, "export function FtpSheet("));
+          const sheetIs = (value: string) =>
+            new RegExp(
+              `props\\.state\\.kind\\s*===\\s*"ready"\\s*&&\\s*props\\.state\\.sheetRead\\s*===\\s*"${value}"`,
+            ).test(sheet);
           const checks =
-            /checking:\s*true/.test(openBlock) &&
-            /checking:\s*false/.test(load) &&
-            /state\.kind\s*!==\s*"ready"\s*\|\|\s*state\.checking\b/.test(load) &&
-            /\|\|\s*state\.checking\)\s*return/.test(answer) &&
-            /props\.state\.kind\s*===\s*"ready"\s*&&\s*props\.state\.checking\)/.test(sheet) &&
-            /props\.state\.kind\s*===\s*"ready"\s*&&\s*!props\.state\.checking/.test(sheet);
+            /sheetRead:\s*"checking"/.test(openBlock) &&
+            /sheetRead:\s*"fresh"/.test(load) &&
+            /state\.sheetRead\s*===\s*"checking"\s*\)\s*publish\(\{\s*\.\.\.state,\s*sheetRead:\s*"failed"\s*\}\)/.test(
+              load,
+            ) &&
+            /state\.sheetRead\s*!==\s*"fresh"\s*\)\s*return/.test(answer) &&
+            sheetIs("checking") &&
+            sheetIs("failed") &&
+            sheetIs("fresh");
           return !checks;
         },
       },
@@ -249,19 +256,19 @@ export const MODELS: readonly ModelSpec[] = [
         says: "activity-review/wiring.ts closes the FTP sheet when leaving and when entering Activity review",
         read: (s) => {
           const body = s.code(s.block(ACTIVITY_REVIEW_WIRING, "const dispose = store.subscribe("));
-          return (
-            /\bentered\s*\|\|/.test(body) &&
-            /previous\.activeView\s*===\s*"activity-review"/.test(body) &&
-            /\bftp\.close\(/.test(body)
+          return /if\s*\(\s*entered\s*\|\|\s*\(\s*state\.activeView\s*!==\s*previous\.activeView\s*&&\s*previous\.activeView\s*===\s*"activity-review"\s*\)\s*\)\s*\{\s*ftp\.close\(\);?\s*\}/.test(
+            body,
           );
         },
       },
       {
         name: "LoadBlockedDuringAnswer",
-        says: "ftp-controller.ts load() returns before bumping generation while an answer is in flight",
+        says: "ftp-controller.ts load() returns before bumping generation while an answer is in flight (and reads once the answer lands)",
         read: (s) => {
           const body = s.code(s.block(FTP_CONTROLLER, "const load = async (): Promise<void> =>"));
-          const guard = body.search(/state\.busy\s*!==\s*null\)\s*return\b/);
+          const guard = body.search(
+            /state\.busy\s*!==\s*null\)\s*(?:return\b|\{\s*reloadAfterAnswer\s*=\s*true;\s*return\b)/,
+          );
           const bump = body.search(/\bgeneration\s*\+=\s*1/);
           return guard !== -1 && bump !== -1 && guard < bump;
         },
@@ -795,7 +802,7 @@ export const COVERED: readonly Covered[] = [
     file: FTP_SHEET,
     kind: "block",
     needle: "export function FtpSheet(",
-    models: "FtpPanelWiring: panelKind (sheet shows loading while checking)",
+    models: "FtpPanelWiring: panelKind (sheet shows its reading line while sheetRead is checking, its could-not-read line when that read failed)",
   },
   // Model 3: ride-detail
   {
