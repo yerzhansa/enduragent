@@ -2042,7 +2042,7 @@ export async function createLocalCoachComposition(
         activityAnalysis.getActivityAnalysis(request, signal),
       exportTrainingFile: (request, signal) => trainingExport.export(request, signal),
       ...planningRequestOperations,
-      "plan.list": kickAfter(planCreationOperations["plan.list"]),
+      "plan.list": planCreationOperations["plan.list"],
       "plan.close": kickAfter(planCreationOperations["plan.close"]),
       "plan.calendar": createPlanCalendarOperations(calendarDeps)["plan.calendar"],
       ...planChangeOperations,
@@ -2078,7 +2078,7 @@ export async function createLocalCoachComposition(
           };
           await attempt(() => dependencies.closeHostAdapters?.());
           await attempt(() => reference.scheduler.stop());
-          await attempt(() => drain.idle());
+          await attempt(() => drain.close());
           await attempt(async () => reconfigurable.engine.settle?.());
           await attempt(() => runtime.close());
           await Promise.allSettled([initialRefreshPromise]);

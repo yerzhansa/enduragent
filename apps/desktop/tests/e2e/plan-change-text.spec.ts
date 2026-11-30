@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Browser, type Page, type PlaywrightWorkerArgs } from "@playwright/test";
 import { PlanChangePreviewRpcParamsSchema } from "@enduragent/coach-contract";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
+import { askCoachToChange } from "../helpers/calendar-app.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
 const token = "d".repeat(43);
@@ -171,17 +172,6 @@ function pendingCard(scenario: Scenario, title: string) {
     .filter({ has: scenario.page.getByText("Pending", { exact: true }) });
 }
 
-async function openChanges(scenario: Scenario): Promise<void> {
-  await scenario.page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("button", { name: "Plan", exact: true })
-    .click();
-  await scenario.page
-    .getByRole("region", { name: "Plan library", exact: true })
-    .getByRole("button", { name: "Change in Chat", exact: true })
-    .click();
-}
-
 async function send(scenario: Scenario, text: string) {
   const before = scenario.backend.creationRequests.length;
   const composer = scenario.page.getByRole("combobox", { name: "Message your coach" });
@@ -217,51 +207,7 @@ for (const appearance of appearances) {
     const scenario = await launch(playwright, appearance);
     try {
       const initial = await scenario.backend.inspectActivation();
-      await scenario.page
-        .getByRole("navigation", { name: "Main navigation" })
-        .getByRole("button", { name: "Plan", exact: true })
-        .click();
-      await scenario.page
-        .getByRole("region", { name: "Plan library", exact: true })
-        .getByRole("button", { name: "Change one thing", exact: true })
-        .click();
-      const editor = changes(scenario).getByRole("region", {
-        name: "What needs to change?",
-        exact: true,
-      });
-      await expect(editor.getByRole("combobox", { name: "Change", exact: true })).toContainText(
-        "Weekday duration cap",
-      );
-      await expect(editor.getByRole("combobox", { name: "Weekday", exact: true })).toContainText(
-        "Wed",
-      );
-      await expect(
-        editor.getByRole("spinbutton", {
-          name: "Duration limit in minutes",
-          exact: true,
-        }),
-      ).toHaveValue("30");
-      await editor.getByRole("button", { name: "Preview change", exact: true }).click();
-      const card = pendingCard(scenario, durationTitle);
-      await expect(card.getByRole("heading")).toBeFocused();
-      const cardPreview = (await scenario.backend.library()).changes.find(
-        (change) => change.status === "pending",
-      );
-      if (!cardPreview) throw new TypeError("Weekday duration preview is unavailable");
-      expect(cardPreview.intent).toEqual({ kind: "weekday-duration", day: 3, minutes: 30 });
-      expect(cardPreview.diff).toHaveLength(4);
-      const cardRows = await card
-        .getByRole("table", {
-          name: "Affected individual Workouts",
-          exact: true,
-        })
-        .getByRole("cell")
-        .allTextContents();
-      await capture(scenario, "card-duration-preview");
-      await card.getByRole("button", { name: "Cancel", exact: true }).click();
-      await expect(card).toHaveCount(0);
-
-      await openChanges(scenario);
+      await askCoachToChange(scenario.page);
       await send(scenario, "wednesdays at most 30 minutes");
       const checkBeforePreview = scenario.page.getByRole("region", {
         name: "Did I read this right?",
@@ -278,17 +224,16 @@ for (const appearance of appearances) {
       const typedPreview = (await scenario.backend.library()).changes.find(
         (change) => change.status === "pending",
       );
-      expect(typedPreview?.intent).toEqual(cardPreview.intent);
-      expect(typedPreview?.diff).toEqual(cardPreview.diff);
-      expect(typedPreview?.totals).toEqual(cardPreview.totals);
+      expect(typedPreview?.intent).toEqual({ kind: "weekday-duration", day: 3, minutes: 30 });
+      expect(typedPreview?.diff).toHaveLength(4);
       await expect(
         typed
           .getByRole("table", {
             name: "Affected individual Workouts",
             exact: true,
           })
-          .getByRole("cell"),
-      ).toHaveText(cardRows);
+          .getByRole("row"),
+      ).toHaveCount(4);
       await typed.getByRole("heading").scrollIntoViewIfNeeded();
       await capture(scenario, "text-duration-preview");
       await relaunch(scenario, playwright);
@@ -309,7 +254,7 @@ for (const appearance of appearances) {
         .click();
       await expect(pendingCard(scenario, durationTitle)).toHaveCount(0);
 
-      await openChanges(scenario);
+      await askCoachToChange(scenario.page);
       const previewsBeforeRejections = (await scenario.backend.library()).changes;
       for (const request of [
         {
@@ -375,8 +320,8 @@ for (const appearance of appearances) {
       const previewRequests = scenario.backend.creationRequests
         .filter((request) => request.method === "plan_change.preview")
         .map((request) => PlanChangePreviewRpcParamsSchema.parse(request.params));
-      expect(previewRequests).toHaveLength(14);
-      expect(new Set(previewRequests.map((request) => request.commandId)).size).toBe(14);
+      expect(previewRequests).toHaveLength(13);
+      expect(new Set(previewRequests.map((request) => request.commandId)).size).toBe(13);
       const final = await scenario.backend.inspectActivation();
       expect(final.workouts).toEqual(initial.workouts);
       expect(final.revisions).toEqual(initial.revisions);

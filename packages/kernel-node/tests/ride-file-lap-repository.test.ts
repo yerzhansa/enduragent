@@ -101,7 +101,7 @@ describe("ride file lap repository", () => {
       {
         sink: createSqliteImportSink(destination),
         presence: { hasArtifact: async () => true },
-        targetUserVersion: 43,
+        targetUserVersion: 44,
         ...webCryptoExportEnv,
       },
       { container: built.container },

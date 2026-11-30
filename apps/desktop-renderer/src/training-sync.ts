@@ -49,6 +49,7 @@ export type TrainingSyncStateListener = (state: TrainingSyncState) => void;
 
 export interface TrainingSyncCoordinator {
   getState(): TrainingSyncState;
+  lastFailedAtMs(): number | null;
   subscribe(listener: TrainingSyncStateListener): () => void;
   request(options?: { readonly quiet?: boolean }): Promise<void>;
   dispose(): void;
@@ -58,6 +59,16 @@ const REASK_WAITS_MS = [0, 5_000, 30_000, 120_000];
 const REASK_EVERY_MS = 300_000;
 
 const ADMISSION_CLOSED_CODE = -32_005;
+
+const SETS_FAILED_AT: Readonly<
+  Record<Extract<TrainingSyncState, { readonly status: "failed" }>["kind"], boolean>
+> = {
+  operation: true,
+  partial: true,
+  "not-in-use": true,
+  indeterminate: false,
+  protocol: false,
+};
 
 function isIndeterminateFailure(error: unknown): boolean {
   return (
@@ -124,6 +135,7 @@ export function createTrainingSyncCoordinator(input: {
   readonly intervalsSignInSaved?: () => boolean;
 }): TrainingSyncCoordinator {
   let state: TrainingSyncState = { status: "idle" };
+  let failedAtMs: number | null = null;
   let operation = 0;
   let epoch = 0;
   let inFlight: Promise<void> | undefined;
@@ -146,6 +158,10 @@ export function createTrainingSyncCoordinator(input: {
         : requested;
     if (isSameTrainingSyncState(state, next)) return;
     state = next;
+    if (next.status === "succeeded") failedAtMs = null;
+    if (next === requested && next.status === "failed" && SETS_FAILED_AT[next.kind]) {
+      failedAtMs = Date.now();
+    }
     for (const listener of listeners) {
       try {
         listener(state);
@@ -458,6 +474,7 @@ export function createTrainingSyncCoordinator(input: {
 
   return {
     getState: () => state,
+    lastFailedAtMs: () => failedAtMs,
     subscribe(listener) {
       const unsubscribe = (): boolean => listeners.delete(listener);
       if (disposed) return unsubscribe;

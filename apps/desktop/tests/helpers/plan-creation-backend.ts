@@ -193,6 +193,8 @@ export class PlanCreationBackend {
   planStateReadFails = false;
   planListReadFails = false;
   planningRequestsReadFails = false;
+  syncFails = false;
+  syncs = 0;
   private sequence = 0;
   private instant = 883_612_800_000;
   readonly icuFtp = createFakeIcuSportSettings(
@@ -401,6 +403,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
           }
         }
         if (request.method === "sync") {
+          this.syncs += 1;
           const empty = { total: 0, visible: 0, restrictions: [], other: 0 };
           return [
             JSON.stringify({ event: { phase: "started", completed: 0, total: 1 } }),
@@ -408,7 +411,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
             JSON.stringify({
               schemaVersion: 1,
               published: false,
-              referenceSucceeded: true,
+              referenceSucceeded: !this.syncFails,
               requests: { store: 0, reference: 0, total: 0 },
               droppedActivities: { overall: empty, recent7Days: empty },
             }),
@@ -590,11 +593,6 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
         },
         "plan.close": async (input) => {
           const result = await host["plan.close"](input);
-          void drain.kick();
-          return result;
-        },
-        "plan.list": async (input) => {
-          const result = await host["plan.list"](input);
           void drain.kick();
           return result;
         },
@@ -781,7 +779,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
   }
 
   async crash(): Promise<void> {
-    void this.calendarDrain?.idle().catch(() => {});
+    void Promise.allSettled([this.calendarDrain?.close()]);
     this.calendarDrain = undefined;
     await this.store?.close();
     this.store = undefined;
@@ -792,7 +790,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
   }
 
   async close(): Promise<void> {
-    await this.calendarIdle();
+    await this.calendarDrain?.close();
     this.calendarDrain = undefined;
     await this.store?.close();
     this.store = undefined;
@@ -1340,6 +1338,7 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
       readonly ftp?: number;
       readonly weightedWatts?: number;
       readonly heartRateZoneSeconds?: readonly number[];
+      readonly zoneTimes?: readonly { readonly id: string; readonly secs: number }[];
       readonly streams?: Parameters<typeof landIcuStreams>[2];
     };
     readonly match?: {
@@ -1383,6 +1382,9 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
           ...(ride.icu.heartRateZoneSeconds === undefined
             ? {}
             : { icu_hr_zone_times: [...ride.icu.heartRateZoneSeconds] }),
+          ...(ride.icu.zoneTimes === undefined
+            ? {}
+            : { icu_zone_times: ride.icu.zoneTimes.map((zone) => ({ ...zone })) }),
         }),
         ride.key,
       ]);

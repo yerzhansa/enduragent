@@ -1038,7 +1038,7 @@ describe("BUG-15: ghost bubble, preview epoch stomp, and Plan Creation disposed 
       },
     });
 
-    controller.openPlanChangeEditor();
+    surface = { ...surface, open: true, textRouting: true, planId: library.active?.planId ?? null };
     const tooLong = "x".repeat(2001);
     await expect(controller.submit(tooLong)).resolves.toBe(false);
 
@@ -1086,7 +1086,7 @@ describe("BUG-15: ghost bubble, preview epoch stomp, and Plan Creation disposed 
       refreshPlanLibrary: async () => undefined,
     });
 
-    controller.openPlanChangeEditor();
+    surface = { ...surface, open: true, textRouting: true, planId: library.active?.planId ?? null };
     const stalePreview = controller.previewPlanChange({ kind: "ftp", watts: 250 });
     await vi.waitFor(() => expect(previewCalls).toBe(1));
     expect(surface.busy).toBe(true);
@@ -1095,7 +1095,7 @@ describe("BUG-15: ghost bubble, preview epoch stomp, and Plan Creation disposed 
     await controller.confirmNewConversation();
     expect(surface.busy).toBe(false);
 
-    controller.openPlanChangeEditor();
+    surface = { ...surface, open: true, textRouting: true, planId: library.active?.planId ?? null };
     const freshPreview = controller.previewPlanChange({ kind: "ftp", watts: 260 });
     await vi.waitFor(() => expect(previewCalls).toBe(2));
     expect(surface.busy).toBe(true);

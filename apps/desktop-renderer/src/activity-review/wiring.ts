@@ -35,7 +35,7 @@ function askCoach(store: typeof useEnduragentStore, draft: string): void {
     !state.planChange.busy &&
     planChangePendingCheck(state.planChange, state.planLibrary.value) === null
   ) {
-    state.chatActions?.backFromPlanChangeEditor();
+    state.chatActions?.closePlanChange();
   }
   store.getState().requestComposerPrefill(draft);
   store.getState().setActiveView("chat");

@@ -52,8 +52,7 @@ function PlanChangeCards(): ReactElement | null {
 
 function stubActions(): ChatActions {
   return {
-    openPlanChangeEditor: vi.fn(),
-    backFromPlanChangeEditor: vi.fn(),
+    closePlanChange: vi.fn(),
     previewPlanChange: vi.fn(),
     applyPlanChange: vi.fn(),
     submit: vi.fn(async () => true),
@@ -225,7 +224,6 @@ beforeEach(() => {
       open: true,
       textRouting: false,
       planId: active.planId,
-      editorOpen: false,
       busy: false,
       error: null,
       notice: null,
@@ -544,7 +542,7 @@ describe("Plan Change cards", () => {
         resultRevisionNumber: 2,
       }),
     ]);
-    patchChange({ editorOpen: true, error: "Earlier validation error" });
+    patchChange({ error: "Earlier validation error" });
     render(
       <>
         <PlanChangeNotice />
@@ -573,9 +571,7 @@ describe("Plan Change cards", () => {
     }
     expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
     expect(screen.getAllByRole("region", { name: "Limit Wednesday training" })).toHaveLength(2);
-    expect(screen.queryByRole("region", { name: "What needs to change?" })).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(useEnduragentStore.getState().planChange.editorOpen).toBe(false);
   });
 
   it("announces a fresh sync once and lets the next preview replace the notice", () => {
@@ -960,24 +956,19 @@ describe("Plan Change cards", () => {
     ).toBeTruthy();
   });
 
-  it("orders the editor, pending preview, then oldest to newest history", () => {
+  it("orders the pending preview, then oldest to newest history", () => {
     setChanges([
       change({ changeId: "old", title: "Old decision", status: "applied" }),
       change({ changeId: "new", title: "New decision", status: "cancelled" }),
       change(),
     ]);
-    patchChange({ editorOpen: true, notice: "Review the exact changes before confirming." });
+    patchChange({ notice: "Review the exact changes before confirming." });
     render(<PlanChangeCards />);
     const surface = screen.getByRole("region", { name: "Plan Changes" });
     const headings = within(surface)
       .getAllByRole("heading")
       .map((heading) => heading.textContent);
-    expect(headings).toEqual([
-      "What needs to change?",
-      "Limit Wednesday training",
-      "Old decision",
-      "New decision",
-    ]);
+    expect(headings).toEqual(["Limit Wednesday training", "Old decision", "New decision"]);
     expect(screen.queryByText("Review the exact changes before confirming.")).toBeNull();
     expect(screen.getByText("Applied", { exact: true })).toBeVisible();
     expect(screen.getByText("Cancelled", { exact: true })).toBeVisible();
@@ -1087,84 +1078,6 @@ describe("Plan Change cards", () => {
     expect(screen.getByRole("region", { name: "Source details" })).toHaveTextContent(
       "Earlier Wednesday limit",
     );
-  });
-
-  it("offers Schedule changes in order and submits their defaults", async () => {
-    patchChange({ editorOpen: true });
-    render(<PlanChangeCards />);
-    const actions = useEnduragentStore.getState().chatActions;
-    const select = screen.getByRole("combobox", { name: "Change" });
-    expect(screen.getByRole("combobox", { name: "Weekday" })).toHaveTextContent("Wed");
-    expect(screen.getByRole("spinbutton", { name: "Duration limit in minutes" })).toHaveValue(30);
-    await userEvent.click(screen.getByRole("button", { name: "Preview change" }));
-    expect(actions?.previewPlanChange).toHaveBeenLastCalledWith({
-      kind: "weekday-duration",
-      day: 3,
-      minutes: 30,
-    });
-    await userEvent.click(select);
-    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
-      "Weekday duration cap",
-      "Weekday unavailable",
-      "No hard training on a weekday",
-      "Weekly duration cap",
-      "Longest-Workout cap",
-      "Supporting Event",
-    ]);
-    await userEvent.click(await screen.findByRole("option", { name: "Weekday unavailable" }));
-    expect(screen.getByRole("combobox", { name: "Weekday" })).toHaveTextContent("Wed");
-    expect(screen.queryByRole("spinbutton")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Preview change" }));
-    expect(actions?.previewPlanChange).toHaveBeenLastCalledWith({
-      kind: "weekday-unavailable",
-      day: 3,
-    });
-    await userEvent.click(select);
-    await userEvent.click(
-      await screen.findByRole("option", { name: "No hard training on a weekday" }),
-    );
-    expect(screen.getByRole("combobox", { name: "Weekday" })).toHaveTextContent("Mon");
-    await userEvent.click(screen.getByRole("button", { name: "Preview change" }));
-    expect(actions?.previewPlanChange).toHaveBeenLastCalledWith({ kind: "hard-weekday", day: 1 });
-    await userEvent.click(select);
-    await userEvent.click(await screen.findByRole("option", { name: "Weekly duration cap" }));
-    expect(screen.queryByRole("combobox", { name: "Weekday" })).toBeNull();
-    expect(screen.getByRole("spinbutton", { name: "Weekly limit in hours" })).toHaveValue(3);
-    expect(screen.getByRole("spinbutton", { name: "Weekly limit in hours" })).toHaveAttribute(
-      "min",
-      "0.25",
-    );
-    expect(screen.getByRole("spinbutton", { name: "Weekly limit in hours" })).toHaveAttribute(
-      "step",
-      "0.25",
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Preview change" }));
-    expect(actions?.previewPlanChange).toHaveBeenLastCalledWith({
-      kind: "weekly-duration",
-      hours: 3,
-    });
-    await userEvent.click(select);
-    await userEvent.click(await screen.findByRole("option", { name: "Longest-Workout cap" }));
-    expect(screen.getByRole("spinbutton", { name: "Duration limit in minutes" })).toHaveValue(60);
-    await userEvent.click(screen.getByRole("button", { name: "Preview change" }));
-    expect(actions?.previewPlanChange).toHaveBeenLastCalledWith({
-      kind: "longest-workout",
-      minutes: 60,
-    });
-  });
-
-  it("offers no FTP change and says where the FTP is changed instead", async () => {
-    patchChange({ editorOpen: true });
-    render(<PlanChangeCards />);
-    const editor = screen.getByRole("region", { name: "What needs to change?" });
-    expect(editor).toHaveTextContent(
-      "To change your FTP, set it in intervals.icu, or use FTP history in Activity review.",
-    );
-    await userEvent.click(screen.getByRole("combobox", { name: "Change" }));
-    const options = (await screen.findAllByRole("option")).map((option) => option.textContent);
-    expect(options).not.toContain("Correct FTP");
-    expect(options.some((option) => option?.includes("FTP"))).toBe(false);
-    expect(screen.queryByRole("spinbutton", { name: "FTP in watts" })).toBeNull();
   });
 
   it("shows watts on either diff side while preserving absent and undated Workouts", () => {
@@ -1486,11 +1399,8 @@ describe("Plan Change cards", () => {
     expect(within(source).queryByText("Evidence 0")).toBeNull();
   });
 
-  it("moves focus to the editor, pending preview heading, and composer after cancellation", async () => {
+  it("moves focus to the pending preview heading, then the composer after cancellation", async () => {
     const actions = stubActions();
-    actions.backFromPlanChangeEditor = vi.fn(() =>
-      patchChange({ editorOpen: false, focusRequest: { target: "change", revision: 2 } }),
-    );
     actions.applyPlanChange = vi.fn(() => {
       setChanges([change({ status: "cancelled" })]);
       patchChange({ busy: true, focusRequest: { target: "change", revision: 4 } });
@@ -1501,12 +1411,6 @@ describe("Plan Change cards", () => {
       onboarding: READY_ONBOARDING,
     });
     render(<ChatView />);
-    patchChange({ editorOpen: true, focusRequest: { target: "editor", revision: 1 } });
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "Change" })).toHaveFocus());
-    await userEvent.click(screen.getByRole("button", { name: "Back" }));
-    await waitFor(() =>
-      expect(screen.getByRole("combobox", { name: "Message your coach" })).toHaveFocus(),
-    );
     setChanges([change()]);
     patchChange({ focusRequest: { target: "preview", revision: 3 } });
     await waitFor(() =>
@@ -1551,18 +1455,6 @@ describe("Plan Change cards", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("keeps the request editable alongside the race-window preview notice", () => {
-    patchChange({
-      editorOpen: true,
-      notice:
-        "Only training reductions are allowed during this race window. Training is unchanged.",
-    });
-    render(<PlanChangeCards />);
-    expect(screen.getByRole("region", { name: "What needs to change?" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Preview change" })).toBeEnabled();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  });
-
   it("keeps the pending preview alongside the race-window apply notice", () => {
     setChanges([change()]);
     patchChange({
@@ -1576,16 +1468,8 @@ describe("Plan Change cards", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("renders parameter errors as alerts and disables submission while busy", () => {
-    patchChange({ editorOpen: true, error: "Enter a duration above zero.", busy: true });
-    render(<PlanChangeCards />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Enter a duration above zero.");
-    expect(screen.getByRole("button", { name: "Preview change" })).toBeDisabled();
-  });
-
-  it("renders request errors as alerts while the editor is closed", () => {
+  it("renders request errors as alerts", () => {
     patchChange({
-      editorOpen: false,
       error: "This request used an older Plan revision. Request a fresh preview.",
     });
     render(<PlanChangeCards />);
@@ -1644,70 +1528,6 @@ describe("Plan Change cards", () => {
     const source = screen.getByRole("region", { name: "Source details" });
     expect(source).toHaveTextContent("Intervals.icu event");
     expect(source).toHaveTextContent("River ride · 13 Sept 1998 · RACE_B");
-  });
-
-  it("selects a synchronized candidate from the library and keeps manual entry available", async () => {
-    const value = useEnduragentStore.getState().planLibrary.value;
-    if (!value) throw new Error("Missing library");
-    useEnduragentStore.setState({
-      planLibrary: {
-        status: "ready",
-        value: {
-          ...value,
-          calendarConnected: true,
-          active: {
-            ...active,
-            supportingEventCandidates: [
-              {
-                providerId: "17",
-                name: "River ride",
-                date: "1998-09-13",
-                category: "RACE_B",
-                sourceLabel: "Intervals.icu event",
-              },
-            ],
-          },
-        },
-      },
-    });
-    patchChange({ editorOpen: true });
-    render(<PlanChangeCards />);
-    await userEvent.click(screen.getByRole("combobox", { name: "Change" }));
-    await userEvent.click(await screen.findByRole("option", { name: "Supporting Event" }));
-    await userEvent.click(screen.getByRole("combobox", { name: "Synchronized event" }));
-    expect(await screen.findByRole("option", { name: "Manual entry" })).toBeVisible();
-    await userEvent.click(screen.getByRole("option", { name: "River ride · Intervals.icu event" }));
-    await userEvent.click(screen.getByRole("button", { name: "Preview change" }));
-    expect(useEnduragentStore.getState().chatActions?.previewPlanChange).toHaveBeenLastCalledWith({
-      kind: "supporting-event",
-      operation: "add",
-      name: "River ride",
-      date: "1998-09-13",
-      role: "Training",
-      providerId: "17",
-    });
-  });
-
-  it("submits manual event fields through the shared editor and shows validation inline", async () => {
-    patchChange({ editorOpen: true, error: "Choose a Supporting Event inside this Plan span." });
-    render(<PlanChangeCards />);
-    await userEvent.click(screen.getByRole("combobox", { name: "Change" }));
-    await userEvent.click(await screen.findByRole("option", { name: "Supporting Event" }));
-    await userEvent.type(screen.getByRole("textbox", { name: "Event name" }), "River ride");
-    const date = screen.getByLabelText("Event date");
-    expect(date).toHaveAttribute("type", "date");
-    await userEvent.type(date, "1998-09-13");
-    await userEvent.click(screen.getByRole("button", { name: "Preview change" }));
-    expect(useEnduragentStore.getState().chatActions?.previewPlanChange).toHaveBeenLastCalledWith({
-      kind: "supporting-event",
-      operation: "add",
-      name: "River ride",
-      date: "1998-09-13",
-      role: "Training",
-    });
-    expect(
-      within(screen.getByRole("region", { name: "What needs to change?" })).getByRole("alert"),
-    ).toHaveTextContent("Choose a Supporting Event inside this Plan span.");
   });
 });
 

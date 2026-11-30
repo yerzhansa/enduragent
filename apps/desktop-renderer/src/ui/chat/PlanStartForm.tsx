@@ -2,7 +2,7 @@ import { usePhrasebook } from "@enduragent/i18n/react";
 import { Button } from "@enduragent/ui";
 import { useId, useState, type ReactElement } from "react";
 import { regionWeekStart } from "../../calendar/week-start";
-import { usePlanDate } from "../plan/plan-date";
+import { usePlanDate } from "../plan-date";
 import {
   ChoiceList,
   ChoiceRow,

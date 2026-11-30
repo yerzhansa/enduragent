@@ -34,7 +34,6 @@ import {
   CHAT_DECISION_SKIP_FAILURE_COPY,
   CHAT_EMPTY_RESPONSE_COPY,
   CHAT_FAILURE_COPY,
-  CHAT_PLAN_CREATION_CONTINUE_MISSING_COPY,
   CHAT_PLAN_CREATION_DISCARD_MISSING_COPY,
   CHAT_PLAN_CREATION_FAILURE_COPY,
   CHAT_PLAN_CREATION_LOAD_FAILURE_COPY,
@@ -85,7 +84,7 @@ import {
   readResetOutcome,
   type NewConversationEvidence,
 } from "./new-conversation";
-import { previewPlanChange, applyPlanChange } from "../state/adapters/plan";
+import { previewPlanChange, applyPlanChange } from "./plan-change-rpc";
 import {
   EMPTY_PLAN_CHANGE_SURFACE,
   PLAN_CHANGES_PAUSED_NOTICE,
@@ -210,8 +209,7 @@ export function createChatController(input: {
   let planCreationDiscardEvents: readonly PlanCreationDiscardEvent[] = [];
   let planCreationNotice: string | null = null;
   let planCreationFocusRequest: {
-    readonly target: "discard" | "activate" | "edit" | "start" | "continue" | "change" | "composer";
-    readonly libraryTarget?: "continue" | "change";
+    readonly target: "discard" | "activate" | "edit" | "start" | "change" | "composer";
     readonly revision: number;
   } | null = null;
   let planCreationActionFocusRevision = 0;
@@ -1028,12 +1026,12 @@ export function createChatController(input: {
 
   const installPlanCreation = (
     next: PlanCreationCardModel | null,
-    focusTarget?: "discard" | "activate" | "edit" | "start" | "continue" | "change" | "composer",
+    focusTarget?: "discard" | "activate" | "edit" | "start" | "change" | "composer",
   ): void => {
     const previous = planCreation;
     let actionFocusRequested = false;
     const requestActionFocus = (
-      target: "discard" | "activate" | "edit" | "start" | "continue" | "change" | "composer",
+      target: "discard" | "activate" | "edit" | "start" | "change" | "composer",
     ): void => {
       requestPlanCreationFocus(target);
       actionFocusRequested = true;
@@ -1093,15 +1091,9 @@ export function createChatController(input: {
       .filter((message) => message.role === "athlete" || message.text.length > 0)
       .at(-1)?.id ?? null;
   const requestPlanCreationFocus = (
-    target: "discard" | "activate" | "edit" | "start" | "continue" | "change" | "composer",
+    target: "discard" | "activate" | "edit" | "start" | "change" | "composer",
   ): void => {
-    planCreationFocusRequest = {
-      ...(target === "start" || planCreationFocusRequest?.libraryTarget === undefined
-        ? {}
-        : { libraryTarget: planCreationFocusRequest.libraryTarget }),
-      target,
-      revision: ++planCreationActionFocusRevision,
-    };
+    planCreationFocusRequest = { target, revision: ++planCreationActionFocusRevision };
   };
   const planCreationDiscardNotice = planCreationDiscardNoticeCopy;
   const trackPlanCreationLoad = (task: Promise<void>): Promise<void> => {
@@ -1643,7 +1635,7 @@ export function createChatController(input: {
   const pendingChangeCheck = () =>
     planChangePendingCheck(readChange(), input.readPlanLibrary?.() ?? null);
   const changesPaused = () => input.readPlanLibrary?.()?.changesPaused != null;
-  const changeFocus = (target: "editor" | "preview" | "change" | "check") => ({
+  const changeFocus = (target: "preview" | "change" | "check") => ({
     target,
     revision: (readChange().focusRequest?.revision ?? 0) + 1,
   });
@@ -1762,39 +1754,15 @@ export function createChatController(input: {
   const controller: ChatController = {
     requestPlanLibraryFocus(target) {
       if (disposed) return;
-      planCreationFocusRequest = {
-        target,
-        libraryTarget: target,
-        revision: ++planCreationActionFocusRevision,
-      };
+      planCreationFocusRequest = { target, revision: ++planCreationActionFocusRevision };
       render();
     },
-    openPlanChangeEditor() {
-      const active = input.readPlanLibrary?.()?.active;
-      if (
-        disposed ||
-        readChange().busy ||
-        !active ||
-        changesPaused() ||
-        pendingChangeCheck() != null
-      )
-        return;
-      publishChange({
-        open: true,
-        textRouting: true,
-        planId: active.planId,
-        editorOpen: true,
-        error: null,
-        focusRequest: changeFocus("editor"),
-      });
-    },
-    backFromPlanChangeEditor() {
+    closePlanChange() {
       if (disposed || readChange().busy) return;
       implicitPlanChangeRouting = false;
       publishChange({
         open: false,
         textRouting: false,
-        editorOpen: false,
         error: null,
         focusRequest: changeFocus("change"),
       });
@@ -1856,7 +1824,6 @@ export function createChatController(input: {
             publishChange({
               pendingCheck: event.pendingCheck,
               checkEditing: false,
-              editorOpen: false,
             });
           },
         });
@@ -1864,11 +1831,11 @@ export function createChatController(input: {
         previewAttempt = null;
         if (result.status === "rejected") {
           if (result.reason === "unsupported-request") {
-            publishChange({ editorOpen: false, error: null, notice: result.explanation });
+            publishChange({ error: null, notice: result.explanation });
             return;
           }
           if (result.reason === "sync-stale") {
-            publishChange({ editorOpen: false, error: null, notice: PLAN_CHANGES_PAUSED_NOTICE });
+            publishChange({ error: null, notice: PLAN_CHANGES_PAUSED_NOTICE });
             await refreshPlanLibraryBestEffort();
             return;
           }
@@ -1893,7 +1860,7 @@ export function createChatController(input: {
                 : "This Change could not be previewed. Training is unchanged.";
           publishChange(
             parsedIntent.data.kind === "text"
-              ? { editorOpen: false, error: null, notice: rejectionCopy }
+              ? { error: null, notice: rejectionCopy }
               : { error: rejectionCopy },
           );
           if (result.reason === "stale-version") {
@@ -1905,7 +1872,6 @@ export function createChatController(input: {
           publishChange({
             open: true,
             planId: active.planId,
-            editorOpen: false,
             checkEditing: false,
             pendingCheck: result.pendingCheck,
             error: null,
@@ -1925,7 +1891,6 @@ export function createChatController(input: {
         publishChange({
           open: true,
           planId: active.planId,
-          editorOpen: false,
           notice: superseded
             ? `This preview supersedes “${superseded.title}”. Training is unchanged until confirmation.`
             : "Review the exact changes before confirming.",
@@ -1988,7 +1953,7 @@ export function createChatController(input: {
         if (applyAttempt === attempt) applyAttempt = null;
         if (result.status === "rejected") {
           if (result.reason === "sync-stale") {
-            publishChange({ editorOpen: false, error: null, notice: PLAN_CHANGES_PAUSED_NOTICE });
+            publishChange({ error: null, notice: PLAN_CHANGES_PAUSED_NOTICE });
             await refreshPlanLibraryBestEffort();
             return;
           }
@@ -2009,7 +1974,6 @@ export function createChatController(input: {
         publishChange({
           open: true,
           planId: active.planId,
-          editorOpen: false,
           notice:
             result.status === "applied"
               ? "Change applied locally. Training now matches the confirmed preview."
@@ -2288,64 +2252,6 @@ export function createChatController(input: {
     },
     refreshPlanCreation() {
       if (!disposed) void runPlanCreationLoad();
-    },
-    resumeCreation(model) {
-      if (disposed || planCreationBusy) return;
-      installPlanCreation(model);
-      planCreationLoaded = true;
-      planCreationEditingKey = null;
-      clearPlanCreationPause();
-      implicitPlanChangeRouting = false;
-      publishChange({ textRouting: false });
-      planCreationPaused = false;
-      planCreationFocusRevision += 1;
-      if (planCreation?.draft !== null && planCreation?.draft !== undefined) {
-        requestPlanCreationFocus("activate");
-      }
-      render();
-    },
-    async continueCreationFromLibrary(creationId) {
-      if (disposed || planCreationBusy) return;
-      planCreationBusy = true;
-      planCreationError = null;
-      planCreationNotice = null;
-      render();
-      try {
-        const result = await (
-          await input.clients.getClient()
-        ).call("listPlanningRequests", {
-          chatId: DESKTOP_CHAT_ID,
-        });
-        if (disposed) return;
-        if (result.planCreation?.creationId !== creationId) {
-          planCreationNotice = CHAT_PLAN_CREATION_CONTINUE_MISSING_COPY;
-          render();
-          await input.refreshPlan?.();
-          if (disposed) return;
-          installPlanCreation(result.planCreation);
-          planCreationLoaded = true;
-          return;
-        }
-        input.openChat?.();
-        installPlanCreation(result.planCreation);
-        planCreationLoaded = true;
-        planCreationEditingKey = null;
-        clearPlanCreationPause();
-        implicitPlanChangeRouting = false;
-        publishChange({ textRouting: false });
-        planCreationPaused = false;
-        planCreationFocusRevision += 1;
-        if (result.planCreation.draft !== null) requestPlanCreationFocus("activate");
-        render();
-      } catch {
-        if (disposed) return;
-        planCreationError = CHAT_PLAN_CREATION_FAILURE_COPY;
-      } finally {
-        if (!disposed) {
-          planCreationBusy = false;
-          render();
-        }
-      }
     },
     async startPlanCreation() {
       if (

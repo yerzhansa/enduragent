@@ -224,6 +224,7 @@ describe("Plan reconciliation repository", () => {
       nowMs: 100,
       leaseMs: 50,
       maxFailures: 2,
+      cleanupTries: 2,
       cleanupRetryMs: 1_000,
     });
     expect(runnable.map(({ id, status }) => ({ id, status }))).toEqual([
@@ -270,29 +271,94 @@ describe("Plan reconciliation repository", () => {
         nowMs: 100,
         leaseMs: 50,
         maxFailures: 5,
+        cleanupTries: 5,
         cleanupRetryMs: 1_000,
       }),
     ).toEqual([cleanup]);
   });
 
-  it("lists a cleanup that ran out of tries again once its retry wait has passed", async () => {
+  it("lists a failed cleanup once its background wait has passed, and never after five tries", async () => {
     const repository = await fresh();
     const cleanupId = "01K00000000000000000000020";
-    const mirrorId = "01K00000000000000000000021";
     await repository.createOrGetJob({ ...job(), id: cleanupId, kind: "cleanup" });
-    await repository.createOrGetJob({ ...job(), id: mirrorId, kind: "mirror" });
-    for (const id of [cleanupId, mirrorId]) {
-      for (let attempt = 0; attempt < 5; attempt += 1) {
-        await repository.beginAttempt(id, 20 + attempt * 2);
-        await repository.failJob(id, "calendar-list-failed", 21 + attempt * 2);
-      }
-    }
     const listed = async (nowMs: number) =>
       (
-        await repository.listRunnable({ nowMs, leaseMs: 50, maxFailures: 5, cleanupRetryMs: 1_000 })
+        await repository.listRunnable({
+          nowMs,
+          leaseMs: 50,
+          maxFailures: 5,
+          cleanupTries: 5,
+          cleanupRetryMs: 1_000,
+        })
       ).map(({ id }) => id);
+    await repository.beginAttempt(cleanupId, 20);
+    await repository.failJob(cleanupId, "calendar-list-failed", 21);
     expect(await listed(1_020)).toEqual([]);
-    expect(await listed(1_029)).toEqual([cleanupId]);
+    expect(await listed(1_021)).toEqual([cleanupId]);
+    expect(
+      await repository.readNextCleanupTryAtMs({ cleanupTries: 5, cleanupRetryMs: 1_000 }),
+    ).toBe(1_021);
+    for (let attempt = 1; attempt < 5; attempt += 1) {
+      await repository.beginAttempt(cleanupId, 21 + attempt * 1_000);
+      await repository.failJob(cleanupId, "calendar-list-failed", 22 + attempt * 1_000);
+    }
+    expect(await repository.readJob(cleanupId)).toMatchObject({ failureCount: 5 });
+    expect(await listed(1_000_000)).toEqual([]);
+    expect(
+      await repository.readNextCleanupTryAtMs({ cleanupTries: 5, cleanupRetryMs: 1_000 }),
+    ).toBeUndefined();
+  });
+
+  it("leaves the background tries alone when a reopened cleanup fails again", async () => {
+    const repository = await fresh();
+    const cleanupId = "01K00000000000000000000022";
+    await repository.createOrGetJob({ ...job(), id: cleanupId, kind: "cleanup" });
+    await repository.beginAttempt(cleanupId, 20);
+    await repository.failJob(cleanupId, "calendar-delete-failed", 21, {
+      reason: "refused",
+      workouts: 2,
+    });
+    await repository.reopenFailedCleanups(300);
+    await repository.beginAttempt(cleanupId, 301);
+    await repository.failJob(cleanupId, "calendar-delete-failed", 302, {
+      reason: "refused",
+      workouts: 2,
+    });
+    expect(await repository.readJob(cleanupId)).toMatchObject({
+      status: "failed",
+      failureCount: 1,
+      backgroundFailedAtMs: 21,
+      updatedAtMs: 302,
+    });
+  });
+
+  it("lists a cleanup reopened after its background try was due again only a full wait after that try", async () => {
+    const repository = await fresh();
+    const cleanupId = "01K00000000000000000000023";
+    await repository.createOrGetJob({ ...job(), id: cleanupId, kind: "cleanup" });
+    const listed = async (nowMs: number) =>
+      (
+        await repository.listRunnable({
+          nowMs,
+          leaseMs: 50,
+          maxFailures: 5,
+          cleanupTries: 5,
+          cleanupRetryMs: 1_000,
+        })
+      ).map(({ id }) => id);
+    await repository.beginAttempt(cleanupId, 20);
+    await repository.failJob(cleanupId, "calendar-delete-failed", 21);
+    await repository.reopenFailedCleanups(1_500);
+    await repository.beginAttempt(cleanupId, 1_501);
+    await repository.failJob(cleanupId, "calendar-delete-failed", 1_502);
+
+    expect(await repository.readJob(cleanupId)).toMatchObject({ backgroundFailedAtMs: 21 });
+    expect(await listed(1_502)).toEqual([]);
+    expect(await listed(2_501)).toEqual([]);
+    expect(await listed(2_502)).toEqual([cleanupId]);
+    expect(
+      await repository.readNextCleanupTryAtMs({ cleanupTries: 5, cleanupRetryMs: 1_000 }),
+    ).toBe(2_502);
   });
 
   it("reads the cleanup that holds the active Plan: a failed one, then any unverified, then the newest", async () => {
@@ -383,6 +449,7 @@ describe("Plan reconciliation repository", () => {
           nowMs: 31,
           leaseMs: 50,
           maxFailures: 5,
+          cleanupTries: 5,
           cleanupRetryMs: 1_000,
         })
       ).map(({ id }) => id),

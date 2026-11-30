@@ -106,6 +106,7 @@ export function calendarRead(
     weekDelivery: "send-each-week",
     plan: planned,
     replacing: null,
+    oldPlanCleanup: null,
     activities: [...activities],
     ftp: null,
     startFtp: null,

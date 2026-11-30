@@ -2,6 +2,7 @@ import type { PlanCalendarWeekDelivery } from "@enduragent/coach-contract";
 import type { StateCreator } from "zustand";
 import type { ApprovalScope } from "../calendar/approval";
 import { APPROVE_SHEET_CLOSED, type ApproveSheetState } from "../calendar/approve-controller";
+import { CLEANUP_BANNER_HIDDEN, type CleanupBannerState } from "../calendar/cleanup-controller";
 import {
   CALENDAR_SETTINGS_START,
   type CalendarSettingsState,
@@ -18,6 +19,11 @@ export interface CalendarApproveActions {
   connect(): void;
 }
 
+export interface CalendarCleanupActions {
+  retry(): void;
+  windowShown(visible: boolean): void;
+}
+
 export interface CalendarSettingsActions {
   load(): void;
   setWeekDelivery(value: PlanCalendarWeekDelivery): void;
@@ -27,10 +33,14 @@ export interface CalendarSettingsActions {
 export interface CalendarApproveSlice {
   readonly calendarApproval: ApproveSheetState;
   readonly calendarApproveActions: CalendarApproveActions | null;
+  readonly calendarCleanup: CleanupBannerState;
+  readonly calendarCleanupActions: CalendarCleanupActions | null;
   readonly calendarSettings: CalendarSettingsState;
   readonly calendarSettingsActions: CalendarSettingsActions | null;
   setCalendarApproval: (next: ApproveSheetState) => void;
   bindCalendarApproveActions: (actions: CalendarApproveActions | null) => void;
+  setCalendarCleanup: (next: CleanupBannerState) => void;
+  bindCalendarCleanupActions: (actions: CalendarCleanupActions | null) => void;
   setCalendarSettings: (next: CalendarSettingsState) => void;
   bindCalendarSettingsActions: (actions: CalendarSettingsActions | null) => void;
 }
@@ -43,6 +53,8 @@ export const createCalendarApproveSlice: StateCreator<
 > = (set) => ({
   calendarApproval: APPROVE_SHEET_CLOSED,
   calendarApproveActions: null,
+  calendarCleanup: CLEANUP_BANNER_HIDDEN,
+  calendarCleanupActions: null,
   calendarSettings: CALENDAR_SETTINGS_START,
   calendarSettingsActions: null,
   setCalendarApproval(next) {
@@ -50,6 +62,12 @@ export const createCalendarApproveSlice: StateCreator<
   },
   bindCalendarApproveActions(actions) {
     set({ calendarApproveActions: actions });
+  },
+  setCalendarCleanup(next) {
+    set({ calendarCleanup: next });
+  },
+  bindCalendarCleanupActions(actions) {
+    set({ calendarCleanupActions: actions });
   },
   setCalendarSettings(next) {
     set({ calendarSettings: next });

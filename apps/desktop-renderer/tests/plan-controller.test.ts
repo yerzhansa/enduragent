@@ -31,38 +31,11 @@ describe("Plan controller", () => {
         return model;
       }),
       render: (state) => states.push(state),
-      navigate: vi.fn(),
-      focus: vi.fn(),
     });
     await controller.start();
     fail = true;
     await controller.refresh();
     expect(states.at(-1)).toEqual({ status: "unavailable", value: model });
-  });
-
-  it("returns to Chat without mutating Plan", () => {
-    const navigate = vi.fn();
-    const focus = vi.fn();
-    const controller = createPlanController({
-      listPlans: async () => ({
-        calendarConnected: false,
-        legacy: null,
-        creation: null,
-        active: null,
-        closed: [],
-        pendingChangeCheck: null,
-        changesPaused: null,
-        changes: [],
-      }),
-      renderLibrary: vi.fn(),
-      read: vi.fn(async () => model),
-      render: vi.fn(),
-      navigate,
-      focus,
-    });
-    controller.backToChat();
-    expect(focus).toHaveBeenCalledExactlyOnceWith(null, false);
-    expect(navigate).toHaveBeenCalledExactlyOnceWith("chat");
   });
 });
 
@@ -97,8 +70,6 @@ describe("Plan library refresh", () => {
       read,
       renderLibrary,
       render,
-      navigate: vi.fn(),
-      focus: vi.fn(),
     });
     return { controller, renderLibrary, render };
   }

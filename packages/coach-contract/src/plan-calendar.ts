@@ -403,6 +403,30 @@ export const PlanCalendarReplacingSchema = z
   })
   .strict();
 export type PlanCalendarReplacing = z.infer<typeof PlanCalendarReplacingSchema>;
+
+const OldPlanWorkoutsLeftSchema = z.number().int().min(0).max(1_000);
+const OldPlanClosedSchema = z.enum(["replaced", "ended"]);
+
+export const PlanCalendarOldPlanCleanupSchema = z.discriminatedUnion("status", [
+  z
+    .object({
+      status: z.literal("running"),
+      closed: OldPlanClosedSchema,
+      left: OldPlanWorkoutsLeftSchema,
+    })
+    .strict(),
+  z
+    .object({
+      status: z.literal("failed"),
+      closed: OldPlanClosedSchema,
+      left: OldPlanWorkoutsLeftSchema,
+      failedAtMs: z.number().int().nonnegative(),
+      reason: z.enum(["no-answer", "refused"]).nullable(),
+      quiet: z.boolean(),
+    })
+    .strict(),
+]);
+export type PlanCalendarOldPlanCleanup = z.infer<typeof PlanCalendarOldPlanCleanupSchema>;
 export const PlanCalendarRideWorkoutSchema = z
   .object({
     planWorkoutId: UlidSchema,
@@ -454,6 +478,7 @@ export const PlanCalendarRideSchema = z
     load: z.number().min(0).max(10_000).nullable(),
     averagePowerW: z.number().min(0).max(20_000).nullable(),
     weightedPowerW: z.number().int().min(0).max(20_000).nullable(),
+    powerZoneSeconds: z.array(SecondsSchema).min(1).max(20).nullable(),
     averageHeartRateBpm: z.number().min(0).max(500).nullable(),
     perceivedExertion: z.number().min(0).max(10).nullable(),
     plan: PlanCalendarRidePlanSchema.nullable(),
@@ -612,6 +637,7 @@ export const PlanCalendarRpcResultSchema = z.discriminatedUnion("status", [
       weekDelivery: PlanCalendarWeekDeliverySchema,
       plan: PlanCalendarPlanSchema.nullable(),
       replacing: PlanCalendarReplacingSchema.nullable(),
+      oldPlanCleanup: PlanCalendarOldPlanCleanupSchema.nullable(),
       activities: z.array(PlanCalendarActivitySchema).max(1_000),
       ftp: PlanCalendarCurrentFtpSchema.nullable(),
       startFtp: PlanCalendarStartFtpSchema.nullable(),

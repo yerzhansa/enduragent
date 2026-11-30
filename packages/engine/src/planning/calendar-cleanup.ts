@@ -3,6 +3,7 @@ import {
   type PlanCalendarMirrorRepository,
   type PlanIcuCopyRecord,
   type PlanWorkoutRecord,
+  type PlanReconciliationErrorReason,
   type PlanReconciliationJobRecord,
   type PlanReconciliationRepository,
 } from "@enduragent/kernel/planning";
@@ -42,11 +43,50 @@ function leftByPlan(stored: PlanIcuCopyRecord | undefined): boolean {
   return copy.kind === "not-sent" && copy.owner === "plan";
 }
 
+type FailureReason = PlanReconciliationErrorReason | null;
+
+type DeleteResult =
+  | { readonly kind: "deleted" | "absent" | "changed" }
+  | { readonly kind: "failed"; readonly reason: FailureReason };
+
+const REFUSED_KINDS: ReadonlySet<unknown> = new Set(["Unauthorized", "Forbidden", "NotFound"]);
+const NO_ANSWER_KINDS: ReadonlySet<unknown> = new Set([
+  "Timeout",
+  "Network",
+  "RateLimit",
+  "Validation",
+]);
+
+function icuFailureReason(error: unknown): FailureReason {
+  const cause = error instanceof Error ? error.cause : undefined;
+  if (typeof cause !== "object" || cause === null || !("kind" in cause)) return null;
+  if (REFUSED_KINDS.has(cause.kind)) return "refused";
+  if (NO_ANSWER_KINDS.has(cause.kind)) return "no-answer";
+  if (cause.kind !== "Http" || !("status" in cause) || typeof cause.status !== "number") {
+    return null;
+  }
+  return cause.status >= 400 && cause.status < 500 ? "refused" : "no-answer";
+}
+
+function alreadyGone(error: unknown): boolean {
+  const cause = error instanceof Error ? error.cause : undefined;
+  return (
+    typeof cause === "object" &&
+    cause !== null &&
+    "kind" in cause &&
+    (cause.kind === "NotFound" || ("status" in cause && cause.status === 404))
+  );
+}
+
+function worse(left: FailureReason, right: FailureReason): FailureReason {
+  return left === "refused" || right === "refused" ? "refused" : (left ?? right);
+}
+
 async function deleteIfUnchanged(
   calendar: CalendarMirrorPort,
   eventId: number,
   expected: { readonly fingerprint: string },
-): Promise<"deleted" | "absent" | "changed" | "failed"> {
+): Promise<DeleteResult> {
   const result = await writeIfUnchanged({
     read: () => readIcuSighting(calendar, eventId),
     alreadyWritten: (current) => current.kind === "absent",
@@ -57,9 +97,12 @@ async function deleteIfUnchanged(
       return eventId;
     },
   });
-  if (result.kind === "read-failed" || result.kind === "write-failed") return "failed";
-  if (result.kind === "changed") return "changed";
-  return result.kind === "written" ? "deleted" : "absent";
+  if (result.kind === "write-failed" && alreadyGone(result.error)) return { kind: "absent" };
+  if (result.kind === "read-failed" || result.kind === "write-failed") {
+    return { kind: "failed", reason: icuFailureReason(result.error) };
+  }
+  if (result.kind === "changed") return { kind: "changed" };
+  return { kind: result.kind === "written" ? "deleted" : "absent" };
 }
 
 function released(copy: IcuCopy, event: PlanMirrorEvent | undefined): IcuCopy {
@@ -90,6 +133,7 @@ export async function cleanupPlanCalendar(
     dateKey: record.dateKey,
     copy: storedIcuCopy(record),
   }));
+  const targets = cleanupDeletes(copies, ending);
   let listed: ReadonlyMap<string, readonly PlanMirrorEvent[]>;
   try {
     listed = groupedByWorkout(
@@ -99,22 +143,27 @@ export async function cleanupPlanCalendar(
         endDateKey: running.windowEndDateKey,
       }),
     );
-  } catch {
-    await deps.reconciliation.failJob(running.id, "calendar-list-failed", deps.now());
+  } catch (error) {
+    await deps.reconciliation.failJob(running.id, "calendar-list-failed", deps.now(), {
+      reason: icuFailureReason(error),
+      workouts: targets.length,
+    });
     return { kind: "failed" };
   }
   let removed = 0;
-  let failures = 0;
+  let reason: FailureReason = null;
+  const failed = new Set<string>();
   const deleted = new Map<string, number>();
-  for (const target of cleanupDeletes(copies, ending)) {
+  for (const target of targets) {
     const result = await deleteIfUnchanged(deps.calendar, target.eventId, target.expected);
-    if (result === "failed") {
-      failures += 1;
+    if (result.kind === "failed") {
+      failed.add(target.planWorkoutId);
+      reason = worse(reason, result.reason);
       continue;
     }
-    if (result === "changed") continue;
+    if (result.kind === "changed") continue;
     deleted.set(target.planWorkoutId, target.eventId);
-    removed += result === "deleted" ? 1 : 0;
+    removed += result.kind === "deleted" ? 1 : 0;
     const stored = records.get(target.planWorkoutId);
     await saveIcuCopy(deps, {
       planId: running.planId,
@@ -148,16 +197,22 @@ export async function cleanupPlanCalendar(
         continue;
       }
       const result = await deleteIfUnchanged(deps.calendar, event.id, { fingerprint });
-      if (result === "failed") failures += 1;
-      if (result === "deleted") removed += 1;
-      if (result === "changed") unproven.push(event);
+      if (result.kind === "failed") {
+        failed.add(planWorkoutId);
+        reason = worse(reason, result.reason);
+      }
+      if (result.kind === "deleted") removed += 1;
+      if (result.kind === "changed") unproven.push(event);
     }
     if (deletedEventId === undefined && unproven.length > 0) {
       releases.push([planWorkoutId, unproven]);
     }
   }
-  if (failures > 0) {
-    await deps.reconciliation.failJob(running.id, "calendar-delete-failed", deps.now());
+  if (failed.size > 0) {
+    await deps.reconciliation.failJob(running.id, "calendar-delete-failed", deps.now(), {
+      reason,
+      workouts: failed.size,
+    });
     return { kind: "failed" };
   }
   let kept = 0;

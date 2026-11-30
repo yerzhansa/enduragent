@@ -113,14 +113,13 @@
       "automation": "deterministic",
       "tests": [
         "apps/desktop/tests/onboarding-ipc.test.ts > uses the bounded native chooser and filters its result",
-        "apps/desktop-renderer/tests/ride-import.test.ts > uses the picker, validates picker and drop paths, and dispatches each valid attempt once",
-        "apps/desktop-renderer/tests/training-surface.test.tsx > training landing page > renders the week-first section order and ignores the rollback fields"
+        "apps/desktop-renderer/tests/ride-import.test.ts > uses the picker, validates picker and drop paths, and dispatches each valid attempt once"
       ]
     },
     {
       "id": "training.import.drop-routing",
       "surface": "training-import",
-      "expected": "Dropped ride files go to Setup while Setup owns the import surface and otherwise go to resident Training, using one disposable subscription and never overlapping an active picker or drop import.",
+      "expected": "Dropped ride files go to Setup while Setup owns the import surface and otherwise go to the resident import, using one disposable subscription and never overlapping an active picker or drop import.",
       "automation": "deterministic",
       "tests": [
         "apps/desktop-renderer/tests/ride-import.test.ts > prevents picker and drop attempts from overlapping one in-flight RPC",
@@ -130,126 +129,33 @@
     {
       "id": "training.import.progress-results",
       "surface": "training-import",
-      "expected": "Training keeps a polite live region mounted before import starts, announces chooser, import, and file progress, disables the import action while running, suppresses resident status during onboarding, reports imported and quarantined counts, distinguishes unavailable publication from confirmed availability, and fails closed when the result cannot be confirmed.",
+      "expected": "Ride import reports the chooser and import stages, reports imported and quarantined counts, distinguishes unavailable publication from confirmed availability, and fails closed when the result cannot be confirmed; Setup shows that status while it owns the import.",
       "automation": "deterministic",
       "tests": [
-        "apps/desktop-renderer/tests/training-surface.test.tsx > training history states and import status > reports the picker, progress, success and failure stages",
-        "apps/desktop-renderer/tests/training-surface.test.tsx > training history states and import status > suppresses the resident status while onboarding presents the import flow",
+        "apps/desktop-renderer/tests/ride-import.test.ts > setup ride import messages > preserves the existing English for every status and both count forms",
+        "apps/desktop-renderer/tests/onboarding-surface.test.tsx > owns drops whenever Setup is open and gates on returned imported counts",
         "apps/desktop-renderer/tests/ride-import.test.ts > uses returned partial and zero-import counts, retaining prior success without stale state",
         "apps/desktop-renderer/tests/ride-import.test.ts > keeps durable ingestion across an idempotent publication retry",
-        "apps/desktop-renderer/tests/ride-import-adapter.test.tsx > walks the picker, import and success stages onto the training page"
-      ]
-    },
-    {
-      "id": "training.view.panel-inventory",
-      "surface": "training",
-      "expected": "Training renders Weekly summary and Recent rides in that order, with riding time, rides, distance, Load, a six-week trend, one scoped recent-ride callout, and non-idle import status.",
-      "automation": "deterministic",
-      "tests": [
-        "apps/desktop-renderer/tests/training-surface.test.tsx > training landing page > renders the week-first section order and ignores the rollback fields",
-        "apps/desktop-renderer/tests/training-surface.test.tsx > training landing page > renders six bars from a visible baseline and a complete accessible data table",
-        "apps/desktop-renderer/tests/training-surface.test.tsx > training landing page > renders recorded ride facts, one scoped callout, fallback title, and omitted local time",
-        "apps/desktop-renderer/tests/training-surface.test.tsx > training history states and import status > reports the picker, progress, success and failure stages"
-      ]
-    },
-    {
-      "id": "training.view.readiness-states",
-      "surface": "training",
-      "expected": "Training marks the Page busy only while training status is loading, and Weekly summary distinguishes partial totals, missing recorded values, complete zero, stale or incomplete coverage, sparse imports, and unavailable training history without substituting legacy Training data.",
-      "automation": "deterministic",
-      "tests": [
-        "apps/desktop-renderer/tests/training-surface.test.tsx > training history states and import status > sets Page busy only while training status is loading",
-        "apps/desktop-renderer/tests/training-surface.test.tsx > training landing page > distinguishes partial totals, missing recorded values, and complete zero",
-        "apps/desktop-renderer/tests/training-surface.test.tsx > training history states and import status > renders a retained stale wrapper as last-recorded with one refresh-failure warning",
-        "apps/desktop-renderer/tests/training-surface.test.tsx > training history states and import status > combines stale and incomplete history into one warning",
-        "apps/desktop-renderer/tests/training-surface.test.tsx > training history states and import status > renders sparse and unavailable history without substituting legacy data"
+        "apps/desktop-renderer/tests/ride-import-adapter.test.ts > walks the picker, import and success stages into the store"
       ]
     },
     {
       "id": "training.view.context-recovery",
       "surface": "training",
-      "expected": "A failed refresh renders the retained week as Last recorded with one warning and no current-period callout; a later explicit refresh reconnects after disconnection and continues on the client the provider recovers.",
+      "expected": "A failed training-context refresh keeps the last result; a later explicit refresh reconnects after disconnection and continues on the client the provider recovers.",
       "automation": "deterministic",
       "tests": [
-        "apps/desktop-renderer/tests/training-surface.test.tsx > training history states and import status > renders a retained stale wrapper as last-recorded with one refresh-failure warning",
         "apps/desktop-renderer/tests/training-context.test.ts > uses the explicit fallback for an older state and retains it on refresh failure",
         "apps/desktop-renderer/tests/training-context.test.ts > reconnects the next athlete-state read after a disconnect",
         "apps/desktop-renderer/tests/training-context.test.ts > asks the provider to replace the failed client and continues on the recovered one"
       ]
     },
     {
-      "id": "training.ride-review.navigation",
-      "surface": "ride-review",
-      "expected": "A recent-ride row opens the inline Ride review by keyboard, focuses its heading, keeps the recorded date, riding time, distance, and key metrics visible without the canonical identifier, and restores row focus on return.",
-      "automation": "deterministic",
-      "tests": [
-        "apps/desktop-renderer/tests/training-surface.test.tsx > ride review > opens by keyboard %s and restores row focus",
-        "apps/desktop-renderer/tests/training-surface.test.tsx > ride review > shows recorded facts in order, caps key metrics at four, and lazy-starts the disclosure",
-        "apps/desktop-renderer/tests/training-surface.test.tsx > ride review > shows elapsed fallback as secondary metadata"
-      ]
-    },
-    {
-      "id": "training.ride-review.local-analysis",
-      "surface": "ride-review",
-      "expected": "Ride review keeps the recorded summary visible, defers recorded analysis until the Recorded analysis and export disclosure opens, shows a neutral time-weighted aerobic-drift estimate with coverage and limitations, presents ordered intervals with missing values marked unavailable, and scopes five-minute efforts to the selected ride.",
-      "automation": "deterministic",
-      "tests": [
-        "apps/desktop-renderer/tests/training-surface.test.tsx > ride review > shows recorded facts in order, caps key metrics at four, and lazy-starts the disclosure",
-        "apps/desktop-renderer/tests/training-surface.test.tsx > ride review > shows a neutral, time-weighted local aerobic drift estimate with its limitations",
-        "apps/desktop-renderer/tests/training-surface.test.tsx > ride review > shows ordered intervals and explicitly scoped five-minute best efforts",
-        "apps/desktop-renderer/tests/activity-analysis-controller.test.ts > waits for the disclosure before loading the selected canonical ride",
-        "apps/desktop-renderer/tests/ride-interval-evidence.test.tsx > shows complete interval and group metrics while keeping missing values unavailable"
-      ]
-    },
-    {
-      "id": "training.ride-review.response-analysis",
-      "surface": "ride-review",
-      "expected": "Inline Ride review keeps power and heart-rate distributions independently accessible and presents the server-cleaned power and heart-rate response with coverage, fitted curves, and tabular evidence distinct from local aerobic drift.",
-      "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/training-surface.test.tsx > ride review > shows independent accessible distributions and a distinct server power/HR response"
-    },
-    {
-      "id": "training.ride-review.analysis-recovery",
-      "surface": "ride-review",
-      "expected": "Refreshing one inline Ride review analysis section preserves completed evidence, isolates the failed section without exposing transport details, and keeps the factual ride summary visible when analysis is unavailable.",
-      "automation": "deterministic",
-      "tests": [
-        "apps/desktop-renderer/tests/activity-analysis-controller.test.ts > preserves completed evidence when a refresh transport fails",
-        "apps/desktop-renderer/tests/activity-analysis-controller.test.ts > tracks a failed section without marking completed sibling evidence as failed",
-        "apps/desktop-renderer/tests/training-surface.test.tsx > ride review > keeps factual summary visible when every requested analysis section fails"
-      ]
-    },
-    {
-      "id": "training.power-progress.hidden",
-      "surface": "training",
-      "expected": "Training hides Power progress for computed, stale, and unavailable data and preserves Recent rides.",
-      "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/training-surface.test.tsx > power progress > keeps Power progress hidden for computed, stale, and unavailable data"
-    },
-    {
-      "id": "training.wellness.trend",
-      "surface": "wellness",
-      "expected": "Training omits the retired standalone Wellness trend and keeps the week-first section order limited to Weekly summary and Recent rides.",
-      "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/training-surface.test.tsx > training landing page > renders the week-first section order and ignores the rollback fields"
-    },
-    {
-      "id": "training.view.anchor-load-plan-adherence",
-      "surface": "training",
-      "expected": "Training omits the retired standalone cycling anchor, power zones, Cycling Load, Plan, aggregate Adherence, and Wellness panels; Load appears only as a weekly summary metric and a recent-ride fact.",
-      "automation": "deterministic",
-      "tests": [
-        "apps/desktop-renderer/tests/training-surface.test.tsx > training landing page > renders the week-first section order and ignores the rollback fields",
-        "apps/desktop-renderer/tests/training-surface.test.tsx > training landing page > renders recorded ride facts, one scoped callout, fallback title, and omitted local time"
-      ]
-    },
-    {
       "id": "training.export.activity-formats",
       "surface": "training-export",
-      "expected": "Inline Ride review keeps ride-export controls hidden when Recorded analysis opens. The retained export contract sends a closed ride request, reports a saved export, and lets the trusted main process add the destination through the native save dialog.",
+      "expected": "The retained ride export contract sends a closed ride request, reports a saved export, and lets the trusted main process add the destination through the native save dialog.",
       "automation": "deterministic",
       "tests": [
-        "apps/desktop-renderer/tests/training-surface.test.tsx > ride review > shows recorded facts in order, caps key metrics at four, and lazy-starts the disclosure",
         "apps/desktop-renderer/tests/training-export.test.ts > sends a closed ride request and publishes a saved result",
         "apps/desktop/tests/training-export-ipc.test.ts > uses the native save dialog and adds the destination only in the trusted main process"
       ]
@@ -257,10 +163,11 @@
     {
       "id": "training.export.workout-formats",
       "surface": "training-export",
-      "expected": "The Workout archive export control lives on Plan beside the WorkoutMatch list, offers ZWO, MRC, ERG, and FIT in a ZIP, and exports exactly the visible Workout date range without changing the Plan.",
+      "expected": "The Workout archive export control lives on the Calendar workout card, offers ZWO, MRC, ERG, and FIT in a ZIP, and exports exactly that workout's day.",
       "automation": "deterministic",
       "tests": [
-        "apps/desktop-renderer/tests/plan-surface.test.tsx > Plan surface > offers every workout format and exports exactly the visible WorkoutMatch date range without changing the Plan",
+        "apps/desktop-renderer/tests/calendar-workout-surface.test.tsx > the workout card on the Calendar > exports the workout's day from intervals.icu with the existing workout export",
+        "apps/desktop-renderer/tests/training-export-controls.test.tsx > workout archive export control > offers every workout format and exports the given date range in the chosen format",
         "apps/desktop-renderer/tests/training-export.test.ts > routes workout archives and preserves cancellations and refusal reasons",
         "apps/desktop/tests/training-export-ipc.test.ts > routes a closed workout archive request and handles cancellation without daemon work"
       ]
@@ -316,12 +223,6 @@
       ]
     },
     {
-      "id": "training.windows.ride-import-copy",
-      "surface": "training-import",
-      "expected": "The installed Windows Training page says ride files can be added from this PC and never labels the Windows machine as a Mac.",
-      "automation": "vm-only"
-    },
-    {
       "id": "training.windows.ride-import-native",
       "surface": "training-import",
       "expected": "The installed Windows Import ride files action opens a native multi-select chooser for FIT, TCX, and GPX, accepts Windows absolute paths, and routes Explorer drag-and-drop to the active import surface.",
@@ -332,15 +233,6 @@
       "surface": "training-export",
       "expected": "Installed Windows save dialogs present the shipped ride and workout format filters and filenames, save to the selected location, and close on Cancel without changing a file.",
       "automation": "vm-only"
-    },
-    {
-      "id": "training.ride-review.temporary-failure",
-      "surface": "ride-review",
-      "expected": "If refreshed week history no longer contains the selected ride, inline Ride review closes, clears the selection, and focuses the Training heading.",
-      "automation": "deterministic",
-      "tests": [
-        "apps/desktop-renderer/tests/training-surface.test.tsx > ride review > clears a deleted ride and focuses the Training heading"
-      ]
     },
     {
       "id": "training.sidebar.sync-chip",

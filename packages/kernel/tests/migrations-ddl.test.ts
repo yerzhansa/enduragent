@@ -255,7 +255,8 @@ describe("001_init migration", () => {
       { version: 40, name: "040_plan_start_ftp" },
       { version: 41, name: "041_ride_file_laps" },
       { version: 42, name: "042_plan_workout_match_activity" },
-      { version: 43, name: "043_activity_review_reads" },
+      { version: 43, name: "043_plan_reconciliation_error_reason" },
+      { version: 44, name: "044_activity_review_reads" },
     ]);
     expect(typeof MIGRATIONS[0].sql).toBe("string");
     expect(MIGRATIONS[0].sql).toContain("CREATE TABLE athlete");
@@ -1546,7 +1547,7 @@ describe("041_ride_file_laps migration", () => {
   });
 });
 
-describe("043_activity_review_reads migration", () => {
+describe("044_activity_review_reads migration", () => {
   const RIDE = "a".repeat(64);
   const check = (activityId: string, waitedAtMs: number | string, answeredAtMs: number | string) =>
     `INSERT INTO ride_stream_check (activity_id,waited_at_ms,answered_at_ms) VALUES ('${activityId}',${waitedAtMs},${answeredAtMs})`;

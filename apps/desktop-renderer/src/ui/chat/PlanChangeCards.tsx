@@ -6,7 +6,6 @@ import { useChatDate } from "./use-chat-date";
 import { differenceText } from "./plan-change-difference";
 import type {
   ListPlansResult,
-  PlanChangeIntent,
   PlanChangeModel,
   PlanChangePendingCheck,
 } from "@enduragent/coach-contract";
@@ -18,8 +17,7 @@ import {
 } from "@enduragent/coach-contract";
 import { useEffect, useRef, useState, type ReactElement, type ReactNode, type Ref } from "react";
 import { Button } from "@enduragent/ui";
-import { Fact, PlanCard } from "../plan/plan-card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@enduragent/ui";
+import { Fact, PlanCard } from "./plan-card";
 import {
   planChangePendingCheck,
   type ChatActions,
@@ -29,8 +27,7 @@ import { useEnduragentStore } from "../../state/store";
 
 import { AnswerCheckCard } from "./AnswerCheckCard";
 import { PendingChangeActions } from "./PendingChangeActions";
-import { SupportingEventFields } from "./SupportingEventFields";
-import { currentSupportingEvents, supportingEventDifference } from "../../plan/supporting-events";
+import { supportingEventDifference } from "../../plan/supporting-events";
 
 const days: readonly CatalogKey[] = [
   "chat.planChange.day.mon",
@@ -311,187 +308,6 @@ function premiseValue(
   }
 }
 
-function ChangeEditor(): ReactElement {
-  const { say } = usePhrasebook();
-  const changeOptions = [
-    { value: "weekday-duration", label: say("chat.planChange.option.weekdayDuration") },
-    { value: "weekday-unavailable", label: say("chat.planChange.option.weekdayUnavailable") },
-    { value: "hard-weekday", label: say("chat.planChange.option.hardWeekday") },
-    { value: "weekly-duration", label: say("chat.planChange.option.weeklyDuration") },
-    { value: "longest-workout", label: say("chat.planChange.option.longestWorkout") },
-    { value: "supporting-event", label: say("chat.planChange.option.supportingEvent") },
-  ] satisfies Array<{ value: PlanChangeIntent["kind"]; label: string }>;
-
-  const dayLabels = days.map((key) => say(key));
-  const [kind, setKind] = useState<(typeof changeOptions)[number]["value"]>("weekday-duration");
-  const library = useEnduragentStore((store) => store.planLibrary.value);
-  const [eventIntent, setEventIntent] = useState<
-    Extract<PlanChangeIntent, { kind: "supporting-event" }>
-  >({ kind: "supporting-event", operation: "add", name: "", date: "", role: "Training" });
-  const [day, setDay] = useState(3);
-  const [minutes, setMinutes] = useState("30");
-  const [hours, setHours] = useState("3");
-  const state = useEnduragentStore((store) => store.planChange);
-  const actions = useEnduragentStore((store) => store.chatActions);
-  const firstControl = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    firstControl.current?.scrollIntoView?.({ block: "center" });
-    firstControl.current?.focus({ preventScroll: true });
-  }, []);
-  const weekday =
-    kind === "weekday-duration" || kind === "weekday-unavailable" || kind === "hard-weekday";
-  return (
-    <ChangeCard eyebrow={say("chat.planChange.title")} title={say("chat.planChange.editorTitle")}>
-      <form
-        className="grid gap-inset"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          let intent: PlanChangeIntent;
-          switch (kind) {
-            case "supporting-event":
-              intent = eventIntent;
-              break;
-            case "weekday-duration":
-              intent = { kind, day, minutes: Number(minutes) };
-              break;
-            case "weekday-unavailable":
-            case "hard-weekday":
-              intent = { kind, day };
-              break;
-            case "weekly-duration":
-              intent = { kind, hours: Number(hours) };
-              break;
-            case "longest-workout":
-              intent = { kind, minutes: Number(minutes) };
-              break;
-          }
-          actions?.previewPlanChange(intent);
-        }}
-      >
-        <div className="grid gap-[calc(var(--inset)/2)]">
-          <label htmlFor="plan-change-kind" className="text-xs text-ink-2">
-            {say("chat.planChange.change")}
-          </label>
-          <Select
-            value={kind}
-            items={changeOptions}
-            disabled={state.busy}
-            onValueChange={(value) => {
-              const option = changeOptions.find((option) => option.value === value);
-              if (!option) return;
-              setKind(option.value);
-              setDay(option.value === "hard-weekday" ? 1 : 3);
-              setMinutes(option.value === "longest-workout" ? "60" : "30");
-              setHours("3");
-            }}
-          >
-            <SelectTrigger id="plan-change-kind" ref={firstControl} className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {changeOptions.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <p className="m-0 text-xs text-ink-2" data-plan-change-ftp-note="">
-            {say("chat.planChange.ftpElsewhere")}
-          </p>
-        </div>
-        {kind === "supporting-event" ? (
-          <SupportingEventFields
-            events={library ? currentSupportingEvents(library) : []}
-            candidates={library?.active?.supportingEventCandidates ?? []}
-            busy={state.busy}
-            onIntentChange={setEventIntent}
-          />
-        ) : null}
-        {weekday ? (
-          <div className="grid gap-[calc(var(--inset)/2)]">
-            <label htmlFor="plan-change-day" className="text-xs text-ink-2">
-              {say("chat.planChange.weekday")}
-            </label>
-            <Select
-              value={day}
-              items={dayLabels.map((label, index) => ({ value: index + 1, label }))}
-              disabled={state.busy}
-              onValueChange={(value) => {
-                if (value !== null) setDay(value);
-              }}
-            >
-              <SelectTrigger id="plan-change-day" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {dayLabels.map((label, index) => (
-                  <SelectItem key={label} value={index + 1}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        ) : null}
-        {kind === "weekday-duration" || kind === "longest-workout" ? (
-          <div className="grid gap-[calc(var(--inset)/2)]">
-            <label htmlFor="plan-change-minutes" className="text-xs text-ink-2">
-              {say("chat.planChange.durationLimit")}
-            </label>
-            <input
-              className="min-h-[var(--ctl-h-lg)] rounded-ctl border border-line-2 bg-sunk px-ctl-px-sm py-2 text-sm font-normal leading-5 text-ink outline-none focus:border-ring focus:ring-3 focus:ring-ring/20"
-              id="plan-change-minutes"
-              type="number"
-              min="1"
-              value={minutes}
-              disabled={state.busy}
-              onChange={(event) => setMinutes(event.target.value)}
-            />
-          </div>
-        ) : null}
-        {kind === "weekly-duration" ? (
-          <div className="grid gap-[calc(var(--inset)/2)]">
-            <label htmlFor="plan-change-hours" className="text-xs text-ink-2">
-              {say("chat.planChange.weeklyLimit")}
-            </label>
-            <input
-              className="min-h-[var(--ctl-h-lg)] rounded-ctl border border-line-2 bg-sunk px-ctl-px-sm py-2 text-sm font-normal leading-5 text-ink outline-none focus:border-ring focus:ring-3 focus:ring-ring/20"
-              id="plan-change-hours"
-              type="number"
-              min="0.25"
-              step="0.25"
-              value={hours}
-              disabled={state.busy}
-              onChange={(event) => setHours(event.target.value)}
-            />
-          </div>
-        ) : null}
-        {state.error ? (
-          <p role="alert" className="m-0 text-xs text-danger">
-            {sayFeedback(state.error, say)}
-          </p>
-        ) : null}
-        <div className="flex flex-wrap gap-inset">
-          <Button
-            type="button"
-            variant="outline"
-            className="border-line bg-surface"
-            disabled={state.busy}
-            onClick={() => actions?.backFromPlanChangeEditor()}
-          >
-            {say("common.back")}
-          </Button>
-          <Button type="submit" disabled={state.busy || actions === null}>
-            {say("chat.planChange.preview")}
-          </Button>
-        </div>
-      </form>
-    </ChangeCard>
-  );
-}
-
 function PlanChangeCheckEditor(props: {
   readonly check: PlanChangePendingCheck;
   readonly onBack: () => void;
@@ -656,18 +472,17 @@ export function CurrentPlanChangeCards(): ReactElement | null {
   useEffect(() => {
     if (activeView !== "chat" || state.busy || focusTarget !== "change") return;
     if (paused) document.getElementById("plan-changes-notice")?.focus();
-    else if (!state.editorOpen && !checkPending) document.getElementById("message")?.focus();
-  }, [focusTarget, focusRevision, state.busy, state.editorOpen, activeView, paused, checkPending]);
+    else if (!checkPending) document.getElementById("message")?.focus();
+  }, [focusTarget, focusRevision, state.busy, activeView, paused, checkPending]);
   if (library?.active == null) return null;
   const todayChoice = library.active.todayChoice;
   return (
     <section className="grid min-w-0 gap-4">
-      {!state.editorOpen && state.error ? (
+      {state.error ? (
         <p role="alert" className="m-0 text-xs text-danger">
           {sayFeedback(state.error, say)}
         </p>
       ) : null}
-      {state.editorOpen && !paused ? <ChangeEditor /> : null}
       {todayChoice ? (
         <ChangeCard
           eyebrow={say("chat.planChange.today")}

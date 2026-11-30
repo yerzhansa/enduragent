@@ -7,6 +7,7 @@ import {
   PlanChangePreviewRpcParamsSchema,
   PlanChangeWorkoutSchema,
 } from "@enduragent/coach-contract";
+import { askForChange } from "../helpers/calendar-app.js";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
@@ -167,25 +168,12 @@ for (const appearance of appearances) {
     try {
       expect(scenario.seed.draft.goal).toMatchObject({ kind: "event", date: "1998-01-07" });
       const initial = await scenario.backend.inspectActivation();
-      await scenario.page
-        .getByRole("navigation", { name: "Main navigation" })
-        .getByRole("button", { name: "Plan", exact: true })
-        .click();
-      await scenario.page
-        .getByRole("region", { name: "Plan library", exact: true })
-        .getByRole("button", { name: "Change one thing", exact: true })
-        .click();
+      await askForChange(scenario, "Keep Monday rides to 30 minutes", {
+        kind: "weekday-duration",
+        day: 1,
+        minutes: 30,
+      });
       const changes = scenario.page.locator('[data-conversation-projection^="plan-change"]');
-      const editor = changes.getByRole("region", { name: "What needs to change?", exact: true });
-      await expect(editor.getByRole("combobox", { name: "Change", exact: true })).toContainText(
-        "Weekday duration cap",
-      );
-      await editor.getByRole("combobox", { name: "Weekday", exact: true }).click();
-      await scenario.page.getByRole("option", { name: "Mon", exact: true }).click();
-      await expect(
-        editor.getByRole("spinbutton", { name: "Duration limit in minutes", exact: true }),
-      ).toHaveValue("30");
-      await editor.getByRole("button", { name: "Preview change", exact: true }).click();
       const changeCard = changes.getByRole("region", { name: changeTitle, exact: true });
       await expect(changeCard.getByRole("heading")).toBeFocused();
       await expect(changeCard.getByText("Pending", { exact: true })).toBeVisible();
