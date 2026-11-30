@@ -13,7 +13,8 @@ import {
   type TranscriptPageEntry,
   type TurnRefusal,
 } from "@enduragent/coach-contract";
-import type { ChatAction, NewConversationCheck } from "../turn-state";
+import type { DesktopCoachClient } from "../coach-client";
+import { DESKTOP_CHAT_ID, type ChatAction, type NewConversationCheck } from "../turn-state";
 import type { TranscriptHydrationChange, TranscriptHydrationStatus } from "./hydration";
 import type { ChatState } from "./message-state";
 
@@ -337,6 +338,21 @@ export async function reportBestEffortAsync(
   } catch {
     console.error(event);
   }
+}
+
+export function sendStopRequest(
+  client: DesktopCoachClient,
+  turnId: string,
+  onFailure: () => void,
+): void {
+  void (async () => {
+    try {
+      await client.call("stopChat", { chatId: DESKTOP_CHAT_ID, turnId });
+    } catch {
+      console.error("desktop-chat-stop-chat-failed");
+      onFailure();
+    }
+  })();
 }
 
 function pauseStorage(): Storage | undefined {
