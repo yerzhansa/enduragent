@@ -2,9 +2,9 @@
 
 | Feature | Page |
 |---|---|
-| Chat and past chats | [`chat-history.md`](chat-history.md) |
-| Setup | [`setup.md`](setup.md) |
-| Settings connections | [`settings-connections.md`](settings-connections.md) — Settings-owned coach, Intervals.icu/training-account, and Telegram connection management use deterministic renderer `vitest` plus isolated Playwright for hidden Training account and Telegram disclosure; native Windows rows are `vm-only`. |
-| Shell lifecycle | [`shell-lifecycle.md`](shell-lifecycle.md) — launch, window, tray, and quit scenarios use desktop/renderer `vitest`, an isolated Playwright launch fixture, and `vm-only` native Windows rows. |
-| Training | [`training.md`](training.md) — deterministic Training scenarios use isolated renderer state with renderer/desktop `vitest`; native Windows rows are `vm-only`. |
-| Plan | [`plan.md`](plan.md) — Plan creation in Chat and the Plan on the Calendar use renderer `vitest` and isolated Playwright calendar flows. There are no windows-parity `plan.*` rows. |
+| Chat and past chats | [`chat-history.md`](chat-history.md) — current Chat streaming, history paging, and read-only Past chats use renderer `vitest`, isolated Playwright, and macOS CDP `vitest`. |
+| Setup | [`setup.md`](setup.md) — first-run language/Setup gate, AI lanes, Intervals.icu browser sign-in or saved rides, and Settings Setup use renderer/desktop `vitest`, the macOS CDP first-run fixture, and isolated Playwright. |
+| Settings connections | [`settings-connections.md`](settings-connections.md) — Settings-owned coach, Intervals.icu, and Telegram connection management use renderer/desktop `vitest` plus isolated Playwright; native Windows rows are `vm-only`. |
+| Shell lifecycle | [`shell-lifecycle.md`](shell-lifecycle.md) — launch, window, sidebar shell, tray, and quit scenarios use desktop/renderer `vitest`, isolated Playwright fixtures, and `vm-only` native Windows rows. |
+| Calendar | [`calendar.md`](calendar.md) — Calendar four-week grid, Plan creation and Plan changes in Chat, workout sheet (including workout archive export), approvals, moves, intervals.icu change reconciliation, cleanup banner, and Plan details use renderer/desktop `vitest` and isolated Playwright. |
+| Activity review | [`activity-review.md`](activity-review.md) — Activity review rides, match confirmation, coach verdicts, planned-vs-done, power zones, One FTP, race review, sidebar sync chip, first sync, ride import, and retained export contracts use renderer/desktop `vitest` and isolated Playwright; native Windows rows are `vm-only`. |

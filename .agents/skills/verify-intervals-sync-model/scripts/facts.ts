@@ -53,6 +53,7 @@ const VAULT = "apps/desktop/src/main/credential-vault.ts";
 const RETRY = "apps/desktop/src/main/intervals-sign-in-retry.ts";
 const BUNDLE = "packages/coach/src/runtime-bundle.ts";
 const REVIEW_WIRING = "apps/desktop-renderer/src/activity-review/wiring.ts";
+const RIDE_DETAIL = "apps/desktop-renderer/src/activity-review/ride-detail-controller.ts";
 
 export const FLAGS: readonly FlagFact[] = [
   {
@@ -150,7 +151,7 @@ export const RULES: readonly RuleFact[] = [
         because: "a call's timeout closes the shared connection again (PR 1185 undone)",
       },
     ],
-    breakWith: [{ TimeoutLatches: true }],
+    breakWith: [{ AnalysisPassesSignal: true, AbortLatches: true }, { TimeoutLatches: true }],
     witness: "WitnessOtherCallsPendingDuringAnalysis",
   },
   {
@@ -207,7 +208,7 @@ export const STEPS: Record<string, string> = {
   AthleteConfirmsFtp: "the athlete confirms an FTP on Activity review; the window starts a quiet sync (request({ quiet: true }))",
   WindowRereadsSyncState: "the window asks the coach again, or refreshes Training, by itself",
   WindowSettlesRejectedSync: "the window publishes failed/indeterminate: \"Connection interrupted\", or for a quiet sync puts back what the sidebar showed",
-  WindowStartsRefresh: "after the coach answers, the window reloads the open analysis and refreshes Training and Plan (boot.ts refreshTrainingContext)",
+  WindowStartsRefresh: "after the coach answers, the window refreshes Training and Plan (boot.ts refreshTrainingContext)",
   TrainingRefreshLands: "the Training and Plan refresh answers",
   WindowPublishesSyncResult: "the window publishes the sync result in the sidebar",
   ProviderReconnects: "the window opens a new connection by itself (intervals-sign-in-health.ts follow -> getClient)",
@@ -220,11 +221,11 @@ export const STEPS: Record<string, string> = {
   CoachDeadlinePasses: "25 s pass: the coach's configureRuntime deadline expires while it waits",
   MainClientTimesOut: "30 s pass: main's client gives up; the vault marks the slot failed, runtime-state-diverged",
   MainFinishesDisconnect: "main revokes (or says it could not, offline) and removes the token, reports runtime-state-diverged, or keeps the token and says the coach could not stop using it",
-  AthleteOpensAnalysis: "the athlete opens a ride's analysis (getActivityAnalysis with signal)",
-  AthleteChangesRide: "the athlete clicks another ride, so the open or loading analysis goes away",
-  CoachAnswersAnalysis: "the coach answers the analysis and it shows",
-  CoachAnswersStaleAnalysis: "the coach answers a cancelled analysis (ignored, or an unknown id if the client rejected it)",
-  AnalysisTimesOut: "120 s pass: the analysis call times out",
+  AthleteOpensAnalysis: "the athlete opens a ride on Activity review (plan.calendar ride-plan-detail)",
+  AthleteChangesRide: "the athlete clicks another ride, so the open or loading ride detail goes away",
+  CoachAnswersAnalysis: "the coach answers the ride detail and it shows",
+  CoachAnswersStaleAnalysis: "the coach answers a cancelled ride detail (ignored, or an unknown id if the client rejected it)",
+  AnalysisTimesOut: "30 s pass: the ride detail call times out",
   AthleteSendsChat: "the athlete sends a chat message; the reply streams",
   ChatReplyEnds: "the coach reply finishes",
   ChatDetectsProtocolFault: "the chat sees a bad envelope and aborts its call (protocol fault)",
@@ -248,14 +249,15 @@ export const COVERED: readonly Covered[] = [
   { file: CLIENT, needle: "private timeOut(", kind: "block", models: "AnalysisTimesOut; TimeoutLatches" },
   { file: CLIENT, needle: "private latchTerminal(", kind: "block", models: "LatchTo" },
   { file: CLIENT, needle: "private readonly onSocketClose", kind: "block", models: "SocketCloses" },
-  { file: TIMEOUTS, needle: "getActivityAnalysis:", kind: "statement", models: "AnalysisTimesOut (120 s)" },
+  { file: TIMEOUTS, needle: '"plan.calendar":', kind: "statement", models: "AnalysisTimesOut (30 s)" },
   { file: TIMEOUTS, needle: "configureRuntime:", kind: "statement", models: "MainClientTimesOut (30 s)" },
   { file: PROVIDER, needle: "export function createDesktopCoachClientProvider(", kind: "block", models: "ProviderReconnects; LatchTo onTerminal" },
   { file: SYNC, needle: "export function createTrainingSyncCoordinator(", kind: "block", models: "AthletePressesSync; WindowSettlesRejectedSync; WindowStartsRefresh; WindowPublishesSyncResult; WindowRereadsSyncState; Shown; RereadOnOpen; SkippedIsFailure" },
-  { file: BOOT, needle: "refreshTrainingContext: async () =>", kind: "block", models: "WindowStartsRefresh (invalidate and reload, then the Training and Plan refresh)" },
+  { file: BOOT, needle: "refreshTrainingContext: async () =>", kind: "block", models: "WindowStartsRefresh (the Training and Plan refresh)" },
   { file: BOOT, needle: "refreshQuietly: () =>", kind: "statement", models: "AthleteConfirmsFtp (request({ quiet: true }))" },
   { file: REVIEW_WIRING, needle: "written: () => {", kind: "block", models: "AthleteConfirmsFtp (a quiet sync after the FTP write)" },
   { file: REVIEW_WIRING, needle: "export function startActivityReview(", kind: "block", models: "AthleteOpensAnalysis; AthleteChangesRide; CoachAnswersStaleAnalysis; AnalysisPassesSignal" },
+  { file: RIDE_DETAIL, needle: "export function createRideDetailController(", kind: "block", models: "AthleteOpensAnalysis; AthleteChangesRide; CoachAnswersStaleAnalysis (generation drop)" },
   { file: CHAT, needle: "const failProtocol = (): void =>", kind: "block", models: "ChatDetectsProtocolFault (chat turn)" },
   { file: CHAT, needle: "const failProtocol = (): void =>", kind: "block", nth: 2, models: "ChatDetectsProtocolFault (decision turn)" },
   { file: HEALTH, needle: "follow(coordinator, focusTarget) {", kind: "block", models: "ProviderReconnects (a refresh after every sync result, on focus, and on the sign-in recheck timer)" },
