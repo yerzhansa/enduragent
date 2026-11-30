@@ -19,6 +19,7 @@ const reviewRide: PlanCalendarRide = {
   load: null,
   averagePowerW: null,
   weightedPowerW: null,
+  powerZoneSeconds: null,
   averageHeartRateBpm: null,
   perceivedExertion: null,
   plan: null,
