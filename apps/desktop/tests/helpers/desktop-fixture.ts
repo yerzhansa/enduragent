@@ -245,6 +245,7 @@ export async function launchDesktopFixture(input: {
   readonly applicationBundle?: string;
   readonly hidden?: boolean;
   readonly inspectMain?: boolean;
+  readonly routeLanguagePreference?: boolean;
   readonly routeChatAttachmentComposer?: boolean;
   readonly routeChatAttachmentOperations?: boolean;
   readonly seedConfig?: boolean;
@@ -475,10 +476,20 @@ export async function launchDesktopFixture(input: {
         ReturnType<CoachOperations["getRuntimeConfig"]>
       >;
     },
-    async getLanguagePreference() {
+    async getLanguagePreference(request) {
+      if (input.routeLanguagePreference === true) {
+        return finalFrame(await invoke("getLanguagePreference", request)) as Awaited<
+          ReturnType<NonNullable<CoachOperations["getLanguagePreference"]>>
+        >;
+      }
       return { value: null };
     },
     async setLanguagePreference(request) {
+      if (input.routeLanguagePreference === true) {
+        return finalFrame(await invoke("setLanguagePreference", request)) as Awaited<
+          ReturnType<NonNullable<CoachOperations["setLanguagePreference"]>>
+        >;
+      }
       return { value: request.value };
     },
     async getUnitsPreference(request) {
