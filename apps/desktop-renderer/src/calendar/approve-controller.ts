@@ -87,6 +87,7 @@ export interface ApproveControllerDeps {
   }): Promise<PlanCalendarRpcResult>;
   readStartFtp(planId: string): Promise<PlanCalendarRpcResult>;
   sendAgain(): Promise<PlanCalendarRpcResult>;
+  leftRemoval(): void;
   libraryChanged(): void;
   refresh(): void;
   later(run: () => void): () => void;
@@ -320,6 +321,11 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
     },
     notNow() {
       if (state.kind === "approving" || state.kind === "setting-ftp") return;
+      if (
+        state.kind === "remove-failed" ||
+        (state.kind === "sending" && state.removing !== undefined)
+      )
+        deps.leftRemoval();
       if (state.kind !== "closed" && state.scope.kind === "first-weeks") dismissed = "first-weeks";
       publish(APPROVE_SHEET_CLOSED);
     },

@@ -14,6 +14,7 @@ import {
 } from "@enduragent/coach-contract";
 import { canonicalJson } from "@enduragent/kernel/archive";
 import { workoutContent } from "@enduragent/sport-cycling";
+import { askForChange } from "../helpers/calendar-app.js";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
@@ -169,18 +170,11 @@ const appearances = [
   { width: 720, colorScheme: "light" },
   { width: 720, colorScheme: "dark" },
 ] as const;
-const options = [
-  "Weekday duration cap",
-  "Weekday unavailable",
-  "No hard training on a weekday",
-  "Weekly duration cap",
-  "Longest-Workout cap",
-  "Supporting Event",
-];
 const confidence =
   "Moderate confidence. Based on your confirmed limits and the available training record.";
 const durationCap = {
   label: "Weekday duration cap",
+  text: "Keep Wednesday rides to 30 minutes",
   title: "Limit weekday duration",
   intent: { kind: "weekday-duration", day: 3, minutes: 30 },
   weeklyMinutes: 135,
@@ -188,6 +182,7 @@ const durationCap = {
 
 interface ChangeCase {
   readonly label: string;
+  readonly text: string;
   readonly title: string;
   readonly intent: PlanChangeIntent;
   readonly weeklyMinutes: number;
@@ -203,7 +198,7 @@ function changeCard(scenario: Scenario, title: string, status: string) {
     .filter({ has: scenario.page.getByText(status, { exact: true }) });
 }
 
-async function navigate(scenario: Scenario, destination: "Chat" | "Plan") {
+async function navigate(scenario: Scenario, destination: "Chat" | "Calendar") {
   await scenario.page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name: destination, exact: true })
@@ -212,12 +207,6 @@ async function navigate(scenario: Scenario, destination: "Chat" | "Plan") {
 
 async function enterChanges(scenario: Scenario) {
   await expect(changes(scenario)).toHaveCount(0);
-  await navigate(scenario, "Plan");
-  const library = scenario.page.getByRole("region", { name: "Plan library", exact: true });
-  await expect(
-    library.getByRole("button", { name: "Change one thing", exact: true }),
-  ).toBeEnabled();
-  await expect(library.getByRole("button", { name: "Change in Chat", exact: true })).toBeEnabled();
   const stored = await scenario.backend.inspectActivation();
   expect(stored.planningPlans).toHaveLength(1);
   expect(stored.planningPlans[0]).toMatchObject({
@@ -326,61 +315,13 @@ function workoutText(workout: PlanChangeWorkout | null): string {
 }
 
 async function preview(scenario: Scenario, change: ChangeCase) {
-  await navigate(scenario, "Plan");
-  await scenario.page
-    .getByRole("region", { name: "Plan library", exact: true })
-    .getByRole("button", { name: "Change one thing", exact: true })
-    .click();
-  const editor = changes(scenario).getByRole("region", {
-    name: "What needs to change?",
-    exact: true,
-  });
-  const kind = editor.getByRole("combobox", { name: "Change", exact: true });
-  await expect(kind).toBeFocused();
-  await expect(kind).toContainText("Weekday duration cap");
-  await expect(editor.getByRole("combobox", { name: "Weekday", exact: true })).toContainText("Wed");
-  await expect(
-    editor.getByRole("spinbutton", { name: "Duration limit in minutes", exact: true }),
-  ).toHaveValue("30");
-  await expect(editor.getByRole("button", { name: /^(Back|Preview change)$/ })).toHaveText([
-    "Back",
-    "Preview change",
-  ]);
-  await kind.click();
-  await expect(scenario.page.getByRole("option")).toHaveText(options);
-  await scenario.page.getByRole("option", { name: change.label, exact: true }).click();
-  const intent = change.intent;
-  if (
-    intent.kind === "weekday-duration" ||
-    intent.kind === "weekday-unavailable" ||
-    intent.kind === "hard-weekday"
-  ) {
-    const day = editor.getByRole("combobox", { name: "Weekday", exact: true });
-    await expect(day).toContainText(intent.kind === "hard-weekday" ? "Mon" : "Wed");
-    await day.click();
-    const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-    await expect(scenario.page.getByRole("option")).toHaveText(days);
-    await scenario.page.getByRole("option", { name: days[intent.day - 1], exact: true }).click();
-  }
-  if (intent.kind === "weekday-duration" || intent.kind === "longest-workout")
-    await expect(
-      editor.getByRole("spinbutton", { name: "Duration limit in minutes", exact: true }),
-    ).toHaveValue(String(intent.minutes));
-  if (intent.kind === "weekly-duration")
-    await expect(
-      editor.getByRole("spinbutton", { name: "Weekly limit in hours", exact: true }),
-    ).toHaveValue("3");
-  await editor.getByRole("button", { name: "Preview change", exact: true }).click();
+  await askForChange(scenario, change.text, change.intent);
   await expect(
     changeCard(scenario, change.title, "Pending").getByRole("heading", {
       name: change.title,
       exact: true,
     }),
   ).toBeFocused();
-  expect(scenario.backend.creationRequests.at(-1)).toMatchObject({
-    method: "plan_change.preview",
-    params: { planId: scenario.seed.planId, expectedVersion: 1, intent },
-  });
   return assertPreview(scenario, change);
 }
 
@@ -446,7 +387,15 @@ async function assertPreview(scenario: Scenario, change: ChangeCase) {
 function training(stored: Stored) {
   return {
     plans: stored.plans,
-    planningPlans: stored.planningPlans,
+    planningPlans: stored.planningPlans.map(
+      ({
+        updated_at_ms: _updated,
+        hlc_physical_ms: _physical,
+        hlc_counter: _counter,
+        device_id: _device,
+        ...plan
+      }) => plan,
+    ),
     revisions: stored.revisions,
     workouts: stored.workouts,
     creations: stored.creations,
@@ -516,17 +465,20 @@ async function assertApplied(scenario: Scenario, pending: PlanChangeModel, befor
   return after;
 }
 
-async function assertPlanPage(scenario: Scenario, stored: Stored) {
-  await navigate(scenario, "Plan");
-  await scenario.page.getByRole("button", { name: "Read Plan details", exact: true }).click();
-  await expect(
-    scenario.page.getByRole("heading", { name: "Plan active · week 1 of 4", exact: true }),
-  ).toBeVisible();
+async function assertCalendar(scenario: Scenario, stored: Stored) {
+  await navigate(scenario, "Calendar");
+  await scenario.page
+    .locator("[data-approve-sheet]")
+    .getByRole("button", { name: "Not now", exact: true })
+    .click();
+  await scenario.page.getByRole("button", { name: /^Week 1, /u }).click();
   const firstWednesday = stored.workouts.find((row) => row.date_key === 19980107);
   if (!firstWednesday) throw new TypeError("First Wednesday is unavailable");
   await expect(
-    scenario.page.locator(`#workout-row-${firstWednesday.id}`).getByText("30 min", { exact: true }),
-  ).toBeVisible();
+    scenario.page
+      .locator('[role="cell"][data-date-key="19980107"]')
+      .locator(`[data-workout-id="${firstWednesday.id}"]`),
+  ).toContainText("30m");
 }
 
 for (const appearance of appearances) {
@@ -549,9 +501,11 @@ for (const appearance of appearances) {
       ).toBeFocused();
       const details = source.getByRole("table", { name: "Source details", exact: true });
       await expect(details.getByRole("rowheader")).toHaveText([
+        "Your request · Your typed change request",
         "Confirmed Plan limits · Your confirmed answers",
       ]);
       await expect(details.getByRole("cell")).toHaveText([
+        durationCap.text,
         "Up to 6 h a week, longest Workout 2 h, Mon, Wed, Sat · No fixed commitments · No training restrictions",
       ]);
       await source.getByRole("button", { name: "Back", exact: true }).click();
@@ -559,7 +513,7 @@ for (const appearance of appearances) {
       await expect(source).toHaveCount(0);
       await card.getByRole("heading").scrollIntoViewIfNeeded();
       await capture(scenario, `preview-${appearance.width}-${appearance.colorScheme}`);
-      await navigate(scenario, "Plan");
+      await navigate(scenario, "Calendar");
       await navigate(scenario, "Chat");
       expect(await assertPreview(scenario, durationCap)).toEqual(pending);
       await relaunch(scenario, playwright);
@@ -570,8 +524,8 @@ for (const appearance of appearances) {
         .click();
       const after = await assertApplied(scenario, pending, before);
       await capture(scenario, `applied-${appearance.width}-${appearance.colorScheme}`);
-      await assertPlanPage(scenario, after);
-      await capture(scenario, `plan-${appearance.width}-${appearance.colorScheme}`);
+      await assertCalendar(scenario, after);
+      await capture(scenario, `calendar-${appearance.width}-${appearance.colorScheme}`);
     } finally {
       await close(scenario);
     }
@@ -581,24 +535,28 @@ for (const appearance of appearances) {
 const otherChanges: ChangeCase[] = [
   {
     label: "Weekday unavailable",
+    text: "Keep Wednesdays free",
     title: "Keep a weekday free",
     intent: { kind: "weekday-unavailable", day: 3 },
     weeklyMinutes: 105,
   },
   {
     label: "No hard training on a weekday",
+    text: "No hard rides on Saturdays",
     title: "No hard training on a weekday",
     intent: { kind: "hard-weekday", day: 6 },
     weeklyMinutes: 205,
   },
   {
     label: "Weekly duration cap",
+    text: "At most 3 hours a week",
     title: "Limit weekly duration",
     intent: { kind: "weekly-duration", hours: 3 },
     weeklyMinutes: 180,
   },
   {
     label: "Longest-Workout cap",
+    text: "No ride longer than an hour",
     title: "Limit the longest Workout",
     intent: { kind: "longest-workout", minutes: 60 },
     weeklyMinutes: 165,
@@ -699,11 +657,16 @@ test("supersedes a pending Change with a second request", async ({ playwright })
       { id: first.changeId, status: "discarded" },
       { id: second.changeId, status: "preview" },
     ]);
-    expect(after.commands.slice(0, -1)).toEqual(before.commands);
-    expect(after.commands.at(-1)).toMatchObject({
-      command_name: "plan_change.preview",
-      status: "succeeded",
-    });
+    expect(after.commands.slice(0, before.commands.length)).toEqual(before.commands);
+    expect(
+      after.commands
+        .slice(before.commands.length)
+        .map((row) => ({ command_name: row.command_name, status: row.status })),
+    ).toEqual([
+      { command_name: "plan_change.preview", status: "succeeded" },
+      { command_name: "plan_change.preview", status: "succeeded" },
+      { command_name: "plan_change.preview", status: "succeeded" },
+    ]);
     await capture(scenario, "superseded");
   } finally {
     await close(scenario);

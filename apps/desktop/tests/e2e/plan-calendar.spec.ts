@@ -10,29 +10,12 @@ import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
 const token = "d".repeat(43);
 const today = "1998-01-03";
-const windowLabel = "Calendar · 3 Jan 1998 to 16 Jan 1998 · Up to date";
 const windowEnd = 19980116;
 
 function twoWeekEnd(start: string): number {
   return addCivilDays(Number(start.replaceAll("-", "")), 13);
 }
 
-function upToDate(endDateKey: number): string {
-  const end = new Date(
-    Date.UTC(
-      Math.floor(endDateKey / 10_000),
-      (Math.floor(endDateKey / 100) % 100) - 1,
-      endDateKey % 100,
-    ),
-  );
-  const day = end.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-  return `Calendar · 3 Jan 1998 to ${day} · Up to date`;
-}
 type Playwright = PlaywrightWorkerArgs["playwright"];
 
 interface Scenario {
@@ -135,15 +118,25 @@ async function close(scenario: Scenario) {
   }
 }
 
-async function navigate(scenario: Scenario, destination: "Chat" | "Plan") {
+async function navigate(scenario: Scenario, destination: "Chat" | "Calendar") {
   await scenario.page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name: destination, exact: true })
     .click();
 }
 
-function active(scenario: Scenario) {
-  return scenario.page.getByRole("region", { name: "Active Plan", exact: true });
+async function showCalendar(scenario: Scenario) {
+  await navigate(scenario, "Calendar");
+  await expect(scenario.page.locator('[data-calendar-state="ready"]')).toBeVisible();
+}
+
+async function jobStatuses(scenario: Scenario) {
+  return (await scenario.backend.inspectActivation()).jobs.map((job) => job.status);
+}
+
+async function mirrorVerified(scenario: Scenario) {
+  const statuses = await jobStatuses(scenario);
+  return statuses.length > 0 && statuses.every((status) => status === "verified");
 }
 
 function draftWorkoutId(structureJson: string): string {
@@ -190,9 +183,6 @@ async function continueAnswer(scenario: Scenario, confirm = false) {
 }
 
 async function replacementDraft(scenario: Scenario, mode: "fixed" | "flexible" = "fixed") {
-  await navigate(scenario, "Plan");
-  await expect(active(scenario)).toBeVisible();
-  await navigate(scenario, "Chat");
   await scenario.page.locator("#message").fill("/plan");
   await scenario.page.locator("#message").press("Enter");
   await expect(
@@ -254,12 +244,9 @@ async function confirmReplacement(scenario: Scenario, connected = true) {
       .locator(".chat-surface > header")
       .getByRole("button", { name: "Open Calendar", exact: true }),
   ).toBeEnabled();
-  await navigate(scenario, "Plan");
-  await expect(active(scenario)).toContainText("Improve fitness");
+  await showCalendar(scenario);
   await expect(
-    active(scenario).getByText(
-      connected ? /Up to date|Updating calendar/ : "Connect to mirror Workouts",
-    ),
+    scenario.page.getByText(/^Improve fitness · Training Week 1 of \d+$/u),
   ).toBeVisible();
   await navigate(scenario, "Chat");
 }
@@ -286,8 +273,9 @@ test("opens the Calendar with the Approve sheet once a new Plan is activated in 
     await expect(scenario.page.getByRole("heading", { name: "Calendar", level: 1 })).toBeVisible();
     expect(scenario.calendar.events).toEqual([]);
     await sheet.getByRole("button", { name: "Not now", exact: true }).click();
-    await navigate(scenario, "Plan");
-    await expect(active(scenario).getByText("Calendar · Waiting for Approve")).toBeVisible();
+    await expect(scenario.page.locator("[data-first-weeks-waiting]")).toContainText(
+      "Your Plan is not on intervals.icu yet.",
+    );
   } finally {
     await close(scenario);
   }
@@ -394,26 +382,19 @@ test("keeps the old Plan on intervals.icu until the Replace is approved, then ta
     const sent = ofPlan(newPlanId);
     expect(sent.length, "the new Plan's weeks on intervals.icu after Approve").toBeGreaterThan(0);
     expect(sent.every((event) => event.dateKey > todayKey)).toBe(true);
-    await navigate(scenario, "Plan");
-    await expect(active(scenario).getByText(/Up to date/u)).toBeVisible({ timeout: 30_000 });
   } finally {
     await close(scenario);
   }
 });
 
-test("shows calendar progress and the verified two-week window", async ({ playwright }) => {
+test("mirrors the verified two-week window", async ({ playwright }) => {
   test.setTimeout(120_000);
   const scenario = await launch(playwright, { delayMs: 30_000 });
   try {
-    await navigate(scenario, "Plan");
-    await expect(
-      active(scenario).getByText("Calendar · Updating calendar", { exact: true }),
-    ).toBeVisible();
+    await showCalendar(scenario);
+    expect(await jobStatuses(scenario)).toContain("running");
     scenario.calendar.delayMs = 0;
     await scenario.backend.calendarIdle();
-    await expect(active(scenario).getByText(windowLabel, { exact: true })).toBeVisible({
-      timeout: 15_000,
-    });
     const workouts = (await scenario.backend.physicalWorkouts(scenario.seed.planId)).filter(
       (workout) =>
         workout.dateKey !== null && workout.dateKey >= 19980103 && workout.dateKey <= windowEnd,
@@ -433,10 +414,6 @@ test("sends each Workout's steps to intervals.icu while it has the athlete's FTP
   test.setTimeout(120_000);
   const scenario = await launch(playwright, { ftp: 250 });
   try {
-    await navigate(scenario, "Plan");
-    await expect(active(scenario).getByText(windowLabel, { exact: true })).toBeVisible({
-      timeout: 15_000,
-    });
     const workouts = (await scenario.backend.physicalWorkouts(scenario.seed.planId)).filter(
       (workout) =>
         workout.dateKey !== null && workout.dateKey >= 19980103 && workout.dateKey <= windowEnd,
@@ -473,13 +450,13 @@ test("sends each Workout's steps to intervals.icu while it has the athlete's FTP
   }
 });
 
-test("retries a failed calendar mirror from the library", async ({ playwright }) => {
+test("retries a failed calendar mirror on the next background run, not when the Calendar opens", async ({
+  playwright,
+}) => {
   test.setTimeout(120_000);
   const scenario = await launch(playwright);
   try {
-    await navigate(scenario, "Plan");
-    await expect(active(scenario).getByText(windowLabel, { exact: true })).toBeVisible();
-    await navigate(scenario, "Chat");
+    expect(await mirrorVerified(scenario)).toBe(true);
     const preview = await scenario.backend.previewChange({
       commandId: "calendar-retry-preview",
       planId: scenario.seed.planId,
@@ -497,30 +474,15 @@ test("retries a failed calendar mirror from the library", async ({ playwright })
     });
     expect(applied.status).toBe("applied");
     await scenario.backend.calendarIdle();
-    scenario.calendar.failNextList = true;
-    await navigate(scenario, "Plan");
-    await expect(
-      active(scenario).getByText("Calendar sync failed. Retry available.", { exact: true }),
-    ).toBeVisible();
+    expect(await jobStatuses(scenario)).toContain("failed");
+    const lists = scenario.calendar.lists.length;
+    await showCalendar(scenario);
+    await scenario.page.waitForTimeout(5_000);
     await scenario.backend.calendarIdle();
-    expect((await scenario.backend.inspectActivation()).jobs).toEqual(
-      expect.arrayContaining([expect.objectContaining({ status: "failed" })]),
-    );
-    scenario.calendar.delayMs = 30_000;
-    const reads = scenario.backend.planListRequests.length;
-    await active(scenario).getByRole("button", { name: "Retry calendar", exact: true }).click();
-    await expect.poll(() => scenario.backend.planListRequests.length).toBeGreaterThan(reads);
-    await expect(
-      active(scenario).getByText("Calendar · Updating calendar", { exact: true }),
-    ).toBeVisible();
-    scenario.calendar.delayMs = 0;
-    await scenario.backend.calendarIdle();
-    await expect(active(scenario).getByText(windowLabel, { exact: true })).toBeVisible({
-      timeout: 15_000,
-    });
-    await expect(
-      active(scenario).getByRole("button", { name: "Retry calendar", exact: true }),
-    ).toHaveCount(0);
+    expect(scenario.calendar.lists, "opening the Calendar retries nothing").toHaveLength(lists);
+    expect(await jobStatuses(scenario)).toContain("failed");
+    await scenario.backend.calendarRun();
+    expect(await mirrorVerified(scenario)).toBe(true);
   } finally {
     await close(scenario);
   }
@@ -532,13 +494,8 @@ test("recovers unfinished calendar work after crashing during a provider call", 
   test.setTimeout(120_000);
   const scenario = await launch(playwright, { delayMs: 30_000 });
   try {
-    await navigate(scenario, "Plan");
-    await expect(
-      active(scenario).getByText("Calendar · Updating calendar", { exact: true }),
-    ).toBeVisible();
-    expect(
-      (await scenario.backend.inspectActivation()).jobs.some((job) => job.status === "running"),
-    ).toBe(true);
+    await showCalendar(scenario);
+    expect(await jobStatuses(scenario)).toContain("running");
     await scenario.browser.close();
     await scenario.fixture.relaunch(async () => {
       await scenario.backend.crash();
@@ -548,10 +505,8 @@ test("recovers unfinished calendar work after crashing during a provider call", 
     await scenario.backend.calendarIdle();
     await scenario.fixture.setViewport(1180, 820);
     Object.assign(scenario, await connect(playwright, scenario.fixture));
-    await navigate(scenario, "Plan");
-    await expect(active(scenario).getByText(windowLabel, { exact: true })).toBeVisible({
-      timeout: 15_000,
-    });
+    await showCalendar(scenario);
+    expect(await mirrorVerified(scenario)).toBe(true);
     const workouts = (await scenario.backend.physicalWorkouts(scenario.seed.planId)).filter(
       (workout) =>
         workout.dateKey !== null && workout.dateKey >= 19980103 && workout.dateKey <= windowEnd,
@@ -609,10 +564,6 @@ test("keeps today's old Workout when replacement mirroring starts tomorrow", asy
     expect(scenario.calendar.events.filter((event) => event.dateKey === 19980103)).toEqual([
       oldToday,
     ]);
-    await navigate(scenario, "Plan");
-    await expect(active(scenario).getByText(upToDate(end), { exact: true })).toBeVisible({
-      timeout: 15_000,
-    });
   } finally {
     await close(scenario);
   }
@@ -664,10 +615,13 @@ test("explains that disconnected calendar updates must wait", async ({ playwrigh
   test.setTimeout(120_000);
   const scenario = await launch(playwright, { calendarConnected: false });
   try {
-    await navigate(scenario, "Plan");
+    await showCalendar(scenario);
     await expect(
-      active(scenario).getByText("Calendar · Connect to mirror Workouts", { exact: true }),
+      scenario.page.getByRole("rowheader", {
+        name: /^Week 1 starts .* intervals\.icu is not connected$/u,
+      }),
     ).toBeVisible();
+    await navigate(scenario, "Chat");
     await replacementDraft(scenario);
     await confirmReplacement(scenario, false);
     await scenario.backend.calendarIdle();
@@ -678,31 +632,27 @@ test("explains that disconnected calendar updates must wait", async ({ playwrigh
   }
 });
 
-test("shows completed cleanup in final details after stopping a Plan", async ({ playwright }) => {
+test("keeps only today's workout on intervals.icu after ending the Plan in Plan details", async ({
+  playwright,
+}) => {
   test.setTimeout(120_000);
   const scenario = await launch(playwright);
   try {
     const oldToday = scenario.calendar.events.find((event) => event.dateKey === 19980103);
     expect(oldToday).toBeDefined();
-    await navigate(scenario, "Plan");
-    await active(scenario).getByRole("button", { name: "Stop Plan", exact: true }).click();
+    expect(scenario.calendar.events.length).toBeGreaterThan(1);
+    await showCalendar(scenario);
+    await scenario.page.getByRole("button", { name: "Plan details", exact: true }).click();
+    const sheet = scenario.page.locator("[data-plan-details]");
+    await sheet.getByRole("button", { name: "End Plan", exact: true }).click();
     await scenario.page
-      .getByRole("dialog", { name: "Stop this Plan?", exact: true })
-      .getByRole("button", { name: "Stop Plan", exact: true })
+      .locator("[data-end-confirm]")
+      .getByRole("button", { name: "End Plan", exact: true })
       .click();
-    await expect(
-      scenario.page.getByRole("button", { name: "Back to library", exact: true }),
-    ).toBeVisible();
+    await expect(sheet).toBeHidden({ timeout: 15_000 });
+    await expect(scenario.page.getByRole("heading", { name: "No Plan yet" })).toBeVisible();
     await scenario.backend.calendarIdle();
-    await scenario.page.getByRole("button", { name: "Back to library", exact: true }).click();
-    await scenario.page.getByRole("button", { name: "Read final details", exact: true }).click();
-    await expect(
-      scenario.page.getByRole("row", { name: "Calendar Cleanup complete", exact: true }),
-    ).toBeVisible();
     expect(scenario.calendar.events).toEqual([oldToday]);
-    await expect(
-      scenario.page.getByRole("button", { name: "Retry calendar", exact: true }),
-    ).toHaveCount(0);
   } finally {
     await close(scenario);
   }

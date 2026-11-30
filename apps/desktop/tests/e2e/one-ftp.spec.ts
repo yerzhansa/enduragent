@@ -220,9 +220,7 @@ test.describe("One FTP", () => {
     }
   });
 
-  test("shows the FTP line and FTP history on Activity review and drops Correct FTP from Change one thing", async ({
-    playwright,
-  }) => {
+  test("shows the FTP line and FTP history on Activity review", async ({ playwright }) => {
     const scenario = await launch(playwright, async (backend) => {
       const seed = await backend.seedActiveTraining();
       if (seed.planId === null) throw new TypeError("Training Plan was not activated");
@@ -254,25 +252,6 @@ test.describe("One FTP", () => {
       );
       await expect(sheet).toContainText("There is one FTP, the one in intervals.icu.");
       await sheet.getByRole("button", { name: "Close" }).click();
-
-      await nav.getByRole("button", { name: /^Plan\b/u }).click();
-      await page
-        .getByRole("region", { name: "Plan library", exact: true })
-        .getByRole("button", { name: "Change one thing", exact: true })
-        .click();
-      const editor = page
-        .locator('[data-conversation-projection^="plan-change"]')
-        .getByRole("region", { name: "What needs to change?", exact: true });
-      await expect(editor, "Change one thing editor lacks the one-FTP note").toContainText(
-        "To change your FTP, set it in intervals.icu, or use FTP history in Activity review.",
-      );
-      await editor.getByRole("combobox", { name: "Change", exact: true }).click();
-      await expect(
-        page.getByRole("option", { name: "Correct FTP" }),
-        "Change one thing still offers Correct FTP",
-      ).toHaveCount(0);
-      await snap(scenario, "one-ftp-change-editor");
-      await page.keyboard.press("Escape");
     } finally {
       await close(scenario);
     }

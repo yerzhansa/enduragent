@@ -229,19 +229,14 @@ async function build(scenario: Scenario): Promise<PlanCreationCardModel> {
 }
 
 async function showActivePlan(scenario: Scenario, name = "active-plan"): Promise<void> {
-  await scenario.page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("button", { name: "Plan", exact: true })
-    .click();
+  const navigation = scenario.page.getByRole("navigation", { name: "Main navigation" });
+  await navigation.getByRole("button", { name: "Calendar", exact: true }).click();
+  await expect(scenario.page.locator('[data-calendar-state="ready"]')).toBeVisible();
   await expect(
-    scenario.page.getByRole("heading", { name: "Plan active · week 1 of 4", exact: true }),
+    scenario.page.getByText("Improve fitness · Training Week 1 of 4", { exact: true }),
   ).toBeVisible();
-  await expect(scenario.page.getByText(/^Improve fitness · .* phase · starts /)).toBeVisible();
   await capture(scenario, name);
-  await scenario.page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("button", { name: "Chat", exact: true })
-    .click();
+  await navigation.getByRole("button", { name: "Chat", exact: true }).click();
 }
 
 async function assertActivated(

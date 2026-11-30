@@ -12,7 +12,6 @@ import { RIDE_REVIEW_NONE } from "../src/activity-review/review-controller";
 import { startCalendarPages } from "../src/page-wiring";
 import { EMPTY_CHAT_SURFACE, type ChatActions } from "../src/state/chat-slice";
 import { READY_ONBOARDING } from "../src/state/onboarding-slice";
-import { EMPTY_PLAN_SURFACE } from "../src/state/plan-slice";
 import { useEnduragentStore as store } from "../src/state/store";
 import { EMPTY_TRAINING_SURFACE } from "../src/state/training-slice";
 import { ChatView } from "../src/ui/chat/ChatView";
@@ -120,12 +119,8 @@ beforeEach(() => {
     chat: { ...EMPTY_CHAT_SURFACE, attachments: surface(null) },
     firstSync: { status: "idle" },
     training: EMPTY_TRAINING_SURFACE,
-    plan: EMPTY_PLAN_SURFACE,
     planLibrary: { status: "loading", value: null },
     planSurface: { status: "loading", value: null },
-    planFocus: null,
-    planReturnToChat: false,
-    planActions: null,
     chatActions: chatActions(),
     onboarding: READY_ONBOARDING,
   });

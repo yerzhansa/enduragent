@@ -1,14 +1,9 @@
-import type {
-  ListPlansResult,
-  PlanNavigationTarget,
-  PlanningReadModel,
-} from "@enduragent/coach-contract";
+import type { ListPlansResult, PlanningReadModel } from "@enduragent/coach-contract";
 import type { PlanLibraryState, PlanReadSurfaceState } from "../state/plan-slice";
 
 export interface PlanController {
   start(): Promise<void>;
-  refresh(afterPending?: boolean, shouldRefresh?: () => boolean): Promise<void>;
-  backToChat(): void;
+  refresh(afterPending?: boolean): Promise<void>;
   dispose(): void;
 }
 
@@ -17,18 +12,15 @@ export function createPlanController(input: {
   readonly renderLibrary: (state: PlanLibraryState) => void;
   readonly read: () => Promise<PlanningReadModel>;
   readonly render: (state: PlanReadSurfaceState) => void;
-  readonly navigate: (view: "chat" | "plan") => void;
-  readonly focus: (target: PlanNavigationTarget | null, returnToChat: boolean) => void;
 }): PlanController {
   let disposed = false;
   let value: PlanningReadModel | null = null;
   let library: ListPlansResult | null = null;
   let pending: Promise<void> | undefined;
 
-  const refresh = (afterPending = false, shouldRefresh = () => true): Promise<void> => {
-    if (disposed || !shouldRefresh()) return Promise.resolve();
-    if (pending !== undefined)
-      return afterPending ? pending.then(() => refresh(false, shouldRefresh)) : pending;
+  const refresh = (afterPending = false): Promise<void> => {
+    if (disposed) return Promise.resolve();
+    if (pending !== undefined) return afterPending ? pending.then(() => refresh()) : pending;
     input.render(value === null ? { status: "loading", value: null } : { status: "ready", value });
     const list = input
       .listPlans()
@@ -62,10 +54,6 @@ export function createPlanController(input: {
   return {
     start: refresh,
     refresh,
-    backToChat() {
-      input.focus(null, false);
-      input.navigate("chat");
-    },
     dispose() {
       disposed = true;
     },

@@ -1,11 +1,5 @@
-import { createServer } from "node:net";
 import { PlanReadModelSchema, PlanScenarioIdSchema } from "@enduragent/coach-contract";
 import { describe, expect, it } from "vitest";
-import {
-  launchDesktopFixture,
-  type DesktopFixtureScript,
-  type RunningDesktopFixture,
-} from "./helpers/desktop-fixture.js";
 import {
   PLAN_OWNED_SCENARIO_IDS,
   PLAN_QA_SCENARIOS,
@@ -23,91 +17,6 @@ import {
   createPlanQaFixtureScript,
   createPlanQaHydratedModel,
 } from "./helpers/plan-qa-live.js";
-
-const fixtureToken = "q".repeat(43);
-const hasLoopback = await new Promise<boolean>((resolveAvailability) => {
-  const server = createServer();
-  server.once("error", () => resolveAvailability(false));
-  server.listen({ host: "127.0.0.1", port: 0 }, () => {
-    server.close(() => resolveAvailability(true));
-  });
-});
-
-async function waitForPlanRender(
-  fixture: RunningDesktopFixture,
-  scenarioId: string,
-): Promise<{
-  readonly rpcScenarioId: string;
-  readonly rpcTransitions: readonly string[];
-  readonly markers: readonly string[];
-  readonly headings: readonly string[];
-  readonly actions: readonly string[];
-  readonly genericFallback: boolean;
-}> {
-  return fixture.evaluate(`
-    const scenarioId = ${JSON.stringify(scenarioId)};
-    const waitFor = async (read) => {
-      for (let attempt = 0; attempt < 240; attempt += 1) {
-        const value = await read();
-        if (value) return value;
-        await new Promise((resolveWait) => setTimeout(resolveWait, 25));
-      }
-      const visibleScenarios = [...document.querySelectorAll('[data-plan-scenario]')]
-        .map((element) => element.getAttribute('data-plan-scenario'))
-        .filter(Boolean)
-        .join(',');
-      const bodyText = document.body.innerText.replace(/\\s+/g, ' ').trim().slice(0, 500);
-      throw new Error(
-        \`timed out waiting for rendered Plan scenario \${scenarioId}; visible=\${visibleScenarios}; body=\${bodyText}\`,
-      );
-    };
-    const nav = await waitFor(() => document.querySelector('nav[aria-label="Main navigation"]'));
-    const buttons = [...nav.querySelectorAll('button')];
-    const chat = buttons.find((button) => button.textContent?.trim() === 'Chat');
-    const plan = buttons.find((button) => button.textContent?.trim().startsWith('Plan'));
-    if (!(chat instanceof HTMLButtonElement) || !(plan instanceof HTMLButtonElement)) {
-      throw new Error('Plan fixture navigation is unavailable');
-    }
-    chat.click();
-    plan.click();
-    const result = await waitFor(async () => {
-      const candidate = await window.enduragentAuth.getPlanState();
-      return candidate.status === 'ready' && candidate.state.scenarioId === scenarioId
-        ? candidate
-        : null;
-    });
-    await new Promise((resolveFrame) => requestAnimationFrame(() => requestAnimationFrame(resolveFrame)));
-    await new Promise((resolveWait) => setTimeout(resolveWait, 25));
-    const marker = document.querySelector(\`[data-plan-scenario="\${scenarioId}"]\`);
-    const visible = (element) => {
-      const style = getComputedStyle(element);
-      return !element.closest('[hidden]') && style.display !== 'none' && style.visibility !== 'hidden';
-    };
-    const scope = marker?.closest('.plan-view') ?? document.querySelector('.plan-view') ?? document;
-    const headings = [...scope.querySelectorAll('h1,h2,h3,[role="heading"]')]
-      .filter(visible)
-      .map((element) => element.textContent?.replace(/\\s+/g, ' ').trim() ?? '')
-      .filter(Boolean);
-    const actions = [...scope.querySelectorAll('button,a[href],input[type="file"]')]
-      .filter(visible)
-      .map((element) => {
-        const label = element.getAttribute('aria-label') ?? element.textContent ?? '';
-        return label.replace(/\\s+/g, ' ').trim();
-      })
-      .filter(Boolean);
-    return {
-      rpcScenarioId: result.state.scenarioId,
-      rpcTransitions: result.state.transitions.map((guard) => guard.transitionId),
-      markers: [...document.querySelectorAll('[data-plan-scenario]')]
-        .filter(visible)
-        .map((element) => element.getAttribute('data-plan-scenario') ?? '')
-        .filter(Boolean),
-      headings,
-      actions,
-      genericFallback: document.body.textContent?.includes('Your Plan is available.') ?? false,
-    };
-  `);
-}
 
 describe("Plan QA scenario registry", () => {
   it("owns exactly the 104 Plan scenarios with the accepted classifications", () => {
@@ -231,57 +140,6 @@ describe("Plan QA scenario registry", () => {
       );
     }
   });
-
-  it.skipIf(process.platform !== "darwin" || !hasLoopback)(
-    "smoke-renders every exact Plan scenario through the built Desktop fixture",
-    async () => {
-      let activeScript = createPlanQaFixtureScript("PL-S001");
-      let activeScenarioId = "PL-S001";
-      const switchingScript: DesktopFixtureScript = {
-        onRequest: (request) => {
-          const candidate = request as {
-            readonly method?: unknown;
-          };
-          if (candidate.method === "executePlanTransition") {
-            return [
-              JSON.stringify({
-                status: "completed",
-                state: createPlanQaHydratedModel(activeScenarioId),
-              }),
-            ];
-          }
-          return activeScript.onRequest(request);
-        },
-      };
-      const fixture = await launchDesktopFixture({
-        script: switchingScript,
-        token: fixtureToken,
-        width: 1180,
-        height: 820,
-        colorScheme: "light",
-        reducedMotion: true,
-        hidden: true,
-      });
-      try {
-        for (const entry of PLAN_QA_SCENARIOS) {
-          activeScenarioId = entry.id;
-          activeScript = createPlanQaFixtureScript(entry.id);
-          const rendered = await waitForPlanRender(fixture, entry.id);
-          expect(rendered.rpcScenarioId, entry.id).toBe(entry.id);
-          expect(rendered.rpcTransitions, entry.id).toEqual(entry.expectedTransitions);
-          if (rendered.markers.length > 0) expect(rendered.markers, entry.id).toContain(entry.id);
-          expect(rendered.headings.length, entry.id).toBeGreaterThan(0);
-          expect(rendered.genericFallback, entry.id).toBe(false);
-          if (entry.expectedTransitions.length > 0) {
-            expect(rendered.actions.length, entry.id).toBeGreaterThan(0);
-          }
-        }
-      } finally {
-        expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
-      }
-    },
-    180_000,
-  );
 
   it("holds requested in-flight renderer states instead of completing their entry action", () => {
     const held = [

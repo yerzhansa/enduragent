@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Browser, type Page, type PlaywrightWorkerArgs } from "@playwright/test";
 import type { PlanChangeModel } from "@enduragent/coach-contract";
+import { askForChange } from "../helpers/calendar-app.js";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
@@ -205,7 +206,7 @@ function pendingCard(scenario: Scenario) {
     .filter({ has: scenario.page.getByText("Pending", { exact: true }) });
 }
 
-async function navigate(scenario: Scenario, destination: "Chat" | "Plan") {
+async function navigate(scenario: Scenario, destination: "Chat" | "Calendar") {
   await scenario.page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name: destination, exact: true })
@@ -214,7 +215,7 @@ async function navigate(scenario: Scenario, destination: "Chat" | "Plan") {
 
 async function refreshLibrary(scenario: Scenario) {
   const before = scenario.backend.planListRequests.length;
-  await navigate(scenario, "Plan");
+  await navigate(scenario, "Calendar");
   await navigate(scenario, "Chat");
   await expect.poll(() => scenario.backend.planListRequests.length).toBeGreaterThan(before);
 }
@@ -282,12 +283,11 @@ for (const appearance of [
       await scenario.page.locator("#plan-changes-notice").scrollIntoViewIfNeeded();
       await capture(scenario, "sources-available");
 
-      await navigate(scenario, "Plan");
-      await scenario.page
-        .getByRole("region", { name: "Plan library", exact: true })
-        .getByRole("button", { name: "Change one thing", exact: true })
-        .click();
-      await changes(scenario).getByRole("button", { name: "Preview change", exact: true }).click();
+      await askForChange(scenario, "Keep Wednesday rides to 30 minutes", {
+        kind: "weekday-duration",
+        day: 3,
+        minutes: 30,
+      });
       await expect(pendingCard(scenario).getByRole("heading")).toBeFocused();
       await expect(scenario.page.locator("#plan-changes-notice")).not.toHaveText(resumedNotice);
       await refreshLibrary(scenario);

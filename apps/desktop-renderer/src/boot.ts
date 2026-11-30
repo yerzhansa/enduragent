@@ -1,17 +1,14 @@
 import { flushSync } from "react-dom";
 import { createArchiveController } from "./archive/controller";
 import { refreshOpenCalendarPage, refreshOpenFtpQuestion, startCalendarPages } from "./page-wiring";
-import { createRideAnalysisController } from "./activity-analysis/controller";
 import { createChatController } from "./chat/controller";
 import { createDesktopCoachClientProvider } from "./coach-client";
 import { createFirstSyncController } from "./first-sync";
 import { createIntervalsSignInHealth } from "./intervals-sign-in-health";
-import { readPlanReturnOnLaunch, writePlanReturnOnLaunch } from "./plan-return-storage";
 import { createArchiveViewAdapter } from "./state/adapters/archive";
 import { createChatViewAdapter } from "./state/adapters/chat";
 import { createFirstSyncViewAdapter } from "./state/adapters/first-sync";
 import { createOnboardingViewAdapter } from "./state/adapters/onboarding";
-import { closePlan, createPlanViewAdapter, readPlanHistory } from "./state/adapters/plan";
 import { createRideImportAdapter } from "./state/adapters/ride-import";
 import {
   createAthleteSettingsAdapter,
@@ -24,7 +21,7 @@ import { createTelegramSettingsAdapter } from "./state/adapters/telegram";
 import { createManualSyncViewAdapter } from "./state/adapters/sync";
 import { createTrainingViewAdapter } from "./state/adapters/training";
 import { createUpdateSettingsAdapter } from "./state/adapters/update";
-import { EMPTY_PLAN_CHANGE_SURFACE, planChangePendingCheck } from "./state/chat-slice";
+import { EMPTY_PLAN_CHANGE_SURFACE } from "./state/chat-slice";
 import { credentialDrafts } from "./state/credential-drafts";
 import { restoreManualSyncFocus } from "./state/manual-sync-focus";
 import { useEnduragentStore } from "./state/store";
@@ -60,7 +57,7 @@ import { createRideImportController, subscribeToDroppedRideImports } from "./rid
 import { createTrainingExportController } from "./training-export/controller";
 import { settleInitialSetupStatus } from "./initial-setup-status";
 import { createPlanController } from "./plan/controller";
-import { subscribePlanLibraryRefresh, takePlanCalendarRetry } from "./plan/library-refresh";
+import { subscribePlanLibraryRefresh } from "./plan/library-refresh";
 
 export type Disposer = () => void;
 
@@ -71,12 +68,6 @@ function focusComposer(): void {
 
 export function bootRenderer(): Disposer {
   const store = useEnduragentStore;
-  if (readPlanReturnOnLaunch()) store.getState().setActiveView("plan");
-  const disposePlanReturn = store.subscribe((state, previousState) => {
-    if (state.activeView !== previousState.activeView) {
-      writePlanReturnOnLaunch(state.activeView === "plan");
-    }
-  });
   const platform = rendererPlatformProjection(window.enduragentAuth.platform);
   store.getState().setOnboardingStartupSettled(false);
   const onLifecycle = (event: WindowEventMap["enduragent-lifecycle"]): void => {
@@ -86,6 +77,9 @@ export function bootRenderer(): Disposer {
     if (store.getState().onboarding.loadUnavailable) void onboarding.refresh();
   };
   window.addEventListener("enduragent-lifecycle", onLifecycle);
+  const onVisibility = (): void =>
+    store.getState().calendarCleanupActions?.windowShown(document.visibilityState === "visible");
+  window.addEventListener("visibilitychange", onVisibility);
 
   const updateAdapter = createUpdateSettingsAdapter({
     publish: (next) => store.getState().patchSettings({ update: next }),
@@ -98,30 +92,11 @@ export function bootRenderer(): Disposer {
 
   const signInHealth = createIntervalsSignInHealth(createDesktopCoachClientProvider(), store);
   const clients = signInHealth.clients;
-  const rideAnalysisController = createRideAnalysisController({
-    clients,
-    view: { render: (next) => store.getState().setRideAnalysis(next) },
-  });
-  store.getState().bindRideAnalysisActions({
-    start: () => {
-      void rideAnalysisController.start();
-    },
-    refresh: (sections) => {
-      void rideAnalysisController.load(sections, true);
-    },
-  });
   const trainingExportController = createTrainingExportController({
     transport: window.enduragentAuth,
     view: { render: (next) => store.getState().setTrainingExport(next) },
   });
   store.getState().bindTrainingExportActions(trainingExportController);
-  let selectedAnalysisRide = store.getState().selectedRide?.id ?? null;
-  const disposeRideAnalysisSelection = store.subscribe((next) => {
-    const selected = next.selectedRide?.id ?? null;
-    if (selected === selectedAnalysisRide) return;
-    selectedAnalysisRide = selected;
-    void rideAnalysisController.select(selected);
-  });
   const trainingAdapter = createTrainingViewAdapter({
     readUnits: () => store.getState().settings.units,
     publish: (next) => store.getState().setTraining(next),
@@ -136,27 +111,14 @@ export function bootRenderer(): Disposer {
     view: { render: (language) => store.getState().patchSettings({ language }) },
   });
   const planController = createPlanController({
-    listPlans: async () => (await clients.getClient()).call("plan.list", takePlanCalendarRetry()),
-    renderLibrary: (next) => {
-      const previous = store.getState().planLibrary;
-      store.getState().setPlanLibrary(next);
-      if (
-        previous.value !== null &&
-        next.status === "ready" &&
-        (previous.value.active?.planId ?? null) !== (next.value.active?.planId ?? null)
-      ) {
-        planAdapter.reload();
-      }
-    },
+    listPlans: async () => (await clients.getClient()).call("plan.list", {}),
+    renderLibrary: (next) => store.getState().setPlanLibrary(next),
     read: () => window.enduragentAuth.getPlanningReadModel(),
     render: (next) => store.getState().setPlanSurface(next),
-    navigate: (view) => store.getState().setActiveView(view),
-    focus: (target, returnToChat) => store.getState().setPlanFocus(target, returnToChat),
   });
   const trainingSyncCoordinator = createTrainingSyncCoordinator({
     clients,
     refreshTrainingContext: async () => {
-      rideAnalysisController.invalidate();
       await Promise.all([trainingContextController.refresh(), planController.refresh()]);
       refreshOpenCalendarPage(store);
       refreshOpenFtpQuestion(store, () => chatController.refreshPlanCreation());
@@ -204,22 +166,7 @@ export function bootRenderer(): Disposer {
       await Promise.all([trainingContextController.refresh(), planController.refresh()]);
     },
     refreshSpend: () => spendController.refresh(),
-    refreshPlan: async () => {
-      await planController.refresh(true);
-      try {
-        const hydration = await window.enduragentAuth.getPlanState();
-        store.getState().setPlanHydration(hydration);
-      } catch {
-        store.getState().setPlanHydration({
-          status: "failed",
-          error: {
-            code: "unavailable",
-            message: "Plan could not connect. Try again.",
-            retryable: true,
-          },
-        });
-      }
-    },
+    refreshPlan: () => planController.refresh(true),
     readTranscriptPage: (request) => window.enduragentAuth.getTranscriptPage(request),
     canChat: () => setupReady(store.getState()),
     nativeAttachments: {
@@ -246,38 +193,10 @@ export function bootRenderer(): Disposer {
     store.getState().setActiveView("chat");
   }
   store.getState().bindPlanLibraryActions({
-    closePlan: (input) => closePlan(clients, input),
-    readPlanHistory: (planId) => readPlanHistory(clients, planId),
-    refresh: () => {
-      planAdapter.reload();
-      return planController.refresh(true);
-    },
-    startCreation: () => {
-      chatController.resumeCreation(store.getState().planLibrary.value?.creation ?? null);
-      store.getState().setActiveView("chat");
-      void chatController.startPlanCreation();
-    },
-    continueCreation: (creation) => {
-      chatController.requestPlanLibraryFocus("continue");
-      void chatController.continueCreationFromLibrary(creation.creationId);
-    },
+    refresh: () => planController.refresh(true),
     changeInChat: () => {
       openPlanChangeInChat();
       requestAnimationFrame(focusComposer);
-    },
-    changeOneThingInChat: () => {
-      const state = store.getState();
-      const library = state.planLibrary.value;
-      if (
-        library?.active == null ||
-        state.planChange.busy ||
-        library.changesPaused != null ||
-        planChangePendingCheck(state.planChange, library) !== null
-      ) {
-        return;
-      }
-      openPlanChangeInChat();
-      chatController.openPlanChangeEditor();
     },
   });
   const disposePlanLibraryRefresh = subscribePlanLibraryRefresh(planController);
@@ -300,120 +219,6 @@ export function bootRenderer(): Disposer {
       chatController.pausePlanCreation();
     }
   });
-  const disposePlanToChatRefresh = store.subscribe((state, previousState) => {
-    if (previousState.activeView === "plan" && state.activeView === "chat") {
-      chatController.refreshPlanCreation();
-    }
-    const libraryTarget = state.chat.planCreationFocusRequest?.libraryTarget;
-    if (
-      previousState.activeView === "chat" &&
-      state.activeView === "plan" &&
-      libraryTarget !== undefined
-    ) {
-      chatController.requestPlanLibraryFocus(libraryTarget);
-    }
-  });
-
-  const planAdapter = createPlanViewAdapter({
-    bridge: window.enduragentAuth,
-    clients,
-    read: () => store.getState().plan,
-    publishHydration: (next) => store.getState().setPlanHydration(next),
-    publishTransition: (next) => store.getState().setPlanTransition(next),
-    publishCoach: (next) => store.getState().setPlanCoach(next),
-    publishDiscardConfirmation: (open) => store.getState().setPlanDiscardConfirmation(open),
-    publishRevisionComposer: (open) => store.getState().setPlanRevisionComposer(open),
-    publishCoursePicker: (open) => store.getState().setPlanCoursePicker(open),
-    publishDatePicker: (open) => store.getState().setPlanDatePicker(open),
-    publishSettingPending: (next) => store.getState().setPlanSettingPending(next),
-  });
-  store.getState().bindPlanningReadActions({
-    refresh: () => void planController.refresh(),
-    backToChat: () => planController.backToChat(),
-    returnToChatRequest: () => planController.backToChat(),
-  });
-  store.getState().bindPlanActions({
-    open: () => planAdapter.open(),
-    startPlan: () => store.getState().planLibraryActions?.startCreation(),
-    closeCoach: () => planAdapter.closeCoach(),
-    submitCoach: (message) => planAdapter.submitCoach(message),
-    stopCoach: () => planAdapter.stopCoach(),
-    removeQueuedCoachMessage: (id) => planAdapter.removeQueuedCoachMessage(id),
-    retryQueuedCoachTurn: (claimId) => planAdapter.retryQueuedCoachTurn(claimId),
-    answerCoachDecision: (decisionId, answer) =>
-      planAdapter.answerCoachDecision(decisionId, answer),
-    skipCoachDecision: (decisionId) => planAdapter.skipCoachDecision(decisionId),
-    saveFtp: (watts) => planAdapter.saveFtp(watts),
-    refreshFtp: () => planAdapter.refreshFtp(),
-    backToCoachInterview: () => planAdapter.backToCoachInterview(),
-    createDraft: () => planAdapter.createDraft(),
-    updateDraft: (message) => planAdapter.updateDraft(message),
-    openDiscardConfirmation: () => planAdapter.openDiscardConfirmation(),
-    closeDiscardConfirmation: () => planAdapter.closeDiscardConfirmation(),
-    discardDraft: () => planAdapter.discardDraft(),
-    openRevisionComposer: () => planAdapter.openRevisionComposer(),
-    closeRevisionComposer: () => planAdapter.closeRevisionComposer(),
-    openCoursePicker: () => planAdapter.openCoursePicker(),
-    closeCoursePicker: () => planAdapter.closeCoursePicker(),
-    chooseCourseFile: () => planAdapter.chooseCourseFile(),
-    continueWithoutCourse: () => planAdapter.continueWithoutCourse(),
-    useCourseWithoutElevation: () => planAdapter.useCourseWithoutElevation(),
-    removeCourse: () => planAdapter.removeCourse(),
-    openDatePicker: () => planAdapter.openDatePicker(),
-    closeDatePicker: () => planAdapter.closeDatePicker(),
-    recalculateStartDate: (startDate) => planAdapter.recalculateStartDate(startDate),
-    approveDraft: () => planAdapter.approveDraft(),
-    openReplacement: () => planAdapter.openReplacement(),
-    closeReplacementConfirmation: () => planAdapter.closeReplacementConfirmation(),
-    confirmReplacement: () => planAdapter.confirmReplacement(),
-    retryReplacementCleanup: () => planAdapter.retryReplacementCleanup(),
-    verifyReplacementCleanup: () => planAdapter.verifyReplacementCleanup(),
-    writeReplacementMirror: () => planAdapter.writeReplacementMirror(),
-    openReplacementActivePlan: () => planAdapter.openReplacementActivePlan(),
-    reconcilePlan: () => planAdapter.reconcilePlan(),
-    verifyReconciliation: () => planAdapter.verifyReconciliation(),
-    openSeason: () => planAdapter.openSeason(),
-    closeSeason: () => planAdapter.closeSeason(),
-    openRaceWeek: () => planAdapter.openRaceWeek(),
-    closeRaceWeek: () => planAdapter.closeRaceWeek(),
-    openReadiness: () => planAdapter.openReadiness(),
-    closeReadiness: () => planAdapter.closeReadiness(),
-    refreshReadiness: () => planAdapter.refreshReadiness(),
-    openWorkout: (workoutId) => planAdapter.openWorkout(workoutId),
-    closeWorkout: () => planAdapter.closeWorkout(),
-    resolveWorkoutMatch: (workoutId, activityId, decision) =>
-      planAdapter.resolveWorkoutMatch(workoutId, activityId, decision),
-    resolveWorkoutDrift: (workoutId, eventId, decision) =>
-      planAdapter.resolveWorkoutDrift(workoutId, eventId, decision),
-    openProposal: (proposalId) => planAdapter.openProposal(proposalId),
-    closeProposal: () => planAdapter.closeProposal(),
-    reviseProposal: (proposalId, text) => planAdapter.reviseProposal(proposalId, text),
-    approveProposal: (proposalId, expectedRevision) =>
-      planAdapter.approveProposal(proposalId, expectedRevision),
-    rejectProposal: (proposalId) => planAdapter.rejectProposal(proposalId),
-    resolvePlanningRequestDate: (requestId, resolution) =>
-      planAdapter.resolvePlanningRequestDate(requestId, resolution),
-    openHistory: () => planAdapter.openHistory(),
-    closeHistory: () => planAdapter.closeHistory(),
-    undoPlanChange: (ledgerId) => planAdapter.undoPlanChange(ledgerId),
-    openPlanSettings: () => planAdapter.openPlanSettings(),
-    closePlanSettings: () => planAdapter.closePlanSettings(),
-    setPlanSetting: (setting, value) => planAdapter.setPlanSetting(setting, value),
-    openEndConfirmation: () => planAdapter.openEndConfirmation(),
-    closeEndConfirmation: () => planAdapter.closeEndConfirmation(),
-    confirmEndPlan: () => planAdapter.confirmEndPlan(),
-    retryPlanCleanup: () => planAdapter.retryPlanCleanup(),
-    verifyPlanCleanup: () => planAdapter.verifyPlanCleanup(),
-    openRaceOutcome: () => planAdapter.openRaceOutcome(),
-    recordRaceOutcome: (outcome) => planAdapter.recordRaceOutcome(outcome),
-    openEndedConversation: () => planAdapter.openEndedConversation(),
-    closeEndedConversation: () => planAdapter.closeEndedConversation(),
-    openAttention: (attentionId) => planAdapter.openAttention(attentionId),
-    returnToCoach: () => planAdapter.returnToCoach(),
-    retry: () => planAdapter.retry(),
-  });
-  planAdapter.start();
-
   const archiveAdapter = createArchiveViewAdapter({
     publish: (next) => store.getState().setArchive(next),
   });
@@ -444,8 +249,7 @@ export function bootRenderer(): Disposer {
     }).render,
   });
   store.getState().bindChatActions({
-    openPlanChangeEditor: () => chatController.openPlanChangeEditor(),
-    backFromPlanChangeEditor: () => chatController.backFromPlanChangeEditor(),
+    closePlanChange: () => chatController.closePlanChange(),
     previewPlanChange: (intent) => void chatController.previewPlanChange(intent),
     applyPlanChange: (decision) => void chatController.applyPlanChange(decision),
     submit: (message, attachmentIds) => chatController.submit(message, attachmentIds),
@@ -498,7 +302,6 @@ export function bootRenderer(): Disposer {
     imports: rideImports,
     publish: (next) => store.getState().setRideImport(next),
     onSucceeded: () => {
-      rideAnalysisController.invalidate();
       void trainingContextController.refresh();
     },
   });
@@ -671,24 +474,19 @@ export function bootRenderer(): Disposer {
     disposed = true;
     store.getState().bindChatActions(null);
     store.getState().bindArchiveActions(null);
-    store.getState().bindPlanningReadActions(null);
-    store.getState().bindPlanActions(null);
     store.getState().bindSettingsPorts(null);
     store.getState().bindSyncActions(null);
     store.getState().bindRideImportActions(null);
-    store.getState().bindRideAnalysisActions(null);
     store.getState().bindTrainingExportActions(null);
     store.getState().bindOnboardingActions(null);
-    disposeRideAnalysisSelection();
     disposeSetupReadiness();
     disposeSpendCapResume();
-    disposePlanReturn();
-    disposePlanToChatRefresh();
     disposePlanLibraryRefresh();
     disposePendingChangeRestore();
     disposeCalendar();
     store.getState().bindPlanLibraryActions(null);
     window.removeEventListener("enduragent-lifecycle", onLifecycle);
+    window.removeEventListener("visibilitychange", onVisibility);
     window.removeEventListener("pagehide", dispose);
     desktopUpdateController.dispose();
     providerModelSettingsController.dispose();
@@ -707,12 +505,10 @@ export function bootRenderer(): Disposer {
     disposeSignInHealth();
     chatController.dispose();
     archiveController.dispose();
-    planAdapter.dispose();
     spendController.dispose();
     languageSettingsController.dispose();
     trainingContextController.dispose();
     planController.dispose();
-    rideAnalysisController.dispose();
     void clients.close();
   };
   window.addEventListener("pagehide", dispose, { once: true });

@@ -32,8 +32,7 @@ function archiveActions(): ArchiveActions {
 
 function chatActions(): ChatActions {
   return {
-    openPlanChangeEditor: vi.fn(),
-    backFromPlanChangeEditor: vi.fn(),
+    closePlanChange: vi.fn(),
     previewPlanChange: vi.fn(),
     applyPlanChange: vi.fn(),
     submit: vi.fn(),

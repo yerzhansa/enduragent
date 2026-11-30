@@ -4,7 +4,7 @@ import { Button, cn } from "@enduragent/ui";
 import { Cloud, CloudCheck, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import type { PlanCalendarRead } from "../../calendar/grid";
-import { WorkoutArchiveExportControl } from "../training/TrainingExportControls";
+import { WorkoutArchiveExportControl } from "./TrainingExportControls";
 import { useCalendarText, type CalendarText } from "./calendar-text";
 import { WorkoutContentDetail, WorkoutContentMeta } from "./WorkoutContent";
 import { WorkoutNote } from "./WorkoutNote";

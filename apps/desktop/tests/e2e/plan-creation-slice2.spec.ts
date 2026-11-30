@@ -2,10 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, type Browser, type Page, type PlaywrightWorkerArgs } from "@playwright/test";
-import {
-  GetPlanStateRpcResultSchema,
-  type PlanCreationCardModel,
-} from "@enduragent/coach-contract";
+import type { PlanCreationCardModel } from "@enduragent/coach-contract";
 import { launchDesktopFixture, type RunningDesktopFixture } from "../helpers/desktop-fixture.js";
 import { PlanCreationBackend } from "../helpers/plan-creation-backend.js";
 
@@ -711,9 +708,7 @@ for (const appearance of [
   });
 }
 
-test("preserves ordinary Chat, Past chats, and active Plan editing during creation", async ({
-  playwright,
-}) => {
+test("preserves ordinary Chat and Past chats during creation", async ({ playwright }) => {
   const scenario = await launch(playwright, {
     width: 1180,
     height: 820,
@@ -723,16 +718,7 @@ test("preserves ordinary Chat, Past chats, and active Plan editing during creati
   const navigation = scenario.page.getByRole("navigation", { name: "Main navigation" });
   const composer = scenario.page.getByRole("combobox", { name: "Message your coach" });
   const historyText = "Keep Sunday easy if recovery slips.";
-  const readPlanFacts = async () => {
-    const frames = await scenario.backend.script.onRequest({ method: "getPlanState", params: {} });
-    const result = GetPlanStateRpcResultSchema.parse(JSON.parse(frames[0] ?? "null"));
-    if (result.status !== "ready") throw new TypeError("Active Plan is unavailable");
-    const state = { ...result.state, data: { ...result.state.data } };
-    delete state.data.returnFocusId;
-    return state;
-  };
   try {
-    const originalPlan = await readPlanFacts();
     await expect(scenario.page.getByText(historyText, { exact: true })).toBeVisible();
     await startFitnessGoal(scenario);
     await expect(composer).toHaveValue("");
@@ -753,26 +739,11 @@ test("preserves ordinary Chat, Past chats, and active Plan editing during creati
       scenario.page.getByRole("main", { name: "Past chats" }).getByRole("combobox"),
     ).toHaveCount(0);
     await navigation.getByRole("button", { name: "Chat", exact: true }).click();
-    await expect(composer).toHaveValue("Keep this ordinary Chat draft.");
-    await navigation.getByRole("button", { name: "Plan", exact: true }).click();
-    await scenario.page.getByRole("button", { name: "Plan history", exact: true }).click();
-    await scenario.page.getByRole("button", { name: "Open settings", exact: true }).click();
-    await expect(
-      scenario.page.getByRole("heading", { name: "Plan settings", exact: true }),
-    ).toBeVisible();
-    await expect(
-      scenario.page.getByRole("switch", { name: "Weekly review", exact: true }),
-    ).toBeEnabled();
-    await scenario.page.getByRole("button", { name: "Back to history", exact: true }).click();
-    await scenario.page.getByRole("button", { name: "Back to Plan", exact: true }).click();
-    expect(await readPlanFacts()).toEqual(originalPlan);
-    await navigation.getByRole("button", { name: "Chat", exact: true }).click();
     expect(await scenario.backend.inspect()).toEqual(creation);
     await expect(composer).toHaveValue("Keep this ordinary Chat draft.");
     await relaunch(scenario, playwright);
     await expect(scenario.page.getByText(historyText, { exact: true })).toBeVisible();
     expect(await scenario.backend.inspect()).toEqual(creation);
-    expect(await readPlanFacts()).toEqual(originalPlan);
   } finally {
     await close(scenario);
   }

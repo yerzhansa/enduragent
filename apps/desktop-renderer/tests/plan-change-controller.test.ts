@@ -176,6 +176,9 @@ function harness(result: unknown, changes: PlanChangeModel[] = [change]) {
     setSurface(patch: Partial<PlanChangeSurfaceState>) {
       surface = { ...surface, ...patch };
     },
+    openChange() {
+      surface = { ...surface, open: true, textRouting: true, planId: "plan-active" };
+    },
     setChanges(changes: PlanChangeModel[]) {
       library = { ...library, changes };
     },
@@ -190,12 +193,11 @@ describe("Plan Change controller", () => {
     "shows the pause notice without an alert after a sync-stale %s rejection",
     async (action) => {
       const h = harness({ status: "rejected", reason: "sync-stale" });
-      h.controller.openPlanChangeEditor();
+      h.openChange();
       if (action === "preview")
         await h.controller.previewPlanChange(PlanChangeIntentSchema.parse(change.intent));
       else await h.controller.applyPlanChange("apply");
       expect(h.surface()).toMatchObject({
-        editorOpen: false,
         busy: false,
         error: null,
         notice: PLAN_CHANGES_PAUSED_NOTICE,
@@ -225,8 +227,6 @@ describe("Plan Change controller", () => {
   it("blocks preview and apply from the library flag but permits Cancel", async () => {
     const h = harness({ status: "cancelled", changeId: change.changeId, version: 8 });
     h.pause();
-    h.controller.openPlanChangeEditor();
-    expect(h.surface().editorOpen).toBe(false);
     await h.controller.previewPlanChange(PlanChangeIntentSchema.parse(change.intent));
     await h.controller.previewPlanChange({ kind: "inverse", changeId: "applied-change" });
     await h.controller.applyPlanChange("apply");
@@ -238,20 +238,14 @@ describe("Plan Change controller", () => {
     );
   });
 
-  it("opens and backs out of the editor with explicit focus requests", () => {
+  it("leaves Change with a focus request for the composer", () => {
     const h = harness(null);
-    h.controller.openPlanChangeEditor();
-    expect(h.surface()).toMatchObject({
-      open: true,
-      planId: "plan-active",
-      editorOpen: true,
-      focusRequest: { target: "editor", revision: 1 },
-    });
-    h.controller.backFromPlanChangeEditor();
+    h.openChange();
+    h.controller.closePlanChange();
     expect(h.surface()).toMatchObject({
       open: false,
-      editorOpen: false,
-      focusRequest: { target: "change", revision: 2 },
+      textRouting: false,
+      focusRequest: { target: "change", revision: 1 },
     });
   });
 
@@ -259,8 +253,8 @@ describe("Plan Change controller", () => {
     "routes ordinary text to the coach after Back leaves Change with pending preview: %s",
     async (pending) => {
       const h = harness(null, pending ? [change] : []);
-      h.controller.openPlanChangeEditor();
-      h.controller.backFromPlanChangeEditor();
+      h.openChange();
+      h.controller.closePlanChange();
       expect(await h.controller.submit("How is my fitness progressing?")).toBe(true);
       expect(h.call).toHaveBeenCalledWith(
         "enqueueChatMessage",
@@ -273,9 +267,9 @@ describe("Plan Change controller", () => {
 
   it("routes text back into Change after reopening an exited editor", async () => {
     const h = harness({ status: "previewed", change, version: 8 });
-    h.controller.openPlanChangeEditor();
-    h.controller.backFromPlanChangeEditor();
-    h.controller.openPlanChangeEditor();
+    h.openChange();
+    h.controller.closePlanChange();
+    h.openChange();
     await h.controller.submit("my ftp is 220");
     expect(h.call).toHaveBeenCalledWith(
       "plan_change.preview",
@@ -293,13 +287,12 @@ describe("Plan Change controller", () => {
         changeId: change.changeId,
         version: 8,
       });
-      h.controller.openPlanChangeEditor();
+      h.openChange();
       h.refresh.mockImplementation(async () => h.setChanges([]));
       await h.controller.applyPlanChange(decision);
       expect(h.surface()).toMatchObject({
         open: true,
         textRouting: false,
-        editorOpen: false,
         notice:
           decision === "apply"
             ? "Change applied locally. Training now matches the confirmed preview."
@@ -317,7 +310,7 @@ describe("Plan Change controller", () => {
 
   it("keeps Change open if another pending preview remains after applying", async () => {
     const h = harness({ status: "applied", changeId: change.changeId, version: 8 });
-    h.controller.openPlanChangeEditor();
+    h.openChange();
     h.refresh.mockImplementation(async () =>
       h.setChanges([{ ...change, changeId: "another-preview" }]),
     );
@@ -337,7 +330,7 @@ describe("Plan Change controller", () => {
         },
         pending ? [change] : [],
       );
-      h.controller.openPlanChangeEditor();
+      h.openChange();
       await h.controller.submit("some change request");
       expect(h.controller.openNewConversation()).toBe(true);
       await h.controller.confirmNewConversation();
@@ -357,7 +350,7 @@ describe("Plan Change controller", () => {
     "drops an in-flight preview after New conversation when it completes with %s",
     async (completion) => {
       const h = harness({ status: "previewed", change, version: 8 }, []);
-      h.controller.openPlanChangeEditor();
+      h.openChange();
       await h.controller.submit("my ftp is 220");
       h.call.mockClear();
       h.refresh.mockClear();
@@ -395,7 +388,7 @@ describe("Plan Change controller", () => {
 
   it("previews with the summary version, refreshes, and focuses the preview", async () => {
     const h = harness({ status: "previewed", change, version: 8 }, []);
-    h.controller.openPlanChangeEditor();
+    h.openChange();
     await h.controller.previewPlanChange(PlanChangeIntentSchema.parse(change.intent));
     expect(h.call).toHaveBeenCalledWith(
       "plan_change.preview",
@@ -409,7 +402,6 @@ describe("Plan Change controller", () => {
     );
     expect(h.refresh).toHaveBeenCalledOnce();
     expect(h.surface()).toMatchObject({
-      editorOpen: false,
       busy: false,
       error: null,
       notice: "Review the exact changes before confirming.",
@@ -436,7 +428,6 @@ describe("Plan Change controller", () => {
     );
     expect(h.surface()).toMatchObject({
       busy: false,
-      editorOpen: false,
       focusRequest: { target: "preview" },
     });
     await h.controller.previewPlanChange(intent);
@@ -470,10 +461,9 @@ describe("Plan Change controller", () => {
         window: { start: "1998-09-07", end: "1998-09-13" },
       });
       if (refreshFails) h.refresh.mockRejectedValue(new Error("unavailable"));
-      h.controller.openPlanChangeEditor();
+      h.openChange();
       await h.controller.previewPlanChange(PlanChangeIntentSchema.parse(change.intent));
       expect(h.surface()).toMatchObject({
-        editorOpen: true,
         busy: false,
         error: null,
         notice:
@@ -586,7 +576,7 @@ describe("Plan Change controller", () => {
     async (message) => {
       const h = harness({ status: "previewed", change, version: 8 }, []);
       h.setTodayChoice();
-      h.controller.openPlanChangeEditor();
+      h.openChange();
       expect(await h.controller.submit(message)).toBe(true);
       expect(h.call).toHaveBeenCalledWith(
         "plan_change.preview",
@@ -611,7 +601,7 @@ describe("Plan Change controller", () => {
   it("clears the submitted draft before the preview returns so newer text survives", async () => {
     const h = harness(null, []);
     h.setTodayChoice(todayChoice);
-    h.controller.openPlanChangeEditor();
+    h.openChange();
     const order: string[] = [];
     const original = h.call.getMockImplementation();
     h.call.mockImplementation(async (method: string, request: unknown): Promise<never> => {
@@ -640,7 +630,7 @@ describe("Plan Change controller", () => {
         [],
       );
       h.setTodayChoice(choice);
-      h.controller.openPlanChangeEditor();
+      h.openChange();
       expect(await h.controller.submit("what should i ride today?")).toBe(true);
       expect(h.surface().notice).toBe("No eligible Workout can be selected today.");
       expect(h.call).toHaveBeenCalledWith(
@@ -677,7 +667,7 @@ describe("Plan Change controller", () => {
     async (scope) => {
       const h = harness(null, []);
       h.setTodayChoice();
-      if (scope === "attachments") h.controller.openPlanChangeEditor();
+      if (scope === "attachments") h.openChange();
       const attachmentIds = scope === "attachments" ? ["attachment-workout"] : [];
       expect(await h.controller.submit("what should i ride today?", attachmentIds)).toBe(true);
       expect(h.call).toHaveBeenCalledWith(
@@ -724,7 +714,7 @@ describe("Plan Change controller", () => {
     async (state) => {
       const h = harness(null, []);
       h.setTodayChoice();
-      h.controller.openPlanChangeEditor();
+      h.openChange();
       if (state === "busy") h.setSurface({ busy: true });
       else h.pause();
       expect(await h.controller.submit("what should i ride today?")).toBe(false);
@@ -749,7 +739,7 @@ describe("Plan Change controller", () => {
     "Ask for one change at a time.",
   ])("renders the backend rejection as a notice: %s", async (explanation) => {
     const h = harness({ status: "rejected", reason: "unsupported-request", explanation }, []);
-    h.controller.openPlanChangeEditor();
+    h.openChange();
     await h.controller.submit("some request");
     expect(h.surface()).toMatchObject({ busy: false, error: null, notice: explanation });
     expect(h.render.mock.lastCall?.[0].messages).toContainEqual(
@@ -762,7 +752,7 @@ describe("Plan Change controller", () => {
   it("keeps host validation explanations in a text request notice", async () => {
     const explanation = "This Plan has no remaining Workouts on Wednesday.";
     const h = harness({ status: "rejected", reason: "invalid-intent", explanation }, []);
-    h.controller.openPlanChangeEditor();
+    h.openChange();
     await h.controller.submit("no training on wednesdays");
     expect(h.surface()).toMatchObject({ busy: false, error: null, notice: explanation });
     h.controller.dispose();
@@ -770,7 +760,7 @@ describe("Plan Change controller", () => {
 
   it("reserves one attempt while saving the draft and uses a new command for the next submission", async () => {
     const h = harness({ status: "previewed", change, version: 8 }, []);
-    h.controller.openPlanChangeEditor();
+    h.openChange();
     const first = h.controller.submit("my ftp is 220");
     expect(await h.controller.submit("my ftp is 230")).toBe(false);
     await first;
@@ -844,9 +834,9 @@ describe("Plan Change controller", () => {
     "shows %s preview rejection for %j",
     async (reason, intent, error) => {
       const h = harness({ status: "rejected", reason });
-      h.controller.openPlanChangeEditor();
+      h.openChange();
       await h.controller.previewPlanChange(intent);
-      expect(h.surface()).toMatchObject({ editorOpen: true, busy: false, error });
+      expect(h.surface()).toMatchObject({ busy: false, error });
       expect(h.refresh).toHaveBeenCalledTimes(reason === "stale-version" ? 1 : 0);
     },
   );
@@ -912,7 +902,7 @@ describe("Plan Change controller", () => {
       h.refresh.mockImplementation(async () => h.updateVersion(8));
       await h.controller.applyPlanChange("apply");
       expect(h.refresh).toHaveBeenCalledOnce();
-      h.controller.openPlanChangeEditor();
+      h.openChange();
       await h.controller.previewPlanChange(PlanChangeIntentSchema.parse(change.intent));
       expect(h.call).toHaveBeenNthCalledWith(
         2,
@@ -1051,7 +1041,7 @@ describe("Plan Change controller", () => {
   it("keeps a newer composer draft typed while a text submission is still starting", async () => {
     const h = harness({ status: "previewed", change, version: 8 }, []);
     h.setTodayChoice();
-    h.controller.openPlanChangeEditor();
+    h.openChange();
     const submission = h.controller.submit("wednesdays at most 30 minutes");
     h.controller.saveAttachmentDraftText("newer composer text");
     expect(await submission).toBe(true);
@@ -1073,7 +1063,7 @@ describe("Plan Change controller", () => {
   it("preserves the backend Supporting Event validation explanation in the editor", async () => {
     const explanation = "The event date conflicts with a confirmed training limit.";
     const h = harness({ status: "rejected", reason: "invalid-intent", explanation });
-    h.controller.openPlanChangeEditor();
+    h.openChange();
     await h.controller.previewPlanChange({
       kind: "supporting-event",
       operation: "add",
@@ -1081,7 +1071,7 @@ describe("Plan Change controller", () => {
       date: "1998-09-13",
       role: "Training",
     });
-    expect(h.surface()).toMatchObject({ editorOpen: true, error: explanation, busy: false });
+    expect(h.surface()).toMatchObject({ error: explanation, busy: false });
   });
 
   it("uses event validation copy before sending malformed parameters", async () => {
@@ -1152,11 +1142,11 @@ describe("typed Plan Change checks", () => {
       wait.then(() => ({ status: "checked", planId: "plan-active", pendingCheck: failed })),
       [],
     );
-    h.controller.openPlanChangeEditor();
+    h.openChange();
     const preview = h.controller.previewPlanChange({ kind: "text", text: busy.submission.text });
     await vi.waitFor(() => expect(h.call).toHaveBeenCalled());
     h.emitCheck({ type: "answer-check", planId: "plan-active", pendingCheck: busy });
-    expect(h.surface()).toMatchObject({ busy: true, editorOpen: false, pendingCheck: busy });
+    expect(h.surface()).toMatchObject({ busy: true, pendingCheck: busy });
     await expect(h.controller.submit("A competing change")).resolves.toBe(false);
     release();
     await preview;

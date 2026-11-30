@@ -73,7 +73,7 @@ describe("Windows parity scenario manifests", () => {
         (scenario) => scenario.automation === "deterministic",
       ).length,
       vmOnly: collection.scenarios.filter((scenario) => scenario.automation === "vm-only").length,
-    }).toEqual({ total: 138, deterministic: 110, vmOnly: 28 });
+    }).toEqual({ total: 127, deterministic: 100, vmOnly: 27 });
     expect(new Set(collection.scenarios.map((scenario) => scenario.id)).size).toBe(
       collection.scenarios.length,
     );
@@ -116,20 +116,13 @@ describe("Windows parity scenario manifests", () => {
       "training.import.picker",
       "training.import.drop-routing",
       "training.import.progress-results",
-      "training.view.panel-inventory",
-      "training.view.readiness-states",
       "training.view.context-recovery",
-      "training.ride-review.navigation",
-      "training.ride-review.local-analysis",
-      "training.ride-review.analysis-recovery",
-      "training.view.anchor-load-plan-adherence",
       "training.export.activity-formats",
       "training.export.workout-formats",
       "training.export.cancellation-failures",
       "training.sync.lifecycle",
       "training.sync.retryable-recovery",
       "training.sync.protocol-failure",
-      "training.ride-review.temporary-failure",
       "training.sidebar.sync-chip",
       "telegram.setup.clipboard-connect",
       "telegram.setup.refusal-recovery",

@@ -8,6 +8,7 @@ import {
   type Page,
   type PlaywrightWorkerArgs,
 } from "@playwright/test";
+import type { PlanChangeIntent } from "@enduragent/coach-contract";
 import { launchDesktopFixture, type RunningDesktopFixture } from "./desktop-fixture.js";
 import { createMemoryPlanCalendar } from "./plan-calendar-fake.js";
 import { PlanCreationBackend } from "./plan-creation-backend.js";
@@ -75,19 +76,13 @@ export async function launch(
       hidden: true,
       routeChatAttachmentComposer: true,
     });
-    await fixture.setViewport(1280, 860);
-    const browser = await playwright.chromium.connectOverCDP(fixture.remoteDebuggingUrl);
-    const page = browser
-      .contexts()[0]
-      ?.pages()
-      .find((candidate) => candidate.url().startsWith("enduragent://app/"));
-    if (page === undefined) throw new TypeError("Calendar renderer is unavailable");
-    await expect(page.locator("[data-shell]")).toHaveAttribute("data-onboarding", "settled", {
-      timeout: 30_000,
-    });
-    await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
-    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-    return { calendar, backend, fixture, scratch, browser, page };
+    return {
+      calendar,
+      backend,
+      fixture,
+      scratch,
+      ...(await connect(playwright, fixture, today, colorScheme)),
+    };
   } catch (error) {
     try {
       await fixture?.close();
@@ -100,6 +95,33 @@ export async function launch(
     }
     throw error;
   }
+}
+
+async function connect(
+  playwright: Playwright,
+  fixture: RunningDesktopFixture,
+  today: string,
+  colorScheme: "light" | "dark" = "light",
+): Promise<{ browser: Browser; page: Page }> {
+  await fixture.setViewport(1280, 860);
+  const browser = await playwright.chromium.connectOverCDP(fixture.remoteDebuggingUrl);
+  const page = browser
+    .contexts()[0]
+    ?.pages()
+    .find((candidate) => candidate.url().startsWith("enduragent://app/"));
+  if (page === undefined) throw new TypeError("Calendar renderer is unavailable");
+  await expect(page.locator("[data-shell]")).toHaveAttribute("data-onboarding", "settled", {
+    timeout: 30_000,
+  });
+  await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
+  await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+  return { browser, page };
+}
+
+export async function relaunch(playwright: Playwright, scenario: Scenario, today: string) {
+  await scenario.browser.close();
+  await scenario.fixture.relaunch(() => scenario.backend.reopen());
+  Object.assign(scenario, await connect(playwright, scenario.fixture, today));
 }
 
 export async function close(scenario: Scenario) {
@@ -122,6 +144,40 @@ export async function openCalendar(scenario: Scenario) {
   await expect(entry, "the sidebar has no Calendar page").toBeVisible();
   await entry.click();
   await expect(scenario.page.locator('[data-calendar-state="ready"]')).toBeVisible();
+}
+
+export async function askCoachToChange(page: Page) {
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: "Calendar", exact: true })
+    .click();
+  await expect(page.locator('[data-calendar-state="ready"]')).toBeVisible();
+  await page
+    .locator("[data-approve-sheet]")
+    .getByRole("button", { name: "Not now", exact: true })
+    .click();
+  await page.getByRole("button", { name: /^Week 1, /u }).click();
+  await page.locator("[data-workout-id]").first().click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Ask the coach to change it", exact: true })
+    .click();
+  await expect(page.locator("#message")).toHaveValue(/^Please change “/u);
+}
+
+export async function askForChange(
+  scenario: { readonly page: Page; readonly backend: PlanCreationBackend },
+  text: string,
+  intent: PlanChangeIntent,
+) {
+  scenario.backend.checker.understand(text, intent);
+  await askCoachToChange(scenario.page);
+  await scenario.page.locator("#message").fill(text);
+  await scenario.page.getByRole("button", { name: "Send message", exact: true }).click();
+  await scenario.page
+    .getByRole("region", { name: "Did I read this right?", exact: true })
+    .getByRole("button", { name: "Confirm", exact: true })
+    .click();
 }
 
 export async function snap(scenario: Scenario, name: string, part?: Locator) {

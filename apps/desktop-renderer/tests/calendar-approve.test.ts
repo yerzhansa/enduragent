@@ -135,6 +135,7 @@ function approveHarness(reply: PlanCalendarRpcResult | Error) {
     return { status: "sending" };
   });
   const libraryChanged = vi.fn();
+  const leftRemoval = vi.fn();
   const readStartFtp = vi.fn(async (): Promise<PlanCalendarRpcResult> => ({
     status: "start-ftp",
     startFtp: null,
@@ -143,6 +144,7 @@ function approveHarness(reply: PlanCalendarRpcResult | Error) {
     approve,
     readStartFtp,
     sendAgain,
+    leftRemoval,
     libraryChanged,
     refresh,
     later: (run) => {
@@ -161,6 +163,7 @@ function approveHarness(reply: PlanCalendarRpcResult | Error) {
     approve,
     readStartFtp,
     libraryChanged,
+    leftRemoval,
     sendAgain,
     last: () => states.at(-1),
   };
@@ -275,6 +278,36 @@ describe("the Replace Approve", () => {
     expect(test.last()).toEqual({ kind: "closed" });
   });
 
+  it("hands the failed removal to the Calendar banner after Not now", async () => {
+    const test = approveHarness({ status: "approved", weeks: [1, 2] });
+    test.controller.observe(replacingRead("held"), "idle");
+    test.controller.notNow();
+    expect(test.leftRemoval).not.toHaveBeenCalled();
+    test.controller.open({ kind: "first-weeks" });
+    await test.controller.approve();
+    test.controller.observe(replacingRead("failed"), "idle");
+    expect(test.last()).toMatchObject({ kind: "remove-failed" });
+    test.controller.notNow();
+    expect(test.leftRemoval).toHaveBeenCalledOnce();
+    expect(test.last()).toEqual({ kind: "closed" });
+  });
+
+  it("hands the removal to the Calendar banner after Not now while it is still removing", async () => {
+    const test = approveHarness({ status: "approved", weeks: [1, 2] });
+    test.controller.observe(replacingRead("held"), "idle");
+    await test.controller.approve();
+    expect(test.last()).toMatchObject({ kind: "sending", removing: 2 });
+    test.controller.notNow();
+    expect(test.leftRemoval).toHaveBeenCalledOnce();
+
+    const plain = approveHarness({ status: "approved", weeks: [1, 2] });
+    plain.controller.observe(waitingRead(), "idle");
+    await plain.controller.approve();
+    expect(plain.last()).toMatchObject({ kind: "sending" });
+    plain.controller.notNow();
+    expect(plain.leftRemoval).not.toHaveBeenCalled();
+  });
+
   it("keeps the athlete's changes unless they tick them, and moves on once the removal is done", async () => {
     const test = approveHarness({ status: "approved", weeks: [1, 2] });
     test.controller.observe(replacingRead("held"), "idle");
@@ -386,6 +419,7 @@ describe("the Approve controller", () => {
         }),
       readStartFtp: async () => ({ status: "start-ftp", startFtp: null }),
       sendAgain: async () => ({ status: "sending" }),
+      leftRemoval: vi.fn(),
       libraryChanged: vi.fn(),
       refresh: vi.fn(),
       later: () => vi.fn(),

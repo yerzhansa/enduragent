@@ -18,7 +18,7 @@ import {
   type ChatActions,
 } from "../src/state/chat-slice";
 import { READY_ONBOARDING } from "../src/state/onboarding-slice";
-import { EMPTY_PLAN_SURFACE, type PlanLibraryActions } from "../src/state/plan-slice";
+import type { PlanLibraryActions } from "../src/state/plan-slice";
 import { useEnduragentStore as store } from "../src/state/store";
 import { EMPTY_TRAINING_SURFACE } from "../src/state/training-slice";
 import { ChatView } from "../src/ui/chat/ChatView";
@@ -99,14 +99,13 @@ function makeChatActions() {
     );
   });
   const submit = vi.fn(async (_message: string) => true);
-  const backFromPlanChangeEditor = vi.fn(() => {
+  const closePlanChange = vi.fn(() => {
     const current = store.getState().planChange;
     store.setState({
       planChange: {
         ...current,
         open: false,
         textRouting: false,
-        editorOpen: false,
         error: null,
         focusRequest: { target: "change", revision: (current.focusRequest?.revision ?? 0) + 1 },
       },
@@ -115,12 +114,12 @@ function makeChatActions() {
   const actions: Record<string, unknown> = {
     saveAttachmentDraftText,
     submit,
-    backFromPlanChangeEditor,
+    closePlanChange,
   };
   return {
     saveAttachmentDraftText,
     submit,
-    backFromPlanChangeEditor,
+    closePlanChange,
     proxy: new Proxy(actions, {
       get: (target, property: string) => target[property] ?? vi.fn(),
     }) as never as ChatActions,
@@ -212,13 +211,9 @@ beforeEach(() => {
     chat: { ...EMPTY_CHAT_SURFACE, attachments: surface(null) },
     firstSync: { status: "idle" },
     training: EMPTY_TRAINING_SURFACE,
-    plan: EMPTY_PLAN_SURFACE,
     planLibrary: { status: "ready", value: activeLibrary() },
     planLibraryActions: makePlanLibraryActions(),
     planSurface: { status: "loading", value: null },
-    planFocus: null,
-    planReturnToChat: false,
-    planActions: null,
     chatActions: actions.proxy,
     onboarding: READY_ONBOARDING,
   });
@@ -286,7 +281,7 @@ describe("Calendar workout card Ask with clean Plan-change draft", () => {
     await user.type(composer(), " shorten by 15 min");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(actions.backFromPlanChangeEditor).toHaveBeenCalledOnce();
+    expect(actions.closePlanChange).toHaveBeenCalledOnce();
     expect(store.getState().planChange.textRouting).toBe(false);
     await waitFor(() => expect(composer()).toHaveValue("Keep my earlier question"), SETTLED);
     expect(screen.queryByText(SET_ASIDE_NOTICE)).toBeNull();

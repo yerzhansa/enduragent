@@ -172,11 +172,8 @@ function storedWorkouts(stored: Stored) {
   );
 }
 
-const ftpElsewhere =
-  "To change your FTP, set it in intervals.icu, or use FTP history in Activity review.";
-
 for (const appearance of appearances) {
-  test(`offers no Correct FTP and keeps a past FTP change undoable at ${appearance.width} in ${appearance.colorScheme}`, async ({
+  test(`keeps a past FTP change undoable at ${appearance.width} in ${appearance.colorScheme}`, async ({
     playwright,
   }) => {
     test.setTimeout(120_000);
@@ -190,38 +187,12 @@ for (const appearance of appearances) {
           (change) => change.changeId === past.changeId,
         )?.diff ?? [];
       expect(pastDiff.length).toBeGreaterThan(0);
-      await scenario.page
-        .getByRole("navigation", { name: "Main navigation" })
-        .getByRole("button", { name: "Plan", exact: true })
-        .click();
-      const library = scenario.page.getByRole("region", { name: "Plan library", exact: true });
-      await library.getByRole("button", { name: "Read Plan details", exact: true }).click();
-      await expect(scenario.page.getByRole("heading", { level: 1, name: "Plan" })).toBeVisible();
-      await expect(scenario.page.getByText(/confirmed FTP/u)).toHaveCount(0);
-      await capture(scenario, "plan-details");
-      await library.getByRole("button", { name: "Change one thing", exact: true }).click();
+      const navigation = scenario.page.getByRole("navigation", { name: "Main navigation" });
+      await navigation.getByRole("button", { name: "Calendar", exact: true }).click();
+      await navigation.getByRole("button", { name: "Chat", exact: true }).click();
       const applied = changeCard(scenario, changeTitle, "Applied");
       await expect(applied.getByRole("button", { name: "Undo", exact: true })).toBeVisible();
-      const editor = changes(scenario).getByRole("region", {
-        name: "What needs to change?",
-        exact: true,
-      });
-      await expect(editor).toContainText(ftpElsewhere);
-      await capture(scenario, "editor-note");
-      await editor.getByRole("combobox", { name: "Change", exact: true }).click();
-      const options = scenario.page.getByRole("option");
-      await expect(options).toHaveText([
-        "Weekday duration cap",
-        "Weekday unavailable",
-        "No hard training on a weekday",
-        "Weekly duration cap",
-        "Longest-Workout cap",
-        "Supporting Event",
-      ]);
-      await expect(scenario.page.getByRole("option", { name: changeTitle })).toHaveCount(0);
-      await capture(scenario, "editor");
-      await scenario.page.keyboard.press("Escape");
-      await editor.getByRole("button", { name: "Back", exact: true }).click();
+      await capture(scenario, "applied-ftp-change");
       await applied.getByRole("button", { name: "Undo", exact: true }).click();
       const inverse = changeCard(scenario, inverseTitle, "Pending");
       await expect(inverse.getByRole("heading")).toBeFocused();

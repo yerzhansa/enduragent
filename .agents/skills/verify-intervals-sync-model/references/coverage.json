@@ -13,7 +13,7 @@
     "apps/desktop-renderer/src/boot.ts :: refreshTrainingContext: async () =>": "4f14dc2c3892",
     "apps/desktop-renderer/src/boot.ts :: refreshQuietly: () =>": "f48a693f3c0a",
     "apps/desktop-renderer/src/activity-review/wiring.ts :: written: () => {": "641a8130d857",
-    "apps/desktop-renderer/src/activity-analysis/controller.ts :: export function createRideAnalysisController(": "7397fbac5c44",
+    "apps/desktop-renderer/src/activity-review/wiring.ts :: export function startActivityReview(": "8031fcd7ccce",
     "apps/desktop-renderer/src/chat/controller.ts :: const failProtocol = (): void =>": "2882b3304fa7",
     "apps/desktop-renderer/src/chat/controller.ts :: const failProtocol = (): void => #2": "2882b3304fa7",
     "apps/desktop-renderer/src/intervals-sign-in-health.ts :: follow(coordinator, focusTarget) {": "655c0d0068a1",
