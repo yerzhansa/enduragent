@@ -78,7 +78,7 @@ describe("the ride detail controller", () => {
     answers[1]?.(SETTLED);
     await refreshed;
 
-    expect(calls).toEqual(["open", "poll"]);
+    expect(calls).toEqual(["open", "open"]);
     expect(states.at(-1)).toEqual({
       kind: "ready",
       activityId: RIDE,

@@ -18,8 +18,9 @@ CONSTANTS
   ReplaceGuardsEnding,         \* calendar/wiring.ts:150 guards detailsEnding(calendarDetails) in replace()
   WorkoutActionsPairNote,      \* calendar/wiring.ts:187,191,195,202,209 pairs note.sheetOpen with workout open/close
   AutoOpenRechecksChat,        \* calendar/wiring.ts:266,269 checks activeView === "chat" in microtask
-  OpenerCancelledOnOtherSheet, \* calendar/wiring.ts: details/change/move/workout open cancels pending opener
-  OpenerCancelledOnNavOrLeave  \* calendar/wiring.ts: leaving Calendar or paging weeks cancels pending opener
+  OpenerCancelledOnOtherSheet, \* calendar/wiring.ts: details/change/move/workout/approve open cancels pending opener
+                               \* (the Approve sheet has no variable here; its open shares this flag)
+  OpenerCancelledOnNavOrLeave  \* calendar/wiring.ts: leaving Calendar or paging weeks (Previous/Next/Today/Season strip) cancels pending opener
 
 Workouts == {"wA", "wB"}
 Weeks == {"w1", "w2"}
@@ -286,7 +287,7 @@ CalendarReadResolves ==
        autoOpenedFromChat
      >>
 
-\* Athlete clicks Previous / Next / Today week button on Calendar (calendar/wiring.ts:231-233).
+\* Athlete clicks Previous / Next / Today or a Season strip week on Calendar (calendar/wiring.ts bindCalendarActions).
 ClickPageWeek ==
   \E wk \in Weeks :
     /\ view = "calendar"

@@ -359,6 +359,7 @@ describe("opening the Calendar from Chat", () => {
     ["Plan details", () => state().calendarDetailsActions?.open(PLAN_ID)],
     ["Changed in intervals.icu", () => state().calendarChangeActions?.open(PLAN_ID, workoutId(1))],
     ["Move", () => state().calendarMoveActions?.request(PLAN_ID, workoutId(1), 19980117, false)],
+    ["Approve", () => state().calendarApproveActions?.open({ kind: "first-weeks" })],
   ] as const)(
     "%s, opened on the Calendar while an Open workout read is still in flight, gets no workout sheet over it",
     async (_name, openSheet) => {
@@ -403,10 +404,12 @@ describe("opening the Calendar from Chat", () => {
   });
 
   it.each([
-    ["Previous", () => state().calendarActions?.previous(), 19971229],
-    ["Next", () => state().calendarActions?.next(), 19980112],
+    ["Previous week", () => state().calendarActions?.previous(), 19971229],
+    ["Next week", () => state().calendarActions?.next(), 19980112],
+    ["Today", () => state().calendarActions?.today(), 19980105],
+    ["A Season strip week", () => state().calendarActions?.showWeekOf(19980126), 19980119],
   ] as const)(
-    "%s week, clicked while an Open workout read is still in flight, stays on that week with no sheet",
+    "%s, clicked while an Open workout read is still in flight, stays on the week it shows with no sheet",
     async (_name, page, firstRowStart) => {
       const test = connected({ deferReads: true });
       state().setActiveView("calendar");

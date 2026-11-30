@@ -84,7 +84,10 @@ export function startCalendar(
     publish: (next) => store.getState().setCalendarSettings(next),
   });
   store.getState().bindCalendarApproveActions({
-    open: (scope) => approve.open(scope),
+    open: (scope) => {
+      opener.cancel();
+      approve.open(scope);
+    },
     setRemoveChanges: (remove) => approve.setRemoveChanges(remove),
     approve: () => void approve.approve(),
     notNow: () => approve.notNow(),
@@ -249,7 +252,10 @@ export function startCalendar(
       opener.cancel();
       void controller.today();
     },
-    showWeekOf: (dateKey) => void controller.showWeekOf(dateKey),
+    showWeekOf: (dateKey) => {
+      opener.cancel();
+      void controller.showWeekOf(dateKey);
+    },
     openThisWeek: () => {
       clearFor(null);
       if (store.getState().activeView === "calendar") void controller.today();

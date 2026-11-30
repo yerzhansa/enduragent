@@ -133,7 +133,7 @@ export function createRideDetailController(deps: RideDetailControllerDeps): Ride
     },
     async refresh() {
       if (state.kind === "none") return;
-      await again(state.activityId, false);
+      await again(state.activityId, state.kind === "loading");
     },
     dispose() {
       disposed = true;
