@@ -96,9 +96,8 @@ export async function createPhrasebook(input: {
   const [english, catalog] = await Promise.all([loadCatalog("en"), loadCatalog(tag)]);
   const instance = createInstance();
   await instance.init({
-    showSupportNotice: false,
     lng: tag,
-    initImmediate: false,
+    initAsync: false,
     fallbackLng: "en",
     load: "currentOnly",
     resources: { en: { translation: english }, [tag]: { translation: catalog } },
