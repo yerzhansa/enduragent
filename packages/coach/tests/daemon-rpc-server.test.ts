@@ -38,8 +38,6 @@ import {
   type PlanCreationOperations,
   type PlanChangeOperations,
   type PlanningReadOperations,
-  type PlanningOperations,
-  type PlanReadModel,
   type SpendSummary,
   type TelegramControlSnapshot,
   type TurnEvent,
@@ -78,30 +76,6 @@ const state: AthleteState = {
   recentActivities: [],
   plannedWorkouts: [],
   wellness: {},
-};
-
-const planState: PlanReadModel = {
-  schemaVersion: 1,
-  scenarioId: "PL-S001",
-  lifecycle: "none",
-  planId: null,
-  revision: 0,
-  title: "Plan",
-  summary: "No active Plan",
-  projection: "no-plan",
-  transitions: [{ transitionId: "PL-T01", status: "available", reason: null }],
-  reconciliation: {
-    status: "not-applicable",
-    created: 0,
-    pending: 0,
-    failed: 0,
-    total: 0,
-    currentThrough: null,
-    error: null,
-  },
-  attention: { count: 0, destination: "none", items: [] },
-  activeOperation: null,
-  data: {},
 };
 
 const unansweredDecision = {
@@ -151,27 +125,6 @@ const operations: CoachOperations &
     byteLength: 4_096,
     suggestedFilename: "synthetic.fit",
     contentType: "application/octet-stream",
-  }),
-  getActivityAnalysis: async ({ canonicalActivityId }) => ({
-    schemaVersion: 1,
-    activity: {
-      id: canonicalActivityId,
-      workoutId: "b".repeat(64),
-      sessionSequence: 0,
-      isMultisport: false,
-      sport: "cycling",
-      subSport: null,
-      isTransition: false,
-      startEpochSeconds: 899_985_600,
-      timezoneOffsetSeconds: 0,
-      localDate: "1998-07-06",
-      elapsedSeconds: 3_600,
-      timerSeconds: 3_500,
-      movingSeconds: 3_400,
-      distanceMeters: 40_000,
-    },
-    revision: "c".repeat(64),
-    sections: { aerobicDrift: { kind: "unavailable", reason: "unsupported" } },
   }),
   importFiles: async ({ paths }) => ({
     schemaVersion: 2,
@@ -228,7 +181,6 @@ const operations: CoachOperations &
   "plan.close": async () => ({ status: "rejected", reason: "no-active-plan" }),
   "plan_change.preview": async () => ({ status: "rejected", reason: "no-active-plan" }),
   "plan_change.apply": async () => ({ status: "rejected", reason: "no-active-plan" }),
-  "plan.history": async () => null,
   getPlanningReadModel: async () => ({
     schemaVersion: 1,
     status: "no-plan",
@@ -802,7 +754,7 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
     await privileged.close();
   });
 
-  it("accepts the first-frame token and projects engine plus activity-analysis methods", async () => {
+  it("accepts the first-frame token and projects engine plus operation methods", async () => {
     const token = "x".repeat(43);
     const calls: string[] = [];
     const rpc = createCoachRpcServer({
@@ -899,10 +851,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
           calls.push("plan_change.apply");
           return { status: "rejected", reason: "no-active-plan" };
         },
-        "plan.history": async () => {
-          calls.push("plan.history");
-          return null;
-        },
         getPlanningReadModel: async () => {
           calls.push("getPlanningReadModel");
           return { schemaVersion: 1, status: "no-plan", asOfDateKey: 20260826, plan: null };
@@ -910,10 +858,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
         exportTrainingFile: async (request, signal) => {
           calls.push("exportTrainingFile");
           return operations.exportTrainingFile!(request, signal);
-        },
-        getActivityAnalysis: async (request) => {
-          calls.push("getActivityAnalysis");
-          return operations.getActivityAnalysis!(request);
         },
       },
     });
@@ -1021,12 +965,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
           decision: "apply",
         },
       },
-      { id: 44, method: "plan.history", params: { planId: "01ARZ3NDEKTSV4RRFFQ69G5FAV" } },
-      {
-        id: 5,
-        method: "getActivityAnalysis",
-        params: { canonicalActivityId: "a".repeat(64), sections: ["aerobic-drift"] },
-      },
       {
         id: 6,
         method: "exportTrainingFile",
@@ -1064,8 +1002,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       "plan.close",
       "plan_change.preview",
       "plan_change.apply",
-      "plan.history",
-      "getActivityAnalysis",
       "exportTrainingFile",
     ]);
     await client.close();
@@ -1633,44 +1569,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
         id: "intervals-preflight-detach",
         method: "verify_intervals_credential",
         params: { api_key: "synthetic-candidate-key" },
-      }),
-    );
-    await started.promise;
-
-    const closed = new Promise<void>((resolve) => client.ws.once("close", () => resolve()));
-    client.ws.close();
-    await closed;
-    await vi.waitFor(() => expect(operationSignal?.aborted).toBe(true));
-
-    await client.close();
-  });
-
-  it("aborts activity analysis when its requesting connection detaches", async () => {
-    const token = "x".repeat(43);
-    const started = deferred<void>();
-    let operationSignal: AbortSignal | undefined;
-    const getActivityAnalysis = vi.fn(async (_request, signal?: AbortSignal): Promise<never> => {
-      operationSignal = signal;
-      started.resolve(undefined);
-      return await new Promise<never>((_resolve, reject) => {
-        signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
-      });
-    });
-    const rpc = createCoachRpcServer({
-      engine: engine(),
-      operations: { ...operations, getActivityAnalysis },
-      token,
-      owner: "app-supervised",
-    });
-    const client = await openSocket(rpc);
-    client.ws.send(JSON.stringify(createClientHandshakeFrame(token)));
-    await client.frames.next();
-    client.ws.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: "activity-analysis-detach",
-        method: "getActivityAnalysis",
-        params: { canonicalActivityId: "a".repeat(64), sections: ["aerobic-drift"] },
       }),
     );
     await started.promise;
@@ -2267,133 +2165,12 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
     await client.close();
   });
 
-  it("returns an explicit unsupported Planning result when operations are not installed", async () => {
+  it("dispatches the strict Plan request list for Chat", async () => {
     const token = "x".repeat(43);
-    const rpc = createCoachRpcServer({
-      engine: engine(),
-      token,
-      owner: "app-supervised",
-    });
-    const client = await openSocket(rpc);
-    client.ws.send(JSON.stringify(createClientHandshakeFrame(token)));
-    await client.frames.next();
-
-    for (const request of [
-      { jsonrpc: "2.0", id: "plan-read", method: "getPlanState", params: {} },
-      {
-        jsonrpc: "2.0",
-        id: "plan-write",
-        method: "executePlanTransition",
-        params: { transitionId: "PL-T01", commandId: "command-1", sourceConversationId: null },
-      },
-    ]) {
-      client.ws.send(JSON.stringify(request));
-      expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
-        id: request.id,
-        result: { status: "unsupported-capability", capability: "planning" },
-      });
-    }
-
-    await client.close();
-  });
-
-  it("dispatches strict Planning operations and request-correlated progress", async () => {
-    const token = "x".repeat(43);
-    const getPlanState = vi.fn(async (_request: Record<string, never>) => ({
-      status: "ready" as const,
-      state: planState,
-    }));
-    const executePlanTransition = vi.fn(
-      async (
-        request: Parameters<NonNullable<PlanningOperations["executePlanTransition"]>>[0],
-        onEvent?: Parameters<NonNullable<PlanningOperations["executePlanTransition"]>>[1],
-      ) => {
-        onEvent?.({
-          commandId: request.commandId,
-          transitionId: request.transitionId,
-          operationId: "operation-1",
-          phase: "completed",
-          completed: 1,
-          total: 1,
-        });
-        return { status: "completed" as const, state: planState };
-      },
-    );
-    const planning: PlanningOperations = { getPlanState, executePlanTransition };
-    const rpc = createCoachRpcServer({
-      engine: engine(),
-      operations: { ...operations, ...planning },
-      token,
-      owner: "app-supervised",
-    });
-    const client = await openSocket(rpc);
-    client.ws.send(JSON.stringify(createClientHandshakeFrame(token)));
-    await client.frames.next();
-
-    client.ws.send(
-      JSON.stringify({ jsonrpc: "2.0", id: "plan-read", method: "getPlanState", params: {} }),
-    );
-    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
-      id: "plan-read",
-      result: { status: "ready", state: { scenarioId: "PL-S001" } },
-    });
-
-    const command = {
-      transitionId: "PL-T01" as const,
-      commandId: "command-1",
-      sourceConversationId: null,
-    };
-    client.ws.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: "plan-write",
-        method: "executePlanTransition",
-        params: command,
-      }),
-    );
-    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
-      method: "coach.planProgress",
-      params: {
-        requestId: "plan-write",
-        requestMethod: "executePlanTransition",
-        event: { transitionId: "PL-T01", phase: "completed" },
-      },
-    });
-    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
-      id: "plan-write",
-      result: { status: "completed", state: { scenarioId: "PL-S001" } },
-    });
-    expect(getPlanState).toHaveBeenCalledWith({});
-    expect(executePlanTransition).toHaveBeenCalledWith(command, expect.any(Function));
-
-    await client.close();
-  });
-
-  it("dispatches strict Chat-to-Plan request delivery operations", async () => {
-    const token = "x".repeat(43);
-    const createPlanningRequest = vi.fn(async () => ({
-      status: "rejected" as const,
-      reason: "invalid_request" as const,
-    }));
-    const createWorkoutPlanningRequest = vi.fn(async () => ({
-      status: "rejected" as const,
-      reason: "invalid_request" as const,
-    }));
-    const getPlanningRequest = vi.fn(async () => ({ status: "missing" as const }));
-    const retryPlanningRequest = vi.fn(async () => ({ status: "missing" as const }));
-    const resumePlanningRequests = vi.fn(async () => ({ deliveries: [] }));
     const listPlanningRequests = vi.fn(async () => ({ deliveries: [], planCreation: null }));
     const rpc = createCoachRpcServer({
       engine: engine(),
-      operations: {
-        ...operations,
-        createPlanningRequest,
-        createWorkoutPlanningRequest,
-        getPlanningRequest,
-        retryPlanningRequest,
-        resumePlanningRequests,
-        listPlanningRequests,
-      },
+      operations: { ...operations, listPlanningRequests },
       token,
       owner: "app-supervised",
     });
@@ -2401,78 +2178,33 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
     client.ws.send(JSON.stringify(createClientHandshakeFrame(token)));
     await client.frames.next();
 
-    const payload = {
-      requestId: "request-1",
-      kind: "plan_question",
-      intent: "Review the current week.",
-      source: { chatId: "desktop", messageId: "message-1" },
-      sourceSnapshot: {
-        capturedAt: "1998-08-24T08:00:00.000Z",
-        attachment: null,
-        selectedWorkout: null,
-      },
-    };
-    for (const request of [
-      { id: "create-request", method: "createPlanningRequest", params: { payload } },
-      {
-        id: "create-workout-request",
-        method: "createWorkoutPlanningRequest",
-        params: {
-          requestId: "request-workout",
-          intent: "Review Tempo 3 × 12.",
-          source: {
-            chatId: "desktop",
-            messageId: "message-workout",
-            attachmentId: "attachment-1",
-          },
-        },
-      },
-      { id: "get-request", method: "getPlanningRequest", params: { requestId: "request-1" } },
-      { id: "retry-request", method: "retryPlanningRequest", params: { requestId: "request-1" } },
-      { id: "resume-requests", method: "resumePlanningRequests", params: {} },
-      { id: "list-requests", method: "listPlanningRequests", params: { chatId: "desktop" } },
-    ]) {
-      client.ws.send(JSON.stringify({ jsonrpc: "2.0", ...request }));
-      expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
-        id: request.id,
-        result:
-          request.method === "createPlanningRequest" ||
-          request.method === "createWorkoutPlanningRequest"
-            ? { status: "rejected", reason: "invalid_request" }
-            : request.method === "resumePlanningRequests" ||
-                request.method === "listPlanningRequests"
-              ? { deliveries: [] }
-              : { status: "missing" },
-      });
-    }
-    expect(createPlanningRequest).toHaveBeenCalledWith({ payload });
-    expect(createWorkoutPlanningRequest).toHaveBeenCalledWith({
-      requestId: "request-workout",
-      intent: "Review Tempo 3 × 12.",
-      source: {
-        chatId: "desktop",
-        messageId: "message-workout",
-        attachmentId: "attachment-1",
-      },
+    client.ws.send(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: "list-requests",
+        method: "listPlanningRequests",
+        params: { chatId: "desktop" },
+      }),
+    );
+    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
+      id: "list-requests",
+      result: { deliveries: [], planCreation: null },
     });
-    expect(getPlanningRequest).toHaveBeenCalledWith({ requestId: "request-1" });
-    expect(retryPlanningRequest).toHaveBeenCalledWith({ requestId: "request-1" });
-    expect(resumePlanningRequests).toHaveBeenCalledWith({});
     expect(listPlanningRequests).toHaveBeenCalledWith({ chatId: "desktop" });
 
     client.ws.send(
       JSON.stringify({
         jsonrpc: "2.0",
         id: "invalid-request",
-        method: "resumePlanningRequests",
-        params: { extra: true },
+        method: "listPlanningRequests",
+        params: { chatId: "desktop", extra: true },
       }),
     );
     expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
       id: "invalid-request",
       error: { code: -32602, message: "Invalid params" },
     });
-    expect(resumePlanningRequests).toHaveBeenCalledOnce();
+    expect(listPlanningRequests).toHaveBeenCalledOnce();
     await client.close();
   });
 
@@ -2686,7 +2418,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       status: "rejected",
       reason: "no-active-plan",
     }));
-    const readHistory = vi.fn(async () => null);
     const activatePlanCreation = vi.fn<PlanCreationOperations["plan_creation.activate"]>(
       async () => activationResult,
     );
@@ -2698,7 +2429,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
         "plan.close": closePlan,
         "plan_change.preview": previewPlanChange,
         "plan_change.apply": applyPlanChange,
-        "plan.history": readHistory,
         "plan_creation.start": startPlanCreation,
         "plan_creation.answer": answerPlanCreation,
         "plan_creation.preview": previewPlanCreation,
@@ -2748,7 +2478,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       planId: activationResult.planId,
       expectedVersion: 1,
     };
-    const historyParams = { planId: activationResult.planId };
     for (const { result, ...request } of [
       {
         id: "start",
@@ -2818,12 +2547,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
         params: changeApplyParams,
         result: { status: "rejected", reason: "no-active-plan" },
       },
-      {
-        id: "history",
-        method: "plan.history",
-        params: historyParams,
-        result: null,
-      },
     ]) {
       renderer.ws.send(JSON.stringify({ jsonrpc: "2.0", ...request }));
       expect(parseCoachRpcEnvelope(await renderer.frames.next())).toEqual({
@@ -2841,7 +2564,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
     expect(closePlan).toHaveBeenCalledWith(closeParams);
     expect(previewPlanChange).toHaveBeenCalledWith(changePreviewParams, expect.any(Function));
     expect(applyPlanChange).toHaveBeenCalledWith(changeApplyParams);
-    expect(readHistory).toHaveBeenCalledWith(historyParams);
 
     const typedAnswerParams = {
       commandId: "typed-answer",
@@ -2924,11 +2646,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
         method: "plan_change.apply",
         params: { ...changeApplyParams, extra: true },
       },
-      {
-        id: "invalid-history",
-        method: "plan.history",
-        params: { ...historyParams, extra: true },
-      },
     ]) {
       renderer.ws.send(JSON.stringify({ jsonrpc: "2.0", ...request }));
       expect(parseCoachRpcEnvelope(await renderer.frames.next())).toMatchObject({
@@ -2944,176 +2661,6 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
     expect(previewPlanChange).toHaveBeenCalledOnce();
     expect(applyPlanChange).toHaveBeenCalledOnce();
     await renderer.close();
-  });
-
-  it.each([
-    {
-      name: "command id",
-      events: [
-        {
-          commandId: "command-2",
-          transitionId: "PL-T01" as const,
-          operationId: "operation-1",
-          phase: "completed" as const,
-          completed: 1,
-          total: 1,
-        },
-      ],
-      acceptedOperationId: null,
-      validEvents: 0,
-    },
-    {
-      name: "transition id",
-      events: [
-        {
-          commandId: "command-1",
-          transitionId: "PL-T02" as const,
-          operationId: "operation-1",
-          phase: "completed" as const,
-          completed: 1,
-          total: 1,
-        },
-      ],
-      acceptedOperationId: null,
-      validEvents: 0,
-    },
-    {
-      name: "progress operation id",
-      events: [
-        {
-          commandId: "command-1",
-          transitionId: "PL-T01" as const,
-          operationId: "operation-1",
-          phase: "queued" as const,
-          completed: 0,
-          total: 1,
-        },
-        {
-          commandId: "command-1",
-          transitionId: "PL-T01" as const,
-          operationId: "operation-2",
-          phase: "completed" as const,
-          completed: 1,
-          total: 1,
-        },
-      ],
-      acceptedOperationId: null,
-      validEvents: 1,
-    },
-    {
-      name: "accepted operation id",
-      events: [
-        {
-          commandId: "command-1",
-          transitionId: "PL-T01" as const,
-          operationId: "operation-1",
-          phase: "completed" as const,
-          completed: 1,
-          total: 1,
-        },
-      ],
-      acceptedOperationId: "operation-2",
-      validEvents: 1,
-    },
-  ])(
-    "rejects Planning $name correlation mismatches",
-    async ({ events, acceptedOperationId, validEvents }) => {
-      const token = "x".repeat(43);
-      const rpc = createCoachRpcServer({
-        engine: engine(),
-        operations: {
-          ...operations,
-          executePlanTransition: async (_request, onEvent) => {
-            for (const event of events) onEvent?.(event);
-            return acceptedOperationId === null
-              ? { status: "completed", state: planState }
-              : { status: "accepted", operationId: acceptedOperationId, state: planState };
-          },
-        },
-        token,
-        owner: "app-supervised",
-      });
-      const client = await openSocket(rpc);
-      client.ws.send(JSON.stringify(createClientHandshakeFrame(token)));
-      await client.frames.next();
-      client.ws.send(
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id: "plan-write",
-          method: "executePlanTransition",
-          params: {
-            transitionId: "PL-T01",
-            commandId: "command-1",
-            sourceConversationId: null,
-          },
-        }),
-      );
-      for (let index = 0; index < validEvents; index += 1) {
-        expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
-          method: "coach.planProgress",
-        });
-      }
-      expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
-        jsonrpc: "2.0",
-        id: "plan-write",
-        error: { code: -32603, message: "Internal error" },
-      });
-      await client.close();
-    },
-  );
-
-  it("ignores Planning progress emitted after the transition result", async () => {
-    const token = "x".repeat(43);
-    let emitLate: Parameters<NonNullable<PlanningOperations["executePlanTransition"]>>[1];
-    const rpc = createCoachRpcServer({
-      engine: engine(),
-      operations: {
-        ...operations,
-        getPlanState: async () => ({ status: "ready", state: planState }),
-        executePlanTransition: async (_request, onEvent) => {
-          emitLate = onEvent;
-          return { status: "completed", state: planState };
-        },
-      },
-      token,
-      owner: "app-supervised",
-    });
-    const client = await openSocket(rpc);
-    client.ws.send(JSON.stringify(createClientHandshakeFrame(token)));
-    await client.frames.next();
-    client.ws.send(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: "plan-write",
-        method: "executePlanTransition",
-        params: {
-          transitionId: "PL-T01",
-          commandId: "command-1",
-          sourceConversationId: null,
-        },
-      }),
-    );
-    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
-      id: "plan-write",
-      result: { status: "completed" },
-    });
-    emitLate?.({
-      commandId: "command-1",
-      transitionId: "PL-T01",
-      operationId: "operation-1",
-      phase: "completed",
-      completed: 1,
-      total: 1,
-    });
-    await turn();
-    client.ws.send(
-      JSON.stringify({ jsonrpc: "2.0", id: "plan-read", method: "getPlanState", params: {} }),
-    );
-    expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
-      id: "plan-read",
-      result: { status: "ready" },
-    });
-    await client.close();
   });
 
   it("uses authoritative protocol errors, recoverable ids, and method lookup order", async () => {
@@ -3371,7 +2918,12 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
       resumed: true,
     }));
     const getChatQueue = vi.fn(async () => ({ schemaVersion: 1 as const, revision: 0, items: [] }));
-    const getActivityAnalysis = vi.fn(operations.getActivityAnalysis!);
+    const getPlanningReadModel = vi.fn(async () => ({
+      schemaVersion: 1 as const,
+      status: "no-plan" as const,
+      asOfDateKey: 20260826,
+      plan: null,
+    }));
     const rpc = createCoachRpcServer({
       engine: engine({
         chat,
@@ -3383,7 +2935,7 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
         resumeCoachDecision,
         getChatQueue,
       }),
-      operations: { ...operations, getActivityAnalysis },
+      operations: { ...operations, getPlanningReadModel },
       token,
       owner: "app-supervised",
     });
@@ -3510,15 +3062,15 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
       JSON.stringify({
         jsonrpc: "2.0",
         id,
-        method: "getActivityAnalysis",
-        params: { canonicalActivityId: "a".repeat(64), sections: ["aerobic-drift"] },
+        method: "getPlanningReadModel",
+        params: {},
       }),
     );
     expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
       id,
-      result: { schemaVersion: 1, sections: { aerobicDrift: { kind: "unavailable" } } },
+      result: { status: "no-plan", plan: null },
     });
-    expect(getActivityAnalysis).toHaveBeenCalledOnce();
+    expect(getPlanningReadModel).toHaveBeenCalledOnce();
     await client.close();
   });
 

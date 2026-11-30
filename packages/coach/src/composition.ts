@@ -1777,7 +1777,6 @@ export async function createLocalCoachComposition(
       "plan.calendar": createPlanCalendarOperations(calendarDeps)["plan.calendar"],
       ...planChangeOperations,
       "plan_change.apply": kickAfter(planChangeOperations["plan_change.apply"]),
-      "plan.history": planCreationOperations["plan.history"],
       "plan_creation.start": planCreationOperations["plan_creation.start"],
       "plan_creation.answer": planCreationOperations["plan_creation.answer"],
       "plan_creation.preview": planCreationOperations["plan_creation.preview"],

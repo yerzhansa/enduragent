@@ -2,7 +2,6 @@ import type {
   CoachOperations,
   PlanChangeOperations,
   PlanCreationOperations,
-  PlanningOperations,
   PlanningReadOperations,
   PlanningRequestOperations,
 } from "@enduragent/coach-contract";
@@ -13,5 +12,4 @@ export type LocalCoachOperations = CoachOperations &
   PlanningRequestOperations &
   PlanCreationOperations &
   PlanChangeOperations &
-  PlanCalendarOperations &
-  PlanningOperations;
+  PlanCalendarOperations;

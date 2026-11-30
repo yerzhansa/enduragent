@@ -653,7 +653,6 @@ test("shows an old transcript without its Plan request cards, then replaces the 
       page.getByText("That change is best reviewed in Plan.", { exact: true }),
     ).toBeVisible();
     await expect(page.locator("[data-planning-request-id]")).toHaveCount(0);
-    expect(scenario.backend.legacyPlanRequestCalls).toEqual([]);
   } finally {
     await close(scenario);
   }

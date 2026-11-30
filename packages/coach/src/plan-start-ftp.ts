@@ -235,20 +235,3 @@ export async function readPlanStartRecord(
     ? { kind: "by-feel" }
     : { kind: parsed.outcome, watts: parsed.watts };
 }
-
-export function startFtpOutcomeDetail(
-  choice: PlanStartFtpChoice,
-  outcome: PlanStartFtpRecord | null,
-): string {
-  switch (outcome?.kind) {
-    case undefined:
-    case "attempted":
-      return `${choice.watts} W, not set: the Plan ended before you approved it`;
-    case "written":
-      return `${outcome.watts} W, set in intervals.icu when you approved your Plan`;
-    case "icu-has":
-      return `${outcome.watts} W from intervals.icu`;
-    case "by-feel":
-      return "None for now, targets by feel";
-  }
-}

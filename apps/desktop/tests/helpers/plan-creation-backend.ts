@@ -2,7 +2,6 @@ import { ScriptedAnswerChecker } from "./answer-check-translator.js";
 import {
   ListPlansParamsSchema,
   PlanCloseRpcParamsSchema,
-  PlanHistoryParamsSchema,
   PlanCreationDraftSchema,
   PlanChangePreviewRpcParamsSchema,
   PlanChangeApplyRpcParamsSchema,
@@ -149,7 +148,6 @@ export class PlanCreationBackend {
   }[] = [];
   readonly planListRequests: ScriptRequest[] = [];
   readonly oldPlanRequests: PlanningRequestDelivery[] = [];
-  readonly legacyPlanRequestCalls: string[] = [];
   readonly verdictRequests: CoachTextFacts[] = [];
   readonly verdictReplies: string[] = [];
   private readonly verdicts: RideVerdictModel = {
@@ -323,10 +321,6 @@ export class PlanCreationBackend {
         if (request.method === "listArchivedConversations") {
           return response({ schemaVersion: 1, conversations: pastChats, truncated: false });
         }
-        if (request.method === "resumePlanningRequests") {
-          this.legacyPlanRequestCalls.push(request.method);
-          return response({ deliveries: [] });
-        }
         if (request.method === "listPlanningRequests") {
           if (this.planningRequestsReadFails) {
             throw new Error("Synthetic Plan request read failure");
@@ -396,11 +390,6 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
             await this.calendarOperations()["plan.calendar"](
               PlanCalendarRpcParamsSchema.parse(request.params),
             ),
-          );
-        }
-        if (request.method === "plan.history") {
-          return response(
-            await this.requireHost()["plan.history"](PlanHistoryParamsSchema.parse(request.params)),
           );
         }
         if (request.method === "plan_change.preview") {

@@ -19,7 +19,6 @@ import {
   COACH_RPC_METHOD_REGISTRY,
   AthleteHomeIdentitySchema,
   CoachOperationProgressNotificationEnvelopeSchema,
-  CoachPlanProgressNotificationEnvelopeSchema,
   CoachRpcRequestEnvelopeSchema,
   CoachTurnEventNotificationEnvelopeSchema,
   JsonRpcErrorResponseEnvelopeSchema,
@@ -44,7 +43,6 @@ import {
   type DaemonOwner,
   type GetSpendSummaryRpcParams,
   type JsonRpcId,
-  type PlanningOperations,
   type SetDailySpendCapRpcParams,
   type SpendSummary,
 } from "@enduragent/coach-contract";
@@ -307,8 +305,7 @@ export interface CoachRpcServerInput {
     PlanningRequestOperations &
     PlanCreationOperations &
     PlanChangeOperations &
-    PlanLibraryOperations &
-    PlanningOperations;
+    PlanLibraryOperations;
   readonly spend: SpendRpcHandlers;
   readonly selfTestOperations: CoachSelfTestOperations;
   readonly telegram: DesktopTelegramController;
@@ -539,8 +536,6 @@ const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
   "plan.calendar",
   "plan_change.preview",
   "plan_change.apply",
-  "plan.history",
-  "getActivityAnalysis",
   "importFiles",
   "sync",
   "getSetupStatus",
@@ -553,13 +548,6 @@ const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
   "getSpendSummary",
   "setDailySpendCap",
   "selfTest",
-  "getPlanState",
-  "executePlanTransition",
-  "createPlanningRequest",
-  "createWorkoutPlanningRequest",
-  "getPlanningRequest",
-  "retryPlanningRequest",
-  "resumePlanningRequests",
   "listPlanningRequests",
   "plan_creation.start",
   "plan_creation.answer",
@@ -1353,7 +1341,6 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
             break;
           case "plan.list":
           case "plan.close":
-          case "plan.history":
           case "plan.calendar":
             try {
               result = await callPlanLibraryMethod(
@@ -1403,22 +1390,6 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
                 throw new TypeError("Plan Change apply operation is unavailable.");
               }
               result = await input.operations["plan_change.apply"](request);
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "getActivityAnalysis":
-            try {
-              const request = COACH_RPC_METHOD_REGISTRY.getActivityAnalysis.requestSchema.parse(
-                generic.data.params,
-              );
-              if (input.operations.getActivityAnalysis === undefined) {
-                throw new TypeError("Activity analysis operation is unavailable.");
-              }
-              result = await input.operations.getActivityAnalysis(
-                request,
-                state.detachController.signal,
-              );
             } catch (error) {
               invocationFailure = { error };
             }
@@ -1817,76 +1788,6 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
               invocationFailure = { error };
             }
             break;
-          case "createPlanningRequest":
-            try {
-              if (input.operations.createPlanningRequest === undefined) {
-                throw new TypeError("Planning request creation is unavailable.");
-              }
-              result = await input.operations.createPlanningRequest(
-                COACH_RPC_METHOD_REGISTRY.createPlanningRequest.requestSchema.parse(
-                  generic.data.params,
-                ),
-              );
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "createWorkoutPlanningRequest":
-            try {
-              if (input.operations.createWorkoutPlanningRequest === undefined) {
-                throw new TypeError("Workout Planning request creation is unavailable.");
-              }
-              result = await input.operations.createWorkoutPlanningRequest(
-                COACH_RPC_METHOD_REGISTRY.createWorkoutPlanningRequest.requestSchema.parse(
-                  generic.data.params,
-                ),
-              );
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "getPlanningRequest":
-            try {
-              if (input.operations.getPlanningRequest === undefined) {
-                throw new TypeError("Planning request read is unavailable.");
-              }
-              result = await input.operations.getPlanningRequest(
-                COACH_RPC_METHOD_REGISTRY.getPlanningRequest.requestSchema.parse(
-                  generic.data.params,
-                ),
-              );
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "retryPlanningRequest":
-            try {
-              if (input.operations.retryPlanningRequest === undefined) {
-                throw new TypeError("Planning request retry is unavailable.");
-              }
-              result = await input.operations.retryPlanningRequest(
-                COACH_RPC_METHOD_REGISTRY.retryPlanningRequest.requestSchema.parse(
-                  generic.data.params,
-                ),
-              );
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "resumePlanningRequests":
-            try {
-              if (input.operations.resumePlanningRequests === undefined) {
-                throw new TypeError("Planning request recovery is unavailable.");
-              }
-              result = await input.operations.resumePlanningRequests(
-                COACH_RPC_METHOD_REGISTRY.resumePlanningRequests.requestSchema.parse(
-                  generic.data.params,
-                ),
-              );
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
           case "listPlanningRequests":
             try {
               if (input.operations.listPlanningRequests === undefined) {
@@ -1993,81 +1894,6 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
                 );
                 return;
               }
-              invocationFailure = { error };
-            }
-            break;
-          case "getPlanState":
-            try {
-              const request = COACH_RPC_METHOD_REGISTRY.getPlanState.requestSchema.parse(
-                generic.data.params,
-              );
-              result = input.operations.getPlanState
-                ? await input.operations.getPlanState(request)
-                : { status: "unsupported-capability", capability: "planning" };
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "executePlanTransition":
-            try {
-              const request = COACH_RPC_METHOD_REGISTRY.executePlanTransition.requestSchema.parse(
-                generic.data.params,
-              );
-              let operationId: string | undefined;
-              let progressOpen = true;
-              if (input.operations.executePlanTransition) {
-                let operationResult: unknown;
-                try {
-                  operationResult = await input.operations.executePlanTransition(
-                    request,
-                    (event) => {
-                      if (!progressOpen || eventFailure !== undefined) return;
-                      try {
-                        const parsedEvent =
-                          COACH_RPC_METHOD_REGISTRY.executePlanTransition.eventSchema.parse(event);
-                        if (
-                          parsedEvent.commandId !== request.commandId ||
-                          parsedEvent.transitionId !== request.transitionId ||
-                          (operationId !== undefined && parsedEvent.operationId !== operationId)
-                        ) {
-                          throw new Error("Planning progress correlation mismatch");
-                        }
-                        operationId = parsedEvent.operationId;
-                        const notification = CoachPlanProgressNotificationEnvelopeSchema.parse({
-                          jsonrpc: "2.0",
-                          method: "coach.planProgress",
-                          params: {
-                            requestId: generic.data.id,
-                            requestMethod: "executePlanTransition",
-                            event: parsedEvent,
-                          },
-                        });
-                        void enqueueSerialized(state, serializeCoachRpcEnvelope(notification));
-                      } catch (error) {
-                        eventFailure = { error };
-                      }
-                    },
-                  );
-                } finally {
-                  progressOpen = false;
-                }
-                const parsedResult =
-                  COACH_RPC_METHOD_REGISTRY.executePlanTransition.responseSchema.parse(
-                    operationResult,
-                  );
-                if (
-                  parsedResult.status === "accepted" &&
-                  operationId !== undefined &&
-                  parsedResult.operationId !== operationId
-                ) {
-                  throw new Error("Planning result correlation mismatch");
-                }
-                result = parsedResult;
-              } else {
-                progressOpen = false;
-                result = { status: "unsupported-capability", capability: "planning" };
-              }
-            } catch (error) {
               invocationFailure = { error };
             }
             break;
