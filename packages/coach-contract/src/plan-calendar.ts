@@ -453,6 +453,7 @@ export const PlanCalendarRideSchema = z
     load: z.number().min(0).max(10_000).nullable(),
     averagePowerW: z.number().min(0).max(20_000).nullable(),
     weightedPowerW: z.number().int().min(0).max(20_000).nullable(),
+    powerZoneSeconds: z.array(SecondsSchema).min(1).max(20).nullable(),
     averageHeartRateBpm: z.number().min(0).max(500).nullable(),
     perceivedExertion: z.number().min(0).max(10).nullable(),
     plan: PlanCalendarRidePlanSchema.nullable(),

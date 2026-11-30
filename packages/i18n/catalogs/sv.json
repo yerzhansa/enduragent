@@ -188,6 +188,14 @@
           "openedOn": "Skriven {{date}} kl. {{time}}, när du öppnade den här cykelturen igen, utifrån cykelturens fil och din plan"
         }
       },
+      "zones": {
+        "label": "Zon 1 {{zone1}} procent, zon 2 {{zone2}} procent, zon 3 {{zone3}} procent, zon 4 och uppåt {{zone4Up}} procent",
+        "title": "Tid i effektzoner",
+        "zone1": "Zon 1 · {{time}}",
+        "zone2": "Zon 2 · {{time}}",
+        "zone3": "Zon 3 · {{time}}",
+        "zone4Up": "Zon 4 och uppåt · {{time}}"
+      },
       "ftp": {
         "chartCleared": "ingen FTP från {{date}}",
         "chartFirstSync": "{{watts}} W i intervals.icu",
@@ -240,6 +248,8 @@
         "lineNone": "Ingen FTP är känd för den här cykelturen.",
         "lineTargets": "Målvärdena använder FTP {{watts}} W, {{source}}.",
         "lineTargetsFrom": "Målvärdena använder FTP {{watts}} W från intervals.icu.",
+        "lineZones": "Zonerna använder FTP {{watts}} W, {{source}}.",
+        "lineZonesFrom": "Zonerna använder FTP {{watts}} W från intervals.icu.",
         "loading": "Läser in din FTP…",
         "noCurrent": "Ingen FTP har ställts in i intervals.icu än.",
         "notice": {

@@ -188,6 +188,14 @@
           "openedOn": "Skrevet {{date}} kl. {{time}}, da du åpnet denne turen igjen, ut fra turens fil og planen din"
         }
       },
+      "zones": {
+        "label": "Sone 1 {{zone1}} prosent, sone 2 {{zone2}} prosent, sone 3 {{zone3}} prosent, sone 4 og oppover {{zone4Up}} prosent",
+        "title": "Tid i wattsoner",
+        "zone1": "Sone 1 · {{time}}",
+        "zone2": "Sone 2 · {{time}}",
+        "zone3": "Sone 3 · {{time}}",
+        "zone4Up": "Sone 4 og oppover · {{time}}"
+      },
       "ftp": {
         "chartCleared": "ingen FTP fra {{date}}",
         "chartFirstSync": "{{watts}} W i intervals.icu",
@@ -240,6 +248,8 @@
         "lineNone": "Ingen FTP er kjent for denne turen.",
         "lineTargets": "Målene bruker FTP {{watts}} W, {{source}}.",
         "lineTargetsFrom": "Målene bruker FTP {{watts}} W fra intervals.icu.",
+        "lineZones": "Sonene bruker FTP {{watts}} W, {{source}}.",
+        "lineZonesFrom": "Sonene bruker FTP {{watts}} W fra intervals.icu.",
         "loading": "Leser FTP-en din…",
         "noCurrent": "intervals.icu har ingen FTP satt ennå.",
         "notice": {

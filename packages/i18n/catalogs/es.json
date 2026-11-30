@@ -188,6 +188,14 @@
           "openedOn": "Escrita el {{date}} a las {{time}}, cuando volviste a abrir esta salida, a partir del archivo de la salida y tu plan"
         }
       },
+      "zones": {
+        "label": "Zona 1 {{zone1}} por ciento, zona 2 {{zone2}} por ciento, zona 3 {{zone3}} por ciento, zona 4 y superiores {{zone4Up}} por ciento",
+        "title": "Tiempo en zonas de potencia",
+        "zone1": "Zona 1 · {{time}}",
+        "zone2": "Zona 2 · {{time}}",
+        "zone3": "Zona 3 · {{time}}",
+        "zone4Up": "Zona 4 y superiores · {{time}}"
+      },
       "ftp": {
         "chartCleared": "sin FTP desde el {{date}}",
         "chartFirstSync": "{{watts}} W en intervals.icu",
@@ -240,6 +248,8 @@
         "lineNone": "No se conoce ningún FTP para esta salida.",
         "lineTargets": "Los objetivos usan un FTP de {{watts}} W, {{source}}.",
         "lineTargetsFrom": "Los objetivos usan un FTP de {{watts}} W de intervals.icu.",
+        "lineZones": "Las zonas usan un FTP de {{watts}} W, {{source}}.",
+        "lineZonesFrom": "Las zonas usan un FTP de {{watts}} W de intervals.icu.",
         "loading": "Leyendo tu FTP…",
         "noCurrent": "intervals.icu aún no tiene ningún FTP establecido.",
         "notice": {

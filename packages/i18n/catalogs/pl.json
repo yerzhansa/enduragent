@@ -192,6 +192,14 @@
           "openedOn": "Napisana {{date}} o {{time}}, przy ponownym otwarciu tego przejazdu, na podstawie pliku przejazdu i twojego planu"
         }
       },
+      "zones": {
+        "label": "Strefa 1 {{zone1}} procent, strefa 2 {{zone2}} procent, strefa 3 {{zone3}} procent, strefa 4 i wyżej {{zone4Up}} procent",
+        "title": "Czas w strefach mocy",
+        "zone1": "Strefa 1 · {{time}}",
+        "zone2": "Strefa 2 · {{time}}",
+        "zone3": "Strefa 3 · {{time}}",
+        "zone4Up": "Strefa 4 i wyżej · {{time}}"
+      },
       "ftp": {
         "chartCleared": "brak FTP od {{date}}",
         "chartFirstSync": "{{watts}} W w intervals.icu",
@@ -246,6 +254,8 @@
         "lineNone": "Dla tego przejazdu nie jest znane żadne FTP.",
         "lineTargets": "Wartości docelowe korzystają z FTP {{watts}} W, {{source}}.",
         "lineTargetsFrom": "Wartości docelowe korzystają z FTP {{watts}} W z intervals.icu.",
+        "lineZones": "Strefy korzystają z FTP {{watts}} W, {{source}}.",
+        "lineZonesFrom": "Strefy korzystają z FTP {{watts}} W z intervals.icu.",
         "loading": "Odczytywanie twojego FTP…",
         "noCurrent": "W intervals.icu nie ustawiono jeszcze FTP.",
         "notice": {

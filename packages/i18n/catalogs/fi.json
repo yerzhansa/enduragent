@@ -188,6 +188,14 @@
           "openedOn": "Kirjoitettu {{date}} klo {{time}}, kun avasit tämän lenkin uudelleen, lenkin tiedoston ja suunnitelmasi pohjalta"
         }
       },
+      "zones": {
+        "label": "Alue 1 {{zone1}} prosenttia, alue 2 {{zone2}} prosenttia, alue 3 {{zone3}} prosenttia, alue 4 ja ylemmät {{zone4Up}} prosenttia",
+        "title": "Aika tehoalueilla",
+        "zone1": "Alue 1 · {{time}}",
+        "zone2": "Alue 2 · {{time}}",
+        "zone3": "Alue 3 · {{time}}",
+        "zone4Up": "Alue 4 ja ylemmät · {{time}}"
+      },
       "ftp": {
         "chartCleared": "ei FTP:tä {{date}} alkaen",
         "chartFirstSync": "{{watts}} W intervals.icu-palvelussa",
@@ -240,6 +248,8 @@
         "lineNone": "Tälle lenkille ei tiedetä FTP:tä.",
         "lineTargets": "Tavoitearvot käyttävät FTP:tä {{watts}} W, {{source}}.",
         "lineTargetsFrom": "Tavoitearvot käyttävät FTP:tä {{watts}} W intervals.icu-palvelusta.",
+        "lineZones": "Alueet käyttävät FTP:tä {{watts}} W, {{source}}.",
+        "lineZonesFrom": "Alueet käyttävät FTP:tä {{watts}} W intervals.icu-palvelusta.",
         "loading": "Luetaan FTP:täsi…",
         "noCurrent": "intervals.icu-palvelussa ei ole vielä asetettu FTP:tä.",
         "notice": {

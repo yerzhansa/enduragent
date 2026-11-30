@@ -56,6 +56,8 @@
         "lineNone": "No FTP is known for this ride.",
         "lineTargets": "Targets use FTP {{watts}} W, {{source}}.",
         "lineTargetsFrom": "Targets use FTP {{watts}} W from intervals.icu.",
+        "lineZones": "Zones use FTP {{watts}} W, {{source}}.",
+        "lineZonesFrom": "Zones use FTP {{watts}} W from intervals.icu.",
         "loading": "Reading your FTP…",
         "noCurrent": "intervals.icu has no FTP set yet.",
         "notice": {
@@ -289,6 +291,14 @@
           "opened": "Written at {{time}}, when you opened this ride again, from its file and your Plan",
           "openedOn": "Written on {{date}} at {{time}}, when you opened this ride again, from its file and your Plan"
         }
+      },
+      "zones": {
+        "label": "Zone 1 {{zone1}} percent, Zone 2 {{zone2}} percent, Zone 3 {{zone3}} percent, Zone 4 and above {{zone4Up}} percent",
+        "title": "Time in power zones",
+        "zone1": "Zone 1 · {{time}}",
+        "zone2": "Zone 2 · {{time}}",
+        "zone3": "Zone 3 · {{time}}",
+        "zone4Up": "Zone 4 and above · {{time}}"
       }
     }
   },

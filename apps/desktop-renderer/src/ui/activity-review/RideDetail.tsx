@@ -9,6 +9,7 @@ import type { ActivityReviewActions } from "../../state/activity-review-slice";
 import { CoachVerdict } from "./CoachVerdict";
 import { RideFtpLine } from "./FtpLine";
 import { PlannedAgainstDone } from "./PlannedDone";
+import { PowerZones } from "./PowerZones";
 import { useReviewText } from "./review-text";
 import { RideNote } from "./RideNote";
 
@@ -344,6 +345,7 @@ export function RideDetail(props: {
         actions={props.actions}
       />
       <PlannedAgainstDone ride={props.ride} />
+      <PowerZones ride={props.ride} />
       <RideFtpLine ride={props.ride} />
       <Stats ride={props.ride} />
       <RideNote state={props.review} actions={props.actions} />

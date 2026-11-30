@@ -188,6 +188,14 @@
           "openedOn": "Geschreven op {{date}} om {{time}}, toen je deze rit opnieuw opende, op basis van het ritbestand en je trainingsschema"
         }
       },
+      "zones": {
+        "label": "Zone 1 {{zone1}} procent, zone 2 {{zone2}} procent, zone 3 {{zone3}} procent, zone 4 en hoger {{zone4Up}} procent",
+        "title": "Tijd in vermogenszones",
+        "zone1": "Zone 1 · {{time}}",
+        "zone2": "Zone 2 · {{time}}",
+        "zone3": "Zone 3 · {{time}}",
+        "zone4Up": "Zone 4 en hoger · {{time}}"
+      },
       "ftp": {
         "chartCleared": "geen FTP vanaf {{date}}",
         "chartFirstSync": "{{watts}} W in intervals.icu",
@@ -240,6 +248,8 @@
         "lineNone": "Voor deze rit is geen FTP bekend.",
         "lineTargets": "Streefwaarden gebruiken FTP {{watts}} W, {{source}}.",
         "lineTargetsFrom": "Streefwaarden gebruiken FTP {{watts}} W uit intervals.icu.",
+        "lineZones": "Zones gebruiken FTP {{watts}} W, {{source}}.",
+        "lineZonesFrom": "Zones gebruiken FTP {{watts}} W uit intervals.icu.",
         "loading": "Je FTP wordt gelezen…",
         "noCurrent": "In intervals.icu is nog geen FTP ingesteld.",
         "notice": {

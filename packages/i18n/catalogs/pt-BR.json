@@ -188,6 +188,14 @@
           "openedOn": "Escrita em {{date}}, às {{time}}, quando você abriu esta pedalada novamente, com base no arquivo da pedalada e no seu plano"
         }
       },
+      "zones": {
+        "label": "Zona 1 {{zone1}} por cento, zona 2 {{zone2}} por cento, zona 3 {{zone3}} por cento, zona 4 e acima {{zone4Up}} por cento",
+        "title": "Tempo nas zonas de potência",
+        "zone1": "Zona 1 · {{time}}",
+        "zone2": "Zona 2 · {{time}}",
+        "zone3": "Zona 3 · {{time}}",
+        "zone4Up": "Zona 4 e acima · {{time}}"
+      },
       "ftp": {
         "chartCleared": "sem FTP a partir de {{date}}",
         "chartFirstSync": "{{watts}} W no intervals.icu",
@@ -240,6 +248,8 @@
         "lineNone": "Nenhum FTP é conhecido para esta pedalada.",
         "lineTargets": "As metas usam FTP de {{watts}} W, {{source}}.",
         "lineTargetsFrom": "As metas usam FTP de {{watts}} W do intervals.icu.",
+        "lineZones": "As zonas usam FTP de {{watts}} W, {{source}}.",
+        "lineZonesFrom": "As zonas usam FTP de {{watts}} W do intervals.icu.",
         "loading": "Lendo seu FTP…",
         "noCurrent": "O intervals.icu ainda não tem um FTP definido.",
         "notice": {
