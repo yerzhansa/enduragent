@@ -8,7 +8,6 @@ import type {
 
 export type FtpNotice = PlanCalendarFtpOutcome | "failed";
 
-/** Whether the open sheet may show `read`: an open waits for a fresh read. */
 export type FtpSheetRead = "checking" | "fresh" | "failed";
 
 export type FtpPanelState =

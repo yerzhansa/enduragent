@@ -20,7 +20,7 @@ EXTENDS Naturals
 CONSTANTS
   OpenPublishesCachedRead,     \* ftp-controller.ts: open() lets FtpSheet render the cached read before load() resolves
   LeaveViewClosesFtpSheet,     \* activity-review/wiring.ts: leaving and entering activity-review call ftp.close()
-  LoadBlockedDuringAnswer,     \* ftp-controller.ts: load() returns before bumping generation while busy !== null; its read once the answer lands is an ordinary later load here; its read once the answer lands is an ordinary later load here
+  LoadBlockedDuringAnswer,     \* ftp-controller.ts: load() returns before bumping generation while busy !== null; its read once the answer lands is an ordinary later load here
   LoadClearsNotice,            \* ftp-controller.ts: load() resets notice to "none" when the FTP history signature changes
   AnswerGuardsBusyAndProposal, \* ftp-controller.ts: answer() guards busy !== null and proposal.kind === "none"
   CloseGuardsBusy              \* ftp-controller.ts: close() guards state.busy !== null
