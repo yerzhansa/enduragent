@@ -2,7 +2,7 @@ import type { PlanCalendarPlan } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { cn } from "@enduragent/ui";
 import type { ReactElement } from "react";
-import { raceWeek, seasonPhases, seasonWeeks } from "../../calendar/grid";
+import { planFinish, seasonPhases, seasonWeeks } from "../../calendar/grid";
 import { useCalendarText } from "./calendar-text";
 
 const BAR_HEIGHT = 22;
@@ -19,36 +19,36 @@ export function SeasonStrip(props: {
     ...weeks.flatMap((week) => week.bars.map((bar) => Math.max(bar.plannedS, bar.doneS))),
   );
   const phases = seasonPhases(props.plan);
-  const race = raceWeek(props.plan);
+  const finish = planFinish(props.plan);
   const columns = { gridTemplateColumns: `repeat(${props.plan.totalWeeks}, minmax(0, 1fr))` };
   return (
     <div className="flex flex-col gap-1" data-season-strip="">
-      {phases.length === 0 && race === null ? null : (
-        <div className="grid gap-0.75" style={columns}>
-          {phases.map((phase) => (
-            <span
-              key={`${phase.firstWeek}-${phase.text}`}
-              className="truncate border-b-2 border-line-2 pb-0.5 text-xs font-semibold text-ink-2"
-              style={{ gridColumn: `${phase.firstWeek} / ${phase.lastWeek + 1}`, gridRow: 1 }}
-            >
-              {phase.text}
-            </span>
-          ))}
-          {race === null || props.plan.targetDateKey === null ? null : (
-            <span
-              className="truncate border-b-2 border-line-2 pb-0.5 text-right text-xs font-semibold text-ink-2"
-              style={{
-                gridColumn: `${race} / ${race + 1}`,
-                gridRow: phases.some((phase) => race >= phase.firstWeek && race <= phase.lastWeek)
-                  ? 2
-                  : 1,
-              }}
-            >
-              {say("plan.calendar.season.race", { date: text.dayMonth(props.plan.targetDateKey) })}
-            </span>
-          )}
-        </div>
-      )}
+      <div className="grid gap-0.75" style={columns}>
+        {phases.map((phase) => (
+          <span
+            key={`${phase.firstWeek}-${phase.text}`}
+            className="truncate border-b-2 border-line-2 pb-0.5 text-xs font-semibold text-ink-2"
+            style={{ gridColumn: `${phase.firstWeek} / ${phase.lastWeek + 1}`, gridRow: 1 }}
+          >
+            {phase.text}
+          </span>
+        ))}
+        <span
+          className="truncate border-b-2 border-line-2 pb-0.5 text-right text-xs font-semibold text-ink-2"
+          style={{
+            gridColumn: `${finish.week} / ${finish.week + 1}`,
+            gridRow: phases.some(
+              (phase) => finish.week >= phase.firstWeek && finish.week <= phase.lastWeek,
+            )
+              ? 2
+              : 1,
+          }}
+        >
+          {finish.kind === "race"
+            ? say("plan.calendar.season.race", { date: text.dayMonth(finish.dateKey) })
+            : say("plan.calendar.season.ends", { date: text.dayMonth(finish.dateKey) })}
+        </span>
+      </div>
       <div className="grid gap-0.75" style={columns}>
         {weeks.map((entry) => (
           <button

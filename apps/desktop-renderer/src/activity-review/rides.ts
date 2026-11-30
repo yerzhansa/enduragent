@@ -10,7 +10,8 @@ export type RideOutcome =
   | { readonly kind: "extra" }
   | { readonly kind: "is-this"; readonly name: string }
   | { readonly kind: "done-as-planned" }
-  | { readonly kind: "done-differently" };
+  | { readonly kind: "done-differently" }
+  | { readonly kind: "race" };
 
 export type RideGroupLabel =
   | { readonly kind: "training-week"; readonly week: number }

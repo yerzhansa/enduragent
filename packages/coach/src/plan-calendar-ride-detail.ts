@@ -9,6 +9,7 @@ import { z } from "zod";
 import { readRideData, type IntervalsRecord, type RideData } from "./plan-calendar-ride-data.js";
 import { contentOf } from "./plan-calendar-read.js";
 import { readRideInPlan, type RideInPlan, type RideReadDeps } from "./plan-calendar-rides.js";
+import { raceRoleOf, readPlanRaces } from "./plan-races.js";
 import type { RideFileLaps, RideFileLapsRead, RideFileRide } from "./ride-file-laps.js";
 
 export interface RidePlanDetailDeps extends RideReadDeps {
@@ -133,6 +134,7 @@ export async function rideDetailOf(
     detail: ridePlanDetail({
       planWorkoutId: confirmed.workout.id,
       plannedS: confirmed.workout.durationS,
+      race: raceRoleOf(confirmed.workout, await readPlanRaces(deps.store, confirmed.record.planId)),
       content,
       ftpWatts: ride.ftp.kind === "known" ? ride.ftp.watts : null,
       ride: { seconds: ride.durationS, load: ride.load, averagePowerW: ride.averagePowerW },

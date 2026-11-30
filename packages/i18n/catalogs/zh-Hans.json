@@ -27,7 +27,8 @@
         "label": "活动",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · 今天",
-        "trainingWeek": "第 {{week}} 训练周"
+        "trainingWeek": "第 {{week}} 训练周",
+        "race": "比赛"
       },
       "match": {
         "averagePower": "平均 {{power}}",
@@ -53,7 +54,9 @@
         "saving": "正在保存你的回答…",
         "thisRide": "此骑行",
         "waiting": "在你回答之前，此骑行不计入计划，日历会将{{weekday}}显示为等待中，而不是已完成或未完成。",
-        "yes": "是的"
+        "yes": "是的",
+        "confirmedEvent": "已匹配{{weekday}}的赛事 · 由你确认",
+        "pairedEvent": "已匹配{{weekday}}的赛事 · 已在 intervals.icu 中配对"
       },
       "note": {
         "failed": "无法保存备注。请重试。",
@@ -1973,7 +1976,8 @@
         "title": "计划详情",
         "unavailable": "无法读取计划详情。请重试。",
         "weeksDone_other": "已完成 {{done}}/{{count}} 个训练周。",
-        "workoutsDone_other": "已完成 {{done}}/{{count}} 次训练课程（按计划或有所不同），未完成 {{missed}} 次，待确认 {{toConfirm}} 次。"
+        "workoutsDone_other": "已完成 {{done}}/{{count}} 次训练课程（按计划或有所不同），未完成 {{missed}} 次，待确认 {{toConfirm}} 次。",
+        "endsLabel": "结束日期"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2024,7 +2028,9 @@
         "removedByYou": "已由你移除",
         "rideSynced": "已同步一次骑行",
         "rideSyncedLength": "已同步一次 {{duration}} 的骑行",
-        "noActivity": "无活动"
+        "noActivity": "无活动",
+        "raceLength": "比赛 · {{duration}}",
+        "race": "比赛"
       },
       "previous": "上周",
       "range": {
@@ -2035,7 +2041,8 @@
       "retry": "重试",
       "season": {
         "race": "比赛 {{date}}",
-        "week": "第 {{week}} 周，{{range}}"
+        "week": "第 {{week}} 周，{{range}}",
+        "ends": "结束 {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2177,6 +2184,11 @@
           "recovery": "恢复",
           "sweetSpot": "甜区"
         }
+      },
+      "race": {
+        "goal": "比赛 · 计划目标",
+        "important": "比赛 · 重要",
+        "training": "比赛 · 训练"
       }
     },
     "details": {

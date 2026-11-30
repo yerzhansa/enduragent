@@ -4,6 +4,7 @@ import {
   PlanCalendarFtpReadSchema,
   PlanCalendarRideFtpSchema,
 } from "./plan-calendar-ftp.js";
+import { PlanCalendarRaceRoleSchema } from "./plan-calendar-race.js";
 import {
   PlanCalendarRidePlanDetailParamsSchema,
   PlanCalendarRidePlanDetailReadSchema,
@@ -232,7 +233,7 @@ export const PlanCalendarOutcomeSchema = z.discriminatedUnion("kind", [
     .strict(),
   z
     .object({
-      kind: z.enum(["done-as-planned", "done-differently"]),
+      kind: z.enum(["done-as-planned", "done-differently", "race"]),
       activityId: z.string().min(1),
       actualDurationS: SecondsSchema.nullable(),
     })
@@ -270,6 +271,7 @@ export const PlanCalendarWorkoutSchema = z
     movable: z.boolean(),
     movedByYou: z.object({ fromDateKey: DateKeySchema }).strict().nullable(),
     content: PlanWorkoutContentSchema.optional(),
+    race: PlanCalendarRaceRoleSchema.optional(),
     note: PlanCalendarWorkoutNoteSchema.nullable(),
     noteEditable: z.boolean(),
   })
@@ -416,7 +418,7 @@ export const PlanCalendarRideMatchSchema = z.discriminatedUnion("kind", [
   PlanCalendarRideWorkoutSchema.extend({ kind: z.literal("suggested") }).strict(),
   PlanCalendarRideWorkoutSchema.extend({
     kind: z.literal("confirmed"),
-    outcome: z.enum(["done-as-planned", "done-differently"]),
+    outcome: z.enum(["done-as-planned", "done-differently", "race"]),
     by: z.enum(["you", "intervals"]),
   }).strict(),
 ]);

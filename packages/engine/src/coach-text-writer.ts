@@ -93,7 +93,7 @@ export type CoachTextMatched =
   | {
       readonly kind: "workout";
       readonly workout: CoachTextWorkout;
-      readonly outcome: "done-as-planned" | "done-differently";
+      readonly outcome: "done-as-planned" | "done-differently" | "race";
       readonly comparison: CoachTextComparison | null;
       readonly noteBeforeRide: string | null;
     }
@@ -176,7 +176,8 @@ function wholeRideReason(
     : aligned.reason;
 }
 
-export function coachTextComparison(detail: RidePlanDetail): CoachTextComparison {
+export function coachTextComparison(detail: RidePlanDetail): CoachTextComparison | null {
+  if (detail.kind === "race") return null;
   const base = { ftpW: detail.kind === "steps" ? detail.ftpWatts : null, wholeRide: detail.whole };
   if (detail.kind === "no-steps") {
     return { ...base, comparedBy: "whole-ride", because: "no-steps", steps: [] };

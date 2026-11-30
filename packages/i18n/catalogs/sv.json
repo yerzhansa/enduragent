@@ -27,7 +27,8 @@
         "label": "Aktiviteter",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · Idag",
-        "trainingWeek": "Träningsvecka {{week}}"
+        "trainingWeek": "Träningsvecka {{week}}",
+        "race": "Tävling"
       },
       "match": {
         "averagePower": "Snitt {{power}}",
@@ -53,7 +54,9 @@
         "saving": "Sparar ditt svar…",
         "thisRide": "Den här cykelturen",
         "waiting": "Tills du svarar räknas den här cykelturen inte in i planen, och kalendern visar {{weekday}} som väntande, inte som genomfört eller missat.",
-        "yes": "Ja, det är det"
+        "yes": "Ja, det är det",
+        "confirmedEvent": "Kopplad till evenemanget på {{weekday}} · bekräftad av dig",
+        "pairedEvent": "Kopplad till evenemanget på {{weekday}} · ihopparad i intervals.icu"
       },
       "note": {
         "failed": "Anteckningen kunde inte sparas. Försök igen.",
@@ -2379,7 +2382,8 @@
         "weeksDone_one": "{{done}} av {{count}} träningsvecka klar.",
         "weeksDone_other": "{{done}} av {{count}} träningsveckor klara.",
         "workoutsDone_one": "{{done}} av {{count}} träningspass genomfört, som planerat eller annorlunda. Missade: {{missed}}. Att bekräfta: {{toConfirm}}.",
-        "workoutsDone_other": "{{done}} av {{count}} träningspass genomförda, som planerat eller annorlunda. Missade: {{missed}}. Att bekräfta: {{toConfirm}}."
+        "workoutsDone_other": "{{done}} av {{count}} träningspass genomförda, som planerat eller annorlunda. Missade: {{missed}}. Att bekräfta: {{toConfirm}}.",
+        "endsLabel": "Slut"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2433,7 +2437,9 @@
         "removedByYou": "Borttaget av dig",
         "rideSynced": "En cykeltur synkroniserades",
         "rideSyncedLength": "En cykeltur på {{duration}} synkroniserades",
-        "noActivity": "Ingen aktivitet"
+        "noActivity": "Ingen aktivitet",
+        "raceLength": "Tävling · {{duration}}",
+        "race": "Tävling"
       },
       "previous": "Föregående vecka",
       "range": {
@@ -2444,7 +2450,8 @@
       "retry": "Försök igen",
       "season": {
         "race": "Tävling {{date}}",
-        "week": "Vecka {{week}}, {{range}}"
+        "week": "Vecka {{week}}, {{range}}",
+        "ends": "Slutar {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2593,6 +2600,11 @@
           "recovery": "Återhämtning",
           "sweetSpot": "Sweet spot"
         }
+      },
+      "race": {
+        "goal": "Tävling · målet för din plan",
+        "important": "Tävling · Viktigt",
+        "training": "Tävling · Träning"
       }
     },
     "details": {

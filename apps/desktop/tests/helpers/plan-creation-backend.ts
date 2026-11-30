@@ -938,6 +938,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
   async seedActiveTraining(
     options: {
       readonly goal?: "fitness" | "event";
+      readonly event?: { readonly name: string; readonly date: string };
       readonly mode?: Extract<PlanCreationAnswerInput, { kind: "schedule-mode" }>["mode"];
     } = {},
   ) {
@@ -951,10 +952,12 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
       options.goal === "event"
         ? {
             kind: "event-manual",
-            name: "Local cycling event",
-            date: new Date(Date.parse(`${this.civilDate}T00:00:00.000Z`) + 6 * 86_400_000)
-              .toISOString()
-              .slice(0, 10),
+            name: options.event?.name ?? "Local cycling event",
+            date:
+              options.event?.date ??
+              new Date(Date.parse(`${this.civilDate}T00:00:00.000Z`) + 6 * 86_400_000)
+                .toISOString()
+                .slice(0, 10),
           }
         : { kind: "fitness" },
       options.mode,

@@ -24,7 +24,7 @@ export function verdictFrom(context: VerdictContext): CoachTextFrom {
   const file = context.shown.data.file;
   if (file === "typed-in" || file === "summary-only") return "summary";
   const detail = context.shown.detail;
-  return detail !== null && coachTextComparison(detail).comparedBy === "laps" ? "laps" : "file";
+  return detail !== null && coachTextComparison(detail)?.comparedBy === "laps" ? "laps" : "file";
 }
 
 async function matchedOf(

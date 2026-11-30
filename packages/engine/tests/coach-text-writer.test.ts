@@ -204,7 +204,7 @@ describe("the coach's verdict prompt", () => {
   it("carries the steps, the done laps and the ride's FTP when the laps line up", () => {
     const comparison = coachTextComparison(LAP_ALIGNED);
     expect(comparison).toMatchObject({ comparedBy: "laps", ftpW: 268, wholeRide: WHOLE });
-    if (comparison.comparedBy !== "laps") throw new Error("expected laps");
+    if (comparison?.comparedBy !== "laps") throw new Error("expected laps");
     expect(comparison.laps.map((lap) => [lap.rep, lap.planned.map((step) => step.part)])).toEqual([
       [null, ["warm-up"]],
       [1, ["interval"]],
@@ -301,7 +301,7 @@ describe("the coach's verdict prompt", () => {
     };
     const atCap = coachTextComparison(lapAligned(300));
     expect(atCap).toMatchObject({ comparedBy: "laps" });
-    expect(atCap.comparedBy === "laps" ? atCap.laps : []).toHaveLength(300);
+    expect(atCap?.comparedBy === "laps" ? atCap.laps : []).toHaveLength(300);
     const pastCap = coachTextComparison(lapAligned(301));
     expect(pastCap).toEqual({
       ftpW: 268,

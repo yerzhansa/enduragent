@@ -185,15 +185,18 @@ function MatchSection(props: ChoiceProps): ReactElement | null {
     return <MatchCard {...props} workout={match} waiting />;
   }
   if (match.kind === "confirmed") {
+    const weekday = text.weekdayLong(match.dateKey);
     return (
       <>
         <p className="m-0 flex flex-wrap items-center gap-2 text-xs text-ink-2">
           <span>
-            {match.by === "you"
-              ? say("activity.review.match.confirmed", {
-                  weekday: text.weekdayLong(match.dateKey),
-                })
-              : say("activity.review.match.paired", { weekday: text.weekdayLong(match.dateKey) })}
+            {match.outcome === "race"
+              ? match.by === "you"
+                ? say("activity.review.match.confirmedEvent", { weekday })
+                : say("activity.review.match.pairedEvent", { weekday })
+              : match.by === "you"
+                ? say("activity.review.match.confirmed", { weekday })
+                : say("activity.review.match.paired", { weekday })}
           </span>
           {props.choices === "closed" && rideDecides(props.ride) ? (
             <Button
