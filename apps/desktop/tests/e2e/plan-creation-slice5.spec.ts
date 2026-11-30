@@ -60,7 +60,7 @@ async function launch(
   prepare?: (backend: PlanCreationBackend) => void,
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "plan-activation-"));
-  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, true);
+  const backend = new PlanCreationBackend(join(scratch, "store.db"));
   let fixture: RunningDesktopFixture | undefined;
   try {
     await backend.open();
@@ -305,9 +305,8 @@ async function assertActivated(
       });
     }
   }
-  expect(await scenario.backend.planState()).toMatchObject({
-    status: "ready",
-    state: { projection: "active", data: { plan: { id: planId, name: "Improve fitness" } } },
+  expect(await scenario.backend.library()).toMatchObject({
+    active: { planId, name: "Improve fitness", status: "active" },
   });
   if (!opensCalendar) return;
   await expect(scenario.page.locator('[data-calendar-state="ready"]')).toBeVisible({
@@ -654,7 +653,6 @@ test("shows an old transcript without its Plan request cards, then replaces the 
       page.getByText("That change is best reviewed in Plan.", { exact: true }),
     ).toBeVisible();
     await expect(page.locator("[data-planning-request-id]")).toHaveCount(0);
-    expect(scenario.backend.legacyPlanRequestCalls).toEqual([]);
   } finally {
     await close(scenario);
   }

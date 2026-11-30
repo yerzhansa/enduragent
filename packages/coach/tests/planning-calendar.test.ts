@@ -1,13 +1,8 @@
 import { IntervalsClient, type Event, type EventInput } from "intervals-icu-api";
 import { describe, expect, it, vi, onTestFinished } from "vitest";
 import type { PlanCreationAnswerInput } from "@enduragent/coach-contract";
-import { reconcileActivePlanWindow } from "@enduragent/engine";
 import { trainingWeek } from "@enduragent/engine/calendar";
-import {
-  createPlanCreationRepository,
-  createPlanRepository,
-  createPlanReconciliationRepository,
-} from "@enduragent/kernel/planning";
+import { createPlanCreationRepository, createPlanRepository } from "@enduragent/kernel/planning";
 import { runMigrations, type SqlStore } from "@enduragent/kernel/store";
 import { serializeIntervalsWorkout } from "@enduragent/sport-cycling";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
@@ -388,38 +383,9 @@ describe("Plan Intervals calendar adapter", () => {
   });
 
   it("mirrors a Chat-activated Plan through the calendar adapter as Ride events", async () => {
-    const { store, plans, plan, newId, now } = await activateSyntheticPlan();
-    const client = new IntervalsClient({ apiKey: "test-key", athleteId: "0" });
-    const events: Event[] = [];
-    vi.spyOn(client.events, "list").mockImplementation(async () => ({ ok: true, value: events }));
-    const create = vi.spyOn(client.events, "create").mockImplementation(async (body) => {
-      if (!("startDateLocal" in body) || typeof body.startDateLocal !== "string")
-        throw new Error("Expected dated event");
-      const event = {
-        ...body,
-        id: events.length + 1,
-        startDateLocal: body.startDateLocal,
-        category: "WORKOUT",
-      };
-      events.push(event);
-      return { ok: true, value: event };
-    });
-    const result = await reconcileActivePlanWindow(
-      {
-        plan,
-        workouts: await plans.readWorkouts(plan.id),
-        todayDateKey: 19980902,
-      },
-      {
-        repository: createPlanReconciliationRepository(store),
-        calendar: createPlanMirrorCalendarAdapter(() => client, NO_ARCHIVE),
-        identity: { newId },
-        now,
-      },
-    );
-    expect(result.state).toBe("reconcile-verified");
-    expect(create.mock.calls.length).toBeGreaterThan(0);
-    for (const [body] of create.mock.calls) expect(body).toMatchObject({ type: "Ride" });
+    const intervals = await drainTwoWeeks(await activateSyntheticPlan());
+    expect(intervals.create.mock.calls.length).toBeGreaterThan(0);
+    for (const [body] of intervals.create.mock.calls) expect(body).toMatchObject({ type: "Ride" });
   });
 
   it.each([

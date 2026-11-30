@@ -109,7 +109,7 @@ for (const appearance of [
   }) => {
     test.setTimeout(180_000);
     const scratch = await mkdtemp(join(tmpdir(), "plan-commitments-"));
-    const backend = new PlanCreationBackend(join(scratch, "store.db"), false, true);
+    const backend = new PlanCreationBackend(join(scratch, "store.db"));
     let fixture: RunningDesktopFixture | undefined;
     let browser: Browser | undefined;
     try {

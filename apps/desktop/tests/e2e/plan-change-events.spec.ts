@@ -67,7 +67,7 @@ async function launch(
   synchronized = false,
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "plan-change-events-"));
-  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, true, {
+  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {
     calendarConnected: synchronized,
   });
   let fixture: RunningDesktopFixture | undefined;

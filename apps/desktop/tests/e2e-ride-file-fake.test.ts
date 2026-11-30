@@ -19,7 +19,7 @@ async function confirmedRide(file: {
   readonly fails?: boolean;
 }) {
   const scratch = await mkdtemp(join(tmpdir(), "e2e-ride-file-"));
-  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, true, {
+  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {
     calendar: createMemoryPlanCalendar(),
     calendarConnected: true,
   });

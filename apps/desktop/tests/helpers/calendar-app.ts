@@ -55,7 +55,7 @@ export async function launch(
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "calendar-page-"));
   const calendar = createMemoryPlanCalendar();
-  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, true, {
+  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {
     calendar,
     calendarConnected: true,
     waitForApprove: options.waitForApprove ?? false,

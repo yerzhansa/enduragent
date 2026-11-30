@@ -437,10 +437,6 @@ describe("Plan calendar cleanup barrier", () => {
       library.closed[0]?.calendar.error,
       "closed Plan offers Retry after five failed cleanups",
     ).toBe(retryableCleanup);
-    expect(
-      (await test.creation["plan.history"]({ planId: oldPlan }))?.plan.calendar?.error,
-      "final details offer Retry after five failed cleanups",
-    ).toBe(retryableCleanup);
 
     test.calendar.refuseDeletes = false;
     const lists = test.calendar.lists.length;
@@ -1044,15 +1040,13 @@ describe("Replace as one Change Set", () => {
     expect(test.datesOf(oldPlan)).toEqual([closedOn, edited.dateKey]);
   });
 
-  it("says Waiting for Approve for the held old Plan in the library and in its final details", async () => {
+  it("says Waiting for Approve for the held old Plan in the library", async () => {
     const { test, oldPlan } = await mirroredPlanWithAnEdit();
     await test.activate(false);
     const library = await test.creation["plan.list"]({});
-    const history = await test.creation["plan.history"]({ planId: oldPlan });
     expect(library.closed.find((plan) => plan.planId === oldPlan)?.calendar).toMatchObject({
       status: "waiting-for-approve",
     });
-    expect(history?.plan.calendar).toMatchObject({ status: "waiting-for-approve" });
   });
 });
 

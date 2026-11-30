@@ -130,7 +130,7 @@ const test = base.extend<{ desktop: Desktop }>({
   desktop: async ({ playwright }, use, testInfo) => {
     const scratch = await mkdtemp(join(tmpdir(), "ride-review-slow-"));
     const calendar = createMemoryPlanCalendar();
-    const backend = new PlanCreationBackend(join(scratch, "store.db"), false, true, {
+    const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {
       calendar,
       calendarConnected: true,
     });

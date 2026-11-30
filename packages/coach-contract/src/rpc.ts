@@ -77,12 +77,6 @@ import {
   type SelfTestRpcResult,
 } from "./self-test.js";
 import {
-  ActivityAnalysisRequestSchema,
-  ActivityAnalysisResultSchema,
-  type ActivityAnalysisRequest,
-  type ActivityAnalysisResult,
-} from "./activity-analysis.js";
-import {
   ExportTrainingFileRpcParamsSchema,
   ExportTrainingFileRpcResultSchema,
   type ExportTrainingFileRpcParams,
@@ -111,14 +105,6 @@ import {
   type TelegramCredentialInspection,
 } from "./telegram-control.js";
 import {
-  ExecutePlanTransitionRpcParamsSchema,
-  ExecutePlanTransitionRpcResultSchema,
-  GetPlanStateRpcParamsSchema,
-  GetPlanStateRpcResultSchema,
-  PlanProgressEventSchema,
-  type PlanningOperations,
-} from "./planning.js";
-import {
   ChatQueueRunResultSchema,
   ChatQueueSnapshotSchema,
   DiscardQueuedTurnRequestSchema,
@@ -132,25 +118,13 @@ import {
 import {
   GetPlanningReadModelRpcParamsSchema,
   GetPlanningReadModelRpcResultSchema,
-  PlanHistoryParamsSchema,
-  PlanHistoryResultSchema,
   ListPlansParamsSchema,
   ListPlansResultSchema,
   type PlanningReadOperations,
 } from "./planning-read.js";
 import {
-  CreatePlanningRequestRpcParamsSchema,
-  CreatePlanningRequestRpcResultSchema,
-  CreateWorkoutPlanningRequestRpcParamsSchema,
-  CreateWorkoutPlanningRequestRpcResultSchema,
-  GetPlanningRequestRpcParamsSchema,
-  GetPlanningRequestRpcResultSchema,
   ListPlanningRequestsRpcParamsSchema,
   ListPlanningRequestsRpcResultSchema,
-  ResumePlanningRequestsRpcParamsSchema,
-  ResumePlanningRequestsRpcResultSchema,
-  RetryPlanningRequestRpcParamsSchema,
-  RetryPlanningRequestRpcResultSchema,
   type PlanningRequestOperations,
 } from "./planning-request.js";
 import {
@@ -301,9 +275,7 @@ export const COACH_RPC_METHOD_NAMES = [
   "getPlanningReadModel",
   "plan.list",
   "plan.close",
-  "plan.history",
   "plan.calendar",
-  "getActivityAnalysis",
   "exportTrainingFile",
   "importFiles",
   "sync",
@@ -336,13 +308,6 @@ export const COACH_RPC_METHOD_NAMES = [
   "getSpendSummary",
   "setDailySpendCap",
   "selfTest",
-  "getPlanState",
-  "executePlanTransition",
-  "createPlanningRequest",
-  "createWorkoutPlanningRequest",
-  "getPlanningRequest",
-  "retryPlanningRequest",
-  "resumePlanningRequests",
   "listPlanningRequests",
   "plan_creation.start",
   "plan_creation.answer",
@@ -1239,10 +1204,6 @@ export interface CoachOperations {
   clearChatAttachmentDraft?(
     request: ClearChatAttachmentDraftRequest,
   ): Promise<ChatAttachmentComposerReadModel>;
-  getActivityAnalysis?(
-    request: ActivityAnalysisRequest,
-    signal?: AbortSignal,
-  ): Promise<ActivityAnalysisResult>;
   exportTrainingFile?(
     request: ExportTrainingFileRpcParams,
     signal?: AbortSignal,
@@ -1337,8 +1298,7 @@ export type CoachRpcService = CoachEngine &
   PlanCalendarRpcService &
   SpendOperations &
   CoachSelfTestOperations &
-  TelegramControlOperations &
-  PlanningOperations;
+  TelegramControlOperations;
 
 function requestEnvelope<Method extends string, Params extends z.ZodType>(
   method: Method,
@@ -1521,9 +1481,7 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
   requestEnvelope("getPlanningReadModel", GetPlanningReadModelRpcParamsSchema),
   requestEnvelope("plan.list", ListPlansParamsSchema),
   requestEnvelope("plan.close", PlanCloseRpcParamsSchema),
-  requestEnvelope("plan.history", PlanHistoryParamsSchema),
   requestEnvelope("plan.calendar", PlanCalendarRpcParamsSchema),
-  requestEnvelope("getActivityAnalysis", ActivityAnalysisRequestSchema),
   requestEnvelope("exportTrainingFile", ExportTrainingFileRpcParamsSchema),
   z
     .object({
@@ -1777,62 +1735,6 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
     .object({
       jsonrpc: z.literal("2.0"),
       id: JsonRpcIdSchema,
-      method: z.literal("getPlanState"),
-      params: GetPlanStateRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("executePlanTransition"),
-      params: ExecutePlanTransitionRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("createPlanningRequest"),
-      params: CreatePlanningRequestRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("createWorkoutPlanningRequest"),
-      params: CreateWorkoutPlanningRequestRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("getPlanningRequest"),
-      params: GetPlanningRequestRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("retryPlanningRequest"),
-      params: RetryPlanningRequestRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("resumePlanningRequests"),
-      params: ResumePlanningRequestsRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
       method: z.literal("listPlanningRequests"),
       params: ListPlanningRequestsRpcParamsSchema,
     })
@@ -1965,29 +1867,9 @@ export type CoachOperationProgressNotificationEnvelope = z.infer<
   typeof CoachOperationProgressNotificationEnvelopeSchema
 >;
 
-export const COACH_PLAN_PROGRESS_NOTIFICATION_METHOD = "coach.planProgress" as const;
-
-export const CoachPlanProgressNotificationEnvelopeSchema = z
-  .object({
-    jsonrpc: z.literal("2.0"),
-    method: z.literal(COACH_PLAN_PROGRESS_NOTIFICATION_METHOD),
-    params: z
-      .object({
-        requestId: JsonRpcIdSchema,
-        requestMethod: z.literal("executePlanTransition"),
-        event: PlanProgressEventSchema,
-      })
-      .strict(),
-  })
-  .strict();
-export type CoachPlanProgressNotificationEnvelope = z.infer<
-  typeof CoachPlanProgressNotificationEnvelopeSchema
->;
-
 export const CoachRpcNotificationEnvelopeSchema = z.union([
   CoachTurnEventNotificationEnvelopeSchema,
   CoachOperationProgressNotificationEnvelopeSchema,
-  CoachPlanProgressNotificationEnvelopeSchema,
 ]);
 export type CoachRpcNotificationEnvelope = z.infer<typeof CoachRpcNotificationEnvelopeSchema>;
 
@@ -2207,22 +2089,10 @@ export const COACH_RPC_METHOD_REGISTRY = {
     responseSchema: PlanCloseResultSchema,
     eventSchema: NoRpcEventSchema,
   },
-  "plan.history": {
-    wireName: "plan.history",
-    requestSchema: PlanHistoryParamsSchema,
-    responseSchema: PlanHistoryResultSchema,
-    eventSchema: NoRpcEventSchema,
-  },
   "plan.calendar": {
     wireName: "plan.calendar",
     requestSchema: PlanCalendarRpcParamsSchema,
     responseSchema: PlanCalendarRpcResultSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  getActivityAnalysis: {
-    wireName: "getActivityAnalysis",
-    requestSchema: ActivityAnalysisRequestSchema,
-    responseSchema: ActivityAnalysisResultSchema,
     eventSchema: NoRpcEventSchema,
   },
   exportTrainingFile: {
@@ -2417,48 +2287,6 @@ export const COACH_RPC_METHOD_REGISTRY = {
     responseSchema: SelfTestRpcResultSchema,
     eventSchema: OperationProgressEventSchema,
   },
-  getPlanState: {
-    wireName: "getPlanState",
-    requestSchema: GetPlanStateRpcParamsSchema,
-    responseSchema: GetPlanStateRpcResultSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  executePlanTransition: {
-    wireName: "executePlanTransition",
-    requestSchema: ExecutePlanTransitionRpcParamsSchema,
-    responseSchema: ExecutePlanTransitionRpcResultSchema,
-    eventSchema: PlanProgressEventSchema,
-  },
-  createPlanningRequest: {
-    wireName: "createPlanningRequest",
-    requestSchema: CreatePlanningRequestRpcParamsSchema,
-    responseSchema: CreatePlanningRequestRpcResultSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  createWorkoutPlanningRequest: {
-    wireName: "createWorkoutPlanningRequest",
-    requestSchema: CreateWorkoutPlanningRequestRpcParamsSchema,
-    responseSchema: CreateWorkoutPlanningRequestRpcResultSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  getPlanningRequest: {
-    wireName: "getPlanningRequest",
-    requestSchema: GetPlanningRequestRpcParamsSchema,
-    responseSchema: GetPlanningRequestRpcResultSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  retryPlanningRequest: {
-    wireName: "retryPlanningRequest",
-    requestSchema: RetryPlanningRequestRpcParamsSchema,
-    responseSchema: RetryPlanningRequestRpcResultSchema,
-    eventSchema: NoRpcEventSchema,
-  },
-  resumePlanningRequests: {
-    wireName: "resumePlanningRequests",
-    requestSchema: ResumePlanningRequestsRpcParamsSchema,
-    responseSchema: ResumePlanningRequestsRpcResultSchema,
-    eventSchema: NoRpcEventSchema,
-  },
   listPlanningRequests: {
     wireName: "listPlanningRequests",
     requestSchema: ListPlanningRequestsRpcParamsSchema,
@@ -2532,6 +2360,4 @@ export type CoachRpcNotification<K extends CoachRpcMethodName> = K extends
           event: CoachRpcEvent<K>;
         };
       }
-    : K extends "executePlanTransition"
-      ? CoachPlanProgressNotificationEnvelope
-      : never;
+    : never;

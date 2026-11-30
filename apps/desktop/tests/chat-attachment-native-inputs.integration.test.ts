@@ -35,7 +35,7 @@ import {
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "./helpers/desktop-fixture.js";
-import { createPlanQaFixtureScript } from "./helpers/plan-qa-live.js";
+import { createBaseFixtureScript } from "./helpers/base-fixture-script.js";
 
 const hasLoopback = await new Promise<boolean>((resolveAvailability) => {
   const server = createServer();
@@ -278,7 +278,7 @@ class NativeAttachmentBackend {
     private readonly databasePath: string,
     private readonly archiveDir: string,
   ) {
-    const base = createPlanQaFixtureScript("PL-S004");
+    const base = createBaseFixtureScript();
     this.script = {
       onRequest: async (value) => {
         const request = value as ScriptRequest;

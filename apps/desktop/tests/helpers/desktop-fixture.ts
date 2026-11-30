@@ -11,7 +11,6 @@ import {
   PlanCloseResultSchema,
   PlanChangePreviewResultSchema,
   PlanChangeApplyResultSchema,
-  PlanHistoryResultSchema,
   PlanCalendarRpcResultSchema,
   type PlanCalendarRpcService,
 } from "@enduragent/coach-contract";
@@ -22,10 +21,8 @@ import type {
   OperationProgressEvent,
   PlanCreationOperations,
   PlanChangeOperations,
-  PlanningOperations,
   PlanningReadOperations,
   PlanningRequestOperations,
-  PlanProgressEvent,
   TelegramControlSnapshot,
 } from "@enduragent/coach-contract";
 import { acquireWriteLock } from "../../../../packages/kernel-node/src/lock/index.js";
@@ -415,7 +412,6 @@ export async function launchDesktopFixture(input: {
     },
   };
   const operations: CoachOperations &
-    PlanningOperations &
     PlanningReadOperations &
     PlanningRequestOperations &
     PlanCreationOperations &
@@ -454,11 +450,6 @@ export async function launchDesktopFixture(input: {
     async deleteArchivedConversation(request) {
       return finalFrame(await invoke("deleteArchivedConversation", request)) as Awaited<
         ReturnType<CoachOperations["deleteArchivedConversation"]>
-      >;
-    },
-    async getActivityAnalysis(request) {
-      return finalFrame(await invoke("getActivityAnalysis", request)) as Awaited<
-        ReturnType<NonNullable<CoachOperations["getActivityAnalysis"]>>
       >;
     },
     async configureRuntime(request) {
@@ -577,31 +568,6 @@ export async function launchDesktopFixture(input: {
         source: "cycling";
       };
     },
-    async createPlanningRequest(request) {
-      return finalFrame(await invoke("createPlanningRequest", request)) as Awaited<
-        ReturnType<NonNullable<PlanningRequestOperations["createPlanningRequest"]>>
-      >;
-    },
-    async createWorkoutPlanningRequest(request) {
-      return finalFrame(await invoke("createWorkoutPlanningRequest", request)) as Awaited<
-        ReturnType<NonNullable<PlanningRequestOperations["createWorkoutPlanningRequest"]>>
-      >;
-    },
-    async getPlanningRequest(request) {
-      return finalFrame(await invoke("getPlanningRequest", request)) as Awaited<
-        ReturnType<NonNullable<PlanningRequestOperations["getPlanningRequest"]>>
-      >;
-    },
-    async retryPlanningRequest(request) {
-      return finalFrame(await invoke("retryPlanningRequest", request)) as Awaited<
-        ReturnType<NonNullable<PlanningRequestOperations["retryPlanningRequest"]>>
-      >;
-    },
-    async resumePlanningRequests(request) {
-      return finalFrame(await invoke("resumePlanningRequests", request)) as Awaited<
-        ReturnType<NonNullable<PlanningRequestOperations["resumePlanningRequests"]>>
-      >;
-    },
     async listPlanningRequests(request) {
       return finalFrame(await invoke("listPlanningRequests", request)) as Awaited<
         ReturnType<NonNullable<PlanningRequestOperations["listPlanningRequests"]>>
@@ -622,9 +588,6 @@ export async function launchDesktopFixture(input: {
     },
     async "plan.close"(request) {
       return PlanCloseResultSchema.parse(finalFrame(await invoke("plan.close", request)));
-    },
-    async "plan.history"(request) {
-      return PlanHistoryResultSchema.parse(finalFrame(await invoke("plan.history", request)));
     },
     async "plan.calendar"(request) {
       return PlanCalendarRpcResultSchema.parse(finalFrame(await invoke("plan.calendar", request)));
@@ -658,22 +621,10 @@ export async function launchDesktopFixture(input: {
         ReturnType<PlanCreationOperations["plan_creation.activate"]>
       >;
     },
-    async getPlanState(request) {
-      return finalFrame(await invoke("getPlanState", request)) as Awaited<
-        ReturnType<NonNullable<PlanningOperations["getPlanState"]>>
-      >;
-    },
     async getPlanningReadModel(request) {
       return GetPlanningReadModelRpcResultSchema.parse(
         finalFrame(await invoke("getPlanningReadModel", request)),
       );
-    },
-    async executePlanTransition(request, onEvent) {
-      const frames = await invoke("executePlanTransition", request);
-      for (const event of eventFrames(frames)) onEvent?.(event as PlanProgressEvent);
-      return finalFrame(frames) as Awaited<
-        ReturnType<NonNullable<PlanningOperations["executePlanTransition"]>>
-      >;
     },
   };
   const spend: SpendOperations = {

@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   CreatePlanningRequestPayloadSchema,
-  CreatePlanningRequestRpcParamsSchema,
-  CreatePlanningRequestRpcResultSchema,
-  CreateWorkoutPlanningRequestRpcParamsSchema,
   ListPlanningRequestsRpcParamsSchema,
   ListPlanningRequestsRpcResultSchema,
   PlanningRequestDeliverySchema,
@@ -87,53 +84,6 @@ describe("Planning request contract", () => {
         planningRequest: null,
       }),
     ).toThrow();
-  });
-
-  it("exposes request conflicts as a bounded rejection", () => {
-    expect(
-      CreatePlanningRequestRpcResultSchema.parse({
-        status: "rejected",
-        reason: "request_conflict",
-      }),
-    ).toEqual({ status: "rejected", reason: "request_conflict" });
-  });
-
-  it("accepts only distinct trusted Workout source identities", () => {
-    const request = {
-      requestId: "request-1",
-      intent: "Review Tempo 3 × 12.",
-      source: {
-        chatId: "chat-1",
-        messageId: "message-1",
-        attachmentId: "attachment-1",
-      },
-      requestedDate: "1998-08-26",
-    };
-    expect(CreateWorkoutPlanningRequestRpcParamsSchema.parse(request)).toEqual(request);
-    expect(() =>
-      CreateWorkoutPlanningRequestRpcParamsSchema.parse({
-        ...request,
-        source: { ...request.source, attachmentId: request.source.messageId },
-      }),
-    ).toThrow();
-  });
-
-  it("rejects Workout snapshots through the generic renderer request", () => {
-    expect(() => CreatePlanningRequestRpcParamsSchema.parse({ payload })).toThrow();
-    expect(
-      CreatePlanningRequestRpcParamsSchema.parse({
-        payload: {
-          ...payload,
-          kind: "plan_change",
-          source: { chatId: "chat-1", messageId: "message-1" },
-          sourceSnapshot: {
-            capturedAt: payload.sourceSnapshot.capturedAt,
-            attachment: null,
-            selectedWorkout: null,
-          },
-        },
-      }).payload.kind,
-    ).toBe("plan_change");
   });
 
   it("lists durable handoffs for exactly one Chat", () => {
