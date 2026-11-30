@@ -176,9 +176,9 @@ LatchVars == <<conn, lostBy, failedBy, syncCall, windowFor, laneQueue, analysis,
 Latching == analysis = "loading" /\ AnalysisPassesSignal /\ AbortLatches
 
 \* What a cancel that does not latch leaves on the connection: with no signal
-\* the call stays and its answer is dropped by generation (load()); with a
-\* signal the client rejects it locally, and the coach's later answer then
-\* has an unknown id (client.ts handleTerminal -> failProtocol).
+\* the call stays and its answer is dropped by generation (ride-detail-controller.ts
+\* read()); with a signal the client rejects it locally, and the coach's later
+\* answer then has an unknown id (client.ts handleTerminal -> failProtocol).
 StaleAfterCancel ==
     IF analysis # "loading" THEN stale
     ELSE IF AnalysisPassesSignal THEN "aborted" ELSE "ignored"
@@ -329,37 +329,16 @@ WindowSettlesRejectedSync ==
                    quiet, coachVars, callVars, signInVars, discVars>>
 
 \* training-sync.ts begin() after a terminal reply runs refreshTrainingContext:
-\* boot.ts calls rideAnalysisController.invalidate(), which aborts a loading
-\* analysis and reloads an open one (controller.ts invalidate), then starts
-\* the Training and Plan refresh. Those calls use getClient(), which opens a
+\* boot.ts starts the Training and Plan refresh (trainingContextController.refresh()
+\* and planController.refresh()). Those calls use getClient(), which opens a
 \* fresh connection when the old one is gone.
 WindowStartsRefresh ==
     /\ answer # "none" /\ refresh = "none"
-    /\ LET latching == Latching
-           reload == analysis \in {"loading", "shown"}
-       IN /\ conn' = "open"
-          /\ reopened' = (reopened \/ conn = "lost" \/ latching)
-          /\ lostBy' = IF latching THEN "analysis-abort" ELSE lostBy
-          /\ failedBy' = IF latching
-                         THEN [c \in Calls |-> IF Pending(c) THEN Classify(c, "analysis-abort")
-                                                ELSE failedBy[c]]
-                         ELSE IF analysis = "loading" /\ AnalysisPassesSignal
-                              THEN [failedBy EXCEPT !["analysis"] = "own"]
-                              ELSE failedBy
-          /\ syncCall' = IF latching /\ syncCall = "waiting" THEN "rejected" ELSE syncCall
-          /\ windowFor' = IF latching /\ windowFor = "call" THEN "orphan" ELSE windowFor
-          /\ laneQueue' = IF latching
-                          THEN [i \in 1..Len(laneQueue) |->
-                                  IF laneQueue[i] = "call" THEN "orphan" ELSE laneQueue[i]]
-                          ELSE laneQueue
-          /\ chat' = IF latching /\ chat = "streaming" THEN "cut" ELSE chat
-          /\ stale' = IF latching THEN "none" ELSE StaleAfterCancel
-          /\ analysis' = IF reload THEN "loading" ELSE "none"
+    /\ conn' = "open"
+    /\ reopened' = (reopened \/ conn = "lost")
     /\ refresh' = "pending"
-    /\ UNCHANGED <<answer, win, rereadDue, presses, refreshFailed, quietVars, lane, windowKey,
-                   served,
-                   orphanServed, contextStale, scheduled, coachKey, loads, drops,
-                   signInVars, discVars>>
+    /\ UNCHANGED <<lostBy, failedBy, syncCall, answer, win, rereadDue, presses, refreshFailed,
+                   quietVars, coachVars, callVars, signInVars, discVars>>
 
 \* training-context/controller.ts refresh() and the Plan refresh answer.
 TrainingRefreshLands ==
@@ -553,8 +532,8 @@ AthleteOpensAnalysis ==
     /\ analysis' = "loading"
     /\ UNCHANGED <<connVars, syncVars, coachVars, stale, chat, drops, signInVars, discVars>>
 
-\* Another ride, the analysis refresh, or a ride import's invalidate(): the
-\* open analysis goes away, and a loading one is cancelled.
+\* Clicking another ride or leaving Activity review: the open ride detail goes
+\* away, and a loading one is superseded (activity-review/wiring.ts detail.show).
 AthleteChangesRide ==
     /\ analysis \in {"loading", "shown"}
     /\ CancelAnalysis
@@ -568,9 +547,9 @@ CoachAnswersAnalysis ==
     /\ UNCHANGED <<connVars, syncVars, coachVars, stale, loads, chat, drops,
                    signInVars, discVars>>
 
-\* The coach answers a superseded analysis. load() drops it by generation;
-\* a call the client already rejected has an unknown id and latches a
-\* protocol fault (client.ts handleTerminal -> failProtocol).
+\* The coach answers a superseded ride detail read. ride-detail-controller.ts
+\* read() drops it by generation; a call the client already rejected has an
+\* unknown id and latches a protocol fault (client.ts handleTerminal -> failProtocol).
 CoachAnswersStaleAnalysis ==
     /\ stale # "none" /\ conn = "open"
     /\ IF stale = "aborted"
@@ -582,7 +561,7 @@ CoachAnswersStaleAnalysis ==
                    orphanServed, windowKey, contextStale, scheduled, coachKey, loads, drops,
                    signInVars, discVars>>
 
-\* call-timeouts.ts getActivityAnalysis: 120 s -> client.ts timer.
+\* call-timeouts.ts "plan.calendar": 30 s -> client.ts timer.
 AnalysisTimesOut ==
     /\ analysis = "loading"
     /\ IF TimeoutLatches

@@ -1,6 +1,6 @@
 [
   {
-    "query": "I changed how the ride analysis controller cancels getActivityAnalysis. Check that a cancel can no longer break a running sync or a streaming reply.",
+    "query": "I changed how the Activity review ride-detail controller cancels ride-plan-detail. Check that a cancel can no longer break a running sync or a streaming reply.",
     "should_trigger": true
   },
   {
