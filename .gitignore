@@ -33,6 +33,10 @@ AGENTS.override.md
 !.agents/skills/verify-setup-operations/**
 !.agents/skills/verify-calendar-machines/
 !.agents/skills/verify-calendar-machines/**
+!.agents/skills/verify-calendar-wiring/
+!.agents/skills/verify-calendar-wiring/**
+!.agents/skills/verify-design-parity/
+!.agents/skills/verify-design-parity/**
 !.agents/skills/code-review-and-quality/
 !.agents/skills/code-review-and-quality/**
 !.agents/skills/verify-coach-change/
