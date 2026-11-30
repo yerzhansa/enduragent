@@ -46,7 +46,6 @@ export {
   type OpenRouterModelMetadataSnapshot,
   type ResolveOpenRouterModelMetadataInput,
 } from "./openrouter-model-metadata.js";
-export * from "./planning/race-outcome.js";
 export type {
   AthleteDataReaderPort,
   AthleteReadResult,
