@@ -265,12 +265,13 @@ function earlierOf(record: ActivityReviewRecord): ActivityReviewEarlier | null {
 }
 
 function usedOf(written: VerdictFacts): Used {
-  const { facts } = written;
+  const { matched, noteAfterRide } = written.facts;
+  const planWorkout = matched.kind === "workout" || matched.kind === "race";
   return {
     from: written.from,
-    usedPlan: facts.matched.kind === "workout" || facts.matched.kind === "extra",
-    usedWorkoutNote: facts.matched.kind === "workout" && facts.matched.noteBeforeRide !== null,
-    usedRideNote: facts.noteAfterRide !== null,
+    usedPlan: planWorkout || matched.kind === "extra",
+    usedWorkoutNote: planWorkout && matched.noteBeforeRide !== null,
+    usedRideNote: noteAfterRide !== null,
   };
 }
 

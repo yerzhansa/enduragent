@@ -951,18 +951,51 @@ describe("the coach's verdict on Activity review", () => {
       expect(h.scripted.pending[2]?.facts.matched).toEqual({ kind: "extra" });
     });
 
-    it("writes a race's verdict from its file with no step comparison, even when its laps line up", async () => {
-      const race = {
+    function raceWorkout(structure: Record<string, unknown>): PlanWorkoutRecord {
+      const name = typeof structure.name === "string" ? structure.name : "Local cycling event";
+      return {
         ...planWorkout(4, MONDAY),
-        name: "Local cycling event",
-        structureJson: JSON.stringify({
-          kind: "event",
-          name: "Local cycling event",
-          content: CONTENT,
-        }),
+        name,
+        structureJson: JSON.stringify({ kind: "event", ...structure, name }),
       };
-      const h = await harness({ extra: [race] });
+    }
+
+    async function seedRaces(h: Awaited<ReturnType<typeof harness>>) {
+      await h.store.run(
+        `INSERT INTO plan_revision (id,plan_id,revision_number,parent_revision_number,source_kind,source_id,snapshot_json,fingerprint,created_at_ms,device_id,hlc_physical_ms,hlc_counter)
+         VALUES (?,?,1,NULL,'activation',?,?,?,1,'test-device',1,0)`,
+        [
+          `${"0".repeat(25)}R`,
+          PLAN_ID,
+          `${"0".repeat(25)}C`,
+          canonicalJson({
+            goal: { kind: "event", name: "Local cycling event", date: "1998-01-17" },
+            supportingEvents: [
+              {
+                id: "spring-classic",
+                name: "Spring classic",
+                date: "1998-01-05",
+                role: "Important",
+                source: { kind: "manual" },
+              },
+            ],
+          }),
+          "f".repeat(64),
+        ],
+      );
+    }
+
+    async function raceRide(
+      h: Awaited<ReturnType<typeof harness>>,
+      options: { readonly ftpWatts?: number } = {},
+    ) {
       await h.ride(RIDE, MONDAY, { watts: 181, heartRate: 140, dated: true });
+      if (options.ftpWatts !== undefined) {
+        await h.store.run("UPDATE session SET summary_json=? WHERE session_key=?", [
+          JSON.stringify({ icu_ftp: options.ftpWatts }),
+          RIDE,
+        ]);
+      }
       h.rideFiles.seed(
         EXTERNAL,
         { startS: reviewRideStart(MONDAY), movingS: 2_580 },
@@ -972,17 +1005,87 @@ describe("the coach's verdict on Activity review", () => {
       await landIcuStreams(h.store, EXTERNAL, streams());
       await h.write("opens", { state: "not-written", replies: 0 });
       await vi.waitFor(() => expect(h.scripted.pending).toHaveLength(1));
-      expect(h.scripted.pending[0]?.facts.matched).toEqual({
-        kind: "workout",
-        workout: { date: "1998-01-05", name: "Local cycling event", durationS: 3_600 },
-        outcome: "race",
-        comparison: null,
+      return h.scripted.pending[0];
+    }
+
+    it("sends a race's verdict its Event, the ride's length and its power in each part, with no steps or placeholder length", async () => {
+      const h = await harness({ extra: [raceWorkout({ content: CONTENT })] });
+      await seedRaces(h);
+      await h.call({
+        action: "save-workout-note",
+        planId: PLAN_ID,
+        planWorkoutId: workoutId(4),
+        note: "Start easy, the climb comes late.",
+      });
+      const asked = await raceRide(h, { ftpWatts: 250 });
+      expect(asked?.facts.matched).toEqual({
+        kind: "race",
+        race: {
+          name: "Local cycling event",
+          role: "goal",
+          durationS: 3_540,
+          power: {
+            unit: "percent-of-ftp",
+            parts: [
+              { part: "0–20 min", averagePower: 79 },
+              { part: "20 min–end", averagePower: 69 },
+            ],
+          },
+        },
+        noteBeforeRide: "Start easy, the climb comes late.",
+      });
+      expect(asked?.facts.week?.workouts).toEqual([
+        { date: "1998-01-05", name: "Endurance 1", durationS: 3_600 },
+        { date: "1998-01-05", name: "Local cycling event", durationS: null },
+        { date: "1998-01-06", name: "Endurance 2", durationS: 3_600 },
+        { date: "1998-01-09", name: "Endurance 3", durationS: 3_600 },
+      ]);
+      asked?.resolve("Raced it hard.");
+      expect(await h.settle("kept")).toMatchObject({
+        verdict: {
+          from: "file",
+          marker: { kind: "current" },
+          usedPlan: true,
+          usedWorkoutNote: true,
+          usedRideNote: false,
+        },
+      });
+    });
+
+    it("sends a Supporting Event's verdict its role, in watts when the ride has no FTP", async () => {
+      const h = await harness({
+        extra: [raceWorkout({ name: "Spring classic", supportingEventId: "spring-classic" })],
+      });
+      await seedRaces(h);
+      const asked = await raceRide(h);
+      expect(asked?.facts.matched).toEqual({
+        kind: "race",
+        race: {
+          name: "Spring classic",
+          role: "important",
+          durationS: 3_540,
+          power: {
+            unit: "watts",
+            parts: [
+              { part: "0–20 min", averagePower: 197 },
+              { part: "20 min–end", averagePower: 173 },
+            ],
+          },
+        },
         noteBeforeRide: null,
       });
-      h.scripted.pending[0]?.resolve("Raced it hard.");
-      expect(await h.settle("kept")).toMatchObject({
-        verdict: { from: "file", marker: { kind: "current" } },
-      });
+    });
+
+    it("sends no race facts for a ride confirmed to an ordinary Plan Workout", async () => {
+      const h = await harness({ content: CONTENT });
+      await seedRaces(h);
+      await deviceRide(h);
+      await landIcuStreams(h.store, EXTERNAL, streams());
+      await h.write("opens", { state: "not-written", replies: 0 });
+      await vi.waitFor(() => expect(h.scripted.pending).toHaveLength(1));
+      const matched = h.scripted.pending[0]?.facts.matched;
+      expect(matched).toMatchObject({ kind: "workout", comparison: { comparedBy: "laps" } });
+      expect(matched).not.toHaveProperty("race");
     });
 
     it("holds the first write while the ride's laps are read, then writes from them", async () => {

@@ -1,6 +1,7 @@
 import type { CoachTextFrom } from "@enduragent/engine/calendar";
 import {
   coachTextComparison,
+  coachTextRace,
   type CoachTextFacts,
   type CoachTextMatched,
 } from "@enduragent/engine/coach-text-writer";
@@ -36,12 +37,17 @@ async function matchedOf(
   const match = read.ride.match;
   if (match.kind === "confirmed") {
     const note = await createPlanWorkoutNoteRepository(store).read(match.planWorkoutId);
+    const noteBeforeRide = note?.text ?? null;
+    const detail = shown.detail;
+    if (detail?.kind === "race") {
+      return { kind: "race", race: coachTextRace(detail, match.name), noteBeforeRide };
+    }
     return {
       kind: "workout",
       workout: { date: isoOf(match.dateKey), name: match.name, durationS: match.durationS },
       outcome: match.outcome,
-      comparison: shown.detail === null ? null : coachTextComparison(shown.detail),
-      noteBeforeRide: note?.text ?? null,
+      comparison: detail === null ? null : coachTextComparison(detail),
+      noteBeforeRide,
     };
   }
   if (hasWeek) return { kind: "extra" };
