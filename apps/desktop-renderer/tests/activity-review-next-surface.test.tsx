@@ -59,6 +59,7 @@ function bound(): Bound {
       writeAgain: vi.fn(),
       saveNote: vi.fn(),
       askCoach: vi.fn(),
+      checkNow: vi.fn(),
     },
     ftp: { open: vi.fn(), close: vi.fn(), answer: vi.fn(), planTest: vi.fn() },
     calendar: {
