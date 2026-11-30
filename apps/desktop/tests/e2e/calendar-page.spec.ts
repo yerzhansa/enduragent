@@ -59,6 +59,7 @@ async function runningPlan(backend: PlanCreationBackend) {
     });
   }
   await backend.recordSuccessfulSync(Date.parse(`${isoDay(today)}T06:00:00Z`));
+  await backend.calendarRun();
   return { today, asPlanned, differently, asked, missed, restDay };
 }
 

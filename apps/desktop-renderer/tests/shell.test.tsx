@@ -1,4 +1,3 @@
-import type { TrainingHistoryComputed } from "@enduragent/coach-contract";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,7 +14,6 @@ import {
   setupRequired,
   setupSurfaceOnScreen,
 } from "../src/state/onboarding-slice";
-import { EMPTY_PLAN_SURFACE, type PlanActions } from "../src/state/plan-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { IDLE_MANUAL_SYNC } from "../src/state/sync-slice";
 import { EMPTY_TRAINING_SURFACE } from "../src/state/training-slice";
@@ -25,7 +23,6 @@ import {
   requestTrainingRestrictionFocus,
   takeTrainingRestrictionFocusRequest,
 } from "../src/ui/settings/restriction-focus";
-import { emptyPlanLibrary, planReadModel } from "./plan-fixtures";
 import { renderWithLanguage, renderWithCatalog } from "./language-harness";
 
 const REPAIR_REQUIRED_CREDENTIALS: CredentialSettingsState = {
@@ -48,61 +45,9 @@ const REQUIRED_ONBOARDING = Object.freeze({
   completionRequired: true,
 });
 
-const SELECTED_RIDE = Object.freeze({
-  id: "a".repeat(64),
-  title: null,
-  subSport: "road",
-  startEpochSeconds: 900_000_000,
-  timezoneOffsetSeconds: 0,
-  localDate: "1998-07-09",
-  ridingSeconds: 3_500,
-  ridingTimeBasis: "moving" as const,
-  elapsedSeconds: 3_600,
-  distanceMeters: 32_000,
-  load: null,
-  averagePowerWatts: null,
-  averageHeartRateBpm: null,
-  perceivedExertion: null,
-  energyKilojoules: null,
-});
-
-const SELECTED_RIDE_HISTORY = {
-  kind: "computed",
-  asOf: "1998-07-19T08:00:00.000Z",
-  calendarTimeZone: "UTC",
-  displayMode: "current",
-  coverage: {
-    kind: "contiguous",
-    start: "1998-06-01",
-    through: "1998-07-19",
-    committedAt: "1998-07-19T07:55:00.000Z",
-  },
-  anchorWeek: {
-    id: "anchor",
-    window: { start: "1998-07-06", end: "1998-07-12" },
-    calendarState: "closed",
-    coverage: { kind: "complete" },
-    totals: {
-      rideCount: { kind: "computed", value: 1 },
-      ridingSeconds: { kind: "computed", value: 3_500 },
-      distanceMeters: { kind: "computed", value: 32_000 },
-      load: { kind: "unavailable", reason: "no-recorded-value" },
-    },
-    rides: {
-      count: { kind: "exact", value: 1 },
-      items: [SELECTED_RIDE],
-      truncated: false,
-    },
-    trend: { kind: "unavailable", reason: "limited-history" },
-    callout: null,
-  },
-  previousWeek: null,
-} as const satisfies TrainingHistoryComputed;
-
 function stubActions(): ChatActions {
   return {
-    openPlanChangeEditor: vi.fn(),
-    backFromPlanChangeEditor: vi.fn(),
+    closePlanChange: vi.fn(),
     previewPlanChange: vi.fn(),
     applyPlanChange: vi.fn(),
     submit: vi.fn(),
@@ -147,84 +92,6 @@ function stubActions(): ChatActions {
   };
 }
 
-function stubPlanActions(): PlanActions {
-  return {
-    open: vi.fn(),
-    startPlan: vi.fn(),
-    closeCoach: vi.fn(),
-    submitCoach: vi.fn(async () => true),
-    stopCoach: vi.fn(),
-    removeQueuedCoachMessage: vi.fn(),
-    retryQueuedCoachTurn: vi.fn(),
-    answerCoachDecision: vi.fn(),
-    skipCoachDecision: vi.fn(),
-    saveFtp: vi.fn(),
-    refreshFtp: vi.fn(),
-    backToCoachInterview: vi.fn(),
-    createDraft: vi.fn(),
-    updateDraft: vi.fn(),
-    openDiscardConfirmation: vi.fn(),
-    closeDiscardConfirmation: vi.fn(),
-    discardDraft: vi.fn(),
-    openRevisionComposer: vi.fn(),
-    openEndedConversation: vi.fn(),
-    closeEndedConversation: vi.fn(),
-    closeRevisionComposer: vi.fn(),
-    openCoursePicker: vi.fn(),
-    closeCoursePicker: vi.fn(),
-    chooseCourseFile: vi.fn(),
-    continueWithoutCourse: vi.fn(),
-    useCourseWithoutElevation: vi.fn(),
-    removeCourse: vi.fn(),
-    openDatePicker: vi.fn(),
-    closeDatePicker: vi.fn(),
-    recalculateStartDate: vi.fn(),
-    approveDraft: vi.fn(),
-    openReplacement: vi.fn(),
-    closeReplacementConfirmation: vi.fn(),
-    confirmReplacement: vi.fn(),
-    retryReplacementCleanup: vi.fn(),
-    verifyReplacementCleanup: vi.fn(),
-    writeReplacementMirror: vi.fn(),
-    openReplacementActivePlan: vi.fn(),
-    reconcilePlan: vi.fn(),
-    verifyReconciliation: vi.fn(),
-    openSeason: vi.fn(),
-    openReadiness: vi.fn(),
-    closeReadiness: vi.fn(),
-    refreshReadiness: vi.fn(),
-    closeSeason: vi.fn(),
-    openRaceWeek: vi.fn(),
-    closeRaceWeek: vi.fn(),
-    openWorkout: vi.fn(),
-    closeWorkout: vi.fn(),
-    resolveWorkoutMatch: vi.fn(),
-    resolveWorkoutDrift: vi.fn(),
-    openProposal: vi.fn(),
-    closeProposal: vi.fn(),
-    reviseProposal: vi.fn(),
-    approveProposal: vi.fn(),
-    rejectProposal: vi.fn(),
-    openHistory: vi.fn(),
-    closeHistory: vi.fn(),
-    undoPlanChange: vi.fn(),
-    openPlanSettings: vi.fn(),
-    closePlanSettings: vi.fn(),
-    setPlanSetting: vi.fn(),
-    openEndConfirmation: vi.fn(),
-    closeEndConfirmation: vi.fn(),
-    confirmEndPlan: vi.fn(),
-    retryPlanCleanup: vi.fn(),
-    verifyPlanCleanup: vi.fn(),
-    openRaceOutcome: vi.fn(),
-    recordRaceOutcome: vi.fn(),
-    openAttention: vi.fn(),
-    resolvePlanningRequestDate: vi.fn(),
-    returnToCoach: vi.fn(),
-    retry: vi.fn(),
-  };
-}
-
 function stravaDroppedActivities() {
   return {
     overall: {
@@ -245,8 +112,8 @@ function stravaDroppedActivities() {
 async function preloadLazyViews(): Promise<void> {
   await Promise.all([
     import("../src/ui/archive/ArchiveView"),
-    import("../src/ui/training/TrainingView"),
-    import("../src/ui/plan/PlanView"),
+    import("../src/ui/calendar/CalendarView"),
+    import("../src/ui/activity-review/ActivityReviewView"),
     loadSettingsView(),
   ]);
 }
@@ -263,15 +130,12 @@ describe("shell", () => {
       chat: { ...EMPTY_CHAT_SURFACE, newConversationUnavailable: false },
       chatActions: stubActions(),
       training: EMPTY_TRAINING_SURFACE,
-      selectedRide: null,
       sync: IDLE_MANUAL_SYNC,
       syncActions: null,
       onboarding: READY_ONBOARDING,
       onboardingActions: null,
       onboardingStartupSettled: true,
-      plan: EMPTY_PLAN_SURFACE,
       planLibrary: { status: "loading", value: null },
-      planActions: stubPlanActions(),
       settings: {
         ...useEnduragentStore.getState().settings,
         savingOwners: [],
@@ -285,15 +149,12 @@ describe("shell", () => {
       chat: EMPTY_CHAT_SURFACE,
       chatActions: null,
       training: EMPTY_TRAINING_SURFACE,
-      selectedRide: null,
       sync: IDLE_MANUAL_SYNC,
       syncActions: null,
       onboarding: CLOSED_ONBOARDING,
       onboardingActions: null,
       onboardingStartupSettled: false,
-      plan: EMPTY_PLAN_SURFACE,
       planLibrary: { status: "loading", value: null },
-      planActions: null,
       settings: {
         ...useEnduragentStore.getState().settings,
         credentials: { status: "closed" },
@@ -349,32 +210,15 @@ describe("shell", () => {
     await user.click(screen.getByRole("button", { name: "Past chats" }));
     expect(await screen.findByRole("region", { name: "Past chats" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Training" }));
-    expect(await screen.findByRole("region", { name: "Training" })).toBeInTheDocument();
-
-    const planState = planReadModel();
-    act(() => {
-      useEnduragentStore.setState({
-        plan: {
-          ...EMPTY_PLAN_SURFACE,
-          hydration: { status: "ready", state: planState },
-          lastReady: planState,
-        },
-        planLibrary: { status: "ready", value: emptyPlanLibrary() },
-      });
-    });
-    await user.click(screen.getByRole("button", { name: "Plan" }));
-    expect(await screen.findByRole("region", { name: "Plan" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "No active Plan", level: 3 })).toBeInTheDocument();
-    expect(screen.getByText("Create a Plan when you are ready.")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Start a Plan" })).toHaveAttribute(
-      "id",
-      "start-plan",
-    );
+    await user.click(screen.getByRole("button", { name: "Calendar" }));
+    expect(await screen.findByRole("region", { name: "Calendar" })).toBeInTheDocument();
     expect(document.querySelector("div.thread")).not.toBeNull();
     const conversation = screen.getByLabelText("Coaching conversation");
     expect(conversation.closest(".hidden")).not.toBeNull();
-    expect(screen.getByRole("region", { name: "Plan" }).querySelector("div.thread")).toBeNull();
+    expect(screen.getByRole("region", { name: "Calendar" }).querySelector("div.thread")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Activity review" }));
+    expect(await screen.findByRole("region", { name: "Activity review" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Settings" }));
     expect(await screen.findByRole("region", { name: "Settings" })).toBeInTheDocument();
@@ -387,37 +231,22 @@ describe("shell", () => {
     expect(screen.getByLabelText("Coaching conversation")).toBeInTheDocument();
   });
 
-  it("keeps focus on the Training navigation button while switching views", async () => {
+  it("keeps focus on the Calendar navigation button while switching views", async () => {
     const user = userEvent.setup();
     await renderWithLanguage(<Shell onReady={() => {}} />);
-    const trainingButton = screen.getByRole("button", { name: "Training" });
+    const calendarButton = screen.getByRole("button", { name: "Calendar" });
 
-    await user.click(trainingButton);
-    await screen.findByRole("region", { name: "Training" });
+    await user.click(calendarButton);
+    await screen.findByRole("region", { name: "Calendar" });
 
-    expect(trainingButton).toHaveFocus();
+    expect(calendarButton).toHaveFocus();
   });
 
-  it("moves focus from a mounted ride review to the Settings action card", async () => {
+  it("moves focus from the Calendar to the Settings action card", async () => {
     const user = userEvent.setup();
     const request = vi.fn();
     useEnduragentStore.setState({
-      activeView: "training",
-      training: {
-        ...EMPTY_TRAINING_SURFACE,
-        status: "ready",
-        metadata: {
-          lastUpdated: "1998-07-19T08:00:00.000Z",
-          lastSynced: "1998-07-19T07:55:00.000Z",
-          freshness: "fresh",
-          degraded: false,
-        },
-        trainingContext: {
-          ...EMPTY_TRAINING_SURFACE.trainingContext,
-          trainingHistory: SELECTED_RIDE_HISTORY,
-        },
-      },
-      selectedRide: SELECTED_RIDE,
+      activeView: "calendar",
       sync: toManualSyncViewState({
         status: "succeeded",
         operation: 1,
@@ -427,7 +256,7 @@ describe("shell", () => {
       syncActions: { request, refreshQuietly: vi.fn() },
     });
     await renderWithLanguage(<Shell onReady={() => {}} />);
-    expect(screen.getByRole("region", { name: "Ride review" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Calendar" })).toBeInTheDocument();
 
     const remedy = screen.getByRole("link", {
       name: "60 hidden by Strava. How to fix this",
@@ -445,7 +274,6 @@ describe("shell", () => {
       expect(card).toHaveFocus();
     });
     expect(useEnduragentStore.getState().activeView).toBe("settings");
-    expect(useEnduragentStore.getState().selectedRide).toEqual(SELECTED_RIDE);
     expect(request).not.toHaveBeenCalled();
   });
 
@@ -454,7 +282,6 @@ describe("shell", () => {
     const request = vi.fn();
     useEnduragentStore.setState({
       activeView: "settings",
-      selectedRide: SELECTED_RIDE,
       settings: {
         ...useEnduragentStore.getState().settings,
         savingOwners: ["session"],
@@ -481,7 +308,6 @@ describe("shell", () => {
       expect(card).toHaveFocus();
     });
     expect(useEnduragentStore.getState().activeView).toBe("settings");
-    expect(useEnduragentStore.getState().selectedRide).toEqual(SELECTED_RIDE);
     expect(takeTrainingRestrictionFocusRequest()).toBe(false);
     expect(request).not.toHaveBeenCalled();
   });
@@ -501,8 +327,8 @@ describe("shell", () => {
     await screen.findByRole("region", { name: "Settings" });
 
     requestTrainingRestrictionFocus();
-    await user.click(screen.getByRole("button", { name: "Training" }));
-    await screen.findByRole("region", { name: "Training" });
+    await user.click(screen.getByRole("button", { name: "Calendar" }));
+    await screen.findByRole("region", { name: "Calendar" });
 
     expect(takeTrainingRestrictionFocusRequest()).toBe(false);
   });
@@ -540,7 +366,7 @@ describe("shell", () => {
 
   it("keeps an initialized state without a committed setup load neutral", async () => {
     useEnduragentStore.setState({
-      activeView: "training",
+      activeView: "calendar",
       onboarding: { ...CLOSED_ONBOARDING, open: true, initialized: true, loading: false },
     });
     await renderWithLanguage(<Shell onReady={() => {}} />);
@@ -621,18 +447,18 @@ describe("shell", () => {
 
   it("ignores the persisted destination while setup is required", async () => {
     useEnduragentStore.setState({
-      activeView: "training",
+      activeView: "calendar",
       onboarding: REQUIRED_ONBOARDING,
     });
     await renderWithLanguage(<Shell onReady={() => {}} />);
 
     expect(setupSurfaceOnScreen(useEnduragentStore.getState())).toBe(true);
-    expect(screen.queryByRole("region", { name: "Training" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Calendar" })).toBeNull();
     expect(document.querySelector('[data-setup-host="gate"]')).not.toBeNull();
-    expect(document.querySelector('[data-view="training"]')).not.toBeNull();
+    expect(document.querySelector('[data-view="calendar"]')).not.toBeNull();
     expect(document.querySelector('[data-view="setup"]')).toBeNull();
     expect(document.querySelector("[data-sidebar-setup-readiness]")).toBeNull();
-    expect(useEnduragentStore.getState().activeView).toBe("training");
+    expect(useEnduragentStore.getState().activeView).toBe("calendar");
   });
 
   it("holds the gate even when the stored destination is Settings", async () => {
@@ -652,10 +478,6 @@ describe("shell", () => {
     {
       activeView: "chat" as const,
       focusTarget: () => screen.getByLabelText("Message your coach"),
-    },
-    {
-      activeView: "training" as const,
-      focusTarget: () => screen.getByRole("heading", { name: "Training", level: 1 }),
     },
     {
       activeView: "settings" as const,
@@ -888,7 +710,7 @@ describe("shell", () => {
 it("reads the startup status from the selected language catalog", async () => {
   const previous = useEnduragentStore.getState();
   useEnduragentStore.setState({
-    settings: { ...previous.settings, language: { ...previous.settings.language, value: "it" } },
+    settings: { ...previous.settings, language: { status: "ready", value: "it" } },
     onboarding: { ...CLOSED_ONBOARDING, initialized: false },
   });
   await renderWithCatalog(<Shell onReady={() => {}} />, {

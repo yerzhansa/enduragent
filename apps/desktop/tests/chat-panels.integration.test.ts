@@ -11,6 +11,7 @@ import {
   type StructuralSnapshot,
 } from "../../../tools/ui-verification/structure.js";
 import { isDesktopRendererUrl } from "../src/main/renderer-navigation.js";
+import { activityReviewReply, reviewRideId } from "./helpers/activity-review-fake.js";
 import {
   launchDesktopFixture,
   type DesktopFixtureScript,
@@ -377,186 +378,7 @@ function makeScript(
       if (request.method === "getSetupStatus") {
         return response(readySetupStatus);
       }
-      if (request.method === "getActivityAnalysis") {
-        const canonicalActivityId = (request.params as { readonly canonicalActivityId: string })
-          .canonicalActivityId;
-        return response({
-          schemaVersion: 1,
-          activity: {
-            id: canonicalActivityId,
-            workoutId: "e".repeat(64),
-            sessionSequence: 0,
-            isMultisport: false,
-            sport: "cycling",
-            subSport: "road",
-            isTransition: false,
-            startEpochSeconds: 1_784_358_000,
-            timezoneOffsetSeconds: 18_000,
-            localDate: "2026-07-18",
-            elapsedSeconds: 5_460,
-            timerSeconds: 5_200,
-            movingSeconds: 5_100,
-            distanceMeters: 42_120,
-          },
-          revision: "f".repeat(64),
-          sections: {
-            aerobicDrift: {
-              kind: "computed",
-              data: {
-                method: "local-time-weighted-efficiency-factor",
-                firstHalf: {
-                  durationSeconds: 2_550,
-                  sampleCount: 2_550,
-                  averagePowerWatts: 205,
-                  averageHeartRateBpm: 140,
-                  efficiencyFactor: 1.46,
-                },
-                secondHalf: {
-                  durationSeconds: 2_550,
-                  sampleCount: 2_550,
-                  averagePowerWatts: 202,
-                  averageHeartRateBpm: 145,
-                  efficiencyFactor: 1.39,
-                },
-                decouplingPercent: 4.8,
-                coverage: {
-                  totalSamples: 5_460,
-                  validSamples: 5_100,
-                  includedDurationSeconds: 5_100,
-                  windowDurationSeconds: 5_460,
-                  fraction: 5_100 / 5_460,
-                },
-                evidence: "limited",
-                limitations: ["moving-status-unavailable"],
-              },
-              provenance: {
-                source: "local-canonical",
-                delivery: "live",
-                observedAt: "2026-07-19T08:00:00.000Z",
-              },
-            },
-            intervals: {
-              kind: "computed",
-              data: {
-                source: "provider",
-                intervals: [
-                  {
-                    ordinal: 1,
-                    groupOrdinal: null,
-                    kind: "work",
-                    label: "Threshold",
-                    startIndex: 0,
-                    endIndex: 299,
-                    startSeconds: 0,
-                    endSeconds: 300,
-                    movingSeconds: 300,
-                    elapsedSeconds: 300,
-                    distanceMeters: 2_500,
-                    averagePowerWatts: 250,
-                    maximumPowerWatts: 310,
-                    averageHeartRateBpm: 155,
-                    maximumHeartRateBpm: 170,
-                    averageCadenceRpm: 91,
-                    maximumCadenceRpm: 104,
-                    zone: 4,
-                    intensityPercent: 96,
-                    trainingLoad: 12,
-                  },
-                ],
-                groups: [],
-              },
-              provenance: {
-                source: "provider",
-                delivery: "live",
-                observedAt: "2026-07-19T08:00:00.000Z",
-              },
-            },
-            bestEfforts: {
-              kind: "computed",
-              data: {
-                scope: {
-                  kind: "selected-activity",
-                  stream: "power",
-                  durationSeconds: 300,
-                  tieRule: "earliest-start",
-                },
-                efforts: [
-                  {
-                    rank: 1,
-                    startIndex: 900,
-                    endIndex: 1_199,
-                    durationSeconds: 300,
-                    distanceMeters: 2_600,
-                    averageWatts: 310,
-                  },
-                ],
-              },
-              provenance: {
-                source: "provider",
-                delivery: "live",
-                observedAt: "2026-07-19T08:00:00.000Z",
-              },
-            },
-            powerDistribution: {
-              kind: "computed",
-              data: {
-                unit: "watts",
-                buckets: [
-                  { lower: 0, upper: 100, seconds: 300 },
-                  { lower: 100, upper: 200, seconds: 600 },
-                  { lower: 225, upper: 300, seconds: 120 },
-                ],
-                totalSeconds: 1_020,
-              },
-              provenance: {
-                source: "provider",
-                delivery: "live",
-                observedAt: "2026-07-19T08:00:00.000Z",
-              },
-            },
-            heartRateDistribution: {
-              kind: "computed",
-              data: {
-                unit: "bpm",
-                buckets: [
-                  { lower: 110, upper: 130, seconds: 420 },
-                  { lower: 130, upper: 150, seconds: 600 },
-                ],
-                totalSeconds: 1_020,
-              },
-              provenance: {
-                source: "provider",
-                delivery: "live",
-                observedAt: "2026-07-19T08:00:00.000Z",
-              },
-            },
-            powerHeartRate: {
-              kind: "computed",
-              data: {
-                source: "provider",
-                rows: Array.from({ length: 6 }, (_, index) => ({
-                  startSeconds: index * 60,
-                  watts: 150 + index * 10,
-                  heartRateBpm: 120 + index * 2,
-                  cadenceRpm: index === 0 ? null : 85 + index,
-                  movingSeconds: 60,
-                  seconds: 60,
-                })),
-                curves: [{ kind: "all", coefficients: [100, 0.1], rSquared: 0.9 }],
-                coverageFraction: 0.6,
-                heartRateLagSeconds: 15,
-                warmupSeconds: 60,
-                cooldownSeconds: 30,
-              },
-              provenance: {
-                source: "provider",
-                delivery: "live",
-                observedAt: "2026-07-19T08:00:00.000Z",
-              },
-            },
-          },
-        });
-      }
+      if (request.method === "plan.calendar") return response(activityReviewReply(request.params));
       if (request.method === "getUnitsPreference") {
         return response({ value: units, source: units === "metric" ? "default" : "cycling" });
       }
@@ -1415,40 +1237,30 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
     }
     await visibleQaCheckpoint("scr-02-scrolled-up");
 
-    const trainingView = await fixture.evaluate<{
+    const pastChatsView = await fixture.evaluate<{
       readonly view: string | null;
-      readonly weeklySummary: string;
-      readonly recentRides: string;
-      readonly historyStatus: string;
+      readonly title: string;
+      readonly entries: number;
     }>(`
       const navigation = document.querySelector('nav[aria-label="Main navigation"]');
-      const training = Array.from(navigation?.querySelectorAll("button") ?? []).find(
-        (entry) => entry.textContent?.trim() === "Training",
+      const pastChats = Array.from(navigation?.querySelectorAll("button") ?? []).find(
+        (entry) => entry.textContent?.trim() === "Past chats",
       );
-      if (!(training instanceof HTMLButtonElement)) throw new Error("Training navigation missing");
-      training.click();
-      const deadline = Date.now() + 5000;
-      while (!document.querySelector('[data-panel="weekly-summary"]') && Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
+      if (!(pastChats instanceof HTMLButtonElement)) {
+        throw new Error("Past chats navigation missing");
       }
-      const weeklySummary = document.querySelector('[data-panel="weekly-summary"]');
-      const recentRides = document.querySelector('[data-panel="recent-rides"]');
-      if (!(weeklySummary instanceof HTMLElement) || !(recentRides instanceof HTMLElement)) {
-        throw new Error("week-first Training surface missing");
+      pastChats.click();
+      const deadline = Date.now() + 5000;
+      while (!document.querySelector("button.archive-entry") && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
       }
       return {
         view: document.querySelector("[data-view]")?.getAttribute("data-view") ?? null,
-        weeklySummary: weeklySummary.querySelector("h2")?.textContent ?? "",
-        recentRides: recentRides.querySelector("h2")?.textContent ?? "",
-        historyStatus: weeklySummary.querySelector("p")?.textContent ?? "",
+        title: document.querySelector('section[aria-label="Past chats"] h1')?.textContent ?? "",
+        entries: document.querySelectorAll("button.archive-entry").length,
       };
     `);
-    expect(trainingView).toEqual({
-      view: "training",
-      weeklySummary: "Weekly summary",
-      recentRides: "Recent rides",
-      historyStatus: "This week",
-    });
+    expect(pastChatsView).toEqual({ view: "archive", title: "Past chats", entries: 1 });
     liveTurn.emit({ type: "text_delta", turnId: streamTurnId, delta: thirdStreamDelta });
     const hiddenUpdate = await fixture.evaluate<{
       readonly view: string | null;
@@ -1473,7 +1285,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       };
     `);
     expect(hiddenUpdate).toEqual({
-      view: "training",
+      view: "archive",
       updated: true,
       clientHeight: 0,
       scrollHeight: 0,
@@ -1995,7 +1807,6 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         "checkForUpdates",
         "chooseChatAttachments",
         "chooseImportFiles",
-        "choosePlanRaceCourseFile",
         "claudeCliRecheck",
         "claudeCliStatus",
         "credentialRecoveryStatus",
@@ -2004,11 +1815,9 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         "deleteCredential",
         "disableTelegram",
         "enableTelegram",
-        "executePlanTransition",
         "exportTrainingFile",
         "getArchivedTranscriptPage",
         "getDaemonConnection",
-        "getPlanState",
         "getPlanningReadModel",
         "getTranscriptPage",
         "getUpdateState",
@@ -2022,7 +1831,6 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         "onIntervalsSignInProgress",
         "onOpenRouterSignInProgress",
         "onOpenSettings",
-        "onPlanProgress",
         "onUpdateState",
         "openOpenRouterPage",
         "openRouterCreditStatus",
@@ -2294,10 +2102,11 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         params: { chatId: "desktop" },
       },
     ]);
-    const training = await fixture.evaluate<{
+    await fixture.setViewport(760, 800);
+    const syncCallsBefore = calls.length;
+    const activityReview = await fixture.evaluate<{
       readonly current: string | null;
-      readonly order: readonly string[];
-      readonly retiredPanelsAbsent: boolean;
+      readonly rideListed: boolean;
       readonly pageOverflow: boolean;
       readonly documentOverflow: boolean;
       readonly sync: {
@@ -2314,7 +2123,8 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         readonly busyCleared: boolean;
         readonly keyboardFocusRestored: boolean;
         readonly syncDetailChanged: boolean;
-        readonly trainingPanelsUnchanged: boolean;
+        readonly reviewSettledAfterSync: boolean;
+        readonly reviewUnchanged: boolean;
         readonly detailBefore: string;
         readonly detailAfter: string;
         readonly chipFitsSidebar: boolean;
@@ -2323,28 +2133,36 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       };
     }>(`
       const rail = document.querySelector('nav[aria-label="Main navigation"]');
-      const trainingNav = Array.from(rail.querySelectorAll("button")).find(
-        (entry) => entry.textContent.includes("Training"),
+      const reviewNav = Array.from(rail.querySelectorAll("button")).find(
+        (entry) => entry.textContent.trim() === "Activity review",
       );
-      trainingNav.click();
+      reviewNav.click();
+      const reviewSettled = () => {
+        const review = document.querySelector('section[aria-label="Activity review"]');
+        return (
+          review !== null &&
+          review.getAttribute("aria-busy") !== "true" &&
+          review.querySelector('[data-activity-review-state="ready"]') !== null &&
+          review.querySelector("[data-coach-verdict]") !== null
+        );
+      };
       const mountDeadline = Date.now() + 5000;
-      while (!document.querySelector('[data-panel="weekly-summary"]') && Date.now() < mountDeadline) {
+      while (!reviewSettled() && Date.now() < mountDeadline) {
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
-      const page = document.querySelector('section[aria-label="Training"]');
-      const panels = [...page.querySelectorAll("[data-panel]")];
+      const page = document.querySelector('section[aria-label="Activity review"]');
       const opened = {
-        current: trainingNav.getAttribute("aria-current"),
-        order: panels.map((entry) => entry.dataset.panel),
-        retiredPanelsAbsent: ["anchor", "load", "wellness", "plan", "adherence"].every(
-          (name) => page.querySelector('[data-panel="' + name + '"]') === null,
-        ),
+        current: reviewNav.getAttribute("aria-current"),
+        rideListed:
+          page.querySelector(
+            'nav[aria-label="Activities"] [data-ride-id="${reviewRideId}"]',
+          ) !== null,
       };
       const syncButton = document.querySelector("button.sync-chip");
       const syncSurface = document.querySelector("[data-sync-chip]");
       const sidebar = syncSurface.closest("aside");
       const syncDetail = () => syncSurface.querySelector('[role="status"]')?.textContent ?? "";
-      const panelsBefore = panels.map((panel) => panel.textContent ?? "");
+      const reviewBefore = page.textContent ?? "";
       const initialStatus = syncButton.dataset.status;
       const initialLabel = syncButton.getAttribute("aria-label");
       const detailBefore = syncDetail();
@@ -2364,16 +2182,16 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       syncButton.blur();
       const syncDeadline = Date.now() + 5000;
       while (
-        (syncButton.dataset.status !== "synced" || syncDetail() === detailBefore) &&
+        (syncButton.dataset.status !== "synced" ||
+          syncDetail() === detailBefore ||
+          !reviewSettled()) &&
         Date.now() < syncDeadline
       ) {
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const detailAfter = syncDetail();
-      const panelsAfter = [...page.querySelectorAll("[data-panel]")].map(
-        (panel) => panel.textContent ?? "",
-      );
+      const reviewAfter = page.textContent ?? "";
       const syncButtonRect = syncButton.getBoundingClientRect();
       const syncSurfaceRect = syncSurface.getBoundingClientRect();
       const sidebarRect = sidebar.getBoundingClientRect();
@@ -2393,7 +2211,8 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         busyCleared: !syncButton.hasAttribute("aria-busy") && !syncButton.disabled,
         keyboardFocusRestored: document.activeElement === syncButton,
         syncDetailChanged: detailAfter !== detailBefore,
-        trainingPanelsUnchanged: JSON.stringify(panelsBefore) === JSON.stringify(panelsAfter),
+        reviewSettledAfterSync: reviewSettled(),
+        reviewUnchanged: reviewBefore.length > 0 && reviewBefore === reviewAfter,
         detailBefore,
         detailAfter,
         chipFitsSidebar:
@@ -2414,10 +2233,9 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         sync: syncResult,
       };
     `);
-    expect(training).toEqual({
+    expect(activityReview).toEqual({
       current: "page",
-      order: ["weekly-summary", "recent-rides"],
-      retiredPanelsAbsent: true,
+      rideListed: true,
       pageOverflow: false,
       documentOverflow: false,
       sync: {
@@ -2434,7 +2252,8 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         busyCleared: true,
         keyboardFocusRestored: true,
         syncDetailChanged: true,
-        trainingPanelsUnchanged: true,
+        reviewSettledAfterSync: true,
+        reviewUnchanged: true,
         detailBefore: "",
         detailAfter: "Local training-data processing completed.",
         chipFitsSidebar: true,
@@ -2442,103 +2261,16 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         buttonReachable: true,
       },
     });
-    const rideReview = await fixture.evaluate<{
-      readonly page: string | null;
-      readonly titleFocused: boolean;
-      readonly overview: string;
-      readonly canonicalIdVisible: boolean;
-      readonly pageOverflow: boolean;
-      readonly documentOverflow: boolean;
-      readonly drift: string;
-      readonly limitation: string;
-      readonly interval: string;
-      readonly efforts: string;
-      readonly powerDistribution: boolean;
-      readonly heartRateDistribution: boolean;
-      readonly powerHeartRate: boolean;
-    }>(`
-      const recent = document.querySelector('[data-panel="recent-rides"]');
-      const opener = recent.querySelector("button");
-      opener.scrollIntoView({ block: "nearest" });
-      opener.click();
-      const mountDeadline = Date.now() + 5000;
-      while (!document.querySelector('section[aria-label="Ride review"]') && Date.now() < mountDeadline) {
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
-      const page = document.querySelector('section[aria-label="Ride review"]');
-      const title = page.querySelector("h1");
-      const titleFocused = document.activeElement === title;
-      const analysisDisclosure = [...page.querySelectorAll("summary")].find(
-        (entry) => entry.textContent.includes("Recorded analysis"),
-      );
-      analysisDisclosure.click();
-      const analysisDeadline = Date.now() + 5000;
-      while (
-        (!page.textContent.includes("+4.8%") ||
-          !page.textContent.includes("Threshold") ||
-          !page.textContent.includes("17 min of measured ride time · 3 recorded buckets") ||
-          !page.textContent.includes("17 min of measured ride time · 2 recorded buckets") ||
-          !page.textContent.includes("60%ride coverage")) &&
-        Date.now() < analysisDeadline
-      ) {
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
-      const powerHeartRatePanel = page.querySelector('[aria-labelledby="power-heart-rate-title"]');
-      return {
-        page: page.getAttribute("aria-label"),
-        titleFocused,
-        overview: page.querySelector('[aria-labelledby="ride-overview-title"]').textContent,
-        canonicalIdVisible: page.textContent.includes("${"c".repeat(64)}"),
-        pageOverflow: Array.from(page.querySelectorAll("section, div, dl")).some(
-          (node) => node.scrollWidth > node.clientWidth,
-        ),
-        documentOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-        drift: page.querySelector('[aria-label^="Observed efficiency-factor change"]')?.textContent ?? "",
-        limitation: page.querySelector('[aria-label="Analysis limitations"]')?.textContent ?? "",
-        interval: page.querySelector('[aria-labelledby="interval-review-title"]')?.textContent ?? "",
-        efforts: page.querySelector('[aria-labelledby="best-efforts-title"]')?.textContent ?? "",
-        powerDistribution: page
-          .querySelector('[aria-labelledby="powerDistribution-title"]')
-          ?.textContent.includes("17 min of measured ride time · 3 recorded buckets") ?? false,
-        heartRateDistribution: page
-          .querySelector('[aria-labelledby="heartRateDistribution-title"]')
-          ?.textContent.includes("17 min of measured ride time · 2 recorded buckets") ?? false,
-        powerHeartRate:
-          powerHeartRatePanel?.textContent.includes("60%ride coverage") === true &&
-          powerHeartRatePanel.textContent.includes("No missing points or lines are interpolated."),
-      };
-    `);
-    expect(rideReview).toEqual({
-      page: "Ride review",
-      titleFocused: true,
-      overview: "Road rideRoad rideDateJul 18, 2026 · 12:00 PMRiding time1h 25mDistance42.1 km",
-      canonicalIdVisible: false,
-      pageOverflow: false,
-      documentOverflow: false,
-      drift: "+4.8%",
-      limitation: "No moving-status stream was available, so stopped time may be included.",
-      interval:
-        "Ordered ride segmentsIntervals and lapsShows recorded segments in order. Missing metrics stay unavailable, and no planned workout targets are inferred.Ordered analysis from intervals.icu1WorkThresholdDuration5 minDistance2.5 kmPower250 avg · 310 max WHeart rate155 avg · 170 max bpmCadence91 avg · 104 max rpmZoneZone 4Intensity96%Training load12",
-      efforts:
-        "Selected-ride scopeFive-minute best effortsRanks measured five-minute power efforts from this ride only. It does not compare against other rides or all-history results.This ride · power · 5 min · equal efforts rank the earlier start first#1310 W2.6 km",
-      powerDistribution: true,
-      heartRateDistribution: true,
-      powerHeartRate: true,
+    const callsDuringReview = calls.slice(syncCallsBefore);
+    const syncedAt = callsDuringReview.findIndex((call) => call.method === "sync");
+    expect(syncedAt).toBeGreaterThan(-1);
+    expect(
+      callsDuringReview.slice(syncedAt + 1).filter((call) => call.method === "plan.calendar"),
+    ).toContainEqual({
+      jsonrpc: "2.0",
+      method: "plan.calendar",
+      params: { action: "rides", startDateKey: expect.any(Number), endDateKey: expect.any(Number) },
     });
-    const rideReturn = await fixture.evaluate<{
-      readonly page: string | null;
-      readonly openerFocused: boolean;
-    }>(`
-      document.querySelector('section[aria-label="Ride review"] button').click();
-      const mountDeadline = Date.now() + 5000;
-      while (!document.querySelector('section[aria-label="Training"]') && Date.now() < mountDeadline) {
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
-      const page = document.querySelector('section[aria-label="Training"]');
-      const opener = page.querySelector('[data-panel="recent-rides"] button');
-      return { page: page.getAttribute("aria-label"), openerFocused: document.activeElement === opener };
-    `);
-    expect(rideReturn).toEqual({ page: "Training", openerFocused: true });
     const units = await fixture.evaluate<{
       readonly pressed: string | null;
       readonly enabled: boolean;
@@ -2606,25 +2338,8 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
     expect(calls.filter((call) => call.method === "setUnitsPreference")).toEqual([
       { jsonrpc: "2.0", method: "setUnitsPreference", params: { value: "imperial" } },
     ]);
-    expect(calls.filter((call) => call.method === "getActivityAnalysis")).toEqual([
-      {
-        jsonrpc: "2.0",
-        method: "getActivityAnalysis",
-        params: {
-          canonicalActivityId: "c".repeat(64),
-          sections: [
-            "aerobic-drift",
-            "intervals",
-            "best-efforts",
-            "power-distribution",
-            "heart-rate-distribution",
-            "power-heart-rate",
-          ],
-        },
-      },
-    ]);
     await fixture.setViewport(720, 800);
-    const compactTrainingGeometry = await fixture.evaluate<{
+    const compactReviewGeometry = await fixture.evaluate<{
       readonly documentOverflow: boolean;
       readonly settingsResident: boolean;
       readonly settingsReachable: boolean;
@@ -2636,9 +2351,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       readonly conciseSuccessVisible: boolean;
       readonly surfaceMinWidthZero: boolean;
       readonly readableWrapping: boolean;
-      readonly trainingOpen: boolean;
-      readonly panelOrder: readonly string[];
-      readonly retiredPanelsAbsent: boolean;
+      readonly reviewOpen: boolean;
       readonly chipResident: boolean;
       readonly chipAccessibleLabel: string | null;
       readonly syncOutcomeAnnounced: boolean;
@@ -2646,18 +2359,20 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
     }>(`
       const rail = document.querySelector('nav[aria-label="Main navigation"]');
       Array.from(rail.querySelectorAll("button"))
-        .find((entry) => entry.textContent.includes("Training"))
+        .find((entry) => entry.textContent.trim() === "Activity review")
         .click();
       const mountDeadline = Date.now() + 5000;
-      while (!document.querySelector('[data-panel="weekly-summary"]') && Date.now() < mountDeadline) {
+      while (
+        !document.querySelector('[data-activity-review-state="ready"]') &&
+        Date.now() < mountDeadline
+      ) {
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
       await new Promise((resolve) => setTimeout(resolve, 250));
       const settings = Array.from(rail.querySelectorAll("button")).find(
         (entry) => entry.textContent.includes("Settings"),
       );
-      const page = document.querySelector('section[aria-label="Training"]');
-      const panels = [...page.querySelectorAll("[data-panel]")];
+      const page = document.querySelector('section[aria-label="Activity review"]');
       const chip = document.querySelector("button.sync-chip");
       const syncSurface = document.querySelector("[data-sync-chip]");
       const sidebar = syncSurface.closest("aside");
@@ -2703,11 +2418,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
           syncSurface.querySelectorAll(".truncate").length === 0 &&
           getComputedStyle(action).whiteSpace === "normal" &&
           action.scrollWidth <= action.clientWidth,
-        trainingOpen: page.getAttribute("aria-hidden") === null,
-        panelOrder: panels.map((panel) => panel.dataset.panel),
-        retiredPanelsAbsent: ["anchor", "load", "wellness", "plan", "adherence"].every(
-          (name) => page.querySelector('[data-panel="' + name + '"]') === null,
-        ),
+        reviewOpen: page.querySelector('[data-activity-review-state="ready"]') !== null,
         chipResident:
           sidebar.contains(chip) && document.querySelectorAll("button.sync-chip").length === 1,
         chipAccessibleLabel: chip.getAttribute("aria-label"),
@@ -2718,7 +2429,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         horizontalOverflow: page.scrollWidth > page.clientWidth,
       };
     `);
-    expect(compactTrainingGeometry).toEqual({
+    expect(compactReviewGeometry).toEqual({
       documentOverflow: false,
       settingsResident: true,
       settingsReachable: true,
@@ -2730,9 +2441,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       conciseSuccessVisible: true,
       surfaceMinWidthZero: true,
       readableWrapping: true,
-      trainingOpen: true,
-      panelOrder: ["weekly-summary", "recent-rides"],
-      retiredPanelsAbsent: true,
+      reviewOpen: true,
       chipResident: true,
       chipAccessibleLabel:
         "Sync · Training data synced · Local training-data processing completed.",
@@ -2880,9 +2589,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       syncOutcome: "partial",
     });
     const compact = await fixture.evaluate<{
-      readonly trainingOpen: boolean;
-      readonly panelOrder: readonly string[];
-      readonly retiredPanelsAbsent: boolean;
+      readonly reviewOpen: boolean;
       readonly chipResident: boolean;
       readonly chipReachable: boolean;
       readonly sidebarFullyVisible: boolean;
@@ -2902,14 +2609,16 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       readonly horizontalOverflow: boolean;
     }>(`
       Array.from(document.querySelectorAll('nav[aria-label="Main navigation"] button'))
-        .find((entry) => entry.textContent.includes("Training"))
+        .find((entry) => entry.textContent.trim() === "Activity review")
         .click();
       const mountDeadline = Date.now() + 5000;
-      while (!document.querySelector('[data-panel="weekly-summary"]') && Date.now() < mountDeadline) {
+      while (
+        !document.querySelector('[data-activity-review-state="ready"]') &&
+        Date.now() < mountDeadline
+      ) {
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
-      const page = document.querySelector('section[aria-label="Training"]');
-      const panels = [...page.querySelectorAll("[data-panel]")];
+      const page = document.querySelector('section[aria-label="Activity review"]');
       const syncButton = document.querySelector("button.sync-chip");
       const syncSurface = document.querySelector("[data-sync-chip]");
       const sidebar = syncSurface.closest("aside");
@@ -2937,11 +2646,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       const headline = syncSurface.querySelector("[data-sync-headline]");
       const action = syncSurface.querySelector("[data-sync-action]");
       return {
-        trainingOpen: page.getAttribute("aria-hidden") === null,
-        panelOrder: panels.map((panel) => panel.dataset.panel),
-        retiredPanelsAbsent: ["anchor", "load", "wellness", "plan", "adherence"].every(
-          (name) => page.querySelector('[data-panel="' + name + '"]') === null,
-        ),
+        reviewOpen: page.querySelector('[data-activity-review-state="ready"]') !== null,
         chipResident:
           sidebar.contains(syncButton) && document.querySelectorAll("button.sync-chip").length === 1,
         chipReachable:
@@ -2984,9 +2689,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       };
     `);
     expect(compact).toEqual({
-      trainingOpen: true,
-      panelOrder: ["weekly-summary", "recent-rides"],
-      retiredPanelsAbsent: true,
+      reviewOpen: true,
       chipResident: true,
       chipReachable: true,
       sidebarFullyVisible: true,

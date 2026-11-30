@@ -8,7 +8,7 @@ import {
 } from "@enduragent/coach-contract";
 import { Button } from "@enduragent/ui";
 import { useEffect, useRef, type ReactElement } from "react";
-import { Fact, PlanCard } from "../plan/plan-card";
+import { Fact, PlanCard } from "./plan-card";
 
 type PendingCheck = PlanCreationPendingCheck | PlanChangePendingCheck;
 type ReadyCheck = Extract<PendingCheck, { state: "ready" }>;

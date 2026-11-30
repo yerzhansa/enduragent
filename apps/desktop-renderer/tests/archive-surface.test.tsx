@@ -32,8 +32,7 @@ function archiveActions(): ArchiveActions {
 
 function chatActions(): ChatActions {
   return {
-    openPlanChangeEditor: vi.fn(),
-    backFromPlanChangeEditor: vi.fn(),
+    closePlanChange: vi.fn(),
     previewPlanChange: vi.fn(),
     applyPlanChange: vi.fn(),
     submit: vi.fn(),
@@ -409,7 +408,7 @@ describe("past chats navigation", () => {
 it("reads past-chat labels from the selected language catalog", async () => {
   const settings = useEnduragentStore.getState().settings;
   useEnduragentStore.setState({
-    settings: { ...settings, language: { ...settings.language, value: "it" } },
+    settings: { ...settings, language: { status: "ready", value: "it" } },
     archive: LISTED,
     archiveActions: archiveActions(),
   });

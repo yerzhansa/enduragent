@@ -102,15 +102,13 @@ async function main(): Promise<void> {
       projects: Object.keys(applicationProjects).length,
       scenarios: applicationScenarios.length,
       screenshots: expected.length,
-      executions: 24,
+      executions: 20,
       structuralNegativeControls: 4,
     },
     sourceRevision: await currentSourceRevision(),
     identity,
     historicalReference: await historicalReference(),
-    scenarioMappings: {
-      "desktop--training-loading": { historicalSourceId: "desktop--training-unavailable" },
-    },
+    scenarioMappings: {},
     screenshots,
   };
   const temporaryPath = `${manifestPath}.${process.pid}.tmp`;

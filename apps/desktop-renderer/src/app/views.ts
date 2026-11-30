@@ -1,7 +1,6 @@
 import { msg, type Message } from "@enduragent/i18n";
 import {
   Activity,
-  CalendarDays,
   Calendar,
   History,
   MessageSquare,
@@ -10,15 +9,7 @@ import {
 } from "lucide-react";
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 
-export type ViewId =
-  | "chat"
-  | "archive"
-  | "calendar"
-  | "activity-review"
-  | "plan"
-  | "training"
-  | "settings";
-export type StoredViewId = ViewId;
+export type ViewId = "chat" | "archive" | "calendar" | "activity-review" | "settings";
 
 export const REACT_CHAT_REGION = "react-chat-region";
 
@@ -75,26 +66,6 @@ export const VIEWS: readonly ViewDefinition[] = Object.freeze([
     title: msg("sidebar.views.activityReview"),
     page: lazy(async () => ({
       default: (await import("../ui/activity-review/ActivityReviewView")).ActivityReviewView,
-    })),
-  },
-  {
-    id: "plan",
-    label: msg("sidebar.views.plan"),
-    loading: msg("shell.loading.plan"),
-    icon: CalendarDays,
-    title: msg("sidebar.views.plan"),
-    page: lazy(async () => ({
-      default: (await import("../ui/plan/PlanView")).PlanView,
-    })),
-  },
-  {
-    id: "training",
-    label: msg("sidebar.views.training"),
-    loading: msg("shell.loading.training"),
-    icon: Activity,
-    title: msg("sidebar.views.training"),
-    page: lazy(async () => ({
-      default: (await import("../ui/training/TrainingView")).TrainingView,
     })),
   },
   {

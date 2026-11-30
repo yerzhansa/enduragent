@@ -57,6 +57,11 @@ describe("CI cost contract", () => {
     expect(native).toContain("tests/onboarding-first-run.integration.test.ts");
     expect(native).toContain("tests/spend-meter.integration.test.ts");
     expect(native).toContain("tests/chat-panels.integration.test.ts");
+    expect(native).toContain("tests/chat-attachment-lifecycle.integration.test.ts");
+    expect(native).toContain("tests/chat-queue-relaunch.integration.test.ts");
+    expect(native).toContain("tests/chat-recovery-relaunch.integration.test.ts");
+    expect(native).toContain("tests/chat-decision-continuation.integration.test.ts");
+    expect(native).toContain("tests/chat-plan-request-relaunch.integration.test.ts");
     expect(native).not.toContain("test:e2e");
     expect(native).toContain("desktop-ui-states-macos-artifacts");
     expect(native).toContain("if: failure() || cancelled()");

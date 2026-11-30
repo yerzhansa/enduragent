@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { StoredViewId } from "../app/views";
+import type { ViewId } from "../app/views";
 import { applyPalette, resolveTheme, type Appearance, type ResolvedTheme } from "@enduragent/ui";
 import { publishNativeAppearance } from "../theme/nativeAppearance";
 import { paletteById } from "@enduragent/ui";
@@ -17,7 +17,6 @@ import { createCalendarMoveSlice, type CalendarMoveSlice } from "./calendar-move
 import { createCalendarDetailsSlice, type CalendarDetailsSlice } from "./calendar-details-slice";
 import { createActivityReviewSlice, type ActivityReviewSlice } from "./activity-review-slice";
 import { createCalendarWorkoutSlice, type CalendarWorkoutSlice } from "./calendar-workout-slice";
-import { createActivityAnalysisSlice, type ActivityAnalysisSlice } from "./activity-analysis-slice";
 import { createChatSlice, type ChatSlice } from "./chat-slice";
 import { createOnboardingSlice, type OnboardingSlice } from "./onboarding-slice";
 import { createPlanSlice, type PlanSlice } from "./plan-slice";
@@ -42,16 +41,15 @@ export interface EnduragentState
     TrainingSlice,
     PlanSlice,
     TrainingExportSlice,
-    ActivityAnalysisSlice,
     SyncSlice,
     RideImportSlice,
     OnboardingSlice {
-  readonly activeView: StoredViewId;
+  readonly activeView: ViewId;
   readonly paletteId: string;
   readonly appearance: Appearance;
   readonly theme: ResolvedTheme;
   readonly runtimeReady: boolean;
-  setActiveView: (view: StoredViewId) => void;
+  setActiveView: (view: ViewId) => void;
   setPaletteId: (paletteId: string) => void;
   setAppearance: (appearance: Appearance) => void;
   refreshTheme: () => void;
@@ -81,7 +79,6 @@ export const useEnduragentStore = create<EnduragentState>((set, get, api) => ({
   ...createTrainingSlice(set, get, api),
   ...createPlanSlice(set, get, api),
   ...createTrainingExportSlice(set, get, api),
-  ...createActivityAnalysisSlice(set, get, api),
   ...createSyncSlice(set, get, api),
   ...createRideImportSlice(set, get, api),
   ...createOnboardingSlice(set, get, api),

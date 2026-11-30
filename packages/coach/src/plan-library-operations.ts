@@ -134,7 +134,7 @@ export function createPlanLibraryOperations(input: {
   };
   return {
     async "plan.list"(request) {
-      const { retryCalendar } = ListPlansParamsSchema.parse(request);
+      ListPlansParamsSchema.parse(request);
       await ready();
       const legacy = await legacyPlan();
       const sources = intervalsConfigured() ? await input.eventSources.read() : [];
@@ -165,7 +165,6 @@ export function createPlanLibraryOperations(input: {
         const creation = await input.repository.readUnfinished();
         const records = await plans.listPlans();
         const reconciliation = createPlanReconciliationRepository(transactionStore);
-        if (retryCalendar === true) await reconciliation.reopenFailedCleanups(now());
         const jobs = new Map(
           (await reconciliation.readLatestJobsForLibrary()).map((job) => [
             `${job.planId}:${job.kind}`,

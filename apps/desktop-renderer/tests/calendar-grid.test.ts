@@ -3,7 +3,7 @@ import { addDays, rowStart, weekdayOrder } from "../src/calendar/dates";
 import {
   calendarRows,
   defaultRange,
-  raceWeek,
+  planFinish,
   rowLabel,
   seasonPhases,
   seasonWeeks,
@@ -132,7 +132,22 @@ describe("the season strip", () => {
       { text: "Base", firstWeek: 1, lastWeek: 2 },
       { text: "Build", firstWeek: 3, lastWeek: 3 },
     ]);
-    expect(raceWeek(season)).toBe(4);
+    expect(planFinish(season)).toEqual({ kind: "race", dateKey: 19980201, week: 4 });
+    expect(planFinish({ ...season, targetDateKey: 19980114 })).toEqual({
+      kind: "race",
+      dateKey: 19980114,
+      week: 2,
+    });
+    expect(planFinish({ ...season, targetDateKey: null })).toEqual({
+      kind: "ends",
+      dateKey: 19980201,
+      week: 4,
+    });
+    expect(planFinish({ ...season, targetDateKey: 19980705 })).toEqual({
+      kind: "ends",
+      dateKey: 19980201,
+      week: 4,
+    });
     expect(seasonWeeks(season).map((entry) => entry.current)).toEqual([false, true, false, false]);
   });
 

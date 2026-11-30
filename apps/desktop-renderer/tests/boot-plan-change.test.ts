@@ -1,8 +1,4 @@
-import type {
-  ListPlansResult,
-  PlanChangePendingCheck,
-  PlanCreationCardModel,
-} from "@enduragent/coach-contract";
+import type { ListPlansResult, PlanCreationCardModel } from "@enduragent/coach-contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bootRenderer } from "../src/boot";
 import { createChatController } from "../src/chat/controller";
@@ -10,7 +6,6 @@ import { EMPTY_PLAN_CHANGE_SURFACE } from "../src/state/chat-slice";
 import { useEnduragentStore as store } from "../src/state/store";
 
 const mocks = vi.hoisted(() => ({
-  reload: vi.fn(),
   call: vi.fn(),
   refresh: vi.fn(async () => {}),
   idle: () => ({
@@ -26,6 +21,7 @@ vi.mock("../src/coach-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/coach-client")>()),
   createDesktopCoachClientProvider: () => ({
     getClient: async () => ({ call: mocks.call }),
+    onConnectionOpen: () => () => undefined,
     close: async () => {},
   }),
 }));
@@ -44,20 +40,9 @@ vi.mock("../src/plan/controller", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/plan/controller")>()),
   createPlanController: () => ({ ...mocks.idle(), refresh: mocks.refresh }),
 }));
-vi.mock("../src/state/adapters/plan", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../src/state/adapters/plan")>()),
-  createPlanViewAdapter: () => ({ ...mocks.idle(), reload: mocks.reload }),
-  closePlan: vi.fn(),
-  readPlanHistory: vi.fn(),
-  listPlans: vi.fn(),
-}));
 vi.mock("../src/update/controller", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/update/controller")>()),
   createDesktopUpdateController: mocks.idle,
-}));
-vi.mock("../src/activity-analysis/controller", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../src/activity-analysis/controller")>()),
-  createRideAnalysisController: mocks.idle,
 }));
 vi.mock("../src/training-export/controller", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/training-export/controller")>()),
@@ -157,21 +142,6 @@ const creation: PlanCreationCardModel = {
     dateLabel: "Plan starts",
   },
 };
-const pendingChangeCheck: PlanChangePendingCheck = {
-  schemaVersion: 1,
-  checkId: "check-boot",
-  commandId: "command-boot",
-  sourceVersion: 2,
-  attempt: 1,
-  submission: { field: "change", text: "Keep my week to six hours" },
-  state: "ready",
-  result: {
-    outcome: "understood",
-    title: "Six hours each week?",
-    body: "Confirm before reviewing the exact change.",
-    value: { kind: "weekly-duration", hours: 6 },
-  },
-};
 
 function library(planId: string, pending = false): ListPlansResult {
   return {
@@ -229,6 +199,12 @@ function controller() {
   return result.value;
 }
 
+async function loadCreation(model: PlanCreationCardModel | null): Promise<void> {
+  mocks.call.mockResolvedValueOnce({ deliveries: [], planCreation: model });
+  controller().refreshPlanCreation();
+  await vi.waitFor(() => expect(store.getState().chat.planCreationLoaded).toBe(true));
+}
+
 let dispose: (() => void) | undefined;
 
 beforeEach(async () => {
@@ -254,28 +230,10 @@ afterEach(() => {
 });
 
 describe("Plan Change boot wiring", () => {
-  it("starts Plan creation in Main Chat from the no-Plan action", async () => {
-    store.getState().setActiveView("plan");
-    mocks.call
-      .mockResolvedValueOnce({ deliveries: [], planCreation: null })
-      .mockResolvedValueOnce({ status: "started", planCreation: creation });
-    store.getState().planActions?.startPlan();
-    await vi.waitFor(() => expect(store.getState().chat.planCreation).toEqual(creation));
-    expect(store.getState().activeView).toBe("chat");
-    expect(mocks.call.mock.calls.map(([method]) => method)).toEqual([
-      "listPlanningRequests",
-      "plan_creation.start",
-    ]);
-    expect(mocks.call).toHaveBeenCalledWith("plan_creation.start", {
-      commandId: expect.any(String),
-    });
-  });
-
-  it("reloads the Plan page and library through the chat refresh hook", async () => {
+  it("refreshes the Plan library through the chat refresh hook", async () => {
     const input = vi.mocked(createChatController).mock.calls.at(-1)?.[0];
     expect(input?.refreshPlanLibrary).toBeTypeOf("function");
     await input?.refreshPlanLibrary?.();
-    expect(mocks.reload).toHaveBeenCalledOnce();
     expect(mocks.refresh).toHaveBeenCalledExactlyOnceWith(true);
   });
 
@@ -284,10 +242,9 @@ describe("Plan Change boot wiring", () => {
     store.getState().setPlanChange({
       ...EMPTY_PLAN_CHANGE_SURFACE,
       planId: "plan-old",
-      editorOpen: true,
       error: "Previous error",
       notice: "Previous notice",
-      focusRequest: { target: "editor", revision: 4 },
+      focusRequest: { target: "preview", revision: 4 },
     });
     store.getState().planLibraryActions?.changeInChat();
     expect(store.getState().planChange).toEqual({
@@ -304,81 +261,26 @@ describe("Plan Change boot wiring", () => {
     const previous = {
       ...EMPTY_PLAN_CHANGE_SURFACE,
       planId: "plan-active",
-      editorOpen: true,
       error: "Current error",
       notice: "Current notice",
-      focusRequest: { target: "editor", revision: 4 } as const,
+      focusRequest: { target: "preview", revision: 4 } as const,
     };
     store.getState().setPlanChange(previous);
     store.getState().planLibraryActions?.changeInChat();
     expect(store.getState().planChange).toEqual({ ...previous, open: true, textRouting: true });
   });
 
-  it("opens the structured Change editor from the Plan library", () => {
-    store.getState().setPlanLibrary({ status: "ready", value: library("plan-active") });
-    store.getState().planLibraryActions?.changeOneThingInChat();
-    expect(store.getState().activeView).toBe("chat");
-    expect(store.getState().planChange).toEqual({
-      ...EMPTY_PLAN_CHANGE_SURFACE,
-      open: true,
-      textRouting: true,
-      planId: "plan-active",
-      editorOpen: true,
-      focusRequest: { target: "editor", revision: 1 },
-    });
-  });
-
-  it.each(["busy", "paused", "pending-check"] as const)(
-    "leaves the current surface unchanged when structured Change is %s",
-    (condition) => {
-      const value = library("plan-active");
-      store.getState().setPlanLibrary({
-        status: "ready",
-        value: {
-          ...value,
-          changesPaused:
-            condition === "paused"
-              ? { reason: "sync-stale", lastSuccessfulSyncAtMs: 900000000000 }
-              : null,
-          pendingChangeCheck: condition === "pending-check" ? pendingChangeCheck : null,
-        },
-      });
-      const before = {
-        ...EMPTY_PLAN_CHANGE_SURFACE,
-        planId: "plan-active",
-        busy: condition === "busy",
-      };
-      store.getState().setPlanChange(before);
-      store.getState().setActiveView("plan");
-
-      store.getState().planLibraryActions?.changeOneThingInChat();
-
-      expect(store.getState().activeView).toBe("plan");
-      expect(store.getState().planChange).toEqual(before);
-    },
-  );
-
-  it("resumes creation after Continue from the library with a pending Change", async () => {
-    controller().resumeCreation(creation);
-    store.getState().setPlanLibrary({ status: "ready", value: library("plan-active", true) });
-    mocks.call.mockResolvedValueOnce({ deliveries: [], planCreation: creation });
-    store.getState().planLibraryActions?.continueCreation(creation);
-    await vi.waitFor(() => expect(store.getState().chat.planCreationBusy).toBe(false));
-    expect(mocks.call).toHaveBeenCalledExactlyOnceWith("listPlanningRequests", {
-      chatId: "desktop",
-    });
-    expect(store.getState().chat.planCreationError).toBeNull();
-    expect(store.getState().chat.planCreationPaused).toBe(false);
-    expect(store.getState().planLibrary.value?.changes[0]?.status).toBe("pending");
-  });
-
   it("pauses after a busy creation command finishes and lets Continue resume it", async () => {
     const respond =
       vi.fn<(value: { status: "started"; planCreation: PlanCreationCardModel }) => void>();
+    await loadCreation(null);
     mocks.call.mockReturnValueOnce(new Promise((resolve) => respond.mockImplementation(resolve)));
-    controller().resumeCreation(null);
     const starting = controller().startPlanCreation();
-    await vi.waitFor(() => expect(mocks.call).toHaveBeenCalledOnce());
+    await vi.waitFor(() =>
+      expect(mocks.call).toHaveBeenLastCalledWith("plan_creation.start", {
+        commandId: expect.any(String),
+      }),
+    );
     expect(store.getState().chat.planCreationBusy).toBe(true);
     store.getState().setPlanLibrary({ status: "ready", value: library("plan-active", true) });
     respond({ status: "started", planCreation: creation });
@@ -394,10 +296,14 @@ describe("Plan Change boot wiring", () => {
   it("clears a deferred pause when the pending Change disappears before creation finishes", async () => {
     const respond =
       vi.fn<(value: { status: "started"; planCreation: PlanCreationCardModel }) => void>();
+    await loadCreation(null);
     mocks.call.mockReturnValueOnce(new Promise((resolve) => respond.mockImplementation(resolve)));
-    controller().resumeCreation(null);
     const starting = controller().startPlanCreation();
-    await vi.waitFor(() => expect(mocks.call).toHaveBeenCalledOnce());
+    await vi.waitFor(() =>
+      expect(mocks.call).toHaveBeenLastCalledWith("plan_creation.start", {
+        commandId: expect.any(String),
+      }),
+    );
     store.getState().setPlanLibrary({ status: "ready", value: library("plan-active", true) });
     store.getState().setPlanLibrary({ status: "ready", value: library("plan-active") });
     respond({ status: "started", planCreation: creation });
@@ -408,10 +314,10 @@ describe("Plan Change boot wiring", () => {
 
   it.each(["creation-first", "change-first"])(
     "pauses creation once when a Change is pending and lets Continue resume it (%s)",
-    (order) => {
-      if (order === "creation-first") controller().resumeCreation(creation);
+    async (order) => {
+      if (order === "creation-first") await loadCreation(creation);
       store.getState().setPlanLibrary({ status: "ready", value: library("plan-active", true) });
-      if (order === "change-first") controller().resumeCreation(creation);
+      if (order === "change-first") await loadCreation(creation);
       expect(store.getState().chat.planCreationLoaded).toBe(true);
       expect(store.getState().chat.planCreationPaused).toBe(true);
       store.getState().chatActions?.continuePlanCreation();

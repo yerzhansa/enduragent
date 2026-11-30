@@ -11,6 +11,7 @@ import {
 } from "@enduragent/coach-contract";
 import {
   icuFingerprintParts,
+  isEventPlanWorkout,
   outcomeCount,
   readIcuCopies,
   readWeekDelivery,
@@ -41,10 +42,11 @@ import { readOneFtp } from "./one-ftp.js";
 import { movesByYou, workoutMovable } from "./plan-calendar-move.js";
 import { noteEditable } from "./plan-calendar-note.js";
 import { phaseForWeek } from "./plan-phase.js";
-import { readReplacing, sendsFrom } from "./plan-calendar-replace.js";
+import { readOldPlanCleanup, readReplacing, sendsFrom } from "./plan-calendar-replace.js";
 import { pendingStartFtpBlock } from "./plan-start-ftp.js";
 import type { PlanCalendarEditDeps } from "./plan-calendar-edit.js";
 import { readPlanSpans, refreshSuggestions } from "./plan-calendar-ride-plans.js";
+import { raceRoleOf, readPlanRaces } from "./plan-races.js";
 
 export type PlanCalendarRead = Extract<PlanCalendarRpcResult, { status: "calendar" }>;
 
@@ -143,6 +145,7 @@ function outcomeView(outcome: WorkoutOutcome, match: OutcomeMatch): PlanCalendar
   switch (outcome.kind) {
     case "done-as-planned":
     case "done-differently":
+    case "race":
       return {
         kind: outcome.kind,
         activityId: outcome.activityId,
@@ -313,6 +316,7 @@ async function readInside(
       startFtp: null,
       plan: null,
       replacing: null,
+      oldPlanCleanup: await readOldPlanCleanup(deps.store, false),
       activities: activities.map((activity) => ({ ...activity, workoutId: null })),
     };
   }
@@ -329,6 +333,7 @@ async function readInside(
       : { kind: "started-on", dateKey: deps.dateKeyOfMs(sync.lastSuccessfulSyncAtMs) };
   const moves = await movesByYou(deps.store, plan.id);
   const notes = await createPlanWorkoutNoteRepository(deps.store).readForPlan(plan.id);
+  const races = await readPlanRaces(deps.store, plan.id);
   const calendarWorkouts: PlanCalendarWorkout[] = workouts.map((workout) => {
     const stored = copies.get(workout.id);
     const copy = storedIcuCopy(stored);
@@ -339,17 +344,20 @@ async function readInside(
         dateKey: workout.dateKey,
         durationS: workout.durationS,
         place: copy.kind === "removed-by-you" ? "removed-by-you" : "in-plan",
+        event: isEventPlanWorkout(workout),
       },
       match,
       todayDateKey: deps.todayDateKey,
       lastFinishedSync,
     });
+    const race = raceRoleOf(workout, races);
     return {
       id: workout.id,
       dateKey: workout.dateKey,
       name: workout.name,
       sport: workout.sport,
       durationS: workout.durationS,
+      ...(race === null ? {} : { race }),
       copy: copyView(copy),
       lastWrite: stored?.lastWrite.kind ?? "none",
       outcome: outcomeView(outcome, match),
@@ -419,7 +427,7 @@ async function readInside(
       version: active.version,
       name: plan.name,
       startDateKey: plan.startDateKey,
-      targetDateKey: plan.targetDateKey,
+      targetDateKey: races.eventDateKey,
       totalWeeks: plan.totalWeeks,
       currentWeek,
       phase: phaseForWeek(plan, currentWeek),
@@ -428,6 +436,7 @@ async function readInside(
       workouts: calendarWorkouts,
     },
     replacing,
+    oldPlanCleanup: await readOldPlanCleanup(deps.store, true),
     activities: activities.map((activity) => ({
       ...activity,
       workoutId: confirmedBy.get(activity.activityId) ?? null,

@@ -49,6 +49,7 @@ export function ride(
     load: 38,
     averagePowerW: 181,
     weightedPowerW: null,
+    powerZoneSeconds: null,
     averageHeartRateBpm: 131,
     perceivedExertion: null,
     plan: null,

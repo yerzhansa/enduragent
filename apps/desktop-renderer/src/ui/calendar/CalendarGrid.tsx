@@ -19,6 +19,7 @@ import {
 } from "../../calendar/grid";
 import { canDropOn } from "../../calendar/move";
 import { useCalendarText, type CalendarText } from "./calendar-text";
+import { raceRoleText } from "./race-text";
 
 export interface CalendarMoving {
   readonly workoutId: string;
@@ -159,7 +160,12 @@ function useWorkoutLook(): (
 ) => WorkoutLook {
   const { say } = usePhrasebook();
   return (workout, activities, text) => {
-    const planned = workout.durationS === null ? null : text.duration(workout.durationS);
+    const planned =
+      workout.race !== undefined
+        ? raceRoleText(workout.race, say)
+        : workout.durationS === null
+          ? null
+          : text.duration(workout.durationS);
     const outcome = workout.outcome;
     const changed = changedLook(workout, planned, say, text);
     switch (outcome.kind) {
@@ -180,6 +186,18 @@ function useWorkoutLook(): (
             outcome.kind === "done-as-planned"
               ? { tone: "ok", text: say("plan.calendar.outcome.doneAsPlanned") }
               : { tone: "warn", text: say("plan.calendar.outcome.doneDifferently") },
+          opens: false,
+        };
+      case "race":
+        return {
+          frame: "sent",
+          detail:
+            outcome.actualDurationS === null
+              ? say("plan.calendar.outcome.race")
+              : say("plan.calendar.outcome.raceLength", {
+                  duration: text.duration(outcome.actualDurationS),
+                }),
+          status: null,
           opens: false,
         };
       case "missed":

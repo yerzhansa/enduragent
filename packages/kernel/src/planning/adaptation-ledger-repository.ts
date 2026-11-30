@@ -435,7 +435,8 @@ origin=?, device_id=?, hlc_physical_ms=?, hlc_counter=? WHERE id=? AND plan_id=?
 ) VALUES (?, ?, 'mirror', 'pending', ?, ?, 0, 0, 0, NULL, NULL, ?, ?, NULL)
 ON CONFLICT(plan_id, kind, window_start_date_key, window_end_date_key) DO UPDATE SET
   status='pending', attempt_count=0, failure_count=0, resumed_count=0,
-  last_resumed_attempt=NULL, last_error_code=NULL, updated_at_ms=excluded.updated_at_ms,
+  last_resumed_attempt=NULL, last_error_code=NULL, last_error_reason=NULL,
+  last_failed_workouts=NULL, background_failed_at_ms=NULL, updated_at_ms=excluded.updated_at_ms,
   completed_at_ms=NULL`,
           [
             input.mirrorJob.id,

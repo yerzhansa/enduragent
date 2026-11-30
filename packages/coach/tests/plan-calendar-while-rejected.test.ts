@@ -295,6 +295,7 @@ async function planCalendarFixture(
       await created.value.idle();
       return result;
     },
+    idle: () => created.value.idle(),
   };
 }
 
@@ -330,17 +331,19 @@ describe("Plan calendar while the intervals.icu sign-in is rejected", () => {
     await vi.waitFor(() => expect(fixture.pushesWith(accepted).length).toBeGreaterThan(0));
   });
 
-  it("pushes the plan on the next plan list after a new sign-in", async () => {
+  it("reads the Plan library without calling intervals.icu", async () => {
     const refused = "intervals-oauth:fixture-calendar-rejected-control";
     const accepted = "intervals-oauth:fixture-calendar-new-sign-in-control";
     recordIntervalsCredentialResponse(refused, 401);
     const fixture = await planCalendarFixture({ refused, accepted });
-    await fixture.apply(refused);
-    await fixture.listPlans();
     await fixture.apply(accepted);
-    await fixture.listPlans();
+    await vi.waitFor(() => expect(fixture.pushesWith(accepted).length).toBeGreaterThan(0));
+    await fixture.idle();
+    const before = fixture.requests.length;
 
-    expect(fixture.pushesWith(accepted).length).toBeGreaterThan(0);
+    for (let read = 0; read < 3; read += 1) await fixture.listPlans();
+
+    expect(fixture.requests.slice(before)).toEqual([]);
   });
 
   it("still pauses Plan Changes when the last sync is older than 24 hours", async () => {

@@ -221,6 +221,7 @@ export function seasonWeeks(plan: PlanCalendarPlan): readonly SeasonWeek[] {
         done:
           workout.outcome.kind === "done-as-planned" ||
           workout.outcome.kind === "done-differently" ||
+          workout.outcome.kind === "race" ||
           workout.outcome.kind === "moved",
       })),
     sent: weekSent(plan, week),
@@ -248,13 +249,24 @@ export function seasonPhases(plan: PlanCalendarPlan): readonly SeasonLabel[] {
   return labels;
 }
 
-export function raceWeek(plan: PlanCalendarPlan): number | null {
+export interface PlanFinish {
+  readonly kind: "race" | "ends";
+  readonly dateKey: number;
+  readonly week: number;
+}
+
+export function planFinish(plan: PlanCalendarPlan): PlanFinish {
   const target = plan.targetDateKey;
-  if (target === null) return null;
-  return (
-    plan.weeks.find((week) => target >= week.startDateKey && target <= week.endDateKey)?.index ??
-    null
+  const raceWeek = plan.weeks.find(
+    (week) => target !== null && target >= week.startDateKey && target <= week.endDateKey,
   );
+  return target === null || raceWeek === undefined
+    ? {
+        kind: "ends",
+        dateKey: addDays(plan.startDateKey, plan.totalWeeks * 7 - 1),
+        week: plan.totalWeeks,
+      }
+    : { kind: "race", dateKey: target, week: raceWeek.index };
 }
 
 export interface IntervalsChanges {

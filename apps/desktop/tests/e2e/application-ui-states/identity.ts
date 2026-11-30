@@ -29,7 +29,6 @@ export const applicationScenarios = [
   "desktop--chat-sync-failed",
   "desktop--chat-empty",
   "desktop--settings-preferences",
-  "desktop--training-loading",
 ] as const;
 
 export type NativeScenarioId = (typeof applicationScenarios)[number];

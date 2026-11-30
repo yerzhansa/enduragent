@@ -48,6 +48,10 @@ export class ScriptedAnswerChecker implements IntentTranslationPort {
 
   constructor(private readonly today: () => string) {}
 
+  understand(text: string, value: unknown): void {
+    this.results.set(text, understood(value));
+  }
+
   pause(): () => void {
     let release = () => {};
     this.gate = new Promise<void>((resolve) => {

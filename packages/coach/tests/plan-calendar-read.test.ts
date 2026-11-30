@@ -167,6 +167,7 @@ describe("the calendar read", () => {
       weekDelivery: "send-each-week",
       plan: null,
       replacing: null,
+      oldPlanCleanup: null,
       ftp: null,
       startFtp: null,
       activities: [

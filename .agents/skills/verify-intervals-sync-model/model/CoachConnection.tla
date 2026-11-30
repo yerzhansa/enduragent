@@ -12,7 +12,7 @@
 EXTENDS Naturals, Sequences
 
 CONSTANTS
-    \* activity-analysis/controller.ts load(): getActivityAnalysis gets { signal }.
+    \* activity-review/wiring.ts: the ride-plan-detail read gets { signal }.
     AnalysisPassesSignal,
     \* coach-client/src/client.ts call(): a caller's abort runs latchTerminal.
     AbortLatches,
@@ -171,8 +171,8 @@ Latch(cause) == LatchTo(cause, "lost")
 LatchVars == <<conn, lostBy, failedBy, syncCall, windowFor, laneQueue, analysis, stale,
                chat, refresh, refreshFailed>>
 
-\* activity-analysis/controller.ts operation?.abort() on a loading analysis,
-\* run by select(), load() and invalidate().
+\* An abort of a loading ride detail. Activity review's reads pass no signal,
+\* so AnalysisPassesSignal reads FALSE and this never fires today.
 Latching == analysis = "loading" /\ AnalysisPassesSignal /\ AbortLatches
 
 \* What a cancel that does not latch leaves on the connection: with no signal
@@ -545,8 +545,8 @@ MainFinishesDisconnect ==
 -----------------------------------------------------------------------------
 (* Other calls on the shared connection *)
 
-\* RideReview.tsx opens the analysis section -> controller start() / load()
-\* -> call("getActivityAnalysis", ...), with a signal when AnalysisPassesSignal.
+\* Activity review opens a ride -> the ride detail controller's read
+\* -> call("plan.calendar", { action: "ride-plan-detail" }), with a signal when AnalysisPassesSignal.
 AthleteOpensAnalysis ==
     /\ Launched /\ loads > 0 /\ analysis = "none" /\ conn = "open"
     /\ loads' = loads - 1

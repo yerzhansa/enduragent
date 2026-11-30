@@ -75,7 +75,7 @@ async function launch(
     await fixture.setViewport(appearance.width, 820);
     const connected = await connect(playwright, fixture, appearance.colorScheme, true);
     expect(await connected.page.evaluate(() => innerWidth)).toBe(appearance.width);
-    expect(backend.planListRequests).toHaveLength(1);
+    await expect.poll(() => backend.planListRequests.length).toBe(2);
     return { backend, fixture, scratch, ...appearance, ...connected };
   } catch (error) {
     try {
@@ -147,59 +147,21 @@ async function close(scenario: Scenario): Promise<void> {
   }
 }
 
-async function openLibrary(scenario: Scenario): Promise<void> {
+async function openDetails(scenario: Scenario) {
   await scenario.page
     .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("button", { name: "Plan", exact: true })
+    .getByRole("button", { name: "Calendar", exact: true })
     .click();
-  await expect(
-    scenario.page.getByRole("region", { name: "Plan library", exact: true }),
-  ).toBeVisible();
-  await expect(scenario.page.locator("#message")).not.toBeVisible();
+  await expect(scenario.page.locator('[data-calendar-state="ready"]')).toBeVisible();
+  await scenario.page.getByRole("button", { name: "Plan details", exact: true }).click();
+  const sheet = scenario.page.locator("[data-plan-details]");
+  await expect(sheet.getByRole("heading", { name: "Plan details" })).toBeVisible();
+  return sheet;
 }
 
-async function assertFinalDetails(scenario: Scenario, reason: "Stopped" | "Completed") {
-  const history = scenario.page.getByRole("region", { name: "Final Plan history", exact: true });
-  await expect(history).toBeVisible();
-  await expect(
-    history.getByRole("heading", { name: "Active endurance Plan", exact: true }),
-  ).toBeVisible();
-  await expect(
-    history.getByText(`1 Jan 1998 to 28 Jan 1998 · 4 weeks · ${reason}`, { exact: true }),
-  ).toBeVisible();
-  await expect(
-    history.getByRole("heading", { name: "Final Plan details", exact: true }),
-  ).toBeVisible();
-  await expect(
-    history.getByRole("row", { name: "Main Goal · your answer Improve fitness", exact: true }),
-  ).toBeVisible();
-  for (let week = 1; week <= 4; week += 1) {
-    const workouts = history.getByRole("list", { name: `Week ${week} Workouts`, exact: true });
-    const workout = workouts.getByRole("listitem");
-    await expect(workout).toHaveCount(1);
-    await expect(workout).toContainText(`${1 + (week - 1) * 7} Jan 1998`);
-    await expect(workout).toContainText(
-      "Endurance ride · 45 min · Keep the effort conversational.",
-    );
-    await expect(workout).toContainText("planned");
-  }
-  await expect(history.getByRole("button")).toHaveText(["Back to library"]);
-}
-
-async function assertClosedLibrary(scenario: Scenario, reason: "Stopped" | "Completed") {
-  const library = scenario.page.getByRole("region", { name: "Plan library", exact: true });
-  await expect(library.getByRole("heading")).toHaveText([
-    "No active Plan",
-    "Active endurance Plan",
-  ]);
-  const closed = library.getByRole("region", { name: "Closed Plan", exact: true });
-  await expect(
-    closed.getByText(`1 Jan 1998 to 28 Jan 1998 · 4 weeks · ${reason}`, { exact: true }),
-  ).toBeVisible();
-  await expect(library.getByRole("button", { name: "Stop Plan", exact: true })).toHaveCount(0);
-  await expect(scenario.page.getByText(/^Plan active/)).toHaveCount(0);
-  await closed.getByRole("button", { name: "Read final details", exact: true }).click();
-  await assertFinalDetails(scenario, reason);
+async function expectNoPlan(scenario: Scenario) {
+  await expect(scenario.page.locator("[data-plan-details]")).toBeHidden({ timeout: 15_000 });
+  await expect(scenario.page.getByRole("heading", { name: "No Plan yet" })).toBeVisible();
 }
 
 for (const appearance of [
@@ -208,43 +170,24 @@ for (const appearance of [
   { width: 720, colorScheme: "light" },
   { width: 720, colorScheme: "dark" },
 ] as const) {
-  test(`cancels and stops offline, then restores final history at ${appearance.width} in ${appearance.colorScheme}`, async ({
+  test(`cancels and ends the Plan offline in Plan details, then keeps it ended after relaunch at ${appearance.width} in ${appearance.colorScheme}`, async ({
     playwright,
   }) => {
     test.setTimeout(120_000);
     const scenario = await launch(playwright, appearance);
     try {
-      await openLibrary(scenario);
       const before = await scenario.backend.inspectActivation();
-      const stop = scenario.page
-        .getByRole("region", { name: "Active Plan", exact: true })
-        .getByRole("button", { name: "Stop Plan", exact: true });
-      const dialog = scenario.page.getByRole("dialog", { name: "Stop this Plan?", exact: true });
-      await stop.click();
-      await expect(dialog.getByRole("button")).toHaveText(["Cancel", "Stop Plan"]);
-      await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
-      await expect(dialog).toContainText(
-        "Final training stays readable. Calendar cleanup can finish later.",
-      );
-      await capture(scenario, "stop-confirmation");
-      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-      await expect(dialog).not.toBeVisible();
-      await expect(stop).toBeFocused();
+      const sheet = await openDetails(scenario);
+      const confirm = scenario.page.locator("[data-end-confirm]");
+      await sheet.getByRole("button", { name: "End Plan", exact: true }).click();
+      await expect(confirm.getByRole("button")).toHaveText(["Cancel", "End Plan"]);
+      await capture(scenario, "end-confirmation");
+      await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(confirm).toBeHidden();
       expect(await scenario.backend.inspectActivation()).toEqual(before);
-      await stop.click();
-      await dialog.getByRole("button", { name: "Stop Plan", exact: true }).click();
-      await assertFinalDetails(scenario, "Stopped");
-      await expect(
-        scenario.page
-          .getByRole("status")
-          .filter({ hasText: "Plan closed. Calendar cleanup pending." }),
-      ).toBeVisible();
-      await expect(
-        scenario.page.getByRole("row", {
-          name: "Calendar Calendar cleanup waits for intervals.icu",
-          exact: true,
-        }),
-      ).toBeVisible();
+      await sheet.getByRole("button", { name: "End Plan", exact: true }).click();
+      await confirm.getByRole("button", { name: "End Plan", exact: true }).click();
+      await expectNoPlan(scenario);
       const after = await scenario.backend.inspectActivation();
       expect(after.planningPlans).toEqual([
         expect.objectContaining({
@@ -259,73 +202,75 @@ for (const appearance of [
       expect(after.commands).toEqual([expect.objectContaining({ command_name: "plan.close" })]);
       expect(after.revisions).toEqual(before.revisions);
       expect(after.workouts).toEqual(before.workouts);
-      await capture(scenario, "stopped-offline");
-      await scenario.page.getByRole("button", { name: "Back to library", exact: true }).click();
-      await assertClosedLibrary(scenario, "Stopped");
-      await scenario.page.getByRole("button", { name: "Back to library", exact: true }).click();
+      await capture(scenario, "ended-offline");
       await relaunch(scenario, playwright);
-      await assertClosedLibrary(scenario, "Stopped");
+      await scenario.page
+        .getByRole("navigation", { name: "Main navigation" })
+        .getByRole("button", { name: "Calendar", exact: true })
+        .click();
+      await expectNoPlan(scenario);
       expect(await scenario.backend.inspectActivation()).toEqual(after);
-      await capture(scenario, "restored-final-history");
+      await capture(scenario, "ended-after-relaunch");
     } finally {
       await close(scenario);
     }
   });
 
-  test(`rejects stale stops and retries failed stops at ${appearance.width} in ${appearance.colorScheme}`, async ({
+  test(`rejects a stale End Plan and retries a failed one at ${appearance.width} in ${appearance.colorScheme}`, async ({
     playwright,
   }) => {
     test.setTimeout(120_000);
     const scenario = await launch(playwright, appearance);
     try {
-      await openLibrary(scenario);
-      const stop = scenario.page
-        .getByRole("region", { name: "Active Plan", exact: true })
-        .getByRole("button", { name: "Stop Plan", exact: true });
-      const dialog = scenario.page.getByRole("dialog", { name: "Stop this Plan?", exact: true });
-      await stop.click();
+      let sheet = await openDetails(scenario);
+      const confirm = scenario.page.locator("[data-end-confirm]");
+      await sheet.getByRole("button", { name: "End Plan", exact: true }).click();
       await scenario.backend.bumpActivePlanVersion();
-      await dialog.getByRole("button", { name: "Stop Plan", exact: true }).click();
-      await expect(dialog.getByRole("alert")).toHaveText(
-        "The Plan changed. Review its current details before stopping.",
-      );
-      await expect(dialog.getByRole("button", { name: "Stop Plan", exact: true })).toBeDisabled();
+      await confirm.getByRole("button", { name: "End Plan", exact: true }).click();
+      await expect(
+        scenario.page.getByText(
+          "The Plan changed meanwhile, so it was not ended. Open Plan details again.",
+          { exact: true },
+        ),
+      ).toBeVisible();
       const stale = await scenario.backend.inspectActivation();
       expect(stale.planningPlans).toEqual([
         expect.objectContaining({ status: "active", version: 2, close_reason: null }),
       ]);
       expect(stale.plans).toEqual([expect.objectContaining({ status: "active" })]);
       expect(stale.jobs).toEqual([]);
-      await capture(scenario, "stale-stop");
-      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-      await expect(stop).toBeFocused();
-      const navigation = scenario.page.getByRole("navigation", { name: "Main navigation" });
-      await navigation.getByRole("button", { name: "Chat", exact: true }).click();
-      await openLibrary(scenario);
+      await capture(scenario, "stale-end");
+      await sheet.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(sheet).toBeHidden();
+      await scenario.page
+        .getByRole("navigation", { name: "Main navigation" })
+        .getByRole("button", { name: "Chat", exact: true })
+        .click();
+      sheet = await openDetails(scenario);
       scenario.backend.failNextClose();
-      await stop.click();
-      await dialog.getByRole("button", { name: "Stop Plan", exact: true }).click();
-      await expect(dialog).toBeVisible();
-      await expect(dialog.getByRole("alert")).toHaveText(
-        "Stopping could not be confirmed. The library will show the current state after refresh.",
-      );
-      await expect(dialog.getByRole("button", { name: "Stop Plan", exact: true })).toBeEnabled();
+      await sheet.getByRole("button", { name: "End Plan", exact: true }).click();
+      await confirm.getByRole("button", { name: "End Plan", exact: true }).click();
+      await expect(
+        scenario.page.getByText(
+          "The app did not answer, so ending could not be confirmed. Try again.",
+          { exact: true },
+        ),
+      ).toBeVisible();
       expect(await scenario.backend.inspectActivation()).toEqual(stale);
-      await capture(scenario, "failed-stop");
+      await capture(scenario, "failed-end");
       expect(scenario.backend.closeRequests).toHaveLength(2);
       const failedRequest = scenario.backend.closeRequests[1];
-      expect(failedRequest?.params).toEqual({
+      expect(failedRequest?.params).toMatchObject({
         commandId: expect.any(String),
         planId: stale.planningPlans[0]?.plan_id,
         expectedVersion: 2,
       });
-      await dialog.getByRole("button", { name: "Stop Plan", exact: true }).click();
-      await expect(dialog).not.toBeVisible();
-      await assertFinalDetails(scenario, "Stopped");
+      await confirm.getByRole("button", { name: "End Plan", exact: true }).click();
+      await expectNoPlan(scenario);
       expect(scenario.backend.closeRequests).toHaveLength(3);
       expect(scenario.backend.closeRequests[2]?.params).toEqual(failedRequest?.params);
-      const stopped = await scenario.backend.inspectActivation();
-      expect(stopped.planningPlans).toEqual([
+      const ended = await scenario.backend.inspectActivation();
+      expect(ended.planningPlans).toEqual([
         expect.objectContaining({
           status: "closed",
           version: 3,
@@ -333,10 +278,10 @@ for (const appearance of [
           close_actor: "athlete",
         }),
       ]);
-      expect(stopped.plans).toEqual([expect.objectContaining({ status: "ended" })]);
-      expect(stopped.revisions).toEqual(stale.revisions);
-      expect(stopped.workouts).toEqual(stale.workouts);
-      await capture(scenario, "retried-stop");
+      expect(ended.plans).toEqual([expect.objectContaining({ status: "ended" })]);
+      expect(ended.revisions).toEqual(stale.revisions);
+      expect(ended.workouts).toEqual(stale.workouts);
+      await capture(scenario, "retried-end");
     } finally {
       await close(scenario);
     }
@@ -350,31 +295,31 @@ for (const appearance of [
     try {
       await scenario.backend.bumpActivePlanVersion();
       const stale = await scenario.backend.inspectActivation();
-      const stop = scenario.page
-        .getByRole("region", { name: "Active Plan", exact: true })
-        .getByRole("button", { name: "Stop Plan", exact: true });
       const navigation = scenario.page.getByRole("navigation", { name: "Main navigation" });
       scenario.backend.setCivilDate("1998-01-28");
-      await openLibrary(scenario);
-      await expect(stop).toBeVisible();
+      await navigation.getByRole("button", { name: "Calendar", exact: true }).click();
+      const activeWeek = scenario.page.getByText(/^Active endurance Plan · Training Week 4 of 4/u);
+      await expect(activeWeek).toBeVisible();
       expect(await scenario.backend.inspectActivation()).toEqual(stale);
       await navigation.getByRole("button", { name: "Chat", exact: true }).click();
       scenario.backend.setCivilDate("1998-01-29");
-      await openLibrary(scenario);
-      await assertClosedLibrary(scenario, "Completed");
+      await navigation.getByRole("button", { name: "Calendar", exact: true }).click();
+      await expect
+        .poll(async () => (await scenario.backend.inspectActivation()).planningPlans)
+        .toEqual([
+          expect.objectContaining({
+            status: "closed",
+            version: 3,
+            close_reason: "completed",
+            close_actor: "system:plan-completion",
+            closed_at_ms: Date.parse("1998-01-29T00:00:00.000Z"),
+          }),
+        ]);
+      await expect(activeWeek).toHaveCount(0);
       const completed = await scenario.backend.inspectActivation();
-      expect(completed.planningPlans).toEqual([
-        expect.objectContaining({
-          status: "closed",
-          version: 3,
-          close_reason: "completed",
-          close_actor: "system:plan-completion",
-          closed_at_ms: Date.parse("1998-01-29T00:00:00.000Z"),
-        }),
-      ]);
       expect(completed.plans).toEqual([expect.objectContaining({ status: "ended" })]);
       expect(completed.revisions).toEqual(stale.revisions);
-      await capture(scenario, "completed-final-history");
+      await capture(scenario, "completed");
     } finally {
       await close(scenario);
     }

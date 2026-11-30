@@ -32,10 +32,8 @@ import {
   CHAT_DECISION_FAILURE_COPY,
   CHAT_DECISION_LOAD_FAILURE_COPY,
   CHAT_DECISION_SKIP_FAILURE_COPY,
-  CHAT_DRAFT_SAVE_FAILURE_COPY,
   CHAT_EMPTY_RESPONSE_COPY,
   CHAT_FAILURE_COPY,
-  CHAT_PLAN_CREATION_CONTINUE_MISSING_COPY,
   CHAT_PLAN_CREATION_DISCARD_MISSING_COPY,
   CHAT_PLAN_CREATION_FAILURE_COPY,
   CHAT_PLAN_CREATION_LOAD_FAILURE_COPY,
@@ -66,6 +64,7 @@ import {
   readPlanCreationPause,
   reportBestEffortAsync,
   reportBestEffortSync,
+  sendStopRequest,
   writePlanCreationPause,
   type ActivePlanKnowledge,
   type ActiveStopRequest,
@@ -85,7 +84,7 @@ import {
   readResetOutcome,
   type NewConversationEvidence,
 } from "./new-conversation";
-import { previewPlanChange, applyPlanChange } from "../state/adapters/plan";
+import { previewPlanChange, applyPlanChange } from "./plan-change-rpc";
 import {
   EMPTY_PLAN_CHANGE_SURFACE,
   PLAN_CHANGES_PAUSED_NOTICE,
@@ -110,6 +109,7 @@ import {
   type TranscriptPage,
 } from "./hydration";
 import { COACH_RESPONSE_CODE_UNIT_LIMIT, COACH_TURN_EVENT_LIMIT } from "./limits";
+import { createAttachmentDraftSaver } from "./failed-draft-save";
 
 export function createChatController(input: {
   readonly clients: DesktopCoachClientProvider;
@@ -172,10 +172,8 @@ export function createChatController(input: {
   let queueMutationCount = 0;
   let attachmentSurface: ChatAttachmentComposerReadModel | null = null;
   let attachmentAdmissions: readonly AttachmentAdmissionReadModel[] = [];
-  let draftError: string | null = null;
   let attachmentError: string | null = null;
-  let attachmentTextRevision = 0;
-  let attachmentTextSaveTask: Promise<void> = Promise.resolve();
+  let activeSubmits = 0;
   let attachmentGeneration = 0;
   let attachmentSurfaceRevision = 0;
   let attachmentOperationSequence = 0;
@@ -211,8 +209,7 @@ export function createChatController(input: {
   let planCreationDiscardEvents: readonly PlanCreationDiscardEvent[] = [];
   let planCreationNotice: string | null = null;
   let planCreationFocusRequest: {
-    readonly target: "discard" | "activate" | "edit" | "start" | "continue" | "change" | "composer";
-    readonly libraryTarget?: "continue" | "change";
+    readonly target: "discard" | "activate" | "edit" | "start" | "change" | "composer";
     readonly revision: number;
   } | null = null;
   let planCreationActionFocusRevision = 0;
@@ -299,7 +296,7 @@ export function createChatController(input: {
             value: attachmentSurface,
             admissions: attachmentAdmissions,
             busy: attachmentBusyTokens.size > 0,
-            draftError,
+            draftError: draftSaver?.error() ?? null,
             error: attachmentError,
           },
           sentHandoffMessageIds,
@@ -456,7 +453,7 @@ export function createChatController(input: {
     attachmentSurface = nextAttachmentSurface;
     attachmentAdmissions = [];
     clearDroppedAttachmentAdmissions();
-    draftError = null;
+    draftSaver.clear();
     attachmentError = null;
     stalledDrainHeadId = null;
     sequence += 1;
@@ -493,7 +490,7 @@ export function createChatController(input: {
         return;
       }
       const keepDraft = attachmentOperationSequence !== before.draftWrites;
-      await attachmentTextSaveTask;
+      await draftSaver.pendingTask();
       if (!current()) return;
       const nextAttachmentSurface = keepDraft
         ? attachmentSurface
@@ -578,7 +575,7 @@ export function createChatController(input: {
       const callAbortController = new AbortController();
       let client: DesktopCoachClient | undefined;
       let stopRequested = false;
-      let stopTask: Promise<void> | undefined;
+      let stopSent = false;
       const current = (): boolean => !disposed && state.activeTurn?.requestKey === requestKey;
       const preserveInterruptedQueueOrigin = (): void => {
         interruptedQueueOrigin =
@@ -593,12 +590,9 @@ export function createChatController(input: {
       };
       const requestStop = (): void => {
         stopRequested = true;
-        if (client === undefined || boundTurnId === undefined || stopTask !== undefined) return;
-        const stopClient = client;
-        const stopTurnId = boundTurnId;
-        stopTask = reportBestEffortAsync("desktop-chat-stop-chat-failed", () =>
-          stopClient.call("stopChat", { chatId: DESKTOP_CHAT_ID, turnId: stopTurnId }),
-        );
+        if (client === undefined || boundTurnId === undefined || stopSent) return;
+        stopSent = true;
+        sendStopRequest(client, boundTurnId, () => (stopSent = false));
       };
       activeStopRequest = { requestKey, request: requestStop };
 
@@ -1032,12 +1026,12 @@ export function createChatController(input: {
 
   const installPlanCreation = (
     next: PlanCreationCardModel | null,
-    focusTarget?: "discard" | "activate" | "edit" | "start" | "continue" | "change" | "composer",
+    focusTarget?: "discard" | "activate" | "edit" | "start" | "change" | "composer",
   ): void => {
     const previous = planCreation;
     let actionFocusRequested = false;
     const requestActionFocus = (
-      target: "discard" | "activate" | "edit" | "start" | "continue" | "change" | "composer",
+      target: "discard" | "activate" | "edit" | "start" | "change" | "composer",
     ): void => {
       requestPlanCreationFocus(target);
       actionFocusRequested = true;
@@ -1097,15 +1091,9 @@ export function createChatController(input: {
       .filter((message) => message.role === "athlete" || message.text.length > 0)
       .at(-1)?.id ?? null;
   const requestPlanCreationFocus = (
-    target: "discard" | "activate" | "edit" | "start" | "continue" | "change" | "composer",
+    target: "discard" | "activate" | "edit" | "start" | "change" | "composer",
   ): void => {
-    planCreationFocusRequest = {
-      ...(target === "start" || planCreationFocusRequest?.libraryTarget === undefined
-        ? {}
-        : { libraryTarget: planCreationFocusRequest.libraryTarget }),
-      target,
-      revision: ++planCreationActionFocusRevision,
-    };
+    planCreationFocusRequest = { target, revision: ++planCreationActionFocusRevision };
   };
   const planCreationDiscardNotice = planCreationDiscardNoticeCopy;
   const trackPlanCreationLoad = (task: Promise<void>): Promise<void> => {
@@ -1298,7 +1286,7 @@ export function createChatController(input: {
       let protocolFault = false;
       const callAbortController = new AbortController();
       let stopRequested = false;
-      let stopTask: Promise<void> | undefined;
+      let stopSent = false;
       const current = (): boolean =>
         !disposed &&
         state.activeTurn?.requestKey === requestKey &&
@@ -1310,12 +1298,9 @@ export function createChatController(input: {
       };
       const requestStop = (): void => {
         stopRequested = true;
-        if (client === undefined || boundTurnId === undefined || stopTask !== undefined) return;
-        const stopClient = client;
-        const stopTurnId = boundTurnId;
-        stopTask = reportBestEffortAsync("desktop-chat-stop-chat-failed", () =>
-          stopClient.call("stopChat", { chatId: DESKTOP_CHAT_ID, turnId: stopTurnId }),
-        );
+        if (client === undefined || boundTurnId === undefined || stopSent) return;
+        stopSent = true;
+        sendStopRequest(client, boundTurnId, () => (stopSent = false));
       };
       activeStopRequest = { requestKey, request: requestStop };
       const callOptions = {
@@ -1650,55 +1635,29 @@ export function createChatController(input: {
   const pendingChangeCheck = () =>
     planChangePendingCheck(readChange(), input.readPlanLibrary?.() ?? null);
   const changesPaused = () => input.readPlanLibrary?.()?.changesPaused != null;
-  const changeFocus = (target: "editor" | "preview" | "change" | "check") => ({
+  const changeFocus = (target: "preview" | "change" | "check") => ({
     target,
     revision: (readChange().focusRequest?.revision ?? 0) + 1,
   });
 
+  const draftSaver = createAttachmentDraftSaver({
+    clients: input.clients,
+    beginWrite: () => beginAttachmentWrite(false),
+    finishWrite: finishAttachmentWrite,
+    claimSurface: claimAttachmentSurface,
+    generationIsCurrent: attachmentGenerationIsCurrent,
+    surfaceIsCurrent: attachmentSurfaceIsCurrent,
+    canRetryOnReconnect: () => activeSubmits === 0 && state.session.resetPhase === "idle",
+    onSurfaceSaved: (surface) => {
+      attachmentSurface = surface;
+    },
+    render,
+  });
+  const saveAttachmentDraftText = (text: string): void => {
+    draftSaver.save(text);
+  };
   render();
   initialized = true;
-  const clearSubmittedDraftError = (submittedTextRevision: number): void => {
-    if (submittedTextRevision === attachmentTextRevision) draftError = null;
-  };
-  function saveAttachmentDraftText(text: string): void {
-    const ownership = beginAttachmentWrite(false);
-    if (ownership === null) return;
-    const textRevision = ++attachmentTextRevision;
-    let surfaceRevision = attachmentSurfaceRevision;
-    const task = attachmentTextSaveTask
-      .then(async () => {
-        try {
-          const client = await input.clients.getClient();
-          surfaceRevision = claimAttachmentSurface();
-          const surface = await client.call("saveChatAttachmentDraftText", {
-            chatId: DESKTOP_CHAT_ID,
-            text,
-          });
-          if (
-            !attachmentSurfaceIsCurrent(ownership.generation, surfaceRevision) ||
-            textRevision !== attachmentTextRevision
-          ) {
-            return;
-          }
-          attachmentSurface = surface;
-          draftError = null;
-          render();
-        } catch {
-          if (
-            !attachmentSurfaceIsCurrent(ownership.generation, surfaceRevision) ||
-            textRevision !== attachmentTextRevision
-          ) {
-            return;
-          }
-          draftError = CHAT_DRAFT_SAVE_FAILURE_COPY;
-          render();
-        }
-      })
-      .finally(() => {
-        finishAttachmentWrite(ownership.token);
-      });
-    attachmentTextSaveTask = task;
-  }
 
   async function answerPlanCreation(answer: PlanCreationAnswerInput): Promise<void> {
     if (
@@ -1795,39 +1754,15 @@ export function createChatController(input: {
   const controller: ChatController = {
     requestPlanLibraryFocus(target) {
       if (disposed) return;
-      planCreationFocusRequest = {
-        target,
-        libraryTarget: target,
-        revision: ++planCreationActionFocusRevision,
-      };
+      planCreationFocusRequest = { target, revision: ++planCreationActionFocusRevision };
       render();
     },
-    openPlanChangeEditor() {
-      const active = input.readPlanLibrary?.()?.active;
-      if (
-        disposed ||
-        readChange().busy ||
-        !active ||
-        changesPaused() ||
-        pendingChangeCheck() != null
-      )
-        return;
-      publishChange({
-        open: true,
-        textRouting: true,
-        planId: active.planId,
-        editorOpen: true,
-        error: null,
-        focusRequest: changeFocus("editor"),
-      });
-    },
-    backFromPlanChangeEditor() {
+    closePlanChange() {
       if (disposed || readChange().busy) return;
       implicitPlanChangeRouting = false;
       publishChange({
         open: false,
         textRouting: false,
-        editorOpen: false,
         error: null,
         focusRequest: changeFocus("change"),
       });
@@ -1889,7 +1824,6 @@ export function createChatController(input: {
             publishChange({
               pendingCheck: event.pendingCheck,
               checkEditing: false,
-              editorOpen: false,
             });
           },
         });
@@ -1897,11 +1831,11 @@ export function createChatController(input: {
         previewAttempt = null;
         if (result.status === "rejected") {
           if (result.reason === "unsupported-request") {
-            publishChange({ editorOpen: false, error: null, notice: result.explanation });
+            publishChange({ error: null, notice: result.explanation });
             return;
           }
           if (result.reason === "sync-stale") {
-            publishChange({ editorOpen: false, error: null, notice: PLAN_CHANGES_PAUSED_NOTICE });
+            publishChange({ error: null, notice: PLAN_CHANGES_PAUSED_NOTICE });
             await refreshPlanLibraryBestEffort();
             return;
           }
@@ -1926,7 +1860,7 @@ export function createChatController(input: {
                 : "This Change could not be previewed. Training is unchanged.";
           publishChange(
             parsedIntent.data.kind === "text"
-              ? { editorOpen: false, error: null, notice: rejectionCopy }
+              ? { error: null, notice: rejectionCopy }
               : { error: rejectionCopy },
           );
           if (result.reason === "stale-version") {
@@ -1938,7 +1872,6 @@ export function createChatController(input: {
           publishChange({
             open: true,
             planId: active.planId,
-            editorOpen: false,
             checkEditing: false,
             pendingCheck: result.pendingCheck,
             error: null,
@@ -1958,7 +1891,6 @@ export function createChatController(input: {
         publishChange({
           open: true,
           planId: active.planId,
-          editorOpen: false,
           notice: superseded
             ? `This preview supersedes “${superseded.title}”. Training is unchanged until confirmation.`
             : "Review the exact changes before confirming.",
@@ -2021,7 +1953,7 @@ export function createChatController(input: {
         if (applyAttempt === attempt) applyAttempt = null;
         if (result.status === "rejected") {
           if (result.reason === "sync-stale") {
-            publishChange({ editorOpen: false, error: null, notice: PLAN_CHANGES_PAUSED_NOTICE });
+            publishChange({ error: null, notice: PLAN_CHANGES_PAUSED_NOTICE });
             await refreshPlanLibraryBestEffort();
             return;
           }
@@ -2042,7 +1974,6 @@ export function createChatController(input: {
         publishChange({
           open: true,
           planId: active.planId,
-          editorOpen: false,
           notice:
             result.status === "applied"
               ? "Change applied locally. Training now matches the confirmed preview."
@@ -2109,166 +2040,171 @@ export function createChatController(input: {
       finishAttachmentWrite(ownership.token);
     },
     async submit(message, attachmentIds = []) {
-      const submittedTextRevision = attachmentTextRevision;
-      const submittedAttachmentGeneration = attachmentGeneration;
-      await waitForPlanCreationLoad();
-      const feedback = parseFeedbackCommand(message);
-      if (feedback.kind !== "other") {
-        if (disposed || resetBlocksWork() || attachmentIds.length !== 0) {
+      activeSubmits += 1;
+      try {
+        const submittedTextRevision = draftSaver.revision();
+        const submittedAttachmentGeneration = attachmentGeneration;
+        await waitForPlanCreationLoad();
+        const feedback = parseFeedbackCommand(message);
+        if (feedback.kind !== "other") {
+          if (disposed || resetBlocksWork() || attachmentIds.length !== 0) {
+            return Promise.resolve(false);
+          }
+          if (feedback.kind === "usage") {
+            reduce({ type: "announce", announcement: FEEDBACK_USAGE_COPY });
+            return false;
+          }
+          if (feedback.kind === "too-long" || feedback.kind === "invalid") {
+            reduce({
+              type: "announce",
+              announcement:
+                feedback.kind === "too-long" ? FEEDBACK_TOO_LONG_COPY : FEEDBACK_FAILED_COPY,
+            });
+            return false;
+          }
+          let result: SubmitFeedbackResult;
+          try {
+            result =
+              input.submitAthleteFeedback === undefined
+                ? { ok: false, reason: "unavailable" }
+                : await input.submitAthleteFeedback(feedback.text);
+          } catch {
+            result = { ok: false, reason: "unavailable" };
+          }
+          if (disposed) return false;
+          if (!result.ok) {
+            reduce({ type: "announce", announcement: FEEDBACK_FAILED_COPY });
+            return false;
+          }
+          draftSaver.clearThrough(submittedTextRevision);
+          reduce({ type: "announce", announcement: FEEDBACK_SENT_COPY });
+          if (
+            attachmentGenerationIsCurrent(submittedAttachmentGeneration) &&
+            submittedTextRevision === draftSaver.revision()
+          ) {
+            saveAttachmentDraftText("");
+            await draftSaver.pendingTask();
+          }
+          return true;
+        }
+        if (
+          message.trim().toLowerCase() === "/plan" &&
+          attachmentIds.length === 0 &&
+          canChat() &&
+          queueLoaded &&
+          !disposed &&
+          !resetBlocksWork() &&
+          !decisionBlocksWork()
+        ) {
+          if (planCreation === null) await controller.startPlanCreation();
+          else if (planCreationPaused) controller.continuePlanCreation();
+          else return false;
+          if (disposed || planCreation === null) return false;
+          draftSaver.clearThrough(submittedTextRevision);
+          if (
+            attachmentGenerationIsCurrent(submittedAttachmentGeneration) &&
+            submittedTextRevision === draftSaver.revision()
+          ) {
+            saveAttachmentDraftText("");
+            await draftSaver.pendingTask();
+          } else {
+            render();
+          }
+          return true;
+        }
+        if (
+          !canChat() ||
+          !queueLoaded ||
+          (!/\S/u.test(message) && attachmentIds.length === 0) ||
+          (/^\s*\//u.test(message) && attachmentIds.length > 0) ||
+          disposed ||
+          resetBlocksWork() ||
+          decisionBlocksWork() ||
+          planCreationBlocksWork()
+        ) {
           return Promise.resolve(false);
         }
-        if (feedback.kind === "usage") {
-          reduce({ type: "announce", announcement: FEEDBACK_USAGE_COPY });
-          return false;
-        }
-        if (feedback.kind === "too-long" || feedback.kind === "invalid") {
-          reduce({
-            type: "announce",
-            announcement:
-              feedback.kind === "too-long" ? FEEDBACK_TOO_LONG_COPY : FEEDBACK_FAILED_COPY,
-          });
-          return false;
-        }
-        let result: SubmitFeedbackResult;
-        try {
-          result =
-            input.submitAthleteFeedback === undefined
-              ? { ok: false, reason: "unavailable" }
-              : await input.submitAthleteFeedback(feedback.text);
-        } catch {
-          result = { ok: false, reason: "unavailable" };
-        }
-        if (disposed) return false;
-        if (!result.ok) {
-          reduce({ type: "announce", announcement: FEEDBACK_FAILED_COPY });
-          return false;
-        }
-        clearSubmittedDraftError(submittedTextRevision);
-        reduce({ type: "announce", announcement: FEEDBACK_SENT_COPY });
-        if (
-          attachmentGenerationIsCurrent(submittedAttachmentGeneration) &&
-          submittedTextRevision === attachmentTextRevision
-        ) {
-          saveAttachmentDraftText("");
-          await attachmentTextSaveTask;
-        }
-        return true;
-      }
-      if (
-        message.trim().toLowerCase() === "/plan" &&
-        attachmentIds.length === 0 &&
-        canChat() &&
-        queueLoaded &&
-        !disposed &&
-        !resetBlocksWork() &&
-        !decisionBlocksWork()
-      ) {
-        if (planCreation === null) await controller.startPlanCreation();
-        else if (planCreationPaused) controller.continuePlanCreation();
-        else return false;
-        if (disposed || planCreation === null) return false;
-        clearSubmittedDraftError(submittedTextRevision);
-        if (
-          attachmentGenerationIsCurrent(submittedAttachmentGeneration) &&
-          submittedTextRevision === attachmentTextRevision
-        ) {
-          saveAttachmentDraftText("");
-          await attachmentTextSaveTask;
-        } else {
-          render();
-        }
-        return true;
-      }
-      if (
-        !canChat() ||
-        !queueLoaded ||
-        (!/\S/u.test(message) && attachmentIds.length === 0) ||
-        (/^\s*\//u.test(message) && attachmentIds.length > 0) ||
-        disposed ||
-        resetBlocksWork() ||
-        decisionBlocksWork() ||
-        planCreationBlocksWork()
-      ) {
-        return Promise.resolve(false);
-      }
-      const changeSurface = readChange();
-      if (pendingChangeCheck() !== null) return false;
-      if (routesTextToPlanChange() && attachmentIds.length === 0) {
-        if (changeSurface.busy) return false;
-        if (changesPaused()) {
-          publishChange({ notice: PLAN_CHANGES_PAUSED_NOTICE });
-          return false;
-        }
-        if (!PlanChangeRequestSchema.safeParse({ kind: "text", text: message }).success) {
-          publishChange({ error: PLAN_CHANGE_TEXT_LENGTH_COPY });
-          return false;
-        }
-        clearSubmittedDraftError(submittedTextRevision);
-        publishChange({ busy: true, error: null, notice: null });
-        reduce({
-          type: "append-athlete-message",
-          id: nextId("message"),
-          text: message,
-          occurredAtMs: now(),
-        });
-        if (
-          attachmentGenerationIsCurrent(submittedAttachmentGeneration) &&
-          submittedTextRevision === attachmentTextRevision
-        ) {
-          controller.saveAttachmentDraftText("");
-          await attachmentTextSaveTask;
-        }
-        if (disposed) return false;
-        publishChange({ busy: false });
-        await controller.previewPlanChange({ kind: "text", text: message });
-        return true;
-      }
-      const ownership = beginAttachmentWrite(false);
-      if (ownership === null) return Promise.resolve(false);
-      const submissionId = globalThis.crypto.randomUUID();
-      const submittedAttachments = (attachmentSurface?.draft?.attachments ?? [])
-        .filter((attachment) => attachmentIds.includes(attachment.attachmentId))
-        .map(({ attachmentId, displayName, kind, extension }) => ({
-          attachmentId,
-          displayName,
-          kind,
-          extension,
-        }));
-      return input.clients.getClient().then(
-        async (client) => {
-          try {
-            await attachmentTextSaveTask;
-            const revision = claimAttachmentSurface();
-            const acknowledged = await client.call("enqueueChatMessage", {
-              chatId: DESKTOP_CHAT_ID,
-              submissionId,
-              text: message,
-              ...(attachmentIds.length === 0 ? {} : { attachmentIds: [...attachmentIds] }),
-            });
-            if (!attachmentGenerationIsCurrent(ownership.generation)) return false;
-            for (const attachment of submittedAttachments) {
-              attachmentSummaries.set(attachment.attachmentId, attachment);
-            }
-            if (attachmentSurfaceIsCurrent(ownership.generation, revision)) {
-              attachmentAdmissions = [];
-              attachmentSurface =
-                attachmentSurface === null ? null : { ...attachmentSurface, draft: null };
-            }
-            clearSubmittedDraftError(submittedTextRevision);
-            planCreationNotice = null;
-            stalledDrainHeadId = null;
-            applyQueueSnapshot(acknowledged);
-            void refreshAttachments(client, ownership.generation, false);
-            return true;
-          } finally {
-            finishAttachmentWrite(ownership.token);
+        const changeSurface = readChange();
+        if (pendingChangeCheck() !== null) return false;
+        if (routesTextToPlanChange() && attachmentIds.length === 0) {
+          if (changeSurface.busy) return false;
+          if (changesPaused()) {
+            publishChange({ notice: PLAN_CHANGES_PAUSED_NOTICE });
+            return false;
           }
-        },
-        (error: unknown) => {
-          finishAttachmentWrite(ownership.token);
-          throw error;
-        },
-      );
+          if (!PlanChangeRequestSchema.safeParse({ kind: "text", text: message }).success) {
+            publishChange({ error: PLAN_CHANGE_TEXT_LENGTH_COPY });
+            return false;
+          }
+          draftSaver.clearThrough(submittedTextRevision);
+          publishChange({ busy: true, error: null, notice: null });
+          reduce({
+            type: "append-athlete-message",
+            id: nextId("message"),
+            text: message,
+            occurredAtMs: now(),
+          });
+          if (
+            attachmentGenerationIsCurrent(submittedAttachmentGeneration) &&
+            submittedTextRevision === draftSaver.revision()
+          ) {
+            controller.saveAttachmentDraftText("");
+            await draftSaver.pendingTask();
+          }
+          if (disposed) return false;
+          publishChange({ busy: false });
+          await controller.previewPlanChange({ kind: "text", text: message });
+          return true;
+        }
+        const ownership = beginAttachmentWrite(false);
+        if (ownership === null) return Promise.resolve(false);
+        const submissionId = globalThis.crypto.randomUUID();
+        const submittedAttachments = (attachmentSurface?.draft?.attachments ?? [])
+          .filter((attachment) => attachmentIds.includes(attachment.attachmentId))
+          .map(({ attachmentId, displayName, kind, extension }) => ({
+            attachmentId,
+            displayName,
+            kind,
+            extension,
+          }));
+        return await input.clients.getClient().then(
+          async (client) => {
+            try {
+              await draftSaver.pendingTask();
+              const revision = claimAttachmentSurface();
+              const acknowledged = await client.call("enqueueChatMessage", {
+                chatId: DESKTOP_CHAT_ID,
+                submissionId,
+                text: message,
+                ...(attachmentIds.length === 0 ? {} : { attachmentIds: [...attachmentIds] }),
+              });
+              if (!attachmentGenerationIsCurrent(ownership.generation)) return false;
+              for (const attachment of submittedAttachments) {
+                attachmentSummaries.set(attachment.attachmentId, attachment);
+              }
+              if (attachmentSurfaceIsCurrent(ownership.generation, revision)) {
+                attachmentAdmissions = [];
+                attachmentSurface =
+                  attachmentSurface === null ? null : { ...attachmentSurface, draft: null };
+              }
+              draftSaver.clearThrough(submittedTextRevision);
+              planCreationNotice = null;
+              stalledDrainHeadId = null;
+              applyQueueSnapshot(acknowledged);
+              void refreshAttachments(client, ownership.generation, false);
+              return true;
+            } finally {
+              finishAttachmentWrite(ownership.token);
+            }
+          },
+          (error: unknown) => {
+            finishAttachmentWrite(ownership.token);
+            throw error;
+          },
+        );
+      } finally {
+        activeSubmits -= 1;
+      }
     },
     chooseAttachments() {
       return runNativeAttachmentAction(input.nativeAttachments?.choose);
@@ -2316,64 +2252,6 @@ export function createChatController(input: {
     },
     refreshPlanCreation() {
       if (!disposed) void runPlanCreationLoad();
-    },
-    resumeCreation(model) {
-      if (disposed || planCreationBusy) return;
-      installPlanCreation(model);
-      planCreationLoaded = true;
-      planCreationEditingKey = null;
-      clearPlanCreationPause();
-      implicitPlanChangeRouting = false;
-      publishChange({ textRouting: false });
-      planCreationPaused = false;
-      planCreationFocusRevision += 1;
-      if (planCreation?.draft !== null && planCreation?.draft !== undefined) {
-        requestPlanCreationFocus("activate");
-      }
-      render();
-    },
-    async continueCreationFromLibrary(creationId) {
-      if (disposed || planCreationBusy) return;
-      planCreationBusy = true;
-      planCreationError = null;
-      planCreationNotice = null;
-      render();
-      try {
-        const result = await (
-          await input.clients.getClient()
-        ).call("listPlanningRequests", {
-          chatId: DESKTOP_CHAT_ID,
-        });
-        if (disposed) return;
-        if (result.planCreation?.creationId !== creationId) {
-          planCreationNotice = CHAT_PLAN_CREATION_CONTINUE_MISSING_COPY;
-          render();
-          await input.refreshPlan?.();
-          if (disposed) return;
-          installPlanCreation(result.planCreation);
-          planCreationLoaded = true;
-          return;
-        }
-        input.openChat?.();
-        installPlanCreation(result.planCreation);
-        planCreationLoaded = true;
-        planCreationEditingKey = null;
-        clearPlanCreationPause();
-        implicitPlanChangeRouting = false;
-        publishChange({ textRouting: false });
-        planCreationPaused = false;
-        planCreationFocusRevision += 1;
-        if (result.planCreation.draft !== null) requestPlanCreationFocus("activate");
-        render();
-      } catch {
-        if (disposed) return;
-        planCreationError = CHAT_PLAN_CREATION_FAILURE_COPY;
-      } finally {
-        if (!disposed) {
-          planCreationBusy = false;
-          render();
-        }
-      }
     },
     async startPlanCreation() {
       if (
@@ -2937,7 +2815,7 @@ export function createChatController(input: {
           const client = await input.clients.getClient();
           const result = await client.call("resetSession", { chatId: DESKTOP_CHAT_ID });
           if (!resetIsCurrent()) return;
-          await attachmentTextSaveTask;
+          await draftSaver.pendingTask();
           if (!resetIsCurrent()) return;
           const clearedAttachmentSurface = await client.call("clearChatAttachmentDraft", {
             chatId: DESKTOP_CHAT_ID,
@@ -3028,6 +2906,7 @@ export function createChatController(input: {
     },
     dispose() {
       disposed = true;
+      draftSaver.dispose();
       activeStopRequest = undefined;
       interruptedQueueOrigin = undefined;
       hydrator.dispose();
@@ -3035,7 +2914,6 @@ export function createChatController(input: {
       epoch += 1;
       attachmentGeneration += 1;
       claimAttachmentSurface();
-      attachmentTextRevision += 1;
       clearDroppedAttachmentAdmissions();
       attachmentWriteTokens.clear();
       attachmentBusyTokens.clear();

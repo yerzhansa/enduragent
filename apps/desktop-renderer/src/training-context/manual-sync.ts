@@ -53,6 +53,7 @@ export interface ManualSyncViewState {
   readonly busy: boolean;
   readonly tone: "idle" | "active" | "success" | "partial" | "failure";
   readonly droppedActivities?: TrainingSyncDroppedActivities;
+  readonly failedAtMs?: number;
 }
 
 export interface ManualSyncView {
@@ -152,11 +153,14 @@ export function createManualSyncController(input: {
     if (disposed) return;
     const next = toManualSyncViewState(state);
     if (next.droppedActivities !== undefined) droppedActivities = next.droppedActivities;
-    input.view.render(
-      droppedActivities === undefined || next.droppedActivities !== undefined
-        ? next
-        : { ...next, droppedActivities },
-    );
+    const failedAtMs = input.coordinator.lastFailedAtMs();
+    input.view.render({
+      ...next,
+      ...(droppedActivities === undefined || next.droppedActivities !== undefined
+        ? {}
+        : { droppedActivities }),
+      ...(failedAtMs === null ? {} : { failedAtMs }),
+    });
   });
 
   return {

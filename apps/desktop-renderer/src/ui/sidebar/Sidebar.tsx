@@ -6,14 +6,13 @@ import { cn } from "@enduragent/ui";
 import { VIEWS } from "../../app/views";
 import { registerNewConversationOpener } from "../../state/new-conversation-opener";
 import { settingsMutationActive } from "../../state/settings-slice";
-import { planAttentionCount } from "../../state/plan-slice";
 import { setupReady } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
 import { SyncChip } from "./SyncChip";
 import { UpdateAvailableButton } from "./UpdateAvailableButton";
 
 export function Sidebar(): ReactElement {
-  const { say, format } = usePhrasebook();
+  const { say } = usePhrasebook();
   const activeView = useEnduragentStore((state) => state.activeView);
   const setActiveView = useEnduragentStore((state) => state.setActiveView);
   const unavailable = useEnduragentStore((state) => state.chat.newConversationUnavailable);
@@ -21,8 +20,6 @@ export function Sidebar(): ReactElement {
   const actions = useEnduragentStore((state) => state.chatActions);
   const canChat = useEnduragentStore(setupReady);
   const settingsBusy = useEnduragentStore((state) => settingsMutationActive(state.settings));
-  const planActions = useEnduragentStore((state) => state.planActions);
-  const attentionCount = useEnduragentStore((state) => planAttentionCount(state.plan));
   const opener = useRef<HTMLButtonElement>(null);
   const navigationLocked = activeView === "settings" && settingsBusy;
 
@@ -62,13 +59,6 @@ export function Sidebar(): ReactElement {
       <nav className="flex flex-col gap-0.5 px-inset pt-3" aria-label={say("sidebar.navigation")}>
         {VIEWS.map((view) => {
           const active = view.id === activeView;
-          const planAttentionLabel =
-            view.id === "plan" && attentionCount > 0
-              ? say("sidebar.planAttention", {
-                  count: attentionCount,
-                  formattedCount: format.number(attentionCount, { useGrouping: false }),
-                })
-              : undefined;
           return (
             <Button
               key={view.id}
@@ -80,12 +70,8 @@ export function Sidebar(): ReactElement {
                 active && "bg-surface font-medium text-ink hover:bg-surface",
               )}
               aria-current={active ? "page" : undefined}
-              aria-label={planAttentionLabel}
               disabled={navigationLocked && view.id !== activeView}
-              onClick={() => {
-                setActiveView(view.id);
-                if (view.id === "plan") planActions?.open();
-              }}
+              onClick={() => setActiveView(view.id)}
             >
               <view.icon
                 className="text-ink-3 group-hover/button:text-ink-2"
@@ -93,14 +79,6 @@ export function Sidebar(): ReactElement {
                 aria-hidden="true"
               />
               {say(view.label)}
-              {view.id === "plan" && attentionCount > 0 ? (
-                <span
-                  className="ml-auto grid size-[18px] place-items-center rounded-full bg-warn text-xs leading-none font-semibold text-surface"
-                  aria-hidden="true"
-                >
-                  {format.number(attentionCount, { useGrouping: false })}
-                </span>
-              ) : null}
             </Button>
           );
         })}

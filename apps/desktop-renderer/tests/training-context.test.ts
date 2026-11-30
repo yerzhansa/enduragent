@@ -1,4 +1,3 @@
-import { createPhrasebook } from "@enduragent/i18n/messages";
 import { describe, expect, it, vi } from "vitest";
 import { CoachClientDisconnectedError, type CoachClient } from "@enduragent/coach-client";
 import type { AthleteState, CyclingTrainingContext } from "@enduragent/coach-contract";
@@ -7,14 +6,6 @@ import {
   createTrainingContextController,
   type TrainingContextViewState,
 } from "../src/training-context/controller";
-import {
-  formatDistance,
-  formatPercentage,
-  formatRidingDuration,
-  formatSleepDuration,
-  formatUtcTimestamp,
-  formatWholeNumber,
-} from "../src/training-context/format";
 
 const context: CyclingTrainingContext = {
   performanceProgress: { kind: "unavailable", reason: "not-synced" },
@@ -497,29 +488,5 @@ describe("training context controller after the window reconnects", () => {
 
     expect(provider.listening()).toBe(0);
     expect(coach.reads()).toBe(2);
-  });
-});
-
-describe("training context display formatters", () => {
-  it("formats display values through the English phrasebook", async () => {
-    const { say, format } = await createPhrasebook({ tag: "en", locale: "en-US" });
-    expect(formatWholeNumber(12.6, format)).toBe("13");
-    expect(say(formatPercentage(0.756, format))).toBe("76%");
-    expect(say(formatSleepDuration(27_901, format))).toBe("7h 45m");
-    expect(say(formatRidingDuration(7_200, format))).toBe("2h");
-    expect(say(formatRidingDuration(5_100, format))).toBe("1h 25m");
-    expect(say(formatDistance(42_120, "metric", format))).toBe("42.1 km");
-    expect(say(formatDistance(42_120, "imperial", format))).toBe("26.2 mi");
-  });
-
-  it("distinguishes same-day sync seconds while mutation labels remain date-only", () => {
-    expect(formatUtcTimestamp("1998-07-18T12:34:56.999Z")).toBe("1998-07-18 12:34:56 UTC");
-    expect(formatUtcTimestamp("1998-07-18T12:34:57.001Z")).toBe("1998-07-18 12:34:57 UTC");
-  });
-
-  it("normalizes valid offsets to UTC and uses fixed copy for invalid sync times", () => {
-    expect(formatUtcTimestamp("1998-07-18T18:34:56+06:00")).toBe("1998-07-18 12:34:56 UTC");
-    expect(formatUtcTimestamp("not-an-instant")).toBe("Unknown sync time");
-    expect(formatUtcTimestamp("1998-02-30T12:34:56Z")).toBe("Unknown sync time");
   });
 });

@@ -1,6 +1,7 @@
 import type {
   PlanCalendarAthleteChange,
   PlanCalendarEndingWorkout,
+  PlanCalendarOldPlanCleanup,
   PlanCalendarReplacing,
 } from "@enduragent/coach-contract";
 import {
@@ -23,6 +24,8 @@ import { createLegacyPlanRepository } from "@enduragent/kernel-node/planning";
 import { planEndingView } from "./plan-calendar-details.js";
 
 type ReplaceStore = SqlStore & Pick<MigratorStore, "transaction">;
+
+export const CLEANUP_BANNER_AFTER_FAILURES = 1;
 
 function sameTick(left: TickedChange, right: TickedChange): boolean {
   return (
@@ -116,6 +119,13 @@ function chosen(
   return changes.filter((change) => ticked.some((tick) => sameTick(tick, change.tick)));
 }
 
+async function closeChoice(store: ReplaceStore, planId: string): Promise<AthleteChangesChoice> {
+  const delivery = await createPlanCalendarMirrorRepository(store).readDelivery(planId);
+  return delivery === undefined
+    ? { kind: "keep-them" }
+    : decodeCloseChoice(delivery.closeChoiceJson);
+}
+
 function removed(change: PlanCalendarAthleteChange): PlanCalendarEndingWorkout {
   return {
     planWorkoutId: change.planWorkoutId,
@@ -130,7 +140,6 @@ export async function readReplacing(
   input: { readonly planId: string; readonly todayDateKey: number },
 ): Promise<PlanCalendarReplacing | null> {
   const reconciliation = createPlanReconciliationRepository(store);
-  const mirror = createPlanCalendarMirrorRepository(store);
   const plans = createLegacyPlanRepository(store);
   const states: CleanupState[] = [];
   const removes: PlanCalendarEndingWorkout[] = [];
@@ -160,9 +169,8 @@ export async function readReplacing(
       closedOnDateKey === input.todayDateKey
         ? ending
         : await planEndingView(store, hold.planId, input.todayDateKey);
-    const delivery = job === undefined ? undefined : await mirror.readDelivery(hold.planId);
     const choice: AthleteChangesChoice =
-      delivery === undefined ? { kind: "keep-them" } : decodeCloseChoice(delivery.closeChoiceJson);
+      job === undefined ? { kind: "keep-them" } : await closeChoice(store, hold.planId);
     const going = chosen(ending.athleteChanges, choice);
     states.push(state);
     removes.push(...ending.removes, ...going.map(removed));
@@ -184,6 +192,36 @@ export async function readReplacing(
     athleteChanges: athleteChanges
       .sort((left, right) => left.dateKey - right.dateKey)
       .slice(0, 500),
+  };
+}
+
+export async function readOldPlanCleanup(
+  store: ReplaceStore,
+  planActive: boolean,
+): Promise<PlanCalendarOldPlanCleanup | null> {
+  const barrier = await createPlanReconciliationRepository(store).readCleanupBarrier();
+  if (barrier === undefined || barrier.status === "verified") return null;
+  const held = await store.get("SELECT 1 AS held FROM plan_cleanup_hold WHERE plan_id=?", [
+    barrier.planId,
+  ]);
+  const closed = planActive && held !== undefined ? "replaced" : "ended";
+  const ending = await planEndingView(
+    store,
+    barrier.planId,
+    addCivilDays(barrier.windowStartDateKey, -1),
+  );
+  const going = chosen(ending.athleteChanges, await closeChoice(store, barrier.planId));
+  const left = ending.removes.length + going.length;
+  if (barrier.status !== "failed") {
+    return { status: "running", closed, left: Math.min(left, 1_000) };
+  }
+  return {
+    status: "failed",
+    closed,
+    left: Math.min(barrier.lastFailedWorkouts ?? left, 1_000),
+    failedAtMs: barrier.updatedAtMs,
+    reason: barrier.lastErrorReason,
+    quiet: barrier.failureCount < CLEANUP_BANNER_AFTER_FAILURES,
   };
 }
 

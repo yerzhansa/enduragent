@@ -13,7 +13,8 @@ import {
   type TranscriptPageEntry,
   type TurnRefusal,
 } from "@enduragent/coach-contract";
-import type { ChatAction, NewConversationCheck } from "../turn-state";
+import type { DesktopCoachClient } from "../coach-client";
+import { DESKTOP_CHAT_ID, type ChatAction, type NewConversationCheck } from "../turn-state";
 import type { TranscriptHydrationChange, TranscriptHydrationStatus } from "./hydration";
 import type { ChatState } from "./message-state";
 
@@ -25,8 +26,6 @@ export type ActivePlanKnowledge =
 export const DROPPED_ATTACHMENT_ADMISSION_TIMEOUT_MS = 30_000;
 export const PLAN_CHANGE_TEXT_LENGTH_COPY = "Keep your change request to 2000 characters or fewer.";
 
-export const CHAT_PLAN_CREATION_CONTINUE_MISSING_COPY =
-  "This creation is no longer unfinished. Open the Plan library for its current result.";
 export const CHAT_CONNECTION_INTERRUPTED_COPY =
   "Connection interrupted. Your partial response is preserved.";
 export const CHAT_RESPONSE_STOPPED_COPY = "Response stopped. Your partial response is preserved.";
@@ -218,15 +217,7 @@ export interface ChatViewControls {
     readonly discardEvents: readonly PlanCreationDiscardEvent[];
     readonly notice: string | null;
     readonly focusRequest: {
-      readonly target:
-        | "discard"
-        | "activate"
-        | "edit"
-        | "start"
-        | "continue"
-        | "change"
-        | "composer";
-      readonly libraryTarget?: "continue" | "change";
+      readonly target: "discard" | "activate" | "edit" | "start" | "change" | "composer";
       readonly revision: number;
     } | null;
   };
@@ -251,8 +242,7 @@ export interface ChatView {
 }
 
 export interface ChatController {
-  openPlanChangeEditor(): void;
-  backFromPlanChangeEditor(): void;
+  closePlanChange(): void;
   previewPlanChange(
     intent: PlanChangeIntent | Extract<PlanChangeRequest, { kind: "text" | "check-action" }>,
   ): Promise<void>;
@@ -276,9 +266,7 @@ export interface ChatController {
   selectAttachmentWorkout(attachmentId: string, workoutId: string): void;
   retryPlanCreationLoad(): void;
   refreshPlanCreation(): void;
-  requestPlanLibraryFocus(target: "continue" | "change"): void;
-  resumeCreation(model: PlanCreationCardModel | null): void;
-  continueCreationFromLibrary(creationId: string): Promise<void>;
+  requestPlanLibraryFocus(target: "change"): void;
   startPlanCreation(): Promise<void>;
   answerPlanCreation(answer: PlanCreationAnswerInput): Promise<void>;
   buildPlanCreationDraft(): Promise<void>;
@@ -337,6 +325,21 @@ export async function reportBestEffortAsync(
   } catch {
     console.error(event);
   }
+}
+
+export function sendStopRequest(
+  client: DesktopCoachClient,
+  turnId: string,
+  onFailure: () => void,
+): void {
+  void (async () => {
+    try {
+      await client.call("stopChat", { chatId: DESKTOP_CHAT_ID, turnId });
+    } catch {
+      console.error("desktop-chat-stop-chat-failed");
+      onFailure();
+    }
+  })();
 }
 
 function pauseStorage(): Storage | undefined {

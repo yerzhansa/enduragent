@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_CHAT_SURFACE, type ChatActions } from "../src/state/chat-slice";
 import { restoreManualSyncFocus, setManualSyncFocusTarget } from "../src/state/manual-sync-focus";
 import { CLOSED_ONBOARDING, READY_ONBOARDING } from "../src/state/onboarding-slice";
-import { EMPTY_PLAN_SURFACE, type PlanActions } from "../src/state/plan-slice";
 import { EMPTY_SETTINGS_SURFACE } from "../src/state/settings-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { IDLE_MANUAL_SYNC } from "../src/state/sync-slice";
@@ -18,12 +17,10 @@ import {
 } from "../src/training-context/manual-sync";
 import { Sidebar } from "../src/ui/sidebar/Sidebar";
 import { clearTrainingRestrictionFocusRequest } from "../src/ui/settings/restriction-focus";
-import { planReadModel } from "./plan-fixtures";
 
 function stubActions(): ChatActions {
   return {
-    openPlanChangeEditor: vi.fn(),
-    backFromPlanChangeEditor: vi.fn(),
+    closePlanChange: vi.fn(),
     previewPlanChange: vi.fn(),
     applyPlanChange: vi.fn(),
     submit: vi.fn(),
@@ -65,84 +62,6 @@ function stubActions(): ChatActions {
     answerDecision: vi.fn(),
     skipDecision: vi.fn(),
     retryDecision: vi.fn(),
-  };
-}
-
-function stubPlanActions(): PlanActions {
-  return {
-    open: vi.fn(),
-    startPlan: vi.fn(),
-    closeCoach: vi.fn(),
-    submitCoach: vi.fn(async () => true),
-    stopCoach: vi.fn(),
-    removeQueuedCoachMessage: vi.fn(),
-    retryQueuedCoachTurn: vi.fn(),
-    answerCoachDecision: vi.fn(),
-    skipCoachDecision: vi.fn(),
-    saveFtp: vi.fn(),
-    refreshFtp: vi.fn(),
-    backToCoachInterview: vi.fn(),
-    createDraft: vi.fn(),
-    updateDraft: vi.fn(),
-    openDiscardConfirmation: vi.fn(),
-    closeDiscardConfirmation: vi.fn(),
-    discardDraft: vi.fn(),
-    openRevisionComposer: vi.fn(),
-    openEndedConversation: vi.fn(),
-    closeEndedConversation: vi.fn(),
-    closeRevisionComposer: vi.fn(),
-    openCoursePicker: vi.fn(),
-    closeCoursePicker: vi.fn(),
-    chooseCourseFile: vi.fn(),
-    continueWithoutCourse: vi.fn(),
-    useCourseWithoutElevation: vi.fn(),
-    removeCourse: vi.fn(),
-    openDatePicker: vi.fn(),
-    closeDatePicker: vi.fn(),
-    recalculateStartDate: vi.fn(),
-    approveDraft: vi.fn(),
-    openReplacement: vi.fn(),
-    closeReplacementConfirmation: vi.fn(),
-    confirmReplacement: vi.fn(),
-    retryReplacementCleanup: vi.fn(),
-    verifyReplacementCleanup: vi.fn(),
-    writeReplacementMirror: vi.fn(),
-    openReplacementActivePlan: vi.fn(),
-    reconcilePlan: vi.fn(),
-    verifyReconciliation: vi.fn(),
-    openSeason: vi.fn(),
-    openReadiness: vi.fn(),
-    closeReadiness: vi.fn(),
-    refreshReadiness: vi.fn(),
-    closeSeason: vi.fn(),
-    openRaceWeek: vi.fn(),
-    closeRaceWeek: vi.fn(),
-    openWorkout: vi.fn(),
-    closeWorkout: vi.fn(),
-    resolveWorkoutMatch: vi.fn(),
-    resolveWorkoutDrift: vi.fn(),
-    openProposal: vi.fn(),
-    closeProposal: vi.fn(),
-    reviseProposal: vi.fn(),
-    approveProposal: vi.fn(),
-    rejectProposal: vi.fn(),
-    openHistory: vi.fn(),
-    closeHistory: vi.fn(),
-    undoPlanChange: vi.fn(),
-    openPlanSettings: vi.fn(),
-    closePlanSettings: vi.fn(),
-    setPlanSetting: vi.fn(),
-    openEndConfirmation: vi.fn(),
-    closeEndConfirmation: vi.fn(),
-    confirmEndPlan: vi.fn(),
-    retryPlanCleanup: vi.fn(),
-    verifyPlanCleanup: vi.fn(),
-    openRaceOutcome: vi.fn(),
-    recordRaceOutcome: vi.fn(),
-    openAttention: vi.fn(),
-    resolvePlanningRequestDate: vi.fn(),
-    returnToCoach: vi.fn(),
-    retry: vi.fn(),
   };
 }
 
@@ -200,8 +119,6 @@ beforeEach(() => {
     onboardingActions: null,
     settings: EMPTY_SETTINGS_SURFACE,
     settingsPorts: null,
-    plan: EMPTY_PLAN_SURFACE,
-    planActions: stubPlanActions(),
   });
 });
 
@@ -218,54 +135,7 @@ afterEach(() => {
     onboardingActions: null,
     settings: EMPTY_SETTINGS_SURFACE,
     settingsPorts: null,
-    plan: EMPTY_PLAN_SURFACE,
-    planActions: null,
     intervalsSignInRejected: false,
-  });
-});
-
-describe("Plan navigation attention", () => {
-  it("shows no badge when Plan has no athlete action", () => {
-    render(<Sidebar />);
-
-    expect(screen.getByRole("button", { name: "Plan" })).toBeInTheDocument();
-    expect(screen.queryByText("0")).not.toBeInTheDocument();
-  });
-
-  it.each([
-    { count: 1, name: "Plan, 1 item needs attention" },
-    { count: 3, name: "Plan, 3 items need attention" },
-  ])("shows the exact count for $count unresolved item(s)", ({ count, name }) => {
-    const readModel = planReadModel({
-      attentionCount: count,
-      lifecycle: "active",
-      planId: "plan-1",
-    });
-    update({
-      plan: {
-        ...EMPTY_PLAN_SURFACE,
-        hydration: { status: "ready", state: readModel },
-        lastReady: readModel,
-      },
-    });
-    render(<Sidebar />);
-
-    expect(screen.getByRole("button", { name })).toHaveTextContent(String(count));
-  });
-
-  it("keeps Plan selected and asks the adapter to resolve its destination", async () => {
-    const user = userEvent.setup();
-    const planActions = stubPlanActions();
-    update({ planActions });
-    render(<Sidebar />);
-
-    const plan = screen.getByRole("button", { name: "Plan" });
-    plan.focus();
-    await user.keyboard("{Enter}");
-
-    expect(useEnduragentStore.getState().activeView).toBe("plan");
-    expect(planActions.open).toHaveBeenCalledOnce();
-    expect(plan).toHaveFocus();
   });
 });
 
@@ -824,15 +694,15 @@ describe("sidebar setup gating", () => {
     expect(screen.queryByRole("button", { name: "Setup" })).toBeNull();
     expect(screen.getByRole("button", { name: "New chat" })).toBeDisabled();
 
-    await user.click(screen.getByRole("button", { name: "Training" }));
-    expect(useEnduragentStore.getState().activeView).toBe("training");
+    await user.click(screen.getByRole("button", { name: "Calendar" }));
+    expect(useEnduragentStore.getState().activeView).toBe("calendar");
   });
 });
 
 it("reads navigation and accessible labels from the selected language catalog", async () => {
   const settings = useEnduragentStore.getState().settings;
   useEnduragentStore.setState({
-    settings: { ...settings, language: { ...settings.language, value: "it" } },
+    settings: { ...settings, language: { status: "ready", value: "it" } },
   });
   await renderWithCatalog(<Sidebar />, {
     sidebar: {

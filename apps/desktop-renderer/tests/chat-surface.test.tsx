@@ -33,13 +33,10 @@ import { ChatView } from "../src/ui/chat/ChatView";
 import { CoachDecisionPanel } from "../src/ui/chat/CoachDecisionPanel";
 import { PlanCreationSummary } from "../src/ui/chat/PlanCreationSummary";
 import { planCreationDraft } from "./plan-creation-draft-fixtures";
-import { planReadModel } from "./plan-fixtures";
-import { EMPTY_PLAN_SURFACE } from "../src/state/plan-slice";
 
 function stubActions(): ChatActions {
   return {
-    openPlanChangeEditor: vi.fn(),
-    backFromPlanChangeEditor: vi.fn(),
+    closePlanChange: vi.fn(),
     previewPlanChange: vi.fn(),
     applyPlanChange: vi.fn(),
     submit: vi.fn(async () => true),
@@ -473,12 +470,8 @@ describe("chat surface", () => {
       chat: EMPTY_CHAT_SURFACE,
       firstSync: { status: "idle" },
       training: EMPTY_TRAINING_SURFACE,
-      plan: EMPTY_PLAN_SURFACE,
       planLibrary: { status: "loading", value: null },
       planSurface: { status: "loading", value: null },
-      planFocus: null,
-      planReturnToChat: false,
-      planActions: null,
       chatActions: actions,
       onboarding: READY_ONBOARDING,
     });
@@ -489,12 +482,8 @@ describe("chat surface", () => {
       chat: EMPTY_CHAT_SURFACE,
       firstSync: { status: "idle" },
       training: EMPTY_TRAINING_SURFACE,
-      plan: EMPTY_PLAN_SURFACE,
       planLibrary: { status: "loading", value: null },
       planSurface: { status: "loading", value: null },
-      planFocus: null,
-      planReturnToChat: false,
-      planActions: null,
       chatActions: null,
       onboarding: CLOSED_ONBOARDING,
     });
@@ -671,8 +660,8 @@ describe("chat surface", () => {
       });
       render(<Shell onReady={() => {}} />);
 
-      await user.click(screen.getByRole("button", { name: "Training" }));
-      expect(useEnduragentStore.getState().activeView).toBe("training");
+      await user.click(screen.getByRole("button", { name: "Calendar" }));
+      expect(useEnduragentStore.getState().activeView).toBe("calendar");
 
       await user.keyboard("1");
       await user.keyboard("{Escape}");
@@ -691,7 +680,7 @@ describe("chat surface", () => {
       expect(actions.skipDecision).toHaveBeenCalledWith("decision-1");
     });
 
-    it("keeps surface-backed CoachDecisionPanel shortcuts active on the Plan view", async () => {
+    it("keeps surface-backed CoachDecisionPanel shortcuts active on another view", async () => {
       const user = userEvent.setup();
       const surface = {
         decision: unansweredDecision(),
@@ -704,7 +693,7 @@ describe("chat surface", () => {
         retry: vi.fn(),
       };
       act(() => {
-        useEnduragentStore.getState().setActiveView("plan");
+        useEnduragentStore.getState().setActiveView("calendar");
       });
       render(<CoachDecisionPanel onCustomOpenChange={vi.fn()} surface={surface} />);
 
@@ -1461,7 +1450,7 @@ describe("chat surface", () => {
     });
 
     it("leaves the composer unfocused when the app mounts on another destination", () => {
-      useEnduragentStore.setState({ activeView: "training" });
+      useEnduragentStore.setState({ activeView: "calendar" });
       render(<Harness />);
 
       expect(composer()).not.toHaveFocus();
@@ -4717,36 +4706,6 @@ describe("chat surface", () => {
             },
           },
         });
-        if (hasActivePlan) {
-          useEnduragentStore.getState().setPlanHydration({
-            status: "ready",
-            state: planReadModel({
-              lifecycle: "active",
-              title: "Plan active locally",
-              scenarioId: "PL-S004",
-              projection: "active",
-              planId: "00000000000000000000000003",
-              data: {
-                plan: {
-                  id: "00000000000000000000000003",
-                  name: "Steady autumn",
-                  primaryGoal: "Build steady power",
-                  startDate: "1998-07-06",
-                  targetDate: "1998-10-04",
-                  kind: "full-plan",
-                  totalWeeks: 12,
-                  weekStartDay: 1,
-                  workoutCount: 0,
-                  plannedDurationS: 0,
-                },
-                today: "1998-07-13",
-                weekIndex: 2,
-                todayWorkout: null,
-                workouts: [],
-              },
-            }),
-          });
-        }
         actions.openPlanCreationActivate = vi.fn(() =>
           setChat({
             planCreationActivateConfirmationOpen: true,
@@ -4851,11 +4810,6 @@ describe("chat surface", () => {
         },
         planLibraryActions: {
           refresh: vi.fn(async () => {}),
-          closePlan: vi.fn(),
-          readPlanHistory: vi.fn(),
-          startCreation: vi.fn(),
-          continueCreation: vi.fn(),
-          changeOneThingInChat: vi.fn(),
           changeInChat: vi.fn(),
         },
       });

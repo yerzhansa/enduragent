@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createPhrasebook } from "@enduragent/i18n/messages";
-import { workoutSummary } from "../src/ui/plan/workout-summary";
+import { workoutSummary } from "../src/ui/chat/workout-summary";
 
 const english = await createPhrasebook({ tag: "en", locale: "en-GB" });
 const guidance = "Use comfortable perceived effort or your known heart-rate guidance";

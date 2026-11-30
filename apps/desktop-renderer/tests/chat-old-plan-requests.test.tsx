@@ -6,7 +6,6 @@ import type { TranscriptPage } from "../src/chat/hydration";
 import { createChatViewAdapter } from "../src/state/adapters/chat";
 import { EMPTY_CHAT_SURFACE } from "../src/state/chat-slice";
 import { READY_ONBOARDING } from "../src/state/onboarding-slice";
-import { EMPTY_PLAN_SURFACE } from "../src/state/plan-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { EMPTY_TRAINING_SURFACE } from "../src/state/training-slice";
 import { ChatView } from "../src/ui/chat/ChatView";
@@ -204,12 +203,8 @@ describe("an old transcript that holds Plan requests", () => {
       chat: EMPTY_CHAT_SURFACE,
       firstSync: { status: "idle" },
       training: EMPTY_TRAINING_SURFACE,
-      plan: EMPTY_PLAN_SURFACE,
       planLibrary: { status: "loading", value: null },
       planSurface: { status: "loading", value: null },
-      planFocus: null,
-      planReturnToChat: false,
-      planActions: null,
       chatActions: null,
       onboarding: READY_ONBOARDING,
     });

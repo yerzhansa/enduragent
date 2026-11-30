@@ -48,14 +48,9 @@ beforeEach(() => {
     },
     planLibrary: { status: "loading", value: null },
     planLibraryActions: {
-      closePlan: vi.fn(),
-      readPlanHistory: vi.fn(),
       refresh: vi.fn(async () => {}),
-      startCreation: vi.fn(),
-      continueCreation: vi.fn(),
-      changeOneThingInChat: vi.fn(),
       changeInChat: vi.fn(),
-    } as never,
+    },
     chatActions: {
       confirmPlanCreationActivate: vi.fn(),
       cancelPlanCreationActivate: vi.fn(),
