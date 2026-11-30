@@ -2,7 +2,6 @@ import { ScriptedAnswerChecker } from "./answer-check-translator.js";
 import {
   ListPlansParamsSchema,
   PlanCloseRpcParamsSchema,
-  PlanHistoryParamsSchema,
   PlanCreationDraftSchema,
   PlanChangePreviewRpcParamsSchema,
   PlanChangeApplyRpcParamsSchema,
@@ -14,9 +13,7 @@ import {
   PlanCreationActivateRpcParamsSchema,
   PlanCreationPreviewRpcParamsSchema,
   PlanCalendarRpcParamsSchema,
-  type CoachEngine,
   type LegacyPlanSummary,
-  type PlanningOperations,
   type PlanCreationCardModel,
   type PlanningRequestDelivery,
   type ChatAttachmentComposerItem,
@@ -48,8 +45,6 @@ import {
 } from "../../../../packages/coach/src/plan-calendar-drain.js";
 import { runMigrations, type MigratorStore, type SqlStore } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
-import { inertWriterProtocolListener } from "@enduragent/kernel-node/lock";
-import { createPlanningOperations } from "../../../../packages/coach/src/planning-operations.js";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import {
   createPlanCreationOperations,
@@ -62,7 +57,7 @@ import type { RideVerdictModel } from "../../../../packages/coach/src/plan-calen
 import type { CoachTextFacts } from "@enduragent/engine/coach-text-writer";
 import { canonicalJson } from "@enduragent/kernel/archive";
 import type { DesktopFixtureScript } from "./desktop-fixture.js";
-import { createPlanQaFixtureScript } from "./plan-qa-live.js";
+import { createBaseFixtureScript } from "./base-fixture-script.js";
 import {
   createPlanInspectionFixtureScript,
   PLAN_INSPECTION_TURNS,
@@ -140,20 +135,6 @@ export interface StoredPlanCreationAnswerRow {
   readonly value_json: string;
 }
 
-const unavailableEngineOperation = async (): Promise<never> => {
-  throw new TypeError("Plan inspection does not run Coach operations");
-};
-const inspectionEngine: CoachEngine = {
-  chat: unavailableEngineOperation,
-  getCoachDecision: unavailableEngineOperation,
-  answerCoachDecision: unavailableEngineOperation,
-  skipCoachDecision: unavailableEngineOperation,
-  resumeCoachDecision: unavailableEngineOperation,
-  resetSession: unavailableEngineOperation,
-  hasSession: unavailableEngineOperation,
-  getAthleteState: unavailableEngineOperation,
-};
-
 const response = (value: unknown): readonly string[] => [JSON.stringify(value)];
 
 export class PlanCreationBackend {
@@ -167,7 +148,6 @@ export class PlanCreationBackend {
   }[] = [];
   readonly planListRequests: ScriptRequest[] = [];
   readonly oldPlanRequests: PlanningRequestDelivery[] = [];
-  readonly legacyPlanRequestCalls: string[] = [];
   readonly verdictRequests: CoachTextFacts[] = [];
   readonly verdictReplies: string[] = [];
   private readonly verdicts: RideVerdictModel = {
@@ -181,7 +161,6 @@ export class PlanCreationBackend {
   private repository: PlanCreationRepository | undefined;
   private host: PlanCreationHost | undefined;
   private changes: ReturnType<typeof createPlanChangeOperations> | undefined;
-  private planning: PlanningOperations | undefined;
   private calendarDrain: PlanCalendarDrain | undefined;
   private calendar:
     | {
@@ -230,7 +209,6 @@ export class PlanCreationBackend {
   constructor(
     private readonly databasePath: string,
     coexistence = false,
-    readStoredPlans = false,
     private readonly options: {
       readonly calendar?: PlanMirrorCalendarPort & { readonly mirror: CalendarMirrorPort };
       readonly calendarConnected?: boolean;
@@ -239,7 +217,7 @@ export class PlanCreationBackend {
       readonly keepsDraftText?: boolean;
     } = {},
   ) {
-    const base = coexistence ? createPlanInspectionFixtureScript() : createPlanQaFixtureScript();
+    const base = coexistence ? createPlanInspectionFixtureScript() : createBaseFixtureScript();
     this.script = {
       onStreamRequest: async (value, emitFrame) => {
         const request = value as ScriptRequest;
@@ -343,10 +321,6 @@ export class PlanCreationBackend {
         if (request.method === "listArchivedConversations") {
           return response({ schemaVersion: 1, conversations: pastChats, truncated: false });
         }
-        if (request.method === "resumePlanningRequests") {
-          this.legacyPlanRequestCalls.push(request.method);
-          return response({ deliveries: [] });
-        }
         if (request.method === "listPlanningRequests") {
           if (this.planningRequestsReadFails) {
             throw new Error("Synthetic Plan request read failure");
@@ -356,10 +330,7 @@ export class PlanCreationBackend {
             planCreation: await this.requireHost().readCard(),
           });
         }
-        if (
-          this.planStateReadFails &&
-          (request.method === "getPlanState" || request.method === "getPlanningReadModel")
-        ) {
+        if (this.planStateReadFails && request.method === "getPlanningReadModel") {
           return response({
             status: "failed",
             error: {
@@ -371,9 +342,6 @@ export class PlanCreationBackend {
         }
         if (request.method === "getPlanningReadModel") {
           return response(await this.planningReadModel());
-        }
-        if (readStoredPlans && request.method === "getPlanState") {
-          return response(await this.planState());
         }
         if (request.method === "plan.list") {
           this.planListRequests.push(request);
@@ -422,11 +390,6 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
             await this.calendarOperations()["plan.calendar"](
               PlanCalendarRpcParamsSchema.parse(request.params),
             ),
-          );
-        }
-        if (request.method === "plan.history") {
-          return response(
-            await this.requireHost()["plan.history"](PlanHistoryParamsSchema.parse(request.params)),
           );
         }
         if (request.method === "plan_change.preview") {
@@ -493,23 +456,6 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       newUlid: () => `${++this.sequence}`.padStart(26, "0"),
       hlcStamp: () => ({ physicalMs: this.instant++, counter: 0 }),
     };
-    this.planning = createPlanningOperations(
-      {
-        context: {
-          store: this.store,
-          home: {
-            root: "/synthetic/athlete",
-            storeDir: "/synthetic/athlete/store",
-            archiveDir: "/synthetic/athlete/archive",
-            configDir: "/synthetic/athlete/config",
-          },
-          listener: inertWriterProtocolListener,
-        },
-        identity,
-        engine: inspectionEngine,
-      },
-      { todayDateKey: () => Number(this.civilDate.replaceAll("-", "")) },
-    );
     const calendarConnected = () =>
       this.options.calendarConnected ?? Boolean(this.options.calendar);
     const readFtpAnchor = async (confidence: "manual" | "platform") => {
@@ -786,7 +732,6 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
     this.repository = undefined;
     this.host = undefined;
     this.changes = undefined;
-    this.planning = undefined;
   }
 
   async close(): Promise<void> {
@@ -797,17 +742,10 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
     this.repository = undefined;
     this.host = undefined;
     this.changes = undefined;
-    this.planning = undefined;
   }
 
   async card(): Promise<PlanCreationCardModel | null> {
     return this.requireHost().readCard();
-  }
-
-  async planState() {
-    if (this.planning?.getPlanState === undefined)
-      throw new TypeError("Plan inspection is unavailable");
-    return this.planning.getPlanState({});
   }
 
   async library() {

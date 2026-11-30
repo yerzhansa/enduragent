@@ -1294,11 +1294,7 @@ describe("coach request and event projection", () => {
         pendingChangeCheck: null,
       }),
       "plan.close": async () => ({ status: "rejected", reason: "no-active-plan" }),
-      "plan.history": async () => null,
       "plan.calendar": async () => ({ status: "settings", weekDelivery: "send-each-week" }),
-      getActivityAnalysis: async () => {
-        throw new Error("not exercised by registry exhaustiveness");
-      },
       exportTrainingFile: async () => ({
         status: "refused",
         reason: "not-configured",
@@ -1400,25 +1396,6 @@ describe("coach request and event projection", () => {
         ok: false,
         error: { code: "RUNNER_ERROR", message: "packaged self-test failed" },
       }),
-      getPlanState: async () => ({
-        status: "unsupported-capability",
-        capability: "planning",
-      }),
-      executePlanTransition: async () => ({
-        status: "unsupported-capability",
-        capability: "planning",
-      }),
-      createPlanningRequest: async () => ({
-        status: "rejected",
-        reason: "invalid_request",
-      }),
-      createWorkoutPlanningRequest: async () => ({
-        status: "rejected",
-        reason: "invalid_request",
-      }),
-      getPlanningRequest: async () => ({ status: "missing" }),
-      retryPlanningRequest: async () => ({ status: "missing" }),
-      resumePlanningRequests: async () => ({ deliveries: [] }),
       listPlanningRequests: async () => ({ deliveries: [], planCreation: null }),
       "plan_creation.start": async () => ({
         status: "rejected",
@@ -2193,14 +2170,5 @@ describe("Plan lifecycle wire contract", () => {
       expect(schema.parse({ status: "rejected", reason })).toEqual({ status: "rejected", reason });
     }
     expect(schema.safeParse({ status: "rejected", reason: "completed" }).success).toBe(false);
-  });
-
-  it("returns null for unavailable closed history and requires a Plan id", () => {
-    const method = COACH_RPC_METHOD_REGISTRY["plan.history"];
-    expect(method.requestSchema.parse({ planId: closeParams.planId })).toEqual({
-      planId: closeParams.planId,
-    });
-    expect(method.requestSchema.safeParse({ planId: "" }).success).toBe(false);
-    expect(method.responseSchema.parse(null)).toBeNull();
   });
 });

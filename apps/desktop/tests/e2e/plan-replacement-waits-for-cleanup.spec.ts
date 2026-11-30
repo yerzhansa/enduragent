@@ -31,7 +31,7 @@ const test = base.extend<{ waitForApprove: boolean; scenario: Scenario }>({
   scenario: async ({ playwright, waitForApprove }, use, testInfo) => {
     const scratch = await mkdtemp(join(tmpdir(), "plan-replacement-cleanup-"));
     const calendar = createMemoryPlanCalendar();
-    const backend = new PlanCreationBackend(join(scratch, "store.db"), false, true, {
+    const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {
       calendar,
       calendarConnected: true,
       waitForApprove,

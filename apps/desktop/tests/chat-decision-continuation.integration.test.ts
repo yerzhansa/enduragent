@@ -31,7 +31,7 @@ import {
   type DesktopFixtureScript,
   type RunningDesktopFixture,
 } from "./helpers/desktop-fixture.js";
-import { createPlanQaFixtureScript } from "./helpers/plan-qa-live.js";
+import { createBaseFixtureScript } from "./helpers/base-fixture-script.js";
 
 const hasLoopback = await new Promise<boolean>((resolveAvailability) => {
   const server = createServer();
@@ -130,7 +130,7 @@ class DecisionContinuationBackend {
   private idSequence = 0;
 
   constructor(private readonly conversationDir: string) {
-    const base = createPlanQaFixtureScript("PL-S004");
+    const base = createBaseFixtureScript();
     this.script = {
       onRequest: async (value) => {
         const request = value as ScriptRequest;

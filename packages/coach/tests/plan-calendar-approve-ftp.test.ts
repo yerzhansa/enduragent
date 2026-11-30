@@ -273,13 +273,6 @@ async function closePlan(test: Harness, planId: string): Promise<void> {
   });
 }
 
-async function closedDetail(test: Harness, planId: string): Promise<string | undefined> {
-  await closePlan(test, planId);
-  const history = await test.host["plan.history"]({ planId });
-  return history?.revision.snapshot.answeredSummaries.find((summary) => summary.answerKey === "ftp")
-    ?.detail;
-}
-
 describe("the FTP chosen in Plan creation, at the first Approve", () => {
   it("writes the eFTP once with the full Ride record, records it, then sends with steps at once", async () => {
     const test = await harness({ estimate: 276 });
@@ -550,9 +543,6 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic crash'); END`);
     ]);
     expect(await test.outcome()).toEqual([{ plan_id: planId, outcome: "written", watts: 276 }]);
     for (const create of test.calendar.creates) expect(create.description).toMatch(STEPS);
-    expect(await closedDetail(test, planId)).toBe(
-      "276 W, set in intervals.icu when you approved your Plan",
-    );
   });
 
   it("counts its own write as set when its answer and the reread were both lost, then Retry finds it", async () => {
@@ -672,7 +662,6 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic crash'); END`);
     expect(test.syncs()).toBe(0);
     expect(test.calendar.creates.length).toBeGreaterThan(0);
     for (const create of test.calendar.creates) expect(create.description).toMatch(STEPS);
-    expect(await closedDetail(test, planId)).toBe("281 W from intervals.icu");
   });
 
   it("approves on intervals.icu's synced FTP without asking to connect", async () => {
@@ -741,11 +730,6 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic crash'); END`);
       current: { watts: 276, source: "plan-estimate" },
     });
     expect(await test.outcome()).toEqual([{ plan_id: planId, outcome: "written", watts: 276 }]);
-    const history = await test.host["plan.history"]({ planId });
-    expect(
-      history?.revision.snapshot.answeredSummaries.find((summary) => summary.answerKey === "ftp")
-        ?.detail,
-    ).toBe("276 W, set in intervals.icu when you approved your Plan");
   });
 
   it("keeps a Plan activated during another Plan's write from taking that write as its own", async () => {
@@ -797,46 +781,13 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic crash'); END`);
     expect(test.icu.reads).toBe(0);
     expect(await test.outcome()).toEqual([]);
   });
-});
 
-describe("Plan details of a closed Plan read the first Approve's FTP outcome", () => {
-  it("says the FTP was set at Approve", async () => {
+  it("writes no FTP when the Plan ends before its first Approve", async () => {
     const test = await harness({ estimate: 276 });
     const planId = await test.activate(eftp);
-    await test.approve(planId);
-    await test.settled();
+    await closePlan(test, planId);
 
-    expect(await closedDetail(test, planId)).toBe(
-      "276 W, set in intervals.icu when you approved your Plan",
-    );
-  });
-
-  it("says the Plan went by feel after Send with targets by feel", async () => {
-    const test = await harness({ estimate: 276 });
-    const planId = await test.activate(eftp);
-    await test.approve(planId, "skip");
-    await test.settled();
-
-    expect(await closedDetail(test, planId)).toBe("None for now, targets by feel");
-  });
-
-  it("says intervals.icu's FTP was used when one appeared", async () => {
-    const test = await harness({ estimate: 276 });
-    const planId = await test.activate(eftp);
-    test.icu.settings = { ...test.icu.settings, ftp: 281 };
-    await test.approve(planId);
-    await test.settled();
-
-    expect(await closedDetail(test, planId)).toBe("281 W from intervals.icu");
-  });
-
-  it("says nothing was set when the Plan ended before its first Approve", async () => {
-    const test = await harness({ estimate: 276 });
-    const planId = await test.activate(eftp);
-
-    expect(await closedDetail(test, planId)).toBe(
-      "276 W, not set: the Plan ended before you approved it",
-    );
     expect(test.icu.writes).toEqual([]);
+    expect(await test.outcome()).toEqual([]);
   });
 });

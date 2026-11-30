@@ -5,8 +5,6 @@ import {
   PlanCloseRpcParamsSchema,
   PlanCloseResultSchema,
   PlanCreationDraftSchema,
-  PlanHistoryParamsSchema,
-  PlanHistoryResultSchema,
   type LegacyPlanSummary,
   type ListPlansParams,
   type ListPlansResult,
@@ -15,8 +13,6 @@ import {
   type PlanCloseRpcParams,
   type PlanCloseResult,
   type PlanCreationCardModel,
-  type PlanHistoryParams,
-  type PlanHistoryResult,
 } from "@enduragent/coach-contract";
 import {
   addCivilDays,
@@ -32,14 +28,8 @@ import {
   type PlanSummaryRecord,
 } from "@enduragent/kernel/planning";
 import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
-import { readPlanStartRecord, startChoiceOf, startFtpOutcomeDetail } from "./plan-start-ftp.js";
 import type { AuthoredIdentity } from "@enduragent/kernel-node/home";
-import {
-  closedPlanCalendar,
-  dateText,
-  planCalendarStatus,
-  plansWaitingForApprove,
-} from "./plan-calendar-status.js";
+import { dateText, planCalendarStatus, plansWaitingForApprove } from "./plan-calendar-status.js";
 import {
   projectPlanChanges,
   projectPendingChangeCheck,
@@ -51,7 +41,6 @@ import {
 export interface PlanLibraryOperations {
   "plan.list"(request: ListPlansParams): Promise<ListPlansResult>;
   "plan.close"(request: PlanCloseRpcParams): Promise<PlanCloseResult>;
-  "plan.history"(request: PlanHistoryParams): Promise<PlanHistoryResult>;
 }
 
 export function createPlanLibraryOperations(input: {
@@ -262,51 +251,6 @@ export function createPlanLibraryOperations(input: {
           cleanupJobId: input.identity.newUlid(),
         }),
       );
-    },
-    async "plan.history"(request) {
-      const parsed = PlanHistoryParamsSchema.parse(request);
-      return input.store.transaction(async () => {
-        const transactionStore = {
-          exec: (sql: string) => input.store.exec(sql),
-          get: input.store.get.bind(input.store),
-          all: input.store.all.bind(input.store),
-          run: input.store.run.bind(input.store),
-          close: () => input.store.close(),
-          transaction: async <T>(run: () => Promise<T>): Promise<T> => run(),
-        };
-        const detail = await createPlanLifecycleRepository(transactionStore, {
-          newId: () => input.identity.newUlid(),
-        }).readClosedDetail(parsed.planId);
-        const history = PlanHistoryResultSchema.parse(
-          detail === null
-            ? null
-            : {
-                ...detail,
-                plan: {
-                  ...summarizePlan(detail.plan),
-                  calendar: await closedPlanCalendar(transactionStore, {
-                    planId: detail.plan.planId,
-                    connected: calendarConnected(),
-                  }),
-                },
-              },
-        );
-        if (history === null) return null;
-        const snapshot = history.revision.snapshot;
-        const choice = startChoiceOf(snapshot);
-        if (choice === null) return history;
-        const detailText = startFtpOutcomeDetail(
-          choice,
-          await readPlanStartRecord(transactionStore, history.plan.planId),
-        );
-        const answeredSummaries = snapshot.answeredSummaries.map((summary) =>
-          summary.answerKey === "ftp" ? { ...summary, detail: detailText } : summary,
-        );
-        return {
-          ...history,
-          revision: { ...history.revision, snapshot: { ...snapshot, answeredSummaries } },
-        };
-      });
     },
   };
 }

@@ -56,7 +56,7 @@ async function launch(
   const scratch = await mkdtemp(join(tmpdir(), "plan-calendar-"));
   const calendar = createMemoryPlanCalendar();
   calendar.delayMs = options.delayMs ?? 0;
-  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, true, {
+  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {
     calendar,
     calendarConnected: options.calendarConnected ?? true,
     waitForApprove: options.waitForApprove ?? false,

@@ -21,16 +21,6 @@ export { getSampleWeek } from "./templates.js";
 export type { SampleWorkout, WorkoutType } from "./templates.js";
 
 export { buildPlanSkeleton, type BuildPlanSkeletonOptions } from "./plan-builder.js";
-export { projectCyclingSeasonMetadata } from "./season.js";
-export type {
-  CyclingSeasonConstraintMetadata,
-  CyclingSeasonMetadata,
-  CyclingSeasonWeekMetadata,
-} from "./season.js";
-export { cyclingTaperRefusal, projectCyclingReadinessInput } from "./readiness.js";
-export type { CyclingReadinessSourceInput, CyclingReadinessWorkoutInput } from "./readiness.js";
-export { projectCyclingEstimatedCp } from "./estimated-cp.js";
-export type { CyclingEstimatedCpEffort, CyclingEstimatedCpProjection } from "./estimated-cp.js";
 
 export {
   serializeIntervalsWorkout,
@@ -46,8 +36,6 @@ export { cyclingWorkoutPreparation } from "./workout-change-set-tool.js";
 export { CYCLING_PRESCRIPTION_CAPABILITY } from "./prescription-posture.js";
 export type { PrescriptionCapability } from "./prescription-posture.js";
 export { migrateCyclingLegacySections } from "./migrate.js";
-export { CyclingRaceCourseError, interpretCyclingRaceCourse } from "./race-course.js";
-export type { CyclingRaceCourseInterpretation } from "./race-course.js";
 export {
   createCyclingPlanFtpAdapter,
   readCyclingPlanFtpCandidates,

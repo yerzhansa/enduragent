@@ -52,10 +52,6 @@ export function createInteractiveDevelopmentPlan(input) {
   ) {
     throw new TypeError("unknown desktop inspection fixture");
   }
-  if (inspectionFixture !== undefined) {
-    delete environment.PLAN_QA_SCENARIO;
-    delete environment.PLAN_QA_OUTCOME;
-  }
   delete environment.ENDURAGENT_ACCEPTANCE_HIDDEN;
   delete environment.ELECTRON_CLI_ARGS;
   Object.assign(environment, {

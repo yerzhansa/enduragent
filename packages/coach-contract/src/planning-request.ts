@@ -226,88 +226,6 @@ export const PlanningRequestDeliverySchema = z
   });
 export type PlanningRequestDelivery = z.infer<typeof PlanningRequestDeliverySchema>;
 
-export const CreatePlanningRequestRpcParamsSchema = z
-  .object({ payload: CreatePlanningRequestPayloadSchema })
-  .strict()
-  .superRefine((value, context) => {
-    if (
-      value.payload.kind === "workout_review" ||
-      value.payload.source.attachmentId !== undefined ||
-      value.payload.sourceSnapshot.attachment !== null ||
-      value.payload.sourceSnapshot.selectedWorkout !== null
-    ) {
-      context.addIssue({
-        code: "custom",
-        path: ["payload"],
-        message: "Workout handoffs require trusted daemon source resolution",
-      });
-    }
-  });
-export type CreatePlanningRequestRpcParams = z.infer<typeof CreatePlanningRequestRpcParamsSchema>;
-
-export const CreatePlanningRequestRpcResultSchema = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("accepted"), delivery: PlanningRequestDeliverySchema }).strict(),
-  z
-    .object({
-      status: z.literal("rejected"),
-      reason: z.enum(["invalid_request", "request_conflict"]),
-    })
-    .strict(),
-]);
-export type CreatePlanningRequestRpcResult = z.infer<typeof CreatePlanningRequestRpcResultSchema>;
-
-export const CreateWorkoutPlanningRequestRpcParamsSchema = z
-  .object({
-    requestId: PlanningRequestIdSchema,
-    intent: z.string().min(1).max(20_000),
-    source: z
-      .object({
-        chatId: PlanningRequestIdSchema,
-        messageId: PlanningRequestIdSchema,
-        attachmentId: PlanningRequestIdSchema,
-      })
-      .strict(),
-    requestedDate: PlanningRequestCivilDateSchema.optional(),
-  })
-  .strict()
-  .superRefine((value, context) => {
-    if (
-      value.requestId === value.source.messageId ||
-      value.requestId === value.source.attachmentId ||
-      value.source.messageId === value.source.attachmentId
-    ) {
-      context.addIssue({ code: "custom", message: "Planning request identities must be distinct" });
-    }
-  });
-export type CreateWorkoutPlanningRequestRpcParams = z.infer<
-  typeof CreateWorkoutPlanningRequestRpcParamsSchema
->;
-export const CreateWorkoutPlanningRequestRpcResultSchema = CreatePlanningRequestRpcResultSchema;
-export type CreateWorkoutPlanningRequestRpcResult = CreatePlanningRequestRpcResult;
-
-export const GetPlanningRequestRpcParamsSchema = z
-  .object({ requestId: PlanningRequestIdSchema })
-  .strict();
-export type GetPlanningRequestRpcParams = z.infer<typeof GetPlanningRequestRpcParamsSchema>;
-
-export const GetPlanningRequestRpcResultSchema = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("found"), delivery: PlanningRequestDeliverySchema }).strict(),
-  z.object({ status: z.literal("missing") }).strict(),
-]);
-export type GetPlanningRequestRpcResult = z.infer<typeof GetPlanningRequestRpcResultSchema>;
-
-export const RetryPlanningRequestRpcParamsSchema = GetPlanningRequestRpcParamsSchema;
-export type RetryPlanningRequestRpcParams = GetPlanningRequestRpcParams;
-export const RetryPlanningRequestRpcResultSchema = GetPlanningRequestRpcResultSchema;
-export type RetryPlanningRequestRpcResult = GetPlanningRequestRpcResult;
-
-export const ResumePlanningRequestsRpcParamsSchema = z.object({}).strict();
-export type ResumePlanningRequestsRpcParams = z.infer<typeof ResumePlanningRequestsRpcParamsSchema>;
-export const ResumePlanningRequestsRpcResultSchema = z
-  .object({ deliveries: z.array(PlanningRequestDeliverySchema) })
-  .strict();
-export type ResumePlanningRequestsRpcResult = z.infer<typeof ResumePlanningRequestsRpcResultSchema>;
-
 export const ListPlanningRequestsRpcParamsSchema = z
   .object({ chatId: PlanningRequestIdSchema })
   .strict();
@@ -321,19 +239,6 @@ export const ListPlanningRequestsRpcResultSchema = z
 export type ListPlanningRequestsRpcResult = z.infer<typeof ListPlanningRequestsRpcResultSchema>;
 
 export interface PlanningRequestOperations {
-  createPlanningRequest?(
-    request: CreatePlanningRequestRpcParams,
-  ): Promise<CreatePlanningRequestRpcResult>;
-  createWorkoutPlanningRequest?(
-    request: CreateWorkoutPlanningRequestRpcParams,
-  ): Promise<CreateWorkoutPlanningRequestRpcResult>;
-  getPlanningRequest?(request: GetPlanningRequestRpcParams): Promise<GetPlanningRequestRpcResult>;
-  retryPlanningRequest?(
-    request: RetryPlanningRequestRpcParams,
-  ): Promise<RetryPlanningRequestRpcResult>;
-  resumePlanningRequests?(
-    request: ResumePlanningRequestsRpcParams,
-  ): Promise<ResumePlanningRequestsRpcResult>;
   listPlanningRequests?(
     request: ListPlanningRequestsRpcParams,
   ): Promise<ListPlanningRequestsRpcResult>;

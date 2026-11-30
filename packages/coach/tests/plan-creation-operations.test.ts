@@ -1208,12 +1208,6 @@ describe("Plan Creation read projections", () => {
       const delivery = createPlanningRequestDeliveryService({
         outbox: createChatPlanOutboxRepository(test.store, crypto),
         requests: createPlanningRequestRepository(test.store, crypto),
-        identity: {
-          deviceId: async () => "read-test-device",
-          newUlid: () => id("900"),
-          hlcStamp: () => ({ physicalMs: 883_612_800_000, counter: 0 }),
-        },
-        resolveTarget: async () => "plan_creation",
         readPlanCreationCard: restored.readCard,
       });
       const listPlanningRequests = delivery.listPlanningRequests;
@@ -1882,7 +1876,7 @@ describe("Plan Creation activation", () => {
     expect(await read()).toEqual({ ...calendar, status: "pending", window: null });
   });
 
-  it("projects the cleanup job for a closed Plan and preserves history cleanup", async () => {
+  it("projects the cleanup job for a closed Plan", async () => {
     const test = await review();
     test.setConnected(true);
     const activated = await test.host["plan_creation.activate"](test.request);
@@ -1909,10 +1903,6 @@ describe("Plan Creation activation", () => {
       error: "Calendar cleanup failed. Retry available.",
     };
     expect((await test.host["plan.list"]({})).closed[0]?.calendar).toEqual(failed);
-    expect(await test.host["plan.history"]({ planId: activated.planId })).toMatchObject({
-      plan: { calendar: failed },
-      cleanup: "failed",
-    });
   });
 
   it.each(["mirror", "cleanup"] as const)(
@@ -1949,66 +1939,6 @@ describe("Plan Creation activation", () => {
       }
     },
   );
-
-  it("reads history cleanup and calendar from one snapshot during verification", async () => {
-    const test = await review();
-    test.setConnected(true);
-    const activated = await test.host["plan_creation.activate"](test.request);
-    await test.host["plan.close"]({
-      commandId: "close-calendar-snapshot",
-      planId: activated.planId,
-      expectedVersion: 1,
-    });
-    const repository = createPlanReconciliationRepository(test.store);
-    const job = await repository.readLatestJobByWindow(activated.planId, "cleanup");
-    if (job === undefined) throw new Error("Expected cleanup job");
-    await repository.beginAttempt(job.id, job.updatedAtMs + 1);
-    await repository.failJob(job.id, "calendar-list-failed", job.updatedAtMs + 2);
-    const transaction = vi.spyOn(test.store, "transaction");
-    const get = test.store.get.bind(test.store);
-    let signalEntered = () => {};
-    let releaseRead = () => {};
-    const entered = new Promise<void>((resolve) => {
-      signalEntered = resolve;
-    });
-    const released = new Promise<void>((resolve) => {
-      releaseRead = resolve;
-    });
-    const reader = vi.spyOn(test.store, "get").mockImplementation(async (sql, params) => {
-      const row = await get(sql, params);
-      if (sql.includes("AS cleanup_status")) {
-        signalEntered();
-        await released;
-      }
-      return row;
-    });
-    const history = test.host["plan.history"]({ planId: activated.planId });
-    await entered;
-    expect(transaction).toHaveBeenCalledTimes(1);
-    let verified = false;
-    const verification = test.store.transaction(async () => {
-      await test.store.run(
-        "UPDATE plan_reconciliation_job SET status='verified',last_error_code=NULL,completed_at_ms=?,updated_at_ms=? WHERE id=?",
-        [job.updatedAtMs + 3, job.updatedAtMs + 3, job.id],
-      );
-      verified = true;
-    });
-    expect(transaction).toHaveBeenCalledTimes(2);
-    expect(verified).toBe(false);
-    releaseRead();
-    await expect(history).resolves.toMatchObject({
-      cleanup: "failed",
-      plan: { calendar: { status: "failed", currentThrough: null } },
-    });
-    await verification;
-    reader.mockRestore();
-    transaction.mockClear();
-    await expect(test.host["plan.history"]({ planId: activated.planId })).resolves.toMatchObject({
-      cleanup: "complete",
-      plan: { calendar: { status: "verified", currentThrough: test.draft.end } },
-    });
-    expect(transaction).toHaveBeenCalledTimes(1);
-  });
 
   it("shows pending again after a second Change in the verified window", async () => {
     const test = await review();
@@ -2217,10 +2147,9 @@ VALUES (?,'active',1,1,882748800000,882748800000,'test-device',882748800000,0)`,
     });
   });
 
-  it("closes offline, replays the command, and reads the final snapshot", async () => {
+  it("closes offline and replays the command", async () => {
     const test = await review("flexible");
     const activated = await test.host["plan_creation.activate"](test.request);
-    await expect(test.host["plan.history"]({ planId: activated.planId })).resolves.toBeNull();
     const request = { commandId: "stop", planId: activated.planId, expectedVersion: 1 };
     const result = await test.host["plan.close"](request);
     expect(result).toMatchObject({ status: "closed", planId: activated.planId });
@@ -2229,21 +2158,10 @@ VALUES (?,'active',1,1,882748800000,882748800000,'test-device',882748800000,0)`,
       status: "rejected",
       reason: "command-conflict",
     });
-    const detail = await test.host["plan.history"]({ planId: activated.planId });
-    expect(detail).toMatchObject({
-      plan: { planId: activated.planId, status: "closed", closeReason: "stopped" },
-      closeActor: "athlete",
-      revision: { revisionNumber: 1, snapshot: test.draft },
-      cleanup: "pending",
-    });
-    expect(detail?.revision.snapshot.weeks.flatMap((week) => week.workouts)).toEqual(
-      expect.arrayContaining([expect.objectContaining({ date: null })]),
-    );
     await expect(test.host["plan.list"]({})).resolves.toMatchObject({
       active: null,
-      closed: [detail?.plan],
+      closed: [{ planId: activated.planId, status: "closed", closeReason: "stopped" }],
     });
-    await expect(test.host["plan.history"]({ planId: id("999") })).resolves.toBeNull();
   });
 
   it("returns closure rejection reasons without changing an active Plan", async () => {
@@ -2258,7 +2176,7 @@ VALUES (?,'active',1,1,882748800000,882748800000,'test-device',882748800000,0)`,
     expect((await test.host["plan.list"]({})).active?.planId).toBe(activated.planId);
   });
 
-  it("completes an expired Plan before listing and retains final history", async () => {
+  it("completes an expired Plan before listing", async () => {
     const test = await review();
     const activated = await test.host["plan_creation.activate"](test.request);
     test.setToday(test.draft.end);
@@ -2267,11 +2185,6 @@ VALUES (?,'active',1,1,882748800000,882748800000,'test-device',882748800000,0)`,
     await expect(test.host["plan.list"]({})).resolves.toMatchObject({
       active: null,
       closed: [{ planId: activated.planId, closeReason: "completed" }],
-    });
-    await expect(test.host["plan.history"]({ planId: activated.planId })).resolves.toMatchObject({
-      closeActor: "system:plan-completion",
-      cleanup: "pending",
-      revision: { snapshot: test.draft },
     });
     expect(
       await test.store.all("SELECT * FROM planning_command WHERE command_name = 'plan.close'"),

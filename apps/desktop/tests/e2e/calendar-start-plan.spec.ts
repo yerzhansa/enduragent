@@ -58,7 +58,7 @@ async function launch(
   presence: Parameters<PlanCreationBackend["seedLibrary"]>[0],
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "calendar-start-plan-"));
-  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, true);
+  const backend = new PlanCreationBackend(join(scratch, "store.db"));
   let fixture: RunningDesktopFixture | undefined;
   try {
     await backend.open();

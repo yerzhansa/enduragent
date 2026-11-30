@@ -48,29 +48,6 @@ const telegramControlSnapshot = {
   bot: { state: "unconfigured" },
   pairing: { state: "unpaired" },
 } as const;
-const planReadModel = {
-  schemaVersion: 1,
-  scenarioId: "PL-S001",
-  lifecycle: "none",
-  planId: null,
-  revision: 0,
-  title: "Plan",
-  summary: "No active Plan",
-  projection: "no-plan",
-  transitions: [{ transitionId: "PL-T01", status: "available", reason: null }],
-  reconciliation: {
-    status: "not-applicable",
-    created: 0,
-    pending: 0,
-    failed: 0,
-    total: 0,
-    currentThrough: null,
-    error: null,
-  },
-  attention: { count: 0, destination: "none", items: [] },
-  activeOperation: null,
-  data: {},
-} as const;
 
 const rpcDeadlineCases = [
   ["chat", { chatId: "chat-1", message: "deadline" }, 660_000],
@@ -160,12 +137,6 @@ const rpcDeadlineCases = [
     },
     30_000,
   ],
-  ["plan.history", { planId: "01ARZ3NDEKTSV4RRFFQ69G5FAV" }, 30_000],
-  [
-    "getActivityAnalysis",
-    { canonicalActivityId: "a".repeat(64), sections: ["aerobic-drift"] },
-    120_000,
-  ],
   [
     "exportTrainingFile",
     {
@@ -207,46 +178,6 @@ const rpcDeadlineCases = [
   ["getSpendSummary", {}, 30_000],
   ["setDailySpendCap", { dailyCapUsd: 25 }, 30_000],
   ["selfTest", {}, 120_000],
-  ["getPlanState", {}, 30_000],
-  [
-    "executePlanTransition",
-    { transitionId: "PL-T01", commandId: "command-1", sourceConversationId: null },
-    660_000,
-  ],
-  [
-    "createPlanningRequest",
-    {
-      payload: {
-        requestId: "request-1",
-        kind: "plan_question",
-        intent: "Review the current week.",
-        source: { chatId: "chat-1", messageId: "message-1" },
-        sourceSnapshot: {
-          capturedAt: "1998-08-24T08:00:00.000Z",
-          attachment: null,
-          selectedWorkout: null,
-        },
-      },
-    },
-    30_000,
-  ],
-  [
-    "createWorkoutPlanningRequest",
-    {
-      requestId: "request-workout",
-      intent: "Review Tempo 3 × 12.",
-      source: {
-        chatId: "chat-1",
-        messageId: "message-workout",
-        attachmentId: "attachment-1",
-      },
-      requestedDate: "1998-08-26",
-    },
-    30_000,
-  ],
-  ["getPlanningRequest", { requestId: "request-1" }, 30_000],
-  ["retryPlanningRequest", { requestId: "request-1" }, 30_000],
-  ["resumePlanningRequests", {}, 30_000],
   ["listPlanningRequests", { chatId: "chat-1" }, 30_000],
   ["plan_creation.start", { commandId: "plan-start" }, 30_000],
   [
@@ -899,53 +830,6 @@ describe("RPC receive and observers", () => {
     );
   });
 
-  it("parses a bounded activity-analysis result before typed delivery", async () => {
-    const { socket, connecting } = acceptedSocket();
-    const client = await connecting;
-    socket.sendHook = (text) => {
-      const request = JSON.parse(text) as { readonly id: number };
-      socket.emitMessage(
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id: request.id,
-          result: {
-            schemaVersion: 1,
-            activity: {
-              id: "a".repeat(64),
-              workoutId: "b".repeat(64),
-              sessionSequence: 0,
-              isMultisport: false,
-              sport: "cycling",
-              subSport: null,
-              isTransition: false,
-              startEpochSeconds: 899_985_600,
-              timezoneOffsetSeconds: 0,
-              localDate: "1998-07-06",
-              elapsedSeconds: 3_600,
-              timerSeconds: 3_500,
-              movingSeconds: 3_400,
-              distanceMeters: 40_000,
-            },
-            revision: "c".repeat(64),
-            sections: {
-              intervals: { kind: "unavailable", reason: "not-provider-backed" },
-            },
-          },
-        }),
-      );
-    };
-
-    await expect(
-      client.call("getActivityAnalysis", {
-        canonicalActivityId: "a".repeat(64),
-        sections: ["intervals"],
-      }),
-    ).resolves.toMatchObject({
-      schemaVersion: 1,
-      sections: { intervals: { kind: "unavailable", reason: "not-provider-backed" } },
-    });
-  });
-
   it("exercises all methods with monotonic strict requests and parsed results", async () => {
     const received: unknown[] = [];
     const { socket, connecting } = acceptedSocket();
@@ -1089,34 +973,12 @@ describe("RPC receive and observers", () => {
         "plan.close": { status: "rejected", reason: "no-active-plan" },
         "plan_change.preview": { status: "rejected", reason: "no-active-plan" },
         "plan_change.apply": { status: "rejected", reason: "no-active-plan" },
-        "plan.history": null,
         "plan.calendar": { status: "settings", weekDelivery: "send-each-week" },
         getPlanningReadModel: {
           schemaVersion: 1,
           status: "no-plan",
           asOfDateKey: 20260826,
           plan: null,
-        },
-        getActivityAnalysis: {
-          schemaVersion: 1,
-          activity: {
-            id: "a".repeat(64),
-            workoutId: "b".repeat(64),
-            sessionSequence: 0,
-            isMultisport: false,
-            sport: "cycling",
-            subSport: null,
-            isTransition: false,
-            startEpochSeconds: 899_985_600,
-            timezoneOffsetSeconds: 0,
-            localDate: "1998-07-06",
-            elapsedSeconds: 3_600,
-            timerSeconds: 3_500,
-            movingSeconds: 3_400,
-            distanceMeters: 40_000,
-          },
-          revision: "c".repeat(64),
-          sections: { intervals: { kind: "unavailable", reason: "unsupported" } },
         },
         exportTrainingFile: {
           status: "exported",
@@ -1257,16 +1119,6 @@ describe("RPC receive and observers", () => {
           ok: false,
           error: { code: "RUNNER_ERROR", message: "packaged self-test failed" },
         },
-        getPlanState: { status: "unsupported-capability", capability: "planning" },
-        executePlanTransition: {
-          status: "unsupported-capability",
-          capability: "planning",
-        },
-        createPlanningRequest: { status: "rejected", reason: "invalid_request" },
-        createWorkoutPlanningRequest: { status: "rejected", reason: "invalid_request" },
-        getPlanningRequest: { status: "missing" },
-        retryPlanningRequest: { status: "missing" },
-        resumePlanningRequests: { deliveries: [] },
         listPlanningRequests: { deliveries: [], planCreation: null },
         "plan_creation.start": { status: "rejected", reason: "command-conflict" },
         "plan_creation.answer": {
@@ -1769,173 +1621,6 @@ describe("RPC receive and observers", () => {
     socket.closeSynchronously = true;
     await client.close();
   });
-
-  it("calls Planning through the generic registry with validated progress and result", async () => {
-    const { socket, connecting } = acceptedSocket();
-    const client = await connecting;
-    socket.sendHook = () => {};
-    const events: unknown[] = [];
-    const command = {
-      transitionId: "PL-T01" as const,
-      commandId: "command-1",
-      sourceConversationId: null,
-    };
-    const operation = client.call("executePlanTransition", command, {
-      onEvent: (event) => events.push(event),
-    });
-    expect(JSON.parse(socket.sent.at(-1)!)).toEqual({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "executePlanTransition",
-      params: command,
-    });
-    const event = {
-      commandId: "command-1",
-      transitionId: "PL-T01" as const,
-      operationId: "operation-1",
-      phase: "completed" as const,
-      completed: 1,
-      total: 1,
-    };
-    socket.emitMessage(
-      serializeCoachRpcEnvelope({
-        jsonrpc: "2.0",
-        method: "coach.planProgress",
-        params: { requestId: 1, requestMethod: "executePlanTransition", event },
-      }),
-    );
-    const result = { status: "completed" as const, state: planReadModel };
-    socket.emitMessage(serializeCoachRpcEnvelope({ jsonrpc: "2.0", id: 1, result }));
-    await expect(operation).resolves.toEqual(result);
-    expect(events).toEqual([event]);
-    socket.closeSynchronously = true;
-    await client.close();
-  });
-
-  it.each([
-    {
-      name: "command id",
-      frames: [
-        {
-          kind: "progress" as const,
-          event: {
-            commandId: "command-2",
-            transitionId: "PL-T01" as const,
-            operationId: "operation-1",
-            phase: "completed" as const,
-            completed: 1,
-            total: 1,
-          },
-        },
-      ],
-      observedEvents: 0,
-    },
-    {
-      name: "transition id",
-      frames: [
-        {
-          kind: "progress" as const,
-          event: {
-            commandId: "command-1",
-            transitionId: "PL-T02" as const,
-            operationId: "operation-1",
-            phase: "completed" as const,
-            completed: 1,
-            total: 1,
-          },
-        },
-      ],
-      observedEvents: 0,
-    },
-    {
-      name: "progress operation id",
-      frames: [
-        {
-          kind: "progress" as const,
-          event: {
-            commandId: "command-1",
-            transitionId: "PL-T01" as const,
-            operationId: "operation-1",
-            phase: "queued" as const,
-            completed: 0,
-            total: 1,
-          },
-        },
-        {
-          kind: "progress" as const,
-          event: {
-            commandId: "command-1",
-            transitionId: "PL-T01" as const,
-            operationId: "operation-2",
-            phase: "completed" as const,
-            completed: 1,
-            total: 1,
-          },
-        },
-      ],
-      observedEvents: 1,
-    },
-    {
-      name: "accepted operation id",
-      frames: [
-        {
-          kind: "progress" as const,
-          event: {
-            commandId: "command-1",
-            transitionId: "PL-T01" as const,
-            operationId: "operation-1",
-            phase: "completed" as const,
-            completed: 1,
-            total: 1,
-          },
-        },
-        { kind: "accepted" as const, operationId: "operation-2" },
-      ],
-      observedEvents: 1,
-    },
-  ])(
-    "fails closed on Planning $name correlation mismatches",
-    async ({ frames, observedEvents }) => {
-      const { socket, connecting } = acceptedSocket();
-      const client = await connecting;
-      socket.sendHook = () => {};
-      const events: unknown[] = [];
-      const operation = client.call(
-        "executePlanTransition",
-        { transitionId: "PL-T01", commandId: "command-1", sourceConversationId: null },
-        { onEvent: (event) => events.push(event) },
-      );
-      for (const frame of frames) {
-        socket.emitMessage(
-          frame.kind === "progress"
-            ? serializeCoachRpcEnvelope({
-                jsonrpc: "2.0",
-                method: "coach.planProgress",
-                params: {
-                  requestId: 1,
-                  requestMethod: "executePlanTransition",
-                  event: frame.event,
-                },
-              })
-            : serializeCoachRpcEnvelope({
-                jsonrpc: "2.0",
-                id: 1,
-                result: {
-                  status: "accepted",
-                  operationId: frame.operationId,
-                  state: planReadModel,
-                },
-              }),
-        );
-      }
-      await expect(operation).rejects.toBeInstanceOf(CoachClientProtocolError);
-      expect(events).toHaveLength(observedEvents);
-      expect(socket.closeCalls).toHaveLength(1);
-      const closing = client.close();
-      socket.emitClose(1002, "protocol");
-      await closing;
-    },
-  );
 
   it.each([-32700, -32600] as const)(
     "treats null-id protocol error %s as connection-wide",
