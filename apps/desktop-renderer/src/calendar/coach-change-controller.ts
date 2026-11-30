@@ -66,7 +66,7 @@ export function createCoachChangeController(deps: {
       const focus = deps.readSurface().focusRequest?.revision ?? 0;
       patch(
         notice === APPLIED_NOTICE
-          ? { notice, focusRequest: { target: "change", revision: focus + 1 } }
+          ? { notice, textRouting: false, focusRequest: { target: "change", revision: focus + 1 } }
           : { notice },
       );
       await deps.libraryChanged();
