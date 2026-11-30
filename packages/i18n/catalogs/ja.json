@@ -319,6 +319,18 @@
         "sourceYou": "{{date}}にintervals.icuでご自身が設定",
         "title": "FTP",
         "unavailable": "FTPを読み込めませんでした。閉じてからもう一度お試しください。"
+      },
+      "next": {
+        "askPlan": "コーチにプランを依頼",
+        "askPlanDraft": "トレーニングプランの作成を手伝ってください。",
+        "ftpTest": "FTPテストが完了しました。次のワークアウトの前に、テストが提案するFTPを確認してください。",
+        "noPlan": "プランがまだないため、予定はありません。",
+        "openDay": "{{weekday}}のワークアウトを開く",
+        "openWorkout": "ワークアウトを開く",
+        "reviewFtp": "FTP提案を確認する",
+        "title": "次のステップ",
+        "workout": "{{day}}: {{name}}、{{duration}}。",
+        "workoutNoLength": "{{day}}: {{name}}。"
       }
     }
   },

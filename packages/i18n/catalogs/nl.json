@@ -322,6 +322,18 @@
         "sourceYou": "door jou ingesteld in intervals.icu op {{date}}",
         "title": "FTP",
         "unavailable": "Je FTP kon niet worden gelezen. Sluit dit venster en probeer het opnieuw."
+      },
+      "next": {
+        "askPlan": "De coach om een trainingsschema vragen",
+        "askPlanDraft": "Help me een trainingsschema op te stellen.",
+        "ftpTest": "Je FTP-test is klaar. Controleer vóór je volgende training de FTP die de test voorstelt.",
+        "noPlan": "Nog geen trainingsschema, dus er is niets ingepland.",
+        "openDay": "Training van {{weekday}} openen",
+        "openWorkout": "Training openen",
+        "reviewFtp": "FTP-voorstel bekijken",
+        "title": "Hierna",
+        "workout": "{{day}}: {{name}}, {{duration}}.",
+        "workoutNoLength": "{{day}}: {{name}}."
       }
     }
   },

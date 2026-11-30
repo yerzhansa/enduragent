@@ -319,6 +319,18 @@
         "sourceYou": "由你於 {{date}} 在 intervals.icu 中設定",
         "title": "FTP",
         "unavailable": "無法讀取 FTP。請關閉後重試。"
+      },
+      "next": {
+        "askPlan": "請教練制定計畫",
+        "askPlanDraft": "請幫我制定一份訓練計畫。",
+        "ftpTest": "FTP 測試已完成。請在下一次訓練課表前查看測試建議的 FTP。",
+        "noPlan": "尚無計畫，因此沒有任何安排。",
+        "openDay": "開啟{{weekday}}的訓練課表",
+        "openWorkout": "開啟訓練課表",
+        "reviewFtp": "查看 FTP 建議",
+        "title": "接下來",
+        "workout": "{{day}}：{{name}}，{{duration}}。",
+        "workoutNoLength": "{{day}}：{{name}}。"
       }
     }
   },

@@ -322,6 +322,18 @@
         "sourceYou": "establecido por ti en intervals.icu el {{date}}",
         "title": "FTP",
         "unavailable": "No se pudo leer tu FTP. Cierra este panel e inténtalo de nuevo."
+      },
+      "next": {
+        "askPlan": "Pedir un plan al entrenador",
+        "askPlanDraft": "Ayúdame a crear un plan de entrenamiento.",
+        "ftpTest": "Tu prueba de FTP ha terminado. Revisa el FTP que propone antes de tu próximo entrenamiento.",
+        "noPlan": "Aún no hay plan, así que no hay nada programado.",
+        "openDay": "Abrir el entrenamiento del {{weekday}}",
+        "openWorkout": "Abrir el entrenamiento",
+        "reviewFtp": "Revisar la propuesta de FTP",
+        "title": "A continuación",
+        "workout": "{{day}}: {{name}}, {{duration}}.",
+        "workoutNoLength": "{{day}}: {{name}}."
       }
     }
   },

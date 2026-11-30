@@ -11,6 +11,7 @@ import { RideFtpLine } from "./FtpLine";
 import { PlannedAgainstDone } from "./PlannedDone";
 import { PowerZones } from "./PowerZones";
 import { useReviewText } from "./review-text";
+import { RideNext } from "./RideNext";
 import { RideNote } from "./RideNote";
 import { WaitingForFile } from "./WaitingForFile";
 
@@ -359,6 +360,7 @@ export function RideDetail(props: {
       )}
       <PowerZones ride={props.ride} />
       <RideFtpLine ride={props.ride} />
+      <RideNext read={props.read} ride={props.ride} actions={props.actions} />
       <Stats ride={props.ride} />
       <RideNote state={props.review} actions={props.actions} />
     </article>

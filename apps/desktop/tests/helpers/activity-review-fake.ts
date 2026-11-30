@@ -31,7 +31,9 @@ const reviewRide: PlanCalendarRide = {
 export function activityReviewReply(params: unknown): PlanCalendarRpcResult {
   const action =
     typeof params === "object" && params !== null && "action" in params ? params.action : null;
-  if (action === "rides") return { status: "rides", todayDateKey, rides: [reviewRide] };
+  if (action === "rides") {
+    return { status: "rides", todayDateKey, rides: [reviewRide], nextWorkout: null };
+  }
   if (action === "read-review") {
     return {
       status: "review",

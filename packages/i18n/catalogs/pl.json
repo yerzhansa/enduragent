@@ -328,6 +328,18 @@
         "sourceYou": "ustawione przez ciebie w intervals.icu {{date}}",
         "title": "FTP",
         "unavailable": "Nie udało się odczytać twojego FTP. Zamknij to okno i spróbuj ponownie."
+      },
+      "next": {
+        "askPlan": "Poproś trenera o plan",
+        "askPlanDraft": "Pomóż mi ułożyć plan treningowy.",
+        "ftpTest": "Twój test FTP jest zakończony. Przed następnym treningiem sprawdź FTP, które proponuje.",
+        "noPlan": "Nie masz jeszcze planu, więc nic nie jest zaplanowane.",
+        "openDay": "Otwórz trening ({{weekday}})",
+        "openWorkout": "Otwórz trening",
+        "reviewFtp": "Przejrzyj propozycję FTP",
+        "title": "Co dalej",
+        "workout": "{{day}}: {{name}}, {{duration}}.",
+        "workoutNoLength": "{{day}}: {{name}}."
       }
     }
   },

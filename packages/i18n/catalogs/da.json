@@ -322,6 +322,18 @@
         "sourceYou": "sat af dig i intervals.icu {{date}}",
         "title": "FTP",
         "unavailable": "Din FTP kunne ikke læses. Luk dette, og prøv igen."
+      },
+      "next": {
+        "askPlan": "Bed træneren om en træningsplan",
+        "askPlanDraft": "Hjælp mig med at lave en træningsplan.",
+        "ftpTest": "Din FTP-test er færdig. Tjek den FTP, testen foreslår, før din næste træning.",
+        "noPlan": "Ingen træningsplan endnu, så intet er planlagt.",
+        "openDay": "Åbn træningen på {{weekday}}",
+        "openWorkout": "Åbn træningen",
+        "reviewFtp": "Gennemgå FTP-forslaget",
+        "title": "Næste",
+        "workout": "{{day}}: {{name}}, {{duration}}.",
+        "workoutNoLength": "{{day}}: {{name}}."
       }
     }
   },

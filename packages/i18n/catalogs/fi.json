@@ -322,6 +322,18 @@
         "sourceYou": "itse asettamasi intervals.icu-palvelussa {{date}}",
         "title": "FTP",
         "unavailable": "FTP:täsi ei voitu lukea. Sulje tämä ja yritä uudelleen."
+      },
+      "next": {
+        "askPlan": "Pyydä valmentajalta suunnitelma",
+        "askPlanDraft": "Auta minua laatimaan harjoitussuunnitelma.",
+        "ftpTest": "FTP-testisi on tehty. Tarkista sen ehdottama FTP ennen seuraavaa harjoitustasi.",
+        "noPlan": "Ei vielä suunnitelmaa, joten mitään ei ole ajoitettu.",
+        "openDay": "Avaa harjoitus ({{weekday}})",
+        "openWorkout": "Avaa harjoitus",
+        "reviewFtp": "Tarkista FTP-ehdotus",
+        "title": "Seuraavaksi",
+        "workout": "{{day}}: {{name}}, {{duration}}.",
+        "workoutNoLength": "{{day}}: {{name}}."
       }
     }
   },
