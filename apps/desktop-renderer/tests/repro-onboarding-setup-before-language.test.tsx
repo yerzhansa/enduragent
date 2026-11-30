@@ -79,14 +79,41 @@ describe("repro onboarding G6a: Setup before the language screen", () => {
 
   it("keeps Setup shown when a saved language is already known during a refresh", async () => {
     vi.spyOn(navigator, "languages", "get").mockReturnValue(["uk"]);
+    let answerRefresh!: (value: { value: "de" }) => void;
+    let calls = 0;
+    const call = vi.fn(() => {
+      calls += 1;
+      if (calls === 1) return Promise.resolve({ value: "de" as const });
+      return new Promise<{ value: "de" }>((resolve) => {
+        answerRefresh = resolve;
+      });
+    });
+    const language = createLanguageSettingsController({
+      clients: { getClient: async () => ({ call }) as never },
+      view: { render: (next) => useEnduragentStore.getState().patchSettings({ language: next }) },
+    });
     useEnduragentStore.setState({
       onboarding: { ...READY_ONBOARDING, completionRequired: true },
-      settings: { ...EMPTY_SETTINGS_SURFACE, language: { status: "loading", value: "de" } },
       settingsPorts: { language: { set: vi.fn() } } as never,
     });
+    await language.start();
     await renderWithLanguage(<Shell onReady={() => {}} />);
 
+    const refreshPromise = language.refresh();
+    await act(async () => Promise.resolve());
+
+    expect(useEnduragentStore.getState().settings.language).toEqual({
+      status: "ready",
+      value: "de",
+    });
     expect(document.querySelector("[data-shell]")?.getAttribute("data-shell")).toBe("gate");
+
+    await act(async () => {
+      answerRefresh({ value: "de" });
+      await refreshPromise;
+    });
+    expect(document.querySelector("[data-shell]")?.getAttribute("data-shell")).toBe("gate");
+    language.dispose();
   });
 
   it("shows Setup immediately when the OS language is already supported", async () => {
