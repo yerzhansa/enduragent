@@ -1,13 +1,13 @@
 ---
 name: verify-intervals-sync-model
-description: Model-check the desktop window's shared coach connection, the intervals.icu sync, the stored intervals.icu sign-in and Disconnect with TLA+. Use before and after any change to the coach client, the window's connection provider, the sync coordinator (quiet syncs included), the ride analysis controller, the Training refresh, the coach's window lane, configureRuntime, or how main applies and clears the intervals.icu sign-in.
+description: Model-check the desktop window's shared coach connection, the intervals.icu sync, the stored intervals.icu sign-in and Disconnect with TLA+. Use before and after any change to the coach client, the window's connection provider, the sync coordinator (quiet syncs included), the Activity review ride-detail controller, the Training refresh, the coach's window lane, configureRuntime, or how main applies and clears the intervals.icu sign-in.
 ---
 
 # Verify the intervals.icu sync model
 
 A TLA+ model of the desktop window's one shared connection to the coach, the calls that ride on it, the coach's sync windows, and the stored intervals.icu sign-in. TLC checks every order of those steps within the bounds below. Tests check the orders someone wrote down.
 
-Sync commit: `02c76945`. The model was last confirmed against the code at that commit. `references/coverage.json` holds the same commit and a fingerprint of every function the model describes.
+Sync commit: `96031cc8`. The model was last confirmed against the code at that commit. `references/coverage.json` holds the same commit and a fingerprint of every function the model describes.
 
 ## When to run it
 
@@ -71,13 +71,13 @@ Read every counterexample, and every passing run you want to show someone, with 
 
 1. Run the check before your change. Note the result.
 2. Make the change. Run the check again. It will say STALE for the functions you touched.
-3. If your change flips one of the seven facts, `facts.ts` must read the new value from the code. The patterns for facts that are not fixed yet name what each fix was expected to add: `onConnectionOpen` in the sync coordinator (413), `signInRetry.observe(` in main's `reapplyCredential` (410), `"skipped-no-credential"` in the coordinator (410), `abortActiveWindow` in `store-runtime.ts` (412), `interruptedQuietly` in the coordinator (426). If your code uses other names, change the pattern in the same pull request.
+3. If your change flips one of the eight facts, `facts.ts` must read the new value from the code. The patterns for facts that are not fixed yet name what each fix was expected to add: `onConnectionOpen` in the sync coordinator (413), `signInRetry.observe(` in main's `reapplyCredential` (410), `"skipped-no-credential"` in the coordinator (410), `abortActiveWindow` in `store-runtime.ts` (412), `interruptedQuietly` in the coordinator (426). If your code uses other names, change the pattern in the same pull request.
 4. If the model's steps no longer match the code, change the action in `model/CoachConnection.tla` and its comment. Keep one model step per indivisible step in the code.
 5. Set the constants in `model/CoachConnection.cfg` to the values the check printed.
 6. Commit the code. Re-read each STALE function against its action. Only when the model describes the code, run `node .agents/skills/verify-intervals-sync-model/scripts/check.ts --confirm`. It refuses while covered files have uncommitted changes or any problem remains. It records the fingerprints and the sync commit (the `main` commit when the covered files match it, else your head). Put that commit on the "Sync commit" line above and commit both.
 7. When a fix closes a finding, its rule turns to `holds` because its cause now reads false from the code, and step 2 of the run checks it.
 
-The Training page is gone. The ride analysis anchors now point at Activity review: `AnalysisPassesSignal` reads the `ride-plan-detail` call in `apps/desktop-renderer/src/activity-review/wiring.ts`, and the covered block is `startActivityReview`. Its reads pass no abort signal, so the flag reads false. The other STALE fingerprints need a `--confirm` run with TLC.
+The Training page is gone. The ride analysis anchors now point at Activity review: `AnalysisPassesSignal` reads the `ride-plan-detail` call in `apps/desktop-renderer/src/activity-review/wiring.ts`, `AnalysisTimesOut` reads `"plan.calendar": 30_000` in `packages/coach-client/src/call-timeouts.ts`, and the covered blocks are `startActivityReview` (`wiring.ts`) and `createRideDetailController` (`ride-detail-controller.ts`). Its reads pass no abort signal, so the flag reads false.
 
 ## Coverage
 
@@ -86,13 +86,13 @@ Each model action and the code it describes. `references/coverage.json` fingerpr
 | Model action | Code |
 |---|---|
 | `LatchTo` | `packages/coach-client/src/client.ts` `latchTerminal`, `call` (`onAbort`), `onSocketClose`; `apps/desktop-renderer/src/coach-client.ts` `onTerminal` |
-| `AnalysisTimesOut` | `client.ts` the call's timer and `timeOut`; `call-timeouts.ts` `getActivityAnalysis: 120_000` |
-| `CoachAnswersStaleAnalysis` | `client.ts` `handleTerminal` (an unknown id latches a protocol fault); `activity-review/wiring.ts` `startActivityReview` (the ride detail controller drops a stale read) |
+| `AnalysisTimesOut` | `client.ts` the call's timer and `timeOut`; `call-timeouts.ts` `"plan.calendar": 30_000` |
+| `CoachAnswersStaleAnalysis` | `client.ts` `handleTerminal` (an unknown id latches a protocol fault); `activity-review/wiring.ts` `startActivityReview` and `activity-review/ride-detail-controller.ts` `createRideDetailController` (drops a stale read by generation) |
 | `ProviderReconnects` | `coach-client.ts` `createDesktopCoachClientProvider`; `apps/desktop-renderer/src/intervals-sign-in-health.ts` `follow` and `refresh` |
 | `AthletePressesSync`, `WindowSettlesRejectedSync`, `WindowRereadsSyncState`, `WindowPublishesSyncResult`, `Shown` | `apps/desktop-renderer/src/training-sync.ts` `createTrainingSyncCoordinator` (`quietRun`, `publish`, `interrupted`); `training-context/manual-sync.ts` `toManualSyncViewState` |
 | `AthleteConfirmsFtp` | `apps/desktop-renderer/src/activity-review/wiring.ts` `written`; `boot.ts` `refreshQuietly` |
 | `WindowStartsRefresh`, `TrainingRefreshLands` | `apps/desktop-renderer/src/boot.ts` `refreshTrainingContext`; `training-context/controller.ts` `fetchState` |
-| `AthleteOpensAnalysis`, `AthleteChangesRide`, `CoachAnswersAnalysis` | `apps/desktop-renderer/src/activity-review/wiring.ts` `startActivityReview` |
+| `AthleteOpensAnalysis`, `AthleteChangesRide`, `CoachAnswersAnalysis` | `apps/desktop-renderer/src/activity-review/wiring.ts` `startActivityReview`; `apps/desktop-renderer/src/activity-review/ride-detail-controller.ts` `createRideDetailController` |
 | `ChatDetectsProtocolFault` | `apps/desktop-renderer/src/chat/controller.ts` both `failProtocol`s |
 | `LaneGrants`, `CoachDeadlinePasses` | `packages/coach/src/store-runtime.ts` `admit`, `enter`, `leave`, `runWindowAfter`, `runOutsideWindow` |
 | `SchedulerStartsWindow` | `store-runtime.ts` `runScheduledWindow` |
@@ -106,7 +106,7 @@ Each model action and the code it describes. `references/coverage.json` fingerpr
 
 ## Scope and bounds
 
-Verified: every order of the actions above, with at most 2 Sync presses, 1 FTP confirm (a quiet sync), 1 ride analysis open, 1 chat reply, 2 connection drops (socket closes or chat protocol faults), 2 network changes, 1 scheduled window and 1 Disconnect. The launch starts online or offline. With every fix on, the model has about 21 million states.
+Verified: every order of the actions above, with at most 2 Sync presses, 1 FTP confirm (a quiet sync), 1 ride analysis open, 1 chat reply, 2 connection drops (socket closes or chat protocol faults), 2 network changes, 1 scheduled window and 1 Disconnect. The launch starts online or offline. With every fix on, the model has about 16 million states.
 
 Assumptions, each a claim about timing in the code:
 
@@ -122,7 +122,7 @@ Left out:
 - Main's own coach calls. Each opens its own connection (`credential-runtime.ts` `call`), so they cannot fail a window call.
 - A coach restart. The app reloads the window when it starts a new coach; the restart path belongs to the onboarding work.
 - A sync the coach turns away with -32005 before it starts, while it closes admission for an upgrade. Any other error before the start stays a protocol fault. The window does not refresh Training, since the coach ran nothing. An athlete's press ends on Try again. A refused re-ask stays interrupted, so the next connection asks again.
-- The open Calendar or Activity review page refresh that `boot.ts` starts once the Training and Plan refresh lands (`refreshOpenCalendarPage`). The sync does not wait for it.
+- The open Calendar, Activity review, or FTP-question refresh that `boot.ts` starts once the Training and Plan refresh lands (`refreshOpenCalendarPage`, `refreshOpenFtpQuestion`). The sync does not wait for it.
 - Sync now pressed while a quiet sync runs. It joins that sync and shows its result (`request` clears `quietRun`); the model presses only when no sync runs.
 - Coach replies outside the window (Telegram) also hold `runningTurns`; the window's reply covers the same refusals.
 - Sign-in health, Setup and Settings rows, Plan and spend contents after a reconnect. The rule checks the sidebar and the training context.
