@@ -40,6 +40,7 @@ import { createPlanningReadService } from "../src/planning-read-service.js";
 import { createPlanningRequestDeliveryService } from "../src/planning-request-delivery.js";
 import { readPlanCreationAnswers } from "../src/plan-creation-answer-flow.js";
 import { resolvePlanCreationDraftAnswers } from "../src/plan-creation-answers.js";
+import { NO_PLAN_CHANGES } from "./helpers/no-plan-changes.js";
 
 const unusedStore = () => {
   const store = openSqliteStorage(":memory:");
@@ -73,9 +74,7 @@ async function approveFirstWeeks(
       newUlid: () => id("990"),
       hlcStamp: () => ({ physicalMs: 904_737_600_000, counter: 0 }),
     },
-    applyChange: async () => {
-      throw new TypeError("Plan Change operations are not used here");
-    },
+    changes: NO_PLAN_CHANGES,
   })["plan.calendar"]({ action: "approve-weeks", planId, scope: { kind: "first-weeks" } });
   if (result.status !== "approved") throw new Error(`Approve refused: ${JSON.stringify(result)}`);
 }

@@ -1643,7 +1643,7 @@ export async function createLocalCoachComposition(
       todayDateKey: planningDateKey,
       now,
       dateKeyOfMs,
-      applyChange: planChangeOperations["plan_change.apply"],
+      changes: planChangeOperations,
       calendar: planCalendar,
       identity: planningIdentity,
       logger,

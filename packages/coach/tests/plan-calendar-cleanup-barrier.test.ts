@@ -14,6 +14,7 @@ import { createPlanCalendarDrain } from "../src/plan-calendar-drain.js";
 import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
 import { createPlanCreationOperations } from "../src/plan-creation-operations.js";
 import { manualTimers, type Later } from "./helpers/manual-timers.js";
+import { NO_PLAN_CHANGES } from "./helpers/no-plan-changes.js";
 
 const closedOn = 19980902;
 const retryableCleanup = "Calendar cleanup failed. Retry available.";
@@ -85,9 +86,7 @@ async function harness(
     changed: async () => undefined,
     calendar,
     identity,
-    applyChange: async () => {
-      throw new TypeError("Plan Change operations are not used here");
-    },
+    changes: NO_PLAN_CHANGES,
   });
   onTestFinished(async () => {
     await drain.close();

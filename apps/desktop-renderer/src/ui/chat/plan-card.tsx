@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode, Ref } from "react";
-import { Card, CardContent, CardHeader } from "@enduragent/ui";
+import { Card, CardContent, CardHeader, cn } from "@enduragent/ui";
 
 export function PlanCard(props: {
   readonly eyebrow?: string;
@@ -83,12 +83,16 @@ export function Fact(props: {
   readonly label: string;
   readonly children: ReactNode;
   readonly valueAs?: "strong" | "div";
+  readonly className?: string;
 }): ReactElement {
   const Value = props.valueAs ?? "strong";
   return (
     <div
       role="row"
-      className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] items-start gap-3 border-b border-line py-[calc(var(--row-inset)+1px)] max-md:grid-cols-1 max-md:gap-1"
+      className={cn(
+        "grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] items-start gap-3 border-b border-line py-[calc(var(--row-inset)+1px)] max-md:grid-cols-1 max-md:gap-1",
+        props.className,
+      )}
     >
       <span role="rowheader" className="text-xs leading-4 text-ink-2">
         {props.label}

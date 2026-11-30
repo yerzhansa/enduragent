@@ -582,14 +582,18 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
         newUlid: () => `${++this.sequence}`.padStart(26, "0"),
         hlcStamp: () => ({ physicalMs: this.instant++, counter: 0 }),
       },
-      applyChange: (request) => {
-        if (this.changes === undefined)
-          throw new TypeError("Plan Change operations are unavailable");
-        return this.changes["plan_change.apply"](request);
+      changes: {
+        "plan_change.apply": (request) => this.requireChanges()["plan_change.apply"](request),
+        repropose: (request) => this.requireChanges().repropose(request),
       },
     });
     this.calendar = { store, operations };
     return operations;
+  }
+
+  private requireChanges(): ReturnType<typeof createPlanChangeOperations> {
+    if (this.changes === undefined) throw new TypeError("Plan Change operations are unavailable");
+    return this.changes;
   }
 
   async saveWeekDeliverySetting(weekDelivery: "send-each-week" | "approve-each-week") {

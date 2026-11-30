@@ -15,6 +15,7 @@ import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { createMemoryPlanCalendar } from "../../../apps/desktop/tests/helpers/plan-calendar-fake.js";
 import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
+import { NO_PLAN_CHANGES } from "./helpers/no-plan-changes.js";
 
 const MONDAY = 19980105;
 const IMPORTANT_DAY = 19980110;
@@ -73,9 +74,7 @@ async function harness(options: { readonly goal?: Goal; readonly today?: number 
       newUlid: () => String(++sequence).padStart(26, "0"),
       hlcStamp: () => ({ physicalMs: 884_995_200_000, counter: ++sequence }),
     },
-    applyChange: async () => {
-      throw new TypeError("Plan Changes are not used here");
-    },
+    changes: NO_PLAN_CHANGES,
     todayDateKey: () => today,
     now: () => 884_995_200_000,
     calendarConnected: () => true,

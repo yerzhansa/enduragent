@@ -303,6 +303,17 @@ const DurationTotalsSchema = z
   })
   .strict();
 
+export const PlanChangeKeptEditSchema = z
+  .object({
+    planWorkoutId: z.string().min(1).max(64),
+    basis: z.string().regex(/^[0-9a-f]{64}$/u),
+    edit: z.enum(["shortened", "lengthened", "changed", "moved", "deleted"]),
+    editedAt: z.string().min(1).max(64).nullable(),
+    updated: z.boolean(),
+  })
+  .strict();
+export type PlanChangeKeptEdit = z.infer<typeof PlanChangeKeptEditSchema>;
+
 export const PlanChangeModelSchema = z
   .object({
     changeId: PlanCloseRpcParamsSchema.shape.planId,
@@ -319,6 +330,7 @@ export const PlanChangeModelSchema = z
           before: PlanChangeWorkoutSchema.nullable(),
           after: PlanChangeWorkoutSchema.nullable(),
           reason: z.enum(["race-window", "weekly-hours", "hard-week-done"]).optional(),
+          keptEdit: PlanChangeKeptEditSchema.optional(),
         })
         .strict(),
     ),

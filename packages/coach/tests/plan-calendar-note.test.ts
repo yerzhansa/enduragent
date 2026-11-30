@@ -132,9 +132,14 @@ async function setup() {
   const writeCoachText = vi.fn(async (): Promise<string> => {
     throw new Error("Saving a note must never write coach text");
   });
-  const applyChange = vi.fn(async (): Promise<never> => {
-    throw new Error("Saving a note must never change the Plan");
-  });
+  const changes = {
+    "plan_change.apply": vi.fn(async (): Promise<never> => {
+      throw new Error("Saving a note must never change the Plan");
+    }),
+    repropose: vi.fn(async (): Promise<never> => {
+      throw new Error("Saving a note must never change the Plan");
+    }),
+  };
   const calendar = createMemoryPlanCalendar();
   let sequence = 0;
   const operations = createPlanCalendarOperations({
@@ -145,7 +150,7 @@ async function setup() {
       newUlid: () => String(++sequence).padStart(26, "0"),
       hlcStamp: () => ({ physicalMs: SAVED_AT, counter: ++sequence }),
     },
-    applyChange,
+    changes,
     todayDateKey: () => today,
     now: () => SAVED_AT,
     calendarConnected: () => true,
@@ -167,7 +172,7 @@ async function setup() {
     calendar,
     changed,
     writeCoachText,
-    applyChange,
+    changes,
     save,
     workouts,
     match,
@@ -290,7 +295,8 @@ describe("saving the athlete's note for the coach", () => {
     await test.save(LATER, "");
     expect(test.changed).not.toHaveBeenCalled();
     expect(test.writeCoachText).not.toHaveBeenCalled();
-    expect(test.applyChange).not.toHaveBeenCalled();
+    expect(test.changes["plan_change.apply"]).not.toHaveBeenCalled();
+    expect(test.changes.repropose).not.toHaveBeenCalled();
     expect(test.calendar.creates).toEqual([]);
     expect(test.calendar.updates).toEqual([]);
     expect(test.calendar.deletes).toEqual([]);

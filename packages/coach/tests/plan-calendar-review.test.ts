@@ -32,6 +32,7 @@ import {
   seedReviewRide,
   type ReviewRideFacts,
 } from "./helpers/review-ride.js";
+import { NO_PLAN_CHANGES } from "./helpers/no-plan-changes.js";
 
 const MONDAY = 19980105;
 const TODAY = 19980114;
@@ -130,7 +131,7 @@ async function harness(
         newUlid: () => String(++sequence).padStart(26, "0"),
         hlcStamp: () => ({ physicalMs: now, counter: ++sequence }),
       },
-      applyChange: async () => ({ status: "rejected", reason: "stale-version" }) as never,
+      changes: NO_PLAN_CHANGES,
       todayDateKey: () => TODAY,
       now: () => now,
       calendarConnected: () => true,

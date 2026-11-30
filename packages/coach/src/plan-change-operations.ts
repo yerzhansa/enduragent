@@ -61,6 +61,8 @@ import { dayStartInTZ, type PlanFtpAdapter } from "@enduragent/engine/sport";
 import { z } from "zod";
 import type { IntentTranslationPort } from "@enduragent/engine";
 import { changeTranslationFacts, translateChangeRequest } from "./plan-change-translator.js";
+import { eventTitles, titles } from "./plan-change-titles.js";
+import { admitKeptEdits, type ReproposeRequest } from "./plan-change-kept-edits.js";
 
 export const PROPOSAL_STALE_AFTER_HOURS = 24;
 
@@ -79,26 +81,6 @@ export async function readPlanChangesPaused(input: {
 
 const FTP_LIVES_IN_INTERVALS =
   "The FTP is set in intervals.icu now, so this Change can no longer be applied.";
-
-const titles = {
-  "weekday-duration": "Limit weekday duration",
-  "weekday-unavailable": "Keep a weekday free",
-  "hard-weekday": "No hard training on a weekday",
-  "weekly-duration": "Limit weekly duration",
-  "longest-workout": "Limit the longest Workout",
-  inverse: "Undo the latest Change",
-  ftp: "Correct FTP",
-  "choose-workout": "Choose a Workout for today",
-} satisfies Record<Exclude<PlanChangeIntent["kind"], "supporting-event">, string>;
-
-const eventTitles = {
-  add: "Add a Supporting Event",
-  remove: "Remove a Supporting Event",
-  role: "Change a Supporting Event role",
-  manual: "Correct a Supporting Event",
-  "source-update": "Accept synchronized event details",
-  name: "Rename a Supporting Event",
-} satisfies Record<Extract<PlanChangeIntent, { kind: "supporting-event" }>["operation"], string>;
 
 function metadataChanged(before: PlanCreationDraft, after: PlanCreationDraft): boolean {
   return (
@@ -260,6 +242,7 @@ export async function projectPlanChanges(input: {
 
 export interface PlanChangeHost extends PlanChangeOperations {
   ready(): Promise<void>;
+  repropose(request: ReproposeRequest): Promise<PlanChangePreviewResult>;
 }
 
 export async function projectPendingChangeCheck(
@@ -379,6 +362,7 @@ export function createPlanChangeOperations(input: {
     command,
     expectedChangeSequence,
     submittedText,
+    premises: carried = [],
   }: {
     store?: PlanCreationStore;
     planId: string;
@@ -387,6 +371,7 @@ export function createPlanChangeOperations(input: {
     command: PlanCreationCommandStamp;
     expectedChangeSequence?: number;
     submittedText?: string;
+    premises?: ReproposeRequest["premises"];
   }): Promise<PlanChangePreviewResult> => {
     if (intent.kind === "ftp") return { status: "rejected", reason: "invalid-intent" };
     let occupiedByClosedPlan = false;
@@ -557,6 +542,7 @@ export function createPlanChangeOperations(input: {
             totals,
             supersedes: null,
             premises: [
+              ...carried,
               ...(submittedText !== undefined
                 ? [
                     {
@@ -807,6 +793,13 @@ export function createPlanChangeOperations(input: {
   };
   return {
     ready,
+    async repropose(request) {
+      await ready();
+      return previewIntent({
+        ...request,
+        command: await stamp({ commandId: input.identity.newUlid() }),
+      });
+    },
     async "plan_change.preview"(request, onEvent) {
       await ready();
       const parsed = PlanChangePreviewRpcParamsSchema.safeParse(request);
@@ -934,6 +927,8 @@ export function createPlanChangeOperations(input: {
               ({ after }) => after?.date != null && dateKeyFromText(after.date) < todayDateKey,
             )
           )
+            return "stale-version";
+          if (!(await admitKeptEdits(store, parsed.planId, { intent: rawIntent, diff, premises })))
             return "stale-version";
           return {
             mutablePinnedWorkoutIds: workouts.flatMap(({ before }) =>

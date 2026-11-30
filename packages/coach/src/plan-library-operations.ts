@@ -37,6 +37,7 @@ import {
   projectTodayChoice,
   readClosedPlanOccupiesToday,
 } from "./plan-change-operations.js";
+import { markKeptEdits } from "./plan-change-kept-edits.js";
 
 export interface PlanLibraryOperations {
   "plan.list"(request: ListPlansParams): Promise<ListPlansResult>;
@@ -228,12 +229,16 @@ export function createPlanLibraryOperations(input: {
           changes:
             active === null
               ? []
-              : await projectPlanChanges({
-                  repository: planChanges,
-                  store: transactionStore,
-                  planId: active.planId,
-                  todayDateKey: todayDateKey(),
-                }),
+              : await markKeptEdits(
+                  transactionStore,
+                  active.planId,
+                  await projectPlanChanges({
+                    repository: planChanges,
+                    store: transactionStore,
+                    planId: active.planId,
+                    todayDateKey: todayDateKey(),
+                  }),
+                ),
           closed: summaries.filter((plan) => plan.status === "closed"),
         });
       });

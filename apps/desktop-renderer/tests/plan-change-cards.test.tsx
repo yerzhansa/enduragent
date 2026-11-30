@@ -1529,6 +1529,169 @@ describe("Plan Change cards", () => {
     expect(source).toHaveTextContent("Intervals.icu event");
     expect(source).toHaveTextContent("River ride · 13 Sept 1998 · RACE_B");
   });
+
+  const saturday: PlanChangeWorkout = {
+    ...workout,
+    id: "workout-saturday",
+    name: "Long endurance",
+    date: "1998-08-29",
+    minutes: 135,
+  };
+  const wednesday: PlanChangeWorkout = {
+    ...workout,
+    id: "workout-wednesday",
+    name: "Over-unders",
+    date: "1998-08-26",
+    minutes: 80,
+  };
+  function keptEdit(
+    patch: Partial<NonNullable<PlanChangeModel["diff"][number]["keptEdit"]>> = {},
+  ): NonNullable<PlanChangeModel["diff"][number]["keptEdit"]> {
+    return {
+      planWorkoutId: "0".repeat(24) + "29",
+      basis: "b".repeat(64),
+      edit: "shortened",
+      editedAt: "1998-08-21T12:00:00.000+00:00",
+      updated: false,
+      ...patch,
+    };
+  }
+
+  it("marks a coach change over a kept edit and offers to approve it or keep the edit", async () => {
+    setChanges([
+      change({
+        title: "Limit weekday duration",
+        diff: [
+          { workoutId: wednesday.id, before: wednesday, after: { ...wednesday, minutes: 74 } },
+          {
+            workoutId: saturday.id,
+            before: saturday,
+            after: { ...saturday, minutes: 120 },
+            keptEdit: keptEdit(),
+          },
+        ],
+      }),
+    ]);
+    const actions = stubActions();
+    const approve = vi.fn();
+    useEnduragentStore.setState({ chatActions: actions, coachChangeActions: { approve } });
+    render(<PlanChangeCards />);
+    const card = screen.getByRole("region", { name: "Limit weekday duration" });
+    const rows = within(card).getByRole("table", { name: "Affected individual Workouts" });
+    expect(within(rows).getByRole("row", { name: /Long endurance/u })).toHaveTextContent(
+      "Replaces your intervals.icu edit",
+    );
+    expect(within(rows).getByRole("row", { name: /Over-unders/u })).not.toHaveTextContent(
+      "intervals.icu",
+    );
+    expect(card).toHaveTextContent(
+      "You shortened Sat 29 to 2h 15m in intervals.icu on 21 Aug and kept it. Approving puts 2h 0m there instead.",
+    );
+    expect(within(card).queryByRole("button", { name: "Apply to Plan" })).toBeNull();
+    expect(
+      within(card)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["View evidence", "Approve 2 changes", "Approve, keep my Sat 29", "Cancel"]);
+    await userEvent.click(within(card).getByRole("button", { name: "Approve 2 changes" }));
+    expect(approve).toHaveBeenCalledExactlyOnceWith("replace-edits");
+    await userEvent.click(within(card).getByRole("button", { name: "Approve, keep my Sat 29" }));
+    expect(approve).toHaveBeenLastCalledWith("keep-edits");
+    await userEvent.click(within(card).getByRole("button", { name: "Cancel" }));
+    expect(actions.applyPlanChange).toHaveBeenCalledExactlyOnceWith("cancel");
+    patchChange({ busy: true });
+    for (const name of ["Approve 2 changes", "Approve, keep my Sat 29", "Cancel"])
+      expect(within(card).getByRole("button", { name })).toBeDisabled();
+  });
+
+  it("says what each kept edit was, marks an updated card, and keeps an unmarked card as it was", () => {
+    const sunday: PlanChangeWorkout = {
+      ...workout,
+      id: "workout-sunday",
+      name: "Recovery spin",
+      date: "1998-08-30",
+      minutes: 45,
+    };
+    setChanges([
+      change({
+        title: "Keep a weekday free",
+        diff: [
+          {
+            workoutId: saturday.id,
+            before: saturday,
+            after: null,
+            keptEdit: keptEdit({ updated: true }),
+          },
+          {
+            workoutId: wednesday.id,
+            before: { ...wednesday, date: "1998-08-27" },
+            after: { ...wednesday, date: "1998-08-28" },
+            keptEdit: keptEdit({ planWorkoutId: "0".repeat(24) + "27", edit: "moved" }),
+          },
+          {
+            workoutId: sunday.id,
+            before: sunday,
+            after: { ...sunday, minutes: 30 },
+            keptEdit: keptEdit({
+              planWorkoutId: "0".repeat(24) + "30",
+              edit: "deleted",
+              editedAt: null,
+            }),
+          },
+        ],
+      }),
+    ]);
+    render(<PlanChangeCards />);
+    const card = screen.getByRole("region", { name: "Keep a weekday free" });
+    const rows = within(card).getByRole("table", { name: "Affected individual Workouts" });
+    expect(within(rows).getByRole("row", { name: /Long endurance/u })).toHaveTextContent(
+      "Updated: replaces your intervals.icu edit",
+    );
+    expect(card).toHaveTextContent("Approving removes your Sat 29 from intervals.icu.");
+    expect(card).toHaveTextContent(
+      "You moved Over-unders to Thu 27 in intervals.icu on 21 Aug and kept it. Approving puts it on Fri 28 instead.",
+    );
+    expect(card).toHaveTextContent(
+      "You deleted Sun 30 in intervals.icu and kept it deleted. Approving puts Recovery spin 30m back there.",
+    );
+    expect(within(card).getByRole("button", { name: "Approve 3 changes" })).toBeEnabled();
+    expect(within(card).queryByRole("button", { name: /^Approve, keep my/u })).toBeNull();
+    setChanges([
+      change({
+        diff: [
+          { workoutId: saturday.id, before: saturday, after: { ...saturday, minutes: 120 } },
+          {
+            workoutId: wednesday.id,
+            before: wednesday,
+            after: { ...wednesday, minutes: 60 },
+            keptEdit: keptEdit({ edit: "lengthened", editedAt: null }),
+          },
+          {
+            workoutId: sunday.id,
+            before: sunday,
+            after: { ...sunday, minutes: 30 },
+            keptEdit: keptEdit({ edit: "changed" }),
+          },
+        ],
+      }),
+    ]);
+    const twoKept = screen.getByRole("region", { name: "Limit Wednesday training" });
+    expect(twoKept).toHaveTextContent(
+      "You lengthened Wed 26 to 1h 20m in intervals.icu and kept it. Approving puts 1h 0m there instead.",
+    );
+    expect(twoKept).toHaveTextContent(
+      "You changed Sun 30 in intervals.icu on 21 Aug and kept it. Approving puts the coach's version there instead.",
+    );
+    expect(within(twoKept).getByRole("button", { name: "Approve, keep my 2 edits" })).toBeEnabled();
+    setChanges([change()]);
+    const plain = screen.getByRole("region", { name: "Limit Wednesday training" });
+    expect(plain).not.toHaveTextContent("intervals.icu");
+    expect(
+      within(plain)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["View evidence", "Cancel", "Apply to Plan"]);
+  });
 });
 
 describe("typed Plan Change dock", () => {
