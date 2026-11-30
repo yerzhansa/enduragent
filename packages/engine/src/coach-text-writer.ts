@@ -29,7 +29,7 @@ export type CoachTextMatched =
   | {
       readonly kind: "workout";
       readonly workout: CoachTextWorkout;
-      readonly outcome: "done-as-planned" | "done-differently";
+      readonly outcome: "done-as-planned" | "done-differently" | "race";
     }
   | { readonly kind: "extra" }
   | { readonly kind: "outside-plan" }

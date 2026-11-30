@@ -27,7 +27,8 @@
         "label": "Aktiviteter",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · I dag",
-        "trainingWeek": "Træningsuge {{week}}"
+        "trainingWeek": "Træningsuge {{week}}",
+        "race": "Konkurrence"
       },
       "match": {
         "averagePower": "Gennemsnit {{power}}",
@@ -53,7 +54,9 @@
         "saving": "Gemmer dit svar…",
         "thisRide": "Denne tur",
         "waiting": "Indtil du svarer, tæller denne tur ikke med i træningsplanen, og kalenderen viser {{weekday}} som afventende i stedet for gennemført eller ikke gennemført.",
-        "yes": "Ja, det er den"
+        "yes": "Ja, det er den",
+        "confirmedEvent": "Hører til begivenheden {{weekday}} · bekræftet af dig",
+        "pairedEvent": "Hører til begivenheden {{weekday}} · koblet i intervals.icu"
       },
       "note": {
         "failed": "Noten kunne ikke gemmes. Prøv igen.",
@@ -1993,7 +1996,8 @@
         "weeksDone_one": "{{done}} af {{count}} træningsuge gennemført.",
         "weeksDone_other": "{{done}} af {{count}} træningsuger gennemført.",
         "workoutsDone_one": "{{done}} af {{count}} træning gennemført, som planlagt eller anderledes. Ikke gennemført: {{missed}}. Skal bekræftes: {{toConfirm}}.",
-        "workoutsDone_other": "{{done}} af {{count}} træninger gennemført, som planlagt eller anderledes. Ikke gennemført: {{missed}}. Skal bekræftes: {{toConfirm}}."
+        "workoutsDone_other": "{{done}} af {{count}} træninger gennemført, som planlagt eller anderledes. Ikke gennemført: {{missed}}. Skal bekræftes: {{toConfirm}}.",
+        "endsLabel": "Slut"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2047,7 +2051,9 @@
         "removedByYou": "Fjernet af dig",
         "rideSynced": "En tur er synkroniseret",
         "rideSyncedLength": "En tur på {{duration}} er synkroniseret",
-        "noActivity": "Ingen aktivitet"
+        "noActivity": "Ingen aktivitet",
+        "raceLength": "Konkurrence · {{duration}}",
+        "race": "Konkurrence"
       },
       "previous": "Forrige uge",
       "range": {
@@ -2058,7 +2064,8 @@
       "retry": "Prøv igen",
       "season": {
         "race": "Konkurrence {{date}}",
-        "week": "Uge {{week}}, {{range}}"
+        "week": "Uge {{week}}, {{range}}",
+        "ends": "Slutter {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2207,6 +2214,11 @@
           "recovery": "Restitution",
           "sweetSpot": "Sweet Spot"
         }
+      },
+      "race": {
+        "goal": "Konkurrence · målet for din træningsplan",
+        "important": "Konkurrence · Vigtig",
+        "training": "Konkurrence · Træning"
       }
     },
     "details": {

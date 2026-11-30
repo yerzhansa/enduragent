@@ -27,7 +27,8 @@
         "label": "Suoritukset",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · Tänään",
-        "trainingWeek": "Harjoitusviikko {{week}}"
+        "trainingWeek": "Harjoitusviikko {{week}}",
+        "race": "Kilpailu"
       },
       "match": {
         "averagePower": "Keskiteho {{power}}",
@@ -53,7 +54,9 @@
         "saving": "Tallennetaan vastaustasi…",
         "thisRide": "Tämä lenkki",
         "waiting": "Kunnes vastaat, tätä lenkkiä ei lasketa suunnitelmaan, ja kalenteri näyttää päivän ({{weekday}}) odottavana, ei tehtynä eikä väliin jääneenä.",
-        "yes": "Kyllä on"
+        "yes": "Kyllä on",
+        "confirmedEvent": "Yhdistetty tapahtumaan ({{weekday}}) · vahvistit itse",
+        "pairedEvent": "Yhdistetty tapahtumaan ({{weekday}}) · yhdistetty intervals.icu-palvelussa"
       },
       "note": {
         "failed": "Muistiinpanoa ei voitu tallentaa. Yritä uudelleen.",
@@ -1993,7 +1996,8 @@
         "weeksDone_one": "{{done}}/{{count}} harjoitusviikko tehty.",
         "weeksDone_other": "{{done}}/{{count}} harjoitusviikkoa tehty.",
         "workoutsDone_one": "{{done}}/{{count}} harjoitus tehty suunnitellusti tai eri tavalla. Väliin jäänyt: {{missed}}. Vahvistettavana: {{toConfirm}}.",
-        "workoutsDone_other": "{{done}}/{{count}} harjoitusta tehty suunnitellusti tai eri tavalla. Väliin jääneet: {{missed}}. Vahvistettavana: {{toConfirm}}."
+        "workoutsDone_other": "{{done}}/{{count}} harjoitusta tehty suunnitellusti tai eri tavalla. Väliin jääneet: {{missed}}. Vahvistettavana: {{toConfirm}}.",
+        "endsLabel": "Päättyy"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2047,7 +2051,9 @@
         "removedByYou": "Poistit tämän",
         "rideSynced": "Lenkki synkronoitiin",
         "rideSyncedLength": "Lenkki ({{duration}}) synkronoitiin",
-        "noActivity": "Ei suoritusta"
+        "noActivity": "Ei suoritusta",
+        "raceLength": "Kilpailu · {{duration}}",
+        "race": "Kilpailu"
       },
       "previous": "Edellinen viikko",
       "range": {
@@ -2058,7 +2064,8 @@
       "retry": "Yritä uudelleen",
       "season": {
         "race": "Kilpailu {{date}}",
-        "week": "Viikko {{week}}, {{range}}"
+        "week": "Viikko {{week}}, {{range}}",
+        "ends": "Päättyy {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2207,6 +2214,11 @@
           "recovery": "Palautuminen",
           "sweetSpot": "Sweet spot"
         }
+      },
+      "race": {
+        "goal": "Kilpailu · suunnitelmasi tavoite",
+        "important": "Kilpailu · Tärkeä",
+        "training": "Kilpailu · Harjoittelu"
       }
     },
     "details": {

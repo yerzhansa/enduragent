@@ -32,6 +32,8 @@ function outcomeView(
       return { tone: "text-ok", text: say("activity.review.list.doneAsPlanned") };
     case "done-differently":
       return { tone: "text-warn", text: say("activity.review.list.doneDifferently") };
+    case "race":
+      return { tone: "text-brand", text: say("activity.review.list.race") };
   }
 }
 

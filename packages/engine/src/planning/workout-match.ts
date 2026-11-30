@@ -88,7 +88,7 @@ export function isRacePlanWorkout(workout: Pick<PlanWorkoutRecord, "structureJso
   }
 }
 
-function isEventPlanWorkout(workout: Pick<PlanWorkoutRecord, "structureJson">): boolean {
+export function isEventPlanWorkout(workout: Pick<PlanWorkoutRecord, "structureJson">): boolean {
   let structure: unknown;
   try {
     structure = JSON.parse(workout.structureJson);

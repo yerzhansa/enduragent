@@ -138,6 +138,7 @@ function evidence(
       laps: options.laps ?? { kind: "read", laps: ride.laps, readAtMs: 1 },
       samples: ride.samples,
       heartRateZoneSeconds: null,
+      race: null,
     }),
   );
 }
