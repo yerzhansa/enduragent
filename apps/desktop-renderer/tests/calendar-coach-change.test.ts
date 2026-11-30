@@ -165,6 +165,27 @@ describe("approving a coach change over a kept intervals.icu edit", () => {
     expect(lost.libraryChanged).toHaveBeenCalledOnce();
   });
 
+  it("ends Chat's Plan Change routing once the approve applies, as Chat's Apply does", async () => {
+    const routing = { ...EMPTY_PLAN_CHANGE_SURFACE, open: true, textRouting: true, planId: PLAN };
+    const test = harness({ status: "change-approved" }, routing);
+    await test.controller.approve("keep-edits");
+    expect(test.state()).toMatchObject({ open: true, planId: PLAN, textRouting: false });
+  });
+
+  it("keeps Chat's Plan Change routing while the card stays to be approved again", async () => {
+    const routing = { ...EMPTY_PLAN_CHANGE_SURFACE, open: true, textRouting: true, planId: PLAN };
+    const replies: (PlanCalendarRpcResult | Error)[] = [
+      { status: "change-updated" },
+      { status: "refused", reason: "plan-change-refused" },
+      new Error("connection closed"),
+    ];
+    for (const reply of replies) {
+      const test = harness(reply, routing);
+      await test.controller.approve("replace-edits");
+      expect(test.state()).toMatchObject({ busy: false, textRouting: true });
+    }
+  });
+
   it("does nothing while another Plan Change action is busy", async () => {
     const test = harness(
       { status: "change-approved" },

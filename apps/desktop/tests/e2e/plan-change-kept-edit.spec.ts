@@ -14,6 +14,7 @@ import {
 const MONDAY = 19980105;
 const CHAT_WIDTHS: readonly number[] = [1180, 720];
 const SHOT_HEIGHT = 1800;
+const PLAN_CHANGE_BAR = "[data-plan-change-composer-bar]";
 
 function isoWeekday(dateKey: number): number {
   const day = new Date(`${isoDay(dateKey)}T00:00:00Z`).getUTCDay();
@@ -168,6 +169,7 @@ test.describe("A coach change over a workout kept from intervals.icu", () => {
       await scenario.fixture.setViewport(1180, 860);
       await keepMine.click();
       await expect(pendingCard(scenario)).toHaveCount(0, { timeout: 15_000 });
+      await expect(scenario.page.locator(PLAN_CHANGE_BAR)).toHaveCount(0);
       await scenario.backend.calendarRun();
       expect(updatesTo(scenario, kept.event.id)).toEqual([]);
       expect(scenario.calendar.events.find((event) => event.id === kept.event.id)?.durationS).toBe(
@@ -248,6 +250,7 @@ test.describe("A coach change over a workout kept from intervals.icu", () => {
       const before = updatesTo(scenario, kept.event.id).length;
       await card.getByRole("button", { name: "Approve 1 change", exact: true }).click();
       await expect(pendingCard(scenario)).toHaveCount(0, { timeout: 15_000 });
+      await expect(scenario.page.locator(PLAN_CHANGE_BAR)).toHaveCount(0);
       await scenario.backend.calendarRun();
       expect(updatesTo(scenario, kept.event.id).slice(before)).toEqual([
         expect.objectContaining({ eventId: kept.event.id, durationS: limit * 60 }),
