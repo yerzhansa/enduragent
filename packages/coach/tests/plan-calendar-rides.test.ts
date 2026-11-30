@@ -508,6 +508,51 @@ describe("the Activity review read", () => {
     ]);
   });
 
+  it("gives each ride intervals.icu's power zone seconds in zone order, without the sweet spot bin", async () => {
+    const test = await harness({ plan: false });
+    const zones = new Map<string, unknown>([
+      [
+        A,
+        [
+          { id: "Z1", secs: 600 },
+          { id: "Z2", secs: 2_100 },
+          { id: "Z3", secs: 400.4 },
+          { id: "Z4", secs: 120 },
+          { id: "Z5", secs: 50 },
+          { id: "Z6", secs: 20 },
+          { id: "Z7", secs: 10 },
+          { id: "SS", secs: 300 },
+        ],
+      ],
+      [
+        B,
+        [{ id: "z3", secs: 60 }, "Z2", { id: "Z1", secs: 30 }, { id: "Z2" }, { id: "Z9", secs: 5 }],
+      ],
+      [C, [120, 2_800, 1_500]],
+      [D, "Z1"],
+      [E, null],
+    ]);
+    for (const [index, [key, times]] of [...zones].entries()) {
+      await test.ride(key, MONDAY + index, 3_300, { name: "Café ride", load: 41, watts: 176 });
+      await test.store.run("UPDATE session SET summary_json=? WHERE session_key=?", [
+        canonicalJson({ icu_zone_times: times }),
+        key,
+      ]);
+    }
+    await test.ride("f".repeat(64), MONDAY + 5, 3_300, { name: "Spin", load: 20 });
+
+    const read = await test.rides();
+
+    expect(read.rides.map((ride) => [ride.activityId, ride.powerZoneSeconds])).toEqual([
+      ["f".repeat(64), null],
+      [E, null],
+      [D, null],
+      [C, null],
+      [B, [30, 0, 60, 0, 0, 0, 0, 0, 5]],
+      [A, [600, 2_100, 400, 120, 50, 20, 10]],
+    ]);
+  });
+
   it("gives rides no match and no Training Weeks without a Plan", async () => {
     const test = await harness({ plan: false });
     await test.ride(A, TODAY, 3_300, { name: "Café ride", load: 41 });

@@ -27,7 +27,8 @@
         "label": "Suoritukset",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · Tänään",
-        "trainingWeek": "Harjoitusviikko {{week}}"
+        "trainingWeek": "Harjoitusviikko {{week}}",
+        "race": "Kilpailu"
       },
       "match": {
         "averagePower": "Keskiteho {{power}}",
@@ -53,7 +54,9 @@
         "saving": "Tallennetaan vastaustasi…",
         "thisRide": "Tämä lenkki",
         "waiting": "Kunnes vastaat, tätä lenkkiä ei lasketa suunnitelmaan, ja kalenteri näyttää päivän ({{weekday}}) odottavana, ei tehtynä eikä väliin jääneenä.",
-        "yes": "Kyllä on"
+        "yes": "Kyllä on",
+        "confirmedEvent": "Yhdistetty tapahtumaan ({{weekday}}) · vahvistit itse",
+        "pairedEvent": "Yhdistetty tapahtumaan ({{weekday}}) · yhdistetty intervals.icu-palvelussa"
       },
       "note": {
         "failed": "Muistiinpanoa ei voitu tallentaa. Yritä uudelleen.",
@@ -189,6 +192,14 @@
           "openedOn": "Kirjoitettu {{date}} klo {{time}}, kun avasit tämän lenkin uudelleen, lenkin tiedoston ja suunnitelmasi pohjalta"
         }
       },
+      "zones": {
+        "label": "Alue 1 {{zone1}} prosenttia, alue 2 {{zone2}} prosenttia, alue 3 {{zone3}} prosenttia, alue 4 ja ylemmät {{zone4Up}} prosenttia",
+        "title": "Aika tehoalueilla",
+        "zone1": "Alue 1 · {{time}}",
+        "zone2": "Alue 2 · {{time}}",
+        "zone3": "Alue 3 · {{time}}",
+        "zone4Up": "Alue 4 ja ylemmät · {{time}}"
+      },
       "ftp": {
         "chartCleared": "ei FTP:tä {{date}} alkaen",
         "chartFirstSync": "{{watts}} W intervals.icu-palvelussa",
@@ -241,6 +252,8 @@
         "lineNone": "Tälle lenkille ei tiedetä FTP:tä.",
         "lineTargets": "Tavoitearvot käyttävät FTP:tä {{watts}} W, {{source}}.",
         "lineTargetsFrom": "Tavoitearvot käyttävät FTP:tä {{watts}} W intervals.icu-palvelusta.",
+        "lineZones": "Alueet käyttävät FTP:tä {{watts}} W, {{source}}.",
+        "lineZonesFrom": "Alueet käyttävät FTP:tä {{watts}} W intervals.icu-palvelusta.",
         "loading": "Luetaan FTP:täsi…",
         "noCurrent": "intervals.icu-palvelussa ei ole vielä asetettu FTP:tä.",
         "notice": {
@@ -1997,7 +2010,8 @@
         "weeksDone_one": "{{done}}/{{count}} harjoitusviikko tehty.",
         "weeksDone_other": "{{done}}/{{count}} harjoitusviikkoa tehty.",
         "workoutsDone_one": "{{done}}/{{count}} harjoitus tehty suunnitellusti tai eri tavalla. Väliin jäänyt: {{missed}}. Vahvistettavana: {{toConfirm}}.",
-        "workoutsDone_other": "{{done}}/{{count}} harjoitusta tehty suunnitellusti tai eri tavalla. Väliin jääneet: {{missed}}. Vahvistettavana: {{toConfirm}}."
+        "workoutsDone_other": "{{done}}/{{count}} harjoitusta tehty suunnitellusti tai eri tavalla. Väliin jääneet: {{missed}}. Vahvistettavana: {{toConfirm}}.",
+        "endsLabel": "Päättyy"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2051,7 +2065,9 @@
         "removedByYou": "Poistit tämän",
         "rideSynced": "Lenkki synkronoitiin",
         "rideSyncedLength": "Lenkki ({{duration}}) synkronoitiin",
-        "noActivity": "Ei suoritusta"
+        "noActivity": "Ei suoritusta",
+        "raceLength": "Kilpailu · {{duration}}",
+        "race": "Kilpailu"
       },
       "previous": "Edellinen viikko",
       "range": {
@@ -2062,7 +2078,8 @@
       "retry": "Yritä uudelleen",
       "season": {
         "race": "Kilpailu {{date}}",
-        "week": "Viikko {{week}}, {{range}}"
+        "week": "Viikko {{week}}, {{range}}",
+        "ends": "Päättyy {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2211,6 +2228,11 @@
           "recovery": "Palautuminen",
           "sweetSpot": "Sweet spot"
         }
+      },
+      "race": {
+        "goal": "Kilpailu · suunnitelmasi tavoite",
+        "important": "Kilpailu · Tärkeä",
+        "training": "Kilpailu · Harjoittelu"
       }
     },
     "details": {

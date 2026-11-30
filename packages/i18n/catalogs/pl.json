@@ -27,7 +27,8 @@
         "label": "Aktywności",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · Dzisiaj",
-        "trainingWeek": "Tydzień treningowy {{week}}"
+        "trainingWeek": "Tydzień treningowy {{week}}",
+        "race": "Wyścig"
       },
       "match": {
         "averagePower": "Średnio {{power}}",
@@ -53,7 +54,9 @@
         "saving": "Zapisywanie odpowiedzi…",
         "thisRide": "Ten przejazd",
         "waiting": "Dopóki nie odpowiesz, ten przejazd nie liczy się do planu, a kalendarz pokazuje dzień ({{weekday}}) jako oczekujący, a nie wykonany lub pominięty.",
-        "yes": "Tak, to ten"
+        "yes": "Tak, to ten",
+        "confirmedEvent": "Dopasowano do wydarzenia ({{weekday}}) · potwierdzone przez ciebie",
+        "pairedEvent": "Dopasowano do wydarzenia ({{weekday}}) · sparowane w intervals.icu"
       },
       "note": {
         "failed": "Nie udało się zapisać notatki. Spróbuj ponownie.",
@@ -193,6 +196,14 @@
           "openedOn": "Napisana {{date}} o {{time}}, przy ponownym otwarciu tego przejazdu, na podstawie pliku przejazdu i twojego planu"
         }
       },
+      "zones": {
+        "label": "Strefa 1 {{zone1}} procent, strefa 2 {{zone2}} procent, strefa 3 {{zone3}} procent, strefa 4 i wyżej {{zone4Up}} procent",
+        "title": "Czas w strefach mocy",
+        "zone1": "Strefa 1 · {{time}}",
+        "zone2": "Strefa 2 · {{time}}",
+        "zone3": "Strefa 3 · {{time}}",
+        "zone4Up": "Strefa 4 i wyżej · {{time}}"
+      },
       "ftp": {
         "chartCleared": "brak FTP od {{date}}",
         "chartFirstSync": "{{watts}} W w intervals.icu",
@@ -247,6 +258,8 @@
         "lineNone": "Dla tego przejazdu nie jest znane żadne FTP.",
         "lineTargets": "Wartości docelowe korzystają z FTP {{watts}} W, {{source}}.",
         "lineTargetsFrom": "Wartości docelowe korzystają z FTP {{watts}} W z intervals.icu.",
+        "lineZones": "Strefy korzystają z FTP {{watts}} W, {{source}}.",
+        "lineZonesFrom": "Strefy korzystają z FTP {{watts}} W z intervals.icu.",
         "loading": "Odczytywanie twojego FTP…",
         "noCurrent": "W intervals.icu nie ustawiono jeszcze FTP.",
         "notice": {
@@ -2075,7 +2088,8 @@
         "workoutsDone_one": "Wykonano {{done}} z {{count}} treningu, zgodnie z planem lub inaczej. Pominięte: {{missed}}. Do potwierdzenia: {{toConfirm}}.",
         "workoutsDone_few": "Wykonano {{done}} z {{count}} treningów, zgodnie z planem lub inaczej. Pominięte: {{missed}}. Do potwierdzenia: {{toConfirm}}.",
         "workoutsDone_many": "Wykonano {{done}} z {{count}} treningów, zgodnie z planem lub inaczej. Pominięte: {{missed}}. Do potwierdzenia: {{toConfirm}}.",
-        "workoutsDone_other": "Wykonano {{done}} z {{count}} treningu, zgodnie z planem lub inaczej. Pominięte: {{missed}}. Do potwierdzenia: {{toConfirm}}."
+        "workoutsDone_other": "Wykonano {{done}} z {{count}} treningu, zgodnie z planem lub inaczej. Pominięte: {{missed}}. Do potwierdzenia: {{toConfirm}}.",
+        "endsLabel": "Koniec"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2135,7 +2149,9 @@
         "removedByYou": "Usunięty przez ciebie",
         "rideSynced": "Zsynchronizowano przejazd",
         "rideSyncedLength": "Zsynchronizowano przejazd trwający {{duration}}",
-        "noActivity": "Brak aktywności"
+        "noActivity": "Brak aktywności",
+        "raceLength": "Wyścig · {{duration}}",
+        "race": "Wyścig"
       },
       "previous": "Poprzedni tydzień",
       "range": {
@@ -2146,7 +2162,8 @@
       "retry": "Spróbuj ponownie",
       "season": {
         "race": "Wyścig {{date}}",
-        "week": "Tydzień {{week}}, {{range}}"
+        "week": "Tydzień {{week}}, {{range}}",
+        "ends": "Koniec {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2309,6 +2326,11 @@
           "recovery": "Regeneracja",
           "sweetSpot": "Sweet spot"
         }
+      },
+      "race": {
+        "goal": "Wyścig · cel twojego planu",
+        "important": "Wyścig · Ważne",
+        "training": "Wyścig · Treningowe"
       }
     },
     "details": {

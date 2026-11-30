@@ -27,7 +27,8 @@
         "label": "Aktiviteter",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · Idag",
-        "trainingWeek": "Träningsvecka {{week}}"
+        "trainingWeek": "Träningsvecka {{week}}",
+        "race": "Tävling"
       },
       "match": {
         "averagePower": "Snitt {{power}}",
@@ -53,7 +54,9 @@
         "saving": "Sparar ditt svar…",
         "thisRide": "Den här cykelturen",
         "waiting": "Tills du svarar räknas den här cykelturen inte in i planen, och kalendern visar {{weekday}} som väntande, inte som genomfört eller missat.",
-        "yes": "Ja, det är det"
+        "yes": "Ja, det är det",
+        "confirmedEvent": "Kopplad till evenemanget på {{weekday}} · bekräftad av dig",
+        "pairedEvent": "Kopplad till evenemanget på {{weekday}} · ihopparad i intervals.icu"
       },
       "note": {
         "failed": "Anteckningen kunde inte sparas. Försök igen.",
@@ -189,6 +192,14 @@
           "openedOn": "Skriven {{date}} kl. {{time}}, när du öppnade den här cykelturen igen, utifrån cykelturens fil och din plan"
         }
       },
+      "zones": {
+        "label": "Zon 1 {{zone1}} procent, zon 2 {{zone2}} procent, zon 3 {{zone3}} procent, zon 4 och uppåt {{zone4Up}} procent",
+        "title": "Tid i effektzoner",
+        "zone1": "Zon 1 · {{time}}",
+        "zone2": "Zon 2 · {{time}}",
+        "zone3": "Zon 3 · {{time}}",
+        "zone4Up": "Zon 4 och uppåt · {{time}}"
+      },
       "ftp": {
         "chartCleared": "ingen FTP från {{date}}",
         "chartFirstSync": "{{watts}} W i intervals.icu",
@@ -241,6 +252,8 @@
         "lineNone": "Ingen FTP är känd för den här cykelturen.",
         "lineTargets": "Målvärdena använder FTP {{watts}} W, {{source}}.",
         "lineTargetsFrom": "Målvärdena använder FTP {{watts}} W från intervals.icu.",
+        "lineZones": "Zonerna använder FTP {{watts}} W, {{source}}.",
+        "lineZonesFrom": "Zonerna använder FTP {{watts}} W från intervals.icu.",
         "loading": "Läser in din FTP…",
         "noCurrent": "Ingen FTP har ställts in i intervals.icu än.",
         "notice": {
@@ -2364,7 +2377,8 @@
         "weeksDone_one": "{{done}} av {{count}} träningsvecka klar.",
         "weeksDone_other": "{{done}} av {{count}} träningsveckor klara.",
         "workoutsDone_one": "{{done}} av {{count}} träningspass genomfört, som planerat eller annorlunda. Missade: {{missed}}. Att bekräfta: {{toConfirm}}.",
-        "workoutsDone_other": "{{done}} av {{count}} träningspass genomförda, som planerat eller annorlunda. Missade: {{missed}}. Att bekräfta: {{toConfirm}}."
+        "workoutsDone_other": "{{done}} av {{count}} träningspass genomförda, som planerat eller annorlunda. Missade: {{missed}}. Att bekräfta: {{toConfirm}}.",
+        "endsLabel": "Slut"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2418,7 +2432,9 @@
         "removedByYou": "Borttaget av dig",
         "rideSynced": "En cykeltur synkroniserades",
         "rideSyncedLength": "En cykeltur på {{duration}} synkroniserades",
-        "noActivity": "Ingen aktivitet"
+        "noActivity": "Ingen aktivitet",
+        "raceLength": "Tävling · {{duration}}",
+        "race": "Tävling"
       },
       "previous": "Föregående vecka",
       "range": {
@@ -2429,7 +2445,8 @@
       "retry": "Försök igen",
       "season": {
         "race": "Tävling {{date}}",
-        "week": "Vecka {{week}}, {{range}}"
+        "week": "Vecka {{week}}, {{range}}",
+        "ends": "Slutar {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2578,6 +2595,11 @@
           "recovery": "Återhämtning",
           "sweetSpot": "Sweet spot"
         }
+      },
+      "race": {
+        "goal": "Tävling · målet för din plan",
+        "important": "Tävling · Viktigt",
+        "training": "Tävling · Träning"
       }
     },
     "details": {

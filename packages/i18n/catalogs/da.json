@@ -27,7 +27,8 @@
         "label": "Aktiviteter",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · I dag",
-        "trainingWeek": "Træningsuge {{week}}"
+        "trainingWeek": "Træningsuge {{week}}",
+        "race": "Konkurrence"
       },
       "match": {
         "averagePower": "Gennemsnit {{power}}",
@@ -53,7 +54,9 @@
         "saving": "Gemmer dit svar…",
         "thisRide": "Denne tur",
         "waiting": "Indtil du svarer, tæller denne tur ikke med i træningsplanen, og kalenderen viser {{weekday}} som afventende i stedet for gennemført eller ikke gennemført.",
-        "yes": "Ja, det er den"
+        "yes": "Ja, det er den",
+        "confirmedEvent": "Hører til begivenheden {{weekday}} · bekræftet af dig",
+        "pairedEvent": "Hører til begivenheden {{weekday}} · koblet i intervals.icu"
       },
       "note": {
         "failed": "Noten kunne ikke gemmes. Prøv igen.",
@@ -189,6 +192,14 @@
           "openedOn": "Skrevet {{date}} kl. {{time}}, da du åbnede denne tur igen, ud fra turens fil og din træningsplan"
         }
       },
+      "zones": {
+        "label": "Zone 1 {{zone1}} procent, zone 2 {{zone2}} procent, zone 3 {{zone3}} procent, zone 4 og derover {{zone4Up}} procent",
+        "title": "Tid i effektzoner",
+        "zone1": "Zone 1 · {{time}}",
+        "zone2": "Zone 2 · {{time}}",
+        "zone3": "Zone 3 · {{time}}",
+        "zone4Up": "Zone 4 og derover · {{time}}"
+      },
       "ftp": {
         "chartCleared": "ingen FTP fra {{date}}",
         "chartFirstSync": "{{watts}} W i intervals.icu",
@@ -241,6 +252,8 @@
         "lineNone": "Der kendes ingen FTP for denne tur.",
         "lineTargets": "Målværdierne bruger FTP {{watts}} W, {{source}}.",
         "lineTargetsFrom": "Målværdierne bruger FTP {{watts}} W fra intervals.icu.",
+        "lineZones": "Zonerne bruger FTP {{watts}} W, {{source}}.",
+        "lineZonesFrom": "Zonerne bruger FTP {{watts}} W fra intervals.icu.",
         "loading": "Læser din FTP…",
         "noCurrent": "Der er endnu ingen FTP sat i intervals.icu.",
         "notice": {
@@ -1997,7 +2010,8 @@
         "weeksDone_one": "{{done}} af {{count}} træningsuge gennemført.",
         "weeksDone_other": "{{done}} af {{count}} træningsuger gennemført.",
         "workoutsDone_one": "{{done}} af {{count}} træning gennemført, som planlagt eller anderledes. Ikke gennemført: {{missed}}. Skal bekræftes: {{toConfirm}}.",
-        "workoutsDone_other": "{{done}} af {{count}} træninger gennemført, som planlagt eller anderledes. Ikke gennemført: {{missed}}. Skal bekræftes: {{toConfirm}}."
+        "workoutsDone_other": "{{done}} af {{count}} træninger gennemført, som planlagt eller anderledes. Ikke gennemført: {{missed}}. Skal bekræftes: {{toConfirm}}.",
+        "endsLabel": "Slut"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2051,7 +2065,9 @@
         "removedByYou": "Fjernet af dig",
         "rideSynced": "En tur er synkroniseret",
         "rideSyncedLength": "En tur på {{duration}} er synkroniseret",
-        "noActivity": "Ingen aktivitet"
+        "noActivity": "Ingen aktivitet",
+        "raceLength": "Konkurrence · {{duration}}",
+        "race": "Konkurrence"
       },
       "previous": "Forrige uge",
       "range": {
@@ -2062,7 +2078,8 @@
       "retry": "Prøv igen",
       "season": {
         "race": "Konkurrence {{date}}",
-        "week": "Uge {{week}}, {{range}}"
+        "week": "Uge {{week}}, {{range}}",
+        "ends": "Slutter {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2211,6 +2228,11 @@
           "recovery": "Restitution",
           "sweetSpot": "Sweet Spot"
         }
+      },
+      "race": {
+        "goal": "Konkurrence · målet for din træningsplan",
+        "important": "Konkurrence · Vigtig",
+        "training": "Konkurrence · Træning"
       }
     },
     "details": {

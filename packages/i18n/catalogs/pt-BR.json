@@ -27,7 +27,8 @@
         "label": "Atividades",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · Hoje",
-        "trainingWeek": "Semana de treinamento {{week}}"
+        "trainingWeek": "Semana de treinamento {{week}}",
+        "race": "Prova"
       },
       "match": {
         "averagePower": "Média de {{power}}",
@@ -53,7 +54,9 @@
         "saving": "Salvando sua resposta…",
         "thisRide": "Esta pedalada",
         "waiting": "Até você responder, esta pedalada não conta para o plano e o calendário mostra {{weekday}} como pendente, não como feito nem como não realizado.",
-        "yes": "Sim, é"
+        "yes": "Sim, é",
+        "confirmedEvent": "Associada ao evento de {{weekday}} · confirmada por você",
+        "pairedEvent": "Associada ao evento de {{weekday}} · pareada no intervals.icu"
       },
       "note": {
         "failed": "Não foi possível salvar a nota. Tente novamente.",
@@ -189,6 +192,14 @@
           "openedOn": "Escrita em {{date}}, às {{time}}, quando você abriu esta pedalada novamente, com base no arquivo da pedalada e no seu plano"
         }
       },
+      "zones": {
+        "label": "Zona 1 {{zone1}} por cento, zona 2 {{zone2}} por cento, zona 3 {{zone3}} por cento, zona 4 e acima {{zone4Up}} por cento",
+        "title": "Tempo nas zonas de potência",
+        "zone1": "Zona 1 · {{time}}",
+        "zone2": "Zona 2 · {{time}}",
+        "zone3": "Zona 3 · {{time}}",
+        "zone4Up": "Zona 4 e acima · {{time}}"
+      },
       "ftp": {
         "chartCleared": "sem FTP a partir de {{date}}",
         "chartFirstSync": "{{watts}} W no intervals.icu",
@@ -241,6 +252,8 @@
         "lineNone": "Nenhum FTP é conhecido para esta pedalada.",
         "lineTargets": "As metas usam FTP de {{watts}} W, {{source}}.",
         "lineTargetsFrom": "As metas usam FTP de {{watts}} W do intervals.icu.",
+        "lineZones": "As zonas usam FTP de {{watts}} W, {{source}}.",
+        "lineZonesFrom": "As zonas usam FTP de {{watts}} W do intervals.icu.",
         "loading": "Lendo seu FTP…",
         "noCurrent": "O intervals.icu ainda não tem um FTP definido.",
         "notice": {
@@ -1997,7 +2010,8 @@
         "weeksDone_one": "{{done}} de {{count}} semana de treinamento concluída.",
         "weeksDone_other": "{{done}} de {{count}} semanas de treinamento concluídas.",
         "workoutsDone_one": "{{done}} de {{count}} treino feito, conforme planejado ou de outro jeito. Não realizados: {{missed}}. Para confirmar: {{toConfirm}}.",
-        "workoutsDone_other": "{{done}} de {{count}} treinos feitos, conforme planejado ou de outro jeito. Não realizados: {{missed}}. Para confirmar: {{toConfirm}}."
+        "workoutsDone_other": "{{done}} de {{count}} treinos feitos, conforme planejado ou de outro jeito. Não realizados: {{missed}}. Para confirmar: {{toConfirm}}.",
+        "endsLabel": "Fim"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2051,7 +2065,9 @@
         "removedByYou": "Removido por você",
         "rideSynced": "Uma pedalada foi sincronizada",
         "rideSyncedLength": "Uma pedalada de {{duration}} foi sincronizada",
-        "noActivity": "Sem atividade"
+        "noActivity": "Sem atividade",
+        "raceLength": "Prova · {{duration}}",
+        "race": "Prova"
       },
       "previous": "Semana anterior",
       "range": {
@@ -2062,7 +2078,8 @@
       "retry": "Tentar novamente",
       "season": {
         "race": "Prova em {{date}}",
-        "week": "Semana {{week}}, {{range}}"
+        "week": "Semana {{week}}, {{range}}",
+        "ends": "Termina em {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2211,6 +2228,11 @@
           "recovery": "Recuperação",
           "sweetSpot": "Sweet Spot"
         }
+      },
+      "race": {
+        "goal": "Prova · objetivo do seu plano",
+        "important": "Prova · Importante",
+        "training": "Prova · Treino"
       }
     },
     "details": {

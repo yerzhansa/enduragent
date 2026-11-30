@@ -56,6 +56,8 @@
         "lineNone": "No FTP is known for this ride.",
         "lineTargets": "Targets use FTP {{watts}} W, {{source}}.",
         "lineTargetsFrom": "Targets use FTP {{watts}} W from intervals.icu.",
+        "lineZones": "Zones use FTP {{watts}} W, {{source}}.",
+        "lineZonesFrom": "Zones use FTP {{watts}} W from intervals.icu.",
         "loading": "Reading your FTP…",
         "noCurrent": "intervals.icu has no FTP set yet.",
         "notice": {
@@ -127,6 +129,7 @@
         "first": "Activities · {{group}}",
         "isThis": "Is this {{name}}? Confirm",
         "label": "Activities",
+        "race": "Race",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · Today",
         "trainingWeek": "Training Week {{week}}"
@@ -136,6 +139,7 @@
         "cancel": "Cancel",
         "change": "Change",
         "confirmed": "Matched to {{weekday}}’s Plan Workout · confirmed by you",
+        "confirmedEvent": "Matched to {{weekday}}’s Event · confirmed by you",
         "extra": "No Plan Workout is matched to this ride, so it counts as Extra.",
         "failed": "The app did not answer, so nothing changed. Try again.",
         "label": "Plan Workout match",
@@ -143,6 +147,7 @@
         "noPlan": "No Plan, so there is nothing planned to compare.",
         "otherDay": "It was another day’s workout",
         "paired": "Matched to {{weekday}}’s Plan Workout · paired in intervals.icu",
+        "pairedEvent": "Matched to {{weekday}}’s Event · paired in intervals.icu",
         "pickItem": "{{day}} · {{name}}",
         "pickItemLength": "{{day}} · {{name}} · {{duration}}",
         "pickNone": "No other Plan Workout within three days of this ride is free.",
@@ -290,6 +295,14 @@
           "opened": "Written at {{time}}, when you opened this ride again, from its file and your Plan",
           "openedOn": "Written on {{date}} at {{time}}, when you opened this ride again, from its file and your Plan"
         }
+      },
+      "zones": {
+        "label": "Zone 1 {{zone1}} percent, Zone 2 {{zone2}} percent, Zone 3 {{zone3}} percent, Zone 4 and above {{zone4Up}} percent",
+        "title": "Time in power zones",
+        "zone1": "Zone 1 · {{time}}",
+        "zone2": "Zone 2 · {{time}}",
+        "zone3": "Zone 3 · {{time}}",
+        "zone4Up": "Zone 4 and above · {{time}}"
       }
     }
   },
@@ -1420,6 +1433,7 @@
         "endRemovesNone": "Nothing on intervals.icu is removed.",
         "endSectionBody": "Stops the Plan today. The next step lists the workouts it removes from tomorrow on; today’s workout and past ones stay. Workouts you changed in intervals.icu stay as your own unless you choose to remove them.",
         "endSectionTitle": "End Plan",
+        "endsLabel": "Ends",
         "endTitle": "End the Plan?",
         "endToday": "Today’s {{name}} stays on intervals.icu.",
         "historyChange": "Plan Change: {{title}}",
@@ -1496,11 +1510,18 @@
         "moved": "Moved to {{date}}",
         "noActivity": "No Activity",
         "notSyncedYet": "Not synced yet",
+        "race": "Race",
+        "raceLength": "Race · {{duration}}",
         "removedByYou": "Removed by you",
         "rideSynced": "A ride synced",
         "rideSyncedLength": "A {{duration}} ride synced"
       },
       "previous": "Previous week",
+      "race": {
+        "goal": "Race · your Plan’s goal",
+        "important": "Race · Important",
+        "training": "Race · Training"
+      },
       "range": {
         "crossMonth": "{{start}}–{{end}}",
         "sameMonth": "{{startDay}}–{{end}}"
@@ -1508,6 +1529,7 @@
       "refreshFailed": "The calendar could not refresh.",
       "retry": "Try again",
       "season": {
+        "ends": "Ends {{date}}",
         "race": "Race {{date}}",
         "week": "Week {{week}}, {{range}}"
       },

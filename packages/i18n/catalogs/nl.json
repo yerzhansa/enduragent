@@ -27,7 +27,8 @@
         "label": "Activiteiten",
         "ride": "{{name}} · {{duration}}",
         "today": "{{day}} · Vandaag",
-        "trainingWeek": "Trainingsweek {{week}}"
+        "trainingWeek": "Trainingsweek {{week}}",
+        "race": "Wedstrijd"
       },
       "match": {
         "averagePower": "Gemiddeld {{power}}",
@@ -53,7 +54,9 @@
         "saving": "Je antwoord wordt opgeslagen…",
         "thisRide": "Deze rit",
         "waiting": "Tot je antwoordt, telt deze rit niet mee voor het trainingsschema en toont de kalender {{weekday}} als wachtend, niet als gedaan of gemist.",
-        "yes": "Ja, dat klopt"
+        "yes": "Ja, dat klopt",
+        "confirmedEvent": "Hoort bij het evenement van {{weekday}} · door jou bevestigd",
+        "pairedEvent": "Hoort bij het evenement van {{weekday}} · gekoppeld in intervals.icu"
       },
       "note": {
         "failed": "De notitie kon niet worden opgeslagen. Probeer het opnieuw.",
@@ -189,6 +192,14 @@
           "openedOn": "Geschreven op {{date}} om {{time}}, toen je deze rit opnieuw opende, op basis van het ritbestand en je trainingsschema"
         }
       },
+      "zones": {
+        "label": "Zone 1 {{zone1}} procent, zone 2 {{zone2}} procent, zone 3 {{zone3}} procent, zone 4 en hoger {{zone4Up}} procent",
+        "title": "Tijd in vermogenszones",
+        "zone1": "Zone 1 · {{time}}",
+        "zone2": "Zone 2 · {{time}}",
+        "zone3": "Zone 3 · {{time}}",
+        "zone4Up": "Zone 4 en hoger · {{time}}"
+      },
       "ftp": {
         "chartCleared": "geen FTP vanaf {{date}}",
         "chartFirstSync": "{{watts}} W in intervals.icu",
@@ -241,6 +252,8 @@
         "lineNone": "Voor deze rit is geen FTP bekend.",
         "lineTargets": "Streefwaarden gebruiken FTP {{watts}} W, {{source}}.",
         "lineTargetsFrom": "Streefwaarden gebruiken FTP {{watts}} W uit intervals.icu.",
+        "lineZones": "Zones gebruiken FTP {{watts}} W, {{source}}.",
+        "lineZonesFrom": "Zones gebruiken FTP {{watts}} W uit intervals.icu.",
         "loading": "Je FTP wordt gelezen…",
         "noCurrent": "In intervals.icu is nog geen FTP ingesteld.",
         "notice": {
@@ -1997,7 +2010,8 @@
         "weeksDone_one": "{{done}} van {{count}} trainingsweek voltooid.",
         "weeksDone_other": "{{done}} van {{count}} trainingsweken voltooid.",
         "workoutsDone_one": "{{done}} van {{count}} training gedaan, volgens planning of anders. Gemist: {{missed}}. Te bevestigen: {{toConfirm}}.",
-        "workoutsDone_other": "{{done}} van {{count}} trainingen gedaan, volgens planning of anders. Gemist: {{missed}}. Te bevestigen: {{toConfirm}}."
+        "workoutsDone_other": "{{done}} van {{count}} trainingen gedaan, volgens planning of anders. Gemist: {{missed}}. Te bevestigen: {{toConfirm}}.",
+        "endsLabel": "Einde"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2051,7 +2065,9 @@
         "removedByYou": "Door jou verwijderd",
         "rideSynced": "Een rit gesynchroniseerd",
         "rideSyncedLength": "Een rit van {{duration}} gesynchroniseerd",
-        "noActivity": "Geen activiteit"
+        "noActivity": "Geen activiteit",
+        "raceLength": "Wedstrijd · {{duration}}",
+        "race": "Wedstrijd"
       },
       "previous": "Vorige week",
       "range": {
@@ -2062,7 +2078,8 @@
       "retry": "Opnieuw proberen",
       "season": {
         "race": "Wedstrijd op {{date}}",
-        "week": "Week {{week}}, {{range}}"
+        "week": "Week {{week}}, {{range}}",
+        "ends": "Eindigt op {{date}}"
       },
       "separator": " · ",
       "status": {
@@ -2211,6 +2228,11 @@
           "recovery": "Herstel",
           "sweetSpot": "Sweet Spot"
         }
+      },
+      "race": {
+        "goal": "Wedstrijd · doel van je trainingsschema",
+        "important": "Wedstrijd · Belangrijk",
+        "training": "Wedstrijd · Training"
       }
     },
     "details": {
