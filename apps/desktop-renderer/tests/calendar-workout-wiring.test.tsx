@@ -355,6 +355,72 @@ describe("opening the Calendar from Chat", () => {
     test.dispose();
   });
 
+  it.each([
+    ["Plan details", () => state().calendarDetailsActions?.open(PLAN_ID)],
+    ["Changed in intervals.icu", () => state().calendarChangeActions?.open(PLAN_ID, workoutId(1))],
+    ["Move", () => state().calendarMoveActions?.request(PLAN_ID, workoutId(1), 19980117, false)],
+  ] as const)(
+    "%s, opened on the Calendar while an Open workout read is still in flight, gets no workout sheet over it",
+    async (_name, openSheet) => {
+      const test = connected({ deferReads: true });
+      state().setActiveView("calendar");
+      await test.answerDeferred();
+      state().calendarActions?.openWorkout(workoutId(1), 19980116);
+      await settled();
+      openSheet();
+      await test.answerDeferred();
+      expect(state().calendarWorkout).toEqual(WORKOUT_CARD_CLOSED);
+      test.dispose();
+    },
+  );
+
+  it("another workout, opened on the Calendar while an Open workout read is still in flight, stays the open one", async () => {
+    const test = connected({ deferReads: true });
+    state().setActiveView("calendar");
+    await test.answerDeferred();
+    state().calendarActions?.openWorkout(workoutId(1), 19980116);
+    await settled();
+    state().calendarWorkoutActions?.open(PLAN_ID, workoutId(2));
+    await test.answerDeferred();
+    expect(state().calendarWorkout).toEqual({
+      kind: "open",
+      planId: PLAN_ID,
+      workoutId: workoutId(2),
+    });
+    test.dispose();
+  });
+
+  it("leaving the Calendar while an Open workout read is still in flight opens no sheet", async () => {
+    const test = connected({ deferReads: true });
+    state().calendarActions?.openWorkout(workoutId(1), 19980116);
+    await settled();
+    expect(state().activeView).toBe("calendar");
+    state().setActiveView("chat");
+    await test.answerDeferred();
+    expect(state().activeView).toBe("chat");
+    expect(state().calendarWorkout).toEqual(WORKOUT_CARD_CLOSED);
+    test.dispose();
+  });
+
+  it.each([
+    ["Previous", () => state().calendarActions?.previous(), 19971229],
+    ["Next", () => state().calendarActions?.next(), 19980112],
+  ] as const)(
+    "%s week, clicked while an Open workout read is still in flight, stays on that week with no sheet",
+    async (_name, page, firstRowStart) => {
+      const test = connected({ deferReads: true });
+      state().setActiveView("calendar");
+      await test.answerDeferred();
+      state().calendarActions?.openWorkout(workoutId(1), 19980116);
+      await settled();
+      page();
+      await test.answerDeferred();
+      expect(state().calendar).toMatchObject({ kind: "ready", range: { firstRowStart } });
+      expect(state().calendarWorkout).toEqual(WORKOUT_CARD_CLOSED);
+      test.dispose();
+    },
+  );
+
   it("Open workout closes the open sheet and opens none over a running change", async () => {
     const test = connected();
     state().calendarWorkoutActions?.open(PLAN_ID, workoutId(2));

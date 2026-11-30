@@ -55,6 +55,38 @@ function harness(script: (activityId: string, call: number) => PlanCalendarRideP
 }
 
 describe("the ride detail controller", () => {
+  it("reads the ride again when its file lands or a sync ends while its first read is still in flight, and shows only the newer read", async () => {
+    const answers: ((detail: PlanCalendarRidePlanDetail) => void)[] = [];
+    const calls: string[] = [];
+    const states: RideDetailState[] = [];
+    const controller = createRideDetailController({
+      read: ({ activityId, open }) => {
+        calls.push(open ? "open" : "poll");
+        return new Promise((resolve) => {
+          answers.push((detail) => resolve(answer(activityId, detail)));
+        });
+      },
+      later: () => () => undefined,
+      publish: (next) => states.push(next),
+    });
+
+    const shown = controller.show(RIDE);
+    const refreshed = controller.refresh();
+    answers[0]?.(NOT_CONFIRMED);
+    await shown;
+    expect(states.at(-1)).toEqual({ kind: "loading", activityId: RIDE });
+    answers[1]?.(SETTLED);
+    await refreshed;
+
+    expect(calls).toEqual(["open", "poll"]);
+    expect(states.at(-1)).toEqual({
+      kind: "ready",
+      activityId: RIDE,
+      detail: SETTLED,
+      waitedForLaps: false,
+    });
+  });
+
   it("opens a ride once, polls while its laps are read, and stops once they arrive", async () => {
     const test = harness((_, call) => (call < 3 ? READING : SETTLED));
 
