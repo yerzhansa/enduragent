@@ -4,7 +4,7 @@ EXTENDS Naturals
 \* Renderer controller/store wiring for Plan creation's FTP question across syncs
 \* and Edit answers.
 \*
-\* Code anchors (sync commit 96031cc80):
+\* Code anchors (sync commit 4c156f467):
 \*   - apps/desktop-renderer/src/page-wiring.ts: refreshOpenFtpQuestion
 \*   - apps/desktop-renderer/src/boot.ts: trainingSyncCoordinator.refreshTrainingContext
 \*   - apps/desktop-renderer/src/chat/controller.ts:
@@ -15,7 +15,7 @@ CONSTANTS
   RefreshOnOpenFtpQuestion,  \* page-wiring.ts: refreshes when openQuestion.kind === "ftp-question"
   RefreshGuardsNoPlan,       \* page-wiring.ts: skips refresh when no Plan creation is active
   RefreshOnEditingFtp,       \* page-wiring.ts: refreshes when planCreationEditingKey === "ftp"
-  RefreshOnAnsweredFtp,      \* page-wiring.ts: refreshes when answeredSummaries contains "ftp"
+  RefreshOnAnsweredFtp,      \* page-wiring.ts: refreshes when answeredSummaries contains "ftp" (covers editing it)
   EditFtpTriggersRefresh     \* chat/controller.ts: editPlanCreation("ftp") triggers reload
 
 VARIABLES
@@ -117,18 +117,18 @@ Spec == Init /\ [][Next]_vars
 
 \* ---------------------------------------------------------------- Invariants
 
-\* Rule 1 (holds on 96031cc80):
+\* Rule 1:
 \* When the FTP question is the active open question and no refresh is in flight,
 \* its displayed FTP facts match the latest synced FTP.
 OpenFtpQuestionFreshAfterSync ==
   (pcStage = "open-ftp" /\ loadInFlight = 0) => (shownFtp = coachFtp)
 
-\* Rule 2 (holds on 96031cc80):
+\* Rule 2:
 \* A sync while no Plan creation is active never triggers refreshPlanCreation().
 NoSpuriousRefreshWithoutPlan ==
   ~spuriousRefresh
 
-\* Rule 3 (REAL FINDING on 96031cc80 - known 5b edit-answers stale-FTP bug):
+\* Rule 3 (Finding F1 on 96031cc80, fixed: known 5b edit-answers stale-FTP bug):
 \* When the athlete is editing their earlier FTP answer and no refresh is in flight,
 \* the reopened FTP question reflects the latest synced FTP.
 EditedFtpQuestionFreshAfterSync ==

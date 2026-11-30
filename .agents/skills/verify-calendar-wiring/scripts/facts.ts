@@ -93,6 +93,7 @@ export const PAGE_WIRING = "apps/desktop-renderer/src/page-wiring.ts";
 export const BOOT = "apps/desktop-renderer/src/boot.ts";
 export const CHAT_CONTROLLER = "apps/desktop-renderer/src/chat/controller.ts";
 export const FTP_CONTROLLER = "apps/desktop-renderer/src/activity-review/ftp-controller.ts";
+export const FTP_SHEET = "apps/desktop-renderer/src/ui/activity-review/FtpSheet.tsx";
 export const RIDE_DETAIL_CONTROLLER =
   "apps/desktop-renderer/src/activity-review/ride-detail-controller.ts";
 export const ACTIVITY_REVIEW_WIRING = "apps/desktop-renderer/src/activity-review/wiring.ts";
@@ -192,9 +193,8 @@ export const MODELS: readonly ModelSpec[] = [
             when: (f) =>
               !f.RefreshOnAnsweredFtp && (!f.RefreshOnEditingFtp || !f.EditFtpTriggersRefresh),
             fixedWith: { RefreshOnAnsweredFtp: true },
-            finding: "F1",
             because:
-              "page-wiring.ts refreshOpenFtpQuestion only checks openQuestion.kind === 'ftp-question' and chat/controller.ts editPlanCreation does not reload Plan creation",
+              "page-wiring.ts refreshOpenFtpQuestion no longer refreshes an answered FTP question and chat/controller.ts editPlanCreation does not reload Plan creation",
           },
         ],
         breakWith: [
@@ -227,35 +227,57 @@ export const MODELS: readonly ModelSpec[] = [
     flags: [
       {
         name: "OpenPublishesCachedRead",
-        says: "ftp-controller.ts open() publishes cached ready state before load() finishes",
+        says: "ftp-controller.ts open() lets FtpSheet render the cached ready read before load() finishes (no loading state and no checking marker that FtpSheet hides behind its loading line)",
         read: (s) => {
           const openBlock = s.code(s.block(FTP_CONTROLLER, "open() {"));
-          return !/kind:\s*"loading"/.test(openBlock);
+          if (/kind:\s*"loading"/.test(openBlock)) return false;
+          const load = s.code(s.block(FTP_CONTROLLER, "const load = async (): Promise<void> =>"));
+          const answer = s.code(s.block(FTP_CONTROLLER, "async answer(answer) {"));
+          const sheet = s.code(s.block(FTP_SHEET, "export function FtpSheet("));
+          const checks =
+            /checking:\s*true/.test(openBlock) &&
+            /checking:\s*false/.test(load) &&
+            /state\.kind\s*!==\s*"ready"\s*\|\|\s*state\.checking\b/.test(load) &&
+            /\|\|\s*state\.checking\)\s*return/.test(answer) &&
+            /props\.state\.kind\s*===\s*"ready"\s*&&\s*props\.state\.checking\)/.test(sheet) &&
+            /props\.state\.kind\s*===\s*"ready"\s*&&\s*!props\.state\.checking/.test(sheet);
+          return !checks;
         },
       },
       {
         name: "LeaveViewClosesFtpSheet",
-        says: "activity-review/wiring.ts closes the FTP sheet when leaving Activity review",
-        read: (s) =>
-          /\bftp\.close\(/.test(
-            s.code(s.block(ACTIVITY_REVIEW_WIRING, "const dispose = store.subscribe(")),
-          ),
+        says: "activity-review/wiring.ts closes the FTP sheet when leaving and when entering Activity review",
+        read: (s) => {
+          const body = s.code(s.block(ACTIVITY_REVIEW_WIRING, "const dispose = store.subscribe("));
+          return (
+            /\bentered\s*\|\|/.test(body) &&
+            /previous\.activeView\s*===\s*"activity-review"/.test(body) &&
+            /\bftp\.close\(/.test(body)
+          );
+        },
       },
       {
         name: "LoadBlockedDuringAnswer",
-        says: "ftp-controller.ts load() does not run or hijack generation while an answer is in flight",
-        read: (s) =>
-          /state\.busy\s*!==\s*null/.test(
-            s.code(s.block(FTP_CONTROLLER, "const load = async (): Promise<void> =>")),
-          ),
+        says: "ftp-controller.ts load() returns before bumping generation while an answer is in flight",
+        read: (s) => {
+          const body = s.code(s.block(FTP_CONTROLLER, "const load = async (): Promise<void> =>"));
+          const guard = body.search(/state\.busy\s*!==\s*null\)\s*return\b/);
+          const bump = body.search(/\bgeneration\s*\+=\s*1/);
+          return guard !== -1 && bump !== -1 && guard < bump;
+        },
       },
       {
         name: "LoadClearsNotice",
-        says: "ftp-controller.ts load() clears stale notice when updating a ready FTP read",
-        read: (s) =>
-          /\.\.\.state\s*,\s*read:\s*result\s*,\s*notice:\s*"none"/.test(
-            s.code(s.block(FTP_CONTROLLER, "const load = async (): Promise<void> =>")),
-          ),
+        says: "ftp-controller.ts load() clears the notice when a ready read's FTP history signature changes (the signature activity-review/wiring.ts uses to refresh rides)",
+        read: (s) => {
+          const load = s.code(s.block(FTP_CONTROLLER, "const load = async (): Promise<void> =>"));
+          const wiring = s.code(s.call(ACTIVITY_REVIEW_WIRING, "createFtpController("));
+          return (
+            /notice:\s*ftpHistorySignature\(result\)\s*===\s*ftpHistorySignature\(state\.read\)\s*\?\s*state\.notice\s*:\s*"none"/.test(
+              load,
+            ) && /ftpHistorySignature\(next\.read\)/.test(wiring)
+          );
+        },
       },
       {
         name: "AnswerGuardsBusyAndProposal",
@@ -302,16 +324,14 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => f.OpenPublishesCachedRead,
             fixedWith: { OpenPublishesCachedRead: false },
-            finding: "F2",
             because:
-              "ftp-controller.ts open() publishes cached ready state before void load() resolves (1-frame stale FTP reason flash)",
+              "ftp-controller.ts open() lets FtpSheet render the cached ready read before void load() resolves (1-frame stale FTP reason flash)",
           },
           {
             when: (f) => !f.LeaveViewClosesFtpSheet,
             fixedWith: { LeaveViewClosesFtpSheet: true },
-            finding: "F2b",
             because:
-              "activity-review/wiring.ts does not call ftp.close() when leaving Activity review, so returning renders the open sheet with stale data",
+              "activity-review/wiring.ts no longer calls ftp.close() when leaving or entering Activity review, so returning renders the open sheet with stale data",
           },
         ],
         breakWith: [
@@ -328,9 +348,8 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.LoadBlockedDuringAnswer,
             fixedWith: { LoadBlockedDuringAnswer: true },
-            finding: "F3",
             because:
-              "ftp-controller.ts load() runs and increments generation while state.busy !== null, and answer() does not fence against it on settle",
+              "ftp-controller.ts load() runs and increments generation again while state.busy !== null",
           },
         ],
         breakWith: [{ LoadBlockedDuringAnswer: false }],
@@ -344,16 +363,14 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.LoadClearsNotice,
             fixedWith: { LoadClearsNotice: true, LoadBlockedDuringAnswer: true },
-            finding: "F4",
             because:
-              "ftp-controller.ts load() spreads ...state without clearing notice, leaving notice = 'written' sticky across later reads",
+              "ftp-controller.ts load() no longer clears the notice when the FTP history signature changes, leaving notice = 'written' sticky across later reads",
           },
           {
             when: (f) => !f.LoadBlockedDuringAnswer,
             fixedWith: { LoadBlockedDuringAnswer: true, LoadClearsNotice: true },
-            finding: "F3",
             because:
-              "an unblocked load() during answer() can also revert panelVer underneath notice = 'written'",
+              "an unblocked load() during answer() can revert panelVer underneath notice = 'written'",
           },
         ],
         breakWith: [{ LoadClearsNotice: false, LoadBlockedDuringAnswer: true }],
@@ -773,6 +790,12 @@ export const COVERED: readonly Covered[] = [
     kind: "call",
     needle: "createFtpController(",
     models: "FtpPanelWiring: ftp publish lastFtpHistory + written callback",
+  },
+  {
+    file: FTP_SHEET,
+    kind: "block",
+    needle: "export function FtpSheet(",
+    models: "FtpPanelWiring: panelKind (sheet shows loading while checking)",
   },
   // Model 3: ride-detail
   {
