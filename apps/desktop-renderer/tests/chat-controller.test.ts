@@ -704,11 +704,18 @@ function subject(
   }));
   const openChat = vi.fn();
   const readPlanChange = vi.fn(() => EMPTY_PLAN_CHANGE_SURFACE);
+  const openListeners = new Set<() => void>();
   const provider: DesktopCoachClientProvider = {
     getClient: vi.fn(async () => first),
     reconnect: vi.fn(async () => reconnected),
-    onConnectionOpen: () => () => {},
+    onConnectionOpen: (listener) => {
+      openListeners.add(listener);
+      return () => openListeners.delete(listener);
+    },
     close: vi.fn(async () => {}),
+  };
+  const openConnection = (): void => {
+    for (const listener of openListeners) listener();
   };
   const controller = createChatController({
     clients: provider,
@@ -760,6 +767,8 @@ function subject(
   return {
     controller: submittedController,
     provider,
+    openConnection,
+    openListeners,
     states,
     controls,
     refresh,
@@ -770,6 +779,12 @@ function subject(
     readPlanChange,
     openChat,
   };
+}
+
+async function settleTimers(): Promise<void> {
+  for (let turn = 0; turn < 10; turn += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
 }
 
 describe("chat controller", () => {
@@ -5106,4 +5121,366 @@ describe("typed Plan creation answer checks", () => {
       controller.dispose();
     },
   );
+});
+
+describe("chat draft reconnect and stop retry", () => {
+  it("sends Stop again when the athlete presses it after a stop request failed", async () => {
+    let firstOptions: CoachClientCallOptions<"chat"> | undefined;
+    let finishFirst!: (value: { text: string }) => void;
+    const firstResult = new Promise<{ text: string }>((resolve) => {
+      finishFirst = resolve;
+    });
+    let stopAttempts = 0;
+    const fake = client(
+      async (_request, options) => {
+        firstOptions = options;
+        deliver(options, { type: "turn-start", turnId: "turn-1", chatId: "desktop" });
+        deliver(options, { type: "text_delta", turnId: "turn-1", delta: "Partial response" });
+        return firstResult;
+      },
+      {
+        stopChat: async () => {
+          stopAttempts += 1;
+          if (stopAttempts === 1) throw new CoachRpcRemoteError(-32000, "Stop failed", null);
+          deliver(firstOptions, {
+            type: "interrupted",
+            turnId: "turn-1",
+            chatId: "desktop",
+            text: "Partial response",
+          });
+          firstOptions?.onTerminalEnvelope?.({
+            jsonrpc: "2.0",
+            id: 1,
+            result: { text: "Partial response" },
+          });
+          finishFirst({ text: "Partial response" });
+          return { stopped: true };
+        },
+      },
+    );
+    const { controller, states } = subject(fake);
+
+    const submission = controller.submit("Stop this");
+    await vi.waitFor(() => expect(states.at(-1)?.messages.at(-1)?.text).toBe("Partial response"));
+    controller.stop();
+    await vi.waitFor(() => expect(stopAttempts).toBe(1));
+    await settleTimers();
+    controller.stop();
+
+    await vi.waitFor(() => expect(stopAttempts).toBe(2));
+    await submission;
+    expect(states.at(-1)?.messages.at(-1)).toMatchObject({ delivery: "interrupted" });
+  });
+
+  it("saves a draft again when a new connection opens after its save failed, then clears the error", async () => {
+    let attempt = 0;
+    const saveText = vi.fn(async (_text: string) => {
+      attempt += 1;
+      if (attempt === 1) throw new CoachClientDisconnectedError(1006, "");
+      return emptyComposer();
+    });
+    const fake = client(replies(), { saveAttachmentDraftText: saveText });
+    const { controller, controls, openConnection } = subject(fake);
+
+    controller.saveAttachmentDraftText("Unsaved question");
+    await vi.waitFor(() =>
+      expect(controls.at(-1)?.attachments).toMatchObject({
+        draftError: CHAT_DRAFT_SAVE_FAILURE_COPY,
+      }),
+    );
+
+    openConnection();
+
+    await vi.waitFor(() => {
+      expect(saveText).toHaveBeenCalledTimes(2);
+      expect(controls.at(-1)?.attachments).toMatchObject({ draftError: null });
+    });
+    expect(saveText).toHaveBeenLastCalledWith("Unsaved question");
+  });
+
+  it("keeps the error and asks again on the next connection when the saved-again draft also fails", async () => {
+    let attempt = 0;
+    const saveText = vi.fn(async (_text: string) => {
+      attempt += 1;
+      if (attempt < 3) throw new CoachClientDisconnectedError(1006, "");
+      return emptyComposer();
+    });
+    const fake = client(replies(), { saveAttachmentDraftText: saveText });
+    const { controller, controls, openConnection } = subject(fake);
+
+    controller.saveAttachmentDraftText("Unsaved question");
+    await vi.waitFor(() => expect(saveText).toHaveBeenCalledTimes(1));
+    openConnection();
+    await vi.waitFor(() => expect(saveText).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() =>
+      expect(controls.at(-1)?.attachments).toMatchObject({
+        draftError: CHAT_DRAFT_SAVE_FAILURE_COPY,
+      }),
+    );
+
+    openConnection();
+
+    await vi.waitFor(() => {
+      expect(saveText).toHaveBeenCalledTimes(3);
+      expect(controls.at(-1)?.attachments).toMatchObject({ draftError: null });
+    });
+    expect(saveText.mock.calls.map(([text]) => text)).toEqual([
+      "Unsaved question",
+      "Unsaved question",
+      "Unsaved question",
+    ]);
+  });
+
+  it("does not save on a new connection when nothing failed, or when a newer draft save started after the failure", async () => {
+    let failNext = false;
+    let releaseNewer!: () => void;
+    const newerHeld = new Promise<void>((resolve) => {
+      releaseNewer = resolve;
+    });
+    const saveText = vi.fn(async (text: string) => {
+      if (failNext) {
+        failNext = false;
+        throw new CoachClientDisconnectedError(1006, "");
+      }
+      if (text === "Newer text") await newerHeld;
+      return emptyComposer();
+    });
+    const fake = client(replies(), { saveAttachmentDraftText: saveText });
+    const { controller, controls, openConnection } = subject(fake);
+
+    controller.saveAttachmentDraftText("Saved text");
+    await vi.waitFor(() => expect(saveText).toHaveBeenCalledTimes(1));
+    openConnection();
+    await settleTimers();
+    expect(saveText).toHaveBeenCalledTimes(1);
+
+    failNext = true;
+    controller.saveAttachmentDraftText("Failed text");
+    await vi.waitFor(() =>
+      expect(controls.at(-1)?.attachments).toMatchObject({
+        draftError: CHAT_DRAFT_SAVE_FAILURE_COPY,
+      }),
+    );
+    controller.saveAttachmentDraftText("Newer text");
+    await vi.waitFor(() => expect(saveText).toHaveBeenCalledTimes(3));
+    openConnection();
+    releaseNewer();
+
+    await vi.waitFor(() =>
+      expect(controls.at(-1)?.attachments).toMatchObject({ draftError: null }),
+    );
+    expect(saveText.mock.calls.map(([text]) => text)).toEqual([
+      "Saved text",
+      "Failed text",
+      "Newer text",
+    ]);
+  });
+
+  it("stops following new connections once disposed", async () => {
+    const saveText = vi.fn(async (_text: string) => {
+      throw new CoachClientDisconnectedError(1006, "");
+    });
+    const fake = client(replies(), { saveAttachmentDraftText: saveText });
+    const { controller, openListeners } = subject(fake);
+    controller.saveAttachmentDraftText("Unsaved question");
+    await vi.waitFor(() => expect(saveText).toHaveBeenCalledTimes(1));
+    const [listener] = [...openListeners];
+
+    controller.dispose();
+    listener?.();
+    await settleTimers();
+
+    expect(openListeners.size).toBe(0);
+    expect(saveText).toHaveBeenCalledTimes(1);
+  });
+
+  it("forgets a failed draft save once that message is sent, so a new connection does not put it back", async () => {
+    let attempt = 0;
+    const saveText = vi.fn(async (_text: string) => {
+      attempt += 1;
+      if (attempt === 1) {
+        throw new CoachClientCallTimeoutError("saveChatAttachmentDraftText", 30_000);
+      }
+      return emptyComposer();
+    });
+    const fake = client(replies(), { saveAttachmentDraftText: saveText });
+    const { controller, controls, openConnection } = subject(fake);
+    controller.saveAttachmentDraftText("Sent question");
+    await vi.waitFor(() =>
+      expect(controls.at(-1)?.attachments).toMatchObject({
+        draftError: CHAT_DRAFT_SAVE_FAILURE_COPY,
+      }),
+    );
+
+    await controller.submit("Sent question");
+    openConnection();
+    await settleTimers();
+
+    expect(saveText).toHaveBeenCalledTimes(1);
+    expect(controls.at(-1)?.attachments).toMatchObject({ draftError: null });
+  });
+
+  it("forgets a failed draft save when a new conversation clears the draft", async () => {
+    const saveText = vi.fn(async (_text: string) => {
+      throw new CoachClientDisconnectedError(1006, "");
+    });
+    const fake = client(replies(), {
+      saveAttachmentDraftText: saveText,
+      resetSession: async () => ({ memoryFlushed: true }),
+    });
+    const { controller, controls, openConnection } = subject(fake);
+    await controller.start();
+    await controller.submit("Earlier question");
+    controller.saveAttachmentDraftText("Old question");
+    await vi.waitFor(() =>
+      expect(controls.at(-1)?.attachments).toMatchObject({
+        draftError: CHAT_DRAFT_SAVE_FAILURE_COPY,
+      }),
+    );
+
+    expect(controller.openNewConversation()).toBe(true);
+    await controller.confirmNewConversation();
+    openConnection();
+    await settleTimers();
+
+    expect(saveText).toHaveBeenCalledTimes(1);
+    expect(controls.at(-1)?.attachments).toMatchObject({ draftError: null });
+  });
+
+  it("does not retry a failed draft save when a new connection opens mid-submit", async () => {
+    let failDraft = true;
+    const saveText = vi.fn(async (_text: string) => {
+      if (failDraft) {
+        failDraft = false;
+        throw new CoachClientDisconnectedError(1006, "");
+      }
+      return emptyComposer();
+    });
+    const fake = client(replies(), { saveAttachmentDraftText: saveText });
+    const { controller, provider, controls, openConnection } = subject(fake);
+    controller.saveAttachmentDraftText("Sent while reconnecting");
+    await vi.waitFor(() =>
+      expect(controls.at(-1)?.attachments).toMatchObject({
+        draftError: CHAT_DRAFT_SAVE_FAILURE_COPY,
+      }),
+    );
+
+    vi.mocked(provider.getClient).mockImplementationOnce(async () => {
+      queueMicrotask(openConnection);
+      return fake;
+    });
+    await controller.submit("Sent while reconnecting");
+    await settleTimers();
+    openConnection();
+    await settleTimers();
+
+    expect(saveText).toHaveBeenCalledTimes(1);
+    expect(controls.at(-1)?.attachments).toMatchObject({ draftError: null });
+  });
+
+  it("clears the server draft when /plan opens a new connection after a failed draft save", async () => {
+    let failDraft = true;
+    const saveText = vi.fn(async (text: string) => {
+      if (failDraft) {
+        failDraft = false;
+        throw new CoachClientDisconnectedError(1006, "");
+      }
+      return {
+        ...emptyComposer(),
+        draft:
+          text.length === 0
+            ? null
+            : {
+                schemaVersion: 1 as const,
+                chatId: "desktop",
+                text,
+                state: "active" as const,
+                updatedAt: "1998-08-26T08:00:00.000Z",
+                attachments: [],
+              },
+      };
+    });
+    const card: PlanCreationCardModel = {
+      creationId: "01J00000000000000000000001",
+      version: 1,
+      status: "in-progress",
+      readiness: "incomplete",
+      answeredSummaries: [],
+      openQuestion: null,
+      draft: null,
+      calendarWindow: null,
+      draftStale: false,
+      pendingCheck: null,
+      pendingCommitment: null,
+    };
+    const fake = client(replies(), {
+      saveAttachmentDraftText: saveText,
+      startPlanCreation: async () => ({
+        status: "started",
+        outcome: "created",
+        planCreation: card,
+      }),
+    });
+    const { controller, provider, controls, openConnection } = subject(fake);
+    await controller.start();
+    controller.saveAttachmentDraftText("/plan");
+    await vi.waitFor(() =>
+      expect(controls.at(-1)?.attachments).toMatchObject({
+        draftError: CHAT_DRAFT_SAVE_FAILURE_COPY,
+      }),
+    );
+
+    vi.mocked(provider.getClient).mockImplementationOnce(async () => {
+      queueMicrotask(openConnection);
+      return fake;
+    });
+    await expect(controller.submit("/plan")).resolves.toBe(true);
+    await settleTimers();
+
+    expect(saveText.mock.calls.map(([text]) => text)).toEqual(["/plan", ""]);
+    expect(controls.at(-1)?.attachments).toMatchObject({ draftError: null });
+  });
+
+  it("does not retry a pre-reset failed draft while a New Conversation check is uncertain", async () => {
+    let checkFails = false;
+    const clearAttachmentDraft = vi.fn(async () => emptyComposer());
+    const saveText = vi.fn(async (_text: string) => {
+      throw new CoachClientDisconnectedError(1006, "");
+    });
+    const fake = client(replies(), {
+      saveAttachmentDraftText: saveText,
+      clearAttachmentDraft,
+      resetSession: async () => {
+        checkFails = true;
+        throw new CoachClientDisconnectedError(1006, "");
+      },
+      hasSession: async () => {
+        if (checkFails) throw new CoachClientDisconnectedError(1006, "");
+        return { hasSession: false };
+      },
+    });
+    const { controller, states, controls, openConnection } = subject(fake);
+    await controller.start();
+    await controller.submit("Earlier question");
+    controller.saveAttachmentDraftText("Pre-reset draft");
+    await vi.waitFor(() =>
+      expect(controls.at(-1)?.attachments).toMatchObject({
+        draftError: CHAT_DRAFT_SAVE_FAILURE_COPY,
+      }),
+    );
+
+    expect(controller.openNewConversation()).toBe(true);
+    await controller.confirmNewConversation();
+    await vi.waitFor(() => expect(states.at(-1)?.session.resetPhase).toBe("uncertain"));
+
+    openConnection();
+    await settleTimers();
+    expect(saveText).toHaveBeenCalledTimes(1);
+
+    checkFails = false;
+    await controller.checkNewConversation();
+    expect(states.at(-1)?.session.resetPhase).toBe("idle");
+    expect(clearAttachmentDraft).toHaveBeenCalledTimes(1);
+    controller.dispose();
+  });
 });
