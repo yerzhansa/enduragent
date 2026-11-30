@@ -507,28 +507,28 @@ Spec == Init /\ [][Next]_vars
 
 \* ---------------------------------------------------------------- Invariants
 
-\* Rule 1 (holds on 96031cc80):
+\* Rule 1:
 \* clearFor() and replace() never close an already in-flight Change, Move, or End Plan mutation.
 InFlightMutationProtectedByClearFor ==
   ~inFlightClosedViolation
 
-\* Rule 2 (holds on 96031cc80):
+\* Rule 2:
 \* Workout note controller's open sheet always matches the open workout card sheet.
 WorkoutNoteFollowsWorkoutSheet ==
   /\ (noteSheet = "none") <=> (workoutSheet = "closed")
   /\ (noteSheet /= "none") => (noteSheet = workoutSheet)
 
-\* Rule 3 (holds on 96031cc80):
+\* Rule 3:
 \* Activating a Plan only auto-navigates to Calendar if the athlete is still on Chat.
 AutoOpenCalendarOnlyInChat ==
   ~autoOpenHijackedView
 
-\* Rule 4 (REAL FINDING on 96031cc80 - opener not cancelled on sheet opens):
+\* Rule 4 (Finding F6 on 96031cc80, fixed: opener was not cancelled on sheet opens):
 \* At most one of Workout, Details, Change, or Move sheets is open in the store at once.
 AtMostOneCalendarSheetOpen ==
   OpenSheetCount <= 1
 
-\* Rule 5 (REAL FINDING on 96031cc80 - opener not cancelled on view leave or week paging):
+\* Rule 5 (Finding F7 on 96031cc80, fixed: opener was not cancelled on view leave or week paging):
 \* A pending openWorkout request never hijacks navigation after the athlete left Calendar
 \* or explicitly paged weeks.
 OpenerCancelledWhenNavigatingAway ==

@@ -424,11 +424,15 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "DetailRefreshSkipsLoading",
-        says: "ride-detail-controller.ts refresh() returns early while state.kind === 'loading'",
-        read: (s) =>
-          /state\.kind\s*!==\s*"ready"\s*&&\s*state\.kind\s*!==\s*"unavailable"/.test(
-            s.code(s.block(RIDE_DETAIL_CONTROLLER, "async refresh() {")),
-          ),
+        says: "ride-detail-controller.ts refresh() returns early while state.kind === 'loading' (anything but returning only for 'none' and then calling again())",
+        read: (s) => {
+          const body = s
+            .code(s.block(RIDE_DETAIL_CONTROLLER, "async refresh() {"))
+            .replace(/\s+/g, " ");
+          return !body.includes(
+            'if (state.kind === "none") return; await again(state.activityId, false); }',
+          );
+        },
       },
     ],
     rules: [
@@ -496,9 +500,8 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => f.DetailRefreshSkipsLoading,
             fixedWith: { DetailRefreshSkipsLoading: false },
-            finding: "F5",
             because:
-              "ride-detail-controller.ts refresh() returns early when state.kind !== 'ready' && state.kind !== 'unavailable' (drops refresh during 'loading')",
+              "ride-detail-controller.ts refresh() returns early again while state.kind === 'loading' (drops the refresh after a file lands or a sync ends)",
           },
         ],
         breakWith: [{ DetailRefreshSkipsLoading: true }],
@@ -575,10 +578,14 @@ export const MODELS: readonly ModelSpec[] = [
           const moveActions = s.code(s.call(CALENDAR_WIRING, "bindCalendarMoveActions("));
           const workoutActions = s.code(s.call(CALENDAR_WIRING, "bindCalendarWorkoutActions("));
           return (
-            /\bopener\.cancel\(/.test(detailsActions) &&
-            /\bopener\.cancel\(/.test(changeActions) &&
-            /\bopener\.cancel\(/.test(moveActions) &&
-            /\bopener\.cancel\(/.test(workoutActions)
+            /\bopen:\s*\(planId\)\s*=>\s*\{[^}]*\bopener\.cancel\(\)/.test(detailsActions) &&
+            /\bopen:\s*\(planId,\s*planWorkoutId\)\s*=>\s*\{[^}]*\bopener\.cancel\(\)/.test(
+              changeActions,
+            ) &&
+            /\brequest:\s*\([^)]*\)\s*=>\s*\{[^}]*\bopener\.cancel\(\)/.test(moveActions) &&
+            /\bopen:\s*\(planId,\s*workoutId\)\s*=>\s*\{[^}]*\bopener\.cancel\(\)/.test(
+              workoutActions,
+            )
           );
         },
       },
@@ -588,11 +595,13 @@ export const MODELS: readonly ModelSpec[] = [
         read: (s) => {
           const sub = s.code(s.block(CALENDAR_WIRING, "const dispose = store.subscribe("));
           const calActions = s.code(s.call(CALENDAR_WIRING, "bindCalendarActions("));
-          const hasLeaveCancel = /\bopener\.cancel\(/.test(sub);
-          const hasPageCancel =
-            /previous:[\s\S]*?opener\.cancel\(/.test(calActions) &&
-            /next:[\s\S]*?opener\.cancel\(/.test(calActions) &&
-            /today:[\s\S]*?opener\.cancel\(/.test(calActions);
+          const hasLeaveCancel =
+            /state\.activeView\s*!==\s*"calendar"\s*&&\s*previousState\.activeView\s*===\s*"calendar"\s*\)\s*\{[^}]*\bopener\.cancel\(\)/.test(
+              sub,
+            );
+          const hasPageCancel = ["previous", "next", "today"].every((name) =>
+            new RegExp(`\\b${name}:\\s*\\(\\)\\s*=>\\s*\\{[^}]*\\bopener\\.cancel\\(\\)`).test(calActions),
+          );
           return hasLeaveCancel && hasPageCancel;
         },
       },
@@ -656,9 +665,8 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.OpenerCancelledOnOtherSheet,
             fixedWith: { OpenerCancelledOnOtherSheet: true },
-            finding: "F6",
             because:
-              "calendar/wiring.ts does not cancel opener when opening details/change/move/workout sheets, and opener.openCard does not check for open/busy sheets",
+              "calendar/wiring.ts no longer cancels the pending opener when opening details/change/move/workout sheets",
           },
         ],
         breakWith: [{ OpenerCancelledOnOtherSheet: false }],
@@ -672,9 +680,8 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.OpenerCancelledOnNavOrLeave,
             fixedWith: { OpenerCancelledOnNavOrLeave: true },
-            finding: "F7",
             because:
-              "calendar/wiring.ts does not call opener.cancel() when leaving Calendar or on previous/next/today navigation",
+              "calendar/wiring.ts no longer calls opener.cancel() when leaving Calendar or on previous/next/today navigation",
           },
         ],
         breakWith: [{ OpenerCancelledOnNavOrLeave: false }],
