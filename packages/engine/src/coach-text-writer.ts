@@ -5,6 +5,8 @@ import {
   type PlanCalendarPlannedStep,
   type PlanCalendarPlannedWatts,
   type PlanCalendarPowerDifference,
+  type PlanCalendarRacePower,
+  type PlanCalendarRaceRole,
   type PlanCalendarRideHeartRate,
   type PlanCalendarWholeRide,
   type PlanWorkoutStep,
@@ -89,12 +91,32 @@ export type CoachTextComparison = {
     }
 );
 
+export interface CoachTextRacePart {
+  readonly part: string;
+  readonly averagePower: number | null;
+}
+
+export interface CoachTextRace {
+  readonly name: string;
+  readonly role: PlanCalendarRaceRole;
+  readonly durationS: number | null;
+  readonly power: {
+    readonly unit: PlanCalendarRacePower["unit"];
+    readonly parts: readonly CoachTextRacePart[];
+  } | null;
+}
+
 export type CoachTextMatched =
   | {
       readonly kind: "workout";
       readonly workout: CoachTextWorkout;
       readonly outcome: "done-as-planned" | "done-differently" | "race";
       readonly comparison: CoachTextComparison | null;
+      readonly noteBeforeRide: string | null;
+    }
+  | {
+      readonly kind: "race";
+      readonly race: CoachTextRace;
       readonly noteBeforeRide: string | null;
     }
   | { readonly kind: "extra" }
@@ -193,6 +215,43 @@ export function coachTextComparison(detail: RidePlanDetail): CoachTextComparison
   return { ...base, comparedBy: "whole-ride", because: wholeRideReason(detail), steps };
 }
 
+const RACE_PART_UNITS: Readonly<
+  Record<PlanCalendarRacePower["bar"], { readonly seconds: number; readonly label: string }>
+> = {
+  hour: { seconds: 3_600, label: "h" },
+  "twenty-minutes": { seconds: 60, label: "min" },
+};
+
+function racePowerOf(power: PlanCalendarRacePower): CoachTextRace["power"] {
+  const unit = RACE_PART_UNITS[power.bar];
+  const last = power.bars.length - 1;
+  return {
+    unit: power.unit,
+    parts: power.bars.map((bar, index) => {
+      const from = Math.round(bar.startS / unit.seconds);
+      return {
+        part:
+          index === last
+            ? `${from} ${unit.label}–end`
+            : `${from}–${Math.round(bar.endS / unit.seconds)} ${unit.label}`,
+        averagePower: bar.value,
+      };
+    }),
+  };
+}
+
+export function coachTextRace(
+  detail: Extract<RidePlanDetail, { kind: "race" }>,
+  name: string,
+): CoachTextRace {
+  return {
+    name,
+    role: detail.role,
+    durationS: detail.whole.doneS,
+    power: detail.power === null ? null : racePowerOf(detail.power),
+  };
+}
+
 const COMPARISON_RULE = [
   "matched.comparison compares the Plan Workout with what the ride did, as the athlete sees it in the app.",
   "ftpW is the ride's FTP; each planned step's target is in % of FTP, and its watts are that target at ftpW.",
@@ -201,16 +260,35 @@ const COMPARISON_RULE = [
   'When comparedBy is "heart-rate", heartRate is the share of time in the workout\'s heart-rate zones: never guess watts.',
 ].join(" ");
 
+function noteBeforeRideRule(note: string | null): string {
+  return note === null
+    ? "The athlete wrote no note before the ride."
+    : "matched.noteBeforeRide is the athlete's own words about this workout, written before the ride. Take it into account.";
+}
+
+function raceRule(matched: Extract<CoachTextMatched, { kind: "race" }>): string {
+  return [
+    'The ride is the race in matched.race. Its role is "goal" when it was the Plan\'s goal, or "important" or "training" for a Supporting Event of that priority. Judge the race from these facts and the athlete\'s notes.',
+    matched.race.power === null
+      ? "matched.race.power is null because the ride has no power over time: never describe the race's pacing."
+      : 'matched.race.power.parts is the average power in each part of the race, counted from its start, in % of the ride\'s FTP, or in watts when unit is "watts". A null averagePower means no power in that part. Describe pacing only from these parts: how long power held and where it changed.',
+    "The Plan stores no pacing, time or power targets for a race: never compare the race with a plan or a target, never say it went to plan or inside or outside the plan, and never name a target.",
+    "The ride file has no place, no official time and no heart rate for each part: use a place or an official time only when the athlete's notes give one, and never say how heart rate changed during the race.",
+    "In the second sentence, say how to recover from the race, without naming a day, a date or a workout.",
+    noteBeforeRideRule(matched.noteBeforeRide),
+  ].join("\n");
+}
+
 function matchRule(matched: CoachTextMatched): string {
   switch (matched.kind) {
     case "workout":
       return [
         "The ride is matched to the Plan Workout in matched.workout. Say how the ride went against it.",
         ...(matched.comparison === null ? [] : [COMPARISON_RULE]),
-        matched.noteBeforeRide === null
-          ? "The athlete wrote no note before the ride."
-          : "matched.noteBeforeRide is the athlete's own words about this workout, written before the ride. Take it into account.",
+        noteBeforeRideRule(matched.noteBeforeRide),
       ].join("\n");
+    case "race":
+      return raceRule(matched);
     case "extra":
       return "The ride matches no Plan Workout, so it counts as Extra. Say how it fits the Plan week in week.";
     case "outside-plan":

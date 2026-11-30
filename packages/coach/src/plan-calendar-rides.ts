@@ -378,7 +378,10 @@ export async function readRideInPlan(
                 (left, right) => left.dateKey - right.dateKey || left.id.localeCompare(right.id),
               )
               .slice(0, WEEK_WORKOUTS)
-              .map((workout) => workoutView(workout, context)),
+              .map((workout) => ({
+                ...workoutView(workout, context),
+                durationS: isEventPlanWorkout(workout) ? null : workout.durationS,
+              })),
           },
   };
 }

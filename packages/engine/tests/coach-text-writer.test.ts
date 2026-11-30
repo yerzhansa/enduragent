@@ -5,6 +5,7 @@ import {
   CoachTextWriteError,
   coachTextComparison,
   coachTextPrompt,
+  coachTextRace,
   createCoachTextWriter,
   type CoachTextFacts,
   type CoachTextMatched,
@@ -12,6 +13,7 @@ import {
 import type { RidePlanDetail } from "../src/planning/planned-done.js";
 
 type StepsDetail = Extract<RidePlanDetail, { kind: "steps" }>;
+type RaceDetail = Extract<RidePlanDetail, { kind: "race" }>;
 import { createFakeLLM } from "./helpers/fake-llm.js";
 
 const WARM_UP = {
@@ -318,23 +320,6 @@ describe("the coach's verdict prompt", () => {
     expect(prompt).not.toContain('"interval"');
   });
 
-  it("compares nothing for a race, so the prompt never asks the coach to judge its steps", () => {
-    const comparison = coachTextComparison({
-      kind: "race",
-      planWorkoutId: "0".repeat(26),
-      role: "goal",
-      whole: WHOLE,
-      power: null,
-    });
-    expect(comparison).toBeNull();
-    const prompt = coachTextPrompt(
-      { ...facts, matched: { ...MATCHED, outcome: "race", comparison } },
-      english,
-    );
-    expect(JSON.parse(prompt.prompt).matched).toMatchObject({ outcome: "race", comparison: null });
-    expect(prompt.system).not.toContain("matched.comparison");
-  });
-
   it("tells the coach a typed-in ride has only its summary", () => {
     const prompt = coachTextPrompt(
       { ...facts, ride: { ...facts.ride, recorded: "typed-in", averagePowerW: null } },
@@ -343,6 +328,206 @@ describe("the coach's verdict prompt", () => {
     expect(prompt.system).toContain(
       "The ride was typed in by hand, with no file: say that it happened and how long it was, never how it went.",
     );
+  });
+});
+
+const RACE: RaceDetail = {
+  kind: "race",
+  planWorkoutId: "0".repeat(26),
+  role: "goal",
+  whole: {
+    plannedS: 3_600,
+    plannedLoad: null,
+    doneS: 17_520,
+    doneLoad: 305,
+    doneAveragePowerW: 205,
+    length: { kind: "long", seconds: 13_920 },
+  },
+  power: {
+    bar: "hour",
+    unit: "percent-of-ftp",
+    bars: [
+      { startS: 0, endS: 3_600, value: 76 },
+      { startS: 3_600, endS: 7_200, value: 75 },
+      { startS: 7_200, endS: 10_800, value: 73 },
+      { startS: 10_800, endS: 14_400, value: 68 },
+      { startS: 14_400, endS: 17_520, value: 64 },
+    ],
+  },
+};
+
+const GOAL_RACE = {
+  name: "Local cycling event",
+  role: "goal",
+  durationS: 17_520,
+  power: {
+    unit: "percent-of-ftp",
+    parts: [
+      { part: "0–1 h", averagePower: 76 },
+      { part: "1–2 h", averagePower: 75 },
+      { part: "2–3 h", averagePower: 73 },
+      { part: "3–4 h", averagePower: 68 },
+      { part: "4 h–end", averagePower: 64 },
+    ],
+  },
+} as const;
+
+const RACE_FACTS: CoachTextFacts = {
+  ride: {
+    ...facts.ride,
+    date: "1998-10-04",
+    name: "Synthetic race ride",
+    durationS: 17_520,
+    distanceM: 142_000,
+    load: 305,
+    averagePowerW: 205,
+    averageHeartRateBpm: 151,
+    perceivedExertion: null,
+  },
+  matched: { kind: "race", race: GOAL_RACE, noteBeforeRide: null },
+  week: {
+    trainingWeek: 12,
+    workouts: [
+      { date: "1998-10-02", name: "Openers", durationS: 1_800 },
+      { date: "1998-10-04", name: "Local cycling event", durationS: null },
+    ],
+  },
+  noteAfterRide: null,
+};
+
+describe("the coach's verdict on a race", () => {
+  it("compares no steps for a race", () => {
+    expect(coachTextComparison(RACE)).toBeNull();
+  });
+
+  it("carries the Event's name and role, the ride's length and the power in each part, labelled as the race page labels its bars", () => {
+    expect(coachTextRace(RACE, "Local cycling event")).toEqual(GOAL_RACE);
+    expect(coachTextRace({ ...RACE, role: "important" }, "Spring classic")).toMatchObject({
+      name: "Spring classic",
+      role: "important",
+    });
+  });
+
+  it("tells the coach to judge the race from its parts and the notes, with the recovery advice in the second sentence", () => {
+    const prompt = coachTextPrompt(
+      {
+        ...RACE_FACTS,
+        matched: {
+          kind: "race",
+          race: GOAL_RACE,
+          noteBeforeRide: "Start easy, the climb comes late.",
+        },
+        noteAfterRide: "Finished 14th in 4:58.",
+      },
+      english,
+    );
+    expect(JSON.parse(prompt.prompt)).toEqual({
+      ride: RACE_FACTS.ride,
+      matched: {
+        kind: "race",
+        race: GOAL_RACE,
+        noteBeforeRide: "Start easy, the climb comes late.",
+      },
+      week: RACE_FACTS.week,
+      noteAfterRide: "Finished 14th in 4:58.",
+    });
+    expect(prompt.system).toContain(
+      [
+        'The ride is the race in matched.race. Its role is "goal" when it was the Plan\'s goal, or "important" or "training" for a Supporting Event of that priority. Judge the race from these facts and the athlete\'s notes.',
+        'matched.race.power.parts is the average power in each part of the race, counted from its start, in % of the ride\'s FTP, or in watts when unit is "watts". A null averagePower means no power in that part. Describe pacing only from these parts: how long power held and where it changed.',
+        "The Plan stores no pacing, time or power targets for a race: never compare the race with a plan or a target, never say it went to plan or inside or outside the plan, and never name a target.",
+        "The ride file has no place, no official time and no heart rate for each part: use a place or an official time only when the athlete's notes give one, and never say how heart rate changed during the race.",
+        "In the second sentence, say how to recover from the race, without naming a day, a date or a workout.",
+        "matched.noteBeforeRide is the athlete's own words about this workout, written before the ride. Take it into account.",
+      ].join("\n"),
+    );
+    expect(prompt.system).toContain("Write one short paragraph of two to four sentences");
+    expect(prompt.system).not.toContain("matched.workout");
+    expect(prompt.system).not.toContain("matched.comparison");
+  });
+
+  it("never invents targets: a race's prompt carries no planned length, load or power, and no number in its instructions", () => {
+    const prompt = coachTextPrompt(
+      {
+        ...RACE_FACTS,
+        matched: {
+          kind: "race",
+          race: coachTextRace(RACE, "Local cycling event"),
+          noteBeforeRide: null,
+        },
+      },
+      english,
+    );
+    const matched = JSON.parse(prompt.prompt).matched;
+    expect(Object.keys(matched)).toEqual(["kind", "race", "noteBeforeRide"]);
+    expect(Object.keys(matched.race)).toEqual(["name", "role", "durationS", "power"]);
+    expect(Object.keys(matched.race.power)).toEqual(["unit", "parts"]);
+    expect(matched.race.power.parts.map((part: object) => Object.keys(part).join())).toEqual(
+      Array(5).fill("part,averagePower"),
+    );
+    expect(matched.race.durationS, "the ride's own length, not the Event's placeholder").toBe(
+      RACE_FACTS.ride.durationS,
+    );
+    expect(prompt.system).toContain("never name a target");
+    expect(prompt.system).not.toMatch(/\d/u);
+  });
+
+  it("gives a race with no FTP in watts, in 20-minute parts under 2 hours, and keeps a part with no power", () => {
+    const race = coachTextRace(
+      {
+        ...RACE,
+        role: "training",
+        whole: { ...RACE.whole, doneS: 4_380 },
+        power: {
+          bar: "twenty-minutes",
+          unit: "watts",
+          bars: [
+            { startS: 0, endS: 1_200, value: 212 },
+            { startS: 1_200, endS: 2_400, value: null },
+            { startS: 2_400, endS: 4_380, value: 190 },
+          ],
+        },
+      },
+      "Club crit",
+    );
+    expect(race).toEqual({
+      name: "Club crit",
+      role: "training",
+      durationS: 4_380,
+      power: {
+        unit: "watts",
+        parts: [
+          { part: "0–20 min", averagePower: 212 },
+          { part: "20–40 min", averagePower: null },
+          { part: "40 min–end", averagePower: 190 },
+        ],
+      },
+    });
+    expect(
+      coachTextPrompt(
+        { ...RACE_FACTS, matched: { kind: "race", race, noteBeforeRide: null } },
+        english,
+      ).system,
+    ).toContain('or in watts when unit is "watts"');
+  });
+
+  it("gives a race with no power no parts, and tells the coach not to describe its pacing", () => {
+    const race = coachTextRace({ ...RACE, power: null }, "Local cycling event");
+    expect(race).toEqual({
+      name: "Local cycling event",
+      role: "goal",
+      durationS: 17_520,
+      power: null,
+    });
+    const prompt = coachTextPrompt(
+      { ...RACE_FACTS, matched: { kind: "race", race, noteBeforeRide: null } },
+      english,
+    );
+    expect(prompt.system).toContain(
+      "matched.race.power is null because the ride has no power over time: never describe the race's pacing.",
+    );
+    expect(prompt.system).not.toContain("matched.race.power.parts");
+    expect(prompt.system).toContain("The athlete wrote no note before the ride.");
   });
 });
 
