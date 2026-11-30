@@ -317,6 +317,10 @@ function countingRideFile(): RideFilePort & { readonly reads: string[] } {
       reads.push(providerActivityId);
       return { kind: "none" };
     },
+    streams: async (providerActivityId) => {
+      reads.push(`streams:${providerActivityId}`);
+      return { kind: "none" };
+    },
   };
 }
 
@@ -498,7 +502,7 @@ describe("one FTP: the ride sentence's ride", () => {
     expect(ride).toBeNull();
   });
 
-  it("passes over a ride whose file laps are not read yet, and never downloads them", async () => {
+  it("passes over a ride whose file laps are not read yet, and never downloads its file or streams", async () => {
     const rideFile = countingRideFile();
     const ride = await proposed(async (store) => {
       await seedPlan(store, [

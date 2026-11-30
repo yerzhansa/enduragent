@@ -22,6 +22,10 @@ import {
 } from "../src/planning-calendar.js";
 import { planWorkoutDescriber } from "../src/plan-workout-description.js";
 
+const NO_ARCHIVE = {
+  writeSnapshot: () => Promise.reject(new Error("No archive is used by these calendar tests.")),
+};
+
 const ATHLETE = "i1998";
 
 async function activateSyntheticPlan() {
@@ -221,7 +225,7 @@ async function calendarMirror(
   let today = 19980902;
   const drain = createPlanCalendarDrain({
     store,
-    calendar: createPlanMirrorCalendarAdapter(() => intervals.client),
+    calendar: createPlanMirrorCalendarAdapter(() => intervals.client, NO_ARCHIVE),
     calendarConnected: () => true,
     identity: { newUlid: newId },
     todayDateKey: () => today,
@@ -318,7 +322,7 @@ describe("Plan Intervals calendar adapter", () => {
     const client = {
       events: { list, create, delete: remove },
     } as unknown as IntervalsClient;
-    const calendar = createPlanMirrorCalendarAdapter(() => client);
+    const calendar = createPlanMirrorCalendarAdapter(() => client, NO_ARCHIVE);
 
     await expect(
       calendar.listEvents({ startDateKey: 20260825, endDateKey: 20260831 }),
@@ -371,7 +375,7 @@ describe("Plan Intervals calendar adapter", () => {
       ok: true,
       value: { id: 43, startDateLocal: "1998-09-02T00:00:00", category: "WORKOUT" },
     });
-    await createPlanMirrorCalendarAdapter(() => client).createEvent({
+    await createPlanMirrorCalendarAdapter(() => client, NO_ARCHIVE).createEvent({
       planId: "00000000000000000000000001",
       planWorkoutId: "00000000000000000000000002",
       dateKey: 19980902,
@@ -409,7 +413,7 @@ describe("Plan Intervals calendar adapter", () => {
       },
       {
         repository: createPlanReconciliationRepository(store),
-        calendar: createPlanMirrorCalendarAdapter(() => client),
+        calendar: createPlanMirrorCalendarAdapter(() => client, NO_ARCHIVE),
         identity: { newId },
         now,
       },
@@ -581,7 +585,7 @@ describe("Plan Intervals calendar adapter", () => {
         });
       },
     });
-    const calendar = createPlanMirrorCalendarAdapter(() => client);
+    const calendar = createPlanMirrorCalendarAdapter(() => client, NO_ARCHIVE);
 
     await expect(
       calendar.listEvents({ startDateKey: 19980902, endDateKey: 19980908 }),
@@ -606,7 +610,7 @@ describe("Plan Intervals calendar adapter", () => {
   });
 
   it("fails closed when Intervals credentials are absent", async () => {
-    const calendar = createPlanMirrorCalendarAdapter(() => null);
+    const calendar = createPlanMirrorCalendarAdapter(() => null, NO_ARCHIVE);
     await expect(
       calendar.listEvents({ startDateKey: 20260825, endDateKey: 20260831 }),
     ).rejects.toThrow("Intervals credentials are required");

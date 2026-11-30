@@ -718,6 +718,10 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
     this.instant = nowMs;
   }
 
+  advanceClock(ms: number): void {
+    this.instant += ms;
+  }
+
   async recordSuccessfulSync(atMs = this.instant): Promise<void> {
     const epochSeconds = Math.floor(atMs / 1_000);
     await this.requireStore().run(
@@ -732,6 +736,20 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
         `synthetic/activities/${epochSeconds}.json`,
         epochSeconds,
       ],
+    );
+  }
+
+  async landRideStreams(
+    providerActivityId: string,
+    streams: Parameters<typeof landIcuStreams>[2],
+  ): Promise<void> {
+    await landIcuStreams(this.requireStore(), providerActivityId, streams);
+  }
+
+  async saveWorkoutNote(planWorkoutId: string, text: string): Promise<void> {
+    await this.requireStore().run(
+      "INSERT INTO plan_workout_note (plan_workout_id,text,saved_at_ms) VALUES (?,?,?)",
+      [planWorkoutId, text, this.instant],
     );
   }
 

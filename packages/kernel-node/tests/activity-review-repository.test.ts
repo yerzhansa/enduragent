@@ -30,8 +30,10 @@ const kept: ActivityReviewRecord = {
     state: "kept",
     for: { kind: "workout", planWorkoutId: WORKOUT },
     trigger: "opened",
+    from: "laps",
     usedPlan: true,
-    usedNote: false,
+    usedWorkoutNote: true,
+    usedRideNote: false,
     startedAtMs: AT,
     text: "Three reps on target and the fourth short.",
     writtenAtMs: AT + 4_000,
@@ -46,16 +48,20 @@ const earlier: ActivityReviewEarlier = {
   writtenAtMs: AT + 4_000,
   for: { kind: "workout", planWorkoutId: WORKOUT },
   trigger: "opened",
+  from: "file",
   usedPlan: true,
-  usedNote: false,
+  usedWorkoutNote: false,
+  usedRideNote: false,
   replies: 1,
 };
 
 const attempt = {
   for: { kind: "no-workout" },
   trigger: "asked",
+  from: "summary",
   usedPlan: false,
-  usedNote: true,
+  usedWorkoutNote: false,
+  usedRideNote: true,
   startedAtMs: AT + 20_000,
 } as const;
 
@@ -128,6 +134,22 @@ describe("activity review repository", () => {
       await reviews.save(record, AT + 30_000);
       expect(await reviews.read(ACTIVITY)).toEqual(record);
     }
+  });
+
+  it("reads a verdict kept before the app stored what it read as read from no known source", async () => {
+    const store = await opened();
+    await insert(store, {
+      ...earlierColumns,
+      verdict_state: "writing",
+      verdict_text: null,
+      verdict_written_at_ms: null,
+      replies: 2,
+    });
+    expect(await createActivityReviewRepository(store).read(ACTIVITY)).toMatchObject({
+      verdict: { state: "writing", from: null, usedWorkoutNote: false, usedRideNote: false },
+      earlier: { from: null, usedWorkoutNote: false },
+    });
+    await expect(insert(store, { verdict_from: "chart" })).rejects.toThrow();
   });
 
   it("refuses a row whose verdict, match, failure or earlier verdict disagree", async () => {
@@ -214,7 +236,7 @@ describe("activity review repository", () => {
       {
         sink: createSqliteImportSink(destination),
         presence: { hasArtifact: async () => true },
-        targetUserVersion: 43,
+        targetUserVersion: 44,
         ...webCryptoExportEnv,
       },
       { container: built.container },

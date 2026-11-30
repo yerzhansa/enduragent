@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { RideFilePort } from "../../../../packages/coach/src/ride-file-icu.js";
 
 export interface FakeRideFile {
@@ -8,6 +9,16 @@ export interface FakeRideFile {
 
 function isoOf(epochS: number): string {
   return new Date(epochS * 1_000).toISOString().replace(".000Z", "Z");
+}
+
+export interface FakeRideStreams {
+  readonly time: readonly number[];
+  readonly watts?: readonly (number | null)[];
+  readonly heartrate?: readonly (number | null)[];
+}
+
+export function icuStreamsAnswer(streams: FakeRideStreams): unknown {
+  return Object.entries(streams).map(([type, data]) => ({ type, data }));
 }
 
 export function syntheticRideTcx(startS: number, lapSeconds: readonly number[]): Uint8Array {
@@ -28,6 +39,9 @@ export function createFakeRideFiles() {
   const held = new Map<string, Promise<void>>();
   const releases = new Map<string, () => void>();
   const requests: string[] = [];
+  const streamRequests: string[] = [];
+  const streams = new Map<string, unknown>();
+  const failingStreams = new Set<string>();
   const port: RideFilePort = {
     async read(providerActivityId) {
       requests.push(providerActivityId);
@@ -36,6 +50,29 @@ export function createFakeRideFiles() {
       const bytes = files.get(providerActivityId);
       return bytes === undefined ? { kind: "none" } : { kind: "file", bytes };
     },
+    async streams(providerActivityId, startS) {
+      streamRequests.push(providerActivityId);
+      if (failingStreams.has(providerActivityId)) {
+        throw new Error("Synthetic ride streams request failed.");
+      }
+      const payload = streams.get(providerActivityId);
+      if (payload === undefined) return { kind: "none" };
+      const address = createHash("sha256")
+        .update(`${startS}:${JSON.stringify(payload)}`)
+        .digest("hex");
+      return {
+        kind: "streams",
+        payload,
+        archive: { address, relPath: `1998/01/${address}.json.gz` },
+      };
+    },
+  };
+  const sendStreams = (providerActivityId: string, answer: FakeRideStreams) => {
+    streams.set(providerActivityId, icuStreamsAnswer(answer));
+  };
+  const failStreams = (providerActivityId: string, fails: boolean) => {
+    if (fails) failingStreams.add(providerActivityId);
+    else failingStreams.delete(providerActivityId);
   };
   const seed = (
     providerActivityId: string,
@@ -58,5 +95,17 @@ export function createFakeRideFiles() {
     held.delete(providerActivityId);
     releases.get(providerActivityId)?.();
   };
-  return { port, requests, seed, release };
+  const repair = (providerActivityId: string) => {
+    failing.delete(providerActivityId);
+  };
+  return {
+    port,
+    requests,
+    streamRequests,
+    seed,
+    release,
+    repair,
+    sendStreams,
+    failStreams,
+  };
 }

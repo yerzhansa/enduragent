@@ -1,8 +1,7 @@
 import {
-  ridePowerOverTime,
+  ridePlanEvidence,
   slotAsPlanned,
   type PlanCalendarLapSlot,
-  type PlanCalendarRideHeartRate,
   type PlanCalendarLengthDifference,
   type PlanCalendarPlannedDoneRow,
   type PlanCalendarPlannedStep,
@@ -185,7 +184,7 @@ export function plannedDoneRows(detail: ComparedDetail): readonly PlannedDoneRow
     detail.kind === "no-steps" ||
     detail.kind === "race" ||
     detail.alignedBy.kind === "time" ||
-    evidenceOf(detail).kind === "length"
+    ridePlanEvidence(detail).kind === "length"
   ) {
     return [wholeRow(detail.whole)];
   }
@@ -230,7 +229,7 @@ export function underLine(detail: ComparedDetail, heartRateBpm: number | null): 
   const reason = detail.alignedBy.kind === "time" ? detail.alignedBy.reason : "laps";
   if (reason === "no-file") return null;
   if (reason === "reading") return reason;
-  if (evidenceOf(detail).kind === "length") return lengthLine(detail, heartRateBpm);
+  if (ridePlanEvidence(detail).kind === "length") return lengthLine(detail, heartRateBpm);
   return reason === "laps" ? null : reason;
 }
 
@@ -242,18 +241,8 @@ export function summaryOnly(detail: ComparedDetail): boolean {
   );
 }
 
-export type Evidence =
-  | { readonly kind: "heart-rate"; readonly heartRate: PlanCalendarRideHeartRate }
-  | { readonly kind: "length" }
-  | { readonly kind: "steps" };
-
-export function evidenceOf(detail: StepsDetail): Evidence {
-  if (detail.heartRate !== null) return { kind: "heart-rate", heartRate: detail.heartRate };
-  return ridePowerOverTime(detail.alignedBy.chart) ? { kind: "steps" } : { kind: "length" };
-}
-
 export function showsTargets(detail: PlanCalendarRidePlanDetail): boolean {
-  if (detail.kind !== "steps" || evidenceOf(detail).kind !== "steps") return false;
+  if (detail.kind !== "steps" || ridePlanEvidence(detail).kind !== "steps") return false;
   const aligned = detail.alignedBy;
   if (aligned.kind === "laps") return true;
   return aligned.chart.kind === "power" && aligned.reason !== "reading" && !summaryOnly(detail);
@@ -266,7 +255,11 @@ export function lapsReadSaid(
   waitedForLaps: boolean,
   heartRateBpm: number | null,
 ): LapsReadSaid | null {
-  if (detail.kind !== "steps" || evidenceOf(detail).kind === "heart-rate" || summaryOnly(detail)) {
+  if (
+    detail.kind !== "steps" ||
+    ridePlanEvidence(detail).kind === "heart-rate" ||
+    summaryOnly(detail)
+  ) {
     return null;
   }
   const line = underLine(detail, heartRateBpm);

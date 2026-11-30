@@ -87,6 +87,7 @@ function reviewActions(): ActivityReviewActions {
     writeAgain: vi.fn(),
     saveNote: vi.fn(),
     askCoach: vi.fn(),
+    checkNow: vi.fn(),
   };
 }
 

@@ -10,6 +10,7 @@ import {
   type CalendarEventUpdate,
   type CalendarMirrorPort,
 } from "@enduragent/engine/calendar";
+import type { ArchiveManager } from "@enduragent/kernel/archive";
 import { createIcuRideFilePort, type RideFilePort } from "./ride-file-icu.js";
 
 function clientValue<T>(result: { ok: true; value: T } | { ok: false; error: unknown }): T {
@@ -163,6 +164,7 @@ export interface PlanMirrorCalendarAdapter extends PlanMirrorCalendarPort {
 
 export function createPlanMirrorCalendarAdapter(
   readClient: () => IntervalsClient | null,
+  archive: Pick<ArchiveManager, "writeSnapshot">,
 ): PlanMirrorCalendarAdapter {
   const requiredClient = (): IntervalsClient => {
     const client = readClient();
@@ -171,7 +173,7 @@ export function createPlanMirrorCalendarAdapter(
   };
   const adapter: PlanMirrorCalendarAdapter = {
     mirror: createCalendarMirrorAdapter(readClient),
-    rideFile: createIcuRideFilePort(readClient),
+    rideFile: createIcuRideFilePort(readClient, archive),
     async listEvents(input) {
       const events = clientValue(
         await requiredClient().events.list({

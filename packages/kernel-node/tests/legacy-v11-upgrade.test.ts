@@ -149,7 +149,7 @@ describe("legacy v11 store upgrade and startup", () => {
 
     expect(result.applied).toEqual([
       12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34,
-      35, 36, 37, 38, 39, 40, 41, 42, 43,
+      35, 36, 37, 38, 39, 40, 41, 42, 43, 44,
     ]);
     expect(await dumpLegacyV11Tables(store)).toEqual(before);
     const newTables = (await tableNames()).filter((name) => !previousTables.has(name));
@@ -203,6 +203,7 @@ describe("legacy v11 store upgrade and startup", () => {
       "planning_request_tombstone",
       "ride_file_lap",
       "ride_file_read",
+      "ride_stream_check",
       "training_history_backfill_checkpoint",
       "training_history_coverage_commit",
       "training_restriction",
@@ -220,7 +221,7 @@ describe("legacy v11 store upgrade and startup", () => {
         hlc_counter: null,
       },
     ]);
-    expect(await store.get("PRAGMA user_version")).toEqual({ user_version: 43 });
+    expect(await store.get("PRAGMA user_version")).toEqual({ user_version: 44 });
   });
 
   it("creates no Plan or startup marker when the legacy JSON is absent", async () => {

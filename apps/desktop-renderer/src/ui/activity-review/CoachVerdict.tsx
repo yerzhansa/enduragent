@@ -49,12 +49,34 @@ function Meta(props: {
     <span
       className={cn(
         "min-w-60 flex-1 text-xs",
-        props.verdict.marker.kind === "current" ? "text-ink-2" : "text-warn",
+        ["current", "laps-arrived", "file-arrived"].includes(props.verdict.marker.kind)
+          ? "text-ink-2"
+          : "text-warn",
       )}
     >
       {meta(props.verdict, props.replies, props.days)}
     </span>
   );
+}
+
+function LapsArrived(props: { readonly verdict: VerdictMetaFacts }): ReactElement | null {
+  const { say } = usePhrasebook();
+  switch (props.verdict.marker.kind) {
+    case "laps-arrived":
+      return (
+        <p className="m-0 text-xs text-warn" data-laps-arrived="">
+          {say("activity.review.verdict.lapsArrived")}
+        </p>
+      );
+    case "file-arrived":
+      return (
+        <p className="m-0 text-xs text-warn" data-file-arrived="">
+          {say("activity.review.verdict.fileArrived")}
+        </p>
+      );
+    default:
+      return null;
+  }
 }
 
 function Earlier(props: {
@@ -67,6 +89,7 @@ function Earlier(props: {
       <div className="flex">
         <Meta verdict={props.earlier} replies={props.earlier.replies} days={props.days} />
       </div>
+      <LapsArrived verdict={props.earlier} />
     </div>
   );
 }
@@ -115,6 +138,7 @@ export function CoachVerdict(props: {
           <Meta verdict={verdict} replies={review.replies} days={props.days} />
           {canWrite ? <WriteAgain busy={busy} actions={props.actions} /> : null}
         </div>
+        <LapsArrived verdict={verdict} />
         <AskFailed failed={state.asking === "failed"} />
       </Frame>
     );
@@ -148,6 +172,7 @@ export function CoachVerdict(props: {
   }
   switch (review.blocked) {
     case "none":
+    case "waiting-for-file":
       return null;
     case "waiting-for-match":
       return <p className="m-0 text-xs text-ink-2">{say("activity.review.verdict.afterAnswer")}</p>;

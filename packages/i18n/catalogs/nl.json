@@ -167,6 +167,18 @@
         },
         "failed": "De coach kon zijn oordeel deze keer niet schrijven, dus er is niets bewaard.",
         "failedKeepsEarlier": "De coach kon deze keer geen nieuw oordeel schrijven, dus het vorige blijft staan.",
+        "fileArrived": "Geschreven voordat het bestand van deze rit binnenkwam. Schrijf het oordeel opnieuw om het bestand te gebruiken.",
+        "from": {
+          "file": "op basis van het ritbestand en je trainingsschema",
+          "fileAfter": "op basis van het ritbestand, je trainingsschema en je notitie na de rit",
+          "fileBefore": "op basis van het ritbestand, je trainingsschema en je notitie vóór de rit",
+          "fileBoth": "op basis van het ritbestand, je trainingsschema en allebei je notities",
+          "summary": "op basis van de samenvatting van de rit en je trainingsschema",
+          "summaryAfter": "op basis van de samenvatting van de rit, je trainingsschema en je notitie na de rit",
+          "summaryBefore": "op basis van de samenvatting van de rit, je trainingsschema en je notitie vóór de rit",
+          "summaryBoth": "op basis van de samenvatting van de rit, je trainingsschema en allebei je notities"
+        },
+        "lapsArrived": "Geschreven voordat de rondes van deze rit binnenkwamen. Schrijf het oordeel opnieuw om de rondes te gebruiken.",
         "meta": "{{written}} · {{replies}} · bewaard",
         "metaNoPlan": "Geschreven om {{time}} · {{replies}}",
         "metaNoPlanOn": "Geschreven op {{date}} om {{time}} · {{replies}}",
@@ -180,16 +192,16 @@
         "writeAgain_other": "Opnieuw schrijven · {{count}} antwoorden",
         "writing": "Het oordeel van de coach wordt geschreven…",
         "written": {
-          "asked": "Geschreven om {{time}}, toen je het opnieuw vroeg, op basis van het ritbestand en je trainingsschema",
-          "askedNote": "Geschreven om {{time}}, toen je het opnieuw vroeg, op basis van het ritbestand, je trainingsschema en je notitie",
-          "askedNoteOn": "Geschreven op {{date}} om {{time}}, toen je het opnieuw vroeg, op basis van het ritbestand, je trainingsschema en je notitie",
-          "askedOn": "Geschreven op {{date}} om {{time}}, toen je het opnieuw vroeg, op basis van het ritbestand en je trainingsschema",
-          "firstOpen": "Geschreven om {{time}}, toen je deze rit voor het eerst opende, op basis van het ritbestand en je trainingsschema",
-          "firstOpenOn": "Geschreven op {{date}} om {{time}}, toen je deze rit voor het eerst opende, op basis van het ritbestand en je trainingsschema",
-          "matched": "Geschreven om {{time}}, toen je aangaf welke training deze rit was, op basis van het ritbestand en je trainingsschema",
-          "matchedOn": "Geschreven op {{date}} om {{time}}, toen je aangaf welke training deze rit was, op basis van het ritbestand en je trainingsschema",
-          "opened": "Geschreven om {{time}}, toen je deze rit opnieuw opende, op basis van het ritbestand en je trainingsschema",
-          "openedOn": "Geschreven op {{date}} om {{time}}, toen je deze rit opnieuw opende, op basis van het ritbestand en je trainingsschema"
+          "arrived": "Geschreven om {{time}}, toen het bestand binnenkwam, {{from}}",
+          "arrivedOn": "Geschreven op {{date}} om {{time}}, toen het bestand binnenkwam, {{from}}",
+          "asked": "Geschreven om {{time}}, toen je het opnieuw vroeg, {{from}}",
+          "askedOn": "Geschreven op {{date}} om {{time}}, toen je het opnieuw vroeg, {{from}}",
+          "firstOpen": "Geschreven om {{time}}, toen je deze rit voor het eerst opende, {{from}}",
+          "firstOpenOn": "Geschreven op {{date}} om {{time}}, toen je deze rit voor het eerst opende, {{from}}",
+          "matched": "Geschreven om {{time}}, toen je aangaf welke training deze rit was, {{from}}",
+          "matchedOn": "Geschreven op {{date}} om {{time}}, toen je aangaf welke training deze rit was, {{from}}",
+          "opened": "Geschreven om {{time}}, toen je deze rit opnieuw opende, {{from}}",
+          "openedOn": "Geschreven op {{date}} om {{time}}, toen je deze rit opnieuw opende, {{from}}"
         }
       },
       "zones": {
@@ -199,6 +211,13 @@
         "zone2": "Zone 2 · {{time}}",
         "zone3": "Zone 3 · {{time}}",
         "zone4Up": "Zone 4 en hoger · {{time}}"
+      },
+      "waiting": {
+        "body": "Je fietscomputer of trainingsapp heeft het bestand nog niet naar intervals.icu gestuurd, of intervals.icu is het nog aan het verwerken. De controle start vanzelf zodra het bestand binnenkomt.",
+        "checkNow": "Nu controleren",
+        "lastChecked": "Laatst gecontroleerd om {{time}}.",
+        "lastCheckedOn": "Laatst gecontroleerd op {{date}} om {{time}}.",
+        "title": "Wachten op het bestand van deze rit"
       },
       "ftp": {
         "chartCleared": "geen FTP vanaf {{date}}",

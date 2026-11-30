@@ -4,7 +4,9 @@ export const state = (v: any) => {
     v.text === "none"
       ? v.match === "pending"
         ? "Facts only, waiting for your match"
-        : "Not written yet"
+        : v.file && v.streams === "none" && !v.gaveUp
+          ? "Waiting for this ride's file"
+          : "Not written yet"
       : v.text === "writing"
         ? "Writing (1 reply)"
         : v.text === "failed"
@@ -12,7 +14,15 @@ export const state = (v: any) => {
             ? "Interrupted, written on the next open"
             : "Could not write, Write again"
           : v.writtenFor === v.match
-            ? "Kept"
+            ? v.writtenFrom === "summary" && v.file && v.streams === "in"
+              ? v.fileMarker
+                ? "Kept, marked: written before the file arrived"
+                : "Kept, written before the file arrived"
+              : v.writtenFrom === "file" && v.laps === "in"
+                ? v.lapsMarker
+                  ? "Kept, marked: written before the laps arrived"
+                  : "Kept, written before the laps arrived"
+                : "Kept"
             : v.marker
               ? "Kept, marked: written for an earlier match"
               : "Kept, describing an old match";
@@ -40,6 +50,14 @@ export const step = (a: string, f: any, t: any) => {
         : "you press Write again";
     case "ModelChanges":
       return null;
+    case "TheFileArrives":
+      return "the file's data arrives";
+    case "TheWaitIsGivenUp":
+      return "3 days pass and a check finds no file data";
+    case "TheFileAppears":
+      return "a record with the ride's file joins it";
+    case "TheLapsArrive":
+      return "the laps arrive";
   }
   return a;
 };

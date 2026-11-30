@@ -31,6 +31,9 @@ const RIDE = "a".repeat(64);
 const OTHER_RIDE = "b".repeat(64);
 const START_S = Date.parse("1998-01-14T06:40:00Z") / 1_000;
 const PROVIDER_ID = "i199801";
+const NO_ARCHIVE = {
+  writeSnapshot: () => Promise.reject(new Error("No archive is used by these ride tests.")),
+};
 
 interface Part {
   readonly seconds: number;
@@ -177,7 +180,7 @@ async function harness() {
     store,
     calendar: {
       mirror: createMemoryPlanCalendar().mirror,
-      rideFile: createPlanMirrorCalendarAdapter(() => intervals.client).rideFile,
+      rideFile: createPlanMirrorCalendarAdapter(() => intervals.client, NO_ARCHIVE).rideFile,
     },
     identity: {
       deviceId: async () => "detail-test-device",

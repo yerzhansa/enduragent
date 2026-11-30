@@ -40,6 +40,7 @@ export function activityReviewReply(params: unknown): PlanCalendarRpcResult {
         verdict: { state: "not-written" },
         replies: 0,
         blocked: "no-file",
+        fileCheckedAtMs: null,
         note: null,
       },
     };

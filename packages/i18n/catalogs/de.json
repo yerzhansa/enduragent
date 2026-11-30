@@ -167,6 +167,18 @@
         },
         "failed": "Der Coach konnte sein Fazit diesmal nicht schreiben, daher wurde nichts gespeichert.",
         "failedKeepsEarlier": "Der Coach konnte diesmal kein neues Fazit schreiben, daher bleibt das bisherige.",
+        "fileArrived": "Geschrieben, bevor die Datei dieser Fahrt ankam. Schreib das Fazit neu, um sie zu nutzen.",
+        "from": {
+          "file": "aus der Fahrtdatei und deinem Plan",
+          "fileAfter": "aus der Fahrtdatei, deinem Plan und deiner Notiz nach der Fahrt",
+          "fileBefore": "aus der Fahrtdatei, deinem Plan und deiner Notiz vor der Fahrt",
+          "fileBoth": "aus der Fahrtdatei, deinem Plan und deinen beiden Notizen",
+          "summary": "aus der Zusammenfassung der Fahrt und deinem Plan",
+          "summaryAfter": "aus der Zusammenfassung der Fahrt, deinem Plan und deiner Notiz nach der Fahrt",
+          "summaryBefore": "aus der Zusammenfassung der Fahrt, deinem Plan und deiner Notiz vor der Fahrt",
+          "summaryBoth": "aus der Zusammenfassung der Fahrt, deinem Plan und deinen beiden Notizen"
+        },
+        "lapsArrived": "Geschrieben, bevor die Runden dieser Fahrt ankamen. Schreib das Fazit neu, um sie zu nutzen.",
         "meta": "{{written}} · {{replies}} · gespeichert",
         "metaNoPlan": "Geschrieben um {{time}} · {{replies}}",
         "metaNoPlanOn": "Geschrieben am {{date}} um {{time}} · {{replies}}",
@@ -180,16 +192,16 @@
         "writeAgain_other": "Neu schreiben · {{count}} Antworten",
         "writing": "Das Fazit des Coachs wird geschrieben…",
         "written": {
-          "asked": "Geschrieben um {{time}}, als du erneut gefragt hast, aus der Fahrtdatei und deinem Plan",
-          "askedNote": "Geschrieben um {{time}}, als du erneut gefragt hast, aus der Fahrtdatei, deinem Plan und deiner Notiz",
-          "askedNoteOn": "Geschrieben am {{date}} um {{time}}, als du erneut gefragt hast, aus der Fahrtdatei, deinem Plan und deiner Notiz",
-          "askedOn": "Geschrieben am {{date}} um {{time}}, als du erneut gefragt hast, aus der Fahrtdatei und deinem Plan",
-          "firstOpen": "Geschrieben um {{time}}, als du diese Fahrt zum ersten Mal geöffnet hast, aus der Fahrtdatei und deinem Plan",
-          "firstOpenOn": "Geschrieben am {{date}} um {{time}}, als du diese Fahrt zum ersten Mal geöffnet hast, aus der Fahrtdatei und deinem Plan",
-          "matched": "Geschrieben um {{time}}, als du angegeben hast, welches Training diese Fahrt war, aus der Fahrtdatei und deinem Plan",
-          "matchedOn": "Geschrieben am {{date}} um {{time}}, als du angegeben hast, welches Training diese Fahrt war, aus der Fahrtdatei und deinem Plan",
-          "opened": "Geschrieben um {{time}}, als du diese Fahrt erneut geöffnet hast, aus der Fahrtdatei und deinem Plan",
-          "openedOn": "Geschrieben am {{date}} um {{time}}, als du diese Fahrt erneut geöffnet hast, aus der Fahrtdatei und deinem Plan"
+          "arrived": "Geschrieben um {{time}}, als die Datei ankam, {{from}}",
+          "arrivedOn": "Geschrieben am {{date}} um {{time}}, als die Datei ankam, {{from}}",
+          "asked": "Geschrieben um {{time}}, als du erneut gefragt hast, {{from}}",
+          "askedOn": "Geschrieben am {{date}} um {{time}}, als du erneut gefragt hast, {{from}}",
+          "firstOpen": "Geschrieben um {{time}}, als du diese Fahrt zum ersten Mal geöffnet hast, {{from}}",
+          "firstOpenOn": "Geschrieben am {{date}} um {{time}}, als du diese Fahrt zum ersten Mal geöffnet hast, {{from}}",
+          "matched": "Geschrieben um {{time}}, als du angegeben hast, welches Training diese Fahrt war, {{from}}",
+          "matchedOn": "Geschrieben am {{date}} um {{time}}, als du angegeben hast, welches Training diese Fahrt war, {{from}}",
+          "opened": "Geschrieben um {{time}}, als du diese Fahrt erneut geöffnet hast, {{from}}",
+          "openedOn": "Geschrieben am {{date}} um {{time}}, als du diese Fahrt erneut geöffnet hast, {{from}}"
         }
       },
       "zones": {
@@ -199,6 +211,13 @@
         "zone2": "Zone 2 · {{time}}",
         "zone3": "Zone 3 · {{time}}",
         "zone4Up": "Zone 4 und höher · {{time}}"
+      },
+      "waiting": {
+        "body": "Dein Radcomputer oder deine Trainings-App hat die Datei noch nicht an intervals.icu gesendet, oder intervals.icu verarbeitet sie noch. Die Auswertung startet von selbst, sobald die Datei ankommt.",
+        "checkNow": "Jetzt prüfen",
+        "lastChecked": "Zuletzt geprüft um {{time}}.",
+        "lastCheckedOn": "Zuletzt geprüft am {{date}} um {{time}}.",
+        "title": "Warten auf die Datei dieser Fahrt"
       },
       "ftp": {
         "chartCleared": "keine FTP ab {{date}}",

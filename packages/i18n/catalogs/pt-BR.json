@@ -167,6 +167,18 @@
         },
         "failed": "O treinador não conseguiu escrever a avaliação desta vez, então nada foi salvo.",
         "failedKeepsEarlier": "O treinador não conseguiu escrever uma nova avaliação desta vez, então a anterior continua.",
+        "fileArrived": "Escrita antes de o arquivo desta pedalada chegar. Escreva a avaliação de novo para usá-lo.",
+        "from": {
+          "file": "com base no arquivo da pedalada e no seu plano",
+          "fileAfter": "com base no arquivo da pedalada, no seu plano e na nota que você escreveu depois da pedalada",
+          "fileBefore": "com base no arquivo da pedalada, no seu plano e na nota que você escreveu antes da pedalada",
+          "fileBoth": "com base no arquivo da pedalada, no seu plano e nas suas duas notas",
+          "summary": "com base no resumo da pedalada e no seu plano",
+          "summaryAfter": "com base no resumo da pedalada, no seu plano e na nota que você escreveu depois da pedalada",
+          "summaryBefore": "com base no resumo da pedalada, no seu plano e na nota que você escreveu antes da pedalada",
+          "summaryBoth": "com base no resumo da pedalada, no seu plano e nas suas duas notas"
+        },
+        "lapsArrived": "Escrita antes de as voltas desta pedalada chegarem. Escreva a avaliação de novo para usá-las.",
         "meta": "{{written}} · {{replies}} · salva",
         "metaNoPlan": "Escrita às {{time}} · {{replies}}",
         "metaNoPlanOn": "Escrita em {{date}}, às {{time}} · {{replies}}",
@@ -180,16 +192,16 @@
         "writeAgain_other": "Escrever de novo · {{count}} respostas",
         "writing": "Escrevendo a avaliação do treinador…",
         "written": {
-          "asked": "Escrita às {{time}}, quando você perguntou de novo, com base no arquivo da pedalada e no seu plano",
-          "askedNote": "Escrita às {{time}}, quando você perguntou de novo, com base no arquivo da pedalada, no seu plano e na sua nota",
-          "askedNoteOn": "Escrita em {{date}}, às {{time}}, quando você perguntou de novo, com base no arquivo da pedalada, no seu plano e na sua nota",
-          "askedOn": "Escrita em {{date}}, às {{time}}, quando você perguntou de novo, com base no arquivo da pedalada e no seu plano",
-          "firstOpen": "Escrita às {{time}}, quando você abriu esta pedalada pela primeira vez, com base no arquivo da pedalada e no seu plano",
-          "firstOpenOn": "Escrita em {{date}}, às {{time}}, quando você abriu esta pedalada pela primeira vez, com base no arquivo da pedalada e no seu plano",
-          "matched": "Escrita às {{time}}, quando você indicou qual treino era esta pedalada, com base no arquivo da pedalada e no seu plano",
-          "matchedOn": "Escrita em {{date}}, às {{time}}, quando você indicou qual treino era esta pedalada, com base no arquivo da pedalada e no seu plano",
-          "opened": "Escrita às {{time}}, quando você abriu esta pedalada novamente, com base no arquivo da pedalada e no seu plano",
-          "openedOn": "Escrita em {{date}}, às {{time}}, quando você abriu esta pedalada novamente, com base no arquivo da pedalada e no seu plano"
+          "arrived": "Escrita às {{time}}, quando o arquivo chegou, {{from}}",
+          "arrivedOn": "Escrita em {{date}}, às {{time}}, quando o arquivo chegou, {{from}}",
+          "asked": "Escrita às {{time}}, quando você perguntou de novo, {{from}}",
+          "askedOn": "Escrita em {{date}}, às {{time}}, quando você perguntou de novo, {{from}}",
+          "firstOpen": "Escrita às {{time}}, quando você abriu esta pedalada pela primeira vez, {{from}}",
+          "firstOpenOn": "Escrita em {{date}}, às {{time}}, quando você abriu esta pedalada pela primeira vez, {{from}}",
+          "matched": "Escrita às {{time}}, quando você indicou qual treino era esta pedalada, {{from}}",
+          "matchedOn": "Escrita em {{date}}, às {{time}}, quando você indicou qual treino era esta pedalada, {{from}}",
+          "opened": "Escrita às {{time}}, quando você abriu esta pedalada novamente, {{from}}",
+          "openedOn": "Escrita em {{date}}, às {{time}}, quando você abriu esta pedalada novamente, {{from}}"
         }
       },
       "zones": {
@@ -199,6 +211,13 @@
         "zone2": "Zona 2 · {{time}}",
         "zone3": "Zona 3 · {{time}}",
         "zone4Up": "Zona 4 e acima · {{time}}"
+      },
+      "waiting": {
+        "body": "Seu ciclocomputador ou aplicativo de treino ainda não enviou o arquivo para o intervals.icu, ou o intervals.icu ainda está processando o arquivo. A revisão começa sozinha quando o arquivo chegar.",
+        "checkNow": "Verificar agora",
+        "lastChecked": "Última verificação às {{time}}.",
+        "lastCheckedOn": "Última verificação em {{date}}, às {{time}}.",
+        "title": "Aguardando o arquivo desta pedalada"
       },
       "ftp": {
         "chartCleared": "sem FTP a partir de {{date}}",

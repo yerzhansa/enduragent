@@ -1,13 +1,18 @@
-import type { PlanCalendarVerdictMarker } from "@enduragent/coach-contract";
+import type {
+  PlanCalendarVerdictMarker,
+  PlanCalendarVerdictTrigger,
+} from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { localTodayDateKey } from "../../calendar/dates";
 import { useReviewText } from "./review-text";
 
 export interface VerdictMetaFacts {
   readonly writtenAtMs: number;
-  readonly trigger: "opened" | "matched" | "asked";
+  readonly trigger: PlanCalendarVerdictTrigger;
+  readonly from: "file" | "summary";
   readonly usedPlan: boolean;
-  readonly usedNote: boolean;
+  readonly usedWorkoutNote: boolean;
+  readonly usedRideNote: boolean;
   readonly marker: PlanCalendarVerdictMarker;
 }
 
@@ -36,28 +41,53 @@ export function useVerdictMeta(): (
       case "match-pending":
         return say("activity.review.verdict.before.pending");
       case "current":
+      case "laps-arrived":
+      case "file-arrived":
         return null;
     }
   };
+  const fromFile = (verdict: VerdictMetaFacts): string => {
+    if (verdict.usedWorkoutNote && verdict.usedRideNote) {
+      return say("activity.review.verdict.from.fileBoth");
+    }
+    if (verdict.usedWorkoutNote) return say("activity.review.verdict.from.fileBefore");
+    if (verdict.usedRideNote) return say("activity.review.verdict.from.fileAfter");
+    return say("activity.review.verdict.from.file");
+  };
+  const fromSummary = (verdict: VerdictMetaFacts): string => {
+    if (verdict.usedWorkoutNote && verdict.usedRideNote) {
+      return say("activity.review.verdict.from.summaryBoth");
+    }
+    if (verdict.usedWorkoutNote) return say("activity.review.verdict.from.summaryBefore");
+    if (verdict.usedRideNote) return say("activity.review.verdict.from.summaryAfter");
+    return say("activity.review.verdict.from.summary");
+  };
   const writtenSameDay = (verdict: VerdictMetaFacts, replies: number, time: string): string => {
+    const from = verdict.from === "summary" ? fromSummary(verdict) : fromFile(verdict);
     switch (verdict.trigger) {
       case "matched":
-        return say("activity.review.verdict.written.matched", { time });
+        return say("activity.review.verdict.written.matched", { time, from });
       case "opened":
         return replies <= 1
-          ? say("activity.review.verdict.written.firstOpen", { time })
-          : say("activity.review.verdict.written.opened", { time });
+          ? say("activity.review.verdict.written.firstOpen", { time, from })
+          : say("activity.review.verdict.written.opened", { time, from });
+      case "reopened":
+        return say("activity.review.verdict.written.opened", { time, from });
+      case "arrived":
+        return say("activity.review.verdict.written.arrived", { time, from });
       case "asked":
-        return verdict.usedNote
-          ? say("activity.review.verdict.written.askedNote", { time })
-          : say("activity.review.verdict.written.asked", { time });
+        return say("activity.review.verdict.written.asked", { time, from });
     }
   };
   const writtenOn = (
     verdict: VerdictMetaFacts,
     replies: number,
-    values: { readonly date: string; readonly time: string },
+    when: { readonly date: string; readonly time: string },
   ): string => {
+    const values = {
+      ...when,
+      from: verdict.from === "summary" ? fromSummary(verdict) : fromFile(verdict),
+    };
     switch (verdict.trigger) {
       case "matched":
         return say("activity.review.verdict.written.matchedOn", values);
@@ -65,10 +95,12 @@ export function useVerdictMeta(): (
         return replies <= 1
           ? say("activity.review.verdict.written.firstOpenOn", values)
           : say("activity.review.verdict.written.openedOn", values);
+      case "reopened":
+        return say("activity.review.verdict.written.openedOn", values);
+      case "arrived":
+        return say("activity.review.verdict.written.arrivedOn", values);
       case "asked":
-        return verdict.usedNote
-          ? say("activity.review.verdict.written.askedNoteOn", values)
-          : say("activity.review.verdict.written.askedOn", values);
+        return say("activity.review.verdict.written.askedOn", values);
     }
   };
   return (verdict, replies, days) => {
