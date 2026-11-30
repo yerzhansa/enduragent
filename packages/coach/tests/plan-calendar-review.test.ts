@@ -951,6 +951,40 @@ describe("the coach's verdict on Activity review", () => {
       expect(h.scripted.pending[2]?.facts.matched).toEqual({ kind: "extra" });
     });
 
+    it("writes a race's verdict from its file with no step comparison, even when its laps line up", async () => {
+      const race = {
+        ...planWorkout(4, MONDAY),
+        name: "Local cycling event",
+        structureJson: JSON.stringify({
+          kind: "event",
+          name: "Local cycling event",
+          content: CONTENT,
+        }),
+      };
+      const h = await harness({ extra: [race] });
+      await h.ride(RIDE, MONDAY, { watts: 181, heartRate: 140, dated: true });
+      h.rideFiles.seed(
+        EXTERNAL,
+        { startS: reviewRideStart(MONDAY), movingS: 2_580 },
+        { laps: LAPS },
+      );
+      await h.match(4, "confirmed");
+      await landIcuStreams(h.store, EXTERNAL, streams());
+      await h.write("opens", { state: "not-written", replies: 0 });
+      await vi.waitFor(() => expect(h.scripted.pending).toHaveLength(1));
+      expect(h.scripted.pending[0]?.facts.matched).toEqual({
+        kind: "workout",
+        workout: { date: "1998-01-05", name: "Local cycling event", durationS: 3_600 },
+        outcome: "race",
+        comparison: null,
+        noteBeforeRide: null,
+      });
+      h.scripted.pending[0]?.resolve("Raced it hard.");
+      expect(await h.settle("kept")).toMatchObject({
+        verdict: { from: "file", marker: { kind: "current" } },
+      });
+    });
+
     it("holds the first write while the ride's laps are read, then writes from them", async () => {
       const h = await harness({ content: CONTENT });
       await deviceRide(h, { held: true });

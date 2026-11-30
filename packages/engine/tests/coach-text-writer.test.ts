@@ -318,6 +318,23 @@ describe("the coach's verdict prompt", () => {
     expect(prompt).not.toContain('"interval"');
   });
 
+  it("compares nothing for a race, so the prompt never asks the coach to judge its steps", () => {
+    const comparison = coachTextComparison({
+      kind: "race",
+      planWorkoutId: "0".repeat(26),
+      role: "goal",
+      whole: WHOLE,
+      power: null,
+    });
+    expect(comparison).toBeNull();
+    const prompt = coachTextPrompt(
+      { ...facts, matched: { ...MATCHED, outcome: "race", comparison } },
+      english,
+    );
+    expect(JSON.parse(prompt.prompt).matched).toMatchObject({ outcome: "race", comparison: null });
+    expect(prompt.system).not.toContain("matched.comparison");
+  });
+
   it("tells the coach a typed-in ride has only its summary", () => {
     const prompt = coachTextPrompt(
       { ...facts, ride: { ...facts.ride, recorded: "typed-in", averagePowerW: null } },
