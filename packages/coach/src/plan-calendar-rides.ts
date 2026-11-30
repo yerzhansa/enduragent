@@ -41,10 +41,10 @@ import {
   ridePlanLoader,
   ridePlanView,
   spanForRide,
+  workoutView,
   type RidePlan,
   type RidePlanFor,
 } from "./plan-calendar-ride-plans.js";
-import { raceRoleOf } from "./plan-races.js";
 import type { RideFtpReader } from "./one-ftp-rides.js";
 
 export type PlanCalendarRidesRead = Extract<PlanCalendarRpcResult, { status: "rides" }>;
@@ -99,17 +99,6 @@ function recorded(fact: RecordedFact<number>, max: number): number | null {
 function rounded(fact: RecordedFact<number>, max: number): number | null {
   const value = recorded(fact, max);
   return value === null ? null : Math.round(value);
-}
-
-function workoutView(workout: PlanWorkoutRecord, context: RidePlan): PlanCalendarRideWorkout {
-  const race = raceRoleOf(workout, context.races);
-  return {
-    planWorkoutId: workout.id,
-    name: workout.name,
-    dateKey: workout.dateKey,
-    durationS: workout.durationS,
-    ...(race === null ? {} : { race }),
-  };
 }
 
 function freeFor(context: RidePlan, planWorkoutId: string, activityId: string): boolean {

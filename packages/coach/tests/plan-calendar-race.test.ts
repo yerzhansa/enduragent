@@ -227,12 +227,17 @@ async function harness(options: { readonly goal?: Goal; readonly today?: number 
     if (read.status !== "rides") throw new Error("Expected rides");
     return read.rides;
   };
+  const next = async () => {
+    const read = await call({ action: "rides", startDateKey: MONDAY, endDateKey: today });
+    if (read.status !== "rides") throw new Error("Expected rides");
+    return read.nextWorkout;
+  };
   const detail = async (activityId: string) => {
     const read = await call({ action: "ride-plan-detail", activityId, open: true });
     if (read.status !== "ride-plan-detail") throw new Error("Expected a ride plan detail");
     return read.detail;
   };
-  return { ride, confirm, calendar, rides, detail };
+  return { ride, confirm, calendar, rides, next, detail };
 }
 
 describe("the race read", () => {
@@ -338,6 +343,22 @@ describe("the race read", () => {
     const plain = (await endurance.rides()).find((ride) => ride.activityId === SHORT_RIDE);
     expect(plain?.match).toMatchObject({ kind: "confirmed", planWorkoutId: ENDURANCE });
     expect(plain?.match).not.toHaveProperty("race");
+  });
+
+  it("names the next Plan Workout's race role in race week, and none on a plain workout", async () => {
+    const raceWeek = await harness({ today: EVENT_DAY - 1 });
+    expect(await raceWeek.next()).toEqual({
+      planWorkoutId: GOAL,
+      name: "Local cycling event",
+      dateKey: EVENT_DAY,
+      durationS: HOUR,
+      race: "goal",
+    });
+    const supporting = await harness({ today: IMPORTANT_DAY });
+    expect(await supporting.next()).toMatchObject({ planWorkoutId: IMPORTANT, race: "important" });
+    const plain = await (await harness({ today: MONDAY })).next();
+    expect(plain).toMatchObject({ planWorkoutId: ENDURANCE });
+    expect(plain).not.toHaveProperty("race");
   });
 
   it("leaves each race's 60-minute placeholder out of its week's planned total", async () => {

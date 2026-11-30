@@ -1,4 +1,4 @@
-import type { PlanCalendarRidePlan } from "@enduragent/coach-contract";
+import type { PlanCalendarRidePlan, PlanCalendarRideWorkout } from "@enduragent/coach-contract";
 import { refreshPlanWorkoutMatches } from "@enduragent/engine";
 import { readIcuCopies, storedIcuCopy, trainingWeeks } from "@enduragent/engine/calendar";
 import {
@@ -14,7 +14,7 @@ import {
 import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
 import { createLegacyPlanRepository } from "@enduragent/kernel-node/planning";
 import type { PlanCalendarEditDeps } from "./plan-calendar-edit.js";
-import { readPlanRaces, type PlanRaces } from "./plan-races.js";
+import { raceRoleOf, readPlanRaces, type PlanRaces } from "./plan-races.js";
 
 export const CLOSED_PLAN_DECIDE_DAYS = 14;
 
@@ -41,6 +41,20 @@ export interface RidePlan {
   readonly confirmedBy: ReadonlyMap<string, string>;
   readonly removed: ReadonlySet<string>;
   readonly races: PlanRaces;
+}
+
+export function workoutView(
+  workout: PlanWorkoutRecord,
+  context: RidePlan,
+): PlanCalendarRideWorkout {
+  const race = raceRoleOf(workout, context.races);
+  return {
+    planWorkoutId: workout.id,
+    name: workout.name,
+    dateKey: workout.dateKey,
+    durationS: workout.durationS,
+    ...(race === null ? {} : { race }),
+  };
 }
 
 function spanOf(plan: PlanSummaryRecord, clock: RidePlanClock): PlanSpan {

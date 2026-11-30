@@ -51,7 +51,7 @@ function WorkoutNext(props: {
     <NextCard
       kind="workout"
       line={
-        workout.durationS === null
+        workout.durationS === null || workout.race !== undefined
           ? say("activity.review.next.workoutNoLength", { day, name: workout.name })
           : say("activity.review.next.workout", {
               day,
