@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { addDays, localDateOf } from "./local-time.js";
-import type { TestAthlete } from "./test-athlete.js";
+import { record, type TestAthlete } from "./test-athlete.js";
 
 export const SNAPSHOT_FILE_NAME = "athlete2-snapshot-before.json";
 const SNAPSHOT_YEARS_EACH_WAY = 3;
@@ -34,12 +34,6 @@ export interface AthleteSnapshot {
   readonly activities: readonly SnapshotActivity[];
 }
 
-function record(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
 function text(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
@@ -61,7 +55,9 @@ export async function readEvents(
   oldest: string,
   newest: string,
 ): Promise<SnapshotEvent[]> {
-  const value = await athlete.requireOk("GET", "/athlete/{id}/events", { query: { oldest, newest } });
+  const value = await athlete.requireOk("GET", "/athlete/{id}/events", {
+    query: { oldest, newest },
+  });
   return rows(value, "events").map((event) => ({
     id: Number(event.id),
     start_date_local: String(event.start_date_local),
@@ -111,7 +107,9 @@ export async function takeSnapshot(athlete: TestAthlete, nowMs: number): Promise
 
 export async function writeSnapshotOnce(path: string, snapshot: AthleteSnapshot): Promise<void> {
   if (existsSync(path)) {
-    throw new Error(`${path} already exists; the before-snapshot is written once and never replaced`);
+    throw new Error(
+      `${path} already exists; the before-snapshot is written once and never replaced`,
+    );
   }
   await mkdir(dirname(path), { recursive: true, mode: 0o700 });
   await writeFile(path, `${JSON.stringify(snapshot, null, 2)}\n`, { flag: "wx", mode: 0o600 });

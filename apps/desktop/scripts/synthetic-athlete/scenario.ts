@@ -76,9 +76,13 @@ const SWEET_SPOT_3X12: readonly WorkoutBlock[] = [
   { label: "Cooldown", steps: [{ minutes: 10, percent: 50 }] },
 ];
 
-const RECOVERY_45: readonly WorkoutBlock[] = [{ label: "Recovery", steps: [{ minutes: 45, percent: 52 }] }];
+const RECOVERY_45: readonly WorkoutBlock[] = [
+  { label: "Recovery", steps: [{ minutes: 45, percent: 52 }] },
+];
 
-const EASY_60: readonly WorkoutBlock[] = [{ label: "Endurance", steps: [{ minutes: 60, percent: 62 }] }];
+const EASY_60: readonly WorkoutBlock[] = [
+  { label: "Endurance", steps: [{ minutes: 60, percent: 62 }] },
+];
 
 const ENDURANCE_45: readonly WorkoutBlock[] = [
   { label: "Warmup", steps: [{ minutes: 10, percent: 50, rampToPercent: 65 }] },
@@ -140,7 +144,10 @@ export const SCENARIO_DAYS: readonly ScenarioDay[] = [
   {
     offset: -19,
     purpose: "unplanned easy ride for training load (extra ride)",
-    ride: fileRide("ride-easy-60-a", "Synthetic Easy Spin", EASY_60, { kind: "easier", factor: 0.95 }),
+    ride: fileRide("ride-easy-60-a", "Synthetic Easy Spin", EASY_60, {
+      kind: "easier",
+      factor: 0.95,
+    }),
   },
   {
     offset: -18,
@@ -176,7 +183,10 @@ export const SCENARIO_DAYS: readonly ScenarioDay[] = [
   {
     offset: -14,
     purpose: "unplanned social ride (extra ride on a day without a planned workout)",
-    ride: fileRide("ride-extra-coffee", "Synthetic Coffee Ride", EASY_60, { kind: "easier", factor: 1.05 }),
+    ride: fileRide("ride-extra-coffee", "Synthetic Coffee Ride", EASY_60, {
+      kind: "easier",
+      factor: 1.05,
+    }),
   },
   {
     offset: -13,
@@ -211,7 +221,8 @@ export const SCENARIO_DAYS: readonly ScenarioDay[] = [
   },
   {
     offset: -9,
-    purpose: "race Event (RACE_B) with a long, steady-power race ride on the same day (race review)",
+    purpose:
+      "race Event (RACE_B) with a long, steady-power race ride on the same day (race review)",
     event: {
       key: "race-road-race",
       category: "RACE_B",
@@ -223,7 +234,8 @@ export const SCENARIO_DAYS: readonly ScenarioDay[] = [
   },
   {
     offset: -7,
-    purpose: "planned 20-minute FTP test with a ride: warm-up, openers, 20 min hard at 110% FTP, cool-down",
+    purpose:
+      "planned 20-minute FTP test with a ride: warm-up, openers, 20 min hard at 110% FTP, cool-down",
     event: workout("plan-ftp-test", "Synthetic FTP Test 20 min", FTP_TEST_20),
     ride: fileRide("ride-ftp-test", "Synthetic FTP Test 20 min", FTP_TEST_20),
   },

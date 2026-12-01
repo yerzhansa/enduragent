@@ -93,13 +93,20 @@ class FitBody {
       local = this.localTypes.size;
       if (local > 15) throw new RangeError("too many FIT message layouts");
       this.localTypes.set(layout, local);
-      this.bytes.push(0x40 | local, 0, 0, ...littleEndian(message.global, 2), message.fields.length);
+      this.bytes.push(
+        0x40 | local,
+        0,
+        0,
+        ...littleEndian(message.global, 2),
+        message.fields.length,
+      );
       for (const field of message.fields) {
         this.bytes.push(field.number, field.type.size, field.type.baseType);
       }
     }
     this.bytes.push(local);
-    for (const field of message.fields) this.bytes.push(...littleEndian(field.value, field.type.size));
+    for (const field of message.fields)
+      this.bytes.push(...littleEndian(field.value, field.type.size));
   }
 
   framed(): Uint8Array<ArrayBuffer> {
@@ -132,7 +139,9 @@ function average(values: readonly number[]): number | null {
 
 function totals(samples: readonly FitSample[], durationS: number): Totals {
   const watts = samples.flatMap((sample) => (sample.watts === null ? [] : [sample.watts]));
-  const heartRates = samples.flatMap((sample) => (sample.heartRate === null ? [] : [sample.heartRate]));
+  const heartRates = samples.flatMap((sample) =>
+    sample.heartRate === null ? [] : [sample.heartRate],
+  );
   const first = samples[0];
   const last = samples.at(-1);
   return {
@@ -154,8 +163,16 @@ function recordMessage(startEpochS: number, sample: FitSample): Message {
     global: 20,
     fields: [
       { number: 253, type: UINT32, value: fitTime(startEpochS + sample.offsetS) },
-      ...optional(0, SINT32, sample.position === null ? null : sample.position.latitude * SEMICIRCLES_PER_DEGREE),
-      ...optional(1, SINT32, sample.position === null ? null : sample.position.longitude * SEMICIRCLES_PER_DEGREE),
+      ...optional(
+        0,
+        SINT32,
+        sample.position === null ? null : sample.position.latitude * SEMICIRCLES_PER_DEGREE,
+      ),
+      ...optional(
+        1,
+        SINT32,
+        sample.position === null ? null : sample.position.longitude * SEMICIRCLES_PER_DEGREE,
+      ),
       ...optional(3, UINT8, sample.heartRate),
       ...optional(4, UINT8, sample.cadence),
       { number: 5, type: UINT32, value: sample.distanceM * 100 },
@@ -174,7 +191,12 @@ function summaryFields(summary: Totals, power: boolean, heartRate: boolean): Fie
   ];
 }
 
-function lapMessage(activity: FitActivity, lap: FitLapSpan, power: boolean, heartRate: boolean): Message {
+function lapMessage(
+  activity: FitActivity,
+  lap: FitLapSpan,
+  power: boolean,
+  heartRate: boolean,
+): Message {
   const endOffsetS = lap.startOffsetS + lap.durationS;
   const inLap = activity.samples.filter(
     (sample) => sample.offsetS >= lap.startOffsetS && sample.offsetS <= endOffsetS,
@@ -196,7 +218,12 @@ function lapMessage(activity: FitActivity, lap: FitLapSpan, power: boolean, hear
   };
 }
 
-function sessionMessage(activity: FitActivity, durationS: number, power: boolean, heartRate: boolean): Message {
+function sessionMessage(
+  activity: FitActivity,
+  durationS: number,
+  power: boolean,
+  heartRate: boolean,
+): Message {
   const summary = totals(activity.samples, durationS);
   const sessionSummary = summaryFields(summary, power, heartRate).map((field) => ({
     ...field,

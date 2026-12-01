@@ -10,7 +10,12 @@ export const BUILD_COMMAND = [
   "pnpm --filter @enduragent/desktop build",
 ].join(" && ");
 
-const OUTPUTS = ["out/main/index.js", "out/main/daemon-utility.js", "out/preload/index.cjs", "out/renderer/index.html"];
+const OUTPUTS = [
+  "out/main/index.js",
+  "out/main/daemon-utility.js",
+  "out/preload/index.cjs",
+  "out/renderer/index.html",
+];
 
 function newestSource(directory: string): number {
   let newest = 0;
@@ -35,7 +40,9 @@ function sourceDirectories(): string[] {
 export function staleDesktopBuild(): string | null {
   const missing = OUTPUTS.filter((output) => !existsSync(join(DESKTOP_ROOT, output)));
   if (missing.length > 0) return `missing ${missing.join(", ")}`;
-  const builtAt = Math.min(...OUTPUTS.map((output) => statSync(join(DESKTOP_ROOT, output)).mtimeMs));
+  const builtAt = Math.min(
+    ...OUTPUTS.map((output) => statSync(join(DESKTOP_ROOT, output)).mtimeMs),
+  );
   const stale = sourceDirectories().filter((directory) => newestSource(directory) > builtAt);
   return stale.length === 0
     ? null

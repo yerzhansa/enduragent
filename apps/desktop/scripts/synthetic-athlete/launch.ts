@@ -2,7 +2,10 @@ import { mkdir, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Browser, Page } from "@playwright/test";
-import { FIXTURE_STATES, launchFixtureState } from "../../tests/helpers/synthetic-fixture-states.js";
+import {
+  FIXTURE_STATES,
+  launchFixtureState,
+} from "../../tests/helpers/synthetic-fixture-states.js";
 import { BUILD_COMMAND, DESKTOP_ROOT, staleDesktopBuild } from "./desktop-build.js";
 import { openLiveApp, prepareHome, writeHandle } from "./live-app.js";
 import { findEnvFile, openTestAthlete } from "./test-athlete.js";
@@ -64,10 +67,22 @@ async function shoot(page: Page, directory: string, name: string): Promise<void>
 async function liveScreenshots(page: Page, directory: string): Promise<void> {
   await openView(page, "calendar");
   await shoot(page, directory, "live-calendar");
+  const previous = page.getByRole("button", { name: "Previous week", exact: true });
+  for (let step = 0; step < 2; step += 1) await previous.click();
+  await page.waitForSelector("[data-calendar-state]:not([data-calendar-state='loading'])", {
+    timeout: 60_000,
+  });
+  await page.waitForTimeout(1_000);
+  await shoot(page, directory, "live-calendar-seeded-weeks");
+  await page.getByRole("button", { name: "Today", exact: true }).click();
   await openView(page, "activity-review");
   await shoot(page, directory, "live-activity-review");
   const rides = page.getByRole("navigation", { name: "Activities" }).locator("[data-ride-id]");
-  const names = ["Synthetic Threshold 4x8 (cut short)", "Synthetic Recovery Spin", "Synthetic Spring Road Race"];
+  const names = [
+    "Synthetic Threshold 4x8 (cut short)",
+    "Synthetic Recovery Spin",
+    "Synthetic Spring Road Race",
+  ];
   for (const [index, name] of names.entries()) {
     const ride = rides.filter({ hasText: name }).first();
     if ((await ride.count()) === 0) {
@@ -92,16 +107,30 @@ function untilClosed(browser: Browser): Promise<void> {
 async function launchLive(values: Record<string, string | boolean | undefined>): Promise<void> {
   const envFile = typeof values["env-file"] === "string" ? values["env-file"] : undefined;
   const athlete = await openTestAthlete({ scriptDirectory: import.meta.dirname, envFile });
-  const root = typeof values.home === "string" ? resolve(values.home) : join(athlete.auditRoot, `home-live-${stamp()}`);
+  const root =
+    typeof values.home === "string"
+      ? resolve(values.home)
+      : join(athlete.auditRoot, `home-live-${stamp()}`);
   const home = await prepareHome(root);
   const hidden = values.hidden === true;
   write(`home ${home.root}`);
-  const app = await openLiveApp({ athlete, home, hidden, sync: values["no-sync"] !== true, log: write });
+  const app = await openLiveApp({
+    athlete,
+    home,
+    hidden,
+    sync: values["no-sync"] !== true,
+    log: write,
+  });
   await writeHandle(app, "live", null);
   write(`SYNTHETIC_APP_READY layer=live cdp=${app.cdpUrl} handle=${home.handlePath}`);
-  if (typeof values.screenshots === "string") await liveScreenshots(app.page, resolve(values.screenshots));
+  if (typeof values.screenshots === "string")
+    await liveScreenshots(app.page, resolve(values.screenshots));
   if (values["exit-after-ready"] !== true) {
-    write(hidden ? "running hidden; stop with Ctrl+C or SIGTERM" : "window is open; quit the app or press Ctrl+C here to stop");
+    write(
+      hidden
+        ? "running hidden; stop with Ctrl+C or SIGTERM"
+        : "window is open; quit the app or press Ctrl+C here to stop",
+    );
     await untilClosed(app.browser);
   }
   await app.close();
@@ -109,12 +138,18 @@ async function launchLive(values: Record<string, string | boolean | undefined>):
 
 async function launchFixture(values: Record<string, string | boolean | undefined>): Promise<void> {
   const name = typeof values.state === "string" ? values.state : undefined;
-  if (name === undefined) throw new TypeError(`--state is required for --layer fixture; one of ${Object.keys(FIXTURE_STATES).join(", ")}`);
+  if (name === undefined)
+    throw new TypeError(
+      `--state is required for --layer fixture; one of ${Object.keys(FIXTURE_STATES).join(", ")}`,
+    );
   const home = values.home;
   const chosenHome = typeof home === "string";
   const root = chosenHome
     ? resolve(home)
-    : join(auditRoot(typeof values["env-file"] === "string" ? values["env-file"] : undefined), `home-fixture-${stamp()}`);
+    : join(
+        auditRoot(typeof values["env-file"] === "string" ? values["env-file"] : undefined),
+        `home-fixture-${stamp()}`,
+      );
   await mkdir(root, { recursive: true, mode: 0o700 });
   const hidden = values.hidden === true;
   const running = await launchFixtureState({ name, hidden, scratchRoot: root });
@@ -125,9 +160,14 @@ async function launchFixture(values: Record<string, string | boolean | undefined
       await state.reveal?.(running.page);
     }
     write(`SYNTHETIC_APP_READY layer=fixture state=${name} cdp=${running.cdpUrl} home=${root}`);
-    if (typeof values.screenshots === "string") await shoot(running.page, resolve(values.screenshots), `fixture-${name}`);
+    if (typeof values.screenshots === "string")
+      await shoot(running.page, resolve(values.screenshots), `fixture-${name}`);
     if (values["exit-after-ready"] !== true) {
-      write(hidden ? "running hidden; stop with Ctrl+C or SIGTERM" : "window is open; press Ctrl+C here to stop");
+      write(
+        hidden
+          ? "running hidden; stop with Ctrl+C or SIGTERM"
+          : "window is open; press Ctrl+C here to stop",
+      );
       await untilClosed(running.browser);
     }
   } finally {
@@ -154,7 +194,8 @@ async function main(): Promise<void> {
     },
   });
   if (values["list-states"] === true) {
-    for (const [name, state] of Object.entries(FIXTURE_STATES)) write(`${name.padEnd(32)} ${state.description}`);
+    for (const [name, state] of Object.entries(FIXTURE_STATES))
+      write(`${name.padEnd(32)} ${state.description}`);
     return;
   }
   if (values.help === true || (values.layer !== "live" && values.layer !== "fixture")) {
@@ -163,7 +204,9 @@ async function main(): Promise<void> {
   }
   const stale = staleDesktopBuild();
   if (stale !== null && values["allow-stale"] !== true) {
-    write(`apps/desktop/out is stale (${stale}). Build first, from the repository root:\n  ${BUILD_COMMAND}`);
+    write(
+      `apps/desktop/out is stale (${stale}). Build first, from the repository root:\n  ${BUILD_COMMAND}`,
+    );
     process.exitCode = 2;
     return;
   }

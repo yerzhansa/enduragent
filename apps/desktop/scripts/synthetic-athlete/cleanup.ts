@@ -32,15 +32,20 @@ export function planDeletion(input: {
   const protectedEvents = new Set(input.snapshot.events.map((event) => event.id));
   const protectedActivities = new Set(input.snapshot.activities.map((activity) => activity.id));
   const listedEvents = new Set((input.manifest?.events ?? []).map((event) => event.id));
-  const listedActivities = new Set((input.manifest?.activities ?? []).map((activity) => activity.id));
+  const listedActivities = new Set(
+    (input.manifest?.activities ?? []).map((activity) => activity.id),
+  );
   const candidateEvents = input.current.events.filter(
     (event) => hasSyntheticExternalId(event.external_id) && !protectedEvents.has(event.id),
   );
   const candidateActivities = input.current.activities.filter(
-    (activity) => hasSyntheticExternalId(activity.external_id) && !protectedActivities.has(activity.id),
+    (activity) =>
+      hasSyntheticExternalId(activity.external_id) && !protectedActivities.has(activity.id),
   );
   const orphanEvents = candidateEvents.filter((event) => !listedEvents.has(event.id));
-  const orphanActivities = candidateActivities.filter((activity) => !listedActivities.has(activity.id));
+  const orphanActivities = candidateActivities.filter(
+    (activity) => !listedActivities.has(activity.id),
+  );
   return {
     events: candidateEvents.filter((event) => listedEvents.has(event.id) || input.includeOrphans),
     activities: candidateActivities.filter(
@@ -93,13 +98,16 @@ export async function verifyAgainstSnapshot(
   const snapshotEventIds = new Set(snapshot.events.map((event) => event.id));
   const snapshotActivityIds = new Set(snapshot.activities.map((activity) => activity.id));
   const strangers =
-    current.events.filter((event) => !snapshotEventIds.has(event.id) && !hasSyntheticExternalId(event.external_id))
-      .length +
+    current.events.filter(
+      (event) => !snapshotEventIds.has(event.id) && !hasSyntheticExternalId(event.external_id),
+    ).length +
     current.activities.filter(
-      (activity) => !snapshotActivityIds.has(activity.id) && !hasSyntheticExternalId(activity.external_id),
+      (activity) =>
+        !snapshotActivityIds.has(activity.id) && !hasSyntheticExternalId(activity.external_id),
     ).length;
   const ftpMatches =
-    settings.ftp === snapshot.rideSettings.ftp && settings.indoor_ftp === snapshot.rideSettings.indoor_ftp;
+    settings.ftp === snapshot.rideSettings.ftp &&
+    settings.indoor_ftp === snapshot.rideSettings.indoor_ftp;
   const lines = [
     `snapshot events still present: ${snapshot.events.length - missingEvents.length}/${snapshot.events.length}`,
     `snapshot activities still present: ${snapshot.activities.length - missingActivities.length}/${snapshot.activities.length}`,
@@ -108,7 +116,11 @@ export async function verifyAgainstSnapshot(
     `Ride FTP ${String(settings.ftp)} W, indoor ${String(settings.indoor_ftp)}; snapshot ${String(snapshot.rideSettings.ftp)} W, indoor ${String(snapshot.rideSettings.indoor_ftp)}`,
   ];
   return {
-    ok: missingEvents.length === 0 && missingActivities.length === 0 && leftovers.length === 0 && ftpMatches,
+    ok:
+      missingEvents.length === 0 &&
+      missingActivities.length === 0 &&
+      leftovers.length === 0 &&
+      ftpMatches,
     lines,
   };
 }

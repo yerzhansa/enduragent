@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { record } from "./test-athlete.js";
 
 export const MANIFEST_FILE_NAME = "seed-manifest.json";
 
@@ -33,12 +34,6 @@ export interface SeedManifest {
   readonly startedAt: string;
   events: ManifestEvent[];
   activities: ManifestActivity[];
-}
-
-function record(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
 }
 
 function list(value: unknown): Record<string, unknown>[] {
@@ -93,7 +88,10 @@ export async function writeManifest(path: string, manifest: SeedManifest): Promi
 }
 
 export async function retireManifest(path: string, nowMs: number): Promise<string> {
-  const stamp = new Date(nowMs).toISOString().replaceAll(":", "").replace(/\.\d+Z$/u, "Z");
+  const stamp = new Date(nowMs)
+    .toISOString()
+    .replaceAll(":", "")
+    .replace(/\.\d+Z$/u, "Z");
   const retired = path.replace(/\.json$/u, `.cleaned-${stamp}.json`);
   await rename(path, retired);
   return retired;

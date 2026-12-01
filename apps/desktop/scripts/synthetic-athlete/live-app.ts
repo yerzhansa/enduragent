@@ -56,7 +56,10 @@ export function launchEnvironment(
 
 const UNIX_SOCKET_PATH_MAX_BYTES = process.platform === "darwin" ? 103 : 107;
 
-export function daemonSocketPathProblem(athleteHome: string, platform: NodeJS.Platform = process.platform): string | null {
+export function daemonSocketPathProblem(
+  athleteHome: string,
+  platform: NodeJS.Platform = process.platform,
+): string | null {
   if (platform === "win32") return null;
   const socketPath = join(athleteHome, "config", "upgrade.sock");
   const bytes = Buffer.byteLength(socketPath);
@@ -148,10 +151,12 @@ export async function startApp(input: {
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
-  const collect = (source: string) => (chunk: Buffer): void => {
-    output = (output + chunk.toString()).slice(-20_000);
-    appLog.write(source, chunk.toString());
-  };
+  const collect =
+    (source: string) =>
+    (chunk: Buffer): void => {
+      output = (output + chunk.toString()).slice(-20_000);
+      appLog.write(source, chunk.toString());
+    };
   child.stdout.on("data", collect("main"));
   child.stderr.on("data", collect("main!"));
   const exited = new Promise<void>((resolveExit) => child.once("exit", () => resolveExit()));
@@ -169,7 +174,9 @@ export async function startApp(input: {
     const browser = await chromium.connectOverCDP(cdpUrl);
     const page = await appPage(browser);
     page.on("console", (message) => appLog.line(`renderer:${message.type()}`, message.text()));
-    input.log(`app window open (pid ${String(child.pid)}, CDP ${cdpUrl}, log ${input.home.logPath})`);
+    input.log(
+      `app window open (pid ${String(child.pid)}, CDP ${cdpUrl}, log ${input.home.logPath})`,
+    );
     return {
       home: input.home,
       cdpUrl,
@@ -186,11 +193,17 @@ export async function startApp(input: {
   } catch (error) {
     await stop(child);
     await appLog.close();
-    throw new Error(`the desktop app did not start: ${input.redact(output.slice(-2_000))}`, { cause: error });
+    throw new Error(`the desktop app did not start: ${input.redact(output.slice(-2_000))}`, {
+      cause: error,
+    });
   }
 }
 
-export async function writeHandle(app: RunningApp, layer: string, state: string | null): Promise<void> {
+export async function writeHandle(
+  app: RunningApp,
+  layer: string,
+  state: string | null,
+): Promise<void> {
   await writeFile(
     app.home.handlePath,
     `${JSON.stringify(
@@ -211,7 +224,9 @@ export async function writeHandle(app: RunningApp, layer: string, state: string 
 }
 
 async function shellState(page: Page): Promise<string> {
-  await page.waitForSelector("[data-shell]:not([data-shell='unknown'])", { timeout: LAUNCH_TIMEOUT_MS });
+  await page.waitForSelector("[data-shell]:not([data-shell='unknown'])", {
+    timeout: LAUNCH_TIMEOUT_MS,
+  });
   return (await page.getAttribute("[data-shell]", "data-shell")) ?? "unknown";
 }
 
@@ -225,17 +240,24 @@ export async function connectTestAthlete(page: Page, athlete: TestAthlete): Prom
     async (apiKey) =>
       await page.evaluate(
         async (value) =>
-          (await window.enduragentAuth.writeCredential({ slot: "intervals-icu", value })) as WriteResult,
+          (await window.enduragentAuth.writeCredential({
+            slot: "intervals-icu",
+            value,
+          })) as WriteResult,
         apiKey,
       ),
   );
   if (result.status !== "configured") {
-    throw new Error(`the app refused the intervals.icu test key: ${String(result.status)} ${String(result.reason)}`);
+    throw new Error(
+      `the app refused the intervals.icu test key: ${String(result.status)} ${String(result.reason)}`,
+    );
   }
 }
 
 export async function chooseClaude(page: Page): Promise<string> {
-  const status = await page.evaluate(async () => (await window.enduragentAuth.claudeCliRecheck()).state);
+  const status = await page.evaluate(
+    async () => (await window.enduragentAuth.claudeCliRecheck()).state,
+  );
   if (status !== "ready") {
     throw new Error(
       status === "ready-api-key"
@@ -282,7 +304,11 @@ async function chipStatus(page: Page): Promise<string> {
   return (await page.getAttribute("[data-sync-chip]", "data-status")) ?? "missing";
 }
 
-async function waitForChip(page: Page, done: (status: string) => boolean, timeoutMs: number): Promise<string> {
+async function waitForChip(
+  page: Page,
+  done: (status: string) => boolean,
+  timeoutMs: number,
+): Promise<string> {
   const deadline = Date.now() + timeoutMs;
   let status = await chipStatus(page);
   while (!done(status) && Date.now() < deadline) {
@@ -299,9 +325,17 @@ export async function syncNow(page: Page, log: (line: string) => void): Promise<
     await page.locator("[data-sync-chip] button").first().click();
     status = await waitForChip(page, (value) => value === "syncing", 15_000);
   }
-  status = await waitForChip(page, (value) => value !== "syncing" && value !== "loading", SYNC_TIMEOUT_MS);
-  const headline = (await page.locator("[data-sync-chip] [data-sync-headline]").allTextContents()).join(" ").trim();
-  const detail = (await page.locator("[data-sync-chip] [data-sync-detail]").allTextContents()).join(" ").trim();
+  status = await waitForChip(
+    page,
+    (value) => value !== "syncing" && value !== "loading",
+    SYNC_TIMEOUT_MS,
+  );
+  const headline = (await page.locator("[data-sync-chip] [data-sync-headline]").allTextContents())
+    .join(" ")
+    .trim();
+  const detail = (await page.locator("[data-sync-chip] [data-sync-detail]").allTextContents())
+    .join(" ")
+    .trim();
   log(`sync finished: ${status} · ${headline}${detail.length > 0 ? ` · ${detail}` : ""}`);
   return status;
 }

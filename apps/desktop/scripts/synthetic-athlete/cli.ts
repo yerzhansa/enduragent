@@ -7,10 +7,21 @@ import {
   takeSnapshot,
   writeSnapshotOnce,
 } from "./athlete-snapshot.js";
-import { deletePlanned, planDeletion, readCurrentItems, restoreFtp, verifyAgainstSnapshot } from "./cleanup.js";
+import {
+  deletePlanned,
+  planDeletion,
+  readCurrentItems,
+  restoreFtp,
+  verifyAgainstSnapshot,
+} from "./cleanup.js";
 import { SCENARIO_DAYS } from "./scenario.js";
 import { seedScenario } from "./seed.js";
-import { MANIFEST_FILE_NAME, readManifest, retireManifest, writeManifest } from "./seed-manifest.js";
+import {
+  MANIFEST_FILE_NAME,
+  readManifest,
+  retireManifest,
+  writeManifest,
+} from "./seed-manifest.js";
 import { openTestAthlete, type TestAthlete } from "./test-athlete.js";
 
 const scriptDirectory = import.meta.dirname;
@@ -48,14 +59,20 @@ function requireSnapshot(out: string): string {
   return path;
 }
 
-async function seedCommand(athlete: TestAthlete, out: string, only: string | undefined): Promise<void> {
+async function seedCommand(
+  athlete: TestAthlete,
+  out: string,
+  only: string | undefined,
+): Promise<void> {
   const snapshot = await readSnapshot(requireSnapshot(out));
   const manifestPath = join(out, MANIFEST_FILE_NAME);
   const keys = only === undefined ? null : keyList(only);
   const days =
     keys === null
       ? SCENARIO_DAYS
-      : SCENARIO_DAYS.filter((day) => keys.has(day.event?.key ?? "") || keys.has(day.ride?.key ?? ""));
+      : SCENARIO_DAYS.filter(
+          (day) => keys.has(day.event?.key ?? "") || keys.has(day.ride?.key ?? ""),
+        );
   const manifest = await seedScenario({
     athlete,
     snapshot,
@@ -75,9 +92,15 @@ async function statusCommand(athlete: TestAthlete, out: string): Promise<void> {
   const manifest = await readManifest(join(out, MANIFEST_FILE_NAME));
   const current = await readCurrentItems(athlete, snapshot, manifest);
   const plan = planDeletion({ snapshot, manifest, current, includeOrphans: false });
-  write(`manifest: ${manifest === null ? "none" : `${manifest.events.length} events, ${manifest.activities.length} activities`}`);
-  write(`on intervals.icu now: ${plan.events.length} manifest events, ${plan.activities.length} manifest activities`);
-  write(`orphans (synthetic, not in the manifest): ${plan.orphanEvents.length + plan.orphanActivities.length}`);
+  write(
+    `manifest: ${manifest === null ? "none" : `${manifest.events.length} events, ${manifest.activities.length} activities`}`,
+  );
+  write(
+    `on intervals.icu now: ${plan.events.length} manifest events, ${plan.activities.length} manifest activities`,
+  );
+  write(
+    `orphans (synthetic, not in the manifest): ${plan.orphanEvents.length + plan.orphanActivities.length}`,
+  );
   for (const line of (await verifyAgainstSnapshot(athlete, snapshot, manifest)).lines) write(line);
 }
 
@@ -85,7 +108,11 @@ function keyList(only: string): ReadonlySet<string> {
   return new Set(only.split(",").map((key) => key.trim()));
 }
 
-async function partialCleanupCommand(athlete: TestAthlete, out: string, only: string): Promise<void> {
+async function partialCleanupCommand(
+  athlete: TestAthlete,
+  out: string,
+  only: string,
+): Promise<void> {
   const snapshot = await readSnapshot(requireSnapshot(out));
   const manifestPath = join(out, MANIFEST_FILE_NAME);
   const manifest = await readManifest(manifestPath);
@@ -99,16 +126,26 @@ async function partialCleanupCommand(athlete: TestAthlete, out: string, only: st
     throw new Error(`the manifest lists no item with key ${[...keys].join(", ")}`);
   }
   const current = await readCurrentItems(athlete, snapshot, manifest);
-  await deletePlanned(athlete, planDeletion({ snapshot, manifest: selected, current, includeOrphans: false }), write);
+  await deletePlanned(
+    athlete,
+    planDeletion({ snapshot, manifest: selected, current, includeOrphans: false }),
+    write,
+  );
   await writeManifest(manifestPath, {
     ...manifest,
     events: manifest.events.filter((event) => !keys.has(event.key)),
     activities: manifest.activities.filter((activity) => !keys.has(activity.key)),
   });
-  write(`removed ${selected.events.length + selected.activities.length} items from ${manifestPath}; the rest stay seeded`);
+  write(
+    `removed ${selected.events.length + selected.activities.length} items from ${manifestPath}; the rest stay seeded`,
+  );
 }
 
-async function cleanupCommand(athlete: TestAthlete, out: string, includeOrphans: boolean): Promise<boolean> {
+async function cleanupCommand(
+  athlete: TestAthlete,
+  out: string,
+  includeOrphans: boolean,
+): Promise<boolean> {
   const snapshot = await readSnapshot(requireSnapshot(out));
   const manifestPath = join(out, MANIFEST_FILE_NAME);
   const manifest = await readManifest(manifestPath);
@@ -116,13 +153,16 @@ async function cleanupCommand(athlete: TestAthlete, out: string, includeOrphans:
   const plan = planDeletion({ snapshot, manifest, current, includeOrphans });
   const skipped = plan.orphanEvents.length + plan.orphanActivities.length;
   if (skipped > 0 && !includeOrphans) {
-    write(`${skipped} synthetic items are not in the manifest and were left; pass --include-orphans to delete them`);
+    write(
+      `${skipped} synthetic items are not in the manifest and were left; pass --include-orphans to delete them`,
+    );
   }
   await deletePlanned(athlete, plan, write);
   write(await restoreFtp(athlete, snapshot));
   const report = await verifyAgainstSnapshot(athlete, snapshot, manifest);
   for (const line of report.lines) write(line);
-  if (report.ok && manifest !== null) write(`manifest retired to ${await retireManifest(manifestPath, Date.now())}`);
+  if (report.ok && manifest !== null)
+    write(`manifest retired to ${await retireManifest(manifestPath, Date.now())}`);
   write(report.ok ? "CLEANUP VERIFIED" : "CLEANUP NOT VERIFIED");
   return report.ok;
 }
@@ -148,9 +188,11 @@ async function main(): Promise<void> {
   if (command === "snapshot") await snapshotCommand(athlete, out);
   else if (command === "seed") await seedCommand(athlete, out, values.only);
   else if (command === "status") await statusCommand(athlete, out);
-  else if (command === "cleanup" && values.only !== undefined) await partialCleanupCommand(athlete, out, values.only);
+  else if (command === "cleanup" && values.only !== undefined)
+    await partialCleanupCommand(athlete, out, values.only);
   else if (command === "cleanup") {
-    if (!(await cleanupCommand(athlete, out, values["include-orphans"] === true))) process.exitCode = 1;
+    if (!(await cleanupCommand(athlete, out, values["include-orphans"] === true)))
+      process.exitCode = 1;
   } else throw new TypeError(`unknown command ${command}\n\n${USAGE}`);
 }
 

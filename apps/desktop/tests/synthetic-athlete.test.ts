@@ -3,8 +3,17 @@ import { describe, expect, it } from "vitest";
 import { planDeletion } from "../scripts/synthetic-athlete/cleanup.js";
 import { encodeFitActivity } from "../scripts/synthetic-athlete/fit-writer.js";
 import { daemonSocketPathProblem } from "../scripts/synthetic-athlete/live-app.js";
-import { addDays, localDateOf, localTimeToEpochSeconds } from "../scripts/synthetic-athlete/local-time.js";
-import { rideTrace, workoutDescription, workoutSeconds, type WorkoutBlock } from "../scripts/synthetic-athlete/ride-profiles.js";
+import {
+  addDays,
+  localDateOf,
+  localTimeToEpochSeconds,
+} from "../scripts/synthetic-athlete/local-time.js";
+import {
+  rideTrace,
+  workoutDescription,
+  workoutSeconds,
+  type WorkoutBlock,
+} from "../scripts/synthetic-athlete/ride-profiles.js";
 import { SCENARIO_DAYS } from "../scripts/synthetic-athlete/scenario.js";
 import { placeScenarioDays } from "../scripts/synthetic-athlete/seed.js";
 import { testAthleteCredentials } from "../scripts/synthetic-athlete/test-athlete.js";
@@ -24,7 +33,14 @@ const THRESHOLD: readonly WorkoutBlock[] = [
 const START = 903_751_200;
 
 function fit(variant: Parameters<typeof rideTrace>[0]["variant"], power: boolean) {
-  const trace = rideTrace({ blocks: THRESHOLD, ftpWatts: 250, variant, power, outdoor: !power, seed: 7 });
+  const trace = rideTrace({
+    blocks: THRESHOLD,
+    ftpWatts: 250,
+    variant,
+    power,
+    outdoor: !power,
+    seed: 7,
+  });
   return {
     trace,
     bytes: encodeFitActivity({
@@ -46,7 +62,9 @@ describe("synthetic athlete FIT rides", () => {
     expect(decoded.sessions).toHaveLength(1);
     expect(decoded.laps).toHaveLength(10);
     expect(decoded.records).toHaveLength(workoutSeconds(THRESHOLD) + 1);
-    expect(trace.laps.map((lap) => lap.durationS)).toEqual([900, 480, 240, 480, 240, 480, 240, 480, 240, 600]);
+    expect(trace.laps.map((lap) => lap.durationS)).toEqual([
+      900, 480, 240, 480, 240, 480, 240, 480, 240, 600,
+    ]);
     const work = trace.samples.slice(900 + 60, 900 + 420).flatMap((sample) => sample.watts ?? []);
     const mean = work.reduce((sum, watts) => sum + watts, 0) / work.length;
     expect(mean).toBeGreaterThan(235);
@@ -55,15 +73,21 @@ describe("synthetic athlete FIT rides", () => {
 
   it("cuts rep three in half and skips rep four for the done-differently ride", () => {
     const { trace } = fit({ kind: "cut-short", repeatBlock: 1, cutRep: 2 }, true);
-    expect(trace.laps.map((lap) => lap.durationS)).toEqual([900, 480, 240, 480, 240, 240, 240, 600]);
+    expect(trace.laps.map((lap) => lap.durationS)).toEqual([
+      900, 480, 240, 480, 240, 240, 240, 600,
+    ]);
   });
 
   it("writes no power for the heart-rate-only ride", async () => {
     const { trace, bytes } = fit({ kind: "as-planned" }, false);
-    expect(trace.samples.every((sample) => sample.watts === null && sample.heartRate !== null)).toBe(true);
+    expect(
+      trace.samples.every((sample) => sample.watts === null && sample.heartRate !== null),
+    ).toBe(true);
     const decoded = await createFitDecoder().decode(bytes);
     expect(decoded.records.length).toBe(trace.samples.length);
-    const latitudes = trace.samples.flatMap((sample) => (sample.position === null ? [] : [sample.position.latitude]));
+    const latitudes = trace.samples.flatMap((sample) =>
+      sample.position === null ? [] : [sample.position.latitude],
+    );
     expect(latitudes).toHaveLength(trace.samples.length);
     expect(Math.min(...latitudes)).toBeGreaterThan(-48);
     expect(Math.max(...latitudes)).toBeLessThan(-44);
@@ -116,10 +140,21 @@ describe("synthetic athlete safety", () => {
       external_id,
     });
     const plan = planDeletion({
-      snapshot: { events: [event(1, "enduragent-synth-old")], activities: [activity("a1", "enduragent-seed-1")] },
+      snapshot: {
+        events: [event(1, "enduragent-synth-old")],
+        activities: [activity("a1", "enduragent-seed-1")],
+      },
       manifest: {
         events: [
-          { key: "k", id: 2, externalId: "enduragent-synth-k", date: "", category: "", name: "", purpose: "" },
+          {
+            key: "k",
+            id: 2,
+            externalId: "enduragent-synth-k",
+            date: "",
+            category: "",
+            name: "",
+            purpose: "",
+          },
           { key: "j", id: 3, externalId: "x", date: "", category: "", name: "", purpose: "" },
         ],
         activities: [

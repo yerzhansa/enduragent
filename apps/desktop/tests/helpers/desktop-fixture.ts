@@ -255,7 +255,9 @@ export async function launchDesktopFixture(input: {
   if (!existsSync(join(desktopRoot, "out/main/index.js"))) {
     throw new Error("desktop build output is required before launching the fixture");
   }
-  const base = await realpath(input.scratchRoot ?? (process.platform === "darwin" ? "/tmp" : tmpdir()));
+  const base = await realpath(
+    input.scratchRoot ?? (process.platform === "darwin" ? "/tmp" : tmpdir()),
+  );
   const scratch = await mkdtemp(join(base, "eap-"));
   const athleteHome = join(scratch, "h");
   const configDir = join(athleteHome, "config");

@@ -44,14 +44,18 @@ function loopPosition(distanceM: number): FitPosition {
   return {
     latitude,
     longitude:
-      SYNTHETIC_LOOP_CENTER.longitude + (degrees * Math.sin(angle)) / Math.cos((latitude * Math.PI) / 180),
+      SYNTHETIC_LOOP_CENTER.longitude +
+      (degrees * Math.sin(angle)) / Math.cos((latitude * Math.PI) / 180),
   };
 }
 
 export function workoutDescription(blocks: readonly WorkoutBlock[]): string {
   return blocks
     .map((block) => {
-      const header = block.repeat !== undefined && block.repeat > 1 ? `${block.label} ${block.repeat}x` : block.label;
+      const header =
+        block.repeat !== undefined && block.repeat > 1
+          ? `${block.label} ${block.repeat}x`
+          : block.label;
       const steps = block.steps.map((step) =>
         step.rampToPercent === undefined
           ? `- ${step.minutes}m ${step.percent}%`
@@ -70,7 +74,11 @@ export function workoutSeconds(blocks: readonly WorkoutBlock[]): number {
   );
 }
 
-function flatten(blocks: readonly WorkoutBlock[], ftpWatts: number, variant: RideVariant): FlatStep[] {
+function flatten(
+  blocks: readonly WorkoutBlock[],
+  ftpWatts: number,
+  variant: RideVariant,
+): FlatStep[] {
   const flat: FlatStep[] = [];
   const scale = variant.kind === "easier" ? variant.factor : 1;
   blocks.forEach((block, blockIndex) => {
@@ -84,7 +92,10 @@ function flatten(blocks: readonly WorkoutBlock[], ftpWatts: number, variant: Rid
         flat.push({
           durationS: Math.round(step.minutes * 60 * (shortened ? 0.5 : 1)),
           fromWatts,
-          toWatts: step.rampToPercent === undefined ? fromWatts : (step.rampToPercent * ftpWatts * scale) / 100,
+          toWatts:
+            step.rampToPercent === undefined
+              ? fromWatts
+              : (step.rampToPercent * ftpWatts * scale) / 100,
         });
       });
     }
@@ -96,7 +107,8 @@ function speedForWatts(watts: number): number {
   const resistance = ROLLING_RESISTANCE * SYSTEM_MASS_KG * GRAVITY;
   let speed = 8;
   for (let iteration = 0; iteration < 30; iteration += 1) {
-    const value = 0.5 * AIR_DENSITY * DRAG_AREA * speed ** 3 + resistance * speed - Math.max(watts, 20);
+    const value =
+      0.5 * AIR_DENSITY * DRAG_AREA * speed ** 3 + resistance * speed - Math.max(watts, 20);
     const slope = 1.5 * AIR_DENSITY * DRAG_AREA * speed ** 2 + resistance;
     speed -= value / slope;
   }
@@ -153,7 +165,12 @@ export function rideTrace(input: {
   }
   const last = samples.at(-1);
   if (last !== undefined) {
-    samples.push({ ...last, offsetS, distanceM, position: input.outdoor ? loopPosition(distanceM) : null });
+    samples.push({
+      ...last,
+      offsetS,
+      distanceM,
+      position: input.outdoor ? loopPosition(distanceM) : null,
+    });
   }
   return { samples, laps };
 }

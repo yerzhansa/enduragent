@@ -1,19 +1,23 @@
 import { randomInt } from "node:crypto";
-import { readActivities, readEvents, readRideSettings, type AthleteSnapshot } from "./athlete-snapshot.js";
+import {
+  readActivities,
+  readEvents,
+  readRideSettings,
+  type AthleteSnapshot,
+} from "./athlete-snapshot.js";
 import { encodeFitActivity } from "./fit-writer.js";
 import { addDays, localDateOf, localDateTimeText, localTimeToEpochSeconds } from "./local-time.js";
 import { rideTrace, workoutDescription, workoutSeconds } from "./ride-profiles.js";
-import type { ScenarioDay, ScenarioEvent, ScenarioFileRide, ScenarioManualRide } from "./scenario.js";
+import type {
+  ScenarioDay,
+  ScenarioEvent,
+  ScenarioFileRide,
+  ScenarioManualRide,
+} from "./scenario.js";
 import { writeManifest, type SeedManifest } from "./seed-manifest.js";
-import { SYNTHETIC_EXTERNAL_ID_PREFIX, type TestAthlete } from "./test-athlete.js";
+import { record, SYNTHETIC_EXTERNAL_ID_PREFIX, type TestAthlete } from "./test-athlete.js";
 
 const PLACEMENT_SEARCH_DAYS = 10;
-
-function record(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
 
 export function placeScenarioDays(
   days: readonly ScenarioDay[],
@@ -173,17 +177,27 @@ export async function seedScenario(input: {
   const events = await readEvents(athlete, oldest, newest);
   const activities = await readActivities(athlete, oldest, addDays(manifest.anchorDate, 1));
   const strangers = [
-    ...events.filter((event) => hasSyntheticExternalId(event.external_id) && !known.has(String(event.id))),
-    ...activities.filter((activity) => hasSyntheticExternalId(activity.external_id) && !known.has(activity.id)),
+    ...events.filter(
+      (event) => hasSyntheticExternalId(event.external_id) && !known.has(String(event.id)),
+    ),
+    ...activities.filter(
+      (activity) => hasSyntheticExternalId(activity.external_id) && !known.has(activity.id),
+    ),
   ];
   if (strangers.length > 0) {
     throw new Error(
       `${strangers.length} ${SYNTHETIC_EXTERNAL_ID_PREFIX}* items exist that the manifest does not list; run cleanup --include-orphans first`,
     );
   }
-  const ours = new Set([...manifest.events.map((event) => event.date), ...manifest.activities.map((activity) => activity.date)]);
+  const ours = new Set([
+    ...manifest.events.map((event) => event.date),
+    ...manifest.activities.map((activity) => activity.date),
+  ]);
   const occupied = new Set(
-    [...events.map((event) => event.start_date_local), ...activities.map((activity) => activity.start_date_local)]
+    [
+      ...events.map((event) => event.start_date_local),
+      ...activities.map((activity) => activity.start_date_local),
+    ]
       .map((value) => value.slice(0, 10))
       .filter((date) => !ours.has(date)),
   );
@@ -202,7 +216,8 @@ export async function seedScenario(input: {
           }),
         );
         eventId = Number(created.id);
-        if (!Number.isSafeInteger(eventId)) throw new Error(`event ${day.event.key} returned no id`);
+        if (!Number.isSafeInteger(eventId))
+          throw new Error(`event ${day.event.key} returned no id`);
         manifest.events.push({
           key: day.event.key,
           id: eventId,
@@ -222,7 +237,12 @@ export async function seedScenario(input: {
     if (ride === undefined || manifest.activities.some((entry) => entry.key === ride.key)) continue;
     const id =
       ride.kind === "file"
-        ? await uploadRide(athlete, ride, fitBytes(ride, date, timezone, manifest.ftpWatts, input.nowMs), eventId)
+        ? await uploadRide(
+            athlete,
+            ride,
+            fitBytes(ride, date, timezone, manifest.ftpWatts, input.nowMs),
+            eventId,
+          )
         : await createManual(athlete, ride, date);
     manifest.activities.push({
       key: ride.key,

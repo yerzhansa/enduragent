@@ -53,7 +53,10 @@ export function findEnvFile(start: string, explicit: string | undefined): string
   let directory = resolve(start);
   for (;;) {
     const candidate = join(directory, ".env");
-    if (existsSync(candidate) && parseEnvFile(readFileSync(candidate, "utf8")).has(TEST_ATHLETE_KEY)) {
+    if (
+      existsSync(candidate) &&
+      parseEnvFile(readFileSync(candidate, "utf8")).has(TEST_ATHLETE_KEY)
+    ) {
       return candidate;
     }
     const parent = dirname(directory);
@@ -116,7 +119,7 @@ async function call(
   return { status: response.status, json };
 }
 
-function record(value: unknown): Record<string, unknown> {
+export function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
@@ -143,8 +146,11 @@ export async function openTestAthlete(input: {
     async requireOk(method, path, options) {
       const response = await request(method, path, options);
       if (response.status < 200 || response.status >= 300) {
-        const detail = typeof response.json === "string" ? response.json : JSON.stringify(response.json);
-        throw new Error(`intervals.icu ${method} ${path} answered ${response.status}: ${detail.slice(0, 300)}`);
+        const detail =
+          typeof response.json === "string" ? response.json : JSON.stringify(response.json);
+        throw new Error(
+          `intervals.icu ${method} ${path} answered ${response.status}: ${detail.slice(0, 300)}`,
+        );
       }
       return response.json;
     },
@@ -153,7 +159,10 @@ export async function openTestAthlete(input: {
     },
     redact(text) {
       const basic = Buffer.from(`API_KEY:${apiKey}`).toString("base64");
-      return text.replaceAll(basic, "[redacted]").replaceAll(apiKey, "[redacted]").replaceAll(athleteId, "[athlete]");
+      return text
+        .replaceAll(basic, "[redacted]")
+        .replaceAll(apiKey, "[redacted]")
+        .replaceAll(athleteId, "[athlete]");
     },
   };
 }

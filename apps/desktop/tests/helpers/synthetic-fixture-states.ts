@@ -48,7 +48,9 @@ interface InspectionState {
 
 async function planWorkouts(backend: PlanCreationBackend, planId: string) {
   return (await backend.physicalWorkouts(planId))
-    .flatMap((workout) => (workout.dateKey === null ? [] : [{ ...workout, dateKey: workout.dateKey }]))
+    .flatMap((workout) =>
+      workout.dateKey === null ? [] : [{ ...workout, dateKey: workout.dateKey }],
+    )
     .sort((left, right) => left.dateKey - right.dateKey);
 }
 
@@ -181,7 +183,12 @@ const ftpDrift: Prepare = async (backend) => {
 
 function isEventWorkout(structureJson: string): boolean {
   const structure: unknown = JSON.parse(structureJson);
-  return structure !== null && typeof structure === "object" && "kind" in structure && structure.kind === "event";
+  return (
+    structure !== null &&
+    typeof structure === "object" &&
+    "kind" in structure &&
+    structure.kind === "event"
+  );
 }
 
 const raceDay: Prepare = async (backend) => {
@@ -214,25 +221,29 @@ export const FIXTURE_STATES: Readonly<Record<string, CalendarState | InspectionS
   "plan-running": {
     kind: "calendar",
     view: "calendar",
-    description: "Calendar week 2 of a running Plan: done as planned, done differently, Is this it?, missed, extra",
+    description:
+      "Calendar week 2 of a running Plan: done as planned, done differently, Is this it?, missed, extra",
     prepare: runningPlan,
   },
   "ride-match-suggested": {
     kind: "calendar",
     view: "activity-review",
-    description: "Activity review: a ride suggested for a Plan workout, waiting for Yes / No / another day",
+    description:
+      "Activity review: a ride suggested for a Plan workout, waiting for Yes / No / another day",
     prepare: suggestedMatch,
   },
   "ride-verdict": {
     kind: "calendar",
     view: "activity-review",
-    description: "Activity review: a confirmed threshold ride; opening it writes a scripted coach verdict",
+    description:
+      "Activity review: a confirmed threshold ride; opening it writes a scripted coach verdict",
     prepare: verdictRide,
   },
   "ftp-drift-proposal": {
     kind: "calendar",
     view: "activity-review",
-    description: "FTP history: 14 days of eFTP 291 W over FTP 282 W, the coach proposes 288 W (fake intervals.icu)",
+    description:
+      "FTP history: 14 days of eFTP 291 W over FTP 282 W, the coach proposes 288 W (fake intervals.icu)",
     prepare: ftpDrift,
     reveal: openFtpProposal,
   },
@@ -327,7 +338,11 @@ function fixtureInput(script: PlanCreationBackend["script"], hidden: boolean, sc
 
 async function launchInspection(state: InspectionState, hidden: boolean, scratch: string) {
   const fixture = await launchDesktopFixture(
-    fixtureInput(createPlanInspectionFixtureScript(inspectionAthleteState(state.fixture)), hidden, scratch),
+    fixtureInput(
+      createPlanInspectionFixtureScript(inspectionAthleteState(state.fixture)),
+      hidden,
+      scratch,
+    ),
   );
   try {
     const { browser, page } = await connect(fixture, null);
@@ -396,7 +411,9 @@ export async function launchFixtureState(input: {
 }): Promise<RunningFixtureState> {
   const state = FIXTURE_STATES[input.name];
   if (state === undefined) {
-    throw new TypeError(`unknown fixture state ${input.name}; known: ${Object.keys(FIXTURE_STATES).join(", ")}`);
+    throw new TypeError(
+      `unknown fixture state ${input.name}; known: ${Object.keys(FIXTURE_STATES).join(", ")}`,
+    );
   }
   const scratch = await mkdtemp(join(input.scratchRoot, "fixture-"));
   try {
