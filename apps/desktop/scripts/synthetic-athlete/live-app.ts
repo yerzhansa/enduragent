@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { createWriteStream, type WriteStream } from "node:fs";
+import { createWriteStream, existsSync, readFileSync, type WriteStream } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -68,6 +68,24 @@ export function daemonSocketPathProblem(
     : `the app home is too deep: the daemon's Unix socket ${socketPath} is ${bytes} bytes and this platform allows ${UNIX_SOCKET_PATH_MAX_BYTES}; pass --home with a shorter directory`;
 }
 
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+export function homeInUseBy(handlePath: string): number | null {
+  if (!existsSync(handlePath)) return null;
+  const handle: unknown = JSON.parse(readFileSync(handlePath, "utf8"));
+  const pid = handle !== null && typeof handle === "object" && "pid" in handle ? handle.pid : null;
+  return typeof pid === "number" && Number.isSafeInteger(pid) && pid > 0 && processAlive(pid)
+    ? pid
+    : null;
+}
+
 export async function prepareHome(root: string): Promise<AppHome> {
   const home = {
     root,
@@ -78,6 +96,12 @@ export async function prepareHome(root: string): Promise<AppHome> {
   };
   const problem = daemonSocketPathProblem(home.athleteHome);
   if (problem !== null) throw new Error(problem);
+  const owner = homeInUseBy(home.handlePath);
+  if (owner !== null) {
+    throw new Error(
+      `${root} is in use by a running app (pid ${owner}, see handle.json); connect to it over CDP or pass another --home`,
+    );
+  }
   await mkdir(home.athleteHome, { recursive: true, mode: 0o700 });
   await mkdir(home.userData, { recursive: true, mode: 0o700 });
   return home;

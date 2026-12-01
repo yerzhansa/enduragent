@@ -2,13 +2,14 @@ import { mkdir, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Browser, Page } from "@playwright/test";
+import { FIXTURE_STATES, launchFixtureState } from "./synthetic-fixture-states.js";
 import {
-  FIXTURE_STATES,
-  launchFixtureState,
-} from "../../tests/helpers/synthetic-fixture-states.js";
-import { BUILD_COMMAND, DESKTOP_ROOT, staleDesktopBuild } from "./desktop-build.js";
-import { openLiveApp, prepareHome, writeHandle } from "./live-app.js";
-import { findEnvFile, openTestAthlete } from "./test-athlete.js";
+  BUILD_COMMAND,
+  DESKTOP_ROOT,
+  staleDesktopBuild,
+} from "../../scripts/synthetic-athlete/desktop-build.js";
+import { openLiveApp, prepareHome, writeHandle } from "../../scripts/synthetic-athlete/live-app.js";
+import { findEnvFile, openTestAthlete } from "../../scripts/synthetic-athlete/test-athlete.js";
 
 const USAGE = `Launch the real desktop app (built from this checkout) against a synthetic athlete.
 
