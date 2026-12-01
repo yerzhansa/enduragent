@@ -4,8 +4,10 @@ import {
   FAKE_SETTINGS_EXTRA,
   SETTINGS_READ_ONLY_GRANT,
 } from "../../../apps/desktop/tests/helpers/icu-ftp-fake.js";
+import { encodeIntervalsOAuthCredential } from "../../core/src/intervals-credential.js";
 import { storeOwnerFingerprint } from "../src/account-identity.js";
 import { createIcuSportSettingsPort, signInMayNotChangeSettings } from "../src/one-ftp-icu.js";
+import { createOneFtpWiring } from "../src/one-ftp-wiring.js";
 import { RIDE, ftpHarness, msOf } from "./one-ftp-harness.js";
 
 async function confirming() {
@@ -397,6 +399,28 @@ describe("one FTP: the intervals.icu sport settings endpoint", () => {
       );
       expect(error).toBeInstanceOf(Error);
       expect(signInMayNotChangeSettings(port, error)).toBe(refused);
+    },
+  );
+
+  it.each([
+    [encodeIntervalsOAuthCredential("fixture-browser-sign-in"), "oauth"],
+    ["fixture-api-key", "api-key"],
+    ["", null],
+  ] as const)(
+    "reads the kind of sign-in from the stored intervals.icu credential (%#)",
+    (apiKey, kind) => {
+      const wiring = createOneFtpWiring({
+        store: {} as never,
+        readClient: () => null,
+        todayDateKey: () => 19980301,
+        now: () => 0,
+        dateKeyOfMs: () => 19980301,
+        identity: { newUlid: () => "fixture-id" },
+        logger: { warn: () => undefined },
+        closing: () => false,
+        intervals: () => ({ apiKey, athleteId: "i101" }),
+      });
+      expect(wiring.parts.icu.credentialKind()).toBe(kind);
     },
   );
 });
