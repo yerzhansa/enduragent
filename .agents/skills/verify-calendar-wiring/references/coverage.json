@@ -1,8 +1,8 @@
 {
-  "syncCommit": "96031cc80",
+  "syncCommit": "912b8dbe6",
   "fingerprints": {
     "apps/desktop-renderer/src/page-wiring.ts :: export function refreshOpenFtpQuestion(": "30910dedbd9a",
-    "apps/desktop-renderer/src/page-wiring.ts :: export function refreshOpenCalendarPage(": "35f514017649",
+    "apps/desktop-renderer/src/page-wiring.ts :: export function refreshOpenCalendarPage(": "39c2b347791c",
     "apps/desktop-renderer/src/boot.ts :: refreshTrainingContext: async () =>": "adea4329eaec",
     "apps/desktop-renderer/src/chat/controller.ts :: refreshPlanCreation() {": "da1afd343021",
     "apps/desktop-renderer/src/chat/controller.ts :: editPlanCreation(answerKey) {": "552052fa6525",
@@ -27,7 +27,7 @@
     "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarDetailsActions(": "9bcd00e7095c",
     "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarChangeActions(": "f34e86d1d10c",
     "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarMoveActions(": "d778d62a998d",
-    "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarActions(": "1364ff29a062",
+    "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarActions(": "a7bd4b977ef6",
     "apps/desktop-renderer/src/calendar/wiring.ts :: const dispose = store.subscribe(": "a8f6f059add1",
     "apps/desktop-renderer/src/calendar/workout-opener.ts :: export function createWorkoutOpener(": "56dad2c8c523"
   }

@@ -7,7 +7,7 @@ description: Model-check the desktop renderer controller and store wiring for Ca
 
 The backend state machines behind Calendar and Activity review live in `verify-calendar-machines`. This skill verifies the renderer controller and store wiring that sits above them: how async syncs, FTP reloads, lap-read polling, file-landing callbacks, and open Calendar sheets interleave across `await` boundaries and microtasks.
 
-Sync commit: `96031cc80`. Every model action, code fact, and function fingerprint in `references/coverage.json` was last confirmed at that commit.
+Sync commit: `912b8dbe6`. Every model action, code fact, and function fingerprint in `references/coverage.json` was last confirmed at that commit.
 
 ## When to run it
 
@@ -16,7 +16,7 @@ Run the check before and after changing any file in the coverage table below. If
 To check git history for covered files since the sync commit:
 
 ```bash
-git log --oneline 96031cc80..HEAD -- apps/desktop-renderer/src/page-wiring.ts apps/desktop-renderer/src/boot.ts apps/desktop-renderer/src/chat/controller.ts apps/desktop-renderer/src/activity-review/ftp-controller.ts apps/desktop-renderer/src/activity-review/ride-detail-controller.ts apps/desktop-renderer/src/activity-review/wiring.ts apps/desktop-renderer/src/calendar/wiring.ts apps/desktop-renderer/src/calendar/workout-opener.ts
+git log --oneline 912b8dbe6..HEAD -- apps/desktop-renderer/src/page-wiring.ts apps/desktop-renderer/src/boot.ts apps/desktop-renderer/src/chat/controller.ts apps/desktop-renderer/src/activity-review/ftp-controller.ts apps/desktop-renderer/src/activity-review/ride-detail-controller.ts apps/desktop-renderer/src/activity-review/wiring.ts apps/desktop-renderer/src/calendar/wiring.ts apps/desktop-renderer/src/calendar/workout-opener.ts
 ```
 
 ## Run
