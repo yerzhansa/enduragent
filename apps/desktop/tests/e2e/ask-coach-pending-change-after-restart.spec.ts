@@ -88,8 +88,14 @@ test("sends the ride question to Chat, not into a Plan change left pending befor
       /^What do you make of my ride “Synthetic road ride” on [^\n]+\?$/u,
     );
     const question = await composer.inputValue();
+    const chatBefore = scenario.backend.chatSubmissions;
     await page.getByRole("button", { name: "Send message", exact: true }).click();
 
+    await expect
+      .poll(() => scenario.backend.chatSubmissions, {
+        message: "the ride question did not reach the coach in Chat",
+      })
+      .toBeGreaterThan(chatBefore);
     await expect(
       page.locator(".chat-message--athlete").filter({ hasText: question }),
       "the ride question did not reach Chat as the athlete's message",
