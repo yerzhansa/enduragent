@@ -139,7 +139,17 @@ export function startActivityReview(
       void ftp.load();
     });
   };
+  let opening: string | null = null;
   store.getState().bindActivityReviewActions({
+    openRide: (activityId) => {
+      if (store.getState().activeView === "activity-review") {
+        controller.select(activityId);
+        return;
+      }
+      opening = activityId;
+      store.getState().setActiveView("activity-review");
+      opening = null;
+    },
     refresh: () => {
       refreshRides();
       void review.refresh();
@@ -168,10 +178,10 @@ export function startActivityReview(
   let shown: string | null = null;
   const dispose = store.subscribe((state, previous) => {
     if (state.activeView === "activity-review" && previous.activeView !== "activity-review") {
-      void controller.open();
+      void controller.open(opening);
       void ftp.load();
     }
-    const next = shownRideId(state);
+    const next = shownRideId(store.getState());
     if (next === shown) return;
     shown = next;
     void review.show(next);

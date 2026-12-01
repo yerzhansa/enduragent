@@ -1881,6 +1881,7 @@
     "calendar": {
       "activity": {
         "extra": "额外",
+        "open": "在活动回顾中打开{{day}}的{{name}}",
         "untitled": "骑行"
       },
       "approve": {

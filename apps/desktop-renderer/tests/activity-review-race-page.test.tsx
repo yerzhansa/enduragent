@@ -108,6 +108,7 @@ function reviewOf(activityId: string): RideReviewState {
 
 function actions(): ActivityReviewActions {
   return {
+    openRide: vi.fn(),
     refresh: vi.fn(),
     select: vi.fn(),
     change: vi.fn(),

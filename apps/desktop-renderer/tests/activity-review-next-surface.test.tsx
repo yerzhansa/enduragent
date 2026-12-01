@@ -47,6 +47,7 @@ interface Bound {
 function bound(): Bound {
   return {
     review: {
+      openRide: vi.fn(),
       refresh: vi.fn(),
       select: vi.fn(),
       change: vi.fn(),

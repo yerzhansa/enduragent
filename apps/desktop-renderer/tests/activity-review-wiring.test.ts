@@ -86,7 +86,18 @@ function started(
     call.mock.calls.flatMap(([, params]) => (params.action === "read" ? [params] : []));
   const count = (action: string) =>
     call.mock.calls.filter(([, params]) => params.action === action).length;
-  return { dispose, actions, calendarReads, detailReads, count };
+  const marker = () => call.mock.calls.length;
+  const readsOf = (actions: readonly string[], from: number) =>
+    call.mock.calls
+      .slice(from)
+      .flatMap(([, params]) =>
+        actions.includes(params.action) && params.activityId !== undefined
+          ? [params.activityId]
+          : [],
+      );
+  const reviewReads = (from = 0) => readsOf(["read-review", "write-verdict", "check-file"], from);
+  const rideReads = (from = 0) => readsOf(["ride-plan-detail"], from);
+  return { dispose, actions, calendarReads, detailReads, count, marker, reviewReads, rideReads };
 }
 
 afterEach(() => {
@@ -320,6 +331,31 @@ describe("the Activity review wiring", () => {
     await vi.waitFor(() => expect(rideReads()).toBe(2));
     await vi.waitFor(() => expect(detailPolls()).toBe(1));
     dispose();
+  });
+
+  it("opens a ride chosen on the Calendar, and reads no other ride on the way", async () => {
+    const shown = [ride("a", TODAY), ride("b", 19980819), ride("c", 19980812)];
+    const test = started(null, (params) => (params.action === "rides" ? rides(shown) : undefined));
+    store.getState().setActiveView("activity-review");
+    await vi.waitFor(() => expect(store.getState().activityReview.kind).toBe("ready"));
+    store.getState().activityReviewActions?.select(rideId("b"));
+    await vi.waitFor(() => expect(test.reviewReads()).toContain(rideId("b")));
+    store.getState().setActiveView("calendar");
+    const from = test.marker();
+
+    store.getState().activityReviewActions?.openRide(rideId("c"));
+
+    expect(store.getState().activeView).toBe("activity-review");
+    await vi.waitFor(() => {
+      const state = store.getState().activityReview;
+      expect(state.kind === "ready" && state.refresh === "idle").toBe(true);
+    });
+    const review = store.getState().activityReview;
+    expect(review.kind === "ready" ? review.selectedId : null).toBe(rideId("c"));
+    await vi.waitFor(() => expect(test.reviewReads(from)).toContain(rideId("c")));
+    expect(new Set(test.reviewReads(from))).toEqual(new Set([rideId("c")]));
+    expect(new Set(test.rideReads(from))).toEqual(new Set([rideId("c")]));
+    test.dispose();
   });
 
   it("opens the Calendar on the ride's week from Show in calendar", async () => {

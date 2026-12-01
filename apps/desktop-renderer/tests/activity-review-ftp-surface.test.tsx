@@ -75,6 +75,7 @@ function ftpRead(extra: Partial<PlanCalendarFtpRead> = {}): PlanCalendarFtpRead 
 
 function reviewActions(): ActivityReviewActions {
   return {
+    openRide: vi.fn(),
     refresh: vi.fn(),
     select: vi.fn(),
     change: vi.fn(),
