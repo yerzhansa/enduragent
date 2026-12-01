@@ -249,12 +249,13 @@ export async function launchDesktopFixture(input: {
   readonly sessionTimezonePinned?: false | "embedded" | "legacy";
   readonly extraEnv?: Readonly<Record<string, string>>;
   readonly invocations?: InvocationCoordinator;
+  readonly scratchRoot?: string;
 }): Promise<RunningDesktopFixture> {
   if (!/^[A-Za-z0-9_-]{43}$/.test(input.token)) throw new TypeError("invalid fixture token");
   if (!existsSync(join(desktopRoot, "out/main/index.js"))) {
     throw new Error("desktop build output is required before launching the fixture");
   }
-  const base = await realpath(process.platform === "darwin" ? "/tmp" : tmpdir());
+  const base = await realpath(input.scratchRoot ?? (process.platform === "darwin" ? "/tmp" : tmpdir()));
   const scratch = await mkdtemp(join(base, "eap-"));
   const athleteHome = join(scratch, "h");
   const configDir = join(athleteHome, "config");
