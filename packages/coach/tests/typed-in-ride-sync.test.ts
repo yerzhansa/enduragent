@@ -72,7 +72,7 @@ function json(value: unknown): Response {
 }
 
 /** A ZIP with stored (uncompressed) entries, as small as intervals.icu's bulk download needs. */
-function storedZip(entries: ReadonlyArray<readonly [string, Uint8Array]>): Uint8Array {
+function storedZip(entries: ReadonlyArray<readonly [string, Uint8Array]>): Uint8Array<ArrayBuffer> {
   const locals: Buffer[] = [];
   const centrals: Buffer[] = [];
   let offset = 0;
