@@ -5,6 +5,7 @@ import {
   icuCopyOnRun,
   icuSightingKey,
   icuCopyPutBack,
+  icuFingerprintParts,
   icuSighting,
   planWorkoutFingerprint,
   readIcuCopies,
@@ -255,9 +256,11 @@ export async function keepChange(
   }
   const version = intervalsVersion(current.event, found.workout);
   const minutes = version.durationS === null ? undefined : Math.round(version.durationS / 60);
+  const baseline = icuFingerprintParts(found.card.baseline.readBack.fingerprint);
   const stepsReplaced =
     contentOf(found.workout.structureJson).content !== undefined &&
-    version.description !== planVersion(found.workout, deps.describe).description;
+    baseline !== null &&
+    version.description !== baseline.description;
   const unchanged =
     !stepsReplaced &&
     version.dateKey === found.workout.dateKey &&

@@ -98,4 +98,17 @@ describe("Keep your version of a workout whose steps changed in intervals.icu", 
     expect(card.name).toBe("Endurance ride (outdoor loop)");
     expect(card.content).toEqual(steps);
   });
+
+  it("keeps the Plan's steps on a rename kept after the FTP left intervals.icu", async () => {
+    const { test, planId, planWorkoutId, event } = await sentWorkout();
+    const steps = (await cardOf(test, planWorkoutId)).content;
+    test.calendar.editByAthlete(event.id, { name: "Endurance ride (outdoor loop)" });
+    await test.drain.kick();
+    await test.setFtp(null, "1998-09-02T08:00:00.000+00:00");
+    expect(await choose(test, "keep-change", { planId, planWorkoutId })).toEqual({
+      status: "change-resolved",
+      outcome: "kept",
+    });
+    expect((await cardOf(test, planWorkoutId)).content).toEqual(steps);
+  });
 });
