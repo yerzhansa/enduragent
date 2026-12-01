@@ -1,5 +1,37 @@
 # @enduragent/core
 
+## 0.3.1
+
+### Patch Changes
+
+- e9a83f0: User-facing: This update includes security fixes and behind-the-scenes updates across the desktop app and coach.
+
+  Consolidate Dependabot npm security patches and routine dependency updates, including `i18next` v26 and transitive runtime security fixes.
+
+- Updated dependencies [02c24dc]
+- Updated dependencies [6aa5509]
+- Updated dependencies [d391582]
+- Updated dependencies [60958eb]
+- Updated dependencies [e9a83f0]
+- Updated dependencies [a7c8623]
+- Updated dependencies [d38521f]
+- Updated dependencies [1a721ff]
+- Updated dependencies [96031cc]
+- Updated dependencies [5b012df]
+- Updated dependencies [6e4c3d4]
+- Updated dependencies [ab71bf1]
+- Updated dependencies [f39b75b]
+- Updated dependencies [1b7a32a]
+- Updated dependencies [5b012df]
+- Updated dependencies [73dff86]
+- Updated dependencies [65f9ad9]
+- Updated dependencies [ca31247]
+- Updated dependencies [8f35038]
+  - @enduragent/i18n@0.5.0
+  - @enduragent/engine@0.3.0
+  - @enduragent/coach-contract@0.4.0
+  - @enduragent/kernel@0.3.0
+
 ## 0.3.0
 
 ### Minor Changes

@@ -1,5 +1,20 @@
 # @enduragent/kernel-node
 
+## 0.1.6
+
+### Patch Changes
+
+- e9a83f0: User-facing: This update includes security fixes and behind-the-scenes updates across the desktop app and coach.
+
+  Consolidate Dependabot npm security patches and routine dependency updates, including `i18next` v26 and transitive runtime security fixes.
+
+- d38521f: The coach drops the code that only the old Plan and Training pages and the old Chat planning flows used. That covers the legacy planning operations and lifecycle, the cycling draft builder, the planning request intake, the race outcome code and most of the race course code, the Training page's activity analysis, and the kernel repositories nothing reads any more. The RPC methods `getPlanState`, `executePlanTransition`, `createPlanningRequest`, `createWorkoutPlanningRequest`, `getPlanningRequest`, `retryPlanningRequest`, `resumePlanningRequests`, `getActivityAnalysis` and `plan.history` are gone, with the `coach.planProgress` notification and the PL-T and PL-S ids. `listPlanningRequests` stays as Chat's Plan creation read. Every table and migration stays.
+- Updated dependencies [e9a83f0]
+- Updated dependencies [d38521f]
+- Updated dependencies [5b012df]
+- Updated dependencies [8f35038]
+  - @enduragent/kernel@0.3.0
+
 ## 0.1.5
 
 ### Patch Changes

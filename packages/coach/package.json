@@ -1,6 +1,6 @@
 {
   "name": "@enduragent/coach",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Private Node composition root for governed Reference layer sync orchestration.",
   "type": "module",
@@ -53,13 +53,13 @@
     "@opentelemetry/resources": "2.12.0",
     "@opentelemetry/sdk-trace-base": "2.12.0",
     "intervals-icu-api": "0.4.0",
-    "ws": "^8.21.3",
-    "yaml": "^2.9.0"
+    "ws": "^8.23.0",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@enduragent/coach-client": "workspace:*",
     "@types/node": "^25.6.0",
-    "@types/ws": "^8.18.1",
+    "@types/ws": "^8.18.2",
     "tsup": "^8.4.0",
     "typescript": "^6.0.2",
     "vitest": "^4.1.11"

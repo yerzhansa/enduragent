@@ -1,5 +1,12 @@
 # duathlon-coach
 
+## 0.0.8
+
+### Patch Changes
+
+- Updated dependencies [e9a83f0]
+  - @enduragent/sport-duathlon@0.0.8
+
 ## 0.0.7
 
 ### Patch Changes

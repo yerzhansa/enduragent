@@ -1,6 +1,6 @@
 {
   "name": "@enduragent/coach-contract",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Engine/UI contract seam: CoachEngine interface, request/response schemas, TurnEvent union, AthleteState, protocol version, exit codes.",
   "type": "module",
@@ -26,7 +26,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "zod": "^4.5.4"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^25.6.0",
