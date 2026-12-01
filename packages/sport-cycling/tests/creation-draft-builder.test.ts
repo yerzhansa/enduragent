@@ -439,12 +439,44 @@ describe("creation draft builder", () => {
           ? { mode, weeklyHoursLimit: 1.5, longestWorkoutHours: 2, usableWeekdays: [1] }
           : { mode, weeklyHoursLimit: 1.5, longestWorkoutHours: 2 };
       const draft = build(value);
-      expect(draft.weeks[0]?.workouts).toMatchObject([
-        { date: "1998-08-25", kind: "event", minutes: 60, pinned: true },
-        { minutes: 30 },
-      ]);
+      const event = { date: "1998-08-25", kind: "event", minutes: 60, pinned: true };
+      expect(draft.weeks[0]?.workouts).toMatchObject(
+        mode === "fixed"
+          ? [{ date: "1998-08-24", minutes: 30 }, event]
+          : [event, { date: null, minutes: 30 }],
+      );
     },
   );
+
+  it("lists a week's fixed-day rows in date order around the pinned Event", () => {
+    const value = input();
+    value.answers.goal = { kind: "event", name: "Autumn ride", date: "1998-08-28" };
+    value.answers.availability = {
+      mode: "fixed",
+      weeklyHoursLimit: 6,
+      longestWorkoutHours: 3,
+      usableWeekdays: [1, 3, 5, 6],
+    };
+    const draft = build(value);
+    expect(draft.weeks[0]?.workouts.map(({ date, kind }) => [date, kind])).toEqual([
+      ["1998-08-24", "hard"],
+      ["1998-08-26", "endurance"],
+      ["1998-08-28", "event"],
+      ["1998-08-29", "long"],
+    ]);
+  });
+
+  it("lists a flexible week's dated rows first and keeps undated rows in template order", () => {
+    const value = input();
+    value.answers.goal = { kind: "event", name: "Autumn ride", date: "1998-08-28" };
+    const draft = build(value);
+    expect(draft.weeks[0]?.workouts.map(({ date, kind }) => [date, kind])).toEqual([
+      ["1998-08-28", "event"],
+      [null, "hard"],
+      [null, "endurance"],
+      [null, "long"],
+    ]);
+  });
 
   it("uses civil weeks across leap day and rejects sub-minute capacity", () => {
     const value = input();
