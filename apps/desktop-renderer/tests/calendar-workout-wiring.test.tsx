@@ -62,7 +62,9 @@ function connected(
       [week(1, 19980112), week(2, 19980119)],
       [
         workout(1, 19980116, { name: "Tempo", noteEditable: true }),
-        ...(options.laterWorkout === true ? [workout(2, 19980210, { name: "Long endurance" })] : []),
+        ...(options.laterWorkout === true
+          ? [workout(2, 19980210, { name: "Long endurance" })]
+          : []),
       ],
     ),
   );
@@ -382,15 +384,10 @@ describe("opening the Calendar from Chat", () => {
       () => state().calendarMoveActions?.request(PLAN_ID, workoutId(1), 19980117, false),
       () => state().calendarMove.kind,
     ],
-    [
-      "Approve",
-      () => state().calendarApproveActions?.open({ kind: "first-weeks" }),
-      // This read has no weeks waiting, so the landing read closes Approve by itself.
-      null,
-    ],
+    ["Approve", () => state().calendarApproveActions?.open({ kind: "first-weeks" }), null],
   ] as const)(
-    "%s, opened on the Calendar while an Open workout read is still in flight, stays open with no workout sheet over it",
-    async (_name, openSheet, sheetKind) => {
+    "%s, opened on the Calendar while an Open workout read is still in flight, gets no workout sheet over it",
+    async (_name, openSheet, keptSheetKind) => {
       const test = connected({ deferReads: true });
       state().setActiveView("calendar");
       await test.answerDeferred();
@@ -398,7 +395,7 @@ describe("opening the Calendar from Chat", () => {
       await settled();
       openSheet();
       await test.answerDeferred();
-      if (sheetKind !== null) expect(sheetKind()).not.toBe("closed");
+      if (keptSheetKind !== null) expect(keptSheetKind()).not.toBe("closed");
       expect(state().calendarWorkout).toEqual(WORKOUT_CARD_CLOSED);
       test.dispose();
     },
