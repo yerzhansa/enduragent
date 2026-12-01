@@ -25,6 +25,7 @@ import {
   type PendingApproval,
 } from "../../calendar/approval";
 import type { ApproveSheetState } from "../../calendar/approve-controller";
+import { FtpSheet } from "../activity-review/FtpSheet";
 import { ApproveSheet, type ApproveSheetPhase, type ApproveSheetReplace } from "./ApproveSheet";
 import type { PlanCalendarStartFtp, PlanCalendarWorkout } from "@enduragent/coach-contract";
 import { CalendarGrid, type CalendarMoving } from "./CalendarGrid";
@@ -434,6 +435,16 @@ function useLandingMove(
   return move.kind === "closed" && landing !== null && landing.read === read ? landing.view : null;
 }
 
+function FtpLayer(): ReactElement {
+  const state = useEnduragentStore((store) => store.ftpPanel);
+  const actions = useEnduragentStore((store) => store.ftpActions);
+  useEffect(() => {
+    actions?.close();
+    return () => actions?.close();
+  }, [actions]);
+  return <FtpSheet state={state} actions={actions} className="top-13" />;
+}
+
 function WorkoutLayer(props: {
   readonly read: PlanCalendarRead;
   readonly onMove: (planId: string, workout: PlanCalendarWorkout, toDateKey: number) => void;
@@ -441,6 +452,7 @@ function WorkoutLayer(props: {
 }): ReactElement | null {
   const state = useEnduragentStore((store) => store.calendarWorkout);
   const actions = useEnduragentStore((store) => store.calendarWorkoutActions);
+  const ftpActions = useEnduragentStore((store) => store.ftpActions);
   const open = state.kind === "closed" ? null : state;
   const workout =
     open === null || props.read.plan?.planId !== open.planId
@@ -455,17 +467,21 @@ function WorkoutLayer(props: {
   if (open === null || workout === undefined || gone) return null;
   const day = firstDropDay(props.read, workout);
   return (
-    <WorkoutSheet
-      key={workout.id}
-      workout={workout}
-      read={props.read}
-      canMove={day !== null}
-      onMove={() => {
-        if (day !== null) props.onMove(open.planId, workout, day);
-      }}
-      onAsk={(draft) => actions?.askCoach(draft)}
-      onClose={() => props.onClose(workout.id)}
-    />
+    <>
+      <WorkoutSheet
+        key={workout.id}
+        workout={workout}
+        read={props.read}
+        canMove={day !== null}
+        onMove={() => {
+          if (day !== null) props.onMove(open.planId, workout, day);
+        }}
+        onAsk={(draft) => actions?.askCoach(draft)}
+        onOpenFtp={() => ftpActions?.open()}
+        onClose={() => props.onClose(workout.id)}
+      />
+      <FtpLayer />
+    </>
   );
 }
 
