@@ -1112,6 +1112,34 @@ describe("chat surface", () => {
       expect(context).not.toHaveTextContent(/Fitness|Fatigue|Form|Memory|Updated|Fresh 2m/u);
     });
 
+    it("counts a single recent cycling activity in the singular", () => {
+      act(() => {
+        useEnduragentStore.setState({
+          training: {
+            ...EMPTY_TRAINING_SURFACE,
+            status: "ready",
+            trainingContext: {
+              ...EMPTY_TRAINING_SURFACE.trainingContext,
+              cyclingLoad: {
+                kind: "computed",
+                asOf: "1998-08-24",
+                source: "intervals.icu",
+                windowDays: 7,
+                value: 38,
+                activityCount: 1,
+                missingLoadCount: 0,
+              },
+            },
+          },
+        });
+      });
+
+      render(<Harness />);
+      const context = screen.getByRole("complementary", { name: "Training context" });
+      expect(context).toHaveTextContent("1 cycling activity · 7 days");
+      expect(context).not.toHaveTextContent("1 cycling activities");
+    });
+
     it("keeps unavailable and saved-context states explicit", () => {
       render(<Harness />);
       expect(screen.getByText("Loading training context…")).toBeVisible();
