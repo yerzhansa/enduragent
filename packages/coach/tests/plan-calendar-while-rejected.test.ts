@@ -28,6 +28,7 @@ import {
   type LocalStoreRuntime,
 } from "../src/composition.js";
 import type { CoachStoreWriterContext } from "../src/runtime.js";
+import { recordSuccessfulIntervalsSync } from "../../../apps/desktop/tests/helpers/intervals-sync.js";
 
 const roots: string[] = [];
 const stores: CoachStoreWriterContext["store"][] = [];
@@ -181,11 +182,7 @@ async function planCalendarFixture(
   stores.push(store);
   await runMigrations(store, MIGRATIONS);
   if (seed.lastSuccessfulSyncAtMs !== undefined) {
-    await store.run(
-      `INSERT INTO source_artifact (artifact_key,source,lane,external_id,artifact_kind,archive_address,archive_rel_path,archive_epoch_s)
-      VALUES ('sync-1', 'intervals-icu', 'activities', 'synthetic-sync', 'snapshot', ?, 'synthetic/sync.json', ?)`,
-      ["a".repeat(64), seed.lastSuccessfulSyncAtMs / 1000],
-    );
+    await recordSuccessfulIntervalsSync(store, seed.lastSuccessfulSyncAtMs);
   }
   const drains = vi.spyOn(calendarDrain, "createPlanCalendarDrain");
   const config: Config = {
