@@ -157,7 +157,11 @@ function backend(): CoachEngine {
   };
 }
 
-async function composeProduction(home: AthleteHome, intervalsApiKey: string) {
+async function composeProduction(
+  home: AthleteHome,
+  intervalsApiKey: string,
+  deferInitialRefresh = false,
+) {
   vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
     return new Response(JSON.stringify([]), {
       status: 200,
@@ -192,6 +196,7 @@ async function composeProduction(home: AthleteHome, intervalsApiKey: string) {
       config,
       catalog,
       readCatalog: () => catalog,
+      deferInitialRefresh,
     },
     {
       bootstrap: async () => ({
@@ -295,6 +300,25 @@ describe("Plan creation goal question in the composed coach", () => {
       draft?.weeks.flatMap((week) => week.workouts).filter((workout) => workout.kind === "event"),
     ).toEqual([
       expect.objectContaining({ name: "Synthetic Gran Fondo", date: "1998-10-17", pinned: true }),
+    ]);
+  });
+
+  it("offers the races once the desktop's deferred startup has checked the sign-in", async () => {
+    const lifecycle = await composeProduction(
+      await freshHome(syncedEvents),
+      "synthetic-intervals-key",
+      true,
+    );
+
+    await lifecycle.startInitialRefresh();
+    const card = await startCreation(lifecycle);
+
+    const candidates =
+      card.openQuestion?.kind === "goal-question" ? card.openQuestion.candidates : [];
+    expect(candidates.map((candidate) => candidate.name)).toEqual([
+      "Evening criterium",
+      "Club hill climb",
+      "Synthetic Gran Fondo",
     ]);
   });
 

@@ -25,8 +25,9 @@ async function launch(playwright: Playwright): Promise<Scenario> {
   const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {
     calendarConnected: true,
   });
-  // The fixture day is Thu 1 Jan 1998; this race is 44 days later, past the
-  // 28-day window intervals.icu workouts are synced for.
+  // The fixture day is Thu 1 Jan 1998 and this race is 44 days later. The row
+  // goes straight into the synced-race source; the sync's year-long race window
+  // is covered by packages/core's fetch-live-bundle test.
   backend.setSyncedEventCandidate({
     id: 41,
     name: "Synthetic Gran Fondo",
