@@ -1,5 +1,25 @@
 # @enduragent/coach-client
 
+## 0.1.10
+
+### Patch Changes
+
+- 1ac51e9: The coach logs `store_lane_wait` with the RPC method and the wait in milliseconds when a call waits more than 5 s for the store lane, including a sync taking the lane back after an intervals.icu request. When a window connection closes while calls are still running, the coach logs `rpc_connection_closed_with_calls_running` with the close code, the number of running calls and, when one call's abort ended the connection, that call's method. The coach client now sends the aborted call's method as the close reason. Refs docs/issues/393.
+- d38521f: The coach drops the code that only the old Plan and Training pages and the old Chat planning flows used. That covers the legacy planning operations and lifecycle, the cycling draft builder, the planning request intake, the race outcome code and most of the race course code, the Training page's activity analysis, and the kernel repositories nothing reads any more. The RPC methods `getPlanState`, `executePlanTransition`, `createPlanningRequest`, `createWorkoutPlanningRequest`, `getPlanningRequest`, `retryPlanningRequest`, `resumePlanningRequests`, `getActivityAnalysis` and `plan.history` are gone, with the `coach.planProgress` notification and the PL-T and PL-S ids. `listPlanningRequests` stays as Chat's Plan creation read. Every table and migration stays.
+- Updated dependencies [60958eb]
+- Updated dependencies [e9a83f0]
+- Updated dependencies [d38521f]
+- Updated dependencies [1a721ff]
+- Updated dependencies [96031cc]
+- Updated dependencies [5b012df]
+- Updated dependencies [ab71bf1]
+- Updated dependencies [f39b75b]
+- Updated dependencies [73dff86]
+- Updated dependencies [65f9ad9]
+- Updated dependencies [ca31247]
+- Updated dependencies [8f35038]
+  - @enduragent/coach-contract@0.4.0
+
 ## 0.1.9
 
 ### Patch Changes

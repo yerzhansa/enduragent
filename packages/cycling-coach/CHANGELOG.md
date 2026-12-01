@@ -1,5 +1,21 @@
 # cycling-coach
 
+## 2026.12.1
+
+### Patch Changes
+
+- 6aa5509: On routes with explicit prompt-cache markers (direct Anthropic, and OpenRouter `anthropic/` and `qwen/` models), the message marker now moves to the newest message on every step of a tool loop, so tool calls and results from earlier steps are read from the cache. A tool message with several results gets one marker, keeping each request within four markers.
+
+  User-facing: When the coach looks things up before answering, each extra step now costs less on Anthropic and Qwen models.
+
+- e9a83f0: User-facing: This update includes security fixes and behind-the-scenes updates across the desktop app and coach.
+
+  Consolidate Dependabot npm security patches and routine dependency updates, including `i18next` v26 and transitive runtime security fixes.
+
+- 6e4c3d4: Anthropic models on the OpenRouter lane now get prompt-cache markers on the coach's instructions and the latest message, the same way Qwen models already did.
+
+  User-facing: With an Anthropic model through OpenRouter, the coach now reuses its saved instructions, so most replies cost less.
+
 ## 2026.11.29
 
 ### Minor Changes
