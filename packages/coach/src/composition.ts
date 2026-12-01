@@ -567,7 +567,6 @@ export async function createLocalCoachComposition(
         logger: { warn: () => logger.warn("legacy_plan_summary_skipped") },
       }),
     today: planningToday,
-    todayDateKey: planningDateKey,
     timezone: () => planningTimezone,
     now,
   });

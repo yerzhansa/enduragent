@@ -1,10 +1,6 @@
 import type { PlanChangeEventSource } from "@enduragent/coach-contract";
 import type { GoalEventCandidateSource } from "./plan-creation-operations.js";
 
-/**
- * The athlete's synced intervals.icu races, from today on and nearest first,
- * offered as the Plan's goal. Plan creation keeps the first ten.
- */
 export function createGoalEventCandidateSource(deps: {
   eventSources: { read(): Promise<readonly PlanChangeEventSource[]> };
   today(): string;

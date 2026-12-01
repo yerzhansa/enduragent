@@ -48,7 +48,6 @@ export { deriveFtpHistory, normalizeStreams } from "@enduragent/kernel/reference
 export const MAX_STREAM_ACTIVITIES = REFERENCE_CAPTURE_STREAM_LIMIT;
 export const PAST_PLAN_WINDOW_DAYS = 7;
 export const FUTURE_PLAN_WINDOW_DAYS = 28;
-// A race can be a Plan's goal: the Plan builder looks up to a year ahead.
 export const FUTURE_RACE_WINDOW_DAYS = 365;
 const STREAM_THROTTLE_MS = 250;
 const STREAM_PHASE_BUDGET_MS = 60_000;
