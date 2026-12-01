@@ -427,7 +427,7 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "DetailRefreshSkipsLoading",
-        says: "ride-detail-controller.ts refresh() returns early while state.kind === 'loading' (anything but returning only for 'none' and then calling again(), opening the ride when it is still loading)",
+        says: "ride-detail-controller.ts refresh() differs from the confirmed fix (return only for 'none', then again(state.activityId, state.kind === 'loading')), so it may drop a refresh while the first read is loading",
         read: (s) => {
           const body = s
             .code(s.block(RIDE_DETAIL_CONTROLLER, "async refresh() {"))
@@ -506,7 +506,7 @@ export const MODELS: readonly ModelSpec[] = [
             when: (f) => f.DetailRefreshSkipsLoading,
             fixedWith: { DetailRefreshSkipsLoading: false },
             because:
-              "ride-detail-controller.ts refresh() returns early again while state.kind === 'loading' (drops the refresh after a file lands or a sync ends)",
+              "ride-detail-controller.ts refresh() no longer matches the confirmed fix and may return early while state.kind === 'loading' (dropping the refresh after a file lands or a sync ends); re-read it against FileOrSyncLands and update this fact",
           },
         ],
         breakWith: [{ DetailRefreshSkipsLoading: true }],

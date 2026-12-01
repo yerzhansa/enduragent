@@ -2,9 +2,11 @@ import type { CoachClient } from "@enduragent/coach-client";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DesktopCoachClientProvider } from "../src/coach-client";
+import { APPROVE_SHEET_CLOSED } from "../src/calendar/approve-controller";
 import { CHANGE_SHEET_CLOSED, type ChangeDetail } from "../src/calendar/change-controller";
 import { CALENDAR_START } from "../src/calendar/controller";
 import { DETAILS_SHEET_CLOSED } from "../src/calendar/details-controller";
+import { MOVE_DIALOG_CLOSED } from "../src/calendar/move-controller";
 import { WORKOUT_NOTE_NONE, WORKOUT_NOTE_SAVE_DELAY_MS } from "../src/calendar/note-controller";
 import { WORKOUT_CARD_CLOSED } from "../src/calendar/workout-card-controller";
 import { startCalendar } from "../src/calendar/wiring";
@@ -47,14 +49,21 @@ afterEach(() => {
 });
 
 function connected(
-  options: { readonly editableAfterSave?: boolean; readonly deferReads?: boolean } = {},
+  options: {
+    readonly editableAfterSave?: boolean;
+    readonly deferReads?: boolean;
+    readonly laterWorkout?: boolean;
+  } = {},
 ) {
   const read = calendarRead(
     19980114,
     plan(
       19980112,
       [week(1, 19980112), week(2, 19980119)],
-      [workout(1, 19980116, { name: "Tempo", noteEditable: true })],
+      [
+        workout(1, 19980116, { name: "Tempo", noteEditable: true }),
+        ...(options.laterWorkout === true ? [workout(2, 19980210, { name: "Long endurance" })] : []),
+      ],
     ),
   );
   const deferred: Array<() => void> = [];
@@ -286,8 +295,10 @@ describe("opening the Calendar from Chat", () => {
     vi.useRealTimers();
     useEnduragentStore.setState({
       calendar: CALENDAR_START,
+      calendarApproval: APPROVE_SHEET_CLOSED,
       calendarChange: CHANGE_SHEET_CLOSED,
       calendarDetails: DETAILS_SHEET_CLOSED,
+      calendarMove: MOVE_DIALOG_CLOSED,
     });
   });
 
@@ -356,13 +367,30 @@ describe("opening the Calendar from Chat", () => {
   });
 
   it.each([
-    ["Plan details", () => state().calendarDetailsActions?.open(PLAN_ID)],
-    ["Changed in intervals.icu", () => state().calendarChangeActions?.open(PLAN_ID, workoutId(1))],
-    ["Move", () => state().calendarMoveActions?.request(PLAN_ID, workoutId(1), 19980117, false)],
-    ["Approve", () => state().calendarApproveActions?.open({ kind: "first-weeks" })],
+    [
+      "Plan details",
+      () => state().calendarDetailsActions?.open(PLAN_ID),
+      () => state().calendarDetails.kind,
+    ],
+    [
+      "Changed in intervals.icu",
+      () => state().calendarChangeActions?.open(PLAN_ID, workoutId(1)),
+      () => state().calendarChange.kind,
+    ],
+    [
+      "Move",
+      () => state().calendarMoveActions?.request(PLAN_ID, workoutId(1), 19980117, false),
+      () => state().calendarMove.kind,
+    ],
+    [
+      "Approve",
+      () => state().calendarApproveActions?.open({ kind: "first-weeks" }),
+      // This read has no weeks waiting, so the landing read closes Approve by itself.
+      null,
+    ],
   ] as const)(
-    "%s, opened on the Calendar while an Open workout read is still in flight, gets no workout sheet over it",
-    async (_name, openSheet) => {
+    "%s, opened on the Calendar while an Open workout read is still in flight, stays open with no workout sheet over it",
+    async (_name, openSheet, sheetKind) => {
       const test = connected({ deferReads: true });
       state().setActiveView("calendar");
       await test.answerDeferred();
@@ -370,10 +398,26 @@ describe("opening the Calendar from Chat", () => {
       await settled();
       openSheet();
       await test.answerDeferred();
+      if (sheetKind !== null) expect(sheetKind()).not.toBe("closed");
       expect(state().calendarWorkout).toEqual(WORKOUT_CARD_CLOSED);
       test.dispose();
     },
   );
+
+  it("Open workout for a later week pages the Calendar to that week and opens its sheet", async () => {
+    const test = connected({ laterWorkout: true });
+    state().calendarActions?.openWorkout(workoutId(2), 19980210);
+    await test.answerDeferred();
+    expect(test.reads()).toBe(2);
+    expect(state().activeView).toBe("calendar");
+    expect(state().calendar).toMatchObject({ kind: "ready", range: { firstRowStart: 19980202 } });
+    expect(state().calendarWorkout).toEqual({
+      kind: "open",
+      planId: PLAN_ID,
+      workoutId: workoutId(2),
+    });
+    test.dispose();
+  });
 
   it("another workout, opened on the Calendar while an Open workout read is still in flight, stays the open one", async () => {
     const test = connected({ deferReads: true });

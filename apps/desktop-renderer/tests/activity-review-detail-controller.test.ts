@@ -59,6 +59,7 @@ describe("the ride detail controller", () => {
     const answers: ((detail: PlanCalendarRidePlanDetail) => void)[] = [];
     const calls: string[] = [];
     const states: RideDetailState[] = [];
+    let polls = 0;
     const controller = createRideDetailController({
       read: ({ activityId, open }) => {
         calls.push(open ? "open" : "poll");
@@ -66,19 +67,23 @@ describe("the ride detail controller", () => {
           answers.push((detail) => resolve(answer(activityId, detail)));
         });
       },
-      later: () => () => undefined,
+      later: () => {
+        polls += 1;
+        return () => undefined;
+      },
       publish: (next) => states.push(next),
     });
 
     const shown = controller.show(RIDE);
     const refreshed = controller.refresh();
-    answers[0]?.(NOT_CONFIRMED);
+    answers[0]?.(READING);
     await shown;
     expect(states.at(-1)).toEqual({ kind: "loading", activityId: RIDE });
     answers[1]?.(SETTLED);
     await refreshed;
 
     expect(calls).toEqual(["open", "open"]);
+    expect(polls).toBe(0);
     expect(states.at(-1)).toEqual({
       kind: "ready",
       activityId: RIDE,
