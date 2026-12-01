@@ -271,7 +271,7 @@ async function harness() {
             id: externalId,
             name: "Controlled effort",
             icu_training_load: 48,
-            ...(averageWatts === null ? {} : { average_watts: averageWatts }),
+            ...(averageWatts === null ? {} : { icu_average_watts: averageWatts }),
             ...(source === undefined ? {} : { source }),
             average_heartrate: 140,
             start_date_local: "1998-01-14T07:40:00",

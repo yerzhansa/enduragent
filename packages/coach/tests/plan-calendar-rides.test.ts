@@ -202,7 +202,7 @@ async function harness(
             id: external,
             name: facts.name,
             icu_training_load: facts.load,
-            ...(facts.watts === undefined ? {} : { average_watts: facts.watts }),
+            ...(facts.watts === undefined ? {} : { icu_average_watts: facts.watts }),
             ...(facts.heartRate === undefined ? {} : { average_heartrate: facts.heartRate }),
             ...(facts.rpe === undefined ? {} : { icu_rpe: facts.rpe }),
             ...(facts.pairedEventId === undefined ? {} : { paired_event_id: facts.pairedEventId }),

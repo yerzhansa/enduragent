@@ -67,7 +67,7 @@ export async function seedReviewRide(
           id: external,
           name: "Synthetic road ride",
           icu_training_load: 52,
-          ...(facts.watts === undefined ? {} : { average_watts: facts.watts }),
+          ...(facts.watts === undefined ? {} : { icu_average_watts: facts.watts }),
           ...(facts.heartRate === undefined ? {} : { average_heartrate: facts.heartRate }),
           ...(facts.source === undefined ? {} : { source: facts.source }),
           start_date_local: `${iso}T07:40:00`,

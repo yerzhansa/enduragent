@@ -1374,7 +1374,7 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
             activity: {
               id: external,
               name: ride.name,
-              ...(ride.averageWatts === undefined ? {} : { average_watts: ride.averageWatts }),
+              ...(ride.averageWatts === undefined ? {} : { icu_average_watts: ride.averageWatts }),
               ...(ride.averageHeartRate === undefined
                 ? {}
                 : { average_heartrate: ride.averageHeartRate }),
