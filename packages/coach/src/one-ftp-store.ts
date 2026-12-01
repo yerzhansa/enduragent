@@ -9,6 +9,7 @@ import { readSelectedGenericRows } from "@enduragent/kernel/ingest";
 import { parseGenericLandingEnvelope, type SqlStore } from "@enduragent/kernel/store";
 import { z } from "zod";
 import { readIntervalsStoreOwnerState, storeOwnerFingerprint } from "./account-identity.js";
+import { intervalsActivityField } from "./intervals-activity-field.js";
 
 const RIDE_TYPE = "Ride";
 const WattsSchema = z.number().int().min(1).max(9_999);
@@ -295,8 +296,8 @@ export async function readAppliedFtps(
   for (let start = 0; start < sessionKeys.length; start += 500) {
     const chunk = sessionKeys.slice(start, start + 500);
     const rows = await store.all(
-      `SELECT session_key, json_extract(summary_json, '$.icu_ftp') AS icu_ftp FROM session
-WHERE session_key IN (${chunk.map(() => "?").join(",")}) AND json_valid(summary_json)`,
+      `SELECT s.session_key, ${intervalsActivityField("s.session_key", "icu_ftp", "number")} AS icu_ftp
+FROM session s WHERE s.session_key IN (${chunk.map(() => "?").join(",")})`,
       chunk,
     );
     for (const row of rows) {
@@ -314,9 +315,12 @@ export async function readFtpInUseSinceMs(
   ftpWatts: number,
 ): Promise<number | null> {
   const rows = await store.all(
-    `SELECT start_utc, json_extract(summary_json, '$.icu_ftp') AS icu_ftp FROM session
-WHERE sport = 'cycling' AND json_valid(summary_json) AND json_type(summary_json, '$.icu_ftp') IN ('integer','real')
-  AND COALESCE(sub_sport, '') NOT IN ('indoor_cycling', 'virtual_activity', 'spin')
+    `SELECT start_utc, icu_ftp FROM (
+  SELECT s.start_utc, ${intervalsActivityField("s.session_key", "icu_ftp", "number")} AS icu_ftp
+  FROM session s
+  WHERE s.sport = 'cycling'
+    AND COALESCE(s.sub_sport, '') NOT IN ('indoor_cycling', 'virtual_activity', 'spin'))
+WHERE icu_ftp IS NOT NULL
 ORDER BY start_utc DESC LIMIT 2000`,
   );
   let since: number | null = null;
