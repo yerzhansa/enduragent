@@ -10,6 +10,7 @@ export interface WorkoutEdit {
   readonly dateKey: number;
   readonly name?: string;
   readonly minutes?: number;
+  readonly stepsReplaced?: true;
 }
 
 export interface PlanCalendarEditDeps {
@@ -75,7 +76,7 @@ function edited(
       edit.minutes === undefined ? before.minutes : Math.max(1, Math.min(1440, edit.minutes));
     const { content: _steps, ...withoutSteps } = before;
     const changed = {
-      ...(minutes === before.minutes ? before : withoutSteps),
+      ...(minutes === before.minutes && edit.stepsReplaced !== true ? before : withoutSteps),
       date,
       name: edit.name ?? before.name,
       minutes,

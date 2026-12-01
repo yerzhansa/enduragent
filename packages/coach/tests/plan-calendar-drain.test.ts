@@ -10,6 +10,7 @@ import {
   createPlanCalendarMirrorRepository,
   createPlanWorkoutMatchRepository,
 } from "@enduragent/kernel/planning";
+import { createLegacyPlanRepository } from "@enduragent/kernel-node/planning";
 import { FtpUnreadableError, planWorkoutDescriber } from "../src/plan-workout-description.js";
 import { choose, harness } from "./helpers/calendar-drain-harness.js";
 import { manualTimers } from "./helpers/manual-timers.js";
@@ -627,7 +628,7 @@ describe("Plan calendar drain", () => {
     expect(test.calendar.events.find((entry) => entry.id === event.id)?.name).toBe("Late edit");
   });
 
-  it("keeps a steps-only edit without changing the Plan, and Keep again changes nothing", async () => {
+  it("takes a description written in intervals.icu into the Plan in place of its steps, and Keep again changes nothing", async () => {
     const test = await harness();
     const { planId } = await test.activate();
     await test.approve(planId);
@@ -646,7 +647,17 @@ describe("Plan calendar drain", () => {
       status: "change-resolved",
       outcome: "kept",
     });
-    expect(await changes()).toEqual(before);
+    const after = await changes();
+    expect(Number(after?.n)).toBe(Number(before?.n) + 1);
+    const workout = (await createLegacyPlanRepository(test.store).readWorkouts(planId)).find(
+      (row) => row.id === planWorkoutId,
+    );
+    expect(JSON.parse(workout?.structureJson ?? "{}")).not.toHaveProperty("content");
+    expect(await choose(test, "keep-change", { planId, planWorkoutId })).toEqual({
+      status: "change-resolved",
+      outcome: "no-card",
+    });
+    expect(await changes()).toEqual(after);
   });
 
   it("lists the Plan and refuses Undo after the athlete keeps a change", async () => {
