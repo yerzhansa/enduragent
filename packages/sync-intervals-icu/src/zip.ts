@@ -34,32 +34,45 @@ export class IncompleteBulkFitBatchError extends Error {
   }
 }
 
-export function extractBulkFitZip(bytes: Uint8Array, requestedInput: readonly string[]): readonly ExtractedFitEntry[] {
+export function extractBulkFitZip(
+  bytes: Uint8Array,
+  requestedInput: readonly string[],
+): readonly ExtractedFitEntry[] {
   const requested = [...requestedInput].sort(compareBinary);
-  if (requested.length === 0 || requested.length > BULK_FIT_BATCH_SIZE
-    || new Set(requested).size !== requested.length || requested.some((id) => !BULK_SAFE_ACTIVITY_ID.test(id))) {
+  if (
+    requested.length === 0 ||
+    requested.length > BULK_FIT_BATCH_SIZE ||
+    new Set(requested).size !== requested.length ||
+    requested.some((id) => !BULK_SAFE_ACTIVITY_ID.test(id))
+  ) {
     throw new TypeError("bulk FIT requested ids are invalid");
   }
-  if (bytes.byteLength === 0 || bytes.byteLength > MAX_ZIP_BYTES) throw new TypeError("bulk FIT ZIP size is invalid");
-  const filenames = new Set<string>(), prefixes = new Set<string>();
+  if (bytes.byteLength === 0 || bytes.byteLength > MAX_ZIP_BYTES)
+    throw new TypeError("bulk FIT ZIP size is invalid");
+  const filenames = new Set<string>(),
+    prefixes = new Set<string>();
   const entries: ExtractedFitEntry[] = [];
-  let declaredTotal = 0, total = 0;
+  let declaredTotal = 0,
+    total = 0;
   const unzip = new Unzip((file) => {
     if (file.name.endsWith("/") || file.name.includes("/") || file.name.includes("\\")) {
       throw new TypeError("bulk FIT ZIP path is invalid");
     }
     if (filenames.has(file.name)) throw new TypeError("bulk FIT ZIP filename is duplicated");
     filenames.add(file.name);
-    if (filenames.size > BULK_FIT_BATCH_SIZE) throw new TypeError("bulk FIT ZIP has too many entries");
-    const match = /^([A-Za-z0-9.-]+)_(.+)\.fit$/.exec(file.name);
-    if (match === null || match[2]!.length === 0) throw new TypeError("bulk FIT ZIP filename is invalid");
-    const activityId = match[1]!;
+    if (filenames.size > BULK_FIT_BATCH_SIZE)
+      throw new TypeError("bulk FIT ZIP has too many entries");
+    const [, activityId, name] = /^([A-Za-z0-9.-]+)_(.+)\.fit$/.exec(file.name) ?? [];
+    if (activityId === undefined || name === undefined || name.length === 0) {
+      throw new TypeError("bulk FIT ZIP filename is invalid");
+    }
     if (prefixes.has(activityId)) throw new TypeError("bulk FIT ZIP activity prefix is duplicated");
     prefixes.add(activityId);
     if (file.originalSize !== undefined) {
       if (file.originalSize > MAX_FIT_BYTES) throw new TypeError("bulk FIT entry is too large");
       declaredTotal += file.originalSize;
-      if (declaredTotal > MAX_UNCOMPRESSED_BATCH_BYTES) throw new TypeError("bulk FIT batch is too large");
+      if (declaredTotal > MAX_UNCOMPRESSED_BATCH_BYTES)
+        throw new TypeError("bulk FIT batch is too large");
     }
     const chunks: Uint8Array[] = [];
     let length = 0;
@@ -74,7 +87,10 @@ export function extractBulkFitZip(bytes: Uint8Array, requestedInput: readonly st
         if (length === 0) throw new TypeError("bulk FIT entry is empty");
         const output = new Uint8Array(length);
         let offset = 0;
-        for (const value of chunks) { output.set(value, offset); offset += value.byteLength; }
+        for (const value of chunks) {
+          output.set(value, offset);
+          offset += value.byteLength;
+        }
         entries.push(Object.freeze({ activityId, filename: file.name, bytes: output }));
       }
     };
@@ -83,13 +99,14 @@ export function extractBulkFitZip(bytes: Uint8Array, requestedInput: readonly st
   unzip.register(UnzipInflate);
   unzip.push(bytes, true);
   const returned = [...prefixes].sort(compareBinary);
-  const requestedSet = new Set(requested), returnedSet = new Set(returned);
+  const requestedSet = new Set(requested),
+    returnedSet = new Set(returned);
   const missing = requested.filter((id) => !returnedSet.has(id));
   const unexpected = returned.filter((id) => !requestedSet.has(id));
-  // A requested ride missing from the ZIP has no file on intervals.icu (typed in by hand); the
-  // caller keeps its summary. An entry nobody asked for cannot be attributed, so the batch fails.
   if (unexpected.length > 0) {
     throw new IncompleteBulkFitBatchError({ requested, returned, missing, unexpected });
   }
-  return Object.freeze(entries.sort((left, right) => compareBinary(left.activityId, right.activityId)));
+  return Object.freeze(
+    entries.sort((left, right) => compareBinary(left.activityId, right.activityId)),
+  );
 }

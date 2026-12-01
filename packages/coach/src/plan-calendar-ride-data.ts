@@ -65,11 +65,10 @@ async function fileChannels(store: SqlStore, activityId: string): Promise<Channe
   if (time === undefined || time.every((at) => at === null)) return null;
   const power = streams?.channels.power ?? [];
   const heartRate = streams?.channels.heart_rate ?? [];
-  // intervals.icu's summary lands a time stream of only the ride's start and end; that is no file.
-  const summaryOnly =
+  const onlySummaryStartAndEnd =
     time.filter((at) => at !== null).length <= 2 &&
     [...power, ...heartRate].every((value) => value === null);
-  return summaryOnly ? null : { time, power, heartRate };
+  return onlySummaryStartAndEnd ? null : { time, power, heartRate };
 }
 
 async function intervalsRecords(

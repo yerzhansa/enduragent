@@ -71,7 +71,6 @@ function json(value: unknown): Response {
   });
 }
 
-/** A ZIP with stored (uncompressed) entries, as small as intervals.icu's bulk download needs. */
 function storedZip(entries: ReadonlyArray<readonly [string, Uint8Array]>): Uint8Array<ArrayBuffer> {
   const locals: Buffer[] = [];
   const centrals: Buffer[] = [];
@@ -137,11 +136,6 @@ function runtimeSnapshot(): RuntimeConfigSnapshot {
   };
 }
 
-/**
- * A fake intervals.icu that answers like the real one: its bulk FIT download returns a ZIP with
- * one FIT file per requested ride that has a file, and leaves out a ride typed in by hand (or any
- * id in `leaveOut`) without saying so.
- */
 function fakeIntervals(rides: readonly Row[], leaveOut: readonly string[] = []) {
   const bulkRequests: string[][] = [];
   const hasFile = (id: string) =>
@@ -324,7 +318,8 @@ describe("a ride typed in by hand in the sync window", () => {
           "SELECT session_key FROM source_record WHERE source='intervals-icu' AND external_id=?",
           [externalId],
         );
-        if (typeof row?.session_key !== "string") throw new TypeError(`no session for ${externalId}`);
+        if (typeof row?.session_key !== "string")
+          throw new TypeError(`no session for ${externalId}`);
         return row.session_key;
       },
       async fitFiles(): Promise<number> {
@@ -373,9 +368,10 @@ describe("a ride typed in by hand in the sync window", () => {
         distanceM: 9_000,
       });
       expect((await readRideData(coach.store, session, "i83")).file).toBe("typed-in");
-      expect(
-        await coach.calendar({ action: "read-review", activityId: session }),
-      ).toMatchObject({ status: "review", review: { blocked: "none" } });
+      expect(await coach.calendar({ action: "read-review", activityId: session })).toMatchObject({
+        status: "review",
+        review: { blocked: "none" },
+      });
       await coach.calendar({
         action: "write-verdict",
         activityId: session,

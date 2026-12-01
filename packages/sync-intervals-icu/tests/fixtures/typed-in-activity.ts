@@ -1,10 +1,3 @@
-/**
- * A synthetic intervals.icu activity-list row for a ride the athlete typed in by hand (a manual
- * activity): a time and a distance, no file and no streams. intervals.icu marks it with
- * `source: "MANUAL"` and a null `file_type`; a ride with a file carries its file's type
- * ("fit", "tcx", ...). Its bulk FIT download (`download-fit-files`) leaves such a ride out of
- * the ZIP. Ids and dates are placeholders.
- */
 export function typedInActivity(id: string, date: string): Record<string, unknown> {
   return {
     id,
