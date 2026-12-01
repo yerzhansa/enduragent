@@ -86,7 +86,9 @@ export function extractBulkFitZip(bytes: Uint8Array, requestedInput: readonly st
   const requestedSet = new Set(requested), returnedSet = new Set(returned);
   const missing = requested.filter((id) => !returnedSet.has(id));
   const unexpected = returned.filter((id) => !requestedSet.has(id));
-  if (missing.length > 0 || unexpected.length > 0) {
+  // A requested ride missing from the ZIP has no file on intervals.icu (typed in by hand); the
+  // caller keeps its summary. An entry nobody asked for cannot be attributed, so the batch fails.
+  if (unexpected.length > 0) {
     throw new IncompleteBulkFitBatchError({ requested, returned, missing, unexpected });
   }
   return Object.freeze(entries.sort((left, right) => compareBinary(left.activityId, right.activityId)));

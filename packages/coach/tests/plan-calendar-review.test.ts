@@ -896,6 +896,36 @@ describe("the coach's verdict on Activity review", () => {
       expect(h.scripted.pending).toHaveLength(0);
     });
 
+    async function summaryTimeStream(h: Awaited<ReturnType<typeof harness>>) {
+      const start = reviewRideStart(MONDAY);
+      const encoded = encodeStream("time", [start, start + 3_540]);
+      await h.store.run(
+        "INSERT INTO stream (stream_key, session_key, channel, encoding, sample_rate, n, data) VALUES (?, ?, 'time', ?, NULL, ?, ?)",
+        ["e".repeat(64), RIDE, encoded.encoding, encoded.n, encoded.data],
+      );
+    }
+
+    it("writes a typed-in ride's verdict from its summary past the summary's start-and-end time stream", async () => {
+      const h = await harness();
+      await h.ride(RIDE, MONDAY, { source: "MANUAL", dated: true });
+      await summaryTimeStream(h);
+      await h.match(1, "confirmed");
+      expect(await h.read()).toMatchObject({ blocked: "none" });
+      await h.write("opens", { state: "not-written", replies: 0 });
+      expect(h.scripted.pending[0]?.facts.ride.recorded).toBe("typed-in");
+      h.scripted.pending[0]?.resolve("Logged an hour, as planned.");
+      expect(await h.settle("kept")).toMatchObject({ verdict: { from: "summary" } });
+    });
+
+    it("waits for the file of a ride whose only time stream is its summary's start and end", async () => {
+      const h = await harness();
+      await deviceRide(h);
+      await summaryTimeStream(h);
+      expect(await h.read()).toMatchObject({ blocked: "waiting-for-file" });
+      await h.write("opens", { state: "not-written", replies: 0 });
+      expect(h.scripted.pending).toHaveLength(0);
+    });
+
     it("writes a typed-in ride's verdict from its summary", async () => {
       const h = await harness();
       await h.ride(RIDE, MONDAY, { source: "MANUAL", dated: true });

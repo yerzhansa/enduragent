@@ -19,7 +19,7 @@ import { activityIdentity, landWellnessRow, mapActivityLanding, mapSettingsLandi
 import { advanceWindow, civilDateEpochSeconds, compactCursor, compareBinary, parseCivilDate, parseCursor, type CursorRange, type RangeCursor } from "./cursor.js";
 import { createRequester, IntervalsHttpError, MIN_CONFIGURED_INTERVAL_MS, SyncBudgetExceededError, type IntervalsRequester } from "./http.js";
 import { attempt, civilDatePrefix, isSourceRestrictedRow, LaneTally, type CaptureReport, type RowOutcome, type RowSite } from "./lane-report.js";
-import { BULK_FIT_BATCH_SIZE, BULK_SAFE_ACTIVITY_ID, IncompleteBulkFitBatchError, MAX_FIT_BYTES, MAX_ZIP_BYTES, extractBulkFitZip } from "./zip.js";
+import { BULK_FIT_BATCH_SIZE, BULK_SAFE_ACTIVITY_ID, MAX_FIT_BYTES, MAX_ZIP_BYTES, extractBulkFitZip } from "./zip.js";
 import { INTERVALS_ICU_CAPABILITIES, INTERVALS_ICU_SOURCE_ID, MAX_JSON_BYTES, ZERO_DROPPED_ACTIVITY_ROWS, type DroppedActivityRowEvidence, type IntervalsIcuArtifact, type IntervalsIcuCaptureSource, type IntervalsIcuCheckpoint, type IntervalsIcuSourceOptions, type ReferenceCaptureActivityRecord, type ReferenceCaptureBatch, type ReferenceCaptureEndpoint, type ReferenceCaptureSettingsRecord, type ReferenceCaptureStreamRecord, type ReferenceCaptureWellnessRecord } from "./types.js";
 
 const BASE_URL = "https://intervals.icu";
@@ -159,6 +159,11 @@ function bulkUrl(athleteId: string, ids: readonly string[]): string {
 
 function fitUrl(activityId: string): string {
   return endpointUrl(`/api/v1/activity/${encodeURIComponent(activityId)}/fit-file`);
+}
+
+/** intervals.icu holds no file for a ride typed in by hand: `source` "MANUAL", `file_type` null. */
+function hasNoFile(row: Readonly<Record<string, unknown>>): boolean {
+  return row.source === "MANUAL" || ("file_type" in row && (row.file_type === null || row.file_type === ""));
 }
 
 interface FitReady {
@@ -345,12 +350,27 @@ export function createIntervalsIcuSource(options: IntervalsIcuSourceOptions): In
       return;
     }
 
+    // A ride with no file keeps the summary the activities lane landed; never ask for its file.
+    const withFile = remaining.filter((entry) => !hasNoFile(entry.row));
+    const fitFile = async (id: string): Promise<Uint8Array | null> => {
+      let response: HttpResponse;
+      try {
+        response = await requester.request("fit-file", { method: "GET", url: fitUrl(id) });
+      } catch (error) {
+        if (error instanceof IntervalsHttpError && error.status === 404) return null;
+        throw error;
+      }
+      if (response.status !== 200 || response.body.byteLength === 0 || response.body.byteLength > MAX_FIT_BYTES) {
+        throw new TypeError("fallback FIT response is invalid");
+      }
+      return new Uint8Array(response.body);
+    };
     let offset = 0;
-    bulkLoop: while (offset < remaining.length) {
-      const first = remaining[offset];
+    bulkLoop: while (offset < withFile.length) {
+      const first = withFile[offset];
       const safe = BULK_SAFE_ACTIVITY_ID.test(first.externalId);
       const group = safe
-        ? remaining.slice(offset, offset + BULK_FIT_BATCH_SIZE).filter((entry, index, values) => index === 0
+        ? withFile.slice(offset, offset + BULK_FIT_BATCH_SIZE).filter((entry, index, values) => index === 0
           || values.slice(0, index).every((prior) => BULK_SAFE_ACTIVITY_ID.test(prior.externalId)))
           .filter((entry) => BULK_SAFE_ACTIVITY_ID.test(entry.externalId))
         : [first];
@@ -374,36 +394,23 @@ export function createIntervalsIcuSource(options: IntervalsIcuSourceOptions): In
           if (!(error instanceof IntervalsHttpError) || (error.status !== 404 && error.status !== 405)) throw error;
           if (!requester.canRequest(requestedIds.length)) break bulkLoop;
           const fallback = new Map<string, Uint8Array>();
-          const returned: string[] = [];
           for (const id of requestedIds) {
-            try {
-              const response = await requester.request("fit-file", { method: "GET", url: fitUrl(id) });
-              if (response.status !== 200 || response.body.byteLength === 0 || response.body.byteLength > MAX_FIT_BYTES) {
-                throw new TypeError("fallback FIT response is invalid");
-              }
-              fallback.set(id, new Uint8Array(response.body)); returned.push(id);
-            } catch (fallbackError) {
-              if (fallbackError instanceof IntervalsHttpError && fallbackError.status === 404) continue;
-              throw fallbackError;
-            }
+            const bytes = await fitFile(id);
+            if (bytes !== null) fallback.set(id, bytes);
           }
-          const missing = requestedIds.filter((id) => !fallback.has(id));
-          if (missing.length > 0) throw new IncompleteBulkFitBatchError({ requested: requestedIds,
-            returned, missing, unexpected: [] });
           bytesById = fallback;
         }
       } else {
-        const response = await requester.request("fit-file", { method: "GET", url: fitUrl(first.externalId) });
-        if (response.status !== 200 || response.body.byteLength === 0 || response.body.byteLength > MAX_FIT_BYTES) {
-          throw new TypeError("fallback FIT response is invalid");
-        }
-        bytesById = new Map([[first.externalId, new Uint8Array(response.body)]]);
+        const bytes = await fitFile(first.externalId);
+        bytesById = new Map(bytes === null ? [] : [[first.externalId, bytes]]);
       }
       const ready: FitReady[] = [];
       for (const id of requestedIds) {
         const bytes = bytesById.get(id);
+        // intervals.icu sent no file for this ride: it keeps its summary, and the cursor moves past it.
+        if (bytes === undefined) continue;
         const startUtc = starts.get(id);
-        if (bytes === undefined || startUtc === undefined) throw new Error("complete FIT batch attribution is invalid");
+        if (startUtc === undefined) throw new Error("complete FIT batch attribution is invalid");
         const archive = await options.archive.writeArtifact(bytes, "fit", rowInstant(startUtc));
         ready.push({ activityId: id, startUtc, bytes, archive });
       }
@@ -418,7 +425,7 @@ export function createIntervalsIcuSource(options: IntervalsIcuSourceOptions): In
       processedKey = group[group.length - 1].key;
       offset += group.length;
     }
-    yield* yieldCheckpoint(nextCursor(cursor, range, remaining.length - processed, processedKey), droppedRows);
+    yield* yieldCheckpoint(nextCursor(cursor, range, withFile.length - processed, processedKey), droppedRows);
   }
 
   const placeholderArchive: ArchiveWriteResult = Object.freeze({
