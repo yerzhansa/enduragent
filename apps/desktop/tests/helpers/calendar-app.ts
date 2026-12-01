@@ -51,7 +51,11 @@ export async function launch(
     calendar: ReturnType<typeof createMemoryPlanCalendar>,
   ) => Promise<string>,
   colorScheme: "light" | "dark" = "light",
-  options: { readonly waitForApprove?: boolean; readonly keepsDraftText?: boolean } = {},
+  options: {
+    readonly waitForApprove?: boolean;
+    readonly keepsDraftText?: boolean;
+    readonly syncKicksCalendar?: boolean;
+  } = {},
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "calendar-page-"));
   const calendar = createMemoryPlanCalendar();
@@ -60,6 +64,7 @@ export async function launch(
     calendarConnected: true,
     waitForApprove: options.waitForApprove ?? false,
     keepsDraftText: options.keepsDraftText ?? false,
+    syncKicksCalendar: options.syncKicksCalendar ?? false,
   });
   let fixture: RunningDesktopFixture | undefined;
   try {

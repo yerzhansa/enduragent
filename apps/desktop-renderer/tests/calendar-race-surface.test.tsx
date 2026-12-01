@@ -48,6 +48,7 @@ function show(planned: PlanCalendarPlan, details = false) {
       },
       calendarActions: {
         refresh: vi.fn(),
+        refreshAfterSync: vi.fn(),
         previous: vi.fn(),
         next: vi.fn(),
         today: vi.fn(),

@@ -194,6 +194,7 @@ async function harness() {
     calendarConnected: () => true,
     dateKeyOfMs: () => TODAY,
     changed,
+    drainIdle: async () => undefined,
     logger: { warn: warned },
   });
   await createPlanRepository(store).replace(

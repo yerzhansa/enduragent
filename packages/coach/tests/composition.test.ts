@@ -774,6 +774,49 @@ describe("local coach composition", () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
+  it("reads the Calendar after Sync once the calendar drain is idle, and never kicks one for a read", async () => {
+    const home = await freshHome();
+    let release: () => void = () => {};
+    const running = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const kick = vi.fn(() => Promise.resolve());
+    const idle = vi.fn(() => running);
+    vi.spyOn(calendarDrain, "createPlanCalendarDrain").mockReturnValue({
+      kick,
+      idle,
+      close: vi.fn(() => Promise.resolve()),
+    });
+    const storeRuntime = runtime();
+    const lifecycle = await compose(home, {
+      bootstrap: async () => reference(),
+      createRuntime: () => storeRuntime,
+      createBackend: () => backend(),
+      createResolver: missingResolver,
+    });
+    await storeRuntime.runWindow();
+    expect(kick).toHaveBeenCalledOnce();
+    const range = { action: "read", startDateKey: 19980105, endDateKey: 19980118 } as const;
+    await expect(lifecycle.operations["plan.calendar"](range)).resolves.toMatchObject({
+      status: "calendar",
+    });
+    expect(idle).not.toHaveBeenCalled();
+    let read = false;
+    const reading = lifecycle.operations["plan.calendar"]({ ...range, afterSync: true }).then(
+      (result) => {
+        read = true;
+        return result;
+      },
+    );
+    await vi.waitFor(() => expect(idle).toHaveBeenCalledOnce());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(read).toBe(false);
+    release();
+    await expect(reading).resolves.toMatchObject({ status: "calendar" });
+    expect(kick).toHaveBeenCalledOnce();
+    await lifecycle.close();
+  });
+
   it("builds and completes startup without a calendar connection or stored rows", async () => {
     const home = await freshHome();
     const context = fakeContext(home);

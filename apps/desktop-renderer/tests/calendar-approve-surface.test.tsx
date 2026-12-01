@@ -119,6 +119,7 @@ function show(
       },
       calendarActions: {
         refresh: vi.fn(),
+        refreshAfterSync: vi.fn(),
         previous: vi.fn(),
         next: vi.fn(),
         today: vi.fn(),

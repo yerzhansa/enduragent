@@ -139,6 +139,7 @@ export const PlanCalendarRpcParamsSchema = z.discriminatedUnion("action", [
       action: z.literal("read"),
       startDateKey: DateKeySchema,
       endDateKey: DateKeySchema,
+      afterSync: z.literal(true).optional(),
     })
     .strict(),
   z

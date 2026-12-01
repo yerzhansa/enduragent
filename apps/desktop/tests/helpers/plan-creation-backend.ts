@@ -215,6 +215,7 @@ export class PlanCreationBackend {
       readonly waitForApprove?: boolean;
       readonly legacy?: LegacyPlanSummary | null;
       readonly keepsDraftText?: boolean;
+      readonly syncKicksCalendar?: boolean;
     } = {},
   ) {
     const base = coexistence ? createPlanInspectionFixtureScript() : createBaseFixtureScript();
@@ -372,6 +373,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
         }
         if (request.method === "sync") {
           this.syncs += 1;
+          if (this.options.syncKicksCalendar === true) void this.calendarDrain?.kick();
           const empty = { total: 0, visible: 0, restrictions: [], other: 0 };
           return [
             JSON.stringify({ event: { phase: "started", completed: 0, total: 1 } }),
@@ -568,6 +570,9 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       now: () => this.instant,
       changed: async () => {
         await this.calendarDrain?.kick();
+        await this.calendarDrain?.idle();
+      },
+      drainIdle: async () => {
         await this.calendarDrain?.idle();
       },
       calendar: {

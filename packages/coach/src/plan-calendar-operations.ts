@@ -35,6 +35,7 @@ import { rideFileStreams } from "./ride-file-streams.js";
 import { settledWithin } from "./settled-within.js";
 
 const SEND_AGAIN_WAIT_MS = 20_000;
+export const CALENDAR_READ_WAIT_MS = 10_000;
 
 export function dateKeyOfMsIn(timezone: () => string): (ms: number) => number {
   return (ms) => Number(todayInTZ(timezone(), new Date(ms)).replaceAll("-", ""));
@@ -64,6 +65,7 @@ export function createPlanCalendarOperations(
     readonly calendarConnected: () => boolean;
     readonly dateKeyOfMs: (ms: number) => number;
     readonly changed: () => Promise<void>;
+    readonly drainIdle: () => Promise<void>;
     readonly coachText?: RideVerdictModel;
     readonly logger?: { warn(event: string): void };
     readonly ftp?: PlanCalendarFtpParts;
@@ -99,6 +101,8 @@ export function createPlanCalendarOperations(
       const request = PlanCalendarRpcParamsSchema.parse(raw);
       switch (request.action) {
         case "read":
+          if (request.afterSync === true)
+            await settledWithin(deps.drainIdle, CALENDAR_READ_WAIT_MS);
           return readPlanCalendar(
             {
               store: deps.store,

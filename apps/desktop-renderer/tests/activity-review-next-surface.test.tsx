@@ -64,6 +64,7 @@ function bound(): Bound {
     ftp: { open: vi.fn(), close: vi.fn(), answer: vi.fn(), planTest: vi.fn() },
     calendar: {
       refresh: vi.fn(),
+      refreshAfterSync: vi.fn(),
       previous: vi.fn(),
       next: vi.fn(),
       today: vi.fn(),

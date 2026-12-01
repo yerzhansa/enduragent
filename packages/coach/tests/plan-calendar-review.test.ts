@@ -137,6 +137,7 @@ async function harness(
       calendarConnected: () => true,
       dateKeyOfMs: () => TODAY,
       changed: async () => undefined,
+      drainIdle: async () => undefined,
       ...(options.model === false ? {} : { coachText: options.writer ?? scripted.model }),
       ...(options.logger === undefined ? {} : { logger: options.logger }),
     });

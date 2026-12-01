@@ -133,6 +133,7 @@ async function harness(options: HarnessOptions = {}) {
       await drain.idle();
       sent += 1;
     },
+    drainIdle: () => drain.idle(),
     ftp: { icu: options.port?.(icu.port) ?? icu.port, athleteId: () => "i1998" },
     refreshFtp: async () => {
       syncs += 1;

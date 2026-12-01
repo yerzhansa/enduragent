@@ -24,6 +24,6 @@ export function refreshOpenFtpQuestion(
 
 export function refreshOpenCalendarPage(store: typeof useEnduragentStore): void {
   const state = store.getState();
-  if (state.activeView === "calendar") state.calendarActions?.refresh();
+  if (state.activeView === "calendar") state.calendarActions?.refreshAfterSync();
   if (state.activeView === "activity-review") state.activityReviewActions?.refresh();
 }

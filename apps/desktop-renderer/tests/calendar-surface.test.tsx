@@ -14,6 +14,7 @@ const TODAY = 19980114;
 function actions(): CalendarActions {
   return {
     refresh: vi.fn(),
+    refreshAfterSync: vi.fn(),
     previous: vi.fn(),
     next: vi.fn(),
     today: vi.fn(),

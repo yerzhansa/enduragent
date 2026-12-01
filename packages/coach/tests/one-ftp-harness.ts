@@ -126,6 +126,7 @@ export async function ftpHarness(
     calendarConnected: () => true,
     dateKeyOfMs: dateKeyOf,
     changed: async () => undefined,
+    drainIdle: async () => undefined,
     ftp: { icu: icu.port, tests: testSource, athleteId },
   });
   const call = async (request: PlanCalendarRpcParams) =>

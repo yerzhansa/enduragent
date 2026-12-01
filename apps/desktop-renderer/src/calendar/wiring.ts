@@ -24,8 +24,8 @@ export function startCalendar(
   clients: DesktopCoachClientProvider,
 ): () => void {
   const controller = createCalendarController({
-    read: async (range) =>
-      (await clients.getClient()).call("plan.calendar", { action: "read", ...range }),
+    read: async (request) =>
+      (await clients.getClient()).call("plan.calendar", { action: "read", ...request }),
     firstDayOfWeek: () => rendererPlatformProjection().firstDayOfWeek,
     localTodayDateKey: () => localTodayDateKey(),
     publish: (next) => {
@@ -228,6 +228,7 @@ export function startCalendar(
   });
   store.getState().bindCalendarActions({
     refresh: () => void controller.refresh(),
+    refreshAfterSync: () => void controller.refreshAfterSync(),
     previous: () => void controller.previous(),
     next: () => void controller.next(),
     today: () => void controller.today(),

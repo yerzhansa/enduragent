@@ -4,6 +4,7 @@ import type { EnduragentState } from "./store";
 
 export interface CalendarActions {
   refresh(): void;
+  refreshAfterSync(): void;
   previous(): void;
   next(): void;
   today(): void;
