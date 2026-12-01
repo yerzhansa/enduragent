@@ -26,7 +26,10 @@ export type RideDetailFlag =
   | "DetailStopsAtFailedCap"
   | "DetailCancelsPollOnAgain"
   | "LapsLandedGuardsTransition"
-  | "DetailRefreshSkipsLoading";
+  | "DetailRefreshSkipsLoading"
+  | "OpenRideSelectsTarget"
+  | "OpenWaitsForUncachedTarget"
+  | "SubscribeReadsLatestState";
 
 export type CalendarSheetsFlag =
   | "ClearForGuardsInFlight"
@@ -96,6 +99,7 @@ export const FTP_CONTROLLER = "apps/desktop-renderer/src/activity-review/ftp-con
 export const RIDE_DETAIL_CONTROLLER =
   "apps/desktop-renderer/src/activity-review/ride-detail-controller.ts";
 export const ACTIVITY_REVIEW_WIRING = "apps/desktop-renderer/src/activity-review/wiring.ts";
+export const ACTIVITY_REVIEW_CONTROLLER = "apps/desktop-renderer/src/activity-review/controller.ts";
 export const CALENDAR_WIRING = "apps/desktop-renderer/src/calendar/wiring.ts";
 export const WORKOUT_OPENER = "apps/desktop-renderer/src/calendar/workout-opener.ts";
 
@@ -430,6 +434,41 @@ export const MODELS: readonly ModelSpec[] = [
             s.code(s.block(RIDE_DETAIL_CONTROLLER, "async refresh() {")),
           ),
       },
+      {
+        name: "OpenRideSelectsTarget",
+        says: "activity-review/wiring.ts openRide hands the Calendar ride to controller.open(), and controller.ts load() selects it in the opening publish and after the read",
+        read: (s) => {
+          const openRide = s.code(s.block(ACTIVITY_REVIEW_WIRING, "openRide: (activityId) =>"));
+          const sub = s.code(s.block(ACTIVITY_REVIEW_WIRING, "const dispose = store.subscribe("));
+          const open = s.code(s.statement(ACTIVITY_REVIEW_CONTROLLER, "open: ("));
+          const load = s.code(s.block(ACTIVITY_REVIEW_CONTROLLER, "const load = async ("));
+          return (
+            /\bopening\s*=\s*activityId\b/.test(openRide) &&
+            /setActiveView\("activity-review"\)/.test(openRide) &&
+            /controller\.open\(opening\)/.test(sub) &&
+            /load\(true,\s*activityId\)/.test(open) &&
+            /const\s+opened\s*=\s*reset\s*\?\s*target\s*:\s*null/.test(load) &&
+            (load.match(/selectedId:\s*opened\b/g) ?? []).length >= 2 &&
+            /reset\s*\?\s*opened\s*:/.test(load)
+          );
+        },
+      },
+      {
+        name: "OpenWaitsForUncachedTarget",
+        says: "activity-review/controller.ts load() publishes loading, not the cached list, when the cached read lacks the ride being opened",
+        read: (s) =>
+          /before\.kind\s*===\s*"ready"\s*&&\s*\(\s*opened\s*===\s*null\s*\|\|\s*before\.read\.rides\.some\(\s*\(ride\)\s*=>\s*ride\.activityId\s*===\s*opened\s*\)\s*\)/.test(
+            s.code(s.block(ACTIVITY_REVIEW_CONTROLLER, "const load = async (")),
+          ),
+      },
+      {
+        name: "SubscribeReadsLatestState",
+        says: "activity-review/wiring.ts store.subscribe reads shownRideId(store.getState()), so a nested publish from controller.open() is not undone by the stale state argument",
+        read: (s) =>
+          /shownRideId\(store\.getState\(\)\)/.test(
+            s.code(s.block(ACTIVITY_REVIEW_WIRING, "const dispose = store.subscribe(")),
+          ),
+      },
     ],
     rules: [
       {
@@ -504,6 +543,37 @@ export const MODELS: readonly ModelSpec[] = [
         breakWith: [{ DetailRefreshSkipsLoading: true }],
         witness: "WitnessFileOrSyncSettled",
       },
+      {
+        name: "CalendarRideOpensOnlyThatRide",
+        says: "Opening a ride from the Calendar shows, and so reads, only that ride in Activity review, until the athlete picks another ride or leaves.",
+        harm: "Clicking a ride on the Calendar lands on another ride (the newest, or the one picked on the last visit), or shows it on the way: that ride's detail read starts, its first coach's verdict can be written, and the athlete sees the wrong ride.",
+        breaksWhen: [
+          {
+            when: (f) => !f.OpenRideSelectsTarget,
+            fixedWith: { OpenRideSelectsTarget: true },
+            because:
+              "activity-review/wiring.ts or controller.ts no longer hands the Calendar ride to controller.open() or no longer selects it",
+          },
+          {
+            when: (f) => !f.OpenWaitsForUncachedTarget,
+            fixedWith: { OpenWaitsForUncachedTarget: true },
+            because:
+              "activity-review/controller.ts load() publishes the cached list even when it lacks the ride being opened, so the newest cached ride is shown first",
+          },
+          {
+            when: (f) => !f.SubscribeReadsLatestState,
+            fixedWith: { SubscribeReadsLatestState: true },
+            because:
+              "activity-review/wiring.ts store.subscribe reads its stale state argument after controller.open() publishes, so it shows the ride selected on the last visit",
+          },
+        ],
+        breakWith: [
+          { OpenRideSelectsTarget: false },
+          { OpenWaitsForUncachedTarget: false },
+          { SubscribeReadsLatestState: false },
+        ],
+        witness: "WitnessCalendarRideOpened",
+      },
     ],
     steps: {
       ShowRide: "Activity review shows ride (detail.show(ride))",
@@ -515,6 +585,9 @@ export const MODELS: readonly ModelSpec[] = [
       ReadResolvesOk: "In-flight ride-plan-detail RPC resolves with status = 'ride-plan-detail'",
       ReadResolvesFail: "In-flight ride-plan-detail RPC fails",
       DisposeController: "Activity review wiring disposes (detail.dispose)",
+      OpenRideFromCalendar:
+        "Athlete clicks a ride on the Calendar (openRide -> setActiveView -> controller.open(ride))",
+      RidesReadLands: "Activity review's rides read lands and publishes its selection",
     },
   },
   {
@@ -821,7 +894,26 @@ export const COVERED: readonly Covered[] = [
     file: ACTIVITY_REVIEW_WIRING,
     kind: "block",
     needle: "const dispose = store.subscribe(",
-    models: "FtpPanelWiring & RideDetailWiring: EnterActivityReview, LeaveActivityReview, ShowRide",
+    models:
+      "FtpPanelWiring & RideDetailWiring: EnterActivityReview, LeaveActivityReview, ShowRide, OpenRideFromCalendar",
+  },
+  {
+    file: ACTIVITY_REVIEW_WIRING,
+    kind: "block",
+    needle: "openRide: (activityId) =>",
+    models: "RideDetailWiring: OpenRideFromCalendar",
+  },
+  {
+    file: ACTIVITY_REVIEW_CONTROLLER,
+    kind: "statement",
+    needle: "open: (",
+    models: "RideDetailWiring: OpenRideFromCalendar",
+  },
+  {
+    file: ACTIVITY_REVIEW_CONTROLLER,
+    kind: "block",
+    needle: "const load = async (",
+    models: "RideDetailWiring: OpenRideFromCalendar, RidesReadLands",
   },
   // Model 4: calendar-sheets
   {

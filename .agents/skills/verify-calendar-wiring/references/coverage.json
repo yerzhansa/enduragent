@@ -1,5 +1,5 @@
 {
-  "syncCommit": "96031cc80",
+  "syncCommit": "0fb0353f6",
   "fingerprints": {
     "apps/desktop-renderer/src/page-wiring.ts :: export function refreshOpenFtpQuestion(": "30910dedbd9a",
     "apps/desktop-renderer/src/page-wiring.ts :: export function refreshOpenCalendarPage(": "35f514017649",
@@ -19,7 +19,10 @@
     "apps/desktop-renderer/src/activity-review/ride-detail-controller.ts :: dispose() {": "836d5c9b70d3",
     "apps/desktop-renderer/src/activity-review/wiring.ts :: const detail = createRideDetailController(": "217bf29b666d",
     "apps/desktop-renderer/src/activity-review/wiring.ts :: const review = createRideReviewController(": "98f147e63a83",
-    "apps/desktop-renderer/src/activity-review/wiring.ts :: const dispose = store.subscribe(": "29cc09ec80a0",
+    "apps/desktop-renderer/src/activity-review/wiring.ts :: const dispose = store.subscribe(": "263472369ea3",
+    "apps/desktop-renderer/src/activity-review/wiring.ts :: openRide: (activityId) =>": "9436d98ae5e2",
+    "apps/desktop-renderer/src/activity-review/controller.ts :: open: (": "c51fd658dd1b",
+    "apps/desktop-renderer/src/activity-review/controller.ts :: const load = async (": "d495a7fbd0df",
     "apps/desktop-renderer/src/calendar/wiring.ts :: const clearFor =": "226e4e9c8385",
     "apps/desktop-renderer/src/calendar/wiring.ts :: replace: () =>": "4f8f209c53bc",
     "apps/desktop-renderer/src/calendar/wiring.ts :: createWorkoutOpener(": "a7ce1551163a",
