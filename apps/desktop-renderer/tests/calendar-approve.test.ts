@@ -648,20 +648,23 @@ describe("the FTP chosen in Plan creation, in the Approve sheet", () => {
     expect(test.last()).toEqual({ kind: "open", scope: first });
   });
 
-  it("leaves the not-connected failure once the Calendar opens again", async () => {
-    const test = approveHarness({ status: "approved", weeks: [1, 2], startFtp: sets });
-    test.approve.mockResolvedValueOnce({ status: "ftp-not-set", cause: "signed-out" });
-    test.controller.observe(chosen(), "idle");
-    await test.controller.approve();
-    expect(test.last()).toMatchObject({ kind: "ftp-failed", cause: "signed-out" });
+  it.each(["signed-out", "not-allowed"] as const)(
+    "leaves the %s failure once the Calendar opens again",
+    async (cause) => {
+      const test = approveHarness({ status: "approved", weeks: [1, 2], startFtp: sets });
+      test.approve.mockResolvedValueOnce({ status: "ftp-not-set", cause });
+      test.controller.observe(chosen(), "idle");
+      await test.controller.approve();
+      expect(test.last()).toMatchObject({ kind: "ftp-failed", cause });
 
-    test.controller.pageOpened();
-    expect(test.last()).toEqual({ kind: "open", scope: first, startFtp: sets });
-    test.controller.observe(chosen(), "idle");
-    await test.controller.approve();
-    expect(test.approve).toHaveBeenCalledTimes(2);
-    expect(test.last()).toMatchObject({ kind: "sending", startFtp: sets });
-  });
+      test.controller.pageOpened();
+      expect(test.last()).toEqual({ kind: "open", scope: first, startFtp: sets });
+      test.controller.observe(chosen(), "idle");
+      await test.controller.approve();
+      expect(test.approve).toHaveBeenCalledTimes(2);
+      expect(test.last()).toMatchObject({ kind: "sending", startFtp: sets });
+    },
+  );
 
   it("gives the sync for intervals.icu's FTP its time before saying a send failed", async () => {
     const found = { kind: "icu-has", watts: 281, chosenWatts: 276 } as const;

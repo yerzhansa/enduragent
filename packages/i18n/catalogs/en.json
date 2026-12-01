@@ -62,6 +62,7 @@
         "noCurrent": "intervals.icu has no FTP set yet.",
         "notice": {
           "failed": "The app did not answer, so nothing changed. Try again.",
+          "notAllowed": "intervals.icu did not let the app change your FTP, so nothing changed. Sign in again to allow it.",
           "reading": "Reading your FTP in intervals.icu…",
           "refused": "The proposal changed meanwhile. This now shows the latest.",
           "unavailable": "intervals.icu did not answer, so nothing changed. Try again.",
@@ -1320,6 +1321,7 @@
           "icuHas": "intervals.icu now has an FTP: {{watts}} W. Your workouts use it, so the app won’t set {{chosen}} W.",
           "icuHasSame": "intervals.icu already has your FTP of {{watts}} W, so the app doesn’t need to set it.",
           "noRide": "intervals.icu no longer has cycling settings. Add Ride in your sport settings, then retry.",
+          "notAllowed": "Your FTP was not set: intervals.icu did not let the app change it. Sign in again to allow it. Nothing was sent yet.",
           "sets": "Sets your FTP in intervals.icu to {{watts}} W"
         },
         "loginBody": "Later weeks go out only while the app is running; a closed window is fine. Turn this on so they go out on time. It is the same switch as in Settings.",
