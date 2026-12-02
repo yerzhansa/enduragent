@@ -1900,6 +1900,7 @@
     "calendar": {
       "activity": {
         "extra": "Extra",
+        "open": "Apri {{name}} del {{day}} in Revisione attività",
         "untitled": "Uscita"
       },
       "approve": {
