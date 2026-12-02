@@ -180,6 +180,12 @@ test.describe("The coach's verdict reads the ride's file, steps and notes", () =
         noteAfterRide: null,
       });
       await bothSchemes(scenario, "2-verdict-after-file");
+      const body = verdict.getByText("Three reps on target and the fourth cut short.");
+      await expect(body, "the verdict reads at the prose size, not the large size").toHaveCSS(
+        "font-size",
+        "16px",
+      );
+      await expect(body).toHaveCSS("line-height", "24px");
     } finally {
       await close(scenario);
     }

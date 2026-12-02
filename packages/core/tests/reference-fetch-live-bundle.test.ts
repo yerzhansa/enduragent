@@ -108,7 +108,7 @@ describe("fetchLiveBundle", () => {
     });
 
     expect(result.frozenNow).toBe("2026-06-09T01:30:00");
-    expect(eventCalls[0]).toMatchObject({ oldest: "2026-06-03", newest: "2026-07-07" });
+    expect(eventCalls[0]).toMatchObject({ oldest: "2026-06-03", newest: "2027-06-09" });
   });
 
   it("snake-cases + renames TP fields on activities and wellness", async () => {
@@ -354,7 +354,7 @@ describe("fetchLiveBundle", () => {
     ).rejects.toThrow(/activities\.list failed/);
   });
 
-  it("fetches one bounded workout window and partitions only valid cycling rows", async () => {
+  it("fetches one bounded event window and partitions only valid cycling rows", async () => {
     const { client, eventCalls } = fakeClient({
       events: [
         {
@@ -417,7 +417,7 @@ describe("fetchLiveBundle", () => {
     expect(eventCalls).toEqual([
       {
         oldest: "2026-06-03",
-        newest: "2026-07-07",
+        newest: "2027-06-09",
         category: ["WORKOUT", "RACE_A", "RACE_B", "RACE_C"],
       },
     ]);
@@ -429,6 +429,56 @@ describe("fetchLiveBundle", () => {
       description: "Race-specific endurance",
       workout_doc: { steps: [{ duration: 300 }] },
     });
+  });
+
+  it("keeps races up to a year ahead from the same events call, and workouts four weeks ahead", async () => {
+    const { client, eventCalls } = fakeClient({
+      events: [
+        {
+          id: 11,
+          category: "RACE_A",
+          startDateLocal: "2026-07-24T08:00:00",
+          name: "Gran Fondo in seven weeks",
+        },
+        {
+          id: 12,
+          category: "WORKOUT",
+          startDateLocal: "2026-07-24T08:00:00",
+          name: "Workout in seven weeks",
+          type: "Ride",
+        },
+        {
+          id: 13,
+          category: "RACE_B",
+          startDateLocal: "2027-06-09T08:00:00",
+          name: "Race a year ahead",
+        },
+        {
+          id: 14,
+          category: "RACE_C",
+          startDateLocal: "2027-06-10T08:00:00",
+          name: "Race past the window",
+        },
+      ],
+    });
+    const result = await fetchLiveBundle({
+      client,
+      signal: new AbortController().signal,
+      now: NOW,
+      calendarTimeZone: "UTC",
+      sportTypes: ["Ride"],
+      throttleMs: 0,
+      log: () => {},
+    });
+    expect(eventCalls).toEqual([
+      {
+        oldest: "2026-06-03",
+        newest: "2027-06-09",
+        category: ["WORKOUT", "RACE_A", "RACE_B", "RACE_C"],
+      },
+    ]);
+    expect(result.plannedWorkouts.map((event) => event.id)).toEqual([11, 13]);
+    expect(result.bundle.pastEvents).toEqual([]);
   });
 
   it("records an event endpoint failure instead of publishing a false empty plan", async () => {
