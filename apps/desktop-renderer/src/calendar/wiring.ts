@@ -1,5 +1,6 @@
 import type { DesktopCoachClientProvider } from "../coach-client";
 import { rendererPlatformProjection } from "../platform-copy";
+import { planChangePendingCheck } from "../state/chat-slice";
 import type { useEnduragentStore } from "../state/store";
 import { opensCalendarAfterActivate } from "./approval";
 import { createApproveController, SENDING_POLL_MS } from "./approve-controller";
@@ -18,6 +19,17 @@ import {
 } from "./note-controller";
 import { createWorkoutCardController } from "./workout-card-controller";
 import { createWorkoutOpener } from "./workout-opener";
+
+function leavePlanChange(store: typeof useEnduragentStore): void {
+  const state = store.getState();
+  if (
+    state.planChange.textRouting &&
+    !state.planChange.busy &&
+    planChangePendingCheck(state.planChange, state.planLibrary.value) === null
+  ) {
+    state.chatActions?.closePlanChange();
+  }
+}
 
 export function startCalendar(
   store: typeof useEnduragentStore,
@@ -142,6 +154,7 @@ export function startCalendar(
     closePlan: async (request) => (await clients.getClient()).call("plan.close", request),
     newCommandId: () => globalThis.crypto.randomUUID(),
     ended: () => {
+      leavePlanChange(store);
       void controller.refresh();
       void store.getState().planLibraryActions?.refresh();
     },
@@ -160,6 +173,7 @@ export function startCalendar(
     replace: () => {
       if (detailsEnding(store.getState().calendarDetails)) return;
       details.close();
+      leavePlanChange(store);
       store.getState().setActiveView("chat");
       store.getState().chatActions?.startPlanCreation();
     },
