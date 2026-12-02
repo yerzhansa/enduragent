@@ -47,7 +47,7 @@
     "@enduragent/coach-contract": "workspace:*",
     "@enduragent/core": "workspace:*",
     "@enduragent/i18n": "workspace:*",
-    "electron-updater": "6.8.9",
+    "electron-updater": "6.8.11",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
@@ -63,7 +63,7 @@
     "@types/node": "^25.6.0",
     "@vitejs/plugin-react": "5.2.0",
     "electron": "44.9.1",
-    "electron-builder": "26.15.3",
+    "electron-builder": "26.18.0",
     "electron-vite": "5.0.0",
     "esbuild": "0.28.2",
     "tsx": "^4.23.15",
