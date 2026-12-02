@@ -24,6 +24,7 @@ const SATURDAY = planWorkout(3, 19980822, "Long endurance", 9_000);
 
 function actions(): ActivityReviewActions {
   return {
+    openRide: vi.fn(),
     refresh: vi.fn(),
     select: vi.fn(),
     change: vi.fn(),

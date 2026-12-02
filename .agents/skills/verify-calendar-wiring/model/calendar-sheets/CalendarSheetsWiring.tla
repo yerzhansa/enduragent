@@ -4,7 +4,7 @@ EXTENDS Naturals
 \* Renderer controller/store wiring for Calendar sheets, workout opener,
 \* workout note pairing, in-flight mutation protection, and Chat -> Calendar auto-open.
 \*
-\* Code anchors (sync commit 52b4e1752):
+\* Code anchors (sync commit 3bf151f01):
 \*   - apps/desktop-renderer/src/calendar/wiring.ts:
 \*       leavePlanChange, startCalendar (clearFor, opener, details ended,
 \*       detailsActions.replace, workoutActions, calendarActions,
@@ -19,8 +19,9 @@ CONSTANTS
   ReplaceGuardsEnding,         \* calendar/wiring.ts:150 guards detailsEnding(calendarDetails) in replace()
   WorkoutActionsPairNote,      \* calendar/wiring.ts:187,191,195,202,209 pairs note.sheetOpen with workout open/close
   AutoOpenRechecksChat,        \* calendar/wiring.ts:266,269 checks activeView === "chat" in microtask
-  OpenerCancelledOnOtherSheet, \* calendar/wiring.ts: details/change/move/workout open cancels pending opener
-  OpenerCancelledOnNavOrLeave, \* calendar/wiring.ts: leaving Calendar or paging weeks cancels pending opener
+  OpenerCancelledOnOtherSheet, \* calendar/wiring.ts: details/change/move/workout/approve open cancels pending opener
+                               \* (the Approve sheet has no variable here; its open shares this flag)
+  OpenerCancelledOnNavOrLeave, \* calendar/wiring.ts: leaving Calendar or paging weeks (Previous/Next/Today/Season strip) cancels pending opener
   ReplaceLeavesPlanChange,     \* calendar/wiring.ts: detailsActions.replace() calls leavePlanChange(store)
   EndLeavesPlanChange          \* calendar/wiring.ts: details ended() calls leavePlanChange(store)
 
@@ -304,7 +305,7 @@ CalendarReadResolves ==
      >>
   /\ UNCHANGED changeVars
 
-\* Athlete clicks Previous / Next / Today week button on Calendar (calendar/wiring.ts:231-233).
+\* Athlete clicks Previous / Next / Today or a Season strip week on Calendar (calendar/wiring.ts bindCalendarActions).
 ClickPageWeek ==
   \E wk \in Weeks :
     /\ view = "calendar"
@@ -579,28 +580,28 @@ Spec == Init /\ [][Next]_vars
 
 \* ---------------------------------------------------------------- Invariants
 
-\* Rule 1 (holds on 96031cc80):
+\* Rule 1:
 \* clearFor() and replace() never close an already in-flight Change, Move, or End Plan mutation.
 InFlightMutationProtectedByClearFor ==
   ~inFlightClosedViolation
 
-\* Rule 2 (holds on 96031cc80):
+\* Rule 2:
 \* Workout note controller's open sheet always matches the open workout card sheet.
 WorkoutNoteFollowsWorkoutSheet ==
   /\ (noteSheet = "none") <=> (workoutSheet = "closed")
   /\ (noteSheet /= "none") => (noteSheet = workoutSheet)
 
-\* Rule 3 (holds on 96031cc80):
+\* Rule 3:
 \* Activating a Plan only auto-navigates to Calendar if the athlete is still on Chat.
 AutoOpenCalendarOnlyInChat ==
   ~autoOpenHijackedView
 
-\* Rule 4 (REAL FINDING on 96031cc80 - opener not cancelled on sheet opens):
+\* Rule 4 (Finding F6 on 96031cc80, fixed: opener was not cancelled on sheet opens):
 \* At most one of Workout, Details, Change, or Move sheets is open in the store at once.
 AtMostOneCalendarSheetOpen ==
   OpenSheetCount <= 1
 
-\* Rule 5 (REAL FINDING on 96031cc80 - opener not cancelled on view leave or week paging):
+\* Rule 5 (Finding F7 on 96031cc80, fixed: opener was not cancelled on view leave or week paging):
 \* A pending openWorkout request never hijacks navigation after the athlete left Calendar
 \* or explicitly paged weeks.
 OpenerCancelledWhenNavigatingAway ==

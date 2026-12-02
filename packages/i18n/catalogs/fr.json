@@ -1900,6 +1900,7 @@
     "calendar": {
       "activity": {
         "extra": "Supplémentaire",
+        "open": "Ouvrir {{name}} du {{day}} dans la Revue des activités",
         "untitled": "Sortie"
       },
       "approve": {
