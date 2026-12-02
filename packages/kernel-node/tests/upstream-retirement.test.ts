@@ -404,6 +404,12 @@ describe("a ride's review rows when a rebuild moves rides between session keys",
     expect(await merged.notes(), "two rides that became one").toEqual({ 0: "A", 1: "B" });
     expect(await merged.streamChecks()).toEqual(["0", "1"]);
 
+    const split = await storeWithNotes({ 0: "A and B" });
+    await split.settle({ 0: ["a", "b"] }, { a: 0, b: 3 });
+    expect(await split.notes(), "a ride split in two, one part on its key").toEqual({
+      0: "A and B",
+    });
+
     const kept = await storeWithNotes({ 0: "A", 1: "B", 5: "an older ride" });
     await kept.settle({ 0: ["a"], 1: ["b"] }, { a: 5, b: 0 });
     expect(await kept.notes(), "a key a ride that does not move still holds").toEqual({

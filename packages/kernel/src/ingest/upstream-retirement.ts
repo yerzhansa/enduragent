@@ -268,7 +268,7 @@ export async function settleRideStateInTransaction(
     const candidates = before.get(activityId);
     const now = new Set(candidates?.flatMap((id) => after.get(id)?.session ?? []) ?? []);
     const [next] = now;
-    if (candidates === undefined || (now.size === 1 && next === activityId)) {
+    if (candidates === undefined || now.has(activityId)) {
       stays.add(activityId);
     } else if (now.size === 0) {
       removed.push(activityId);
