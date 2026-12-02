@@ -104,6 +104,34 @@ describe("the Activity review controller", () => {
     expect(test.ready().selectedId).toBeNull();
   });
 
+  it("opens on the ride asked for, and never passes through another ride on the way", async () => {
+    const test = harness();
+    const opening = test.controller.open(rideId("b"));
+    expect(test.last()).toEqual({ kind: "loading" });
+    test.readReplies.at(-1)?.resolve(rides([ASKED, EARLIER]));
+    await opening;
+    expect(test.ready()).toMatchObject({ selectedId: rideId("b"), refresh: "idle" });
+
+    test.controller.select(rideId("a"));
+    const cached = test.controller.open(rideId("b"));
+    expect(test.ready()).toMatchObject({ selectedId: rideId("b"), refresh: "refreshing" });
+    test.readReplies.at(-1)?.resolve(rides([ASKED, EARLIER]));
+    await cached;
+    expect(test.ready()).toMatchObject({ selectedId: rideId("b"), refresh: "idle" });
+
+    const before = test.states.length;
+    const synced = test.controller.open(rideId("n"));
+    expect(test.last()).toEqual({ kind: "loading" });
+    test.readReplies.at(-1)?.resolve(rides([ride("n", TODAY), ASKED, EARLIER]));
+    await synced;
+    expect(test.ready()).toMatchObject({ selectedId: rideId("n"), refresh: "idle" });
+    expect(
+      test.states
+        .slice(before)
+        .flatMap((state) => (state.kind === "ready" ? [state.selectedId] : [])),
+    ).toEqual([rideId("n")]);
+  });
+
   it("keeps the ride on screen selected, with its choices open, when a sync brings a newer ride", async () => {
     const test = harness();
     await test.opened();

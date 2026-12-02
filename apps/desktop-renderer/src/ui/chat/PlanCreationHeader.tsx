@@ -3,6 +3,7 @@ import { usePhrasebook } from "@enduragent/i18n/react";
 import { useEffect, useRef, type ReactElement } from "react";
 import { Button } from "@enduragent/ui";
 import { useEnduragentStore } from "../../state/store";
+import { HeaderSubtitle } from "../Page";
 import { commitmentSummaryId } from "./PlanCreationDraftCards";
 import { creationProgressCopy } from "./plan-creation-progress";
 import { useChatDate } from "./use-chat-date";
@@ -37,15 +38,13 @@ function usePlanCreationChrome(): {
   };
 }
 
-export function PlanCreationSubtitle(): ReactElement | null {
+export function PlanCreationSubtitle(props: { readonly id?: string } = {}): ReactElement | null {
   const { say } = usePhrasebook();
   const chrome = usePlanCreationChrome();
   if (chrome === null) return null;
+  const full = `${say("chat.planCreation.title")} · ${chrome.title} · ${chrome.status} · ${chrome.summary}`;
   return (
-    <p
-      className="m-0 min-w-0 truncate text-xs leading-4 text-ink-2"
-      title={`${say("chat.planCreation.title")} · ${chrome.title} · ${chrome.status} · ${chrome.summary}`}
-    >
+    <HeaderSubtitle id={props.id} textClassName="leading-4 text-ink-2" title={full}>
       <span data-parity="progress.eyebrow">{say("chat.planCreation.title")}</span>
       {" · "}
       <span data-parity="progress.title">{chrome.title}</span>
@@ -53,7 +52,7 @@ export function PlanCreationSubtitle(): ReactElement | null {
       <span data-parity="progress.status">{chrome.status}</span>
       {" · "}
       <span data-parity="progress.summary">{chrome.summary}</span>
-    </p>
+    </HeaderSubtitle>
   );
 }
 
@@ -72,7 +71,7 @@ export function PlanCreationHeaderActions(): ReactElement | null {
   }, [focusRequest?.revision, focusRequest?.target]);
   if (chrome === null) return null;
   return (
-    <div className="flex items-center gap-2" data-parity="progress.actions">
+    <div className="flex shrink-0 flex-nowrap items-center gap-2" data-parity="progress.actions">
       <Button
         ref={discardButton}
         type="button"

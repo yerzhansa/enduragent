@@ -26,7 +26,10 @@ export type RideDetailFlag =
   | "DetailStopsAtFailedCap"
   | "DetailCancelsPollOnAgain"
   | "LapsLandedGuardsTransition"
-  | "DetailRefreshSkipsLoading";
+  | "DetailRefreshSkipsLoading"
+  | "OpenRideSelectsTarget"
+  | "OpenWaitsForUncachedTarget"
+  | "SubscribeReadsLatestState";
 
 export type CalendarSheetsFlag =
   | "ClearForGuardsInFlight"
@@ -34,7 +37,9 @@ export type CalendarSheetsFlag =
   | "WorkoutActionsPairNote"
   | "AutoOpenRechecksChat"
   | "OpenerCancelledOnOtherSheet"
-  | "OpenerCancelledOnNavOrLeave";
+  | "OpenerCancelledOnNavOrLeave"
+  | "ReplaceLeavesPlanChange"
+  | "EndLeavesPlanChange";
 
 export type FlagName = PlanFtpFlag | FtpPanelFlag | RideDetailFlag | CalendarSheetsFlag;
 
@@ -93,11 +98,20 @@ export const PAGE_WIRING = "apps/desktop-renderer/src/page-wiring.ts";
 export const BOOT = "apps/desktop-renderer/src/boot.ts";
 export const CHAT_CONTROLLER = "apps/desktop-renderer/src/chat/controller.ts";
 export const FTP_CONTROLLER = "apps/desktop-renderer/src/activity-review/ftp-controller.ts";
+export const FTP_SHEET = "apps/desktop-renderer/src/ui/activity-review/FtpSheet.tsx";
 export const RIDE_DETAIL_CONTROLLER =
   "apps/desktop-renderer/src/activity-review/ride-detail-controller.ts";
 export const ACTIVITY_REVIEW_WIRING = "apps/desktop-renderer/src/activity-review/wiring.ts";
+export const ACTIVITY_REVIEW_CONTROLLER = "apps/desktop-renderer/src/activity-review/controller.ts";
 export const CALENDAR_WIRING = "apps/desktop-renderer/src/calendar/wiring.ts";
 export const WORKOUT_OPENER = "apps/desktop-renderer/src/calendar/workout-opener.ts";
+
+const cancelsOpenerFirst = (head: string): RegExp =>
+  new RegExp(`\\b${head}\\s*=>\\s*\\{\\s*opener\\.cancel\\(\\);`);
+
+// calendar/wiring.ts leavePlanChange(store) closes Plan Change mode, as Cancel does.
+const leavePlanChangeCloses = (s: Source): boolean =>
+  /\.closePlanChange\(\)/.test(s.code(s.block(CALENDAR_WIRING, "function leavePlanChange(")));
 
 export const MODELS: readonly ModelSpec[] = [
   {
@@ -138,7 +152,7 @@ export const MODELS: readonly ModelSpec[] = [
         read: (s) => {
           const body = s.code(s.block(PAGE_WIRING, "export function refreshOpenFtpQuestion("));
           return (
-            /\bansweredSummaries\b/.test(body) ||
+            /\bansweredSummaries\b[\s\S]*?\banswerKey\s*===\s*"ftp"/.test(body) ||
             /planCreation\s*!==\s*null/.test(body) ||
             /planCreation\s*!=\s*null/.test(body)
           );
@@ -192,9 +206,8 @@ export const MODELS: readonly ModelSpec[] = [
             when: (f) =>
               !f.RefreshOnAnsweredFtp && (!f.RefreshOnEditingFtp || !f.EditFtpTriggersRefresh),
             fixedWith: { RefreshOnAnsweredFtp: true },
-            finding: "F1",
             because:
-              "page-wiring.ts refreshOpenFtpQuestion only checks openQuestion.kind === 'ftp-question' and chat/controller.ts editPlanCreation does not reload Plan creation",
+              "page-wiring.ts refreshOpenFtpQuestion no longer refreshes an answered FTP question and chat/controller.ts editPlanCreation does not reload Plan creation",
           },
         ],
         breakWith: [
@@ -227,35 +240,64 @@ export const MODELS: readonly ModelSpec[] = [
     flags: [
       {
         name: "OpenPublishesCachedRead",
-        says: "ftp-controller.ts open() publishes cached ready state before load() finishes",
+        says: "ftp-controller.ts open() lets FtpSheet render the cached ready read before load() finishes (no loading state and no sheetRead marker that keeps FtpSheet on its reading line until a fresh read lands, and on its could-not-read line if that read fails)",
         read: (s) => {
           const openBlock = s.code(s.block(FTP_CONTROLLER, "open() {"));
-          return !/kind:\s*"loading"/.test(openBlock);
+          if (/kind:\s*"loading"/.test(openBlock)) return false;
+          const load = s.code(s.block(FTP_CONTROLLER, "const load = async (): Promise<void> =>"));
+          const answer = s.code(s.block(FTP_CONTROLLER, "async answer(answer) {"));
+          const sheet = s.code(s.block(FTP_SHEET, "export function FtpSheet("));
+          const sheetIs = (value: string) =>
+            new RegExp(
+              `props\\.state\\.kind\\s*===\\s*"ready"\\s*&&\\s*props\\.state\\.sheetRead\\s*===\\s*"${value}"`,
+            ).test(sheet);
+          const checks =
+            /sheetRead:\s*"checking"/.test(openBlock) &&
+            /sheetRead:\s*"fresh"/.test(load) &&
+            /state\.sheetRead\s*===\s*"checking"\s*\)\s*publish\(\{\s*\.\.\.state,\s*sheetRead:\s*"failed"\s*\}\)/.test(
+              load,
+            ) &&
+            /state\.sheetRead\s*!==\s*"fresh"\s*\)\s*return/.test(answer) &&
+            sheetIs("checking") &&
+            sheetIs("failed") &&
+            sheetIs("fresh");
+          return !checks;
         },
       },
       {
         name: "LeaveViewClosesFtpSheet",
-        says: "activity-review/wiring.ts closes the FTP sheet when leaving Activity review",
-        read: (s) =>
-          /\bftp\.close\(/.test(
-            s.code(s.block(ACTIVITY_REVIEW_WIRING, "const dispose = store.subscribe(")),
-          ),
+        says: "activity-review/wiring.ts closes the FTP sheet when leaving and when entering Activity review",
+        read: (s) => {
+          const body = s.code(s.block(ACTIVITY_REVIEW_WIRING, "const dispose = store.subscribe("));
+          return /if\s*\(\s*entered\s*\|\|\s*\(\s*state\.activeView\s*!==\s*previous\.activeView\s*&&\s*previous\.activeView\s*===\s*"activity-review"\s*\)\s*\)\s*\{\s*ftp\.close\(\);?\s*\}/.test(
+            body,
+          );
+        },
       },
       {
         name: "LoadBlockedDuringAnswer",
-        says: "ftp-controller.ts load() does not run or hijack generation while an answer is in flight",
-        read: (s) =>
-          /state\.busy\s*!==\s*null/.test(
-            s.code(s.block(FTP_CONTROLLER, "const load = async (): Promise<void> =>")),
-          ),
+        says: "ftp-controller.ts load() returns before bumping generation while an answer is in flight (and reads once the answer lands)",
+        read: (s) => {
+          const body = s.code(s.block(FTP_CONTROLLER, "const load = async (): Promise<void> =>"));
+          const guard = body.search(
+            /state\.busy\s*!==\s*null\)\s*(?:return\b|\{\s*reloadAfterAnswer\s*=\s*true;\s*return\b)/,
+          );
+          const bump = body.search(/\bgeneration\s*\+=\s*1/);
+          return guard !== -1 && bump !== -1 && guard < bump;
+        },
       },
       {
         name: "LoadClearsNotice",
-        says: "ftp-controller.ts load() clears stale notice when updating a ready FTP read",
-        read: (s) =>
-          /\.\.\.state\s*,\s*read:\s*result\s*,\s*notice:\s*"none"/.test(
-            s.code(s.block(FTP_CONTROLLER, "const load = async (): Promise<void> =>")),
-          ),
+        says: "ftp-controller.ts load() clears the notice when a ready read's FTP history signature changes (the signature activity-review/wiring.ts uses to refresh rides)",
+        read: (s) => {
+          const load = s.code(s.block(FTP_CONTROLLER, "const load = async (): Promise<void> =>"));
+          const wiring = s.code(s.call(ACTIVITY_REVIEW_WIRING, "createFtpController("));
+          return (
+            /notice:\s*ftpHistorySignature\(result\)\s*===\s*ftpHistorySignature\(state\.read\)\s*\?\s*state\.notice\s*:\s*"none"/.test(
+              load,
+            ) && /ftpHistorySignature\(next\.read\)/.test(wiring)
+          );
+        },
       },
       {
         name: "AnswerGuardsBusyAndProposal",
@@ -302,16 +344,14 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => f.OpenPublishesCachedRead,
             fixedWith: { OpenPublishesCachedRead: false },
-            finding: "F2",
             because:
-              "ftp-controller.ts open() publishes cached ready state before void load() resolves (1-frame stale FTP reason flash)",
+              "ftp-controller.ts open() lets FtpSheet render the cached ready read before void load() resolves (1-frame stale FTP reason flash)",
           },
           {
             when: (f) => !f.LeaveViewClosesFtpSheet,
             fixedWith: { LeaveViewClosesFtpSheet: true },
-            finding: "F2b",
             because:
-              "activity-review/wiring.ts does not call ftp.close() when leaving Activity review, so returning renders the open sheet with stale data",
+              "activity-review/wiring.ts no longer calls ftp.close() when leaving or entering Activity review, so returning renders the open sheet with stale data",
           },
         ],
         breakWith: [
@@ -328,9 +368,8 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.LoadBlockedDuringAnswer,
             fixedWith: { LoadBlockedDuringAnswer: true },
-            finding: "F3",
             because:
-              "ftp-controller.ts load() runs and increments generation while state.busy !== null, and answer() does not fence against it on settle",
+              "ftp-controller.ts load() runs and increments generation again while state.busy !== null",
           },
         ],
         breakWith: [{ LoadBlockedDuringAnswer: false }],
@@ -344,16 +383,14 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.LoadClearsNotice,
             fixedWith: { LoadClearsNotice: true, LoadBlockedDuringAnswer: true },
-            finding: "F4",
             because:
-              "ftp-controller.ts load() spreads ...state without clearing notice, leaving notice = 'written' sticky across later reads",
+              "ftp-controller.ts load() no longer clears the notice when the FTP history signature changes, leaving notice = 'written' sticky across later reads",
           },
           {
             when: (f) => !f.LoadBlockedDuringAnswer,
             fixedWith: { LoadBlockedDuringAnswer: true, LoadClearsNotice: true },
-            finding: "F3",
             because:
-              "an unblocked load() during answer() can also revert panelVer underneath notice = 'written'",
+              "an unblocked load() during answer() can revert panelVer underneath notice = 'written'",
           },
         ],
         breakWith: [{ LoadClearsNotice: false, LoadBlockedDuringAnswer: true }],
@@ -424,10 +461,51 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "DetailRefreshSkipsLoading",
-        says: "ride-detail-controller.ts refresh() returns early while state.kind === 'loading'",
+        says: "ride-detail-controller.ts refresh() differs from the confirmed fix (return only for 'none', then again(state.activityId, state.kind === 'loading')), so it may drop a refresh while the first read is loading",
+        read: (s) => {
+          const body = s
+            .code(s.block(RIDE_DETAIL_CONTROLLER, "async refresh() {"))
+            .replace(/\s+/g, " ")
+            .trim();
+          return (
+            body !==
+            'async refresh() { if (state.kind === "none") return; await again(state.activityId, state.kind === "loading"); }'
+          );
+        },
+      },
+      {
+        name: "OpenRideSelectsTarget",
+        says: "activity-review/wiring.ts openRide hands the Calendar ride to controller.open(), and controller.ts load() selects it in the opening publish and after the read",
+        read: (s) => {
+          const openRide = s.code(s.block(ACTIVITY_REVIEW_WIRING, "openRide: (activityId) =>"));
+          const sub = s.code(s.block(ACTIVITY_REVIEW_WIRING, "const dispose = store.subscribe("));
+          const open = s.code(s.statement(ACTIVITY_REVIEW_CONTROLLER, "open: ("));
+          const load = s.code(s.block(ACTIVITY_REVIEW_CONTROLLER, "const load = async ("));
+          return (
+            /\bopening\s*=\s*activityId\b/.test(openRide) &&
+            /setActiveView\("activity-review"\)/.test(openRide) &&
+            /controller\.open\(opening\)/.test(sub) &&
+            /load\(true,\s*activityId\)/.test(open) &&
+            /const\s+opened\s*=\s*reset\s*\?\s*target\s*:\s*null/.test(load) &&
+            (load.match(/selectedId:\s*opened\b/g) ?? []).length >= 2 &&
+            /reset\s*\?\s*opened\s*:/.test(load)
+          );
+        },
+      },
+      {
+        name: "OpenWaitsForUncachedTarget",
+        says: "activity-review/controller.ts load() publishes loading, not the cached list, when the cached read lacks the ride being opened",
         read: (s) =>
-          /state\.kind\s*!==\s*"ready"\s*&&\s*state\.kind\s*!==\s*"unavailable"/.test(
-            s.code(s.block(RIDE_DETAIL_CONTROLLER, "async refresh() {")),
+          /before\.kind\s*===\s*"ready"\s*&&\s*\(\s*opened\s*===\s*null\s*\|\|\s*before\.read\.rides\.some\(\s*\(ride\)\s*=>\s*ride\.activityId\s*===\s*opened\s*\)\s*\)/.test(
+            s.code(s.block(ACTIVITY_REVIEW_CONTROLLER, "const load = async (")),
+          ),
+      },
+      {
+        name: "SubscribeReadsLatestState",
+        says: "activity-review/wiring.ts store.subscribe reads shownRideId(store.getState()), so a nested publish from controller.open() is not undone by the stale state argument",
+        read: (s) =>
+          /shownRideId\(store\.getState\(\)\)/.test(
+            s.code(s.block(ACTIVITY_REVIEW_WIRING, "const dispose = store.subscribe(")),
           ),
       },
     ],
@@ -496,13 +574,43 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => f.DetailRefreshSkipsLoading,
             fixedWith: { DetailRefreshSkipsLoading: false },
-            finding: "F5",
             because:
-              "ride-detail-controller.ts refresh() returns early when state.kind !== 'ready' && state.kind !== 'unavailable' (drops refresh during 'loading')",
+              "ride-detail-controller.ts refresh() no longer matches the confirmed fix and may return early while state.kind === 'loading' (dropping the refresh after a file lands or a sync ends); re-read it against FileOrSyncLands and update this fact",
           },
         ],
         breakWith: [{ DetailRefreshSkipsLoading: true }],
         witness: "WitnessFileOrSyncSettled",
+      },
+      {
+        name: "CalendarRideOpensOnlyThatRide",
+        says: "Opening a ride from the Calendar shows, and so reads, only that ride in Activity review, until the athlete picks another ride or leaves.",
+        harm: "Clicking a ride on the Calendar lands on another ride (the newest, or the one picked on the last visit), or shows it on the way: that ride's detail read starts, its first coach's verdict can be written, and the athlete sees the wrong ride.",
+        breaksWhen: [
+          {
+            when: (f) => !f.OpenRideSelectsTarget,
+            fixedWith: { OpenRideSelectsTarget: true },
+            because:
+              "activity-review/wiring.ts or controller.ts no longer hands the Calendar ride to controller.open() or no longer selects it",
+          },
+          {
+            when: (f) => !f.OpenWaitsForUncachedTarget,
+            fixedWith: { OpenWaitsForUncachedTarget: true },
+            because:
+              "activity-review/controller.ts load() publishes the cached list even when it lacks the ride being opened, so the newest cached ride is shown first",
+          },
+          {
+            when: (f) => !f.SubscribeReadsLatestState,
+            fixedWith: { SubscribeReadsLatestState: true },
+            because:
+              "activity-review/wiring.ts store.subscribe reads its stale state argument after controller.open() publishes, so it shows the ride selected on the last visit",
+          },
+        ],
+        breakWith: [
+          { OpenRideSelectsTarget: false },
+          { OpenWaitsForUncachedTarget: false },
+          { SubscribeReadsLatestState: false },
+        ],
+        witness: "WitnessCalendarRideOpened",
       },
     ],
     steps: {
@@ -515,6 +623,9 @@ export const MODELS: readonly ModelSpec[] = [
       ReadResolvesOk: "In-flight ride-plan-detail RPC resolves with status = 'ride-plan-detail'",
       ReadResolvesFail: "In-flight ride-plan-detail RPC fails",
       DisposeController: "Activity review wiring disposes (detail.dispose)",
+      OpenRideFromCalendar:
+        "Athlete clicks a ride on the Calendar (openRide -> setActiveView -> controller.open(ride))",
+      RidesReadLands: "Activity review's rides read lands and publishes its selection",
     },
   },
   {
@@ -568,33 +679,56 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "OpenerCancelledOnOtherSheet",
-        says: "calendar/wiring.ts cancels any pending workout opener when opening details, change, move, or workout sheets",
+        says: "calendar/wiring.ts cancels any pending workout opener first when opening the details, change, move, workout, or approve sheet",
         read: (s) => {
-          const detailsActions = s.code(s.call(CALENDAR_WIRING, "bindCalendarDetailsActions("));
-          const changeActions = s.code(s.call(CALENDAR_WIRING, "bindCalendarChangeActions("));
-          const moveActions = s.code(s.call(CALENDAR_WIRING, "bindCalendarMoveActions("));
-          const workoutActions = s.code(s.call(CALENDAR_WIRING, "bindCalendarWorkoutActions("));
-          return (
-            /\bopener\.cancel\(/.test(detailsActions) &&
-            /\bopener\.cancel\(/.test(changeActions) &&
-            /\bopener\.cancel\(/.test(moveActions) &&
-            /\bopener\.cancel\(/.test(workoutActions)
+          const opens: readonly (readonly [string, string])[] = [
+            ["bindCalendarDetailsActions(", "open:\\s*\\(planId\\)"],
+            ["bindCalendarChangeActions(", "open:\\s*\\(planId,\\s*planWorkoutId\\)"],
+            ["bindCalendarMoveActions(", "request:\\s*\\([^)]*\\)"],
+            ["bindCalendarWorkoutActions(", "open:\\s*\\(planId,\\s*workoutId\\)"],
+            ["bindCalendarApproveActions(", "open:\\s*\\(scope\\)"],
+          ];
+          return opens.every(([binder, head]) =>
+            cancelsOpenerFirst(head).test(s.code(s.call(CALENDAR_WIRING, binder))),
           );
         },
       },
       {
         name: "OpenerCancelledOnNavOrLeave",
-        says: "calendar/wiring.ts cancels any pending workout opener when leaving Calendar or paging weeks",
+        says: "calendar/wiring.ts cancels any pending workout opener first when leaving Calendar or paging weeks (Previous, Next, Today, a Season strip week)",
         read: (s) => {
           const sub = s.code(s.block(CALENDAR_WIRING, "const dispose = store.subscribe("));
           const calActions = s.code(s.call(CALENDAR_WIRING, "bindCalendarActions("));
-          const hasLeaveCancel = /\bopener\.cancel\(/.test(sub);
-          const hasPageCancel =
-            /previous:[\s\S]*?opener\.cancel\(/.test(calActions) &&
-            /next:[\s\S]*?opener\.cancel\(/.test(calActions) &&
-            /today:[\s\S]*?opener\.cancel\(/.test(calActions);
+          const hasLeaveCancel =
+            /state\.activeView\s*!==\s*"calendar"\s*&&\s*previousState\.activeView\s*===\s*"calendar"\s*\)\s*\{\s*opener\.cancel\(\);/.test(
+              sub,
+            );
+          const hasPageCancel = [
+            "previous:\\s*\\(\\)",
+            "next:\\s*\\(\\)",
+            "today:\\s*\\(\\)",
+            "showWeekOf:\\s*\\(dateKey\\)",
+          ].every((head) => cancelsOpenerFirst(head).test(calActions));
           return hasLeaveCancel && hasPageCancel;
         },
+      },
+      {
+        name: "ReplaceLeavesPlanChange",
+        says: "calendar/wiring.ts detailsActions.replace() calls leavePlanChange(store), which closes Plan Change mode like Cancel, before starting Plan creation",
+        read: (s) =>
+          leavePlanChangeCloses(s) &&
+          /\bleavePlanChange\(store\)[\s\S]*startPlanCreation\(/.test(
+            s.code(s.block(CALENDAR_WIRING, "replace: () =>")),
+          ),
+      },
+      {
+        name: "EndLeavesPlanChange",
+        says: "calendar/wiring.ts details ended() calls leavePlanChange(store), which closes Plan Change mode like Cancel",
+        read: (s) =>
+          leavePlanChangeCloses(s) &&
+          /ended:\s*\(\)\s*=>\s*\{[^}]*\bleavePlanChange\(store\)/.test(
+            s.code(s.call(CALENDAR_WIRING, "createDetailsController(")),
+          ),
       },
     ],
     rules: [
@@ -656,9 +790,8 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.OpenerCancelledOnOtherSheet,
             fixedWith: { OpenerCancelledOnOtherSheet: true },
-            finding: "F6",
             because:
-              "calendar/wiring.ts does not cancel opener when opening details/change/move/workout sheets, and opener.openCard does not check for open/busy sheets",
+              "calendar/wiring.ts no longer cancels the pending opener first when opening the details/change/move/workout/approve sheet",
           },
         ],
         breakWith: [{ OpenerCancelledOnOtherSheet: false }],
@@ -672,13 +805,32 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.OpenerCancelledOnNavOrLeave,
             fixedWith: { OpenerCancelledOnNavOrLeave: true },
-            finding: "F7",
             because:
-              "calendar/wiring.ts does not call opener.cancel() when leaving Calendar or on previous/next/today navigation",
+              "calendar/wiring.ts no longer calls opener.cancel() first when leaving Calendar or on previous/next/today/Season strip navigation",
           },
         ],
         breakWith: [{ OpenerCancelledOnNavOrLeave: false }],
         witness: "WitnessOpenerInFlight",
+      },
+      {
+        name: "UnsentChangeDroppedOnReplaceOrEnd",
+        says: "Replace Plan and End Plan leave Plan Change mode as Cancel would, so an unsent change request never stays routed to the Plan being replaced or ended.",
+        harm: "After Ask the coach to change it, Replace Plan opened Plan creation with the change request still in the composer under the Plan Change strip, and Send asked for a Plan Change on the Plan being replaced.",
+        breaksWhen: [
+          {
+            when: (f) => !f.ReplaceLeavesPlanChange,
+            fixedWith: { ReplaceLeavesPlanChange: true },
+            because:
+              "calendar/wiring.ts replace() no longer leaves Plan Change mode before starting Plan creation",
+          },
+          {
+            when: (f) => !f.EndLeavesPlanChange,
+            fixedWith: { EndLeavesPlanChange: true },
+            because: "calendar/wiring.ts details ended() no longer leaves Plan Change mode",
+          },
+        ],
+        breakWith: [{ ReplaceLeavesPlanChange: false }, { EndLeavesPlanChange: false }],
+        witness: "WitnessChangeDraftAtPlanDetails",
       },
     ],
     steps: {
@@ -692,14 +844,16 @@ export const MODELS: readonly ModelSpec[] = [
       ClickPageWeek: "Athlete clicks Previous / Next / Today week on Calendar",
       ClickOpenDetails: "Athlete clicks Plan details on Calendar",
       ClickOpenWorkout: "Athlete clicks a workout card on Calendar",
-      CloseWorkoutSheet: "Athlete closes workout sheet or clicks Ask coach",
+      CloseWorkoutSheet: "Athlete closes the workout sheet",
       StartDetailsEnd: "Athlete confirms End Plan in Plan details",
-      FinishDetailsEnd: "End Plan finishes",
+      FinishDetailsEnd: "End Plan finishes and runs ended()",
       PressReplacePlan: "Athlete clicks Replace Plan in Plan details",
       OpenChangeWorking: "Athlete opens and submits Changed in intervals.icu",
       FinishChangeWorking: "Changed in intervals.icu finishes",
       OpenMoveWorking: "Athlete opens and confirms Move workout",
       FinishMoveWorking: "Move workout finishes",
+      AskCoachToChange: "Athlete clicks Ask the coach to change it; Chat opens in Plan Change mode",
+      LeavePlanChangeInChat: "Athlete sends the change request or presses Cancel in Chat",
     },
   },
 ];
@@ -774,6 +928,12 @@ export const COVERED: readonly Covered[] = [
     needle: "createFtpController(",
     models: "FtpPanelWiring: ftp publish lastFtpHistory + written callback",
   },
+  {
+    file: FTP_SHEET,
+    kind: "block",
+    needle: "export function FtpSheet(",
+    models: "FtpPanelWiring: panelKind (sheet shows its reading line while sheetRead is checking, its could-not-read line when that read failed)",
+  },
   // Model 3: ride-detail
   {
     file: RIDE_DETAIL_CONTROLLER,
@@ -821,7 +981,26 @@ export const COVERED: readonly Covered[] = [
     file: ACTIVITY_REVIEW_WIRING,
     kind: "block",
     needle: "const dispose = store.subscribe(",
-    models: "FtpPanelWiring & RideDetailWiring: EnterActivityReview, LeaveActivityReview, ShowRide",
+    models:
+      "FtpPanelWiring & RideDetailWiring: EnterActivityReview, LeaveActivityReview, ShowRide, OpenRideFromCalendar",
+  },
+  {
+    file: ACTIVITY_REVIEW_WIRING,
+    kind: "block",
+    needle: "openRide: (activityId) =>",
+    models: "RideDetailWiring: OpenRideFromCalendar",
+  },
+  {
+    file: ACTIVITY_REVIEW_CONTROLLER,
+    kind: "statement",
+    needle: "open: (",
+    models: "RideDetailWiring: OpenRideFromCalendar",
+  },
+  {
+    file: ACTIVITY_REVIEW_CONTROLLER,
+    kind: "block",
+    needle: "const load = async (",
+    models: "RideDetailWiring: OpenRideFromCalendar, RidesReadLands",
   },
   // Model 4: calendar-sheets
   {
@@ -835,6 +1014,18 @@ export const COVERED: readonly Covered[] = [
     kind: "block",
     needle: "replace: () =>",
     models: "CalendarSheetsWiring: PressReplacePlan",
+  },
+  {
+    file: CALENDAR_WIRING,
+    kind: "block",
+    needle: "function leavePlanChange(",
+    models: "CalendarSheetsWiring: PressReplacePlan, FinishDetailsEnd",
+  },
+  {
+    file: CALENDAR_WIRING,
+    kind: "call",
+    needle: "createDetailsController(",
+    models: "CalendarSheetsWiring: StartDetailsEnd, FinishDetailsEnd",
   },
   {
     file: CALENDAR_WIRING,
@@ -865,6 +1056,12 @@ export const COVERED: readonly Covered[] = [
     kind: "call",
     needle: "bindCalendarMoveActions(",
     models: "CalendarSheetsWiring: OpenMoveWorking",
+  },
+  {
+    file: CALENDAR_WIRING,
+    kind: "call",
+    needle: "bindCalendarApproveActions(",
+    models: "CalendarSheetsWiring: OpenerCancelledOnOtherSheet (the Approve sheet's open)",
   },
   {
     file: CALENDAR_WIRING,
