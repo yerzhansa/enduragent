@@ -69,7 +69,7 @@ function OutOfDate(props: {
   if (reason === null) return null;
   return (
     <div
-      className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-xs text-warn"
+      className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-xs text-[color-mix(in_srgb,var(--warn)_75%,var(--ink))]"
       data-verdict-out-of-date={reason.kind}
     >
       <span>{reasonText(reason, props.ride)}</span>
