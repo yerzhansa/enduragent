@@ -161,49 +161,38 @@
       "untitled": "Uscita",
       "verdict": {
         "afterAnswer": "Il coach scrive il suo giudizio dopo che hai risposto: una risposta con il tuo modello.",
-        "before": {
-          "extra": "Scritto prima che segnassi questa uscita come extra",
-          "pending": "Scritto prima che cambiasse l’abbinamento di questa uscita",
-          "workout": "Scritto prima che abbinassi questa uscita a {{name}}"
-        },
         "failed": "Questa volta il coach non è riuscito a scrivere il suo giudizio, quindi non è stato conservato nulla.",
         "failedKeepsEarlier": "Questa volta il coach non è riuscito a scrivere un nuovo giudizio, quindi resta quello precedente.",
-        "fileArrived": "Scritto prima che arrivasse il file di questa uscita. Riscrivi il giudizio per tenerne conto.",
-        "from": {
-          "file": "in base al file dell’uscita e al tuo piano",
-          "fileAfter": "in base al file dell’uscita, al tuo piano e alla tua nota scritta dopo l’uscita",
-          "fileBefore": "in base al file dell’uscita, al tuo piano e alla tua nota scritta prima dell’uscita",
-          "fileBoth": "in base al file dell’uscita, al tuo piano e a entrambe le tue note",
-          "summary": "in base al riepilogo dell’uscita e al tuo piano",
-          "summaryAfter": "in base al riepilogo dell’uscita, al tuo piano e alla tua nota scritta dopo l’uscita",
-          "summaryBefore": "in base al riepilogo dell’uscita, al tuo piano e alla tua nota scritta prima dell’uscita",
-          "summaryBoth": "in base al riepilogo dell’uscita, al tuo piano e a entrambe le tue note"
-        },
-        "lapsArrived": "Scritto prima che arrivassero i giri di questa uscita. Riscrivi il giudizio per tenerne conto.",
-        "meta": "{{written}} · {{replies}} · conservato",
-        "metaNoPlan": "Scritto alle {{time}} · {{replies}}",
-        "metaNoPlanOn": "Scritto il {{date}} alle {{time}} · {{replies}}",
         "noFile": "Questa uscita ha solo un tempo e una distanza, senza potenza né frequenza cardiaca da un file, quindi il coach non scrive alcun giudizio.",
         "noModel": "Il coach scrive il suo giudizio con il tuo modello, ma non ne hai ancora configurato uno. Scegline uno nelle impostazioni, poi riapri questa uscita.",
-        "replies_one": "{{count}} risposta del coach",
-        "replies_other": "{{count}} risposte del coach",
+        "reason": {
+          "fileArrived": "Scritto prima che arrivasse il file di questa uscita.",
+          "lapsArrived": "Scritto prima che arrivassero i giri di questa uscita.",
+          "matchChanged": "Scritto prima che cambiasse l’abbinamento di questa uscita.",
+          "matchedExtra": "Scritto prima che segnassi questa uscita come extra.",
+          "matchedTo": "Scritto prima che abbinassi questa uscita a {{name}} di {{weekday}}.",
+          "noteNewer": "La tua nota è più recente di questo giudizio.",
+          "noteUnread": "Scritto senza la tua nota."
+        },
+        "source": {
+          "file": "in base al file della tua uscita",
+          "fileNote": "in base al file della tua uscita e alla tua nota",
+          "filePlan": "in base al file della tua uscita e al tuo piano",
+          "filePlanNote": "in base al file della tua uscita, al tuo piano e alla tua nota",
+          "filePlanNoteBefore": "in base al file della tua uscita, al tuo piano e alla tua nota scritta prima dell’uscita",
+          "filePlanNotes": "in base al file della tua uscita, al tuo piano e a entrambe le tue note",
+          "summary": "in base al riepilogo della tua uscita",
+          "summaryNote": "in base al riepilogo della tua uscita e alla tua nota",
+          "summaryPlan": "in base al riepilogo della tua uscita e al tuo piano",
+          "summaryPlanNote": "in base al riepilogo della tua uscita, al tuo piano e alla tua nota",
+          "summaryPlanNoteBefore": "in base al riepilogo della tua uscita, al tuo piano e alla tua nota scritta prima dell’uscita",
+          "summaryPlanNotes": "in base al riepilogo della tua uscita, al tuo piano e a entrambe le tue note"
+        },
         "title": "Giudizio del coach",
         "unavailable": "Impossibile leggere il giudizio del coach. Riprova.",
-        "writeAgain_one": "Riscrivi · {{count}} risposta",
-        "writeAgain_other": "Riscrivi · {{count}} risposte",
+        "writeAgain": "Riscrivi (usa il tuo modello una volta)",
         "writing": "Scrittura del giudizio del coach…",
-        "written": {
-          "arrived": "Scritto alle {{time}}, quando è arrivato il file, {{from}}",
-          "arrivedOn": "Scritto il {{date}} alle {{time}}, quando è arrivato il file, {{from}}",
-          "asked": "Scritto alle {{time}}, quando hai chiesto di nuovo, {{from}}",
-          "askedOn": "Scritto il {{date}} alle {{time}}, quando hai chiesto di nuovo, {{from}}",
-          "firstOpen": "Scritto alle {{time}}, quando hai aperto questa uscita per la prima volta, {{from}}",
-          "firstOpenOn": "Scritto il {{date}} alle {{time}}, quando hai aperto questa uscita per la prima volta, {{from}}",
-          "matched": "Scritto alle {{time}}, quando hai indicato quale allenamento fosse questa uscita, {{from}}",
-          "matchedOn": "Scritto il {{date}} alle {{time}}, quando hai indicato quale allenamento fosse questa uscita, {{from}}",
-          "opened": "Scritto alle {{time}}, quando hai riaperto questa uscita, {{from}}",
-          "openedOn": "Scritto il {{date}} alle {{time}}, quando hai riaperto questa uscita, {{from}}"
-        }
+        "writtenOn": "Scritto il {{date}} alle {{time}}, {{from}}"
       },
       "zones": {
         "label": "Zona 1 {{zone1}} per cento, zona 2 {{zone2}} per cento, zona 3 {{zone3}} per cento, zona 4 e oltre {{zone4Up}} per cento",
@@ -278,6 +267,7 @@
         "noCurrent": "intervals.icu non ha ancora un’FTP impostata.",
         "notice": {
           "failed": "L’app non ha risposto, quindi non è cambiato nulla. Riprova.",
+          "notAllowed": "intervals.icu non ha permesso all’app di cambiare la tua FTP, quindi non è cambiato nulla. Accedi di nuovo per consentirlo.",
           "reading": "Lettura della tua FTP su intervals.icu…",
           "refused": "La proposta è cambiata nel frattempo. Ora viene mostrata quella più recente.",
           "unavailable": "intervals.icu non ha risposto, quindi non è cambiato nulla. Riprova.",
@@ -1900,6 +1890,7 @@
     "calendar": {
       "activity": {
         "extra": "Extra",
+        "open": "Apri {{name}} del {{day}} in Revisione attività",
         "untitled": "Uscita"
       },
       "approve": {
@@ -1921,6 +1912,7 @@
           "icuHas": "intervals.icu ora ha un’FTP: {{watts}} W. I tuoi allenamenti la usano, quindi l’app non imposterà {{chosen}} W.",
           "icuHasSame": "intervals.icu ha già la tua FTP di {{watts}} W, quindi l’app non ha bisogno di impostarla.",
           "noRide": "intervals.icu non ha più impostazioni per il ciclismo. Aggiungi lo sport «Ride» nelle impostazioni degli sport, poi riprova.",
+          "notAllowed": "La tua FTP non è stata impostata: intervals.icu non ha permesso all’app di cambiarla. Accedi di nuovo per consentirlo. Non è stato ancora inviato nulla.",
           "sets": "Imposta la tua FTP a {{watts}} W su intervals.icu"
         },
         "loginBody": "Le settimane successive vengono inviate solo mentre l’app è in esecuzione; la finestra può restare chiusa. Attiva questa opzione perché vengano inviate in tempo. È lo stesso interruttore delle Impostazioni.",

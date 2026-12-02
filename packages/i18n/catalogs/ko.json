@@ -161,47 +161,38 @@
       "untitled": "라이딩",
       "verdict": {
         "afterAnswer": "답변하면 코치가 평가를 작성합니다. 내 모델에서 답변 1회가 사용됩니다.",
-        "before": {
-          "extra": "이 라이딩을 추가로 지정하기 전에 작성됨",
-          "pending": "이 라이딩의 연결이 바뀌기 전에 작성됨",
-          "workout": "이 라이딩을 {{name}}에 연결하기 전에 작성됨"
-        },
         "failed": "이번에는 코치가 평가를 작성하지 못해 아무것도 저장되지 않았습니다.",
         "failedKeepsEarlier": "이번에는 코치가 새 평가를 작성하지 못해 이전 평가가 그대로 유지됩니다.",
-        "fileArrived": "이 라이딩의 파일이 도착하기 전에 작성되었습니다. 파일을 반영하려면 다시 작성하세요.",
-        "from": {
-          "file": "라이딩 파일과 내 계획을 바탕으로",
-          "fileAfter": "라이딩 파일, 내 계획, 라이딩 후 메모를 바탕으로",
-          "fileBefore": "라이딩 파일, 내 계획, 라이딩 전 메모를 바탕으로",
-          "fileBoth": "라이딩 파일, 내 계획, 라이딩 전후 메모를 바탕으로",
-          "summary": "라이딩 요약과 내 계획을 바탕으로",
-          "summaryAfter": "라이딩 요약, 내 계획, 라이딩 후 메모를 바탕으로",
-          "summaryBefore": "라이딩 요약, 내 계획, 라이딩 전 메모를 바탕으로",
-          "summaryBoth": "라이딩 요약, 내 계획, 라이딩 전후 메모를 바탕으로"
-        },
-        "lapsArrived": "이 라이딩의 랩이 도착하기 전에 작성되었습니다. 랩을 반영하려면 다시 작성하세요.",
-        "meta": "{{written}} · {{replies}} · 저장됨",
-        "metaNoPlan": "{{time}}에 작성됨 · {{replies}}",
-        "metaNoPlanOn": "{{date}} {{time}}에 작성됨 · {{replies}}",
         "noFile": "이 라이딩에는 시간과 거리만 있고 파일에서 가져온 파워나 심박수가 없어 코치가 평가를 작성하지 않습니다.",
         "noModel": "코치는 내 모델로 평가를 작성하는데, 아직 설정된 모델이 없습니다. 설정에서 모델을 선택한 다음 이 라이딩을 다시 여세요.",
-        "replies_other": "코치 답변 {{count}}회",
+        "reason": {
+          "fileArrived": "이 라이딩의 파일이 도착하기 전에 작성되었습니다.",
+          "lapsArrived": "이 라이딩의 랩이 도착하기 전에 작성되었습니다.",
+          "matchChanged": "이 라이딩의 연결이 바뀌기 전에 작성되었습니다.",
+          "matchedExtra": "이 라이딩을 추가로 지정하기 전에 작성되었습니다.",
+          "matchedTo": "이 라이딩을 {{weekday}}의 {{name}}에 연결하기 전에 작성되었습니다.",
+          "noteNewer": "내 메모가 이 평가보다 최신입니다.",
+          "noteUnread": "내 메모 없이 작성되었습니다."
+        },
+        "source": {
+          "file": "라이딩 파일을 바탕으로",
+          "fileNote": "라이딩 파일과 내 메모를 바탕으로",
+          "filePlan": "라이딩 파일과 내 계획을 바탕으로",
+          "filePlanNote": "라이딩 파일, 내 계획, 내 메모를 바탕으로",
+          "filePlanNoteBefore": "라이딩 파일, 내 계획, 라이딩 전 메모를 바탕으로",
+          "filePlanNotes": "라이딩 파일, 내 계획, 라이딩 전후 메모를 바탕으로",
+          "summary": "라이딩 요약을 바탕으로",
+          "summaryNote": "라이딩 요약과 내 메모를 바탕으로",
+          "summaryPlan": "라이딩 요약과 내 계획을 바탕으로",
+          "summaryPlanNote": "라이딩 요약, 내 계획, 내 메모를 바탕으로",
+          "summaryPlanNoteBefore": "라이딩 요약, 내 계획, 라이딩 전 메모를 바탕으로",
+          "summaryPlanNotes": "라이딩 요약, 내 계획, 라이딩 전후 메모를 바탕으로"
+        },
         "title": "코치의 평가",
         "unavailable": "코치의 평가를 읽을 수 없습니다. 다시 시도하세요.",
-        "writeAgain_other": "다시 작성 · 답변 {{count}}회",
+        "writeAgain": "다시 작성 (내 모델 1회 사용)",
         "writing": "코치의 평가를 작성하는 중…",
-        "written": {
-          "arrived": "{{time}}에 파일이 도착했을 때 {{from}} 작성됨",
-          "arrivedOn": "{{date}} {{time}}에 파일이 도착했을 때 {{from}} 작성됨",
-          "asked": "{{time}}에 다시 요청했을 때 {{from}} 작성됨",
-          "askedOn": "{{date}} {{time}}에 다시 요청했을 때 {{from}} 작성됨",
-          "firstOpen": "{{time}}에 이 라이딩을 처음 열었을 때 {{from}} 작성됨",
-          "firstOpenOn": "{{date}} {{time}}에 이 라이딩을 처음 열었을 때 {{from}} 작성됨",
-          "matched": "{{time}}에 이 라이딩이 어떤 워크아웃인지 답변했을 때 {{from}} 작성됨",
-          "matchedOn": "{{date}} {{time}}에 이 라이딩이 어떤 워크아웃인지 답변했을 때 {{from}} 작성됨",
-          "opened": "{{time}}에 이 라이딩을 다시 열었을 때 {{from}} 작성됨",
-          "openedOn": "{{date}} {{time}}에 이 라이딩을 다시 열었을 때 {{from}} 작성됨"
-        }
+        "writtenOn": "{{date}} {{time}}에 {{from}} 작성됨"
       },
       "zones": {
         "label": "존 1은 {{zone1}}퍼센트, 존 2는 {{zone2}}퍼센트, 존 3은 {{zone3}}퍼센트, 존 4 이상은 {{zone4Up}}퍼센트",
@@ -275,6 +266,7 @@
         "noCurrent": "intervals.icu에 아직 설정된 FTP가 없습니다.",
         "notice": {
           "failed": "앱이 응답하지 않아 아무것도 변경되지 않았습니다. 다시 시도하세요.",
+          "notAllowed": "intervals.icu가 앱의 FTP 변경을 허용하지 않아 아무것도 변경되지 않았습니다. 허용하려면 다시 로그인하세요.",
           "reading": "intervals.icu에서 FTP를 읽는 중…",
           "refused": "그사이 제안이 변경되었습니다. 이제 최신 제안이 표시됩니다.",
           "unavailable": "intervals.icu가 응답하지 않아 아무것도 변경되지 않았습니다. 다시 시도하세요.",
@@ -1881,6 +1873,7 @@
     "calendar": {
       "activity": {
         "extra": "추가",
+        "open": "활동 검토에서 {{day}} {{name}} 열기",
         "untitled": "라이딩"
       },
       "approve": {
@@ -1900,6 +1893,7 @@
           "icuHas": "이제 intervals.icu에 FTP {{watts}} W가 설정되어 있습니다. 워크아웃에 이 값이 사용되므로 앱은 {{chosen}} W로 설정하지 않습니다.",
           "icuHasSame": "intervals.icu에 이미 내 FTP {{watts}} W가 설정되어 있으므로 앱이 설정할 필요가 없습니다.",
           "noRide": "intervals.icu에 더 이상 사이클링 설정이 없습니다. 스포츠 설정에서 “Ride”를 추가한 다음 다시 시도하세요.",
+          "notAllowed": "FTP가 설정되지 않았습니다. intervals.icu가 앱의 변경을 허용하지 않았습니다. 허용하려면 다시 로그인하세요. 아직 아무것도 전송되지 않았습니다.",
           "sets": "intervals.icu의 FTP를 {{watts}} W로 설정합니다"
         },
         "loginBody": "이후 주차는 앱이 실행 중일 때만 전송됩니다. 창은 닫혀 있어도 괜찮습니다. 제때 전송되도록 이 옵션을 켜세요. 설정에 있는 것과 같은 스위치입니다.",

@@ -6,6 +6,7 @@ import {
   type SqlStore,
 } from "@enduragent/kernel/store";
 import { z } from "zod";
+import { intervalsActivityField } from "./intervals-activity-field.js";
 import { readRideData, type IntervalsRecord, type RideData } from "./plan-calendar-ride-data.js";
 import { contentOf } from "./plan-calendar-read.js";
 import { readRideInPlan, type RideInPlan, type RideReadDeps } from "./plan-calendar-rides.js";
@@ -56,8 +57,8 @@ async function heartRateZoneSeconds(
   activityId: string,
 ): Promise<readonly number[] | null> {
   const row = await store.get(
-    `SELECT json_extract(summary_json, '$.icu_hr_zone_times') AS zones FROM session
-WHERE session_key=? AND json_valid(summary_json)`,
+    `SELECT ${intervalsActivityField("s.session_key", "icu_hr_zone_times", "array")} AS zones
+FROM session s WHERE s.session_key=?`,
     [activityId],
   );
   if (typeof row?.zones !== "string") return null;

@@ -15,6 +15,7 @@ import {
   FAKE_SETTINGS_EXTRA,
   landIcuEstimate,
   landIcuRideSettings,
+  SETTINGS_READ_ONLY_GRANT,
 } from "../../../apps/desktop/tests/helpers/icu-ftp-fake.js";
 import { createMemoryPlanCalendar } from "../../../apps/desktop/tests/helpers/plan-calendar-fake.js";
 import { createCyclingPlanFtpAdapter } from "@enduragent/sport-cycling";
@@ -405,6 +406,28 @@ describe("the FTP chosen in Plan creation, at the first Approve", () => {
     expect(test.calendar.creates).toEqual([]);
   });
 
+  it("asks to sign in again when the browser sign-in may only read settings, and sends nothing", async () => {
+    const test = await harness({ estimate: 276 });
+    const planId = await test.activate(eftp);
+    test.icu.grant = SETTINGS_READ_ONLY_GRANT;
+
+    expect(await test.approve(planId)).toEqual({ status: "ftp-not-set", cause: "not-allowed" });
+    expect(test.icu.writes).toEqual([]);
+    expect(test.calendar.creates).toEqual([]);
+    expect((await test.read()).startFtp).toEqual({ kind: "sets", watts: 276 });
+  });
+
+  it("still asks to connect when intervals.icu refuses an API key", async () => {
+    const test = await harness({ estimate: 276 });
+    const planId = await test.activate(eftp);
+    test.icu.grant = { kind: "api-key" };
+    test.icu.failWrites = 1;
+    test.icu.failureKind = "Forbidden";
+
+    expect(await test.approve(planId)).toEqual({ status: "ftp-not-set", cause: "signed-out" });
+    expect(test.calendar.creates).toEqual([]);
+  });
+
   it("asks to connect before setting the FTP when intervals.icu is not connected", async () => {
     const test = await harness({ estimate: 276 });
     const planId = await test.activate(eftp);
@@ -708,6 +731,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic crash'); END`);
     const test = await harness({
       estimate: 276,
       port: (base) => ({
+        credentialKind: () => base.credentialKind(),
         readRide: () => base.readRide(),
         writeRideFtp: async (input) => {
           await ending?.();
@@ -736,6 +760,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic crash'); END`);
     const test = await harness({
       estimate: 276,
       port: (base) => ({
+        credentialKind: () => base.credentialKind(),
         readRide: () => base.readRide(),
         writeRideFtp: async (input) => {
           await replacing?.();

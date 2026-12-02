@@ -677,7 +677,6 @@
     "packages/sport-running/src/intervals-serializer.ts": 3,
     "packages/sync-file-import/src/index.ts": 2,
     "packages/sync-intervals-icu/src/analytics-curves.ts": 1,
-    "packages/sync-intervals-icu/src/zip.ts": 2,
     "tools/check-contract-deps.ts": 1,
     "tools/check-fixture-privacy.ts": 37,
     "tools/check-registry-isolation.ts": 2,

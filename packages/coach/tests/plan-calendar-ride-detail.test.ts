@@ -19,6 +19,7 @@ import { createMemoryPlanCalendar } from "../../../apps/desktop/tests/helpers/pl
 import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
 import { createPlanMirrorCalendarAdapter } from "../src/planning-calendar.js";
 import { DATA_BEFORE_DEFINITION_FIT, lapFloodFit } from "./helpers/fit-file.js";
+import { RIDE_FILE_SUMMARY } from "./helpers/intervals-activity-record.js";
 import { NO_PLAN_CHANGES } from "./helpers/no-plan-changes.js";
 
 const MONDAY = 19980112;
@@ -53,6 +54,7 @@ interface IntervalsRecord {
   readonly startS?: number;
   readonly sessionKey?: string;
   readonly source?: string;
+  readonly icu?: Readonly<Record<string, unknown>>;
 }
 
 const AS_PLANNED: readonly Part[] = [
@@ -240,7 +242,7 @@ async function harness() {
   const intervalsRecord = async (
     externalId: string,
     index: number,
-    { averageWatts = 171, startS = START_S, sessionKey = RIDE, source }: IntervalsRecord = {},
+    { averageWatts = 171, startS = START_S, sessionKey = RIDE, source, icu }: IntervalsRecord = {},
   ) => {
     const artifact = `${"f".repeat(63)}${index}`;
     await store.run(
@@ -276,6 +278,7 @@ async function harness() {
             average_heartrate: 140,
             start_date_local: "1998-01-14T07:40:00",
             type: "Ride",
+            ...icu,
           },
           concerns: {},
           dedup: {
@@ -318,10 +321,15 @@ async function harness() {
       `INSERT INTO session (session_key, workout_key, session_seq, sport, sub_sport, start_utc, tz_offset_s,
         local_date_key, moving_s, distance_m, is_transition, summary_json)
        VALUES (?, ?, 0, 'cycling', 'road', ?, 3600, ?, ?, 24100, 0, ?)`,
-      [sessionKey, sessionKey, START_S, TODAY, seconds, JSON.stringify(summary)],
+      [sessionKey, sessionKey, START_S, TODAY, seconds, RIDE_FILE_SUMMARY],
     );
     if (fromIntervals)
-      await intervalsRecord(providerActivityId, recordIndex, { averageWatts, sessionKey, source });
+      await intervalsRecord(providerActivityId, recordIndex, {
+        averageWatts,
+        sessionKey,
+        source,
+        icu: summary,
+      });
   };
   const lapsSource = async ({
     candidateId,
@@ -807,7 +815,7 @@ describe("plan.calendar ride-plan-detail", () => {
 
   it("reports no laps when a lap in the athlete's own imported file has no start time", async () => {
     const test = await harness();
-    await test.ride(AS_PLANNED, { icu_ftp: 250 }, 171, { fromIntervals: false });
+    await test.ride(AS_PLANNED, {}, 171, { fromIntervals: false });
     await test.storedLaps(AS_PLANNED.map((part) => part.seconds));
     await test.store.run("UPDATE lap SET start_utc=NULL WHERE lap_seq=3");
     await test.fileStreams(AS_PLANNED);
@@ -1559,7 +1567,7 @@ describe("plan.calendar ride-plan-detail laps from the ride's original file", ()
 
   it("lines up a ride imported from the athlete's own file with its laps, without asking intervals.icu", async () => {
     const test = await harness();
-    await test.ride(AS_PLANNED, { icu_ftp: 250 }, 171, { fromIntervals: false });
+    await test.ride(AS_PLANNED, {}, 171, { fromIntervals: false });
     await test.storedLaps(AS_PLANNED.map((part) => part.seconds));
     await test.fileStreams(AS_PLANNED);
     await test.match(CONTROLLED_EFFORT, "confirmed");

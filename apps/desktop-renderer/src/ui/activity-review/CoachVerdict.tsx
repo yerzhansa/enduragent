@@ -1,16 +1,22 @@
-import type { PlanCalendarEarlierVerdict } from "@enduragent/coach-contract";
+import type { PlanCalendarRide } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { Button, cn } from "@enduragent/ui";
+import { Button } from "@enduragent/ui";
 import type { ReactElement, ReactNode } from "react";
 import type { RideReviewState } from "../../activity-review/review-controller";
 import type { ActivityReviewActions } from "../../state/activity-review-slice";
-import { useVerdictMeta, type VerdictDays, type VerdictMetaFacts } from "./verdict-meta";
+import {
+  useVerdictMeta,
+  useVerdictReasonText,
+  verdictReason,
+  type VerdictMetaFacts,
+  type VerdictNote,
+} from "./verdict-meta";
 
 function Frame(props: { readonly children: ReactNode }): ReactElement {
   const { say } = usePhrasebook();
   return (
     <section
-      className="flex flex-col gap-2.5 rounded-card border border-brand bg-surface px-5 py-4.5"
+      className="flex flex-col gap-3 rounded-card border border-brand bg-surface px-6 py-5"
       aria-label={say("activity.review.verdict.title")}
       data-coach-verdict=""
     >
@@ -31,65 +37,60 @@ function WriteAgain(props: {
     <Button
       type="button"
       variant="outline"
+      className="h-auto min-h-ctl max-w-full py-1 whitespace-normal"
       disabled={props.busy}
       onClick={() => props.actions?.writeAgain()}
     >
-      {say("activity.review.verdict.writeAgain", { count: 1 })}
+      {say("activity.review.verdict.writeAgain")}
     </Button>
   );
 }
 
 function Meta(props: {
   readonly verdict: VerdictMetaFacts;
-  readonly replies: number;
-  readonly days: VerdictDays;
+  readonly todayDateKey: number;
 }): ReactElement {
   const meta = useVerdictMeta();
   return (
-    <span
-      className={cn(
-        "min-w-60 flex-1 text-xs",
-        ["current", "laps-arrived", "file-arrived"].includes(props.verdict.marker.kind)
-          ? "text-ink-2"
-          : "text-warn",
-      )}
-    >
-      {meta(props.verdict, props.replies, props.days)}
-    </span>
+    <p className="m-0 text-xs text-ink-2" data-verdict-meta="">
+      {meta(props.verdict, props.todayDateKey)}
+    </p>
   );
 }
 
-function LapsArrived(props: { readonly verdict: VerdictMetaFacts }): ReactElement | null {
-  const { say } = usePhrasebook();
-  switch (props.verdict.marker.kind) {
-    case "laps-arrived":
-      return (
-        <p className="m-0 text-xs text-warn" data-laps-arrived="">
-          {say("activity.review.verdict.lapsArrived")}
-        </p>
-      );
-    case "file-arrived":
-      return (
-        <p className="m-0 text-xs text-warn" data-file-arrived="">
-          {say("activity.review.verdict.fileArrived")}
-        </p>
-      );
-    default:
-      return null;
-  }
+function OutOfDate(props: {
+  readonly verdict: VerdictMetaFacts;
+  readonly note: VerdictNote;
+  readonly ride: PlanCalendarRide;
+  readonly children?: ReactNode;
+}): ReactElement | null {
+  const reasonText = useVerdictReasonText();
+  const reason = verdictReason(props.verdict, props.note);
+  if (reason === null) return null;
+  return (
+    <div
+      className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-xs text-warn-ink"
+      data-verdict-out-of-date={reason.kind}
+    >
+      <span>{reasonText(reason, props.ride)}</span>
+      {props.children}
+    </div>
+  );
 }
 
 function Earlier(props: {
-  readonly earlier: PlanCalendarEarlierVerdict;
-  readonly days: VerdictDays;
+  readonly earlier: VerdictMetaFacts & { readonly text: string };
+  readonly note: VerdictNote;
+  readonly ride: PlanCalendarRide;
+  readonly todayDateKey: number;
 }): ReactElement {
   return (
     <div className="flex flex-col gap-2 border-t border-line pt-2.5" data-earlier-verdict="">
-      <p className="m-0 text-lg leading-relaxed whitespace-pre-line">{props.earlier.text}</p>
-      <div className="flex">
-        <Meta verdict={props.earlier} replies={props.earlier.replies} days={props.days} />
-      </div>
-      <LapsArrived verdict={props.earlier} />
+      <p className="m-0 text-base whitespace-pre-line" data-verdict-text="">
+        {props.earlier.text}
+      </p>
+      <Meta verdict={props.earlier} todayDateKey={props.todayDateKey} />
+      <OutOfDate verdict={props.earlier} note={props.note} ride={props.ride} />
     </div>
   );
 }
@@ -106,7 +107,8 @@ function AskFailed(props: { readonly failed: boolean }): ReactElement | null {
 
 export function CoachVerdict(props: {
   readonly state: RideReviewState;
-  readonly days: VerdictDays;
+  readonly ride: PlanCalendarRide;
+  readonly todayDateKey: number;
   readonly actions: ActivityReviewActions | null;
 }): ReactElement | null {
   const { say } = usePhrasebook();
@@ -133,12 +135,13 @@ export function CoachVerdict(props: {
   if (verdict.state === "kept") {
     return (
       <Frame>
-        <p className="m-0 text-lg leading-relaxed whitespace-pre-line">{verdict.text}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Meta verdict={verdict} replies={review.replies} days={props.days} />
+        <p className="m-0 text-base whitespace-pre-line" data-verdict-text="">
+          {verdict.text}
+        </p>
+        <Meta verdict={verdict} todayDateKey={props.todayDateKey} />
+        <OutOfDate verdict={verdict} note={review.note} ride={props.ride}>
           {canWrite ? <WriteAgain busy={busy} actions={props.actions} /> : null}
-        </div>
-        <LapsArrived verdict={verdict} />
+        </OutOfDate>
         <AskFailed failed={state.asking === "failed"} />
       </Frame>
     );
@@ -166,7 +169,14 @@ export function CoachVerdict(props: {
           </div>
         ) : null}
         <AskFailed failed={state.asking === "failed"} />
-        {verdict.earlier === null ? null : <Earlier earlier={verdict.earlier} days={props.days} />}
+        {verdict.earlier === null ? null : (
+          <Earlier
+            earlier={verdict.earlier}
+            note={review.note}
+            ride={props.ride}
+            todayDateKey={props.todayDateKey}
+          />
+        )}
       </Frame>
     );
   }
