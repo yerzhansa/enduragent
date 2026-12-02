@@ -1,5 +1,5 @@
 {
-  "syncCommit": "96031cc8",
+  "syncCommit": "e3cecbe1",
   "fingerprints": {
     "packages/coach-client/src/client.ts :: private call<": "d8973632e229",
     "packages/coach-client/src/client.ts :: pending.timer = setTimeout(": "b513b1452916",
@@ -13,8 +13,8 @@
     "apps/desktop-renderer/src/boot.ts :: refreshTrainingContext: async () =>": "adea4329eaec",
     "apps/desktop-renderer/src/boot.ts :: refreshQuietly: () =>": "f48a693f3c0a",
     "apps/desktop-renderer/src/activity-review/wiring.ts :: written: () => {": "3ebb4a9be738",
-    "apps/desktop-renderer/src/activity-review/wiring.ts :: export function startActivityReview(": "c65b0e030907",
-    "apps/desktop-renderer/src/activity-review/ride-detail-controller.ts :: export function createRideDetailController(": "693dddd44809",
+    "apps/desktop-renderer/src/activity-review/wiring.ts :: export function startActivityReview(": "d6d7a22eb5f6",
+    "apps/desktop-renderer/src/activity-review/ride-detail-controller.ts :: export function createRideDetailController(": "a13a9ed4adb3",
     "apps/desktop-renderer/src/chat/controller.ts :: const failProtocol = (): void =>": "2882b3304fa7",
     "apps/desktop-renderer/src/chat/controller.ts :: const failProtocol = (): void => #2": "2882b3304fa7",
     "apps/desktop-renderer/src/intervals-sign-in-health.ts :: follow(coordinator, focusTarget) {": "655c0d0068a1",
@@ -46,6 +46,17 @@
     "apps/desktop/src/main/credential-vault.ts :: if (shouldClearRuntime) {": "4220e6e014cf",
     "apps/desktop/src/main/credential-vault.ts :: if (beforeRemove !== undefined) {": "92648d274e2c",
     "apps/desktop/src/main/index.ts :: await vault.reapplyConfigured();": "272aa6176faf",
-    "apps/desktop/src/main/index.ts :: reapplyCredential(slot, value, ": "82a15092b77b"
+    "apps/desktop/src/main/index.ts :: reapplyCredential(slot, value, ": "82a15092b77b",
+    "packages/sync-intervals-icu/src/reference-capture-source.ts :: activity_inventory: inventoryActivityWindow(": "3b4f37bdccf4",
+    "packages/sync-intervals-icu/src/activity-inventory.ts :: export function inventoryActivityWindow(": "2da4f5f5995e",
+    "packages/coach/src/capture.ts :: if (batch.activity_inventory.complete) {": "45792029204c",
+    "packages/kernel/src/ingest/upstream-retirement.ts :: export function planRetirement(": "5bb56071a412",
+    "packages/kernel/src/ingest/upstream-retirement.ts :: export async function readSessionCandidates(": "cf1ae7f48fa6",
+    "packages/kernel/src/ingest/upstream-retirement.ts :: export async function settleRideStateInTransaction(": "7b0e477fc5d1",
+    "packages/kernel/src/ingest/upstream-retirement.ts :: const RIDE_REVIEW_TABLES =": "50c1f4a35638",
+    "packages/kernel/src/ingest/upstream-retirement.ts :: const RIDE_READ_TABLES =": "f23382de5546",
+    "packages/kernel/src/ingest/dedup-rekey.ts :: async function runGlobalReplan(": "de20fb46f8cd",
+    "packages/kernel-node/src/ingest/import-files.ts :: const importWith = async (": "d8d3e3dceb0f",
+    "packages/kernel-node/src/ingest/import-files.ts :: async function bringsRetiredFile(": "fcf1b9ed0200"
   }
 }
