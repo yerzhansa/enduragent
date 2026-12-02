@@ -124,6 +124,16 @@ describe("periodizedWeeks", () => {
     expect(weeks.slice(-2).map((week) => week.focus)).toEqual(["taper", "taper"]);
   });
 
+  it("keeps the week right before a one-week taper a build week for a beginner", () => {
+    const weeks = periodizedWeeks(
+      makeProfile({ goalType: "race", raceType: "other", experienceLevel: "beginner" }),
+      4,
+    );
+    expect(weeks.map((week) => week.focus === "recovery")).toEqual([false, false, false, false]);
+    expect(weeks.at(-1)?.focus).toBe("taper");
+    expect(weeks[2]?.load).toBe(1);
+  });
+
   it("has no taper without a race and peaks at a load of 1", () => {
     const weeks = periodizedWeeks(makeProfile(), 12);
     expect(weeks).toHaveLength(12);

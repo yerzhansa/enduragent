@@ -184,7 +184,7 @@ for (const appearance of appearances) {
       expect(previewed.intent).toEqual({ kind: "weekday-duration", day: 1, minutes: 30 });
       expect(previewed.diff.length).toBeGreaterThan(0);
       for (const row of previewed.diff) {
-        expect(row.before?.minutes).toBe(60);
+        expect(row.before?.minutes).toBe(45);
         expect(row.after?.minutes).toBe(30);
         expect(row.after?.date).toBe("1998-01-05");
       }
@@ -208,7 +208,7 @@ for (const appearance of appearances) {
         PlanChangeWorkoutSchema.parse(JSON.parse(String(row.structure_json))),
       );
       expect(reducedWorkouts.find((workout) => workout.date === "1998-01-05")).toMatchObject({
-        name: "Endurance ride",
+        name: "Easy ride",
         minutes: 30,
       });
       await capture(scenario, "reduction-applied");

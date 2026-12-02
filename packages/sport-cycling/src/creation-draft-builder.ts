@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { CommitmentRule } from "./commitments.js";
-import { creationPeriodization, weekSessions } from "./creation-week-sessions.js";
+import { civilText, creationPeriodization, weekSessions } from "./creation-week-sessions.js";
 import { raceWindowStartKey } from "./race-window.js";
 import { FTP_TEST_MINUTES, workoutContent, type WorkoutContent } from "./workout-steps.js";
 import { canonicalJson } from "@enduragent/kernel/archive";
@@ -110,10 +110,7 @@ export function isHardKind(kind: DraftWorkout["kind"]): boolean {
   return kind === "hard" || kind === "ftp-test";
 }
 
-export function civilText(key: number): string {
-  const digits = String(key).padStart(8, "0");
-  return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
-}
+export { civilText };
 
 export function rulesFor(
   answers: Pick<CreationDraftInput["answers"], "availability" | "restriction" | "commitments">,
@@ -304,6 +301,11 @@ function draftWithTestBefore(input: CreationDraftInput, testBefore: number): Cre
           week.notes.push(`${race.name} limited to ${minutes} minutes by your confirmed limits.`);
       }
     }
+    const testDay = testPending ? ftpTestDay(week, answers, testBefore, weeklyMinutes) : null;
+    if (testDay !== null) {
+      week.workouts.push(ftpTestWorkout(number, testDay, availability.mode === "flexible"));
+      testPending = false;
+    }
     const sessions = weekSessions({
       answers,
       number,
@@ -313,13 +315,16 @@ function draftWithTestBefore(input: CreationDraftInput, testBefore: number): Cre
       reserved: {
         minutes: week.workouts.reduce((sum, workout) => sum + workout.minutes, 0),
         workouts: week.workouts.length,
+        days: week.workouts.flatMap((workout) =>
+          workout.date === null ? [] : [dateKeyFromText(workout.date)],
+        ),
+        hardDays: testDay === null ? [] : [testDay],
       },
       guidance,
       dayRule,
     });
     week.workouts.push(...sessions.workouts);
     week.notes.push(...sessions.notes);
-    if (testPending && placeFtpTest(week, answers, testBefore, weeklyMinutes)) testPending = false;
     if (week.workouts.length === 0)
       week.notes.push("Confirmed limits leave no Workouts in this week.");
     week.notes = [...new Set(week.notes)];
@@ -355,72 +360,44 @@ function draftWithTestBefore(input: CreationDraftInput, testBefore: number): Cre
   return { ...draft, inputFingerprint: digest(input), outputFingerprint: digest(draft) };
 }
 
-function placeFtpTest(
+function ftpTestDay(
   week: DraftWeek,
   answers: CreationDraftInput["answers"],
   testBefore: number,
   weeklyMinutes: number,
-): boolean {
-  const total = week.workouts.reduce((sum, workout) => sum + workout.minutes, 0);
-  const fits = (key: number, replaced: DraftWorkout) => {
+): number | null {
+  const { availability } = answers;
+  const reserved = week.workouts.reduce((sum, workout) => sum + workout.minutes, 0);
+  if (reserved + FTP_TEST_MINUTES > weeklyMinutes) return null;
+  const startKey = dateKeyFromText(week.start);
+  const fits = (key: number) => {
     const rule = rulesFor(answers, key);
     return (
       key < testBefore &&
       !rule.unavailable &&
       rule.hardReplacement === null &&
       rule.minutes >= FTP_TEST_MINUTES &&
-      total - replaced.minutes + FTP_TEST_MINUTES <= weeklyMinutes
+      (availability.mode === "flexible" ||
+        availability.usableWeekdays.includes(weekdayForDateKey(key) || 7)) &&
+      !week.workouts.some((workout) => workout.date === civilText(key))
     );
   };
-  const sessions = week.workouts.filter((workout) => workout.kind !== "event");
-  const slot =
-    answers.availability.mode === "fixed"
-      ? sessions
-          .filter((workout) => workout.date !== null)
-          .sort((left, right) => (left.date ?? "").localeCompare(right.date ?? ""))
-          .map((workout) => ({ workout, key: dateKeyFromText(workout.date ?? "") }))
-          .find(({ workout, key }) => fits(key, workout))
-      : flexibleTestSlot(week, sessions, fits);
-  if (slot === undefined) return false;
-  const date = civilText(slot.key);
-  const index = week.workouts.indexOf(slot.workout);
-  const ftpTestContent = workoutContent("ftp-test", FTP_TEST_MINUTES);
-  week.workouts.splice(index, 1, {
-    id: `w${week.number}-ftp-test`,
-    name: "FTP test",
-    kind: "ftp-test",
-    date,
-    minutes: FTP_TEST_MINUTES,
-    pinned: answers.availability.mode === "flexible",
-    power: null,
-    guidance,
-    ...(ftpTestContent === undefined ? {} : { content: ftpTestContent }),
-  });
-  if (slot.workout.kind !== "hard")
-    displaceNearestHard(
-      week.workouts,
-      date,
-      () => true,
-      (key) => rulesFor(answers, key).minutes,
-    );
-  return true;
+  return Array.from({ length: 7 }, (_, index) => addCivilDays(startKey, index)).find(fits) ?? null;
 }
 
-function flexibleTestSlot(
-  week: DraftWeek,
-  sessions: readonly DraftWorkout[],
-  fits: (key: number, replaced: DraftWorkout) => boolean,
-): { workout: DraftWorkout; key: number } | undefined {
-  const workout =
-    sessions.find((session) => session.kind === "hard") ??
-    sessions.find((session) => session.kind !== "long") ??
-    sessions[0];
-  if (workout === undefined) return undefined;
-  const startKey = dateKeyFromText(week.start);
-  const key = Array.from({ length: 7 }, (_, index) => addCivilDays(startKey, index)).find(
-    (day) => !week.workouts.some((other) => other.date === civilText(day)) && fits(day, workout),
-  );
-  return key === undefined ? undefined : { workout, key };
+function ftpTestWorkout(number: number, key: number, pinned: boolean): DraftWorkout {
+  const content = workoutContent("ftp-test", FTP_TEST_MINUTES);
+  return {
+    id: `w${number}-ftp-test`,
+    name: "FTP test",
+    kind: "ftp-test",
+    date: civilText(key),
+    minutes: FTP_TEST_MINUTES,
+    pinned,
+    power: null,
+    guidance,
+    ...(content === undefined ? {} : { content }),
+  };
 }
 
 function placedTestDate(built: CreationDraftResult): string | null {

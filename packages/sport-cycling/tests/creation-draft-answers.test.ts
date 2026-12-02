@@ -1,11 +1,15 @@
-import { dateKeyFromText, weekdayForDateKey } from "@enduragent/kernel/planning";
+import { addCivilDays, dateKeyFromText, weekdayForDateKey } from "@enduragent/kernel/planning";
 import { describe, expect, it } from "vitest";
 import {
   buildCreationDraft,
+  civilText,
   type CreationDraft,
   type CreationDraftInput,
 } from "../src/creation-draft-builder.js";
-import { supportingEventWorkoutLimitExplanation } from "../src/plan-change.js";
+import {
+  applySupportingEventIntent,
+  supportingEventWorkoutLimitExplanation,
+} from "../src/plan-change.js";
 
 const RACE = "1998-10-10";
 
@@ -131,7 +135,7 @@ describe("a Chat Plan Draft for an athlete who can ride every day", () => {
     "1998-08-29",
     "1998-08-30",
   ])(
-    "leaves a rest day in every calendar week from a start on %s, so an event can still be added",
+    "plans at most 5 rides a week from a start on %s, so an event can still be added on any day",
     (today) => {
       for (const goal of [
         { kind: "fitness", weeks: 8 },
@@ -148,7 +152,29 @@ describe("a Chat Plan Draft for an athlete who can ride every day", () => {
         };
         const draft = build(value);
         expect(supportingEventWorkoutLimitExplanation(draft)).toBeNull();
-        for (const week of draft.weeks.slice(0, -1)) expect(week.workouts).toHaveLength(6);
+        for (const week of draft.weeks) expect(week.workouts.length).toBeLessThanOrEqual(5);
+        expect(draft.weeks[1]?.workouts).toHaveLength(5);
+        const { availability, restriction, commitments } = value.answers;
+        for (const week of draft.weeks.slice(0, -1)) {
+          for (let offset = 0; offset < 7; offset++) {
+            const date = civilText(addCivilDays(dateKeyFromText(week.start), offset));
+            if (date === today) continue;
+            const result = applySupportingEventIntent({
+              draft,
+              intent: {
+                kind: "supporting-event",
+                operation: "add",
+                name: "Club ride",
+                date,
+                role: "Training",
+              },
+              eventId: "club",
+              todayDateKey: dateKeyFromText(today),
+              rules: { availability, restriction, commitments },
+            });
+            expect(result.status, `${goal.kind} Plan, event on ${date}`).toBe("changed");
+          }
+        }
       }
     },
   );

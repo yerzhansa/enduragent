@@ -614,7 +614,7 @@ describe("the FTP test through Plan Changes", () => {
       expect.objectContaining({ date: "1998-01-05" }),
     );
     expect(result.diff).toContainEqual({
-      workoutId: "w1-template-3",
+      workoutId: "w1-template-2",
       before: expect.objectContaining({ name: "Long ride", date: "1998-01-10", minutes: 100 }),
       after: null,
     });
@@ -695,12 +695,13 @@ describe("the FTP test through Plan Changes", () => {
       availability: { ...flexible, weeklyHoursLimit: 3, longestWorkoutHours: 1 },
     });
     const { draft, after, diff } = clubRace(value);
-    expect(weekMinutes(draft).slice(1)).toEqual([150, 180, 105]);
+    expect(weekMinutes(draft).slice(1)).toEqual([155, 180, 105]);
+    expect(hardCounts(draft)).toEqual([2, 2, 1, 0]);
     expect(tests(after)).toEqual([
       expect.objectContaining({ ...fullTest, date: "1998-01-12", pinned: true }),
     ]);
-    expect(weekMinutes(after).slice(1)).toEqual([160, 180, 105]);
-    expect(hardCounts(after)).toEqual([0, 1, 1, 0]);
+    expect(weekMinutes(after).slice(1)).toEqual([165, 180, 105]);
+    expect(hardCounts(after)).toEqual([0, 2, 1, 0]);
     expect(diff).toContainEqual({
       workoutId: "w2-template-1",
       before: expect.objectContaining({ name: "Controlled effort", kind: "hard", minutes: 50 }),
@@ -742,36 +743,66 @@ describe("the FTP test through Plan Changes", () => {
     });
   });
 
-  it("says the only days left are in weeks that have already had their hard session", () => {
-    const value = input({
-      availability: {
-        mode: "fixed",
-        weeklyHoursLimit: 3,
-        longestWorkoutHours: 2,
-        usableWeekdays: [1, 2, 3, 4, 6],
-      },
-      restriction: { kind: "max-duration", hours: 0.75, endDate: "1998-01-07" },
-      commitments: confirmed([{ kind: "hard-weekday", day: 6 }]),
+  const shortFirstDays = input({
+    availability: {
+      mode: "fixed",
+      weeklyHoursLimit: 3,
+      longestWorkoutHours: 2,
+      usableWeekdays: [1, 2, 3, 4, 6],
+    },
+    restriction: { kind: "max-duration", hours: 0.75, endDate: "1998-01-07" },
+    commitments: confirmed([{ kind: "hard-weekday", day: 6 }]),
+  });
+  const eventChange = (
+    draft: CreationDraft,
+    intent: SupportingEventIntent,
+    eventId: string,
+    todayDateKey: number,
+    completedWorkoutIds: ReadonlySet<string> = new Set(),
+  ) => {
+    const result = applySupportingEventIntent({
+      draft,
+      intent,
+      eventId,
+      todayDateKey,
+      completedWorkoutIds,
+      rules: rules(shortFirstDays),
     });
-    const race = (draft: CreationDraft, date: string) => {
-      const result = applySupportingEventIntent({
+    if (result.status !== "changed") throw new Error(result.explanation);
+    return result;
+  };
+  const testOnMonday12 = (todayDateKey: number, completedWorkoutIds: ReadonlySet<string>) => {
+    const draft = testDraft(shortFirstDays);
+    expect(tests(draft)).toMatchObject([{ date: "1998-01-08" }]);
+    const club = { kind: "supporting-event", name: "Club ride", role: "Training" } as const;
+    const moved = eventChange(
+      draft,
+      { ...club, operation: "add", date: "1998-01-08" },
+      "club",
+      todayDateKey,
+      completedWorkoutIds,
+    ).after;
+    const freed = eventChange(
+      moved,
+      { kind: "supporting-event", operation: "remove", eventId: "club" },
+      "club",
+      todayDateKey,
+      completedWorkoutIds,
+    ).after;
+    expect(tests(freed)).toMatchObject([{ date: "1998-01-12" }]);
+    expect(dated(freed).map(([, date]) => date)).not.toContain("1998-01-08");
+    return freed;
+  };
+
+  it("says the only days left are in weeks that have already had their hard session", () => {
+    const race = (draft: CreationDraft, date: string) =>
+      eventChange(
         draft,
-        intent: {
-          kind: "supporting-event",
-          operation: "add",
-          name: "Club race",
-          date,
-          role: "Important",
-        },
-        eventId: `club-${date}`,
-        todayDateKey: 19980106,
-        rules: rules(value),
-      });
-      if (result.status !== "changed") throw new Error(result.explanation);
-      return result;
-    };
-    const draft = testDraft(value);
-    expect(tests(draft)).toMatchObject([{ date: "1998-01-12" }]);
+        { kind: "supporting-event", operation: "add", name: "Club race", date, role: "Important" },
+        `club-${date}`,
+        19980106,
+      );
+    const draft = testOnMonday12(19980106, new Set());
     const first = race(draft, "1998-01-17").after;
     expect(tests(first)).toMatchObject([{ date: "1998-01-20" }]);
     const second = race(first, "1998-01-24").after;
@@ -839,24 +870,13 @@ describe("the FTP test through Plan Changes", () => {
   ] as const)(
     "never moves the test back into a week whose hard ride is past or done, %s",
     (_label, todayDateKey, completedWorkoutIds) => {
-      const value = input({
-        availability: {
-          mode: "fixed",
-          weeklyHoursLimit: 3,
-          longestWorkoutHours: 2,
-          usableWeekdays: [1, 2, 3, 4, 6],
-        },
-        restriction: { kind: "max-duration", hours: 0.75, endDate: "1998-01-07" },
-        commitments: confirmed([{ kind: "hard-weekday", day: 6 }]),
-      });
-      const draft = testDraft(value);
-      expect(tests(draft)).toMatchObject([{ date: "1998-01-12" }]);
+      const draft = testOnMonday12(todayDateKey, completedWorkoutIds);
       const after = applyScheduleIntent({
         draft,
         intent: { kind: "weekday-duration", day: 1, minutes: 45 },
         todayDateKey,
         completedWorkoutIds,
-        rules: rules(value),
+        rules: rules(shortFirstDays),
       }).after;
       expect(hardCounts(after)).toEqual([1, 1, 1, 0]);
       expect(dated(after).slice(3, 6)).toEqual([

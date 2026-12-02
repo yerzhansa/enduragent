@@ -178,15 +178,19 @@ test("builds the Draft from 6 h a week, a 3 h longest ride and Tue, Wed, Sat, Su
       name: "Every week and Workout",
       exact: true,
     });
-    await expect(
-      scenario.page.getByRole("heading", { name: "Every week and Workout", exact: true }),
-    ).toBeVisible();
+    const outlineHeading = scenario.page.getByRole("heading", {
+      name: "Every week and Workout",
+      exact: true,
+    });
+    await expect(outlineHeading).toBeVisible();
     const draft = (await card(scenario.backend)).draft;
     if (draft === null) throw new TypeError("The Draft was not built");
     expect(draft.weeks, "The Draft runs from 25 Aug up to the race week").toHaveLength(7);
+    await outlineHeading.scrollIntoViewIfNeeded();
     await capture(scenario, "draft-top");
 
     const totals: number[] = [];
+    const shown: number[] = [];
     for (const week of draft.weeks) {
       const list = weeks.getByRole("list", { name: `Week ${week.number} Workouts`, exact: true });
       await list.scrollIntoViewIfNeeded();
@@ -201,20 +205,37 @@ test("builds the Draft from 6 h a week, a 3 h longest ride and Tue, Wed, Sat, Su
         await expect(row).toContainText(`${workout.name} · ${workout.minutes} min`);
         await row.click({ trial: true });
       }
-      const minutes = await shownMinutes(rows);
-      for (const value of minutes)
-        expect(value, `No ride in week ${week.number} is longer than 3 hours`).toBeLessThanOrEqual(
-          180,
-        );
+      shown.push(...(await shownMinutes(rows)));
       totals.push(await weekTotal(weeks, week.number));
-      if (week.number < 7)
-        expect(
-          week.workouts.map((workout) => isoWeekday(workout.date ?? "")),
-          `Week ${week.number} rides on Tue, Wed, Sat and Sun only`,
-        ).toEqual(RIDING_DAYS);
-      if (week.number === 4 || week.number === 6 || week.number === 7)
-        await capture(scenario, `draft-week-${week.number}`);
+      await capture(scenario, `draft-week-${week.number}`);
     }
+
+    const raceRows = weeks
+      .getByRole("list", { name: "Week 7 Workouts", exact: true })
+      .getByRole("listitem");
+    await raceRows.last().scrollIntoViewIfNeeded();
+    await expect(raceRows.last(), "The race is the last ride of the Plan").toContainText(
+      "Synthetic Gran Fondo",
+    );
+    const afterRace = draft.weeks
+      .flatMap((week) => week.workouts)
+      .filter((workout) => (workout.date ?? "") > RACE);
+    expect(afterRace, "Nothing is planned after race day").toEqual([]);
+    await expect(raceRows.filter({ hasText: "Long ride" })).toHaveCount(0);
+
+    for (const week of draft.weeks.slice(0, -1))
+      expect(
+        week.workouts.map((workout) => isoWeekday(workout.date ?? "")),
+        `Week ${week.number} rides on Tue, Wed, Sat and Sun`,
+      ).toEqual(RIDING_DAYS);
+    for (const minutes of shown)
+      expect(minutes, "No ride is longer than 3 hours").toBeLessThanOrEqual(180);
+    const peakRows = weeks.getByRole("list", { name: "Week 6 Workouts", exact: true });
+    await peakRows.scrollIntoViewIfNeeded();
+    await expect(
+      peakRows.getByRole("listitem").filter({ hasText: "Long ride · 180 min" }),
+      "The long ride builds up to the 3 hour answer",
+    ).toBeVisible();
 
     for (const total of totals)
       expect(total, "Every week stays within 6 hours").toBeLessThanOrEqual(360);
@@ -223,24 +244,6 @@ test("builds the Draft from 6 h a week, a 3 h longest ride and Tue, Wed, Sat, Su
     expect(peak, "Week 6 is the biggest week").toBe(Math.max(...totals));
     expect(peak, "Training builds from week 1").toBeGreaterThan(first ?? 0);
     expect(raceWeek, "The race week tapers").toBeLessThan(peak ?? 0);
-
-    const peakRows = weeks.getByRole("list", { name: "Week 6 Workouts", exact: true });
-    await expect(
-      peakRows.getByRole("listitem").filter({ hasText: "Long ride · 180 min" }),
-      "The long ride builds up to the 3 hour answer",
-    ).toBeVisible();
-
-    const raceRows = weeks
-      .getByRole("list", { name: "Week 7 Workouts", exact: true })
-      .getByRole("listitem");
-    await expect(raceRows.last(), "The race is the last ride of the Plan").toContainText(
-      "Synthetic Gran Fondo",
-    );
-    await expect(raceRows.filter({ hasText: "Long ride" })).toHaveCount(0);
-    const afterRace = draft.weeks
-      .flatMap((week) => week.workouts)
-      .filter((workout) => (workout.date ?? "") > RACE);
-    expect(afterRace, "Nothing is planned after race day").toEqual([]);
   } finally {
     await close(scenario);
   }
