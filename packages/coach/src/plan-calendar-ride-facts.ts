@@ -1,5 +1,6 @@
 import type { SqlStore } from "@enduragent/kernel/store";
 import { z } from "zod";
+import { intervalsActivityField } from "./intervals-activity-field.js";
 
 export interface RideFileFacts {
   readonly intervalsActivityIds: readonly string[];
@@ -77,10 +78,8 @@ export async function readRideFileFacts(
     `SELECT s.session_key,
   (SELECT json_group_array(sr.external_id) FROM source_record sr
    WHERE sr.session_key=s.session_key AND sr.source='intervals-icu') AS intervals_ids,
-  CASE WHEN json_valid(s.summary_json)
-    THEN json_extract(s.summary_json, '$.icu_weighted_avg_watts') END AS weighted,
-  CASE WHEN json_valid(s.summary_json) AND json_type(s.summary_json, '$.icu_zone_times') = 'array'
-    THEN json_extract(s.summary_json, '$.icu_zone_times') END AS zones
+  ${intervalsActivityField("s.session_key", "icu_weighted_avg_watts", "number")} AS weighted,
+  ${intervalsActivityField("s.session_key", "icu_zone_times", "array")} AS zones
 FROM session s WHERE s.local_date_key BETWEEN ? AND ?`,
     [range.startDateKey, range.endDateKey],
   );

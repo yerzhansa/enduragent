@@ -113,6 +113,7 @@ export const PlanCalendarFtpOutcomeSchema = z.enum([
   "written",
   "changed",
   "unavailable",
+  "not-allowed",
   "refused",
 ]);
 export type PlanCalendarFtpOutcome = z.infer<typeof PlanCalendarFtpOutcomeSchema>;

@@ -389,6 +389,61 @@ test.describe("The workout card", () => {
     }
   });
 
+  test("opens FTP history over the Calendar from the workout card's FTP line", async ({
+    playwright,
+  }) => {
+    const { scenario, chosen } = await launchWithWorkout(playwright, { ftp: 210 });
+    try {
+      const page = scenario.page;
+      await openCalendar(scenario);
+      await page.locator(`[data-workout-id="${chosen.id}"]`).click();
+      const card = page.getByRole("dialog", { name: chosen.name, exact: true });
+      await expect(card, "clicking a workout opens no card").toBeVisible();
+      const line = card.locator("[data-workout-ftp]");
+      await expect(line).toHaveText("Targets use FTP 210 W from intervals.icu.");
+      await snap(scenario, "workout-card-ftp-line");
+      const history = card.getByRole("button", { name: "FTP history", exact: true });
+      await expect(history, "the workout card's FTP line has no FTP history button").toBeVisible();
+      await history.click();
+      const sheet = page.getByRole("complementary", { name: "FTP", exact: true });
+      await expect(sheet, "FTP history did not open from the workout card").toBeVisible();
+      await expect(sheet.locator("[data-ftp-current]")).toContainText("210 W in intervals.icu");
+      await expect(
+        sheet.getByRole("table", { name: "FTP history" }).locator("tbody").getByRole("row"),
+      ).toHaveCount(1);
+      await expect(page.locator('[data-calendar-state="ready"]')).toBeVisible();
+      await expect(
+        page
+          .getByRole("navigation", { name: "Main navigation" })
+          .getByRole("button", { name: "Calendar", exact: true }),
+        "FTP history took the athlete off the Calendar",
+      ).toHaveAttribute("aria-current", "page");
+      await expect(
+        page.getByRole("button", { name: "Plan details", exact: true }),
+        "FTP history covers the Calendar header",
+      ).toBeVisible();
+      await snap(scenario, "workout-card-ftp-history-open");
+      await sheet.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(sheet).toBeHidden();
+      await expect(card, "closing FTP history closed the workout card").toBeVisible();
+      await expect(history, "closing FTP history lost the athlete's place").toBeFocused();
+
+      await history.click();
+      await expect(sheet).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(sheet).toBeHidden();
+      await expect(card, "Escape in FTP history closed the workout card").toBeVisible();
+
+      await history.click();
+      await expect(sheet).toBeVisible();
+      await page.getByRole("button", { name: "Plan details", exact: true }).click();
+      await expect(page.locator("[data-plan-details]").first()).toBeVisible();
+      await expect(sheet, "FTP history stayed open over Plan details").toBeHidden();
+    } finally {
+      await close(scenario);
+    }
+  });
+
   test("keeps every move target in view in the compact window", async ({ playwright }) => {
     const { scenario, chosen } = await launchWithWorkout(playwright);
     try {

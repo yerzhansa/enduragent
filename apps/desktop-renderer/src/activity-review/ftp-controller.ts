@@ -8,6 +8,8 @@ import type {
 
 export type FtpNotice = PlanCalendarFtpOutcome | "failed";
 
+export type FtpSheetRead = "checking" | "fresh" | "failed";
+
 export type FtpPanelState =
   | { readonly kind: "loading"; readonly open: boolean }
   | { readonly kind: "unavailable"; readonly open: boolean }
@@ -17,9 +19,17 @@ export type FtpPanelState =
       readonly open: boolean;
       readonly busy: PlanCalendarFtpAnswer | null;
       readonly notice: FtpNotice;
+      readonly sheetRead: FtpSheetRead;
     };
 
 export const FTP_PANEL_START: FtpPanelState = Object.freeze({ kind: "loading", open: false });
+
+export function ftpHistorySignature(read: PlanCalendarFtpRead): string {
+  return JSON.stringify([
+    read.current === null ? null : [read.current.watts, read.current.dateKey, read.current.source],
+    read.history.map((entry) => [entry.watts, entry.dateKey, entry.source]),
+  ]);
+}
 
 export interface FtpController {
   load(): Promise<void>;
@@ -41,11 +51,16 @@ export interface FtpControllerDeps {
 export function createFtpController(deps: FtpControllerDeps): FtpController {
   let state: FtpPanelState = FTP_PANEL_START;
   let generation = 0;
+  let reloadAfterAnswer = false;
   const publish = (next: FtpPanelState): void => {
     state = next;
     deps.publish(next);
   };
   const load = async (): Promise<void> => {
+    if (state.kind === "ready" && state.busy !== null) {
+      reloadAfterAnswer = true;
+      return;
+    }
     generation += 1;
     const mine = generation;
     if (state.kind !== "ready") publish({ kind: "loading", open: state.open });
@@ -58,30 +73,47 @@ export function createFtpController(deps: FtpControllerDeps): FtpController {
     if (mine !== generation) return;
     if (result?.status !== "ftp") {
       if (state.kind !== "ready") publish({ kind: "unavailable", open: state.open });
+      else if (state.sheetRead === "checking") publish({ ...state, sheetRead: "failed" });
       return;
     }
     publish(
       state.kind === "ready"
-        ? { ...state, read: result }
-        : { kind: "ready", read: result, open: state.open, busy: null, notice: "none" },
+        ? {
+            ...state,
+            read: result,
+            notice:
+              ftpHistorySignature(result) === ftpHistorySignature(state.read)
+                ? state.notice
+                : "none",
+            sheetRead: "fresh",
+          }
+        : {
+            kind: "ready",
+            read: result,
+            open: state.open,
+            busy: null,
+            notice: "none",
+            sheetRead: "fresh",
+          },
     );
   };
   return {
     load,
     open() {
+      if (state.open) return;
       publish(
         state.kind === "ready"
-          ? { ...state, open: true, notice: "none" }
+          ? { ...state, open: true, notice: "none", sheetRead: "checking" }
           : { ...state, open: true },
       );
       void load();
     },
     close() {
-      if (state.kind === "ready" && state.busy !== null) return;
+      if (!state.open || (state.kind === "ready" && state.busy !== null)) return;
       publish({ ...state, open: false });
     },
     async answer(answer) {
-      if (state.kind !== "ready" || state.busy !== null) return;
+      if (state.kind !== "ready" || state.busy !== null || state.sheetRead !== "fresh") return;
       const proposal = state.read.proposal;
       if (proposal.kind === "none") return;
       generation += 1;
@@ -103,6 +135,10 @@ export function createFtpController(deps: FtpControllerDeps): FtpController {
           : { ...current, busy: null, notice: "failed" },
       );
       if (result?.status === "ftp" && result.outcome === "written") deps.written();
+      if (reloadAfterAnswer) {
+        reloadAfterAnswer = false;
+        void load();
+      }
     },
   };
 }

@@ -206,7 +206,7 @@ async function seedConfirmedRide(
 ): Promise<void> {
   const key = rideKey(ride.index);
   const startS = Math.floor(msOf(ride.dateKey, "08:00:00.000") / 1_000);
-  await seedRide(store, { key, startMs: startS * 1_000, icuFtp: 282 });
+  await seedRide(store, { key, startMs: startS * 1_000 });
   const providerActivityId = `i${ride.dateKey}`;
   if (ride.lapsInFile === true) {
     const artifact = `${"f".repeat(62)}${String(ride.index).padStart(2, "0")}`;
@@ -234,7 +234,7 @@ async function seedConfirmedRide(
         "c".repeat(64),
         1,
         canonicalJson({
-          activity: { id: providerActivityId, type: "Ride" },
+          activity: { id: providerActivityId, type: "Ride", icu_ftp: 282 },
           concerns: {},
           dedup: {
             distance_m: 30_000,

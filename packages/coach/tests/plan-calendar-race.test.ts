@@ -15,6 +15,7 @@ import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { createMemoryPlanCalendar } from "../../../apps/desktop/tests/helpers/plan-calendar-fake.js";
 import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
+import { RIDE_FILE_SUMMARY, seedIntervalsActivity } from "./helpers/intervals-activity-record.js";
 import { NO_PLAN_CHANGES } from "./helpers/no-plan-changes.js";
 
 const MONDAY = 19980105;
@@ -171,16 +172,17 @@ async function harness(options: { readonly goal?: Goal; readonly today?: number 
       `INSERT INTO session (session_key, workout_key, session_seq, sport, sub_sport, start_utc, tz_offset_s,
         local_date_key, moving_s, distance_m, is_transition, summary_json)
        VALUES (?, ?, 0, 'cycling', 'road', ?, 3600, ?, ?, 142000, 0, ?)`,
-      [
-        key,
-        key,
-        start,
-        dateKey,
-        seconds,
-        JSON.stringify(stream?.ftp === null || stream === undefined ? {} : { icu_ftp: stream.ftp }),
-      ],
+      [key, key, start, dateKey, seconds, RIDE_FILE_SUMMARY],
     );
     if (stream === undefined) return;
+    if (stream.ftp !== null) {
+      await seedIntervalsActivity(store, {
+        sessionKey: key,
+        externalId: `i${key.slice(0, 6)}${dateKey}`,
+        startS: start,
+        activity: { icu_ftp: stream.ftp },
+      });
+    }
     const offsets = Array.from({ length: seconds }, (_, offset) => offset);
     const channels: [string, "time" | "value", number[]][] = [
       ["time", "time", offsets.map((offset) => start + offset)],
