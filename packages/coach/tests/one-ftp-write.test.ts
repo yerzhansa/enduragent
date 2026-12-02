@@ -271,6 +271,26 @@ describe("one FTP: the confirm and the write", () => {
     expect(cancelled.proposal).toMatchObject({ kind: "shown", watts: 288 });
     expect(test.icu.writes).toEqual([]);
   });
+
+  it("confirms the number the athlete pressed Use on, though fresh eFTP readings since would propose less", async () => {
+    const test = await ftpHarness({ ...RIDE, ftp: 170 });
+    await test.estimates(14, 164);
+    await test.sync();
+    expect((await test.read()).proposal).toMatchObject({ kind: "shown", watts: 162 });
+    test.setToday(19980820);
+    await test.estimates(1, 162);
+    await test.sync();
+    expect((await test.read()).proposal).toMatchObject({ kind: "shown", watts: 162 });
+    const used = await test.answer("use", { kind: "shown", watts: 162 });
+    expect(used.proposal).toMatchObject({ kind: "confirming", watts: 162 });
+    test.setToday(19980821);
+    await test.estimates(1, 160);
+    await test.sync();
+    expect((await test.read()).proposal).toMatchObject({ kind: "confirming", watts: 162 });
+    const written = await test.answer("confirm", { kind: "confirming", watts: 162 });
+    expect(written.outcome).toBe("written");
+    expect(test.icu.writes.map((write) => write.watts)).toEqual([162]);
+  });
 });
 
 describe("one FTP: the intervals.icu sport settings endpoint", () => {
