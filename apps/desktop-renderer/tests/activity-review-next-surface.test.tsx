@@ -112,6 +112,7 @@ function show(
         open: false,
         busy: null,
         notice: "none",
+        sheetRead: "fresh",
       },
       ftpActions: actions.ftp,
       calendarActions: actions.calendar,

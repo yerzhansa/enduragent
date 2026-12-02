@@ -84,7 +84,10 @@ export function startCalendar(
     publish: (next) => store.getState().setCalendarSettings(next),
   });
   store.getState().bindCalendarApproveActions({
-    open: (scope) => approve.open(scope),
+    open: (scope) => {
+      opener.cancel();
+      approve.open(scope);
+    },
     setRemoveChanges: (remove) => approve.setRemoveChanges(remove),
     approve: () => void approve.approve(),
     notNow: () => approve.notNow(),
@@ -99,7 +102,10 @@ export function startCalendar(
     publish: (next) => store.getState().setCalendarChange(next),
   });
   store.getState().bindCalendarChangeActions({
-    open: (planId, planWorkoutId) => void change.open(planId, planWorkoutId),
+    open: (planId, planWorkoutId) => {
+      opener.cancel();
+      void change.open(planId, planWorkoutId);
+    },
     keep: () => void change.keep(),
     putBack: () => void change.putBack(),
     close: () => change.close(),
@@ -123,8 +129,10 @@ export function startCalendar(
     publish: (next) => store.getState().setCalendarMove(next),
   });
   store.getState().bindCalendarMoveActions({
-    request: (planId, workoutId, toDateKey, swap) =>
-      move.request(planId, workoutId, toDateKey, swap),
+    request: (planId, workoutId, toDateKey, swap) => {
+      opener.cancel();
+      move.request(planId, workoutId, toDateKey, swap);
+    },
     setSwap: (swap) => move.setSwap(swap),
     confirm: (canSwap) => void move.confirm(canSwap),
     cancel: () => move.cancel(),
@@ -140,7 +148,10 @@ export function startCalendar(
     publish: (next) => store.getState().setCalendarDetails(next),
   });
   store.getState().bindCalendarDetailsActions({
-    open: (planId) => void details.open(planId),
+    open: (planId) => {
+      opener.cancel();
+      void details.open(planId);
+    },
     close: () => details.close(),
     startEnd: () => details.startEnd(),
     setRemoveChanges: (remove) => details.setRemoveChanges(remove),
@@ -184,6 +195,7 @@ export function startCalendar(
   });
   store.getState().bindCalendarWorkoutActions({
     open: (planId, workoutId) => {
+      opener.cancel();
       note.sheetOpen(workoutId);
       workout.open(planId, workoutId);
     },
@@ -228,10 +240,22 @@ export function startCalendar(
   });
   store.getState().bindCalendarActions({
     refresh: () => void controller.refresh(),
-    previous: () => void controller.previous(),
-    next: () => void controller.next(),
-    today: () => void controller.today(),
-    showWeekOf: (dateKey) => void controller.showWeekOf(dateKey),
+    previous: () => {
+      opener.cancel();
+      void controller.previous();
+    },
+    next: () => {
+      opener.cancel();
+      void controller.next();
+    },
+    today: () => {
+      opener.cancel();
+      void controller.today();
+    },
+    showWeekOf: (dateKey) => {
+      opener.cancel();
+      void controller.showWeekOf(dateKey);
+    },
     openThisWeek: () => {
       clearFor(null);
       if (store.getState().activeView === "calendar") void controller.today();
@@ -255,6 +279,7 @@ export function startCalendar(
       void controller.open();
     }
     if (state.activeView !== "calendar" && previousState.activeView === "calendar") {
+      opener.cancel();
       cleanup.pageClosed();
     }
     const before = previousState.planLibrary.value;

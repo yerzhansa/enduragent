@@ -100,6 +100,16 @@ function started(
   return { dispose, actions, calendarReads, detailReads, count, marker, reviewReads, rideReads };
 }
 
+function sheetShowsRead(): boolean {
+  const panel = store.getState().ftpPanel;
+  return (
+    panel.kind === "ready" &&
+    panel.open &&
+    panel.sheetRead !== "checking" &&
+    panel.sheetRead !== "failed"
+  );
+}
+
 afterEach(() => {
   store.setState({
     activeView: "chat",
@@ -450,6 +460,89 @@ describe("the Activity review wiring", () => {
     await vi.waitFor(() => expect(test.count("check-file")).toBe(2));
     await vi.waitFor(() => expect(test.count("write-verdict")).toBe(1));
     await vi.waitFor(() => expect(test.detailReads().length).toBeGreaterThan(detailBefore));
+    test.dispose();
+  });
+
+  it("closes the FTP sheet when the athlete leaves Activity review, so it never comes back on an earlier read", async () => {
+    const test = started("written");
+    store.getState().setActiveView("activity-review");
+    store.getState().ftpActions?.open();
+    await vi.waitFor(() => expect(store.getState().ftpPanel).toMatchObject({ kind: "ready" }));
+    store.getState().setActiveView("chat");
+    expect(store.getState().ftpPanel.open).toBe(false);
+    store.getState().setActiveView("activity-review");
+    expect(store.getState().ftpPanel.open).toBe(false);
+    test.dispose();
+  });
+
+  it("closes an FTP sheet whose answer finished while the athlete was away", async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    const test = started("written", (params) =>
+      params.action === "ftp-answer"
+        ? new Promise((resolve) => {
+            finish = resolve;
+          })
+        : undefined,
+    );
+    store.getState().bindSyncActions({ request: vi.fn(), refreshQuietly: vi.fn() });
+    store.getState().setActiveView("activity-review");
+    store.getState().ftpActions?.open();
+    await vi.waitFor(() => expect(sheetShowsRead()).toBe(true));
+    store.getState().ftpActions?.answer("confirm");
+    await vi.waitFor(() => expect(test.count("ftp-answer")).toBe(1));
+    store.getState().setActiveView("chat");
+    expect(store.getState().ftpPanel).toMatchObject({ open: true, busy: "confirm" });
+    finish(ftpRead("written"));
+    await vi.waitFor(() => expect(store.getState().ftpPanel).toMatchObject({ busy: null }));
+    store.getState().setActiveView("activity-review");
+    expect(store.getState().ftpPanel.open).toBe(false);
+    test.dispose();
+  });
+
+  it("reads the rides again when a later read brings a new FTP after one the app wrote", async () => {
+    let watts = 282;
+    let landed = false;
+    const line = () => ({ watts, dateKey: 19980713, source: "intervals" as const });
+    const ftp = (outcome: PlanCalendarFtpOutcome) => ({
+      ...ftpRead(outcome),
+      current: line(),
+      history: [line()],
+    });
+    const review = () => ({
+      status: "review",
+      review: {
+        activityId: rideId("a"),
+        verdict: { state: "not-written" },
+        replies: 0,
+        blocked: landed ? "none" : "waiting-for-file",
+        fileCheckedAtMs: 903_600_000_000,
+        note: null,
+      },
+    });
+    const test = started(null, (params) => {
+      if (params.action === "read-review" || params.action === "check-file") return review();
+      if (params.action === "ftp") return ftp("none");
+      if (params.action !== "ftp-answer") return undefined;
+      watts = 288;
+      return { ...ftp("written"), proposal: { kind: "none" } };
+    });
+    store.getState().bindSyncActions({ request: vi.fn(), refreshQuietly: vi.fn() });
+    store.getState().setActiveView("activity-review");
+    await vi.waitFor(() => expect(test.count("check-file")).toBe(1));
+    store.getState().ftpActions?.open();
+    await vi.waitFor(() => expect(sheetShowsRead()).toBe(true));
+    store.getState().ftpActions?.answer("confirm");
+    await vi.waitFor(() => expect(store.getState().ftpPanel).toMatchObject({ notice: "written" }));
+    await vi.waitFor(() => expect(test.count("rides")).toBe(2));
+
+    watts = 300;
+    landed = true;
+    store.getState().activityReviewActions?.checkNow();
+    await vi.waitFor(() =>
+      expect(store.getState().ftpPanel).toMatchObject({ read: { current: { watts: 300 } } }),
+    );
+    expect(store.getState().ftpPanel).toMatchObject({ notice: "none" });
+    await vi.waitFor(() => expect(test.count("rides")).toBe(3));
     test.dispose();
   });
 });
