@@ -1,11 +1,11 @@
 ---
 name: verify-intervals-sync-model
-description: Model-check the desktop window's shared coach connection, the intervals.icu sync, the stored intervals.icu sign-in and Disconnect with TLA+. Use before and after any change to the coach client, the window's connection provider, the sync coordinator (quiet syncs included), the Activity review ride-detail controller, the Training refresh, the coach's window lane, configureRuntime, or how main applies and clears the intervals.icu sign-in.
+description: Model-check the desktop window's shared coach connection, the intervals.icu sync, the stored intervals.icu sign-in and Disconnect, and rides deleted on intervals.icu leaving the app, with TLA+. Use before and after any change to the coach client, the window's connection provider, the sync coordinator (quiet syncs included), the Activity review ride-detail controller, the Training refresh, the coach's window lane, configureRuntime, how main applies and clears the intervals.icu sign-in, the reference capture's activity inventory and window reconcile, ride retirement, or the store's global replan.
 ---
 
 # Verify the intervals.icu sync model
 
-A TLA+ model of the desktop window's one shared connection to the coach, the calls that ride on it, the coach's sync windows, and the stored intervals.icu sign-in. TLC checks every order of those steps within the bounds below. Tests check the orders someone wrote down.
+Two TLA+ models. `model/CoachConnection.tla` covers the desktop window's one shared connection to the coach, the calls that ride on it, the coach's sync windows, and the stored intervals.icu sign-in. `model/RideRetirement.tla` covers rides deleted on intervals.icu leaving the app: the sync's list of the window's activities, the reconcile that retires what the list no longer has, and every later rebuild of the store. TLC checks every order of those steps within the bounds below. Tests check the orders someone wrote down.
 
 Sync commit: `96031cc8`. The model was last confirmed against the code at that commit. `references/coverage.json` holds the same commit and a fingerprint of every function the model describes.
 
@@ -28,8 +28,8 @@ node .agents/skills/verify-intervals-sync-model/scripts/check.ts
 
 What it does:
 
-1. Reads eight facts from the code (the model's CONSTANTS) with the patterns in `scripts/facts.ts`, and prints them. Facts read code only, never comments.
-2. Runs TLC once on every rule whose facts say it holds, with `TypeOK`.
+1. Reads the facts from the code (each model's CONSTANTS) with the patterns in `scripts/facts.ts`, and prints them. Facts read code only, never comments.
+2. For each model in turn, runs TLC once on every rule whose facts say it holds, with `TypeOK`. Steps 3 to 5 also run per model.
 3. Runs TLC on each rule that has a known cause, and prints its shortest counterexample.
 4. Runs TLC once with every known cause removed. Each open rule must then hold. A break here is a new path or a modeled fix that does not work.
 5. Runs each rule's witness, which must fail (the rule's premise is reachable), and each rule with its break flags (`breakWith`), which must fail (the rule can fail).
@@ -44,6 +44,10 @@ What it does:
 | `NetworkRefusalIsRetried` | A stored sign-in refused for a network reason has a retry scheduled, and once nothing runs by itself with the network up it is no longer refused. | After an offline launch intervals.icu stays off all session. | #410 |
 | `EmptySyncNeverShownAsSuccess` | While a sign-in is saved, a sync that fetched nothing from intervals.icu is never shown as a success. | Sync now turns green while nothing was fetched. | #410 |
 | `DisconnectRevokesOrRefusesClearly` | Disconnect ends with the sign-in removed (revoked, or a plain message that it could not be revoked offline) or a clear refusal (as while a coach reply runs), inside its deadline. | "Could not be reconciled" after 30 s, Settings locked, the token kept. | #412 |
+| `RideOnIntervalsIsNeverRetired` (RideRetirement) | A ride intervals.icu still has never leaves the app: not after a partial or failed fetch, and not when it is dated before the fetched window. | A ride the athlete still has on intervals.icu disappears from Calendar, Activity review and the coach's history, with its verdict and note. | D10 |
+| `DeletedRideLeavesAfterFullSync` (RideRetirement) | Once a sync has fully fetched the window, no ride intervals.icu no longer has in that window is shown, and none keeps a verdict or a note. | A deleted ride stays on Calendar, Activity review and in the coach's history; a typed-in ride deleted and typed in again shows twice. | D10 |
+
+D10 is the operator's decision that rides deleted on intervals.icu leave the app with their verdicts and notes. Before it, nothing retired a ride: `DeletedRideLeavesAfterFullSync` breaks with `ReconcilesWindow = FALSE`, which is the code before the fix. A ride dated before the window (84 days) stays, by design: the sync never lists that far back, so it cannot tell a deleted old ride from a kept one.
 
 A quiet sync is the one Activity review starts after an FTP confirm (`request({ quiet: true })`, PR 1268). On any failure but a protocol fault it puts back what the sidebar showed before it, by design (`training-sync.test.ts` "keeps a quiet sync's failure out of view"). So `WindowCatchesUpAfterReconnect` expects that earlier sidebar for a quiet sync the coach failed (`ExpectedSidebar`), and the coach's result in every other case. Its Training half is the same for every sync. This follows the code's spec. It is not a weaker rule.
 
@@ -58,7 +62,7 @@ Each rule prints one of these:
 - `BREAKS (REGRESSION: ...)`: a cause with no open issue, such as a timeout that closes the connection again. Exit 1.
 - `UNEXPECTED`: the rule breaks with no known cause, or holds while a cause is present. Exit 1.
 
-Read every counterexample, and every passing run you want to show someone, with the pstack `/statechart` skill. Give it `model/CoachConnection.tla`, the config `model/CoachConnection.cfg` and the view `model/statechart-view.ts`. It tells each break as numbered steps in the athlete's words. The model has millions of states, so the chart shows the bug paths only.
+Read every counterexample, and every passing run you want to show someone, with the pstack `/statechart` skill. Give it `model/CoachConnection.tla`, the config `model/CoachConnection.cfg` and the view `model/statechart-view.ts`, or `model/RideRetirement.tla`, `model/RideRetirement.cfg` and `model/ride-retirement-view.ts`. It tells each break as numbered steps in the athlete's words. CoachConnection has millions of states, so its chart shows the bug paths only.
 
 ### A real bug or a modeling error?
 
@@ -71,9 +75,9 @@ Read every counterexample, and every passing run you want to show someone, with 
 
 1. Run the check before your change. Note the result.
 2. Make the change. Run the check again. It will say STALE for the functions you touched.
-3. If your change flips one of the eight facts, `facts.ts` must read the new value from the code. The patterns for facts that are not fixed yet name what each fix was expected to add: `onConnectionOpen` in the sync coordinator (413), `signInRetry.observe(` in main's `reapplyCredential` (410), `"skipped-no-credential"` in the coordinator (410), `abortActiveWindow` in `store-runtime.ts` (412), `interruptedQuietly` in the coordinator (426). If your code uses other names, change the pattern in the same pull request.
-4. If the model's steps no longer match the code, change the action in `model/CoachConnection.tla` and its comment. Keep one model step per indivisible step in the code.
-5. Set the constants in `model/CoachConnection.cfg` to the values the check printed.
+3. If your change flips one of the facts, `facts.ts` must read the new value from the code. The patterns for facts that are not fixed yet name what each fix was expected to add: `onConnectionOpen` in the sync coordinator (413), `signInRetry.observe(` in main's `reapplyCredential` (410), `"skipped-no-credential"` in the coordinator (410), `abortActiveWindow` in `store-runtime.ts` (412), `interruptedQuietly` in the coordinator (426). If your code uses other names, change the pattern in the same pull request.
+4. If the model's steps no longer match the code, change the action in the model (`model/CoachConnection.tla` or `model/RideRetirement.tla`) and its comment. Keep one model step per indivisible step in the code.
+5. Set the constants in the model's `.cfg` to the values the check printed.
 6. Commit the code. Re-read each STALE function against its action. Only when the model describes the code, run `node .agents/skills/verify-intervals-sync-model/scripts/check.ts --confirm`. It refuses while covered files have uncommitted changes or any problem remains. It records the fingerprints and the sync commit (the `main` commit when the covered files match it, else your head). Put that commit on the "Sync commit" line above and commit both.
 7. When a fix closes a finding, its rule turns to `holds` because its cause now reads false from the code, and step 2 of the run checks it.
 
@@ -104,6 +108,14 @@ Each model action and the code it describes. `references/coverage.json` fingerpr
 | `AthleteRetriesSavedKeys` | `credential-vault.ts` `retryFailed` |
 | `AthleteDisconnects`, `MainFinishesDisconnect` | `credential-runtime.ts` `clearCredential` (a refusal throws `CredentialRuntimeRefusal`); `credential-vault.ts` `deleteCredential` (`if (shouldClearRuntime)`, refused `runtime-unavailable` on `busy-replying`) |
 
+RideRetirement:
+
+| Model action | Code |
+|---|---|
+| `SyncFetches` | `packages/sync-intervals-icu/src/reference-capture-source.ts` `activity_inventory: inventoryActivityWindow(` (one GET of the window's activities); `activity-inventory.ts` `inventoryActivityWindow` (complete only when the answer is an array and every row has an id) |
+| `SyncStores` | `packages/coach/src/capture.ts` `if (batch.activity_inventory.complete)` (reconcile, then the import); `packages/kernel/src/ingest/upstream-retirement.ts` `planRetirement`, `clearVanishedRidesInTransaction`, `RIDE_STATE_TABLES`; `ingest/dedup-rekey.ts` `runGlobalReplan` |
+| `StoreRebuilds` | `dedup-rekey.ts` `runGlobalReplan` (skips retired records and FIT files whose every id is retired); `packages/kernel-node/src/ingest/import-files.ts` `importWith` (an import that carries a retired id takes the full rebuild) |
+
 ## Scope and bounds
 
 Verified: every order of the actions above, with at most 2 Sync presses, 1 FTP confirm (a quiet sync), 1 ride analysis open, 1 chat reply, 2 connection drops (socket closes or chat protocol faults), 2 network changes, 1 scheduled window and 1 Disconnect. The launch starts online or offline. With every fix on, the model has about 16 million states.
@@ -131,3 +143,18 @@ Left out:
 - Protocol faults on the sync call itself, which publish "Sync unavailable".
 - The 24-hour sync call timeout, and `runWindow` joining a running window (the model queues it, which only adds orders).
 - `getRuntimeConfig` waiting behind a queued clear (part of issue 412).
+
+RideRetirement verifies every order of: the athlete deleting any ride on intervals.icu, typing the deleted typed-in ride in again (a new id), writing a verdict or note, up to 3 syncs (each a fetch that is complete, partial or failed, then the store step, with the athlete free to act in between), and 1 later rebuild. Three rides start synced: two in the window, one older. About 20 thousand states.
+
+Assumptions:
+
+- The window lane runs one sync at a time, and in a sync the bulk FIT backfill runs before the capture, so no import lands between a capture's reconcile and its own import.
+- intervals.icu answers the window with one list; there is no paging and no limit (`rangeUrl` sends only `oldest` and `newest`). A non-200 or oversize answer throws, so the capture persists nothing.
+- The reconcile and its rebuild are one store transaction.
+
+Left out:
+
+- A ride whose date the athlete moves on intervals.icu from inside the window to before it. The next sync retires it although intervals.icu still has it, and only a later list that shows it again brings it back. `RideOnIntervalsIsNeverRetired` does not cover this case.
+- Rides dated before the window that the athlete deletes. They stay, by design (see D10 above).
+- A FIT file the athlete imported by hand with the same bytes as a retired ride's intervals.icu file. The store cannot tell them apart, so it is hidden with the ride.
+- The bulk FIT backfill. It lists only rides intervals.icu still has, and runs before the capture in the same sync.
