@@ -107,6 +107,7 @@ async function harness(
   let sequence = 500;
   const scripted = scriptedModel();
   let held: Promise<void> | null = null;
+  let failing = false;
   const process = (): typeof store =>
     new Proxy(store, {
       get(target, property) {
@@ -115,6 +116,10 @@ async function harness(
             const waiting = held;
             held = null;
             if (waiting !== null) await waiting;
+            if (failing) {
+              failing = false;
+              throw new Error("database is locked");
+            }
             return target.transaction(work);
           };
         }
@@ -234,6 +239,9 @@ async function harness(
     restart() {
       operations = operationsOver(process());
     },
+    failNextTransaction() {
+      failing = true;
+    },
     holdNextTransaction() {
       let release: () => void = () => undefined;
       held = new Promise<void>((resolve) => {
@@ -281,6 +289,7 @@ describe("the coach's verdict on Activity review", () => {
         noteBeforeRide: null,
       },
       week: { trainingWeek: 1 },
+      recentWeeks: null,
       noteAfterRide: null,
     });
     expect(h.scripted.pending[0]?.facts.week?.workouts.map((workout) => workout.name)).toEqual([
@@ -731,6 +740,12 @@ describe("the coach's verdict on Activity review", () => {
       matched: { kind: "outside-plan" },
       week: null,
     });
+    expect(h.scripted.pending[0]?.facts.recentWeeks).toHaveLength(4);
+    expect(h.scripted.pending[0]?.facts.recentWeeks?.[3]).toMatchObject({
+      start: "1997-12-22",
+      end: "1997-12-28",
+      rides: 0,
+    });
     h.scripted.pending[0]?.resolve("An easy ride before the Plan began.");
     expect(await h.settle("kept")).toMatchObject({ verdict: { usedPlan: false } });
   });
@@ -769,14 +784,24 @@ describe("the coach's verdict on Activity review", () => {
     });
   });
 
-  it("writes from the ride alone when there is no Plan", async () => {
+  it("writes from the ride and the athlete's recent weeks when there is no Plan", async () => {
     const h = await harness({ plan: false });
     await h.ride(RIDE, MONDAY, { watts: 176 });
+    await h.ride("2".repeat(64), 19971210, { watts: 150 });
+    await h.ride("3".repeat(64), 19971229, { watts: 160 });
+    await h.ride("4".repeat(64), 19980104, { watts: 170 });
+    await h.ride("5".repeat(64), 19971207, { watts: 140 });
     await h.write("opens", { state: "not-written", replies: 0 });
     expect(h.scripted.pending[0]?.facts).toMatchObject({
       matched: { kind: "no-plan" },
       week: null,
     });
+    expect(h.scripted.pending[0]?.facts.recentWeeks).toEqual([
+      { start: "1997-12-08", end: "1997-12-14", rides: 1, durationS: 3_540, load: 52 },
+      { start: "1997-12-15", end: "1997-12-21", rides: 0, durationS: 0, load: null },
+      { start: "1997-12-22", end: "1997-12-28", rides: 0, durationS: 0, load: null },
+      { start: "1997-12-29", end: "1998-01-04", rides: 2, durationS: 7_080, load: 104 },
+    ]);
     h.scripted.pending[0]?.resolve("An easy ride.");
     expect(await h.settle("kept")).toMatchObject({ verdict: { usedPlan: false } });
   });
@@ -893,6 +918,36 @@ describe("the coach's verdict on Activity review", () => {
         replies: 0,
         blocked: "waiting-for-file",
       });
+      expect(h.scripted.pending).toHaveLength(0);
+    });
+
+    async function summaryTimeStream(h: Awaited<ReturnType<typeof harness>>) {
+      const start = reviewRideStart(MONDAY);
+      const encoded = encodeStream("time", [start, start + 3_540]);
+      await h.store.run(
+        "INSERT INTO stream (stream_key, session_key, channel, encoding, sample_rate, n, data) VALUES (?, ?, 'time', ?, NULL, ?, ?)",
+        ["e".repeat(64), RIDE, encoded.encoding, encoded.n, encoded.data],
+      );
+    }
+
+    it("writes a typed-in ride's verdict from its summary past the summary's start-and-end time stream", async () => {
+      const h = await harness();
+      await h.ride(RIDE, MONDAY, { source: "MANUAL", dated: true });
+      await summaryTimeStream(h);
+      await h.match(1, "confirmed");
+      expect(await h.read()).toMatchObject({ blocked: "none" });
+      await h.write("opens", { state: "not-written", replies: 0 });
+      expect(h.scripted.pending[0]?.facts.ride.recorded).toBe("typed-in");
+      h.scripted.pending[0]?.resolve("Logged an hour, as planned.");
+      expect(await h.settle("kept")).toMatchObject({ verdict: { from: "summary" } });
+    });
+
+    it("waits for the file of a ride whose only time stream is its summary's start and end", async () => {
+      const h = await harness();
+      await deviceRide(h);
+      await summaryTimeStream(h);
+      expect(await h.read()).toMatchObject({ blocked: "waiting-for-file" });
+      await h.write("opens", { state: "not-written", replies: 0 });
       expect(h.scripted.pending).toHaveLength(0);
     });
 
@@ -1432,5 +1487,123 @@ describe("the coach's verdict on Activity review", () => {
         review: { verdict: { state: "writing" } },
       });
     });
+  });
+});
+
+describe("how a no-Plan ride's coach replies add up", () => {
+  async function noPlanRide() {
+    const h = await harness({ plan: false });
+    await h.ride(RIDE, MONDAY, { heartRate: 152 });
+    return h;
+  }
+
+  it("spends nothing on later opens after the model failed, until Write again", async () => {
+    const h = await noPlanRide();
+    await h.write("opens", { state: "not-written", replies: 0 });
+    h.scripted.pending[0]?.reject(new Error("provider down"));
+    await h.settle("failed");
+    for (let open = 0; open < 3; open += 1) {
+      expect(await h.write("opens", { state: "failed", replies: 1 })).toMatchObject({
+        review: { verdict: { state: "failed", failedBy: "model" }, replies: 1 },
+      });
+    }
+    expect(h.scripted.pending).toHaveLength(1);
+    await h.write("asks-again", { state: "failed", replies: 1 });
+    h.scripted.pending[1]?.resolve("Heart rate only, and steady.");
+    expect(await h.settle("kept")).toMatchObject({ verdict: { trigger: "asked" }, replies: 2 });
+  });
+
+  it("spends nothing on later opens after the model ran out of time", async () => {
+    const h = await noPlanRide();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await h.write("opens", { state: "not-written", replies: 0 });
+      vi.advanceTimersByTime(VERDICT_JOB_MS);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await h.settle("failed")).toMatchObject({
+      verdict: { state: "failed", failedBy: "model" },
+      replies: 1,
+    });
+    for (let open = 0; open < 3; open += 1) {
+      h.advance(VERDICT_LEASE_MS);
+      await h.write("opens", { state: "failed", replies: 1 });
+    }
+    h.scripted.pending[0]?.resolve("Too late to count.");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(await h.read()).toMatchObject({ verdict: { state: "failed" }, replies: 1 });
+    expect(h.scripted.pending).toHaveLength(1);
+  });
+
+  it("spends nothing when the page reads, checks or opens the ride again while the coach writes", async () => {
+    const h = await noPlanRide();
+    await h.write("opens", { state: "not-written", replies: 0 });
+    for (let again = 0; again < 3; again += 1) {
+      await h.read();
+      await h.check();
+      expect(await h.write("opens", { state: "writing", replies: 1 })).toMatchObject({
+        review: { verdict: { state: "writing" }, replies: 1 },
+      });
+      expect(await h.write("opens", { state: "not-written", replies: 0 })).toEqual({
+        status: "refused",
+        reason: "review-changed",
+      });
+    }
+    h.scripted.pending[0]?.resolve("Written once.");
+    expect(await h.settle("kept")).toMatchObject({ replies: 1 });
+    for (let open = 0; open < 3; open += 1) {
+      await h.write("opens", { state: "kept", replies: 1 });
+    }
+    expect(await h.read()).toMatchObject({ verdict: { state: "kept" }, replies: 1 });
+    expect(h.scripted.pending).toHaveLength(1);
+  });
+
+  it("reaches 4 replies with no Write again when the app quits mid-write three times", async () => {
+    const h = await noPlanRide();
+    await h.write("opens", { state: "not-written", replies: 0 });
+    for (let quit = 1; quit <= 3; quit += 1) {
+      h.restart();
+      h.advance(VERDICT_LEASE_MS);
+      expect(await h.read()).toMatchObject({
+        verdict: { state: "failed", failedBy: "interrupted" },
+        replies: quit,
+      });
+      await h.write("opens", { state: "failed", replies: quit });
+    }
+    expect(h.scripted.pending).toHaveLength(4);
+    h.scripted.pending[3]?.resolve("Written on the fourth open.");
+    expect(await h.settle("kept")).toMatchObject({ verdict: { trigger: "opened" }, replies: 4 });
+  });
+
+  it("writes again on the next open when the finished verdict could not be saved", async () => {
+    const warn = vi.fn();
+    const h = await harness({ plan: false, logger: { warn } });
+    await h.ride(RIDE, MONDAY, { heartRate: 152 });
+    await h.write("opens", { state: "not-written", replies: 0 });
+    h.failNextTransaction();
+    h.scripted.pending[0]?.resolve("Written but never saved.");
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledWith("ride_verdict_not_saved"));
+    expect(await h.read()).toMatchObject({ verdict: { state: "writing" }, replies: 1 });
+    h.advance(VERDICT_LEASE_MS);
+    expect(await h.read()).toMatchObject({
+      verdict: { state: "failed", failedBy: "interrupted" },
+      replies: 1,
+    });
+    await h.write("opens", { state: "failed", replies: 1 });
+    expect(h.scripted.pending).toHaveLength(2);
+    expect(await h.read()).toMatchObject({ verdict: { state: "writing" }, replies: 2 });
+  });
+
+  it("counts every attempt in the ride's replies, failed ones too", async () => {
+    const h = await noPlanRide();
+    await h.write("opens", { state: "not-written", replies: 0 });
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      h.scripted.pending[attempt]?.reject(new Error("provider down"));
+      await h.settle("failed");
+      await h.write("asks-again", { state: "failed", replies: attempt + 1 });
+    }
+    h.scripted.pending[3]?.resolve("Fourth try.");
+    expect(await h.settle("kept")).toMatchObject({ verdict: { trigger: "asked" }, replies: 4 });
   });
 });

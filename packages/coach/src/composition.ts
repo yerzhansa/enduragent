@@ -131,6 +131,7 @@ import { isIntervalsCredentialUsable } from "./intervals-credential-usable.js";
 import { createCoachEngineAdapter } from "./coach-engine-adapter.js";
 import { createPlanChangeOperations } from "./plan-change-operations.js";
 import { createPlanChangeEventSourceReader } from "./plan-change-event-source-reader.js";
+import { createGoalEventCandidateSource } from "./goal-event-candidate-source.js";
 import { createPlanCreationOperations } from "./plan-creation-operations.js";
 import {
   createStoreRuntime,
@@ -532,8 +533,8 @@ export async function createLocalCoachComposition(
   const logger = createSubsystemLogger("agent", input.home.root);
   const planningIdentity = createAuthoredIdentity(input.home.configDir, { now });
   const planningTimezone = resolveUserTimezone(input.config.session.timezone);
-  const planningDateKey = (): number =>
-    Number(todayInTZ(planningTimezone, new Date(now())).replaceAll("-", ""));
+  const planningToday = (): string => todayInTZ(planningTimezone, new Date(now()));
+  const planningDateKey = (): number => Number(planningToday().replaceAll("-", ""));
   const intervalsConfigured = () => approvedConfig().intervals.apiKey.length > 0;
   const calendarConnected = () => isIntervalsCredentialUsable(approvedConfig().intervals.apiKey);
   const eventSources = createPlanChangeEventSourceReader({
@@ -555,7 +556,7 @@ export async function createLocalCoachComposition(
     repository: createPlanCreationRepository(input.context.store),
     identity: planningIdentity,
     crypto: globalThis.crypto,
-    eventCandidates: { read: async () => [] },
+    eventCandidates: createGoalEventCandidateSource({ eventSources, today: planningToday }),
     eventSources,
     calendarConnected,
     ftp: { athleteId: () => approvedConfig().intervals.athleteId },
@@ -565,8 +566,7 @@ export async function createLocalCoachComposition(
         home: input.home,
         logger: { warn: () => logger.warn("legacy_plan_summary_skipped") },
       }),
-    today: () => todayInTZ(planningTimezone, new Date(now())),
-    todayDateKey: planningDateKey,
+    today: planningToday,
     timezone: () => planningTimezone,
     now,
   });
@@ -1635,7 +1635,7 @@ export async function createLocalCoachComposition(
       todayDateKey: planningDateKey,
       identity: planningIdentity,
       closing: () => closing,
-      athleteId: () => approvedConfig().intervals.athleteId,
+      intervals: () => approvedConfig().intervals,
     });
     const calendarDeps = {
       store: input.context.store,

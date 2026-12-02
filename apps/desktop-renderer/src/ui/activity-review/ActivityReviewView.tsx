@@ -1,10 +1,11 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { Button, Page } from "@enduragent/ui";
+import { Button } from "@enduragent/ui";
 import { TriangleAlert } from "lucide-react";
 import type { ReactElement } from "react";
 import { rideShowsInCalendar, selectedRide } from "../../activity-review/rides";
 import { rendererPlatformProjection } from "../../platform-copy";
 import { useEnduragentStore } from "../../state/store";
+import { Page } from "../Page";
 import { FtpSheet } from "./FtpSheet";
 import { RideDetail } from "./RideDetail";
 import { RideList } from "./RideList";
@@ -51,7 +52,7 @@ export function ActivityReviewView(): ReactElement {
       busy={state.kind === "loading" || (state.kind === "ready" && state.refresh === "refreshing")}
       action={
         ride === null || facts === null ? undefined : (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex shrink-0 flex-nowrap items-center gap-2">
             {rideShowsInCalendar(ride) ? (
               <Button
                 type="button"

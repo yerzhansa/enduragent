@@ -355,7 +355,8 @@ export function RideDetail(props: {
       <MatchSection {...props} />
       <CoachVerdict
         state={props.review}
-        days={{ rideDateKey: props.ride.dateKey, todayDateKey: props.read.todayDateKey }}
+        ride={props.ride}
+        todayDateKey={props.read.todayDateKey}
         actions={props.actions}
       />
       {review.kind === "loading" ? null : waiting !== null ? (

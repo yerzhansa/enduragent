@@ -254,6 +254,7 @@ export type {
 } from "./agent/codex/oauth.js";
 export {
   INTERVALS_OAUTH_CLIENT_ID,
+  INTERVALS_OAUTH_SCOPE,
   IntervalsSignInError,
   revokeIntervalsAccess,
   signInWithIntervals,

@@ -64,8 +64,8 @@ export const DEFAULT_DESIGN_SELECTORS: Readonly<Record<string, string>> = {
   rideListPane: ".list",
   rideListItem: ".li:not(.on):not(.sel)",
   rideListItemActive: ".li.on, .li.sel",
-  verdictCard: ".verdict",
-  verdictText: ".vtext, .verdict p",
+  verdictCard: ".verdict, .vc",
+  verdictText: ".vtext, .verdict p, .vc .vt",
   plannedDoneTable: ".pd table, .tbl table, table",
   plannedDoneTh: ".pd th, .tbl th, table th",
   plannedDoneTd: ".pd td, .tbl td, table td",
@@ -311,8 +311,9 @@ export function sampleLiveDocument(
   const rideButtons = qa("button[data-ride-id]");
   const rideActive = rideButtons.find((b) => b.getAttribute("aria-current") === "true") ?? null;
   const rideIdle = rideButtons.find((b) => b.getAttribute("aria-current") !== "true") ?? null;
-  const verdictCard = q('section[aria-label*="verdict" i], section[aria-label*="Coach" i]');
-  const verdictText = verdictCard?.querySelector("p.text-lg, p") ?? null;
+  const verdictCard = q("[data-coach-verdict]") ?? q('section[aria-label*="verdict" i]');
+  const verdictText =
+    verdictCard?.querySelector("[data-verdict-text]") ?? verdictCard?.querySelector("p") ?? null;
   const table = q("table");
   const tableTh = q("table th");
   const tableTd = q("table tbody td");

@@ -9,7 +9,10 @@ export interface IcuRideSettings {
   readonly record: Readonly<Record<string, unknown>>;
 }
 
+export type IcuCredentialKind = "api-key" | "oauth";
+
 export interface IcuSportSettingsPort {
+  credentialKind(): IcuCredentialKind | null;
   readRide(): Promise<IcuRideSettings>;
   writeRideFtp(input: {
     readonly settings: IcuRideSettings;
@@ -25,6 +28,17 @@ const SportSettingsSchema = z
     updated: z.string().nullish(),
   })
   .passthrough();
+
+const FailureSchema = z.object({ cause: z.object({ kind: z.string() }) });
+
+export function icuFailureKind(error: unknown): string | null {
+  const parsed = FailureSchema.safeParse(error);
+  return parsed.success ? parsed.data.cause.kind : null;
+}
+
+export function signInMayNotChangeSettings(icu: IcuSportSettingsPort, error: unknown): boolean {
+  return icu.credentialKind() === "oauth" && icuFailureKind(error) === "Forbidden";
+}
 
 function watts(value: number | null | undefined): number | null {
   return typeof value === "number" && Number.isFinite(value) && value >= 1 && value <= 9_999
@@ -60,6 +74,7 @@ function settingsPath(client: IntervalsClient, settings: string): string {
 
 export function createIcuSportSettingsPort(
   readClient: () => IntervalsClient | null,
+  credentialKind: () => IcuCredentialKind | null,
 ): IcuSportSettingsPort {
   const client = (): IntervalsClient => {
     const value = readClient();
@@ -72,6 +87,7 @@ export function createIcuSportSettingsPort(
     return icuRideSettings(result.value.data);
   };
   return Object.freeze({
+    credentialKind,
     async readRide() {
       const intervals = client();
       return value(
