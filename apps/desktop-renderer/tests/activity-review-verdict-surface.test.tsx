@@ -119,9 +119,8 @@ afterEach(() => {
 });
 
 describe("the coach's verdict on Activity review", () => {
-  it("shows the kept verdict with what it was written from, and writes again on request", async () => {
-    const user = userEvent.setup();
-    const bound = show(reviewed());
+  it("shows the kept verdict with when and what it was written from, with no reply count and no Write again when nothing is new", () => {
+    show(reviewed({ replies: 4 }));
     render(<ActivityReviewView />);
     const section = verdict();
     expect(within(section).getByText("Coach’s verdict")).toBeInTheDocument();
@@ -132,47 +131,118 @@ describe("the coach's verdict on Activity review", () => {
       ),
       "the verdict uses the prose type token (16/24 px) with no line-height override",
     ).toEqual(["text-base"]);
-    expect(section).toHaveTextContent(
-      "Written at 7:58 AM, when you first opened this ride, from its file and your Plan · 1 coach reply · kept",
+    expect(section.querySelector("[data-verdict-meta]")).toHaveTextContent(
+      /^Written Wed 19 Aug, 7:58 AM, from your ride file and your Plan$/u,
     );
-    await user.click(within(section).getByRole("button", { name: "Write again · 1 reply" }));
+    expect(section).not.toHaveTextContent(/repl|kept|asked again|first opened/u);
+    expect(section.querySelector("[data-verdict-out-of-date]")).toBeNull();
+    expect(within(section).queryByRole("button")).toBeNull();
+  });
+
+  it("offers Write again next to a note saved after the verdict, and writes again on request", async () => {
+    const user = userEvent.setup();
+    const bound = show(
+      reviewed({ note: { text: "Legs heavy after Tuesday.", savedAtMs: WRITTEN_AT + 60_000 } }),
+    );
+    render(<ActivityReviewView />);
+    const line = verdict().querySelector("[data-verdict-out-of-date]");
+    expect(line).toHaveAttribute("data-verdict-out-of-date", "note-newer");
+    expect(line).toHaveTextContent(
+      /^Your note is newer than this verdict\.Write again \(uses your model once\)$/u,
+    );
+    await user.click(
+      within(verdict()).getByRole("button", { name: "Write again (uses your model once)" }),
+    );
     expect(bound.writeAgain).toHaveBeenCalledOnce();
   });
 
-  it("says which match a kept verdict was written before, until Write again", () => {
-    show(reviewed({ verdict: kept({ marker: { kind: "matched-to", name: "Easy endurance" } }) }));
-    const view = render(<ActivityReviewView />);
-    expect(verdict()).toHaveTextContent(
-      "Written before you matched this ride to Easy endurance · 1 coach reply · kept",
-    );
-    show(reviewed({ verdict: kept({ marker: { kind: "matched-extra" } }) }));
-    view.rerender(<ActivityReviewView />);
-    expect(verdict()).toHaveTextContent("Written before you matched this ride to Extra");
-  });
-
-  it("keeps the meta line short for a ride with no Plan", () => {
+  it("offers nothing for a note the verdict already read, and says when it was written without the note", () => {
     show(
-      reviewed({ verdict: kept({ usedPlan: false }) }),
-      rides([ride("b", 19980819, { name: "Café ride" })], null),
+      reviewed({
+        verdict: kept({ trigger: "asked", usedRideNote: true }),
+        note: { text: "Legs heavy after Tuesday.", savedAtMs: WRITTEN_AT - 60_000 },
+      }),
     );
-    render(<ActivityReviewView />);
-    expect(verdict()).toHaveTextContent("Written at 7:58 AM · 1 coach reply");
-    expect(verdict()).not.toHaveTextContent("kept");
+    const view = render(<ActivityReviewView />);
+    expect(verdict().querySelector("[data-verdict-meta]")).toHaveTextContent(
+      "Written Wed 19 Aug, 7:58 AM, from your ride file, your Plan and your note",
+    );
+    expect(within(verdict()).queryByRole("button")).toBeNull();
+    show(reviewed({ note: { text: "Legs heavy after Tuesday.", savedAtMs: WRITTEN_AT - 60_000 } }));
+    view.rerender(<ActivityReviewView />);
+    expect(verdict().querySelector("[data-verdict-out-of-date]")).toHaveTextContent(
+      "Written without your note.",
+    );
+    expect(
+      within(verdict()).getByRole("button", { name: "Write again (uses your model once)" }),
+    ).toBeVisible();
   });
 
-  it("names the note and the reply count when the athlete asked again", () => {
-    show(reviewed({ verdict: kept({ trigger: "asked", usedRideNote: true }), replies: 2 }));
-    render(<ActivityReviewView />);
-    expect(verdict()).toHaveTextContent(
-      "Written at 7:58 AM, when you asked again, from its file, your Plan and your note after the ride · 2 coach replies · kept",
+  it("says which match a kept verdict was written before, with the workout's day, next to Write again", async () => {
+    const user = userEvent.setup();
+    const easy = planWorkout(1, 19980820, "Easy endurance");
+    const easyRide = rides([
+      ride("b", 19980819, {
+        match: { kind: "confirmed", ...easy, outcome: "done-differently", by: "you" },
+      }),
+    ]);
+    const bound = show(
+      reviewed({ verdict: kept({ marker: { kind: "matched-to", name: "Easy endurance" } }) }),
+      easyRide,
+    );
+    const view = render(<ActivityReviewView />);
+    expect(verdict().querySelector("[data-verdict-out-of-date]")).toHaveTextContent(
+      "Written before you matched this ride to Thu’s Easy endurance.",
+    );
+    expect(verdict().querySelector("[data-verdict-meta]")).toHaveClass("text-ink-2");
+    await user.click(
+      within(verdict()).getByRole("button", { name: "Write again (uses your model once)" }),
+    );
+    expect(bound.writeAgain).toHaveBeenCalledOnce();
+    show(reviewed({ verdict: kept({ marker: { kind: "matched-extra" } }) }), matched(), bound);
+    view.rerender(<ActivityReviewView />);
+    expect(verdict().querySelector("[data-verdict-out-of-date]")).toHaveTextContent(
+      "Written before you matched this ride to Extra.",
+    );
+    show(
+      reviewed({
+        verdict: kept({ marker: { kind: "match-pending" } }),
+        blocked: "waiting-for-match",
+      }),
+      matched(),
+      bound,
+    );
+    view.rerender(<ActivityReviewView />);
+    expect(verdict().querySelector("[data-verdict-out-of-date]")).toHaveTextContent(
+      "Written before this ride’s match changed.",
+    );
+    expect(within(verdict()).queryByRole("button")).toBeNull();
+  });
+
+  it("lists only the ride file, and the note, for a ride with no Plan", () => {
+    const noPlan = rides([ride("b", 19980819, { name: "Café ride" })], null);
+    show(reviewed({ verdict: kept({ usedPlan: false }) }), noPlan);
+    const view = render(<ActivityReviewView />);
+    expect(verdict().querySelector("[data-verdict-meta]")).toHaveTextContent(
+      /^Written Wed 19 Aug, 7:58 AM, from your ride file$/u,
+    );
+    show(reviewed({ verdict: kept({ usedPlan: false, usedRideNote: true }) }), noPlan);
+    view.rerender(<ActivityReviewView />);
+    expect(verdict().querySelector("[data-verdict-meta]")).toHaveTextContent(
+      /^Written Wed 19 Aug, 7:58 AM, from your ride file and your note$/u,
+    );
+    show(reviewed({ verdict: kept({ usedPlan: false, from: "summary" }) }), noPlan);
+    view.rerender(<ActivityReviewView />);
+    expect(verdict().querySelector("[data-verdict-meta]")).toHaveTextContent(
+      /^Written Wed 19 Aug, 7:58 AM, from your ride summary$/u,
     );
   });
 
   it("names the note before the ride, both notes, and a typed-in ride's summary", () => {
     show(reviewed({ verdict: kept({ usedWorkoutNote: true }) }));
     const view = render(<ActivityReviewView />);
-    expect(verdict()).toHaveTextContent(
-      "Written at 7:58 AM, when you first opened this ride, from its file, your Plan and your note before the ride · 1 coach reply · kept",
+    expect(verdict().querySelector("[data-verdict-meta]")).toHaveTextContent(
+      "Written Wed 19 Aug, 7:58 AM, from your ride file, your Plan and your note before the ride",
     );
     show(
       reviewed({
@@ -181,30 +251,54 @@ describe("the coach's verdict on Activity review", () => {
       }),
     );
     view.rerender(<ActivityReviewView />);
-    expect(verdict()).toHaveTextContent(
-      "Written at 7:58 AM, when you asked again, from its file, your Plan and both your notes · 2 coach replies · kept",
+    expect(verdict().querySelector("[data-verdict-meta]")).toHaveTextContent(
+      "Written Wed 19 Aug, 7:58 AM, from your ride file, your Plan and both your notes",
     );
     show(reviewed({ verdict: kept({ from: "summary", trigger: "matched" }) }));
     view.rerender(<ActivityReviewView />);
-    expect(verdict()).toHaveTextContent(
-      "Written at 7:58 AM, when you answered which workout this ride was, from its summary and your Plan · 1 coach reply · kept",
+    expect(verdict().querySelector("[data-verdict-meta]")).toHaveTextContent(
+      /^Written Wed 19 Aug, 7:58 AM, from your ride summary and your Plan$/u,
     );
   });
 
-  it("says a kept verdict was written before the ride's laps arrived, under its meta line", () => {
+  it("says a kept verdict was written before the ride's laps arrived, in the line under its meta line", () => {
     show(reviewed({ verdict: kept({ marker: { kind: "laps-arrived" } }) }));
     render(<ActivityReviewView />);
-    const line = verdict().querySelector("[data-laps-arrived]");
-    expect(line).toHaveTextContent(
-      "Written before this ride’s laps arrived. Write again to use them.",
+    const meta = verdict().querySelector("[data-verdict-meta]");
+    const line = verdict().querySelector('[data-verdict-out-of-date="laps-arrived"]');
+    expect(line).toHaveTextContent("Written before this ride’s laps arrived.");
+    expect(line).toHaveClass("border-t", "text-warn-ink");
+    expect(meta).toHaveTextContent(
+      /^Written Wed 19 Aug, 7:58 AM, from your ride file and your Plan$/u,
     );
-    expect(verdict()).toHaveTextContent(
-      "Written at 7:58 AM, when you first opened this ride, from its file and your Plan · 1 coach reply · kept",
+    expect(meta?.compareDocumentPosition(line as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const button = within(verdict()).getByRole("button", {
+      name: "Write again (uses your model once)",
+    });
+    expect(line).toContainElement(button);
+  });
+
+  it("shows one reason at a time: a newer note before the laps", () => {
+    show(
+      reviewed({
+        verdict: kept({ marker: { kind: "laps-arrived" } }),
+        note: { text: "Legs heavy.", savedAtMs: WRITTEN_AT + 1 },
+      }),
     );
-    expect(verdict().textContent?.indexOf("· kept")).toBeLessThan(
-      verdict().textContent?.indexOf("Written before this ride") ?? 0,
+    render(<ActivityReviewView />);
+    const lines = verdict().querySelectorAll("[data-verdict-out-of-date]");
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toHaveTextContent("Your note is newer than this verdict.");
+    expect(within(verdict()).getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("keeps the reason but offers no Write again while the coach cannot write", () => {
+    show(reviewed({ verdict: kept({ marker: { kind: "laps-arrived" } }), blocked: "no-model" }));
+    render(<ActivityReviewView />);
+    expect(verdict().querySelector("[data-verdict-out-of-date]")).toHaveTextContent(
+      "Written before this ride’s laps arrived.",
     );
-    expect(within(verdict()).getByRole("button", { name: "Write again · 1 reply" })).toBeVisible();
+    expect(within(verdict()).queryByRole("button")).toBeNull();
   });
 
   it("shows the waiting card instead of a verdict and the table while the ride's file data is on its way", async () => {
@@ -241,36 +335,15 @@ describe("the coach's verdict on Activity review", () => {
   it("says a verdict written from the summary was written before the ride's file arrived", () => {
     show(reviewed({ verdict: kept({ from: "summary", marker: { kind: "file-arrived" } }) }));
     render(<ActivityReviewView />);
-    expect(verdict().querySelector("[data-file-arrived]")).toHaveTextContent(
-      "Written before this ride’s file arrived. Write again to use it.",
+    expect(verdict().querySelector('[data-verdict-out-of-date="file-arrived"]')).toHaveTextContent(
+      "Written before this ride’s file arrived.",
     );
-    expect(verdict().querySelector("[data-laps-arrived]")).toBeNull();
-    expect(verdict()).toHaveTextContent(
-      "Written at 7:58 AM, when you first opened this ride, from its summary and your Plan · 1 coach reply · kept",
+    expect(verdict().querySelector("[data-verdict-meta]")).toHaveTextContent(
+      /^Written Wed 19 Aug, 7:58 AM, from your ride summary and your Plan$/u,
     );
-    expect(within(verdict()).getByRole("button", { name: "Write again · 1 reply" })).toBeVisible();
-  });
-
-  it("says a verdict was written once its file arrived, or when the athlete opened the ride again", () => {
-    show(reviewed({ verdict: kept({ trigger: "arrived" }) }));
-    const view = render(<ActivityReviewView />);
-    expect(verdict()).toHaveTextContent(
-      "Written at 7:58 AM, once its file arrived, from its file and your Plan · 1 coach reply · kept",
-    );
-    show(
-      reviewed({
-        verdict: kept({ trigger: "arrived", writtenAtMs: new Date(1998, 7, 20, 9, 5).getTime() }),
-      }),
-    );
-    view.rerender(<ActivityReviewView />);
-    expect(verdict()).toHaveTextContent(
-      "Written on Thu 20 Aug at 9:05 AM, once its file arrived, from its file and your Plan · 1 coach reply · kept",
-    );
-    show(reviewed({ verdict: kept({ trigger: "reopened", from: "summary" }) }));
-    view.rerender(<ActivityReviewView />);
-    expect(verdict()).toHaveTextContent(
-      "Written at 7:58 AM, when you opened this ride again, from its summary and your Plan · 1 coach reply · kept",
-    );
+    expect(
+      within(verdict()).getByRole("button", { name: "Write again (uses your model once)" }),
+    ).toBeVisible();
   });
 
   it("shows writing, an honest failure with Write again, and no button while it writes", async () => {
@@ -289,15 +362,17 @@ describe("the coach's verdict on Activity review", () => {
       "The coach could not write its verdict this time, so nothing was kept.",
     );
     expect(verdict().querySelector("[data-earlier-verdict]")).toBeNull();
-    await user.click(within(verdict()).getByRole("button", { name: "Write again · 1 reply" }));
+    await user.click(
+      within(verdict()).getByRole("button", { name: "Write again (uses your model once)" }),
+    );
     expect(bound.writeAgain).toHaveBeenCalledOnce();
   });
 
-  it("dates the meta line when it was written on another day, with the year only when it differs", () => {
+  it("dates the meta line on any day, with the year only when it differs from today's", () => {
     show(reviewed({ verdict: kept({ writtenAtMs: new Date(1998, 7, 26, 10, 22).getTime() }) }));
     const view = render(<ActivityReviewView />);
-    expect(verdict()).toHaveTextContent(
-      "Written on Wed 26 Aug at 10:22 AM, when you first opened this ride, from its file and your Plan · 1 coach reply · kept",
+    expect(verdict().querySelector("[data-verdict-meta]")).toHaveTextContent(
+      /^Written Wed 26 Aug, 10:22 AM, from your ride file and your Plan$/u,
     );
     show(
       reviewed({
@@ -311,12 +386,12 @@ describe("the coach's verdict on Activity review", () => {
       rides(matched().rides, { weeks: 4 }, 19990110),
     );
     view.rerender(<ActivityReviewView />);
-    expect(verdict()).toHaveTextContent(
-      "Written on Wed 26 Aug 1998 at 10:22 AM, when you asked again, from its file, your Plan and your note after the ride · 2 coach replies · kept",
+    expect(verdict().querySelector("[data-verdict-meta]")).toHaveTextContent(
+      /^Written Wed 26 Aug 1998, 10:22 AM, from your ride file, your Plan and your note$/u,
     );
   });
 
-  it("keeps the earlier verdict under the failure line when Write again fails", async () => {
+  it("keeps the earlier verdict under the failure line when Write again fails, with its reason but no second button", async () => {
     const user = userEvent.setup();
     const earlier = {
       text: "Three reps on target and the fourth stopped at 6 minutes.",
@@ -344,20 +419,23 @@ describe("the coach's verdict on Activity review", () => {
       typeScale(kept?.querySelector("[data-verdict-text]") ?? null),
       "the earlier verdict uses the same prose type token as a kept one",
     ).toEqual(["text-base"]);
-    expect(kept).toHaveTextContent(
-      "Written at 7:58 AM, when you first opened this ride, from its file and your Plan · 1 coach reply · kept",
+    expect(kept?.querySelector("[data-verdict-meta]")).toHaveTextContent(
+      /^Written Wed 19 Aug, 7:58 AM, from your ride file and your Plan$/u,
     );
+    expect(kept?.querySelector("[data-verdict-out-of-date]")).toBeNull();
     expect(section.textContent?.indexOf("could not write a new verdict")).toBeLessThan(
       section.textContent?.indexOf("Three reps") ?? 0,
     );
-    await user.click(within(section).getByRole("button", { name: "Write again · 1 reply" }));
+    await user.click(
+      within(section).getByRole("button", { name: "Write again (uses your model once)" }),
+    );
     expect(bound.writeAgain).toHaveBeenCalledOnce();
     show(
       reviewed({
         verdict: {
           state: "failed",
           failedBy: "model",
-          earlier: { ...earlier, marker: { kind: "matched-to", name: "Easy endurance" } },
+          earlier: { ...earlier, marker: { kind: "laps-arrived" } },
         },
         replies: 2,
       }),
@@ -365,9 +443,11 @@ describe("the coach's verdict on Activity review", () => {
       bound,
     );
     view.rerender(<ActivityReviewView />);
-    expect(verdict().querySelector("[data-earlier-verdict]")).toHaveTextContent(
-      "Written before you matched this ride to Easy endurance · 1 coach reply · kept",
+    const earlierLine = verdict().querySelector(
+      "[data-earlier-verdict] [data-verdict-out-of-date]",
     );
+    expect(earlierLine).toHaveTextContent(/^Written before this ride’s laps arrived\.$/u);
+    expect(within(verdict()).getAllByRole("button")).toHaveLength(1);
   });
 
   it("says why there is no verdict when no model is set up or the ride has no file", () => {

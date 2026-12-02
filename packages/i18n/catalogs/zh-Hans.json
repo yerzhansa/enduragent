@@ -161,47 +161,38 @@
       "untitled": "骑行",
       "verdict": {
         "afterAnswer": "你回答后，教练会撰写点评：使用你自己的模型回复一次。",
-        "before": {
-          "extra": "撰写于你将此骑行标记为额外之前",
-          "pending": "撰写于此骑行的匹配变更之前",
-          "workout": "撰写于你将此骑行匹配到{{name}}之前"
-        },
         "failed": "教练这次未能写出点评，因此未保存任何内容。",
         "failedKeepsEarlier": "教练这次未能写出新的点评，因此保留之前的点评。",
-        "fileArrived": "撰写于此骑行的文件送达之前。重新撰写即可使用该文件。",
-        "from": {
-          "file": "依据骑行文件和你的计划",
-          "fileAfter": "依据骑行文件、你的计划和你骑行后写的备注",
-          "fileBefore": "依据骑行文件、你的计划和你骑行前写的备注",
-          "fileBoth": "依据骑行文件、你的计划和你骑行前后写的两条备注",
-          "summary": "依据骑行摘要和你的计划",
-          "summaryAfter": "依据骑行摘要、你的计划和你骑行后写的备注",
-          "summaryBefore": "依据骑行摘要、你的计划和你骑行前写的备注",
-          "summaryBoth": "依据骑行摘要、你的计划和你骑行前后写的两条备注"
-        },
-        "lapsArrived": "撰写于此骑行的计圈送达之前。重新撰写即可使用这些计圈。",
-        "meta": "{{written}} · {{replies}} · 已保存",
-        "metaNoPlan": "撰写于 {{time}} · {{replies}}",
-        "metaNoPlanOn": "撰写于 {{date}} {{time}} · {{replies}}",
         "noFile": "此骑行只有时间和距离，没有来自文件的功率或心率，因此教练不会为其撰写点评。",
         "noModel": "教练使用你自己的模型撰写点评，但尚未设置模型。请在设置中选择一个，然后重新打开此骑行。",
-        "replies_other": "教练回复 {{count}} 次",
+        "reason": {
+          "fileArrived": "撰写于此骑行的文件送达之前。",
+          "lapsArrived": "撰写于此骑行的计圈送达之前。",
+          "matchChanged": "撰写于此骑行的匹配变更之前。",
+          "matchedExtra": "撰写于你将此骑行标记为额外之前。",
+          "matchedTo": "撰写于你将此骑行匹配到{{weekday}}的 {{name}} 之前。",
+          "noteNewer": "你的备注比这条点评更新。",
+          "noteUnread": "撰写时未使用你的备注。"
+        },
+        "source": {
+          "file": "依据骑行文件",
+          "fileNote": "依据骑行文件和你的备注",
+          "filePlan": "依据骑行文件和你的计划",
+          "filePlanNote": "依据骑行文件、你的计划和你的备注",
+          "filePlanNoteBefore": "依据骑行文件、你的计划和你骑行前写的备注",
+          "filePlanNotes": "依据骑行文件、你的计划和你骑行前后写的两条备注",
+          "summary": "依据骑行摘要",
+          "summaryNote": "依据骑行摘要和你的备注",
+          "summaryPlan": "依据骑行摘要和你的计划",
+          "summaryPlanNote": "依据骑行摘要、你的计划和你的备注",
+          "summaryPlanNoteBefore": "依据骑行摘要、你的计划和你骑行前写的备注",
+          "summaryPlanNotes": "依据骑行摘要、你的计划和你骑行前后写的两条备注"
+        },
         "title": "教练点评",
         "unavailable": "无法读取教练点评。请重试。",
-        "writeAgain_other": "重新撰写 · 回复 {{count}} 次",
+        "writeAgain": "重新撰写（使用你的模型一次）",
         "writing": "正在撰写教练点评…",
-        "written": {
-          "arrived": "撰写于 {{time}}，在文件送达时，{{from}}",
-          "arrivedOn": "撰写于 {{date}} {{time}}，在文件送达时，{{from}}",
-          "asked": "撰写于 {{time}}，在你再次询问时，{{from}}",
-          "askedOn": "撰写于 {{date}} {{time}}，在你再次询问时，{{from}}",
-          "firstOpen": "撰写于 {{time}}，在你首次打开此骑行时，{{from}}",
-          "firstOpenOn": "撰写于 {{date}} {{time}}，在你首次打开此骑行时，{{from}}",
-          "matched": "撰写于 {{time}}，在你回答此骑行是哪次训练课程时，{{from}}",
-          "matchedOn": "撰写于 {{date}} {{time}}，在你回答此骑行是哪次训练课程时，{{from}}",
-          "opened": "撰写于 {{time}}，在你再次打开此骑行时，{{from}}",
-          "openedOn": "撰写于 {{date}} {{time}}，在你再次打开此骑行时，{{from}}"
-        }
+        "writtenOn": "撰写于 {{date}} {{time}}，{{from}}"
       },
       "zones": {
         "label": "区间 1 占百分之 {{zone1}}，区间 2 占百分之 {{zone2}}，区间 3 占百分之 {{zone3}}，区间 4 及以上占百分之 {{zone4Up}}",

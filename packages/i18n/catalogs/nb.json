@@ -161,49 +161,38 @@
       "untitled": "Tur",
       "verdict": {
         "afterAnswer": "Treneren skriver vurderingen sin etter at du har svart: ett svar via din egen modell.",
-        "before": {
-          "extra": "Skrevet før du markerte denne turen som ekstra",
-          "pending": "Skrevet før koblingen for denne turen ble endret",
-          "workout": "Skrevet før du koblet denne turen til {{name}}"
-        },
         "failed": "Treneren klarte ikke å skrive vurderingen sin denne gangen, så ingenting ble lagret.",
         "failedKeepsEarlier": "Treneren klarte ikke å skrive en ny vurdering denne gangen, så den forrige blir stående.",
-        "fileArrived": "Skrevet før filen til denne turen kom inn. Skriv vurderingen på nytt for å bruke filen.",
-        "from": {
-          "file": "ut fra turens fil og planen din",
-          "fileAfter": "ut fra turens fil, planen din og notatet ditt etter turen",
-          "fileBefore": "ut fra turens fil, planen din og notatet ditt før turen",
-          "fileBoth": "ut fra turens fil, planen din og begge notatene dine",
-          "summary": "ut fra turens sammendrag og planen din",
-          "summaryAfter": "ut fra turens sammendrag, planen din og notatet ditt etter turen",
-          "summaryBefore": "ut fra turens sammendrag, planen din og notatet ditt før turen",
-          "summaryBoth": "ut fra turens sammendrag, planen din og begge notatene dine"
-        },
-        "lapsArrived": "Skrevet før rundene til denne turen kom inn. Skriv vurderingen på nytt for å bruke rundene.",
-        "meta": "{{written}} · {{replies}} · lagret",
-        "metaNoPlan": "Skrevet kl. {{time}} · {{replies}}",
-        "metaNoPlanOn": "Skrevet {{date}} kl. {{time}} · {{replies}}",
         "noFile": "Denne turen har bare en tid og en distanse, uten watt eller puls fra en fil, så treneren skriver ingen vurdering av den.",
         "noModel": "Treneren skriver vurderingen sin via din egen modell, og ingen er satt opp ennå. Velg en i Innstillinger, og åpne deretter denne turen igjen.",
-        "replies_one": "{{count}} svar fra treneren",
-        "replies_other": "{{count}} svar fra treneren",
+        "reason": {
+          "fileArrived": "Skrevet før filen til denne turen kom inn.",
+          "lapsArrived": "Skrevet før rundene til denne turen kom inn.",
+          "matchChanged": "Skrevet før koblingen for denne turen ble endret.",
+          "matchedExtra": "Skrevet før du markerte denne turen som ekstra.",
+          "matchedTo": "Skrevet før du koblet denne turen til {{name}} på {{weekday}}.",
+          "noteNewer": "Notatet ditt er nyere enn denne vurderingen.",
+          "noteUnread": "Skrevet uten notatet ditt."
+        },
+        "source": {
+          "file": "ut fra turens fil",
+          "fileNote": "ut fra turens fil og notatet ditt",
+          "filePlan": "ut fra turens fil og planen din",
+          "filePlanNote": "ut fra turens fil, planen din og notatet ditt",
+          "filePlanNoteBefore": "ut fra turens fil, planen din og notatet ditt før turen",
+          "filePlanNotes": "ut fra turens fil, planen din og begge notatene dine",
+          "summary": "ut fra turens sammendrag",
+          "summaryNote": "ut fra turens sammendrag og notatet ditt",
+          "summaryPlan": "ut fra turens sammendrag og planen din",
+          "summaryPlanNote": "ut fra turens sammendrag, planen din og notatet ditt",
+          "summaryPlanNoteBefore": "ut fra turens sammendrag, planen din og notatet ditt før turen",
+          "summaryPlanNotes": "ut fra turens sammendrag, planen din og begge notatene dine"
+        },
         "title": "Trenerens vurdering",
         "unavailable": "Trenerens vurdering kunne ikke leses. Prøv igjen.",
-        "writeAgain_one": "Skriv på nytt · {{count}} svar",
-        "writeAgain_other": "Skriv på nytt · {{count}} svar",
+        "writeAgain": "Skriv på nytt (bruker modellen din én gang)",
         "writing": "Skriver trenerens vurdering…",
-        "written": {
-          "arrived": "Skrevet kl. {{time}}, da filen kom inn, {{from}}",
-          "arrivedOn": "Skrevet {{date}} kl. {{time}}, da filen kom inn, {{from}}",
-          "asked": "Skrevet kl. {{time}}, da du spurte på nytt, {{from}}",
-          "askedOn": "Skrevet {{date}} kl. {{time}}, da du spurte på nytt, {{from}}",
-          "firstOpen": "Skrevet kl. {{time}}, da du åpnet denne turen første gang, {{from}}",
-          "firstOpenOn": "Skrevet {{date}} kl. {{time}}, da du åpnet denne turen første gang, {{from}}",
-          "matched": "Skrevet kl. {{time}}, da du svarte hvilken treningsøkt denne turen var, {{from}}",
-          "matchedOn": "Skrevet {{date}} kl. {{time}}, da du svarte hvilken treningsøkt denne turen var, {{from}}",
-          "opened": "Skrevet kl. {{time}}, da du åpnet denne turen igjen, {{from}}",
-          "openedOn": "Skrevet {{date}} kl. {{time}}, da du åpnet denne turen igjen, {{from}}"
-        }
+        "writtenOn": "Skrevet {{date}} kl. {{time}}, {{from}}"
       },
       "zones": {
         "label": "Sone 1 {{zone1}} prosent, sone 2 {{zone2}} prosent, sone 3 {{zone3}} prosent, sone 4 og oppover {{zone4Up}} prosent",

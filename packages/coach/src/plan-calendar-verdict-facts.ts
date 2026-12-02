@@ -4,9 +4,10 @@ import {
   coachTextRace,
   type CoachTextFacts,
   type CoachTextMatched,
+  type CoachTextRecentWeek,
 } from "@enduragent/engine/coach-text-writer";
-import { createPlanWorkoutNoteRepository } from "@enduragent/kernel/planning";
-import type { SqlStore } from "@enduragent/kernel/store";
+import { addCivilDays, createPlanWorkoutNoteRepository } from "@enduragent/kernel/planning";
+import { createTrainingHistoryReader, type SqlStore } from "@enduragent/kernel/store";
 import type { RideDetailRead } from "./plan-calendar-ride-detail.js";
 import { isoOf } from "./plan-calendar-read.js";
 import type { RideInPlan } from "./plan-calendar-rides.js";
@@ -15,6 +16,8 @@ export interface VerdictContext {
   readonly read: RideInPlan;
   readonly shown: RideDetailRead;
 }
+
+const RECENT_WEEKS = 4;
 
 export interface VerdictFacts {
   readonly facts: CoachTextFacts;
@@ -54,6 +57,35 @@ async function matchedOf(
   return read.planned ? { kind: "outside-plan" } : { kind: "no-plan" };
 }
 
+async function recentWeeksOf(
+  store: SqlStore,
+  rideDateKey: number,
+): Promise<readonly CoachTextRecentWeek[]> {
+  const first = addCivilDays(rideDateKey, -7 * RECENT_WEEKS);
+  const { rows } = await createTrainingHistoryReader(store).readWindow({
+    start: isoOf(first),
+    end: isoOf(addCivilDays(rideDateKey, -1)),
+  });
+  return Array.from({ length: RECENT_WEEKS }, (_, index) => {
+    const start = addCivilDays(first, 7 * index);
+    const end = addCivilDays(start, 6);
+    const inWeek = rows.filter((row) => {
+      const dateKey = Number(row.localDate.replaceAll("-", ""));
+      return dateKey >= start && dateKey <= end;
+    });
+    const loads = inWeek.flatMap((row) => (row.load.kind === "recorded" ? [row.load.value] : []));
+    return {
+      start: isoOf(start),
+      end: isoOf(end),
+      rides: inWeek.length,
+      durationS: Math.round(
+        inWeek.reduce((total, row) => total + (row.movingSeconds ?? row.elapsedSeconds ?? 0), 0),
+      ),
+      load: loads.length === 0 ? null : Math.round(loads.reduce((total, load) => total + load, 0)),
+    };
+  });
+}
+
 export async function verdictFactsOf(
   store: SqlStore,
   context: VerdictContext,
@@ -72,6 +104,7 @@ export async function verdictFactsOf(
             durationS: workout.durationS,
           })),
         };
+  const matched = await matchedOf(store, context, week !== null);
   return {
     from: verdictFrom(context),
     facts: {
@@ -87,8 +120,12 @@ export async function verdictFactsOf(
         averageHeartRateBpm: ride.averageHeartRateBpm,
         perceivedExertion: ride.perceivedExertion,
       },
-      matched: await matchedOf(store, context, week !== null),
+      matched,
       week,
+      recentWeeks:
+        matched.kind === "no-plan" || matched.kind === "outside-plan"
+          ? await recentWeeksOf(store, ride.dateKey)
+          : null,
       noteAfterRide,
     },
   };
