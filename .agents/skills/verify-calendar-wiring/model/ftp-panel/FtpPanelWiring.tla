@@ -3,7 +3,7 @@ EXTENDS Naturals
 
 \* Renderer controller/store wiring for Activity review's FTP panel and sheet.
 \*
-\* Code anchors (sync commit 0a46c925a):
+\* Code anchors (sync commit 31f716ea2):
 \*   - apps/desktop-renderer/src/activity-review/ftp-controller.ts:
 \*       createFtpController (load, open, close, answer)
 \*   - apps/desktop-renderer/src/ui/activity-review/FtpSheet.tsx: FtpSheet

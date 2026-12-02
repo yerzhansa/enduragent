@@ -4,7 +4,7 @@ EXTENDS Naturals
 \* Renderer controller/store wiring for Activity review's ride planned-vs-done detail,
 \* lap-read polling, file-landing refresh, and laps-landed notifications.
 \*
-\* Code anchors (sync commit 0a46c925a):
+\* Code anchors (sync commit 31f716ea2):
 \*   - apps/desktop-renderer/src/activity-review/ride-detail-controller.ts:
 \*       createRideDetailController (show, reopen, refresh, dispose, read, LAP_READ_FAILED_POLLS)
 \*   - apps/desktop-renderer/src/activity-review/wiring.ts:
@@ -19,7 +19,7 @@ CONSTANTS
   DetailStopsAtFailedCap,     \* ride-detail-controller.ts:99 stops polling at LAP_READ_FAILED_POLLS
   DetailCancelsPollOnAgain,   \* ride-detail-controller.ts:111,120,141 cancels prior timer via stopPolling()
   LapsLandedGuardsTransition, \* activity-review/wiring.ts:95-96 checks reading === null && lapsReadingFor === next.activityId
-  DetailRefreshSkipsLoading   \* ride-detail-controller.ts:135 returns early when state.kind === "loading"
+  DetailRefreshSkipsLoading   \* TRUE on 96031cc80: ride-detail-controller.ts refresh() returned early while "loading"; FALSE once fixed
 
 Rides == {"r1", "r2"}
 MaxGen == 4
@@ -309,7 +309,7 @@ Spec == Init /\ [][Next]_vars
 
 \* ---------------------------------------------------------------- Invariants
 
-\* Rule 1 (holds on 96031cc80):
+\* Rule 1:
 \* Displayed detail and any armed poll timer always match the currently shown ride,
 \* and are cleared when hidden or disposed.
 DetailMatchesShownRide ==
@@ -317,7 +317,7 @@ DetailMatchesShownRide ==
   /\ (~disposed /\ shown /= "none" /\ detailKind \in {"ready", "unavailable"}) => (detailRide = shown)
   /\ pollTimer.armed => (~disposed /\ pollTimer.ride = shown /\ detailKind = "ready" /\ detailVal = "reading")
 
-\* Rule 2 (holds on 96031cc80):
+\* Rule 2:
 \* At most one lap-poll timer is armed, only while reading, and consecutive poll failures
 \* stop polling and transition to failed once the cap is reached.
 LapPollingBoundedAndIdleWhenSettled ==
@@ -326,13 +326,13 @@ LapPollingBoundedAndIdleWhenSettled ==
   /\ (detailKind = "ready" /\ detailVal = "reading") => (failedPolls < MaxFailedPolls)
   /\ (detailKind /= "ready" \/ detailVal /= "reading") => ~pollTimer.armed
 
-\* Rule 3 (holds on 96031cc80):
+\* Rule 3:
 \* lapsLanded triggers review.refresh() + ftp.load() only when the same ride transitions
 \* out of reading, never on intermediate polls or across a ride switch.
 LapsLandedNotifiesOncePerRide ==
   ~spuriousLapsNotify
 
-\* Rule 4 (REAL FINDING on 96031cc80 - detail.refresh() returns early during "loading"):
+\* Rule 4 (Finding F5 on 96031cc80, fixed: detail.refresh() returned early during "loading"):
 \* Once a ride's file lands or a sync updates it (and the post-file refresh RPC did not
 \* fail on the network) and all reads settle, a ready ride detail never stays on "pre-file".
 DetailCatchesUpAfterFileOrSync ==
