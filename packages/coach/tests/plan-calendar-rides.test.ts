@@ -19,6 +19,7 @@ import { runMigrations } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { createMemoryPlanCalendar } from "../../../apps/desktop/tests/helpers/plan-calendar-fake.js";
+import { recordSuccessfulIntervalsSync } from "../../../apps/desktop/tests/helpers/intervals-sync.js";
 import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
 import { RIDE_FILE_SUMMARY } from "./helpers/intervals-activity-record.js";
 import { NO_PLAN_CHANGES } from "./helpers/no-plan-changes.js";
@@ -76,6 +77,7 @@ async function harness(
   onTestFinished(async () => {
     await store.close();
   });
+  await recordSuccessfulIntervalsSync(store, Date.parse("1998-01-14T06:00:00Z"));
   let sequence = 500;
   const changed = vi.fn(async (): Promise<void> => undefined);
   const logger = { warn: vi.fn() };
