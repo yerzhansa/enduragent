@@ -105,7 +105,9 @@ test.describe("A workout kept from intervals.icu", () => {
       await expect(stepsRow.getByRole("cell").first()).toContainText("40m 56-75%");
       await expect(stepsRow.getByRole("cell").last()).toContainText("40m 65-72%");
       await snap(scenario, "kept-edit-second-change-sheet-light");
-      const writes = scenario.calendar.updates.filter((update) => update.eventId === eventId).length;
+      const writes = scenario.calendar.updates.filter(
+        (update) => update.eventId === eventId,
+      ).length;
       const putBack = change.getByRole("button", { name: /^Put (back|the Plan.s version back)/u });
       await expect(putBack).toBeEnabled();
       await putBack.click();
