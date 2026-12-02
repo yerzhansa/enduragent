@@ -1939,6 +1939,7 @@
     "calendar": {
       "activity": {
         "extra": "Dodatkowa",
+        "open": "Otwórz {{name}} z {{day}} w Przeglądzie aktywności",
         "untitled": "Przejazd"
       },
       "approve": {

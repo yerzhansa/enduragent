@@ -1901,6 +1901,7 @@
     "calendar": {
       "activity": {
         "extra": "Ekstra",
+        "open": "Åbn {{name}} fra {{day}} i Aktivitetsgennemgang",
         "untitled": "Tur"
       },
       "approve": {

@@ -1901,6 +1901,7 @@
     "calendar": {
       "activity": {
         "extra": "Zusätzlich",
+        "open": "{{name}} am {{day}} in der Aktivitätsprüfung öffnen",
         "untitled": "Fahrt"
       },
       "approve": {

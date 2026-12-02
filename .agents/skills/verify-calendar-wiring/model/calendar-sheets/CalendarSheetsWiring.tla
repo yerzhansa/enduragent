@@ -4,10 +4,11 @@ EXTENDS Naturals
 \* Renderer controller/store wiring for Calendar sheets, workout opener,
 \* workout note pairing, in-flight mutation protection, and Chat -> Calendar auto-open.
 \*
-\* Code anchors (sync commit 96031cc80):
+\* Code anchors (sync commit a0e6c51fd):
 \*   - apps/desktop-renderer/src/calendar/wiring.ts:
-\*       startCalendar (clearFor, opener, detailsActions.replace, workoutActions,
-\*       calendarActions, store.subscribe view transitions & opensCalendarAfterActivate)
+\*       leavePlanChange, startCalendar (clearFor, opener, details ended,
+\*       detailsActions.replace, workoutActions, calendarActions,
+\*       store.subscribe view transitions & opensCalendarAfterActivate)
 \*   - apps/desktop-renderer/src/calendar/workout-opener.ts:
 \*       createWorkoutOpener (request, cancel, observe)
 \*   - apps/desktop-renderer/src/page-wiring.ts:
@@ -18,8 +19,11 @@ CONSTANTS
   ReplaceGuardsEnding,         \* calendar/wiring.ts:150 guards detailsEnding(calendarDetails) in replace()
   WorkoutActionsPairNote,      \* calendar/wiring.ts:187,191,195,202,209 pairs note.sheetOpen with workout open/close
   AutoOpenRechecksChat,        \* calendar/wiring.ts:266,269 checks activeView === "chat" in microtask
-  OpenerCancelledOnOtherSheet, \* calendar/wiring.ts: details/change/move/workout open cancels pending opener
-  OpenerCancelledOnNavOrLeave  \* calendar/wiring.ts: leaving Calendar or paging weeks cancels pending opener
+  OpenerCancelledOnOtherSheet, \* calendar/wiring.ts: details/change/move/workout/approve open cancels pending opener
+                               \* (the Approve sheet has no variable here; its open shares this flag)
+  OpenerCancelledOnNavOrLeave, \* calendar/wiring.ts: leaving Calendar or paging weeks (Previous/Next/Today/Season strip) cancels pending opener
+  ReplaceLeavesPlanChange,     \* calendar/wiring.ts: detailsActions.replace() calls leavePlanChange(store)
+  EndLeavesPlanChange          \* calendar/wiring.ts: details ended() calls leavePlanChange(store)
 
 Workouts == {"wA", "wB"}
 Weeks == {"w1", "w2"}
@@ -44,15 +48,19 @@ VARIABLES
   inFlightClosedViolation, \* TRUE if clearFor or replace closed a working/moving/ending sheet
   autoOpenHijackedView,    \* TRUE if activate microtask switched away from "other"
   openerHijackedNav,       \* TRUE if opener acted off-page or after explicit week paging
-  autoOpenedFromChat       \* BOOLEAN: witness flag that Chat -> Calendar auto-open occurred
+  autoOpenedFromChat,      \* BOOLEAN: witness flag that Chat -> Calendar auto-open occurred
+  changeMode,              \* BOOLEAN: Chat composer holds an unsent Plan Change request (planChange.textRouting)
+  staleChangeKept          \* TRUE if Replace Plan or End Plan left Plan Change mode on
 
 vars == <<
   view, calState, calRefresh, calWeek, calTargetWeek, workoutSheet, noteSheet,
   detailsSheet, changeSheet, moveSheet, openerPending, openerWorkout,
   openerWeek, openerShow, activateMicrotask, userPaged,
   inFlightClosedViolation, autoOpenHijackedView, openerHijackedNav,
-  autoOpenedFromChat
+  autoOpenedFromChat, changeMode, staleChangeKept
 >>
+
+changeVars == <<changeMode, staleChangeKept>>
 
 BusyMutation ==
   \/ changeSheet = "working"
@@ -86,6 +94,8 @@ TypeOK ==
   /\ autoOpenHijackedView \in BOOLEAN
   /\ openerHijackedNav \in BOOLEAN
   /\ autoOpenedFromChat \in BOOLEAN
+  /\ changeMode \in BOOLEAN
+  /\ staleChangeKept \in BOOLEAN
 
 Init ==
   /\ view = "chat"
@@ -108,6 +118,8 @@ Init ==
   /\ autoOpenHijackedView = FALSE
   /\ openerHijackedNav = FALSE
   /\ autoOpenedFromChat = FALSE
+  /\ changeMode = FALSE
+  /\ staleChangeKept = FALSE
 
 \* Athlete switches activeView via sidebar (calendar/wiring.ts:251-259).
 SwitchView ==
@@ -132,6 +144,7 @@ SwitchView ==
          inFlightClosedViolation, autoOpenHijackedView, openerHijackedNav,
          autoOpenedFromChat
        >>
+    /\ UNCHANGED changeVars
 
 \* Plan activation lands while on Chat (calendar/wiring.ts:260-271 -> queueMicrotask).
 ActivatePlanInChat ==
@@ -145,6 +158,7 @@ ActivatePlanInChat ==
        inFlightClosedViolation, autoOpenHijackedView, openerHijackedNav,
        autoOpenedFromChat
      >>
+  /\ UNCHANGED changeVars
 
 \* Queued microtask from opensCalendarAfterActivate runs (calendar/wiring.ts:268-270).
 RunActivateMicrotask ==
@@ -170,6 +184,7 @@ RunActivateMicrotask ==
        moveSheet, openerPending, openerWorkout, openerWeek, openerShow,
        userPaged, inFlightClosedViolation, openerHijackedNav
      >>
+  /\ UNCHANGED changeVars
 
 \* Calendar action openThisWeek (calendar/wiring.ts:235-239 -> clearFor(null)).
 OpenThisWeek ==
@@ -192,6 +207,7 @@ OpenThisWeek ==
        calState, calWeek, openerWeek, openerShow, activateMicrotask,
        autoOpenHijackedView, openerHijackedNav, autoOpenedFromChat
      >>
+  /\ UNCHANGED changeVars
 
 \* Calendar action openDetails (calendar/wiring.ts:240-243 -> clearFor("details")).
 OpenDetailsFromNav ==
@@ -217,6 +233,7 @@ OpenDetailsFromNav ==
        calState, calWeek, openerWeek, openerShow, activateMicrotask,
        autoOpenHijackedView, openerHijackedNav, autoOpenedFromChat
      >>
+  /\ UNCHANGED changeVars
 
 \* Calendar action openWorkout(w, wk) from Chat or Activity review (calendar/wiring.ts:244-248).
 OpenWorkoutFromNav ==
@@ -248,6 +265,7 @@ OpenWorkoutFromNav ==
          calState, calWeek, activateMicrotask, autoOpenHijackedView,
          openerHijackedNav, autoOpenedFromChat
        >>
+    /\ UNCHANGED changeVars
 
 \* In-flight Calendar read resolves and runs opener.observe(next) (wiring.ts:31-38, workout-opener.ts:29-48).
 CalendarReadResolves ==
@@ -285,8 +303,9 @@ CalendarReadResolves ==
        activateMicrotask, inFlightClosedViolation, autoOpenHijackedView,
        autoOpenedFromChat
      >>
+  /\ UNCHANGED changeVars
 
-\* Athlete clicks Previous / Next / Today week button on Calendar (calendar/wiring.ts:231-233).
+\* Athlete clicks Previous / Next / Today or a Season strip week on Calendar (calendar/wiring.ts bindCalendarActions).
 ClickPageWeek ==
   \E wk \in Weeks :
     /\ view = "calendar"
@@ -307,6 +326,7 @@ ClickPageWeek ==
          inFlightClosedViolation, autoOpenHijackedView, openerHijackedNav,
          autoOpenedFromChat
        >>
+    /\ UNCHANGED changeVars
 
 \* Athlete clicks Plan details button on Calendar (CalendarView.tsx:614 -> clearSheets + detailsActions.open).
 ClickOpenDetails ==
@@ -330,6 +350,7 @@ ClickOpenDetails ==
        openerShow, activateMicrotask, inFlightClosedViolation,
        autoOpenHijackedView, openerHijackedNav, autoOpenedFromChat
      >>
+  /\ UNCHANGED changeVars
 
 \* Athlete clicks a workout card on the Calendar grid (CalendarView.tsx:694-696 -> workoutActions.open).
 ClickOpenWorkout ==
@@ -353,8 +374,9 @@ ClickOpenWorkout ==
          openerShow, activateMicrotask, inFlightClosedViolation,
          autoOpenHijackedView, openerHijackedNav, autoOpenedFromChat
        >>
+    /\ UNCHANGED changeVars
 
-\* Athlete closes workout sheet or clicks Ask coach (calendar/wiring.ts:190-197).
+\* Athlete closes the workout sheet (calendar/wiring.ts bindCalendarWorkoutActions close).
 CloseWorkoutSheet ==
   /\ workoutSheet /= "closed"
   /\ workoutSheet' = "closed"
@@ -365,6 +387,7 @@ CloseWorkoutSheet ==
        openerShow, activateMicrotask, userPaged, inFlightClosedViolation,
        autoOpenHijackedView, openerHijackedNav, autoOpenedFromChat
      >>
+  /\ UNCHANGED changeVars
 
 \* Athlete starts ending the Plan from Plan details (details-controller.ts: confirmEnd).
 StartDetailsEnd ==
@@ -378,10 +401,14 @@ StartDetailsEnd ==
        inFlightClosedViolation, autoOpenHijackedView, openerHijackedNav,
        autoOpenedFromChat
      >>
+  /\ UNCHANGED changeVars
 
+\* End Plan finishes (calendar/wiring.ts details ended() -> leavePlanChange, then refresh).
 FinishDetailsEnd ==
   /\ detailsSheet = "ending"
   /\ detailsSheet' = "closed"
+  /\ changeMode' = (changeMode /\ ~EndLeavesPlanChange)
+  /\ staleChangeKept' = (staleChangeKept \/ (changeMode /\ ~EndLeavesPlanChange))
   /\ UNCHANGED <<
        view, calState, calRefresh, calWeek, calTargetWeek, workoutSheet,
        noteSheet, changeSheet, moveSheet, openerPending, openerWorkout,
@@ -390,19 +417,22 @@ FinishDetailsEnd ==
        autoOpenedFromChat
      >>
 
-\* Athlete presses Replace Plan in Plan details (calendar/wiring.ts:149-154).
+\* Athlete presses Replace Plan in Plan details (calendar/wiring.ts detailsActions.replace:
+\* guard ending, close details, leavePlanChange, show Chat, start Plan creation).
 PressReplacePlan ==
   /\ view = "calendar"
   /\ detailsSheet \in {"open", "ending"}
   /\ IF ReplaceGuardsEnding /\ detailsSheet = "ending" THEN
        UNCHANGED <<
          view, detailsSheet, openerPending, openerWorkout, userPaged,
-         inFlightClosedViolation
+         inFlightClosedViolation, changeMode, staleChangeKept
        >>
      ELSE
        /\ inFlightClosedViolation' = (inFlightClosedViolation \/ detailsSheet = "ending")
        /\ detailsSheet' = "closed"
        /\ view' = "chat"
+       /\ changeMode' = (changeMode /\ ~ReplaceLeavesPlanChange)
+       /\ staleChangeKept' = (staleChangeKept \/ (changeMode /\ ~ReplaceLeavesPlanChange))
        /\ IF OpenerCancelledOnNavOrLeave THEN
             /\ openerPending' = FALSE
             /\ openerWorkout' = "none"
@@ -437,6 +467,7 @@ OpenChangeWorking ==
        openerShow, activateMicrotask, inFlightClosedViolation,
        autoOpenHijackedView, openerHijackedNav, autoOpenedFromChat
      >>
+  /\ UNCHANGED changeVars
 
 FinishChangeWorking ==
   /\ changeSheet = "working"
@@ -448,6 +479,7 @@ FinishChangeWorking ==
        inFlightClosedViolation, autoOpenHijackedView, openerHijackedNav,
        autoOpenedFromChat
      >>
+  /\ UNCHANGED changeVars
 
 \* Athlete opens and confirms a workout drag/move (move-controller.ts).
 OpenMoveWorking ==
@@ -471,6 +503,7 @@ OpenMoveWorking ==
        openerShow, activateMicrotask, inFlightClosedViolation,
        autoOpenHijackedView, openerHijackedNav, autoOpenedFromChat
      >>
+  /\ UNCHANGED changeVars
 
 FinishMoveWorking ==
   /\ moveSheet = "moving"
@@ -481,6 +514,44 @@ FinishMoveWorking ==
        openerWeek, openerShow, activateMicrotask, userPaged,
        inFlightClosedViolation, autoOpenHijackedView, openerHijackedNav,
        autoOpenedFromChat
+     >>
+  /\ UNCHANGED changeVars
+
+\* Athlete clicks "Ask the coach to change it" on the workout card (calendar/wiring.ts
+\* bindCalendarWorkoutActions askCoach -> workout card askCoach -> planLibrary changeInChat):
+\* the sheet closes and Chat opens in Plan Change mode with the change request in the composer.
+AskCoachToChange ==
+  /\ view = "calendar"
+  /\ workoutSheet /= "closed"
+  /\ workoutSheet' = "closed"
+  /\ noteSheet' = IF WorkoutActionsPairNote THEN "none" ELSE noteSheet
+  /\ view' = "chat"
+  /\ changeMode' = TRUE
+  /\ IF OpenerCancelledOnNavOrLeave THEN
+       /\ openerPending' = FALSE
+       /\ openerWorkout' = "none"
+       /\ userPaged' = FALSE
+     ELSE
+       UNCHANGED <<openerPending, openerWorkout, userPaged>>
+  /\ UNCHANGED <<
+       calState, calRefresh, calWeek, calTargetWeek, detailsSheet, changeSheet,
+       moveSheet, openerWeek, openerShow, activateMicrotask,
+       inFlightClosedViolation, autoOpenHijackedView, openerHijackedNav,
+       autoOpenedFromChat, staleChangeKept
+     >>
+
+\* Athlete sends the change request or presses Cancel on the Plan Change strip in Chat
+\* (ChatView cancelPlanChange -> chatActions.closePlanChange): Plan Change mode ends.
+LeavePlanChangeInChat ==
+  /\ view = "chat"
+  /\ changeMode
+  /\ changeMode' = FALSE
+  /\ UNCHANGED <<
+       view, calState, calRefresh, calWeek, calTargetWeek, workoutSheet,
+       noteSheet, detailsSheet, changeSheet, moveSheet, openerPending,
+       openerWorkout, openerWeek, openerShow, activateMicrotask, userPaged,
+       inFlightClosedViolation, autoOpenHijackedView, openerHijackedNav,
+       autoOpenedFromChat, staleChangeKept
      >>
 
 Next ==
@@ -502,37 +573,45 @@ Next ==
   \/ FinishChangeWorking
   \/ OpenMoveWorking
   \/ FinishMoveWorking
+  \/ AskCoachToChange
+  \/ LeavePlanChangeInChat
 
 Spec == Init /\ [][Next]_vars
 
 \* ---------------------------------------------------------------- Invariants
 
-\* Rule 1 (holds on 96031cc80):
+\* Rule 1:
 \* clearFor() and replace() never close an already in-flight Change, Move, or End Plan mutation.
 InFlightMutationProtectedByClearFor ==
   ~inFlightClosedViolation
 
-\* Rule 2 (holds on 96031cc80):
+\* Rule 2:
 \* Workout note controller's open sheet always matches the open workout card sheet.
 WorkoutNoteFollowsWorkoutSheet ==
   /\ (noteSheet = "none") <=> (workoutSheet = "closed")
   /\ (noteSheet /= "none") => (noteSheet = workoutSheet)
 
-\* Rule 3 (holds on 96031cc80):
+\* Rule 3:
 \* Activating a Plan only auto-navigates to Calendar if the athlete is still on Chat.
 AutoOpenCalendarOnlyInChat ==
   ~autoOpenHijackedView
 
-\* Rule 4 (REAL FINDING on 96031cc80 - opener not cancelled on sheet opens):
+\* Rule 4 (Finding F6 on 96031cc80, fixed: opener was not cancelled on sheet opens):
 \* At most one of Workout, Details, Change, or Move sheets is open in the store at once.
 AtMostOneCalendarSheetOpen ==
   OpenSheetCount <= 1
 
-\* Rule 5 (REAL FINDING on 96031cc80 - opener not cancelled on view leave or week paging):
+\* Rule 5 (Finding F7 on 96031cc80, fixed: opener was not cancelled on view leave or week paging):
 \* A pending openWorkout request never hijacks navigation after the athlete left Calendar
 \* or explicitly paged weeks.
 OpenerCancelledWhenNavigatingAway ==
   ~openerHijackedNav
+
+\* Rule 6 (holds on the fix for Replace Plan after an unsent Calendar Ask):
+\* Replace Plan and End Plan leave Plan Change mode as Cancel would, so an unsent change
+\* request never stays routed to the Plan being replaced or ended.
+UnsentChangeDroppedOnReplaceOrEnd ==
+  ~staleChangeKept
 
 \* ---------------------------------------------------------------- Witnesses (must fail)
 
@@ -547,5 +626,8 @@ WitnessAutoOpenedFromChat ==
 
 WitnessOpenerInFlight ==
   ~(openerPending /\ calRefresh = "refreshing")
+
+WitnessChangeDraftAtPlanDetails ==
+  ~(changeMode /\ detailsSheet = "open")
 
 ====

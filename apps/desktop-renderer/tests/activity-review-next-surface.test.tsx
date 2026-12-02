@@ -47,6 +47,7 @@ interface Bound {
 function bound(): Bound {
   return {
     review: {
+      openRide: vi.fn(),
       refresh: vi.fn(),
       select: vi.fn(),
       change: vi.fn(),
@@ -111,6 +112,7 @@ function show(
         open: false,
         busy: null,
         notice: "none",
+        sheetRead: "fresh",
       },
       ftpActions: actions.ftp,
       calendarActions: actions.calendar,

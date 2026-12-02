@@ -53,6 +53,7 @@ import {
 import { createPlanChangeOperations } from "../../../../packages/coach/src/plan-change-operations.js";
 import { createPlanningReadService } from "../../../../packages/coach/src/planning-read-service.js";
 import { createPlanChangeEventSourceReader } from "../../../../packages/coach/src/plan-change-event-source-reader.js";
+import { createGoalEventCandidateSource } from "../../../../packages/coach/src/goal-event-candidate-source.js";
 import type { RideVerdictModel } from "../../../../packages/coach/src/plan-calendar-review.js";
 import type { CoachTextFacts } from "@enduragent/engine/coach-text-writer";
 import { canonicalJson } from "@enduragent/kernel/archive";
@@ -188,6 +189,7 @@ export class PlanCreationBackend {
   private nextReply: CoachReply | null = null;
   private draftAttachments: ChatAttachmentComposerItem[] = [];
   private draftText = "";
+  private ftpReadsHeld: (() => void)[] | null = null;
   private syncedEventCandidate = {
     id: 17,
     name: "Local supporting ride",
@@ -386,11 +388,11 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
           ];
         }
         if (request.method === "plan.calendar") {
-          return response(
-            await this.calendarOperations()["plan.calendar"](
-              PlanCalendarRpcParamsSchema.parse(request.params),
-            ),
-          );
+          const params = PlanCalendarRpcParamsSchema.parse(request.params);
+          if (params.action === "ftp" && this.ftpReadsHeld !== null) {
+            await new Promise<void>((resolve) => this.ftpReadsHeld?.push(resolve));
+          }
+          return response(await this.calendarOperations()["plan.calendar"](params));
         }
         if (request.method === "plan_change.preview") {
           if (!this.changes) throw new TypeError("Plan Change operations are unavailable");
@@ -499,7 +501,10 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       repository: this.repository,
       identity,
       crypto: globalThis.crypto,
-      eventCandidates: { read: async () => [] },
+      eventCandidates: createGoalEventCandidateSource({
+        eventSources: { read: () => this.readSyncedEventCandidates() },
+        today: () => this.civilDate,
+      }),
       eventSources: { read: () => this.readSyncedEventCandidates() },
       legacyPlan: async () => this.options.legacy ?? null,
       calendarConnected,
@@ -624,6 +629,19 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       newId: () => `${++this.sequence}`.padStart(26, "0"),
       athleteId: () => "i1998",
     });
+  }
+
+  holdFtpReads(): () => void {
+    this.ftpReadsHeld = [];
+    return () => {
+      const waiting = this.ftpReadsHeld ?? [];
+      this.ftpReadsHeld = null;
+      for (const resolve of waiting) resolve();
+    };
+  }
+
+  async forgetFtpProposal(): Promise<void> {
+    await this.requireStore().run("DELETE FROM ftp_proposal_state");
   }
 
   async landIcuEstimates(dateKeys: readonly number[], watts: number): Promise<void> {

@@ -1300,6 +1300,7 @@
     "calendar": {
       "activity": {
         "extra": "Extra",
+        "open": "Open {{name}} on {{day}} in Activity review",
         "untitled": "Ride"
       },
       "approve": {

@@ -1931,6 +1931,7 @@
     "calendar": {
       "activity": {
         "extra": "Extra",
+        "open": "Öppna {{name}} den {{day}} i Aktivitetsgranskning",
         "untitled": "Cykeltur"
       },
       "approve": {

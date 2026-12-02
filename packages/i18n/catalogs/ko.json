@@ -1882,6 +1882,7 @@
     "calendar": {
       "activity": {
         "extra": "추가",
+        "open": "활동 검토에서 {{day}} {{name}} 열기",
         "untitled": "라이딩"
       },
       "approve": {
