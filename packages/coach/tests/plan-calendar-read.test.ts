@@ -13,6 +13,7 @@ import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { workoutContent } from "@enduragent/sport-cycling";
 import { landIcuRideSettings } from "../../../apps/desktop/tests/helpers/icu-ftp-fake.js";
+import { recordSuccessfulIntervalsSync } from "../../../apps/desktop/tests/helpers/intervals-sync.js";
 import { readPlanCalendar } from "../src/plan-calendar-read.js";
 
 const MONDAY = 19980105;
@@ -337,6 +338,36 @@ describe("the calendar read", () => {
       await readPlanCalendar({ ...deps(opened), dateKeyOfMs: civil }, range),
     );
     expect(after.status === "calendar" && after.ftp).toEqual({ watts: 210, dateKey: 19980102 });
+    await opened.close();
+  });
+
+  it("shows Missed after today's sync though the athlete's newest ride is days old", async () => {
+    const opened = await store();
+    const yesterday = TODAY - 1;
+    const twoDaysAgo = TODAY - 2;
+    await activePlan(opened, [planWorkout(1, twoDaysAgo), planWorkout(2, yesterday)]);
+    await ride(opened, "a".repeat(64), TODAY - 4, { name: "Last ride", load: 40 });
+    const civil = (ms: number) =>
+      Number(new Date(ms).toISOString().slice(0, 10).replaceAll("-", ""));
+    const outcomes = async () => {
+      const read = PlanCalendarRpcResultSchema.parse(
+        await readPlanCalendar(
+          { ...deps(opened), dateKeyOfMs: civil },
+          { startDateKey: MONDAY, endDateKey: 19980118 },
+        ),
+      );
+      if (read.status !== "calendar" || read.plan === null) throw new Error("Expected a Plan");
+      return read.plan.workouts.map((workout) => [workout.dateKey, workout.outcome.kind]);
+    };
+    expect(await outcomes()).toEqual([
+      [twoDaysAgo, "not-synced-yet"],
+      [yesterday, "not-synced-yet"],
+    ]);
+    await recordSuccessfulIntervalsSync(opened, Date.parse("1998-01-14T06:00:00Z"));
+    expect(await outcomes()).toEqual([
+      [twoDaysAgo, "missed"],
+      [yesterday, "missed"],
+    ]);
     await opened.close();
   });
 });
