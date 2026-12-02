@@ -63,11 +63,12 @@ async function fileChannels(store: SqlStore, activityId: string): Promise<Channe
   );
   const time = streams?.channels.time;
   if (time === undefined || time.every((at) => at === null)) return null;
-  return {
-    time,
-    power: streams?.channels.power ?? [],
-    heartRate: streams?.channels.heart_rate ?? [],
-  };
+  const power = streams?.channels.power ?? [];
+  const heartRate = streams?.channels.heart_rate ?? [];
+  const onlySummaryStartAndEnd =
+    time.filter((at) => at !== null).length <= 2 &&
+    [...power, ...heartRate].every((value) => value === null);
+  return onlySummaryStartAndEnd ? null : { time, power, heartRate };
 }
 
 async function intervalsRecords(
