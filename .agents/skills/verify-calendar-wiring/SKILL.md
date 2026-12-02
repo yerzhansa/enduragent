@@ -7,7 +7,7 @@ description: Model-check the desktop renderer controller and store wiring for Ca
 
 The backend state machines behind Calendar and Activity review live in `verify-calendar-machines`. This skill verifies the renderer controller and store wiring that sits above them: how async syncs, FTP reloads, lap-read polling, file-landing callbacks, and open Calendar sheets interleave across `await` boundaries and microtasks.
 
-Sync commit: `3bf151f01`. Every model action, code fact, and function fingerprint in `references/coverage.json` was last confirmed at that commit.
+Sync commit: `a0e6c51fd`. Every model action, code fact, and function fingerprint in `references/coverage.json` was last confirmed at that commit.
 
 ## When to run it
 
@@ -16,7 +16,7 @@ Run the check before and after changing any file in the coverage table below. If
 To check git history for covered files since the sync commit:
 
 ```bash
-git log --oneline 3bf151f01..HEAD -- apps/desktop-renderer/src/page-wiring.ts apps/desktop-renderer/src/boot.ts apps/desktop-renderer/src/chat/controller.ts apps/desktop-renderer/src/activity-review/controller.ts apps/desktop-renderer/src/activity-review/ftp-controller.ts apps/desktop-renderer/src/ui/activity-review/FtpSheet.tsx apps/desktop-renderer/src/activity-review/ride-detail-controller.ts apps/desktop-renderer/src/activity-review/wiring.ts apps/desktop-renderer/src/calendar/wiring.ts apps/desktop-renderer/src/calendar/workout-opener.ts
+git log --oneline a0e6c51fd..HEAD -- apps/desktop-renderer/src/page-wiring.ts apps/desktop-renderer/src/boot.ts apps/desktop-renderer/src/chat/controller.ts apps/desktop-renderer/src/activity-review/controller.ts apps/desktop-renderer/src/activity-review/ftp-controller.ts apps/desktop-renderer/src/ui/activity-review/FtpSheet.tsx apps/desktop-renderer/src/activity-review/ride-detail-controller.ts apps/desktop-renderer/src/activity-review/wiring.ts apps/desktop-renderer/src/calendar/wiring.ts apps/desktop-renderer/src/calendar/workout-opener.ts
 ```
 
 ## Run
@@ -55,7 +55,7 @@ Never weaken an invariant to make a run pass. Findings in current code stay repo
 
 ### 1. Plan creation FTP refresh (`model/plan-ftp/PlanFtpWiring.tla`)
 
-| Rule                              | Plain promise                                                                                                    | Harm when broken                                                                                                                                        | Status at `3bf151f01`   |
+| Rule                              | Plain promise                                                                                                    | Harm when broken                                                                                                                                        | Status at `a0e6c51fd`   |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | `OpenFtpQuestionFreshAfterSync`   | When the FTP question is the active open question and no reload is in flight, it shows the latest synced FTP.    | After a sync brings a new FTP from intervals.icu, the open FTP question stays on stale FTP options.                                                     | Holds                   |
 | `NoSpuriousRefreshWithoutPlan`    | A sync while no Plan creation is active never calls `refreshPlanCreation()`.                                     | Every background sync sends unnecessary `listPlanningRequests` RPCs even with no active Plan creation.                                                  | Holds                   |
@@ -63,7 +63,7 @@ Never weaken an invariant to make a run pass. Findings in current code stay repo
 
 ### 2. Activity review FTP panel (`model/ftp-panel/FtpPanelWiring.tla`)
 
-| Rule                            | Plain promise                                                                                                                                 | Harm when broken                                                                                                                                                                                 | Status at `3bf151f01`         |
+| Rule                            | Plain promise                                                                                                                                 | Harm when broken                                                                                                                                                                                 | Status at `a0e6c51fd`         |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
 | `SingleAnswerAndLockedClose`    | At most one FTP answer RPC runs at a time, only with a visible proposal, and `close()` cannot dismiss the sheet mid-answer.                   | Double-submitting or closing mid-write could send conflicting FTP writes to intervals.icu or drop write confirmation feedback.                                                                   | Holds                         |
 | `NoStaleFtpOnOpen`              | Opening the FTP sheet or returning to Activity review never renders stale cached FTP/proposal data before the fresh read lands.               | Opening the FTP sheet flashes the previous FTP proposal reason for 1+ frames until `load()` resolves, and leaving Activity review without closing keeps the sheet flashing stale data on return. | Holds (F2, F2b fixed)         |
@@ -72,7 +72,7 @@ Never weaken an invariant to make a run pass. Findings in current code stay repo
 
 ### 3. Activity review ride detail, lap polling & opening a ride from Calendar (`model/ride-detail/RideDetailWiring.tla`)
 
-| Rule                                  | Plain promise                                                                                                                                           | Harm when broken                                                                                                                                                                                    | Status at `3bf151f01`   |
+| Rule                                  | Plain promise                                                                                                                                           | Harm when broken                                                                                                                                                                                    | Status at `a0e6c51fd`   |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | `DetailMatchesShownRide`              | Displayed ride detail and any armed poll timer always match the currently shown ride, and clear when hidden or disposed.                                | Switching rides quickly or closing Activity review shows the wrong ride's planned-vs-done steps or leaks background polls.                                                                          | Holds                   |
 | `LapPollingBoundedAndIdleWhenSettled` | At most one 1.5 s lap-poll timer is armed, only while reading, and consecutive failures stop polling at `LAP_READ_FAILED_POLLS`.                        | Overlapping refreshes leak duplicate timers or coach errors spin forever on "Reading laps...".                                                                                                      | Holds                   |
@@ -82,7 +82,7 @@ Never weaken an invariant to make a run pass. Findings in current code stay repo
 
 ### 4. Calendar sheets, workout opener & navigation (`model/calendar-sheets/CalendarSheetsWiring.tla`)
 
-| Rule                                  | Plain promise                                                                                                                                                | Harm when broken                                                                                                                                                                         | Status at `3bf151f01`   |
+| Rule                                  | Plain promise                                                                                                                                                | Harm when broken                                                                                                                                                                         | Status at `a0e6c51fd`   |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | `InFlightMutationProtectedByClearFor` | `openThisWeek`, `openDetails`, `openWorkout`, and `replace()` never close an in-flight Change (`working`), Move (`moving`), or End Plan (`ending`) mutation. | Opening Calendar or Replace mid-mutation hides the busy sheet and drops its confirmation/error feedback.                                                                                 | Holds                   |
 | `WorkoutNoteFollowsWorkoutSheet`      | The workout note controller's open sheet always matches the open workout card sheet.                                                                         | Closing or switching workout sheets would fail to flush typed notes or attach the wrong workout's draft.                                                                                 | Holds                   |
@@ -91,7 +91,7 @@ Never weaken an invariant to make a run pass. Findings in current code stay repo
 | `OpenerCancelledWhenNavigatingAway`   | A pending `openWorkout` request never hijacks navigation after the athlete leaves Calendar or explicitly pages weeks.                                        | Leaving Calendar or clicking Previous/Next week while `openWorkout`'s read is in flight still jumps back to the workout's week and opens its sheet when the read lands.                  | Holds (F7 fixed)        |
 | `UnsentChangeDroppedOnReplaceOrEnd`   | Replace Plan and End Plan leave Plan Change mode as Cancel would (`leavePlanChange`), so an unsent change request never stays routed to that Plan.           | After Ask the coach to change it, Replace Plan opens Plan creation with the change request still under the Plan Change strip, and Send asks for a Plan Change on the Plan being replaced. | Holds (broke at `96031cc80`) |
 
-## Open findings at `3bf151f01`
+## Open findings at `a0e6c51fd`
 
 None. F1–F7, first found in `origin/main` (`96031cc80`), are all fixed; see Fixed findings.
 
@@ -149,7 +149,7 @@ Bounds checked by `scripts/check.ts` (full run finishes in ~30 s):
 - `plan-ftp`: 1 sync transition (`coachFtp \in {1, 2}`), 1 active Plan creation flow reaching FTP and Edit answers (13 distinct states).
 - `ftp-panel`: `MaxGen = 4`, `MaxVer = 3`, 1 open/close/answer/load surface with external FTP-history and proposal-only changes and background `ftp.load()` triggers (5,062 distinct states).
 - `ride-detail`: 2 rides (`r1`, `r2`, where `r2` is the newest and may be missing from the cached rides read), `MaxGen = 4`, `MaxFailedPolls = 2` (models `LAP_READ_FAILED_POLLS = 20` at bound 2), one pending `controller.open()` rides read at a time (a newer open supersedes it, as `generation` does), and an opening from the Calendar needing at most two `detail.show()` calls (45,082 distinct states on current code, which has F5 fixed).
-- `calendar-sheets`: 2 workouts (`wA`, `wB`), 2 weeks (`w1`, `w2`), 4 sheet layers (`workout`, `details`, `change`, `move`), 1 pending `opensCalendarAfterActivate` microtask, and 1 unsent Plan Change request in Chat (29,668 distinct states on current code; 4,788 fixed).
+- `calendar-sheets`: 2 workouts (`wA`, `wB`), 2 weeks (`w1`, `w2`), 4 sheet layers (`workout`, `details`, `change`, `move`), 1 pending `opensCalendarAfterActivate` microtask, and 1 unsent Plan Change request in Chat (4,788 distinct states on current code, which has F6 and F7 fixed).
 
 Assumptions:
 

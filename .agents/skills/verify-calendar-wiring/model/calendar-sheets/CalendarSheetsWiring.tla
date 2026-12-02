@@ -4,7 +4,7 @@ EXTENDS Naturals
 \* Renderer controller/store wiring for Calendar sheets, workout opener,
 \* workout note pairing, in-flight mutation protection, and Chat -> Calendar auto-open.
 \*
-\* Code anchors (sync commit 3bf151f01):
+\* Code anchors (sync commit a0e6c51fd):
 \*   - apps/desktop-renderer/src/calendar/wiring.ts:
 \*       leavePlanChange, startCalendar (clearFor, opener, details ended,
 \*       detailsActions.replace, workoutActions, calendarActions,
