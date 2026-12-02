@@ -175,6 +175,7 @@ export class PlanCreationBackend {
   planningRequestsReadFails = false;
   syncFails = false;
   syncs = 0;
+  syncCapture: ((store: SqlStore & MigratorStore) => Promise<void>) | null = null;
   private sequence = 0;
   private instant = 883_612_800_000;
   readonly icuFtp = createFakeIcuSportSettings(
@@ -374,6 +375,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
         }
         if (request.method === "sync") {
           this.syncs += 1;
+          if (this.syncCapture !== null) await this.syncCapture(this.requireStore());
           const empty = { total: 0, visible: 0, restrictions: [], other: 0 };
           return [
             JSON.stringify({ event: { phase: "started", completed: 0, total: 1 } }),
