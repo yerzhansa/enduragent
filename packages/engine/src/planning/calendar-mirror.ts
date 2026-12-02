@@ -169,6 +169,14 @@ export function icuFingerprintParts(fingerprint: string): {
   }
 }
 
+export function icuCopyHasKeptSteps(copy: IcuCopy): boolean {
+  if (copy.kind !== "on-icu" || copy.baseline.owner !== "athlete-edit") return false;
+  if (copy.baseline.planReadBack === undefined) return false;
+  const kept = icuFingerprintParts(copy.baseline.readBack.fingerprint);
+  const written = icuFingerprintParts(copy.baseline.planReadBack);
+  return kept !== null && written !== null && kept.description !== written.description;
+}
+
 export function planWorkoutFingerprint(
   workout: PlanWorkoutRecord,
   describe: DescribeWorkout,

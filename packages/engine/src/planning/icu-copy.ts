@@ -20,6 +20,7 @@ export interface IcuBaseline {
   readonly planFingerprint: string;
   readonly readBack: IcuVersion;
   readonly owner: IcuCopyOwner;
+  readonly planReadBack?: string;
 }
 
 export type IcuCopy =
@@ -263,6 +264,8 @@ export function icuCopyKeep(
           planFingerprint: adoptedPlanFingerprint,
           readBack: shown.version,
           owner: "athlete-edit",
+          planReadBack:
+            checked.card.baseline.planReadBack ?? checked.card.baseline.readBack.fingerprint,
         },
       },
       {

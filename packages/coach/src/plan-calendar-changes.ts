@@ -5,7 +5,6 @@ import {
   icuCopyOnRun,
   icuSightingKey,
   icuCopyPutBack,
-  icuFingerprintParts,
   icuSighting,
   planWorkoutFingerprint,
   readIcuCopies,
@@ -25,7 +24,6 @@ import {
 import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
 import { createLegacyPlanRepository } from "@enduragent/kernel-node/planning";
 import { applyWorkoutEdits, type PlanCalendarEditDeps } from "./plan-calendar-edit.js";
-import { contentOf } from "./plan-calendar-read.js";
 import { pendingCoachChange, reproposeAfterKeep } from "./plan-change-kept-edits.js";
 
 export interface PlanCalendarChangeDeps extends PlanCalendarEditDeps {
@@ -256,13 +254,7 @@ export async function keepChange(
   }
   const version = intervalsVersion(current.event, found.workout);
   const minutes = version.durationS === null ? undefined : Math.round(version.durationS / 60);
-  const baseline = icuFingerprintParts(found.card.baseline.readBack.fingerprint);
-  const stepsReplaced =
-    contentOf(found.workout.structureJson).content !== undefined &&
-    baseline !== null &&
-    version.description !== baseline.description;
   const unchanged =
-    !stepsReplaced &&
     version.dateKey === found.workout.dateKey &&
     version.name === found.workout.name &&
     (minutes === undefined || minutes === Math.round((found.workout.durationS ?? 0) / 60));
@@ -278,7 +270,6 @@ export async function keepChange(
             dateKey: version.dateKey,
             name: version.name,
             ...(minutes === undefined ? {} : { minutes }),
-            ...(stepsReplaced ? { stepsReplaced: true } : {}),
           },
         ],
       });
