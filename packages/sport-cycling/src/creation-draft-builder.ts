@@ -320,6 +320,13 @@ function draftWithTestBefore(input: CreationDraftInput, testBefore: number): Cre
     if (testDay !== null) {
       week.workouts.push(ftpTestWorkout(number, testDay, availability.mode === "flexible"));
       testPending = false;
+      const dayBefore = civilText(addCivilDays(testDay, -1));
+      displaceNearestHard(
+        weeks.at(-1)?.workouts ?? [],
+        dayBefore,
+        (workout) => workout.date === dayBefore,
+        (key) => rulesFor(answers, key).minutes,
+      );
     }
     const sessions = weekSessions({
       answers,

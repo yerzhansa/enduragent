@@ -298,6 +298,23 @@ describe("a Chat Plan Draft across the edges of its weeks", () => {
     );
   });
 
+  it("eases the hard ride the day before an FTP test that lands at the start of the next week", () => {
+    const value = answersFor(
+      "1998-07-07",
+      { mode: "fixed", weeklyHoursLimit: 6, longestWorkoutHours: 2, usableWeekdays: [1, 2, 3] },
+      fourWeeks,
+    );
+    value.answers.restriction = { kind: "max-duration", hours: 0.75, endDate: "1998-07-13" };
+    value.answers.ftp = { kind: "test-first" };
+    const workouts = expectSoundDraft(value).weeks.flatMap((week) => week.workouts);
+    expect(workouts.find((workout) => workout.kind === "ftp-test")?.date).toBe("1998-07-14");
+    expect(workouts.find((workout) => workout.date === "1998-07-13")).toMatchObject({
+      kind: "endurance",
+      name: "Endurance ride",
+      minutes: 45,
+    });
+  });
+
   it.each([6, 8, 10])(
     "makes every easier week lighter than the week before it at %s h a week and a 1.5 h longest ride",
     (hours) => {
