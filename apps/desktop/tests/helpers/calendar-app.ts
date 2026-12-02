@@ -54,6 +54,7 @@ export async function launch(
   options: {
     readonly waitForApprove?: boolean;
     readonly keepsDraftText?: boolean;
+    readonly extraEnv?: Readonly<Record<string, string>>;
     readonly syncKicksCalendar?: boolean;
   } = {},
 ): Promise<Scenario> {
@@ -80,6 +81,7 @@ export async function launch(
       reducedMotion: true,
       hidden: true,
       routeChatAttachmentComposer: true,
+      ...(options.extraEnv === undefined ? {} : { extraEnv: options.extraEnv }),
     });
     return {
       calendar,

@@ -2,6 +2,7 @@ import { appendFile } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import { shell, type App } from "electron";
 import {
+  INTERVALS_OAUTH_SCOPE,
   revokeIntervalsAccess,
   signInWithIntervals,
   type IntervalsOAuthGrant,
@@ -16,8 +17,6 @@ export interface IntervalsSignInPorts {
 
 export const INTERVALS_REVOKE_TIMEOUT_MS = 10_000;
 
-const ACCEPTANCE_SCOPE = "ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:READ";
-
 async function acceptanceTokenFetch(
   _input: Parameters<typeof fetch>[0],
   init?: RequestInit,
@@ -28,7 +27,7 @@ async function acceptanceTokenFetch(
   return Response.json({
     token_type: "Bearer",
     access_token: "acceptance-token",
-    scope: ACCEPTANCE_SCOPE,
+    scope: INTERVALS_OAUTH_SCOPE,
     athlete: { id: "101", name: "Test Athlete" },
   });
 }

@@ -278,6 +278,7 @@
         "noCurrent": "intervals.icu non ha ancora un’FTP impostata.",
         "notice": {
           "failed": "L’app non ha risposto, quindi non è cambiato nulla. Riprova.",
+          "notAllowed": "intervals.icu non ha permesso all’app di cambiare la tua FTP, quindi non è cambiato nulla. Accedi di nuovo per consentirlo.",
           "reading": "Lettura della tua FTP su intervals.icu…",
           "refused": "La proposta è cambiata nel frattempo. Ora viene mostrata quella più recente.",
           "unavailable": "intervals.icu non ha risposto, quindi non è cambiato nulla. Riprova.",
@@ -1922,6 +1923,7 @@
           "icuHas": "intervals.icu ora ha un’FTP: {{watts}} W. I tuoi allenamenti la usano, quindi l’app non imposterà {{chosen}} W.",
           "icuHasSame": "intervals.icu ha già la tua FTP di {{watts}} W, quindi l’app non ha bisogno di impostarla.",
           "noRide": "intervals.icu non ha più impostazioni per il ciclismo. Aggiungi lo sport «Ride» nelle impostazioni degli sport, poi riprova.",
+          "notAllowed": "La tua FTP non è stata impostata: intervals.icu non ha permesso all’app di cambiarla. Accedi di nuovo per consentirlo. Non è stato ancora inviato nulla.",
           "sets": "Imposta la tua FTP a {{watts}} W su intervals.icu"
         },
         "loginBody": "Le settimane successive vengono inviate solo mentre l’app è in esecuzione; la finestra può restare chiusa. Attiva questa opzione perché vengano inviate in tempo. È lo stesso interruttore delle Impostazioni.",

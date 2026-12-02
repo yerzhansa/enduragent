@@ -1593,7 +1593,7 @@ export async function createLocalCoachComposition(
       todayDateKey: planningDateKey,
       identity: planningIdentity,
       closing: () => closing,
-      athleteId: () => approvedConfig().intervals.athleteId,
+      intervals: () => approvedConfig().intervals,
     });
     const calendarDeps = {
       store: input.context.store,
