@@ -281,6 +281,7 @@ describe("the coach's verdict on Activity review", () => {
         noteBeforeRide: null,
       },
       week: { trainingWeek: 1 },
+      recentWeeks: null,
       noteAfterRide: null,
     });
     expect(h.scripted.pending[0]?.facts.week?.workouts.map((workout) => workout.name)).toEqual([
@@ -731,6 +732,12 @@ describe("the coach's verdict on Activity review", () => {
       matched: { kind: "outside-plan" },
       week: null,
     });
+    expect(h.scripted.pending[0]?.facts.recentWeeks).toHaveLength(4);
+    expect(h.scripted.pending[0]?.facts.recentWeeks?.[3]).toMatchObject({
+      start: "1997-12-22",
+      end: "1997-12-28",
+      rides: 0,
+    });
     h.scripted.pending[0]?.resolve("An easy ride before the Plan began.");
     expect(await h.settle("kept")).toMatchObject({ verdict: { usedPlan: false } });
   });
@@ -769,14 +776,24 @@ describe("the coach's verdict on Activity review", () => {
     });
   });
 
-  it("writes from the ride alone when there is no Plan", async () => {
+  it("writes from the ride and the athlete's recent weeks when there is no Plan", async () => {
     const h = await harness({ plan: false });
     await h.ride(RIDE, MONDAY, { watts: 176 });
+    await h.ride("2".repeat(64), 19971210, { watts: 150 });
+    await h.ride("3".repeat(64), 19971229, { watts: 160 });
+    await h.ride("4".repeat(64), 19980104, { watts: 170 });
+    await h.ride("5".repeat(64), 19971207, { watts: 140 });
     await h.write("opens", { state: "not-written", replies: 0 });
     expect(h.scripted.pending[0]?.facts).toMatchObject({
       matched: { kind: "no-plan" },
       week: null,
     });
+    expect(h.scripted.pending[0]?.facts.recentWeeks).toEqual([
+      { start: "1997-12-08", end: "1997-12-14", rides: 1, durationS: 3_540, load: 52 },
+      { start: "1997-12-15", end: "1997-12-21", rides: 0, durationS: 0, load: null },
+      { start: "1997-12-22", end: "1997-12-28", rides: 0, durationS: 0, load: null },
+      { start: "1997-12-29", end: "1998-01-04", rides: 2, durationS: 7_080, load: 104 },
+    ]);
     h.scripted.pending[0]?.resolve("An easy ride.");
     expect(await h.settle("kept")).toMatchObject({ verdict: { usedPlan: false } });
   });

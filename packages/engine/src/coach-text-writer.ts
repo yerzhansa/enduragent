@@ -123,6 +123,14 @@ export type CoachTextMatched =
   | { readonly kind: "outside-plan" }
   | { readonly kind: "no-plan" };
 
+export interface CoachTextRecentWeek {
+  readonly start: string;
+  readonly end: string;
+  readonly rides: number;
+  readonly durationS: number;
+  readonly load: number | null;
+}
+
 export interface CoachTextFacts {
   readonly ride: CoachTextRide;
   readonly matched: CoachTextMatched;
@@ -130,6 +138,7 @@ export interface CoachTextFacts {
     readonly trainingWeek: number;
     readonly workouts: readonly CoachTextWorkout[];
   } | null;
+  readonly recentWeeks: readonly CoachTextRecentWeek[] | null;
   readonly noteAfterRide: string | null;
 }
 
@@ -252,6 +261,9 @@ export function coachTextRace(
   };
 }
 
+const RECENT_WEEKS_RULE =
+  "recentWeeks lists the weeks before the ride, oldest first: each week's first and last day, how many rides it had, their total duration and their total load, which is null when no ride that week has one.";
+
 const COMPARISON_RULE = [
   "matched.comparison compares the Plan Workout with what the ride did, as the athlete sees it in the app.",
   "ftpW is the ride's FTP; each planned step's target is in % of FTP, and its watts are that target at ftpW.",
@@ -268,13 +280,13 @@ function noteBeforeRideRule(note: string | null): string {
 
 function raceRule(matched: Extract<CoachTextMatched, { kind: "race" }>): string {
   return [
-    'The ride is the race in matched.race. Its role is "goal" when it was the Plan\'s goal, or "important" or "training" for a Supporting Event of that priority. Judge the race from these facts and the athlete\'s notes.',
+    'The ride is the race in matched.race. Its role is "goal" when it was the Plan\'s goal, or "important" or "training" for a Supporting Event of that priority. Open with your judgement of the race from these facts and the athlete\'s notes.',
     matched.race.power === null
       ? "matched.race.power is null because the ride has no power over time: never describe the race's pacing."
       : 'matched.race.power.parts is the average power in each part of the race, counted from its start, in % of the ride\'s FTP, or in watts when unit is "watts". A null averagePower means no power in that part. Describe pacing only from these parts: how long power held and where it changed.',
     "The Plan stores no pacing, time or power targets for a race: never compare the race with a plan or a target, never say it went to plan or inside or outside the plan, and never name a target.",
     "The ride file has no place, no official time and no heart rate for each part: use a place or an official time only when the athlete's notes give one, and never say how heart rate changed during the race.",
-    "In the second sentence, say how to recover from the race, without naming a day, a date or a workout.",
+    "Make the closing instruction about how to recover from the race.",
     noteBeforeRideRule(matched.noteBeforeRide),
   ].join("\n");
 }
@@ -283,18 +295,24 @@ function matchRule(matched: CoachTextMatched): string {
   switch (matched.kind) {
     case "workout":
       return [
-        "The ride is matched to the Plan Workout in matched.workout. Say how the ride went against it.",
+        "The ride is matched to the Plan Workout in matched.workout. Open with your judgement of how the ride went against it.",
         ...(matched.comparison === null ? [] : [COMPARISON_RULE]),
         noteBeforeRideRule(matched.noteBeforeRide),
       ].join("\n");
     case "race":
       return raceRule(matched);
     case "extra":
-      return "The ride matches no Plan Workout, so it counts as Extra. Say how it fits the Plan week in week.";
+      return "The ride matches no Plan Workout, so it counts as Extra. Open with your judgement of how it fits the Plan week in week.";
     case "outside-plan":
-      return "The athlete has a Plan, but this ride falls outside its Training Weeks, so no Plan Workout or Plan week applies. Say how the ride went from its own facts.";
+      return [
+        "The athlete has a Plan, but this ride falls outside its Training Weeks, so no Plan Workout or Plan week applies. Open with your judgement of the ride against the athlete's recent weeks.",
+        RECENT_WEEKS_RULE,
+      ].join("\n");
     case "no-plan":
-      return "The athlete has no Plan. Say how the ride went from its own facts.";
+      return [
+        "The athlete has no Plan. Open with your judgement of the ride against the athlete's recent weeks.",
+        RECENT_WEEKS_RULE,
+      ].join("\n");
   }
 }
 
@@ -304,16 +322,17 @@ export function coachTextPrompt(
 ): CoachTextPrompt {
   const system = [
     "You are the athlete's endurance coach. Write the coach's verdict on one ride for the Activity review page.",
-    "Write one short paragraph of two to four sentences in plain text, with no heading, list or markdown.",
+    "Write one short paragraph of at most three sentences in plain text, with no heading, list or markdown.",
     matchRule(facts.matched),
     ...(facts.ride.recorded === "typed-in"
       ? [
-          "The ride was typed in by hand, with no file: say that it happened and how long it was, never how it went.",
+          "The ride was typed in by hand, with no file: instead of a judgement, say that it happened and how long it was, never how it went.",
         ]
       : []),
+    "The athlete sees the ride's own numbers and its laps on the same page, under your verdict. Never repeat one unless you compare it with another, such as a lap with its target or this ride with recent weeks.",
     "Use only the facts given. Never invent laps, intervals, zones, targets or numbers that are not in the facts.",
     "Durations are seconds, distances are metres, power is watts and heart rate is beats per minute. Write them the way an athlete reads them.",
-    "You may say what the ride means for the next workout, but never name a day, a date or a workout for it.",
+    "End with one concrete instruction for the next one to two days: what to ride and how hard, or how to recover. Never name a day, a date or a workout for it.",
     facts.noteAfterRide === null
       ? "The athlete wrote no note after the ride."
       : "noteAfterRide is the athlete's own words about the ride, written after it. Take it into account.",
@@ -324,6 +343,7 @@ export function coachTextPrompt(
     ride: facts.ride,
     matched: facts.matched,
     week: facts.week,
+    recentWeeks: facts.recentWeeks,
     noteAfterRide: facts.noteAfterRide,
   });
   return { system, prompt };

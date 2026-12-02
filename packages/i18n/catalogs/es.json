@@ -161,49 +161,38 @@
       "untitled": "Salida",
       "verdict": {
         "afterAnswer": "El entrenador escribe su valoración cuando respondes: una respuesta con tu propio modelo.",
-        "before": {
-          "extra": "Escrita antes de que marcaras esta salida como adicional",
-          "pending": "Escrita antes de que cambiara la asociación de esta salida",
-          "workout": "Escrita antes de que asociaras esta salida a {{name}}"
-        },
         "failed": "El entrenador no pudo escribir su valoración esta vez, así que no se guardó nada.",
         "failedKeepsEarlier": "El entrenador no pudo escribir una nueva valoración esta vez, así que se mantiene la anterior.",
-        "fileArrived": "Escrita antes de que llegara el archivo de esta salida. Vuelve a escribir la valoración para tenerlo en cuenta.",
-        "from": {
-          "file": "a partir del archivo de la salida y tu plan",
-          "fileAfter": "a partir del archivo de la salida, tu plan y tu nota posterior a la salida",
-          "fileBefore": "a partir del archivo de la salida, tu plan y tu nota previa a la salida",
-          "fileBoth": "a partir del archivo de la salida, tu plan y tus dos notas",
-          "summary": "a partir del resumen de la salida y tu plan",
-          "summaryAfter": "a partir del resumen de la salida, tu plan y tu nota posterior a la salida",
-          "summaryBefore": "a partir del resumen de la salida, tu plan y tu nota previa a la salida",
-          "summaryBoth": "a partir del resumen de la salida, tu plan y tus dos notas"
-        },
-        "lapsArrived": "Escrita antes de que llegaran las vueltas de esta salida. Vuelve a escribir la valoración para tenerlas en cuenta.",
-        "meta": "{{written}} · {{replies}} · guardada",
-        "metaNoPlan": "Escrita a las {{time}} · {{replies}}",
-        "metaNoPlanOn": "Escrita el {{date}} a las {{time}} · {{replies}}",
         "noFile": "Esta salida solo tiene un tiempo y una distancia, sin potencia ni frecuencia cardiaca de un archivo, así que el entrenador no escribe ninguna valoración para ella.",
         "noModel": "El entrenador escribe su valoración con tu propio modelo y aún no hay ninguno configurado. Elige uno en Ajustes y vuelve a abrir esta salida.",
-        "replies_one": "{{count}} respuesta del entrenador",
-        "replies_other": "{{count}} respuestas del entrenador",
+        "reason": {
+          "fileArrived": "Escrita antes de que llegara el archivo de esta salida.",
+          "lapsArrived": "Escrita antes de que llegaran las vueltas de esta salida.",
+          "matchChanged": "Escrita antes de que cambiara la asociación de esta salida.",
+          "matchedExtra": "Escrita antes de que marcaras esta salida como adicional.",
+          "matchedTo": "Escrita antes de que asociaras esta salida a {{name}} del {{weekday}}.",
+          "noteNewer": "Tu nota es más reciente que esta valoración.",
+          "noteUnread": "Escrita sin tu nota."
+        },
+        "source": {
+          "file": "a partir del archivo de tu salida",
+          "fileNote": "a partir del archivo de tu salida y tu nota",
+          "filePlan": "a partir del archivo de tu salida y tu plan",
+          "filePlanNote": "a partir del archivo de tu salida, tu plan y tu nota",
+          "filePlanNoteBefore": "a partir del archivo de tu salida, tu plan y tu nota previa a la salida",
+          "filePlanNotes": "a partir del archivo de tu salida, tu plan y tus dos notas",
+          "summary": "a partir del resumen de tu salida",
+          "summaryNote": "a partir del resumen de tu salida y tu nota",
+          "summaryPlan": "a partir del resumen de tu salida y tu plan",
+          "summaryPlanNote": "a partir del resumen de tu salida, tu plan y tu nota",
+          "summaryPlanNoteBefore": "a partir del resumen de tu salida, tu plan y tu nota previa a la salida",
+          "summaryPlanNotes": "a partir del resumen de tu salida, tu plan y tus dos notas"
+        },
         "title": "Valoración del entrenador",
         "unavailable": "No se pudo leer la valoración del entrenador. Inténtalo de nuevo.",
-        "writeAgain_one": "Volver a escribir · {{count}} respuesta",
-        "writeAgain_other": "Volver a escribir · {{count}} respuestas",
+        "writeAgain": "Volver a escribir (usa tu modelo una vez)",
         "writing": "Escribiendo la valoración del entrenador…",
-        "written": {
-          "arrived": "Escrita a las {{time}}, cuando llegó el archivo, {{from}}",
-          "arrivedOn": "Escrita el {{date}} a las {{time}}, cuando llegó el archivo, {{from}}",
-          "asked": "Escrita a las {{time}}, cuando volviste a preguntar, {{from}}",
-          "askedOn": "Escrita el {{date}} a las {{time}}, cuando volviste a preguntar, {{from}}",
-          "firstOpen": "Escrita a las {{time}}, cuando abriste esta salida por primera vez, {{from}}",
-          "firstOpenOn": "Escrita el {{date}} a las {{time}}, cuando abriste esta salida por primera vez, {{from}}",
-          "matched": "Escrita a las {{time}}, cuando indicaste qué entrenamiento era esta salida, {{from}}",
-          "matchedOn": "Escrita el {{date}} a las {{time}}, cuando indicaste qué entrenamiento era esta salida, {{from}}",
-          "opened": "Escrita a las {{time}}, cuando volviste a abrir esta salida, {{from}}",
-          "openedOn": "Escrita el {{date}} a las {{time}}, cuando volviste a abrir esta salida, {{from}}"
-        }
+        "writtenOn": "Escrita el {{date}} a las {{time}}, {{from}}"
       },
       "zones": {
         "label": "Zona 1 {{zone1}} por ciento, zona 2 {{zone2}} por ciento, zona 3 {{zone3}} por ciento, zona 4 y superiores {{zone4Up}} por ciento",

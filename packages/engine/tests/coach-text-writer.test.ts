@@ -132,6 +132,7 @@ const facts: CoachTextFacts = {
       { date: "1998-08-19", name: "Threshold 4x8", durationS: 4_800 },
     ],
   },
+  recentWeeks: null,
   noteAfterRide: null,
 };
 
@@ -150,6 +151,7 @@ describe("the coach's verdict prompt", () => {
       ride: facts.ride,
       matched: facts.matched,
       week: facts.week,
+      recentWeeks: null,
       noteAfterRide: null,
     });
     expect(prompt.system).toContain("matched to the Plan Workout");
@@ -159,7 +161,7 @@ describe("the coach's verdict prompt", () => {
     expect(prompt.system).toContain(
       "Never invent laps, intervals, zones, targets or numbers that are not in the facts.",
     );
-    expect(prompt.system).toContain("never name a day, a date or a workout for it");
+    expect(prompt.system).toContain("Never name a day, a date or a workout for it.");
     expect(prompt.system).not.toContain("typed in by hand");
     expect(prompt.system).toContain(
       "Write in English (English): the athlete's saved language, or the app's language when none is saved. Do not switch to the language of the notes.",
@@ -176,6 +178,51 @@ describe("the coach's verdict prompt", () => {
     expect(
       coachTextPrompt({ ...facts, matched: { kind: "outside-plan" }, week: null }, english).system,
     ).toContain("falls outside its Training Weeks");
+  });
+
+  it("asks for at most three sentences that open with the judgement against the Plan Workout and close on one instruction for the next one to two days", () => {
+    const system = coachTextPrompt(facts, english).system;
+    expect(system).toContain(
+      "Write one short paragraph of at most three sentences in plain text, with no heading, list or markdown.",
+    );
+    expect(system).not.toContain("two to four sentences");
+    expect(system).toContain(
+      "The ride is matched to the Plan Workout in matched.workout. Open with your judgement of how the ride went against it.",
+    );
+    expect(system).toContain(
+      "The athlete sees the ride's own numbers and its laps on the same page, under your verdict. Never repeat one unless you compare it with another, such as a lap with its target or this ride with recent weeks.",
+    );
+    expect(system).toContain(
+      "End with one concrete instruction for the next one to two days: what to ride and how hard, or how to recover. Never name a day, a date or a workout for it.",
+    );
+    expect(system).not.toContain("You may say what the ride means for the next workout");
+    expect(system.indexOf("Open with your judgement")).toBeLessThan(
+      system.indexOf("End with one concrete instruction"),
+    );
+    expect(coachTextPrompt({ ...facts, matched: { kind: "extra" } }, english).system).toContain(
+      "Open with your judgement of how it fits the Plan week in week.",
+    );
+  });
+
+  it("judges a ride with no Plan, or outside the Plan's weeks, against the athlete's recent weeks, given as data", () => {
+    const recentWeeks = [
+      { start: "1998-07-22", end: "1998-07-28", rides: 3, durationS: 10_800, load: 160 },
+      { start: "1998-07-29", end: "1998-08-04", rides: 0, durationS: 0, load: null },
+      { start: "1998-08-05", end: "1998-08-11", rides: 2, durationS: 7_200, load: 104 },
+      { start: "1998-08-12", end: "1998-08-18", rides: 4, durationS: 14_400, load: 230 },
+    ];
+    for (const matched of [{ kind: "no-plan" }, { kind: "outside-plan" }] as const) {
+      const prompt = coachTextPrompt({ ...facts, matched, week: null, recentWeeks }, english);
+      expect(JSON.parse(prompt.prompt).recentWeeks).toEqual(recentWeeks);
+      expect(prompt.system).toContain(
+        "Open with your judgement of the ride against the athlete's recent weeks.",
+      );
+      expect(prompt.system).toContain(
+        "recentWeeks lists the weeks before the ride, oldest first: each week's first and last day, how many rides it had, their total duration and their total load, which is null when no ride that week has one.",
+      );
+      expect(prompt.system).not.toContain("from its own facts");
+    }
+    expect(coachTextPrompt(facts, english).system).not.toContain("recentWeeks");
   });
 
   it("passes the athlete's note after the ride as data and writes in the athlete's language", () => {
@@ -326,7 +373,7 @@ describe("the coach's verdict prompt", () => {
       english,
     );
     expect(prompt.system).toContain(
-      "The ride was typed in by hand, with no file: say that it happened and how long it was, never how it went.",
+      "The ride was typed in by hand, with no file: instead of a judgement, say that it happened and how long it was, never how it went.",
     );
   });
 });
@@ -392,6 +439,7 @@ const RACE_FACTS: CoachTextFacts = {
       { date: "1998-10-04", name: "Local cycling event", durationS: null },
     ],
   },
+  recentWeeks: null,
   noteAfterRide: null,
 };
 
@@ -408,7 +456,7 @@ describe("the coach's verdict on a race", () => {
     });
   });
 
-  it("tells the coach to judge the race from its parts and the notes, with the recovery advice in the second sentence", () => {
+  it("tells the coach to open with its judgement of the race from its parts and the notes, and to close on how to recover", () => {
     const prompt = coachTextPrompt(
       {
         ...RACE_FACTS,
@@ -429,19 +477,23 @@ describe("the coach's verdict on a race", () => {
         noteBeforeRide: "Start easy, the climb comes late.",
       },
       week: RACE_FACTS.week,
+      recentWeeks: null,
       noteAfterRide: "Finished 14th in 4:58.",
     });
     expect(prompt.system).toContain(
       [
-        'The ride is the race in matched.race. Its role is "goal" when it was the Plan\'s goal, or "important" or "training" for a Supporting Event of that priority. Judge the race from these facts and the athlete\'s notes.',
+        'The ride is the race in matched.race. Its role is "goal" when it was the Plan\'s goal, or "important" or "training" for a Supporting Event of that priority. Open with your judgement of the race from these facts and the athlete\'s notes.',
         'matched.race.power.parts is the average power in each part of the race, counted from its start, in % of the ride\'s FTP, or in watts when unit is "watts". A null averagePower means no power in that part. Describe pacing only from these parts: how long power held and where it changed.',
         "The Plan stores no pacing, time or power targets for a race: never compare the race with a plan or a target, never say it went to plan or inside or outside the plan, and never name a target.",
         "The ride file has no place, no official time and no heart rate for each part: use a place or an official time only when the athlete's notes give one, and never say how heart rate changed during the race.",
-        "In the second sentence, say how to recover from the race, without naming a day, a date or a workout.",
+        "Make the closing instruction about how to recover from the race.",
         "matched.noteBeforeRide is the athlete's own words about this workout, written before the ride. Take it into account.",
       ].join("\n"),
     );
-    expect(prompt.system).toContain("Write one short paragraph of two to four sentences");
+    expect(prompt.system).toContain("Write one short paragraph of at most three sentences");
+    expect(prompt.system).toContain(
+      "End with one concrete instruction for the next one to two days: what to ride and how hard, or how to recover. Never name a day, a date or a workout for it.",
+    );
     expect(prompt.system).not.toContain("matched.workout");
     expect(prompt.system).not.toContain("matched.comparison");
   });

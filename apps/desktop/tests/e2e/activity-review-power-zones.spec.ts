@@ -78,9 +78,9 @@ async function open(scenario: Scenario, key: string) {
     .locator(`[data-ride-id="${key}"]`)
     .click();
   await expect(page.locator(`[data-ride-detail="${key}"]`)).toBeVisible();
-  await expect(page.getByRole("region", { name: "Coach’s verdict" })).toContainText("coach reply", {
-    timeout: 15_000,
-  });
+  await expect(
+    page.getByRole("region", { name: "Coach’s verdict" }).locator("[data-verdict-meta]"),
+  ).toBeVisible({ timeout: 15_000 });
 }
 
 async function layout(scenario: Scenario) {
