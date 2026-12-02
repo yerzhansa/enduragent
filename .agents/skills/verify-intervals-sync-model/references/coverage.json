@@ -1,5 +1,5 @@
 {
-  "syncCommit": "018cdac6",
+  "syncCommit": "5d8972d6",
   "fingerprints": {
     "packages/coach-client/src/client.ts :: private call<": "d8973632e229",
     "packages/coach-client/src/client.ts :: pending.timer = setTimeout(": "b513b1452916",
@@ -49,15 +49,25 @@
     "apps/desktop/src/main/index.ts :: reapplyCredential(slot, value, ": "82a15092b77b",
     "packages/sync-intervals-icu/src/reference-capture-source.ts :: activity_inventory: inventoryActivityWindow(": "3b4f37bdccf4",
     "packages/sync-intervals-icu/src/activity-inventory.ts :: export function inventoryActivityWindow(": "2da4f5f5995e",
-    "packages/coach/src/capture.ts :: if (batch.activity_inventory.complete) {": "45792029204c",
-    "packages/kernel/src/ingest/upstream-retirement.ts :: export function planRetirement(": "5bb56071a412",
+    "packages/coach/src/capture.ts :: await node.importBatchWithReport(": "53a0fc1f06b6",
+    "packages/coach/src/capture.ts :: if (batch.activity_inventory.complete) {": "feca10c03d19",
+    "packages/coach/src/store-runtime.ts :: if (upstreamWindow !== undefined && upstreamWindow.skipped !== null) {": "6b9c74215439",
+    "packages/kernel/src/ingest/upstream-retirement.ts :: function retirementSkip(": "0541626a14ab",
+    "packages/kernel/src/ingest/upstream-retirement.ts :: export function planRetirement(": "9c718bdf7dd6",
+    "packages/kernel/src/ingest/upstream-retirement.ts :: export async function writeRetirementInTransaction(": "fc62e835e33c",
+    "packages/kernel/src/ingest/upstream-retirement.ts :: export function answeredExternalIds(": "ba6718a0cab2",
     "packages/kernel/src/ingest/upstream-retirement.ts :: export async function readSessionCandidates(": "cf1ae7f48fa6",
-    "packages/kernel/src/ingest/upstream-retirement.ts :: export async function settleRideStateInTransaction(": "4910ef24be35",
-    "packages/kernel/src/ingest/upstream-retirement.ts :: async function moveReview(": "3a788ddd00d1",
+    "packages/kernel/src/ingest/upstream-retirement.ts :: export async function settleRideStateInTransaction(": "cfb578f0dedd",
+    "packages/kernel/src/ingest/upstream-retirement.ts :: function rideTarget(": "839d9f3f633e",
+    "packages/kernel/src/ingest/upstream-retirement.ts :: async function parkRide(": "05a2641a89ba",
+    "packages/kernel/src/ingest/upstream-retirement.ts :: async function readParkedReviews(": "cb510f272c99",
+    "packages/kernel/src/ingest/upstream-retirement.ts :: async function moveRows(": "ff27773a043c",
+    "packages/kernel/src/ingest/upstream-retirement.ts :: export async function holdsRideState(": "da4be92a6855",
     "packages/kernel/src/ingest/upstream-retirement.ts :: const RIDE_REVIEW_TABLES =": "50c1f4a35638",
     "packages/kernel/src/ingest/upstream-retirement.ts :: const RIDE_READ_TABLES =": "f23382de5546",
-    "packages/kernel/src/ingest/dedup-rekey.ts :: async function runGlobalReplan(": "de20fb46f8cd",
-    "packages/kernel-node/src/ingest/import-files.ts :: const importWith = async (": "89988ae5393a",
+    "packages/kernel/src/ingest/dedup-rekey.ts :: async function runGlobalReplan(": "290b8ad92b50",
+    "packages/kernel/src/ingest/settled-import.ts :: export async function importArtifactsSettlingRides(": "abb59dfa8928",
+    "packages/kernel-node/src/ingest/import-files.ts :: const importWith = async (": "d2b6894cf48b",
     "packages/kernel-node/src/ingest/import-files.ts :: async function bringsRetiredFile(": "eaf30db0f704"
   }
 }
