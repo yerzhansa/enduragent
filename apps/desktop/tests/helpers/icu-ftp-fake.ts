@@ -2,6 +2,11 @@ import { canonicalJson } from "@enduragent/kernel/archive";
 import { createIntervalsSourceRepository, H, type SqlStore } from "@enduragent/kernel/store";
 import { createNodeCrypto } from "@enduragent/kernel-node/ingest";
 import {
+  INTERVALS_OAUTH_SCOPE,
+  intervalsScopeAllows,
+  type IntervalsScope,
+} from "../../../../packages/core/src/auth/intervals-oauth.js";
+import {
   sportSettingsBody,
   type IcuRideSettings,
   type IcuSportSettingsPort,
@@ -148,14 +153,24 @@ export interface FakeIcuWrite {
   readonly body: Readonly<Record<string, unknown>>;
 }
 
+export type FakeIcuGrant =
+  | { readonly kind: "api-key" }
+  | { readonly kind: "oauth"; readonly scope: string };
+
+export const SETTINGS_READ_ONLY_GRANT: FakeIcuGrant = Object.freeze({
+  kind: "oauth",
+  scope: "ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:READ",
+});
+
 export interface FakeIcuSportSettings {
   readonly port: IcuSportSettingsPort;
   readonly writes: FakeIcuWrite[];
+  grant: FakeIcuGrant;
   settings: IcuRideSettingsFixture;
   extra: Readonly<Record<string, unknown>>;
   failReads: number;
   failWrites: number;
-  failureKind: "Network" | "NotFound" | "Unauthorized";
+  failureKind: "Network" | "NotFound" | "Unauthorized" | "Forbidden";
   loseWriteAnswers: number;
   reads: number;
   onRead: ((count: number) => void) | null;
@@ -186,8 +201,16 @@ export function createFakeIcuSportSettings(
       record,
     };
   };
+  const refuseWithout = (scope: IntervalsScope): void => {
+    if (fake.grant.kind === "oauth" && !intervalsScopeAllows(fake.grant.scope, scope)) {
+      throw new Error("Synthetic intervals.icu refused the sign-in's scope", {
+        cause: { kind: "Forbidden", status: 403, body: null },
+      });
+    }
+  };
   const fake: FakeIcuSportSettings = {
     writes: [],
+    grant: { kind: "oauth", scope: INTERVALS_OAUTH_SCOPE },
     settings: initial,
     extra: FAKE_SETTINGS_EXTRA,
     failReads: 0,
@@ -197,9 +220,11 @@ export function createFakeIcuSportSettings(
     reads: 0,
     onRead: null,
     port: {
+      credentialKind: () => fake.grant.kind,
       async readRide() {
         fake.reads += 1;
         fake.onRead?.(fake.reads);
+        refuseWithout("SETTINGS:READ");
         if (fake.failReads > 0) {
           fake.failReads -= 1;
           throw new Error("Synthetic intervals.icu did not answer", {
@@ -209,6 +234,7 @@ export function createFakeIcuSportSettings(
         return read(fake.settings);
       },
       async writeRideFtp(input) {
+        refuseWithout("SETTINGS:WRITE");
         if (fake.failWrites > 0) {
           fake.failWrites -= 1;
           throw new Error("Synthetic intervals.icu did not answer", {

@@ -278,6 +278,7 @@
         "noCurrent": "Ingen FTP har ställts in i intervals.icu än.",
         "notice": {
           "failed": "Appen svarade inte, så inget ändrades. Försök igen.",
+          "notAllowed": "intervals.icu lät inte appen ändra din FTP, så inget ändrades. Logga in igen för att tillåta det.",
           "reading": "Läser in din FTP från intervals.icu…",
           "refused": "Förslaget ändrades under tiden. Här visas nu det senaste.",
           "unavailable": "intervals.icu svarade inte, så inget ändrades. Försök igen.",
@@ -1930,6 +1931,7 @@
     "calendar": {
       "activity": {
         "extra": "Extra",
+        "open": "Öppna {{name}} den {{day}} i Aktivitetsgranskning",
         "untitled": "Cykeltur"
       },
       "approve": {
@@ -1951,6 +1953,7 @@
           "icuHas": "intervals.icu har nu en FTP: {{watts}} W. Dina träningspass använder den, så appen ställer inte in {{chosen}} W.",
           "icuHasSame": "intervals.icu har redan din FTP på {{watts}} W, så appen behöver inte ställa in den.",
           "noRide": "intervals.icu har inte längre några cykelinställningar. Lägg till sporten ”Ride” i dina sportinställningar och försök sedan igen.",
+          "notAllowed": "Din FTP ställdes inte in: intervals.icu lät inte appen ändra den. Logga in igen för att tillåta det. Inget har skickats än.",
           "sets": "Ställer in din FTP i intervals.icu på {{watts}} W"
         },
         "loginBody": "Senare veckor skickas bara medan appen körs; ett stängt fönster går bra. Slå på det här så att de skickas i tid. Det är samma reglage som i Inställningar.",

@@ -12,6 +12,7 @@ import type {
   CalendarApproveActions,
   CalendarSettingsActions,
 } from "../src/state/calendar-approve-slice";
+import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { CalendarView } from "../src/ui/calendar/CalendarView";
 import { CalendarSection } from "../src/ui/settings/CalendarSection";
@@ -590,6 +591,50 @@ describe("the Approve sheet with the FTP chosen in Plan creation", () => {
     expect(within(sheet).queryByRole("button", { name: "Retry" })).toBeNull();
     await user.click(within(sheet).getByRole("button", { name: "Connect intervals.icu" }));
     expect(approve.connect).toHaveBeenCalledOnce();
+  });
+
+  it("asks to sign in again when intervals.icu did not let the app change the FTP", async () => {
+    const user = userEvent.setup();
+    const connectTrainingData = vi.fn();
+    const before = useEnduragentStore.getState();
+    useEnduragentStore.setState({
+      onboarding: READY_ONBOARDING,
+      onboardingActions: { connectTrainingData } as never,
+    });
+    try {
+      const { approve } = show(chosen, {
+        kind: "ftp-failed",
+        scope: first,
+        startFtp: { kind: "sets", watts: 276 },
+        cause: "not-allowed",
+      });
+      render(<CalendarView />);
+      const sheet = screen.getByRole("complementary");
+      expect(text(sheet.querySelector("[data-approve-ftp-failed]"))).toBe(
+        "Your FTP was not set: intervals.icu did not let the app change it. Sign in again to allow it. Nothing was sent yet.",
+      );
+      expect(
+        within(sheet)
+          .getAllByRole("button")
+          .map((button) => button.textContent),
+      ).toEqual(["Sign in again", "Send with targets by feel", "Not now"]);
+      expect(within(sheet).getByRole("button", { name: "Sign in again" })).toHaveClass("flex-1");
+
+      await user.click(within(sheet).getByRole("button", { name: "Sign in again" }));
+
+      expect(useEnduragentStore.getState().activeView).toBe("settings");
+      expect(connectTrainingData).toHaveBeenCalledOnce();
+      expect(approve.retry).not.toHaveBeenCalled();
+      expect(approve.connect).not.toHaveBeenCalled();
+    } finally {
+      act(() => {
+        useEnduragentStore.setState({
+          onboarding: before.onboarding,
+          onboardingActions: before.onboardingActions,
+          activeView: before.activeView,
+        });
+      });
+    }
   });
 
   it("keeps intervals.icu's FTP in the block while the workouts are sent", () => {

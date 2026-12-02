@@ -15,6 +15,7 @@ export const state = (v: Vars) => {
     Calendar: `${String(v.calState)} / ${String(v.calRefresh)} (${String(v.calWeek)})`,
     "Open sheets": openSheets.length === 0 ? "None" : openSheets.join(" + "),
     "Workout note": v.noteSheet === "none" ? "Closed" : `Attached to ${String(v.noteSheet)}`,
+    "Plan Change": v.changeMode === true ? "Unsent change request in the composer" : "Off",
     Opener:
       v.openerPending === true
         ? `Pending ${String(v.openerWorkout)} @ ${String(v.openerWeek)} (${String(v.openerShow)})`
@@ -33,7 +34,7 @@ const STEP: Record<string, string> = {
   ClickPageWeek: "you click Previous / Next / Today week on Calendar",
   ClickOpenDetails: "you click Plan details on Calendar",
   ClickOpenWorkout: "you click a workout card on the Calendar grid",
-  CloseWorkoutSheet: "you close the workout sheet or click Ask coach",
+  CloseWorkoutSheet: "you close the workout sheet",
   StartDetailsEnd: "you confirm End Plan in Plan details",
   FinishDetailsEnd: "End Plan finishes",
   PressReplacePlan: "you click Replace Plan in Plan details",
@@ -41,6 +42,8 @@ const STEP: Record<string, string> = {
   FinishChangeWorking: "Changed in intervals.icu finishes",
   OpenMoveWorking: "you open and confirm Move workout",
   FinishMoveWorking: "Move workout finishes",
+  AskCoachToChange: "you click Ask the coach to change it (Chat opens in Plan Change mode)",
+  LeavePlanChangeInChat: "you send the change request or press Cancel in Chat",
 };
 
 export const step = (action: string) => STEP[action] ?? action;

@@ -275,6 +275,7 @@
         "noCurrent": "intervals.icu 中尚未設定 FTP。",
         "notice": {
           "failed": "應用程式沒有回應，因此未做任何變更。請重試。",
+          "notAllowed": "intervals.icu 不允許應用程式變更你的 FTP，因此未做任何變更。請重新登入以允許此操作。",
           "reading": "正在從 intervals.icu 讀取 FTP…",
           "refused": "建議在此期間已變更。現在顯示的是最新內容。",
           "unavailable": "intervals.icu 沒有回應，因此未做任何變更。請重試。",
@@ -1881,6 +1882,7 @@
     "calendar": {
       "activity": {
         "extra": "額外",
+        "open": "在活動回顧中開啟{{day}}的{{name}}",
         "untitled": "騎乘"
       },
       "approve": {
@@ -1900,6 +1902,7 @@
           "icuHas": "intervals.icu 現已有 FTP：{{watts}} W。訓練課表會使用此值，因此應用程式不會設定 {{chosen}} W。",
           "icuHasSame": "intervals.icu 已有你的 FTP：{{watts}} W，因此應用程式無需設定。",
           "noRide": "intervals.icu 中已沒有騎乘設定。請在運動設定中新增「Ride」，然後重試。",
+          "notAllowed": "未能設定 FTP：intervals.icu 不允許應用程式變更它。請重新登入以允許此操作。尚未傳送任何內容。",
           "sets": "將 intervals.icu 中的 FTP 設定為 {{watts}} W"
         },
         "loginBody": "後續訓練週只會在應用程式執行時傳送；關閉視窗沒有關係。開啟此選項，確保準時傳送。這與設定中的開關相同。",

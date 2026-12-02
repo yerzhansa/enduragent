@@ -6596,6 +6596,10 @@
       "sourceHash": "2e4aaf05df1cbfb30a89bd189df147c7e70f2f46a698a95336b344c0ecb79041",
       "translatedBy": "model"
     },
+    "plan.calendar.activity.open": {
+      "sourceHash": "73c548e1c55db6bcb912a5f9a2efd655ed1b2698449026fa06c894aca6a04a84",
+      "translatedBy": "model"
+    },
     "plan.calendar.column.trainingWeek": {
       "sourceHash": "9bbcce48ab2c0166c5a8d26168e78eadf711b160aca6825353c74c0dc8acd24c",
       "translatedBy": "model"
@@ -8112,6 +8116,10 @@
       "sourceHash": "7cb801bb0c524d10a6b4ac0d366d786aba3925e2d1852fcceeb530a63503358a",
       "translatedBy": "model"
     },
+    "activity.review.ftp.notice.notAllowed": {
+      "sourceHash": "960d8315394fff47436108dbccd71bb1489cd9006c65d715dc9ad7fe59fb10cd",
+      "translatedBy": "model"
+    },
     "activity.review.ftp.notice.reading": {
       "sourceHash": "a55eebbb41405e81b3a1fe7afb09e78b07e63e2867b3a244158b965158e69c97",
       "translatedBy": "model"
@@ -8558,6 +8566,10 @@
     },
     "plan.calendar.approve.ftp.noRide": {
       "sourceHash": "d4911c943b33b02b6f74ac609a8824d3e2a6faa6c61b0713d819e973110c2895",
+      "translatedBy": "model"
+    },
+    "plan.calendar.approve.ftp.notAllowed": {
+      "sourceHash": "fb4e03993327fdea0d13002b0b57194e58b5e19b8240c2d9271a13b5b4c9317a",
       "translatedBy": "model"
     },
     "plan.calendar.approve.ftp.sets": {

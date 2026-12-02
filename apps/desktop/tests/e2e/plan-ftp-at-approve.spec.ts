@@ -1,4 +1,8 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { INTERVALS_OAUTH_SCOPE } from "../../../../packages/core/src/auth/intervals-oauth.js";
 import {
   cell,
   close,
@@ -9,6 +13,7 @@ import {
   snap,
   type Scenario,
 } from "../helpers/calendar-app.js";
+import { SETTINGS_READ_ONLY_GRANT } from "../helpers/icu-ftp-fake.js";
 import { recordScreencast } from "../helpers/screencast.js";
 
 const MONDAY = 19980105;
@@ -22,6 +27,7 @@ interface Watch {
 async function launchWithFtpQuestion(
   playwright: Parameters<typeof launch>[0],
   watch: Watch,
+  extraEnv?: Readonly<Record<string, string>>,
 ): Promise<Scenario> {
   return launch(
     playwright,
@@ -42,7 +48,7 @@ async function launchWithFtpQuestion(
       return isoDay(MONDAY);
     },
     "light",
-    { waitForApprove: true },
+    { waitForApprove: true, ...(extraEnv === undefined ? {} : { extraEnv }) },
   );
 }
 
@@ -202,6 +208,69 @@ test.describe("The FTP chosen in Plan creation, set at the first Approve", () =>
       for (const event of onIntervals(scenario)) expect(event.description).toMatch(STEPS);
     } finally {
       await close(scenario);
+    }
+  });
+
+  test("asks to sign in again when the sign-in may only read settings, and Approve sets the FTP after it", async ({
+    playwright,
+  }) => {
+    test.setTimeout(180_000);
+    const directory = await mkdtemp(join(tmpdir(), "approve-ftp-scope-"));
+    const authorizeLog = join(directory, "intervals-authorize.log");
+    const watch: Watch = { writesAtFirstSend: null };
+    const scenario = await launchWithFtpQuestion(playwright, watch, {
+      ENDURAGENT_ACCEPTANCE_INTERVALS_AUTHORIZE_LOG: authorizeLog,
+    });
+    try {
+      const page = scenario.page;
+      await chooseEftpAndActivate(scenario);
+      scenario.backend.icuFtp.grant = SETTINGS_READ_ONLY_GRANT;
+      await sheet(page)
+        .getByRole("button", { name: /^Approve \d+ workouts$/u })
+        .click();
+      const failed = sheet(page).locator("[data-approve-ftp-failed]");
+      await expect(failed).toBeVisible();
+      await snap(scenario, "scope-approve-refused");
+      await expect(failed).toHaveText(
+        "Your FTP was not set: intervals.icu did not let the app change it. Sign in again to allow it. Nothing was sent yet.",
+      );
+      await expect(sheet(page).getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+      await expect(
+        sheet(page).getByRole("button", { name: "Send with targets by feel", exact: true }),
+      ).toBeVisible();
+      expect(onIntervals(scenario)).toEqual([]);
+      expect(scenario.backend.icuFtp.writes).toEqual([]);
+
+      await sheet(page).getByRole("button", { name: "Sign in again", exact: true }).click();
+      await expect(
+        page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", {
+          name: "Settings",
+          exact: true,
+        }),
+      ).toHaveAttribute("aria-current", "page");
+      await expect
+        .poll(async () =>
+          (await readFile(authorizeLog, "utf8").catch(() => ""))
+            .split("\n")
+            .filter((line) => line.length > 0)
+            .map((line) => new URL(line).searchParams.get("scope")),
+        )
+        .toEqual([INTERVALS_OAUTH_SCOPE]);
+
+      scenario.backend.icuFtp.grant = { kind: "oauth", scope: INTERVALS_OAUTH_SCOPE };
+      await openCalendar(scenario);
+      await expect(sheet(page)).toBeVisible();
+      await expect(sheet(page).locator("[data-approve-ftp-failed]")).toHaveCount(0);
+      await sheet(page)
+        .getByRole("button", { name: /^Approve \d+ workouts$/u })
+        .click();
+      await expect(sheet(page)).toBeHidden({ timeout: 30_000 });
+      await expect.poll(() => onIntervals(scenario).length).toBeGreaterThan(0);
+      expect(scenario.backend.icuFtp.writes.map((write) => write.watts)).toEqual([276]);
+      expect(watch.writesAtFirstSend).toBe(1);
+    } finally {
+      await close(scenario);
+      await rm(directory, { recursive: true, force: true });
     }
   });
 

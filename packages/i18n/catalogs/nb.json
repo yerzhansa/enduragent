@@ -278,6 +278,7 @@
         "noCurrent": "intervals.icu har ingen FTP satt ennå.",
         "notice": {
           "failed": "Appen svarte ikke, så ingenting ble endret. Prøv igjen.",
+          "notAllowed": "intervals.icu lot ikke appen endre FTP-en din, så ingenting ble endret. Logg på igjen for å tillate det.",
           "reading": "Leser FTP-en din i intervals.icu…",
           "refused": "Forslaget ble endret i mellomtiden. Her vises nå det nyeste.",
           "unavailable": "intervals.icu svarte ikke, så ingenting ble endret. Prøv igjen.",
@@ -1900,6 +1901,7 @@
     "calendar": {
       "activity": {
         "extra": "Ekstra",
+        "open": "Åpne {{name}} den {{day}} i Aktivitetsgjennomgang",
         "untitled": "Tur"
       },
       "approve": {
@@ -1921,6 +1923,7 @@
           "icuHas": "intervals.icu har nå en FTP: {{watts}} W. Treningsøktene dine bruker den, så appen setter ikke {{chosen}} W.",
           "icuHasSame": "intervals.icu har allerede FTP-en din på {{watts}} W, så appen trenger ikke å sette den.",
           "noRide": "intervals.icu har ikke lenger sykkelinnstillinger. Legg til sporten «Ride» i sportsinnstillingene dine, og prøv igjen etterpå.",
+          "notAllowed": "FTP-en din ble ikke satt: intervals.icu lot ikke appen endre den. Logg på igjen for å tillate det. Ingenting er sendt ennå.",
           "sets": "Setter FTP-en din i intervals.icu til {{watts}} W"
         },
         "loginBody": "Senere uker sendes bare mens appen kjører; et lukket vindu er greit. Slå dette på så de sendes i tide. Det er den samme bryteren som i Innstillinger.",

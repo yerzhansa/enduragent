@@ -12,6 +12,7 @@ import { ACTIVITY_REVIEW_START } from "../src/activity-review/controller";
 import { FTP_PANEL_START, type FtpPanelState } from "../src/activity-review/ftp-controller";
 import { RIDE_DETAIL_NONE } from "../src/activity-review/ride-detail-controller";
 import type { ActivityReviewActions, FtpActions } from "../src/state/activity-review-slice";
+import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { ActivityReviewView } from "../src/ui/activity-review/ActivityReviewView";
 import { TODAY, planWorkout, ride, rideId, rides } from "./activity-review-fixture";
@@ -75,6 +76,7 @@ function ftpRead(extra: Partial<PlanCalendarFtpRead> = {}): PlanCalendarFtpRead 
 
 function reviewActions(): ActivityReviewActions {
   return {
+    openRide: vi.fn(),
     refresh: vi.fn(),
     select: vi.fn(),
     change: vi.fn(),
@@ -147,7 +149,15 @@ function showTargets(letter: string): void {
 }
 
 function ready(read: PlanCalendarFtpRead, extra: Partial<FtpPanelState> = {}): FtpPanelState {
-  return { kind: "ready", read, open: true, busy: null, notice: "none", ...extra } as FtpPanelState;
+  return {
+    kind: "ready",
+    read,
+    open: true,
+    busy: null,
+    notice: "none",
+    sheetRead: "fresh",
+    ...extra,
+  } as FtpPanelState;
 }
 
 function text(element: Element | null): string {
@@ -521,11 +531,65 @@ describe("the FTP history panel", () => {
     expect(opener).toHaveFocus();
   });
 
+  it("shows only the reading line while the FTP is read again on open, with no FTP or answers", () => {
+    show(ready(ftpRead({ proposal: DRIFT }), { sheetRead: "checking" }));
+    render(<ActivityReviewView />);
+    const sheet = screen.getByRole("complementary", { name: "FTP" });
+    expect(within(sheet).getByRole("status")).toHaveTextContent("Reading your FTP…");
+    expect(sheet.querySelector("[data-ftp-current]")).toBeNull();
+    expect(within(sheet).queryByRole("region", { name: "The coach’s FTP proposal" })).toBeNull();
+    expect(within(sheet).queryByRole("button", { name: "Use 288 W from today" })).toBeNull();
+  });
+
+  it("says the FTP could not be read when the read on open fails, with no FTP or answers", () => {
+    show(ready(ftpRead({ proposal: DRIFT }), { sheetRead: "failed" }));
+    render(<ActivityReviewView />);
+    const sheet = screen.getByRole("complementary", { name: "FTP" });
+    expect(within(sheet).getByRole("alert")).toHaveTextContent(
+      "Your FTP could not be read. Close this and try again.",
+    );
+    expect(sheet.querySelector("[data-ftp-current]")).toBeNull();
+    expect(within(sheet).queryByRole("region", { name: "The coach’s FTP proposal" })).toBeNull();
+  });
+
   it("says when intervals.icu did not answer", () => {
     show(ready(ftpRead({ proposal: DRIFT }), { notice: "unavailable" }));
     render(<ActivityReviewView />);
     expect(screen.getByRole("alert")).toHaveTextContent(
       "intervals.icu did not answer, so nothing changed. Try again.",
     );
+  });
+
+  it("asks to sign in again when intervals.icu did not let the app change the FTP", async () => {
+    const user = userEvent.setup();
+    const connectTrainingData = vi.fn();
+    const before = useEnduragentStore.getState();
+    useEnduragentStore.setState({
+      onboarding: READY_ONBOARDING,
+      onboardingActions: { connectTrainingData } as never,
+    });
+    try {
+      show(ready(ftpRead({ proposal: DRIFT }), { notice: "not-allowed" }));
+      render(<ActivityReviewView />);
+      const alert = screen.getByRole("alert");
+      expect(alert).toHaveTextContent(
+        "intervals.icu did not let the app change your FTP, so nothing changed. Sign in again to allow it.",
+      );
+      expect(alert).not.toHaveTextContent("did not answer");
+      expect(alert).toHaveClass("text-xs", "text-warn");
+
+      await user.click(within(alert).getByRole("button", { name: "Sign in again" }));
+
+      expect(useEnduragentStore.getState().activeView).toBe("settings");
+      expect(connectTrainingData).toHaveBeenCalledOnce();
+    } finally {
+      act(() => {
+        useEnduragentStore.setState({
+          onboarding: before.onboarding,
+          onboardingActions: before.onboardingActions,
+          activeView: before.activeView,
+        });
+      });
+    }
   });
 });

@@ -27,6 +27,7 @@ export interface ComposerHandle {
   focus(): void;
   reset(): void;
   replace(text: string): void;
+  revealEnd(): void;
   sending(): string | null;
 }
 
@@ -161,6 +162,13 @@ export function Composer(props: {
         setDraft(text);
         setSelected(0);
         setDismissed(false);
+      },
+      revealEnd() {
+        const input = textarea.current;
+        if (input === null || input.disabled) return;
+        input.focus({ preventScroll: true });
+        input.setSelectionRange(input.value.length, input.value.length);
+        input.scrollTop = input.scrollHeight;
       },
       sending: () => inFlight.current,
     }),
