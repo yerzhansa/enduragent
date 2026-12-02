@@ -37,7 +37,9 @@ export type CalendarSheetsFlag =
   | "WorkoutActionsPairNote"
   | "AutoOpenRechecksChat"
   | "OpenerCancelledOnOtherSheet"
-  | "OpenerCancelledOnNavOrLeave";
+  | "OpenerCancelledOnNavOrLeave"
+  | "ReplaceLeavesPlanChange"
+  | "EndLeavesPlanChange";
 
 export type FlagName = PlanFtpFlag | FtpPanelFlag | RideDetailFlag | CalendarSheetsFlag;
 
@@ -106,6 +108,10 @@ export const WORKOUT_OPENER = "apps/desktop-renderer/src/calendar/workout-opener
 
 const cancelsOpenerFirst = (head: string): RegExp =>
   new RegExp(`\\b${head}\\s*=>\\s*\\{\\s*opener\\.cancel\\(\\);`);
+
+// calendar/wiring.ts leavePlanChange(store) closes Plan Change mode, as Cancel does.
+const leavePlanChangeCloses = (s: Source): boolean =>
+  /\.closePlanChange\(\)/.test(s.code(s.block(CALENDAR_WIRING, "function leavePlanChange(")));
 
 export const MODELS: readonly ModelSpec[] = [
   {
@@ -706,6 +712,24 @@ export const MODELS: readonly ModelSpec[] = [
           return hasLeaveCancel && hasPageCancel;
         },
       },
+      {
+        name: "ReplaceLeavesPlanChange",
+        says: "calendar/wiring.ts detailsActions.replace() calls leavePlanChange(store), which closes Plan Change mode like Cancel, before starting Plan creation",
+        read: (s) =>
+          leavePlanChangeCloses(s) &&
+          /\bleavePlanChange\(store\)[\s\S]*startPlanCreation\(/.test(
+            s.code(s.block(CALENDAR_WIRING, "replace: () =>")),
+          ),
+      },
+      {
+        name: "EndLeavesPlanChange",
+        says: "calendar/wiring.ts details ended() calls leavePlanChange(store), which closes Plan Change mode like Cancel",
+        read: (s) =>
+          leavePlanChangeCloses(s) &&
+          /ended:\s*\(\)\s*=>\s*\{[^}]*\bleavePlanChange\(store\)/.test(
+            s.code(s.call(CALENDAR_WIRING, "createDetailsController(")),
+          ),
+      },
     ],
     rules: [
       {
@@ -788,6 +812,26 @@ export const MODELS: readonly ModelSpec[] = [
         breakWith: [{ OpenerCancelledOnNavOrLeave: false }],
         witness: "WitnessOpenerInFlight",
       },
+      {
+        name: "UnsentChangeDroppedOnReplaceOrEnd",
+        says: "Replace Plan and End Plan leave Plan Change mode as Cancel would, so an unsent change request never stays routed to the Plan being replaced or ended.",
+        harm: "After Ask the coach to change it, Replace Plan opened Plan creation with the change request still in the composer under the Plan Change strip, and Send asked for a Plan Change on the Plan being replaced.",
+        breaksWhen: [
+          {
+            when: (f) => !f.ReplaceLeavesPlanChange,
+            fixedWith: { ReplaceLeavesPlanChange: true },
+            because:
+              "calendar/wiring.ts replace() no longer leaves Plan Change mode before starting Plan creation",
+          },
+          {
+            when: (f) => !f.EndLeavesPlanChange,
+            fixedWith: { EndLeavesPlanChange: true },
+            because: "calendar/wiring.ts details ended() no longer leaves Plan Change mode",
+          },
+        ],
+        breakWith: [{ ReplaceLeavesPlanChange: false }, { EndLeavesPlanChange: false }],
+        witness: "WitnessChangeDraftAtPlanDetails",
+      },
     ],
     steps: {
       SwitchView: "Athlete switches activeView in sidebar",
@@ -800,14 +844,16 @@ export const MODELS: readonly ModelSpec[] = [
       ClickPageWeek: "Athlete clicks Previous / Next / Today week on Calendar",
       ClickOpenDetails: "Athlete clicks Plan details on Calendar",
       ClickOpenWorkout: "Athlete clicks a workout card on Calendar",
-      CloseWorkoutSheet: "Athlete closes workout sheet or clicks Ask coach",
+      CloseWorkoutSheet: "Athlete closes the workout sheet",
       StartDetailsEnd: "Athlete confirms End Plan in Plan details",
-      FinishDetailsEnd: "End Plan finishes",
+      FinishDetailsEnd: "End Plan finishes and runs ended()",
       PressReplacePlan: "Athlete clicks Replace Plan in Plan details",
       OpenChangeWorking: "Athlete opens and submits Changed in intervals.icu",
       FinishChangeWorking: "Changed in intervals.icu finishes",
       OpenMoveWorking: "Athlete opens and confirms Move workout",
       FinishMoveWorking: "Move workout finishes",
+      AskCoachToChange: "Athlete clicks Ask the coach to change it; Chat opens in Plan Change mode",
+      LeavePlanChangeInChat: "Athlete sends the change request or presses Cancel in Chat",
     },
   },
 ];
@@ -968,6 +1014,18 @@ export const COVERED: readonly Covered[] = [
     kind: "block",
     needle: "replace: () =>",
     models: "CalendarSheetsWiring: PressReplacePlan",
+  },
+  {
+    file: CALENDAR_WIRING,
+    kind: "block",
+    needle: "function leavePlanChange(",
+    models: "CalendarSheetsWiring: PressReplacePlan, FinishDetailsEnd",
+  },
+  {
+    file: CALENDAR_WIRING,
+    kind: "call",
+    needle: "createDetailsController(",
+    models: "CalendarSheetsWiring: StartDetailsEnd, FinishDetailsEnd",
   },
   {
     file: CALENDAR_WIRING,
