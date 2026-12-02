@@ -1,5 +1,5 @@
 {
-  "syncCommit": "0e648185",
+  "syncCommit": "018cdac6",
   "fingerprints": {
     "packages/coach-client/src/client.ts :: private call<": "d8973632e229",
     "packages/coach-client/src/client.ts :: pending.timer = setTimeout(": "b513b1452916",
@@ -52,7 +52,7 @@
     "packages/coach/src/capture.ts :: if (batch.activity_inventory.complete) {": "45792029204c",
     "packages/kernel/src/ingest/upstream-retirement.ts :: export function planRetirement(": "5bb56071a412",
     "packages/kernel/src/ingest/upstream-retirement.ts :: export async function readSessionCandidates(": "cf1ae7f48fa6",
-    "packages/kernel/src/ingest/upstream-retirement.ts :: export async function settleRideStateInTransaction(": "50d65ecc39d6",
+    "packages/kernel/src/ingest/upstream-retirement.ts :: export async function settleRideStateInTransaction(": "4910ef24be35",
     "packages/kernel/src/ingest/upstream-retirement.ts :: async function moveReview(": "3a788ddd00d1",
     "packages/kernel/src/ingest/upstream-retirement.ts :: const RIDE_REVIEW_TABLES =": "50c1f4a35638",
     "packages/kernel/src/ingest/upstream-retirement.ts :: const RIDE_READ_TABLES =": "f23382de5546",
