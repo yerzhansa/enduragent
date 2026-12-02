@@ -5,6 +5,11 @@
 @source "../";
 @source "../../tray.html";
 
+/* Small amber text that passes WCAG AA; stands in until @enduragent/ui ships --warn-ink. */
+@theme inline {
+  --color-warn-ink: color-mix(in srgb, var(--warn) 75%, var(--ink));
+}
+
 @layer base {
   html,
   body {

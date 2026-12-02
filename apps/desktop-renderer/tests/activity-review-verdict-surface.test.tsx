@@ -267,7 +267,7 @@ describe("the coach's verdict on Activity review", () => {
     const meta = verdict().querySelector("[data-verdict-meta]");
     const line = verdict().querySelector('[data-verdict-out-of-date="laps-arrived"]');
     expect(line).toHaveTextContent("Written before this ride’s laps arrived.");
-    expect(line).toHaveClass("border-t");
+    expect(line).toHaveClass("border-t", "text-warn-ink");
     expect(meta).toHaveTextContent(
       /^Written Wed 19 Aug, 7:58 AM, from your ride file and your Plan$/u,
     );
