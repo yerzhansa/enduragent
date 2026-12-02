@@ -7,7 +7,9 @@ import type {
 } from "@enduragent/coach-contract";
 import type { CatalogKey } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
+import { Button } from "@enduragent/ui";
 import type { ReactElement } from "react";
+import { registerFtpOpener } from "../../activity-review/ftp-opener";
 import { useCalendarText, type CalendarText } from "./calendar-text";
 
 type Phrasebook = ReturnType<typeof usePhrasebook>;
@@ -179,6 +181,7 @@ export function WorkoutContentDetail(props: {
   readonly content: PlanWorkoutContent;
   readonly ftp: PlanCalendarCurrentFtp | null;
   readonly pendingWatts?: number | null;
+  readonly onOpenFtp?: () => void;
 }): ReactElement {
   const phrasebook = usePhrasebook();
   const { say } = phrasebook;
@@ -186,18 +189,31 @@ export function WorkoutContentDetail(props: {
   return (
     <>
       <WorkoutSteps content={props.content} watts={props.ftp?.watts ?? pending} />
-      <p
-        className="m-0 rounded-ctl border border-line bg-surface-2 px-3 py-2 text-xs text-ink-2"
-        data-workout-ftp={props.ftp !== null ? "known" : pending !== null ? "pending" : "unknown"}
-      >
-        {props.ftp !== null
-          ? say("plan.calendar.workout.ftpLine", {
-              watts: whole(phrasebook, props.ftp.watts),
-            })
-          : pending !== null
-            ? say("plan.calendar.workout.ftpLinePending", { watts: whole(phrasebook, pending) })
-            : say("plan.calendar.workout.byFeel")}
-      </p>
+      <div className="flex flex-wrap items-center gap-1.5 rounded-ctl border border-line bg-surface-2 px-3 py-2 text-xs text-ink-2">
+        <p
+          className="m-0"
+          data-workout-ftp={props.ftp !== null ? "known" : pending !== null ? "pending" : "unknown"}
+        >
+          {props.ftp !== null
+            ? say("plan.calendar.workout.ftpLine", {
+                watts: whole(phrasebook, props.ftp.watts),
+              })
+            : pending !== null
+              ? say("plan.calendar.workout.ftpLinePending", { watts: whole(phrasebook, pending) })
+              : say("plan.calendar.workout.byFeel")}
+        </p>
+        {props.ftp === null || props.onOpenFtp === undefined ? null : (
+          <Button
+            ref={registerFtpOpener}
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={props.onOpenFtp}
+          >
+            {say("activity.review.ftp.open")}
+          </Button>
+        )}
+      </div>
       <div className="flex flex-col gap-1" data-workout-why={props.content.why}>
         <h3 className="m-0 text-xs font-semibold text-ink">
           {say("plan.calendar.workout.whyTitle")}

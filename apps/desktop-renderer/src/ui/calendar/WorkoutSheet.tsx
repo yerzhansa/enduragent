@@ -87,6 +87,7 @@ export function WorkoutSheet(props: {
   readonly canMove: boolean;
   readonly onMove: () => void;
   readonly onAsk: (draft: string) => void;
+  readonly onOpenFtp: () => void;
   readonly onClose: () => void;
 }): ReactElement {
   const { say } = usePhrasebook();
@@ -153,6 +154,7 @@ export function WorkoutSheet(props: {
           content={workout.content}
           ftp={read.ftp}
           pendingWatts={read.startFtp?.kind === "sets" ? read.startFtp.watts : null}
+          onOpenFtp={props.onOpenFtp}
         />
       )}
       {read.plan === null ? null : <WorkoutNote planId={read.plan.planId} workout={workout} />}
