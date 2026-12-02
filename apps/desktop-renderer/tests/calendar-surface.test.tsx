@@ -3,6 +3,7 @@ import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CALENDAR_START, type CalendarViewState } from "../src/calendar/controller";
+import type { ActivityReviewActions } from "../src/state/activity-review-slice";
 import type { CalendarActions } from "../src/state/calendar-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { CalendarView } from "../src/ui/calendar/CalendarView";
@@ -138,6 +139,54 @@ describe("the Calendar page", () => {
     const rows = screen.getAllByRole("rowheader");
     expect(rows[1]).toHaveTextContent("12–18 Jan1h 5m so farLoad 60");
     expect(rows[2]).toHaveTextContent("Nothing planned");
+  });
+
+  it("opens a ride's Activity review from its tile, by click and by keyboard", async () => {
+    const user = userEvent.setup();
+    const openRide = vi.fn();
+    act(() => {
+      useEnduragentStore.setState({
+        activityReviewActions: { openRide } as unknown as ActivityReviewActions,
+      });
+    });
+    show({
+      kind: "ready",
+      read: calendarRead(TODAY, null, [
+        activity("a", 19980112),
+        activity("b", 19980110, { name: "Gravel ride" }),
+      ]),
+      range: { firstRowStart: MONDAY, rowCount: 4 },
+      refresh: "idle",
+    });
+    render(<CalendarView />);
+    const road = screen.getByRole("button", {
+      name: "Open Road ride on Mon 12 Jan in Activity review",
+    });
+    expect(road).toHaveAttribute("data-activity-id", "a".repeat(64));
+    expect(road).toHaveClass("cursor-pointer", "focus-visible:outline-brand");
+    await user.click(road);
+    expect(openRide).toHaveBeenLastCalledWith("a".repeat(64));
+    const gravel = screen.getByRole("button", {
+      name: "Open Gravel ride on Sat 10 Jan in Activity review",
+    });
+    gravel.focus();
+    await user.keyboard("{Enter}");
+    expect(openRide).toHaveBeenLastCalledWith("b".repeat(64));
+    act(() => {
+      useEnduragentStore.setState({ activityReviewActions: null });
+    });
+  });
+
+  it("keeps a ride older than Activity review's 120 days as a plain tile", () => {
+    show({
+      kind: "ready",
+      read: calendarRead(TODAY, null, [activity("e", 19970901, { name: "Old ride" })]),
+      range: { firstRowStart: 19970825, rowCount: 4 },
+      refresh: "idle",
+    });
+    render(<CalendarView />);
+    expect(screen.getByText("Old ride").closest("[data-activity-id]")?.tagName).toBe("DIV");
+    expect(screen.queryByRole("button", { name: /Old ride/u })).toBeNull();
   });
 
   it("keeps the calendar when a refresh fails and offers to try again", async () => {

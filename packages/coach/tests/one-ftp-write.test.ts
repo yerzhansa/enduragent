@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { IntervalsClient } from "intervals-icu-api";
-import { FAKE_SETTINGS_EXTRA } from "../../../apps/desktop/tests/helpers/icu-ftp-fake.js";
+import {
+  FAKE_SETTINGS_EXTRA,
+  SETTINGS_READ_ONLY_GRANT,
+} from "../../../apps/desktop/tests/helpers/icu-ftp-fake.js";
+import { encodeIntervalsOAuthCredential } from "../../core/src/intervals-credential.js";
 import { storeOwnerFingerprint } from "../src/account-identity.js";
-import { createIcuSportSettingsPort } from "../src/one-ftp-icu.js";
+import { createIcuSportSettingsPort, signInMayNotChangeSettings } from "../src/one-ftp-icu.js";
+import { createOneFtpWiring } from "../src/one-ftp-wiring.js";
 import { RIDE, ftpHarness, msOf } from "./one-ftp-harness.js";
 
 async function confirming() {
@@ -98,6 +103,27 @@ describe("one FTP: the confirm and the write", () => {
     const unread = await test.answer("use", { kind: "shown", watts: 288 });
     expect(unread.outcome).toBe("unavailable");
     expect(unread.proposal).toMatchObject({ kind: "shown" });
+  });
+
+  it("asks to sign in again when the browser sign-in may only read settings, and writes nothing", async () => {
+    const test = await confirming();
+    test.icu.grant = SETTINGS_READ_ONLY_GRANT;
+    const refused = await test.answer("confirm", { kind: "confirming", watts: 288 });
+    expect(refused.outcome).toBe("not-allowed");
+    expect(refused.current).toMatchObject({ watts: 282, source: "first-sync" });
+    expect(refused.proposal).toMatchObject({ kind: "shown", watts: 288 });
+    expect(test.icu.writes).toEqual([]);
+    expect(await test.store.all("SELECT * FROM ftp_accepted")).toEqual([]);
+  });
+
+  it("still says intervals.icu did not answer when it refuses an API key", async () => {
+    const test = await confirming();
+    test.icu.grant = { kind: "api-key" };
+    test.icu.failWrites = 1;
+    test.icu.failureKind = "Forbidden";
+    const failed = await test.answer("confirm", { kind: "confirming", watts: 288 });
+    expect(failed.outcome).toBe("unavailable");
+    expect(test.icu.writes).toEqual([]);
   });
 
   it("rereads after a lost answer and records the write intervals.icu kept", async () => {
@@ -271,6 +297,26 @@ describe("one FTP: the confirm and the write", () => {
     expect(cancelled.proposal).toMatchObject({ kind: "shown", watts: 288 });
     expect(test.icu.writes).toEqual([]);
   });
+
+  it("confirms the number the athlete pressed Use on, though fresh eFTP readings since would propose less", async () => {
+    const test = await ftpHarness({ ...RIDE, ftp: 170 });
+    await test.estimates(14, 164);
+    await test.sync();
+    expect((await test.read()).proposal).toMatchObject({ kind: "shown", watts: 162 });
+    test.setToday(19980820);
+    await test.estimates(1, 162);
+    await test.sync();
+    expect((await test.read()).proposal).toMatchObject({ kind: "shown", watts: 162 });
+    const used = await test.answer("use", { kind: "shown", watts: 162 });
+    expect(used.proposal).toMatchObject({ kind: "confirming", watts: 162 });
+    test.setToday(19980821);
+    await test.estimates(1, 160);
+    await test.sync();
+    expect((await test.read()).proposal).toMatchObject({ kind: "confirming", watts: 162 });
+    const written = await test.answer("confirm", { kind: "confirming", watts: 162 });
+    expect(written.outcome).toBe("written");
+    expect(test.icu.writes.map((write) => write.watts)).toEqual([162]);
+  });
 });
 
 describe("one FTP: the intervals.icu sport settings endpoint", () => {
@@ -311,7 +357,10 @@ describe("one FTP: the intervals.icu sport settings endpoint", () => {
         });
       },
     });
-    const port = createIcuSportSettingsPort(() => client);
+    const port = createIcuSportSettingsPort(
+      () => client,
+      () => "api-key",
+    );
     const settings = await port.readRide();
     expect(settings).toMatchObject({
       settingsId: 77,
@@ -336,4 +385,62 @@ describe("one FTP: the intervals.icu sport settings endpoint", () => {
     ]);
     expect(requests.some((request) => request.url.includes("/apply"))).toBe(false);
   });
+
+  it.each([
+    ["oauth", true],
+    ["api-key", false],
+  ] as const)(
+    "reads intervals.icu's 403 on the write as a %s sign-in that may not change settings: %s",
+    async (kind, refused) => {
+      const record = { id: 77, athlete_id: "i1998", ftp: 282, updated: "1998-08-19T12:00:00Z" };
+      const client = new IntervalsClient({
+        ...(kind === "oauth" ? { bearerToken: "synthetic-token" } : { apiKey: "synthetic-key" }),
+        athleteId: "i1998",
+        retry: { maxAttempts: 1 },
+        fetch: async (input, init) =>
+          new Request(input, init).method === "GET"
+            ? new Response(JSON.stringify(record), {
+                status: 200,
+                headers: { "content-type": "application/json" },
+              })
+            : new Response(JSON.stringify({ error: "Access denied" }), {
+                status: 403,
+                headers: { "content-type": "application/json" },
+              }),
+      });
+      const port = createIcuSportSettingsPort(
+        () => client,
+        () => kind,
+      );
+      const settings = await port.readRide();
+      const error = await port.writeRideFtp({ settings, watts: 288 }).then(
+        () => null,
+        (failure: unknown) => failure,
+      );
+      expect(error).toBeInstanceOf(Error);
+      expect(signInMayNotChangeSettings(port, error)).toBe(refused);
+    },
+  );
+
+  it.each([
+    [encodeIntervalsOAuthCredential("fixture-browser-sign-in"), "oauth"],
+    ["fixture-api-key", "api-key"],
+    ["", null],
+  ] as const)(
+    "reads the kind of sign-in from the stored intervals.icu credential (%#)",
+    (apiKey, kind) => {
+      const wiring = createOneFtpWiring({
+        store: {} as never,
+        readClient: () => null,
+        todayDateKey: () => 19980301,
+        now: () => 0,
+        dateKeyOfMs: () => 19980301,
+        identity: { newUlid: () => "fixture-id" },
+        logger: { warn: () => undefined },
+        closing: () => false,
+        intervals: () => ({ apiKey, athleteId: "i101" }),
+      });
+      expect(wiring.parts.icu.credentialKind()).toBe(kind);
+    },
+  );
 });

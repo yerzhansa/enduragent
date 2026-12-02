@@ -48,6 +48,7 @@ export { deriveFtpHistory, normalizeStreams } from "@enduragent/kernel/reference
 export const MAX_STREAM_ACTIVITIES = REFERENCE_CAPTURE_STREAM_LIMIT;
 export const PAST_PLAN_WINDOW_DAYS = 7;
 export const FUTURE_PLAN_WINDOW_DAYS = 28;
+export const FUTURE_RACE_WINDOW_DAYS = 365;
 const STREAM_THROTTLE_MS = 250;
 const STREAM_PHASE_BUDGET_MS = 60_000;
 
@@ -212,9 +213,10 @@ export async function fetchLiveBundle(deps: LiveFetchDeps): Promise<LiveFetchRes
   const frozenDate = frozenNow.slice(0, 10);
   const planOldest = shiftedDate(frozenDate, -(PAST_PLAN_WINDOW_DAYS - 1));
   const planNewest = shiftedDate(frozenDate, FUTURE_PLAN_WINDOW_DAYS);
+  const raceNewest = shiftedDate(frozenDate, FUTURE_RACE_WINDOW_DAYS);
   const eventResult = await client.events.list({
     oldest: planOldest,
-    newest: planNewest,
+    newest: raceNewest,
     category: [...PLANNING_EVENT_CATEGORIES],
   });
   throwIfRateLimited("events.list", eventResult);
@@ -254,7 +256,7 @@ export async function fetchLiveBundle(deps: LiveFetchDeps): Promise<LiveFetchRes
   });
   const plannedWorkouts = plannedEvents.filter((event) => {
     const date = event.start_date_local.slice(0, 10);
-    return date >= frozenDate && date <= planNewest;
+    return date >= frozenDate && date <= (event.category === "WORKOUT" ? planNewest : raceNewest);
   });
 
   const actSummary: RenameSummary = { skippedNonNumeric: {} };

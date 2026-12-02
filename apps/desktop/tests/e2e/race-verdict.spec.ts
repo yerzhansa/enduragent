@@ -72,8 +72,8 @@ test.describe("The coach's verdict on a race", () => {
       await openActivityReview(scenario);
       const verdict = scenario.page.getByRole("region", { name: "Coach’s verdict" });
       await expect(verdict).toContainText("A well-paced race", { timeout: 15_000 });
-      await expect(verdict).toContainText(
-        "when you first opened this ride, from its file and your Plan · 1 coach reply · kept",
+      await expect(verdict.locator("[data-verdict-meta]")).toHaveText(
+        /^Written [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, \d{1,2}:\d{2} [AP]M, from your ride file and your Plan$/u,
       );
       expect(scenario.backend.verdictRequests).toHaveLength(1);
       const asked = scenario.backend.verdictRequests[0];

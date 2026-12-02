@@ -147,22 +147,34 @@ export function icuEventFingerprint(event: PlanMirrorEvent): string {
   ]);
 }
 
-export function icuFingerprintParts(
-  fingerprint: string,
-): { readonly name: string | null; readonly durationS: number | null } | null {
+export function icuFingerprintParts(fingerprint: string): {
+  readonly name: string | null;
+  readonly description: string | null;
+  readonly durationS: number | null;
+} | null {
   if (!currentFingerprintFormat(fingerprint)) return null;
   try {
     const parts: unknown = JSON.parse(fingerprint);
     if (!Array.isArray(parts)) return null;
     const name: unknown = parts[2];
+    const description: unknown = parts[4];
     const duration: unknown = parts[5];
     return {
       name: typeof name === "string" ? name : null,
+      description: typeof description === "string" ? description : null,
       durationS: typeof duration === "number" ? duration : null,
     };
   } catch {
     return null;
   }
+}
+
+export function icuCopyHasKeptSteps(copy: IcuCopy): boolean {
+  if (copy.kind !== "on-icu" || copy.baseline.owner !== "athlete-edit") return false;
+  if (copy.baseline.planReadBack === undefined) return false;
+  const kept = icuFingerprintParts(copy.baseline.readBack.fingerprint);
+  const written = icuFingerprintParts(copy.baseline.planReadBack);
+  return kept !== null && written !== null && kept.description !== written.description;
 }
 
 export function planWorkoutFingerprint(
