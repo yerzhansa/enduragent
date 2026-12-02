@@ -695,12 +695,12 @@ describe("the FTP test through Plan Changes", () => {
       availability: { ...flexible, weeklyHoursLimit: 3, longestWorkoutHours: 1 },
     });
     const { draft, after, diff } = clubRace(value);
-    expect(weekMinutes(draft).slice(1)).toEqual([155, 180, 105]);
+    expect(weekMinutes(draft).slice(1)).toEqual([150, 180, 105]);
     expect(hardCounts(draft)).toEqual([2, 2, 1, 0]);
     expect(tests(after)).toEqual([
       expect.objectContaining({ ...fullTest, date: "1998-01-12", pinned: true }),
     ]);
-    expect(weekMinutes(after).slice(1)).toEqual([165, 180, 105]);
+    expect(weekMinutes(after).slice(1)).toEqual([160, 180, 105]);
     expect(hardCounts(after)).toEqual([0, 2, 1, 0]);
     expect(diff).toContainEqual({
       workoutId: "w2-template-1",

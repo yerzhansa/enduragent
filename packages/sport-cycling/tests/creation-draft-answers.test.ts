@@ -3,9 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   buildCreationDraft,
   civilText,
+  isHardKind,
+  rulesFor,
   type CreationDraft,
   type CreationDraftInput,
 } from "../src/creation-draft-builder.js";
+import { creationPeriodization } from "../src/creation-week-sessions.js";
 import {
   applySupportingEventIntent,
   supportingEventWorkoutLimitExplanation,
@@ -125,6 +128,99 @@ describe("a Chat Plan Draft built from 6 h a week, a 3 h longest ride and Tue, W
   });
 });
 
+function calendarWeekCounts(draft: CreationDraft): number[] {
+  const counts = new Map<number, number>();
+  for (const workout of draft.weeks.flatMap((week) => week.workouts)) {
+    if (workout.date === null) continue;
+    const key = dateKeyFromText(workout.date);
+    const monday = addCivilDays(key, 1 - weekday(workout.date));
+    counts.set(monday, (counts.get(monday) ?? 0) + 1);
+  }
+  return [...counts.values()];
+}
+
+function expectSoundDraft(value: CreationDraftInput): CreationDraft {
+  const draft = build(value);
+  expect(supportingEventWorkoutLimitExplanation(draft)).toBeNull();
+  for (const week of draft.weeks) expect(week.workouts.length).toBeLessThanOrEqual(5);
+  for (const count of calendarWeekCounts(draft)) expect(count).toBeLessThanOrEqual(5);
+
+  const hardDates = new Set(
+    draft.weeks
+      .flatMap((week) => week.workouts)
+      .filter((workout) => isHardKind(workout.kind) && workout.date !== null)
+      .map((workout) => workout.date),
+  );
+  for (const date of hardDates)
+    expect(
+      hardDates.has(civilText(addCivilDays(dateKeyFromText(date ?? ""), 1))),
+      `hard ride on ${date} and the day after`,
+    ).toBe(false);
+
+  const { answers } = value;
+  const periods = creationPeriodization(
+    answers,
+    draft.weeks.length,
+    answers.goal.kind === "event" && draft.computedWeeks <= 24,
+  );
+  const minutes = totals(draft);
+  for (const [index, period] of periods.entries())
+    if (index > 0 && period.focus === "recovery")
+      expect(minutes[index], `week ${index + 1} is easier than week ${index}`).toBeLessThan(
+        minutes[index - 1] ?? 0,
+      );
+
+  const todayKey = dateKeyFromText(value.today);
+  const raceDate = answers.goal.kind === "event" ? answers.goal.date : null;
+  for (let key = dateKeyFromText(draft.start); key <= dateKeyFromText(draft.end);) {
+    const date = civilText(key);
+    const rule = rulesFor(answers, key);
+    key = addCivilDays(key, 1);
+    if (dateKeyFromText(date) <= todayKey || date === raceDate) continue;
+    const { availability } = answers;
+    const usable =
+      availability.mode === "flexible" || availability.usableWeekdays.includes(weekday(date));
+    if (!usable || rule.unavailable || rule.minutes <= 0) continue;
+    const result = applySupportingEventIntent({
+      draft,
+      intent: {
+        kind: "supporting-event",
+        operation: "add",
+        name: "Club ride",
+        date,
+        role: "Training",
+      },
+      eventId: "club",
+      todayDateKey: todayKey,
+      rules: {
+        availability: answers.availability,
+        restriction: answers.restriction,
+        commitments: answers.commitments,
+      },
+    });
+    expect(result.status, `an event on ${date}`).toBe("changed");
+  }
+  return draft;
+}
+
+function answersFor(
+  today: string,
+  availability: CreationDraftInput["answers"]["availability"],
+  goal: CreationDraftInput["answers"]["goal"],
+  commitments: CreationDraftInput["answers"]["commitments"] = { kind: "none" },
+): CreationDraftInput {
+  const value = raceInput();
+  value.today = today;
+  value.answers.goal = goal;
+  value.answers.availability = availability;
+  value.answers.commitments = commitments;
+  return value;
+}
+
+const everyDay = [1, 2, 3, 4, 5, 6, 7];
+const fourWeeks = { kind: "fitness", weeks: 4 } as const;
+const eightWeeks = { kind: "fitness", weeks: 8 } as const;
+
 describe("a Chat Plan Draft for an athlete who can ride every day", () => {
   it.each([
     "1998-08-24",
@@ -138,44 +234,88 @@ describe("a Chat Plan Draft for an athlete who can ride every day", () => {
     "plans at most 5 rides a week from a start on %s, so an event can still be added on any day",
     (today) => {
       for (const goal of [
-        { kind: "fitness", weeks: 8 },
+        eightWeeks,
         { kind: "event", name: "Synthetic Gran Fondo", date: RACE },
       ] as const) {
-        const value = raceInput();
-        value.today = today;
-        value.answers.goal = goal;
-        value.answers.availability = {
+        const availability = {
           mode: "fixed",
           weeklyHoursLimit: 10,
           longestWorkoutHours: 3,
-          usableWeekdays: [1, 2, 3, 4, 5, 6, 7],
-        };
-        const draft = build(value);
-        expect(supportingEventWorkoutLimitExplanation(draft)).toBeNull();
-        for (const week of draft.weeks) expect(week.workouts.length).toBeLessThanOrEqual(5);
+          usableWeekdays: everyDay,
+        } as const;
+        const draft = expectSoundDraft(answersFor(today, availability, goal));
         expect(draft.weeks[1]?.workouts).toHaveLength(5);
-        const { availability, restriction, commitments } = value.answers;
-        for (const week of draft.weeks.slice(0, -1)) {
-          for (let offset = 0; offset < 7; offset++) {
-            const date = civilText(addCivilDays(dateKeyFromText(week.start), offset));
-            if (date === today) continue;
-            const result = applySupportingEventIntent({
-              draft,
-              intent: {
-                kind: "supporting-event",
-                operation: "add",
-                name: "Club ride",
-                date,
-                role: "Training",
-              },
-              eventId: "club",
-              todayDateKey: dateKeyFromText(today),
-              rules: { availability, restriction, commitments },
-            });
-            expect(result.status, `${goal.kind} Plan, event on ${date}`).toBe("changed");
-          }
-        }
       }
+    },
+  );
+});
+
+describe("a Chat Plan Draft across the edges of its weeks", () => {
+  it("keeps room for an event in the calendar week where days off squeeze two Plan weeks together", () => {
+    const draft = expectSoundDraft(
+      answersFor(
+        "1998-07-09",
+        { mode: "fixed", weeklyHoursLimit: 6, longestWorkoutHours: 3, usableWeekdays: everyDay },
+        fourWeeks,
+        {
+          kind: "interpreted",
+          text: "Away on 10 and 11 July",
+          status: "confirmed",
+          rules: [{ kind: "time-off", start: "1998-07-10", end: "1998-07-11" }],
+        },
+      ),
+    );
+    expect(Math.max(...calendarWeekCounts(draft))).toBe(5);
+  });
+
+  it("keeps room for an event in the race's calendar week, riding Mon to Sat", () => {
+    expectSoundDraft(
+      answersFor(
+        "1998-07-09",
+        {
+          mode: "fixed",
+          weeklyHoursLimit: 5,
+          longestWorkoutHours: 1.5,
+          usableWeekdays: [1, 2, 3, 4, 5, 6],
+        },
+        { kind: "event", name: "Synthetic Gran Fondo", date: "1998-09-20" },
+      ),
+    );
+  });
+
+  it("never puts hard rides on back-to-back days where one Plan week meets the next", () => {
+    expectSoundDraft(
+      answersFor(
+        "1998-07-07",
+        {
+          mode: "fixed",
+          weeklyHoursLimit: 6,
+          longestWorkoutHours: 2,
+          usableWeekdays: [1, 2, 3, 4],
+        },
+        eightWeeks,
+      ),
+    );
+  });
+
+  it.each([6, 8, 10])(
+    "makes every easier week lighter than the week before it at %s h a week and a 1.5 h longest ride",
+    (hours) => {
+      for (const mode of ["fixed", "flexible"] as const)
+        expectSoundDraft(
+          answersFor(
+            "1998-07-06",
+            mode === "fixed"
+              ? {
+                  mode,
+                  weeklyHoursLimit: hours,
+                  longestWorkoutHours: 1.5,
+                  usableWeekdays: [1, 2, 3],
+                }
+              : { mode, weeklyHoursLimit: hours, longestWorkoutHours: 1.5 },
+            eightWeeks,
+          ),
+        );
     },
   );
 });

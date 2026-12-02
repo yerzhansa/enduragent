@@ -33,6 +33,11 @@ export interface ReservedTime {
   readonly hardDays: readonly number[];
 }
 
+export interface RecentRides {
+  readonly hardDays: readonly number[];
+  readonly longDays: readonly number[];
+}
+
 export interface WeekSessionsInput {
   readonly answers: CreationAnswers;
   readonly number: number;
@@ -40,6 +45,8 @@ export interface WeekSessionsInput {
   readonly period: PeriodizedWeek;
   readonly raceDate: string | null;
   readonly reserved: ReservedTime;
+  readonly placed: readonly number[];
+  readonly recent: RecentRides;
   readonly guidance: string;
   readonly dayRule: (key: number) => DayRule;
 }
@@ -85,6 +92,10 @@ const LONG_RIDE_SHARE = 0.5;
 const LAST_HARD_DAYS_BEFORE_RACE = 2;
 const INTENSE_FOCUS: ReadonlySet<CycleFocus> = new Set(["threshold", "vo2max", "race_prep"]);
 
+export function calendarWeekHasRoom(placed: readonly number[], key: number): boolean {
+  return calendarRoom(placed).get(calendarWeek(key)) !== 0;
+}
+
 export function civilText(key: number): string {
   const digits = String(key).padStart(8, "0");
   return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
@@ -118,6 +129,32 @@ function floorToFive(minutes: number): number {
 
 function isoWeekday(key: number): number {
   return weekdayForDateKey(key) || 7;
+}
+
+function calendarWeek(key: number): number {
+  return addCivilDays(key, 1 - isoWeekday(key));
+}
+
+function calendarRoom(placed: readonly number[]): Map<number, number> {
+  const room = new Map<number, number>();
+  for (const key of placed) {
+    const week = calendarWeek(key);
+    room.set(week, Math.max(0, (room.get(week) ?? MOST_RIDES_A_WEEK) - 1));
+  }
+  return room;
+}
+
+function hasRoom(room: Map<number, number>, day: Day): boolean {
+  return room.get(calendarWeek(day.key)) !== 0;
+}
+
+function takeRoom(room: Map<number, number>, day: Day): void {
+  const week = calendarWeek(day.key);
+  room.set(week, (room.get(week) ?? MOST_RIDES_A_WEEK) - 1);
+}
+
+function scaledLongest(longest: number, load: number): number {
+  return Math.min(longest, Math.max(SHORTEST_SESSION_MINUTES, floorToFive(longest * load)));
 }
 
 function wantedHardSessions(focus: CycleFocus): number {
@@ -183,7 +220,12 @@ function dayIndex(input: WeekSessionsInput, key: number): number {
   return inclusiveCivilDays(input.startKey, key) - 1;
 }
 
-function spread(candidates: readonly Day[], count: number, anchors: readonly number[]): Day[] {
+function spread(
+  candidates: readonly Day[],
+  count: number,
+  anchors: readonly number[],
+  room: Map<number, number>,
+): Day[] {
   const picked: Day[] = [];
   const taken = [...anchors];
   const gap = (day: Day) =>
@@ -192,13 +234,14 @@ function spread(candidates: readonly Day[], count: number, anchors: readonly num
       : Math.min(...taken.map((index) => Math.abs(index - day.index)));
   while (picked.length < count) {
     const next = candidates
-      .filter((day) => !picked.includes(day))
+      .filter((day) => !picked.includes(day) && hasRoom(room, day))
       .reduce<Day | undefined>(
         (best, day) => (best === undefined || gap(day) > gap(best) ? day : best),
         undefined,
       );
     if (next === undefined) break;
     picked.push(next);
+    takeRoom(room, next);
     taken.push(next.index);
   }
   return picked.sort((left, right) => left.index - right.index);
@@ -207,18 +250,19 @@ function spread(candidates: readonly Day[], count: number, anchors: readonly num
 function pickHardDays(
   days: readonly Day[],
   wanted: number,
-  hardAnchors: readonly number[],
+  anchors: { readonly hard: readonly number[]; readonly long: readonly number[] },
   raceDate: string | null,
 ): Day[] {
   const chosen: Day[] = [];
-  const restful = (day: Day) =>
-    [...hardAnchors, ...chosen.map((other) => other.index)].every(
-      (index) => Math.abs(index - day.index) > 1,
+  const nextToHard = (day: Day) =>
+    [...anchors.hard, ...chosen.map((other) => other.index)].some(
+      (index) => Math.abs(index - day.index) <= 1,
     );
+  const restful = (day: Day) => anchors.long.every((index) => Math.abs(index - day.index) > 1);
   const rank = (day: Day) => (day.rule.hardReplacement === null ? 0 : 2) + (restful(day) ? 0 : 1);
   for (let count = 0; count < wanted; count++) {
     const best = days
-      .filter((day) => !chosen.includes(day) && canRideHard(day, raceDate))
+      .filter((day) => !chosen.includes(day) && canRideHard(day, raceDate) && !nextToHard(day))
       .reduce<Day | undefined>(
         (pick, day) => (pick === undefined || rank(day) < rank(pick) ? day : pick),
         undefined,
@@ -246,9 +290,12 @@ function pickLongDay(days: readonly Day[]): Day | undefined {
 function fixedShape(input: WeekSessionsInput, days: readonly Day[]): WeekShape {
   const { availability } = input.answers;
   const budget = weeklyBudget(input);
+  const room = calendarRoom(input.placed);
   const usable =
     availability.mode === "fixed"
-      ? days.filter((day) => availability.usableWeekdays.includes(isoWeekday(day.key)))
+      ? days.filter(
+          (day) => availability.usableWeekdays.includes(isoWeekday(day.key)) && hasRoom(room, day),
+        )
       : [];
   const longest = Math.floor(availability.longestWorkoutHours * 60);
   const slots = MOST_RIDES_A_WEEK - input.reserved.workouts;
@@ -258,6 +305,7 @@ function fixedShape(input: WeekSessionsInput, days: readonly Day[]): WeekShape {
       ? 0
       : longRideMinutes(candidate.cap, longest, input.period.load, budget);
   const longDay = long > 0 ? candidate : undefined;
+  if (longDay !== undefined) takeRoom(room, longDay);
   const race = raceIndex(input);
   const reservedHard = input.reserved.hardDays.map((key) => dayIndex(input, key));
   const others = spread(
@@ -270,14 +318,21 @@ function fixedShape(input: WeekSessionsInput, days: readonly Day[]): WeekShape {
     [longDay?.index, race, ...input.reserved.days.map((key) => dayIndex(input, key))].filter(
       (index): index is number => index !== null && index !== undefined,
     ),
+    room,
   );
   const hard = pickHardDays(
     others,
     hardSessionCount(input.period.focus, others.length, input.reserved),
-    [longDay?.index, ...reservedHard].filter((index): index is number => index !== undefined),
+    {
+      hard: [...reservedHard, ...input.recent.hardDays.map((key) => dayIndex(input, key))],
+      long: [
+        ...(longDay === undefined ? [] : [longDay.index]),
+        ...input.recent.longDays.map((key) => dayIndex(input, key)),
+      ],
+    },
     input.raceDate,
   );
-  const ceiling = longDay === undefined ? longest : long;
+  const ceiling = longDay === undefined ? scaledLongest(longest, input.period.load) : long;
   const sessions: Session[] = others.map((day) => ({
     kind: hard.includes(day) ? "hard" : day.taper ? "easy" : "endurance",
     day,
@@ -337,7 +392,11 @@ function flexibleShape(input: WeekSessionsInput, days: readonly Day[]): WeekShap
       cap:
         kind === "long"
           ? long
-          : Math.min(cap, long > 0 ? long : longest, kind === "hard" ? HARD_SESSION_MINUTES : cap),
+          : Math.min(
+              cap,
+              long > 0 ? long : scaledLongest(longest, input.period.load),
+              kind === "hard" ? HARD_SESSION_MINUTES : cap,
+            ),
       limitedBy: ruleMinutes,
       replacement,
     })),
