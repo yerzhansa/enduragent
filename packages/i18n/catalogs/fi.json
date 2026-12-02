@@ -161,49 +161,38 @@
       "untitled": "Lenkki",
       "verdict": {
         "afterAnswer": "Valmentaja kirjoittaa arvionsa, kun olet vastannut: yksi vastaus omalla mallillasi.",
-        "before": {
-          "extra": "Kirjoitettu ennen kuin merkitsit tämän lenkin ylimääräiseksi",
-          "pending": "Kirjoitettu ennen kuin tämän lenkin yhdistäminen muuttui",
-          "workout": "Kirjoitettu ennen kuin yhdistit tämän lenkin harjoitukseen {{name}}"
-        },
         "failed": "Valmentaja ei pystynyt kirjoittamaan arviotaan tällä kertaa, joten mitään ei tallennettu.",
         "failedKeepsEarlier": "Valmentaja ei pystynyt kirjoittamaan uutta arviota tällä kertaa, joten aiempi arvio jää voimaan.",
-        "fileArrived": "Kirjoitettu ennen kuin tämän lenkin tiedosto saapui. Kirjoita arvio uudelleen, niin tiedosto otetaan huomioon.",
-        "from": {
-          "file": "lenkin tiedoston ja suunnitelmasi pohjalta",
-          "fileAfter": "lenkin tiedoston, suunnitelmasi ja lenkin jälkeen kirjoittamasi muistiinpanon pohjalta",
-          "fileBefore": "lenkin tiedoston, suunnitelmasi ja ennen lenkkiä kirjoittamasi muistiinpanon pohjalta",
-          "fileBoth": "lenkin tiedoston, suunnitelmasi ja molempien muistiinpanojesi pohjalta",
-          "summary": "lenkin yhteenvedon ja suunnitelmasi pohjalta",
-          "summaryAfter": "lenkin yhteenvedon, suunnitelmasi ja lenkin jälkeen kirjoittamasi muistiinpanon pohjalta",
-          "summaryBefore": "lenkin yhteenvedon, suunnitelmasi ja ennen lenkkiä kirjoittamasi muistiinpanon pohjalta",
-          "summaryBoth": "lenkin yhteenvedon, suunnitelmasi ja molempien muistiinpanojesi pohjalta"
-        },
-        "lapsArrived": "Kirjoitettu ennen kuin tämän lenkin kierrokset saapuivat. Kirjoita arvio uudelleen, niin kierrokset otetaan huomioon.",
-        "meta": "{{written}} · {{replies}} · tallennettu",
-        "metaNoPlan": "Kirjoitettu klo {{time}} · {{replies}}",
-        "metaNoPlanOn": "Kirjoitettu {{date}} klo {{time}} · {{replies}}",
         "noFile": "Tässä lenkissä on vain aika ja matka, ilman tiedostosta saatua tehoa tai sykettä, joten valmentaja ei kirjoita siitä arviota.",
         "noModel": "Valmentaja kirjoittaa arvionsa omalla mallillasi, eikä sellaista ole vielä määritetty. Valitse malli asetuksista ja avaa sitten tämä lenkki uudelleen.",
-        "replies_one": "{{count}} valmentajan vastaus",
-        "replies_other": "{{count}} valmentajan vastausta",
+        "reason": {
+          "fileArrived": "Kirjoitettu ennen kuin tämän lenkin tiedosto saapui.",
+          "lapsArrived": "Kirjoitettu ennen kuin tämän lenkin kierrokset saapuivat.",
+          "matchChanged": "Kirjoitettu ennen kuin tämän lenkin yhdistäminen muuttui.",
+          "matchedExtra": "Kirjoitettu ennen kuin merkitsit tämän lenkin ylimääräiseksi.",
+          "matchedTo": "Kirjoitettu ennen kuin yhdistit tämän lenkin harjoitukseen {{name}} ({{weekday}}).",
+          "noteNewer": "Muistiinpanosi on uudempi kuin tämä arvio.",
+          "noteUnread": "Kirjoitettu ilman muistiinpanoasi."
+        },
+        "source": {
+          "file": "lenkin tiedoston pohjalta",
+          "fileNote": "lenkin tiedoston ja muistiinpanosi pohjalta",
+          "filePlan": "lenkin tiedoston ja suunnitelmasi pohjalta",
+          "filePlanNote": "lenkin tiedoston, suunnitelmasi ja muistiinpanosi pohjalta",
+          "filePlanNoteBefore": "lenkin tiedoston, suunnitelmasi ja ennen lenkkiä kirjoittamasi muistiinpanon pohjalta",
+          "filePlanNotes": "lenkin tiedoston, suunnitelmasi ja molempien muistiinpanojesi pohjalta",
+          "summary": "lenkin yhteenvedon pohjalta",
+          "summaryNote": "lenkin yhteenvedon ja muistiinpanosi pohjalta",
+          "summaryPlan": "lenkin yhteenvedon ja suunnitelmasi pohjalta",
+          "summaryPlanNote": "lenkin yhteenvedon, suunnitelmasi ja muistiinpanosi pohjalta",
+          "summaryPlanNoteBefore": "lenkin yhteenvedon, suunnitelmasi ja ennen lenkkiä kirjoittamasi muistiinpanon pohjalta",
+          "summaryPlanNotes": "lenkin yhteenvedon, suunnitelmasi ja molempien muistiinpanojesi pohjalta"
+        },
         "title": "Valmentajan arvio",
         "unavailable": "Valmentajan arviota ei voitu lukea. Yritä uudelleen.",
-        "writeAgain_one": "Kirjoita uudelleen · {{count}} vastaus",
-        "writeAgain_other": "Kirjoita uudelleen · {{count}} vastausta",
+        "writeAgain": "Kirjoita uudelleen (käyttää malliasi kerran)",
         "writing": "Kirjoitetaan valmentajan arviota…",
-        "written": {
-          "arrived": "Kirjoitettu klo {{time}}, kun tiedosto saapui, {{from}}",
-          "arrivedOn": "Kirjoitettu {{date}} klo {{time}}, kun tiedosto saapui, {{from}}",
-          "asked": "Kirjoitettu klo {{time}}, kun kysyit uudelleen, {{from}}",
-          "askedOn": "Kirjoitettu {{date}} klo {{time}}, kun kysyit uudelleen, {{from}}",
-          "firstOpen": "Kirjoitettu klo {{time}}, kun avasit tämän lenkin ensimmäisen kerran, {{from}}",
-          "firstOpenOn": "Kirjoitettu {{date}} klo {{time}}, kun avasit tämän lenkin ensimmäisen kerran, {{from}}",
-          "matched": "Kirjoitettu klo {{time}}, kun vastasit, mikä harjoitus tämä lenkki oli, {{from}}",
-          "matchedOn": "Kirjoitettu {{date}} klo {{time}}, kun vastasit, mikä harjoitus tämä lenkki oli, {{from}}",
-          "opened": "Kirjoitettu klo {{time}}, kun avasit tämän lenkin uudelleen, {{from}}",
-          "openedOn": "Kirjoitettu {{date}} klo {{time}}, kun avasit tämän lenkin uudelleen, {{from}}"
-        }
+        "writtenOn": "Kirjoitettu {{date}} klo {{time}}, {{from}}"
       },
       "zones": {
         "label": "Alue 1 {{zone1}} prosenttia, alue 2 {{zone2}} prosenttia, alue 3 {{zone3}} prosenttia, alue 4 ja ylemmät {{zone4Up}} prosenttia",

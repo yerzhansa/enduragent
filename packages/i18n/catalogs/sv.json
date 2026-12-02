@@ -161,49 +161,38 @@
       "untitled": "Cykeltur",
       "verdict": {
         "afterAnswer": "Tränaren skriver sin bedömning när du har svarat: ett svar via din egen modell.",
-        "before": {
-          "extra": "Skriven innan du markerade den här cykelturen som extra",
-          "pending": "Skriven innan kopplingen för den här cykelturen ändrades",
-          "workout": "Skriven innan du kopplade den här cykelturen till {{name}}"
-        },
         "failed": "Tränaren kunde inte skriva sin bedömning den här gången, så inget sparades.",
         "failedKeepsEarlier": "Tränaren kunde inte skriva en ny bedömning den här gången, så den tidigare ligger kvar.",
-        "fileArrived": "Skriven innan filen för den här cykelturen kom in. Skriv bedömningen igen för att använda filen.",
-        "from": {
-          "file": "utifrån cykelturens fil och din plan",
-          "fileAfter": "utifrån cykelturens fil, din plan och din anteckning efter cykelturen",
-          "fileBefore": "utifrån cykelturens fil, din plan och din anteckning före cykelturen",
-          "fileBoth": "utifrån cykelturens fil, din plan och båda dina anteckningar",
-          "summary": "utifrån cykelturens sammanfattning och din plan",
-          "summaryAfter": "utifrån cykelturens sammanfattning, din plan och din anteckning efter cykelturen",
-          "summaryBefore": "utifrån cykelturens sammanfattning, din plan och din anteckning före cykelturen",
-          "summaryBoth": "utifrån cykelturens sammanfattning, din plan och båda dina anteckningar"
-        },
-        "lapsArrived": "Skriven innan varven för den här cykelturen kom in. Skriv bedömningen igen för att använda varven.",
-        "meta": "{{written}} · {{replies}} · sparad",
-        "metaNoPlan": "Skriven kl. {{time}} · {{replies}}",
-        "metaNoPlanOn": "Skriven {{date}} kl. {{time}} · {{replies}}",
         "noFile": "Den här cykelturen har bara en tid och en distans, utan effekt eller puls från en fil, så tränaren skriver ingen bedömning av den.",
         "noModel": "Tränaren skriver sin bedömning via din egen modell, och ingen är konfigurerad än. Välj en i Inställningar och öppna sedan den här cykelturen igen.",
-        "replies_one": "{{count}} svar från tränaren",
-        "replies_other": "{{count}} svar från tränaren",
+        "reason": {
+          "fileArrived": "Skriven innan filen för den här cykelturen kom in.",
+          "lapsArrived": "Skriven innan varven för den här cykelturen kom in.",
+          "matchChanged": "Skriven innan kopplingen för den här cykelturen ändrades.",
+          "matchedExtra": "Skriven innan du markerade den här cykelturen som extra.",
+          "matchedTo": "Skriven innan du kopplade den här cykelturen till {{name}} på {{weekday}}.",
+          "noteNewer": "Din anteckning är nyare än den här bedömningen.",
+          "noteUnread": "Skriven utan din anteckning."
+        },
+        "source": {
+          "file": "utifrån cykelturens fil",
+          "fileNote": "utifrån cykelturens fil och din anteckning",
+          "filePlan": "utifrån cykelturens fil och din plan",
+          "filePlanNote": "utifrån cykelturens fil, din plan och din anteckning",
+          "filePlanNoteBefore": "utifrån cykelturens fil, din plan och din anteckning före cykelturen",
+          "filePlanNotes": "utifrån cykelturens fil, din plan och båda dina anteckningar",
+          "summary": "utifrån cykelturens sammanfattning",
+          "summaryNote": "utifrån cykelturens sammanfattning och din anteckning",
+          "summaryPlan": "utifrån cykelturens sammanfattning och din plan",
+          "summaryPlanNote": "utifrån cykelturens sammanfattning, din plan och din anteckning",
+          "summaryPlanNoteBefore": "utifrån cykelturens sammanfattning, din plan och din anteckning före cykelturen",
+          "summaryPlanNotes": "utifrån cykelturens sammanfattning, din plan och båda dina anteckningar"
+        },
         "title": "Tränarens bedömning",
         "unavailable": "Tränarens bedömning kunde inte läsas. Försök igen.",
-        "writeAgain_one": "Skriv igen · {{count}} svar",
-        "writeAgain_other": "Skriv igen · {{count}} svar",
+        "writeAgain": "Skriv igen (använder din modell en gång)",
         "writing": "Skriver tränarens bedömning…",
-        "written": {
-          "arrived": "Skriven kl. {{time}}, när filen kom in, {{from}}",
-          "arrivedOn": "Skriven {{date}} kl. {{time}}, när filen kom in, {{from}}",
-          "asked": "Skriven kl. {{time}}, när du frågade igen, {{from}}",
-          "askedOn": "Skriven {{date}} kl. {{time}}, när du frågade igen, {{from}}",
-          "firstOpen": "Skriven kl. {{time}}, när du öppnade den här cykelturen första gången, {{from}}",
-          "firstOpenOn": "Skriven {{date}} kl. {{time}}, när du öppnade den här cykelturen första gången, {{from}}",
-          "matched": "Skriven kl. {{time}}, när du svarade vilket träningspass cykelturen var, {{from}}",
-          "matchedOn": "Skriven {{date}} kl. {{time}}, när du svarade vilket träningspass cykelturen var, {{from}}",
-          "opened": "Skriven kl. {{time}}, när du öppnade den här cykelturen igen, {{from}}",
-          "openedOn": "Skriven {{date}} kl. {{time}}, när du öppnade den här cykelturen igen, {{from}}"
-        }
+        "writtenOn": "Skriven {{date}} kl. {{time}}, {{from}}"
       },
       "zones": {
         "label": "Zon 1 {{zone1}} procent, zon 2 {{zone2}} procent, zon 3 {{zone3}} procent, zon 4 och uppåt {{zone4Up}} procent",
