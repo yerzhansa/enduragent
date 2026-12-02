@@ -53,6 +53,7 @@ import {
 import { createPlanChangeOperations } from "../../../../packages/coach/src/plan-change-operations.js";
 import { createPlanningReadService } from "../../../../packages/coach/src/planning-read-service.js";
 import { createPlanChangeEventSourceReader } from "../../../../packages/coach/src/plan-change-event-source-reader.js";
+import { createGoalEventCandidateSource } from "../../../../packages/coach/src/goal-event-candidate-source.js";
 import type { RideVerdictModel } from "../../../../packages/coach/src/plan-calendar-review.js";
 import type { CoachTextFacts } from "@enduragent/engine/coach-text-writer";
 import { canonicalJson } from "@enduragent/kernel/archive";
@@ -500,7 +501,10 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       repository: this.repository,
       identity,
       crypto: globalThis.crypto,
-      eventCandidates: { read: async () => [] },
+      eventCandidates: createGoalEventCandidateSource({
+        eventSources: { read: () => this.readSyncedEventCandidates() },
+        today: () => this.civilDate,
+      }),
       eventSources: { read: () => this.readSyncedEventCandidates() },
       legacyPlan: async () => this.options.legacy ?? null,
       calendarConnected,

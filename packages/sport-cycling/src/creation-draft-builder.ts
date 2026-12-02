@@ -420,6 +420,11 @@ function draftWithTestBefore(input: CreationDraftInput, testBefore: number): Cre
       );
     if (week.workouts.length === 0)
       week.notes.push("Confirmed limits leave no Workouts in this week.");
+    week.workouts.sort((left, right) =>
+      left.date === null || right.date === null
+        ? Number(left.date === null) - Number(right.date === null)
+        : left.date.localeCompare(right.date),
+    );
     weeks.push(week);
   }
   if (weeks.every((week) => week.workouts.length === 0))

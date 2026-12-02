@@ -85,7 +85,9 @@ function Earlier(props: {
 }): ReactElement {
   return (
     <div className="flex flex-col gap-2 border-t border-line pt-2.5" data-earlier-verdict="">
-      <p className="m-0 text-lg leading-relaxed whitespace-pre-line">{props.earlier.text}</p>
+      <p className="m-0 text-base whitespace-pre-line" data-verdict-text="">
+        {props.earlier.text}
+      </p>
       <div className="flex">
         <Meta verdict={props.earlier} replies={props.earlier.replies} days={props.days} />
       </div>
@@ -133,7 +135,9 @@ export function CoachVerdict(props: {
   if (verdict.state === "kept") {
     return (
       <Frame>
-        <p className="m-0 text-lg leading-relaxed whitespace-pre-line">{verdict.text}</p>
+        <p className="m-0 text-base whitespace-pre-line" data-verdict-text="">
+          {verdict.text}
+        </p>
         <div className="flex flex-wrap items-center gap-2">
           <Meta verdict={verdict} replies={review.replies} days={props.days} />
           {canWrite ? <WriteAgain busy={busy} actions={props.actions} /> : null}

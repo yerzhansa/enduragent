@@ -102,6 +102,12 @@ function verdict(): HTMLElement {
   return screen.getByRole("region", { name: "Coach’s verdict" });
 }
 
+function typeScale(element: Element | null): readonly string[] {
+  return (element?.className ?? "")
+    .split(/\s+/u)
+    .filter((name) => /^(?:text-(?:xs|sm|base|lg|xl)|leading-)/u.test(name));
+}
+
 afterEach(() => {
   act(() => {
     useEnduragentStore.setState({
@@ -120,6 +126,12 @@ describe("the coach's verdict on Activity review", () => {
     const section = verdict();
     expect(within(section).getByText("Coach’s verdict")).toBeInTheDocument();
     expect(section).toHaveTextContent("Three reps on target and the fourth stopped at 6 minutes.");
+    expect(
+      typeScale(
+        within(section).getByText("Three reps on target and the fourth stopped at 6 minutes."),
+      ),
+      "the verdict uses the prose type token (16/24 px) with no line-height override",
+    ).toEqual(["text-base"]);
     expect(section).toHaveTextContent(
       "Written at 7:58 AM, when you first opened this ride, from its file and your Plan · 1 coach reply · kept",
     );
@@ -328,6 +340,10 @@ describe("the coach's verdict on Activity review", () => {
     expect(section).not.toHaveTextContent("so nothing was kept");
     const kept = section.querySelector("[data-earlier-verdict]");
     expect(kept).toHaveTextContent("Three reps on target and the fourth stopped at 6 minutes.");
+    expect(
+      typeScale(kept?.querySelector("[data-verdict-text]") ?? null),
+      "the earlier verdict uses the same prose type token as a kept one",
+    ).toEqual(["text-base"]);
     expect(kept).toHaveTextContent(
       "Written at 7:58 AM, when you first opened this ride, from its file and your Plan · 1 coach reply · kept",
     );

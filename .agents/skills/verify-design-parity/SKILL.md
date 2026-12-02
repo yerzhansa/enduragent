@@ -12,6 +12,7 @@ Compare Claude Design HTML boards (`*.dc.html`) against the running hidden Elect
 - Run the Electron app hidden (`ENDURAGENT_ACCEPTANCE_HIDDEN=1`). Use synthetic data only.
 - Put scratch captures, temporary audit specs, and generated HTML galleries outside tracked repo paths (or remove temporary specs before committing).
 - Treat intentional `@enduragent/ui` token substitutions enforced by `class-string-guard.test.ts` as `INTENTIONAL_TOKEN`, not bugs. Read [`references/token-allowlist.md`](references/token-allowlist.md) when classifying mismatches or updating the allowlist.
+- A type token swap is never a reason for a larger line height: a line height more than 2 px from the board's is `DRIFT`. After changing `scripts/parity-classify.ts`, run `pnpm exec vitest run .agents/skills/verify-design-parity/scripts/parity-classify.test.ts`.
 
 ## Workflow
 
