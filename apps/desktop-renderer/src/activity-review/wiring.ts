@@ -5,21 +5,13 @@ import { planChangePendingCheck, planChangePendingInLibrary } from "../state/cha
 import { setManualSyncFocusTarget } from "../state/manual-sync-focus";
 import type { EnduragentState, useEnduragentStore } from "../state/store";
 import { createActivityReviewController } from "./controller";
-import { createFtpController, type FtpPanelState } from "./ftp-controller";
+import { createFtpController, ftpHistorySignature } from "./ftp-controller";
 import { createRideDetailController, readingLaps } from "./ride-detail-controller";
 import { createRideReviewController } from "./review-controller";
 import { selectedRide } from "./rides";
 
 const POLL_MS = 1_500;
 const WAITING_READ_MS = 60_000;
-
-function ftpHistorySignature(panel: Extract<FtpPanelState, { readonly kind: "ready" }>): string {
-  const current = panel.read.current;
-  return JSON.stringify([
-    current === null ? null : [current.watts, current.dateKey, current.source],
-    panel.read.history.map((entry) => [entry.watts, entry.dateKey, entry.source]),
-  ]);
-}
 
 function shownRideId(state: EnduragentState): string | null {
   if (state.activeView !== "activity-review" || state.activityReview.kind !== "ready") return null;
@@ -112,7 +104,7 @@ export function startActivityReview(
     publish: (next) => {
       store.getState().setFtpPanel(next);
       if (next.kind === "ready") {
-        const signature = ftpHistorySignature(next);
+        const signature = ftpHistorySignature(next.read);
         const changed = lastFtpHistory !== null && lastFtpHistory !== signature;
         lastFtpHistory = signature;
         if (changed && next.notice !== "written") refreshRides();
@@ -139,7 +131,17 @@ export function startActivityReview(
       void ftp.load();
     });
   };
+  let opening: string | null = null;
   store.getState().bindActivityReviewActions({
+    openRide: (activityId) => {
+      if (store.getState().activeView === "activity-review") {
+        controller.select(activityId);
+        return;
+      }
+      opening = activityId;
+      store.getState().setActiveView("activity-review");
+      opening = null;
+    },
     refresh: () => {
       refreshRides();
       void review.refresh();
@@ -167,11 +169,19 @@ export function startActivityReview(
   });
   let shown: string | null = null;
   const dispose = store.subscribe((state, previous) => {
-    if (state.activeView === "activity-review" && previous.activeView !== "activity-review") {
-      void controller.open();
+    const entered =
+      state.activeView === "activity-review" && previous.activeView !== "activity-review";
+    if (
+      entered ||
+      (state.activeView !== previous.activeView && previous.activeView === "activity-review")
+    ) {
+      ftp.close();
+    }
+    if (entered) {
+      void controller.open(opening);
       void ftp.load();
     }
-    const next = shownRideId(state);
+    const next = shownRideId(store.getState());
     if (next === shown) return;
     shown = next;
     void review.show(next);

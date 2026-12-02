@@ -4,6 +4,7 @@ import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -438,18 +439,29 @@ export function ChatView(): ReactElement {
   const setPlanEditorOpen = useCallback((open: boolean): void => {
     setPlanCreationEditorOpen(open);
   }, []);
+  const subtitleId = useId();
 
   return (
     <section
       ref={surface}
       className="chat-surface grid min-h-0 min-w-0 flex-1 grid-rows-[52px_minmax(0,1fr)] bg-bg"
+      aria-label={say("chat.view.title")}
+      aria-describedby={planCreation === null ? undefined : subtitleId}
     >
-      <header className="flex min-w-0 items-center justify-between gap-4 border-b border-line px-[calc(var(--inset)*3)] max-md:px-[calc(var(--inset)*2)]">
-        <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
-          <h1 className="m-0 shrink-0 text-sm font-semibold">{say("chat.view.title")}</h1>
-          <PlanCreationSubtitle />
+      <header
+        className="flex min-w-0 items-center justify-between gap-4 border-b border-line px-[calc(var(--inset)*3)] max-md:px-[calc(var(--inset)*2)]"
+        data-page-header=""
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <h1 className="m-0 shrink-0 whitespace-nowrap text-sm font-semibold">
+            {say("chat.view.title")}
+          </h1>
+          <PlanCreationSubtitle id={subtitleId} />
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div
+          className="flex shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap"
+          data-page-header-actions=""
+        >
           <PlanCreationHeaderActions />
           {planLibrary?.active == null ? null : (
             <Button

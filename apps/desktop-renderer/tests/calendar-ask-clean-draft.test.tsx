@@ -159,8 +159,20 @@ function review(patch: Partial<PlanCalendarRideReview> = {}): PlanCalendarRideRe
 
 function started() {
   let verdict = review();
-  const call = vi.fn(async (_method: string, params: { readonly action: string }) => {
+  const call = vi.fn(async (method: string, params: { readonly action?: string }) => {
+    if (method === "plan.close")
+      return { status: "closed", planId: PLAN_ID, closedAt: 1, cleanupJobId: PLAN_ID };
     switch (params.action) {
+      case "plan-details":
+        return {
+          status: "plan-details",
+          planId: PLAN_ID,
+          version: 1,
+          history: [],
+          ending: { removes: [], staysToday: [], athleteChanges: [] },
+        };
+      case "save-end-choice":
+        return { status: "end-choice-saved" };
       case "rides":
         return rides([ride("a", TODAY, { name: "Road ride" })]);
       case "read-review":
@@ -483,6 +495,77 @@ describe("Calendar workout card Ask with clean Plan-change draft", () => {
       SETTLED,
     );
     expect(screen.queryByText(SET_ASIDE_NOTICE)).toBeNull();
+    test.dispose();
+  });
+});
+
+describe("Replace Plan and End Plan after an unsent Calendar Ask", () => {
+  const changeBar = () => document.querySelector("[data-plan-change-composer-bar]");
+
+  it("leaves Plan-change mode like Cancel and brings back the earlier draft on Replace Plan", async () => {
+    const test = started();
+    render(<ChatView />);
+    const user = userEvent.setup();
+
+    await user.type(composer(), "Keep my earlier question");
+    askFromWorkoutCard(CHANGE_DRAFT);
+    await waitFor(() => expect(composer()).toHaveValue(CHANGE_DRAFT), SETTLED);
+    act(() => store.getState().setActiveView("calendar"));
+
+    act(() => store.getState().calendarDetailsActions?.replace());
+
+    expect(actions.closePlanChange).toHaveBeenCalledOnce();
+    expect(store.getState().activeView).toBe("chat");
+    expect(store.getState().planChange.textRouting).toBe(false);
+    await waitFor(() => expect(composer()).toHaveValue("Keep my earlier question"), SETTLED);
+    expect(changeBar()).toBeNull();
+    expect(actions.submit).not.toHaveBeenCalled();
+    test.dispose();
+  });
+
+  it("drops the unsent change request and leaves an empty composer on Replace Plan when there was no earlier draft", async () => {
+    const test = started();
+    render(<ChatView />);
+
+    askFromWorkoutCard(CHANGE_DRAFT);
+    await waitFor(() => expect(composer()).toHaveValue(CHANGE_DRAFT), SETTLED);
+    expect(changeBar()).not.toBeNull();
+    act(() => store.getState().setActiveView("calendar"));
+
+    act(() => store.getState().calendarDetailsActions?.replace());
+
+    expect(actions.closePlanChange).toHaveBeenCalledOnce();
+    await waitFor(() => expect(composer()).toHaveValue(""), SETTLED);
+    expect(changeBar()).toBeNull();
+    test.dispose();
+  });
+
+  it("leaves Plan-change mode and brings back the earlier draft once the Plan has ended", async () => {
+    const test = started();
+    render(<ChatView />);
+    const user = userEvent.setup();
+
+    await user.type(composer(), "Keep my earlier question");
+    askFromWorkoutCard(CHANGE_DRAFT);
+    await waitFor(() => expect(composer()).toHaveValue(CHANGE_DRAFT), SETTLED);
+    act(() => store.getState().setActiveView("calendar"));
+
+    const details = store.getState().calendarDetailsActions;
+    await act(async () => {
+      details?.open(PLAN_ID);
+      await vi.waitFor(() => expect(store.getState().calendarDetails.kind).toBe("open"), SETTLED);
+    });
+    act(() => details?.startEnd());
+    expect(actions.closePlanChange).not.toHaveBeenCalled();
+    await act(async () => {
+      details?.confirmEnd();
+      await vi.waitFor(() => expect(store.getState().calendarDetails.kind).toBe("closed"), SETTLED);
+    });
+
+    expect(actions.closePlanChange).toHaveBeenCalledOnce();
+    expect(store.getState().planChange.textRouting).toBe(false);
+    await waitFor(() => expect(composer()).toHaveValue("Keep my earlier question"), SETTLED);
+    expect(changeBar()).toBeNull();
     test.dispose();
   });
 });
