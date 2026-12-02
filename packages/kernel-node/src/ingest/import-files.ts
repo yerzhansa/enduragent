@@ -33,7 +33,7 @@ import {
   type UpstreamActivityWindow,
   type UpstreamActivityWindowResult,
 } from "@enduragent/kernel/ingest";
-import type { ArchiveManager } from "@enduragent/kernel/archive";
+import { toHex, type ArchiveManager } from "@enduragent/kernel/archive";
 import { H, sortKeys, type MigratorStore, type SqlStore } from "@enduragent/kernel/store";
 import type { CryptoPort } from "@enduragent/kernel/ports";
 import { nodeFileSystem } from "../filesystem/index.js";
@@ -339,10 +339,9 @@ async function bringsRetiredFile(
   if (retiredRawFiles.size === 0) return false;
   const crypto = createNodeCrypto();
   for (const file of files) {
+    if (file.ext !== "fit") continue;
     const bytes = "readBytes" in file ? await file.readBytes() : file.bytes;
-    const digest = await crypto.sha256(bytes);
-    const address = [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-    if (retiredRawFiles.has(address)) return true;
+    if (retiredRawFiles.has(toHex(await crypto.sha256(bytes)))) return true;
   }
   return false;
 }
@@ -421,7 +420,8 @@ export function createNodeImportRuntime(options: NodeImportRuntimeOptions): Node
         (file) =>
           file.source_evidence !== undefined && retired.has(file.source_evidence.entry.externalId),
       ) ||
-      (await bringsRetiredFile(batch.files, await readRetiredRawFiles(options.store, retired)));
+      (retired.size > 0 &&
+        (await bringsRetiredFile(batch.files, await readRetiredRawFiles(options.store, retired))));
     return bringsRetired
       ? importArtifactsWithReport(batch, batchDeps)
       : importArtifactsIncrementally(batch, batchDeps);

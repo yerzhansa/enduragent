@@ -236,10 +236,31 @@ async function clearRideState(
   }
 }
 
-// After a reconcile's rebuild: a ride whose every candidate left drops its
-// verdict, note, plan match and reads; a ride that is still there under a new
-// key keeps its verdict, note and plan match there. A key whose candidates are
-// unknown, split, or land where another ride's rows already are stays as it is.
+// A key no session has: 64 hex digits, like a session key.
+function parkingKey(taken: Set<string>): string {
+  for (let n = 1; ; n += 1) {
+    const key = n.toString(16).padStart(64, "0");
+    if (!taken.has(key)) {
+      taken.add(key);
+      return key;
+    }
+  }
+}
+
+async function moveReview(store: SqlStore, from: string, to: string): Promise<void> {
+  for (const table of RIDE_REVIEW_TABLES) {
+    await store.run(`UPDATE ${table} SET activity_id = ? WHERE activity_id = ?`, [to, from]);
+  }
+}
+
+// After a reconcile's rebuild, by the candidates each reviewed key held before:
+// - every candidate left: the verdict, note, plan match and reads go;
+// - the candidates now share one other key that no ride keeps and no other key
+//   moves to: the verdict, note and plan match move there, and the reads go;
+// - otherwise (candidates split, two keys land on one, the key is kept, or the
+//   candidates are unknown) the rows stay where they were, unless another ride
+//   now has that key: then they leave it for a key no session has, so they
+//   never show on that ride.
 export async function settleRideStateInTransaction(
   store: SqlStore,
   before: ReadonlyMap<string, readonly string[]>,
@@ -251,26 +272,39 @@ export async function settleRideStateInTransaction(
       held.add(String(row.activity_id));
     }
   }
-  const removed = new Set<string>();
-  const moves = new Map<string, string>();
+  const live = new Set([...after.values()].map((value) => value.session));
+  const removed: string[] = [];
+  const stays = new Set<string>();
+  const targets = new Map<string, string | null>();
   for (const activityId of [...held].sort()) {
     const candidates = before.get(activityId);
-    if (candidates === undefined) continue;
-    const now = new Set(candidates.flatMap((id) => after.get(id)?.session ?? []));
-    if (now.size === 0) removed.add(activityId);
+    const now = new Set(candidates?.flatMap((id) => after.get(id)?.session ?? []) ?? []);
     const [next] = now;
-    if (now.size === 1 && next !== undefined && next !== activityId) moves.set(activityId, next);
-  }
-  for (const activityId of removed) await clearRideState(store, activityId, RIDE_STATE_TABLES);
-  const claims = new Map<string, number>();
-  for (const next of moves.values()) claims.set(next, (claims.get(next) ?? 0) + 1);
-  for (const [from, to] of moves) {
-    if (claims.get(to) !== 1 || (held.has(to) && !removed.has(to))) continue;
-    await clearRideState(store, from, RIDE_READ_TABLES);
-    for (const table of RIDE_REVIEW_TABLES) {
-      await store.run(`UPDATE ${table} SET activity_id = ? WHERE activity_id = ?`, [to, from]);
+    if (candidates === undefined || (now.size === 1 && next === activityId)) {
+      stays.add(activityId);
+    } else if (now.size === 0) {
+      removed.push(activityId);
+    } else {
+      targets.set(activityId, now.size === 1 && next !== undefined ? next : null);
     }
   }
+  const claims = new Map<string, number>();
+  for (const next of targets.values()) {
+    if (next !== null) claims.set(next, (claims.get(next) ?? 0) + 1);
+  }
+  const lands = (next: string | null): next is string =>
+    next !== null && claims.get(next) === 1 && !stays.has(next);
+  for (const activityId of removed) await clearRideState(store, activityId, RIDE_STATE_TABLES);
+  const taken = new Set([...held, ...live]);
+  const parked: (readonly [string, string])[] = [];
+  for (const [from, next] of targets) {
+    if (!lands(next) && !live.has(from)) continue;
+    await clearRideState(store, from, RIDE_READ_TABLES);
+    const parking = parkingKey(taken);
+    await moveReview(store, from, parking);
+    if (lands(next)) parked.push([parking, next]);
+  }
+  for (const [parking, next] of parked) await moveReview(store, parking, next);
 }
 
 export function retirementResult(

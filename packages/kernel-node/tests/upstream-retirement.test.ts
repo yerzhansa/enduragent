@@ -3,7 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { canonicalJson } from "@enduragent/kernel/archive";
-import type { ConcernValue, PlatformImportArtifact } from "@enduragent/kernel/ingest";
+import {
+  settleRideStateInTransaction,
+  type ConcernValue,
+  type PlatformImportArtifact,
+} from "@enduragent/kernel/ingest";
 import {
   dumpStore,
   runMigrations,
@@ -317,5 +321,95 @@ WHERE sr.source='intervals-icu'`,
       }),
     ).rejects.toThrow("upstream activity window is invalid");
     expect(await dumpStore(value.store)).toBe(before);
+  });
+});
+
+describe("a ride's review rows when a rebuild moves rides between session keys", () => {
+  const roots: string[] = [];
+  afterEach(() => {
+    for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  });
+
+  const key = (n: number) => `${"a".repeat(63)}${n}`;
+
+  async function storeWithNotes(notes: Readonly<Record<number, string>>) {
+    const root = mkdtempSync(join(tmpdir(), "ride-state-settle-"));
+    roots.push(root);
+    const store: SqlStore & MigratorStore = openSqliteStorage(join(root, "store.db"));
+    await runMigrations(store, MIGRATIONS);
+    for (const [n, note] of Object.entries(notes)) {
+      await store.run(
+        "INSERT INTO activity_review (activity_id, verdict_state, replies, note, note_saved_at_ms, updated_at_ms) VALUES (?, 'not-written', 0, ?, 1, 1)",
+        [key(Number(n)), note],
+      );
+      await store.run(
+        "INSERT INTO ride_stream_check (activity_id, waited_at_ms, answered_at_ms) VALUES (?, 1, NULL)",
+        [key(Number(n))],
+      );
+    }
+    return {
+      async settle(
+        before: Readonly<Record<number, readonly string[]>>,
+        after: Readonly<Record<string, number>>,
+      ) {
+        await settleRideStateInTransaction(
+          store,
+          new Map(Object.entries(before).map(([n, ids]) => [key(Number(n)), ids])),
+          new Map(Object.entries(after).map(([id, n]) => [id, { session: key(n) }])),
+        );
+      },
+      async notes(): Promise<Record<string, string>> {
+        const rows = await store.all("SELECT activity_id, note FROM activity_review");
+        return Object.fromEntries(
+          rows.map((row) => {
+            const id = String(row.activity_id);
+            return [id.startsWith("a".repeat(63)) ? id.slice(63) : "away", String(row.note)];
+          }),
+        );
+      },
+      async streamChecks(): Promise<string[]> {
+        const rows = await store.all("SELECT activity_id FROM ride_stream_check");
+        return rows.map((row) => String(row.activity_id).slice(63)).sort();
+      },
+    };
+  }
+
+  it("moves every leg of a brick one key down when its first leg leaves, and back up when it returns", async () => {
+    const value = await storeWithNotes({ 0: "A", 1: "B", 2: "C", 3: "D" });
+    await value.settle({ 0: ["a"], 1: ["b"], 2: ["c"], 3: ["d"] }, { b: 0, c: 1, d: 2 });
+    expect(await value.notes(), "each leg's note after the first leg left").toEqual({
+      0: "B",
+      1: "C",
+      2: "D",
+    });
+    expect(await value.streamChecks(), "reads the moved legs take again").toEqual([]);
+
+    await value.settle({ 0: ["b"], 1: ["c"], 2: ["d"] }, { a: 0, b: 1, c: 2, d: 3 });
+    expect(await value.notes(), "each leg's note after the first leg returned").toEqual({
+      1: "B",
+      2: "C",
+      3: "D",
+    });
+  });
+
+  it("swaps the notes of two rides that swap keys", async () => {
+    const value = await storeWithNotes({ 0: "A", 1: "B" });
+    await value.settle({ 0: ["a"], 1: ["b"] }, { a: 1, b: 0 });
+    expect(await value.notes()).toEqual({ 0: "B", 1: "A" });
+  });
+
+  it("never lands a note on a key two rides move to or a ride keeps, and never leaves it on another ride's key", async () => {
+    const merged = await storeWithNotes({ 0: "A", 1: "B" });
+    await merged.settle({ 0: ["a"], 1: ["b"] }, { a: 2, b: 2 });
+    expect(await merged.notes(), "two rides that became one").toEqual({ 0: "A", 1: "B" });
+    expect(await merged.streamChecks()).toEqual(["0", "1"]);
+
+    const kept = await storeWithNotes({ 0: "A", 1: "B", 5: "an older ride" });
+    await kept.settle({ 0: ["a"], 1: ["b"] }, { a: 5, b: 0 });
+    expect(await kept.notes(), "a key a ride that does not move still holds").toEqual({
+      0: "B",
+      5: "an older ride",
+      away: "A",
+    });
   });
 });

@@ -81,6 +81,7 @@ export {
 export {
   readRetiredExternalIds,
   readRetiredRawFiles,
+  settleRideStateInTransaction,
   type UpstreamActivityWindow,
   type UpstreamActivityWindowResult,
 } from "./upstream-retirement.js";
