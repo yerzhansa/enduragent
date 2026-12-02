@@ -32,13 +32,11 @@ export interface RetirementPlan {
 }
 
 const CIVIL_DATE = /^\d{4}-\d{2}-\d{2}$/u;
-const RIDE_STATE_TABLES = [
-  "ride_file_lap",
-  "ride_file_read",
-  "ride_stream_check",
-  "activity_review",
-  "plan_workout_match",
-] as const;
+// The athlete's verdict, note and plan match follow a ride to its new key.
+const RIDE_REVIEW_TABLES = ["activity_review", "plan_workout_match"] as const;
+// Reads of a ride's file and streams; a ride under a new key is read again.
+const RIDE_READ_TABLES = ["ride_file_lap", "ride_file_read", "ride_stream_check"] as const;
+const RIDE_STATE_TABLES = [...RIDE_READ_TABLES, ...RIDE_REVIEW_TABLES] as const;
 
 function canonical(value: unknown): string {
   return JSON.stringify(sortKeys(value));
@@ -185,21 +183,92 @@ export async function writeRetirementInTransaction(
   }
 }
 
-export async function readSessionKeys(store: Pick<SqlReadStore, "all">): Promise<Set<string>> {
-  return new Set(
-    (await store.all("SELECT session_key FROM session")).map((row) => String(row.session_key)),
-  );
+type HashKey = (fields: readonly (string | number)[]) => Promise<string>;
+
+function clusterSessions(json: string): readonly { candidates: string[]; seq: number }[] {
+  const topology: unknown = JSON.parse(json);
+  const sessions: unknown =
+    topology !== null && typeof topology === "object" && "sessions" in topology
+      ? topology.sessions
+      : undefined;
+  if (!Array.isArray(sessions)) throw new TypeError("cluster topology is invalid");
+  return sessions.map((session: unknown) => {
+    if (
+      session === null ||
+      typeof session !== "object" ||
+      !("candidate_ids" in session) ||
+      !("session_seq" in session) ||
+      !Array.isArray(session.candidate_ids) ||
+      !session.candidate_ids.every((id: unknown) => typeof id === "string") ||
+      !Number.isSafeInteger(session.session_seq)
+    ) {
+      throw new TypeError("cluster topology session is invalid");
+    }
+    return { candidates: session.candidate_ids as string[], seq: Number(session.session_seq) };
+  });
 }
 
-export async function clearVanishedRidesInTransaction(
+// Which candidates each stored session holds, from the incremental cluster cache.
+export async function readSessionCandidates(
+  store: Pick<SqlReadStore, "all">,
+  hashKey: HashKey,
+): Promise<ReadonlyMap<string, readonly string[]>> {
+  const result = new Map<string, readonly string[]>();
+  const rows = await store.all(`SELECT workout_key, topology_signature_json
+FROM ingest_cluster_state
+ORDER BY cluster_id COLLATE BINARY ASC`);
+  for (const row of rows) {
+    for (const session of clusterSessions(String(row.topology_signature_json))) {
+      const key = await hashKey(["session", String(row.workout_key), session.seq]);
+      result.set(key, session.candidates);
+    }
+  }
+  return result;
+}
+
+async function clearRideState(
   store: SqlStore,
-  before: ReadonlySet<string>,
+  activityId: string,
+  tables: readonly string[],
 ): Promise<void> {
-  const after = await readSessionKeys(store);
-  for (const activityId of before) {
-    if (after.has(activityId)) continue;
-    for (const table of RIDE_STATE_TABLES) {
-      await store.run(`DELETE FROM ${table} WHERE activity_id = ?`, [activityId]);
+  for (const table of tables) {
+    await store.run(`DELETE FROM ${table} WHERE activity_id = ?`, [activityId]);
+  }
+}
+
+// After a reconcile's rebuild: a ride whose every candidate left drops its
+// verdict, note, plan match and reads; a ride that is still there under a new
+// key keeps its verdict, note and plan match there. A key whose candidates are
+// unknown, split, or land where another ride's rows already are stays as it is.
+export async function settleRideStateInTransaction(
+  store: SqlStore,
+  before: ReadonlyMap<string, readonly string[]>,
+  after: ReadonlyMap<string, { readonly session: string }>,
+): Promise<void> {
+  const held = new Set<string>();
+  for (const table of RIDE_STATE_TABLES) {
+    for (const row of await store.all(`SELECT DISTINCT activity_id FROM ${table}`)) {
+      held.add(String(row.activity_id));
+    }
+  }
+  const removed = new Set<string>();
+  const moves = new Map<string, string>();
+  for (const activityId of [...held].sort()) {
+    const candidates = before.get(activityId);
+    if (candidates === undefined) continue;
+    const now = new Set(candidates.flatMap((id) => after.get(id)?.session ?? []));
+    if (now.size === 0) removed.add(activityId);
+    const [next] = now;
+    if (now.size === 1 && next !== undefined && next !== activityId) moves.set(activityId, next);
+  }
+  for (const activityId of removed) await clearRideState(store, activityId, RIDE_STATE_TABLES);
+  const claims = new Map<string, number>();
+  for (const next of moves.values()) claims.set(next, (claims.get(next) ?? 0) + 1);
+  for (const [from, to] of moves) {
+    if (claims.get(to) !== 1 || (held.has(to) && !removed.has(to))) continue;
+    await clearRideState(store, from, RIDE_READ_TABLES);
+    for (const table of RIDE_REVIEW_TABLES) {
+      await store.run(`UPDATE ${table} SET activity_id = ? WHERE activity_id = ?`, [to, from]);
     }
   }
 }

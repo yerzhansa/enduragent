@@ -40,14 +40,14 @@ import {
   sourcePresentationRow,
 } from "./source-rows.js";
 import {
-  clearVanishedRidesInTransaction,
   planRetirement,
   readRetiredRawFiles,
   readRetirementRows,
-  readSessionKeys,
+  readSessionCandidates,
   retirementChanges,
   retirementResult,
   retirementState,
+  settleRideStateInTransaction,
   writeRetirementInTransaction,
   type UpstreamActivityWindow,
   type UpstreamActivityWindowResult,
@@ -80,6 +80,7 @@ export {
 } from "./source-rows.js";
 export {
   readRetiredExternalIds,
+  readRetiredRawFiles,
   type UpstreamActivityWindow,
   type UpstreamActivityWindowResult,
 } from "./upstream-retirement.js";
@@ -515,7 +516,10 @@ ORDER BY sha256 COLLATE BINARY ASC`)
           throw new Error("repair fixer settings update mismatch");
         }
       }
-      const sessionsBefore = await readSessionKeys(deps.store);
+      const rideStateBefore =
+        request.kind === "upstream-window"
+          ? await readSessionCandidates(deps.store, deps.hashKey)
+          : null;
       if (request.kind === "upstream-window") {
         await writeRetirementInTransaction(deps.store, retirement, request.window);
       }
@@ -607,8 +611,8 @@ ORDER BY sha256 COLLATE BINARY ASC`)
         clusters: incrementalClusters,
       });
       await deps.store.run("UPDATE ingest_incremental_state SET initialized=1 WHERE singleton=1");
-      if (request.kind === "upstream-window") {
-        await clearVanishedRidesInTransaction(deps.store, sessionsBefore);
+      if (rideStateBefore !== null) {
+        await settleRideStateInTransaction(deps.store, rideStateBefore, finalKeyByCandidate);
       }
       const final = await deps.store.all(
         "SELECT singleton, ingest_version FROM ingest_metadata WHERE singleton=1",

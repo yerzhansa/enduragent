@@ -13,6 +13,7 @@ import {
   importArtifactsWithReport,
   mapFitArtifact,
   readRetiredExternalIds,
+  readRetiredRawFiles,
   reconcileUpstreamActivityWindow,
   type Candidate,
   type ConcernValue,
@@ -329,6 +330,23 @@ export function prepareActivityArtifact(
   return prepareActivityArtifactWithCrypto(artifact, repairSettings, createNodeCrypto());
 }
 
+// A file with the same bytes as a retired intervals.icu FIT file is that
+// ride again: the full rebuild keeps it out, as it keeps the retired file out.
+async function bringsRetiredFile(
+  files: import("@enduragent/kernel/ingest").ImportBatch["files"],
+  retiredRawFiles: ReadonlySet<string>,
+): Promise<boolean> {
+  if (retiredRawFiles.size === 0) return false;
+  const crypto = createNodeCrypto();
+  for (const file of files) {
+    const bytes = "readBytes" in file ? await file.readBytes() : file.bytes;
+    const digest = await crypto.sha256(bytes);
+    const address = [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    if (retiredRawFiles.has(address)) return true;
+  }
+  return false;
+}
+
 function createImportReportDeps(options: NodeImportRuntimeOptions): ImportReportDeps {
   const crypto = createNodeCrypto();
   const fs = nodeFileSystem();
@@ -402,7 +420,8 @@ export function createNodeImportRuntime(options: NodeImportRuntimeOptions): Node
       batch.files.some(
         (file) =>
           file.source_evidence !== undefined && retired.has(file.source_evidence.entry.externalId),
-      );
+      ) ||
+      (await bringsRetiredFile(batch.files, await readRetiredRawFiles(options.store, retired)));
     return bringsRetired
       ? importArtifactsWithReport(batch, batchDeps)
       : importArtifactsIncrementally(batch, batchDeps);

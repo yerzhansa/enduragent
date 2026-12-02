@@ -30,29 +30,37 @@ describe("rides missing from a fully fetched intervals.icu window", () => {
     const store: SqlStore & MigratorStore = openSqliteStorage(join(root, "store.db"));
     await runMigrations(store, MIGRATIONS);
     const runtime = createNodeImportRuntime({ archiveDir: join(root, "archive"), store });
-    async function ride(id: string, date: string): Promise<PlatformImportArtifact> {
-      const start = Date.parse(`${date}T06:00:00Z`) / 1_000;
-      const activity = { id, name: `Synthetic ride ${id}`, type: "Ride" };
+    async function ride(
+      id: string,
+      date: string,
+      { sport = "cycling", at = "06:00", seconds = 3_600 } = {},
+    ): Promise<PlatformImportArtifact> {
+      const start = Date.parse(`${date}T${at}:00Z`) / 1_000;
+      const activity = {
+        id,
+        name: `Synthetic ride ${id}`,
+        type: sport === "cycling" ? "Ride" : "Run",
+      };
       const archive = await runtime.archive.writeSnapshot(activity, { epochSeconds: start });
       const concerns: Record<string, ConcernValue> = {
-        "session.sport": "cycling",
+        "session.sport": sport,
         "session.start_utc": start,
         "session.local_date_key": Number(date.replaceAll("-", "")),
-        "session.elapsed_s": 3_600,
+        "session.elapsed_s": seconds,
         "session.distance_m": 30_000,
         "session.is_transition": false,
         "session.summary_json": JSON.stringify(sortKeys(activity)),
-        "stream:time": { timestamps: [start, start + 3_600], values: [start, start + 3_600] },
+        "stream:time": { timestamps: [start, start + seconds], values: [start, start + seconds] },
       };
       return {
         source: "intervals-icu",
         activity_id: id,
         activity,
         dedup: {
-          sport_family: "cycling",
+          sport_family: sport,
           is_transition: false,
           start_utc: start,
-          duration_s: 3_600,
+          duration_s: seconds,
           distance_m: 30_000,
         },
         concerns,
@@ -79,21 +87,47 @@ ORDER BY sr.external_id`)
     async function sessions(): Promise<number> {
       return Number((await store.get("SELECT COUNT(*) AS n FROM session"))?.n);
     }
-    return { store, runtime, ride, shown, sessions };
+    async function sessionOf(id: string): Promise<string | null> {
+      const row = await store.get(
+        "SELECT session_key FROM source_record WHERE source='intervals-icu' AND external_id=?",
+        [id],
+      );
+      return typeof row?.session_key === "string" ? row.session_key : null;
+    }
+    async function review(activityId: string, note: string): Promise<void> {
+      await store.run(
+        "INSERT INTO activity_review (activity_id, verdict_state, replies, note, note_saved_at_ms, updated_at_ms) VALUES (?, 'not-written', 0, ?, 1, 1)",
+        [activityId, note],
+      );
+      await store.run(
+        "INSERT INTO ride_stream_check (activity_id, waited_at_ms, answered_at_ms) VALUES (?, 1, NULL)",
+        [activityId],
+      );
+    }
+    async function reviews(): Promise<readonly { activity_id: string; note: string }[]> {
+      return (await store.all("SELECT activity_id, note FROM activity_review ORDER BY note")).map(
+        (row) => ({ activity_id: String(row.activity_id), note: String(row.note) }),
+      );
+    }
+    async function streamChecks(): Promise<number> {
+      return Number((await store.get("SELECT COUNT(*) AS n FROM ride_stream_check"))?.n);
+    }
+    return { store, runtime, ride, shown, sessions, sessionOf, review, reviews, streamChecks };
   }
 
-  it("retires only the in-window ride intervals.icu no longer lists, once, and restores it when listed again", async () => {
+  it("retires only the in-window rides intervals.icu no longer lists, both window ends included, once, and restores one when listed again", async () => {
     const value = await fresh();
     await value.runtime.importBatchWithReport({
       files: [],
       platform_records: [
         await value.ride("i70", "1998-04-24"),
+        await value.ride("i71", "1998-04-25"),
         await value.ride("i81", "1998-07-13"),
         await value.ride("i82", "1998-07-14"),
         await value.ride("i84", "1998-07-18"),
       ],
     });
-    expect(await value.shown()).toEqual(["i70", "i81", "i82", "i84"]);
+    expect(await value.shown()).toEqual(["i70", "i71", "i81", "i82", "i84"]);
 
     expect(
       await value.runtime.reconcileUpstreamWindow({
@@ -101,7 +135,7 @@ ORDER BY sr.external_id`)
         presentExternalIds: ["i81"],
         retiredAtMs: RETIRED_AT_MS,
       }),
-    ).toEqual({ retired: ["i82", "i84"], restored: [], rebuilt: true });
+    ).toEqual({ retired: ["i71", "i82", "i84"], restored: [], rebuilt: true });
     expect(await value.shown(), "the rides left after the window was reconciled").toEqual([
       "i70",
       "i81",
@@ -109,9 +143,10 @@ ORDER BY sr.external_id`)
     expect(await value.sessions()).toBe(2);
     expect(
       await value.store.all(
-        "SELECT external_id, workout_key, session_key FROM source_record WHERE external_id IN ('i82','i84') ORDER BY external_id",
+        "SELECT external_id, workout_key, session_key FROM source_record WHERE external_id IN ('i71','i82','i84') ORDER BY external_id",
       ),
     ).toEqual([
+      { external_id: "i71", workout_key: null, session_key: null },
       { external_id: "i82", workout_key: null, session_key: null },
       { external_id: "i84", workout_key: null, session_key: null },
     ]);
@@ -227,6 +262,43 @@ ORDER BY sr.external_id`)
 
     expect(await stateRows(retired), "the retired ride's review rows").toBe(0);
     expect(await stateRows(kept), "the kept ride's review rows").toBe(2);
+  });
+
+  it("keeps the verdict and note of a ride whose duplicate was deleted, under the ride's new key", async () => {
+    const value = await fresh();
+    await value.runtime.importBatchWithReport({
+      files: [],
+      platform_records: [
+        await value.ride("i82", "1998-07-14"),
+        await value.ride("i83", "1998-07-14"),
+      ],
+    });
+    const merged = await value.sessionOf("i82");
+    expect(merged, "the two uploads of one ride").not.toBeNull();
+    expect(await value.sessionOf("i83")).toBe(merged);
+    const cluster = await value.store.get(
+      `SELECT sr.external_id FROM source_record sr
+JOIN ingest_candidate_index c ON c.artifact_kind='source_record' AND c.artifact_id=sr.id
+JOIN workout w ON w.dedup_cluster_id=c.member_id
+WHERE sr.source='intervals-icu'`,
+    );
+    const keyed = String(cluster?.external_id);
+    const kept = keyed === "i82" ? "i83" : "i82";
+    await value.review(String(merged), "Synthetic note on the kept upload");
+
+    await value.runtime.reconcileUpstreamWindow({
+      ...WINDOW,
+      presentExternalIds: [kept],
+      retiredAtMs: RETIRED_AT_MS,
+    });
+
+    const moved = await value.sessionOf(kept);
+    expect(moved, "the kept upload's session").not.toBeNull();
+    expect(moved, "the kept upload moved to a new key").not.toBe(merged);
+    expect(await value.reviews()).toEqual([
+      { activity_id: String(moved), note: "Synthetic note on the kept upload" },
+    ]);
+    expect(await value.streamChecks(), "the stream check of the old key").toBe(0);
   });
 
   it("refuses an invalid window and leaves the store alone", async () => {

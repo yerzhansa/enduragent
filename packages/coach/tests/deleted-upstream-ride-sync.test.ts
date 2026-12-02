@@ -183,6 +183,59 @@ describe("a ride deleted on intervals.icu", () => {
     expect(coachSees.recent).toHaveLength(2);
   });
 
+  it("keeps a ride's verdict, note and plan match when the upload its key comes from is deleted, and after it returns", async () => {
+    const first = rideWithFile("i82", "1998-07-14", "Synthetic tempo ride");
+    const duplicate = {
+      ...rideWithFile("i85", "1998-07-14", "Synthetic tempo ride"),
+      source: "OAUTH_CLIENT",
+    };
+    const intervals = fakeIntervals([first, duplicate]);
+    const { coach } = await coachFor(intervals);
+    const matched = async () =>
+      (await coach.store.all("SELECT activity_id FROM plan_workout_match")).map(
+        (row) => row.activity_id,
+      );
+    expect(await coach.sync()).toEqual(SYNCED);
+    const merged = await coach.sessionOf("i82");
+    if (merged === null) throw new TypeError("the ride has no session");
+    expect(await coach.sessionOf("i85"), "the two uploads as one ride").toBe(merged);
+    const keyedBy = await coach.store.get(
+      `SELECT sr.external_id FROM source_record sr
+JOIN ingest_candidate_index c ON c.artifact_kind = 'source_record' AND c.artifact_id = sr.id
+JOIN workout w ON w.dedup_cluster_id = c.member_id`,
+    );
+    expect(keyedBy?.external_id, "the upload the ride's key comes from").toBe("i82");
+    await coach.calendar({ action: "save-note", activityId: merged, note: "Synthetic tempo note" });
+    await coach.calendar({
+      action: "write-verdict",
+      activityId: merged,
+      event: "opens",
+      expected: { state: "not-written", replies: 0 },
+    });
+    await expect
+      .poll(async () => coach.calendar({ action: "read-review", activityId: merged }))
+      .toMatchObject({ review: { verdict: { state: "kept" } } });
+    await confirmRides(coach, [[merged, 19980714]]);
+
+    intervals.rides = [duplicate];
+    expect(await coach.sync()).toEqual(SYNCED);
+    const kept = await coach.sessionOf("i85");
+    if (kept === null) throw new TypeError("the kept upload has no session");
+    expect(kept, "the ride's key once its duplicate left").not.toBe(merged);
+    expect(await coach.calendar({ action: "read-review", activityId: kept })).toMatchObject({
+      review: { verdict: { state: "kept" }, note: { text: "Synthetic tempo note" } },
+    });
+    expect(await matched(), "the planned workout matched to the ride").toEqual([kept]);
+
+    intervals.rides = [first, duplicate];
+    expect(await coach.sync()).toEqual(SYNCED);
+    expect(await coach.sessionOf("i85"), "the ride's key with its first upload back").toBe(merged);
+    expect(await coach.calendar({ action: "read-review", activityId: merged })).toMatchObject({
+      review: { verdict: { state: "kept" }, note: { text: "Synthetic tempo note" } },
+    });
+    expect(await matched()).toEqual([merged]);
+  });
+
   it.each<readonly [string, (intervals: FakeIntervals) => void]>([
     ["the activities request fails", (intervals) => (intervals.activities = "fails")],
     [
@@ -263,6 +316,38 @@ describe("a ride deleted on intervals.icu", () => {
       "the ride from the athlete's own file",
     ).toEqual([{ fromIntervals: false, id: null }]);
     expect(await coach.sessionOf("i82")).toBeNull();
+  });
+
+  it("stays gone when the athlete imports the same file intervals.icu had for it", async () => {
+    const intervals = fakeIntervals([
+      rideWithFile("i81", "1998-07-13"),
+      rideWithFile("i82", "1998-07-14"),
+    ]);
+    const { home, coach } = await coachFor(intervals);
+    expect(await coach.sync()).toEqual(SYNCED);
+    intervals.rides = intervals.rides.filter((ride) => ride.id !== "i82");
+    expect(await coach.sync()).toEqual(SYNCED);
+    expect(await shownIds(coach)).toEqual(["i81"]);
+
+    const sameFile = join(home.root, "same-bytes.fit");
+    const start = Date.parse("1998-07-14T06:00:00Z") / 1_000;
+    writeFileSync(
+      sameFile,
+      fitFile({ laps: [{ startS: start, elapsedS: 3_700 }], recordOffsetsS: [0, 60, 120] }),
+    );
+    const files = await coach.fitFiles();
+    await importFilesWithReport({
+      inputPaths: [sameFile],
+      archiveDir: home.archiveDir,
+      store: coach.store,
+    });
+    expect(await coach.fitFiles(), "the file is the one intervals.icu had").toBe(files);
+    expect(
+      await coach.rides("1998-07-14", "1998-07-14"),
+      "the deleted ride after its own bytes were imported",
+    ).toEqual([]);
+    expect(await coach.sync()).toEqual(SYNCED);
+    expect(await coach.rides("1998-07-14", "1998-07-14")).toEqual([]);
   });
 
   it("typed in again shows once, with its name", async () => {
