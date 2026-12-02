@@ -1,3 +1,7 @@
+import { dirname, join } from "node:path";
+import { createNodeImportRuntime } from "@enduragent/kernel-node/ingest";
+import { mapActivityLanding } from "../../../../packages/sync-intervals-icu/src/landing.js";
+import { fitFile } from "../../../../packages/coach/tests/helpers/fit-file.js";
 import { ScriptedAnswerChecker } from "./answer-check-translator.js";
 import {
   ListPlansParamsSchema,
@@ -63,6 +67,12 @@ import {
   createPlanInspectionFixtureScript,
   PLAN_INSPECTION_TURNS,
 } from "./plan-inspection-live.js";
+
+export interface IntervalsRideActivity extends Readonly<Record<string, unknown>> {
+  readonly id: string;
+  readonly start_date: string;
+  readonly elapsed_time: number;
+}
 
 const emptyAttachmentComposer = {
   schemaVersion: 1,
@@ -1343,26 +1353,36 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
         ride.distanceM,
       ],
     );
-    if (ride.icu !== undefined) {
-      await store.run("UPDATE session SET summary_json=? WHERE session_key=?", [
-        canonicalJson({
-          ...(ride.icu.ftp === undefined ? {} : { icu_ftp: ride.icu.ftp }),
-          ...(ride.icu.weightedWatts === undefined
-            ? {}
-            : { icu_weighted_avg_watts: ride.icu.weightedWatts }),
-          ...(ride.icu.heartRateZoneSeconds === undefined
-            ? {}
-            : { icu_hr_zone_times: [...ride.icu.heartRateZoneSeconds] }),
-          ...(ride.icu.zoneTimes === undefined
-            ? {}
-            : { icu_zone_times: ride.icu.zoneTimes.map((zone) => ({ ...zone })) }),
-        }),
-        ride.key,
-      ]);
-    }
     if (ride.averageWatts !== undefined || ride.icu !== undefined) {
       const artifact = `${ride.key.slice(0, 63)}f`;
       const external = `i${ride.key.slice(0, 6)}${ride.dateKey}`;
+      const activity = {
+        id: external,
+        name: ride.name,
+        ...(ride.averageWatts === undefined ? {} : { icu_average_watts: ride.averageWatts }),
+        ...(ride.averageHeartRate === undefined
+          ? {}
+          : { average_heartrate: ride.averageHeartRate }),
+        ...(ride.load === undefined ? {} : { icu_training_load: ride.load }),
+        ...(ride.rpe === undefined ? {} : { icu_rpe: ride.rpe }),
+        ...(ride.source === undefined ? {} : { source: ride.source }),
+        ...(ride.icu?.ftp === undefined ? {} : { icu_ftp: ride.icu.ftp }),
+        ...(ride.icu?.weightedWatts === undefined
+          ? {}
+          : { icu_weighted_avg_watts: ride.icu.weightedWatts }),
+        ...(ride.icu?.heartRateZoneSeconds === undefined
+          ? {}
+          : { icu_hr_zone_times: [...ride.icu.heartRateZoneSeconds] }),
+        ...(ride.icu?.zoneTimes === undefined
+          ? {}
+          : { icu_zone_times: ride.icu.zoneTimes.map((zone) => ({ ...zone })) }),
+        start_date_local: `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}T08:00:00`,
+        type: "Ride",
+      };
+      await store.run("UPDATE session SET summary_json=? WHERE session_key=?", [
+        canonicalJson(activity),
+        ride.key,
+      ]);
       await store.run(
         `INSERT INTO source_artifact(artifact_key,source,lane,external_id,artifact_kind,
           archive_address,archive_rel_path,archive_epoch_s) VALUES(?,?,?,?,?,?,?,?)`,
@@ -1389,19 +1409,7 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
           "c".repeat(64),
           1,
           canonicalJson({
-            activity: {
-              id: external,
-              name: ride.name,
-              ...(ride.averageWatts === undefined ? {} : { icu_average_watts: ride.averageWatts }),
-              ...(ride.averageHeartRate === undefined
-                ? {}
-                : { average_heartrate: ride.averageHeartRate }),
-              ...(ride.load === undefined ? {} : { icu_training_load: ride.load }),
-              ...(ride.rpe === undefined ? {} : { icu_rpe: ride.rpe }),
-              ...(ride.source === undefined ? {} : { source: ride.source }),
-              start_date_local: `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}T08:00:00`,
-              type: "Ride",
-            },
+            activity,
             concerns: {},
             dedup: { start_utc: startUtc / 1000 },
             schema_version: 1,
@@ -1437,6 +1445,40 @@ BEGIN SELECT RAISE(ABORT, 'Activation could not be saved locally. Your previous 
       hlcCounter: 0,
     });
     if (stored === null) throw new TypeError("Calendar ride match was not stored");
+  }
+
+  async landIntervalsRideWithFile(activity: IntervalsRideActivity): Promise<string> {
+    const store = this.requireStore();
+    const node = createNodeImportRuntime({
+      archiveDir: join(dirname(this.databasePath), "archive"),
+      store,
+    });
+    const startS = Date.parse(activity.start_date) / 1_000;
+    const archiveInstant = { epochSeconds: startS };
+    const archive = await node.archive.writeSnapshot(activity, archiveInstant);
+    await node.importBatchWithReport({
+      files: [],
+      platform_records: [
+        await mapActivityLanding({ normalized: activity, archiveInstant, archive }),
+      ],
+    });
+    const bytes = fitFile({
+      laps: [{ startS, elapsedS: activity.elapsed_time }],
+      recordOffsetsS: Array.from(
+        { length: Math.floor(activity.elapsed_time / 60) + 1 },
+        (_, index) => Math.min(index * 60, activity.elapsed_time),
+      ),
+    });
+    await node.importBatchWithReport({
+      files: [{ input_path: `${activity.id}.fit`, readBytes: async () => bytes, ext: "fit" }],
+      platform_records: [],
+    });
+    const row = await store.get(
+      "SELECT session_key FROM source_record WHERE source = 'intervals-icu' AND external_id = ?",
+      [activity.id],
+    );
+    if (typeof row?.session_key !== "string") throw new TypeError("The ride did not land");
+    return row.session_key;
   }
 
   async seedUnrelatedPlans(): Promise<void> {

@@ -990,13 +990,12 @@ describe("the coach's verdict on Activity review", () => {
       h: Awaited<ReturnType<typeof harness>>,
       options: { readonly ftpWatts?: number } = {},
     ) {
-      await h.ride(RIDE, MONDAY, { watts: 181, heartRate: 140, dated: true });
-      if (options.ftpWatts !== undefined) {
-        await h.store.run("UPDATE session SET summary_json=? WHERE session_key=?", [
-          JSON.stringify({ icu_ftp: options.ftpWatts }),
-          RIDE,
-        ]);
-      }
+      await h.ride(RIDE, MONDAY, {
+        watts: 181,
+        heartRate: 140,
+        dated: true,
+        ...(options.ftpWatts === undefined ? {} : { icu: { icu_ftp: options.ftpWatts } }),
+      });
       h.rideFiles.seed(
         EXTERNAL,
         { startS: reviewRideStart(MONDAY), movingS: 2_580 },

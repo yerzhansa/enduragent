@@ -20,6 +20,7 @@ import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { createMemoryPlanCalendar } from "../../../apps/desktop/tests/helpers/plan-calendar-fake.js";
 import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
+import { RIDE_FILE_SUMMARY } from "./helpers/intervals-activity-record.js";
 import { NO_PLAN_CHANGES } from "./helpers/no-plan-changes.js";
 
 const MONDAY = 19980105;
@@ -58,6 +59,7 @@ interface Facts {
   readonly heartRate?: number;
   readonly rpe?: number;
   readonly pairedEventId?: number;
+  readonly icu?: Readonly<Record<string, unknown>>;
 }
 
 async function harness(
@@ -167,9 +169,9 @@ async function harness(
     );
     await store.run(
       `INSERT INTO session (session_key, workout_key, session_seq, sport, sub_sport, start_utc, tz_offset_s,
-        local_date_key, moving_s, distance_m, is_transition)
-       VALUES (?, ?, 0, ?, ?, ?, 3600, ?, ?, 24100, 0)`,
-      [key, key, session.sport ?? "cycling", subSport, start, dateKey, seconds],
+        local_date_key, moving_s, distance_m, is_transition, summary_json)
+       VALUES (?, ?, 0, ?, ?, ?, 3600, ?, ?, 24100, 0, ?)`,
+      [key, key, session.sport ?? "cycling", subSport, start, dateKey, seconds, RIDE_FILE_SUMMARY],
     );
     if (facts === null) return;
     const artifact = `${key.slice(0, 63)}f`;
@@ -206,6 +208,7 @@ async function harness(
             ...(facts.heartRate === undefined ? {} : { average_heartrate: facts.heartRate }),
             ...(facts.rpe === undefined ? {} : { icu_rpe: facts.rpe }),
             ...(facts.pairedEventId === undefined ? {} : { paired_event_id: facts.pairedEventId }),
+            ...facts.icu,
             start_date_local: `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}T07:40:00`,
             type: "Ride",
           },
@@ -486,17 +489,18 @@ describe("the Activity review read", () => {
 
   it("gives each ride its weighted average power and its intervals.icu activity", async () => {
     const test = await harness({ plan: false });
-    await test.ride(A, MONDAY, 3_600, { name: "Threshold 4×8", load: 96, watts: 214 });
-    await test.ride(B, MONDAY + 1, 3_600, { name: "Spin", load: 20 });
+    await test.ride(A, MONDAY, 3_600, {
+      name: "Threshold 4×8",
+      load: 96,
+      watts: 214,
+      icu: { icu_weighted_avg_watts: 229.4 },
+    });
+    await test.ride(B, MONDAY + 1, 3_600, {
+      name: "Spin",
+      load: 20,
+      icu: { icu_weighted_avg_watts: "229" },
+    });
     await test.ride(C, MONDAY + 2, 3_600, null);
-    await test.store.run("UPDATE session SET summary_json=? WHERE session_key=?", [
-      canonicalJson({ icu_weighted_avg_watts: 229.4 }),
-      A,
-    ]);
-    await test.store.run("UPDATE session SET summary_json=? WHERE session_key=?", [
-      canonicalJson({ icu_weighted_avg_watts: "229" }),
-      B,
-    ]);
 
     const read = await test.rides();
 
@@ -534,11 +538,12 @@ describe("the Activity review read", () => {
       [E, null],
     ]);
     for (const [index, [key, times]] of [...zones].entries()) {
-      await test.ride(key, MONDAY + index, 3_300, { name: "Café ride", load: 41, watts: 176 });
-      await test.store.run("UPDATE session SET summary_json=? WHERE session_key=?", [
-        canonicalJson({ icu_zone_times: times }),
-        key,
-      ]);
+      await test.ride(key, MONDAY + index, 3_300, {
+        name: "Café ride",
+        load: 41,
+        watts: 176,
+        icu: { icu_zone_times: times },
+      });
     }
     await test.ride("f".repeat(64), MONDAY + 5, 3_300, { name: "Spin", load: 20 });
 
