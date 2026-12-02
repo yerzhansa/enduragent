@@ -160,10 +160,16 @@ export const RETIREMENT_FLAGS: readonly FlagFact[] = [
     read: (s) => {
       const replan = s.code(s.block(REPLAN, "async function runGlobalReplan("));
       const importWith = s.code(s.block(IMPORT_FILES, "const importWith = async ("));
+      const sameBytes = s.code(s.block(IMPORT_FILES, "async function bringsRetiredFile("));
       return (
         /if\s*\(\s*retirement\.retiredIds\.has\(presentation\.row\.id\)\s*\)\s*continue/.test(replan) &&
         /if\s*\(\s*retiredRawFiles\.has\(row\.sha256\)\s*\)\s*continue/.test(replan) &&
+        /retired\.has\(String\(record\.activity_id\)\)/.test(importWith) &&
+        /retired\.has\(file\.source_evidence\.entry\.externalId\)/.test(importWith) &&
         /\bbringsRetiredFile\(\s*batch\.files\s*,\s*await\s+readRetiredRawFiles\(/.test(importWith) &&
+        /if\s*\(\s*retiredRawFiles\.has\(toHex\(await\s+crypto\.sha256\(bytes\)\)\)\s*\)\s*return\s+true/.test(
+          sameBytes,
+        ) &&
         /return\s+bringsRetired\s*\?\s*importArtifactsWithReport\(/.test(importWith)
       );
     },
@@ -171,17 +177,23 @@ export const RETIREMENT_FLAGS: readonly FlagFact[] = [
   {
     name: "ClearsVanishedReviews",
     says:
-      "a reconcile clears the verdict, note, file read and plan match of every ride it removes, and moves a kept ride's verdict, note and plan match to the ride's new key",
+      "a reconcile clears the verdict, note, file read and plan match of every ride it removes, moves a kept ride's verdict, note and plan match to the ride's new key when no other ride keeps or claims it, and moves rows off a key another ride now has",
     read: (s) => {
       const replan = s.code(s.block(REPLAN, "async function runGlobalReplan("));
       const settle = s.code(s.block(RETIREMENT, "export async function settleRideStateInTransaction("));
+      const move = s.code(s.block(RETIREMENT, "async function moveReview("));
       const tables = (needle: string) => s.statement(RETIREMENT, needle);
       return (
         /\breadSessionCandidates\(/.test(replan) &&
         /\bsettleRideStateInTransaction\([^)]*finalKeyByCandidate\s*\)/.test(replan) &&
-        /if\s*\(\s*now\.size\s*===\s*0\s*\)\s*removed\.add\(activityId\)/.test(settle) &&
+        /else\s+if\s*\(\s*now\.size\s*===\s*0\s*\)\s*\{\s*removed\.push\(activityId\)/.test(settle) &&
         /clearRideState\(\s*store\s*,\s*activityId\s*,\s*RIDE_STATE_TABLES\s*\)/.test(settle) &&
-        /UPDATE \$\{table\} SET activity_id = \? WHERE activity_id = \?/.test(settle) &&
+        /claims\.get\(next\)\s*===\s*1\s*&&\s*!stays\.has\(next\)/.test(settle) &&
+        /if\s*\(\s*!lands\(next\)\s*&&\s*!live\.has\(from\)\s*\)\s*continue/.test(settle) &&
+        /for\s*\(\s*const\s*\[\s*parking\s*,\s*next\s*\]\s*of\s*parked\s*\)\s*await\s+moveReview\(\s*store\s*,\s*parking\s*,\s*next\s*\)/.test(
+          settle,
+        ) &&
+        /UPDATE \$\{table\} SET activity_id = \? WHERE activity_id = \?/.test(move) &&
         ["activity_review", "plan_workout_match"].every((table) =>
           tables("const RIDE_REVIEW_TABLES =").includes(`"${table}"`),
         ) &&
@@ -458,6 +470,7 @@ export const COVERED: readonly Covered[] = [
   { file: RETIREMENT, needle: "export function planRetirement(", kind: "block", models: "SyncStores (retire and restore); WindowBounded" },
   { file: RETIREMENT, needle: "export async function readSessionCandidates(", kind: "block", models: "SyncStores (which rides each reviewed session holds before the rebuild); ClearsVanishedReviews" },
   { file: RETIREMENT, needle: "export async function settleRideStateInTransaction(", kind: "block", models: "SyncStores (review rows of removed rides go, a kept ride's move to its new key); ClearsVanishedReviews" },
+  { file: RETIREMENT, needle: "async function moveReview(", kind: "block", models: "ClearsVanishedReviews (a kept ride's verdict, note and plan match move)" },
   { file: RETIREMENT, needle: "const RIDE_REVIEW_TABLES =", kind: "statement", models: "ClearsVanishedReviews (the rows that follow a kept ride)" },
   { file: RETIREMENT, needle: "const RIDE_READ_TABLES =", kind: "statement", models: "ClearsVanishedReviews (the reads a re-keyed ride takes again)" },
   { file: REPLAN, needle: "async function runGlobalReplan(", kind: "block", models: "SyncStores; StoreRebuilds; ReplanHonoursRetirement; ClearsVanishedReviews" },
