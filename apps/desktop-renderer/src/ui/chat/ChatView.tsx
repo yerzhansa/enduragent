@@ -100,6 +100,8 @@ export function ChatView(): ReactElement {
   const [decisionCustomOpen, setDecisionCustomOpen] = useState(false);
   const [planCreationEditorOpen, setPlanCreationEditorOpen] = useState(false);
   const [planChangeEditorOpen, setPlanChangeEditorOpen] = useState(false);
+  const [prefillReveal, setPrefillReveal] = useState(0);
+  const revealedPrefill = useRef(0);
   const [visiblePendingKeys, setVisiblePendingKeys] = useState<readonly string[]>([]);
   const [navigatingKey, setNavigatingKey] = useState<PendingNavigation["key"] | null>(null);
   const activeView = useEnduragentStore((state) => state.activeView);
@@ -200,6 +202,7 @@ export function ChatView(): ReactElement {
   useEffect(() => {
     if (prefill === null) return;
     clearPrefill(prefill.revision);
+    setPrefillReveal((current) => current + 1);
     const inFlight = composer.current?.sending() ?? null;
     const current = composerDraft.current === inFlight ? "" : composerDraft.current;
     if (prefill.mode === "plan-change") {
@@ -231,6 +234,13 @@ export function ChatView(): ReactElement {
     const next = base.trim().length === 0 ? prefill.text : `${base}\n\n${prefill.text}`;
     applyComposerDraft(next, true);
   }, [prefill, clearPrefill, actions, applyComposerDraft, setPlanChangeDraft]);
+  useEffect(() => {
+    if (activeView !== "chat" || revealedPrefill.current === prefillReveal) return;
+    revealedPrefill.current = prefillReveal;
+    const target = conversation.current;
+    if (target !== null) target.scrollTop = target.scrollHeight;
+    composer.current?.revealEnd();
+  }, [activeView, prefillReveal]);
   const mountedView = useRef(activeView);
   const previousConversationTop = useRef<number | null>(null);
   const pending = useMemo(

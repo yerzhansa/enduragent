@@ -1,7 +1,7 @@
 import type { PlanCalendarRideDecision } from "@enduragent/coach-contract";
 import type { DesktopCoachClientProvider } from "../coach-client";
 import { localTodayDateKey } from "../calendar/dates";
-import { planChangePendingCheck } from "../state/chat-slice";
+import { planChangePendingCheck, planChangePendingInLibrary } from "../state/chat-slice";
 import { setManualSyncFocusTarget } from "../state/manual-sync-focus";
 import type { EnduragentState, useEnduragentStore } from "../state/store";
 import { createActivityReviewController } from "./controller";
@@ -23,7 +23,7 @@ function shownRideId(state: EnduragentState): string | null {
 function askCoach(store: typeof useEnduragentStore, draft: string): void {
   const state = store.getState();
   if (
-    state.planChange.textRouting &&
+    (state.planChange.textRouting || planChangePendingInLibrary(state.planLibrary.value)) &&
     !state.planChange.busy &&
     planChangePendingCheck(state.planChange, state.planLibrary.value) === null
   ) {
