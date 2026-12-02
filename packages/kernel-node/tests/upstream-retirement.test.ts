@@ -145,6 +145,40 @@ ORDER BY sr.external_id`)
     expect(await value.shown()).toEqual(["i70", "i81", "i82"]);
   });
 
+  it("adds a new ride on the incremental path after a retirement and keeps the retired one out", async () => {
+    const value = await fresh();
+    await value.runtime.importBatchWithReport({
+      files: [],
+      platform_records: [
+        await value.ride("i81", "1998-07-13"),
+        await value.ride("i82", "1998-07-14"),
+      ],
+    });
+    await value.runtime.reconcileUpstreamWindow({
+      ...WINDOW,
+      presentExternalIds: ["i81"],
+      retiredAtMs: RETIRED_AT_MS,
+    });
+    const phases: string[] = [];
+    await value.runtime.importBatchWithReport(
+      { files: [], platform_records: [await value.ride("i85", "1998-07-16")] },
+      {
+        measurePhase: (phase, work) => {
+          phases.push(phase);
+          return work();
+        },
+      },
+    );
+    expect(phases, "the phases the import of one new ride ran").not.toContain("archive-decode");
+    expect(await value.shown()).toEqual(["i81", "i85"]);
+    expect(
+      await value.store.get(
+        "SELECT workout_key, session_key FROM source_record WHERE external_id='i82'",
+      ),
+    ).toEqual({ workout_key: null, session_key: null });
+    expect(await value.sessions()).toBe(2);
+  });
+
   it("drops the verdict, note, file read and stream check of a retired ride and keeps the others", async () => {
     const value = await fresh();
     await value.runtime.importBatchWithReport({
