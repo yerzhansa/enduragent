@@ -543,6 +543,7 @@ export function CalendarView(): ReactElement {
   const { say } = usePhrasebook();
   const state = useEnduragentStore((store) => store.calendar);
   const actions = useEnduragentStore((store) => store.calendarActions);
+  const reviewActions = useEnduragentStore((store) => store.activityReviewActions);
   const approval = useEnduragentStore((store) => store.calendarApproval);
   const change = useEnduragentStore((store) => store.calendarChange);
   const changeActions = useEnduragentStore((store) => store.calendarChangeActions);
@@ -696,6 +697,7 @@ export function CalendarView(): ReactElement {
                 if (changed) changeActions?.open(planId, planWorkoutId);
                 else workoutActions?.open(planId, planWorkoutId);
               }}
+              onOpenActivity={(activityId) => reviewActions?.openRide(activityId)}
               moving={movingView(state.read, move) ?? landing}
               onMove={(workoutId, toDateKey) => {
                 const planId = state.read.plan?.planId;

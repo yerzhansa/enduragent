@@ -19,7 +19,13 @@ export function refreshOpenFtpQuestion(
   store: typeof useEnduragentStore,
   refresh: () => void,
 ): void {
-  if (store.getState().chat.planCreation?.openQuestion?.kind === "ftp-question") refresh();
+  const planCreation = store.getState().chat.planCreation;
+  if (
+    planCreation?.openQuestion?.kind === "ftp-question" ||
+    planCreation?.answeredSummaries.some((summary) => summary.answerKey === "ftp") === true
+  ) {
+    refresh();
+  }
 }
 
 export function refreshOpenCalendarPage(store: typeof useEnduragentStore): void {

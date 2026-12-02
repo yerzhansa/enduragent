@@ -75,6 +75,7 @@ function ftpRead(extra: Partial<PlanCalendarFtpRead> = {}): PlanCalendarFtpRead 
 
 function reviewActions(): ActivityReviewActions {
   return {
+    openRide: vi.fn(),
     refresh: vi.fn(),
     select: vi.fn(),
     change: vi.fn(),
@@ -147,7 +148,15 @@ function showTargets(letter: string): void {
 }
 
 function ready(read: PlanCalendarFtpRead, extra: Partial<FtpPanelState> = {}): FtpPanelState {
-  return { kind: "ready", read, open: true, busy: null, notice: "none", ...extra } as FtpPanelState;
+  return {
+    kind: "ready",
+    read,
+    open: true,
+    busy: null,
+    notice: "none",
+    sheetRead: "fresh",
+    ...extra,
+  } as FtpPanelState;
 }
 
 function text(element: Element | null): string {
@@ -519,6 +528,27 @@ describe("the FTP history panel", () => {
     expect(screen.getByRole("heading", { name: "FTP", level: 2 })).toHaveFocus();
     show(ready(ftpRead(), { open: false }), undefined, bound);
     expect(opener).toHaveFocus();
+  });
+
+  it("shows only the reading line while the FTP is read again on open, with no FTP or answers", () => {
+    show(ready(ftpRead({ proposal: DRIFT }), { sheetRead: "checking" }));
+    render(<ActivityReviewView />);
+    const sheet = screen.getByRole("complementary", { name: "FTP" });
+    expect(within(sheet).getByRole("status")).toHaveTextContent("Reading your FTP…");
+    expect(sheet.querySelector("[data-ftp-current]")).toBeNull();
+    expect(within(sheet).queryByRole("region", { name: "The coach’s FTP proposal" })).toBeNull();
+    expect(within(sheet).queryByRole("button", { name: "Use 288 W from today" })).toBeNull();
+  });
+
+  it("says the FTP could not be read when the read on open fails, with no FTP or answers", () => {
+    show(ready(ftpRead({ proposal: DRIFT }), { sheetRead: "failed" }));
+    render(<ActivityReviewView />);
+    const sheet = screen.getByRole("complementary", { name: "FTP" });
+    expect(within(sheet).getByRole("alert")).toHaveTextContent(
+      "Your FTP could not be read. Close this and try again.",
+    );
+    expect(sheet.querySelector("[data-ftp-current]")).toBeNull();
+    expect(within(sheet).queryByRole("region", { name: "The coach’s FTP proposal" })).toBeNull();
   });
 
   it("says when intervals.icu did not answer", () => {

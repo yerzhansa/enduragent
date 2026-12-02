@@ -1,5 +1,13 @@
 # @enduragent/sport-duathlon
 
+## 0.0.8
+
+### Patch Changes
+
+- e9a83f0: User-facing: This update includes security fixes and behind-the-scenes updates across the desktop app and coach.
+
+  Consolidate Dependabot npm security patches and routine dependency updates, including `i18next` v26 and transitive runtime security fixes.
+
 ## 0.0.7
 
 ### Patch Changes
