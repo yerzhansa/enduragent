@@ -286,8 +286,6 @@
     "packages/sport-cycling/src/feasibility.ts": 18,
     "packages/sport-cycling/src/intervals-serializer.ts": 3,
     "packages/sport-cycling/src/migrate.ts": 1,
-    "packages/sport-cycling/src/periodization.ts": 30,
-    "packages/sport-cycling/src/plan-builder.ts": 24,
     "packages/sport-cycling/src/reference/cycling-adapter.ts": 7,
     "packages/sport-cycling/src/reference/dfa-a1.ts": 4,
     "packages/sport-cycling/src/reference/power-curve-delta.ts": 3,

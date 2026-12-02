@@ -1519,17 +1519,13 @@ describe("race-window protection", () => {
     await applyChange(test, inverse.change.changeId, 2, "apply-restoration");
   });
 
-  it("allows increases dated outside the window while today is inside it", async () => {
+  it("has no training after race day to take off or restore while today is inside the window", async () => {
     const test = await activatedPlan(() => 19980903, undefined, "1998-09-03");
+    expect((await test.workouts()).map((row) => [row.date_key, row.name])).toEqual([
+      [19980903, "Autumn ride"],
+    ]);
     const forward = await test.preview({ kind: "weekday-unavailable", day: 6 });
-    await applyChange(test, forward.change.changeId, 1, "reduce-training");
-    const inverse = await test.preview(
-      { kind: "inverse", changeId: forward.change.changeId },
-      "restore-training",
-      2,
-    );
-    expect(inverse.change.diff.every((row) => row.after?.date === "1998-09-05")).toBe(true);
-    await applyChange(test, inverse.change.changeId, 2, "apply-restoration");
+    expect(forward.change.diff).toEqual([]);
   });
 
   it("rechecks an inverse when today enters the window and preserves pending state, cancel, and replay", async () => {

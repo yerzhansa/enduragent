@@ -125,10 +125,14 @@ async function keptAWeekFromToday(test: Harness) {
   const today = long
     .filter((entry) => entry.dateKey >= test.today())
     .sort((left, right) => left.dateKey - right.dateKey)
-    .find((entry) => long.some((other) => other.dateKey === addCivilDays(entry.dateKey, 7)));
+    .find((entry) =>
+      long.some(
+        (other) => other.dateKey === addCivilDays(entry.dateKey, 7) && other.durationS !== 5_100,
+      ),
+    );
   const event = long.find((entry) => entry.dateKey === addCivilDays(today?.dateKey ?? 0, 7));
   if (today === undefined || event === undefined)
-    throw new Error("Expected two long workouts on one weekday a week apart");
+    throw new Error("Expected two long workouts on one weekday a week apart, the later not 85 min");
   while (test.today() < today.dateKey) test.advanceDay();
   const planWorkoutId = event.externalId?.split(":").at(-1) ?? "";
   test.calendar.editByAthlete(event.id, { durationS: 5_100 });

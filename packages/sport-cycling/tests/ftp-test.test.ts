@@ -126,9 +126,9 @@ describe("the FTP test workout", () => {
 });
 
 describe("placing the FTP test in a Chat Plan Draft", () => {
-  it("takes the first slot of the Plan and builds at version 4", () => {
+  it("takes the first slot of the Plan and builds at version 5", () => {
     const draft = build(input(testFirst));
-    expect(draft.builderVersion).toBe("4");
+    expect(draft.builderVersion).toBe("5");
     expect(draft.weeks[0]?.workouts).toMatchObject([
       {
         name: "FTP test",
@@ -139,11 +139,11 @@ describe("placing the FTP test in a Chat Plan Draft", () => {
         power: null,
         content: workoutContent("ftp-test", 60),
       },
-      { name: "Endurance ride", date: "1998-01-07", minutes: 60 },
+      { name: "Endurance ride", date: "1998-01-07", minutes: 100 },
       { name: "Long ride", date: "1998-01-10", minutes: 100 },
     ]);
     expect(tests(draft)).toHaveLength(1);
-    expect(workouts(draft).filter((workout) => workout.kind === "hard")).toHaveLength(3);
+    expect(hardCounts(draft)).toEqual([1, 1, 1, 0]);
   });
 
   it.each([
@@ -152,12 +152,12 @@ describe("placing the FTP test in a Chat Plan Draft", () => {
     { kind: "by-feel" },
     null,
   ] satisfies (CreationDraftInput["answers"]["ftp"] | null)[])(
-    "builds no test for the FTP answer %o, at version 4",
+    "builds no test for the FTP answer %o, at version 5",
     (ftp) => {
       const draft = build(input(ftp === null ? {} : { ftp }));
       expect(tests(draft)).toEqual([]);
-      expect(draft.builderVersion).toBe("4");
-      expect(draft.weeks[0]?.workouts[0]).toMatchObject({ name: "Controlled effort", minutes: 45 });
+      expect(draft.builderVersion).toBe("5");
+      expect(draft.weeks[0]?.workouts[0]).toMatchObject({ name: "Controlled effort", minutes: 90 });
     },
   );
 
@@ -168,7 +168,7 @@ describe("placing the FTP test in a Chat Plan Draft", () => {
         commitments: confirmed([{ kind: "weekday-duration", day: 1, minutes: 45 }]),
       }),
     );
-    expect(hardCounts(draft)).toEqual([1, 1, 1, 1]);
+    expect(hardCounts(draft)).toEqual([1, 1, 1, 0]);
     expect(draft.weeks[0]?.workouts).toMatchObject([
       {
         name: "Endurance ride",
@@ -449,7 +449,7 @@ describe("the FTP test through Plan Changes", () => {
   });
 
   it.each([
-    [{ kind: "hard-weekday", day: 1 }, ["Endurance ride", "1998-01-05", 60]],
+    [{ kind: "hard-weekday", day: 1 }, ["Endurance ride", "1998-01-05", 100]],
     [{ kind: "weekday-duration", day: 1, minutes: 45 }, ["Endurance ride", "1998-01-05", 45]],
     [{ kind: "weekday-unavailable", day: 1 }, null],
   ] satisfies [ScheduleIntent, unknown][])(
@@ -464,7 +464,7 @@ describe("the FTP test through Plan Changes", () => {
           ? [
               ["FTP test", "1998-01-07", 60],
               ["Long ride", "1998-01-10", 100],
-              ["Endurance ride", "1998-01-14", 60],
+              ["Endurance ride", "1998-01-14", 100],
             ]
           : [traded, ["FTP test", "1998-01-07", 60], ["Long ride", "1998-01-10", 100]],
       );
@@ -634,7 +634,7 @@ describe("the FTP test through Plan Changes", () => {
       rules: rules(value),
     });
     expect(tests(result.after)).toEqual([]);
-    expect(dated(result.after)).toContainEqual(["Long ride", "1998-01-10", 100]);
+    expect(dated(result.after)).toContainEqual(["Easy ride", "1998-01-10", 45]);
     expect(result.diff).toContainEqual({
       workoutId: "w1-ftp-test",
       before: tests(draft)[0],
@@ -690,30 +690,51 @@ describe("the FTP test through Plan Changes", () => {
   const weekMinutes = (draft: CreationDraft) =>
     draft.weeks.map((week) => week.workouts.reduce((sum, workout) => sum + workout.minutes, 0));
 
-  it("swaps the test in for a full flexible week's hard session at 3 hours a week", () => {
+  it("swaps the test in for the hard session of a flexible week with no room to add it, at 3 hours a week", () => {
     const value = input({
       availability: { ...flexible, weeklyHoursLimit: 3, longestWorkoutHours: 1 },
     });
     const { draft, after, diff } = clubRace(value);
-    expect(weekMinutes(draft).slice(1)).toEqual([165, 165, 165]);
+    expect(weekMinutes(draft).slice(1)).toEqual([150, 180, 105]);
     expect(tests(after)).toEqual([
       expect.objectContaining({ ...fullTest, date: "1998-01-12", pinned: true }),
     ]);
-    expect(weekMinutes(after).slice(1)).toEqual([180, 165, 165]);
-    expect(hardCounts(after)).toEqual([0, 1, 1, 1]);
+    expect(weekMinutes(after).slice(1)).toEqual([160, 180, 105]);
+    expect(hardCounts(after)).toEqual([0, 1, 1, 0]);
     expect(diff).toContainEqual({
       workoutId: "w2-template-1",
-      before: expect.objectContaining({ name: "Controlled effort", kind: "hard", minutes: 45 }),
+      before: expect.objectContaining({ name: "Controlled effort", kind: "hard", minutes: 50 }),
       after: null,
     });
   });
 
   it("removes the test when no week has room for it within its hours, even with the swap", () => {
     const value = input({ availability: { ...flexible, weeklyHoursLimit: 3 } });
-    const { draft, after, diff } = clubRace(value);
-    expect(weekMinutes(after)).toEqual([expect.any(Number), 180, 180, 180]);
-    expect(tests(after)).toEqual([]);
-    expect(diff).toContainEqual({
+    const cut = { kind: "weekly-duration", hours: 2.5 } as const;
+    const draft = applyScheduleIntent({
+      draft: testDraft(value),
+      intent: cut,
+      todayDateKey: 19980105,
+      rules: rules(value),
+    }).after;
+    expect(tests(draft)).toMatchObject([{ date: "1998-01-05" }]);
+    const result = applySupportingEventIntent({
+      draft,
+      intent: {
+        kind: "supporting-event",
+        operation: "add",
+        name: "Club race",
+        date: "1998-01-10",
+        role: "Important",
+      },
+      eventId: "club",
+      todayDateKey: 19980105,
+      rules: { ...rules(value), changes: [cut] },
+    });
+    if (result.status !== "changed") throw new Error(result.explanation);
+    expect(weekMinutes(result.after).slice(1)).toEqual(weekMinutes(draft).slice(1));
+    expect(tests(result.after)).toEqual([]);
+    expect(result.diff).toContainEqual({
       workoutId: "w1-ftp-test",
       before: tests(draft)[0],
       after: null,
@@ -725,11 +746,12 @@ describe("the FTP test through Plan Changes", () => {
     const value = input({
       availability: {
         mode: "fixed",
-        weeklyHoursLimit: 6,
+        weeklyHoursLimit: 3,
         longestWorkoutHours: 2,
         usableWeekdays: [1, 2, 3, 4, 6],
       },
       restriction: { kind: "max-duration", hours: 0.75, endDate: "1998-01-07" },
+      commitments: confirmed([{ kind: "hard-weekday", day: 6 }]),
     });
     const race = (draft: CreationDraft, date: string) => {
       const result = applySupportingEventIntent({
@@ -751,7 +773,7 @@ describe("the FTP test through Plan Changes", () => {
     const draft = testDraft(value);
     expect(tests(draft)).toMatchObject([{ date: "1998-01-12" }]);
     const first = race(draft, "1998-01-17").after;
-    expect(tests(first)).toMatchObject([{ date: "1998-01-19" }]);
+    expect(tests(first)).toMatchObject([{ date: "1998-01-20" }]);
     const second = race(first, "1998-01-24").after;
     const [moved] = tests(second);
     expect(moved).toMatchObject({ date: "1998-01-26" });
@@ -781,7 +803,7 @@ describe("the FTP test through Plan Changes", () => {
       rules: rules(pool),
     });
     if (result.status !== "changed") throw new Error(result.explanation);
-    expect(hardCounts(result.after)).toEqual([0, 1, 1, 1]);
+    expect(hardCounts(result.after)).toEqual([0, 1, 1, 0]);
     expect(result.after.weeks[1]?.workouts).toContainEqual(
       expect.objectContaining({ id: "w2-template-1", name: "Endurance ride", kind: "endurance" }),
     );
@@ -820,11 +842,12 @@ describe("the FTP test through Plan Changes", () => {
       const value = input({
         availability: {
           mode: "fixed",
-          weeklyHoursLimit: 6,
+          weeklyHoursLimit: 3,
           longestWorkoutHours: 2,
           usableWeekdays: [1, 2, 3, 4, 6],
         },
         restriction: { kind: "max-duration", hours: 0.75, endDate: "1998-01-07" },
+        commitments: confirmed([{ kind: "hard-weekday", day: 6 }]),
       });
       const draft = testDraft(value);
       expect(tests(draft)).toMatchObject([{ date: "1998-01-12" }]);
@@ -835,11 +858,11 @@ describe("the FTP test through Plan Changes", () => {
         completedWorkoutIds,
         rules: rules(value),
       }).after;
-      expect(hardCounts(after)).toEqual([1, 1, 1, 1]);
+      expect(hardCounts(after)).toEqual([1, 1, 1, 0]);
       expect(dated(after).slice(3, 6)).toEqual([
-        ["Endurance ride", "1998-01-12", 45],
         ["FTP test", "1998-01-13", 60],
-        ["Long ride", "1998-01-14", 100],
+        ["Endurance ride", "1998-01-14", 40],
+        ["Long ride", "1998-01-17", 75],
       ]);
     },
   );

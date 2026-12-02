@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildPlanSkeleton } from "../src/plan-builder.js";
+import { buildPlanSkeleton, periodizedWeeks } from "../src/plan-builder.js";
 import type { AthleteProfile } from "../src/schemas.js";
 
 function makeProfile(overrides: Partial<AthleteProfile> = {}): AthleteProfile {
@@ -84,5 +84,51 @@ describe("buildPlanSkeleton", () => {
     expect(plan.schedulePreferences?.scheduleType).toBe("fixed");
     expect(plan.schedulePreferences?.availableDays).toContain("sat");
     expect(plan.schedulePreferences?.keySessionDay).toBe("sat");
+  });
+});
+
+describe("periodizedWeeks", () => {
+  it("lays out the skeleton's phases week by week with recovery weeks and a taper", () => {
+    const weeks = periodizedWeeks(
+      makeProfile({ goalType: "race", raceType: "other", experienceLevel: "intermediate" }),
+      7,
+    );
+    expect(weeks.map((week) => week.focus)).toEqual([
+      "vo2max",
+      "vo2max",
+      "vo2max",
+      "recovery",
+      "aerobic_development",
+      "race_prep",
+      "taper",
+    ]);
+    expect(weeks.map((week) => Math.round(week.load * 100))).toEqual([87, 87, 87, 61, 96, 100, 52]);
+  });
+
+  it("puts a recovery week after every two build weeks for a beginner and never right before the taper", () => {
+    const weeks = periodizedWeeks(
+      makeProfile({ goalType: "race", raceType: "gran_fondo", experienceLevel: "beginner" }),
+      9,
+    );
+    expect(weeks.map((week) => week.focus === "recovery")).toEqual([
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+    ]);
+    expect(weeks.slice(-2).map((week) => week.focus)).toEqual(["taper", "taper"]);
+  });
+
+  it("has no taper without a race and peaks at a load of 1", () => {
+    const weeks = periodizedWeeks(makeProfile(), 12);
+    expect(weeks).toHaveLength(12);
+    expect(weeks.some((week) => week.focus === "taper")).toBe(false);
+    expect(Math.max(...weeks.map((week) => week.load))).toBe(1);
+    for (const week of weeks) expect(week.load).toBeGreaterThan(0);
   });
 });

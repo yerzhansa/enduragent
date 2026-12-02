@@ -8,6 +8,7 @@ import type {
   VolumeSummary,
   SchedulePreferences,
   VolumeTier,
+  CycleFocus,
 } from "./schemas.js";
 import { calculateCyclingZones, ZONE_DESCRIPTIONS } from "./zones.js";
 import {
@@ -21,10 +22,6 @@ import {
   BUILD_RECOVERY_RATIOS,
   type PeriodizationModel,
 } from "./periodization.js";
-
-// ============================================================================
-// MAIN ENTRY POINT
-// ============================================================================
 
 export interface BuildPlanSkeletonOptions {
   readonly id?: string;
@@ -76,21 +73,52 @@ export function buildPlanSkeleton(
   };
 }
 
-// ============================================================================
-// HELPERS
-// ============================================================================
-
 function toISO(dateStr: string): string {
   if (dateStr.includes("T")) return dateStr;
   return `${dateStr}T00:00:00.000Z`;
 }
 
-// ============================================================================
-// PHASE BUILDING
-// ============================================================================
+export type PeriodizationProfile = Pick<
+  AthleteProfile,
+  | "experienceLevel"
+  | "volumeTier"
+  | "goalType"
+  | "raceType"
+  | "scheduleType"
+  | "availableDays"
+  | "sessionsPerWeek"
+>;
+
+export interface PeriodizedWeek {
+  readonly focus: CycleFocus;
+  readonly load: number;
+}
+
+export function periodizedWeeks(
+  profile: PeriodizationProfile,
+  totalWeeks: number,
+): PeriodizedWeek[] {
+  const phases = buildPhases(profile, totalWeeks, selectPeriodizationModel(profile, totalWeeks), 7);
+  const taper = phases.at(-1)?.focus === "taper" ? (phases.at(-1)?.durationWeeks ?? 0) : 0;
+  const weeks = phases.flatMap((phase, index) =>
+    Array.from({ length: phase.durationWeeks }, () => ({
+      focus: phase.focus,
+      multiplier: phaseVolumeMultiplier(index, phases.length, taper > 0),
+    })),
+  );
+  const lastBeforeTaper = taper > 0 ? weeks.length - taper - 1 : Number.NaN;
+  const { build } = BUILD_RECOVERY_RATIOS[profile.experienceLevel];
+  const shaped = weeks.map((week, index) =>
+    week.focus !== "taper" && (index + 1) % (build + 1) === 0 && index !== lastBeforeTaper
+      ? { focus: "recovery" as const, multiplier: VOLUME_PROGRESSION.recovery }
+      : week,
+  );
+  const peak = Math.max(...shaped.map((week) => week.multiplier));
+  return shaped.map((week) => ({ focus: week.focus, load: week.multiplier / peak }));
+}
 
 function buildPhases(
-  profile: AthleteProfile,
+  profile: PeriodizationProfile,
   totalWeeks: number,
   model: PeriodizationModel,
   cycleLength: number,
@@ -171,10 +199,6 @@ function distributeWeeks(rawWeeks: number[], total: number): number[] {
   return rounded;
 }
 
-// ============================================================================
-// VOLUME TARGETS
-// ============================================================================
-
 function computeVolumeTargets(
   volumeTier: VolumeTier,
   phaseIndex: number,
@@ -189,16 +213,7 @@ function computeVolumeTargets(
   );
   const baseHours = (tierData.hoursPerWeek.min + tierData.hoursPerWeek.max) / 2;
 
-  let multiplier: number;
-  if (phaseIndex === totalPhases - 1 && totalPhases > 1) {
-    multiplier = hasTaper ? VOLUME_PROGRESSION.taper : VOLUME_PROGRESSION.peak;
-  } else if (phaseIndex === totalPhases - 2 && totalPhases > 2) {
-    multiplier = VOLUME_PROGRESSION.peak;
-  } else if (phaseIndex === 0) {
-    multiplier = VOLUME_PROGRESSION.base;
-  } else {
-    multiplier = VOLUME_PROGRESSION.build;
-  }
+  const multiplier = phaseVolumeMultiplier(phaseIndex, totalPhases, hasTaper);
 
   let sessions = Math.max(1, Math.round(baseSessions * multiplier));
   if (maxSessions !== undefined) {
@@ -211,9 +226,13 @@ function computeVolumeTargets(
   };
 }
 
-// ============================================================================
-// ZONE TABLES
-// ============================================================================
+function phaseVolumeMultiplier(phaseIndex: number, totalPhases: number, hasTaper: boolean): number {
+  if (phaseIndex === totalPhases - 1 && totalPhases > 1) {
+    return hasTaper ? VOLUME_PROGRESSION.taper : VOLUME_PROGRESSION.peak;
+  }
+  if (phaseIndex === totalPhases - 2 && totalPhases > 2) return VOLUME_PROGRESSION.peak;
+  return phaseIndex === 0 ? VOLUME_PROGRESSION.base : VOLUME_PROGRESSION.build;
+}
 
 function buildZoneTables(profile: AthleteProfile): SportZonesTable[] {
   const zones = calculateCyclingZones(profile.ftpWatts);
@@ -228,10 +247,6 @@ function buildZoneTables(profile: AthleteProfile): SportZonesTable[] {
     },
   ];
 }
-
-// ============================================================================
-// TESTING PROTOCOLS
-// ============================================================================
 
 function buildTestingProtocols(phases: TrainingPlanPhase[]): TestingProtocol[] {
   const totalCycles = phases.reduce((sum, p) => sum + p.durationCycles, 0);
@@ -256,10 +271,6 @@ function buildTestingProtocols(phases: TrainingPlanPhase[]): TestingProtocol[] {
     },
   ];
 }
-
-// ============================================================================
-// VOLUME SUMMARY
-// ============================================================================
 
 function buildVolumeSummary(phases: TrainingPlanPhase[]): VolumeSummary {
   let totalPlanHours = 0;
@@ -291,10 +302,6 @@ function buildVolumeSummary(phases: TrainingPlanPhase[]): VolumeSummary {
       INTENSITY_DISTRIBUTIONS[firstFocus] ?? INTENSITY_DISTRIBUTIONS.general_fitness,
   };
 }
-
-// ============================================================================
-// SCHEDULE PREFERENCES
-// ============================================================================
 
 function buildSchedulePreferences(profile: AthleteProfile): SchedulePreferences {
   return {
