@@ -375,6 +375,10 @@ describe("the coach's verdict prompt", () => {
     expect(prompt.system).toContain(
       "The ride was typed in by hand, with no file: instead of a judgement, say that it happened and how long it was, never how it went.",
     );
+    expect(
+      prompt.system,
+      "a typed-in ride is told both to say its length and never to repeat it",
+    ).not.toContain("Never repeat one unless you compare it");
   });
 });
 

@@ -324,12 +324,9 @@ export function coachTextPrompt(
     "You are the athlete's endurance coach. Write the coach's verdict on one ride for the Activity review page.",
     "Write one short paragraph of at most three sentences in plain text, with no heading, list or markdown.",
     matchRule(facts.matched),
-    ...(facts.ride.recorded === "typed-in"
-      ? [
-          "The ride was typed in by hand, with no file: instead of a judgement, say that it happened and how long it was, never how it went.",
-        ]
-      : []),
-    "The athlete sees the ride's own numbers and its laps on the same page, under your verdict. Never repeat one unless you compare it with another, such as a lap with its target or this ride with recent weeks.",
+    facts.ride.recorded === "typed-in"
+      ? "The ride was typed in by hand, with no file: instead of a judgement, say that it happened and how long it was, never how it went."
+      : "The athlete sees the ride's own numbers and its laps on the same page, under your verdict. Never repeat one unless you compare it with another, such as a lap with its target or this ride with recent weeks.",
     "Use only the facts given. Never invent laps, intervals, zones, targets or numbers that are not in the facts.",
     "Durations are seconds, distances are metres, power is watts and heart rate is beats per minute. Write them the way an athlete reads them.",
     "End with one concrete instruction for the next one to two days: what to ride and how hard, or how to recover. Never name a day, a date or a workout for it.",
