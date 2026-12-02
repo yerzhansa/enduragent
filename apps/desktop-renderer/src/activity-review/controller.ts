@@ -25,7 +25,7 @@ export type ActivityReviewState =
 export const ACTIVITY_REVIEW_START: ActivityReviewState = Object.freeze({ kind: "loading" });
 
 export interface ActivityReviewController {
-  open(): Promise<void>;
+  open(activityId?: string | null): Promise<void>;
   refresh(): Promise<void>;
   select(activityId: string): void;
   change(): void;
@@ -77,16 +77,20 @@ export function createActivityReviewController(
     if (!deciding) update({ choices, saving: "idle" });
   };
 
-  const load = async (open: boolean): Promise<void> => {
+  const load = async (open: boolean, target: string | null = null): Promise<void> => {
     generation += 1;
     const mine = generation;
     const before = state;
     const reset = open && !deciding;
-    if (before.kind === "ready") {
+    const opened = reset ? target : null;
+    if (
+      before.kind === "ready" &&
+      (opened === null || before.read.rides.some((ride) => ride.activityId === opened))
+    ) {
       publish({
         ...before,
         refresh: "refreshing",
-        ...(reset ? { selectedId: null, choices: "closed", saving: "idle" } : {}),
+        ...(reset ? { selectedId: opened, choices: "closed", saving: "idle" } : {}),
       });
     } else publish({ kind: "loading" });
     let result: PlanCalendarRpcResult | null;
@@ -107,7 +111,7 @@ export function createActivityReviewController(
       publish({
         kind: "ready",
         read: result,
-        selectedId: null,
+        selectedId: opened,
         refresh: "idle",
         choices: "closed",
         saving: "idle",
@@ -115,7 +119,7 @@ export function createActivityReviewController(
       return;
     }
     const shown = selectedRide(current.read, current.selectedId)?.activityId ?? null;
-    const selectedId = reset ? null : (selectedRide(result, shown)?.activityId ?? null);
+    const selectedId = reset ? opened : (selectedRide(result, shown)?.activityId ?? null);
     const same = selectedId === shown;
     publish({
       kind: "ready",
@@ -128,7 +132,7 @@ export function createActivityReviewController(
   };
 
   return {
-    open: () => load(true),
+    open: (activityId = null) => load(true, activityId),
     refresh: () => load(false),
     select(activityId) {
       if (state.kind !== "ready" || deciding) return;
