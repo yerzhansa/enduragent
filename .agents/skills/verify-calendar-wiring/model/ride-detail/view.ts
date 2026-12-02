@@ -14,6 +14,11 @@ export const state = (v: Vars) => {
     "Poll timer": timer?.armed === true ? `Armed for ${String(timer.ride)}` : "Idle",
     "Failed polls": String(v.failedPolls),
     "Laps tracking": String(v.lapsReadingFor),
+    Page: v.onReview === true ? "Activity review" : "Calendar",
+    "Rides list": `${String(v.listKind)}, selected ${String(v.listSel)}${
+      v.openPending === true ? `, read in flight for ${String(v.openSel)}` : ""
+    }`,
+    "Opened from Calendar": String(v.openTarget),
   };
 };
 
@@ -27,6 +32,8 @@ const STEP: Record<string, string> = {
   ReadResolvesOk: "an in-flight ride-plan-detail RPC succeeds",
   ReadResolvesFail: "an in-flight ride-plan-detail RPC fails",
   DisposeController: "Activity review wiring disposes",
+  OpenRideFromCalendar: "you click a ride on the Calendar (openRide -> controller.open(ride))",
+  RidesReadLands: "Activity review's rides read lands and publishes its selection",
 };
 
 export const step = (action: string) => STEP[action] ?? action;

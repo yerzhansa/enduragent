@@ -16,6 +16,7 @@ const WRITTEN_AT = new Date(1998, 7, 19, 7, 58).getTime();
 
 function actions(): ActivityReviewActions {
   return {
+    openRide: vi.fn(),
     refresh: vi.fn(),
     select: vi.fn(),
     change: vi.fn(),

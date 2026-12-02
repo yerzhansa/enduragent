@@ -1889,6 +1889,7 @@
     "calendar": {
       "activity": {
         "extra": "Extra",
+        "open": "Abrir {{name}} de {{day}} na Revisão de atividades",
         "untitled": "Pedalada"
       },
       "approve": {

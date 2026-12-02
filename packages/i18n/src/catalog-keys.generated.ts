@@ -1129,6 +1129,7 @@ export type CatalogKey =
   | "language.retry"
   | "language.saveFailed"
   | "plan.calendar.activity.extra"
+  | "plan.calendar.activity.open"
   | "plan.calendar.activity.untitled"
   | "plan.calendar.approve.approve"
   | "plan.calendar.approve.approveCount"

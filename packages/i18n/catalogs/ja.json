@@ -1872,6 +1872,7 @@
     "calendar": {
       "activity": {
         "extra": "追加",
+        "open": "{{day}}の{{name}}をアクティビティの確認で開く",
         "untitled": "ライド"
       },
       "approve": {

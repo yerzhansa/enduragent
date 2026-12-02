@@ -6596,6 +6596,10 @@
       "sourceHash": "2e4aaf05df1cbfb30a89bd189df147c7e70f2f46a698a95336b344c0ecb79041",
       "translatedBy": "model"
     },
+    "plan.calendar.activity.open": {
+      "sourceHash": "73c548e1c55db6bcb912a5f9a2efd655ed1b2698449026fa06c894aca6a04a84",
+      "translatedBy": "model"
+    },
     "plan.calendar.column.trainingWeek": {
       "sourceHash": "9bbcce48ab2c0166c5a8d26168e78eadf711b160aca6825353c74c0dc8acd24c",
       "translatedBy": "model"

@@ -1889,6 +1889,7 @@
     "calendar": {
       "activity": {
         "extra": "Extra",
+        "open": "{{name}} op {{day}} openen in Activiteitencontrole",
         "untitled": "Rit"
       },
       "approve": {

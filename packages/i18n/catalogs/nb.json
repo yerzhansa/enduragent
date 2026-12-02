@@ -1889,6 +1889,7 @@
     "calendar": {
       "activity": {
         "extra": "Ekstra",
+        "open": "Åpne {{name}} den {{day}} i Aktivitetsgjennomgang",
         "untitled": "Tur"
       },
       "approve": {
