@@ -4,7 +4,7 @@ EXTENDS Naturals
 \* Renderer controller/store wiring for Activity review's ride planned-vs-done detail,
 \* lap-read polling, file-landing refresh, and laps-landed notifications.
 \*
-\* Code anchors (sync commit 31f716ea2):
+\* Code anchors (sync commit 3bf151f01):
 \*   - apps/desktop-renderer/src/activity-review/ride-detail-controller.ts:
 \*       createRideDetailController (show, reopen, refresh, dispose, read, LAP_READ_FAILED_POLLS)
 \*   - apps/desktop-renderer/src/activity-review/wiring.ts:

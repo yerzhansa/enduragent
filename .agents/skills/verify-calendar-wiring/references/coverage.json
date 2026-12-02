@@ -1,5 +1,5 @@
 {
-  "syncCommit": "31f716ea2",
+  "syncCommit": "3bf151f01",
   "fingerprints": {
     "apps/desktop-renderer/src/page-wiring.ts :: export function refreshOpenFtpQuestion(": "55bf08146505",
     "apps/desktop-renderer/src/page-wiring.ts :: export function refreshOpenCalendarPage(": "35f514017649",
@@ -20,7 +20,7 @@
     "apps/desktop-renderer/src/activity-review/ride-detail-controller.ts :: dispose() {": "836d5c9b70d3",
     "apps/desktop-renderer/src/activity-review/wiring.ts :: const detail = createRideDetailController(": "217bf29b666d",
     "apps/desktop-renderer/src/activity-review/wiring.ts :: const review = createRideReviewController(": "98f147e63a83",
-    "apps/desktop-renderer/src/activity-review/wiring.ts :: const dispose = store.subscribe(": "263472369ea3",
+    "apps/desktop-renderer/src/activity-review/wiring.ts :: const dispose = store.subscribe(": "765704cd678d",
     "apps/desktop-renderer/src/activity-review/wiring.ts :: openRide: (activityId) =>": "9436d98ae5e2",
     "apps/desktop-renderer/src/activity-review/controller.ts :: open: (": "c51fd658dd1b",
     "apps/desktop-renderer/src/activity-review/controller.ts :: const load = async (": "d495a7fbd0df",
