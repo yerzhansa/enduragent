@@ -54,6 +54,9 @@ function baseline(value: unknown): IcuBaseline {
     planFingerprint: text(json.planFingerprint, "invalid-copy"),
     readBack: version(json.readBack),
     owner,
+    ...(json.planReadBack === undefined
+      ? {}
+      : { planReadBack: text(json.planReadBack, "invalid-copy") }),
   };
 }
 

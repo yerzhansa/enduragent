@@ -10,6 +10,7 @@ import {
   type PlanWorkoutContent,
 } from "@enduragent/coach-contract";
 import {
+  icuCopyHasKeptSteps,
   icuFingerprintParts,
   isEventPlanWorkout,
   outcomeCount,
@@ -369,7 +370,7 @@ async function readInside(
         todayDateKey: deps.todayDateKey,
       }),
       movedByYou: movedByYouOf(moves.get(workout.id), workout.dateKey),
-      ...contentOf(workout.structureJson),
+      ...(icuCopyHasKeptSteps(copy) ? {} : contentOf(workout.structureJson)),
       note: notes.get(workout.id) ?? null,
       noteEditable: noteEditable({
         dateKey: workout.dateKey,
