@@ -186,6 +186,7 @@ export const RETIREMENT_FLAGS: readonly FlagFact[] = [
       return (
         /\breadSessionCandidates\(/.test(replan) &&
         /\bsettleRideStateInTransaction\([^)]*finalKeyByCandidate\s*\)/.test(replan) &&
+        /if\s*\(\s*candidates\s*===\s*undefined\s*\|\|\s*now\.has\(activityId\)\s*\)\s*\{\s*stays\.add\(activityId\)/.test(settle) &&
         /else\s+if\s*\(\s*now\.size\s*===\s*0\s*\)\s*\{\s*removed\.push\(activityId\)/.test(settle) &&
         /clearRideState\(\s*store\s*,\s*activityId\s*,\s*RIDE_STATE_TABLES\s*\)/.test(settle) &&
         /claims\.get\(next\)\s*===\s*1\s*&&\s*!stays\.has\(next\)/.test(settle) &&
