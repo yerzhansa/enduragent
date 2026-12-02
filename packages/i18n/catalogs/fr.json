@@ -267,6 +267,7 @@
         "noCurrent": "intervals.icu n’a pas encore de FTP définie.",
         "notice": {
           "failed": "L’application n’a pas répondu, donc rien n’a changé. Réessaie.",
+          "notAllowed": "intervals.icu n’a pas laissé l’app modifier ta FTP, donc rien n’a changé. Reconnecte-toi pour l’autoriser.",
           "reading": "Lecture de ta FTP dans intervals.icu…",
           "refused": "La proposition a changé entre-temps. L’affichage montre maintenant la plus récente.",
           "unavailable": "intervals.icu n’a pas répondu, donc rien n’a changé. Réessaie.",
@@ -1911,6 +1912,7 @@
           "icuHas": "intervals.icu a maintenant une FTP : {{watts}} W. Tes entraînements l’utilisent, donc l’application ne définira pas {{chosen}} W.",
           "icuHasSame": "intervals.icu a déjà ta FTP de {{watts}} W, donc l’application n’a pas besoin de la définir.",
           "noRide": "intervals.icu n’a plus de paramètres pour le vélo. Ajoute le sport « Ride » dans tes paramètres de sport, puis réessaie.",
+          "notAllowed": "Ta FTP n’a pas été définie : intervals.icu n’a pas laissé l’app la modifier. Reconnecte-toi pour l’autoriser. Rien n’a encore été envoyé.",
           "sets": "Définit ta FTP à {{watts}} W dans intervals.icu"
         },
         "loginBody": "Les semaines suivantes ne partent que lorsque l’application est ouverte ; une fenêtre fermée ne pose pas de problème. Active cette option pour qu’elles partent à temps. C’est le même réglage que dans Paramètres.",

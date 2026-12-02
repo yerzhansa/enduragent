@@ -267,6 +267,7 @@
         "noCurrent": "In intervals.icu is nog geen FTP ingesteld.",
         "notice": {
           "failed": "De app reageerde niet, dus er is niets gewijzigd. Probeer het opnieuw.",
+          "notAllowed": "intervals.icu liet de app je FTP niet wijzigen, dus er is niets gewijzigd. Meld je opnieuw aan om het toe te staan.",
           "reading": "Je FTP wordt gelezen in intervals.icu…",
           "refused": "Het voorstel is intussen gewijzigd. Hier staat nu het nieuwste.",
           "unavailable": "intervals.icu reageerde niet, dus er is niets gewijzigd. Probeer het opnieuw.",
@@ -1911,6 +1912,7 @@
           "icuHas": "intervals.icu heeft nu een FTP: {{watts}} W. Je trainingen gebruiken die, dus de app stelt {{chosen}} W niet in.",
           "icuHasSame": "intervals.icu heeft je FTP van {{watts}} W al, dus de app hoeft die niet in te stellen.",
           "noRide": "intervals.icu heeft geen fietsinstellingen meer. Voeg de sport 'Ride' toe in je sportinstellingen en probeer het daarna opnieuw.",
+          "notAllowed": "Je FTP is niet ingesteld: intervals.icu liet de app hem niet wijzigen. Meld je opnieuw aan om het toe te staan. Er is nog niets verzonden.",
           "sets": "Stelt je FTP in intervals.icu in op {{watts}} W"
         },
         "loginBody": "Latere weken worden alleen verzonden terwijl de app draait; een gesloten venster is geen probleem. Zet dit aan zodat ze op tijd worden verzonden. Het is dezelfde schakelaar als in Instellingen.",

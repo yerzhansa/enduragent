@@ -51,7 +51,11 @@ export async function launch(
     calendar: ReturnType<typeof createMemoryPlanCalendar>,
   ) => Promise<string>,
   colorScheme: "light" | "dark" = "light",
-  options: { readonly waitForApprove?: boolean; readonly keepsDraftText?: boolean } = {},
+  options: {
+    readonly waitForApprove?: boolean;
+    readonly keepsDraftText?: boolean;
+    readonly extraEnv?: Readonly<Record<string, string>>;
+  } = {},
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "calendar-page-"));
   const calendar = createMemoryPlanCalendar();
@@ -75,6 +79,7 @@ export async function launch(
       reducedMotion: true,
       hidden: true,
       routeChatAttachmentComposer: true,
+      ...(options.extraEnv === undefined ? {} : { extraEnv: options.extraEnv }),
     });
     return {
       calendar,

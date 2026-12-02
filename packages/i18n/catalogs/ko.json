@@ -266,6 +266,7 @@
         "noCurrent": "intervals.icu에 아직 설정된 FTP가 없습니다.",
         "notice": {
           "failed": "앱이 응답하지 않아 아무것도 변경되지 않았습니다. 다시 시도하세요.",
+          "notAllowed": "intervals.icu가 앱의 FTP 변경을 허용하지 않아 아무것도 변경되지 않았습니다. 허용하려면 다시 로그인하세요.",
           "reading": "intervals.icu에서 FTP를 읽는 중…",
           "refused": "그사이 제안이 변경되었습니다. 이제 최신 제안이 표시됩니다.",
           "unavailable": "intervals.icu가 응답하지 않아 아무것도 변경되지 않았습니다. 다시 시도하세요.",
@@ -1892,6 +1893,7 @@
           "icuHas": "이제 intervals.icu에 FTP {{watts}} W가 설정되어 있습니다. 워크아웃에 이 값이 사용되므로 앱은 {{chosen}} W로 설정하지 않습니다.",
           "icuHasSame": "intervals.icu에 이미 내 FTP {{watts}} W가 설정되어 있으므로 앱이 설정할 필요가 없습니다.",
           "noRide": "intervals.icu에 더 이상 사이클링 설정이 없습니다. 스포츠 설정에서 “Ride”를 추가한 다음 다시 시도하세요.",
+          "notAllowed": "FTP가 설정되지 않았습니다. intervals.icu가 앱의 변경을 허용하지 않았습니다. 허용하려면 다시 로그인하세요. 아직 아무것도 전송되지 않았습니다.",
           "sets": "intervals.icu의 FTP를 {{watts}} W로 설정합니다"
         },
         "loginBody": "이후 주차는 앱이 실행 중일 때만 전송됩니다. 창은 닫혀 있어도 괜찮습니다. 제때 전송되도록 이 옵션을 켜세요. 설정에 있는 것과 같은 스위치입니다.",

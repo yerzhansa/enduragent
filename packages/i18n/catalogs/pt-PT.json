@@ -267,6 +267,7 @@
         "noCurrent": "O intervals.icu ainda não tem nenhum FTP definido.",
         "notice": {
           "failed": "A aplicação não respondeu, por isso nada mudou. Tenta novamente.",
+          "notAllowed": "O intervals.icu não deixou a app alterar o teu FTP, por isso nada mudou. Inicia sessão novamente para o permitir.",
           "reading": "A ler o teu FTP no intervals.icu…",
           "refused": "A proposta mudou entretanto. Aqui mostra-se agora a mais recente.",
           "unavailable": "O intervals.icu não respondeu, por isso nada mudou. Tenta novamente.",
@@ -1911,6 +1912,7 @@
           "icuHas": "O intervals.icu tem agora um FTP: {{watts}} W. Os teus treinos usam este valor, por isso a aplicação não vai definir {{chosen}} W.",
           "icuHasSame": "O intervals.icu já tem o teu FTP de {{watts}} W, por isso a aplicação não precisa de o definir.",
           "noRide": "O intervals.icu já não tem definições de ciclismo. Adiciona o desporto «Ride» nas tuas definições de desporto e tenta novamente.",
+          "notAllowed": "O teu FTP não foi definido: o intervals.icu não deixou a app alterá-lo. Inicia sessão novamente para o permitir. Ainda não foi enviado nada.",
           "sets": "Define o teu FTP no intervals.icu para {{watts}} W"
         },
         "loginBody": "As semanas seguintes só são enviadas enquanto a aplicação está em execução; não faz mal se a janela estiver fechada. Ativa isto para que sejam enviadas a tempo. É o mesmo interruptor que nas Definições.",
