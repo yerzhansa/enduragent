@@ -330,8 +330,6 @@ export function prepareActivityArtifact(
   return prepareActivityArtifactWithCrypto(artifact, repairSettings, createNodeCrypto());
 }
 
-// A file with the same bytes as a retired intervals.icu FIT file is that
-// ride again: the full rebuild keeps it out, as it keeps the retired file out.
 async function bringsRetiredFile(
   files: import("@enduragent/kernel/ingest").ImportBatch["files"],
   retiredRawFiles: ReadonlySet<string>,

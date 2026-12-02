@@ -32,9 +32,7 @@ export interface RetirementPlan {
 }
 
 const CIVIL_DATE = /^\d{4}-\d{2}-\d{2}$/u;
-// The athlete's verdict, note and plan match follow a ride to its new key.
 const RIDE_REVIEW_TABLES = ["activity_review", "plan_workout_match"] as const;
-// Reads of a ride's file and streams; a ride under a new key is read again.
 const RIDE_READ_TABLES = ["ride_file_lap", "ride_file_read", "ride_stream_check"] as const;
 const RIDE_STATE_TABLES = [...RIDE_READ_TABLES, ...RIDE_REVIEW_TABLES] as const;
 
@@ -208,7 +206,6 @@ function clusterSessions(json: string): readonly { candidates: string[]; seq: nu
   });
 }
 
-// Which candidates each stored session holds, from the incremental cluster cache.
 export async function readSessionCandidates(
   store: Pick<SqlReadStore, "all">,
   hashKey: HashKey,
@@ -236,7 +233,6 @@ async function clearRideState(
   }
 }
 
-// A key no session has: 64 hex digits, like a session key.
 function parkingKey(taken: Set<string>): string {
   for (let n = 1; ; n += 1) {
     const key = n.toString(16).padStart(64, "0");
@@ -253,14 +249,6 @@ async function moveReview(store: SqlStore, from: string, to: string): Promise<vo
   }
 }
 
-// After a reconcile's rebuild, by the candidates each reviewed key held before:
-// - every candidate left: the verdict, note, plan match and reads go;
-// - the candidates now share one other key that no ride keeps and no other key
-//   moves to: the verdict, note and plan match move there, and the reads go;
-// - otherwise (candidates split, two keys land on one, the key is kept, or the
-//   candidates are unknown) the rows stay where they were, unless another ride
-//   now has that key: then they leave it for a key no session has, so they
-//   never show on that ride.
 export async function settleRideStateInTransaction(
   store: SqlStore,
   before: ReadonlyMap<string, readonly string[]>,

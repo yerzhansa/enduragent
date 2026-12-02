@@ -34,8 +34,6 @@ function activity(ride: UpstreamRide) {
   };
 }
 
-// A synthetic intervals.icu for the coach's real reference capture: the
-// athlete profile, the activities in the asked window, and nothing else.
 export function createIntervalsCaptureFake(home: string) {
   const state = { rides: [] as UpstreamRide[] };
   let captures = 0;
