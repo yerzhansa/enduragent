@@ -264,8 +264,7 @@ export function icuCopyKeep(
           planFingerprint: adoptedPlanFingerprint,
           readBack: shown.version,
           owner: "athlete-edit",
-          planReadBack:
-            checked.card.baseline.planReadBack ?? checked.card.baseline.readBack.fingerprint,
+          ...planReadBackOf(checked.card.baseline),
         },
       },
       {
@@ -320,8 +319,15 @@ export function icuCopyWritten(copy: IcuCopy, receipt: IcuWriteReceipt): IcuCopy
       planFingerprint: receipt.planFingerprint,
       readBack: receipt.readBack,
       owner: kept,
+      ...(kept === "athlete-edit" ? { planReadBack: receipt.readBack.fingerprint } : {}),
     },
   };
+}
+
+function planReadBackOf(baseline: IcuBaseline): { readonly planReadBack?: string } {
+  if (baseline.planReadBack !== undefined) return { planReadBack: baseline.planReadBack };
+  if (baseline.owner === "plan") return { planReadBack: baseline.readBack.fingerprint };
+  return {};
 }
 
 export function icuCopyDeleted(copy: IcuCopy): IcuCopy {

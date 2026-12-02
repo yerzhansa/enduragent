@@ -59,6 +59,17 @@ function writesTo(test: Harness, eventId: number) {
   return test.calendar.updates.filter((update) => update.eventId === eventId);
 }
 
+async function freeDayAfter(test: Harness, planId: string, dateKey: number) {
+  const workouts = await createLegacyPlanRepository(test.store).readWorkouts(planId);
+  const busy = new Set([
+    ...workouts.map((workout) => workout.dateKey),
+    ...test.calendar.events.map((entry) => entry.dateKey),
+  ]);
+  let free = addCivilDays(dateKey, 1);
+  while (busy.has(free)) free = addCivilDays(free, 1);
+  return free;
+}
+
 describe("Keep your version of a workout whose steps changed in intervals.icu", () => {
   it("hides the Plan's steps on the card, and keeps them in the Plan", async () => {
     const { test, planId, planWorkoutId, event, sentSteps } = await sentWorkout();
@@ -188,5 +199,65 @@ describe("Keep your version of a workout whose steps changed in intervals.icu", 
       outcome: "kept",
     });
     expect((await cardOf(test, planWorkoutId)).content).toEqual(steps);
+  });
+
+  it("keeps the Plan's steps on the card when the athlete only moved the workout", async () => {
+    const { test, planId, planWorkoutId, event } = await sentWorkout();
+    const steps = (await cardOf(test, planWorkoutId)).content;
+    const free = await freeDayAfter(test, planId, event.dateKey);
+    test.calendar.editByAthlete(event.id, { dateKey: free });
+    await test.drain.kick();
+    expect(await choose(test, "keep-change", { planId, planWorkoutId })).toEqual({
+      status: "change-resolved",
+      outcome: "kept",
+    });
+    const card = await cardOf(test, planWorkoutId);
+    expect(card).toMatchObject({
+      dateKey: free,
+      copy: { kind: "on-intervals", owner: "athlete-edit" },
+    });
+    expect(card.content).toEqual(steps);
+  });
+
+  it("refuses a drag of a kept-steps workout and keeps its steps hidden", async () => {
+    const { test, planId, planWorkoutId, event, sentSteps } = await sentWorkout();
+    test.calendar.editByAthlete(event.id, { description: editedSteps(sentSteps) });
+    await test.drain.kick();
+    await choose(test, "keep-change", { planId, planWorkoutId });
+    const free = await freeDayAfter(test, planId, event.dateKey);
+    const before = writesTo(test, event.id).length;
+    expect(
+      await test.calendarOperations["plan.calendar"]({
+        action: "move-workout",
+        planId,
+        planWorkoutId,
+        toDateKey: free,
+        swap: false,
+      }),
+    ).toEqual({ status: "refused", reason: "workout-not-movable" });
+    await test.drain.kick();
+    expect(writesTo(test, event.id)).toHaveLength(before);
+    const card = await cardOf(test, planWorkoutId);
+    expect(card).toMatchObject({ dateKey: event.dateKey, copy: { owner: "athlete-edit" } });
+    expect(card.content).toBeUndefined();
+  });
+
+  it("hides the steps again when the athlete keeps new steps after a Put back", async () => {
+    const { test, planId, planWorkoutId, event, sentSteps } = await sentWorkout();
+    test.calendar.editByAthlete(event.id, { description: editedSteps(sentSteps) });
+    await test.drain.kick();
+    await choose(test, "keep-change", { planId, planWorkoutId });
+    test.calendar.editByAthlete(event.id, { description: editedSteps(sentSteps, "65-72%") });
+    await test.drain.kick();
+    await choose(test, "put-back", { planId, planWorkoutId });
+    expect((await cardOf(test, planWorkoutId)).content).toBeDefined();
+    test.calendar.editByAthlete(event.id, { description: editedSteps(sentSteps, "60-68%") });
+    await test.drain.kick();
+    expect(await choose(test, "keep-change", { planId, planWorkoutId })).toEqual({
+      status: "change-resolved",
+      outcome: "kept",
+    });
+    expect((await cardOf(test, planWorkoutId)).content).toBeUndefined();
+    expect(await storedSteps(test, planId, planWorkoutId)).toBeDefined();
   });
 });
