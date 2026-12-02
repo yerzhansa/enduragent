@@ -87,6 +87,7 @@ const FTP_READY: FtpPanelState = {
   open: false,
   busy: null,
   notice: "none",
+  sheetRead: "fresh",
 };
 
 function reviewOf(activityId: string): RideReviewState {
@@ -108,6 +109,7 @@ function reviewOf(activityId: string): RideReviewState {
 
 function actions(): ActivityReviewActions {
   return {
+    openRide: vi.fn(),
     refresh: vi.fn(),
     select: vi.fn(),
     change: vi.fn(),

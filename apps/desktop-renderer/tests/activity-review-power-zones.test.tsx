@@ -41,6 +41,7 @@ function sharesOf(seconds: readonly number[]) {
 
 function reviewActions(): ActivityReviewActions {
   return {
+    openRide: vi.fn(),
     refresh: vi.fn(),
     select: vi.fn(),
     change: vi.fn(),
