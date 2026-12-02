@@ -75,7 +75,7 @@ function deferred<T>() {
 function grant(overrides: Partial<IntervalsOAuthGrant> = {}): IntervalsOAuthGrant {
   return {
     credential: CREDENTIAL,
-    scope: "ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:READ",
+    scope: "ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:WRITE",
     athleteId: "101",
     athleteName: ATHLETE_NAME,
     ...overrides,

@@ -12,6 +12,7 @@ import { ACTIVITY_REVIEW_START } from "../src/activity-review/controller";
 import { FTP_PANEL_START, type FtpPanelState } from "../src/activity-review/ftp-controller";
 import { RIDE_DETAIL_NONE } from "../src/activity-review/ride-detail-controller";
 import type { ActivityReviewActions, FtpActions } from "../src/state/activity-review-slice";
+import { READY_ONBOARDING } from "../src/state/onboarding-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { ActivityReviewView } from "../src/ui/activity-review/ActivityReviewView";
 import { TODAY, planWorkout, ride, rideId, rides } from "./activity-review-fixture";
@@ -557,5 +558,38 @@ describe("the FTP history panel", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "intervals.icu did not answer, so nothing changed. Try again.",
     );
+  });
+
+  it("asks to sign in again when intervals.icu did not let the app change the FTP", async () => {
+    const user = userEvent.setup();
+    const connectTrainingData = vi.fn();
+    const before = useEnduragentStore.getState();
+    useEnduragentStore.setState({
+      onboarding: READY_ONBOARDING,
+      onboardingActions: { connectTrainingData } as never,
+    });
+    try {
+      show(ready(ftpRead({ proposal: DRIFT }), { notice: "not-allowed" }));
+      render(<ActivityReviewView />);
+      const alert = screen.getByRole("alert");
+      expect(alert).toHaveTextContent(
+        "intervals.icu did not let the app change your FTP, so nothing changed. Sign in again to allow it.",
+      );
+      expect(alert).not.toHaveTextContent("did not answer");
+      expect(alert).toHaveClass("text-xs", "text-warn");
+
+      await user.click(within(alert).getByRole("button", { name: "Sign in again" }));
+
+      expect(useEnduragentStore.getState().activeView).toBe("settings");
+      expect(connectTrainingData).toHaveBeenCalledOnce();
+    } finally {
+      act(() => {
+        useEnduragentStore.setState({
+          onboarding: before.onboarding,
+          onboardingActions: before.onboardingActions,
+          activeView: before.activeView,
+        });
+      });
+    }
   });
 });

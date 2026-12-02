@@ -266,7 +266,10 @@ export function createApproveController(deps: ApproveControllerDeps): ApproveCon
   return {
     pageOpened() {
       dismissed = "no";
-      if (state.kind === "ftp-failed" && state.cause === "signed-out") {
+      if (
+        state.kind === "ftp-failed" &&
+        (state.cause === "signed-out" || state.cause === "not-allowed")
+      ) {
         const { cause: _cause, ...choice } = state;
         publish({ ...choice, kind: "open" });
       }

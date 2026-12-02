@@ -41,6 +41,7 @@ export function dateKeyOfMsIn(timezone: () => string): (ms: number) => number {
 }
 
 const NO_ICU_SETTINGS: IcuSportSettingsPort = {
+  credentialKind: () => null,
   readRide: () => Promise.reject(new Error("Intervals credentials are required.")),
   writeRideFtp: () => Promise.reject(new Error("Intervals credentials are required.")),
 };

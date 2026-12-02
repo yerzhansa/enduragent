@@ -11,7 +11,12 @@ import {
 import { createPlanCalendarMirrorRepository } from "@enduragent/kernel/planning";
 import type { SqlStore } from "@enduragent/kernel/store";
 import { z } from "zod";
-import type { IcuRideSettings, IcuSportSettingsPort } from "./one-ftp-icu.js";
+import {
+  icuFailureKind,
+  signInMayNotChangeSettings,
+  type IcuRideSettings,
+  type IcuSportSettingsPort,
+} from "./one-ftp-icu.js";
 
 export interface PlanStartFtpChoice {
   readonly watts: number;
@@ -38,7 +43,6 @@ export interface PlanStartFtpAttempt {
 
 const RevisionSchema = z.object({ answeredSummaries: z.array(z.object({ answer: z.unknown() })) });
 const FtpAnswerSchema = z.object({ kind: z.literal("ftp"), ftp: PlanCreationFtpChoiceSchema });
-const FailureSchema = z.object({ cause: z.object({ kind: z.string() }) });
 const OutcomeRowSchema = z.discriminatedUnion("outcome", [
   z.object({
     outcome: z.enum(["attempted", "written", "icu-has"]),
@@ -130,9 +134,12 @@ export function startFtpBlock(
     : { kind: "icu-has", watts: icuWatts, chosenWatts: choice.watts };
 }
 
-export function startFtpFailure(error: unknown): PlanCalendarStartFtpFailure {
-  const parsed = FailureSchema.safeParse(error);
-  switch (parsed.success ? parsed.data.cause.kind : null) {
+export function startFtpFailure(
+  icu: IcuSportSettingsPort,
+  error: unknown,
+): PlanCalendarStartFtpFailure {
+  if (signInMayNotChangeSettings(icu, error)) return "not-allowed";
+  switch (icuFailureKind(error)) {
     case "NotFound":
       return "no-ride";
     case "Unauthorized":
@@ -166,7 +173,10 @@ export async function setPlanStartFtp(
       throw error;
     }
   };
-  const failed = (): PlanStartFtpStep => ({ kind: "failed", cause: startFtpFailure(failure) });
+  const failed = (): PlanStartFtpStep => ({
+    kind: "failed",
+    cause: startFtpFailure(icu, failure),
+  });
   const result = await writeIfUnchanged<IcuRideSettings, IcuRideSettings>({
     read: () => noting(() => icu.readRide()),
     alreadyWritten: (current) => current.ftpWatts === watts,

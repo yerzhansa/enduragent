@@ -278,6 +278,7 @@
         "noCurrent": "In intervals.icu ist noch keine FTP festgelegt.",
         "notice": {
           "failed": "Die App hat nicht geantwortet, daher wurde nichts geändert. Versuche es erneut.",
+          "notAllowed": "intervals.icu hat der App nicht erlaubt, deine FTP zu ändern, daher wurde nichts geändert. Melde dich erneut an, um es zu erlauben.",
           "reading": "Deine FTP wird in intervals.icu gelesen…",
           "refused": "Der Vorschlag hat sich inzwischen geändert. Hier wird jetzt der neueste Stand angezeigt.",
           "unavailable": "intervals.icu hat nicht geantwortet, daher wurde nichts geändert. Versuche es erneut.",
@@ -1922,6 +1923,7 @@
           "icuHas": "intervals.icu hat jetzt eine FTP: {{watts}} W. Deine Trainings verwenden sie, daher legt die App nicht {{chosen}} W fest.",
           "icuHasSame": "intervals.icu hat bereits deine FTP von {{watts}} W, daher muss die App sie nicht festlegen.",
           "noRide": "intervals.icu hat keine Radsport-Einstellungen mehr. Füge in deinen Sporteinstellungen die Sportart „Ride“ hinzu und versuche es dann erneut.",
+          "notAllowed": "Deine FTP wurde nicht festgelegt: intervals.icu hat der App nicht erlaubt, sie zu ändern. Melde dich erneut an, um es zu erlauben. Es wurde noch nichts gesendet.",
           "sets": "Legt deine FTP in intervals.icu auf {{watts}} W fest"
         },
         "loginBody": "Spätere Wochen werden nur gesendet, während die App läuft; ein geschlossenes Fenster ist kein Problem. Schalte das ein, damit sie pünktlich gesendet werden. Es ist derselbe Schalter wie in den Einstellungen.",

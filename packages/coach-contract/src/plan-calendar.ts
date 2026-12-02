@@ -37,7 +37,12 @@ export const PlanCalendarStartFtpSchema = z.discriminatedUnion("kind", [
 ]);
 export type PlanCalendarStartFtp = z.infer<typeof PlanCalendarStartFtpSchema>;
 
-export const PlanCalendarStartFtpFailureSchema = z.enum(["no-answer", "no-ride", "signed-out"]);
+export const PlanCalendarStartFtpFailureSchema = z.enum([
+  "no-answer",
+  "no-ride",
+  "signed-out",
+  "not-allowed",
+]);
 export type PlanCalendarStartFtpFailure = z.infer<typeof PlanCalendarStartFtpFailureSchema>;
 
 export const PLAN_START_FTP_SYNC_WAIT_MS = 20_000;

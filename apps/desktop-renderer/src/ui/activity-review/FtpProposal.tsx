@@ -9,6 +9,7 @@ import { Button } from "@enduragent/ui";
 import { useEffect, useId, useRef, type ReactElement, type RefObject } from "react";
 import type { FtpNotice } from "../../activity-review/ftp-controller";
 import type { FtpActions } from "../../state/activity-review-slice";
+import { IntervalsSignInAgainButton } from "../onboarding/IntervalsSignInAgainButton";
 import { useFtpText, type FtpText } from "./ftp-text";
 
 type Say = ReturnType<typeof usePhrasebook>["say"];
@@ -316,6 +317,19 @@ export function FtpNoticeLine(props: {
     return (
       <p ref={props.focusRef} tabIndex={-1} className="m-0 text-xs text-ok" role="status">
         {say("activity.review.ftp.notice.written", { watts: text.watts(props.current) })}
+      </p>
+    );
+  }
+  if (props.notice === "not-allowed") {
+    return (
+      <p
+        ref={props.focusRef}
+        tabIndex={-1}
+        className="m-0 flex flex-col items-start gap-1.5 text-xs text-warn"
+        role="alert"
+      >
+        <span>{say("activity.review.ftp.notice.notAllowed")}</span>
+        <IntervalsSignInAgainButton variant="outline" size="xs" />
       </p>
     );
   }
