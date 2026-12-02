@@ -363,3 +363,46 @@ describe("Plan a 20-minute test with Chat already mounted", () => {
     test.dispose();
   });
 });
+
+describe("Ask the coach puts the athlete at the end of the prepared draft", () => {
+  it("focuses the composer with the caret after the ride question", async () => {
+    const draft = "Please add a 20-minute FTP test to my Plan.\n\nAbout my ride on Thu 20 Aug?";
+    const test = started();
+    render(<ChatView />);
+    const user = userEvent.setup();
+    await user.type(composer(), "Please add a 20-minute FTP test to my Plan.");
+    act(() => {
+      composer().setSelectionRange(0, 0);
+      composer().blur();
+    });
+    act(() => store.getState().setActiveView("activity-review"));
+    await vi.waitFor(() => expect(store.getState().activityReview.kind).toBe("ready"), SETTLED);
+    act(() => store.getState().activityReviewActions?.askCoach("About my ride on Thu 20 Aug?"));
+    await waitFor(() => expect(composer()).toHaveValue(draft), SETTLED);
+    await waitFor(() => expect(composer()).toHaveFocus(), SETTLED);
+    expect([composer().selectionStart, composer().selectionEnd]).toEqual([
+      draft.length,
+      draft.length,
+    ]);
+    test.dispose();
+  });
+
+  it("focuses the composer with the caret after the Calendar card's Plan-change draft", async () => {
+    const draft = "Please change “Long endurance” on Wed 14 Jan:";
+    const test = started();
+    render(<ChatView />);
+    act(() => composer().blur());
+    act(() => {
+      store.getState().setActiveView("calendar");
+      store.getState().calendarWorkoutActions?.open(`${"0".repeat(25)}P`, `${"0".repeat(24)}11`);
+      store.getState().calendarWorkoutActions?.askCoach(draft);
+    });
+    await waitFor(() => expect(composer()).toHaveValue(draft), SETTLED);
+    await waitFor(() => expect(composer()).toHaveFocus(), SETTLED);
+    expect([composer().selectionStart, composer().selectionEnd]).toEqual([
+      draft.length,
+      draft.length,
+    ]);
+    test.dispose();
+  });
+});
