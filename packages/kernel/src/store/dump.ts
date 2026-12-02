@@ -97,6 +97,7 @@ export const DUMP_TABLES = [
   { table: "source_artifact", orderBy: "artifact_key" },
   { table: "source_record", orderBy: "id" },
   { table: "source_record_current", orderBy: "source_record_id" },
+  { table: "source_record_retirement", orderBy: "source_record_id" },
   { table: "source_record_revision", orderBy: "revision_id" },
   { table: "sport_settings", orderBy: "id" },
   { table: "stream", orderBy: "stream_key" },

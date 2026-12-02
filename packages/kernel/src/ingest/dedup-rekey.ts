@@ -8,19 +8,10 @@ import {
   createRawFileRepository,
   createSourceRecordRepository,
 } from "../store/source-repository.js";
-import type { DedupConfirmationRow, RawFileRow } from "../store/ports.js";
+import type { RawFileRow } from "../store/ports.js";
 import type { Candidate } from "./canonical-pick.js";
-import {
-  DEFAULT_TRANSITION_WINDOW_S,
-  planBrickAdjacency,
-  type SportSettingInput,
-} from "./brick-adjacency.js";
-import {
-  DEFAULT_TIER3_THRESHOLDS,
-  planDedup,
-  type DedupCandidateSummary,
-  type DedupPlan,
-} from "./dedup.js";
+import { DEFAULT_TRANSITION_WINDOW_S, type SportSettingInput } from "./brick-adjacency.js";
+import { DEFAULT_TIER3_THRESHOLDS, type DedupCandidateSummary } from "./dedup.js";
 import {
   buildPlatformPresentation,
   parseEnvelope,
@@ -30,23 +21,16 @@ import {
 import { FIT_INGEST_VERSION } from "./types.js";
 import { REPAIR_FIXERS, normalizeRepairFixerSettings, type RepairFixer } from "./repair/types.js";
 import type {
-  ClusterReport,
   FileReport,
   ImportBatch,
   ImportReport,
   ImportReportDeps,
   OrphanReport,
-  PlannedCluster,
-  PlannedLogicalSession,
   PreparedFile,
   PreparedRepairEvent,
 } from "./import-report.js";
-import {
-  buildIncrementalClusterTopologies,
-  candidateStart,
-  writeIncrementalCachesInTransaction,
-  type IncrementalClusterTopology,
-} from "./incremental-cache.js";
+import { writeIncrementalCachesInTransaction } from "./incremental-cache.js";
+import { planClusters } from "./cluster-plan.js";
 import { orphanReports } from "./orphan-reports.js";
 import {
   rawRow,
@@ -55,6 +39,19 @@ import {
   readSourceRevisionState,
   sourcePresentationRow,
 } from "./source-rows.js";
+import {
+  clearVanishedRidesInTransaction,
+  planRetirement,
+  readRetiredRawFiles,
+  readRetirementRows,
+  readSessionKeys,
+  retirementChanges,
+  retirementResult,
+  retirementState,
+  writeRetirementInTransaction,
+  type UpstreamActivityWindow,
+  type UpstreamActivityWindowResult,
+} from "./upstream-retirement.js";
 
 export {
   buildIncrementalClusterShapes,
@@ -67,6 +64,7 @@ export {
   type IncrementalClusterTopology,
   type IncrementalSessionCacheRow,
 } from "./incremental-cache.js";
+export { planClusters, type ClusterPlanningResult } from "./cluster-plan.js";
 export { createMaterializeClusterInTransaction } from "./materialize-cluster.js";
 export { orphanReports } from "./orphan-reports.js";
 export {
@@ -80,6 +78,11 @@ export {
   type SelectedSourceRow,
   type SourceArtifactRow,
 } from "./source-rows.js";
+export {
+  readRetiredExternalIds,
+  type UpstreamActivityWindow,
+  type UpstreamActivityWindowResult,
+} from "./upstream-retirement.js";
 
 function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -128,11 +131,13 @@ export interface RepairFixerSettingChangeResult {
 
 type GlobalReplanRequest =
   | { readonly kind: "import"; readonly batch: ImportBatch }
-  | { readonly kind: "repair-fixer-setting"; readonly change: RepairFixerSettingChange };
+  | { readonly kind: "repair-fixer-setting"; readonly change: RepairFixerSettingChange }
+  | { readonly kind: "upstream-window"; readonly window: UpstreamActivityWindow };
 
 type GlobalReplanResult =
   | { readonly kind: "import"; readonly report: ImportReport }
-  | { readonly kind: "repair-fixer-setting"; readonly result: RepairFixerSettingChangeResult };
+  | { readonly kind: "repair-fixer-setting"; readonly result: RepairFixerSettingChangeResult }
+  | { readonly kind: "upstream-window"; readonly result: UpstreamActivityWindowResult };
 
 function exactPrepared(left: PreparedFile, right: PreparedFile): boolean {
   return (
@@ -149,108 +154,6 @@ interface PreparedAddress {
 interface FileWork {
   readonly report: FileReport;
   readonly address: string;
-}
-
-function repairEventsForSession(
-  pick: ReturnType<ImportReportDeps["canonicalPick"]>,
-  eventsByCandidate: ReadonlyMap<string, readonly PreparedRepairEvent[]>,
-): PreparedRepairEvent[] {
-  const result: PreparedRepairEvent[] = [];
-  for (const winner of pick.winners) {
-    if (!winner.concern.startsWith("stream:")) continue;
-    const channel = winner.concern.slice(7);
-    for (const event of eventsByCandidate.get(winner.candidateId) ?? [])
-      if (event.channel === channel) result.push(event);
-  }
-  return result.sort((a, b) => compareText(a.channel, b.channel) || compareText(a.fixer, b.fixer));
-}
-
-export interface ClusterPlanningResult {
-  readonly dedup: DedupPlan;
-  readonly bricks: ReturnType<typeof planBrickAdjacency>;
-  readonly planned: readonly PlannedCluster[];
-  readonly clusterReports: readonly ClusterReport[];
-  readonly finalKeyByCandidate: ReadonlyMap<
-    string,
-    { readonly workout: string; readonly session: string }
-  >;
-  readonly incrementalClusters: readonly IncrementalClusterTopology[];
-}
-
-export async function planClusters(
-  input: {
-    readonly candidates: readonly Candidate[];
-    readonly summaries: readonly DedupCandidateSummary[];
-    readonly confirmations: readonly DedupConfirmationRow[];
-    readonly settings: readonly SportSettingInput[];
-    readonly eventsByCandidate: ReadonlyMap<string, readonly PreparedRepairEvent[]>;
-    readonly materializeClusterIds?: ReadonlySet<string>;
-    readonly dedup?: DedupPlan;
-  },
-  deps: Pick<ImportReportDeps, "hashKey" | "canonicalPick">,
-): Promise<ClusterPlanningResult> {
-  const dedup = input.dedup ?? planDedup(input.candidates, input.summaries, input.confirmations);
-  const bricks = planBrickAdjacency(dedup, input.settings);
-  const sessionById = new Map(dedup.sessions.map((session) => [session.group.id, session]));
-  const planned: PlannedCluster[] = [];
-  const clusterReports: ClusterReport[] = [];
-  const finalKeyByCandidate = new Map<string, { workout: string; session: string }>();
-  for (const workout of bricks.workouts) {
-    const sessions = workout.session_group_ids
-      .map((id) => present(sessionById.get(id), "dedup session"))
-      .sort((left, right) => {
-        const [aStart, aId] = candidateStart(left),
-          [bStart, bId] = candidateStart(right);
-        return aStart - bStart || compareText(aId, bId);
-      });
-    const clusterId = present(workout.members[0], "cluster member");
-    if (input.materializeClusterIds !== undefined && !input.materializeClusterIds.has(clusterId))
-      continue;
-    const workoutKey = await deps.hashKey(["workout", clusterId]);
-    const plannedSessions: PlannedLogicalSession[] = [];
-    const canonicalSources: ClusterReport["canonical_sources"][number][] = [];
-    for (let index = 0; index < sessions.length; index += 1) {
-      const session = present(sessions[index], "planned session"),
-        pick = deps.canonicalPick(session.group);
-      if (pick.materialization.status !== "ready")
-        throw new Error("logical session is not materializable");
-      const sessionKey = await deps.hashKey(["session", workoutKey, index]);
-      for (const candidate of session.group.candidates)
-        finalKeyByCandidate.set(candidate.id, { workout: workoutKey, session: sessionKey });
-      for (const winner of pick.winners)
-        canonicalSources.push({
-          concern: `${index}:${winner.concern}`,
-          candidate_id: winner.candidateId,
-          rank: winner.rank,
-        });
-      plannedSessions.push({
-        session_seq: index,
-        group: session.group,
-        pick,
-        repair_events: repairEventsForSession(pick, input.eventsByCandidate),
-      });
-    }
-    planned.push({ cluster_id: clusterId, workout_key: workoutKey, sessions: plannedSessions });
-    clusterReports.push({
-      cluster_id: clusterId,
-      workout_key: workoutKey,
-      members: workout.members,
-      edge_tiers: workout.edge_tiers,
-      canonical_sources: canonicalSources.sort(
-        (a, b) => compareText(a.concern, b.concern) || compareText(a.candidate_id, b.candidate_id),
-      ),
-    });
-  }
-  planned.sort((a, b) => compareText(a.cluster_id, b.cluster_id));
-  clusterReports.sort((a, b) => compareText(a.cluster_id, b.cluster_id));
-  return {
-    dedup,
-    bricks,
-    planned,
-    clusterReports,
-    finalKeyByCandidate,
-    incrementalClusters: buildIncrementalClusterTopologies(dedup, bricks, clusterReports),
-  };
 }
 
 async function runGlobalReplan(
@@ -297,6 +200,17 @@ async function runGlobalReplan(
       };
     }
   }
+  const persistedSourceRows = await readSelectedSourceRows(deps.store);
+  const retirementRows = await readRetirementRows(deps.store);
+  const retirement = planRetirement(
+    request.kind === "upstream-window" ? request.window : null,
+    persistedSourceRows,
+    retirementRows,
+  );
+  if (request.kind === "upstream-window" && !retirementChanges(retirement)) {
+    return { kind: "upstream-window", result: retirementResult(retirement, false) };
+  }
+  const retiredRawFiles = await readRetiredRawFiles(deps.store, retirement.retiredExternalIds);
   const batch: ImportBatch =
     request.kind === "import" ? request.batch : { files: [], platform_records: [] };
   const inputPaths = new Set<string>();
@@ -427,7 +341,6 @@ ORDER BY sha256 COLLATE BINARY ASC`)
     allAddresses.set(address, incoming);
   }
 
-  const persistedSourceRows = await readSelectedSourceRows(deps.store);
   const revisionState = await readSourceRevisionState(deps.store);
   for (const incoming of incomingPlatforms.values()) {
     const collision = revisionState.find(
@@ -485,9 +398,10 @@ ORDER BY sha256 COLLATE BINARY ASC`)
   const candidates: Candidate[] = [];
   const summaries: DedupCandidateSummary[] = [];
   const eventsByCandidate = new Map<string, readonly PreparedRepairEvent[]>();
-  for (const { prepared } of [...allAddresses.values()].sort((a, b) =>
+  for (const { prepared, row } of [...allAddresses.values()].sort((a, b) =>
     compareText(a.row.sha256, b.row.sha256),
   )) {
+    if (retiredRawFiles.has(row.sha256)) continue;
     candidates.push(...prepared.candidates);
     summaries.push(...prepared.summaries);
     for (const candidate of prepared.candidates)
@@ -499,6 +413,7 @@ ORDER BY sha256 COLLATE BINARY ASC`)
   for (const presentation of [...allPlatforms.values()].sort((a, b) =>
     compareText(a.row.id, b.row.id),
   )) {
+    if (retirement.retiredIds.has(presentation.row.id)) continue;
     candidates.push(presentation.candidate);
     summaries.push(presentation.summary);
   }
@@ -519,6 +434,7 @@ ORDER BY sha256 COLLATE BINARY ASC`)
   const plannedConfirmationState = canonical(confirmations);
   const plannedSettingState = canonical(settingRows);
   const plannedRepairSettingState = repairSnapshot.canonicalRows;
+  const plannedRetirementState = retirementState(retirementRows, retiredRawFiles);
   const clusterPlan = await measure("topology", () =>
     planClusters(
       { candidates, summaries, confirmations, settings: settingRows, eventsByCandidate },
@@ -566,6 +482,10 @@ ORDER BY sha256 COLLATE BINARY ASC`)
             : string(row.session_cluster_conventions_json, "setting conventions"),
       }));
       const currentRepairSettings = await readRepairFixerSettingsSnapshot(deps.store);
+      const currentRetirementState = retirementState(
+        await readRetirementRows(deps.store),
+        await readRetiredRawFiles(deps.store, retirement.retiredExternalIds),
+      );
       if (
         current.length !== 1 ||
         current[0]?.ingest_version !== storedVersion ||
@@ -574,7 +494,8 @@ ORDER BY sha256 COLLATE BINARY ASC`)
           plannedSourceState ||
         canonical(currentConfirmations) !== plannedConfirmationState ||
         canonical(currentSettings) !== plannedSettingState ||
-        currentRepairSettings.canonicalRows !== plannedRepairSettingState
+        currentRepairSettings.canonicalRows !== plannedRepairSettingState ||
+        currentRetirementState !== plannedRetirementState
       ) {
         throw new Error("ingest inputs changed during planning");
       }
@@ -593,6 +514,10 @@ ORDER BY sha256 COLLATE BINARY ASC`)
         if (canonical(updatedRepairSettings.settings) !== canonical(targetSettings)) {
           throw new Error("repair fixer settings update mismatch");
         }
+      }
+      const sessionsBefore = await readSessionKeys(deps.store);
+      if (request.kind === "upstream-window") {
+        await writeRetirementInTransaction(deps.store, retirement, request.window);
       }
       const rawRepository = createRawFileRepository(deps.store),
         sourceRepository = createSourceRecordRepository(deps.store);
@@ -653,9 +578,18 @@ ORDER BY sha256 COLLATE BINARY ASC`)
       for (const presentation of [...allPlatforms.values()].sort((a, b) =>
         compareText(a.row.id, b.row.id),
       )) {
+        const before = persistedSourceRows.find((row) => row.id === presentation.row.id);
+        if (retirement.retiredIds.has(presentation.row.id)) {
+          await deps.store.run(
+            "UPDATE source_record SET workout_key=NULL, session_key=NULL WHERE id=? AND (workout_key IS NOT NULL OR session_key IS NOT NULL)",
+            [presentation.row.id],
+          );
+          if (before !== undefined && (before.workout_key !== null || before.session_key !== null))
+            relinked += 1;
+          continue;
+        }
         const keys = finalKeyByCandidate.get(presentation.candidate.id);
         if (!keys) throw new Error("source candidate attachment is missing");
-        const before = persistedSourceRows.find((row) => row.id === presentation.row.id);
         await deps.store.run(
           "UPDATE source_record SET workout_key=?, session_key=? WHERE id=? AND (workout_key IS NOT ? OR session_key IS NOT ?)",
           [keys.workout, keys.session, presentation.row.id, keys.workout, keys.session],
@@ -673,6 +607,9 @@ ORDER BY sha256 COLLATE BINARY ASC`)
         clusters: incrementalClusters,
       });
       await deps.store.run("UPDATE ingest_incremental_state SET initialized=1 WHERE singleton=1");
+      if (request.kind === "upstream-window") {
+        await clearVanishedRidesInTransaction(deps.store, sessionsBefore);
+      }
       const final = await deps.store.all(
         "SELECT singleton, ingest_version FROM ingest_metadata WHERE singleton=1",
       );
@@ -693,6 +630,9 @@ ORDER BY sha256 COLLATE BINARY ASC`)
     }),
   );
 
+  if (request.kind === "upstream-window") {
+    return { kind: "upstream-window", result: retirementResult(retirement, true) };
+  }
   if (request.kind === "repair-fixer-setting") {
     return {
       kind: "repair-fixer-setting",
@@ -765,5 +705,14 @@ export async function applyRepairFixerSettingWithRebuild(
   const result = await runGlobalReplan({ kind: "repair-fixer-setting", change }, deps);
   if (result.kind !== "repair-fixer-setting")
     throw new Error("global replan result invariant mismatch");
+  return result.result;
+}
+
+export async function reconcileUpstreamActivityWindow(
+  window: UpstreamActivityWindow,
+  deps: ImportReportDeps,
+): Promise<UpstreamActivityWindowResult> {
+  const result = await runGlobalReplan({ kind: "upstream-window", window }, deps);
+  if (result.kind !== "upstream-window") throw new Error("global replan result invariant mismatch");
   return result.result;
 }

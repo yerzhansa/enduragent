@@ -639,7 +639,6 @@
     "packages/kernel-node/src/chat-attachments/document-reader.ts": 1,
     "packages/kernel-node/src/chat-attachments/managed-store.ts": 3,
     "packages/kernel-node/src/chat-attachments/media-reader.ts": 1,
-    "packages/kernel-node/src/ingest/import-files.ts": 7,
     "packages/kernel-node/src/ingest/xml-file.ts": 6,
     "packages/kernel-node/src/store-export/sqlite-import.ts": 2,
     "packages/kernel/src/chat-attachments/repository.ts": 1,

@@ -10,7 +10,10 @@ import {
   createMaterializeClusterInTransaction,
   decodeStream,
   importArtifactsIncrementally,
+  importArtifactsWithReport,
   mapFitArtifact,
+  readRetiredExternalIds,
+  reconcileUpstreamActivityWindow,
   type Candidate,
   type ConcernValue,
   type DedupCandidateSummary,
@@ -26,6 +29,8 @@ import {
   type RepairFixerSettingChangeResult,
   type RepairFixerSettings,
   type SwimLengthConcern,
+  type UpstreamActivityWindow,
+  type UpstreamActivityWindowResult,
 } from "@enduragent/kernel/ingest";
 import type { ArchiveManager } from "@enduragent/kernel/archive";
 import { H, sortKeys, type MigratorStore, type SqlStore } from "@enduragent/kernel/store";
@@ -56,6 +61,7 @@ export interface NodeImportRuntime {
     prepareFile: ImportReportDeps["prepareFile"],
     hooks?: Pick<ImportReportDeps, "finalizeBatchInTransaction" | "measurePhase">,
   ): Promise<ImportReport>;
+  reconcileUpstreamWindow(window: UpstreamActivityWindow): Promise<UpstreamActivityWindowResult>;
 }
 
 export interface SetRepairFixerEnabledOptions {
@@ -63,6 +69,11 @@ export interface SetRepairFixerEnabledOptions {
   readonly enabled: boolean;
   readonly archiveDir: string;
   readonly store: SqlStore & Pick<MigratorStore, "transaction">;
+}
+
+function present<T>(value: T | null | undefined, what: string): T {
+  if (value === null || value === undefined) throw new TypeError(`${what} is absent`);
+  return value;
 }
 
 export function createNodeCrypto(): CryptoPort {
@@ -154,7 +165,7 @@ function concernsForSession(
   mapped: Awaited<ReturnType<typeof mapFitArtifact>>,
   sessionIndex: number,
 ): Readonly<Record<string, ConcernValue>> {
-  const session = mapped.activity.sessions[sessionIndex]!;
+  const session = present(mapped.activity.sessions[sessionIndex], "mapped session");
   const concerns: Record<string, ConcernValue> = {
     "session.sport": session.sport,
     "session.start_utc": session.start_utc,
@@ -173,32 +184,28 @@ function concernsForSession(
   for (const [key, value] of optionals) if (value !== null) concerns[key] = value;
   const laps = mapped.activity.laps.filter((lap) => lap.session_key === session.session_key);
   if (laps.length > 0)
-    concerns["lap[]"] = laps.map(
-      (lap): LapConcern => ({
-        lap_seq: lap.lap_seq,
-        start_utc: lap.start_utc,
-        elapsed_s: lap.elapsed_s,
-        timer_s: lap.timer_s,
-        distance_m: lap.distance_m,
-        summary_json: lap.summary_json,
-      }),
-    );
+    concerns["lap[]"] = laps.map((lap): LapConcern => ({
+      lap_seq: lap.lap_seq,
+      start_utc: lap.start_utc,
+      elapsed_s: lap.elapsed_s,
+      timer_s: lap.timer_s,
+      distance_m: lap.distance_m,
+      summary_json: lap.summary_json,
+    }));
   const lapSeqByKey = new Map(laps.map((lap) => [lap.lap_key, lap.lap_seq]));
   const lengths = mapped.activity.swimLengths.filter((length) => lapSeqByKey.has(length.lap_key));
   if (lengths.length > 0)
-    concerns["swim_length[]"] = lengths.map(
-      (length): SwimLengthConcern => ({
-        lap_seq: lapSeqByKey.get(length.lap_key)!,
-        length_seq: length.length_seq,
-        start_utc: length.start_utc,
-        elapsed_s: length.elapsed_s,
-        timer_s: length.timer_s,
-        distance_m: length.distance_m,
-        strokes: length.strokes,
-        stroke_type: length.stroke_type,
-        length_type: length.length_type,
-      }),
-    );
+    concerns["swim_length[]"] = lengths.map((length): SwimLengthConcern => ({
+      lap_seq: present(lapSeqByKey.get(length.lap_key), "swim length lap"),
+      length_seq: length.length_seq,
+      start_utc: length.start_utc,
+      elapsed_s: length.elapsed_s,
+      timer_s: length.timer_s,
+      distance_m: length.distance_m,
+      strokes: length.strokes,
+      stroke_type: length.stroke_type,
+      length_type: length.length_type,
+    }));
   const streams = mapped.activity.streams.filter(
     (stream) => stream.session_key === session.session_key,
   );
@@ -257,12 +264,12 @@ async function prepareFit(
     concerns: concernsForSession(mapped, index),
   }));
   const summaries: DedupCandidateSummary[] = candidates.map((candidate, index) => {
-    const session = mapped.activity.sessions[index]!,
+    const session = present(mapped.activity.sessions[index], "mapped session"),
       concerns = candidate.concerns;
     const time = concerns["stream:time"] as { readonly timestamps: readonly number[] } | undefined;
     const duration =
       session.elapsed_s ??
-      (time ? time.timestamps[time.timestamps.length - 1]! - time.timestamps[0]! : null);
+      (time ? (time.timestamps.at(-1) ?? Number.NaN) - (time.timestamps[0] ?? Number.NaN) : null);
     if (duration === null) throw new FitSourceError("invalid_numeric");
     return {
       candidate_id: candidate.id,
@@ -280,10 +287,13 @@ async function prepareFit(
     };
   });
   const candidateIdBySession = new Map(
-    mapped.activity.sessions.map((session, index) => [session.session_key, candidates[index]!.id]),
+    mapped.activity.sessions.map((session, index) => [
+      session.session_key,
+      present(candidates[index], "session candidate").id,
+    ]),
   );
   const repairEvents: PreparedRepairEvent[] = mapped.activity.repairLogs.map((event) => ({
-    candidate_id: candidateIdBySession.get(event.sessionKey)!,
+    candidate_id: present(candidateIdBySession.get(event.sessionKey), "repair event candidate"),
     channel: event.channel,
     fixer: event.fixer,
     changed_count: event.changedIndices.length,
@@ -373,19 +383,30 @@ export function createNodeImportRuntime(options: NodeImportRuntimeOptions): Node
     throw new TypeError("invalid node import runtime options");
   }
   const deps = createImportReportDeps(options);
-  const importWith = (
+  const importWith = async (
     batch: import("@enduragent/kernel/ingest").ImportBatch,
     prepareFile: ImportReportDeps["prepareFile"],
     hooks?: Pick<ImportReportDeps, "finalizeBatchInTransaction" | "measurePhase">,
-  ): Promise<ImportReport> =>
-    importArtifactsIncrementally(batch, {
+  ): Promise<ImportReport> => {
+    const batchDeps: ImportReportDeps = {
       ...deps,
       prepareFile,
       ...(hooks?.finalizeBatchInTransaction === undefined
         ? {}
         : { finalizeBatchInTransaction: hooks.finalizeBatchInTransaction }),
       ...(hooks?.measurePhase === undefined ? {} : { measurePhase: hooks.measurePhase }),
-    });
+    };
+    const retired = await readRetiredExternalIds(options.store);
+    const bringsRetired =
+      batch.platform_records.some((record) => retired.has(String(record.activity_id))) ||
+      batch.files.some(
+        (file) =>
+          file.source_evidence !== undefined && retired.has(file.source_evidence.entry.externalId),
+      );
+    return bringsRetired
+      ? importArtifactsWithReport(batch, batchDeps)
+      : importArtifactsIncrementally(batch, batchDeps);
+  };
   return Object.freeze({
     archive: deps.archive,
     importBatchWithReport(
@@ -401,6 +422,9 @@ export function createNodeImportRuntime(options: NodeImportRuntimeOptions): Node
     ) {
       if (typeof prepareFile !== "function") throw new TypeError("prepareFile must be a function");
       return importWith(batch, prepareFile, hooks);
+    },
+    reconcileUpstreamWindow(window: UpstreamActivityWindow) {
+      return reconcileUpstreamActivityWindow(window, deps);
     },
   });
 }

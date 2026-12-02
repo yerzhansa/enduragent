@@ -21,6 +21,7 @@ import type {
   SyncSource,
 } from "@enduragent/kernel/store";
 import type { CaptureReport } from "./lane-report.js";
+import type { ActivityWindowInventory } from "./activity-inventory.js";
 
 export const INTERVALS_ICU_SOURCE_ID = "intervals-icu" as const;
 export const INTERVALS_ICU_CAPABILITIES = Object.freeze({
@@ -80,9 +81,19 @@ export type IntervalsIcuArtifact =
       readonly source: "intervals-icu";
       readonly landing:
         | { readonly kind: "activity"; readonly platform: PlatformImportArtifact }
-        | { readonly kind: "streams"; readonly sourceRecordExternalId: string; readonly normalizedPayloadJson: string }
+        | {
+            readonly kind: "streams";
+            readonly sourceRecordExternalId: string;
+            readonly normalizedPayloadJson: string;
+          }
         | { readonly kind: "wellness"; readonly row: WellnessLandingRow }
-        | { readonly kind: "settings"; readonly sourceRecordExternalId: string; readonly normalizedPayloadJson: string; readonly anchors: readonly AnchorHistoryRow[]; readonly zones: readonly ZoneSetHistoryRow[] };
+        | {
+            readonly kind: "settings";
+            readonly sourceRecordExternalId: string;
+            readonly normalizedPayloadJson: string;
+            readonly anchors: readonly AnchorHistoryRow[];
+            readonly zones: readonly ZoneSetHistoryRow[];
+          };
     })
   | (RawFileSourceArtifact & {
       readonly kind: "raw-file";
@@ -92,7 +103,11 @@ export type IntervalsIcuArtifact =
       readonly container: {
         readonly externalId: string;
         readonly archiveInstant: { readonly epochSeconds: number };
-        readonly archive: { readonly address: string; readonly relPath: string; readonly deduped: boolean };
+        readonly archive: {
+          readonly address: string;
+          readonly relPath: string;
+          readonly deduped: boolean;
+        };
       } | null;
     })
   | IntervalsIcuCheckpoint;
@@ -117,7 +132,11 @@ export interface IntervalsIcuCaptureSource extends IntervalsIcuSource {
 
 export interface ReferenceCaptureEndpoint extends ReferenceCaptureEndpointPayload {
   readonly archiveInstant: { readonly epochSeconds: number };
-  readonly archive: { readonly address: string; readonly relPath: string; readonly deduped: boolean };
+  readonly archive: {
+    readonly address: string;
+    readonly relPath: string;
+    readonly deduped: boolean;
+  };
 }
 
 interface ReferenceCaptureRecordBase {
@@ -126,11 +145,21 @@ interface ReferenceCaptureRecordBase {
   readonly externalId: string;
   readonly payload: unknown;
   readonly archiveInstant: { readonly epochSeconds: number };
-  readonly archive: { readonly address: string; readonly relPath: string; readonly deduped: boolean };
+  readonly archive: {
+    readonly address: string;
+    readonly relPath: string;
+    readonly deduped: boolean;
+  };
 }
 
 export interface ReferenceCaptureSettingsRecord extends ReferenceCaptureRecordBase {
-  readonly landing: { readonly kind: "settings"; readonly sourceRecordExternalId: string; readonly normalizedPayloadJson: string; readonly anchors: readonly AnchorHistoryRow[]; readonly zones: readonly ZoneSetHistoryRow[] };
+  readonly landing: {
+    readonly kind: "settings";
+    readonly sourceRecordExternalId: string;
+    readonly normalizedPayloadJson: string;
+    readonly anchors: readonly AnchorHistoryRow[];
+    readonly zones: readonly ZoneSetHistoryRow[];
+  };
 }
 
 export interface ReferenceCaptureActivityRecord extends ReferenceCaptureRecordBase {
@@ -142,7 +171,11 @@ export interface ReferenceCaptureWellnessRecord extends ReferenceCaptureRecordBa
 }
 
 export interface ReferenceCaptureStreamRecord extends ReferenceCaptureRecordBase {
-  readonly landing: { readonly kind: "streams"; readonly sourceRecordExternalId: string; readonly normalizedPayloadJson: string };
+  readonly landing: {
+    readonly kind: "streams";
+    readonly sourceRecordExternalId: string;
+    readonly normalizedPayloadJson: string;
+  };
 }
 
 export interface ReferenceCaptureBatch {
@@ -156,5 +189,6 @@ export interface ReferenceCaptureBatch {
   };
   readonly selected_stream_ids: readonly string[];
   readonly captured_stream_ids: readonly string[];
+  readonly activity_inventory: ActivityWindowInventory;
   readonly report: CaptureReport;
 }

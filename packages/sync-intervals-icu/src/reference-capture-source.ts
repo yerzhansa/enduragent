@@ -52,6 +52,7 @@ import type {
   ReferenceCaptureStreamRecord,
   ReferenceCaptureWellnessRecord,
 } from "./types.js";
+import { inventoryActivityWindow } from "./activity-inventory.js";
 
 export function createReferenceCapture(
   options: IntervalsIcuSourceOptions,
@@ -523,6 +524,10 @@ export function createReferenceCapture(
       }),
       selected_stream_ids: Object.freeze(selectedIds),
       captured_stream_ids: Object.freeze(capturedStreamIds),
+      activity_inventory: inventoryActivityWindow(
+        plan.window,
+        required.find((endpoint) => endpoint.lane === "activities")?.payload,
+      ),
       report: Object.freeze({ ...derivation.report, streams: streamTally.report() }),
     });
   }
