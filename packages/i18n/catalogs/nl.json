@@ -161,49 +161,38 @@
       "untitled": "Rit",
       "verdict": {
         "afterAnswer": "De coach schrijft zijn oordeel nadat je hebt geantwoord: één antwoord via je eigen model.",
-        "before": {
-          "extra": "Geschreven voordat je deze rit als extra markeerde",
-          "pending": "Geschreven voordat de koppeling van deze rit veranderde",
-          "workout": "Geschreven voordat je deze rit aan {{name}} koppelde"
-        },
         "failed": "De coach kon zijn oordeel deze keer niet schrijven, dus er is niets bewaard.",
         "failedKeepsEarlier": "De coach kon deze keer geen nieuw oordeel schrijven, dus het vorige blijft staan.",
-        "fileArrived": "Geschreven voordat het bestand van deze rit binnenkwam. Schrijf het oordeel opnieuw om het bestand te gebruiken.",
-        "from": {
-          "file": "op basis van het ritbestand en je trainingsschema",
-          "fileAfter": "op basis van het ritbestand, je trainingsschema en je notitie na de rit",
-          "fileBefore": "op basis van het ritbestand, je trainingsschema en je notitie vóór de rit",
-          "fileBoth": "op basis van het ritbestand, je trainingsschema en allebei je notities",
-          "summary": "op basis van de samenvatting van de rit en je trainingsschema",
-          "summaryAfter": "op basis van de samenvatting van de rit, je trainingsschema en je notitie na de rit",
-          "summaryBefore": "op basis van de samenvatting van de rit, je trainingsschema en je notitie vóór de rit",
-          "summaryBoth": "op basis van de samenvatting van de rit, je trainingsschema en allebei je notities"
-        },
-        "lapsArrived": "Geschreven voordat de rondes van deze rit binnenkwamen. Schrijf het oordeel opnieuw om de rondes te gebruiken.",
-        "meta": "{{written}} · {{replies}} · bewaard",
-        "metaNoPlan": "Geschreven om {{time}} · {{replies}}",
-        "metaNoPlanOn": "Geschreven op {{date}} om {{time}} · {{replies}}",
         "noFile": "Deze rit heeft alleen een tijd en een afstand, zonder vermogen of hartslag uit een bestand, dus de coach schrijft er geen oordeel over.",
         "noModel": "De coach schrijft zijn oordeel via je eigen model en er is er nog geen ingesteld. Kies er een in Instellingen en open deze rit daarna opnieuw.",
-        "replies_one": "{{count}} antwoord van de coach",
-        "replies_other": "{{count}} antwoorden van de coach",
+        "reason": {
+          "fileArrived": "Geschreven voordat het bestand van deze rit binnenkwam.",
+          "lapsArrived": "Geschreven voordat de rondes van deze rit binnenkwamen.",
+          "matchChanged": "Geschreven voordat de koppeling van deze rit veranderde.",
+          "matchedExtra": "Geschreven voordat je deze rit als extra markeerde.",
+          "matchedTo": "Geschreven voordat je deze rit aan {{name}} van {{weekday}} koppelde.",
+          "noteNewer": "Je notitie is nieuwer dan dit oordeel.",
+          "noteUnread": "Geschreven zonder je notitie."
+        },
+        "source": {
+          "file": "op basis van je ritbestand",
+          "fileNote": "op basis van je ritbestand en je notitie",
+          "filePlan": "op basis van je ritbestand en je trainingsschema",
+          "filePlanNote": "op basis van je ritbestand, je trainingsschema en je notitie",
+          "filePlanNoteBefore": "op basis van je ritbestand, je trainingsschema en je notitie vóór de rit",
+          "filePlanNotes": "op basis van je ritbestand, je trainingsschema en allebei je notities",
+          "summary": "op basis van de samenvatting van je rit",
+          "summaryNote": "op basis van de samenvatting van je rit en je notitie",
+          "summaryPlan": "op basis van de samenvatting van je rit en je trainingsschema",
+          "summaryPlanNote": "op basis van de samenvatting van je rit, je trainingsschema en je notitie",
+          "summaryPlanNoteBefore": "op basis van de samenvatting van je rit, je trainingsschema en je notitie vóór de rit",
+          "summaryPlanNotes": "op basis van de samenvatting van je rit, je trainingsschema en allebei je notities"
+        },
         "title": "Oordeel van de coach",
         "unavailable": "Het oordeel van de coach kon niet worden gelezen. Probeer het opnieuw.",
-        "writeAgain_one": "Opnieuw schrijven · {{count}} antwoord",
-        "writeAgain_other": "Opnieuw schrijven · {{count}} antwoorden",
+        "writeAgain": "Opnieuw schrijven (gebruikt je model één keer)",
         "writing": "Het oordeel van de coach wordt geschreven…",
-        "written": {
-          "arrived": "Geschreven om {{time}}, toen het bestand binnenkwam, {{from}}",
-          "arrivedOn": "Geschreven op {{date}} om {{time}}, toen het bestand binnenkwam, {{from}}",
-          "asked": "Geschreven om {{time}}, toen je het opnieuw vroeg, {{from}}",
-          "askedOn": "Geschreven op {{date}} om {{time}}, toen je het opnieuw vroeg, {{from}}",
-          "firstOpen": "Geschreven om {{time}}, toen je deze rit voor het eerst opende, {{from}}",
-          "firstOpenOn": "Geschreven op {{date}} om {{time}}, toen je deze rit voor het eerst opende, {{from}}",
-          "matched": "Geschreven om {{time}}, toen je aangaf welke training deze rit was, {{from}}",
-          "matchedOn": "Geschreven op {{date}} om {{time}}, toen je aangaf welke training deze rit was, {{from}}",
-          "opened": "Geschreven om {{time}}, toen je deze rit opnieuw opende, {{from}}",
-          "openedOn": "Geschreven op {{date}} om {{time}}, toen je deze rit opnieuw opende, {{from}}"
-        }
+        "writtenOn": "Geschreven op {{date}} om {{time}}, {{from}}"
       },
       "zones": {
         "label": "Zone 1 {{zone1}} procent, zone 2 {{zone2}} procent, zone 3 {{zone3}} procent, zone 4 en hoger {{zone4Up}} procent",
@@ -278,6 +267,7 @@
         "noCurrent": "In intervals.icu is nog geen FTP ingesteld.",
         "notice": {
           "failed": "De app reageerde niet, dus er is niets gewijzigd. Probeer het opnieuw.",
+          "notAllowed": "intervals.icu liet de app je FTP niet wijzigen, dus er is niets gewijzigd. Meld je opnieuw aan om het toe te staan.",
           "reading": "Je FTP wordt gelezen in intervals.icu…",
           "refused": "Het voorstel is intussen gewijzigd. Hier staat nu het nieuwste.",
           "unavailable": "intervals.icu reageerde niet, dus er is niets gewijzigd. Probeer het opnieuw.",
@@ -1922,6 +1912,7 @@
           "icuHas": "intervals.icu heeft nu een FTP: {{watts}} W. Je trainingen gebruiken die, dus de app stelt {{chosen}} W niet in.",
           "icuHasSame": "intervals.icu heeft je FTP van {{watts}} W al, dus de app hoeft die niet in te stellen.",
           "noRide": "intervals.icu heeft geen fietsinstellingen meer. Voeg de sport 'Ride' toe in je sportinstellingen en probeer het daarna opnieuw.",
+          "notAllowed": "Je FTP is niet ingesteld: intervals.icu liet de app hem niet wijzigen. Meld je opnieuw aan om het toe te staan. Er is nog niets verzonden.",
           "sets": "Stelt je FTP in intervals.icu in op {{watts}} W"
         },
         "loginBody": "Latere weken worden alleen verzonden terwijl de app draait; een gesloten venster is geen probleem. Zet dit aan zodat ze op tijd worden verzonden. Het is dezelfde schakelaar als in Instellingen.",

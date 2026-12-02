@@ -161,49 +161,38 @@
       "untitled": "Tur",
       "verdict": {
         "afterAnswer": "Træneren skriver sin vurdering, når du har svaret: ét svar med din egen model.",
-        "before": {
-          "extra": "Skrevet, før du markerede denne tur som ekstra",
-          "pending": "Skrevet, før koblingen for denne tur blev ændret",
-          "workout": "Skrevet, før du koblede denne tur til {{name}}"
-        },
         "failed": "Træneren kunne ikke skrive sin vurdering denne gang, så intet blev gemt.",
         "failedKeepsEarlier": "Træneren kunne ikke skrive en ny vurdering denne gang, så den tidligere bliver stående.",
-        "fileArrived": "Skrevet, før denne turs fil ankom. Skriv vurderingen igen for at bruge filen.",
-        "from": {
-          "file": "ud fra turens fil og din træningsplan",
-          "fileAfter": "ud fra turens fil, din træningsplan og din note efter turen",
-          "fileBefore": "ud fra turens fil, din træningsplan og din note før turen",
-          "fileBoth": "ud fra turens fil, din træningsplan og begge dine noter",
-          "summary": "ud fra turens opsummering og din træningsplan",
-          "summaryAfter": "ud fra turens opsummering, din træningsplan og din note efter turen",
-          "summaryBefore": "ud fra turens opsummering, din træningsplan og din note før turen",
-          "summaryBoth": "ud fra turens opsummering, din træningsplan og begge dine noter"
-        },
-        "lapsArrived": "Skrevet, før denne turs omgange ankom. Skriv vurderingen igen for at bruge omgangene.",
-        "meta": "{{written}} · {{replies}} · gemt",
-        "metaNoPlan": "Skrevet kl. {{time}} · {{replies}}",
-        "metaNoPlanOn": "Skrevet {{date}} kl. {{time}} · {{replies}}",
         "noFile": "Denne tur har kun en tid og en distance, uden effekt eller puls fra en fil, så træneren skriver ingen vurdering af den.",
         "noModel": "Træneren skriver sin vurdering med din egen model, og der er ikke sat nogen op endnu. Vælg en i Indstillinger, og åbn så denne tur igen.",
-        "replies_one": "{{count}} svar fra træneren",
-        "replies_other": "{{count}} svar fra træneren",
+        "reason": {
+          "fileArrived": "Skrevet, før denne turs fil ankom.",
+          "lapsArrived": "Skrevet, før denne turs omgange ankom.",
+          "matchChanged": "Skrevet, før koblingen for denne tur blev ændret.",
+          "matchedExtra": "Skrevet, før du markerede denne tur som ekstra.",
+          "matchedTo": "Skrevet, før du koblede denne tur til {{name}} fra {{weekday}}.",
+          "noteNewer": "Din note er nyere end denne vurdering.",
+          "noteUnread": "Skrevet uden din note."
+        },
+        "source": {
+          "file": "ud fra turens fil",
+          "fileNote": "ud fra turens fil og din note",
+          "filePlan": "ud fra turens fil og din træningsplan",
+          "filePlanNote": "ud fra turens fil, din træningsplan og din note",
+          "filePlanNoteBefore": "ud fra turens fil, din træningsplan og din note før turen",
+          "filePlanNotes": "ud fra turens fil, din træningsplan og begge dine noter",
+          "summary": "ud fra turens opsummering",
+          "summaryNote": "ud fra turens opsummering og din note",
+          "summaryPlan": "ud fra turens opsummering og din træningsplan",
+          "summaryPlanNote": "ud fra turens opsummering, din træningsplan og din note",
+          "summaryPlanNoteBefore": "ud fra turens opsummering, din træningsplan og din note før turen",
+          "summaryPlanNotes": "ud fra turens opsummering, din træningsplan og begge dine noter"
+        },
         "title": "Trænerens vurdering",
         "unavailable": "Trænerens vurdering kunne ikke læses. Prøv igen.",
-        "writeAgain_one": "Skriv igen · {{count}} svar",
-        "writeAgain_other": "Skriv igen · {{count}} svar",
+        "writeAgain": "Skriv igen (bruger din model én gang)",
         "writing": "Skriver trænerens vurdering…",
-        "written": {
-          "arrived": "Skrevet kl. {{time}}, da filen ankom, {{from}}",
-          "arrivedOn": "Skrevet {{date}} kl. {{time}}, da filen ankom, {{from}}",
-          "asked": "Skrevet kl. {{time}}, da du spurgte igen, {{from}}",
-          "askedOn": "Skrevet {{date}} kl. {{time}}, da du spurgte igen, {{from}}",
-          "firstOpen": "Skrevet kl. {{time}}, da du åbnede denne tur første gang, {{from}}",
-          "firstOpenOn": "Skrevet {{date}} kl. {{time}}, da du åbnede denne tur første gang, {{from}}",
-          "matched": "Skrevet kl. {{time}}, da du svarede, hvilken træning denne tur var, {{from}}",
-          "matchedOn": "Skrevet {{date}} kl. {{time}}, da du svarede, hvilken træning denne tur var, {{from}}",
-          "opened": "Skrevet kl. {{time}}, da du åbnede denne tur igen, {{from}}",
-          "openedOn": "Skrevet {{date}} kl. {{time}}, da du åbnede denne tur igen, {{from}}"
-        }
+        "writtenOn": "Skrevet {{date}} kl. {{time}}, {{from}}"
       },
       "zones": {
         "label": "Zone 1 {{zone1}} procent, zone 2 {{zone2}} procent, zone 3 {{zone3}} procent, zone 4 og derover {{zone4Up}} procent",
@@ -278,6 +267,7 @@
         "noCurrent": "Der er endnu ingen FTP sat i intervals.icu.",
         "notice": {
           "failed": "Appen svarede ikke, så intet blev ændret. Prøv igen.",
+          "notAllowed": "intervals.icu lod ikke appen ændre din FTP, så intet blev ændret. Log ind igen for at tillade det.",
           "reading": "Læser din FTP i intervals.icu…",
           "refused": "Forslaget blev ændret i mellemtiden. Her vises nu det nyeste.",
           "unavailable": "intervals.icu svarede ikke, så intet blev ændret. Prøv igen.",
@@ -1922,6 +1912,7 @@
           "icuHas": "intervals.icu har nu en FTP: {{watts}} W. Dine træninger bruger den, så appen sætter ikke {{chosen}} W.",
           "icuHasSame": "intervals.icu har allerede din FTP på {{watts}} W, så appen behøver ikke at sætte den.",
           "noRide": "intervals.icu har ikke længere cykelindstillinger. Tilføj sportsgrenen »Ride« i dine sportsindstillinger, og prøv så igen.",
+          "notAllowed": "Din FTP blev ikke sat: intervals.icu lod ikke appen ændre den. Log ind igen for at tillade det. Intet er sendt endnu.",
           "sets": "Sætter din FTP i intervals.icu til {{watts}} W"
         },
         "loginBody": "Senere uger sendes kun, mens appen kører; et lukket vindue er fint. Slå dette til, så de sendes til tiden. Det er den samme kontakt som i Indstillinger.",

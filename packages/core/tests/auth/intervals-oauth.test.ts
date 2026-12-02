@@ -122,7 +122,7 @@ describe("buildIntervalsAuthorizeUrl", () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({
       client_id: INTERVALS_OAUTH_CLIENT_ID,
       redirect_uri: "http://127.0.0.1:5000/intervals/callback",
-      scope: "ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:READ",
+      scope: "ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:WRITE",
       state: "state-1",
       code_challenge: "challenge-1",
       code_challenge_method: "S256",

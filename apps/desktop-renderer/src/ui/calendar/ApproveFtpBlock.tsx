@@ -54,7 +54,9 @@ export function ApproveFtpFailure(props: {
         ? say("plan.calendar.approve.ftp.noRide")
         : props.cause === "signed-out"
           ? say("plan.calendar.approve.notConnected")
-          : say("plan.calendar.approve.ftp.failed")}
+          : props.cause === "not-allowed"
+            ? say("plan.calendar.approve.ftp.notAllowed")
+            : say("plan.calendar.approve.ftp.failed")}
     </p>
   );
 }

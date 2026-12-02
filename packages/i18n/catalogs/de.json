@@ -161,49 +161,38 @@
       "untitled": "Fahrt",
       "verdict": {
         "afterAnswer": "Der Coach schreibt sein Fazit, nachdem du geantwortet hast: eine Antwort über dein eigenes Modell.",
-        "before": {
-          "extra": "Geschrieben, bevor du diese Fahrt als zusätzlich eingeordnet hast",
-          "pending": "Geschrieben, bevor sich die Zuordnung dieser Fahrt geändert hat",
-          "workout": "Geschrieben, bevor du diese Fahrt dem Training {{name}} zugeordnet hast"
-        },
         "failed": "Der Coach konnte sein Fazit diesmal nicht schreiben, daher wurde nichts gespeichert.",
         "failedKeepsEarlier": "Der Coach konnte diesmal kein neues Fazit schreiben, daher bleibt das bisherige.",
-        "fileArrived": "Geschrieben, bevor die Datei dieser Fahrt ankam. Schreib das Fazit neu, um sie zu nutzen.",
-        "from": {
-          "file": "aus der Fahrtdatei und deinem Plan",
-          "fileAfter": "aus der Fahrtdatei, deinem Plan und deiner Notiz nach der Fahrt",
-          "fileBefore": "aus der Fahrtdatei, deinem Plan und deiner Notiz vor der Fahrt",
-          "fileBoth": "aus der Fahrtdatei, deinem Plan und deinen beiden Notizen",
-          "summary": "aus der Zusammenfassung der Fahrt und deinem Plan",
-          "summaryAfter": "aus der Zusammenfassung der Fahrt, deinem Plan und deiner Notiz nach der Fahrt",
-          "summaryBefore": "aus der Zusammenfassung der Fahrt, deinem Plan und deiner Notiz vor der Fahrt",
-          "summaryBoth": "aus der Zusammenfassung der Fahrt, deinem Plan und deinen beiden Notizen"
-        },
-        "lapsArrived": "Geschrieben, bevor die Runden dieser Fahrt ankamen. Schreib das Fazit neu, um sie zu nutzen.",
-        "meta": "{{written}} · {{replies}} · gespeichert",
-        "metaNoPlan": "Geschrieben um {{time}} · {{replies}}",
-        "metaNoPlanOn": "Geschrieben am {{date}} um {{time}} · {{replies}}",
         "noFile": "Diese Fahrt hat nur eine Zeit und eine Distanz, ohne Leistung oder Herzfrequenz aus einer Datei, daher schreibt der Coach kein Fazit dazu.",
         "noModel": "Der Coach schreibt sein Fazit über dein eigenes Modell, und es ist noch keins eingerichtet. Wähle eins in den Einstellungen und öffne diese Fahrt dann erneut.",
-        "replies_one": "{{count}} Coach-Antwort",
-        "replies_other": "{{count}} Coach-Antworten",
+        "reason": {
+          "fileArrived": "Geschrieben, bevor die Datei dieser Fahrt ankam.",
+          "lapsArrived": "Geschrieben, bevor die Runden dieser Fahrt ankamen.",
+          "matchChanged": "Geschrieben, bevor sich die Zuordnung dieser Fahrt geändert hat.",
+          "matchedExtra": "Geschrieben, bevor du diese Fahrt als zusätzlich eingeordnet hast.",
+          "matchedTo": "Geschrieben, bevor du diese Fahrt dem Training {{name}} vom {{weekday}} zugeordnet hast.",
+          "noteNewer": "Deine Notiz ist neuer als dieses Fazit.",
+          "noteUnread": "Ohne deine Notiz geschrieben."
+        },
+        "source": {
+          "file": "aus der Fahrtdatei",
+          "fileNote": "aus der Fahrtdatei und deiner Notiz",
+          "filePlan": "aus der Fahrtdatei und deinem Plan",
+          "filePlanNote": "aus der Fahrtdatei, deinem Plan und deiner Notiz",
+          "filePlanNoteBefore": "aus der Fahrtdatei, deinem Plan und deiner Notiz vor der Fahrt",
+          "filePlanNotes": "aus der Fahrtdatei, deinem Plan und deinen beiden Notizen",
+          "summary": "aus der Zusammenfassung der Fahrt",
+          "summaryNote": "aus der Zusammenfassung der Fahrt und deiner Notiz",
+          "summaryPlan": "aus der Zusammenfassung der Fahrt und deinem Plan",
+          "summaryPlanNote": "aus der Zusammenfassung der Fahrt, deinem Plan und deiner Notiz",
+          "summaryPlanNoteBefore": "aus der Zusammenfassung der Fahrt, deinem Plan und deiner Notiz vor der Fahrt",
+          "summaryPlanNotes": "aus der Zusammenfassung der Fahrt, deinem Plan und deinen beiden Notizen"
+        },
         "title": "Fazit des Coachs",
         "unavailable": "Das Fazit des Coachs konnte nicht gelesen werden. Versuche es erneut.",
-        "writeAgain_one": "Neu schreiben · {{count}} Antwort",
-        "writeAgain_other": "Neu schreiben · {{count}} Antworten",
+        "writeAgain": "Neu schreiben (nutzt dein Modell einmal)",
         "writing": "Das Fazit des Coachs wird geschrieben…",
-        "written": {
-          "arrived": "Geschrieben um {{time}}, als die Datei ankam, {{from}}",
-          "arrivedOn": "Geschrieben am {{date}} um {{time}}, als die Datei ankam, {{from}}",
-          "asked": "Geschrieben um {{time}}, als du erneut gefragt hast, {{from}}",
-          "askedOn": "Geschrieben am {{date}} um {{time}}, als du erneut gefragt hast, {{from}}",
-          "firstOpen": "Geschrieben um {{time}}, als du diese Fahrt zum ersten Mal geöffnet hast, {{from}}",
-          "firstOpenOn": "Geschrieben am {{date}} um {{time}}, als du diese Fahrt zum ersten Mal geöffnet hast, {{from}}",
-          "matched": "Geschrieben um {{time}}, als du angegeben hast, welches Training diese Fahrt war, {{from}}",
-          "matchedOn": "Geschrieben am {{date}} um {{time}}, als du angegeben hast, welches Training diese Fahrt war, {{from}}",
-          "opened": "Geschrieben um {{time}}, als du diese Fahrt erneut geöffnet hast, {{from}}",
-          "openedOn": "Geschrieben am {{date}} um {{time}}, als du diese Fahrt erneut geöffnet hast, {{from}}"
-        }
+        "writtenOn": "Geschrieben am {{date}} um {{time}}, {{from}}"
       },
       "zones": {
         "label": "Zone 1 {{zone1}} Prozent, Zone 2 {{zone2}} Prozent, Zone 3 {{zone3}} Prozent, Zone 4 und höher {{zone4Up}} Prozent",
@@ -278,6 +267,7 @@
         "noCurrent": "In intervals.icu ist noch keine FTP festgelegt.",
         "notice": {
           "failed": "Die App hat nicht geantwortet, daher wurde nichts geändert. Versuche es erneut.",
+          "notAllowed": "intervals.icu hat der App nicht erlaubt, deine FTP zu ändern, daher wurde nichts geändert. Melde dich erneut an, um es zu erlauben.",
           "reading": "Deine FTP wird in intervals.icu gelesen…",
           "refused": "Der Vorschlag hat sich inzwischen geändert. Hier wird jetzt der neueste Stand angezeigt.",
           "unavailable": "intervals.icu hat nicht geantwortet, daher wurde nichts geändert. Versuche es erneut.",
@@ -1922,6 +1912,7 @@
           "icuHas": "intervals.icu hat jetzt eine FTP: {{watts}} W. Deine Trainings verwenden sie, daher legt die App nicht {{chosen}} W fest.",
           "icuHasSame": "intervals.icu hat bereits deine FTP von {{watts}} W, daher muss die App sie nicht festlegen.",
           "noRide": "intervals.icu hat keine Radsport-Einstellungen mehr. Füge in deinen Sporteinstellungen die Sportart „Ride“ hinzu und versuche es dann erneut.",
+          "notAllowed": "Deine FTP wurde nicht festgelegt: intervals.icu hat der App nicht erlaubt, sie zu ändern. Melde dich erneut an, um es zu erlauben. Es wurde noch nichts gesendet.",
           "sets": "Legt deine FTP in intervals.icu auf {{watts}} W fest"
         },
         "loginBody": "Spätere Wochen werden nur gesendet, während die App läuft; ein geschlossenes Fenster ist kein Problem. Schalte das ein, damit sie pünktlich gesendet werden. Es ist derselbe Schalter wie in den Einstellungen.",
