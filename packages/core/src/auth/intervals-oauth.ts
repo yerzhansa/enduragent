@@ -18,8 +18,25 @@ export const INTERVALS_OAUTH_CLIENT_ID = "1928";
 export const INTERVALS_AUTHORIZE_URL = "https://intervals.icu/oauth/authorize";
 export const INTERVALS_TOKEN_URL = "https://intervals.icu/api/oauth/token";
 export const INTERVALS_DISCONNECT_URL = "https://intervals.icu/api/v1/disconnect-app";
-export const INTERVALS_OAUTH_SCOPE = "ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:READ";
+export const INTERVALS_OAUTH_SCOPE = "ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:WRITE";
 export const INTERVALS_CALLBACK_PATH = "/intervals/callback";
+
+export type IntervalsScopeArea =
+  | "ACTIVITY"
+  | "WELLNESS"
+  | "CALENDAR"
+  | "CHATS"
+  | "LIBRARY"
+  | "SETTINGS";
+export type IntervalsScope = `${IntervalsScopeArea}:${"READ" | "WRITE"}`;
+
+export function intervalsScopeAllows(granted: string, required: IntervalsScope): boolean {
+  const [area, level] = required.split(":");
+  return granted.split(",").some((entry) => {
+    const [grantedArea, grantedLevel] = entry.trim().split(":");
+    return grantedArea === area && (grantedLevel === "WRITE" || grantedLevel === level);
+  });
+}
 
 const AUTHORIZATION_TIMEOUT_MS = 5 * 60 * 1000;
 const TOKEN_EXCHANGE_TIMEOUT_MS = 15_000;

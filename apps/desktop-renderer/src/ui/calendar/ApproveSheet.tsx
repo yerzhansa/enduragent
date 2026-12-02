@@ -15,6 +15,7 @@ import {
   type PendingApproval,
 } from "../../calendar/approval";
 import type { LoginSwitch } from "../../calendar/settings-controller";
+import { IntervalsSignInAgainButton } from "../onboarding/IntervalsSignInAgainButton";
 import { ApproveFtpBlock, ApproveFtpFailure } from "./ApproveFtpBlock";
 import { useCalendarText, type CalendarText } from "./calendar-text";
 import { ComesOff, SHEET_ROW, StaysOn } from "./ReplaceBlocks";
@@ -293,9 +294,13 @@ export function ApproveSheet(props: {
         <div className="flex flex-wrap gap-2">
           {phase.kind === "ftp-failed" && phase.cause !== "signed-out" && props.connected ? (
             <>
-              <Button type="button" className="flex-1" onClick={props.onRetry}>
-                {say("plan.calendar.approve.retry")}
-              </Button>
+              {phase.cause === "not-allowed" ? (
+                <IntervalsSignInAgainButton className="flex-1" />
+              ) : (
+                <Button type="button" className="flex-1" onClick={props.onRetry}>
+                  {say("plan.calendar.approve.retry")}
+                </Button>
+              )}
               {props.startFtp?.kind === "icu-has" ? null : (
                 <Button type="button" variant="outline" onClick={props.onSendByFeel}>
                   {say("plan.calendar.approve.ftp.byFeel")}

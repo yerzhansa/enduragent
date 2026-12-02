@@ -5,7 +5,7 @@ import type {
   PlanCalendarFtpRead,
 } from "@enduragent/coach-contract";
 import { ftpProposalStep, writeIfUnchanged, type FtpProposal } from "@enduragent/engine/calendar";
-import type { IcuRideSettings } from "./one-ftp-icu.js";
+import { signInMayNotChangeSettings, type IcuRideSettings } from "./one-ftp-icu.js";
 import {
   check,
   ftpOwner,
@@ -93,6 +93,7 @@ async function confirm(
   }
   const target = confirmed.effect.watts;
   const expected = confirmed.effect.expectedIcuWatts;
+  let outcome: PlanCalendarFtpOutcome = "unavailable";
   const result = await writeIfUnchanged<IcuRideSettings, IcuRideSettings>({
     read: () => deps.icu.readRide(),
     alreadyWritten: (current) => current.ftpWatts === target,
@@ -123,6 +124,7 @@ async function confirm(
       if (reread !== null && reread.ftpWatts === target) {
         return written(deps, record, confirmed.proposal, proposal, reread);
       }
+      if (signInMayNotChangeSettings(deps.icu, result.error)) outcome = "not-allowed";
       break;
     }
     case "read-failed":
@@ -130,7 +132,7 @@ async function confirm(
   }
   const failed = ftpProposalStep(confirmed.proposal, { type: "write-failed" });
   await save(deps, settled(record, failed.proposal, today));
-  return "unavailable";
+  return outcome;
 }
 
 async function answer(
