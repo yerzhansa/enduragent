@@ -17,6 +17,7 @@ import {
   type IcuPlanSide,
   type IcuSighting,
 } from "../../src/planning/icu-copy.js";
+import { decodeIcuCopy, encodeIcuCopy } from "../../src/planning/calendar-codec.js";
 import { walk, type Step } from "./state-walk.js";
 
 const EVENT_ID = 4_101;
@@ -450,6 +451,77 @@ describe("a Plan Workout's copy on intervals.icu", () => {
     const approved = appRuns(approve(refreshed));
     expect(approved.icu).toEqual({ kind: "there", content: "Qn", day: THURSDAY });
     expect(approved.lostKept).toBe(false);
+  });
+
+  it("remembers what intervals.icu held after the app's write when the athlete keeps their version", () => {
+    const kept = keep(
+      appRuns(athleteChanges(start(), { kind: "there", content: "E", day: THURSDAY })),
+    );
+    expect(kept.copy).toMatchObject({
+      kind: "on-icu",
+      baseline: {
+        owner: "athlete-edit",
+        readBack: { fingerprint: "E@19980820" },
+        planReadBack: "Pn@19980820",
+      },
+    });
+    const keptAgain = keep(
+      appRuns(athleteChanges(kept, { kind: "there", content: "F", day: THURSDAY })),
+    );
+    expect(keptAgain.copy).toMatchObject({
+      kind: "on-icu",
+      baseline: { readBack: { fingerprint: "F@19980820" }, planReadBack: "Pn@19980820" },
+    });
+    expect(decodeIcuCopy(encodeIcuCopy(keptAgain.copy))).toEqual(keptAgain.copy);
+  });
+
+  it("compares a later Keep with the app's newest write once it puts the Plan's version back", () => {
+    const kept = keep(
+      appRuns(athleteChanges(start(), { kind: "there", content: "E", day: THURSDAY })),
+    );
+    const card = appRuns(athleteChanges(kept, { kind: "there", content: "F", day: THURSDAY }));
+    const putBackWorld = putBack(card);
+    expect(putBackWorld.copy.kind).toBe("on-icu");
+    if (putBackWorld.copy.kind !== "on-icu") throw new Error("Expected the Plan's version back");
+    const written = putBackWorld.copy.baseline;
+    expect(written.owner).toBe("athlete-edit");
+    expect(written.planReadBack).toBe(written.readBack.fingerprint);
+    expect(decodeIcuCopy(encodeIcuCopy(putBackWorld.copy))).toEqual(putBackWorld.copy);
+    const keptAgain = keep(
+      appRuns(athleteChanges(putBackWorld, { kind: "there", content: "F", day: THURSDAY })),
+    );
+    expect(keptAgain.copy).toMatchObject({
+      kind: "on-icu",
+      baseline: {
+        readBack: { fingerprint: "F@19980820" },
+        planReadBack: written.readBack.fingerprint,
+      },
+    });
+  });
+
+  it("leaves a copy kept before the app remembered its own write as it was", () => {
+    const kept = keep(
+      appRuns(athleteChanges(start(), { kind: "there", content: "E", day: THURSDAY })),
+    );
+    if (kept.copy.kind !== "on-icu") throw new Error("Expected a kept copy");
+    const { planReadBack: _dropped, ...stored } = kept.copy.baseline;
+    const legacy: World = { ...kept, copy: { kind: "on-icu", baseline: stored } };
+    const keptAgain = keep(
+      appRuns(athleteChanges(legacy, { kind: "there", content: "F", day: THURSDAY })),
+    );
+    expect(keptAgain.copy).toMatchObject({
+      kind: "on-icu",
+      baseline: { owner: "athlete-edit", readBack: { fingerprint: "F@19980820" } },
+    });
+    if (keptAgain.copy.kind !== "on-icu") throw new Error("Expected a kept copy");
+    expect(keptAgain.copy.baseline).not.toHaveProperty("planReadBack");
+  });
+
+  it("writes no kept-steps reference on a copy the athlete never kept", () => {
+    const sent = start();
+    expect(sent.copy).toMatchObject({ kind: "on-icu", baseline: { owner: "plan" } });
+    if (sent.copy.kind !== "on-icu") throw new Error("Expected the Plan's copy");
+    expect(sent.copy.baseline).not.toHaveProperty("planReadBack");
   });
 
   it("never rewrites a kept edit for an unmarked Plan change", () => {
