@@ -107,6 +107,7 @@ async function harness(
   let sequence = 500;
   const scripted = scriptedModel();
   let held: Promise<void> | null = null;
+  let failing = false;
   const process = (): typeof store =>
     new Proxy(store, {
       get(target, property) {
@@ -115,6 +116,10 @@ async function harness(
             const waiting = held;
             held = null;
             if (waiting !== null) await waiting;
+            if (failing) {
+              failing = false;
+              throw new Error("database is locked");
+            }
             return target.transaction(work);
           };
         }
@@ -233,6 +238,9 @@ async function harness(
     },
     restart() {
       operations = operationsOver(process());
+    },
+    failNextTransaction() {
+      failing = true;
     },
     holdNextTransaction() {
       let release: () => void = () => undefined;
@@ -1480,5 +1488,123 @@ describe("the coach's verdict on Activity review", () => {
         review: { verdict: { state: "writing" } },
       });
     });
+  });
+});
+
+describe("how a no-Plan ride's coach replies add up", () => {
+  async function noPlanRide() {
+    const h = await harness({ plan: false });
+    await h.ride(RIDE, MONDAY, { heartRate: 152 });
+    return h;
+  }
+
+  it("spends nothing on later opens after the model failed, until Write again", async () => {
+    const h = await noPlanRide();
+    await h.write("opens", { state: "not-written", replies: 0 });
+    h.scripted.pending[0]?.reject(new Error("provider down"));
+    await h.settle("failed");
+    for (let open = 0; open < 3; open += 1) {
+      expect(await h.write("opens", { state: "failed", replies: 1 })).toMatchObject({
+        review: { verdict: { state: "failed", failedBy: "model" }, replies: 1 },
+      });
+    }
+    expect(h.scripted.pending).toHaveLength(1);
+    await h.write("asks-again", { state: "failed", replies: 1 });
+    h.scripted.pending[1]?.resolve("Heart rate only, and steady.");
+    expect(await h.settle("kept")).toMatchObject({ verdict: { trigger: "asked" }, replies: 2 });
+  });
+
+  it("spends nothing on later opens after the model ran out of time", async () => {
+    const h = await noPlanRide();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await h.write("opens", { state: "not-written", replies: 0 });
+      vi.advanceTimersByTime(VERDICT_JOB_MS);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await h.settle("failed")).toMatchObject({
+      verdict: { state: "failed", failedBy: "model" },
+      replies: 1,
+    });
+    for (let open = 0; open < 3; open += 1) {
+      h.advance(VERDICT_LEASE_MS);
+      await h.write("opens", { state: "failed", replies: 1 });
+    }
+    h.scripted.pending[0]?.resolve("Too late to count.");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(await h.read()).toMatchObject({ verdict: { state: "failed" }, replies: 1 });
+    expect(h.scripted.pending).toHaveLength(1);
+  });
+
+  it("spends nothing when the page reads, checks or opens the ride again while the coach writes", async () => {
+    const h = await noPlanRide();
+    await h.write("opens", { state: "not-written", replies: 0 });
+    for (let again = 0; again < 3; again += 1) {
+      await h.read();
+      await h.check();
+      expect(await h.write("opens", { state: "writing", replies: 1 })).toMatchObject({
+        review: { verdict: { state: "writing" }, replies: 1 },
+      });
+      expect(await h.write("opens", { state: "not-written", replies: 0 })).toEqual({
+        status: "refused",
+        reason: "review-changed",
+      });
+    }
+    h.scripted.pending[0]?.resolve("Written once.");
+    expect(await h.settle("kept")).toMatchObject({ replies: 1 });
+    for (let open = 0; open < 3; open += 1) {
+      await h.write("opens", { state: "kept", replies: 1 });
+    }
+    expect(await h.read()).toMatchObject({ verdict: { state: "kept" }, replies: 1 });
+    expect(h.scripted.pending).toHaveLength(1);
+  });
+
+  it("reaches 4 replies with no Write again when the app quits mid-write three times", async () => {
+    const h = await noPlanRide();
+    await h.write("opens", { state: "not-written", replies: 0 });
+    for (let quit = 1; quit <= 3; quit += 1) {
+      h.restart();
+      h.advance(VERDICT_LEASE_MS);
+      expect(await h.read()).toMatchObject({
+        verdict: { state: "failed", failedBy: "interrupted" },
+        replies: quit,
+      });
+      await h.write("opens", { state: "failed", replies: quit });
+    }
+    expect(h.scripted.pending).toHaveLength(4);
+    h.scripted.pending[3]?.resolve("Written on the fourth open.");
+    expect(await h.settle("kept")).toMatchObject({ verdict: { trigger: "opened" }, replies: 4 });
+  });
+
+  it("writes again on the next open when the finished verdict could not be saved", async () => {
+    const warn = vi.fn();
+    const h = await harness({ plan: false, logger: { warn } });
+    await h.ride(RIDE, MONDAY, { heartRate: 152 });
+    await h.write("opens", { state: "not-written", replies: 0 });
+    h.failNextTransaction();
+    h.scripted.pending[0]?.resolve("Written but never saved.");
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledWith("ride_verdict_not_saved"));
+    expect(await h.read()).toMatchObject({ verdict: { state: "writing" }, replies: 1 });
+    h.advance(VERDICT_LEASE_MS);
+    expect(await h.read()).toMatchObject({
+      verdict: { state: "failed", failedBy: "interrupted" },
+      replies: 1,
+    });
+    await h.write("opens", { state: "failed", replies: 1 });
+    expect(h.scripted.pending).toHaveLength(2);
+    expect(await h.read()).toMatchObject({ verdict: { state: "writing" }, replies: 2 });
+  });
+
+  it("counts every attempt in the ride's replies, failed ones too", async () => {
+    const h = await noPlanRide();
+    await h.write("opens", { state: "not-written", replies: 0 });
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      h.scripted.pending[attempt]?.reject(new Error("provider down"));
+      await h.settle("failed");
+      await h.write("asks-again", { state: "failed", replies: attempt + 1 });
+    }
+    h.scripted.pending[3]?.resolve("Fourth try.");
+    expect(await h.settle("kept")).toMatchObject({ verdict: { trigger: "asked" }, replies: 4 });
   });
 });
