@@ -2,7 +2,7 @@ import { usePhrasebook } from "@enduragent/i18n/react";
 import { useEffect, useRef, type ReactElement } from "react";
 import { settingsMutationActive } from "../../state/settings-slice";
 import { useEnduragentStore } from "../../state/store";
-import { Page } from "@enduragent/ui";
+import { Page } from "../Page";
 import { SetupPanel } from "../onboarding/OnboardingWizard";
 import { ApplicationSection } from "./ApplicationSection";
 import { CalendarSection } from "./CalendarSection";

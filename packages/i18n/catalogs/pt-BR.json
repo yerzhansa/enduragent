@@ -161,49 +161,38 @@
       "untitled": "Pedalada",
       "verdict": {
         "afterAnswer": "O treinador escreve a avaliação depois que você responde: uma resposta com o seu próprio modelo.",
-        "before": {
-          "extra": "Escrita antes de você marcar esta pedalada como extra",
-          "pending": "Escrita antes de a associação desta pedalada mudar",
-          "workout": "Escrita antes de você associar esta pedalada a {{name}}"
-        },
         "failed": "O treinador não conseguiu escrever a avaliação desta vez, então nada foi salvo.",
         "failedKeepsEarlier": "O treinador não conseguiu escrever uma nova avaliação desta vez, então a anterior continua.",
-        "fileArrived": "Escrita antes de o arquivo desta pedalada chegar. Escreva a avaliação de novo para usá-lo.",
-        "from": {
-          "file": "com base no arquivo da pedalada e no seu plano",
-          "fileAfter": "com base no arquivo da pedalada, no seu plano e na nota que você escreveu depois da pedalada",
-          "fileBefore": "com base no arquivo da pedalada, no seu plano e na nota que você escreveu antes da pedalada",
-          "fileBoth": "com base no arquivo da pedalada, no seu plano e nas suas duas notas",
-          "summary": "com base no resumo da pedalada e no seu plano",
-          "summaryAfter": "com base no resumo da pedalada, no seu plano e na nota que você escreveu depois da pedalada",
-          "summaryBefore": "com base no resumo da pedalada, no seu plano e na nota que você escreveu antes da pedalada",
-          "summaryBoth": "com base no resumo da pedalada, no seu plano e nas suas duas notas"
-        },
-        "lapsArrived": "Escrita antes de as voltas desta pedalada chegarem. Escreva a avaliação de novo para usá-las.",
-        "meta": "{{written}} · {{replies}} · salva",
-        "metaNoPlan": "Escrita às {{time}} · {{replies}}",
-        "metaNoPlanOn": "Escrita em {{date}}, às {{time}} · {{replies}}",
         "noFile": "Esta pedalada tem apenas um tempo e uma distância, sem potência nem frequência cardíaca de um arquivo, então o treinador não escreve uma avaliação para ela.",
         "noModel": "O treinador escreve a avaliação com o seu próprio modelo, e nenhum foi configurado ainda. Escolha um nas Configurações e abra esta pedalada novamente.",
-        "replies_one": "{{count}} resposta do treinador",
-        "replies_other": "{{count}} respostas do treinador",
+        "reason": {
+          "fileArrived": "Escrita antes de o arquivo desta pedalada chegar.",
+          "lapsArrived": "Escrita antes de as voltas desta pedalada chegarem.",
+          "matchChanged": "Escrita antes de a associação desta pedalada mudar.",
+          "matchedExtra": "Escrita antes de você marcar esta pedalada como extra.",
+          "matchedTo": "Escrita antes de você associar esta pedalada a {{name}} de {{weekday}}.",
+          "noteNewer": "Sua nota é mais recente que esta avaliação.",
+          "noteUnread": "Escrita sem a sua nota."
+        },
+        "source": {
+          "file": "com base no arquivo da sua pedalada",
+          "fileNote": "com base no arquivo da sua pedalada e na sua nota",
+          "filePlan": "com base no arquivo da sua pedalada e no seu plano",
+          "filePlanNote": "com base no arquivo da sua pedalada, no seu plano e na sua nota",
+          "filePlanNoteBefore": "com base no arquivo da sua pedalada, no seu plano e na nota que você escreveu antes da pedalada",
+          "filePlanNotes": "com base no arquivo da sua pedalada, no seu plano e nas suas duas notas",
+          "summary": "com base no resumo da sua pedalada",
+          "summaryNote": "com base no resumo da sua pedalada e na sua nota",
+          "summaryPlan": "com base no resumo da sua pedalada e no seu plano",
+          "summaryPlanNote": "com base no resumo da sua pedalada, no seu plano e na sua nota",
+          "summaryPlanNoteBefore": "com base no resumo da sua pedalada, no seu plano e na nota que você escreveu antes da pedalada",
+          "summaryPlanNotes": "com base no resumo da sua pedalada, no seu plano e nas suas duas notas"
+        },
         "title": "Avaliação do treinador",
         "unavailable": "Não foi possível ler a avaliação do treinador. Tente novamente.",
-        "writeAgain_one": "Escrever de novo · {{count}} resposta",
-        "writeAgain_other": "Escrever de novo · {{count}} respostas",
+        "writeAgain": "Escrever de novo (usa seu modelo uma vez)",
         "writing": "Escrevendo a avaliação do treinador…",
-        "written": {
-          "arrived": "Escrita às {{time}}, quando o arquivo chegou, {{from}}",
-          "arrivedOn": "Escrita em {{date}}, às {{time}}, quando o arquivo chegou, {{from}}",
-          "asked": "Escrita às {{time}}, quando você perguntou de novo, {{from}}",
-          "askedOn": "Escrita em {{date}}, às {{time}}, quando você perguntou de novo, {{from}}",
-          "firstOpen": "Escrita às {{time}}, quando você abriu esta pedalada pela primeira vez, {{from}}",
-          "firstOpenOn": "Escrita em {{date}}, às {{time}}, quando você abriu esta pedalada pela primeira vez, {{from}}",
-          "matched": "Escrita às {{time}}, quando você indicou qual treino era esta pedalada, {{from}}",
-          "matchedOn": "Escrita em {{date}}, às {{time}}, quando você indicou qual treino era esta pedalada, {{from}}",
-          "opened": "Escrita às {{time}}, quando você abriu esta pedalada novamente, {{from}}",
-          "openedOn": "Escrita em {{date}}, às {{time}}, quando você abriu esta pedalada novamente, {{from}}"
-        }
+        "writtenOn": "Escrita em {{date}}, às {{time}}, {{from}}"
       },
       "zones": {
         "label": "Zona 1 {{zone1}} por cento, zona 2 {{zone2}} por cento, zona 3 {{zone3}} por cento, zona 4 e acima {{zone4Up}} por cento",
@@ -278,6 +267,7 @@
         "noCurrent": "O intervals.icu ainda não tem um FTP definido.",
         "notice": {
           "failed": "O aplicativo não respondeu, então nada mudou. Tente novamente.",
+          "notAllowed": "O intervals.icu não deixou o app mudar seu FTP, então nada mudou. Entre novamente para permitir.",
           "reading": "Lendo seu FTP no intervals.icu…",
           "refused": "A proposta mudou nesse meio-tempo. Agora aparece a mais recente.",
           "unavailable": "O intervals.icu não respondeu, então nada mudou. Tente novamente.",
@@ -1900,6 +1890,7 @@
     "calendar": {
       "activity": {
         "extra": "Extra",
+        "open": "Abrir {{name}} de {{day}} na Revisão de atividades",
         "untitled": "Pedalada"
       },
       "approve": {
@@ -1921,6 +1912,7 @@
           "icuHas": "O intervals.icu agora tem um FTP: {{watts}} W. Seus treinos usam esse valor, então o aplicativo não vai definir {{chosen}} W.",
           "icuHasSame": "O intervals.icu já tem seu FTP de {{watts}} W, então o aplicativo não precisa defini-lo.",
           "noRide": "O intervals.icu não tem mais configurações de ciclismo. Adicione o esporte “Ride” nas suas configurações de esportes e tente novamente.",
+          "notAllowed": "Seu FTP não foi definido: o intervals.icu não deixou o app mudá-lo. Entre novamente para permitir. Nada foi enviado ainda.",
           "sets": "Define seu FTP no intervals.icu como {{watts}} W"
         },
         "loginBody": "As próximas semanas só são enviadas enquanto o aplicativo está em execução; a janela pode ficar fechada. Ative esta opção para que elas sejam enviadas no prazo. É a mesma opção das Configurações.",

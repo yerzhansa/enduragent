@@ -62,6 +62,7 @@
         "noCurrent": "intervals.icu has no FTP set yet.",
         "notice": {
           "failed": "The app did not answer, so nothing changed. Try again.",
+          "notAllowed": "intervals.icu did not let the app change your FTP, so nothing changed. Sign in again to allow it.",
           "reading": "Reading your FTP in intervals.icu…",
           "refused": "The proposal changed meanwhile. This now shows the latest.",
           "unavailable": "intervals.icu did not answer, so nothing changed. Try again.",
@@ -306,49 +307,38 @@
       "untitled": "Ride",
       "verdict": {
         "afterAnswer": "The coach writes its verdict after you answer: one reply on your own model.",
-        "before": {
-          "extra": "Written before you matched this ride to Extra",
-          "pending": "Written before this ride’s match changed",
-          "workout": "Written before you matched this ride to {{name}}"
-        },
         "failed": "The coach could not write its verdict this time, so nothing was kept.",
         "failedKeepsEarlier": "The coach could not write a new verdict this time, so the earlier one stays.",
-        "fileArrived": "Written before this ride’s file arrived. Write again to use it.",
-        "from": {
-          "file": "from its file and your Plan",
-          "fileAfter": "from its file, your Plan and your note after the ride",
-          "fileBefore": "from its file, your Plan and your note before the ride",
-          "fileBoth": "from its file, your Plan and both your notes",
-          "summary": "from its summary and your Plan",
-          "summaryAfter": "from its summary, your Plan and your note after the ride",
-          "summaryBefore": "from its summary, your Plan and your note before the ride",
-          "summaryBoth": "from its summary, your Plan and both your notes"
-        },
-        "lapsArrived": "Written before this ride’s laps arrived. Write again to use them.",
-        "meta": "{{written}} · {{replies}} · kept",
-        "metaNoPlan": "Written at {{time}} · {{replies}}",
-        "metaNoPlanOn": "Written on {{date}} at {{time}} · {{replies}}",
         "noFile": "This ride has only a time and a distance, with no power or heart rate from a file, so the coach writes no verdict for it.",
         "noModel": "The coach writes its verdict on your own model, and none is set up yet. Choose one in Settings, then open this ride again.",
-        "replies_one": "{{count}} coach reply",
-        "replies_other": "{{count}} coach replies",
+        "reason": {
+          "fileArrived": "Written before this ride’s file arrived.",
+          "lapsArrived": "Written before this ride’s laps arrived.",
+          "matchChanged": "Written before this ride’s match changed.",
+          "matchedExtra": "Written before you matched this ride to Extra.",
+          "matchedTo": "Written before you matched this ride to {{weekday}}’s {{name}}.",
+          "noteNewer": "Your note is newer than this verdict.",
+          "noteUnread": "Written without your note."
+        },
+        "source": {
+          "file": "from your ride file",
+          "fileNote": "from your ride file and your note",
+          "filePlan": "from your ride file and your Plan",
+          "filePlanNote": "from your ride file, your Plan and your note",
+          "filePlanNoteBefore": "from your ride file, your Plan and your note before the ride",
+          "filePlanNotes": "from your ride file, your Plan and both your notes",
+          "summary": "from your ride summary",
+          "summaryNote": "from your ride summary and your note",
+          "summaryPlan": "from your ride summary and your Plan",
+          "summaryPlanNote": "from your ride summary, your Plan and your note",
+          "summaryPlanNoteBefore": "from your ride summary, your Plan and your note before the ride",
+          "summaryPlanNotes": "from your ride summary, your Plan and both your notes"
+        },
         "title": "Coach’s verdict",
         "unavailable": "The coach’s verdict could not be read. Try again.",
-        "writeAgain_one": "Write again · {{count}} reply",
-        "writeAgain_other": "Write again · {{count}} replies",
+        "writeAgain": "Write again (uses your model once)",
         "writing": "Writing the coach’s verdict…",
-        "written": {
-          "arrived": "Written at {{time}}, once its file arrived, {{from}}",
-          "arrivedOn": "Written on {{date}} at {{time}}, once its file arrived, {{from}}",
-          "asked": "Written at {{time}}, when you asked again, {{from}}",
-          "askedOn": "Written on {{date}} at {{time}}, when you asked again, {{from}}",
-          "firstOpen": "Written at {{time}}, when you first opened this ride, {{from}}",
-          "firstOpenOn": "Written on {{date}} at {{time}}, when you first opened this ride, {{from}}",
-          "matched": "Written at {{time}}, when you answered which workout this ride was, {{from}}",
-          "matchedOn": "Written on {{date}} at {{time}}, when you answered which workout this ride was, {{from}}",
-          "opened": "Written at {{time}}, when you opened this ride again, {{from}}",
-          "openedOn": "Written on {{date}} at {{time}}, when you opened this ride again, {{from}}"
-        }
+        "writtenOn": "Written {{date}}, {{time}}, {{from}}"
       },
       "waiting": {
         "body": "Your bike computer or training app has not sent the file to intervals.icu yet, or intervals.icu is still processing it. The review starts by itself when the file arrives.",
@@ -1299,6 +1289,7 @@
     "calendar": {
       "activity": {
         "extra": "Extra",
+        "open": "Open {{name}} on {{day}} in Activity review",
         "untitled": "Ride"
       },
       "approve": {
@@ -1320,6 +1311,7 @@
           "icuHas": "intervals.icu now has an FTP: {{watts}} W. Your workouts use it, so the app won’t set {{chosen}} W.",
           "icuHasSame": "intervals.icu already has your FTP of {{watts}} W, so the app doesn’t need to set it.",
           "noRide": "intervals.icu no longer has cycling settings. Add Ride in your sport settings, then retry.",
+          "notAllowed": "Your FTP was not set: intervals.icu did not let the app change it. Sign in again to allow it. Nothing was sent yet.",
           "sets": "Sets your FTP in intervals.icu to {{watts}} W"
         },
         "loginBody": "Later weeks go out only while the app is running; a closed window is fine. Turn this on so they go out on time. It is the same switch as in Settings.",

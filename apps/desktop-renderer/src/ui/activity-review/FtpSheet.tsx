@@ -1,5 +1,5 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { Button } from "@enduragent/ui";
+import { Button, cn } from "@enduragent/ui";
 import { useEffect, useRef, type ReactElement, type RefObject } from "react";
 import type { FtpPanelState } from "../../activity-review/ftp-controller";
 import { focusFtpOpener } from "../../activity-review/ftp-opener";
@@ -102,6 +102,7 @@ function Body(props: {
 export function FtpSheet(props: {
   readonly state: FtpPanelState;
   readonly actions: FtpActions | null;
+  readonly className?: string;
 }): ReactElement | null {
   const { say } = usePhrasebook();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -118,7 +119,7 @@ export function FtpSheet(props: {
   return (
     <aside
       ref={frame}
-      className={FRAME}
+      className={cn(FRAME, props.className)}
       aria-label={say("activity.review.ftp.title")}
       data-ftp-sheet=""
       onKeyDown={(event) => {
@@ -133,17 +134,19 @@ export function FtpSheet(props: {
           {say("activity.review.ftp.close")}
         </Button>
       </div>
-      {props.state.kind === "loading" ? (
+      {props.state.kind === "loading" ||
+      (props.state.kind === "ready" && props.state.sheetRead === "checking") ? (
         <p className="m-0 text-sm text-ink-2" role="status">
           {say("activity.review.ftp.loading")}
         </p>
       ) : null}
-      {props.state.kind === "unavailable" ? (
+      {props.state.kind === "unavailable" ||
+      (props.state.kind === "ready" && props.state.sheetRead === "failed") ? (
         <p className="m-0 text-sm text-warn" role="alert">
           {say("activity.review.ftp.unavailable")}
         </p>
       ) : null}
-      {props.state.kind === "ready" ? (
+      {props.state.kind === "ready" && props.state.sheetRead === "fresh" ? (
         <Body state={props.state} actions={props.actions} heading={heading} />
       ) : null}
     </aside>

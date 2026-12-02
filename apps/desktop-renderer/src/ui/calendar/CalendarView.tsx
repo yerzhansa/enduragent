@@ -1,7 +1,8 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { Button, Page, cn } from "@enduragent/ui";
+import { Button, cn } from "@enduragent/ui";
 import { ChevronLeft, ChevronRight, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, type ReactElement } from "react";
+import { Page } from "../Page";
 import {
   calendarRows,
   currentWeek,
@@ -25,6 +26,7 @@ import {
   type PendingApproval,
 } from "../../calendar/approval";
 import type { ApproveSheetState } from "../../calendar/approve-controller";
+import { FtpSheet } from "../activity-review/FtpSheet";
 import { ApproveSheet, type ApproveSheetPhase, type ApproveSheetReplace } from "./ApproveSheet";
 import type { PlanCalendarStartFtp, PlanCalendarWorkout } from "@enduragent/coach-contract";
 import { CalendarGrid, type CalendarMoving } from "./CalendarGrid";
@@ -434,6 +436,16 @@ function useLandingMove(
   return move.kind === "closed" && landing !== null && landing.read === read ? landing.view : null;
 }
 
+function FtpLayer(): ReactElement {
+  const state = useEnduragentStore((store) => store.ftpPanel);
+  const actions = useEnduragentStore((store) => store.ftpActions);
+  useEffect(() => {
+    actions?.close();
+    return () => actions?.close();
+  }, [actions]);
+  return <FtpSheet state={state} actions={actions} className="top-13" />;
+}
+
 function WorkoutLayer(props: {
   readonly read: PlanCalendarRead;
   readonly onMove: (planId: string, workout: PlanCalendarWorkout, toDateKey: number) => void;
@@ -441,6 +453,7 @@ function WorkoutLayer(props: {
 }): ReactElement | null {
   const state = useEnduragentStore((store) => store.calendarWorkout);
   const actions = useEnduragentStore((store) => store.calendarWorkoutActions);
+  const ftpActions = useEnduragentStore((store) => store.ftpActions);
   const open = state.kind === "closed" ? null : state;
   const workout =
     open === null || props.read.plan?.planId !== open.planId
@@ -455,17 +468,21 @@ function WorkoutLayer(props: {
   if (open === null || workout === undefined || gone) return null;
   const day = firstDropDay(props.read, workout);
   return (
-    <WorkoutSheet
-      key={workout.id}
-      workout={workout}
-      read={props.read}
-      canMove={day !== null}
-      onMove={() => {
-        if (day !== null) props.onMove(open.planId, workout, day);
-      }}
-      onAsk={(draft) => actions?.askCoach(draft)}
-      onClose={() => props.onClose(workout.id)}
-    />
+    <>
+      <WorkoutSheet
+        key={workout.id}
+        workout={workout}
+        read={props.read}
+        canMove={day !== null}
+        onMove={() => {
+          if (day !== null) props.onMove(open.planId, workout, day);
+        }}
+        onAsk={(draft) => actions?.askCoach(draft)}
+        onOpenFtp={() => ftpActions?.open()}
+        onClose={() => props.onClose(workout.id)}
+      />
+      <FtpLayer />
+    </>
   );
 }
 
@@ -542,6 +559,7 @@ export function CalendarView(): ReactElement {
   const { say } = usePhrasebook();
   const state = useEnduragentStore((store) => store.calendar);
   const actions = useEnduragentStore((store) => store.calendarActions);
+  const reviewActions = useEnduragentStore((store) => store.activityReviewActions);
   const approval = useEnduragentStore((store) => store.calendarApproval);
   const change = useEnduragentStore((store) => store.calendarChange);
   const changeActions = useEnduragentStore((store) => store.calendarChangeActions);
@@ -581,7 +599,7 @@ export function CalendarView(): ReactElement {
   const subtitle = useSubtitle(read);
   const firstDay = rendererPlatformProjection().firstDayOfWeek;
   const navigation = (
-    <div className="flex items-center gap-2">
+    <div className="flex shrink-0 flex-nowrap items-center gap-2">
       <Button
         type="button"
         variant="outline"
@@ -695,6 +713,7 @@ export function CalendarView(): ReactElement {
                 if (changed) changeActions?.open(planId, planWorkoutId);
                 else workoutActions?.open(planId, planWorkoutId);
               }}
+              onOpenActivity={(activityId) => reviewActions?.openRide(activityId)}
               moving={movingView(state.read, move) ?? landing}
               onMove={(workoutId, toDateKey) => {
                 const planId = state.read.plan?.planId;

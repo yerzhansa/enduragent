@@ -4,6 +4,7 @@ import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -99,6 +100,8 @@ export function ChatView(): ReactElement {
   const [decisionCustomOpen, setDecisionCustomOpen] = useState(false);
   const [planCreationEditorOpen, setPlanCreationEditorOpen] = useState(false);
   const [planChangeEditorOpen, setPlanChangeEditorOpen] = useState(false);
+  const [prefillReveal, setPrefillReveal] = useState(0);
+  const revealedPrefill = useRef(0);
   const [visiblePendingKeys, setVisiblePendingKeys] = useState<readonly string[]>([]);
   const [navigatingKey, setNavigatingKey] = useState<PendingNavigation["key"] | null>(null);
   const activeView = useEnduragentStore((state) => state.activeView);
@@ -199,6 +202,7 @@ export function ChatView(): ReactElement {
   useEffect(() => {
     if (prefill === null) return;
     clearPrefill(prefill.revision);
+    setPrefillReveal((current) => current + 1);
     const inFlight = composer.current?.sending() ?? null;
     const current = composerDraft.current === inFlight ? "" : composerDraft.current;
     if (prefill.mode === "plan-change") {
@@ -230,6 +234,13 @@ export function ChatView(): ReactElement {
     const next = base.trim().length === 0 ? prefill.text : `${base}\n\n${prefill.text}`;
     applyComposerDraft(next, true);
   }, [prefill, clearPrefill, actions, applyComposerDraft, setPlanChangeDraft]);
+  useEffect(() => {
+    if (activeView !== "chat" || revealedPrefill.current === prefillReveal) return;
+    revealedPrefill.current = prefillReveal;
+    const target = conversation.current;
+    if (target !== null) target.scrollTop = target.scrollHeight;
+    composer.current?.revealEnd();
+  }, [activeView, prefillReveal]);
   const mountedView = useRef(activeView);
   const previousConversationTop = useRef<number | null>(null);
   const pending = useMemo(
@@ -428,18 +439,29 @@ export function ChatView(): ReactElement {
   const setPlanEditorOpen = useCallback((open: boolean): void => {
     setPlanCreationEditorOpen(open);
   }, []);
+  const subtitleId = useId();
 
   return (
     <section
       ref={surface}
       className="chat-surface grid min-h-0 min-w-0 flex-1 grid-rows-[52px_minmax(0,1fr)] bg-bg"
+      aria-label={say("chat.view.title")}
+      aria-describedby={planCreation === null ? undefined : subtitleId}
     >
-      <header className="flex min-w-0 items-center justify-between gap-4 border-b border-line px-[calc(var(--inset)*3)] max-md:px-[calc(var(--inset)*2)]">
-        <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
-          <h1 className="m-0 shrink-0 text-sm font-semibold">{say("chat.view.title")}</h1>
-          <PlanCreationSubtitle />
+      <header
+        className="flex min-w-0 items-center justify-between gap-4 border-b border-line px-[calc(var(--inset)*3)] max-md:px-[calc(var(--inset)*2)]"
+        data-page-header=""
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <h1 className="m-0 shrink-0 whitespace-nowrap text-sm font-semibold">
+            {say("chat.view.title")}
+          </h1>
+          <PlanCreationSubtitle id={subtitleId} />
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div
+          className="flex shrink-0 flex-nowrap items-center gap-2 whitespace-nowrap"
+          data-page-header-actions=""
+        >
           <PlanCreationHeaderActions />
           {planLibrary?.active == null ? null : (
             <Button
