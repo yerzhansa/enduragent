@@ -30,6 +30,7 @@ import {
   type AssertReferenceCaptureReplayable,
   type ReferenceCaptureReview,
 } from "@enduragent/kernel-node/capture-manifest";
+import type { UpstreamActivityWindowResult } from "@enduragent/kernel/ingest";
 import { createNodeCrypto, createNodeImportRuntime } from "@enduragent/kernel-node/ingest";
 import {
   activityDropEvidence,
@@ -86,6 +87,7 @@ export function referenceCaptureRunError(error: unknown): ReferenceCaptureRunErr
 export interface ReferenceCaptureRun {
   readonly manifest: ReferenceCaptureManifest;
   readonly report: CaptureReport;
+  readonly upstreamWindow?: UpstreamActivityWindowResult;
 }
 
 export interface RunReferenceCaptureOptions {
@@ -280,16 +282,8 @@ export async function runReferenceCapture(
       }),
     };
     const wellnessArtifactKeys = new Map<string, string>();
+    let upstreamWindow: UpstreamActivityWindowResult | undefined;
     try {
-      if (batch.activity_inventory.complete) {
-        await node.reconcileUpstreamWindow({
-          source: "intervals-icu",
-          oldest: batch.activity_inventory.oldest,
-          newest: batch.activity_inventory.newest,
-          presentExternalIds: batch.activity_inventory.externalIds,
-          retiredAtMs: plan.capture_epoch_ms,
-        });
-      }
       if (batch.records.activities.length > 0) {
         await node.importBatchWithReport(
           {
@@ -335,6 +329,15 @@ export async function runReferenceCapture(
           });
         }
       });
+      if (batch.activity_inventory.complete) {
+        upstreamWindow = await node.reconcileUpstreamWindow({
+          source: "intervals-icu",
+          oldest: batch.activity_inventory.oldest,
+          newest: batch.activity_inventory.newest,
+          presentExternalIds: batch.activity_inventory.externalIds,
+          retiredAtMs: plan.capture_epoch_ms,
+        });
+      }
     } catch (error) {
       throw new ReferenceCaptureRunError("persistence", { cause: error });
     }
@@ -437,7 +440,11 @@ export async function runReferenceCapture(
               assertReplayable,
               ...platform,
             });
-      return { manifest: recorded.manifest, report: batch.report };
+      return {
+        manifest: recorded.manifest,
+        report: batch.report,
+        ...(upstreamWindow === undefined ? {} : { upstreamWindow }),
+      };
     } catch (error) {
       throw new ReferenceCaptureRunError(
         error instanceof ReferenceCaptureValidationError ? "validation" : "persistence",

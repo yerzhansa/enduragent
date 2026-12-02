@@ -20,6 +20,7 @@ import {
   type SqlReadStore,
   type SyncBudget,
 } from "@enduragent/kernel/store";
+import type { UpstreamActivityWindowResult } from "@enduragent/kernel/ingest";
 import type { ReferenceCaptureManifest } from "@enduragent/kernel/reference/capture";
 import type { ProducedLocalBundle } from "@enduragent/kernel/reference/local-bundle";
 import type { AthleteHome } from "@enduragent/kernel-node/home";
@@ -77,6 +78,7 @@ export interface StoreWindowResult {
 export interface WindowCapture {
   readonly manifest: ReferenceCaptureManifest;
   readonly report?: CaptureReport;
+  readonly upstreamWindow?: UpstreamActivityWindowResult;
 }
 
 interface PublishedCapture {
@@ -607,8 +609,13 @@ LIMIT 1`,
       controller.signal.throwIfAborted();
       let published = false;
       if (captureResult.status === "fulfilled" && captureResult.value !== undefined) {
-        const { manifest, report } = captureResult.value;
+        const { manifest, report, upstreamWindow } = captureResult.value;
         if (report !== undefined) this.logLaneLosses(report);
+        if (upstreamWindow !== undefined && upstreamWindow.skipped !== null) {
+          this.logger.warn("upstream_window_reconcile_skipped", undefined, {
+            reason: upstreamWindow.skipped,
+          });
+        }
         try {
           await this.dependencies.refreshCurves({
             env: this.options.env,

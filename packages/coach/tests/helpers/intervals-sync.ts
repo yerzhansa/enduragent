@@ -16,7 +16,7 @@ import type { AthleteHome } from "@enduragent/kernel-node/home";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { createMemoryPlanCalendar } from "../../../../apps/desktop/tests/helpers/plan-calendar-fake.js";
 import { runIntervalsBackfillInWriter } from "../../src/backfill.js";
-import { runReferenceCapture } from "../../src/capture.js";
+import { runReferenceCapture, type RunReferenceCaptureDependencies } from "../../src/capture.js";
 import { createCoachOperations } from "../../src/operations.js";
 import { createPlanCalendarOperations } from "../../src/plan-calendar-operations.js";
 import { createRecentRidesSource } from "../../src/recent-rides.js";
@@ -249,6 +249,7 @@ export async function openSyncingCoach(
   home: AthleteHome,
   intervals: FakeIntervals,
   clock: SyncClock = { now: SYNC_NOW },
+  captureDependencies: Pick<RunReferenceCaptureDependencies, "writeSidecars"> = {},
 ) {
   const store = openSqliteStorage(join(home.storeDir, "store.db"));
   await runMigrations(store, MIGRATIONS);
@@ -295,6 +296,7 @@ export async function openSyncingCoach(
           uuid: () => `12345678-1234-4123-8123-${String(++captures).padStart(12, "0")}`,
           monotonicNow: () => (monotonic += 250),
           sleep: async () => {},
+          ...captureDependencies,
         }),
       fetch: intervals.fetch,
       now: () => new Date(clock.now),

@@ -5,12 +5,12 @@ import {
   FitSourceError,
   FIT_INGEST_VERSION,
   QUALITY_RANK,
+  answeredExternalIds,
   applyRepairFixerSettingWithRebuild,
   canonicalPick,
   createMaterializeClusterInTransaction,
   decodeStream,
-  importArtifactsIncrementally,
-  importArtifactsWithReport,
+  importArtifactsSettlingRides,
   mapFitArtifact,
   readRetiredExternalIds,
   readRetiredRawFiles,
@@ -413,16 +413,10 @@ export function createNodeImportRuntime(options: NodeImportRuntimeOptions): Node
     };
     const retired = await readRetiredExternalIds(options.store);
     const bringsRetired =
-      batch.platform_records.some((record) => retired.has(String(record.activity_id))) ||
-      batch.files.some(
-        (file) =>
-          file.source_evidence !== undefined && retired.has(file.source_evidence.entry.externalId),
-      ) ||
+      [...answeredExternalIds(batch)].some((id) => retired.has(id)) ||
       (retired.size > 0 &&
         (await bringsRetiredFile(batch.files, await readRetiredRawFiles(options.store, retired))));
-    return bringsRetired
-      ? importArtifactsWithReport(batch, batchDeps)
-      : importArtifactsIncrementally(batch, batchDeps);
+    return importArtifactsSettlingRides(batch, batchDeps, bringsRetired ? "full" : "incremental");
   };
   return Object.freeze({
     archive: deps.archive,

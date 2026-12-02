@@ -6,10 +6,14 @@ import {
   createPlanWorkoutMatchRepository,
   type PlanWorkoutRecord,
 } from "@enduragent/kernel/planning";
-import { importFilesWithReport } from "@enduragent/kernel-node/ingest";
+import { writeReferenceCaptureSidecars } from "@enduragent/kernel-node/capture-manifest";
+import { createNodeImportRuntime, importFilesWithReport } from "@enduragent/kernel-node/ingest";
 import { typedInActivity } from "../../sync-intervals-icu/tests/fixtures/typed-in-activity.js";
+import { createIntervalsBackfillSource, runActivityAuditPages } from "../src/backfill.js";
 import { fitFile } from "./helpers/fit-file.js";
 import {
+  API_KEY,
+  ATHLETE_ID,
   SYNC_NOW,
   fakeIntervals,
   openSyncingCoach,
@@ -106,11 +110,35 @@ describe("a ride deleted on intervals.icu", () => {
     for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
   });
 
-  async function coachFor(intervals: FakeIntervals, clock = { now: SYNC_NOW }) {
+  async function coachFor(
+    intervals: FakeIntervals,
+    clock = { now: SYNC_NOW },
+    captureDependencies: Parameters<typeof openSyncingCoach>[3] = {},
+  ) {
     const home = syncHome(roots, "deleted-upstream-");
-    const coach = await openSyncingCoach(home, intervals, clock);
+    const coach = await openSyncingCoach(home, intervals, clock, captureDependencies);
     open.push(coach);
     return { home, coach, clock };
+  }
+
+  async function reviewRide(coach: SyncingCoach, activityId: string | null, note: string) {
+    if (activityId === null) throw new TypeError("the ride has no session");
+    await coach.calendar({ action: "save-note", activityId, note });
+    await coach.calendar({
+      action: "write-verdict",
+      activityId,
+      event: "opens",
+      expected: { state: "not-written", replies: 0 },
+    });
+    await expect
+      .poll(async () => coach.calendar({ action: "read-review", activityId }))
+      .toMatchObject({ review: { verdict: { state: "kept" }, note: { text: note } } });
+  }
+
+  async function reviewOf(coach: SyncingCoach, externalId: string) {
+    const activityId = await coach.sessionOf(externalId);
+    if (activityId === null) throw new TypeError(`${externalId} has no session`);
+    return coach.calendar({ action: "read-review", activityId });
   }
 
   async function shownIds(coach: SyncingCoach, start = "1998-07-01", end = "1998-07-18") {
@@ -406,5 +434,191 @@ JOIN workout w ON w.dedup_cluster_id = c.member_id`,
       "i82",
       "i84",
     ]);
+  });
+
+  async function movedOutOfWindow() {
+    const intervals = fakeIntervals([
+      rideWithFile("i81", "1998-07-13"),
+      typedInActivity("i83", "1998-07-15"),
+    ]);
+    const { home, coach } = await coachFor(intervals);
+    expect(await coach.sync()).toEqual(SYNCED);
+    const kept = await coach.sessionOf("i81");
+    const moved = await coach.sessionOf("i83");
+    if (kept === null || moved === null) throw new TypeError("a ride has no session");
+    await reviewRide(coach, moved, "Synthetic commute note");
+    await confirmRides(coach, [
+      [kept, 19980713],
+      [moved, 19980715],
+    ]);
+    intervals.rides = [rideWithFile("i81", "1998-07-13"), typedInActivity("i83", "1998-03-01")];
+    expect(await coach.sync()).toEqual(SYNCED);
+    return { home, coach, intervals, kept };
+  }
+
+  it("is hidden with its verdict and note kept aside when its date moves out of the window, and frees its planned workout", async () => {
+    const { coach, kept } = await movedOutOfWindow();
+
+    expect(await coach.rides("1998-03-01", "1998-03-01"), "the moved ride's new date").toEqual([]);
+    expect(await shownIds(coach), "the rides in the window").toEqual(["i81"]);
+    expect(
+      await coach.store.all(`SELECT r.note FROM activity_review r
+JOIN parked_ride_review p ON p.parking_key = r.activity_id`),
+      "the moved ride's note while it is hidden",
+    ).toEqual([{ note: "Synthetic commute note" }]);
+    expect(
+      (await coach.store.all("SELECT activity_id FROM plan_workout_match")).map(
+        (row) => row.activity_id,
+      ),
+      "the planned workouts matched to a ride",
+    ).toEqual([kept]);
+  });
+
+  it("comes back on its new date with its verdict and note when the history audit lists it", async () => {
+    const { home, coach, intervals } = await movedOutOfWindow();
+    const node = createNodeImportRuntime({ archiveDir: home.archiveDir, store: coach.store });
+    let monotonic = 0;
+    const clock = { now: () => SYNC_NOW, monotonicNow: () => (monotonic += 250) };
+    await runActivityAuditPages({
+      store: coach.store,
+      node,
+      source: createIntervalsBackfillSource({
+        apiKey: API_KEY,
+        athleteId: ATHLETE_ID,
+        historyNewestDate: "1998-07-18",
+        minRequestIntervalMs: 250,
+        archive: node.archive,
+        clock,
+        sleep: async () => {},
+        baseFetch: intervals.fetch,
+      }),
+      clock,
+      historyOldestDate: "1998-01-01",
+      historyNewestDate: "1998-07-18",
+      calendarTimeZone: "UTC",
+    });
+
+    expect(
+      (await coach.rides("1998-03-01", "1998-03-01")).map((ride) => ride.intervalsActivityId),
+      "the moved ride on its new date",
+    ).toEqual(["i83"]);
+    expect(await shownIds(coach), "the rides in the window").toEqual(["i81"]);
+    expect(await reviewOf(coach, "i83"), "the moved ride's review").toMatchObject({
+      review: { verdict: { state: "kept" }, note: { text: "Synthetic commute note" } },
+    });
+  });
+
+  it.each<readonly [string, readonly string[]]>([
+    ["lists no ride", []],
+    ["leaves out 4 of 6 rides", ["i80", "i81"]],
+  ])("stays when intervals.icu %s while rides are in the window", async (_case, kept) => {
+    const ids = ["i80", "i81", "i82", "i83", "i84", "i85"];
+    const intervals = fakeIntervals(
+      ids.map((id, day) => rideWithFile(id, `1998-07-${String(day + 10)}`)),
+    );
+    const { coach } = await coachFor(intervals);
+    expect(await coach.sync()).toEqual(SYNCED);
+    await reviewRide(coach, await coach.sessionOf("i85"), "Synthetic note on i85");
+
+    intervals.rides = intervals.rides.filter((ride) => kept.includes(String(ride.id)));
+    expect(await coach.sync()).toEqual(SYNCED);
+
+    expect(await shownIds(coach), "the rides after the suspicious list").toEqual(ids);
+    expect(await reviewOf(coach, "i85")).toMatchObject({
+      review: { verdict: { state: "kept" }, note: { text: "Synthetic note on i85" } },
+    });
+  });
+
+  it("hands its verdict and note to the same file uploaded again as a new ride in the same sync", async () => {
+    const intervals = fakeIntervals([
+      rideWithFile("i81", "1998-07-13"),
+      rideWithFile("i82", "1998-07-14", "Synthetic hill repeats"),
+    ]);
+    const { coach } = await coachFor(intervals);
+    expect(await coach.sync()).toEqual(SYNCED);
+    const files = await coach.fitFiles();
+    await reviewRide(coach, await coach.sessionOf("i82"), "Synthetic legs felt heavy");
+
+    intervals.rides = [
+      rideWithFile("i81", "1998-07-13"),
+      rideWithFile("i90", "1998-07-14", "Synthetic hill repeats"),
+    ];
+    expect(await coach.sync()).toEqual(SYNCED);
+
+    expect(await coach.fitFiles(), "the new upload is the same file").toBe(files);
+    expect(await shownIds(coach), "the rides after the delete and upload").toEqual(["i81", "i90"]);
+    expect(await coach.sessionOf("i82")).toBeNull();
+    expect(await reviewOf(coach, "i90"), "the new upload's review").toMatchObject({
+      review: { verdict: { state: "kept" }, note: { text: "Synthetic legs felt heavy" } },
+    });
+  });
+
+  it("keeps its verdict and note aside when the same file is uploaded again only after a sync removed it", async () => {
+    const intervals = fakeIntervals([
+      rideWithFile("i81", "1998-07-13"),
+      rideWithFile("i82", "1998-07-14", "Synthetic hill repeats"),
+    ]);
+    const { coach } = await coachFor(intervals);
+    expect(await coach.sync()).toEqual(SYNCED);
+    await reviewRide(coach, await coach.sessionOf("i82"), "Synthetic legs felt heavy");
+
+    intervals.rides = [rideWithFile("i81", "1998-07-13")];
+    expect(await coach.sync()).toEqual(SYNCED);
+    expect(await shownIds(coach), "the rides after the delete").toEqual(["i81"]);
+
+    intervals.rides = [
+      rideWithFile("i81", "1998-07-13"),
+      rideWithFile("i90", "1998-07-14", "Synthetic hill repeats"),
+    ];
+    expect(await coach.sync()).toEqual(SYNCED);
+
+    expect(await shownIds(coach), "the rides after the upload").toEqual(["i81", "i90"]);
+    expect(await reviewOf(coach, "i90"), "the new upload's review").toMatchObject({
+      review: { verdict: { state: "not-written" }, note: null },
+    });
+    expect(
+      await coach.store.all(`SELECT r.note FROM activity_review r
+JOIN parked_ride_review p ON p.parking_key = r.activity_id`),
+      "the deleted ride's note, kept aside",
+    ).toEqual([{ note: "Synthetic legs felt heavy" }]);
+  });
+
+  it("comes back with its verdict and note when a capture that retired it failed and intervals.icu lists it again", async () => {
+    let failSidecars = false;
+    const intervals = fakeIntervals([
+      rideWithFile("i81", "1998-07-13"),
+      rideWithFile("i82", "1998-07-14"),
+      rideWithFile("i83", "1998-07-15"),
+    ]);
+    const { coach } = await coachFor(
+      intervals,
+      { now: SYNC_NOW },
+      {
+        writeSidecars: async (options) => {
+          if (failSidecars) throw new Error("synthetic sidecar failure");
+          return writeReferenceCaptureSidecars(options);
+        },
+      },
+    );
+    expect(await coach.sync()).toEqual(SYNCED);
+    await reviewRide(coach, await coach.sessionOf("i82"), "Synthetic note on i82");
+    const listed = intervals.rides;
+
+    intervals.rides = listed.filter((ride) => ride.id !== "i82");
+    failSidecars = true;
+    await coach.sync();
+    expect(await shownIds(coach), "the rides after the failed capture").toEqual(["i81", "i83"]);
+
+    intervals.rides = listed;
+    failSidecars = false;
+    expect(await coach.sync()).toEqual(SYNCED);
+    expect(await shownIds(coach), "the rides once i82 is listed again").toEqual([
+      "i81",
+      "i82",
+      "i83",
+    ]);
+    expect(await reviewOf(coach, "i82")).toMatchObject({
+      review: { verdict: { state: "kept" }, note: { text: "Synthetic note on i82" } },
+    });
   });
 });

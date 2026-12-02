@@ -40,6 +40,7 @@ import {
   sourcePresentationRow,
 } from "./source-rows.js";
 import {
+  answeredExternalIds,
   planRetirement,
   readRetiredRawFiles,
   readRetirementRows,
@@ -79,8 +80,12 @@ export {
   type SourceArtifactRow,
 } from "./source-rows.js";
 export {
+  answeredExternalIds,
+  holdsRideState,
+  invertSessionCandidates,
   readRetiredExternalIds,
   readRetiredRawFiles,
+  readSessionCandidates,
   settleRideStateInTransaction,
   type UpstreamActivityWindow,
   type UpstreamActivityWindowResult,
@@ -208,6 +213,7 @@ async function runGlobalReplan(
     request.kind === "upstream-window" ? request.window : null,
     persistedSourceRows,
     retirementRows,
+    request.kind === "import" ? answeredExternalIds(request.batch) : new Set(),
   );
   if (request.kind === "upstream-window" && !retirementChanges(retirement)) {
     return { kind: "upstream-window", result: retirementResult(retirement, false) };
@@ -518,12 +524,12 @@ ORDER BY sha256 COLLATE BINARY ASC`)
         }
       }
       const rideStateBefore =
-        request.kind === "upstream-window"
-          ? await readSessionCandidates(deps.store, deps.hashKey)
-          : null;
-      if (request.kind === "upstream-window") {
-        await writeRetirementInTransaction(deps.store, retirement, request.window);
-      }
+        request.kind === "import" ? null : await readSessionCandidates(deps.store, deps.hashKey);
+      await writeRetirementInTransaction(
+        deps.store,
+        retirement,
+        request.kind === "upstream-window" ? request.window : null,
+      );
       const rawRepository = createRawFileRepository(deps.store),
         sourceRepository = createSourceRecordRepository(deps.store);
       const intervalsRepository = createIntervalsSourceRepository(deps.store, deps.hashKey);

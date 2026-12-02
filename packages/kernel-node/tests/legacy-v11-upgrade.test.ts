@@ -165,6 +165,7 @@ describe("legacy v11 store upgrade and startup", () => {
       "chat_plan_outbox",
       "ftp_accepted",
       "ftp_proposal_state",
+      "parked_ride_review",
       "plan",
       "plan_adaptation_ledger",
       "plan_change",
