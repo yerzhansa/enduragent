@@ -16,7 +16,7 @@ import {
 import { useEnduragentStore } from "../../state/store";
 import { AthleteMessage } from "../chat/AthleteMessage";
 import { CoachMessage } from "../chat/CoachMessage";
-import { Page } from "@enduragent/ui";
+import { Page } from "../Page";
 import {
   ARCHIVE_BACK_COPY,
   ARCHIVE_DELETE_COPY,

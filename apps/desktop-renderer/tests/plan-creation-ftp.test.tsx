@@ -540,4 +540,47 @@ describe("the FTP question after a sync", () => {
     ]);
     controller.dispose();
   });
+
+  it.each(["before", "after"] as const)(
+    "rereads an answered FTP question when the athlete edits it %s the sync",
+    async (editWhen) => {
+      const answered = (value: FtpQuestion): PlanCreationCardModel => ({
+        ...card(null),
+        answeredSummaries: [
+          { ...ftpSummary({ kind: "eftp", watts: 276 }, "276 W"), question: value },
+        ],
+      });
+      const before = answered(question());
+      const after = answered(question({ typedOption: typedRow(281) }));
+      const call = vi
+        .fn()
+        .mockResolvedValueOnce({ deliveries: [], planCreation: before })
+        .mockResolvedValueOnce({ deliveries: [], planCreation: after });
+      const client = { call, close: vi.fn().mockResolvedValue(undefined) };
+      const controller = createChatController({
+        clients: {
+          getClient: vi.fn().mockResolvedValue(client),
+          reconnect: vi.fn().mockResolvedValue(client),
+          onConnectionOpen: () => vi.fn(),
+          close: vi.fn().mockResolvedValue(undefined),
+        },
+        view: createChatViewAdapter({
+          publish: (next) => useEnduragentStore.getState().setChatSurface(next),
+        }).view,
+        refreshTrainingContext: vi.fn().mockResolvedValue(undefined),
+        refreshSpend: vi.fn().mockResolvedValue(undefined),
+      });
+      controller.refreshPlanCreation();
+      await waitFor(() => expect(useEnduragentStore.getState().chat.planCreation).toEqual(before));
+
+      if (editWhen === "before") controller.editPlanCreation("ftp");
+      refreshOpenFtpQuestion(useEnduragentStore, () => controller.refreshPlanCreation());
+      if (editWhen === "after") controller.editPlanCreation("ftp");
+
+      await waitFor(() => expect(useEnduragentStore.getState().chat.planCreation).toEqual(after));
+      expect(useEnduragentStore.getState().chat.planCreationEditingKey).toBe("ftp");
+      expect(call).toHaveBeenCalledTimes(2);
+      controller.dispose();
+    },
+  );
 });

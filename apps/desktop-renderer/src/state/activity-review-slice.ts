@@ -7,6 +7,7 @@ import { RIDE_REVIEW_NONE, type RideReviewState } from "../activity-review/revie
 import type { EnduragentState } from "./store";
 
 export interface ActivityReviewActions {
+  openRide(activityId: string): void;
   refresh(): void;
   select(activityId: string): void;
   change(): void;

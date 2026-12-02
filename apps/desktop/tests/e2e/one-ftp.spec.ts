@@ -220,6 +220,86 @@ test.describe("One FTP", () => {
     }
   });
 
+  test("never offers Use on a number the coach no longer proposes, so the confirm names the number pressed", async ({
+    playwright,
+  }) => {
+    const today = 19980301;
+    const scenario = await launch(playwright, async (backend) => {
+      const seed = await backend.seedActiveTraining();
+      if (seed.planId === null) throw new TypeError("Training Plan was not activated");
+      await backend.calendarIdle();
+      backend.setCivilDate(isoDay(today));
+      await backend.seedCalendarRide({
+        key: rideKey(1),
+        dateKey: addCivilDays(today, -1),
+        name: "Synthetic road ride",
+        movingS: 3_600,
+        distanceM: 28_000,
+      });
+      backend.icuFtp.settings = {
+        id: 77,
+        ftp: 170,
+        indoorFtp: null,
+        updated: `${isoDay(addCivilDays(today, -60))}T08:00:00.120+00:00`,
+      };
+      await backend.landIcuEstimates(
+        Array.from({ length: 14 }, (_, offset) => addCivilDays(today, -1 - offset)),
+        164,
+      );
+      await backend.syncFtp();
+      await backend.syncFtp();
+      return isoDay(today);
+    });
+    try {
+      const page = scenario.page;
+      await page
+        .getByRole("navigation", { name: "Main navigation" })
+        .getByRole("button", { name: "Activity review", exact: true })
+        .click();
+      await expect(page.locator('[data-activity-review-state="ready"]')).toBeVisible();
+      const opener = page.locator("[data-ride-ftp]").getByRole("button", { name: "FTP history" });
+      const sheet = page.getByRole("complementary", { name: "FTP" });
+      const card = sheet.getByRole("region", { name: "The coach’s FTP proposal" });
+      await opener.click();
+      await expect(card.getByRole("button", { name: "Use 162 W from today" })).toBeVisible();
+      await snap(scenario, "ftp-confirm-number-1-proposal-162");
+      await sheet.getByRole("button", { name: "Close" }).click();
+      await expect(sheet).toBeHidden();
+
+      await scenario.backend.landIcuEstimates([today], 162);
+      await scenario.backend.forgetFtpProposal();
+      await scenario.backend.syncFtp();
+      await scenario.backend.syncFtp();
+      const release = scenario.backend.holdFtpReads();
+      try {
+        await opener.click();
+        await expect(sheet).toBeVisible();
+        await snap(scenario, "ftp-confirm-number-2-reopened-while-reading");
+        await expect(
+          sheet.getByRole("button", { name: "Use 162 W from today" }),
+          "FTP history offers Use on the 162 W the coach no longer proposes",
+        ).toHaveCount(0, { timeout: 3_000 });
+      } finally {
+        release();
+      }
+      const use = card.getByRole("button", { name: "Use 160 W from today" });
+      await expect(use).toBeVisible();
+      await snap(scenario, "ftp-confirm-number-3-proposal-160");
+      await use.click();
+      const confirm = sheet.getByRole("region", {
+        name: "Set your FTP to 160 W in intervals.icu?",
+      });
+      await expect(
+        confirm.getByRole("heading", { name: "Set your FTP to 160 W in intervals.icu?" }),
+      ).toBeFocused();
+      await snap(scenario, "ftp-confirm-number-4-confirm-160");
+      await confirm.getByRole("button", { name: "Cancel" }).click();
+      expect(scenario.backend.icuFtp.writes).toEqual([]);
+    } finally {
+      await close(scenario);
+    }
+  });
+
   test("shows the FTP line and FTP history on Activity review", async ({ playwright }) => {
     const scenario = await launch(playwright, async (backend) => {
       const seed = await backend.seedActiveTraining();

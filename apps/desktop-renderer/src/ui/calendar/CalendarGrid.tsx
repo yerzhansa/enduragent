@@ -7,6 +7,7 @@ import type {
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { cn } from "@enduragent/ui";
 import { useState, type DragEvent, type ReactElement } from "react";
+import { reviewRange } from "../../activity-review/rides";
 import { daysBetween, weekdayOrder, type FirstDayOfWeek } from "../../calendar/dates";
 import {
   rowLabel,
@@ -390,33 +391,52 @@ function MovedInCard(props: {
 function ActivityCard(props: {
   readonly activity: PlanCalendarActivity;
   readonly withPlan: boolean;
+  readonly reviewable: boolean;
   readonly text: CalendarText;
+  readonly onOpen: (activityId: string) => void;
 }): ReactElement {
   const { say } = usePhrasebook();
   const { activity, text } = props;
+  const name = activity.name ?? say("plan.calendar.activity.untitled");
   const parts = [
     activity.durationS === null ? null : text.duration(activity.durationS),
     activity.distanceM === null || activity.distanceM < 500
       ? null
       : text.kilometres(activity.distanceM),
   ].filter((part): part is string => part !== null);
-  return (
-    <div
-      className={cn(
-        "flex w-full flex-col gap-0.5 rounded-ctl border px-1.5 py-1 text-xs",
-        props.withPlan ? "border-line-2 bg-sunk" : "border-sunk bg-sunk",
-      )}
-      data-activity-id={activity.activityId}
-    >
-      <span className="font-semibold text-ink">
-        {activity.name ?? say("plan.calendar.activity.untitled")}
-      </span>
+  const className = cn(
+    CARD,
+    "border",
+    props.withPlan ? "border-line-2 bg-sunk" : "border-sunk bg-sunk",
+    props.reviewable && OPENS,
+  );
+  const body = (
+    <>
+      <span className="font-semibold text-ink">{name}</span>
       {parts.length === 0 ? null : (
         <span className="text-ink-2">{parts.join(say("plan.calendar.separator"))}</span>
       )}
       {props.withPlan ? (
         <span className="text-ink-2">{say("plan.calendar.activity.extra")}</span>
       ) : null}
+    </>
+  );
+  return props.reviewable ? (
+    <button
+      type="button"
+      className={className}
+      data-activity-id={activity.activityId}
+      aria-label={say("plan.calendar.activity.open", {
+        name,
+        day: text.weekdayDayMonth(activity.dateKey),
+      })}
+      onClick={() => props.onOpen(activity.activityId)}
+    >
+      {body}
+    </button>
+  ) : (
+    <div className={className} data-activity-id={activity.activityId}>
+      {body}
     </div>
   );
 }
@@ -571,10 +591,12 @@ function DayCell(props: {
   readonly selected: string | null;
   readonly text: CalendarText;
   readonly onOpen: (planWorkoutId: string) => void;
+  readonly onOpenActivity: (activityId: string) => void;
   readonly drag: Dragging;
 }): ReactElement {
   const { say } = usePhrasebook();
   const { day, read, text, drag } = props;
+  const reviewFrom = reviewRange(read.todayDateKey).startDateKey;
   const dragged = drag.workout;
   const accepts = dragged !== null && canDropOn(read, dragged, day.dateKey);
   const moving = drag.moving;
@@ -676,7 +698,9 @@ function DayCell(props: {
           key={activity.activityId}
           activity={activity}
           withPlan={read.plan !== null}
+          reviewable={activity.dateKey >= reviewFrom && activity.dateKey <= read.todayDateKey}
           text={text}
+          onOpen={props.onOpenActivity}
         />
       ))}
       {empty && day.place === "in-plan" ? (
@@ -696,6 +720,7 @@ export function CalendarGrid(props: {
   readonly highlighted: ReadonlySet<string>;
   readonly selected: string | null;
   readonly onOpen: (planWorkoutId: string) => void;
+  readonly onOpenActivity: (activityId: string) => void;
   readonly moving: Dragging["moving"];
   readonly onMove: (workoutId: string, toDateKey: number) => void;
 }): ReactElement {
@@ -760,6 +785,7 @@ export function CalendarGrid(props: {
                 selected={props.selected}
                 text={text}
                 onOpen={props.onOpen}
+                onOpenActivity={props.onOpenActivity}
                 drag={drag}
               />
             ))}
