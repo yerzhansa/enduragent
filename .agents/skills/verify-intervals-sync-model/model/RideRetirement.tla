@@ -25,10 +25,14 @@ CONSTANTS
     \* inside the window retire.
     WindowBounded,
     \* kernel dedup-rekey.ts runGlobalReplan: every rebuild of the derived
-    \* rows leaves retired rides and their own FIT files out.
+    \* rows leaves retired rides and their own FIT files out, and an import
+    \* that brings a retired id or a retired file's bytes takes that rebuild
+    \* (kernel-node import-files.ts importWith).
     ReplanHonoursRetirement,
     \* runGlobalReplan clears the verdict, note, file read and plan match of
-    \* every ride a reconcile removes (clearVanishedRidesInTransaction).
+    \* every ride a reconcile removes, and moves a kept ride's verdict, note
+    \* and plan match to its new key (settleRideStateInTransaction). A ride
+    \* here is the athlete's ride, whatever session key it has.
     ClearsVanishedReviews
 
 \* Bounds. Each actor acts at most this often in one behavior.

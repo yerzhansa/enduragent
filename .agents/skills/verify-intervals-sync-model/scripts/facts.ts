@@ -127,7 +127,12 @@ export const RETIREMENT_FLAGS: readonly FlagFact[] = [
   {
     name: "ReconcilesWindow",
     says: "the capture reconciles the window it fetched before it imports the listed rides",
-    read: (s) => /\bnode\.reconcileUpstreamWindow\(/.test(s.code(s.read(CAPTURE))),
+    read: (s) => {
+      const capture = s.code(s.read(CAPTURE));
+      const reconcile = capture.search(/\bnode\.reconcileUpstreamWindow\(/);
+      const importing = capture.search(/\bnode\.importBatchWithReport\(/);
+      return reconcile >= 0 && importing > reconcile;
+    },
   },
   {
     name: "CompleteFetchOnly",
@@ -150,25 +155,44 @@ export const RETIREMENT_FLAGS: readonly FlagFact[] = [
   },
   {
     name: "ReplanHonoursRetirement",
-    says: "every rebuild of the derived rows leaves retired rides and their own FIT files out",
+    says:
+      "every rebuild of the derived rows leaves retired rides and their own FIT files out, and an import that brings a retired id or a retired file's bytes takes that rebuild",
     read: (s) => {
       const replan = s.code(s.block(REPLAN, "async function runGlobalReplan("));
+      const importWith = s.code(s.block(IMPORT_FILES, "const importWith = async ("));
       return (
         /if\s*\(\s*retirement\.retiredIds\.has\(presentation\.row\.id\)\s*\)\s*continue/.test(replan) &&
-        /if\s*\(\s*retiredRawFiles\.has\(row\.sha256\)\s*\)\s*continue/.test(replan)
+        /if\s*\(\s*retiredRawFiles\.has\(row\.sha256\)\s*\)\s*continue/.test(replan) &&
+        /\bbringsRetiredFile\(\s*batch\.files\s*,\s*await\s+readRetiredRawFiles\(/.test(importWith) &&
+        /return\s+bringsRetired\s*\?\s*importArtifactsWithReport\(/.test(importWith)
       );
     },
   },
   {
     name: "ClearsVanishedReviews",
-    says: "a reconcile clears the verdict, note, file read and plan match of every ride it removes",
-    read: (s) =>
-      /\bclearVanishedRidesInTransaction\(/.test(
-        s.code(s.block(REPLAN, "async function runGlobalReplan(")),
-      ) &&
-      ["activity_review", "plan_workout_match", "ride_file_read", "ride_file_lap", "ride_stream_check"].every(
-        (table) => s.statement(RETIREMENT, "const RIDE_STATE_TABLES =").includes(`"${table}"`),
-      ),
+    says:
+      "a reconcile clears the verdict, note, file read and plan match of every ride it removes, and moves a kept ride's verdict, note and plan match to the ride's new key",
+    read: (s) => {
+      const replan = s.code(s.block(REPLAN, "async function runGlobalReplan("));
+      const settle = s.code(s.block(RETIREMENT, "export async function settleRideStateInTransaction("));
+      const tables = (needle: string) => s.statement(RETIREMENT, needle);
+      return (
+        /\breadSessionCandidates\(/.test(replan) &&
+        /\bsettleRideStateInTransaction\([^)]*finalKeyByCandidate\s*\)/.test(replan) &&
+        /if\s*\(\s*now\.size\s*===\s*0\s*\)\s*removed\.add\(activityId\)/.test(settle) &&
+        /clearRideState\(\s*store\s*,\s*activityId\s*,\s*RIDE_STATE_TABLES\s*\)/.test(settle) &&
+        /UPDATE \$\{table\} SET activity_id = \? WHERE activity_id = \?/.test(settle) &&
+        ["activity_review", "plan_workout_match"].every((table) =>
+          tables("const RIDE_REVIEW_TABLES =").includes(`"${table}"`),
+        ) &&
+        ["ride_file_read", "ride_file_lap", "ride_stream_check"].every((table) =>
+          tables("const RIDE_READ_TABLES =").includes(`"${table}"`),
+        ) &&
+        /\[\s*\.\.\.RIDE_READ_TABLES\s*,\s*\.\.\.RIDE_REVIEW_TABLES\s*\]/.test(
+          tables("const RIDE_STATE_TABLES ="),
+        )
+      );
+    },
   },
 ];
 
@@ -432,8 +456,11 @@ export const COVERED: readonly Covered[] = [
   { file: INVENTORY, needle: "export function inventoryActivityWindow(", kind: "block", models: "SyncFetches (complete or partial); CompleteFetchOnly" },
   { file: CAPTURE, needle: "if (batch.activity_inventory.complete) {", kind: "block", models: "SyncStores (reconcile before the import); ReconcilesWindow; CompleteFetchOnly" },
   { file: RETIREMENT, needle: "export function planRetirement(", kind: "block", models: "SyncStores (retire and restore); WindowBounded" },
-  { file: RETIREMENT, needle: "export async function clearVanishedRidesInTransaction(", kind: "block", models: "SyncStores (review rows of removed rides); ClearsVanishedReviews" },
-  { file: RETIREMENT, needle: "const RIDE_STATE_TABLES =", kind: "statement", models: "ClearsVanishedReviews (which rows go with a removed ride)" },
+  { file: RETIREMENT, needle: "export async function readSessionCandidates(", kind: "block", models: "SyncStores (which rides each reviewed session holds before the rebuild); ClearsVanishedReviews" },
+  { file: RETIREMENT, needle: "export async function settleRideStateInTransaction(", kind: "block", models: "SyncStores (review rows of removed rides go, a kept ride's move to its new key); ClearsVanishedReviews" },
+  { file: RETIREMENT, needle: "const RIDE_REVIEW_TABLES =", kind: "statement", models: "ClearsVanishedReviews (the rows that follow a kept ride)" },
+  { file: RETIREMENT, needle: "const RIDE_READ_TABLES =", kind: "statement", models: "ClearsVanishedReviews (the reads a re-keyed ride takes again)" },
   { file: REPLAN, needle: "async function runGlobalReplan(", kind: "block", models: "SyncStores; StoreRebuilds; ReplanHonoursRetirement; ClearsVanishedReviews" },
-  { file: IMPORT_FILES, needle: "const importWith = async (", kind: "block", models: "StoreRebuilds (an import that carries a retired id takes the full rebuild)" },
+  { file: IMPORT_FILES, needle: "const importWith = async (", kind: "block", models: "StoreRebuilds (an import that carries a retired id or a retired file's bytes takes the full rebuild); ReplanHonoursRetirement" },
+  { file: IMPORT_FILES, needle: "async function bringsRetiredFile(", kind: "block", models: "StoreRebuilds (a file with a retired file's bytes); ReplanHonoursRetirement" },
 ];

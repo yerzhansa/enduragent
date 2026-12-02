@@ -113,8 +113,8 @@ RideRetirement:
 | Model action | Code |
 |---|---|
 | `SyncFetches` | `packages/sync-intervals-icu/src/reference-capture-source.ts` `activity_inventory: inventoryActivityWindow(` (one GET of the window's activities); `activity-inventory.ts` `inventoryActivityWindow` (complete only when the answer is an array and every row has an id) |
-| `SyncStores` | `packages/coach/src/capture.ts` `if (batch.activity_inventory.complete)` (reconcile, then the import); `packages/kernel/src/ingest/upstream-retirement.ts` `planRetirement`, `clearVanishedRidesInTransaction`, `RIDE_STATE_TABLES`; `ingest/dedup-rekey.ts` `runGlobalReplan` |
-| `StoreRebuilds` | `dedup-rekey.ts` `runGlobalReplan` (skips retired records and FIT files whose every id is retired); `packages/kernel-node/src/ingest/import-files.ts` `importWith` (an import that carries a retired id takes the full rebuild) |
+| `SyncStores` | `packages/coach/src/capture.ts` `if (batch.activity_inventory.complete)` (reconcile, then the import); `packages/kernel/src/ingest/upstream-retirement.ts` `planRetirement`, `readSessionCandidates`, `settleRideStateInTransaction` (a removed ride's review rows go; a kept ride's verdict, note and plan match move to its new key), `RIDE_REVIEW_TABLES`, `RIDE_READ_TABLES`; `ingest/dedup-rekey.ts` `runGlobalReplan` |
+| `StoreRebuilds` | `dedup-rekey.ts` `runGlobalReplan` (skips retired records and FIT files whose every id is retired); `packages/kernel-node/src/ingest/import-files.ts` `importWith` and `bringsRetiredFile` (an import that carries a retired id, or a file with a retired file's bytes, takes the full rebuild) |
 
 ## Scope and bounds
 
@@ -156,5 +156,6 @@ Left out:
 
 - A ride whose date the athlete moves on intervals.icu from inside the window to before it. The next sync retires it although intervals.icu still has it, and only a later list that shows it again brings it back. `RideOnIntervalsIsNeverRetired` does not cover this case.
 - Rides dated before the window that the athlete deletes. They stay, by design (see D10 above).
-- A FIT file the athlete imported by hand with the same bytes as a retired ride's intervals.icu file. The store cannot tell them apart, so it is hidden with the ride.
+- A FIT file the athlete imported by hand with the same bytes as a retired ride's intervals.icu file. The store keeps one copy of the bytes and records no local provenance, so the file is the deleted ride: it is hidden with the ride, whether it was imported before or after the deletion, and an import of those bytes takes the full rebuild so it never shows in between.
+- Session keys. The model's ride is the athlete's ride. A ride whose key changes in the rebuild (its duplicate or brick partner is retired) keeps its verdict, note and plan match under the new key; a review whose ride splits or merges with another stays under its old key, as after any re-key.
 - The bulk FIT backfill. It lists only rides intervals.icu still has, and runs before the capture in the same sync.
