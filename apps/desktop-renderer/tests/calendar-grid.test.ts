@@ -82,7 +82,15 @@ describe("the week column", () => {
     });
     expect(rows.map((row) => rowLabel(row, 19980114))).toEqual([
       { kind: "dates", timing: "past", durationS: 5_700, count: 2, load: 60, kept: 0, keptS: null },
-      { kind: "dates", timing: "current", durationS: 0, count: 0, load: null, kept: 0, keptS: null },
+      {
+        kind: "dates",
+        timing: "current",
+        durationS: 0,
+        count: 0,
+        load: null,
+        kept: 0,
+        keptS: null,
+      },
       { kind: "dates", timing: "future", durationS: 0, count: 0, load: null, kept: 0, keptS: null },
     ]);
   });
@@ -112,8 +120,24 @@ describe("the week column", () => {
     ]);
     expect(rows.map((row) => rowLabel(row, 19980114))).toEqual([
       { kind: "dates", timing: "past", durationS: 0, count: 0, load: null, kept: 0, keptS: null },
-      { kind: "dates", timing: "current", durationS: 0, count: 0, load: null, kept: 2, keptS: 5_400 },
-      { kind: "dates", timing: "future", durationS: 0, count: 0, load: null, kept: 1, keptS: 3_600 },
+      {
+        kind: "dates",
+        timing: "current",
+        durationS: 0,
+        count: 0,
+        load: null,
+        kept: 2,
+        keptS: 5_400,
+      },
+      {
+        kind: "dates",
+        timing: "future",
+        durationS: 0,
+        count: 0,
+        load: null,
+        kept: 1,
+        keptS: 3_600,
+      },
     ]);
   });
 });
