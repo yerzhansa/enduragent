@@ -1,4 +1,5 @@
 import { dirname, join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { createNodeImportRuntime } from "@enduragent/kernel-node/ingest";
 import { mapActivityLanding } from "../../../../packages/sync-intervals-icu/src/landing.js";
 import { fitFile } from "../../../../packages/coach/tests/helpers/fit-file.js";
@@ -236,6 +237,7 @@ export class PlanCreationBackend {
       readonly legacy?: LegacyPlanSummary | null;
       readonly keepsDraftText?: boolean;
       readonly syncKicksCalendar?: boolean;
+      readonly turnStartDelayMs?: number;
     } = {},
   ) {
     const base = coexistence ? createPlanInspectionFixtureScript() : createBaseFixtureScript();
@@ -330,7 +332,10 @@ export class PlanCreationBackend {
           return response(this.queueSnapshot());
         if (!coexistence && request.method === "enqueueChatMessage")
           return response(this.enqueue(request.params));
-        if (!coexistence && request.method === "resumeChatQueue") return this.runScriptedCoach();
+        if (!coexistence && request.method === "resumeChatQueue") {
+          await delay(this.options.turnStartDelayMs ?? 0);
+          return this.runScriptedCoach();
+        }
         if (!coexistence && request.method === "getTranscriptPage") {
           return response({
             schemaVersion: 1,
