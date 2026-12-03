@@ -108,4 +108,30 @@ describe("Desktop renderer discovery", () => {
       expect(performance.now() - started).toBeLessThan(2_000);
     },
   );
+
+  it("stops waiting once Electron exits before its debugging port opens", async () => {
+    const closedServer = createServer();
+    const port = await listen(closedServer);
+    servers.splice(servers.indexOf(closedServer), 1);
+    await new Promise<void>((resolveClose, rejectClose) => {
+      closedServer.close((error) => (error === undefined ? resolveClose() : rejectClose(error)));
+    });
+    const readLaunchDiagnostics = vi.fn(() => ({
+      stdout: "",
+      stderr: "dyld: Library not loaded",
+      exitCode: null,
+      signalCode: "SIGABRT" as const,
+    }));
+
+    const started = performance.now();
+    await expect(waitForPage(port, { timeoutMs: 20_000, readLaunchDiagnostics })).rejects.toThrow(
+      [
+        "Electron exited before the desktop renderer was ready",
+        "Electron exit code: null; signal: SIGABRT",
+        "Electron stdout (last 4096 characters):\n",
+        "Electron stderr (last 4096 characters):\ndyld: Library not loaded",
+      ].join("\n"),
+    );
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
 });
