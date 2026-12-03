@@ -39,7 +39,7 @@ const STEP: Record<string, string> = {
   SyncFetches: "a sync lists the last 84 days",
   SyncImports: "the sync stores the rides it listed",
   SyncReconciles:
-    "the sync asks intervals.icu about each ride it did not list, removes the ones it says are not found, and moves the ones it still has to their new date",
+    "the sync asks intervals.icu about a few of the rides it did not list, removes the ones it says are not found, and moves the ones it still has to their new date; the others wait for a later sync",
   CaptureFails: "the sync fails while it stores",
   AuditLists: "a history check lists every ride on intervals.icu",
   StoreRebuilds: "the app rebuilds its ride list",

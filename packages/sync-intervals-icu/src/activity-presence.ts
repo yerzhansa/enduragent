@@ -1,6 +1,7 @@
 import type { PlatformImportArtifact } from "@enduragent/kernel/ingest";
 import type { HttpPort, HttpResponse } from "@enduragent/kernel/ports";
-import type { SyncBudget } from "@enduragent/kernel/store";
+import { PhysicalRequestLimitError, type SyncBudget } from "@enduragent/kernel/store";
+import { ANALYTICS_CURVE_REQUESTS } from "./analytics-curves.js";
 import { validateBudget } from "./http.js";
 import { mapActivityLanding } from "./landing.js";
 import { decodeActivityRow, endpointUrl, readJsonBody, rowInstant } from "./source-requests.js";
@@ -14,10 +15,13 @@ import type {
 const NOT_FOUND = /^Activity (.+) not found$/u;
 const STOPS_CHECKING: ReadonlySet<ActivityCheckFailure> = new Set([
   "request",
-  "status",
-  "not-found-shape",
+  "rate-limited",
   "budget",
 ]);
+
+function answeredId(body: Record<string, unknown>): string | null {
+  return typeof body.id === "string" || typeof body.id === "number" ? String(body.id) : null;
+}
 
 function jsonObject(response: HttpResponse): Record<string, unknown> | null {
   try {
@@ -68,16 +72,21 @@ export function createActivityPresenceCheck(
         method: "GET",
         url: endpointUrl(`/api/v1/activity/${encodeURIComponent(externalId)}`),
       });
-    } catch {
-      return { kind: "unconfirmed", externalId, reason: "request" };
+    } catch (error) {
+      const reason =
+        error instanceof PhysicalRequestLimitError || budget.signal.aborted ? "budget" : "request";
+      return { kind: "unconfirmed", externalId, reason };
     }
     if (isActivityNotFound(response, externalId)) return { kind: "deleted", externalId };
+    if (response.status === 429) {
+      return { kind: "unconfirmed", externalId, reason: "rate-limited" };
+    }
     if (response.status === 404) {
       return { kind: "unconfirmed", externalId, reason: "not-found-shape" };
     }
     if (response.status !== 200) return { kind: "unconfirmed", externalId, reason: "status" };
     const body = jsonObject(response);
-    if (body === null || body.id !== externalId) {
+    if (body === null || answeredId(body) !== externalId) {
       return { kind: "unconfirmed", externalId, reason: "answer" };
     }
     return { kind: "present", externalId, platform: await land(body) };
@@ -88,28 +97,43 @@ export function createActivityPresenceCheck(
     budget: SyncBudget,
   ): Promise<readonly ActivityPresence[]> {
     validateBudget(budget);
-    const http = options.httpFactory({
-      outer: budget.signal,
-      perRequestTimeoutMs: budget.perRequestTimeoutMs,
-    });
-    const answers: ActivityPresence[] = [];
-    let stopped: ActivityCheckFailure | null = null;
-    for (const [index, externalId] of externalIds.entries()) {
-      const open =
-        index < budget.maxRequests &&
-        !budget.signal.aborted &&
-        budget.clock.monotonicNow() < budget.deadlineMonotonicMs;
-      if (stopped === null && !open) stopped = "budget";
-      if (stopped !== null) {
-        answers.push({ kind: "unconfirmed", externalId, reason: stopped });
-        continue;
-      }
-      const answer = await check(http, externalId, budget);
-      answers.push(answer);
-      if (answer.kind === "unconfirmed" && STOPS_CHECKING.has(answer.reason))
-        stopped = answer.reason;
+    const curves = options.attemptLedger?.tryReserve(
+      "store",
+      "store:analytics-curves",
+      ANALYTICS_CURVE_REQUESTS,
+    );
+    if (curves === null) {
+      return externalIds.map((externalId) => ({
+        kind: "unconfirmed",
+        externalId,
+        reason: "budget",
+      }));
     }
-    return answers;
+    try {
+      const http = options.httpFactory({
+        outer: budget.signal,
+        perRequestTimeoutMs: budget.perRequestTimeoutMs,
+      });
+      const answers: ActivityPresence[] = [];
+      let stopped: ActivityCheckFailure | null = null;
+      for (const externalId of externalIds) {
+        const open =
+          !budget.signal.aborted && budget.clock.monotonicNow() < budget.deadlineMonotonicMs;
+        if (stopped === null && !open) stopped = "budget";
+        if (stopped !== null) {
+          answers.push({ kind: "unconfirmed", externalId, reason: stopped });
+          continue;
+        }
+        const answer = await check(http, externalId, budget);
+        answers.push(answer);
+        if (answer.kind === "unconfirmed" && STOPS_CHECKING.has(answer.reason)) {
+          stopped = answer.reason;
+        }
+      }
+      return answers;
+    } finally {
+      curves?.release();
+    }
   }
 
   return { confirmActivities };

@@ -1,4 +1,5 @@
 import { rmSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -536,7 +537,7 @@ JOIN workout w ON w.dedup_cluster_id = c.member_id`,
   it.each<readonly [string, readonly string[]]>([
     ["lists no ride", []],
     ["leaves out 4 of 6 rides", ["i80", "i81"]],
-  ])("stays when intervals.icu %s while rides are in the window", async (_case, kept) => {
+  ])("leaves when intervals.icu %s and answers each missing one not found", async (_case, kept) => {
     const ids = ["i80", "i81", "i82", "i83", "i84", "i85"];
     const intervals = fakeIntervals(
       ids.map((id, day) => rideWithFile(id, `1998-07-${String(day + 10)}`)),
@@ -548,11 +549,79 @@ JOIN workout w ON w.dedup_cluster_id = c.member_id`,
     intervals.rides = intervals.rides.filter((ride) => kept.includes(String(ride.id)));
     expect(await coach.sync()).toEqual(SYNCED);
 
-    expect(await shownIds(coach), "the rides after the suspicious list").toEqual(ids);
-    expect(intervals.activityRequests, "the rides the sync asked about").toEqual([]);
-    expect(await reviewOf(coach, "i85")).toMatchObject({
-      review: { verdict: { state: "kept" }, note: { text: "Synthetic note on i85" } },
-    });
+    expect(await shownIds(coach), "the rides after the sync").toEqual(kept);
+    expect(
+      [...intervals.activityRequests].sort(),
+      "the rides the sync asked intervals.icu about",
+    ).toEqual(ids.filter((id) => !kept.includes(id)));
+    expect(await coach.sessionOf("i85")).toBeNull();
+    expect((await coach.coachRides()).history).toHaveLength(kept.length);
+  });
+
+  it("asks about at most 8 missing rides a sync, and the rest leave on the next sync", async () => {
+    const deleted = Array.from({ length: 10 }, (_, day) => `i${String(70 + day)}`);
+    const intervals = fakeIntervals([
+      ...deleted.map((id, day) => rideWithFile(id, `1998-07-${String(day + 1).padStart(2, "0")}`)),
+      rideWithFile("i81", "1998-07-13"),
+    ]);
+    const { coach } = await coachFor(intervals);
+    expect(await coach.sync()).toEqual(SYNCED);
+
+    intervals.rides = intervals.rides.filter((ride) => ride.id === "i81");
+    expect(await coach.sync()).toEqual(SYNCED);
+    const firstAsked = intervals.activityRequests.length;
+    expect(firstAsked, "the rides the first sync asked about").toBe(8);
+    expect(await shownIds(coach), "the rides after the first sync").toHaveLength(3);
+
+    expect(await coach.sync()).toEqual(SYNCED);
+    expect(
+      intervals.activityRequests.length - firstAsked,
+      "the rides the second sync asked about",
+    ).toBe(2);
+    expect(new Set(intervals.activityRequests), "every ride asked about once").toEqual(
+      new Set(deleted),
+    );
+    expect(await shownIds(coach), "the rides after the second sync").toEqual(["i81"]);
+  });
+
+  it("keeps the sync and its capture when removing a deleted ride fails, and removes it on the next sync", async () => {
+    let sidecars = 0;
+    const intervals = fakeIntervals([
+      rideWithFile("i81", "1998-07-13"),
+      rideWithFile("i82", "1998-07-14"),
+    ]);
+    const { coach, home } = await coachFor(
+      intervals,
+      { now: SYNC_NOW },
+      {
+        writeSidecars: async (options) => {
+          sidecars += 1;
+          return writeReferenceCaptureSidecars(options);
+        },
+      },
+    );
+    expect(await coach.sync()).toEqual(SYNCED);
+    await coach.store.exec(
+      "CREATE TRIGGER synthetic_retirement_failure BEFORE INSERT ON source_record_retirement BEGIN SELECT RAISE(ABORT, 'synthetic retirement failure'); END",
+    );
+
+    intervals.rides = intervals.rides.filter((ride) => ride.id !== "i82");
+    expect(await coach.sync()).toEqual(SYNCED);
+    expect(sidecars, "the captures whose sidecars and manifest were written").toBe(2);
+    expect(await shownIds(coach), "the rides after the failed removal").toEqual(["i81", "i82"]);
+    const failures = (await readFile(join(home.root, "logs", "log.jsonl"), "utf8"))
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .filter((line) => line.event === "upstream_window_reconcile_failed");
+    expect(failures).toHaveLength(1);
+    expect(JSON.stringify(failures), "the failure log carries no ride or message").not.toMatch(
+      /i82|synthetic retirement failure/u,
+    );
+
+    await coach.store.exec("DROP TRIGGER synthetic_retirement_failure");
+    expect(await coach.sync()).toEqual(SYNCED);
+    expect(await shownIds(coach), "the rides after the next sync").toEqual(["i81"]);
   });
 
   it("hands its verdict and note to the same file uploaded again as a new ride in the same sync", async () => {

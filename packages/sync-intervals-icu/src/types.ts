@@ -122,7 +122,13 @@ export interface IntervalsIcuSource extends SyncSource {
   pull(watermark: SourceWatermark, budget: SyncBudget): AsyncIterable<IntervalsIcuArtifact>;
 }
 
-export type ActivityCheckFailure = "request" | "status" | "not-found-shape" | "answer" | "budget";
+export type ActivityCheckFailure =
+  | "request"
+  | "rate-limited"
+  | "status"
+  | "not-found-shape"
+  | "answer"
+  | "budget";
 
 export type ActivityPresence =
   | { readonly kind: "deleted"; readonly externalId: string }

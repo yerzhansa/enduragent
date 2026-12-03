@@ -137,6 +137,7 @@ ORDER BY r.note`)
       return runtime.reconcileUpstreamWindow({
         ...WINDOW,
         presentExternalIds: listed,
+        deletedExternalIds: [id],
         retiredAtMs: RETIRED_AT_MS,
       });
     }
@@ -155,7 +156,7 @@ ORDER BY r.note`)
     };
   }
 
-  it("retires only the in-window rides intervals.icu no longer lists, both window ends included, once, and restores one when listed again", async () => {
+  it("retires only the in-window rides intervals.icu answered deleted, both window ends included, once, and restores one when listed again", async () => {
     const value = await fresh();
     await value.runtime.importBatchWithReport({
       files: [],
@@ -173,9 +174,11 @@ ORDER BY r.note`)
       await value.runtime.reconcileUpstreamWindow({
         ...WINDOW,
         presentExternalIds: ["i81"],
+        deletedExternalIds: ["i70", "i71", "i81", "i82", "i84"],
         retiredAtMs: RETIRED_AT_MS,
       }),
-    ).toEqual({ retired: ["i71", "i82", "i84"], restored: [], rebuilt: true, skipped: null });
+      "a reconcile naming a ride before the window, and a listed ride, as deleted",
+    ).toEqual({ retired: ["i71", "i82", "i84"], restored: [], rebuilt: true });
     expect(await value.shown(), "the rides left after the window was reconciled").toEqual([
       "i70",
       "i81",
@@ -196,18 +199,20 @@ ORDER BY r.note`)
       await value.runtime.reconcileUpstreamWindow({
         ...WINDOW,
         presentExternalIds: ["i81"],
+        deletedExternalIds: ["i71", "i82", "i84"],
         retiredAtMs: RETIRED_AT_MS + 1,
       }),
-    ).toEqual({ retired: [], restored: [], rebuilt: false, skipped: null });
+    ).toEqual({ retired: [], restored: [], rebuilt: false });
     expect(await dumpStore(value.store), "the store after the same window again").toBe(settled);
 
     expect(
       await value.runtime.reconcileUpstreamWindow({
         ...WINDOW,
         presentExternalIds: ["i81", "i82"],
+        deletedExternalIds: [],
         retiredAtMs: RETIRED_AT_MS + 2,
       }),
-    ).toEqual({ retired: [], restored: ["i82"], rebuilt: true, skipped: null });
+    ).toEqual({ retired: [], restored: ["i82"], rebuilt: true });
     expect(await value.shown()).toEqual(["i70", "i81", "i82"]);
   });
 
@@ -245,12 +250,29 @@ ORDER BY r.note`)
     expect(await value.store.all("SELECT * FROM source_record_retirement")).toEqual([]);
   });
 
-  it.each([
-    ["an empty list", [] as string[], "empty-list"],
-    ["a list missing 4 of 6 rides", ["i80", "i81"], "mass-retirement"],
-  ] as const)(
-    "retires nothing from %s while rides are in the window",
-    async (_case, present, skipped) => {
+  it.each<readonly [string, readonly string[], readonly string[], readonly string[]]>([
+    ["an empty list", [], ["i82", "i85"], ["i82", "i85"]],
+    [
+      "a list missing 4 of 6 rides",
+      ["i80", "i81"],
+      ["i82", "i83", "i84", "i85"],
+      ["i82", "i83", "i84", "i85"],
+    ],
+    [
+      "a list missing every ride",
+      [],
+      ["i80", "i81", "i82", "i83", "i84", "i85"],
+      ["i80", "i81", "i82", "i83", "i84", "i85"],
+    ],
+    [
+      "a list missing 4 rides, one of them not answered deleted",
+      ["i80", "i81"],
+      ["i82", "i83", "i84"],
+      ["i82", "i83", "i84"],
+    ],
+  ])(
+    "retires from %s only the rides intervals.icu answered deleted",
+    async (_case, present, deleted, retired) => {
       const value = await fresh();
       const ids = ["i80", "i81", "i82", "i83", "i84", "i85"];
       await value.runtime.importBatchWithReport({
@@ -259,21 +281,20 @@ ORDER BY r.note`)
           ids.map((id, day) => value.ride(id, `1998-07-${String(day + 10)}`)),
         ),
       });
-      const before = await dumpStore(value.store);
 
       expect(
         await value.runtime.reconcileUpstreamWindow({
           ...WINDOW,
           presentExternalIds: present,
+          deletedExternalIds: deleted,
           retiredAtMs: RETIRED_AT_MS,
         }),
-      ).toEqual({ retired: [], restored: [], rebuilt: false, skipped });
-      expect(await value.shown()).toEqual(ids);
-      expect(await dumpStore(value.store), "the store after the skipped reconcile").toBe(before);
+      ).toEqual({ retired, restored: [], rebuilt: true });
+      expect(await value.shown()).toEqual(ids.filter((id) => !retired.includes(id)));
     },
   );
 
-  it("still retires 3 of 4 rides, and a last ride when the list holds other rides", async () => {
+  it("retires 3 of 4 rides, and then a last ride, each once it is answered deleted", async () => {
     const value = await fresh();
     await value.runtime.importBatchWithReport({
       files: [],
@@ -289,6 +310,7 @@ ORDER BY r.note`)
         await value.runtime.reconcileUpstreamWindow({
           ...WINDOW,
           presentExternalIds: ["i80"],
+          deletedExternalIds: ["i81", "i82", "i83"],
           retiredAtMs: RETIRED_AT_MS,
         })
       ).retired,
@@ -297,9 +319,10 @@ ORDER BY r.note`)
       await value.runtime.reconcileUpstreamWindow({
         ...WINDOW,
         presentExternalIds: ["i99"],
+        deletedExternalIds: ["i80"],
         retiredAtMs: RETIRED_AT_MS + 1,
       }),
-    ).toEqual({ retired: ["i80"], restored: [], rebuilt: true, skipped: null });
+    ).toEqual({ retired: ["i80"], restored: [], rebuilt: true });
     expect(await value.shown()).toEqual([]);
   });
 
@@ -315,6 +338,7 @@ ORDER BY r.note`)
     await value.runtime.reconcileUpstreamWindow({
       ...WINDOW,
       presentExternalIds: ["i81"],
+      deletedExternalIds: ["i82"],
       retiredAtMs: RETIRED_AT_MS,
     });
     const phases: string[] = [];
@@ -380,6 +404,7 @@ ORDER BY r.note`)
     await value.runtime.reconcileUpstreamWindow({
       ...WINDOW,
       presentExternalIds: ["i81"],
+      deletedExternalIds: ["i82"],
       retiredAtMs: RETIRED_AT_MS,
     });
 
@@ -418,6 +443,7 @@ WHERE sr.source='intervals-icu'`,
     await value.runtime.reconcileUpstreamWindow({
       ...WINDOW,
       presentExternalIds: [kept],
+      deletedExternalIds: [keyed],
       retiredAtMs: RETIRED_AT_MS,
     });
 
@@ -472,6 +498,7 @@ WHERE sr.source='intervals-icu'`,
         ...WINDOW,
         oldest: "1998-07-19",
         presentExternalIds: [],
+        deletedExternalIds: ["i81"],
         retiredAtMs: RETIRED_AT_MS,
       }),
     ).rejects.toThrow("upstream activity window is invalid");
@@ -693,5 +720,68 @@ ORDER BY r.note`);
     expect(await value.notes()).toEqual({ 1: "B" });
     expect(await value.parked()).toEqual(["A"]);
     expect(await value.matches()).toEqual({ 1: "1 confirmed" });
+  });
+
+  it("lands a ride's current note and plan match on a key a kept-aside note also wants, and keeps that note aside until the key is free", async () => {
+    const value = await storeWithNotes({ 0: "kept-aside note", 1: "current note" }, [1]);
+    await value.settle({ 0: ["b"], 1: ["c"] }, { c: 1 });
+    expect(await value.parked(), "the note of the ride that left").toEqual(["kept-aside note"]);
+
+    await value.settle({ 1: ["c"] }, { b: 2, c: 2 });
+    expect(await value.notes(), "the notes shown once both rides share a key").toEqual({
+      2: "current note",
+    });
+    expect(await value.matches(), "the planned workout of the shown ride").toEqual({
+      1: "2 confirmed",
+    });
+    expect(await value.parked()).toEqual(["kept-aside note"]);
+
+    await value.settle({ 2: ["b", "c"] }, { b: 2, c: 2 });
+    expect(await value.notes(), "the notes after another rebuild").toEqual({ 2: "current note" });
+    expect(await value.parked()).toEqual(["kept-aside note"]);
+
+    await value.settle({ 2: ["b", "c"] }, { b: 3, c: 2 });
+    expect(await value.notes(), "the notes once the rides part").toEqual({
+      2: "current note",
+      3: "kept-aside note",
+    });
+    expect(await value.parked()).toEqual([]);
+    expect(await value.matches()).toEqual({ 1: "2 confirmed" });
+  });
+
+  it.each([
+    ["the latest, kept aside first", "first note", "first note", "second note"],
+    ["the latest, kept aside second", "second note", "second note", "first note"],
+    ["on a tie, the first kept aside", null, "first note", "second note"],
+  ] as const)(
+    "lands %s, of two kept-aside notes that want the same free key",
+    async (_case, latest, shown, aside) => {
+      const value = await storeWithNotes({ 0: "first note", 1: "second note" });
+      await value.settle({ 0: ["a"], 1: ["b"] }, {});
+      await value.store.run("UPDATE activity_review SET updated_at_ms = 5 WHERE note = ?", [
+        latest ?? "",
+      ]);
+
+      await value.settle({}, { a: 3, b: 3 });
+
+      expect(await value.notes(), "the note shown on the ride").toEqual({ 3: shown });
+      expect(await value.parked()).toEqual([aside]);
+    },
+  );
+
+  it("keeps a kept-aside note off a key two rides were just kept aside from, and lands the latest of the three once the key is free", async () => {
+    const value = await storeWithNotes({ 0: "old note", 1: "A", 2: "B" });
+    await value.settle({ 0: ["x"], 1: ["a"], 2: ["b"] }, { a: 1, b: 2 });
+    expect(await value.parked(), "the note of the ride that left").toEqual(["old note"]);
+    await value.store.run("UPDATE activity_review SET updated_at_ms = 7 WHERE note = 'A'");
+    await value.store.run("UPDATE activity_review SET updated_at_ms = 5 WHERE note = 'B'");
+
+    await value.settle({ 1: ["a"], 2: ["b"] }, { a: 5, b: 5, x: 5 });
+    expect(await value.notes(), "the notes once the three rides share a key").toEqual({});
+    expect(await value.parked()).toEqual(["A", "B", "old note"]);
+
+    await value.settle({}, { a: 5, b: 5, x: 5 });
+    expect(await value.notes(), "the notes after the next rebuild").toEqual({ 5: "A" });
+    expect(await value.parked()).toEqual(["B", "old note"]);
   });
 });

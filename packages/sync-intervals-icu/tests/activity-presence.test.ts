@@ -2,7 +2,12 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { canonicalJson, type ArchiveManager } from "@enduragent/kernel/archive";
 import type { HttpRequest, HttpResponse } from "@enduragent/kernel/ports";
-import type { SyncBudget } from "@enduragent/kernel/store";
+import {
+  createPhysicalRequestLedger,
+  type PhysicalRequestLedger,
+  type SyncBudget,
+} from "@enduragent/kernel/store";
+import { ANALYTICS_CURVE_REQUESTS } from "../src/analytics-curves.js";
 import { createActivityPresenceCheck, isActivityNotFound } from "../src/index.js";
 import { observedDeletedActivityAnswer } from "./fixtures/deleted-activity-answer.js";
 import { typedInActivity } from "./fixtures/typed-in-activity.js";
@@ -37,18 +42,21 @@ function archive(): ArchiveManager {
   };
 }
 
-function budget(maxRequests = 100): SyncBudget {
+function budget(signal = new AbortController().signal): SyncBudget {
   return {
-    signal: new AbortController().signal,
+    signal,
     clock: { monotonicNow: () => 0 },
     deadlineMonotonicMs: 1_000_000,
     perRequestTimeoutMs: 30_000,
-    maxRequests,
+    maxRequests: 1,
     maxArtifacts: 100,
   };
 }
 
-function presence(answer: (id: string) => HttpResponse | Promise<HttpResponse>) {
+function presence(
+  answer: (id: string) => HttpResponse | Promise<HttpResponse>,
+  attemptLedger?: PhysicalRequestLedger,
+) {
   const asked: string[] = [];
   const check = createActivityPresenceCheck({
     athleteId: "synthetic-athlete",
@@ -69,6 +77,7 @@ function presence(answer: (id: string) => HttpResponse | Promise<HttpResponse>) 
       streams: (value) => value as Record<string, unknown>,
       assertClean() {},
     },
+    ...(attemptLedger === undefined ? {} : { attemptLedger }),
   });
   return { asked, confirm: check.confirmActivities };
 }
@@ -123,6 +132,15 @@ describe("asking intervals.icu whether an activity still exists", () => {
     });
   });
 
+  it("reads an activity whose id comes back as a number as present", async () => {
+    const { confirm } = presence(() =>
+      json({ ...typedInActivity("900001", "1998-03-01"), id: 900001 }),
+    );
+    expect(await confirm(["900001"], budget())).toMatchObject([
+      { kind: "present", externalId: "900001" },
+    ]);
+  });
+
   it("keeps an activity it can read but not land as present without a ride", async () => {
     const { confirm } = presence((id) => json({ id }));
     expect(await confirm(["i900001"], budget())).toEqual([
@@ -130,9 +148,10 @@ describe("asking intervals.icu whether an activity still exists", () => {
     ]);
   });
 
-  it.each<readonly [string, () => HttpResponse | Promise<HttpResponse>, string]>([
+  it.each<readonly [string, () => HttpResponse, string]>([
     ["a server error", () => json({ status: 500, error: "Server Error" }, 500), "status"],
     ["a refused key", () => json({ status: 401, error: "Unauthorized" }, 401), "status"],
+    ["a forbidden activity", () => json({ status: 403, error: "Forbidden" }, 403), "status"],
     [
       "the deleted answer as HTML",
       () => ({
@@ -146,6 +165,20 @@ describe("asking intervals.icu whether an activity still exists", () => {
       () => json({ status: 404, error: "Not Found" }, 404),
       "not-found-shape",
     ],
+  ])("leaves an id unconfirmed after %s and goes on to the next", async (_case, fail, reason) => {
+    const { asked, confirm } = presence((id) =>
+      id === "i900001" ? fail() : observedDeletedActivityAnswer(id),
+    );
+    const answers = await confirm(["i900001", "i900002"], budget());
+    expect(asked, "the ids it asked about").toEqual(["i900001", "i900002"]);
+    expect(answers).toEqual([
+      { kind: "unconfirmed", externalId: "i900001", reason },
+      { kind: "deleted", externalId: "i900002" },
+    ]);
+  });
+
+  it.each<readonly [string, () => HttpResponse | Promise<HttpResponse>, string]>([
+    ["a rate limit", () => json({ status: 429, error: "Too Many Requests" }, 429), "rate-limited"],
     ["a request that throws", () => Promise.reject(new Error("synthetic timeout")), "request"],
   ])("stops asking after %s and leaves every id unconfirmed", async (_case, fail, reason) => {
     const { asked, confirm } = presence(fail);
@@ -157,13 +190,62 @@ describe("asking intervals.icu whether an activity still exists", () => {
     ]);
   });
 
-  it("leaves the ids past its request budget unconfirmed", async () => {
+  it("asks about more ids than the sync's per-requester budget, and asks nothing once the sync is cancelled", async () => {
     const { asked, confirm } = presence((id) => observedDeletedActivityAnswer(id));
-    const answers = await confirm(["i900001", "i900002"], budget(1));
-    expect(asked).toEqual(["i900001"]);
-    expect(answers).toEqual([
+    expect(await confirm(["i900001", "i900002"], budget())).toEqual([
       { kind: "deleted", externalId: "i900001" },
+      { kind: "deleted", externalId: "i900002" },
+    ]);
+    const cancelled = new AbortController();
+    cancelled.abort();
+    expect(await confirm(["i900003"], budget(cancelled.signal))).toEqual([
+      { kind: "unconfirmed", externalId: "i900003", reason: "budget" },
+    ]);
+    expect(asked).toEqual(["i900001", "i900002"]);
+  });
+
+  it("reads a request the sync's cancel cut off as the budget, and stops asking", async () => {
+    const cancel = new AbortController();
+    const { asked, confirm } = presence(() => {
+      cancel.abort();
+      return Promise.reject(new Error("synthetic abort"));
+    });
+    expect(await confirm(["i900001", "i900002"], budget(cancel.signal))).toEqual([
+      { kind: "unconfirmed", externalId: "i900001", reason: "budget" },
       { kind: "unconfirmed", externalId: "i900002", reason: "budget" },
     ]);
+    expect(asked).toEqual(["i900001"]);
+  });
+
+  it("asks about nothing, and spends nothing, when fewer requests are left than the analytics curves need", async () => {
+    const ledger = createPhysicalRequestLedger({ storeLimit: 64, legacyLimit: 15, totalLimit: 79 });
+    for (let used = 0; used < 61; used += 1) ledger.charge("store", "store:streams");
+    const { asked, confirm } = presence((id) => observedDeletedActivityAnswer(id), ledger);
+
+    expect(await confirm(["i900001"], budget())).toEqual([
+      { kind: "unconfirmed", externalId: "i900001", reason: "budget" },
+    ]);
+    expect(asked).toEqual([]);
+    expect(ledger.tryReserve("store", "store:streams", 3), "the 3 requests left").not.toBeNull();
+  });
+
+  it.each<readonly [string, number, readonly string[]]>([
+    ["with 5 requests left asks about 1 ride", 5, ["i900001"]],
+    ["with 4 requests left asks about none", 4, []],
+  ])("keeps room for the analytics curves: %s", async (_case, left, askedIds) => {
+    const ledger = createPhysicalRequestLedger({ storeLimit: 64, legacyLimit: 15, totalLimit: 79 });
+    for (let used = 0; used < 64 - left; used += 1) ledger.charge("store", "store:streams");
+    const { asked, confirm } = presence((id) => observedDeletedActivityAnswer(id), ledger);
+
+    const answers = await confirm(["i900001", "i900002"], budget());
+
+    expect(asked).toEqual(askedIds);
+    expect(answers.filter((answer) => answer.kind === "unconfirmed")).toEqual(
+      ["i900001", "i900002"]
+        .filter((id) => !askedIds.includes(id))
+        .map((externalId) => ({ kind: "unconfirmed", externalId, reason: "budget" })),
+    );
+    const curves = ledger.tryReserve("store", "store:analytics-curves", ANALYTICS_CURVE_REQUESTS);
+    expect(curves, "the analytics curves' requests after the checks").not.toBeNull();
   });
 });

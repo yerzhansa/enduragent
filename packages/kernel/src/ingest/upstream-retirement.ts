@@ -4,21 +4,22 @@ import type { ImportBatch } from "./import-report.js";
 import { parseEnvelope } from "./source-ledger.js";
 import type { SelectedSourceRow } from "./source-rows.js";
 
-export interface UpstreamActivityWindow {
+export interface UpstreamActivityList {
   readonly source: "intervals-icu";
   readonly oldest: string;
   readonly newest: string;
   readonly presentExternalIds: readonly string[];
-  readonly retiredAtMs: number;
 }
 
-export type UpstreamWindowSkip = "empty-list" | "mass-retirement";
+export interface UpstreamActivityWindow extends UpstreamActivityList {
+  readonly deletedExternalIds: readonly string[];
+  readonly retiredAtMs: number;
+}
 
 export interface UpstreamActivityWindowResult {
   readonly retired: readonly string[];
   readonly restored: readonly string[];
   readonly rebuilt: boolean;
-  readonly skipped: UpstreamWindowSkip | null;
 }
 
 export interface RetirementRow {
@@ -33,10 +34,7 @@ export interface RetirementPlan {
   readonly retiredExternalIds: ReadonlySet<string>;
   readonly retire: readonly SelectedSourceRow[];
   readonly restore: readonly SelectedSourceRow[];
-  readonly skipped: UpstreamWindowSkip | null;
 }
-
-const MASS_RETIREMENT_MIN = 4;
 
 const CIVIL_DATE = /^\d{4}-\d{2}-\d{2}$/u;
 const RIDE_REVIEW_TABLES = ["activity_review", "plan_workout_match"] as const;
@@ -51,18 +49,28 @@ function dateKey(date: string): number {
   return Number(date.replaceAll("-", ""));
 }
 
+function externalIds(value: unknown): boolean {
+  return Array.isArray(value) && value.every((id) => typeof id === "string" && id.length > 0);
+}
+
+function validUpstreamActivityList(list: UpstreamActivityList): boolean {
+  return (
+    list !== null &&
+    typeof list === "object" &&
+    list.source === "intervals-icu" &&
+    typeof list.oldest === "string" &&
+    typeof list.newest === "string" &&
+    CIVIL_DATE.test(list.oldest) &&
+    CIVIL_DATE.test(list.newest) &&
+    list.newest >= list.oldest &&
+    externalIds(list.presentExternalIds)
+  );
+}
+
 export function validateUpstreamActivityWindow(window: UpstreamActivityWindow): void {
   if (
-    window === null ||
-    typeof window !== "object" ||
-    window.source !== "intervals-icu" ||
-    typeof window.oldest !== "string" ||
-    typeof window.newest !== "string" ||
-    !CIVIL_DATE.test(window.oldest) ||
-    !CIVIL_DATE.test(window.newest) ||
-    window.newest < window.oldest ||
-    !Array.isArray(window.presentExternalIds) ||
-    window.presentExternalIds.some((id) => typeof id !== "string" || id.length === 0) ||
+    !validUpstreamActivityList(window) ||
+    !externalIds(window.deletedExternalIds) ||
     !Number.isSafeInteger(window.retiredAtMs) ||
     window.retiredAtMs < 0
   ) {
@@ -108,14 +116,23 @@ function localDateKey(row: SelectedSourceRow): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) ? value : null;
 }
 
-function retirementSkip(
-  window: UpstreamActivityWindow,
-  inWindow: number,
-  retire: number,
-): UpstreamWindowSkip | null {
-  if (window.presentExternalIds.length === 0 && inWindow > 0) return "empty-list";
-  if (retire >= MASS_RETIREMENT_MIN && retire * 2 > inWindow) return "mass-retirement";
-  return null;
+export function missingFromList(
+  list: UpstreamActivityList,
+  rows: readonly SelectedSourceRow[],
+  current: readonly RetirementRow[],
+): readonly SelectedSourceRow[] {
+  if (!validUpstreamActivityList(list)) throw new TypeError("upstream activity list is invalid");
+  const retired = new Set(current.map((row) => row.source_record_id));
+  const listed = new Set(list.presentExternalIds);
+  const oldest = dateKey(list.oldest);
+  const newest = dateKey(list.newest);
+  return rows.filter((row) => {
+    if (row.source !== list.source || retired.has(row.id) || listed.has(row.external_id)) {
+      return false;
+    }
+    const local = localDateKey(row);
+    return local !== null && local >= oldest && local <= newest;
+  });
 }
 
 export function planRetirement(
@@ -125,29 +142,18 @@ export function planRetirement(
   answeredExternalIds: ReadonlySet<string> = new Set(),
 ): RetirementPlan {
   const currentIds = new Set(current.map((row) => row.source_record_id));
-  let retire: SelectedSourceRow[] = [];
   const restore: SelectedSourceRow[] = [];
-  let skipped: UpstreamWindowSkip | null = null;
   const present = new Set([...answeredExternalIds, ...(window?.presentExternalIds ?? [])]);
   for (const row of rows) {
     if (row.source === "intervals-icu" && present.has(row.external_id) && currentIds.has(row.id)) {
       restore.push(row);
     }
   }
+  let retire: readonly SelectedSourceRow[] = [];
   if (window !== null) {
     validateUpstreamActivityWindow(window);
-    const oldest = dateKey(window.oldest);
-    const newest = dateKey(window.newest);
-    let inWindow = 0;
-    for (const row of rows) {
-      if (row.source !== window.source || currentIds.has(row.id)) continue;
-      const local = localDateKey(row);
-      if (local === null || local < oldest || local > newest) continue;
-      inWindow += 1;
-      if (!present.has(row.external_id)) retire.push(row);
-    }
-    skipped = retirementSkip(window, inWindow, retire.length);
-    if (skipped !== null) retire = [];
+    const deleted = new Set(window.deletedExternalIds);
+    retire = missingFromList(window, rows, current).filter((row) => deleted.has(row.external_id));
   }
   const retiredIds = new Set(currentIds);
   for (const row of restore) retiredIds.delete(row.id);
@@ -155,7 +161,7 @@ export function planRetirement(
   const retiredExternalIds = new Set(
     rows.filter((row) => retiredIds.has(row.id)).map((row) => row.external_id),
   );
-  return { retiredIds, retiredExternalIds, retire, restore, skipped };
+  return { retiredIds, retiredExternalIds, retire, restore };
 }
 
 export function retirementChanges(plan: RetirementPlan): boolean {
@@ -285,22 +291,46 @@ async function moveRows(
 interface ParkedReview {
   readonly origin: string;
   readonly candidates: readonly string[];
+  readonly updatedAtMs: number;
 }
 
 async function readParkedReviews(
   store: Pick<SqlReadStore, "all">,
 ): Promise<ReadonlyMap<string, ParkedReview>> {
   const parked = new Map<string, ParkedReview>();
-  for (const row of await store.all(`SELECT parking_key, origin_key, candidate_ids_json
-FROM parked_ride_review
-ORDER BY parking_key COLLATE BINARY ASC`)) {
+  for (const row of await store.all(`SELECT p.parking_key, p.origin_key, p.candidate_ids_json,
+  COALESCE(r.updated_at_ms, 0) AS updated_at_ms
+FROM parked_ride_review AS p
+LEFT JOIN activity_review AS r ON r.activity_id = p.parking_key
+ORDER BY p.parking_key COLLATE BINARY ASC`)) {
     const candidates: unknown = JSON.parse(String(row.candidate_ids_json));
     if (!Array.isArray(candidates) || !candidates.every((id) => typeof id === "string")) {
       throw new TypeError("parked ride review is invalid");
     }
-    parked.set(String(row.parking_key), { origin: String(row.origin_key), candidates });
+    parked.set(String(row.parking_key), {
+      origin: String(row.origin_key),
+      candidates,
+      updatedAtMs: Number(row.updated_at_ms),
+    });
   }
   return parked;
+}
+
+function landingParkedReviews(
+  parked: ReadonlyMap<string, ParkedReview>,
+  after: ReadonlyMap<string, { readonly session: string }>,
+  occupied: ReadonlySet<string>,
+): ReadonlyMap<string, string> {
+  const latest = new Map<string, readonly [string, ParkedReview]>();
+  for (const [parking, review] of parked) {
+    const next = rideTarget(review.origin, review.candidates, after);
+    if (next === null || occupied.has(next)) continue;
+    const held = latest.get(next);
+    if (held === undefined || review.updatedAtMs > held[1].updatedAtMs) {
+      latest.set(next, [parking, review]);
+    }
+  }
+  return new Map([...latest].map(([next, [parking]]) => [parking, next]));
 }
 
 async function parkRide(
@@ -363,24 +393,17 @@ export async function settleRideStateInTransaction(
     else if (next === null) parks.push(activityId);
     else targets.set(activityId, next);
   }
-  for (const [parking, review] of parked) {
-    const next = rideTarget(review.origin, review.candidates, after);
-    if (next !== null) targets.set(parking, next);
-  }
   const claims = new Map<string, number>();
   for (const next of targets.values()) claims.set(next, (claims.get(next) ?? 0) + 1);
   const lands = (next: string) => claims.get(next) === 1 && !stays.has(next);
+  const occupied = new Set([...stays, ...unknown, ...targets.values()]);
   const taken = new Set([...held, ...live, ...parked.keys()]);
   for (const activityId of parks) {
     await parkRide(store, activityId, before.get(activityId) ?? [], taken);
   }
   const landing: (readonly [string, string])[] = [];
   for (const [from, next] of targets) {
-    if (parked.has(from)) {
-      if (!lands(next)) continue;
-      await store.run("DELETE FROM parked_ride_review WHERE parking_key = ?", [from]);
-      landing.push([from, next]);
-    } else if (!lands(next)) {
+    if (!lands(next)) {
       await parkRide(store, from, before.get(from) ?? [], taken);
     } else {
       await clearRideState(store, from, RIDE_READ_TABLES);
@@ -391,6 +414,10 @@ export async function settleRideStateInTransaction(
   }
   for (const [, next] of landing) {
     if (unknown.has(next)) await parkRide(store, next, [], taken);
+  }
+  for (const [parking, next] of landingParkedReviews(parked, after, occupied)) {
+    await store.run("DELETE FROM parked_ride_review WHERE parking_key = ?", [parking]);
+    landing.push([parking, next]);
   }
   for (const [from, next] of landing) await moveRows(store, from, next, RIDE_REVIEW_TABLES);
 }
@@ -421,7 +448,6 @@ export function retirementResult(
     retired: plan.retire.map((row) => row.external_id).sort(),
     restored: plan.restore.map((row) => row.external_id).sort(),
     rebuilt,
-    skipped: plan.skipped,
   };
 }
 

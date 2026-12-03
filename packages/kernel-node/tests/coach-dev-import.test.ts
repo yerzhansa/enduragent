@@ -1417,8 +1417,8 @@ describe("coach-dev import --report", () => {
             importBatchWithPreparation(batch, prepareFile, hooks) {
               return runtime.importBatchWithPreparation(batch, prepareFile, hooks);
             },
-            planUpstreamWindow(window) {
-              return runtime.planUpstreamWindow(window);
+            missingFromUpstreamList(list) {
+              return runtime.missingFromUpstreamList(list);
             },
             reconcileUpstreamWindow(window) {
               return runtime.reconcileUpstreamWindow(window);

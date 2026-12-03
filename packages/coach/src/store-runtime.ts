@@ -666,9 +666,15 @@ LIMIT 1`,
   }
 
   private logUpstreamWindow(upstreamWindow: ConfirmedUpstreamWindow): void {
-    if (upstreamWindow.skipped !== null) {
-      this.logger.warn("upstream_window_reconcile_skipped", undefined, {
-        reason: upstreamWindow.skipped,
+    if (upstreamWindow.kind === "failed") {
+      this.logger.warn("upstream_window_reconcile_failed", undefined, {
+        reason: upstreamWindow.reason,
+      });
+      return;
+    }
+    if (upstreamWindow.deferred > 0) {
+      this.logger.warn("upstream_window_checks_deferred", undefined, {
+        count: upstreamWindow.deferred,
       });
     }
     if (upstreamWindow.unconfirmed.length > 0) {

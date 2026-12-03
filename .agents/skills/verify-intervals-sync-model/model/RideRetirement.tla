@@ -3,9 +3,10 @@
 (* Rides deleted on intervals.icu leaving the app. Each sync's reference  *)
 (* capture lists the activities in its window, the last 84 days, with one *)
 (* request. When that list is complete, the coach asks intervals.icu      *)
-(* about each stored ride dated in the window that the list no longer     *)
-(* has (GET /activity/{id}), and retires only the rides it answers are    *)
-(* not found. A ride it still has is stored again on its new date. Every  *)
+(* about the stored rides dated in the window that the list no longer has *)
+(* (GET /activity/{id}), a few each sync, and retires only the rides it   *)
+(* answers are not found. A ride it still has is stored again on its new  *)
+(* date; a ride it did not ask about waits for a later sync. Every        *)
 (* later rebuild of the store's derived rows leaves retired rides out. A  *)
 (* retired ride's verdict and note are kept aside, and any later answer   *)
 (* from intervals.icu that carries the ride brings it back with them. A   *)
@@ -30,12 +31,9 @@ CONSTANTS
     \* sync-intervals-icu activity-inventory.ts calls a list complete only
     \* when it is an array and every row carries an id.
     CompleteFetchOnly,
-    \* kernel upstream-retirement.ts planRetirement: only stored rides whose
-    \* stored date is inside the window retire.
+    \* kernel upstream-retirement.ts planRetirement and missingFromList: only
+    \* stored rides whose stored date is inside the window retire.
     WindowBounded,
-    \* planRetirement retires nothing from an empty list while rides are
-    \* stored in the window (retirementSkip "empty-list").
-    SkipsEmptyList,
     \* An import whose batch carries a retired id restores it: planRetirement
     \* with answeredExternalIds, written in the import's own rebuild, and
     \* kernel-node import-files.ts importWith sends that import to it.
@@ -57,7 +55,11 @@ CONSTANTS
     \* activity-presence.ts confirmActivities) and retires it only on a
     \* not-found answer (isActivityNotFound). Any other answer keeps it this
     \* sync, and a ride intervals.icu answers with is imported on its date.
-    ConfirmsMissing
+    \* planRetirement retires only the ids in the deleted set it is given.
+    ConfirmsMissing,
+    \* confirmed-window.ts activityChecks: one sync asks about at most
+    \* MAX_ACTIVITY_CHECKS of the rides the list left out; the rest wait.
+    CapsChecks
 
 \* Bounds. Each actor acts at most this often in one behavior.
 MaxSyncs == 3     \* reference captures (Sync now or a scheduled sync)
@@ -65,6 +67,9 @@ MaxRebuilds == 1  \* later rebuilds of the derived rows
 MaxAudits == 1    \* answers that list rides outside the window (the history audit)
 MaxMoves == 1     \* date moves and window advances
 MaxWrongAnswers == 1 \* not-found answers for a ride intervals.icu still has
+MaxChecks == 1    \* rides one reconcile asks about (the code's MAX_ACTIVITY_CHECKS is 8)
+
+Min(a, b) == IF a < b THEN a ELSE b
 
 \* "ride" and "typed" start dated inside the capture's window, "old" before
 \* it. "typed" is a ride the athlete typed in on intervals.icu. "reupload" is
@@ -96,21 +101,23 @@ VARIABLES
     linked,     \* the store imported "reupload" while "ride" was still in view
     quickReupload, \* the athlete uploaded "ride" again between syncs before it was
                    \* retired, and no list since left rides out
-    partialRetired, outsideRetired, emptyRetired, failedRetired, \* what a reconcile ever did
+    partialRetired, outsideRetired, failedRetired, \* what a reconcile ever did
     captureFailed, restoredByAnswer,
     notFound,      \* rides intervals.icu ever answered not found for
     wrongNotFound, \* the rides among them it still had (an intervals.icu fault)
     askedPresent,  \* intervals.icu answered with a ride the list left out
     askFailed,     \* asking about a deleted ride failed, so it stayed
+    overAsked,     \* a reconcile asked about more than MaxChecks rides
+    deferredAny,   \* a reconcile left rides it did not ask about for a later sync
     syncs, rebuilds, audits, moves
 
-asked == <<notFound, wrongNotFound, askedPresent, askFailed>>
+asked == <<notFound, wrongNotFound, askedPresent, askFailed, overAsked, deferredAny>>
 
 vars == <<upstream, upIn, stored, storedIn, retired, shown, note, phase, fetchKind, listing,
-          answered, gone, retiredNow, linked, quickReupload, partialRetired, outsideRetired, emptyRetired,
+          answered, gone, retiredNow, linked, quickReupload, partialRetired, outsideRetired,
           failedRetired, captureFailed, restoredByAnswer, asked, syncs, rebuilds, audits, moves>>
 
-ghosts == <<partialRetired, outsideRetired, emptyRetired, failedRetired, captureFailed,
+ghosts == <<partialRetired, outsideRetired, failedRetired, captureFailed,
             restoredByAnswer, asked>>
 
 \* What a rebuild of the derived rows (runGlobalReplan) shows.
@@ -221,33 +228,41 @@ SyncImports ==
     /\ phase' = IF ImportBeforeReconcile THEN "imported" ELSE "idle"
     /\ UNCHANGED <<upstream, upIn, fetchKind, listing, gone, retiredNow, quickReupload,
                    partialRetired,
-                   outsideRetired, emptyRetired, failedRetired, captureFailed, asked, syncs,
+                   outsideRetired, failedRetired, captureFailed, asked, syncs,
                    rebuilds, audits, moves>>
 
 \* capture.ts: reconcile the window (reconcileConfirmedWindow). Ask
-\* intervals.icu about each ride the list left out, one GET each; retire
-\* the rides it answers not found for, import the ones it answers with on
-\* their date, restore what the list has again, and rebuild. Asking stops at
-\* the first failure, so any subset of the rides it asks about may get no
-\* clear answer (errs) and stay this sync. intervals.icu answers not found
-\* for a ride it still has at most MaxWrongAnswers times (wrong). Any subset
-\* of the rides it answers with may fail to land and stay on their old date.
+\* intervals.icu about the rides the list left out, one GET each and at most
+\* MaxChecks of them (checked); the rest wait for a later sync (deferred).
+\* Retire the rides it answers not found for, import the ones it answers
+\* with on their date, restore what the list has again, and rebuild. Asking
+\* skips a ride after most failures and stops after a rate limit, a request
+\* error or the budget, so any subset of the rides it asks about may get no
+\* clear answer (errs) and stay this sync. A reconcile that throws is caught
+\* and changes no retirement, the same as every ride in errs. intervals.icu
+\* answers not found for a ride it still has at most MaxWrongAnswers times
+\* (wrong). Any subset of the rides it answers with may fail to land and
+\* stay on their old date.
 SyncReconciles ==
     /\ \/ ImportBeforeReconcile /\ phase = "imported"
        \/ ~ImportBeforeReconcile /\ phase = "fetched"
     /\ LET reconciles == ReconcilesWindow /\ (fetchKind # "partial" \/ ~CompleteFetchOnly)
            scope == (IF WindowBounded THEN stored \cap storedIn ELSE stored) \ retired
-           skip == SkipsEmptyList /\ listing = {} /\ scope # {}
-           missing == IF reconciles /\ ~skip THEN scope \ listing ELSE {}
+           missing == IF reconciles THEN scope \ listing ELSE {}
            asks == ConfirmsMissing /\ missing # {}
            deletedIn == ((stored \cap storedIn) \ listing) \ upstream
-       IN \E errs \in (IF asks THEN SUBSET missing ELSE {{}}) :
+       IN \E checked \in (IF asks /\ CapsChecks
+                          THEN {c \in SUBSET missing :
+                                  Cardinality(c) = Min(MaxChecks, Cardinality(missing))}
+                          ELSE {missing}) :
+          \E errs \in (IF asks THEN SUBSET checked ELSE {{}}) :
           \E wrong \in (IF asks /\ wrongNotFound = {}
-                        THEN {{}} \cup {{r} : r \in (missing \cap upstream) \ errs}
+                        THEN {{}} \cup {{r} : r \in (checked \cap upstream) \ errs}
                         ELSE {{}}) :
-          \E landed \in (IF asks THEN SUBSET ((missing \cap upstream) \ (errs \cup wrong))
+          \E landed \in (IF asks THEN SUBSET ((checked \cap upstream) \ (errs \cup wrong))
                          ELSE {{}}) :
-          LET answeredNotFound == ((missing \ upstream) \ errs) \cup wrong
+          LET deferred == missing \ checked
+              answeredNotFound == ((checked \ upstream) \ errs) \cup wrong
               newly == IF ConfirmsMissing THEN answeredNotFound ELSE missing
               restored == IF reconciles THEN retired \cap listing ELSE {}
               left == (retired \ restored) \cup newly
@@ -260,14 +275,15 @@ SyncReconciles ==
              /\ answered' = answered \cup landed
              /\ partialRetired' = (partialRetired \/ (fetchKind = "partial" /\ newly # {}))
              /\ outsideRetired' = (outsideRetired \/ newly \ storedIn # {})
-             /\ emptyRetired' = (emptyRetired \/ (listing = {} /\ newly # {}))
-             /\ gone' = IF fetchKind = "complete" /\ listing # {}
-                        THEN gone \cup (deletedIn \ errs)
+             /\ gone' = IF fetchKind = "complete"
+                        THEN gone \cup ((deletedIn \ errs) \ deferred)
                         ELSE gone
              /\ notFound' = notFound \cup (IF asks THEN answeredNotFound ELSE {})
              /\ wrongNotFound' = wrongNotFound \cup wrong
-             /\ askedPresent' = (askedPresent \/ ((missing \cap upstream) \ (errs \cup wrong)) # {})
+             /\ askedPresent' = (askedPresent \/ ((checked \cap upstream) \ (errs \cup wrong)) # {})
              /\ askFailed' = (askFailed \/ errs \ upstream # {})
+             /\ overAsked' = (overAsked \/ (asks /\ Cardinality(checked) > MaxChecks))
+             /\ deferredAny' = (deferredAny \/ deferred # {})
     /\ phase' = IF ImportBeforeReconcile THEN "idle" ELSE "reconciled"
     /\ UNCHANGED <<upstream, upIn, stored, fetchKind, listing, linked,
                    quickReupload, failedRetired, captureFailed, restoredByAnswer, syncs,
@@ -282,7 +298,7 @@ CaptureFails ==
     /\ captureFailed' = TRUE
     /\ UNCHANGED <<upstream, upIn, stored, storedIn, retired, shown, note, fetchKind, listing,
                    answered, gone, retiredNow, linked, quickReupload, partialRetired,
-                   outsideRetired, emptyRetired, restoredByAnswer, asked, syncs, rebuilds,
+                   outsideRetired, restoredByAnswer, asked, syncs, rebuilds,
                    audits, moves>>
 
 (* Other answers and rebuilds. *)
@@ -307,7 +323,7 @@ AuditLists ==
     /\ audits' = audits + 1
     /\ UNCHANGED <<upstream, upIn, phase, fetchKind, listing, gone, retiredNow, quickReupload,
                    partialRetired,
-                   outsideRetired, emptyRetired, failedRetired, captureFailed, asked, syncs,
+                   outsideRetired, failedRetired, captureFailed, asked, syncs,
                    rebuilds, moves>>
 
 \* Any later full rebuild: a rename or re-key, or an import on the slow path.
@@ -343,7 +359,6 @@ Init ==
     /\ quickReupload = FALSE
     /\ partialRetired = FALSE
     /\ outsideRetired = FALSE
-    /\ emptyRetired = FALSE
     /\ failedRetired = FALSE
     /\ captureFailed = FALSE
     /\ restoredByAnswer = FALSE
@@ -351,6 +366,8 @@ Init ==
     /\ wrongNotFound = {}
     /\ askedPresent = FALSE
     /\ askFailed = FALSE
+    /\ overAsked = FALSE
+    /\ deferredAny = FALSE
     /\ syncs = 0
     /\ rebuilds = 0
     /\ audits = 0
@@ -374,11 +391,12 @@ Spec == Init /\ [][Next]_vars
 
 (* Rules. *)
 
-\* Once a sync has fully fetched a list of the window with a ride on it, and
-\* intervals.icu answered not found for each ride it deleted from that
-\* window, none of them is shown, and none shows a verdict or a note, unless
-\* its file came back as a new upload. A ride whose answer was unclear is in
-\* gone only from a later sync that got a clear one.
+\* Once a sync has fully fetched a list of the window, and intervals.icu
+\* answered not found for each ride it deleted from that window, none of
+\* them is shown, and none shows a verdict or a note, unless its file came
+\* back as a new upload. A ride whose answer was unclear, or that the sync
+\* did not ask about, is in gone only from a later sync that got a clear
+\* answer for it.
 DeletedRideLeavesAfterFullSync ==
     /\ gone \cap shown = {}
     /\ \A w \in Reviewable \cap gone : note[w] = "shown" => Group(w, linked) \cap shown # {}
@@ -412,9 +430,9 @@ PartialListRetiresNothing ==
 ReconcileStaysInItsWindow ==
     ~outsideRetired
 
-\* An empty list retires nothing while rides are stored in the window.
-EmptyListRetiresNothing ==
-    ~emptyRetired
+\* One sync asks intervals.icu about at most MaxChecks rides.
+ChecksStayCapped ==
+    ~overAsked
 
 \* A capture whose store steps fail retires nothing.
 FailedCaptureRetiresNothing ==
@@ -445,8 +463,8 @@ WitnessPartialList ==
 WitnessRideRetired ==
     retired = {}
 
-WitnessEmptyList ==
-    ~(fetchKind = "incident" /\ listing = {})
+WitnessDeferredCheck ==
+    ~deferredAny
 
 WitnessCaptureFails ==
     ~captureFailed
@@ -478,7 +496,6 @@ TypeOK ==
     /\ quickReupload \in BOOLEAN
     /\ partialRetired \in BOOLEAN
     /\ outsideRetired \in BOOLEAN
-    /\ emptyRetired \in BOOLEAN
     /\ failedRetired \in BOOLEAN
     /\ captureFailed \in BOOLEAN
     /\ restoredByAnswer \in BOOLEAN
@@ -487,6 +504,8 @@ TypeOK ==
     /\ Cardinality(wrongNotFound) <= MaxWrongAnswers
     /\ askedPresent \in BOOLEAN
     /\ askFailed \in BOOLEAN
+    /\ overAsked \in BOOLEAN
+    /\ deferredAny \in BOOLEAN
     /\ syncs \in 0..MaxSyncs
     /\ rebuilds \in 0..MaxRebuilds
     /\ audits \in 0..MaxAudits

@@ -41,6 +41,7 @@ import {
 } from "./source-rows.js";
 import {
   answeredExternalIds,
+  missingFromList,
   planRetirement,
   readRetiredRawFiles,
   readRetirementRows,
@@ -50,9 +51,9 @@ import {
   retirementState,
   settleRideStateInTransaction,
   writeRetirementInTransaction,
+  type UpstreamActivityList,
   type UpstreamActivityWindow,
   type UpstreamActivityWindowResult,
-  type UpstreamWindowSkip,
 } from "./upstream-retirement.js";
 
 export {
@@ -88,15 +89,10 @@ export {
   readRetiredRawFiles,
   readSessionCandidates,
   settleRideStateInTransaction,
+  type UpstreamActivityList,
   type UpstreamActivityWindow,
   type UpstreamActivityWindowResult,
-  type UpstreamWindowSkip,
 } from "./upstream-retirement.js";
-
-export interface UpstreamWindowPlan {
-  readonly missing: readonly string[];
-  readonly skipped: UpstreamWindowSkip | null;
-}
 
 function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -735,14 +731,14 @@ export async function reconcileUpstreamActivityWindow(
   return result.result;
 }
 
-export async function planUpstreamActivityWindow(
-  window: UpstreamActivityWindow,
+export async function missingFromUpstreamList(
+  list: UpstreamActivityList,
   deps: Pick<ImportReportDeps, "store">,
-): Promise<UpstreamWindowPlan> {
-  const plan = planRetirement(
-    window,
+): Promise<readonly string[]> {
+  const missing = missingFromList(
+    list,
     await readSelectedSourceRows(deps.store),
     await readRetirementRows(deps.store),
   );
-  return { missing: plan.retire.map((row) => row.external_id).sort(), skipped: plan.skipped };
+  return missing.map((row) => row.external_id).sort();
 }

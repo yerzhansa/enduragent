@@ -14,7 +14,7 @@ import {
   mapFitArtifact,
   readRetiredExternalIds,
   readRetiredRawFiles,
-  planUpstreamActivityWindow,
+  missingFromUpstreamList,
   reconcileUpstreamActivityWindow,
   type Candidate,
   type ConcernValue,
@@ -31,9 +31,9 @@ import {
   type RepairFixerSettingChangeResult,
   type RepairFixerSettings,
   type SwimLengthConcern,
+  type UpstreamActivityList,
   type UpstreamActivityWindow,
   type UpstreamActivityWindowResult,
-  type UpstreamWindowPlan,
 } from "@enduragent/kernel/ingest";
 import { toHex, type ArchiveManager } from "@enduragent/kernel/archive";
 import { H, sortKeys, type MigratorStore, type SqlStore } from "@enduragent/kernel/store";
@@ -64,7 +64,7 @@ export interface NodeImportRuntime {
     prepareFile: ImportReportDeps["prepareFile"],
     hooks?: Pick<ImportReportDeps, "finalizeBatchInTransaction" | "measurePhase">,
   ): Promise<ImportReport>;
-  planUpstreamWindow(window: UpstreamActivityWindow): Promise<UpstreamWindowPlan>;
+  missingFromUpstreamList(list: UpstreamActivityList): Promise<readonly string[]>;
   reconcileUpstreamWindow(window: UpstreamActivityWindow): Promise<UpstreamActivityWindowResult>;
 }
 
@@ -437,8 +437,8 @@ export function createNodeImportRuntime(options: NodeImportRuntimeOptions): Node
       if (typeof prepareFile !== "function") throw new TypeError("prepareFile must be a function");
       return importWith(batch, prepareFile, hooks);
     },
-    planUpstreamWindow(window: UpstreamActivityWindow) {
-      return planUpstreamActivityWindow(window, deps);
+    missingFromUpstreamList(list: UpstreamActivityList) {
+      return missingFromUpstreamList(list, deps);
     },
     reconcileUpstreamWindow(window: UpstreamActivityWindow) {
       return reconcileUpstreamActivityWindow(window, deps);
