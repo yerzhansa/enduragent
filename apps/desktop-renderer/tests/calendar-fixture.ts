@@ -107,6 +107,7 @@ export function calendarRead(
     plan: planned,
     replacing: null,
     oldPlanCleanup: null,
+    endedPlan: null,
     activities: [...activities],
     ftp: null,
     startFtp: null,

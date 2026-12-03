@@ -1053,6 +1053,8 @@ describe("Plan Change repository", () => {
       last_error_reason: null,
       last_failed_workouts: null,
       background_failed_at_ms: null,
+      removed_workouts: null,
+      kept_workouts: null,
       created_at_ms: nowMs + 30,
       updated_at_ms: nowMs + 30,
       completed_at_ms: null,

@@ -2010,6 +2010,7 @@
       "copy": {
         "changed": "Endret i intervals.icu",
         "deleted": "Slettet i intervals.icu",
+        "keptAsYours": "Beholdt som din egen",
         "moved": "Flyttet til {{date}} i intervals.icu",
         "movedByYou": "Flyttet av deg fra {{weekday}}",
         "notSent": "Ikke sendt: intervals.icu svarte ikke",
@@ -2075,6 +2076,16 @@
       "duration": {
         "hoursMinutes": "{{hours}} t {{minutes}} min",
         "minutes": "{{minutes}} min"
+      },
+      "ended": {
+        "kept_one": "{{count}} beholdt som din egen",
+        "kept_other": "{{count}} beholdt som dine egne",
+        "removed_one": "{{count}} treningsøkt fjernet fra intervals.icu",
+        "removed_other": "{{count}} treningsøkter fjernet fra intervals.icu",
+        "removedNone": "Ingenting fjernet fra intervals.icu",
+        "summary": "{{removed}}; {{kept}}.",
+        "summaryNoneKept": "{{removed}}.",
+        "title": "Planen er avsluttet"
       },
       "move": {
         "beingMoved": "{{name}}, flyttes",
@@ -2224,8 +2235,8 @@
         "weekGrows": "Uken øker til {{total}}."
       },
       "workout": {
-        "ask": "Be treneren endre den",
-        "askDraft": "Endre «{{name}}» {{day}}:",
+        "ask": "Be treneren endre planen din",
+        "askDraft": "Endre treningsøktene mine på {{weekday}}er:",
         "byFeel": "Mål etter følelse til en FTP er satt.",
         "close": "Lukk",
         "export": "Eksporter dagens treningsøkter",

@@ -576,6 +576,67 @@ describe("the End and Replace cleanup", () => {
     expect(storedIcuCopy((await readIcuCopies(mirror, PLAN_ID)).get(workoutId(3)))).toEqual({
       kind: "kept-as-yours",
       eventId: edited.id,
+      lastSeen: { dateKey: MONDAY + 2, name: "Mine", durationS: edited.durationS },
+    });
+    expect(await reconciliation.readJob(job.id)).toMatchObject({
+      status: "verified",
+      removedWorkouts: 1,
+      keptWorkouts: 1,
+    });
+  });
+
+  it("keeps the count of workouts a try removed when the try stops on an error", async () => {
+    const { store, mirror, intervals, deps } = await setup();
+    const workouts = [workout(1, MONDAY), workout(2, MONDAY + 1), workout(3, MONDAY + 2)];
+    const input = {
+      plan: plan(),
+      workouts,
+      todayDateKey: MONDAY,
+      firstEligibleDateKey: MONDAY,
+      matchedWorkoutIds: NONE_MATCHED,
+    };
+    await saveWeekDelivery(
+      mirror,
+      PLAN_ID,
+      { kind: "approved", firstSetWeeks: [1, 2], approvedWeeks: [] },
+      NOW,
+    );
+    await mirrorPlanCalendar(input, deps);
+    const reconciliation = createPlanReconciliationRepository(store);
+    const job = await reconciliation.createOrGetJob({
+      id: "1".repeat(26),
+      planId: PLAN_ID,
+      kind: "cleanup",
+      windowStartDateKey: MONDAY + 1,
+      windowEndDateKey: MONDAY + 27,
+      createdAtMs: NOW,
+    });
+    const unavailable = new Error("Plan store unavailable");
+    await expect(
+      cleanupPlanCalendar(job, {
+        ...deps,
+        reconciliation,
+        workouts: async () => {
+          throw unavailable;
+        },
+      }),
+    ).rejects.toBe(unavailable);
+    expect(intervals.events.map((event) => event.dateKey)).toEqual([MONDAY]);
+    expect(await reconciliation.readJob(job.id)).toMatchObject({
+      status: "failed",
+      lastErrorCode: "calendar-verification-failed",
+      lastFailedWorkouts: null,
+      removedWorkouts: 2,
+    });
+
+    await reconciliation.reopenFailedCleanups(deps.now());
+    expect(
+      await cleanupPlanCalendar(job, { ...deps, reconciliation, workouts: async () => workouts }),
+    ).toEqual({ kind: "verified", removed: 0, kept: 0 });
+    expect(await reconciliation.readJob(job.id)).toMatchObject({
+      status: "verified",
+      removedWorkouts: 2,
+      keptWorkouts: 0,
     });
   });
 

@@ -79,7 +79,7 @@ test.describe("A workout kept from intervals.icu", () => {
       await expect(sheet.getByRole("heading", { name: "Why this workout" })).toHaveCount(0);
       await expect(sheet.getByRole("textbox", { name: "Note for the coach" })).toBeEditable();
       await expect(
-        sheet.getByRole("button", { name: "Ask the coach to change it", exact: true }),
+        sheet.getByRole("button", { name: "Ask the coach to change your Plan", exact: true }),
       ).toBeEnabled();
       await snap(scenario, "kept-edit-card-light");
       expect(scenario.calendar.events.find((event) => event.id === eventId)).toMatchObject({

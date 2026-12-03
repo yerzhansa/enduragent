@@ -131,7 +131,7 @@ test.describe("The sidebar without the old Plan and Training pages", () => {
       await expect(confirm).toContainText("from tomorrow on.");
       await confirm.getByRole("button", { name: "End Plan", exact: true }).click();
       await expect(sheet).toBeHidden({ timeout: 15_000 });
-      await expect(page.getByRole("heading", { name: "No Plan yet" })).toBeVisible({
+      await expect(page.getByRole("heading", { name: "Plan ended", exact: true })).toBeVisible({
         timeout: 15_000,
       });
     } finally {

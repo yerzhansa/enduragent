@@ -222,7 +222,11 @@ describe("the note for the coach on the workout card", () => {
     const buttons = within(sheet)
       .getAllByRole("button")
       .map((button) => button.textContent);
-    expect(buttons).toEqual(["Close", "Ask the coach to change it", "Export this day’s workouts"]);
+    expect(buttons).toEqual([
+      "Close",
+      "Ask the coach to change your Plan",
+      "Export this day’s workouts",
+    ]);
     const order = [...sheet.querySelectorAll("[data-workout-note], button")].map((element) =>
       element.textContent?.slice(0, 18),
     );

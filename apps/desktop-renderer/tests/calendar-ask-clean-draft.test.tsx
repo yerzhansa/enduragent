@@ -27,8 +27,8 @@ import { PLAN_ID, workoutId } from "./calendar-fixture";
 import { renderLocalized as render } from "./language-harness";
 
 const SETTLED = { timeout: 1_500 };
-const CHANGE_DRAFT = "Please change “Long endurance” on Wed 14 Jan:";
-const SECOND_CHANGE_DRAFT = "Please change “Tempo” on Thu 15 Jan:";
+const CHANGE_DRAFT = "Please change my Wednesday rides:";
+const SECOND_CHANGE_DRAFT = "Please change my Thursday rides:";
 const SET_ASIDE_NOTICE = "Your earlier draft comes back after this change.";
 
 const CAPABILITIES: AttachmentCapabilitiesReadModel = {

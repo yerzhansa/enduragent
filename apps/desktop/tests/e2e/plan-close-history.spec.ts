@@ -159,9 +159,12 @@ async function openDetails(scenario: Scenario) {
   return sheet;
 }
 
-async function expectNoPlan(scenario: Scenario) {
+async function expectPlanEnded(scenario: Scenario) {
   await expect(scenario.page.locator("[data-plan-details]")).toBeHidden({ timeout: 15_000 });
-  await expect(scenario.page.getByRole("heading", { name: "No Plan yet" })).toBeVisible();
+  await expect(
+    scenario.page.getByRole("heading", { name: "Plan ended", exact: true }),
+  ).toBeVisible();
+  await expect(scenario.page.getByRole("heading", { name: "No Plan yet" })).toHaveCount(0);
 }
 
 for (const appearance of [
@@ -187,7 +190,7 @@ for (const appearance of [
       expect(await scenario.backend.inspectActivation()).toEqual(before);
       await sheet.getByRole("button", { name: "End Plan", exact: true }).click();
       await confirm.getByRole("button", { name: "End Plan", exact: true }).click();
-      await expectNoPlan(scenario);
+      await expectPlanEnded(scenario);
       const after = await scenario.backend.inspectActivation();
       expect(after.planningPlans).toEqual([
         expect.objectContaining({
@@ -208,7 +211,7 @@ for (const appearance of [
         .getByRole("navigation", { name: "Main navigation" })
         .getByRole("button", { name: "Calendar", exact: true })
         .click();
-      await expectNoPlan(scenario);
+      await expectPlanEnded(scenario);
       expect(await scenario.backend.inspectActivation()).toEqual(after);
       await capture(scenario, "ended-after-relaunch");
     } finally {
@@ -266,7 +269,7 @@ for (const appearance of [
         expectedVersion: 2,
       });
       await confirm.getByRole("button", { name: "End Plan", exact: true }).click();
-      await expectNoPlan(scenario);
+      await expectPlanEnded(scenario);
       expect(scenario.backend.closeRequests).toHaveLength(3);
       expect(scenario.backend.closeRequests[2]?.params).toEqual(failedRequest?.params);
       const ended = await scenario.backend.inspectActivation();

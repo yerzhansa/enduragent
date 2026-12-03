@@ -476,8 +476,11 @@ test("shows the banner over the Calendar with no Plan after End Plan's deletes a
     .getByRole("button", { name: "End Plan", exact: true })
     .click();
   await expect(sheet).toBeHidden({ timeout: 15_000 });
-  await expect(scenario.page.getByRole("heading", { name: "No Plan yet" })).toBeVisible();
+  await expect(
+    scenario.page.getByRole("heading", { name: "Plan ended", exact: true }),
+  ).toBeVisible();
   await expectCleanup(scenario, scenario.firstPlanId, "failed");
+  await expect(scenario.page.getByText(/removed from intervals\.icu/u)).toHaveCount(0);
 
   await expect(
     bannerText(scenario),
@@ -498,6 +501,12 @@ test("shows the banner over the Calendar with no Plan after End Plan's deletes a
   });
   await expectCleanup(scenario, scenario.firstPlanId, "verified");
   expect(laterEventsOf(scenario, scenario.firstPlanId)).toEqual([]);
+  await expect(
+    scenario.page.getByText(`${stuck.length} workouts removed from intervals.icu.`, {
+      exact: true,
+    }),
+    "The ended Plan's card counts the workouts the retry removed",
+  ).toBeVisible({ timeout: 15_000 });
 });
 
 test("holds the newest Plan behind an older failed cleanup, and the banner's Retry sends it", async ({

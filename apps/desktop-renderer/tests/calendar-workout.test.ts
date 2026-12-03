@@ -40,17 +40,15 @@ describe("the workout card controller", () => {
   it("asks Chat to prefill the question and opens the Plan change in Chat without sending", () => {
     const test = harness();
     test.controller.open(PLAN_ID, workoutId(1));
-    test.controller.askCoach("Please change “Long endurance” on Wed 14 Jan:");
+    test.controller.askCoach("Please change my Wednesday rides:");
     expect(test.states.at(-1)).toEqual(WORKOUT_CARD_CLOSED);
-    expect(test.prefillComposer).toHaveBeenCalledWith(
-      "Please change “Long endurance” on Wed 14 Jan:",
-    );
+    expect(test.prefillComposer).toHaveBeenCalledWith("Please change my Wednesday rides:");
     expect(test.openChangeInChat).toHaveBeenCalledOnce();
   });
 
   it("asks nothing when no card is open", () => {
     const test = harness();
-    test.controller.askCoach("Please change “Long endurance” on Wed 14 Jan:");
+    test.controller.askCoach("Please change my Wednesday rides:");
     expect(test.states).toEqual([]);
     expect(test.openChangeInChat).not.toHaveBeenCalled();
   });

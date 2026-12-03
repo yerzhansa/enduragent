@@ -304,9 +304,11 @@ test.describe("Ask the coach after another button made the Chat draft", () => {
         await page.locator("[data-workout-id]").first().click();
         await page
           .getByRole("dialog")
-          .getByRole("button", { name: "Ask the coach to change it", exact: true })
+          .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })
           .click();
-        await expect(composer).toHaveValue(/^Please change “[^\n]+” on [^\n]+:$/u);
+        await expect(composer).toHaveValue(
+          /^Please change my (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day rides:$/u,
+        );
         await expect(changeBar).toContainText("Your earlier draft comes back after this change.");
         await expectQuestionInView(page, await composer.inputValue());
         await snap(scenario, "ask-coach-calendar-change");

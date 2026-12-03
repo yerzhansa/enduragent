@@ -47,7 +47,7 @@ test("sends the ride question to Chat, not into a Plan change left pending befor
     await scenario.page.locator("[data-workout-id]").first().click();
     await scenario.page
       .getByRole("dialog")
-      .getByRole("button", { name: "Ask the coach to change it", exact: true })
+      .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })
       .click();
     await scenario.page.locator("textarea#message").fill(CHANGE_REQUEST);
     await scenario.page.getByRole("button", { name: "Send message", exact: true }).click();
