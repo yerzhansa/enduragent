@@ -162,6 +162,7 @@ export function createPlanCalendarOperations(
         case "put-back": {
           const changeDeps = {
             ...deps,
+            ftp: { athleteId },
             mirror: deps.calendar.mirror,
             describe: await describer(),
           };

@@ -4735,6 +4735,104 @@ describe("Plan creation and feedback slash commands", () => {
     controller.dispose();
   });
 
+  function opensPlanCreation(
+    open: () => void,
+  ): (
+    request: { chatId: string; message: string },
+    options: CoachClientCallOptions<"chat"> | undefined,
+  ) => Promise<{ text: string }> {
+    return async (_request, options) => {
+      open();
+      const text = "Plan creation is open, and its first question is waiting.";
+      deliver(options, { type: "plan-creation-opened", turnId: "turn-1" });
+      deliver(options, { type: "final-text", turnId: "turn-1", text });
+      options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 1, result: { text } });
+      return { text };
+    };
+  }
+
+  it("shows the Plan creation the coach opened from plain words, without starting another", async () => {
+    let unfinished: PlanCreationCardModel | null = null;
+    const start =
+      vi.fn<(request: PlanCreationStartRpcParams) => Promise<PlanCreationStartRpcResult>>();
+    const fake = client(
+      opensPlanCreation(() => {
+        unfinished = creation;
+      }),
+      {
+        listPlanningRequests: async () => ({ deliveries: [], planCreation: unfinished }),
+        startPlanCreation: start,
+      },
+    );
+    const { controller, controls } = subject(fake);
+    await controller.start();
+    expect(controls.at(-1)?.planCreation?.value ?? null).toBeNull();
+
+    await controller.submit("Can you make me a plan for a hilly 100 km ride?");
+
+    await vi.waitFor(() =>
+      expect(controls.at(-1)?.planCreation).toMatchObject({ value: creation, paused: false }),
+    );
+    expect(start).not.toHaveBeenCalled();
+    expect(chatMessages(fake)).toEqual(["Can you make me a plan for a hilly 100 km ride?"]);
+    controller.dispose();
+  });
+
+  it("brings a paused Plan question back when the coach opens Plan creation from plain words", async () => {
+    const start =
+      vi.fn<(request: PlanCreationStartRpcParams) => Promise<PlanCreationStartRpcResult>>();
+    const fake = client(
+      opensPlanCreation(() => undefined),
+      {
+        listPlanningRequests: async () => ({ deliveries: [], planCreation: creation }),
+        startPlanCreation: start,
+      },
+    );
+    const { controller, controls } = subject(fake);
+    await controller.start();
+    controller.pausePlanCreation();
+    expect(controls.at(-1)?.planCreation?.paused).toBe(true);
+
+    await controller.submit("Let's build a new plan");
+
+    await vi.waitFor(() =>
+      expect(controls.at(-1)?.planCreation).toMatchObject({ value: creation, paused: false }),
+    );
+    expect(start).not.toHaveBeenCalled();
+    controller.dispose();
+  });
+
+  it("opens Plan creation for the Calendar button even before Chat finished loading it", async () => {
+    let releaseLoad = (): void => undefined;
+    const loaded = new Promise<void>((resolve) => {
+      releaseLoad = resolve;
+    });
+    const start = vi.fn(async (): Promise<PlanCreationStartRpcResult> => ({
+      status: "started",
+      outcome: "created",
+      planCreation: creation,
+    }));
+    const fake = client(replies(), {
+      listPlanningRequests: async () => {
+        await loaded;
+        return { deliveries: [], planCreation: null };
+      },
+      startPlanCreation: start,
+    });
+    const { controller, controls } = subject(fake);
+    const starting = controller.start();
+    const opening = controller.openPlanCreation();
+    releaseLoad();
+    await starting;
+
+    await expect(opening).resolves.toBe(true);
+
+    expect(start).toHaveBeenCalledOnce();
+    expect(controls.at(-1)?.planCreation).toMatchObject({ value: creation, paused: false });
+    expect(chatMessages(fake)).toEqual([]);
+    controller.dispose();
+  });
+
   it("sends /feedback to the mailbox without calling the coach", async () => {
     const mailbox = vi.fn(async () => ({ ok: true as const }));
     const request = vi.fn(async () => ({ status: 204 }));

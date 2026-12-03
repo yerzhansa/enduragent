@@ -1500,7 +1500,12 @@
       "evidence": "Grundlag",
       "facts": "Fakta",
       "feedback": {
-        "applied": "Ændringen er anvendt lokalt. Træning svarer nu til den bekræftede forhåndsvisning.",
+        "appliedLaterWeeks": "Ændringen er anvendt i din træningsplan. Den kommer på intervals.icu, når dens træningsuge bliver sendt.",
+        "appliedNotConnected": "Ændringen er anvendt i din træningsplan. intervals.icu er ikke forbundet, så intet blev sendt.",
+        "appliedUnchanged": "Ændringen er anvendt i din træningsplan. Intet blev ændret på intervals.icu.",
+        "appliedWaiting": "Ændringen er anvendt i din træningsplan. Den er ikke på intervals.icu endnu.",
+        "appliedWritten": "Ændringen er anvendt. intervals.icu har den nu.",
+        "appliedWrittenLaterWeeks": "Ændringen er anvendt. intervals.icu har den for de uger, der allerede er sendt; senere uger får den, når de bliver sendt.",
         "applyFailed": "Denne ændring kunne ikke anvendes. Træning og den afventende forhåndsvisning er uændrede.",
         "applyUncertain": "Resultatet af ændringen kunne ikke bekræftes. Kalender viser den aktuelle status efter genindlæsning.",
         "cancelled": "Ændringen er annulleret. Træning er uændret. Forhåndsvisningen bliver i historikken.",

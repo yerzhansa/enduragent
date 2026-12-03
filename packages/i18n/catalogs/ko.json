@@ -1490,7 +1490,12 @@
       "evidence": "근거",
       "facts": "확인된 사실",
       "feedback": {
-        "applied": "변경 사항이 로컬에 적용되었습니다. 훈련이 확인한 미리보기와 일치합니다.",
+        "appliedLaterWeeks": "계획에 변경 사항이 적용되었습니다. 해당 훈련 주가 전송될 때 intervals.icu로 보내집니다.",
+        "appliedNotConnected": "계획에 변경 사항이 적용되었습니다. intervals.icu가 연결되지 않아 아무것도 보내지 않았습니다.",
+        "appliedUnchanged": "계획에 변경 사항이 적용되었습니다. intervals.icu에서는 바뀐 것이 없습니다.",
+        "appliedWaiting": "계획에 변경 사항이 적용되었습니다. 아직 intervals.icu에 반영되지 않았습니다.",
+        "appliedWritten": "변경 사항이 적용되었습니다. 이제 intervals.icu에 반영되었습니다.",
+        "appliedWrittenLaterWeeks": "변경 사항이 적용되었습니다. 이미 보낸 주는 intervals.icu에 반영되었고, 이후 주는 보낼 때 반영됩니다.",
         "applyFailed": "이 변경을 적용하지 못했습니다. 훈련과 대기 중인 미리보기는 변경되지 않았습니다.",
         "applyUncertain": "변경 결과를 확인하지 못했습니다. 새로고침하면 캘린더에 현재 상태가 표시됩니다.",
         "cancelled": "변경이 취소되었습니다. 훈련은 변경되지 않았으며 미리보기는 기록에 남습니다.",

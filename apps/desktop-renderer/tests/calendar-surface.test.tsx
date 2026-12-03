@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CALENDAR_START, type CalendarViewState } from "../src/calendar/controller";
 import type { ActivityReviewActions } from "../src/state/activity-review-slice";
 import type { CalendarActions } from "../src/state/calendar-slice";
+import type { ChatActions } from "../src/state/chat-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { CalendarView } from "../src/ui/calendar/CalendarView";
 import { activity, calendarRead, plan, week, workout } from "./calendar-fixture";
@@ -72,7 +73,12 @@ function runningPlan() {
 
 afterEach(() => {
   act(() => {
-    useEnduragentStore.setState({ calendar: CALENDAR_START, calendarActions: null });
+    useEnduragentStore.setState({
+      calendar: CALENDAR_START,
+      calendarActions: null,
+      chatActions: null,
+      activeView: "chat",
+    });
   });
 });
 
@@ -140,6 +146,31 @@ describe("the Calendar page", () => {
     const rows = screen.getAllByRole("rowheader");
     expect(rows[1]).toHaveTextContent("12–18 Jan1h 5m so farLoad 60");
     expect(rows[2]).toHaveTextContent("Nothing planned");
+  });
+
+  it("starts the same Plan creation as /plan from Start a Plan in Chat", async () => {
+    const user = userEvent.setup();
+    const openPlanCreation = vi.fn();
+    act(() => {
+      useEnduragentStore.setState({
+        activeView: "calendar",
+        chatActions: { openPlanCreation } as Partial<ChatActions> as ChatActions,
+      });
+    });
+    show({
+      kind: "ready",
+      read: calendarRead(TODAY, null, []),
+      range: { firstRowStart: MONDAY, rowCount: 4 },
+      refresh: "idle",
+    });
+    render(<CalendarView />);
+    const start = screen.getByRole("button", { name: "Start a Plan in Chat" });
+    expect(start).toBeVisible();
+
+    await user.click(start);
+
+    expect(useEnduragentStore.getState().activeView).toBe("chat");
+    expect(openPlanCreation).toHaveBeenCalledOnce();
   });
 
   it("opens a ride's Activity review from its tile, by click and by keyboard", async () => {

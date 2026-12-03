@@ -1490,7 +1490,12 @@
       "evidence": "依據",
       "facts": "事實",
       "feedback": {
-        "applied": "變更已在本機套用。訓練現已與確認的預覽一致。",
+        "appliedLaterWeeks": "變更已套用到計畫。它會在所屬訓練週傳送時進入 intervals.icu。",
+        "appliedNotConnected": "變更已套用到計畫。intervals.icu 未連線，因此沒有傳送任何內容。",
+        "appliedUnchanged": "變更已套用到計畫。intervals.icu 上沒有任何變化。",
+        "appliedWaiting": "變更已套用到計畫。intervals.icu 上還沒有此變更。",
+        "appliedWritten": "變更已套用。intervals.icu 現已有此變更。",
+        "appliedWrittenLaterWeeks": "變更已套用。已傳送的週在 intervals.icu 上已有此變更；之後的週會在傳送時取得。",
         "applyFailed": "無法套用此變更。訓練與待確認的預覽均未變更。",
         "applyUncertain": "無法確認變更結果。重新整理後，行事曆將顯示目前狀態。",
         "cancelled": "變更已取消。訓練未變更，預覽保留在歷史記錄中。",

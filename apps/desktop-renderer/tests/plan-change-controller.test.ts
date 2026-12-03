@@ -282,11 +282,11 @@ describe("Plan Change controller", () => {
   it.each(["apply", "cancel"] as const)(
     "routes ordinary text to the coach after %s removes the last pending preview",
     async (decision) => {
-      const h = harness({
-        status: decision === "apply" ? "applied" : "cancelled",
-        changeId: change.changeId,
-        version: 8,
-      });
+      const h = harness(
+        decision === "apply"
+          ? { status: "applied", changeId: change.changeId, version: 8, intervals: "written" }
+          : { status: "cancelled", changeId: change.changeId, version: 8 },
+      );
       h.openChange();
       h.refresh.mockImplementation(async () => h.setChanges([]));
       await h.controller.applyPlanChange(decision);
@@ -295,7 +295,7 @@ describe("Plan Change controller", () => {
         textRouting: false,
         notice:
           decision === "apply"
-            ? "Change applied locally. Training now matches the confirmed preview."
+            ? "Change applied. intervals.icu has it now."
             : "Change cancelled. Training is unchanged; the preview remains in history.",
       });
       expect(await h.controller.submit("How is my fitness progressing?")).toBe(true);
@@ -309,7 +309,12 @@ describe("Plan Change controller", () => {
   );
 
   it("keeps Change open if another pending preview remains after applying", async () => {
-    const h = harness({ status: "applied", changeId: change.changeId, version: 8 });
+    const h = harness({
+      status: "applied",
+      changeId: change.changeId,
+      version: 8,
+      intervals: "written",
+    });
     h.openChange();
     h.refresh.mockImplementation(async () =>
       h.setChanges([{ ...change, changeId: "another-preview" }]),
@@ -844,8 +849,14 @@ describe("Plan Change controller", () => {
   it.each([
     [
       "apply",
-      { status: "applied", changeId: change.changeId, revisionNumber: 2, version: 8 },
-      "Change applied locally. Training now matches the confirmed preview.",
+      {
+        status: "applied",
+        changeId: change.changeId,
+        revisionNumber: 2,
+        version: 8,
+        intervals: "written",
+      },
+      "Change applied. intervals.icu has it now.",
     ],
     [
       "cancel",
@@ -865,6 +876,32 @@ describe("Plan Change controller", () => {
     expect(h.refresh).toHaveBeenCalledOnce();
     expect(h.surface()).toMatchObject({ busy: false, notice, focusRequest: { target: "change" } });
   });
+
+  it.each([
+    ["written", "Change applied. intervals.icu has it now."],
+    [
+      "written-later-weeks",
+      "Change applied. intervals.icu has it for the weeks already sent; later weeks get it when they go out.",
+    ],
+    [
+      "later-weeks",
+      "Change applied to your Plan. It goes to intervals.icu when its Training Week goes out.",
+    ],
+    ["waiting", "Change applied to your Plan. It is not on intervals.icu yet."],
+    [
+      "not-connected",
+      "Change applied to your Plan. intervals.icu is not connected, so nothing was sent.",
+    ],
+    ["unchanged", "Change applied to your Plan. Nothing on intervals.icu changed."],
+  ] as const)(
+    "says what intervals.icu has after Apply when it is %s",
+    async (intervals, notice) => {
+      const h = harness({ status: "applied", changeId: change.changeId, version: 8, intervals });
+      await h.controller.applyPlanChange("apply");
+      expect(h.surface()).toMatchObject({ busy: false, notice });
+      h.controller.dispose();
+    },
+  );
 
   it.each([
     [

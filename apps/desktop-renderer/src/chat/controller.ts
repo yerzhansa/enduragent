@@ -56,7 +56,9 @@ import {
   NEW_CONVERSATION_UNCERTAIN_COPY,
   PLAN_CHANGE_TEXT_LENGTH_COPY,
   clearPlanCreationPause,
+  planChangeAppliedCopy,
   planChangeApplyRejectionCopy,
+  planChangeRejectionRefreshesLibrary,
   planChangeParameterCopy,
   planCreationBuildRejectionCopy,
   planCreationDiscardNoticeCopy,
@@ -152,6 +154,7 @@ export function createChatController(input: {
   let interruptedQueueOrigin: InterruptedQueueOrigin | undefined;
   let retryClient: DesktopCoachClient | undefined;
   let probeTask: Promise<void> | undefined;
+  let queueLoadTask: Promise<void> | undefined;
   let resetTask: Promise<void> | undefined;
   let resetEvidence: NewConversationEvidence | null = null;
   let newConversationCheck:
@@ -742,6 +745,7 @@ export function createChatController(input: {
               render();
               return;
             }
+            if (event.type === "plan-creation-opened") void showOpenedPlanCreation();
             reduce({ type: "event", requestKey, event }, appendDelta);
           },
           onTerminalEnvelope(envelope) {
@@ -1117,6 +1121,10 @@ export function createChatController(input: {
     return pendingPlanCreationCommand.id;
   };
 
+  const showOpenedPlanCreation = async (): Promise<void> => {
+    await runPlanCreationLoad();
+    await controller.openPlanCreation();
+  };
   const runPlanCreationLoad = (client?: DesktopCoachClient): Promise<void> =>
     trackPlanCreationLoad(
       loadPlanCreation(client).then(
@@ -1374,6 +1382,7 @@ export function createChatController(input: {
           }
           if (event.type === "final-text") finalText = event.text;
           if (event.type === "interrupted") interruptedText = event.text;
+          if (event.type === "plan-creation-opened") void showOpenedPlanCreation();
           reduce({ type: "event", requestKey, event });
         },
         onTerminalEnvelope(envelope) {
@@ -1585,7 +1594,7 @@ export function createChatController(input: {
       tasks.push(runSessionProbe());
     }
     if (bootProbes.queue !== "succeeded") {
-      const queueLoadTask = (async () => {
+      queueLoadTask = (async () => {
         try {
           await refreshQueue();
         } catch {
@@ -1958,17 +1967,8 @@ export function createChatController(input: {
             return;
           }
           publishChange({ notice: planChangeApplyRejectionCopy(result.reason) });
-          if (
-            result.reason === "stale-version" ||
-            result.reason === "not-pending" ||
-            result.reason === "race-window" ||
-            result.reason === "ftp-sources-changed" ||
-            result.reason === "event-source-changed" ||
-            result.reason === "day-changed" ||
-            result.reason === "not-eligible"
-          ) {
+          if (planChangeRejectionRefreshesLibrary(result.reason))
             await refreshPlanLibraryBestEffort();
-          }
           return;
         }
         publishChange({
@@ -1976,7 +1976,7 @@ export function createChatController(input: {
           planId: active.planId,
           notice:
             result.status === "applied"
-              ? "Change applied locally. Training now matches the confirmed preview."
+              ? planChangeAppliedCopy(result.intervals)
               : "Change cancelled. Training is unchanged; the preview remains in history.",
         });
         await refreshPlanLibraryBestEffort();
@@ -2087,19 +2087,8 @@ export function createChatController(input: {
           }
           return true;
         }
-        if (
-          message.trim().toLowerCase() === "/plan" &&
-          attachmentIds.length === 0 &&
-          canChat() &&
-          queueLoaded &&
-          !disposed &&
-          !resetBlocksWork() &&
-          !decisionBlocksWork()
-        ) {
-          if (planCreation === null) await controller.startPlanCreation();
-          else if (planCreationPaused) controller.continuePlanCreation();
-          else return false;
-          if (disposed || planCreation === null) return false;
+        if (message.trim().toLowerCase() === "/plan" && attachmentIds.length === 0) {
+          if (!(await controller.openPlanCreation())) return false;
           draftSaver.clearThrough(submittedTextRevision);
           if (
             attachmentGenerationIsCurrent(submittedAttachmentGeneration) &&
@@ -2252,6 +2241,16 @@ export function createChatController(input: {
     },
     refreshPlanCreation() {
       if (!disposed) void runPlanCreationLoad();
+    },
+    async openPlanCreation() {
+      await Promise.all([queueLoadTask, decisionLoadTask]);
+      if (disposed || !canChat() || !queueLoaded || resetBlocksWork() || decisionBlocksWork())
+        return false;
+      if (!planCreationLoaded) await (planCreationLoadTask ?? runPlanCreationLoad());
+      if (planCreation === null) await controller.startPlanCreation();
+      else if (planCreationPaused) controller.continuePlanCreation();
+      else return false;
+      return !disposed && planCreation !== null;
     },
     async startPlanCreation() {
       if (

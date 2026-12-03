@@ -1500,7 +1500,12 @@
       "evidence": "Datos de apoyo",
       "facts": "Hechos",
       "feedback": {
-        "applied": "Cambio aplicado localmente. El entrenamiento ya coincide con la vista previa confirmada.",
+        "appliedLaterWeeks": "Cambio aplicado a tu plan. Llegará a intervals.icu cuando se envíe su semana de entrenamiento.",
+        "appliedNotConnected": "Cambio aplicado a tu plan. intervals.icu no está conectado, así que no se envió nada.",
+        "appliedUnchanged": "Cambio aplicado a tu plan. No cambió nada en intervals.icu.",
+        "appliedWaiting": "Cambio aplicado a tu plan. Aún no está en intervals.icu.",
+        "appliedWritten": "Cambio aplicado. intervals.icu ya lo tiene.",
+        "appliedWrittenLaterWeeks": "Cambio aplicado. intervals.icu lo tiene para las semanas ya enviadas; las semanas posteriores lo recibirán cuando se envíen.",
         "applyFailed": "No se pudo aplicar este cambio. El entrenamiento y la vista previa pendiente no cambian.",
         "applyUncertain": "No se pudo confirmar el resultado del cambio. El Calendario mostrará el estado actual al actualizarse.",
         "cancelled": "Cambio cancelado. El entrenamiento no cambia; la vista previa permanece en el historial.",

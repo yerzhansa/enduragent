@@ -1500,7 +1500,12 @@
       "evidence": "Éléments à l’appui",
       "facts": "Faits",
       "feedback": {
-        "applied": "Modification appliquée localement. L’entraînement correspond maintenant à l’aperçu confirmé.",
+        "appliedLaterWeeks": "Modification appliquée à ton plan. Elle ira sur intervals.icu à l’envoi de sa semaine d’entraînement.",
+        "appliedNotConnected": "Modification appliquée à ton plan. intervals.icu n’est pas connecté, donc rien n’a été envoyé.",
+        "appliedUnchanged": "Modification appliquée à ton plan. Rien n’a changé sur intervals.icu.",
+        "appliedWaiting": "Modification appliquée à ton plan. Elle n’est pas encore sur intervals.icu.",
+        "appliedWritten": "Modification appliquée. intervals.icu l’a maintenant.",
+        "appliedWrittenLaterWeeks": "Modification appliquée. intervals.icu l’a pour les semaines déjà envoyées ; les semaines suivantes la recevront à leur envoi.",
         "applyFailed": "Cette modification n’a pas pu être appliquée. L’entraînement et l’aperçu en attente sont inchangés.",
         "applyUncertain": "Le résultat de la modification n’a pas pu être confirmé. Le calendrier affichera l’état actuel après actualisation.",
         "cancelled": "Modification annulée. L’entraînement est inchangé ; l’aperçu reste dans l’historique.",

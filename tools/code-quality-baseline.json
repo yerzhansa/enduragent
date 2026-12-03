@@ -410,7 +410,7 @@
     "tools/shift-to-synthetic-epoch.ts": 3
   },
   "file-length": {
-    "apps/desktop-renderer/src/chat/controller.ts": 2926,
+    "apps/desktop-renderer/src/chat/controller.ts": 2925,
     "apps/desktop-renderer/src/onboarding/controller.ts": 1047,
     "apps/desktop-renderer/src/settings/telegram-controller.ts": 862,
     "apps/desktop/scripts/test-packaged-telegram.ts": 1742,
@@ -421,7 +421,7 @@
     "apps/desktop/src/preload/index.ts": 1613,
     "packages/coach-contract/src/athlete-state.ts": 1031,
     "packages/coach-contract/src/rpc.ts": 2363,
-    "packages/coach/src/composition.ts": 1782,
+    "packages/coach/src/composition.ts": 1781,
     "packages/coach/src/daemon/handshake.ts": 867,
     "packages/coach/src/daemon/rpc-server.ts": 2113,
     "packages/coach/src/desktop-telegram-controller.ts": 1060,
@@ -434,7 +434,7 @@
     "packages/core/src/setup.ts": 1365,
     "packages/engine/src/agent/claude-cli/session.ts": 850,
     "packages/engine/src/agent/claude-cli/working-area.ts": 829,
-    "packages/engine/src/agent/coach-agent.ts": 2123,
+    "packages/engine/src/agent/coach-agent.ts": 2119,
     "packages/kernel-node/src/service/launchd-plist.ts": 803,
     "packages/kernel/src/chat-attachments/repository.ts": 854,
     "packages/kernel/src/ingest/dedup.ts": 842,

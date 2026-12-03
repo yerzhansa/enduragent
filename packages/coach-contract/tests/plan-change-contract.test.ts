@@ -5,6 +5,7 @@ import {
   CoachRpcRequestEnvelopeSchema,
   ListPlansResultSchema,
   PlanChangeApplyResultSchema,
+  PlanChangeApplyRpcResultSchema,
   PlanChangeApplyRpcParamsSchema,
   PlanChangeIntentSchema,
   PlanChangeFtpSourcesSchema,
@@ -337,8 +338,17 @@ describe("Plan Change contract", () => {
       PlanChangePreviewResultSchema,
     );
     expect(COACH_RPC_METHOD_REGISTRY["plan_change.apply"].responseSchema).toBe(
-      PlanChangeApplyResultSchema,
+      PlanChangeApplyRpcResultSchema,
     );
+    const applied = { status: "applied", changeId, revisionNumber: 2, version: 2 };
+    expect(PlanChangeApplyRpcResultSchema.parse({ ...applied, intervals: "written" })).toEqual({
+      ...applied,
+      intervals: "written",
+    });
+    expect(PlanChangeApplyRpcResultSchema.safeParse(applied).success).toBe(false);
+    expect(
+      PlanChangeApplyRpcResultSchema.safeParse({ ...applied, intervals: "sent" }).success,
+    ).toBe(false);
     expect(
       PlanChangePreviewResultSchema.parse({ status: "previewed", change, version: 1 }).status,
     ).toBe("previewed");

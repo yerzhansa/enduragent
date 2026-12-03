@@ -11,7 +11,7 @@ import {
   PlanChangeApplyRpcParamsSchema,
   type SupportingEvent,
   type PlanChangeApplyRpcParams,
-  type PlanChangeApplyResult,
+  type PlanChangeApplyRpcResult,
   type PlanChangePreviewRpcParams,
   type PlanCreationAnswerInput,
   PlanCreationActivateRpcParamsSchema,
@@ -56,6 +56,8 @@ import {
   type PlanCreationHost,
 } from "../../../../packages/coach/src/plan-creation-operations.js";
 import { createPlanChangeOperations } from "../../../../packages/coach/src/plan-change-operations.js";
+import { applyReportingIntervals } from "../../../../packages/coach/src/plan-change-sending.js";
+import { planCreationPort } from "../../../../packages/coach/src/desktop-plan-creation-rules.js";
 import { createPlanningReadService } from "../../../../packages/coach/src/planning-read-service.js";
 import { createPlanChangeEventSourceReader } from "../../../../packages/coach/src/plan-change-event-source-reader.js";
 import { createGoalEventCandidateSource } from "../../../../packages/coach/src/goal-event-candidate-source.js";
@@ -113,6 +115,7 @@ interface QueuedMessage {
 interface CoachReply {
   readonly text: string;
   readonly planReference?: PlanReferenceSelection;
+  readonly opensPlanCreation?: true;
 }
 
 const ordinaryCoachReply = "Keep the effort conversational and finish feeling fresh.";
@@ -156,7 +159,7 @@ export class PlanCreationBackend {
   readonly closeRequests: ScriptRequest[] = [];
   readonly changeApplyResponses: {
     readonly params: PlanChangeApplyRpcParams;
-    readonly result: PlanChangeApplyResult;
+    readonly result: PlanChangeApplyRpcResult;
   }[] = [];
   readonly planListRequests: ScriptRequest[] = [];
   readonly oldPlanRequests: PlanningRequestDelivery[] = [];
@@ -173,6 +176,9 @@ export class PlanCreationBackend {
   private repository: PlanCreationRepository | undefined;
   private host: PlanCreationHost | undefined;
   private changes: ReturnType<typeof createPlanChangeOperations> | undefined;
+  private reportingApply:
+    | ((params: PlanChangeApplyRpcParams) => Promise<PlanChangeApplyRpcResult>)
+    | undefined;
   private calendarDrain: PlanCalendarDrain | undefined;
   private calendar:
     | {
@@ -418,9 +424,8 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
           );
         }
         if (request.method === "plan_change.apply") {
-          if (!this.changes) throw new TypeError("Plan Change operations are unavailable");
           const params = PlanChangeApplyRpcParamsSchema.parse(request.params);
-          const result = await this.changes["plan_change.apply"](params);
+          const result = await this.applyChange(params);
           this.changeApplyResponses.push({ params, result });
           return response(result);
         }
@@ -510,6 +515,14 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       now: () => this.instant,
       calendarConnected: async () => calendarConnected(),
     });
+    this.reportingApply = applyReportingIntervals(this.changes["plan_change.apply"], {
+      store: this.store,
+      calendarConnected,
+      todayDateKey: () => Number(this.civilDate.replaceAll("-", "")),
+      now: () => this.instant,
+      changed: () => this.calendarRun(),
+      ftp: { athleteId: () => "i1998" },
+    });
     this.host = createPlanCreationOperations({
       translator: this.checker,
       store: this.store,
@@ -559,15 +572,6 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
         },
         "plan.close": async (input) => {
           const result = await host["plan.close"](input);
-          void drain.kick();
-          return result;
-        },
-      };
-      const changes = this.changes;
-      this.changes = {
-        ...changes,
-        "plan_change.apply": async (input) => {
-          const result = await changes["plan_change.apply"](input);
           void drain.kick();
           return result;
         },
@@ -992,9 +996,9 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
     return this.changes["plan_change.preview"](params);
   }
 
-  async applyChange(params: PlanChangeApplyRpcParams) {
-    if (!this.changes) throw new TypeError("Plan Change operations are unavailable");
-    return this.changes["plan_change.apply"](params);
+  async applyChange(params: PlanChangeApplyRpcParams): Promise<PlanChangeApplyRpcResult> {
+    if (!this.reportingApply) throw new TypeError("Plan Change operations are unavailable");
+    return this.reportingApply(params);
   }
 
   async seedPastFtpChange(planId: string, watts: number, expectedVersion = 1) {
@@ -1604,6 +1608,10 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     const reply = this.nextReply ?? { text: ordinaryCoachReply };
     this.nextReply = null;
     const reference = reply.planReference;
+    const opened =
+      reply.opensPlanCreation === true &&
+      (await planCreationPort(this.requireHost(), () => `coach-${turnId}`).open()).status ===
+        "opened";
     this.transcript.push({
       turnId,
       completedAt,
@@ -1619,6 +1627,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
       ...(reference === undefined
         ? []
         : [JSON.stringify({ type: "plan-reference", turnId, selection: reference })]),
+      ...(opened ? [JSON.stringify({ type: "plan-creation-opened", turnId })] : []),
       JSON.stringify({ type: "final-text", turnId, text: reply.text }),
       JSON.stringify({ snapshot: this.queueSnapshot(), response: { text: reply.text } }),
     ];

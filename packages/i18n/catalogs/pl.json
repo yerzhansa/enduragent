@@ -1520,7 +1520,12 @@
       "evidence": "Dane uzasadniające",
       "facts": "Fakty",
       "feedback": {
-        "applied": "Zmianę zastosowano lokalnie. Trening odpowiada teraz zatwierdzonemu podglądowi.",
+        "appliedLaterWeeks": "Zmianę zastosowano w twoim planie. Trafi do intervals.icu, gdy zostanie wysłany jej tydzień treningowy.",
+        "appliedNotConnected": "Zmianę zastosowano w twoim planie. intervals.icu nie jest połączone, więc nic nie zostało wysłane.",
+        "appliedUnchanged": "Zmianę zastosowano w twoim planie. W intervals.icu nic się nie zmieniło.",
+        "appliedWaiting": "Zmianę zastosowano w twoim planie. Nie ma jej jeszcze w intervals.icu.",
+        "appliedWritten": "Zmianę zastosowano. intervals.icu już ją ma.",
+        "appliedWrittenLaterWeeks": "Zmianę zastosowano. intervals.icu ma ją w już wysłanych tygodniach; późniejsze tygodnie dostaną ją, gdy zostaną wysłane.",
         "applyFailed": "Nie udało się zastosować tej zmiany. Trening i oczekujący podgląd pozostają bez zmian.",
         "applyUncertain": "Nie udało się potwierdzić wyniku zmiany. Kalendarz pokaże bieżący stan po odświeżeniu.",
         "cancelled": "Zmiana anulowana. Trening pozostaje bez zmian, a podgląd zostaje w historii.",
