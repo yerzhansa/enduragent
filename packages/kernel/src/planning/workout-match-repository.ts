@@ -195,6 +195,17 @@ const COLUMNS = `id, plan_id, plan_workout_id, activity_id, provider_activity_id
 provider_event_id, source, decision, activity_date_key, activity_sport,
 activity_duration_s, observed_at_ms, decided_at_ms, device_id, hlc_physical_ms, hlc_counter`;
 
+export async function readLastReferenceCaptureMs(
+  store: Pick<SqlStore, "get">,
+): Promise<number | null> {
+  const row = await store.get(
+    `SELECT MAX(committed_epoch_seconds) AS epoch_s FROM training_history_coverage_commit
+WHERE source = 'intervals-icu' AND lane = 'activities' AND authority_kind = 'reference-capture'`,
+  );
+  const epoch = row?.epoch_s;
+  return typeof epoch === "number" && Number.isSafeInteger(epoch) ? epoch * 1_000 : null;
+}
+
 export function createPlanWorkoutMatchRepository(store: SqlStore): PlanWorkoutMatchRepository {
   const readById = async (id: string): Promise<PlanWorkoutMatchRecord | undefined> => {
     const row = await store.get(`SELECT ${COLUMNS} FROM plan_workout_match WHERE id=?`, [id]);
@@ -484,17 +495,11 @@ ORDER BY source_rank,updated_at_ms DESC,tie`,
       return identities;
     },
     async readSyncStatus() {
-      const [success, failure] = await Promise.all([
-        store.get(`SELECT max(archive_epoch_s) AS epoch_s FROM source_artifact
-WHERE source='intervals-icu' AND lane='activities'`),
+      const [lastSuccessfulSyncAtMs, failure] = await Promise.all([
+        readLastReferenceCaptureMs(store),
         store.get("SELECT source FROM sync_failure WHERE source='intervals-icu'"),
       ]);
-      const epoch = success?.epoch_s;
-      return Object.freeze({
-        lastSuccessfulSyncAtMs:
-          typeof epoch === "number" && Number.isSafeInteger(epoch) ? epoch * 1_000 : null,
-        awaitingSync: failure !== undefined,
-      });
+      return Object.freeze({ lastSuccessfulSyncAtMs, awaitingSync: failure !== undefined });
     },
   };
   return Object.freeze(repository);

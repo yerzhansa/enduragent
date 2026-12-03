@@ -40,6 +40,7 @@ import {
 } from "./icu-ftp-fake.js";
 import { seedPastFtpChange } from "./past-ftp-change.js";
 import { createFakeRideFiles, type FakeRideFile } from "./ride-file-fake.js";
+import { recordSuccessfulIntervalsSync } from "./intervals-sync.js";
 import type { PlanMirrorCalendarPort } from "@enduragent/engine";
 import type { CalendarMirrorPort } from "@enduragent/engine/calendar";
 import { createCyclingPlanFtpAdapter } from "@enduragent/sport-cycling";
@@ -701,20 +702,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
   }
 
   async recordSuccessfulSync(atMs = this.instant): Promise<void> {
-    const epochSeconds = Math.floor(atMs / 1_000);
-    await this.requireStore().run(
-      `INSERT INTO source_artifact (
-        artifact_key, source, lane, external_id, artifact_kind,
-        archive_address, archive_rel_path, archive_epoch_s
-      ) VALUES (?, 'intervals-icu', 'activities', 'synthetic-sync', 'snapshot', ?, ?, ?)
-      ON CONFLICT DO NOTHING`,
-      [
-        `synthetic-sync-${epochSeconds}`,
-        "a".repeat(64),
-        `synthetic/activities/${epochSeconds}.json`,
-        epochSeconds,
-      ],
-    );
+    await recordSuccessfulIntervalsSync(this.requireStore(), atMs);
   }
 
   async landRideStreams(

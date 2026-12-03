@@ -7,7 +7,12 @@ import {
   type PlanWorkoutMatchRecord,
   type PlanWorkoutRecord,
 } from "@enduragent/kernel/planning";
-import { runMigrations, type MigratorStore, type SqlStore } from "@enduragent/kernel/store";
+import {
+  createTrainingCoverageRepository,
+  runMigrations,
+  type MigratorStore,
+  type SqlStore,
+} from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "../src/sqlite/index.js";
 
@@ -508,6 +513,58 @@ session_key,workout_key,session_seq,sport,start_utc,local_date_key,elapsed_s,is_
     await expect(repository.readSyncStatus()).resolves.toEqual({
       lastSuccessfulSyncAtMs: null,
       awaitingSync: true,
+    });
+  });
+
+  it("reads the last successful sync from the capture's commit, not from the newest ride", async () => {
+    const repository = createPlanWorkoutMatchRepository(store);
+    const rideStartS = Date.parse("1998-08-27T08:00:00Z") / 1_000;
+    const syncedAtS = Date.parse("1998-08-31T06:00:00Z") / 1_000;
+    await store.run(
+      `INSERT INTO source_artifact (artifact_key,source,lane,external_id,artifact_kind,archive_address,archive_rel_path,archive_epoch_s)
+      VALUES ('ride-artifact','intervals-icu','activities','i1998','snapshot',?,'1998/08/ride.json.gz',?)`,
+      ["d".repeat(64), rideStartS],
+    );
+    await expect(repository.readSyncStatus()).resolves.toEqual({
+      lastSuccessfulSyncAtMs: null,
+      awaitingSync: false,
+    });
+
+    const coverage = createTrainingCoverageRepository();
+    const commit = (input: {
+      readonly authorityKind: "reference-capture" | "activity-backfill";
+      readonly authorityId: string;
+      readonly committedEpochSeconds: number;
+    }) =>
+      store.transaction(() =>
+        coverage.appendCommitInTransaction(store, {
+          ...input,
+          source: "intervals-icu",
+          lane: "activities",
+          calendarTimeZone: "UTC",
+          coveredOldest: "1998-06-01",
+          coveredNewest: "1998-08-30",
+          gaps: { datedLocalDates: [], undatedCount: 0 },
+        }),
+      );
+    await commit({
+      authorityKind: "reference-capture",
+      authorityId: "capture-1998-08-30",
+      committedEpochSeconds: syncedAtS - 86_400,
+    });
+    await commit({
+      authorityKind: "reference-capture",
+      authorityId: "capture-1998-08-31",
+      committedEpochSeconds: syncedAtS,
+    });
+    await commit({
+      authorityKind: "activity-backfill",
+      authorityId: "backfill-1998-08-31",
+      committedEpochSeconds: syncedAtS + 600,
+    });
+    await expect(repository.readSyncStatus()).resolves.toEqual({
+      lastSuccessfulSyncAtMs: syncedAtS * 1_000,
+      awaitingSync: false,
     });
   });
 });
