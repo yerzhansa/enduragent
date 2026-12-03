@@ -531,7 +531,10 @@ export function createChatViewAdapter(input: {
       (state.session.presence !== "present" ||
         state.session.resetPhase !== "idle" ||
         state.status === "streaming");
-    const claimed = new Set(state.retryRequired?.queuedMessageIds ?? []);
+    const claimed = new Set([
+      ...(state.retryRequired?.queuedMessageIds ?? []),
+      ...(state.status === "streaming" ? (state.activeTurn?.queuedMessageIds ?? []) : []),
+    ]);
     const queued: readonly ChatQueuedView[] = state.queued
       .filter((message) => !claimed.has(message.id))
       .map((message) => ({
