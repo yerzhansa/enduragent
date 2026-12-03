@@ -2010,6 +2010,7 @@
       "copy": {
         "changed": "Modifié dans intervals.icu",
         "deleted": "Supprimé dans intervals.icu",
+        "keptAsYours": "Gardé comme le tien",
         "moved": "Déplacé au {{date}} dans intervals.icu",
         "movedByYou": "Déplacé par toi depuis le {{weekday}}",
         "notSent": "Non envoyé : intervals.icu n’a pas répondu",
@@ -2075,6 +2076,16 @@
       "duration": {
         "hoursMinutes": "{{hours}} h {{minutes}} min",
         "minutes": "{{minutes}} min"
+      },
+      "ended": {
+        "kept_one": "{{count}} gardé comme le tien",
+        "kept_other": "{{count}} gardés comme les tiens",
+        "removed_one": "{{count}} entraînement retiré d’intervals.icu",
+        "removed_other": "{{count}} entraînements retirés d’intervals.icu",
+        "removedNone": "Rien retiré d’intervals.icu",
+        "summary": "{{removed}} ; {{kept}}.",
+        "summaryNoneKept": "{{removed}}.",
+        "title": "Plan terminé"
       },
       "move": {
         "beingMoved": "{{name}}, en cours de déplacement",
@@ -2224,8 +2235,8 @@
         "weekGrows": "La semaine monte à {{total}}."
       },
       "workout": {
-        "ask": "Demander au coach de le modifier",
-        "askDraft": "Modifie « {{name}} » du {{day}}, s’il te plaît :",
+        "ask": "Demander au coach de modifier ton plan",
+        "askDraft": "Modifie mes entraînements du {{weekday}}, s’il te plaît :",
         "byFeel": "Cibles au ressenti tant qu’aucune FTP n’est définie.",
         "close": "Fermer",
         "export": "Exporter les entraînements de ce jour",

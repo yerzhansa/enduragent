@@ -1969,6 +1969,7 @@
       "copy": {
         "changed": "intervals.icu에서 변경됨",
         "deleted": "intervals.icu에서 삭제됨",
+        "keptAsYours": "내 워크아웃으로 유지",
         "moved": "intervals.icu에서 {{date}} 날짜로 이동됨",
         "movedByYou": "직접 이동함 · 원래 {{weekday}}",
         "notSent": "전송 안 됨: intervals.icu가 응답하지 않음",
@@ -2028,6 +2029,14 @@
       "duration": {
         "hoursMinutes": "{{hours}}시간 {{minutes}}분",
         "minutes": "{{minutes}}분"
+      },
+      "ended": {
+        "kept_other": "{{count}}개는 내 워크아웃으로 남겼습니다",
+        "removed_other": "intervals.icu에서 워크아웃 {{count}}개를 삭제했습니다",
+        "removedNone": "intervals.icu에서 삭제한 워크아웃이 없습니다",
+        "summary": "{{removed}}. {{kept}}.",
+        "summaryNoneKept": "{{removed}}.",
+        "title": "계획이 종료되었습니다"
       },
       "move": {
         "beingMoved": "{{name}}, 이동 중",
@@ -2167,8 +2176,8 @@
         "weekGrows": "주간 합계가 {{total}}까지 늘어납니다."
       },
       "workout": {
-        "ask": "코치에게 변경 요청",
-        "askDraft": "{{day}} “{{name}}” 워크아웃을 변경해 주세요:",
+        "ask": "코치에게 계획 변경 요청",
+        "askDraft": "{{weekday}} 워크아웃을 변경해 주세요:",
         "byFeel": "FTP가 설정될 때까지는 느낌에 따라 목표를 정합니다.",
         "close": "닫기",
         "export": "이 날의 워크아웃 내보내기",

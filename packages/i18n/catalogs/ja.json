@@ -1969,6 +1969,7 @@
       "copy": {
         "changed": "intervals.icuで変更済み",
         "deleted": "intervals.icuで削除済み",
+        "keptAsYours": "自分のワークアウトとして保持",
         "moved": "intervals.icuで{{date}}に移動済み",
         "movedByYou": "自分で{{weekday}}から移動",
         "notSent": "未送信: intervals.icuから応答がありません",
@@ -2028,6 +2029,14 @@
       "duration": {
         "hoursMinutes": "{{hours}}時間{{minutes}}分",
         "minutes": "{{minutes}}分"
+      },
+      "ended": {
+        "kept_other": "{{count}}件は自分のワークアウトとして残しました",
+        "removed_other": "intervals.icuからワークアウト{{count}}件を削除しました",
+        "removedNone": "intervals.icuから削除したワークアウトはありません",
+        "summary": "{{removed}}。{{kept}}。",
+        "summaryNoneKept": "{{removed}}。",
+        "title": "プランを終了しました"
       },
       "move": {
         "beingMoved": "{{name}}、移動中",
@@ -2167,8 +2176,8 @@
         "weekGrows": "週の合計は{{total}}に増えます。"
       },
       "workout": {
-        "ask": "コーチに変更を依頼",
-        "askDraft": "{{day}}の「{{name}}」を変更してください:",
+        "ask": "コーチにプランの変更を依頼",
+        "askDraft": "{{weekday}}のワークアウトを変更してください:",
         "byFeel": "FTPが設定されるまでは感覚で目標を決めます。",
         "close": "閉じる",
         "export": "この日のワークアウトをエクスポート",

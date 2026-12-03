@@ -356,7 +356,12 @@ describe("the workout card on the Calendar", () => {
       within(card)
         .getAllByRole("button")
         .map((button) => button.textContent),
-    ).toEqual(["Close", "Move…", "Ask the coach to change it", "Export this day’s workouts"]);
+    ).toEqual([
+      "Close",
+      "Move…",
+      "Ask the coach to change your Plan",
+      "Export this day’s workouts",
+    ]);
     expect(gridCard(workoutId(1))).toHaveAttribute("aria-expanded", "true");
     expect(document.querySelector("[data-calendar-state]")).toBeInTheDocument();
   });
@@ -462,15 +467,13 @@ describe("the workout card on the Calendar", () => {
     expect(gridCard(workoutId(1))).toHaveFocus();
   });
 
-  it("asks the coach in Chat with a draft naming the workout and day, sending nothing", async () => {
+  it("asks the coach in Chat to change the Plan, with a draft naming the workout's weekday, sending nothing", async () => {
     const user = userEvent.setup();
     const bound = show();
     render(<CalendarView />);
     await user.click(gridCard(workoutId(1)));
-    await user.click(screen.getByRole("button", { name: "Ask the coach to change it" }));
-    expect(bound.prefillComposer).toHaveBeenCalledWith(
-      "Please change “Long endurance” on Wed 14 Jan:",
-    );
+    await user.click(screen.getByRole("button", { name: "Ask the coach to change your Plan" }));
+    expect(bound.prefillComposer).toHaveBeenCalledWith("Please change my Wednesday rides:");
     expect(bound.openChangeInChat).toHaveBeenCalledOnce();
     expect(bound.call).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();

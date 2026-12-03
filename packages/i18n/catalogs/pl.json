@@ -2092,6 +2092,7 @@
       "copy": {
         "changed": "Zmieniono w intervals.icu",
         "deleted": "Usunięto w intervals.icu",
+        "keptAsYours": "Zostaje jako twój",
         "moved": "Przeniesiono na {{date}} w intervals.icu",
         "movedByYou": "Przeniesiony przez ciebie, wcześniej: {{weekday}}",
         "notSent": "Nie wysłano: intervals.icu nie odpowiedział",
@@ -2169,6 +2170,20 @@
       "duration": {
         "hoursMinutes": "{{hours}} godz. {{minutes}} min",
         "minutes": "{{minutes}} min"
+      },
+      "ended": {
+        "kept_one": "{{count}} zostaje jako twój",
+        "kept_few": "{{count}} zostają jako twoje",
+        "kept_many": "{{count}} zostaje jako twoje",
+        "kept_other": "{{count}} zostaje jako twoje",
+        "removed_one": "{{count}} trening usunięty z intervals.icu",
+        "removed_few": "{{count}} treningi usunięte z intervals.icu",
+        "removed_many": "{{count}} treningów usuniętych z intervals.icu",
+        "removed_other": "{{count}} treningu usuniętego z intervals.icu",
+        "removedNone": "Nic nie usunięto z intervals.icu",
+        "summary": "{{removed}}; {{kept}}.",
+        "summaryNoneKept": "{{removed}}.",
+        "title": "Plan zakończony"
       },
       "move": {
         "beingMoved": "{{name}}, w trakcie przenoszenia",
@@ -2338,8 +2353,8 @@
         "weekGrows": "Tydzień rośnie do {{total}}."
       },
       "workout": {
-        "ask": "Poproś trenera o zmianę",
-        "askDraft": "Zmień, proszę, „{{name}}” z dnia {{day}}:",
+        "ask": "Poproś trenera o zmianę planu",
+        "askDraft": "Zmień, proszę, moje treningi (dzień: {{weekday}}):",
         "byFeel": "Wartości docelowe według odczuć, dopóki FTP nie jest ustawione.",
         "close": "Zamknij",
         "export": "Eksportuj treningi z tego dnia",

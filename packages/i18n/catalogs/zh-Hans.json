@@ -1969,6 +1969,7 @@
       "copy": {
         "changed": "已在 intervals.icu 中更改",
         "deleted": "已在 intervals.icu 中删除",
+        "keptAsYours": "已保留，归你所有",
         "moved": "已在 intervals.icu 中移至 {{date}}",
         "movedByYou": "已由你从{{weekday}}移来",
         "notSent": "未发送：intervals.icu 没有响应",
@@ -2028,6 +2029,14 @@
       "duration": {
         "hoursMinutes": "{{hours}}小时 {{minutes}}分钟",
         "minutes": "{{minutes}}分钟"
+      },
+      "ended": {
+        "kept_other": "{{count}} 次保留，归你所有",
+        "removed_other": "已从 intervals.icu 移除 {{count}} 次训练课程",
+        "removedNone": "没有从 intervals.icu 移除任何训练课程",
+        "summary": "{{removed}}；{{kept}}。",
+        "summaryNoneKept": "{{removed}}。",
+        "title": "计划已结束"
       },
       "move": {
         "beingMoved": "{{name}}，正在移动",
@@ -2167,8 +2176,8 @@
         "weekGrows": "本周总时长增至 {{total}}。"
       },
       "workout": {
-        "ask": "请教练修改",
-        "askDraft": "请修改 {{day}} 的“{{name}}”：",
+        "ask": "请教练修改你的计划",
+        "askDraft": "请修改我{{weekday}}的训练课程：",
         "byFeel": "设置 FTP 之前按体感设定目标。",
         "close": "关闭",
         "export": "导出这一天的训练课程",

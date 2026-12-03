@@ -81,9 +81,39 @@ describe("the week column", () => {
       rowCount: 3,
     });
     expect(rows.map((row) => rowLabel(row, 19980114))).toEqual([
-      { kind: "dates", timing: "past", durationS: 5_700, count: 2, load: 60 },
-      { kind: "dates", timing: "current", durationS: 0, count: 0, load: null },
-      { kind: "dates", timing: "future", durationS: 0, count: 0, load: null },
+      { kind: "dates", timing: "past", durationS: 5_700, count: 2, load: 60, keptS: null },
+      { kind: "dates", timing: "current", durationS: 0, count: 0, load: null, keptS: null },
+      { kind: "dates", timing: "future", durationS: 0, count: 0, load: null, keptS: null },
+    ]);
+  });
+
+  it("puts the workouts End Plan kept as the athlete's own on their days and totals them by week", () => {
+    const kept = (id: string, dateKey: number, durationS: number | null) => ({
+      planWorkoutId: id.padStart(26, "0"),
+      dateKey,
+      name: `Kept ${id}`,
+      durationS,
+    });
+    const read = {
+      ...calendarRead(19980114, null),
+      endedPlan: {
+        summary: { removed: 4, kept: 3 },
+        kept: [kept("1", 19980115, 5_400), kept("2", 19980117, null), kept("3", 19980120, 3_600)],
+      },
+    };
+    const rows = calendarRows(read, { firstRowStart: MONDAY, rowCount: 3 });
+    expect(rows.map((row) => row.days.flatMap((day) => day.kept.map((one) => one.name)))).toEqual([
+      [],
+      ["Kept 1", "Kept 2"],
+      ["Kept 3"],
+    ]);
+    expect(rows[1]?.days.find((day) => day.dateKey === 19980115)?.kept).toEqual([
+      kept("1", 19980115, 5_400),
+    ]);
+    expect(rows.map((row) => rowLabel(row, 19980114))).toEqual([
+      { kind: "dates", timing: "past", durationS: 0, count: 0, load: null, keptS: null },
+      { kind: "dates", timing: "current", durationS: 0, count: 0, load: null, keptS: 5_400 },
+      { kind: "dates", timing: "future", durationS: 0, count: 0, load: null, keptS: 3_600 },
     ]);
   });
 });

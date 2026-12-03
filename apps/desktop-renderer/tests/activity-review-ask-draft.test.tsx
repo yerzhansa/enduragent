@@ -283,13 +283,11 @@ describe("both Ask the coach buttons with a draft already typed", () => {
     act(() => {
       store.getState().setActiveView("calendar");
       store.getState().calendarWorkoutActions?.open(`${"0".repeat(25)}P`, `${"0".repeat(24)}11`);
-      store
-        .getState()
-        .calendarWorkoutActions?.askCoach("Please change “Long endurance” on Wed 14 Jan:");
+      store.getState().calendarWorkoutActions?.askCoach("Please change my Wednesday rides:");
     });
     expect(store.getState().activeView).toBe("chat");
     await waitFor(
-      () => expect(composer()).toHaveValue("Please change “Long endurance” on Wed 14 Jan:"),
+      () => expect(composer()).toHaveValue("Please change my Wednesday rides:"),
       SETTLED,
     );
     act(() => store.getState().setActiveView("activity-review"));
@@ -388,7 +386,7 @@ describe("Ask the coach puts the athlete at the end of the prepared draft", () =
   });
 
   it("focuses the composer with the caret after the Calendar card's Plan-change draft", async () => {
-    const draft = "Please change “Long endurance” on Wed 14 Jan:";
+    const draft = "Please change my Wednesday rides:";
     const test = started();
     render(<ChatView />);
     act(() => composer().blur());

@@ -2040,6 +2040,7 @@
       "copy": {
         "changed": "Ändrat i intervals.icu",
         "deleted": "Raderat i intervals.icu",
+        "keptAsYours": "Behållet som ditt eget",
         "moved": "Flyttat till {{date}} i intervals.icu",
         "movedByYou": "Flyttat av dig från {{weekday}}",
         "notSent": "Inte skickat: intervals.icu svarade inte",
@@ -2105,6 +2106,16 @@
       "duration": {
         "hoursMinutes": "{{hours}} h {{minutes}} min",
         "minutes": "{{minutes}} min"
+      },
+      "ended": {
+        "kept_one": "{{count}} behållet som ditt eget",
+        "kept_other": "{{count}} behållna som dina egna",
+        "removed_one": "{{count}} träningspass borttaget från intervals.icu",
+        "removed_other": "{{count}} träningspass borttagna från intervals.icu",
+        "removedNone": "Inget borttaget från intervals.icu",
+        "summary": "{{removed}}; {{kept}}.",
+        "summaryNoneKept": "{{removed}}.",
+        "title": "Planen är avslutad"
       },
       "move": {
         "beingMoved": "{{name}}, flyttas",
@@ -2254,8 +2265,8 @@
         "weekGrows": "Veckan ökar till {{total}}."
       },
       "workout": {
-        "ask": "Be tränaren att ändra det",
-        "askDraft": "Ändra ”{{name}}” på {{day}}:",
+        "ask": "Be tränaren att ändra din plan",
+        "askDraft": "Ändra mina träningspass på {{weekday}}ar:",
         "byFeel": "Målvärden efter känsla tills en FTP är inställd.",
         "close": "Stäng",
         "export": "Exportera dagens träningspass",

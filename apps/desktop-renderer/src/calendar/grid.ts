@@ -1,5 +1,6 @@
 import type {
   PlanCalendarActivity,
+  PlanCalendarKeptWorkout,
   PlanCalendarPlan,
   PlanCalendarRpcResult,
   PlanCalendarWeek,
@@ -18,6 +19,7 @@ export interface CalendarDay {
   readonly weekStarts: PlanCalendarWeek | null;
   readonly workouts: readonly PlanCalendarWorkout[];
   readonly movedIn: readonly PlanCalendarWorkout[];
+  readonly kept: readonly PlanCalendarKeptWorkout[];
   readonly activities: readonly PlanCalendarActivity[];
 }
 
@@ -92,6 +94,7 @@ export function calendarRows(read: PlanCalendarRead, range: CalendarRange): read
             workout.copy.change === "moved" &&
             workout.copy.toDateKey === dateKey,
         ),
+        kept: (read.endedPlan?.kept ?? []).filter((workout) => workout.dateKey === dateKey),
         activities: read.activities.filter(
           (activity) => activity.dateKey === dateKey && !matched.has(activity.activityId),
         ),
@@ -131,6 +134,7 @@ export type CalendarRowLabel =
       readonly durationS: number;
       readonly count: number;
       readonly load: number | null;
+      readonly keptS: number | null;
     };
 
 export function weekTiming(
@@ -160,12 +164,17 @@ export function rowLabel(row: CalendarRow, today: number): CalendarRowLabel {
   if (first !== undefined) return { kind: "week-end", week: first };
   const activities = row.days.flatMap((day) => day.activities);
   const loads = activities.flatMap((activity) => (activity.load === null ? [] : [activity.load]));
+  const kept = row.days.flatMap((day) => day.kept);
   return {
     kind: "dates",
     timing: weekTiming(row.startDateKey, row.endDateKey, today),
     durationS: activities.reduce((total, activity) => total + (activity.durationS ?? 0), 0),
     count: activities.length,
     load: loads.length === 0 ? null : loads.reduce((total, load) => total + load, 0),
+    keptS:
+      kept.length === 0
+        ? null
+        : kept.reduce((total, workout) => total + (workout.durationS ?? 0), 0),
   };
 }
 

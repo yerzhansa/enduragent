@@ -2010,6 +2010,7 @@
       "copy": {
         "changed": "Modificato su intervals.icu",
         "deleted": "Eliminato su intervals.icu",
+        "keptAsYours": "Tenuto come tuo",
         "moved": "Spostato a {{date}} su intervals.icu",
         "movedByYou": "Spostato da te (prima: {{weekday}})",
         "notSent": "Non inviato: intervals.icu non ha risposto",
@@ -2075,6 +2076,16 @@
       "duration": {
         "hoursMinutes": "{{hours}} h {{minutes}} min",
         "minutes": "{{minutes}} min"
+      },
+      "ended": {
+        "kept_one": "{{count}} tenuto come tuo",
+        "kept_other": "{{count}} tenuti come tuoi",
+        "removed_one": "{{count}} allenamento rimosso da intervals.icu",
+        "removed_other": "{{count}} allenamenti rimossi da intervals.icu",
+        "removedNone": "Nulla rimosso da intervals.icu",
+        "summary": "{{removed}}; {{kept}}.",
+        "summaryNoneKept": "{{removed}}.",
+        "title": "Piano terminato"
       },
       "move": {
         "beingMoved": "{{name}}, in fase di spostamento",
@@ -2224,8 +2235,8 @@
         "weekGrows": "La settimana sale a {{total}}."
       },
       "workout": {
-        "ask": "Chiedi al coach di modificarlo",
-        "askDraft": "Modifica «{{name}}» di {{day}}:",
+        "ask": "Chiedi al coach di modificare il tuo piano",
+        "askDraft": "Modifica i miei allenamenti di {{weekday}}:",
         "byFeel": "Obiettivi a sensazione finché non è impostata un’FTP.",
         "close": "Chiudi",
         "export": "Esporta gli allenamenti di questo giorno",
