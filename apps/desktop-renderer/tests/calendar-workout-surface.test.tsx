@@ -11,6 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CHANGE_SHEET_CLOSED, type ChangeDetail } from "../src/calendar/change-controller";
 import { CALENDAR_START } from "../src/calendar/controller";
+import { FTP_PANEL_START } from "../src/activity-review/ftp-controller";
 import type { PlanCalendarRead } from "../src/calendar/grid";
 import { createMoveController, MOVE_DIALOG_CLOSED } from "../src/calendar/move-controller";
 import {
@@ -255,6 +256,86 @@ describe("the workout card's content", () => {
     ).toBeNull();
     expect(within(card).queryByRole("heading", { name: "Why this workout" })).toBeNull();
     expect(plain(card)).not.toContain("Load");
+  });
+});
+
+describe("FTP history from the workout card", () => {
+  function bindFtp(open: boolean) {
+    const publish = (next: boolean) =>
+      useEnduragentStore.getState().setFtpPanel({ kind: "loading", open: next });
+    const actions = {
+      open: vi.fn(() => publish(true)),
+      close: vi.fn(() => publish(false)),
+      answer: vi.fn(),
+      planTest: vi.fn(),
+    };
+    act(() => {
+      useEnduragentStore.setState({
+        ftpActions: actions,
+        ftpPanel: { kind: "loading", open },
+      });
+    });
+    return actions;
+  }
+
+  afterEach(() => {
+    act(() => {
+      useEnduragentStore.setState({ ftpActions: null, ftpPanel: FTP_PANEL_START });
+    });
+  });
+
+  it("opens the FTP sheet over the Calendar, under the header, and keeps the card", async () => {
+    const ftp = bindFtp(false);
+    const user = userEvent.setup();
+    const card = await openControlledEffort(withContent({ watts: 210, dateKey: 19980102 }));
+    const history = within(card).getByRole("button", { name: "FTP history" });
+    await user.click(history);
+    expect(ftp.open).toHaveBeenCalledTimes(1);
+    const sheet = screen.getByRole("complementary", { name: "FTP" });
+    expect(sheet).toHaveClass("top-13");
+    expect(sheet).not.toHaveClass("top-0");
+    expect(screen.getByRole("dialog", { name: "Controlled effort" })).toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("complementary", { name: "FTP" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Controlled effort" })).toBeInTheDocument();
+    expect(history).toHaveFocus();
+  });
+
+  it("shows FTP history only when intervals.icu has the FTP", async () => {
+    bindFtp(false);
+    const byFeel = await openControlledEffort(withContent(null));
+    expect(within(byFeel).queryByRole("button", { name: "FTP history" })).toBeNull();
+  });
+
+  it("shows no FTP history while the chosen FTP waits for Approve", async () => {
+    bindFtp(false);
+    const pending = await openControlledEffort({
+      ...withContent(null),
+      startFtp: { kind: "sets", watts: 276 },
+    });
+    expect(within(pending).queryByRole("button", { name: "FTP history" })).toBeNull();
+  });
+
+  it("closes FTP history with the workout card", async () => {
+    const ftp = bindFtp(false);
+    const user = userEvent.setup();
+    const card = await openControlledEffort(withContent({ watts: 210, dateKey: 19980102 }));
+    await user.click(within(card).getByRole("button", { name: "FTP history" }));
+    expect(screen.getByRole("complementary", { name: "FTP" })).toBeInTheDocument();
+    ftp.close.mockClear();
+    act(() => {
+      useEnduragentStore.getState().calendarWorkoutActions?.close();
+    });
+    expect(ftp.close).toHaveBeenCalled();
+    expect(screen.queryByRole("complementary", { name: "FTP" })).toBeNull();
+    expect(useEnduragentStore.getState().ftpPanel.open).toBe(false);
+  });
+
+  it("does not open over a new card an FTP sheet left open on Activity review", async () => {
+    const ftp = bindFtp(true);
+    await openControlledEffort(withContent({ watts: 210, dateKey: 19980102 }));
+    expect(ftp.close).toHaveBeenCalled();
+    expect(screen.queryByRole("complementary", { name: "FTP" })).toBeNull();
   });
 });
 

@@ -1,5 +1,9 @@
 import type { RideSample } from "@enduragent/engine/calendar";
-import { createRideStreamCheckRepository, type RideStreamCheck } from "@enduragent/kernel/planning";
+import {
+  createRideStreamCheckRepository,
+  readLastReferenceCaptureMs,
+  type RideStreamCheck,
+} from "@enduragent/kernel/planning";
 import {
   CanonicalActivityReadError,
   createCanonicalActivityReader,
@@ -132,14 +136,6 @@ function fileOf(
   return answeredAtMs !== null && answeredAtMs >= waitEndsAtMs ? "summary-only" : "waiting";
 }
 
-async function lastCaptureMs(store: SqlStore): Promise<number | null> {
-  const row = await store.get(
-    `SELECT MAX(committed_epoch_seconds) AS at FROM training_history_coverage_commit
-WHERE authority_kind='reference-capture'`,
-  );
-  return typeof row?.at === "number" ? row.at * 1_000 : null;
-}
-
 export function checkTargetOf(data: RideData): IntervalsRecord | null {
   return data.file === "waiting" ? (data.records.find((record) => !record.typedIn) ?? null) : null;
 }
@@ -156,7 +152,7 @@ export async function readRideData(
     channels !== null ||
     [...found.values()].some((stream) => stream.time.some((at) => at !== null));
   const check = (await createRideStreamCheckRepository(store).read(activityId)) ?? null;
-  const captured = await lastCaptureMs(store);
+  const captured = await readLastReferenceCaptureMs(store);
   const answered = check?.answeredAtMs ?? null;
   const waitEndsAtMs = waitEndOf(records);
   return {

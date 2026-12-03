@@ -20,6 +20,7 @@ import { createMemoryPlanCalendar } from "../../../apps/desktop/tests/helpers/pl
 import { checkFtp } from "../src/one-ftp.js";
 import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
 import type { RideFilePort } from "../src/ride-file-icu.js";
+import { RIDE_FILE_SUMMARY, seedIntervalsActivity } from "./helpers/intervals-activity-record.js";
 import { NO_PLAN_CHANGES } from "./helpers/no-plan-changes.js";
 
 export const ATHLETE = "i1998";
@@ -55,17 +56,15 @@ export async function seedRide(
     `INSERT INTO session (session_key, workout_key, session_seq, sport, sub_sport, start_utc, tz_offset_s,
       local_date_key, moving_s, distance_m, is_transition, summary_json)
      VALUES (?, ?, 0, 'cycling', ?, ?, 0, ?, 3600, 30000, 0, ?)`,
-    [
-      ride.key,
-      ride.key,
-      ride.subSport ?? null,
-      start,
-      dateKey,
-      JSON.stringify(
-        ride.icuFtp === undefined ? { type: "Ride" } : { type: "Ride", icu_ftp: ride.icuFtp },
-      ),
-    ],
+    [ride.key, ride.key, ride.subSport ?? null, start, dateKey, RIDE_FILE_SUMMARY],
   );
+  if (ride.icuFtp === undefined) return;
+  await seedIntervalsActivity(store, {
+    sessionKey: ride.key,
+    externalId: `i${ride.key.slice(0, 6)}${dateKey}`,
+    startS: start,
+    activity: { icu_ftp: ride.icuFtp },
+  });
 }
 
 export interface FtpHarness {
