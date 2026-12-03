@@ -121,14 +121,20 @@ const PAYLOAD_ROW_BYTES = 65_536;
 const PAYLOAD_PROJECTION_BYTES = 16 * 1_024 * 1_024;
 const PAYLOAD_CACHE_ENTRIES = 2_048;
 
+const ICU_JOULES_AS_KILOJOULES = ActivitySchema.shape.icu_joules.transform((joules) =>
+  typeof joules === "number" ? joules / 1_000 : joules,
+);
+
 const PICKED_ACTIVITY_SCHEMA = z
   .object({
     name: ActivitySchema.shape.name,
     icu_training_load: ActivitySchema.shape.icu_training_load,
+    icu_average_watts: ActivitySchema.shape.icu_average_watts,
     average_watts: ActivitySchema.shape.average_watts,
     average_heartrate: ActivitySchema.shape.average_heartrate,
     icu_rpe: ActivitySchema.shape.icu_rpe,
     rpe: ActivitySchema.shape.rpe,
+    icu_joules: ActivitySchema.shape.icu_joules,
     kj: ActivitySchema.shape.kj,
   })
   .strict();
@@ -304,10 +310,12 @@ function parsePayloadFacts(payloadJson: string): ParsedPayloadFacts | InvalidPay
   const pickedInput = {
     name: activity.name,
     icu_training_load: activity.icu_training_load,
+    icu_average_watts: activity.icu_average_watts,
     average_watts: activity.average_watts,
     average_heartrate: activity.average_heartrate,
     icu_rpe: activity.icu_rpe,
     rpe: activity.rpe,
+    icu_joules: activity.icu_joules,
     kj: activity.kj,
   };
   const picked = PICKED_ACTIVITY_SCHEMA.safeParse(pickedInput);
@@ -323,7 +331,7 @@ function parsePayloadFacts(payloadJson: string): ParsedPayloadFacts | InvalidPay
       (value) => value >= 0 && value <= Number.MAX_SAFE_INTEGER,
     ),
     averagePowerWatts: numericFact(
-      fields.average_watts,
+      fields.icu_average_watts ?? fields.average_watts,
       ActivitySchema.shape.average_watts,
       (value) => value >= 0 && value <= 20_000,
     ),
@@ -337,11 +345,18 @@ function parsePayloadFacts(payloadJson: string): ParsedPayloadFacts | InvalidPay
       preferredRpe === fields.icu_rpe ? ActivitySchema.shape.icu_rpe : ActivitySchema.shape.rpe,
       (value) => value >= 0 && value <= 10,
     ),
-    energyKilojoules: numericFact(
-      fields.kj,
-      ActivitySchema.shape.kj,
-      (value) => value >= 0 && value <= Number.MAX_SAFE_INTEGER,
-    ),
+    energyKilojoules:
+      fields.icu_joules === null || fields.icu_joules === undefined
+        ? numericFact(
+            fields.kj,
+            ActivitySchema.shape.kj,
+            (value) => value >= 0 && value <= Number.MAX_SAFE_INTEGER,
+          )
+        : numericFact(
+            fields.icu_joules,
+            ICU_JOULES_AS_KILOJOULES,
+            (value) => value >= 0 && value <= Number.MAX_SAFE_INTEGER,
+          ),
   };
 }
 
@@ -552,12 +567,7 @@ async function applyPayloads(
   cache: Map<string, PayloadCacheEntry>,
 ): Promise<void> {
   for (let index = 0; index < rows.length; index += PAYLOAD_PAGE_SIZE) {
-    await applyPayloadPage(
-      store,
-      rows.slice(index, index + PAYLOAD_PAGE_SIZE),
-      budget,
-      cache,
-    );
+    await applyPayloadPage(store, rows.slice(index, index + PAYLOAD_PAGE_SIZE), budget, cache);
   }
 }
 

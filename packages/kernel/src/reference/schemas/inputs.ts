@@ -47,6 +47,7 @@ export const ActivitySchema = z.looseObject({
   icu_intensity: z.number().nonnegative().nullable().optional(),
   icu_rpe: z.number().nullable().optional(),
 
+  icu_average_watts: z.number().nullable().optional(),
   average_watts: z.number().nullable().optional(),
   average_heartrate: z.number().nullable().optional(),
 
@@ -76,6 +77,7 @@ export const ActivitySchema = z.looseObject({
   paired_event_id: z.number().nullable().optional(),
   rpe: z.number().nullable().optional(),
 
+  icu_joules: z.number().nonnegative().nullable().optional(),
   kj: z.number().nonnegative().optional(),
 
   fitnessAtEnd: z.number().nullable().optional(),
