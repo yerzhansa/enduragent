@@ -322,6 +322,7 @@ export function createDesktopStartupObserver() {
 }
 
 export function waitForPackagedApplicationReady(input) {
+  const state = input.state ?? "ready";
   const startedAt = performance.now();
   let timer;
   const ready = new Promise((resolveReady, rejectReady) => {
@@ -329,7 +330,7 @@ export function waitForPackagedApplicationReady(input) {
       () =>
         rejectReady(
           new Error(
-            `packaged Windows application was not ready within ${input.timeoutMs} ms; process still running; ${input.startup.describe()}`,
+            `packaged Windows application was not ${state} within ${input.timeoutMs} ms; process still running; ${input.startup.describe()}`,
           ),
         ),
       input.timeoutMs,
@@ -340,7 +341,7 @@ export function waitForPackagedApplicationReady(input) {
       await delay(LATE_OUTPUT_AFTER_EXIT_MS);
       rejectReady(
         new Error(
-          `packaged Windows application exited before it was ready after ${elapsedMs} ms; ${formatSafeProcessTerminal(result)}; ${input.startup.describe()}`,
+          `packaged Windows application exited before it was ${state} after ${elapsedMs} ms; ${formatSafeProcessTerminal(result)}; ${input.startup.describe()}`,
         ),
       );
     }, rejectReady);
@@ -553,6 +554,7 @@ function launchApplication(executable, args, environment) {
     child,
     ready,
     exited,
+    startup,
     stages,
     primarySecondInstance,
     primaryAcknowledgmentFailure,
@@ -792,10 +794,13 @@ export async function runWindowsPackagedSelfTest(input = {}) {
       `--desktop-security-control-pipe=${controlPipeName}`,
     ];
     running = launchApplication(executable, launchArguments, launchEnvironment);
-    const [readyValue, shutdownInput] = await Promise.all([
-      running.ready,
-      controlPipe.connection,
-    ]);
+    const [readyValue, shutdownInput] = await waitForPackagedApplicationReady({
+      frame: Promise.all([running.ready, controlPipe.connection]),
+      exited: running.exited,
+      startup: running.startup,
+      timeoutMs: APP_READY_TIMEOUT_MS,
+      state: "connected to its control pipe",
+    });
     running.shutdownInput = shutdownInput;
     const ready = validateReadyFrame(readyValue);
     const token = (await readFile(join(security.configDirectory, "daemon.token"), "utf8")).trim();
