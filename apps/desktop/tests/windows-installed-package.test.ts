@@ -871,12 +871,14 @@ describe("packaged Windows readiness", () => {
     startup.write("desktop-startup-stage main-start\ndesktop-startup-stage resolve-");
     exit({ code: 1, signal: null });
     startup.write("daemon\ndesktop startup failed Error: C:\\private\\athlete-home\n");
+    const closedAt = performance.now();
     closeOutput();
 
     const failure = await ready.then(
       () => undefined,
       (error: unknown) => error as Error,
     );
+    expect(performance.now() - closedAt).toBeLessThan(500);
     expect(failure?.message).toMatch(
       /^packaged Windows application exited before it was ready after \d+ ms; code=1; signal=none; last startup stage=resolve-daemon; startup refusal=none; startup failure reported=yes$/u,
     );
@@ -976,6 +978,39 @@ describe("packaged Windows readiness", () => {
     await expect(ready).rejects.toThrow(
       /^packaged Windows application exited before it was ready after \d+ ms; code=1; signal=none; last startup stage=resolve-daemon; startup refusal=none; startup failure reported=yes$/u,
     );
+  });
+
+  it("stops waiting for the output of an exited application after 2 s", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const startup = createDesktopStartupObserver();
+      startup.write("desktop-startup-stage resolve-daemon\n");
+      let settled = false;
+      const ready = waitForPackagedApplicationReady({
+        frame: never(),
+        exited: Promise.resolve({ code: 1, signal: null }),
+        outputClosed: never(),
+        startup,
+        timeoutMs: 60_000,
+      });
+      const failure = ready.then(
+        () => undefined,
+        (error: unknown) => error as Error,
+      );
+      void failure.then(() => {
+        settled = true;
+      });
+
+      await vi.advanceTimersByTimeAsync(1_999);
+      expect(settled, "the wait ended before the 2 s output cap").toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect((await failure)?.message).toMatch(
+        /^packaged Windows application exited before it was ready after \d+ ms; code=1; signal=none; last startup stage=resolve-daemon; startup refusal=none; startup failure reported=no$/u,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("names the Windows daemon ownership refusal", () => {

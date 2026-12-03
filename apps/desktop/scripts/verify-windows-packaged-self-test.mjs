@@ -345,7 +345,14 @@ export function waitForPackagedApplicationReady(input) {
     input.exited.then(async (result) => {
       const elapsedMs = Math.round(performance.now() - startedAt);
       clearTimeout(timer);
-      await Promise.race([input.outputClosed, delay(OUTPUT_CLOSE_AFTER_EXIT_MS)]);
+      let outputCap;
+      await Promise.race([
+        input.outputClosed,
+        new Promise((resolveCap) => {
+          outputCap = setTimeout(resolveCap, OUTPUT_CLOSE_AFTER_EXIT_MS);
+        }),
+      ]);
+      clearTimeout(outputCap);
       rejectReady(
         new Error(
           `packaged Windows application exited before it was ${state} after ${elapsedMs} ms; ${formatSafeProcessTerminal(result)}; ${input.startup.describe()}`,
