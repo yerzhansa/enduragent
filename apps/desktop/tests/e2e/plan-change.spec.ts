@@ -177,7 +177,8 @@ const durationCap = {
   text: "Keep Wednesday rides to 30 minutes",
   title: "Limit weekday duration",
   intent: { kind: "weekday-duration", day: 3, minutes: 30 },
-  weeklyMinutes: 135,
+  affected: 4,
+  weekMinutes: [220, 220, 240, 170],
 } satisfies ChangeCase;
 
 interface ChangeCase {
@@ -185,7 +186,8 @@ interface ChangeCase {
   readonly text: string;
   readonly title: string;
   readonly intent: PlanChangeIntent;
-  readonly weeklyMinutes: number;
+  readonly affected: number;
+  readonly weekMinutes: readonly number[];
 }
 
 function changes(scenario: Scenario) {
@@ -235,13 +237,16 @@ async function enterChanges(scenario: Scenario) {
         weekday: weekday(workout),
       })),
     ),
-  ).toEqual(
-    Array.from({ length: 4 }, () => [
-      { name: "Controlled effort", minutes: 45, pinned: false, weekday: 6 },
-      { name: "Endurance ride", minutes: 60, pinned: false, weekday: 1 },
-      { name: "Long ride", minutes: 100, pinned: false, weekday: 3 },
-    ]),
-  );
+  ).toEqual([
+    [ride("Long ride", 100, 6), ride("Controlled effort", 90, 1), ride("Endurance ride", 100, 3)],
+    [ride("Long ride", 100, 6), ride("Controlled effort", 90, 1), ride("Endurance ride", 100, 3)],
+    [ride("Long ride", 120, 6), ride("Controlled effort", 90, 1), ride("Endurance ride", 120, 3)],
+    [ride("Long ride", 70, 6), ride("Endurance ride", 70, 1), ride("Endurance ride", 70, 3)],
+  ]);
+}
+
+function ride(name: string, minutes: number, weekday: number) {
+  return { name, minutes, pinned: false, weekday };
 }
 
 function weekday(workout: PlanChangeWorkout): number | null {
@@ -256,10 +261,23 @@ function withContent(workout: PlanChangeWorkout): PlanChangeWorkout {
 
 function expectedChange(draft: PlanCreationDraft, intent: PlanChangeIntent) {
   const diff: PlanChangeModel["diff"] = [];
+  const fixed = (workout: PlanChangeWorkout) =>
+    workout.pinned || workout.date === null || workout.date < "1998-01-01";
   const weeks = draft.weeks.map((week) => {
-    const beforeMinutes = week.workouts.reduce((sum, workout) => sum + workout.minutes, 0);
+    const trimmed = new Map<string, number>();
+    if (intent.kind === "weekly-duration") {
+      const budget = Math.floor(intent.hours * 60);
+      let used = week.workouts.reduce((sum, workout) => sum + workout.minutes, 0);
+      for (const workout of [...week.workouts].reverse()) {
+        if (fixed(workout) || used <= budget) continue;
+        const remaining = workout.minutes - (used - budget);
+        const minutes = remaining < 15 ? 0 : remaining;
+        used -= workout.minutes - minutes;
+        trimmed.set(workout.id, minutes);
+      }
+    }
     const workouts = week.workouts.flatMap((before) => {
-      if (before.pinned || before.date === null || before.date < "1998-01-01") return [before];
+      if (fixed(before)) return [before];
       let after: PlanChangeWorkout | null = before;
       switch (intent.kind) {
         case "weekday-duration":
@@ -273,10 +291,12 @@ function expectedChange(draft: PlanCreationDraft, intent: PlanChangeIntent) {
           if (weekday(before) === intent.day && before.kind === "hard")
             after = { ...before, kind: "easy", name: "Easy ride" };
           break;
-        case "weekly-duration":
-          if (before.kind === "long" && beforeMinutes > intent.hours * 60)
-            after = { ...before, minutes: before.minutes - (beforeMinutes - intent.hours * 60) };
+        case "weekly-duration": {
+          const minutes = trimmed.get(before.id);
+          if (minutes === 0) after = null;
+          else if (minutes !== undefined) after = { ...before, minutes };
           break;
+        }
         case "longest-workout":
           if (before.minutes > intent.minutes) after = { ...before, minutes: intent.minutes };
           break;
@@ -327,9 +347,9 @@ async function preview(scenario: Scenario, change: ChangeCase) {
 
 async function assertPreview(scenario: Scenario, change: ChangeCase) {
   const expected = expectedChange(scenario.seed.draft, change.intent);
-  expect(expected.diff).toHaveLength(4);
-  expect(expected.totals.before.plan).toBe(820);
-  expect(expected.totals.after.plan).toBe(change.weeklyMinutes * 4);
+  expect(expected.diff).toHaveLength(change.affected);
+  expect(expected.totals.before.weeks.map((week) => week.minutes)).toEqual([290, 290, 330, 210]);
+  expect(expected.totals.after.weeks.map((week) => week.minutes)).toEqual(change.weekMinutes);
   const pending = changeCard(scenario, change.title, "Pending");
   await expect(pending.getByText("Pending", { exact: true })).toBeVisible();
   const table = pending.getByRole("table", { name: "Affected individual Workouts", exact: true });
@@ -538,28 +558,32 @@ const otherChanges: ChangeCase[] = [
     text: "Keep Wednesdays free",
     title: "Keep a weekday free",
     intent: { kind: "weekday-unavailable", day: 3 },
-    weeklyMinutes: 105,
+    affected: 4,
+    weekMinutes: [190, 190, 210, 140],
   },
   {
     label: "No hard training on a weekday",
-    text: "No hard rides on Saturdays",
+    text: "No hard rides on Mondays",
     title: "No hard training on a weekday",
-    intent: { kind: "hard-weekday", day: 6 },
-    weeklyMinutes: 205,
+    intent: { kind: "hard-weekday", day: 1 },
+    affected: 3,
+    weekMinutes: [290, 290, 330, 210],
   },
   {
     label: "Weekly duration cap",
     text: "At most 3 hours a week",
     title: "Limit weekly duration",
     intent: { kind: "weekly-duration", hours: 3 },
-    weeklyMinutes: 180,
+    affected: 7,
+    weekMinutes: [180, 180, 180, 180],
   },
   {
     label: "Longest-Workout cap",
     text: "No ride longer than an hour",
     title: "Limit the longest Workout",
     intent: { kind: "longest-workout", minutes: 60 },
-    weeklyMinutes: 165,
+    affected: 12,
+    weekMinutes: [180, 180, 180, 180],
   },
 ];
 
@@ -619,7 +643,7 @@ for (const change of otherChanges) {
           source
             .getByRole("table", { name: "Affected individual Workouts", exact: true })
             .getByRole("row"),
-        ).toHaveCount(4);
+        ).toHaveCount(change.affected);
         await source.getByRole("button", { name: "Back", exact: true }).click();
         await capture(scenario, `cancelled-${change.intent.kind}`);
       } finally {
