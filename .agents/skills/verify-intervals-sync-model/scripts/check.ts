@@ -1,5 +1,6 @@
 // Model-checks the window's coach connection, sync and stored intervals.icu
-// sign-in against the code as it is now.
+// sign-in, and rides deleted on intervals.icu leaving the app, against the
+// code as it is now.
 //
 //   node .agents/skills/verify-intervals-sync-model/scripts/check.ts
 //   node .agents/skills/verify-intervals-sync-model/scripts/check.ts --trace <Rule>
@@ -18,11 +19,10 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   COVERED,
-  FLAGS,
-  RULES,
-  STEPS,
+  MODELS,
   type Covered,
   type Flags,
+  type ModelFacts,
   type RuleFact,
   type Source,
 } from "./facts.ts";
@@ -35,6 +35,8 @@ const TLC_VERSION = "1.7.4";
 const TLC_URL = `https://github.com/tlaplus/tlaplus/releases/download/v${TLC_VERSION}/tla2tools.jar`;
 const TLC_SHA256 = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88";
 
+const FLAGS = MODELS.flatMap((model) => model.flags);
+const RULES = MODELS.flatMap((model) => model.rules);
 const args = process.argv.slice(2);
 const traceRule = args.includes("--trace") ? args[args.indexOf("--trace") + 1] : undefined;
 const confirm = args.includes("--confirm");
@@ -227,8 +229,8 @@ interface Run {
   readonly distinct: string;
 }
 
-function config(flags: Flags, invariants: readonly string[]): string {
-  const constants = FLAGS.map((flag) => `  ${flag.name} = ${flags[flag.name] ? "TRUE" : "FALSE"}`);
+function config(model: ModelFacts, flags: Flags, invariants: readonly string[]): string {
+  const constants = model.flags.map((flag) => `  ${flag.name} = ${flags[flag.name] ? "TRUE" : "FALSE"}`);
   return [
     "CONSTANTS",
     ...constants,
@@ -264,11 +266,18 @@ function parseTrace(output: string): Run["trace"] {
   return steps;
 }
 
-function runTlc(java: string, jar: string, flags: Flags, invariants: readonly string[]): Run {
+function runTlc(
+  java: string,
+  jar: string,
+  model: ModelFacts,
+  flags: Flags,
+  invariants: readonly string[],
+): Run {
   const work = mkdtempSync(join(tmpdir(), "intervals-sync-model-"));
+  const spec = `${model.module}.tla`;
   try {
-    writeFileSync(join(work, "CoachConnection.tla"), readFileSync(join(modelDir, "CoachConnection.tla")));
-    writeFileSync(join(work, "MC.cfg"), config(flags, invariants));
+    writeFileSync(join(work, spec), readFileSync(join(modelDir, spec)));
+    writeFileSync(join(work, "MC.cfg"), config(model, flags, invariants));
     const result = spawnSync(
       java,
       [
@@ -282,7 +291,7 @@ function runTlc(java: string, jar: string, flags: Flags, invariants: readonly st
         "MC.cfg",
         "-metadir",
         join(work, "states"),
-        "CoachConnection.tla",
+        spec,
       ],
       { cwd: work, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
     );
@@ -306,9 +315,9 @@ function runTlc(java: string, jar: string, flags: Flags, invariants: readonly st
   }
 }
 
-function printTrace(run: Run): void {
+function printTrace(model: ModelFacts, run: Run): void {
   run.trace.forEach((step, index) => {
-    const words = STEPS[step.action] ?? step.action;
+    const words = model.steps[step.action] ?? step.action;
     console.log(`    ${index + 1}. ${words} [${step.action}]`);
     if (traceRule !== undefined) for (const change of step.changes) console.log(`         ${change}`);
   });
@@ -339,14 +348,16 @@ const skill = readFileSync(join(skillRoot, "SKILL.md"), "utf8");
 if (!confirm && !skill.includes(coverage.syncCommit)) {
   problems.push(`SKILL.md does not name the sync commit ${coverage.syncCommit} from references/coverage.json.`);
 }
-const committedCfg = readFileSync(join(modelDir, "CoachConnection.cfg"), "utf8");
-const cfgDrift = FLAGS.filter(
-  (flag) => !committedCfg.includes(`${flag.name} = ${flags[flag.name] ? "TRUE" : "FALSE"}`),
-).map((flag) => flag.name);
-if (cfgDrift.length > 0) {
-  problems.push(
-    `model/CoachConnection.cfg disagrees with the code on ${cfgDrift.join(", ")}. Set those constants to the values printed above.`,
-  );
+for (const model of MODELS) {
+  const committedCfg = readFileSync(join(modelDir, `${model.module}.cfg`), "utf8");
+  const cfgDrift = model.flags
+    .filter((flag) => !committedCfg.includes(`${flag.name} = ${flags[flag.name] ? "TRUE" : "FALSE"}`))
+    .map((flag) => flag.name);
+  if (cfgDrift.length > 0) {
+    problems.push(
+      `model/${model.module}.cfg disagrees with the code on ${cfgDrift.join(", ")}. Set those constants to the values printed above.`,
+    );
+  }
 }
 const changed = COVERED.filter((entry) => coverage.fingerprints[key(entry)] !== current[key(entry)]);
 
@@ -361,82 +372,89 @@ console.log(`Code facts at ${git("rev-parse", "--short=8", "HEAD")}:`);
 for (const flag of FLAGS) console.log(`  ${flag.name} = ${flags[flag.name]}: ${flag.says}`);
 console.log("");
 
-const rules = RULES.filter((rule) => traceRule === undefined || rule.name === traceRule);
 const causesOf = (rule: RuleFact, values: Flags) => rule.breaksWhen.filter((cause) => cause.when(values));
 
-// Rules the code's facts say hold: one TLC pass, with TypeOK.
-const holding = rules.filter((rule) => causesOf(rule, flags).length === 0);
-const together = runTlc(java, jar, flags, ["TypeOK", ...holding.map((rule) => rule.name)]);
-if (together.violated !== undefined) {
-  problems.push(
-    together.violated === "TypeOK"
-      ? "TypeOK breaks: the model reached a value outside its declared types."
-      : `${together.violated} breaks with no known cause. Either a fix is incomplete or the model is wrong.`,
-  );
-  console.log(`${together.violated}: BREAKS (UNEXPECTED: no known cause)`);
-  printTrace(together);
-  console.log("");
-}
-for (const rule of holding.filter((entry) => entry.name !== together.violated)) {
-  console.log(`${rule.name}: ${together.violated === undefined ? "holds" : "not checked (the run stopped at the break above)"}`);
-  console.log(`  ${rule.says}`);
-  console.log("");
-}
-if (together.violated === undefined) console.log(`(${together.distinct} states checked)\n`);
+function checkModel(model: ModelFacts, java: string, jar: string): void {
+  const rules = model.rules.filter((rule) => traceRule === undefined || rule.name === traceRule);
+  if (rules.length === 0) return;
+  console.log(`== ${model.module}\n`);
 
-// Rules with a known cause: each must break, with its counterexample.
-const open = rules.filter((rule) => causesOf(rule, flags).length > 0);
-for (const rule of open) {
-  const causes = causesOf(rule, flags);
-  const run = runTlc(java, jar, flags, [rule.name]);
-  const label = causes
-    .map((cause) =>
-      cause.issue === undefined ? `REGRESSION: ${cause.because}` : `issue ${cause.issue}: ${cause.because}`,
-    )
-    .join("; ");
-  if (run.violated === undefined) {
-    console.log(`${rule.name}: holds (UNEXPECTED: holds although ${label})`);
-    problems.push(`${rule.name} holds although its facts say it should break. Check the fact reading in facts.ts.`);
-  } else {
-    console.log(`${rule.name}: BREAKS (${label})`);
+  // Rules the code's facts say hold: one TLC pass, with TypeOK.
+  const holding = rules.filter((rule) => causesOf(rule, flags).length === 0);
+  const together = runTlc(java, jar, model, flags, ["TypeOK", ...holding.map((rule) => rule.name)]);
+  if (together.violated !== undefined) {
+    problems.push(
+      together.violated === "TypeOK"
+        ? "TypeOK breaks: the model reached a value outside its declared types."
+        : `${together.violated} breaks with no known cause. Either a fix is incomplete or the model is wrong.`,
+    );
+    console.log(`${together.violated}: BREAKS (UNEXPECTED: no known cause)`);
+    printTrace(model, together);
+    console.log("");
+  }
+  for (const rule of holding.filter((entry) => entry.name !== together.violated)) {
+    console.log(`${rule.name}: ${together.violated === undefined ? "holds" : "not checked (the run stopped at the break above)"}`);
     console.log(`  ${rule.says}`);
-    printTrace(run);
+    console.log("");
   }
-  for (const cause of causes.filter((entry) => entry.issue === undefined)) {
-    problems.push(`${rule.name} breaks because ${cause.because}.`);
-  }
-  console.log("");
-}
+  if (together.violated === undefined) console.log(`(${together.distinct} states checked)\n`);
 
-// With every known cause removed, each open rule must hold: a break here is a
-// new path, or a modeled fix that does not work.
-if (open.length > 0) {
-  const fixedFlags = Object.assign(
-    { ...flags },
-    ...open.flatMap((rule) => rule.breaksWhen.map((cause) => cause.fixedWith)),
-  ) as Flags;
-  const fixed = runTlc(java, jar, fixedFlags, open.map((rule) => rule.name));
-  if (fixed.violated !== undefined) {
-    problems.push(`${fixed.violated} breaks even with every known cause removed.`);
-    console.log(`With every known cause removed, ${fixed.violated} still BREAKS:`);
-    printTrace(fixed);
-  } else {
-    console.log(`With every known cause removed, all ${open.length} open rules hold (${fixed.distinct} states).`);
+  // Rules with a known cause: each must break, with its counterexample.
+  const open = rules.filter((rule) => causesOf(rule, flags).length > 0);
+  for (const rule of open) {
+    const causes = causesOf(rule, flags);
+    const run = runTlc(java, jar, model, flags, [rule.name]);
+    const label = causes
+      .map((cause) =>
+        cause.issue === undefined ? `REGRESSION: ${cause.because}` : `issue ${cause.issue}: ${cause.because}`,
+      )
+      .join("; ");
+    if (run.violated === undefined) {
+      console.log(`${rule.name}: holds (UNEXPECTED: holds although ${label})`);
+      problems.push(`${rule.name} holds although its facts say it should break. Check the fact reading in facts.ts.`);
+    } else {
+      console.log(`${rule.name}: BREAKS (${label})`);
+      console.log(`  ${rule.says}`);
+      printTrace(model, run);
+    }
+    for (const cause of causes.filter((entry) => entry.issue === undefined)) {
+      problems.push(`${rule.name} breaks because ${cause.because}.`);
+    }
+    console.log("");
   }
-  console.log("");
-}
 
-// Each witness must fail, and each rule must break with its break flags.
-for (const rule of rules) {
-  if (runTlc(java, jar, flags, [rule.witness]).violated === undefined) {
-    problems.push(`${rule.witness} never fails, so ${rule.name} is about a state the model never reaches.`);
+  // With every known cause removed, each open rule must hold: a break here is a
+  // new path, or a modeled fix that does not work.
+  if (open.length > 0) {
+    const fixedFlags = Object.assign(
+      { ...flags },
+      ...open.flatMap((rule) => rule.breaksWhen.map((cause) => cause.fixedWith)),
+    ) as Flags;
+    const fixed = runTlc(java, jar, model, fixedFlags, open.map((rule) => rule.name));
+    if (fixed.violated !== undefined) {
+      problems.push(`${fixed.violated} breaks even with every known cause removed.`);
+      console.log(`With every known cause removed, ${fixed.violated} still BREAKS:`);
+      printTrace(model, fixed);
+    } else {
+      console.log(`With every known cause removed, all ${open.length} open rules hold (${fixed.distinct} states).`);
+    }
+    console.log("");
   }
-  for (const breakFlags of rule.breakWith) {
-    if (runTlc(java, jar, { ...flags, ...breakFlags }, [rule.name]).violated === undefined) {
-      problems.push(`${rule.name} does not break with ${JSON.stringify(breakFlags)}, so it cannot fail.`);
+
+  // Each witness must fail, and each rule must break with its break flags.
+  for (const rule of rules) {
+    if (runTlc(java, jar, model, flags, [rule.witness]).violated === undefined) {
+      problems.push(`${rule.witness} never fails, so ${rule.name} is about a state the model never reaches.`);
+    }
+    for (const breakFlags of rule.breakWith) {
+      if (runTlc(java, jar, model, { ...flags, ...breakFlags }, [rule.name]).violated === undefined) {
+        problems.push(`${rule.name} does not break with ${JSON.stringify(breakFlags)}, so it cannot fail.`);
+      }
     }
   }
 }
+
+for (const model of MODELS) checkModel(model, java, jar);
 
 const printStale = (): void => {
   console.error(`STALE: covered code changed since sync commit ${coverage.syncCommit}:`);

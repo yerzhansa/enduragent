@@ -21,6 +21,7 @@ export * from "./source-ledger.js";
 export * from "./import-report.js";
 export * from "./dedup-rekey.js";
 export * from "./incremental-rekey.js";
+export * from "./settled-import.js";
 export {
   childElements,
   parseXmlDocument,

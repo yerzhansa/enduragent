@@ -15,6 +15,7 @@ import {
   MAX_JSON_BYTES,
   type DroppedActivityRowEvidence,
   type IntervalsIcuCheckpoint,
+  type IntervalsLandingAcl,
 } from "./types.js";
 
 const BASE_URL = "https://intervals.icu";
@@ -32,12 +33,34 @@ export function objectRow(value: unknown, name: string): Record<string, unknown>
   return value as Record<string, unknown>;
 }
 
+export function decodeActivityRow(payload: unknown, acl: IntervalsLandingAcl) {
+  const row = objectRow(payload, "activity row");
+  nonempty(row.type, "activity type");
+  for (const [field, label] of [
+    ["moving_time", "moving time"],
+    ["elapsed_time", "elapsed time"],
+  ] as const) {
+    const item = row[field];
+    if (typeof item !== "number" || !Number.isSafeInteger(item) || item < 0)
+      throw new TypeError(`activity ${label} is invalid`);
+  }
+  const identity = activityIdentity(row);
+  const normalized = acl.activity(structuredClone(row));
+  acl.assertClean(normalized);
+  return { row, identity, normalized };
+}
+
 export function baseContentType(response: HttpResponse): string {
   return (response.headers["content-type"] ?? "").split(";", 1)[0].trim().toLowerCase();
 }
 
 function parseJsonResponse(response: HttpResponse): unknown {
-  if (response.status !== 200 || baseContentType(response) !== JSON_TYPE)
+  if (response.status !== 200) throw new TypeError("intervals.icu JSON response is invalid");
+  return readJsonBody(response);
+}
+
+export function readJsonBody(response: HttpResponse): unknown {
+  if (baseContentType(response) !== JSON_TYPE)
     throw new TypeError("intervals.icu JSON response is invalid");
   if (response.body.byteLength > MAX_JSON_BYTES)
     throw new TypeError("intervals.icu JSON response is too large");
