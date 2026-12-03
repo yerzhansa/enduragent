@@ -168,8 +168,8 @@ test.describe("The coach's verdict reads the ride's file, steps and notes", () =
       await expect(verdict).toContainText("Three reps on target and the fourth cut short.", {
         timeout: 15_000,
       });
-      await expect(verdict).toContainText(
-        "Written on Wed 7 Jan at 10:22 AM, once its file arrived, from its file, your Plan and your note before the ride · 1 coach reply · kept",
+      await expect(verdict.locator("[data-verdict-meta]")).toHaveText(
+        "Written Wed 7 Jan, 10:22 AM, from your ride file, your Plan and your note before the ride",
       );
       expect(scenario.backend.rideFiles.streamRequests).toEqual([ride.external, ride.external]);
       await expect(waiting).toHaveCount(0);
@@ -215,8 +215,8 @@ test.describe("The coach's verdict reads the ride's file, steps and notes", () =
         "Logged 1h 10m, 36 km. It counts toward the week's time.",
         { timeout: 15_000 },
       );
-      await expect(verdict).toContainText(
-        "when you first opened this ride, from its summary and your Plan · 1 coach reply · kept",
+      await expect(verdict.locator("[data-verdict-meta]")).toHaveText(
+        /^Written [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, \d{1,2}:\d{2} [AP]M, from your ride summary and your Plan$/u,
       );
       await expect(page.locator("[data-planned-done]")).toHaveCount(0);
       expect(scenario.backend.verdictRequests[0]).toMatchObject({
@@ -262,9 +262,7 @@ test.describe("The coach's verdict reads the ride's file, steps and notes", () =
       await expect(verdict).toContainText("The whole ride came in 6 minutes short.", {
         timeout: 15_000,
       });
-      const lapsLine = verdict.getByText(
-        "Written before this ride’s laps arrived. Write again to use them.",
-      );
+      const lapsLine = verdict.locator('[data-verdict-out-of-date="laps-arrived"]');
       await expect(lapsLine).toHaveCount(0);
       expect(scenario.backend.verdictRequests[0]).toMatchObject({
         matched: { comparison: { comparedBy: "whole-ride" } },
@@ -277,8 +275,11 @@ test.describe("The coach's verdict reads the ride's file, steps and notes", () =
       await expect(lapsLine, "a verdict written before the laps says nothing").toBeVisible({
         timeout: 15_000,
       });
+      await expect(lapsLine).toHaveText(
+        "Written before this ride’s laps arrived.Write again (uses your model once)",
+      );
       await bothSchemes(scenario, "4-laps-arrived");
-      await verdict.getByRole("button", { name: "Write again · 1 reply" }).click();
+      await lapsLine.getByRole("button", { name: "Write again (uses your model once)" }).click();
       await expect(verdict).toContainText("Three reps on target; rep 4 stopped 1 min 50 s short.", {
         timeout: 15_000,
       });
@@ -333,9 +334,10 @@ test.describe("The coach's verdict reads the ride's file, steps and notes", () =
         "An hour and 14 minutes, 6 minutes short of the plan.",
         { timeout: 15_000 },
       );
-      await expect(verdict).toContainText(
-        "when you first opened this ride, from its summary and your Plan · 1 coach reply · kept",
+      await expect(verdict.locator("[data-verdict-meta]")).toHaveText(
+        /^Written [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, \d{1,2}:\d{2} [AP]M, from your ride summary and your Plan$/u,
       );
+      await expect(verdict.getByRole("button")).toHaveCount(0);
       await expect(page.getByRole("region", { name: "Waiting for this ride’s file" })).toHaveCount(
         0,
       );
@@ -351,15 +353,16 @@ test.describe("The coach's verdict reads the ride's file, steps and notes", () =
       await scenario.backend.landRideStreams(ride.external, streamsOf(LAPS));
       await openCalendar(scenario);
       await openActivityReview(scenario);
-      const fileLine = verdict.getByText(
-        "Written before this ride’s file arrived. Write again to use it.",
-      );
+      const fileLine = verdict.locator('[data-verdict-out-of-date="file-arrived"]');
       await expect(fileLine, "a summary verdict says nothing once the file arrives").toBeVisible({
         timeout: 15_000,
       });
       await expect(page.locator('[data-planned-done="laps"]')).toBeVisible({ timeout: 15_000 });
+      await expect(fileLine).toHaveText(
+        "Written before this ride’s file arrived.Write again (uses your model once)",
+      );
       await bothSchemes(scenario, "7-file-arrived");
-      await verdict.getByRole("button", { name: "Write again · 1 reply" }).click();
+      await fileLine.getByRole("button", { name: "Write again (uses your model once)" }).click();
       await expect(verdict).toContainText("Three reps on target; rep 4 stopped 1 min 50 s short.", {
         timeout: 15_000,
       });

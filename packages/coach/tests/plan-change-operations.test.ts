@@ -26,6 +26,7 @@ import { dumpStore, runMigrations } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { seedPastFtpChange } from "../../../apps/desktop/tests/helpers/past-ftp-change.js";
+import { recordSuccessfulIntervalsSync } from "../../../apps/desktop/tests/helpers/intervals-sync.js";
 import { createPlanCreationOperations } from "../src/plan-creation-operations.js";
 import {
   createPlanChangeOperations,
@@ -50,11 +51,12 @@ async function activatedPlan(
   let nowMs = 904_694_400_000;
   let connected = initialSync.connected;
   const calendarConnected = vi.fn(async () => connected);
-  const recordSync = async (atMs: number) => {
+  const recordSync = (atMs: number) => recordSuccessfulIntervalsSync(store, atMs);
+  const landRide = async (startMs: number) => {
     await store.run(
       `INSERT INTO source_artifact (artifact_key,source,lane,external_id,artifact_kind,archive_address,archive_rel_path,archive_epoch_s)
-      VALUES (?, 'intervals-icu', 'activities', 'synthetic-sync', 'snapshot', ?, 'synthetic/sync.json', ?)`,
-      [`sync-${++sequence}`, "a".repeat(64), Math.floor(atMs / 1000)],
+      VALUES (?, 'intervals-icu', 'activities', ?, 'snapshot', ?, 'synthetic/ride.json.gz', ?)`,
+      [`ride-${++sequence}`, `i${sequence}`, "a".repeat(64), Math.floor(startMs / 1000)],
     );
   };
   if (initialSync.lastSuccessfulSyncAtMs !== null)
@@ -279,6 +281,7 @@ async function activatedPlan(
       connected = value;
     },
     recordSync,
+    landRide,
     calendarConnected,
     creation,
     changes,
@@ -1245,6 +1248,26 @@ describe("Plan Change sync age", () => {
     }
   });
 
+  it("keeps Plan Changes open right after a sync when the newest ride is days old", async () => {
+    const test = await activatedPlan(undefined, { connected: true, lastSuccessfulSyncAtMs: null });
+    await test.landRide(now - 4 * day);
+    await test.recordSync(now - 5 * 60 * 1000);
+    expect((await test.creation["plan.list"]({})).changesPaused).toBeNull();
+    const result = await test.changes["plan_change.preview"]({
+      commandId: "old-ride-fresh-sync",
+      planId: test.planId,
+      expectedVersion: 1,
+      intent: { kind: "longest-workout", minutes: 30 },
+    });
+    expect(result.status).toBe("previewed");
+
+    test.setNow(now + day);
+    expect((await test.creation["plan.list"]({})).changesPaused).toEqual({
+      reason: "sync-stale",
+      lastSuccessfulSyncAtMs: now - 5 * 60 * 1000,
+    });
+  });
+
   it.each([null, now, now - day - 1000])(
     "uses successful sync age even when a later sync failed, last success %s",
     async (lastSuccessfulSyncAtMs) => {
@@ -1354,7 +1377,7 @@ describe("Plan Change sync age", () => {
     },
   );
 
-  it("rechecks an aged preview at apply and clears the pause after a new activity sync", async () => {
+  it("rechecks an aged preview at apply and clears the pause after a new successful sync", async () => {
     const test = await activatedPlan(undefined, { connected: true, lastSuccessfulSyncAtMs: now });
     const pending = await test.preview();
     test.setNow(now + day + 1);

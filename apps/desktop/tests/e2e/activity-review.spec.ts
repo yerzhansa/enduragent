@@ -129,26 +129,31 @@ test.describe("Activity review", () => {
         "Steady from the first minute to the last, and the work matched the Plan.",
         { timeout: 15_000 },
       );
-      await expect(verdict).toContainText(
-        "Written on Mon 26 Jan at 10:22 AM, when you first opened this ride, from its file and your Plan · 1 coach reply · kept",
+      await expect(verdict.locator("[data-verdict-meta]")).toHaveText(
+        "Written Mon 26 Jan, 10:22 AM, from your ride file and your Plan",
       );
+      await expect(verdict.getByRole("button")).toHaveCount(0);
       await snap(scenario, "activity-review-verdict-light");
+      scenario.backend.advanceClock(120_000);
       const note = page.getByRole("textbox", { name: "Your note" });
       await note.fill("Legs heavy after Tuesday.");
       await page.getByRole("button", { name: "Save note" }).click();
       await expect(page.getByText("Note saved.")).toBeVisible();
-      await expect(verdict).toContainText("1 coach reply · kept");
+      await expect(verdict.locator('[data-verdict-out-of-date="note-newer"]')).toHaveText(
+        "Your note is newer than this verdict.Write again (uses your model once)",
+      );
       expect(scenario.backend.verdictRequests.map((request) => request.noteAfterRide)).toEqual([
         null,
       ]);
-      await verdict.getByRole("button", { name: "Write again · 1 reply" }).click();
+      await verdict.getByRole("button", { name: "Write again (uses your model once)" }).click();
       await expect(verdict).toContainText(
         "With heavy legs after Tuesday, holding the targets was the right call.",
         { timeout: 15_000 },
       );
-      await expect(verdict).toContainText(
-        /when you asked again, from its file, your Plan and your note after the ride · 2 coach replies · kept/u,
+      await expect(verdict.locator("[data-verdict-meta]")).toHaveText(
+        "Written Mon 26 Jan, 10:24 AM, from your ride file, your Plan and your note",
       );
+      await expect(verdict.getByRole("button")).toHaveCount(0);
       expect(scenario.backend.verdictRequests.map((request) => request.noteAfterRide)).toEqual([
         null,
         "Legs heavy after Tuesday.",

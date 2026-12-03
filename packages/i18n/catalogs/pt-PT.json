@@ -161,49 +161,38 @@
       "untitled": "Volta",
       "verdict": {
         "afterAnswer": "O treinador escreve a avaliação depois de responderes: uma resposta com o teu próprio modelo.",
-        "before": {
-          "extra": "Escrita antes de marcares esta volta como extra",
-          "pending": "Escrita antes de a associação desta volta mudar",
-          "workout": "Escrita antes de associares esta volta a {{name}}"
-        },
         "failed": "O treinador não conseguiu escrever a avaliação desta vez, por isso nada foi guardado.",
         "failedKeepsEarlier": "O treinador não conseguiu escrever uma nova avaliação desta vez, por isso a anterior mantém-se.",
-        "fileArrived": "Escrita antes de o ficheiro desta volta chegar. Escreve a avaliação de novo para o usar.",
-        "from": {
-          "file": "com base no ficheiro da volta e no teu plano",
-          "fileAfter": "com base no ficheiro da volta, no teu plano e na nota que escreveste depois da volta",
-          "fileBefore": "com base no ficheiro da volta, no teu plano e na nota que escreveste antes da volta",
-          "fileBoth": "com base no ficheiro da volta, no teu plano e nas tuas duas notas",
-          "summary": "com base no resumo da volta e no teu plano",
-          "summaryAfter": "com base no resumo da volta, no teu plano e na nota que escreveste depois da volta",
-          "summaryBefore": "com base no resumo da volta, no teu plano e na nota que escreveste antes da volta",
-          "summaryBoth": "com base no resumo da volta, no teu plano e nas tuas duas notas"
-        },
-        "lapsArrived": "Escrita antes de chegarem as voltas desta atividade. Escreve a avaliação de novo para as usar.",
-        "meta": "{{written}} · {{replies}} · guardada",
-        "metaNoPlan": "Escrita às {{time}} · {{replies}}",
-        "metaNoPlanOn": "Escrita a {{date}}, às {{time}} · {{replies}}",
         "noFile": "Esta volta só tem um tempo e uma distância, sem potência nem frequência cardíaca de um ficheiro, por isso o treinador não escreve uma avaliação para ela.",
         "noModel": "O treinador escreve a avaliação com o teu próprio modelo e ainda não configuraste nenhum. Escolhe um nas Definições e abre novamente esta volta.",
-        "replies_one": "{{count}} resposta do treinador",
-        "replies_other": "{{count}} respostas do treinador",
+        "reason": {
+          "fileArrived": "Escrita antes de o ficheiro desta volta chegar.",
+          "lapsArrived": "Escrita antes de chegarem as voltas desta atividade.",
+          "matchChanged": "Escrita antes de a associação desta volta mudar.",
+          "matchedExtra": "Escrita antes de marcares esta volta como extra.",
+          "matchedTo": "Escrita antes de associares esta volta a {{name}} de {{weekday}}.",
+          "noteNewer": "A tua nota é mais recente do que esta avaliação.",
+          "noteUnread": "Escrita sem a tua nota."
+        },
+        "source": {
+          "file": "com base no ficheiro da tua volta",
+          "fileNote": "com base no ficheiro da tua volta e na tua nota",
+          "filePlan": "com base no ficheiro da tua volta e no teu plano",
+          "filePlanNote": "com base no ficheiro da tua volta, no teu plano e na tua nota",
+          "filePlanNoteBefore": "com base no ficheiro da tua volta, no teu plano e na nota que escreveste antes da volta",
+          "filePlanNotes": "com base no ficheiro da tua volta, no teu plano e nas tuas duas notas",
+          "summary": "com base no resumo da tua volta",
+          "summaryNote": "com base no resumo da tua volta e na tua nota",
+          "summaryPlan": "com base no resumo da tua volta e no teu plano",
+          "summaryPlanNote": "com base no resumo da tua volta, no teu plano e na tua nota",
+          "summaryPlanNoteBefore": "com base no resumo da tua volta, no teu plano e na nota que escreveste antes da volta",
+          "summaryPlanNotes": "com base no resumo da tua volta, no teu plano e nas tuas duas notas"
+        },
         "title": "Avaliação do treinador",
         "unavailable": "Não foi possível ler a avaliação do treinador. Tenta novamente.",
-        "writeAgain_one": "Escrever de novo · {{count}} resposta",
-        "writeAgain_other": "Escrever de novo · {{count}} respostas",
+        "writeAgain": "Escrever de novo (usa o teu modelo uma vez)",
         "writing": "A escrever a avaliação do treinador…",
-        "written": {
-          "arrived": "Escrita às {{time}}, quando o ficheiro chegou, {{from}}",
-          "arrivedOn": "Escrita a {{date}}, às {{time}}, quando o ficheiro chegou, {{from}}",
-          "asked": "Escrita às {{time}}, quando voltaste a perguntar, {{from}}",
-          "askedOn": "Escrita a {{date}}, às {{time}}, quando voltaste a perguntar, {{from}}",
-          "firstOpen": "Escrita às {{time}}, quando abriste esta volta pela primeira vez, {{from}}",
-          "firstOpenOn": "Escrita a {{date}}, às {{time}}, quando abriste esta volta pela primeira vez, {{from}}",
-          "matched": "Escrita às {{time}}, quando indicaste que treino era esta volta, {{from}}",
-          "matchedOn": "Escrita a {{date}}, às {{time}}, quando indicaste que treino era esta volta, {{from}}",
-          "opened": "Escrita às {{time}}, quando abriste novamente esta volta, {{from}}",
-          "openedOn": "Escrita a {{date}}, às {{time}}, quando abriste novamente esta volta, {{from}}"
-        }
+        "writtenOn": "Escrita a {{date}}, às {{time}}, {{from}}"
       },
       "zones": {
         "label": "Zona 1 {{zone1}} por cento, zona 2 {{zone2}} por cento, zona 3 {{zone3}} por cento, zona 4 e acima {{zone4Up}} por cento",
