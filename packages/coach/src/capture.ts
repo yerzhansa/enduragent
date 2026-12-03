@@ -30,7 +30,6 @@ import {
   type AssertReferenceCaptureReplayable,
   type ReferenceCaptureReview,
 } from "@enduragent/kernel-node/capture-manifest";
-import type { UpstreamActivityWindowResult } from "@enduragent/kernel/ingest";
 import { createNodeCrypto, createNodeImportRuntime } from "@enduragent/kernel-node/ingest";
 import {
   activityDropEvidence,
@@ -42,6 +41,7 @@ import {
   type ReferenceCaptureBatch,
 } from "@enduragent/sync-intervals-icu";
 import { addCivilDays, todayInTZ } from "@enduragent/engine/sport";
+import { reconcileConfirmedWindow, type ConfirmedUpstreamWindow } from "./confirmed-window.js";
 import {
   createIntervalsBackfillSource,
   DEFAULT_PER_REQUEST_TIMEOUT_MS,
@@ -87,7 +87,7 @@ export function referenceCaptureRunError(error: unknown): ReferenceCaptureRunErr
 export interface ReferenceCaptureRun {
   readonly manifest: ReferenceCaptureManifest;
   readonly report: CaptureReport;
-  readonly upstreamWindow?: UpstreamActivityWindowResult;
+  readonly upstreamWindow?: ConfirmedUpstreamWindow;
 }
 
 export interface RunReferenceCaptureOptions {
@@ -282,7 +282,7 @@ export async function runReferenceCapture(
       }),
     };
     const wellnessArtifactKeys = new Map<string, string>();
-    let upstreamWindow: UpstreamActivityWindowResult | undefined;
+    let upstreamWindow: ConfirmedUpstreamWindow | undefined;
     try {
       if (batch.records.activities.length > 0) {
         await node.importBatchWithReport(
@@ -330,13 +330,17 @@ export async function runReferenceCapture(
         }
       });
       if (batch.activity_inventory.complete) {
-        upstreamWindow = await node.reconcileUpstreamWindow({
-          source: "intervals-icu",
-          oldest: batch.activity_inventory.oldest,
-          newest: batch.activity_inventory.newest,
-          presentExternalIds: batch.activity_inventory.externalIds,
-          retiredAtMs: plan.capture_epoch_ms,
-        });
+        upstreamWindow = await reconcileConfirmedWindow(
+          node,
+          (externalIds) => source.confirmActivities(externalIds, budget),
+          {
+            source: "intervals-icu",
+            oldest: batch.activity_inventory.oldest,
+            newest: batch.activity_inventory.newest,
+            presentExternalIds: batch.activity_inventory.externalIds,
+            retiredAtMs: plan.capture_epoch_ms,
+          },
+        );
       }
     } catch (error) {
       throw new ReferenceCaptureRunError("persistence", { cause: error });

@@ -56,6 +56,16 @@ export function createIntervalsCaptureFake(home: string) {
       );
     }
     if (url.pathname.endsWith("/wellness")) return json([]);
+    const single = /^\/api\/v1\/activity\/([^/]+)$/u.exec(url.pathname)?.[1];
+    if (single !== undefined) {
+      const id = decodeURIComponent(single);
+      const ride = state.rides.find((candidate) => candidate.id === id);
+      if (ride !== undefined) return json(activity(ride));
+      return new Response(JSON.stringify({ status: 404, error: `Activity ${id} not found` }), {
+        status: 404,
+        headers: { "content-type": "application/json;charset=utf-8" },
+      });
+    }
     return json({ status: 404, error: "Not Found" }, 404);
   };
   return {

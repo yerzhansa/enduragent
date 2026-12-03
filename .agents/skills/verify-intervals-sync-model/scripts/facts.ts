@@ -21,7 +21,8 @@ export type FlagName =
   | "ImportRestoresRetired"
   | "ReplanHonoursRetirement"
   | "SettlesReviews"
-  | "ParksReviews";
+  | "ParksReviews"
+  | "ConfirmsMissing";
 
 export type Flags = Record<FlagName, boolean>;
 
@@ -71,6 +72,8 @@ const RETIREMENT = "packages/kernel/src/ingest/upstream-retirement.ts";
 const REPLAN = "packages/kernel/src/ingest/dedup-rekey.ts";
 const IMPORT_FILES = "packages/kernel-node/src/ingest/import-files.ts";
 const SETTLED = "packages/kernel/src/ingest/settled-import.ts";
+const CONFIRMED = "packages/coach/src/confirmed-window.ts";
+const PRESENCE = "packages/sync-intervals-icu/src/activity-presence.ts";
 
 export const FLAGS: readonly FlagFact[] = [
   {
@@ -132,14 +135,18 @@ export const RETIREMENT_FLAGS: readonly FlagFact[] = [
   {
     name: "ReconcilesWindow",
     says: "the capture reconciles the window it fetched",
-    read: (s) => /\bnode\.reconcileUpstreamWindow\(/.test(s.code(s.read(CAPTURE))),
+    read: (s) =>
+      /\breconcileConfirmedWindow\(\s*node\b/.test(s.code(s.read(CAPTURE))) &&
+      /\bnode\.reconcileUpstreamWindow\(/.test(
+        s.code(s.block(CONFIRMED, "export async function reconcileConfirmedWindow(")),
+      ),
   },
   {
     name: "ImportBeforeReconcile",
     says: "the capture imports the listed rides and stores settings, wellness and streams before it reconciles",
     read: (s) => {
       const capture = s.code(s.read(CAPTURE));
-      const reconcile = capture.search(/\bnode\.reconcileUpstreamWindow\(/);
+      const reconcile = capture.search(/\breconcileConfirmedWindow\(\s*node\b/);
       const importing = capture.search(/\bnode\.importBatchWithReport\(/);
       const storing = capture.search(/\bawait\s+store\.transaction\(/);
       return importing >= 0 && storing > importing && reconcile > storing;
@@ -149,7 +156,7 @@ export const RETIREMENT_FLAGS: readonly FlagFact[] = [
     name: "CompleteFetchOnly",
     says: "the capture reconciles only a complete list, and a list is complete only when every row carries an id",
     read: (s) =>
-      /if\s*\(\s*batch\.activity_inventory\.complete\s*\)\s*\{\s*(?:\w+\s*=\s*)?await\s+node\.reconcileUpstreamWindow\(/.test(
+      /if\s*\(\s*batch\.activity_inventory\.complete\s*\)\s*\{\s*(?:\w+\s*=\s*)?await\s+reconcileConfirmedWindow\(/.test(
         s.code(s.read(CAPTURE)),
       ) &&
       /complete:\s*Array\.isArray\(payload\)\s*&&\s*ids\.every\(/.test(
@@ -290,6 +297,26 @@ export const RETIREMENT_FLAGS: readonly FlagFact[] = [
       );
     },
   },
+  {
+    name: "ConfirmsMissing",
+    says: "before it retires a ride the list left out, the capture asks intervals.icu about it and retires it only on a not-found answer for that id; every other answer keeps it",
+    read: (s) => {
+      const confirmed = s.code(s.block(CONFIRMED, "export async function reconcileConfirmedWindow("));
+      const check = s.code(s.block(PRESENCE, "async function check("));
+      const notFound = s.code(s.block(PRESENCE, "export function isActivityNotFound("));
+      return (
+        /const\s*\{\s*missing\s*\}\s*=\s*await\s+node\.planUpstreamWindow\(\s*window\s*\)/.test(confirmed) &&
+        /await\s+confirmActivities\(\s*missing\s*\)/.test(confirmed) &&
+        /const\s+kept\s*=\s*answers\.flatMap\(\s*\(answer\)\s*=>\s*\(?\s*answer\.kind\s*===\s*"deleted"\s*\?\s*\[\s*\]\s*:\s*\[\s*answer\.externalId\s*\]/.test(confirmed) &&
+        /presentExternalIds:\s*\[\s*\.\.\.window\.presentExternalIds\s*,\s*\.\.\.kept\s*\]/.test(confirmed) &&
+        /if\s*\(\s*isActivityNotFound\(\s*response\s*,\s*externalId\s*\)\s*\)\s*return\s*\{\s*kind:\s*"deleted"/.test(check) &&
+        (check.match(/kind:\s*"deleted"/g) ?? []).length === 1 &&
+        /response\.status\s*===\s*404/.test(notFound) &&
+        /body\.status\s*===\s*404/.test(notFound) &&
+        /NOT_FOUND\.exec\(\s*body\.error\s*\)\?\.\[1\]\s*===\s*externalId/.test(notFound)
+      );
+    },
+  },
 ];
 
 // A rule breaks for a cause. A cause with an issue is a known, open finding.
@@ -382,7 +409,7 @@ export const RULES: readonly RuleFact[] = [
 export const RETIREMENT_RULES: readonly RuleFact[] = [
   {
     name: "DeletedRideLeavesAfterFullSync",
-    says: "Once a sync has fully fetched a list of the window with a ride on it, no ride intervals.icu deleted from that window is shown, and none shows a verdict or a note unless its file came back as a new upload.",
+    says: "Once a sync has fully fetched a list of the window with a ride on it, and intervals.icu answered not found for each ride deleted from that window, none of them is shown, and none shows a verdict or a note unless its file came back as a new upload.",
     harm: "A ride deleted on intervals.icu stays on Calendar and Activity review and in the coach's history, or its verdict and note stay on Activity review.",
     breaksWhen: [
       {
@@ -410,8 +437,8 @@ export const RETIREMENT_RULES: readonly RuleFact[] = [
   },
   {
     name: "ReviewIsNeverLost",
-    says: "A verdict or note is deleted only with a ride intervals.icu no longer has in any upload: a wrong list or a date move only hides it.",
-    harm: "A ride hidden by a wrong list or a date move comes back without the verdict and note the athlete wrote.",
+    says: "A verdict or note is deleted only with a ride intervals.icu no longer has in any upload: a wrong answer only hides it.",
+    harm: "A ride hidden by a wrong answer from intervals.icu comes back without the verdict and note the athlete wrote.",
     breaksWhen: [
       {
         when: (f) => f.SettlesReviews && !f.ParksReviews,
@@ -425,7 +452,7 @@ export const RETIREMENT_RULES: readonly RuleFact[] = [
   {
     name: "AnsweredRideIsNotRetired",
     says: "Once an import has stored an answer from intervals.icu, no ride it carried stays retired.",
-    harm: "A ride moved to an older date, or listed again after a wrong list, stays hidden although intervals.icu answered with it.",
+    harm: "A ride hidden by a wrong not-found answer stays hidden although intervals.icu lists it again.",
     breaksWhen: [
       {
         when: (f) => !f.ImportRestoresRetired,
@@ -435,6 +462,34 @@ export const RETIREMENT_RULES: readonly RuleFact[] = [
     ],
     breakWith: [{ ImportRestoresRetired: false }],
     witness: "WitnessAnswerRestores",
+  },
+  {
+    name: "RideOnIntervalsIsNeverRetired",
+    says: "A ride intervals.icu still has never leaves the app: not after a list that leaves it out, and not after its date moved out of the window. The one exception is intervals.icu itself answering that it is not found.",
+    harm: "A ride the athlete still has on intervals.icu disappears from Calendar, Activity review and the coach's history, with its verdict and note.",
+    breaksWhen: [
+      {
+        when: (f) => f.ReconcilesWindow && !f.ConfirmsMissing,
+        fixedWith: { ConfirmsMissing: true },
+        because: "a ride the list leaves out, or whose date moved out of the window, retires without asking intervals.icu",
+      },
+    ],
+    breakWith: [{ ReconcilesWindow: true, ConfirmsMissing: false }],
+    witness: "WitnessPresentAnswer",
+  },
+  {
+    name: "RetiredOnlyOnNotFound",
+    says: "A ride leaves only after intervals.icu answered that it is not found: a failed request, a timeout, an error or any other answer retires nothing.",
+    harm: "A sync that cannot reach intervals.icu, or gets an odd answer, hides rides the athlete still has.",
+    breaksWhen: [
+      {
+        when: (f) => f.ReconcilesWindow && !f.ConfirmsMissing,
+        fixedWith: { ConfirmsMissing: true },
+        because: "a ride the list leaves out retires without an answer about it",
+      },
+    ],
+    breakWith: [{ ReconcilesWindow: true, ConfirmsMissing: false }],
+    witness: "WitnessUnclearAnswer",
   },
   {
     name: "PartialListRetiresNothing",
@@ -561,7 +616,7 @@ export const RETIREMENT_STEPS: Record<string, string> = {
   AthleteWritesVerdict: "the athlete writes a verdict or a note on a ride in Activity review",
   SyncFetches: "a sync lists the window's activities (complete, a complete-looking list that leaves rides out, partial, or failed)",
   SyncImports: "the sync imports the listed rides and stores settings, wellness and streams (capture.ts)",
-  SyncReconciles: "the sync reconciles the window (reconcileUpstreamWindow)",
+  SyncReconciles: "the sync asks intervals.icu about each ride the list left out, retires the ones it answers not found for, stores the ones it answers with on their date, and reconciles the window (reconcileConfirmedWindow)",
   CaptureFails: "a store step fails and the capture stops (ReferenceCaptureRunError persistence)",
   AuditLists: "an answer lists rides outside the window (the CLI history audit, runActivityAuditPages)",
   StoreRebuilds: "a later import or rename rebuilds the derived rows (runGlobalReplan)",
@@ -641,7 +696,13 @@ export const COVERED: readonly Covered[] = [
   { file: INVENTORY, needle: "export function inventoryActivityWindow(", kind: "block", models: "SyncFetches (complete or partial); CompleteFetchOnly" },
   { file: CAPTURE, needle: "await node.importBatchWithReport(", kind: "statement", models: "SyncImports; ImportBeforeReconcile" },
   { file: CAPTURE, needle: "if (batch.activity_inventory.complete) {", kind: "block", models: "SyncReconciles (after the import and the store transaction); ReconcilesWindow; CompleteFetchOnly; ImportBeforeReconcile" },
-  { file: STORE_RUNTIME, needle: "if (upstreamWindow !== undefined && upstreamWindow.skipped !== null) {", kind: "block", models: "SyncReconciles (a skipped reconcile is logged with its reason)" },
+  { file: STORE_RUNTIME, needle: "private logUpstreamWindow(", kind: "block", models: "SyncReconciles (a skipped reconcile, unclear answers and rides that did not land are logged)" },
+  { file: CONFIRMED, needle: "export async function reconcileConfirmedWindow(", kind: "block", models: "SyncReconciles (plan, ask, import the rides intervals.icu answers with, reconcile with every id not answered not found); ConfirmsMissing" },
+  { file: PRESENCE, needle: "export function isActivityNotFound(", kind: "block", models: "SyncReconciles (the not-found answer: status 404, JSON, the same id); ConfirmsMissing" },
+  { file: PRESENCE, needle: "async function check(", kind: "block", models: "SyncReconciles (one GET per ride; deleted, present or unclear); ConfirmsMissing" },
+  { file: PRESENCE, needle: "async function confirmActivities(", kind: "block", models: "SyncReconciles (asking stops at the first failure or the budget: errs)" },
+  { file: PRESENCE, needle: "async function land(", kind: "block", models: "SyncReconciles (a ride intervals.icu answers with lands on its date, or stays: landed)" },
+  { file: REPLAN, needle: "export async function planUpstreamActivityWindow(", kind: "block", models: "SyncReconciles (the rides the reconcile would retire, and the skip guards)" },
   { file: RETIREMENT, needle: "function retirementSkip(", kind: "block", models: "SyncReconciles (an empty list, or one that would retire most of the window); SkipsEmptyList" },
   { file: RETIREMENT, needle: "export function planRetirement(", kind: "block", models: "SyncReconciles and SyncImports (retire and restore); WindowBounded; SkipsEmptyList; ImportRestoresRetired" },
   { file: RETIREMENT, needle: "export async function writeRetirementInTransaction(", kind: "block", models: "SyncReconciles; SyncImports and AuditLists (restore); ImportRestoresRetired" },

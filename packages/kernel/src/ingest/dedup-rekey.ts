@@ -52,6 +52,7 @@ import {
   writeRetirementInTransaction,
   type UpstreamActivityWindow,
   type UpstreamActivityWindowResult,
+  type UpstreamWindowSkip,
 } from "./upstream-retirement.js";
 
 export {
@@ -89,7 +90,13 @@ export {
   settleRideStateInTransaction,
   type UpstreamActivityWindow,
   type UpstreamActivityWindowResult,
+  type UpstreamWindowSkip,
 } from "./upstream-retirement.js";
+
+export interface UpstreamWindowPlan {
+  readonly missing: readonly string[];
+  readonly skipped: UpstreamWindowSkip | null;
+}
 
 function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -726,4 +733,16 @@ export async function reconcileUpstreamActivityWindow(
   const result = await runGlobalReplan({ kind: "upstream-window", window }, deps);
   if (result.kind !== "upstream-window") throw new Error("global replan result invariant mismatch");
   return result.result;
+}
+
+export async function planUpstreamActivityWindow(
+  window: UpstreamActivityWindow,
+  deps: Pick<ImportReportDeps, "store">,
+): Promise<UpstreamWindowPlan> {
+  const plan = planRetirement(
+    window,
+    await readSelectedSourceRows(deps.store),
+    await readRetirementRows(deps.store),
+  );
+  return { missing: plan.retire.map((row) => row.external_id).sort(), skipped: plan.skipped };
 }

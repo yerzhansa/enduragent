@@ -122,8 +122,27 @@ export interface IntervalsIcuSource extends SyncSource {
   pull(watermark: SourceWatermark, budget: SyncBudget): AsyncIterable<IntervalsIcuArtifact>;
 }
 
+export type ActivityCheckFailure = "request" | "status" | "not-found-shape" | "answer" | "budget";
+
+export type ActivityPresence =
+  | { readonly kind: "deleted"; readonly externalId: string }
+  | {
+      readonly kind: "present";
+      readonly externalId: string;
+      readonly platform: PlatformImportArtifact | null;
+    }
+  | {
+      readonly kind: "unconfirmed";
+      readonly externalId: string;
+      readonly reason: ActivityCheckFailure;
+    };
+
 export interface IntervalsIcuCaptureSource extends IntervalsIcuSource {
   captureReference(plan: ReferenceCapturePlan, budget: SyncBudget): Promise<ReferenceCaptureBatch>;
+  confirmActivities(
+    externalIds: readonly string[],
+    budget: SyncBudget,
+  ): Promise<readonly ActivityPresence[]>;
   deriveReferenceCaptureMembers(
     plan: ReferenceCapturePlan,
     endpointPayloads: readonly ReferenceCaptureEndpointPayload[],

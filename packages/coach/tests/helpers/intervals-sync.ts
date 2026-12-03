@@ -36,11 +36,15 @@ export type Row = Record<string, unknown>;
 
 export type ActivitiesAnswer = "listed" | "fails" | "row-without-id";
 
+export type ActivityAnswer = "observed" | "fails" | "generic-not-found";
+
 export interface FakeIntervals {
   readonly fetch: typeof globalThis.fetch;
   readonly bulkRequests: string[][];
+  readonly activityRequests: string[];
   rides: Row[];
   activities: ActivitiesAnswer;
+  activity: ActivityAnswer;
   wellnessFails: boolean;
 }
 
@@ -80,6 +84,17 @@ function json(value: unknown, status = 200): Response {
   return new Response(JSON.stringify(value), {
     status,
     headers: { "content-type": "application/json" },
+  });
+}
+
+function activityAnswer(state: FakeIntervals, id: string): Response {
+  if (state.activity === "fails") return json({ status: 500, error: "Server Error" }, 500);
+  if (state.activity === "generic-not-found") return json({ status: 404, error: "Not Found" }, 404);
+  const ride = state.rides.find((row) => row.id === id);
+  if (ride !== undefined) return json(ride);
+  return new Response(JSON.stringify({ status: 404, error: `Activity ${id} not found` }), {
+    status: 404,
+    headers: { "content-type": "application/json;charset=utf-8" },
   });
 }
 
@@ -127,6 +142,7 @@ export function fakeIntervals(
   leaveOut: readonly string[] = [],
 ): FakeIntervals {
   const bulkRequests: string[][] = [];
+  const activityRequests: string[] = [];
   const state: FakeIntervals = {
     fetch: async (input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
@@ -188,11 +204,19 @@ export function fakeIntervals(
       if (url.pathname.endsWith("/wellness")) {
         return state.wellnessFails ? json({ status: 500, error: "Server Error" }, 500) : json([]);
       }
+      const single = /^\/api\/v1\/activity\/([^/]+)$/u.exec(url.pathname);
+      if (single?.[1] !== undefined) {
+        const id = decodeURIComponent(single[1]);
+        activityRequests.push(id);
+        return activityAnswer(state, id);
+      }
       return new Response("", { status: 404 });
     },
     bulkRequests,
+    activityRequests,
     rides: [...rides],
     activities: "listed",
+    activity: "observed",
     wellnessFails: false,
   };
   return state;

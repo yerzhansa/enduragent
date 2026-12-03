@@ -20,7 +20,6 @@ import {
   type SqlReadStore,
   type SyncBudget,
 } from "@enduragent/kernel/store";
-import type { UpstreamActivityWindowResult } from "@enduragent/kernel/ingest";
 import type { ReferenceCaptureManifest } from "@enduragent/kernel/reference/capture";
 import type { ProducedLocalBundle } from "@enduragent/kernel/reference/local-bundle";
 import type { AthleteHome } from "@enduragent/kernel-node/home";
@@ -46,6 +45,7 @@ import {
   runReferenceCapture,
 } from "./capture.js";
 import { createLocalBundleProducer } from "./local-bundle-producer.js";
+import type { ConfirmedUpstreamWindow } from "./confirmed-window.js";
 import { captureRpcCall, currentRpcMethod } from "./rpc-diagnostics.js";
 import type { CoachStoreWriterContext } from "./runtime.js";
 import {
@@ -78,7 +78,7 @@ export interface StoreWindowResult {
 export interface WindowCapture {
   readonly manifest: ReferenceCaptureManifest;
   readonly report?: CaptureReport;
-  readonly upstreamWindow?: UpstreamActivityWindowResult;
+  readonly upstreamWindow?: ConfirmedUpstreamWindow;
 }
 
 interface PublishedCapture {
@@ -611,11 +611,7 @@ LIMIT 1`,
       if (captureResult.status === "fulfilled" && captureResult.value !== undefined) {
         const { manifest, report, upstreamWindow } = captureResult.value;
         if (report !== undefined) this.logLaneLosses(report);
-        if (upstreamWindow !== undefined && upstreamWindow.skipped !== null) {
-          this.logger.warn("upstream_window_reconcile_skipped", undefined, {
-            reason: upstreamWindow.skipped,
-          });
-        }
+        if (upstreamWindow !== undefined) this.logUpstreamWindow(upstreamWindow);
         try {
           await this.dependencies.refreshCurves({
             env: this.options.env,
@@ -666,6 +662,25 @@ LIMIT 1`,
       admissionSignal.removeEventListener("abort", abortWindow);
       if (this.activeLedger === ledger) this.activeLedger = undefined;
       if (this.activeController === controller) this.activeController = undefined;
+    }
+  }
+
+  private logUpstreamWindow(upstreamWindow: ConfirmedUpstreamWindow): void {
+    if (upstreamWindow.skipped !== null) {
+      this.logger.warn("upstream_window_reconcile_skipped", undefined, {
+        reason: upstreamWindow.skipped,
+      });
+    }
+    if (upstreamWindow.unconfirmed.length > 0) {
+      this.logger.warn("upstream_window_retirement_unconfirmed", undefined, {
+        count: upstreamWindow.unconfirmed.length,
+        reasons: [...new Set(upstreamWindow.unconfirmed)].sort().join(","),
+      });
+    }
+    if (upstreamWindow.unlanded > 0) {
+      this.logger.warn("upstream_window_moved_ride_not_stored", undefined, {
+        count: upstreamWindow.unlanded,
+      });
     }
   }
 

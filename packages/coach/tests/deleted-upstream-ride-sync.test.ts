@@ -7,19 +7,17 @@ import {
   type PlanWorkoutRecord,
 } from "@enduragent/kernel/planning";
 import { writeReferenceCaptureSidecars } from "@enduragent/kernel-node/capture-manifest";
-import { createNodeImportRuntime, importFilesWithReport } from "@enduragent/kernel-node/ingest";
+import { importFilesWithReport } from "@enduragent/kernel-node/ingest";
 import { typedInActivity } from "../../sync-intervals-icu/tests/fixtures/typed-in-activity.js";
-import { createIntervalsBackfillSource, runActivityAuditPages } from "../src/backfill.js";
 import { fitFile } from "./helpers/fit-file.js";
 import {
-  API_KEY,
-  ATHLETE_ID,
   SYNC_NOW,
   fakeIntervals,
   openSyncingCoach,
   rideWithFile,
   syncHome,
   type ActivitiesAnswer,
+  type ActivityAnswer,
   type FakeIntervals,
   type SyncingCoach,
 } from "./helpers/intervals-sync.js";
@@ -441,7 +439,7 @@ JOIN workout w ON w.dedup_cluster_id = c.member_id`,
       rideWithFile("i81", "1998-07-13"),
       typedInActivity("i83", "1998-07-15"),
     ]);
-    const { home, coach } = await coachFor(intervals);
+    const { coach } = await coachFor(intervals);
     expect(await coach.sync()).toEqual(SYNCED);
     const kept = await coach.sessionOf("i81");
     const moved = await coach.sessionOf("i83");
@@ -453,50 +451,12 @@ JOIN workout w ON w.dedup_cluster_id = c.member_id`,
     ]);
     intervals.rides = [rideWithFile("i81", "1998-07-13"), typedInActivity("i83", "1998-03-01")];
     expect(await coach.sync()).toEqual(SYNCED);
-    return { home, coach, intervals, kept };
+    return { coach, intervals, kept };
   }
 
-  it("is hidden with its verdict and note kept aside when its date moves out of the window, and frees its planned workout", async () => {
-    const { coach, kept } = await movedOutOfWindow();
-
-    expect(await coach.rides("1998-03-01", "1998-03-01"), "the moved ride's new date").toEqual([]);
-    expect(await shownIds(coach), "the rides in the window").toEqual(["i81"]);
-    expect(
-      await coach.store.all(`SELECT r.note FROM activity_review r
-JOIN parked_ride_review p ON p.parking_key = r.activity_id`),
-      "the moved ride's note while it is hidden",
-    ).toEqual([{ note: "Synthetic commute note" }]);
-    expect(
-      (await coach.store.all("SELECT activity_id FROM plan_workout_match")).map(
-        (row) => row.activity_id,
-      ),
-      "the planned workouts matched to a ride",
-    ).toEqual([kept]);
-  });
-
-  it("comes back on its new date with its verdict and note when the history audit lists it", async () => {
-    const { home, coach, intervals } = await movedOutOfWindow();
-    const node = createNodeImportRuntime({ archiveDir: home.archiveDir, store: coach.store });
-    let monotonic = 0;
-    const clock = { now: () => SYNC_NOW, monotonicNow: () => (monotonic += 250) };
-    await runActivityAuditPages({
-      store: coach.store,
-      node,
-      source: createIntervalsBackfillSource({
-        apiKey: API_KEY,
-        athleteId: ATHLETE_ID,
-        historyNewestDate: "1998-07-18",
-        minRequestIntervalMs: 250,
-        archive: node.archive,
-        clock,
-        sleep: async () => {},
-        baseFetch: intervals.fetch,
-      }),
-      clock,
-      historyOldestDate: "1998-01-01",
-      historyNewestDate: "1998-07-18",
-      calendarTimeZone: "UTC",
-    });
+  it("stays on its new date with its verdict, note and plan match when its date moves out of the window", async () => {
+    const { coach, intervals, kept } = await movedOutOfWindow();
+    const moved = await coach.sessionOf("i83");
 
     expect(
       (await coach.rides("1998-03-01", "1998-03-01")).map((ride) => ride.intervalsActivityId),
@@ -506,7 +466,72 @@ JOIN parked_ride_review p ON p.parking_key = r.activity_id`),
     expect(await reviewOf(coach, "i83"), "the moved ride's review").toMatchObject({
       review: { verdict: { state: "kept" }, note: { text: "Synthetic commute note" } },
     });
+    expect(
+      (await coach.store.all("SELECT activity_id FROM plan_workout_match"))
+        .map((row) => row.activity_id)
+        .sort(),
+      "the planned workouts matched to a ride",
+    ).toEqual([kept, moved].sort());
+    expect(intervals.activityRequests, "the rides the sync asked intervals.icu about").toEqual([
+      "i83",
+    ]);
+
+    expect(await coach.sync(), "the sync after the move").toEqual(SYNCED);
+    expect(intervals.activityRequests, "the rides the next sync asked about").toEqual(["i83"]);
+    expect(
+      (await coach.rides("1998-03-01", "1998-03-01")).map((ride) => ride.intervalsActivityId),
+    ).toEqual(["i83"]);
   });
+
+  it("leaves once intervals.icu answers that the activity is not found", async () => {
+    const intervals = fakeIntervals([
+      rideWithFile("i81", "1998-07-13"),
+      rideWithFile("i82", "1998-07-14"),
+    ]);
+    const { coach } = await coachFor(intervals);
+    expect(await coach.sync()).toEqual(SYNCED);
+    expect(intervals.activityRequests, "the rides a sync with nothing missing asked about").toEqual(
+      [],
+    );
+
+    intervals.rides = intervals.rides.filter((ride) => ride.id !== "i82");
+    expect(await coach.sync()).toEqual(SYNCED);
+
+    expect(intervals.activityRequests, "the rides the sync asked intervals.icu about").toEqual([
+      "i82",
+    ]);
+    expect(await shownIds(coach), "the rides after the not-found answer").toEqual(["i81"]);
+    expect(await coach.sessionOf("i82")).toBeNull();
+  });
+
+  it.each<readonly [string, ActivityAnswer]>([
+    ["fails", "fails"],
+    ["answers 404 without naming the activity", "generic-not-found"],
+  ])(
+    "stays while asking intervals.icu about it %s, and leaves once it answers not found",
+    async (_case, answer) => {
+      const intervals = fakeIntervals([
+        rideWithFile("i81", "1998-07-13"),
+        rideWithFile("i82", "1998-07-14"),
+      ]);
+      const { coach } = await coachFor(intervals);
+      expect(await coach.sync()).toEqual(SYNCED);
+      await reviewRide(coach, await coach.sessionOf("i82"), "Synthetic note on i82");
+
+      intervals.rides = intervals.rides.filter((ride) => ride.id !== "i82");
+      intervals.activity = answer;
+      expect(await coach.sync()).toEqual(SYNCED);
+      expect(await shownIds(coach), "the rides after an unclear answer").toEqual(["i81", "i82"]);
+      expect(await reviewOf(coach, "i82")).toMatchObject({
+        review: { verdict: { state: "kept" }, note: { text: "Synthetic note on i82" } },
+      });
+      expect(intervals.activityRequests, "the rides the sync asked about").toEqual(["i82"]);
+
+      intervals.activity = "observed";
+      expect(await coach.sync()).toEqual(SYNCED);
+      expect(await shownIds(coach), "the rides after the not-found answer").toEqual(["i81"]);
+    },
+  );
 
   it.each<readonly [string, readonly string[]]>([
     ["lists no ride", []],
@@ -524,6 +549,7 @@ JOIN parked_ride_review p ON p.parking_key = r.activity_id`),
     expect(await coach.sync()).toEqual(SYNCED);
 
     expect(await shownIds(coach), "the rides after the suspicious list").toEqual(ids);
+    expect(intervals.activityRequests, "the rides the sync asked about").toEqual([]);
     expect(await reviewOf(coach, "i85")).toMatchObject({
       review: { verdict: { state: "kept" }, note: { text: "Synthetic note on i85" } },
     });
