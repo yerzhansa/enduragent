@@ -504,7 +504,7 @@ describe("Plan creation's FTP question", () => {
     const test = await harness(estimate);
     await test.answerAll([...fitnessAnswers, noRestriction, ftp({ kind: "test-first" })]);
     const { card, draft } = await test.preview();
-    expect(draft.builderVersion).toBe("4");
+    expect(draft.builderVersion).toBe("5");
     expect(draft.weeks[0]?.workouts).toMatchObject([
       { name: "FTP test", kind: "ftp-test", date: today, minutes: 60 },
       { name: "Endurance ride", date: "1998-01-07" },
