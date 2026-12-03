@@ -9,7 +9,9 @@ import {
   LEGACY_PLAN_TOOL_NAMES,
   desktopSport,
   planCreationPort,
+  withDesktopPlanCreation,
 } from "../src/desktop-plan-creation-rules.js";
+import { oneFtpCyclingSport } from "../src/one-ftp-coach.js";
 
 const roots: string[] = [];
 
@@ -50,6 +52,22 @@ describe("desktop Chat's one way into Plan creation", () => {
       "a request for a plan goes to `start_plan_creation`",
     );
     expect(desktopSport.skills["one-ftp"]).toBeDefined();
+  });
+
+  it("rewrites the coach's words the same way from a Windows checkout's line endings", () => {
+    const crlf = (text: string): string => text.replace(/\n/gu, "\r\n");
+    const windows = {
+      ...oneFtpCyclingSport,
+      soul: crlf(oneFtpCyclingSport.soul),
+      skills: Object.fromEntries(
+        Object.entries(oneFtpCyclingSport.skills).map(([key, text]) => [key, crlf(text)]),
+      ),
+    };
+
+    const sport = withDesktopPlanCreation(windows);
+
+    expect(sport.soul).toBe(desktopSport.soul);
+    expect(sport.skills).toEqual(desktopSport.skills);
   });
 
   it("leaves the shared cycling coach, and so the npm bot and CLI, unchanged", () => {

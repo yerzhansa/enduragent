@@ -60,11 +60,15 @@ const SKILL_REWRITES: Readonly<Record<string, readonly Rewrite[]>> = {
   ],
 };
 
+function withLfLineEndings(text: string): string {
+  return text.replace(/\r\n/gu, "\n");
+}
+
 function rewrite(text: string, rewrites: readonly Rewrite[], where: string): string {
   return rewrites.reduce((current, [from, to]) => {
     if (!current.includes(from)) throw new Error(`${where} no longer contains: ${from}`);
     return current.replace(from, to);
-  }, text);
+  }, withLfLineEndings(text));
 }
 
 export function withDesktopPlanCreation<T extends Sport>(sport: T): T {
