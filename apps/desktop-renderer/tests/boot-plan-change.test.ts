@@ -213,6 +213,7 @@ const SILENT_USAGE_VIEW = {
   noticePending: false,
   noticeAcknowledged: false,
   lock: null,
+  checkInOffBy: null,
 };
 
 beforeEach(async () => {

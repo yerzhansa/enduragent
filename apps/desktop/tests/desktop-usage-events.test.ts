@@ -128,6 +128,7 @@ describe("desktop usage events notice", () => {
       noticePending: true,
       noticeAcknowledged: false,
       lock: null,
+      checkInOffBy: null,
     });
     test.call(DESKTOP_USAGE_EVENTS_READ_CHANNEL);
     test.call(DESKTOP_USAGE_EVENTS_RECORD_CHANNEL, {
@@ -239,6 +240,7 @@ describe("desktop usage events locked off", () => {
         noticePending: false,
         noticeAcknowledged: false,
         lock,
+        checkInOffBy: null,
       });
       expect(test.call(DESKTOP_USAGE_EVENTS_CHANGE_CHANNEL, { kind: "acknowledge" })).toMatchObject(
         { noticeAcknowledged: false },
@@ -247,6 +249,28 @@ describe("desktop usage events locked off", () => {
       await test.settled();
       expect(test.sent).toEqual([]);
       test.usage.close();
+    }
+  });
+});
+
+describe("desktop usage events with the daily check-in off", () => {
+  it("names ENDURAGENT_NO_USAGE_PING=1 only when it turns the check-in off", () => {
+    const off = harness({
+      environment: { [USAGE_EVENTS_ENDPOINT_VARIABLE]: LOOPBACK, ENDURAGENT_NO_USAGE_PING: "1" },
+    });
+    expect(off.call(DESKTOP_USAGE_EVENTS_READ_CHANNEL)).toMatchObject({
+      checkInOffBy: "ENDURAGENT_NO_USAGE_PING=1",
+    });
+    off.usage.close();
+    for (const value of ["0", "", "true"]) {
+      const on = harness({
+        environment: {
+          [USAGE_EVENTS_ENDPOINT_VARIABLE]: LOOPBACK,
+          ENDURAGENT_NO_USAGE_PING: value,
+        },
+      });
+      expect(on.call(DESKTOP_USAGE_EVENTS_READ_CHANNEL)).toMatchObject({ checkInOffBy: null });
+      on.usage.close();
     }
   });
 });
@@ -304,8 +328,16 @@ describe("desktop usage events contract", () => {
       noticePending: false,
       noticeAcknowledged: true,
       lock: { kind: "variable", variable: "DO_NOT_TRACK=1" },
+      checkInOffBy: "ENDURAGENT_NO_USAGE_PING=1",
     };
     expect(parseUsageEventsView(view)).toEqual(view);
+    expect(parseUsageEventsView({ ...view, checkInOffBy: null })).toEqual({
+      ...view,
+      checkInOffBy: null,
+    });
+    expect(parseUsageEventsView({ ...view, checkInOffBy: "no ping please" })).toBeUndefined();
+    const { checkInOffBy: _checkInOffBy, ...withoutCheckIn } = view;
+    expect(parseUsageEventsView(withoutCheckIn)).toBeUndefined();
     expect(parseUsageEventsView({ ...view, extra: 1 })).toBeUndefined();
     expect(
       parseUsageEventsView({ ...view, lock: { kind: "variable", variable: "do not track" } }),
@@ -333,6 +365,7 @@ describe("desktop usage events preload bridge", () => {
       noticePending: true,
       noticeAcknowledged: false,
       lock: null,
+      checkInOffBy: null,
     };
     const invoke = vi.fn(async (channel: string) =>
       channel === DESKTOP_USAGE_EVENTS_RECORD_CHANNEL ? undefined : view,

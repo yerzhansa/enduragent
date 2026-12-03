@@ -10327,6 +10327,22 @@
     "setup.usage.managed": {
       "sourceHash": "601c7d0c1c4d9854bf74baa4610dcc1e25a3492fa1ea9d6eb72c3ebf3fe1eca1",
       "translatedBy": "model"
+    },
+    "setup.usage.offNoCheckIn": {
+      "sourceHash": "3530e5075f5ae6cbde1111ead159e7ee8a757e94f5342fcf1ef8b213263674ef",
+      "translatedBy": "model"
+    },
+    "chat.usage.offNoCheckIn": {
+      "sourceHash": "3530e5075f5ae6cbde1111ead159e7ee8a757e94f5342fcf1ef8b213263674ef",
+      "translatedBy": "model"
+    },
+    "settings.privacy.usage.offNoCheckIn": {
+      "sourceHash": "3612a36bde655ca9e3760c0a9513765d93b68818a0f34622d774a81a2f170da5",
+      "translatedBy": "model"
+    },
+    "settings.privacy.usage.managedNoCheckIn": {
+      "sourceHash": "23c398b3060c2ca27aae0686d1bd15f66a0bb28bf357fb9a0e15a043721383e5",
+      "translatedBy": "model"
     }
   }
 }

@@ -2,7 +2,13 @@ import { usePhrasebook } from "@enduragent/i18n/react";
 import type { ReactElement } from "react";
 import { setupUsageNoticeVisible } from "../../state/usage-slice";
 import { useEnduragentStore } from "../../state/store";
-import { SETUP_USAGE_COPY, setupUsageManaged, USAGE_LINK_CLASS, USAGE_PRIVACY_HREF } from "./copy";
+import {
+  SETUP_USAGE_COPY,
+  setupUsageManaged,
+  setupUsageOffNoCheckIn,
+  USAGE_LINK_CLASS,
+  USAGE_PRIVACY_HREF,
+} from "./copy";
 
 const SEPARATOR = " · ";
 
@@ -53,7 +59,11 @@ export function SetupUsageNotice(): ReactElement | null {
         </>
       ) : (
         <>
-          {say(SETUP_USAGE_COPY.off)}{" "}
+          {say(
+            view.checkInOffBy === null
+              ? SETUP_USAGE_COPY.off
+              : setupUsageOffNoCheckIn(view.checkInOffBy),
+          )}{" "}
           <button
             type="button"
             className={USAGE_LINK_CLASS}

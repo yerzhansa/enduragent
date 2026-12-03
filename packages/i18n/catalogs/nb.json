@@ -427,7 +427,9 @@
       "title": "Personvern",
       "usage": {
         "managed": "Av fordi {{variable}} er satt på denne datamaskinen. Bare et daglig signal sendes fortsatt. Endre det utenfor {{product}}.",
+        "managedNoCheckIn": "Av fordi {{variable}} er satt på denne datamaskinen. Det daglige signalet er også av ({{checkInVariable}}). Endre det utenfor {{product}}.",
         "off": "Av. Bare et daglig signal sendes fortsatt: appversjonen, ditt OS og en tilfeldig ID.",
+        "offNoCheckIn": "Av. Det daglige signalet er også av ({{variable}}).",
         "on": "Anonyme tellinger som viser oss hva vi kan forbedre.",
         "title": "Del bruksdata"
       },
@@ -1283,6 +1285,7 @@
       "managed": "Bruksdata er av fordi {{variable}} er satt på denne datamaskinen.",
       "notice": "{{product}} sender anonyme bruksdata, for eksempel hvilke sider du åpner, slik at vi ser hva vi kan forbedre. Den sender aldri meldingene dine, planen din, turene dine eller nøkler.",
       "off": "Bruksdata er av. Bare et daglig signal sendes fortsatt: appversjonen, ditt OS og en tilfeldig ID.",
+      "offNoCheckIn": "Bruksdata er av. Det daglige signalet er også av ({{variable}}).",
       "turnOff": "Slå av",
       "turnOn": "Slå på igjen"
     }
@@ -1943,6 +1946,7 @@
       "details": "Hva vi sender",
       "later": "Endre det når som helst under Innstillinger › Personvern.",
       "off": "Bruksdata er av. Bare et daglig signal sendes fortsatt: appversjonen, ditt OS og en tilfeldig ID.",
+      "offNoCheckIn": "Bruksdata er av. Det daglige signalet er også av ({{variable}}).",
       "ok": "OK",
       "title": "{{product}} sender nå anonyme bruksdata",
       "turnOff": "Slå av",

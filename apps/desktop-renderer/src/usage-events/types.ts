@@ -10,6 +10,7 @@ export interface UsageEventsView {
   readonly noticePending: boolean;
   readonly noticeAcknowledged: boolean;
   readonly lock: UsageEventsLock | null;
+  readonly checkInOffBy: string | null;
 }
 
 export type UsageEventsChange =

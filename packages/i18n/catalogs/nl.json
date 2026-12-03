@@ -427,7 +427,9 @@
       "title": "Privacy",
       "usage": {
         "managed": "Uit omdat {{variable}} op deze computer is ingesteld. Alleen een dagelijks signaal wordt nog verstuurd. Wijzig dit buiten {{product}}.",
+        "managedNoCheckIn": "Uit omdat {{variable}} op deze computer is ingesteld. Het dagelijkse signaal staat ook uit ({{checkInVariable}}). Wijzig dit buiten {{product}}.",
         "off": "Uit. Alleen een dagelijks signaal wordt nog verstuurd: de appversie, je OS en een willekeurige ID.",
+        "offNoCheckIn": "Uit. Het dagelijkse signaal staat ook uit ({{variable}}).",
         "on": "Anonieme tellingen die ons laten zien wat we kunnen verbeteren.",
         "title": "Gebruiksgegevens delen"
       },
@@ -1283,6 +1285,7 @@
       "managed": "Gebruiksgegevens staan uit omdat {{variable}} op deze computer is ingesteld.",
       "notice": "{{product}} verstuurt anonieme gebruiksgegevens, zoals welke pagina's je opent, zodat we zien wat we kunnen verbeteren. Het verstuurt nooit je berichten, trainingsschema, ritten of sleutels.",
       "off": "Gebruiksgegevens staan uit. Alleen een dagelijks signaal wordt nog verstuurd: de appversie, je OS en een willekeurige ID.",
+      "offNoCheckIn": "Gebruiksgegevens staan uit. Het dagelijkse signaal staat ook uit ({{variable}}).",
       "turnOff": "Uitschakelen",
       "turnOn": "Weer inschakelen"
     }
@@ -1943,6 +1946,7 @@
       "details": "Wat we versturen",
       "later": "Wijzig dit wanneer je wilt in Instellingen › Privacy.",
       "off": "Gebruiksgegevens staan uit. Alleen een dagelijks signaal wordt nog verstuurd: de appversie, je OS en een willekeurige ID.",
+      "offNoCheckIn": "Gebruiksgegevens staan uit. Het dagelijkse signaal staat ook uit ({{variable}}).",
       "ok": "OK",
       "title": "{{product}} verstuurt nu anonieme gebruiksgegevens",
       "turnOff": "Uitschakelen",

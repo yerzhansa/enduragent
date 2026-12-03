@@ -433,7 +433,9 @@
       "title": "Prywatność",
       "usage": {
         "managed": "Wyłączone, ponieważ na tym komputerze ustawiono {{variable}}. Nadal wysyłany jest tylko codzienny sygnał. Zmień to poza {{product}}.",
+        "managedNoCheckIn": "Wyłączone, ponieważ na tym komputerze ustawiono {{variable}}. Codzienny sygnał też jest wyłączony ({{checkInVariable}}). Zmień to poza {{product}}.",
         "off": "Wyłączone. Nadal wysyłany jest tylko codzienny sygnał: wersja aplikacji, twój OS i losowe ID.",
+        "offNoCheckIn": "Wyłączone. Codzienny sygnał też jest wyłączony ({{variable}}).",
         "on": "Anonimowe liczby, które pokazują nam, co poprawić.",
         "title": "Udostępniaj dane o użytkowaniu"
       },
@@ -1295,6 +1297,7 @@
       "managed": "Dane o użytkowaniu są wyłączone, ponieważ na tym komputerze ustawiono {{variable}}.",
       "notice": "{{product}} wysyła anonimowe dane o użytkowaniu, np. które strony otwierasz, abyśmy wiedzieli, co poprawić. Nigdy nie wysyła twoich wiadomości, planu, jazd ani kluczy.",
       "off": "Dane o użytkowaniu są wyłączone. Nadal wysyłany jest tylko codzienny sygnał: wersja aplikacji, twój OS i losowe ID.",
+      "offNoCheckIn": "Dane o użytkowaniu są wyłączone. Codzienny sygnał też jest wyłączony ({{variable}}).",
       "turnOff": "Wyłącz",
       "turnOn": "Włącz ponownie"
     }
@@ -1977,6 +1980,7 @@
       "details": "Co wysyłamy",
       "later": "Zmień to w dowolnej chwili w Ustawienia › Prywatność.",
       "off": "Dane o użytkowaniu są wyłączone. Nadal wysyłany jest tylko codzienny sygnał: wersja aplikacji, twój OS i losowe ID.",
+      "offNoCheckIn": "Dane o użytkowaniu są wyłączone. Codzienny sygnał też jest wyłączony ({{variable}}).",
       "ok": "OK",
       "title": "{{product}} wysyła teraz anonimowe dane o użytkowaniu",
       "turnOff": "Wyłącz",

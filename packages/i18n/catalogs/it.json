@@ -427,7 +427,9 @@
       "title": "Privacy",
       "usage": {
         "managed": "Disattivato perché su questo computer è impostata {{variable}}. Viene ancora inviato solo un segnale giornaliero. Modificalo al di fuori di {{product}}.",
+        "managedNoCheckIn": "Disattivato perché su questo computer è impostata {{variable}}. Anche il segnale giornaliero è disattivato ({{checkInVariable}}). Modificalo al di fuori di {{product}}.",
         "off": "Disattivato. Viene ancora inviato solo un segnale giornaliero: la versione dell’app, il tuo OS e un ID casuale.",
+        "offNoCheckIn": "Disattivato. Anche il segnale giornaliero è disattivato ({{variable}}).",
         "on": "Conteggi anonimi che ci mostrano cosa migliorare.",
         "title": "Condividi dati di utilizzo"
       },
@@ -1283,6 +1285,7 @@
       "managed": "I dati di utilizzo sono disattivati perché su questo computer è impostata {{variable}}.",
       "notice": "{{product}} invia dati di utilizzo anonimi, ad esempio quali pagine apri, così possiamo capire cosa migliorare. Non invia mai i tuoi messaggi, il tuo piano, le tue uscite o le tue chiavi.",
       "off": "I dati di utilizzo sono disattivati. Viene ancora inviato solo un segnale giornaliero: la versione dell’app, il tuo OS e un ID casuale.",
+      "offNoCheckIn": "I dati di utilizzo sono disattivati. Anche il segnale giornaliero è disattivato ({{variable}}).",
       "turnOff": "Disattiva",
       "turnOn": "Riattiva"
     }
@@ -1943,6 +1946,7 @@
       "details": "Cosa inviamo",
       "later": "Cambialo in qualsiasi momento in Impostazioni › Privacy.",
       "off": "I dati di utilizzo sono disattivati. Viene ancora inviato solo un segnale giornaliero: la versione dell’app, il tuo OS e un ID casuale.",
+      "offNoCheckIn": "I dati di utilizzo sono disattivati. Anche il segnale giornaliero è disattivato ({{variable}}).",
       "ok": "OK",
       "title": "{{product}} ora invia dati di utilizzo anonimi",
       "turnOff": "Disattiva",

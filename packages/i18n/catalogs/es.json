@@ -427,7 +427,9 @@
       "title": "Privacidad",
       "usage": {
         "managed": "Desactivado porque {{variable}} está definida en este ordenador. Solo se sigue enviando una señal diaria. Cámbialo fuera de {{product}}.",
+        "managedNoCheckIn": "Desactivado porque {{variable}} está definida en este ordenador. La señal diaria también está desactivada ({{checkInVariable}}). Cámbialo fuera de {{product}}.",
         "off": "Desactivado. Solo se sigue enviando una señal diaria: la versión de la aplicación, tu OS y un ID aleatorio.",
+        "offNoCheckIn": "Desactivado. La señal diaria también está desactivada ({{variable}}).",
         "on": "Recuentos anónimos que nos muestran qué mejorar.",
         "title": "Compartir datos de uso"
       },
@@ -1283,6 +1285,7 @@
       "managed": "Los datos de uso están desactivados porque {{variable}} está definida en este ordenador.",
       "notice": "{{product}} envía datos de uso anónimos, como qué páginas abres, para que podamos ver qué mejorar. Nunca envía tus mensajes, tu plan, tus salidas ni tus claves.",
       "off": "Los datos de uso están desactivados. Solo se sigue enviando una señal diaria: la versión de la aplicación, tu OS y un ID aleatorio.",
+      "offNoCheckIn": "Los datos de uso están desactivados. La señal diaria también está desactivada ({{variable}}).",
       "turnOff": "Desactivar",
       "turnOn": "Volver a activar"
     }
@@ -1943,6 +1946,7 @@
       "details": "Qué enviamos",
       "later": "Cámbialo cuando quieras en Ajustes › Privacidad.",
       "off": "Los datos de uso están desactivados. Solo se sigue enviando una señal diaria: la versión de la aplicación, tu OS y un ID aleatorio.",
+      "offNoCheckIn": "Los datos de uso están desactivados. La señal diaria también está desactivada ({{variable}}).",
       "ok": "Aceptar",
       "title": "{{product}} ahora envía datos de uso anónimos",
       "turnOff": "Desactivar",

@@ -20,6 +20,10 @@ export function setupUsageManaged(variable: string): Message {
   return msg("setup.usage.managed", { variable });
 }
 
+export function setupUsageOffNoCheckIn(variable: string): Message {
+  return msg("setup.usage.offNoCheckIn", { variable });
+}
+
 export const CHAT_USAGE_COPY = {
   title: msg("chat.usage.title", { product: PRODUCT }),
   body: msg("chat.usage.body"),
@@ -30,6 +34,10 @@ export const CHAT_USAGE_COPY = {
   off: msg("chat.usage.off"),
   undo: msg("chat.usage.undo"),
 } as const;
+
+export function chatUsageOffNoCheckIn(variable: string): Message {
+  return msg("chat.usage.offNoCheckIn", { variable });
+}
 
 export const PRIVACY_COPY = {
   title: msg("settings.privacy.title"),
@@ -50,6 +58,18 @@ export function privacyUsageManaged(variable: string): Message {
   return msg("settings.privacy.usage.managed", { variable, product: PRODUCT });
 }
 
+export function privacyUsageManagedNoCheckIn(variable: string, checkInVariable: string): Message {
+  return msg("settings.privacy.usage.managedNoCheckIn", {
+    variable,
+    checkInVariable,
+    product: PRODUCT,
+  });
+}
+
+export function privacyUsageOffNoCheckIn(variable: string): Message {
+  return msg("settings.privacy.usage.offNoCheckIn", { variable });
+}
+
 export const PRIVACY_SENT: readonly Message[] = [
   msg("settings.privacy.sent.pages"),
   msg("settings.privacy.sent.steps"),
@@ -59,6 +79,10 @@ export const PRIVACY_SENT: readonly Message[] = [
   msg("settings.privacy.sent.fields"),
   msg("settings.privacy.sent.checkIn"),
 ];
+
+export const PRIVACY_SENT_NO_CHECK_IN: readonly Message[] = PRIVACY_SENT.filter(
+  (item) => item.key !== "settings.privacy.sent.checkIn",
+);
 
 export const PRIVACY_NEVER: readonly Message[] = [
   msg("settings.privacy.never.messages"),

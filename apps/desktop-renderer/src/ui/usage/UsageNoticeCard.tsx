@@ -8,7 +8,12 @@ import {
   usageNoticePending,
 } from "../../state/usage-slice";
 import { useEnduragentStore } from "../../state/store";
-import { CHAT_USAGE_COPY, USAGE_LINK_CLASS, USAGE_PRIVACY_HREF } from "./copy";
+import {
+  CHAT_USAGE_COPY,
+  chatUsageOffNoCheckIn,
+  USAGE_LINK_CLASS,
+  USAGE_PRIVACY_HREF,
+} from "./copy";
 
 export type UsageNoticePlacement = "composer" | "page";
 
@@ -21,6 +26,7 @@ export function UsageNoticeCard(props: {
   );
   const pending = useEnduragentStore(usageNoticePending);
   const busy = useEnduragentStore((state) => state.usage.busy);
+  const checkInOffBy = useEnduragentStore((state) => state.usage.view?.checkInOffBy ?? null);
   const actions = useEnduragentStore((state) => state.usageActions);
 
   useEffect(() => {
@@ -42,7 +48,7 @@ export function UsageNoticeCard(props: {
           aria-live="polite"
         >
           <span className="min-w-50 flex-1 text-sm leading-tight text-ink-2">
-            {say(CHAT_USAGE_COPY.off)}
+            {say(checkInOffBy === null ? CHAT_USAGE_COPY.off : chatUsageOffNoCheckIn(checkInOffBy))}
           </span>
           <Button
             type="button"

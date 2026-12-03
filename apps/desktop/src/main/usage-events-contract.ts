@@ -18,6 +18,7 @@ export interface UsageEventsView {
   readonly noticePending: boolean;
   readonly noticeAcknowledged: boolean;
   readonly lock: UsageEventsLock | null;
+  readonly checkInOffBy: string | null;
 }
 
 export type UsageEventsChange =
@@ -64,22 +65,33 @@ export function parseUsageEventsView(value: unknown): UsageEventsView | undefine
   const record = plainRecord(value);
   if (
     record === undefined ||
-    !hasExactKeys(record, ["canSend", "sharing", "noticePending", "noticeAcknowledged", "lock"])
+    !hasExactKeys(record, [
+      "canSend",
+      "sharing",
+      "noticePending",
+      "noticeAcknowledged",
+      "lock",
+      "checkInOffBy",
+    ])
   ) {
     return undefined;
   }
-  const { canSend, sharing, noticePending, noticeAcknowledged } = record;
+  const { canSend, sharing, noticePending, noticeAcknowledged, checkInOffBy } = record;
   const lock = parseLock(record.lock);
   if (
     typeof canSend !== "boolean" ||
     typeof sharing !== "boolean" ||
     typeof noticePending !== "boolean" ||
     typeof noticeAcknowledged !== "boolean" ||
-    lock === undefined
+    lock === undefined ||
+    !(
+      checkInOffBy === null ||
+      (typeof checkInOffBy === "string" && LOCK_VARIABLE_PATTERN.test(checkInOffBy))
+    )
   ) {
     return undefined;
   }
-  return { canSend, sharing, noticePending, noticeAcknowledged, lock };
+  return { canSend, sharing, noticePending, noticeAcknowledged, lock, checkInOffBy };
 }
 
 export function parseUsageEventsChange(value: unknown): UsageEventsChange | undefined {

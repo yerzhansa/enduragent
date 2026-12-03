@@ -961,6 +961,7 @@
       "details": "What we send",
       "later": "Change it any time in Settings › Privacy.",
       "off": "Usage data is off. Only a daily check-in is still sent: the app version, your OS and a random ID.",
+      "offNoCheckIn": "Usage data is off. The daily check-in is off too ({{variable}}).",
       "ok": "OK",
       "title": "{{product}} now sends anonymous usage data",
       "turnOff": "Turn off",
@@ -2056,7 +2057,9 @@
       "title": "Privacy",
       "usage": {
         "managed": "Off because {{variable}} is set on this computer. Only a daily check-in is still sent. Change it outside {{product}}.",
+        "managedNoCheckIn": "Off because {{variable}} is set on this computer. The daily check-in is off too ({{checkInVariable}}). Change it outside {{product}}.",
         "off": "Off. Only a daily check-in is still sent: the app version, your OS and a random ID.",
+        "offNoCheckIn": "Off. The daily check-in is off too ({{variable}}).",
         "on": "Anonymous counts that show us what to improve.",
         "title": "Share usage data"
       },
@@ -2611,6 +2614,7 @@
       "managed": "Usage data is off because {{variable}} is set on this computer.",
       "notice": "{{product}} sends anonymous usage data, like which pages you open, so we can see what to improve. It never sends your messages, Plan, rides or keys.",
       "off": "Usage data is off. Only a daily check-in is still sent: the app version, your OS and a random ID.",
+      "offNoCheckIn": "Usage data is off. The daily check-in is off too ({{variable}}).",
       "turnOff": "Turn off",
       "turnOn": "Turn back on"
     }

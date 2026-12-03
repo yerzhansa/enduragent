@@ -427,7 +427,9 @@
       "title": "Integritet",
       "usage": {
         "managed": "Av eftersom {{variable}} är satt på den här datorn. Bara en daglig signal skickas fortfarande. Ändra det utanför {{product}}.",
+        "managedNoCheckIn": "Av eftersom {{variable}} är satt på den här datorn. Den dagliga signalen är också av ({{checkInVariable}}). Ändra det utanför {{product}}.",
         "off": "Av. Bara en daglig signal skickas fortfarande: appversionen, ditt OS och ett slumpmässigt ID.",
+        "offNoCheckIn": "Av. Den dagliga signalen är också av ({{variable}}).",
         "on": "Anonym statistik som visar oss vad vi kan förbättra.",
         "title": "Dela användningsdata"
       },
@@ -1283,6 +1285,7 @@
       "managed": "Användningsdata är av eftersom {{variable}} är satt på den här datorn.",
       "notice": "{{product}} skickar anonyma användningsdata, till exempel vilka sidor du öppnar, så att vi ser vad vi kan förbättra. Den skickar aldrig dina meddelanden, din plan, dina cykelturer eller nycklar.",
       "off": "Användningsdata är av. Bara en daglig signal skickas fortfarande: appversionen, ditt OS och ett slumpmässigt ID.",
+      "offNoCheckIn": "Användningsdata är av. Den dagliga signalen är också av ({{variable}}).",
       "turnOff": "Stäng av",
       "turnOn": "Slå på igen"
     }
@@ -1943,6 +1946,7 @@
       "details": "Vad vi skickar",
       "later": "Ändra det när som helst under Inställningar › Integritet.",
       "off": "Användningsdata är av. Bara en daglig signal skickas fortfarande: appversionen, ditt OS och ett slumpmässigt ID.",
+      "offNoCheckIn": "Användningsdata är av. Den dagliga signalen är också av ({{variable}}).",
       "ok": "OK",
       "title": "{{product}} skickar nu anonyma användningsdata",
       "turnOff": "Stäng av",

@@ -18,6 +18,7 @@ const PENDING: UsageEventsView = {
   noticePending: true,
   noticeAcknowledged: false,
   lock: null,
+  checkInOffBy: null,
 };
 const ANSWERED: UsageEventsView = { ...PENDING, noticePending: false, noticeAcknowledged: true };
 
@@ -167,6 +168,58 @@ describe("usage notice card", () => {
       useEnduragentStore.setState({ usage: { ...USAGE_SURFACE_START, view: ANSWERED } });
     });
     expect(screen.queryByRole("region")).toBeNull();
+  });
+});
+
+describe("usage copy with the daily check-in off", () => {
+  const NO_PING = "ENDURAGENT_NO_USAGE_PING=1";
+
+  it("never claims a check-in in the setup off line or the Undo line", async () => {
+    show({ ...PENDING, sharing: false, checkInOffBy: NO_PING });
+    const setup = await renderIn(<SetupUsageNotice />);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      `Usage data is off. The daily check-in is off too (${NO_PING}). Turn back on`,
+    );
+    setup.unmount();
+
+    show({ ...ANSWERED, sharing: false, checkInOffBy: NO_PING }, { undoVisible: true });
+    await renderIn(<UsageNoticeCard placement="composer" />);
+    const undo = screen.getByRole("status");
+    expect(undo).toHaveTextContent(
+      `Usage data is off. The daily check-in is off too (${NO_PING}).`,
+    );
+    expect(undo).not.toHaveTextContent("still sent");
+  });
+
+  it("drops the check-in from Settings when off, locked or on", async () => {
+    show({ ...ANSWERED, sharing: false, checkInOffBy: NO_PING });
+    const off = await renderIn(<PrivacySection />);
+    let section = screen.getByRole("region", { name: "Privacy" });
+    expect(section).toHaveTextContent(`Off. The daily check-in is off too (${NO_PING}).`);
+    expect(within(section).getByText(NO_PING)).toHaveClass("font-mono");
+    expect(section).not.toHaveTextContent("check-in with the app version");
+    off.unmount();
+
+    show({
+      ...ANSWERED,
+      lock: { kind: "variable", variable: "DO_NOT_TRACK=1" },
+      checkInOffBy: NO_PING,
+    });
+    const locked = await renderIn(<PrivacySection />);
+    section = screen.getByRole("region", { name: "Privacy" });
+    expect(section).toHaveTextContent(
+      `Off because DO_NOT_TRACK=1 is set on this computer. The daily check-in is off too (${NO_PING}). Change it outside Enduragent.`,
+    );
+    expect(within(section).getByText("DO_NOT_TRACK=1")).toHaveClass("font-mono");
+    expect(within(section).getByText(NO_PING)).toHaveClass("font-mono");
+    expect(section).not.toHaveTextContent("still sent");
+    locked.unmount();
+
+    show({ ...ANSWERED, checkInOffBy: NO_PING });
+    await renderIn(<PrivacySection />);
+    section = screen.getByRole("region", { name: "Privacy" });
+    expect(section).toHaveTextContent("Anonymous counts that show us what to improve.");
+    expect(section).not.toHaveTextContent("check-in");
   });
 });
 

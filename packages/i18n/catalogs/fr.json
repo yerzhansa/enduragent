@@ -427,7 +427,9 @@
       "title": "Confidentialité",
       "usage": {
         "managed": "Désactivé, car {{variable}} est définie sur cet ordinateur. Seul un signal quotidien est encore envoyé. Modifie-la en dehors de {{product}}.",
+        "managedNoCheckIn": "Désactivé, car {{variable}} est définie sur cet ordinateur. Le signal quotidien est aussi désactivé ({{checkInVariable}}). Modifie-la en dehors de {{product}}.",
         "off": "Désactivé. Seul un signal quotidien est encore envoyé : la version de l’application, ton OS et un ID aléatoire.",
+        "offNoCheckIn": "Désactivé. Le signal quotidien est aussi désactivé ({{variable}}).",
         "on": "Des comptages anonymes qui nous montrent ce qu’il faut améliorer.",
         "title": "Partager les données d’utilisation"
       },
@@ -1283,6 +1285,7 @@
       "managed": "Les données d’utilisation sont désactivées, car {{variable}} est définie sur cet ordinateur.",
       "notice": "{{product}} envoie des données d’utilisation anonymes, comme les pages que tu ouvres, pour que nous puissions voir ce qu’il faut améliorer. Il n’envoie jamais tes messages, ton plan, tes sorties ni tes clés.",
       "off": "Les données d’utilisation sont désactivées. Seul un signal quotidien est encore envoyé : la version de l’application, ton OS et un ID aléatoire.",
+      "offNoCheckIn": "Les données d’utilisation sont désactivées. Le signal quotidien est aussi désactivé ({{variable}}).",
       "turnOff": "Désactiver",
       "turnOn": "Réactiver"
     }
@@ -1943,6 +1946,7 @@
       "details": "Ce que nous envoyons",
       "later": "Modifie ce choix à tout moment dans Paramètres › Confidentialité.",
       "off": "Les données d’utilisation sont désactivées. Seul un signal quotidien est encore envoyé : la version de l’application, ton OS et un ID aléatoire.",
+      "offNoCheckIn": "Les données d’utilisation sont désactivées. Le signal quotidien est aussi désactivé ({{variable}}).",
       "ok": "OK",
       "title": "{{product}} envoie désormais des données d’utilisation anonymes",
       "turnOff": "Désactiver",

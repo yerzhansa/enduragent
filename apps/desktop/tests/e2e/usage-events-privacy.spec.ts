@@ -253,6 +253,38 @@ test.describe("usage notice after setup", () => {
   });
 });
 
+test.describe("usage events with ENDURAGENT_NO_USAGE_PING=1", () => {
+  test.use({ usageEnv: { ENDURAGENT_NO_USAGE_PING: "1" } });
+
+  test("never claims a daily check-in once usage data is off", async ({
+    chatDesktop,
+    recorder,
+  }) => {
+    const { page } = chatDesktop;
+    const card = noticeCard(page);
+    const turnOff = card.getByRole("button", { name: "Turn off" });
+    await expectClickable(turnOff);
+    await turnOff.click();
+
+    const undo = page.locator('[data-usage-notice="undo"]');
+    await expect(undo).toHaveText(
+      /^Usage data is off\. The daily check-in is off too \(ENDURAGENT_NO_USAGE_PING=1\)\.\s*Undo$/u,
+    );
+    await expectClickable(undo.getByRole("button", { name: "Undo" }));
+
+    await openPage(page, "Settings");
+    const section = page.locator("[data-settings-privacy]");
+    await expect(section).toHaveAttribute("data-state", "off");
+    await expect(section).toContainText(
+      "Off. The daily check-in is off too (ENDURAGENT_NO_USAGE_PING=1).",
+    );
+    await expect(section).not.toContainText("still sent");
+    await expect(section).not.toContainText("a check-in with the app version");
+    await expect(privacySwitch(page)).not.toBeChecked();
+    await expectNothingSent(page, recorder);
+  });
+});
+
 for (const [variable, value] of [
   ["DO_NOT_TRACK", "1"],
   ["ENDURAGENT_TELEMETRY", "0"],

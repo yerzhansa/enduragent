@@ -25,6 +25,7 @@ const PENDING: UsageEventsView = {
   noticePending: true,
   noticeAcknowledged: false,
   lock: null,
+  checkInOffBy: null,
 };
 
 function viewAfter(view: UsageEventsView, change: UsageEventsChange): UsageEventsView {
@@ -152,6 +153,27 @@ describe("usage events controller", () => {
     test.controller.actions.setSharing(false);
     await test.flush();
     expect(test.latest()).toMatchObject({ undoVisible: false, view: { sharing: false } });
+  });
+
+  it("ends Undo the same way when a change fails but main reports sharing on", async () => {
+    const test = controllerHarness();
+    await test.controller.start();
+    test.controller.actions.turnOffFromNotice();
+    await test.flush();
+    vi.mocked(test.bridge.changeUsageEvents).mockRejectedValueOnce(new Error("synthetic"));
+    vi.mocked(test.bridge.readUsageEvents).mockResolvedValueOnce({
+      ...PENDING,
+      noticePending: false,
+      noticeAcknowledged: true,
+    });
+    test.controller.actions.setSharing(true);
+    await test.flush();
+    expect(test.latest()).toMatchObject({
+      undoVisible: false,
+      busy: false,
+      view: { sharing: true },
+    });
+    expect(test.timers[0]?.cancelled).toBe(true);
   });
 
   it("shows the notice again when acknowledging after setup fails", async () => {

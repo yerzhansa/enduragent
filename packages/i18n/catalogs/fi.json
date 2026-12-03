@@ -427,7 +427,9 @@
       "title": "Tietosuoja",
       "usage": {
         "managed": "Pois käytöstä, koska {{variable}} on asetettu tällä tietokoneella. Vain päivittäinen tilaviesti lähetetään edelleen. Muuta sitä sovelluksen {{product}} ulkopuolella.",
+        "managedNoCheckIn": "Pois käytöstä, koska {{variable}} on asetettu tällä tietokoneella. Myös päivittäinen tilaviesti on pois käytöstä ({{checkInVariable}}). Muuta sitä sovelluksen {{product}} ulkopuolella.",
         "off": "Pois käytöstä. Vain päivittäinen tilaviesti lähetetään edelleen: sovelluksen versio, käyttöjärjestelmäsi ja satunnainen ID.",
+        "offNoCheckIn": "Pois käytöstä. Myös päivittäinen tilaviesti on pois käytöstä ({{variable}}).",
         "on": "Nimettömiä lukumääriä, jotka näyttävät meille, mitä parantaa.",
         "title": "Jaa käyttötiedot"
       },
@@ -1283,6 +1285,7 @@
       "managed": "Käyttötiedot ovat pois käytöstä, koska {{variable}} on asetettu tällä tietokoneella.",
       "notice": "{{product}} lähettää nimettömiä käyttötietoja, kuten mitä sivuja avaat, jotta näemme, mitä parantaa. Se ei koskaan lähetä viestejäsi, suunnitelmaasi, ajojasi tai avaimiasi.",
       "off": "Käyttötiedot ovat pois käytöstä. Vain päivittäinen tilaviesti lähetetään edelleen: sovelluksen versio, käyttöjärjestelmäsi ja satunnainen ID.",
+      "offNoCheckIn": "Käyttötiedot ovat pois käytöstä. Myös päivittäinen tilaviesti on pois käytöstä ({{variable}}).",
       "turnOff": "Poista käytöstä",
       "turnOn": "Ota uudelleen käyttöön"
     }
@@ -1943,6 +1946,7 @@
       "details": "Mitä lähetämme",
       "later": "Muuta tätä milloin tahansa kohdassa Asetukset › Tietosuoja.",
       "off": "Käyttötiedot ovat pois käytöstä. Vain päivittäinen tilaviesti lähetetään edelleen: sovelluksen versio, käyttöjärjestelmäsi ja satunnainen ID.",
+      "offNoCheckIn": "Käyttötiedot ovat pois käytöstä. Myös päivittäinen tilaviesti on pois käytöstä ({{variable}}).",
       "ok": "OK",
       "title": "{{product}} lähettää nyt nimettömiä käyttötietoja",
       "turnOff": "Poista käytöstä",

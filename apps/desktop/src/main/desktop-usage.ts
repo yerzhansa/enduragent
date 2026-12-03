@@ -2,6 +2,7 @@ import type { BrowserWindow, IpcMain, IpcMainInvokeEvent } from "electron";
 import {
   continuousIntegrationVariable,
   createDesktopUsageEvents,
+  DESKTOP_USAGE_PING_OFF_VARIABLE,
   resolveUsageEventsEndpoint,
   USAGE_EVENTS_ENDPOINT_VARIABLE,
   type DesktopUsageEvents,
@@ -58,6 +59,12 @@ export function usageEventsLock(
   return { kind: "ci", variable: continuousIntegrationVariable(env) ?? "CI" };
 }
 
+export function usageCheckInOffBy(env: UsageEventsEnvironment): string | null {
+  return env[DESKTOP_USAGE_PING_OFF_VARIABLE] === "1"
+    ? `${DESKTOP_USAGE_PING_OFF_VARIABLE}=1`
+    : null;
+}
+
 export function usageEventsView(
   status: DesktopUsageEventsStatus,
   endpoint: string | undefined,
@@ -70,6 +77,7 @@ export function usageEventsView(
     noticePending: canSend && status.consent === "pending",
     noticeAcknowledged: status.noticeAcknowledged,
     lock: usageEventsLock(status, env),
+    checkInOffBy: usageCheckInOffBy(env),
   };
 }
 

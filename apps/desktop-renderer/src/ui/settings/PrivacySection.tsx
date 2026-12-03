@@ -9,7 +9,10 @@ import {
   PRIVACY_COPY,
   PRIVACY_NEVER,
   PRIVACY_SENT,
+  PRIVACY_SENT_NO_CHECK_IN,
   privacyUsageManaged,
+  privacyUsageManagedNoCheckIn,
+  privacyUsageOffNoCheckIn,
   USAGE_LINK_CLASS,
   USAGE_PRIVACY_HREF,
 } from "../usage/copy";
@@ -47,14 +50,29 @@ export function PrivacySection(): ReactElement {
   const busy = useEnduragentStore((state) => state.usage.busy);
   const actions = useEnduragentStore((state) => state.usageActions);
   const lock = view?.lock ?? null;
+  const checkInOffBy = view?.checkInOffBy ?? null;
   const sharing = view !== null && lock === null && view.sharing;
   const detail =
     lock !== null ? (
-      <VariableText text={say(privacyUsageManaged(lock.variable))} variable={lock.variable} mono />
+      <VariableText
+        text={say(
+          checkInOffBy === null
+            ? privacyUsageManaged(lock.variable)
+            : privacyUsageManagedNoCheckIn(lock.variable, checkInOffBy),
+        )}
+        variables={checkInOffBy === null ? [lock.variable] : [lock.variable, checkInOffBy]}
+        mono
+      />
     ) : sharing || view === null ? (
       say(PRIVACY_COPY.usageOn)
-    ) : (
+    ) : checkInOffBy === null ? (
       say(PRIVACY_COPY.usageOff)
+    ) : (
+      <VariableText
+        text={say(privacyUsageOffNoCheckIn(checkInOffBy))}
+        variables={[checkInOffBy]}
+        mono
+      />
     );
   return (
     <>
@@ -81,7 +99,7 @@ export function PrivacySection(): ReactElement {
           <div className="grid grid-cols-2 gap-3 max-[720px]:grid-cols-1">
             <PrivacyList
               title={PRIVACY_COPY.sentTitle}
-              items={PRIVACY_SENT}
+              items={checkInOffBy === null ? PRIVACY_SENT : PRIVACY_SENT_NO_CHECK_IN}
               icon={Send}
               iconClass="text-brand"
             />
