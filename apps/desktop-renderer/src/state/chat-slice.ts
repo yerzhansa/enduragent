@@ -143,6 +143,7 @@ export interface ChatActions {
   retryAttachment(attachmentId: string): void;
   selectAttachmentWorkout(attachmentId: string, workoutId: string): void;
   retryPlanCreationLoad(): void;
+  openPlanCreation(): void;
   startPlanCreation(): void;
   answerPlanCreation(answer: PlanCreationAnswerInput): void;
   buildPlanCreationDraft(): void;

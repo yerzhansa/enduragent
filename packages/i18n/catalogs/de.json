@@ -1500,7 +1500,12 @@
       "evidence": "Belege",
       "facts": "Fakten",
       "feedback": {
-        "applied": "Änderung lokal angewendet. Training entspricht jetzt der bestätigten Vorschau.",
+        "appliedLaterWeeks": "Änderung in deinem Plan angewendet. Sie geht an intervals.icu, wenn ihre Trainingswoche gesendet wird.",
+        "appliedNotConnected": "Änderung in deinem Plan angewendet. intervals.icu ist nicht verbunden, daher wurde nichts gesendet.",
+        "appliedUnchanged": "Änderung in deinem Plan angewendet. Auf intervals.icu hat sich nichts geändert.",
+        "appliedWaiting": "Änderung in deinem Plan angewendet. Sie ist noch nicht auf intervals.icu.",
+        "appliedWritten": "Änderung angewendet. intervals.icu hat sie jetzt.",
+        "appliedWrittenLaterWeeks": "Änderung angewendet. intervals.icu hat sie für die bereits gesendeten Wochen; spätere Wochen bekommen sie, wenn sie gesendet werden.",
         "applyFailed": "Diese Änderung konnte nicht angewendet werden. Training und die ausstehende Vorschau bleiben unverändert.",
         "applyUncertain": "Das Ergebnis der Änderung konnte nicht bestätigt werden. Der Kalender zeigt nach dem Aktualisieren den aktuellen Stand.",
         "cancelled": "Änderung abgebrochen. Training bleibt unverändert; die Vorschau bleibt im Verlauf.",

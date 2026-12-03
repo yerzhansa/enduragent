@@ -262,6 +262,7 @@ export function bootRenderer(): Disposer {
     selectAttachmentWorkout: (attachmentId, workoutId) =>
       chatController.selectAttachmentWorkout(attachmentId, workoutId),
     retryPlanCreationLoad: () => chatController.retryPlanCreationLoad(),
+    openPlanCreation: () => void chatController.openPlanCreation(),
     startPlanCreation: () => void chatController.startPlanCreation(),
     answerPlanCreation: (answer) => void chatController.answerPlanCreation(answer),
     buildPlanCreationDraft: () => void chatController.buildPlanCreationDraft(),

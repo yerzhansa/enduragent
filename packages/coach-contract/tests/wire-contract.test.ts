@@ -1906,7 +1906,7 @@ describe("coach request and event projection", () => {
 });
 
 describe("handshake", () => {
-  it("round trips a protocol-40 accepted frame with its authenticated home and renderer capability", () => {
+  it("round trips a protocol-41 accepted frame with its authenticated home and renderer capability", () => {
     const accepted = createAcceptedServerHandshakeFrame("service-managed", PROTOCOL_VERSION, {
       ...acceptedHandshakeBinding,
     });
@@ -1914,8 +1914,8 @@ describe("handshake", () => {
     expect(ServerHandshakeFrameSchema.parse(JSON.parse(JSON.stringify(accepted)))).toEqual({
       type: "handshake",
       status: "accepted",
-      clientProtocolVersion: 40,
-      serverProtocolVersion: 40,
+      clientProtocolVersion: 41,
+      serverProtocolVersion: 41,
       owner: "service-managed",
       athleteHome: "/synthetic/athlete",
       rendererCapability: "A".repeat(43),
@@ -1924,7 +1924,7 @@ describe("handshake", () => {
 
   it("refuses a previous-protocol client with a version-mismatch frame instead of a parse error", () => {
     const previous = PROTOCOL_VERSION - 1;
-    expect(previous).toBe(39);
+    expect(previous).toBe(40);
     expect(() =>
       createAcceptedServerHandshakeFrame("service-managed", previous, {
         ...acceptedHandshakeBinding,
@@ -1997,9 +1997,9 @@ describe("handshake", () => {
     }
   });
 
-  it("accepts aligned protocol 40 peers and classifies mismatches in both directions", () => {
+  it("accepts aligned protocol 41 peers and classifies mismatches in both directions", () => {
     const client = createClientHandshakeFrame("synthetic-test-token");
-    expect(client.clientProtocolVersion).toBe(40);
+    expect(client.clientProtocolVersion).toBe(41);
     expect(ClientHandshakeFrameSchema.parse(JSON.parse(JSON.stringify(client)))).toEqual(client);
     const accepted = createAcceptedServerHandshakeFrame(
       "service-managed",
@@ -2131,8 +2131,8 @@ describe("additive protocol signals", () => {
     expect(AgentErrorKindSchema.safeParse("aborted").success).toBe(false);
   });
 
-  it("uses protocol version 40", () => {
-    expect(PROTOCOL_VERSION).toBe(40);
+  it("uses protocol version 41", () => {
+    expect(PROTOCOL_VERSION).toBe(41);
   });
 });
 

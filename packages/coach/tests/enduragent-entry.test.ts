@@ -19,7 +19,7 @@ import {
   type CoachEngine,
   type CoachOperations,
   type PlanCreationOperations,
-  type PlanChangeOperations,
+  type PlanChangeRpcOperations,
 } from "@enduragent/coach-contract";
 import type { CoachClient, CoachClientCallOptions } from "@enduragent/coach-client";
 import {
@@ -63,7 +63,7 @@ const state: AthleteState = {
   wellness: {},
 };
 
-const operations: CoachOperations & PlanCreationOperations & PlanChangeOperations = {
+const operations: CoachOperations & PlanCreationOperations & PlanChangeRpcOperations = {
   ...planCreationOperationStubs,
   importFiles: async ({ paths }) => ({
     schemaVersion: 2,
@@ -309,7 +309,7 @@ afterEach(async () => {
 
 describe("enduragent executable composition", () => {
   it("starts initial refresh through one authenticated control socket and closes it", async () => {
-    expect(PROTOCOL_VERSION).toBe(40);
+    expect(PROTOCOL_VERSION).toBe(41);
     const startInitialRefresh = vi.fn(async () => ({ status: "accepted" as const }));
     const close = vi.fn(async () => {});
     const openControl = vi.fn(async () => ({ startInitialRefresh, close }));

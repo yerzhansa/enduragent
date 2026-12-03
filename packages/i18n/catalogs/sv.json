@@ -1500,7 +1500,12 @@
       "evidence": "Underlag",
       "facts": "Fakta",
       "feedback": {
-        "applied": "Ändringen har tillämpats lokalt. Träningen stämmer nu med den bekräftade förhandsgranskningen.",
+        "appliedLaterWeeks": "Ändringen har tillämpats i din plan. Den går till intervals.icu när dess träningsvecka skickas.",
+        "appliedNotConnected": "Ändringen har tillämpats i din plan. intervals.icu är inte anslutet, så inget skickades.",
+        "appliedUnchanged": "Ändringen har tillämpats i din plan. Inget ändrades på intervals.icu.",
+        "appliedWaiting": "Ändringen har tillämpats i din plan. Den finns inte på intervals.icu än.",
+        "appliedWritten": "Ändringen har tillämpats. intervals.icu har den nu.",
+        "appliedWrittenLaterWeeks": "Ändringen har tillämpats. intervals.icu har den för de veckor som redan skickats; senare veckor får den när de skickas.",
         "applyFailed": "Ändringen kunde inte tillämpas. Träningen och den väntande förhandsgranskningen är oförändrade.",
         "applyUncertain": "Resultatet av ändringen kunde inte bekräftas. Kalender visar det aktuella läget efter uppdatering.",
         "cancelled": "Ändringen avbröts. Träningen är oförändrad. Förhandsgranskningen finns kvar i historiken.",

@@ -35,6 +35,7 @@ import type {
   ModelTransportDecorator,
   IntentTranslationPort,
 } from "@enduragent/engine";
+import type { CoreDeps } from "@enduragent/engine/sport";
 import { LATEST_SCHEMA_VERSION } from "@enduragent/kernel/reference/schemas";
 import { createPhysicalRequestLedger, runMigrations } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
@@ -1076,6 +1077,7 @@ describe("local coach composition", () => {
       "modelTransportDecorator",
       "now",
       "onToolsAssembled",
+      "planCreation",
       "planningRead",
       "platform",
       "randomId",
@@ -1143,6 +1145,62 @@ describe("local coach composition", () => {
       turns: [],
       nextCursor: null,
     });
+    await lifecycle.close();
+  });
+
+  it("gives desktop Chat one way into Plan creation: no legacy plan tools, and a Plan asked in words starts the /plan intake", async () => {
+    const home = await freshHome();
+    const store = openSqliteStorage(":memory:");
+    stores.push(store);
+    await runMigrations(store, MIGRATIONS);
+    let received: CreateCoachEngineInput | undefined;
+    const lifecycle = await compose(
+      home,
+      {
+        bootstrap: async () => reference(),
+        createRuntime: () => runtime(),
+        createBackend: (input) => {
+          received = input;
+          return backend();
+        },
+        createRepository: () => ({
+          insertIfAbsent: async () => false,
+          readCurrent: async () => undefined,
+        }),
+        createResolver: () => missingResolver(),
+        now: () => 1000,
+      },
+      { ...fakeContext(home), store },
+    );
+    if (received === undefined) throw new TypeError("Engine input was not captured.");
+    const toolNames = received.sport
+      .tools({ memory: received.ports.memory, tz: "UTC" } as unknown as CoreDeps)
+      .map((tool) => tool.name);
+    expect(toolNames).toEqual(expect.arrayContaining(["memory_write", "memory_query"]));
+    expect(
+      toolNames.filter((name) =>
+        ["plan_save", "plan_load", "build_plan_skeleton", "get_sample_week"].includes(name),
+      ),
+    ).toEqual([]);
+    expect(received.sport.skills["plan-creation"]).toContain("call start_plan_creation");
+    await expect(
+      lifecycle.operations.listPlanningRequests?.({ chatId: "desktop" }),
+    ).resolves.toMatchObject({ planCreation: null });
+    await expect(received.ports.planCreation?.open()).resolves.toEqual({
+      status: "opened",
+      outcome: "created",
+    });
+    const opened = await lifecycle.operations.listPlanningRequests?.({ chatId: "desktop" });
+    expect(opened?.planCreation).toMatchObject({
+      version: 1,
+      openQuestion: { kind: "goal-question" },
+    });
+    await expect(received.ports.planCreation?.open()).resolves.toEqual({
+      status: "opened",
+      outcome: "resumed",
+    });
+    const resumed = await lifecycle.operations.listPlanningRequests?.({ chatId: "desktop" });
+    expect(resumed?.planCreation?.creationId).toBe(opened?.planCreation?.creationId);
     await lifecycle.close();
   });
 

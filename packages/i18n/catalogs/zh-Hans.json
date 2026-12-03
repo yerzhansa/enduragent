@@ -1490,7 +1490,12 @@
       "evidence": "依据",
       "facts": "事实",
       "feedback": {
-        "applied": "更改已在本地应用。训练现已与确认的预览一致。",
+        "appliedLaterWeeks": "更改已应用到计划。它会在所在训练周发送时进入 intervals.icu。",
+        "appliedNotConnected": "更改已应用到计划。intervals.icu 未连接，因此没有发送任何内容。",
+        "appliedUnchanged": "更改已应用到计划。intervals.icu 上没有任何变化。",
+        "appliedWaiting": "更改已应用到计划。intervals.icu 上还没有此更改。",
+        "appliedWritten": "更改已应用。intervals.icu 现已有此更改。",
+        "appliedWrittenLaterWeeks": "更改已应用。已发送的周在 intervals.icu 上已有此更改；之后的周会在发送时获得。",
         "applyFailed": "无法应用此更改。训练和待确认的预览均未改变。",
         "applyUncertain": "无法确认更改结果。刷新后，日历将显示当前状态。",
         "cancelled": "更改已取消。训练未改变，预览保留在历史记录中。",

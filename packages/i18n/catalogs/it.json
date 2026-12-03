@@ -1500,7 +1500,12 @@
       "evidence": "Dati a supporto",
       "facts": "Fatti",
       "feedback": {
-        "applied": "Modifica applicata localmente. Gli allenamenti ora corrispondono all’anteprima confermata.",
+        "appliedLaterWeeks": "Modifica applicata al tuo piano. Arriverà su intervals.icu quando verrà inviata la sua settimana di allenamento.",
+        "appliedNotConnected": "Modifica applicata al tuo piano. intervals.icu non è connesso, quindi non è stato inviato nulla.",
+        "appliedUnchanged": "Modifica applicata al tuo piano. Su intervals.icu non è cambiato nulla.",
+        "appliedWaiting": "Modifica applicata al tuo piano. Non è ancora su intervals.icu.",
+        "appliedWritten": "Modifica applicata. intervals.icu ce l’ha ora.",
+        "appliedWrittenLaterWeeks": "Modifica applicata. intervals.icu ce l’ha per le settimane già inviate; le settimane successive la riceveranno quando verranno inviate.",
         "applyFailed": "Impossibile applicare questa modifica. Gli allenamenti e l’anteprima in attesa restano invariati.",
         "applyUncertain": "Impossibile confermare l’esito della modifica. Il calendario mostrerà lo stato attuale dopo l’aggiornamento.",
         "cancelled": "Modifica annullata. Gli allenamenti restano invariati e l’anteprima rimane nella cronologia.",

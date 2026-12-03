@@ -1500,7 +1500,12 @@
       "evidence": "Perustelut",
       "facts": "Tosiasiat",
       "feedback": {
-        "applied": "Muutos otettu käyttöön paikallisesti. Harjoittelu vastaa nyt vahvistettua esikatselua.",
+        "appliedLaterWeeks": "Muutos otettu käyttöön suunnitelmassasi. Se menee intervals.icu:hun, kun sen harjoitusviikko lähetetään.",
+        "appliedNotConnected": "Muutos otettu käyttöön suunnitelmassasi. intervals.icu ei ole yhdistettynä, joten mitään ei lähetetty.",
+        "appliedUnchanged": "Muutos otettu käyttöön suunnitelmassasi. intervals.icu:ssa mikään ei muuttunut.",
+        "appliedWaiting": "Muutos otettu käyttöön suunnitelmassasi. Se ei ole vielä intervals.icu:ssa.",
+        "appliedWritten": "Muutos otettu käyttöön. Se on nyt intervals.icu:ssa.",
+        "appliedWrittenLaterWeeks": "Muutos otettu käyttöön. Se on intervals.icu:ssa jo lähetetyillä viikoilla; myöhemmät viikot saavat sen, kun ne lähetetään.",
         "applyFailed": "Tätä muutosta ei voitu ottaa käyttöön. Harjoittelu ja odottava esikatselu säilyvät ennallaan.",
         "applyUncertain": "Muutoksen tulosta ei voitu vahvistaa. Kalenteri näyttää nykyisen tilan päivityksen jälkeen.",
         "cancelled": "Muutos peruutettu. Harjoittelu säilyy ennallaan ja esikatselu jää historiaan.",

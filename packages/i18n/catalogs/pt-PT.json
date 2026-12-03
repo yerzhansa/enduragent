@@ -1500,7 +1500,12 @@
       "evidence": "Evidências",
       "facts": "Factos",
       "feedback": {
-        "applied": "Alteração aplicada localmente. O Treino corresponde agora à pré-visualização confirmada.",
+        "appliedLaterWeeks": "Alteração aplicada ao teu plano. Vai para o intervals.icu quando a respetiva semana de treino for enviada.",
+        "appliedNotConnected": "Alteração aplicada ao teu plano. O intervals.icu não está ligado, por isso nada foi enviado.",
+        "appliedUnchanged": "Alteração aplicada ao teu plano. Nada mudou no intervals.icu.",
+        "appliedWaiting": "Alteração aplicada ao teu plano. Ainda não está no intervals.icu.",
+        "appliedWritten": "Alteração aplicada. O intervals.icu já tem a alteração.",
+        "appliedWrittenLaterWeeks": "Alteração aplicada. O intervals.icu tem a alteração nas semanas já enviadas; as semanas seguintes recebem-na quando forem enviadas.",
         "applyFailed": "Não foi possível aplicar esta alteração. O Treino e a pré-visualização pendente mantêm-se.",
         "applyUncertain": "Não foi possível confirmar o resultado da alteração. O Calendário mostrará o estado atual após a atualização.",
         "cancelled": "Alteração cancelada. O Treino mantém-se; a pré-visualização continua no histórico.",

@@ -593,16 +593,39 @@ export function dueWindow(input: CalendarMirrorInput): Window | null {
   return window.startDateKey > window.endDateKey ? null : window;
 }
 
+export async function icuCopyTargets(
+  input: CalendarMirrorInput,
+  deps: Pick<CalendarMirrorDeps, "mirror" | "describe">,
+): Promise<{
+  readonly targets: readonly IcuCopyTarget[];
+  readonly copies: ReadonlyMap<string, PlanIcuCopyRecord>;
+}> {
+  const copies = await readIcuCopies(deps.mirror, input.plan.id);
+  const delivery = await readWeekDelivery(deps.mirror, input.plan.id);
+  const window = dueWindow(input);
+  if (delivery.kind === "waiting-for-first-approve" || window === null) {
+    return { targets: [], copies };
+  }
+  const setting = await deps.mirror.readWeekDeliverySetting();
+  return { targets: targets(input, delivery, setting, copies, window, deps.describe), copies };
+}
+
+export function rideHoldsCopy(copy: IcuCopy, plan: IcuPlanSide, matchedToRide: boolean): boolean {
+  return (
+    matchedToRide &&
+    copy.kind === "on-icu" &&
+    plan.kind === "send" &&
+    onlyTextDiffers(copy.baseline.planFingerprint, plan.planFingerprint)
+  );
+}
+
 function heldForRide(
   input: CalendarMirrorRun,
   target: IcuCopyTarget,
   decided: IcuCopyDecision,
 ): IcuCopyEffect {
   return decided.effect.kind === "update" &&
-    decided.copy.kind === "on-icu" &&
-    target.plan.kind === "send" &&
-    input.matchedWorkoutIds.has(target.planWorkoutId) &&
-    onlyTextDiffers(decided.copy.baseline.planFingerprint, target.plan.planFingerprint)
+    rideHoldsCopy(decided.copy, target.plan, input.matchedWorkoutIds.has(target.planWorkoutId))
     ? { kind: "none" }
     : decided.effect;
 }

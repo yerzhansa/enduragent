@@ -404,7 +404,7 @@ function training(stored: Stored) {
 
 async function assertApplied(scenario: Scenario, pending: PlanChangeModel, before: Stored) {
   await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(
-    "Change applied locally. Training now matches the confirmed preview.",
+    "Change applied to your Plan. intervals.icu is not connected, so nothing was sent.",
   );
   await expect(changeCard(scenario, pending.title, "Applied")).toBeVisible();
   await expect(changeCard(scenario, pending.title, "Pending")).toHaveCount(0);
@@ -699,6 +699,7 @@ test("rejects a stale preview after an out-of-band Plan revision", async ({ play
       changeId: advanced.change.changeId,
       revisionNumber: 2,
       version: 2,
+      intervals: "not-connected",
     });
     const before = await scenario.backend.inspectActivation();
     await changeCard(scenario, pending.title, "Pending")
@@ -745,6 +746,7 @@ test("replays the renderer apply command without another write", async ({ playwr
       changeId: pending.changeId,
       revisionNumber: 2,
       version: 2,
+      intervals: "not-connected",
     });
     expect(await scenario.backend.applyChange(params)).toEqual(response.result);
     expect(await scenario.backend.inspectActivation()).toEqual(applied);

@@ -389,6 +389,7 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
         case "step-text":
           return { ...state, progress: "Checking your training data…" };
         case "decision-requested":
+        case "plan-creation-opened":
           return state;
         default:
           return assertNever(action.event);

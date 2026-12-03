@@ -3432,8 +3432,28 @@
       "sourceHash": "3683709dabc0ad051f0e54cfcde20cd9165d29486dac3c166dfbb19c98cf965d",
       "translatedBy": "model"
     },
-    "chat.planChange.feedback.applied": {
-      "sourceHash": "288d6df84845f8986b7689c02e4a8ca2a3ee033cfb15def4e89d67d195c712bc",
+    "chat.planChange.feedback.appliedLaterWeeks": {
+      "sourceHash": "96b5dcf877d16621741731066969c2c807d8c3b59482f4674d39f1ff44f9394c",
+      "translatedBy": "model"
+    },
+    "chat.planChange.feedback.appliedNotConnected": {
+      "sourceHash": "97007db9c2ae5627bfc075213f8b15b5d4785ce8742344ead2be5985e0550533",
+      "translatedBy": "model"
+    },
+    "chat.planChange.feedback.appliedUnchanged": {
+      "sourceHash": "e69804679d7ad4ee109f892149aa429c6f06e6383c7aa2750c5fc7376863e867",
+      "translatedBy": "model"
+    },
+    "chat.planChange.feedback.appliedWaiting": {
+      "sourceHash": "2380c1670ae53adddd8911296e32def91bbdbc805d0ecdcacb3112f65bf35d38",
+      "translatedBy": "model"
+    },
+    "chat.planChange.feedback.appliedWritten": {
+      "sourceHash": "d2829a22bc285af1762c7126cc9a8c40f9cab4f719b4844d1be5ff2639de6a27",
+      "translatedBy": "model"
+    },
+    "chat.planChange.feedback.appliedWrittenLaterWeeks": {
+      "sourceHash": "f6a16e62bcad9b63d051390ac8951348b6e0ecc1a9e992d6c1b20472db31cb0a",
       "translatedBy": "model"
     },
     "chat.planChange.feedback.applyFailed": {

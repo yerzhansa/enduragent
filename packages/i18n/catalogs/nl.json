@@ -1500,7 +1500,12 @@
       "evidence": "Onderbouwing",
       "facts": "Feiten",
       "feedback": {
-        "applied": "Wijziging lokaal toegepast. Training komt nu overeen met het bevestigde wijzigingsvoorbeeld.",
+        "appliedLaterWeeks": "Wijziging toegepast op je trainingsschema. Ze gaat naar intervals.icu zodra haar trainingsweek wordt verstuurd.",
+        "appliedNotConnected": "Wijziging toegepast op je trainingsschema. intervals.icu is niet verbonden, dus er is niets verstuurd.",
+        "appliedUnchanged": "Wijziging toegepast op je trainingsschema. Op intervals.icu is niets veranderd.",
+        "appliedWaiting": "Wijziging toegepast op je trainingsschema. Ze staat nog niet op intervals.icu.",
+        "appliedWritten": "Wijziging toegepast. intervals.icu heeft de wijziging nu.",
+        "appliedWrittenLaterWeeks": "Wijziging toegepast. intervals.icu heeft de wijziging voor de weken die al zijn verstuurd; latere weken krijgen haar zodra ze worden verstuurd.",
         "applyFailed": "Deze wijziging kon niet worden toegepast. Training en het te bevestigen wijzigingsvoorbeeld blijven ongewijzigd.",
         "applyUncertain": "Het resultaat van de wijziging kon niet worden bevestigd. Na het vernieuwen toont de Kalender de huidige status.",
         "cancelled": "Wijziging geannuleerd. Training is ongewijzigd. Het wijzigingsvoorbeeld blijft in de geschiedenis staan.",

@@ -141,6 +141,13 @@ export const PlanReferenceSelectedEventSchema = z
   })
   .strict();
 
+export const PlanCreationOpenedEventSchema = z
+  .object({
+    type: z.literal("plan-creation-opened"),
+    turnId: z.string().min(1),
+  })
+  .strict();
+
 export const TurnEventSchema = z.discriminatedUnion("type", [
   TurnStartEventSchema,
   ToolStartEventSchema,
@@ -152,6 +159,7 @@ export const TurnEventSchema = z.discriminatedUnion("type", [
   TextDeltaEventSchema,
   DecisionRequestedEventSchema,
   PlanReferenceSelectedEventSchema,
+  PlanCreationOpenedEventSchema,
 ]);
 export type TurnEvent = z.infer<typeof TurnEventSchema>;
 

@@ -122,6 +122,7 @@ import {
   decisionRequestInput,
 } from "./coach-decision-tool.js";
 import { PLAN_REFERENCE_TOOL_NAME, createPlanReferenceTool } from "./plan-reference-tool.js";
+import { turnEndEvents } from "./plan-creation-tool.js";
 import { assembleCoachToolSets, toolSetForChat, type CoachToolSets } from "./coach-tool-sets.js";
 import { traceTurn } from "./turn-trace.js";
 import { attachNativeMediaToCurrentUserMessage } from "../native-media-message.js";
@@ -486,6 +487,7 @@ export class CoachAgent {
       sportTools,
       decisionTool: this.decisionTool,
       planReferenceTool: this.planReferenceTool,
+      planCreation: ports.planCreation,
     });
     ports.onToolsAssembled?.(Object.freeze(Object.keys(this.toolSets.chat)));
   }
@@ -1354,13 +1356,7 @@ export class CoachAgent {
                 });
               }
               if (ctx.planIntake.patch !== null) onPlanIntake?.(ctx.planIntake.patch);
-              if (ctx.planReference.selection !== null) {
-                emitEvent({
-                  type: "plan-reference",
-                  turnId,
-                  selection: ctx.planReference.selection,
-                });
-              }
+              for (const event of turnEndEvents(ctx, turnId)) emitEvent(event);
               if (workoutSession !== undefined) {
                 streamedText = responseText;
                 emitEvent({ type: "text_delta", turnId, delta: responseText });

@@ -504,6 +504,14 @@ export interface PlanningReadPort {
   getPlanningReadModel(): Promise<PlanningReadModel>;
 }
 
+export type PlanCreationOpenResult =
+  | { readonly status: "opened"; readonly outcome: "created" | "resumed" }
+  | { readonly status: "unavailable" };
+
+export interface PlanCreationPort {
+  open(): Promise<PlanCreationOpenResult>;
+}
+
 export interface ReferenceStateSnapshot {
   readonly errorState: {
     readonly mitigation?: string;
@@ -531,6 +539,7 @@ export interface EngineHostPorts {
   readonly chatAttachments?: ChatAttachmentTurnPort;
   readonly attachmentCapabilities?: AttachmentCapabilitiesPort;
   readonly planningRead?: PlanningReadPort;
+  readonly planCreation?: PlanCreationPort;
   readonly transcriptWriter: TranscriptWriterPort;
   readonly coachDecisions?: CoachDecisionStorePort;
   readonly secrets: SecretsPort;

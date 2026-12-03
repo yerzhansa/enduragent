@@ -1490,7 +1490,12 @@
       "evidence": "根拠",
       "facts": "確認済みの情報",
       "feedback": {
-        "applied": "変更をこのコンピュータに適用しました。トレーニングは確定したプレビューの内容と一致しています。",
+        "appliedLaterWeeks": "プランに変更を適用しました。そのトレーニング週が送信されるときにintervals.icuに送られます。",
+        "appliedNotConnected": "プランに変更を適用しました。intervals.icuに接続されていないため、何も送信されていません。",
+        "appliedUnchanged": "プランに変更を適用しました。intervals.icuでは何も変わっていません。",
+        "appliedWaiting": "プランに変更を適用しました。まだintervals.icuには反映されていません。",
+        "appliedWritten": "変更を適用しました。intervals.icuに反映済みです。",
+        "appliedWrittenLaterWeeks": "変更を適用しました。送信済みの週はintervals.icuに反映済みです。以降の週は送信時に反映されます。",
         "applyFailed": "この変更を適用できませんでした。トレーニングと保留中のプレビューは変更されていません。",
         "applyUncertain": "変更の結果を確認できませんでした。更新するとカレンダーに現在の状態が表示されます。",
         "cancelled": "変更をキャンセルしました。トレーニングは変更されず、プレビューは履歴に残ります。",

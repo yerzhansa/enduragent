@@ -7,7 +7,7 @@ import {
   type CoachEngine,
   type CoachOperations,
   type PlanCreationOperations,
-  type PlanChangeOperations,
+  type PlanChangeRpcOperations,
   type SpendSummary,
 } from "@enduragent/coach-contract";
 import type { AthleteHome } from "@enduragent/kernel-node/home";
@@ -69,7 +69,7 @@ const engine: CoachEngine = {
   getAthleteState: async () => state,
 };
 
-const operations: CoachOperations & PlanCreationOperations & PlanChangeOperations = {
+const operations: CoachOperations & PlanCreationOperations & PlanChangeRpcOperations = {
   ...planCreationOperationStubs,
   importFiles: async ({ paths }) => ({
     schemaVersion: 2,

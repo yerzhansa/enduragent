@@ -5,6 +5,7 @@ import {
   PlanCalendarRideFtpSchema,
 } from "./plan-calendar-ftp.js";
 import { PlanCalendarRaceRoleSchema } from "./plan-calendar-race.js";
+import { PlanChangeIntervalsSchema } from "./plan-change-intervals.js";
 import {
   PlanCalendarRidePlanDetailParamsSchema,
   PlanCalendarRidePlanDetailReadSchema,
@@ -646,7 +647,7 @@ export const PlanCalendarRpcResultSchema = z.discriminatedUnion("status", [
         .strict(),
     })
     .strict(),
-  z.object({ status: z.literal("change-approved") }).strict(),
+  z.object({ status: z.literal("change-approved"), intervals: PlanChangeIntervalsSchema }).strict(),
   z.object({ status: z.literal("change-updated") }).strict(),
   z
     .object({

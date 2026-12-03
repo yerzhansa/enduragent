@@ -186,6 +186,7 @@ describe("A coach Change Set over a kept intervals.icu edit", () => {
     expect(updatesTo(test, sent.event.id)).toEqual([]);
     expect(await approve(test, sent.planId, "replace-edits")).toEqual({
       status: "change-approved",
+      intervals: "waiting",
     });
     expect(await planMinutes(test, sent.planId, sent.planWorkoutId)).toBe(60);
     await test.drain.kick();
@@ -199,6 +200,23 @@ describe("A coach Change Set over a kept intervals.icu edit", () => {
     expect(titled.map((change) => change.status)).toEqual(["applied"]);
   });
 
+  it("writes the coach's version at once on Approve and says intervals.icu has it", async () => {
+    const test = await harness();
+    const sent = await keepEdit(test, (id) =>
+      test.calendar.editByAthlete(id, { durationS: 5_100 }),
+    );
+    await preview(test, sent.planId, { kind: "weekday-duration", day: sent.day, minutes: 60 });
+    test.changed.mockImplementation(async () => {
+      await test.drain.kick();
+      await test.drain.idle();
+    });
+
+    const approved = await approve(test, sent.planId, "replace-edits");
+
+    expect(updatesTo(test, sent.event.id)).toEqual([expect.objectContaining({ durationS: 3_600 })]);
+    expect(approved).toEqual({ status: "change-approved", intervals: "written-later-weeks" });
+  });
+
   it("keeps the athlete's edit and the Plan's kept version on Approve, keep my", async () => {
     const test = await harness();
     const sent = await keepEdit(test, (id) =>
@@ -207,7 +225,10 @@ describe("A coach Change Set over a kept intervals.icu edit", () => {
     const other = sent.others.find((entry) => entry.dateKey <= addCivilDays(test.today(), 13));
     if (other === undefined) throw new Error("Expected another workout on the same weekday");
     await preview(test, sent.planId, { kind: "weekday-duration", day: sent.day, minutes: 60 });
-    expect(await approve(test, sent.planId, "keep-edits")).toEqual({ status: "change-approved" });
+    expect(await approve(test, sent.planId, "keep-edits")).toEqual({
+      status: "change-approved",
+      intervals: "waiting",
+    });
     await test.drain.kick();
     expect(await planMinutes(test, sent.planId, sent.planWorkoutId)).toBe(85);
     expect(await copyOf(test, sent.planWorkoutId)).toEqual({
@@ -328,6 +349,7 @@ describe("A coach Change Set over a kept intervals.icu edit", () => {
     const creates = test.calendar.creates.length;
     expect(await approve(test, sent.planId, "replace-edits")).toEqual({
       status: "change-approved",
+      intervals: "waiting",
     });
     expect(await copyOf(test, sent.planWorkoutId)).toMatchObject({ kind: "not-sent" });
     await test.drain.kick();

@@ -203,7 +203,7 @@ async function applyDurationChange(scenario: Scenario) {
   await expect(pending.getByRole("heading")).toBeFocused();
   await pending.getByRole("button", { name: "Apply to Plan", exact: true }).click();
   await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(
-    "Change applied locally. Training now matches the confirmed preview.",
+    "Change applied to your Plan. intervals.icu is not connected, so nothing was sent.",
   );
   const applied = (await scenario.backend.library()).changes.find(
     (change) => change.status === "applied",
@@ -281,7 +281,7 @@ async function previewUndo(scenario: Scenario, applied: PlanChangeModel) {
 
 async function assertRestored(scenario: Scenario, initial: Stored, inverse: PlanChangeModel) {
   await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(
-    "Change applied locally. Training now matches the confirmed preview.",
+    "Change applied to your Plan. intervals.icu is not connected, so nothing was sent.",
   );
   await expect(changeCard(scenario, inverseTitle, "Applied")).toBeVisible();
   await expect(changeCard(scenario, inverseTitle, "Pending")).toHaveCount(0);
