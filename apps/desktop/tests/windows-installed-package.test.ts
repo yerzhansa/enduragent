@@ -18,6 +18,7 @@ import {
   waitForCleanupEvidence,
 } from "../scripts/windows-installed-package.mjs";
 import {
+  createDesktopStartupObserver,
   createPrimaryAcknowledgmentFailureObserver,
   createSecuritySmokeStageObserver,
   createPrimarySecondInstanceObserver,
@@ -34,6 +35,7 @@ import {
   validateSelfTestTerminal,
   waitForPackagedSecondLaunchEvidence,
   waitForPackagedApplicationExit,
+  waitForPackagedApplicationReady,
 } from "../scripts/verify-windows-packaged-self-test.mjs";
 
 const scratchRoots: string[] = [];
@@ -81,7 +83,13 @@ function cleanCleanupEvidence(overrides: Record<string, unknown> = {}) {
     registrations: [],
     programResidues: [],
     processes: [],
-    shortcut: { path: "shortcut", exists: false, targetPath: null, arguments: null, workingDirectory: null },
+    shortcut: {
+      path: "shortcut",
+      exists: false,
+      targetPath: null,
+      arguments: null,
+      workingDirectory: null,
+    },
     run: { exists: false, value: null },
     startupApproved: { exists: false, valueBase64: null },
     reparsePaths: [],
@@ -98,7 +106,9 @@ describe("canonical installed package manifests", () => {
     await writeFile(join(root, "a.bin"), "alpha");
     const manifest = await collectCanonicalTree(root, { createReadStream });
     expect(manifest.map((entry) => entry.path)).toEqual(["a.bin", "b.bin"]);
-    expect(manifest.every((entry) => entry.type === "file" && entry.sha256?.length === 64)).toBe(true);
+    expect(manifest.every((entry) => entry.type === "file" && entry.sha256?.length === 64)).toBe(
+      true,
+    );
   });
 
   it("rejects case-fold collisions", async () => {
@@ -113,10 +123,11 @@ describe("canonical installed package manifests", () => {
   it("rejects reparse points", async () => {
     await expect(
       collectCanonicalTree("/synthetic", {
-        lstat: vi.fn(async (path: string) =>
-          directoryStat(
-            path === join("/synthetic", "link") ? { isSymbolicLink: () => true } : {},
-          ) as never,
+        lstat: vi.fn(
+          async (path: string) =>
+            directoryStat(
+              path === join("/synthetic", "link") ? { isSymbolicLink: () => true } : {},
+            ) as never,
         ),
         readdir: vi.fn(async (path: string) => (path === "/synthetic" ? ["link"] : [])),
       }),
@@ -126,9 +137,9 @@ describe("canonical installed package manifests", () => {
   it("accepts an exact installed tree with one exact uninstaller", () => {
     const retained = [directory("resources"), file("resources/app.asar", "one", 3)];
     const installed = [...retained, file("Uninstall Enduragent.exe", "two", 7)];
-    expect(compareInstalledTree(retained, installed, "Uninstall Enduragent.exe").uninstaller).toEqual(
-      file("Uninstall Enduragent.exe", "two", 7),
-    );
+    expect(
+      compareInstalledTree(retained, installed, "Uninstall Enduragent.exe").uninstaller,
+    ).toEqual(file("Uninstall Enduragent.exe", "two", 7));
   });
 
   it("compares paths case-insensitively while preserving collision rejection", () => {
@@ -137,9 +148,9 @@ describe("canonical installed package manifests", () => {
       file("resources/app.asar", "one", 3),
       file("uninstall enduragent.exe", "two", 7),
     ];
-    expect(compareInstalledTree(retained, installed, "Uninstall Enduragent.exe").uninstaller.path).toBe(
-      "uninstall enduragent.exe",
-    );
+    expect(
+      compareInstalledTree(retained, installed, "Uninstall Enduragent.exe").uninstaller.path,
+    ).toBe("uninstall enduragent.exe");
     expect(() =>
       compareInstalledTree(
         [file("A", "one"), file("a", "one")],
@@ -151,7 +162,11 @@ describe("canonical installed package manifests", () => {
 
   it.each([
     ["missing", [file("a", "one")], [file("Uninstall Enduragent.exe", "u")]],
-    ["extra", [file("a", "one")], [file("a", "one"), file("extra", "x"), file("Uninstall Enduragent.exe", "u")]],
+    [
+      "extra",
+      [file("a", "one")],
+      [file("a", "one"), file("extra", "x"), file("Uninstall Enduragent.exe", "u")],
+    ],
     ["hash", [file("a", "one")], [file("a", "two"), file("Uninstall Enduragent.exe", "u")]],
     ["type", [file("a", "one")], [directory("a"), file("Uninstall Enduragent.exe", "u")]],
   ])("rejects a %s tree mismatch", (_label, retained, installed) => {
@@ -181,7 +196,15 @@ describe("installed registration discovery", () => {
     ["zero", []],
     ["duplicate", [registration(), registration({ keyPath: "second" })]],
     ["identity-alias", [registration(), registration({ keyName: "icu.enduragent.desktop" })]],
-    ["outside", [registration({ installLocation: "C:\\Outside", uninstallString: '"C:\\Outside\\uninstall.exe"' })]],
+    [
+      "outside",
+      [
+        registration({
+          installLocation: "C:\\Outside",
+          uninstallString: '"C:\\Outside\\uninstall.exe"',
+        }),
+      ],
+    ],
     ["malformed", [registration({ uninstallString: "cmd.exe /c destructive" })]],
     [
       "different-quiet-path",
@@ -195,7 +218,8 @@ describe("installed registration discovery", () => {
       [
         registration({
           installLocation: "c:\\users\\runner\\appdata\\local\\programs",
-          uninstallString: '"c:\\users\\runner\\appdata\\local\\programs\\uninstall.exe" /currentuser',
+          uninstallString:
+            '"c:\\users\\runner\\appdata\\local\\programs\\uninstall.exe" /currentuser',
           quietUninstallString:
             '"c:\\users\\runner\\appdata\\local\\programs\\uninstall.exe" /currentuser /S',
         }),
@@ -271,7 +295,10 @@ describe("unsigned private signature policy", () => {
   it.each(["HashMismatch", "NotTrusted", "UnknownError"])("rejects vendor %s", (status) => {
     expect(() =>
       validateSignaturePolicy(
-        [...owned.map((path) => ({ path, status: "NotSigned" })), { path: "C:\\installed\\vendor.dll", status }],
+        [
+          ...owned.map((path) => ({ path, status: "NotSigned" })),
+          { path: "C:\\installed\\vendor.dll", status },
+        ],
         "unsigned-private",
         owned,
         [...owned, "C:\\installed\\vendor.dll"],
@@ -293,7 +320,10 @@ describe("unsigned private signature policy", () => {
   it("rejects extra signature evidence", () => {
     expect(() =>
       validateSignaturePolicy(
-        [...owned.map((path) => ({ path, status: "NotSigned" })), { path: "C:\\extra.dll", status: "Valid" }],
+        [
+          ...owned.map((path) => ({ path, status: "NotSigned" })),
+          { path: "C:\\extra.dll", status: "Valid" },
+        ],
         "unsigned-private",
         owned,
         owned,
@@ -323,7 +353,9 @@ describe("guaranteed uninstall", () => {
       },
     );
     await expect(failure).rejects.toBeInstanceOf(AggregateError);
-    await expect(failure).rejects.toMatchObject({ errors: [new Error("runtime failed"), new Error("uninstall failed")] });
+    await expect(failure).rejects.toMatchObject({
+      errors: [new Error("runtime failed"), new Error("uninstall failed")],
+    });
   });
 });
 
@@ -598,7 +630,9 @@ describe("packaged primary identity", () => {
       { ...ready, rendererSurface: "unknown" },
       missingRendererSurface,
     ]) {
-      expect(() => validateReadyFrame(candidate)).toThrow(/^packaged renderer surface was invalid$/u);
+      expect(() => validateReadyFrame(candidate)).toThrow(
+        /^packaged renderer surface was invalid$/u,
+      );
     }
   });
 
@@ -735,9 +769,7 @@ describe("packaged primary second-instance evidence", () => {
         primaryExited: new Promise(() => {}),
         deadline: performance.now(),
       }),
-    ).rejects.toThrow(
-      /^packaged Windows primary second-instance acknowledgment timed out$/u,
-    );
+    ).rejects.toThrow(/^packaged Windows primary second-instance acknowledgment timed out$/u);
   });
 
   it("observes only the exact fixed primary acknowledgment write failure frame", async () => {
@@ -755,9 +787,7 @@ describe("packaged primary second-instance evidence", () => {
         second: new Promise(() => {}),
         primaryAcknowledgment: new Promise(() => {}),
         primaryAcknowledgmentEvidenceFailure: new Promise(() => {}),
-        primaryAcknowledgmentWriteFailure: Promise.resolve(
-          new Error("C:\\private\\ack-write"),
-        ),
+        primaryAcknowledgmentWriteFailure: Promise.resolve(new Error("C:\\private\\ack-write")),
         primaryAcknowledged: () => false,
         primaryExited: new Promise(() => {}),
         deadline: performance.now() + 10_000,
@@ -806,12 +836,99 @@ describe("packaged application process exit", () => {
   });
 });
 
+describe("packaged Windows readiness", () => {
+  const never = <T>(): Promise<T> => new Promise<T>(() => {});
+
+  it("resolves with the ready frame", async () => {
+    await expect(
+      waitForPackagedApplicationReady({
+        frame: Promise.resolve({ rpcUrl: "ws://127.0.0.1:1" }),
+        exited: never(),
+        startup: createDesktopStartupObserver(),
+        timeoutMs: 60_000,
+      }),
+    ).resolves.toEqual({ rpcUrl: "ws://127.0.0.1:1" });
+  });
+
+  it("fails as soon as the application exits before it is ready, with its last startup stage", async () => {
+    const startup = createDesktopStartupObserver();
+    let exit!: (result: { code: number | null; signal: string | null }) => void;
+    const exited = new Promise<{ code: number | null; signal: string | null }>((resolve) => {
+      exit = resolve;
+    });
+    const ready = waitForPackagedApplicationReady({
+      frame: never(),
+      exited,
+      startup,
+      timeoutMs: 60_000,
+    });
+    startup.write("desktop-startup-stage main-start\ndesktop-startup-stage resolve-");
+    exit({ code: 1, signal: null });
+    startup.write("daemon\ndesktop startup failed Error: C:\\private\\athlete-home\n");
+
+    const failure = await ready.then(
+      () => undefined,
+      (error: unknown) => error as Error,
+    );
+    expect(failure?.message).toMatch(
+      /^packaged Windows application exited before it was ready after \d+ ms; code=1; signal=none; last startup stage=resolve-daemon; startup refusal=none; startup failure reported=yes$/u,
+    );
+    expect(failure?.message).not.toContain("private");
+  });
+
+  it("names the last startup stage and refusal when the application is still not ready at the deadline", async () => {
+    const startup = createDesktopStartupObserver();
+    startup.write(
+      "desktop-startup-stage resolve-daemon\ndesktop-startup-refusal contention\ndesktop-startup-stage shutdown-refused\n",
+    );
+
+    await expect(
+      waitForPackagedApplicationReady({
+        frame: never(),
+        exited: never(),
+        startup,
+        timeoutMs: 10,
+      }),
+    ).rejects.toThrow(
+      /^packaged Windows application was not ready within 10 ms; process still running; last startup stage=shutdown-refused; startup refusal=contention; startup failure reported=no$/u,
+    );
+  });
+
+  it("reports an invalid ready frame and a process observation failure as they are", async () => {
+    await expect(
+      waitForPackagedApplicationReady({
+        frame: Promise.reject(new Error("packaged Windows readiness frame was invalid")),
+        exited: never(),
+        startup: createDesktopStartupObserver(),
+        timeoutMs: 60_000,
+      }),
+    ).rejects.toThrow(/^packaged Windows readiness frame was invalid$/u);
+    await expect(
+      waitForPackagedApplicationReady({
+        frame: never(),
+        exited: Promise.reject(new Error("packaged application process observation failed")),
+        startup: createDesktopStartupObserver(),
+        timeoutMs: 60_000,
+      }),
+    ).rejects.toThrow(/^packaged application process observation failed$/u);
+  });
+
+  it("keeps startup words that are not fixed vocabulary out of the diagnostics", () => {
+    const startup = createDesktopStartupObserver();
+    startup.write("desktop-startup-stage C:\\private\\athlete-home\r\n");
+    startup.write("desktop-startup-refusal token=secret\r\n");
+    startup.write("App threw an error during load\r\n");
+
+    expect(startup.describe()).toBe(
+      "last startup stage=unknown; startup refusal=unknown; startup failure reported=yes",
+    );
+  });
+});
+
 describe("packaged Windows shutdown diagnostics", () => {
   const completeStages = (stages: ReturnType<typeof createSecuritySmokeStageObserver>) => {
     stages.write(
-      SECURITY_SMOKE_SHUTDOWN_STAGES.map(
-        (stage) => `DESKTOP_SECURITY_STAGE ${stage}\n`,
-      ).join(""),
+      SECURITY_SMOKE_SHUTDOWN_STAGES.map((stage) => `DESKTOP_SECURITY_STAGE ${stage}\n`).join(""),
     );
   };
 
@@ -1114,7 +1231,13 @@ describe("installed driver binding", () => {
       registrations: [],
       programResidues: [],
       processes: [],
-      shortcut: { path: "shortcut", exists: false, targetPath: null, arguments: null, workingDirectory: null },
+      shortcut: {
+        path: "shortcut",
+        exists: false,
+        targetPath: null,
+        arguments: null,
+        workingDirectory: null,
+      },
       run: { exists: false, value: null },
       startupApproved: { exists: false, valueBase64: null },
       reparsePaths: [],
@@ -1148,7 +1271,12 @@ describe("installed driver binding", () => {
         peMachine: 0x8664 as const,
         nsisEnvelope: true as const,
       },
-      application: { fileCount: 0, directoryCount: 0, manifestSha256: "x", peMachine: 0x8664 as const },
+      application: {
+        fileCount: 0,
+        directoryCount: 0,
+        manifestSha256: "x",
+        peMachine: 0x8664 as const,
+      },
     }));
     await expect(
       runWindowsInstalledPackage(
