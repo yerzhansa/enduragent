@@ -354,6 +354,10 @@
           "valueWatts_other": "{{part}} {{count}} watts"
         },
         "noteLine": "A classificação e o tempo oficial não estão no ficheiro da volta. Acrescenta-os à tua nota se quiseres que o treinador os conheça."
+      },
+      "legacyKey": {
+        "body": "A sincronização está em pausa: as chaves de API coladas já não funcionam. Inicia sessão com o {{intervals}} para continuar a sincronizar. As tuas voltas e revisões ficam aqui.",
+        "signIn": "Iniciar sessão"
       }
     }
   },
@@ -1212,7 +1216,8 @@
         "missing": "Liga uma conta ou importa ficheiros de voltas.",
         "notWorking": "Sessão iniciada, mas ainda não está a funcionar",
         "rejected": "O {{intervals}} deixou de aceitar a sessão. Inicia sessão novamente para continuar a sincronizar.",
-        "savedRides": "Voltas guardadas em {{computer}} · liga uma conta para sincronizar as novas"
+        "savedRides": "Voltas guardadas em {{computer}} · liga uma conta para sincronizar as novas",
+        "legacyKey": "Inicia sessão com o {{intervals}} para continuar a sincronizar. As tuas voltas ficam em {{computer}}."
       },
       "tooltip": {
         "body": "Um site de treino gratuito onde já estão as tuas voltas. {{product}} lê-as a partir daí em vez de comunicar diretamente com o fornecedor do teu relógio ou ciclocomputador. Precisas de uma conta gratuita com o teu relógio ou ciclocomputador ligado e, depois, de iniciar sessão aqui.",
@@ -1223,7 +1228,19 @@
       },
       "waiting": "À espera do navegador…",
       "waitingHint": "Conclui no teu navegador. {{product}} continua sozinho assim que autorizares o acesso.",
-      "signInAgain": "Iniciar sessão novamente"
+      "signInAgain": "Iniciar sessão novamente",
+      "signInShort": "Iniciar sessão",
+      "legacyTitle": "Inicia sessão para continuar a sincronizar",
+      "legacyHint": "O {{product}} já não sincroniza com uma chave de API colada. Inicia sessão com o {{intervals}} em vez disso. As tuas voltas, planos, revisões e notas ficam em {{computer}}.",
+      "signInAgainTitle": "Iniciar sessão novamente no {{intervals}}",
+      "disclosure": {
+        "title": "O que o {{product}} faz com o {{intervals}}",
+        "reads": "Lê as tuas voltas, dados de bem-estar, calendário e definições desportivas, como o FTP e as zonas.",
+        "writes": "Escreve apenas os treinos do plano que aprovas e um FTP que confirmas.",
+        "ai": "Envia os números de treino de que uma resposta precisa à IA que faz funcionar o teu treinador, segundo os termos desse serviço. O {{product}} nunca usa os teus dados para treinar IA.",
+        "keeps": "Mantém as tuas voltas em {{computer}}. Desliga aqui quando quiseres ou remove o acesso do {{product}} nas definições do {{intervals}}.",
+        "privacy": "Política de privacidade"
+      }
     }
   },
   "shell": {
@@ -1255,7 +1272,8 @@
         "now": "Sincronizar agora",
         "retry": "Tentar novamente",
         "unavailable": "Sincronização indisponível",
-        "signInAgain": "Iniciar sessão novamente"
+        "signInAgain": "Iniciar sessão novamente",
+        "signIn": "Iniciar sessão"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -1266,7 +1284,8 @@
         "synced": "Dados de treino sincronizados",
         "syncing": "A sincronizar",
         "unavailable": "Dados de treino indisponíveis",
-        "signInRejected": "O {{intervals}} precisa que inicies sessão novamente"
+        "signInRejected": "O {{intervals}} precisa que inicies sessão novamente",
+        "legacyKey": "Inicia sessão no {{intervals}} para continuar a sincronizar"
       },
       "message": {
         "external": "{{message}}",

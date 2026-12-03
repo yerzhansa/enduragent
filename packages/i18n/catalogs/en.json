@@ -354,6 +354,10 @@
         "zone2": "Zone 2 · {{time}}",
         "zone3": "Zone 3 · {{time}}",
         "zone4Up": "Zone 4 and above · {{time}}"
+      },
+      "legacyKey": {
+        "body": "Sync is paused: pasted API keys no longer work. Sign in with {{intervals}} to keep syncing. Your rides and reviews stay here.",
+        "signIn": "Sign in"
       }
     }
   },
@@ -2529,7 +2533,8 @@
         "missing": "Connect or import ride files.",
         "notWorking": "Signed in, but not working yet",
         "rejected": "{{intervals}} stopped accepting the sign-in. Sign in again to keep syncing.",
-        "savedRides": "Rides saved on {{computer}} · connect to sync new ones"
+        "savedRides": "Rides saved on {{computer}} · connect to sync new ones",
+        "legacyKey": "Sign in with {{intervals}} to keep syncing. Your rides stay on {{computer}}."
       },
       "tooltip": {
         "body": "A free training site that already holds your rides. {{product}} reads them from there instead of talking to your watch or head-unit vendor directly. You need a free account with your watch or head unit connected to it, then sign in here.",
@@ -2539,7 +2544,19 @@
         "disconnected": "Connect {{intervals}}"
       },
       "waiting": "Waiting for browser…",
-      "waitingHint": "Finish in your browser. {{product}} carries on by itself once you approve."
+      "waitingHint": "Finish in your browser. {{product}} carries on by itself once you approve.",
+      "signInShort": "Sign in",
+      "legacyTitle": "Sign in to keep syncing",
+      "legacyHint": "{{product}} no longer syncs with a pasted API key. Sign in with {{intervals}} instead. Your rides, Plans, reviews and notes stay on {{computer}}.",
+      "signInAgainTitle": "Sign in to {{intervals}} again",
+      "disclosure": {
+        "title": "What {{product}} does with {{intervals}}",
+        "reads": "Reads your rides, wellness, calendar and sport settings, such as FTP and zones.",
+        "writes": "Writes only Plan workouts you approve and an FTP you confirm.",
+        "ai": "Sends the training numbers a reply needs to the AI that powers your coach, under that service’s terms. {{product}} never uses your data to train AI.",
+        "keeps": "Keeps your rides on {{computer}}. Disconnect here anytime, or remove {{product}}’s access in your {{intervals}} settings.",
+        "privacy": "Privacy policy"
+      }
     }
   },
   "shell": {
@@ -2571,7 +2588,8 @@
         "now": "Sync now",
         "retry": "Try again",
         "signInAgain": "Sign in again",
-        "unavailable": "Sync unavailable"
+        "unavailable": "Sync unavailable",
+        "signIn": "Sign in"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -2582,7 +2600,8 @@
         "signInRejected": "{{intervals}} needs you to sign in again",
         "synced": "Training data synced",
         "syncing": "Syncing",
-        "unavailable": "Training data unavailable"
+        "unavailable": "Training data unavailable",
+        "legacyKey": "Sign in to {{intervals}} to keep syncing"
       },
       "message": {
         "external": "{{message}}",

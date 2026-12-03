@@ -34,6 +34,16 @@ describe("intervals.icu request policy", () => {
     expect(value.sleeps[0]).toBeGreaterThan(30_000);
   });
 
+  it("honors an HTTP-date Retry-After as a lower bound", async () => {
+    let attempts = 0;
+    const retryAt = new Date(Date.UTC(1998, 0, 1) + 90_000).toUTCString();
+    const value = harness({ fetch: async () => ++attempts === 1 ? response(429, { "retry-after": retryAt }) : response(200) });
+    await expect(value.requester.request("activities", { method: "GET", url: "https://intervals.icu/api/v1/test" }))
+      .resolves.toEqual(response(200));
+    expect(attempts).toBe(2);
+    expect(value.sleeps[0]).toBeGreaterThanOrEqual(90_000);
+  });
+
   it("refuses Retry-After before sleeping past the deadline", async () => {
     const value = harness({ fetch: async () => response(429, { "retry-after": "120" }) }, { deadline: 1_000 });
     await expect(value.requester.request("activities", { method: "GET", url: "https://intervals.icu/api/v1/test" }))

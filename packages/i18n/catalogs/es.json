@@ -354,6 +354,10 @@
           "valueWatts_other": "{{part}} {{count}} vatios"
         },
         "noteLine": "La posición y el tiempo oficial no están en el archivo de la salida. Añádelos a tu nota si quieres que el entrenador los conozca."
+      },
+      "legacyKey": {
+        "body": "La sincronización está en pausa: las claves de API pegadas ya no funcionan. Inicia sesión con {{intervals}} para seguir sincronizando. Tus salidas y revisiones se quedan aquí.",
+        "signIn": "Iniciar sesión"
       }
     }
   },
@@ -1212,7 +1216,8 @@
         "missing": "Conecta o importa archivos de salidas.",
         "notWorking": "Sesión iniciada, pero aún no funciona",
         "rejected": "{{intervals}} ya no acepta el inicio de sesión. Vuelve a iniciar sesión para seguir sincronizando.",
-        "savedRides": "Salidas guardadas en {{computer}} · conecta para sincronizar las nuevas"
+        "savedRides": "Salidas guardadas en {{computer}} · conecta para sincronizar las nuevas",
+        "legacyKey": "Inicia sesión con {{intervals}} para seguir sincronizando. Tus salidas se quedan en {{computer}}."
       },
       "tooltip": {
         "body": "Un sitio de entrenamiento gratuito que ya contiene tus salidas. {{product}} las lee desde allí en lugar de comunicarse directamente con el proveedor de tu reloj o ciclocomputador. Necesitas una cuenta gratuita con tu reloj o ciclocomputador conectado; después, inicia sesión aquí.",
@@ -1223,7 +1228,19 @@
       },
       "waiting": "Esperando al navegador…",
       "waitingHint": "Termina en tu navegador. {{product}} continuará por sí solo cuando autorices el acceso.",
-      "signInAgain": "Volver a iniciar sesión"
+      "signInAgain": "Volver a iniciar sesión",
+      "signInShort": "Iniciar sesión",
+      "legacyTitle": "Inicia sesión para seguir sincronizando",
+      "legacyHint": "{{product}} ya no sincroniza con una clave de API pegada. Inicia sesión con {{intervals}} en su lugar. Tus salidas, planes, revisiones y notas se quedan en {{computer}}.",
+      "signInAgainTitle": "Volver a iniciar sesión en {{intervals}}",
+      "disclosure": {
+        "title": "Qué hace {{product}} con {{intervals}}",
+        "reads": "Lee tus salidas, datos de bienestar, calendario y ajustes deportivos, como el FTP y las zonas.",
+        "writes": "Solo escribe los entrenamientos del plan que apruebas y un FTP que confirmas.",
+        "ai": "Envía los datos de entrenamiento que necesita una respuesta a la IA que hace funcionar tu entrenador, según las condiciones de ese servicio. {{product}} nunca usa tus datos para entrenar IA.",
+        "keeps": "Mantiene tus salidas en {{computer}}. Desconecta aquí cuando quieras o quita el acceso de {{product}} en tus ajustes de {{intervals}}.",
+        "privacy": "Política de privacidad"
+      }
     }
   },
   "shell": {
@@ -1255,7 +1272,8 @@
         "now": "Sincronizar ahora",
         "retry": "Intentar de nuevo",
         "unavailable": "Sincronización no disponible",
-        "signInAgain": "Volver a iniciar sesión"
+        "signInAgain": "Volver a iniciar sesión",
+        "signIn": "Iniciar sesión"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -1266,7 +1284,8 @@
         "synced": "Datos de entrenamiento sincronizados",
         "syncing": "Sincronizando",
         "unavailable": "Datos de entrenamiento no disponibles",
-        "signInRejected": "{{intervals}} necesita que vuelvas a iniciar sesión"
+        "signInRejected": "{{intervals}} necesita que vuelvas a iniciar sesión",
+        "legacyKey": "Inicia sesión en {{intervals}} para seguir sincronizando"
       },
       "message": {
         "external": "{{message}}",

@@ -1150,6 +1150,26 @@ describe("Desktop Intervals.icu sign-in IPC", () => {
     }
   });
 
+  it("replaces a retired pasted API key with the signed-in credential", async () => {
+    const value = await temporaryVault({});
+    try {
+      await value.vault.writeCredential({ slot: "intervals-icu", value: API_KEY }, { activate: false });
+      await value.vault.reapplyConfigured();
+      const runtime = setup({ vault: value.vault });
+
+      await expect(runtime.signIn()).resolves.toEqual(applied());
+
+      expect(value.applyCredential.mock.calls).toEqual([["intervals-icu", CREDENTIAL]]);
+      const stored = await readFile(join(value.root, "intervals-icu.bin"), "utf8");
+      expect(stored).not.toContain(API_KEY);
+      await value.vault.reapplyConfigured();
+      expect(value.applyCredential).toHaveBeenLastCalledWith("intervals-icu", CREDENTIAL);
+      expect(JSON.stringify(value.applyCredential.mock.calls)).not.toContain(API_KEY);
+    } finally {
+      await rm(value.base, { recursive: true, force: true });
+    }
+  });
+
   it("keeps the configured sign-in when the new one belongs to another athlete", async () => {
     const value = await temporaryVault({});
     try {

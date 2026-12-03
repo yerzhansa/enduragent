@@ -3,6 +3,7 @@ import { isAbsolute } from "node:path";
 import { shell, type App } from "electron";
 import {
   INTERVALS_OAUTH_SCOPE,
+  intervalsCredentialKind,
   revokeIntervalsAccess,
   signInWithIntervals,
   type IntervalsOAuthGrant,
@@ -68,7 +69,19 @@ export function intervalsRevokePort(input: {
       revokeIntervalsAccess({ credential, timeoutMs: INTERVALS_REVOKE_TIMEOUT_MS });
   }
   const result = input.environment.ENDURAGENT_ACCEPTANCE_INTERVALS_REVOKE_RESULT;
-  const acceptanceRevokeFetch = async (): Promise<Response> => {
+  const revokeLog = input.environment.ENDURAGENT_ACCEPTANCE_INTERVALS_REVOKE_LOG;
+  const acceptanceRevokeFetch = async (
+    url: Parameters<typeof fetch>[0],
+    init?: RequestInit,
+  ): Promise<Response> => {
+    if (revokeLog !== undefined && isAbsolute(revokeLog)) {
+      // Proves the revoke request without the token: method, URL and auth scheme only.
+      const authorization = new Headers(init?.headers).get("authorization") ?? "";
+      const scheme = authorization.split(" ", 1)[0] ?? "";
+      await appendFile(revokeLog, `${init?.method ?? "GET"} ${String(url)} ${scheme}\n`, {
+        mode: 0o600,
+      });
+    }
     if (result === "failed") throw new TypeError("acceptance network failure");
     return new Response(null, { status: result === "already-invalid" ? 401 : 204 });
   };
@@ -78,4 +91,19 @@ export function intervalsRevokePort(input: {
       timeoutMs: INTERVALS_REVOKE_TIMEOUT_MS,
       fetch: acceptanceRevokeFetch,
     });
+}
+
+/**
+ * Acceptance-only seed for a pasted intervals.icu API key saved before Desktop moved to OAuth.
+ * Returns nothing outside an unpackaged hidden acceptance run, or for a value that is not shaped
+ * like a pasted key.
+ */
+export function acceptanceLegacyIntervalsKey(input: {
+  readonly app: Pick<App, "isPackaged">;
+  readonly hidden: boolean;
+  readonly environment: Readonly<Record<string, string | undefined>>;
+}): string | undefined {
+  const value = input.environment.ENDURAGENT_ACCEPTANCE_LEGACY_INTERVALS_KEY?.trim();
+  if (!acceptanceRun(input) || value === undefined || value.length === 0) return undefined;
+  return intervalsCredentialKind(value) === "api-key" ? value : undefined;
 }

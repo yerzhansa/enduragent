@@ -351,6 +351,10 @@
           "valueWatts_other": "{{part}} {{count}} 瓦"
         },
         "noteLine": "骑行文件中没有名次和官方成绩。如果希望教练了解，请把它们添加到备注中。"
+      },
+      "legacyKey": {
+        "body": "同步已暂停：粘贴的 API 密钥已无法使用。请使用 {{intervals}} 登录以继续同步。你的骑行和回顾仍保留在此处。",
+        "signIn": "登录"
       }
     }
   },
@@ -1206,7 +1210,8 @@
         "missing": "请连接或导入骑行文件。",
         "notWorking": "已登录，但尚未生效",
         "rejected": "{{intervals}} 不再接受此登录。请重新登录以继续同步。",
-        "savedRides": "骑行已保存在 {{computer}} 上 · 连接后可同步新的骑行"
+        "savedRides": "骑行已保存在 {{computer}} 上 · 连接后可同步新的骑行",
+        "legacyKey": "请使用 {{intervals}} 登录以继续同步。你的骑行仍保留在 {{computer}} 上。"
       },
       "tooltip": {
         "body": "这是一个存有骑行记录的免费训练网站。{{product}} 从该网站读取记录，无需直接连接手表或码表厂商。需要一个已连接手表或码表的免费账号，然后在此登录。",
@@ -1217,7 +1222,19 @@
       },
       "waiting": "正在等待浏览器…",
       "waitingHint": "请在浏览器中完成操作。授权访问后，{{product}} 会自动继续。",
-      "signInAgain": "重新登录"
+      "signInAgain": "重新登录",
+      "signInShort": "登录",
+      "legacyTitle": "登录以继续同步",
+      "legacyHint": "{{product}} 不再使用粘贴的 API 密钥同步。请改用 {{intervals}} 登录。你的骑行、计划、回顾和备注仍保留在 {{computer}} 上。",
+      "signInAgainTitle": "重新登录 {{intervals}}",
+      "disclosure": {
+        "title": "{{product}} 会如何使用 {{intervals}}",
+        "reads": "读取你的骑行、健康状况数据、日历和运动设置，例如 FTP 和区间。",
+        "writes": "只写入你批准的计划训练课程和你确认的 FTP。",
+        "ai": "把回复所需的训练数据发送给教练使用的 AI，并受该服务条款约束。{{product}} 绝不会用你的数据训练 AI。",
+        "keeps": "你的骑行保留在 {{computer}} 上。你可以随时在此断开连接，或在 {{intervals}} 设置中移除 {{product}} 的访问权限。",
+        "privacy": "隐私政策"
+      }
     }
   },
   "shell": {
@@ -1249,7 +1266,8 @@
         "now": "立即同步",
         "retry": "重试",
         "unavailable": "同步不可用",
-        "signInAgain": "重新登录"
+        "signInAgain": "重新登录",
+        "signIn": "登录"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -1260,7 +1278,8 @@
         "synced": "训练数据已同步",
         "syncing": "正在同步",
         "unavailable": "训练数据不可用",
-        "signInRejected": "{{intervals}} 需要重新登录"
+        "signInRejected": "{{intervals}} 需要重新登录",
+        "legacyKey": "登录 {{intervals}} 以继续同步"
       },
       "message": {
         "external": "{{message}}",

@@ -351,6 +351,10 @@
           "valueWatts_other": "{{part}} {{count}}와트"
         },
         "noteLine": "순위와 공식 기록은 라이딩 파일에 없습니다. 코치가 알기를 원하면 메모에 추가하세요."
+      },
+      "legacyKey": {
+        "body": "동기화가 일시 중지되었습니다. 붙여 넣은 API 키는 더 이상 작동하지 않습니다. 계속 동기화하려면 {{intervals}}(으)로 로그인하세요. 라이딩과 검토는 여기에 그대로 남아 있습니다.",
+        "signIn": "로그인"
       }
     }
   },
@@ -1206,7 +1210,8 @@
         "missing": "연결하거나 라이딩 파일을 가져오세요.",
         "notWorking": "로그인되었지만 아직 사용할 수 없습니다",
         "rejected": "{{intervals}}에서 로그인을 더 이상 허용하지 않습니다. 계속 동기화하려면 다시 로그인하세요.",
-        "savedRides": "라이딩이 {{computer}}에 저장됨 · 연결하면 새 라이딩을 동기화합니다"
+        "savedRides": "라이딩이 {{computer}}에 저장됨 · 연결하면 새 라이딩을 동기화합니다",
+        "legacyKey": "계속 동기화하려면 {{intervals}}(으)로 로그인하세요. 라이딩은 {{computer}}에 그대로 남아 있습니다."
       },
       "tooltip": {
         "body": "라이딩 기록이 이미 저장되어 있는 무료 훈련 사이트입니다. {{product}}은(는) 시계나 사이클링 컴퓨터 제조업체에 직접 연결하는 대신 이 사이트에서 기록을 읽습니다. 시계나 사이클링 컴퓨터가 연결된 무료 계정이 필요하며, 그런 다음 여기에서 로그인하면 됩니다.",
@@ -1217,7 +1222,19 @@
       },
       "waiting": "브라우저 대기 중…",
       "waitingHint": "브라우저에서 완료하세요. 액세스를 승인하면 {{product}}에서 자동으로 계속 진행합니다.",
-      "signInAgain": "다시 로그인"
+      "signInAgain": "다시 로그인",
+      "signInShort": "로그인",
+      "legacyTitle": "계속 동기화하려면 로그인하세요",
+      "legacyHint": "{{product}}은(는) 이제 붙여 넣은 API 키로 동기화하지 않습니다. 대신 {{intervals}}(으)로 로그인하세요. 라이딩, 계획, 검토, 메모는 {{computer}}에 그대로 남아 있습니다.",
+      "signInAgainTitle": "{{intervals}}에 다시 로그인",
+      "disclosure": {
+        "title": "{{product}}이(가) {{intervals}}에서 하는 일",
+        "reads": "라이딩, 웰니스, 캘린더, FTP와 존 같은 스포츠 설정을 읽습니다.",
+        "writes": "승인한 계획 워크아웃과 확인한 FTP만 기록합니다.",
+        "ai": "답변에 필요한 훈련 수치를 코치에 사용할 AI에 해당 서비스의 약관에 따라 보냅니다. {{product}}은(는) 사용자 데이터를 AI 학습에 사용하지 않습니다.",
+        "keeps": "라이딩은 {{computer}}에 보관됩니다. 언제든 여기에서 연결을 해제하거나 {{intervals}} 설정에서 {{product}}의 접근 권한을 제거할 수 있습니다.",
+        "privacy": "개인정보 처리방침"
+      }
     }
   },
   "shell": {
@@ -1249,7 +1266,8 @@
         "now": "지금 동기화",
         "retry": "다시 시도",
         "unavailable": "동기화 불가",
-        "signInAgain": "다시 로그인"
+        "signInAgain": "다시 로그인",
+        "signIn": "로그인"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -1260,7 +1278,8 @@
         "synced": "훈련 데이터 동기화됨",
         "syncing": "동기화 중",
         "unavailable": "훈련 데이터 사용 불가",
-        "signInRejected": "{{intervals}}에 다시 로그인해야 합니다"
+        "signInRejected": "{{intervals}}에 다시 로그인해야 합니다",
+        "legacyKey": "계속 동기화하려면 {{intervals}}에 로그인하세요"
       },
       "message": {
         "external": "{{message}}",

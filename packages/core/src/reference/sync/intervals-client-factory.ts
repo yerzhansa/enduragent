@@ -4,6 +4,7 @@ import type { PhysicalRequestLedger } from "@enduragent/kernel/store";
 import { chainedSignal } from "../../concurrency/abort-budget.js";
 import { trackIntervalsCredentialHealth } from "../../intervals-credential-health.js";
 import { intervalsAuthorizationHeader, intervalsClientAuth } from "../../intervals-credential.js";
+import { respectIntervalsRetryAfter } from "../../intervals-rate-limit.js";
 
 export interface RunScopedHttpFactoryArgs {
   readonly outer: AbortSignal;
@@ -104,7 +105,10 @@ export function makeIntervalsHttpFactory(options: {
     options.baseFetch ?? globalThis.fetch,
   );
   return ({ outer, perRequestTimeoutMs }) => {
-    const fetch = wrapFetchWithSignal({ baseFetch, outer, perRequestMs: perRequestTimeoutMs });
+    const fetch = respectIntervalsRetryAfter(
+      options.apiKey,
+      wrapFetchWithSignal({ baseFetch, outer, perRequestMs: perRequestTimeoutMs }),
+    );
     return {
       async fetch(request) {
         const headers = new Headers(request.headers);
@@ -147,14 +151,17 @@ export function makeAbortableClient(opts: {
   return new IntervalsClient({
     ...intervalsClientAuth(opts.apiKey),
     athleteId: opts.athleteId,
-    fetch: wrapFetchWithSignal({
-      baseFetch: wrapFetchWithSharedBucket(
-        trackIntervalsCredentialHealth(opts.apiKey, opts.baseFetch ?? globalThis.fetch),
-      ),
-      outer: opts.signal,
-      perRequestMs: opts.perRequestMs,
-      attemptLedger: opts.attemptLedger,
-    }),
+    fetch: respectIntervalsRetryAfter(
+      opts.apiKey,
+      wrapFetchWithSignal({
+        baseFetch: wrapFetchWithSharedBucket(
+          trackIntervalsCredentialHealth(opts.apiKey, opts.baseFetch ?? globalThis.fetch),
+        ),
+        outer: opts.signal,
+        perRequestMs: opts.perRequestMs,
+        attemptLedger: opts.attemptLedger,
+      }),
+    ),
     retry: { maxAttempts: 1 },
   });
 }
@@ -177,7 +184,9 @@ export function makeChatClient(opts: {
   return new IntervalsClient({
     ...intervalsClientAuth(opts.apiKey),
     athleteId: opts.athleteId,
-    fetch: (input, init) => (isActivityFile(input) ? file : chat)(input, init),
+    fetch: respectIntervalsRetryAfter(opts.apiKey, (input, init) =>
+      (isActivityFile(input) ? file : chat)(input, init),
+    ),
     retry: { maxAttempts: 1 },
   });
 }

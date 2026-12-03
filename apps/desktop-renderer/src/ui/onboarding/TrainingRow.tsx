@@ -18,6 +18,7 @@ import {
   settingsMutationActive,
 } from "../../state/settings-slice";
 import { useEnduragentStore } from "../../state/store";
+import { intervalsPastedKeyRetired } from "../../state/sync-slice";
 import {
   IMPORT_FILES_LABEL,
   INTERVALS_PANEL_HINT,
@@ -26,17 +27,21 @@ import {
   TRAINING_CANCEL_LABEL,
   TRAINING_CANCEL_SIGN_IN_LABEL,
   TRAINING_CONNECT_TITLE,
+  TRAINING_LEGACY_KEY_COPY,
   TRAINING_REOPEN_SIGN_IN_LABEL,
   TRAINING_ROW_SUBTITLES,
   TRAINING_ROW_TITLE,
   TRAINING_ROW_TOOLTIP,
   TRAINING_SIGN_IN_AGAIN_LABEL,
+  TRAINING_SIGN_IN_AGAIN_TITLE,
   TRAINING_SIGN_IN_LABEL,
+  TRAINING_SIGN_IN_SHORT_LABEL,
   TRAINING_SIGN_IN_PHASE_COPY,
   TRAINING_TRIGGER_LABELS,
   trainingConnectedAsSubtitle,
 } from "./copy";
 import { InfoTip } from "./InfoTip";
+import { IntervalsDisclosure } from "./IntervalsDisclosure";
 import { useIntervalsRecovery } from "./intervals-recovery";
 import {
   CredentialDeleteButton,
@@ -52,9 +57,10 @@ type TrainingRowState =
   | "saved-rides"
   | "connected"
   | "not-working"
-  | "rejected";
+  | "rejected"
+  | "pasted-key";
 
-type TrainingRowAction = "connect" | "disconnect" | "sign-in-again";
+type TrainingRowAction = "connect" | "disconnect" | "sign-in-again" | "sign-in";
 
 const TRAINING_ROW_STATES: Readonly<
   Record<
@@ -88,6 +94,19 @@ const TRAINING_ROW_STATES: Readonly<
     subtitle: TRAINING_ROW_SUBTITLES.rejected,
     actions: ["disconnect", "sign-in-again"],
   },
+  "pasted-key": {
+    disc: "attention",
+    subtitle: TRAINING_ROW_SUBTITLES.legacyKey,
+    actions: ["disconnect", "sign-in"],
+  },
+};
+
+const PANEL_COPY: Readonly<
+  Record<"connect" | "rejected" | "pasted-key", { readonly title: Message; readonly hint: Message }>
+> = {
+  connect: { title: TRAINING_CONNECT_TITLE, hint: INTERVALS_PANEL_HINT },
+  rejected: { title: TRAINING_SIGN_IN_AGAIN_TITLE, hint: INTERVALS_PANEL_HINT },
+  "pasted-key": TRAINING_LEGACY_KEY_COPY,
 };
 
 function trainingRowState(input: {
@@ -95,9 +114,11 @@ function trainingRowState(input: {
   readonly connected: boolean;
   readonly signInWorking: boolean;
   readonly rejected: boolean;
+  readonly pastedKey: boolean;
   readonly trainingDataReady: boolean;
 }): TrainingRowState {
   if (!input.statusKnown) return "checking";
+  if (input.pastedKey) return "pasted-key";
   if (input.rejected) return "rejected";
   if (input.connected) return input.signInWorking ? "connected" : "not-working";
   return input.trainingDataReady ? "saved-rides" : "missing";
@@ -125,6 +146,9 @@ export function TrainingRow(props: {
     credentialChangesBlocked(credentialSettings, settingsMutating);
   const recovery = useIntervalsRecovery(surface);
   const { connected, rejected, retrySavedKeysShown: retryable } = recovery;
+  const pastedKey = useEnduragentStore(intervalsPastedKeyRetired) && connected;
+  const signInRequested = useEnduragentStore((state) => state.intervalsSignInRequested);
+  const consumeSignInRequest = useEnduragentStore((state) => state.consumeIntervalsSignInRequest);
   const signInWorking = wizard.credentialRuntimeStatus["intervals-icu"] === "active";
   const signInPhase = surface.intervalsSignIn.phase;
   const phaseCopy = signInPhase === "idle" ? null : TRAINING_SIGN_IN_PHASE_COPY[signInPhase];
@@ -139,23 +163,45 @@ export function TrainingRow(props: {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const focusHeadingAfterOpen = useRef<"delete" | "trigger" | null>(null);
   const panelId = "onboarding-training-panel";
-  const signInPanelOpen = (!connected || rejected) && open && !repairRequired;
+  const signInPanelOpen = (!connected || rejected || pastedKey) && open && !repairRequired;
   const credentialFocus = "focus" in credentialSettings ? credentialSettings.focus : null;
 
   useEffect(() => {
     if (connectPhase === "idle" || busy || surface.lastCommit !== "training") return;
     if (connected) {
       setOpen(false);
-      (rejected ? triggerRef : !signInWorking && retryable ? retryRef : deleteRef).current?.focus();
+      (rejected || pastedKey
+        ? triggerRef
+        : !signInWorking && retryable
+          ? retryRef
+          : deleteRef
+      ).current?.focus();
     }
     setConnectPhase("idle");
-  }, [busy, connected, connectPhase, rejected, retryable, signInWorking, surface.lastCommit]);
+  }, [
+    busy,
+    connected,
+    connectPhase,
+    pastedKey,
+    rejected,
+    retryable,
+    signInWorking,
+    surface.lastCommit,
+  ]);
 
   useEffect(() => {
     if (!repairRequired) return;
     setOpen(false);
     setConnectPhase("idle");
   }, [repairRequired]);
+
+  useLayoutEffect(() => {
+    if (!signInRequested) return;
+    consumeSignInRequest();
+    if (repairRequired) return;
+    focusHeadingAfterOpen.current = "trigger";
+    setOpen(true);
+  }, [consumeSignInRequest, repairRequired, signInRequested]);
 
   useLayoutEffect(() => {
     if (connected || credentialFocus?.target !== "setup-open") return;
@@ -179,8 +225,10 @@ export function TrainingRow(props: {
     connected,
     signInWorking,
     rejected,
+    pastedKey,
     trainingDataReady: surface.readiness.trainingData,
   });
+  const panelCopy = PANEL_COPY[pastedKey ? "pasted-key" : rejected ? "rejected" : "connect"];
   const row = TRAINING_ROW_STATES[rowState];
   const subtitle = say(
     rowState === "connected" && athleteName !== null
@@ -194,11 +242,21 @@ export function TrainingRow(props: {
     actions.connectTrainingData();
   };
 
+  const togglePanel = (): void => {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    focusHeadingAfterOpen.current = "trigger";
+    setOpen(true);
+  };
+
   const actionButton = (action: TrainingRowAction): ReactElement => {
     switch (action) {
       case "disconnect":
         return <CredentialDeleteButton credential="intervals-icu" buttonRef={deleteRef} />;
       case "sign-in-again":
+      case "sign-in":
         return (
           <Button
             ref={triggerRef}
@@ -207,10 +265,11 @@ export function TrainingRow(props: {
             variant="default"
             size="sm"
             disabled={controlsDisabled}
+            aria-expanded={open}
             {...(open ? { "aria-controls": panelId } : {})}
-            onClick={connect}
+            onClick={togglePanel}
           >
-            {say(TRAINING_SIGN_IN_AGAIN_LABEL)}
+            {say(action === "sign-in" ? TRAINING_SIGN_IN_SHORT_LABEL : TRAINING_SIGN_IN_AGAIN_LABEL)}
           </Button>
         );
       case "connect":
@@ -225,14 +284,7 @@ export function TrainingRow(props: {
             aria-expanded={open}
             aria-label={say(TRAINING_TRIGGER_LABELS.disconnected)}
             {...(open ? { "aria-controls": panelId } : {})}
-            onClick={() => {
-              if (open) {
-                setOpen(false);
-                return;
-              }
-              focusHeadingAfterOpen.current = "trigger";
-              setOpen(true);
-            }}
+            onClick={togglePanel}
           >
             {say("setup.training.connect")}
           </Button>
@@ -268,19 +320,18 @@ export function TrainingRow(props: {
       <CredentialDeleteConfirmation credential="intervals-icu" />
       {signInPanelOpen ? (
         <SetupSubPanel name="training" id={panelId}>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-7 gap-y-3">
-            <div className="min-w-52 flex-1">
-              <h3
-                ref={headingRef}
-                tabIndex={-1}
-                className="m-0 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-ink"
-              >
-                {say(TRAINING_CONNECT_TITLE)}
-              </h3>
-              <p className="mt-1 mb-0 text-xs text-ink-2">
-                {say(phaseCopy === null ? INTERVALS_PANEL_HINT : phaseCopy.hint)}
-              </p>
-            </div>
+          <h3
+            ref={headingRef}
+            tabIndex={-1}
+            className="m-0 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-ink"
+          >
+            {say(panelCopy.title)}
+          </h3>
+          <p className="mt-1 mb-0 text-xs text-ink-2">
+            {say(phaseCopy === null ? panelCopy.hint : phaseCopy.hint)}
+          </p>
+          <IntervalsDisclosure />
+          <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-7 gap-y-3">
             <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
               {signInPhase === "idle" ? (
                 <Button

@@ -11,6 +11,7 @@ import {
   assertWindowsPrivatePathRead,
   bindWindowsPrivateDirectory,
   classifyWindowsPrivatePathDurability,
+  intervalsCredentialKind,
   WindowsPrivatePathPolicyError,
   type WindowsPrivateDirectoryBinding,
 } from "@enduragent/core";
@@ -54,7 +55,11 @@ export const DESKTOP_CREDENTIAL_SLOTS = [
 
 export type DesktopCredentialSlot = (typeof DESKTOP_CREDENTIAL_SLOTS)[number];
 export type CredentialState = "missing" | "configured" | "re-prompt";
-export type CredentialRuntimeState = "active" | "stored-inactive" | "failed";
+/**
+ * `retired`: a pasted intervals.icu API key from before OAuth. It stays stored so Disconnect and
+ * sign-in can replace it, but Desktop never hands it to the runtime again.
+ */
+export type CredentialRuntimeState = "active" | "stored-inactive" | "failed" | "retired";
 export type CredentialRuntimeStateMap = Map<DesktopCredentialSlot, CredentialRuntimeState>;
 
 export interface CredentialSlotStatus {
@@ -193,7 +198,7 @@ interface CredentialVaultOptions {
     slot: DesktopCredentialSlot,
     value: string,
     storedCredentialSlots: readonly DesktopCredentialSlot[],
-  ) => Promise<Exclude<CredentialRuntimeState, "failed">>;
+  ) => Promise<Exclude<CredentialRuntimeState, "failed" | "retired">>;
   readonly clearCredential?: (
     slot: DesktopCredentialSlot,
   ) => Promise<"cleared" | "not-active" | "managed-by-environment">;
@@ -243,6 +248,10 @@ export function markUnselectedModelCredentialsInactive(
     target.set(slot, "stored-inactive");
     onChange?.(slot);
   }
+}
+
+function retiredIntervalsKey(slot: DesktopCredentialSlot, value: string): boolean {
+  return slot === "intervals-icu" && intervalsCredentialKind(value) === "api-key";
 }
 
 interface ReadCredential {
@@ -534,6 +543,10 @@ export function createCredentialVault(options: CredentialVaultOptions): Credenti
       .sort((left, right) => left.modifiedAt - right.modifiedAt);
     const storedCredentialSlots = entries.map((entry) => entry.slot);
     for (const entry of entries) {
+      if (retiredIntervalsKey(entry.slot, entry.value)) {
+        setRuntimeState(entry.slot, "retired");
+        continue;
+      }
       try {
         const canPublish = options.createRuntimePublicationGuard?.(entry.slot);
         const replayed =
@@ -558,6 +571,10 @@ export function createCredentialVault(options: CredentialVaultOptions): Credenti
     const storedCredentialSlots = configured.map((entry) => entry.slot);
     const entries = configured.filter((entry) => runtimeState.get(entry.slot) === "failed");
     for (const entry of entries) {
+      if (retiredIntervalsKey(entry.slot, entry.value)) {
+        setRuntimeState(entry.slot, "retired");
+        continue;
+      }
       try {
         const canPublish = options.createRuntimePublicationGuard?.(entry.slot);
         const retried =
@@ -597,6 +614,10 @@ export function createCredentialVault(options: CredentialVaultOptions): Credenti
     }
     const value = input.value.trim();
     if (value.length === 0) {
+      return { slot: input.slot, status: "refused", reason: "invalid-input" };
+    }
+    const retired = retiredIntervalsKey(input.slot, value);
+    if (retired && behavior?.activate !== false) {
       return { slot: input.slot, status: "refused", reason: "invalid-input" };
     }
     if (
@@ -710,7 +731,7 @@ export function createCredentialVault(options: CredentialVaultOptions): Credenti
       uncertainSlots.delete(input.slot);
       setRuntimeState(input.slot, "failed");
       if (behavior?.activate === false) {
-        setRuntimeState(input.slot, "stored-inactive");
+        setRuntimeState(input.slot, retired ? "retired" : "stored-inactive");
         return { slot: input.slot, status: "configured", runtimeReady: false };
       }
       try {

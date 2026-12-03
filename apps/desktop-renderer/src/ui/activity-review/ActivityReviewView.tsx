@@ -10,6 +10,7 @@ import { FtpSheet } from "./FtpSheet";
 import { RideDetail } from "./RideDetail";
 import { RideList } from "./RideList";
 import { useReviewText } from "./review-text";
+import { PastedKeyNotice } from "./PastedKeyNotice";
 import { SyncFailed } from "./SyncFailed";
 
 function RefreshFailed(props: { readonly onRetry: () => void }): ReactElement {
@@ -86,12 +87,16 @@ export function ActivityReviewView(): ReactElement {
         </section>
       ) : null}
       {state.kind === "ready" && ride === null ? (
-        <p className="m-0 px-5 py-6 text-sm text-ink-2" data-activity-review-state="empty">
-          {say("activity.review.empty")}
-        </p>
+        <>
+          <PastedKeyNotice />
+          <p className="m-0 px-5 py-6 text-sm text-ink-2" data-activity-review-state="empty">
+            {say("activity.review.empty")}
+          </p>
+        </>
       ) : null}
       {state.kind === "ready" && ride !== null ? (
         <div className="flex h-full min-h-0 flex-col">
+          <PastedKeyNotice />
           <SyncFailed />
           <div className="relative flex min-h-0 flex-1" data-activity-review-state="ready">
             <RideList

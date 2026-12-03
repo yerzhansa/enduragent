@@ -73,7 +73,11 @@ import {
   createDesktopIntervalsCredentialVerifier,
   installDesktopIntervalsIpc,
 } from "./intervals-ipc.js";
-import { intervalsRevokePort, intervalsSignInPorts } from "./intervals-sign-in-ports.js";
+import {
+  acceptanceLegacyIntervalsKey,
+  intervalsRevokePort,
+  intervalsSignInPorts,
+} from "./intervals-sign-in-ports.js";
 import { openRouterAuthDependencies } from "./openrouter-sign-in-ports.js";
 import { disableChromiumMediaSessionIntegration } from "./chromium-features.js";
 import {
@@ -1114,6 +1118,13 @@ async function runDesktop(): Promise<void> {
     });
     daemonLifecycle.start();
     await refreshDesktopLanguage();
+    const legacyIntervalsSeed = acceptanceLegacyIntervalsKey(intervalsPortGate);
+    if (legacyIntervalsSeed !== undefined && acceptanceCredentialBackend !== undefined) {
+      await vault.writeCredential(
+        { slot: "intervals-icu", value: legacyIntervalsSeed },
+        { activate: false },
+      );
+    }
     traceDesktopStartupStage("reapply-credentials");
     await vault.reapplyConfigured();
     const initialTelegramConnection = daemonLifecycle.connection();

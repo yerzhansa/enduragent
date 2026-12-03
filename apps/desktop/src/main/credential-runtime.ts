@@ -41,7 +41,7 @@ export interface CredentialRuntimeApplication {
     slot: DesktopCredentialSlot,
     value: string,
     storedCredentialSlots: readonly DesktopCredentialSlot[],
-  ): Promise<Exclude<CredentialRuntimeState, "failed">>;
+  ): Promise<Exclude<CredentialRuntimeState, "failed" | "retired">>;
   clearCredential(
     credential: DesktopManagedCredential,
   ): Promise<"cleared" | "not-active" | "managed-by-environment">;

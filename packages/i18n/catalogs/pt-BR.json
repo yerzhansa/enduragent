@@ -354,6 +354,10 @@
           "valueWatts_other": "{{part}} {{count}} watts"
         },
         "noteLine": "A colocação e o tempo oficial não estão no arquivo da pedalada. Adicione-os à sua nota se quiser que o treinador fique sabendo."
+      },
+      "legacyKey": {
+        "body": "A sincronização está pausada: chaves de API coladas não funcionam mais. Entre com o {{intervals}} para continuar sincronizando. Suas pedaladas e revisões continuam aqui.",
+        "signIn": "Entrar"
       }
     }
   },
@@ -1212,7 +1216,8 @@
         "missing": "Conecte ou importe arquivos de pedalada.",
         "notWorking": "Sessão iniciada, mas ainda não está funcionando",
         "rejected": "O {{intervals}} parou de aceitar o login. Entre novamente para continuar sincronizando.",
-        "savedRides": "Pedaladas salvas em {{computer}} · conecte para sincronizar as novas"
+        "savedRides": "Pedaladas salvas em {{computer}} · conecte para sincronizar as novas",
+        "legacyKey": "Entre com o {{intervals}} para continuar sincronizando. Suas pedaladas continuam em {{computer}}."
       },
       "tooltip": {
         "body": "Um site gratuito de treinamento que já armazena suas pedaladas. {{product}} lê as pedaladas de lá em vez de se comunicar diretamente com o fabricante do seu relógio ou ciclocomputador. Você precisa de uma conta gratuita com seu relógio ou ciclocomputador conectado e, depois, entrar aqui.",
@@ -1223,7 +1228,19 @@
       },
       "waiting": "Aguardando navegador…",
       "waitingHint": "Conclua no navegador. {{product}} continua sozinho assim que você autorizar o acesso.",
-      "signInAgain": "Entrar novamente"
+      "signInAgain": "Entrar novamente",
+      "signInShort": "Entrar",
+      "legacyTitle": "Entre para continuar sincronizando",
+      "legacyHint": "O {{product}} não sincroniza mais com uma chave de API colada. Entre com o {{intervals}} em vez disso. Suas pedaladas, planos, revisões e notas continuam em {{computer}}.",
+      "signInAgainTitle": "Entrar no {{intervals}} novamente",
+      "disclosure": {
+        "title": "O que o {{product}} faz com o {{intervals}}",
+        "reads": "Lê suas pedaladas, dados de bem-estar, calendário e configurações de esporte, como FTP e zonas.",
+        "writes": "Grava apenas os treinos do plano que você aprova e um FTP que você confirma.",
+        "ai": "Envia os números de treino de que uma resposta precisa à IA que faz seu treinador funcionar, de acordo com os termos desse serviço. O {{product}} nunca usa seus dados para treinar IA.",
+        "keeps": "Mantém suas pedaladas em {{computer}}. Desconecte aqui quando quiser ou remova o acesso do {{product}} nas configurações do {{intervals}}.",
+        "privacy": "Política de privacidade"
+      }
     }
   },
   "shell": {
@@ -1255,7 +1272,8 @@
         "now": "Sincronizar agora",
         "retry": "Tentar novamente",
         "unavailable": "Sincronização indisponível",
-        "signInAgain": "Entrar novamente"
+        "signInAgain": "Entrar novamente",
+        "signIn": "Entrar"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -1266,7 +1284,8 @@
         "synced": "Dados de treinamento sincronizados",
         "syncing": "Sincronizando",
         "unavailable": "Dados de treinamento indisponíveis",
-        "signInRejected": "O {{intervals}} precisa que você entre novamente"
+        "signInRejected": "O {{intervals}} precisa que você entre novamente",
+        "legacyKey": "Entre no {{intervals}} para continuar sincronizando"
       },
       "message": {
         "external": "{{message}}",

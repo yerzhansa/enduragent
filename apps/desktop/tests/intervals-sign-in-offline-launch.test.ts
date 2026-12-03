@@ -38,7 +38,7 @@ import { createTrainingSyncCoordinator } from "../../desktop-renderer/src/traini
 import { toManualSyncViewState } from "../../desktop-renderer/src/training-context/manual-sync";
 import type { DesktopCoachClient } from "../../desktop-renderer/src/coach-client";
 
-const STORED_KEY = "synthetic-stored-intervals-key";
+const STORED_KEY = "intervals-oauth:synthetic-stored-token";
 const NOT_IN_USE_COPY =
   "Intervals.icu isn’t connected right now, so nothing was synced. Enduragent will try again when your network is back.";
 const roots: string[] = [];

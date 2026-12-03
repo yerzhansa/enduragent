@@ -29,6 +29,7 @@ const SETUP_SOURCES = [
   "InfoTip.tsx",
   "../../app/SetupGate.tsx",
   "CredentialField.tsx",
+  "IntervalsDisclosure.tsx",
 ] as const;
 
 const BANNED_TRAINING_TERMS = [
