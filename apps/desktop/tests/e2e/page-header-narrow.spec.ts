@@ -18,6 +18,7 @@ interface ButtonMetrics {
 
 interface HeaderMetrics {
   readonly viewportWidth: number;
+  readonly pageWidth: number;
   readonly header: {
     readonly top: number;
     readonly bottom: number;
@@ -50,6 +51,38 @@ interface HeaderMetrics {
   readonly buttons: readonly ButtonMetrics[];
 }
 
+const MAX_FRAMES_FOR_HEADER_TO_SETTLE = 10;
+
+async function waitForDrawnFrameSeenByResizeObserver(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const observer = new ResizeObserver(() => {
+          observer.disconnect();
+          resolve();
+        });
+        observer.observe(document.documentElement);
+      }),
+  );
+}
+
+async function waitUntilHeaderMatchesAcrossTwoDrawnFrames(
+  page: Page,
+  width: number,
+): Promise<void> {
+  await waitForDrawnFrameSeenByResizeObserver(page);
+  let previous = JSON.stringify(await inspectPageHeader(page));
+  for (let frame = 0; frame < MAX_FRAMES_FOR_HEADER_TO_SETTLE; frame += 1) {
+    await waitForDrawnFrameSeenByResizeObserver(page);
+    const current = JSON.stringify(await inspectPageHeader(page));
+    if (current === previous) return;
+    previous = current;
+  }
+  throw new Error(
+    `The page header at ${width}px still changed after ${MAX_FRAMES_FOR_HEADER_TO_SETTLE} drawn frames`,
+  );
+}
+
 async function resizeTo(
   page: Page,
   fixture: { setViewport(width: number, height: number): Promise<void> },
@@ -59,12 +92,7 @@ async function resizeTo(
   await fixture.setViewport(width, height);
   await page.setViewportSize({ width, height });
   await expect.poll(() => page.evaluate(() => window.innerWidth), { timeout: 5_000 }).toBe(width);
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      ),
-  );
+  await waitUntilHeaderMatchesAcrossTwoDrawnFrames(page, width);
 }
 
 async function inspectPageHeader(page: Page): Promise<HeaderMetrics> {
@@ -77,6 +105,7 @@ async function inspectPageHeader(page: Page): Promise<HeaderMetrics> {
     const header = section.firstElementChild as HTMLElement | null;
     if (header === null) throw new Error("Page header not found");
     const hRect = header.getBoundingClientRect();
+    const pageWidth = Math.round(section.getBoundingClientRect().width * 10) / 10;
     const h1 = header.querySelector("h1");
     if (h1 === null) throw new Error("Page header title not found");
     const h1Rect = h1.getBoundingClientRect();
@@ -139,6 +168,7 @@ async function inspectPageHeader(page: Page): Promise<HeaderMetrics> {
 
     return {
       viewportWidth: window.innerWidth,
+      pageWidth,
       header: {
         top: Math.round(hRect.top * 10) / 10,
         bottom: Math.round(hRect.bottom * 10) / 10,
@@ -164,59 +194,53 @@ async function inspectPageHeader(page: Page): Promise<HeaderMetrics> {
 }
 
 function assertSingleRowHeader(metrics: HeaderMetrics, label: string): void {
-  expect(
-    metrics.header.height,
-    `${label} (${metrics.viewportWidth}px): header must stay 52 px high`,
-  ).toBeCloseTo(52, 0);
+  const at = `${label} (${metrics.viewportWidth}px window, ${metrics.pageWidth}px page)`;
+  expect(metrics.header.height, `${at}: header must stay 52 px high`).toBeCloseTo(52, 0);
   expect(
     metrics.title.lineCount,
-    `${label} (${metrics.viewportWidth}px): page title "${metrics.title.text}" wrapped onto multiple lines`,
+    `${at}: page title "${metrics.title.text}" wrapped onto multiple lines`,
   ).toBe(1);
   expect(
     metrics.title.height,
-    `${label} (${metrics.viewportWidth}px): page title "${metrics.title.text}" exceeded single-line height`,
+    `${at}: page title "${metrics.title.text}" exceeded single-line height`,
   ).toBeLessThanOrEqual(24);
   for (const button of metrics.buttons) {
-    expect(
-      button.clippedTop,
-      `${label} (${metrics.viewportWidth}px): button "${button.text}" clipped above the header`,
-    ).toBe(false);
-    expect(
-      button.clippedBottom,
-      `${label} (${metrics.viewportWidth}px): button "${button.text}" clipped below the header`,
-    ).toBe(false);
-    expect(
-      button.clippedLeft,
-      `${label} (${metrics.viewportWidth}px): button "${button.text}" clipped past the left edge`,
-    ).toBe(false);
+    expect(button.clippedTop, `${at}: button "${button.text}" clipped above the header`).toBe(
+      false,
+    );
+    expect(button.clippedBottom, `${at}: button "${button.text}" clipped below the header`).toBe(
+      false,
+    );
+    expect(button.clippedLeft, `${at}: button "${button.text}" clipped past the left edge`).toBe(
+      false,
+    );
     expect(
       button.clippedRight,
-      `${label} (${metrics.viewportWidth}px): button "${button.text}" overflowed past the right edge`,
+      `${at}: button "${button.text}" overflowed past the right edge`,
     ).toBe(false);
-    expect(
-      button.height,
-      `${label} (${metrics.viewportWidth}px): button "${button.text}" wrapped vertically`,
-    ).toBeLessThanOrEqual(36);
+    expect(button.height, `${at}: button "${button.text}" wrapped vertically`).toBeLessThanOrEqual(
+      36,
+    );
   }
   if (metrics.buttons.length > 1) {
     const firstTop = metrics.buttons[0]!.top;
     for (const button of metrics.buttons.slice(1)) {
       expect(
         Math.abs(button.top - firstTop),
-        `${label} (${metrics.viewportWidth}px): button "${button.text}" stacked onto a second row instead of staying inline`,
+        `${at}: button "${button.text}" stacked onto a second row instead of staying inline`,
       ).toBeLessThanOrEqual(2);
     }
   }
   if (metrics.buttons.length > 0) {
     expect(
       metrics.buttons[0]!.left,
-      `${label} (${metrics.viewportWidth}px): action buttons overlapped the page title`,
+      `${at}: action buttons overlapped the page title`,
     ).toBeGreaterThanOrEqual(metrics.title.right);
   }
   if (metrics.subtitle !== null && !metrics.subtitle.visuallyHidden) {
     expect(
       metrics.subtitle.textHeight,
-      `${label} (${metrics.viewportWidth}px): subtitle wrapped onto multiple lines`,
+      `${at}: subtitle wrapped onto multiple lines`,
     ).toBeLessThanOrEqual(20);
   }
 }
@@ -274,7 +298,10 @@ test.describe("One-row page headers in narrow windows", () => {
         await snap(scenario, `header-activity-review-860-${theme}`);
         assertSingleRowHeader(mediumReview, "Activity review");
         expect(mediumReview.subtitle).not.toBeNull();
-        expect(mediumReview.subtitle!.visuallyHidden).toBe(false);
+        expect(
+          mediumReview.subtitle!.visuallyHidden,
+          `Activity review (860px window, ${mediumReview.pageWidth}px page): subtitle hid with ${mediumReview.subtitle!.slotWidth}px left`,
+        ).toBe(false);
         expect(mediumReview.subtitle!.truncated).toBe(true);
         expect(mediumReview.subtitle!.text).toContain("Synthetic road ride with long description");
         expect(mediumReview.subtitle!.describedByMatches).toBe(true);
