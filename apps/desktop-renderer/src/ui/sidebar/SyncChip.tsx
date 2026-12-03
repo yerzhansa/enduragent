@@ -89,11 +89,7 @@ export function SyncChip(): ReactElement {
           : manualSyncActionMessage(sync.label),
       );
   const headline = say(
-    pastedKey
-      ? PASTED_KEY_HEADLINE
-      : signInRejected
-        ? SIGN_IN_REJECTED_HEADLINE
-        : HEADLINE[status],
+    pastedKey ? PASTED_KEY_HEADLINE : signInRejected ? SIGN_IN_REJECTED_HEADLINE : HEADLINE[status],
   );
   const statusAnnouncement = detail ?? (sync.busy || signInNeeded ? headline : null);
   const restrictionVars = { count: restriction?.count ?? 0, formattedCount, source: "Strava" };

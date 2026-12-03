@@ -1236,7 +1236,7 @@
       "disclosure": {
         "title": "O que o {{product}} faz com o {{intervals}}",
         "reads": "Lê as tuas voltas, dados de bem-estar, calendário e definições desportivas, como o FTP e as zonas.",
-        "writes": "Escreve apenas os treinos do plano que aprovas e um FTP que confirmas.",
+        "writes": "Escreve apenas os treinos que aprovas e um FTP que confirmas.",
         "ai": "Envia os números de treino de que uma resposta precisa à IA que faz funcionar o teu treinador, segundo os termos desse serviço. O {{product}} nunca usa os teus dados para treinar IA.",
         "keeps": "Mantém as tuas voltas em {{computer}}. Desliga aqui quando quiseres ou remove o acesso do {{product}} nas definições do {{intervals}}.",
         "privacy": "Política de privacidade"

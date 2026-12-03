@@ -1236,7 +1236,7 @@
       "disclosure": {
         "title": "O que o {{product}} faz com o {{intervals}}",
         "reads": "Lê suas pedaladas, dados de bem-estar, calendário e configurações de esporte, como FTP e zonas.",
-        "writes": "Grava apenas os treinos do plano que você aprova e um FTP que você confirma.",
+        "writes": "Grava apenas os treinos que você aprova e um FTP que você confirma.",
         "ai": "Envia os números de treino de que uma resposta precisa à IA que faz seu treinador funcionar, de acordo com os termos desse serviço. O {{product}} nunca usa seus dados para treinar IA.",
         "keeps": "Mantém suas pedaladas em {{computer}}. Desconecte aqui quando quiser ou remova o acesso do {{product}} nas configurações do {{intervals}}.",
         "privacy": "Política de privacidade"

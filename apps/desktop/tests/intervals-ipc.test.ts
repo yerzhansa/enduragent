@@ -1153,7 +1153,10 @@ describe("Desktop Intervals.icu sign-in IPC", () => {
   it("replaces a retired pasted API key with the signed-in credential", async () => {
     const value = await temporaryVault({});
     try {
-      await value.vault.writeCredential({ slot: "intervals-icu", value: API_KEY }, { activate: false });
+      await value.vault.writeCredential(
+        { slot: "intervals-icu", value: API_KEY },
+        { activate: false },
+      );
       await value.vault.reapplyConfigured();
       const runtime = setup({ vault: value.vault });
 

@@ -2,10 +2,6 @@ import { usePhrasebook } from "@enduragent/i18n/react";
 import { useId, type ReactElement } from "react";
 import { INTERVALS_DISCLOSURE, INTERVALS_PRIVACY_POLICY_HREF } from "./copy";
 
-/**
- * What Enduragent reads, writes and shares once the athlete signs in to intervals.icu. The
- * sign-in panel shows it above the sign-in button, so it is read before consent.
- */
 export function IntervalsDisclosure(): ReactElement {
   const { say } = usePhrasebook();
   const titleId = useId();

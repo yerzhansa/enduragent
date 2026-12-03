@@ -724,7 +724,7 @@ describe("Intervals.icu sign-in panel", () => {
           Array.from(disclosure?.querySelectorAll("li") ?? [], (item) => item.textContent),
         ).toEqual([
           "Reads your rides, wellness, calendar and sport settings, such as FTP and zones.",
-          "Writes only Plan workouts you approve and an FTP you confirm.",
+          "Writes only workouts you approve and an FTP you confirm.",
           "Sends the training numbers a reply needs to the AI that powers your coach, under that service’s terms. Enduragent never uses your data to train AI.",
           "Keeps your rides on this Mac. Disconnect here anytime, or remove Enduragent’s access in your Intervals.icu settings.",
         ]);
@@ -760,10 +760,101 @@ describe("Intervals.icu sign-in panel", () => {
       expect(bridge.signInWithIntervals).not.toHaveBeenCalled();
       wizard.controller.dispose();
     });
+
+    it("moves focus back to the heading when sign-in is asked for again while the panel is open", async () => {
+      const user = userEvent.setup();
+      const { bridge } = signInBridge();
+      const wizard = mountWizard({ bridge, placement: "settings" });
+      await wizard.open();
+      await openTrainingPanel(user);
+      panelButton("training", SIGN_IN).focus();
+
+      act(() => {
+        useEnduragentStore.getState().requestIntervalsSignIn();
+      });
+
+      await waitFor(() => {
+        expect(screen.getByRole("heading", { name: "Connect Intervals.icu" })).toHaveFocus();
+      });
+      wizard.controller.dispose();
+    });
+
+    describe("when a working sign-in may not change what a page needs", () => {
+      it("opens the sign-in again panel, and signing in there asks for access again", async () => {
+        const user = userEvent.setup();
+        const { bridge, signIn } = signInBridge();
+        bridge.credentialStatuses.mockResolvedValue([ACTIVE]);
+        const wizard = mountWizard({ bridge, placement: "settings" });
+        await wizard.open();
+        expect(rowState("training")).toBe("ready");
+        expect(panel("training")).toBeNull();
+
+        act(() => {
+          useEnduragentStore.getState().requestIntervalsSignIn();
+        });
+
+        await waitFor(() => {
+          expect(
+            screen.getByRole("heading", { name: "Sign in to Intervals.icu again" }),
+          ).toHaveFocus();
+        });
+        expect(trainingPanel().querySelector("[data-intervals-disclosure]")).not.toBeNull();
+        expect(buttonNames()).toEqual(["Cancel", SIGN_IN, "Import ride files instead"]);
+        expect(bridge.signInWithIntervals).not.toHaveBeenCalled();
+
+        await user.click(panelButton("training", SIGN_IN));
+        await waitFor(() => {
+          expect(bridge.signInWithIntervals).toHaveBeenCalledOnce();
+        });
+        signIn.resolve({ outcome: "applied", current: ACTIVE, athleteName: "Test Athlete" });
+
+        await waitFor(() => {
+          expect(panel("training")).toBeNull();
+        });
+        expect(rowState("training")).toBe("ready");
+        await waitFor(() => {
+          expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toHaveFocus();
+        });
+        wizard.controller.dispose();
+      });
+
+      it("closes on Cancel, returns focus to the row and stays closed", async () => {
+        const user = userEvent.setup();
+        const { bridge } = signInBridge();
+        bridge.credentialStatuses.mockResolvedValue([ACTIVE]);
+        const wizard = mountWizard({ bridge, placement: "settings" });
+        await wizard.open();
+        act(() => {
+          useEnduragentStore.getState().requestIntervalsSignIn();
+        });
+        await waitFor(() => {
+          expect(panel("training")).not.toBeNull();
+        });
+
+        await user.click(panelButton("training", "Cancel Intervals.icu setup"));
+
+        expect(panel("training")).toBeNull();
+        expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toHaveFocus();
+        act(() => {
+          useEnduragentStore.getState().setIntervalsSignInRejected(true);
+        });
+        expect(rowState("training")).toBe("attention");
+        expect(panel("training"), "an old request must not reopen the panel").toBeNull();
+        act(() => {
+          useEnduragentStore.getState().setIntervalsSignInRejected(false);
+        });
+        expect(bridge.signInWithIntervals).not.toHaveBeenCalled();
+        wizard.controller.dispose();
+      });
+    });
   });
 
   describe("with a pasted API key from before sign-in", () => {
-    const RETIRED = { slot: "intervals-icu", state: "configured", runtimeState: "retired" } as const;
+    const RETIRED = {
+      slot: "intervals-icu",
+      state: "configured",
+      runtimeState: "retired",
+    } as const;
     const PASTED_SUBTITLE =
       "Sign in with Intervals.icu to keep syncing. Your rides stay on this Mac.";
 
@@ -781,7 +872,9 @@ describe("Intervals.icu sign-in panel", () => {
         expect(screen.queryByRole("button", { name: "Retry saved keys" })).toBeNull();
         const trigger = screen.getByRole("button", { name: "Sign in" });
         expect(trigger).toHaveAttribute("aria-expanded", "false");
-        expect(screen.getByRole("button", { name: "Disconnect Intervals.icu" })).toBeInTheDocument();
+        expect(
+          screen.getByRole("button", { name: "Disconnect Intervals.icu" }),
+        ).toBeInTheDocument();
 
         await user.click(trigger);
 

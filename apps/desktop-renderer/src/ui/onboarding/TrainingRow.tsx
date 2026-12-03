@@ -155,6 +155,8 @@ export function TrainingRow(props: {
   const athleteName = surface.intervalsSignIn.athleteName;
   const ownsError = errorSection(wizard.fixedError, surface.lastCommit) === "training";
   const [openRequested, setOpen] = useState(false);
+  const [signInAgainRequested, setSignInAgainRequested] = useState(false);
+  const [headingFocusRequests, setHeadingFocusRequests] = useState(0);
   const open = openRequested || signInPhase !== "idle";
   const [connectPhase, setConnectPhase] = useState<"idle" | "connecting">("idle");
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -163,13 +165,20 @@ export function TrainingRow(props: {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const focusHeadingAfterOpen = useRef<"delete" | "trigger" | null>(null);
   const panelId = "onboarding-training-panel";
-  const signInPanelOpen = (!connected || rejected || pastedKey) && open && !repairRequired;
+  const signInPanelOpen =
+    (!connected || rejected || pastedKey || signInAgainRequested) && open && !repairRequired;
   const credentialFocus = "focus" in credentialSettings ? credentialSettings.focus : null;
+
+  const closePanel = (): void => {
+    setOpen(false);
+    setSignInAgainRequested(false);
+  };
 
   useEffect(() => {
     if (connectPhase === "idle" || busy || surface.lastCommit !== "training") return;
     if (connected) {
       setOpen(false);
+      setSignInAgainRequested(false);
       (rejected || pastedKey
         ? triggerRef
         : !signInWorking && retryable
@@ -192,6 +201,7 @@ export function TrainingRow(props: {
   useEffect(() => {
     if (!repairRequired) return;
     setOpen(false);
+    setSignInAgainRequested(false);
     setConnectPhase("idle");
   }, [repairRequired]);
 
@@ -200,7 +210,9 @@ export function TrainingRow(props: {
     consumeSignInRequest();
     if (repairRequired) return;
     focusHeadingAfterOpen.current = "trigger";
+    setSignInAgainRequested(true);
     setOpen(true);
+    setHeadingFocusRequests((count) => count + 1);
   }, [consumeSignInRequest, repairRequired, signInRequested]);
 
   useLayoutEffect(() => {
@@ -218,7 +230,7 @@ export function TrainingRow(props: {
       credentialPort.setupOpened();
     }
     focusHeadingAfterOpen.current = null;
-  }, [credentialPort, open]);
+  }, [credentialPort, headingFocusRequests, open]);
 
   const rowState = trainingRowState({
     statusKnown: setupStatusKnown(surface),
@@ -228,7 +240,14 @@ export function TrainingRow(props: {
     pastedKey,
     trainingDataReady: surface.readiness.trainingData,
   });
-  const panelCopy = PANEL_COPY[pastedKey ? "pasted-key" : rejected ? "rejected" : "connect"];
+  const panelCopy =
+    PANEL_COPY[
+      pastedKey
+        ? "pasted-key"
+        : rejected || (connected && signInAgainRequested)
+          ? "rejected"
+          : "connect"
+    ];
   const row = TRAINING_ROW_STATES[rowState];
   const subtitle = say(
     rowState === "connected" && athleteName !== null
@@ -244,7 +263,7 @@ export function TrainingRow(props: {
 
   const togglePanel = (): void => {
     if (open) {
-      setOpen(false);
+      closePanel();
       return;
     }
     focusHeadingAfterOpen.current = "trigger";
@@ -269,7 +288,9 @@ export function TrainingRow(props: {
             {...(open ? { "aria-controls": panelId } : {})}
             onClick={togglePanel}
           >
-            {say(action === "sign-in" ? TRAINING_SIGN_IN_SHORT_LABEL : TRAINING_SIGN_IN_AGAIN_LABEL)}
+            {say(
+              action === "sign-in" ? TRAINING_SIGN_IN_SHORT_LABEL : TRAINING_SIGN_IN_AGAIN_LABEL,
+            )}
           </Button>
         );
       case "connect":
@@ -341,8 +362,8 @@ export function TrainingRow(props: {
                   disabled={controlsDisabled}
                   aria-label={say(TRAINING_CANCEL_LABEL)}
                   onClick={() => {
-                    setOpen(false);
-                    triggerRef.current?.focus();
+                    closePanel();
+                    (triggerRef.current ?? deleteRef.current)?.focus();
                   }}
                 >
                   {say("common.cancel")}

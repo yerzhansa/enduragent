@@ -1236,7 +1236,7 @@
       "disclosure": {
         "title": "Wat {{product}} met {{intervals}} doet",
         "reads": "Leest je ritten, welzijnsgegevens, agenda en sportinstellingen, zoals FTP en zones.",
-        "writes": "Schrijft alleen trainingen uit het trainingsschema die je goedkeurt en een FTP die je bevestigt.",
+        "writes": "Schrijft alleen trainingen die je goedkeurt en een FTP die je bevestigt.",
         "ai": "Stuurt de trainingscijfers die een antwoord nodig heeft naar de AI voor je coach, onder de voorwaarden van die dienst. {{product}} gebruikt je gegevens nooit om AI te trainen.",
         "keeps": "Houdt je ritten op {{computer}}. Verbreek hier op elk moment de verbinding, of verwijder de toegang van {{product}} in je {{intervals}}-instellingen.",
         "privacy": "Privacybeleid"

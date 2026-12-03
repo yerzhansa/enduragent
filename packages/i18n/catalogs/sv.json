@@ -1236,7 +1236,7 @@
       "disclosure": {
         "title": "Vad {{product}} gör med {{intervals}}",
         "reads": "Läser dina cykelturer, välmåendedata, kalender och sportinställningar, till exempel FTP och zoner.",
-        "writes": "Skriver bara träningspass i planen som du godkänner och en FTP som du bekräftar.",
+        "writes": "Skriver bara träningspass som du godkänner och en FTP som du bekräftar.",
         "ai": "Skickar de träningssiffror som ett svar behöver till den AI som driver din tränare, enligt den tjänstens villkor. {{product}} använder aldrig dina data för att träna AI.",
         "keeps": "Behåller dina cykelturer på {{computer}}. Koppla från här när som helst, eller ta bort åtkomsten för {{product}} i dina {{intervals}}-inställningar.",
         "privacy": "Integritetspolicy"

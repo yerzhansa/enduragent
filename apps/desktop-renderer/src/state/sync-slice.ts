@@ -19,12 +19,10 @@ export interface SyncSlice {
   readonly sync: ManualSyncViewState;
   readonly syncActions: SyncActions | null;
   readonly intervalsSignInRejected: boolean;
-  /** Set when a sign-in entry point asks Settings to open the Intervals.icu sign-in panel. */
   readonly intervalsSignInRequested: boolean;
   setSync: (next: ManualSyncViewState) => void;
   bindSyncActions: (actions: SyncActions | null) => void;
   setIntervalsSignInRejected: (rejected: boolean) => void;
-  /** Opens Settings at the sign-in panel, where the athlete reads the disclosure first. */
   requestIntervalsSignIn: () => void;
   consumeIntervalsSignInRequest: () => void;
 }
@@ -38,7 +36,6 @@ export function intervalsSignInNeedsRenewal(
   );
 }
 
-/** A pasted API key from before sign-in: still saved, but Desktop no longer syncs with it. */
 export function intervalsPastedKeyRetired(state: Pick<EnduragentState, "onboarding">): boolean {
   const wizard = state.onboarding.wizard;
   return (

@@ -14,6 +14,7 @@ import {
 import { encodeIntervalsOAuthCredential } from "../src/intervals-credential.js";
 import {
   INTERVALS_DEFAULT_RATE_LIMIT_BACKOFF_MS,
+  INTERVALS_MAX_RATE_LIMIT_BACKOFF_MS,
   resetIntervalsRetryAfterForTests,
 } from "../src/intervals-rate-limit.js";
 
@@ -613,7 +614,11 @@ describe("Retry-After gate shared by every intervals.icu client", () => {
       apiKey: CREDENTIAL,
       baseFetch: network as unknown as typeof globalThis.fetch,
     })({ outer: new AbortController().signal, perRequestTimeoutMs: 30_000 });
-    const request = { method: "GET" as const, url: "https://intervals.icu/api/v1/athlete/i1", headers: {} };
+    const request = {
+      method: "GET" as const,
+      url: "https://intervals.icu/api/v1/athlete/i1",
+      headers: {},
+    };
 
     expect((await http.fetch(request)).status).toBe(429);
     vi.advanceTimersByTime(15_000);
@@ -661,6 +666,29 @@ describe("Retry-After gate shared by every intervals.icu client", () => {
     expect(network).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(INTERVALS_DEFAULT_RATE_LIMIT_BACKOFF_MS);
     expect((await listEvents(client)).ok).toBe(true);
+  });
+
+  it.each([
+    ["seconds", () => "86400"],
+    ["HTTP-date", () => new Date(START + 2 * 86_400_000).toUTCString()],
+  ])("waits at most an hour for a longer %s Retry-After", async (_form, retryAfter) => {
+    vi.useFakeTimers({ toFake: ["Date", "performance"] });
+    vi.setSystemTime(START);
+    const network = rateLimitedOnce(retryAfter());
+    const client = makeChatClient({
+      apiKey: CREDENTIAL,
+      athleteId: "i1",
+      fetch: network as unknown as typeof globalThis.fetch,
+    });
+
+    expect((await listEvents(client)).ok).toBe(false);
+    vi.advanceTimersByTime(INTERVALS_MAX_RATE_LIMIT_BACKOFF_MS - 1_000);
+    expect((await listEvents(client)).ok).toBe(false);
+    expect(network).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(1_000);
+    expect((await listEvents(client)).ok).toBe(true);
+    expect(network).toHaveBeenCalledTimes(2);
   });
 
   it("ignores a Retry-After date already in the past", async () => {

@@ -55,10 +55,6 @@ export const DESKTOP_CREDENTIAL_SLOTS = [
 
 export type DesktopCredentialSlot = (typeof DESKTOP_CREDENTIAL_SLOTS)[number];
 export type CredentialState = "missing" | "configured" | "re-prompt";
-/**
- * `retired`: a pasted intervals.icu API key from before OAuth. It stays stored so Disconnect and
- * sign-in can replace it, but Desktop never hands it to the runtime again.
- */
 export type CredentialRuntimeState = "active" | "stored-inactive" | "failed" | "retired";
 export type CredentialRuntimeStateMap = Map<DesktopCredentialSlot, CredentialRuntimeState>;
 
@@ -216,6 +212,12 @@ interface CredentialVaultOptions {
   readonly syncCredentialParentDirectory?: (root: string) => Promise<void>;
   readonly createId?: () => string;
   readonly platform?: NodeJS.Platform;
+}
+
+export function failAppliedCredentialRuntimeStates(target: CredentialRuntimeStateMap): void {
+  for (const [slot, state] of target) {
+    if (state !== "retired") target.set(slot, "failed");
+  }
 }
 
 export function replaceCredentialRuntimeStates(
@@ -534,15 +536,15 @@ export function createCredentialVault(options: CredentialVaultOptions): Credenti
     return entries;
   };
 
-  const reapplyConfigured = async (): Promise<void> => {
-    const entries = (await readAll())
+  const replay = async (selected: (slot: DesktopCredentialSlot) => boolean): Promise<void> => {
+    const configured = (await readAll())
       .filter(
         (entry): entry is ReadCredential & { readonly value: string } =>
           entry.state === "configured" && entry.value !== undefined,
       )
       .sort((left, right) => left.modifiedAt - right.modifiedAt);
-    const storedCredentialSlots = entries.map((entry) => entry.slot);
-    for (const entry of entries) {
+    const storedCredentialSlots = configured.map((entry) => entry.slot);
+    for (const entry of configured.filter((candidate) => selected(candidate.slot))) {
       if (retiredIntervalsKey(entry.slot, entry.value)) {
         setRuntimeState(entry.slot, "retired");
         continue;
@@ -560,34 +562,8 @@ export function createCredentialVault(options: CredentialVaultOptions): Credenti
       }
     }
   };
-
-  const retryFailed = async (): Promise<void> => {
-    const configured = (await readAll())
-      .filter(
-        (entry): entry is ReadCredential & { readonly value: string } =>
-          entry.state === "configured" && entry.value !== undefined,
-      )
-      .sort((left, right) => left.modifiedAt - right.modifiedAt);
-    const storedCredentialSlots = configured.map((entry) => entry.slot);
-    const entries = configured.filter((entry) => runtimeState.get(entry.slot) === "failed");
-    for (const entry of entries) {
-      if (retiredIntervalsKey(entry.slot, entry.value)) {
-        setRuntimeState(entry.slot, "retired");
-        continue;
-      }
-      try {
-        const canPublish = options.createRuntimePublicationGuard?.(entry.slot);
-        const retried =
-          options.reapplyCredential === undefined
-            ? await options.applyCredential(entry.slot, entry.value).then(() => "active" as const)
-            : await options.reapplyCredential(entry.slot, entry.value, storedCredentialSlots);
-        if (canPublish !== undefined && !canPublish()) throw new TypeError();
-        setRuntimeState(entry.slot, retried);
-      } catch {
-        setRuntimeState(entry.slot, "failed");
-      }
-    }
-  };
+  const reapplyConfigured = (): Promise<void> => replay(() => true);
+  const retryFailed = (): Promise<void> => replay((slot) => runtimeState.get(slot) === "failed");
 
   const writeCredential = async (
     input: CredentialWriteInput,

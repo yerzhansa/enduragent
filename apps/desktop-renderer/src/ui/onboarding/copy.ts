@@ -328,7 +328,6 @@ export const TRAINING_LEGACY_KEY_COPY = {
 
 export const INTERVALS_PRIVACY_POLICY_HREF = "https://enduragent.icu/privacy.html";
 
-/** Shown before every intervals.icu sign-in. Keep in step with `INTERVALS_OAUTH_SCOPE`. */
 export const INTERVALS_DISCLOSURE = {
   title: msg("setup.training.disclosure.title", {
     product: "Enduragent",

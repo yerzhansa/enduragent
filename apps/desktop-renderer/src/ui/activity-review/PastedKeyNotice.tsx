@@ -6,7 +6,6 @@ import { setupSignInBlocked } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
 import { intervalsPastedKeyRetired } from "../../state/sync-slice";
 
-/** Tells an athlete with a pasted API key that sync waits for sign-in, and that nothing is lost. */
 export function PastedKeyNotice(): ReactElement | null {
   const { say } = usePhrasebook();
   const pastedKey = useEnduragentStore(intervalsPastedKeyRetired);

@@ -471,7 +471,6 @@ export function registerOnboardingIpc(options: RegisterOnboardingIpcOptions): ()
         catalogSnapshot = resolved;
       }
       if (input.slot === "intervals-icu") {
-        // Desktop syncs only through intervals.icu sign-in; pasted API keys are retired.
         if (intervalsCredentialKind(input.value.trim()) === "api-key") {
           return { slot: input.slot, status: "refused", reason: "invalid-input" };
         }

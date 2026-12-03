@@ -1236,7 +1236,7 @@
       "disclosure": {
         "title": "Mitä {{product}} tekee palvelun {{intervals}} kanssa",
         "reads": "Lukee lenkkisi, hyvinvointitiedot, kalenterin ja lajiasetukset, kuten FTP:n ja alueet.",
-        "writes": "Kirjoittaa vain hyväksymiäsi suunnitelman harjoituksia ja vahvistamasi FTP:n.",
+        "writes": "Kirjoittaa vain hyväksymiäsi harjoituksia ja vahvistamasi FTP:n.",
         "ai": "Lähettää vastauksen tarvitsemat harjoitusluvut valmentajasi käyttämälle tekoälylle kyseisen palvelun ehtojen mukaisesti. {{product}} ei koskaan käytä tietojasi tekoälyn kouluttamiseen.",
         "keeps": "Pitää lenkkisi tietokoneella {{computer}}. Katkaise yhteys täällä milloin tahansa tai poista sovelluksen {{product}} käyttöoikeus palvelun {{intervals}} asetuksista.",
         "privacy": "Tietosuojaseloste"

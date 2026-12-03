@@ -1230,7 +1230,7 @@
       "disclosure": {
         "title": "{{product}} 會如何使用 {{intervals}}",
         "reads": "讀取你的騎乘、健康狀況資料、行事曆和運動設定，例如 FTP 和區間。",
-        "writes": "只寫入你核准的計畫訓練課表和你確認的 FTP。",
+        "writes": "只寫入你核准的訓練課表和你確認的 FTP。",
         "ai": "將回覆所需的訓練數據傳送給教練使用的 AI，並受該服務條款約束。{{product}} 絕不會用你的資料訓練 AI。",
         "keeps": "你的騎乘保留在 {{computer}}。你可以隨時在此中斷連結，或在 {{intervals}} 設定中移除 {{product}} 的存取權限。",
         "privacy": "隱私權政策"

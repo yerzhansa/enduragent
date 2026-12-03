@@ -16,7 +16,6 @@ export function SyncFailed(): ReactElement | null {
   const pastedKey = useEnduragentStore(intervalsPastedKeyRetired);
   const setActiveView = useEnduragentStore((store) => store.setActiveView);
   const retry = useRef<HTMLButtonElement>(null);
-  // A retired pasted key has its own notice; a failed sync there is expected, not news.
   if (sync.failedAtMs === undefined || pastedKey) return null;
   return (
     <div

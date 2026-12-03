@@ -6,6 +6,7 @@ import { bindWindowsUserData } from "./windows-user-data.js";
 import {
   createAcceptanceKeychainTransport,
   acceptanceCredentialBackendForApp,
+  seedAcceptanceCredentials,
 } from "./acceptance-credential-backend.js";
 import { realpath, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -73,11 +74,7 @@ import {
   createDesktopIntervalsCredentialVerifier,
   installDesktopIntervalsIpc,
 } from "./intervals-ipc.js";
-import {
-  acceptanceLegacyIntervalsKey,
-  intervalsRevokePort,
-  intervalsSignInPorts,
-} from "./intervals-sign-in-ports.js";
+import { intervalsRevokePort, intervalsSignInPorts } from "./intervals-sign-in-ports.js";
 import { openRouterAuthDependencies } from "./openrouter-sign-in-ports.js";
 import { disableChromiumMediaSessionIntegration } from "./chromium-features.js";
 import {
@@ -94,6 +91,7 @@ import {
   CREDENTIAL_DIRECTORY_NAME,
   createCredentialVault,
   DESKTOP_CREDENTIAL_SLOTS,
+  failAppliedCredentialRuntimeStates,
   markUnselectedModelCredentialsInactive,
   replaceCredentialRuntimeStates,
   type CredentialRuntimeState,
@@ -710,9 +708,7 @@ async function runDesktop(): Promise<void> {
           states: new Map(credentialRuntimeState),
           revisions: new Map(credentialRuntimeRevisions),
         };
-        for (const slot of credentialRuntimeState.keys()) {
-          credentialRuntimeState.set(slot, "failed");
-        }
+        failAppliedCredentialRuntimeStates(credentialRuntimeState);
       }
       if (state.status === "ready" && recoveringCredentialRuntime !== undefined) {
         for (const [slot, runtimeState] of recoveringCredentialRuntime.states) {
@@ -727,9 +723,7 @@ async function runDesktop(): Promise<void> {
       }
       if (state.status === "closing" || state.status === "terminal") {
         activeTelegramBinding = undefined;
-        for (const slot of credentialRuntimeState.keys()) {
-          credentialRuntimeState.set(slot, "failed");
-        }
+        failAppliedCredentialRuntimeStates(credentialRuntimeState);
         recoveringCredentialRuntime = undefined;
         preparedRuntimeBindings.clear();
         preparedTelegramBindings.clear();
@@ -1118,13 +1112,7 @@ async function runDesktop(): Promise<void> {
     });
     daemonLifecycle.start();
     await refreshDesktopLanguage();
-    const legacyIntervalsSeed = acceptanceLegacyIntervalsKey(intervalsPortGate);
-    if (legacyIntervalsSeed !== undefined && acceptanceCredentialBackend !== undefined) {
-      await vault.writeCredential(
-        { slot: "intervals-icu", value: legacyIntervalsSeed },
-        { activate: false },
-      );
-    }
+    await seedAcceptanceCredentials(acceptanceCredentialBackend, vault);
     traceDesktopStartupStage("reapply-credentials");
     await vault.reapplyConfigured();
     const initialTelegramConnection = daemonLifecycle.connection();

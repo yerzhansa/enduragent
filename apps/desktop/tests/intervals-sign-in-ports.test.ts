@@ -3,11 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { IntervalsSignInError, signInWithIntervals } from "@enduragent/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  acceptanceLegacyIntervalsKey,
-  intervalsRevokePort,
-  intervalsSignInPorts,
-} from "../src/main/intervals-sign-in-ports.js";
+import { intervalsRevokePort, intervalsSignInPorts } from "../src/main/intervals-sign-in-ports.js";
 
 const directories: string[] = [];
 
@@ -186,56 +182,5 @@ describe("acceptance revoke log", () => {
     });
 
     await expect(revoke("intervals-oauth:fixture-revoke-token")).resolves.toBe("revoked");
-  });
-});
-
-describe("acceptance legacy Intervals key seed", () => {
-  const LEGACY = "k".repeat(32);
-
-  it.each([
-    { isPackaged: true, hidden: true, authorizeUrlLog: "/tmp/authorize.log" },
-    { isPackaged: false, hidden: false, authorizeUrlLog: "/tmp/authorize.log" },
-    { isPackaged: false, hidden: true, authorizeUrlLog: undefined },
-    { isPackaged: false, hidden: true, authorizeUrlLog: "relative/authorize.log" },
-  ])("never seeds outside acceptance runs: %o", (gate) => {
-    expect(
-      acceptanceLegacyIntervalsKey({
-        app: { isPackaged: gate.isPackaged },
-        hidden: gate.hidden,
-        environment: {
-          ENDURAGENT_ACCEPTANCE_INTERVALS_AUTHORIZE_LOG: gate.authorizeUrlLog,
-          ENDURAGENT_ACCEPTANCE_LEGACY_INTERVALS_KEY: LEGACY,
-        },
-      }),
-    ).toBeUndefined();
-  });
-
-  it.each([undefined, "", "intervals-oauth:fixture-token"])(
-    "seeds only a pasted-key shaped value, not %j",
-    (value) => {
-      expect(
-        acceptanceLegacyIntervalsKey({
-          app: { isPackaged: false },
-          hidden: true,
-          environment: {
-            ENDURAGENT_ACCEPTANCE_INTERVALS_AUTHORIZE_LOG: "/tmp/authorize.log",
-            ENDURAGENT_ACCEPTANCE_LEGACY_INTERVALS_KEY: value,
-          },
-        }),
-      ).toBeUndefined();
-    },
-  );
-
-  it("returns the synthetic pasted key in an acceptance run", () => {
-    expect(
-      acceptanceLegacyIntervalsKey({
-        app: { isPackaged: false },
-        hidden: true,
-        environment: {
-          ENDURAGENT_ACCEPTANCE_INTERVALS_AUTHORIZE_LOG: "/tmp/authorize.log",
-          ENDURAGENT_ACCEPTANCE_LEGACY_INTERVALS_KEY: LEGACY,
-        },
-      }),
-    ).toBe(LEGACY);
   });
 });

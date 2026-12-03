@@ -40,9 +40,7 @@ export function createIntervalsCaptureFake(
 ) {
   const state = {
     rides: [] as UpstreamRide[],
-    /** Requests that reached this fake intervals.icu. */
     requests: 0,
-    /** When set, the next request gets a 429 with this Retry-After value. */
     nextRetryAfter: null as (() => string) | null,
   };
   let captures = 0;

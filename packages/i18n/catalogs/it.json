@@ -1236,7 +1236,7 @@
       "disclosure": {
         "title": "Cosa fa {{product}} con {{intervals}}",
         "reads": "Legge le tue uscite, i dati di benessere, il calendario e le impostazioni sportive, come FTP e zone.",
-        "writes": "Scrive solo gli allenamenti del piano che approvi e un FTP che confermi.",
+        "writes": "Scrive solo gli allenamenti che approvi e un FTP che confermi.",
         "ai": "Invia i dati di allenamento necessari a una risposta all’IA che fa funzionare il tuo coach, secondo i termini di quel servizio. {{product}} non usa mai i tuoi dati per addestrare un’IA.",
         "keeps": "Tiene le tue uscite su {{computer}}. Disconnetti qui quando vuoi, oppure rimuovi l’accesso di {{product}} nelle impostazioni di {{intervals}}.",
         "privacy": "Informativa sulla privacy"

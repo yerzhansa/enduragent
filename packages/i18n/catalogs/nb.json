@@ -1236,7 +1236,7 @@
       "disclosure": {
         "title": "Hva {{product}} gjør med {{intervals}}",
         "reads": "Leser turene dine, velværedata, kalenderen og sportsinnstillingene, for eksempel FTP og soner.",
-        "writes": "Skriver bare treningsøkter i planen som du godkjenner, og en FTP som du bekrefter.",
+        "writes": "Skriver bare treningsøkter som du godkjenner, og en FTP som du bekrefter.",
         "ai": "Sender treningstallene et svar trenger, til KI-en som driver treneren din, etter vilkårene til den tjenesten. {{product}} bruker aldri dataene dine til å trene KI.",
         "keeps": "Beholder turene dine på {{computer}}. Koble fra her når som helst, eller fjern tilgangen til {{product}} i {{intervals}}-innstillingene dine.",
         "privacy": "Personvernerklæring"

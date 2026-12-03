@@ -60,7 +60,6 @@ export async function launch(
     readonly keepsDraftText?: boolean;
     readonly extraEnv?: Readonly<Record<string, string>>;
     readonly syncKicksCalendar?: boolean;
-    /** Lets a spec answer some Coach requests itself and pass the rest to the backend. */
     readonly wrapScript?: (script: DesktopFixtureScript) => DesktopFixtureScript;
   } = {},
 ): Promise<Scenario> {

@@ -1248,7 +1248,7 @@
       "disclosure": {
         "title": "Co {{product}} robi z {{intervals}}",
         "reads": "Odczytuje twoje przejazdy, dane o samopoczuciu, kalendarz i ustawienia sportowe, takie jak FTP i strefy.",
-        "writes": "Zapisuje tylko zatwierdzone przez ciebie treningi z planu i potwierdzone przez ciebie FTP.",
+        "writes": "Zapisuje tylko zatwierdzone przez ciebie treningi i potwierdzone przez ciebie FTP.",
         "ai": "Wysyła liczby treningowe potrzebne do odpowiedzi do AI obsługującego twojego trenera, zgodnie z warunkami tej usługi. {{product}} nigdy nie używa twoich danych do trenowania AI.",
         "keeps": "Przechowuje twoje przejazdy na {{computer}}. W każdej chwili rozłącz tutaj albo usuń dostęp {{product}} w ustawieniach {{intervals}}.",
         "privacy": "Polityka prywatności"

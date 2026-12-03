@@ -61,7 +61,11 @@ describe("repro onboarding G13b: sidebar Sign in again while Setup is busy", () 
       openedSettings: clickedThrough,
       panelOpened,
       signInStarted: bridge.signInWithIntervals.mock.calls.length > 0,
-    }).toEqual({ openedSettings: clickedThrough, panelOpened: clickedThrough, signInStarted: false });
+    }).toEqual({
+      openedSettings: clickedThrough,
+      panelOpened: clickedThrough,
+      signInStarted: false,
+    });
     wizard.controller.dispose();
   });
   async function mountIdleSetup() {
