@@ -157,11 +157,7 @@ describe("training history reader", () => {
       },
     });
     const store = new WindowStore({
-      corePages: [
-        [coreRow(SESSION_A, 900)],
-        [coreRow(SESSION_A, 900)],
-        [coreRow(SESSION_A, 900)],
-      ],
+      corePages: [[coreRow(SESSION_A, 900)], [coreRow(SESSION_A, 900)], [coreRow(SESSION_A, 900)]],
       payloadRows: [fixture],
     });
     const reader = createTrainingHistoryReader(store);
@@ -289,6 +285,83 @@ describe("training history reader", () => {
     expect(store.calls[1]!.params).toHaveLength(8);
     expect(JSON.stringify(result)).not.toContain("payload_json");
     expect(JSON.stringify(result)).not.toContain("providerActivityId");
+  });
+
+  it("reads average power and energy from the fields intervals.icu returns", async () => {
+    const ride = {
+      id: "i199818",
+      name: "Threshold 4×8, cut short",
+      start_date_local: "1998-07-06T08:00:00",
+      type: "Ride",
+      source: "UPLOAD",
+      file_type: "fit",
+      moving_time: 3_420,
+      elapsed_time: 3_420,
+      device_watts: true,
+      icu_training_load: 60,
+      icu_ftp: 250,
+      icu_average_watts: 178,
+      icu_weighted_avg_watts: 198,
+      icu_joules: 608_814,
+      average_heartrate: 143,
+      icu_rpe: null,
+    };
+    const store = new WindowStore({
+      corePages: [
+        [
+          coreRow(SESSION_A, 900),
+          coreRow(SESSION_B, 800),
+          coreRow(SESSION_C, 700),
+          coreRow(SESSION_D, 600),
+        ],
+      ],
+      payloadRows: [
+        payloadRow(SESSION_A, activityPayload(ride)),
+        payloadRow(
+          SESSION_B,
+          activityPayload({ ...ride, average_watts: 171, kj: 590, icu_average_watts: 178 }),
+        ),
+        payloadRow(
+          SESSION_C,
+          activityPayload({ ...ride, icu_average_watts: null, icu_joules: null }),
+        ),
+        payloadRow(
+          SESSION_D,
+          activityPayload({
+            ...Object.fromEntries(
+              Object.entries(ride).filter(
+                ([key]) => key !== "icu_average_watts" && key !== "icu_joules",
+              ),
+            ),
+            average_watts: 171,
+            kj: 590,
+          }),
+        ),
+      ],
+    });
+
+    const { rows } = await createTrainingHistoryReader(store).readWindow({
+      start: "1998-07-06",
+      end: "1998-07-12",
+    });
+
+    expect(
+      rows.map(({ averagePowerWatts, energyKilojoules }) => [averagePowerWatts, energyKilojoules]),
+    ).toEqual([
+      [
+        { kind: "recorded", value: 178 },
+        { kind: "recorded", value: 608.814 },
+      ],
+      [
+        { kind: "recorded", value: 178 },
+        { kind: "recorded", value: 608.814 },
+      ],
+      [{ kind: "absent" }, { kind: "absent" }],
+      [
+        { kind: "recorded", value: 171 },
+        { kind: "recorded", value: 590 },
+      ],
+    ]);
   });
 
   it("returns exactly 1000 safely scanned rows and reports a 1001st match", async () => {
