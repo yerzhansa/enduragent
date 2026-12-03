@@ -9,6 +9,7 @@ import {
   openCalendar,
   snap,
 } from "../helpers/calendar-app.js";
+import { recordScreencast } from "../helpers/screencast.js";
 
 const MONDAY = 19980105;
 
@@ -27,6 +28,53 @@ function sheet(scenario: Awaited<ReturnType<typeof launch>>) {
 }
 
 test.describe("Workouts changed in intervals.icu", () => {
+  test("shows a change found by Sync on the open Calendar, without leaving the page", async ({
+    playwright,
+  }, testInfo) => {
+    let edited: PlanMirrorEvent | undefined;
+    const scenario = await launch(
+      playwright,
+      async (backend, calendar) => {
+        const seed = await backend.seedActiveTraining();
+        if (seed.planId === null) throw new TypeError("Training Plan was not activated");
+        await backend.calendarIdle();
+        edited = planEvents(calendar.events, seed.planId)[0];
+        return isoDay(MONDAY);
+      },
+      "light",
+      { syncKicksCalendar: true },
+    );
+    const context = scenario.browser.contexts()[0];
+    if (context === undefined) throw new TypeError("No browser context");
+    const stopVideo = await recordScreencast(context, scenario.page, { testInfo });
+    try {
+      if (edited?.durationS == null) throw new TypeError("No workout on intervals.icu");
+      await openCalendar(scenario);
+      const changed = card(scenario, edited.dateKey);
+      const banner = scenario.page.locator("[data-intervals-changes]");
+      await expect(changed).toBeVisible();
+      await expect(changed).not.toContainText("Changed in intervals.icu");
+      await expect(banner).toBeHidden();
+      await snap(scenario, "before-sync-light");
+      scenario.calendar.editByAthlete(edited.id, { durationS: edited.durationS - 900 });
+      scenario.calendar.delayMs = 1_500;
+      const sync = scenario.page.locator("button.sync-chip");
+      await expect(sync).toBeEnabled();
+      const syncs = scenario.backend.syncs;
+      await sync.click();
+      await expect.poll(() => scenario.backend.syncs).toBe(syncs + 1);
+      await expect(changed).toContainText("Changed in intervals.icu", { timeout: 15_000 });
+      await expect(banner).toContainText("1 workout was changed in intervals.icu.");
+      await expect(scenario.page.locator('[data-calendar-state="ready"]')).toBeVisible();
+      await snap(scenario, "after-sync-light");
+    } finally {
+      await snap(scenario, "end-light").catch(() => undefined);
+      scenario.calendar.delayMs = 0;
+      await stopVideo(testInfo.outputPath("video.webm")).catch(() => undefined);
+      await close(scenario);
+    }
+  });
+
   test("keeps an athlete's shorter workout in the Plan when they choose Keep", async ({
     playwright,
   }) => {

@@ -106,6 +106,7 @@ export async function harness(later?: Later) {
     calendarConnected: () => connected,
     dateKeyOfMs: (ms) => Number(new Date(ms).toISOString().slice(0, 10).replaceAll("-", "")),
     changed,
+    drainIdle: () => drain.idle(),
   });
   const approve = (planId: string, week?: number) =>
     calendarOperations["plan.calendar"]({

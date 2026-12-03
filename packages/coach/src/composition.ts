@@ -7,15 +7,8 @@ import {
 } from "./language-preference.js";
 import { createPlanCalendarDrain } from "./plan-calendar-drain.js";
 import { createAccessTokenReader, credential } from "./oauth-access-token.js";
-import { randomBytes, randomUUID } from "node:crypto";
-import {
-  chmodSync,
-  existsSync,
-  readFileSync,
-  renameSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { parse as parseYaml, stringify as toYaml } from "yaml";
@@ -96,6 +89,11 @@ import type { CoachStoreWriterContext } from "./runtime.js";
 import { CatalogSession } from "./catalog-session.js";
 import { createReconfigurableRuntimeBundle, type RuntimeBundle } from "./runtime-bundle.js";
 import { modelWriters } from "./model-writers.js";
+import {
+  captureRuntimeConfigFile,
+  replacePrivateFile,
+  restoreRuntimeConfigFile,
+} from "./runtime-config-file.js";
 import { runtimeConfigUnchanged } from "./runtime-config-unchanged.js";
 import {
   CHAT_ATTACHMENT_LIMITS,
@@ -361,46 +359,6 @@ function assignOptionalField(
 ): void {
   if (value === undefined) delete target[field];
   else target[field] = value;
-}
-
-function replacePrivateFile(path: string, content: string | Uint8Array): void {
-  const temporaryPath = `${path}.tmp.${randomBytes(4).toString("hex")}`;
-  try {
-    writeFileSync(temporaryPath, content, { mode: 0o600 });
-    chmodSync(temporaryPath, 0o600);
-    renameSync(temporaryPath, path);
-  } catch (error) {
-    try {
-      unlinkSync(temporaryPath);
-    } catch (cleanupError) {
-      if ((cleanupError as NodeJS.ErrnoException).code !== "ENOENT") {
-        process.emitWarning("Could not remove a temporary runtime config file.");
-      }
-    }
-    throw error;
-  }
-}
-
-interface RuntimeConfigFileSnapshot {
-  readonly content?: Buffer;
-}
-
-function captureRuntimeConfigFile(configDir: string): RuntimeConfigFileSnapshot {
-  const path = join(configDir, "config.yaml");
-  return existsSync(path) ? { content: readFileSync(path) } : {};
-}
-
-function restoreRuntimeConfigFile(configDir: string, snapshot: RuntimeConfigFileSnapshot): void {
-  const path = join(configDir, "config.yaml");
-  if (snapshot.content !== undefined) {
-    replacePrivateFile(path, snapshot.content);
-    return;
-  }
-  try {
-    unlinkSync(path);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
 }
 
 function persistRuntimeConfig(
@@ -1651,6 +1609,7 @@ export async function createLocalCoachComposition(
       ftp: oneFtp.parts,
       refreshFtp: () => coachOperations.sync({}).then(() => undefined),
       changed: () => (closing ? Promise.resolve() : drain.kick().then(() => drain.idle())),
+      drainIdle: () => drain.idle(),
     };
     const drain = createPlanCalendarDrain(calendarDeps);
     const kickAfter =

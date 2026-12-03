@@ -68,6 +68,7 @@ async function approveFirstWeeks(
     calendarConnected: () => true,
     dateKeyOfMs: () => dateKey,
     changed: async () => undefined,
+    drainIdle: async () => undefined,
     calendar: { mirror: createCalendarMirrorAdapter(() => null) },
     identity: {
       deviceId: async () => "approve-test-device",
