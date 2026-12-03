@@ -1,5 +1,79 @@
 # @enduragent/desktop-renderer
 
+## 0.7.1
+
+### Patch Changes
+
+- 0c3cd9e: User-facing: When a button such as "Ask the coach about this ride" or "Plan a 20-minute test" adds its question to a message you already started in Chat, the chat box now shows the new question with the cursor after it, ready for you to type, and Chat shows its latest message. Before, the box showed only the start of your earlier message and hid the new question.
+  User-facing: If a Plan change was still waiting for you to apply or cancel it when you reopened the app, a question from "Ask the coach about this ride" now goes to your coach in Chat. Before, it was taken as a new Plan change request and answered with "I could not use that answer".
+
+  Every button that prepares a Chat draft goes through `composerPrefill`. ChatView now counts each prefill and, once Chat is the active view, scrolls the transcript to its end and calls the composer's new `revealEnd()`: focus, caret at the end, and the textarea scrolled to its end. Chat is display:none until the view switches, so the reveal waits for `activeView === "chat"`. The append and clean Plan-change draft rules are unchanged.
+
+  Activity review's `askCoach` (ride Ask, Plan a 20-minute test, the Next card's asks) now also closes Plan-change routing when a Change is pending in the library, not only when `textRouting` is set. After a relaunch the chat controller routes typed text to a pending Change implicitly, so the old guard let the ride question become a `plan_change.preview` text request.
+
+- 34481b8: User-facing: Opening a workout from Chat or Activity review no longer opens its card on top of another Calendar sheet, after you leave the Calendar, or after you move to another week while the Calendar loads. On Activity review, a ride whose file arrives while it is still loading now shows its Planned against done from the file.
+
+  A pending Open workout request is cancelled when the athlete opens Plan details, Changed in intervals.icu, Move, Approve or another workout, leaves the Calendar, or clicks Previous, Next, Today or a Season strip week. A ride detail refresh during its first read now reads the ride again instead of being dropped.
+
+- 18a737a: User-facing: Clicking a ride on the Calendar now opens that ride in Activity review. You can also reach it with Tab and open it with Enter.
+
+  Calendar ride tiles (rides with no Plan, and extra rides next to a Plan) were plain `div`s with no handler. They are now buttons when Activity review lists the ride (the last 120 days), styled like the workout cards (`CARD` + `OPENS`). They have a new screen-reader label, `plan.calendar.activity.open`, in all 16 languages. Clicking one calls the new `activityReviewActions.openRide(activityId)`, which switches to Activity review and opens it on that ride (`controller.open(activityId)`), without first selecting and reading another ride.
+
+- 9d9f7b3: User-facing: After you press Sync on the Calendar, workouts you edited, moved or deleted in intervals.icu now show as changed right away, without leaving the Calendar and coming back.
+
+  A sync starts the calendar drain without waiting for it, so the Calendar's post-sync refresh read the store before the drain had recorded the intervals.icu changes, and nothing read it again. The `plan.calendar` read takes a new optional `afterSync: true`; with it, the read waits up to 10 seconds for a drain that is already running, and it never starts one. The renderer sends it only for the refresh after a sync, and only when the Calendar is already on screen, so opening the page, moving weeks and Try again never wait.
+
+- af93213: User-facing: After a sync brings a new FTP from intervals.icu, editing your FTP answer in Plan creation now shows the new FTP. On Activity review, the FTP history sheet no longer shows an earlier FTP while it opens, no longer comes back open after you leave the page, no longer brings back your old FTP and the coach's proposal when a sync runs while you set a new one, and says "Your FTP in intervals.icu is now …" only while that is still your FTP.
+
+  A sync now rereads Plan creation whenever the FTP question is open or already answered. The FTP sheet waits for a fresh read before showing anything and says when that read fails, while Next on the page keeps the earlier read. The sheet closes when the athlete leaves or returns to Activity review, holds background reads until an answer lands and then reads once, and clears its notice when the FTP history changes, so the rides list is read again.
+
+- 3fde261: User-facing: Signing in to intervals.icu with the browser now lets the app change your FTP, so Set on FTP history and the first Approve of a Plan can set it. If you signed in before this version, the app says intervals.icu did not let it change your FTP and offers Sign in again, instead of saying intervals.icu did not answer or is not connected.
+
+  The browser sign-in asked intervals.icu for `SETTINGS:READ`, so every `PUT /athlete/{id}/sport-settings/{id}` from One FTP and from the Plan's start FTP came back 403. `INTERVALS_OAUTH_SCOPE` in `@enduragent/core` now asks for `SETTINGS:WRITE` and is the only scope the desktop sends, acceptance sign-ins included. A contract test lists every non-GET intervals.icu call in the source with the scope it needs and fails when a new one appears or the scope does not grant it. The sport-settings port reports its credential kind; a 403 on the FTP write with a browser sign-in is the new `not-allowed` outcome on `ftp.confirm` and the new `not-allowed` start-FTP failure on Approve. An API key keeps `unavailable` and `signed-out`. The FTP history notice shows a Sign in again button and the Approve sheet shows Sign in again instead of Retry; both open Settings and start the same browser sign-in as the sidebar. The test fakes for intervals.icu sport settings now refuse a write the grant does not allow.
+
+- 599edd0: User-facing: Page headers in narrow desktop windows now stay on a single row so buttons like Show in calendar stay fully visible instead of stacking or getting cut off.
+
+  Desktop pages now share a single-row 52 px header where the title and action buttons never wrap, and the subtitle truncates on one line and visually hides below 7rem (112 px) while keeping its full text in the page region's accessible description.
+
+- be94a06: User-facing: Asking your coach in Chat for a training plan, in any words, now opens the same Plan questions as /plan instead of a plan written into the chat that was never saved.
+  User-facing: "Start a Plan in Chat" on the Calendar now opens the first Plan question straight away.
+  User-facing: "Apply to Plan" now sends the change to intervals.icu straight away and then says whether intervals.icu has it, gets it with a later week, does not have it yet, did not need to change, or is not connected.
+
+  The coach hosted by the desktop app (desktop Chat, and the Telegram and CLI chats it serves) runs with a desktop sport: the legacy `plan_save`, `plan_load`, `build_plan_skeleton` and `get_sample_week` tools are left out, the soul and skills point plan requests at a new `start_plan_creation` tool, and that tool starts Plan creation through `plan_creation.start` and emits a `plan-creation-opened` turn event that the renderer answers by opening the Plan creation card. Outside desktop Chat the tool answers that Plans are made in the desktop app. The shared cycling coach used by the npm bot and CLI is unchanged.
+
+  `plan_change.apply` (and Approve on a card over a kept intervals.icu edit) now kicks the calendar drain, waits up to 10 seconds for it, and returns an `intervals` state (`written`, `written-later-weeks`, `later-weeks`, `waiting`, `not-connected`, `unchanged`) that picks the notice. Workouts the athlete owns in intervals.icu are neutral, removed workouts count only when this change removed them, and a failed read after a committed apply reports `waiting`. The RPC boundary now types the apply result as `PlanChangeRpcOperations`. Protocol version 41.
+
+- 0b75ad8: User-facing: After you end a Plan, the Calendar says how many workouts were removed from intervals.icu and how many you kept, and shows the kept ones on their days. The workout card's coach button now reads "Ask the coach to change your Plan" and starts a request about that weekday's rides.
+
+  The End cleanup now stores its counts on its `plan_reconciliation_job` (migration 046: `removed_workouts`, `kept_workouts`). Each try adds the events it deleted, so a retry after a partial failure still reports the full number, and the verified try records how many copies it released as the athlete's own. A released copy now remembers the day, name and length intervals.icu held (`lastSeen`), and the Calendar read returns `endedPlan` (counts once the cleanup is verified, plus the kept workouts in range) while the latest closed Plan was ended and no Plan is active. The workout card's draft names the weekday ("Please change my Thursday rides:") so the request fits the Plan Change grammar's weekday changes; the grammar itself is unchanged.
+
+- 6f20e0d: User-facing: If you asked the coach to change a workout and then replace or end your Plan before sending it, Chat now drops that unsent change request and brings back what you were typing before, the same as pressing Cancel.
+
+  Replace Plan (`detailsActions.replace`) and End Plan (`ended`) in `calendar/wiring.ts` now call `leavePlanChange`, which closes Plan Change mode with `closePlanChange()` unless the request is being sent or a check is pending. Before, Replace opened Plan creation with the change request still under the Plan Change strip, and Send after Later asked for a Plan Change on the Plan being replaced. The `verify-calendar-wiring` calendar-sheets model gains the `UnsentChangeDroppedOnReplaceOrEnd` rule.
+
+- 5553049: User-facing: The coach's verdict on Activity review now reads at normal text size instead of oversized type, so it fits in fewer lines and matches the rest of the page.
+
+  `CoachVerdict` draws the kept verdict and the earlier verdict with the prose token (`text-base`, 16/24 px) instead of `text-lg leading-relaxed` (20/32.5 px). The race verdict uses the same component.
+
+- 2fe68e5: User-facing: On Activity review, the coach's verdict no longer counts its replies. Its meta line now says when it was written and what from, for example "Written Wed 7 Jan, 10:22 AM, from your ride file, your Plan and your note". Write again shows only next to a reason the verdict is out of date: your note is newer than it, it was written without your note, before the ride's laps or file arrived, or before you matched the ride to another workout or to Extra. Its label now says it uses your model once, and the reason next to it is darker amber, so it is easier to read in light mode. New verdicts are at most three sentences: a judgement against the Plan (or your recent weeks when the ride has no Plan), no repeat of numbers the table already shows unless they are compared, and one thing to do in the next one to two days.
+
+  The meta line's trigger phrases ("when you first opened this ride", "when you asked again"), the `· N coach replies · kept` suffix and the `Write again · N replies` button on every kept verdict are gone (`activity.review.verdict.{meta,metaNoPlan,metaNoPlanOn,before.*,from.*,written.*,replies_*,writeAgain_*,lapsArrived,fileArrived}` removed; `writtenOn`, `source.*`, `reason.*` and `writeAgain` added in all 17 catalogs). The out-of-date line picks one reason, the note first, then the verdict's marker. Its text uses a new renderer theme colour, `text-warn-ink` (`color-mix(in srgb, var(--warn) 75%, var(--ink))`, in `src/theme/application.css` until `@enduragent/ui` ships `--warn-ink`): 5.51:1 on the card in light (`--warn` alone is 3.78:1, under WCAG AA for 12 px text) and 8.73:1 in dark. The verdict prompt (`coachTextPrompt` in `@enduragent/engine`) asks for at most three sentences, a judgement first, no restated table numbers and a closing instruction for the next one to two days. For a ride with no Plan or outside the Plan, the verdict facts now carry `recentWeeks`: the four weeks before the ride, each with its rides, total duration and total load.
+
+- fd03788: User-facing: The workout card on the Calendar now has an FTP history button next to the FTP line, which opens your FTP history over the Calendar without leaving it.
+
+  `WorkoutContentDetail` puts an outline FTP history button (the Activity review FTP line's `activity.review.ftp.open` key and `registerFtpOpener` focus return) on the known-FTP line, and `CalendarView` renders the existing `FtpSheet` from the shared `ftpPanel` store under the Calendar header. The sheet closes when the workout card closes or Calendar unmounts, so it never carries over to Activity review. The pending and by-feel FTP lines keep no button, as on the G11 board.
+
+- Updated dependencies [18a737a]
+- Updated dependencies [9d9f7b3]
+- Updated dependencies [3fde261]
+- Updated dependencies [be94a06]
+- Updated dependencies [0b75ad8]
+- Updated dependencies [8df328b]
+- Updated dependencies [2fe68e5]
+  - @enduragent/i18n@0.5.1
+  - @enduragent/coach-contract@0.4.1
+  - @enduragent/coach-client@0.1.11
+
 ## 0.7.0
 
 ### Minor Changes
