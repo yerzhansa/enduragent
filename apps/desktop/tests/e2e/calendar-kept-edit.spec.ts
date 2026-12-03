@@ -7,8 +7,8 @@ const MONDAY = 19980105;
 const KEPT_NAME = "Endurance ride (outdoor loop)";
 
 function editedSteps(steps: string, range = "62-70%"): string {
-  const edited = steps.replace(/^- 40m \d+-\d+%$/mu, `- 40m ${range}`);
-  if (edited === steps) throw new TypeError("No 40m main step with a % range to edit");
+  const edited = steps.replace(/^- 80m 56-75%$/mu, `- 80m ${range}`);
+  if (edited === steps) throw new TypeError("No 80m main step at 56-75% to edit");
   return edited;
 }
 
@@ -102,8 +102,8 @@ test.describe("A workout kept from intervals.icu", () => {
       const stepsRow = change.getByRole("row").filter({
         has: scenario.page.getByRole("rowheader", { name: "Steps", exact: true }),
       });
-      await expect(stepsRow.getByRole("cell").first()).toContainText("40m 56-75%");
-      await expect(stepsRow.getByRole("cell").last()).toContainText("40m 65-72%");
+      await expect(stepsRow.getByRole("cell").first()).toContainText("80m 56-75%");
+      await expect(stepsRow.getByRole("cell").last()).toContainText("80m 65-72%");
       await snap(scenario, "kept-edit-second-change-sheet-light");
       const writes = scenario.calendar.updates.filter(
         (update) => update.eventId === eventId,

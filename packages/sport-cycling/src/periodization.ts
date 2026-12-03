@@ -6,15 +6,7 @@ import type {
   AthleteProfile,
 } from "./schemas.js";
 
-// ============================================================================
-// PERIODIZATION MODEL
-// ============================================================================
-
 export type PeriodizationModel = "linear" | "block" | "reverse_linear" | "polarized" | "pyramidal";
-
-// ============================================================================
-// BUILD:RECOVERY RATIOS
-// ============================================================================
 
 export const BUILD_RECOVERY_RATIOS: Record<ExperienceLevel, { build: number; recovery: number }> = {
   beginner: { build: 2, recovery: 1 },
@@ -23,10 +15,6 @@ export const BUILD_RECOVERY_RATIOS: Record<ExperienceLevel, { build: number; rec
   elite: { build: 4, recovery: 1 },
 };
 
-// ============================================================================
-// TAPER WEEKS BY RACE TYPE
-// ============================================================================
-
 export const TAPER_WEEKS: Record<RaceType, number> = {
   century: 2,
   gran_fondo: 2,
@@ -34,10 +22,6 @@ export const TAPER_WEEKS: Record<RaceType, number> = {
   time_trial: 1,
   other: 1,
 };
-
-// ============================================================================
-// DEFAULT TOTAL WEEKS
-// ============================================================================
 
 export const DEFAULT_TOTAL_WEEKS_BY_RACE: Record<RaceType, number> = {
   century: 12,
@@ -53,10 +37,6 @@ export const DEFAULT_TOTAL_WEEKS_BY_EXPERIENCE: Record<ExperienceLevel, number> 
   advanced: 16,
   elite: 16,
 };
-
-// ============================================================================
-// PHASE TEMPLATES
-// ============================================================================
 
 export interface PhaseTemplate {
   focus: CycleFocus;
@@ -93,10 +73,6 @@ export const PHASE_TEMPLATES: Record<PeriodizationModel, PhaseTemplate[]> = {
   ],
 };
 
-// ============================================================================
-// VOLUME PROGRESSION MULTIPLIERS
-// ============================================================================
-
 export const VOLUME_PROGRESSION: Record<string, number> = {
   base: 1.0,
   build: 1.1,
@@ -104,10 +80,6 @@ export const VOLUME_PROGRESSION: Record<string, number> = {
   taper: 0.6,
   recovery: 0.7,
 };
-
-// ============================================================================
-// INTENSITY DISTRIBUTIONS BY FOCUS
-// ============================================================================
 
 export const INTENSITY_DISTRIBUTIONS: Record<string, string> = {
   base_building: "85% easy / 10% tempo / 5% threshold",
@@ -120,10 +92,6 @@ export const INTENSITY_DISTRIBUTIONS: Record<string, string> = {
   recovery: "90% easy / 10% light efforts",
   maintenance: "80% easy / 15% moderate / 5% threshold",
 };
-
-// ============================================================================
-// VOLUME TIER DEFINITIONS
-// ============================================================================
 
 export interface VolumeTierInfo {
   hours: string;
@@ -165,21 +133,8 @@ export const VOLUME_TIER_MAPPING: Record<VolumeTier, VolumeTierMapping> = {
   },
 };
 
-// ============================================================================
-// MODEL SELECTION
-// ============================================================================
-
-/**
- * Select periodization model based on athlete profile.
- *
- * - beginner → linear (simplest progression)
- * - <8 weeks available → reverse_linear (prioritize intensity early)
- * - advanced/elite + high volume → polarized
- * - intermediate + race goal → block (concentrated loading)
- * - fallback → pyramidal (versatile)
- */
 export function selectPeriodizationModel(
-  profile: AthleteProfile,
+  profile: Pick<AthleteProfile, "experienceLevel" | "volumeTier" | "goalType">,
   totalWeeks: number,
 ): PeriodizationModel {
   if (profile.experienceLevel === "beginner") return "linear";
@@ -196,16 +151,6 @@ export function selectPeriodizationModel(
   return "pyramidal";
 }
 
-/**
- * Compute total plan duration in weeks.
- *
- * - Race + date: ceil(daysUntil / 7), clamped 8-24
- * - Race + no date: lookup by race type
- * - General: lookup by experience
- *
- * `tz` (IANA, default "UTC") frames "today" and the race date as local-midnight
- * to local-midnight, so the count doesn't drift by a day at TZ boundaries.
- */
 export function computeTotalWeeks(profile: AthleteProfile, tz: string = "UTC"): number {
   if (profile.goalType === "race" && profile.raceDate) {
     const daysUntil = daysBetweenLocal(todayInTZ(tz), profile.raceDate);
@@ -229,14 +174,8 @@ function todayInTZ(tz: string): string {
   }).format(new Date());
 }
 
-/**
- * Whole-day diff between two YYYY-MM-DD strings. Date.UTC ignores DST, so this
- * is exact for calendar-day arithmetic regardless of timezone.
- */
 function daysBetweenLocal(fromYmd: string, toYmd: string): number {
   const [fy, fm, fd] = fromYmd.split("-").map(Number);
   const [ty, tm, td] = toYmd.split("-").map(Number);
-  return Math.ceil(
-    (Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / (1000 * 60 * 60 * 24),
-  );
+  return Math.ceil((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / (1000 * 60 * 60 * 24));
 }

@@ -57,9 +57,9 @@ test.describe("Activity review after a Plan ends", () => {
       await backend.calendarIdle();
       const workouts = await datedWorkouts(backend, seed.planId);
       const race = workouts.find((workout) => kindOf(workout.structureJson) === "event");
-      const earlier = workouts.find((workout) => kindOf(workout.structureJson) === "endurance");
+      const earlier = workouts.find((workout) => kindOf(workout.structureJson) === "easy");
       if (race === undefined || earlier === undefined)
-        throw new TypeError("Training Plan has no race or no endurance ride");
+        throw new TypeError("Training Plan has no race or no easy ride");
       raceDateKey = race.dateKey;
       earlierDateKey = earlier.dateKey;
       await backend.seedCalendarRide({
@@ -74,7 +74,7 @@ test.describe("Activity review after a Plan ends", () => {
       await backend.seedCalendarRide({
         key: rideKey(4),
         dateKey: earlier.dateKey,
-        name: "Synthetic endurance ride",
+        name: "Synthetic easy ride",
         movingS: seconds,
         distanceM: seconds * 7,
         averageWatts: 180,
