@@ -307,7 +307,7 @@ function trackStallTimers(): StallTimers {
   const armed = new Set<unknown>();
   const fakeSetTimeout = globalThis.setTimeout;
   const fakeClearTimeout = globalThis.clearTimeout;
-  const setSpy = vi.spyOn(globalThis, "setTimeout").mockImplementation(((
+  globalThis.setTimeout = ((
     handler: (...args: unknown[]) => void,
     delay?: number,
     ...args: unknown[]
@@ -323,18 +323,16 @@ function trackStallTimers(): StallTimers {
     );
     armed.add(id);
     return id;
-  }) as typeof setTimeout);
-  const clearSpy = vi.spyOn(globalThis, "clearTimeout").mockImplementation(((
-    id: Parameters<typeof clearTimeout>[0],
-  ) => {
+  }) as typeof setTimeout;
+  globalThis.clearTimeout = ((id: Parameters<typeof clearTimeout>[0]) => {
     armed.delete(id);
     fakeClearTimeout(id);
-  }) as typeof clearTimeout);
+  }) as typeof clearTimeout;
   return {
     armed: () => armed.size,
     restore: () => {
-      setSpy.mockRestore();
-      clearSpy.mockRestore();
+      globalThis.setTimeout = fakeSetTimeout;
+      globalThis.clearTimeout = fakeClearTimeout;
     },
   };
 }
