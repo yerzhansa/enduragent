@@ -34,13 +34,31 @@ function activity(ride: UpstreamRide) {
   };
 }
 
-export function createIntervalsCaptureFake(home: string) {
-  const state = { rides: [] as UpstreamRide[] };
+export function createIntervalsCaptureFake(
+  home: string,
+  options: { readonly apiKey?: string } = {},
+) {
+  const state = {
+    rides: [] as UpstreamRide[],
+    /** Requests that reached this fake intervals.icu. */
+    requests: 0,
+    /** When set, the next request gets a 429 with this Retry-After value. */
+    nextRetryAfter: null as (() => string) | null,
+  };
   let captures = 0;
   let previous: string | undefined;
   let monotonic = 0;
   const fetch: typeof globalThis.fetch = async (input) => {
+    state.requests += 1;
     const url = new URL(input instanceof Request ? input.url : String(input));
+    if (state.nextRetryAfter !== null) {
+      const retryAfter = state.nextRetryAfter();
+      state.nextRetryAfter = null;
+      return new Response(JSON.stringify({ status: 429, error: "Too Many Requests" }), {
+        status: 429,
+        headers: { "content-type": "application/json", "retry-after": retryAfter },
+      });
+    }
     if (url.pathname === `/api/v1/athlete/${ATHLETE_ID}`) {
       return json({
         sportSettings: [
@@ -86,7 +104,7 @@ export function createIntervalsCaptureFake(home: string) {
             store,
             listener: {} as CoachStoreWriterContext["listener"],
           },
-          apiKey: API_KEY,
+          apiKey: options.apiKey ?? API_KEY,
           athleteId: ATHLETE_ID,
           calendarTimeZone: "UTC",
           reviewedOn: today,

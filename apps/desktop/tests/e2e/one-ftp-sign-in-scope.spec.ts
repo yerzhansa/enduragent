@@ -93,6 +93,10 @@ async function startedSignIn(page: Page, log: string): Promise<void> {
       exact: true,
     }),
   ).toHaveAttribute("aria-current", "page");
+  const signInPanel = page.locator('[data-setup-panel="training"]');
+  await expect(signInPanel.locator("[data-intervals-disclosure]")).toBeVisible();
+  expect(await authorizeScopes(log), "the disclosure comes before the browser opens").toEqual([]);
+  await signInPanel.getByRole("button", { name: "Sign in with Intervals.icu", exact: true }).click();
   await expect.poll(() => authorizeScopes(log)).toEqual([INTERVALS_OAUTH_SCOPE]);
   expect((await authorizeScopes(log))[0]?.split(",")).toContain("SETTINGS:WRITE");
   await expect(page.getByText("Waiting for browser…").first()).toBeVisible();
