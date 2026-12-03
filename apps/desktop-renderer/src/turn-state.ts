@@ -36,6 +36,7 @@ export interface ActiveTurn {
   readonly userMessage: string;
   readonly userMessageId: string | null;
   readonly assistantMessageId: string;
+  readonly queuedMessageIds?: readonly string[];
   readonly draft: string;
   readonly finalText: string | null;
   readonly error: ChatErrorView | null;
@@ -117,6 +118,7 @@ export type ChatAction =
       readonly assistantMessageId: string;
       readonly includeUser: boolean;
       readonly attachments?: readonly ChatSentAttachment[];
+      readonly queuedMessageIds?: readonly string[];
     }
   | { readonly type: "bind-turn"; readonly requestKey: number; readonly turnId: string }
   | { readonly type: "bind-decision"; readonly requestKey: number; readonly decisionId: string }
@@ -283,6 +285,9 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
           userMessage: action.userMessage,
           userMessageId: action.includeUser ? action.userMessageId : null,
           assistantMessageId: action.assistantMessageId,
+          ...(action.queuedMessageIds === undefined || action.queuedMessageIds.length === 0
+            ? {}
+            : { queuedMessageIds: action.queuedMessageIds }),
           draft: "",
           finalText: null,
           error: null,
