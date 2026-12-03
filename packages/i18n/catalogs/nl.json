@@ -398,6 +398,41 @@
       "unavailable": "Taalvoorkeur niet beschikbaar"
     },
     "preferences": "Voorkeuren",
+    "privacy": {
+      "bot": "De schakelaar geldt ook voor de Telegram-bot die deze app draait.",
+      "crash": {
+        "detail": "Alleen verstuurd als je op Crashrapport versturen klikt. Nooit vanzelf.",
+        "title": "Crashrapporten"
+      },
+      "more": "Volledige lijst op de privacypagina",
+      "never": {
+        "keys": "API-sleutels, aanmeldtokens of wachtwoorden",
+        "messages": "Wat jij of de coach schrijft",
+        "name": "Je naam of e-mailadres. Er bestaat geen {{product}}-account.",
+        "plan": "Je trainingsschema",
+        "title": "Nooit verstuurd",
+        "training": "Je ritten, vermogen, hartslag of andere trainingsgegevens"
+      },
+      "sent": {
+        "checkIn": "Eén keer per dag, ook als deze schakelaar uit staat: een signaal met de appversie, je OS en een willekeurige ID",
+        "fields": "Bij elk hiervan: een willekeurige installatie-ID, de appversie, je OS en je land",
+        "freeModel": "Wanneer een gratis model wordt aangeboden en wanneer het wordt gebruikt",
+        "ip": "Je land wordt afgeleid van je IP-adres. Onze server leest het en verwijdert daarna het IP-adres.",
+        "messages": "Hoeveel berichten je verstuurt, nooit wat erin staat",
+        "pages": "Wanneer de app opent en welke pagina's je opent",
+        "replies": "Voor elk antwoord van de coach: de aanbieder en het model, de lengte in tokens, hoe lang het duurde en of het werd voltooid",
+        "steps": "Wanneer je een AI-aanbieder of intervals.icu koppelt, een chat start, een trainingsschema maakt, trainingswijzigingen goedkeurt of afwijst, of Activiteitencontrole opent",
+        "title": "Wat we versturen"
+      },
+      "title": "Privacy",
+      "usage": {
+        "managed": "Uit omdat {{variable}} op deze computer is ingesteld. Alleen een dagelijks signaal wordt nog verstuurd. Wijzig dit buiten {{product}}.",
+        "off": "Uit. Alleen een dagelijks signaal wordt nog verstuurd: de appversie, je OS en een willekeurige ID.",
+        "on": "Anonieme tellingen die ons laten zien wat we kunnen verbeteren.",
+        "title": "Gebruiksgegevens delen"
+      },
+      "where": "De gegevens gaan via onze server naar PostHog, in de VS."
+    },
     "units": {
       "detail": "Afstand en lichaamsgewicht volgen deze instelling. De verhouding tussen vermogen en gewicht bij het fietsen blijft in W/kg.",
       "displayUnits": "Weergave-eenheden",
@@ -1121,7 +1156,7 @@
       "trainingDataRequired": "Koppel {{intervalsLower}} of importeer minstens één ritbestand.",
       "unsafeBackend": "De app kan die sleutel niet veilig opslaan met de huidige opslagvoorziening."
     },
-    "footerNote": "Alles blijft op {{computer}}.",
+    "footerNote": "Je trainingsgegevens blijven op {{computer}}.",
     "heading": "Stel je coach in voordat je kunt chatten",
     "import": {
       "available": "Import in de lokale bibliotheek: {{imported}} geïmporteerd. {{quarantined}} in quarantaine geplaatst. De coach heeft toegang tot activiteiten en gegevensreeksen.",
@@ -1241,6 +1276,15 @@
         "keeps": "Houdt je ritten op {{computer}}. Verbreek hier op elk moment de verbinding, of verwijder de toegang van {{product}} in je {{intervals}}-instellingen.",
         "privacy": "Privacybeleid"
       }
+    },
+    "usage": {
+      "details": "Wat we versturen",
+      "later": "Je kunt dit altijd wijzigen in Instellingen › Privacy.",
+      "managed": "Gebruiksgegevens staan uit omdat {{variable}} op deze computer is ingesteld.",
+      "notice": "{{product}} verstuurt anonieme gebruiksgegevens, zoals welke pagina's je opent, zodat we zien wat we kunnen verbeteren. Het verstuurt nooit je berichten, trainingsschema, ritten of sleutels.",
+      "off": "Gebruiksgegevens staan uit. Alleen een dagelijks signaal wordt nog verstuurd: de appversie, je OS en een willekeurige ID.",
+      "turnOff": "Uitschakelen",
+      "turnOn": "Weer inschakelen"
     }
   },
   "shell": {
@@ -1893,6 +1937,16 @@
       },
       "label": "Gesprek met de coach",
       "request": "Verzoek voor Plan"
+    },
+    "usage": {
+      "body": "Zoals welke pagina's je opent, zodat we zien wat we kunnen verbeteren. Nooit je berichten, trainingsschema, ritten of sleutels.",
+      "details": "Wat we versturen",
+      "later": "Wijzig dit wanneer je wilt in Instellingen › Privacy.",
+      "off": "Gebruiksgegevens staan uit. Alleen een dagelijks signaal wordt nog verstuurd: de appversie, je OS en een willekeurige ID.",
+      "ok": "OK",
+      "title": "{{product}} verstuurt nu anonieme gebruiksgegevens",
+      "turnOff": "Uitschakelen",
+      "undo": "Ongedaan maken"
     },
     "view": {
       "closeContext": "Sluiten",

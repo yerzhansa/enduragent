@@ -398,6 +398,41 @@
       "unavailable": "Språkinställningen är inte tillgänglig"
     },
     "preferences": "Inställningar",
+    "privacy": {
+      "bot": "Reglaget gäller även Telegram-boten som den här appen kör.",
+      "crash": {
+        "detail": "Skickas bara när du klickar på Skicka kraschrapport. Aldrig av sig själva.",
+        "title": "Kraschrapporter"
+      },
+      "more": "Hela listan på integritetssidan",
+      "never": {
+        "keys": "API-nycklar, inloggningstoken eller lösenord",
+        "messages": "Det du eller tränaren skriver",
+        "name": "Ditt namn eller din e-postadress. Det finns inget {{product}}-konto.",
+        "plan": "Din plan",
+        "title": "Skickas aldrig",
+        "training": "Dina cykelturer, effekt, puls eller andra träningsdata"
+      },
+      "sent": {
+        "checkIn": "En gång om dagen, även när det här reglaget är av: en signal med appversionen, ditt OS och ett slumpmässigt ID",
+        "fields": "Med var och en av dessa: ett slumpmässigt installations-ID, appversionen, ditt OS och ditt land",
+        "freeModel": "När en gratis modell erbjuds och när den används",
+        "ip": "Ditt land tas fram ur din IP-adress. Vår server läser den och raderar sedan IP-adressen.",
+        "messages": "Hur många meddelanden du skickar, aldrig vad de innehåller",
+        "pages": "När appen öppnas och vilka sidor du öppnar",
+        "replies": "För varje svar från tränaren: leverantör och modell, längden i token, hur lång tid det tog och om det blev klart",
+        "steps": "När du ansluter en AI-leverantör eller intervals.icu, startar en chatt, skapar en plan, godkänner eller avvisar träningsändringar eller öppnar Aktivitetsgranskning",
+        "title": "Vad vi skickar"
+      },
+      "title": "Integritet",
+      "usage": {
+        "managed": "Av eftersom {{variable}} är satt på den här datorn. Bara en daglig signal skickas fortfarande. Ändra det utanför {{product}}.",
+        "off": "Av. Bara en daglig signal skickas fortfarande: appversionen, ditt OS och ett slumpmässigt ID.",
+        "on": "Anonym statistik som visar oss vad vi kan förbättra.",
+        "title": "Dela användningsdata"
+      },
+      "where": "Datan går via vår server till PostHog i USA."
+    },
     "units": {
       "detail": "Distans och kroppsvikt följer den här inställningen. Förhållandet mellan effekt och vikt vid cykling visas fortfarande i W/kg.",
       "displayUnits": "Visningsenheter",
@@ -1121,7 +1156,7 @@
       "trainingDataRequired": "Anslut {{intervalsLower}} eller importera minst en fil från en cykeltur.",
       "unsafeBackend": "Appen kan inte lagra nyckeln säkert med den nuvarande lagringslösningen."
     },
-    "footerNote": "Allt stannar på {{computer}}.",
+    "footerNote": "Dina träningsdata stannar på {{computer}}.",
     "heading": "Starta din tränare innan du kan chatta",
     "import": {
       "available": "Import till lokalt bibliotek: {{imported}} importerade. {{quarantined}} i karantän. Tränaren har åtkomst till aktiviteter och dataserier.",
@@ -1241,6 +1276,15 @@
         "keeps": "Behåller dina cykelturer på {{computer}}. Koppla från här när som helst, eller ta bort åtkomsten för {{product}} i dina {{intervals}}-inställningar.",
         "privacy": "Integritetspolicy"
       }
+    },
+    "usage": {
+      "details": "Vad vi skickar",
+      "later": "Du kan ändra det när som helst under Inställningar › Integritet.",
+      "managed": "Användningsdata är av eftersom {{variable}} är satt på den här datorn.",
+      "notice": "{{product}} skickar anonyma användningsdata, till exempel vilka sidor du öppnar, så att vi ser vad vi kan förbättra. Den skickar aldrig dina meddelanden, din plan, dina cykelturer eller nycklar.",
+      "off": "Användningsdata är av. Bara en daglig signal skickas fortfarande: appversionen, ditt OS och ett slumpmässigt ID.",
+      "turnOff": "Stäng av",
+      "turnOn": "Slå på igen"
     }
   },
   "shell": {
@@ -1893,6 +1937,16 @@
       },
       "label": "Tränarsamtal",
       "request": "Planförfrågan"
+    },
+    "usage": {
+      "body": "Till exempel vilka sidor du öppnar, så att vi ser vad vi kan förbättra. Aldrig dina meddelanden, din plan, dina cykelturer eller nycklar.",
+      "details": "Vad vi skickar",
+      "later": "Ändra det när som helst under Inställningar › Integritet.",
+      "off": "Användningsdata är av. Bara en daglig signal skickas fortfarande: appversionen, ditt OS och ett slumpmässigt ID.",
+      "ok": "OK",
+      "title": "{{product}} skickar nu anonyma användningsdata",
+      "turnOff": "Stäng av",
+      "undo": "Ångra"
     },
     "view": {
       "closeContext": "Stäng",

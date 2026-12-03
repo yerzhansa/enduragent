@@ -398,6 +398,41 @@
       "unavailable": "Sprogindstilling er ikke tilgængelig"
     },
     "preferences": "Præferencer",
+    "privacy": {
+      "bot": "Kontakten gælder også den Telegram-bot, som denne app kører.",
+      "crash": {
+        "detail": "Sendes kun, når du klikker på Send nedbrudsrapport. Aldrig af sig selv.",
+        "title": "Nedbrudsrapporter"
+      },
+      "more": "Hele listen på privatlivssiden",
+      "never": {
+        "keys": "API-nøgler, login-tokens eller adgangskoder",
+        "messages": "Det, du eller træneren skriver",
+        "name": "Dit navn eller din e-mail. Der findes ingen {{product}}-konto.",
+        "plan": "Din træningsplan",
+        "title": "Sendes aldrig",
+        "training": "Dine ture, effekt, puls eller andre træningsdata"
+      },
+      "sent": {
+        "checkIn": "Én gang om dagen, også når denne kontakt er slået fra: et signal med appversionen, dit OS og et tilfældigt ID",
+        "fields": "Med hver af dem: et tilfældigt installations-ID, appversionen, dit OS og dit land",
+        "freeModel": "Når en gratis model tilbydes, og når den bruges",
+        "ip": "Dit land udledes af din IP-adresse. Vores server læser den og sletter derefter IP-adressen.",
+        "messages": "Hvor mange beskeder du sender, aldrig hvad der står i dem",
+        "pages": "Når appen åbner, og hvilke sider du åbner",
+        "replies": "For hvert svar fra træneren: udbyder og model, længden i tokens, hvor lang tid det tog, og om det blev færdigt",
+        "steps": "Når du forbinder en AI-udbyder eller intervals.icu, starter en chat, laver en træningsplan, godkender eller afviser træningsændringer eller åbner Aktivitetsgennemgang",
+        "title": "Hvad vi sender"
+      },
+      "title": "Privatliv",
+      "usage": {
+        "managed": "Slået fra, fordi {{variable}} er sat på denne computer. Kun et dagligt signal sendes stadig. Ret det uden for {{product}}.",
+        "off": "Slået fra. Kun et dagligt signal sendes stadig: appversionen, dit OS og et tilfældigt ID.",
+        "on": "Anonyme optællinger, der viser os, hvad vi skal forbedre.",
+        "title": "Del brugsdata"
+      },
+      "where": "Dataene går via vores server til PostHog i USA."
+    },
     "units": {
       "detail": "Distance og kropsvægt følger denne indstilling. Forholdet mellem effekt og vægt i cykling vises fortsat i W/kg.",
       "displayUnits": "Visningsenheder",
@@ -1121,7 +1156,7 @@
       "trainingDataRequired": "Tilknyt {{intervalsLower}}, eller importér mindst én turfil.",
       "unsafeBackend": "Appen kan ikke gemme nøglen sikkert med den aktuelle lagringsløsning."
     },
-    "footerNote": "Alt bliver på {{computer}}.",
+    "footerNote": "Dine træningsdata bliver på {{computer}}.",
     "heading": "Få din træner i gang, før du kan chatte",
     "import": {
       "available": "Import til lokalt bibliotek: {{imported}} importeret. {{quarantined}} sat i karantæne. Træneren har adgang til aktiviteter og dataserier.",
@@ -1241,6 +1276,15 @@
         "keeps": "Gemmer dine ture på {{computer}}. Afbryd forbindelsen her når som helst, eller fjern adgangen for {{product}} i dine {{intervals}}-indstillinger.",
         "privacy": "Privatlivspolitik"
       }
+    },
+    "usage": {
+      "details": "Hvad vi sender",
+      "later": "Du kan altid ændre det under Indstillinger › Privatliv.",
+      "managed": "Brugsdata er slået fra, fordi {{variable}} er sat på denne computer.",
+      "notice": "{{product}} sender anonyme brugsdata, fx hvilke sider du åbner, så vi kan se, hvad vi skal forbedre. Den sender aldrig dine beskeder, din træningsplan, dine ture eller nøgler.",
+      "off": "Brugsdata er slået fra. Kun et dagligt signal sendes stadig: appversionen, dit OS og et tilfældigt ID.",
+      "turnOff": "Slå fra",
+      "turnOn": "Slå til igen"
     }
   },
   "shell": {
@@ -1893,6 +1937,16 @@
       },
       "label": "Samtale med træneren",
       "request": "Anmodning til Plan"
+    },
+    "usage": {
+      "body": "Fx hvilke sider du åbner, så vi kan se, hvad vi skal forbedre. Aldrig dine beskeder, din træningsplan, dine ture eller nøgler.",
+      "details": "Hvad vi sender",
+      "later": "Ændr det når som helst under Indstillinger › Privatliv.",
+      "off": "Brugsdata er slået fra. Kun et dagligt signal sendes stadig: appversionen, dit OS og et tilfældigt ID.",
+      "ok": "OK",
+      "title": "{{product}} sender nu anonyme brugsdata",
+      "turnOff": "Slå fra",
+      "undo": "Fortryd"
     },
     "view": {
       "closeContext": "Luk",

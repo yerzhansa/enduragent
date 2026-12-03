@@ -58,6 +58,8 @@ import { createTrainingExportController } from "./training-export/controller";
 import { settleInitialSetupStatus } from "./initial-setup-status";
 import { createPlanController } from "./plan/controller";
 import { subscribePlanLibraryRefresh } from "./plan/library-refresh";
+import { tapUsageEvents } from "./usage-events/rpc-tap";
+import { startUsageEvents } from "./usage-events/wiring";
 
 export type Disposer = () => void;
 
@@ -90,7 +92,11 @@ export function bootRenderer(): Disposer {
   });
   void desktopUpdateController.start();
 
-  const signInHealth = createIntervalsSignInHealth(createDesktopCoachClientProvider(), store);
+  const usageEvents = startUsageEvents(store, window.enduragentAuth);
+  const signInHealth = createIntervalsSignInHealth(
+    tapUsageEvents(createDesktopCoachClientProvider(), usageEvents.controller),
+    store,
+  );
   const clients = signInHealth.clients;
   const trainingExportController = createTrainingExportController({
     transport: window.enduragentAuth,
@@ -321,7 +327,10 @@ export function bootRenderer(): Disposer {
     rideImports,
     onRideImportPresentationChange: (presenting) =>
       store.getState().setRideImportSuppressed(presenting),
-    onComplete: (completion) => onboardingCompletion.complete(completion),
+    onComplete: (completion) => {
+      usageEvents.controller.setupFinished();
+      onboardingCompletion.complete(completion);
+    },
     onActiveSelectionChanged: () => settingsPanes.reloadAfterSetup(),
     ownsDroppedImportFiles: () => setupSurfaceOnScreen(store.getState()),
     credentialMutationsBlocked: () => onboardingCredentialMutationsBlocked(store.getState()),
@@ -480,6 +489,7 @@ export function bootRenderer(): Disposer {
     store.getState().bindRideImportActions(null);
     store.getState().bindTrainingExportActions(null);
     store.getState().bindOnboardingActions(null);
+    usageEvents.dispose();
     disposeSetupReadiness();
     disposeSpendCapResume();
     disposePlanLibraryRefresh();

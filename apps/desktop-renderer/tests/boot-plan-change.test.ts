@@ -207,12 +207,25 @@ async function loadCreation(model: PlanCreationCardModel | null): Promise<void> 
 
 let dispose: (() => void) | undefined;
 
+const SILENT_USAGE_VIEW = {
+  canSend: false,
+  sharing: true,
+  noticePending: false,
+  noticeAcknowledged: false,
+  lock: null,
+};
+
 beforeEach(async () => {
   vi.clearAllMocks();
   store.setState(store.getInitialState(), true);
   vi.stubGlobal("window", {
     localStorage: { getItem: () => null, setItem: vi.fn(), removeItem: vi.fn() },
-    enduragentAuth: { onDroppedChatAttachments: () => vi.fn() },
+    enduragentAuth: {
+      onDroppedChatAttachments: () => vi.fn(),
+      readUsageEvents: vi.fn(async () => SILENT_USAGE_VIEW),
+      changeUsageEvents: vi.fn(async () => SILENT_USAGE_VIEW),
+      recordUsageEvent: vi.fn(async () => undefined),
+    },
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   });

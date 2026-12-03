@@ -699,6 +699,41 @@
       "title": "Paleta"
     },
     "preferences": "Preferências",
+    "privacy": {
+      "bot": "O interruptor também abrange o bot do Telegram que esta aplicação executa.",
+      "crash": {
+        "detail": "Enviados só quando clicas em Enviar relatório de falha. Nunca automaticamente.",
+        "title": "Relatórios de falhas"
+      },
+      "more": "Lista completa na página de privacidade",
+      "never": {
+        "keys": "Chaves de API, tokens de sessão ou palavras-passe",
+        "messages": "O que tu ou o treinador escrevem",
+        "name": "O teu nome ou email. Não existe nenhuma conta do {{product}}.",
+        "plan": "O teu plano",
+        "title": "Nunca enviado",
+        "training": "As tuas voltas, potência, frequência cardíaca ou outros dados de treino"
+      },
+      "sent": {
+        "checkIn": "Uma vez por dia, mesmo com este interruptor desligado: um sinal com a versão da aplicação, o teu OS e um ID aleatório",
+        "fields": "Com cada um deles: um ID de instalação aleatório, a versão da aplicação, o teu OS e o teu país",
+        "freeModel": "Quando é oferecido um modelo gratuito e quando é usado",
+        "ip": "O teu país vem do teu endereço IP. O nosso servidor lê-o e depois apaga o IP.",
+        "messages": "Quantas mensagens envias, nunca o que dizem",
+        "pages": "Quando a aplicação abre e que páginas abres",
+        "replies": "Para cada resposta do treinador: o fornecedor e o modelo, o tamanho em tokens, quanto tempo demorou e se terminou",
+        "steps": "Quando ligas um fornecedor de IA ou o intervals.icu, inicias uma conversa, crias um plano, aprovas ou rejeitas alterações aos treinos, ou abres a Revisão de atividades",
+        "title": "O que enviamos"
+      },
+      "title": "Privacidade",
+      "usage": {
+        "managed": "Desligado porque {{variable}} está definida neste computador. Só continua a ser enviado um sinal diário. Altera isto fora do {{product}}.",
+        "off": "Desligado. Só continua a ser enviado um sinal diário: a versão da aplicação, o teu OS e um ID aleatório.",
+        "on": "Contagens anónimas que nos mostram o que melhorar.",
+        "title": "Partilhar dados de utilização"
+      },
+      "where": "Os dados passam pelo nosso servidor até ao PostHog, nos EUA."
+    },
     "saving": "A guardar…",
     "spend": {
       "amount": "${{amount}}",
@@ -1121,7 +1156,7 @@
       "trainingDataRequired": "Liga {{intervalsLower}} ou importa pelo menos um ficheiro de volta.",
       "unsafeBackend": "A aplicação não consegue guardar essa chave em segurança com o sistema de armazenamento atual."
     },
-    "footerNote": "Tudo fica em {{computer}}.",
+    "footerNote": "Os teus dados de treino ficam em {{computer}}.",
     "heading": "Põe o teu treinador a funcionar antes de conversares",
     "import": {
       "available": "Importação da biblioteca local: {{imported}} importados. {{quarantined}} em quarentena. O treinador tem acesso às atividades e séries de dados.",
@@ -1241,6 +1276,15 @@
         "keeps": "Mantém as tuas voltas em {{computer}}. Desliga aqui quando quiseres ou remove o acesso do {{product}} nas definições do {{intervals}}.",
         "privacy": "Política de privacidade"
       }
+    },
+    "usage": {
+      "details": "O que enviamos",
+      "later": "Podes alterar isto a qualquer momento em Definições › Privacidade.",
+      "managed": "Os dados de utilização estão desligados porque {{variable}} está definida neste computador.",
+      "notice": "O {{product}} envia dados de utilização anónimos, como as páginas que abres, para percebermos o que melhorar. Nunca envia as tuas mensagens, o teu plano, as tuas voltas nem as tuas chaves.",
+      "off": "Os dados de utilização estão desligados. Só continua a ser enviado um sinal diário: a versão da aplicação, o teu OS e um ID aleatório.",
+      "turnOff": "Desligar",
+      "turnOn": "Voltar a ligar"
     }
   },
   "shell": {
@@ -1893,6 +1937,16 @@
       },
       "label": "Conversa com o treinador",
       "request": "Pedido ao Plano"
+    },
+    "usage": {
+      "body": "Como as páginas que abres, para percebermos o que melhorar. Nunca as tuas mensagens, o teu plano, as tuas voltas nem as tuas chaves.",
+      "details": "O que enviamos",
+      "later": "Altera isto a qualquer momento em Definições › Privacidade.",
+      "off": "Os dados de utilização estão desligados. Só continua a ser enviado um sinal diário: a versão da aplicação, o teu OS e um ID aleatório.",
+      "ok": "OK",
+      "title": "O {{product}} agora envia dados de utilização anónimos",
+      "turnOff": "Desligar",
+      "undo": "Anular"
     },
     "view": {
       "closeContext": "Fechar",

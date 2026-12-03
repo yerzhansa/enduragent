@@ -47,9 +47,13 @@ describe("desktop heartbeat stays independent of usage data", () => {
 
   it("gates the heartbeat only on its own switch", async () => {
     const main = await readFile(resolve(import.meta.dirname, "../src/main/index.ts"), "utf8");
-    const block = main.slice(
-      main.indexOf("const desktopUsagePingChannel ="),
-      main.indexOf("const shutdown =", main.indexOf("const desktopUsagePingController =")),
+    const release = main.slice(
+      main.indexOf("const desktopRelease: DesktopRelease ="),
+      main.indexOf("const desktopUsage = createDesktopUsage("),
+    );
+    const heartbeat = await readFile(
+      resolve(import.meta.dirname, "../src/main/desktop-heartbeat.ts"),
+      "utf8",
     );
     const ping = await readFile(
       resolve(import.meta.dirname, "../src/main/desktop-usage-ping.ts"),
@@ -59,10 +63,15 @@ describe("desktop heartbeat stays independent of usage data", () => {
       resolve(import.meta.dirname, "../src/main/desktop-usage-ping-state.ts"),
       "utf8",
     );
-    for (const source of [block, ping, pingState]) {
+    expect(release).toContain(
+      "const desktopUsagePingController = createDesktopHeartbeat(desktopRelease, desktopPreferencesRoot);",
+    );
+    for (const source of [release, heartbeat, ping, pingState]) {
       expect(source).not.toMatch(/ENDURAGENT_TELEMETRY|DO_NOT_TRACK|usage-events|UsageEvents/u);
     }
-    expect(block).toContain('environment.ENDURAGENT_NO_USAGE_PING !== "1"');
+    expect(heartbeat).toContain(
+      'releaseEligible: release.official && release.environment.ENDURAGENT_NO_USAGE_PING !== "1"',
+    );
   });
 
   it("keeps usage data on when only the heartbeat is off", async () => {

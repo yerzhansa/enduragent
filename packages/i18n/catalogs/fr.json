@@ -398,6 +398,41 @@
       "unavailable": "Préférence de langue indisponible"
     },
     "preferences": "Préférences",
+    "privacy": {
+      "bot": "Ce réglage s’applique aussi au bot Telegram que cette application fait tourner.",
+      "crash": {
+        "detail": "Envoyés uniquement quand tu cliques sur Envoyer le rapport de plantage. Jamais automatiquement.",
+        "title": "Rapports de plantage"
+      },
+      "more": "Liste complète sur la page de confidentialité",
+      "never": {
+        "keys": "Clés API, jetons de connexion ou mots de passe",
+        "messages": "Ce que toi ou le coach écrivez",
+        "name": "Ton nom ou ton e-mail. Il n’existe pas de compte {{product}}.",
+        "plan": "Ton plan",
+        "title": "Jamais envoyé",
+        "training": "Tes sorties, ta puissance, ta fréquence cardiaque ou d’autres données d’entraînement"
+      },
+      "sent": {
+        "checkIn": "Une fois par jour, même si ce réglage est désactivé : un signal avec la version de l’application, ton OS et un ID aléatoire",
+        "fields": "Avec chacun de ces éléments : un ID d’installation aléatoire, la version de l’application, ton OS et ton pays",
+        "freeModel": "Quand un modèle gratuit est proposé, et quand il est utilisé",
+        "ip": "Ton pays est déduit de ton adresse IP. Notre serveur la lit, puis supprime l’IP.",
+        "messages": "Combien de messages tu envoies, jamais leur contenu",
+        "pages": "Quand l’application s’ouvre, et quelles pages tu ouvres",
+        "replies": "Pour chaque réponse du coach : le fournisseur et le modèle, sa longueur en jetons, le temps qu’elle a pris et si elle s’est terminée",
+        "steps": "Quand tu connectes un fournisseur d’IA ou intervals.icu, démarres une discussion, crées un plan, approuves ou refuses des modifications d’entraînements, ou ouvres la Revue des activités",
+        "title": "Ce que nous envoyons"
+      },
+      "title": "Confidentialité",
+      "usage": {
+        "managed": "Désactivé, car {{variable}} est définie sur cet ordinateur. Seul un signal quotidien est encore envoyé. Modifie-la en dehors de {{product}}.",
+        "off": "Désactivé. Seul un signal quotidien est encore envoyé : la version de l’application, ton OS et un ID aléatoire.",
+        "on": "Des comptages anonymes qui nous montrent ce qu’il faut améliorer.",
+        "title": "Partager les données d’utilisation"
+      },
+      "where": "Les données passent par notre serveur jusqu’à PostHog, aux États-Unis."
+    },
     "units": {
       "detail": "La distance et la masse corporelle suivent ce réglage. Le rapport puissance-poids en cyclisme reste en W/kg.",
       "displayUnits": "Unités d’affichage",
@@ -1121,7 +1156,7 @@
       "trainingDataRequired": "Connecte {{intervalsLower}} ou importe au moins un fichier de sortie.",
       "unsafeBackend": "L’application ne peut pas enregistrer cette clé en toute sécurité avec le système de stockage actuel."
     },
-    "footerNote": "Tout reste sur {{computer}}.",
+    "footerNote": "Tes données d’entraînement restent sur {{computer}}.",
     "heading": "Mets ton coach en service avant de discuter",
     "import": {
       "available": "Import dans la bibliothèque locale : {{imported}} importés. {{quarantined}} mis en quarantaine. Le coach peut accéder aux activités et aux séries de données.",
@@ -1241,6 +1276,15 @@
         "keeps": "Garde tes sorties sur {{computer}}. Déconnecte-toi ici à tout moment, ou retire l’accès de {{product}} dans tes réglages {{intervals}}.",
         "privacy": "Politique de confidentialité"
       }
+    },
+    "usage": {
+      "details": "Ce que nous envoyons",
+      "later": "Tu peux modifier ce choix à tout moment dans Paramètres › Confidentialité.",
+      "managed": "Les données d’utilisation sont désactivées, car {{variable}} est définie sur cet ordinateur.",
+      "notice": "{{product}} envoie des données d’utilisation anonymes, comme les pages que tu ouvres, pour que nous puissions voir ce qu’il faut améliorer. Il n’envoie jamais tes messages, ton plan, tes sorties ni tes clés.",
+      "off": "Les données d’utilisation sont désactivées. Seul un signal quotidien est encore envoyé : la version de l’application, ton OS et un ID aléatoire.",
+      "turnOff": "Désactiver",
+      "turnOn": "Réactiver"
     }
   },
   "shell": {
@@ -1893,6 +1937,16 @@
       },
       "label": "Conversation avec le coach",
       "request": "Demande de plan"
+    },
+    "usage": {
+      "body": "Comme les pages que tu ouvres, pour que nous puissions voir ce qu’il faut améliorer. Jamais tes messages, ton plan, tes sorties ni tes clés.",
+      "details": "Ce que nous envoyons",
+      "later": "Modifie ce choix à tout moment dans Paramètres › Confidentialité.",
+      "off": "Les données d’utilisation sont désactivées. Seul un signal quotidien est encore envoyé : la version de l’application, ton OS et un ID aléatoire.",
+      "ok": "OK",
+      "title": "{{product}} envoie désormais des données d’utilisation anonymes",
+      "turnOff": "Désactiver",
+      "undo": "Annuler"
     },
     "view": {
       "closeContext": "Fermer",
