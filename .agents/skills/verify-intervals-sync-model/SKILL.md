@@ -7,7 +7,7 @@ description: Model-check the desktop window's shared coach connection, the inter
 
 Two TLA+ models. `model/CoachConnection.tla` covers the desktop window's one shared connection to the coach, the calls that ride on it, the coach's sync windows, and the stored intervals.icu sign-in. `model/RideRetirement.tla` covers rides deleted on intervals.icu leaving the app: the sync's list of the window's activities, the reconcile that asks intervals.icu about each ride the list no longer has and retires only the rides it answers are not found, and every later rebuild of the store. TLC checks every order of those steps within the bounds below. Tests check the orders someone wrote down.
 
-Sync commit: `5d8972d6`. The model was last confirmed against the code at that commit. `references/coverage.json` holds the same commit and a fingerprint of every function the model describes.
+Sync commit: `b9afe89f`. The model was last confirmed against the code at that commit. `references/coverage.json` holds the same commit and a fingerprint of every function the model describes.
 
 ## When to run it
 

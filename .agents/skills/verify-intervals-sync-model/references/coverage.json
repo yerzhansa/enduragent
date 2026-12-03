@@ -1,5 +1,5 @@
 {
-  "syncCommit": "5d8972d6",
+  "syncCommit": "b9afe89f",
   "fingerprints": {
     "packages/coach-client/src/client.ts :: private call<": "d8973632e229",
     "packages/coach-client/src/client.ts :: pending.timer = setTimeout(": "b513b1452916",
@@ -50,8 +50,14 @@
     "packages/sync-intervals-icu/src/reference-capture-source.ts :: activity_inventory: inventoryActivityWindow(": "3b4f37bdccf4",
     "packages/sync-intervals-icu/src/activity-inventory.ts :: export function inventoryActivityWindow(": "2da4f5f5995e",
     "packages/coach/src/capture.ts :: await node.importBatchWithReport(": "53a0fc1f06b6",
-    "packages/coach/src/capture.ts :: if (batch.activity_inventory.complete) {": "feca10c03d19",
-    "packages/coach/src/store-runtime.ts :: if (upstreamWindow !== undefined && upstreamWindow.skipped !== null) {": "6b9c74215439",
+    "packages/coach/src/capture.ts :: if (batch.activity_inventory.complete) {": "f21e0957f31d",
+    "packages/coach/src/store-runtime.ts :: private logUpstreamWindow(": "57584d936eaa",
+    "packages/coach/src/confirmed-window.ts :: export async function reconcileConfirmedWindow(": "0d8353d5972e",
+    "packages/sync-intervals-icu/src/activity-presence.ts :: export function isActivityNotFound(": "201e5ab72fab",
+    "packages/sync-intervals-icu/src/activity-presence.ts :: async function check(": "6a1f0d0c6643",
+    "packages/sync-intervals-icu/src/activity-presence.ts :: async function confirmActivities(": "6e10b821e965",
+    "packages/sync-intervals-icu/src/activity-presence.ts :: async function land(": "f9ba24bbf789",
+    "packages/kernel/src/ingest/dedup-rekey.ts :: export async function planUpstreamActivityWindow(": "731272510156",
     "packages/kernel/src/ingest/upstream-retirement.ts :: function retirementSkip(": "0541626a14ab",
     "packages/kernel/src/ingest/upstream-retirement.ts :: export function planRetirement(": "9c718bdf7dd6",
     "packages/kernel/src/ingest/upstream-retirement.ts :: export async function writeRetirementInTransaction(": "fc62e835e33c",
