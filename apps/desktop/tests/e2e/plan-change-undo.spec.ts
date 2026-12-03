@@ -168,6 +168,7 @@ const appearances = [
   { width: 720, colorScheme: "dark" },
 ] as const;
 const changeTitle = "Limit weekday duration";
+const wednesdays = ["1998-01-07", "1998-01-14", "1998-01-21", "1998-01-28"];
 const inverseTitle = "Undo the latest Change";
 const inverseSummary =
   "Restore the previewed future training. Completed and past training stays unchanged.";
@@ -233,8 +234,10 @@ async function applyDurationChange(scenario: Scenario) {
     PlanChangeWorkoutSchema.parse(JSON.parse(String(row.structure_json))),
   );
   expect(
-    workouts.filter((workout) => workout.name === "Long ride").map((workout) => workout.minutes),
-  ).toEqual([30, 30, 30, 30]);
+    workouts
+      .filter((workout) => wednesdays.includes(workout.date ?? ""))
+      .map((workout) => [workout.name, workout.minutes]),
+  ).toEqual(wednesdays.map(() => ["Endurance ride", 30]));
   return applied;
 }
 
@@ -274,7 +277,7 @@ async function previewUndo(scenario: Scenario, applied: PlanChangeModel) {
   });
   expect(inverse.diff).toHaveLength(4);
   expect(inverse.diff.map((row) => row.before?.minutes)).toEqual([30, 30, 30, 30]);
-  expect(inverse.diff.map((row) => row.after?.minutes)).toEqual([100, 100, 100, 100]);
+  expect(inverse.diff.map((row) => row.after?.minutes)).toEqual([100, 100, 120, 70]);
   for (const row of inverse.diff) expect(row.after?.id).toBe(row.before?.id);
   return { inverse, commandId: params.commandId };
 }

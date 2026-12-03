@@ -149,7 +149,7 @@ export async function harness(later?: Later) {
         mode: "fixed",
         weeklyHoursLimit: 8,
         longestWorkoutHours: 3,
-        usableWeekdays: [1, 2, 3, 4, 5, 6, 7],
+        usableWeekdays: [1, 3, 5, 6],
       },
       { kind: "start-timing", timing: { kind: "as-soon-as-possible" } },
       { kind: "commitments", commitments: { kind: "none" } },

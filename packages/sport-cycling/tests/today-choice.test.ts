@@ -61,6 +61,11 @@ describe("confirmed commitments in daily choice", () => {
     expect(limited?.eligible.every((workout) => workout.minutes <= 45)).toBe(true);
     const draft = buildCreationDraft({ answers, today: "1998-08-24", ftp: null });
     if (draft.kind !== "draft") throw new Error(draft.explanation);
+    expect(draft.weeks[0]?.workouts.map((workout) => [workout.kind, workout.minutes])).toEqual([
+      ["hard", 90],
+      ["endurance", 100],
+      ["long", 100],
+    ]);
     const result = readTodayChoice({
       draft,
       todayDateKey: 19980826,
@@ -68,17 +73,17 @@ describe("confirmed commitments in daily choice", () => {
         ...answers,
         commitments: {
           kind: "interpreted",
-          text: "Wed 45 minutes; no hard on Wed",
+          text: "Wed 90 minutes; no hard on Wed",
           status: "confirmed",
           rules: [
-            { kind: "weekday-duration", day: 3, minutes: 45 },
+            { kind: "weekday-duration", day: 3, minutes: 90 },
             { kind: "hard-weekday", day: 3 },
           ],
         },
       },
     });
     expect(
-      result?.blocked.some((workout) => workout.reason === "Today is limited to 45 minutes."),
+      result?.blocked.some((workout) => workout.reason === "Today is limited to 90 minutes."),
     ).toBe(true);
     expect(result?.blocked.some((workout) => workout.reason === "No hard training today.")).toBe(
       true,

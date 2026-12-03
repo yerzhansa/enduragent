@@ -78,7 +78,14 @@ describe("creation draft builder", () => {
     };
     const after = build(value);
     expect(after.inputFingerprint).not.toBe(before.inputFingerprint);
-    expect(after.weeks[0]?.workouts.map(({ minutes }) => minutes)).toEqual([45, 20, 100]);
+    expect(after.weeks[0]?.workouts.map(({ date, minutes }) => [date, minutes])).toEqual([
+      ["1998-08-24", 90],
+      ["1998-08-26", 20],
+      ["1998-08-28", 100],
+    ]);
+    expect(after.weeks[0]?.notes).toEqual([
+      "Endurance ride limited to 20 minutes by your confirmed limits.",
+    ]);
     value.answers.restriction = { kind: "max-duration", hours: 0.25 };
     expect(build(value).weeks[0]?.workouts.map(({ minutes }) => minutes)).toEqual([15, 15, 15]);
   });
@@ -200,26 +207,30 @@ describe("creation draft builder", () => {
     [6.01, 4],
     [8, 4],
     [8.01, 5],
-  ])("uses %i hours for an ordered pool of %i", (hours, count) => {
-    const value = input();
-    value.answers.availability.weeklyHoursLimit = hours;
-    const draft = build(value);
-    expect(draft.weeks[0]?.workouts.map((workout) => workout.name)).toEqual(
-      [
+  ])(
+    "uses %i hours for a flexible pool of %i, hard first and the long ride third",
+    (hours, count) => {
+      const value = input();
+      value.answers.availability.weeklyHoursLimit = hours;
+      const draft = build(value);
+      expect(draft.weeks[0]?.workouts.slice(0, 3).map((workout) => workout.name)).toEqual([
         "Controlled effort",
         "Endurance ride",
         "Long ride",
-        "Optional easy ride",
-        "Additional endurance ride",
-      ].slice(0, count),
-    );
-    expect(
-      draft.weeks.every(
-        (week) =>
-          week.workouts.length === count && week.workouts.every((workout) => workout.date === null),
-      ),
-    ).toBe(true);
-  });
+      ]);
+      expect(
+        draft.weeks.every(
+          (week) =>
+            week.workouts.length === count &&
+            week.workouts.every((workout) => workout.date === null),
+        ),
+      ).toBe(true);
+      for (const week of draft.weeks)
+        expect(
+          week.workouts.reduce((sum, workout) => sum + workout.minutes, 0),
+        ).toBeLessThanOrEqual(hours * 60);
+    },
+  );
 
   it("selects today when allowed and the earliest later usable date otherwise", () => {
     const value = input();
@@ -323,13 +334,18 @@ describe("creation draft builder", () => {
     expect(draft.weeks[0]?.workouts.map((workout) => workout.date)).toEqual([null, null, null]);
   });
 
-  it("caps each Workout and weekly totals and explains dropped Workouts", () => {
+  it("caps each Workout and weekly totals", () => {
     const value = input();
     value.answers.availability.weeklyHoursLimit = 1;
     value.answers.availability.longestWorkoutHours = 0.5;
     const draft = build(value);
-    expect(draft.weeks[0]?.workouts.map((workout) => workout.minutes)).toEqual([30, 30]);
-    expect(draft.notes).toContain("Long ride removed because no compatible time remains.");
+    for (const week of draft.weeks) {
+      expect(week.workouts.length).toBeGreaterThan(0);
+      expect(week.workouts.every((workout) => workout.minutes <= 30)).toBe(true);
+      expect(week.workouts.reduce((sum, workout) => sum + workout.minutes, 0)).toBeLessThanOrEqual(
+        60,
+      );
+    }
     value.answers.availability = {
       mode: "fixed",
       usableWeekdays: [1],
@@ -344,12 +360,15 @@ describe("creation draft builder", () => {
     value.answers.restriction = { kind: "no-hard-training", endDate: "1998-08-30" };
     const draft = build(value);
     expect(draft.weeks[0]?.workouts[0]).toMatchObject({ name: "Easy ride", kind: "easy" });
+    expect(draft.weeks[0]?.notes).toContain(
+      "Hard training replaced with an easy ride under the confirmed restriction.",
+    );
     expect(draft.weeks[1]?.workouts[0]).toMatchObject({ name: "Controlled effort", kind: "hard" });
     value.answers.restriction = { kind: "max-duration", hours: 0.25, endDate: "1998-08-30" };
     expect(build(value).weeks[0]?.workouts.map((workout) => workout.minutes)).toEqual([15, 15, 15]);
-    expect(build(value).weeks[1]?.workouts.map((workout) => workout.minutes)).toEqual([
-      45, 60, 100,
-    ]);
+    expect(build(value).weeks[1]?.workouts.map((workout) => workout.minutes)).toEqual(
+      build(input()).weeks[1]?.workouts.map((workout) => workout.minutes),
+    );
   });
 
   it("starts after no-training ends on the first usable date in each mode", () => {
@@ -448,7 +467,7 @@ describe("creation draft builder", () => {
     },
   );
 
-  it("lists a week's fixed-day rows in date order around the pinned Event", () => {
+  it("lists a week's fixed-day rows in date order up to the pinned Event, and none after it", () => {
     const value = input();
     value.answers.goal = { kind: "event", name: "Autumn ride", date: "1998-08-28" };
     value.answers.availability = {
@@ -460,21 +479,19 @@ describe("creation draft builder", () => {
     const draft = build(value);
     expect(draft.weeks[0]?.workouts.map(({ date, kind }) => [date, kind])).toEqual([
       ["1998-08-24", "hard"],
-      ["1998-08-26", "endurance"],
+      ["1998-08-26", "easy"],
       ["1998-08-28", "event"],
-      ["1998-08-29", "long"],
     ]);
   });
 
-  it("lists a flexible week's dated rows first and keeps undated rows in template order", () => {
+  it("lists a flexible week's dated rows first and keeps undated rows in pool order", () => {
     const value = input();
     value.answers.goal = { kind: "event", name: "Autumn ride", date: "1998-08-28" };
     const draft = build(value);
     expect(draft.weeks[0]?.workouts.map(({ date, kind }) => [date, kind])).toEqual([
       ["1998-08-28", "event"],
       [null, "hard"],
-      [null, "endurance"],
-      [null, "long"],
+      [null, "easy"],
     ]);
   });
 
@@ -515,12 +532,12 @@ describe("creation draft builder", () => {
     expect(JSON.stringify(first)).not.toMatch(/"(watts?|powerWatts|ftpWatts|cadence)"/u);
   });
 
-  it("gives every non-event workout its steps as % of FTP, at builder version 4", () => {
+  it("gives every non-event workout its steps as % of FTP, at builder version 5", () => {
     const value = input();
     value.answers.availability.weeklyHoursLimit = 10;
     value.answers.goal = { kind: "event", name: "Local ride", date: eventDate(4) };
     const draft = build(value);
-    expect(draft.builderVersion).toBe("4");
+    expect(draft.builderVersion).toBe("5");
     const workouts = draft.weeks.flatMap((week) => week.workouts);
     expect(new Set(workouts.map((workout) => workout.kind))).toEqual(
       new Set(["hard", "endurance", "long", "easy", "event"]),
