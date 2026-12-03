@@ -1,5 +1,5 @@
 {
-  "syncCommit": "60b273e95",
+  "syncCommit": "1cb676d6b",
   "fingerprints": {
     "apps/desktop-renderer/src/page-wiring.ts :: export function refreshOpenFtpQuestion(": "55bf08146505",
     "apps/desktop-renderer/src/page-wiring.ts :: export function refreshOpenCalendarPage(": "39c2b347791c",
@@ -12,7 +12,7 @@
     "apps/desktop-renderer/src/activity-review/ftp-controller.ts :: close() {": "f1100257ad46",
     "apps/desktop-renderer/src/activity-review/ftp-controller.ts :: async answer(answer) {": "0cc91c2d30a4",
     "apps/desktop-renderer/src/activity-review/wiring.ts :: createFtpController(": "20ab9f501f53",
-    "apps/desktop-renderer/src/ui/activity-review/FtpSheet.tsx :: export function FtpSheet(": "6c76dc61dfb0",
+    "apps/desktop-renderer/src/ui/activity-review/FtpSheet.tsx :: export function FtpSheet(": "5b70e149af1e",
     "apps/desktop-renderer/src/activity-review/ride-detail-controller.ts :: const read = async (": "f5c191096967",
     "apps/desktop-renderer/src/activity-review/ride-detail-controller.ts :: const again = async (": "49340c24cbc5",
     "apps/desktop-renderer/src/activity-review/ride-detail-controller.ts :: async show(activityId) {": "7e7776e46761",

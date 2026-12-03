@@ -4,7 +4,7 @@ EXTENDS Naturals
 \* Renderer controller/store wiring for Plan creation's FTP question across syncs
 \* and Edit answers.
 \*
-\* Code anchors (sync commit 60b273e95):
+\* Code anchors (sync commit 1cb676d6b):
 \*   - apps/desktop-renderer/src/page-wiring.ts: refreshOpenFtpQuestion
 \*   - apps/desktop-renderer/src/boot.ts: trainingSyncCoordinator.refreshTrainingContext
 \*   - apps/desktop-renderer/src/chat/controller.ts:
