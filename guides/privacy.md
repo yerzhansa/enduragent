@@ -62,11 +62,12 @@ server derives your country from the IP address and then drops the IP.
 ### Desktop usage events
 
 An official Desktop release sends anonymous usage events once you have answered or closed its
-notice (at the bottom of setup, or above the Chat composer). Until then, the app's own events are
-held on your computer and dropped if you turn sharing off; coach replies and the Telegram bot's
-events from that time are not kept at all. Turn them off in Settings › Privacy › Share usage data,
-or set `ENDURAGENT_TELEMETRY=0` or `DO_NOT_TRACK=1` before launch; they are always off on CI. The
-switch also covers the Telegram bot the Desktop app runs.
+notice (at the bottom of setup, or above the Chat composer). Until then, the app keeps its own
+events in memory: it sends them once you answer, and drops them if you turn sharing off or close the
+app without answering. Coach replies and the Telegram bot's events from that time are not kept at
+all. Turn them off in Settings › Privacy › Share usage data, or set `ENDURAGENT_TELEMETRY=0` or
+`DO_NOT_TRACK=1` before launch; they are always off on CI. The switch also covers the Telegram bot
+the Desktop app runs.
 
 Each event carries a random install ID, the app version, the surface (`desktop`, or
 `telegram-desktop` for the bot, which sends no OS), your OS (`macos` or `windows`) and only the

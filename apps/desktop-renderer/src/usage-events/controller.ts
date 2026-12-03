@@ -59,10 +59,20 @@ export function createUsageEventsController(deps: {
       publish({ busy: true });
       const [outcome] = await Promise.allSettled([deps.bridge.changeUsageEvents(request)]);
       if (outcome?.status !== "fulfilled") {
-        publish({ busy: false });
+        const [reread] = await Promise.allSettled([deps.bridge.readUsageEvents()]);
+        publish(
+          reread?.status === "fulfilled" ? { view: reread.value, busy: false } : { busy: false },
+        );
         return;
       }
-      publish({ view: outcome.value, busy: false, ...after?.(outcome.value) });
+      const view = outcome.value;
+      if (view.sharing) stopUndo();
+      publish({
+        view,
+        busy: false,
+        ...(view.sharing ? { undoVisible: false } : {}),
+        ...after?.(view),
+      });
     });
   };
 

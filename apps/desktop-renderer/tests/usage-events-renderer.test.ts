@@ -139,6 +139,31 @@ describe("usage events controller", () => {
     ]);
   });
 
+  it("ends Undo for good once sharing is back on, so turning it off in Settings shows no Undo", async () => {
+    const test = controllerHarness();
+    await test.controller.start();
+    test.controller.actions.turnOffFromNotice();
+    await test.flush();
+    expect(test.latest()).toMatchObject({ undoVisible: true, view: { sharing: false } });
+    test.controller.actions.setSharing(true);
+    await test.flush();
+    expect(test.latest()).toMatchObject({ undoVisible: false, view: { sharing: true } });
+    expect(test.timers[0]?.cancelled).toBe(true);
+    test.controller.actions.setSharing(false);
+    await test.flush();
+    expect(test.latest()).toMatchObject({ undoVisible: false, view: { sharing: false } });
+  });
+
+  it("shows the notice again when acknowledging after setup fails", async () => {
+    const test = controllerHarness();
+    vi.mocked(test.bridge.changeUsageEvents).mockRejectedValueOnce(new Error("synthetic"));
+    await test.controller.start();
+    test.controller.setupFinished();
+    expect(test.latest().view).toMatchObject({ noticePending: false, noticeAcknowledged: true });
+    await test.flush();
+    expect(test.latest()).toMatchObject({ busy: false, view: PENDING });
+  });
+
   it("stays usable when the bridge fails, and stops after dispose", async () => {
     const test = controllerHarness();
     vi.mocked(test.bridge.changeUsageEvents).mockRejectedValueOnce(new Error("synthetic"));

@@ -242,11 +242,17 @@ function generation(text: string) {
   };
 }
 
+let generated = 0;
+
 const replies: ModelTransportDecorator = () => ({
-  generate: async () => generation("A short synthetic coaching reply."),
+  generate: async () => {
+    generated += 1;
+    return generation("A short synthetic coaching reply.");
+  },
 });
 
 beforeEach(() => {
+  generated = 0;
   for (const key of ENV_KEYS) vi.stubEnv(key, undefined);
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     throw new Error(`network disabled: ${String(input instanceof Request ? input.url : input)}`);
@@ -287,9 +293,11 @@ describe("coach reply usage events", () => {
       expect(telegram.map((event) => event.name)).toEqual(["coach_reply_finished"]);
       expect(desktop).toHaveLength(1);
 
+      const generatedBefore = generated;
       await lifecycle.engine.chat({ chatId: "desktop", message: "Synthetic plain question." });
+      expect(generated).toBeGreaterThan(generatedBefore);
       expect(desktop.length + telegram.length).toBe(2);
-      expect(JSON.stringify([...desktop, ...telegram])).not.toContain("Synthetic");
+      expect(JSON.stringify([...desktop, ...telegram])).not.toMatch(/synthetic/iu);
     } finally {
       await lifecycle.close();
     }
