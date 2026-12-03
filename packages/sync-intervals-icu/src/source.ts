@@ -22,6 +22,7 @@ import {
   type RangeCursor,
 } from "./cursor.js";
 import { createRequester, IntervalsHttpError, MIN_CONFIGURED_INTERVAL_MS } from "./http.js";
+import { createActivityPresenceCheck } from "./activity-presence.js";
 import { createReferenceCapture } from "./reference-capture-source.js";
 import {
   activityIndex,
@@ -472,5 +473,6 @@ export function createIntervalsIcuSource(
     capabilities: INTERVALS_ICU_CAPABILITIES,
     pull,
     ...createReferenceCapture(options, athleteId),
+    ...createActivityPresenceCheck(options),
   });
 }

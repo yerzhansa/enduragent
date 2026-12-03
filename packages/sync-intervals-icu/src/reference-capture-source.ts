@@ -32,9 +32,9 @@ import {
   type RowSite,
 } from "./lane-report.js";
 import {
+  decodeActivityRow,
   endpointUrl,
   fetchJson,
-  nonempty,
   objectRow,
   rangeUrl,
   rowInstant,
@@ -52,6 +52,7 @@ import type {
   ReferenceCaptureStreamRecord,
   ReferenceCaptureWellnessRecord,
 } from "./types.js";
+import { inventoryActivityWindow } from "./activity-inventory.js";
 
 export function createReferenceCapture(
   options: IntervalsIcuSourceOptions,
@@ -89,22 +90,9 @@ export function createReferenceCapture(
     payloadIndex: number,
   ): Promise<RowOutcome<DerivedCaptureMember>> {
     const site: RowSite = { lane: "activities", payloadIndex };
-    const decoded = await attempt("decode", site, payload, () => {
-      const row = objectRow(payload, "activity row");
-      nonempty(row.type, "activity type");
-      for (const [field, label] of [
-        ["moving_time", "moving time"],
-        ["elapsed_time", "elapsed time"],
-      ] as const) {
-        const item = row[field];
-        if (typeof item !== "number" || !Number.isSafeInteger(item) || item < 0)
-          throw new TypeError(`activity ${label} is invalid`);
-      }
-      const identity = activityIdentity(row);
-      const normalized = options.acl.activity(structuredClone(row));
-      options.acl.assertClean(normalized);
-      return { row, identity, normalized };
-    });
+    const decoded = await attempt("decode", site, payload, () =>
+      decodeActivityRow(payload, options.acl),
+    );
     if (!decoded.ok) return decoded;
     const { row, identity, normalized } = decoded.value;
     return attempt("landing", site, payload, async () => {
@@ -523,6 +511,10 @@ export function createReferenceCapture(
       }),
       selected_stream_ids: Object.freeze(selectedIds),
       captured_stream_ids: Object.freeze(capturedStreamIds),
+      activity_inventory: inventoryActivityWindow(
+        plan.window,
+        required.find((endpoint) => endpoint.lane === "activities")?.payload,
+      ),
       report: Object.freeze({ ...derivation.report, streams: streamTally.report() }),
     });
   }

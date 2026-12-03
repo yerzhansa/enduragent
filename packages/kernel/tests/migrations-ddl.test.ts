@@ -104,6 +104,8 @@ const EXPECTED_FULL_TABLES = [
   "chat_message_attachment",
   "training_history_coverage_commit",
   "training_history_backfill_checkpoint",
+  "source_record_retirement",
+  "parked_ride_review",
 ];
 const MIGRATION_002 = `ALTER TABLE swim_length ADD COLUMN distance_m REAL;
 
@@ -257,7 +259,8 @@ describe("001_init migration", () => {
       { version: 42, name: "042_plan_workout_match_activity" },
       { version: 43, name: "043_plan_reconciliation_error_reason" },
       { version: 44, name: "044_activity_review_reads" },
-      { version: 45, name: "045_plan_cleanup_counts" },
+      { version: 45, name: "045_source_record_retirement" },
+      { version: 46, name: "046_plan_cleanup_counts" },
     ]);
     expect(typeof MIGRATIONS[0].sql).toBe("string");
     expect(MIGRATIONS[0].sql).toContain("CREATE TABLE athlete");
@@ -349,7 +352,7 @@ describe("001_init migration", () => {
     expect(MIGRATIONS[2]!.sql).toBe(MIGRATION_003);
   });
 
-  it("applies all migrations with exactly ninety-five tables and no foreign-key violations", () => {
+  it("applies all migrations with exactly ninety-seven tables and no foreign-key violations", () => {
     db = openFull();
     const names = (
       db
@@ -359,7 +362,7 @@ describe("001_init migration", () => {
       .map((row) => row.name)
       .sort();
     expect(names).toEqual([...EXPECTED_FULL_TABLES].sort());
-    expect(names).toHaveLength(95);
+    expect(names).toHaveLength(97);
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   });
 
@@ -944,6 +947,8 @@ describe("001_init migration", () => {
       { table: "source_artifact", orderBy: "artifact_key" },
       { table: "source_record", orderBy: "id" },
       { table: "source_record_current", orderBy: "source_record_id" },
+      { table: "source_record_retirement", orderBy: "source_record_id" },
+      { table: "parked_ride_review", orderBy: "parking_key" },
       { table: "source_record_revision", orderBy: "revision_id" },
       { table: "sport_settings", orderBy: "id" },
       { table: "stream", orderBy: "stream_key" },
@@ -953,7 +958,7 @@ describe("001_init migration", () => {
       { table: "workout", orderBy: "workout_key" },
       { table: "zone_set_history", orderBy: "id" },
     ]);
-    expect(DUMP_TABLES).toHaveLength(82);
+    expect(DUMP_TABLES).toHaveLength(84);
     expect(DUMP_TABLES.map(({ table }) => String(table))).not.toContain("source_watermark");
     expect(DUMP_TABLES.map(({ table }) => String(table))).not.toContain("sync_operation");
     expect(DUMP_TABLES.map(({ table }) => String(table))).not.toContain("sync_failure");
@@ -1010,7 +1015,7 @@ candidate_id,artifact_kind,artifact_id,member_id,source_kind,source_session_seq,
     }>;
     expect(tables.find((row) => row.name === "sync_failure")?.strict).toBe(1);
     expect(db.prepare("PRAGMA foreign_key_list(sync_failure)").all()).toEqual([]);
-    expect(DUMP_TABLES).toHaveLength(82);
+    expect(DUMP_TABLES).toHaveLength(84);
     expect(DERIVED_TABLES).toHaveLength(12);
     expect(PURE_AUTHORED_TABLES).not.toContain("sync_failure");
     expect(MIXED_AUTHORED_TABLES).not.toContain("sync_failure");
@@ -1069,7 +1074,7 @@ candidate_id,artifact_kind,artifact_id,member_id,source_kind,source_session_seq,
       expect(tables.find((row) => row.name === name)?.strict).toBe(1);
     }
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
-    expect(DUMP_TABLES).toHaveLength(82);
+    expect(DUMP_TABLES).toHaveLength(84);
     expect(DUMP_TABLES.map(({ table }) => table)).not.toContain("analytics_curve_refresh_failure");
     expect(DERIVED_TABLES).not.toContain("analytics_curve_generation");
   });
@@ -1409,7 +1414,7 @@ candidate_id,artifact_kind,artifact_id,member_id,source_kind,source_session_seq,
     expect(() => db!.prepare("DELETE FROM training_history_backfill_checkpoint").run()).toThrow(
       /append-only/,
     );
-    expect(DUMP_TABLES).toHaveLength(82);
+    expect(DUMP_TABLES).toHaveLength(84);
     expect(DERIVED_TABLES).toHaveLength(12);
   });
 });
@@ -1580,7 +1585,69 @@ describe("044_activity_review_reads migration", () => {
   });
 });
 
-describe("045_plan_cleanup_counts migration", () => {
+describe("045_source_record_retirement migration", () => {
+  const RECORD = "a".repeat(64);
+  const retire = (recordId: string, oldest: string, newest: string, retiredAtMs: number | string) =>
+    `INSERT INTO source_record_retirement (source_record_id,window_oldest,window_newest,retired_at_ms) VALUES ('${recordId}','${oldest}','${newest}',${retiredAtMs})`;
+
+  it("keeps one strict retirement per intervals.icu record, inside the window it was missing from", () => {
+    db = openFull();
+    db.exec("PRAGMA foreign_keys = ON");
+    db.exec(
+      `INSERT INTO source_record (id,workout_key,session_key,source,external_id,raw_sha256,quality_rank,payload_json) VALUES ('${RECORD}',NULL,NULL,'intervals-icu','i82',NULL,1,'{}')`,
+    );
+    db.exec(retire(RECORD, "1998-04-25", "1998-07-18", 900_763_200_000));
+
+    expect(() => db?.exec(retire(RECORD, "1998-04-25", "1998-07-18", 1))).toThrow(/UNIQUE/);
+    expect(() => db?.exec(retire("b".repeat(64), "1998-04-25", "1998-07-18", 1))).toThrow(
+      /FOREIGN KEY/,
+    );
+    expect(() => db?.exec(retire(RECORD, "1998-7-18", "1998-07-18", 1))).toThrow(/CHECK/);
+    expect(() => db?.exec(retire(RECORD, "1998-07-18", "1998-04-25", 1))).toThrow(/CHECK/);
+    expect(() => db?.exec(retire(RECORD, "1998-04-25", "1998-07-18", -1))).toThrow(/CHECK/);
+    expect(() => db?.exec(`DELETE FROM source_record WHERE id='${RECORD}'`)).toThrow();
+    expect(
+      db
+        .prepare(
+          "SELECT name, strict FROM pragma_table_list WHERE name = 'source_record_retirement'",
+        )
+        .all()
+        .map((row) => ({ ...row })),
+    ).toEqual([{ name: "source_record_retirement", strict: 1 }]);
+  });
+
+  it("puts retirements in the dump, outside the rebuild and the export", () => {
+    expect(DUMP_TABLES.map(({ table }) => String(table))).toContain("source_record_retirement");
+    expect(DERIVED_TABLES.map(String)).not.toContain("source_record_retirement");
+    expect(PURE_AUTHORED_TABLES.map(String)).not.toContain("source_record_retirement");
+    expect(MIXED_AUTHORED_TABLES.map(String)).not.toContain("source_record_retirement");
+  });
+
+  it("keeps one strict parked review per parking key, with the key it came from and its candidates", () => {
+    db = openFull();
+    const park = (parking: string, origin: string, candidates: string) =>
+      `INSERT INTO parked_ride_review (parking_key,origin_key,candidate_ids_json) VALUES ('${parking}','${origin}','${candidates}')`;
+    const parking = `${"0".repeat(63)}1`;
+    db.exec(park(parking, RECORD, '["platform_api:a:0:0"]'));
+
+    expect(() => db?.exec(park(parking, RECORD, "[]"))).toThrow(/UNIQUE/);
+    expect(() => db?.exec(park("A".repeat(64), RECORD, "[]"))).toThrow(/CHECK/);
+    expect(() => db?.exec(park(`${"0".repeat(63)}2`, "a".repeat(63), "[]"))).toThrow(/CHECK/);
+    expect(() => db?.exec(park(`${"0".repeat(63)}3`, RECORD, "{}"))).toThrow(/CHECK/);
+    expect(() => db?.exec(park(`${"0".repeat(63)}4`, RECORD, "not json"))).toThrow(/CHECK/);
+    expect(
+      db
+        .prepare("SELECT name, strict FROM pragma_table_list WHERE name = 'parked_ride_review'")
+        .all()
+        .map((row) => ({ ...row })),
+    ).toEqual([{ name: "parked_ride_review", strict: 1 }]);
+    expect(DUMP_TABLES.map(({ table }) => String(table))).toContain("parked_ride_review");
+    expect(DERIVED_TABLES.map(String)).not.toContain("parked_ride_review");
+    expect(PURE_AUTHORED_TABLES.map(String)).toContain("parked_ride_review");
+  });
+});
+
+describe("046_plan_cleanup_counts migration", () => {
   it("adds the End cleanup's removed and kept counts as optional whole numbers", () => {
     db = openFull();
     expect(

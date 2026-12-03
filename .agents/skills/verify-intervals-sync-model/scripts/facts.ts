@@ -1,4 +1,5 @@
-// What the model says about the code, in one place.
+// What the models say about the code, in one place.
+// MODELS: each TLA+ module in model/, with its facts and rules.
 // FLAGS: each model CONSTANT and how to read its value from the code.
 // RULES: each invariant, the issue it guards, when it must hold, and how to break it.
 // COVERED: the code each model action describes; check.ts fingerprints it.
@@ -11,7 +12,17 @@ export type FlagName =
   | "TransientRetry"
   | "SkippedIsFailure"
   | "ClearCancelsWindow"
-  | "QuietRereads";
+  | "QuietRereads"
+  | "ReconcilesWindow"
+  | "ImportBeforeReconcile"
+  | "CompleteFetchOnly"
+  | "WindowBounded"
+  | "ImportRestoresRetired"
+  | "ReplanHonoursRetirement"
+  | "SettlesReviews"
+  | "ParksReviews"
+  | "ConfirmsMissing"
+  | "CapsChecks";
 
 export type Flags = Record<FlagName, boolean>;
 
@@ -54,6 +65,15 @@ const RETRY = "apps/desktop/src/main/intervals-sign-in-retry.ts";
 const BUNDLE = "packages/coach/src/runtime-bundle.ts";
 const REVIEW_WIRING = "apps/desktop-renderer/src/activity-review/wiring.ts";
 const RIDE_DETAIL = "apps/desktop-renderer/src/activity-review/ride-detail-controller.ts";
+const CAPTURE = "packages/coach/src/capture.ts";
+const INVENTORY = "packages/sync-intervals-icu/src/activity-inventory.ts";
+const CAPTURE_SOURCE = "packages/sync-intervals-icu/src/reference-capture-source.ts";
+const RETIREMENT = "packages/kernel/src/ingest/upstream-retirement.ts";
+const REPLAN = "packages/kernel/src/ingest/dedup-rekey.ts";
+const IMPORT_FILES = "packages/kernel-node/src/ingest/import-files.ts";
+const SETTLED = "packages/kernel/src/ingest/settled-import.ts";
+const CONFIRMED = "packages/coach/src/confirmed-window.ts";
+const PRESENCE = "packages/sync-intervals-icu/src/activity-presence.ts";
 
 export const FLAGS: readonly FlagFact[] = [
   {
@@ -107,6 +127,213 @@ export const FLAGS: readonly FlagFact[] = [
       /\binterruptedQuietly\b/.test(
         s.code(s.block(SYNC, "export function createTrainingSyncCoordinator(")),
       ),
+  },
+];
+
+// RideRetirement.tla: rides deleted on intervals.icu leaving the app.
+export const RETIREMENT_FLAGS: readonly FlagFact[] = [
+  {
+    name: "ReconcilesWindow",
+    says: "the capture reconciles the window it fetched",
+    read: (s) =>
+      /\breconcileConfirmedWindow\(\s*node\b/.test(s.code(s.read(CAPTURE))) &&
+      /\bnode\.reconcileUpstreamWindow\(/.test(
+        s.code(s.block(CONFIRMED, "export async function reconcileConfirmedWindow(")),
+      ),
+  },
+  {
+    name: "ImportBeforeReconcile",
+    says: "the capture imports the listed rides and stores settings, wellness and streams before it reconciles",
+    read: (s) => {
+      const capture = s.code(s.read(CAPTURE));
+      const reconcile = capture.search(/\breconcileConfirmedWindow\(\s*node\b/);
+      const importing = capture.search(/\bnode\.importBatchWithReport\(/);
+      const storing = capture.search(/\bawait\s+store\.transaction\(/);
+      return importing >= 0 && storing > importing && reconcile > storing;
+    },
+  },
+  {
+    name: "CompleteFetchOnly",
+    says: "the capture reconciles only a complete list, and a list is complete only when every row carries an id",
+    read: (s) =>
+      /if\s*\(\s*batch\.activity_inventory\.complete\s*\)\s*\{\s*(?:\w+\s*=\s*)?await\s+reconcileConfirmedWindow\(/.test(
+        s.code(s.read(CAPTURE)),
+      ) &&
+      /complete:\s*Array\.isArray\(payload\)\s*&&\s*ids\.every\(/.test(
+        s.code(s.block(INVENTORY, "export function inventoryActivityWindow(")),
+      ),
+  },
+  {
+    name: "WindowBounded",
+    says: "only stored rides dated inside the fetched window retire",
+    read: (s) =>
+      /return\s+local\s*!==\s*null\s*&&\s*local\s*>=\s*oldest\s*&&\s*local\s*<=\s*newest\s*;/.test(
+        s.code(s.block(RETIREMENT, "export function missingFromList(")),
+      ) &&
+      /\bretire\s*=\s*missingFromList\(\s*window\s*,\s*rows\s*,\s*current\s*\)\.filter\(/.test(
+        s.code(s.block(RETIREMENT, "export function planRetirement(")),
+      ),
+  },
+  {
+    name: "ImportRestoresRetired",
+    says: "an import whose batch carries a retired intervals.icu id deletes that id's retirement in its own rebuild",
+    read: (s) => {
+      const plan = s.code(s.block(RETIREMENT, "export function planRetirement("));
+      const write = s.code(s.block(RETIREMENT, "export async function writeRetirementInTransaction("));
+      const answered = s.code(s.block(RETIREMENT, "export function answeredExternalIds("));
+      const replan = s.code(s.block(REPLAN, "async function runGlobalReplan("));
+      const importWith = s.code(s.block(IMPORT_FILES, "const importWith = async ("));
+      const restores = write.search(/DELETE FROM source_record_retirement WHERE source_record_id = \?/);
+      const stops = write.search(/if\s*\(\s*window\s*===\s*null\s*\)/);
+      return (
+        /const\s+present\s*=\s*new\s+Set\(\s*\[\s*\.\.\.answeredExternalIds\s*,/.test(plan) &&
+        /present\.has\(row\.external_id\)\s*&&\s*currentIds\.has\(row\.id\)\s*\)\s*\{\s*restore\.push\(row\)/.test(plan) &&
+        restores >= 0 &&
+        stops > restores &&
+        /batch\.platform_records\.map\(/.test(answered) &&
+        /file\.source_evidence\.entry\.externalId/.test(answered) &&
+        /request\.kind\s*===\s*"import"\s*\?\s*answeredExternalIds\(\s*request\.batch\s*\)/.test(replan) &&
+        /\bwriteRetirementInTransaction\(/.test(replan) &&
+        !/if\s*\(\s*request\.kind\s*===\s*"upstream-window"\s*\)\s*\{?\s*await\s+writeRetirementInTransaction\(/.test(replan) &&
+        /\[\s*\.\.\.answeredExternalIds\(\s*batch\s*\)\s*\]\.some\(\s*\(\s*id\s*\)\s*=>\s*retired\.has\(\s*id\s*\)\s*\)/.test(importWith)
+      );
+    },
+  },
+  {
+    name: "ReplanHonoursRetirement",
+    says:
+      "every rebuild of the derived rows leaves retired rides and their own FIT files out, and an import that brings a retired id or a retired file's bytes takes that rebuild",
+    read: (s) => {
+      const replan = s.code(s.block(REPLAN, "async function runGlobalReplan("));
+      const importWith = s.code(s.block(IMPORT_FILES, "const importWith = async ("));
+      const sameBytes = s.code(s.block(IMPORT_FILES, "async function bringsRetiredFile("));
+      const settled = s.code(s.block(SETTLED, "export async function importArtifactsSettlingRides("));
+      return (
+        /if\s*\(\s*retirement\.retiredIds\.has\(presentation\.row\.id\)\s*\)\s*continue/.test(replan) &&
+        /if\s*\(\s*retiredRawFiles\.has\(row\.sha256\)\s*\)\s*continue/.test(replan) &&
+        /\[\s*\.\.\.answeredExternalIds\(\s*batch\s*\)\s*\]\.some\(\s*\(\s*id\s*\)\s*=>\s*retired\.has\(\s*id\s*\)\s*\)/.test(importWith) &&
+        /\bbringsRetiredFile\(\s*batch\.files\s*,\s*await\s+readRetiredRawFiles\(/.test(importWith) &&
+        /if\s*\(\s*retiredRawFiles\.has\(toHex\(await\s+crypto\.sha256\(bytes\)\)\)\s*\)\s*return\s+true/.test(
+          sameBytes,
+        ) &&
+        /importArtifactsSettlingRides\(\s*batch\s*,\s*batchDeps\s*,\s*bringsRetired\s*\?\s*"full"\s*:\s*"incremental"\s*\)/.test(
+          importWith,
+        ) &&
+        /path\s*===\s*"full"\s*\?\s*importArtifactsWithReport\(/.test(settled)
+      );
+    },
+  },
+  {
+    name: "SettlesReviews",
+    says:
+      "every rebuild and every import takes the verdict, note, file reads and plan match off a ride that left, and moves them with a ride whose key changed when no other ride keeps or claims that key",
+    read: (s) => {
+      const replan = s.code(s.block(REPLAN, "async function runGlobalReplan("));
+      const settled = s.code(s.block(SETTLED, "export async function importArtifactsSettlingRides("));
+      const settle = s.code(s.block(RETIREMENT, "export async function settleRideStateInTransaction("));
+      const target = s.code(s.block(RETIREMENT, "function rideTarget("));
+      const holds = s.code(s.block(RETIREMENT, "export async function holdsRideState("));
+      const tables = (needle: string) => s.statement(RETIREMENT, needle);
+      return (
+        /request\.kind\s*===\s*"import"\s*\?\s*null\s*:\s*await\s+readSessionCandidates\(/.test(replan) &&
+        /\bsettleRideStateInTransaction\(\s*deps\.store\s*,\s*rideStateBefore\s*,\s*finalKeyByCandidate\s*\)/.test(replan) &&
+        /const\s+before\s*=\s*await\s+readSessionCandidates\(/.test(settled) &&
+        /finalizeBatchInTransaction:\s*async\s*\(\s*store\s*,\s*result\s*\)\s*=>\s*\{[^}]*await\s+settleRideStateInTransaction\(\s*store\s*,\s*before\s*,\s*after\s*\)/.test(
+          settled,
+        ) &&
+        /return\s+run\(\s*settling\s*\)/.test(settled) &&
+        /if\s*\(\s*now\.has\(origin\)\s*\)\s*return\s+origin/.test(target) &&
+        /now\.size\s*===\s*1\s*&&\s*only\s*!==\s*undefined\s*\?\s*only\s*:\s*null/.test(target) &&
+        /if\s*\(\s*next\s*===\s*activityId\s*\)\s*stays\.add\(activityId\)\s*;?\s*else\s+if\s*\(\s*next\s*===\s*null\s*\)\s*parks\.push\(activityId\)\s*;?\s*else\s+targets\.set\(activityId\s*,\s*next\)/.test(
+          settle,
+        ) &&
+        /claims\.get\(next\)\s*===\s*1\s*&&\s*!stays\.has\(next\)/.test(settle) &&
+        /for\s*\(\s*const\s+activityId\s+of\s+parks\s*\)\s*\{?\s*await\s+parkRide\(/.test(settle) &&
+        /if\s*\(\s*unknown\.has\(next\)\s*\)\s*await\s+parkRide\(/.test(settle) &&
+        /for\s*\(\s*const\s*\[\s*from\s*,\s*next\s*\]\s*of\s+landing\s*\)\s*await\s+moveRows\(\s*store\s*,\s*from\s*,\s*next\s*,\s*RIDE_REVIEW_TABLES\s*\)/.test(
+          settle,
+        ) &&
+        /\.\.\.RIDE_STATE_TABLES\s*,\s*"parked_ride_review"/.test(holds) &&
+        ["activity_review", "plan_workout_match"].every((table) =>
+          tables("const RIDE_REVIEW_TABLES =").includes(`"${table}"`),
+        ) &&
+        ["ride_file_read", "ride_file_lap", "ride_stream_check"].every((table) =>
+          tables("const RIDE_READ_TABLES =").includes(`"${table}"`),
+        ) &&
+        /\[\s*\.\.\.RIDE_READ_TABLES\s*,\s*\.\.\.RIDE_REVIEW_TABLES\s*\]/.test(
+          tables("const RIDE_STATE_TABLES ="),
+        )
+      );
+    },
+  },
+  {
+    name: "ParksReviews",
+    says:
+      "a ride's verdict and note are kept aside with its candidates when it leaves, never deleted, and land on the ride when one of its candidates shows again",
+    read: (s) => {
+      const settle = s.code(s.block(RETIREMENT, "export async function settleRideStateInTransaction("));
+      const park = s.code(s.block(RETIREMENT, "async function parkRide("));
+      const landing = s.code(s.block(RETIREMENT, "function landingParkedReviews("));
+      return (
+        /clearRideState\(\s*store\s*,\s*activityId\s*,\s*\[\s*\.\.\.RIDE_READ_TABLES\s*,\s*"plan_workout_match"\s*\]\s*\)/.test(park) &&
+        /moveRows\(\s*store\s*,\s*activityId\s*,\s*parking\s*,\s*\[\s*"activity_review"\s*\]\s*\)/.test(park) &&
+        /INSERT INTO parked_ride_review/.test(park) &&
+        !/clearRideState\([^)]*RIDE_(?:STATE|REVIEW)_TABLES/.test(settle + park) &&
+        !/DELETE FROM activity_review/.test(settle + park) &&
+        /for\s*\(\s*const\s*\[\s*parking\s*,\s*review\s*\]\s*of\s+parked\s*\)\s*\{\s*const\s+next\s*=\s*rideTarget\(\s*review\.origin\s*,\s*review\.candidates\s*,\s*after\s*\)/.test(
+          landing,
+        ) &&
+        /if\s*\(\s*next\s*===\s*null\s*\|\|\s*occupied\.has\(\s*next\s*\)\s*\)\s*continue/.test(landing) &&
+        /const\s+occupied\s*=\s*new\s+Set\(\s*\[\s*\.\.\.stays\s*,\s*\.\.\.unknown\s*,\s*\.\.\.targets\.values\(\)\s*\]\s*\)/.test(
+          settle,
+        ) &&
+        /for\s*\(\s*const\s*\[\s*parking\s*,\s*next\s*\]\s*of\s+landingParkedReviews\(\s*parked\s*,\s*after\s*,\s*occupied\s*\)\s*\)\s*\{\s*await\s+store\.run\(\s*"DELETE FROM parked_ride_review WHERE parking_key = \?"/.test(
+          settle,
+        )
+      );
+    },
+  },
+  {
+    name: "ConfirmsMissing",
+    says: "before it retires a ride the list left out, the capture asks intervals.icu about it and retires it only on a not-found answer for that id; every other answer keeps it",
+    read: (s) => {
+      const confirmed = s.code(s.block(CONFIRMED, "export async function reconcileConfirmedWindow("));
+      const plan = s.code(s.block(RETIREMENT, "export function planRetirement("));
+      const check = s.code(s.block(PRESENCE, "async function check("));
+      const notFound = s.code(s.block(PRESENCE, "export function isActivityNotFound("));
+      return (
+        /const\s+missing\s*=\s*await\s+node\.missingFromUpstreamList\(\s*window\s*\)/.test(confirmed) &&
+        /const\s+deletedExternalIds\s*=\s*answers\.flatMap\(\s*\(answer\)\s*=>\s*\(?\s*answer\.kind\s*===\s*"deleted"\s*\?\s*\[\s*answer\.externalId\s*\]\s*:\s*\[\s*\]/.test(confirmed) &&
+        /node\.reconcileUpstreamWindow\(\s*\{\s*\.\.\.window\s*,\s*deletedExternalIds\s*\}\s*\)/.test(confirmed) &&
+        /const\s+deleted\s*=\s*new\s+Set\(\s*window\.deletedExternalIds\s*\)/.test(plan) &&
+        /\bretire\s*=\s*missingFromList\(\s*window\s*,\s*rows\s*,\s*current\s*\)\.filter\(\s*\(row\)\s*=>\s*deleted\.has\(\s*row\.external_id\s*\)\s*\)/.test(plan) &&
+        (plan.match(/\bretire\s*=(?!=)/g) ?? []).length === 1 &&
+        /if\s*\(\s*isActivityNotFound\(\s*response\s*,\s*externalId\s*\)\s*\)\s*return\s*\{\s*kind:\s*"deleted"/.test(check) &&
+        (check.match(/kind:\s*"deleted"/g) ?? []).length === 1 &&
+        /response\.status\s*===\s*404/.test(notFound) &&
+        /body\.status\s*===\s*404/.test(notFound) &&
+        /NOT_FOUND\.exec\(\s*body\.error\s*\)\?\.\[1\]\s*===\s*externalId/.test(notFound)
+      );
+    },
+  },
+  {
+    name: "CapsChecks",
+    says: "one sync asks intervals.icu about at most MAX_ACTIVITY_CHECKS of the rides the list left out, and the rest wait for a later sync",
+    read: (s) => {
+      const confirmed = s.code(s.block(CONFIRMED, "export async function reconcileConfirmedWindow("));
+      const checks = s.code(s.block(CONFIRMED, "export function activityChecks("));
+      const cap = /export\s+const\s+MAX_ACTIVITY_CHECKS\s*=\s*(\d+)\s*;/.exec(s.code(s.read(CONFIRMED)));
+      return (
+        cap !== null &&
+        Number(cap[1]) >= 1 &&
+        /return\s*\[[^\]]*\]\.slice\(\s*0\s*,\s*MAX_ACTIVITY_CHECKS\s*\)\s*;/.test(checks) &&
+        (checks.match(/\breturn\b/g) ?? []).length === 2 &&
+        /return\s*\[\s*\]\s*;/.test(checks) &&
+        /const\s+checks\s*=\s*activityChecks\(\s*missing\s*,/.test(confirmed) &&
+        /await\s+confirmActivities\(\s*checks\s*\)/.test(confirmed) &&
+        (confirmed.match(/\bconfirmActivities\(/g) ?? []).length === 1
+      );
+    },
   },
 ];
 
@@ -197,6 +424,171 @@ export const RULES: readonly RuleFact[] = [
   },
 ];
 
+export const RETIREMENT_RULES: readonly RuleFact[] = [
+  {
+    name: "DeletedRideLeavesAfterFullSync",
+    says: "Once a sync has fully fetched a list of the window, and intervals.icu answered not found for each ride deleted from that window, none of them is shown, and none shows a verdict or a note unless its file came back as a new upload. A ride the sync did not ask about leaves with a later sync that does.",
+    harm: "A ride deleted on intervals.icu stays on Calendar and Activity review and in the coach's history, or its verdict and note stay on Activity review.",
+    breaksWhen: [
+      {
+        when: (f) => !f.ReconcilesWindow,
+        fixedWith: { ReconcilesWindow: true },
+        because: "nothing removes a ride intervals.icu no longer has",
+      },
+      {
+        when: (f) => f.ReconcilesWindow && !f.ReplanHonoursRetirement,
+        fixedWith: { ReplanHonoursRetirement: true },
+        because: "a rebuild shows a retired ride again",
+      },
+      {
+        when: (f) => f.ReconcilesWindow && !f.SettlesReviews,
+        fixedWith: { SettlesReviews: true },
+        because: "a removed ride keeps its verdict and note on view",
+      },
+    ],
+    breakWith: [
+      { ReconcilesWindow: false },
+      { ReconcilesWindow: true, ReplanHonoursRetirement: false },
+      { ReconcilesWindow: true, SettlesReviews: false },
+    ],
+    witness: "WitnessGoneRide",
+  },
+  {
+    name: "ReviewIsNeverLost",
+    says: "A verdict or note is deleted only with a ride intervals.icu no longer has in any upload: a wrong answer only hides it.",
+    harm: "A ride hidden by a wrong answer from intervals.icu comes back without the verdict and note the athlete wrote.",
+    breaksWhen: [
+      {
+        when: (f) => f.SettlesReviews && !f.ParksReviews,
+        fixedWith: { ParksReviews: true },
+        because: "a ride that leaves has its verdict and note deleted",
+      },
+    ],
+    breakWith: [{ SettlesReviews: true, ParksReviews: false }],
+    witness: "WitnessHiddenReview",
+  },
+  {
+    name: "AnsweredRideIsNotRetired",
+    says: "Once an import has stored an answer from intervals.icu, no ride it carried stays retired.",
+    harm: "A ride hidden by a wrong not-found answer stays hidden although intervals.icu lists it again.",
+    breaksWhen: [
+      {
+        when: (f) => !f.ImportRestoresRetired,
+        fixedWith: { ImportRestoresRetired: true },
+        because: "only the window's reconcile brings a retired ride back",
+      },
+    ],
+    breakWith: [{ ImportRestoresRetired: false }],
+    witness: "WitnessAnswerRestores",
+  },
+  {
+    name: "RideOnIntervalsIsNeverRetired",
+    says: "A ride intervals.icu still has never leaves the app: not after a list that leaves it out, and not after its date moved out of the window. The one exception is intervals.icu itself answering that it is not found.",
+    harm: "A ride the athlete still has on intervals.icu disappears from Calendar, Activity review and the coach's history, with its verdict and note.",
+    breaksWhen: [
+      {
+        when: (f) => f.ReconcilesWindow && !f.ConfirmsMissing,
+        fixedWith: { ConfirmsMissing: true },
+        because: "a ride the list leaves out, or whose date moved out of the window, retires without asking intervals.icu",
+      },
+    ],
+    breakWith: [{ ReconcilesWindow: true, ConfirmsMissing: false }],
+    witness: "WitnessPresentAnswer",
+  },
+  {
+    name: "RetiredOnlyOnNotFound",
+    says: "A ride leaves only after intervals.icu answered that it is not found: a failed request, a timeout, an error or any other answer retires nothing.",
+    harm: "A sync that cannot reach intervals.icu, or gets an odd answer, hides rides the athlete still has.",
+    breaksWhen: [
+      {
+        when: (f) => f.ReconcilesWindow && !f.ConfirmsMissing,
+        fixedWith: { ConfirmsMissing: true },
+        because: "a ride the list leaves out retires without an answer about it",
+      },
+    ],
+    breakWith: [{ ReconcilesWindow: true, ConfirmsMissing: false }],
+    witness: "WitnessUnclearAnswer",
+  },
+  {
+    name: "PartialListRetiresNothing",
+    says: "A list with rows that carry no id retires nothing.",
+    harm: "A ride the athlete still has on intervals.icu disappears from the app after a bad answer.",
+    breaksWhen: [
+      {
+        when: (f) => f.ReconcilesWindow && !f.CompleteFetchOnly,
+        fixedWith: { CompleteFetchOnly: true },
+        because: "a partial list retires the rides it did not list",
+      },
+    ],
+    breakWith: [{ ReconcilesWindow: true, CompleteFetchOnly: false }],
+    witness: "WitnessPartialList",
+  },
+  {
+    name: "ReconcileStaysInItsWindow",
+    says: "A reconcile retires only rides whose stored date is inside its window.",
+    harm: "Every ride older than 84 days disappears from the app.",
+    breaksWhen: [
+      {
+        when: (f) => f.ReconcilesWindow && !f.WindowBounded,
+        fixedWith: { WindowBounded: true },
+        because: "a ride dated before the fetched window retires",
+      },
+    ],
+    breakWith: [{ ReconcilesWindow: true, WindowBounded: false }],
+    witness: "WitnessRideRetired",
+  },
+  {
+    name: "ChecksStayCapped",
+    says: "One sync asks intervals.icu about at most a fixed number of the rides its list left out (1 in the model, MAX_ACTIVITY_CHECKS = 8 in the code); the rest wait for a later sync.",
+    harm: "A list that wrongly leaves out many rides makes one sync send a request for each of them, using the sync's requests and the athlete's intervals.icu rate limit.",
+    breaksWhen: [
+      {
+        when: (f) => f.ReconcilesWindow && f.ConfirmsMissing && !f.CapsChecks,
+        fixedWith: { CapsChecks: true },
+        because: "a sync asks about every ride its list left out",
+      },
+    ],
+    breakWith: [{ ReconcilesWindow: true, ConfirmsMissing: true, CapsChecks: false }],
+    witness: "WitnessDeferredCheck",
+  },
+  {
+    name: "FailedCaptureRetiresNothing",
+    says: "A capture whose store steps fail partway retires nothing.",
+    harm: "A sync that fails after its reconcile hides rides and does not store the answer that would bring them back.",
+    breaksWhen: [
+      {
+        when: (f) => f.ReconcilesWindow && !f.ImportBeforeReconcile,
+        fixedWith: { ImportBeforeReconcile: true },
+        because: "the reconcile runs before the import and the store steps that can still fail",
+      },
+    ],
+    breakWith: [{ ReconcilesWindow: true, ImportBeforeReconcile: false }],
+    witness: "WitnessCaptureFails",
+  },
+  {
+    name: "ReuploadKeepsReview",
+    says: "A deleted ride's verdict and note show on its file uploaded again between syncs, before a sync retired the deleted ride.",
+    harm: "Deleting a ride on intervals.icu and uploading its file again hides the verdict and note.",
+    breaksWhen: [
+      {
+        when: (f) => f.ReconcilesWindow && !f.ImportBeforeReconcile,
+        fixedWith: { ImportBeforeReconcile: true },
+        because: "the sync retires the deleted ride before it imports the upload, so the upload never joins the ride",
+      },
+      {
+        when: (f) => f.ReconcilesWindow && !f.CompleteFetchOnly,
+        fixedWith: { CompleteFetchOnly: true },
+        because: "a partial list that leaves the upload out retires the deleted ride first",
+      },
+    ],
+    breakWith: [
+      { ReconcilesWindow: true, ImportBeforeReconcile: false },
+      { ReconcilesWindow: true, CompleteFetchOnly: false },
+    ],
+    witness: "WitnessReuploadShown",
+  },
+];
+
 // Plain words for each action, used when check.ts prints a counterexample.
 export const STEPS: Record<string, string> = {
   Initial: "the app starts with a stored intervals.icu sign-in",
@@ -232,6 +624,34 @@ export const STEPS: Record<string, string> = {
   SocketCloses: "the window's socket to the coach closes",
   AllSettled: "nothing is left to do",
 };
+
+export const RETIREMENT_STEPS: Record<string, string> = {
+  Initial: "the app shows three synced rides: two in the window, one of them typed in on intervals.icu, and one older",
+  AthleteDeletesRide: "the athlete deletes a ride on intervals.icu",
+  AthleteUploadsAgain: "the athlete uploads the deleted ride's file again (a new id, the same bytes)",
+  AthleteMovesRideOut: "the athlete moves a ride's date on intervals.icu to before the window",
+  WindowAdvances: "days pass and a ride ages out of the window",
+  AthleteWritesVerdict: "the athlete writes a verdict or a note on a ride in Activity review",
+  SyncFetches: "a sync lists the window's activities (complete, a complete-looking list that leaves rides out, partial, or failed)",
+  SyncImports: "the sync imports the listed rides and stores settings, wellness and streams (capture.ts)",
+  SyncReconciles: "the sync asks intervals.icu about the rides the list left out, at most MaxChecks of them, retires the ones it answers not found for, stores the ones it answers with on their date, and reconciles the window (reconcileConfirmedWindow); the rides it did not ask about wait",
+  CaptureFails: "a store step fails and the capture stops (ReferenceCaptureRunError persistence)",
+  AuditLists: "an answer lists rides outside the window (the CLI history audit, runActivityAuditPages)",
+  StoreRebuilds: "a later import or rename rebuilds the derived rows (runGlobalReplan)",
+  AllSettled: "nothing is left to do",
+};
+
+export interface ModelFacts {
+  readonly module: string;
+  readonly flags: readonly FlagFact[];
+  readonly rules: readonly RuleFact[];
+  readonly steps: Record<string, string>;
+}
+
+export const MODELS: readonly ModelFacts[] = [
+  { module: "CoachConnection", flags: FLAGS, rules: RULES, steps: STEPS },
+  { module: "RideRetirement", flags: RETIREMENT_FLAGS, rules: RETIREMENT_RULES, steps: RETIREMENT_STEPS },
+];
 
 export interface Covered {
   readonly file: string;
@@ -290,4 +710,36 @@ export const COVERED: readonly Covered[] = [
   { file: VAULT, needle: "if (beforeRemove !== undefined) {", kind: "block", models: "MainFinishesDisconnect (revoke before removal, removed-unrevoked offline)" },
   { file: MAIN, needle: "await vault.reapplyConfigured();", kind: "statement", models: "LaunchReappliesSignIn" },
   { file: MAIN, needle: "reapplyCredential(slot, value, ", kind: "block", models: "ApplyStoredSignIn; TransientRetry" },
+  { file: CAPTURE_SOURCE, needle: "activity_inventory: inventoryActivityWindow(", kind: "statement", models: "SyncFetches (the inventory of the window's one activities request)" },
+  { file: INVENTORY, needle: "export function inventoryActivityWindow(", kind: "block", models: "SyncFetches (complete or partial); CompleteFetchOnly" },
+  { file: CAPTURE, needle: "await node.importBatchWithReport(", kind: "statement", models: "SyncImports; ImportBeforeReconcile" },
+  { file: CAPTURE, needle: "if (batch.activity_inventory.complete) {", kind: "block", models: "SyncReconciles (after the import and the store transaction); ReconcilesWindow; CompleteFetchOnly; ImportBeforeReconcile" },
+  { file: STORE_RUNTIME, needle: "private logUpstreamWindow(", kind: "block", models: "SyncReconciles (a failed reconcile, deferred checks, unclear answers and rides that did not land are logged)" },
+  { file: CONFIRMED, needle: "export const MAX_ACTIVITY_CHECKS =", kind: "statement", models: "SyncReconciles (MaxChecks); CapsChecks" },
+  { file: CONFIRMED, needle: "export function activityChecks(", kind: "block", models: "SyncReconciles (checked and deferred); CapsChecks" },
+  { file: CONFIRMED, needle: "async function landPresentRides(", kind: "block", models: "SyncReconciles (a ride intervals.icu answers with lands on its date, or stays: landed)" },
+  { file: CONFIRMED, needle: "export async function reconcileConfirmedWindow(", kind: "block", models: "SyncReconciles (list the missing rides, ask about the checked ones, import the rides intervals.icu answers with, reconcile with the ids answered not found; a throw is caught and retires nothing); ConfirmsMissing; CapsChecks" },
+  { file: PRESENCE, needle: "export function isActivityNotFound(", kind: "block", models: "SyncReconciles (the not-found answer: status 404, JSON, the same id); ConfirmsMissing" },
+  { file: PRESENCE, needle: "async function check(", kind: "block", models: "SyncReconciles (one GET per ride; deleted, present or unclear); ConfirmsMissing" },
+  { file: PRESENCE, needle: "async function confirmActivities(", kind: "block", models: "SyncReconciles (asking skips a ride after most failures and stops after a rate limit, a request error or the budget, keeping the analytics curves' requests: errs)" },
+  { file: PRESENCE, needle: "async function land(", kind: "block", models: "SyncReconciles (a ride intervals.icu answers with lands on its date, or stays: landed)" },
+  { file: REPLAN, needle: "export async function missingFromUpstreamList(", kind: "block", models: "SyncReconciles (missing: the stored rides in the window the list left out)" },
+  { file: RETIREMENT, needle: "export function missingFromList(", kind: "block", models: "SyncReconciles (missing and scope); WindowBounded" },
+  { file: RETIREMENT, needle: "export function planRetirement(", kind: "block", models: "SyncReconciles and SyncImports (retire the missing rides answered not found, and restore); WindowBounded; ConfirmsMissing; ImportRestoresRetired" },
+  { file: RETIREMENT, needle: "export async function writeRetirementInTransaction(", kind: "block", models: "SyncReconciles; SyncImports and AuditLists (restore); ImportRestoresRetired" },
+  { file: RETIREMENT, needle: "export function answeredExternalIds(", kind: "block", models: "SyncImports and AuditLists (the ids an import answers for); ImportRestoresRetired" },
+  { file: RETIREMENT, needle: "export async function readSessionCandidates(", kind: "block", models: "Settled (which rides each session holds before and after a rebuild); SettlesReviews" },
+  { file: RETIREMENT, needle: "export async function settleRideStateInTransaction(", kind: "block", models: "Settled; SettlesReviews; ParksReviews" },
+  { file: RETIREMENT, needle: "function rideTarget(", kind: "block", models: "Settled (where a ride's verdict and note go); SettlesReviews; ParksReviews" },
+  { file: RETIREMENT, needle: "async function parkRide(", kind: "block", models: "Settled (note parked); ParksReviews" },
+  { file: RETIREMENT, needle: "async function readParkedReviews(", kind: "block", models: "Settled (a parked note shows again); ParksReviews" },
+  { file: RETIREMENT, needle: "function landingParkedReviews(", kind: "block", models: "Settled (a parked note shows again only on a key no live ride keeps or claims; the model has no keys, so this is covered by tests); ParksReviews" },
+  { file: RETIREMENT, needle: "async function moveRows(", kind: "block", models: "Settled (a verdict, note and plan match move with their ride); SettlesReviews" },
+  { file: RETIREMENT, needle: "export async function holdsRideState(", kind: "block", models: "Settled (imports settle when any review, read, match or parked note exists); SettlesReviews" },
+  { file: RETIREMENT, needle: "const RIDE_REVIEW_TABLES =", kind: "statement", models: "SettlesReviews (the rows that follow a kept ride)" },
+  { file: RETIREMENT, needle: "const RIDE_READ_TABLES =", kind: "statement", models: "SettlesReviews (the reads a re-keyed ride takes again)" },
+  { file: REPLAN, needle: "async function runGlobalReplan(", kind: "block", models: "SyncReconciles; SyncImports (restore); StoreRebuilds; ReplanHonoursRetirement; ImportRestoresRetired; SettlesReviews" },
+  { file: SETTLED, needle: "export async function importArtifactsSettlingRides(", kind: "block", models: "SyncImports and AuditLists (an import settles its reviews); SettlesReviews; ReplanHonoursRetirement" },
+  { file: IMPORT_FILES, needle: "const importWith = async (", kind: "block", models: "SyncImports and AuditLists (an import that carries a retired id or a retired file's bytes takes the full rebuild); ReplanHonoursRetirement; ImportRestoresRetired" },
+  { file: IMPORT_FILES, needle: "async function bringsRetiredFile(", kind: "block", models: "StoreRebuilds (a file with a retired file's bytes); ReplanHonoursRetirement" },
 ];

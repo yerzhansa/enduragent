@@ -45,6 +45,7 @@ import {
   runReferenceCapture,
 } from "./capture.js";
 import { createLocalBundleProducer } from "./local-bundle-producer.js";
+import type { ConfirmedUpstreamWindow } from "./confirmed-window.js";
 import { captureRpcCall, currentRpcMethod } from "./rpc-diagnostics.js";
 import type { CoachStoreWriterContext } from "./runtime.js";
 import {
@@ -77,6 +78,7 @@ export interface StoreWindowResult {
 export interface WindowCapture {
   readonly manifest: ReferenceCaptureManifest;
   readonly report?: CaptureReport;
+  readonly upstreamWindow?: ConfirmedUpstreamWindow;
 }
 
 interface PublishedCapture {
@@ -607,8 +609,9 @@ LIMIT 1`,
       controller.signal.throwIfAborted();
       let published = false;
       if (captureResult.status === "fulfilled" && captureResult.value !== undefined) {
-        const { manifest, report } = captureResult.value;
+        const { manifest, report, upstreamWindow } = captureResult.value;
         if (report !== undefined) this.logLaneLosses(report);
+        if (upstreamWindow !== undefined) this.logUpstreamWindow(upstreamWindow);
         try {
           await this.dependencies.refreshCurves({
             env: this.options.env,
@@ -659,6 +662,31 @@ LIMIT 1`,
       admissionSignal.removeEventListener("abort", abortWindow);
       if (this.activeLedger === ledger) this.activeLedger = undefined;
       if (this.activeController === controller) this.activeController = undefined;
+    }
+  }
+
+  private logUpstreamWindow(upstreamWindow: ConfirmedUpstreamWindow): void {
+    if (upstreamWindow.kind === "failed") {
+      this.logger.warn("upstream_window_reconcile_failed", undefined, {
+        reason: upstreamWindow.reason,
+      });
+      return;
+    }
+    if (upstreamWindow.deferred > 0) {
+      this.logger.warn("upstream_window_checks_deferred", undefined, {
+        count: upstreamWindow.deferred,
+      });
+    }
+    if (upstreamWindow.unconfirmed.length > 0) {
+      this.logger.warn("upstream_window_retirement_unconfirmed", undefined, {
+        count: upstreamWindow.unconfirmed.length,
+        reasons: [...new Set(upstreamWindow.unconfirmed)].sort().join(","),
+      });
+    }
+    if (upstreamWindow.unlanded > 0) {
+      this.logger.warn("upstream_window_moved_ride_not_stored", undefined, {
+        count: upstreamWindow.unlanded,
+      });
     }
   }
 
