@@ -4,7 +4,7 @@ import { canonicalJson, type ArchiveManager } from "@enduragent/kernel/archive";
 import type { HttpRequest, HttpResponse } from "@enduragent/kernel/ports";
 import type { SyncBudget } from "@enduragent/kernel/store";
 import { createActivityPresenceCheck, isActivityNotFound } from "../src/index.js";
-import { deletedActivityAnswer } from "./fixtures/deleted-activity-answer.js";
+import { observedDeletedActivityAnswer } from "./fixtures/deleted-activity-answer.js";
 import { typedInActivity } from "./fixtures/typed-in-activity.js";
 
 const json = (value: unknown, status = 200): HttpResponse => ({
@@ -75,7 +75,7 @@ function presence(answer: (id: string) => HttpResponse | Promise<HttpResponse>) 
 
 describe("asking intervals.icu whether an activity still exists", () => {
   it("reads the observed answer for a deleted activity as not found, for that id only", () => {
-    const answer = deletedActivityAnswer("i900001");
+    const answer = observedDeletedActivityAnswer("i900001");
     expect(
       answer.body.byteLength,
       "the observed body: 46 bytes for i1, 54 for a 10-character id",
@@ -98,7 +98,7 @@ describe("asking intervals.icu whether an activity still exists", () => {
   it("answers deleted, present with the landed ride on its new date, or unconfirmed, per id", async () => {
     const moved = typedInActivity("i900002", "1998-03-01");
     const { asked, confirm } = presence((id) => {
-      if (id === "i900001") return deletedActivityAnswer(id);
+      if (id === "i900001") return observedDeletedActivityAnswer(id);
       if (id === "i900002") return json(moved);
       return json({ ...moved, id: "i900009" });
     });
@@ -135,7 +135,10 @@ describe("asking intervals.icu whether an activity still exists", () => {
     ["a refused key", () => json({ status: 401, error: "Unauthorized" }, 401), "status"],
     [
       "the deleted answer as HTML",
-      () => ({ ...deletedActivityAnswer("i900001"), headers: { "content-type": "text/html" } }),
+      () => ({
+        ...observedDeletedActivityAnswer("i900001"),
+        headers: { "content-type": "text/html" },
+      }),
       "not-found-shape",
     ],
     [
@@ -155,7 +158,7 @@ describe("asking intervals.icu whether an activity still exists", () => {
   });
 
   it("leaves the ids past its request budget unconfirmed", async () => {
-    const { asked, confirm } = presence((id) => deletedActivityAnswer(id));
+    const { asked, confirm } = presence((id) => observedDeletedActivityAnswer(id));
     const answers = await confirm(["i900001", "i900002"], budget(1));
     expect(asked).toEqual(["i900001"]);
     expect(answers).toEqual([

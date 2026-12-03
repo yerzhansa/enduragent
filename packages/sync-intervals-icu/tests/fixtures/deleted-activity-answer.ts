@@ -1,12 +1,6 @@
 import type { HttpResponse } from "@enduragent/kernel/ports";
 
-/**
- * What GET /api/v1/activity/{id} answered for an activity deleted a moment before, observed live
- * on a test athlete, with a synthetic id in place of the real one. The same
- * status, content type and body shape came back with `?intervals=true`, and for an id that never
- * existed.
- */
-export function deletedActivityAnswer(externalId: string): HttpResponse {
+export function observedDeletedActivityAnswer(externalId: string): HttpResponse {
   return {
     status: 404,
     headers: { "content-type": "application/json;charset=utf-8" },
