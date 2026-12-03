@@ -909,7 +909,7 @@
       }
     },
     "trainingContext": {
-      "activities_one": "{{formattedCount}} cycling activities · {{days}} days",
+      "activities_one": "{{formattedCount}} cycling activity · {{days}} days",
       "activities_other": "{{formattedCount}} cycling activities · {{days}} days",
       "anchorDetail": "{{source}} · {{confidence}}",
       "available": "Available to Coach",
