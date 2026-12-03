@@ -1544,15 +1544,32 @@ describe("race-window protection", () => {
 
   it("allows increases dated outside the window while today is inside it", async () => {
     const test = await activatedPlan(() => 19980903, undefined, "1998-09-03");
-    const forward = await test.preview({ kind: "weekday-unavailable", day: 6 });
-    await applyChange(test, forward.change.changeId, 1, "reduce-training");
+    expect((await test.workouts()).map((row) => [row.date_key, row.name])).toEqual([
+      [19980903, "Autumn ride"],
+    ]);
+    const added = await test.preview({
+      kind: "supporting-event",
+      operation: "add",
+      name: "Recovery spin",
+      date: "1998-09-05",
+      role: "Training",
+    });
+    await applyChange(test, added.change.changeId, 1, "add-event");
+    const event = (await revisionSnapshot(test, 2)).supportingEvents[0];
+    if (event === undefined) throw new Error("Expected Supporting Event");
+    const forward = await test.preview(
+      { kind: "supporting-event", operation: "remove", eventId: event.id },
+      "remove-event",
+      2,
+    );
+    await applyChange(test, forward.change.changeId, 2, "reduce-training");
     const inverse = await test.preview(
       { kind: "inverse", changeId: forward.change.changeId },
       "restore-training",
-      2,
+      3,
     );
-    expect(inverse.change.diff.every((row) => row.after?.date === "1998-09-05")).toBe(true);
-    await applyChange(test, inverse.change.changeId, 2, "apply-restoration");
+    expect(inverse.change.diff.map((row) => row.after?.date)).toEqual(["1998-09-05"]);
+    await applyChange(test, inverse.change.changeId, 3, "apply-restoration");
   });
 
   it("rechecks an inverse when today enters the window and preserves pending state, cancel, and replay", async () => {
