@@ -1,5 +1,43 @@
 # @enduragent/engine
 
+## 0.3.1
+
+### Patch Changes
+
+- 7113262: User-facing: When you keep your own steps for a workout you changed in intervals.icu, its card on the Calendar no longer lists the Plan's old steps. If your new steps keep the same total time, the Plan still keeps its steps, so "Put the Plan's version back" sends them to intervals.icu again.
+
+  Keep your version now remembers, on the copy's baseline, what intervals.icu held right after the app's last write (`planReadBack`). Every app write to an athlete-owned copy stamps it, and a Keep on a Plan-owned copy takes it from that copy's read-back; a copy kept before this release has none and shows the steps as before. The Calendar card leaves out the Plan's steps, FTP line, load, zone and "Why this workout" while the kept intervals.icu description differs from that read-back (both read back from intervals.icu, so its own formatting never counts as an edit). The Plan Workout itself is unchanged: a steps-only Keep still records no Plan Change, a rename or move kept on its own keeps the steps on the card, and the next write of the Plan's version (Put back, or an approved coach change flagged to replace the kept edit) shows them again. A steps edit that also changes the workout's length is kept as a length change, as before, and drops the Plan's steps.
+
+- be94a06: User-facing: Asking your coach in Chat for a training plan, in any words, now opens the same Plan questions as /plan instead of a plan written into the chat that was never saved.
+  User-facing: "Start a Plan in Chat" on the Calendar now opens the first Plan question straight away.
+  User-facing: "Apply to Plan" now sends the change to intervals.icu straight away and then says whether intervals.icu has it, gets it with a later week, does not have it yet, did not need to change, or is not connected.
+
+  The coach hosted by the desktop app (desktop Chat, and the Telegram and CLI chats it serves) runs with a desktop sport: the legacy `plan_save`, `plan_load`, `build_plan_skeleton` and `get_sample_week` tools are left out, the soul and skills point plan requests at a new `start_plan_creation` tool, and that tool starts Plan creation through `plan_creation.start` and emits a `plan-creation-opened` turn event that the renderer answers by opening the Plan creation card. Outside desktop Chat the tool answers that Plans are made in the desktop app. The shared cycling coach used by the npm bot and CLI is unchanged.
+
+  `plan_change.apply` (and Approve on a card over a kept intervals.icu edit) now kicks the calendar drain, waits up to 10 seconds for it, and returns an `intervals` state (`written`, `written-later-weeks`, `later-weeks`, `waiting`, `not-connected`, `unchanged`) that picks the notice. Workouts the athlete owns in intervals.icu are neutral, removed workouts count only when this change removed them, and a failed read after a committed apply reports `waiting`. The RPC boundary now types the apply result as `PlanChangeRpcOperations`. Protocol version 41.
+
+- 0b75ad8: User-facing: After you end a Plan, the Calendar says how many workouts were removed from intervals.icu and how many you kept, and shows the kept ones on their days. The workout card's coach button now reads "Ask the coach to change your Plan" and starts a request about that weekday's rides.
+
+  The End cleanup now stores its counts on its `plan_reconciliation_job` (migration 046: `removed_workouts`, `kept_workouts`). Each try adds the events it deleted, so a retry after a partial failure still reports the full number, and the verified try records how many copies it released as the athlete's own. A released copy now remembers the day, name and length intervals.icu held (`lastSeen`), and the Calendar read returns `endedPlan` (counts once the cleanup is verified, plus the kept workouts in range) while the latest closed Plan was ended and no Plan is active. The workout card's draft names the weekday ("Please change my Thursday rides:") so the request fits the Plan Change grammar's weekday changes; the grammar itself is unchanged.
+
+- 2fe68e5: User-facing: On Activity review, the coach's verdict no longer counts its replies. Its meta line now says when it was written and what from, for example "Written Wed 7 Jan, 10:22 AM, from your ride file, your Plan and your note". Write again shows only next to a reason the verdict is out of date: your note is newer than it, it was written without your note, before the ride's laps or file arrived, or before you matched the ride to another workout or to Extra. Its label now says it uses your model once, and the reason next to it is darker amber, so it is easier to read in light mode. New verdicts are at most three sentences: a judgement against the Plan (or your recent weeks when the ride has no Plan), no repeat of numbers the table already shows unless they are compared, and one thing to do in the next one to two days.
+
+  The meta line's trigger phrases ("when you first opened this ride", "when you asked again"), the `· N coach replies · kept` suffix and the `Write again · N replies` button on every kept verdict are gone (`activity.review.verdict.{meta,metaNoPlan,metaNoPlanOn,before.*,from.*,written.*,replies_*,writeAgain_*,lapsArrived,fileArrived}` removed; `writtenOn`, `source.*`, `reason.*` and `writeAgain` added in all 17 catalogs). The out-of-date line picks one reason, the note first, then the verdict's marker. Its text uses a new renderer theme colour, `text-warn-ink` (`color-mix(in srgb, var(--warn) 75%, var(--ink))`, in `src/theme/application.css` until `@enduragent/ui` ships `--warn-ink`): 5.51:1 on the card in light (`--warn` alone is 3.78:1, under WCAG AA for 12 px text) and 8.73:1 in dark. The verdict prompt (`coachTextPrompt` in `@enduragent/engine`) asks for at most three sentences, a judgement first, no restated table numbers and a closing instruction for the next one to two days. For a ride with no Plan or outside the Plan, the verdict facts now carry `recentWeeks`: the four weeks before the ride, each with its rides, total duration and total load.
+
+- Updated dependencies [18a737a]
+- Updated dependencies [9d9f7b3]
+- Updated dependencies [3fde261]
+- Updated dependencies [3913ace]
+- Updated dependencies [be94a06]
+- Updated dependencies [0b75ad8]
+- Updated dependencies [c5772a1]
+- Updated dependencies [3ee5d21]
+- Updated dependencies [8df328b]
+- Updated dependencies [2fe68e5]
+  - @enduragent/i18n@0.5.1
+  - @enduragent/coach-contract@0.4.1
+  - @enduragent/kernel@0.3.1
+
 ## 0.3.0
 
 ### Minor Changes
