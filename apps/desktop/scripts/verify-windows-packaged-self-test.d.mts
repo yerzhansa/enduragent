@@ -29,6 +29,7 @@ export function createDesktopStartupObserver(): DesktopStartupObserver;
 export function waitForPackagedApplicationReady(input: {
   readonly frame: Promise<unknown>;
   readonly exited: Promise<ProcessExitResult>;
+  readonly outputClosed: Promise<unknown>;
   readonly startup: DesktopStartupObserver;
   readonly timeoutMs: number;
   readonly state?: string;

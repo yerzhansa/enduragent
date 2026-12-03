@@ -15,14 +15,15 @@ const COMMAND_TIMEOUT_MS = 120_000;
 const CLEAN_EXIT_TIMEOUT_MS = 30_000;
 const LISTENER_TIMEOUT_MS = 500;
 const CLEANUP_GRACE_MS = 5_000;
-const LATE_OUTPUT_AFTER_EXIT_MS = 100;
+const OUTPUT_CLOSE_AFTER_EXIT_MS = 2_000;
 const DESKTOP_STARTUP_STAGE_PREFIX = "desktop-startup-stage ";
 const DESKTOP_STARTUP_REFUSAL_PREFIX = "desktop-startup-refusal ";
+const DESKTOP_DAEMON_OWNERSHIP_REFUSAL_PREFIX = "desktop-daemon-ownership-refusal ";
 const DESKTOP_STARTUP_FAILURE_PREFIXES = Object.freeze([
   "desktop startup failed",
   "App threw an error during load",
 ]);
-const SAFE_STARTUP_WORD = /^[a-z][a-z0-9-]{0,63}$/u;
+const SAFE_STARTUP_WORD = /^(?=.{1,64}$)[a-z]+(?:-[a-z]+)*$/u;
 const SECURITY_SMOKE_STAGE_PREFIX = "DESKTOP_SECURITY_STAGE ";
 const SECURITY_SMOKE_PRIMARY_SECOND_INSTANCE = "DESKTOP_SECURITY_PRIMARY_SECOND_INSTANCE";
 const SECURITY_SMOKE_PRIMARY_SECOND_INSTANCE_FAILURE =
@@ -311,6 +312,11 @@ export function createDesktopStartupObserver() {
           lastStage = safeStartupWord(line.slice(DESKTOP_STARTUP_STAGE_PREFIX.length));
         } else if (line.startsWith(DESKTOP_STARTUP_REFUSAL_PREFIX)) {
           refusal = safeStartupWord(line.slice(DESKTOP_STARTUP_REFUSAL_PREFIX.length));
+        } else if (line.startsWith(DESKTOP_DAEMON_OWNERSHIP_REFUSAL_PREFIX)) {
+          const ownership = safeStartupWord(
+            line.slice(DESKTOP_DAEMON_OWNERSHIP_REFUSAL_PREFIX.length),
+          );
+          refusal = ownership === "unknown" ? ownership : `daemon-ownership-${ownership}`;
         } else if (DESKTOP_STARTUP_FAILURE_PREFIXES.some((prefix) => line.startsWith(prefix))) {
           failureReported = true;
         }
@@ -338,7 +344,8 @@ export function waitForPackagedApplicationReady(input) {
     input.frame.then(resolveReady, rejectReady);
     input.exited.then(async (result) => {
       const elapsedMs = Math.round(performance.now() - startedAt);
-      await delay(LATE_OUTPUT_AFTER_EXIT_MS);
+      clearTimeout(timer);
+      await Promise.race([input.outputClosed, delay(OUTPUT_CLOSE_AFTER_EXIT_MS)]);
       rejectReady(
         new Error(
           `packaged Windows application exited before it was ${state} after ${elapsedMs} ms; ${formatSafeProcessTerminal(result)}; ${input.startup.describe()}`,
@@ -544,9 +551,11 @@ function launchApplication(executable, args, environment) {
     stderr += text;
   });
   const exited = observeProcessExit(child);
+  const outputClosed = new Promise((resolveClosed) => child.once("close", resolveClosed));
   const ready = waitForPackagedApplicationReady({
     frame,
     exited,
+    outputClosed,
     startup,
     timeoutMs: APP_READY_TIMEOUT_MS,
   });
@@ -554,6 +563,7 @@ function launchApplication(executable, args, environment) {
     child,
     ready,
     exited,
+    outputClosed,
     startup,
     stages,
     primarySecondInstance,
@@ -797,6 +807,7 @@ export async function runWindowsPackagedSelfTest(input = {}) {
     const [readyValue, shutdownInput] = await waitForPackagedApplicationReady({
       frame: Promise.all([running.ready, controlPipe.connection]),
       exited: running.exited,
+      outputClosed: running.outputClosed,
       startup: running.startup,
       timeoutMs: APP_READY_TIMEOUT_MS,
       state: "connected to its control pipe",
