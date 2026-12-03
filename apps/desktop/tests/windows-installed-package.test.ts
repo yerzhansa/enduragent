@@ -844,6 +844,7 @@ describe("packaged Windows readiness", () => {
       waitForPackagedApplicationReady({
         frame: Promise.resolve({ rpcUrl: "ws://127.0.0.1:1" }),
         exited: never(),
+        outputClosed: never(),
         startup: createDesktopStartupObserver(),
         timeoutMs: 60_000,
       }),
@@ -856,15 +857,21 @@ describe("packaged Windows readiness", () => {
     const exited = new Promise<{ code: number | null; signal: string | null }>((resolve) => {
       exit = resolve;
     });
+    let closeOutput!: () => void;
+    const outputClosed = new Promise<void>((resolve) => {
+      closeOutput = resolve;
+    });
     const ready = waitForPackagedApplicationReady({
       frame: never(),
       exited,
+      outputClosed,
       startup,
       timeoutMs: 60_000,
     });
     startup.write("desktop-startup-stage main-start\ndesktop-startup-stage resolve-");
     exit({ code: 1, signal: null });
     startup.write("daemon\ndesktop startup failed Error: C:\\private\\athlete-home\n");
+    closeOutput();
 
     const failure = await ready.then(
       () => undefined,
@@ -886,6 +893,7 @@ describe("packaged Windows readiness", () => {
       waitForPackagedApplicationReady({
         frame: never(),
         exited: never(),
+        outputClosed: never(),
         startup,
         timeoutMs: 10,
       }),
@@ -902,6 +910,7 @@ describe("packaged Windows readiness", () => {
       waitForPackagedApplicationReady({
         frame: Promise.all([Promise.resolve({ rpcUrl: "ws://127.0.0.1:1" }), never()]),
         exited: never(),
+        outputClosed: never(),
         startup,
         timeoutMs: 10,
         state: "connected to its control pipe",
@@ -916,6 +925,7 @@ describe("packaged Windows readiness", () => {
       waitForPackagedApplicationReady({
         frame: Promise.all([Promise.resolve({ rpcUrl: "ws://127.0.0.1:1" }), never()]),
         exited: Promise.resolve({ code: null, signal: "SIGKILL" }),
+        outputClosed: Promise.resolve(),
         startup: createDesktopStartupObserver(),
         timeoutMs: 60_000,
         state: "connected to its control pipe",
@@ -930,6 +940,7 @@ describe("packaged Windows readiness", () => {
       waitForPackagedApplicationReady({
         frame: Promise.reject(new Error("packaged Windows readiness frame was invalid")),
         exited: never(),
+        outputClosed: never(),
         startup: createDesktopStartupObserver(),
         timeoutMs: 60_000,
       }),
@@ -938,10 +949,44 @@ describe("packaged Windows readiness", () => {
       waitForPackagedApplicationReady({
         frame: never(),
         exited: Promise.reject(new Error("packaged application process observation failed")),
+        outputClosed: never(),
         startup: createDesktopStartupObserver(),
         timeoutMs: 60_000,
       }),
     ).rejects.toThrow(/^packaged application process observation failed$/u);
+  });
+
+  it("reports an exit, not the deadline, when the application exits just before it and its output closes after", async () => {
+    const startup = createDesktopStartupObserver();
+    let closeOutput!: () => void;
+    const outputClosed = new Promise<void>((resolve) => {
+      closeOutput = resolve;
+    });
+    const ready = waitForPackagedApplicationReady({
+      frame: never(),
+      exited: Promise.resolve({ code: 1, signal: null }),
+      outputClosed,
+      startup,
+      timeoutMs: 10,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    startup.write("desktop-startup-stage resolve-daemon\ndesktop startup failed\n");
+    closeOutput();
+
+    await expect(ready).rejects.toThrow(
+      /^packaged Windows application exited before it was ready after \d+ ms; code=1; signal=none; last startup stage=resolve-daemon; startup refusal=none; startup failure reported=yes$/u,
+    );
+  });
+
+  it("names the Windows daemon ownership refusal", () => {
+    const startup = createDesktopStartupObserver();
+    startup.write(
+      "desktop-startup-stage resolve-daemon\r\ndesktop-daemon-ownership-refusal unowned\r\ndesktop-startup-stage shutdown-refused\r\n",
+    );
+
+    expect(startup.describe()).toBe(
+      "last startup stage=shutdown-refused; startup refusal=daemon-ownership-unowned; startup failure reported=no",
+    );
   });
 
   it("keeps startup words that are not fixed vocabulary out of the diagnostics", () => {
@@ -949,6 +994,13 @@ describe("packaged Windows readiness", () => {
     startup.write("desktop-startup-stage C:\\private\\athlete-home\r\n");
     startup.write("desktop-startup-refusal token=secret\r\n");
     startup.write("App threw an error during load\r\n");
+
+    expect(startup.describe()).toBe(
+      "last startup stage=unknown; startup refusal=unknown; startup failure reported=yes",
+    );
+
+    startup.write("desktop-startup-stage f2c4e7a9\r\n");
+    startup.write("desktop-daemon-ownership-refusal a1b2c3d4\r\n");
 
     expect(startup.describe()).toBe(
       "last startup stage=unknown; startup refusal=unknown; startup failure reported=yes",
