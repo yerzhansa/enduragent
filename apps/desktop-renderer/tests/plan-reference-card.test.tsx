@@ -85,6 +85,7 @@ function ready(plan: ActivePlanReadModel): PlanningReadModel {
 function calendarActions(): CalendarActions {
   return {
     refresh: vi.fn(),
+    refreshAfterSync: vi.fn(),
     previous: vi.fn(),
     next: vi.fn(),
     today: vi.fn(),

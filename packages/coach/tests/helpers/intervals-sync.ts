@@ -362,6 +362,7 @@ export async function openSyncingCoach(
     calendarConnected: () => false,
     dateKeyOfMs: (ms: number) => dateKeyOf(civilDate(ms)),
     changed: async () => {},
+    drainIdle: async () => undefined,
     coachText: { available: () => true, writeCoachText: async () => "unused" },
   })["plan.calendar"];
   const trainingHistory = createTrainingHistorySource({

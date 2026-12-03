@@ -156,6 +156,7 @@ async function setup() {
     calendarConnected: () => true,
     dateKeyOfMs: () => TODAY,
     changed,
+    drainIdle: async () => undefined,
     coachText: { available: () => true, writeCoachText },
   });
   const call = async (request: PlanCalendarRpcParams) =>

@@ -25,6 +25,7 @@ export const CALENDAR_START: CalendarViewState = Object.freeze({ kind: "loading"
 export interface CalendarController {
   open(): Promise<void>;
   refresh(): Promise<void>;
+  refreshAfterSync(): Promise<void>;
   previous(): Promise<void>;
   next(): Promise<void>;
   today(): Promise<void>;
@@ -32,11 +33,14 @@ export interface CalendarController {
   update(edit: (read: PlanCalendarRead) => PlanCalendarRead): void;
 }
 
+export interface CalendarReadRequest {
+  readonly startDateKey: number;
+  readonly endDateKey: number;
+  readonly afterSync?: true;
+}
+
 export interface CalendarControllerDeps {
-  read(range: {
-    readonly startDateKey: number;
-    readonly endDateKey: number;
-  }): Promise<PlanCalendarRpcResult>;
+  read(request: CalendarReadRequest): Promise<PlanCalendarRpcResult>;
   firstDayOfWeek(): FirstDayOfWeek;
   localTodayDateKey(): number;
   publish(state: CalendarViewState): void;
@@ -65,7 +69,7 @@ export function createCalendarController(deps: CalendarControllerDeps): Calendar
     publish({ kind: "unavailable", range });
   };
 
-  const load = async (range: CalendarRange): Promise<void> => {
+  const load = async (range: CalendarRange, afterSync = false): Promise<void> => {
     target = range;
     generation += 1;
     const mine = generation;
@@ -75,7 +79,9 @@ export function createCalendarController(deps: CalendarControllerDeps): Calendar
     );
     let result: PlanCalendarRpcResult;
     try {
-      result = await deps.read(rangeDates(range));
+      result = await deps.read(
+        afterSync ? { ...rangeDates(range), afterSync: true } : rangeDates(range),
+      );
     } catch {
       if (mine === generation) failed(range);
       return;
@@ -96,6 +102,7 @@ export function createCalendarController(deps: CalendarControllerDeps): Calendar
   return {
     open: () => load(todayRange()),
     refresh: () => load(target ?? todayRange()),
+    refreshAfterSync: () => load(target ?? todayRange(), state.kind === "ready"),
     previous: () => load(shiftRange(target ?? todayRange(), -1)),
     next: () => load(shiftRange(target ?? todayRange(), 1)),
     today: () => load(todayRange()),

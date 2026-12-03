@@ -8,6 +8,7 @@ import { RIDE_REVIEW_NONE } from "../src/activity-review/review-controller";
 import { refreshOpenCalendarPage, startCalendarPages } from "../src/page-wiring";
 import { useEnduragentStore as store } from "../src/state/store";
 import { TODAY, ride, rideId, rides } from "./activity-review-fixture";
+import { calendarRead } from "./calendar-fixture";
 import { stepsDetail } from "./planned-done-fixture";
 
 interface CallParams {
@@ -16,6 +17,7 @@ interface CallParams {
   readonly open?: boolean;
   readonly startDateKey?: number;
   readonly endDateKey?: number;
+  readonly afterSync?: true;
 }
 
 function ftpRead(outcome: PlanCalendarFtpOutcome): PlanCalendarFtpRead {
@@ -142,6 +144,25 @@ describe("the Activity review wiring", () => {
     test.dispose();
     expect(store.getState().activityReviewActions).toBeNull();
     expect(store.getState().ftpActions).toBeNull();
+  });
+
+  it("after a sync, asks the open Calendar's read to wait for the calendar drain, and Try again does not", async () => {
+    const test = started(null, (params) =>
+      params.action === "read" ? calendarRead(TODAY, null) : undefined,
+    );
+    store.getState().setActiveView("calendar");
+    await vi.waitFor(() => expect(store.getState().calendar.kind).toBe("ready"));
+    refreshOpenCalendarPage(store);
+    await vi.waitFor(() => expect(test.calendarReads()).toHaveLength(2));
+    await vi.waitFor(() => expect(store.getState().calendar).toMatchObject({ refresh: "idle" }));
+    store.getState().calendarActions?.refresh();
+    await vi.waitFor(() => expect(test.calendarReads()).toHaveLength(3));
+    expect(test.calendarReads().map((read) => read.afterSync)).toEqual([
+      undefined,
+      true,
+      undefined,
+    ]);
+    test.dispose();
   });
 
   it("opens the shown ride's planned against done once each time the page opens, and stops when it closes", async () => {

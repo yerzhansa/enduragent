@@ -1,8 +1,8 @@
 {
-  "syncCommit": "a0e6c51fd",
+  "syncCommit": "1cb676d6b",
   "fingerprints": {
     "apps/desktop-renderer/src/page-wiring.ts :: export function refreshOpenFtpQuestion(": "55bf08146505",
-    "apps/desktop-renderer/src/page-wiring.ts :: export function refreshOpenCalendarPage(": "35f514017649",
+    "apps/desktop-renderer/src/page-wiring.ts :: export function refreshOpenCalendarPage(": "39c2b347791c",
     "apps/desktop-renderer/src/boot.ts :: refreshTrainingContext: async () =>": "adea4329eaec",
     "apps/desktop-renderer/src/chat/controller.ts :: refreshPlanCreation() {": "da1afd343021",
     "apps/desktop-renderer/src/chat/controller.ts :: editPlanCreation(answerKey) {": "552052fa6525",
@@ -12,7 +12,7 @@
     "apps/desktop-renderer/src/activity-review/ftp-controller.ts :: close() {": "f1100257ad46",
     "apps/desktop-renderer/src/activity-review/ftp-controller.ts :: async answer(answer) {": "0cc91c2d30a4",
     "apps/desktop-renderer/src/activity-review/wiring.ts :: createFtpController(": "20ab9f501f53",
-    "apps/desktop-renderer/src/ui/activity-review/FtpSheet.tsx :: export function FtpSheet(": "6c76dc61dfb0",
+    "apps/desktop-renderer/src/ui/activity-review/FtpSheet.tsx :: export function FtpSheet(": "5b70e149af1e",
     "apps/desktop-renderer/src/activity-review/ride-detail-controller.ts :: const read = async (": "f5c191096967",
     "apps/desktop-renderer/src/activity-review/ride-detail-controller.ts :: const again = async (": "49340c24cbc5",
     "apps/desktop-renderer/src/activity-review/ride-detail-controller.ts :: async show(activityId) {": "7e7776e46761",
@@ -34,7 +34,7 @@
     "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarChangeActions(": "338f0e04ebca",
     "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarMoveActions(": "34ffa490067f",
     "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarApproveActions(": "f5fe989f91e4",
-    "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarActions(": "e6071f58e900",
+    "apps/desktop-renderer/src/calendar/wiring.ts :: bindCalendarActions(": "33823da12bc5",
     "apps/desktop-renderer/src/calendar/wiring.ts :: const dispose = store.subscribe(": "85ce8b0a4515",
     "apps/desktop-renderer/src/calendar/workout-opener.ts :: export function createWorkoutOpener(": "56dad2c8c523"
   }

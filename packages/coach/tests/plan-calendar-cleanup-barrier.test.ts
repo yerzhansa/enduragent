@@ -84,6 +84,7 @@ async function harness(
     calendarConnected: () => connected,
     dateKeyOfMs: () => today,
     changed: async () => undefined,
+    drainIdle: async () => undefined,
     calendar,
     identity,
     changes: NO_PLAN_CHANGES,

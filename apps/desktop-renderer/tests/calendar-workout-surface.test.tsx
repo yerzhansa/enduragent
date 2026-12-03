@@ -674,6 +674,7 @@ describe("one Calendar sheet at a time", () => {
       useEnduragentStore.setState({
         calendarActions: {
           refresh: vi.fn(),
+          refreshAfterSync: vi.fn(),
           previous: vi.fn(),
           next: vi.fn(),
           today: vi.fn(),
@@ -708,6 +709,7 @@ describe("one Calendar sheet at a time", () => {
     show(longer);
     const calendar = {
       refresh: vi.fn(),
+      refreshAfterSync: vi.fn(),
       previous: vi.fn(),
       next: vi.fn(),
       today: vi.fn(),
