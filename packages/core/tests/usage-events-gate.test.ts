@@ -101,6 +101,25 @@ describe("usage events endpoint", () => {
     },
   );
 
+  it.each([[{ NODE_ENV: "test" }], [{ NODE_ENV: "development" }], [{ VITEST: "true" }]])(
+    "never uses the official endpoint under %o, even from an official build",
+    (env) => {
+      expect(resolveUsageEventsEndpoint({ official: true, env })).toBeUndefined();
+      expect(
+        resolveUsageEventsEndpoint({
+          official: true,
+          env: { ...env, ENDURAGENT_USAGE_EVENTS_ENDPOINT: USAGE_EVENTS_ENDPOINT },
+        }),
+      ).toBeUndefined();
+      expect(
+        resolveUsageEventsEndpoint({
+          official: false,
+          env: { ...env, ENDURAGENT_USAGE_EVENTS_ENDPOINT: LOOPBACK },
+        }),
+      ).toBe(LOOPBACK);
+    },
+  );
+
   it.each([
     "https://collector.example/v1/events",
     "http://192.0.2.10/v1/events",

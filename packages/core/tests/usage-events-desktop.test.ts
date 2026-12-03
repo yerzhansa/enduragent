@@ -102,7 +102,7 @@ describe("desktop usage events", () => {
     expect(reopened.events.status()).toMatchObject({ sharing: false, consent: "denied" });
   });
 
-  it("stops sending the moment sharing is turned off and resumes when turned back on", async () => {
+  it("drops every unsent event the moment sharing is turned off and resumes when turned back on", async () => {
     const { events, sent } = desktop(home());
     events.acknowledgeNotice();
     events.record({ name: "conversation_started" });
@@ -111,7 +111,17 @@ describe("desktop usage events", () => {
     events.setSharing(true);
     events.record({ name: "plan_created" });
     await events.settled();
-    expect(sent.map((body) => body.event)).toEqual(["conversation_started", "plan_created"]);
+    expect(sent.map((body) => body.event)).toEqual(["plan_created"]);
+  });
+
+  it("never sends held events when sharing is turned off right after the notice", async () => {
+    const { events, sent } = desktop(home());
+    for (let index = 0; index < 5; index += 1) events.record({ name: "message_sent" });
+    events.acknowledgeNotice();
+    expect(events.setSharing(false).consent).toBe("denied");
+    await events.settled();
+    expect(sent).toEqual([]);
+    expect(events.stats().outcomes).toEqual({ "dropped-denied": 5 });
   });
 
   it("caps the in-memory buffer", async () => {
@@ -209,6 +219,16 @@ describe("desktop-hosted bot usage", () => {
     expect(usage.sharing()).toBe(false);
   });
 
+  it("drops an event already queued when the Desktop switch turns off before it is sent", async () => {
+    const root = home();
+    writeDesktopUsageEventsState(root, { sharing: true, noticeAcknowledged: true });
+    const { usage, sent } = bot(root);
+    usage.recorder.record({ name: "message_sent" });
+    writeDesktopUsageEventsState(root, { sharing: false, noticeAcknowledged: true });
+    await usage.settled();
+    expect(sent).toEqual([]);
+  });
+
   it("shares the desktop install id", async () => {
     const root = home();
     writeDesktopUsageEventsState(root, { sharing: true, noticeAcknowledged: true });
@@ -227,6 +247,7 @@ describe("desktop-hosted bot usage", () => {
     usage.recorder.record({ name: "message_sent" });
     await usage.settled();
     expect(usage.sharing()).toBe(false);
+    expect(usage.usageLine()).toBeUndefined();
     expect(() => readFileSync(join(root, USAGE_INSTALL_ID_FILE))).toThrow();
   });
 
@@ -384,5 +405,35 @@ describe("usage event transport", () => {
     client.record({ name: "message_sent" });
     await client.settled();
     expect(calls).toBe(2);
+  });
+});
+
+describe("turning sharing off mid-send", () => {
+  it("aborts a request that is still in flight", async () => {
+    const signals: AbortSignal[] = [];
+    let release: () => void = () => undefined;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const events = createDesktopUsageEvents({
+      homeRoot: home(),
+      appVersion: "0.6.0",
+      platform: "darwin",
+      env: {},
+      endpoint: LOOPBACK,
+      request: async (_url, init) => {
+        if (init.signal) signals.push(init.signal);
+        await pending;
+        return { status: 202 };
+      },
+    });
+    events.acknowledgeNotice();
+    events.record({ name: "message_sent" });
+    await new Promise((resolve) => setImmediate(resolve));
+    events.setSharing(false);
+    release();
+    await events.settled();
+    expect(signals).toHaveLength(1);
+    expect(signals[0]?.aborted).toBe(true);
   });
 });

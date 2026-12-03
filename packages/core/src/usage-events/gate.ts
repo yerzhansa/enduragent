@@ -68,6 +68,11 @@ export function resolveUsageEventsGate(env: UsageEventsEnvironment): UsageEvents
   return { kind: "on" };
 }
 
+function isDevelopmentOrTest(env: UsageEventsEnvironment): boolean {
+  const nodeEnv = normalized(env.NODE_ENV);
+  return normalized(env.VITEST) !== undefined || nodeEnv === "development" || nodeEnv === "test";
+}
+
 function isLoopbackEventsUrl(value: string): boolean {
   if (!URL.canParse(value)) return false;
   const url = new URL(value);
@@ -87,10 +92,8 @@ export function resolveUsageEventsEndpoint(input: {
   readonly env: UsageEventsEnvironment;
 }): string | undefined {
   const override = normalized(input.env[USAGE_EVENTS_ENDPOINT_VARIABLE]);
-  if (override !== undefined) {
-    return override === USAGE_EVENTS_ENDPOINT || isLoopbackEventsUrl(override)
-      ? override
-      : undefined;
-  }
+  if (override !== undefined && isLoopbackEventsUrl(override)) return override;
+  if (isDevelopmentOrTest(input.env)) return undefined;
+  if (override !== undefined) return override === USAGE_EVENTS_ENDPOINT ? override : undefined;
   return input.official ? USAGE_EVENTS_ENDPOINT : undefined;
 }

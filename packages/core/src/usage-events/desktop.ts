@@ -99,7 +99,7 @@ export function createDesktopUsageEvents(input: CreateDesktopUsageEventsInput): 
 export interface DesktopHostedBotUsage {
   readonly recorder: UsageEventRecorder;
   sharing(): boolean;
-  usageLine(): Message;
+  usageLine(): Message | undefined;
   settled(): Promise<void>;
   close(): void;
 }
@@ -126,16 +126,18 @@ export function createDesktopHostedBotUsage(input: {
     recorder: client,
     sharing: () => endpoint !== undefined && consent() !== "denied",
     usageLine: () =>
-      botUsageLine({
-        gate,
-        sharing: readDesktopUsageEventsState(input.homeRoot).state.sharing
-          ? "on"
-          : { offBy: DESKTOP_SHARING_SWITCH_LABEL },
-        versionCheckOffBy:
-          input.env[DESKTOP_USAGE_PING_OFF_VARIABLE] === "1"
-            ? `${DESKTOP_USAGE_PING_OFF_VARIABLE}=1`
-            : undefined,
-      }),
+      endpoint === undefined
+        ? undefined
+        : botUsageLine({
+            gate,
+            sharing: readDesktopUsageEventsState(input.homeRoot).state.sharing
+              ? "on"
+              : { offBy: DESKTOP_SHARING_SWITCH_LABEL },
+            versionCheckOffBy:
+              input.env[DESKTOP_USAGE_PING_OFF_VARIABLE] === "1"
+                ? `${DESKTOP_USAGE_PING_OFF_VARIABLE}=1`
+                : undefined,
+          }),
     settled: () => client.settled(),
     close: () => client.close(),
   };

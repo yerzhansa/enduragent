@@ -290,7 +290,7 @@ describe("usage events wire contract against the merged Worker", () => {
     });
   }
 
-  it("refuses bodies over 1024 bytes on both sides", async () => {
+  it("fits the largest catalog event under the limit the Worker enforces with 413", async () => {
     const event: UsageEvent = {
       name: "coach_reply_finished",
       properties: {

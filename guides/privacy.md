@@ -4,10 +4,12 @@ The full policy, covering both the website and the software, is at
 <https://enduragent.icu/privacy.html>. This page covers the minimal background installation
 heartbeats made by the self-hosted bot and official Desktop releases.
 
-Your training data stays on your machine. There is no Enduragent account, no server of ours that
-holds your training history, and no behavioral analytics in the product. Your prompt and the
-training numbers in it go to the model provider you chose; your intervals.icu key goes to
-intervals.icu.
+Your training data stays on your machine. There is no Enduragent account and no server of ours
+that holds your training history. The terminal app and the self-hosted Telegram bot send anonymous
+usage counts (such as app opened or message sent), never message text, your Plan, your rides or
+keys; set `ENDURAGENT_TELEMETRY=0` or `DO_NOT_TRACK=1` to turn them off, and they are always off
+on CI. Your prompt and the training numbers in it go to the model provider you chose; your
+intervals.icu key goes to intervals.icu.
 
 Access to a self-hosted Telegram bot is limited to an allowlist you control — see
 [telegram.md](./telegram.md).

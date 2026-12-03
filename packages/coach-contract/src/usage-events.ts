@@ -38,15 +38,14 @@ export const USAGE_EVENT_APP_VERSION_MAX_LENGTH = 32;
 export const USAGE_EVENT_CUSTOM_MODEL = "custom" as const;
 
 const MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,63}$/u;
-const SECRET_SHAPED_MODEL_PATTERN =
-  /^(?:sk-|sk_|phc_|phx_|gh[pousr]_|github_pat_|xox[abprs]-|AKIA)/u;
+const KEY_SHAPED_MODEL_PATTERN = /^(?:sk-|sk_|phc_|phx_|gh[pousr]_|github_pat_|xox[abprs]-|AKIA)/u;
 
 function boundedCount(max: number) {
   return z.number().refine((value) => Number.isSafeInteger(value) && value >= 0 && value <= max);
 }
 
 export function isSendableUsageEventModel(model: string): boolean {
-  return MODEL_PATTERN.test(model) && !SECRET_SHAPED_MODEL_PATTERN.test(model);
+  return MODEL_PATTERN.test(model) && !KEY_SHAPED_MODEL_PATTERN.test(model);
 }
 
 const UsageEventModelSchema = z.string().refine(isSendableUsageEventModel);

@@ -123,9 +123,12 @@ export function createDesktopTelegramRuntimeFactory(
     createDesktopHostedBotUsage({ homeRoot, appVersion: input.appVersion, env: process.env });
   const logger = dependencies.logger ?? createSubsystemLogger("telegram", homeRoot);
   const announceUsage = (): void => {
-    void createPhrasebook({ tag: "en", locale: "en-GB" })
-      .then((book) => logger.info("usage_notice", { line: book.say(usage.usageLine()) }))
-      .catch((error: unknown) => logger.warn("usage_notice_failed", error));
+    const line = usage.usageLine();
+    if (line !== undefined) {
+      void createPhrasebook({ tag: "en", locale: "en-GB" })
+        .then((book) => logger.info("usage_notice", { line: book.say(line) }))
+        .catch((error: unknown) => logger.warn("usage_notice_failed", error));
+    }
     usage.recorder.record({ name: "app_opened" });
   };
   return ({ token, admitted, onStarted, onPollingSuccess, onPollingFailure, consumePairing }) => {

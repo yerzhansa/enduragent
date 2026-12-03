@@ -42,6 +42,7 @@ export type UsageEventSendOutcome =
   | "failed"
   | "dropped-invalid"
   | "dropped-paused"
+  | "dropped-denied"
   | "dropped-full";
 
 export interface UsageEventClientStats {
@@ -115,6 +116,7 @@ export function createUsageEventClient(input: UsageEventClientInput): UsageEvent
   let tail: Promise<void> = Promise.resolve();
   let queued = 0;
   let pausedUntil = 0;
+  let epoch = 0;
   let closed = false;
 
   const count = (outcome: UsageEventSendOutcome): void => {
@@ -129,8 +131,8 @@ export function createUsageEventClient(input: UsageEventClientInput): UsageEvent
     return installId;
   };
 
-  const post = async (body: string): Promise<UsageEventSendOutcome> => {
-    if (closed) return "dropped-paused";
+  const post = async (body: string, queuedEpoch: number): Promise<UsageEventSendOutcome> => {
+    if (closed || queuedEpoch !== epoch || input.consent() !== "granted") return "dropped-denied";
     if (now() < pausedUntil) return "dropped-paused";
     const controller = new AbortController();
     inFlight.add(controller);
@@ -183,8 +185,9 @@ export function createUsageEventClient(input: UsageEventClientInput): UsageEvent
     }
     queued += 1;
     const payload = JSON.stringify(body);
+    const queuedEpoch = epoch;
     tail = tail
-      .then(() => post(payload))
+      .then(() => post(payload, queuedEpoch))
       .then(
         (outcome) => count(outcome),
         () => count("failed"),
@@ -194,6 +197,12 @@ export function createUsageEventClient(input: UsageEventClientInput): UsageEvent
       });
   };
 
+  const dropUnsent = (): void => {
+    buffered.length = 0;
+    epoch += 1;
+    for (const controller of inFlight) controller.abort();
+  };
+
   const flushBuffered = (): void => {
     const pending = buffered.splice(0, buffered.length);
     for (const event of pending) enqueue(event);
@@ -201,7 +210,7 @@ export function createUsageEventClient(input: UsageEventClientInput): UsageEvent
 
   const evaluate = (): UsageConsent => {
     const consent = input.consent();
-    if (consent === "denied") buffered.length = 0;
+    if (consent === "denied") dropUnsent();
     if (consent === "granted") flushBuffered();
     return consent;
   };
@@ -229,7 +238,7 @@ export function createUsageEventClient(input: UsageEventClientInput): UsageEvent
       }
     },
     dropBuffered() {
-      buffered.length = 0;
+      dropUnsent();
     },
     settled() {
       return tail;
@@ -239,8 +248,7 @@ export function createUsageEventClient(input: UsageEventClientInput): UsageEvent
     },
     close() {
       closed = true;
-      buffered.length = 0;
-      for (const controller of inFlight) controller.abort();
+      dropUnsent();
     },
   };
 }
