@@ -2015,6 +2015,7 @@
       "copy": {
         "changed": "Gewijzigd in intervals.icu",
         "deleted": "Verwijderd in intervals.icu",
+        "keptAsYours": "Blijft staan als je eigen training",
         "moved": "Verplaatst naar {{date}} in intervals.icu",
         "movedByYou": "Door jou verplaatst van {{weekday}}",
         "notSent": "Niet verzonden: intervals.icu reageerde niet",
@@ -2080,6 +2081,16 @@
       "duration": {
         "hoursMinutes": "{{hours}}u {{minutes}}m",
         "minutes": "{{minutes}}m"
+      },
+      "ended": {
+        "kept_one": "{{count}} blijft staan als je eigen training",
+        "kept_other": "{{count}} blijven staan als je eigen trainingen",
+        "removed_one": "{{count}} training uit intervals.icu gehaald",
+        "removed_other": "{{count}} trainingen uit intervals.icu gehaald",
+        "removedNone": "Niets uit intervals.icu gehaald",
+        "summary": "{{removed}}; {{kept}}.",
+        "summaryNoneKept": "{{removed}}.",
+        "title": "Trainingsschema beëindigd"
       },
       "move": {
         "beingMoved": "{{name}}, wordt verplaatst",
@@ -2229,8 +2240,8 @@
         "weekGrows": "De week stijgt naar {{total}}."
       },
       "workout": {
-        "ask": "De coach vragen dit te wijzigen",
-        "askDraft": "Wijzig “{{name}}” op {{day}}:",
+        "ask": "De coach vragen je trainingsschema te wijzigen",
+        "askDraft": "Wijzig mijn trainingen op {{weekday}}:",
         "byFeel": "Streefwaarden op gevoel tot er een FTP is ingesteld.",
         "close": "Sluiten",
         "export": "Trainingen van deze dag exporteren",

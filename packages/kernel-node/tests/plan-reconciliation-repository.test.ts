@@ -332,6 +332,59 @@ describe("Plan reconciliation repository", () => {
     });
   });
 
+  it("adds the workouts each cleanup try removed and keeps the last count of kept ones", async () => {
+    const repository = await fresh();
+    const cleanupId = "01K00000000000000000000024";
+    await repository.createOrGetJob({ ...job(), id: cleanupId, kind: "cleanup" });
+    expect(await repository.readJob(cleanupId)).toMatchObject({
+      removedWorkouts: null,
+      keptWorkouts: null,
+    });
+    await repository.beginAttempt(cleanupId, 20);
+    await repository.failJob(cleanupId, "calendar-list-failed", 21, { reason: null, workouts: 3 });
+    expect(await repository.readJob(cleanupId)).toMatchObject({ removedWorkouts: null });
+    await repository.reopenFailedCleanups(300);
+    await repository.beginAttempt(cleanupId, 301);
+    await repository.failJob(cleanupId, "calendar-delete-failed", 302, {
+      reason: "no-answer",
+      workouts: 1,
+      removed: 2,
+    });
+    expect(await repository.readJob(cleanupId)).toMatchObject({
+      status: "failed",
+      removedWorkouts: 2,
+      keptWorkouts: null,
+    });
+    await repository.reopenFailedCleanups(600);
+    await repository.beginAttempt(cleanupId, 601);
+    expect(await repository.verifyJob(cleanupId, 602, { removed: 1, kept: 0 })).toMatchObject({
+      status: "verified",
+      removedWorkouts: 3,
+      keptWorkouts: 0,
+    });
+  });
+
+  it("leaves the counts empty on a job verified without them, and refuses a negative count", async () => {
+    const repository = await fresh();
+    await repository.createOrGetJob(job());
+    await repository.beginAttempt(JOB_ID, 20);
+    await expect(repository.verifyJob(JOB_ID, 21, { removed: -1, kept: 0 })).rejects.toThrow(
+      PlanReconciliationValidationError,
+    );
+    await expect(
+      repository.failJob(JOB_ID, "calendar-delete-failed", 21, {
+        reason: null,
+        workouts: 1,
+        removed: 1.5,
+      }),
+    ).rejects.toThrow(PlanReconciliationValidationError);
+    expect(await repository.verifyJob(JOB_ID, 21)).toMatchObject({
+      status: "verified",
+      removedWorkouts: null,
+      keptWorkouts: null,
+    });
+  });
+
   it("lists a cleanup reopened after its background try was due again only a full wait after that try", async () => {
     const repository = await fresh();
     const cleanupId = "01K00000000000000000000023";

@@ -650,7 +650,9 @@ test("keeps only today's workout on intervals.icu after ending the Plan in Plan 
       .getByRole("button", { name: "End Plan", exact: true })
       .click();
     await expect(sheet).toBeHidden({ timeout: 15_000 });
-    await expect(scenario.page.getByRole("heading", { name: "No Plan yet" })).toBeVisible();
+    await expect(
+      scenario.page.getByRole("heading", { name: "Plan ended", exact: true }),
+    ).toBeVisible();
     await scenario.backend.calendarIdle();
     expect(scenario.calendar.events).toEqual([oldToday]);
   } finally {

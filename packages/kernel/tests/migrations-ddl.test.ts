@@ -260,6 +260,7 @@ describe("001_init migration", () => {
       { version: 43, name: "043_plan_reconciliation_error_reason" },
       { version: 44, name: "044_activity_review_reads" },
       { version: 45, name: "045_source_record_retirement" },
+      { version: 46, name: "046_plan_cleanup_counts" },
     ]);
     expect(typeof MIGRATIONS[0].sql).toBe("string");
     expect(MIGRATIONS[0].sql).toContain("CREATE TABLE athlete");
@@ -1643,5 +1644,27 @@ describe("045_source_record_retirement migration", () => {
     expect(DUMP_TABLES.map(({ table }) => String(table))).toContain("parked_ride_review");
     expect(DERIVED_TABLES.map(String)).not.toContain("parked_ride_review");
     expect(PURE_AUTHORED_TABLES.map(String)).toContain("parked_ride_review");
+  });
+});
+
+describe("046_plan_cleanup_counts migration", () => {
+  it("adds the End cleanup's removed and kept counts as optional whole numbers", () => {
+    db = openFull();
+    expect(
+      db
+        .prepare(
+          "SELECT name, type, \"notnull\" AS required FROM pragma_table_info('plan_reconciliation_job') WHERE name IN ('removed_workouts','kept_workouts') ORDER BY name",
+        )
+        .all()
+        .map((row) => ({ ...row })),
+    ).toEqual([
+      { name: "kept_workouts", type: "INTEGER", required: 0 },
+      { name: "removed_workouts", type: "INTEGER", required: 0 },
+    ]);
+    const table = db
+      .prepare("SELECT sql FROM sqlite_master WHERE name = 'plan_reconciliation_job'")
+      .get() as { sql: string };
+    expect(table.sql).toContain("CHECK (removed_workouts IS NULL OR removed_workouts >= 0)");
+    expect(table.sql).toContain("CHECK (kept_workouts IS NULL OR kept_workouts >= 0)");
   });
 });

@@ -42,7 +42,7 @@ const STEP: Record<string, string> = {
   FinishChangeWorking: "Changed in intervals.icu finishes",
   OpenMoveWorking: "you open and confirm Move workout",
   FinishMoveWorking: "Move workout finishes",
-  AskCoachToChange: "you click Ask the coach to change it (Chat opens in Plan Change mode)",
+  AskCoachToChange: "you click Ask the coach to change your Plan (Chat opens in Plan Change mode)",
   LeavePlanChangeInChat: "you send the change request or press Cancel in Chat",
 };
 

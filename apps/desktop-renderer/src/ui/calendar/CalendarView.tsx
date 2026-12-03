@@ -33,6 +33,7 @@ import { CalendarGrid, type CalendarMoving } from "./CalendarGrid";
 import { ChangeSheet } from "./ChangeSheet";
 import { CleanupBanner } from "./CleanupBanner";
 import { MoveDialog } from "./MoveDialog";
+import { NoPlanText } from "./NoPlanText";
 import { PlanDetailsSheet } from "./PlanDetailsSheet";
 import { dropDayFrom, firstDropDay, movePreview } from "../../calendar/move";
 import { detailsEnding } from "../../calendar/details-controller";
@@ -69,7 +70,7 @@ function useSubtitle(read: PlanCalendarRead | null): string | undefined {
       });
 }
 
-function NoPlanCard(): ReactElement {
+function NoPlanCard(props: { readonly read: PlanCalendarRead }): ReactElement {
   const { say } = usePhrasebook();
   const setActiveView = useEnduragentStore((state) => state.setActiveView);
   const chatActions = useEnduragentStore((state) => state.chatActions);
@@ -80,8 +81,7 @@ function NoPlanCard(): ReactElement {
   return (
     <section className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-line bg-surface px-5 py-4.5">
       <div className="flex max-w-xl flex-col gap-1">
-        <h2 className="m-0 text-sm font-semibold text-ink">{say("plan.calendar.noPlan.title")}</h2>
-        <p className="m-0 text-sm text-ink-2">{say("plan.calendar.noPlan.body")}</p>
+        <NoPlanText ended={props.read.endedPlan} />
       </div>
       <Button type="button" onClick={start}>
         {say("plan.calendar.noPlan.start")}
@@ -691,7 +691,7 @@ export function CalendarView(): ReactElement {
             <ChangesBanner read={state.read} />
             <WeekReady read={state.read} clear={() => clearSheets("approve")} />
             {state.read.plan === null ? (
-              <NoPlanCard />
+              <NoPlanCard read={state.read} />
             ) : (
               <SeasonStrip
                 plan={state.read.plan}

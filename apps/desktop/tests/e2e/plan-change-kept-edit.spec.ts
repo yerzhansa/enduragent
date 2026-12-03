@@ -92,10 +92,12 @@ async function askCoach(scenario: Scenario, kept: Kept, text: string, intent: Pl
   await cell(scenario, kept.event.dateKey).getByRole("button").click();
   await scenario.page
     .getByRole("dialog")
-    .getByRole("button", { name: "Ask the coach to change it", exact: true })
+    .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })
     .click();
   const composer = scenario.page.locator("#message");
-  await expect(composer).toHaveValue(/^Please change “/u);
+  await expect(composer).toHaveValue(
+    /^Please change my (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day rides:$/u,
+  );
   await composer.fill(text);
   await scenario.page.getByRole("button", { name: "Send message", exact: true }).click();
   await scenario.page

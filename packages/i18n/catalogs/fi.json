@@ -2015,6 +2015,7 @@
       "copy": {
         "changed": "Muutettu intervals.icu-palvelussa",
         "deleted": "Poistettu intervals.icu-palvelussa",
+        "keptAsYours": "Jäi omaksesi",
         "moved": "Siirretty päivälle {{date}} intervals.icu-palvelussa",
         "movedByYou": "Siirsit tämän, aiemmin {{weekday}}",
         "notSent": "Ei lähetetty: intervals.icu ei vastannut",
@@ -2080,6 +2081,16 @@
       "duration": {
         "hoursMinutes": "{{hours}} h {{minutes}} min",
         "minutes": "{{minutes}} min"
+      },
+      "ended": {
+        "kept_one": "{{count}} jäi omaksesi",
+        "kept_other": "{{count}} jäi omiksesi",
+        "removed_one": "{{count}} harjoitus poistettu intervals.icu-palvelusta",
+        "removed_other": "{{count}} harjoitusta poistettu intervals.icu-palvelusta",
+        "removedNone": "Mitään ei poistettu intervals.icu-palvelusta",
+        "summary": "{{removed}}; {{kept}}.",
+        "summaryNoneKept": "{{removed}}.",
+        "title": "Suunnitelma päättyi"
       },
       "move": {
         "beingMoved": "{{name}}, siirretään",
@@ -2229,8 +2240,8 @@
         "weekGrows": "Viikko pitenee kestoon {{total}}."
       },
       "workout": {
-        "ask": "Pyydä valmentajaa muuttamaan sitä",
-        "askDraft": "Muuta harjoitusta ”{{name}}” ({{day}}):",
+        "ask": "Pyydä valmentajaa muuttamaan suunnitelmaasi",
+        "askDraft": "Muuta harjoituksiani ({{weekday}}):",
         "byFeel": "Tavoitteet tuntuman mukaan, kunnes FTP on asetettu.",
         "close": "Sulje",
         "export": "Vie tämän päivän harjoitukset",

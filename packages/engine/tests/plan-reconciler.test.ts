@@ -45,6 +45,8 @@ class MemoryReconciliationRepository implements PlanReconciliationRepository {
       lastErrorReason: null,
       lastFailedWorkouts: null,
       backgroundFailedAtMs: null,
+      removedWorkouts: null,
+      keptWorkouts: null,
       updatedAtMs: record.createdAtMs,
       completedAtMs: null,
     };

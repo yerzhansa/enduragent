@@ -110,9 +110,13 @@ test.describe("Sync age counts from the last sync, not the newest ride", () => {
       await workout.click();
       const card = page.getByRole("dialog");
       await expect(card).toBeVisible();
-      await card.getByRole("button", { name: "Ask the coach to change it", exact: true }).click();
+      await card
+        .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })
+        .click();
       const composer = page.locator("#message");
-      await expect(composer).toHaveValue(/^Please change “/u);
+      await expect(composer).toHaveValue(
+        /^Please change my (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day rides:$/u,
+      );
       await snap(scenario, "chat-ask-coach");
       await expect(page.getByText(pausedNotice)).toHaveCount(0);
       expect((await scenario.backend.library()).changesPaused).toBeNull();

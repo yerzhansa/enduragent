@@ -167,9 +167,11 @@ export async function askCoachToChange(page: Page) {
   await page.locator("[data-workout-id]").first().click();
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: "Ask the coach to change it", exact: true })
+    .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })
     .click();
-  await expect(page.locator("#message")).toHaveValue(/^Please change “/u);
+  await expect(page.locator("#message")).toHaveValue(
+    /^Please change my (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day rides:$/u,
+  );
 }
 
 export async function askForChange(

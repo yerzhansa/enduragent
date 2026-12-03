@@ -17,7 +17,7 @@ import { CalendarView } from "../src/ui/calendar/CalendarView";
 import { calendarRead, PLAN_ID, plan, week, workout, workoutId } from "./calendar-fixture";
 import { renderLocalized as render } from "./language-harness";
 
-const DRAFT = "Please change “Long endurance” on Wed 14 Jan:";
+const DRAFT = "Please change my Wednesday rides:";
 
 const clients: DesktopCoachClientProvider = {
   getClient: () => Promise.reject(new Error("no coach in this test")),

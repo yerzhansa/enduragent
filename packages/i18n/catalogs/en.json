@@ -1468,6 +1468,7 @@
         "changed": "Changed in intervals.icu",
         "deleted": "Deleted in intervals.icu",
         "editedLength": "{{intervals}} here, {{plan}} in Plan",
+        "keptAsYours": "Kept as your own",
         "moved": "Moved to {{date}} in intervals.icu",
         "movedByYou": "Moved by you from {{weekday}}",
         "movedFrom": "from {{date}}",
@@ -1532,6 +1533,16 @@
       "duration": {
         "hoursMinutes": "{{hours}}h {{minutes}}m",
         "minutes": "{{minutes}}m"
+      },
+      "ended": {
+        "kept_one": "{{count}} kept as your own",
+        "kept_other": "{{count}} kept as your own",
+        "removed_one": "{{count}} workout removed from intervals.icu",
+        "removed_other": "{{count}} workouts removed from intervals.icu",
+        "removedNone": "Nothing removed from intervals.icu",
+        "summary": "{{removed}}; {{kept}}.",
+        "summaryNoneKept": "{{removed}}.",
+        "title": "Plan ended"
       },
       "move": {
         "beingMoved": "{{name}}, being moved",
@@ -1633,8 +1644,8 @@
         "toConfirm_other": "{{count}} rides to confirm"
       },
       "workout": {
-        "ask": "Ask the coach to change it",
-        "askDraft": "Please change “{{name}}” on {{day}}:",
+        "ask": "Ask the coach to change your Plan",
+        "askDraft": "Please change my {{weekday}} rides:",
         "byFeel": "Targets by feel until an FTP is set.",
         "close": "Close",
         "export": "Export this day’s workouts",

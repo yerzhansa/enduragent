@@ -169,6 +169,7 @@ describe("the calendar read", () => {
       plan: null,
       replacing: null,
       oldPlanCleanup: null,
+      endedPlan: null,
       ftp: null,
       startFtp: null,
       activities: [

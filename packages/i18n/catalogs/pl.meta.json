@@ -8445,11 +8445,11 @@
       "translatedBy": "model"
     },
     "plan.calendar.workout.ask": {
-      "sourceHash": "3f9c3d45eae6b2c88649621304fb000833b521a4d27eac350ffbe55d6c8d8250",
+      "sourceHash": "0e1bc2f5f793895062d796682a0415263a5fdc49380ab52dddc3c713feaba4ba",
       "translatedBy": "model"
     },
     "plan.calendar.workout.askDraft": {
-      "sourceHash": "b20e16867a401ad6ef98872b604ef6429d27613b5bb948dd405c06bcb9dbad3d",
+      "sourceHash": "4cf5affcc5af30b54dcf08695b93ca8ad8ef2c30eb3a87a5d44c14ec89e56336",
       "translatedBy": "model"
     },
     "plan.calendar.workout.close": {
@@ -10026,6 +10026,58 @@
     },
     "activity.review.verdict.writeAgain": {
       "sourceHash": "21a814914ba7682d07e44b4db406598e92358c67092c34538b2f0b86c23858ea",
+      "translatedBy": "model"
+    },
+    "plan.calendar.copy.keptAsYours": {
+      "sourceHash": "e1dc5314b054a7b7e707a4b740e3aeb17d19a25d3383b09c8ae0326fea0600a0",
+      "translatedBy": "model"
+    },
+    "plan.calendar.ended.kept_one": {
+      "sourceHash": "baa1ec4bdc1d15a653f1959c11d079dc0a623ba98ffb62e6695e58667164349e",
+      "translatedBy": "model"
+    },
+    "plan.calendar.ended.kept_few": {
+      "sourceHash": "baa1ec4bdc1d15a653f1959c11d079dc0a623ba98ffb62e6695e58667164349e",
+      "translatedBy": "model"
+    },
+    "plan.calendar.ended.kept_many": {
+      "sourceHash": "baa1ec4bdc1d15a653f1959c11d079dc0a623ba98ffb62e6695e58667164349e",
+      "translatedBy": "model"
+    },
+    "plan.calendar.ended.kept_other": {
+      "sourceHash": "baa1ec4bdc1d15a653f1959c11d079dc0a623ba98ffb62e6695e58667164349e",
+      "translatedBy": "model"
+    },
+    "plan.calendar.ended.removed_one": {
+      "sourceHash": "c0edd6f7c6a6d5a4e18fc917d59a7e3af05ded96f5ab991d733aea596d257c28",
+      "translatedBy": "model"
+    },
+    "plan.calendar.ended.removed_few": {
+      "sourceHash": "53fa23280259a6f45af53a1a4ae7fe7955e8218f0f3bd1b3f8bf3cb30c9fc2bd",
+      "translatedBy": "model"
+    },
+    "plan.calendar.ended.removed_many": {
+      "sourceHash": "53fa23280259a6f45af53a1a4ae7fe7955e8218f0f3bd1b3f8bf3cb30c9fc2bd",
+      "translatedBy": "model"
+    },
+    "plan.calendar.ended.removed_other": {
+      "sourceHash": "53fa23280259a6f45af53a1a4ae7fe7955e8218f0f3bd1b3f8bf3cb30c9fc2bd",
+      "translatedBy": "model"
+    },
+    "plan.calendar.ended.removedNone": {
+      "sourceHash": "fcfda092c214db1daddd69771ac9913693226d173cfaa39edf5673bc976dca48",
+      "translatedBy": "model"
+    },
+    "plan.calendar.ended.summary": {
+      "sourceHash": "ea566101976be6c01121f13f48274cfa159997de4c305239b51c64f921888e0a",
+      "translatedBy": "model"
+    },
+    "plan.calendar.ended.summaryNoneKept": {
+      "sourceHash": "6b297eea8d91546ed65386cd82ad3f4ff91e3e15719e3bd76fa76e356de36d2d",
+      "translatedBy": "model"
+    },
+    "plan.calendar.ended.title": {
+      "sourceHash": "e704fd0f07f3189136f3349cd7c955a77e48f5fc478e815eabaa6699ad59bd17",
       "translatedBy": "model"
     }
   }

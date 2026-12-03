@@ -347,10 +347,14 @@ test.describe("The workout card", () => {
           (request) => request.method === "plan_change.preview",
         ).length;
       const previewsBefore = previews();
-      await card.getByRole("button", { name: "Ask the coach to change it", exact: true }).click();
+      await card
+        .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })
+        .click();
       const composer = page.locator("#message");
       await expect(composer).toBeVisible();
-      await expect(composer).toHaveValue(new RegExp(`^Please change “${workoutName}” on `, "u"));
+      await expect(composer).toHaveValue(
+        /^Please change my (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day rides:$/u,
+      );
       await snap(scenario, "workout-card-ask-light");
       expect(scenario.backend.chatSubmissions, "asking the coach sent a message").toBe(0);
       expect(previews(), "asking the coach asked for a Plan change").toBe(previewsBefore);
@@ -486,9 +490,12 @@ test.describe("The workout card", () => {
       await source.click();
       const card = page.getByRole("dialog", { name: chosen.name, exact: true });
       await expect(card, "clicking a workout opens no card").toBeVisible();
-      await card.getByRole("button", { name: "Ask the coach to change it", exact: true }).click();
+      await card
+        .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })
+        .click();
 
-      const expectedPrefix = new RegExp(`^Please change “${chosen.name}” on [^\\n]+:$`, "u");
+      const expectedPrefix =
+        /^Please change my (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day rides:$/u;
       await expect(composer).toBeVisible();
       await expect(
         composer,
@@ -512,7 +519,9 @@ test.describe("The workout card", () => {
       await openCalendar(scenario);
       await source.click();
       await expect(card).toBeVisible();
-      await card.getByRole("button", { name: "Ask the coach to change it", exact: true }).click();
+      await card
+        .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })
+        .click();
       await expect(composer).toHaveValue(expectedPrefix);
       const cleanPrompt = await composer.inputValue();
       const editedRequest = `${cleanPrompt} make it 45 min`;

@@ -449,6 +449,29 @@ export const PlanCalendarOldPlanCleanupSchema = z.discriminatedUnion("status", [
     .strict(),
 ]);
 export type PlanCalendarOldPlanCleanup = z.infer<typeof PlanCalendarOldPlanCleanupSchema>;
+
+export const PlanCalendarKeptWorkoutSchema = z
+  .object({
+    planWorkoutId: UlidSchema,
+    dateKey: DateKeySchema,
+    name: z.string().min(1).max(512),
+    durationS: SecondsSchema.nullable(),
+  })
+  .strict();
+export type PlanCalendarKeptWorkout = z.infer<typeof PlanCalendarKeptWorkoutSchema>;
+
+const EndedWorkoutCountSchema = z.number().int().min(0).max(1_000);
+
+export const PlanCalendarEndedPlanSchema = z
+  .object({
+    summary: z
+      .object({ removed: EndedWorkoutCountSchema, kept: EndedWorkoutCountSchema })
+      .strict()
+      .nullable(),
+    kept: z.array(PlanCalendarKeptWorkoutSchema).max(500),
+  })
+  .strict();
+export type PlanCalendarEndedPlan = z.infer<typeof PlanCalendarEndedPlanSchema>;
 export const PlanCalendarRideWorkoutSchema = z
   .object({
     planWorkoutId: UlidSchema,
@@ -664,6 +687,7 @@ export const PlanCalendarRpcResultSchema = z.discriminatedUnion("status", [
       plan: PlanCalendarPlanSchema.nullable(),
       replacing: PlanCalendarReplacingSchema.nullable(),
       oldPlanCleanup: PlanCalendarOldPlanCleanupSchema.nullable(),
+      endedPlan: PlanCalendarEndedPlanSchema.nullable(),
       activities: z.array(PlanCalendarActivitySchema).max(1_000),
       ftp: PlanCalendarCurrentFtpSchema.nullable(),
       startFtp: PlanCalendarStartFtpSchema.nullable(),
