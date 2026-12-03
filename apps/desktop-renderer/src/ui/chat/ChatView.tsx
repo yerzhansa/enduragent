@@ -33,6 +33,7 @@ import { NewConversationDialog } from "./NewConversationDialog";
 import { Notice } from "./Notice";
 import { QueuedMessages } from "./QueuedMessages";
 import { SpendNotice } from "./SpendNotice";
+import { CrashReportCard } from "./CrashReportCard";
 import { TrainingContextPanel } from "./TrainingContextPanel";
 import { PlanChangeNotice } from "./PlanChangeCards";
 import { PlanCreationActivateDialog, PlanCreationDiscardDialog } from "./PlanCreationCards";
@@ -639,6 +640,7 @@ export function ChatView(): ReactElement {
             <div className="composer-shell grid max-h-full min-h-0 grid-rows-[minmax(0,1fr)_auto] rounded-card border border-line-2 bg-surface shadow-elev-2 transition-[border-color,box-shadow] duration-120 motion-reduce:transition-none focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20">
               <div className="composer-adjacent min-h-0 overflow-y-auto border-b border-line [scrollbar-width:none] overscroll-contain empty:hidden">
                 <UsageNoticeCard placement="composer" />
+                <CrashReportCard />
                 <AttachmentPanel />
                 <QueuedMessages />
               </div>

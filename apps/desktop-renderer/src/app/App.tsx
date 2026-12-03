@@ -1,6 +1,7 @@
 import { useEffect, type ReactElement } from "react";
 import { useEnduragentStore } from "../state/store";
 import { DARK_MEDIA_QUERY } from "@enduragent/ui";
+import { CrashBoundary } from "./CrashBoundary";
 import { Shell } from "./Shell";
 import { LanguageProvider } from "@enduragent/i18n/react";
 import { rendererLocale, resolvedLanguageTag } from "../language";
@@ -28,7 +29,9 @@ export function App(props: { readonly onReady: () => void }): ReactElement {
 
   return (
     <LanguageProvider tag={tag} locale={rendererLocale(tag)}>
-      <Shell onReady={props.onReady} />
+      <CrashBoundary>
+        <Shell onReady={props.onReady} />
+      </CrashBoundary>
     </LanguageProvider>
   );
 }

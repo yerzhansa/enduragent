@@ -23,6 +23,9 @@ export function createDesktopViteConfig(
   return {
     main: {
       plugins: [externalizeDepsPlugin()],
+      define: {
+        __ENDURAGENT_SENTRY_DSN__: JSON.stringify(process.env.ENDURAGENT_SENTRY_DSN ?? ""),
+      },
       build: {
         outDir: resolve(outputRoot, "main"),
         rollupOptions: {

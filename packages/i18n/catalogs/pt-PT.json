@@ -400,6 +400,46 @@
     "continue": "Continuar",
     "save": "Guardar"
   },
+  "crash": {
+    "next": {
+      "body_one": "Enviar um relatório de falha para nos ajudares a corrigir isto? Não inclui texto do chat.",
+      "body_other": "Enviar os relatórios de falha para nos ajudares a corrigir isto? Não incluem texto do chat.",
+      "dontSend": "Não enviar",
+      "failed": "Não foi possível enviar. Voltamos a perguntar da próxima vez.",
+      "native": "Foi a própria aplicação que parou, por isso o relatório inclui só isso, a versão da aplicação e o teu sistema operativo. O ficheiro da falha fica em {{computer}}.",
+      "preview": "O que inclui",
+      "send_one": "Enviar relatório",
+      "send_other": "Enviar {{count}} relatórios",
+      "sent_one": "Relatório enviado. Obrigado.",
+      "sent_other": "{{count}} relatórios enviados. Obrigado.",
+      "title_one": "{{product}} fechou inesperadamente da última vez",
+      "title_other": "{{product}} fechou inesperadamente {{count}} vezes"
+    },
+    "page": {
+      "body": "Esta janela deixou de funcionar. As tuas conversas e os teus dados de treino continuam guardados em {{computer}}.",
+      "consent": "Nada é enviado a menos que cliques em «Enviar relatório de falha».",
+      "copy": "Copiar",
+      "failed": "Não foi possível enviar o relatório. Verifica a tua ligação e tenta novamente.",
+      "leftOut": "Fora do relatório: a mensagem de erro, o texto das tuas conversas, o plano, as voltas ou as chaves e os registos da consola. O teu endereço IP e a tua localização não são guardados.",
+      "paths": "Os caminhos dos ficheiros são cortados para os ficheiros da própria aplicação, por isso o nome de utilizador do teu computador não aparece.",
+      "preview": "O que inclui o relatório",
+      "report": "Enviar relatório de falha",
+      "restart": "Reiniciar {{product}}",
+      "retry": "Tentar novamente",
+      "sending": "A enviar…",
+      "sent": "Relatório enviado",
+      "thanks": "Obrigado. Ajuda-nos a corrigir isto.",
+      "title": "Algo correu mal",
+      "version": "Versão {{version}}",
+      "field": {
+        "appVersion": "Versão da aplicação",
+        "errorType": "Tipo de erro",
+        "os": "Sistema operativo",
+        "time": "Hora",
+        "where": "Onde aconteceu"
+      }
+    }
+  },
   "language": {
     "chooseTitle": "Escolhe o teu idioma",
     "continue": "Continuar",

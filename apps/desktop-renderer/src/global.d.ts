@@ -93,6 +93,16 @@ interface EnduragentAuth {
     change: import("./usage-events/types").UsageEventsChange,
   ): Promise<import("./usage-events/types").UsageEventsView>;
   recordUsageEvent(event: import("./usage-events/types").RendererUsageEvent): Promise<void>;
+  prepareCrashReport(input: {
+    readonly errorType: string;
+    readonly stack: string;
+  }): Promise<{ readonly preview: DesktopCrashReportPreview; readonly canSend: boolean }>;
+  sendCrashReport(): Promise<"sent" | "failed">;
+  copyCrashReport(text: string): Promise<boolean>;
+  restartAfterCrash(): Promise<void>;
+  savedCrashReports(): Promise<{ readonly reports: readonly DesktopCrashReportPreview[] }>;
+  sendSavedCrashReports(): Promise<"sent" | "failed">;
+  dismissSavedCrashReports(): Promise<void>;
   submitAthleteFeedback(input: {
     readonly text: string;
   }): Promise<
@@ -102,6 +112,15 @@ interface EnduragentAuth {
 }
 
 type DesktopPlatformProjection = import("./platform-copy").DesktopPlatformProjection;
+
+interface DesktopCrashReportPreview {
+  readonly kind: "error" | "native";
+  readonly errorType: string;
+  readonly where: string;
+  readonly appVersion: string;
+  readonly os: string;
+  readonly time: string | null;
+}
 type DesktopAttachmentAdmission = import("@enduragent/coach-contract").AttachmentAdmissionReadModel;
 type DesktopDroppedChatAttachmentEvent =
   | { readonly phase: "started"; readonly operationId: string }

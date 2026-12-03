@@ -410,7 +410,7 @@
     "apps/desktop/src/main/index.ts": 1594,
     "apps/desktop/src/main/telegram-control.ts": 2166,
     "apps/desktop/src/main/telegram-credential-vault.ts": 1071,
-    "apps/desktop/src/preload/index.ts": 1613,
+    "apps/desktop/src/preload/index.ts": 1604,
     "packages/coach-contract/src/athlete-state.ts": 1031,
     "packages/coach-contract/src/rpc.ts": 2363,
     "packages/coach/src/composition.ts": 1781,
@@ -577,7 +577,6 @@
     "packages/kernel-node/src/chat-attachments/media-reader-worker.ts": 1
   },
   "typescript/no-explicit-any": {
-    "apps/desktop/tests/crash-telemetry.test.ts": 1,
     "apps/desktop/tests/startup-catch.test.ts": 2,
     "apps/desktop/tests/tray-popover.test.ts": 4,
     "packages/core/tests/setup-merge.test.ts": 3,

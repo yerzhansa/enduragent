@@ -1,21 +1,43 @@
 # Privacy
 
 The full policy, covering both the website and the software, is at
-<https://enduragent.icu/privacy.html>. This page covers the minimal background installation
-heartbeats made by the self-hosted bot and official Desktop releases.
+<https://enduragent.icu/privacy.html>. This page lists what the Desktop app, the terminal app and
+the Telegram bot send, where it goes, and how to turn each part off.
 
 Your training data stays on your machine. There is no Enduragent account and no server of ours
-that holds your training history. The terminal app and the self-hosted Telegram bot send anonymous
-usage counts, such as app opened or message sent
-([listed below](#terminal-app-and-self-hosted-bot-usage-events)), never message text, your Plan,
-your rides or keys; set `ENDURAGENT_TELEMETRY=0` or `DO_NOT_TRACK=1` to turn them off, and they
-are always off on CI. Your prompt and the training numbers in it go to the model provider you
-chose; your intervals.icu key goes to intervals.icu.
+that holds your training history. What does leave your computer:
+
+- your messages and the training numbers a reply needs, to the AI provider you chose;
+- requests to intervals.icu, for the rides it reads and the workouts you approve;
+- anonymous usage events, until you turn them off;
+- a daily installation heartbeat, until you turn it off;
+- a Desktop crash report, only when you click to send it;
+- a `/feedback` note, only when you send one.
 
 Access to a self-hosted Telegram bot is limited to an allowlist you control — see
 [telegram.md](./telegram.md).
 
-### Update checks & usage counting
+### intervals.icu
+
+Desktop connects with **Sign in with intervals.icu**, and says what it does with intervals.icu
+before you sign in. The sign-in asks intervals.icu to let the app read your activities, wellness,
+calendar and sport settings, write workouts to your calendar, and change your sport settings, such
+as your FTP. The app writes to intervals.icu only workouts you approve and an FTP you confirm. The
+sign-in is kept encrypted on your computer (Keychain on macOS, DPAPI on Windows). Desktop no longer
+syncs with a pasted intervals.icu API key: a key from an older setup stays stored but unused, and
+signing in replaces it. Disconnecting in Settings removes the sign-in from your computer and asks
+intervals.icu to revoke it; you can also remove Enduragent's access in your intervals.icu settings.
+The terminal app and the self-hosted Telegram bot use the intervals.icu API key from their
+`config.yaml` or `INTERVALS_API_KEY`. Every app talks to intervals.icu directly; your training data
+does not pass through a server of ours.
+
+### AI providers and model training
+
+Your messages, and the training numbers the coach needs to answer them, go to the AI provider you
+chose (for example Anthropic, OpenAI, Google or OpenRouter; see [providers.md](./providers.md)),
+under that provider's terms. Enduragent never trains a model on your data.
+
+### Update checks and the installation heartbeat
 
 As part of its background version-check behavior, Cycling Coach can make an HTTPS request to `ping.enduragent.icu`. That endpoint returns the latest published version (the same answer `registry.npmjs.org` gives) and records a pseudonymous installation count so the project can see roughly how many instances are running across install channels. The request contains no athlete data, message content, or credentials.
 
@@ -32,61 +54,99 @@ that preferences directory. It contains no athlete data, message content, creden
 configuration, hardware identifier, or feature activity. Set `ENDURAGENT_NO_USAGE_PING=1` before
 launch to disable it; disabled and unofficial builds create no heartbeat state.
 
-### Terminal app and self-hosted bot usage events
+The heartbeat endpoint stores those four fields, a count, and the time the request was received for
+up to three months so the project can estimate active installations. Like any HTTPS service, its
+hosting provider can receive ordinary network metadata such as an IP address and user agent. The
+Desktop updater remains separate: it checks `https://updates.enduragent.icu/` for the latest
+GitHub release artifacts and never depends on the heartbeat endpoint. That host can receive the
+same ordinary network metadata as the heartbeat endpoint.
 
-An official release of the terminal app and of the self-hosted Telegram bot sends anonymous usage
-events to `events.enduragent.icu`, which passes them on to PostHog in the US. The terminal app
-tells you once, before its first event; the bot prints a usage line each time it starts, and its
-welcome message tells each new chat. Set `ENDURAGENT_TELEMETRY=0` or `DO_NOT_TRACK=1` to turn them
-off. They are always off on CI, and builds from source send nothing.
+The heartbeat is not a usage event. It keeps running when usage data is off, whether by the
+Desktop switch, `ENDURAGENT_TELEMETRY=0` or `DO_NOT_TRACK=1`, and stops only with its own
+variables: `ENDURAGENT_NO_USAGE_PING=1` for Desktop and `CYCLING_COACH_NO_UPDATE_CHECK=1` for the
+bot. Its random ID is not the usage-event install ID, so the two can't be joined.
 
-Each event carries a random install ID, the app version, the surface (`cli` for the terminal app,
-with your OS: `macos`, `windows` or `linux`; `telegram-self-hosted` for the bot, with no OS) and
-only the fields listed here:
+Desktop does not fetch release notes in the background. Choosing **What’s new** explicitly contacts
+`registry.npmjs.org` for the latest published version and the GitHub Releases API for that exact
+version’s athlete-facing notes. Those requests send no installation identifier, credential,
+configuration, or athlete data.
 
-| Event | Sent by |
-| --- | --- |
-| `app_opened` | Terminal app, bot |
-| `conversation_started` | Bot: a new chat, or `/start` |
-| `message_sent` (a count, never the text) | Terminal app, bot |
-| `coach_reply_finished` (provider, model, input and output tokens, duration, completed, stopped or failed) | Terminal app, bot |
-| `change_set_decided` (approved or rejected, number of workouts) | Terminal app, bot |
-| `telegram_paired` | Bot: when `setup`, the bot's first start or `add-sender` adds a Telegram user to the allowlist |
-| `telegram_command_used` (only `status`, `workout`, `plan`, `review`, `sync`, `feedback` or `other`) | Bot: an allowed user sends a command |
+### Usage events
 
-`telegram_command_used` never carries what follows the command, and any other command, such as
-`/start`, is sent as `other`. Events never contain what you or the coach write, your Plan, rides
-or other training data, keys, tokens, passwords, Telegram user IDs, your name or your email. Our
-server derives your country from the IP address and then drops the IP.
+Official builds send anonymous usage events so we can see what to improve: official Desktop
+releases, the `cycling-coach` terminal app from npm, and the Telegram bots they run. Development
+builds and source checkouts send none. Events go over HTTPS to `events.enduragent.icu`, our server.
+It accepts only the events and fields listed below, adds your country from the IP address, drops the
+IP and passes the event on to PostHog, in the US. PostHog gets the event from our server, not from
+your computer.
 
-### Desktop usage events
+Set `ENDURAGENT_TELEMETRY=0` or `DO_NOT_TRACK=1` before start to turn them off on any surface; they
+are always off on CI. On Desktop, Settings › Privacy › Share usage data turns them off too, and
+also covers the Telegram bot the Desktop app runs. The terminal app says once, on its first run,
+that usage data is on and how to turn it off; a bot writes a `[usage]` line to its log when it
+starts.
 
-An official Desktop release sends anonymous usage events once you have answered or closed its
-notice (at the bottom of setup, or above the Chat composer). Until then, the app keeps its own
-events in memory: it sends them once you answer, and drops them if you turn sharing off or close the
-app without answering. Coach replies and the Telegram bot's events from that time are not kept at
-all. Turn them off in Settings › Privacy › Share usage data, or set `ENDURAGENT_TELEMETRY=0` or
-`DO_NOT_TRACK=1` before launch; they are always off on CI. The switch also covers the Telegram bot
-the Desktop app runs.
+An official Desktop release sends usage events once you have answered or closed its notice (at the
+bottom of setup, or above the Chat composer). Until then, the app keeps its own events in memory: it
+sends them once you answer, and drops them if you turn sharing off or close the app without
+answering. Coach replies and the Telegram bot's events from that time are not kept at all.
 
-Each event carries a random install ID, the app version, the surface (`desktop`, or
-`telegram-desktop` for the bot, which sends no OS), your OS (`macos` or `windows`) and only the
-fields listed here:
+Each event carries a random install ID (stored on your computer and sent as a hash; not the
+heartbeat's ID), the app version, the surface (`desktop`, `cli`, `telegram-self-hosted`, or
+`telegram-desktop` for the bot the Desktop app runs), your OS (`macos`, `windows` or `linux`; the
+bots send none) and only the fields listed here:
 
 | Where | Events |
 | --- | --- |
-| Whole app | `app_opened`; `provider_connected` (which AI provider); `intervals_connected` |
-| Chat | `page_opened`; `conversation_started`; `message_sent` (a count, never the text); `coach_reply_finished` (provider, model, input and output tokens, duration, completed, stopped or failed); `plan_created`; `change_set_decided` (approved or rejected, number of workouts); `free_model_offered`; `free_model_used` |
-| Past chats | `page_opened` |
-| Calendar | `page_opened`; `plan_created`; `change_set_decided` |
-| Activity review | `page_opened`; `activity_review_opened` |
-| Settings | `page_opened`; `provider_connected`; `intervals_connected`; `telegram_bot_connected` (a Telegram bot token is saved); `telegram_paired` (the bot is paired with your Telegram account); `telegram_disconnected` (the bot is removed) |
-| Telegram bot the app runs | `app_opened`; `conversation_started`; `message_sent` (a count, never the text); `coach_reply_finished` (the same fields as in Chat); `telegram_command_used` (only `status`, `workout`, `plan`, `review`, `sync`, `feedback` or `other`) |
+| Desktop, whole app | `app_opened`; `provider_connected` (which AI provider); `intervals_connected` |
+| Desktop Chat | `page_opened`; `conversation_started`; `message_sent` (a count, never the text); `coach_reply_finished` (provider, model ID or `custom`, input and output tokens, duration, and whether it completed, stopped or failed); `plan_created`; `change_set_decided` (approved or rejected, number of workouts); `free_model_offered` and `free_model_used` (listed, but not sent yet: the app has no free model yet) |
+| Desktop Past chats | `page_opened` |
+| Desktop Calendar | `page_opened`; `plan_created`; `change_set_decided` |
+| Desktop Activity review | `page_opened`; `activity_review_opened` |
+| Desktop Settings | `page_opened`; `provider_connected`; `intervals_connected`; `telegram_bot_connected` (a Telegram bot token is saved); `telegram_paired` (the bot is paired with your Telegram account); `telegram_disconnected` (the bot is removed) |
+| Terminal app | `app_opened`; `message_sent`; `coach_reply_finished`; `change_set_decided` |
+| Telegram bots | `app_opened`; `conversation_started`; `message_sent`; `coach_reply_finished`; `telegram_command_used` (only `status`, `workout`, `plan`, `review`, `sync`, `feedback` or `other`); the self-hosted bot also `change_set_decided`, and `telegram_paired` when `setup`, its first start or `add-sender` adds a Telegram user to the allowlist |
 
 `telegram_command_used` never carries what follows the command, and any other command, such as
-`/start`, is sent as `other`. Events never contain what you or the coach write, your Plan, rides
-or other training data, keys, tokens, passwords, bot names, Telegram user IDs, your name or your
-email. Our server derives your country from the IP address and then drops the IP.
+`/start`, is sent as `other`. Events never contain what you or the coach write, your Plan, rides or
+other training data, keys, tokens, passwords, bot names, Telegram user IDs, your name or your
+email.
+
+### Crash reports (Desktop, only when you click)
+
+When a Desktop window hits an error it can't recover from, it shows an error page with **Restart
+Enduragent** and **Send crash report**. If a crash closed the app, the next launch shows a card
+above the message box that asks whether to send the saved report. Nothing is sent until you click
+**Send crash report** or **Send report**. `DO_NOT_TRACK=1`, `ENDURAGENT_TELEMETRY=0` and the
+usage switch don't hide the button or the card, because neither sends anything on its own.
+
+A report goes to Sentry, in its US region, and holds only:
+
+- the error type;
+- where it happened: the stack lines, cut to the app's own files and written as `app:///…`, so
+  your user name and folders are not in it;
+- the app version;
+- the OS name and major version;
+- the time, to the minute.
+
+A native crash, where the app's process itself stopped, sends only "Native crash", the app version
+and the OS. Its crash file stays on your computer and is never uploaded. The page and the card show
+the whole report before you send it, and **Copy** puts the same fields on the clipboard.
+
+A report never holds the error message, your chat text, Plan, rides, keys or tokens, console logs,
+your time zone or locale, local variables, Electron, Chrome or Node versions, a device or
+installation ID, sessions or usage counts. Sentry's IP storage is off for the whole organisation,
+and an organisation rule removes any location Sentry reads from the connection, so your IP address
+and location are not stored. Like any HTTPS request, the connection itself reaches Sentry from your
+IP address.
+
+A report waits unsent in the app's data folder, under `crash-reports`. **Don't send** deletes it at
+once, **Send report** deletes it once Sentry has it, and an unanswered report is deleted unsent
+after 30 days. **Restart Enduragent** on the error page drops that window's report without sending
+it. Builds made without a crash-report address, such as development and unofficial builds, don't
+show **Send crash report** or the card and don't save reports; they still delete saved reports
+after 30 days. Settings › Privacy shows a **Crash reports** line with no switch, because nothing is
+sent without your click. The terminal app and the Telegram bots send no crash reports.
 
 ### Tracing (off by default)
 
@@ -127,15 +187,3 @@ generated, and the time the mailbox received it. Training data, transcripts, cre
 intervals.icu athlete ids, ride files, the installation heartbeat UUID, IP address, and user-agent
 are not stored. Notes are not used to train a model and are not written to the heartbeat dataset.
 The operator deletes a note after reading, and in any case within twelve months.
-
-The heartbeat endpoint stores those four fields, a count, and the time the request was received for
-up to three months so the project can estimate active installations. Like any HTTPS service, its
-hosting provider can receive ordinary network metadata such as an IP address and user agent. The
-Desktop updater remains separate: it checks `https://updates.enduragent.icu/` for the latest
-GitHub release artifacts and never depends on the heartbeat endpoint. That host can receive the
-same ordinary network metadata as the heartbeat endpoint.
-
-Desktop does not fetch release notes in the background. Choosing **What’s new** explicitly contacts
-`registry.npmjs.org` for the latest published version and the GitHub Releases API for that exact
-version’s athlete-facing notes. Those requests send no installation identifier, credential,
-configuration, or athlete data.

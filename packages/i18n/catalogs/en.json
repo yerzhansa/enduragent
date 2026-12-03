@@ -1217,6 +1217,46 @@
     "continue": "Continue",
     "save": "Save"
   },
+  "crash": {
+    "next": {
+      "body_one": "Send a crash report to help us fix it? It has no chat text.",
+      "body_other": "Send the crash reports to help us fix it? They have no chat text.",
+      "dontSend": "Don't send",
+      "failed": "Couldn't send. We'll ask again next time.",
+      "native": "The app itself stopped, so the report holds only that, the app version and your OS. The crash file stays on {{computer}}.",
+      "preview": "What's in it",
+      "send_one": "Send report",
+      "send_other": "Send {{count}} reports",
+      "sent_one": "Report sent. Thank you.",
+      "sent_other": "{{count}} reports sent. Thank you.",
+      "title_one": "{{product}} closed unexpectedly last time",
+      "title_other": "{{product}} closed unexpectedly {{count}} times"
+    },
+    "page": {
+      "body": "This window stopped working. Your chats and training data are still saved on {{computer}}.",
+      "consent": "Nothing is sent unless you click Send crash report.",
+      "copy": "Copy",
+      "failed": "Couldn't send the report. Check your connection and try again.",
+      "field": {
+        "appVersion": "App version",
+        "errorType": "Error type",
+        "os": "OS",
+        "time": "Time",
+        "where": "Where it happened"
+      },
+      "leftOut": "Not in the report: the error message, your chat text, Plan, rides or keys, and console logs. Your IP address and location are not stored.",
+      "paths": "File paths are cut to the app's own files, so your computer's user name is not in it.",
+      "preview": "What's in the report",
+      "report": "Send crash report",
+      "restart": "Restart {{product}}",
+      "retry": "Try again",
+      "sending": "Sending…",
+      "sent": "Report sent",
+      "thanks": "Thank you. It helps us fix this.",
+      "title": "Something went wrong",
+      "version": "Version {{version}}"
+    }
+  },
   "desktop": {
     "credentials": {
       "macRecovery": "unlock your login keychain",

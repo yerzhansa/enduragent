@@ -368,6 +368,46 @@
     "continue": "Weiter",
     "save": "Speichern"
   },
+  "crash": {
+    "next": {
+      "body_one": "Einen Absturzbericht senden, damit wir das beheben können? Er enthält keinen Chattext.",
+      "body_other": "Die Absturzberichte senden, damit wir das beheben können? Sie enthalten keinen Chattext.",
+      "dontSend": "Nicht senden",
+      "failed": "Senden fehlgeschlagen. Wir fragen beim nächsten Mal erneut.",
+      "native": "Die App selbst wurde beendet, daher enthält der Bericht nur das, die App-Version und dein Betriebssystem. Die Absturzdatei bleibt auf {{computer}}.",
+      "preview": "Was drin ist",
+      "send_one": "Bericht senden",
+      "send_other": "{{count}} Berichte senden",
+      "sent_one": "Bericht gesendet. Danke.",
+      "sent_other": "{{count}} Berichte gesendet. Danke.",
+      "title_one": "{{product}} wurde beim letzten Mal unerwartet beendet",
+      "title_other": "{{product}} wurde {{count}}-mal unerwartet beendet"
+    },
+    "page": {
+      "body": "Dieses Fenster funktioniert nicht mehr. Deine Chats und Trainingsdaten sind weiterhin auf {{computer}} gespeichert.",
+      "consent": "Es wird nichts gesendet, solange du nicht auf „Absturzbericht senden“ klickst.",
+      "copy": "Kopieren",
+      "failed": "Der Bericht konnte nicht gesendet werden. Prüfe deine Verbindung und versuche es erneut.",
+      "leftOut": "Nicht im Bericht: die Fehlermeldung, dein Chattext, Plan, Fahrten oder Schlüssel und Konsolenprotokolle. Deine IP-Adresse und dein Standort werden nicht gespeichert.",
+      "paths": "Dateipfade werden auf die eigenen Dateien der App gekürzt, daher ist der Benutzername deines Computers nicht enthalten.",
+      "preview": "Was im Bericht steht",
+      "report": "Absturzbericht senden",
+      "restart": "{{product}} neu starten",
+      "retry": "Erneut versuchen",
+      "sending": "Wird gesendet…",
+      "sent": "Bericht gesendet",
+      "thanks": "Danke. Das hilft uns, das zu beheben.",
+      "title": "Etwas ist schiefgelaufen",
+      "version": "Version {{version}}",
+      "field": {
+        "appVersion": "App-Version",
+        "errorType": "Fehlertyp",
+        "os": "Betriebssystem",
+        "time": "Zeit",
+        "where": "Wo es passiert ist"
+      }
+    }
+  },
   "language": {
     "chooseTitle": "Wähle deine Sprache",
     "continue": "Weiter",

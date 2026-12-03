@@ -25,7 +25,6 @@ import {
   BrowserWindow,
   clipboard,
   nativeImage,
-  crashReporter,
   dialog,
   ipcMain,
   nativeTheme,
@@ -47,7 +46,7 @@ import {
   installDesktopConnectionIpc,
   type DesktopConnectionIpcController,
 } from "./connection-ipc.js";
-import { installDesktopCrashTelemetry, startDesktopCrashReporter } from "./crash-telemetry.js";
+import { startDesktopCrashReports } from "./crash-report-main.js";
 import {
   createDesktopInitialRefreshCoordinator,
   shouldReleaseInitialRefreshAfterLoadFailure,
@@ -210,8 +209,7 @@ await initializeDesktopLanguage(readPreferredSystemLanguages(app));
 bindDesktopAppUserModelId(app);
 bindDevelopmentUserData(app, { isPackaged: app.isPackaged });
 bindWindowsUserData(app);
-startDesktopCrashReporter({ crashReporter });
-installDesktopCrashTelemetry({ app });
+const crashReports = startDesktopCrashReports();
 registerDesktopScheme();
 
 let desktopIsClosing = false;
@@ -478,6 +476,7 @@ async function runDesktop(): Promise<void> {
       await (daemonLifecycle?.close() ?? supervisor.close());
       await reportSecuritySmokeShutdownStage("daemon-closed");
       await modelCatalog.shutdown();
+      crashReports.close();
     })();
     return shutdownPromise;
   };
@@ -1300,6 +1299,7 @@ async function runDesktop(): Promise<void> {
         return windowCreation;
       },
     };
+    crashReports.connectWindow(() => mainWindow.current() ?? undefined);
     connectionIpc = installDesktopConnectionIpc({
       ipcMain,
       currentWindow: () => mainWindow.current() ?? undefined,
