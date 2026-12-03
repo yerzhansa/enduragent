@@ -125,6 +125,7 @@ export const PURE_AUTHORED_TABLES = [
   "ride_file_read",
   "ride_file_lap",
   "ride_stream_check",
+  "parked_ride_review",
 ] as const;
 
 export const MIXED_AUTHORED_TABLES = [
