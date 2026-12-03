@@ -21,6 +21,7 @@ export type PlanReconciliationErrorReason = "no-answer" | "refused";
 export interface PlanReconciliationFailure {
   readonly reason: PlanReconciliationErrorReason | null;
   readonly workouts: number;
+  readonly removed?: number;
 }
 
 export interface PlanReconciliationJobRecord {
@@ -38,6 +39,8 @@ export interface PlanReconciliationJobRecord {
   readonly lastErrorReason: PlanReconciliationErrorReason | null;
   readonly lastFailedWorkouts: number | null;
   readonly backgroundFailedAtMs: number | null;
+  readonly removedWorkouts: number | null;
+  readonly keptWorkouts: number | null;
   readonly createdAtMs: number;
   readonly updatedAtMs: number;
   readonly completedAtMs: number | null;
@@ -118,7 +121,11 @@ export interface PlanReconciliationRepository {
     updatedAtMs: number,
     failure?: PlanReconciliationFailure,
   ): Promise<PlanReconciliationJobRecord>;
-  verifyJob(id: string, updatedAtMs: number): Promise<PlanReconciliationJobRecord>;
+  verifyJob(
+    id: string,
+    updatedAtMs: number,
+    counts?: { readonly removed: number; readonly kept: number },
+  ): Promise<PlanReconciliationJobRecord>;
   prepareItem(record: NewPlanReconciliationItem): Promise<PlanReconciliationItemRecord>;
   readItems(jobId: string): Promise<readonly PlanReconciliationItemRecord[]>;
   startItem(id: string, updatedAtMs: number): Promise<PlanReconciliationItemRecord>;
@@ -263,6 +270,8 @@ function jobFromRow(row: Row): PlanReconciliationJobRecord {
     lastErrorReason: errorReasonOf(row.last_error_reason),
     lastFailedWorkouts: nullableNonNegativeOf(row.last_failed_workouts),
     backgroundFailedAtMs: nullableNonNegativeOf(row.background_failed_at_ms),
+    removedWorkouts: nullableNonNegativeOf(row.removed_workouts),
+    keptWorkouts: nullableNonNegativeOf(row.kept_workouts),
     createdAtMs: row.created_at_ms as number,
     updatedAtMs: row.updated_at_ms as number,
     completedAtMs: row.completed_at_ms as number | null,
@@ -354,7 +363,9 @@ function itemFromRow(row: Row): PlanReconciliationItemRecord {
 
 const JOB_COLUMNS = `id,plan_id,kind,status,window_start_date_key,window_end_date_key,
 attempt_count,failure_count,resumed_count,last_resumed_attempt,last_error_code,last_error_reason,
-last_failed_workouts,background_failed_at_ms,created_at_ms,updated_at_ms,completed_at_ms`;
+last_failed_workouts,background_failed_at_ms,removed_workouts,kept_workouts,created_at_ms,updated_at_ms,
+completed_at_ms`;
+const ADD_REMOVED = "COALESCE(removed_workouts+?,?,removed_workouts)";
 const CLEANUP_TRY_AT_MS = `CASE WHEN updated_at_ms-COALESCE(background_failed_at_ms,updated_at_ms)<?
   THEN COALESCE(background_failed_at_ms,updated_at_ms) ELSE updated_at_ms END+?`;
 const ITEM_COLUMNS = `id,job_id,plan_workout_id,operation,status,date_key,external_id,
@@ -573,7 +584,8 @@ export function createPlanReconciliationRepository(
         !ERROR_CODE.has(errorCode) ||
         (failure !== undefined &&
           ((failure.reason !== null && !ERROR_REASON.has(failure.reason)) ||
-            !validTimestamp(failure.workouts))) ||
+            !validTimestamp(failure.workouts) ||
+            !validTimestamp(failure.removed ?? 0))) ||
         !validTimestamp(updatedAtMs)
       ) {
         throw new PlanReconciliationValidationError("invalid-job");
@@ -589,8 +601,8 @@ export function createPlanReconciliationRepository(
       await store.run(
         `UPDATE plan_reconciliation_job SET
            status='failed',failure_count=failure_count+?,last_error_code=?,last_error_reason=?,
-           last_failed_workouts=?,background_failed_at_ms=?,updated_at_ms=?,completed_at_ms=NULL
-         WHERE id=?`,
+           last_failed_workouts=?,background_failed_at_ms=?,updated_at_ms=?,completed_at_ms=NULL,
+           removed_workouts=${ADD_REMOVED} WHERE id=?`,
         [
           athlete ? 0 : 1,
           errorCode,
@@ -598,13 +610,19 @@ export function createPlanReconciliationRepository(
           failure?.workouts ?? null,
           athlete ? current.backgroundFailedAtMs : updatedAtMs,
           updatedAtMs,
+          failure?.removed ?? null,
+          failure?.removed ?? null,
           id,
         ],
       );
       return requireJob(id);
     },
-    async verifyJob(id, updatedAtMs) {
-      if (!ULID.test(id) || !validTimestamp(updatedAtMs)) {
+    async verifyJob(id, updatedAtMs, counts) {
+      if (
+        !ULID.test(id) ||
+        !validTimestamp(updatedAtMs) ||
+        (counts !== undefined && (!validTimestamp(counts.removed) || !validTimestamp(counts.kept)))
+      ) {
         throw new PlanReconciliationValidationError("invalid-job");
       }
       const current = await requireJob(id);
@@ -619,11 +637,13 @@ export function createPlanReconciliationRepository(
         [id],
       );
       if (incomplete?.count !== 0) throw new PlanReconciliationValidationError("unverified-items");
+      const removed = counts?.removed ?? null;
       await store.run(
         `UPDATE plan_reconciliation_job SET
            status='verified',last_resumed_attempt=NULL,last_error_code=NULL,last_error_reason=NULL,last_failed_workouts=NULL,
-           updated_at_ms=?,completed_at_ms=? WHERE id=?`,
-        [updatedAtMs, updatedAtMs, id],
+           updated_at_ms=?,completed_at_ms=?,removed_workouts=${ADD_REMOVED},kept_workouts=COALESCE(?,kept_workouts)
+         WHERE id=?`,
+        [updatedAtMs, updatedAtMs, removed, removed, counts?.kept ?? null, id],
       );
       return requireJob(id);
     },

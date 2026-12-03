@@ -105,10 +105,25 @@ async function deleteIfUnchanged(
   return { kind: result.kind === "written" ? "deleted" : "absent" };
 }
 
-function released(copy: IcuCopy, event: PlanMirrorEvent | undefined): IcuCopy {
-  if (copy.kind === "kept-as-yours" || copy.kind === "removed-by-you") return copy;
-  if (event === undefined) return icuCopyDeleted(copy);
-  return { kind: "kept-as-yours", eventId: event.id };
+function released(copy: IcuCopy, events: readonly PlanMirrorEvent[]): IcuCopy {
+  if (copy.kind === "removed-by-you") return copy;
+  const event =
+    events.find((listed) => copy.kind === "kept-as-yours" && listed.id === copy.eventId) ??
+    events[0];
+  if (event === undefined) return copy.kind === "kept-as-yours" ? copy : icuCopyDeleted(copy);
+  const durationS = event.durationS ?? null;
+  return {
+    kind: "kept-as-yours",
+    eventId: event.id,
+    lastSeen: {
+      dateKey: event.dateKey,
+      name: event.name ?? null,
+      durationS:
+        durationS !== null && Number.isFinite(durationS) && durationS >= 0
+          ? Math.round(durationS)
+          : null,
+    },
+  };
 }
 
 export async function cleanupPlanCalendar(
@@ -212,6 +227,7 @@ export async function cleanupPlanCalendar(
     await deps.reconciliation.failJob(running.id, "calendar-delete-failed", deps.now(), {
       reason,
       workouts: failed.size,
+      removed,
     });
     return { kind: "failed" };
   }
@@ -219,19 +235,20 @@ export async function cleanupPlanCalendar(
   for (const [planWorkoutId, events] of releases) {
     const stored = records.get(planWorkoutId);
     if (stored === undefined) continue;
-    kept += 1;
+    const copy = released(storedIcuCopy(stored), events);
+    kept += copy.kind === "kept-as-yours" ? 1 : 0;
     await saveIcuCopy(deps, {
       planId: running.planId,
       planWorkoutId,
       fallbackDateKey: stored.dateKey,
       stored,
-      copy: released(storedIcuCopy(stored), events[0]),
+      copy,
       lastWrite: stored.lastWrite,
     });
   }
   for (const item of await deps.reconciliation.readItems(running.id)) {
     await deps.reconciliation.deleteItem(item.id);
   }
-  await deps.reconciliation.verifyJob(running.id, deps.now());
+  await deps.reconciliation.verifyJob(running.id, deps.now(), { removed, kept });
   return { kind: "verified", removed, kept };
 }

@@ -576,6 +576,12 @@ describe("the End and Replace cleanup", () => {
     expect(storedIcuCopy((await readIcuCopies(mirror, PLAN_ID)).get(workoutId(3)))).toEqual({
       kind: "kept-as-yours",
       eventId: edited.id,
+      lastSeen: { dateKey: MONDAY + 2, name: "Mine", durationS: edited.durationS },
+    });
+    expect(await reconciliation.readJob(job.id)).toMatchObject({
+      status: "verified",
+      removedWorkouts: 1,
+      keptWorkouts: 1,
     });
   });
 
