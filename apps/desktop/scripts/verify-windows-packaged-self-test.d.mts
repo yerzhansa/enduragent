@@ -31,6 +31,7 @@ export function waitForPackagedApplicationReady(input: {
   readonly exited: Promise<ProcessExitResult>;
   readonly startup: DesktopStartupObserver;
   readonly timeoutMs: number;
+  readonly state?: string;
 }): Promise<unknown>;
 
 export interface WindowsSecurityControlPipe {

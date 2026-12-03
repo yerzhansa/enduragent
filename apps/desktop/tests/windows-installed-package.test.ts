@@ -894,6 +894,37 @@ describe("packaged Windows readiness", () => {
     );
   });
 
+  it("fails at the deadline when a ready application never connects its control pipe", async () => {
+    const startup = createDesktopStartupObserver();
+    startup.write("desktop-startup-stage ready\n");
+
+    await expect(
+      waitForPackagedApplicationReady({
+        frame: Promise.all([Promise.resolve({ rpcUrl: "ws://127.0.0.1:1" }), never()]),
+        exited: never(),
+        startup,
+        timeoutMs: 10,
+        state: "connected to its control pipe",
+      }),
+    ).rejects.toThrow(
+      /^packaged Windows application was not connected to its control pipe within 10 ms; process still running; last startup stage=ready; startup refusal=none; startup failure reported=no$/u,
+    );
+  });
+
+  it("fails as soon as a ready application exits before it connects its control pipe", async () => {
+    await expect(
+      waitForPackagedApplicationReady({
+        frame: Promise.all([Promise.resolve({ rpcUrl: "ws://127.0.0.1:1" }), never()]),
+        exited: Promise.resolve({ code: null, signal: "SIGKILL" }),
+        startup: createDesktopStartupObserver(),
+        timeoutMs: 60_000,
+        state: "connected to its control pipe",
+      }),
+    ).rejects.toThrow(
+      /^packaged Windows application exited before it was connected to its control pipe after \d+ ms; code=unknown; signal=SIGKILL; last startup stage=none; startup refusal=none; startup failure reported=no$/u,
+    );
+  });
+
   it("reports an invalid ready frame and a process observation failure as they are", async () => {
     await expect(
       waitForPackagedApplicationReady({
