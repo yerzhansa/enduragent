@@ -295,6 +295,7 @@ describe("a ride typed in by hand in the sync window", () => {
       calendarConnected: () => false,
       dateKeyOfMs: () => 19980718,
       changed: async () => {},
+      drainIdle: async () => undefined,
       coachText: { available: () => true, writeCoachText: async () => "unused" },
     });
     return {

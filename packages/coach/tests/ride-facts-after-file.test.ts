@@ -90,6 +90,7 @@ async function intervalsRideStore() {
     calendarConnected: () => true,
     dateKeyOfMs: () => DAY,
     changed: async () => undefined,
+    drainIdle: async () => undefined,
     logger: { warn: () => undefined },
   });
   const ride = async () => {

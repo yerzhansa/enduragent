@@ -55,6 +55,7 @@ export async function launch(
     readonly waitForApprove?: boolean;
     readonly keepsDraftText?: boolean;
     readonly extraEnv?: Readonly<Record<string, string>>;
+    readonly syncKicksCalendar?: boolean;
   } = {},
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "calendar-page-"));
@@ -64,6 +65,7 @@ export async function launch(
     calendarConnected: true,
     waitForApprove: options.waitForApprove ?? false,
     keepsDraftText: options.keepsDraftText ?? false,
+    syncKicksCalendar: options.syncKicksCalendar ?? false,
   });
   let fixture: RunningDesktopFixture | undefined;
   try {

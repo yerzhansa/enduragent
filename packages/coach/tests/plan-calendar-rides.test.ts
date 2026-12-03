@@ -114,6 +114,7 @@ async function harness(
     calendarConnected: () => true,
     dateKeyOfMs: () => TODAY,
     changed,
+    drainIdle: async () => undefined,
     logger,
   });
   const workouts = [

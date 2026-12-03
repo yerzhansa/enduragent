@@ -1,6 +1,10 @@
 import type { PlanCalendarRpcResult } from "@enduragent/coach-contract";
 import { describe, expect, it } from "vitest";
-import { createCalendarController, type CalendarViewState } from "../src/calendar/controller";
+import {
+  createCalendarController,
+  type CalendarReadRequest,
+  type CalendarViewState,
+} from "../src/calendar/controller";
 import type { PlanCalendarRead } from "../src/calendar/grid";
 import { calendarRead } from "./calendar-fixture";
 
@@ -8,7 +12,7 @@ const TODAY = 19980114;
 
 function harness() {
   const states: CalendarViewState[] = [];
-  const requests: { startDateKey: number; endDateKey: number }[] = [];
+  const requests: CalendarReadRequest[] = [];
   const replies: {
     resolve: (value: PlanCalendarRpcResult) => void;
     reject: (error: Error) => void;
@@ -71,6 +75,23 @@ describe("the calendar controller", () => {
     test.replies[2]?.resolve({ status: "refused", reason: "no-active-plan" });
     await refresh;
     expect(test.last()).toMatchObject({ kind: "ready", refresh: "failed" });
+  });
+
+  it("asks the read to wait for the drain a sync started only when the Calendar is already shown", async () => {
+    const test = harness();
+    void test.controller.open();
+    const loading = test.controller.refreshAfterSync();
+    test.replies[1]?.resolve(calendarRead(TODAY, null));
+    await loading;
+    const synced = test.controller.refreshAfterSync();
+    expect(test.last()).toMatchObject({ kind: "ready", refresh: "refreshing" });
+    test.replies[2]?.resolve(calendarRead(TODAY, null));
+    await synced;
+    const again = test.controller.refresh();
+    test.replies[3]?.resolve(calendarRead(TODAY, null));
+    await again;
+    const shown = { startDateKey: 19980105, endDateKey: 19980201 };
+    expect(test.requests).toEqual([shown, shown, { ...shown, afterSync: true }, shown]);
   });
 
   it("returns to today's rows and jumps to a chosen week", async () => {

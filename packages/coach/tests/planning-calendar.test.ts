@@ -236,6 +236,7 @@ async function calendarMirror(
     calendarConnected: () => true,
     dateKeyOfMs: () => today,
     changed: async () => undefined,
+    drainIdle: async () => undefined,
     calendar: { mirror: createCalendarMirrorAdapter(() => null) },
     identity: {
       deviceId: async () => "calendar-test-device",

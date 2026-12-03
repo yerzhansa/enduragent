@@ -81,6 +81,7 @@ async function harness(options: { readonly goal?: Goal; readonly today?: number 
     calendarConnected: () => true,
     dateKeyOfMs: () => today,
     changed: async () => undefined,
+    drainIdle: async () => undefined,
     logger: { warn: () => undefined },
   });
   await createPlanRepository(store).replace(
