@@ -2031,7 +2031,7 @@
         "minutes": "{{minutes}}分钟"
       },
       "ended": {
-        "kept_other": "{{count}} 次保留，归你所有",
+        "kept_other": "{{count}} 次训练课程已保留，归你所有",
         "removed_other": "已从 intervals.icu 移除 {{count}} 次训练课程",
         "removedNone": "没有从 intervals.icu 移除任何训练课程",
         "summary": "{{removed}}；{{kept}}。",

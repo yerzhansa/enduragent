@@ -49,13 +49,10 @@ export async function readEndedPlan(
   const planId = await latestEndedPlanId(store);
   if (planId === null) return null;
   const cleanup = await createPlanReconciliationRepository(store).readLatestJob(planId, "cleanup");
-  if (
-    cleanup?.status !== "verified" ||
-    cleanup.removedWorkouts === null ||
-    cleanup.keptWorkouts === null
-  ) {
-    return { summary: null, kept: [] };
-  }
+  if (cleanup === undefined) return null;
+  if (cleanup.status !== "verified") return { summary: null, kept: [] };
+  const { removedWorkouts, keptWorkouts } = cleanup;
+  if (removedWorkouts === null || keptWorkouts === null) return null;
   const planned = new Map(
     (await createLegacyPlanRepository(store).readWorkouts(planId)).map((workout) => [
       workout.id,
@@ -76,8 +73,8 @@ export async function readEndedPlan(
     );
   return {
     summary: {
-      removed: Math.min(cleanup.removedWorkouts, COUNT_LIMIT),
-      kept: Math.min(cleanup.keptWorkouts, COUNT_LIMIT),
+      removed: Math.min(removedWorkouts, COUNT_LIMIT),
+      kept: Math.min(keptWorkouts, COUNT_LIMIT),
     },
     kept: kept.slice(0, KEPT_LIMIT),
   };

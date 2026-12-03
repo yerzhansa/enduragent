@@ -134,6 +134,7 @@ export type CalendarRowLabel =
       readonly durationS: number;
       readonly count: number;
       readonly load: number | null;
+      readonly kept: number;
       readonly keptS: number | null;
     };
 
@@ -165,16 +166,17 @@ export function rowLabel(row: CalendarRow, today: number): CalendarRowLabel {
   const activities = row.days.flatMap((day) => day.activities);
   const loads = activities.flatMap((activity) => (activity.load === null ? [] : [activity.load]));
   const kept = row.days.flatMap((day) => day.kept);
+  const keptLengths = kept.flatMap((workout) =>
+    workout.durationS === null ? [] : [workout.durationS],
+  );
   return {
     kind: "dates",
     timing: weekTiming(row.startDateKey, row.endDateKey, today),
     durationS: activities.reduce((total, activity) => total + (activity.durationS ?? 0), 0),
     count: activities.length,
     load: loads.length === 0 ? null : loads.reduce((total, load) => total + load, 0),
-    keptS:
-      kept.length === 0
-        ? null
-        : kept.reduce((total, workout) => total + (workout.durationS ?? 0), 0),
+    kept: kept.length,
+    keptS: keptLengths.length === 0 ? null : keptLengths.reduce((total, s) => total + s, 0),
   };
 }
 

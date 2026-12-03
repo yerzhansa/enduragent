@@ -83,6 +83,20 @@ describe("the Calendar after End Plan", () => {
     expect(screen.getAllByRole("rowheader")[1]).toHaveTextContent("Nothing planned");
   });
 
+  it("shows a kept workout with no known length without a length or Nothing planned on its week", () => {
+    show({
+      summary: { removed: 2, kept: 1 },
+      kept: [{ planWorkoutId: KEPT_ID, dateKey: 19980109, name: "My own ride", durationS: null }],
+    });
+
+    const tile = document.querySelector<HTMLElement>(`[data-kept-workout-id="${KEPT_ID}"]`);
+    if (tile === null) throw new TypeError("The kept workout is not on the Calendar");
+    expect(tile).toHaveTextContent("My own rideKept as your own");
+    const [thisWeek] = screen.getAllByRole("rowheader");
+    expect(thisWeek).not.toHaveTextContent("planned");
+    expect(thisWeek).not.toHaveTextContent("0m");
+  });
+
   it("says only that the Plan ended while its workouts are still coming off intervals.icu", () => {
     show({ summary: null, kept: [] });
 

@@ -20,7 +20,7 @@ export type PlanReconciliationErrorReason = "no-answer" | "refused";
 
 export interface PlanReconciliationFailure {
   readonly reason: PlanReconciliationErrorReason | null;
-  readonly workouts: number;
+  readonly workouts: number | null;
   readonly removed?: number;
 }
 
@@ -584,7 +584,7 @@ export function createPlanReconciliationRepository(
         !ERROR_CODE.has(errorCode) ||
         (failure !== undefined &&
           ((failure.reason !== null && !ERROR_REASON.has(failure.reason)) ||
-            !validTimestamp(failure.workouts) ||
+            !validTimestamp(failure.workouts ?? 0) ||
             !validTimestamp(failure.removed ?? 0))) ||
         !validTimestamp(updatedAtMs)
       ) {

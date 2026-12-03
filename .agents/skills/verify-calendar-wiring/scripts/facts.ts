@@ -852,7 +852,8 @@ export const MODELS: readonly ModelSpec[] = [
       FinishChangeWorking: "Changed in intervals.icu finishes",
       OpenMoveWorking: "Athlete opens and confirms Move workout",
       FinishMoveWorking: "Move workout finishes",
-      AskCoachToChange: "Athlete clicks Ask the coach to change it; Chat opens in Plan Change mode",
+      AskCoachToChange:
+        "Athlete clicks Ask the coach to change your Plan; Chat opens in Plan Change mode",
       LeavePlanChangeInChat: "Athlete sends the change request or presses Cancel in Chat",
     },
   },
@@ -932,7 +933,8 @@ export const COVERED: readonly Covered[] = [
     file: FTP_SHEET,
     kind: "block",
     needle: "export function FtpSheet(",
-    models: "FtpPanelWiring: panelKind (sheet shows its reading line while sheetRead is checking, its could-not-read line when that read failed)",
+    models:
+      "FtpPanelWiring: panelKind (sheet shows its reading line while sheetRead is checking, its could-not-read line when that read failed)",
   },
   // Model 3: ride-detail
   {

@@ -1,6 +1,6 @@
 import { PlanCalendarRpcResultSchema } from "@enduragent/coach-contract";
 import { describe, expect, it } from "vitest";
-import { addCivilDays } from "@enduragent/kernel/planning";
+import { addCivilDays, createPlanLifecycleRepository } from "@enduragent/kernel/planning";
 import { harness } from "./helpers/calendar-drain-harness.js";
 
 type Test = Awaited<ReturnType<typeof harness>>;
@@ -29,12 +29,12 @@ async function end(test: Test, planId: string) {
   ).toMatchObject({ status: "closed" });
 }
 
-async function read(test: Test) {
+async function read(test: Test, startDateKey = test.today(), days = 28) {
   const calendar = PlanCalendarRpcResultSchema.parse(
     await test.calendarOperations["plan.calendar"]({
       action: "read",
-      startDateKey: test.today(),
-      endDateKey: addCivilDays(test.today(), 27),
+      startDateKey,
+      endDateKey: addCivilDays(startDateKey, days - 1),
     }),
   );
   if (calendar.status !== "calendar") throw new Error("Expected the Calendar");
@@ -135,5 +135,72 @@ describe("the Calendar after End Plan", () => {
     await test.activate();
 
     expect((await read(test)).endedPlan).toBeNull();
+  });
+
+  it("shows no ended Plan after a Plan that finished on its own, though an earlier one was ended", async () => {
+    const { test, planId } = await sentPlan();
+    await end(test, planId);
+    await test.drain.kick();
+    await test.activate();
+    await createPlanLifecycleRepository(test.store, {
+      newId: () => test.identity.newUlid(),
+    }).completeExpired({ todayDateKey: addCivilDays(test.today(), 400), nowMs: test.now() });
+    expect((await test.creation["plan.list"]({})).active).toBeNull();
+
+    expect((await read(test)).endedPlan).toBeNull();
+  });
+
+  it("shows no ended Plan while the Plan that replaced the old one is active", async () => {
+    const { test } = await sentPlan();
+    await test.activate();
+    await test.drain.kick();
+
+    const calendar = await read(test);
+    expect(calendar.plan).not.toBeNull();
+    expect(calendar.endedPlan).toBeNull();
+  });
+
+  it("keeps the first-run card for a Plan ended before the counts were kept, or with no cleanup", async () => {
+    const { test, planId } = await sentPlan();
+    await end(test, planId);
+    await test.drain.kick();
+    await test.store.run(
+      "UPDATE plan_reconciliation_job SET removed_workouts=NULL,kept_workouts=NULL WHERE plan_id=?",
+      [planId],
+    );
+    expect((await read(test)).endedPlan).toBeNull();
+
+    await test.store.run("DELETE FROM plan_reconciliation_job WHERE plan_id=?", [planId]);
+    expect((await read(test)).endedPlan).toBeNull();
+  });
+
+  it("lists only the kept workouts in the range read, and counts a kept one it cannot show", async () => {
+    const { test, planId, later } = await sentPlan();
+    const [first, second] = later;
+    if (first === undefined || second === undefined) throw new Error("Expected later workouts");
+    test.calendar.editByAthlete(first.id, { name: "My own ride" });
+    test.calendar.editByAthlete(second.id, { name: "My own second ride" });
+    await test.drain.kick();
+    await end(test, planId);
+    await test.drain.kick();
+
+    const around = (dateKey: number) => read(test, dateKey, 1);
+    expect((await around(first.dateKey)).endedPlan?.kept.map((kept) => kept.name)).toEqual([
+      "My own ride",
+    ]);
+    expect((await around(addCivilDays(test.today(), 60))).endedPlan).toEqual({
+      summary: { removed: later.length - 2, kept: 2 },
+      kept: [],
+    });
+
+    await test.store.run(
+      `UPDATE plan_icu_copy SET state_json=json_remove(state_json,'$.lastSeen')
+       WHERE plan_id=? AND state_kind='kept-as-yours' AND date_key=?`,
+      [planId, first.dateKey],
+    );
+    expect((await read(test)).endedPlan).toEqual({
+      summary: { removed: later.length - 2, kept: 2 },
+      kept: [expect.objectContaining({ dateKey: second.dateKey, name: "My own second ride" })],
+    });
   });
 });

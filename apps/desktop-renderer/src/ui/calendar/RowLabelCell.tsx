@@ -130,7 +130,7 @@ export function RowLabelCell(props: {
         lines.push(say("plan.calendar.week.planned", { planned: text.duration(label.keptS) }));
       }
       if (label.count === 0) {
-        if (label.timing !== "past" && label.keptS === null) {
+        if (label.timing !== "past" && label.kept === 0) {
           lines.push(say("plan.calendar.week.nothingPlanned"));
         }
       } else if (label.timing === "current") {
