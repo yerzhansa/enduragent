@@ -9287,6 +9287,34 @@
     "activity.review.legacyKey.signIn": {
       "sourceHash": "bfd402b2f6f3812529b55596136d3a11c51616317e3b1cd999928e2d4eae7d3f",
       "translatedBy": "model"
+    },
+    "cli.startup.usageNotice": {
+      "sourceHash": "e3dfc0e75b4ec93df91e446aa2599a1ec253cd1aa2b89144e2a6c883b994d9a6",
+      "translatedBy": "model"
+    },
+    "cli.startup.usagePrivacy": {
+      "sourceHash": "9839cc03a837de1ec2f7dd68ad30616d2587d1662b25c3c11050b502c9436db6",
+      "translatedBy": "model"
+    },
+    "telegram.usage.on": {
+      "sourceHash": "93af2f34b13594fd2d6123521c9f2432132eda57759ff78ea25c6819e3f08478",
+      "translatedBy": "model"
+    },
+    "telegram.usage.off": {
+      "sourceHash": "5f498d69a54816ba7fa1ba9b6bf81d48a46c775b6e3ed5a05858588b88ddd205",
+      "translatedBy": "model"
+    },
+    "telegram.usage.offNoCheck": {
+      "sourceHash": "69eb9ac4130b22936a1c6346452e6797471b0295472276bfb07088382a99e7c1",
+      "translatedBy": "model"
+    },
+    "telegram.usage.ci": {
+      "sourceHash": "cdb5fdf0771f61a2f1a5af8666a6440b3a52599ac31b938e4c3cfe4fa2475fc9",
+      "translatedBy": "model"
+    },
+    "telegram.welcomeUsage": {
+      "sourceHash": "9d249ad422e4932a99fae0a25f520f7bb88f14b69534b885ba3d77eadb44d756",
+      "translatedBy": "model"
     }
   }
 }

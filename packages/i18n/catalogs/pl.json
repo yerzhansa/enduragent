@@ -2649,7 +2649,9 @@
       "unknownCommand": "Nieznane polecenie: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Użycie: {{binaryName}} [command]\n\nPolecenia:\n  {{setup}}                     Interaktywny konfigurator tworzący plik konfiguracji\n  {{version}}                   Pokaż obecną wersję\n  {{addSender}}       Zezwól użytkownikowi {{telegram}} o podanym identyfikatorze na kontakt z botem\n  {{removeSender}}    Cofnij wcześniej przyznany dostęp użytkownikowi {{telegram}}\n  {{listSenders}}              Pokaż obecną listę dozwolonych nadawców i znanych kandydatów z sesji\n  (brak)                    Uruchom agenta trenerskiego (tryb {{telegram}} lub CLI)\n\nOpcje:\n  {{help}}                    Pokaż tę pomoc",
       "usageUserid": "Użycie: {{binaryName}} {{command}} <userId>",
-      "userId": "  ID użytkownika:      {{capturedId}}"
+      "userId": "  ID użytkownika:      {{capturedId}}",
+      "usageNotice": "{{displayName}} wysyła anonimowe dane o użytkowaniu. Nigdy tekstu czatu ani danych treningowych. Wyłączenie: {{telemetryVariable}} lub {{doNotTrackVariable}}",
+      "usagePrivacy": "Dane o użytkowaniu: anonimowe, nigdy tekst czatu ani dane treningowe. Wyłączenie: {{telemetryVariable}} lub {{doNotTrackVariable}}. Co wysyłamy: {{url}}"
     },
     "update": {
       "installing": "Instalowanie {{package}}…",
@@ -2890,7 +2892,14 @@
       "sent": "Dzięki — otrzymaliśmy twoją notatkę.",
       "tooLong": "Zmniejsz notatkę do {{limit}} znaków lub mniej. Nic nie zostało wysłane.",
       "usage": "Wyślij /feedback, a potem swoją notatkę. Przykład: /feedback ekran planu jest trudny do odczytania."
-    }
+    },
+    "usage": {
+      "on": "[usage] Anonimowe dane o użytkowaniu są włączone. Nie jest wysyłany tekst wiadomości ani dane treningowe. Wyłączenie: {{telemetryVariable}} lub {{doNotTrackVariable}}",
+      "off": "[usage] Dane o użytkowaniu są wyłączone ({{variable}}). Codzienne sprawdzanie wersji nadal działa.",
+      "offNoCheck": "[usage] Dane o użytkowaniu są wyłączone ({{variable}}). Codzienne sprawdzanie wersji też jest wyłączone ({{checkVariable}}).",
+      "ci": "[usage] Dane o użytkowaniu są wyłączone w CI."
+    },
+    "welcomeUsage": "Ten bot wysyła anonimowe dane o użytkowaniu do {{product}}, np. ile wiadomości zostało wysłanych. Nigdy to, co piszesz, twój plan ani twoje jazdy. Osoba, która prowadzi tego bota, może to wyłączyć."
   },
   "desktop": {
     "credentials": {

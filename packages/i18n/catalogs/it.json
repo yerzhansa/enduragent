@@ -2519,7 +2519,9 @@
       "unknownCommand": "Comando sconosciuto: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Uso: {{binaryName}} [command]\n\nComandi:\n  {{setup}}                     Configurazione guidata interattiva per creare il file di configurazione\n  {{version}}                   Mostra la versione attuale\n  {{addSender}}       Autorizza un ID utente {{telegram}} a interagire con il bot\n  {{removeSender}}    Revoca un ID utente {{telegram}} precedentemente autorizzato\n  {{listSenders}}              Mostra l’elenco autorizzati e le sessioni candidate note\n  (nessuno)                 Avvia l’agente di coaching (modalità {{telegram}} o CLI)\n\nOpzioni:\n  {{help}}                    Mostra questo messaggio di aiuto",
       "usageUserid": "Uso: {{binaryName}} {{command}} <userId>",
-      "userId": "  ID utente:   {{capturedId}}"
+      "userId": "  ID utente:   {{capturedId}}",
+      "usageNotice": "{{displayName}} invia dati di utilizzo anonimi. Mai il testo della chat né i dati di allenamento. Disattiva: {{telemetryVariable}} o {{doNotTrackVariable}}",
+      "usagePrivacy": "Dati di utilizzo: anonimi, mai il testo della chat né i dati di allenamento. Disattiva: {{telemetryVariable}} o {{doNotTrackVariable}}. Cosa inviamo: {{url}}"
     },
     "update": {
       "installing": "Installazione di {{package}}...",
@@ -2748,7 +2750,14 @@
       "sent": "Grazie: abbiamo ricevuto la tua nota.",
       "tooLong": "Tieni la nota entro {{limit}} caratteri. Non è stato inviato nulla.",
       "usage": "Invia /feedback seguito dalla tua nota. Esempio: /feedback la schermata del piano è difficile da leggere."
-    }
+    },
+    "usage": {
+      "on": "[usage] I dati di utilizzo anonimi sono attivi. Non vengono inviati testo dei messaggi né dati di allenamento. Disattiva: {{telemetryVariable}} o {{doNotTrackVariable}}",
+      "off": "[usage] I dati di utilizzo sono disattivati ({{variable}}). Il controllo giornaliero della versione resta attivo.",
+      "offNoCheck": "[usage] I dati di utilizzo sono disattivati ({{variable}}). Anche il controllo giornaliero della versione è disattivato ({{checkVariable}}).",
+      "ci": "[usage] I dati di utilizzo sono disattivati sulla CI."
+    },
+    "welcomeUsage": "Questo bot invia dati di utilizzo anonimi a {{product}}, ad esempio quanti messaggi vengono inviati. Mai quello che scrivi, il tuo piano o le tue uscite. Chi gestisce questo bot può disattivarli."
   },
   "desktop": {
     "credentials": {

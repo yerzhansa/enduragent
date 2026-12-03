@@ -1,4 +1,4 @@
-import { telegramReleaseMessage } from "./telegram-copy.js";
+import { telegramReleaseMessage, telegramWelcomeText } from "./telegram-copy.js";
 import { languageKeyboard, parseLanguageCallback } from "./telegram-language-menu.js";
 import { GrammyError, InputFile, type Bot } from "grammy";
 import {
@@ -45,22 +45,6 @@ const DELIVERY_FAILURE_HINT = msg("telegram.error.delivery", {
 const GENERIC_TRANSPORT_APOLOGY = msg("telegram.error.transport");
 
 const SELF_UPDATE_MARKER_FAILURE = msg("telegram.update.prepareFailed", { command: "/update" });
-
-const buildWelcomeMessage = (updateDescription: string): Message =>
-  msg("telegram.welcome", {
-    product: "Cycling Coach",
-    service: "intervals.icu",
-    plan: "/plan",
-    workout: "/workout",
-    status: "/status",
-    review: "/review",
-    feedback: "/feedback",
-    sync: "/sync",
-    version: "/version",
-    whatsnew: "/whatsnew",
-    update: "/update",
-    updateDescription,
-  });
 
 const RESET_CAVEAT_NOTE = msg("telegram.session.resetCaveat");
 
@@ -192,7 +176,11 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
       updateDescription: telegramReleaseMessage(host.release.updateDescription),
     }).catch((error) => log.error("set_chat_commands_failed", error, {}));
   const welcomeFor = (book: Phrasebook): string =>
-    book.say(buildWelcomeMessage(releaseText(book, host.release.updateDescription)));
+    telegramWelcomeText(
+      book,
+      releaseText(book, host.release.updateDescription),
+      host.usage?.sharing() === true,
+    );
   const log = createSubsystemLogger("telegram", dataDir);
   const greeted = new Set<number>();
   const greetingChecks = new Map<number, Promise<void>>();
@@ -375,6 +363,7 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
     greetingChatId?: number;
     replyToMessageId?: number;
   }): void {
+    if (opts.command === "chat") host.usage?.recorder.record({ name: "message_sent" });
     dispatch(async () => {
       const phrasebook = opts.phrasebook;
       const stopHeartbeat = startTypingHeartbeat(
@@ -542,7 +531,10 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
       const chatId = `telegram:${ctx.chat.id}`;
       check = (async () => {
         const { hasSession } = await engine.hasSession({ chatId });
-        if (!hasSession) await ctx.reply(welcomeFor(phrasebook));
+        if (!hasSession) {
+          host.usage?.recorder.record({ name: "conversation_started" });
+          await ctx.reply(welcomeFor(phrasebook));
+        }
         greeted.add(ctx.chat.id);
       })();
       greetingChecks.set(ctx.chat.id, check);
@@ -648,6 +640,7 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
         })),
       ));
       resendCache.delete(chatId);
+      host.usage?.recorder.record({ name: "conversation_started" });
     } catch (err) {
       log.error("command_failed", err, { command: "start", chatId });
       await ctx.reply(phrasebook.say(msg("telegram.session.resetFailed", { command: "/start" })));

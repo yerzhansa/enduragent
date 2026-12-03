@@ -2454,7 +2454,9 @@
       "unknownCommand": "未知指令：{{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "用法：{{binaryName}} [command]\n\n指令：\n  {{setup}}                     透過互動式精靈建立設定檔\n  {{version}}                   顯示目前版本\n  {{addSender}}       授權 {{telegram}} 使用者 ID 與機器人互動\n  {{removeSender}}    撤銷先前授權的 {{telegram}} 使用者 ID\n  {{listSenders}}              顯示目前允許清單及已知候選對話\n  （無）                    啟動教練代理程式（{{telegram}} 或 CLI 模式）\n\n選項：\n  {{help}}                    顯示此說明訊息",
       "usageUserid": "用法：{{binaryName}} {{command}} <userId>",
-      "userId": "  使用者 ID：      {{capturedId}}"
+      "userId": "  使用者 ID：      {{capturedId}}",
+      "usageNotice": "{{displayName}} 會傳送匿名使用資料。絕不傳送聊天內容或訓練資料。關閉：{{telemetryVariable}} 或 {{doNotTrackVariable}}",
+      "usagePrivacy": "使用資料：匿名，絕不包含聊天內容或訓練資料。關閉：{{telemetryVariable}} 或 {{doNotTrackVariable}}。傳送的內容：{{url}}"
     },
     "update": {
       "installing": "正在安裝 {{package}}…",
@@ -2677,7 +2679,14 @@
       "sent": "謝謝，我們已收到你的備註。",
       "tooLong": "請將備註控制在 {{limit}} 個字元以內。未傳送任何內容。",
       "usage": "傳送 /feedback，後接你的備註。例如：/feedback 計畫畫面不好讀。"
-    }
+    },
+    "usage": {
+      "on": "[usage] 匿名使用資料已開啟。不會傳送訊息內容或訓練資料。關閉：{{telemetryVariable}} 或 {{doNotTrackVariable}}",
+      "off": "[usage] 使用資料已關閉（{{variable}}）。每日版本檢查仍會執行。",
+      "offNoCheck": "[usage] 使用資料已關閉（{{variable}}）。每日版本檢查也已關閉（{{checkVariable}}）。",
+      "ci": "[usage] 在 CI 上使用資料已關閉。"
+    },
+    "welcomeUsage": "此機器人會向 {{product}} 傳送匿名使用資料，例如傳送了多少則訊息。絕不傳送你寫的內容、你的計畫或你的騎乘。執行此機器人的人可以將其關閉。"
   },
   "desktop": {
     "credentials": {

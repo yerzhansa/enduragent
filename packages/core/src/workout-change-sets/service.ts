@@ -81,10 +81,16 @@ export interface WorkoutChangeSets {
   close(): Promise<void>;
 }
 
+export interface WorkoutChangeSetDecision {
+  readonly decision: "approved" | "rejected";
+  readonly workoutCount: number;
+}
+
 export async function openWorkoutChangeSets(input: {
   readonly dataDir: string;
   readonly client: CalendarClient;
   readonly timezone: string;
+  readonly onDecision?: (decision: WorkoutChangeSetDecision) => void;
 }): Promise<WorkoutChangeSets> {
   const account = await accountIdentity(input.client);
   const store = await openStore(input.dataDir, account);
@@ -95,7 +101,7 @@ export async function openWorkoutChangeSets(input: {
       if (closed) throw new Error("Workout approval service is closed.");
       return action();
     });
-    queue = next.catch(() => undefined);
+    queue = next.catch((error: unknown) => error);
     return next;
   }
   async function verifyAccount(): Promise<void> {
@@ -605,6 +611,8 @@ export async function openWorkoutChangeSets(input: {
         const state = record.state;
         if (request.action.kind === "cancel") {
           await save(record, { kind: "canceled", finished: state.finished });
+          if (state.mode === "approval")
+            input.onDecision?.({ decision: "rejected", workoutCount: state.pending.length });
           return {
             kind: "canceled",
             text: `${successes(state.finished, book)}${book.say("workouts.outcome.canceled")}`,
@@ -625,6 +633,8 @@ export async function openWorkoutChangeSets(input: {
             notice: state.notice,
           },
         );
+        if (state.mode === "approval")
+          input.onDecision?.({ decision: "approved", workoutCount: state.pending.length });
         let checked: Awaited<ReturnType<typeof preflight>>;
         try {
           checked = await preflight({

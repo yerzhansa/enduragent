@@ -2454,7 +2454,9 @@
       "unknownCommand": "不明なコマンド: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "使い方: {{binaryName}} [command]\n\nコマンド:\n  {{setup}}                     対話型セットアップで設定ファイルを作成\n  {{version}}                   現在のバージョンを表示\n  {{addSender}}       {{telegram}}のユーザーIDにボットの利用を許可\n  {{removeSender}}    許可済みの{{telegram}}ユーザーIDの権限を取り消し\n  {{listSenders}}              現在の許可リストと既知のセッション候補を表示\n  （なし）                    コーチングエージェントを起動（{{telegram}}またはCLIモード）\n\nオプション:\n  {{help}}                    このヘルプを表示",
       "usageUserid": "使い方: {{binaryName}} {{command}} <userId>",
-      "userId": "  ユーザーID:      {{capturedId}}"
+      "userId": "  ユーザーID:      {{capturedId}}",
+      "usageNotice": "{{displayName}}は匿名の利用データを送信します。チャットの本文やトレーニングデータは送信しません。オフにする: {{telemetryVariable}} または {{doNotTrackVariable}}",
+      "usagePrivacy": "利用データ: 匿名で、チャットの本文やトレーニングデータは含みません。オフにする: {{telemetryVariable}} または {{doNotTrackVariable}}。送信する内容: {{url}}"
     },
     "update": {
       "installing": "{{package}}をインストール中...",
@@ -2677,7 +2679,14 @@
       "sent": "ありがとうございます。メモを受け取りました。",
       "tooLong": "メモは{{limit}}文字以内にしてください。送信されていません。",
       "usage": "/feedback のあとにメモを送ってください。例: /feedback プラン画面が読みにくいです。"
-    }
+    },
+    "usage": {
+      "on": "[usage] 匿名の利用データはオンです。メッセージの本文やトレーニングデータは送信されません。オフにする: {{telemetryVariable}} または {{doNotTrackVariable}}",
+      "off": "[usage] 利用データはオフです（{{variable}}）。毎日のバージョン確認は引き続き実行されます。",
+      "offNoCheck": "[usage] 利用データはオフです（{{variable}}）。毎日のバージョン確認もオフです（{{checkVariable}}）。",
+      "ci": "[usage] CI では利用データはオフです。"
+    },
+    "welcomeUsage": "このボットは、送信されたメッセージの数など、匿名の利用データを{{product}}に送信します。あなたが書いた内容、プラン、ライドは送信しません。このボットの運営者はこれをオフにできます。"
   },
   "desktop": {
     "credentials": {
