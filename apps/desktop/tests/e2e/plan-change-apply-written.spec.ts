@@ -12,6 +12,15 @@ import {
 
 const MONDAY = 19980105;
 const TITLE = "Limit weekday duration";
+const WEEKDAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+] as const;
 
 function isoWeekday(dateKey: number): number {
   const day = new Date(`${isoDay(dateKey)}T00:00:00Z`).getUTCDay();
@@ -51,10 +60,12 @@ async function previewLimit(scenario: Scenario, event: PlanMirrorEvent): Promise
   await cell(scenario, event.dateKey).getByRole("button").click();
   await scenario.page
     .getByRole("dialog")
-    .getByRole("button", { name: "Ask the coach to change it", exact: true })
+    .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })
     .click();
   const composer = scenario.page.locator("#message");
-  await expect(composer).toHaveValue(/^Please change “/u);
+  await expect(composer).toHaveValue(
+    `Please change my ${WEEKDAYS[isoWeekday(event.dateKey) - 1]} rides:`,
+  );
   await composer.fill(text);
   await scenario.page.getByRole("button", { name: "Send message", exact: true }).click();
   await scenario.page
