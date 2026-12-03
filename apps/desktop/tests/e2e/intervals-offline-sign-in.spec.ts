@@ -7,7 +7,7 @@ import {
 import { TRAINING_CURRENT_ATHLETE_STATE } from "../helpers/training-current-athlete-state.js";
 
 const TOKEN = "o".repeat(43);
-const SAVED_INTERVALS_KEY = "s".repeat(43);
+const SAVED_INTERVALS_KEY = `intervals-oauth:${"s".repeat(43)}`;
 const NOT_IN_USE_TEXT = "connected right now, so nothing was synced";
 
 interface ScriptRequest {

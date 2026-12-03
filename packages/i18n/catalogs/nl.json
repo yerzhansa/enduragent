@@ -354,6 +354,10 @@
           "valueWatts_other": "{{part}} {{count}} watt"
         },
         "noteLine": "Plaats en officiële tijd staan niet in het bestand van de rit. Zet ze in je notitie als je wilt dat de coach ze kent."
+      },
+      "legacyKey": {
+        "body": "Synchroniseren is gepauzeerd: geplakte API-sleutels werken niet meer. Meld je aan met {{intervals}} om te blijven synchroniseren. Je ritten en controles blijven hier.",
+        "signIn": "Aanmelden"
       }
     }
   },
@@ -1212,7 +1216,8 @@
         "missing": "Verbind of importeer ritbestanden.",
         "notWorking": "Aangemeld, maar werkt nog niet",
         "rejected": "{{intervals}} accepteert de aanmelding niet meer. Meld je opnieuw aan om te blijven synchroniseren.",
-        "savedRides": "Ritten opgeslagen op {{computer}} · verbind om nieuwe te synchroniseren"
+        "savedRides": "Ritten opgeslagen op {{computer}} · verbind om nieuwe te synchroniseren",
+        "legacyKey": "Meld je aan met {{intervals}} om te blijven synchroniseren. Je ritten blijven op {{computer}}."
       },
       "tooltip": {
         "body": "Een gratis trainingssite waar je ritten al staan. {{product}} leest ze daar in plaats van rechtstreeks verbinding te maken met de fabrikant van je horloge of fietscomputer. Je hebt een gratis account nodig waaraan je horloge of fietscomputer is gekoppeld. Meld je daarna hier aan.",
@@ -1223,7 +1228,19 @@
       },
       "waiting": "Wachten op browser…",
       "waitingHint": "Rond het af in je browser. {{product}} gaat vanzelf verder zodra je toegang geeft.",
-      "signInAgain": "Opnieuw aanmelden"
+      "signInAgain": "Opnieuw aanmelden",
+      "signInShort": "Aanmelden",
+      "legacyTitle": "Meld je aan om te blijven synchroniseren",
+      "legacyHint": "{{product}} synchroniseert niet meer met een geplakte API-sleutel. Meld je in plaats daarvan aan met {{intervals}}. Je ritten, trainingsschema’s, controles en notities blijven op {{computer}}.",
+      "signInAgainTitle": "Opnieuw aanmelden bij {{intervals}}",
+      "disclosure": {
+        "title": "Wat {{product}} met {{intervals}} doet",
+        "reads": "Leest je ritten, welzijnsgegevens, agenda en sportinstellingen, zoals FTP en zones.",
+        "writes": "Schrijft alleen trainingen die je goedkeurt en een FTP die je bevestigt.",
+        "ai": "Stuurt de trainingscijfers die een antwoord nodig heeft naar de AI voor je coach, onder de voorwaarden van die dienst. {{product}} gebruikt je gegevens nooit om AI te trainen.",
+        "keeps": "Houdt je ritten op {{computer}}. Verbreek hier op elk moment de verbinding, of verwijder de toegang van {{product}} in je {{intervals}}-instellingen.",
+        "privacy": "Privacybeleid"
+      }
     }
   },
   "shell": {
@@ -1255,7 +1272,8 @@
         "now": "Nu synchroniseren",
         "retry": "Opnieuw proberen",
         "unavailable": "Synchronisatie niet beschikbaar",
-        "signInAgain": "Opnieuw aanmelden"
+        "signInAgain": "Opnieuw aanmelden",
+        "signIn": "Aanmelden"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -1266,7 +1284,8 @@
         "synced": "Trainingsgegevens gesynchroniseerd",
         "syncing": "Synchroniseren",
         "unavailable": "Trainingsgegevens niet beschikbaar",
-        "signInRejected": "{{intervals}} vraagt je opnieuw aan te melden"
+        "signInRejected": "{{intervals}} vraagt je opnieuw aan te melden",
+        "legacyKey": "Meld je aan bij {{intervals}} om te blijven synchroniseren"
       },
       "message": {
         "external": "{{message}}",

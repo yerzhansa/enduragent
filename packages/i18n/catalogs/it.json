@@ -354,6 +354,10 @@
           "valueWatts_other": "{{part}} {{count}} watt"
         },
         "noteLine": "Piazzamento e tempo ufficiale non sono nel file dell’uscita. Aggiungili alla tua nota se vuoi che il coach li conosca."
+      },
+      "legacyKey": {
+        "body": "La sincronizzazione è in pausa: le chiavi API incollate non funzionano più. Accedi con {{intervals}} per continuare la sincronizzazione. Le tue uscite e revisioni restano qui.",
+        "signIn": "Accedi"
       }
     }
   },
@@ -1212,7 +1216,8 @@
         "missing": "Collega o importa i file delle uscite.",
         "notWorking": "Accesso effettuato, ma non funziona ancora",
         "rejected": "{{intervals}} non accetta più l’accesso. Accedi di nuovo per continuare la sincronizzazione.",
-        "savedRides": "Uscite salvate su {{computer}} · collega per sincronizzare le nuove"
+        "savedRides": "Uscite salvate su {{computer}} · collega per sincronizzare le nuove",
+        "legacyKey": "Accedi con {{intervals}} per continuare la sincronizzazione. Le tue uscite restano su {{computer}}."
       },
       "tooltip": {
         "body": "Un sito gratuito per l’allenamento che contiene già le tue uscite. {{product}} le legge da lì anziché comunicare direttamente con il fornitore del tuo orologio o ciclocomputer. Ti serve un account gratuito a cui collegare l’orologio o il ciclocomputer, poi accedi qui.",
@@ -1223,7 +1228,19 @@
       },
       "waiting": "In attesa del browser…",
       "waitingHint": "Completa la procedura nel browser. {{product}} prosegue da solo appena autorizzi l’accesso.",
-      "signInAgain": "Accedi di nuovo"
+      "signInAgain": "Accedi di nuovo",
+      "signInShort": "Accedi",
+      "legacyTitle": "Accedi per continuare la sincronizzazione",
+      "legacyHint": "{{product}} non sincronizza più con una chiave API incollata. Accedi invece con {{intervals}}. Le tue uscite, i piani, le revisioni e le note restano su {{computer}}.",
+      "signInAgainTitle": "Accedi di nuovo a {{intervals}}",
+      "disclosure": {
+        "title": "Cosa fa {{product}} con {{intervals}}",
+        "reads": "Legge le tue uscite, i dati di benessere, il calendario e le impostazioni sportive, come FTP e zone.",
+        "writes": "Scrive solo gli allenamenti che approvi e un FTP che confermi.",
+        "ai": "Invia i dati di allenamento necessari a una risposta all’IA che fa funzionare il tuo coach, secondo i termini di quel servizio. {{product}} non usa mai i tuoi dati per addestrare un’IA.",
+        "keeps": "Tiene le tue uscite su {{computer}}. Disconnetti qui quando vuoi, oppure rimuovi l’accesso di {{product}} nelle impostazioni di {{intervals}}.",
+        "privacy": "Informativa sulla privacy"
+      }
     }
   },
   "shell": {
@@ -1255,7 +1272,8 @@
         "now": "Sincronizza ora",
         "retry": "Riprova",
         "unavailable": "Sincronizzazione non disponibile",
-        "signInAgain": "Accedi di nuovo"
+        "signInAgain": "Accedi di nuovo",
+        "signIn": "Accedi"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -1266,7 +1284,8 @@
         "synced": "Dati di allenamento sincronizzati",
         "syncing": "Sincronizzazione",
         "unavailable": "Dati di allenamento non disponibili",
-        "signInRejected": "{{intervals}} richiede un nuovo accesso"
+        "signInRejected": "{{intervals}} richiede un nuovo accesso",
+        "legacyKey": "Accedi a {{intervals}} per continuare la sincronizzazione"
       },
       "message": {
         "external": "{{message}}",

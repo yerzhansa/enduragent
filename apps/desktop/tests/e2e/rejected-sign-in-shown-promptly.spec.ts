@@ -8,7 +8,7 @@ import {
 import { TRAINING_CURRENT_ATHLETE_STATE } from "../helpers/training-current-athlete-state.js";
 
 const TOKEN = "r".repeat(43);
-const SAVED_INTERVALS_KEY = "k".repeat(43);
+const SAVED_INTERVALS_KEY = `intervals-oauth:${"k".repeat(43)}`;
 const ONE_MINUTE_MS = 60_000;
 
 interface ScriptRequest {

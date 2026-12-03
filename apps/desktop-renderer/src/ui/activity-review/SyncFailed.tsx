@@ -4,7 +4,7 @@ import { TriangleAlert } from "lucide-react";
 import { useRef, type ReactElement } from "react";
 import { setManualSyncFocusTarget } from "../../state/manual-sync-focus";
 import { useEnduragentStore } from "../../state/store";
-import { intervalsSignInNeedsRenewal } from "../../state/sync-slice";
+import { intervalsPastedKeyRetired, intervalsSignInNeedsRenewal } from "../../state/sync-slice";
 import { useReviewText } from "./review-text";
 
 export function SyncFailed(): ReactElement | null {
@@ -13,9 +13,10 @@ export function SyncFailed(): ReactElement | null {
   const sync = useEnduragentStore((store) => store.sync);
   const actions = useEnduragentStore((store) => store.syncActions);
   const signInExpired = useEnduragentStore(intervalsSignInNeedsRenewal);
+  const pastedKey = useEnduragentStore(intervalsPastedKeyRetired);
   const setActiveView = useEnduragentStore((store) => store.setActiveView);
   const retry = useRef<HTMLButtonElement>(null);
-  if (sync.failedAtMs === undefined) return null;
+  if (sync.failedAtMs === undefined || pastedKey) return null;
   return (
     <div
       className="mx-5 my-3 flex flex-none flex-wrap items-center gap-2.5 rounded-card border border-warn bg-warn/10 px-3.5 py-2.5 text-sm"

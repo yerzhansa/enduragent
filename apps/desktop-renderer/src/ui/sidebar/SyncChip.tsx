@@ -10,7 +10,7 @@ import {
 } from "../../state/manual-sync-focus";
 import { setupSignInBlocked } from "../../state/onboarding-slice";
 import { useEnduragentStore } from "../../state/store";
-import { intervalsSignInNeedsRenewal } from "../../state/sync-slice";
+import { intervalsPastedKeyRetired, intervalsSignInNeedsRenewal } from "../../state/sync-slice";
 import type { TrainingContextViewState } from "../../training-context/controller";
 import {
   sourceRestrictionSummary,
@@ -56,23 +56,31 @@ const SIGN_IN_REJECTED_HEADLINE = msg("sidebar.sync.headline.signInRejected", {
   intervals: "Intervals.icu",
 });
 
+const PASTED_KEY_HEADLINE = msg("sidebar.sync.headline.legacyKey", {
+  intervals: "Intervals.icu",
+});
+
 export function SyncChip(): ReactElement {
   const { say, format } = usePhrasebook();
   const training = useEnduragentStore((store) => store.training);
   const sync = useEnduragentStore((store) => store.sync);
   const actions = useEnduragentStore((store) => store.syncActions);
   const setActiveView = useEnduragentStore((store) => store.setActiveView);
-  const onboardingActions = useEnduragentStore((store) => store.onboardingActions);
+  const requestIntervalsSignIn = useEnduragentStore((store) => store.requestIntervalsSignIn);
   const setupBusy = useEnduragentStore(setupSignInBlocked);
-  const signInRejected = useEnduragentStore(intervalsSignInNeedsRenewal) && !sync.busy;
+  const keyRetired = useEnduragentStore(intervalsPastedKeyRetired);
+  const renewalNeeded = useEnduragentStore(intervalsSignInNeedsRenewal);
+  const pastedKey = keyRetired && !sync.busy;
+  const signInRejected = !keyRetired && renewalNeeded && !sync.busy;
+  const signInNeeded = pastedKey || signInRejected;
   const chip = useRef<HTMLButtonElement>(null);
   const wrapper = useRef<HTMLDivElement>(null);
-  const status = signInRejected ? "attention" : syncChipStatus(training, sync);
+  const status = signInNeeded ? "attention" : syncChipStatus(training, sync);
   const restriction = sourceRestrictionSummary(sync.droppedActivities, "STRAVA");
   const formattedCount = format.number(restriction?.count ?? 0, { useGrouping: false });
   const message = manualSyncStatusMessage(sync, formattedCount);
   const detail =
-    signInRejected || message === null || sync.message === SYNC_RUNNING_COPY ? null : say(message);
+    signInNeeded || message === null || sync.message === SYNC_RUNNING_COPY ? null : say(message);
   const action = sync.busy
     ? null
     : say(
@@ -80,8 +88,10 @@ export function SyncChip(): ReactElement {
           ? msg("sidebar.sync.action.again")
           : manualSyncActionMessage(sync.label),
       );
-  const headline = say(signInRejected ? SIGN_IN_REJECTED_HEADLINE : HEADLINE[status]);
-  const statusAnnouncement = detail ?? (sync.busy || signInRejected ? headline : null);
+  const headline = say(
+    pastedKey ? PASTED_KEY_HEADLINE : signInRejected ? SIGN_IN_REJECTED_HEADLINE : HEADLINE[status],
+  );
+  const statusAnnouncement = detail ?? (sync.busy || signInNeeded ? headline : null);
   const restrictionVars = { count: restriction?.count ?? 0, formattedCount, source: "Strava" };
   const restrictionLabel =
     restriction === null
@@ -207,18 +217,15 @@ export function SyncChip(): ReactElement {
             }
           />
         )}
-        {signInRejected ? (
+        {signInNeeded ? (
           <button
             type="button"
             className="pointer-events-auto mt-px block cursor-pointer border-0 bg-transparent p-0 text-left font-sans text-xs text-brand underline-offset-2 hover:underline disabled:cursor-default disabled:text-ink-3 disabled:no-underline"
-            data-sync-sign-in-again=""
+            {...(pastedKey ? { "data-sync-sign-in": "" } : { "data-sync-sign-in-again": "" })}
             disabled={setupBusy}
-            onClick={() => {
-              setActiveView("settings");
-              onboardingActions?.connectTrainingData();
-            }}
+            onClick={requestIntervalsSignIn}
           >
-            {say("sidebar.sync.action.signInAgain")}
+            {say(pastedKey ? "sidebar.sync.action.signIn" : "sidebar.sync.action.signInAgain")}
           </button>
         ) : action === null ? null : (
           <span

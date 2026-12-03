@@ -360,6 +360,10 @@
           "valueWatts_other": "{{part}} {{count}} wata"
         },
         "noteLine": "Miejsca i oficjalnego czasu nie ma w pliku przejazdu. Dodaj je do swojej notatki, jeśli chcesz, żeby trener o nich wiedział."
+      },
+      "legacyKey": {
+        "body": "Synchronizacja jest wstrzymana: wklejone klucze API już nie działają. Zaloguj się przez {{intervals}}, aby dalej synchronizować. Twoje przejazdy i przeglądy zostają tutaj.",
+        "signIn": "Zaloguj się"
       }
     }
   },
@@ -1224,7 +1228,8 @@
         "missing": "Połącz lub zaimportuj pliki przejazdów.",
         "notWorking": "Zalogowano, ale jeszcze nie działa",
         "rejected": "{{intervals}} przestał akceptować logowanie. Zaloguj się ponownie, aby dalej synchronizować.",
-        "savedRides": "Przejazdy zapisane na {{computer}} · połącz, aby synchronizować nowe"
+        "savedRides": "Przejazdy zapisane na {{computer}} · połącz, aby synchronizować nowe",
+        "legacyKey": "Zaloguj się przez {{intervals}}, aby dalej synchronizować. Twoje przejazdy zostają na {{computer}}."
       },
       "tooltip": {
         "body": "Bezpłatny serwis treningowy, który przechowuje już twoje przejazdy. {{product}} odczytuje je stamtąd zamiast łączyć się bezpośrednio z dostawcą zegarka lub licznika rowerowego. Potrzebujesz bezpłatnego konta z połączonym zegarkiem lub licznikiem rowerowym. Następnie zaloguj się tutaj.",
@@ -1235,7 +1240,19 @@
       },
       "waiting": "Oczekiwanie na przeglądarkę…",
       "waitingHint": "Dokończ w przeglądarce. {{product}} przejdzie dalej samodzielnie, gdy zatwierdzisz dostęp.",
-      "signInAgain": "Zaloguj się ponownie"
+      "signInAgain": "Zaloguj się ponownie",
+      "signInShort": "Zaloguj się",
+      "legacyTitle": "Zaloguj się, aby dalej synchronizować",
+      "legacyHint": "{{product}} nie synchronizuje już za pomocą wklejonego klucza API. Zamiast tego zaloguj się przez {{intervals}}. Twoje przejazdy, plany, przeglądy i notatki zostają na {{computer}}.",
+      "signInAgainTitle": "Zaloguj się ponownie do {{intervals}}",
+      "disclosure": {
+        "title": "Co {{product}} robi z {{intervals}}",
+        "reads": "Odczytuje twoje przejazdy, dane o samopoczuciu, kalendarz i ustawienia sportowe, takie jak FTP i strefy.",
+        "writes": "Zapisuje tylko zatwierdzone przez ciebie treningi i potwierdzone przez ciebie FTP.",
+        "ai": "Wysyła liczby treningowe potrzebne do odpowiedzi do AI obsługującego twojego trenera, zgodnie z warunkami tej usługi. {{product}} nigdy nie używa twoich danych do trenowania AI.",
+        "keeps": "Przechowuje twoje przejazdy na {{computer}}. W każdej chwili rozłącz tutaj albo usuń dostęp {{product}} w ustawieniach {{intervals}}.",
+        "privacy": "Polityka prywatności"
+      }
     }
   },
   "shell": {
@@ -1267,7 +1284,8 @@
         "now": "Synchronizuj teraz",
         "retry": "Spróbuj ponownie",
         "unavailable": "Synchronizacja niedostępna",
-        "signInAgain": "Zaloguj się ponownie"
+        "signInAgain": "Zaloguj się ponownie",
+        "signIn": "Zaloguj się"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -1278,7 +1296,8 @@
         "synced": "Dane treningowe zsynchronizowane",
         "syncing": "Synchronizowanie",
         "unavailable": "Dane treningowe niedostępne",
-        "signInRejected": "{{intervals}} wymaga ponownego zalogowania"
+        "signInRejected": "{{intervals}} wymaga ponownego zalogowania",
+        "legacyKey": "Zaloguj się do {{intervals}}, aby dalej synchronizować"
       },
       "message": {
         "external": "{{message}}",

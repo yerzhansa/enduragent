@@ -420,7 +420,7 @@ type OnboardingLlmSelectionResult =
     };
 
 type CredentialState = "missing" | "configured" | "re-prompt";
-type CredentialRuntimeState = "active" | "stored-inactive" | "failed";
+type CredentialRuntimeState = "active" | "stored-inactive" | "failed" | "retired";
 
 interface CredentialSlotStatus {
   readonly slot: DesktopCredentialSlot;

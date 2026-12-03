@@ -351,6 +351,10 @@
           "valueWatts_other": "{{part}} {{count}}ワット"
         },
         "noteLine": "順位と公式タイムはライドのファイルに含まれていません。コーチに知らせたい場合は、メモに追加してください。"
+      },
+      "legacyKey": {
+        "body": "同期を一時停止しています。貼り付けたAPIキーは使えなくなりました。同期を続けるには{{intervals}}でサインインしてください。ライドと確認はここに残ります。",
+        "signIn": "サインイン"
       }
     }
   },
@@ -1206,7 +1210,8 @@
         "missing": "接続するか、ライドファイルをインポートしてください。",
         "notWorking": "サインイン済みですが、まだ使用できません",
         "rejected": "{{intervals}}がサインインを受け付けなくなりました。同期を続けるには、もう一度サインインしてください。",
-        "savedRides": "ライドは{{computer}}に保存済み · 接続すると新しいライドを同期します"
+        "savedRides": "ライドは{{computer}}に保存済み · 接続すると新しいライドを同期します",
+        "legacyKey": "同期を続けるには{{intervals}}でサインインしてください。ライドは{{computer}}に残ります。"
       },
       "tooltip": {
         "body": "ライドを保存できる無料のトレーニングサイトです。{{product}}はウォッチやサイクルコンピュータのメーカーに直接接続せず、このサイトからライドを読み取ります。ウォッチやサイクルコンピュータを接続した無料アカウントが必要です。そのうえで、ここでサインインしてください。",
@@ -1217,7 +1222,19 @@
       },
       "waiting": "ブラウザの操作を待機中…",
       "waitingHint": "ブラウザで操作を完了してください。アクセスを許可すると、{{product}}が自動的に続行します。",
-      "signInAgain": "もう一度サインイン"
+      "signInAgain": "もう一度サインイン",
+      "signInShort": "サインイン",
+      "legacyTitle": "同期を続けるにはサインイン",
+      "legacyHint": "{{product}}は貼り付けたAPIキーでは同期しなくなりました。代わりに{{intervals}}でサインインしてください。ライド、プラン、確認、メモは{{computer}}に残ります。",
+      "signInAgainTitle": "{{intervals}}にもう一度サインイン",
+      "disclosure": {
+        "title": "{{product}}が{{intervals}}で行うこと",
+        "reads": "ライド、ウェルネス、カレンダー、FTPやゾーンなどのスポーツ設定を読み取ります。",
+        "writes": "書き込むのは、承認したワークアウトと確認したFTPだけです。",
+        "ai": "返信に必要なトレーニングの数値を、コーチに使用するAIへ、そのサービスの規約のもとで送信します。{{product}}がデータをAIの学習に使うことはありません。",
+        "keeps": "ライドは{{computer}}に保存されます。ここでいつでも接続を解除できます。{{intervals}}の設定で{{product}}のアクセスを削除することもできます。",
+        "privacy": "プライバシーポリシー"
+      }
     }
   },
   "shell": {
@@ -1249,7 +1266,8 @@
         "now": "今すぐ同期",
         "retry": "再試行",
         "unavailable": "同期を利用できません",
-        "signInAgain": "もう一度サインイン"
+        "signInAgain": "もう一度サインイン",
+        "signIn": "サインイン"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -1260,7 +1278,8 @@
         "synced": "トレーニングデータを同期済み",
         "syncing": "同期中",
         "unavailable": "トレーニングデータを利用できません",
-        "signInRejected": "{{intervals}}への再サインインが必要です"
+        "signInRejected": "{{intervals}}への再サインインが必要です",
+        "legacyKey": "同期を続けるには{{intervals}}にサインインしてください"
       },
       "message": {
         "external": "{{message}}",

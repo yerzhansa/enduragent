@@ -354,6 +354,10 @@
           "valueWatts_other": "{{part}} {{count}} watt"
         },
         "noteLine": "Placering og officiel tid er ikke med i turens fil. Tilføj dem i din note, hvis du vil have, at træneren skal kende dem."
+      },
+      "legacyKey": {
+        "body": "Synkroniseringen er sat på pause: indsatte API-nøgler virker ikke længere. Log ind med {{intervals}} for at blive ved med at synkronisere. Dine ture og gennemgange bliver her.",
+        "signIn": "Log ind"
       }
     }
   },
@@ -1212,7 +1216,8 @@
         "missing": "Opret forbindelse, eller importér turfiler.",
         "notWorking": "Logget ind, men virker ikke endnu",
         "rejected": "{{intervals}} accepterer ikke længere dit login. Log ind igen for at blive ved med at synkronisere.",
-        "savedRides": "Ture gemt på {{computer}} · opret forbindelse for at synkronisere nye"
+        "savedRides": "Ture gemt på {{computer}} · opret forbindelse for at synkronisere nye",
+        "legacyKey": "Log ind med {{intervals}} for at blive ved med at synkronisere. Dine ture bliver på {{computer}}."
       },
       "tooltip": {
         "body": "En gratis træningsside, der allerede har dine ture. {{product}} læser dem derfra i stedet for at kontakte producenten af dit ur eller din cykelcomputer direkte. Du skal bruge en gratis konto med dit ur eller din cykelcomputer tilknyttet og derefter logge ind her.",
@@ -1223,7 +1228,19 @@
       },
       "waiting": "Venter på browser…",
       "waitingHint": "Gør det færdigt i din browser. {{product}} fortsætter af sig selv, når du giver adgang.",
-      "signInAgain": "Log ind igen"
+      "signInAgain": "Log ind igen",
+      "signInShort": "Log ind",
+      "legacyTitle": "Log ind for at blive ved med at synkronisere",
+      "legacyHint": "{{product}} synkroniserer ikke længere med en indsat API-nøgle. Log ind med {{intervals}} i stedet. Dine ture, træningsplaner, gennemgange og noter bliver på {{computer}}.",
+      "signInAgainTitle": "Log ind på {{intervals}} igen",
+      "disclosure": {
+        "title": "Hvad {{product}} gør med {{intervals}}",
+        "reads": "Læser dine ture, wellness, kalender og sportsindstillinger, fx FTP og zoner.",
+        "writes": "Skriver kun træninger, som du godkender, og en FTP, som du bekræfter.",
+        "ai": "Sender de træningstal, et svar kræver, til den AI, der driver din træner, under den tjenestes vilkår. {{product}} bruger aldrig dine data til at træne AI.",
+        "keeps": "Gemmer dine ture på {{computer}}. Afbryd forbindelsen her når som helst, eller fjern adgangen for {{product}} i dine {{intervals}}-indstillinger.",
+        "privacy": "Privatlivspolitik"
+      }
     }
   },
   "shell": {
@@ -1255,7 +1272,8 @@
         "now": "Synkroniser nu",
         "retry": "Prøv igen",
         "unavailable": "Synkronisering er utilgængelig",
-        "signInAgain": "Log ind igen"
+        "signInAgain": "Log ind igen",
+        "signIn": "Log ind"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -1266,7 +1284,8 @@
         "synced": "Træningsdata synkroniseret",
         "syncing": "Synkroniserer",
         "unavailable": "Træningsdata er utilgængelige",
-        "signInRejected": "{{intervals}} kræver, at du logger ind igen"
+        "signInRejected": "{{intervals}} kræver, at du logger ind igen",
+        "legacyKey": "Log ind på {{intervals}} for at blive ved med at synkronisere"
       },
       "message": {
         "external": "{{message}}",

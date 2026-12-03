@@ -137,6 +137,7 @@ afterEach(() => {
     settings: EMPTY_SETTINGS_SURFACE,
     settingsPorts: null,
     intervalsSignInRejected: false,
+    intervalsSignInRequested: false,
   });
 });
 
@@ -736,7 +737,7 @@ describe("Intervals.icu sign-in renewal in the sync chip", () => {
     },
   } as const;
 
-  it("shows the amber sign-in headline and a Sign in again link that starts sign-in in Settings", async () => {
+  it("shows the amber sign-in headline and a Sign in again link that opens sign-in in Settings", async () => {
     const user = userEvent.setup();
     const request = vi.fn();
     const connectTrainingData = vi.fn();
@@ -768,7 +769,52 @@ describe("Intervals.icu sign-in renewal in the sync chip", () => {
     await user.click(screen.getByRole("button", { name: "Sign in again" }));
 
     expect(useEnduragentStore.getState().activeView).toBe("settings");
-    expect(connectTrainingData).toHaveBeenCalledOnce();
+    expect(useEnduragentStore.getState().intervalsSignInRequested).toBe(true);
+    expect(connectTrainingData).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("asks a pasted-key athlete to sign in, with no failure detail", async () => {
+    const user = userEvent.setup();
+    const request = vi.fn();
+    const connectTrainingData = vi.fn();
+    useEnduragentStore.setState({
+      syncActions: { request, refreshQuietly: vi.fn() },
+      onboarding: {
+        ...CONNECTED_ONBOARDING,
+        wizard: {
+          ...CONNECTED_ONBOARDING.wizard,
+          credentialRuntimeStatus: {
+            ...CONNECTED_ONBOARDING.wizard.credentialRuntimeStatus,
+            "intervals-icu": "retired",
+          },
+        },
+      },
+      onboardingActions: { connectTrainingData } as never,
+      sync: toManualSyncViewState({
+        status: "failed",
+        operation: 1,
+        kind: "not-in-use",
+        retryable: true,
+      }),
+    });
+    render(<Sidebar />);
+
+    expect(chip()).toHaveAttribute("data-status", "attention");
+    expect(chipSurface().querySelector("[data-sync-headline]")).toHaveTextContent(
+      "Sign in to Intervals.icu to keep syncing",
+    );
+    expect(chipSurface().querySelector("[data-sync-detail]")).toHaveTextContent(
+      "Sign in to Intervals.icu to keep syncing",
+    );
+    expect(chipSurface().querySelector("[data-sync-action]")).toBeNull();
+    expect(chipSurface().querySelector("[data-sync-sign-in-again]")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(useEnduragentStore.getState().activeView).toBe("settings");
+    expect(useEnduragentStore.getState().intervalsSignInRequested).toBe(true);
+    expect(connectTrainingData).not.toHaveBeenCalled();
     expect(request).not.toHaveBeenCalled();
   });
 

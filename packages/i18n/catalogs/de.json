@@ -354,6 +354,10 @@
           "valueWatts_other": "{{part}} {{count}} Watt"
         },
         "noteLine": "Platzierung und offizielle Zeit stehen nicht in der Datei der Fahrt. Trag sie in deine Notiz ein, wenn der Coach sie kennen soll."
+      },
+      "legacyKey": {
+        "body": "Die Synchronisierung ist pausiert: Eingefügte API-Schlüssel funktionieren nicht mehr. Melde dich mit {{intervals}} an, damit weiter synchronisiert wird. Deine Fahrten und Auswertungen bleiben hier.",
+        "signIn": "Anmelden"
       }
     }
   },
@@ -1212,7 +1216,8 @@
         "missing": "Verbinden oder Fahrtdateien importieren.",
         "notWorking": "Angemeldet, funktioniert aber noch nicht",
         "rejected": "{{intervals}} akzeptiert die Anmeldung nicht mehr. Melde dich erneut an, damit weiter synchronisiert wird.",
-        "savedRides": "Fahrten auf {{computer}} gespeichert · verbinde, um neue zu synchronisieren"
+        "savedRides": "Fahrten auf {{computer}} gespeichert · verbinde, um neue zu synchronisieren",
+        "legacyKey": "Melde dich mit {{intervals}} an, damit weiter synchronisiert wird. Deine Fahrten bleiben auf {{computer}}."
       },
       "tooltip": {
         "body": "Eine kostenlose Trainingswebsite, auf der deine Fahrten bereits gespeichert sind. {{product}} liest sie von dort, statt direkt auf den Anbieter deiner Uhr oder deines Radcomputers zuzugreifen. Du benötigst ein kostenloses Konto, mit dem deine Uhr oder dein Radcomputer verbunden ist. Melde dich dann hier an.",
@@ -1223,7 +1228,19 @@
       },
       "waiting": "Warten auf den Browser…",
       "waitingHint": "Schließe den Vorgang in deinem Browser ab. {{product}} macht von selbst weiter, sobald du den Zugriff freigibst.",
-      "signInAgain": "Erneut anmelden"
+      "signInAgain": "Erneut anmelden",
+      "signInShort": "Anmelden",
+      "legacyTitle": "Anmelden, um weiter zu synchronisieren",
+      "legacyHint": "{{product}} synchronisiert nicht mehr mit einem eingefügten API-Schlüssel. Melde dich stattdessen mit {{intervals}} an. Deine Fahrten, Pläne, Auswertungen und Notizen bleiben auf {{computer}}.",
+      "signInAgainTitle": "Erneut bei {{intervals}} anmelden",
+      "disclosure": {
+        "title": "Was {{product}} mit {{intervals}} macht",
+        "reads": "Liest deine Fahrten, Wellness-Daten, deinen Kalender und deine Sporteinstellungen, etwa FTP und Zonen.",
+        "writes": "Schreibt nur Trainings, die du freigibst, und eine FTP, die du bestätigst.",
+        "ai": "Sendet die Trainingswerte, die eine Antwort braucht, an die KI für deinen Coach, zu den Bedingungen dieses Dienstes. {{product}} nutzt deine Daten nie, um KI zu trainieren.",
+        "keeps": "Behält deine Fahrten auf {{computer}}. Trenne die Verbindung hier jederzeit oder entferne den Zugriff von {{product}} in deinen {{intervals}}-Einstellungen.",
+        "privacy": "Datenschutzerklärung"
+      }
     }
   },
   "shell": {
@@ -1255,7 +1272,8 @@
         "now": "Jetzt synchronisieren",
         "retry": "Erneut versuchen",
         "unavailable": "Synchronisierung nicht verfügbar",
-        "signInAgain": "Erneut anmelden"
+        "signInAgain": "Erneut anmelden",
+        "signIn": "Anmelden"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -1266,7 +1284,8 @@
         "synced": "Trainingsdaten synchronisiert",
         "syncing": "Wird synchronisiert",
         "unavailable": "Trainingsdaten nicht verfügbar",
-        "signInRejected": "{{intervals}} braucht eine erneute Anmeldung"
+        "signInRejected": "{{intervals}} braucht eine erneute Anmeldung",
+        "legacyKey": "Bei {{intervals}} anmelden, um weiter zu synchronisieren"
       },
       "message": {
         "external": "{{message}}",

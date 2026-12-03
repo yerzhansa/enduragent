@@ -354,6 +354,10 @@
           "valueWatts_other": "{{part}} {{count}} wattia"
         },
         "noteLine": "Sijoitus ja virallinen aika eivät ole lenkin tiedostossa. Lisää ne muistiinpanoosi, jos haluat valmentajan tietävän ne."
+      },
+      "legacyKey": {
+        "body": "Synkronointi on keskeytetty: liitetyt API-avaimet eivät enää toimi. Kirjaudu palvelulla {{intervals}}, jotta synkronointi jatkuu. Lenkkisi ja tarkastelusi pysyvät tässä.",
+        "signIn": "Kirjaudu"
       }
     }
   },
@@ -1212,7 +1216,8 @@
         "missing": "Yhdistä tai tuo lenkkitiedostoja.",
         "notWorking": "Kirjautunut, mutta ei vielä toimi",
         "rejected": "{{intervals}} ei enää hyväksy kirjautumista. Kirjaudu uudelleen, jotta synkronointi jatkuu.",
-        "savedRides": "Lenkit tallennettu tietokoneelle {{computer}} · yhdistä, niin uudet synkronoidaan"
+        "savedRides": "Lenkit tallennettu tietokoneelle {{computer}} · yhdistä, niin uudet synkronoidaan",
+        "legacyKey": "Kirjaudu palvelulla {{intervals}}, jotta synkronointi jatkuu. Lenkkisi pysyvät tietokoneella {{computer}}."
       },
       "tooltip": {
         "body": "Maksuton harjoittelusivusto, johon lenkkisi on jo tallennettu. {{product}} lukee ne sieltä sen sijaan, että ottaisi suoraan yhteyttä kellosi tai pyörätietokoneesi valmistajaan. Tarvitset maksuttoman tilin, johon kellosi tai pyörätietokoneesi on yhdistetty. Kirjaudu sitten sisään täällä.",
@@ -1223,7 +1228,19 @@
       },
       "waiting": "Odotetaan selainta…",
       "waitingHint": "Viimeistele selaimessasi. {{product}} jatkaa itsestään, kun hyväksyt käyttöoikeuden.",
-      "signInAgain": "Kirjaudu uudelleen"
+      "signInAgain": "Kirjaudu uudelleen",
+      "signInShort": "Kirjaudu",
+      "legacyTitle": "Kirjaudu, jotta synkronointi jatkuu",
+      "legacyHint": "{{product}} ei enää synkronoi liitetyllä API-avaimella. Kirjaudu sen sijaan palvelulla {{intervals}}. Lenkkisi, suunnitelmasi, tarkastelusi ja muistiinpanosi pysyvät tietokoneella {{computer}}.",
+      "signInAgainTitle": "Kirjaudu uudelleen palveluun {{intervals}}",
+      "disclosure": {
+        "title": "Mitä {{product}} tekee palvelun {{intervals}} kanssa",
+        "reads": "Lukee lenkkisi, hyvinvointitiedot, kalenterin ja lajiasetukset, kuten FTP:n ja alueet.",
+        "writes": "Kirjoittaa vain hyväksymiäsi harjoituksia ja vahvistamasi FTP:n.",
+        "ai": "Lähettää vastauksen tarvitsemat harjoitusluvut valmentajasi käyttämälle tekoälylle kyseisen palvelun ehtojen mukaisesti. {{product}} ei koskaan käytä tietojasi tekoälyn kouluttamiseen.",
+        "keeps": "Pitää lenkkisi tietokoneella {{computer}}. Katkaise yhteys täällä milloin tahansa tai poista sovelluksen {{product}} käyttöoikeus palvelun {{intervals}} asetuksista.",
+        "privacy": "Tietosuojaseloste"
+      }
     }
   },
   "shell": {
@@ -1255,7 +1272,8 @@
         "now": "Synkronoi nyt",
         "retry": "Yritä uudelleen",
         "unavailable": "Synkronointi ei ole käytettävissä",
-        "signInAgain": "Kirjaudu uudelleen"
+        "signInAgain": "Kirjaudu uudelleen",
+        "signIn": "Kirjaudu"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -1266,7 +1284,8 @@
         "synced": "Harjoitustiedot synkronoitu",
         "syncing": "Synkronoidaan",
         "unavailable": "Harjoitustiedot eivät ole käytettävissä",
-        "signInRejected": "{{intervals}} pyytää kirjautumaan uudelleen"
+        "signInRejected": "{{intervals}} pyytää kirjautumaan uudelleen",
+        "legacyKey": "Kirjaudu palveluun {{intervals}}, jotta synkronointi jatkuu"
       },
       "message": {
         "external": "{{message}}",
