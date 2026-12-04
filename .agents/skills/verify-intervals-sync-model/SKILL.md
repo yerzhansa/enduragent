@@ -85,7 +85,7 @@ Read every counterexample, and every passing run you want to show someone, with 
 
 1. Run the check before your change. Note the result.
 2. Make the change. Run the check again. It will say STALE for the functions you touched.
-3. If your change flips one of the facts, `facts.ts` must read the new value from the code. The patterns for facts that are not fixed yet name what each fix was expected to add: `onConnectionOpen` in the sync coordinator (413), `signInRetry.observe(` in main's `reapplyCredential` (410), `"skipped-no-credential"` in the coordinator (410), `abortActiveWindow` in `store-runtime.ts` (412), `interruptedQuietly` in the coordinator (426). If your code uses other names, change the pattern in the same pull request.
+3. If your change flips one of the facts, `facts.ts` must read the new value from the code. The patterns for facts that are not fixed yet name what each fix was expected to add: `onConnectionOpen` in the sync coordinator (413), `signInRetry.observe(` in main's `reapplyCredential` (410), `"skipped-no-credential"` in the coordinator (410), `abortActiveWindow` in `store-runtime.ts` (412), `quietRun = { status: "interrupted" }` and `begin(true, quietRun.status === "interrupted")` in the coordinator (426). If your code uses other names, change the pattern in the same pull request.
 4. If the model's steps no longer match the code, change the action in the model (`model/CoachConnection.tla` or `model/RideRetirement.tla`) and its comment. Keep one model step per indivisible step in the code.
 5. Set the constants in the model's `.cfg` to the values the check printed.
 6. Commit the code. Re-read each STALE function against its action. Only when the model describes the code, run `node .agents/skills/verify-intervals-sync-model/scripts/check.ts --confirm`. It refuses while covered files have uncommitted changes or any problem remains. It records the fingerprints and the sync commit (the `main` commit when the covered files match it, else your head). Put that commit on the "Sync commit" line above and commit both.
@@ -103,7 +103,7 @@ Each model action and the code it describes. `references/coverage.json` fingerpr
 | `AnalysisTimesOut` | `client.ts` the call's timer and `timeOut`; `call-timeouts.ts` `"plan.calendar": 30_000` |
 | `CoachAnswersStaleAnalysis` | `client.ts` `handleTerminal` (an unknown id latches a protocol fault); `activity-review/wiring.ts` `startActivityReview` and `activity-review/ride-detail-controller.ts` `createRideDetailController` (drops a stale read by generation) |
 | `ProviderReconnects` | `coach-client.ts` `createDesktopCoachClientProvider`; `apps/desktop-renderer/src/intervals-sign-in-health.ts` `follow` and `refresh` |
-| `AthletePressesSync`, `WindowSettlesRejectedSync`, `WindowRereadsSyncState`, `WindowPublishesSyncResult`, `Shown` | `apps/desktop-renderer/src/training-sync.ts` `createTrainingSyncCoordinator` (`quietRun`, `publish`, `interrupted`); `training-context/manual-sync.ts` `toManualSyncViewState` |
+| `AthletePressesSync`, `WindowSettlesRejectedSync`, `WindowRereadsSyncState`, `WindowPublishesSyncResult`, `Shown` | `apps/desktop-renderer/src/training-sync.ts` `createTrainingSyncCoordinator` (`quietRun`, `publish`, `interrupted`, `reask`); `training-context/manual-sync.ts` `toManualSyncViewState` |
 | `AthleteConfirmsFtp` | `apps/desktop-renderer/src/activity-review/wiring.ts` `written`; `boot.ts` `refreshQuietly` |
 | `WindowStartsRefresh`, `TrainingRefreshLands` | `apps/desktop-renderer/src/boot.ts` `refreshTrainingContext`; `training-context/controller.ts` `fetchState` |
 | `AthleteOpensAnalysis`, `AthleteChangesRide`, `CoachAnswersAnalysis` | `apps/desktop-renderer/src/activity-review/wiring.ts` `startActivityReview`; `apps/desktop-renderer/src/activity-review/ride-detail-controller.ts` `createRideDetailController` |
@@ -114,8 +114,8 @@ Each model action and the code it describes. `references/coverage.json` fingerpr
 | `CoachAppliesClear`, `CoachDeadlinePasses`, `MainClientTimesOut` | `operations.ts` `configureRuntime` and `RUNTIME_CONFIGURATION_DEADLINE_MS` (30 s less 5 s); `call-timeouts.ts` `configureRuntime: 30_000` |
 | `ReplyRuns` (in `CoachAppliesClear`, `ApplyStoredSignIn`) | `packages/coach/src/runtime-bundle.ts` `replace` (`busy-replying`); `composition.ts` `changesNothing ? "wait" : "refuse"` |
 | `ApplyStoredSignIn`, `RetryFires` | `apps/desktop/src/main/credential-runtime.ts` `reapplyStoredCredential`; `index.ts` `reapplyCredential`; `intervals-sign-in-retry.ts` `observe`; `packages/coach/src/composition.ts` `assertIntervalsOwner` call |
-| `LaunchReappliesSignIn` | `apps/desktop/src/main/index.ts` `await vault.reapplyConfigured()`; `credential-vault.ts` `reapplyConfigured` |
-| `AthleteRetriesSavedKeys` | `credential-vault.ts` `retryFailed` |
+| `LaunchReappliesSignIn` | `apps/desktop/src/main/index.ts` `await vault.reapplyConfigured()`; `credential-vault.ts` `reapplyConfigured` (`replay` of every stored slot) |
+| `AthleteRetriesSavedKeys` | `credential-vault.ts` `retryFailed` (`replay` of the failed slots) |
 | `AthleteDisconnects`, `MainFinishesDisconnect` | `credential-runtime.ts` `clearCredential` (a refusal throws `CredentialRuntimeRefusal`); `credential-vault.ts` `deleteCredential` (`if (shouldClearRuntime)`, refused `runtime-unavailable` on `busy-replying`) |
 
 RideRetirement:
@@ -157,6 +157,7 @@ Left out:
 - Protocol faults on the sync call itself, which publish "Sync unavailable".
 - The 24-hour sync call timeout, and `runWindow` joining a running window (the model queues it, which only adds orders).
 - `getRuntimeConfig` waiting behind a queued clear (part of issue 412).
+- A stored intervals.icu value that is a pasted API key. `replay` marks it retired and never applies it (PR 1386). The model's stored sign-in is a browser sign-in.
 
 RideRetirement verifies every order of: the athlete deleting any ride on intervals.icu, uploading a deleted ride's file again (a new id, the same bytes), moving a ride to before the window or days passing so a ride ages out (1 of the two), writing a verdict or note, up to 3 syncs (each a fetch that is complete, a complete-looking list that leaves rides out, partial or failed; then the import and the store transaction; then the reconcile, which asks about at most `MaxChecks` = 1 of the rides the list left out (the code asks up to 8), with a store failure possible after the import), 1 history audit that lists every ride intervals.icu has, and 1 later rebuild. Each ride the reconcile asks about gets a not-found answer if intervals.icu no longer has it, or its answer if it does, and any subset of them gets no clear answer instead. Any subset of the rides it answers with may fail to land. intervals.icu answers not found for a ride it still has at most once (`MaxWrongAnswers`), so the rules about a wrongly hidden ride stay reachable. Three rides start synced: two in the window, one older. About 18.1 million states.
 
