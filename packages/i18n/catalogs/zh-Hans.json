@@ -395,6 +395,40 @@
       "unavailable": "语言偏好设置不可用"
     },
     "preferences": "偏好设置",
+    "privacy": {
+      "bot": "此开关也适用于此应用运行的 Telegram 机器人。",
+      "more": "完整列表见隐私页面",
+      "never": {
+        "keys": "API 密钥、登录令牌或密码",
+        "messages": "你或教练写的内容",
+        "name": "你的姓名或邮箱。不存在 {{product}} 账号。",
+        "plan": "你的计划",
+        "title": "绝不发送",
+        "training": "你的骑行、功率、心率或其他训练数据"
+      },
+      "sent": {
+        "checkIn": "每天一次，即使此开关已关闭：包含应用版本、OS 和随机 ID 的状态信号",
+        "fields": "每项都附带：随机安装 ID、应用版本、OS 和所在国家/地区",
+        "freeModel": "何时提供免费模型，以及何时使用免费模型",
+        "ip": "所在国家/地区根据 IP 地址确定。我们的服务器读取后会删除该 IP。",
+        "messages": "发送了多少条消息，绝不包括消息内容",
+        "pages": "应用何时打开，以及打开了哪些页面",
+        "replies": "每条教练回复的服务商和模型、以 token 计的长度、耗时，以及是否完成",
+        "steps": "何时连接 AI 服务商或 intervals.icu、开始聊天、制定计划、批准或拒绝训练更改，或打开活动回顾",
+        "telegram": "连接、配对或移除 Telegram 机器人时，以及你使用了哪些机器人命令，绝不包括命令后输入的内容",
+        "title": "我们发送的内容"
+      },
+      "title": "隐私",
+      "usage": {
+        "managed": "由于此电脑上设置了 {{variable}}，此项已关闭。仅每天发送一次状态信号。请在 {{product}} 外更改。",
+        "managedNoCheckIn": "由于此电脑上设置了 {{variable}}，此项已关闭。每日状态信号也已关闭（{{checkInVariable}}）。请在 {{product}} 外更改。",
+        "off": "已关闭。仅每天发送一次状态信号，包含应用版本、OS 和一个随机 ID。",
+        "offNoCheckIn": "已关闭。每日状态信号也已关闭（{{variable}}）。",
+        "on": "匿名统计，帮助我们了解需要改进的地方。",
+        "title": "共享使用数据"
+      },
+      "where": "数据会经由我们的服务器发送到位于美国的 PostHog。"
+    },
     "units": {
       "detail": "距离和体重会遵循此设置。骑行功率体重比仍使用W/kg。",
       "displayUnits": "显示单位",
@@ -1116,7 +1150,7 @@
       "trainingDataRequired": "请连接 {{intervalsLower}}，或导入至少一个骑行文件。",
       "unsafeBackend": "应用无法通过当前存储后端安全地存储该密钥。"
     },
-    "footerNote": "所有内容都会保留在 {{computer}} 上。",
+    "footerNote": "你的训练数据会保留在 {{computer}} 上。",
     "heading": "请先启用教练，再开始聊天",
     "import": {
       "available": "本地资料库导入：已导入 {{imported}} 项，已隔离 {{quarantined}} 项。教练可以访问活动及其数据流。",
@@ -1235,6 +1269,16 @@
         "keeps": "你的骑行保留在 {{computer}} 上。你可以随时在此断开连接，或在 {{intervals}} 设置中移除 {{product}} 的访问权限。",
         "privacy": "隐私政策"
       }
+    },
+    "usage": {
+      "details": "我们发送的内容",
+      "later": "可随时在设置 › 隐私中更改。",
+      "managed": "由于此电脑上设置了 {{variable}}，使用数据已关闭。",
+      "notice": "{{product}} 会发送匿名使用数据，例如打开了哪些页面，以便我们了解需要改进的地方。绝不发送你的消息、计划、骑行或密钥。",
+      "off": "使用数据已关闭。仅每天发送一次状态信号，包含应用版本、OS 和一个随机 ID。",
+      "offNoCheckIn": "使用数据已关闭。每日状态信号也已关闭（{{variable}}）。",
+      "turnOff": "关闭",
+      "turnOn": "重新开启"
     }
   },
   "shell": {
@@ -1879,6 +1923,17 @@
       "label": "与教练的对话",
       "request": "计划请求"
     },
+    "usage": {
+      "body": "例如打开了哪些页面，以便我们了解需要改进的地方。绝不发送你的消息、计划、骑行或密钥。",
+      "details": "我们发送的内容",
+      "later": "可随时在设置 › 隐私中更改。",
+      "off": "使用数据已关闭。仅每天发送一次状态信号，包含应用版本、OS 和一个随机 ID。",
+      "offNoCheckIn": "使用数据已关闭。每日状态信号也已关闭（{{variable}}）。",
+      "ok": "好的",
+      "title": "{{product}} 现在会发送匿名使用数据",
+      "turnOff": "关闭",
+      "undo": "撤销"
+    },
     "view": {
       "closeContext": "关闭",
       "confirmation": "训练更改需要你的确认。",
@@ -2456,7 +2511,9 @@
       "unknownCommand": "未知命令：{{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "用法：{{binaryName}} [command]\n\n命令：\n  {{setup}}                     通过交互式向导创建配置文件\n  {{version}}                   显示当前版本\n  {{addSender}}       授权 {{telegram}} 用户 ID 与机器人互动\n  {{removeSender}}    撤销之前授权的 {{telegram}} 用户 ID\n  {{listSenders}}              显示当前允许名单及已知候选对话\n  （无）                    启动教练智能体（{{telegram}} 或 CLI 模式）\n\n选项：\n  {{help}}                    显示此帮助信息",
       "usageUserid": "用法：{{binaryName}} {{command}} <userId>",
-      "userId": "  用户 ID：      {{capturedId}}"
+      "userId": "  用户 ID：      {{capturedId}}",
+      "usageNotice": "{{displayName}} 会发送匿名使用数据。绝不发送聊天内容或训练数据。关闭：{{telemetryVariable}} 或 {{doNotTrackVariable}}",
+      "usagePrivacy": "使用数据：匿名，绝不包含聊天内容或训练数据。关闭：{{telemetryVariable}} 或 {{doNotTrackVariable}}。发送的内容：{{url}}"
     },
     "update": {
       "installing": "正在安装 {{package}}…",
@@ -2679,7 +2736,14 @@
       "sent": "谢谢，我们已收到你的备注。",
       "tooLong": "请将备注控制在 {{limit}} 个字符以内。未发送任何内容。",
       "usage": "发送 /feedback，后接你的备注。例如：/feedback 计划界面不好读。"
-    }
+    },
+    "usage": {
+      "on": "[usage] 匿名使用数据已开启。不会发送消息内容或训练数据。关闭：{{telemetryVariable}} 或 {{doNotTrackVariable}}",
+      "off": "[usage] 使用数据已关闭（{{variable}}）。每日版本检查仍会运行。",
+      "offNoCheck": "[usage] 使用数据已关闭（{{variable}}）。每日版本检查也已关闭（{{checkVariable}}）。",
+      "ci": "[usage] 在 CI 上使用数据已关闭。"
+    },
+    "welcomeUsage": "此机器人会向 {{product}} 发送匿名使用数据，例如发送了多少条消息。绝不发送你写的内容、你的计划或你的骑行。运行此机器人的人可以将其关闭。"
   },
   "desktop": {
     "credentials": {

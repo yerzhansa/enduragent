@@ -29,6 +29,7 @@ import { createSettingsSlice, settingsMutationActive, type SettingsSlice } from 
 import { createSyncSlice, type SyncSlice } from "./sync-slice";
 import { createTrainingSlice, type TrainingSlice } from "./training-slice";
 import { createTrainingExportSlice, type TrainingExportSlice } from "./training-export-slice";
+import { createUsageSlice, type UsageSlice } from "./usage-slice";
 
 export interface EnduragentState
   extends
@@ -48,7 +49,8 @@ export interface EnduragentState
     TrainingExportSlice,
     SyncSlice,
     RideImportSlice,
-    OnboardingSlice {
+    OnboardingSlice,
+    UsageSlice {
   readonly activeView: ViewId;
   readonly paletteId: string;
   readonly appearance: Appearance;
@@ -88,6 +90,7 @@ export const useEnduragentStore = create<EnduragentState>((set, get, api) => ({
   ...createSyncSlice(set, get, api),
   ...createRideImportSlice(set, get, api),
   ...createOnboardingSlice(set, get, api),
+  ...createUsageSlice(set, get, api),
   activeView: "chat",
   paletteId: readStoredPaletteId(),
   appearance: readStoredAppearance(),

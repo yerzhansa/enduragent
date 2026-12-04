@@ -76,7 +76,16 @@ function git(...args: string[]): string {
 
 function commit(message: string): string {
   git("add", "-A");
-  git(...FIXTURE_AUTHOR, "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", message);
+  git(
+    ...FIXTURE_AUTHOR,
+    "-c",
+    "commit.gpgsign=false",
+    "commit",
+    "-q",
+    "--no-verify",
+    "-m",
+    message,
+  );
   return git("rev-parse", "HEAD");
 }
 
@@ -92,7 +101,10 @@ function startHistory(files: Readonly<Record<string, string>>): string {
 }
 
 function longFile(lines: number): string {
-  return Array.from({ length: lines }, (_, index) => `export const line${index} = ${index};\n`).join("");
+  return Array.from(
+    { length: lines },
+    (_, index) => `export const line${index} = ${index};\n`,
+  ).join("");
 }
 
 describe("scanSource comments", () => {
@@ -158,7 +170,10 @@ const SOURCE_FILE = "packages/a/src/job.ts";
 const TEST_FILE = "packages/a/src/job.test.ts";
 const GATE = "if (!(error instanceof Error)) throw error;";
 
-function swallowCounts(source: string, file = SOURCE_FILE): { rejection: number; disguised: number } {
+function swallowCounts(
+  source: string,
+  file = SOURCE_FILE,
+): { rejection: number; disguised: number } {
   const counts = scanSource(file, source);
   return {
     rejection: counts["swallowed-rejection"]?.[file] ?? 0,
@@ -389,8 +404,14 @@ describe("countOxlintDiagnostics", () => {
         { code: "eslint(no-empty)", filename: "packages/a/src/a.ts" },
         { code: "typescript(no-non-null-assertion)", filename: "packages/a/tests/a.test.ts" },
         { code: "eslint(no-restricted-globals)", filename: "apps/desktop-renderer/src/ui/a.tsx" },
-        { code: "eslint(no-restricted-properties)", filename: "apps/desktop-renderer/src/ui/a.tsx" },
-        { code: "eslint(no-restricted-globals)", filename: "apps/desktop-renderer/src/stores/a.ts" },
+        {
+          code: "eslint(no-restricted-properties)",
+          filename: "apps/desktop-renderer/src/ui/a.tsx",
+        },
+        {
+          code: "eslint(no-restricted-globals)",
+          filename: "apps/desktop-renderer/src/stores/a.ts",
+        },
         { code: "unicorn(no-useless-spread)", filename: "packages/a/src/a.ts" },
       ]),
     ).toEqual({
@@ -577,7 +598,8 @@ describe("measure and main on a fixture repository", () => {
 describe("changed files and the baseline guard", () => {
   const COMMENT_GUIDANCE =
     "move the rationale to the PR description or an ADR, and make the code say it through names and structure";
-  const CHANGED_FILE_ACTION = "this PR changes the file, so remove every violation of this rule in it";
+  const CHANGED_FILE_ACTION =
+    "this PR changes the file, so remove every violation of this rule in it";
   const SHRINK_ONLY = "the baseline may only shrink; fix the code instead";
   const NOTED = "packages/a/src/noted.ts";
   const PLAIN = "packages/a/src/plain.ts";
@@ -802,6 +824,18 @@ describe("format check on changed files", () => {
     const base = startHistory({ [TARGET]: UNFORMATTED });
     write(TARGET, FORMATTED);
     expect(runMain([tempDir], { BASE_SHA: base })).toMatchObject({ code: 0, errors: [] });
+  });
+
+  it("fails an unformatted untracked new file before git add", () => {
+    const base = startHistory({ "packages/a/src/clean.ts": FORMATTED });
+    const untracked = "packages/a/src/new-file.ts";
+    write(untracked, UNFORMATTED);
+    const { code, errors } = runMain([tempDir], { BASE_SHA: base });
+    expect(code).toBe(1);
+    expect(errors).toEqual([
+      "check-code-quality: 1 violation(s) in changed files:",
+      `  ${untracked}  format  run \`pnpm exec oxfmt ${untracked}\`, because this PR changes the file`,
+    ]);
   });
 
   it("leaves changed files under tools out of the format check", () => {

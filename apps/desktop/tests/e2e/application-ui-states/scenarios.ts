@@ -223,7 +223,7 @@ async function prepareSettingsControl(
       const values = Array.from(page.querySelectorAll("h2")).map(
         (heading) => (heading.textContent ?? "").replace(/\\s+/gu, " ").trim(),
       );
-      return values.length === 10 ? values : false;
+      return values.length === 11 ? values : false;
     })()`,
     "the complete Settings page",
   );
@@ -236,6 +236,7 @@ async function prepareSettingsControl(
     "Spending",
     "Preferences",
     "Palette",
+    "Privacy",
     "Application",
     "Danger",
   ]);

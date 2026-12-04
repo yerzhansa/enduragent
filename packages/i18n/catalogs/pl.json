@@ -404,6 +404,40 @@
       "unavailable": "Ustawienie języka jest niedostępne"
     },
     "preferences": "Preferencje",
+    "privacy": {
+      "bot": "Przełącznik obejmuje też bota Telegram uruchamianego przez tę aplikację.",
+      "more": "Pełna lista na stronie o prywatności",
+      "never": {
+        "keys": "Klucze API, tokeny logowania lub hasła",
+        "messages": "To, co piszesz ty lub trener",
+        "name": "Twoje imię lub adres e-mail. Nie ma konta {{product}}.",
+        "plan": "Twój plan",
+        "title": "Czego nigdy nie wysyłamy",
+        "training": "Twoje jazdy, moc, tętno lub inne dane treningowe"
+      },
+      "sent": {
+        "checkIn": "Raz dziennie, nawet gdy ten przełącznik jest wyłączony: sygnał z wersją aplikacji, twoim OS i losowym ID",
+        "fields": "Z każdym z nich: losowe ID instalacji, wersja aplikacji, twój OS i twój kraj",
+        "freeModel": "Kiedy proponowany jest darmowy model i kiedy jest używany",
+        "ip": "Twój kraj jest ustalany na podstawie adresu IP. Nasz serwer go odczytuje, a potem usuwa IP.",
+        "messages": "Ile wiadomości wysyłasz, nigdy ich treść",
+        "pages": "Kiedy aplikacja się otwiera i które strony otwierasz",
+        "replies": "Dla każdej odpowiedzi trenera: dostawca i model, jej długość w tokenach, ile trwała i czy się zakończyła",
+        "steps": "Kiedy łączysz dostawcę AI lub intervals.icu, zaczynasz czat, tworzysz plan, zatwierdzasz lub odrzucasz zmiany treningów albo otwierasz Przegląd aktywności",
+        "telegram": "Gdy łączysz, parujesz lub usuwasz bota Telegram, i których poleceń bota używasz, nigdy tego, co wpisujesz po nich",
+        "title": "Co wysyłamy"
+      },
+      "title": "Prywatność",
+      "usage": {
+        "managed": "Wyłączone, ponieważ na tym komputerze ustawiono {{variable}}. Nadal wysyłany jest tylko codzienny sygnał. Zmień to poza {{product}}.",
+        "managedNoCheckIn": "Wyłączone, ponieważ na tym komputerze ustawiono {{variable}}. Codzienny sygnał też jest wyłączony ({{checkInVariable}}). Zmień to poza {{product}}.",
+        "off": "Wyłączone. Nadal wysyłany jest tylko codzienny sygnał: wersja aplikacji, twój OS i losowe ID.",
+        "offNoCheckIn": "Wyłączone. Codzienny sygnał też jest wyłączony ({{variable}}).",
+        "on": "Anonimowe liczby, które pokazują nam, co poprawić.",
+        "title": "Udostępniaj dane o użytkowaniu"
+      },
+      "where": "Dane trafiają przez nasz serwer do PostHog w USA."
+    },
     "units": {
       "detail": "Dystans i masa ciała są wyświetlane zgodnie z tym ustawieniem. Stosunek mocy do masy w kolarstwie pozostaje w W/kg.",
       "displayUnits": "Jednostki wyświetlania",
@@ -1131,7 +1165,7 @@
       "trainingDataRequired": "Połącz {{intervalsLower}} lub zaimportuj co najmniej jeden plik przejazdu.",
       "unsafeBackend": "Aplikacja nie może bezpiecznie przechowywać tego klucza w obecnym magazynie."
     },
-    "footerNote": "Wszystko pozostaje na {{computer}}.",
+    "footerNote": "Twoje dane treningowe pozostają na {{computer}}.",
     "heading": "Uruchom trenera, zanim zaczniesz rozmawiać",
     "import": {
       "available": "Import do lokalnej biblioteki: zaimportowano {{imported}}. Poddano kwarantannie {{quarantined}}. Trener ma dostęp do aktywności i strumieni danych.",
@@ -1253,6 +1287,16 @@
         "keeps": "Przechowuje twoje przejazdy na {{computer}}. W każdej chwili rozłącz tutaj albo usuń dostęp {{product}} w ustawieniach {{intervals}}.",
         "privacy": "Polityka prywatności"
       }
+    },
+    "usage": {
+      "details": "Co wysyłamy",
+      "later": "Możesz to zmienić w dowolnej chwili w Ustawienia › Prywatność.",
+      "managed": "Dane o użytkowaniu są wyłączone, ponieważ na tym komputerze ustawiono {{variable}}.",
+      "notice": "{{product}} wysyła anonimowe dane o użytkowaniu, np. które strony otwierasz, abyśmy wiedzieli, co poprawić. Nigdy nie wysyła twoich wiadomości, planu, jazd ani kluczy.",
+      "off": "Dane o użytkowaniu są wyłączone. Nadal wysyłany jest tylko codzienny sygnał: wersja aplikacji, twój OS i losowe ID.",
+      "offNoCheckIn": "Dane o użytkowaniu są wyłączone. Codzienny sygnał też jest wyłączony ({{variable}}).",
+      "turnOff": "Wyłącz",
+      "turnOn": "Włącz ponownie"
     }
   },
   "shell": {
@@ -1929,6 +1973,17 @@
       },
       "label": "Rozmowa z trenerem",
       "request": "Prośba dotycząca planu"
+    },
+    "usage": {
+      "body": "Np. które strony otwierasz, abyśmy wiedzieli, co poprawić. Nigdy twoich wiadomości, planu, jazd ani kluczy.",
+      "details": "Co wysyłamy",
+      "later": "Zmień to w dowolnej chwili w Ustawienia › Prywatność.",
+      "off": "Dane o użytkowaniu są wyłączone. Nadal wysyłany jest tylko codzienny sygnał: wersja aplikacji, twój OS i losowe ID.",
+      "offNoCheckIn": "Dane o użytkowaniu są wyłączone. Codzienny sygnał też jest wyłączony ({{variable}}).",
+      "ok": "OK",
+      "title": "{{product}} wysyła teraz anonimowe dane o użytkowaniu",
+      "turnOff": "Wyłącz",
+      "undo": "Cofnij"
     },
     "view": {
       "closeContext": "Zamknij",
@@ -2651,7 +2706,9 @@
       "unknownCommand": "Nieznane polecenie: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Użycie: {{binaryName}} [command]\n\nPolecenia:\n  {{setup}}                     Interaktywny konfigurator tworzący plik konfiguracji\n  {{version}}                   Pokaż obecną wersję\n  {{addSender}}       Zezwól użytkownikowi {{telegram}} o podanym identyfikatorze na kontakt z botem\n  {{removeSender}}    Cofnij wcześniej przyznany dostęp użytkownikowi {{telegram}}\n  {{listSenders}}              Pokaż obecną listę dozwolonych nadawców i znanych kandydatów z sesji\n  (brak)                    Uruchom agenta trenerskiego (tryb {{telegram}} lub CLI)\n\nOpcje:\n  {{help}}                    Pokaż tę pomoc",
       "usageUserid": "Użycie: {{binaryName}} {{command}} <userId>",
-      "userId": "  ID użytkownika:      {{capturedId}}"
+      "userId": "  ID użytkownika:      {{capturedId}}",
+      "usageNotice": "{{displayName}} wysyła anonimowe dane o użytkowaniu. Nigdy tekstu czatu ani danych treningowych. Wyłączenie: {{telemetryVariable}} lub {{doNotTrackVariable}}",
+      "usagePrivacy": "Dane o użytkowaniu: anonimowe, nigdy tekst czatu ani dane treningowe. Wyłączenie: {{telemetryVariable}} lub {{doNotTrackVariable}}. Co wysyłamy: {{url}}"
     },
     "update": {
       "installing": "Instalowanie {{package}}…",
@@ -2892,7 +2949,14 @@
       "sent": "Dzięki — otrzymaliśmy twoją notatkę.",
       "tooLong": "Zmniejsz notatkę do {{limit}} znaków lub mniej. Nic nie zostało wysłane.",
       "usage": "Wyślij /feedback, a potem swoją notatkę. Przykład: /feedback ekran planu jest trudny do odczytania."
-    }
+    },
+    "usage": {
+      "on": "[usage] Anonimowe dane o użytkowaniu są włączone. Nie jest wysyłany tekst wiadomości ani dane treningowe. Wyłączenie: {{telemetryVariable}} lub {{doNotTrackVariable}}",
+      "off": "[usage] Dane o użytkowaniu są wyłączone ({{variable}}). Codzienne sprawdzanie wersji nadal działa.",
+      "offNoCheck": "[usage] Dane o użytkowaniu są wyłączone ({{variable}}). Codzienne sprawdzanie wersji też jest wyłączone ({{checkVariable}}).",
+      "ci": "[usage] Dane o użytkowaniu są wyłączone w CI."
+    },
+    "welcomeUsage": "Ten bot wysyła anonimowe dane o użytkowaniu do {{product}}, np. ile wiadomości zostało wysłanych. Nigdy to, co piszesz, twój plan ani twoje jazdy. Osoba, która prowadzi tego bota, może to wyłączyć."
   },
   "desktop": {
     "credentials": {

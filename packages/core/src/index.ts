@@ -318,6 +318,7 @@ export type {
   TelegramOperationsCapabilities,
   TelegramReleaseBase,
   TelegramReleaseCapabilities,
+  TelegramUsageCapabilities,
 } from "./channels/telegram-host.js";
 
 export {
@@ -458,3 +459,5 @@ export type {
   ReleaseNotesResult,
   RepoInfo,
 } from "./release-notes.js";
+
+export * from "./usage-events/index.js";

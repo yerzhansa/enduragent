@@ -321,7 +321,7 @@ describe("setup card", () => {
     const primary = screen.getByRole("button", { name: "Start coaching" });
     expect(primary).toBeInTheDocument();
     expect(setupCard().contains(primary)).toBe(false);
-    expect(screen.getByText("Everything stays on this Mac.")).toBeInTheDocument();
+    expect(screen.getByText("Your training data stays on this Mac.")).toBeInTheDocument();
     expect(
       screen.queryByText(
         "Not medical advice, and not a substitute for a doctor or a certified coach.",
@@ -336,7 +336,7 @@ describe("setup card", () => {
     await settings.open();
 
     expect(screen.queryByRole("button", { name: "Start coaching" })).toBeNull();
-    expect(screen.queryByText("Everything stays on this Mac.")).toBeNull();
+    expect(screen.queryByText("Your training data stays on this Mac.")).toBeNull();
     settings.controller.dispose();
   });
 

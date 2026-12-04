@@ -12,6 +12,8 @@ import {
   decodeStream,
   importArtifactsSettlingRides,
   mapFitArtifact,
+  readImportArtifact,
+  readRepairFixerSettings,
   readRetiredExternalIds,
   readRetiredRawFiles,
   missingFromUpstreamList,
@@ -46,6 +48,12 @@ export interface ImportFilesOptions {
   readonly inputPaths: readonly string[];
   readonly archiveDir: string;
   readonly store: SqlStore & Pick<MigratorStore, "transaction">;
+  readonly runWithoutStore?: <T>(work: () => Promise<T>) => Promise<T>;
+}
+
+interface PreparedInput {
+  readonly sha256: string;
+  readonly result: PrepareFileResult;
 }
 
 export interface NodeImportRuntimeOptions {
@@ -380,7 +388,33 @@ export async function importFilesWithReport(options: ImportFilesOptions): Promis
       throw new TypeError("unsupported input extension");
     files.push({ input_path: inputPath, readBytes: () => readFile(inputPath), ext });
   }
-  return createNodeImportRuntime(options).importBatchWithReport({ files, platform_records: [] });
+  const runtime = createNodeImportRuntime(options);
+  const settings = await readRepairFixerSettings(options.store);
+  const crypto = createNodeCrypto();
+  const sha256 = async (bytes: Uint8Array) => toHex(await crypto.sha256(bytes));
+  const runWithoutStore = options.runWithoutStore ?? (<T>(work: () => Promise<T>) => work());
+  const prepared = await runWithoutStore(async () => {
+    const inputs = new Map<string, PreparedInput>();
+    for (const file of files) {
+      const artifact = await readImportArtifact(file);
+      inputs.set(file.input_path, {
+        sha256: await sha256(artifact.bytes),
+        result: await prepareActivityArtifactWithCrypto(artifact, settings, crypto),
+      });
+    }
+    return inputs;
+  });
+  return runtime.importBatchWithPreparation(
+    { files, platform_records: [] },
+    async (artifact, repairSettings) => {
+      const input = prepared.get(artifact.input_path);
+      return input !== undefined &&
+        canonical(repairSettings) === canonical(settings) &&
+        input.sha256 === (await sha256(artifact.bytes))
+        ? input.result
+        : prepareActivityArtifactWithCrypto(artifact, repairSettings, crypto);
+    },
+  );
 }
 
 export function createNodeImportRuntime(options: NodeImportRuntimeOptions): NodeImportRuntime {

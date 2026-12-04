@@ -2269,7 +2269,7 @@
       "translatedBy": "model"
     },
     "setup.footerNote": {
-      "sourceHash": "b99f5a0c21449fd80c5e5b6b213e603a37810adf5fb0e8d22579e176c06a4a9f",
+      "sourceHash": "1958e5ff619fb42ff6a8eaa1c59cdf969bd89ab99bfb0dbf1649b63c5dd55206",
       "translatedBy": "model"
     },
     "setup.heading": {
@@ -9578,6 +9578,206 @@
     },
     "activity.review.legacyKey.signIn": {
       "sourceHash": "bfd402b2f6f3812529b55596136d3a11c51616317e3b1cd999928e2d4eae7d3f",
+      "translatedBy": "model"
+    },
+    "cli.startup.usageNotice": {
+      "sourceHash": "e3dfc0e75b4ec93df91e446aa2599a1ec253cd1aa2b89144e2a6c883b994d9a6",
+      "translatedBy": "model"
+    },
+    "cli.startup.usagePrivacy": {
+      "sourceHash": "9839cc03a837de1ec2f7dd68ad30616d2587d1662b25c3c11050b502c9436db6",
+      "translatedBy": "model"
+    },
+    "telegram.usage.on": {
+      "sourceHash": "93af2f34b13594fd2d6123521c9f2432132eda57759ff78ea25c6819e3f08478",
+      "translatedBy": "model"
+    },
+    "telegram.usage.off": {
+      "sourceHash": "5f498d69a54816ba7fa1ba9b6bf81d48a46c775b6e3ed5a05858588b88ddd205",
+      "translatedBy": "model"
+    },
+    "telegram.usage.offNoCheck": {
+      "sourceHash": "69eb9ac4130b22936a1c6346452e6797471b0295472276bfb07088382a99e7c1",
+      "translatedBy": "model"
+    },
+    "telegram.usage.ci": {
+      "sourceHash": "cdb5fdf0771f61a2f1a5af8666a6440b3a52599ac31b938e4c3cfe4fa2475fc9",
+      "translatedBy": "model"
+    },
+    "telegram.welcomeUsage": {
+      "sourceHash": "9d249ad422e4932a99fae0a25f520f7bb88f14b69534b885ba3d77eadb44d756",
+      "translatedBy": "model"
+    },
+    "chat.usage.title": {
+      "sourceHash": "3f4b31fa77aed80aef3af0674e99f0c9e0ffb3b70fd6ab23602eac7104f251d3",
+      "translatedBy": "model"
+    },
+    "chat.usage.body": {
+      "sourceHash": "58960f0400aa44fc2e6a2fc072cf7c6a45d789770c5845c3343fdd048d3285fb",
+      "translatedBy": "model"
+    },
+    "chat.usage.later": {
+      "sourceHash": "78a5aea372db177ea06d8a48c48a54d3a3970de0787b7a29ce96e88e75e2c79d",
+      "translatedBy": "model"
+    },
+    "chat.usage.details": {
+      "sourceHash": "33157ed0c5364d07595556366b25eb3fd863a8c9fdc037b0e244cf42e3e888af",
+      "translatedBy": "model"
+    },
+    "chat.usage.turnOff": {
+      "sourceHash": "06f0e210b27d4d6215fba1ac31899dd4e95c6281888e2f107cfd19ed1dfda23f",
+      "translatedBy": "model"
+    },
+    "chat.usage.ok": {
+      "sourceHash": "565339bc4d33d72817b583024112eb7f5cdf3e5eef0252d6ec1b9c9a94e12bb3",
+      "translatedBy": "model"
+    },
+    "chat.usage.off": {
+      "sourceHash": "44e2438ee3d3fde2e66b3763420ef40a33ac27175d30a9b057021fdeebd33148",
+      "translatedBy": "model"
+    },
+    "chat.usage.undo": {
+      "sourceHash": "a8283ade31856f71220db0e6f60a257c6889dc4dad0f275f66ad44b9ed9bf8d5",
+      "translatedBy": "model"
+    },
+    "settings.privacy.title": {
+      "sourceHash": "54a57c3147c49f33de5898b87084ad2b14c4ab308f762454bf92aca907478ad5",
+      "translatedBy": "model"
+    },
+    "settings.privacy.usage.title": {
+      "sourceHash": "30b4f3d19026ad58678293224efeaa7d1777c84b9b8314df38273eada9a8fdcb",
+      "translatedBy": "model"
+    },
+    "settings.privacy.usage.on": {
+      "sourceHash": "69814e8fbdcabc50e10bb203f6ee37cf553198ded7bd1c3c329717c480ecae20",
+      "translatedBy": "model"
+    },
+    "settings.privacy.usage.off": {
+      "sourceHash": "ec457905b39cb04621fc008c24ecfda5ea7b50f6ce0c8b8201214e00a537c980",
+      "translatedBy": "model"
+    },
+    "settings.privacy.usage.managed": {
+      "sourceHash": "24c4e05e07b6bf843b6042ffd28a1b7c161aa9c78f6e8dddf2560027cc850ebe",
+      "translatedBy": "model"
+    },
+    "settings.privacy.sent.title": {
+      "sourceHash": "33157ed0c5364d07595556366b25eb3fd863a8c9fdc037b0e244cf42e3e888af",
+      "translatedBy": "model"
+    },
+    "settings.privacy.sent.pages": {
+      "sourceHash": "c56a081d519453847b2c12c4687f500fc4bd49d1e999a67fd142243cf96848f7",
+      "translatedBy": "model"
+    },
+    "settings.privacy.sent.steps": {
+      "sourceHash": "409955b996b1fff64332b69342d696da3d3d95326877d5623167a0ac163496d0",
+      "translatedBy": "model"
+    },
+    "settings.privacy.sent.telegram": {
+      "sourceHash": "3f890e4503a7e9c5e58dd68c7cf6e2015d677dc0d9bb7f42d8b202c65a06769d",
+      "translatedBy": "model"
+    },
+    "settings.privacy.sent.messages": {
+      "sourceHash": "0b907e626db08256204eef525907cbcac10e9f777f84c9d1d37c3afa22815911",
+      "translatedBy": "model"
+    },
+    "settings.privacy.sent.replies": {
+      "sourceHash": "6ed01018716e9390e93226d8c3705d4b98268efa71248f09da113e14560534cc",
+      "translatedBy": "model"
+    },
+    "settings.privacy.sent.freeModel": {
+      "sourceHash": "32652c16fa611d427bbc826f70353f161b2a7d7d993acebc0d21aaf6e8ab8145",
+      "translatedBy": "model"
+    },
+    "settings.privacy.sent.fields": {
+      "sourceHash": "aea0dc3ebcde401dbdd7915b5a2dd11ca2d7cef52ae17f3145fd12eb01fcd393",
+      "translatedBy": "model"
+    },
+    "settings.privacy.sent.checkIn": {
+      "sourceHash": "981f0326cc7a785da63439a6549edbd3daac2706cf54d2d2588f012160eec2e3",
+      "translatedBy": "model"
+    },
+    "settings.privacy.sent.ip": {
+      "sourceHash": "cbecf895b6c1ffec99ea13b269a1fd8f70c0ff5d2534b876c966ed573bb2cf7a",
+      "translatedBy": "model"
+    },
+    "settings.privacy.never.title": {
+      "sourceHash": "61dc2b2ed054668ff54e9493b4df964e49525691b4314203741f4b2ceda7b3e5",
+      "translatedBy": "model"
+    },
+    "settings.privacy.never.messages": {
+      "sourceHash": "366b80d3466fe903295f77ee5abce686dc97e8d0192872d32987f9a52d196cee",
+      "translatedBy": "model"
+    },
+    "settings.privacy.never.plan": {
+      "sourceHash": "bdaeec33ca6d1e3923048b7202e6c4b60548dbe41c13674355fd70499aa03980",
+      "translatedBy": "model"
+    },
+    "settings.privacy.never.training": {
+      "sourceHash": "1a46ca4238a934b34f8ab80c18f72ac1a62930d8b0f39b45f032b311b6ae0157",
+      "translatedBy": "model"
+    },
+    "settings.privacy.never.keys": {
+      "sourceHash": "df6c422c142527a560a63865e7cc6c173680a027ee2075ff44b44e890be61452",
+      "translatedBy": "model"
+    },
+    "settings.privacy.never.name": {
+      "sourceHash": "34bda48b37e87d29fc2b66f5e4ae53c14fe2850c3bee3aeabb11b00f9f18d28d",
+      "translatedBy": "model"
+    },
+    "settings.privacy.where": {
+      "sourceHash": "e39c5b9751118c04507453f688149f2f16fb8605eb25d7d11501513e3e605a2b",
+      "translatedBy": "model"
+    },
+    "settings.privacy.bot": {
+      "sourceHash": "6dbb60dbbb90e0aa664ab9d096d563213a7234d63e6126d5ff75dfc11d38c71c",
+      "translatedBy": "model"
+    },
+    "settings.privacy.more": {
+      "sourceHash": "36163db1a5f819caf2d536b588cea468558e1f0864826afbdda4e2b191c15112",
+      "translatedBy": "model"
+    },
+    "setup.usage.notice": {
+      "sourceHash": "ed1d8a9bea3fd44da7c1fbd119730f8237c151ec990fb5c8076e190470d1bee8",
+      "translatedBy": "model"
+    },
+    "setup.usage.details": {
+      "sourceHash": "33157ed0c5364d07595556366b25eb3fd863a8c9fdc037b0e244cf42e3e888af",
+      "translatedBy": "model"
+    },
+    "setup.usage.turnOff": {
+      "sourceHash": "06f0e210b27d4d6215fba1ac31899dd4e95c6281888e2f107cfd19ed1dfda23f",
+      "translatedBy": "model"
+    },
+    "setup.usage.later": {
+      "sourceHash": "60310ff476d8fc5d611d2a656cc5e52a09395ceab2f1956c7d42dff975aac5c6",
+      "translatedBy": "model"
+    },
+    "setup.usage.off": {
+      "sourceHash": "44e2438ee3d3fde2e66b3763420ef40a33ac27175d30a9b057021fdeebd33148",
+      "translatedBy": "model"
+    },
+    "setup.usage.turnOn": {
+      "sourceHash": "b8bc6769e17de84e30ee5f66912dd268eb0c4e928681418d0fa549707bbefddd",
+      "translatedBy": "model"
+    },
+    "setup.usage.managed": {
+      "sourceHash": "601c7d0c1c4d9854bf74baa4610dcc1e25a3492fa1ea9d6eb72c3ebf3fe1eca1",
+      "translatedBy": "model"
+    },
+    "setup.usage.offNoCheckIn": {
+      "sourceHash": "3530e5075f5ae6cbde1111ead159e7ee8a757e94f5342fcf1ef8b213263674ef",
+      "translatedBy": "model"
+    },
+    "chat.usage.offNoCheckIn": {
+      "sourceHash": "3530e5075f5ae6cbde1111ead159e7ee8a757e94f5342fcf1ef8b213263674ef",
+      "translatedBy": "model"
+    },
+    "settings.privacy.usage.offNoCheckIn": {
+      "sourceHash": "3612a36bde655ca9e3760c0a9513765d93b68818a0f34622d774a81a2f170da5",
+      "translatedBy": "model"
+    },
+    "settings.privacy.usage.managedNoCheckIn": {
+      "sourceHash": "23c398b3060c2ca27aae0686d1bd15f66a0bb28bf357fb9a0e15a043721383e5",
       "translatedBy": "model"
     }
   }
