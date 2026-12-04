@@ -14,7 +14,7 @@
     "@enduragent/coach-contract": "workspace:*",
     "@enduragent/i18n": "workspace:*",
     "@enduragent/ui": "https://github.com/yerzhansa/enduragent-ui/releases/download/v0.3.0/enduragent-ui-0.3.0.tgz",
-    "lucide-react": "^1.81.0",
+    "lucide-react": "^1.85.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zustand": "5.1.0"
