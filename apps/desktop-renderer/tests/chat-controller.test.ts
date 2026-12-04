@@ -1656,7 +1656,7 @@ describe("chat controller", () => {
     await vi.waitFor(() => expect(fake.call).toHaveBeenCalledTimes(1));
   });
 
-  it("reconciles a safe final after an error while retaining the subdued notice", async () => {
+  it("reconciles a safe final after an error and clears the error once the reply completes", async () => {
     const fake = client(async (_request, options) => {
       deliver(options, { type: "text_delta", turnId: "turn-1", delta: "Draft" });
       deliver(options, errorEvent());
@@ -1666,8 +1666,11 @@ describe("chat controller", () => {
     });
     const { controller, states } = subject(fake);
     await controller.submit("Help");
+    expect(
+      states.some((state) => state.activeTurn?.error?.athleteMessage === "Safe athlete message"),
+    ).toBe(true);
     expect(states.at(-1)?.messages.at(-1)?.text).toBe("Safe fallback");
-    expect(states.at(-1)?.activeTurn?.error?.athleteMessage).toBe("Safe athlete message");
+    expect(states.at(-1)).toMatchObject({ status: "idle", activeTurn: { error: null } });
   });
 
   it.each(["missing", "mismatch"])(

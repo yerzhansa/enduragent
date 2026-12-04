@@ -9,6 +9,7 @@ import { createChatViewAdapter } from "../src/state/adapters/chat";
 import { EMPTY_CHAT_SURFACE, type ChatActions } from "../src/state/chat-slice";
 import { useEnduragentStore } from "../src/state/store";
 import { EMPTY_CHAT_STATE } from "../src/turn-state";
+import { Notice } from "../src/ui/chat/Notice";
 import { Transcript } from "../src/ui/chat/Transcript";
 
 type ErrorKind = Extract<TurnEvent, { type: "error" }>["kind"];
@@ -39,7 +40,7 @@ beforeEach(() => {
   });
 });
 
-function interrupted(kind: ErrorKind, message: Message): ChatState {
+function failedTurn(kind: ErrorKind, message: Message): ChatState {
   const submitted = reduceChatState(EMPTY_CHAT_STATE, {
     type: "submit",
     requestKey: 1,
@@ -49,7 +50,7 @@ function interrupted(kind: ErrorKind, message: Message): ChatState {
     assistantMessageId: "coach-1",
     includeUser: true,
   });
-  const failed = reduceChatState(submitted, {
+  return reduceChatState(submitted, {
     type: "event",
     requestKey: 1,
     event: {
@@ -67,14 +68,26 @@ function interrupted(kind: ErrorKind, message: Message): ChatState {
       compactions: 0,
     },
   });
-  return { ...failed, status: "interrupted" };
 }
 
-function showFailure(kind: ErrorKind, message: Message, tag: "en" | "it" = "en") {
+function publish(state: ChatState): void {
   createChatViewAdapter({
     bufferStreaming: false,
     publish: (next) => useEnduragentStore.getState().setChatSurface(next),
-  }).view.render(interrupted(kind, message));
+  }).view.render(state);
+}
+
+function showNotice(state: ChatState) {
+  publish(state);
+  return render(
+    <LanguageProvider tag="en" locale="en-GB" phrasebook={english}>
+      <Notice />
+    </LanguageProvider>,
+  );
+}
+
+function showFailure(kind: ErrorKind, message: Message, tag: "en" | "it" = "en") {
+  publish({ ...failedTurn(kind, message), status: "interrupted" });
   return render(
     <LanguageProvider
       tag={tag}
@@ -118,5 +131,40 @@ describe("Chat failure notices", () => {
     expect(view.container.querySelector(".chat-error-notice")).toBeNull();
     expect(screen.getByRole("alert")).toHaveClass("sr-only");
     expect(screen.getByRole("button", { name: "Retry message" })).toBeEnabled();
+  });
+
+  it("shows no red alert beside a reply that arrived after an error", async () => {
+    const providerDown = msg("coach.error.providerDown");
+    const savedReply = english.say("coach.fallback.writesSaved");
+    const answered = reduceChatState(
+      reduceChatState(failedTurn("provider-down", providerDown), {
+        type: "event",
+        requestKey: 1,
+        event: { type: "final-text", turnId: "turn-1", text: savedReply },
+      }),
+      { type: "complete", requestKey: 1 },
+    );
+    showNotice(answered);
+    await act(async () => {});
+
+    expect(answered.status).toBe("idle");
+    expect(
+      screen.queryByRole("alert"),
+      "a red alert stays beside a reply that arrived fine",
+    ).toBeNull();
+    expect(screen.queryByText(english.say(providerDown))).toBeNull();
+  });
+
+  it("keeps the red alert when a send fails with no reply", async () => {
+    const providerDown = msg("coach.error.providerDown");
+    showNotice(
+      reduceChatState(failedTurn("provider-down", providerDown), {
+        type: "fail",
+        requestKey: 1,
+        copy: "The coach couldn't answer.",
+      }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(english.say(providerDown));
   });
 });
