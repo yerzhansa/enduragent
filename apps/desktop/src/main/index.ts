@@ -66,6 +66,7 @@ import {
 } from "./chat-attachment-ipc.js";
 import { DESKTOP_LIFECYCLE_CHANNEL, DESKTOP_RENDERER_URL, DESKTOP_SCHEME } from "./constants.js";
 import { isDesktopRendererUrl } from "./renderer-navigation.js";
+import { reopenMainWindow } from "./main-window-reopen.js";
 import {
   createDesktopRendererNavigationTracker,
   type DesktopRendererNavigation,
@@ -1138,15 +1139,12 @@ async function runDesktop(): Promise<void> {
       current: currentWindow,
       show: (): Promise<BrowserWindow> => {
         if (windowCreation !== undefined) return windowCreation;
-        const current = mainWindow.current();
-        if (current !== null) {
-          if (!desktopAcceptanceHidden) {
-            if (current.isMinimized()) current.restore();
-            current.show();
-            current.focus();
-          }
-          return Promise.resolve(current);
-        }
+        const current = reopenMainWindow(mainWindow.current(), {
+          daemon: lifecycle.snapshot(),
+          reload: reloadRenderer,
+          reveal: !desktopAcceptanceHidden,
+        });
+        if (current !== null) return Promise.resolve(current);
         let creating: BrowserWindow | undefined;
         windowCreation = (async () => {
           const navigationGeneration = lifecycle.connection().generation;
