@@ -1,5 +1,5 @@
 {
-  "syncCommit": "03c4ff12",
+  "syncCommit": "db785fee",
   "fingerprints": {
     "packages/coach-client/src/client.ts :: private call<": "d8973632e229",
     "packages/coach-client/src/client.ts :: pending.timer = setTimeout(": "b513b1452916",
@@ -26,7 +26,7 @@
     "packages/coach/src/operations.ts :: const MARGIN_BEFORE_CALLER_DETACHES_MS =": "2892c404dbb6",
     "packages/coach/src/operations.ts :: export const RUNTIME_CONFIGURATION_DEADLINE_MS =": "6b8b577c2626",
     "packages/coach/src/store-runtime.ts :: runWindowAfter(": "afbd565a730c",
-    "packages/coach/src/store-runtime.ts :: runOutsideWindow<T>(": "6628c524e16b",
+    "packages/coach/src/store-runtime.ts :: runOutsideWindow<T>(": "0989e98a9943",
     "packages/coach/src/store-runtime.ts :: private admit<T>(": "039cc559045d",
     "packages/coach/src/store-runtime.ts :: private enter(": "4632647fcfa9",
     "packages/coach/src/store-runtime.ts :: private leave(": "a6b8ed7af4be",
