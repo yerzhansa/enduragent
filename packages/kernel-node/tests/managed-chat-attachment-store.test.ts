@@ -17,6 +17,7 @@ import {
   createChatAttachmentRepository,
   runMigrations,
   type ChatAttachmentObjectRow,
+  type ChatAttachmentStatus,
 } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import {
@@ -267,6 +268,130 @@ describe("managed Chat attachment store", () => {
     await expect(readFile(youngOrphan, "utf8")).resolves.toBe("young");
     await expect(repository.readAttachment("attachment-durable")).resolves.toMatchObject({
       status: "failed",
+    });
+    await store.close();
+  });
+
+  it("fails only attachments still in flight when their stored file is missing", async () => {
+    const store = openSqliteStorage(":memory:");
+    await runMigrations(store, MIGRATIONS);
+    const repository = createChatAttachmentRepository(store);
+    const managed = createManagedChatAttachmentStore({
+      archiveDir,
+      kindByteLimits: LIMITS,
+      now: () => 200_000,
+    });
+    const admit = async (attachmentId: string, kind: "document" | "activity", at: number) => {
+      const document = kind === "document";
+      const sha256 = (document ? "d" : "e").repeat(64);
+      const reservation = await repository.reserveObject({
+        object: {
+          id: `object-${attachmentId}`,
+          conversation_id: "chat-a",
+          conversation_key: KEY,
+          sha256,
+          byte_size: 10,
+          relative_path: chatAttachmentRelativePath(KEY, `object-${attachmentId}`),
+          status: "reserved",
+          failure_code: null,
+          created_at_ms: at,
+          updated_at_ms: at,
+        },
+        limits: {
+          attachmentsPerMessage: 5,
+          messageBytes: 100,
+          conversationBytes: 100,
+          athleteBytes: 200,
+        },
+      });
+      if (reservation.kind !== "reserved" && reservation.kind !== "reused") {
+        throw new Error(`unexpected reservation ${reservation.kind}`);
+      }
+      await repository.commitAdmission({
+        objectId: reservation.object.id,
+        attachment: {
+          id: attachmentId,
+          schema_version: 1,
+          conversation_id: "chat-a",
+          object_id: reservation.object.id,
+          kind,
+          display_name: document ? "notes.txt" : "ride.gpx",
+          media_type: document ? "text/plain" : "application/gpx+xml",
+          extension: document ? "txt" : "gpx",
+          byte_size: 10,
+          sha256,
+          status: "preprocessing",
+          state_json: null,
+          message_id: null,
+          created_at_ms: at,
+          updated_at_ms: at,
+        },
+        draftUpdatedAtMs: at,
+      });
+      return reservation.object.id;
+    };
+    const move = (
+      attachmentId: string,
+      from: ChatAttachmentStatus,
+      to: ChatAttachmentStatus,
+      messageId: string | null,
+      at: number,
+    ) =>
+      repository.transitionAttachment({
+        conversationId: "chat-a",
+        attachmentId,
+        from: [from],
+        to,
+        stateJson: null,
+        messageId,
+        updatedAtMs: at,
+      });
+    const send = (messageId: string, attachmentId: string, at: number) =>
+      repository.linkMessage({
+        conversationId: "chat-a",
+        messageId,
+        attachmentIds: [attachmentId],
+        createdAtMs: at,
+      });
+
+    const sharedObject = await admit("attachment-sent", "document", 1);
+    await move("attachment-sent", "preprocessing", "ready", null, 2);
+    await send("message-1", "attachment-sent", 3);
+    await move("attachment-sent", "ready", "sent", "message-1", 4);
+    await admit("attachment-imported", "activity", 5);
+    await move("attachment-imported", "preprocessing", "ready", null, 6);
+    await send("message-2", "attachment-imported", 7);
+    await move("attachment-imported", "ready", "importing", "message-2", 8);
+    await move("attachment-imported", "importing", "imported", "message-2", 9);
+    await expect(admit("attachment-queued", "document", 10)).resolves.toBe(sharedObject);
+    await move("attachment-queued", "preprocessing", "ready", null, 11);
+    await send("message-3", "attachment-queued", 12);
+    await expect(admit("attachment-draft", "document", 13)).resolves.toBe(sharedObject);
+    await move("attachment-draft", "preprocessing", "ready", null, 14);
+
+    await expect(managed.reconcile(repository, 1_000)).resolves.toEqual({
+      missing: 2,
+      interruptedReservations: 0,
+      orphansRemoved: 0,
+    });
+    const statusOf = async (attachmentId: string) => {
+      const row = await repository.readAttachment(attachmentId);
+      return { status: row?.status, messageId: row?.message_id };
+    };
+    expect({
+      sent: await statusOf("attachment-sent"),
+      imported: await statusOf("attachment-imported"),
+      queued: await statusOf("attachment-queued"),
+      draft: await statusOf("attachment-draft"),
+    }).toEqual({
+      sent: { status: "sent", messageId: "message-1" },
+      imported: { status: "imported", messageId: "message-2" },
+      queued: { status: "failed", messageId: "message-3" },
+      draft: { status: "failed", messageId: null },
+    });
+    await expect(repository.readObject(sharedObject)).resolves.toMatchObject({
+      status: "failed",
+      failure_code: "managed_bytes_missing",
     });
     await store.close();
   });
