@@ -579,7 +579,6 @@
     "packages/kernel-node/src/chat-attachments/media-reader-worker.ts": 3,
     "packages/kernel-node/src/lock/acquire.ts": 1,
     "packages/kernel-node/src/store/authored-identity.ts": 1,
-    "packages/kernel/src/chat-attachments/repository.ts": 1,
     "tools/extract-bundled-model-catalog.ts": 1
   },
   "typescript/ban-ts-comment": {
@@ -638,7 +637,6 @@
     "packages/kernel-node/src/chat-attachments/media-reader.ts": 1,
     "packages/kernel-node/src/ingest/xml-file.ts": 6,
     "packages/kernel-node/src/store-export/sqlite-import.ts": 2,
-    "packages/kernel/src/chat-attachments/repository.ts": 1,
     "packages/kernel/src/concurrency/retry.ts": 2,
     "packages/kernel/src/ingest/brick-adjacency.ts": 12,
     "packages/kernel/src/ingest/canonical-pick.ts": 9,
