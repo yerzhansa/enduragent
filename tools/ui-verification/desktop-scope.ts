@@ -46,7 +46,7 @@ const nonNativeRootFiles = new Set([
   "README.md",
 ]);
 
-const nonNativeDirectories = [".agents/", "docs/", "guides/", "probes/"];
+const nonNativeDirectories = [".agents/", "docs/", "guides/", "probes/", "verification/"];
 
 export function requiresNative(path: string): boolean {
   if (nonNativeRootFiles.has(path)) return false;

@@ -240,7 +240,6 @@
     "packages/kernel/src/reference/metrics/date-helpers.ts": 5,
     "packages/kernel/src/reference/metrics/distribution.ts": 94,
     "packages/kernel/src/reference/metrics/estimated-cp.ts": 1,
-    "packages/kernel/src/reference/metrics/index.ts": 4,
     "packages/kernel/src/reference/metrics/load-management.ts": 49,
     "packages/kernel/src/reference/metrics/metric-input.ts": 42,
     "packages/kernel/src/reference/metrics/power-model.ts": 28,
