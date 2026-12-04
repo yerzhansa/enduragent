@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { CoachClientDisconnectedError, type CoachClient } from "@enduragent/coach-client";
+import {
+  CoachClientCallTimeoutError,
+  CoachClientDisconnectedError,
+  CoachRpcRemoteError,
+  type CoachClient,
+} from "@enduragent/coach-client";
 import type { AthleteState, CyclingTrainingContext } from "@enduragent/coach-contract";
 import type { DesktopCoachClientProvider } from "../src/coach-client";
 import {
@@ -488,5 +493,101 @@ describe("training context controller after the window reconnects", () => {
 
     expect(provider.listening()).toBe(0);
     expect(coach.reads()).toBe(2);
+  });
+});
+
+describe("training context units after a failed call", () => {
+  it.each([
+    {
+      failure: "a call timeout",
+      error: new CoachClientCallTimeoutError("getUnitsPreference", 30_000),
+      reconnects: 0,
+    },
+    {
+      failure: "a coach error",
+      error: new CoachRpcRemoteError(-32000, "coach busy"),
+      reconnects: 0,
+    },
+    {
+      failure: "a dropped connection",
+      error: new CoachClientDisconnectedError(1006, "synthetic"),
+      reconnects: 1,
+    },
+  ])(
+    "shows the saved units on the next refresh after $failure at launch",
+    async ({ error, reconnects }) => {
+      let unitReads = 0;
+      const clients = providerWith((async (method: string) => {
+        if (method === "getAthleteState") return athlete();
+        if (method === "getUnitsPreference") {
+          unitReads += 1;
+          if (unitReads === 1) throw error;
+          return { value: "imperial", source: "athlete" };
+        }
+        throw new TypeError(method);
+      }) as CoachClient["call"]);
+      const states: TrainingContextViewState[] = [];
+      const controller = createTrainingContextController({
+        clients,
+        view: { render: (state) => states.push(structuredClone(state)) },
+      });
+      await controller.start();
+      expect(states.at(-1)?.unitsPreference).toEqual({
+        status: "unavailable",
+        value: "metric",
+        source: "default",
+      });
+
+      await controller.refresh();
+      await controller.refresh();
+
+      await vi.waitFor(() =>
+        expect({ units: states.at(-1)?.unitsPreference, unitReads }).toEqual({
+          units: { status: "ready", value: "imperial", source: "athlete" },
+          unitReads: 2,
+        }),
+      );
+      await controller.refresh();
+      await settle();
+      expect(unitReads).toBe(2);
+      expect(clients.reconnect).toHaveBeenCalledTimes(reconnects);
+    },
+  );
+
+  it("shows the stored units on the next refresh after a save times out", async () => {
+    let stored: "metric" | "imperial" = "metric";
+    const clients = providerWith((async (method: string, request: unknown) => {
+      if (method === "getAthleteState") return athlete();
+      if (method === "getUnitsPreference") {
+        return { value: stored, source: stored === "metric" ? "default" : "cycling" };
+      }
+      if (method === "setUnitsPreference") {
+        stored = (request as { value: "metric" | "imperial" }).value;
+        throw new CoachClientCallTimeoutError("setUnitsPreference", 30_000);
+      }
+      throw new TypeError(method);
+    }) as CoachClient["call"]);
+    const states: TrainingContextViewState[] = [];
+    const controller = createTrainingContextController({
+      clients,
+      view: { render: (state) => states.push(structuredClone(state)) },
+    });
+    await controller.start();
+    await controller.setUnitsPreference("imperial");
+    expect(states.at(-1)?.unitsPreference).toEqual({
+      status: "unavailable",
+      value: "metric",
+      source: "default",
+    });
+
+    await controller.refresh();
+
+    await vi.waitFor(() =>
+      expect(states.at(-1)?.unitsPreference).toEqual({
+        status: "ready",
+        value: "imperial",
+        source: "cycling",
+      }),
+    );
   });
 });
