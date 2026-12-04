@@ -5,11 +5,10 @@ import type {
   PlanCalendarFtpRide,
 } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { Button } from "@enduragent/ui";
+import { Button, InfoTooltip } from "@enduragent/ui";
 import { useEffect, useId, useRef, type ReactElement, type RefObject } from "react";
 import type { FtpNotice } from "../../activity-review/ftp-controller";
 import type { FtpActions } from "../../state/activity-review-slice";
-import { InfoTooltip } from "../InfoTooltip";
 import { IntervalsSignInAgainButton } from "../onboarding/IntervalsSignInAgainButton";
 import { useFtpText, type FtpText } from "./ftp-text";
 

@@ -11,7 +11,7 @@ import { Menu } from "@base-ui/react/menu";
 import { isKeylessProvider } from "@enduragent/coach-contract";
 import { Check } from "lucide-react";
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { Button, buttonVariants, cn } from "@enduragent/ui";
+import { Button, buttonVariants, cn, InfoTooltip } from "@enduragent/ui";
 import {
   DESKTOP_CREDENTIAL_SLOTS,
   ONBOARDING_LLM_PROVIDER_LABELS,
@@ -69,7 +69,6 @@ import {
   desktopCredentialId,
   type SetupCredentialEditDetail,
 } from "../settings/CredentialsSection";
-import { InfoTooltip } from "../InfoTooltip";
 import {
   SETUP_FIELD_CLASS,
   SETUP_HINT_CLASS,

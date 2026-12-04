@@ -1,7 +1,7 @@
 import type { Message } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
-import { Button } from "@enduragent/ui";
+import { Button, InfoTooltip } from "@enduragent/ui";
 import {
   onboardingCredentialMutationActive,
   setupStatusKnown,
@@ -46,7 +46,6 @@ import {
   CredentialDeleteButton,
   CredentialDeleteConfirmation,
 } from "../settings/CredentialsSection";
-import { InfoTooltip } from "../InfoTooltip";
 import { SETUP_LINK_BUTTON } from "./SetupCard";
 import { SetupError, SetupRow, SetupSubPanel, type SetupRowStatus } from "./SetupRow";
 import type { SetupPlacement } from "./OnboardingWizard";

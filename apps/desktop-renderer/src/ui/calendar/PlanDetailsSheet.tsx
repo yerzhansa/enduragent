@@ -4,7 +4,7 @@ import type {
   PlanCalendarTick,
 } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { Button } from "@enduragent/ui";
+import { Button, InfoTooltip } from "@enduragent/ui";
 import { useEffect, useRef, type ReactElement } from "react";
 import {
   detailsEnding,
@@ -14,7 +14,6 @@ import {
 } from "../../calendar/details-controller";
 import { addDays } from "../../calendar/dates";
 import type { PlanCalendarRead } from "../../calendar/grid";
-import { InfoTooltip } from "../InfoTooltip";
 import { useCalendarText, type CalendarText } from "./calendar-text";
 
 type Say = ReturnType<typeof usePhrasebook>["say"];

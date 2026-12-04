@@ -1,10 +1,9 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { Button, cn } from "@enduragent/ui";
+import { Button, cn, InfoTooltip } from "@enduragent/ui";
 import { useEffect, useRef, type ReactElement, type RefObject } from "react";
 import type { FtpPanelState } from "../../activity-review/ftp-controller";
 import { focusFtpOpener } from "../../activity-review/ftp-opener";
 import type { FtpActions } from "../../state/activity-review-slice";
-import { InfoTooltip } from "../InfoTooltip";
 import { FtpChart } from "./FtpChart";
 import { FtpNoticeLine, FtpProposalCard } from "./FtpProposal";
 import { useFtpText } from "./ftp-text";

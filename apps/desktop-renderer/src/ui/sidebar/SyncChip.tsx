@@ -2,7 +2,7 @@ import type { Message } from "@enduragent/i18n";
 import { msg } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { useEffect, useRef, type ReactElement } from "react";
-import { Button } from "@enduragent/ui";
+import { Button, InfoTooltip } from "@enduragent/ui";
 import { cn } from "@enduragent/ui";
 import {
   setManualSyncFocusFallback,
@@ -17,7 +17,6 @@ import {
   SYNC_RUNNING_COPY,
   type ManualSyncViewState,
 } from "../../training-context/manual-sync";
-import { InfoTooltip } from "../InfoTooltip";
 import {
   focusTrainingRestrictionIfPresent,
   requestTrainingRestrictionFocus,
