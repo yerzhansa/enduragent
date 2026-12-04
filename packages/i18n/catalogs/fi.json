@@ -2519,7 +2519,9 @@
       "unknownCommand": "Tuntematon komento: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Käyttö: {{binaryName}} [command]\n\nKomennot:\n  {{setup}}                     Ohjattu asetustiedoston luonti\n  {{version}}                   Näytä nykyinen versio\n  {{addSender}}       Valtuuta {{telegram}}-käyttäjätunnus käyttämään bottia\n  {{removeSender}}    Peru aiemmin valtuutetun {{telegram}}-käyttäjätunnuksen oikeus\n  {{listSenders}}              Näytä sallitut lähettäjät ja tunnetut mahdolliset istunnot\n  (ei komentoa)             Käynnistä valmennusagentti ({{telegram}}- tai CLI-tila)\n\nValinnat:\n  {{help}}                    Näytä tämä ohje",
       "usageUserid": "Käyttö: {{binaryName}} {{command}} <userId>",
-      "userId": "  Käyttäjätunnus: {{capturedId}}"
+      "userId": "  Käyttäjätunnus: {{capturedId}}",
+      "usageNotice": "{{displayName}} lähettää nimettömiä käyttötietoja. Ei koskaan keskustelujen tekstiä tai harjoitustietoja. Pois: {{telemetryVariable}} tai {{doNotTrackVariable}}",
+      "usagePrivacy": "Käyttötiedot: nimettömiä, ei koskaan keskustelujen tekstiä tai harjoitustietoja. Pois: {{telemetryVariable}} tai {{doNotTrackVariable}}. Mitä lähetämme: {{url}}"
     },
     "update": {
       "installing": "Asennetaan pakettia {{package}}...",
@@ -2748,7 +2750,14 @@
       "sent": "Kiitos — vastaanotimme viestisi.",
       "tooLong": "Pidä viesti enintään {{limit}} merkin pituisena. Mitään ei lähetetty.",
       "usage": "Lähetä /feedback ja sen perään viestisi. Esimerkki: /feedback suunnitelmanäkymää on vaikea lukea."
-    }
+    },
+    "usage": {
+      "on": "[usage] Nimettömät käyttötiedot ovat käytössä. Viestien tekstiä tai harjoitustietoja ei lähetetä. Pois: {{telemetryVariable}} tai {{doNotTrackVariable}}",
+      "off": "[usage] Käyttötiedot ovat pois käytöstä ({{variable}}). Päivittäinen versiotarkistus on yhä käytössä.",
+      "offNoCheck": "[usage] Käyttötiedot ovat pois käytöstä ({{variable}}). Myös päivittäinen versiotarkistus on pois käytöstä ({{checkVariable}}).",
+      "ci": "[usage] Käyttötiedot ovat pois käytöstä CI-ympäristössä."
+    },
+    "welcomeUsage": "Tämä botti lähettää nimettömiä käyttötietoja palveluun {{product}}, esimerkiksi kuinka monta viestiä lähetetään. Ei koskaan sitä, mitä kirjoitat, suunnitelmaasi tai ajojasi. Botin ylläpitäjä voi poistaa tämän käytöstä."
   },
   "desktop": {
     "credentials": {

@@ -1,12 +1,16 @@
 import {
   createAuthMiddleware,
+  createDesktopHostedBotUsage,
+  createSubsystemLogger,
   createTelegramBot,
   escapeHtmlText,
   loadAllowedSendersFromFile,
+  type DesktopHostedBotUsage,
+  type SubsystemLogger,
   type TelegramHostCapabilities,
 } from "@enduragent/core";
 import { msg } from "@enduragent/i18n";
-import type { Phrasebook } from "@enduragent/i18n/messages";
+import { createPhrasebook, type Phrasebook } from "@enduragent/i18n/messages";
 import type { LocalCoachLifecycle } from "./local-runner.js";
 import { withTrustedTurnLanguage } from "./coach-engine-adapter.js";
 import type { InvocationCoordinator } from "./daemon/invocation-coordinator.js";
@@ -28,6 +32,8 @@ export interface DesktopTelegramRuntimeDependencies {
   readonly createBot?: typeof createTelegramBot;
   readonly createAccessMiddleware?: typeof createAuthMiddleware;
   readonly loadAllowedSenders?: typeof loadAllowedSendersFromFile;
+  readonly usage?: DesktopHostedBotUsage;
+  readonly logger?: SubsystemLogger;
 }
 
 function syncReply(
@@ -68,7 +74,6 @@ function createDesktopTelegramHost(
       middleware: async (context, next) => {
         if (canAdmit()) {
           await accessMiddleware(context, async () => {
-            // `next()` reaches offset dedupe and reservation without yielding, so this check fences both.
             if (canAdmit()) await next();
           });
         }
@@ -112,15 +117,35 @@ export function createDesktopTelegramRuntimeFactory(
   input: CreateDesktopTelegramRuntimeFactoryInput,
   dependencies: DesktopTelegramRuntimeDependencies = {},
 ): (runtime: DesktopTelegramRuntimeFactoryInput) => DesktopTelegramRuntime {
+  const homeRoot = input.lifecycle.home.root;
+  const usage =
+    dependencies.usage ??
+    createDesktopHostedBotUsage({ homeRoot, appVersion: input.appVersion, env: process.env });
+  const logger = dependencies.logger ?? createSubsystemLogger("telegram", homeRoot);
+  const announceUsage = (): void => {
+    const line = usage.usageLine();
+    if (line !== undefined) {
+      void createPhrasebook({ tag: "en", locale: "en-GB" })
+        .then((book) => logger.info("usage_notice", { line: book.say(line) }))
+        .catch((error: unknown) => logger.warn("usage_notice_failed", error));
+    }
+    usage.recorder.record({ name: "app_opened" });
+  };
   return ({ token, admitted, onStarted, onPollingSuccess, onPollingFailure, consumePairing }) => {
-    const host = createDesktopTelegramHost(input, dependencies, admitted, consumePairing);
+    const host: TelegramHostCapabilities = {
+      ...createDesktopTelegramHost(input, dependencies, admitted, consumePairing),
+      usage: { recorder: usage.recorder, sharing: () => usage.sharing() },
+    };
     return (dependencies.createBot ?? createTelegramBot)({
       webhookPolicy: "preserve",
       token,
       engine: withTrustedTurnLanguage(input.lifecycle.engine),
       host,
-      dataDir: input.lifecycle.home.root,
-      onStart: onStarted,
+      dataDir: homeRoot,
+      onStart: () => {
+        onStarted();
+        announceUsage();
+      },
       onPollingSuccess,
       onPollingFailure,
     });

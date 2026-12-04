@@ -2519,7 +2519,9 @@
       "unknownCommand": "Comando desconhecido: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Uso: {{binaryName}} [command]\n\nComandos:\n  {{setup}}                     Assistente interativo para criar o arquivo de configuração\n  {{version}}                   Mostrar a versão atual\n  {{addSender}}       Autorizar um ID de usuário do {{telegram}} a interagir com o bot\n  {{removeSender}}    Revogar a autorização de um ID de usuário do {{telegram}}\n  {{listSenders}}              Mostrar a lista de permissões atual e as sessões candidatas conhecidas\n  (nenhum)                    Iniciar o agente de treinamento (modo {{telegram}} ou CLI)\n\nOpções:\n  {{help}}                    Mostrar esta mensagem de ajuda",
       "usageUserid": "Uso: {{binaryName}} {{command}} <userId>",
-      "userId": "  ID de usuário:      {{capturedId}}"
+      "userId": "  ID de usuário:      {{capturedId}}",
+      "usageNotice": "{{displayName}} envia dados de uso anônimos. Nunca o texto do chat nem dados de treino. Desativar: {{telemetryVariable}} ou {{doNotTrackVariable}}",
+      "usagePrivacy": "Dados de uso: anônimos, nunca o texto do chat nem dados de treino. Desativar: {{telemetryVariable}} ou {{doNotTrackVariable}}. O que enviamos: {{url}}"
     },
     "update": {
       "installing": "Instalando {{package}}...",
@@ -2748,7 +2750,14 @@
       "sent": "Obrigado — recebemos sua nota.",
       "tooLong": "Mantenha a nota em {{limit}} caracteres ou menos. Nada foi enviado.",
       "usage": "Envie /feedback seguido da sua nota. Exemplo: /feedback a tela do plano é difícil de ler."
-    }
+    },
+    "usage": {
+      "on": "[usage] Os dados de uso anônimos estão ativados. Nenhum texto de mensagem ou dado de treino é enviado. Desativar: {{telemetryVariable}} ou {{doNotTrackVariable}}",
+      "off": "[usage] Os dados de uso estão desativados ({{variable}}). A verificação diária de versão continua ativa.",
+      "offNoCheck": "[usage] Os dados de uso estão desativados ({{variable}}). A verificação diária de versão também está desativada ({{checkVariable}}).",
+      "ci": "[usage] Os dados de uso estão desativados na CI."
+    },
+    "welcomeUsage": "Este bot envia dados de uso anônimos para {{product}}, como quantas mensagens são enviadas. Nunca o que você escreve, seu plano ou seus pedais. Quem administra este bot pode desativá-los."
   },
   "desktop": {
     "credentials": {

@@ -2523,7 +2523,14 @@
       "sent": "Merci — nous avons bien reçu ta note.",
       "tooLong": "Garde ta note à {{limit}} caractères ou moins. Rien n’a été envoyé.",
       "usage": "Envoie /feedback suivi de ta note. Exemple : /feedback l’écran du plan est difficile à lire."
-    }
+    },
+    "usage": {
+      "on": "[usage] Les données d’utilisation anonymes sont activées. Aucun texte de message ni aucune donnée d’entraînement n’est envoyé. Désactiver : {{telemetryVariable}} ou {{doNotTrackVariable}}",
+      "off": "[usage] Les données d’utilisation sont désactivées ({{variable}}). La vérification quotidienne de version continue.",
+      "offNoCheck": "[usage] Les données d’utilisation sont désactivées ({{variable}}). La vérification quotidienne de version est aussi désactivée ({{checkVariable}}).",
+      "ci": "[usage] Les données d’utilisation sont désactivées sur la CI."
+    },
+    "welcomeUsage": "Ce bot envoie des données d’utilisation anonymes à {{product}}, comme le nombre de messages envoyés. Jamais ce que tu écris, ton plan ou tes sorties. La personne qui gère ce bot peut les désactiver."
   },
   "cli": {
     "language": {
@@ -2676,7 +2683,9 @@
       "unknownCommand": "Commande inconnue : {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Utilisation : {{binaryName}} [command]\n\nCommandes :\n  {{setup}}                     Assistant interactif pour créer le fichier de configuration\n  {{version}}                   Afficher la version actuelle\n  {{addSender}}       Autoriser un identifiant utilisateur {{telegram}} à interagir avec le bot\n  {{removeSender}}    Révoquer un identifiant utilisateur {{telegram}} précédemment autorisé\n  {{listSenders}}              Afficher la liste d’autorisation et les sessions candidates connues\n  (aucune)                  Démarrer l’agent de coaching (mode {{telegram}} ou CLI)\n\nOptions :\n  {{help}}                    Afficher ce message d’aide",
       "usageUserid": "Utilisation : {{binaryName}} {{command}} <userId>",
-      "userId": "  Identifiant utilisateur : {{capturedId}}"
+      "userId": "  Identifiant utilisateur : {{capturedId}}",
+      "usageNotice": "{{displayName}} envoie des données d’utilisation anonymes. Jamais le texte des discussions ni les données d’entraînement. Désactiver : {{telemetryVariable}} ou {{doNotTrackVariable}}",
+      "usagePrivacy": "Données d’utilisation : anonymes, jamais le texte des discussions ni les données d’entraînement. Désactiver : {{telemetryVariable}} ou {{doNotTrackVariable}}. Ce que nous envoyons : {{url}}"
     },
     "update": {
       "installing": "Installation de {{package}}…",

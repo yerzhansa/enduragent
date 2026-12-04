@@ -2523,7 +2523,14 @@
       "sent": "Tak — vi har modtaget din note.",
       "tooLong": "Hold din note på {{limit}} tegn eller færre. Der blev ikke sendt noget.",
       "usage": "Send /feedback efterfulgt af din note. Eksempel: /feedback planskærmen er svær at læse."
-    }
+    },
+    "usage": {
+      "on": "[usage] Anonyme brugsdata er slået til. Der sendes ingen beskedtekst eller træningsdata. Slå fra: {{telemetryVariable}} eller {{doNotTrackVariable}}",
+      "off": "[usage] Brugsdata er slået fra ({{variable}}). Det daglige versionstjek kører stadig.",
+      "offNoCheck": "[usage] Brugsdata er slået fra ({{variable}}). Det daglige versionstjek er også slået fra ({{checkVariable}}).",
+      "ci": "[usage] Brugsdata er slået fra på CI."
+    },
+    "welcomeUsage": "Denne bot sender anonyme brugsdata til {{product}}, fx hvor mange beskeder der sendes. Aldrig hvad du skriver, din træningsplan eller dine ture. Den, der driver botten, kan slå det fra."
   },
   "cli": {
     "language": {
@@ -2676,7 +2683,9 @@
       "unknownCommand": "Ukendt kommando: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Brug: {{binaryName}} [command]\n\nKommandoer:\n  {{setup}}                     Interaktiv guide til at oprette konfigurationsfilen\n  {{version}}                   Vis den aktuelle version\n  {{addSender}}       Godkend et {{telegram}}-bruger-ID til at bruge botten\n  {{removeSender}}    Tilbagekald et tidligere godkendt {{telegram}}-bruger-ID\n  {{listSenders}}              Vis den aktuelle godkendelsesliste og kendte sessionskandidater\n  (ingen)                    Start træneragenten ({{telegram}}- eller CLI-tilstand)\n\nTilvalg:\n  {{help}}                    Vis denne hjælp",
       "usageUserid": "Brug: {{binaryName}} {{command}} <userId>",
-      "userId": "  Bruger-ID:      {{capturedId}}"
+      "userId": "  Bruger-ID:      {{capturedId}}",
+      "usageNotice": "{{displayName}} sender anonyme brugsdata. Aldrig chattekst eller træningsdata. Slå fra: {{telemetryVariable}} eller {{doNotTrackVariable}}",
+      "usagePrivacy": "Brugsdata: anonyme, aldrig chattekst eller træningsdata. Slå fra: {{telemetryVariable}} eller {{doNotTrackVariable}}. Hvad vi sender: {{url}}"
     },
     "update": {
       "installing": "Installerer {{package}}...",
