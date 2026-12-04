@@ -82,7 +82,6 @@
     "packages/core/tests/concurrency-retry.test.ts": 7,
     "packages/core/tests/cs-resolution.test.ts": 2,
     "packages/core/tests/effective-sections.test.ts": 7,
-    "packages/core/tests/harness-contract.test.ts": 13,
     "packages/core/tests/helpers/config-env-sandbox.ts": 1,
     "packages/core/tests/helpers/cycling-binary-fixture.ts": 1,
     "packages/core/tests/helpers/load-fixture.ts": 6,
