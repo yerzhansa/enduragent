@@ -157,7 +157,10 @@ export interface ChatStorePort {
     readonly lineage?: ChatLineage;
   }): void;
   overwriteHistory(chatId: string, messages: ModelMessage[]): void;
-  resetConversation(input: ConversationResetInput): void;
+  resetConversation(
+    input: ConversationResetInput,
+    options?: { readonly flushPending?: boolean },
+  ): void;
   loadUnflushedResetArchive(
     chatId: string,
   ): { readonly archiveRef: string; readonly messages: ModelMessage[] } | null;

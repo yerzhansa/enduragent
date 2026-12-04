@@ -2086,30 +2086,30 @@ export class CoachAgent {
       if (decision?.status === "answered" && decision.continuation.status === "pending") {
         throw new Error("Resume the active Coach decision before starting a new conversation.");
       }
-      let memoryFlushed = true;
+      let sessionLoaded = true;
+      let flushPending = false;
       let history: ModelMessage[] = [];
       try {
         ({ messages: history } = this.chatStore.load(chatId));
       } catch (err) {
-        memoryFlushed = false;
+        sessionLoaded = false;
         this.log.warn("Pre-reset session load failed; archiving session anyway", err);
       }
       if (history.length > 0) {
         try {
           await this.flushNewMessages(chatId, history, "explicit-reset");
         } catch (err) {
-          memoryFlushed = false;
+          flushPending = true;
           this.deferUnflushed(chatId, history, 0);
           this.log.warn("Pre-reset memory flush failed; archiving session anyway", err);
         }
       }
-      this.chatStore.resetConversation({
-        chatId,
-        boundaryAt: new Date(this.ports.now()).toISOString(),
-        reason: "explicit-reset",
-      });
+      this.chatStore.resetConversation(
+        { chatId, boundaryAt: new Date(this.ports.now()).toISOString(), reason: "explicit-reset" },
+        { flushPending },
+      );
       this.lastFlushMessageCount.delete(chatId);
-      return { memoryFlushed };
+      return { memoryFlushed: sessionLoaded && !flushPending };
     });
   }
 
