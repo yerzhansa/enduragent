@@ -440,6 +440,10 @@
     "preferences": "Præferencer",
     "privacy": {
       "bot": "Kontakten gælder også den Telegram-bot, som denne app kører.",
+      "crash": {
+        "detail": "Sendes kun, når du klikker på Send nedbrudsrapport. Aldrig af sig selv.",
+        "title": "Nedbrudsrapporter"
+      },
       "more": "Hele listen på privatlivssiden",
       "never": {
         "keys": "API-nøgler, login-tokens eller adgangskoder",

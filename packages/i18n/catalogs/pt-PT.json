@@ -741,6 +741,10 @@
     "preferences": "Preferências",
     "privacy": {
       "bot": "O interruptor também abrange o bot do Telegram que esta aplicação executa.",
+      "crash": {
+        "detail": "Enviados só quando clicas em Enviar relatório de falha. Nunca automaticamente.",
+        "title": "Relatórios de falhas"
+      },
       "more": "Lista completa na página de privacidade",
       "never": {
         "keys": "Chaves de API, tokens de sessão ou palavras-passe",

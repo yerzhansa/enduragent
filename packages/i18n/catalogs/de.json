@@ -440,6 +440,10 @@
     "preferences": "Einstellungen",
     "privacy": {
       "bot": "Der Schalter gilt auch für den Telegram-Bot, den diese App betreibt.",
+      "crash": {
+        "detail": "Werden nur gesendet, wenn du auf „Absturzbericht senden“ klickst. Nie von selbst.",
+        "title": "Absturzberichte"
+      },
       "more": "Vollständige Liste auf der Datenschutzseite",
       "never": {
         "keys": "API-Schlüssel, Anmelde-Token oder Passwörter",

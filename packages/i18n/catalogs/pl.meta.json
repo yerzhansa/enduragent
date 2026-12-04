@@ -10296,6 +10296,14 @@
       "sourceHash": "36163db1a5f819caf2d536b588cea468558e1f0864826afbdda4e2b191c15112",
       "translatedBy": "model"
     },
+    "settings.privacy.crash.title": {
+      "sourceHash": "7b853e8513468347a4af4d9d2a17ca938eeba9754860114f18bd3d9b2f5f6cd9",
+      "translatedBy": "model"
+    },
+    "settings.privacy.crash.detail": {
+      "sourceHash": "681b2f58b998b989d9762b0d31e49248bbfcb2eedcd6cb1792e2922915205c70",
+      "translatedBy": "model"
+    },
     "setup.usage.notice": {
       "sourceHash": "ed1d8a9bea3fd44da7c1fbd119730f8237c151ec990fb5c8076e190470d1bee8",
       "translatedBy": "model"

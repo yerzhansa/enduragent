@@ -440,6 +440,10 @@
     "preferences": "Asetukset",
     "privacy": {
       "bot": "Kytkin koskee myös Telegram-bottia, jota tämä sovellus pyörittää.",
+      "crash": {
+        "detail": "Lähetetään vain, kun napsautat Lähetä kaatumisraportti. Ei koskaan itsestään.",
+        "title": "Kaatumisraportit"
+      },
       "more": "Koko luettelo tietosuojasivulla",
       "never": {
         "keys": "API-avaimet, kirjautumistunnisteet tai salasanat",

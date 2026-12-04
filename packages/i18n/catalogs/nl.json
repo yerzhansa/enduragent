@@ -462,6 +462,7 @@
         "pages": "Wanneer de app opent en welke pagina's je opent",
         "replies": "Voor elk antwoord van de coach: de aanbieder en het model, de lengte in tokens, hoe lang het duurde en of het werd voltooid",
         "steps": "Wanneer je een AI-aanbieder of intervals.icu koppelt, een chat start, een trainingsschema maakt, trainingswijzigingen goedkeurt of afwijst, of Activiteitencontrole opent",
+        "telegram": "Wanneer je een Telegram-bot verbindt, koppelt of verwijdert, en welke botopdrachten je gebruikt, nooit wat je erachter typt",
         "title": "Wat we versturen"
       },
       "title": "Privacy",

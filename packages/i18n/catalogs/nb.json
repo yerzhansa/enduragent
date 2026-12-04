@@ -440,6 +440,10 @@
     "preferences": "Innstillinger",
     "privacy": {
       "bot": "Bryteren gjelder også Telegram-boten som denne appen kjører.",
+      "crash": {
+        "detail": "Sendes bare når du klikker på Send krasjrapport. Aldri av seg selv.",
+        "title": "Krasjrapporter"
+      },
       "more": "Hele listen på personvernsiden",
       "never": {
         "keys": "API-nøkler, påloggingstokener eller passord",

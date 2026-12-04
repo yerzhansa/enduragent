@@ -741,6 +741,10 @@
     "preferences": "Preferências",
     "privacy": {
       "bot": "A opção também vale para o bot do Telegram que este aplicativo executa.",
+      "crash": {
+        "detail": "Enviados só quando você clica em Enviar relatório de falha. Nunca automaticamente.",
+        "title": "Relatórios de falhas"
+      },
       "more": "Lista completa na página de privacidade",
       "never": {
         "keys": "Chaves de API, tokens de login ou senhas",

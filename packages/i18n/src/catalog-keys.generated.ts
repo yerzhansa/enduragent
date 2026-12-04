@@ -1807,6 +1807,8 @@ export type CatalogKey =
   | "settings.palette.use"
   | "settings.preferences"
   | "settings.privacy.bot"
+  | "settings.privacy.crash.detail"
+  | "settings.privacy.crash.title"
   | "settings.privacy.more"
   | "settings.privacy.never.keys"
   | "settings.privacy.never.messages"

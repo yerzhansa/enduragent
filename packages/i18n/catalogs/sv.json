@@ -440,6 +440,10 @@
     "preferences": "Inställningar",
     "privacy": {
       "bot": "Reglaget gäller även Telegram-boten som den här appen kör.",
+      "crash": {
+        "detail": "Skickas bara när du klickar på Skicka kraschrapport. Aldrig av sig själva.",
+        "title": "Kraschrapporter"
+      },
       "more": "Hela listan på integritetssidan",
       "never": {
         "keys": "API-nycklar, inloggningstoken eller lösenord",

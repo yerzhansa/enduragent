@@ -462,6 +462,7 @@
         "pages": "Quando si apre l’app e quali pagine apri",
         "replies": "Per ogni risposta del coach: il fornitore e il modello, la lunghezza in token, quanto tempo ha richiesto e se è stata completata",
         "steps": "Quando colleghi un fornitore di IA o intervals.icu, avvii una chat, crei un piano, approvi o rifiuti modifiche agli allenamenti, o apri Revisione attività",
+        "telegram": "Quando colleghi, abbini o rimuovi un bot Telegram, e quali comandi del bot usi, mai ciò che scrivi dopo",
         "title": "Cosa inviamo"
       },
       "title": "Privacy",

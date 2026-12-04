@@ -454,6 +454,10 @@
     "preferences": "Preferencje",
     "privacy": {
       "bot": "Przełącznik obejmuje też bota Telegram uruchamianego przez tę aplikację.",
+      "crash": {
+        "detail": "Wysyłane tylko wtedy, gdy klikniesz Wyślij raport o awarii. Nigdy automatycznie.",
+        "title": "Raporty o awariach"
+      },
       "more": "Pełna lista na stronie o prywatności",
       "never": {
         "keys": "Klucze API, tokeny logowania lub hasła",

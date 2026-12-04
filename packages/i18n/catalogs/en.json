@@ -2070,6 +2070,10 @@
     "preferences": "Preferences",
     "privacy": {
       "bot": "The switch also covers the Telegram bot this app runs.",
+      "crash": {
+        "detail": "Sent only when you click Send crash report. Never on their own.",
+        "title": "Crash reports"
+      },
       "more": "Full list on the privacy page",
       "never": {
         "keys": "API keys, sign-in tokens or passwords",
