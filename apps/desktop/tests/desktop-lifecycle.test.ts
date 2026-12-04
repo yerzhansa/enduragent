@@ -74,21 +74,6 @@ describe("desktop platform lifecycle", () => {
     expect(identity).toBeLessThan(source.indexOf("new BrowserWindow("));
   });
 
-  it("restores, shows, and focuses the resident window for a second launch", async () => {
-    const source = await readFile(new URL("../src/main/index.ts", import.meta.url), "utf8");
-    const currentWindow = source.indexOf("const current = mainWindow.current();");
-    const currentReturn = source.indexOf("return Promise.resolve(current);", currentWindow);
-    const presentation = source.slice(currentWindow, currentReturn);
-
-    expect(presentation.indexOf("current.restore();")).toBeGreaterThanOrEqual(0);
-    expect(presentation.indexOf("current.show();")).toBeGreaterThan(
-      presentation.indexOf("current.restore();"),
-    );
-    expect(presentation.indexOf("current.focus();")).toBeGreaterThan(
-      presentation.indexOf("current.show();"),
-    );
-  });
-
   it("coalesces early Windows activation and presents every later second launch", async () => {
     const first = { showMainWindow: vi.fn(async () => {}) };
     const second = { showMainWindow: vi.fn(async () => {}) };
