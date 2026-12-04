@@ -1,5 +1,5 @@
 {
-  "syncCommit": "4376fde1",
+  "syncCommit": "03c4ff12",
   "fingerprints": {
     "packages/coach-client/src/client.ts :: private call<": "d8973632e229",
     "packages/coach-client/src/client.ts :: pending.timer = setTimeout(": "b513b1452916",
@@ -9,7 +9,7 @@
     "packages/coach-client/src/call-timeouts.ts :: \"plan.calendar\":": "2711bbb6cdf8",
     "packages/coach-client/src/call-timeouts.ts :: configureRuntime:": "55206dd40ea0",
     "apps/desktop-renderer/src/coach-client.ts :: export function createDesktopCoachClientProvider(": "4a7e06e4386d",
-    "apps/desktop-renderer/src/training-sync.ts :: export function createTrainingSyncCoordinator(": "0732e6037c38",
+    "apps/desktop-renderer/src/training-sync.ts :: export function createTrainingSyncCoordinator(": "9934cfe92c78",
     "apps/desktop-renderer/src/boot.ts :: refreshTrainingContext: async () =>": "adea4329eaec",
     "apps/desktop-renderer/src/boot.ts :: refreshQuietly: () =>": "f48a693f3c0a",
     "apps/desktop-renderer/src/activity-review/wiring.ts :: written: () => {": "3ebb4a9be738",
@@ -41,8 +41,9 @@
     "apps/desktop/src/main/intervals-sign-in-retry.ts :: async observe(slot, reapply) {": "cab40b539c4a",
     "apps/desktop/src/main/credential-runtime.ts :: reapplyStoredCredential(slot, value, storedCredentialSlots) {": "2e8ac15b7400",
     "apps/desktop/src/main/credential-runtime.ts :: async clearCredential(credential) {": "7fe2fee9960f",
-    "apps/desktop/src/main/credential-vault.ts :: const reapplyConfigured = async": "c9f90385d551",
-    "apps/desktop/src/main/credential-vault.ts :: const retryFailed = async": "b97c38e65c8f",
+    "apps/desktop/src/main/credential-vault.ts :: const replay = async (": "df4e2a90c55e",
+    "apps/desktop/src/main/credential-vault.ts :: const reapplyConfigured = (": "e0037ca90385",
+    "apps/desktop/src/main/credential-vault.ts :: const retryFailed = (": "74ea855c0bde",
     "apps/desktop/src/main/credential-vault.ts :: if (shouldClearRuntime) {": "4220e6e014cf",
     "apps/desktop/src/main/credential-vault.ts :: if (beforeRemove !== undefined) {": "92648d274e2c",
     "apps/desktop/src/main/index.ts :: await vault.reapplyConfigured();": "272aa6176faf",
