@@ -40,13 +40,13 @@ import {
   TRAINING_TRIGGER_LABELS,
   trainingConnectedAsSubtitle,
 } from "./copy";
-import { InfoTip } from "./InfoTip";
 import { IntervalsDisclosure } from "./IntervalsDisclosure";
 import { useIntervalsRecovery } from "./intervals-recovery";
 import {
   CredentialDeleteButton,
   CredentialDeleteConfirmation,
 } from "../settings/CredentialsSection";
+import { InfoTooltip } from "../InfoTooltip";
 import { SETUP_LINK_BUTTON } from "./SetupCard";
 import { SetupError, SetupRow, SetupSubPanel, type SetupRowStatus } from "./SetupRow";
 import type { SetupPlacement } from "./OnboardingWizard";
@@ -324,11 +324,9 @@ export function TrainingRow(props: {
         title={TRAINING_ROW_TITLE}
         subtitle={subtitle}
         info={
-          <InfoTip
-            label={say(TRAINING_ROW_TOOLTIP.label)}
-            lead={TRAINING_ROW_TOOLTIP.lead}
-            body={say(TRAINING_ROW_TOOLTIP.body)}
-          />
+          <InfoTooltip label={say(TRAINING_ROW_TOOLTIP.label)} title={TRAINING_ROW_TOOLTIP.lead}>
+            {say(TRAINING_ROW_TOOLTIP.body)}
+          </InfoTooltip>
         }
         trailing={
           rowActions.length > 1 ? (

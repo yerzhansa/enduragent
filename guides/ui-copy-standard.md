@@ -41,7 +41,7 @@ The ⓘ tooltip holds the order of the calendar changes:
 
 ## Info tooltips
 
-Use `InfoTooltip` from `apps/desktop-renderer/src/ui/InfoTooltip.tsx`. Give it a `label` that names the topic for screen readers, such as "How replacing a Plan works", and put the text in its children. Store the label and the text as two catalog keys that end in `InfoLabel` and `Info`. The tooltip opens on hover, on keyboard focus, and on click, and Escape closes it.
+Use `InfoTooltip` from `@enduragent/ui`. Give it a `label` that names the topic for screen readers, such as "How replacing a Plan works", and put the text in its children. Store the label and the text as two catalog keys that end in `InfoLabel` and `Info`. Hover and keyboard focus show it, a click or Enter keeps it open, and Escape closes only the tooltip.
 
 ## Allowlist
 

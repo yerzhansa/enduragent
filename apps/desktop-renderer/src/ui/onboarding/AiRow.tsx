@@ -61,7 +61,6 @@ import {
   SETUP_ROW_CHECKING_SUBTITLE,
 } from "./copy";
 import { CredentialField } from "./CredentialField";
-import { InfoTip } from "./InfoTip";
 import { OpenRouterPanel, openRouterPanelState } from "./OpenRouterPanel";
 import {
   CredentialDeleteButton,
@@ -70,6 +69,7 @@ import {
   desktopCredentialId,
   type SetupCredentialEditDetail,
 } from "../settings/CredentialsSection";
+import { InfoTooltip } from "../InfoTooltip";
 import {
   SETUP_FIELD_CLASS,
   SETUP_HINT_CLASS,
@@ -380,11 +380,9 @@ export function AiRow(props: {
         subtitle={say(copy.subtitle)}
         announce={panel === null ? "" : say(AI_PANEL_ANNOUNCEMENTS[panel])}
         info={
-          <InfoTip
-            label={say(AI_ROW_TOOLTIP.label)}
-            lead={say(AI_ROW_TOOLTIP.lead)}
-            body={say(AI_ROW_TOOLTIP.body)}
-          />
+          <InfoTooltip label={say(AI_ROW_TOOLTIP.label)} title={say(AI_ROW_TOOLTIP.lead)}>
+            {say(AI_ROW_TOOLTIP.body)}
+          </InfoTooltip>
         }
         trailing={
           !statusKnown ? null : (

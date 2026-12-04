@@ -92,11 +92,17 @@ const REDACTED_CONFIGURED: TelegramControlStatus = {
 const UNCERTAIN_CONNECTION_COPY =
   "The Telegram connection may have started, but Enduragent could not confirm whether it finished. Restart Enduragent and check Telegram before trying again.";
 
+const UNCERTAIN_CONNECTION_SHOWN =
+  "Enduragent could not confirm the Telegram connection. Restart Enduragent and check Telegram before trying again.";
+
 const UNCERTAIN_DELETION_COPY =
   "Telegram connection deletion may not have completed. Restart Enduragent and check whether the bot is still connected before trying again.";
 
 const UNCERTAIN_STORAGE_DELETION_COPY =
   "Telegram connection deletion could not be confirmed because secure storage could not be verified. Restart Enduragent and check Telegram before trying again.";
+
+const UNCERTAIN_STORAGE_DELETION_SHOWN =
+  "Enduragent could not confirm the Telegram connection was deleted. Restart Enduragent and check Telegram before trying again.";
 
 function workingTelegramSettings(
   operation: TelegramSettingsAction,
@@ -401,7 +407,7 @@ describe("setup gate Telegram row", () => {
 
     await waitFor(() => {
       expect(document.querySelector('[data-telegram-feedback="warning"]')).toHaveTextContent(
-        UNCERTAIN_CONNECTION_COPY,
+        UNCERTAIN_CONNECTION_SHOWN,
       );
     });
     const deleteButton = screen.getByRole("button", { name: "Delete the Telegram connection" });
@@ -785,7 +791,7 @@ describe("setup gate Telegram row", () => {
 
     await waitFor(() => {
       expect(document.querySelector('[data-telegram-feedback="warning"]')).toHaveTextContent(
-        UNCERTAIN_STORAGE_DELETION_COPY,
+        UNCERTAIN_STORAGE_DELETION_SHOWN,
       );
     });
     expect(deleteConfirmation()).toBeVisible();

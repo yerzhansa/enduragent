@@ -17,7 +17,7 @@ import {
   SYNC_RUNNING_COPY,
   type ManualSyncViewState,
 } from "../../training-context/manual-sync";
-import { InfoTip } from "../onboarding/InfoTip";
+import { InfoTooltip } from "../InfoTooltip";
 import {
   focusTrainingRestrictionIfPresent,
   requestTrainingRestrictionFocus,
@@ -164,9 +164,9 @@ export function SyncChip(): ReactElement {
           {statusAnnouncement}
         </span>
         {restriction === null ? null : (
-          <InfoTip
+          <InfoTooltip
             label={say("sidebar.sync.restriction.tooltipLabel")}
-            lead={say("sidebar.sync.restriction.tooltipLead", {
+            title={say("sidebar.sync.restriction.tooltipLead", {
               ...restrictionVars,
               count: restriction.count,
             })}
@@ -195,27 +195,26 @@ export function SyncChip(): ReactElement {
                 </span>
               </>
             }
-            body={
-              <div className="grid gap-1.5">
-                <p className="m-0">
-                  {say("sidebar.sync.restriction.tooltipBody", {
-                    source: "Strava",
-                  })}
-                </p>
-                <a
-                  className="font-medium text-brand underline-offset-2 hover:underline"
-                  href={STRAVA_HELP_HREF}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                  }}
-                >
-                  {say("settings.athlete.restriction.helpAction")}
-                </a>
-              </div>
-            }
-          />
+          >
+            <div className="grid gap-1.5">
+              <p className="m-0">
+                {say("sidebar.sync.restriction.tooltipBody", {
+                  source: "Strava",
+                })}
+              </p>
+              <a
+                className="font-medium text-brand underline-offset-2 hover:underline"
+                href={STRAVA_HELP_HREF}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(event) => {
+                  event.stopPropagation();
+                }}
+              >
+                {say("settings.athlete.restriction.helpAction")}
+              </a>
+            </div>
+          </InfoTooltip>
         )}
         {signInNeeded ? (
           <button

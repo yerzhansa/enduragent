@@ -26,7 +26,7 @@ const SETUP_SOURCES = [
   "SetupRow.tsx",
   "AiRow.tsx",
   "TrainingRow.tsx",
-  "InfoTip.tsx",
+  "../InfoTooltip.tsx",
   "../../app/SetupGate.tsx",
   "CredentialField.tsx",
   "IntervalsDisclosure.tsx",

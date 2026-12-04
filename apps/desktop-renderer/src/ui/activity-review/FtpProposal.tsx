@@ -9,6 +9,7 @@ import { Button } from "@enduragent/ui";
 import { useEffect, useId, useRef, type ReactElement, type RefObject } from "react";
 import type { FtpNotice } from "../../activity-review/ftp-controller";
 import type { FtpActions } from "../../state/activity-review-slice";
+import { InfoTooltip } from "../InfoTooltip";
 import { IntervalsSignInAgainButton } from "../onboarding/IntervalsSignInAgainButton";
 import { useFtpText, type FtpText } from "./ftp-text";
 
@@ -265,7 +266,17 @@ export function FtpProposalCard(props: {
           date: text.weekdayDayMonth(proposal.shownOnDateKey),
         })}
       </span>
-      <strong className="text-base">{reasonTitle(proposal, text, say)}</strong>
+      <strong className="text-base">
+        {reasonTitle(proposal, text, say)}{" "}
+        <span className="inline-flex align-middle">
+          <InfoTooltip
+            label={say("activity.review.ftp.proposal.whyInfoLabel")}
+            title={say("activity.review.ftp.proposal.whyInfoLabel")}
+          >
+            {say("activity.review.ftp.proposal.whyInfo")}
+          </InfoTooltip>
+        </span>
+      </strong>
       <p className="m-0 text-sm">{reasonBody(proposal, current, text, say)}</p>
       <p className="m-0 text-sm text-ink-2">{effect(proposal, text, say)}</p>
       <div className="flex flex-wrap gap-2">

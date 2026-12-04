@@ -351,7 +351,9 @@ for (const appearance of [
           ]);
           await expect(
             dialog.getByText(
-              `${activePlan ? "Active endurance Plan closes. Today’s calendar Workout stays. " : ""}The new Plan activates now.`,
+              activePlan
+                ? "Active endurance Plan closes and the new Plan starts now; today’s workout stays."
+                : "The new Plan activates now.",
               { exact: true },
             ),
           ).toBeVisible();
@@ -642,7 +644,7 @@ test("shows an old transcript without its Plan request cards, then replaces the 
     const dialog = page.getByRole("dialog", { name: "Close and activate?", exact: true });
     await expect(
       dialog.getByText(
-        "Active endurance Plan closes. Today’s calendar Workout stays. The new Plan activates now.",
+        "Active endurance Plan closes and the new Plan starts now; today’s workout stays.",
         { exact: true },
       ),
     ).toBeVisible();

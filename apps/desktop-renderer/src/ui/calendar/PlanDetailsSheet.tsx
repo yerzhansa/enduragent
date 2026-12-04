@@ -14,6 +14,7 @@ import {
 } from "../../calendar/details-controller";
 import { addDays } from "../../calendar/dates";
 import type { PlanCalendarRead } from "../../calendar/grid";
+import { InfoTooltip } from "../InfoTooltip";
 import { useCalendarText, type CalendarText } from "./calendar-text";
 
 type Say = ReturnType<typeof usePhrasebook>["say"];
@@ -331,7 +332,15 @@ export function PlanDetailsSheet(props: {
         </ul>
       </section>
       <section className="flex flex-col gap-1.5 rounded-card border border-line px-3 py-2.5">
-        <strong className="text-sm text-ink">{say("plan.calendar.details.replaceTitle")}</strong>
+        <span className="flex items-center gap-1.5">
+          <strong className="text-sm text-ink">{say("plan.calendar.details.replaceTitle")}</strong>
+          <InfoTooltip
+            label={say("plan.calendar.details.replaceInfoLabel")}
+            title={say("plan.calendar.details.replaceInfoLabel")}
+          >
+            {say("plan.calendar.details.replaceInfo")}
+          </InfoTooltip>
+        </span>
         <span className="text-xs text-ink-2">{say("plan.calendar.details.replaceBody")}</span>
         <Button
           type="button"
@@ -344,9 +353,17 @@ export function PlanDetailsSheet(props: {
       </section>
       {state.end === null ? (
         <section className="flex flex-col gap-1.5 rounded-card border border-line px-3 py-2.5">
-          <strong className="text-sm text-ink">
-            {say("plan.calendar.details.endSectionTitle")}
-          </strong>
+          <span className="flex items-center gap-1.5">
+            <strong className="text-sm text-ink">
+              {say("plan.calendar.details.endSectionTitle")}
+            </strong>
+            <InfoTooltip
+              label={say("plan.calendar.details.endInfoLabel")}
+              title={say("plan.calendar.details.endInfoLabel")}
+            >
+              {say("plan.calendar.details.endInfo")}
+            </InfoTooltip>
+          </span>
           <span className="text-xs text-ink-2">{say("plan.calendar.details.endSectionBody")}</span>
           <Button
             type="button"
