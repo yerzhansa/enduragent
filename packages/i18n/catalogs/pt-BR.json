@@ -1529,6 +1529,8 @@
       "queueRemoveFailure": "Não foi possível remover essa mensagem salva. Tente novamente.",
       "responseFailure": "O treinador não conseguiu responder. Tente novamente.",
       "responseStopped": "Resposta interrompida. A resposta parcial foi preservada.",
+      "retryAfterPlanCorrection": "Para tentar de novo, termine de revisar sua resposta do Plano.",
+      "retryAfterPlanQuestions": "Para tentar de novo, conclua as perguntas do Plano ou escolha Mais tarde.",
       "retryMessage": "Tentar enviar a mensagem novamente",
       "savedChoice": "Escolha salva",
       "working": "O treinador está trabalhando…",

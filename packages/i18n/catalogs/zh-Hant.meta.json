@@ -3320,6 +3320,14 @@
       "sourceHash": "e35ed0a7194615da178c9579f3d92aab59e3dc266949e57fe1052add7f86e419",
       "translatedBy": "model"
     },
+    "chat.notice.retryAfterPlanCorrection": {
+      "sourceHash": "ac35484713378bf3300a30a493016a66437142b10e3df8b80b2f4e6662e27fe6",
+      "translatedBy": "model"
+    },
+    "chat.notice.retryAfterPlanQuestions": {
+      "sourceHash": "5cf6047ca40ab4f99c7e2a35804ee1bc01cfb360f09a3f87f7f99d7684560ae7",
+      "translatedBy": "model"
+    },
     "chat.notice.retryMessage": {
       "sourceHash": "2a2067439c8087d7ac394011ae037023f4513e515a6ecd6c40476947657c6c48",
       "translatedBy": "model"

@@ -471,6 +471,8 @@ export type CatalogKey =
   | "chat.notice.queueRemoveFailure"
   | "chat.notice.responseFailure"
   | "chat.notice.responseStopped"
+  | "chat.notice.retryAfterPlanCorrection"
+  | "chat.notice.retryAfterPlanQuestions"
   | "chat.notice.retryMessage"
   | "chat.notice.savedChoice"
   | "chat.notice.savedUnverified"

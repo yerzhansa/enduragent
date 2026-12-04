@@ -1529,6 +1529,8 @@
       "queueRemoveFailure": "Dat opgeslagen bericht kon niet worden verwijderd. Probeer het opnieuw.",
       "responseFailure": "De coach kon niet antwoorden. Probeer het opnieuw.",
       "responseStopped": "Antwoord gestopt. Het gedeeltelijke antwoord blijft bewaard.",
+      "retryAfterPlanCorrection": "Rond eerst de controle van je antwoord over je trainingsschema af om het opnieuw te proberen.",
+      "retryAfterPlanQuestions": "Beantwoord eerst de vragen over je trainingsschema of kies Later om het opnieuw te proberen.",
       "retryMessage": "Bericht opnieuw proberen",
       "savedChoice": "Opgeslagen keuze",
       "working": "De coach is bezig…",

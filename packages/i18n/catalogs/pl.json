@@ -1549,6 +1549,8 @@
       "queueRemoveFailure": "Nie udało się usunąć tej zapisanej wiadomości. Spróbuj ponownie.",
       "responseFailure": "Trener nie mógł odpowiedzieć. Spróbuj ponownie.",
       "responseStopped": "Odpowiedź zatrzymana. Częściowa odpowiedź została zachowana.",
+      "retryAfterPlanCorrection": "Aby ponowić, najpierw dokończ sprawdzanie odpowiedzi o plan.",
+      "retryAfterPlanQuestions": "Aby ponowić, najpierw odpowiedz na pytania o plan lub wybierz Później.",
       "retryMessage": "Ponów wiadomość",
       "savedChoice": "Zapisany wybór",
       "working": "Trener pracuje…",

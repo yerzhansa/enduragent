@@ -1529,6 +1529,8 @@
       "queueRemoveFailure": "Impossible de supprimer ce message enregistré. Réessaie.",
       "responseFailure": "Le coach n’a pas pu répondre. Réessaie.",
       "responseStopped": "Réponse arrêtée. La réponse partielle est conservée.",
+      "retryAfterPlanCorrection": "Pour réessayer, termine de vérifier ta réponse sur le plan.",
+      "retryAfterPlanQuestions": "Pour réessayer, termine les questions sur le plan ou choisis Plus tard.",
       "retryMessage": "Réessayer le message",
       "savedChoice": "Choix enregistré",
       "working": "Le coach travaille…",

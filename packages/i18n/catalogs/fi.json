@@ -1529,6 +1529,8 @@
       "queueRemoveFailure": "Tallennettua viestiä ei voitu poistaa. Yritä uudelleen.",
       "responseFailure": "Valmentaja ei voinut vastata. Yritä uudelleen.",
       "responseStopped": "Vastaus pysäytetty. Osittainen vastaus säilyy.",
+      "retryAfterPlanCorrection": "Voit yrittää uudelleen, kun olet tarkistanut suunnitelmavastauksesi.",
+      "retryAfterPlanQuestions": "Voit yrittää uudelleen, kun olet vastannut suunnitelmakysymyksiin tai valinnut Myöhemmin.",
       "retryMessage": "Yritä viestiä uudelleen",
       "savedChoice": "Tallennettu valinta",
       "working": "Valmentaja työskentelee…",
