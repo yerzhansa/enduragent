@@ -701,10 +701,6 @@
     "preferences": "Preferências",
     "privacy": {
       "bot": "O interruptor também abrange o bot do Telegram que esta aplicação executa.",
-      "crash": {
-        "detail": "Enviados só quando clicas em Enviar relatório de falha. Nunca automaticamente.",
-        "title": "Relatórios de falhas"
-      },
       "more": "Lista completa na página de privacidade",
       "never": {
         "keys": "Chaves de API, tokens de sessão ou palavras-passe",
@@ -723,6 +719,7 @@
         "pages": "Quando a aplicação abre e que páginas abres",
         "replies": "Para cada resposta do treinador: o fornecedor e o modelo, o tamanho em tokens, quanto tempo demorou e se terminou",
         "steps": "Quando ligas um fornecedor de IA ou o intervals.icu, inicias uma conversa, crias um plano, aprovas ou rejeitas alterações aos treinos, ou abres a Revisão de atividades",
+        "telegram": "Quando ligas, emparelhas ou removes um bot do Telegram, e que comandos do bot usas, nunca o que escreves a seguir",
         "title": "O que enviamos"
       },
       "title": "Privacidade",

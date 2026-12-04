@@ -400,10 +400,6 @@
     "preferences": "Præferencer",
     "privacy": {
       "bot": "Kontakten gælder også den Telegram-bot, som denne app kører.",
-      "crash": {
-        "detail": "Sendes kun, når du klikker på Send nedbrudsrapport. Aldrig af sig selv.",
-        "title": "Nedbrudsrapporter"
-      },
       "more": "Hele listen på privatlivssiden",
       "never": {
         "keys": "API-nøgler, login-tokens eller adgangskoder",
@@ -422,6 +418,7 @@
         "pages": "Når appen åbner, og hvilke sider du åbner",
         "replies": "For hvert svar fra træneren: udbyder og model, længden i tokens, hvor lang tid det tog, og om det blev færdigt",
         "steps": "Når du forbinder en AI-udbyder eller intervals.icu, starter en chat, laver en træningsplan, godkender eller afviser træningsændringer eller åbner Aktivitetsgennemgang",
+        "telegram": "Når du forbinder, parrer eller fjerner en Telegram-bot, og hvilke botkommandoer du bruger, aldrig hvad du skriver efter dem",
         "title": "Hvad vi sender"
       },
       "title": "Privatliv",

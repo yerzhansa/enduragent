@@ -701,10 +701,6 @@
     "preferences": "Preferências",
     "privacy": {
       "bot": "A opção também vale para o bot do Telegram que este aplicativo executa.",
-      "crash": {
-        "detail": "Enviados só quando você clica em Enviar relatório de falha. Nunca automaticamente.",
-        "title": "Relatórios de falhas"
-      },
       "more": "Lista completa na página de privacidade",
       "never": {
         "keys": "Chaves de API, tokens de login ou senhas",
@@ -723,6 +719,7 @@
         "pages": "Quando o aplicativo abre e quais páginas você abre",
         "replies": "Para cada resposta do treinador: o provedor e o modelo, o tamanho em tokens, quanto tempo levou e se foi concluída",
         "steps": "Quando você conecta um provedor de IA ou o intervals.icu, inicia um chat, cria um plano, aprova ou rejeita alterações nos treinos ou abre a Revisão de atividades",
+        "telegram": "Quando você conecta, pareia ou remove um bot do Telegram, e quais comandos do bot você usa, nunca o que digita depois deles",
         "title": "O que enviamos"
       },
       "title": "Privacidade",

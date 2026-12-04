@@ -50,8 +50,6 @@ export const PRIVACY_COPY = {
   where: msg("settings.privacy.where"),
   bot: msg("settings.privacy.bot"),
   more: msg("settings.privacy.more"),
-  crashTitle: msg("settings.privacy.crash.title"),
-  crashDetail: msg("settings.privacy.crash.detail"),
 } as const;
 
 export function privacyUsageManaged(variable: string): Message {
@@ -73,6 +71,7 @@ export function privacyUsageOffNoCheckIn(variable: string): Message {
 export const PRIVACY_SENT: readonly Message[] = [
   msg("settings.privacy.sent.pages"),
   msg("settings.privacy.sent.steps"),
+  msg("settings.privacy.sent.telegram"),
   msg("settings.privacy.sent.messages"),
   msg("settings.privacy.sent.replies"),
   msg("settings.privacy.sent.freeModel"),

@@ -406,10 +406,6 @@
     "preferences": "Preferencje",
     "privacy": {
       "bot": "Przełącznik obejmuje też bota Telegram uruchamianego przez tę aplikację.",
-      "crash": {
-        "detail": "Wysyłane tylko wtedy, gdy klikniesz Wyślij raport o awarii. Nigdy automatycznie.",
-        "title": "Raporty o awariach"
-      },
       "more": "Pełna lista na stronie o prywatności",
       "never": {
         "keys": "Klucze API, tokeny logowania lub hasła",
@@ -428,6 +424,7 @@
         "pages": "Kiedy aplikacja się otwiera i które strony otwierasz",
         "replies": "Dla każdej odpowiedzi trenera: dostawca i model, jej długość w tokenach, ile trwała i czy się zakończyła",
         "steps": "Kiedy łączysz dostawcę AI lub intervals.icu, zaczynasz czat, tworzysz plan, zatwierdzasz lub odrzucasz zmiany treningów albo otwierasz Przegląd aktywności",
+        "telegram": "Gdy łączysz, parujesz lub usuwasz bota Telegram, i których poleceń bota używasz, nigdy tego, co wpisujesz po nich",
         "title": "Co wysyłamy"
       },
       "title": "Prywatność",

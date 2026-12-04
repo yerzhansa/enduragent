@@ -122,12 +122,6 @@ export function PrivacySection(): ReactElement {
             </a>
           </p>
         </div>
-        <div className={styles.row}>
-          <div className={styles.label}>
-            <span className={styles.rowTitle}>{say(PRIVACY_COPY.crashTitle)}</span>
-            <span className={styles.rowDetail}>{say(PRIVACY_COPY.crashDetail)}</span>
-          </div>
-        </div>
       </section>
     </>
   );

@@ -400,10 +400,6 @@
     "preferences": "Inställningar",
     "privacy": {
       "bot": "Reglaget gäller även Telegram-boten som den här appen kör.",
-      "crash": {
-        "detail": "Skickas bara när du klickar på Skicka kraschrapport. Aldrig av sig själva.",
-        "title": "Kraschrapporter"
-      },
       "more": "Hela listan på integritetssidan",
       "never": {
         "keys": "API-nycklar, inloggningstoken eller lösenord",
@@ -422,6 +418,7 @@
         "pages": "När appen öppnas och vilka sidor du öppnar",
         "replies": "För varje svar från tränaren: leverantör och modell, längden i token, hur lång tid det tog och om det blev klart",
         "steps": "När du ansluter en AI-leverantör eller intervals.icu, startar en chatt, skapar en plan, godkänner eller avvisar träningsändringar eller öppnar Aktivitetsgranskning",
+        "telegram": "När du ansluter, parkopplar eller tar bort en Telegram-bot, och vilka botkommandon du använder, aldrig vad du skriver efter dem",
         "title": "Vad vi skickar"
       },
       "title": "Integritet",

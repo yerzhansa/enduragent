@@ -234,7 +234,10 @@ describe("settings privacy section", () => {
     expect(section).toHaveTextContent("Anonymous counts that show us what to improve.");
     const sent = within(section).getByRole("heading", { name: "What we send" }).parentElement;
     const never = within(section).getByRole("heading", { name: "Never sent" }).parentElement;
-    expect(within(sent as HTMLElement).getAllByRole("listitem")).toHaveLength(7);
+    expect(within(sent as HTMLElement).getAllByRole("listitem")).toHaveLength(8);
+    expect(sent).toHaveTextContent(
+      "When you connect, pair or remove a Telegram bot, and which bot commands you use, never what you type after them",
+    );
     expect(within(never as HTMLElement).getAllByRole("listitem")).toHaveLength(5);
     expect(never).toHaveTextContent("Your name or email. There is no Enduragent account.");
     expect(section).toHaveTextContent(
@@ -243,7 +246,7 @@ describe("settings privacy section", () => {
     expect(
       within(section).getByRole("link", { name: "Full list on the privacy page" }),
     ).toHaveAttribute("href", PRIVACY_URL);
-    expect(section).toHaveTextContent("Crash reports");
+    expect(section).not.toHaveTextContent("Crash reports");
 
     const toggle = within(section).getByRole("switch", { name: "Share usage data" });
     expect(toggle).toBeChecked();

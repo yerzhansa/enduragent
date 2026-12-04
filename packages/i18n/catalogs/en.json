@@ -2030,10 +2030,6 @@
     "preferences": "Preferences",
     "privacy": {
       "bot": "The switch also covers the Telegram bot this app runs.",
-      "crash": {
-        "detail": "Sent only when you click Send crash report. Never on their own.",
-        "title": "Crash reports"
-      },
       "more": "Full list on the privacy page",
       "never": {
         "keys": "API keys, sign-in tokens or passwords",
@@ -2052,6 +2048,7 @@
         "pages": "When the app opens, and which pages you open",
         "replies": "For each coach reply: the provider and model, its length in tokens, how long it took, and whether it finished",
         "steps": "When you connect an AI provider or intervals.icu, start a chat, make a Plan, approve or reject workout changes, or open an Activity review",
+        "telegram": "When you connect, pair or remove a Telegram bot, and which bot commands you use, never what you type after them",
         "title": "What we send"
       },
       "title": "Privacy",

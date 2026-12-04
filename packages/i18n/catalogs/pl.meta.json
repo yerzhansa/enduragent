@@ -10232,6 +10232,10 @@
       "sourceHash": "409955b996b1fff64332b69342d696da3d3d95326877d5623167a0ac163496d0",
       "translatedBy": "model"
     },
+    "settings.privacy.sent.telegram": {
+      "sourceHash": "3f890e4503a7e9c5e58dd68c7cf6e2015d677dc0d9bb7f42d8b202c65a06769d",
+      "translatedBy": "model"
+    },
     "settings.privacy.sent.messages": {
       "sourceHash": "0b907e626db08256204eef525907cbcac10e9f777f84c9d1d37c3afa22815911",
       "translatedBy": "model"
@@ -10290,14 +10294,6 @@
     },
     "settings.privacy.more": {
       "sourceHash": "36163db1a5f819caf2d536b588cea468558e1f0864826afbdda4e2b191c15112",
-      "translatedBy": "model"
-    },
-    "settings.privacy.crash.title": {
-      "sourceHash": "7b853e8513468347a4af4d9d2a17ca938eeba9754860114f18bd3d9b2f5f6cd9",
-      "translatedBy": "model"
-    },
-    "settings.privacy.crash.detail": {
-      "sourceHash": "681b2f58b998b989d9762b0d31e49248bbfcb2eedcd6cb1792e2922915205c70",
       "translatedBy": "model"
     },
     "setup.usage.notice": {

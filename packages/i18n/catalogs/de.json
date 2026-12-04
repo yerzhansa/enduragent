@@ -400,10 +400,6 @@
     "preferences": "Einstellungen",
     "privacy": {
       "bot": "Der Schalter gilt auch für den Telegram-Bot, den diese App betreibt.",
-      "crash": {
-        "detail": "Werden nur gesendet, wenn du auf „Absturzbericht senden“ klickst. Nie von selbst.",
-        "title": "Absturzberichte"
-      },
       "more": "Vollständige Liste auf der Datenschutzseite",
       "never": {
         "keys": "API-Schlüssel, Anmelde-Token oder Passwörter",
@@ -422,6 +418,7 @@
         "pages": "Wann die App geöffnet wird und welche Seiten du öffnest",
         "replies": "Für jede Antwort des Coaches: Anbieter und Modell, ihre Länge in Token, wie lange sie gedauert hat und ob sie fertig wurde",
         "steps": "Wann du einen KI-Anbieter oder intervals.icu verbindest, einen Chat startest, einen Plan erstellst, Trainingsänderungen zustimmst oder sie ablehnst oder die Aktivitätsprüfung öffnest",
+        "telegram": "Wenn du einen Telegram-Bot verbindest, koppelst oder entfernst, und welche Bot-Befehle du nutzt, nie was du danach schreibst",
         "title": "Was wir senden"
       },
       "title": "Datenschutz",

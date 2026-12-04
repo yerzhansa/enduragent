@@ -400,10 +400,6 @@
     "preferences": "Asetukset",
     "privacy": {
       "bot": "Kytkin koskee myös Telegram-bottia, jota tämä sovellus pyörittää.",
-      "crash": {
-        "detail": "Lähetetään vain, kun napsautat Lähetä kaatumisraportti. Ei koskaan itsestään.",
-        "title": "Kaatumisraportit"
-      },
       "more": "Koko luettelo tietosuojasivulla",
       "never": {
         "keys": "API-avaimet, kirjautumistunnisteet tai salasanat",
@@ -422,6 +418,7 @@
         "pages": "Kun sovellus avataan ja mitä sivuja avaat",
         "replies": "Jokaisesta valmentajan vastauksesta: palveluntarjoaja ja malli, pituus tokeneina, kuinka kauan se kesti ja valmistuiko se",
         "steps": "Kun yhdistät tekoälyn palveluntarjoajan tai palvelun intervals.icu, aloitat keskustelun, teet suunnitelman, hyväksyt tai hylkäät harjoitusmuutoksia tai avaat Suoritusten tarkastelun",
+        "telegram": "Kun yhdistät, muodostat pariliitoksen tai poistat Telegram-botin, ja mitä botin komentoja käytät, ei koskaan sitä, mitä kirjoitat niiden perään",
         "title": "Mitä lähetämme"
       },
       "title": "Tietosuoja",

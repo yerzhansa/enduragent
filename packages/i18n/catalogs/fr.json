@@ -400,10 +400,6 @@
     "preferences": "Préférences",
     "privacy": {
       "bot": "Ce réglage s’applique aussi au bot Telegram que cette application fait tourner.",
-      "crash": {
-        "detail": "Envoyés uniquement quand tu cliques sur Envoyer le rapport de plantage. Jamais automatiquement.",
-        "title": "Rapports de plantage"
-      },
       "more": "Liste complète sur la page de confidentialité",
       "never": {
         "keys": "Clés API, jetons de connexion ou mots de passe",
@@ -422,6 +418,7 @@
         "pages": "Quand l’application s’ouvre, et quelles pages tu ouvres",
         "replies": "Pour chaque réponse du coach : le fournisseur et le modèle, sa longueur en jetons, le temps qu’elle a pris et si elle s’est terminée",
         "steps": "Quand tu connectes un fournisseur d’IA ou intervals.icu, démarres une discussion, crées un plan, approuves ou refuses des modifications d’entraînements, ou ouvres la Revue des activités",
+        "telegram": "Quand tu connectes, associes ou retires un bot Telegram, et quelles commandes du bot tu utilises, jamais ce que tu tapes après",
         "title": "Ce que nous envoyons"
       },
       "title": "Confidentialité",
