@@ -9,6 +9,7 @@ import { CalendarSection } from "./CalendarSection";
 import { CoachSection } from "./CoachSection";
 import { ConversationSection } from "./ConversationSection";
 import { PreferencesSection } from "./PreferencesSection";
+import { PrivacySection } from "./PrivacySection";
 import { takeTrainingRestrictionFocusRequest } from "./restriction-focus";
 import { SpendSection } from "./SpendSection";
 import { TelegramSection } from "./TelegramSection";
@@ -51,6 +52,7 @@ export function SettingsView(): ReactElement {
       <ConversationSection />
       <SpendSection />
       <PreferencesSection />
+      <PrivacySection />
       <ApplicationSection />
     </Page>
   );

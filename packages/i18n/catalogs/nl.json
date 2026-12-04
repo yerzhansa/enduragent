@@ -398,6 +398,40 @@
       "unavailable": "Taalvoorkeur niet beschikbaar"
     },
     "preferences": "Voorkeuren",
+    "privacy": {
+      "bot": "De schakelaar geldt ook voor de Telegram-bot die deze app draait.",
+      "more": "Volledige lijst op de privacypagina",
+      "never": {
+        "keys": "API-sleutels, aanmeldtokens of wachtwoorden",
+        "messages": "Wat jij of de coach schrijft",
+        "name": "Je naam of e-mailadres. Er bestaat geen {{product}}-account.",
+        "plan": "Je trainingsschema",
+        "title": "Nooit verstuurd",
+        "training": "Je ritten, vermogen, hartslag of andere trainingsgegevens"
+      },
+      "sent": {
+        "checkIn": "Eén keer per dag, ook als deze schakelaar uit staat: een signaal met de appversie, je OS en een willekeurige ID",
+        "fields": "Bij elk hiervan: een willekeurige installatie-ID, de appversie, je OS en je land",
+        "freeModel": "Wanneer een gratis model wordt aangeboden en wanneer het wordt gebruikt",
+        "ip": "Je land wordt afgeleid van je IP-adres. Onze server leest het en verwijdert daarna het IP-adres.",
+        "messages": "Hoeveel berichten je verstuurt, nooit wat erin staat",
+        "pages": "Wanneer de app opent en welke pagina's je opent",
+        "replies": "Voor elk antwoord van de coach: de aanbieder en het model, de lengte in tokens, hoe lang het duurde en of het werd voltooid",
+        "steps": "Wanneer je een AI-aanbieder of intervals.icu koppelt, een chat start, een trainingsschema maakt, trainingswijzigingen goedkeurt of afwijst, of Activiteitencontrole opent",
+        "telegram": "Wanneer je een Telegram-bot verbindt, koppelt of verwijdert, en welke botopdrachten je gebruikt, nooit wat je erachter typt",
+        "title": "Wat we versturen"
+      },
+      "title": "Privacy",
+      "usage": {
+        "managed": "Uit omdat {{variable}} op deze computer is ingesteld. Alleen een dagelijks signaal wordt nog verstuurd. Wijzig dit buiten {{product}}.",
+        "managedNoCheckIn": "Uit omdat {{variable}} op deze computer is ingesteld. Het dagelijkse signaal staat ook uit ({{checkInVariable}}). Wijzig dit buiten {{product}}.",
+        "off": "Uit. Alleen een dagelijks signaal wordt nog verstuurd: de appversie, je OS en een willekeurige ID.",
+        "offNoCheckIn": "Uit. Het dagelijkse signaal staat ook uit ({{variable}}).",
+        "on": "Anonieme tellingen die ons laten zien wat we kunnen verbeteren.",
+        "title": "Gebruiksgegevens delen"
+      },
+      "where": "De gegevens gaan via onze server naar PostHog, in de VS."
+    },
     "units": {
       "detail": "Afstand en lichaamsgewicht volgen deze instelling. De verhouding tussen vermogen en gewicht bij het fietsen blijft in W/kg.",
       "displayUnits": "Weergave-eenheden",
@@ -1121,7 +1155,7 @@
       "trainingDataRequired": "Koppel {{intervalsLower}} of importeer minstens één ritbestand.",
       "unsafeBackend": "De app kan die sleutel niet veilig opslaan met de huidige opslagvoorziening."
     },
-    "footerNote": "Alles blijft op {{computer}}.",
+    "footerNote": "Je trainingsgegevens blijven op {{computer}}.",
     "heading": "Stel je coach in voordat je kunt chatten",
     "import": {
       "available": "Import in de lokale bibliotheek: {{imported}} geïmporteerd. {{quarantined}} in quarantaine geplaatst. De coach heeft toegang tot activiteiten en gegevensreeksen.",
@@ -1241,6 +1275,16 @@
         "keeps": "Houdt je ritten op {{computer}}. Verbreek hier op elk moment de verbinding, of verwijder de toegang van {{product}} in je {{intervals}}-instellingen.",
         "privacy": "Privacybeleid"
       }
+    },
+    "usage": {
+      "details": "Wat we versturen",
+      "later": "Je kunt dit altijd wijzigen in Instellingen › Privacy.",
+      "managed": "Gebruiksgegevens staan uit omdat {{variable}} op deze computer is ingesteld.",
+      "notice": "{{product}} verstuurt anonieme gebruiksgegevens, zoals welke pagina's je opent, zodat we zien wat we kunnen verbeteren. Het verstuurt nooit je berichten, trainingsschema, ritten of sleutels.",
+      "off": "Gebruiksgegevens staan uit. Alleen een dagelijks signaal wordt nog verstuurd: de appversie, je OS en een willekeurige ID.",
+      "offNoCheckIn": "Gebruiksgegevens staan uit. Het dagelijkse signaal staat ook uit ({{variable}}).",
+      "turnOff": "Uitschakelen",
+      "turnOn": "Weer inschakelen"
     }
   },
   "shell": {
@@ -1894,6 +1938,17 @@
       "label": "Gesprek met de coach",
       "request": "Verzoek voor Plan"
     },
+    "usage": {
+      "body": "Zoals welke pagina's je opent, zodat we zien wat we kunnen verbeteren. Nooit je berichten, trainingsschema, ritten of sleutels.",
+      "details": "Wat we versturen",
+      "later": "Wijzig dit wanneer je wilt in Instellingen › Privacy.",
+      "off": "Gebruiksgegevens staan uit. Alleen een dagelijks signaal wordt nog verstuurd: de appversie, je OS en een willekeurige ID.",
+      "offNoCheckIn": "Gebruiksgegevens staan uit. Het dagelijkse signaal staat ook uit ({{variable}}).",
+      "ok": "OK",
+      "title": "{{product}} verstuurt nu anonieme gebruiksgegevens",
+      "turnOff": "Uitschakelen",
+      "undo": "Ongedaan maken"
+    },
     "view": {
       "closeContext": "Sluiten",
       "confirmation": "Trainingswijzigingen hebben je bevestiging nodig.",
@@ -2523,7 +2578,14 @@
       "sent": "Dank je — we hebben je bericht ontvangen.",
       "tooLong": "Houd je bericht op {{limit}} tekens of minder. Er is niets verzonden.",
       "usage": "Stuur /feedback gevolgd door je bericht. Voorbeeld: /feedback het planscherm is lastig te lezen."
-    }
+    },
+    "usage": {
+      "on": "[usage] Anonieme gebruiksgegevens staan aan. Er worden geen berichttekst of trainingsgegevens verstuurd. Uitzetten: {{telemetryVariable}} of {{doNotTrackVariable}}",
+      "off": "[usage] Gebruiksgegevens staan uit ({{variable}}). De dagelijkse versiecontrole blijft actief.",
+      "offNoCheck": "[usage] Gebruiksgegevens staan uit ({{variable}}). De dagelijkse versiecontrole staat ook uit ({{checkVariable}}).",
+      "ci": "[usage] Gebruiksgegevens staan uit op CI."
+    },
+    "welcomeUsage": "Deze bot verstuurt anonieme gebruiksgegevens naar {{product}}, zoals hoeveel berichten er worden verstuurd. Nooit wat je schrijft, je trainingsschema of je ritten. Wie deze bot beheert, kan dit uitzetten."
   },
   "cli": {
     "language": {
@@ -2676,7 +2738,9 @@
       "unknownCommand": "Onbekende opdracht: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Gebruik: {{binaryName}} [command]\n\nOpdrachten:\n  {{setup}}                     Interactieve wizard om het configuratiebestand te maken\n  {{version}}                   Huidige versie tonen\n  {{addSender}}       Een {{telegram}}-gebruikers-ID toegang geven tot de bot\n  {{removeSender}}    Toegang voor een eerder toegestane {{telegram}}-gebruikers-ID intrekken\n  {{listSenders}}              Huidige toegangslijst en bekende mogelijke sessies tonen\n  (geen)                    De coachagent starten ({{telegram}}- of CLI-modus)\n\nOpties:\n  {{help}}                    Dit hulpbericht tonen",
       "usageUserid": "Gebruik: {{binaryName}} {{command}} <userId>",
-      "userId": "  Gebruikers-ID:      {{capturedId}}"
+      "userId": "  Gebruikers-ID:      {{capturedId}}",
+      "usageNotice": "{{displayName}} verstuurt anonieme gebruiksgegevens. Nooit chattekst of trainingsgegevens. Uitzetten: {{telemetryVariable}} of {{doNotTrackVariable}}",
+      "usagePrivacy": "Gebruiksgegevens: anoniem, nooit chattekst of trainingsgegevens. Uitzetten: {{telemetryVariable}} of {{doNotTrackVariable}}. Wat we versturen: {{url}}"
     },
     "update": {
       "installing": "{{package}} installeren...",

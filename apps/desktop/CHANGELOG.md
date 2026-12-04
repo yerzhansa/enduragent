@@ -1,5 +1,45 @@
 # @enduragent/desktop
 
+## 0.9.2
+
+### Patch Changes
+
+- fb19d93: User-facing: You can now chat with your coach and open Settings while ride files are importing. Before, a ride import that took longer than 30 seconds could make the chat say it couldn't reach the coach.
+
+  A ride file import no longer holds the store lane while it reads and decodes its files. `importFiles` reads and decodes the files one at a time with the store lane free, then takes the lane back for the unchanged store work and reuses a decoded file only when its SHA-256 and the repair settings still match. The import keeps the window lane for its whole run, so syncs and other ride imports still wait for it.
+
+- 239c237: User-facing: When the coach hits a problem but still sends you its reply, Chat no longer keeps a red error banner beside that reply.
+
+  The turn reducer's `complete` case now clears `activeTurn.error`, so the Chat notice reads no error once a reply with final text completes. A send that fails with no reply still ends through `fail` and keeps its red alert.
+
+- d376ad6: User-facing: Before you sign in to intervals.icu, the app now says what it reads, what it writes, what it sends to the AI that powers your coach, and how to disconnect, with a link to the privacy policy.
+  User-facing: The desktop app no longer syncs with a pasted intervals.icu API key. Sign in with intervals.icu once to keep syncing; your rides, Plans, reviews and notes stay on your computer.
+
+  Desktop retires stored intervals.icu values that are not `intervals-oauth:` sign-ins: the credential vault keeps them stored with a new `retired` runtime state, never applies them to the Coach on launch, replay or retry, and refuses to activate one; the generic credential write IPC refuses a pasted key for the `intervals-icu` slot. Completing the browser sign-in replaces the stored value. The CLI and Telegram bot `config.yaml` and `INTERVALS_API_KEY` paths are unchanged.
+
+  Every "Sign in" and "Sign in again" entry point (Settings row, sidebar sync chip, Activity review notice, FTP and Approve notices) now opens the Settings sign-in panel, which shows the disclosure above the Sign in button, instead of starting the browser sign-in directly. The sidebar chip and Activity review show a calm pasted-key notice in place of the sync failure.
+
+  Every intervals.icu client built by `@enduragent/core` (sync, abortable reference reads and chat tools) now shares a per-credential Retry-After gate: after a 429, requests for that credential get a local 429 with the remaining wait until the Retry-After (seconds or HTTP date, 10 seconds when absent, at most one hour) passes. The CLI and Telegram bot use the same clients, so they wait out a Retry-After too.
+
+- 7932c09: User-facing: If your AI model was failing when you started a new conversation, the coach now still saves what you told it to its memory once the model works again, even after a restart or a change of AI model.
+
+  When the memory save before an explicit reset fails, `resetSession` now passes `{ flushPending: true }` to `resetConversation`, which writes the same `.flush-pending.<archive>` marker the automatic stale reset already writes. The next turn's existing recovery flush reads that marker, so the save survives a new `CoachAgent` (app restart or Settings change). A reset whose save succeeded writes no marker.
+
+- 5acbf8e: User-facing: If the app window goes blank because its page crashed, opening the window again from the Dock, the tray or the Start menu now brings the app back instead of the same blank window.
+
+  When the main window is reopened and its web contents report a crashed renderer, `mainWindow.show()` reloads the page through `reloadRenderer` for the ready Coach generation. If the reload is refused, the window is destroyed so the same call builds a new one. While the Coach is not ready, the crashed window is left for the Coach recovery reload or the next reopen.
+
+- 4d728f6: User-facing: If the app could not read your units when it opened, it now reads them again the next time it refreshes your training, so imperial units no longer show as metric for the rest of the session.
+
+  Any failed units read or save now leaves the training context controller's `UnitsRead` in `failed`, and the next `refresh()` reads the units again. Only a dropped connection or a protocol fault reconnects first; a timeout or a coach error reads on the same connection.
+
+- Updated dependencies [fb19d93]
+- Updated dependencies [d376ad6]
+- Updated dependencies [7932c09]
+  - @enduragent/coach@0.3.2
+  - @enduragent/core@0.3.3
+  - @enduragent/i18n@0.5.2
+
 ## 0.9.1
 
 ### Patch Changes

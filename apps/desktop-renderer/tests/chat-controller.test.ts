@@ -1656,7 +1656,7 @@ describe("chat controller", () => {
     await vi.waitFor(() => expect(fake.call).toHaveBeenCalledTimes(1));
   });
 
-  it("reconciles a safe final after an error while retaining the subdued notice", async () => {
+  it("reconciles a safe final after an error and clears the error once the reply completes", async () => {
     const fake = client(async (_request, options) => {
       deliver(options, { type: "text_delta", turnId: "turn-1", delta: "Draft" });
       deliver(options, errorEvent());
@@ -1666,8 +1666,11 @@ describe("chat controller", () => {
     });
     const { controller, states } = subject(fake);
     await controller.submit("Help");
+    expect(
+      states.some((state) => state.activeTurn?.error?.athleteMessage === "Safe athlete message"),
+    ).toBe(true);
     expect(states.at(-1)?.messages.at(-1)?.text).toBe("Safe fallback");
-    expect(states.at(-1)?.activeTurn?.error?.athleteMessage).toBe("Safe athlete message");
+    expect(states.at(-1)).toMatchObject({ status: "idle", activeTurn: { error: null } });
   });
 
   it.each(["missing", "mismatch"])(
@@ -5119,8 +5122,18 @@ describe("typed Plan creation answer checks", () => {
   );
 });
 
+const FIRST_STOP_ANSWERS = [
+  {
+    outcome: "request failed",
+    answer: async (): Promise<{ stopped: boolean }> => {
+      throw new CoachRpcRemoteError(-32000, "Stop failed", null);
+    },
+  },
+  { outcome: "was refused", answer: async () => ({ stopped: false }) },
+];
+
 describe("chat draft reconnect and stop retry", () => {
-  it("sends Stop again when the athlete presses it after a stop request failed", async () => {
+  it.each(FIRST_STOP_ANSWERS)("sends Stop again after a stop $outcome", async ({ answer }) => {
     let firstOptions: CoachClientCallOptions<"chat"> | undefined;
     let finishFirst!: (value: { text: string }) => void;
     const firstResult = new Promise<{ text: string }>((resolve) => {
@@ -5137,7 +5150,7 @@ describe("chat draft reconnect and stop retry", () => {
       {
         stopChat: async () => {
           stopAttempts += 1;
-          if (stopAttempts === 1) throw new CoachRpcRemoteError(-32000, "Stop failed", null);
+          if (stopAttempts === 1) return answer();
           deliver(firstOptions, {
             type: "interrupted",
             turnId: "turn-1",
@@ -5161,9 +5174,12 @@ describe("chat draft reconnect and stop retry", () => {
     controller.stop();
     await vi.waitFor(() => expect(stopAttempts).toBe(1));
     await settleTimers();
+    expect(states.at(-1)?.status).toBe("streaming");
     controller.stop();
 
-    await vi.waitFor(() => expect(stopAttempts).toBe(2));
+    await vi.waitFor(() =>
+      expect(stopAttempts, "the second Stop press never reaches the coach").toBe(2),
+    );
     await submission;
     expect(states.at(-1)?.messages.at(-1)).toMatchObject({ delivery: "interrupted" });
   });
