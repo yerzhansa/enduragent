@@ -40,11 +40,15 @@ function normalized(value: string | undefined): string | undefined {
   return trimmed === undefined || trimmed === "" ? undefined : trimmed;
 }
 
-export function isContinuousIntegration(env: UsageEventsEnvironment): boolean {
-  return CONTINUOUS_INTEGRATION_VARIABLES.some((name) => {
+export function continuousIntegrationVariable(env: UsageEventsEnvironment): string | undefined {
+  return CONTINUOUS_INTEGRATION_VARIABLES.find((name) => {
     const value = env[name];
     return value !== undefined && !CI_FALSE_VALUES.has(value.trim().toLowerCase());
   });
+}
+
+export function isContinuousIntegration(env: UsageEventsEnvironment): boolean {
+  return continuousIntegrationVariable(env) !== undefined;
 }
 
 export function resolveUsageEventsGate(env: UsageEventsEnvironment): UsageEventsGate {

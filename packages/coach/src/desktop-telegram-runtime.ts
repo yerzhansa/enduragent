@@ -8,6 +8,7 @@ import {
   type DesktopHostedBotUsage,
   type SubsystemLogger,
   type TelegramHostCapabilities,
+  withUsageTurnRecorder,
 } from "@enduragent/core";
 import { msg } from "@enduragent/i18n";
 import { createPhrasebook, type Phrasebook } from "@enduragent/i18n/messages";
@@ -139,7 +140,10 @@ export function createDesktopTelegramRuntimeFactory(
     return (dependencies.createBot ?? createTelegramBot)({
       webhookPolicy: "preserve",
       token,
-      engine: withTrustedTurnLanguage(input.lifecycle.engine),
+      engine: withUsageTurnRecorder(
+        withTrustedTurnLanguage(input.lifecycle.engine),
+        usage.recorder,
+      ),
       host,
       dataDir: homeRoot,
       onStart: () => {

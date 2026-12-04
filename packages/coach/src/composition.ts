@@ -15,7 +15,7 @@ import { performance } from "node:perf_hooks";
 import { parse as parseYaml, stringify as toYaml } from "yaml";
 import {
   ConfirmationGate,
-  usageLedgerPort,
+  turnRecordingUsageLedgerPort,
   acceptModelCatalogSnapshot,
   assignPersistedLlmBackgroundModels,
   bootstrapReference,
@@ -1104,7 +1104,7 @@ export async function createLocalCoachComposition(
               : createPlatformCalendarMutations(legacyClient),
         },
         logger,
-        usage: usageLedgerPort(input.home.root),
+        usage: turnRecordingUsageLedgerPort(input.home.root, projectedConfig.models.chat),
         stateReader,
         readReferenceState: () => readReferenceState(input.home.root),
         getAccessToken,
