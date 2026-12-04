@@ -288,7 +288,7 @@
           "driftBelowRideBody": "Die eFTP liegt seit dem {{date}} bei {{range}}, 3% oder mehr unter {{ftp}} W. {{ride}} Der Coach schlägt {{watts}} W vor, knapp unter deiner niedrigsten Schätzung ({{lowest}} W).",
           "driftBelowTitle": "Die Schätzung von intervals.icu liegt seit 14 Tagen unter deiner FTP",
           "effectDown": "Alle Zielwerte deiner Trainings sinken ab heute um etwa {{percent}}%. Vergangene Fahrten und Auswertungen behalten ihre FTP.",
-          "effectNoFtp": "Das gilt ab heute. Vergangene Fahrten und Auswertungen behalten ihre FTP.",
+          "effectNoFtp": "Die neue FTP gilt ab heute. Vergangene Fahrten und Auswertungen behalten ihre FTP.",
           "effectUp": "Alle Zielwerte deiner Trainings steigen ab heute um etwa {{percent}}%. Vergangene Fahrten und Auswertungen behalten ihre FTP.",
           "keep": "{{watts}} W behalten",
           "keepNone": "Nicht jetzt",
@@ -1023,7 +1023,7 @@
         "recheck": "Erneut prüfen",
         "statusDetail": {
           "absentBinary": "Die {{claudeCode}}-CLI wurde nicht gefunden oder die installierte Version ist zu alt. Installiere oder aktualisiere sie und wähle dann „Erneut prüfen“.",
-          "apiKeyToken": "Die {{claudeCode}}-CLI nutzt einen API-Schlüssel, kein Abo. Melde dich in {{command}} mit deinem Abo an oder erlaube die Abrechnung per API-Schlüssel.",
+          "apiKeyToken": "Die {{claudeCode}}-CLI nutzt einen API-Schlüssel, kein Abo. Melde dich in {{command}} mit deinem Abo an oder erlaube in deiner Konfiguration die Abrechnung per API-Schlüssel.",
           "checking": "Die Anmeldung der {{claudeCode}}-CLI auf {{computer}} wird geprüft…",
           "disabled": "Die Option für das {{claude}}-Abo ist auf {{computer}} ausgeschaltet. Wähle einen anderen Anbieter.",
           "notLoggedIn": "Die {{claudeCode}}-CLI ist nicht angemeldet. Führe in einem Terminal {{command}} aus und melde dich mit deinem {{claude}}-Abo an.",
@@ -1255,7 +1255,7 @@
         "legacyKey": "Melde dich mit {{intervals}} an, damit weiter synchronisiert wird. Deine Fahrten bleiben auf {{computer}}."
       },
       "tooltip": {
-        "body": "Eine kostenlose Trainingswebsite, die Fahrten von deiner Uhr oder deinem Radcomputer sammelt. {{product}} liest deine Fahrten von dort.",
+        "body": "Eine kostenlose Trainingswebsite, die Fahrten von deiner Uhr oder deinem Radcomputer sammelt. Erstelle dort ein Konto, verbinde dein Gerät und melde dich dann hier an.",
         "label": "Über {{intervals}}"
       },
       "trigger": {
@@ -1334,9 +1334,9 @@
       "message": {
         "external": "{{message}}",
         "indeterminate": "Verbindung unterbrochen. {{product}} prüft die Synchronisierung erneut, sobald die Verbindung wiederhergestellt ist.",
-        "noChange": "Lokale Verarbeitung der Trainingsdaten abgeschlossen.",
-        "noChangeRestricted_one": "Synchronisierung abgeschlossen. {{source}} erlaubt KI-Tools nicht, seine Daten zu nutzen, daher ist eine Aktivität nicht enthalten.",
-        "noChangeRestricted_other": "Synchronisierung abgeschlossen. {{source}} erlaubt KI-Tools nicht, seine Daten zu nutzen, daher sind {{formattedCount}} Aktivitäten nicht enthalten.",
+        "noChange": "Synchronisierung abgeschlossen.",
+        "noChangeRestricted_one": "Synchronisierung abgeschlossen. {{source}} erlaubt Drittanbieter-KI-Tools nicht, Daten aus seiner API zu nutzen, daher ist eine Aktivität nicht enthalten.",
+        "noChangeRestricted_other": "Synchronisierung abgeschlossen. {{source}} erlaubt Drittanbieter-KI-Tools nicht, Daten aus seiner API zu nutzen, daher sind {{formattedCount}} Aktivitäten nicht enthalten.",
         "operationFailure": "Die Prüfung der Trainingsdaten konnte nicht abgeschlossen werden. Deine vorhandenen Daten sind weiterhin verfügbar.",
         "partial": "Verarbeitung der Trainingsdaten teilweise abgeschlossen. Versuche es erneut, um sie abzuschließen.",
         "protocol": "{{product}} konnte das Synchronisierungsergebnis nicht überprüfen. Beende {{product}} und öffne es erneut.",
@@ -1544,9 +1544,9 @@
       },
       "difference": "{{before}} → {{after}}",
       "draftSetAside": "Dein früherer Entwurf kommt nach dieser Änderung zurück.",
-      "events": "B-Rennen",
-      "eventsAfter": "B-Rennen danach",
-      "eventsBefore": "B-Rennen davor",
+      "events": "Weitere Rennen",
+      "eventsAfter": "Weitere Rennen danach",
+      "eventsBefore": "Weitere Rennen davor",
       "eventValue": "{{name}} · {{date}} · {{role}}",
       "evidence": "Belege",
       "facts": "Fakten",
@@ -1578,7 +1578,7 @@
         "sourcesPaused": "Planänderungen sind pausiert, weil die synchronisierten Trainingsdaten älter als 24 Stunden sind. Aktualisiere die Verbindung und fordere dann eine neue Vorschau an.",
         "sourcesResumed": "Die Quellen sind wieder verfügbar. Fordere vor dem Anwenden eine neue Vorschau an.",
         "superseded": "Diese Vorschau ersetzt „{{title}}“. Training bleibt bis zur Bestätigung unverändert.",
-        "supportingEventRequired": "Wähle ein B-Rennen, das bereits in diesem Plan angenommen wurde.",
+        "supportingEventRequired": "Wähle ein Rennen, das bereits in diesem Plan angenommen wurde.",
         "undoIneligible": "Die letzte Änderung kann nicht mehr rückgängig gemacht werden.",
         "weekdayRequired": "Wähle den Wochentag, den du ändern möchtest.",
         "weeklyDurationPositive": "Gib eine wöchentliche Dauer über null ein.",

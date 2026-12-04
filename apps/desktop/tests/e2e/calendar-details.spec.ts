@@ -1,7 +1,7 @@
-import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { PlanMirrorEvent } from "@enduragent/engine";
 import { close, isoDay, launch, openCalendar, snap } from "../helpers/calendar-app.js";
+import { recordScreencast } from "../helpers/screencast.js";
 
 const MONDAY = 19980105;
 
@@ -125,7 +125,7 @@ test.describe("Plan details", () => {
 
   test("says Replace Plan and End Plan in one line each and keeps the detail behind ⓘ", async ({
     playwright,
-  }) => {
+  }, testInfo) => {
     const scenario = await launch(playwright, async (backend) => {
       const seed = await backend.seedActiveTraining();
       if (seed.planId === null) throw new TypeError("Training Plan was not activated");
@@ -133,14 +133,8 @@ test.describe("Plan details", () => {
       return isoDay(MONDAY);
     });
     const page = scenario.page;
-    const videos = process.env.CALENDAR_VIDEO_DIR;
+    const stopScreencast = await recordScreencast(page.context(), page, { testInfo });
     try {
-      if (videos !== undefined) {
-        await page.screencast.start({
-          path: join(videos, "plan-details-info.webm"),
-          size: { width: 1280, height: 860 },
-        });
-      }
       await openCalendar(scenario);
       await page.getByRole("button", { name: "Plan details", exact: true }).click();
       const sheet = page.locator("[data-plan-details]");
@@ -184,7 +178,7 @@ test.describe("Plan details", () => {
       );
       await snap(scenario, "details-info-focus");
     } finally {
-      if (videos !== undefined) await page.screencast.stop().catch(() => {});
+      await stopScreencast(testInfo.outputPath("plan-details-info.webm"));
       await close(scenario);
     }
   });

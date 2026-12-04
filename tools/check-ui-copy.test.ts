@@ -41,6 +41,19 @@ describe("check-ui-copy", () => {
     ).toEqual([]);
   });
 
+  it("ends a sentence after the word no and inside closing quotes", () => {
+    expect(rules({ "plan.a": "If it asks, say no. Then wait. Then retry." })).toEqual([
+      "plan.a: sentences",
+    ]);
+    expect(rules({ "plan.a": "Choose “Check again.” Then wait. Then retry." })).toEqual([
+      "plan.a: sentences",
+    ]);
+  });
+
+  it("allows plan as a verb", () => {
+    expect(rules({ "chat.a": "Let the coach plan workouts around your week." })).toEqual([]);
+  });
+
   it("flags a string over 160 characters", () => {
     expect(rules({ "plan.a": `${"a".repeat(160)}.` })).toEqual(["plan.a: characters"]);
     expect(rules({ "plan.a": `${"a".repeat(159)}.` })).toEqual([]);
@@ -72,7 +85,7 @@ describe("check-ui-copy", () => {
     expect(
       rules({
         "chat.a": "Approve the calendar changes.",
-        "chat.b": "Choose a B-race.",
+        "chat.b": "Choose another race.",
         "chat.c": "No planned workout matches.",
       }),
     ).toEqual([]);

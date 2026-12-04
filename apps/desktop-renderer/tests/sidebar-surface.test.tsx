@@ -607,7 +607,7 @@ describe("sidebar sync chip", () => {
         },
       }),
     });
-    expect(chipSurface()).toHaveTextContent("Local training-data processing completed.");
+    expect(chipSurface()).toHaveTextContent("Sync finished.");
     expect(chipSurface()).not.toHaveTextContent("1998-07-19 07:55:00 UTC");
     expect(chip()).not.toHaveAttribute("title");
     expect(chipSurface().querySelector('[data-slot="info-tooltip-trigger"]')).toBeNull();

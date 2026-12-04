@@ -204,7 +204,7 @@ describe("claude-cli onboarding lane", () => {
     {
       state: "api-key-token",
       detail:
-        "Claude Code CLI uses an API key, not a subscription. Sign in with your subscription in claude, or allow API key billing.",
+        "Claude Code CLI uses an API key, not a subscription. Sign in with your subscription in claude, or allow API key billing in your configuration.",
     },
     { state: "absent-binary", detail: claudeCliPresentation("absent-binary").detail },
     { state: "disabled", detail: claudeCliPresentation("disabled").detail },

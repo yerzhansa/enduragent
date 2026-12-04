@@ -287,7 +287,7 @@
           "driftBelowRideBody": "自 {{date}} 以來，eFTP 一直為 {{range}}，比 {{ftp}} W 低 3% 以上。{{ride}}教練建議 {{watts}} W，略低於你的最低估算值（{{lowest}} W）。",
           "driftBelowTitle": "intervals.icu 的估算值已連續 14 天低於你的 FTP",
           "effectDown": "從今天起，每次訓練課表的目標都會降低約 {{percent}}%。過去的騎乘和回顧保留原本的 FTP。",
-          "effectNoFtp": "從今天起生效。過去的騎乘和回顧保留原本的 FTP。",
+          "effectNoFtp": "新的 FTP 從今天起生效。過去的騎乘和回顧保留原本的 FTP。",
           "effectUp": "從今天起，每次訓練課表的目標都會提高約 {{percent}}%。過去的騎乘和回顧保留原本的 FTP。",
           "keep": "保留 {{watts}} W",
           "keepNone": "暫不",
@@ -1018,7 +1018,7 @@
         "recheck": "再次檢查",
         "statusDetail": {
           "absentBinary": "找不到 {{claudeCode}} CLI，或已安裝的版本過舊。請安裝或更新後選擇「再次檢查」。",
-          "apiKeyToken": "{{claudeCode}} CLI 使用的是 API 金鑰，而非訂閱。請在 {{command}} 中使用訂閱登入，或允許 API 金鑰計費。",
+          "apiKeyToken": "{{claudeCode}} CLI 使用的是 API 金鑰，而非訂閱。請在 {{command}} 中使用訂閱登入，或在組態中允許 API 金鑰計費。",
           "checking": "正在檢查 {{computer}} 上的 {{claudeCode}} CLI 登入狀態…",
           "disabled": "{{computer}} 上的 {{claude}} 訂閱選項已關閉。請選擇其他供應商。",
           "notLoggedIn": "{{claudeCode}} CLI 尚未登入。請在終端機中執行 {{command}}，並使用 {{claude}} 訂閱登入。",
@@ -1249,7 +1249,7 @@
         "legacyKey": "請使用 {{intervals}} 登入以繼續同步。你的騎乘仍保留在 {{computer}}。"
       },
       "tooltip": {
-        "body": "一個免費的訓練網站，會收集你的手錶或自行車碼表中的騎乘資料。{{product}} 會從那裡讀取你的騎乘資料。",
+        "body": "一個免費的訓練網站，會收集你的手錶或自行車碼表中的騎乘資料。請在那裡建立帳號並連結你的裝置，再於此處登入。",
         "label": "關於 {{intervals}}"
       },
       "trigger": {
@@ -1328,8 +1328,8 @@
       "message": {
         "external": "{{message}}",
         "indeterminate": "連線已中斷。重新連線後，{{product}} 會再次檢查同步。",
-        "noChange": "本機訓練資料處理完成。",
-        "noChangeRestricted_other": "同步完成。{{source}} 不允許 AI 工具使用其資料，因此 {{formattedCount}} 筆活動未納入。",
+        "noChange": "同步完成。",
+        "noChangeRestricted_other": "同步完成。{{source}} 不允許第三方 AI 工具使用其 API 資料，因此 {{formattedCount}} 筆活動未納入。",
         "operationFailure": "無法完成訓練資料檢查。既有資料仍可使用。",
         "partial": "訓練資料處理已部分完成。請重試以完成處理。",
         "protocol": "{{product}} 無法驗證同步結果。請結束並重新開啟 {{product}}。",
@@ -1534,9 +1534,9 @@
       },
       "difference": "{{before}} → {{after}}",
       "draftSetAside": "此變更完成後，你先前的草稿會恢復。",
-      "events": "B 級比賽",
-      "eventsAfter": "變更後的 B 級比賽",
-      "eventsBefore": "變更前的 B 級比賽",
+      "events": "其他比賽",
+      "eventsAfter": "變更後的其他比賽",
+      "eventsBefore": "變更前的其他比賽",
       "eventValue": "{{name}} · {{date}} · {{role}}",
       "evidence": "依據",
       "facts": "事實",
@@ -1568,7 +1568,7 @@
         "sourcesPaused": "同步的訓練資料已超過 24 小時未更新，計畫變更已暫停。請重新整理連線後重新請求預覽。",
         "sourcesResumed": "來源已恢復可用。套用前請重新請求預覽。",
         "superseded": "此預覽已取代「{{title}}」。確認前，訓練維持不變。",
-        "supportingEventRequired": "請選擇此計畫中已接受的 B 級比賽。",
+        "supportingEventRequired": "請選擇此計畫中已接受的比賽。",
         "undoIneligible": "最近一次變更已無法復原。",
         "weekdayRequired": "請選擇要變更的是星期幾。",
         "weeklyDurationPositive": "請輸入大於零的每週時間長度。",

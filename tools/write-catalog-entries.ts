@@ -43,6 +43,7 @@ function setPath(tree: Tree, key: string, value: string | null): void {
       parents.push(child);
       continue;
     }
+    if (typeof child === "string") throw new Error(`${GATE}: ${key}: ${name} is a string`);
     if (value === null) return;
     const created: Tree = {};
     parent[name] = created;
@@ -50,6 +51,7 @@ function setPath(tree: Tree, key: string, value: string | null): void {
   }
   const owner = parents.at(-1) ?? tree;
   if (value !== null) {
+    if (typeof owner[leaf] === "object") throw new Error(`${GATE}: ${key} is a group of keys`);
     owner[leaf] = value;
     return;
   }
@@ -89,8 +91,8 @@ export function writeCatalogEntries(
   const englishFile = join(catalogDirectory, "en.json");
   const english = readJson(englishFile) as Tree;
   for (const [key, value] of Object.entries(entries.en ?? {})) setPath(english, key, value);
-  writeJson(englishFile, sortTree(english));
   const englishValues = flatten(english);
+  const writes: [file: string, value: unknown][] = [[englishFile, sortTree(english)]];
 
   for (const [tag, values] of Object.entries(entries)) {
     if (tag === "en" || values === undefined) continue;
@@ -111,9 +113,9 @@ export function writeCatalogEntries(
       }
       meta.keys[key] = { sourceHash: sourceHash(source), translatedBy: "model" };
     }
-    writeJson(catalogFile, catalog);
-    writeJson(metaFile, meta);
+    writes.push([catalogFile, catalog], [metaFile, meta]);
   }
+  for (const [file, value] of writes) writeJson(file, value);
 }
 
 export function main(argv: readonly string[]): number {

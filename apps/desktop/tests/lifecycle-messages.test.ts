@@ -39,7 +39,7 @@ describe("desktop lifecycle messages", () => {
     [
       "never-published",
       "Enduragent couldn’t start its background service",
-      "The background service could not start. Quit and reopen Enduragent; if that fails, restart your Mac first.",
+      "The background service could not start. Quit and reopen Enduragent; if that fails, restart your Mac and try again.",
     ],
   ] as const)("gives %s a specific recovery path", (classification, title, content) => {
     expect(startupRefusalCopy(classification, "darwin")).toEqual({ title, content });
@@ -49,7 +49,7 @@ describe("desktop lifecycle messages", () => {
     expect(startupRefusalCopy("never-published", "win32")).toEqual({
       title: "Enduragent couldn’t start its background service",
       content:
-        "The background service could not start. Quit and reopen Enduragent; if that fails, restart your PC first.",
+        "The background service could not start. Quit and reopen Enduragent; if that fails, restart your PC and try again.",
     });
   });
 

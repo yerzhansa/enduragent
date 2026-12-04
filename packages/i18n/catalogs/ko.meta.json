@@ -1845,7 +1845,7 @@
       "translatedBy": "model"
     },
     "setup.ai.claude.statusDetail.apiKeyToken": {
-      "sourceHash": "7e540a649c96ec3d7362c7c3e39eca60db3abe6e65f38c44925a9aef256e8eb8",
+      "sourceHash": "c95a7234773477db9cce36ab1a57560b0793aac738ff629123b9c50215a7cbfa",
       "translatedBy": "model"
     },
     "setup.ai.claude.statusDetail.checking": {
@@ -2561,7 +2561,7 @@
       "translatedBy": "model"
     },
     "setup.training.tooltip.body": {
-      "sourceHash": "6bb4508b15e145e1e61c23266547be73e91408c53c4b308786f1ae9f23e4d613",
+      "sourceHash": "98f98ee7f87fd9860f37b6eea607c6a67975971a4a406abcb42e74530b0cb959",
       "translatedBy": "model"
     },
     "setup.training.tooltip.label": {
@@ -2673,11 +2673,11 @@
       "translatedBy": "model"
     },
     "sidebar.sync.message.noChange": {
-      "sourceHash": "2e87077ddafafd75781524add6a3d1a1e835ba3bc72fb33986462923519f3813",
+      "sourceHash": "a9bb0a0ac171dc795a977a519fd5075fc2b29c836fb6edd7d9a3007964711704",
       "translatedBy": "model"
     },
     "sidebar.sync.message.noChangeRestricted_other": {
-      "sourceHash": "44fb83281203451c60ec443b2e818a772bea6914006b24e59dcd0f6fc19b5d58",
+      "sourceHash": "b7f0f4a73389e6ae773387a93cddbd8cce6a2d79c033bde1c4fdd22a63254710",
       "translatedBy": "model"
     },
     "sidebar.sync.message.operationFailure": {
@@ -3325,15 +3325,15 @@
       "translatedBy": "model"
     },
     "chat.planChange.events": {
-      "sourceHash": "d120dc8ed5fb023281205d7311dcfaf7fefd1761a9912d7734418d14f98fd497",
+      "sourceHash": "05650f6a0ecfd8ea1ff3d461b7f0faf02c7e512803519d5af570a7999227ea1c",
       "translatedBy": "model"
     },
     "chat.planChange.eventsAfter": {
-      "sourceHash": "4af32408bd59141be5e9dc372ca63dd2a471215d65dd5cc2f4aaae348e615970",
+      "sourceHash": "0a8e0a692be80a105a607cd320d7aeb6ce63363f2e798a320347dfa74ce6fd48",
       "translatedBy": "model"
     },
     "chat.planChange.eventsBefore": {
-      "sourceHash": "67184ebe8f7f2acbac78bb711e3f87763d8348489df36afdd7f76a7a00d60932",
+      "sourceHash": "823771b2d2f72f07c769e928df055fd7c94fbbddabcf0cb49655b99c1d8814f3",
       "translatedBy": "model"
     },
     "chat.planChange.eventValue": {
@@ -3457,7 +3457,7 @@
       "translatedBy": "model"
     },
     "chat.planChange.feedback.supportingEventRequired": {
-      "sourceHash": "3b38320d0c510e2969ad9525389a6f2505f3fdf82b44eee9de52a6672d3239f9",
+      "sourceHash": "28689e744b53df81f0dfaf190677b0397bfb9da29486a5a594621eb1e85cbf34",
       "translatedBy": "model"
     },
     "chat.planChange.feedback.undoIneligible": {
@@ -5977,7 +5977,7 @@
       "translatedBy": "model"
     },
     "desktop.lifecycle.unavailableContent": {
-      "sourceHash": "b33e993f6ceee716d751b06149ebf8ae9d541c5aa2254e41209d1c5f38a7f621",
+      "sourceHash": "84eceb41ebc6825b6ce5bc99ab049277dc38a0d80713079209cf469b1537df4a",
       "translatedBy": "model"
     },
     "desktop.lifecycle.unavailableTitle": {
@@ -8077,7 +8077,7 @@
       "translatedBy": "model"
     },
     "activity.review.ftp.proposal.effectNoFtp": {
-      "sourceHash": "b6a71251d406bac603268260df309a1fe8e444156789f1d4792a70bd44cd10bd",
+      "sourceHash": "88077a78a9bf930bce3abab12151c56ee9d4d28cb7385c4783520ba9a10371ac",
       "translatedBy": "model"
     },
     "activity.review.ftp.proposal.effectUp": {

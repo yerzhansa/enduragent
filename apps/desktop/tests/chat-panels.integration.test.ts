@@ -2147,14 +2147,14 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         disabledWhileSyncing: true,
         ariaBusyAbsentWhileSyncing: true,
         terminalStatus: "synced",
-        terminalLabel: "Sync · Training data synced · Local training-data processing completed.",
+        terminalLabel: "Sync · Training data synced · Sync finished.",
         busyCleared: true,
         keyboardFocusRestored: true,
         syncDetailChanged: true,
         reviewSettledAfterSync: true,
         reviewUnchanged: true,
         detailBefore: "",
-        detailAfter: "Local training-data processing completed.",
+        detailAfter: "Sync finished.",
         chipFitsSidebar: true,
         chipHasNoOverflow: true,
         buttonReachable: true,
@@ -2306,7 +2306,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         syncHasNoOverflow: syncSurface.scrollWidth <= syncSurface.clientWidth,
         conciseSuccessVisible:
           headline.textContent === "Training data synced" &&
-          detail.textContent === "Local training-data processing completed." &&
+          detail.textContent === "Sync finished." &&
           action.textContent === "Sync" &&
           headline.classList.contains("sr-only") &&
           detail.classList.contains("sr-only") &&
@@ -2324,7 +2324,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         syncOutcomeAnnounced:
           detail.getAttribute("role") === "status" &&
           detail.getAttribute("aria-live") === "polite" &&
-          detail.textContent === "Local training-data processing completed.",
+          detail.textContent === "Sync finished.",
         horizontalOverflow: page.scrollWidth > page.clientWidth,
       };
     `);
@@ -2342,8 +2342,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       readableWrapping: true,
       reviewOpen: true,
       chipResident: true,
-      chipAccessibleLabel:
-        "Sync · Training data synced · Local training-data processing completed.",
+      chipAccessibleLabel: "Sync · Training data synced · Sync finished.",
       syncOutcomeAnnounced: true,
       horizontalOverflow: false,
     });

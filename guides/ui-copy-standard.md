@@ -4,7 +4,7 @@ Desktop UI strings are short, plain cycling English. `pnpm check:ui-copy` enforc
 
 ## Scope
 
-The check covers the catalog namespaces the desktop app renders: `activity`, `archive`, `chat`, `common`, `desktop`, `language`, `plan`, `settings`, `setup`, `shell`, `sidebar`, and `training`. The terminal app (`cli`), the Telegram bot (`telegram`), coach messages (`coach`), and workout outcomes (`workouts`) are outside it. The namespace list lives in `DESKTOP_NAMESPACES` in `tools/check-ui-copy.ts`.
+The check covers the namespaces that hold the desktop app's own text: `activity`, `archive`, `chat`, `common`, `desktop`, `language`, `plan`, `settings`, `setup`, `shell`, `sidebar`, and `training`. The terminal app (`cli`), the Telegram bot (`telegram`), and workout outcomes (`workouts`) are outside it. So are coach messages (`coach`), which the desktop Chat also shows: the coach's refusals, history, and fallback text run longer and are left to the coach's own copy. The namespace list lives in `DESKTOP_NAMESPACES` in `tools/check-ui-copy.ts`.
 
 ## Rules
 
@@ -20,7 +20,7 @@ The check covers the catalog namespaces the desktop app renders: `activity`, `ar
 | applied locally | saved |
 | daemon | the app |
 | rolling two-week window | the next two weeks |
-| Supporting Event | B-race |
+| Supporting Event | other race (the Calendar labels its role: Important or Training) |
 | Plan Workout | planned workout |
 
 `pnpm check:ui-copy` fails on more than two sentences, more than 160 characters, a sentence over 18 words, or a word from the table. A `{{placeholder}}` counts as one word.

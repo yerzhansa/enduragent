@@ -134,6 +134,33 @@ describe("writeCatalogEntries", () => {
     expect((read("de.meta.json") as { keys: object }).keys).not.toHaveProperty("plan.old.note");
   });
 
+  it("writes nothing when a later language has a key English lacks", () => {
+    const before = ["en.json", "de.json", "de.meta.json", "pl.json"].map((name) => read(name));
+
+    expect(() =>
+      writeCatalogEntries(
+        {
+          en: { "plan.title": "Your Plan" },
+          de: { "plan.title": "Dein Plan" },
+          pl: { "plan.missing": "Brak" },
+        },
+        directory,
+      ),
+    ).toThrow("plan.missing has no English source");
+    expect(["en.json", "de.json", "de.meta.json", "pl.json"].map((name) => read(name))).toEqual(
+      before,
+    );
+  });
+
+  it("refuses a key that would turn a string into a group or a group into a string", () => {
+    expect(() => writeCatalogEntries({ en: { "plan.title.short": "Plan" } }, directory)).toThrow(
+      "plan.title.short: title is a string",
+    );
+    expect(() => writeCatalogEntries({ en: { "plan.old": "Old" } }, directory)).toThrow(
+      "plan.old is a group of keys",
+    );
+  });
+
   it("hashes a plural form a language adds against the English other form", () => {
     writeCatalogEntries(
       {

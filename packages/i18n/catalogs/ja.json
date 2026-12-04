@@ -287,7 +287,7 @@
           "driftBelowRideBody": "{{date}}以降、eFTPは{{range}}で、{{ftp}} Wより3%以上低くなっています。{{ride}}コーチは、最も低い推定値（{{lowest}} W）をわずかに下回る{{watts}} Wを提案します。",
           "driftBelowTitle": "intervals.icuの推定値が14日間FTPを下回っています",
           "effectDown": "今日から、すべてのワークアウトの目標値が約{{percent}}%下がります。過去のライドと確認は当時のFTPのままです。",
-          "effectNoFtp": "今日から適用されます。過去のライドと確認は当時のFTPのままです。",
+          "effectNoFtp": "新しいFTPは今日から適用されます。過去のライドと確認は当時のFTPのままです。",
           "effectUp": "今日から、すべてのワークアウトの目標値が約{{percent}}%上がります。過去のライドと確認は当時のFTPのままです。",
           "keep": "{{watts}} Wを維持",
           "keepNone": "今はしない",
@@ -1018,7 +1018,7 @@
         "recheck": "再確認",
         "statusDetail": {
           "absentBinary": "{{claudeCode}} CLIが見つからないか、インストール済みのバージョンが古すぎます。インストールまたは更新してから「再確認」を選んでください。",
-          "apiKeyToken": "{{claudeCode}} CLIはサブスクリプションではなくAPIキーを使用しています。{{command}}でサブスクリプションを使ってサインインするか、APIキー課金を許可してください。",
+          "apiKeyToken": "{{claudeCode}} CLIはサブスクリプションではなくAPIキーを使用しています。{{command}}でサブスクリプションを使ってサインインするか、設定でAPIキー課金を許可してください。",
           "checking": "{{computer}}で{{claudeCode}} CLIのサインイン状態を確認中…",
           "disabled": "{{computer}}では{{claude}}サブスクリプションの利用がオフになっています。別のプロバイダーを選んでください。",
           "notLoggedIn": "{{claudeCode}} CLIにサインインしていません。ターミナルで{{command}}を実行し、{{claude}}サブスクリプションでサインインしてください。",
@@ -1249,7 +1249,7 @@
         "legacyKey": "同期を続けるには{{intervals}}でサインインしてください。ライドは{{computer}}に残ります。"
       },
       "tooltip": {
-        "body": "ウォッチやサイクルコンピュータからライドを集める無料のトレーニングサイトです。{{product}}はそこからライドを読み取ります。",
+        "body": "ウォッチやサイクルコンピュータからライドを集める無料のトレーニングサイトです。そこでアカウントを作成してデバイスを接続してから、ここでサインインしてください。",
         "label": "{{intervals}}について"
       },
       "trigger": {
@@ -1328,8 +1328,8 @@
       "message": {
         "external": "{{message}}",
         "indeterminate": "接続が中断されました。再接続すると、{{product}}が同期をもう一度確認します。",
-        "noChange": "このコンピュータでのトレーニングデータの処理が完了しました。",
-        "noChangeRestricted_other": "同期が完了しました。{{source}}はAIツールによるデータの利用を認めていないため、{{formattedCount}}件のアクティビティは含まれていません。",
+        "noChange": "同期が完了しました。",
+        "noChangeRestricted_other": "同期が完了しました。{{source}}はサードパーティーのAIツールがAPIのデータを使うことを認めていないため、{{formattedCount}}件のアクティビティは含まれていません。",
         "operationFailure": "トレーニングデータの確認を完了できませんでした。既存のデータは引き続き利用できます。",
         "partial": "トレーニングデータの処理が一部完了しました。完了するには、もう一度お試しください。",
         "protocol": "{{product}}は同期結果を確認できませんでした。{{product}}を終了して開き直してください。",
@@ -1534,9 +1534,9 @@
       },
       "difference": "{{before}} → {{after}}",
       "draftSetAside": "この変更が終わると、以前の下書きが戻ります。",
-      "events": "Bレース",
-      "eventsAfter": "変更後のBレース",
-      "eventsBefore": "変更前のBレース",
+      "events": "その他のレース",
+      "eventsAfter": "変更後のその他のレース",
+      "eventsBefore": "変更前のその他のレース",
       "eventValue": "{{name}} · {{date}} · {{role}}",
       "evidence": "根拠",
       "facts": "確認済みの情報",
@@ -1568,7 +1568,7 @@
         "sourcesPaused": "同期されたトレーニングデータが24時間以上前のため、プランの変更を一時停止しています。接続を更新してから、新しいプレビューを取得してください。",
         "sourcesResumed": "参照元を再び利用できるようになりました。適用する前に新しいプレビューを取得してください。",
         "superseded": "このプレビューは「{{title}}」に代わるものです。確定するまでトレーニングは変更されません。",
-        "supportingEventRequired": "このプランですでに承認されているBレースを選んでください。",
+        "supportingEventRequired": "このプランですでに承認されているレースを選んでください。",
         "undoIneligible": "最新の変更は、すでに元に戻せなくなっています。",
         "weekdayRequired": "変更する曜日を選んでください。",
         "weeklyDurationPositive": "0より大きい週あたりの時間を入力してください。",
@@ -2765,7 +2765,7 @@
       "notConfiguredTitle": "{{product}}が設定されていません",
       "restartExhaustedContent": "バックグラウンドサービスが停止を繰り返し、{{product}}で再起動できませんでした。{{product}}を終了して開き直すか、ログアウトしてからログインし直してください。",
       "restartExhaustedTitle": "{{product}}のバックグラウンドサービスが停止しました",
-      "unavailableContent": "バックグラウンドサービスを起動できませんでした。{{product}}を終了して開き直し、それでも起動しない場合は先に{{restartComputer}}からお試しください。",
+      "unavailableContent": "バックグラウンドサービスを起動できませんでした。{{product}}を終了して開き直し、それでも起動しない場合は{{restartComputer}}から、もう一度お試しください。",
       "unavailableTitle": "{{product}}のバックグラウンドサービスを起動できませんでした",
       "unexpectedContent": "{{product}}の起動中に問題が発生しました。終了してもう一度試すか、繰り返し発生する場合はログアウトしてからログインし直してください。",
       "unexpectedTitle": "{{product}}を開けませんでした",

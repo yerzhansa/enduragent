@@ -287,7 +287,7 @@
           "driftBelowRideBody": "{{date}}부터 eFTP가 {{range}}로, {{ftp}} W보다 3% 이상 낮았습니다. {{ride}} 코치는 가장 낮은 추정값({{lowest}} W)보다 약간 낮은 {{watts}} W를 제안합니다.",
           "driftBelowTitle": "intervals.icu의 추정값이 14일 동안 FTP보다 낮게 유지되었습니다",
           "effectDown": "오늘부터 모든 워크아웃 목표가 약 {{percent}}% 낮아집니다. 지난 라이딩과 검토는 기존 FTP를 유지합니다.",
-          "effectNoFtp": "오늘부터 적용됩니다. 지난 라이딩과 검토는 기존 FTP를 유지합니다.",
+          "effectNoFtp": "새 FTP는 오늘부터 적용됩니다. 지난 라이딩과 검토는 기존 FTP를 유지합니다.",
           "effectUp": "오늘부터 모든 워크아웃 목표가 약 {{percent}}% 높아집니다. 지난 라이딩과 검토는 기존 FTP를 유지합니다.",
           "keep": "{{watts}} W 유지",
           "keepNone": "나중에",
@@ -1018,7 +1018,7 @@
         "recheck": "다시 확인",
         "statusDetail": {
           "absentBinary": "{{claudeCode}} CLI를 찾지 못했거나 설치된 버전이 너무 오래되었습니다. 설치하거나 업데이트한 후 다시 확인을 선택하세요.",
-          "apiKeyToken": "{{claudeCode}} CLI가 구독이 아닌 API 키를 사용하고 있습니다. {{command}}에서 구독으로 로그인하거나 API 키 과금을 허용하세요.",
+          "apiKeyToken": "{{claudeCode}} CLI가 구독이 아닌 API 키를 사용하고 있습니다. {{command}}에서 구독으로 로그인하거나 설정에서 API 키 과금을 허용하세요.",
           "checking": "{{computer}}에서 {{claudeCode}} CLI 로그인 확인 중…",
           "disabled": "{{computer}}에서 {{claude}} 구독 사용이 꺼져 있습니다. 다른 제공업체를 선택하세요.",
           "notLoggedIn": "{{claudeCode}} CLI에 로그인되어 있지 않습니다. 터미널에서 {{command}}을(를) 실행하고 {{claude}} 구독으로 로그인하세요.",
@@ -1249,7 +1249,7 @@
         "legacyKey": "계속 동기화하려면 {{intervals}}(으)로 로그인하세요. 라이딩은 {{computer}}에 그대로 남아 있습니다."
       },
       "tooltip": {
-        "body": "시계나 사이클링 컴퓨터에서 라이딩 기록을 모으는 무료 훈련 사이트입니다. {{product}}은(는) 그곳에서 라이딩 기록을 읽습니다.",
+        "body": "시계나 사이클링 컴퓨터에서 라이딩 기록을 모으는 무료 훈련 사이트입니다. 그곳에서 계정을 만들고 기기를 연결한 다음 여기에서 로그인하세요.",
         "label": "{{intervals}} 정보"
       },
       "trigger": {
@@ -1328,8 +1328,8 @@
       "message": {
         "external": "{{message}}",
         "indeterminate": "연결이 중단되었습니다. 다시 연결되면 {{product}}에서 동기화를 다시 확인합니다.",
-        "noChange": "로컬 훈련 데이터 처리가 완료되었습니다.",
-        "noChangeRestricted_other": "동기화가 완료되었습니다. {{source}}에서 AI 도구의 데이터 사용을 허용하지 않아 활동 {{formattedCount}}개는 포함되지 않았습니다.",
+        "noChange": "동기화가 완료되었습니다.",
+        "noChangeRestricted_other": "동기화가 완료되었습니다. {{source}}는 제3자 AI 도구가 API 데이터를 쓰는 것을 허용하지 않아 활동 {{formattedCount}}개는 포함되지 않았습니다.",
         "operationFailure": "훈련 데이터 확인을 완료하지 못했습니다. 기존 데이터는 계속 사용할 수 있습니다.",
         "partial": "훈련 데이터 처리가 일부 완료되었습니다. 다시 시도하여 완료하세요.",
         "protocol": "{{product}}에서 동기화 결과를 확인하지 못했습니다. {{product}}을(를) 종료하고 다시 여세요.",
@@ -1534,9 +1534,9 @@
       },
       "difference": "{{before}} → {{after}}",
       "draftSetAside": "이 변경이 끝나면 이전 초안이 다시 돌아옵니다.",
-      "events": "B 대회",
-      "eventsAfter": "변경 후 B 대회",
-      "eventsBefore": "변경 전 B 대회",
+      "events": "다른 대회",
+      "eventsAfter": "변경 후 다른 대회",
+      "eventsBefore": "변경 전 다른 대회",
       "eventValue": "{{name}} · {{date}} · {{role}}",
       "evidence": "근거",
       "facts": "확인된 사실",
@@ -1568,7 +1568,7 @@
         "sourcesPaused": "동기화된 훈련 데이터가 24시간 이상 지나 계획 변경이 일시 중지되었습니다. 연결을 새로고침한 후 새 미리보기를 요청하세요.",
         "sourcesResumed": "출처를 다시 사용할 수 있습니다. 적용하기 전에 새 미리보기를 요청하세요.",
         "superseded": "이 미리보기가 “{{title}}”을(를) 대체합니다. 확정할 때까지 훈련은 변경되지 않습니다.",
-        "supportingEventRequired": "이 계획에 이미 반영된 B 대회를 선택하세요.",
+        "supportingEventRequired": "이 계획에 이미 반영된 대회를 선택하세요.",
         "undoIneligible": "최근 변경은 더 이상 실행 취소할 수 없습니다.",
         "weekdayRequired": "변경할 요일을 선택하세요.",
         "weeklyDurationPositive": "0보다 큰 주간 시간을 입력하세요.",

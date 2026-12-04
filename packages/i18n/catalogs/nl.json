@@ -288,7 +288,7 @@
           "driftBelowRideBody": "De eFTP geeft sinds {{date}} {{range}} aan, 3% of meer onder {{ftp}} W. {{ride}} De coach stelt {{watts}} W voor, net onder je laagste schatting ({{lowest}} W).",
           "driftBelowTitle": "De schatting van intervals.icu ligt al 14 dagen onder je FTP",
           "effectDown": "Alle streefwaarden van je trainingen dalen vanaf vandaag met ongeveer {{percent}}%. Eerdere ritten en controles houden hun FTP.",
-          "effectNoFtp": "Dit geldt vanaf vandaag. Eerdere ritten en controles houden hun FTP.",
+          "effectNoFtp": "De nieuwe FTP geldt vanaf vandaag. Eerdere ritten en controles houden hun FTP.",
           "effectUp": "Alle streefwaarden van je trainingen stijgen vanaf vandaag met ongeveer {{percent}}%. Eerdere ritten en controles houden hun FTP.",
           "keep": "{{watts}} W behouden",
           "keepNone": "Niet nu",
@@ -1023,7 +1023,7 @@
         "recheck": "Opnieuw controleren",
         "statusDetail": {
           "absentBinary": "De {{claudeCode}}-CLI is niet gevonden of de geïnstalleerde versie is te oud. Installeer of werk deze bij en kies Opnieuw controleren.",
-          "apiKeyToken": "De {{claudeCode}}-CLI gebruikt een API-sleutel, geen abonnement. Meld je met je abonnement aan in {{command}} of sta facturering via API-sleutel toe.",
+          "apiKeyToken": "De {{claudeCode}}-CLI gebruikt een API-sleutel, geen abonnement. Meld je met je abonnement aan in {{command}} of sta facturering via API-sleutel toe in je configuratie.",
           "checking": "De aanmelding van de {{claudeCode}}-CLI op {{computer}} controleren…",
           "disabled": "De optie voor een {{claude}}-abonnement is uitgeschakeld op {{computer}}. Kies een andere aanbieder.",
           "notLoggedIn": "De {{claudeCode}}-CLI is niet aangemeld. Voer in een terminal {{command}} uit en meld je aan met je {{claude}}-abonnement.",
@@ -1255,7 +1255,7 @@
         "legacyKey": "Meld je aan met {{intervals}} om te blijven synchroniseren. Je ritten blijven op {{computer}}."
       },
       "tooltip": {
-        "body": "Een gratis trainingssite die ritten van je horloge of fietscomputer verzamelt. {{product}} leest je ritten daar.",
+        "body": "Een gratis trainingssite die ritten van je horloge of fietscomputer verzamelt. Maak daar een account aan, koppel je apparaat en meld je dan hier aan.",
         "label": "Over {{intervals}}"
       },
       "trigger": {
@@ -1334,9 +1334,9 @@
       "message": {
         "external": "{{message}}",
         "indeterminate": "Verbinding onderbroken. {{product}} controleert de synchronisatie opnieuw zodra de verbinding hersteld is.",
-        "noChange": "Lokale verwerking van trainingsgegevens voltooid.",
-        "noChangeRestricted_one": "Synchronisatie voltooid. {{source}} staat niet toe dat AI-tools de gegevens gebruiken, dus één activiteit is niet opgenomen.",
-        "noChangeRestricted_other": "Synchronisatie voltooid. {{source}} staat niet toe dat AI-tools de gegevens gebruiken, dus {{formattedCount}} activiteiten zijn niet opgenomen.",
+        "noChange": "Synchronisatie voltooid.",
+        "noChangeRestricted_one": "Synchronisatie voltooid. {{source}} staat niet toe dat AI-tools van derden gegevens uit de API gebruiken, dus één activiteit is niet opgenomen.",
+        "noChangeRestricted_other": "Synchronisatie voltooid. {{source}} staat niet toe dat AI-tools van derden gegevens uit de API gebruiken, dus {{formattedCount}} activiteiten zijn niet opgenomen.",
         "operationFailure": "We konden de controle van trainingsgegevens niet voltooien. Je bestaande gegevens zijn nog beschikbaar.",
         "partial": "Verwerking van trainingsgegevens gedeeltelijk voltooid. Probeer het opnieuw om af te ronden.",
         "protocol": "{{product}} kon het synchronisatieresultaat niet verifiëren. Sluit {{product}} af en open het opnieuw.",
@@ -1544,9 +1544,9 @@
       },
       "difference": "{{before}} → {{after}}",
       "draftSetAside": "Je eerdere concept komt terug na deze wijziging.",
-      "events": "B-wedstrijden",
-      "eventsAfter": "B-wedstrijden na de wijziging",
-      "eventsBefore": "B-wedstrijden vóór de wijziging",
+      "events": "Andere wedstrijden",
+      "eventsAfter": "Andere wedstrijden na de wijziging",
+      "eventsBefore": "Andere wedstrijden vóór de wijziging",
       "eventValue": "{{name}} · {{date}} · {{role}}",
       "evidence": "Onderbouwing",
       "facts": "Feiten",
@@ -1578,7 +1578,7 @@
         "sourcesPaused": "Wijzigingen aan het trainingsschema zijn gepauzeerd omdat de gesynchroniseerde trainingsgegevens ouder zijn dan 24 uur. Vernieuw de verbinding en vraag daarna een nieuw wijzigingsvoorbeeld aan.",
         "sourcesResumed": "De bronnen zijn weer beschikbaar. Vraag een nieuw wijzigingsvoorbeeld aan voordat je het toepast.",
         "superseded": "Dit wijzigingsvoorbeeld vervangt \"{{title}}\". Training blijft ongewijzigd totdat je bevestigt.",
-        "supportingEventRequired": "Kies een B-wedstrijd die al in dit trainingsschema is geaccepteerd.",
+        "supportingEventRequired": "Kies een wedstrijd die al in dit trainingsschema is geaccepteerd.",
         "undoIneligible": "De laatste wijziging kan niet meer ongedaan worden gemaakt.",
         "weekdayRequired": "Kies welke dag van de week je wilt wijzigen.",
         "weeklyDurationPositive": "Voer een wekelijkse duur groter dan nul in.",

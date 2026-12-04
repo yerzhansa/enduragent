@@ -60,10 +60,10 @@ describe("desktop platform projection", () => {
 
   it("retains legacy non-Windows copy and changes only the Windows restart noun", () => {
     expect(startupRefusalCopy("unavailable", "darwin").content).toBe(
-      "The background service could not start. Quit and reopen Enduragent; if that fails, restart your Mac first.",
+      "The background service could not start. Quit and reopen Enduragent; if that fails, restart your Mac and try again.",
     );
     expect(startupRefusalCopy("unavailable", "win32").content).toBe(
-      "The background service could not start. Quit and reopen Enduragent; if that fails, restart your PC first.",
+      "The background service could not start. Quit and reopen Enduragent; if that fails, restart your PC and try again.",
     );
   });
 });
