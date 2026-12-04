@@ -293,11 +293,13 @@ export class StoreRuntime {
     return this.admit([this.storeLane], (signal) => work(signal));
   }
 
-  runOutsideWindow<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  runOutsideWindow<T>(
+    work: (signal: AbortSignal, offStoreLane?: OffStoreLane) => Promise<T>,
+  ): Promise<T> {
     if (typeof work !== "function") {
       return Promise.reject(new TypeError("Exclusive work must be a function."));
     }
-    return this.admit([this.windowLane, this.storeLane], (signal) => work(signal));
+    return this.admit([this.windowLane, this.storeLane], work);
   }
 
   abortActiveWindow(reason: Error): () => void {
@@ -515,11 +517,11 @@ LIMIT 1`,
   }
 
   runActivityWrite<T>(
-    work: (signal: AbortSignal) => Promise<T>,
+    work: (signal: AbortSignal, offStoreLane?: OffStoreLane) => Promise<T>,
     workoutKeys: (value: T) => readonly string[],
   ): Promise<StoreWriteResult<T>> {
-    return this.runOutsideWindow(async (signal) => {
-      const value = await work(signal);
+    return this.runOutsideWindow(async (signal, offStoreLane) => {
+      const value = await work(signal, offStoreLane);
       signal.throwIfAborted();
       let activityReadAvailable = false;
       try {
