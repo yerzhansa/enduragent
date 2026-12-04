@@ -1122,6 +1122,8 @@
       "text": "  {{id}}{{value1}}",
       "unknownCommand": "Unknown command: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Usage: {{binaryName}} [command]\n\nCommands:\n  {{setup}}                     Interactive wizard to create the config file\n  {{version}}                   Show current version\n  {{addSender}}       Authorize a {{telegram}} user-id to interact with the bot\n  {{removeSender}}    Revoke a previously-authorized {{telegram}} user-id\n  {{listSenders}}              Show current allowlist + known session candidates\n  (none)                    Start the coaching agent ({{telegram}} or CLI mode)\n\nOptions:\n  {{help}}                    Show this help message",
+      "usageNotice": "{{displayName}} sends anonymous usage data. Never chat text or training data. Off: {{telemetryVariable}} or {{doNotTrackVariable}}",
+      "usagePrivacy": "Usage data: anonymous, never chat text or training data. Off: {{telemetryVariable}} or {{doNotTrackVariable}}. What we send: {{url}}",
       "usageUserid": "Usage: {{binaryName}} {{command}} <userId>",
       "userId": "  User ID:      {{capturedId}}"
     },
@@ -2799,7 +2801,14 @@
       "managedInstruction": "Send {{whatsnew}} to see what changed. {{notice}}",
       "prepareFailed": "Couldn't safely prepare the update just now. Please try {{command}} again in a moment."
     },
+    "usage": {
+      "ci": "[usage] Usage data is off on CI.",
+      "off": "[usage] Usage data is off ({{variable}}). The daily version check still runs.",
+      "offNoCheck": "[usage] Usage data is off ({{variable}}). The daily version check is off too ({{checkVariable}}).",
+      "on": "[usage] Anonymous usage data is on. No message text or training data is sent. Off: {{telemetryVariable}} or {{doNotTrackVariable}}"
+    },
     "welcome": "Welcome to {{product}}!\n\nI'm your AI cycling coach. I can build training plans, suggest workouts, and track your fitness using {{service}} data.\n\nCommands:\n{{plan}} — Generate a training plan\n{{workout}} — Get today's workout\n{{status}} — Check current fitness, fatigue, and form\n{{review}} — Review your last session\n{{feedback}} — Send a note to the Enduragent authors\n{{sync}} — Force-refresh training data from {{service}}\n{{version}} — Show current version\n{{whatsnew}} — See what changed in the latest version\n{{update}} — {{updateDescription}}\n\nOr just chat with me about your training!",
+    "welcomeUsage": "This bot sends anonymous usage data to {{product}}, like how many messages are sent. Never what you write, your Plan or your rides. Whoever runs this bot can turn it off.",
     "workout": {
       "working": "Checking your form and plan..."
     }

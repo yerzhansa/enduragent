@@ -2519,7 +2519,9 @@
       "unknownCommand": "Unbekannter Befehl: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Verwendung: {{binaryName}} [command]\n\nBefehle:\n  {{setup}}                     Interaktiver Assistent zum Erstellen der Konfigurationsdatei\n  {{version}}                   Aktuelle Version anzeigen\n  {{addSender}}       Eine {{telegram}}-Nutzer-ID für die Interaktion mit dem Bot autorisieren\n  {{removeSender}}    Die Autorisierung einer {{telegram}}-Nutzer-ID widerrufen\n  {{listSenders}}              Aktuelle Freigabeliste und bekannte mögliche Sitzungen anzeigen\n  (keiner)                  Coaching-Agent starten ({{telegram}}- oder CLI-Modus)\n\nOptionen:\n  {{help}}                    Diese Hilfe anzeigen",
       "usageUserid": "Verwendung: {{binaryName}} {{command}} <userId>",
-      "userId": "  Nutzer-ID:   {{capturedId}}"
+      "userId": "  Nutzer-ID:   {{capturedId}}",
+      "usageNotice": "{{displayName}} sendet anonyme Nutzungsdaten. Niemals Chat-Text oder Trainingsdaten. Aus: {{telemetryVariable}} oder {{doNotTrackVariable}}",
+      "usagePrivacy": "Nutzungsdaten: anonym, niemals Chat-Text oder Trainingsdaten. Aus: {{telemetryVariable}} oder {{doNotTrackVariable}}. Was wir senden: {{url}}"
     },
     "update": {
       "installing": "{{package}} wird installiert...",
@@ -2748,7 +2750,14 @@
       "sent": "Danke — wir haben deine Notiz erhalten.",
       "tooLong": "Halte deine Notiz auf {{limit}} Zeichen oder weniger. Es wurde nichts gesendet.",
       "usage": "Schick /feedback gefolgt von deiner Notiz. Beispiel: /feedback der Plan-Bildschirm ist schwer zu lesen."
-    }
+    },
+    "usage": {
+      "on": "[usage] Anonyme Nutzungsdaten sind an. Es werden kein Nachrichtentext und keine Trainingsdaten gesendet. Aus: {{telemetryVariable}} oder {{doNotTrackVariable}}",
+      "off": "[usage] Nutzungsdaten sind aus ({{variable}}). Die tägliche Versionsprüfung läuft weiter.",
+      "offNoCheck": "[usage] Nutzungsdaten sind aus ({{variable}}). Die tägliche Versionsprüfung ist ebenfalls aus ({{checkVariable}}).",
+      "ci": "[usage] Nutzungsdaten sind auf CI aus."
+    },
+    "welcomeUsage": "Dieser Bot sendet anonyme Nutzungsdaten an {{product}}, zum Beispiel wie viele Nachrichten gesendet werden. Niemals, was du schreibst, deinen Plan oder deine Fahrten. Wer diesen Bot betreibt, kann das ausschalten."
   },
   "desktop": {
     "credentials": {

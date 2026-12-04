@@ -2454,7 +2454,9 @@
       "unknownCommand": "未知命令：{{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "用法：{{binaryName}} [command]\n\n命令：\n  {{setup}}                     通过交互式向导创建配置文件\n  {{version}}                   显示当前版本\n  {{addSender}}       授权 {{telegram}} 用户 ID 与机器人互动\n  {{removeSender}}    撤销之前授权的 {{telegram}} 用户 ID\n  {{listSenders}}              显示当前允许名单及已知候选对话\n  （无）                    启动教练智能体（{{telegram}} 或 CLI 模式）\n\n选项：\n  {{help}}                    显示此帮助信息",
       "usageUserid": "用法：{{binaryName}} {{command}} <userId>",
-      "userId": "  用户 ID：      {{capturedId}}"
+      "userId": "  用户 ID：      {{capturedId}}",
+      "usageNotice": "{{displayName}} 会发送匿名使用数据。绝不发送聊天内容或训练数据。关闭：{{telemetryVariable}} 或 {{doNotTrackVariable}}",
+      "usagePrivacy": "使用数据：匿名，绝不包含聊天内容或训练数据。关闭：{{telemetryVariable}} 或 {{doNotTrackVariable}}。发送的内容：{{url}}"
     },
     "update": {
       "installing": "正在安装 {{package}}…",
@@ -2677,7 +2679,14 @@
       "sent": "谢谢，我们已收到你的备注。",
       "tooLong": "请将备注控制在 {{limit}} 个字符以内。未发送任何内容。",
       "usage": "发送 /feedback，后接你的备注。例如：/feedback 计划界面不好读。"
-    }
+    },
+    "usage": {
+      "on": "[usage] 匿名使用数据已开启。不会发送消息内容或训练数据。关闭：{{telemetryVariable}} 或 {{doNotTrackVariable}}",
+      "off": "[usage] 使用数据已关闭（{{variable}}）。每日版本检查仍会运行。",
+      "offNoCheck": "[usage] 使用数据已关闭（{{variable}}）。每日版本检查也已关闭（{{checkVariable}}）。",
+      "ci": "[usage] 在 CI 上使用数据已关闭。"
+    },
+    "welcomeUsage": "此机器人会向 {{product}} 发送匿名使用数据，例如发送了多少条消息。绝不发送你写的内容、你的计划或你的骑行。运行此机器人的人可以将其关闭。"
   },
   "desktop": {
     "credentials": {
