@@ -4,6 +4,7 @@ import {
   buildUsageEventBody,
   LlmProviderSchema,
   parseUsageEventBody,
+  TELEGRAM_COMMANDS,
   USAGE_EVENT_NAMES,
   USAGE_EVENT_PAGES,
   USAGE_EVENT_SURFACES,
@@ -18,7 +19,7 @@ import { createUsageEventClient, type UsageEventRequest } from "../src/usage-eve
 import { handleRequest } from "./fixtures/usage-events-worker/worker.mjs";
 
 const WORKER_PATH = new URL("./fixtures/usage-events-worker/worker.mjs", import.meta.url);
-const LOCKED_WORKER_SHA256 = "f6fdc130f117d2ef542e613d3904c5464e1c649eb03c2cccaa22e525272087e2";
+const LOCKED_WORKER_SHA256 = "3dda36e8263ef5487cba8fd76b31041e5ffe412cf8e5f9dee00e90828a80c62d";
 const INSTALL_ID = createHash("sha256").update("usage-contract-fixture").digest("hex");
 const EDGE_ADDRESS = "192.0.2.10";
 const CAPTURE_KEY = "fixture-capture-key";
@@ -102,6 +103,13 @@ function sampleEvents(): UsageEvent[] {
     { name: "activity_review_opened" },
     { name: "free_model_offered" },
     { name: "free_model_used" },
+    { name: "telegram_bot_connected" },
+    { name: "telegram_paired" },
+    { name: "telegram_disconnected" },
+    ...TELEGRAM_COMMANDS.map((command): UsageEvent => ({
+      name: "telegram_command_used",
+      properties: { command },
+    })),
   ];
 }
 
@@ -279,6 +287,54 @@ describe("usage events wire contract against the merged Worker", () => {
     [
       "an unknown provider",
       wireBody("desktop", { event: "provider_connected", properties: { provider: "acme" } }),
+    ],
+    ["telegram_bot_connected on desktop", wireBody("desktop", { event: "telegram_bot_connected" })],
+    [
+      "telegram_bot_connected from a bot",
+      wireBody("telegram-desktop", { event: "telegram_bot_connected" }),
+    ],
+    ["telegram_disconnected on cli", wireBody("cli", { event: "telegram_disconnected" })],
+    ["telegram_paired on desktop", wireBody("desktop", { event: "telegram_paired" })],
+    [
+      "telegram_paired from a self-hosted bot",
+      wireBody("telegram-self-hosted", { event: "telegram_paired" }),
+    ],
+    ["telegram_paired on cli", wireBody("cli", { event: "telegram_paired" })],
+    [
+      "a bot command",
+      wireBody("telegram-desktop", {
+        event: "telegram_command_used",
+        properties: { command: "plan" },
+      }),
+    ],
+    [
+      "a bot command from desktop",
+      wireBody("desktop", { event: "telegram_command_used", properties: { command: "plan" } }),
+    ],
+    [
+      "a raw unknown command name",
+      wireBody("telegram-self-hosted", {
+        event: "telegram_command_used",
+        properties: { command: "start" },
+      }),
+    ],
+    [
+      "a command with its arguments",
+      wireBody("telegram-self-hosted", {
+        event: "telegram_command_used",
+        properties: { command: "review my ride" },
+      }),
+    ],
+    [
+      "a command with an extra field",
+      wireBody("telegram-self-hosted", {
+        event: "telegram_command_used",
+        properties: { command: "review", args: "my ride" },
+      }),
+    ],
+    [
+      "a command event without its command",
+      wireBody("telegram-self-hosted", { event: "telegram_command_used" }),
     ],
   ];
 

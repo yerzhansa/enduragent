@@ -33,6 +33,10 @@ const PROVIDERS = new Set([
 ]);
 const REPLY_OUTCOMES = new Set(["completed", "stopped", "failed"]);
 const CHANGE_SET_DECISIONS = new Set(["approved", "rejected"]);
+// Bot commands from the desktop's packages/core/src/channels/telegram-command-menu.ts.
+// Any other command counts as "other".
+const TELEGRAM_COMMANDS = new Set(["status", "workout", "plan", "review", "sync", "feedback", "other"]);
+const TELEGRAM_BOT_SURFACES = new Set(["telegram-desktop", "telegram-self-hosted"]);
 
 const BASE_KEYS = new Set(["event", "install_id", "surface", "app_version", "os", "properties"]);
 
@@ -70,6 +74,13 @@ const EVENTS = new Map([
   ["activity_review_opened", { properties: {} }],
   ["free_model_offered", { properties: {} }],
   ["free_model_used", { properties: {} }],
+  ["telegram_bot_connected", { surfaces: new Set(["desktop"]), properties: {} }],
+  ["telegram_paired", { surfaces: new Set(["desktop", ...TELEGRAM_BOT_SURFACES]), properties: {} }],
+  ["telegram_disconnected", { surfaces: new Set(["desktop"]), properties: {} }],
+  [
+    "telegram_command_used",
+    { surfaces: TELEGRAM_BOT_SURFACES, properties: { command: oneOf(TELEGRAM_COMMANDS) } },
+  ],
 ]);
 
 function textResponse(body, status, headers = {}) {

@@ -70,6 +70,7 @@ export {
   createBinaryUsageEvents,
   dailyVersionCheckOffBy,
   isOfficialBinaryBuild,
+  recordSelfHostedPairing,
   USAGE_EVENTS_BUILD_VARIABLE,
   USAGE_EVENTS_OFFICIAL_BUILD,
 } from "./binary.js";

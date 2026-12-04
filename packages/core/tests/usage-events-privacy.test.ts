@@ -3,6 +3,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import {
   parseUsageEventBody,
   USAGE_EVENT_NAMES,
+  USAGE_EVENT_SURFACE_ONLY,
+  USAGE_EVENT_SURFACES_WITH_OS,
   UsageEventPropertySchemas,
   usageEventModel,
   type ResolvedModelProfile,
@@ -16,6 +18,7 @@ import {
 
 const INSTALL_ID = createHash("sha256").update("usage-privacy-fixture").digest("hex");
 const ALLOWED_PROPERTY_KEYS = [
+  "command",
   "decision",
   "duration_ms",
   "input_tokens",
@@ -98,6 +101,8 @@ function validProperties(name: (typeof USAGE_EVENT_NAMES)[number]): Record<strin
       };
     case "change_set_decided":
       return { decision: "approved", workout_count: 2 };
+    case "telegram_command_used":
+      return { command: "plan" };
     default:
       return {};
   }
@@ -113,12 +118,13 @@ describe("usage events never carry personal data", () => {
 
   for (const name of USAGE_EVENT_NAMES) {
     it(`refuses every forbidden field on ${name}`, () => {
+      const surface = USAGE_EVENT_SURFACE_ONLY[name]?.[0] ?? "desktop";
       const valid = {
         event: name,
         install_id: INSTALL_ID,
-        surface: "desktop",
+        surface,
         app_version: "0.6.0",
-        os: "macos",
+        ...(USAGE_EVENT_SURFACES_WITH_OS.has(surface) ? { os: "macos" } : {}),
         properties: validProperties(name),
       };
       expect(parseUsageEventBody(valid)).toBeDefined();

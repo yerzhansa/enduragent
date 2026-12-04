@@ -83,3 +83,29 @@ export function createBinaryUsageEvents(input: {
     },
   };
 }
+
+export async function recordSelfHostedPairing(input: {
+  readonly binary: BinaryConfig;
+  readonly dataDir: string;
+  readonly appVersion: string;
+  readonly env: UsageEventsEnvironment;
+  readonly official: boolean;
+  readonly write: (notice: Message) => void;
+  readonly request?: UsageEventRequest;
+}): Promise<void> {
+  const events = createBinaryUsageEvents({
+    ...input,
+    mode: "telegram",
+    platform: process.platform,
+  });
+  if (!events.telegram.sharing()) return;
+  showCliUsageNoticeOnce({
+    gate: events.gate,
+    dataDir: input.dataDir,
+    displayName: input.binary.displayName,
+    write: input.write,
+  });
+  events.telegram.recorder.record({ name: "telegram_paired" });
+  await events.client.settled();
+  events.client.close();
+}

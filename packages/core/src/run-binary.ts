@@ -37,6 +37,7 @@ import {
   createBinaryUsageEvents,
   dailyVersionCheckOffBy,
   isOfficialBinaryBuild,
+  recordSelfHostedPairing,
 } from "./usage-events/binary.js";
 
 export function formatCliReply(err: unknown): string {
@@ -225,6 +226,18 @@ async function runStartupCapture(
   }
 }
 
+async function recordCliPairing(binary: BinaryConfig, dataDir: string): Promise<void> {
+  const { getCurrentVersion } = await import("./updater.js");
+  await recordSelfHostedPairing({
+    binary,
+    dataDir,
+    appVersion: getCurrentVersion(binary.binaryName),
+    env: process.env,
+    official: isOfficialBinaryBuild(),
+    write: (notice) => console.error(say(notice)),
+  });
+}
+
 const MUTATORS: Record<"add-sender" | "remove-sender", { fn: (dir: string, id: string) => void }> =
   {
     "add-sender": { fn: addSender },
@@ -251,7 +264,9 @@ async function runAllowlistCommand(
       );
       process.exit(1);
     }
+    let paired = false;
     try {
+      paired = command === "add-sender" && !loadAllowedSenders(CONFIG_DIR).allowFrom.includes(id);
       fn(CONFIG_DIR, id);
     } catch (err) {
       reportError(err);
@@ -263,6 +278,7 @@ async function runAllowlistCommand(
           : msg("cli.startup.senderRemoved", { id }),
       ),
     );
+    if (paired) await recordCliPairing(binary, CONFIG_DIR);
     process.exit(0);
   }
 

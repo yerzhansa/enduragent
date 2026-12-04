@@ -31,6 +31,18 @@ export const USAGE_EVENT_PAGES = [
 export const UsageEventPageSchema = z.enum(USAGE_EVENT_PAGES);
 export type UsageEventPage = z.infer<typeof UsageEventPageSchema>;
 
+export const TELEGRAM_COMMANDS = [
+  "status",
+  "workout",
+  "plan",
+  "review",
+  "sync",
+  "feedback",
+  "other",
+] as const;
+export const TelegramCommandSchema = z.enum(TELEGRAM_COMMANDS);
+export type TelegramCommand = z.infer<typeof TelegramCommandSchema>;
+
 export const USAGE_EVENT_INSTALL_ID_PATTERN = /^[0-9a-f]{64}$/u;
 export const USAGE_EVENT_APP_VERSION_PATTERN =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?$/u;
@@ -74,6 +86,10 @@ export const UsageEventPropertySchemas = {
   activity_review_opened: NoProperties,
   free_model_offered: NoProperties,
   free_model_used: NoProperties,
+  telegram_bot_connected: NoProperties,
+  telegram_paired: NoProperties,
+  telegram_disconnected: NoProperties,
+  telegram_command_used: z.strictObject({ command: TelegramCommandSchema }),
 } as const;
 
 export type UsageEventName = keyof typeof UsageEventPropertySchemas;
@@ -83,7 +99,13 @@ export const USAGE_EVENT_NAMES = Object.freeze(
 
 export const USAGE_EVENT_SURFACE_ONLY: Readonly<
   Partial<Record<UsageEventName, readonly UsageEventSurface[]>>
-> = Object.freeze({ page_opened: ["desktop"] });
+> = Object.freeze({
+  page_opened: ["desktop"],
+  telegram_bot_connected: ["desktop"],
+  telegram_paired: ["desktop", "telegram-desktop", "telegram-self-hosted"],
+  telegram_disconnected: ["desktop"],
+  telegram_command_used: ["telegram-desktop", "telegram-self-hosted"],
+});
 
 export type UsageEventProperties<Name extends UsageEventName> = z.infer<
   (typeof UsageEventPropertySchemas)[Name]
@@ -117,7 +139,16 @@ export const USAGE_EVENT_PAGE_CATALOG: Readonly<
   archive: { events: ["page_opened"] },
   calendar: { events: ["page_opened", "plan_created", "change_set_decided"] },
   "activity-review": { events: ["page_opened", "activity_review_opened"] },
-  settings: { events: ["page_opened", "provider_connected", "intervals_connected"] },
+  settings: {
+    events: [
+      "page_opened",
+      "provider_connected",
+      "intervals_connected",
+      "telegram_bot_connected",
+      "telegram_paired",
+      "telegram_disconnected",
+    ],
+  },
 });
 
 export const USAGE_EVENT_APP_EVENTS: readonly UsageEventName[] = Object.freeze([

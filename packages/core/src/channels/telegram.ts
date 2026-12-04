@@ -1,5 +1,6 @@
 import { telegramReleaseMessage, telegramWelcomeText } from "./telegram-copy.js";
 import { languageKeyboard, parseLanguageCallback } from "./telegram-language-menu.js";
+import { dispatchNewUpdates } from "./telegram-command-usage.js";
 import { GrammyError, InputFile, type Bot } from "grammy";
 import {
   ATHLETE_FEEDBACK_MAX_TEXT_CHARS,
@@ -603,11 +604,7 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
     await next();
   });
 
-  bot.use(async (ctx, next) => {
-    const updateId = ctx.update?.update_id;
-    if (typeof updateId === "number" && !offsets.shouldDispatch(updateId)) return;
-    await next();
-  });
+  bot.use(dispatchNewUpdates(offsets, host.usage));
 
   bot.command("language", async (ctx) => {
     const phrasebook = await phrasebookForContext(ctx);
