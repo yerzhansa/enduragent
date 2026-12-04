@@ -1,5 +1,5 @@
 ---
-"@enduragent/desktop": patch
+"@enduragent/desktop": minor
 "@enduragent/desktop-renderer": patch
 "@enduragent/core": patch
 "@enduragent/coach": patch
