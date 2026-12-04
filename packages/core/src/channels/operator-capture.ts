@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { Bot } from "grammy";
 import { telegramApiClientOptions } from "./telegram-transport.js";
 import type { BinaryConfig } from "../binary.js";
+import { isOfficialBinaryBuild, recordSelfHostedPairing } from "../usage-events/binary.js";
 import {
   defaultPairingState,
   saveAllowedSenders,
@@ -134,7 +135,6 @@ export async function captureAndPersistOperator(opts: CaptureOpts): Promise<Capt
         capturedAt: nowIso,
       };
     });
-    return { status: "captured", capturedId, botUsername };
   } catch (err) {
     if (err instanceof LockfileContentionError) {
       return {
@@ -151,4 +151,14 @@ export async function captureAndPersistOperator(opts: CaptureOpts): Promise<Capt
       reason: err instanceof Error ? err.message : String(err),
     };
   }
+  const { getCurrentVersion } = await import("../updater.js");
+  await recordSelfHostedPairing({
+    binary: opts.binary,
+    dataDir: opts.dataDir,
+    appVersion: getCurrentVersion(opts.binary.binaryName),
+    env: process.env,
+    official: isOfficialBinaryBuild(),
+    write: (notice) => log(book.say(notice)),
+  });
+  return { status: "captured", capturedId, botUsername };
 }

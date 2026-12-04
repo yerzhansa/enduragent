@@ -404,6 +404,7 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
         status: "idle",
         progress: null,
         session: { ...state.session, presence: "present" },
+        activeTurn: { ...active, error: null },
         messages: updateAssistant(state, active, active.finalText, "complete"),
       };
     }

@@ -17,8 +17,10 @@ const TEST_DIRS: ReadonlySet<string> = new Set(["tests", "test", "e2e", "fixture
 const SPAWN_BUFFER = 64 * 1024 * 1024;
 const BASE_ENV = "BASE_SHA";
 const DEFAULT_BASE = "origin/main";
-const FULL_HISTORY_HINT = "fetch full history, for example `actions/checkout` with `fetch-depth: 0`";
-const CHANGED_FILE_ACTION = "this PR changes the file, so remove every violation of this rule in it";
+const FULL_HISTORY_HINT =
+  "fetch full history, for example `actions/checkout` with `fetch-depth: 0`";
+const CHANGED_FILE_ACTION =
+  "this PR changes the file, so remove every violation of this rule in it";
 const BASELINE_ONLY_SHRINKS = "the baseline may only shrink; fix the code instead";
 
 const RULE_IDS = [
@@ -165,7 +167,8 @@ function add(counts: Counts, rule: RuleId, file: string, amount = 1): void {
 
 function mergeInto(target: Counts, source: Counts): void {
   for (const rule of RULE_IDS) {
-    for (const [file, amount] of Object.entries(source[rule] ?? {})) add(target, rule, file, amount);
+    for (const [file, amount] of Object.entries(source[rule] ?? {}))
+      add(target, rule, file, amount);
   }
 }
 
@@ -174,7 +177,8 @@ function normalize(counts: Counts): Counts {
   for (const rule of [...RULE_IDS].sort()) {
     const byFile = counts[rule] ?? {};
     const files = Object.keys(byFile).sort();
-    if (files.length > 0) normalized[rule] = Object.fromEntries(files.map((file) => [file, byFile[file]]));
+    if (files.length > 0)
+      normalized[rule] = Object.fromEntries(files.map((file) => [file, byFile[file]]));
   }
   return normalized;
 }
@@ -185,7 +189,8 @@ function collectComments(sourceFile: ts.SourceFile): string[] {
   const jsxTextSpans: Array<readonly [number, number]> = [];
 
   function visit(node: ts.Node): void {
-    if (node.kind >= ts.SyntaxKind.FirstJSDocNode && node.kind <= ts.SyntaxKind.LastJSDocNode) return;
+    if (node.kind >= ts.SyntaxKind.FirstJSDocNode && node.kind <= ts.SyntaxKind.LastJSDocNode)
+      return;
     const children = node.getChildren(sourceFile);
     if (children.length > 0) {
       for (const child of children) visit(child);
@@ -195,8 +200,10 @@ function collectComments(sourceFile: ts.SourceFile): string[] {
       jsxTextSpans.push([node.pos, node.end]);
       return;
     }
-    for (const range of ts.getLeadingCommentRanges(text, node.pos) ?? []) ranges.set(range.pos, range);
-    for (const range of ts.getTrailingCommentRanges(text, node.end) ?? []) ranges.set(range.pos, range);
+    for (const range of ts.getLeadingCommentRanges(text, node.pos) ?? [])
+      ranges.set(range.pos, range);
+    for (const range of ts.getTrailingCommentRanges(text, node.end) ?? [])
+      ranges.set(range.pos, range);
   }
 
   visit(sourceFile);
@@ -263,7 +270,11 @@ function isVoidWithoutEffect(expression: ts.Expression): boolean {
 
 function isNothing(expression: ts.Expression): boolean {
   const value = unwrapParentheses(expression);
-  return value.kind === ts.SyntaxKind.NullKeyword || refersTo(value, "undefined") || isVoidWithoutEffect(value);
+  return (
+    value.kind === ts.SyntaxKind.NullKeyword ||
+    refersTo(value, "undefined") ||
+    isVoidWithoutEffect(value)
+  );
 }
 
 function isErrorConstructor(expression: ts.Expression): boolean {
@@ -281,7 +292,9 @@ function evaluateErrorTest(condition: ts.Expression, scenario: Scenario): boolea
   }
   if (!ts.isBinaryExpression(test)) return undefined;
   if (test.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword) {
-    return refersTo(test.left, scenario.bound) && isErrorConstructor(test.right) ? scenario.isError : undefined;
+    return refersTo(test.left, scenario.bound) && isErrorConstructor(test.right)
+      ? scenario.isError
+      : undefined;
   }
   const expectsEqual = BOOLEAN_COMPARISONS.get(test.operatorToken.kind);
   const rightLiteral = booleanLiteral(test.right);
@@ -297,9 +310,12 @@ function completionOf(statement: ts.Statement, scenario: Scenario): Completion |
   if (ts.isExpressionStatement(statement)) {
     return isVoidWithoutEffect(statement.expression) ? "continues" : undefined;
   }
-  if (ts.isThrowStatement(statement)) return refersTo(statement.expression, scenario.bound) ? "throws" : undefined;
+  if (ts.isThrowStatement(statement))
+    return refersTo(statement.expression, scenario.bound) ? "throws" : undefined;
   if (ts.isReturnStatement(statement)) {
-    return statement.expression === undefined || isNothing(statement.expression) ? "returns" : undefined;
+    return statement.expression === undefined || isNothing(statement.expression)
+      ? "returns"
+      : undefined;
   }
   if (!ts.isIfStatement(statement)) return undefined;
   const holds = evaluateErrorTest(statement.expression, scenario);
@@ -308,7 +324,10 @@ function completionOf(statement: ts.Statement, scenario: Scenario): Completion |
   return taken === undefined ? "continues" : completionOf(taken, scenario);
 }
 
-function completionOfAll(statements: readonly ts.Statement[], scenario: Scenario): Completion | undefined {
+function completionOfAll(
+  statements: readonly ts.Statement[],
+  scenario: Scenario,
+): Completion | undefined {
   for (const statement of statements) {
     const completion = completionOf(statement, scenario);
     if (completion !== "continues") return completion;
@@ -316,7 +335,11 @@ function completionOfAll(statements: readonly ts.Statement[], scenario: Scenario
   return "continues";
 }
 
-function dropsEveryError(block: ts.Block, binding: ts.BindingName | undefined, returnFallsThrough: boolean): boolean {
+function dropsEveryError(
+  block: ts.Block,
+  binding: ts.BindingName | undefined,
+  returnFallsThrough: boolean,
+): boolean {
   if (block.statements.length === 0) return false;
   const bound = binding !== undefined && ts.isIdentifier(binding) ? binding.text : undefined;
   const forError = completionOfAll(block.statements, { bound, isError: true });
@@ -334,7 +357,8 @@ function rejectionHandler(node: ts.Node): ts.Expression | undefined {
   if (!ts.isCallExpression(node)) return undefined;
   if (!ts.isPropertyAccessExpression(node.expression)) return undefined;
   const method = node.expression.name.text;
-  const argument = method === "catch" ? node.arguments[0] : method === "then" ? node.arguments[1] : undefined;
+  const argument =
+    method === "catch" ? node.arguments[0] : method === "then" ? node.arguments[1] : undefined;
   return argument === undefined ? undefined : unwrapParentheses(argument);
 }
 
@@ -346,7 +370,11 @@ function returnsNothing(handler: Handler): boolean {
 
 function disguisesSwallow(handler: Handler): boolean {
   const body = handler.body;
-  return body !== undefined && ts.isBlock(body) && dropsEveryError(body, handler.parameters[0]?.name, true);
+  return (
+    body !== undefined &&
+    ts.isBlock(body) &&
+    dropsEveryError(body, handler.parameters[0]?.name, true)
+  );
 }
 
 function sameFileChecker(sourceFile: ts.SourceFile): ts.TypeChecker {
@@ -365,7 +393,8 @@ function declaredHandler(reference: ts.Identifier, checker: ts.TypeChecker): Han
   const declaration = checker.getSymbolAtLocation(reference)?.valueDeclaration;
   if (declaration === undefined) return undefined;
   if (ts.isFunctionDeclaration(declaration)) return declaration;
-  if (!ts.isVariableDeclaration(declaration) || declaration.initializer === undefined) return undefined;
+  if (!ts.isVariableDeclaration(declaration) || declaration.initializer === undefined)
+    return undefined;
   if ((ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) === 0) return undefined;
   const initializer = unwrapParentheses(declaration.initializer);
   return isInlineFunction(initializer) ? initializer : undefined;
@@ -381,8 +410,11 @@ function isSwallowedRejection(node: ts.Node, resolve: ResolveHandler): boolean {
 
 function isDisguisedSwallow(node: ts.Node, sourceFile: ts.SourceFile): boolean {
   if (ts.isCatchClause(node)) {
-    if (node.block.statements.length > 0) return dropsEveryError(node.block, node.variableDeclaration?.name, false);
-    return sourceFile.text.slice(node.block.getStart(sourceFile) + 1, node.block.end - 1).trim() !== "";
+    if (node.block.statements.length > 0)
+      return dropsEveryError(node.block, node.variableDeclaration?.name, false);
+    return (
+      sourceFile.text.slice(node.block.getStart(sourceFile) + 1, node.block.end - 1).trim() !== ""
+    );
   }
   const handler = rejectionHandler(node);
   return handler !== undefined && isInlineFunction(handler) && disguisesSwallow(handler);
@@ -482,12 +514,21 @@ function git(root: string, args: readonly string[]): SpawnSyncReturns<string> {
 
 function gitOutput(root: string, args: readonly string[]): string {
   const result = git(root, args);
-  if (result.status !== 0) throw new Error(`git ${args[0]} exited ${result.status}: ${result.stderr}`);
+  if (result.status !== 0)
+    throw new Error(`git ${args[0]} exited ${result.status}: ${result.stderr}`);
   return result.stdout;
 }
 
 export function listSourceFiles(root: string): string[] {
-  const output = gitOutput(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...LINT_ROOTS]);
+  const output = gitOutput(root, [
+    "ls-files",
+    "-z",
+    "--cached",
+    "--others",
+    "--exclude-standard",
+    "--",
+    ...LINT_ROOTS,
+  ]);
   return [...new Set(output.split("\0"))]
     .filter((file) => TS_EXTS.has(ext(file)) && existsSync(join(root, file)))
     .sort();
@@ -496,7 +537,8 @@ export function listSourceFiles(root: string): string[] {
 export function measure(root: string): Measurement {
   const files = listSourceFiles(root);
   const counts: Counts = {};
-  for (const file of files) mergeInto(counts, scanSource(file, readFileSync(join(root, file), "utf8")));
+  for (const file of files)
+    mergeInto(counts, scanSource(file, readFileSync(join(root, file), "utf8")));
   mergeInto(counts, countOxlintDiagnostics(runOxlint(root)));
   return { fileCount: files.length, counts: normalize(counts) };
 }
@@ -511,20 +553,44 @@ function resolveBase(root: string, env: Env): string | undefined {
 
 function findChangeScope(root: string, env: Env): ChangeScope {
   const base = resolveBase(root, env);
-  if (base === undefined) return { kind: "skipped", reason: `neither ${BASE_ENV} nor ${DEFAULT_BASE} is available` };
+  if (base === undefined)
+    return { kind: "skipped", reason: `neither ${BASE_ENV} nor ${DEFAULT_BASE} is available` };
   const found = git(root, ["merge-base", base, "HEAD"]);
   if (found.status !== 0) {
-    const detail = found.stderr.trim() === "" ? "the histories share no commit" : found.stderr.trim();
-    return { kind: "no-merge-base", reason: `cannot find the merge-base of ${base} and HEAD (${detail}); ${FULL_HISTORY_HINT}` };
+    const detail =
+      found.stderr.trim() === "" ? "the histories share no commit" : found.stderr.trim();
+    return {
+      kind: "no-merge-base",
+      reason: `cannot find the merge-base of ${base} and HEAD (${detail}); ${FULL_HISTORY_HINT}`,
+    };
   }
   const mergeBase = found.stdout.trim();
   const head = gitOutput(root, ["rev-parse", "HEAD"]).trim();
   if (head === mergeBase && gitOutput(root, ["status", "--porcelain"]) === "") {
-    return { kind: "skipped", reason: `HEAD is the merge-base with ${base} and the working tree is clean` };
+    return {
+      kind: "skipped",
+      reason: `HEAD is the merge-base with ${base} and the working tree is clean`,
+    };
   }
-  const files = gitOutput(root, ["diff", "--name-only", "--diff-filter=ACMR", "-z", mergeBase, "--", ...LINT_ROOTS])
-    .split("\0")
-    .filter((file) => TS_EXTS.has(ext(file)))
+  const tracked = gitOutput(root, [
+    "diff",
+    "--name-only",
+    "--diff-filter=ACMR",
+    "-z",
+    mergeBase,
+    "--",
+    ...LINT_ROOTS,
+  ]).split("\0");
+  const untracked = gitOutput(root, [
+    "ls-files",
+    "-z",
+    "--others",
+    "--exclude-standard",
+    "--",
+    ...LINT_ROOTS,
+  ]).split("\0");
+  const files = [...new Set([...tracked, ...untracked])]
+    .filter((file) => TS_EXTS.has(ext(file)) && existsSync(join(root, file)))
     .sort();
   return { kind: "changed", base, mergeBase, files };
 }
@@ -539,7 +605,9 @@ function changedFileViolations(counts: Counts, files: readonly string[]): Violat
 }
 
 function listUnformatted(root: string, files: readonly string[]): string[] {
-  const targets = files.filter((file) => FORMATTED_ROOTS.some((formattedRoot) => file.startsWith(formattedRoot)));
+  const targets = files.filter((file) =>
+    FORMATTED_ROOTS.some((formattedRoot) => file.startsWith(formattedRoot)),
+  );
   if (targets.length === 0) return [];
   const result = spawnSync(process.execPath, [OXFMT_BIN, "--list-different", ...targets], {
     cwd: root,
@@ -636,8 +704,14 @@ function checkWholeTree(baseline: Counts, { fileCount, counts }: Measurement): b
   return false;
 }
 
-function checkChangedFiles(root: string, { base, mergeBase, files }: ChangedFiles, counts: Counts): boolean {
-  console.log(`check-code-quality: ${files.length} changed source file(s) since ${mergeBase}, the merge-base with ${base}:`);
+function checkChangedFiles(
+  root: string,
+  { base, mergeBase, files }: ChangedFiles,
+  counts: Counts,
+): boolean {
+  console.log(
+    `check-code-quality: ${files.length} changed source file(s) since ${mergeBase}, the merge-base with ${base}:`,
+  );
   for (const file of files) console.log(`  ${file}`);
   const failures = [
     ...changedFileViolations(counts, files).map(formatViolation),
@@ -651,13 +725,17 @@ function checkChangedFiles(root: string, { base, mergeBase, files }: ChangedFile
 
 function guardBaseline(root: string, mergeBase: string, baseline: Counts): boolean {
   if (gitOutput(root, ["ls-tree", "--name-only", mergeBase, "--", BASELINE_PATH]).trim() === "") {
-    console.log(`check-code-quality: skipping the baseline guard: ${mergeBase} has no ${BASELINE_PATH}.`);
+    console.log(
+      `check-code-quality: skipping the baseline guard: ${mergeBase} has no ${BASELINE_PATH}.`,
+    );
     return true;
   }
   const recorded = gitOutput(root, ["show", `${mergeBase}:${BASELINE_PATH}`]);
   const raises = increasesFrom(parseRecordedBaseline(recorded), baseline);
   if (raises.length === 0) return true;
-  console.error(`check-code-quality: ${raises.length} count(s) in ${BASELINE_PATH} rise above ${mergeBase}:`);
+  console.error(
+    `check-code-quality: ${raises.length} count(s) in ${BASELINE_PATH} rise above ${mergeBase}:`,
+  );
   for (const raise of raises) console.error(formatRaise(raise));
   return false;
 }
@@ -665,7 +743,9 @@ function guardBaseline(root: string, mergeBase: string, baseline: Counts): boole
 function checkChanges(root: string, baseline: Counts, counts: Counts, env: Env): boolean {
   const scope = findChangeScope(root, env);
   if (scope.kind === "skipped") {
-    console.log(`check-code-quality: skipping the changed-file check and the baseline guard: ${scope.reason}.`);
+    console.log(
+      `check-code-quality: skipping the changed-file check and the baseline guard: ${scope.reason}.`,
+    );
     return true;
   }
   if (scope.kind === "no-merge-base") {
@@ -681,7 +761,9 @@ export function main(argv: readonly string[], env: Env = process.env): number {
   const root = nonFlagArgs(argv)[0] ?? ".";
   const update = argv.includes("--update");
   const baselinePath = join(root, BASELINE_PATH);
-  const baseline = existsSync(baselinePath) ? parseBaseline(readFileSync(baselinePath, "utf8")) : null;
+  const baseline = existsSync(baselinePath)
+    ? parseBaseline(readFileSync(baselinePath, "utf8"))
+    : null;
   const measurement = measure(root);
 
   if (baseline === null) {
@@ -689,7 +771,9 @@ export function main(argv: readonly string[], env: Env = process.env): number {
       writeBaseline(baselinePath, measurement.counts);
       return 0;
     }
-    console.error(`check-code-quality: missing ${BASELINE_PATH}; run \`pnpm check:code-quality --update\`.`);
+    console.error(
+      `check-code-quality: missing ${BASELINE_PATH}; run \`pnpm check:code-quality --update\`.`,
+    );
     return 1;
   }
 
