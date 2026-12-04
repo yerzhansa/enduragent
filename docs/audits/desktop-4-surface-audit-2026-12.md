@@ -18,7 +18,7 @@ An evidence-backed bug and UX audit of the four core Desktop surfaces: Chat, Pla
   - a held change check.
 - **Widths and themes:** 1180 × 820 (the default window), 760 (the minimum width), and a sweep of 780 to 1100 px for layout. Key states were captured in light and dark mode.
 - **Probes:** each screenshot came with a DOM probe that listed controls past the window edge, clipped or overflowing text, and busy or disabled controls.
-- **Screenshot names:** each finding cites screenshots by file name: `<state>--<width>-<theme>.png`.
+- **Screenshot names:** each finding cites screenshots by file name: `<state>--<width>-<theme>.png`. The cited light-mode screenshots are embedded under [Screenshots](#screenshots) at the end.
 - **Existing specs also run:**
   - `race-page.spec.ts`: 6 passed.
   - `activity-review-planned-done-layout.spec.ts`: 10 passed.
@@ -362,3 +362,66 @@ These are open issues that survive both redesigns but are polish, features or cl
   - [#437](../issues/437-plan-progress-counts-undated-workouts.md): every Plan, not only undated workouts.
   - [#448](../issues/448-updated-change-notice-hard-coded-english.md): all Approve notices; `UPDATED_NOTICE` is at line 13, not 14.
 - Add a Status line to the parity files 223 to 233. Most of these features have shipped.
+
+---
+
+## Screenshots
+
+### Bucket 1
+
+B1-1: the race card says "On intervals.icu". The race was written in the same shape as a workout.
+![J-race-card--1180-light.png](https://github.com/user-attachments/assets/1d90b456-35f4-4c40-a5b3-fdd7c1561da5)
+
+B1-2: the Calendar at 1040, 960 and 900 px wide, then at 760 px.
+![I-calendar--1040-light.png](https://github.com/user-attachments/assets/4a6bb759-1f41-4f36-952c-1bfc6d61a53e)
+![I-calendar--960-light.png](https://github.com/user-attachments/assets/f2f4c6df-3d0b-4648-a154-c6784015999e)
+![I-calendar--900-light.png](https://github.com/user-attachments/assets/d65d0e5e-2fd8-4aca-8365-cbb884db7fc0)
+![B-calendar-active--760-light.png](https://github.com/user-attachments/assets/1c0fb426-6e16-4e38-a980-ea9b5031195a)
+
+B1-3: an empty Activity review after a failed sync. Only the sidebar shows the failure.
+![K2-activity-empty-sync-failed--1180-light.png](https://github.com/user-attachments/assets/5b3b1ade-b115-440f-a93a-cd1ae020a27e)
+
+B1-4: distance in km on Activity review and Calendar. The code has no other unit.
+![K1-activity-imperial--1180-light.png](https://github.com/user-attachments/assets/2f8dec05-b0f0-4944-bc13-49cb090ea919)
+![K1-calendar-imperial--1180-light.png](https://github.com/user-attachments/assets/0b4b4463-c09b-48fb-b893-13d959dde73a)
+
+### Bucket 2
+
+B2-1: the change check is held, then New chat is opened and cancelled. "Checking your answer…" sticks and the composer stays disabled. Last is the control run without New chat.
+![K3-01-check-held--1180-light.png](https://github.com/user-attachments/assets/b9c76384-5d58-41cb-b98b-899c678012a6)
+![K3-03-state-after--1180-light.png](https://github.com/user-attachments/assets/af3229b1-1594-490e-9b51-db82912e64de)
+![K4-control-after-release--1180-light.png](https://github.com/user-attachments/assets/0cd79937-78ef-475c-979b-58a5fe15e160)
+
+B2-2: Past chats shows a raw UTC timestamp.
+![A-past-chats-one--1180-light.png](https://github.com/user-attachments/assets/3e752b09-0ea3-4942-8435-e2a333990408)
+
+### Bucket 3
+
+B3-1 and B4-9: the intake has 10 questions, and the "Intervals.icu event" label.
+![E-q1-goal--1180-light.png](https://github.com/user-attachments/assets/3cfbd074-99f8-4fbf-8d0a-4a9476dfcd4a)
+
+B3-2: at 760 px, Continue sits under the composer.
+![E-q4-availability--760-light.png](https://github.com/user-attachments/assets/4957efda-45d2-4418-a5fc-fc5f1bee8f14)
+
+### Bucket 4
+
+B4-1 and B4-8: Plan details progress reads "2 of 4" for a 12-workout Plan, and uses "Change Set" jargon.
+![B-plan-details--1180-light.png](https://github.com/user-attachments/assets/7b6db7b8-ca07-4ad1-80b8-303c4c369a19)
+
+B4-2: the change preview lists a past week that doesn't change ("290 → 290").
+![C2-change-preview--1180-light.png](https://github.com/user-attachments/assets/de9bf02c-38c1-4387-ac95-7fb139e5950c)
+
+B4-3: the Calendar while a change is pending.
+![C2-calendar-change-pending--1180-light.png](https://github.com/user-attachments/assets/65dda6c5-370d-472c-84fa-eb454a72c31f)
+
+B4-4: "Open Calendar" shows twice in Chat.
+![B-chat-active--1180-light.png](https://github.com/user-attachments/assets/07ffeacc-6e96-4a67-b05c-81f999ad3ec1)
+
+B4-5: Activity review at 760 px.
+![B-ride-as-planned--760-light.png](https://github.com/user-attachments/assets/8af49eb8-14a9-40fc-b6f5-be4fca930e6c)
+
+B4-6: the empty Activity review has no Sync action.
+![A-activity-empty--1180-light.png](https://github.com/user-attachments/assets/9e3bbd56-7b97-4e7e-87af-9403d5620b1a)
+
+B4-7: at 760 px, the sidebar's sync-failure footer wraps to five lines.
+![F-activity-sync-failed--760-light.png](https://github.com/user-attachments/assets/6ec496f5-b362-4cca-8747-ed20af8d194c)
