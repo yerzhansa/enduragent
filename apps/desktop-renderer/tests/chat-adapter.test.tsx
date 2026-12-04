@@ -149,6 +149,7 @@ describe("chat view adapter", () => {
       noticeTone: "neutral",
       noticeRetry: false,
       noticeAddCredits: false,
+      retryWaitsForPlan: null,
       coachProgress: CHAT_WORKING_COPY,
       interrupted: false,
       workBlocked: true,

@@ -553,6 +553,8 @@
       "queueRemoveFailure": "We couldn’t remove that saved message. Try again.",
       "responseFailure": "The coach couldn't respond. Please try again.",
       "responseStopped": "Response stopped. Your partial response is preserved.",
+      "retryAfterPlanCorrection": "To retry, finish checking your Plan answer.",
+      "retryAfterPlanQuestions": "To retry, finish the Plan questions or choose Later.",
       "retryMessage": "Retry message",
       "savedChoice": "Saved choice",
       "savedUnverified": "I saved your information, but couldn't verify my response. Please try again.",

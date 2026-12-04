@@ -1485,6 +1485,8 @@
       "queueRemoveFailure": "Diese gespeicherte Nachricht konnte nicht entfernt werden. Versuche es erneut.",
       "responseFailure": "Der Coach konnte nicht antworten. Bitte versuche es erneut.",
       "responseStopped": "Antwort gestoppt. Die bisherige Antwort bleibt erhalten.",
+      "retryAfterPlanCorrection": "Um es erneut zu versuchen, schließe zuerst die Prüfung deiner Planantwort ab.",
+      "retryAfterPlanQuestions": "Um es erneut zu versuchen, beantworte die Planfragen oder wähle Später.",
       "retryMessage": "Nachricht erneut senden",
       "savedChoice": "Gespeicherte Auswahl",
       "working": "Der Coach arbeitet…",

@@ -1485,6 +1485,8 @@
       "queueRemoveFailure": "Impossibile rimuovere il messaggio salvato. Riprova.",
       "responseFailure": "Il coach non ha potuto rispondere. Riprova.",
       "responseStopped": "Risposta interrotta. La risposta parziale è conservata.",
+      "retryAfterPlanCorrection": "Per riprovare, finisci di controllare la tua risposta sul piano.",
+      "retryAfterPlanQuestions": "Per riprovare, completa le domande sul piano o scegli Più tardi.",
       "retryMessage": "Riprova messaggio",
       "savedChoice": "Scelta salvata",
       "working": "Il coach sta elaborando…",

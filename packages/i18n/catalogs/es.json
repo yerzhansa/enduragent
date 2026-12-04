@@ -1485,6 +1485,8 @@
       "queueRemoveFailure": "No se pudo quitar ese mensaje guardado. Inténtalo de nuevo.",
       "responseFailure": "El entrenador no pudo responder. Inténtalo de nuevo.",
       "responseStopped": "Respuesta detenida. Se conserva la respuesta parcial.",
+      "retryAfterPlanCorrection": "Para reintentar, termina de revisar tu respuesta del plan.",
+      "retryAfterPlanQuestions": "Para reintentar, responde a las preguntas del plan o elige Más tarde.",
       "retryMessage": "Reintentar mensaje",
       "savedChoice": "Elección guardada",
       "working": "El entrenador está trabajando…",

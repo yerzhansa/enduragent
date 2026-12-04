@@ -1485,6 +1485,8 @@
       "queueRemoveFailure": "Vi kunne ikke fjerne den gemte besked. Prøv igen.",
       "responseFailure": "Træneren kunne ikke svare. Prøv igen.",
       "responseStopped": "Svaret er stoppet. Det delvise svar bliver bevaret.",
+      "retryAfterPlanCorrection": "For at prøve igen skal du først afslutte tjekket af dit svar om træningsplanen.",
+      "retryAfterPlanQuestions": "For at prøve igen skal du besvare spørgsmålene om træningsplanen eller vælge Senere.",
       "retryMessage": "Prøv beskeden igen",
       "savedChoice": "Gemt valg",
       "working": "Træneren arbejder…",

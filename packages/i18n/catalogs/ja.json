@@ -1475,6 +1475,8 @@
       "queueRemoveFailure": "保存済みのメッセージを削除できませんでした。もう一度お試しください。",
       "responseFailure": "コーチが回答できませんでした。もう一度お試しください。",
       "responseStopped": "回答を停止しました。途中までの回答は残っています。",
+      "retryAfterPlanCorrection": "再試行するには、プランの回答の確認を済ませてください。",
+      "retryAfterPlanQuestions": "再試行するには、プランの質問に回答するか、「後で」を選んでください。",
       "retryMessage": "メッセージを再試行",
       "savedChoice": "保存済みの選択",
       "working": "コーチが処理中…",

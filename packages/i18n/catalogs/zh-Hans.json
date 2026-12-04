@@ -1475,6 +1475,8 @@
       "queueRemoveFailure": "无法移除此已保存的消息。请重试。",
       "responseFailure": "教练无法回复。请重试。",
       "responseStopped": "已停止回复。已生成的部分回复已保留。",
+      "retryAfterPlanCorrection": "如需重试，请先完成对计划回答的确认。",
+      "retryAfterPlanQuestions": "如需重试，请先回答计划问题，或选择“稍后”。",
       "retryMessage": "重试发送消息",
       "savedChoice": "已保存的选择",
       "working": "教练正在处理…",

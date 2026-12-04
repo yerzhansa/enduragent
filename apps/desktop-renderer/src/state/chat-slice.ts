@@ -109,6 +109,7 @@ export interface ChatSurfaceState {
   readonly noticeTone: "danger" | "neutral";
   readonly noticeRetry: boolean;
   readonly noticeAddCredits: boolean;
+  readonly retryWaitsForPlan: "question" | "correction" | null;
   readonly coachProgress: string | null;
   readonly interrupted: boolean;
   readonly workBlocked: boolean;
@@ -211,6 +212,7 @@ export const EMPTY_CHAT_SURFACE: ChatSurfaceState = Object.freeze({
   noticeTone: "neutral",
   noticeRetry: false,
   noticeAddCredits: false,
+  retryWaitsForPlan: null,
   coachProgress: null,
   interrupted: false,
   workBlocked: false,
@@ -459,6 +461,7 @@ export function sameChatSurface(left: ChatSurfaceState, right: ChatSurfaceState)
     left.planCreationFocusRequest?.target === right.planCreationFocusRequest?.target &&
     left.planCreationFocusRequest?.revision === right.planCreationFocusRequest?.revision &&
     left.workBlocked === right.workBlocked &&
+    left.retryWaitsForPlan === right.retryWaitsForPlan &&
     left.sendDisabled === right.sendDisabled &&
     left.inputDisabled === right.inputDisabled &&
     left.composerPlaceholder === right.composerPlaceholder &&

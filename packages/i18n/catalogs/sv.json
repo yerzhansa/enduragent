@@ -1485,6 +1485,8 @@
       "queueRemoveFailure": "Det sparade meddelandet kunde inte tas bort. Försök igen.",
       "responseFailure": "Tränaren kunde inte svara. Försök igen.",
       "responseStopped": "Svaret stoppades. Den del av svaret som kom fram finns kvar.",
+      "retryAfterPlanCorrection": "Om du vill försöka igen slutför du först kontrollen av ditt plansvar.",
+      "retryAfterPlanQuestions": "Om du vill försöka igen besvarar du planfrågorna eller väljer Senare.",
       "retryMessage": "Försök skicka meddelandet igen",
       "savedChoice": "Sparat val",
       "working": "Tränaren arbetar…",

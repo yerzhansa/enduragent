@@ -1485,6 +1485,8 @@
       "queueRemoveFailure": "Vi kunne ikke fjerne den lagrede meldingen. Prøv igjen.",
       "responseFailure": "Treneren kunne ikke svare. Prøv igjen.",
       "responseStopped": "Svaret er stoppet. Den ferdige delen av svaret er bevart.",
+      "retryAfterPlanCorrection": "For å prøve igjen må du først gjøre ferdig sjekken av svaret ditt om planen.",
+      "retryAfterPlanQuestions": "For å prøve igjen må du svare ferdig på planspørsmålene eller velge Senere.",
       "retryMessage": "Prøv meldingen igjen",
       "savedChoice": "Lagret valg",
       "working": "Treneren jobber…",
