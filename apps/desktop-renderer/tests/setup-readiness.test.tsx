@@ -257,7 +257,7 @@ describe("authoritative setup readiness", () => {
     });
     wizard.rendered.rerender(<SetupPanel placement="settings" />);
     expect(screen.queryByRole("button", { name: "Start coaching" })).toBeNull();
-    expect(screen.queryByText("Everything stays on this Mac.")).toBeNull();
+    expect(screen.queryByText("Your training data stays on this Mac.")).toBeNull();
     expect(document.querySelector("[data-setup-readiness]")).toBeNull();
     wizard.controller.dispose();
   });

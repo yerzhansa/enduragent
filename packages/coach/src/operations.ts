@@ -239,9 +239,14 @@ export function createCoachOperations(
       const parsedRequest = ImportFilesRpcParamsSchema.parse(request);
       const paths = [...parsedRequest.paths];
       return input.runtime
-        .runActivityWrite(async () => {
+        .runActivityWrite(async (_signal, offStoreLane) => {
           deliver(onEvent, { phase: "started", completed: 0, total: paths.length });
-          return importFiles({ inputPaths: paths, archiveDir, store });
+          return importFiles({
+            inputPaths: paths,
+            archiveDir,
+            store,
+            runWithoutStore: offStoreLane,
+          });
         }, importedWorkoutKeys)
         .then(({ value: report, activityReadAvailable }) => {
           const result = ImportFilesRpcResultSchema.parse({

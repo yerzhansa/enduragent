@@ -336,7 +336,8 @@ export function sendStopRequest(
 ): void {
   void (async () => {
     try {
-      await client.call("stopChat", { chatId: DESKTOP_CHAT_ID, turnId });
+      const { stopped } = await client.call("stopChat", { chatId: DESKTOP_CHAT_ID, turnId });
+      if (!stopped) onFailure();
     } catch {
       console.error("desktop-chat-stop-chat-failed");
       onFailure();

@@ -398,6 +398,40 @@
       "unavailable": "Kieliasetus ei ole käytettävissä"
     },
     "preferences": "Asetukset",
+    "privacy": {
+      "bot": "Kytkin koskee myös Telegram-bottia, jota tämä sovellus pyörittää.",
+      "more": "Koko luettelo tietosuojasivulla",
+      "never": {
+        "keys": "API-avaimet, kirjautumistunnisteet tai salasanat",
+        "messages": "Mitä sinä tai valmentaja kirjoitatte",
+        "name": "Nimesi tai sähköpostiosoitteesi. {{product}}-tiliä ei ole olemassa.",
+        "plan": "Suunnitelmasi",
+        "title": "Ei lähetetä koskaan",
+        "training": "Ajosi, tehosi, sykkeesi tai muut harjoitustietosi"
+      },
+      "sent": {
+        "checkIn": "Kerran päivässä, vaikka tämä kytkin olisi pois päältä: tilaviesti, jossa on sovelluksen versio, käyttöjärjestelmäsi ja satunnainen ID",
+        "fields": "Jokaisen mukana: satunnainen asennus-ID, sovelluksen versio, käyttöjärjestelmäsi ja maasi",
+        "freeModel": "Kun ilmaista mallia tarjotaan ja kun sitä käytetään",
+        "ip": "Maasi päätellään IP-osoitteestasi. Palvelimemme lukee sen ja poistaa sitten IP-osoitteen.",
+        "messages": "Kuinka monta viestiä lähetät, ei koskaan niiden sisältöä",
+        "pages": "Kun sovellus avataan ja mitä sivuja avaat",
+        "replies": "Jokaisesta valmentajan vastauksesta: palveluntarjoaja ja malli, pituus tokeneina, kuinka kauan se kesti ja valmistuiko se",
+        "steps": "Kun yhdistät tekoälyn palveluntarjoajan tai palvelun intervals.icu, aloitat keskustelun, teet suunnitelman, hyväksyt tai hylkäät harjoitusmuutoksia tai avaat Suoritusten tarkastelun",
+        "telegram": "Kun yhdistät, muodostat pariliitoksen tai poistat Telegram-botin, ja mitä botin komentoja käytät, ei koskaan sitä, mitä kirjoitat niiden perään",
+        "title": "Mitä lähetämme"
+      },
+      "title": "Tietosuoja",
+      "usage": {
+        "managed": "Pois käytöstä, koska {{variable}} on asetettu tällä tietokoneella. Vain päivittäinen tilaviesti lähetetään edelleen. Muuta sitä sovelluksen {{product}} ulkopuolella.",
+        "managedNoCheckIn": "Pois käytöstä, koska {{variable}} on asetettu tällä tietokoneella. Myös päivittäinen tilaviesti on pois käytöstä ({{checkInVariable}}). Muuta sitä sovelluksen {{product}} ulkopuolella.",
+        "off": "Pois käytöstä. Vain päivittäinen tilaviesti lähetetään edelleen: sovelluksen versio, käyttöjärjestelmäsi ja satunnainen ID.",
+        "offNoCheckIn": "Pois käytöstä. Myös päivittäinen tilaviesti on pois käytöstä ({{variable}}).",
+        "on": "Nimettömiä lukumääriä, jotka näyttävät meille, mitä parantaa.",
+        "title": "Jaa käyttötiedot"
+      },
+      "where": "Tiedot kulkevat palvelimemme kautta PostHog-palveluun Yhdysvalloissa."
+    },
     "units": {
       "detail": "Matka ja kehonpaino noudattavat tätä asetusta. Pyöräilyn teho-painosuhteen yksikkö on edelleen W/kg.",
       "displayUnits": "Näyttöyksiköt",
@@ -1121,7 +1155,7 @@
       "trainingDataRequired": "Yhdistä {{intervalsLower}} tai tuo vähintään yksi lenkkitiedosto.",
       "unsafeBackend": "Sovellus ei voi tallentaa tätä avainta turvallisesti nykyisellä tallennusjärjestelmällä."
     },
-    "footerNote": "Kaikki säilyy tietokoneella {{computer}}.",
+    "footerNote": "Harjoitustietosi säilyvät tietokoneella {{computer}}.",
     "heading": "Ota valmentajasi käyttöön ennen keskustelun aloittamista",
     "import": {
       "available": "Tuonti paikalliseen kirjastoon: {{imported}} tuotu. {{quarantined}} karanteenissa. Valmentaja voi käyttää suorituksia ja niiden aikasarjoja.",
@@ -1241,6 +1275,16 @@
         "keeps": "Pitää lenkkisi tietokoneella {{computer}}. Katkaise yhteys täällä milloin tahansa tai poista sovelluksen {{product}} käyttöoikeus palvelun {{intervals}} asetuksista.",
         "privacy": "Tietosuojaseloste"
       }
+    },
+    "usage": {
+      "details": "Mitä lähetämme",
+      "later": "Voit muuttaa tätä milloin tahansa kohdassa Asetukset › Tietosuoja.",
+      "managed": "Käyttötiedot ovat pois käytöstä, koska {{variable}} on asetettu tällä tietokoneella.",
+      "notice": "{{product}} lähettää nimettömiä käyttötietoja, kuten mitä sivuja avaat, jotta näemme, mitä parantaa. Se ei koskaan lähetä viestejäsi, suunnitelmaasi, ajojasi tai avaimiasi.",
+      "off": "Käyttötiedot ovat pois käytöstä. Vain päivittäinen tilaviesti lähetetään edelleen: sovelluksen versio, käyttöjärjestelmäsi ja satunnainen ID.",
+      "offNoCheckIn": "Käyttötiedot ovat pois käytöstä. Myös päivittäinen tilaviesti on pois käytöstä ({{variable}}).",
+      "turnOff": "Poista käytöstä",
+      "turnOn": "Ota uudelleen käyttöön"
     }
   },
   "shell": {
@@ -1894,6 +1938,17 @@
       "label": "Keskustelu valmentajan kanssa",
       "request": "Suunnitelmapyyntö"
     },
+    "usage": {
+      "body": "Kuten mitä sivuja avaat, jotta näemme, mitä parantaa. Ei koskaan viestejäsi, suunnitelmaasi, ajojasi tai avaimiasi.",
+      "details": "Mitä lähetämme",
+      "later": "Muuta tätä milloin tahansa kohdassa Asetukset › Tietosuoja.",
+      "off": "Käyttötiedot ovat pois käytöstä. Vain päivittäinen tilaviesti lähetetään edelleen: sovelluksen versio, käyttöjärjestelmäsi ja satunnainen ID.",
+      "offNoCheckIn": "Käyttötiedot ovat pois käytöstä. Myös päivittäinen tilaviesti on pois käytöstä ({{variable}}).",
+      "ok": "OK",
+      "title": "{{product}} lähettää nyt nimettömiä käyttötietoja",
+      "turnOff": "Poista käytöstä",
+      "undo": "Kumoa"
+    },
     "view": {
       "closeContext": "Sulje",
       "confirmation": "Harjoittelun muutokset vaativat vahvistuksesi.",
@@ -2519,7 +2574,9 @@
       "unknownCommand": "Tuntematon komento: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Käyttö: {{binaryName}} [command]\n\nKomennot:\n  {{setup}}                     Ohjattu asetustiedoston luonti\n  {{version}}                   Näytä nykyinen versio\n  {{addSender}}       Valtuuta {{telegram}}-käyttäjätunnus käyttämään bottia\n  {{removeSender}}    Peru aiemmin valtuutetun {{telegram}}-käyttäjätunnuksen oikeus\n  {{listSenders}}              Näytä sallitut lähettäjät ja tunnetut mahdolliset istunnot\n  (ei komentoa)             Käynnistä valmennusagentti ({{telegram}}- tai CLI-tila)\n\nValinnat:\n  {{help}}                    Näytä tämä ohje",
       "usageUserid": "Käyttö: {{binaryName}} {{command}} <userId>",
-      "userId": "  Käyttäjätunnus: {{capturedId}}"
+      "userId": "  Käyttäjätunnus: {{capturedId}}",
+      "usageNotice": "{{displayName}} lähettää nimettömiä käyttötietoja. Ei koskaan keskustelujen tekstiä tai harjoitustietoja. Pois: {{telemetryVariable}} tai {{doNotTrackVariable}}",
+      "usagePrivacy": "Käyttötiedot: nimettömiä, ei koskaan keskustelujen tekstiä tai harjoitustietoja. Pois: {{telemetryVariable}} tai {{doNotTrackVariable}}. Mitä lähetämme: {{url}}"
     },
     "update": {
       "installing": "Asennetaan pakettia {{package}}...",
@@ -2748,7 +2805,14 @@
       "sent": "Kiitos — vastaanotimme viestisi.",
       "tooLong": "Pidä viesti enintään {{limit}} merkin pituisena. Mitään ei lähetetty.",
       "usage": "Lähetä /feedback ja sen perään viestisi. Esimerkki: /feedback suunnitelmanäkymää on vaikea lukea."
-    }
+    },
+    "usage": {
+      "on": "[usage] Nimettömät käyttötiedot ovat käytössä. Viestien tekstiä tai harjoitustietoja ei lähetetä. Pois: {{telemetryVariable}} tai {{doNotTrackVariable}}",
+      "off": "[usage] Käyttötiedot ovat pois käytöstä ({{variable}}). Päivittäinen versiotarkistus on yhä käytössä.",
+      "offNoCheck": "[usage] Käyttötiedot ovat pois käytöstä ({{variable}}). Myös päivittäinen versiotarkistus on pois käytöstä ({{checkVariable}}).",
+      "ci": "[usage] Käyttötiedot ovat pois käytöstä CI-ympäristössä."
+    },
+    "welcomeUsage": "Tämä botti lähettää nimettömiä käyttötietoja palveluun {{product}}, esimerkiksi kuinka monta viestiä lähetetään. Ei koskaan sitä, mitä kirjoitat, suunnitelmaasi tai ajojasi. Botin ylläpitäjä voi poistaa tämän käytöstä."
   },
   "desktop": {
     "credentials": {
