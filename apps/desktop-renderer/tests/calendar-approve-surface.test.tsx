@@ -624,7 +624,11 @@ describe("the Approve sheet with the FTP chosen in Plan creation", () => {
       await user.click(within(sheet).getByRole("button", { name: "Sign in again" }));
 
       expect(useEnduragentStore.getState().activeView).toBe("settings");
-      expect(connectTrainingData).toHaveBeenCalledOnce();
+      expect(
+        useEnduragentStore.getState().intervalsSignInRequested,
+        "Sign in again opens the Settings sign-in panel, so the disclosure comes first",
+      ).toBe(true);
+      expect(connectTrainingData).not.toHaveBeenCalled();
       expect(approve.retry).not.toHaveBeenCalled();
       expect(approve.connect).not.toHaveBeenCalled();
     } finally {
@@ -633,6 +637,7 @@ describe("the Approve sheet with the FTP chosen in Plan creation", () => {
           onboarding: before.onboarding,
           onboardingActions: before.onboardingActions,
           activeView: before.activeView,
+          intervalsSignInRequested: false,
         });
       });
     }

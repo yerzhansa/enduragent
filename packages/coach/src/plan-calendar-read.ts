@@ -43,6 +43,7 @@ import { readOneFtp } from "./one-ftp.js";
 import { movesByYou, workoutMovable } from "./plan-calendar-move.js";
 import { noteEditable } from "./plan-calendar-note.js";
 import { phaseForWeek } from "./plan-phase.js";
+import { readEndedPlan } from "./plan-calendar-ended.js";
 import { readOldPlanCleanup, readReplacing, sendsFrom } from "./plan-calendar-replace.js";
 import { pendingStartFtpBlock } from "./plan-start-ftp.js";
 import type { PlanCalendarEditDeps } from "./plan-calendar-edit.js";
@@ -318,6 +319,7 @@ async function readInside(
       plan: null,
       replacing: null,
       oldPlanCleanup: await readOldPlanCleanup(deps.store, false),
+      endedPlan: await readEndedPlan(deps.store, range),
       activities: activities.map((activity) => ({ ...activity, workoutId: null })),
     };
   }
@@ -438,6 +440,7 @@ async function readInside(
     },
     replacing,
     oldPlanCleanup: await readOldPlanCleanup(deps.store, true),
+    endedPlan: null,
     activities: activities.map((activity) => ({
       ...activity,
       workoutId: confirmedBy.get(activity.activityId) ?? null,

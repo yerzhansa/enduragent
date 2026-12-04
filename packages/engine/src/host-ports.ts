@@ -157,7 +157,10 @@ export interface ChatStorePort {
     readonly lineage?: ChatLineage;
   }): void;
   overwriteHistory(chatId: string, messages: ModelMessage[]): void;
-  resetConversation(input: ConversationResetInput): void;
+  resetConversation(
+    input: ConversationResetInput,
+    options?: { readonly flushPending?: boolean },
+  ): void;
   loadUnflushedResetArchive(
     chatId: string,
   ): { readonly archiveRef: string; readonly messages: ModelMessage[] } | null;
@@ -504,6 +507,14 @@ export interface PlanningReadPort {
   getPlanningReadModel(): Promise<PlanningReadModel>;
 }
 
+export type PlanCreationOpenResult =
+  | { readonly status: "opened"; readonly outcome: "created" | "resumed" }
+  | { readonly status: "unavailable" };
+
+export interface PlanCreationPort {
+  open(): Promise<PlanCreationOpenResult>;
+}
+
 export interface ReferenceStateSnapshot {
   readonly errorState: {
     readonly mitigation?: string;
@@ -531,6 +542,7 @@ export interface EngineHostPorts {
   readonly chatAttachments?: ChatAttachmentTurnPort;
   readonly attachmentCapabilities?: AttachmentCapabilitiesPort;
   readonly planningRead?: PlanningReadPort;
+  readonly planCreation?: PlanCreationPort;
   readonly transcriptWriter: TranscriptWriterPort;
   readonly coachDecisions?: CoachDecisionStorePort;
   readonly secrets: SecretsPort;

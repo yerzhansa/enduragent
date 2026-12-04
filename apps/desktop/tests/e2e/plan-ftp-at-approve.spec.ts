@@ -248,6 +248,11 @@ test.describe("The FTP chosen in Plan creation, set at the first Approve", () =>
           exact: true,
         }),
       ).toHaveAttribute("aria-current", "page");
+      const signInPanel = page.locator('[data-setup-panel="training"]');
+      await expect(signInPanel.locator("[data-intervals-disclosure]")).toBeVisible();
+      await signInPanel
+        .getByRole("button", { name: "Sign in with Intervals.icu", exact: true })
+        .click();
       await expect
         .poll(async () =>
           (await readFile(authorizeLog, "utf8").catch(() => ""))

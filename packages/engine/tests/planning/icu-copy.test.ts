@@ -743,3 +743,38 @@ describe("a Plan Workout's copy on intervals.icu", () => {
     });
   });
 });
+
+describe("a copy kept as the athlete's own after End", () => {
+  it("stores the day, name and length intervals.icu held when End released it", () => {
+    const copy: IcuCopy = {
+      kind: "kept-as-yours",
+      eventId: EVENT_ID,
+      lastSeen: { dateKey: SATURDAY, name: "My own long ride", durationS: 5_400 },
+    };
+    expect(decodeIcuCopy(encodeIcuCopy(copy))).toEqual(copy);
+    const unnamed: IcuCopy = {
+      kind: "kept-as-yours",
+      eventId: EVENT_ID,
+      lastSeen: { dateKey: SATURDAY, name: null, durationS: null },
+    };
+    expect(decodeIcuCopy(encodeIcuCopy(unnamed))).toEqual(unnamed);
+  });
+
+  it("reads a copy kept before the app stored what intervals.icu held", () => {
+    expect(decodeIcuCopy(JSON.stringify({ kind: "kept-as-yours", eventId: EVENT_ID }))).toEqual({
+      kind: "kept-as-yours",
+      eventId: EVENT_ID,
+    });
+  });
+
+  it.each([
+    { dateKey: "19980822", name: null, durationS: null },
+    { dateKey: SATURDAY, name: 7, durationS: null },
+    { dateKey: SATURDAY, name: null, durationS: 1.5 },
+    { dateKey: SATURDAY, name: null },
+  ])("refuses a broken stored version %o", (lastSeen) => {
+    expect(() =>
+      decodeIcuCopy(JSON.stringify({ kind: "kept-as-yours", eventId: EVENT_ID, lastSeen })),
+    ).toThrow(/invalid-copy/);
+  });
+});

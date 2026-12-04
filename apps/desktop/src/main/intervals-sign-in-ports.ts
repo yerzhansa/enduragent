@@ -68,7 +68,18 @@ export function intervalsRevokePort(input: {
       revokeIntervalsAccess({ credential, timeoutMs: INTERVALS_REVOKE_TIMEOUT_MS });
   }
   const result = input.environment.ENDURAGENT_ACCEPTANCE_INTERVALS_REVOKE_RESULT;
-  const acceptanceRevokeFetch = async (): Promise<Response> => {
+  const revokeLog = input.environment.ENDURAGENT_ACCEPTANCE_INTERVALS_REVOKE_LOG;
+  const acceptanceRevokeFetch = async (
+    url: Parameters<typeof fetch>[0],
+    init?: RequestInit,
+  ): Promise<Response> => {
+    if (revokeLog !== undefined && isAbsolute(revokeLog)) {
+      const authorization = new Headers(init?.headers).get("authorization") ?? "";
+      const scheme = authorization.split(" ", 1)[0] ?? "";
+      await appendFile(revokeLog, `${init?.method ?? "GET"} ${String(url)} ${scheme}\n`, {
+        mode: 0o600,
+      });
+    }
     if (result === "failed") throw new TypeError("acceptance network failure");
     return new Response(null, { status: result === "already-invalid" ? 401 : 204 });
   };

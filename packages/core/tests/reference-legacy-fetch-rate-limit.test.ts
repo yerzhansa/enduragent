@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AsyncMutex } from "../src/concurrency/mutex.js";
 import { Cooldown } from "../src/concurrency/cooldown.js";
 import { bootstrapReference } from "../src/reference/runtime.js";
+import { resetIntervalsRetryAfterForTests } from "../src/intervals-rate-limit.js";
 import { resetSharedRequestBucketForTests } from "../src/reference/sync/intervals-client-factory.js";
 import type { ReferenceSportAdapter } from "../src/reference/sport-adapter.js";
 import {
@@ -65,6 +66,7 @@ async function startReference(network: ReturnType<typeof intervals>) {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("1998-09-02T12:00:00.000Z"));
   resetSharedRequestBucketForTests();
+  resetIntervalsRetryAfterForTests();
   vi.stubGlobal("fetch", network.fetch);
   const dataDir = mkdtempSync(join(tmpdir(), "reference-legacy-rate-limit-"));
   roots.push(dataDir);

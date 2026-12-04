@@ -354,6 +354,10 @@
           "valueWatts_other": "{{part}} {{count}} watt"
         },
         "noteLine": "Placering og officiel tid er ikke med i turens fil. Tilføj dem i din note, hvis du vil have, at træneren skal kende dem."
+      },
+      "legacyKey": {
+        "body": "Synkroniseringen er sat på pause: indsatte API-nøgler virker ikke længere. Log ind med {{intervals}} for at blive ved med at synkronisere. Dine ture og gennemgange bliver her.",
+        "signIn": "Log ind"
       }
     }
   },
@@ -394,6 +398,40 @@
       "unavailable": "Sprogindstilling er ikke tilgængelig"
     },
     "preferences": "Præferencer",
+    "privacy": {
+      "bot": "Kontakten gælder også den Telegram-bot, som denne app kører.",
+      "more": "Hele listen på privatlivssiden",
+      "never": {
+        "keys": "API-nøgler, login-tokens eller adgangskoder",
+        "messages": "Det, du eller træneren skriver",
+        "name": "Dit navn eller din e-mail. Der findes ingen {{product}}-konto.",
+        "plan": "Din træningsplan",
+        "title": "Sendes aldrig",
+        "training": "Dine ture, effekt, puls eller andre træningsdata"
+      },
+      "sent": {
+        "checkIn": "Én gang om dagen, også når denne kontakt er slået fra: et signal med appversionen, dit OS og et tilfældigt ID",
+        "fields": "Med hver af dem: et tilfældigt installations-ID, appversionen, dit OS og dit land",
+        "freeModel": "Når en gratis model tilbydes, og når den bruges",
+        "ip": "Dit land udledes af din IP-adresse. Vores server læser den og sletter derefter IP-adressen.",
+        "messages": "Hvor mange beskeder du sender, aldrig hvad der står i dem",
+        "pages": "Når appen åbner, og hvilke sider du åbner",
+        "replies": "For hvert svar fra træneren: udbyder og model, længden i tokens, hvor lang tid det tog, og om det blev færdigt",
+        "steps": "Når du forbinder en AI-udbyder eller intervals.icu, starter en chat, laver en træningsplan, godkender eller afviser træningsændringer eller åbner Aktivitetsgennemgang",
+        "telegram": "Når du forbinder, parrer eller fjerner en Telegram-bot, og hvilke botkommandoer du bruger, aldrig hvad du skriver efter dem",
+        "title": "Hvad vi sender"
+      },
+      "title": "Privatliv",
+      "usage": {
+        "managed": "Slået fra, fordi {{variable}} er sat på denne computer. Kun et dagligt signal sendes stadig. Ret det uden for {{product}}.",
+        "managedNoCheckIn": "Slået fra, fordi {{variable}} er sat på denne computer. Det daglige signal er også slået fra ({{checkInVariable}}). Ret det uden for {{product}}.",
+        "off": "Slået fra. Kun et dagligt signal sendes stadig: appversionen, dit OS og et tilfældigt ID.",
+        "offNoCheckIn": "Slået fra. Det daglige signal er også slået fra ({{variable}}).",
+        "on": "Anonyme optællinger, der viser os, hvad vi skal forbedre.",
+        "title": "Del brugsdata"
+      },
+      "where": "Dataene går via vores server til PostHog i USA."
+    },
     "units": {
       "detail": "Distance og kropsvægt følger denne indstilling. Forholdet mellem effekt og vægt i cykling vises fortsat i W/kg.",
       "displayUnits": "Visningsenheder",
@@ -1117,7 +1155,7 @@
       "trainingDataRequired": "Tilknyt {{intervalsLower}}, eller importér mindst én turfil.",
       "unsafeBackend": "Appen kan ikke gemme nøglen sikkert med den aktuelle lagringsløsning."
     },
-    "footerNote": "Alt bliver på {{computer}}.",
+    "footerNote": "Dine træningsdata bliver på {{computer}}.",
     "heading": "Få din træner i gang, før du kan chatte",
     "import": {
       "available": "Import til lokalt bibliotek: {{imported}} importeret. {{quarantined}} sat i karantæne. Træneren har adgang til aktiviteter og dataserier.",
@@ -1212,7 +1250,8 @@
         "missing": "Opret forbindelse, eller importér turfiler.",
         "notWorking": "Logget ind, men virker ikke endnu",
         "rejected": "{{intervals}} accepterer ikke længere dit login. Log ind igen for at blive ved med at synkronisere.",
-        "savedRides": "Ture gemt på {{computer}} · opret forbindelse for at synkronisere nye"
+        "savedRides": "Ture gemt på {{computer}} · opret forbindelse for at synkronisere nye",
+        "legacyKey": "Log ind med {{intervals}} for at blive ved med at synkronisere. Dine ture bliver på {{computer}}."
       },
       "tooltip": {
         "body": "En gratis træningsside, der allerede har dine ture. {{product}} læser dem derfra i stedet for at kontakte producenten af dit ur eller din cykelcomputer direkte. Du skal bruge en gratis konto med dit ur eller din cykelcomputer tilknyttet og derefter logge ind her.",
@@ -1223,7 +1262,29 @@
       },
       "waiting": "Venter på browser…",
       "waitingHint": "Gør det færdigt i din browser. {{product}} fortsætter af sig selv, når du giver adgang.",
-      "signInAgain": "Log ind igen"
+      "signInAgain": "Log ind igen",
+      "signInShort": "Log ind",
+      "legacyTitle": "Log ind for at blive ved med at synkronisere",
+      "legacyHint": "{{product}} synkroniserer ikke længere med en indsat API-nøgle. Log ind med {{intervals}} i stedet. Dine ture, træningsplaner, gennemgange og noter bliver på {{computer}}.",
+      "signInAgainTitle": "Log ind på {{intervals}} igen",
+      "disclosure": {
+        "title": "Hvad {{product}} gør med {{intervals}}",
+        "reads": "Læser dine ture, wellness, kalender og sportsindstillinger, fx FTP og zoner.",
+        "writes": "Skriver kun træninger, som du godkender, og en FTP, som du bekræfter.",
+        "ai": "Sender de træningstal, et svar kræver, til den AI, der driver din træner, under den tjenestes vilkår. {{product}} bruger aldrig dine data til at træne AI.",
+        "keeps": "Gemmer dine ture på {{computer}}. Afbryd forbindelsen her når som helst, eller fjern adgangen for {{product}} i dine {{intervals}}-indstillinger.",
+        "privacy": "Privatlivspolitik"
+      }
+    },
+    "usage": {
+      "details": "Hvad vi sender",
+      "later": "Du kan altid ændre det under Indstillinger › Privatliv.",
+      "managed": "Brugsdata er slået fra, fordi {{variable}} er sat på denne computer.",
+      "notice": "{{product}} sender anonyme brugsdata, fx hvilke sider du åbner, så vi kan se, hvad vi skal forbedre. Den sender aldrig dine beskeder, din træningsplan, dine ture eller nøgler.",
+      "off": "Brugsdata er slået fra. Kun et dagligt signal sendes stadig: appversionen, dit OS og et tilfældigt ID.",
+      "offNoCheckIn": "Brugsdata er slået fra. Det daglige signal er også slået fra ({{variable}}).",
+      "turnOff": "Slå fra",
+      "turnOn": "Slå til igen"
     }
   },
   "shell": {
@@ -1255,7 +1316,8 @@
         "now": "Synkroniser nu",
         "retry": "Prøv igen",
         "unavailable": "Synkronisering er utilgængelig",
-        "signInAgain": "Log ind igen"
+        "signInAgain": "Log ind igen",
+        "signIn": "Log ind"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -1266,7 +1328,8 @@
         "synced": "Træningsdata synkroniseret",
         "syncing": "Synkroniserer",
         "unavailable": "Træningsdata er utilgængelige",
-        "signInRejected": "{{intervals}} kræver, at du logger ind igen"
+        "signInRejected": "{{intervals}} kræver, at du logger ind igen",
+        "legacyKey": "Log ind på {{intervals}} for at blive ved med at synkronisere"
       },
       "message": {
         "external": "{{message}}",
@@ -1466,6 +1529,8 @@
       "queueRemoveFailure": "Vi kunne ikke fjerne den gemte besked. Prøv igen.",
       "responseFailure": "Træneren kunne ikke svare. Prøv igen.",
       "responseStopped": "Svaret er stoppet. Det delvise svar bliver bevaret.",
+      "retryAfterPlanCorrection": "For at prøve igen skal du først afslutte tjekket af dit svar om træningsplanen.",
+      "retryAfterPlanQuestions": "For at prøve igen skal du besvare spørgsmålene om træningsplanen eller vælge Senere.",
       "retryMessage": "Prøv beskeden igen",
       "savedChoice": "Gemt valg",
       "working": "Træneren arbejder…",
@@ -1500,7 +1565,12 @@
       "evidence": "Grundlag",
       "facts": "Fakta",
       "feedback": {
-        "applied": "Ændringen er anvendt lokalt. Træning svarer nu til den bekræftede forhåndsvisning.",
+        "appliedLaterWeeks": "Ændringen er anvendt i din træningsplan. Den kommer på intervals.icu, når dens træningsuge bliver sendt.",
+        "appliedNotConnected": "Ændringen er anvendt i din træningsplan. intervals.icu er ikke forbundet, så intet blev sendt.",
+        "appliedUnchanged": "Ændringen er anvendt i din træningsplan. Intet blev ændret på intervals.icu.",
+        "appliedWaiting": "Ændringen er anvendt i din træningsplan. Den er ikke på intervals.icu endnu.",
+        "appliedWritten": "Ændringen er anvendt. intervals.icu har den nu.",
+        "appliedWrittenLaterWeeks": "Ændringen er anvendt. intervals.icu har den for de uger, der allerede er sendt; senere uger får den, når de bliver sendt.",
         "applyFailed": "Denne ændring kunne ikke anvendes. Træning og den afventende forhåndsvisning er uændrede.",
         "applyUncertain": "Resultatet af ændringen kunne ikke bekræftes. Kalender viser den aktuelle status efter genindlæsning.",
         "cancelled": "Ændringen er annulleret. Træning er uændret. Forhåndsvisningen bliver i historikken.",
@@ -1870,6 +1940,17 @@
       "label": "Samtale med træneren",
       "request": "Anmodning til Plan"
     },
+    "usage": {
+      "body": "Fx hvilke sider du åbner, så vi kan se, hvad vi skal forbedre. Aldrig dine beskeder, din træningsplan, dine ture eller nøgler.",
+      "details": "Hvad vi sender",
+      "later": "Ændr det når som helst under Indstillinger › Privatliv.",
+      "off": "Brugsdata er slået fra. Kun et dagligt signal sendes stadig: appversionen, dit OS og et tilfældigt ID.",
+      "offNoCheckIn": "Brugsdata er slået fra. Det daglige signal er også slået fra ({{variable}}).",
+      "ok": "OK",
+      "title": "{{product}} sender nu anonyme brugsdata",
+      "turnOff": "Slå fra",
+      "undo": "Fortryd"
+    },
     "view": {
       "closeContext": "Luk",
       "confirmation": "Træningsændringer kræver din bekræftelse.",
@@ -2010,6 +2091,7 @@
       "copy": {
         "changed": "Ændret i intervals.icu",
         "deleted": "Slettet i intervals.icu",
+        "keptAsYours": "Beholdt som din egen",
         "moved": "Flyttet til {{date}} i intervals.icu",
         "movedByYou": "Flyttet af dig fra {{weekday}}",
         "notSent": "Ikke sendt: intervals.icu svarede ikke",
@@ -2075,6 +2157,16 @@
       "duration": {
         "hoursMinutes": "{{hours}} t {{minutes}} min",
         "minutes": "{{minutes}} min"
+      },
+      "ended": {
+        "kept_one": "{{count}} beholdt som din egen",
+        "kept_other": "{{count}} beholdt som dine egne",
+        "removed_one": "{{count}} træning fjernet fra intervals.icu",
+        "removed_other": "{{count}} træninger fjernet fra intervals.icu",
+        "removedNone": "Intet fjernet fra intervals.icu",
+        "summary": "{{removed}}; {{kept}}.",
+        "summaryNoneKept": "{{removed}}.",
+        "title": "Træningsplanen er afsluttet"
       },
       "move": {
         "beingMoved": "{{name}}, flyttes",
@@ -2224,8 +2316,8 @@
         "weekGrows": "Ugen stiger til {{total}}."
       },
       "workout": {
-        "ask": "Bed træneren om at ændre den",
-        "askDraft": "Ændr venligst “{{name}}” {{day}}:",
+        "ask": "Bed træneren om at ændre din træningsplan",
+        "askDraft": "Ændr venligst mine træninger om {{weekday}}en:",
         "byFeel": "Målværdier efter fornemmelse, indtil en FTP er sat.",
         "close": "Luk",
         "export": "Eksportér dagens træninger",
@@ -2488,7 +2580,14 @@
       "sent": "Tak — vi har modtaget din note.",
       "tooLong": "Hold din note på {{limit}} tegn eller færre. Der blev ikke sendt noget.",
       "usage": "Send /feedback efterfulgt af din note. Eksempel: /feedback planskærmen er svær at læse."
-    }
+    },
+    "usage": {
+      "on": "[usage] Anonyme brugsdata er slået til. Der sendes ingen beskedtekst eller træningsdata. Slå fra: {{telemetryVariable}} eller {{doNotTrackVariable}}",
+      "off": "[usage] Brugsdata er slået fra ({{variable}}). Det daglige versionstjek kører stadig.",
+      "offNoCheck": "[usage] Brugsdata er slået fra ({{variable}}). Det daglige versionstjek er også slået fra ({{checkVariable}}).",
+      "ci": "[usage] Brugsdata er slået fra på CI."
+    },
+    "welcomeUsage": "Denne bot sender anonyme brugsdata til {{product}}, fx hvor mange beskeder der sendes. Aldrig hvad du skriver, din træningsplan eller dine ture. Den, der driver botten, kan slå det fra."
   },
   "cli": {
     "language": {
@@ -2641,7 +2740,9 @@
       "unknownCommand": "Ukendt kommando: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Brug: {{binaryName}} [command]\n\nKommandoer:\n  {{setup}}                     Interaktiv guide til at oprette konfigurationsfilen\n  {{version}}                   Vis den aktuelle version\n  {{addSender}}       Godkend et {{telegram}}-bruger-ID til at bruge botten\n  {{removeSender}}    Tilbagekald et tidligere godkendt {{telegram}}-bruger-ID\n  {{listSenders}}              Vis den aktuelle godkendelsesliste og kendte sessionskandidater\n  (ingen)                    Start træneragenten ({{telegram}}- eller CLI-tilstand)\n\nTilvalg:\n  {{help}}                    Vis denne hjælp",
       "usageUserid": "Brug: {{binaryName}} {{command}} <userId>",
-      "userId": "  Bruger-ID:      {{capturedId}}"
+      "userId": "  Bruger-ID:      {{capturedId}}",
+      "usageNotice": "{{displayName}} sender anonyme brugsdata. Aldrig chattekst eller træningsdata. Slå fra: {{telemetryVariable}} eller {{doNotTrackVariable}}",
+      "usagePrivacy": "Brugsdata: anonyme, aldrig chattekst eller træningsdata. Slå fra: {{telemetryVariable}} eller {{doNotTrackVariable}}. Hvad vi sender: {{url}}"
     },
     "update": {
       "installing": "Installerer {{package}}...",

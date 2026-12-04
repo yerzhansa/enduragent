@@ -122,6 +122,10 @@
         "other": "Ride",
         "road": "Road ride"
       },
+      "legacyKey": {
+        "body": "Sync is paused: pasted API keys no longer work. Sign in with {{intervals}} to keep syncing. Your rides and reviews stay here.",
+        "signIn": "Sign in"
+      },
       "list": {
         "doneAsPlanned": "Done as planned",
         "doneDifferently": "Done differently",
@@ -549,6 +553,8 @@
       "queueRemoveFailure": "We couldn’t remove that saved message. Try again.",
       "responseFailure": "The coach couldn't respond. Please try again.",
       "responseStopped": "Response stopped. Your partial response is preserved.",
+      "retryAfterPlanCorrection": "To retry, finish checking your Plan answer.",
+      "retryAfterPlanQuestions": "To retry, finish the Plan questions or choose Later.",
       "retryMessage": "Retry message",
       "savedChoice": "Saved choice",
       "savedUnverified": "I saved your information, but couldn't verify my response. Please try again.",
@@ -577,7 +583,12 @@
       "evidence": "Evidence",
       "facts": "Facts",
       "feedback": {
-        "applied": "Change applied locally. Training now matches the confirmed preview.",
+        "appliedLaterWeeks": "Change applied to your Plan. It goes to intervals.icu when its Training Week goes out.",
+        "appliedNotConnected": "Change applied to your Plan. intervals.icu is not connected, so nothing was sent.",
+        "appliedUnchanged": "Change applied to your Plan. Nothing on intervals.icu changed.",
+        "appliedWaiting": "Change applied to your Plan. It is not on intervals.icu yet.",
+        "appliedWritten": "Change applied. intervals.icu has it now.",
+        "appliedWrittenLaterWeeks": "Change applied. intervals.icu has it for the weeks already sent; later weeks get it when they go out.",
         "applyFailed": "This Change could not be applied. Training and the pending preview are unchanged.",
         "applyUncertain": "The Change result could not be confirmed. The Calendar will show the current state after refresh.",
         "cancelled": "Change cancelled. Training is unchanged; the preview remains in history.",
@@ -947,6 +958,17 @@
       "label": "Coach conversation",
       "request": "Plan request"
     },
+    "usage": {
+      "body": "Like which pages you open, so we can see what to improve. Never your messages, Plan, rides or keys.",
+      "details": "What we send",
+      "later": "Change it any time in Settings › Privacy.",
+      "off": "Usage data is off. Only a daily check-in is still sent: the app version, your OS and a random ID.",
+      "offNoCheckIn": "Usage data is off. The daily check-in is off too ({{variable}}).",
+      "ok": "OK",
+      "title": "{{product}} now sends anonymous usage data",
+      "turnOff": "Turn off",
+      "undo": "Undo"
+    },
     "view": {
       "closeContext": "Close",
       "confirmation": "Training changes need your confirmation.",
@@ -1113,6 +1135,8 @@
       "text": "  {{id}}{{value1}}",
       "unknownCommand": "Unknown command: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Usage: {{binaryName}} [command]\n\nCommands:\n  {{setup}}                     Interactive wizard to create the config file\n  {{version}}                   Show current version\n  {{addSender}}       Authorize a {{telegram}} user-id to interact with the bot\n  {{removeSender}}    Revoke a previously-authorized {{telegram}} user-id\n  {{listSenders}}              Show current allowlist + known session candidates\n  (none)                    Start the coaching agent ({{telegram}} or CLI mode)\n\nOptions:\n  {{help}}                    Show this help message",
+      "usageNotice": "{{displayName}} sends anonymous usage data. Never chat text or training data. Off: {{telemetryVariable}} or {{doNotTrackVariable}}",
+      "usagePrivacy": "Usage data: anonymous, never chat text or training data. Off: {{telemetryVariable}} or {{doNotTrackVariable}}. What we send: {{url}}",
       "usageUserid": "Usage: {{binaryName}} {{command}} <userId>",
       "userId": "  User ID:      {{capturedId}}"
     },
@@ -1463,6 +1487,7 @@
         "changed": "Changed in intervals.icu",
         "deleted": "Deleted in intervals.icu",
         "editedLength": "{{intervals}} here, {{plan}} in Plan",
+        "keptAsYours": "Kept as your own",
         "moved": "Moved to {{date}} in intervals.icu",
         "movedByYou": "Moved by you from {{weekday}}",
         "movedFrom": "from {{date}}",
@@ -1527,6 +1552,16 @@
       "duration": {
         "hoursMinutes": "{{hours}}h {{minutes}}m",
         "minutes": "{{minutes}}m"
+      },
+      "ended": {
+        "kept_one": "{{count}} kept as your own",
+        "kept_other": "{{count}} kept as your own",
+        "removed_one": "{{count}} workout removed from intervals.icu",
+        "removed_other": "{{count}} workouts removed from intervals.icu",
+        "removedNone": "Nothing removed from intervals.icu",
+        "summary": "{{removed}}; {{kept}}.",
+        "summaryNoneKept": "{{removed}}.",
+        "title": "Plan ended"
       },
       "move": {
         "beingMoved": "{{name}}, being moved",
@@ -1628,8 +1663,8 @@
         "toConfirm_other": "{{count}} rides to confirm"
       },
       "workout": {
-        "ask": "Ask the coach to change it",
-        "askDraft": "Please change “{{name}}” on {{day}}:",
+        "ask": "Ask the coach to change your Plan",
+        "askDraft": "Please change my {{weekday}} rides:",
         "byFeel": "Targets by feel until an FTP is set.",
         "close": "Close",
         "export": "Export this day’s workouts",
@@ -1995,6 +2030,40 @@
       "use": "Use the {{palette}} palette"
     },
     "preferences": "Preferences",
+    "privacy": {
+      "bot": "The switch also covers the Telegram bot this app runs.",
+      "more": "Full list on the privacy page",
+      "never": {
+        "keys": "API keys, sign-in tokens or passwords",
+        "messages": "What you or the coach write",
+        "name": "Your name or email. There is no {{product}} account.",
+        "plan": "Your Plan",
+        "title": "Never sent",
+        "training": "Your rides, power, heart rate or other training data"
+      },
+      "sent": {
+        "checkIn": "Once a day, even with this switch off: a check-in with the app version, your OS and a random ID",
+        "fields": "With each one: a random install ID, the app version, your OS and your country",
+        "freeModel": "When a free model is offered, and when it is used",
+        "ip": "Your country comes from your IP address. Our server reads it, then deletes the IP.",
+        "messages": "How many messages you send, never what they say",
+        "pages": "When the app opens, and which pages you open",
+        "replies": "For each coach reply: the provider and model, its length in tokens, how long it took, and whether it finished",
+        "steps": "When you connect an AI provider or intervals.icu, start a chat, make a Plan, approve or reject workout changes, or open an Activity review",
+        "telegram": "When you connect, pair or remove a Telegram bot, and which bot commands you use, never what you type after them",
+        "title": "What we send"
+      },
+      "title": "Privacy",
+      "usage": {
+        "managed": "Off because {{variable}} is set on this computer. Only a daily check-in is still sent. Change it outside {{product}}.",
+        "managedNoCheckIn": "Off because {{variable}} is set on this computer. The daily check-in is off too ({{checkInVariable}}). Change it outside {{product}}.",
+        "off": "Off. Only a daily check-in is still sent: the app version, your OS and a random ID.",
+        "offNoCheckIn": "Off. The daily check-in is off too ({{variable}}).",
+        "on": "Anonymous counts that show us what to improve.",
+        "title": "Share usage data"
+      },
+      "where": "It goes through our server to PostHog, in the US."
+    },
     "saving": "Saving…",
     "spend": {
       "amount": "${{amount}}",
@@ -2417,7 +2486,7 @@
       "trainingDataRequired": "Connect {{intervalsLower}} or import at least one ride file.",
       "unsafeBackend": "The app cannot safely store that key with the current storage backend."
     },
-    "footerNote": "Everything stays on {{computer}}.",
+    "footerNote": "Your training data stays on {{computer}}.",
     "heading": "Get your coach running before you can chat",
     "import": {
       "available": "Local library import: {{imported}} imported. {{quarantined}} quarantined. Coaching access to activities and streams is available.",
@@ -2502,14 +2571,27 @@
       "completingHint": "Approved. Saving the connection on {{computer}}…",
       "connect": "Connect",
       "connectTitle": "Connect {{intervals}}",
+      "disclosure": {
+        "ai": "Sends the training numbers a reply needs to the AI that powers your coach, under that service’s terms. {{product}} never uses your data to train AI.",
+        "keeps": "Keeps your rides on {{computer}}. Disconnect here anytime, or remove {{product}}’s access in your {{intervals}} settings.",
+        "privacy": "Privacy policy",
+        "reads": "Reads your rides, wellness, calendar and sport settings, such as FTP and zones.",
+        "title": "What {{product}} does with {{intervals}}",
+        "writes": "Writes only workouts you approve and an FTP you confirm."
+      },
       "hint": "Opens {{intervals}} in your browser. You approve access there, and {{product}} never sees your password.",
       "importFiles": "Import ride files instead",
+      "legacyHint": "{{product}} no longer syncs with a pasted API key. Sign in with {{intervals}} instead. Your rides, Plans, reviews and notes stay on {{computer}}.",
+      "legacyTitle": "Sign in to keep syncing",
       "reopen": "Open the sign-in page again",
       "signIn": "Sign in with {{intervals}}",
       "signInAgain": "Sign in again",
+      "signInAgainTitle": "Sign in to {{intervals}} again",
+      "signInShort": "Sign in",
       "subtitle": {
         "connected": "Connected · where your rides come from",
         "connectedAs": "Connected as {{name}} · where your rides come from",
+        "legacyKey": "Sign in with {{intervals}} to keep syncing. Your rides stay on {{computer}}.",
         "missing": "Connect or import ride files.",
         "notWorking": "Signed in, but not working yet",
         "rejected": "{{intervals}} stopped accepting the sign-in. Sign in again to keep syncing.",
@@ -2524,6 +2606,16 @@
       },
       "waiting": "Waiting for browser…",
       "waitingHint": "Finish in your browser. {{product}} carries on by itself once you approve."
+    },
+    "usage": {
+      "details": "What we send",
+      "later": "You can change this any time in Settings › Privacy.",
+      "managed": "Usage data is off because {{variable}} is set on this computer.",
+      "notice": "{{product}} sends anonymous usage data, like which pages you open, so we can see what to improve. It never sends your messages, Plan, rides or keys.",
+      "off": "Usage data is off. Only a daily check-in is still sent: the app version, your OS and a random ID.",
+      "offNoCheckIn": "Usage data is off. The daily check-in is off too ({{variable}}).",
+      "turnOff": "Turn off",
+      "turnOn": "Turn back on"
     }
   },
   "shell": {
@@ -2554,6 +2646,7 @@
         "again": "Sync",
         "now": "Sync now",
         "retry": "Try again",
+        "signIn": "Sign in",
         "signInAgain": "Sign in again",
         "unavailable": "Sync unavailable"
       },
@@ -2561,6 +2654,7 @@
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
       "headline": {
         "attention": "Sync needs attention",
+        "legacyKey": "Sign in to {{intervals}} to keep syncing",
         "loading": "Loading training data",
         "never": "Not synced yet",
         "signInRejected": "{{intervals}} needs you to sign in again",
@@ -2764,7 +2858,14 @@
       "managedInstruction": "Send {{whatsnew}} to see what changed. {{notice}}",
       "prepareFailed": "Couldn't safely prepare the update just now. Please try {{command}} again in a moment."
     },
+    "usage": {
+      "ci": "[usage] Usage data is off on CI.",
+      "off": "[usage] Usage data is off ({{variable}}). The daily version check still runs.",
+      "offNoCheck": "[usage] Usage data is off ({{variable}}). The daily version check is off too ({{checkVariable}}).",
+      "on": "[usage] Anonymous usage data is on. No message text or training data is sent. Off: {{telemetryVariable}} or {{doNotTrackVariable}}"
+    },
     "welcome": "Welcome to {{product}}!\n\nI'm your AI cycling coach. I can build training plans, suggest workouts, and track your fitness using {{service}} data.\n\nCommands:\n{{plan}} — Generate a training plan\n{{workout}} — Get today's workout\n{{status}} — Check current fitness, fatigue, and form\n{{review}} — Review your last session\n{{feedback}} — Send a note to the Enduragent authors\n{{sync}} — Force-refresh training data from {{service}}\n{{version}} — Show current version\n{{whatsnew}} — See what changed in the latest version\n{{update}} — {{updateDescription}}\n\nOr just chat with me about your training!",
+    "welcomeUsage": "This bot sends anonymous usage data to {{product}}, like how many messages are sent. Never what you write, your Plan or your rides. Whoever runs this bot can turn it off.",
     "workout": {
       "working": "Checking your form and plan..."
     }

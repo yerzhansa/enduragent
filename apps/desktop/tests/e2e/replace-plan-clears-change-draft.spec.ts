@@ -4,7 +4,7 @@ import { close, isoDay, launch, openCalendar, snap } from "../helpers/calendar-a
 const MONDAY = 19980105;
 const EARLIER_DRAFT = "Should I add an easy spin before the weekend?";
 
-test.describe("Replace Plan after an unsent Ask the coach to change it", () => {
+test.describe("Replace Plan after an unsent Ask the coach to change your Plan", () => {
   test("leaves Plan Change mode like Cancel, brings back the earlier draft, and keeps the change request away from the replaced Plan", async ({
     playwright,
   }) => {
@@ -32,8 +32,12 @@ test.describe("Replace Plan after an unsent Ask the coach to change it", () => {
       await page.locator("[data-workout-id]").nth(1).click();
       const card = page.getByRole("dialog");
       await expect(card, "clicking a workout opens no card").toBeVisible();
-      await card.getByRole("button", { name: "Ask the coach to change it", exact: true }).click();
-      await expect(composer).toHaveValue(/^Please change “[^”]+” on [^\n]+:$/u);
+      await card
+        .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })
+        .click();
+      await expect(composer).toHaveValue(
+        /^Please change my (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day rides:$/u,
+      );
       await expect(changeBar).toContainText("Your earlier draft comes back after this change.");
       await snap(scenario, "replace-change-draft-before-replace");
 

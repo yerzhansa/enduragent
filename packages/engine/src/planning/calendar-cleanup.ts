@@ -105,10 +105,124 @@ async function deleteIfUnchanged(
   return { kind: result.kind === "written" ? "deleted" : "absent" };
 }
 
-function released(copy: IcuCopy, event: PlanMirrorEvent | undefined): IcuCopy {
-  if (copy.kind === "kept-as-yours" || copy.kind === "removed-by-you") return copy;
-  if (event === undefined) return icuCopyDeleted(copy);
-  return { kind: "kept-as-yours", eventId: event.id };
+function released(copy: IcuCopy, events: readonly PlanMirrorEvent[]): IcuCopy {
+  if (copy.kind === "removed-by-you") return copy;
+  const event =
+    events.find((listed) => copy.kind === "kept-as-yours" && listed.id === copy.eventId) ??
+    events[0];
+  if (event === undefined) return copy.kind === "kept-as-yours" ? copy : icuCopyDeleted(copy);
+  const durationS = event.durationS ?? null;
+  return {
+    kind: "kept-as-yours",
+    eventId: event.id,
+    lastSeen: {
+      dateKey: event.dateKey,
+      name: event.name ?? null,
+      durationS:
+        durationS !== null && Number.isFinite(durationS) && durationS >= 0
+          ? Math.round(durationS)
+          : null,
+    },
+  };
+}
+
+interface CleanupRun {
+  readonly running: PlanReconciliationJobRecord;
+  readonly records: ReadonlyMap<string, PlanIcuCopyRecord>;
+  readonly targets: ReturnType<typeof cleanupDeletes>;
+  readonly listed: ReadonlyMap<string, readonly PlanMirrorEvent[]>;
+}
+
+async function removeAndRelease(
+  { running, records, targets, listed }: CleanupRun,
+  deps: CalendarCleanupDeps,
+  tally: { removed: number },
+): Promise<CalendarCleanupResult> {
+  let reason: FailureReason = null;
+  const failed = new Set<string>();
+  const deleted = new Map<string, number>();
+  for (const target of targets) {
+    const result = await deleteIfUnchanged(deps.calendar, target.eventId, target.expected);
+    if (result.kind === "failed") {
+      failed.add(target.planWorkoutId);
+      reason = worse(reason, result.reason);
+      continue;
+    }
+    if (result.kind === "changed") continue;
+    deleted.set(target.planWorkoutId, target.eventId);
+    tally.removed += result.kind === "deleted" ? 1 : 0;
+    const stored = records.get(target.planWorkoutId);
+    await saveIcuCopy(deps, {
+      planId: running.planId,
+      planWorkoutId: target.planWorkoutId,
+      fallbackDateKey: stored?.dateKey ?? running.windowStartDateKey,
+      stored,
+      copy: icuCopyDeleted(storedIcuCopy(stored)),
+      lastWrite: { kind: "ok" },
+    });
+  }
+  const expected = new Map(
+    (await deps.workouts(running.planId)).map((workout) => [
+      workout.id,
+      new Set(deps.describers.map((describe) => expectedIcuFingerprint(workout, describe))),
+    ]),
+  );
+  const releases: [string, readonly PlanMirrorEvent[]][] = [];
+  for (const [planWorkoutId, events] of listed) {
+    const stored = records.get(planWorkoutId);
+    const deletedEventId = deleted.get(planWorkoutId);
+    if (deletedEventId === undefined && !leftByPlan(stored)) {
+      releases.push([planWorkoutId, events]);
+      continue;
+    }
+    const unproven: PlanMirrorEvent[] = [];
+    for (const event of events) {
+      if (event.id === deletedEventId) continue;
+      const fingerprint = icuEventFingerprint(event);
+      if (expected.get(planWorkoutId)?.has(fingerprint) !== true) {
+        unproven.push(event);
+        continue;
+      }
+      const result = await deleteIfUnchanged(deps.calendar, event.id, { fingerprint });
+      if (result.kind === "failed") {
+        failed.add(planWorkoutId);
+        reason = worse(reason, result.reason);
+      }
+      if (result.kind === "deleted") tally.removed += 1;
+      if (result.kind === "changed") unproven.push(event);
+    }
+    if (deletedEventId === undefined && unproven.length > 0) {
+      releases.push([planWorkoutId, unproven]);
+    }
+  }
+  if (failed.size > 0) {
+    await deps.reconciliation.failJob(running.id, "calendar-delete-failed", deps.now(), {
+      reason,
+      workouts: failed.size,
+      removed: tally.removed,
+    });
+    return { kind: "failed" };
+  }
+  let kept = 0;
+  for (const [planWorkoutId, events] of releases) {
+    const stored = records.get(planWorkoutId);
+    if (stored === undefined) continue;
+    const copy = released(storedIcuCopy(stored), events);
+    kept += copy.kind === "kept-as-yours" ? 1 : 0;
+    await saveIcuCopy(deps, {
+      planId: running.planId,
+      planWorkoutId,
+      fallbackDateKey: stored.dateKey,
+      stored,
+      copy,
+      lastWrite: stored.lastWrite,
+    });
+  }
+  for (const item of await deps.reconciliation.readItems(running.id)) {
+    await deps.reconciliation.deleteItem(item.id);
+  }
+  await deps.reconciliation.verifyJob(running.id, deps.now(), { removed: tally.removed, kept });
+  return { kind: "verified", removed: tally.removed, kept };
 }
 
 export async function cleanupPlanCalendar(
@@ -150,88 +264,18 @@ export async function cleanupPlanCalendar(
     });
     return { kind: "failed" };
   }
-  let removed = 0;
-  let reason: FailureReason = null;
-  const failed = new Set<string>();
-  const deleted = new Map<string, number>();
-  for (const target of targets) {
-    const result = await deleteIfUnchanged(deps.calendar, target.eventId, target.expected);
-    if (result.kind === "failed") {
-      failed.add(target.planWorkoutId);
-      reason = worse(reason, result.reason);
-      continue;
+  const tally = { removed: 0 };
+  try {
+    return await removeAndRelease({ running, records, targets, listed }, deps, tally);
+  } catch (error) {
+    const current = await deps.reconciliation.readJob(running.id);
+    if (current?.status === "running" || current?.status === "retrying") {
+      await deps.reconciliation.failJob(running.id, "calendar-verification-failed", deps.now(), {
+        reason: null,
+        workouts: null,
+        removed: tally.removed,
+      });
     }
-    if (result.kind === "changed") continue;
-    deleted.set(target.planWorkoutId, target.eventId);
-    removed += result.kind === "deleted" ? 1 : 0;
-    const stored = records.get(target.planWorkoutId);
-    await saveIcuCopy(deps, {
-      planId: running.planId,
-      planWorkoutId: target.planWorkoutId,
-      fallbackDateKey: stored?.dateKey ?? running.windowStartDateKey,
-      stored,
-      copy: icuCopyDeleted(storedIcuCopy(stored)),
-      lastWrite: { kind: "ok" },
-    });
+    throw error;
   }
-  const expected = new Map(
-    (await deps.workouts(running.planId)).map((workout) => [
-      workout.id,
-      new Set(deps.describers.map((describe) => expectedIcuFingerprint(workout, describe))),
-    ]),
-  );
-  const releases: [string, readonly PlanMirrorEvent[]][] = [];
-  for (const [planWorkoutId, events] of listed) {
-    const stored = records.get(planWorkoutId);
-    const deletedEventId = deleted.get(planWorkoutId);
-    if (deletedEventId === undefined && !leftByPlan(stored)) {
-      releases.push([planWorkoutId, events]);
-      continue;
-    }
-    const unproven: PlanMirrorEvent[] = [];
-    for (const event of events) {
-      if (event.id === deletedEventId) continue;
-      const fingerprint = icuEventFingerprint(event);
-      if (expected.get(planWorkoutId)?.has(fingerprint) !== true) {
-        unproven.push(event);
-        continue;
-      }
-      const result = await deleteIfUnchanged(deps.calendar, event.id, { fingerprint });
-      if (result.kind === "failed") {
-        failed.add(planWorkoutId);
-        reason = worse(reason, result.reason);
-      }
-      if (result.kind === "deleted") removed += 1;
-      if (result.kind === "changed") unproven.push(event);
-    }
-    if (deletedEventId === undefined && unproven.length > 0) {
-      releases.push([planWorkoutId, unproven]);
-    }
-  }
-  if (failed.size > 0) {
-    await deps.reconciliation.failJob(running.id, "calendar-delete-failed", deps.now(), {
-      reason,
-      workouts: failed.size,
-    });
-    return { kind: "failed" };
-  }
-  let kept = 0;
-  for (const [planWorkoutId, events] of releases) {
-    const stored = records.get(planWorkoutId);
-    if (stored === undefined) continue;
-    kept += 1;
-    await saveIcuCopy(deps, {
-      planId: running.planId,
-      planWorkoutId,
-      fallbackDateKey: stored.dateKey,
-      stored,
-      copy: released(storedIcuCopy(stored), events[0]),
-      lastWrite: stored.lastWrite,
-    });
-  }
-  for (const item of await deps.reconciliation.readItems(running.id)) {
-    await deps.reconciliation.deleteItem(item.id);
-  }
-  await deps.reconciliation.verifyJob(running.id, deps.now());
-  return { kind: "verified", removed, kept };
 }

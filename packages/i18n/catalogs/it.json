@@ -354,6 +354,10 @@
           "valueWatts_other": "{{part}} {{count}} watt"
         },
         "noteLine": "Piazzamento e tempo ufficiale non sono nel file dell’uscita. Aggiungili alla tua nota se vuoi che il coach li conosca."
+      },
+      "legacyKey": {
+        "body": "La sincronizzazione è in pausa: le chiavi API incollate non funzionano più. Accedi con {{intervals}} per continuare la sincronizzazione. Le tue uscite e revisioni restano qui.",
+        "signIn": "Accedi"
       }
     }
   },
@@ -394,6 +398,40 @@
       "unavailable": "Preferenza della lingua non disponibile"
     },
     "preferences": "Preferenze",
+    "privacy": {
+      "bot": "L’interruttore vale anche per il bot Telegram gestito da questa app.",
+      "more": "Elenco completo nella pagina sulla privacy",
+      "never": {
+        "keys": "Chiavi API, token di accesso o password",
+        "messages": "Quello che scrivete tu o il coach",
+        "name": "Il tuo nome o la tua email. Non esiste un account {{product}}.",
+        "plan": "Il tuo piano",
+        "title": "Mai inviato",
+        "training": "Le tue uscite, la potenza, la frequenza cardiaca o altri dati di allenamento"
+      },
+      "sent": {
+        "checkIn": "Una volta al giorno, anche con questo interruttore disattivato: un segnale con la versione dell’app, il tuo OS e un ID casuale",
+        "fields": "Con ciascuno di questi: un ID di installazione casuale, la versione dell’app, il tuo OS e il tuo paese",
+        "freeModel": "Quando viene offerto un modello gratuito e quando viene usato",
+        "ip": "Il tuo paese viene ricavato dal tuo indirizzo IP. Il nostro server lo legge, poi elimina l’IP.",
+        "messages": "Quanti messaggi invii, mai cosa dicono",
+        "pages": "Quando si apre l’app e quali pagine apri",
+        "replies": "Per ogni risposta del coach: il fornitore e il modello, la lunghezza in token, quanto tempo ha richiesto e se è stata completata",
+        "steps": "Quando colleghi un fornitore di IA o intervals.icu, avvii una chat, crei un piano, approvi o rifiuti modifiche agli allenamenti, o apri Revisione attività",
+        "telegram": "Quando colleghi, abbini o rimuovi un bot Telegram, e quali comandi del bot usi, mai ciò che scrivi dopo",
+        "title": "Cosa inviamo"
+      },
+      "title": "Privacy",
+      "usage": {
+        "managed": "Disattivato perché su questo computer è impostata {{variable}}. Viene ancora inviato solo un segnale giornaliero. Modificalo al di fuori di {{product}}.",
+        "managedNoCheckIn": "Disattivato perché su questo computer è impostata {{variable}}. Anche il segnale giornaliero è disattivato ({{checkInVariable}}). Modificalo al di fuori di {{product}}.",
+        "off": "Disattivato. Viene ancora inviato solo un segnale giornaliero: la versione dell’app, il tuo OS e un ID casuale.",
+        "offNoCheckIn": "Disattivato. Anche il segnale giornaliero è disattivato ({{variable}}).",
+        "on": "Conteggi anonimi che ci mostrano cosa migliorare.",
+        "title": "Condividi dati di utilizzo"
+      },
+      "where": "I dati passano dal nostro server a PostHog, negli Stati Uniti."
+    },
     "units": {
       "detail": "La distanza e la massa corporea seguono questa impostazione. Il rapporto potenza-peso nel ciclismo resta in W/kg.",
       "displayUnits": "Unità di visualizzazione",
@@ -1117,7 +1155,7 @@
       "trainingDataRequired": "Collega {{intervalsLower}} o importa almeno un file di un’uscita.",
       "unsafeBackend": "L’app non può memorizzare questa chiave in sicurezza con il sistema di archiviazione attuale."
     },
-    "footerNote": "Tutto rimane su {{computer}}.",
+    "footerNote": "I tuoi dati di allenamento rimangono su {{computer}}.",
     "heading": "Attiva il tuo coach prima di iniziare a chattare",
     "import": {
       "available": "Importazione nella raccolta locale: {{imported}} importati. {{quarantined}} in quarantena. Il coach può accedere alle attività e alle serie di dati.",
@@ -1212,7 +1250,8 @@
         "missing": "Collega o importa i file delle uscite.",
         "notWorking": "Accesso effettuato, ma non funziona ancora",
         "rejected": "{{intervals}} non accetta più l’accesso. Accedi di nuovo per continuare la sincronizzazione.",
-        "savedRides": "Uscite salvate su {{computer}} · collega per sincronizzare le nuove"
+        "savedRides": "Uscite salvate su {{computer}} · collega per sincronizzare le nuove",
+        "legacyKey": "Accedi con {{intervals}} per continuare la sincronizzazione. Le tue uscite restano su {{computer}}."
       },
       "tooltip": {
         "body": "Un sito gratuito per l’allenamento che contiene già le tue uscite. {{product}} le legge da lì anziché comunicare direttamente con il fornitore del tuo orologio o ciclocomputer. Ti serve un account gratuito a cui collegare l’orologio o il ciclocomputer, poi accedi qui.",
@@ -1223,7 +1262,29 @@
       },
       "waiting": "In attesa del browser…",
       "waitingHint": "Completa la procedura nel browser. {{product}} prosegue da solo appena autorizzi l’accesso.",
-      "signInAgain": "Accedi di nuovo"
+      "signInAgain": "Accedi di nuovo",
+      "signInShort": "Accedi",
+      "legacyTitle": "Accedi per continuare la sincronizzazione",
+      "legacyHint": "{{product}} non sincronizza più con una chiave API incollata. Accedi invece con {{intervals}}. Le tue uscite, i piani, le revisioni e le note restano su {{computer}}.",
+      "signInAgainTitle": "Accedi di nuovo a {{intervals}}",
+      "disclosure": {
+        "title": "Cosa fa {{product}} con {{intervals}}",
+        "reads": "Legge le tue uscite, i dati di benessere, il calendario e le impostazioni sportive, come FTP e zone.",
+        "writes": "Scrive solo gli allenamenti che approvi e un FTP che confermi.",
+        "ai": "Invia i dati di allenamento necessari a una risposta all’IA che fa funzionare il tuo coach, secondo i termini di quel servizio. {{product}} non usa mai i tuoi dati per addestrare un’IA.",
+        "keeps": "Tiene le tue uscite su {{computer}}. Disconnetti qui quando vuoi, oppure rimuovi l’accesso di {{product}} nelle impostazioni di {{intervals}}.",
+        "privacy": "Informativa sulla privacy"
+      }
+    },
+    "usage": {
+      "details": "Cosa inviamo",
+      "later": "Puoi cambiarlo in qualsiasi momento in Impostazioni › Privacy.",
+      "managed": "I dati di utilizzo sono disattivati perché su questo computer è impostata {{variable}}.",
+      "notice": "{{product}} invia dati di utilizzo anonimi, ad esempio quali pagine apri, così possiamo capire cosa migliorare. Non invia mai i tuoi messaggi, il tuo piano, le tue uscite o le tue chiavi.",
+      "off": "I dati di utilizzo sono disattivati. Viene ancora inviato solo un segnale giornaliero: la versione dell’app, il tuo OS e un ID casuale.",
+      "offNoCheckIn": "I dati di utilizzo sono disattivati. Anche il segnale giornaliero è disattivato ({{variable}}).",
+      "turnOff": "Disattiva",
+      "turnOn": "Riattiva"
     }
   },
   "shell": {
@@ -1255,7 +1316,8 @@
         "now": "Sincronizza ora",
         "retry": "Riprova",
         "unavailable": "Sincronizzazione non disponibile",
-        "signInAgain": "Accedi di nuovo"
+        "signInAgain": "Accedi di nuovo",
+        "signIn": "Accedi"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -1266,7 +1328,8 @@
         "synced": "Dati di allenamento sincronizzati",
         "syncing": "Sincronizzazione",
         "unavailable": "Dati di allenamento non disponibili",
-        "signInRejected": "{{intervals}} richiede un nuovo accesso"
+        "signInRejected": "{{intervals}} richiede un nuovo accesso",
+        "legacyKey": "Accedi a {{intervals}} per continuare la sincronizzazione"
       },
       "message": {
         "external": "{{message}}",
@@ -1466,6 +1529,8 @@
       "queueRemoveFailure": "Impossibile rimuovere il messaggio salvato. Riprova.",
       "responseFailure": "Il coach non ha potuto rispondere. Riprova.",
       "responseStopped": "Risposta interrotta. La risposta parziale è conservata.",
+      "retryAfterPlanCorrection": "Per riprovare, finisci di controllare la tua risposta sul piano.",
+      "retryAfterPlanQuestions": "Per riprovare, completa le domande sul piano o scegli Più tardi.",
       "retryMessage": "Riprova messaggio",
       "savedChoice": "Scelta salvata",
       "working": "Il coach sta elaborando…",
@@ -1500,7 +1565,12 @@
       "evidence": "Dati a supporto",
       "facts": "Fatti",
       "feedback": {
-        "applied": "Modifica applicata localmente. Gli allenamenti ora corrispondono all’anteprima confermata.",
+        "appliedLaterWeeks": "Modifica applicata al tuo piano. Arriverà su intervals.icu quando verrà inviata la sua settimana di allenamento.",
+        "appliedNotConnected": "Modifica applicata al tuo piano. intervals.icu non è connesso, quindi non è stato inviato nulla.",
+        "appliedUnchanged": "Modifica applicata al tuo piano. Su intervals.icu non è cambiato nulla.",
+        "appliedWaiting": "Modifica applicata al tuo piano. Non è ancora su intervals.icu.",
+        "appliedWritten": "Modifica applicata. intervals.icu ce l’ha ora.",
+        "appliedWrittenLaterWeeks": "Modifica applicata. intervals.icu ce l’ha per le settimane già inviate; le settimane successive la riceveranno quando verranno inviate.",
         "applyFailed": "Impossibile applicare questa modifica. Gli allenamenti e l’anteprima in attesa restano invariati.",
         "applyUncertain": "Impossibile confermare l’esito della modifica. Il calendario mostrerà lo stato attuale dopo l’aggiornamento.",
         "cancelled": "Modifica annullata. Gli allenamenti restano invariati e l’anteprima rimane nella cronologia.",
@@ -1870,6 +1940,17 @@
       "label": "Conversazione con il coach",
       "request": "Richiesta per il piano"
     },
+    "usage": {
+      "body": "Ad esempio quali pagine apri, così possiamo capire cosa migliorare. Mai i tuoi messaggi, il tuo piano, le tue uscite o le tue chiavi.",
+      "details": "Cosa inviamo",
+      "later": "Cambialo in qualsiasi momento in Impostazioni › Privacy.",
+      "off": "I dati di utilizzo sono disattivati. Viene ancora inviato solo un segnale giornaliero: la versione dell’app, il tuo OS e un ID casuale.",
+      "offNoCheckIn": "I dati di utilizzo sono disattivati. Anche il segnale giornaliero è disattivato ({{variable}}).",
+      "ok": "OK",
+      "title": "{{product}} ora invia dati di utilizzo anonimi",
+      "turnOff": "Disattiva",
+      "undo": "Annulla"
+    },
     "view": {
       "closeContext": "Chiudi",
       "confirmation": "Le modifiche agli allenamenti richiedono la tua conferma.",
@@ -2010,6 +2091,7 @@
       "copy": {
         "changed": "Modificato su intervals.icu",
         "deleted": "Eliminato su intervals.icu",
+        "keptAsYours": "Tenuto come tuo",
         "moved": "Spostato a {{date}} su intervals.icu",
         "movedByYou": "Spostato da te (prima: {{weekday}})",
         "notSent": "Non inviato: intervals.icu non ha risposto",
@@ -2075,6 +2157,16 @@
       "duration": {
         "hoursMinutes": "{{hours}} h {{minutes}} min",
         "minutes": "{{minutes}} min"
+      },
+      "ended": {
+        "kept_one": "{{count}} tenuto come tuo",
+        "kept_other": "{{count}} tenuti come tuoi",
+        "removed_one": "{{count}} allenamento rimosso da intervals.icu",
+        "removed_other": "{{count}} allenamenti rimossi da intervals.icu",
+        "removedNone": "Nulla rimosso da intervals.icu",
+        "summary": "{{removed}}; {{kept}}.",
+        "summaryNoneKept": "{{removed}}.",
+        "title": "Piano terminato"
       },
       "move": {
         "beingMoved": "{{name}}, in fase di spostamento",
@@ -2224,8 +2316,8 @@
         "weekGrows": "La settimana sale a {{total}}."
       },
       "workout": {
-        "ask": "Chiedi al coach di modificarlo",
-        "askDraft": "Modifica «{{name}}» di {{day}}:",
+        "ask": "Chiedi al coach di modificare il tuo piano",
+        "askDraft": "Modifica i miei allenamenti di {{weekday}}:",
         "byFeel": "Obiettivi a sensazione finché non è impostata un’FTP.",
         "close": "Chiudi",
         "export": "Esporta gli allenamenti di questo giorno",
@@ -2484,7 +2576,9 @@
       "unknownCommand": "Comando sconosciuto: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Uso: {{binaryName}} [command]\n\nComandi:\n  {{setup}}                     Configurazione guidata interattiva per creare il file di configurazione\n  {{version}}                   Mostra la versione attuale\n  {{addSender}}       Autorizza un ID utente {{telegram}} a interagire con il bot\n  {{removeSender}}    Revoca un ID utente {{telegram}} precedentemente autorizzato\n  {{listSenders}}              Mostra l’elenco autorizzati e le sessioni candidate note\n  (nessuno)                 Avvia l’agente di coaching (modalità {{telegram}} o CLI)\n\nOpzioni:\n  {{help}}                    Mostra questo messaggio di aiuto",
       "usageUserid": "Uso: {{binaryName}} {{command}} <userId>",
-      "userId": "  ID utente:   {{capturedId}}"
+      "userId": "  ID utente:   {{capturedId}}",
+      "usageNotice": "{{displayName}} invia dati di utilizzo anonimi. Mai il testo della chat né i dati di allenamento. Disattiva: {{telemetryVariable}} o {{doNotTrackVariable}}",
+      "usagePrivacy": "Dati di utilizzo: anonimi, mai il testo della chat né i dati di allenamento. Disattiva: {{telemetryVariable}} o {{doNotTrackVariable}}. Cosa inviamo: {{url}}"
     },
     "update": {
       "installing": "Installazione di {{package}}...",
@@ -2713,7 +2807,14 @@
       "sent": "Grazie: abbiamo ricevuto la tua nota.",
       "tooLong": "Tieni la nota entro {{limit}} caratteri. Non è stato inviato nulla.",
       "usage": "Invia /feedback seguito dalla tua nota. Esempio: /feedback la schermata del piano è difficile da leggere."
-    }
+    },
+    "usage": {
+      "on": "[usage] I dati di utilizzo anonimi sono attivi. Non vengono inviati testo dei messaggi né dati di allenamento. Disattiva: {{telemetryVariable}} o {{doNotTrackVariable}}",
+      "off": "[usage] I dati di utilizzo sono disattivati ({{variable}}). Il controllo giornaliero della versione resta attivo.",
+      "offNoCheck": "[usage] I dati di utilizzo sono disattivati ({{variable}}). Anche il controllo giornaliero della versione è disattivato ({{checkVariable}}).",
+      "ci": "[usage] I dati di utilizzo sono disattivati sulla CI."
+    },
+    "welcomeUsage": "Questo bot invia dati di utilizzo anonimi a {{product}}, ad esempio quanti messaggi vengono inviati. Mai quello che scrivi, il tuo piano o le tue uscite. Chi gestisce questo bot può disattivarli."
   },
   "desktop": {
     "credentials": {

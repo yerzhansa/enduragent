@@ -351,6 +351,10 @@
           "valueWatts_other": "{{part}} {{count}}ワット"
         },
         "noteLine": "順位と公式タイムはライドのファイルに含まれていません。コーチに知らせたい場合は、メモに追加してください。"
+      },
+      "legacyKey": {
+        "body": "同期を一時停止しています。貼り付けたAPIキーは使えなくなりました。同期を続けるには{{intervals}}でサインインしてください。ライドと確認はここに残ります。",
+        "signIn": "サインイン"
       }
     }
   },
@@ -391,6 +395,40 @@
       "unavailable": "言語設定を利用できません"
     },
     "preferences": "環境設定",
+    "privacy": {
+      "bot": "このスイッチは、このアプリが実行するTelegramボットにも適用されます。",
+      "more": "全項目はプライバシーページに掲載しています",
+      "never": {
+        "keys": "APIキー、サインイン用トークン、パスワード",
+        "messages": "あなたやコーチが書いた内容",
+        "name": "名前やメールアドレス。{{product}}のアカウントはありません。",
+        "plan": "プラン",
+        "title": "送信しないもの",
+        "training": "ライド、パワー、心拍数などのトレーニングデータ"
+      },
+      "sent": {
+        "checkIn": "1日1回、このスイッチがオフでも送信されるもの: アプリのバージョン、OS、ランダムなIDを含む確認信号",
+        "fields": "それぞれに、ランダムなインストールID、アプリのバージョン、OS、国が付きます",
+        "freeModel": "無料モデルが提示されたときと、それが使われたとき",
+        "ip": "国はIPアドレスから判定します。当社のサーバーはIPアドレスを読み取った後、削除します。",
+        "messages": "送信したメッセージの数（内容は送信しません）",
+        "pages": "アプリを開いたタイミングと、開いたページ",
+        "replies": "コーチの返信ごとに、プロバイダーとモデル、トークン数での長さ、かかった時間、最後まで完了したかどうか",
+        "steps": "AIプロバイダーやintervals.icuを接続したとき、チャットを開始したとき、プランを作成したとき、ワークアウトの変更を承認または却下したとき、アクティビティの確認を開いたとき",
+        "telegram": "Telegramボットを接続、ペアリング、削除したとき、および使用したボットコマンドの種類（コマンドの後に入力した内容は送信しません）",
+        "title": "送信する内容"
+      },
+      "title": "プライバシー",
+      "usage": {
+        "managed": "このコンピュータで{{variable}}が設定されているため、オフです。1日1回の確認信号だけは引き続き送信されます。{{product}}の外部で変更してください。",
+        "managedNoCheckIn": "このコンピュータで{{variable}}が設定されているため、オフです。1日1回の確認信号もオフです（{{checkInVariable}}）。{{product}}の外部で変更してください。",
+        "off": "オフです。アプリのバージョン、OS、ランダムなIDを含む1日1回の確認信号だけは、引き続き送信されます。",
+        "offNoCheckIn": "オフです。1日1回の確認信号もオフです（{{variable}}）。",
+        "on": "改善すべき点を把握するための匿名の集計です。",
+        "title": "利用データを共有"
+      },
+      "where": "データは当社のサーバーを経由して、米国のPostHogに送られます。"
+    },
     "units": {
       "detail": "距離と体重はこの設定に従います。サイクリングのパワーウェイトレシオはW/kgのままです。",
       "displayUnits": "表示単位",
@@ -1112,7 +1150,7 @@
       "trainingDataRequired": "{{intervalsLower}}に接続するか、ライドファイルを1つ以上インポートしてください。",
       "unsafeBackend": "現在のストレージ方式では、アプリはキーを安全に保存できません。"
     },
-    "footerNote": "すべて{{computer}}に保存されます。",
+    "footerNote": "トレーニングデータは{{computer}}に保存されたままです。",
     "heading": "チャットを始める前にコーチを設定してください",
     "import": {
       "available": "ローカルライブラリへのインポート: {{imported}}件をインポート、{{quarantined}}件を隔離しました。コーチはアクティビティと時系列データを利用できます。",
@@ -1206,7 +1244,8 @@
         "missing": "接続するか、ライドファイルをインポートしてください。",
         "notWorking": "サインイン済みですが、まだ使用できません",
         "rejected": "{{intervals}}がサインインを受け付けなくなりました。同期を続けるには、もう一度サインインしてください。",
-        "savedRides": "ライドは{{computer}}に保存済み · 接続すると新しいライドを同期します"
+        "savedRides": "ライドは{{computer}}に保存済み · 接続すると新しいライドを同期します",
+        "legacyKey": "同期を続けるには{{intervals}}でサインインしてください。ライドは{{computer}}に残ります。"
       },
       "tooltip": {
         "body": "ライドを保存できる無料のトレーニングサイトです。{{product}}はウォッチやサイクルコンピュータのメーカーに直接接続せず、このサイトからライドを読み取ります。ウォッチやサイクルコンピュータを接続した無料アカウントが必要です。そのうえで、ここでサインインしてください。",
@@ -1217,7 +1256,29 @@
       },
       "waiting": "ブラウザの操作を待機中…",
       "waitingHint": "ブラウザで操作を完了してください。アクセスを許可すると、{{product}}が自動的に続行します。",
-      "signInAgain": "もう一度サインイン"
+      "signInAgain": "もう一度サインイン",
+      "signInShort": "サインイン",
+      "legacyTitle": "同期を続けるにはサインイン",
+      "legacyHint": "{{product}}は貼り付けたAPIキーでは同期しなくなりました。代わりに{{intervals}}でサインインしてください。ライド、プラン、確認、メモは{{computer}}に残ります。",
+      "signInAgainTitle": "{{intervals}}にもう一度サインイン",
+      "disclosure": {
+        "title": "{{product}}が{{intervals}}で行うこと",
+        "reads": "ライド、ウェルネス、カレンダー、FTPやゾーンなどのスポーツ設定を読み取ります。",
+        "writes": "書き込むのは、承認したワークアウトと確認したFTPだけです。",
+        "ai": "返信に必要なトレーニングの数値を、コーチに使用するAIへ、そのサービスの規約のもとで送信します。{{product}}がデータをAIの学習に使うことはありません。",
+        "keeps": "ライドは{{computer}}に保存されます。ここでいつでも接続を解除できます。{{intervals}}の設定で{{product}}のアクセスを削除することもできます。",
+        "privacy": "プライバシーポリシー"
+      }
+    },
+    "usage": {
+      "details": "送信する内容",
+      "later": "設定 › プライバシーでいつでも変更できます。",
+      "managed": "このコンピュータで{{variable}}が設定されているため、利用データはオフです。",
+      "notice": "{{product}}は、開いたページなどの匿名の利用データを送信し、改善すべき点の把握に役立てます。メッセージ、プラン、ライド、キーは送信しません。",
+      "off": "利用データはオフです。アプリのバージョン、OS、ランダムなIDを含む1日1回の確認信号だけは、引き続き送信されます。",
+      "offNoCheckIn": "利用データはオフです。1日1回の確認信号もオフです（{{variable}}）。",
+      "turnOff": "オフにする",
+      "turnOn": "オンに戻す"
     }
   },
   "shell": {
@@ -1249,7 +1310,8 @@
         "now": "今すぐ同期",
         "retry": "再試行",
         "unavailable": "同期を利用できません",
-        "signInAgain": "もう一度サインイン"
+        "signInAgain": "もう一度サインイン",
+        "signIn": "サインイン"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -1260,7 +1322,8 @@
         "synced": "トレーニングデータを同期済み",
         "syncing": "同期中",
         "unavailable": "トレーニングデータを利用できません",
-        "signInRejected": "{{intervals}}への再サインインが必要です"
+        "signInRejected": "{{intervals}}への再サインインが必要です",
+        "legacyKey": "同期を続けるには{{intervals}}にサインインしてください"
       },
       "message": {
         "external": "{{message}}",
@@ -1456,6 +1519,8 @@
       "queueRemoveFailure": "保存済みのメッセージを削除できませんでした。もう一度お試しください。",
       "responseFailure": "コーチが回答できませんでした。もう一度お試しください。",
       "responseStopped": "回答を停止しました。途中までの回答は残っています。",
+      "retryAfterPlanCorrection": "再試行するには、プランの回答の確認を済ませてください。",
+      "retryAfterPlanQuestions": "再試行するには、プランの質問に回答するか、「後で」を選んでください。",
       "retryMessage": "メッセージを再試行",
       "savedChoice": "保存済みの選択",
       "working": "コーチが処理中…",
@@ -1490,7 +1555,12 @@
       "evidence": "根拠",
       "facts": "確認済みの情報",
       "feedback": {
-        "applied": "変更をこのコンピュータに適用しました。トレーニングは確定したプレビューの内容と一致しています。",
+        "appliedLaterWeeks": "プランに変更を適用しました。そのトレーニング週が送信されるときにintervals.icuに送られます。",
+        "appliedNotConnected": "プランに変更を適用しました。intervals.icuに接続されていないため、何も送信されていません。",
+        "appliedUnchanged": "プランに変更を適用しました。intervals.icuでは何も変わっていません。",
+        "appliedWaiting": "プランに変更を適用しました。まだintervals.icuには反映されていません。",
+        "appliedWritten": "変更を適用しました。intervals.icuに反映済みです。",
+        "appliedWrittenLaterWeeks": "変更を適用しました。送信済みの週はintervals.icuに反映済みです。以降の週は送信時に反映されます。",
         "applyFailed": "この変更を適用できませんでした。トレーニングと保留中のプレビューは変更されていません。",
         "applyUncertain": "変更の結果を確認できませんでした。更新するとカレンダーに現在の状態が表示されます。",
         "cancelled": "変更をキャンセルしました。トレーニングは変更されず、プレビューは履歴に残ります。",
@@ -1853,6 +1923,17 @@
       "label": "コーチとの会話",
       "request": "プランへのリクエスト"
     },
+    "usage": {
+      "body": "開いたページなど、改善すべき点を把握するためのデータです。メッセージ、プラン、ライド、キーは送信しません。",
+      "details": "送信する内容",
+      "later": "設定 › プライバシーでいつでも変更できます。",
+      "off": "利用データはオフです。アプリのバージョン、OS、ランダムなIDを含む1日1回の確認信号だけは、引き続き送信されます。",
+      "offNoCheckIn": "利用データはオフです。1日1回の確認信号もオフです（{{variable}}）。",
+      "ok": "OK",
+      "title": "{{product}}は匿名の利用データを送信するようになりました",
+      "turnOff": "オフにする",
+      "undo": "元に戻す"
+    },
     "view": {
       "closeContext": "閉じる",
       "confirmation": "トレーニングの変更には確認が必要です。",
@@ -1969,6 +2050,7 @@
       "copy": {
         "changed": "intervals.icuで変更済み",
         "deleted": "intervals.icuで削除済み",
+        "keptAsYours": "自分のワークアウトとして保持",
         "moved": "intervals.icuで{{date}}に移動済み",
         "movedByYou": "自分で{{weekday}}から移動",
         "notSent": "未送信: intervals.icuから応答がありません",
@@ -2028,6 +2110,14 @@
       "duration": {
         "hoursMinutes": "{{hours}}時間{{minutes}}分",
         "minutes": "{{minutes}}分"
+      },
+      "ended": {
+        "kept_other": "{{count}}件は自分のワークアウトとして残しました",
+        "removed_other": "intervals.icuからワークアウト{{count}}件を削除しました",
+        "removedNone": "intervals.icuから削除したワークアウトはありません",
+        "summary": "{{removed}}。{{kept}}。",
+        "summaryNoneKept": "{{removed}}。",
+        "title": "プランを終了しました"
       },
       "move": {
         "beingMoved": "{{name}}、移動中",
@@ -2167,8 +2257,8 @@
         "weekGrows": "週の合計は{{total}}に増えます。"
       },
       "workout": {
-        "ask": "コーチに変更を依頼",
-        "askDraft": "{{day}}の「{{name}}」を変更してください:",
+        "ask": "コーチにプランの変更を依頼",
+        "askDraft": "{{weekday}}のワークアウトを変更してください:",
         "byFeel": "FTPが設定されるまでは感覚で目標を決めます。",
         "close": "閉じる",
         "export": "この日のワークアウトをエクスポート",
@@ -2421,7 +2511,9 @@
       "unknownCommand": "不明なコマンド: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "使い方: {{binaryName}} [command]\n\nコマンド:\n  {{setup}}                     対話型セットアップで設定ファイルを作成\n  {{version}}                   現在のバージョンを表示\n  {{addSender}}       {{telegram}}のユーザーIDにボットの利用を許可\n  {{removeSender}}    許可済みの{{telegram}}ユーザーIDの権限を取り消し\n  {{listSenders}}              現在の許可リストと既知のセッション候補を表示\n  （なし）                    コーチングエージェントを起動（{{telegram}}またはCLIモード）\n\nオプション:\n  {{help}}                    このヘルプを表示",
       "usageUserid": "使い方: {{binaryName}} {{command}} <userId>",
-      "userId": "  ユーザーID:      {{capturedId}}"
+      "userId": "  ユーザーID:      {{capturedId}}",
+      "usageNotice": "{{displayName}}は匿名の利用データを送信します。チャットの本文やトレーニングデータは送信しません。オフにする: {{telemetryVariable}} または {{doNotTrackVariable}}",
+      "usagePrivacy": "利用データ: 匿名で、チャットの本文やトレーニングデータは含みません。オフにする: {{telemetryVariable}} または {{doNotTrackVariable}}。送信する内容: {{url}}"
     },
     "update": {
       "installing": "{{package}}をインストール中...",
@@ -2644,7 +2736,14 @@
       "sent": "ありがとうございます。メモを受け取りました。",
       "tooLong": "メモは{{limit}}文字以内にしてください。送信されていません。",
       "usage": "/feedback のあとにメモを送ってください。例: /feedback プラン画面が読みにくいです。"
-    }
+    },
+    "usage": {
+      "on": "[usage] 匿名の利用データはオンです。メッセージの本文やトレーニングデータは送信されません。オフにする: {{telemetryVariable}} または {{doNotTrackVariable}}",
+      "off": "[usage] 利用データはオフです（{{variable}}）。毎日のバージョン確認は引き続き実行されます。",
+      "offNoCheck": "[usage] 利用データはオフです（{{variable}}）。毎日のバージョン確認もオフです（{{checkVariable}}）。",
+      "ci": "[usage] CI では利用データはオフです。"
+    },
+    "welcomeUsage": "このボットは、送信されたメッセージの数など、匿名の利用データを{{product}}に送信します。あなたが書いた内容、プラン、ライドは送信しません。このボットの運営者はこれをオフにできます。"
   },
   "desktop": {
     "credentials": {

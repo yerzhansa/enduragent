@@ -54,6 +54,7 @@ function harness(input: {
   config?: Partial<EngineHostPorts["config"]["session"]>;
   randomId?: () => string;
   planningRead?: EngineHostPorts["planningRead"];
+  planCreation?: EngineHostPorts["planCreation"];
 }) {
   const dataDir = makeDataDir();
   const base = baseAgentConfig(dataDir);
@@ -83,6 +84,7 @@ function harness(input: {
     },
     modelTransportDecorator: () => ({ generate: input.generate }),
     ...(input.planningRead === undefined ? {} : { planningRead: input.planningRead }),
+    ...(input.planCreation === undefined ? {} : { planCreation: input.planCreation }),
   };
   return {
     dataDir,
@@ -228,6 +230,79 @@ describe("CoachAgent transcript recording", () => {
     expect(offered[0]).not.toContain("request_plan_handoff");
     expect(offered[0]).toEqual(offered[1]);
     expect(setup.completed[0]).not.toHaveProperty("planHandoff");
+  });
+
+  it("opens Plan creation for a Plan asked in plain words, and tells the desktop window once before final text", async () => {
+    const open = vi.fn(async () => ({ status: "opened" as const, outcome: "created" as const }));
+    const answers: unknown[] = [];
+    const setup = harness({
+      planCreation: { open },
+      generate: async (request) => {
+        const start = request.options.tools?.start_plan_creation;
+        if (start?.execute === undefined) throw new TypeError("Plan creation tool missing");
+        answers.push(
+          await (start.execute as (input: unknown, options: unknown) => Promise<unknown>)(
+            {},
+            { toolCallId: "tool-1", experimental_context: request.options.context },
+          ),
+        );
+        return result("Plan creation is open below. Its first question is waiting.");
+      },
+    });
+    const events: TurnEvent[] = [];
+
+    await setup.agent.chat(
+      "desktop",
+      "I want a training plan for my gran fondo in January",
+      undefined,
+      (event) => events.push(event),
+    );
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(answers).toEqual([{ status: "opened", outcome: "created" }]);
+    expect(events.slice(-2)).toEqual([
+      { type: "plan-creation-opened", turnId: "turn-transcript-1" },
+      {
+        type: "final-text",
+        turnId: "turn-transcript-1",
+        text: "Plan creation is open below. Its first question is waiting.",
+      },
+    ]);
+    expect(Object.keys(setup.completed[0] ?? {}).sort()).toEqual([
+      "athleteText",
+      "chatId",
+      "coachText",
+      "completedAt",
+      "turnId",
+    ]);
+  });
+
+  it("keeps Plan creation on the desktop Chat: a Telegram Plan request opens nothing", async () => {
+    const open = vi.fn(async () => ({ status: "opened" as const, outcome: "created" as const }));
+    const answers: unknown[] = [];
+    const setup = harness({
+      planCreation: { open },
+      generate: async (request) => {
+        const start = request.options.tools?.start_plan_creation;
+        if (start?.execute === undefined) throw new TypeError("Plan creation tool missing");
+        answers.push(
+          await (start.execute as (input: unknown, options: unknown) => Promise<unknown>)(
+            {},
+            { toolCallId: "tool-1", experimental_context: request.options.context },
+          ),
+        );
+        return result("Plans are made in Chat in the Enduragent desktop app.");
+      },
+    });
+    const events: TurnEvent[] = [];
+
+    await setup.agent.chat("telegram:42", "Make me a plan", undefined, (event) =>
+      events.push(event),
+    );
+
+    expect(open).not.toHaveBeenCalled();
+    expect(answers).toEqual([{ status: "unavailable" }]);
+    expect(events.map((event) => event.type)).not.toContain("plan-creation-opened");
   });
 
   it.each(["ENOSPC", "EACCES"])(

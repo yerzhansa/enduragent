@@ -193,7 +193,7 @@ async function applyEvent(scenario: Scenario, title: string) {
     .getByRole("button", { name: "Apply to Plan", exact: true })
     .click();
   await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(
-    "Change applied locally. Training now matches the confirmed preview.",
+    "Change applied to your Plan. intervals.icu is not connected, so nothing was sent.",
   );
   await expect(changeCard(scenario, title, "Applied")).toBeVisible();
   return latestDraft(scenario);

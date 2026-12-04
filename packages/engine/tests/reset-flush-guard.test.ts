@@ -152,7 +152,6 @@ describe("reset-path flush guards", () => {
 
     const text = await agent.chat("stale-guard", "hello");
 
-    // A reset turn now prefixes the one-time post-reset notice before the reply.
     expect(text.startsWith("Started a fresh session")).toBe(true);
     expect(text).toContain("fresh-start");
     await drain("stale-guard");
@@ -349,6 +348,84 @@ describe("reset archive re-flush", () => {
     expect(flushCalls).toHaveLength(3);
     expect(flushCalls[2]).toContain("yesterday's talk");
     expect(listFlushMarkers("retry")).toHaveLength(0);
+  });
+
+  function modelDownUntilHealthy() {
+    const state = { healthy: false, flushCalls: [] as string[], replies: 0 };
+    const complete = vi.fn(async (params: unknown) => {
+      if (isFlushCall(params)) state.flushCalls.push(flushMessagesText(params));
+      if (!state.healthy) throw new Error("402 Payment Required");
+      return mkAssistant(isFlushCall(params) ? "noted" : `reply-${++state.replies}`);
+    });
+    return { state, complete };
+  }
+
+  function seedKneeTalk(chatId: string): void {
+    seedSession(chatId, [
+      { role: "user", content: "remember: my left knee hurts above 300 watts", ts: STALE_TS },
+      { role: "assistant", content: "noted, we keep efforts under 300 watts", ts: STALE_TS },
+    ]);
+  }
+
+  it("a New conversation flush that failed is retried after a restart, then never again", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { state, complete } = modelDownUntilHealthy();
+    const before = await setupAgent(complete);
+    seedKneeTalk("knee");
+    await expect(before.resetSession("knee")).resolves.toEqual({ memoryFlushed: false });
+    expect(state.flushCalls).toHaveLength(2);
+
+    vi.resetModules();
+    const restarted = await setupAgent(complete);
+    state.healthy = true;
+    expect(await restarted.chat("knee", "plan tomorrow")).toBe("reply-1");
+    await drain("knee");
+
+    expect(state.flushCalls).toHaveLength(3);
+    expect(state.flushCalls[2]).toContain("left knee");
+    expect(state.flushCalls[2]).not.toContain("plan tomorrow");
+
+    expect(await restarted.chat("knee", "and the day after")).toBe("reply-2");
+    await drain("knee");
+    expect(state.flushCalls).toHaveLength(3);
+    expect(listFlushMarkers("knee")).toHaveLength(0);
+  });
+
+  it("a New conversation flush that failed is retried once in the same process", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { state, complete } = modelDownUntilHealthy();
+    const agent = await setupAgent(complete);
+    seedKneeTalk("knee-same");
+    await expect(agent.resetSession("knee-same")).resolves.toEqual({ memoryFlushed: false });
+
+    state.healthy = true;
+    expect(await agent.chat("knee-same", "plan tomorrow")).toBe("reply-1");
+    await drain("knee-same");
+    expect(state.flushCalls).toHaveLength(3);
+    expect(state.flushCalls[2]).toContain("left knee");
+
+    expect(await agent.chat("knee-same", "and the day after")).toBe("reply-2");
+    await drain("knee-same");
+    expect(state.flushCalls).toHaveLength(3);
+    expect(listFlushMarkers("knee-same")).toHaveLength(0);
+  });
+
+  it("a New conversation that saved its memory leaves nothing for a restarted coach to flush", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { state, complete } = modelDownUntilHealthy();
+    state.healthy = true;
+    const before = await setupAgent(complete);
+    seedKneeTalk("knee-saved");
+    await expect(before.resetSession("knee-saved")).resolves.toEqual({ memoryFlushed: true });
+    expect(state.flushCalls).toHaveLength(1);
+
+    vi.resetModules();
+    const restarted = await setupAgent(complete);
+    expect(await restarted.chat("knee-saved", "plan tomorrow")).toBe("reply-1");
+    await drain("knee-saved");
+
+    expect(state.flushCalls).toHaveLength(1);
+    expect(listFlushMarkers("knee-saved")).toHaveLength(0);
   });
 
   it("recovers pending archives oldest first, one per turn", async () => {

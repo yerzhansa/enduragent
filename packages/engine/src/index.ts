@@ -81,6 +81,8 @@ export type {
   PlatformCalendarMutationsPort,
   PlatformClientPort,
   PlanningReadPort,
+  PlanCreationOpenResult,
+  PlanCreationPort,
   ReferenceStateSnapshot,
   SecretRef,
   SecretsPort,

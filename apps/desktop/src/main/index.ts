@@ -6,6 +6,7 @@ import { bindWindowsUserData } from "./windows-user-data.js";
 import {
   createAcceptanceKeychainTransport,
   acceptanceCredentialBackendForApp,
+  seedAcceptanceCredentials,
 } from "./acceptance-credential-backend.js";
 import { realpath, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -65,6 +66,7 @@ import {
 } from "./chat-attachment-ipc.js";
 import { DESKTOP_LIFECYCLE_CHANNEL, DESKTOP_RENDERER_URL, DESKTOP_SCHEME } from "./constants.js";
 import { isDesktopRendererUrl } from "./renderer-navigation.js";
+import { reopenMainWindow } from "./main-window-reopen.js";
 import {
   createDesktopRendererNavigationTracker,
   type DesktopRendererNavigation,
@@ -90,6 +92,7 @@ import {
   CREDENTIAL_DIRECTORY_NAME,
   createCredentialVault,
   DESKTOP_CREDENTIAL_SLOTS,
+  failAppliedCredentialRuntimeStates,
   markUnselectedModelCredentialsInactive,
   replaceCredentialRuntimeStates,
   type CredentialRuntimeState,
@@ -168,11 +171,8 @@ import { isDesktopUpdateReleaseEligible, isOfficialDesktopRelease } from "./upda
 import { installDesktopAthleteFeedbackIpc } from "./athlete-feedback-ipc.js";
 import { installDesktopUpdateIpc } from "./update-ipc.js";
 import { createDesktopUpdateVersionFloor } from "./update-version-floor.js";
-import {
-  createDesktopUsagePingController,
-  desktopUsagePingChannelForPlatform,
-} from "./desktop-usage-ping.js";
-import { createDesktopUsagePingStateStore } from "./desktop-usage-ping-state.js";
+import { createDesktopHeartbeat, type DesktopRelease } from "./desktop-heartbeat.js";
+import { createDesktopUsage } from "./desktop-usage.js";
 import {
   createTelegramControlCoordinator,
   type TelegramDaemonBinding,
@@ -407,29 +407,30 @@ async function runDesktop(): Promise<void> {
     nativeUpdater: autoUpdater,
     requestQuit: () => app.quit(),
   });
-  const desktopUsagePingChannel = desktopUsagePingChannelForPlatform(process.platform);
-  const desktopUsagePingController =
-    desktopUsagePingChannel === undefined
-      ? undefined
-      : createDesktopUsagePingController({
-          releaseEligible:
-            !desktopAcceptanceHidden &&
-            environment.ENDURAGENT_NO_USAGE_PING !== "1" &&
-            isOfficialDesktopRelease({
-              isPackaged: app.isPackaged,
-              platform: process.platform,
-              securitySmokeMode,
-              appPath: app.getAppPath(),
-              currentVersion: app.getVersion(),
-            }),
-          version: app.getVersion(),
-          channel: desktopUsagePingChannel,
-          state: createDesktopUsagePingStateStore({ root: desktopPreferencesRoot }),
-          request: (url, init) => net.fetch(url, init),
-        });
+  const desktopRelease: DesktopRelease = {
+    official:
+      !desktopAcceptanceHidden &&
+      isOfficialDesktopRelease({
+        isPackaged: app.isPackaged,
+        platform: process.platform,
+        securitySmokeMode,
+        appPath: app.getAppPath(),
+        currentVersion: app.getVersion(),
+      }),
+    environment,
+    platform: process.platform,
+    appVersion: app.getVersion(),
+    request: (url, init) => net.fetch(url, init),
+  };
+  const desktopUsagePingController = createDesktopHeartbeat(desktopRelease, desktopPreferencesRoot);
+  const desktopUsage = createDesktopUsage(desktopRelease, {
+    homeRoot: modelCatalogRoot,
+    processEnvironment: process.env,
+  });
   const shutdown = (): Promise<void> => {
     shutdownPromise ??= (async () => {
       desktopUsagePingController?.close();
+      desktopUsage.close();
       disposeUpdateIpc?.();
       disposeUpdateIpc = undefined;
       updateController.close();
@@ -706,9 +707,7 @@ async function runDesktop(): Promise<void> {
           states: new Map(credentialRuntimeState),
           revisions: new Map(credentialRuntimeRevisions),
         };
-        for (const slot of credentialRuntimeState.keys()) {
-          credentialRuntimeState.set(slot, "failed");
-        }
+        failAppliedCredentialRuntimeStates(credentialRuntimeState);
       }
       if (state.status === "ready" && recoveringCredentialRuntime !== undefined) {
         for (const [slot, runtimeState] of recoveringCredentialRuntime.states) {
@@ -723,9 +722,7 @@ async function runDesktop(): Promise<void> {
       }
       if (state.status === "closing" || state.status === "terminal") {
         activeTelegramBinding = undefined;
-        for (const slot of credentialRuntimeState.keys()) {
-          credentialRuntimeState.set(slot, "failed");
-        }
+        failAppliedCredentialRuntimeStates(credentialRuntimeState);
         recoveringCredentialRuntime = undefined;
         preparedRuntimeBindings.clear();
         preparedTelegramBindings.clear();
@@ -1114,6 +1111,7 @@ async function runDesktop(): Promise<void> {
     });
     daemonLifecycle.start();
     await refreshDesktopLanguage();
+    await seedAcceptanceCredentials(acceptanceCredentialBackend, vault);
     traceDesktopStartupStage("reapply-credentials");
     await vault.reapplyConfigured();
     const initialTelegramConnection = daemonLifecycle.connection();
@@ -1139,15 +1137,12 @@ async function runDesktop(): Promise<void> {
       current: currentWindow,
       show: (): Promise<BrowserWindow> => {
         if (windowCreation !== undefined) return windowCreation;
-        const current = mainWindow.current();
-        if (current !== null) {
-          if (!desktopAcceptanceHidden) {
-            if (current.isMinimized()) current.restore();
-            current.show();
-            current.focus();
-          }
-          return Promise.resolve(current);
-        }
+        const current = reopenMainWindow(mainWindow.current(), {
+          daemon: lifecycle.snapshot(),
+          reload: reloadRenderer,
+          reveal: !desktopAcceptanceHidden,
+        });
+        if (current !== null) return Promise.resolve(current);
         let creating: BrowserWindow | undefined;
         windowCreation = (async () => {
           const navigationGeneration = lifecycle.connection().generation;
@@ -1398,6 +1393,7 @@ async function runDesktop(): Promise<void> {
         verifyWithDaemon: verifyActiveIntervalsCredential,
       }),
     });
+    desktopUsage.installIpc(ipcMain, mainWindow.current);
     disposeTelegramIpc = installDesktopTelegramIpc({
       ipcMain,
       clipboard,

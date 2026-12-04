@@ -9,7 +9,11 @@ import {
   type PlaywrightWorkerArgs,
 } from "@playwright/test";
 import type { PlanChangeIntent } from "@enduragent/coach-contract";
-import { launchDesktopFixture, type RunningDesktopFixture } from "./desktop-fixture.js";
+import {
+  launchDesktopFixture,
+  type DesktopFixtureScript,
+  type RunningDesktopFixture,
+} from "./desktop-fixture.js";
 import { createMemoryPlanCalendar } from "./plan-calendar-fake.js";
 import { PlanCreationBackend } from "./plan-creation-backend.js";
 
@@ -56,6 +60,7 @@ export async function launch(
     readonly keepsDraftText?: boolean;
     readonly extraEnv?: Readonly<Record<string, string>>;
     readonly syncKicksCalendar?: boolean;
+    readonly wrapScript?: (script: DesktopFixtureScript) => DesktopFixtureScript;
   } = {},
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "calendar-page-"));
@@ -73,7 +78,7 @@ export async function launch(
     await backend.open();
     const today = await prepare(backend, calendar);
     fixture = await launchDesktopFixture({
-      script: backend.script,
+      script: options.wrapScript?.(backend.script) ?? backend.script,
       token,
       width: 1280,
       height: 860,
@@ -167,9 +172,11 @@ export async function askCoachToChange(page: Page) {
   await page.locator("[data-workout-id]").first().click();
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: "Ask the coach to change it", exact: true })
+    .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })
     .click();
-  await expect(page.locator("#message")).toHaveValue(/^Please change “/u);
+  await expect(page.locator("#message")).toHaveValue(
+    /^Please change my (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day rides:$/u,
+  );
 }
 
 export async function askForChange(

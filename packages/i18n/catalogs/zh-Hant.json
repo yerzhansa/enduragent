@@ -351,6 +351,10 @@
           "valueWatts_other": "{{part}} {{count}} 瓦"
         },
         "noteLine": "騎乘檔案中沒有名次和官方成績。如果希望教練知道，請將它們加入備註。"
+      },
+      "legacyKey": {
+        "body": "同步已暫停：貼上的 API 金鑰已無法使用。請使用 {{intervals}} 登入以繼續同步。你的騎乘和回顧仍保留在這裡。",
+        "signIn": "登入"
       }
     }
   },
@@ -391,6 +395,40 @@
       "unavailable": "無法使用語言偏好設定"
     },
     "preferences": "偏好設定",
+    "privacy": {
+      "bot": "此開關也適用於此應用程式執行的 Telegram 機器人。",
+      "more": "完整清單請見隱私權頁面",
+      "never": {
+        "keys": "API 金鑰、登入權杖或密碼",
+        "messages": "你或教練寫的內容",
+        "name": "你的姓名或電子郵件。沒有 {{product}} 帳號。",
+        "plan": "你的計畫",
+        "title": "絕不傳送",
+        "training": "你的騎乘、功率、心率或其他訓練資料"
+      },
+      "sent": {
+        "checkIn": "每天一次，即使此開關已關閉：包含應用程式版本、OS 和隨機 ID 的狀態訊號",
+        "fields": "每項都附帶：隨機安裝 ID、應用程式版本、OS 和所在國家/地區",
+        "freeModel": "何時提供免費模型，以及何時使用免費模型",
+        "ip": "所在國家/地區是根據 IP 位址判斷。我們的伺服器讀取後會刪除該 IP。",
+        "messages": "傳送了多少則訊息，絕不包括訊息內容",
+        "pages": "應用程式何時開啟，以及開啟了哪些頁面",
+        "replies": "每則教練回覆的服務供應商和模型、以 token 計的長度、花費的時間，以及是否完成",
+        "steps": "何時連接 AI 服務供應商或 intervals.icu、開始聊天、建立計畫、核准或拒絕訓練變更，或開啟活動回顧",
+        "telegram": "連接、配對或移除 Telegram 機器人時，以及你使用了哪些機器人指令，絕不包括指令後輸入的內容",
+        "title": "我們傳送的內容"
+      },
+      "title": "隱私權",
+      "usage": {
+        "managed": "由於此電腦上設定了 {{variable}}，此項已關閉。僅每天傳送一次狀態訊號。請在 {{product}} 之外變更。",
+        "managedNoCheckIn": "由於此電腦上設定了 {{variable}}，此項已關閉。每日狀態訊號也已關閉（{{checkInVariable}}）。請在 {{product}} 之外變更。",
+        "off": "已關閉。僅每天傳送一次狀態訊號，包含應用程式版本、OS 和一組隨機 ID。",
+        "offNoCheckIn": "已關閉。每日狀態訊號也已關閉（{{variable}}）。",
+        "on": "匿名統計，幫助我們了解需要改進的地方。",
+        "title": "分享使用資料"
+      },
+      "where": "資料會經由我們的伺服器傳送到位於美國的 PostHog。"
+    },
     "units": {
       "detail": "距離和體重會遵循此設定。自行車功率體重比仍使用W/kg。",
       "displayUnits": "顯示單位",
@@ -1112,7 +1150,7 @@
       "trainingDataRequired": "請連結 {{intervalsLower}}，或至少匯入一個騎乘檔案。",
       "unsafeBackend": "應用程式無法使用目前的儲存後端安全地儲存此金鑰。"
     },
-    "footerNote": "所有內容都會保留在 {{computer}}。",
+    "footerNote": "你的訓練資料會保留在 {{computer}}。",
     "heading": "先啟用教練，即可開始聊天",
     "import": {
       "available": "本機資料庫匯入：已匯入 {{imported}} 個，已隔離 {{quarantined}} 個。教練可以存取活動與資料串流。",
@@ -1206,7 +1244,8 @@
         "missing": "連結服務或匯入騎乘檔案。",
         "notWorking": "已登入，但尚未生效",
         "rejected": "{{intervals}} 已不再接受此登入。請重新登入以繼續同步。",
-        "savedRides": "騎乘已儲存在 {{computer}} · 連結後可同步新的騎乘"
+        "savedRides": "騎乘已儲存在 {{computer}} · 連結後可同步新的騎乘",
+        "legacyKey": "請使用 {{intervals}} 登入以繼續同步。你的騎乘仍保留在 {{computer}}。"
       },
       "tooltip": {
         "body": "這是已儲存騎乘資料的免費訓練網站。{{product}} 會從這裡讀取資料，而非直接連接手錶或自行車碼表供應商。需要一個已連結手錶或自行車碼表的免費帳號，再於此處登入。",
@@ -1217,7 +1256,29 @@
       },
       "waiting": "正在等待瀏覽器…",
       "waitingHint": "請在瀏覽器中完成操作。授權存取後，{{product}} 會自動繼續。",
-      "signInAgain": "重新登入"
+      "signInAgain": "重新登入",
+      "signInShort": "登入",
+      "legacyTitle": "登入以繼續同步",
+      "legacyHint": "{{product}} 不再使用貼上的 API 金鑰同步。請改用 {{intervals}} 登入。你的騎乘、計畫、回顧和備註仍保留在 {{computer}}。",
+      "signInAgainTitle": "重新登入 {{intervals}}",
+      "disclosure": {
+        "title": "{{product}} 會如何使用 {{intervals}}",
+        "reads": "讀取你的騎乘、健康狀況資料、行事曆和運動設定，例如 FTP 和區間。",
+        "writes": "只寫入你核准的訓練課表和你確認的 FTP。",
+        "ai": "將回覆所需的訓練數據傳送給教練使用的 AI，並受該服務條款約束。{{product}} 絕不會用你的資料訓練 AI。",
+        "keeps": "你的騎乘保留在 {{computer}}。你可以隨時在此中斷連結，或在 {{intervals}} 設定中移除 {{product}} 的存取權限。",
+        "privacy": "隱私權政策"
+      }
+    },
+    "usage": {
+      "details": "我們傳送的內容",
+      "later": "可隨時在設定 › 隱私權中變更。",
+      "managed": "由於此電腦上設定了 {{variable}}，使用資料已關閉。",
+      "notice": "{{product}} 會傳送匿名使用資料，例如開啟了哪些頁面，讓我們了解需要改進的地方。絕不傳送你的訊息、計畫、騎乘或金鑰。",
+      "off": "使用資料已關閉。僅每天傳送一次狀態訊號，包含應用程式版本、OS 和一組隨機 ID。",
+      "offNoCheckIn": "使用資料已關閉。每日狀態訊號也已關閉（{{variable}}）。",
+      "turnOff": "關閉",
+      "turnOn": "重新開啟"
     }
   },
   "shell": {
@@ -1249,7 +1310,8 @@
         "now": "立即同步",
         "retry": "重試",
         "unavailable": "無法同步",
-        "signInAgain": "重新登入"
+        "signInAgain": "重新登入",
+        "signIn": "登入"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -1260,7 +1322,8 @@
         "synced": "訓練資料已同步",
         "syncing": "正在同步",
         "unavailable": "無法取得訓練資料",
-        "signInRejected": "{{intervals}} 需要重新登入"
+        "signInRejected": "{{intervals}} 需要重新登入",
+        "legacyKey": "登入 {{intervals}} 以繼續同步"
       },
       "message": {
         "external": "{{message}}",
@@ -1456,6 +1519,8 @@
       "queueRemoveFailure": "無法移除此已儲存的訊息。請重試。",
       "responseFailure": "教練無法回覆。請重試。",
       "responseStopped": "已停止回覆。已產生的部分回覆已保留。",
+      "retryAfterPlanCorrection": "如需重試，請先完成對計畫回答的確認。",
+      "retryAfterPlanQuestions": "如需重試，請先回答計畫問題，或選擇「稍後」。",
       "retryMessage": "重試傳送訊息",
       "savedChoice": "已儲存的選擇",
       "working": "教練正在處理…",
@@ -1490,7 +1555,12 @@
       "evidence": "依據",
       "facts": "事實",
       "feedback": {
-        "applied": "變更已在本機套用。訓練現已與確認的預覽一致。",
+        "appliedLaterWeeks": "變更已套用到計畫。它會在所屬訓練週傳送時進入 intervals.icu。",
+        "appliedNotConnected": "變更已套用到計畫。intervals.icu 未連線，因此沒有傳送任何內容。",
+        "appliedUnchanged": "變更已套用到計畫。intervals.icu 上沒有任何變化。",
+        "appliedWaiting": "變更已套用到計畫。intervals.icu 上還沒有此變更。",
+        "appliedWritten": "變更已套用。intervals.icu 現已有此變更。",
+        "appliedWrittenLaterWeeks": "變更已套用。已傳送的週在 intervals.icu 上已有此變更；之後的週會在傳送時取得。",
         "applyFailed": "無法套用此變更。訓練與待確認的預覽均未變更。",
         "applyUncertain": "無法確認變更結果。重新整理後，行事曆將顯示目前狀態。",
         "cancelled": "變更已取消。訓練未變更，預覽保留在歷史記錄中。",
@@ -1853,6 +1923,17 @@
       "label": "與教練的對話",
       "request": "計畫請求"
     },
+    "usage": {
+      "body": "例如開啟了哪些頁面，讓我們了解需要改進的地方。絕不傳送你的訊息、計畫、騎乘或金鑰。",
+      "details": "我們傳送的內容",
+      "later": "可隨時在設定 › 隱私權中變更。",
+      "off": "使用資料已關閉。僅每天傳送一次狀態訊號，包含應用程式版本、OS 和一組隨機 ID。",
+      "offNoCheckIn": "使用資料已關閉。每日狀態訊號也已關閉（{{variable}}）。",
+      "ok": "好",
+      "title": "{{product}} 現在會傳送匿名使用資料",
+      "turnOff": "關閉",
+      "undo": "復原"
+    },
     "view": {
       "closeContext": "關閉",
       "confirmation": "訓練變更需要您的確認。",
@@ -1969,6 +2050,7 @@
       "copy": {
         "changed": "已在 intervals.icu 中變更",
         "deleted": "已在 intervals.icu 中刪除",
+        "keptAsYours": "已保留，歸你所有",
         "moved": "已在 intervals.icu 中移至 {{date}}",
         "movedByYou": "已由你從{{weekday}}移來",
         "notSent": "未傳送：intervals.icu 沒有回應",
@@ -2028,6 +2110,14 @@
       "duration": {
         "hoursMinutes": "{{hours}} 小時 {{minutes}} 分鐘",
         "minutes": "{{minutes}} 分鐘"
+      },
+      "ended": {
+        "kept_other": "{{count}} 次訓練課表已保留，歸你所有",
+        "removed_other": "已從 intervals.icu 移除 {{count}} 次訓練課表",
+        "removedNone": "沒有從 intervals.icu 移除任何訓練課表",
+        "summary": "{{removed}}；{{kept}}。",
+        "summaryNoneKept": "{{removed}}。",
+        "title": "計畫已結束"
       },
       "move": {
         "beingMoved": "{{name}}，正在移動",
@@ -2167,8 +2257,8 @@
         "weekGrows": "本週總時長增至 {{total}}。"
       },
       "workout": {
-        "ask": "請教練修改",
-        "askDraft": "請修改 {{day}} 的「{{name}}」：",
+        "ask": "請教練修改你的計畫",
+        "askDraft": "請修改我{{weekday}}的訓練課表：",
         "byFeel": "設定 FTP 之前依體感設定目標。",
         "close": "關閉",
         "export": "匯出這一天的訓練課表",
@@ -2421,7 +2511,9 @@
       "unknownCommand": "未知指令：{{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "用法：{{binaryName}} [command]\n\n指令：\n  {{setup}}                     透過互動式精靈建立設定檔\n  {{version}}                   顯示目前版本\n  {{addSender}}       授權 {{telegram}} 使用者 ID 與機器人互動\n  {{removeSender}}    撤銷先前授權的 {{telegram}} 使用者 ID\n  {{listSenders}}              顯示目前允許清單及已知候選對話\n  （無）                    啟動教練代理程式（{{telegram}} 或 CLI 模式）\n\n選項：\n  {{help}}                    顯示此說明訊息",
       "usageUserid": "用法：{{binaryName}} {{command}} <userId>",
-      "userId": "  使用者 ID：      {{capturedId}}"
+      "userId": "  使用者 ID：      {{capturedId}}",
+      "usageNotice": "{{displayName}} 會傳送匿名使用資料。絕不傳送聊天內容或訓練資料。關閉：{{telemetryVariable}} 或 {{doNotTrackVariable}}",
+      "usagePrivacy": "使用資料：匿名，絕不包含聊天內容或訓練資料。關閉：{{telemetryVariable}} 或 {{doNotTrackVariable}}。傳送的內容：{{url}}"
     },
     "update": {
       "installing": "正在安裝 {{package}}…",
@@ -2644,7 +2736,14 @@
       "sent": "謝謝，我們已收到你的備註。",
       "tooLong": "請將備註控制在 {{limit}} 個字元以內。未傳送任何內容。",
       "usage": "傳送 /feedback，後接你的備註。例如：/feedback 計畫畫面不好讀。"
-    }
+    },
+    "usage": {
+      "on": "[usage] 匿名使用資料已開啟。不會傳送訊息內容或訓練資料。關閉：{{telemetryVariable}} 或 {{doNotTrackVariable}}",
+      "off": "[usage] 使用資料已關閉（{{variable}}）。每日版本檢查仍會執行。",
+      "offNoCheck": "[usage] 使用資料已關閉（{{variable}}）。每日版本檢查也已關閉（{{checkVariable}}）。",
+      "ci": "[usage] 在 CI 上使用資料已關閉。"
+    },
+    "welcomeUsage": "此機器人會向 {{product}} 傳送匿名使用資料，例如傳送了多少則訊息。絕不傳送你寫的內容、你的計畫或你的騎乘。執行此機器人的人可以將其關閉。"
   },
   "desktop": {
     "credentials": {

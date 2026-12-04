@@ -354,6 +354,10 @@
           "valueWatts_other": "{{part}} {{count}} wattia"
         },
         "noteLine": "Sijoitus ja virallinen aika eivät ole lenkin tiedostossa. Lisää ne muistiinpanoosi, jos haluat valmentajan tietävän ne."
+      },
+      "legacyKey": {
+        "body": "Synkronointi on keskeytetty: liitetyt API-avaimet eivät enää toimi. Kirjaudu palvelulla {{intervals}}, jotta synkronointi jatkuu. Lenkkisi ja tarkastelusi pysyvät tässä.",
+        "signIn": "Kirjaudu"
       }
     }
   },
@@ -394,6 +398,40 @@
       "unavailable": "Kieliasetus ei ole käytettävissä"
     },
     "preferences": "Asetukset",
+    "privacy": {
+      "bot": "Kytkin koskee myös Telegram-bottia, jota tämä sovellus pyörittää.",
+      "more": "Koko luettelo tietosuojasivulla",
+      "never": {
+        "keys": "API-avaimet, kirjautumistunnisteet tai salasanat",
+        "messages": "Mitä sinä tai valmentaja kirjoitatte",
+        "name": "Nimesi tai sähköpostiosoitteesi. {{product}}-tiliä ei ole olemassa.",
+        "plan": "Suunnitelmasi",
+        "title": "Ei lähetetä koskaan",
+        "training": "Ajosi, tehosi, sykkeesi tai muut harjoitustietosi"
+      },
+      "sent": {
+        "checkIn": "Kerran päivässä, vaikka tämä kytkin olisi pois päältä: tilaviesti, jossa on sovelluksen versio, käyttöjärjestelmäsi ja satunnainen ID",
+        "fields": "Jokaisen mukana: satunnainen asennus-ID, sovelluksen versio, käyttöjärjestelmäsi ja maasi",
+        "freeModel": "Kun ilmaista mallia tarjotaan ja kun sitä käytetään",
+        "ip": "Maasi päätellään IP-osoitteestasi. Palvelimemme lukee sen ja poistaa sitten IP-osoitteen.",
+        "messages": "Kuinka monta viestiä lähetät, ei koskaan niiden sisältöä",
+        "pages": "Kun sovellus avataan ja mitä sivuja avaat",
+        "replies": "Jokaisesta valmentajan vastauksesta: palveluntarjoaja ja malli, pituus tokeneina, kuinka kauan se kesti ja valmistuiko se",
+        "steps": "Kun yhdistät tekoälyn palveluntarjoajan tai palvelun intervals.icu, aloitat keskustelun, teet suunnitelman, hyväksyt tai hylkäät harjoitusmuutoksia tai avaat Suoritusten tarkastelun",
+        "telegram": "Kun yhdistät, muodostat pariliitoksen tai poistat Telegram-botin, ja mitä botin komentoja käytät, ei koskaan sitä, mitä kirjoitat niiden perään",
+        "title": "Mitä lähetämme"
+      },
+      "title": "Tietosuoja",
+      "usage": {
+        "managed": "Pois käytöstä, koska {{variable}} on asetettu tällä tietokoneella. Vain päivittäinen tilaviesti lähetetään edelleen. Muuta sitä sovelluksen {{product}} ulkopuolella.",
+        "managedNoCheckIn": "Pois käytöstä, koska {{variable}} on asetettu tällä tietokoneella. Myös päivittäinen tilaviesti on pois käytöstä ({{checkInVariable}}). Muuta sitä sovelluksen {{product}} ulkopuolella.",
+        "off": "Pois käytöstä. Vain päivittäinen tilaviesti lähetetään edelleen: sovelluksen versio, käyttöjärjestelmäsi ja satunnainen ID.",
+        "offNoCheckIn": "Pois käytöstä. Myös päivittäinen tilaviesti on pois käytöstä ({{variable}}).",
+        "on": "Nimettömiä lukumääriä, jotka näyttävät meille, mitä parantaa.",
+        "title": "Jaa käyttötiedot"
+      },
+      "where": "Tiedot kulkevat palvelimemme kautta PostHog-palveluun Yhdysvalloissa."
+    },
     "units": {
       "detail": "Matka ja kehonpaino noudattavat tätä asetusta. Pyöräilyn teho-painosuhteen yksikkö on edelleen W/kg.",
       "displayUnits": "Näyttöyksiköt",
@@ -1117,7 +1155,7 @@
       "trainingDataRequired": "Yhdistä {{intervalsLower}} tai tuo vähintään yksi lenkkitiedosto.",
       "unsafeBackend": "Sovellus ei voi tallentaa tätä avainta turvallisesti nykyisellä tallennusjärjestelmällä."
     },
-    "footerNote": "Kaikki säilyy tietokoneella {{computer}}.",
+    "footerNote": "Harjoitustietosi säilyvät tietokoneella {{computer}}.",
     "heading": "Ota valmentajasi käyttöön ennen keskustelun aloittamista",
     "import": {
       "available": "Tuonti paikalliseen kirjastoon: {{imported}} tuotu. {{quarantined}} karanteenissa. Valmentaja voi käyttää suorituksia ja niiden aikasarjoja.",
@@ -1212,7 +1250,8 @@
         "missing": "Yhdistä tai tuo lenkkitiedostoja.",
         "notWorking": "Kirjautunut, mutta ei vielä toimi",
         "rejected": "{{intervals}} ei enää hyväksy kirjautumista. Kirjaudu uudelleen, jotta synkronointi jatkuu.",
-        "savedRides": "Lenkit tallennettu tietokoneelle {{computer}} · yhdistä, niin uudet synkronoidaan"
+        "savedRides": "Lenkit tallennettu tietokoneelle {{computer}} · yhdistä, niin uudet synkronoidaan",
+        "legacyKey": "Kirjaudu palvelulla {{intervals}}, jotta synkronointi jatkuu. Lenkkisi pysyvät tietokoneella {{computer}}."
       },
       "tooltip": {
         "body": "Maksuton harjoittelusivusto, johon lenkkisi on jo tallennettu. {{product}} lukee ne sieltä sen sijaan, että ottaisi suoraan yhteyttä kellosi tai pyörätietokoneesi valmistajaan. Tarvitset maksuttoman tilin, johon kellosi tai pyörätietokoneesi on yhdistetty. Kirjaudu sitten sisään täällä.",
@@ -1223,7 +1262,29 @@
       },
       "waiting": "Odotetaan selainta…",
       "waitingHint": "Viimeistele selaimessasi. {{product}} jatkaa itsestään, kun hyväksyt käyttöoikeuden.",
-      "signInAgain": "Kirjaudu uudelleen"
+      "signInAgain": "Kirjaudu uudelleen",
+      "signInShort": "Kirjaudu",
+      "legacyTitle": "Kirjaudu, jotta synkronointi jatkuu",
+      "legacyHint": "{{product}} ei enää synkronoi liitetyllä API-avaimella. Kirjaudu sen sijaan palvelulla {{intervals}}. Lenkkisi, suunnitelmasi, tarkastelusi ja muistiinpanosi pysyvät tietokoneella {{computer}}.",
+      "signInAgainTitle": "Kirjaudu uudelleen palveluun {{intervals}}",
+      "disclosure": {
+        "title": "Mitä {{product}} tekee palvelun {{intervals}} kanssa",
+        "reads": "Lukee lenkkisi, hyvinvointitiedot, kalenterin ja lajiasetukset, kuten FTP:n ja alueet.",
+        "writes": "Kirjoittaa vain hyväksymiäsi harjoituksia ja vahvistamasi FTP:n.",
+        "ai": "Lähettää vastauksen tarvitsemat harjoitusluvut valmentajasi käyttämälle tekoälylle kyseisen palvelun ehtojen mukaisesti. {{product}} ei koskaan käytä tietojasi tekoälyn kouluttamiseen.",
+        "keeps": "Pitää lenkkisi tietokoneella {{computer}}. Katkaise yhteys täällä milloin tahansa tai poista sovelluksen {{product}} käyttöoikeus palvelun {{intervals}} asetuksista.",
+        "privacy": "Tietosuojaseloste"
+      }
+    },
+    "usage": {
+      "details": "Mitä lähetämme",
+      "later": "Voit muuttaa tätä milloin tahansa kohdassa Asetukset › Tietosuoja.",
+      "managed": "Käyttötiedot ovat pois käytöstä, koska {{variable}} on asetettu tällä tietokoneella.",
+      "notice": "{{product}} lähettää nimettömiä käyttötietoja, kuten mitä sivuja avaat, jotta näemme, mitä parantaa. Se ei koskaan lähetä viestejäsi, suunnitelmaasi, ajojasi tai avaimiasi.",
+      "off": "Käyttötiedot ovat pois käytöstä. Vain päivittäinen tilaviesti lähetetään edelleen: sovelluksen versio, käyttöjärjestelmäsi ja satunnainen ID.",
+      "offNoCheckIn": "Käyttötiedot ovat pois käytöstä. Myös päivittäinen tilaviesti on pois käytöstä ({{variable}}).",
+      "turnOff": "Poista käytöstä",
+      "turnOn": "Ota uudelleen käyttöön"
     }
   },
   "shell": {
@@ -1255,7 +1316,8 @@
         "now": "Synkronoi nyt",
         "retry": "Yritä uudelleen",
         "unavailable": "Synkronointi ei ole käytettävissä",
-        "signInAgain": "Kirjaudu uudelleen"
+        "signInAgain": "Kirjaudu uudelleen",
+        "signIn": "Kirjaudu"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -1266,7 +1328,8 @@
         "synced": "Harjoitustiedot synkronoitu",
         "syncing": "Synkronoidaan",
         "unavailable": "Harjoitustiedot eivät ole käytettävissä",
-        "signInRejected": "{{intervals}} pyytää kirjautumaan uudelleen"
+        "signInRejected": "{{intervals}} pyytää kirjautumaan uudelleen",
+        "legacyKey": "Kirjaudu palveluun {{intervals}}, jotta synkronointi jatkuu"
       },
       "message": {
         "external": "{{message}}",
@@ -1466,6 +1529,8 @@
       "queueRemoveFailure": "Tallennettua viestiä ei voitu poistaa. Yritä uudelleen.",
       "responseFailure": "Valmentaja ei voinut vastata. Yritä uudelleen.",
       "responseStopped": "Vastaus pysäytetty. Osittainen vastaus säilyy.",
+      "retryAfterPlanCorrection": "Voit yrittää uudelleen, kun olet tarkistanut suunnitelmavastauksesi.",
+      "retryAfterPlanQuestions": "Voit yrittää uudelleen, kun olet vastannut suunnitelmakysymyksiin tai valinnut Myöhemmin.",
       "retryMessage": "Yritä viestiä uudelleen",
       "savedChoice": "Tallennettu valinta",
       "working": "Valmentaja työskentelee…",
@@ -1500,7 +1565,12 @@
       "evidence": "Perustelut",
       "facts": "Tosiasiat",
       "feedback": {
-        "applied": "Muutos otettu käyttöön paikallisesti. Harjoittelu vastaa nyt vahvistettua esikatselua.",
+        "appliedLaterWeeks": "Muutos otettu käyttöön suunnitelmassasi. Se menee intervals.icu:hun, kun sen harjoitusviikko lähetetään.",
+        "appliedNotConnected": "Muutos otettu käyttöön suunnitelmassasi. intervals.icu ei ole yhdistettynä, joten mitään ei lähetetty.",
+        "appliedUnchanged": "Muutos otettu käyttöön suunnitelmassasi. intervals.icu:ssa mikään ei muuttunut.",
+        "appliedWaiting": "Muutos otettu käyttöön suunnitelmassasi. Se ei ole vielä intervals.icu:ssa.",
+        "appliedWritten": "Muutos otettu käyttöön. Se on nyt intervals.icu:ssa.",
+        "appliedWrittenLaterWeeks": "Muutos otettu käyttöön. Se on intervals.icu:ssa jo lähetetyillä viikoilla; myöhemmät viikot saavat sen, kun ne lähetetään.",
         "applyFailed": "Tätä muutosta ei voitu ottaa käyttöön. Harjoittelu ja odottava esikatselu säilyvät ennallaan.",
         "applyUncertain": "Muutoksen tulosta ei voitu vahvistaa. Kalenteri näyttää nykyisen tilan päivityksen jälkeen.",
         "cancelled": "Muutos peruutettu. Harjoittelu säilyy ennallaan ja esikatselu jää historiaan.",
@@ -1870,6 +1940,17 @@
       "label": "Keskustelu valmentajan kanssa",
       "request": "Suunnitelmapyyntö"
     },
+    "usage": {
+      "body": "Kuten mitä sivuja avaat, jotta näemme, mitä parantaa. Ei koskaan viestejäsi, suunnitelmaasi, ajojasi tai avaimiasi.",
+      "details": "Mitä lähetämme",
+      "later": "Muuta tätä milloin tahansa kohdassa Asetukset › Tietosuoja.",
+      "off": "Käyttötiedot ovat pois käytöstä. Vain päivittäinen tilaviesti lähetetään edelleen: sovelluksen versio, käyttöjärjestelmäsi ja satunnainen ID.",
+      "offNoCheckIn": "Käyttötiedot ovat pois käytöstä. Myös päivittäinen tilaviesti on pois käytöstä ({{variable}}).",
+      "ok": "OK",
+      "title": "{{product}} lähettää nyt nimettömiä käyttötietoja",
+      "turnOff": "Poista käytöstä",
+      "undo": "Kumoa"
+    },
     "view": {
       "closeContext": "Sulje",
       "confirmation": "Harjoittelun muutokset vaativat vahvistuksesi.",
@@ -2010,6 +2091,7 @@
       "copy": {
         "changed": "Muutettu intervals.icu-palvelussa",
         "deleted": "Poistettu intervals.icu-palvelussa",
+        "keptAsYours": "Jäi omaksesi",
         "moved": "Siirretty päivälle {{date}} intervals.icu-palvelussa",
         "movedByYou": "Siirsit tämän, aiemmin {{weekday}}",
         "notSent": "Ei lähetetty: intervals.icu ei vastannut",
@@ -2075,6 +2157,16 @@
       "duration": {
         "hoursMinutes": "{{hours}} h {{minutes}} min",
         "minutes": "{{minutes}} min"
+      },
+      "ended": {
+        "kept_one": "{{count}} jäi omaksesi",
+        "kept_other": "{{count}} jäi omiksesi",
+        "removed_one": "{{count}} harjoitus poistettu intervals.icu-palvelusta",
+        "removed_other": "{{count}} harjoitusta poistettu intervals.icu-palvelusta",
+        "removedNone": "Mitään ei poistettu intervals.icu-palvelusta",
+        "summary": "{{removed}}; {{kept}}.",
+        "summaryNoneKept": "{{removed}}.",
+        "title": "Suunnitelma päättyi"
       },
       "move": {
         "beingMoved": "{{name}}, siirretään",
@@ -2224,8 +2316,8 @@
         "weekGrows": "Viikko pitenee kestoon {{total}}."
       },
       "workout": {
-        "ask": "Pyydä valmentajaa muuttamaan sitä",
-        "askDraft": "Muuta harjoitusta ”{{name}}” ({{day}}):",
+        "ask": "Pyydä valmentajaa muuttamaan suunnitelmaasi",
+        "askDraft": "Muuta harjoituksiani ({{weekday}}):",
         "byFeel": "Tavoitteet tuntuman mukaan, kunnes FTP on asetettu.",
         "close": "Sulje",
         "export": "Vie tämän päivän harjoitukset",
@@ -2484,7 +2576,9 @@
       "unknownCommand": "Tuntematon komento: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Käyttö: {{binaryName}} [command]\n\nKomennot:\n  {{setup}}                     Ohjattu asetustiedoston luonti\n  {{version}}                   Näytä nykyinen versio\n  {{addSender}}       Valtuuta {{telegram}}-käyttäjätunnus käyttämään bottia\n  {{removeSender}}    Peru aiemmin valtuutetun {{telegram}}-käyttäjätunnuksen oikeus\n  {{listSenders}}              Näytä sallitut lähettäjät ja tunnetut mahdolliset istunnot\n  (ei komentoa)             Käynnistä valmennusagentti ({{telegram}}- tai CLI-tila)\n\nValinnat:\n  {{help}}                    Näytä tämä ohje",
       "usageUserid": "Käyttö: {{binaryName}} {{command}} <userId>",
-      "userId": "  Käyttäjätunnus: {{capturedId}}"
+      "userId": "  Käyttäjätunnus: {{capturedId}}",
+      "usageNotice": "{{displayName}} lähettää nimettömiä käyttötietoja. Ei koskaan keskustelujen tekstiä tai harjoitustietoja. Pois: {{telemetryVariable}} tai {{doNotTrackVariable}}",
+      "usagePrivacy": "Käyttötiedot: nimettömiä, ei koskaan keskustelujen tekstiä tai harjoitustietoja. Pois: {{telemetryVariable}} tai {{doNotTrackVariable}}. Mitä lähetämme: {{url}}"
     },
     "update": {
       "installing": "Asennetaan pakettia {{package}}...",
@@ -2713,7 +2807,14 @@
       "sent": "Kiitos — vastaanotimme viestisi.",
       "tooLong": "Pidä viesti enintään {{limit}} merkin pituisena. Mitään ei lähetetty.",
       "usage": "Lähetä /feedback ja sen perään viestisi. Esimerkki: /feedback suunnitelmanäkymää on vaikea lukea."
-    }
+    },
+    "usage": {
+      "on": "[usage] Nimettömät käyttötiedot ovat käytössä. Viestien tekstiä tai harjoitustietoja ei lähetetä. Pois: {{telemetryVariable}} tai {{doNotTrackVariable}}",
+      "off": "[usage] Käyttötiedot ovat pois käytöstä ({{variable}}). Päivittäinen versiotarkistus on yhä käytössä.",
+      "offNoCheck": "[usage] Käyttötiedot ovat pois käytöstä ({{variable}}). Myös päivittäinen versiotarkistus on pois käytöstä ({{checkVariable}}).",
+      "ci": "[usage] Käyttötiedot ovat pois käytöstä CI-ympäristössä."
+    },
+    "welcomeUsage": "Tämä botti lähettää nimettömiä käyttötietoja palveluun {{product}}, esimerkiksi kuinka monta viestiä lähetetään. Ei koskaan sitä, mitä kirjoitat, suunnitelmaasi tai ajojasi. Botin ylläpitäjä voi poistaa tämän käytöstä."
   },
   "desktop": {
     "credentials": {

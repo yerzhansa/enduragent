@@ -1,4 +1,4 @@
-import type { IcuBaseline, IcuCopy, IcuSighting, IcuVersion } from "./icu-copy.js";
+import type { IcuBaseline, IcuCopy, IcuKeptEvent, IcuSighting, IcuVersion } from "./icu-copy.js";
 import type { AthleteChangesChoice, TickedChange } from "./plan-ending.js";
 import type { WeekDelivery } from "./week-delivery.js";
 
@@ -72,6 +72,15 @@ function sighting(value: unknown): IcuSighting {
   };
 }
 
+function keptEvent(value: unknown): IcuKeptEvent {
+  const json = object(value, "invalid-copy");
+  return {
+    dateKey: integer(json.dateKey, "invalid-copy"),
+    name: json.name === null ? null : text(json.name, "invalid-copy"),
+    durationS: json.durationS === null ? null : integer(json.durationS, "invalid-copy"),
+  };
+}
+
 export function decodeIcuCopy(json: string): IcuCopy {
   let parsed: unknown;
   try {
@@ -89,7 +98,11 @@ export function decodeIcuCopy(json: string): IcuCopy {
     case "removed-by-you":
       return { kind: "removed-by-you" };
     case "kept-as-yours":
-      return { kind: "kept-as-yours", eventId: integer(value.eventId, "invalid-copy") };
+      return {
+        kind: "kept-as-yours",
+        eventId: integer(value.eventId, "invalid-copy"),
+        ...(value.lastSeen === undefined ? {} : { lastSeen: keptEvent(value.lastSeen) }),
+      };
     case "on-icu":
       return { kind: "on-icu", baseline: baseline(value.baseline) };
     case "moving-by-you":

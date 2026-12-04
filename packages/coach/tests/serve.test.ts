@@ -7,7 +7,7 @@ import {
   type CoachEngine,
   type CoachOperations,
   type PlanCreationOperations,
-  type PlanChangeOperations,
+  type PlanChangeRpcOperations,
   type SpendSummary,
 } from "@enduragent/coach-contract";
 import type { AthleteHome } from "@enduragent/kernel-node/home";
@@ -69,7 +69,7 @@ const engine: CoachEngine = {
   getAthleteState: async () => state,
 };
 
-const operations: CoachOperations & PlanCreationOperations & PlanChangeOperations = {
+const operations: CoachOperations & PlanCreationOperations & PlanChangeRpcOperations = {
   ...planCreationOperationStubs,
   importFiles: async ({ paths }) => ({
     schemaVersion: 2,
@@ -452,6 +452,48 @@ describe("runCoachServe", () => {
 
     controller.abort();
     await expect(result).resolves.toBe(EXIT_SUCCESS);
+  });
+
+  it("records desktop usage events only when app-supervised and closes them on exit", async () => {
+    const usage = { record: vi.fn(), close: vi.fn() };
+    const createDesktopUsage = vi.fn(() => usage);
+    const controller = new AbortController();
+    const test = harness();
+    const dependencies = { ...test.dependencies, createDesktopUsage } as CoachServeDependencies;
+    const result = runCoachServe(
+      { ...test.input, owner: "app-supervised", signal: controller.signal },
+      dependencies,
+    );
+    await vi.waitFor(() => expect(test.rpcInput()).toBeDefined());
+
+    expect(createDesktopUsage).toHaveBeenCalledWith({
+      homeRoot: home.root,
+      appVersion: "0.1.0",
+      platform: process.platform,
+      env: process.env,
+    });
+    expect(test.rpcInput()?.engine).not.toBe(engine);
+    await expect(test.rpcInput()?.engine.chat({ message: "x" } as never)).resolves.toEqual({
+      text: "ok",
+    });
+    expect(usage.close).not.toHaveBeenCalled();
+
+    controller.abort();
+    await expect(result).resolves.toBe(EXIT_SUCCESS);
+    expect(usage.close).toHaveBeenCalledOnce();
+
+    const plain = harness();
+    const plainController = new AbortController();
+    const plainCreate = vi.fn(() => usage);
+    const plainResult = runCoachServe({ ...plain.input, signal: plainController.signal }, {
+      ...plain.dependencies,
+      createDesktopUsage: plainCreate,
+    } as CoachServeDependencies);
+    await vi.waitFor(() => expect(plain.rpcInput()).toBeDefined());
+    expect(plainCreate).not.toHaveBeenCalled();
+    expect(plain.rpcInput()?.engine).toBe(engine);
+    plainController.abort();
+    await expect(plainResult).resolves.toBe(EXIT_SUCCESS);
   });
 
   it("wires the invocation-drain callbacks to stop, drain, and resume Telegram", async () => {

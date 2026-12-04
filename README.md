@@ -181,6 +181,13 @@ and a random installation UUID — no athlete data, messages, or credentials. Se
 it off. Manual commands never initiate telemetry; Desktop update checks remain separate and go
 to `https://updates.enduragent.icu/`.
 
+The terminal app and the self-hosted Telegram bot also send anonymous usage data to
+`events.enduragent.icu`: counts such as app opened, message sent and coach reply finished, with a
+random installation ID that is separate from the one above. Never chat text, your Plan, your rides
+or keys. Set `ENDURAGENT_TELEMETRY=0` or `DO_NOT_TRACK=1` to turn it off; it is always off on CI.
+Turning it off leaves the daily version check above running. What is sent:
+[enduragent.icu/privacy.html](https://enduragent.icu/privacy.html).
+
 Tracing is separate and off by default. Only when the coach starts with both `ENDURAGENT_OTEL=1`
 and `OTEL_EXPORTER_OTLP_ENDPOINT` set does it send OpenTelemetry traces of its turns, including
 turns you start by hand, and only to that endpoint. The spans carry token counts, cost, outcomes

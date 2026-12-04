@@ -43,7 +43,7 @@ interface Transient {
 interface ExpectedIntervalsCredentialStatus {
   readonly slot: "intervals-icu";
   readonly state: "missing" | "configured" | "re-prompt";
-  readonly runtimeState: "active" | "stored-inactive" | "failed" | null;
+  readonly runtimeState: "active" | "stored-inactive" | "failed" | "retired" | null;
 }
 
 type ExpectedIntervalsCredentialMutationResult =

@@ -354,6 +354,10 @@
           "valueWatts_other": "{{part}} {{count}} watt"
         },
         "noteLine": "Placering och officiell tid finns inte i cykelturens fil. Lägg till dem i din anteckning om du vill att tränaren ska känna till dem."
+      },
+      "legacyKey": {
+        "body": "Synkroniseringen är pausad: inklistrade API-nycklar fungerar inte längre. Logga in med {{intervals}} för att fortsätta synkronisera. Dina cykelturer och granskningar finns kvar här.",
+        "signIn": "Logga in"
       }
     }
   },
@@ -394,6 +398,40 @@
       "unavailable": "Språkinställningen är inte tillgänglig"
     },
     "preferences": "Inställningar",
+    "privacy": {
+      "bot": "Reglaget gäller även Telegram-boten som den här appen kör.",
+      "more": "Hela listan på integritetssidan",
+      "never": {
+        "keys": "API-nycklar, inloggningstoken eller lösenord",
+        "messages": "Det du eller tränaren skriver",
+        "name": "Ditt namn eller din e-postadress. Det finns inget {{product}}-konto.",
+        "plan": "Din plan",
+        "title": "Skickas aldrig",
+        "training": "Dina cykelturer, effekt, puls eller andra träningsdata"
+      },
+      "sent": {
+        "checkIn": "En gång om dagen, även när det här reglaget är av: en signal med appversionen, ditt OS och ett slumpmässigt ID",
+        "fields": "Med var och en av dessa: ett slumpmässigt installations-ID, appversionen, ditt OS och ditt land",
+        "freeModel": "När en gratis modell erbjuds och när den används",
+        "ip": "Ditt land tas fram ur din IP-adress. Vår server läser den och raderar sedan IP-adressen.",
+        "messages": "Hur många meddelanden du skickar, aldrig vad de innehåller",
+        "pages": "När appen öppnas och vilka sidor du öppnar",
+        "replies": "För varje svar från tränaren: leverantör och modell, längden i token, hur lång tid det tog och om det blev klart",
+        "steps": "När du ansluter en AI-leverantör eller intervals.icu, startar en chatt, skapar en plan, godkänner eller avvisar träningsändringar eller öppnar Aktivitetsgranskning",
+        "telegram": "När du ansluter, parkopplar eller tar bort en Telegram-bot, och vilka botkommandon du använder, aldrig vad du skriver efter dem",
+        "title": "Vad vi skickar"
+      },
+      "title": "Integritet",
+      "usage": {
+        "managed": "Av eftersom {{variable}} är satt på den här datorn. Bara en daglig signal skickas fortfarande. Ändra det utanför {{product}}.",
+        "managedNoCheckIn": "Av eftersom {{variable}} är satt på den här datorn. Den dagliga signalen är också av ({{checkInVariable}}). Ändra det utanför {{product}}.",
+        "off": "Av. Bara en daglig signal skickas fortfarande: appversionen, ditt OS och ett slumpmässigt ID.",
+        "offNoCheckIn": "Av. Den dagliga signalen är också av ({{variable}}).",
+        "on": "Anonym statistik som visar oss vad vi kan förbättra.",
+        "title": "Dela användningsdata"
+      },
+      "where": "Datan går via vår server till PostHog i USA."
+    },
     "units": {
       "detail": "Distans och kroppsvikt följer den här inställningen. Förhållandet mellan effekt och vikt vid cykling visas fortfarande i W/kg.",
       "displayUnits": "Visningsenheter",
@@ -1117,7 +1155,7 @@
       "trainingDataRequired": "Anslut {{intervalsLower}} eller importera minst en fil från en cykeltur.",
       "unsafeBackend": "Appen kan inte lagra nyckeln säkert med den nuvarande lagringslösningen."
     },
-    "footerNote": "Allt stannar på {{computer}}.",
+    "footerNote": "Dina träningsdata stannar på {{computer}}.",
     "heading": "Starta din tränare innan du kan chatta",
     "import": {
       "available": "Import till lokalt bibliotek: {{imported}} importerade. {{quarantined}} i karantän. Tränaren har åtkomst till aktiviteter och dataserier.",
@@ -1212,7 +1250,8 @@
         "missing": "Anslut eller importera filer från cykelturer.",
         "notWorking": "Inloggad, men fungerar inte än",
         "rejected": "{{intervals}} accepterar inte längre inloggningen. Logga in igen för att fortsätta synkronisera.",
-        "savedRides": "Cykelturer sparade på {{computer}} · anslut för att synkronisera nya"
+        "savedRides": "Cykelturer sparade på {{computer}} · anslut för att synkronisera nya",
+        "legacyKey": "Logga in med {{intervals}} för att fortsätta synkronisera. Dina cykelturer finns kvar på {{computer}}."
       },
       "tooltip": {
         "body": "En gratis träningssajt där dina cykelturer redan finns. {{product}} läser dem därifrån i stället för att kontakta leverantören av din klocka eller cykeldator direkt. Du behöver ett gratiskonto med din klocka eller cykeldator ansluten till det. Logga sedan in här.",
@@ -1223,7 +1262,29 @@
       },
       "waiting": "Väntar på webbläsaren…",
       "waitingHint": "Slutför i din webbläsare. {{product}} fortsätter av sig själv när du godkänner åtkomsten.",
-      "signInAgain": "Logga in igen"
+      "signInAgain": "Logga in igen",
+      "signInShort": "Logga in",
+      "legacyTitle": "Logga in för att fortsätta synkronisera",
+      "legacyHint": "{{product}} synkroniserar inte längre med en inklistrad API-nyckel. Logga in med {{intervals}} i stället. Dina cykelturer, planer, granskningar och anteckningar finns kvar på {{computer}}.",
+      "signInAgainTitle": "Logga in på {{intervals}} igen",
+      "disclosure": {
+        "title": "Vad {{product}} gör med {{intervals}}",
+        "reads": "Läser dina cykelturer, välmåendedata, kalender och sportinställningar, till exempel FTP och zoner.",
+        "writes": "Skriver bara träningspass som du godkänner och en FTP som du bekräftar.",
+        "ai": "Skickar de träningssiffror som ett svar behöver till den AI som driver din tränare, enligt den tjänstens villkor. {{product}} använder aldrig dina data för att träna AI.",
+        "keeps": "Behåller dina cykelturer på {{computer}}. Koppla från här när som helst, eller ta bort åtkomsten för {{product}} i dina {{intervals}}-inställningar.",
+        "privacy": "Integritetspolicy"
+      }
+    },
+    "usage": {
+      "details": "Vad vi skickar",
+      "later": "Du kan ändra det när som helst under Inställningar › Integritet.",
+      "managed": "Användningsdata är av eftersom {{variable}} är satt på den här datorn.",
+      "notice": "{{product}} skickar anonyma användningsdata, till exempel vilka sidor du öppnar, så att vi ser vad vi kan förbättra. Den skickar aldrig dina meddelanden, din plan, dina cykelturer eller nycklar.",
+      "off": "Användningsdata är av. Bara en daglig signal skickas fortfarande: appversionen, ditt OS och ett slumpmässigt ID.",
+      "offNoCheckIn": "Användningsdata är av. Den dagliga signalen är också av ({{variable}}).",
+      "turnOff": "Stäng av",
+      "turnOn": "Slå på igen"
     }
   },
   "shell": {
@@ -1255,7 +1316,8 @@
         "now": "Synkronisera nu",
         "retry": "Försök igen",
         "unavailable": "Synkronisering är inte tillgänglig",
-        "signInAgain": "Logga in igen"
+        "signInAgain": "Logga in igen",
+        "signIn": "Logga in"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -1266,7 +1328,8 @@
         "synced": "Träningsdata har synkroniserats",
         "syncing": "Synkroniserar",
         "unavailable": "Träningsdata är inte tillgängliga",
-        "signInRejected": "{{intervals}} behöver att du loggar in igen"
+        "signInRejected": "{{intervals}} behöver att du loggar in igen",
+        "legacyKey": "Logga in på {{intervals}} för att fortsätta synkronisera"
       },
       "message": {
         "external": "{{message}}",
@@ -1466,6 +1529,8 @@
       "queueRemoveFailure": "Det sparade meddelandet kunde inte tas bort. Försök igen.",
       "responseFailure": "Tränaren kunde inte svara. Försök igen.",
       "responseStopped": "Svaret stoppades. Den del av svaret som kom fram finns kvar.",
+      "retryAfterPlanCorrection": "Om du vill försöka igen slutför du först kontrollen av ditt plansvar.",
+      "retryAfterPlanQuestions": "Om du vill försöka igen besvarar du planfrågorna eller väljer Senare.",
       "retryMessage": "Försök skicka meddelandet igen",
       "savedChoice": "Sparat val",
       "working": "Tränaren arbetar…",
@@ -1500,7 +1565,12 @@
       "evidence": "Underlag",
       "facts": "Fakta",
       "feedback": {
-        "applied": "Ändringen har tillämpats lokalt. Träningen stämmer nu med den bekräftade förhandsgranskningen.",
+        "appliedLaterWeeks": "Ändringen har tillämpats i din plan. Den går till intervals.icu när dess träningsvecka skickas.",
+        "appliedNotConnected": "Ändringen har tillämpats i din plan. intervals.icu är inte anslutet, så inget skickades.",
+        "appliedUnchanged": "Ändringen har tillämpats i din plan. Inget ändrades på intervals.icu.",
+        "appliedWaiting": "Ändringen har tillämpats i din plan. Den finns inte på intervals.icu än.",
+        "appliedWritten": "Ändringen har tillämpats. intervals.icu har den nu.",
+        "appliedWrittenLaterWeeks": "Ändringen har tillämpats. intervals.icu har den för de veckor som redan skickats; senare veckor får den när de skickas.",
         "applyFailed": "Ändringen kunde inte tillämpas. Träningen och den väntande förhandsgranskningen är oförändrade.",
         "applyUncertain": "Resultatet av ändringen kunde inte bekräftas. Kalender visar det aktuella läget efter uppdatering.",
         "cancelled": "Ändringen avbröts. Träningen är oförändrad. Förhandsgranskningen finns kvar i historiken.",
@@ -1870,6 +1940,17 @@
       "label": "Tränarsamtal",
       "request": "Planförfrågan"
     },
+    "usage": {
+      "body": "Till exempel vilka sidor du öppnar, så att vi ser vad vi kan förbättra. Aldrig dina meddelanden, din plan, dina cykelturer eller nycklar.",
+      "details": "Vad vi skickar",
+      "later": "Ändra det när som helst under Inställningar › Integritet.",
+      "off": "Användningsdata är av. Bara en daglig signal skickas fortfarande: appversionen, ditt OS och ett slumpmässigt ID.",
+      "offNoCheckIn": "Användningsdata är av. Den dagliga signalen är också av ({{variable}}).",
+      "ok": "OK",
+      "title": "{{product}} skickar nu anonyma användningsdata",
+      "turnOff": "Stäng av",
+      "undo": "Ångra"
+    },
     "view": {
       "closeContext": "Stäng",
       "confirmation": "Träningsändringar kräver din bekräftelse.",
@@ -2040,6 +2121,7 @@
       "copy": {
         "changed": "Ändrat i intervals.icu",
         "deleted": "Raderat i intervals.icu",
+        "keptAsYours": "Behållet som ditt eget",
         "moved": "Flyttat till {{date}} i intervals.icu",
         "movedByYou": "Flyttat av dig från {{weekday}}",
         "notSent": "Inte skickat: intervals.icu svarade inte",
@@ -2105,6 +2187,16 @@
       "duration": {
         "hoursMinutes": "{{hours}} h {{minutes}} min",
         "minutes": "{{minutes}} min"
+      },
+      "ended": {
+        "kept_one": "{{count}} behållet som ditt eget",
+        "kept_other": "{{count}} behållna som dina egna",
+        "removed_one": "{{count}} träningspass borttaget från intervals.icu",
+        "removed_other": "{{count}} träningspass borttagna från intervals.icu",
+        "removedNone": "Inget borttaget från intervals.icu",
+        "summary": "{{removed}}; {{kept}}.",
+        "summaryNoneKept": "{{removed}}.",
+        "title": "Planen är avslutad"
       },
       "move": {
         "beingMoved": "{{name}}, flyttas",
@@ -2254,8 +2346,8 @@
         "weekGrows": "Veckan ökar till {{total}}."
       },
       "workout": {
-        "ask": "Be tränaren att ändra det",
-        "askDraft": "Ändra ”{{name}}” på {{day}}:",
+        "ask": "Be tränaren att ändra din plan",
+        "askDraft": "Ändra mina träningspass på {{weekday}}ar:",
         "byFeel": "Målvärden efter känsla tills en FTP är inställd.",
         "close": "Stäng",
         "export": "Exportera dagens träningspass",
@@ -2484,7 +2576,9 @@
       "unknownCommand": "Okänt kommando: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Användning: {{binaryName}} [command]\n\nKommandon:\n  {{setup}}                     Interaktiv guide för att skapa konfigurationsfilen\n  {{version}}                   Visa aktuell version\n  {{addSender}}       Ge ett användar-ID i {{telegram}} åtkomst till boten\n  {{removeSender}}    Återkalla åtkomst för ett tidigare godkänt användar-ID i {{telegram}}\n  {{listSenders}}              Visa aktuell tillåtelselista och kända sessionskandidater\n  (inget)                    Starta tränaragenten ({{telegram}}- eller CLI-läge)\n\nAlternativ:\n  {{help}}                    Visa den här hjälpen",
       "usageUserid": "Användning: {{binaryName}} {{command}} <userId>",
-      "userId": "  Användar-ID:  {{capturedId}}"
+      "userId": "  Användar-ID:  {{capturedId}}",
+      "usageNotice": "{{displayName}} skickar anonyma användningsdata. Aldrig chattext eller träningsdata. Av: {{telemetryVariable}} eller {{doNotTrackVariable}}",
+      "usagePrivacy": "Användningsdata: anonyma, aldrig chattext eller träningsdata. Av: {{telemetryVariable}} eller {{doNotTrackVariable}}. Vad vi skickar: {{url}}"
     },
     "update": {
       "installing": "Installerar {{package}}...",
@@ -2713,7 +2807,14 @@
       "sent": "Tack — vi har tagit emot din anteckning.",
       "tooLong": "Håll anteckningen till {{limit}} tecken eller färre. Inget skickades.",
       "usage": "Skicka /feedback följt av din anteckning. Exempel: /feedback planskärmen är svår att läsa."
-    }
+    },
+    "usage": {
+      "on": "[usage] Anonyma användningsdata är på. Ingen meddelandetext eller träningsdata skickas. Av: {{telemetryVariable}} eller {{doNotTrackVariable}}",
+      "off": "[usage] Användningsdata är av ({{variable}}). Den dagliga versionskontrollen körs fortfarande.",
+      "offNoCheck": "[usage] Användningsdata är av ({{variable}}). Den dagliga versionskontrollen är också av ({{checkVariable}}).",
+      "ci": "[usage] Användningsdata är av på CI."
+    },
+    "welcomeUsage": "Den här boten skickar anonyma användningsdata till {{product}}, till exempel hur många meddelanden som skickas. Aldrig det du skriver, din plan eller dina turer. Den som driver boten kan stänga av det."
   },
   "desktop": {
     "credentials": {

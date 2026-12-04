@@ -173,6 +173,8 @@ describe("Plan Creation activation repository", () => {
         last_error_reason: null,
         last_failed_workouts: null,
         background_failed_at_ms: null,
+        removed_workouts: null,
+        kept_workouts: null,
         created_at_ms: input.command.nowMs,
         updated_at_ms: input.command.nowMs,
         completed_at_ms: null,

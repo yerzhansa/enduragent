@@ -29,6 +29,11 @@ import {
 import type { SqlStore } from "@enduragent/kernel/store";
 import { z } from "zod";
 import type { PlanCalendarChangeDeps } from "./plan-calendar-changes.js";
+import {
+  planChangeIntervals,
+  planWorkoutIds,
+  type PlanChangeSendingDeps,
+} from "./plan-change-sending.js";
 import { draftIdOf, sha256 } from "./plan-calendar-edit.js";
 import type { PlanChangeHost } from "./plan-change-operations.js";
 
@@ -427,9 +432,10 @@ async function previewApproval(
 }
 
 export async function approveChange(
-  deps: PlanCalendarChangeDeps,
+  deps: PlanCalendarChangeDeps & PlanChangeSendingDeps,
   request: ApproveRequest,
 ): Promise<PlanCalendarRpcResult> {
+  const sinceMs = deps.now();
   const active = await deps.store.get(
     "SELECT version FROM planning_plan WHERE plan_id=? AND status='active'",
     [request.planId],
@@ -461,6 +467,7 @@ export async function approveChange(
   );
   if (previewed === "stale") return UPDATED;
   if (previewed === null) return REFUSED;
+  const before = await planWorkoutIds(deps.store, request.planId);
   const applied = await deps.changes["plan_change.apply"]({
     commandId: deps.identity.newUlid(),
     planId: request.planId,
@@ -471,6 +478,7 @@ export async function approveChange(
   if (applied.status !== "applied")
     return applied.status === "rejected" && applied.reason === "stale-version" ? UPDATED : REFUSED;
   if (request.choice === "replace-edits") await handBack(deps, request.planId, rows);
-  void deps.changed();
-  return { status: "change-approved" };
+  const { planId } = request;
+  const change = { planId, changeId: previewed, sinceMs, before };
+  return { status: "change-approved", intervals: await planChangeIntervals(deps, change) };
 }

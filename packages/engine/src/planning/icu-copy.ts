@@ -14,6 +14,12 @@ export type IcuSighting =
 
 export type IcuCopyOwner = "plan" | "athlete-edit";
 
+export interface IcuKeptEvent {
+  readonly dateKey: number;
+  readonly name: string | null;
+  readonly durationS: number | null;
+}
+
 export interface IcuBaseline {
   readonly eventId: number;
   readonly dateKey: number;
@@ -33,7 +39,11 @@ export type IcuCopy =
       readonly shown: IcuSighting;
     }
   | { readonly kind: "removed-by-you" }
-  | { readonly kind: "kept-as-yours"; readonly eventId: number };
+  | {
+      readonly kind: "kept-as-yours";
+      readonly eventId: number;
+      readonly lastSeen?: IcuKeptEvent;
+    };
 
 export type IcuPlanSide =
   | { readonly kind: "send"; readonly planFingerprint: string }

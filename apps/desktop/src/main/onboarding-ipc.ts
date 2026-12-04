@@ -7,10 +7,11 @@ import type {
   ModelCatalogSnapshot,
   RuntimeConfigSnapshot,
 } from "@enduragent/coach-contract";
-import type {
-  IntervalsRevokeResult,
-  LocalModelCatalogSnapshot,
-  ModelCatalog,
+import {
+  intervalsCredentialKind,
+  type IntervalsRevokeResult,
+  type LocalModelCatalogSnapshot,
+  type ModelCatalog,
 } from "@enduragent/core";
 import type { BrowserWindow, IpcMain, IpcMainInvokeEvent, OpenDialogOptions } from "electron";
 import {
@@ -470,6 +471,9 @@ export function registerOnboardingIpc(options: RegisterOnboardingIpcOptions): ()
         catalogSnapshot = resolved;
       }
       if (input.slot === "intervals-icu") {
+        if (intervalsCredentialKind(input.value.trim()) === "api-key") {
+          return { slot: input.slot, status: "refused", reason: "invalid-input" };
+        }
         const ownership = await options
           .checkIntervalsCredentialOwner(input.value)
           .catch(() => "check-unavailable" as const);

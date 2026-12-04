@@ -351,6 +351,10 @@
           "valueWatts_other": "{{part}} {{count}} 瓦"
         },
         "noteLine": "骑行文件中没有名次和官方成绩。如果希望教练了解，请把它们添加到备注中。"
+      },
+      "legacyKey": {
+        "body": "同步已暂停：粘贴的 API 密钥已无法使用。请使用 {{intervals}} 登录以继续同步。你的骑行和回顾仍保留在此处。",
+        "signIn": "登录"
       }
     }
   },
@@ -391,6 +395,40 @@
       "unavailable": "语言偏好设置不可用"
     },
     "preferences": "偏好设置",
+    "privacy": {
+      "bot": "此开关也适用于此应用运行的 Telegram 机器人。",
+      "more": "完整列表见隐私页面",
+      "never": {
+        "keys": "API 密钥、登录令牌或密码",
+        "messages": "你或教练写的内容",
+        "name": "你的姓名或邮箱。不存在 {{product}} 账号。",
+        "plan": "你的计划",
+        "title": "绝不发送",
+        "training": "你的骑行、功率、心率或其他训练数据"
+      },
+      "sent": {
+        "checkIn": "每天一次，即使此开关已关闭：包含应用版本、OS 和随机 ID 的状态信号",
+        "fields": "每项都附带：随机安装 ID、应用版本、OS 和所在国家/地区",
+        "freeModel": "何时提供免费模型，以及何时使用免费模型",
+        "ip": "所在国家/地区根据 IP 地址确定。我们的服务器读取后会删除该 IP。",
+        "messages": "发送了多少条消息，绝不包括消息内容",
+        "pages": "应用何时打开，以及打开了哪些页面",
+        "replies": "每条教练回复的服务商和模型、以 token 计的长度、耗时，以及是否完成",
+        "steps": "何时连接 AI 服务商或 intervals.icu、开始聊天、制定计划、批准或拒绝训练更改，或打开活动回顾",
+        "telegram": "连接、配对或移除 Telegram 机器人时，以及你使用了哪些机器人命令，绝不包括命令后输入的内容",
+        "title": "我们发送的内容"
+      },
+      "title": "隐私",
+      "usage": {
+        "managed": "由于此电脑上设置了 {{variable}}，此项已关闭。仅每天发送一次状态信号。请在 {{product}} 外更改。",
+        "managedNoCheckIn": "由于此电脑上设置了 {{variable}}，此项已关闭。每日状态信号也已关闭（{{checkInVariable}}）。请在 {{product}} 外更改。",
+        "off": "已关闭。仅每天发送一次状态信号，包含应用版本、OS 和一个随机 ID。",
+        "offNoCheckIn": "已关闭。每日状态信号也已关闭（{{variable}}）。",
+        "on": "匿名统计，帮助我们了解需要改进的地方。",
+        "title": "共享使用数据"
+      },
+      "where": "数据会经由我们的服务器发送到位于美国的 PostHog。"
+    },
     "units": {
       "detail": "距离和体重会遵循此设置。骑行功率体重比仍使用W/kg。",
       "displayUnits": "显示单位",
@@ -1112,7 +1150,7 @@
       "trainingDataRequired": "请连接 {{intervalsLower}}，或导入至少一个骑行文件。",
       "unsafeBackend": "应用无法通过当前存储后端安全地存储该密钥。"
     },
-    "footerNote": "所有内容都会保留在 {{computer}} 上。",
+    "footerNote": "你的训练数据会保留在 {{computer}} 上。",
     "heading": "请先启用教练，再开始聊天",
     "import": {
       "available": "本地资料库导入：已导入 {{imported}} 项，已隔离 {{quarantined}} 项。教练可以访问活动及其数据流。",
@@ -1206,7 +1244,8 @@
         "missing": "请连接或导入骑行文件。",
         "notWorking": "已登录，但尚未生效",
         "rejected": "{{intervals}} 不再接受此登录。请重新登录以继续同步。",
-        "savedRides": "骑行已保存在 {{computer}} 上 · 连接后可同步新的骑行"
+        "savedRides": "骑行已保存在 {{computer}} 上 · 连接后可同步新的骑行",
+        "legacyKey": "请使用 {{intervals}} 登录以继续同步。你的骑行仍保留在 {{computer}} 上。"
       },
       "tooltip": {
         "body": "这是一个存有骑行记录的免费训练网站。{{product}} 从该网站读取记录，无需直接连接手表或码表厂商。需要一个已连接手表或码表的免费账号，然后在此登录。",
@@ -1217,7 +1256,29 @@
       },
       "waiting": "正在等待浏览器…",
       "waitingHint": "请在浏览器中完成操作。授权访问后，{{product}} 会自动继续。",
-      "signInAgain": "重新登录"
+      "signInAgain": "重新登录",
+      "signInShort": "登录",
+      "legacyTitle": "登录以继续同步",
+      "legacyHint": "{{product}} 不再使用粘贴的 API 密钥同步。请改用 {{intervals}} 登录。你的骑行、计划、回顾和备注仍保留在 {{computer}} 上。",
+      "signInAgainTitle": "重新登录 {{intervals}}",
+      "disclosure": {
+        "title": "{{product}} 会如何使用 {{intervals}}",
+        "reads": "读取你的骑行、健康状况数据、日历和运动设置，例如 FTP 和区间。",
+        "writes": "只写入你批准的训练课程和你确认的 FTP。",
+        "ai": "把回复所需的训练数据发送给教练使用的 AI，并受该服务条款约束。{{product}} 绝不会用你的数据训练 AI。",
+        "keeps": "你的骑行保留在 {{computer}} 上。你可以随时在此断开连接，或在 {{intervals}} 设置中移除 {{product}} 的访问权限。",
+        "privacy": "隐私政策"
+      }
+    },
+    "usage": {
+      "details": "我们发送的内容",
+      "later": "可随时在设置 › 隐私中更改。",
+      "managed": "由于此电脑上设置了 {{variable}}，使用数据已关闭。",
+      "notice": "{{product}} 会发送匿名使用数据，例如打开了哪些页面，以便我们了解需要改进的地方。绝不发送你的消息、计划、骑行或密钥。",
+      "off": "使用数据已关闭。仅每天发送一次状态信号，包含应用版本、OS 和一个随机 ID。",
+      "offNoCheckIn": "使用数据已关闭。每日状态信号也已关闭（{{variable}}）。",
+      "turnOff": "关闭",
+      "turnOn": "重新开启"
     }
   },
   "shell": {
@@ -1249,7 +1310,8 @@
         "now": "立即同步",
         "retry": "重试",
         "unavailable": "同步不可用",
-        "signInAgain": "重新登录"
+        "signInAgain": "重新登录",
+        "signIn": "登录"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -1260,7 +1322,8 @@
         "synced": "训练数据已同步",
         "syncing": "正在同步",
         "unavailable": "训练数据不可用",
-        "signInRejected": "{{intervals}} 需要重新登录"
+        "signInRejected": "{{intervals}} 需要重新登录",
+        "legacyKey": "登录 {{intervals}} 以继续同步"
       },
       "message": {
         "external": "{{message}}",
@@ -1456,6 +1519,8 @@
       "queueRemoveFailure": "无法移除此已保存的消息。请重试。",
       "responseFailure": "教练无法回复。请重试。",
       "responseStopped": "已停止回复。已生成的部分回复已保留。",
+      "retryAfterPlanCorrection": "如需重试，请先完成对计划回答的确认。",
+      "retryAfterPlanQuestions": "如需重试，请先回答计划问题，或选择“稍后”。",
       "retryMessage": "重试发送消息",
       "savedChoice": "已保存的选择",
       "working": "教练正在处理…",
@@ -1490,7 +1555,12 @@
       "evidence": "依据",
       "facts": "事实",
       "feedback": {
-        "applied": "更改已在本地应用。训练现已与确认的预览一致。",
+        "appliedLaterWeeks": "更改已应用到计划。它会在所在训练周发送时进入 intervals.icu。",
+        "appliedNotConnected": "更改已应用到计划。intervals.icu 未连接，因此没有发送任何内容。",
+        "appliedUnchanged": "更改已应用到计划。intervals.icu 上没有任何变化。",
+        "appliedWaiting": "更改已应用到计划。intervals.icu 上还没有此更改。",
+        "appliedWritten": "更改已应用。intervals.icu 现已有此更改。",
+        "appliedWrittenLaterWeeks": "更改已应用。已发送的周在 intervals.icu 上已有此更改；之后的周会在发送时获得。",
         "applyFailed": "无法应用此更改。训练和待确认的预览均未改变。",
         "applyUncertain": "无法确认更改结果。刷新后，日历将显示当前状态。",
         "cancelled": "更改已取消。训练未改变，预览保留在历史记录中。",
@@ -1853,6 +1923,17 @@
       "label": "与教练的对话",
       "request": "计划请求"
     },
+    "usage": {
+      "body": "例如打开了哪些页面，以便我们了解需要改进的地方。绝不发送你的消息、计划、骑行或密钥。",
+      "details": "我们发送的内容",
+      "later": "可随时在设置 › 隐私中更改。",
+      "off": "使用数据已关闭。仅每天发送一次状态信号，包含应用版本、OS 和一个随机 ID。",
+      "offNoCheckIn": "使用数据已关闭。每日状态信号也已关闭（{{variable}}）。",
+      "ok": "好的",
+      "title": "{{product}} 现在会发送匿名使用数据",
+      "turnOff": "关闭",
+      "undo": "撤销"
+    },
     "view": {
       "closeContext": "关闭",
       "confirmation": "训练更改需要你的确认。",
@@ -1969,6 +2050,7 @@
       "copy": {
         "changed": "已在 intervals.icu 中更改",
         "deleted": "已在 intervals.icu 中删除",
+        "keptAsYours": "已保留，归你所有",
         "moved": "已在 intervals.icu 中移至 {{date}}",
         "movedByYou": "已由你从{{weekday}}移来",
         "notSent": "未发送：intervals.icu 没有响应",
@@ -2028,6 +2110,14 @@
       "duration": {
         "hoursMinutes": "{{hours}}小时 {{minutes}}分钟",
         "minutes": "{{minutes}}分钟"
+      },
+      "ended": {
+        "kept_other": "{{count}} 次训练课程已保留，归你所有",
+        "removed_other": "已从 intervals.icu 移除 {{count}} 次训练课程",
+        "removedNone": "没有从 intervals.icu 移除任何训练课程",
+        "summary": "{{removed}}；{{kept}}。",
+        "summaryNoneKept": "{{removed}}。",
+        "title": "计划已结束"
       },
       "move": {
         "beingMoved": "{{name}}，正在移动",
@@ -2167,8 +2257,8 @@
         "weekGrows": "本周总时长增至 {{total}}。"
       },
       "workout": {
-        "ask": "请教练修改",
-        "askDraft": "请修改 {{day}} 的“{{name}}”：",
+        "ask": "请教练修改你的计划",
+        "askDraft": "请修改我{{weekday}}的训练课程：",
         "byFeel": "设置 FTP 之前按体感设定目标。",
         "close": "关闭",
         "export": "导出这一天的训练课程",
@@ -2421,7 +2511,9 @@
       "unknownCommand": "未知命令：{{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "用法：{{binaryName}} [command]\n\n命令：\n  {{setup}}                     通过交互式向导创建配置文件\n  {{version}}                   显示当前版本\n  {{addSender}}       授权 {{telegram}} 用户 ID 与机器人互动\n  {{removeSender}}    撤销之前授权的 {{telegram}} 用户 ID\n  {{listSenders}}              显示当前允许名单及已知候选对话\n  （无）                    启动教练智能体（{{telegram}} 或 CLI 模式）\n\n选项：\n  {{help}}                    显示此帮助信息",
       "usageUserid": "用法：{{binaryName}} {{command}} <userId>",
-      "userId": "  用户 ID：      {{capturedId}}"
+      "userId": "  用户 ID：      {{capturedId}}",
+      "usageNotice": "{{displayName}} 会发送匿名使用数据。绝不发送聊天内容或训练数据。关闭：{{telemetryVariable}} 或 {{doNotTrackVariable}}",
+      "usagePrivacy": "使用数据：匿名，绝不包含聊天内容或训练数据。关闭：{{telemetryVariable}} 或 {{doNotTrackVariable}}。发送的内容：{{url}}"
     },
     "update": {
       "installing": "正在安装 {{package}}…",
@@ -2644,7 +2736,14 @@
       "sent": "谢谢，我们已收到你的备注。",
       "tooLong": "请将备注控制在 {{limit}} 个字符以内。未发送任何内容。",
       "usage": "发送 /feedback，后接你的备注。例如：/feedback 计划界面不好读。"
-    }
+    },
+    "usage": {
+      "on": "[usage] 匿名使用数据已开启。不会发送消息内容或训练数据。关闭：{{telemetryVariable}} 或 {{doNotTrackVariable}}",
+      "off": "[usage] 使用数据已关闭（{{variable}}）。每日版本检查仍会运行。",
+      "offNoCheck": "[usage] 使用数据已关闭（{{variable}}）。每日版本检查也已关闭（{{checkVariable}}）。",
+      "ci": "[usage] 在 CI 上使用数据已关闭。"
+    },
+    "welcomeUsage": "此机器人会向 {{product}} 发送匿名使用数据，例如发送了多少条消息。绝不发送你写的内容、你的计划或你的骑行。运行此机器人的人可以将其关闭。"
   },
   "desktop": {
     "credentials": {

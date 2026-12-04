@@ -2815,6 +2815,11 @@ describe("disconnecting a sign-in Intervals.icu stopped accepting", () => {
       expect(disconnect).toBeEnabled();
 
       await user.click(within(trainingRow()).getByRole("button", { name: "Sign in again" }));
+      await user.click(
+        within(
+          document.querySelector<HTMLElement>('[data-setup-panel="training"]') ?? document.body,
+        ).getByRole("button", { name: "Sign in with Intervals.icu" }),
+      );
       await waitFor(() => expect(bridge.signInWithIntervals).toHaveBeenCalledOnce());
       expect(disconnect).toBeDisabled();
       expect(within(trainingRow()).getByRole("button", { name: "Sign in again" })).toBeDisabled();
