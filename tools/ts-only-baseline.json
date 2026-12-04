@@ -42,6 +42,7 @@
   "apps/desktop/smoke/security-smoke-environment.mjs",
   "apps/desktop/tests/fixtures/residency/tray-preload.cjs",
   "packages/coach/tests/fixtures/serve-fetch-stub.mjs",
+  "packages/core/tests/fixtures/usage-events-worker/worker.mjs",
   "packages/sport-cycling/tests/fixtures/forged-workout-worker.js",
   "packages/sport-cycling/tests/fixtures/stalled-workout-worker.js"
 ]
