@@ -48,7 +48,19 @@ export interface AllowlistEntry {
   readonly reason: string;
 }
 
-export const ALLOWLIST: Readonly<Record<string, AllowlistEntry>> = {};
+const USAGE_DISCLOSURE: AllowlistEntry = {
+  category: "legal",
+  reason: "Settings Privacy lists exactly what usage data is sent, as the privacy policy does",
+};
+
+export const ALLOWLIST: Readonly<Record<string, AllowlistEntry>> = {
+  "settings.privacy.sent.checkIn": USAGE_DISCLOSURE,
+  "settings.privacy.sent.replies": USAGE_DISCLOSURE,
+  "settings.privacy.sent.steps": USAGE_DISCLOSURE,
+  "settings.privacy.sent.telegram": USAGE_DISCLOSURE,
+  "settings.privacy.usage.managed": USAGE_DISCLOSURE,
+  "settings.privacy.usage.managedNoCheckIn": USAGE_DISCLOSURE,
+};
 
 export type UiCopyRule = "sentences" | "characters" | "words" | "jargon" | "allowlist";
 
