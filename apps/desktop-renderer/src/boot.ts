@@ -59,6 +59,7 @@ import { settleInitialSetupStatus } from "./initial-setup-status";
 import { createPlanController } from "./plan/controller";
 import { subscribePlanLibraryRefresh } from "./plan/library-refresh";
 import { tapUsageEvents } from "./usage-events/rpc-tap";
+import { tapTelegramUsageEvents } from "./usage-events/telegram-tap";
 import { startUsageEvents } from "./usage-events/wiring";
 
 export type Disposer = () => void;
@@ -396,22 +397,26 @@ export function bootRenderer(): Disposer {
     view: coachAdapter.view,
   });
   const telegramSettingsController = createTelegramSettingsController({
-    bridge: {
-      status: () => window.enduragentAuth.telegramStatus(),
-      pasteTokenFromClipboard: () => window.enduragentAuth.pasteTelegramTokenFromClipboard(),
-      enable: () => window.enduragentAuth.enableTelegram(),
-      disable: () => window.enduragentAuth.disableTelegram(),
-      remove: () => window.enduragentAuth.removeTelegram(),
-      reconcile: () => window.enduragentAuth.reconcileTelegram(),
-      removeWebhook: () => window.enduragentAuth.removeTelegramWebhook(),
-      beginPairing: () => window.enduragentAuth.beginTelegramPairing(),
-      cancelPairing: () => window.enduragentAuth.cancelTelegramPairing(),
-      acknowledgeGapWarning: () => window.enduragentAuth.acknowledgeTelegramGapWarning(),
-      listAllowedSenders: () => window.enduragentAuth.listTelegramAllowedSenders(),
-      addAllowedSender: (senderId) => window.enduragentAuth.addTelegramAllowedSender({ senderId }),
-      removeAllowedSender: (senderId) =>
-        window.enduragentAuth.removeTelegramAllowedSender({ senderId }),
-    },
+    bridge: tapTelegramUsageEvents(
+      {
+        status: () => window.enduragentAuth.telegramStatus(),
+        pasteTokenFromClipboard: () => window.enduragentAuth.pasteTelegramTokenFromClipboard(),
+        enable: () => window.enduragentAuth.enableTelegram(),
+        disable: () => window.enduragentAuth.disableTelegram(),
+        remove: () => window.enduragentAuth.removeTelegram(),
+        reconcile: () => window.enduragentAuth.reconcileTelegram(),
+        removeWebhook: () => window.enduragentAuth.removeTelegramWebhook(),
+        beginPairing: () => window.enduragentAuth.beginTelegramPairing(),
+        cancelPairing: () => window.enduragentAuth.cancelTelegramPairing(),
+        acknowledgeGapWarning: () => window.enduragentAuth.acknowledgeTelegramGapWarning(),
+        listAllowedSenders: () => window.enduragentAuth.listTelegramAllowedSenders(),
+        addAllowedSender: (senderId) =>
+          window.enduragentAuth.addTelegramAllowedSender({ senderId }),
+        removeAllowedSender: (senderId) =>
+          window.enduragentAuth.removeTelegramAllowedSender({ senderId }),
+      },
+      usageEvents.controller,
+    ),
     beginMutation: () => store.getState().beginSettingsMutation("telegram"),
     credentialMutationsBlocked: () =>
       credentialChangesBlocked(store.getState().settings.credentials, false),

@@ -80,11 +80,13 @@ fields listed here:
 | Past chats | `page_opened` |
 | Calendar | `page_opened`; `plan_created`; `change_set_decided` |
 | Activity review | `page_opened`; `activity_review_opened` |
-| Settings | `page_opened`; `provider_connected`; `intervals_connected` |
+| Settings | `page_opened`; `provider_connected`; `intervals_connected`; `telegram_bot_connected` (a Telegram bot token is saved); `telegram_paired` (the bot is paired with your Telegram account); `telegram_disconnected` (the bot is removed) |
+| Telegram bot the app runs | `app_opened`; `conversation_started`; `message_sent` (a count, never the text); `coach_reply_finished` (the same fields as in Chat); `telegram_command_used` (only `status`, `workout`, `plan`, `review`, `sync`, `feedback` or `other`) |
 
-Events never contain what you or the coach write, your Plan, rides or other training data, keys,
-tokens, passwords, your name or your email. Our server derives your country from the IP address
-and then drops the IP.
+`telegram_command_used` never carries what follows the command, and any other command, such as
+`/start`, is sent as `other`. Events never contain what you or the coach write, your Plan, rides
+or other training data, keys, tokens, passwords, bot names, Telegram user IDs, your name or your
+email. Our server derives your country from the IP address and then drops the IP.
 
 ### Tracing (off by default)
 

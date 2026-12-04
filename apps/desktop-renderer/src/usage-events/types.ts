@@ -29,7 +29,10 @@ export type RendererUsageEvent = Extract<
       | "message_sent"
       | "plan_created"
       | "change_set_decided"
-      | "activity_review_opened";
+      | "activity_review_opened"
+      | "telegram_bot_connected"
+      | "telegram_paired"
+      | "telegram_disconnected";
   }
 >;
 

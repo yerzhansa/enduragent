@@ -317,6 +317,9 @@ describe("desktop usage events contract", () => {
       plan_created: true,
       change_set_decided: true,
       activity_review_opened: true,
+      telegram_bot_connected: true,
+      telegram_paired: true,
+      telegram_disconnected: true,
     };
     expect(Object.keys(rendererNames).sort()).toEqual([...RENDERER_USAGE_EVENTS].sort());
   });
@@ -353,6 +356,14 @@ describe("desktop usage events contract", () => {
     });
     expect(
       parseRendererUsageEvent({ name: "change_set_decided", properties: { decision: "approved" } }),
+    ).toBeUndefined();
+
+    for (const name of ["telegram_bot_connected", "telegram_paired", "telegram_disconnected"]) {
+      expect(parseRendererUsageEvent({ name })).toEqual({ name, properties: {} });
+      expect(parseRendererUsageEvent({ name, properties: { username: "bot" } })).toBeUndefined();
+    }
+    expect(
+      parseRendererUsageEvent({ name: "telegram_command_used", properties: { command: "plan" } }),
     ).toBeUndefined();
   });
 });
