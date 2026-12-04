@@ -26,7 +26,11 @@ async function headerButtons(page: Page): Promise<readonly HeaderButton[]> {
   );
 }
 
-async function resizeTo(page: Page, setViewport: (w: number, h: number) => Promise<void>, width: number) {
+async function resizeTo(
+  page: Page,
+  setViewport: (w: number, h: number) => Promise<void>,
+  width: number,
+) {
   await setViewport(width, 820);
   await page.setViewportSize({ width, height: 820 });
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
@@ -63,36 +67,40 @@ test.describe("Calendar header", () => {
           const at = `${width}px window, header reads "${reads}"`;
 
           const first = buttons.findIndex((button) => button.name === STEPPER[0]);
-          expect.soft(
-            buttons.slice(first, first + STEPPER.length).map((button) => button.name),
-            `${at}: the date stepper is split; Previous week, Today and Next week must sit side by side`,
-          ).toEqual([...STEPPER]);
-          expect.soft(
-            buttons.at(-1)?.name,
-            `${at}: Next week must be the last control on the right`,
-          ).toBe("Next week");
+          expect
+            .soft(
+              buttons.slice(first, first + STEPPER.length).map((button) => button.name),
+              `${at}: the date stepper is split; Previous week, Today and Next week must sit side by side`,
+            )
+            .toEqual([...STEPPER]);
+          expect
+            .soft(buttons.at(-1)?.name, `${at}: Next week must be the last control on the right`)
+            .toBe("Next week");
 
           const planDetails = buttons.find((button) => button.name === "Plan details");
           const previous = buttons.find((button) => button.name === "Previous week");
           const today = buttons.find((button) => button.name === "Today");
           if (planDetails === undefined || previous === undefined || today === undefined)
             throw new Error(`${at}: a header control is missing`);
-          expect.soft(
-            planDetails.right,
-            `${at}: Plan details must sit left of the date stepper`,
-          ).toBeLessThan(previous.left);
-          expect.soft(
-            previous.left - planDetails.right,
-            `${at}: Plan details must stand clearly apart from the date stepper`,
-          ).toBeGreaterThanOrEqual(2 * (today.left - previous.right));
+          expect
+            .soft(planDetails.right, `${at}: Plan details must sit left of the date stepper`)
+            .toBeLessThan(previous.left);
+          expect
+            .soft(
+              previous.left - planDetails.right,
+              `${at}: Plan details must stand clearly apart from the date stepper`,
+            )
+            .toBeGreaterThanOrEqual(2 * (today.left - previous.right));
         }
 
         await details.focus();
         await page.keyboard.press("Tab");
-        await expect.soft(
-          page.getByRole("button", { name: "Previous week", exact: true }),
-          "Tab from Plan details must move to Previous week, in the order the athlete sees",
-        ).toBeFocused();
+        await expect
+          .soft(
+            page.getByRole("button", { name: "Previous week", exact: true }),
+            "Tab from Plan details must move to Previous week, in the order the athlete sees",
+          )
+          .toBeFocused();
 
         await details.click();
         await expect(
