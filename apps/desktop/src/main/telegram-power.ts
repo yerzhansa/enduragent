@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 import { constants, type Stats } from "node:fs";
 import { lstat, mkdir, open, readdir, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { AthleteHomeIdentitySchema, type AthleteHomeIdentity } from "@enduragent/coach-contract";
+import {
+  AthleteHomeIdentitySchema,
+  TelegramChannelStatusSchema,
+  type AthleteHomeIdentity,
+} from "@enduragent/coach-contract";
 import type { PowerMonitor } from "electron";
 import {
   assertWindowsPrivateDirectoryStable,
@@ -82,7 +86,16 @@ interface TelegramPollingHealthObservation {
   readonly lastSuccessfulPollAt: string | null;
 }
 
+type TelegramPollingHold =
+  | Readonly<{ state: "released" }>
+  | Readonly<{ state: "held" }>
+  | Readonly<{ state: "retrying"; delayMs: number; timer: NodeJS.Timeout }>;
+
 const CLEAR_WARNING: TelegramGapWarning = Object.freeze({ state: "clear" });
+const RELEASED: TelegramPollingHold = Object.freeze({ state: "released" });
+const HELD: TelegramPollingHold = Object.freeze({ state: "held" });
+const RESUME_RETRY_FIRST_DELAY_MS = 1_000;
+const RESUME_RETRY_MAX_DELAY_MS = 60_000;
 
 function permissions(mode: number): number {
   return mode & 0o777;
@@ -114,6 +127,11 @@ function pollingHealth(value: unknown): TelegramPollingHealthObservation | undef
     state: channel.state,
     lastSuccessfulPollAt,
   };
+}
+
+function isControlFailure(value: unknown): boolean {
+  if (!record(value) || !record(value.channel) || value.channel.state !== "failed") return false;
+  return !TelegramChannelStatusSchema.safeParse(value.channel).success;
 }
 
 function assertOwner(metadata: Stats, mode: number): void {
@@ -360,7 +378,7 @@ export function createDesktopTelegramPowerLifecycle(
   let closed = false;
   let closePromise: Promise<void> | undefined;
   let scopeMismatch = false;
-  let transientStopOutstanding = false;
+  let hold: TelegramPollingHold = RELEASED;
 
   const report = (failure: TelegramPowerFailure): void => {
     try {
@@ -457,9 +475,13 @@ export function createDesktopTelegramPowerLifecycle(
       return undefined;
     }
   };
+  const setHold = (next: TelegramPollingHold): void => {
+    if (hold.state === "retrying") clearTimeout(hold.timer);
+    hold = next;
+  };
   const stopPolling = async (): Promise<void> => {
     if (closed) return;
-    transientStopOutstanding = true;
+    setHold(HELD);
     try {
       const result = await input.controller.stopPolling();
       if (pollingHealth(result)?.state === "failed") report("stop-polling");
@@ -467,18 +489,32 @@ export function createDesktopTelegramPowerLifecycle(
       report("stop-polling");
     }
   };
+  const resumeFailed = (): void => {
+    report("resume-polling");
+    if (closed) return;
+    const delayMs =
+      hold.state === "retrying"
+        ? Math.min(hold.delayMs * 2, RESUME_RETRY_MAX_DELAY_MS)
+        : RESUME_RETRY_FIRST_DELAY_MS;
+    const retrying = {
+      state: "retrying",
+      delayMs,
+      timer: setTimeout(() => {
+        void serialize(() => retryResume(retrying));
+      }, delayMs),
+    } as const;
+    retrying.timer.unref();
+    setHold(retrying);
+  };
   const resumePolling = async (duringClose = false): Promise<unknown> => {
     if (closed && !duringClose) return undefined;
     try {
       const result = await input.controller.resumePolling();
-      if (pollingHealth(result)?.state === "failed") {
-        report("resume-polling");
-        return result;
-      }
-      transientStopOutstanding = false;
+      if (isControlFailure(result)) resumeFailed();
+      else setHold(RELEASED);
       return result;
     } catch {
-      report("resume-polling");
+      resumeFailed();
       return undefined;
     }
   };
@@ -579,6 +615,19 @@ export function createDesktopTelegramPowerLifecycle(
       warningDetectedAt,
     });
   };
+  const resumeAndObserve = async (observationTime: string): Promise<TelegramGapWarning> => {
+    const reconciled = await resumePolling();
+    if (closed) return cached;
+    return (
+      (await applyPollingHealth(reconciled, observationTime)) ?? refreshOpenGap(observationTime)
+    );
+  };
+  const retryResume = async (scheduled: TelegramPollingHold): Promise<void> => {
+    if (closed || hold !== scheduled) return;
+    const retriedAt = observedAt();
+    if (retriedAt === undefined) return;
+    await resumeAndObserve(retriedAt);
+  };
   const recover = async (): Promise<TelegramGapWarning> => {
     if (closed) return cached;
     const state = await readState();
@@ -590,9 +639,7 @@ export function createDesktopTelegramPowerLifecycle(
     if (closed) return cached;
     await stopPolling();
     if (closed) return cached;
-    const reconciled = await resumePolling();
-    if (closed) return cached;
-    return (await applyPollingHealth(reconciled, recoveredAt)) ?? refreshOpenGap(recoveredAt);
+    return resumeAndObserve(recoveredAt);
   };
   const onSuspend = (): void => {
     const suspendedAt = observedAt();
@@ -626,12 +673,7 @@ export function createDesktopTelegramPowerLifecycle(
       if (closed) return;
       await stopPolling();
       if (closed) return;
-      const reconciled = await resumePolling();
-      if (closed) return;
-      if ((await applyPollingHealth(reconciled, resumedAt)) === undefined) {
-        if (closed) return;
-        await refreshOpenGap(resumedAt);
-      }
+      await resumeAndObserve(resumedAt);
     });
   };
 
@@ -683,6 +725,7 @@ export function createDesktopTelegramPowerLifecycle(
     close() {
       if (closePromise !== undefined) return closePromise;
       closed = true;
+      if (hold.state === "retrying") setHold(HELD);
       if (started) {
         input.powerMonitor.off("suspend", onSuspend);
         input.powerMonitor.off("resume", onResume);
@@ -690,7 +733,7 @@ export function createDesktopTelegramPowerLifecycle(
       const queued = pending;
       closePromise = (async () => {
         await queued;
-        if (transientStopOutstanding) await resumePolling(true);
+        if (hold.state !== "released") await resumePolling(true);
       })();
       return closePromise;
     },

@@ -196,3 +196,145 @@ describe("Telegram after the computer wakes", () => {
     await test.coordinator.close();
   });
 });
+
+function powerMonitorStub(): EventEmitter & TelegramPowerMonitorPort {
+  return new EventEmitter() as EventEmitter & TelegramPowerMonitorPort;
+}
+
+function controller() {
+  return {
+    stopPolling: vi.fn<() => Promise<unknown>>(async () => undefined),
+    resumePolling: vi.fn<() => Promise<unknown>>(async () => undefined),
+    status: vi.fn<() => Promise<unknown>>(async () => undefined),
+  };
+}
+
+describe("Telegram power lifecycle after a failed resume on wake", () => {
+  const MINUTE_MS = 60_000;
+
+  async function wakeWithFailingResume(telegram: ReturnType<typeof controller>) {
+    const base = await mkdtemp(join(tmpdir(), "telegram-resume-after-wake-"));
+    scratch.push(base);
+    const files = {
+      root: join(base, "telegram"),
+      athleteHome: AthleteHomeIdentitySchema.parse(join(base, "athlete")),
+    };
+    const powerMonitor = powerMonitorStub();
+    let id = 0;
+    const failures: string[] = [];
+    const lifecycle = createDesktopTelegramPowerLifecycle({
+      ...files,
+      powerMonitor,
+      controller: telegram,
+      now: () => Date.parse("1998-08-01T06:00:00.000Z"),
+      createId: () => `state-${++id}`,
+      reportFailure: (failure) => failures.push(failure),
+    });
+    await lifecycle.start();
+    powerMonitor.emit("suspend");
+    await lifecycle.warning();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    powerMonitor.emit("resume");
+    await lifecycle.warning();
+    return { lifecycle, powerMonitor, failures };
+  }
+
+  async function advance(lifecycle: { warning(): Promise<unknown> }, ms: number): Promise<void> {
+    await vi.advanceTimersByTimeAsync(ms);
+    await lifecycle.warning();
+  }
+
+  it("retries a failed resume, waiting twice as long each time up to a minute, until it works", async () => {
+    const telegram = controller();
+    telegram.resumePolling.mockRejectedValue(new Error("synthetic coach socket refused"));
+    const { lifecycle, failures } = await wakeWithFailingResume(telegram);
+    expect(telegram.resumePolling).toHaveBeenCalledOnce();
+
+    for (const delayMs of [1_000, 2_000, 4_000, 8_000, 16_000, 32_000, 60_000, 60_000]) {
+      const attempts = telegram.resumePolling.mock.calls.length;
+      await advance(lifecycle, delayMs - 1);
+      expect(telegram.resumePolling).toHaveBeenCalledTimes(attempts);
+      await advance(lifecycle, 1);
+      expect(telegram.resumePolling).toHaveBeenCalledTimes(attempts + 1);
+    }
+    expect(failures.filter((failure) => failure === "resume-polling")).toHaveLength(9);
+
+    telegram.resumePolling.mockResolvedValue({
+      channel: { desiredState: "enabled", state: "online" },
+    });
+    await advance(lifecycle, MINUTE_MS);
+    expect(telegram.resumePolling).toHaveBeenCalledTimes(10);
+    await advance(lifecycle, 10 * MINUTE_MS);
+    expect(telegram.resumePolling).toHaveBeenCalledTimes(10);
+    await lifecycle.close();
+    expect(telegram.resumePolling).toHaveBeenCalledTimes(10);
+  });
+
+  it("retries a resume that the desktop could not deliver to the coach", async () => {
+    const telegram = controller();
+    telegram.resumePolling.mockResolvedValueOnce({
+      channel: { desiredState: "enabled", state: "failed", errorCode: "telegram-control-failed" },
+    });
+    const { lifecycle } = await wakeWithFailingResume(telegram);
+
+    await advance(lifecycle, 10 * MINUTE_MS);
+    expect(telegram.resumePolling).toHaveBeenCalledTimes(2);
+    await lifecycle.close();
+  });
+
+  it("does not retry when the coach answers the resume with its own start failure", async () => {
+    const telegram = controller();
+    telegram.resumePolling.mockResolvedValueOnce({
+      channel: { desiredState: "enabled", state: "failed", errorCode: "telegram-start-failed" },
+    });
+    const { lifecycle } = await wakeWithFailingResume(telegram);
+
+    await advance(lifecycle, 10 * MINUTE_MS);
+    expect(telegram.resumePolling).toHaveBeenCalledOnce();
+    await lifecycle.close();
+    expect(telegram.resumePolling).toHaveBeenCalledOnce();
+  });
+
+  it("stops retrying once a resume finds Telegram turned off", async () => {
+    const telegram = controller();
+    telegram.resumePolling
+      .mockRejectedValueOnce(new Error("synthetic coach socket refused"))
+      .mockResolvedValue({ channel: { desiredState: "disabled", state: "disabled" } });
+    const { lifecycle } = await wakeWithFailingResume(telegram);
+
+    await advance(lifecycle, 10 * MINUTE_MS);
+    expect(telegram.resumePolling).toHaveBeenCalledTimes(2);
+    await lifecycle.close();
+    expect(telegram.resumePolling).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops retrying when the computer sleeps again and resumes on the next wake", async () => {
+    const telegram = controller();
+    telegram.resumePolling.mockRejectedValueOnce(new Error("synthetic coach socket refused"));
+    const { lifecycle, powerMonitor } = await wakeWithFailingResume(telegram);
+
+    powerMonitor.emit("suspend");
+    await advance(lifecycle, 10 * MINUTE_MS);
+    expect(telegram.stopPolling).toHaveBeenCalledTimes(3);
+    expect(telegram.resumePolling).toHaveBeenCalledOnce();
+
+    powerMonitor.emit("resume");
+    await lifecycle.warning();
+    expect(telegram.resumePolling).toHaveBeenCalledTimes(2);
+    await advance(lifecycle, 10 * MINUTE_MS);
+    expect(telegram.resumePolling).toHaveBeenCalledTimes(2);
+    await lifecycle.close();
+  });
+
+  it("stops retrying when closed, after one last resume", async () => {
+    const telegram = controller();
+    telegram.resumePolling.mockRejectedValue(new Error("synthetic coach socket refused"));
+    const { lifecycle } = await wakeWithFailingResume(telegram);
+
+    await lifecycle.close();
+    expect(telegram.resumePolling).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(10 * MINUTE_MS);
+    expect(telegram.resumePolling).toHaveBeenCalledTimes(2);
+  });
+});
