@@ -208,15 +208,28 @@ describe("desktop-hosted bot usage", () => {
     writeDesktopUsageEventsState(root, { sharing: true, noticeAcknowledged: true });
     usage.recorder.record({ name: "conversation_started" });
     await usage.settled();
-    expect(sent.map((body) => body.event)).toEqual(["message_sent", "conversation_started"]);
+    expect(sent.map((body) => body.event)).toEqual(["conversation_started"]);
     expect(sent[0]).toMatchObject({ surface: "telegram-desktop" });
     expect(sent[0]).not.toHaveProperty("os");
 
     writeDesktopUsageEventsState(root, { sharing: false, noticeAcknowledged: true });
     usage.recorder.record({ name: "message_sent" });
     await usage.settled();
-    expect(sent).toHaveLength(2);
+    expect(sent).toHaveLength(1);
     expect(usage.sharing()).toBe(false);
+  });
+
+  it("never holds events while the notice is unanswered, so Turn off and back on sends none of them", async () => {
+    const root = home();
+    const { usage, sent } = bot(root);
+    usage.recorder.record({ name: "app_opened" });
+    usage.recorder.record({ name: "message_sent" });
+    writeDesktopUsageEventsState(root, { sharing: false, noticeAcknowledged: true });
+    writeDesktopUsageEventsState(root, { sharing: true, noticeAcknowledged: true });
+    usage.recorder.record({ name: "conversation_started" });
+    await usage.settled();
+    expect(sent.map((body) => body.event)).toEqual(["conversation_started"]);
+    usage.close();
   });
 
   it("drops an event already queued when the Desktop switch turns off before it is sent", async () => {

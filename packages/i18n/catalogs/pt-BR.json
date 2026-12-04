@@ -699,6 +699,40 @@
       "title": "Paleta"
     },
     "preferences": "Preferências",
+    "privacy": {
+      "bot": "A opção também vale para o bot do Telegram que este aplicativo executa.",
+      "more": "Lista completa na página de privacidade",
+      "never": {
+        "keys": "Chaves de API, tokens de login ou senhas",
+        "messages": "O que você ou o treinador escrevem",
+        "name": "Seu nome ou e-mail. Não existe conta do {{product}}.",
+        "plan": "Seu plano",
+        "title": "Nunca enviado",
+        "training": "Suas pedaladas, potência, frequência cardíaca ou outros dados de treino"
+      },
+      "sent": {
+        "checkIn": "Uma vez por dia, mesmo com esta opção desativada: um sinal com a versão do aplicativo, seu OS e um ID aleatório",
+        "fields": "Com cada um deles: um ID de instalação aleatório, a versão do aplicativo, seu OS e seu país",
+        "freeModel": "Quando um modelo gratuito é oferecido e quando ele é usado",
+        "ip": "Seu país vem do seu endereço IP. Nosso servidor o lê e depois apaga o IP.",
+        "messages": "Quantas mensagens você envia, nunca o que elas dizem",
+        "pages": "Quando o aplicativo abre e quais páginas você abre",
+        "replies": "Para cada resposta do treinador: o provedor e o modelo, o tamanho em tokens, quanto tempo levou e se foi concluída",
+        "steps": "Quando você conecta um provedor de IA ou o intervals.icu, inicia um chat, cria um plano, aprova ou rejeita alterações nos treinos ou abre a Revisão de atividades",
+        "telegram": "Quando você conecta, pareia ou remove um bot do Telegram, e quais comandos do bot você usa, nunca o que digita depois deles",
+        "title": "O que enviamos"
+      },
+      "title": "Privacidade",
+      "usage": {
+        "managed": "Desativado porque {{variable}} está definida neste computador. Só um sinal diário continua sendo enviado. Altere isso fora do {{product}}.",
+        "managedNoCheckIn": "Desativado porque {{variable}} está definida neste computador. O sinal diário também está desativado ({{checkInVariable}}). Altere isso fora do {{product}}.",
+        "off": "Desativado. Só um sinal diário continua sendo enviado: a versão do aplicativo, seu OS e um ID aleatório.",
+        "offNoCheckIn": "Desativado. O sinal diário também está desativado ({{variable}}).",
+        "on": "Contagens anônimas que nos mostram o que melhorar.",
+        "title": "Compartilhar dados de uso"
+      },
+      "where": "Os dados passam pelo nosso servidor até o PostHog, nos EUA."
+    },
     "saving": "Salvando…",
     "spend": {
       "amount": "${{amount}}",
@@ -1121,7 +1155,7 @@
       "trainingDataRequired": "Conecte {{intervalsLower}} ou importe pelo menos um arquivo de pedalada.",
       "unsafeBackend": "O aplicativo não consegue armazenar essa chave com segurança no sistema de armazenamento atual."
     },
-    "footerNote": "Tudo fica em {{computer}}.",
+    "footerNote": "Seus dados de treino ficam em {{computer}}.",
     "heading": "Configure seu treinador para poder conversar",
     "import": {
       "available": "Importação da biblioteca local: {{imported}} importados. {{quarantined}} em quarentena. O acesso do treinador às atividades e às séries de dados está disponível.",
@@ -1241,6 +1275,16 @@
         "keeps": "Mantém suas pedaladas em {{computer}}. Desconecte aqui quando quiser ou remova o acesso do {{product}} nas configurações do {{intervals}}.",
         "privacy": "Política de privacidade"
       }
+    },
+    "usage": {
+      "details": "O que enviamos",
+      "later": "Você pode mudar isso a qualquer momento em Configurações › Privacidade.",
+      "managed": "Os dados de uso estão desativados porque {{variable}} está definida neste computador.",
+      "notice": "O {{product}} envia dados de uso anônimos, como as páginas que você abre, para sabermos o que melhorar. Ele nunca envia suas mensagens, seu plano, suas pedaladas ou suas chaves.",
+      "off": "Os dados de uso estão desativados. Só um sinal diário continua sendo enviado: a versão do aplicativo, seu OS e um ID aleatório.",
+      "offNoCheckIn": "Os dados de uso estão desativados. O sinal diário também está desativado ({{variable}}).",
+      "turnOff": "Desativar",
+      "turnOn": "Reativar"
     }
   },
   "shell": {
@@ -1893,6 +1937,17 @@
       },
       "label": "Conversa com o treinador",
       "request": "Solicitação ao Plano"
+    },
+    "usage": {
+      "body": "Como as páginas que você abre, para sabermos o que melhorar. Nunca suas mensagens, seu plano, suas pedaladas ou suas chaves.",
+      "details": "O que enviamos",
+      "later": "Mude isso a qualquer momento em Configurações › Privacidade.",
+      "off": "Os dados de uso estão desativados. Só um sinal diário continua sendo enviado: a versão do aplicativo, seu OS e um ID aleatório.",
+      "offNoCheckIn": "Os dados de uso estão desativados. O sinal diário também está desativado ({{variable}}).",
+      "ok": "OK",
+      "title": "O {{product}} agora envia dados de uso anônimos",
+      "turnOff": "Desativar",
+      "undo": "Desfazer"
     },
     "view": {
       "closeContext": "Fechar",

@@ -398,6 +398,40 @@
       "unavailable": "Preferencia de idioma no disponible"
     },
     "preferences": "Preferencias",
+    "privacy": {
+      "bot": "El interruptor también se aplica al bot de Telegram que ejecuta esta aplicación.",
+      "more": "Lista completa en la página de privacidad",
+      "never": {
+        "keys": "Claves de API, tokens de inicio de sesión o contraseñas",
+        "messages": "Lo que tú o el entrenador escribís",
+        "name": "Tu nombre o tu correo electrónico. No existe ninguna cuenta de {{product}}.",
+        "plan": "Tu plan",
+        "title": "Nunca se envía",
+        "training": "Tus salidas, potencia, frecuencia cardiaca u otros datos de entrenamiento"
+      },
+      "sent": {
+        "checkIn": "Una vez al día, incluso con este interruptor desactivado: una señal con la versión de la aplicación, tu OS y un ID aleatorio",
+        "fields": "Con cada uno de estos datos: un ID de instalación aleatorio, la versión de la aplicación, tu OS y tu país",
+        "freeModel": "Cuándo se ofrece un modelo gratuito y cuándo se usa",
+        "ip": "Tu país se obtiene de tu dirección IP. Nuestro servidor la lee y luego borra la IP.",
+        "messages": "Cuántos mensajes envías, nunca lo que dicen",
+        "pages": "Cuándo se abre la aplicación y qué páginas abres",
+        "replies": "Por cada respuesta del entrenador: el proveedor y el modelo, su longitud en tokens, cuánto tardó y si terminó",
+        "steps": "Cuándo conectas un proveedor de IA o intervals.icu, inicias un chat, creas un plan, apruebas o rechazas cambios de entrenamientos, o abres Revisión de actividades",
+        "telegram": "Cuando conectas, vinculas o quitas un bot de Telegram, y qué comandos del bot usas, nunca lo que escribes después",
+        "title": "Qué enviamos"
+      },
+      "title": "Privacidad",
+      "usage": {
+        "managed": "Desactivado porque {{variable}} está definida en este ordenador. Solo se sigue enviando una señal diaria. Cámbialo fuera de {{product}}.",
+        "managedNoCheckIn": "Desactivado porque {{variable}} está definida en este ordenador. La señal diaria también está desactivada ({{checkInVariable}}). Cámbialo fuera de {{product}}.",
+        "off": "Desactivado. Solo se sigue enviando una señal diaria: la versión de la aplicación, tu OS y un ID aleatorio.",
+        "offNoCheckIn": "Desactivado. La señal diaria también está desactivada ({{variable}}).",
+        "on": "Recuentos anónimos que nos muestran qué mejorar.",
+        "title": "Compartir datos de uso"
+      },
+      "where": "Los datos pasan por nuestro servidor hasta PostHog, en EE. UU."
+    },
     "units": {
       "detail": "La distancia y la masa corporal siguen este ajuste. La relación potencia-peso en ciclismo se mantiene en W/kg.",
       "displayUnits": "Unidades de visualización",
@@ -1121,7 +1155,7 @@
       "trainingDataRequired": "Conecta {{intervalsLower}} o importa al menos un archivo de salida.",
       "unsafeBackend": "La aplicación no puede guardar esa clave de forma segura con el sistema de almacenamiento actual."
     },
-    "footerNote": "Todo se queda en {{computer}}.",
+    "footerNote": "Tus datos de entrenamiento se quedan en {{computer}}.",
     "heading": "Pon en marcha tu entrenador antes de chatear",
     "import": {
       "available": "Importación a la biblioteca local: {{imported}} importados. {{quarantined}} en cuarentena. El entrenador puede acceder a las actividades y a sus series de datos.",
@@ -1241,6 +1275,16 @@
         "keeps": "Mantiene tus salidas en {{computer}}. Desconecta aquí cuando quieras o quita el acceso de {{product}} en tus ajustes de {{intervals}}.",
         "privacy": "Política de privacidad"
       }
+    },
+    "usage": {
+      "details": "Qué enviamos",
+      "later": "Puedes cambiarlo cuando quieras en Ajustes › Privacidad.",
+      "managed": "Los datos de uso están desactivados porque {{variable}} está definida en este ordenador.",
+      "notice": "{{product}} envía datos de uso anónimos, como qué páginas abres, para que podamos ver qué mejorar. Nunca envía tus mensajes, tu plan, tus salidas ni tus claves.",
+      "off": "Los datos de uso están desactivados. Solo se sigue enviando una señal diaria: la versión de la aplicación, tu OS y un ID aleatorio.",
+      "offNoCheckIn": "Los datos de uso están desactivados. La señal diaria también está desactivada ({{variable}}).",
+      "turnOff": "Desactivar",
+      "turnOn": "Volver a activar"
     }
   },
   "shell": {
@@ -1893,6 +1937,17 @@
       },
       "label": "Conversación con el entrenador",
       "request": "Solicitud de plan"
+    },
+    "usage": {
+      "body": "Como qué páginas abres, para que podamos ver qué mejorar. Nunca tus mensajes, tu plan, tus salidas ni tus claves.",
+      "details": "Qué enviamos",
+      "later": "Cámbialo cuando quieras en Ajustes › Privacidad.",
+      "off": "Los datos de uso están desactivados. Solo se sigue enviando una señal diaria: la versión de la aplicación, tu OS y un ID aleatorio.",
+      "offNoCheckIn": "Los datos de uso están desactivados. La señal diaria también está desactivada ({{variable}}).",
+      "ok": "Aceptar",
+      "title": "{{product}} ahora envía datos de uso anónimos",
+      "turnOff": "Desactivar",
+      "undo": "Deshacer"
     },
     "view": {
       "closeContext": "Cerrar",

@@ -88,6 +88,11 @@ interface EnduragentAuth {
     enabled: boolean,
   ): Promise<import("./calendar/settings-controller").StartAtLoginReply>;
   onUpdateState(listener: (state: DesktopUpdateState) => void): () => void;
+  readUsageEvents(): Promise<import("./usage-events/types").UsageEventsView>;
+  changeUsageEvents(
+    change: import("./usage-events/types").UsageEventsChange,
+  ): Promise<import("./usage-events/types").UsageEventsView>;
+  recordUsageEvent(event: import("./usage-events/types").RendererUsageEvent): Promise<void>;
   submitAthleteFeedback(input: {
     readonly text: string;
   }): Promise<

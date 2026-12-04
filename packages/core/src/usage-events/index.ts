@@ -18,6 +18,7 @@ export type {
 } from "./client.js";
 export { coachReplyFinishedEvent, usagePortWithCoachReplies } from "./coach-reply.js";
 export {
+  createDesktopDaemonUsage,
   createDesktopHostedBotUsage,
   createDesktopUsageEvents,
   DESKTOP_SHARING_SWITCH_LABEL,
@@ -40,6 +41,7 @@ export {
 export type { DesktopUsageEventsState, DesktopUsageEventsStateRead } from "./desktop-state.js";
 export {
   CONTINUOUS_INTEGRATION_VARIABLES,
+  continuousIntegrationVariable,
   isContinuousIntegration,
   resolveUsageEventsEndpoint,
   resolveUsageEventsGate,
@@ -50,6 +52,11 @@ export {
   USAGE_EVENTS_TELEMETRY_VARIABLE,
 } from "./gate.js";
 export type { UsageEventsEnvironment, UsageEventsGate } from "./gate.js";
+export {
+  turnRecordingUsageLedgerPort,
+  usagePortWithTurnRecorder,
+  withUsageTurnRecorder,
+} from "./turn-recorder.js";
 export {
   hashUsageInstallId,
   readOrCreateUsageInstallId,

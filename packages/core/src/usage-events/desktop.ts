@@ -36,6 +36,7 @@ export interface DesktopUsageEventsStatus {
 export interface DesktopUsageEvents extends UsageEventRecorder {
   status(): DesktopUsageEventsStatus;
   acknowledgeNotice(): DesktopUsageEventsStatus;
+  markNoticeSeen(): DesktopUsageEventsStatus;
   setSharing(sharing: boolean): DesktopUsageEventsStatus;
   settled(): Promise<void>;
   stats(): UsageEventClientStats;
@@ -89,11 +90,38 @@ export function createDesktopUsageEvents(input: CreateDesktopUsageEventsInput): 
     record: (event: UsageEvent) => client.record(event),
     status,
     acknowledgeNotice: () => update({ ...state, noticeAcknowledged: true }),
+    markNoticeSeen: () => {
+      client.dropBuffered();
+      return update({ ...state, noticeAcknowledged: true });
+    },
     setSharing: (sharing) => update({ ...state, sharing }),
     settled: () => client.settled(),
     stats: () => client.stats(),
     close: () => client.close(),
   };
+}
+
+export function createDesktopDaemonUsage(input: {
+  readonly homeRoot: string;
+  readonly appVersion: string;
+  readonly platform: string;
+  readonly env: UsageEventsEnvironment;
+  readonly request?: UsageEventRequest;
+}): UsageEventRecorder & { close(): void } {
+  const gate = resolveUsageEventsGate(input.env);
+  const client = createUsageEventClient({
+    surface: "desktop",
+    appVersion: input.appVersion,
+    os: usageEventOsForPlatform(input.platform),
+    endpoint: resolveUsageEventsEndpoint({ official: false, env: input.env }),
+    installId: () => readOrCreateUsageInstallId(input.homeRoot),
+    consent: () => {
+      const consent = desktopUsageConsent(gate, readDesktopUsageEventsState(input.homeRoot).state);
+      return consent === "granted" ? "granted" : "denied";
+    },
+    request: input.request,
+  });
+  return { record: (event) => client.record(event), close: () => client.close() };
 }
 
 export interface DesktopHostedBotUsage {
@@ -119,7 +147,7 @@ export function createDesktopHostedBotUsage(input: {
     appVersion: input.appVersion,
     endpoint,
     installId: () => readOrCreateUsageInstallId(input.homeRoot),
-    consent,
+    consent: () => (consent() === "granted" ? "granted" : "denied"),
     request: input.request,
   });
   return {
