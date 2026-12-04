@@ -35,6 +35,7 @@
     "check:codex-schema": "tsx tools/check-codex-schema.ts",
     "check:bundled-markdown-eol": "tsx tools/check-bundled-markdown-eol.ts",
     "check:code-quality": "tsx tools/check-code-quality.ts",
+    "check:ui-copy": "tsx tools/check-ui-copy.ts",
     "desktop-release:transaction": "tsx tools/desktop-release-transaction.ts",
     "release-version": "changeset version && tsx tools/bump-binaries-to-calver.ts",
     "snapshot:section-11": "tsx tools/snapshot-section-11.ts",
