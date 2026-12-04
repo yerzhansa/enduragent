@@ -554,6 +554,49 @@ describe("training context units after a failed call", () => {
     },
   );
 
+  it.each([
+    {
+      stored: "metric" as const,
+      calls: ["getUnitsPreference", "getUnitsPreference", "setUnitsPreference"],
+    },
+    { stored: "imperial" as const, calls: ["getUnitsPreference", "getUnitsPreference"] },
+  ])(
+    "reads the stored $stored units before saving a choice made after a failed launch read",
+    async ({ stored: initial, calls: expectedCalls }) => {
+      let stored: "metric" | "imperial" = initial;
+      let unitReads = 0;
+      const calls: string[] = [];
+      const clients = providerWith((async (method: string, request: unknown) => {
+        if (method === "getAthleteState") return athlete();
+        calls.push(method);
+        if (method === "getUnitsPreference") {
+          unitReads += 1;
+          if (unitReads === 1) throw new CoachClientCallTimeoutError("getUnitsPreference", 30_000);
+          return { value: stored, source: stored === "metric" ? "default" : "cycling" };
+        }
+        if (method === "setUnitsPreference") {
+          stored = (request as { value: "metric" | "imperial" }).value;
+          return { value: stored, source: "cycling" };
+        }
+        throw new TypeError(method);
+      }) as CoachClient["call"]);
+      const states: TrainingContextViewState[] = [];
+      const controller = createTrainingContextController({
+        clients,
+        view: { render: (state) => states.push(structuredClone(state)) },
+      });
+      await controller.start();
+
+      await controller.setUnitsPreference("imperial");
+
+      expect({ units: states.at(-1)?.unitsPreference, calls }).toEqual({
+        units: { status: "ready", value: "imperial", source: "cycling" },
+        calls: expectedCalls,
+      });
+      expect(clients.reconnect).not.toHaveBeenCalled();
+    },
+  );
+
   it("shows the stored units on the next refresh after a save times out", async () => {
     let stored: "metric" | "imperial" = "metric";
     const clients = providerWith((async (method: string, request: unknown) => {
