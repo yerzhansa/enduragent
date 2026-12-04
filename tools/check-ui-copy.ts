@@ -38,7 +38,12 @@ export const BANNED_TERMS: readonly BannedTerm[] = [
     instead: "the next two weeks",
   },
   { term: "Supporting Event", pattern: /\bsupporting\s+events?\b/iu, instead: "other race" },
-  { term: "Plan Workout", pattern: /\bPlan\s+Workouts?\b/u, instead: "planned workout" },
+  {
+    term: "Plan Workout",
+    pattern:
+      /\bPlan\s+[Ww]orkouts?\b|\b(?:[Aa]n?|[Ee]ach|[Ee]very|[Nn]o|[Tt]hat|[Tt]he|[Tt]his|[Yy]our)\s+plan\s+workouts?\b/u,
+    instead: "planned workout",
+  },
 ];
 
 export type AllowlistCategory = "legal" | "medical" | "intervals-pre-consent";
@@ -72,8 +77,8 @@ export interface UiCopyProblem {
 
 const PLACEHOLDER = /\{\{[^{}]*\}\}/gu;
 const MARKUP = /<\/?[\p{L}\d]+\s*\/?>/gu;
-const SENTENCE_END = /(?<=[.!?…][”’"')]?)\s+/u;
-const ABBREVIATION = /\b(?:e\.g|i\.e|vs|etc|approx)\.$/iu;
+const SENTENCE_END = /(?<=[.!?…])\s+|(?<=[.!?…][”’"')])\s+(?=[\p{Lu}\p{N}“‘"'(])/u;
+const ABBREVIATION = /\b(?:e\.g|i\.e|vs|etc|approx)\.[”’"')]?$/iu;
 const WORDLIKE = /[\p{L}\p{N}]/u;
 
 function flatten(value: unknown, prefix: string, out: Map<string, string>): void {

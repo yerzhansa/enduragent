@@ -50,8 +50,8 @@ function setPath(tree: Tree, key: string, value: string | null): void {
     parents.push(created);
   }
   const owner = parents.at(-1) ?? tree;
+  if (typeof owner[leaf] === "object") throw new Error(`${GATE}: ${key} is a group of keys`);
   if (value !== null) {
-    if (typeof owner[leaf] === "object") throw new Error(`${GATE}: ${key} is a group of keys`);
     owner[leaf] = value;
     return;
   }

@@ -23,7 +23,7 @@ The check covers the namespaces that hold the desktop app's own text: `activity`
 | Supporting Event | other race (the Calendar labels its role: Important or Training) |
 | Plan Workout | planned workout |
 
-`pnpm check:ui-copy` fails on more than two sentences, more than 160 characters, a sentence over 18 words, or a word from the table. A `{{placeholder}}` counts as one word.
+`pnpm check:ui-copy` fails on more than two sentences, more than 160 characters, a sentence over 18 words, or a word from the table. A `{{placeholder}}` counts as one word. The check flags "Plan workout" and "Plan Workout", and "plan workout" after a word like "the" or "this". It also flags "Plan workouts" at the start of a sentence, so write "Let the coach plan workouts" instead.
 
 ## Example
 

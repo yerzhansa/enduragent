@@ -159,6 +159,11 @@ describe("writeCatalogEntries", () => {
     expect(() => writeCatalogEntries({ en: { "plan.old": "Old" } }, directory)).toThrow(
       "plan.old is a group of keys",
     );
+    for (const language of ["en", "de"]) {
+      expect(() => writeCatalogEntries({ [language]: { "plan.old": null } }, directory)).toThrow(
+        "plan.old is a group of keys",
+      );
+    }
   });
 
   it("hashes a plural form a language adds against the English other form", () => {

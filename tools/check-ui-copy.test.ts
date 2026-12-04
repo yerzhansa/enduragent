@@ -50,6 +50,21 @@ describe("check-ui-copy", () => {
     ]);
   });
 
+  it("ends a sentence before a lowercase brand name", () => {
+    expect(
+      rules({ "plan.a": "Change applied. intervals.icu has it. Later weeks get it too." }),
+    ).toEqual(["plan.a: sentences"]);
+  });
+
+  it("does not end a sentence inside a quoted label or a bracket", () => {
+    expect(
+      rules({
+        "plan.a": "Choose “Why are activities hidden?” to learn more. Choose “Connect…” and sign in.",
+        "plan.b": "Use a trainer (e.g.) for this. Then go.",
+      }),
+    ).toEqual([]);
+  });
+
   it("allows plan as a verb", () => {
     expect(rules({ "chat.a": "Let the coach plan workouts around your week." })).toEqual([]);
   });
@@ -77,6 +92,8 @@ describe("check-ui-copy", () => {
     "Workouts in the rolling two-week window go out.",
     "Choose a Supporting Event.",
     "No Plan Workout matches.",
+    "Open Plan workout details.",
+    "Delete this plan workout?",
   ])("flags engineering words in %j", (value) => {
     expect(rules({ "chat.a": value })).toEqual(["chat.a: jargon"]);
   });
