@@ -9,6 +9,7 @@ import {
   type AppSupervisedEnduragentResult,
 } from "@enduragent/coach/enduragent";
 import { UTILITY_TERMINAL_ACK_TIMEOUT_MS } from "../main/constants.js";
+import { regionFirstDayFromArguments } from "../main/region-week.js";
 import { createUtilityTerminalFrame, isDesktopAppVersion } from "./protocol.js";
 
 const parentPort = process.parentPort;
@@ -147,6 +148,7 @@ async function run(): Promise<void> {
     const env: Record<string, string | undefined> = {
       ...process.env,
       ENDURAGENT_HOME: frame.homeRoot,
+      ENDURAGENT_FIRST_DAY_OF_WEEK: String(regionFirstDayFromArguments(process.argv)),
     };
     delete env.ENDURAGENT_DAEMON_OWNER;
     delete env.ENDURAGENT_HANDOFF_CAPABILITY;

@@ -53,6 +53,7 @@ export async function launch(
   prepare: (
     backend: PlanCreationBackend,
     calendar: ReturnType<typeof createMemoryPlanCalendar>,
+    databasePath: string,
   ) => Promise<string>,
   colorScheme: "light" | "dark" = "light",
   options: {
@@ -66,7 +67,8 @@ export async function launch(
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "calendar-page-"));
   const calendar = createMemoryPlanCalendar();
-  const backend = new PlanCreationBackend(join(scratch, "store.db"), false, {
+  const databasePath = join(scratch, "store.db");
+  const backend = new PlanCreationBackend(databasePath, false, {
     calendar,
     calendarConnected: true,
     waitForApprove: options.waitForApprove ?? false,
@@ -78,7 +80,7 @@ export async function launch(
   try {
     backend.setCivilDate(seedDay);
     await backend.open();
-    const today = await prepare(backend, calendar);
+    const today = await prepare(backend, calendar, databasePath);
     fixture = await launchDesktopFixture({
       script: options.wrapScript?.(backend.script) ?? backend.script,
       token,

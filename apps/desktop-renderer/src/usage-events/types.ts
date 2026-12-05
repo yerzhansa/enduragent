@@ -27,6 +27,8 @@ export type RendererUsageEvent = Extract<
       | "intervals_connected"
       | "message_sent"
       | "plan_created"
+      | "plan_creation_step_reached"
+      | "plan_creation_week_accepted"
       | "change_set_decided"
       | "activity_review_opened"
       | "telegram_bot_connected"

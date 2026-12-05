@@ -40,13 +40,19 @@ describe("conversation row order", () => {
   it("places a timed card after the last row recorded at or before its instant", () => {
     expect(
       ordered({
-        durable: [["message-a", 0], ["message-b", 2]],
+        durable: [
+          ["message-a", 0],
+          ["message-b", 2],
+        ],
         projections: [{ projection: draft, value: "draft", occurredAtMs: 1 }],
       }),
     ).toEqual(["message-a", "draft", "message-b"]);
     expect(
       ordered({
-        durable: [["message-a", 0], ["message-b", 2]],
+        durable: [
+          ["message-a", 0],
+          ["message-b", 2],
+        ],
         projections: [{ projection: draft, value: "draft", occurredAtMs: 2 }],
       }),
     ).toEqual(["message-a", "message-b", "draft"]);
@@ -55,7 +61,10 @@ describe("conversation row order", () => {
   it("keeps cards recorded at the same instant in the order they were given", () => {
     expect(
       ordered({
-        durable: [["message-a", 0], ["message-b", 2]],
+        durable: [
+          ["message-a", 0],
+          ["message-b", 2],
+        ],
         projections: [
           { projection: draft, value: "draft", occurredAtMs: 1 },
           { projection: change, value: "change", occurredAtMs: 1 },
@@ -76,13 +85,19 @@ describe("conversation row order", () => {
   it("never reorders rows whose instants run backwards", () => {
     expect(
       ordered({
-        durable: [["message-a", 5], ["message-b", 2]],
+        durable: [
+          ["message-a", 5],
+          ["message-b", 2],
+        ],
         projections: [{ projection: draft, value: "draft", occurredAtMs: 3 }],
       }),
     ).toEqual(["draft", "message-a", "message-b"]);
     expect(
       ordered({
-        durable: [["message-a", 5], ["message-b", 2]],
+        durable: [
+          ["message-a", 5],
+          ["message-b", 2],
+        ],
         projections: [{ projection: draft, value: "draft", occurredAtMs: 6 }],
       }),
     ).toEqual(["message-a", "message-b", "draft"]);

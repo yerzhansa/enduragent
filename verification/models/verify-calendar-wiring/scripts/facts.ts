@@ -7,11 +7,10 @@
 export type ModelName = "plan-ftp" | "ftp-panel" | "ride-detail" | "calendar-sheets";
 
 export type PlanFtpFlag =
-  | "RefreshOnOpenFtpQuestion"
+  | "RefreshOnSyncWithCard"
   | "RefreshGuardsNoPlan"
-  | "RefreshOnEditingFtp"
-  | "RefreshOnAnsweredFtp"
-  | "EditFtpTriggersRefresh";
+  | "InstallAcceptsSameVersion"
+  | "ChipReadsCard";
 
 export type FtpPanelFlag =
   | "OpenPublishesCachedRead"
@@ -97,6 +96,9 @@ export interface ModelSpec {
 export const PAGE_WIRING = "apps/desktop-renderer/src/page-wiring.ts";
 export const BOOT = "apps/desktop-renderer/src/boot.ts";
 export const CHAT_CONTROLLER = "apps/desktop-renderer/src/chat/controller.ts";
+export const PLAN_CREATION_FLOW = "apps/desktop-renderer/src/chat/plan-creation-flow.ts";
+export const DRAFT_CHIPS = "apps/desktop-renderer/src/ui/chat/plan-creation/DraftChips.tsx";
+export const CHIP_POPOVERS = "apps/desktop-renderer/src/ui/chat/plan-creation/chip-popovers.tsx";
 export const FTP_CONTROLLER = "apps/desktop-renderer/src/activity-review/ftp-controller.ts";
 export const FTP_SHEET = "apps/desktop-renderer/src/ui/activity-review/FtpSheet.tsx";
 export const RIDE_DETAIL_CONTROLLER =
@@ -120,117 +122,121 @@ export const MODELS: readonly ModelSpec[] = [
     module: "PlanFtpWiring",
     flags: [
       {
-        name: "RefreshOnOpenFtpQuestion",
-        says: "refreshOpenFtpQuestion reloads Plan creation when openQuestion.kind === 'ftp-question'",
+        name: "RefreshOnSyncWithCard",
+        says: "a sync runs refreshPlanCreationAfterSync, which reloads Plan creation while a card is open",
         read: (s) => {
-          const body = s.code(s.block(PAGE_WIRING, "export function refreshOpenFtpQuestion("));
+          const body = s.code(
+            s.block(PAGE_WIRING, "export function refreshPlanCreationAfterSync("),
+          );
           const boot = s.code(s.block(BOOT, "refreshTrainingContext: async () =>"));
           return (
-            /openQuestion\?\.kind\s*===\s*"ftp-question"/.test(body) &&
+            /\bchat\.planCreation\b/.test(body) &&
             /\brefresh\(\)/.test(body) &&
-            /\brefreshOpenFtpQuestion\(/.test(boot)
+            /\brefreshPlanCreationAfterSync\(/.test(boot)
           );
         },
       },
       {
         name: "RefreshGuardsNoPlan",
-        says: "refreshOpenFtpQuestion checks Plan creation state before calling refresh()",
+        says: "refreshPlanCreationAfterSync calls refresh() only when chat.planCreation !== null",
         read: (s) =>
-          /\bif\s*\(/.test(s.code(s.block(PAGE_WIRING, "export function refreshOpenFtpQuestion("))),
-      },
-      {
-        name: "RefreshOnEditingFtp",
-        says: "refreshOpenFtpQuestion reloads Plan creation while planCreationEditingKey === 'ftp'",
-        read: (s) =>
-          /\bplanCreationEditingKey\b/.test(
-            s.code(s.block(PAGE_WIRING, "export function refreshOpenFtpQuestion(")),
+          /\bif\s*\(.*\bplanCreation\s*!==?\s*null\)\s*refresh\(\)/.test(
+            s.code(s.block(PAGE_WIRING, "export function refreshPlanCreationAfterSync(")),
           ),
       },
       {
-        name: "RefreshOnAnsweredFtp",
-        says: "refreshOpenFtpQuestion reloads Plan creation when answeredSummaries includes 'ftp' (or whenever a Plan creation is active)",
-        read: (s) => {
-          const body = s.code(s.block(PAGE_WIRING, "export function refreshOpenFtpQuestion("));
-          return (
-            /\bansweredSummaries\b[\s\S]*?\banswerKey\s*===\s*"ftp"/.test(body) ||
-            /planCreation\s*!==\s*null/.test(body) ||
-            /planCreation\s*!=\s*null/.test(body)
-          );
-        },
+        name: "InstallAcceptsSameVersion",
+        says: "install keeps a reloaded card whose version equals the shown one (next.version >= previous.version)",
+        read: (s) =>
+          /\bnext\.version\s*>=\s*previous\.version\b/.test(
+            s.code(s.block(PLAN_CREATION_FLOW, "const install = (")),
+          ),
       },
       {
-        name: "EditFtpTriggersRefresh",
-        says: "editPlanCreation reloads Plan creation when reopening the FTP answer",
+        name: "ChipReadsCard",
+        says: "the Draft's FTP chip label and the FTP popover's base option read the installed card",
         read: (s) =>
-          /\b(?:runPlanCreationLoad|refreshPlanCreation|loadPlanCreation)\(/.test(
-            s.code(s.block(CHAT_CONTROLLER, "editPlanCreation(answerKey) {")),
+          /\bftpChip\(\s*props\.text,\s*props\.draft\.input\.overrides\.ftp,\s*props\.draft\.ftp\s*\)/.test(
+            s.code(s.block(DRAFT_CHIPS, "export function DraftChips(")),
+          ) &&
+          /\bconst facts = ctx\.model\.ftp;/.test(
+            s.code(s.block(CHIP_POPOVERS, "export function FtpPopover(")),
           ),
       },
     ],
     rules: [
       {
-        name: "OpenFtpQuestionFreshAfterSync",
-        says: "When the FTP question is the active open question and no reload is in flight, it shows the latest synced FTP.",
-        harm: "After a sync brings a new FTP from intervals.icu, the open FTP question stays on stale FTP options.",
+        name: "FtpChipFreshAfterSync",
+        says: "Once a reload after a sync has landed, the Draft's FTP chip shows the latest synced FTP.",
+        harm: "After a sync brings a new FTP from intervals.icu, the Draft's FTP chip and its popover keep the old watts, and the Draft is built on them.",
         breaksWhen: [
           {
-            when: (f) => !f.RefreshOnOpenFtpQuestion,
-            fixedWith: { RefreshOnOpenFtpQuestion: true },
-            because: "refreshOpenFtpQuestion no longer refreshes an open ftp-question after sync",
+            when: (f) => !f.RefreshOnSyncWithCard,
+            fixedWith: { RefreshOnSyncWithCard: true },
+            because: "a sync no longer reloads an open Plan creation",
+          },
+          {
+            when: (f) => !f.InstallAcceptsSameVersion,
+            fixedWith: { InstallAcceptsSameVersion: true },
+            because: "install drops a reloaded card with the same version, which a sync reload has",
+          },
+          {
+            when: (f) => !f.ChipReadsCard,
+            fixedWith: { ChipReadsCard: true },
+            because: "the FTP chip shows a value kept outside the installed card",
           },
         ],
-        breakWith: [{ RefreshOnOpenFtpQuestion: false }],
-        witness: "WitnessOpenFtpAfterSync",
+        breakWith: [
+          { RefreshOnSyncWithCard: false },
+          { InstallAcceptsSameVersion: false },
+          { ChipReadsCard: false },
+        ],
+        witness: "WitnessDraftAfterSync",
+      },
+      {
+        name: "StepFtpFreshAfterSync",
+        says: "Once a reload after a sync has landed, a step before the Draft shows the latest synced FTP.",
+        harm: "After a sync brings a new FTP from intervals.icu, the Week step's line about the FTP it used keeps the old watts.",
+        breaksWhen: [
+          {
+            when: (f) => !f.RefreshOnSyncWithCard,
+            fixedWith: { RefreshOnSyncWithCard: true },
+            because: "a sync no longer reloads an open Plan creation",
+          },
+          {
+            when: (f) => !f.InstallAcceptsSameVersion,
+            fixedWith: { InstallAcceptsSameVersion: true },
+            because: "install drops a reloaded card with the same version, which a sync reload has",
+          },
+        ],
+        breakWith: [{ RefreshOnSyncWithCard: false }, { InstallAcceptsSameVersion: false }],
+        witness: "WitnessStepAfterSync",
       },
       {
         name: "NoSpuriousRefreshWithoutPlan",
-        says: "A sync while no Plan creation is active never calls refreshPlanCreation().",
+        says: "A sync while no Plan creation is open never calls refreshPlanCreation().",
         harm: "Every background sync triggers unnecessary listPlanningRequests RPCs even when no Plan creation is running.",
         breaksWhen: [
           {
             when: (f) => !f.RefreshGuardsNoPlan,
             fixedWith: { RefreshGuardsNoPlan: true },
-            because:
-              "refreshOpenFtpQuestion calls refresh() unconditionally even with no active Plan creation",
+            because: "refreshPlanCreationAfterSync calls refresh() even with no open Plan creation",
           },
         ],
         breakWith: [{ RefreshGuardsNoPlan: false }],
         witness: "WitnessSyncWithoutPlan",
       },
-      {
-        name: "EditedFtpQuestionFreshAfterSync",
-        says: "When the athlete reopens or edits an already-answered FTP question after a sync, it shows the latest synced FTP.",
-        harm: "After answering FTP, syncing a new FTP from intervals.icu, and clicking Edit on FTP (or syncing while editing), the FTP form displays stale pre-sync FTP options (known 5b bug).",
-        breaksWhen: [
-          {
-            when: (f) =>
-              !f.RefreshOnAnsweredFtp && (!f.RefreshOnEditingFtp || !f.EditFtpTriggersRefresh),
-            fixedWith: { RefreshOnAnsweredFtp: true },
-            because:
-              "page-wiring.ts refreshOpenFtpQuestion no longer refreshes an answered FTP question and chat/controller.ts editPlanCreation does not reload Plan creation",
-          },
-        ],
-        breakWith: [
-          {
-            RefreshOnAnsweredFtp: false,
-            RefreshOnEditingFtp: false,
-            EditFtpTriggersRefresh: false,
-          },
-          { RefreshOnAnsweredFtp: false, RefreshOnEditingFtp: true, EditFtpTriggersRefresh: false },
-          { RefreshOnAnsweredFtp: false, RefreshOnEditingFtp: false, EditFtpTriggersRefresh: true },
-        ],
-        witness: "WitnessEditingFtpAfterSync",
-      },
     ],
     steps: {
-      StartPlanCreationAtFtp: "Plan creation reaches the FTP question",
-      AnswerFtpQuestion: "Athlete answers FTP and advances past openQuestion = ftp-question",
-      PressEditFtp: "Athlete presses Edit on FTP (chat/controller.ts editPlanCreation)",
-      CancelEditFtp: "Athlete cancels Edit on FTP",
-      SubmitEditedFtp: "Athlete submits edited FTP answer",
-      SyncUpdatesFtp: "Sync updates coach FTP and runs page-wiring.ts refreshOpenFtpQuestion",
+      StartPlanCreation: "Athlete starts Plan creation (plan_creation.start)",
+      ReachDraft: "Athlete answers the last step and the Draft shows (plan_creation.set)",
+      OpenFtpChip: "Athlete opens the Draft's FTP chip",
+      CloseFtpChip: "Athlete closes the FTP chip's popover",
+      PickFtpInPopover: "Athlete picks an FTP in the popover (plan_creation.set overrides)",
+      CloseCreation: "Athlete discards or activates",
+      SyncUpdatesFtp: "Sync updates coach FTP and runs page-wiring.ts refreshPlanCreationAfterSync",
       RefreshLoadResolves:
-        "chatController.refreshPlanCreation() resolves and installs latest model",
+        "chatController.refreshPlanCreation() resolves; plan-creation-flow.ts receive installs the card",
     },
   },
   {
@@ -865,7 +871,7 @@ export const COVERED: readonly Covered[] = [
   {
     file: PAGE_WIRING,
     kind: "block",
-    needle: "export function refreshOpenFtpQuestion(",
+    needle: "export function refreshPlanCreationAfterSync(",
     models: "PlanFtpWiring: SyncUpdatesFtp",
   },
   {
@@ -887,16 +893,28 @@ export const COVERED: readonly Covered[] = [
     models: "PlanFtpWiring: RefreshLoadResolves",
   },
   {
-    file: CHAT_CONTROLLER,
+    file: PLAN_CREATION_FLOW,
     kind: "block",
-    needle: "editPlanCreation(answerKey) {",
-    models: "PlanFtpWiring: PressEditFtp",
+    needle: "const install = (",
+    models: "PlanFtpWiring: RefreshLoadResolves, ReachDraft, PickFtpInPopover",
   },
   {
-    file: CHAT_CONTROLLER,
+    file: PLAN_CREATION_FLOW,
     kind: "block",
-    needle: "cancelPlanCreationEdit(returnFocus) {",
-    models: "PlanFtpWiring: CancelEditFtp",
+    needle: "receive(next) {",
+    models: "PlanFtpWiring: RefreshLoadResolves",
+  },
+  {
+    file: DRAFT_CHIPS,
+    kind: "block",
+    needle: "export function DraftChips(",
+    models: "PlanFtpWiring: FTP chip label (chipFtp)",
+  },
+  {
+    file: CHIP_POPOVERS,
+    kind: "block",
+    needle: "export function FtpPopover(",
+    models: "PlanFtpWiring: OpenFtpChip, PickFtpInPopover",
   },
   // Model 2: ftp-panel
   {

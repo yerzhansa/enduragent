@@ -27,6 +27,8 @@ const ALLOWED_PROPERTY_KEYS = [
   "output_tokens",
   "page",
   "provider",
+  "source",
+  "step",
   "workout_count",
 ];
 const FORBIDDEN_KEYS = [
@@ -103,6 +105,10 @@ function validProperties(name: (typeof USAGE_EVENT_NAMES)[number]): Record<strin
       return { decision: "approved", workout_count: 2 };
     case "telegram_command_used":
       return { command: "plan" };
+    case "plan_creation_step_reached":
+      return { step: "week" };
+    case "plan_creation_week_accepted":
+      return { source: "history" };
     default:
       return {};
   }

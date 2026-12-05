@@ -250,9 +250,140 @@ describe("usage events from coach calls", () => {
     expect(test.recorded).toEqual([]);
   });
 
+  it("records each Plan creation step once and where an accepted week came from", async () => {
+    const test = tapHarness();
+    const card = (step: string, creationId = "creation-a") => ({ creationId, step });
+    await test.call(
+      "plan_creation.start",
+      {},
+      { status: "started", outcome: "resumed", planCreation: card("week", "creation-old") },
+    );
+    await test.call(
+      "plan_creation.start",
+      {},
+      { status: "started", outcome: "created", planCreation: card("goal") },
+    );
+    await test.call(
+      "plan_creation.set",
+      { key: "goal", value: { kind: "focus", focus: "climbing", weeks: 8 } },
+      { status: "set", planCreation: card("week") },
+    );
+    await test.call(
+      "plan_creation.set",
+      { key: "week", value: { source: { kind: "history" }, notes: "synthetic secret words" } },
+      { status: "set", planCreation: card("limits") },
+    );
+    await test.call(
+      "plan_creation.set",
+      { key: "week", value: { source: { kind: "athlete" } } },
+      { status: "rejected", reason: "stale-version", planCreation: card("limits") },
+    );
+    await test.call(
+      "plan_creation.set",
+      { key: "limits", value: { rules: [] } },
+      { status: "set", planCreation: card("draft") },
+    );
+    await test.call(
+      "plan_creation.set",
+      { key: "week", value: { source: { kind: "preset" } } },
+      { status: "set", planCreation: card("draft") },
+    );
+    await test.call(
+      "plan_creation.quick_change",
+      { change: "start-a-week-later" },
+      { status: "set", planCreation: card("draft") },
+    );
+    await test.call(
+      "plan_creation.start",
+      {},
+      { status: "started", outcome: "created", planCreation: card("goal", "creation-b") },
+    );
+    expect(test.recorded).toEqual([
+      { name: "plan_creation_step_reached", properties: { step: "goal" } },
+      { name: "plan_creation_step_reached", properties: { step: "week" } },
+      { name: "plan_creation_step_reached", properties: { step: "limits" } },
+      { name: "plan_creation_week_accepted", properties: { source: "history" } },
+      { name: "plan_creation_step_reached", properties: { step: "draft" } },
+      { name: "plan_creation_week_accepted", properties: { source: "preset" } },
+      { name: "plan_creation_step_reached", properties: { step: "goal" } },
+    ]);
+    expect(JSON.stringify(test.recorded)).not.toContain("synthetic secret words");
+  });
+
+  it("does not count a step again after the app reopens on an unfinished Plan creation", async () => {
+    const test = tapHarness();
+    const card = (step: string, creationId = "creation-a") => ({ creationId, step });
+    await test.call("listPlanningRequests", {}, { deliveries: [], planCreation: card("draft") });
+    await test.call(
+      "plan_creation.set",
+      { key: "goal", value: { kind: "focus", focus: "endurance", weeks: 12 } },
+      { status: "set", planCreation: card("draft") },
+    );
+    await test.call(
+      "plan_creation.activate",
+      {},
+      { status: "draft-changed", planCreation: card("draft") },
+    );
+    expect(test.recorded).toEqual([]);
+
+    const reopened = tapHarness();
+    await reopened.call(
+      "listPlanningRequests",
+      {},
+      { deliveries: [], planCreation: card("week", "creation-b") },
+    );
+    await reopened.call(
+      "plan_creation.set",
+      { key: "week", value: { source: { kind: "history" } } },
+      { status: "set", planCreation: card("limits", "creation-b") },
+    );
+    await reopened.call(
+      "plan_creation.start",
+      {},
+      { status: "started", outcome: "resumed", planCreation: card("limits", "creation-b") },
+    );
+    await reopened.call(
+      "plan_creation.set",
+      { key: "limits", value: { rules: [] } },
+      { status: "set", planCreation: card("limits", "creation-b") },
+    );
+    await reopened.call(
+      "listPlanningRequests",
+      {},
+      { deliveries: [], planCreation: card("limits", "creation-b") },
+    );
+    expect(reopened.recorded).toEqual([
+      { name: "plan_creation_step_reached", properties: { step: "limits" } },
+      { name: "plan_creation_week_accepted", properties: { source: "history" } },
+    ]);
+  });
+
+  it("counts the Goal step of a Plan creation the coach opens after the app has started", async () => {
+    const test = tapHarness();
+    await test.call("listPlanningRequests", {}, { deliveries: [], planCreation: null });
+    await test.call(
+      "listPlanningRequests",
+      {},
+      { deliveries: [], planCreation: { creationId: "creation-c", step: "goal" } },
+    );
+    await test.call(
+      "listPlanningRequests",
+      {},
+      { deliveries: [], planCreation: { creationId: "creation-c", step: "goal" } },
+    );
+    expect(test.recorded).toEqual([
+      { name: "plan_creation_step_reached", properties: { step: "goal" } },
+    ]);
+  });
+
   it("records Plans made and workout changes approved or rejected with their size", async () => {
     const test = tapHarness();
-    await test.call("plan_creation.activate", {}, { planId: "p" });
+    await test.call("plan_creation.activate", {}, { status: "activated", planId: "p" });
+    await test.call(
+      "plan_creation.activate",
+      {},
+      { status: "rejected", reason: "not-ready", planCreation: null },
+    );
     await test.call(
       "plan.list",
       {},

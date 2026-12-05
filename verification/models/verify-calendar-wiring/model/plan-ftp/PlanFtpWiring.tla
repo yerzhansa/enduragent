@@ -1,115 +1,129 @@
 ---- MODULE PlanFtpWiring ----
 EXTENDS Naturals
 
-\* Renderer controller/store wiring for Plan creation's FTP question across syncs
-\* and Edit answers.
+\* Renderer wiring that keeps Plan creation's FTP fresh across syncs: the Week step's
+\* "Also used ... FTP" line before the Draft, and the Draft's FTP chip and its popover.
 \*
-\* Code anchors (sync commit 1cb676d6b):
-\*   - apps/desktop-renderer/src/page-wiring.ts: refreshOpenFtpQuestion
+\* Code anchors:
+\*   - apps/desktop-renderer/src/page-wiring.ts: refreshPlanCreationAfterSync
 \*   - apps/desktop-renderer/src/boot.ts: trainingSyncCoordinator.refreshTrainingContext
-\*   - apps/desktop-renderer/src/chat/controller.ts:
-\*       refreshPlanCreation, loadPlanCreation, installPlanCreation,
-\*       editPlanCreation, cancelPlanCreationEdit
+\*   - apps/desktop-renderer/src/chat/controller.ts: refreshPlanCreation
+\*   - apps/desktop-renderer/src/chat/plan-creation-flow.ts: receive, install
+\*   - apps/desktop-renderer/src/ui/chat/plan-creation/DraftChips.tsx: DraftChips (FTP chip label)
+\*   - apps/desktop-renderer/src/ui/chat/plan-creation/chip-popovers.tsx: FtpPopover
 
 CONSTANTS
-  RefreshOnOpenFtpQuestion,  \* page-wiring.ts: refreshes when openQuestion.kind === "ftp-question"
-  RefreshGuardsNoPlan,       \* page-wiring.ts: skips refresh when no Plan creation is active
-  RefreshOnEditingFtp,       \* page-wiring.ts: refreshes when planCreationEditingKey === "ftp"
-  RefreshOnAnsweredFtp,      \* page-wiring.ts: refreshes when answeredSummaries contains "ftp" (covers editing it)
-  EditFtpTriggersRefresh     \* chat/controller.ts: editPlanCreation("ftp") triggers reload
+  RefreshOnSyncWithCard,      \* page-wiring.ts: a sync reloads Plan creation while a card is open
+  RefreshGuardsNoPlan,        \* page-wiring.ts: skips the reload when no Plan creation is open
+  InstallAcceptsSameVersion,  \* plan-creation-flow.ts: install takes a reload with the same version
+  ChipReadsCard               \* DraftChips.tsx: the FTP chip label comes from the installed card
 
 VARIABLES
-  coachFtp,        \* Authoritative FTP facts on the coach: 1 (initial) or 2 (after sync)
-  pcStage,         \* "none" | "open-ftp" | "answered-other"
-  editingFtp,      \* TRUE while planCreationEditingKey === "ftp"
-  shownFtp,        \* FTP version cached in store.chat.planCreation (0 when pcStage = "none")
-  loadInFlight,    \* 0 (idle) or coachFtp snapshot (1|2) of an in-flight listPlanningRequests read
-  spuriousRefresh  \* TRUE if refreshOpenFtpQuestion fired while no Plan creation was active
+  coachFtp,        \* FTP facts on the coach: 1 (initial) or 2 (after sync)
+  stage,           \* "none" | "step" (Goal, Week or Limits) | "draft"
+  popoverOpen,     \* TRUE while the Draft's FTP chip popover is open
+  shownFtp,        \* FTP version in store.chat.planCreation (0 when stage = "none")
+  chipFtp,         \* FTP version the Draft's FTP chip shows (0 before a Draft)
+  loadInFlight,    \* 0 (idle) or the coachFtp snapshot (1|2) of an in-flight listPlanningRequests read
+  spuriousRefresh  \* TRUE if a sync reloaded Plan creation while none was open
 
-vars == <<coachFtp, pcStage, editingFtp, shownFtp, loadInFlight, spuriousRefresh>>
+vars == <<coachFtp, stage, popoverOpen, shownFtp, chipFtp, loadInFlight, spuriousRefresh>>
 
 TypeOK ==
   /\ coachFtp \in {1, 2}
-  /\ pcStage \in {"none", "open-ftp", "answered-other"}
-  /\ editingFtp \in BOOLEAN
+  /\ stage \in {"none", "step", "draft"}
+  /\ popoverOpen \in BOOLEAN
   /\ shownFtp \in {0, 1, 2}
+  /\ chipFtp \in {0, 1, 2}
   /\ loadInFlight \in {0, 1, 2}
   /\ spuriousRefresh \in BOOLEAN
 
 Init ==
   /\ coachFtp = 1
-  /\ pcStage = "none"
-  /\ editingFtp = FALSE
+  /\ stage = "none"
+  /\ popoverOpen = FALSE
   /\ shownFtp = 0
+  /\ chipFtp = 0
   /\ loadInFlight = 0
   /\ spuriousRefresh = FALSE
 
-\* Athlete starts Plan creation and reaches the FTP question (chat/controller.ts: startPlanCreation / answerPlanCreation).
-StartPlanCreationAtFtp ==
-  /\ pcStage = "none"
-  /\ pcStage' = "open-ftp"
+\* Athlete starts Plan creation (plan_creation.start returns a card with the coach's FTP).
+StartPlanCreation ==
+  /\ stage = "none"
+  /\ stage' = "step"
   /\ shownFtp' = coachFtp
-  /\ editingFtp' = FALSE
+  /\ UNCHANGED <<coachFtp, popoverOpen, chipFtp, loadInFlight, spuriousRefresh>>
+
+\* Athlete answers the last step; plan_creation.set returns the Draft built with the coach's FTP.
+ReachDraft ==
+  /\ stage = "step"
+  /\ stage' = "draft"
+  /\ shownFtp' = coachFtp
+  /\ chipFtp' = coachFtp
+  /\ UNCHANGED <<coachFtp, popoverOpen, loadInFlight, spuriousRefresh>>
+
+\* Athlete opens the FTP chip's popover on the Draft.
+OpenFtpChip ==
+  /\ stage = "draft"
+  /\ ~popoverOpen
+  /\ popoverOpen' = TRUE
+  /\ UNCHANGED <<coachFtp, stage, shownFtp, chipFtp, loadInFlight, spuriousRefresh>>
+
+\* Athlete closes the FTP chip's popover.
+CloseFtpChip ==
+  /\ popoverOpen
+  /\ popoverOpen' = FALSE
+  /\ UNCHANGED <<coachFtp, stage, shownFtp, chipFtp, loadInFlight, spuriousRefresh>>
+
+\* Athlete picks an FTP in the popover; plan_creation.set overrides returns a fresh card.
+PickFtpInPopover ==
+  /\ popoverOpen
+  /\ shownFtp' = coachFtp
+  /\ chipFtp' = IF ChipReadsCard THEN coachFtp ELSE chipFtp
+  /\ UNCHANGED <<coachFtp, stage, popoverOpen, loadInFlight, spuriousRefresh>>
+
+\* Athlete discards or activates; the card goes away.
+CloseCreation ==
+  /\ stage /= "none"
+  /\ stage' = "none"
+  /\ popoverOpen' = FALSE
+  /\ shownFtp' = 0
+  /\ chipFtp' = 0
   /\ UNCHANGED <<coachFtp, loadInFlight, spuriousRefresh>>
 
-\* Athlete answers the open FTP question and advances to a later question or Draft.
-AnswerFtpQuestion ==
-  /\ pcStage = "open-ftp"
-  /\ ~editingFtp
-  /\ pcStage' = "answered-other"
-  /\ shownFtp' = coachFtp
-  /\ UNCHANGED <<coachFtp, editingFtp, loadInFlight, spuriousRefresh>>
-
-\* Athlete clicks Edit on their answered FTP summary (chat/controller.ts: editPlanCreation("ftp")).
-PressEditFtp ==
-  /\ pcStage = "answered-other"
-  /\ ~editingFtp
-  /\ editingFtp' = TRUE
-  /\ loadInFlight' = IF EditFtpTriggersRefresh THEN coachFtp ELSE loadInFlight
-  /\ UNCHANGED <<coachFtp, pcStage, shownFtp, spuriousRefresh>>
-
-\* Athlete cancels Edit answers on FTP (chat/controller.ts: cancelPlanCreationEdit).
-CancelEditFtp ==
-  /\ editingFtp
-  /\ editingFtp' = FALSE
-  /\ UNCHANGED <<coachFtp, pcStage, shownFtp, loadInFlight, spuriousRefresh>>
-
-\* Athlete submits a new answer while editing FTP (chat/controller.ts: answerPlanCreation).
-SubmitEditedFtp ==
-  /\ editingFtp
-  /\ editingFtp' = FALSE
-  /\ shownFtp' = coachFtp
-  /\ UNCHANGED <<coachFtp, pcStage, loadInFlight, spuriousRefresh>>
-
-\* An intervals.icu sync completes with new FTP facts and runs boot.ts:refreshTrainingContext ->
-\* page-wiring.ts:refreshOpenFtpQuestion(store, () => chatController.refreshPlanCreation()).
+\* An intervals.icu sync finishes with a new FTP and runs boot.ts:refreshTrainingContext ->
+\* page-wiring.ts:refreshPlanCreationAfterSync(store, () => chatController.refreshPlanCreation()).
 SyncUpdatesFtp ==
   /\ coachFtp = 1
   /\ coachFtp' = 2
   /\ LET
-       firesOnNone == ~RefreshGuardsNoPlan /\ pcStage = "none"
-       firesOnOpen == RefreshOnOpenFtpQuestion /\ pcStage = "open-ftp"
-       firesOnEdit == RefreshOnEditingFtp /\ editingFtp
-       firesOnAnswered == RefreshOnAnsweredFtp /\ pcStage = "answered-other"
-       fires == firesOnNone \/ firesOnOpen \/ firesOnEdit \/ firesOnAnswered
+       firesOnNone == ~RefreshGuardsNoPlan /\ stage = "none"
+       firesOnCard == RefreshOnSyncWithCard /\ stage /= "none"
+       fires == firesOnNone \/ firesOnCard
      IN
        /\ spuriousRefresh' = (spuriousRefresh \/ firesOnNone)
        /\ loadInFlight' = IF fires THEN 2 ELSE loadInFlight
-  /\ UNCHANGED <<pcStage, editingFtp, shownFtp>>
+  /\ UNCHANGED <<stage, popoverOpen, shownFtp, chipFtp>>
 
-\* In-flight refreshPlanCreation() (listPlanningRequests -> installPlanCreation) resolves.
+\* The reload (listPlanningRequests -> flow.receive -> install) lands. No athlete command ran,
+\* so the card keeps its version; install keeps it only when it accepts the same version.
 RefreshLoadResolves ==
   /\ loadInFlight /= 0
-  /\ shownFtp' = IF pcStage = "none" THEN 0 ELSE loadInFlight
+  /\ LET next == IF stage = "none" THEN 0
+                 ELSE IF InstallAcceptsSameVersion THEN loadInFlight ELSE shownFtp
+     IN
+       /\ shownFtp' = next
+       /\ chipFtp' = IF stage = "draft" /\ ChipReadsCard THEN next ELSE chipFtp
   /\ loadInFlight' = 0
-  /\ UNCHANGED <<coachFtp, pcStage, editingFtp, spuriousRefresh>>
+  /\ UNCHANGED <<coachFtp, stage, popoverOpen, spuriousRefresh>>
 
 Next ==
-  \/ StartPlanCreationAtFtp
-  \/ AnswerFtpQuestion
-  \/ PressEditFtp
-  \/ CancelEditFtp
-  \/ SubmitEditedFtp
+  \/ StartPlanCreation
+  \/ ReachDraft
+  \/ OpenFtpChip
+  \/ CloseFtpChip
+  \/ PickFtpInPopover
+  \/ CloseCreation
   \/ SyncUpdatesFtp
   \/ RefreshLoadResolves
 
@@ -117,32 +131,27 @@ Spec == Init /\ [][Next]_vars
 
 \* ---------------------------------------------------------------- Invariants
 
-\* Rule 1:
-\* When the FTP question is the active open question and no refresh is in flight,
-\* its displayed FTP facts match the latest synced FTP.
-OpenFtpQuestionFreshAfterSync ==
-  (pcStage = "open-ftp" /\ loadInFlight = 0) => (shownFtp = coachFtp)
+\* Rule 1: once a reload has landed, the Draft's FTP chip shows the latest synced FTP.
+FtpChipFreshAfterSync ==
+  (stage = "draft" /\ loadInFlight = 0) => (chipFtp = coachFtp)
 
-\* Rule 2:
-\* A sync while no Plan creation is active never triggers refreshPlanCreation().
+\* Rule 2: once a reload has landed, a step before the Draft shows the latest synced FTP.
+StepFtpFreshAfterSync ==
+  (stage = "step" /\ loadInFlight = 0) => (shownFtp = coachFtp)
+
+\* Rule 3: a sync while no Plan creation is open never reloads Plan creation.
 NoSpuriousRefreshWithoutPlan ==
   ~spuriousRefresh
 
-\* Rule 3 (Finding F1 on 96031cc80, fixed: known 5b edit-answers stale-FTP bug):
-\* When the athlete is editing their earlier FTP answer and no refresh is in flight,
-\* the reopened FTP question reflects the latest synced FTP.
-EditedFtpQuestionFreshAfterSync ==
-  (editingFtp /\ loadInFlight = 0) => (shownFtp = coachFtp)
-
 \* ---------------------------------------------------------------- Witnesses (must fail)
 
-WitnessOpenFtpAfterSync ==
-  ~(pcStage = "open-ftp" /\ coachFtp = 2 /\ loadInFlight = 0)
+WitnessDraftAfterSync ==
+  ~(stage = "draft" /\ popoverOpen /\ coachFtp = 2 /\ loadInFlight = 0)
+
+WitnessStepAfterSync ==
+  ~(stage = "step" /\ coachFtp = 2 /\ loadInFlight = 0)
 
 WitnessSyncWithoutPlan ==
-  ~(pcStage = "none" /\ coachFtp = 2)
-
-WitnessEditingFtpAfterSync ==
-  ~(editingFtp /\ coachFtp = 2 /\ loadInFlight = 0)
+  ~(stage = "none" /\ coachFtp = 2)
 
 ====

@@ -1401,11 +1401,17 @@ describe("coach request and event projection", () => {
         status: "rejected",
         reason: "command-conflict",
       }),
-      "plan_creation.answer": async () => ({
+      "plan_creation.set": async () => ({
         status: "rejected",
         reason: "no-unfinished-creation",
         planCreation: null,
       }),
+      "plan_creation.quick_change": async () => ({
+        status: "rejected",
+        reason: "no-unfinished-creation",
+        planCreation: null,
+      }),
+      "plan_creation.read_limits": async () => ({ status: "failed" }),
       "plan_creation.preview": async () => ({
         status: "rejected",
         reason: "no-unfinished-creation",
@@ -1413,6 +1419,7 @@ describe("coach request and event projection", () => {
       }),
       "plan_creation.discard": async () => ({ status: "discarded" }),
       "plan_creation.activate": async () => ({
+        status: "activated",
         creationId: "01J00000000000000000000000",
         planId: "01J00000000000000000000001",
         closedPlanId: null,

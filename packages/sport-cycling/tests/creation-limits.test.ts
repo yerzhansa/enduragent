@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  creationLimitsOf,
   limitsOfAnswers,
   rulesFor,
   type CreationLimitAnswers,
@@ -232,33 +231,5 @@ describe("v1 answers as Athlete Rules", () => {
         commitments: { kind: "interpreted", text: "Limits", status: "clarify", rules: [...rules] },
       }).rules,
     ).toEqual([]);
-  });
-
-  it("reads v1 answers and converted limits the same way", () => {
-    const v1: CreationLimitAnswers = {
-      ...answers,
-      restriction: { kind: "no-hard-training", endDate: "1998-12-09" },
-      commitments: {
-        kind: "interpreted",
-        text: "Limits",
-        status: "confirmed",
-        rules: [{ kind: "weekday-unavailable", day: 6 }],
-      },
-    };
-    const converted = limitsOfAnswers(v1);
-    expect(creationLimitsOf(converted)).toBe(converted);
-    for (const key of [MONDAY, TUESDAY, WEDNESDAY, SATURDAY, NEXT_MONDAY]) {
-      expect(rulesFor(v1, key)).toEqual(rulesFor(converted, key));
-    }
-    expect(rulesFor(v1, WEDNESDAY)).toEqual({
-      unavailable: false,
-      hardReplacement: "easy",
-      minutes: 120,
-    });
-    expect(rulesFor(v1, SATURDAY)).toEqual({
-      unavailable: true,
-      hardReplacement: null,
-      minutes: 120,
-    });
   });
 });

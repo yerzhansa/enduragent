@@ -76,7 +76,7 @@ fields listed here:
 | Where | Events |
 | --- | --- |
 | Whole app | `app_opened`; `provider_connected` (which AI provider); `intervals_connected` |
-| Coach | `page_opened`; `message_sent` (a count, never the text); `coach_reply_finished` (provider, model, input and output tokens, duration, completed, stopped or failed); `plan_created`; `change_set_decided` (approved or rejected, number of workouts); `free_model_offered`; `free_model_used` |
+| Coach | `page_opened`; `message_sent` (a count, never the text); `coach_reply_finished` (provider, model, input and output tokens, duration, completed, stopped or failed); `plan_created`; `plan_creation_step_reached` (the step of making a new Plan you reached: goal, week, limits, or draft); `plan_creation_week_accepted` (you accepted your usual week, and where it came from: history, preference, preset, or athlete); `change_set_decided` (approved or rejected, number of workouts); `free_model_offered`; `free_model_used` |
 | Past chats | `page_opened` |
 | Calendar | `page_opened`; `plan_created`; `change_set_decided` |
 | Activity review | `page_opened`; `activity_review_opened` |
