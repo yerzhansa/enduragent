@@ -299,6 +299,78 @@ describe("usage events from coach calls", () => {
     ]);
   });
 
+  it("records each Life happened tap and Undo, never as a workout change decision", async () => {
+    const test = tapHarness();
+    const tap = (option: string) => ({
+      action: "life-happened",
+      planId: "p",
+      expectedVersion: 2,
+      workoutId: "w",
+      option,
+    });
+    const applied = {
+      status: "life-happened-applied",
+      changeId: "t",
+      version: 3,
+      intervals: "written",
+    };
+    await test.call("plan.calendar", tap("only-45-min"), applied);
+    await test.call("plan.calendar", tap("tired-or-sick"), applied);
+    await test.call("plan.calendar", tap("undo"), applied);
+    await test.call("plan.calendar", tap("cant-ride"), {
+      status: "refused",
+      reason: "life-happened-unavailable",
+    });
+    expect(test.recorded).toEqual([
+      { name: "life_happened_applied", properties: { option: "only-45-min" } },
+      { name: "life_happened_applied", properties: { option: "tired-or-sick" } },
+      { name: "life_happened_undone" },
+    ]);
+  });
+
+  it("records a tap confirmed over an intervals.icu edit once it is approved", async () => {
+    const test = tapHarness();
+    await test.call(
+      "plan.calendar",
+      { action: "life-happened", option: "cant-ride" },
+      { status: "life-happened-confirm", changeId: "f" },
+    );
+    expect(test.recorded).toEqual([]);
+    await test.call(
+      "plan.calendar",
+      { action: "approve-change", changeId: "f" },
+      { status: "change-approved" },
+    );
+    expect(test.recorded).toEqual([
+      { name: "life_happened_applied", properties: { option: "cant-ride" } },
+    ]);
+  });
+
+  it("records Keep it easy started and ended early next to the workout change decision", async () => {
+    const test = tapHarness();
+    await test.call(
+      "plan_change.preview",
+      {},
+      {
+        status: "previewed",
+        change: { changeId: "k", diff: [{}, {}], intent: { kind: "no-hard-training" } },
+      },
+    );
+    await test.call("plan_change.apply", {}, { status: "applied", changeId: "k" });
+    await test.call(
+      "plan.list",
+      {},
+      { changes: [{ changeId: "e", diff: [{}], intent: { kind: "end-no-hard-training" } }] },
+    );
+    await test.call("plan_change.apply", {}, { status: "applied", changeId: "e" });
+    expect(test.recorded).toEqual([
+      { name: "change_set_decided", properties: { decision: "approved", workout_count: 2 } },
+      { name: "keep_it_easy_decided", properties: { decision: "started" } },
+      { name: "change_set_decided", properties: { decision: "approved", workout_count: 1 } },
+      { name: "keep_it_easy_decided", properties: { decision: "ended-early" } },
+    ]);
+  });
+
   it("hands the original client back on reconnect", async () => {
     const test = tapHarness();
     const wrapped = await test.tapped.getClient();
