@@ -15,7 +15,13 @@ export interface CardText {
   signed(value: number): string;
   signedPercent(value: number): string;
   weekday(dateKey: number): string;
+  shortWeekday(dateKey: number): string;
   weekdayDayMonth(dateKey: number): string;
+  list(values: readonly string[]): string;
+}
+
+export function dateKeyOf(localDay: string): number {
+  return Number(localDay.replaceAll("-", ""));
 }
 
 function civilDay(dateKey: number): string {
@@ -61,7 +67,9 @@ export function useCardText(): CardText {
         maximumFractionDigits: 0,
       }),
     weekday: (dateKey) => planDate(civilDay(dateKey), { weekday: "long" }),
+    shortWeekday: (dateKey) => planDate(civilDay(dateKey), { weekday: "short" }),
     weekdayDayMonth: (dateKey) =>
       planDate(civilDay(dateKey), { weekday: "short", day: "numeric", month: "short" }),
+    list: (values) => format.list(values, { type: "conjunction" }),
   };
 }

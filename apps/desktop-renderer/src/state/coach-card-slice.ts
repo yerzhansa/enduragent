@@ -7,6 +7,9 @@ export interface CoachCardActions {
   notNow(changeId: string): Promise<boolean>;
   openRide(activityId: string): void;
   askCoach(draft: string): void;
+  openCalendarWeek(dateKey: number): void;
+  signInAgain(): void;
+  syncNow(): void;
 }
 
 export interface CoachCardSlice {
