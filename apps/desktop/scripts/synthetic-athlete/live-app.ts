@@ -1,14 +1,13 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createWriteStream, existsSync, readFileSync, type WriteStream } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "@playwright/test";
 import { reservePort, waitForPage } from "../support/desktop-cdp.js";
 import { DESKTOP_ROOT } from "./desktop-build.js";
 import type { TestAthlete } from "./test-athlete.js";
+import { resolveElectronBinary } from "../electron-binary.js";
 
-const require = createRequire(import.meta.url);
 const LAUNCH_TIMEOUT_MS = 60_000;
 const SCRUBBED_ENVIRONMENT =
   /^(?:INTERVALS_|ANTHROPIC_|OPENAI_|OPENROUTER_|GOOGLE_|GEMINI_|DEEPSEEK_|QWEN_|DASHSCOPE_|MINIMAX_|KIMI_|MOONSHOT_|ZAI_|LLM_|TELEGRAM_|CODEX_|CLAUDECODE$|CLAUDE_|ENDURAGENT_|ELECTRON_|NODE_OPTIONS$|FORCE_COLOR$|NO_COLOR$|CLICOLOR_FORCE$)/u;
@@ -167,7 +166,7 @@ export async function startApp(input: {
   const appLog = new RedactedLog(input.home.logPath, input.redact);
   let output = "";
   const child = spawn(
-    require("electron") as string,
+    resolveElectronBinary(),
     [DESKTOP_ROOT, `--remote-debugging-port=${port}`, "--remote-debugging-address=127.0.0.1"],
     {
       cwd: DESKTOP_ROOT,
