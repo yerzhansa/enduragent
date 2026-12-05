@@ -259,9 +259,74 @@ describe("usage events from coach calls", () => {
     expect(test.recorded).toEqual([]);
   });
 
+  it("records each Plan creation step once and where an accepted week came from", async () => {
+    const test = tapHarness();
+    const card = (step: string, creationId = "creation-a") => ({ creationId, step });
+    await test.call(
+      "plan_creation.start",
+      {},
+      { status: "started", outcome: "resumed", planCreation: card("week") },
+    );
+    await test.call(
+      "plan_creation.start",
+      {},
+      { status: "started", outcome: "created", planCreation: card("goal") },
+    );
+    await test.call(
+      "plan_creation.set",
+      { key: "goal", value: { kind: "focus", focus: "climbing", weeks: 8 } },
+      { status: "set", planCreation: card("week") },
+    );
+    await test.call(
+      "plan_creation.set",
+      { key: "week", value: { source: { kind: "history" }, notes: "synthetic secret words" } },
+      { status: "set", planCreation: card("limits") },
+    );
+    await test.call(
+      "plan_creation.set",
+      { key: "week", value: { source: { kind: "athlete" } } },
+      { status: "rejected", reason: "stale-version", planCreation: card("limits") },
+    );
+    await test.call(
+      "plan_creation.set",
+      { key: "limits", value: { rules: [] } },
+      { status: "set", planCreation: card("draft") },
+    );
+    await test.call(
+      "plan_creation.set",
+      { key: "week", value: { source: { kind: "preset" } } },
+      { status: "set", planCreation: card("draft") },
+    );
+    await test.call(
+      "plan_creation.quick_change",
+      { change: "start-a-week-later" },
+      { status: "set", planCreation: card("draft") },
+    );
+    await test.call(
+      "plan_creation.start",
+      {},
+      { status: "started", outcome: "created", planCreation: card("goal", "creation-b") },
+    );
+    expect(test.recorded).toEqual([
+      { name: "plan_creation_step_reached", properties: { step: "goal" } },
+      { name: "plan_creation_step_reached", properties: { step: "week" } },
+      { name: "plan_creation_step_reached", properties: { step: "limits" } },
+      { name: "plan_creation_week_accepted", properties: { source: "history" } },
+      { name: "plan_creation_step_reached", properties: { step: "draft" } },
+      { name: "plan_creation_week_accepted", properties: { source: "preset" } },
+      { name: "plan_creation_step_reached", properties: { step: "goal" } },
+    ]);
+    expect(JSON.stringify(test.recorded)).not.toContain("synthetic secret words");
+  });
+
   it("records Plans made and workout changes approved or rejected with their size", async () => {
     const test = tapHarness();
-    await test.call("plan_creation.activate", {}, { planId: "p" });
+    await test.call("plan_creation.activate", {}, { status: "activated", planId: "p" });
+    await test.call(
+      "plan_creation.activate",
+      {},
+      { status: "rejected", reason: "not-ready", planCreation: null },
+    );
     await test.call(
       "plan.list",
       {},

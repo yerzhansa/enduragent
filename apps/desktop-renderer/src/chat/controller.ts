@@ -1378,6 +1378,7 @@ export function createChatController(input: {
       resetTask !== undefined ||
       decisionBlocksWork() ||
       planCreationFlow.blocksWork() ||
+      planCreationFlow.busy() ||
       planCreationLoadTask !== undefined ||
       decisionLoadTask !== undefined ||
       queueMutationCount > 0 ||
