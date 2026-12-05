@@ -36,7 +36,10 @@ function writeDailyNote(home: string, date: string, text: string): void {
   writeFileSync(join(home, "memory", `${date}.md`), text, { mode: 0o600 });
 }
 
-async function prepare(name: CoachTimelineFixtureName = "three-conversations") {
+async function prepare(
+  name: CoachTimelineFixtureName = "three-conversations",
+  duringErase: () => void = () => undefined,
+) {
   const fixture = copyFixtureHome(name);
   roots.push(fixture.root);
   const store = openSqliteStorage(":memory:");
@@ -67,6 +70,7 @@ async function prepare(name: CoachTimelineFixtureName = "three-conversations") {
     withChatStore: (work) => work(jsonl),
     planningCleanup: () => async (_chatId, target) => {
       if (target !== undefined) planningTargets.push(target);
+      duringErase();
     },
     attachmentCleanup: async (conversationId, attachmentIds) => {
       const objects = await attachments.prepareAttachmentCleanup({ conversationId, attachmentIds });
@@ -79,7 +83,7 @@ async function prepare(name: CoachTimelineFixtureName = "three-conversations") {
     },
   });
   expect(await timeline.start()).toEqual({ status: "done" });
-  return { fixture, store, timeline, planningTargets };
+  return { fixture, store, timeline, planningTargets, jsonl };
 }
 
 async function count(store: ReturnType<typeof openSqliteStorage>, table: string): Promise<number> {
@@ -194,6 +198,47 @@ describe.runIf(fixtureRunsHere("three-conversations"))("Delete history", () => {
       limit: 50,
     });
     expect(page.status === "page" ? page.items.length : -1).toBe(20);
+  });
+
+  it("keeps a message the athlete queues while Everything runs", async () => {
+    const { fixture, timeline, jsonl } = await prepare("three-conversations", () => {
+      jsonl.enqueueChatMessage("desktop", "submission-1", "Can I ride tomorrow?", "queued-1");
+    });
+
+    const result = await timeline.operations.deleteConversationHistory({ scope: "everything" });
+
+    expect(result).toMatchObject({ schemaVersion: 1, status: "deleted" });
+    expect(jsonl.getChatQueue("desktop").items.map((item) => item.text)).toEqual([
+      "Can I ride tomorrow?",
+    ]);
+    expect(existsSync(chatQueuePath(fixture.home))).toBe(true);
+  });
+
+  it("keeps a reply that starts while Everything runs", async () => {
+    let reply: Promise<void> | undefined;
+    const { timeline } = await prepare("three-conversations", () => {
+      reply = withSessionLock("desktop", () =>
+        timeline.conversation.appendTurnRecord("turn-completed", {
+          chatId: "desktop",
+          turnId: "turn-during-erase",
+          completedAt: new Date(NOW).toISOString(),
+          athleteText: "Can I ride tomorrow?",
+          coachText: "Yes, keep it easy.",
+        }),
+      );
+    });
+
+    const result = await timeline.operations.deleteConversationHistory({ scope: "everything" });
+    await reply;
+
+    expect(result).toMatchObject({ schemaVersion: 1, status: "deleted", deletedEntries: 22 });
+    const page = await timeline.operations.getTimelinePage({
+      anchor: { kind: "latest" },
+      limit: 50,
+    });
+    expect(page.status === "page" ? page.items.map((item) => item.entry) : []).toMatchObject([
+      { kind: "turn", turnId: "turn-during-erase" },
+    ]);
   });
 
   it("resumes an erasure whose timeline delete never committed", async () => {
