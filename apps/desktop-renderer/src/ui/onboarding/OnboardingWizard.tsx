@@ -37,6 +37,7 @@ import { SetupError } from "./SetupRow";
 import { TelegramRow } from "./TelegramRow";
 import { TrainingRow } from "./TrainingRow";
 import { settingsStyles } from "../settings/styles";
+import { SetupUsageNotice } from "../usage/SetupUsageNotice";
 
 export type SetupPlacement = "gate" | "settings";
 
@@ -208,6 +209,7 @@ export function SetupPanel(props: { readonly placement: SetupPlacement }): React
           <span className="ml-auto text-xs text-ink-2">{say(FOOTER_NOTE)}</span>
         </footer>
       ) : null}
+      {props.placement === "gate" && !surface.loadUnavailable ? <SetupUsageNotice /> : null}
       <p
         className="import-status mt-2 min-h-[18px] text-xs text-ink-2"
         role="status"

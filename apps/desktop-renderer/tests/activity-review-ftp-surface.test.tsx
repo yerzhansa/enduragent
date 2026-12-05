@@ -581,13 +581,18 @@ describe("the FTP history panel", () => {
       await user.click(within(alert).getByRole("button", { name: "Sign in again" }));
 
       expect(useEnduragentStore.getState().activeView).toBe("settings");
-      expect(connectTrainingData).toHaveBeenCalledOnce();
+      expect(
+        useEnduragentStore.getState().intervalsSignInRequested,
+        "Sign in again opens the Settings sign-in panel, so the disclosure comes first",
+      ).toBe(true);
+      expect(connectTrainingData).not.toHaveBeenCalled();
     } finally {
       act(() => {
         useEnduragentStore.setState({
           onboarding: before.onboarding,
           onboardingActions: before.onboardingActions,
           activeView: before.activeView,
+          intervalsSignInRequested: false,
         });
       });
     }

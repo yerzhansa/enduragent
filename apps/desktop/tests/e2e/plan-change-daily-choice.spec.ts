@@ -233,7 +233,7 @@ for (const appearance of appearances) {
       await pending.getByRole("button", { name: "Apply to Plan", exact: true }).click();
       await expect(changeCard(scenario, choiceTitle, "Applied")).toBeVisible();
       await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(
-        "Change applied locally. Training now matches the confirmed preview.",
+        "Change applied to your Plan. intervals.icu is not connected, so nothing was sent.",
       );
       const applied = await scenario.backend.inspectActivation();
       const afterDraft = PlanCreationDraftSchema.parse(

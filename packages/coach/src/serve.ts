@@ -1,4 +1,5 @@
 import { EXIT_SUCCESS, type DaemonOwner, type ExitCode } from "@enduragent/coach-contract";
+import { createDesktopDaemonUsage, withUsageTurnRecorder } from "@enduragent/core";
 import { createDaemonHealthState, createHealthzRequestHandler } from "./daemon/healthz-server.js";
 import { createCoachRpcServer, ensureDaemonToken } from "./daemon/rpc-server.js";
 import { createInvocationCoordinator } from "./daemon/invocation-coordinator.js";
@@ -22,6 +23,7 @@ export interface CoachServeDependencies {
   readonly createInvocations: typeof createInvocationCoordinator;
   readonly createTelegramController: typeof createDesktopTelegramController;
   readonly createTelegramRuntimeFactory: typeof createDesktopTelegramRuntimeFactory;
+  readonly createDesktopUsage?: typeof createDesktopDaemonUsage;
 }
 
 const defaultDependencies: CoachServeDependencies = {
@@ -51,6 +53,7 @@ export async function runCoachServe(
   };
   input.signal.addEventListener("abort", latchAbort, { once: true });
   if (input.signal.aborted) latchAbort();
+  let desktopUsage: ReturnType<typeof createDesktopDaemonUsage> | undefined;
   try {
     if (aborted) return EXIT_SUCCESS;
     const token = await dependencies.ensureToken(input.lifecycle.home.configDir);
@@ -67,14 +70,26 @@ export async function runCoachServe(
       }),
     });
     const owner = input.owner ?? "unmanaged-foreground";
+    desktopUsage =
+      owner === "app-supervised"
+        ? (dependencies.createDesktopUsage ?? createDesktopDaemonUsage)({
+            homeRoot: input.lifecycle.home.root,
+            appVersion: input.appVersion,
+            platform: process.platform,
+            env: process.env,
+          })
+        : undefined;
+    const recorder = desktopUsage;
+    const fromDesktop = <T extends object>(target: T): T =>
+      recorder === undefined ? target : withUsageTurnRecorder(target, recorder);
     const scheduleInitialRefresh = (): void => {
       void Promise.allSettled([
         new Promise<void>((resolve) => resolve(input.lifecycle.startInitialRefresh())),
       ]);
     };
     const rpc = dependencies.createRpcServer({
-      engine: input.lifecycle.engine,
-      operations: input.lifecycle.operations,
+      engine: fromDesktop(input.lifecycle.engine),
+      operations: fromDesktop(input.lifecycle.operations),
       spend: {
         getSpendSummary: () => spendMeter.getSpendSummary(),
         setDailySpendCap: ({ dailyCapUsd, mode }) => spendMeter.setDailySpendCap(dailyCapUsd, mode),
@@ -203,6 +218,7 @@ export async function runCoachServe(
     if (cleanupErrors.length > 0) throw cleanupErrors[0];
     return EXIT_SUCCESS;
   } finally {
+    desktopUsage?.close();
     input.signal.removeEventListener("abort", latchAbort);
   }
 }

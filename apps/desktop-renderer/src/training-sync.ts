@@ -55,6 +55,11 @@ export interface TrainingSyncCoordinator {
   dispose(): void;
 }
 
+type QuietRun =
+  | { readonly status: "none" }
+  | { readonly status: "started"; readonly operation: number; readonly before: TrainingSyncState }
+  | { readonly status: "interrupted" };
+
 const REASK_WAITS_MS = [0, 5_000, 30_000, 120_000];
 const REASK_EVERY_MS = 300_000;
 
@@ -145,17 +150,19 @@ export function createTrainingSyncCoordinator(input: {
   let reasks = 0;
   let pendingReask: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<TrainingSyncStateListener>();
-  let quietRun: { readonly operation: number; readonly before: TrainingSyncState } | undefined;
+  let quietRun: QuietRun = { status: "none" };
 
   const current = (selectedEpoch: number): boolean => !disposed && selectedEpoch === epoch;
   const publish = (requested: TrainingSyncState): void => {
     if (disposed) return;
-    const next =
+    const run = quietRun;
+    const hidden =
       requested.status === "failed" &&
       requested.kind !== "protocol" &&
-      quietRun?.operation === requested.operation
-        ? quietRun.before
-        : requested;
+      run.status === "started" &&
+      run.operation === requested.operation;
+    if (hidden && requested.kind === "indeterminate") quietRun = { status: "interrupted" };
+    const next = hidden ? run.before : requested;
     if (isSameTrainingSyncState(state, next)) return;
     state = next;
     if (next.status === "succeeded") failedAtMs = null;
@@ -188,7 +195,9 @@ export function createTrainingSyncCoordinator(input: {
   const begin = (reasking: boolean, quiet = false): Promise<void> => {
     const selectedEpoch = ++epoch;
     const selectedOperation = ++operation;
-    quietRun = quiet ? { operation: selectedOperation, before: state } : undefined;
+    quietRun = quiet
+      ? { status: "started", operation: selectedOperation, before: state }
+      : { status: "none" };
     publish({ status: "queued", operation: selectedOperation });
 
     let selectedClient: DesktopCoachClient | undefined;
@@ -437,8 +446,8 @@ export function createTrainingSyncCoordinator(input: {
   const interrupted = (): boolean =>
     !disposed &&
     inFlight === undefined &&
-    state.status === "failed" &&
-    state.kind === "indeterminate";
+    ((state.status === "failed" && state.kind === "indeterminate") ||
+      quietRun.status === "interrupted");
 
   const cancelReask = (): void => {
     clearTimeout(pendingReask);
@@ -449,7 +458,7 @@ export function createTrainingSyncCoordinator(input: {
     pendingReask = undefined;
     if (!interrupted()) return;
     reasks += 1;
-    void begin(true);
+    void begin(true, quietRun.status === "interrupted");
   };
 
   const request = (options?: { readonly quiet?: boolean }): Promise<void> => {
@@ -457,7 +466,7 @@ export function createTrainingSyncCoordinator(input: {
       return Promise.resolve();
     }
     if (inFlight !== undefined) {
-      if (options?.quiet !== true) quietRun = undefined;
+      if (options?.quiet !== true) quietRun = { status: "none" };
       return inFlight;
     }
     cancelReask();

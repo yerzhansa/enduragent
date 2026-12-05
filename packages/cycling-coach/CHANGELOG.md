@@ -1,5 +1,19 @@
 # cycling-coach
 
+## 2026.12.4
+
+### Patch Changes
+
+- 7932c09: User-facing: If your AI model was failing when you started a new conversation, the coach now still saves what you told it to its memory once the model works again, even after a restart or a change of AI model.
+
+  When the memory save before an explicit reset fails, `resetSession` now passes `{ flushPending: true }` to `resetConversation`, which writes the same `.flush-pending.<archive>` marker the automatic stale reset already writes. The next turn's existing recovery flush reads that marker, so the save survives a new `CoachAgent` (app restart or Settings change). A reset whose save succeeded writes no marker.
+
+## 2026.12.3
+
+### Patch Changes
+
+- 1840641: The reference sync's one `events.list` call now reaches `FUTURE_RACE_WINDOW_DAYS` (365) days ahead instead of 28. `planned_workouts` keeps `WORKOUT` rows to the next 28 days as before and `RACE_A`/`RACE_B`/`RACE_C` rows to the next 365, so the synced-race source behind Plan goal candidates and Supporting Event sources holds races a Plan can build toward. The sync makes no extra request; the events response can be larger. The Plan-goal changeset carries the athlete-facing note.
+
 ## 2026.12.1
 
 ### Patch Changes

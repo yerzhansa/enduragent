@@ -10,6 +10,7 @@ import { SetupGate } from "./SetupGate";
 import { REACT_CHAT_REGION, VIEWS } from "./views";
 import { languageRequired } from "../language";
 import { LanguageGate } from "../ui/onboarding/LanguageGate";
+import { UsageNoticeCard } from "../ui/usage/UsageNoticeCard";
 
 export function Shell(props: { readonly onReady: () => void }): ReactElement {
   const { say, tag } = usePhrasebook();
@@ -104,6 +105,7 @@ export function Shell(props: { readonly onReady: () => void }): ReactElement {
                 );
               })}
             </div>
+            {activeView === "chat" ? null : <UsageNoticeCard placement="page" />}
           </div>
         </>
       )}

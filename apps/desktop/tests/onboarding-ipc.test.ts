@@ -325,20 +325,33 @@ describe("desktop onboarding IPC", () => {
     expect(subject.resetAllCredentials).toHaveBeenCalledOnce();
   });
 
+  it("refuses a pasted intervals.icu API key before any check or write", async () => {
+    const subject = harness(vi.fn(async () => "matched" as const));
+
+    await expect(
+      subject.invoke(DESKTOP_CREDENTIAL_WRITE_CHANNEL, subject.trustedEvent, {
+        slot: "intervals-icu",
+        value: "synthetic-pasted-key",
+      }),
+    ).resolves.toEqual({ slot: "intervals-icu", status: "refused", reason: "invalid-input" });
+    expect(subject.checkIntervalsCredentialOwner).not.toHaveBeenCalled();
+    expect(subject.vault.writeCredential).not.toHaveBeenCalled();
+  });
+
   it("refuses an intervals.icu credential for a different training account", async () => {
     const subject = harness(vi.fn(async () => "mismatch" as const));
 
     await expect(
       subject.invoke(DESKTOP_CREDENTIAL_WRITE_CHANNEL, subject.trustedEvent, {
         slot: "intervals-icu",
-        value: "synthetic",
+        value: "intervals-oauth:synthetic",
       }),
     ).resolves.toEqual({
       slot: "intervals-icu",
       status: "refused",
       reason: "training-account-mismatch",
     });
-    expect(subject.checkIntervalsCredentialOwner).toHaveBeenCalledWith("synthetic");
+    expect(subject.checkIntervalsCredentialOwner).toHaveBeenCalledWith("intervals-oauth:synthetic");
     expect(subject.vault.writeCredential).not.toHaveBeenCalled();
   });
 
@@ -353,7 +366,7 @@ describe("desktop onboarding IPC", () => {
     await expect(
       subject.invoke(DESKTOP_CREDENTIAL_WRITE_CHANNEL, subject.trustedEvent, {
         slot: "intervals-icu",
-        value: "synthetic",
+        value: "intervals-oauth:synthetic",
       }),
     ).resolves.toEqual({
       slot: "intervals-icu",
@@ -373,7 +386,7 @@ describe("desktop onboarding IPC", () => {
     await expect(
       subject.invoke(DESKTOP_CREDENTIAL_WRITE_CHANNEL, subject.trustedEvent, {
         slot: "intervals-icu",
-        value: "synthetic",
+        value: "intervals-oauth:synthetic",
       }),
     ).resolves.toMatchObject({ status: "configured" });
     expect(subject.vault.writeCredential).toHaveBeenCalledOnce();

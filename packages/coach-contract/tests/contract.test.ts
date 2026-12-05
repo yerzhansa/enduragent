@@ -236,8 +236,8 @@ describe("exit codes", () => {
 });
 
 describe("protocol version", () => {
-  it("is 40", () => {
-    expect(PROTOCOL_VERSION).toBe(40);
+  it("is 41", () => {
+    expect(PROTOCOL_VERSION).toBe(41);
   });
 
   it("requires Stop to name the exact active turn", () => {

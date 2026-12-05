@@ -2,7 +2,7 @@ import type { CoachLanguage } from "@enduragent/i18n";
 import type { Config } from "../config.js";
 import type { Sport } from "../sport.js";
 import type { Memory } from "../memory/store.js";
-import type { CoachEngine, SettleRequest } from "@enduragent/coach-contract";
+import type { CoachEngine, SettleRequest, UsageEvent } from "@enduragent/coach-contract";
 import type { ConfirmationGate } from "./confirmation-gate.js";
 import { CoachAgent } from "./coach-agent.js";
 import type { AthleteDataReader, PlatformCalendarMutations } from "../athlete-data.js";
@@ -13,11 +13,6 @@ import type {
   WorkoutPreparationPort,
 } from "@enduragent/engine";
 
-/**
- * In-process canonical engine handle plus the one composition-root
- * accessor that cannot cross a wire boundary — the Memory instance the
- * startup hook mutates before any channel is reachable.
- */
 export interface LocalCoachEngine extends CoachEngine {
   readonly confirmations: ConfirmationGate;
   getMemory(): Memory;
@@ -31,6 +26,7 @@ export type LegacyEngineOverrides = {
   readonly calendarMutations?: PlatformCalendarMutations;
   readonly modelTransportDecorator?: ModelTransportDecorator;
   readonly onToolsAssembled?: (names: readonly string[]) => void;
+  readonly onCoachReplyFinished?: (event: UsageEvent) => void;
 } & (
   | { readonly catalog: AcceptedModelCatalogRecord }
   | { readonly models: EngineResolvedModelProfiles }

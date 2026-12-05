@@ -11,8 +11,7 @@ export function IntervalsSignInAgainButton(props: {
   readonly size?: ComponentProps<typeof Button>["size"];
 }): ReactElement {
   const { say } = usePhrasebook();
-  const setActiveView = useEnduragentStore((store) => store.setActiveView);
-  const onboardingActions = useEnduragentStore((store) => store.onboardingActions);
+  const requestIntervalsSignIn = useEnduragentStore((store) => store.requestIntervalsSignIn);
   const setupBusy = useEnduragentStore(setupSignInBlocked);
   return (
     <Button
@@ -22,10 +21,7 @@ export function IntervalsSignInAgainButton(props: {
       size={props.size}
       disabled={setupBusy}
       data-intervals-sign-in-again=""
-      onClick={() => {
-        setActiveView("settings");
-        onboardingActions?.connectTrainingData();
-      }}
+      onClick={requestIntervalsSignIn}
     >
       {say(TRAINING_SIGN_IN_AGAIN_LABEL)}
     </Button>

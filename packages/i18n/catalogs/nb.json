@@ -354,6 +354,10 @@
           "valueWatts_other": "{{part}} {{count}} watt"
         },
         "noteLine": "Plassering og offisiell tid står ikke i filen fra turen. Legg dem til i notatet ditt hvis du vil at treneren skal vite om dem."
+      },
+      "legacyKey": {
+        "body": "Synkroniseringen er satt på pause: innlimte API-nøkler virker ikke lenger. Logg på med {{intervals}} for å fortsette synkroniseringen. Turene og gjennomgangene dine blir værende her.",
+        "signIn": "Logg på"
       }
     }
   },
@@ -394,6 +398,40 @@
       "unavailable": "Språkinnstillingen er utilgjengelig"
     },
     "preferences": "Innstillinger",
+    "privacy": {
+      "bot": "Bryteren gjelder også Telegram-boten som denne appen kjører.",
+      "more": "Hele listen på personvernsiden",
+      "never": {
+        "keys": "API-nøkler, påloggingstokener eller passord",
+        "messages": "Det du eller treneren skriver",
+        "name": "Navnet ditt eller e-postadressen din. Det finnes ingen {{product}}-konto.",
+        "plan": "Planen din",
+        "title": "Sendes aldri",
+        "training": "Turene dine, watt, puls eller andre treningsdata"
+      },
+      "sent": {
+        "checkIn": "Én gang om dagen, også når denne bryteren er av: et signal med appversjonen, ditt OS og en tilfeldig ID",
+        "fields": "Med hver av disse: en tilfeldig installasjons-ID, appversjonen, ditt OS og landet ditt",
+        "freeModel": "Når en gratis modell tilbys, og når den brukes",
+        "ip": "Landet ditt hentes fra IP-adressen din. Serveren vår leser den og sletter deretter IP-adressen.",
+        "messages": "Hvor mange meldinger du sender, aldri hva de sier",
+        "pages": "Når appen åpnes, og hvilke sider du åpner",
+        "replies": "For hvert svar fra treneren: leverandør og modell, lengden i tokener, hvor lang tid det tok, og om det ble fullført",
+        "steps": "Når du kobler til en KI-leverandør eller intervals.icu, starter en chat, lager en plan, godkjenner eller avviser treningsendringer eller åpner Aktivitetsgjennomgang",
+        "telegram": "Når du kobler til, kobler sammen eller fjerner en Telegram-bot, og hvilke botkommandoer du bruker, aldri hva du skriver etter dem",
+        "title": "Hva vi sender"
+      },
+      "title": "Personvern",
+      "usage": {
+        "managed": "Av fordi {{variable}} er satt på denne datamaskinen. Bare et daglig signal sendes fortsatt. Endre det utenfor {{product}}.",
+        "managedNoCheckIn": "Av fordi {{variable}} er satt på denne datamaskinen. Det daglige signalet er også av ({{checkInVariable}}). Endre det utenfor {{product}}.",
+        "off": "Av. Bare et daglig signal sendes fortsatt: appversjonen, ditt OS og en tilfeldig ID.",
+        "offNoCheckIn": "Av. Det daglige signalet er også av ({{variable}}).",
+        "on": "Anonyme tellinger som viser oss hva vi kan forbedre.",
+        "title": "Del bruksdata"
+      },
+      "where": "Dataene går via serveren vår til PostHog i USA."
+    },
     "units": {
       "detail": "Distanse og kroppsvekt følger denne innstillingen. Forholdet mellom effekt og vekt i sykling vises fortsatt i W/kg.",
       "displayUnits": "Visningsenheter",
@@ -1117,7 +1155,7 @@
       "trainingDataRequired": "Koble til {{intervalsLower}} eller importer minst én turfil.",
       "unsafeBackend": "Appen kan ikke lagre nøkkelen sikkert med den nåværende lagringsløsningen."
     },
-    "footerNote": "Alt beholdes på {{computer}}.",
+    "footerNote": "Treningsdataene dine beholdes på {{computer}}.",
     "heading": "Få treneren din i gang før du kan chatte",
     "import": {
       "available": "Import til lokalt bibliotek: {{imported}} importert. {{quarantined}} satt i karantene. Treneren har tilgang til aktiviteter og datastrømmer.",
@@ -1212,7 +1250,8 @@
         "missing": "Koble til eller importer turfiler.",
         "notWorking": "Pålogget, men fungerer ikke ennå",
         "rejected": "{{intervals}} godtar ikke lenger påloggingen. Logg på igjen for å fortsette synkroniseringen.",
-        "savedRides": "Turer lagret på {{computer}} · koble til for å synkronisere nye"
+        "savedRides": "Turer lagret på {{computer}} · koble til for å synkronisere nye",
+        "legacyKey": "Logg på med {{intervals}} for å fortsette synkroniseringen. Turene dine blir værende på {{computer}}."
       },
       "tooltip": {
         "body": "Et gratis treningsnettsted som allerede har turene dine. {{product}} leser dem derfra i stedet for å kommunisere direkte med leverandøren av klokken eller sykkelcomputeren din. Du trenger en gratis konto med klokken eller sykkelcomputeren tilkoblet. Deretter logger du på her.",
@@ -1223,7 +1262,29 @@
       },
       "waiting": "Venter på nettleseren…",
       "waitingHint": "Fullfør i nettleseren. {{product}} fortsetter av seg selv når du gir tilgang.",
-      "signInAgain": "Logg på igjen"
+      "signInAgain": "Logg på igjen",
+      "signInShort": "Logg på",
+      "legacyTitle": "Logg på for å fortsette synkroniseringen",
+      "legacyHint": "{{product}} synkroniserer ikke lenger med en innlimt API-nøkkel. Logg på med {{intervals}} i stedet. Turene, planene, gjennomgangene og notatene dine blir værende på {{computer}}.",
+      "signInAgainTitle": "Logg på {{intervals}} igjen",
+      "disclosure": {
+        "title": "Hva {{product}} gjør med {{intervals}}",
+        "reads": "Leser turene dine, velværedata, kalenderen og sportsinnstillingene, for eksempel FTP og soner.",
+        "writes": "Skriver bare treningsøkter som du godkjenner, og en FTP som du bekrefter.",
+        "ai": "Sender treningstallene et svar trenger, til KI-en som driver treneren din, etter vilkårene til den tjenesten. {{product}} bruker aldri dataene dine til å trene KI.",
+        "keeps": "Beholder turene dine på {{computer}}. Koble fra her når som helst, eller fjern tilgangen til {{product}} i {{intervals}}-innstillingene dine.",
+        "privacy": "Personvernerklæring"
+      }
+    },
+    "usage": {
+      "details": "Hva vi sender",
+      "later": "Du kan endre dette når som helst under Innstillinger › Personvern.",
+      "managed": "Bruksdata er av fordi {{variable}} er satt på denne datamaskinen.",
+      "notice": "{{product}} sender anonyme bruksdata, for eksempel hvilke sider du åpner, slik at vi ser hva vi kan forbedre. Den sender aldri meldingene dine, planen din, turene dine eller nøkler.",
+      "off": "Bruksdata er av. Bare et daglig signal sendes fortsatt: appversjonen, ditt OS og en tilfeldig ID.",
+      "offNoCheckIn": "Bruksdata er av. Det daglige signalet er også av ({{variable}}).",
+      "turnOff": "Slå av",
+      "turnOn": "Slå på igjen"
     }
   },
   "shell": {
@@ -1255,7 +1316,8 @@
         "now": "Synkroniser nå",
         "retry": "Prøv igjen",
         "unavailable": "Synkronisering er utilgjengelig",
-        "signInAgain": "Logg på igjen"
+        "signInAgain": "Logg på igjen",
+        "signIn": "Logg på"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -1266,7 +1328,8 @@
         "synced": "Treningsdata synkronisert",
         "syncing": "Synkroniserer",
         "unavailable": "Treningsdata er utilgjengelige",
-        "signInRejected": "{{intervals}} trenger at du logger på igjen"
+        "signInRejected": "{{intervals}} trenger at du logger på igjen",
+        "legacyKey": "Logg på {{intervals}} for å fortsette synkroniseringen"
       },
       "message": {
         "external": "{{message}}",
@@ -1466,6 +1529,8 @@
       "queueRemoveFailure": "Vi kunne ikke fjerne den lagrede meldingen. Prøv igjen.",
       "responseFailure": "Treneren kunne ikke svare. Prøv igjen.",
       "responseStopped": "Svaret er stoppet. Den ferdige delen av svaret er bevart.",
+      "retryAfterPlanCorrection": "For å prøve igjen må du først gjøre ferdig sjekken av svaret ditt om planen.",
+      "retryAfterPlanQuestions": "For å prøve igjen må du svare ferdig på planspørsmålene eller velge Senere.",
       "retryMessage": "Prøv meldingen igjen",
       "savedChoice": "Lagret valg",
       "working": "Treneren jobber…",
@@ -1500,7 +1565,12 @@
       "evidence": "Grunnlag",
       "facts": "Fakta",
       "feedback": {
-        "applied": "Endringen er tatt i bruk lokalt. Treningen samsvarer nå med den bekreftede forhåndsvisningen.",
+        "appliedLaterWeeks": "Endringen er tatt i bruk i planen din. Den går til intervals.icu når treningsuken dens sendes.",
+        "appliedNotConnected": "Endringen er tatt i bruk i planen din. intervals.icu er ikke tilkoblet, så ingenting ble sendt.",
+        "appliedUnchanged": "Endringen er tatt i bruk i planen din. Ingenting ble endret på intervals.icu.",
+        "appliedWaiting": "Endringen er tatt i bruk i planen din. Den er ikke på intervals.icu ennå.",
+        "appliedWritten": "Endringen er tatt i bruk. intervals.icu har den nå.",
+        "appliedWrittenLaterWeeks": "Endringen er tatt i bruk. intervals.icu har den for ukene som allerede er sendt; senere uker får den når de sendes.",
         "applyFailed": "Denne endringen kunne ikke tas i bruk. Treningen og forhåndsvisningen som venter, er uendret.",
         "applyUncertain": "Resultatet av endringen kunne ikke bekreftes. Kalender viser gjeldende status etter oppdatering.",
         "cancelled": "Endringen er avbrutt. Treningen er uendret, og forhåndsvisningen beholdes i historikken.",
@@ -1869,6 +1939,17 @@
       },
       "label": "Samtale med treneren",
       "request": "Planforespørsel"
+    },
+    "usage": {
+      "body": "For eksempel hvilke sider du åpner, slik at vi ser hva vi kan forbedre. Aldri meldingene dine, planen din, turene dine eller nøkler.",
+      "details": "Hva vi sender",
+      "later": "Endre det når som helst under Innstillinger › Personvern.",
+      "off": "Bruksdata er av. Bare et daglig signal sendes fortsatt: appversjonen, ditt OS og en tilfeldig ID.",
+      "offNoCheckIn": "Bruksdata er av. Det daglige signalet er også av ({{variable}}).",
+      "ok": "OK",
+      "title": "{{product}} sender nå anonyme bruksdata",
+      "turnOff": "Slå av",
+      "undo": "Angre"
     },
     "view": {
       "closeContext": "Lukk",
@@ -2499,7 +2580,14 @@
       "sent": "Takk — vi har mottatt notatet ditt.",
       "tooLong": "Hold notatet på {{limit}} tegn eller færre. Ingenting ble sendt.",
       "usage": "Send /feedback etterfulgt av notatet ditt. Eksempel: /feedback planskjermen er vanskelig å lese."
-    }
+    },
+    "usage": {
+      "on": "[usage] Anonyme bruksdata er på. Ingen meldingstekst eller treningsdata sendes. Slå av: {{telemetryVariable}} eller {{doNotTrackVariable}}",
+      "off": "[usage] Bruksdata er av ({{variable}}). Den daglige versjonssjekken kjører fortsatt.",
+      "offNoCheck": "[usage] Bruksdata er av ({{variable}}). Den daglige versjonssjekken er også av ({{checkVariable}}).",
+      "ci": "[usage] Bruksdata er av på CI."
+    },
+    "welcomeUsage": "Denne boten sender anonyme bruksdata til {{product}}, for eksempel hvor mange meldinger som sendes. Aldri det du skriver, planen din eller turene dine. Den som driver boten, kan slå det av."
   },
   "coach": {
     "confirmation": {
@@ -2719,7 +2807,9 @@
       "unknownCommand": "Ukjent kommando: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Bruk: {{binaryName}} [command]\n\nKommandoer:\n  {{setup}}                     Interaktiv veiviser for å opprette konfigurasjonsfilen\n  {{version}}                   Vis nåværende versjon\n  {{addSender}}       Gi en {{telegram}}-bruker-ID tilgang til boten\n  {{removeSender}}    Trekk tilbake tilgangen for en tidligere godkjent {{telegram}}-bruker-ID\n  {{listSenders}}              Vis gjeldende tillatelsesliste og kjente samtalekandidater\n  (none)                    Start treneragenten ({{telegram}}- eller CLI-modus)\n\nValg:\n  {{help}}                    Vis denne hjelpeteksten",
       "usageUserid": "Bruk: {{binaryName}} {{command}} <userId>",
-      "userId": "  Bruker-ID:      {{capturedId}}"
+      "userId": "  Bruker-ID:      {{capturedId}}",
+      "usageNotice": "{{displayName}} sender anonyme bruksdata. Aldri chattekst eller treningsdata. Slå av: {{telemetryVariable}} eller {{doNotTrackVariable}}",
+      "usagePrivacy": "Bruksdata: anonyme, aldri chattekst eller treningsdata. Slå av: {{telemetryVariable}} eller {{doNotTrackVariable}}. Hva vi sender: {{url}}"
     },
     "update": {
       "installing": "Installerer {{package}}…",

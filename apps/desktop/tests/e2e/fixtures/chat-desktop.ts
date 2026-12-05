@@ -64,9 +64,13 @@ interface ChatDesktopFixtures {
   readonly chatDesktop: ChatDesktop;
 }
 
-interface ChatDesktopOptions {
+interface ChatDesktopScriptOptions {
   readonly durableTrainingData: boolean;
   readonly intervalsRuntimeApplies: boolean;
+}
+
+interface ChatDesktopOptions extends ChatDesktopScriptOptions {
+  readonly desktopExtraEnv: Readonly<Record<string, string>>;
 }
 
 const emptyAttachmentComposer = {
@@ -188,7 +192,7 @@ interface RetryRequiredClaim {
 
 function createScript(
   turn: ScriptedTurn,
-  options: ChatDesktopOptions,
+  options: ChatDesktopScriptOptions,
   streamRequests: string[],
 ): DesktopFixtureScript {
   let hasSession = false;
@@ -434,8 +438,9 @@ function capturedLog(fixture: RunningDesktopFixture, messages: readonly string[]
 export const test = base.extend<ChatDesktopFixtures & ChatDesktopOptions>({
   durableTrainingData: [true, { option: true }],
   intervalsRuntimeApplies: [true, { option: true }],
+  desktopExtraEnv: [{}, { option: true }],
   chatDesktop: async (
-    { playwright, durableTrainingData, intervalsRuntimeApplies },
+    { playwright, durableTrainingData, intervalsRuntimeApplies, desktopExtraEnv },
     use,
     testInfo,
   ) => {
@@ -463,6 +468,7 @@ export const test = base.extend<ChatDesktopFixtures & ChatDesktopOptions>({
         hidden: desktopFixtureWindowHidden(process.env.PWDEBUG),
         routeChatAttachmentComposer: true,
         extraEnv: {
+          ...desktopExtraEnv,
           ENDURAGENT_ACCEPTANCE_OPENROUTER_AUTHORIZE_LOG: externalUrlLog,
           ENDURAGENT_ACCEPTANCE_INTERVALS_AUTHORIZE_LOG: intervalsAuthorizeLog,
         },

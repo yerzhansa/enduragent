@@ -36,6 +36,23 @@ export interface TrainingContextView {
   render(state: TrainingContextViewState): void;
 }
 
+type UnitsRead =
+  | { readonly kind: "unread" }
+  | { readonly kind: "reading"; readonly settled: Promise<UnitsRead> }
+  | { readonly kind: "read" }
+  | { readonly kind: "failed"; readonly reconnect: false }
+  | {
+      readonly kind: "failed";
+      readonly reconnect: true;
+      readonly failedClient: DesktopCoachClient | undefined;
+    };
+
+function unitsFailure(error: unknown, client: DesktopCoachClient | undefined): UnitsRead {
+  return error instanceof CoachClientDisconnectedError || error instanceof CoachClientProtocolError
+    ? { kind: "failed", reconnect: true, failedClient: client }
+    : { kind: "failed", reconnect: false };
+}
+
 export interface TrainingContextController {
   start(): Promise<void>;
   refresh(): Promise<void>;
@@ -51,13 +68,11 @@ export function createTrainingContextController(input: {
   let generation = 0;
   let stateRequest: Promise<void> | undefined;
   let queuedStateRequest: Promise<void> | undefined;
-  let unitsRequest: Promise<void> | undefined;
+  let units: UnitsRead = { kind: "unread" };
   let unitsTail: Promise<unknown> = Promise.resolve();
   let hasState = false;
   let stateNeedsReconnect = false;
   let stateFailedClient: DesktopCoachClient | undefined;
-  let unitsNeedRead = false;
-  let unitsFailedClient: DesktopCoachClient | undefined;
   let state: TrainingContextViewState = {
     status: "loading",
     metadata: null,
@@ -143,38 +158,33 @@ export function createTrainingContextController(input: {
     return queued;
   };
 
-  const fetchUnits = (reconnect: boolean): Promise<void> => {
-    if (unitsRequest !== undefined) return unitsRequest;
+  const readUnits = (): Promise<UnitsRead> => {
+    if (units.kind === "reading") return units.settled;
     updateUnits({ ...state.unitsPreference, status: "loading" });
     let selectedClient: DesktopCoachClient | undefined;
-    const pending = (reconnect ? clientAfterFailure(unitsFailedClient) : input.clients.getClient())
+    const settled = (
+      units.kind === "failed" && units.reconnect
+        ? clientAfterFailure(units.failedClient)
+        : input.clients.getClient()
+    )
       .then((client) => {
         selectedClient = client;
-        return client;
+        return client.call("getUnitsPreference", {});
       })
-      .then((client) => client.call("getUnitsPreference", {}))
       .then((result) => {
-        if (disposed) return;
-        unitsNeedRead = false;
-        unitsFailedClient = undefined;
+        if (disposed) return units;
+        units = { kind: "read" };
         updateUnits({ status: "ready", value: result.value, source: result.source });
+        return units;
       })
       .catch((error: unknown) => {
-        if (disposed) return;
-        if (
-          error instanceof CoachClientDisconnectedError ||
-          error instanceof CoachClientProtocolError
-        ) {
-          unitsNeedRead = true;
-          unitsFailedClient = selectedClient;
-        }
+        if (disposed) return units;
+        units = unitsFailure(error, selectedClient);
         updateUnits({ ...state.unitsPreference, status: "unavailable" });
-      })
-      .finally(() => {
-        if (unitsRequest === pending) unitsRequest = undefined;
+        return units;
       });
-    unitsRequest = pending;
-    return pending;
+    units = { kind: "reading", settled };
+    return settled;
   };
 
   const stopFollowingConnections = input.clients.onConnectionOpen(() => {
@@ -185,16 +195,19 @@ export function createTrainingContextController(input: {
   render();
   return {
     async start() {
-      await Promise.all([fetchState(), fetchUnits(false)]);
+      await Promise.all([fetchState(), readUnits()]);
     },
-    refresh: refreshState,
+    refresh() {
+      if (units.kind === "failed") void readUnits();
+      return refreshState();
+    },
     setUnitsPreference(value) {
       const parsed = UnitsPreferenceSchema.parse(value);
       const task = unitsTail.then(async () => {
         if (disposed) return;
-        if (unitsNeedRead) {
-          await fetchUnits(true);
-          if (disposed || unitsNeedRead || state.unitsPreference.value === parsed) return;
+        if (units.kind !== "read") {
+          const read = await readUnits();
+          if (disposed || read.kind !== "read" || state.unitsPreference.value === parsed) return;
         }
         const previous = state.unitsPreference;
         updateUnits({ ...previous, status: "saving" });
@@ -206,13 +219,7 @@ export function createTrainingContextController(input: {
           updateUnits({ status: "ready", value: result.value, source: result.source });
         } catch (error) {
           if (disposed) return;
-          if (
-            error instanceof CoachClientDisconnectedError ||
-            error instanceof CoachClientProtocolError
-          ) {
-            unitsNeedRead = true;
-            unitsFailedClient = client;
-          }
+          units = unitsFailure(error, client);
           updateUnits({ ...previous, status: "unavailable" });
         }
       });

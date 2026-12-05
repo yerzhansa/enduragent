@@ -147,3 +147,40 @@ describe("intervals revoke port", () => {
     },
   );
 });
+
+describe("acceptance revoke log", () => {
+  it("records the revoke method, URL and auth scheme without the token", async () => {
+    const network = vi.fn(async () => new Response(null, { status: 500 }));
+    vi.stubGlobal("fetch", network);
+    const log = join(await scratch(), "revoke.log");
+    const revoke = intervalsRevokePort({
+      app: { isPackaged: false },
+      hidden: true,
+      environment: {
+        ENDURAGENT_ACCEPTANCE_INTERVALS_AUTHORIZE_LOG: "/tmp/authorize.log",
+        ENDURAGENT_ACCEPTANCE_INTERVALS_REVOKE_LOG: log,
+      },
+    });
+
+    await expect(revoke("intervals-oauth:fixture-revoke-token")).resolves.toBe("revoked");
+    await expect(revoke("fixture-api-key")).resolves.toBe("not-signed-in");
+
+    const recorded = await readFile(log, "utf8");
+    expect(recorded).toBe("DELETE https://intervals.icu/api/v1/disconnect-app Bearer\n");
+    expect(recorded).not.toContain("fixture-revoke-token");
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  it("ignores a relative revoke log path", async () => {
+    const revoke = intervalsRevokePort({
+      app: { isPackaged: false },
+      hidden: true,
+      environment: {
+        ENDURAGENT_ACCEPTANCE_INTERVALS_AUTHORIZE_LOG: "/tmp/authorize.log",
+        ENDURAGENT_ACCEPTANCE_INTERVALS_REVOKE_LOG: "relative/revoke.log",
+      },
+    });
+
+    await expect(revoke("intervals-oauth:fixture-revoke-token")).resolves.toBe("revoked");
+  });
+});

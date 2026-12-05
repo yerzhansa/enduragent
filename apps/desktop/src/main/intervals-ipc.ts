@@ -175,7 +175,8 @@ function copyStatus(value: unknown): DesktopIntervalsCredentialStatus | undefine
     if (
       value.runtimeState !== "active" &&
       value.runtimeState !== "stored-inactive" &&
-      value.runtimeState !== "failed"
+      value.runtimeState !== "failed" &&
+      value.runtimeState !== "retired"
     ) {
       return undefined;
     }

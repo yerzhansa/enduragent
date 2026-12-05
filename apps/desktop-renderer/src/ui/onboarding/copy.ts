@@ -274,6 +274,10 @@ export const TRAINING_ROW_SUBTITLES = {
   notWorking: msg("setup.training.subtitle.notWorking"),
   savedRides: msg("setup.training.subtitle.savedRides", { computer: PLATFORM_COPY.computer }),
   rejected: msg("setup.training.subtitle.rejected", { intervals: "Intervals.icu" }),
+  legacyKey: msg("setup.training.subtitle.legacyKey", {
+    intervals: "Intervals.icu",
+    computer: PLATFORM_COPY.computer,
+  }),
 } as const;
 
 export function trainingConnectedAsSubtitle(name: string): Message {
@@ -306,6 +310,41 @@ export const INTERVALS_PANEL_HINT = msg("setup.training.hint", {
 export const TRAINING_SIGN_IN_LABEL = msg("setup.training.signIn", { intervals: "Intervals.icu" });
 
 export const TRAINING_SIGN_IN_AGAIN_LABEL = msg("setup.training.signInAgain");
+
+export const TRAINING_SIGN_IN_SHORT_LABEL = msg("setup.training.signInShort");
+
+export const TRAINING_SIGN_IN_AGAIN_TITLE = msg("setup.training.signInAgainTitle", {
+  intervals: "Intervals.icu",
+});
+
+export const TRAINING_LEGACY_KEY_COPY = {
+  title: msg("setup.training.legacyTitle"),
+  hint: msg("setup.training.legacyHint", {
+    product: "Enduragent",
+    intervals: "Intervals.icu",
+    computer: PLATFORM_COPY.computer,
+  }),
+} as const;
+
+export const INTERVALS_PRIVACY_POLICY_HREF = "https://enduragent.icu/privacy.html";
+
+export const INTERVALS_DISCLOSURE = {
+  title: msg("setup.training.disclosure.title", {
+    product: "Enduragent",
+    intervals: "Intervals.icu",
+  }),
+  items: [
+    msg("setup.training.disclosure.reads"),
+    msg("setup.training.disclosure.writes"),
+    msg("setup.training.disclosure.ai", { product: "Enduragent" }),
+    msg("setup.training.disclosure.keeps", {
+      product: "Enduragent",
+      intervals: "Intervals.icu",
+      computer: PLATFORM_COPY.computer,
+    }),
+  ],
+  privacy: msg("setup.training.disclosure.privacy"),
+} as const;
 
 export const TRAINING_SIGN_IN_PHASE_COPY = {
   "waiting-for-browser": {

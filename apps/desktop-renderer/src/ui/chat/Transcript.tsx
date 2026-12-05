@@ -26,7 +26,7 @@ import { HistoryControls } from "./HistoryControls";
 import { PlanReferenceCard } from "./PlanReferenceCard";
 import { StreamingMessage } from "./StreamingMessage";
 import { PlanCreationConversation, PlanCreationDiscardConsequence } from "./PlanCreationCards";
-import { AddOpenRouterCreditsButton } from "./Notice";
+import { AddOpenRouterCreditsButton, RETRY_WAIT_COPY } from "./Notice";
 import { useWireMessageText } from "./use-wire-message-text";
 
 function PlanHandoffCard(props: { readonly suggestion: PlanHandoffSuggestion }): ReactElement {
@@ -45,6 +45,9 @@ function PlanHandoffCard(props: { readonly suggestion: PlanHandoffSuggestion }):
 function FailedAthleteLine(props: { readonly message: ChatMessageView }): ReactElement {
   const { say } = usePhrasebook();
   const workBlocked = useEnduragentStore((state) => state.chat.workBlocked);
+  const retryBlocked = useEnduragentStore(
+    (state) => state.chat.workBlocked || state.chat.retryWaitsForPlan !== null,
+  );
   const retryRequired = useEnduragentStore((state) => state.chat.retryRequired);
   const actions = useEnduragentStore((state) => state.chatActions);
   const error = props.message.error;
@@ -81,9 +84,9 @@ function FailedAthleteLine(props: { readonly message: ChatMessageView }): ReactE
         variant="ghost"
         size="icon-sm"
         aria-label={say("chat.notice.retryMessage")}
-        disabled={workBlocked || actions === null}
+        disabled={retryBlocked || actions === null}
         onClick={() => {
-          if (workBlocked) return;
+          if (retryBlocked) return;
           actions?.retry();
         }}
       >
@@ -117,6 +120,7 @@ function MessageRow(props: {
     const sent = state.chat.sentHandoffMessageIds;
     return sent === null || sent.includes(sourceMessageId);
   });
+  const retryWaitsForPlan = useEnduragentStore((state) => state.chat.retryWaitsForPlan);
   const streaming = message.role === "coach" && message.delivery === "streaming";
   const silent = message.historical || message.role === "athlete";
 
@@ -190,13 +194,18 @@ function MessageRow(props: {
       )}
     </ChatTurn>
   );
-  if (message.role !== "athlete" || message.retry !== true || message.errorNotice === undefined) {
-    return turn;
-  }
+  const failed = message.role === "athlete" && message.retry === true;
+  const waitingFor = failed ? retryWaitsForPlan : null;
+  if (waitingFor === null && (!failed || message.errorNotice === undefined)) return turn;
   return (
     <div className="grid gap-inset">
       {turn}
-      <FailureNotice message={message} />
+      {waitingFor === null ? null : (
+        <p className="m-0 justify-self-end text-xs leading-4 text-ink-2">
+          {say(RETRY_WAIT_COPY[waitingFor])}
+        </p>
+      )}
+      {message.errorNotice === undefined ? null : <FailureNotice message={message} />}
     </div>
   );
 }

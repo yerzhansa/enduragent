@@ -10,7 +10,7 @@ import {
   type CoachEngine,
   type CoachOperations,
   type PlanCreationOperations,
-  type PlanChangeOperations,
+  type PlanChangeRpcOperations,
 } from "@enduragent/coach-contract";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TelegramControlCoordinator } from "../src/main/telegram-control.js";
@@ -483,7 +483,7 @@ async function createFixture(): Promise<ReleaseChainFixture> {
         recent7Days: { total: 0, visible: 0, restrictions: [], other: 0 },
       },
     }),
-  } as unknown as CoachOperations & PlanCreationOperations & PlanChangeOperations;
+  } as unknown as CoachOperations & PlanCreationOperations & PlanChangeRpcOperations;
   const confirmations = {
     peek: () => undefined,
     confirm: async () => ({ status: "none" as const }),

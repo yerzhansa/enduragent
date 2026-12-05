@@ -389,6 +389,7 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
         case "step-text":
           return { ...state, progress: "Checking your training data…" };
         case "decision-requested":
+        case "plan-creation-opened":
           return state;
         default:
           return assertNever(action.event);
@@ -403,6 +404,7 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
         status: "idle",
         progress: null,
         session: { ...state.session, presence: "present" },
+        activeTurn: { ...active, error: null },
         messages: updateAssistant(state, active, active.finalText, "complete"),
       };
     }

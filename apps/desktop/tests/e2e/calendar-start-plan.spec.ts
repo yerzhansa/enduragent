@@ -148,6 +148,18 @@ async function close(scenario: Scenario): Promise<void> {
   }
 }
 
+function goalQuestion(scenario: Scenario) {
+  return scenario.page
+    .locator('[data-parity="question.card"][data-question="goal"]')
+    .getByRole("heading");
+}
+
+function startRequests(scenario: Scenario) {
+  return scenario.backend.creationRequests.filter(
+    (request) => request.method === "plan_creation.start",
+  );
+}
+
 const appearances: readonly {
   readonly width: number;
   readonly colorScheme: "light" | "dark";
@@ -185,19 +197,48 @@ for (const appearance of appearances) {
         "aria-current",
         "page",
       );
-      await scenario.page.locator("#message").fill("/plan");
-      await scenario.page.locator("#message").press("Enter");
-      await expect(
-        scenario.page
-          .locator('[data-parity="question.card"][data-question="goal"]')
-          .getByRole("heading"),
-      ).toBeVisible();
+      await expect(goalQuestion(scenario)).toBeVisible();
+      await expect(scenario.page.locator("#message")).toHaveValue("");
+      expect(startRequests(scenario)).toHaveLength(1);
+      await capture(scenario, "intake-from-calendar");
       await scenario.page.locator('[data-parity="choice.row"][data-answer="fitness"]').click();
       await expect.poll(async () => (await scenario.backend.card())?.version).toBe(2);
       await navigation().getByRole("button", { name: "Calendar", exact: true }).click();
       await expect(noPlan()).toBeVisible();
       expect((await scenario.backend.library()).active).toBeNull();
       await capture(scenario, "creation-without-active-plan");
+    } finally {
+      await close(scenario);
+    }
+  });
+}
+
+for (const appearance of [appearances[0], appearances[3]]) {
+  test(`starts the same Plan creation from a Plan asked for in plain words at ${appearance.width} in ${appearance.colorScheme}`, async ({
+    playwright,
+  }) => {
+    test.setTimeout(120_000);
+    const scenario = await launch(playwright, appearance, {
+      creation: false,
+      active: false,
+      closed: false,
+    });
+    try {
+      const reply = "Plan creation is open. Its first question is below.";
+      scenario.backend.replyNext({ text: reply, opensPlanCreation: true });
+      await expect(goalQuestion(scenario)).toHaveCount(0);
+      const composer = scenario.page.locator("#message");
+      await composer.fill("Could you build me a training plan for the spring?");
+      await scenario.page.getByRole("button", { name: "Send message", exact: true }).click();
+      await expect(scenario.page.getByText(reply, { exact: true })).toBeVisible();
+      await expect(goalQuestion(scenario)).toBeVisible();
+      await expect(composer).toHaveValue("");
+      expect(startRequests(scenario)).toHaveLength(0);
+      expect(await scenario.backend.card()).toMatchObject({ version: 1 });
+      await capture(scenario, "intake-from-plain-words");
+      await scenario.page.locator('[data-parity="choice.row"][data-answer="fitness"]').click();
+      await expect.poll(async () => (await scenario.backend.card())?.version).toBe(2);
+      expect((await scenario.backend.library()).active).toBeNull();
     } finally {
       await close(scenario);
     }
