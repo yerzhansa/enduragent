@@ -1,5 +1,17 @@
 # @enduragent/engine
 
+## 0.3.3
+
+### Patch Changes
+
+- Updated dependencies [e1752b6]
+- Updated dependencies [129aee6]
+- Updated dependencies [a33dc8f]
+- Updated dependencies [7e25b6a]
+  - @enduragent/i18n@0.5.3
+  - @enduragent/kernel@0.3.2
+  - @enduragent/coach-contract@0.4.2
+
 ## 0.3.2
 
 ### Patch Changes

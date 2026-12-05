@@ -1,5 +1,48 @@
 # @enduragent/desktop
 
+## 0.10.0
+
+### Minor Changes
+
+- e1752b6: User-facing: Enduragent on your computer now sends anonymous usage data, like which pages you open, and tells you so once in setup or above Chat. It never sends your messages, Plan, rides or keys, and you can turn it off any time in Settings › Privacy.
+
+  Wires ADR-0091 usage events into the desktop app. Main owns the notice state, records `app_opened`, validates every renderer event against an allowlist and the catalog schemas, and passes the resolved endpoint to the coach process, which records `coach_reply_finished` per turn as `desktop` or `telegram-desktop`. The renderer records page, connection, conversation, Plan and Activity review events, plus `telegram_bot_connected` when Settings › Telegram saves a bot token, `telegram_paired` when a pending pairing code turns into a paired user (once per code) and `telegram_disconnected` when Remove deletes the bot (the on/off switch is not a disconnect), shows the setup line, the one-time notice card with an 8-second Undo, and the new Settings › Privacy section with a switch that locks off under `ENDURAGENT_TELEMETRY=0`, `DO_NOT_TRACK=1` or CI. Nothing is sent before the notice is answered or closed, and held events are dropped when sharing turns off. With `ENDURAGENT_NO_USAGE_PING=1` the off lines say the daily check-in is off too instead of claiming one. Unofficial builds, tests and dev runs send nothing unless a loopback fixture endpoint is set. Settings › Privacy's What we send list names the Telegram counts (connecting, pairing or removing a bot, and which bot commands are used, never what follows them), matching the privacy guide.
+
+### Patch Changes
+
+- 129aee6: User-facing: If the app's stored copy of a ride you attached in Chat goes missing, Retry on that message now uses the ride that was already imported instead of failing.
+
+  The startup attachment check fails an attachment whose stored file is missing only while the attachment is still in flight. Attachments that are already `imported` or `sent` keep their status, because the status table treats `sent` as terminal and an imported ride no longer needs its file.
+
+- 8580524: User-facing: If the connection drops during the sync that starts after you confirm an FTP, Enduragent now checks that sync again by itself once it reconnects, so Training and the sidebar catch up without pressing Sync now.
+
+  The sync coordinator's quiet run is now one union (`none`, `started`, `interrupted`). A quiet sync that ends indeterminate still shows what the sidebar showed before it, and is now marked interrupted, so the next connection asks the coach again quietly, on the same waits as the re-ask after a shown dropped-connection failure. A quiet sync the coach answered with a failure is not asked again, and any new sync clears the mark.
+
+- 7c808a6: User-facing: If Telegram cannot restart right away when your computer wakes up, Enduragent now keeps trying until it works, so your coach answers Telegram messages again without another sleep or a restart.
+
+  When the resume of Telegram polling after a wake fails, the Telegram power lifecycle retries it after 1 second, doubling the wait up to one minute, until the coach accepts it. A new sleep or quitting the app ends the retries, and a resume that finds Telegram turned off counts as done. The polling hold is now one state (`released`, `held`, `retrying`) changed through one function.
+
+- a33dc8f: User-facing: While Plan creation holds Chat, Retry on a message that didn't go through is now shown as unavailable, with a line that says what to do: finish the Plan questions or choose Later, or finish checking your Plan answer. Before, Retry looked ready but did nothing.
+
+  The chat surface gains `retryWaitsForPlan` (`"question" | "correction" | null`), computed in the chat view adapter from the same Plan creation lock that disables the composer, in the same order as the composer placeholder. The Retry button in the notice and the Retry icon on the failed message are disabled while it holds, and each shows `chat.notice.retryAfterPlanQuestions` or `chat.notice.retryAfterPlanCorrection`. The controller's refusal is unchanged.
+
+- 0091c07: User-facing: While the coach works on a message you sent in Chat, the message now shows once, in the conversation. Before, it could also stay under "Queued messages" with a Remove button until the coach started answering.
+
+  The drain's `submit` now carries the queue ids it is sending, and the Chat adapter hides those ids from the strip while that turn is streaming. A refused or failed send ends streaming, so the message shows under Queued messages again, as before. A send stopped before the coach starts still waits for its turn and then goes to retry, as before; it does not come back to Queued messages. The queue itself still drops the item only on `turn-start`.
+
+- c4d6ab1: User-facing: If the coach can't stop a reply the first time you press Stop, pressing Stop again now stops it.
+
+  `sendStopRequest` now treats a `stopChat` answer of `{ stopped: false }` like a failed call and clears the sent flag, so the next Stop press sends `stopChat` again. Failed and timed-out stop calls already did this.
+
+- Updated dependencies [e1752b6]
+- Updated dependencies [a33dc8f]
+- Updated dependencies [7e25b6a]
+  - @enduragent/core@0.3.4
+  - @enduragent/coach@0.3.3
+  - @enduragent/i18n@0.5.3
+  - @enduragent/coach-contract@0.4.2
+  - @enduragent/coach-client@0.1.12
+
 ## 0.9.2
 
 ### Patch Changes

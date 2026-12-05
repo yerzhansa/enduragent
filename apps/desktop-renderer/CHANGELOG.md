@@ -1,5 +1,36 @@
 # @enduragent/desktop-renderer
 
+## 0.7.3
+
+### Patch Changes
+
+- e1752b6: User-facing: Enduragent on your computer now sends anonymous usage data, like which pages you open, and tells you so once in setup or above Chat. It never sends your messages, Plan, rides or keys, and you can turn it off any time in Settings › Privacy.
+
+  Wires ADR-0091 usage events into the desktop app. Main owns the notice state, records `app_opened`, validates every renderer event against an allowlist and the catalog schemas, and passes the resolved endpoint to the coach process, which records `coach_reply_finished` per turn as `desktop` or `telegram-desktop`. The renderer records page, connection, conversation, Plan and Activity review events, plus `telegram_bot_connected` when Settings › Telegram saves a bot token, `telegram_paired` when a pending pairing code turns into a paired user (once per code) and `telegram_disconnected` when Remove deletes the bot (the on/off switch is not a disconnect), shows the setup line, the one-time notice card with an 8-second Undo, and the new Settings › Privacy section with a switch that locks off under `ENDURAGENT_TELEMETRY=0`, `DO_NOT_TRACK=1` or CI. Nothing is sent before the notice is answered or closed, and held events are dropped when sharing turns off. With `ENDURAGENT_NO_USAGE_PING=1` the off lines say the daily check-in is off too instead of claiming one. Unofficial builds, tests and dev runs send nothing unless a loopback fixture endpoint is set. Settings › Privacy's What we send list names the Telegram counts (connecting, pairing or removing a bot, and which bot commands are used, never what follows them), matching the privacy guide.
+
+- 8580524: User-facing: If the connection drops during the sync that starts after you confirm an FTP, Enduragent now checks that sync again by itself once it reconnects, so Training and the sidebar catch up without pressing Sync now.
+
+  The sync coordinator's quiet run is now one union (`none`, `started`, `interrupted`). A quiet sync that ends indeterminate still shows what the sidebar showed before it, and is now marked interrupted, so the next connection asks the coach again quietly, on the same waits as the re-ask after a shown dropped-connection failure. A quiet sync the coach answered with a failure is not asked again, and any new sync clears the mark.
+
+- a33dc8f: User-facing: While Plan creation holds Chat, Retry on a message that didn't go through is now shown as unavailable, with a line that says what to do: finish the Plan questions or choose Later, or finish checking your Plan answer. Before, Retry looked ready but did nothing.
+
+  The chat surface gains `retryWaitsForPlan` (`"question" | "correction" | null`), computed in the chat view adapter from the same Plan creation lock that disables the composer, in the same order as the composer placeholder. The Retry button in the notice and the Retry icon on the failed message are disabled while it holds, and each shows `chat.notice.retryAfterPlanQuestions` or `chat.notice.retryAfterPlanCorrection`. The controller's refusal is unchanged.
+
+- 0091c07: User-facing: While the coach works on a message you sent in Chat, the message now shows once, in the conversation. Before, it could also stay under "Queued messages" with a Remove button until the coach started answering.
+
+  The drain's `submit` now carries the queue ids it is sending, and the Chat adapter hides those ids from the strip while that turn is streaming. A refused or failed send ends streaming, so the message shows under Queued messages again, as before. A send stopped before the coach starts still waits for its turn and then goes to retry, as before; it does not come back to Queued messages. The queue itself still drops the item only on `turn-start`.
+
+- 7e25b6a: User-facing: Cycling Coach in the terminal and the Telegram bot now send anonymous usage counts, such as app opened or message sent, never your messages, Plan or rides. The bot also counts when a Telegram user is paired and which command an allowed user sends (`/status`, `/workout`, `/plan`, `/review`, `/sync`, `/feedback`, or "other" for any other command), never what follows the command. They say so when they start, and `ENDURAGENT_TELEMETRY=0` or `DO_NOT_TRACK=1` turns it off. The full list is in `guides/privacy.md`.
+
+  Adds the ADR-0091 usage-event client. The event catalog and wire validation live in `@enduragent/coach-contract` and match the merged `events.enduragent.icu` Worker byte for byte (a vendored copy of the Worker runs in the contract test). `@enduragent/core` adds the env and CI gate, the hashed install ID, the sender (no retries, 5 s timeout, 429 pause), the desktop state file with an in-memory buffer until the notice is acknowledged, and the desktop-hosted bot recorder that follows that state. Only the bundled `cycling-coach` build (npm package and Docker image) posts to the official endpoint; source runs, tests and any process with `NODE_ENV=development|test` or `VITEST` send nothing unless a loopback fixture endpoint is set. Turning sharing off drops held, queued and in-flight events. The catalog also has the four Telegram events: `telegram_bot_connected` and `telegram_disconnected` (desktop surface only), `telegram_paired` (desktop and both bot surfaces) and `telegram_command_used` (both bot surfaces, with `command` limited to `TELEGRAM_COMMANDS`). Core counts commands inside the redelivery-dedupe middleware, after the access check, and the self-hosted bot sends `telegram_paired` when operator capture (in `setup` or at first start) or `add-sender` adds a Telegram user, showing the one-time usage notice first. The daily version check and the desktop heartbeat are unchanged and keep running when usage data is off. No desktop UI changes here; the desktop app does not send usage events yet.
+
+- Updated dependencies [e1752b6]
+- Updated dependencies [a33dc8f]
+- Updated dependencies [7e25b6a]
+  - @enduragent/i18n@0.5.3
+  - @enduragent/coach-contract@0.4.2
+  - @enduragent/coach-client@0.1.12
+
 ## 0.7.2
 
 ### Patch Changes
