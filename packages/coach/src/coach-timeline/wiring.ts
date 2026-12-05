@@ -104,6 +104,10 @@ export async function openCoachTimeline(
     },
     operations: {
       getTimelinePage: (request) => readTimelinePage(repository, request),
+      getConversationHistory: async () => ({
+        schemaVersion: 1,
+        ...(await repository.readHistorySummary()),
+      }),
       deleteConversationHistory: (request) => deleteConversationHistory(erasure, request.scope),
       getConversationMigration: async () => migrationResult(await migrationState()),
       retryConversationMigration: async () => migrationResult(await runImport()),

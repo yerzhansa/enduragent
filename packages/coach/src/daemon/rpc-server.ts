@@ -530,6 +530,7 @@ const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
   "deleteArchivedConversation",
   "getArchivedTranscriptPage",
   "getTimelinePage",
+  "getConversationHistory",
   "deleteConversationHistory",
   "getConversationMigration",
   "retryConversationMigration",
@@ -1284,6 +1285,7 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
           case "deleteArchivedConversation":
           case "getArchivedTranscriptPage":
           case "getTimelinePage":
+          case "getConversationHistory":
           case "deleteConversationHistory":
           case "getConversationMigration":
           case "retryConversationMigration":

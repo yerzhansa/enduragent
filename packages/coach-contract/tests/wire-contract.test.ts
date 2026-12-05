@@ -1270,6 +1270,11 @@ describe("coach request and event projection", () => {
         reachedStart: true,
         reachedEnd: true,
       }),
+      getConversationHistory: async () => ({
+        schemaVersion: 1,
+        messages: 0,
+        firstLocalDay: null,
+      }),
       deleteConversationHistory: async () => ({ schemaVersion: 1, status: "busy" }),
       getConversationMigration: async () => ({ schemaVersion: 1, status: "done" }),
       retryConversationMigration: async () => ({ schemaVersion: 1, status: "done" }),

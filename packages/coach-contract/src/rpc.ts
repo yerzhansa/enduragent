@@ -279,6 +279,7 @@ export const COACH_RPC_METHOD_NAMES = [
   "deleteArchivedConversation",
   "getArchivedTranscriptPage",
   "getTimelinePage",
+  "getConversationHistory",
   "deleteConversationHistory",
   "getConversationMigration",
   "retryConversationMigration",
@@ -1395,6 +1396,7 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
     })
     .strict(),
   requestEnvelope("getTimelinePage", GetTimelinePageRpcParamsSchema),
+  requestEnvelope("getConversationHistory", ConversationMigrationRpcParamsSchema),
   requestEnvelope("deleteConversationHistory", DeleteConversationHistoryRpcParamsSchema),
   requestEnvelope("getConversationMigration", ConversationMigrationRpcParamsSchema),
   requestEnvelope("retryConversationMigration", ConversationMigrationRpcParamsSchema),
