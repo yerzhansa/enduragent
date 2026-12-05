@@ -4,7 +4,6 @@ export type ConversationProjection =
   | { readonly kind: "plan-creation"; readonly id: string }
   | { readonly kind: "coach-decision"; readonly id: string }
   | { readonly kind: "coach-decision-availability" }
-  | { readonly kind: "plan-creation-dock"; readonly id: string }
   | { readonly kind: "plan-change-current"; readonly id: string }
   | { readonly kind: "plan-change"; readonly id: string }
   | { readonly kind: "plan-change-check"; readonly id: string }
