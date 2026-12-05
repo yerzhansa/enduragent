@@ -4,6 +4,8 @@ import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { TranscriptPageEntry } from "@enduragent/coach-contract";
 import {
+  CHAT_DRAFT_PLACEHOLDER_COPY,
+  CHAT_MESSAGE_PLACEHOLDER_COPY,
   CHAT_SEND_CONNECTING_COPY,
   type ChatView,
   type ChatViewControls,
@@ -28,6 +30,7 @@ import {
   type ChatState,
 } from "../src/turn-state";
 import { ChatView as ChatSurface } from "../src/ui/chat/ChatView";
+import { planCreationCard } from "./plan-creation-fixtures";
 
 const TURN_ID = "turn-1";
 
@@ -2040,5 +2043,60 @@ describe("follow-latest anchoring", () => {
 
     expect(document.querySelectorAll(".chat-message")).toHaveLength(3);
     expect(host.scrollTop).toBe(VIEWPORT + 3 * ROW_HEIGHT);
+  });
+});
+
+describe("composer during Plan creation", () => {
+  function creation(
+    value: NonNullable<ChatViewControls["planCreation"]>["value"],
+    editing: NonNullable<ChatViewControls["planCreation"]>["editing"] = null,
+  ): NonNullable<ChatViewControls["planCreation"]> {
+    return {
+      value,
+      loaded: true,
+      busy: false,
+      error: null,
+      notice: null,
+      editing,
+      limits: null,
+      draftChanged: false,
+      discardConfirmationOpen: false,
+      activateConfirmationOpen: false,
+      activePlanKnowledge: { kind: "unknown" },
+      discardEvents: [],
+      focusRequest: null,
+    };
+  }
+
+  it("never locks the composer and asks for Draft changes while the Draft shows", () => {
+    const published: ChatSurfaceState[] = [];
+    const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
+    const open = { inputDisabled: false, sendDisabled: false };
+    for (const step of ["goal", "week", "limits"] as const) {
+      adapter.view.render(
+        EMPTY_CHAT_STATE,
+        controls({ planCreation: creation(planCreationCard(step)) }),
+      );
+      expect(published.at(-1)).toMatchObject({
+        ...open,
+        composerPlaceholder: CHAT_MESSAGE_PLACEHOLDER_COPY,
+      });
+    }
+    adapter.view.render(
+      EMPTY_CHAT_STATE,
+      controls({ planCreation: creation(planCreationCard("draft")) }),
+    );
+    expect(published.at(-1)).toMatchObject({
+      ...open,
+      composerPlaceholder: CHAT_DRAFT_PLACEHOLDER_COPY,
+    });
+    adapter.view.render(
+      EMPTY_CHAT_STATE,
+      controls({ planCreation: creation(planCreationCard("draft"), "week") }),
+    );
+    expect(published.at(-1)).toMatchObject({
+      ...open,
+      composerPlaceholder: CHAT_MESSAGE_PLACEHOLDER_COPY,
+    });
   });
 });

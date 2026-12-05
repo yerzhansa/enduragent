@@ -3002,6 +3002,22 @@ describe("chat controller", () => {
 describe("Plan creation and feedback slash commands", () => {
   const creation: PlanCreationCardModel = planCreationCard("goal");
 
+  it("sends chat to the coach while a Plan creation Draft is open", async () => {
+    const draft = planCreationCard("draft");
+    const fake = client(replies(), {
+      listPlanningRequests: async () => ({ deliveries: [], planCreation: draft }),
+    });
+    const { controller, controls } = subject(fake);
+    await controller.start();
+    expect(controls.at(-1)?.planCreation?.value).toEqual(draft);
+
+    await expect(controller.submit("Can week 2 be easier?")).resolves.toBe(true);
+
+    await vi.waitFor(() => expect(chatMessages(fake)).toEqual(["Can week 2 be easier?"]));
+    expect(controls.at(-1)?.planCreation?.value).toEqual(draft);
+    controller.dispose();
+  });
+
   it("starts Plan Creation with /plan and clears the saved composer without sending to the coach", async () => {
     const start = vi.fn(async (): Promise<PlanCreationStartRpcResult> => ({
       status: "started",
