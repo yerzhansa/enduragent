@@ -62,7 +62,7 @@
     "electron-vite": "5.0.0",
     "esbuild": "0.28.2",
     "tsx": "^4.23.15",
-    "typescript": "^6.0.2",
+    "typescript": "^7.0.2",
     "vite": "7.3.7",
     "vitest": "^4.1.11"
   },
