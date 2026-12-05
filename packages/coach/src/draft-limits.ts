@@ -1,7 +1,6 @@
 import {
   PlanCreationFtpChoiceSchema,
   formatCivilDate,
-  type PlanCreationAnswer,
   type PlanCreationDraft,
   type PlanCreationFtpChoice,
   type PlanCreationInput,
@@ -13,6 +12,9 @@ import {
   type CreationLimitRule,
 } from "@enduragent/sport-cycling";
 import { z } from "zod";
+import { legacyAnswerOf, type V1Answer } from "./plan-creation-v1.js";
+
+type LegacyKey = "availability" | "restriction" | "commitments" | "ftp";
 
 export interface DraftLimits {
   readonly availability: CreationAvailability;
@@ -41,18 +43,20 @@ export function draftLimitsIfConfirmed(draft: PlanCreationDraft): DraftLimits | 
       ftpChoice: overrides.ftp ?? null,
     };
   }
-  const answers = draft.answeredSummaries.map((summary) => summary.answer);
-  const availability = answers.find((answer) => answer.kind === "availability");
-  const restriction = answers.find((answer) => answer.kind === "restriction");
+  const answers = (draft.answeredSummaries ?? []).map((summary) => summary.answer);
+  const first = <K extends LegacyKey>(key: K): V1Answer<K> | undefined =>
+    answers.map((answer) => legacyAnswerOf(key, answer)).find((answer) => answer !== null) ??
+    undefined;
+  const availability = first("availability");
+  const restriction = first("restriction");
   if (availability === undefined || restriction === undefined) return null;
-  const commitments = answers.find((answer) => answer.kind === "commitments");
   return {
     ...limitsOfAnswers({
       availability,
       restriction: restriction.restriction,
-      commitments: commitments?.commitments ?? { kind: "none" },
+      commitments: first("commitments")?.commitments ?? { kind: "none" },
     }),
-    ftpChoice: answers.find((answer) => answer.kind === "ftp")?.ftp ?? null,
+    ftpChoice: first("ftp")?.ftp ?? null,
   };
 }
 
@@ -130,7 +134,7 @@ function rulesDetail(rules: readonly CreationLimitRule[]): string {
   return detail;
 }
 
-export const availabilityDetail = (availability: CreationAvailability): string => {
+const availabilityDetail = (availability: CreationAvailability): string => {
   const limits = `Up to ${hours(availability.weeklyHoursLimit)} a week, longest Workout ${hours(availability.longestWorkoutHours)}`;
   if (availability.mode === "flexible") {
     const poolSize =
@@ -144,9 +148,7 @@ export const availabilityDetail = (availability: CreationAvailability): string =
   return `${limits}, ${weekdays}`;
 };
 
-export const restrictionDetail = (
-  restriction: Extract<PlanCreationAnswer, { kind: "restriction" }>["restriction"],
-): string => {
+const restrictionDetail = (restriction: V1Answer<"restriction">["restriction"]): string => {
   if (restriction.kind === "none") return "No training restrictions";
   const end =
     restriction.endDate === undefined ? "" : ` until ${formatCivilDate(restriction.endDate)}`;
@@ -155,9 +157,7 @@ export const restrictionDetail = (
   return `Maximum Workout duration ${hours(restriction.hours)}${end}`;
 };
 
-export const commitmentsDetail = (
-  commitments: Extract<PlanCreationAnswer, { kind: "commitments" }>["commitments"],
-): string =>
+const commitmentsDetail = (commitments: V1Answer<"commitments">["commitments"]): string =>
   commitments.kind === "none"
     ? "No fixed commitments"
     : commitments.rules.length === 0
@@ -174,12 +174,14 @@ function inputLimitsText(input: PlanCreationInput): string {
 
 export function confirmedLimitsText(draft: PlanCreationDraft): string {
   if (draft.input !== undefined) return inputLimitsText(draft.input);
-  return draft.answeredSummaries
+  return (draft.answeredSummaries ?? [])
     .flatMap(({ answer }) => {
-      if (answer.kind === "availability") return [availabilityDetail(answer)];
-      if (answer.kind === "restriction") return [restrictionDetail(answer.restriction)];
-      if (answer.kind === "commitments") return [commitmentsDetail(answer.commitments)];
-      return [];
+      const availability = legacyAnswerOf("availability", answer);
+      if (availability !== null) return [availabilityDetail(availability)];
+      const restriction = legacyAnswerOf("restriction", answer);
+      if (restriction !== null) return [restrictionDetail(restriction.restriction)];
+      const commitments = legacyAnswerOf("commitments", answer);
+      return commitments === null ? [] : [commitmentsDetail(commitments.commitments)];
     })
     .join(" · ");
 }

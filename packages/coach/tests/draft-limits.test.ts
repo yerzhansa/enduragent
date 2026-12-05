@@ -15,14 +15,12 @@ import {
 import { projectTodayChoice } from "../src/plan-change-operations.js";
 import { planChangeRules, supportingEventRules } from "../src/plan-change-rules.js";
 import { startChoiceOf } from "../src/plan-start-ftp.js";
-import { activateLegacyPlan, LEGACY_ANSWER_SETS } from "./helpers/legacy-plan-drafts.js";
+import { loadLegacyPlan, type LegacyPlanScenario } from "./helpers/legacy-plan-drafts.js";
 
 const DAYS = [19980105, 19980107, 19980108, 19980110, 19980114, 19980117, 19980124, 19980131];
 
-async function legacyDraft(name: string): Promise<PlanCreationDraft> {
-  const answers = LEGACY_ANSWER_SETS[name];
-  if (answers === undefined) throw new Error(`No answer set ${name}`);
-  return (await activateLegacyPlan(answers)).draft;
+async function legacyDraft(name: LegacyPlanScenario): Promise<PlanCreationDraft> {
+  return (await loadLegacyPlan(name)).draft;
 }
 
 function replaceAnswer(
