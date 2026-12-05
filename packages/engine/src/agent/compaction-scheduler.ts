@@ -67,10 +67,6 @@ export class ConversationCompactionScheduler implements CompactionControl {
     if (this.turns === 0) this.schedule(this.options.debounceMs ?? COMPACTION_DEBOUNCE_MS);
   }
 
-  preempt(): void {
-    this.running?.controller.abort();
-  }
-
   stop(): void {
     this.cancelTimer();
     this.runner = undefined;

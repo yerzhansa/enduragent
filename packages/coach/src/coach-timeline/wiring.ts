@@ -45,8 +45,7 @@ export interface CoachTimelineWiringInput {
   readonly store: CoachTimelineStore;
   readonly timezone: () => string;
   readonly now: () => number;
-  readonly logger: Pick<SubsystemLogger, "debug">;
-  readonly onCompactionError?: (error: unknown) => void;
+  readonly logger: Pick<SubsystemLogger, "debug" | "warn">;
   readonly compactionDebounceMs?: number;
 }
 
@@ -88,8 +87,7 @@ export async function openCoachTimeline(
   const compaction = new ConversationCompactionScheduler({
     localDay: () => localDayFormatter(input.timezone())(input.now()),
     modelCallsOn: (day) => maintenanceCallsOn(input.root, input.timezone(), day),
-    onError:
-      input.onCompactionError ?? ((error) => console.warn("conversation_compaction_failed", error)),
+    onError: (error) => input.logger.warn("conversation_compaction_failed", error),
     debounceMs: input.compactionDebounceMs,
   });
   const conversation = await SqliteConversationStore.open({
@@ -131,8 +129,11 @@ export async function openCoachTimeline(
     queuedMessages: () =>
       input.withChatStore(async (store) => store.getChatQueue(TIMELINE_CHAT_ID).items.length),
     withLock: (work) => {
-      compaction.preempt();
-      return lock(work);
+      compaction.turnStarted();
+      return lock(async () => {
+        await compaction.settled();
+        return work();
+      }).finally(() => compaction.turnEnded());
     },
     cleanupPlanningSources: async (target) => {
       const cleanup = input.planningCleanup();

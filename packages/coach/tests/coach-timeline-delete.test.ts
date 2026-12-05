@@ -64,7 +64,7 @@ async function prepare(name: CoachTimelineFixtureName = "three-conversations") {
     store,
     timezone: () => fixture.seed.timezone,
     now: () => NOW,
-    logger: { debug: () => {} },
+    logger: { debug: () => {}, warn: () => {} },
     withChatStore: (work) => work(jsonl),
     planningCleanup: () => async (_chatId, target) => {
       if (target !== undefined) planningTargets.push(target);
