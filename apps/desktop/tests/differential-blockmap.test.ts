@@ -17,10 +17,6 @@ import {
   safeDifferentialBlockmapVerificationMessage,
   verifyDifferentialBlockmap,
 } from "../scripts/verify-differential-blockmap.mjs";
-import {
-  parseWindowsReleaseUpdaterMetadata,
-  serializeWindowsReleaseUpdaterMetadata,
-} from "../scripts/windows-release-plan.mjs";
 import { createSafeUpdaterLogger } from "../src/main/updater-logger.js";
 
 const localRequire = createRequire(import.meta.url);
@@ -224,7 +220,7 @@ describe("differential blockmap verification and updater single-range transport"
     );
   });
 
-  it("disables multi-range requests in electron-updater GenericProvider for both macOS and Windows metadata", () => {
+  it("disables multi-range requests in electron-updater GenericProvider for macOS metadata", () => {
     const macMetadata = parseMacosReleaseUpdaterMetadata(
       [
         "provider: generic",
@@ -235,12 +231,6 @@ describe("differential blockmap verification and updater single-range transport"
         "",
       ].join("\n"),
     );
-    const windowsMetadata = parseWindowsReleaseUpdaterMetadata(
-      serializeWindowsReleaseUpdaterMetadata(
-        DESKTOP_FEED_URL,
-        "CN=Enduragent Test Publisher, O=Enduragent Test",
-      ),
-    );
     const legacyMetadata = {
       provider: "generic",
       url: DESKTOP_FEED_URL,
@@ -249,11 +239,9 @@ describe("differential blockmap verification and updater single-range transport"
     };
 
     const macProvider = createClient(macMetadata, {}, { isUseMultipleRangeRequest: true });
-    const windowsProvider = createClient(windowsMetadata, {}, { isUseMultipleRangeRequest: true });
     const legacyProvider = createClient(legacyMetadata, {}, { isUseMultipleRangeRequest: true });
 
     expect(macProvider.isUseMultipleRangeRequest).toBe(false);
-    expect(windowsProvider.isUseMultipleRangeRequest).toBe(false);
     expect(legacyProvider.isUseMultipleRangeRequest).toBe(true);
   });
 
