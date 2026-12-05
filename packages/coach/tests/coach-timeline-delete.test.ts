@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createConversationStore } from "@enduragent/core";
@@ -15,6 +15,7 @@ import {
   copyFixtureHome,
   fixtureRunsHere,
   seedFixtureAttachments,
+  type CoachTimelineFixtureName,
 } from "./helpers/coach-timeline-homes.js";
 
 const NOW = Date.parse("1998-06-05T12:00:00.000Z");
@@ -35,8 +36,8 @@ function writeDailyNote(home: string, date: string, text: string): void {
   writeFileSync(join(home, "memory", `${date}.md`), text, { mode: 0o600 });
 }
 
-async function prepare() {
-  const fixture = copyFixtureHome("three-conversations");
+async function prepare(name: CoachTimelineFixtureName = "three-conversations") {
+  const fixture = copyFixtureHome(name);
   roots.push(fixture.root);
   const store = openSqliteStorage(":memory:");
   stores.push(store);
@@ -206,6 +207,26 @@ describe.runIf(fixtureRunsHere("three-conversations"))("Delete history", () => {
 
     expect(await count(store, "coach_timeline_entry")).toBe(14);
     expect(listLegacyDesktopFiles(fixture.home, fixture.seed.platform).all).toEqual([]);
+  });
+});
+
+describe("Delete history on a Windows home", () => {
+  it("removes the hashed session file, its reset archive and the transcript with Everything", async () => {
+    const { fixture, store, timeline } = await prepare("deleted-past-chat-windows");
+    const digest = sha256("desktop");
+    const legacy = () =>
+      ["sessions", "transcripts"].flatMap((folder) =>
+        readdirSync(join(fixture.home, folder)).filter((name) => name.startsWith(digest)),
+      );
+    expect(fixture.seed.platform).toBe("win32");
+    expect(legacy().length).toBeGreaterThanOrEqual(3);
+
+    const result = await timeline.operations.deleteConversationHistory({ scope: "everything" });
+
+    expect(result).toMatchObject({ schemaVersion: 1, status: "deleted" });
+    expect(await count(store, "coach_timeline_entry")).toBe(0);
+    expect(listLegacyDesktopFiles(fixture.home, fixture.seed.platform).all).toEqual([]);
+    expect(legacy()).toEqual([]);
   });
 });
 
