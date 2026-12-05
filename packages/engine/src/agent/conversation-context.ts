@@ -149,7 +149,9 @@ export function chooseCompactionRange(
   let removed = 0;
   let cut: number | undefined;
   for (let index = 0; index < keepFrom; index++) {
-    removed += tail[index]?.tokens ?? 0;
+    const tokens = tail[index]?.tokens ?? 0;
+    if (cut !== undefined && removed + tokens > tailBudget) break;
+    removed += tokens;
     if (!allowed[index]) continue;
     cut = index;
     if (total - removed <= tailBudget * COMPACTION_TARGET_RATIO) break;

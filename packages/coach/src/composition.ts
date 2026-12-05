@@ -904,9 +904,7 @@ export async function createLocalCoachComposition(
     );
     const resolveAttachmentCapabilities = () => {
       const projected = currentEngineConfig;
-      if (projected === undefined) {
-        throw new Error("runtime bundle has not started");
-      }
+      if (projected === undefined) throw new Error("runtime bundle has not started");
       return createAttachmentCapabilityResolver({
         openRouterCache: openRouterModelMetadata,
         metadataMaxAgeMs: CHAT_ATTACHMENT_LIMITS.capabilityMetadataMaxAgeMs,
@@ -1764,6 +1762,7 @@ export async function createLocalCoachComposition(
           await attempt(() => dependencies.closeHostAdapters?.());
           await attempt(() => reference.scheduler.stop());
           await attempt(() => drain.close());
+          await attempt(() => timeline.stop());
           await attempt(async () => reconfigurable.engine.settle?.());
           await attempt(() => runtime.close());
           await Promise.allSettled([initialRefreshPromise]);

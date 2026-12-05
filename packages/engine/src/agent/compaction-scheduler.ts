@@ -125,6 +125,7 @@ export class ConversationCompactionScheduler implements CompactionControl {
     }
     if (outcome.status === "committed") {
       this.failures.delete(outcome.firstSeq);
+      if (this.turns === 0) this.schedule(0);
       return;
     }
     if (outcome.status !== "failed") return;

@@ -36,6 +36,7 @@ export interface CoachTimelineWiringInput extends ConversationCleanups {
   readonly timezone: () => string;
   readonly now: () => number;
   readonly onCompactionError?: (error: unknown) => void;
+  readonly compactionDebounceMs?: number;
 }
 
 export interface CoachTimelineWiring {
@@ -44,6 +45,7 @@ export interface CoachTimelineWiring {
   readonly terminalTurnIds: (chatId: string) => ReadonlySet<string> | undefined;
   readonly route: (jsonl: ConversationStorePort) => ConversationStorePort;
   readonly start: () => Promise<CoachTimelineMigrationState>;
+  readonly stop: () => Promise<void>;
   readonly operations: CoachTimelineOperations;
 }
 
@@ -62,6 +64,7 @@ export async function openCoachTimeline(
     localDay: () => localDayFormatter(input.timezone())(input.now()),
     onError:
       input.onCompactionError ?? ((error) => console.warn("conversation_compaction_failed", error)),
+    debounceMs: input.compactionDebounceMs,
   });
   const conversation = await SqliteConversationStore.open({
     repository,
@@ -119,6 +122,10 @@ export async function openCoachTimeline(
       await removeExpiredLegacyFiles({ root: input.root, platform, repository, now: input.now });
       compaction.request();
       return state;
+    },
+    async stop() {
+      compaction.stop();
+      await compaction.settled();
     },
     operations: {
       getTimelinePage: (request) => readTimelinePage(repository, request),
