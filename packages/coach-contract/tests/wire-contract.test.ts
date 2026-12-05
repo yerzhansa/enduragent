@@ -1273,6 +1273,11 @@ describe("coach request and event projection", () => {
       deleteConversationHistory: async () => ({ schemaVersion: 1, status: "busy" }),
       getConversationMigration: async () => ({ schemaVersion: 1, status: "done" }),
       retryConversationMigration: async () => ({ schemaVersion: 1, status: "done" }),
+      answerCoachCard: async () => ({
+        schemaVersion: 1,
+        status: "refused",
+        reason: "unknown-card",
+      }),
       getAthleteState: async () =>
         AthleteStateSchema.parse({
           schemaVersion: "1",

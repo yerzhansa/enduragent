@@ -1620,6 +1620,7 @@ export async function createLocalCoachComposition(
       ...calendarDeps,
       timezone: () => planningTimezone,
       rideDebriefsAfterSync: calendarOperations.afterSync,
+      enabled: input.deferInitialRefresh === true,
       closing: () => closing,
     });
     const afterSync = <Args extends unknown[], Result>(run: (...args: Args) => Promise<Result>) =>

@@ -111,6 +111,7 @@ const rpcDeadlineCases = [
   ["deleteConversationHistory", { scope: "older-than-90-days" }, 120_000],
   ["getConversationMigration", {}, 30_000],
   ["retryConversationMigration", {}, 660_000],
+  ["answerCoachCard", { answer: "ride-as-planned", localDay: "1998-03-11" }, 30_000],
   ["getAthleteState", {}, 30_000],
   ["getPlanningReadModel", {}, 30_000],
   ["plan.list", {}, 30_000],
@@ -961,6 +962,7 @@ describe("RPC receive and observers", () => {
         deleteConversationHistory: { schemaVersion: 1, status: "busy" },
         getConversationMigration: { schemaVersion: 1, status: "done" },
         retryConversationMigration: { schemaVersion: 1, status: "done" },
+        answerCoachCard: { schemaVersion: 1, status: "refused", reason: "unknown-card" },
         getAthleteState: {
           schemaVersion: "1",
           lastUpdated: "2020-01-01T00:00:00.000Z",

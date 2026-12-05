@@ -4,7 +4,7 @@ import {
   morningCheckCardId,
   type MorningCheckCard,
 } from "@enduragent/coach-contract";
-import type { SqlStore } from "@enduragent/kernel/store";
+import type { Row, SqlStore } from "@enduragent/kernel/store";
 import { createCoachTimelineRepository, runMigrations } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
@@ -50,7 +50,7 @@ function changeRow(status: string, workouts: number) {
   };
 }
 
-async function harness(change?: Record<string, unknown>) {
+async function harness(change?: Row) {
   const store = openSqliteStorage(":memory:");
   await runMigrations(store, MIGRATIONS);
   onTestFinished(async () => {
@@ -88,7 +88,7 @@ describe("coach cards in the timeline", () => {
       {
         role: "user",
         content:
-          "[Card 11 Mar 06:40] Morning check for today's Sweet spot 3 x 12 (1 h 30 min): HRV 44 ms (-20% vs 28-day median), sleep 5 h 40 min, Form -8. No coach note.",
+          "[Card 11 Mar 06:40] The app showed the athlete a morning check for today's Sweet spot 3 x 12 (1 h 30 min): HRV 44 ms (-20% vs 28-day median), sleep 5 h 40 min, Form -8. It had no note from you.",
       },
     ]);
   });

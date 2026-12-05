@@ -54,6 +54,7 @@ async function harness(
     readonly writer?: Writer;
     readonly available?: boolean;
     readonly writerDeadlineMs?: number;
+    readonly enabled?: boolean;
   } = {},
 ) {
   const store = openSqliteStorage(":memory:");
@@ -82,6 +83,7 @@ async function harness(
       ? {}
       : { writerDeadlineMs: options.writerDeadlineMs }),
     rideDebriefsAfterSync: async () => undefined,
+    enabled: options.enabled ?? true,
     closing: () => false,
     scheduler: {
       nowEpochMs: () => now,
@@ -238,6 +240,16 @@ describe("when the morning check posts", () => {
       startsAt: at("09:30"),
       workouts: [planWorkout(TODAY + 1)],
     });
+    await h.wellness(TODAY, ARRIVED);
+    await h.launch();
+    await h.sync();
+
+    expect(await h.cardCount()).toBe(0);
+    expect(h.writeMorningCheck).not.toHaveBeenCalled();
+  });
+
+  it("posts nothing outside the desktop daemon", async () => {
+    const h = await harness({ startsAt: at("10:30"), enabled: false });
     await h.wellness(TODAY, ARRIVED);
     await h.launch();
     await h.sync();

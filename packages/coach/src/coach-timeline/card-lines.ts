@@ -47,9 +47,9 @@ function cardText(card: KnownCoachCard): string {
         facts.averagePowerW === null ? null : `avg power ${facts.averagePowerW} W`,
         facts.averageHeartRateBpm === null ? null : `avg HR ${facts.averageHeartRateBpm} bpm`,
       ]);
-      return `Ride debrief for ${title.name ?? "a ride"}${shape === "" ? "" : ` (${shape})`}${
-        numbers === "" ? "" : `: ${numbers}`
-      }. Verdict: ${card.body}`;
+      return `The app showed the athlete a ride debrief for ${title.name ?? "a ride"}${
+        shape === "" ? "" : ` (${shape})`
+      }${numbers === "" ? "" : `: ${numbers}`}. Your verdict: ${card.body}`;
     }
     case "morning-check": {
       const { facts } = card;
@@ -64,9 +64,12 @@ function cardText(card: KnownCoachCard): string {
         facts.form === null ? null : `Form ${signed(facts.form)}`,
         facts.restingHeartRateBpm === null ? null : `resting HR ${facts.restingHeartRateBpm} bpm`,
       ]);
-      return `Morning check for today's ${workoutText(card.workout.name, card.workout.durationS)}${
-        numbers === "" ? "" : `: ${numbers}`
-      }. ${card.body === null ? "No coach note." : `Coach note: ${card.body}`}`;
+      return `The app showed the athlete a morning check for today's ${workoutText(
+        card.workout.name,
+        card.workout.durationS,
+      )}${numbers === "" ? "" : `: ${numbers}`}. ${
+        card.body === null ? "It had no note from you." : `Your note: ${card.body}`
+      }`;
     }
   }
 }

@@ -19,7 +19,7 @@ import { createCoachCards } from "../src/coach-timeline/cards.js";
 import { SqliteConversationStore } from "../src/coach-timeline/sqlite-conversation-store.js";
 import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
 import type { RideVerdictModel } from "../src/plan-calendar-review.js";
-import { seedReviewRide } from "./helpers/review-ride.js";
+import { reviewRideExternal, seedReviewRide } from "./helpers/review-ride.js";
 import { NO_PLAN_CHANGES } from "./helpers/no-plan-changes.js";
 
 const MONDAY = 19980112;
@@ -79,9 +79,10 @@ async function harness(workouts: readonly PlanWorkoutRecord[] = [planWorkout(1, 
   });
   const cards = createCoachCards({ conversation, store, timezone: () => "UTC", now: () => NOW_MS });
   let sequence = 500;
+  const rideFiles = createFakeRideFiles();
   const operations = createPlanCalendarOperations({
     store,
-    calendar: { mirror: createMemoryPlanCalendar().mirror, rideFile: createFakeRideFiles().port },
+    calendar: { mirror: createMemoryPlanCalendar().mirror, rideFile: rideFiles.port },
     identity: {
       deviceId: async () => "debrief-test-device",
       newUlid: () => String(++sequence).padStart(26, "0"),
@@ -137,12 +138,13 @@ async function harness(workouts: readonly PlanWorkoutRecord[] = [planWorkout(1, 
     store,
     pending,
     cards,
+    rideFiles,
     call,
     verdictOf,
     cardEntries,
     afterSync: () => operations.afterSync(),
-    ride: (index: number, dateKey: number, watts = 181) =>
-      seedReviewRide(store, rideKey(index), dateKey, { watts, heartRate: 142 }),
+    ride: (index: number, dateKey: number, dated = false) =>
+      seedReviewRide(store, rideKey(index), dateKey, { watts: 181, heartRate: 142, dated }),
     match: (index: number, planWorkout: number, dateKey: number, decision: "suggested") =>
       createPlanWorkoutMatchRepository(store).observe({
         id: `${"0".repeat(24)}M${index}`,
@@ -200,7 +202,7 @@ describe("the ride debrief card", () => {
       {
         role: "user",
         content:
-          "[Card 14 Jan 18:05] Ride debrief for Synthetic road ride (59 min, 24 km): load 52, avg power 181 W, avg HR 142 bpm. Verdict: Steady from start to finish.",
+          "[Card 14 Jan 18:05] The app showed the athlete a ride debrief for Synthetic road ride (59 min, 24 km): load 52, avg power 181 W, avg HR 142 bpm. Your verdict: Steady from start to finish.",
         ts: "1998-01-14T18:05:00.000Z",
       },
     ]);
@@ -304,6 +306,34 @@ describe("the ride debrief card", () => {
     await h.afterSync();
 
     expect(h.pending).toHaveLength(1);
+    expect(await h.cardEntries()).toEqual([]);
+  });
+
+  it("checks intervals.icu for a waiting ride's file after a sync, then writes its verdict", async () => {
+    const h = await harness();
+    await h.ride(1, TODAY, true);
+    const external = reviewRideExternal(rideKey(1), TODAY);
+    h.rideFiles.sendStreams(external, {
+      time: Array.from({ length: 600 }, (_, second) => second),
+      watts: Array.from({ length: 600 }, () => 180),
+    });
+
+    await h.afterSync();
+
+    expect(h.rideFiles.streamRequests).toEqual([external]);
+    await vi.waitFor(() => expect(h.pending).toHaveLength(1));
+    expect(h.pending[0]?.facts.ride.recorded).toBe("file");
+  });
+
+  it("leaves a ride whose file has not reached intervals.icu for a later sync", async () => {
+    const h = await harness();
+    await h.ride(1, TODAY, true);
+
+    await h.afterSync();
+
+    expect(h.rideFiles.streamRequests).toEqual([reviewRideExternal(rideKey(1), TODAY)]);
+    expect(h.pending).toHaveLength(0);
+    expect(await h.verdictOf(rideKey(1))).toBe("not-written");
     expect(await h.cardEntries()).toEqual([]);
   });
 });

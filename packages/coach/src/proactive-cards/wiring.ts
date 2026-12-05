@@ -8,6 +8,7 @@ export const MORNING_CHECK_CADENCE_MS = 5 * 60_000;
 
 export interface ProactiveCardsInput extends MorningCheckDeps {
   readonly rideDebriefsAfterSync: () => Promise<void>;
+  readonly enabled: boolean;
   readonly closing: () => boolean;
   readonly scheduler?: Partial<WallClockSchedulerDependencies>;
 }
@@ -30,12 +31,12 @@ export function createProactiveCards(input: ProactiveCardsInput): ProactiveCards
   });
   let pending: Promise<void> = Promise.resolve();
   const queue = (work: () => Promise<void>): void => {
-    if (input.closing()) return;
+    if (!input.enabled || input.closing()) return;
     pending = pending.then(work);
   };
   return {
     start() {
-      scheduler.start();
+      if (input.enabled) scheduler.start();
       queue(() => morning.consider());
     },
     afterSync(operation) {
