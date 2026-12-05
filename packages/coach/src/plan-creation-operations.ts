@@ -220,11 +220,14 @@ export function createPlanCreationOperations(input: {
         );
       case "overrides": {
         const { start, ftp } = value.value;
-        const eventDate = goalEventDate(readPlanCreationInputs(snapshot).goal, snapshot.seed);
+        const stored = readPlanCreationInputs(snapshot);
+        const eventDate = goalEventDate(stored.goal, snapshot.seed);
         return (
           (start === undefined ||
             (start >= context.today && (eventDate === null || start <= eventDate))) &&
-          (ftp === undefined || validFtpOverride(ftp, context.ftp))
+          (ftp === undefined ||
+            canonicalJson(ftp) === canonicalJson(stored.overrides.ftp ?? null) ||
+            validFtpOverride(ftp, context.ftp))
         );
       }
       case "week":

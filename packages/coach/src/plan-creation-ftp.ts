@@ -30,7 +30,7 @@ export function effectiveFtpChoice(
   override: PlanCreationFtpChoice | undefined,
   facts: PlanCreationFtpFacts,
 ): PlanCreationFtpChoice {
-  if (override !== undefined) return override;
+  if (override !== undefined && validFtpOverride(override, facts)) return override;
   switch (facts.kind) {
     case "intervals":
       return { kind: "intervals-ftp" };
