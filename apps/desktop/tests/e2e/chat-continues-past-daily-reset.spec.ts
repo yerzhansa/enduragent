@@ -301,14 +301,11 @@ test("the coach conversation continues past the daily reset hour", async ({
     "the coach does not announce a fresh session",
   ).toHaveCount(0);
 
-  await page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("button", { name: "Past chats", exact: true })
-    .click();
   await expect(
-    page.getByText("No past conversations yet", { exact: false }),
-    "Past chats gains no entry",
-  ).toBeVisible({ timeout: 15_000 });
-  await page.waitForTimeout(500);
-  await shot("03-past-chats");
+    page
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("button", { name: "Past chats", exact: true }),
+    "no Past chats exists to split the conversation into",
+  ).toHaveCount(0);
+  await shot("03-one-conversation");
 });

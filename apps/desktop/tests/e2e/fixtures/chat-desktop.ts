@@ -319,17 +319,20 @@ function createScript(
       }
       if (request.method === "hasSession") return response({ hasSession });
       if (request.method === "getCoachDecision") return response({ decision: null });
-      if (request.method === "getTranscriptPage") {
-        return response({ schemaVersion: 1, status: "page", turns: [], nextCursor: null });
+      if (request.method === "getTimelinePage") {
+        return response({
+          schemaVersion: 1,
+          status: "page",
+          items: [],
+          reachedStart: true,
+          reachedEnd: true,
+        });
       }
-      if (request.method === "listArchivedConversations") {
-        return response({ schemaVersion: 1, conversations: [], truncated: false });
+      if (request.method === "getConversationMigration") {
+        return response({ schemaVersion: 1, status: "empty" });
       }
-      if (request.method === "getArchivedTranscriptPage") {
-        return response({ schemaVersion: 1, status: "page", turns: [], nextCursor: null });
-      }
-      if (request.method === "deleteArchivedConversation") {
-        return response({ schemaVersion: 1, status: "not-found" });
+      if (request.method === "getConversationHistory") {
+        return response({ schemaVersion: 1, messages: 0, firstLocalDay: null });
       }
       if (request.method === "resetSession") {
         hasSession = false;
