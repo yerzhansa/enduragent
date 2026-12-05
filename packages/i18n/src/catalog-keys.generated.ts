@@ -666,6 +666,7 @@ export type CatalogKey =
   | "chat.planCreation.feedback.activated"
   | "chat.planCreation.feedback.activationFailed"
   | "chat.planCreation.feedback.activationUncertain"
+  | "chat.planCreation.feedback.eventBeforeStart"
   | "chat.planCreation.feedback.planChanged"
   | "chat.planCreation.feedback.planReadFailed"
   | "chat.planCreation.feedback.readLibrary"
