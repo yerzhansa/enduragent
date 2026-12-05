@@ -73,6 +73,8 @@ export interface WindowsStorePackageDependencies {
   readonly reportStage?: (stage: string) => void;
 }
 
+export const WINDOWS_PACKAGE_APP_ID: "icu.enduragent.desktop";
+export const WINDOWS_PACKAGE_PRODUCT_NAME: "Enduragent";
 export const WINDOWS_STORE_PACKAGE_OUTPUT_DIRECTORY: "dist/windows-store";
 export const WINDOWS_STORE_PACKAGE_PLATFORM: "win32";
 export const WINDOWS_STORE_PACKAGE_ARCH: "x64";
@@ -86,6 +88,11 @@ export const WINDOWS_STORE_IDENTITY_ENVIRONMENT: {
   readonly publisher: "ENDURAGENT_STORE_PUBLISHER";
   readonly publisherDisplayName: "ENDURAGENT_STORE_PUBLISHER_DISPLAY_NAME";
 };
+export function requireWindowsDesktopVersion(value: unknown): string;
+export function readWindowsDesktopVersion(
+  input?: { readonly desktopRoot?: string },
+  dependencies?: Pick<WindowsStorePackageDependencies, "readFile">,
+): Promise<string>;
 export function safeWindowsStorePackageMessage(error: unknown): string | undefined;
 export function readWindowsStoreIdentity(
   environment?: Readonly<Record<string, string | undefined>>,

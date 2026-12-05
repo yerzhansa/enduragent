@@ -623,7 +623,7 @@ jobs:
     timeout-minutes: 30
     needs: [sign-macos, verify-macos-envelope]
     permissions:
-      actions: read
+      actions: write
       contents: write
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -738,4 +738,22 @@ jobs:
             sleep 30
           done
           echo "::error::Production feed did not serve $DESKTOP_VERSION within 5 minutes"
+          exit 1
+      - name: Dispatch Windows Store release build
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DESKTOP_VERSION: ${{ inputs.desktop_version }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if gh workflow run desktop-windows-release.yml --ref main -f version="$DESKTOP_VERSION"; then
+              echo "::notice::Dispatched desktop-windows-release.yml for $DESKTOP_VERSION"
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 2))
+            fi
+          done
+          echo "::warning::Could not dispatch desktop-windows-release.yml automatically; run: gh workflow run desktop-windows-release.yml --ref main -f version=$DESKTOP_VERSION"
           exit 1
