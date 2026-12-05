@@ -416,7 +416,8 @@
         "replies": "코치 답변마다: 제공업체와 모델, 토큰 단위 길이, 걸린 시간, 완료 여부",
         "steps": "AI 제공업체나 intervals.icu를 연결할 때, 계획을 만들 때, 운동 변경 사항을 승인하거나 거부할 때, 활동 검토를 열 때",
         "telegram": "Telegram 봇을 연결, 페어링 또는 삭제할 때, 봇과의 채팅이 시작될 때와 사용한 봇 명령어 종류(명령어 뒤에 입력한 내용은 절대 보내지 않음)",
-        "title": "보내는 항목"
+        "title": "보내는 항목",
+        "lifeHappened": "오늘의 워크아웃에서 “예상치 못한 일”(45분만, 못 타요, 피곤하거나 아파요)을 사용하거나 실행 취소할 때, “가볍게 타기”를 시작하거나 일찍 끝낼 때(워크아웃 내용이나 시간은 절대 보내지 않음)"
       },
       "title": "개인정보 보호",
       "usage": {
@@ -1651,7 +1652,16 @@
       "workoutOption": "{{name}} · {{minutes}}분",
       "workoutPower": "{{date}} · {{minutes}}분 · {{watts}} W",
       "workoutValue": "{{date}} · {{minutes}}분",
-      "ftpElsewhere": "FTP를 변경하려면 intervals.icu에서 설정하거나 활동 검토의 FTP 기록을 사용하세요."
+      "ftpElsewhere": "FTP를 변경하려면 intervals.icu에서 설정하거나 활동 검토의 FTP 기록을 사용하세요.",
+      "receipt": {
+        "feelBetter": "몸이 나아졌습니다. {{date}}부터 고강도 워크아웃이 돌아옵니다",
+        "keepEasy": "{{date}}까지 가볍게 타기. 고강도 워크아웃은 가벼운 라이딩으로 바뀝니다",
+        "keepEasyEnded": "“가볍게 타기”가 끝났습니다. {{date}}부터 고강도 워크아웃이 돌아옵니다",
+        "pool": "예상치 못한 일 · {{date}}: 워크아웃이 이번 주 후보로 돌아갔습니다",
+        "rest": "예상치 못한 일 · {{date}}: 이제 휴식일입니다",
+        "ride": "예상치 못한 일 · {{date}}: 이제 {{minutes}}분 라이딩입니다",
+        "undone": "예상치 못한 일 실행 취소 · {{date}}: 계획의 워크아웃으로 돌아갔습니다"
+      }
     },
     "planCreation": {
       "activate": "계획 활성화",
@@ -2304,6 +2314,92 @@
         "goal": "대회 · 내 계획의 목표",
         "important": "대회 · 중요",
         "training": "대회 · 훈련"
+      },
+      "lifeHappened": {
+        "banner": {
+          "body": "고강도 워크아웃은 가벼운 라이딩으로 바뀝니다.",
+          "feelBetter": "몸이 나아졌어요",
+          "lead": "{{date}}까지 가볍게 타기:"
+        },
+        "cantRide": {
+          "detail": "오늘은 쉬고, 이후 날짜로 미루지 않습니다.",
+          "label": "오늘은 못 타요"
+        },
+        "card": {
+          "poolWas": "{{name}} 워크아웃이 후보로 돌아갔습니다",
+          "rest": "오늘은 휴식",
+          "restWas": "원래 {{name}}, {{duration}}",
+          "rideWas": "{{duration}} · 원래 {{was}}",
+          "wasName": "원래 {{name}}"
+        },
+        "confirm": {
+          "approve": "승인",
+          "arrow": "→",
+          "eyebrow": "워크아웃 변경 · 승인 필요",
+          "minutes": "{{minutes}}분",
+          "notNow": "나중에",
+          "pool": "이번 주 후보",
+          "replaces": "intervals.icu에서 수정한 내용을 대체합니다.",
+          "restDay": "휴식일",
+          "sends": "승인하면 intervals.icu로 전송되어 사이클링 컴퓨터로 전달됩니다.",
+          "workout": "{{name}}, {{duration}}"
+        },
+        "details": "워크아웃 세부 정보",
+        "editedLine": "오늘 · intervals.icu에서 수정했습니다.",
+        "editedTitle": {
+          "only45": "오늘: {{name}} 워크아웃이 45분으로 바뀝니다",
+          "pool": "오늘: {{name}} 워크아웃이 이번 주 후보로 돌아갑니다",
+          "rest": "오늘: {{name}} 워크아웃이 휴식일로 바뀝니다",
+          "undo": "오늘: 원래대로 {{name}}, {{duration}}"
+        },
+        "error": {
+          "changed": "계획이 변경되었습니다. 오늘의 워크아웃을 다시 확인하세요.",
+          "failed": "처리되지 않았습니다. 오늘의 워크아웃은 그대로입니다."
+        },
+        "eyebrow": "예상치 못한 일?",
+        "feelBetter": {
+          "title": "고강도 워크아웃이 돌아옵니다"
+        },
+        "footnote": "모든 변경 사항은 즉시 intervals.icu로 전송되며 실행 취소할 수 있습니다.",
+        "keepEasy": {
+          "endsSooner": "“몸이 나아졌어요”를 클릭하면 더 일찍 끝납니다.",
+          "none": "그때까지 고강도 워크아웃은 바뀌지 않습니다.",
+          "offer": "몸이 나아질 때까지 가볍게 타기",
+          "offerDetail": "고강도 워크아웃이 최대 7일 동안 가벼운 라이딩으로 바뀝니다.",
+          "title": "{{date}}까지 가볍게 타기"
+        },
+        "mainSet": "{{target}}에서 {{duration}}",
+        "only45": {
+          "label": "오늘은 45분만",
+          "steady": "같은 일정한 라이딩을 45분으로 줄입니다.",
+          "workout": "같은 워크아웃을 45분으로 줄입니다."
+        },
+        "result": {
+          "pool": {
+            "plan": "이번 주 후보로 돌아갔습니다.",
+            "sent": "이번 주 후보로 돌아갔고, intervals.icu에서도 빠졌습니다.",
+            "waiting": "이번 주 후보로 돌아갔습니다. intervals.icu에는 아직 반영되지 않았습니다."
+          },
+          "rest": {
+            "plan": "오늘은 이제 계획에서 휴식일입니다.",
+            "sent": "오늘은 이제 휴식일이며, intervals.icu에도 반영되었습니다.",
+            "waiting": "오늘은 이제 휴식일입니다. intervals.icu에는 아직 반영되지 않았습니다."
+          },
+          "ride": {
+            "plan": "오늘 라이딩은 이제 계획에서 {{minutes}}분입니다.",
+            "sent": "오늘 라이딩은 이제 {{minutes}}분이며, intervals.icu에도 반영되었습니다.",
+            "waiting": "오늘 라이딩은 이제 {{minutes}}분입니다. 아직 intervals.icu에 반영되지 않았습니다."
+          }
+        },
+        "tiredOrSick": {
+          "detail": "오늘은 쉬고, 이후 며칠을 가볍게 보낼 수 있습니다.",
+          "label": "피곤하거나 아파요"
+        },
+        "title": "{{name}} · {{duration}}",
+        "today": "오늘",
+        "todayMain": "오늘 · {{main}}",
+        "undo": "실행 취소",
+        "was": "원래 {{name}} · {{duration}}"
       }
     },
     "view": {

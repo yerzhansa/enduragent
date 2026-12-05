@@ -419,7 +419,8 @@
         "replies": "Por cada respuesta del entrenador: el proveedor y el modelo, su longitud en tokens, cuánto tardó y si terminó",
         "steps": "Cuándo conectas un proveedor de IA o intervals.icu, creas un plan, apruebas o rechazas cambios de entrenamientos, o abres Revisión de actividades",
         "telegram": "Cuando conectas, vinculas o quitas un bot de Telegram, cuando empieza un chat con él, y qué comandos del bot usas, nunca lo que escribes después",
-        "title": "Qué enviamos"
+        "title": "Qué enviamos",
+        "lifeHappened": "Cuándo usas «Imprevisto» en el entrenamiento de hoy (solo 45 min, hoy no puedo rodar, o cansancio o enfermedad), lo deshaces, o inicias o terminas antes «Rodar suave»; nunca el entrenamiento ni su duración"
       },
       "title": "Privacidad",
       "usage": {
@@ -1664,7 +1665,16 @@
       "workoutOption": "{{name}} · {{minutes}} min",
       "workoutPower": "{{date}} · {{minutes}} min · {{watts}} W",
       "workoutValue": "{{date}} · {{minutes}} min",
-      "ftpElsewhere": "Para cambiar tu FTP, establécelo en intervals.icu o usa el historial de FTP en Revisión de actividades."
+      "ftpElsewhere": "Para cambiar tu FTP, establécelo en intervals.icu o usa el historial de FTP en Revisión de actividades.",
+      "receipt": {
+        "feelBetter": "Te sientes mejor; los entrenamientos duros vuelven desde el {{date}}",
+        "keepEasy": "Rodar suave hasta el {{date}}; los entrenamientos duros pasan a ser salidas suaves",
+        "keepEasyEnded": "«Rodar suave» terminó; los entrenamientos duros vuelven desde el {{date}}",
+        "pool": "Imprevisto · {{date}}: el entrenamiento vuelve a la bolsa de esta semana",
+        "rest": "Imprevisto · el {{date}} ahora es día de descanso",
+        "ride": "Imprevisto · el {{date}} ahora es una salida de {{minutes}} min",
+        "undone": "Imprevisto deshecho · el {{date}} vuelve al entrenamiento del plan"
+      }
     },
     "planCreation": {
       "activate": "Activar plan",
@@ -2363,6 +2373,92 @@
         "goal": "Carrera · objetivo de tu plan",
         "important": "Carrera · Importante",
         "training": "Carrera · Entrenamiento"
+      },
+      "lifeHappened": {
+        "banner": {
+          "body": "los entrenamientos duros pasan a ser salidas suaves.",
+          "feelBetter": "Me siento mejor",
+          "lead": "Rodar suave hasta el {{date}}:"
+        },
+        "cantRide": {
+          "detail": "Descansa hoy; nada se acumula en los días siguientes.",
+          "label": "Hoy no puedo rodar"
+        },
+        "card": {
+          "poolWas": "{{name}} vuelve a la bolsa",
+          "rest": "Descanso hoy",
+          "restWas": "era {{name}}, {{duration}}",
+          "rideWas": "{{duration}} · era {{was}}",
+          "wasName": "era {{name}}"
+        },
+        "confirm": {
+          "approve": "Aprobar",
+          "arrow": "→",
+          "eyebrow": "Cambio de entrenamiento · necesita tu OK",
+          "minutes": "{{minutes}} min",
+          "notNow": "Ahora no",
+          "pool": "Bolsa de esta semana",
+          "replaces": "Sustituye tu edición en intervals.icu.",
+          "restDay": "Día de descanso",
+          "sends": "Va a intervals.icu cuando lo apruebes, para que tu ciclocomputador lo reciba.",
+          "workout": "{{name}}, {{duration}}"
+        },
+        "details": "Detalles del entrenamiento",
+        "editedLine": "Hoy · lo editaste en intervals.icu.",
+        "editedTitle": {
+          "only45": "Hoy: {{name}} pasa a 45 min",
+          "pool": "Hoy: {{name}} vuelve a la bolsa de esta semana",
+          "rest": "Hoy: {{name}} pasa a ser día de descanso",
+          "undo": "Hoy: vuelve {{name}}, {{duration}}"
+        },
+        "error": {
+          "changed": "Tu plan cambió. Vuelve a mirar el entrenamiento de hoy.",
+          "failed": "No se pudo completar. El entrenamiento de hoy no cambió."
+        },
+        "eyebrow": "¿Imprevisto?",
+        "feelBetter": {
+          "title": "Vuelven los entrenamientos duros"
+        },
+        "footnote": "Cada cambio va a intervals.icu al instante y se puede deshacer.",
+        "keepEasy": {
+          "endsSooner": "Termina antes si haces clic en «Me siento mejor».",
+          "none": "Ningún entrenamiento duro cambia hasta entonces.",
+          "offer": "Rodar suave hasta que me sienta mejor",
+          "offerDetail": "Los entrenamientos duros pasan a ser salidas suaves durante un máximo de 7 días.",
+          "title": "Rodar suave hasta el {{date}}"
+        },
+        "mainSet": "{{duration}} a {{target}}",
+        "only45": {
+          "label": "Solo 45 min hoy",
+          "steady": "La misma salida constante, recortada a 45 min.",
+          "workout": "El mismo entrenamiento, recortado a 45 min."
+        },
+        "result": {
+          "pool": {
+            "plan": "De vuelta en la bolsa de esta semana.",
+            "sent": "De vuelta en la bolsa de esta semana y fuera de intervals.icu también.",
+            "waiting": "De vuelta en la bolsa de esta semana; intervals.icu aún no tiene el cambio."
+          },
+          "rest": {
+            "plan": "Hoy ahora es día de descanso en tu plan.",
+            "sent": "Hoy ahora es día de descanso, también en intervals.icu.",
+            "waiting": "Hoy ahora es día de descanso; intervals.icu aún no tiene el cambio."
+          },
+          "ride": {
+            "plan": "La salida de hoy dura ahora {{minutes}} min en tu plan.",
+            "sent": "La salida de hoy dura ahora {{minutes}} min, también en intervals.icu.",
+            "waiting": "La salida de hoy dura ahora {{minutes}} min; aún no está en intervals.icu."
+          }
+        },
+        "tiredOrSick": {
+          "detail": "Descansa hoy; puedes mantener suaves los próximos días.",
+          "label": "Cansancio o enfermedad"
+        },
+        "title": "{{name}} · {{duration}}",
+        "today": "Hoy",
+        "todayMain": "Hoy · {{main}}",
+        "undo": "Deshacer",
+        "was": "Era {{name}} · {{duration}}"
       }
     },
     "view": {

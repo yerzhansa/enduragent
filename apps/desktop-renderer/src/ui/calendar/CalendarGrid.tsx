@@ -1,6 +1,7 @@
 import type {
   PlanCalendarActivity,
   PlanCalendarKeptWorkout,
+  PlanCalendarWasPlanned,
   PlanCalendarWorkout,
 } from "@enduragent/coach-contract";
 import { usePhrasebook } from "@enduragent/i18n/react";
@@ -14,8 +15,12 @@ import {
   type CalendarRow,
   type PlanCalendarRead,
 } from "../../calendar/grid";
+import { restCards } from "../../calendar/life-happened";
 import { canDropOn } from "../../calendar/move";
 import { useCalendarText, type CalendarText } from "./calendar-text";
+import { CARD, CardBody, FRAME, OPEN_TODAY, OPENS, type WorkoutLook } from "./calendar-card";
+import { LifeHappenedCard } from "./LifeHappenedCard";
+import { OffTodayCard, wasProps, withWas, type TodayTrigger } from "./LifeHappenedCells";
 import { raceRoleText } from "./race-text";
 import { RowLabelCell } from "./RowLabelCell";
 
@@ -38,33 +43,6 @@ interface Dragging {
 }
 
 const MOVE_TYPE = "application/x-enduragent-workout";
-
-type Tone = "ok" | "warn" | "danger" | "brand" | "muted";
-
-interface WorkoutLook {
-  readonly frame: "sent" | "plan-only" | "missed" | "ask" | "changed" | "ghost" | "ghost-alert";
-  readonly detail: string | null;
-  readonly status: { readonly tone: Tone; readonly text: string } | null;
-  readonly opens: boolean;
-}
-
-const FRAME: Record<WorkoutLook["frame"], string> = {
-  sent: "border border-line bg-surface",
-  "plan-only": "border border-dashed border-line-2 bg-transparent",
-  missed: "border border-danger bg-danger/10 outline-2 outline-offset-1 outline-danger",
-  ask: "border border-dashed border-brand bg-surface",
-  changed: "border border-warn bg-warn/10 outline-2 outline-offset-1 outline-warn",
-  ghost: "border border-dashed border-line-2 bg-transparent text-ink-2",
-  "ghost-alert": "border border-dashed border-warn bg-warn/10 text-warn",
-};
-
-const TONE: Record<Tone, string> = {
-  ok: "text-ok",
-  warn: "text-warn",
-  danger: "text-danger",
-  brand: "text-brand",
-  muted: "text-ink-2",
-};
 
 function activityDuration(
   activities: readonly PlanCalendarActivity[],
@@ -256,29 +234,6 @@ function useWorkoutLook(): (
   };
 }
 
-const CARD = "flex w-full flex-col gap-0.5 rounded-ctl px-1.5 py-1 text-left text-xs";
-const OPENS = "cursor-pointer focus-visible:outline-2 focus-visible:outline-brand";
-
-function CardBody(props: { readonly name: string; readonly look: WorkoutLook }): ReactElement {
-  const { look } = props;
-  const ghost = look.frame === "ghost" || look.frame === "ghost-alert";
-  return (
-    <>
-      <span className={cn("font-semibold", ghost ? "line-through" : "text-ink")}>{props.name}</span>
-      {look.detail === null ? null : (
-        <span className={look.frame === "ghost-alert" ? undefined : "text-ink-2"}>
-          {look.detail}
-        </span>
-      )}
-      {look.status === null ? null : (
-        <span className={cn(ghost ? undefined : "font-semibold", TONE[look.status.tone])}>
-          {look.status.text}
-        </span>
-      )}
-    </>
-  );
-}
-
 function WorkoutCard(props: {
   readonly workout: PlanCalendarWorkout;
   readonly activities: readonly PlanCalendarActivity[];
@@ -288,9 +243,18 @@ function WorkoutCard(props: {
   readonly onOpen: (planWorkoutId: string) => void;
   readonly drag: Dragging;
   readonly preview?: boolean;
+  readonly was?: PlanCalendarWasPlanned;
+  readonly today?: TodayTrigger;
 }): ReactElement {
   const { say } = usePhrasebook();
-  const look = useWorkoutLook()(props.workout, props.activities, props.text);
+  const shown = withWas(
+    useWorkoutLook()(props.workout, props.activities, props.text),
+    props.workout,
+    props.was,
+    say,
+    props.text,
+  );
+  const look = shown.look;
   const { drag, workout } = props;
   const beingMoved =
     props.preview !== true &&
@@ -309,6 +273,7 @@ function WorkoutCard(props: {
       beingMoved && "border-dashed opacity-45",
       props.preview === true && !landed && "shadow-elev-2 outline-2 outline-offset-1 outline-brand",
       props.selected && "outline-2 outline-offset-1 outline-brand",
+      props.today !== undefined && OPEN_TODAY,
     ),
     "data-workout-id": props.preview === true ? undefined : workout.id,
     "data-move-preview": props.preview === true && !landed ? workout.id : undefined,
@@ -329,7 +294,20 @@ function WorkoutCard(props: {
       : undefined,
     onDragEnd: draggable ? () => drag.end() : undefined,
   };
-  const body = <CardBody name={props.workout.name} look={look} />;
+  const body = <CardBody name={props.workout.name} look={look} was={shown.was} />;
+  if (interactive && props.today !== undefined) {
+    return (
+      <LifeHappenedCard
+        read={props.today.read}
+        view={props.today.view}
+        workout={workout}
+        trigger={{ ...shared, type: "button" }}
+        onDetails={props.onOpen}
+      >
+        {body}
+      </LifeHappenedCard>
+    );
+  }
   return interactive ? (
     <button
       type="button"
@@ -483,6 +461,18 @@ function DayCell(props: {
       ((moving.toDateKey === day.dateKey && workout.id === moving.workoutId) ||
         (moving.fromDateKey === day.dateKey && moving.swapIds.includes(workout.id))),
   );
+  const lifeHappened = read.plan?.lifeHappened ?? null;
+  const today = lifeHappened?.dateKey === day.dateKey ? lifeHappened : null;
+  const offToday =
+    today !== null &&
+    today.applied !== null &&
+    today.applied.now.kind !== "ride" &&
+    !workouts.some((workout) => workout.id === today.planWorkoutId);
+  const rested = restCards(
+    read,
+    day.dateKey,
+    workouts.map((workout) => workout.id),
+  );
   const number = text.dayOfMonth(day.dateKey);
   const heading =
     day.today === "today"
@@ -495,7 +485,9 @@ function DayCell(props: {
     day.movedIn.length === 0 &&
     day.activities.length === 0 &&
     day.kept.length === 0 &&
-    incoming.length === 0;
+    incoming.length === 0 &&
+    !offToday &&
+    rested.length === 0;
   return (
     <div
       className={cn(
@@ -535,6 +527,7 @@ function DayCell(props: {
       >
         {heading}
       </span>
+      {offToday && today !== null ? <OffTodayCard read={read} view={today} text={text} /> : null}
       {workouts.map((workout) => (
         <WorkoutCard
           key={workout.id}
@@ -545,6 +538,7 @@ function DayCell(props: {
           text={text}
           onOpen={props.onOpen}
           drag={drag}
+          {...wasProps(read, workout, today)}
         />
       ))}
       {incoming.map((workout) => (
@@ -568,6 +562,23 @@ function DayCell(props: {
           text={text}
           onOpen={props.onOpen}
         />
+      ))}
+      {rested.map((entry) => (
+        <div
+          key={`was-${entry.dateKey}-${entry.planWorkoutId ?? entry.name}`}
+          className={cn(CARD, FRAME.sent)}
+          data-parity="was-planned-card"
+        >
+          <CardBody
+            name={say("plan.calendar.lifeHappened.confirm.restDay")}
+            look={{
+              frame: "sent",
+              detail: say("plan.calendar.lifeHappened.card.wasName", { name: entry.name }),
+              status: null,
+              opens: false,
+            }}
+          />
+        </div>
       ))}
       {day.kept.map((workout) => (
         <KeptCard key={`kept-${workout.planWorkoutId}`} workout={workout} text={text} />

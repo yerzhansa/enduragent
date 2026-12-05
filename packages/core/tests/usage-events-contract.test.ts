@@ -19,7 +19,7 @@ import { createUsageEventClient, type UsageEventRequest } from "../src/usage-eve
 import { handleRequest } from "./fixtures/usage-events-worker/worker.mjs";
 
 const WORKER_PATH = new URL("./fixtures/usage-events-worker/worker.mjs", import.meta.url);
-const LOCKED_WORKER_SHA256 = "3dda36e8263ef5487cba8fd76b31041e5ffe412cf8e5f9dee00e90828a80c62d";
+const LOCKED_WORKER_SHA256 = "d4739e0d7e955b73743454b898f53bd593a0a7a76b3f32436354939916846c1b";
 const INSTALL_ID = createHash("sha256").update("usage-contract-fixture").digest("hex");
 const EDGE_ADDRESS = "192.0.2.10";
 const CAPTURE_KEY = "fixture-capture-key";
@@ -101,6 +101,12 @@ function sampleEvents(): UsageEvent[] {
     { name: "change_set_decided", properties: { decision: "approved", workout_count: 1000 } },
     { name: "change_set_decided", properties: { decision: "rejected", workout_count: 0 } },
     { name: "activity_review_opened" },
+    { name: "life_happened_applied", properties: { option: "only-45-min" } },
+    { name: "life_happened_applied", properties: { option: "cant-ride" } },
+    { name: "life_happened_applied", properties: { option: "tired-or-sick" } },
+    { name: "life_happened_undone" },
+    { name: "keep_it_easy_decided", properties: { decision: "started" } },
+    { name: "keep_it_easy_decided", properties: { decision: "ended-early" } },
     { name: "free_model_offered" },
     { name: "free_model_used" },
     { name: "telegram_bot_connected" },

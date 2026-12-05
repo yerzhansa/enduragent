@@ -419,7 +419,8 @@
         "replies": "Voor elk antwoord van de coach: de aanbieder en het model, de lengte in tokens, hoe lang het duurde en of het werd voltooid",
         "steps": "Wanneer je een AI-aanbieder of intervals.icu koppelt, een trainingsschema maakt, trainingswijzigingen goedkeurt of afwijst, of Activiteitencontrole opent",
         "telegram": "Wanneer je een Telegram-bot verbindt, koppelt of verwijdert, wanneer een chat met de bot begint, en welke botopdrachten je gebruikt, nooit wat je erachter typt",
-        "title": "Wat we versturen"
+        "title": "Wat we versturen",
+        "lifeHappened": "Wanneer je 'Iets tussengekomen' gebruikt voor de training van vandaag (maar 45 min, kan niet fietsen, of moe of ziek), het ongedaan maakt, of 'Rustig aan' start of eerder beëindigt; nooit de training of de duur ervan"
       },
       "title": "Privacy",
       "usage": {
@@ -1664,7 +1665,16 @@
       "workoutOption": "{{name}} · {{minutes}} min",
       "workoutPower": "{{date}} · {{minutes}} min · {{watts}} W",
       "workoutValue": "{{date}} · {{minutes}} min",
-      "ftpElsewhere": "Om je FTP te wijzigen, stel je die in intervals.icu in of gebruik je FTP-geschiedenis in Activiteitencontrole."
+      "ftpElsewhere": "Om je FTP te wijzigen, stel je die in intervals.icu in of gebruik je FTP-geschiedenis in Activiteitencontrole.",
+      "receipt": {
+        "feelBetter": "Je voelt je beter; zware trainingen zijn terug vanaf {{date}}",
+        "keepEasy": "Rustig aan tot {{date}}; zware trainingen worden rustige ritten",
+        "keepEasyEnded": "'Rustig aan' is gestopt; zware trainingen zijn terug vanaf {{date}}",
+        "pool": "Iets tussengekomen · {{date}}: de training staat weer in de pool van deze week",
+        "rest": "Iets tussengekomen · {{date}} is nu een rustdag",
+        "ride": "Iets tussengekomen · {{date}} is nu een rit van {{minutes}} min",
+        "undone": "'Iets tussengekomen' ongedaan gemaakt · {{date}} heeft weer de training uit het trainingsschema"
+      }
     },
     "planCreation": {
       "activate": "Trainingsschema activeren",
@@ -2363,6 +2373,92 @@
         "goal": "Wedstrijd · doel van je trainingsschema",
         "important": "Wedstrijd · Belangrijk",
         "training": "Wedstrijd · Training"
+      },
+      "lifeHappened": {
+        "banner": {
+          "body": "zware trainingen worden rustige ritten.",
+          "feelBetter": "Ik voel me beter",
+          "lead": "Rustig aan tot {{date}}:"
+        },
+        "cantRide": {
+          "detail": "Rust vandaag; er schuift niets door naar latere dagen.",
+          "label": "Kan vandaag niet fietsen"
+        },
+        "card": {
+          "poolWas": "{{name}} staat weer in de pool",
+          "rest": "Rust vandaag",
+          "restWas": "was {{name}}, {{duration}}",
+          "rideWas": "{{duration}} · was {{was}}",
+          "wasName": "was {{name}}"
+        },
+        "confirm": {
+          "approve": "Goedkeuren",
+          "arrow": "→",
+          "eyebrow": "Trainingswijziging · jouw akkoord nodig",
+          "minutes": "{{minutes}} min",
+          "notNow": "Niet nu",
+          "pool": "Pool van deze week",
+          "replaces": "Vervangt je bewerking in intervals.icu.",
+          "restDay": "Rustdag",
+          "sends": "Gaat na je goedkeuring naar intervals.icu, zodat je fietscomputer de training krijgt.",
+          "workout": "{{name}}, {{duration}}"
+        },
+        "details": "Trainingsdetails",
+        "editedLine": "Vandaag · je hebt de training bewerkt in intervals.icu.",
+        "editedTitle": {
+          "only45": "Vandaag: {{name}} wordt 45 min",
+          "pool": "Vandaag: {{name}} gaat terug naar de pool van deze week",
+          "rest": "Vandaag: {{name}} wordt een rustdag",
+          "undo": "Vandaag: terug naar {{name}}, {{duration}}"
+        },
+        "error": {
+          "changed": "Je trainingsschema is gewijzigd. Bekijk de training van vandaag opnieuw.",
+          "failed": "Dat is niet gelukt. De training van vandaag is niet gewijzigd."
+        },
+        "eyebrow": "Iets tussengekomen?",
+        "feelBetter": {
+          "title": "Zware trainingen komen terug"
+        },
+        "footnote": "Elke wijziging gaat meteen naar intervals.icu en is ongedaan te maken.",
+        "keepEasy": {
+          "endsSooner": "Het stopt eerder als je op 'Ik voel me beter' klikt.",
+          "none": "Tot dan verandert er geen zware training.",
+          "offer": "Rustig aan tot ik me beter voel",
+          "offerDetail": "Zware trainingen worden maximaal 7 dagen lang rustige ritten.",
+          "title": "Rustig aan tot {{date}}"
+        },
+        "mainSet": "{{duration}} op {{target}}",
+        "only45": {
+          "label": "Vandaag maar 45 min",
+          "steady": "Dezelfde gelijkmatige rit, ingekort tot 45 min.",
+          "workout": "Dezelfde training, ingekort tot 45 min."
+        },
+        "result": {
+          "pool": {
+            "plan": "Terug in de pool van deze week.",
+            "sent": "Terug in de pool van deze week, en ook van intervals.icu af.",
+            "waiting": "Terug in de pool van deze week; intervals.icu heeft de wijziging nog niet."
+          },
+          "rest": {
+            "plan": "Vandaag is nu een rustdag in je trainingsschema.",
+            "sent": "Vandaag is nu een rustdag, ook in intervals.icu.",
+            "waiting": "Vandaag is nu een rustdag; intervals.icu heeft de wijziging nog niet."
+          },
+          "ride": {
+            "plan": "De rit van vandaag duurt nu {{minutes}} min in je trainingsschema.",
+            "sent": "De rit van vandaag duurt nu {{minutes}} min, ook in intervals.icu.",
+            "waiting": "De rit van vandaag duurt nu {{minutes}} min; dat staat nog niet in intervals.icu."
+          }
+        },
+        "tiredOrSick": {
+          "detail": "Rust vandaag; je kunt de komende dagen rustig houden.",
+          "label": "Moe of ziek"
+        },
+        "title": "{{name}} · {{duration}}",
+        "today": "Vandaag",
+        "todayMain": "Vandaag · {{main}}",
+        "undo": "Ongedaan maken",
+        "was": "Was {{name}} · {{duration}}"
       }
     },
     "view": {

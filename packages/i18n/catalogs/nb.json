@@ -419,7 +419,8 @@
         "replies": "For hvert svar fra treneren: leverandør og modell, lengden i tokener, hvor lang tid det tok, og om det ble fullført",
         "steps": "Når du kobler til en KI-leverandør eller intervals.icu, lager en plan, godkjenner eller avviser treningsendringer eller åpner Aktivitetsgjennomgang",
         "telegram": "Når du kobler til, kobler sammen eller fjerner en Telegram-bot, når en chat med den starter, og hvilke botkommandoer du bruker, aldri hva du skriver etter dem",
-        "title": "Hva vi sender"
+        "title": "Hva vi sender",
+        "lifeHappened": "Når du bruker «Noe kom i veien» på dagens treningsøkt (bare 45 min, kan ikke sykle, eller sliten eller syk), angrer det, eller starter eller avslutter «Ta det rolig» tidlig; aldri selve treningsøkten eller varigheten"
       },
       "title": "Personvern",
       "usage": {
@@ -1664,7 +1665,16 @@
       "workoutOption": "{{name}} · {{minutes}} min",
       "workoutPower": "{{date}} · {{minutes}} min · {{watts}} W",
       "workoutValue": "{{date}} · {{minutes}} min",
-      "ftpElsewhere": "For å endre FTP-en din kan du sette den i intervals.icu eller bruke FTP-historikk i Aktivitetsgjennomgang."
+      "ftpElsewhere": "For å endre FTP-en din kan du sette den i intervals.icu eller bruke FTP-historikk i Aktivitetsgjennomgang.",
+      "receipt": {
+        "feelBetter": "Du føler deg bedre; harde treningsøkter er tilbake fra {{date}}",
+        "keepEasy": "Ta det rolig til {{date}}; harde treningsøkter blir rolige turer",
+        "keepEasyEnded": "«Ta det rolig» er avsluttet; harde treningsøkter er tilbake fra {{date}}",
+        "pool": "Noe kom i veien · {{date}}: treningsøkten er tilbake i denne ukens pulje",
+        "rest": "Noe kom i veien · {{date}} er nå en hviledag",
+        "ride": "Noe kom i veien · {{date}} er nå en tur på {{minutes}} min",
+        "undone": "«Noe kom i veien» angret · {{date}} har planens treningsøkt igjen"
+      }
     },
     "planCreation": {
       "activate": "Aktiver planen",
@@ -2363,6 +2373,92 @@
         "goal": "Konkurranse · målet for planen din",
         "important": "Konkurranse · Viktig",
         "training": "Konkurranse · Trening"
+      },
+      "lifeHappened": {
+        "banner": {
+          "body": "harde treningsøkter blir rolige turer.",
+          "feelBetter": "Jeg føler meg bedre",
+          "lead": "Ta det rolig til {{date}}:"
+        },
+        "cantRide": {
+          "detail": "Hvil i dag; ingenting hoper seg opp på senere dager.",
+          "label": "Kan ikke sykle i dag"
+        },
+        "card": {
+          "poolWas": "{{name}} er tilbake i puljen",
+          "rest": "Hvile i dag",
+          "restWas": "var {{name}}, {{duration}}",
+          "rideWas": "{{duration}} · var {{was}}",
+          "wasName": "var {{name}}"
+        },
+        "confirm": {
+          "approve": "Godkjenn",
+          "arrow": "→",
+          "eyebrow": "Endret treningsøkt · trenger ditt OK",
+          "minutes": "{{minutes}} min",
+          "notNow": "Ikke nå",
+          "pool": "Denne ukens pulje",
+          "replaces": "Erstatter endringen din i intervals.icu.",
+          "restDay": "Hviledag",
+          "sends": "Går til intervals.icu når du godkjenner, så sykkelcomputeren din får den.",
+          "workout": "{{name}}, {{duration}}"
+        },
+        "details": "Detaljer om treningsøkten",
+        "editedLine": "I dag · du endret den i intervals.icu.",
+        "editedTitle": {
+          "only45": "I dag: {{name}} blir 45 min",
+          "pool": "I dag: {{name}} går tilbake til denne ukens pulje",
+          "rest": "I dag: {{name}} blir en hviledag",
+          "undo": "I dag: tilbake til {{name}}, {{duration}}"
+        },
+        "error": {
+          "changed": "Planen din er endret. Se på dagens treningsøkt på nytt.",
+          "failed": "Det gikk ikke gjennom. Dagens treningsøkt er uendret."
+        },
+        "eyebrow": "Noe kom i veien?",
+        "feelBetter": {
+          "title": "Harde treningsøkter kommer tilbake"
+        },
+        "footnote": "Hver endring går til intervals.icu med en gang og kan angres.",
+        "keepEasy": {
+          "endsSooner": "Det slutter tidligere når du klikker på «Jeg føler meg bedre».",
+          "none": "Ingen harde treningsøkter endres før da.",
+          "offer": "Ta det rolig til jeg føler meg bedre",
+          "offerDetail": "Harde treningsøkter blir rolige turer i opptil 7 dager.",
+          "title": "Ta det rolig til {{date}}"
+        },
+        "mainSet": "{{duration}} på {{target}}",
+        "only45": {
+          "label": "Bare 45 min i dag",
+          "steady": "Samme jevne tur, kortet ned til 45 min.",
+          "workout": "Samme treningsøkt, kortet ned til 45 min."
+        },
+        "result": {
+          "pool": {
+            "plan": "Tilbake i denne ukens pulje.",
+            "sent": "Tilbake i denne ukens pulje, og fjernet fra intervals.icu også.",
+            "waiting": "Tilbake i denne ukens pulje; intervals.icu har ikke endringen ennå."
+          },
+          "rest": {
+            "plan": "I dag er nå en hviledag i planen din.",
+            "sent": "I dag er nå en hviledag, også på intervals.icu.",
+            "waiting": "I dag er nå en hviledag; intervals.icu har ikke endringen ennå."
+          },
+          "ride": {
+            "plan": "Dagens tur er nå {{minutes}} min i planen din.",
+            "sent": "Dagens tur er nå {{minutes}} min, også på intervals.icu.",
+            "waiting": "Dagens tur er nå {{minutes}} min; den er ikke på intervals.icu ennå."
+          }
+        },
+        "tiredOrSick": {
+          "detail": "Hvil i dag; du kan holde de neste dagene rolige.",
+          "label": "Sliten eller syk"
+        },
+        "title": "{{name}} · {{duration}}",
+        "today": "I dag",
+        "todayMain": "I dag · {{main}}",
+        "undo": "Angre",
+        "was": "Var {{name}} · {{duration}}"
       }
     },
     "view": {

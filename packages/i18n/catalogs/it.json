@@ -419,7 +419,8 @@
         "replies": "Per ogni risposta del coach: il fornitore e il modello, la lunghezza in token, quanto tempo ha richiesto e se è stata completata",
         "steps": "Quando colleghi un fornitore di IA o intervals.icu, crei un piano, approvi o rifiuti modifiche agli allenamenti, o apri Revisione attività",
         "telegram": "Quando colleghi, abbini o rimuovi un bot Telegram, quando inizia una chat con il bot, e quali comandi del bot usi, mai ciò che scrivi dopo",
-        "title": "Cosa inviamo"
+        "title": "Cosa inviamo",
+        "lifeHappened": "Quando usi «Un imprevisto» sull’allenamento di oggi (solo 45 min, oggi non posso pedalare, o stanchezza o malattia), lo annulli, o avvii o termini prima «Pedalare tranquillo»; mai l’allenamento né la sua durata"
       },
       "title": "Privacy",
       "usage": {
@@ -1664,7 +1665,16 @@
       "workoutOption": "{{name}} · {{minutes}} min",
       "workoutPower": "{{date}} · {{minutes}} min · {{watts}} W",
       "workoutValue": "{{date}} · {{minutes}} min",
-      "ftpElsewhere": "Per cambiare la tua FTP, impostala su intervals.icu oppure usa Cronologia FTP in Revisione attività."
+      "ftpElsewhere": "Per cambiare la tua FTP, impostala su intervals.icu oppure usa Cronologia FTP in Revisione attività.",
+      "receipt": {
+        "feelBetter": "Stai meglio; gli allenamenti intensi tornano dal {{date}}",
+        "keepEasy": "Pedalare tranquillo fino a {{date}}; gli allenamenti intensi diventano uscite facili",
+        "keepEasyEnded": "«Pedalare tranquillo» terminato; gli allenamenti intensi tornano dal {{date}}",
+        "pool": "Un imprevisto · {{date}}: l’allenamento torna nella riserva di questa settimana",
+        "rest": "Un imprevisto · {{date}} ora è un giorno di riposo",
+        "ride": "Un imprevisto · {{date}} ora è un’uscita di {{minutes}} min",
+        "undone": "Un imprevisto annullato · {{date}} torna all’allenamento del piano"
+      }
     },
     "planCreation": {
       "activate": "Attiva piano",
@@ -2363,6 +2373,92 @@
         "goal": "Gara · obiettivo del tuo piano",
         "important": "Gara · Importante",
         "training": "Gara · Allenamento"
+      },
+      "lifeHappened": {
+        "banner": {
+          "body": "gli allenamenti intensi diventano uscite facili.",
+          "feelBetter": "Sto meglio",
+          "lead": "Pedalare tranquillo fino a {{date}}:"
+        },
+        "cantRide": {
+          "detail": "Riposo oggi; niente si accumula sui giorni successivi.",
+          "label": "Oggi non posso pedalare"
+        },
+        "card": {
+          "poolWas": "{{name}} torna nella riserva",
+          "rest": "Riposo oggi",
+          "restWas": "era {{name}}, {{duration}}",
+          "rideWas": "{{duration}} · era {{was}}",
+          "wasName": "era {{name}}"
+        },
+        "confirm": {
+          "approve": "Approva",
+          "arrow": "→",
+          "eyebrow": "Modifica all’allenamento · serve il tuo OK",
+          "minutes": "{{minutes}} min",
+          "notNow": "Non ora",
+          "pool": "Riserva di questa settimana",
+          "replaces": "Sostituisce la tua modifica su intervals.icu.",
+          "restDay": "Giorno di riposo",
+          "sends": "Va su intervals.icu dopo la tua approvazione, così il tuo ciclocomputer lo riceve.",
+          "workout": "{{name}}, {{duration}}"
+        },
+        "details": "Dettagli dell’allenamento",
+        "editedLine": "Oggi · l’hai modificato su intervals.icu.",
+        "editedTitle": {
+          "only45": "Oggi: {{name}} passa a 45 min",
+          "pool": "Oggi: {{name}} torna nella riserva di questa settimana",
+          "rest": "Oggi: {{name}} diventa un giorno di riposo",
+          "undo": "Oggi: torna {{name}}, {{duration}}"
+        },
+        "error": {
+          "changed": "Il tuo piano è cambiato. Guarda di nuovo l’allenamento di oggi.",
+          "failed": "Non è andato a buon fine. L’allenamento di oggi non è cambiato."
+        },
+        "eyebrow": "Un imprevisto?",
+        "feelBetter": {
+          "title": "Tornano gli allenamenti intensi"
+        },
+        "footnote": "Ogni modifica va subito su intervals.icu e si può annullare.",
+        "keepEasy": {
+          "endsSooner": "Finisce prima se fai clic su «Sto meglio».",
+          "none": "Fino ad allora nessun allenamento intenso cambia.",
+          "offer": "Pedalare tranquillo finché non sto meglio",
+          "offerDetail": "Gli allenamenti intensi diventano uscite facili per un massimo di 7 giorni.",
+          "title": "Pedalare tranquillo fino a {{date}}"
+        },
+        "mainSet": "{{duration}} a {{target}}",
+        "only45": {
+          "label": "Solo 45 min oggi",
+          "steady": "La stessa uscita regolare, ridotta a 45 min.",
+          "workout": "Lo stesso allenamento, ridotto a 45 min."
+        },
+        "result": {
+          "pool": {
+            "plan": "Di nuovo nella riserva di questa settimana.",
+            "sent": "Di nuovo nella riserva di questa settimana, e tolto anche da intervals.icu.",
+            "waiting": "Di nuovo nella riserva di questa settimana; intervals.icu non ha ancora la modifica."
+          },
+          "rest": {
+            "plan": "Oggi ora è un giorno di riposo nel tuo piano.",
+            "sent": "Oggi ora è un giorno di riposo, anche su intervals.icu.",
+            "waiting": "Oggi ora è un giorno di riposo; intervals.icu non ha ancora la modifica."
+          },
+          "ride": {
+            "plan": "L’uscita di oggi ora dura {{minutes}} min nel tuo piano.",
+            "sent": "L’uscita di oggi ora dura {{minutes}} min, anche su intervals.icu.",
+            "waiting": "L’uscita di oggi ora dura {{minutes}} min; non è ancora su intervals.icu."
+          }
+        },
+        "tiredOrSick": {
+          "detail": "Riposo oggi; puoi tenere facili i prossimi giorni.",
+          "label": "Stanchezza o malattia"
+        },
+        "title": "{{name}} · {{duration}}",
+        "today": "Oggi",
+        "todayMain": "Oggi · {{main}}",
+        "undo": "Annulla modifica",
+        "was": "Era {{name}} · {{duration}}"
       }
     },
     "view": {
