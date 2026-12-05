@@ -62,6 +62,7 @@ export async function launch(
     readonly syncKicksCalendar?: boolean;
     readonly wrapScript?: (script: DesktopFixtureScript) => DesktopFixtureScript;
     readonly turnStartDelayMs?: number;
+    readonly proactiveCards?: boolean;
   } = {},
 ): Promise<Scenario> {
   const scratch = await mkdtemp(join(tmpdir(), "calendar-page-"));
@@ -73,6 +74,7 @@ export async function launch(
     keepsDraftText: options.keepsDraftText ?? false,
     syncKicksCalendar: options.syncKicksCalendar ?? false,
     turnStartDelayMs: options.turnStartDelayMs ?? 0,
+    proactiveCards: options.proactiveCards ?? false,
   });
   let fixture: RunningDesktopFixture | undefined;
   try {
