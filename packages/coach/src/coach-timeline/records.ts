@@ -8,13 +8,10 @@ import {
   PlanIntakePatchSchema,
   PlanReferenceSelectionSchema,
   type CoachDecisionReadModel,
+  type TranscriptPageEntry,
+  type TranscriptPageTurn,
 } from "@enduragent/coach-contract";
-import type {
-  TranscriptDecisionRecord,
-  TranscriptPageEntry,
-  TranscriptPageTurn,
-  TranscriptTurnRecord,
-} from "@enduragent/core";
+import type { TranscriptDecisionRecord, TranscriptTurnRecord } from "@enduragent/core";
 import type { CoachTimelineEntryKind } from "@enduragent/kernel/store";
 
 export const TIMELINE_CHAT_ID = "desktop";

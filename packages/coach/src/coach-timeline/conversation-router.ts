@@ -68,17 +68,6 @@ export function routeConversationStore(jsonl: Port, timeline: SqliteConversation
       isTimeline(chatId)
         ? timeline.readCurrentConversation()
         : jsonl.readCurrentConversation(chatId),
-    readCurrentConversationPage: (chatId, request) =>
-      isTimeline(chatId)
-        ? timeline.readCurrentConversationPage(request)
-        : jsonl.readCurrentConversationPage(chatId, request),
-    listArchivedConversations: (chatId) => jsonl.listArchivedConversations(chatId),
-    readArchivedConversationPage: (chatId, boundaryRef, request) =>
-      jsonl.readArchivedConversationPage(chatId, boundaryRef, request),
-    inspectArchivedConversation: (chatId, boundaryRef) =>
-      jsonl.inspectArchivedConversation(chatId, boundaryRef),
-    finalizeArchivedConversationDeletion: (chatId, manifest) =>
-      jsonl.finalizeArchivedConversationDeletion(chatId, manifest),
     getChatQueue: (chatId) => jsonl.getChatQueue(chatId),
     enqueueChatMessage: (chatId, submissionId, text, queuedMessageId, messageId, attachmentIds) =>
       jsonl.enqueueChatMessage(

@@ -13,15 +13,12 @@ import type { ModelMessage } from "ai";
 import { ChatQueueStore } from "../packages/core/src/agent/chat-queue-store.js";
 import { ChatStore } from "../packages/core/src/agent/chat-store.js";
 import { ConversationStore } from "../packages/core/src/agent/conversation-store.js";
-import {
-  TranscriptStore,
-  type TranscriptPageResult,
-  type TranscriptPageTurn,
-} from "../packages/core/src/agent/transcript-store.js";
+import { TranscriptStore } from "../packages/core/src/agent/transcript-store.js";
 import { makeSummaryMessage } from "../packages/engine/src/agent/history-limit.js";
 import { appendCurrentTimeLine } from "../packages/engine/src/sport/user-time.js";
 import { canonicalJson } from "../packages/coach/src/coach-timeline/canonical-json.js";
 import type { ChatAttachmentReference } from "../packages/coach-contract/src/chat-attachment.js";
+import type { TranscriptPageTurn } from "../packages/coach-contract/src/transcript-page.js";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const COACH_TIMELINE_FIXTURE_DIR = resolve(
@@ -506,44 +503,6 @@ export const COACH_TIMELINE_FIXTURES: Readonly<Record<string, (home: string) => 
   "deleted-past-chat-windows": buildDeletedPastChatWindows,
   "never-reset": buildNeverReset,
 };
-
-function readAllPages(read: (cursor: string | null) => TranscriptPageResult): TranscriptPageTurn[] {
-  const pages: TranscriptPageTurn[][] = [];
-  let cursor: string | null = null;
-  do {
-    const page = read(cursor);
-    if (page.status !== "page") throw new Error("Transcript reader asked for a restart.");
-    pages.unshift(page.turns);
-    cursor = page.nextCursor;
-  } while (cursor !== null);
-  return pages.flat();
-}
-
-export function readGoldenTurns(home: string, platform: FixturePlatform): GoldenTurn[] {
-  const transcripts = new TranscriptStore(home, { platform });
-  const archived = transcripts.listArchivedConversations(CHAT);
-  if (archived.truncated) throw new Error("Archived conversation list is truncated.");
-  const conversations = [...archived.conversations].sort((a, b) =>
-    a.boundaryAt.localeCompare(b.boundaryAt),
-  );
-  const turns: TranscriptPageTurn[] = [];
-  for (const conversation of conversations) {
-    turns.push(
-      ...readAllPages((cursor) =>
-        transcripts.readArchivedConversationPage(CHAT, conversation.boundaryRef, {
-          cursor,
-          limit: 50,
-        }),
-      ),
-    );
-  }
-  turns.push(
-    ...readAllPages((cursor) =>
-      transcripts.readCurrentConversationPage(CHAT, { cursor, limit: 50 }),
-    ),
-  );
-  return turns.map(goldenTurn);
-}
 
 export function readHiddenTurns(home: string, visible: readonly GoldenTurn[]): GoldenTurn[] {
   const seen = new Set(visible.map((turn) => turn.id));

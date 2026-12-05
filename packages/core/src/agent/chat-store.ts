@@ -54,12 +54,6 @@ const MS_PER_DAY = 86_400_000;
 export const MAX_CHAT_SESSION_BYTES = 67_108_864;
 const STRICT_UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
 
-// Recorded in history when a turn fails before producing a reply, so the
-// athlete's (durably persisted) message is visibly unanswered rather than
-// silently dangling.
-export const TURN_FAILURE_MARKER =
-  "[This turn did not complete — the message above was not answered.]";
-
 interface FileIdentity {
   readonly dev: number | bigint;
   readonly ino: number | bigint;
@@ -137,7 +131,7 @@ function isStrictPrivateFile(stats: import("node:fs").Stats, links: 1 | 2): bool
 }
 
 function parseArchiveTimestampMs(suffix: string): number | null {
-  // archiveAndReset writes toISOString() with ":" replaced by "-"; reverse
+  // Reset archives write toISOString() with ":" replaced by "-"; reverse
   // only the time-part dashes before parsing. Transactional reset archives
   // append a reset ID after the timestamp; it is identity, not time.
   const encodedTimestamp = /^(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z)/.exec(suffix)?.[1];
@@ -682,49 +676,6 @@ export class ChatStore {
     }, "content-write");
   }
 
-  private renameSessionPath(source: string, target: string): void {
-    if (this.platform !== "win32") {
-      renameSync(source, target);
-      return;
-    }
-    this.withSessionsDirectory((directoryDescriptor) => {
-      const descriptor = this.openWindowsSessionFile(
-        directoryDescriptor,
-        source,
-        constants.O_RDONLY,
-      );
-      try {
-        this.assertWindowsSessionContent(
-          this.readWindowsSessionDescriptor(directoryDescriptor, descriptor, source),
-        );
-        const beforeRename = fstatSync(descriptor);
-        this.assertWindowsSessionSize(beforeRename.size);
-        try {
-          (CHAT_STORE_HOOKS.get(this)?.rename ?? renameSync)(source, target);
-        } catch (error) {
-          throw classifyWindowsPrivatePathFailure("rename", error);
-        }
-        const moved = lstatSync(target);
-        assertWindowsPrivateFileMetadata(moved);
-        if (
-          !sameWindowsPrivatePathIdentity(
-            windowsPrivatePathIdentity(beforeRename),
-            windowsPrivatePathIdentity(moved),
-          )
-        ) {
-          throw new WindowsPrivatePathPolicyError("binding-check", "corruption");
-        }
-        assertWindowsPrivateFileBinding(
-          this.windowsDirectoryBinding!,
-          target,
-          windowsPrivatePathIdentity(moved),
-        );
-      } finally {
-        closeSync(descriptor);
-      }
-    }, "rename");
-  }
-
   private unlinkSessionPath(path: string): void {
     if (this.platform !== "win32") {
       unlinkSync(path);
@@ -855,27 +806,6 @@ export class ChatStore {
     }
 
     return { messages, lastMessageTime };
-  }
-
-  appendMessage(
-    chatId: string,
-    role: "user" | "assistant",
-    content: string,
-    lineage?: ChatLineage & { provenance?: SourceProvenance },
-  ): void {
-    // An empty assistant reply pollutes the next turn's loaded history. Skip it
-    // and warn — never throw, so a deliver-first turn can't crash on a guarded
-    // append.
-    if (role === "assistant" && content.trim() === "") {
-      console.warn("Skipping empty assistant message append");
-      return;
-    }
-    const path = this.filePath(chatId);
-    const line: JsonlLine =
-      lineage === undefined
-        ? { role, content, ts: new Date().toISOString() }
-        : { role, content, ts: new Date().toISOString(), ...lineage };
-    this.appendSessionContent(path, JSON.stringify(line) + "\n");
   }
 
   appendTurn(
@@ -1068,112 +998,6 @@ export class ChatStore {
         })
         .join("\n") + "\n";
     this.replaceSessionContent(path, content);
-  }
-
-  // Terminal failure marker: makes a turn that died before producing a reply
-  // visible in history instead of leaving a bare user line with no answer. The
-  // athlete's message stays durable (it was appended before generation); this
-  // records that the turn did not complete. No-op when no session file exists.
-  appendFailureMarker(chatId: string): void {
-    const path = this.filePath(chatId);
-    if (!this.sessionExists(path)) return;
-    const line: JsonlLine = {
-      role: "system",
-      content: TURN_FAILURE_MARKER,
-      ts: new Date().toISOString(),
-    };
-    this.appendSessionContent(path, JSON.stringify(line) + "\n");
-  }
-
-  archiveAndReset(chatId: string): void {
-    const path = this.filePath(chatId);
-    const ts = new Date().toISOString().replace(/:/g, "-");
-    const archivePath = `${path}.reset.${ts}`;
-    const sessionExists = this.sessionExists(path);
-    const archiveExists = this.sessionExists(archivePath);
-    if (sessionExists && archiveExists) {
-      throw this.unsafeTarget("Reset archive and active session both exist.");
-    }
-    if (!sessionExists) return;
-
-    this.renameSessionPath(path, archivePath);
-    this.syncSessionsDirectory();
-    this.pruneArchives(chatId, "reset");
-  }
-
-  deleteResetArchive(chatId: string, boundaryRef: string, boundaryAt: string): boolean {
-    if (
-      typeof chatId !== "string" ||
-      !/^[a-f0-9]{64}$/.test(boundaryRef) ||
-      typeof boundaryAt !== "string" ||
-      Number.isNaN(Date.parse(boundaryAt)) ||
-      new Date(boundaryAt).toISOString() !== boundaryAt
-    ) {
-      throw new TypeError("Reset archive deletion metadata is invalid.");
-    }
-    const archiveRef = `${boundaryAt.replace(/:/g, "-")}.${boundaryRef}`;
-    const path = `${this.filePath(chatId)}.reset.${archiveRef}`;
-    const deleted = this.withSessionsDirectory((directoryDescriptor) => {
-      let beforeOpen: import("node:fs").Stats;
-      try {
-        beforeOpen = lstatSync(path);
-      } catch (error) {
-        if (isMissing(error)) {
-          this.assertSessionsDirectoryStable(directoryDescriptor);
-          return false;
-        }
-        throw error;
-      }
-      if (!this.isPrivateFile(beforeOpen, 1)) {
-        throw this.unsafeTarget("Reset archive target is unsafe.");
-      }
-      let descriptor: number;
-      try {
-        descriptor =
-          this.platform === "win32"
-            ? this.openWindowsSessionFile(directoryDescriptor, path, constants.O_RDONLY)
-            : openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
-      } catch (error) {
-        const code = (error as NodeJS.ErrnoException | undefined)?.code;
-        if (code === "ELOOP" || code === "EISDIR" || code === "ENOTDIR") {
-          throw this.unsafeTarget("Reset archive target is unsafe.");
-        }
-        throw error;
-      }
-      try {
-        const opened = fstatSync(descriptor);
-        const current = lstatSync(path);
-        if (
-          !this.isPrivateFile(opened, 1) ||
-          !this.isPrivateFile(current, 1) ||
-          !sameIdentity(identity(beforeOpen), identity(opened)) ||
-          !sameIdentity(identity(opened), identity(current))
-        ) {
-          throw this.unsafeTarget("Reset archive target is unsafe.");
-        }
-        if (this.platform === "win32") {
-          assertWindowsPrivateFileBinding(
-            this.windowsDirectoryBinding!,
-            path,
-            windowsPrivatePathIdentity(opened),
-          );
-        }
-        this.assertSessionsDirectoryStable(directoryDescriptor);
-        try {
-          unlinkSync(path);
-        } catch (error) {
-          throw this.platform === "win32"
-            ? classifyWindowsPrivatePathFailure("rename", error)
-            : error;
-        }
-        this.syncDirectory(directoryDescriptor);
-        return true;
-      } finally {
-        closeSync(descriptor);
-      }
-    }, "rename");
-    if (deleted) this.unlinkIfPresent(this.flushPendingPath(chatId, archiveRef));
-    return deleted;
   }
 
   archivePreCompact(chatId: string, options?: { readonly flushPending?: boolean }): void {

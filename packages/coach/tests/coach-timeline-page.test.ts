@@ -11,7 +11,6 @@ import {
 } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
-import { SqliteConversationStore } from "../src/coach-timeline/sqlite-conversation-store.js";
 import { readTimelinePage } from "../src/coach-timeline/timeline-page.js";
 
 const stores: ReturnType<typeof openSqliteStorage>[] = [];
@@ -152,13 +151,5 @@ describe("readTimelinePage", () => {
     });
     expect(seqs(forward)).toEqual([1, 2]);
     expect(forward).toMatchObject({ reachedStart: true, reachedEnd: false });
-
-    const conversation = await SqliteConversationStore.open({
-      repository,
-      timezone: () => "UTC",
-      now: () => 0,
-    });
-    const transcript = await conversation.readCurrentConversationPage({ cursor: null, limit: 3 });
-    expect(transcript.turns.map((item) => item.turnId)).toEqual(["turn-2", "turn-3"]);
   });
 });

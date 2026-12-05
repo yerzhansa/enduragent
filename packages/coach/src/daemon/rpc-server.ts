@@ -525,10 +525,6 @@ const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
   "answerCoachDecision",
   "skipCoachDecision",
   "resumeCoachDecision",
-  "getTranscriptPage",
-  "listArchivedConversations",
-  "deleteArchivedConversation",
-  "getArchivedTranscriptPage",
   "getTimelinePage",
   "getConversationHistory",
   "deleteConversationHistory",
@@ -1280,10 +1276,6 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
               invocationFailure = { error };
             }
             break;
-          case "getTranscriptPage":
-          case "listArchivedConversations":
-          case "deleteArchivedConversation":
-          case "getArchivedTranscriptPage":
           case "getTimelinePage":
           case "getConversationHistory":
           case "deleteConversationHistory":

@@ -3,7 +3,6 @@ import {
   CoachDecisionAnswerSchema,
   CoachDecisionContinuationLineageSchema,
   CoachDecisionReadModelSchema,
-  MAX_TRANSCRIPT_PAGE_RESPONSE_BYTES,
   type CoachDecisionReadModel,
   type PlanIntakePatch,
 } from "@enduragent/coach-contract";
@@ -13,8 +12,6 @@ import type {
   TranscriptDecisionRecord,
   TranscriptDecisionRequestedInput,
   TranscriptDecisionSkippedInput,
-  TranscriptPageRequest,
-  TranscriptPageResult,
   TranscriptTurnRecord,
 } from "@enduragent/core";
 import {
@@ -40,12 +37,9 @@ import {
   foldDecision,
   MAX_RECORD_BYTES,
   occurredAtOf,
-  pageEntryOf,
-  pageTurnOf,
   TIMELINE_CHAT_ID,
   type TimelineContentRecord,
 } from "./records.js";
-import { byteLength, fitByteBudget } from "./timeline-page.js";
 
 const DECISION_PARTS = ["requested", "answered", "skipped", "abandoned", "continuation"] as const;
 
@@ -68,24 +62,6 @@ function isActive(decision: CoachDecisionReadModel | null): boolean {
 
 function recordOf<T extends TimelineContentRecord>(entry: CoachTimelineEntry): T {
   return JSON.parse(entry.displayJson) as T;
-}
-
-function transcriptPageOf(records: readonly TimelineContentRecord[]): TranscriptPageResult {
-  const turns = records.flatMap((record) =>
-    record.kind === "turn-completed" || record.kind === "turn-interrupted"
-      ? [pageTurnOf(record)]
-      : [],
-  );
-  if (turns.length === records.length) {
-    return { schemaVersion: 1, status: "page", turns, nextCursor: null };
-  }
-  return {
-    schemaVersion: 2,
-    status: "page",
-    turns,
-    entries: records.map(pageEntryOf),
-    nextCursor: null,
-  };
 }
 
 export class SqliteConversationStore {
@@ -321,23 +297,6 @@ export class SqliteConversationStore {
       "turn-interrupted",
     ]);
     return entries.map((entry) => recordOf<TranscriptTurnRecord>(entry));
-  }
-
-  async readCurrentConversationPage(request: TranscriptPageRequest): Promise<TranscriptPageResult> {
-    if (request.cursor !== null) {
-      return { schemaVersion: 1, status: "restart-required", turns: [], nextCursor: null };
-    }
-    const records = (await this.options.repository.readVisibleBefore(null, request.limit)).map(
-      (entry) => recordOf<TimelineContentRecord>(entry),
-    );
-    return transcriptPageOf(
-      fitByteBudget(
-        records,
-        "newest",
-        (selected) => byteLength(transcriptPageOf(selected)),
-        MAX_TRANSCRIPT_PAGE_RESPONSE_BYTES,
-      ),
-    );
   }
 
   private async newestRequest() {

@@ -6,7 +6,6 @@ import {
   buildFixture,
   COACH_TIMELINE_FIXTURE_DIR,
   listHomeFiles,
-  readGoldenTurns,
   readHiddenTurns,
 } from "../../../tools/build-coach-timeline-fixtures.js";
 import { COACH_TIMELINE_FIXTURE_NAMES, copyFixtureHome } from "./helpers/coach-timeline-homes.js";
@@ -33,12 +32,11 @@ describe("coach timeline fixture homes", () => {
   );
 
   it.each(COACH_TIMELINE_FIXTURE_NAMES)(
-    "%s golden matches today's getTranscriptPage and getArchivedTranscriptPage",
+    "%s golden lists every transcript turn once, visible or hidden",
     (name) => {
       const fixture = copyFixtureHome(name);
       roots.push(fixture.root);
-      const turns = readGoldenTurns(fixture.home, fixture.seed.platform);
-      expect(turns).toEqual(fixture.golden.turns);
+      const turns = fixture.golden.turns;
       expect(readHiddenTurns(fixture.home, turns)).toEqual(fixture.golden.hiddenTurns);
       expect(new Set(turns.map((turn) => turn.id)).size).toBe(turns.length);
     },

@@ -70,6 +70,41 @@ describe("coach timeline RPC schemas", () => {
     ).toEqual({ schemaVersion: 1, status: "restart-required" });
   });
 
+  it("keeps private paths off the page", () => {
+    const attachment = {
+      attachmentId: "attachment-1",
+      displayName: "ride.fit",
+      kind: "activity",
+      extension: "fit",
+    };
+    const item = turnItem(1, "Steady.");
+    const page = {
+      schemaVersion: 1,
+      status: "page",
+      items: [{ ...item, entry: { ...item.entry, attachments: [attachment] } }],
+      reachedStart: true,
+      reachedEnd: true,
+    };
+    expect(GetTimelinePageRpcResultSchema.parse(page)).toEqual(page);
+    for (const leaky of [
+      { ...page, path: "/synthetic/private/transcript" },
+      {
+        ...page,
+        items: [
+          {
+            ...item,
+            entry: {
+              ...item.entry,
+              attachments: [{ ...attachment, sourcePath: "/private/ride.fit" }],
+            },
+          },
+        ],
+      },
+    ]) {
+      expect(GetTimelinePageRpcResultSchema.safeParse(leaky).success).toBe(false);
+    }
+  });
+
   it("names the three delete scopes and the refusals", () => {
     expect(() => DeleteConversationHistoryRpcParamsSchema.parse({ scope: "today" })).toThrow();
     for (const status of ["busy", "migration-incomplete"] as const) {

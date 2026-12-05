@@ -12,7 +12,6 @@ import {
   readFileSync,
   readdirSync,
   readSync,
-  renameSync,
   unlinkSync,
   writeSync,
   type Stats,
@@ -37,9 +36,6 @@ import {
   type CoachDecisionContinuationLineage,
   type CoachDecisionOption,
   type CoachDecisionReadModel,
-  type ChatAttachmentReference,
-  type PlanReferenceSelection,
-  type PlanHandoffSuggestion,
   type PlanIntakePatch,
 } from "@enduragent/coach-contract";
 import {
@@ -61,18 +57,10 @@ const TRANSCRIPT_SCHEMA_VERSION = 1 as const;
 const RESET_INTENT_SCHEMA_VERSION = 1 as const;
 export const MAX_TRANSCRIPT_RECORD_BYTES = 262_144;
 export const MAX_TRANSCRIPT_FILE_BYTES = 67_108_864;
-export const MAX_TRANSCRIPT_PAGE_RESPONSE_BYTES = MAX_TRANSCRIPT_RECORD_BYTES + 4_096;
-export const MAX_TRANSCRIPT_PAGE_TURNS = 50;
 const STRICT_UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
 const RESET_ID_PATTERN = /^[a-f0-9]{64}$/;
 const INTENT_TARGET_PATTERN = /^([a-f0-9]{64})\.reset-intent\.json$/;
 const INTENT_TEMP_PATTERN = /^([a-f0-9]{64})\.([a-f0-9]{64})\.reset-intent\.tmp$/;
-const TRANSCRIPT_CURSOR_BYTES = 114;
-const TRANSCRIPT_CURSOR_LENGTH = 152;
-const TRANSCRIPT_CURSOR_PATTERN = /^[A-Za-z0-9_-]{152}$/;
-const TRANSCRIPT_CURSOR_VERSION = 1;
-const ARCHIVED_TRANSCRIPT_CURSOR_VERSION = 2;
-export const MAX_ARCHIVED_CONVERSATION_ENTRIES = 200;
 
 type TranscriptWrite = (
   descriptor: number,
@@ -84,7 +72,6 @@ type TranscriptWrite = (
 
 interface TranscriptStoreHooks {
   readonly write?: TranscriptWrite;
-  readonly rename?: typeof renameSync;
   readonly syncFile?: (descriptor: number) => void;
   readonly syncDirectory?: (descriptor: number) => void;
   readonly beforeExistingFileOpen?: (path: string) => void;
@@ -244,142 +231,6 @@ export interface TranscriptDecisionContinuationCompletedInput {
   readonly coachText: string;
   readonly lineage: CoachDecisionContinuationLineage;
   readonly completedAt: string;
-}
-
-export interface TranscriptPageTurn {
-  readonly turnId: string;
-  readonly completedAt: string;
-  readonly athleteText: string;
-  readonly coachText: string;
-  readonly delivery?: "interrupted";
-  readonly attachments?: ChatAttachmentReference[];
-  readonly planReference?: PlanReferenceSelection;
-  readonly planHandoff?: PlanHandoffSuggestion;
-}
-
-export type TranscriptPageEntry =
-  | ({ readonly kind: "turn" } & TranscriptPageTurn)
-  | {
-      readonly kind: "decision-requested";
-      readonly recordedAt: string;
-      readonly athleteText: string;
-      readonly decision: CoachDecisionReadModel;
-    }
-  | {
-      readonly kind: "decision-answered";
-      readonly recordedAt: string;
-      readonly decisionId: string;
-      readonly answer: CoachDecisionAnswer;
-      readonly consequence: string;
-      readonly continuationId: string;
-    }
-  | {
-      readonly kind: "decision-skipped";
-      readonly recordedAt: string;
-      readonly decisionId: string;
-    }
-  | {
-      readonly kind: "decision-abandoned";
-      readonly recordedAt: string;
-      readonly decisionId: string;
-      readonly reason: "new_conversation";
-    }
-  | {
-      readonly kind: "decision-continuation-completed";
-      readonly recordedAt: string;
-      readonly completedAt: string;
-      readonly decisionId: string;
-      readonly continuationId: string;
-      readonly turnId: string;
-      readonly coachText: string;
-      readonly lineage?: CoachDecisionContinuationLineage;
-    };
-
-export interface TranscriptPageRequest {
-  readonly cursor: string | null;
-  readonly limit: number;
-}
-
-export type TranscriptPageResult =
-  | {
-      readonly schemaVersion: 1;
-      readonly status: "page";
-      readonly turns: TranscriptPageTurn[];
-      readonly nextCursor: string | null;
-    }
-  | {
-      readonly schemaVersion: 2;
-      readonly status: "page";
-      readonly turns: TranscriptPageTurn[];
-      readonly entries: TranscriptPageEntry[];
-      readonly nextCursor: string | null;
-    }
-  | {
-      readonly schemaVersion: 1;
-      readonly status: "restart-required";
-      readonly turns: [];
-      readonly nextCursor: null;
-    };
-
-export interface ArchivedConversationSummary {
-  readonly boundaryRef: string;
-  readonly boundaryAt: string;
-  readonly reason: TranscriptConversationBoundaryReason;
-  readonly turnCount: number;
-}
-
-export interface ArchivedConversationList {
-  readonly schemaVersion: 1;
-  readonly conversations: ArchivedConversationSummary[];
-  readonly truncated: boolean;
-}
-
-export interface ArchivedConversationDeletionManifest {
-  readonly schemaVersion: 1;
-  readonly boundaryRef: string;
-  readonly boundaryAt: string;
-  readonly turnIds: string[];
-  readonly attachmentIds: string[];
-  readonly manifestHash: string;
-}
-
-interface IndexedTranscriptTurn {
-  readonly record: Exclude<TranscriptRecord, TranscriptConversationBoundaryRecord>;
-  readonly start: number;
-  readonly end: number;
-}
-
-interface CurrentTranscriptWindow {
-  readonly trusted: boolean;
-  readonly fenceKind: 0 | 1;
-  readonly fence: Buffer;
-  readonly turns: readonly IndexedTranscriptTurn[];
-}
-
-interface ArchivedTranscriptSegment {
-  readonly boundary: TranscriptConversationBoundaryRecord;
-  readonly start: number;
-  readonly boundaryEnd: number;
-  readonly turns: readonly IndexedTranscriptTurn[];
-  readonly trusted: boolean;
-}
-
-export class ArchivedConversationDeletionConflictError extends Error {
-  readonly code = "ARCHIVED_CONVERSATION_DELETION_CONFLICT";
-
-  constructor() {
-    super("Archived conversation changed before deletion completed.");
-    this.name = "ArchivedConversationDeletionConflictError";
-  }
-}
-
-interface DecodedTranscriptCursor {
-  readonly fenceKind: 0 | 1;
-  readonly chatDigest: Buffer;
-  readonly fence: Buffer;
-  readonly snapshotHash: Buffer;
-  readonly snapshotEnd: number;
-  readonly before: number;
 }
 
 export class UnsafeTranscriptTargetError extends Error {
@@ -851,328 +702,28 @@ function sameResetIntent(left: ResetIntentRecord, right: ResetIntentRecord): boo
   );
 }
 
-function parseCurrentWindow(contents: Buffer, chatId: string): CurrentTranscriptWindow {
+type CurrentTranscriptRecord = Exclude<TranscriptRecord, TranscriptConversationBoundaryRecord>;
+
+function parseCurrentRecords(contents: Buffer, chatId: string): CurrentTranscriptRecord[] {
   let trusted = true;
-  let fenceKind: 0 | 1 = 0;
-  let fence = Buffer.alloc(32);
-  let turns: IndexedTranscriptTurn[] = [];
+  let records: CurrentTranscriptRecord[] = [];
   let lineStart = 0;
   for (let index = 0; index < contents.length; index += 1) {
     if (contents[index] !== 0x0a) continue;
     const lineBytes = contents.subarray(lineStart, index);
-    const recordStart = lineStart;
     lineStart = index + 1;
     const record = lineBytes.length === 0 ? null : parseRecordBytes(lineBytes);
     if (record === null || record.chatId !== chatId) {
       trusted = false;
-      turns = [];
-      continue;
-    }
-    if (record.kind === "conversation-boundary") {
+      records = [];
+    } else if (record.kind === "conversation-boundary") {
       trusted = true;
-      fenceKind = 1;
-      fence = Buffer.from(record.resetId, "hex");
-      turns = [];
+      records = [];
     } else if (trusted) {
-      turns.push({ record, start: recordStart, end: lineStart });
+      records.push(record);
     }
   }
-  if (lineStart !== contents.length) {
-    trusted = false;
-    turns = [];
-  }
-  return { trusted, fenceKind, fence, turns };
-}
-
-function parseArchivedSegments(contents: Buffer, chatId: string): ArchivedTranscriptSegment[] {
-  const segments: ArchivedTranscriptSegment[] = [];
-  let trusted = true;
-  let turns: IndexedTranscriptTurn[] = [];
-  let segmentStart = 0;
-  let lineStart = 0;
-  for (let index = 0; index < contents.length; index += 1) {
-    if (contents[index] !== 0x0a) continue;
-    const lineBytes = contents.subarray(lineStart, index);
-    const recordStart = lineStart;
-    lineStart = index + 1;
-    const record = lineBytes.length === 0 ? null : parseRecordBytes(lineBytes);
-    if (record === null || record.chatId !== chatId) {
-      trusted = false;
-      turns = [];
-      continue;
-    }
-    if (record.kind === "conversation-boundary") {
-      segments.push({
-        boundary: record,
-        start: segmentStart,
-        boundaryEnd: lineStart,
-        turns,
-        trusted,
-      });
-      segmentStart = lineStart;
-      trusted = true;
-      turns = [];
-    } else if (trusted) {
-      turns.push({ record, start: recordStart, end: lineStart });
-    }
-  }
-  return segments;
-}
-
-function archivedConversationManifest(
-  contents: Buffer,
-  segment: ArchivedTranscriptSegment,
-): ArchivedConversationDeletionManifest {
-  if (!segment.trusted) {
-    throw new Error("Archived conversation cannot be safely inspected.");
-  }
-  const turnIds = new Set<string>();
-  const attachmentIds = new Set<string>();
-  for (const { record } of segment.turns) {
-    if ("turnId" in record && typeof record.turnId === "string") {
-      turnIds.add(record.turnId);
-    }
-    if (
-      (record.kind === "turn-completed" || record.kind === "turn-interrupted") &&
-      record.attachments !== undefined
-    ) {
-      for (const attachment of record.attachments) attachmentIds.add(attachment.attachmentId);
-    }
-  }
-  return {
-    schemaVersion: 1,
-    boundaryRef: segment.boundary.resetId,
-    boundaryAt: segment.boundary.boundaryAt,
-    turnIds: [...turnIds],
-    attachmentIds: [...attachmentIds],
-    manifestHash: createHash("sha256")
-      .update(contents.subarray(segment.start, segment.boundaryEnd))
-      .digest("hex"),
-  };
-}
-
-function isArchivedConversationDeletionManifest(
-  value: unknown,
-): value is ArchivedConversationDeletionManifest {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
-  const record = value as Record<string, unknown>;
-  return (
-    hasExactKeys(record, [
-      "schemaVersion",
-      "boundaryRef",
-      "boundaryAt",
-      "turnIds",
-      "attachmentIds",
-      "manifestHash",
-    ]) &&
-    record.schemaVersion === 1 &&
-    typeof record.boundaryRef === "string" &&
-    RESET_ID_PATTERN.test(record.boundaryRef) &&
-    typeof record.boundaryAt === "string" &&
-    isIsoTimestamp(record.boundaryAt) &&
-    Array.isArray(record.turnIds) &&
-    record.turnIds.every((turnId) => typeof turnId === "string" && turnId.length > 0) &&
-    new Set(record.turnIds).size === record.turnIds.length &&
-    Array.isArray(record.attachmentIds) &&
-    record.attachmentIds.every(
-      (attachmentId) => typeof attachmentId === "string" && attachmentId.length > 0,
-    ) &&
-    new Set(record.attachmentIds).size === record.attachmentIds.length &&
-    typeof record.manifestHash === "string" &&
-    RESET_ID_PATTERN.test(record.manifestHash)
-  );
-}
-
-function sameArchivedConversationDeletionManifest(
-  left: ArchivedConversationDeletionManifest,
-  right: ArchivedConversationDeletionManifest,
-): boolean {
-  return JSON.stringify(left) === JSON.stringify(right);
-}
-
-function selectArchivedSegment(
-  segments: readonly ArchivedTranscriptSegment[],
-  boundaryRef: string,
-): ArchivedTranscriptSegment | null {
-  const matches = segments.filter((segment) => segment.boundary.resetId === boundaryRef);
-  if (matches.length > 1) throw new Error("Transcript contains duplicate reset boundaries.");
-  return matches[0] ?? null;
-}
-
-function decodeSafeOffset(bytes: Buffer, offset: number): number | null {
-  const value = bytes.readBigUInt64BE(offset);
-  return value <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(value) : null;
-}
-
-function decodeCursorVersion(value: string, version: number): DecodedTranscriptCursor | null {
-  if (!TRANSCRIPT_CURSOR_PATTERN.test(value) || value.length !== TRANSCRIPT_CURSOR_LENGTH) {
-    return null;
-  }
-  const bytes = Buffer.from(value, "base64url");
-  if (
-    bytes.length !== TRANSCRIPT_CURSOR_BYTES ||
-    bytes.toString("base64url") !== value ||
-    bytes[0] !== version ||
-    (bytes[1] !== 0 && bytes[1] !== 1)
-  ) {
-    return null;
-  }
-  const fenceKind = bytes[1] as 0 | 1;
-  const fence = Buffer.from(bytes.subarray(34, 66));
-  if (fenceKind === 0 && fence.some((byte) => byte !== 0)) return null;
-  const snapshotEnd = decodeSafeOffset(bytes, 98);
-  const before = decodeSafeOffset(bytes, 106);
-  if (snapshotEnd === null || before === null || before > snapshotEnd) return null;
-  return {
-    fenceKind,
-    chatDigest: Buffer.from(bytes.subarray(2, 34)),
-    fence,
-    snapshotHash: Buffer.from(bytes.subarray(66, 98)),
-    snapshotEnd,
-    before,
-  };
-}
-
-function decodeTranscriptCursor(value: string): DecodedTranscriptCursor | null {
-  return decodeCursorVersion(value, TRANSCRIPT_CURSOR_VERSION);
-}
-
-function decodeArchivedTranscriptCursor(value: string): DecodedTranscriptCursor | null {
-  const decoded = decodeCursorVersion(value, ARCHIVED_TRANSCRIPT_CURSOR_VERSION);
-  return decoded === null || decoded.fenceKind !== 1 ? null : decoded;
-}
-
-function encodeCursorVersion(input: DecodedTranscriptCursor, version: number): string {
-  const bytes = Buffer.alloc(TRANSCRIPT_CURSOR_BYTES);
-  bytes[0] = version;
-  bytes[1] = input.fenceKind;
-  input.chatDigest.copy(bytes, 2);
-  input.fence.copy(bytes, 34);
-  input.snapshotHash.copy(bytes, 66);
-  bytes.writeBigUInt64BE(BigInt(input.snapshotEnd), 98);
-  bytes.writeBigUInt64BE(BigInt(input.before), 106);
-  return bytes.toString("base64url");
-}
-
-function encodeTranscriptCursor(input: DecodedTranscriptCursor): string {
-  return encodeCursorVersion(input, TRANSCRIPT_CURSOR_VERSION);
-}
-
-function encodeArchivedTranscriptCursor(input: DecodedTranscriptCursor): string {
-  return encodeCursorVersion(input, ARCHIVED_TRANSCRIPT_CURSOR_VERSION);
-}
-
-function transcriptPageTurn(record: TranscriptTurnRecord): TranscriptPageTurn {
-  return {
-    turnId: record.turnId,
-    completedAt: record.completedAt,
-    athleteText: record.athleteText,
-    coachText: record.coachText,
-    ...(record.attachments === undefined ? {} : { attachments: [...record.attachments] }),
-    ...(record.planReference === undefined ? {} : { planReference: record.planReference }),
-    ...(record.planHandoff === undefined ? {} : { planHandoff: record.planHandoff }),
-    ...(record.kind === "turn-interrupted" ? { delivery: "interrupted" as const } : {}),
-  };
-}
-
-function transcriptPageEntry(
-  record: Exclude<TranscriptRecord, TranscriptConversationBoundaryRecord>,
-): TranscriptPageEntry {
-  if (record.kind === "turn-completed" || record.kind === "turn-interrupted") {
-    return { kind: "turn", ...transcriptPageTurn(record) };
-  }
-  if (record.kind === "decision-requested") {
-    return {
-      kind: record.kind,
-      recordedAt: record.requestedAt,
-      athleteText: record.athleteText,
-      decision: {
-        status: "unanswered",
-        decisionId: record.decisionId,
-        chatId: record.chatId,
-        messageId: record.messageId,
-        question: record.question,
-        options: record.options,
-      },
-    };
-  }
-  if (record.kind === "decision-answered") {
-    return {
-      kind: record.kind,
-      recordedAt: record.answeredAt,
-      decisionId: record.decisionId,
-      answer: record.answer,
-      consequence: record.consequence,
-      continuationId: record.continuationId,
-    };
-  }
-  if (record.kind === "decision-skipped") {
-    return { kind: record.kind, recordedAt: record.skippedAt, decisionId: record.decisionId };
-  }
-  if (record.kind === "decision-abandoned") {
-    return {
-      kind: record.kind,
-      recordedAt: record.abandonedAt,
-      decisionId: record.decisionId,
-      reason: record.reason,
-    };
-  }
-  return {
-    kind: record.kind,
-    recordedAt: record.completedAt,
-    completedAt: record.completedAt,
-    decisionId: record.decisionId,
-    continuationId: record.continuationId,
-    turnId: record.turnId,
-    coachText: record.coachText,
-    ...(record.lineage === undefined ? {} : { lineage: record.lineage }),
-  };
-}
-
-function restartRequiredPage(): TranscriptPageResult {
-  return {
-    schemaVersion: 1,
-    status: "restart-required",
-    turns: [],
-    nextCursor: null,
-  };
-}
-
-function pageResult(
-  turns: readonly IndexedTranscriptTurn[],
-  nextCursor: string | null,
-): TranscriptPageResult {
-  const pageTurns = turns.flatMap(({ record }) =>
-    record.kind === "turn-completed" || record.kind === "turn-interrupted"
-      ? [transcriptPageTurn(record)]
-      : [],
-  );
-  if (
-    turns.every(
-      ({ record }) => record.kind === "turn-completed" || record.kind === "turn-interrupted",
-    )
-  ) {
-    return { schemaVersion: 1, status: "page", turns: pageTurns, nextCursor };
-  }
-  return {
-    schemaVersion: 2,
-    status: "page",
-    turns: pageTurns,
-    entries: turns.map(({ record }) => transcriptPageEntry(record)),
-    nextCursor,
-  };
-}
-
-function encodedPageBytes(result: TranscriptPageResult): number {
-  return Buffer.byteLength(JSON.stringify(result), "utf8");
-}
-
-function transcriptUnitKey(
-  record: Exclude<TranscriptRecord, TranscriptConversationBoundaryRecord>,
-): string {
-  return record.kind === "turn-completed" || record.kind === "turn-interrupted"
-    ? `turn:${record.turnId}`
-    : `decision:${record.decisionId}`;
+  return trusted && lineStart === contents.length ? records : [];
 }
 
 function decisionReadModels(
@@ -1234,67 +785,6 @@ function decisionReadModels(
     }
   }
   return decisions;
-}
-
-function assertValidPageRequest(
-  request: TranscriptPageRequest,
-  decode: (value: string) => DecodedTranscriptCursor | null,
-): void {
-  if (
-    request === null ||
-    typeof request !== "object" ||
-    Array.isArray(request) ||
-    Object.keys(request).length !== 2 ||
-    !Object.hasOwn(request, "cursor") ||
-    !Object.hasOwn(request, "limit") ||
-    (request.cursor !== null && decode(request.cursor) === null) ||
-    !Number.isSafeInteger(request.limit) ||
-    request.limit < 1 ||
-    request.limit > MAX_TRANSCRIPT_PAGE_TURNS
-  ) {
-    throw new TypeError("Transcript page request is invalid.");
-  }
-}
-
-function backwardPage(
-  turns: readonly IndexedTranscriptTurn[],
-  cursor: DecodedTranscriptCursor,
-  limit: number,
-  encode: (cursor: DecodedTranscriptCursor) => string,
-): TranscriptPageResult {
-  const beforeIsValid =
-    cursor.before === cursor.snapshotEnd || turns.some((turn) => turn.start === cursor.before);
-  if (!beforeIsValid) throw new TypeError("Transcript page cursor is invalid.");
-  let index = turns.length - 1;
-  while (index >= 0 && turns[index]!.end > cursor.before) index -= 1;
-  let selected: readonly IndexedTranscriptTurn[] = [];
-  let selectedUnits = 0;
-  while (index >= 0 && selectedUnits < limit) {
-    const unitKey = transcriptUnitKey(turns[index]!.record);
-    let unitStart = index;
-    while (unitStart > 0 && transcriptUnitKey(turns[unitStart - 1]!.record) === unitKey) {
-      unitStart -= 1;
-    }
-    const tentative = [...turns.slice(unitStart, index + 1), ...selected];
-    const hasMore = unitStart > 0;
-    const nextCursor = hasMore ? encode({ ...cursor, before: tentative[0]!.start }) : null;
-    const tentativeResult = pageResult(tentative, nextCursor);
-    if (encodedPageBytes(tentativeResult) > MAX_TRANSCRIPT_PAGE_RESPONSE_BYTES) {
-      if (selected.length === 0) {
-        throw new Error("Transcript page record exceeds the response budget.");
-      }
-      break;
-    }
-    selected = tentative;
-    selectedUnits += 1;
-    index = unitStart - 1;
-  }
-  const nextCursor = index >= 0 ? encode({ ...cursor, before: selected[0]!.start }) : null;
-  const result = pageResult(selected, nextCursor);
-  if (encodedPageBytes(result) > MAX_TRANSCRIPT_PAGE_RESPONSE_BYTES) {
-    throw new Error("Transcript page exceeds the response budget.");
-  }
-  return result;
 }
 
 export class TranscriptStore implements TranscriptWriterPort {
@@ -1377,20 +867,6 @@ export class TranscriptStore implements TranscriptWriterPort {
       return true;
     }
     return isStrictPrivateFile(metadata, allowedLinks);
-  }
-
-  private selectArchivedSegment(
-    segments: readonly ArchivedTranscriptSegment[],
-    boundaryRef: string,
-  ): ArchivedTranscriptSegment | null {
-    try {
-      return selectArchivedSegment(segments, boundaryRef);
-    } catch (error) {
-      if (this.platform === "win32") {
-        throw this.unsafeTarget("Transcript contains duplicate reset boundaries.");
-      }
-      throw error;
-    }
   }
 
   appendCompletedTurn(input: TranscriptCompletedTurnInput): void {
@@ -1611,9 +1087,7 @@ export class TranscriptStore implements TranscriptWriterPort {
     );
   }
 
-  private readCurrentRecords(
-    chatId: string,
-  ): Exclude<TranscriptRecord, TranscriptConversationBoundaryRecord>[] {
+  private readCurrentRecords(chatId: string): CurrentTranscriptRecord[] {
     return this.withDirectory((directoryDescriptor) => {
       const path = this.transcriptPath(chatId);
       const descriptor = this.openExistingFile(directoryDescriptor, path, constants.O_RDONLY, true);
@@ -1621,10 +1095,10 @@ export class TranscriptStore implements TranscriptWriterPort {
       try {
         const contents = this.readSnapshot(directoryDescriptor, descriptor, path);
         if (this.platform === "win32") this.assertWindowsTranscriptContent(contents, chatId);
-        const window = parseCurrentWindow(contents, chatId);
+        const records = parseCurrentRecords(contents, chatId);
         this.assertOpenedFileSafe(descriptor);
         this.assertDirectoryStable(directoryDescriptor);
-        return window.trusted ? window.turns.map(({ record }) => record) : [];
+        return records;
       } finally {
         closeSync(descriptor);
       }
@@ -1636,345 +1110,6 @@ export class TranscriptStore implements TranscriptWriterPort {
       (record): record is TranscriptTurnRecord =>
         record.kind === "turn-completed" || record.kind === "turn-interrupted",
     );
-  }
-
-  readCurrentConversationPage(
-    chatId: string,
-    request: TranscriptPageRequest,
-  ): TranscriptPageResult {
-    if (typeof chatId !== "string") throw new TypeError("Transcript page request is invalid.");
-    assertValidPageRequest(request, decodeTranscriptCursor);
-    return this.withDirectory((directoryDescriptor) => {
-      const path = this.transcriptPath(chatId);
-      const descriptor = this.openExistingFile(directoryDescriptor, path, constants.O_RDONLY, true);
-      if (descriptor === null) {
-        return request.cursor === null ? pageResult([], null) : restartRequiredPage();
-      }
-      try {
-        const contents = this.readSnapshot(directoryDescriptor, descriptor, path);
-        if (this.platform === "win32") this.assertWindowsTranscriptContent(contents, chatId);
-        const current = parseCurrentWindow(contents, chatId);
-        const chatDigest = Buffer.from(this.chatDigest(chatId), "hex");
-        let snapshot = contents;
-        let snapshotWindow = current;
-        let cursor: DecodedTranscriptCursor;
-        if (request.cursor === null) {
-          if (!current.trusted) {
-            this.assertOpenedFileSafe(descriptor);
-            this.assertDirectoryStable(directoryDescriptor);
-            return pageResult([], null);
-          }
-          cursor = {
-            fenceKind: current.fenceKind,
-            chatDigest,
-            fence: current.fence,
-            snapshotHash: createHash("sha256").update(contents).digest(),
-            snapshotEnd: contents.length,
-            before: contents.length,
-          };
-        } else {
-          const decoded = decodeTranscriptCursor(request.cursor);
-          if (decoded === null || !decoded.chatDigest.equals(chatDigest)) {
-            throw new TypeError("Transcript page cursor is invalid.");
-          }
-          if (
-            !current.trusted ||
-            current.fenceKind !== decoded.fenceKind ||
-            !current.fence.equals(decoded.fence)
-          ) {
-            this.assertOpenedFileSafe(descriptor);
-            this.assertDirectoryStable(directoryDescriptor);
-            return restartRequiredPage();
-          }
-          if (decoded.snapshotEnd > contents.length) {
-            throw new TypeError("Transcript page cursor is invalid.");
-          }
-          snapshot = contents.subarray(0, decoded.snapshotEnd);
-          if (!createHash("sha256").update(snapshot).digest().equals(decoded.snapshotHash)) {
-            throw new TypeError("Transcript page cursor is invalid.");
-          }
-          snapshotWindow = parseCurrentWindow(snapshot, chatId);
-          if (
-            !snapshotWindow.trusted ||
-            snapshotWindow.fenceKind !== decoded.fenceKind ||
-            !snapshotWindow.fence.equals(decoded.fence)
-          ) {
-            throw new TypeError("Transcript page cursor is invalid.");
-          }
-          cursor = decoded;
-        }
-        const result = backwardPage(
-          snapshotWindow.turns,
-          cursor,
-          request.limit,
-          encodeTranscriptCursor,
-        );
-        this.assertOpenedFileSafe(descriptor);
-        this.assertDirectoryStable(directoryDescriptor);
-        return result;
-      } finally {
-        closeSync(descriptor);
-      }
-    });
-  }
-
-  listArchivedConversations(chatId: string): ArchivedConversationList {
-    if (typeof chatId !== "string") {
-      throw new TypeError("Archived conversation request is invalid.");
-    }
-    return this.withDirectory((directoryDescriptor): ArchivedConversationList => {
-      const path = this.transcriptPath(chatId);
-      const descriptor = this.openExistingFile(directoryDescriptor, path, constants.O_RDONLY, true);
-      if (descriptor === null) {
-        return { schemaVersion: 1, conversations: [], truncated: false };
-      }
-      try {
-        const contents = this.readSnapshot(directoryDescriptor, descriptor, path);
-        if (this.platform === "win32") this.assertWindowsTranscriptContent(contents, chatId);
-        const segments = parseArchivedSegments(contents, chatId);
-        const refs = new Set(segments.map((segment) => segment.boundary.resetId));
-        if (refs.size !== segments.length) {
-          throw this.unsafeTarget("Transcript contains duplicate reset boundaries.");
-        }
-        this.assertOpenedFileSafe(descriptor);
-        this.assertDirectoryStable(directoryDescriptor);
-        const newestFirst = [...segments].reverse();
-        const selected = newestFirst.slice(0, MAX_ARCHIVED_CONVERSATION_ENTRIES);
-        return {
-          schemaVersion: 1,
-          conversations: selected.map((segment) => ({
-            boundaryRef: segment.boundary.resetId,
-            boundaryAt: segment.boundary.boundaryAt,
-            reason: segment.boundary.reason,
-            turnCount: new Set(
-              segment.turns.flatMap(({ record }) => {
-                if (record.kind === "turn-completed" || record.kind === "turn-interrupted") {
-                  return [`turn:${record.turnId}`];
-                }
-                if (record.kind !== "decision-requested") return [];
-                return [
-                  record.turnId === undefined
-                    ? `decision:${record.decisionId}`
-                    : `turn:${record.turnId}`,
-                ];
-              }),
-            ).size,
-          })),
-          truncated: newestFirst.length > selected.length,
-        };
-      } finally {
-        closeSync(descriptor);
-      }
-    });
-  }
-
-  readArchivedConversationPage(
-    chatId: string,
-    boundaryRef: string,
-    request: TranscriptPageRequest,
-  ): TranscriptPageResult {
-    if (
-      typeof chatId !== "string" ||
-      typeof boundaryRef !== "string" ||
-      !RESET_ID_PATTERN.test(boundaryRef)
-    ) {
-      throw new TypeError("Archived transcript page request is invalid.");
-    }
-    assertValidPageRequest(request, decodeArchivedTranscriptCursor);
-    return this.withDirectory((directoryDescriptor) => {
-      const path = this.transcriptPath(chatId);
-      const descriptor = this.openExistingFile(directoryDescriptor, path, constants.O_RDONLY, true);
-      if (descriptor === null) return restartRequiredPage();
-      try {
-        const contents = this.readSnapshot(directoryDescriptor, descriptor, path);
-        if (this.platform === "win32") this.assertWindowsTranscriptContent(contents, chatId);
-        const chatDigest = Buffer.from(this.chatDigest(chatId), "hex");
-        const fence = Buffer.from(boundaryRef, "hex");
-        let result: TranscriptPageResult;
-        if (request.cursor === null) {
-          const target = this.selectArchivedSegment(
-            parseArchivedSegments(contents, chatId),
-            boundaryRef,
-          );
-          if (target === null) {
-            this.assertOpenedFileSafe(descriptor);
-            this.assertDirectoryStable(directoryDescriptor);
-            return restartRequiredPage();
-          }
-          result = backwardPage(
-            target.turns,
-            {
-              fenceKind: 1,
-              chatDigest,
-              fence,
-              snapshotHash: createHash("sha256")
-                .update(contents.subarray(0, target.boundaryEnd))
-                .digest(),
-              snapshotEnd: target.boundaryEnd,
-              before: target.boundaryEnd,
-            },
-            request.limit,
-            encodeArchivedTranscriptCursor,
-          );
-        } else {
-          const decoded = decodeArchivedTranscriptCursor(request.cursor);
-          if (
-            decoded === null ||
-            !decoded.chatDigest.equals(chatDigest) ||
-            !decoded.fence.equals(fence) ||
-            decoded.snapshotEnd > contents.length
-          ) {
-            throw new TypeError("Transcript page cursor is invalid.");
-          }
-          const snapshot = contents.subarray(0, decoded.snapshotEnd);
-          if (!createHash("sha256").update(snapshot).digest().equals(decoded.snapshotHash)) {
-            throw new TypeError("Transcript page cursor is invalid.");
-          }
-          const target = this.selectArchivedSegment(
-            parseArchivedSegments(snapshot, chatId),
-            boundaryRef,
-          );
-          if (target === null || target.boundaryEnd !== decoded.snapshotEnd) {
-            throw new TypeError("Transcript page cursor is invalid.");
-          }
-          result = backwardPage(
-            target.turns,
-            decoded,
-            request.limit,
-            encodeArchivedTranscriptCursor,
-          );
-        }
-        this.assertOpenedFileSafe(descriptor);
-        this.assertDirectoryStable(directoryDescriptor);
-        return result;
-      } finally {
-        closeSync(descriptor);
-      }
-    });
-  }
-
-  inspectArchivedConversation(
-    chatId: string,
-    boundaryRef: string,
-  ): ArchivedConversationDeletionManifest | null {
-    if (
-      typeof chatId !== "string" ||
-      typeof boundaryRef !== "string" ||
-      !RESET_ID_PATTERN.test(boundaryRef)
-    ) {
-      throw new TypeError("Archived conversation inspection request is invalid.");
-    }
-    return this.withDirectory((directoryDescriptor) => {
-      const path = this.transcriptPath(chatId);
-      const descriptor = this.openExistingFile(directoryDescriptor, path, constants.O_RDONLY, true);
-      if (descriptor === null) return null;
-      try {
-        const contents = this.readSnapshot(directoryDescriptor, descriptor, path);
-        if (this.platform === "win32") this.assertWindowsTranscriptContent(contents, chatId);
-        const segments = parseArchivedSegments(contents, chatId);
-        if (new Set(segments.map(({ boundary }) => boundary.resetId)).size !== segments.length) {
-          throw this.unsafeTarget("Transcript contains duplicate reset boundaries.");
-        }
-        const target = this.selectArchivedSegment(segments, boundaryRef);
-        this.assertOpenedFileSafe(descriptor);
-        this.assertDirectoryStable(directoryDescriptor);
-        return target === null ? null : archivedConversationManifest(contents, target);
-      } finally {
-        closeSync(descriptor);
-      }
-    });
-  }
-
-  finalizeArchivedConversationDeletion(
-    chatId: string,
-    manifest: ArchivedConversationDeletionManifest,
-  ): boolean {
-    if (typeof chatId !== "string" || !isArchivedConversationDeletionManifest(manifest)) {
-      throw new TypeError("Archived conversation deletion request is invalid.");
-    }
-    return this.withDirectory((directoryDescriptor) => {
-      const path = this.transcriptPath(chatId);
-      const tempPath = this.deletionTempPath(chatId, manifest.boundaryRef);
-      this.unlinkPrivateFileIfPresent(directoryDescriptor, tempPath, 1);
-      const descriptor = this.openExistingFile(directoryDescriptor, path, constants.O_RDONLY, true);
-      if (descriptor === null) return false;
-      let tempDescriptor: number | null = null;
-      let renamed = false;
-      try {
-        const beforeSnapshot = fstatSync(descriptor);
-        const contents = this.readSnapshot(directoryDescriptor, descriptor, path);
-        if (this.platform === "win32") this.assertWindowsTranscriptContent(contents, chatId);
-        const source = fstatSync(descriptor);
-        if (
-          !sameIdentity(identity(beforeSnapshot), identity(source)) ||
-          beforeSnapshot.size !== source.size ||
-          beforeSnapshot.mtimeMs !== source.mtimeMs ||
-          beforeSnapshot.ctimeMs !== source.ctimeMs ||
-          source.size !== contents.length
-        ) {
-          throw new ArchivedConversationDeletionConflictError();
-        }
-        const segments = parseArchivedSegments(contents, chatId);
-        if (new Set(segments.map(({ boundary }) => boundary.resetId)).size !== segments.length) {
-          throw this.unsafeTarget("Transcript contains duplicate reset boundaries.");
-        }
-        const target = this.selectArchivedSegment(segments, manifest.boundaryRef);
-        if (target === null) {
-          this.assertOpenedFileSafe(descriptor);
-          this.assertDirectoryStable(directoryDescriptor);
-          return false;
-        }
-        const current = archivedConversationManifest(contents, target);
-        if (!sameArchivedConversationDeletionManifest(current, manifest)) {
-          throw new ArchivedConversationDeletionConflictError();
-        }
-        const replacement = Buffer.concat([
-          contents.subarray(0, target.start),
-          contents.subarray(target.boundaryEnd),
-        ]);
-        if (this.platform === "win32") this.assertWindowsTranscriptSize(replacement.length);
-        tempDescriptor = this.openNewFile(directoryDescriptor, tempPath, 0, false);
-        this.writeComplete(tempDescriptor, replacement);
-        this.syncFile(tempDescriptor);
-        if (fstatSync(tempDescriptor).size !== replacement.length) {
-          throw this.unsafeTarget("Transcript replacement was incomplete.");
-        }
-        this.assertOpenedPathSafe(directoryDescriptor, descriptor, path);
-        const sourceCurrent = fstatSync(descriptor);
-        if (
-          !sameIdentity(identity(source), identity(sourceCurrent)) ||
-          source.size !== sourceCurrent.size ||
-          source.mtimeMs !== sourceCurrent.mtimeMs ||
-          source.ctimeMs !== sourceCurrent.ctimeMs
-        ) {
-          throw new ArchivedConversationDeletionConflictError();
-        }
-        try {
-          (this.hooks.rename ?? renameSync)(tempPath, path);
-        } catch (error) {
-          throw this.platform === "win32"
-            ? classifyWindowsPrivatePathFailure("rename", error)
-            : error;
-        }
-        renamed = true;
-        this.assertOpenedPathSafe(directoryDescriptor, tempDescriptor, path);
-        this.syncDirectory(directoryDescriptor);
-        this.assertOpenedPathSafe(directoryDescriptor, tempDescriptor, path);
-        return true;
-      } catch (error) {
-        if (!renamed) {
-          try {
-            this.unlinkPrivateFileIfPresent(directoryDescriptor, tempPath, 1);
-          } catch {}
-        }
-        throw this.platform === "win32"
-          ? classifyWindowsPrivatePathFailure("content-write", error)
-          : error;
-      } finally {
-        if (tempDescriptor !== null) closeSync(tempDescriptor);
-        closeSync(descriptor);
-      }
-    }, "content-write");
   }
 
   createResetIntent(input: ResetIntentRecord): void {
@@ -2912,10 +2047,6 @@ export class TranscriptStore implements TranscriptWriterPort {
 
   private transcriptPath(chatId: string): string {
     return join(this.transcriptsDir, `${this.chatDigest(chatId)}.jsonl`);
-  }
-
-  private deletionTempPath(chatId: string, resetId: string): string {
-    return join(this.transcriptsDir, `${this.chatDigest(chatId)}.${resetId}.delete.tmp`);
   }
 
   private intentPath(chatId: string): string {
