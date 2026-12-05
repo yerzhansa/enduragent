@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createPhrasebook } from "@enduragent/i18n/messages";
 import { afterEach, describe, expect, it } from "vitest";
 import { preferencesContract } from "../../../tools/ui-verification/contracts.js";
 import {
@@ -2349,6 +2350,17 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
     const runtimeReadsBeforeSettings = calls.filter(
       (call) => call.method === "getRuntimeConfig",
     ).length;
+    const english = await createPhrasebook({ tag: "en", locale: "en-US" });
+    const settingsLoadingCopy = (
+      [
+        "settings.athlete.loading",
+        "settings.coach.loading",
+        "settings.conversation.loading",
+        "settings.conversation.refreshing",
+        "settings.credentials.loading",
+        "settings.telegram.sender.loading",
+      ] as const
+    ).map((key) => english.say(key));
     const compactSettingsGeometry = await fixture.evaluate<{
       readonly open: boolean;
       readonly onePage: boolean;
@@ -2374,6 +2386,13 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       const page = document.querySelector('section[aria-label="Settings"]');
       const timezone = document.querySelector("#conversation-timezone");
       if (!(timezone instanceof HTMLInputElement)) throw new Error("timezone input did not mount");
+      const loadingCopy = ${JSON.stringify(settingsLoadingCopy)};
+      const stillLoading = () =>
+        timezone.disabled || loadingCopy.some((text) => page.textContent.includes(text));
+      while (stillLoading() && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      if (stillLoading()) throw new Error("Settings sections did not finish loading");
       const rect = page.getBoundingClientRect();
       const scroll = page.querySelector("[data-page-scroll]");
       if (!(scroll instanceof HTMLElement)) throw new Error("page scrollport did not mount");
