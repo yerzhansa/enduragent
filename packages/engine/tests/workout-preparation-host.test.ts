@@ -890,21 +890,16 @@ describe("workout preparation at the Engine host boundary", () => {
     expect(value.mutate).not.toHaveBeenCalled();
   });
 
-  it.each(["length", "tool-calls"] satisfies GenerateResult["finishReason"][])(
-    "abandons a staged proposal on %s exhaustion",
-    async (finishReason) => {
-      const value = fixture({
-        finishReason,
-        run: async (options) => {
-          await call(options);
-        },
-      });
-      await value.agent.chat("chat-1", "Prepare");
-      expect(value.settleTurn).toHaveBeenCalledWith(
-        expect.objectContaining({ outcome: "abandon" }),
-      );
-    },
-  );
+  it("abandons a staged proposal on length exhaustion", async () => {
+    const value = fixture({
+      finishReason: "length",
+      run: async (options) => {
+        await call(options);
+      },
+    });
+    await value.agent.chat("chat-1", "Prepare");
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "abandon" }));
+  });
 
   it("abandons a staged proposal when generation fails", async () => {
     const value = fixture({
@@ -1308,5 +1303,138 @@ describe("workout preparation at the Engine host boundary", () => {
     expect(value.chatCalls).toHaveLength(2);
     expect(value.chatCalls[1]?.system).toContain("preparation_receipt=none");
     expect(value.chatCalls[1]?.system).not.toContain("existing_pending_proposal=yes");
+  });
+
+  it("delivers advice from a clean retry after a transient error on an untouched turn", async () => {
+    const advice = "Keep tomorrow's ride easy and conversational.";
+    const value = fixture({
+      responses: ["", advice, "no_preparation_required"],
+      run: async (_options, callNumber) => {
+        if (callNumber === 1) throw new Error("Request timed out");
+      },
+    });
+
+    await expect(value.agent.chat("chat-1", "How should tomorrow's ride feel?")).resolves.toBe(
+      advice,
+    );
+    expect(value.chatCalls).toHaveLength(3);
+    expect(value.prepare).not.toHaveBeenCalled();
+  });
+
+  it("commits a workout set staged by a clean retry after a transient error", async () => {
+    const value = fixture({
+      responses: ["", "Your workout review is ready."],
+      run: async (options, callNumber) => {
+        if (callNumber === 1) throw new Error("Request timed out");
+        await call(options);
+      },
+    });
+
+    await expect(value.agent.chat("chat-1", "Add an easy ride tomorrow")).resolves.toBe(
+      "Your workout review is ready.",
+    );
+    expect(value.prepare).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ preparation: proposal }),
+    );
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "commit" }));
+  });
+
+  it("reports a stop after a saved write as an interrupted turn", async () => {
+    const events: TurnEvent[] = [];
+    let value: ReturnType<typeof fixture>;
+    value = fixture({
+      run: async (options) => {
+        await call(options, {}, "plan_save");
+        value.agent.stopChat("chat-1", "stop-after-write");
+        const error = new Error("canceled");
+        error.name = "AbortError";
+        throw error;
+      },
+    });
+
+    await expect(
+      value.agent.chat(
+        "chat-1",
+        "Save my plan",
+        undefined,
+        (event) => events.push(event),
+        undefined,
+        "stop-after-write",
+      ),
+    ).resolves.toBe("");
+    expect(value.mutate).toHaveBeenCalledTimes(1);
+    expect(events).toContainEqual({
+      type: "interrupted",
+      turnId: "stop-after-write",
+      chatId: "chat-1",
+      text: "",
+    });
+    expect(events.map((event) => event.type)).not.toContain("error");
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "abandon" }));
+  });
+
+  it("delivers a verified honest explanation after a pre-staging conversion error", async () => {
+    const explanation =
+      "I couldn't build that workout because its targets were invalid, so nothing was added to your calendar.";
+    const value = fixture({
+      responses: [explanation, "honest_explanation"],
+      run: async (options) => {
+        await expect(call(options, { fail: true })).rejects.toThrow("Invalid entire proposal");
+      },
+    });
+
+    await expect(value.agent.chat("chat-1", "Add intervals tomorrow")).resolves.toBe(explanation);
+    expect(value.chatCalls).toHaveLength(2);
+    expect(value.chatCalls[1]?.tools).toBeUndefined();
+    expect(value.chatCalls[1]?.system).toContain("preparation_receipt=declined");
+    expect(value.prepare).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        preparation: {
+          kind: "incomplete",
+          reason: "The complete workout proposal could not be prepared.",
+        },
+      }),
+    );
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "abandon" }));
+  });
+
+  it("commits a complete set staged on the final tool step", async () => {
+    const value = fixture({
+      responses: ["Let me stage that for you now."],
+      finishReason: "tool-calls",
+      run: async (options) => {
+        await call(options);
+      },
+    });
+
+    await expect(value.agent.chat("chat-1", "Add an easy ride tomorrow")).resolves.toBe(
+      "Your workout review is ready for approval.",
+    );
+    expect(value.chatCalls).toHaveLength(1);
+    expect(value.prepare).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ preparation: proposal }),
+    );
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "commit" }));
+  });
+
+  it("keeps workout checks out of the chat's provider session", async () => {
+    const value = fixture({
+      responses: [
+        "Your workout review is prepared.",
+        "requires_preparation",
+        "Your corrected workout review is prepared.",
+      ],
+      run: async (options, callNumber) => {
+        if (callNumber === 3) await call(options);
+      },
+    });
+
+    await value.agent.chat("chat-1", "Add an easy ride tomorrow");
+
+    const [generation, check, correction] = value.chatCalls;
+    expect(check?.tools).toBeUndefined();
+    expect(check?.cacheKey).toEqual(expect.any(String));
+    expect(check?.cacheKey).not.toBe(generation?.cacheKey);
+    expect(correction?.cacheKey).toBe(generation?.cacheKey);
   });
 });

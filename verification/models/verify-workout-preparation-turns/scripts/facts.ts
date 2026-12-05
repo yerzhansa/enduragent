@@ -115,12 +115,12 @@ function readAttemptCatchBlock(s: Source): string {
   throw new Error(`${COACH_AGENT}: unclosed inner catch (err) inside while (true)`);
 }
 
-// Returns true if `workoutSession?.fail()` (or `workoutSession.fail()`) executes at
-// top level of the attempt `catch (err)` block before the last `continue;` retry.
-function hasTopLevelFailBeforeContinue(catchBlock: string): boolean {
+// Collects the top-level text of the attempt `catch (err)` block that runs before
+// the last `continue;` retry.
+function topLevelTextBeforeRetry(catchBlock: string): string | undefined {
   const open = catchBlock.indexOf("{");
   const lastContinue = catchBlock.lastIndexOf("continue;");
-  if (open === -1 || lastContinue === -1) return false;
+  if (open === -1 || lastContinue === -1) return undefined;
   let depth = 0;
   let quote: string | undefined;
   let topLevelText = "";
@@ -144,7 +144,30 @@ function hasTopLevelFailBeforeContinue(catchBlock: string): boolean {
     }
     if (depth === 1) topLevelText += ch;
   }
-  return /\bworkoutSession\??\.fail\s*\(/.test(topLevelText);
+  return topLevelText;
+}
+
+// workout-preparation.ts failAttempt() taints only a session that saw preparation,
+// so an untouched session stays usable for the retry.
+function failAttemptSparesUntouchedSession(s: Source): boolean {
+  const body = s.code(s.block(WORKOUT_PREP, "failAttempt: () =>"));
+  const guard =
+    /if\s*\(\s*turn\.phase\.kind\s*===\s*"untouched"\s*&&\s*!this\.attemptedPreparation\(\s*turn\s*,\s*context\s*\)\s*\)\s*return;/.exec(
+      body,
+    );
+  const taintAt = body.search(/turn\.phase\s*=\s*\{\s*kind:\s*"tainted"\s*\}/);
+  return guard !== null && taintAt !== -1 && guard.index < taintAt;
+}
+
+// Every workoutSession call that runs before a retry must leave an untouched session
+// alone: fail() never does, failAttempt() does only with its untouched guard.
+function retryLeavesUntouchedSession(s: Source, catchBlock: string): boolean {
+  const topLevelText = topLevelTextBeforeRetry(catchBlock);
+  if (topLevelText === undefined) return false;
+  const calls = [...topLevelText.matchAll(/\bworkoutSession\??\.(\w+)\s*\(/g)].map(
+    (match) => match[1],
+  );
+  return calls.every((method) => method === "failAttempt" && failAttemptSparesUntouchedSession(s));
 }
 
 function splitPromptPreservesTrailing(s: Source, file: string): boolean {
@@ -168,12 +191,11 @@ export const MODELS: readonly ModelSpec[] = [
     flags: [
       {
         name: "FailOnlyOnTerminalError",
-        says: "coach-agent.ts chat() does not call workoutSession?.fail() on retryable errors before continuing the retry loop",
+        says: "coach-agent.ts chat() taints workoutSession before a retry only when preparation was attempted (failAttempt() spares an untouched session)",
         read: (s) => {
           const whileBlock = s.code(s.block(COACH_AGENT, "while (true) {"));
           if (/\bworkoutSession\s*=\s*/.test(whileBlock)) return true;
-          const attemptCatch = readAttemptCatchBlock(s);
-          return !hasTopLevelFailBeforeContinue(attemptCatch);
+          return retryLeavesUntouchedSession(s, readAttemptCatchBlock(s));
         },
       },
       {
@@ -221,32 +243,38 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "PreparedAcceptsStepLimit",
-        says: "workout-reply.ts verifyWorkoutReply() accepts attempt.kind === 'prepared' when finishReason === 'tool-calls'",
+        says: "workout-reply.ts verifyWorkoutReply() accepts attempt.kind === 'prepared' when finishReason === 'tool-calls', on the first generation and after the correction pass",
         read: (s) => {
           const verifyFn = s.code(s.block(WORKOUT_REPLY, "async function verifyWorkoutReply("));
-          const preparedBranch = s.code(
-            s.block(WORKOUT_REPLY, 'if (attempt.kind === "prepared")'),
-          );
-          const primaryRejectsStepLimit =
-            /finishReason\s*===\s*"stop"\s*\?/.test(preparedBranch) &&
-            !/"tool-calls"/.test(preparedBranch);
-          const recoveryRejectsStepLimit =
-            /recovered\.kind\s*!==\s*"prepared"\s*\|\|\s*result\.finishReason\s*!==\s*"stop"/.test(
+          const preparedBranch = s.code(s.block(WORKOUT_REPLY, 'if (attempt.kind === "prepared")'));
+          const stagedFinish = s.code(s.block(WORKOUT_REPLY, "function completesStagedReply("));
+          const helperAcceptsStepLimit =
+            /return\s+finishReason\s*===\s*"stop"\s*\|\|\s*finishReason\s*===\s*"tool-calls"\s*;/.test(
+              stagedFinish,
+            );
+          const primaryAcceptsStepLimit =
+            /completesStagedReply\(\s*input\.result\.finishReason\s*\)\s*\?\s*accepted\(/.test(
+              preparedBranch,
+            );
+          const recoveryAcceptsStepLimit =
+            /recovered\.kind\s*!==\s*"prepared"\s*\|\|\s*!completesStagedReply\(\s*result\.finishReason\s*\)/.test(
               verifyFn,
             );
-          return !primaryRejectsStepLimit && !recoveryRejectsStepLimit;
+          return helperAcceptsStepLimit && primaryAcceptsStepLimit && recoveryAcceptsStepLimit;
         },
       },
       {
         name: "CompleteAcceptsStagedStepLimit",
-        says: "workout-preparation.ts complete() accepts staged finishReason === 'tool-calls' (or verifyWorkoutReply accepted() normalizes finishReason to 'stop')",
+        says: "workout-preparation.ts complete() accepts finishReason === 'tool-calls' only for a staged turn (or verifyWorkoutReply accepted() normalizes finishReason to 'stop')",
         read: (s) => {
           const completeBlock = s.code(
             s.block(WORKOUT_PREP, "complete: ({ finishReason, budget }) =>"),
           );
           const acceptedStmt = s.code(s.statement(WORKOUT_REPLY, "const accepted ="));
           const completeAllowsToolCalls =
-            /"tool-calls"/.test(completeBlock) && /!signal\.aborted/.test(completeBlock);
+            /finishReason\s*===\s*"tool-calls"\s*&&\s*turn\.phase\.kind\s*===\s*"staged"/.test(
+              completeBlock,
+            ) && /!signal\.aborted/.test(completeBlock);
           const acceptedNormalizesStop = /finishReason:\s*"stop"/.test(acceptedStmt);
           return completeAllowsToolCalls || acceptedNormalizesStop;
         },
@@ -343,9 +371,8 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.FailOnlyOnTerminalError,
             fixedWith: { FailOnlyOnTerminalError: true },
-            finding: "WP-1",
             because:
-              "coach-agent.ts calls workoutSession?.fail() at the top of the inner retry catch before checking retryable errors",
+              "coach-agent.ts taints an untouched workoutSession in the inner retry catch before continuing the retry loop",
           },
         ],
         breakWith: [{ FailOnlyOnTerminalError: false }],
@@ -359,7 +386,6 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.AbortCheckedBeforeWriteTaint,
             fixedWith: { AbortCheckedBeforeWriteTaint: true },
-            finding: "WP-2",
             because:
               "coach-agent.ts enters the writesCommitted > 0 error branch without first checking abortController.signal.aborted",
           },
@@ -375,7 +401,6 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.PreStageErrorAssessedForHonesty,
             fixedWith: { PreStageErrorAssessedForHonesty: true },
-            finding: "WP-3",
             because:
               "workout-preparation.ts attemptForPhase maps pre_stage_error to 'failed', causing verifyWorkoutReply to unconditionally hard-fail without honest-explanation assessment",
           },
@@ -394,7 +419,6 @@ export const MODELS: readonly ModelSpec[] = [
               PreparedAcceptsStepLimit: true,
               CompleteAcceptsStagedStepLimit: true,
             },
-            finding: "WP-4",
             because:
               "verifyWorkoutReply and workoutSession.complete reject finishReason === 'tool-calls' even when a complete workout set is validly staged",
           },
@@ -417,7 +441,6 @@ export const MODELS: readonly ModelSpec[] = [
                 !f.ClaudeCliPreservesTrailingSystem ||
                 !f.CodexAgentPreservesTrailingSystem),
             fixedWith: { CorrectionUsesUserRole: true },
-            finding: "WP-5",
             because:
               "workoutPreparationCorrectionMessages appends role: 'system' after assistant, which codex/responses.ts skips and claude-cli & codex-agent splitPrompt truncate",
           },
@@ -497,10 +520,12 @@ export const MODELS: readonly ModelSpec[] = [
         "Preparation tool fails validation/execution before staging (phase = pre_stage_error)",
       StageWorkoutSet: "prepare_workout_changes validly stages a complete workout set",
       SecondPrepCallAfterStage: "Second prepare_workout_changes call runs after staging",
-      PostStageToolFailure: "A tool fails after staging (wrap recordToolError / inspect failureCount)",
+      PostStageToolFailure:
+        "A tool fails after staging (wrap recordToolError / inspect failureCount)",
       RetryableLlmError: "Retryable LLM error hits inner catch before continue",
       RetryAttemptStarts: "Retry loop continues to next llm.generate() attempt",
-      TerminalErrorAfterWrite: "Non-abort error after committed write emits TAINTED_BY_WRITES_MESSAGE",
+      TerminalErrorAfterWrite:
+        "Non-abort error after committed write emits TAINTED_BY_WRITES_MESSAGE",
       AbortDuringTurn: "Athlete stops turn during generation/retry/verification/correction",
       FinishGenerationStop: "llm.generate() finishes with finishReason = 'stop'",
       FinishGenerationHonestPreStage:
@@ -562,6 +587,12 @@ export const COVERED: readonly Covered[] = [
   {
     file: WORKOUT_PREP,
     kind: "block",
+    needle: "private attemptedPreparation(",
+    models: "workout-preparation-turns",
+  },
+  {
+    file: WORKOUT_PREP,
+    kind: "block",
     needle: "async submit(",
     models: "workout-preparation-turns",
   },
@@ -581,6 +612,12 @@ export const COVERED: readonly Covered[] = [
     file: WORKOUT_PREP,
     kind: "block",
     needle: "private async settle(",
+    models: "workout-preparation-turns",
+  },
+  {
+    file: WORKOUT_REPLY,
+    kind: "block",
+    needle: "function completesStagedReply(",
     models: "workout-preparation-turns",
   },
   {
