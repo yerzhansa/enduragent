@@ -551,6 +551,7 @@ export const PlanCalendarVerdictTriggerSchema = z.enum([
   "arrived",
   "matched",
   "asked",
+  "synced",
 ]);
 export type PlanCalendarVerdictTrigger = z.infer<typeof PlanCalendarVerdictTriggerSchema>;
 

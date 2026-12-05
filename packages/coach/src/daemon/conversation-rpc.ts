@@ -63,5 +63,9 @@ export async function callConversationMethod(
       return required(operations.retryConversationMigration)(
         registry.retryConversationMigration.requestSchema.parse(params),
       );
+    case "answerCoachCard":
+      return required(operations.answerCoachCard)(
+        registry.answerCoachCard.requestSchema.parse(params),
+      );
   }
 }

@@ -10,6 +10,11 @@ import {
   type CoachTextFacts,
   type CoachTextMatched,
 } from "../src/coach-text-writer.js";
+import {
+  MORNING_CHECK_MAX_CHARS,
+  morningCheckPrompt,
+  type MorningCheckWriterFacts,
+} from "../src/morning-check-prompt.js";
 import type { RidePlanDetail } from "../src/planning/planned-done.js";
 
 type StepsDetail = Extract<RidePlanDetail, { kind: "steps" }>;
@@ -634,5 +639,57 @@ describe("the coach's verdict writer", () => {
       language: language(),
     });
     await expect(writer.writeCoachText(facts, new AbortController().signal)).rejects.toBe(failure);
+  });
+});
+
+describe("the coach's morning check writer", () => {
+  const morning: MorningCheckWriterFacts = {
+    today: "1998-03-11",
+    workout: { name: "Sweet spot 3 x 12", durationS: 5_400 },
+    facts: {
+      hrvMs: { today: 48, usual: 54 },
+      sleepS: { today: 24_300, usual: 26_100 },
+      form: { today: -12, usual: -6 },
+      restingHeartRateBpm: { today: null, usual: 51 },
+    },
+    recentLoad: [
+      { date: "1998-03-08", load: 92 },
+      { date: "1998-03-09", load: null },
+      { date: "1998-03-10", load: 64 },
+    ],
+  };
+
+  it("sends the morning facts, the workout and the athlete's memory as data on the coach-text lane", async () => {
+    const model = createFakeLLM(["  Ride it, but hold the low end of each rep.  "]);
+    const writer = createCoachTextWriter({
+      model,
+      language: language("de"),
+      memory: () => "Prefers riding before work.",
+    });
+
+    await expect(writer.writeMorningCheck(morning, new AbortController().signal)).resolves.toBe(
+      "Ride it, but hold the low end of each rep.",
+    );
+    const sent = model.capturedOpts[0];
+    expect(sent).toMatchObject({ caller: "coach-text", maxSteps: 1 });
+    expect(JSON.parse(String(sent?.prompt))).toEqual({
+      ...morning,
+      athleteMemory: "Prefers riding before work.",
+    });
+    expect(sent?.system).toContain("Write in German (Deutsch)");
+    expect(sent?.system).toContain("A null value is missing: never mention it or guess it.");
+    expect(sent?.system).toContain("Never change the Plan");
+  });
+
+  it("says when nothing is saved about the athlete, and refuses a note over 1,000 characters", async () => {
+    const empty = morningCheckPrompt(morning, "", english);
+    expect(empty.system).toContain("You have saved nothing about the athlete yet.");
+    const writer = createCoachTextWriter({
+      model: createFakeLLM(["x".repeat(MORNING_CHECK_MAX_CHARS + 1)]),
+      language: language(),
+    });
+    await expect(
+      writer.writeMorningCheck(morning, new AbortController().signal),
+    ).rejects.toMatchObject({ code: "too-long" });
   });
 });

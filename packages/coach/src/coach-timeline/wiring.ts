@@ -6,6 +6,7 @@ import type { ConversationStorePort } from "@enduragent/core";
 import { isSessionLockHeld, withSessionLock } from "@enduragent/engine";
 import { createCoachTimelineRepository, type CoachTimelineStore } from "@enduragent/kernel/store";
 import type { ConversationCleanups } from "../archived-conversation-delete.js";
+import { createCoachCards, type CoachCards } from "./cards.js";
 import { routeConversationStore } from "./conversation-router.js";
 import {
   deleteConversationHistory,
@@ -34,6 +35,7 @@ export interface CoachTimelineWiringInput extends ConversationCleanups {
 
 export interface CoachTimelineWiring {
   readonly conversation: SqliteConversationStore;
+  readonly cards: CoachCards;
   readonly terminalTurnIds: (chatId: string) => ReadonlySet<string> | undefined;
   readonly route: (jsonl: ConversationStorePort) => ConversationStorePort;
   readonly start: () => Promise<CoachTimelineMigrationState>;
@@ -56,6 +58,7 @@ export async function openCoachTimeline(
     timezone: input.timezone,
     now: input.now,
   });
+  const cards = createCoachCards({ ...input, conversation });
   const lock = <T>(work: () => Promise<T>): Promise<T> => withSessionLock(TIMELINE_CHAT_ID, work);
   const migrationState = async () => migrationStateOf(await repository.readMigrations());
   const runImport = () =>
@@ -93,6 +96,7 @@ export async function openCoachTimeline(
   };
   return {
     conversation,
+    cards,
     terminalTurnIds: (chatId) =>
       chatId === TIMELINE_CHAT_ID ? conversation.terminalTurnIdSet() : undefined,
     route: (jsonl) => routeConversationStore(jsonl, conversation),
@@ -107,6 +111,7 @@ export async function openCoachTimeline(
       deleteConversationHistory: (request) => deleteConversationHistory(erasure, request.scope),
       getConversationMigration: async () => migrationResult(await migrationState()),
       retryConversationMigration: async () => migrationResult(await runImport()),
+      answerCoachCard: (request) => cards.answer(request),
     },
   };
 }

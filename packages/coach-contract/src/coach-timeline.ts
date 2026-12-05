@@ -1,4 +1,10 @@
 import { z } from "zod";
+import {
+  AnswerCoachCardRpcParamsSchema,
+  TimelineCardEntrySchema,
+  TimelineCardResolvedEntrySchema,
+  type AnswerCoachCardRpcParams,
+} from "./coach-card.js";
 import { TranscriptPageEntrySchema } from "./transcript-page.js";
 
 export const MAX_TIMELINE_PAGE_ENTRIES = 50;
@@ -26,11 +32,18 @@ export const GetTimelinePageRpcParamsSchema = z
   .strict();
 export type GetTimelinePageRpcParams = z.infer<typeof GetTimelinePageRpcParamsSchema>;
 
+export const TimelinePageEntrySchema = z.discriminatedUnion("kind", [
+  ...TranscriptPageEntrySchema.options,
+  TimelineCardEntrySchema,
+  TimelineCardResolvedEntrySchema,
+]);
+export type TimelinePageEntry = z.infer<typeof TimelinePageEntrySchema>;
+
 export const TimelinePageItemSchema = z
   .object({
     seq: TimelineSeqSchema,
     localDay: TimelineLocalDaySchema,
-    entry: TranscriptPageEntrySchema,
+    entry: TimelinePageEntrySchema,
   })
   .strict();
 export type TimelinePageItem = z.infer<typeof TimelinePageItemSchema>;
@@ -102,11 +115,30 @@ export const ConversationMigrationRpcResultSchema = z.union([
 ]);
 export type ConversationMigrationRpcResult = z.infer<typeof ConversationMigrationRpcResultSchema>;
 
+export const AnswerCoachCardRpcResultSchema = z.discriminatedUnion("status", [
+  z
+    .object({
+      schemaVersion: z.literal(1),
+      status: z.literal("answered"),
+      item: TimelinePageItemSchema,
+    })
+    .strict(),
+  z
+    .object({
+      schemaVersion: z.literal(1),
+      status: z.literal("refused"),
+      reason: z.enum(["unknown-card", "change-not-closed"]),
+    })
+    .strict(),
+]);
+export type AnswerCoachCardRpcResult = z.infer<typeof AnswerCoachCardRpcResultSchema>;
+
 export const COACH_TIMELINE_RPC_METHOD_NAMES = [
   "getTimelinePage",
   "deleteConversationHistory",
   "getConversationMigration",
   "retryConversationMigration",
+  "answerCoachCard",
 ] as const;
 
 export interface CoachTimelineOperations {
@@ -120,6 +152,7 @@ export interface CoachTimelineOperations {
   retryConversationMigration(
     request: ConversationMigrationRpcParams,
   ): Promise<ConversationMigrationRpcResult>;
+  answerCoachCard(request: AnswerCoachCardRpcParams): Promise<AnswerCoachCardRpcResult>;
 }
 
 export function coachTimelineRpcRegistry<Event extends z.ZodType>(eventSchema: Event) {
@@ -146,6 +179,12 @@ export function coachTimelineRpcRegistry<Event extends z.ZodType>(eventSchema: E
       wireName: "retryConversationMigration",
       requestSchema: ConversationMigrationRpcParamsSchema,
       responseSchema: ConversationMigrationRpcResultSchema,
+      eventSchema,
+    },
+    answerCoachCard: {
+      wireName: "answerCoachCard",
+      requestSchema: AnswerCoachCardRpcParamsSchema,
+      responseSchema: AnswerCoachCardRpcResultSchema,
       eventSchema,
     },
   } as const;

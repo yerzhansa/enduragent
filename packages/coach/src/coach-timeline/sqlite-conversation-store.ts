@@ -45,6 +45,13 @@ import {
   TIMELINE_CHAT_ID,
   type TimelineContentRecord,
 } from "./records.js";
+import {
+  assertCardRecord,
+  cardEntryIdOf,
+  cardOccurredAtOf,
+  isCardRecord,
+  type TimelineCardContentRecord,
+} from "./card-records.js";
 import { byteLength, fitByteBudget } from "./timeline-page.js";
 
 const DECISION_PARTS = ["requested", "answered", "skipped", "abandoned", "continuation"] as const;
@@ -327,9 +334,9 @@ export class SqliteConversationStore {
     if (request.cursor !== null) {
       return { schemaVersion: 1, status: "restart-required", turns: [], nextCursor: null };
     }
-    const records = (await this.options.repository.readVisibleBefore(null, request.limit)).map(
-      (entry) => recordOf<TimelineContentRecord>(entry),
-    );
+    const records = (await this.options.repository.readVisibleBefore(null, request.limit))
+      .filter((entry) => entry.kind !== "card" && entry.kind !== "card-resolved")
+      .map((entry) => recordOf<TimelineContentRecord>(entry));
     return transcriptPageOf(
       fitByteBudget(
         records,
@@ -338,6 +345,21 @@ export class SqliteConversationStore {
         MAX_TRANSCRIPT_PAGE_RESPONSE_BYTES,
       ),
     );
+  }
+
+  async appendCardRecord(
+    record: TimelineCardContentRecord,
+    line: SessionLine,
+  ): Promise<CoachTimelineEntry> {
+    await this.insert(record, [line], { ifAbsent: true });
+    const entry = await this.options.repository.readEntry(cardEntryIdOf(record));
+    if (entry === undefined) throw new Error("Coach timeline card was not stored.");
+    return entry;
+  }
+
+  async readCardEntry(entryId: string): Promise<CoachTimelineEntry | undefined> {
+    const entry = await this.options.repository.readEntry(entryId);
+    return entry?.kind === "card" || entry?.kind === "card-resolved" ? entry : undefined;
   }
 
   private async newestRequest() {
@@ -363,22 +385,28 @@ export class SqliteConversationStore {
   }
 
   private async insert(
-    record: TimelineContentRecord,
+    record: TimelineContentRecord | TimelineCardContentRecord,
     lines: readonly SessionLine[] | null,
+    options: { readonly ifAbsent: boolean } = { ifAbsent: false },
   ): Promise<void> {
     if (record.chatId !== TIMELINE_CHAT_ID) throw new TypeError("Coach timeline chat is invalid.");
-    assertTimelineRecord(record);
+    if (isCardRecord(record)) assertCardRecord(record);
+    else assertTimelineRecord(record);
     const displayJson = JSON.stringify(record);
     if (Buffer.byteLength(displayJson, "utf8") + 1 > MAX_RECORD_BYTES) {
       throw new TimelineRecordTooLargeError("Coach timeline record is too large.");
     }
-    const occurredAtMs = Date.parse(occurredAtOf(record));
+    const id = isCardRecord(record) ? cardEntryIdOf(record) : entryIdOf(record);
+    const occurredAtMs = Date.parse(
+      isCardRecord(record) ? cardOccurredAtOf(record) : occurredAtOf(record),
+    );
     const repository = this.options.repository;
-    await repository.transaction(async () => {
+    const inserted = await repository.transaction(async () => {
+      if (options.ifAbsent && (await repository.readEntry(id)) !== undefined) return false;
       const [seq] = await repository.insertEntries([
         {
-          id: entryIdOf(record),
-          kind: entryKindOf(record),
+          id,
+          kind: isCardRecord(record) ? record.kind : entryKindOf(record),
           occurredAtMs,
           localDay: localDayFormatter(this.options.timezone())(occurredAtMs),
           displayJson,
@@ -393,7 +421,8 @@ export class SqliteConversationStore {
           updatedAtMs: this.options.now(),
         });
       }
+      return true;
     });
-    this.visibleEntries += 1;
+    if (inserted) this.visibleEntries += 1;
   }
 }

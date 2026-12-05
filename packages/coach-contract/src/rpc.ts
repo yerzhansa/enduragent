@@ -4,7 +4,9 @@ import { ModelCatalogSnapshotSchema } from "./model-catalog.js";
 import { LanguageTagSchema } from "./language.js";
 import { AthleteStateSchema } from "./athlete-state.js";
 import { isActiveIanaZone } from "./time-zone.js";
+import { AnswerCoachCardRpcParamsSchema } from "./coach-card.js";
 import {
+  COACH_TIMELINE_RPC_METHOD_NAMES,
   coachTimelineRpcRegistry,
   ConversationMigrationRpcParamsSchema,
   DeleteConversationHistoryRpcParamsSchema,
@@ -278,10 +280,7 @@ export const COACH_RPC_METHOD_NAMES = [
   "listArchivedConversations",
   "deleteArchivedConversation",
   "getArchivedTranscriptPage",
-  "getTimelinePage",
-  "deleteConversationHistory",
-  "getConversationMigration",
-  "retryConversationMigration",
+  ...COACH_TIMELINE_RPC_METHOD_NAMES,
   "getAthleteState",
   "getPlanningReadModel",
   "plan.list",
@@ -1362,22 +1361,8 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
       params: ResumeCoachDecisionRpcParamsSchema,
     })
     .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("getTranscriptPage"),
-      params: GetTranscriptPageRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("listArchivedConversations"),
-      params: ListArchivedConversationsRpcParamsSchema,
-    })
-    .strict(),
+  requestEnvelope("getTranscriptPage", GetTranscriptPageRpcParamsSchema),
+  requestEnvelope("listArchivedConversations", ListArchivedConversationsRpcParamsSchema),
   z
     .object({
       jsonrpc: z.literal("2.0"),
@@ -1398,6 +1383,7 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
   requestEnvelope("deleteConversationHistory", DeleteConversationHistoryRpcParamsSchema),
   requestEnvelope("getConversationMigration", ConversationMigrationRpcParamsSchema),
   requestEnvelope("retryConversationMigration", ConversationMigrationRpcParamsSchema),
+  requestEnvelope("answerCoachCard", AnswerCoachCardRpcParamsSchema),
   requestEnvelope("getAthleteState", EmptyRpcParamsSchema),
   requestEnvelope("getPlanningReadModel", GetPlanningReadModelRpcParamsSchema),
   requestEnvelope("plan.list", ListPlansParamsSchema),
