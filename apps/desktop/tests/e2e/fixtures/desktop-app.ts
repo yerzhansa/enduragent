@@ -1,4 +1,3 @@
-import { createRequire } from "node:module";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -7,8 +6,8 @@ import {
   desktopFixtureLaunchArgs,
   desktopFixtureWindowHidden,
 } from "../../helpers/desktop-fixture-launch-args.js";
+import { resolveElectronBinary } from "../../../scripts/electron-binary.js";
 
-const require = createRequire(import.meta.url);
 const desktopRoot = resolve(import.meta.dirname, "../../..");
 const launchTimeoutMs = 45_000;
 
@@ -82,7 +81,7 @@ export const test = base.extend<DesktopFixtures & DesktopOptions>({
     let page: Page | undefined;
     try {
       application = await playwright._electron.launch({
-        executablePath: require("electron") as string,
+        executablePath: resolveElectronBinary(),
         args: [desktopRoot, ...desktopFixtureLaunchArgs(process.platform, process.env.CI)],
         cwd: desktopRoot,
         env: isolatedEnvironment(paths),

@@ -2,7 +2,6 @@ import { spawn } from "node:child_process";
 import { connect } from "node:net";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,8 +15,8 @@ import {
 } from "../smoke/security-smoke-environment.mjs";
 import { createDevelopmentPackagePlan } from "./development-package-plan.mjs";
 import { createWindowsDevelopmentPackagePlan } from "./windows-development-package-plan.mjs";
+import { resolveElectronBinary } from "./electron-binary.ts";
 
-const require = createRequire(import.meta.url);
 const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const developmentPackagePlan =
   process.platform === "win32"
@@ -40,7 +39,7 @@ function packagedExecutable() {
 }
 
 async function startElectron(flag, env, extraArgs = []) {
-  const executable = mode === "packaged" ? packagedExecutable() : require("electron");
+  const executable = mode === "packaged" ? packagedExecutable() : resolveElectronBinary();
   const args = createElectronLaunchArguments(mode, desktopRoot, flag, extraArgs);
   const child = spawn(executable, args, { env, stdio: ["pipe", "pipe", "pipe"] });
   let stdout = "";
