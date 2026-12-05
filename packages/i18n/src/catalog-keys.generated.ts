@@ -1876,6 +1876,8 @@ export type CatalogKey =
   | "settings.privacy.sent.ip"
   | "settings.privacy.sent.messages"
   | "settings.privacy.sent.pages"
+  | "settings.privacy.sent.planSteps"
+  | "settings.privacy.sent.planWeek"
   | "settings.privacy.sent.replies"
   | "settings.privacy.sent.steps"
   | "settings.privacy.sent.telegram"

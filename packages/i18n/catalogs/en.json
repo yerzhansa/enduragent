@@ -2148,6 +2148,8 @@
         "ip": "Your country comes from your IP address. Our server reads it, then deletes the IP.",
         "messages": "How many messages you send, never what they say",
         "pages": "When the app opens, and which pages you open",
+        "planSteps": "The step of making a new Plan you reached: goal, week, limits, or draft",
+        "planWeek": "You accepted your usual week, and where it came from: history, preference, preset, or athlete",
         "replies": "For each coach reply: the provider and model, its length in tokens, how long it took, and whether it finished",
         "steps": "When you connect an AI provider or intervals.icu, start a chat, make a Plan, approve or reject workout changes, or open an Activity review",
         "telegram": "When you connect, pair or remove a Telegram bot, and which bot commands you use, never what you type after them",
