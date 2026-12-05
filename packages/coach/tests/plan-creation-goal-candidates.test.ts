@@ -246,7 +246,7 @@ describe("Plan creation goal candidates in the composed coach", () => {
 
     expect(card).toMatchObject({ step: "goal", goal: null });
     expect(candidatesOf(card)).toEqual([
-      { name: "Evening criterium", date: "1998-09-02", priority: "B", weeksAway: 0 },
+      { name: "Evening criterium", date: "1998-09-02", priority: "B", weeksAway: 1 },
       { name: "Midweek criterium", date: "1998-09-09", priority: "C", weeksAway: 1 },
       { name: "Club hill climb", date: "1998-09-20", priority: "C", weeksAway: 2 },
       { name: "Synthetic Gran Fondo", date: "1998-10-17", priority: "A", weeksAway: 6 },
@@ -281,6 +281,7 @@ describe("Plan creation goal candidates in the composed coach", () => {
       name: "Synthetic Gran Fondo",
       date: "1998-10-17",
     });
+    expect(card.draft?.weeks).toHaveLength(race.weeksAway);
     expect(
       card.draft?.weeks
         .flatMap((week) => week.workouts)
@@ -423,10 +424,10 @@ describe("Setting a race as the goal", () => {
     };
   }
 
-  it("lists a race with no priority as none, and a race that has passed as 0 weeks away", async () => {
+  it("lists a race with no priority as none, a race this week as 1 week away, and a race that has passed as 0 weeks away", async () => {
     const test = await creation();
     expect(candidatesOf(test.card)).toEqual([
-      { name: "Club race", date: "1998-09-05", priority: null, weeksAway: 0 },
+      { name: "Club race", date: "1998-09-05", priority: null, weeksAway: 1 },
       { name: "Autumn race", date: "1998-09-20", priority: "B", weeksAway: 2 },
     ]);
 
@@ -435,7 +436,7 @@ describe("Setting a race as the goal", () => {
 
     expect(later === null ? [] : candidatesOf(later)).toEqual([
       { name: "Club race", date: "1998-09-05", priority: null, weeksAway: 0 },
-      { name: "Autumn race", date: "1998-09-20", priority: "B", weeksAway: 1 },
+      { name: "Autumn race", date: "1998-09-20", priority: "B", weeksAway: 2 },
     ]);
   });
 

@@ -29,7 +29,7 @@ test.describe("Plan creation's goal step", () => {
         "aria-checked",
         "false",
       );
-      await expect(race).toContainText(/Sun 1 Mar · A race · 7 weeks away/u);
+      await expect(race).toContainText(/Sun 1 Mar · A race · 8 weeks away/u);
       await race.click();
       await expect(stepCard(page, "week")).toBeVisible();
       await expect(answeredRow(page, "goal")).toContainText("Valley Gran Fondo · Sun 1 Mar");

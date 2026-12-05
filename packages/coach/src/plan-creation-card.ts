@@ -26,17 +26,24 @@ export interface PlanCreationCardContext extends PlanCreationBuildContext {
   readonly calendarWindow: PlanCreationCardModel["calendarWindow"];
 }
 
-function candidatesOf(seed: PlanCreationSeedV1 | null, today: string): GoalEventCandidate[] {
-  const todayKey = dateKeyFromText(today);
+function planWeeksTo(date: string, today: string, firstDay: number): number {
+  const start = defaultStart(today, firstDay, date);
+  return date < start
+    ? 0
+    : Math.ceil(inclusiveCivilDays(dateKeyFromText(start), dateKeyFromText(date)) / 7);
+}
+
+function candidatesOf(
+  seed: PlanCreationSeedV1 | null,
+  today: string,
+  firstDay: number,
+): GoalEventCandidate[] {
   return (seed?.eventCandidates ?? []).map((candidate) => ({
     candidateId: candidate.candidateId,
     name: candidate.name,
     date: candidate.date,
     priority: candidate.priority ?? null,
-    weeksAway:
-      candidate.date < today
-        ? 0
-        : Math.floor((inclusiveCivilDays(todayKey, dateKeyFromText(candidate.date)) - 1) / 7),
+    weeksAway: planWeeksTo(candidate.date, today, firstDay),
   }));
 }
 
@@ -63,7 +70,7 @@ export function planCreationCard(
     status: snapshot.status,
     step,
     goal,
-    candidates: candidatesOf(seed, context.today),
+    candidates: candidatesOf(seed, context.today, context.firstDay),
     week: {
       value: week,
       prefill: context.usualWeek.prefill,
