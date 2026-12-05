@@ -172,7 +172,7 @@ jobs:
             fi
           done
           pnpm --filter @enduragent/desktop package:win-store
-      - name: Check Microsoft Store package manifest and extract for catalog proof
+      - name: Check Microsoft Store package manifest
         id: verify
         shell: pwsh
         env:
@@ -209,9 +209,6 @@ jobs:
           $capabilities = @($manifest.DocumentElement['Capabilities'].ChildNodes | Where-Object { $_.NodeType -eq 'Element' } | ForEach-Object { $_.GetAttribute('Name') })
           if (($capabilities -join ',') -cne 'runFullTrust') { throw 'Store package must declare only runFullTrust' }
           if ($manifest.OuterXml -match 'windows\.startupTask') { throw 'Store package must not declare a startup task' }
-          $layout = Join-Path $env:RUNNER_TEMP 'windows-store-catalog-check'
-          if (Test-Path -LiteralPath $layout) { Remove-Item -LiteralPath $layout -Recurse -Force }
-          [System.IO.Compression.ZipFile]::ExtractToDirectory($appx.FullName, $layout)
           $hash = (Get-FileHash -LiteralPath $appx.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "appx_name=$($appx.Name)" >> $env:GITHUB_OUTPUT
           "appx_sha256=$hash" >> $env:GITHUB_OUTPUT
@@ -220,23 +217,6 @@ jobs:
           "publisher=$($env:ENDURAGENT_STORE_PUBLISHER)" >> $env:GITHUB_OUTPUT
           "publisher_display_name=$($env:ENDURAGENT_STORE_PUBLISHER_DISPLAY_NAME)" >> $env:GITHUB_OUTPUT
           Write-Output "Store package manifest checked: $($appx.Name) sha256=$hash"
-      - name: Prove bundled catalog from the Store package
-        shell: bash
-        env:
-          NOW_ISO: ${{ needs.resolve-release.outputs.now_iso }}
-          CATALOG_RELEASE_GROUP_ID: ${{ needs.resolve-release.outputs.catalog_release_group_id }}
-          CATALOG_REVISION: ${{ needs.resolve-release.outputs.catalog_revision }}
-          CATALOG_DIGEST: ${{ needs.resolve-release.outputs.catalog_digest }}
-        run: |
-          set -euo pipefail
-          LAYOUT_UNIX="$(cygpath -u "$RUNNER_TEMP")/windows-store-catalog-check"
-          trap 'rm -rf "$LAYOUT_UNIX"' EXIT
-          test -f "$LAYOUT_UNIX/app/resources/app.asar"
-          pnpm --silent models:release-pin extract --kind windows-unpacked --path "$LAYOUT_UNIX/app" \
-            --now-iso "$NOW_ISO" \
-            --expected-release-group-id "$CATALOG_RELEASE_GROUP_ID" \
-            --expected-revision "$CATALOG_REVISION" \
-            --expected-digest "$CATALOG_DIGEST"
       - name: Upload candidate Store package
         id: candidate-artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -366,6 +346,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @enduragent/coach-contract build
       - name: Download verified Store package
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
@@ -375,6 +356,32 @@ jobs:
           repository: ${{ github.repository }}
           run-id: ${{ github.run_id }}
           digest-mismatch: error
+      - name: Prove bundled catalog from the Store package
+        shell: bash
+        env:
+          APPX_NAME: ${{ needs.build-windows-store.outputs.appx_name }}
+          APPX_SHA256: ${{ needs.build-windows-store.outputs.appx_sha256 }}
+          NOW_ISO: ${{ needs.resolve-release.outputs.now_iso }}
+          CATALOG_RELEASE_GROUP_ID: ${{ needs.resolve-release.outputs.catalog_release_group_id }}
+          CATALOG_REVISION: ${{ needs.resolve-release.outputs.catalog_revision }}
+          CATALOG_DIGEST: ${{ needs.resolve-release.outputs.catalog_digest }}
+        run: |
+          set -euo pipefail
+          APPX="$RUNNER_TEMP/windows-store-release/$APPX_NAME"
+          test -f "$APPX"
+          ACTUAL_SHA256=$(shasum -a 256 "$APPX" | awk '{print $1}')
+          test "$ACTUAL_SHA256" = "$APPX_SHA256"
+          LAYOUT="$RUNNER_TEMP/windows-store-catalog-check"
+          trap 'rm -rf "$LAYOUT"' EXIT
+          rm -rf "$LAYOUT"
+          mkdir -p "$LAYOUT"
+          unzip -q "$APPX" app/resources/app.asar -d "$LAYOUT"
+          test -f "$LAYOUT/app/resources/app.asar"
+          pnpm --silent models:release-pin extract --kind windows-unpacked --path "$LAYOUT/app" \
+            --now-iso "$NOW_ISO" \
+            --expected-release-group-id "$CATALOG_RELEASE_GROUP_ID" \
+            --expected-revision "$CATALOG_REVISION" \
+            --expected-digest "$CATALOG_DIGEST"
       - name: Assemble verified Store release bundle
         shell: bash
         env:
