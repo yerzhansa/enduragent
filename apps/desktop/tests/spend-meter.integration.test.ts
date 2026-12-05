@@ -382,9 +382,7 @@ function script(calls: ScriptRequest[], initial: "reached" | "complete", live?: 
           },
         });
       }
-      if (request.method === "hasSession") return response({ hasSession: false });
       if (request.method === "getCoachDecision") return response({ decision: null });
-      if (request.method === "resetSession") return response({ memoryFlushed: true });
       if (request.method === "importFiles") {
         return response({
           schemaVersion: 2,
