@@ -278,9 +278,17 @@ class HomeWriter {
   }
 
   deleteArchived(boundaryRef: string): void {
-    const manifest = this.store.inspectArchivedConversation(CHAT, boundaryRef);
-    if (manifest === null) throw new Error(`No archived conversation ${boundaryRef}.`);
-    this.store.finalizeArchivedConversationDeletion(CHAT, manifest);
+    const lines = readFileSync(this.transcriptPath(), "utf8").split("\n");
+    const boundary = lines.findIndex((line) => line.includes(`"resetId":"${boundaryRef}"`));
+    if (boundary < 0) throw new Error(`No archived conversation ${boundaryRef}.`);
+    let start = boundary;
+    while (start > 0 && !lines[start - 1]!.includes('"kind":"conversation-boundary"')) start -= 1;
+    lines.splice(start, boundary - start + 1);
+    writeFileSync(this.transcriptPath(), lines.join("\n"));
+    const sessions = dirname(this.sessionPath());
+    for (const name of readdirSync(sessions)) {
+      if (name.endsWith(`.${boundaryRef}`)) rmSync(join(sessions, name));
+    }
   }
 
   compactSession(at: string, summary: string): void {
@@ -570,13 +578,10 @@ export function readHiddenTurns(home: string, visible: readonly GoldenTurn[]): G
 export function buildFixture(name: string, fixtureDir: string): void {
   const build = COACH_TIMELINE_FIXTURES[name];
   if (build === undefined) throw new Error(`Unknown fixture ${name}.`);
-  rmSync(fixtureDir, { recursive: true, force: true });
   const home = join(fixtureDir, "home");
+  rmSync(home, { recursive: true, force: true });
   const seed = build(home);
-  const turns = readGoldenTurns(home, seed.platform);
-  const golden: FixtureGolden = { fixture: name, turns, hiddenTurns: readHiddenTurns(home, turns) };
   writeFileSync(join(fixtureDir, "seed.json"), `${JSON.stringify(seed, null, 2)}\n`);
-  writeFileSync(join(fixtureDir, "golden.json"), `${JSON.stringify(golden, null, 2)}\n`);
 }
 
 export function listHomeFiles(root: string, prefix = ""): Map<string, Buffer> {

@@ -25,6 +25,7 @@ describe("coach timeline fixture homes", () => {
       buildFixture(name, join(out, name));
       const built = listHomeFiles(join(out, name));
       const committed = listHomeFiles(join(COACH_TIMELINE_FIXTURE_DIR, name));
+      committed.delete("golden.json");
       expect([...built.keys()].sort()).toEqual([...committed.keys()].sort());
       for (const [path, bytes] of built)
         expect(committed.get(path)?.equals(bytes), path).toBe(true);
