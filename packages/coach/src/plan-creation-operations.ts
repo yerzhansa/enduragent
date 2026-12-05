@@ -65,7 +65,6 @@ export interface GoalEventCandidateSource {
 
 export interface PlanCreationHost extends PlanCreationOperations, PlanLibraryOperations {
   readCard(): Promise<PlanCreationCardModel | null>;
-  ready(): Promise<void>;
 }
 
 const ReplaySchema = z.object({
@@ -294,7 +293,6 @@ export function createPlanCreationOperations(input: {
       stamp,
       digest,
       project,
-      ready: async () => {},
     }),
     async "plan_creation.start"(request) {
       const parsed = PlanCreationStartRpcParamsSchema.parse(request);
@@ -458,6 +456,5 @@ export function createPlanCreationOperations(input: {
       }
     },
     readCard,
-    ready: async () => {},
   };
 }
