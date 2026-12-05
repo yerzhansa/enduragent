@@ -134,9 +134,42 @@ describe("createNpmTelegramHost", () => {
     await expect(host.authorization.isPrimaryOperator({ senderId: "74" })).resolves.toBe(false);
   });
 
-  it("exposes npm install only under npm self-update policy", async () => {
+  it("re-reads the allowlist for each sender check and fails closed on unknown senders", async () => {
+    saveAllowedSenders(dataDir, () => ({
+      ...defaultPairingState(),
+      dmPolicy: "allowlist",
+      allowFrom: ["73", "74"],
+      primaryOperator: "73",
+    }));
     const { createNpmTelegramHost } = await import("../src/channels/npm-telegram-host.js");
     const host = createNpmTelegramHost({
+      language: createNpmCoachLanguage(dataDir),
+      binary: cyclingBinary,
+      confirmations: {
+        peek: () => undefined,
+        confirm: async () => ({ status: "none" as const }),
+        cancel: () => "none" as const,
+      },
+      dataDir,
+      shutdown: vi.fn(async () => undefined),
+    });
+
+    await expect(host.authorization.isAllowedSender({ senderId: "74" })).resolves.toBe(true);
+    saveAllowedSenders(dataDir, () => ({
+      ...defaultPairingState(),
+      dmPolicy: "allowlist",
+      allowFrom: ["73"],
+      primaryOperator: "73",
+    }));
+    await expect(host.authorization.isAllowedSender({ senderId: "74" })).resolves.toBe(false);
+    await expect(host.authorization.isAllowedSender({ senderId: "75" })).resolves.toBe(false);
+  });
+
+  it("exposes npm install only under npm self-update policy", async () => {
+    const { createNpmTelegramHost } = await import("../src/channels/npm-telegram-host.js");
+    const shutdown = vi.fn(async () => undefined);
+    const host = createNpmTelegramHost({
+      shutdown,
       language: createNpmCoachLanguage(dataDir),
       binary: cyclingBinary,
       confirmations: {
@@ -157,6 +190,9 @@ describe("createNpmTelegramHost", () => {
     await expect(host.release.check()).resolves.toMatchObject({ latest: "2026.8.2" });
     await host.release.install("2026.8.2");
     expect(install).toHaveBeenCalledWith("cycling-coach", "2026.8.2");
+    expect(shutdown).not.toHaveBeenCalled();
+    await host.release.shutdown();
+    expect(shutdown).toHaveBeenCalledTimes(1);
     expect(checkForUpdate).toHaveBeenCalledTimes(2);
     expect(checkForUpdateWithDailyTelemetry).not.toHaveBeenCalled();
   });

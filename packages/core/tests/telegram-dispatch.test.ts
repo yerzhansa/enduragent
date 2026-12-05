@@ -46,6 +46,7 @@ let dataDir: string;
 beforeEach(() => {
   dataDir = mkdtempSync(join(tmpdir(), "cc-tg-dispatch-"));
   mkdirSync(join(dataDir, "sessions"), { recursive: true });
+  configureAllowedSenders(777, [777]);
   vi.resetModules();
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -96,6 +97,7 @@ interface BuildBotResult {
   reference: StubReference | undefined;
   drainPending: () => Promise<void>;
   autoRetry: ReturnType<typeof vi.fn>;
+  shutdown: ReturnType<typeof vi.fn>;
 }
 
 async function buildBot(opts?: {
@@ -135,7 +137,9 @@ async function buildBot(opts?: {
 
   const { createTelegramBot } = await import("../src/channels/telegram.js");
   const { createNpmTelegramHost } = await import("../src/channels/npm-telegram-host.js");
+  const shutdown = vi.fn(async () => undefined);
   const host = createNpmTelegramHost({
+    shutdown,
     workoutApprovals: opts?.workoutApprovals,
     language: createNpmCoachLanguage(dataDir),
     binary: cyclingBinary,
@@ -152,7 +156,7 @@ async function buildBot(opts?: {
   });
 
   await drainPending();
-  return { bot, agent, reference: opts?.reference, drainPending, autoRetry };
+  return { bot, agent, reference: opts?.reference, drainPending, autoRetry, shutdown };
 }
 
 function getCommand(bot: FakeBot, name: string) {
@@ -228,6 +232,7 @@ function configureAllowedSenders(primaryOperator: number, allowFrom: number[]): 
 function makeCtx(overrides?: Partial<FakeCtx>): FakeCtx {
   return {
     chat: { id: 777 },
+    from: { id: 777 },
     match: "",
     message: { text: "hi" },
     reply: vi.fn(async () => undefined),
@@ -1639,6 +1644,139 @@ describe("/update — ordering invariant", () => {
     expect(someReply(ctx, "Couldn't safely prepare the update just now")).toBe(true);
     expect(bot.stop).not.toHaveBeenCalled();
     expect(selfUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe("/update — owner only, never strands the bot (TG-1)", () => {
+  function mockAvailableUpdate(selfUpdate: ReturnType<typeof vi.fn>): ReturnType<typeof vi.fn> {
+    const checkForUpdate = vi.fn(async () => ({
+      current: "2026.5.5",
+      latest: "2026.5.10",
+      updateAvailable: true,
+    }));
+    vi.doMock("../src/updater.js", async () => {
+      const real = await vi.importActual<typeof import("../src/updater.js")>("../src/updater.js");
+      return { ...real, checkForUpdate, selfUpdate };
+    });
+    return checkForUpdate;
+  }
+
+  it("refuses /update from an allowed sender who is not the bot owner", async () => {
+    configureAllowedSenders(777, [777, 888]);
+    const selfUpdate = vi.fn();
+    const checkForUpdate = mockAvailableUpdate(selfUpdate);
+    const { bot, shutdown } = await buildBot();
+    const ctx = makeCtx({ chat: { id: 888 }, from: { id: 888 } });
+
+    await getCommand(bot, "update")(ctx);
+
+    expect(someReply(ctx, "Only the bot owner can install updates.")).toBe(true);
+    expect(checkForUpdate).not.toHaveBeenCalled();
+    expect(bot.stop).not.toHaveBeenCalled();
+    expect(selfUpdate).not.toHaveBeenCalled();
+    expect(shutdown).not.toHaveBeenCalled();
+  });
+
+  it("tells the owner and shuts down cleanly when the install fails", async () => {
+    const selfUpdate = vi.fn(() => {
+      throw new Error("npm install failed");
+    });
+    mockAvailableUpdate(selfUpdate);
+    const { bot, shutdown } = await buildBot();
+    const ctx = makeCtx();
+
+    await getCommand(bot, "update")(ctx);
+    await vi.waitFor(() => expect(shutdown).toHaveBeenCalledTimes(1));
+
+    const failureReply = ctx.reply.mock.calls.findIndex((call: unknown[]) =>
+      String(call[0]).includes("Update failed. Please run"),
+    );
+    expect(failureReply).toBeGreaterThanOrEqual(0);
+    expect(someReply(ctx, "cycling-coach@2026.5.10")).toBe(true);
+    expect(ctx.reply.mock.invocationCallOrder[failureReply]).toBeLessThan(
+      shutdown.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("shuts down cleanly after a successful install", async () => {
+    const selfUpdate = vi.fn();
+    mockAvailableUpdate(selfUpdate);
+    const { bot, shutdown } = await buildBot();
+    const ctx = makeCtx();
+
+    await getCommand(bot, "update")(ctx);
+    await vi.waitFor(() => expect(shutdown).toHaveBeenCalledTimes(1));
+
+    expect(selfUpdate).toHaveBeenCalledWith("cycling-coach", "2026.5.10");
+    expect(selfUpdate.mock.invocationCallOrder[0]).toBeLessThan(
+      shutdown.mock.invocationCallOrder[0],
+    );
+    expect(someReply(ctx, "Update failed")).toBe(false);
+  });
+});
+
+describe("revoked sender gets no buffered or in-flight turn (ACC-6)", () => {
+  function revokeSender888(): void {
+    configureAllowedSenders(777, [777]);
+  }
+
+  function ctxFrom888(): FakeCtx {
+    return makeCtx({
+      chat: { id: 888 },
+      from: { id: 888 },
+      message: { text: "how did my ride go?" },
+    });
+  }
+
+  it("drops a buffered message when its sender is removed before the coach runs", async () => {
+    configureAllowedSenders(777, [777, 888]);
+    const { bot, agent, drainPending } = await buildBot();
+    agent.hasSession.mockResolvedValue({ hasSession: true });
+    agent.chat.mockResolvedValue({ text: "private coaching reply" });
+    const ctx = ctxFrom888();
+
+    await getMessageText(bot)(ctx);
+    revokeSender888();
+    await drainPending();
+
+    expect(agent.chat).not.toHaveBeenCalled();
+    expect(ctx.reply).not.toHaveBeenCalled();
+  });
+
+  it("withholds the reply when the sender is removed while the coach is answering", async () => {
+    configureAllowedSenders(777, [777, 888]);
+    const { bot, agent, drainPending } = await buildBot();
+    agent.hasSession.mockResolvedValue({ hasSession: true });
+    let answer!: (response: { text: string }) => void;
+    agent.chat.mockReturnValue(
+      new Promise<{ text: string }>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const ctx = ctxFrom888();
+
+    await getMessageText(bot)(ctx);
+    const drained = drainPending();
+    await vi.waitFor(() => expect(agent.chat).toHaveBeenCalledTimes(1));
+    revokeSender888();
+    answer({ text: "private coaching reply" });
+    await drained;
+
+    expect(ctx.reply).not.toHaveBeenCalled();
+  });
+
+  it("still answers a sender who stays allowed", async () => {
+    configureAllowedSenders(777, [777, 888]);
+    const { bot, agent, drainPending } = await buildBot();
+    agent.hasSession.mockResolvedValue({ hasSession: true });
+    agent.chat.mockResolvedValue({ text: "coaching reply" });
+    const ctx = ctxFrom888();
+
+    await getMessageText(bot)(ctx);
+    await drainPending();
+
+    expect(agent.chat).toHaveBeenCalledTimes(1);
+    expect(someReply(ctx, "coaching reply")).toBe(true);
   });
 });
 

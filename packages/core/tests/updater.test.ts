@@ -129,6 +129,32 @@ describe("buildSelfUpdateCommand", () => {
   });
 });
 
+describe("selfUpdate", () => {
+  afterEach(() => {
+    vi.doUnmock("node:child_process");
+    vi.resetModules();
+  });
+
+  it("returns after installing so the bot can shut down cleanly instead of exiting", async () => {
+    const execSync = vi.fn();
+    vi.resetModules();
+    vi.doMock("node:child_process", async () => ({
+      ...(await vi.importActual<typeof import("node:child_process")>("node:child_process")),
+      execSync,
+    }));
+    const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const { selfUpdate } = await import("../src/updater.js");
+
+    selfUpdate("cycling-coach", "2026.5.10");
+
+    expect(execSync).toHaveBeenCalledWith(expect.stringContaining("cycling-coach@2026.5.10"), {
+      stdio: "inherit",
+    });
+    expect(exit).not.toHaveBeenCalled();
+  });
+});
+
 describe("isManagedDeploy", () => {
   it("treats 1 and true as managed deploy signals", () => {
     expect(isManagedDeploy("cycling-coach", { CYCLING_COACH_MANAGED_DEPLOY: "1" })).toBe(true);
