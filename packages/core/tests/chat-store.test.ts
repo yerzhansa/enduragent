@@ -30,11 +30,6 @@ import {
 import { WindowsPrivatePathPolicyError } from "../src/io/windows-private-path-policy.js";
 import { makeSummaryMessage } from "@enduragent/engine";
 
-// ESM module namespaces are non-configurable, so vi.spyOn cannot intercept a
-// named fs import. Mock the module up front: appendFileSync is a spy that
-// delegates to the real implementation (captured inside the factory so it is
-// not itself the mock) unless a test flips throwState.shouldThrow. vi.hoisted
-// makes the spy + flag available to the hoisted vi.mock factory.
 const { appendFileSyncSpy, throwState, fchmodThrowState } = vi.hoisted(() => ({
   appendFileSyncSpy: vi.fn(),
   throwState: { shouldThrow: null as (() => never) | null },
@@ -783,8 +778,6 @@ describe("ChatStore.appendTurn — single-buffer atomic two-line append", () => 
 
     store.appendTurn("c1", "u", "a", LINEAGE);
 
-    // The ChatStore constructor's mkdir does not append, so the only append in
-    // this turn is appendTurn's single write.
     expect(appendFileSyncSpy).toHaveBeenCalledTimes(1);
     const buffer = appendFileSyncSpy.mock.calls[0][1] as string;
     expect(buffer).toContain('"role":"user"');
