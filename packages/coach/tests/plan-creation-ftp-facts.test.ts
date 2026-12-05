@@ -1,5 +1,4 @@
 import { describe, expect, it, onTestFinished } from "vitest";
-import type { PlanCreationAnswerInput, PlanCreationCardModel } from "@enduragent/coach-contract";
 import { createPlanCreationRepository } from "@enduragent/kernel/planning";
 import { runMigrations, type MigratorStore, type SqlStore } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
@@ -10,6 +9,7 @@ import {
 } from "../../../apps/desktop/tests/helpers/icu-ftp-fake.js";
 import { createStoredFtpFacts } from "../src/plan-creation-ftp-facts.js";
 import { createPlanCreationOperations } from "../src/plan-creation-operations.js";
+import { FITNESS_INPUTS, fillPlanCreation } from "./helpers/plan-creation-v2.js";
 
 const TODAY = 19980105;
 const RIDE = { id: 77, ftp: null, indoorFtp: null, updated: "1998-01-01T08:00:00.000+00:00" };
@@ -96,25 +96,7 @@ describe("FTP facts from the store", () => {
 });
 
 describe("Plan creation with the stored FTP facts", () => {
-  const answers: readonly PlanCreationAnswerInput[] = [
-    { kind: "goal", goal: { kind: "fitness" } },
-    { kind: "plan-length", weeks: 4 },
-    { kind: "schedule-mode", mode: "fixed" },
-    {
-      kind: "availability",
-      mode: "fixed",
-      weeklyHoursLimit: 6,
-      longestWorkoutHours: 2,
-      usableWeekdays: [1, 3, 6],
-    },
-    { kind: "start-timing", timing: { kind: "as-soon-as-possible" } },
-    { kind: "commitments", commitments: { kind: "none" } },
-    { kind: "baseline", baseline: "regular" },
-    { kind: "success", success: { kind: "fitness-choice", choice: "climb-stronger" } },
-    { kind: "restriction", restriction: { kind: "none" } },
-  ];
-
-  async function creation(store: SqlStore & MigratorStore) {
+  async function filled(store: SqlStore & MigratorStore) {
     let sequence = 100;
     const host = createPlanCreationOperations({
       store,
@@ -133,46 +115,31 @@ describe("Plan creation with the stored FTP facts", () => {
       todayDateKey: () => TODAY,
       now: () => 883_958_400_000,
     });
-    const started = await host["plan_creation.start"]({ commandId: "start" });
-    if (started.status !== "started") throw new Error("Expected a creation");
-    let card: PlanCreationCardModel = started.planCreation;
-    const answer = async (value: PlanCreationAnswerInput) => {
-      const result = await host["plan_creation.answer"]({
-        commandId: `answer-${++sequence}`,
-        creationId: card.creationId,
-        expectedVersion: card.version,
-        answer: value,
-      });
-      if (result.status === "answered") card = result.planCreation;
-      return result;
-    };
-    for (const value of answers) await answer(value);
-    return { card: () => card, answer };
+    return fillPlanCreation(host, FITNESS_INPUTS, () => `command-${++sequence}`);
   }
 
-  it("asks the FTP question with the rounded eFTP and takes that number as the answer", async () => {
+  it("shows the rounded eFTP and builds the Draft on it when no FTP is chosen", async () => {
     const store = await openStore();
     await landIcuRideSettings(store, RIDE);
     await landIcuEstimate(store, 19980104, 275.6);
-    const flow = await creation(store);
 
-    const question = flow.card().openQuestion;
-    expect(question?.kind).toBe("ftp-question");
-    expect(
-      question?.kind === "ftp-question" ? question.options.map((row) => row.label) : [],
-    ).toEqual(["Use 276 W as my FTP", "Plan a 20-minute test first"]);
-    const answered = await flow.answer({ kind: "ftp", ftp: { kind: "eftp", watts: 276 } });
+    const card = await filled(store);
 
-    expect(answered.status).toBe("answered");
-    expect(flow.card().openQuestion).toBeNull();
+    expect(card.ftp).toEqual({ kind: "estimate", watts: 276 });
+    expect(card.overrides).toEqual({});
+    expect(card.draft?.input.overrides.ftp).toEqual({ kind: "eftp", watts: 276 });
+    expect(card.draft?.ftp).toBe(276);
   });
 
-  it("does not ask when intervals.icu has a Ride FTP", async () => {
+  it("builds the Draft on intervals.icu's Ride FTP when it has one", async () => {
     const store = await openStore();
     await landIcuRideSettings(store, { ...RIDE, ftp: 281 });
-    const flow = await creation(store);
+    await landIcuEstimate(store, 19980104, 276);
 
-    expect(flow.card().openQuestion).toBeNull();
-    expect(flow.card().answeredSummaries.map((summary) => summary.answerKey)).not.toContain("ftp");
+    const card = await filled(store);
+
+    expect(card.ftp).toEqual({ kind: "intervals", watts: 281 });
+    expect(card.draft?.input.overrides.ftp).toEqual({ kind: "intervals-ftp" });
+    expect(card.draft?.ftp).toBe(281);
   });
 });
