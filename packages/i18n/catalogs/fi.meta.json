@@ -3969,7 +3969,7 @@
       "translatedBy": "model"
     },
     "chat.planCreation.weekSummary": {
-      "sourceHash": "6d082cfe1456c9dcf6bc2ce019e5c853db0dd8a5fd991e90f2a5857baee4cebf",
+      "sourceHash": "f12abba5c1287dbdb3b5180877bbca1365632d0e2ed91fcbce08fa5824de8c82",
       "translatedBy": "model"
     },
     "chat.planCreation.workoutSummary": {
@@ -7984,6 +7984,822 @@
       "sourceHash": "57c221ebd18f5409e984abc65b9684b8755ca3a844fdb7843d16732697d3a67c",
       "translatedBy": "model"
     },
+    "chat.planCreation.chip.anyDays": {
+      "sourceHash": "dcedaaba9acc6c9bfba74ba07311c79b650adb9e78f5104ebf0ea86763a2253e",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.backTo": {
+      "sourceHash": "a712dbbbb4f201a2a447275cd9bc172c390134c5bde42595082a6c0df89f5cb0",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.backToDays": {
+      "sourceHash": "8e3feea317407759d7828fa414f6f8f6dc07ffafb2206c305bb639a0012c247b",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.backToDefault": {
+      "sourceHash": "17806b3db48012f91e54d90da8843a718d3de9f2cb3af04adaba5ef5e5aae3f1",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.fromPreference": {
+      "sourceHash": "eb70d0c8a87413af57e80194b7d555df2ad5a871d0cfca6ddf938bfb93f6f41b",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.fromPreset": {
+      "sourceHash": "e1964588eedd091afccf0ecb1c4f093147811e997077749f94e9b68b166a29cd",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.ftp": {
+      "sourceHash": "ecb82f1507fb34bf45d17fb2ab049157006ca20530459d847509b9135cca8de6",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.ftpByFeel": {
+      "sourceHash": "23e0199ce006bbcb3263c3bf1ec4ba7fc9b1e2b26e84a8b496f2991abfc8d576",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.ftpByFeelChip": {
+      "sourceHash": "6ef53cf7efdb927b2d468544d551fbe9f6338a60fd219557539f5c6b5a0d5548",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.ftpByFeelDetail": {
+      "sourceHash": "a4c42ec3b120e06da1d10f6b8e622838b1d8b247d73739d431b8f3cddf76ef4a",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.ftpFromEstimate": {
+      "sourceHash": "44c2d19ef9d4ec587da8e8c3832fe0f9c06c6e2af344aad919f706772010c812",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.ftpFromIntervals": {
+      "sourceHash": "351eac61b86e8a70ea69eb046802e6822c7de5af8fe0364cdcdbf9e7d31af4af",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.ftpInvalid": {
+      "sourceHash": "e40b5a6874db0e40cac379193836b5007e82bfc6313d9001c5b2c331dd479fed",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.ftpTestFirst": {
+      "sourceHash": "e203983f891611ccd240409554e15ff4f53bd725aca271463921c5cf6ce0cd5d",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.ftpTestFirstChip": {
+      "sourceHash": "4b99305a6e480c3d7cfeeedaf6a974300208eeb7931171626de07a8b6859eb19",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.ftpTestFirstDetail": {
+      "sourceHash": "5f2e2773a04f7e91cc3e42960130560db4f2bf2b5fbfbf62723bbd75c1be2474",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.ftpTitle": {
+      "sourceHash": "e3a3425dc9db0e88eaf42607d522924bad10d3d4ad5601356d2024b57b6c5e3f",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.ftpTyped": {
+      "sourceHash": "3af6009c238ce8638e82cb1329e798ea5e3742cfab7ffac49350130dce6b1528",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.ftpWatts": {
+      "sourceHash": "75b8d2d440eab9a2fbd852f59b5d7930bedd9e6210d0f54b37f630a6a9744a6f",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.ftpWattsPlaceholder": {
+      "sourceHash": "93e4a7ef57dedbe286be0d9ccfac54f47a89578a343f86a46d8b9dbdf7d2bbf9",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.group": {
+      "sourceHash": "5923dd6cae4f83905a5275dfe065f20cc46ce19d13c5705bb42659ff856f3370",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.hours": {
+      "sourceHash": "863b258c8abbdcf5cb4cb009818390c2cac02e364e363ab2539669c301e8782d",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.hoursSource": {
+      "sourceHash": "c2ce919083df25b3685bf5c161e37e7feee886cf12606fdb152fd56bc6156db7",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.longest": {
+      "sourceHash": "7b546bb38d92a54326745afa2d80e9a4494a2e0bd132d75d408f6262ef75c59e",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.nextMonth": {
+      "sourceHash": "74e53211fef4b4d4d93f0cf221d0920174e216cb7e9343ff37dafa3278c1b034",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.previousMonth": {
+      "sourceHash": "6a2769502a5dda78a083f84a659c0977c548508669688897a267a5ce53bd3c5e",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.startDay": {
+      "sourceHash": "bb94ab3224f7dee5b9b81cfb2335b523268a81b7f71761a4ced9d8235041f203",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.startDetail": {
+      "sourceHash": "52232819ceaa576a1a60a47a1166ba9146225dea78ed158818a552232caffd40",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.starts": {
+      "sourceHash": "e39e259278008ba8009ed504455358554cc302ebd1c1a6d7c4093b31652cf60a",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.startTitle": {
+      "sourceHash": "8169693101a4536c24e384595cce97fa4740c7529114bead65525f5532699597",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.chip.watts": {
+      "sourceHash": "9bdc9d3bb04849ba822eb81045d267d4e2b0cf701fe1c933aebc3383f935d64d",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.draft.answers": {
+      "sourceHash": "5feb1f08d2458eaea34d3942e305f0ab58fdbcba9801fc050f9efa83fb9eb2c1",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.draft.builtFromIntervals": {
+      "sourceHash": "2808fdbdb4717c1e3f29e3a042bbf3d3df77dd545efc1b094b42eb28150e0757",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.draft.changed": {
+      "sourceHash": "618b3d3dbc46cf7b64b138aea208f319d49fba21b27a7c6d8fd3b3d5655ba2c3",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.draft.eyebrow": {
+      "sourceHash": "74be844a6d3aa39dbb57f4e54b14078588f6ad777d97c6bc0078d344dd622eec",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.draft.footer": {
+      "sourceHash": "d9bb14508feb32838af02fedcc941d0faceb7bdc8044b4d314c1ddc9a42deef9",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.draft.notActive": {
+      "sourceHash": "f96e460f127ac339e0efcc4d62f80b29d889c86b74dcc6d1cfdbf7d48830b426",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.draft.noWorkoutsTitle": {
+      "sourceHash": "ed21f62e1dbc9145d0a43e544d80352f60423c8c475cb174fe732a6d0262903b",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.draft.titleEvent_one": {
+      "sourceHash": "15aea6de52668c0629c065518504e62730dc79e7c2675cf05491daf52604e93d",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.draft.titleEvent_other": {
+      "sourceHash": "62d141ed55c3a38a8cbbac76256a25915ac7656f04cbb48b47d3e7298cc5a81b",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.draft.titleFitness_one": {
+      "sourceHash": "350309f8feb1d1d0f848c11efb4463ddb5e75f92ea048a5c695fc0f33bb36696",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.draft.titleFitness_other": {
+      "sourceHash": "a90d1f15d06e4dff0a21ec22c4869e954920a4614de26e278b0c24fa8641b26e",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.draft.titleFocus_one": {
+      "sourceHash": "c8b4a77cbeffade712f1c08cca954e3c3757bceda6d3cacf6967180e0839c4a1",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.draft.titleFocus_other": {
+      "sourceHash": "ea6bf0069f03300ee7fe6d9734f6f5095d97fd4ad7284964c5b215d4f8a5dfa1",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.draft.totals_one": {
+      "sourceHash": "908170003ffbaa3bd19bf720aa5eb0c0448389a8c38ebf82b8f67f96323a5730",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.draft.totals_other": {
+      "sourceHash": "b63142e9901219511a5decacf7ea5012a2757cf81365b0f20ebe5822a0dabf3d",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.draftReady": {
+      "sourceHash": "61942e6d89d0977771cfe869b6644ce06fa7b9982d89fe8ae492908fd1cfaad7",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.eventSummary_one": {
+      "sourceHash": "9c45175f759d80fc439764cd1d1e25878779d90178b495dde9f7c7ff18790837",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.eventSummary_other": {
+      "sourceHash": "7d41e30293dc496c45206d448f2e062efdbcd69ded730d016c2b990645025ed9",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.focus.climbing": {
+      "sourceHash": "40c03c70e0ad137570c5ee5a3dbf9d41057d3c1e3236311e9d4ccfc0912564f4",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.focus.climbingDetail": {
+      "sourceHash": "977fb1a46d2a019d1fea9917efeb4aca9be87882e1dd56a966844673736c399a",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.focus.endurance": {
+      "sourceHash": "98c8abf84e23ff3f2a659b3077ece7a75697e7b0c215e05d86c1f28241689220",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.focus.enduranceDetail": {
+      "sourceHash": "6ce8bc1e0aa29b2a606a93ecacd8a8013b05425f332868bc471ba9e191e498f4",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.focus.general": {
+      "sourceHash": "8e4531575c079dbe41b7026b9e104ce79cc2c4879b8ba06db5776bb99af52d56",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.focus.generalDetail": {
+      "sourceHash": "c1cf70e9f5b5f01896107eb24ea5c367b4da54f110e3dc153bc4fc8be6a75b40",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.focus.raiseFtp": {
+      "sourceHash": "25ad5794f041cd7b8c8ae0199e7200cb9ce00236fe5e407034291de954305115",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.focus.raiseFtpDetail": {
+      "sourceHash": "8e68fdd95b34220f9fb23c4b90a614ed8ecaa5b1df72a6443cf75e882b39fecc",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.focusSummary_one": {
+      "sourceHash": "ee35d376e420817ce8f77bbc248b9ebb2c90ffff1124d418b57c588e94216a1d",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.focusSummary_other": {
+      "sourceHash": "a85f1ca259b68040557f423ce00f418941055f714ca5292eca12f6df0373ac76",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.another": {
+      "sourceHash": "57fd7fd1e61b532b820e10dd315957d76a9ebe416a8c190885a8b1effd57370e",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.anotherDetail": {
+      "sourceHash": "4624d2acc7cb96ee4dcb08b7f4e0ba5540067c609ccaa6ef09ac72a27e8022fd",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.calendar": {
+      "sourceHash": "060f85fa5f4ac92c2c3f73dbdc1502889b722fc3a843b994c70a6fa1864f6b2f",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.eventDate": {
+      "sourceHash": "175698ddb88d8efed5ddc8cf8f49c9936627e7e59ed319f8e6edbacdee933980",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.eventName": {
+      "sourceHash": "25bc9efedfb71cbfb65a2a20c6abd79f6bda23b21d1621eafa61f509a5e9a376",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.fewerWeeks": {
+      "sourceHash": "d5c91459d99b9ec061642ca9b99ea8cea8795ee65d97cff3bc217bf09e937ec7",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.fitnessFor": {
+      "sourceHash": "dd676e9e2f179156d1792271534f613b18a595bb1ddb34cc6e19840b4dc69cc0",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.length": {
+      "sourceHash": "fa4f289738ef9f07b773020676907364b53c1152508d69640611b10a3c65c367",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.moreWeeks": {
+      "sourceHash": "3cc60af296a6d1a7c3ccc980bc801d2525cd743c4722a3eb20753f342527350a",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.other": {
+      "sourceHash": "f97e9da0e3b879f0a9df979ae260a5f7e1371edb127c1862d4f861981166cdc1",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.otherLabel": {
+      "sourceHash": "724986fbff2dcdaea6dbd36bc0d6012aaf3d110c9c643696c854ef06d9004c47",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.otherStepper": {
+      "sourceHash": "fba56da14a1bcd97a57300b110bc1ff8d8cb6674cbf06f8bd89d3ee32f5e0ef2",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.otherTitle": {
+      "sourceHash": "ab92538c33eba99a0afd0c9cfbca4cb2e44d70bf85042762efd058f07dfecf5f",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.raceDetail_one": {
+      "sourceHash": "62fc89dbb366e5a6fc03e02ec6d7b81470a087a938cb727e972a60a8367bbb5c",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.raceDetail_other": {
+      "sourceHash": "7550a1b0b5d9a0ba21eebe82877c4f77348acf38aa545358c10f869bead3b6cc",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.raceDetailPriority_one": {
+      "sourceHash": "2d3b9aef61db60d11f07d7727661f76092aada1512cc9cbd313c9d4ddcf39df5",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.raceDetailPriority_other": {
+      "sourceHash": "d9d0ebf72dd062fb2da136ec1880602ace9a4d71a7a4a5cc0c45b1084fc7f5cf",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.races": {
+      "sourceHash": "4530ae80d1d9ab7bc2ce030f8238e876d2cbf1d6c43317f03a9867918848b830",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.title": {
+      "sourceHash": "e661186de6a6582c7edeeab65db8a23636f773f8f5f82079d2bdc2ce4cdc04e3",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.useEvent": {
+      "sourceHash": "26998986df699658ec21396ae6293b1c977624dee27593aa50b43767c163e528",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.weeks_one": {
+      "sourceHash": "a60cd357ee5b84d58e75f32b4e93dd3ff18c1c2db08b419d31ef49108639a270",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.goal.weeks_other": {
+      "sourceHash": "3c526b1a14854b7aa75a6b038f31b5adfdb07fdbe61bc9e779206f1a65accf35",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.hours": {
+      "sourceHash": "d5e470cca1e2c3baea30dab4e7f7a3102c9b75514deca45e54b2e6e05985c1dc",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.hoursMinutes": {
+      "sourceHash": "5206cb88d4a10b31b252a1af50cfcc9c357434946aa46825c8ab49343b2c53f5",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limit.away": {
+      "sourceHash": "807d41e338445dcc86b0b27fd2183c6e23085c02a9d92b4cea0c7f9eac7958fd",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limit.between": {
+      "sourceHash": "1f021f5997576727adb2e6aff93970b5463a61e856c984ced92be1c5584ec968",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limit.dateDuration": {
+      "sourceHash": "1a6a5f0b8a87d8874061b55e110a79dafbd6f83b5ab3e5cfaac6ab34c29137ae",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limit.fixedRide": {
+      "sourceHash": "f445dd8910df0921ff39f3d1e3c4b87b98a9061356811629ffe5b32daa055094",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limit.fixedRideHard": {
+      "sourceHash": "b7db3e741a9975fadd8c085a2af0b83281352f97b74ec5f0897aceadc26e8f23",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limit.from": {
+      "sourceHash": "a4d4fefd2f1d50b6cf7efd27ec0719f78da2d4f24b378bf99efb23db48c3b7a0",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limit.hardWeekday": {
+      "sourceHash": "1dcd5413a5bffeb7abdbfe41a16100bfc0961a44ae96c518f1026a0dfd86c6e5",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limit.maxDuration": {
+      "sourceHash": "279f312ff29c0e7cd991116128d0f2c000d5142ce064db96db02c77d7cae3437",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limit.noHard": {
+      "sourceHash": "35b8380caa6e7e1f55d9750e0b20ffb366154fbf923ffa6533d8c8e634ed99ae",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limit.noTraining": {
+      "sourceHash": "c075e1d56dba07133d2caf2ec1f4d52cc393a30f6538add682c683278f03c65e",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limit.until": {
+      "sourceHash": "6a763602ed72c0bbbc6f26f3d67f1c20bcb7f9b4f4cc9ae7208cd6f63c641a28",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limit.weekdayDuration": {
+      "sourceHash": "3a328d5947473d3c6fc49a653474c0533e7a8bc5b34c08cd27f7e69d58118058",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limit.weekdayUnavailable": {
+      "sourceHash": "04cf3324de7848e75cc24808acc7f1ad35bad43f4c30003b5d8ba4189918b95f",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.add": {
+      "sourceHash": "9fd728c66c9a256b121472dabf32a34317aed01d8427d70ec830289cf23a7cc8",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.added_one": {
+      "sourceHash": "6bbd5ea4a3499475ed259c9ec68b7604b3fc8ae3628a38e7784d0a08bf94b72a",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.added_other": {
+      "sourceHash": "296df6a5f2c5d26f94a5bd883f877843820bd171612b0c79a9c8db17d497424c",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.detail": {
+      "sourceHash": "c90b7642f131b2be8334ee1fc11e919d79262356a53f491c2cb26831df79db00",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.field": {
+      "sourceHash": "5e523419fc51e97fe2e430428210552a19bee26de25b434c933a6def79e91c60",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.kept": {
+      "sourceHash": "c7868012297fac37230c9b857680f48dacc7abcf264970caf04612293c07a7c4",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.list": {
+      "sourceHash": "a69db02fd79dd7fbff92c36cb38b01705905b622a1c320eda5b23b05df196884",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.notUsed": {
+      "sourceHash": "1662e4a59c1e769e2550630da737d4cd0cad93f9f07f9cb44f5ad52468bc489f",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.optional": {
+      "sourceHash": "59be71333c960fd08e7e4fe9862206d9355f0a9884121a5b50ef8b36efdfe4cf",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.placeholder": {
+      "sourceHash": "0f59aaa46f395e2c8f5417853f227da323f0b7577eac1b2fec5ee82f787b0c7c",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.quickAway": {
+      "sourceHash": "5205ebc8bba7c3a6700a88a1cc4a1838b23e659c2e53302d32abe61a9c75dc8b",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.quickGroupRide": {
+      "sourceHash": "eb0d3c26a37c8c81e3af449de93e932e9ea08c4446f3300409571d98e2c932ea",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.quickMaxTime": {
+      "sourceHash": "198d01b39bbd003462b0c1143afee83997f658cac67648621c0035178f78b0d4",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.quickNoHard": {
+      "sourceHash": "065f6d3897c00ead70e9c443a48ea3371f67723fd732cbc31d986ab186d5d0fe",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.readFailed": {
+      "sourceHash": "f0d2e0d3020c2d5fedff7bd79b5ce930a5972a6be3df489e70bc56c1a8dd11cd",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.reading": {
+      "sourceHash": "874bfa5bedd7464ddd430790262daee63cf29d3813fc17be1cdd71cef79790e2",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.remove": {
+      "sourceHash": "3ac1320cdc57a341a0e0abe9a10acd97b4b39d640ebd2503e9adf7b523f08916",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.seedAway": {
+      "sourceHash": "51f0303401713d11ee1673a24065bd4a6fcecab59e426f3f92cf9ff6019d3a42",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.seedGroupRide": {
+      "sourceHash": "c31b03f1d7c3b282d16f7da34f2fa0ae4baa16d3fbcebe43224e61e6984c2417",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.seedMaxTime": {
+      "sourceHash": "bde78b459d37254abeeb27a4c101900a5da5167761a5addd2901dbdc250bb98f",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.seedNoHard": {
+      "sourceHash": "f15cf28ccbe9497e976241de25b2d371dea3a7981c65e0cda343f013602e7070",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.skip": {
+      "sourceHash": "28d03596d24eeb4eab2d6fe21ca1cb95be7cb1fa6f92933db05e2cc4f4cdfa06",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.summaryLabel": {
+      "sourceHash": "6c7d9c6370b65310ebc174d706ddafc8ae6b115365f7ea3dd80e81628e4513fa",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.title": {
+      "sourceHash": "14a77bc7a2bca2b9e1425d962f713f4e7b19da13926d46e6727325f66bd6766e",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.updated_one": {
+      "sourceHash": "c87a9af51053a69fdcacadc4872bc9c449ca98d85994ce2f9cbfa1095b2ecbaa",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.limits.updated_other": {
+      "sourceHash": "4ea7b02a8c8d1ae57089165df4820b9ee637c87a097a21fa36f6f653874e8feb",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.base": {
+      "sourceHash": "7b47361aad19bb483aeab081a7df0a55f7cb0fdb3327efe6dd016e6353a17880",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.build": {
+      "sourceHash": "bdd254b65baac169f6ac50e8175ce6d930c1fcb086dec59808d3e0170ae2291d",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.easier_one": {
+      "sourceHash": "ca8051667975f44b48e94ca6798619b699d575f8607d7050a56050b0f695e20d",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.easier_other": {
+      "sourceHash": "9d0eb1f569fe671db20f8d4dba19889672bc906eb4f5c115a64a5b0fe7cf8d16",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.emphasis.aerobicDevelopment": {
+      "sourceHash": "4b60c5c6f85a65d07ac84c0d5f2de6c859327221c5b2b1236d49c6c57575ba4b",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.emphasis.baseBuilding": {
+      "sourceHash": "cae662172fd450bb0cd710a769079c05bfc5d8e35efa6576edc7d0377afdd4a2",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.emphasis.generalFitness": {
+      "sourceHash": "c879deae49a16cf323ed2e4a497bd642e8413947001f38bec95dd9cc6d360f32",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.emphasis.maintenance": {
+      "sourceHash": "8589c63b0943a62bfda9b35dccc71a30f5677386f6f7c644c3307465ce2cfa55",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.emphasis.racePrep": {
+      "sourceHash": "58d50e1d8d5e893e0f4ce35511dc8a5ce0212b90690468648afd7fd85e94a46d",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.emphasis.recovery": {
+      "sourceHash": "8c585378513f5f7a2e1456ee54042605fdb890392becefadd2ab180fd02fb341",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.emphasis.taper": {
+      "sourceHash": "db29c78e8073c6d85b98a24087c53497f49b86a9704a60a1424ceab46e561d64",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.emphasis.threshold": {
+      "sourceHash": "497e22fe854a24bcfb8aa568e454fa262cdb64a109e01dabf5793b46326144da",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.emphasis.vo2max": {
+      "sourceHash": "bd31efc2545ba725abcd2bb794f59e0ea95690df3966789992ab5e998b0c9e33",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.label_one": {
+      "sourceHash": "ee9916d5d7f33e0dd760dbf7ed87f0397f8f24472a48f7b43dde5161a18ed7ba",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.label_other": {
+      "sourceHash": "65664be9e421e511148e8de201f278c39cc8a5d9f33365282a70baaf25726da8",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.peak": {
+      "sourceHash": "a57feec7a920808a935c29765ab0ba932c38b0dd6b5ae455be46475ce40d9d2a",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.race": {
+      "sourceHash": "73134ce128291dc366b5bf3cf75c167846a2823f56705437694879de7b336e9a",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.range": {
+      "sourceHash": "fc715a468ebb67edf32ddb4115bd0eae581b7cbfd0d5fe9df1e8396af8edca0b",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.rangeFocus": {
+      "sourceHash": "081ec774319a4003c472aa37ca761fa9cf3e2336398db068c35fbbb968f7639c",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.segment": {
+      "sourceHash": "1390544a3bf850061249c7ac148dbf5199cdb63ed11d8c4d263cc8bb4ac6034f",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.taper": {
+      "sourceHash": "2c24492be48f5f2be62ab14db3ac5f06bf0de2a37dc47a53c7d8ff124e685958",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.then": {
+      "sourceHash": "17214f48a27d4dd9cceccb6df71ca04f77e16df0e931a37d2dcf86e20c22e35d",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.phases.title": {
+      "sourceHash": "b4b0b75a774761b3c63ac250507efbb7ca51383efec56f30eb4cde9f7de2d613",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.quick.longerWeekendRide": {
+      "sourceHash": "435cb90555b0ae76a7e148453de3bf1f4945eea9f1c9e75dde69b5c4059c288d",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.quick.oneLessHardDay": {
+      "sourceHash": "0a384d59d0baf66f96fc20e8190a0e78fda44200197b9a32906966f8d1a2b4fc",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.quick.startAWeekLater": {
+      "sourceHash": "a30c83c27cc180c2e2650522e3f8e73f913dcb9832b191f2e875db53d8e1da69",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.quick.title": {
+      "sourceHash": "71821977bebd5a29fec2bfd18e4e90248c71939cfd03d907dd816e6e5d9f1a41",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.rows.add": {
+      "sourceHash": "9fd728c66c9a256b121472dabf32a34317aed01d8427d70ec830289cf23a7cc8",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.rows.change": {
+      "sourceHash": "c0bf75bd78bf9572596720d596bd5a20a5b9145cde0fe50dec1e783cb184d69b",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.rows.changeGoal": {
+      "sourceHash": "a0b9366b439caeb6333a2a914eb1c3dfb3257e644969f0d751d7814749166b1b",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.rows.changeWeek": {
+      "sourceHash": "c364117e86e7ed2cf4e6aef033a1284b9c330b2aaa9f1e6ee2453dc9db5b5e7e",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.rows.goal": {
+      "sourceHash": "cdbf6975e8a35b0d03558be6822dfae166482c24fb86b0433f60e8167f5c91e4",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.rows.limits": {
+      "sourceHash": "dffb64dc70011ecf3ef3ad62cdd271f08f1b86601d7c2bc54f91978a32ca8cf4",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.rows.none": {
+      "sourceHash": "dc937b59892604f5a86ac96936cd7ff09e25f18ae6b758e8014a24c7fa039e91",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.rows.week": {
+      "sourceHash": "e78041ab51a818a22e2cfea6c15fe72e9e20092246f496f1670f7be3e42177a6",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.stepPrefix": {
+      "sourceHash": "5573ecfe53fa4ff36926f1f3ad970f984f4dc2a85275e9477d176f1333b4c881",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.stepStatus": {
+      "sourceHash": "502b997096728905d3fd8775084b7333673b946f109c5ee5b04a1561dc09d4f8",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.alsoUsed": {
+      "sourceHash": "cbb8d4630a0ca05581aa130334d1e20bb838474281749e08de74c6ed8fe3bdff",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.alsoUsedEstimate": {
+      "sourceHash": "17dede2ff68aae352f69723c0ac927556381556b822eedd10de66b538a0ea6ee",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.alsoUsedIntervals": {
+      "sourceHash": "9c3de57acb219e250c49aa905e5f1011326352e48500870130e664cfff602e7d",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.barHours": {
+      "sourceHash": "d5e470cca1e2c3baea30dab4e7f7a3102c9b75514deca45e54b2e6e05985c1dc",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.barsLabel": {
+      "sourceHash": "e8311e763a4efd5a4596706209a68856e405059d48c0c525d197c722f9be6f3c",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.baselineOccasional": {
+      "sourceHash": "a35d1a8f35b598abef7bc30aa9f5fe7c9f12d451f15998c4329415ee3ed12c28",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.baselineRegular": {
+      "sourceHash": "4c309043b4d6b0a54c7d5473888f480a1fa504712c144b577543fefbe5a0d8e6",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.baselineStartingAgain": {
+      "sourceHash": "f6672305ebe3be1aa261e7f52a2fa9a24f1e4ca05fa5712172274cb87314073c",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.days": {
+      "sourceHash": "5c50662a45fb9105b09d38bd3d9ed2fd2ff965e7ee3869d204b3b199fda5e606",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.daysSource_one": {
+      "sourceHash": "5d9c2e687b4c4386d55bd336722c4ecb54f0f11b6d8acdb0b6db6dc3a9053268",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.daysSource_other": {
+      "sourceHash": "5d9c2e687b4c4386d55bd336722c4ecb54f0f11b6d8acdb0b6db6dc3a9053268",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.empty": {
+      "sourceHash": "d4f85d36757c12f0c6dab57721287f327efbfc46ea8c0f820301067f8627fc0f",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.fineTune": {
+      "sourceHash": "34daaa8e3542a39681fa7738790f0610848e28e321e14a3732b19b8d7e6af4bf",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.flexible": {
+      "sourceHash": "afb3ef8fa82d6e3e089977afcd557c01f5e02525bfb4e634a82a2427ff8b237c",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.flexibleDetail": {
+      "sourceHash": "4bf43503fa1c14a55c6f89bc706d2ddb48928d9c59144169e6ef1bc8ff654a75",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.fromHistory": {
+      "sourceHash": "84fdfb6ad32cc6f38f5d383fcfe4cc456736b38ac79594f78f05fefddac4b77d",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.fromPreference": {
+      "sourceHash": "b13f858bd59bbc0ac41be058ed780c3f49e4c4e61a61dcddd85b519f67e8d066",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.hours": {
+      "sourceHash": "1314534752d6dea4f89c44434947bc0728368d3776afaaaaaa9dd602ed487f30",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.hoursSource": {
+      "sourceHash": "1770ea01f8eee57a6baf53d0f9359ca85ed2abae215b4484f9534e9b739e19fc",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.lately": {
+      "sourceHash": "8fdd3db0f7b30f2072c57a432b2095a876edbcc0a467e72fb98e9fe17fade796",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.less": {
+      "sourceHash": "ae5239ec63f28cd401ccd63e9f56e4ede8254a738a135ebcd33e844c18dd247f",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.longer": {
+      "sourceHash": "4630d87bbd22199ca29c89414c20e8a9f6518e6d622b89a080b16abb35eb8793",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.longest": {
+      "sourceHash": "81fd186b0c83c4c7ab3d4eeaba14a9504d2b89dd1994374f4642851183f0f375",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.longestSource": {
+      "sourceHash": "2f838a173936ee68f618fab8442867d61d3e877b64e72b833b08c9a9d8249463",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.looksRight": {
+      "sourceHash": "b36620e88908edfa5903c982b8282d125396d379e458f0aecae3e2f0b0163ed4",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.more": {
+      "sourceHash": "d47d7cb0e4f8fd2be5ee07826694c18917d83ca77d0a01698582d05f432db996",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.noHistory": {
+      "sourceHash": "fc69e0b331c6f3a97dd416cb04a4c57c7483522e966a93b700dcd2158ac1963b",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.ownWeek": {
+      "sourceHash": "e5c0607593dbd16685ddfa5ba2cd876c3bce944e0fde4986569b54297c1e2853",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.presetDetail": {
+      "sourceHash": "162ece58d3884ef1152a795fb8bff0596591ac4ef83b442d81730446cae64dda",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.presetTitle_one": {
+      "sourceHash": "f2170d065552e69627ebf35017d05ea3d8a1121c35492ea17760b611d53e6050",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.presetTitle_other": {
+      "sourceHash": "666abc7f6fb815161a1efa33e0b18dbbe0f77ae9cf371c1e8713105632ce6bc0",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.setOwn": {
+      "sourceHash": "4a03e0424e1f22f58ee27506455317277f93128a56d4185a9aa50bbc553fe8fa",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.setOwnDetail": {
+      "sourceHash": "a8580a2c72103250d4c44b6a1e23027530e670123e1cd439f96cb1829c23203f",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.shorter": {
+      "sourceHash": "3deba4ef191117f581036be16c2e32b784bcbd6fdd6c5d6409cf5149a6796b58",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.startingWeek": {
+      "sourceHash": "cf61fe607a0f0c8e014c6f474f69bd4191aa581ae0859f82910c37f242b1b2df",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.week.title": {
+      "sourceHash": "1a5442b93567c420d66c478a99b86e784d02b3bc86410cb4d0d92903e840d3b3",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.weeks.anyDay": {
+      "sourceHash": "cff7bafe7476ad1b47cf3885584176560082b700950a6c22ab86f2f1dc040734",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.weeks.heading": {
+      "sourceHash": "12c638b38b40ba0f1467d3515a5cbb25b2e3d806074961e6ad7da11a0170e69e",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.weeks.meta": {
+      "sourceHash": "80906cf92d7704849faccaf23c63921805df266f4cac59ddcdaacb62b72ff064",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.weeks.showAll_one": {
+      "sourceHash": "0904b44cb28feaa05aae0538f4fbf10d3279a3dcdc4df94ab8a9fc8a175eb28d",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.weeks.showAll_other": {
+      "sourceHash": "2b66c39e74588b355a551179fb2e05e1f687e359c246b2120deeea1dff75add1",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.weeks.showFewer": {
+      "sourceHash": "4848798f419e3bb2bf3dda8525f809e6152745ff05e475a63da5c6fe2fb6acee",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.weekSummaryFlexible": {
+      "sourceHash": "13a7f22d70319239b1c7e2b2cc67de7723ed0f903e2d57d0b5222d0202ec6b40",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.workout.repeat": {
+      "sourceHash": "c39ef7a27233d6972b74735225e7d20ed66a16ff2f115d0651a51d01e4a8b464",
+      "translatedBy": "model"
+    },
+    "chat.planCreation.workout.steady": {
+      "sourceHash": "a39fe54998bbe4168598ad0800b1fb91074152e4a14b8a03af3a10c9217cb4de",
+      "translatedBy": "model"
+    },
     "plan.calendar.workout.byFeel": {
       "sourceHash": "bdb168c48da281e639ca9d0614e19e3d39d357da56b4cdb3c8c535a08ad777b3",
       "translatedBy": "model"
@@ -9266,6 +10082,14 @@
     },
     "settings.privacy.usage.managedNoCheckIn": {
       "sourceHash": "23c398b3060c2ca27aae0686d1bd15f66a0bb28bf357fb9a0e15a043721383e5",
+      "translatedBy": "model"
+    },
+    "settings.privacy.sent.planSteps": {
+      "sourceHash": "bb9b9bffec08263e9068a7c84c3276678a6c402a652162801d30aab3e1696ac6",
+      "translatedBy": "model"
+    },
+    "settings.privacy.sent.planWeek": {
+      "sourceHash": "24df1590977fe6eb6640603f3bc22442d9746a7173b9262e1887cf8dda6cbeae",
       "translatedBy": "model"
     }
   }

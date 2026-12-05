@@ -45,6 +45,7 @@ function HistoryBars(props: {
     <div
       role="img"
       aria-label={say("chat.planCreation.week.barsLabel", {
+        weeks: props.text.historyWeeks,
         hours: props.text.calendar.list(hours),
       })}
       data-parity="week.bars"
