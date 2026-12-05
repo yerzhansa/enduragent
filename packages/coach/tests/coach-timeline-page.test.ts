@@ -12,6 +12,7 @@ import {
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { SqliteConversationStore } from "../src/coach-timeline/sqlite-conversation-store.js";
+import { ConversationCompactionScheduler } from "@enduragent/engine";
 import { readTimelinePage } from "../src/coach-timeline/timeline-page.js";
 
 const stores: ReturnType<typeof openSqliteStorage>[] = [];
@@ -155,6 +156,10 @@ describe("readTimelinePage", () => {
 
     const conversation = await SqliteConversationStore.open({
       repository,
+      compaction: new ConversationCompactionScheduler({
+        localDay: () => "1998-03-02",
+        onError: () => undefined,
+      }),
       timezone: () => "UTC",
       now: () => 0,
     });

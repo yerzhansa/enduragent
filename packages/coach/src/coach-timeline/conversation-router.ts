@@ -10,7 +10,7 @@ export function routeConversationStore(jsonl: Port, timeline: SqliteConversation
   const isTimeline = (chatId: string): boolean => chatId === TIMELINE_CHAT_ID;
   const routed: Port = {
     hasSession: (chatId) => (isTimeline(chatId) ? timeline.hasSession() : jsonl.hasSession(chatId)),
-    historyIsAppendOnly: (chatId) => isTimeline(chatId),
+    conversationContext: timeline.context,
     load: (chatId) => (isTimeline(chatId) ? timeline.load() : jsonl.load(chatId)),
     appendTurn: (
       chatId: string,

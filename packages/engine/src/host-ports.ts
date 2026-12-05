@@ -1,4 +1,5 @@
 import type { WorkoutPreparationPort } from "./workout-change-sets.js";
+import type { ConversationContextPort } from "./agent/conversation-context.js";
 import type {
   AttachmentCapabilitiesReadModel,
   AthleteState,
@@ -141,7 +142,7 @@ export type MaybePromise<T> = T | Promise<T>;
 
 export interface ChatStorePort {
   hasSession(chatId: string): boolean;
-  historyIsAppendOnly?(chatId: string): boolean;
+  readonly conversationContext?: ConversationContextPort;
   load(chatId: string): MaybePromise<{ messages: ModelMessage[]; lastMessageTime: string | null }>;
   appendTurn(
     chatId: string,
