@@ -1,6 +1,11 @@
 import type { AthleteState } from "@enduragent/coach-contract";
 import type { DesktopFixtureScript } from "./desktop-fixture.js";
 import { PLAN_QA_ATHLETE_STATE } from "./inspection-athlete-states.js";
+import {
+  DONE_CONVERSATION_MIGRATION,
+  EMPTY_CONVERSATION_HISTORY,
+  EMPTY_TIMELINE_PAGE,
+} from "./timeline-pages.js";
 
 function response(value: unknown): readonly string[] {
   return [JSON.stringify(value)];
@@ -51,9 +56,9 @@ export function createBaseFixtureScript(
       if (method === "getChatQueue") return response({ schemaVersion: 1, revision: 0, items: [] });
       if (method === "hasSession") return response({ hasSession: false });
       if (method === "getCoachDecision") return response({ decision: null });
-      if (method === "getTranscriptPage") {
-        return response({ schemaVersion: 1, status: "page", turns: [], nextCursor: null });
-      }
+      if (method === "getTimelinePage") return response(EMPTY_TIMELINE_PAGE);
+      if (method === "getConversationMigration") return response(DONE_CONVERSATION_MIGRATION);
+      if (method === "getConversationHistory") return response(EMPTY_CONVERSATION_HISTORY);
       if (method === "getSpendSummary") {
         return response({
           schemaVersion: 1,

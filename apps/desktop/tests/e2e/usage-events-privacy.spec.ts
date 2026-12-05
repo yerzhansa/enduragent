@@ -123,7 +123,7 @@ function navigation(page: Page): Locator {
   return page.getByRole("navigation", { name: "Main navigation" });
 }
 
-async function openPage(page: Page, name: "Coach" | "Past chats" | "Settings"): Promise<void> {
+async function openPage(page: Page, name: "Coach" | "Calendar" | "Settings"): Promise<void> {
   await navigation(page).getByRole("button", { name, exact: true }).click();
   await expect(page.getByRole("heading", { name, exact: true }).first()).toBeVisible();
 }
@@ -227,7 +227,7 @@ test.describe("usage notice after setup", () => {
   }) => {
     const { page } = chatDesktop;
     const card = noticeCard(page);
-    await openPage(page, "Past chats");
+    await openPage(page, "Calendar");
     await openPage(page, "Coach");
     const turnOff = card.getByRole("button", { name: "Turn off" });
     await expectClickable(turnOff);
@@ -247,7 +247,7 @@ test.describe("usage notice after setup", () => {
     await expect(page.locator("[data-settings-privacy]")).toContainText(
       "Off. Only a daily check-in is still sent: the app version, your OS and a random ID.",
     );
-    await openPage(page, "Past chats");
+    await openPage(page, "Calendar");
     await openPage(page, "Coach");
     await expectNothingSent(page, recorder);
   });
@@ -312,7 +312,7 @@ for (const [variable, value] of [
       await expect(toggle).not.toBeChecked();
       await expect(page.locator("[data-usage-notice]")).toHaveCount(0);
 
-      await openPage(page, "Past chats");
+      await openPage(page, "Calendar");
       await openPage(page, "Coach");
       await expectNothingSent(page, recorder);
     });

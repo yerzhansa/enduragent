@@ -8,7 +8,7 @@ import {
   COACH_RPC_METHOD_REGISTRY,
   CoachDecisionReadModelSchema,
   CoachTurnEventNotificationEnvelopeSchema,
-  GetTranscriptPageRpcResultSchema,
+  GetTimelinePageRpcResultSchema,
   PROTOCOL_VERSION,
   RequestUserDecisionInputSchema,
   RequestUserDecisionResultSchema,
@@ -127,36 +127,40 @@ describe("coach decision wire contract", () => {
     ).toBe(true);
   });
 
-  it("keeps v1 transcript pages and accepts ordered v2 decision entries", () => {
-    expect(
-      GetTranscriptPageRpcResultSchema.parse({
-        schemaVersion: 1,
-        status: "page",
-        turns: [],
-        nextCursor: null,
-      }),
-    ).toEqual({ schemaVersion: 1, status: "page", turns: [], nextCursor: null });
-    const parsed = GetTranscriptPageRpcResultSchema.parse({
-      schemaVersion: 2,
+  it("carries decision entries on a timeline page, including one a migrated reset abandoned", () => {
+    const page = {
+      schemaVersion: 1,
       status: "page",
-      turns: [],
-      entries: [
+      items: [
         {
-          kind: "decision-requested",
-          recordedAt: "2026-08-24T00:00:00.000Z",
-          athleteText: "Should I keep tomorrow's tempo session?",
-          decision,
+          seq: 1,
+          localDay: "2026-08-24",
+          entry: {
+            kind: "decision-requested",
+            recordedAt: "2026-08-24T00:00:00.000Z",
+            athleteText: "Should I keep tomorrow's tempo session?",
+            decision,
+          },
+        },
+        {
+          seq: 2,
+          localDay: "2026-08-24",
+          entry: {
+            kind: "decision-abandoned",
+            recordedAt: "2026-08-24T04:00:00.000Z",
+            decisionId: decision.decisionId,
+            reason: "new_conversation",
+          },
         },
       ],
-      nextCursor: null,
-    });
-    expect(parsed.schemaVersion).toBe(2);
-    if (parsed.schemaVersion !== 2) throw new Error("Expected decision transcript page.");
-    expect(parsed.entries).toHaveLength(1);
+      reachedStart: true,
+      reachedEnd: true,
+    };
+    expect(GetTimelinePageRpcResultSchema.parse(page)).toEqual(page);
   });
 
-  it("projects resume completion explicitly at protocol 41", () => {
-    expect(PROTOCOL_VERSION).toBe(41);
+  it("projects resume completion explicitly at protocol 42", () => {
+    expect(PROTOCOL_VERSION).toBe(42);
     expect(
       ResumeCoachDecisionRpcResultSchema.parse({
         resumed: true,

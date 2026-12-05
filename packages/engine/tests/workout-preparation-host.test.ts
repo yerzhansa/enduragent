@@ -285,7 +285,7 @@ describe("workout preparation at the Engine host boundary", () => {
       "I couldn't prepare this workout review. No changes were applied.",
       "I couldn't prepare this workout review. No changes were applied.",
     ]);
-    const stored = JSON.stringify(value.chatStore.load("chat-1").messages);
+    const stored = JSON.stringify((await value.chatStore.load("chat-1")).messages);
     expect(stored).toContain("I couldn't prepare this workout review");
     expect(stored).not.toContain("review is ready");
     expect(stored).not.toContain("definitely ready");
@@ -306,7 +306,7 @@ describe("workout preparation at the Engine host boundary", () => {
     expect(value.chatCalls[1]?.tools).toBeUndefined();
     expect(value.mutate).toHaveBeenCalledTimes(1);
     expect(value.prepare).not.toHaveBeenCalled();
-    const stored = JSON.stringify(value.chatStore.load("chat-1").messages);
+    const stored = JSON.stringify((await value.chatStore.load("chat-1")).messages);
     expect(stored).toContain("I saved your information");
     expect(stored).not.toContain("workout review is ready");
   });
@@ -343,7 +343,7 @@ describe("workout preparation at the Engine host boundary", () => {
       expect(value.settleTurn).toHaveBeenCalledWith(
         expect.objectContaining({ outcome: "abandon" }),
       );
-      const stored = JSON.stringify(value.chatStore.load("chat-1").messages);
+      const stored = JSON.stringify((await value.chatStore.load("chat-1")).messages);
       expect(stored).toContain("I saved your information, but couldn't verify my response");
       expect(stored).not.toContain("workout review is ready");
       expect(stored).not.toContain("couldn't prepare the workout review");
@@ -393,7 +393,9 @@ describe("workout preparation at the Engine host boundary", () => {
     expect(value.prepare).not.toHaveBeenCalled();
     expect(value.mutate).not.toHaveBeenCalled();
     expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "abandon" }));
-    expect(JSON.stringify(value.chatStore.load("chat-1").messages)).not.toContain(recoveredAdvice);
+    expect(JSON.stringify((await value.chatStore.load("chat-1")).messages)).not.toContain(
+      recoveredAdvice,
+    );
   });
 
   it("does not persist an unverified workout claim from tool-free summary recovery", async () => {
@@ -413,7 +415,7 @@ describe("workout preparation at the Engine host boundary", () => {
     );
     expect(value.chatCalls).toHaveLength(5);
     expect(value.prepare).not.toHaveBeenCalled();
-    const stored = JSON.stringify(value.chatStore.load("chat-1").messages);
+    const stored = JSON.stringify((await value.chatStore.load("chat-1")).messages);
     expect(stored).not.toContain("workout review is ready");
     expect(stored).not.toContain("definitely ready");
   });
@@ -513,7 +515,7 @@ describe("workout preparation at the Engine host boundary", () => {
       chatId: "chat-1",
       text: "",
     });
-    expect(JSON.stringify(value.chatStore.load("chat-1").messages)).not.toContain(
+    expect(JSON.stringify((await value.chatStore.load("chat-1")).messages)).not.toContain(
       "review is ready",
     );
   });
@@ -1209,7 +1211,7 @@ describe("workout preparation at the Engine host boundary", () => {
       expect(value.settleTurn).toHaveBeenCalledWith(
         expect.objectContaining({ outcome: "abandon" }),
       );
-      expect(JSON.stringify(value.chatStore.load("chat-1").messages)).not.toContain(
+      expect(JSON.stringify((await value.chatStore.load("chat-1")).messages)).not.toContain(
         "workout review is ready",
       );
     },
@@ -1235,7 +1237,9 @@ describe("workout preparation at the Engine host boundary", () => {
     expect(value.chatCalls).toHaveLength(2);
     expect(value.prepare).toHaveBeenCalledTimes(1);
     expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "abandon" }));
-    expect(JSON.stringify(value.chatStore.load("chat-1").messages)).not.toContain(explanation);
+    expect(JSON.stringify((await value.chatStore.load("chat-1")).messages)).not.toContain(
+      explanation,
+    );
   });
 
   it("refuses a retry in the same turn after an explicitly incomplete submission", async () => {

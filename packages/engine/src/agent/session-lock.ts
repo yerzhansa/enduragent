@@ -1,12 +1,24 @@
-const locks = new Map<string, Promise<void>>();
+const tails = new Map<string, Promise<unknown>>();
+const holders = new Map<string, number>();
+
+function leave(chatId: string): void {
+  const count = (holders.get(chatId) ?? 1) - 1;
+  if (count === 0) holders.delete(chatId);
+  else holders.set(chatId, count);
+}
 
 export async function withSessionLock<T>(chatId: string, fn: () => Promise<T>): Promise<T> {
-  const prev = locks.get(chatId) ?? Promise.resolve();
-  const next = prev.then(fn, fn);
-  locks.set(chatId, next.then(() => {}, () => {}));
+  const previous = tails.get(chatId) ?? Promise.resolve();
+  holders.set(chatId, (holders.get(chatId) ?? 0) + 1);
+  const next = previous.then(fn).finally(() => leave(chatId));
+  tails.set(chatId, Promise.allSettled([next]));
   return next;
 }
 
-export function drainSessionLocks(): Promise<void> {
-  return Promise.all(locks.values()).then(() => {});
+export function isSessionLockHeld(chatId: string): boolean {
+  return holders.has(chatId);
+}
+
+export async function drainSessionLocks(): Promise<void> {
+  await Promise.all(tails.values());
 }
