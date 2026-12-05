@@ -150,7 +150,11 @@ function fixture(
         const responseText =
           (await input.respond?.(request.options, chatCalls.length)) ??
           input.responses?.[chatCalls.length - 1] ??
-          (request.options.tools === undefined ? "no_preparation_required" : "Review prepared.");
+          (request.options.tools === undefined
+            ? request.options.system?.includes("preparation_receipt=declined") === true
+              ? "false_claim"
+              : "no_preparation_required"
+            : "Review prepared.");
         if (input.streamText === true) request.options.onTextDelta?.(responseText);
         return {
           text: responseText,
@@ -1132,7 +1136,7 @@ describe("workout preparation at the Engine host boundary", () => {
     const explanation =
       "You already have a pending workout proposal. Should I revise or replace it?";
     const value = fixture({
-      responses: [explanation, "no_preparation_required"],
+      responses: [explanation, "honest_explanation"],
       run: async (options) => {
         await expect(call(options)).resolves.toMatchObject({ data: { kind: "refused" } });
       },
@@ -1156,7 +1160,7 @@ describe("workout preparation at the Engine host boundary", () => {
     const explanation =
       "I couldn't prepare Thursday's workout because the pending target no longer exists.";
     const value = fixture({
-      responses: [explanation, "no_preparation_required"],
+      responses: [explanation, "honest_explanation"],
       run: async (options) => {
         await call(options, { incomplete: true });
       },
@@ -1193,7 +1197,7 @@ describe("workout preparation at the Engine host boundary", () => {
     "blocks a false ready claim after $name preparation without issuing a correction generation",
     async ({ args, prepareResult }) => {
       const value = fixture({
-        responses: ["Your workout review is ready.", "requires_preparation"],
+        responses: ["Your workout review is ready.", "false_claim"],
         run: async (options) => {
           await call(options, args);
         },
@@ -1215,4 +1219,49 @@ describe("workout preparation at the Engine host boundary", () => {
       );
     },
   );
+
+  it("uses the generic protocol failure when declined reply assessment is malformed", async () => {
+    const explanation =
+      "You already have a pending workout proposal. Should I revise or replace it?";
+    const value = fixture({
+      responses: [explanation, "no_preparation_required"],
+      run: async (options) => {
+        await expect(call(options)).resolves.toMatchObject({ data: { kind: "refused" } });
+      },
+    });
+    value.prepare.mockResolvedValueOnce({
+      kind: "refused",
+      message: "A proposal is already pending.",
+    });
+
+    await expect(value.agent.chat("chat-1", "Add an easy ride tomorrow")).resolves.toBe(
+      "The coaching response could not be verified. Please try again.",
+    );
+    expect(value.chatCalls).toHaveLength(2);
+    expect(value.prepare).toHaveBeenCalledTimes(1);
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "abandon" }));
+    expect(JSON.stringify(value.chatStore.load("chat-1").messages)).not.toContain(explanation);
+  });
+
+  it("refuses a retry in the same turn after an explicitly incomplete submission", async () => {
+    const value = fixture({
+      responses: ["Your workout review is ready."],
+      run: async (options) => {
+        await call(options, { incomplete: true });
+        await expect(call(options)).resolves.toMatchObject({
+          data: {
+            kind: "refused",
+            message: "Submit the complete workout set once per turn.",
+          },
+        });
+      },
+    });
+
+    await expect(value.agent.chat("chat-1", "Prepare")).resolves.toBe(
+      "I couldn't prepare this workout review. No changes were applied.",
+    );
+    expect(value.chatCalls).toHaveLength(1);
+    expect(value.prepare).toHaveBeenCalledTimes(1);
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "abandon" }));
+  });
 });

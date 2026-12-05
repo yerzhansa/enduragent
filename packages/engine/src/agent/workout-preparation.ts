@@ -24,20 +24,46 @@ export type WorkoutPreparationAttempt =
   | { readonly kind: "declined" }
   | { readonly kind: "failed" };
 
+type PreparationPhase =
+  | { readonly kind: "untouched" }
+  | { readonly kind: "pre_stage_error" }
+  | { readonly kind: "declined"; readonly allowRetry: boolean }
+  | { readonly kind: "staged"; readonly failureCountAtStaging: number }
+  | { readonly kind: "tainted" };
+
 type PreparationTurn = {
-  attempt: WorkoutPreparationAttempt;
+  phase: PreparationPhase;
   completion: { kind: "pending" | "failed" } | { kind: "completed"; budget: TurnBudget };
   closed: boolean;
   settled: boolean;
-  staged: boolean;
-  tainted: boolean;
   inFlightPreparation: boolean;
   preStageAttempts: number;
   hadUnrelatedToolError: boolean;
-  failureCountAtStaging: number | null;
   submittedToHost: boolean;
   calls: Promise<unknown>[];
 };
+
+function attemptForPhase(phase: PreparationPhase): WorkoutPreparationAttempt {
+  switch (phase.kind) {
+    case "untouched":
+      return { kind: "untouched" };
+    case "staged":
+      return { kind: "prepared" };
+    case "declined":
+      return { kind: "declined" };
+    case "pre_stage_error":
+    case "tainted":
+      return { kind: "failed" };
+  }
+}
+
+function isPreparationClosed(phase: PreparationPhase): boolean {
+  return (
+    phase.kind === "staged" ||
+    phase.kind === "tainted" ||
+    (phase.kind === "declined" && !phase.allowRetry)
+  );
+}
 
 export class WorkoutPreparationTurns {
   private preparationToolName: string | undefined;
@@ -55,16 +81,13 @@ export class WorkoutPreparationTurns {
 
   begin(context: TurnContext, signal: AbortSignal): WorkoutPreparationSession {
     const turn: PreparationTurn = {
-      attempt: { kind: "untouched" },
+      phase: { kind: "untouched" },
       completion: { kind: "pending" },
       closed: false,
       settled: false,
-      staged: false,
-      tainted: false,
       inFlightPreparation: false,
       preStageAttempts: 0,
       hadUnrelatedToolError: false,
-      failureCountAtStaging: null,
       submittedToHost: false,
       calls: [],
     };
@@ -81,8 +104,7 @@ export class WorkoutPreparationTurns {
         }
       },
       fail: () => {
-        turn.tainted = true;
-        turn.attempt = { kind: "failed" };
+        turn.phase = { kind: "tainted" };
         turn.completion = { kind: "failed" };
       },
       close: () => this.settle(context, signal),
@@ -96,16 +118,20 @@ export class WorkoutPreparationTurns {
       context === undefined ||
       turn === undefined ||
       turn.settled ||
-      turn.staged ||
-      turn.tainted ||
-      turn.completion.kind === "failed"
+      turn.completion.kind === "failed" ||
+      isPreparationClosed(turn.phase)
     ) {
       return { kind: "refused", message: "Workout preparation is unavailable for this turn." };
     }
     if (preparation.kind === "incomplete") {
-      turn.attempt = { kind: "declined" };
+      turn.phase = { kind: "declined", allowRetry: false };
       turn.completion = { kind: "failed" };
-      turn.tainted = true;
+      turn.submittedToHost = true;
+      return this.port.prepare({
+        chatId: context.chatId,
+        turnId: context.turnId,
+        preparation,
+      });
     }
     turn.submittedToHost = true;
     const result = await this.port.prepare({
@@ -113,18 +139,15 @@ export class WorkoutPreparationTurns {
       turnId: context.turnId,
       preparation,
     });
-    if (preparation.kind === "incomplete") {
+    if (turn.phase.kind === "tainted") {
       return result;
     }
-    if (result.kind === "prepared" && !turn.tainted) {
-      turn.staged = true;
-      turn.attempt = { kind: "prepared" };
-      turn.failureCountAtStaging = context.toolExecution.failureCount;
-    } else if (result.kind === "refused" && !turn.tainted) {
-      turn.attempt = { kind: "declined" };
+    if (result.kind === "prepared") {
+      turn.phase = { kind: "staged", failureCountAtStaging: context.toolExecution.failureCount };
+    } else if (result.kind === "refused") {
+      turn.phase = { kind: "declined", allowRetry: true };
     } else {
-      turn.tainted = true;
-      turn.attempt = { kind: "failed" };
+      turn.phase = { kind: "tainted" };
       turn.completion = { kind: "failed" };
     }
     return result;
@@ -144,13 +167,11 @@ export class WorkoutPreparationTurns {
         }
         if (isPreparation) {
           if (
-            turn.staged ||
-            turn.tainted ||
             turn.inFlightPreparation ||
+            isPreparationClosed(turn.phase) ||
             ++turn.preStageAttempts > MAX_PRE_STAGE_PREPARATION_ATTEMPTS
           ) {
-            turn.tainted = true;
-            turn.attempt = { kind: "failed" };
+            turn.phase = { kind: "tainted" };
             turn.completion = { kind: "failed" };
             return Promise.resolve({
               kind: "refused",
@@ -160,14 +181,13 @@ export class WorkoutPreparationTurns {
           turn.inFlightPreparation = true;
         }
         const recordToolError = (): void => {
-          if (turn.staged || turn.tainted) {
-            turn.tainted = true;
-            turn.attempt = { kind: "failed" };
+          if (turn.phase.kind === "staged" || turn.phase.kind === "tainted") {
+            turn.phase = { kind: "tainted" };
             turn.completion = { kind: "failed" };
             return;
           }
           if (isPreparation) {
-            turn.attempt = { kind: "untouched" };
+            turn.phase = { kind: "pre_stage_error" };
           } else {
             turn.hadUnrelatedToolError = true;
           }
@@ -195,14 +215,6 @@ export class WorkoutPreparationTurns {
     };
   }
 
-  private hasPostStagingFailure(turn: PreparationTurn, context: TurnContext): boolean {
-    return (
-      turn.staged &&
-      turn.failureCountAtStaging !== null &&
-      context.toolExecution.failureCount > turn.failureCountAtStaging
-    );
-  }
-
   private attemptedPreparation(turn: PreparationTurn, context: TurnContext): boolean {
     return (
       turn.preStageAttempts > 0 ||
@@ -215,22 +227,17 @@ export class WorkoutPreparationTurns {
     const turn = this.turns.get(context);
     if (turn === undefined) return { kind: "failed" };
     await Promise.allSettled(turn.calls);
-    if (this.hasPostStagingFailure(turn, context)) {
-      turn.tainted = true;
-      turn.attempt = { kind: "failed" };
-      turn.completion = { kind: "failed" };
-      return turn.attempt;
-    }
     if (
-      !turn.staged &&
-      this.attemptedPreparation(turn, context) &&
-      turn.attempt.kind === "untouched"
+      turn.phase.kind === "staged" &&
+      context.toolExecution.failureCount > turn.phase.failureCountAtStaging
     ) {
-      turn.tainted = true;
-      turn.attempt = { kind: "failed" };
+      turn.phase = { kind: "tainted" };
+      turn.completion = { kind: "failed" };
+    } else if (turn.phase.kind === "untouched" && this.attemptedPreparation(turn, context)) {
+      turn.phase = { kind: "pre_stage_error" };
       turn.completion = { kind: "failed" };
     }
-    return turn.attempt;
+    return attemptForPhase(turn.phase);
   }
 
   private async settle(context: TurnContext, signal: AbortSignal): Promise<void> {
@@ -239,8 +246,12 @@ export class WorkoutPreparationTurns {
     turn.closed = true;
     await this.inspect(context);
     turn.settled = true;
-    if (!turn.staged && this.attemptedPreparation(turn, context) && !turn.submittedToHost) {
-      turn.tainted = true;
+    if (
+      turn.phase.kind !== "staged" &&
+      this.attemptedPreparation(turn, context) &&
+      !turn.submittedToHost
+    ) {
+      turn.phase = { kind: "tainted" };
       turn.completion = { kind: "failed" };
       await this.port.prepare({
         chatId: context.chatId,
@@ -251,20 +262,20 @@ export class WorkoutPreparationTurns {
         },
       });
     }
-    const cleanOutcome = turn.staged
-      ? !this.hasPostStagingFailure(turn, context)
-      : !context.toolExecution.failed &&
-        !turn.hadUnrelatedToolError &&
-        turn.attempt.kind !== "declined";
+    const cleanPhase =
+      (turn.phase.kind === "staged" &&
+        context.toolExecution.failureCount === turn.phase.failureCountAtStaging) ||
+      (turn.phase.kind === "untouched" &&
+        context.toolExecution.failureCount === 0 &&
+        !turn.hadUnrelatedToolError);
     await this.port.settleTurn({
       chatId: context.chatId,
       turnId: context.turnId,
       outcome:
-        !turn.tainted &&
         turn.completion.kind === "completed" &&
         turn.completion.budget.remainingMs() > 0 &&
         !signal.aborted &&
-        cleanOutcome
+        cleanPhase
           ? "commit"
           : "abandon",
     });

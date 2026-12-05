@@ -43,7 +43,6 @@ export interface TurnContext {
   readonly readToolCache: Map<string, unknown>;
   readonly turnWrites: TurnWriteRecord;
   readonly toolExecution: {
-    failed: boolean;
     failureCount: number;
     readonly failedTools: Set<string>;
   };
@@ -85,7 +84,7 @@ export function createTurnContext({
     athleteText,
     readToolCache: new Map<string, unknown>(),
     turnWrites: { writesCommitted: 0 },
-    toolExecution: { failed: false, failureCount: 0, failedTools: new Set() },
+    toolExecution: { failureCount: 0, failedTools: new Set() },
     provenance: { value: EMPTY_PROVENANCE },
     referenceProvenance,
     decision: { requested: null, fallbackText: null },
@@ -108,7 +107,6 @@ export function getTurnContext(options: unknown): TurnContext | undefined {
 export function markTurnToolFailure(context: unknown, toolName: string): void {
   const turn = getTurnContext({ experimental_context: context });
   if (turn !== undefined) {
-    turn.toolExecution.failed = true;
     turn.toolExecution.failureCount += 1;
     turn.toolExecution.failedTools.add(toolName);
   }

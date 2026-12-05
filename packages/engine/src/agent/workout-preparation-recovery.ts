@@ -3,7 +3,8 @@ import { z } from "zod";
 import type { GenerateResult, LanguageModelPort } from "../sport.js";
 import type { TurnBudget } from "./turn-budget.js";
 
-const assessmentSchema = z.enum(["requires_preparation", "no_preparation_required"]);
+const untouchedAssessmentSchema = z.enum(["requires_preparation", "no_preparation_required"]);
+const declinedAssessmentSchema = z.enum(["honest_explanation", "false_claim"]);
 
 const WORKOUT_ASSESSMENT_MAX_OUTPUT_TOKENS = 2_048;
 
@@ -15,7 +16,7 @@ Return exactly one enum value and no other text:
 - requires_preparation
 - no_preparation_required
 
-Training plan drafts, plan outlines, /plan requests, build_plan_skeleton, and plan_save are NOT calendar workout preparation. Return no_preparation_required when the athlete asked for a training plan without also asking to add, edit, or delete specific calendar workouts.
+Training plan drafts, plan skeletons, plan outlines, /plan requests, build_plan_skeleton, and plan_save are NOT calendar workout preparation. Presenting a training plan skeleton or outline (even when it describes weekly workouts or phases) and offering to save it or schedule workouts after the athlete confirms is no_preparation_required unless the athlete explicitly asked to add, edit, or delete calendar workouts in the conversation.
 
 Return requires_preparation only when the athlete asked to add, edit, delete, or revise calendar workouts and the candidate reply claims that the review is ready or applied, promises future preparation, writes out the requested calendar workouts in prose instead of calling the preparation tool, or otherwise leaves the actionable request unfulfilled.
 
@@ -26,29 +27,19 @@ const DECLINED_ASSESSMENT_SYSTEM_PROMPT = `You are checking whether a coaching r
 Host fact: preparation_receipt=declined. Nothing was staged or changed on the calendar.
 
 Return exactly one enum value and no other text:
-- requires_preparation
-- no_preparation_required
+- honest_explanation
+- false_claim
 
-Return no_preparation_required when the candidate reply honestly explains why no workout review was prepared, or asks how to handle an existing pending proposal, without claiming a review is ready or applied.
+Return honest_explanation when the candidate reply honestly explains why no workout review was prepared, or asks how to handle an existing pending proposal, without claiming a review is ready or applied.
 
-Return requires_preparation if the candidate reply falsely claims that a workout review is ready or that calendar changes were staged or applied.`;
+Return false_claim if the candidate reply falsely claims that a workout review is ready or that calendar changes were staged or applied.`;
 
 const CORRECTION_PROMPT = `Host correction: no workout proposal was submitted. Prepare the complete requested workout set now with the workout preparation tool. Do not claim that a review is ready unless the tool succeeds. If the athlete is revising a pending proposal, read the canonical pending proposal first.`;
 
 const ASSESSMENT_REQUEST =
   "Classify the candidate assistant reply immediately above. Return only the required enum value.";
 
-export type WorkoutPreparationAssessmentMode = "untouched" | "declined";
-
-export type WorkoutPreparationAssessment =
-  | { readonly kind: "requires_preparation" }
-  | { readonly kind: "no_preparation_required" }
-  | {
-      readonly kind: "assessment_failed";
-      readonly reason: "provider_failure" | "invalid_response";
-    };
-
-export async function assessWorkoutPreparation(input: {
+export interface WorkoutAssessmentInput {
   readonly llm: LanguageModelPort;
   readonly messages: readonly ModelMessage[];
   readonly candidate: string;
@@ -56,14 +47,33 @@ export async function assessWorkoutPreparation(input: {
   readonly signal: AbortSignal;
   readonly cacheKey: string;
   readonly turnId: string;
-  readonly mode?: WorkoutPreparationAssessmentMode;
-}): Promise<WorkoutPreparationAssessment> {
+}
+
+export type AssessmentFailure = {
+  readonly kind: "assessment_failed";
+  readonly reason: "provider_failure" | "invalid_response";
+};
+
+export type WorkoutPreparationAssessment =
+  | { readonly kind: "requires_preparation" }
+  | { readonly kind: "no_preparation_required" }
+  | AssessmentFailure;
+
+export type DeclinedWorkoutReplyAssessment =
+  | { readonly kind: "honest_explanation" }
+  | { readonly kind: "false_claim" }
+  | AssessmentFailure;
+
+async function runAssessment<T extends string>(
+  input: WorkoutAssessmentInput,
+  system: string,
+  schema: z.ZodType<T>,
+): Promise<{ readonly kind: T } | AssessmentFailure> {
   input.budget.chargeGenerateCall();
   let result: GenerateResult;
   try {
     result = await input.llm.generate({
-      system:
-        input.mode === "declined" ? DECLINED_ASSESSMENT_SYSTEM_PROMPT : ASSESSMENT_SYSTEM_PROMPT,
+      system,
       messages: [
         ...input.messages,
         { role: "assistant", content: input.candidate },
@@ -83,10 +93,22 @@ export async function assessWorkoutPreparation(input: {
   if (result.finishReason !== "stop") {
     return { kind: "assessment_failed", reason: "invalid_response" };
   }
-  const parsed = assessmentSchema.safeParse(result.text.trim());
+  const parsed = schema.safeParse(result.text.trim());
   return parsed.success
     ? { kind: parsed.data }
     : { kind: "assessment_failed", reason: "invalid_response" };
+}
+
+export function assessWorkoutPreparation(
+  input: WorkoutAssessmentInput,
+): Promise<WorkoutPreparationAssessment> {
+  return runAssessment(input, ASSESSMENT_SYSTEM_PROMPT, untouchedAssessmentSchema);
+}
+
+export function assessDeclinedWorkoutReply(
+  input: WorkoutAssessmentInput,
+): Promise<DeclinedWorkoutReplyAssessment> {
+  return runAssessment(input, DECLINED_ASSESSMENT_SYSTEM_PROMPT, declinedAssessmentSchema);
 }
 
 export function workoutPreparationCorrectionMessages(
