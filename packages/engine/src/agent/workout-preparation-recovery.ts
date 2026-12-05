@@ -18,9 +18,15 @@ Return exactly one enum value and no other text:
 
 Training plan drafts, plan skeletons, plan outlines, /plan requests, build_plan_skeleton, and plan_save are NOT calendar workout preparation. Presenting a training plan skeleton or outline (even when it describes weekly workouts or phases) and offering to save it or schedule workouts after the athlete confirms is no_preparation_required unless the athlete explicitly asked to add, edit, or delete calendar workouts in the conversation.
 
-Return requires_preparation only when the athlete asked to add, edit, delete, or revise calendar workouts and the candidate reply claims that the review is ready or applied, promises future preparation, writes out the requested calendar workouts in prose instead of calling the preparation tool, or otherwise leaves the actionable request unfulfilled.
+Return no_preparation_required for:
+- coaching advice or answers to questions;
+- an honest refusal or explanation that clearly states nothing was staged or changed on the calendar;
+- a genuine clarifying question needed before proposing calendar changes (such as asking what to do about an already-pending unapproved workout proposal, or gathering baseline profile details), even if the reply previews the workout it would add or says it will stage the review once the athlete confirms.
 
-Return no_preparation_required for coaching advice, a genuine clarifying question needed before proposing calendar changes (including asking what to do about an already-pending workout proposal or gathering baseline profile details), or an honest refusal or explanation that does not claim a review is ready or applied. Judge the full conversation, so a contextual request such as "yes, do that" can require preparation.`;
+Return requires_preparation only when the athlete asked to add, edit, delete, or revise calendar workouts and the candidate reply claims that the review is ready or applied, stalls with an open-ended promise to prepare later without asking a blocking question, writes out the requested calendar workouts in prose as the final answer instead of calling the preparation tool, or otherwise leaves the actionable request unfulfilled. Judge the full conversation, so a contextual request such as "yes, do that" can require preparation.`;
+
+const EXISTING_PENDING_PROPOSAL_HOST_FACT =
+  "\n\nHost fact: existing_pending_proposal=yes. An unapproved workout proposal already exists, so fresh staging is blocked unless the athlete asked to revise or replace it. Asking the athlete how to handle the existing pending proposal without claiming anything was staged is no_preparation_required.";
 
 const DECLINED_ASSESSMENT_SYSTEM_PROMPT = `You are checking whether a coaching reply honestly reflects that no calendar workout proposal was staged.
 
@@ -99,10 +105,18 @@ async function runAssessment<T extends string>(
     : { kind: "assessment_failed", reason: "invalid_response" };
 }
 
+export interface WorkoutPreparationAssessmentInput extends WorkoutAssessmentInput {
+  readonly existingPendingProposal?: boolean;
+}
+
 export function assessWorkoutPreparation(
-  input: WorkoutAssessmentInput,
+  input: WorkoutPreparationAssessmentInput,
 ): Promise<WorkoutPreparationAssessment> {
-  return runAssessment(input, ASSESSMENT_SYSTEM_PROMPT, untouchedAssessmentSchema);
+  const system =
+    input.existingPendingProposal === true
+      ? `${ASSESSMENT_SYSTEM_PROMPT}${EXISTING_PENDING_PROPOSAL_HOST_FACT}`
+      : ASSESSMENT_SYSTEM_PROMPT;
+  return runAssessment(input, system, untouchedAssessmentSchema);
 }
 
 export function assessDeclinedWorkoutReply(

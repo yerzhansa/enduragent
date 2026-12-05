@@ -19,13 +19,13 @@ export interface WorkoutPreparationSession {
 }
 
 export type WorkoutPreparationAttempt =
-  | { readonly kind: "untouched" }
+  | { readonly kind: "untouched"; readonly pendingProposalObserved: boolean }
   | { readonly kind: "prepared" }
   | { readonly kind: "declined" }
   | { readonly kind: "failed" };
 
 type PreparationPhase =
-  | { readonly kind: "untouched" }
+  | { readonly kind: "untouched"; readonly pendingProposalObserved: boolean }
   | { readonly kind: "pre_stage_error" }
   | { readonly kind: "declined"; readonly allowRetry: boolean }
   | { readonly kind: "staged"; readonly failureCountAtStaging: number }
@@ -46,7 +46,7 @@ type PreparationTurn = {
 function attemptForPhase(phase: PreparationPhase): WorkoutPreparationAttempt {
   switch (phase.kind) {
     case "untouched":
-      return { kind: "untouched" };
+      return { kind: "untouched", pendingProposalObserved: phase.pendingProposalObserved };
     case "staged":
       return { kind: "prepared" };
     case "declined":
@@ -76,12 +76,16 @@ export class WorkoutPreparationTurns {
     const turn = context === undefined ? undefined : this.turns.get(context);
     if (context === undefined || turn === undefined || turn.closed || turn.settled)
       return { kind: "unavailable", reason: "Workout preparation is unavailable for this turn." };
-    return this.port.readPending({ chatId: context.chatId });
+    const result = await this.port.readPending({ chatId: context.chatId });
+    if (turn.phase.kind === "untouched" && result.kind === "pending") {
+      turn.phase = { kind: "untouched", pendingProposalObserved: true };
+    }
+    return result;
   }
 
   begin(context: TurnContext, signal: AbortSignal): WorkoutPreparationSession {
     const turn: PreparationTurn = {
-      phase: { kind: "untouched" },
+      phase: { kind: "untouched", pendingProposalObserved: false },
       completion: { kind: "pending" },
       closed: false,
       settled: false,

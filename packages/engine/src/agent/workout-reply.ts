@@ -188,6 +188,7 @@ async function verifyWorkoutReply(input: {
     signal: input.signal,
     cacheKey: input.cacheKey,
     turnId: input.context.turnId,
+    existingPendingProposal: attempt.pendingProposalObserved,
   });
   input.budget.checkDeadline();
   input.signal.throwIfAborted();

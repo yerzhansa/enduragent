@@ -80,6 +80,30 @@ describe("workout preparation assessment", () => {
     expect(options?.system).toContain("/plan");
     expect(options?.system).toContain("training plan skeleton");
     expect(options?.system).toContain("offering to save it or schedule workouts");
+    expect(options?.system).not.toContain("existing_pending_proposal=yes");
+  });
+
+  it("includes the existing pending proposal host fact when a pending proposal was observed", async () => {
+    const generate = vi.fn<LanguageModelPort["generate"]>(async () =>
+      result("no_preparation_required"),
+    );
+
+    await expect(
+      assessWorkoutPreparation({
+        llm: { generate },
+        messages: [{ role: "user", content: "Schedule an easy ride tomorrow" }],
+        candidate: "You already have a pending proposal. Should I replace it or keep both?",
+        existingPendingProposal: true,
+        budget: budget(),
+        signal: new AbortController().signal,
+        cacheKey: "chat-key",
+        turnId: "turn-pending-observed",
+      }),
+    ).resolves.toEqual({ kind: "no_preparation_required" });
+
+    const options = generate.mock.calls[0]?.[0];
+    expect(options?.system).toContain("preparation_receipt=none");
+    expect(options?.system).toContain("existing_pending_proposal=yes");
   });
 
   it("verifies declined replies with a dedicated enum, prompt, and full output budget", async () => {

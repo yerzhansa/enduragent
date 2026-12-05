@@ -1264,4 +1264,49 @@ describe("workout preparation at the Engine host boundary", () => {
     expect(value.prepare).toHaveBeenCalledTimes(1);
     expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "abandon" }));
   });
+
+  it("passes the existing pending proposal host fact when a turn reads a pending proposal without staging", async () => {
+    const explanation =
+      "You already have an unapproved proposal for tomorrow. Should I replace it or keep both?";
+    const pending: PendingWorkoutSet = {
+      kind: "pending",
+      reference: { setId: "pending-set", revision: 1 },
+      completedCount: 0,
+      changes: [],
+    };
+    const value = fixture({
+      pending,
+      responses: [explanation, "no_preparation_required"],
+      run: async (options) => {
+        await call(options, {}, "get_pending_workout_changes");
+      },
+    });
+
+    await expect(value.agent.chat("chat-1", "Schedule an easy ride tomorrow")).resolves.toBe(
+      explanation,
+    );
+    expect(value.readPending).toHaveBeenCalledTimes(1);
+    expect(value.prepare).not.toHaveBeenCalled();
+    expect(value.chatCalls).toHaveLength(2);
+    expect(value.chatCalls[1]?.system).toContain("preparation_receipt=none");
+    expect(value.chatCalls[1]?.system).toContain("existing_pending_proposal=yes");
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "commit" }));
+  });
+
+  it("omits the existing pending proposal host fact when reading pending changes returns none", async () => {
+    const reply = "What kind of ride would you like tomorrow?";
+    const value = fixture({
+      pending: { kind: "none" },
+      responses: [reply, "no_preparation_required"],
+      run: async (options) => {
+        await call(options, {}, "get_pending_workout_changes");
+      },
+    });
+
+    await expect(value.agent.chat("chat-1", "Schedule a ride tomorrow")).resolves.toBe(reply);
+    expect(value.readPending).toHaveBeenCalledTimes(1);
+    expect(value.chatCalls).toHaveLength(2);
+    expect(value.chatCalls[1]?.system).toContain("preparation_receipt=none");
+    expect(value.chatCalls[1]?.system).not.toContain("existing_pending_proposal=yes");
+  });
 });
