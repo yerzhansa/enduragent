@@ -10,6 +10,7 @@ import {
 import {
   createCoachEngine,
   type AthleteDataReaderPort,
+  type ChatAttachmentTurnPort,
   type ModelTransportRequest,
   type UsageLedgerLine,
 } from "@enduragent/engine";
@@ -122,6 +123,7 @@ export interface ContinuousCoachInput {
   readonly provider: StubProvider;
   readonly debounceMs?: number;
   readonly athleteData?: AthleteDataReaderPort;
+  readonly chatAttachments?: ChatAttachmentTurnPort;
 }
 
 export function tempRoot(cleanups: (() => void | Promise<void>)[]): string {
@@ -170,6 +172,7 @@ export async function openContinuousCoach(input: ContinuousCoachInput): Promise<
       planningRead: coachPlanningRead(createPlanningReadService({ store, timezone: "UTC", now })),
       platform: { ...ports.platform, athleteData: input.athleteData ?? storeReader },
       modelTransportDecorator: () => ({ generate: (request) => input.provider.generate(request) }),
+      ...(input.chatAttachments === undefined ? {} : { chatAttachments: input.chatAttachments }),
     },
   });
   await timeline.start();
