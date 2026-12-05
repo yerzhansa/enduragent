@@ -1,3 +1,4 @@
+import { mainChatPendingChange } from "../calendar/life-happened";
 import type {
   AttachmentAdmissionReadModel,
   ChatAttachmentComposerReadModel,
@@ -262,7 +263,7 @@ export function planChangeOpenForActivePlan(
 }
 
 export function planChangePendingInLibrary(library: ListPlansResult | null): boolean {
-  return library?.changes.some((change) => change.status === "pending") ?? false;
+  return library?.changes.some(mainChatPendingChange) ?? false;
 }
 
 export function planChangeCardsAllowed(
