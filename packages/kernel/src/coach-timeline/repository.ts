@@ -11,6 +11,7 @@ import {
   type CoachTimelineEntryKind,
   type CoachTimelineErasure,
   type CoachTimelineErasureResult,
+  type CoachTimelineErasureScope,
   type CoachTimelineMigrationRecord,
   type CoachTimelineMigrationStatus,
   type CoachTimelineRepository,
@@ -102,6 +103,20 @@ function migrationOf(row: Row): CoachTimelineMigrationRecord {
     entriesWritten: integer(row, "entries_written"),
     failureCode: nullableText(row, "failure_code"),
     attemptedAtMs: integer(row, "attempted_at_ms"),
+  };
+}
+
+const ERASURE_SCOPES = new Set<string>(["older-than-90-days", "older-than-1-year", "everything"]);
+
+function erasureOf(row: Row): CoachTimelineErasure {
+  const scope = text(row, "scope");
+  if (!ERASURE_SCOPES.has(scope)) throw new CoachTimelineInvariantError("column_scope");
+  return {
+    id: integer(row, "id"),
+    beforeMs: integer(row, "before_ms"),
+    throughSeq: integer(row, "through_seq"),
+    scope: scope as CoachTimelineErasureScope,
+    erasedAtMs: integer(row, "erased_at_ms"),
   };
 }
 
@@ -300,8 +315,11 @@ export function createCoachTimelineRepository(store: CoachTimelineStore): CoachT
         : { seq: integer(row, "seq"), occurredAtMs: integer(row, "occurred_at_ms") };
     },
 
-    async readEntriesBefore(beforeMs) {
-      return readEntries("WHERE occurred_at_ms < ? ORDER BY seq", [beforeMs]);
+    async readErasedEntries(erasure) {
+      return readEntries("WHERE seq <= ? AND occurred_at_ms < ? ORDER BY seq", [
+        erasure.throughSeq,
+        erasure.beforeMs,
+      ]);
     },
 
     readContextState,
@@ -358,28 +376,42 @@ export function createCoachTimelineRepository(store: CoachTimelineStore): CoachT
       ).map(migrationOf);
     },
 
-    async erase(erasure: CoachTimelineErasure): Promise<CoachTimelineErasureResult> {
-      await store.run(
-        "INSERT INTO coach_timeline_erasure (before_ms, scope, erased_at_ms) VALUES (?, ?, ?)",
-        [erasure.beforeMs, erasure.scope, erasure.erasedAtMs],
+    async recordErasure(draft) {
+      const newest = await store.get(
+        "SELECT COALESCE(MAX(seq), 0) AS seq FROM coach_timeline_entry",
       );
+      const throughSeq = newest === undefined ? 0 : integer(newest, "seq");
+      const row = await store.get(
+        "INSERT INTO coach_timeline_erasure (before_ms, through_seq, scope, erased_at_ms) VALUES (?, ?, ?, ?) RETURNING id",
+        [draft.beforeMs, throughSeq, draft.scope, draft.erasedAtMs],
+      );
+      if (row === undefined) throw new CoachTimelineInvariantError("erasure_insert");
+      return { ...draft, id: integer(row, "id"), throughSeq };
+    },
+
+    async readPendingErasure() {
+      const row = await store.get(
+        "SELECT id, before_ms, through_seq, scope, erased_at_ms FROM coach_timeline_erasure AS erasure WHERE EXISTS (SELECT 1 FROM coach_timeline_entry AS entry WHERE entry.seq <= erasure.through_seq AND entry.occurred_at_ms < erasure.before_ms) ORDER BY id DESC LIMIT 1",
+      );
+      return row === undefined ? undefined : erasureOf(row);
+    },
+
+    async erase(erasure: CoachTimelineErasure): Promise<CoachTimelineErasureResult> {
+      const range = "entry.seq <= ? AND entry.occurred_at_ms < ?";
+      const bounds = [erasure.throughSeq, erasure.beforeMs];
       const counted = await store.get(
-        "SELECT COUNT(*) AS count FROM coach_timeline_entry WHERE occurred_at_ms < ?",
-        [erasure.beforeMs],
+        `SELECT COUNT(*) AS count FROM coach_timeline_entry AS entry WHERE ${range}`,
+        bounds,
       );
       const deletedEntries = counted === undefined ? 0 : integer(counted, "count");
+      const overlapping = `EXISTS (SELECT 1 FROM coach_timeline_entry AS entry WHERE ${range} AND entry.seq BETWEEN coach_context_episode.first_seq AND coach_context_episode.last_seq)`;
       const episodes = await store.get(
-        "SELECT COUNT(*) AS count FROM coach_context_episode AS episode WHERE EXISTS (SELECT 1 FROM coach_timeline_entry AS entry WHERE entry.occurred_at_ms < ? AND entry.seq BETWEEN episode.first_seq AND episode.last_seq)",
-        [erasure.beforeMs],
+        `SELECT COUNT(*) AS count FROM coach_context_episode WHERE ${overlapping}`,
+        bounds,
       );
       const deletedEpisodes = episodes === undefined ? 0 : integer(episodes, "count");
-      await store.run(
-        "DELETE FROM coach_context_episode WHERE EXISTS (SELECT 1 FROM coach_timeline_entry AS entry WHERE entry.occurred_at_ms < ? AND entry.seq BETWEEN coach_context_episode.first_seq AND coach_context_episode.last_seq)",
-        [erasure.beforeMs],
-      );
-      await store.run("DELETE FROM coach_timeline_entry WHERE occurred_at_ms < ?", [
-        erasure.beforeMs,
-      ]);
+      await store.run(`DELETE FROM coach_context_episode WHERE ${overlapping}`, bounds);
+      await store.run(`DELETE FROM coach_timeline_entry AS entry WHERE ${range}`, bounds);
       const current = await readContextState();
       if (current === undefined) return { deletedEntries, deletedEpisodes, state: undefined };
       const firstModel = await store.get(

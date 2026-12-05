@@ -81,10 +81,15 @@ export interface CoachTimelineMigrationRecord {
 
 export type CoachTimelineErasureScope = "older-than-90-days" | "older-than-1-year" | "everything";
 
-export interface CoachTimelineErasure {
+export interface CoachTimelineErasureDraft {
   readonly beforeMs: number;
   readonly scope: CoachTimelineErasureScope;
   readonly erasedAtMs: number;
+}
+
+export interface CoachTimelineErasure extends CoachTimelineErasureDraft {
+  readonly id: number;
+  readonly throughSeq: number;
 }
 
 export interface CoachTimelineErasureResult {
@@ -124,12 +129,14 @@ export interface CoachTimelineRepository {
     inclusive?: boolean,
   ): Promise<CoachTimelineEntry[]>;
   readFirstVisibleOnOrAfterDay(localDay: string): Promise<CoachTimelinePosition | undefined>;
-  readEntriesBefore(beforeMs: number): Promise<CoachTimelineEntry[]>;
+  readErasedEntries(erasure: CoachTimelineErasure): Promise<CoachTimelineEntry[]>;
   readContextState(): Promise<CoachContextState | undefined>;
   writeContextState(state: CoachContextState): Promise<void>;
   readNewestEpisode(): Promise<CoachContextEpisode | undefined>;
   insertEpisode(draft: CoachContextEpisodeDraft): Promise<void>;
   recordMigration(record: CoachTimelineMigrationRecord): Promise<void>;
   readMigrations(): Promise<CoachTimelineMigrationRecord[]>;
+  recordErasure(draft: CoachTimelineErasureDraft): Promise<CoachTimelineErasure>;
+  readPendingErasure(): Promise<CoachTimelineErasure | undefined>;
   erase(erasure: CoachTimelineErasure): Promise<CoachTimelineErasureResult>;
 }

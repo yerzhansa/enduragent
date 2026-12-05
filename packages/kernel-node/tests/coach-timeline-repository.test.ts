@@ -122,9 +122,24 @@ describe("coach timeline repository", () => {
       promptVersion: 1,
       createdAtMs: 1,
     });
-    const result = await repository.transaction(() =>
-      repository.erase({ beforeMs: 250, scope: "older-than-90-days", erasedAtMs: 9 }),
-    );
+    const erasure = await repository.recordErasure({
+      beforeMs: 250,
+      scope: "older-than-90-days",
+      erasedAtMs: 9,
+    });
+    expect(erasure).toEqual({
+      id: 1,
+      beforeMs: 250,
+      throughSeq: 4,
+      scope: "older-than-90-days",
+      erasedAtMs: 9,
+    });
+    expect(await repository.readPendingErasure()).toEqual(erasure);
+    expect((await repository.readErasedEntries(erasure)).map((entry) => entry.id)).toEqual([
+      "e1",
+      "e2",
+    ]);
+    const result = await repository.transaction(() => repository.erase(erasure));
     expect(result).toEqual({
       deletedEntries: 2,
       deletedEpisodes: 1,
@@ -132,14 +147,32 @@ describe("coach timeline repository", () => {
     });
     expect(await repository.readNewestEpisode()).toBeUndefined();
     expect((await repository.readModelEntries(0)).map((entry) => entry.id)).toEqual(["e3", "e4"]);
+    expect(await repository.readPendingErasure()).toBeUndefined();
+  });
+
+  it("never erases an entry written after the erasure row", async () => {
+    await repository.insertEntries([draft("e1", 100)]);
+    const erasure = await repository.recordErasure({
+      beforeMs: 10_000,
+      scope: "everything",
+      erasedAtMs: 9,
+    });
+    await repository.insertEntries([draft("late", 50)]);
+    const result = await repository.transaction(() => repository.erase(erasure));
+    expect(result.deletedEntries).toBe(1);
+    expect((await repository.readModelEntries(0)).map((entry) => entry.id)).toEqual(["late"]);
+    expect(await repository.readPendingErasure()).toBeUndefined();
   });
 
   it("moves the origin past every assigned seq when everything is erased", async () => {
     await repository.insertEntries([draft("e1", 100), draft("e2", 200)]);
     await repository.writeContextState({ originSeq: 1, flushedThroughSeq: 0, updatedAtMs: 1 });
-    const result = await repository.transaction(() =>
-      repository.erase({ beforeMs: 1_000, scope: "everything", erasedAtMs: 9 }),
-    );
+    const erasure = await repository.recordErasure({
+      beforeMs: 1_000,
+      scope: "everything",
+      erasedAtMs: 9,
+    });
+    const result = await repository.transaction(() => repository.erase(erasure));
     expect(result.state).toEqual({ originSeq: 3, flushedThroughSeq: 2, updatedAtMs: 9 });
     expect(await repository.countVisibleEntries()).toBe(0);
     const [seq] = await repository.insertEntries([draft("e3", 2_000)]);

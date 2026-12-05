@@ -24,11 +24,12 @@ BEGIN SELECT RAISE(ABORT, 'coach timeline is append-only'); END;
 CREATE TABLE coach_timeline_erasure (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,
   before_ms    INTEGER NOT NULL,
+  through_seq  INTEGER NOT NULL CHECK (through_seq >= 0),
   scope        TEXT NOT NULL CHECK (scope IN ('older-than-90-days', 'older-than-1-year', 'everything')),
   erased_at_ms INTEGER NOT NULL
 ) STRICT;
 CREATE TRIGGER coach_timeline_entry_guarded_delete BEFORE DELETE ON coach_timeline_entry
-WHEN NOT EXISTS (SELECT 1 FROM coach_timeline_erasure WHERE OLD.occurred_at_ms < before_ms)
+WHEN NOT EXISTS (SELECT 1 FROM coach_timeline_erasure WHERE OLD.occurred_at_ms < before_ms AND OLD.seq <= through_seq)
 BEGIN SELECT RAISE(ABORT, 'delete only through Delete history'); END;
 
 CREATE TABLE coach_context_episode (

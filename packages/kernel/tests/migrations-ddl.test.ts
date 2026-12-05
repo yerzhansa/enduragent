@@ -1714,20 +1714,24 @@ describe("047_coach_timeline migration", () => {
       /delete only through Delete history/,
     );
     db.prepare(
-      "INSERT INTO coach_timeline_erasure (before_ms, scope, erased_at_ms) VALUES (2000, 'older-than-90-days', 9000)",
+      "INSERT INTO coach_timeline_erasure (before_ms, through_seq, scope, erased_at_ms) VALUES (2000, 1, 'older-than-90-days', 9000)",
     ).run();
     expect(() => db!.prepare("DELETE FROM coach_timeline_entry WHERE id = 'new'").run()).toThrow(
       /delete only through Delete history/,
     );
+    insertEntry(db, "late", 1_500);
+    expect(() => db!.prepare("DELETE FROM coach_timeline_entry WHERE id = 'late'").run()).toThrow(
+      /delete only through Delete history/,
+    );
     db.prepare("DELETE FROM coach_timeline_entry WHERE id = 'old'").run();
-    expect(entryIds(db)).toEqual(["new"]);
+    expect(entryIds(db)).toEqual(["new", "late"]);
   });
 
   it("keeps seq increasing after the newest entry is erased", () => {
     db = openFull();
     insertEntry(db, "first", 1_000);
     db.prepare(
-      "INSERT INTO coach_timeline_erasure (before_ms, scope, erased_at_ms) VALUES (2000, 'everything', 9000)",
+      "INSERT INTO coach_timeline_erasure (before_ms, through_seq, scope, erased_at_ms) VALUES (2000, 1, 'everything', 9000)",
     ).run();
     db.prepare("DELETE FROM coach_timeline_entry").run();
     insertEntry(db, "second", 3_000);
