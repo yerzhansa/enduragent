@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { rmSync } from "node:fs";
-import { syncProblemCardId } from "@enduragent/coach-contract";
+import { SYNC_PROBLEM_CARD_PREFIX, syncProblemCardId } from "@enduragent/coach-contract";
 import { ConversationCompactionScheduler } from "@enduragent/engine";
 import { createCoachTimelineRepository } from "@enduragent/kernel/store";
 import { cardResolvedEntryId } from "../src/coach-timeline/card-records.js";
@@ -98,6 +98,32 @@ describe("the sync-problem card", () => {
     ]);
   });
 
+  it("posts one card for two overlapping failed syncs, and the next good sync resolves it", async () => {
+    const h = await proactiveHarness({
+      startsAt: at(MONDAY, "06:00"),
+      plan: false,
+      clockStepMs: 1,
+    });
+    await h.recordSync(at(MONDAY, "06:00"));
+    h.setNow(at(TUESDAY, "07:00"));
+    const window = Promise.reject(new Error("intervals.icu did not answer"));
+    const sync = h.proactive.afterSync(
+      () => window,
+      (good: boolean) => good,
+    );
+    await Promise.all([sync().catch(() => undefined), sync().catch(() => undefined)]);
+    await h.proactive.settled();
+    const first = syncProblemCardId(at(TUESDAY, "07:00"));
+    expect((await h.entries()).map((entry) => entry.id)).toEqual([first]);
+
+    await h.goodSync(at(TUESDAY, "09:00"));
+    expect(await h.cards.openCard(SYNC_PROBLEM_CARD_PREFIX)).toBeNull();
+    expect((await h.entries()).map((entry) => entry.id)).toEqual([
+      first,
+      cardResolvedEntryId(first),
+    ]);
+  });
+
   it("ignores a sync that was cancelled", async () => {
     const h = await proactiveHarness({ startsAt: at(MONDAY, "06:00"), plan: false });
     await h.recordSync(at(MONDAY, "06:00"));
@@ -121,7 +147,10 @@ describe("a sync on the real store runtime", () => {
   it("posts the card when the window fails and the receipt when it works again", async () => {
     const clock: SyncClock = { now: SYNC_NOW };
     const intervals = fakeIntervals([rideWithFile("i81", "1998-07-13")]);
-    const posted: { cards?: ReturnType<typeof createCoachCards> } = {};
+    const posted: {
+      cards?: ReturnType<typeof createCoachCards>;
+      proactive?: ReturnType<typeof createProactiveCards>;
+    } = {};
     const coach = await openSyncingCoach(
       syncHome(roots, "sync-problem-"),
       intervals,
@@ -165,13 +194,17 @@ describe("a sync on the real store runtime", () => {
           enabled: true,
           closing: () => false,
         });
+        posted.proactive = proactive;
         runtime.runWindowAfter = proactive.afterSync(
           runtime.runWindowAfter.bind(runtime),
           (window) => window.legacySucceeded,
         );
       },
     );
-    const open = () => posted.cards?.openCard("card:sync-problem:");
+    const open = async () => {
+      await posted.proactive?.settled();
+      return posted.cards?.openCard("card:sync-problem:");
+    };
     expect((await coach.sync()).resolved).toBe(true);
     expect(await open()).toBeNull();
 

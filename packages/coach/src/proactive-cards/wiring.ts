@@ -53,13 +53,15 @@ export function createProactiveCards(input: ProactiveCardsInput): ProactiveCards
     await considerWeekReview(input);
     await considerMissedWorkout(input);
   };
-  const syncProblem = async (good: boolean): Promise<void> => {
-    if (!active()) return;
-    try {
-      await (good ? syncProblems.succeeded() : syncProblems.failed());
-    } catch {
-      input.logger?.warn("sync_problem_card_not_posted");
-    }
+  const syncProblem = (good: boolean): void => {
+    const atMs = input.now();
+    queue(async () => {
+      try {
+        await (good ? syncProblems.succeeded() : syncProblems.failed(atMs));
+      } catch {
+        input.logger?.warn("sync_problem_card_not_posted");
+      }
+    });
   };
   return {
     start() {
@@ -73,10 +75,10 @@ export function createProactiveCards(input: ProactiveCardsInput): ProactiveCards
         try {
           result = await operation(...args);
         } catch (error) {
-          if (!aborted(error)) await syncProblem(false);
+          if (!aborted(error)) syncProblem(false);
           throw error;
         }
-        await syncProblem(succeeded(result));
+        syncProblem(succeeded(result));
         queue(async () => {
           await input.rideDebriefsAfterSync();
           await planCards();

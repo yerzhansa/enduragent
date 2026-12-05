@@ -69,11 +69,17 @@ export async function proactiveHarness(
     readonly plan?: boolean;
     readonly weekWriter?: WeekWriter;
     readonly writerAvailable?: boolean;
+    readonly clockStepMs?: number;
   } = { startsAt: at(MONDAY, "06:00") },
 ) {
   const store = openSqliteStorage(":memory:");
   await runMigrations(store, MIGRATIONS);
   let now = options.startsAt;
+  const ticking = (): number => {
+    const read = now;
+    now += options.clockStepMs ?? 0;
+    return read;
+  };
   let rejected = false;
   const conversation = await SqliteConversationStore.open({
     repository: createCoachTimelineRepository(store),
@@ -106,7 +112,7 @@ export async function proactiveHarness(
     },
     todayDateKey: () => dateKeyOfMs(now),
     dateKeyOfMs,
-    now: () => now,
+    now: ticking,
     timezone: () => TIMEZONE,
     credentialRejected: () => rejected,
     rideDebriefsAfterSync: async () => undefined,
