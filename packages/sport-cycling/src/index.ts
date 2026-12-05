@@ -96,4 +96,15 @@ export {
   type CreationLimits,
 } from "./creation-limits.js";
 export { readTodayChoice, type TodayChoice } from "./today-choice.js";
+export {
+  KEEP_EASY_DAYS,
+  LIFE_HAPPENED_SHORT_MINUTES,
+  applyTodayChange,
+  keepEasyWindow,
+  keepEasyWindowValid,
+  restoreAfterKeepEasy,
+  shortensToday,
+  type KeepEasyDiffRow,
+  type TodayChange,
+} from "./life-happened.js";
 export type { CommitmentRule } from "./commitments.js";
