@@ -685,12 +685,12 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
     return this.timeline;
   }
 
-  async considerMorningCheck(): Promise<void> {
+  async considerMorningCheck(options: { readonly writerFails?: boolean } = {}): Promise<void> {
     await createMorningChecks({
       store: this.requireStore(),
       cards: this.requireTimeline().cards,
       coachText: {
-        available: () => true,
+        available: () => options.writerFails !== true,
         writeMorningCheck: async (facts) => {
           this.morningCheckRequests.push(facts);
           return this.morningCheckReplies.shift() ?? "Ride it as planned and keep it easy.";

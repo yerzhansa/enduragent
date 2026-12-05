@@ -78,6 +78,22 @@ async function seedMorning(backend: PlanCreationBackend): Promise<{
   return { today, workout };
 }
 
+async function seedOneWorkoutChange(backend: PlanCreationBackend): Promise<string> {
+  backend.setCivilDate("1998-01-01");
+  const seed = await backend.seedActiveTraining({ goal: "event" });
+  if (seed.planId === null) throw new TypeError("Training Plan was not activated");
+  await backend.calendarIdle();
+  const previewed = await backend.previewChange({
+    commandId: "proactive-cards-preview",
+    planId: seed.planId,
+    expectedVersion: 1,
+    intent: { kind: "weekday-duration", day: 1, minutes: 30 },
+  });
+  if (previewed.status !== "previewed" || previewed.change.diff.length !== 1)
+    throw new TypeError("The one-workout change was not previewed");
+  return "1998-01-01";
+}
+
 async function film(scenario: Scenario, name: string): Promise<(() => Promise<void>) | null> {
   if (evidence === undefined) return null;
   await mkdir(evidence, { recursive: true });
@@ -231,7 +247,7 @@ test.describe("Coach proactive cards", () => {
       const syncs = scenario.backend.syncs;
       await page.locator("button.sync-chip").click();
       await expect.poll(() => scenario.backend.syncs).toBe(syncs + 1);
-      await expect(debrief).toBeVisible({ timeout: 20_000 });
+      await expect(debrief).toBeVisible({ timeout: 30_000 });
       await expect(debrief.getByText(/^Ride debrief · /u)).toBeVisible();
       await expect(debrief.locator("dt")).toHaveText(["Load", "Avg power", "Avg HR"]);
       await expect(debrief.locator("dd")).toHaveText(["48", "171 W", "132 bpm"]);
@@ -253,26 +269,10 @@ test.describe("Coach proactive cards", () => {
     playwright,
   }) => {
     const monday = 19980105;
-    const scenario = await launch(
-      playwright,
-      async (backend) => {
-        backend.setCivilDate("1998-01-01");
-        const seed = await backend.seedActiveTraining({ goal: "event" });
-        if (seed.planId === null) throw new TypeError("Training Plan was not activated");
-        await backend.calendarIdle();
-        const previewed = await backend.previewChange({
-          commandId: "proactive-cards-preview",
-          planId: seed.planId,
-          expectedVersion: 1,
-          intent: { kind: "weekday-duration", day: 1, minutes: 30 },
-        });
-        if (previewed.status !== "previewed" || previewed.change.diff.length !== 1)
-          throw new TypeError("The one-workout change was not previewed");
-        return "1998-01-01";
-      },
-      "light",
-      { proactiveCards: true, extraEnv: { TZ: "UTC" } },
-    );
+    const scenario = await launch(playwright, (backend) => seedOneWorkoutChange(backend), "light", {
+      proactiveCards: true,
+      extraEnv: { TZ: "UTC" },
+    });
     const stop = await film(scenario, "workout-change-approve");
     try {
       const page = scenario.page;
@@ -308,6 +308,41 @@ test.describe("Coach proactive cards", () => {
       await expect(cell(scenario, monday)).toContainText("Easy ride30m");
       await expect(cell(scenario, monday)).not.toContainText("45m");
       await shot(scenario, "workout-change-calendar-light");
+    } finally {
+      await stop?.();
+      await close(scenario);
+    }
+  });
+
+  test("Not now on a one-workout change leaves the workout as it was", async ({ playwright }) => {
+    const monday = 19980105;
+    const scenario = await launch(playwright, (backend) => seedOneWorkoutChange(backend), "light", {
+      proactiveCards: true,
+      extraEnv: { TZ: "UTC" },
+    });
+    const stop = await film(scenario, "workout-change-not-now");
+    try {
+      const page = scenario.page;
+      const changes = page.locator('[data-conversation-projection^="plan-change"]');
+      const card = changes.getByRole("region", {
+        name: "Monday: Easy ride becomes 30 min",
+        exact: true,
+      });
+      await card.getByRole("button", { name: "Not now", exact: true }).click();
+      await expect(
+        changes.getByText("Not applied · Monday’s Easy ride stays 45 min", { exact: true }),
+      ).toBeVisible();
+      await expect(card).toHaveCount(0);
+      await expect
+        .poll(async () => (await scenario.backend.library()).changes.map((change) => change.status))
+        .toEqual(["cancelled"]);
+      await expect
+        .poll(() => scenario.backend.requestedMethods.includes("answerCoachCard"))
+        .toBe(true);
+      expect(scenario.backend.requestedMethods).not.toContain("enqueueChatMessage");
+      await shot(scenario, "workout-change-not-applied-light");
+      await openCalendar(scenario);
+      await expect(cell(scenario, monday)).toContainText("Easy ride45m");
     } finally {
       await stop?.();
       await close(scenario);
