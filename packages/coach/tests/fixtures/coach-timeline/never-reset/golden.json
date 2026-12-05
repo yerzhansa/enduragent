@@ -1,0 +1,16 @@
+{
+  "fixture": "never-reset",
+  "turns": [
+    {
+      "id": "turn-n01",
+      "kind": "turn",
+      "sha256": "dd692b577fb7d13a377c9ac3cfd1859157145b7b7617098a145cb7d7c825ebac"
+    },
+    {
+      "id": "turn-n02",
+      "kind": "turn",
+      "sha256": "a45fbbc652d104593783a8eb0fdb66054819fef1e8c94790b1495bc1529e5649"
+    }
+  ],
+  "hiddenTurns": []
+}

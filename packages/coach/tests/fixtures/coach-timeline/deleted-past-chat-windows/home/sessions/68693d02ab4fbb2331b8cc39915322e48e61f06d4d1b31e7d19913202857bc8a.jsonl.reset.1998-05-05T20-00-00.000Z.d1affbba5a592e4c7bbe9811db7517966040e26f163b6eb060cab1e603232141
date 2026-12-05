@@ -1,0 +1,4 @@
+{"role":"user","content":"First week of base training.\nCurrent time: Monday, May 4th, 1998 - 09:00 (Europe/Madrid) / 1998-05-04 07:00 UTC","ts":"1998-05-04T07:00:00.000Z"}
+{"role":"assistant","content":"Keep every ride conversational this week.","ts":"1998-05-04T07:00:00.000Z","templateHash":"fixture-template","assembledHash":"fixture-assembled","provider":"fixture-provider","model":"fixture-model","lineageVersion":"1"}
+{"role":"user","content":"Done, all easy.\nCurrent time: Monday, May 4th, 1998 - 21:00 (Europe/Madrid) / 1998-05-04 19:00 UTC","ts":"1998-05-04T19:00:00.000Z"}
+{"role":"assistant","content":"Perfect.","ts":"1998-05-04T19:00:00.000Z","templateHash":"fixture-template","assembledHash":"fixture-assembled","provider":"fixture-provider","model":"fixture-model","lineageVersion":"1"}
