@@ -30,6 +30,8 @@ export const TONE: Record<Tone, string> = {
 
 export const CARD = "flex w-full flex-col gap-0.5 rounded-ctl px-1.5 py-1 text-left text-xs";
 export const OPENS = "cursor-pointer focus-visible:outline-2 focus-visible:outline-brand";
+export const OPEN_TODAY =
+  "aria-expanded:outline-2 aria-expanded:outline-offset-1 aria-expanded:outline-brand";
 
 export function CardBody(props: {
   readonly name: string;

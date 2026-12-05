@@ -41,11 +41,14 @@ export function WorkoutChangeConfirm(props: {
           <p className="m-0 border-t border-line py-1.5 text-xs text-ink-2">{props.empty}</p>
         )
       ) : (
-        <div data-parity="confirm-facts">
+        <div
+          className="grid grid-cols-[minmax(4rem,max-content)_minmax(0,1fr)]"
+          data-parity="confirm-facts"
+        >
           {props.facts.map((fact) => (
             <p
               key={fact.id}
-              className="m-0 grid grid-cols-[4rem_minmax(0,1fr)] gap-2 border-t border-line py-1.5 text-xs text-ink"
+              className="col-span-2 m-0 grid grid-cols-subgrid gap-2 border-t border-line py-1.5 text-xs text-ink"
             >
               <span className="text-ink-2">{fact.label}</span>
               <span>

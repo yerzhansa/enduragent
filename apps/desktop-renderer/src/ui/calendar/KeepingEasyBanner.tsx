@@ -1,5 +1,5 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { Button, Popover, PopoverContent, PopoverTrigger, cn } from "@enduragent/ui";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@enduragent/ui";
 import { Activity } from "lucide-react";
 import type { ReactElement } from "react";
 import type { PlanCalendarRead } from "../../calendar/grid";
@@ -45,7 +45,7 @@ export function KeepingEasyBanner(props: { readonly read: PlanCalendarRead }): R
             <Button
               type="button"
               variant="outline"
-              className={cn(open && "border-brand bg-brand-soft text-brand")}
+              className="aria-expanded:border-brand aria-expanded:bg-brand-soft aria-expanded:text-brand"
             />
           }
           data-parity="feel-better"
@@ -55,7 +55,7 @@ export function KeepingEasyBanner(props: { readonly read: PlanCalendarRead }): R
         <PopoverContent
           side="bottom"
           align="end"
-          className="w-80 gap-2.5 border-line p-3"
+          className="w-86.5 gap-2.5 border-line p-3"
           data-parity="feel-better-popover"
         >
           <FeelBetterConfirm read={props.read} change={confirm?.change ?? null} busy={state.busy} />

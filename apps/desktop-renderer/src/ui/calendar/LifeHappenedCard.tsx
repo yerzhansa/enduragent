@@ -286,7 +286,7 @@ export function LifeHappenedCard(props: {
       <PopoverContent
         side="right"
         align="start"
-        className={cn("gap-2.5 border-line p-3", wide ? "w-80" : "w-74")}
+        className={cn("gap-2.5 border-line p-3", wide ? "w-86.5" : "w-80.5")}
         data-parity="life-happened-popover"
       >
         <PopoverBody

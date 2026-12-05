@@ -18,7 +18,7 @@ import {
 import { restCards } from "../../calendar/life-happened";
 import { canDropOn } from "../../calendar/move";
 import { useCalendarText, type CalendarText } from "./calendar-text";
-import { CARD, CardBody, FRAME, OPENS, type WorkoutLook } from "./calendar-card";
+import { CARD, CardBody, FRAME, OPEN_TODAY, OPENS, type WorkoutLook } from "./calendar-card";
 import { LifeHappenedCard } from "./LifeHappenedCard";
 import { OffTodayCard, wasProps, withWas, type TodayTrigger } from "./LifeHappenedCells";
 import { raceRoleText } from "./race-text";
@@ -273,6 +273,7 @@ function WorkoutCard(props: {
       beingMoved && "border-dashed opacity-45",
       props.preview === true && !landed && "shadow-elev-2 outline-2 outline-offset-1 outline-brand",
       props.selected && "outline-2 outline-offset-1 outline-brand",
+      props.today !== undefined && OPEN_TODAY,
     ),
     "data-workout-id": props.preview === true ? undefined : workout.id,
     "data-move-preview": props.preview === true && !landed ? workout.id : undefined,

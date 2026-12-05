@@ -9,7 +9,7 @@ import type { ReactElement } from "react";
 import type { PlanCalendarRead } from "../../calendar/grid";
 import { wasOf } from "../../calendar/life-happened";
 import type { CalendarText } from "./calendar-text";
-import { CARD, CardBody, FRAME, OPENS, type WorkoutLook } from "./calendar-card";
+import { CARD, CardBody, FRAME, OPEN_TODAY, OPENS, type WorkoutLook } from "./calendar-card";
 import { LifeHappenedCard } from "./LifeHappenedCard";
 
 type Say = ReturnType<typeof usePhrasebook>["say"];
@@ -81,7 +81,7 @@ export function OffTodayCard(props: {
       read={props.read}
       view={view}
       workout={undefined}
-      trigger={{ type: "button", className: cn(CARD, FRAME.sent, OPENS) }}
+      trigger={{ type: "button", className: cn(CARD, FRAME.sent, OPENS, OPEN_TODAY) }}
       onDetails={null}
     >
       <CardBody
