@@ -221,6 +221,30 @@ test.describe("usage notice after setup", () => {
     expect(JSON.stringify(recorder.bodies)).not.toContain("Synthetic reply.");
   });
 
+  test("ADR-0093: a first message sends message_sent and no conversation_started", async ({
+    chatDesktop,
+    recorder,
+  }) => {
+    const { page, coach } = chatDesktop;
+    const ok = noticeCard(page).getByRole("button", { name: "OK" });
+    await expectClickable(ok);
+    await ok.click();
+    await expect
+      .poll(() => recorder.bodies.map((body) => body.event), { timeout: 10_000 })
+      .toEqual(["app_opened", "page_opened"]);
+
+    const prompt = "First message to the coach.";
+    await page.getByRole("combobox", { name: "Message your coach" }).fill(prompt);
+    await page.getByRole("button", { name: "Send message" }).click();
+    await coach.waitForPrompt(prompt);
+    coach.emitText("First reply.");
+    coach.finish("First reply.");
+    await expect
+      .poll(() => recorder.bodies.map((body) => body.event).slice(2), { timeout: 10_000 })
+      .toEqual(["message_sent"]);
+    expect(recorder.bodies.map((body) => body.event)).not.toContain("conversation_started");
+  });
+
   test("drops everything held when the athlete turns it off, with Undo for 8 seconds", async ({
     chatDesktop,
     recorder,
