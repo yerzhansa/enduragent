@@ -43,7 +43,7 @@ async function connect(
       .getByRole("button", { name: colorScheme === "light" ? "Light" : "Dark", exact: true });
     await appearance.click();
     await expect(appearance).toHaveAttribute("aria-pressed", "true");
-    await navigation.getByRole("button", { name: "Chat", exact: true }).click();
+    await navigation.getByRole("button", { name: "Coach", exact: true }).click();
   }
   await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
   expect(await page.evaluate(() => localStorage.getItem("enduragent.ui.appearance"))).toBe(
@@ -193,10 +193,9 @@ for (const appearance of appearances) {
       await scenario.page
         .getByRole("button", { name: "Start a Plan in Chat", exact: true })
         .click();
-      await expect(navigation().getByRole("button", { name: "Chat", exact: true })).toHaveAttribute(
-        "aria-current",
-        "page",
-      );
+      await expect(
+        navigation().getByRole("button", { name: "Coach", exact: true }),
+      ).toHaveAttribute("aria-current", "page");
       await expect(goalQuestion(scenario)).toBeVisible();
       await expect(scenario.page.locator("#message")).toHaveValue("");
       expect(startRequests(scenario)).toHaveLength(1);

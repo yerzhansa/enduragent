@@ -540,7 +540,6 @@ async function readLoadFailure(fixture: RunningDesktopFixture) {
     readonly blankAthleteCount: number;
     readonly partialCount: number;
     readonly partialDelivery: string | null;
-    readonly newChatDisabled: boolean;
     readonly attachmentErrorCount: number;
   }>(`
     const failure = ${JSON.stringify(loadFailureCopy)};
@@ -563,12 +562,8 @@ async function readLoadFailure(fixture: RunningDesktopFixture) {
     if (!(partialRow instanceof HTMLElement)) throw new Error("interrupted response missing");
     const send = document.querySelector('button[aria-label="Send message"]');
     const input = document.querySelector("textarea#message");
-    const newChat = [...document.querySelectorAll("button")].find(
-      (button) => button.textContent?.trim() === "New chat",
-    );
     if (!(send instanceof HTMLButtonElement)) throw new Error("send action missing");
     if (!(input instanceof HTMLTextAreaElement)) throw new Error("chat input missing");
-    if (!(newChat instanceof HTMLButtonElement)) throw new Error("New chat action missing");
     const athleteRows = [...document.querySelectorAll(".chat-message--athlete")];
     return {
       reconnectCount: [...document.querySelectorAll(".conversation button")].filter(
@@ -588,7 +583,6 @@ async function readLoadFailure(fixture: RunningDesktopFixture) {
         (row) => row.textContent?.includes(partial),
       ).length,
       partialDelivery: partialRow.getAttribute("data-delivery"),
-      newChatDisabled: newChat.disabled,
       attachmentErrorCount: [...document.querySelectorAll('[role="alert"]')].filter(
         (element) => element.textContent?.includes(attachmentError),
       ).length,
@@ -875,7 +869,6 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
           blankAthleteCount: 0,
           partialCount: 1,
           partialDelivery: "interrupted",
-          newChatDisabled: true,
           attachmentErrorCount: 0,
         });
         expect(backend.decisionLoadFailures).toBe(1);

@@ -29,7 +29,6 @@ import {
 import { Composer, type ComposerHandle } from "./Composer";
 import { AttachmentPanel } from "./AttachmentPanel";
 import { ConversationTimeline } from "./ConversationTimeline";
-import { NewConversationDialog } from "./NewConversationDialog";
 import { Notice } from "./Notice";
 import { QueuedMessages } from "./QueuedMessages";
 import { SpendNotice } from "./SpendNotice";
@@ -110,16 +109,10 @@ export function ChatView(): ReactElement {
   const [navigatingKey, setNavigatingKey] = useState<PendingNavigation["key"] | null>(null);
   const activeView = useEnduragentStore((state) => state.activeView);
   const status = useEnduragentStore((state) => state.chat.status);
-  const resetPhase = useEnduragentStore((state) => state.chat.resetPhase);
   const announcement = useEnduragentStore((state) => state.chat.announcement);
   const announcementMessage = announcement === null ? null : chatFeedbackMessage(announcement);
-  const newConversationCheck = useEnduragentStore((state) => state.chat.newConversationCheck);
-  const newConversationStatus =
-    resetPhase === "uncertain"
-      ? say("chat.notice.newConversationUncertain")
-      : announcementMessage === null
-        ? (announcement ?? "")
-        : say(announcementMessage);
+  const announcementText =
+    announcementMessage === null ? (announcement ?? "") : say(announcementMessage);
   const composerStatus = useEnduragentStore((state) => state.chat.composerStatus);
   const composerStatusMessage =
     composerStatus === null ? null : chatFeedbackMessage(composerStatus);
@@ -193,16 +186,10 @@ export function ChatView(): ReactElement {
   useEffect(() => {
     const wasRouting = wasPlanChangeRouting.current;
     wasPlanChangeRouting.current = planChangeRouting;
-    if (resetPhase === "resetting") {
-      if (planChangeDraftRef.current.kind !== "none") {
-        setPlanChangeDraft({ kind: "none" });
-      }
-      return;
-    }
     if (wasRouting && !planChangeRouting) {
       restorePlanChangeDraft();
     }
-  }, [planChangeRouting, resetPhase, restorePlanChangeDraft, setPlanChangeDraft]);
+  }, [planChangeRouting, restorePlanChangeDraft]);
   useEffect(() => {
     if (prefill === null) return;
     clearPrefill(prefill.revision);
@@ -574,33 +561,16 @@ export function ChatView(): ReactElement {
           <div className="composer-wrap z-2 row-start-3 mx-auto grid max-h-full min-h-0 w-full max-w-[720px] grid-rows-[auto_auto_auto] bg-bg pb-3.5">
             <div className="composer-feedback empty:hidden">
               <div className="chat-notice-host empty:hidden">
-                <div
+                <p
                   className={cn(
-                    "flex items-center justify-between gap-inset",
-                    newConversationStatus === "" ? undefined : "px-3.5 pb-inset",
+                    "chat-announcement m-0 text-sm text-ink-2",
+                    announcementText === "" ? undefined : "px-3.5 pb-inset",
                   )}
+                  role="status"
+                  aria-live="polite"
                 >
-                  <p
-                    className="new-conversation-status m-0 text-sm text-ink-2"
-                    role="status"
-                    aria-live="polite"
-                  >
-                    {newConversationStatus}
-                  </p>
-                  {newConversationCheck === "hidden" ? null : (
-                    <Button
-                      type="button"
-                      className="shrink-0 text-ink-2 hover:text-ink"
-                      variant="ghost"
-                      size="xs"
-                      disabled={newConversationCheck === "busy"}
-                      focusableWhenDisabled
-                      onClick={() => actions?.checkNewConversation()}
-                    >
-                      {say("chat.notice.checkNewConversation")}
-                    </Button>
-                  )}
-                </div>
+                  {announcementText}
+                </p>
                 {composerStatus === null ? null : (
                   <p
                     className="composer-send-hold m-0 text-sm text-ink-2 not-empty:px-3.5 not-empty:pb-inset"
@@ -658,12 +628,6 @@ export function ChatView(): ReactElement {
         </div>
         {contextOpen && !compact ? <TrainingContextPanel /> : null}
       </div>
-      <NewConversationDialog
-        onComposerReset={() => {
-          setPlanChangeDraft({ kind: "none" });
-          composer.current?.reset();
-        }}
-      />
       <PlanCreationDiscardDialog />
       <PlanCreationActivateDialog />
       <FollowLatest />

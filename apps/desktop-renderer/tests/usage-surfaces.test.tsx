@@ -242,7 +242,7 @@ describe("settings privacy section", () => {
       "You accepted your usual week, and where it came from: history, preference, preset, or athlete",
     );
     expect(sent).toHaveTextContent(
-      "When you connect, pair or remove a Telegram bot, and which bot commands you use, never what you type after them",
+      "When you connect, pair or remove a Telegram bot, when a chat with it starts, and which bot commands you use, never what you type after them",
     );
     expect(within(never as HTMLElement).getAllByRole("listitem")).toHaveLength(5);
     expect(never).toHaveTextContent("Your name or email. There is no Enduragent account.");

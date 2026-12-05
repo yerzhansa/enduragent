@@ -420,7 +420,6 @@
       "checking": "A procurar atualizações",
       "checkingAction": "A procurar…",
       "current": "{{product}} está atualizado",
-      "danger": "Perigo",
       "downloadFailed": "Não foi possível descarregar a atualização. Tenta novamente",
       "downloading": "A descarregar a atualização {{version}}",
       "downloadingAction": "A descarregar…",
@@ -430,8 +429,6 @@
       "downloadTimedOut": "O tempo para descarregar a atualização expirou. Fecha e volta a abrir {{product}} para tentares novamente.",
       "preparing": "A preparar a atualização {{version}}…",
       "preparingAction": "A preparar…",
-      "reset": "Reiniciar conversa",
-      "resetDetail": "Limpa a conversa visível. Os dados de treino e a memória guardada do treinador mantêm-se.",
       "restart": "Reiniciar para atualizar para a versão {{version}}",
       "restartAction": "Reiniciar para atualizar",
       "restarting": "A reiniciar para instalar a versão {{version}}",
@@ -680,7 +677,7 @@
         "action": "Desligar",
         "aria": "Desligar {{intervals}}",
         "busy": "A desligar…",
-        "detail": "O acesso do {{product}} é revogado no {{intervals}} e a sessão é removida de {{computer}}. As tuas voltas sincronizadas e conversas anteriores mantêm-se em {{computer}}.",
+        "detail": "O acesso do {{product}} é revogado no {{intervals}} e a sessão é removida de {{computer}}. As tuas voltas sincronizadas e a tua conversa com o treinador mantêm-se em {{computer}}.",
         "title": "Desligar {{intervals}}?"
       }
     },
@@ -720,8 +717,8 @@
         "planSteps": "Até que passo chegas ao criar um novo plano: objetivo, semana, limites ou rascunho",
         "planWeek": "Quando aceitas a tua semana habitual e de onde vem: histórico, preferência, predefinição ou atleta",
         "replies": "Para cada resposta do treinador: o fornecedor e o modelo, o tamanho em tokens, quanto tempo demorou e se terminou",
-        "steps": "Quando ligas um fornecedor de IA ou o intervals.icu, inicias uma conversa, crias um plano, aprovas ou rejeitas alterações aos treinos, ou abres a Revisão de atividades",
-        "telegram": "Quando ligas, emparelhas ou removes um bot do Telegram, e que comandos do bot usas, nunca o que escreves a seguir",
+        "steps": "Quando ligas um fornecedor de IA ou o intervals.icu, crias um plano, aprovas ou rejeitas alterações aos treinos, ou abres a Revisão de atividades",
+        "telegram": "Quando ligas, emparelhas ou removes um bot do Telegram, quando começa uma conversa com ele, e que comandos do bot usas, nunca o que escreves a seguir",
         "title": "O que enviamos"
       },
       "title": "Privacidade",
@@ -1311,7 +1308,6 @@
   },
   "sidebar": {
     "navigation": "Navegação principal",
-    "newChat": "Nova conversa",
     "sync": {
       "action": {
         "again": "Sincronizar",
@@ -1373,7 +1369,7 @@
       "activityReview": "Revisão de atividades",
       "archive": "Conversas anteriores",
       "calendar": "Calendário",
-      "chat": "Conversa",
+      "chat": "Treinador",
       "settings": "Definições"
     }
   },
@@ -1442,7 +1438,6 @@
     "commands": {
       "plan": "Iniciar um plano na Conversa",
       "review": "Rever a tua última sessão",
-      "start": "Iniciar uma nova sessão",
       "status": "Ver a condição física, a fadiga e a forma atuais",
       "sync": "Forçar a atualização dos dados de treino de {{intervals}}",
       "update": "Procurar e instalar atualizações",
@@ -1495,14 +1490,6 @@
       "loadEarlier": "Carregar mensagens anteriores",
       "retry": "Tentar carregar o histórico novamente"
     },
-    "newConversation": {
-      "attachmentDraft": "A conversa visível e o rascunho de anexos por enviar serão limpos. Os teus dados de treino e a memória guardada do treinador mantêm-se.",
-      "base": "A conversa visível será limpa. Os teus dados de treino e a memória guardada do treinador mantêm-se.",
-      "cancel": "Cancelar",
-      "confirm": "Iniciar nova conversa",
-      "hydrated": "A conversa visível e as mensagens anteriores restauradas em {{computer}} serão limpas. Os teus dados de treino e a memória guardada do treinador mantêm-se.",
-      "title": "Iniciar uma nova conversa?"
-    },
     "notice": {
       "attachmentFailure": "Não foi possível atualizar esse anexo. O rascunho da tua mensagem mantém-se.",
       "checkingTraining": "A verificar os teus dados de treino…",
@@ -1517,11 +1504,6 @@
       "decisionSkipFailure": "Não foi possível saltar esta pergunta. Tenta novamente.",
       "draftSaveFailure": "Não foi possível contactar o coach, por isso a tua mensagem continua na caixa.",
       "emptyResponse": "O treinador devolveu uma resposta vazia. Tenta novamente.",
-      "newConversationMemoryWarning": "Nova conversa iniciada. Alguns detalhes recentes podem não ter sido guardados na memória do treinador.",
-      "newConversationSuccess": "Nova conversa iniciada.",
-      "newConversationUncertain": "Não foi possível confirmar se a nova conversa foi iniciada. A conversa visível mantém-se.",
-      "newConversationNotStarted": "A nova conversa não foi iniciada. A sua conversa não foi alterada.",
-      "checkNewConversation": "Verificar novamente",
       "planCreationLoadFailure": "Não foi possível verificar se existe uma criação de plano por concluir. Volta a ligar e tenta novamente.",
       "protocolFailure": "Não foi possível verificar a resposta do treinador. Tenta novamente.",
       "savedUnverified": "Guardei as tuas informações, mas não consegui verificar a minha resposta. Tenta novamente.",
@@ -2065,7 +2047,7 @@
       "reviewChoices": "Rever escolhas",
       "reviewDraft": "Rever Rascunho",
       "showContext": "Mostrar contexto de treino",
-      "title": "Conversa"
+      "title": "Treinador"
     }
   },
   "plan": {

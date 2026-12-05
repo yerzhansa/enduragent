@@ -419,8 +419,8 @@
         "planSteps": "Hasta qué paso llegas al crear un plan nuevo: objetivo, semana, límites o borrador",
         "planWeek": "Cuándo aceptas tu semana habitual y de dónde viene: historial, preferencia, predefinida o deportista",
         "replies": "Por cada respuesta del entrenador: el proveedor y el modelo, su longitud en tokens, cuánto tardó y si terminó",
-        "steps": "Cuándo conectas un proveedor de IA o intervals.icu, inicias un chat, creas un plan, apruebas o rechazas cambios de entrenamientos, o abres Revisión de actividades",
-        "telegram": "Cuando conectas, vinculas o quitas un bot de Telegram, y qué comandos del bot usas, nunca lo que escribes después",
+        "steps": "Cuándo conectas un proveedor de IA o intervals.icu, creas un plan, apruebas o rechazas cambios de entrenamientos, o abres Revisión de actividades",
+        "telegram": "Cuando conectas, vinculas o quitas un bot de Telegram, cuando empieza un chat con él, y qué comandos del bot usas, nunca lo que escribes después",
         "title": "Qué enviamos"
       },
       "title": "Privacidad",
@@ -449,7 +449,6 @@
       "checking": "Buscando actualizaciones",
       "checkingAction": "Buscando…",
       "current": "{{product}} está actualizado",
-      "danger": "Peligro",
       "downloadFailed": "No se pudo descargar la actualización. Inténtalo de nuevo",
       "downloading": "Descargando la actualización {{version}}",
       "downloadingAction": "Descargando…",
@@ -459,8 +458,6 @@
       "downloadTimedOut": "Se agotó el tiempo de descarga de la actualización. Cierra y vuelve a abrir {{product}} para intentarlo de nuevo.",
       "preparing": "Preparando la actualización {{version}}…",
       "preparingAction": "Preparando…",
-      "reset": "Reiniciar conversación",
-      "resetDetail": "Borra la conversación visible. Los datos de entrenamiento y la memoria guardada del entrenador se conservan.",
       "restart": "Reiniciar para actualizar a la versión {{version}}",
       "restartAction": "Reiniciar para actualizar",
       "restarting": "Reiniciando para instalar la versión {{version}}",
@@ -701,7 +698,7 @@
         "action": "Desconectar",
         "aria": "Desconectar {{intervals}}",
         "busy": "Desconectando…",
-        "detail": "Se revoca el acceso de {{product}} en {{intervals}} y se elimina el inicio de sesión de {{computer}}. Tus salidas sincronizadas y chats anteriores se conservan en {{computer}}.",
+        "detail": "Se revoca el acceso de {{product}} en {{intervals}} y se elimina el inicio de sesión de {{computer}}. Tus salidas sincronizadas y tu conversación con el entrenador se conservan en {{computer}}.",
         "title": "¿Desconectar {{intervals}}?"
       }
     },
@@ -1311,7 +1308,6 @@
   },
   "sidebar": {
     "navigation": "Navegación principal",
-    "newChat": "Nuevo chat",
     "sync": {
       "action": {
         "again": "Sincronizar",
@@ -1373,7 +1369,7 @@
       "activityReview": "Revisión de actividades",
       "archive": "Chats anteriores",
       "calendar": "Calendario",
-      "chat": "Chat",
+      "chat": "Entrenador",
       "settings": "Ajustes"
     }
   },
@@ -1442,7 +1438,6 @@
     "commands": {
       "plan": "Iniciar un plan en el chat",
       "review": "Revisar tu última sesión",
-      "start": "Iniciar una nueva sesión",
       "status": "Consultar tu condición física, fatiga y forma actuales",
       "sync": "Forzar la actualización de los datos de entrenamiento de {{intervals}}",
       "update": "Buscar e instalar actualizaciones",
@@ -1495,14 +1490,6 @@
       "loadEarlier": "Cargar mensajes anteriores",
       "retry": "Reintentar cargar el historial"
     },
-    "newConversation": {
-      "attachmentDraft": "Se borrarán la conversación visible y el borrador de adjuntos sin enviar. Se conservarán tus datos de entrenamiento y la memoria guardada del entrenador.",
-      "base": "Se borrará la conversación visible. Se conservarán tus datos de entrenamiento y la memoria guardada del entrenador.",
-      "cancel": "Cancelar",
-      "confirm": "Iniciar nueva conversación",
-      "hydrated": "Se borrarán la conversación visible y los mensajes anteriores restaurados en {{computer}}. Se conservarán tus datos de entrenamiento y la memoria guardada del entrenador.",
-      "title": "¿Iniciar una nueva conversación?"
-    },
     "notice": {
       "attachmentFailure": "No se pudo actualizar ese adjunto. Se conserva el borrador de tu mensaje.",
       "checkingTraining": "Comprobando tus datos de entrenamiento…",
@@ -1517,11 +1504,6 @@
       "decisionSkipFailure": "No se pudo omitir esta pregunta. Inténtalo de nuevo.",
       "draftSaveFailure": "No se pudo contactar al coach, así que tu mensaje sigue en el recuadro.",
       "emptyResponse": "El entrenador devolvió una respuesta vacía. Inténtalo de nuevo.",
-      "newConversationMemoryWarning": "Se ha iniciado una nueva conversación. Puede que algunos detalles recientes no se hayan guardado en la memoria del entrenador.",
-      "newConversationSuccess": "Se ha iniciado una nueva conversación.",
-      "newConversationUncertain": "No se pudo confirmar si se inició la nueva conversación. Se conserva la conversación visible.",
-      "newConversationNotStarted": "La nueva conversación no se inició. La conversación no ha cambiado.",
-      "checkNewConversation": "Comprobar de nuevo",
       "planCreationLoadFailure": "No se pudo comprobar si había una creación de plan sin terminar. Vuelve a conectar e inténtalo de nuevo.",
       "protocolFailure": "No se pudo verificar la respuesta del entrenador. Inténtalo de nuevo.",
       "savedUnverified": "Guardé tu información, pero no pude verificar mi respuesta. Inténtalo de nuevo.",
@@ -2065,7 +2047,7 @@
       "reviewChoices": "Revisar opciones",
       "reviewDraft": "Revisar borrador",
       "showContext": "Mostrar contexto de entrenamiento",
-      "title": "Chat"
+      "title": "Entrenador"
     }
   },
   "plan": {

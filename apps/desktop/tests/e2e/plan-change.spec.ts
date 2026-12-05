@@ -57,7 +57,7 @@ async function connect(
       .getByRole("button", { name: colorScheme === "light" ? "Light" : "Dark", exact: true });
     await appearance.click();
     await expect(appearance).toHaveAttribute("aria-pressed", "true");
-    await navigation.getByRole("button", { name: "Chat", exact: true }).click();
+    await navigation.getByRole("button", { name: "Coach", exact: true }).click();
   }
   await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
   expect(await page.evaluate(() => localStorage.getItem("enduragent.ui.appearance"))).toBe(
@@ -200,7 +200,7 @@ function changeCard(scenario: Scenario, title: string, status: string) {
     .filter({ has: scenario.page.getByText(status, { exact: true }) });
 }
 
-async function navigate(scenario: Scenario, destination: "Chat" | "Calendar") {
+async function navigate(scenario: Scenario, destination: "Coach" | "Calendar") {
   await scenario.page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name: destination, exact: true })
@@ -534,7 +534,7 @@ for (const appearance of appearances) {
       await card.getByRole("heading").scrollIntoViewIfNeeded();
       await capture(scenario, `preview-${appearance.width}-${appearance.colorScheme}`);
       await navigate(scenario, "Calendar");
-      await navigate(scenario, "Chat");
+      await navigate(scenario, "Coach");
       expect(await assertPreview(scenario, durationCap)).toEqual(pending);
       await relaunch(scenario, playwright);
       expect(await assertPreview(scenario, durationCap)).toEqual(pending);

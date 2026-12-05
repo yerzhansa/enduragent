@@ -2,15 +2,15 @@
 // sign-in, and rides deleted on intervals.icu leaving the app, against the
 // code as it is now.
 //
-//   node .agents/skills/verify-intervals-sync-model/scripts/check.ts
-//   node .agents/skills/verify-intervals-sync-model/scripts/check.ts --trace <Rule>
-//   node .agents/skills/verify-intervals-sync-model/scripts/check.ts --confirm
+//   node verification/models/verify-intervals-sync-model/scripts/check.ts
+//   node verification/models/verify-intervals-sync-model/scripts/check.ts --trace <Rule>
+//   node verification/models/verify-intervals-sync-model/scripts/check.ts --confirm
 //
 // Exit 0: every rule is where the code's facts say it should be.
 // Exit 1: a rule broke that should hold, a fixed rule still breaks, a witness
 //         or a break-flag set did not fail, or TLC reported a modeling error.
 // Exit 2: the tools are missing.
-// Exit 3: covered code changed since the sync commit (see SKILL.md).
+// Exit 3: covered code changed since the sync commit (see references/coverage.json).
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -208,8 +208,7 @@ function tlcJar(): string {
   const cacheRoot = process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache");
   const jar = join(cacheRoot, "enduragent", `tla2tools-${TLC_VERSION}.jar`);
   const verified = (): boolean =>
-    existsSync(jar) &&
-    createHash("sha256").update(readFileSync(jar)).digest("hex") === TLC_SHA256;
+    existsSync(jar) && createHash("sha256").update(readFileSync(jar)).digest("hex") === TLC_SHA256;
   if (verified()) return jar;
   mkdirSync(dirname(jar), { recursive: true });
   const download = spawnSync("curl", ["-fsSL", "-o", jar, TLC_URL], { stdio: "inherit" });
@@ -230,7 +229,9 @@ interface Run {
 }
 
 function config(model: ModelFacts, flags: Flags, invariants: readonly string[]): string {
-  const constants = model.flags.map((flag) => `  ${flag.name} = ${flags[flag.name] ? "TRUE" : "FALSE"}`);
+  const constants = model.flags.map(
+    (flag) => `  ${flag.name} = ${flags[flag.name] ? "TRUE" : "FALSE"}`,
+  );
   return [
     "CONSTANTS",
     ...constants,
@@ -303,7 +304,9 @@ function runTlc(
       /Warning: The variable \w+ was changed while it is specified as UNCHANGED/.test(output)
     ) {
       console.error(output);
-      throw new Error(`TLC did not finish cleanly on ${invariants.join(", ")}; the model needs fixing.`);
+      throw new Error(
+        `TLC did not finish cleanly on ${invariants.join(", ")}; the model needs fixing.`,
+      );
     }
     return {
       violated,
@@ -319,7 +322,8 @@ function printTrace(model: ModelFacts, run: Run): void {
   run.trace.forEach((step, index) => {
     const words = model.steps[step.action] ?? step.action;
     console.log(`    ${index + 1}. ${words} [${step.action}]`);
-    if (traceRule !== undefined) for (const change of step.changes) console.log(`         ${change}`);
+    if (traceRule !== undefined)
+      for (const change of step.changes) console.log(`         ${change}`);
   });
 }
 
@@ -339,19 +343,19 @@ try {
   for (const entry of COVERED) current[key(entry)] = fingerprint(extract(entry));
 } catch (error) {
   if (!(error instanceof AnchorLost)) throw error;
-  console.error(`STALE: ${error.message}. The code moved; re-read it, then update scripts/facts.ts.`);
+  console.error(
+    `STALE: ${error.message}. The code moved; re-read it, then update scripts/facts.ts.`,
+  );
   process.exit(3);
 }
 
 const problems: string[] = [];
-const skill = readFileSync(join(skillRoot, "SKILL.md"), "utf8");
-if (!confirm && !skill.includes(coverage.syncCommit)) {
-  problems.push(`SKILL.md does not name the sync commit ${coverage.syncCommit} from references/coverage.json.`);
-}
 for (const model of MODELS) {
   const committedCfg = readFileSync(join(modelDir, `${model.module}.cfg`), "utf8");
   const cfgDrift = model.flags
-    .filter((flag) => !committedCfg.includes(`${flag.name} = ${flags[flag.name] ? "TRUE" : "FALSE"}`))
+    .filter(
+      (flag) => !committedCfg.includes(`${flag.name} = ${flags[flag.name] ? "TRUE" : "FALSE"}`),
+    )
     .map((flag) => flag.name);
   if (cfgDrift.length > 0) {
     problems.push(
@@ -359,11 +363,15 @@ for (const model of MODELS) {
     );
   }
 }
-const changed = COVERED.filter((entry) => coverage.fingerprints[key(entry)] !== current[key(entry)]);
+const changed = COVERED.filter(
+  (entry) => coverage.fingerprints[key(entry)] !== current[key(entry)],
+);
 
 const java = findJava();
 if (java === undefined) {
-  console.error("No Java runtime. Install one (for example `brew install --cask temurin`) or set JAVA to a java binary.");
+  console.error(
+    "No Java runtime. Install one (for example `brew install --cask temurin`) or set JAVA to a java binary.",
+  );
   process.exit(2);
 }
 const jar = tlcJar();
@@ -372,7 +380,8 @@ console.log(`Code facts at ${git("rev-parse", "--short=8", "HEAD")}:`);
 for (const flag of FLAGS) console.log(`  ${flag.name} = ${flags[flag.name]}: ${flag.says}`);
 console.log("");
 
-const causesOf = (rule: RuleFact, values: Flags) => rule.breaksWhen.filter((cause) => cause.when(values));
+const causesOf = (rule: RuleFact, values: Flags) =>
+  rule.breaksWhen.filter((cause) => cause.when(values));
 
 function checkModel(model: ModelFacts, java: string, jar: string): void {
   const rules = model.rules.filter((rule) => traceRule === undefined || rule.name === traceRule);
@@ -393,7 +402,9 @@ function checkModel(model: ModelFacts, java: string, jar: string): void {
     console.log("");
   }
   for (const rule of holding.filter((entry) => entry.name !== together.violated)) {
-    console.log(`${rule.name}: ${together.violated === undefined ? "holds" : "not checked (the run stopped at the break above)"}`);
+    console.log(
+      `${rule.name}: ${together.violated === undefined ? "holds" : "not checked (the run stopped at the break above)"}`,
+    );
     console.log(`  ${rule.says}`);
     console.log("");
   }
@@ -406,12 +417,16 @@ function checkModel(model: ModelFacts, java: string, jar: string): void {
     const run = runTlc(java, jar, model, flags, [rule.name]);
     const label = causes
       .map((cause) =>
-        cause.issue === undefined ? `REGRESSION: ${cause.because}` : `issue ${cause.issue}: ${cause.because}`,
+        cause.issue === undefined
+          ? `REGRESSION: ${cause.because}`
+          : `issue ${cause.issue}: ${cause.because}`,
       )
       .join("; ");
     if (run.violated === undefined) {
       console.log(`${rule.name}: holds (UNEXPECTED: holds although ${label})`);
-      problems.push(`${rule.name} holds although its facts say it should break. Check the fact reading in facts.ts.`);
+      problems.push(
+        `${rule.name} holds although its facts say it should break. Check the fact reading in facts.ts.`,
+      );
     } else {
       console.log(`${rule.name}: BREAKS (${label})`);
       console.log(`  ${rule.says}`);
@@ -430,13 +445,21 @@ function checkModel(model: ModelFacts, java: string, jar: string): void {
       { ...flags },
       ...open.flatMap((rule) => rule.breaksWhen.map((cause) => cause.fixedWith)),
     ) as Flags;
-    const fixed = runTlc(java, jar, model, fixedFlags, open.map((rule) => rule.name));
+    const fixed = runTlc(
+      java,
+      jar,
+      model,
+      fixedFlags,
+      open.map((rule) => rule.name),
+    );
     if (fixed.violated !== undefined) {
       problems.push(`${fixed.violated} breaks even with every known cause removed.`);
       console.log(`With every known cause removed, ${fixed.violated} still BREAKS:`);
       printTrace(model, fixed);
     } else {
-      console.log(`With every known cause removed, all ${open.length} open rules hold (${fixed.distinct} states).`);
+      console.log(
+        `With every known cause removed, all ${open.length} open rules hold (${fixed.distinct} states).`,
+      );
     }
     console.log("");
   }
@@ -444,11 +467,17 @@ function checkModel(model: ModelFacts, java: string, jar: string): void {
   // Each witness must fail, and each rule must break with its break flags.
   for (const rule of rules) {
     if (runTlc(java, jar, model, flags, [rule.witness]).violated === undefined) {
-      problems.push(`${rule.witness} never fails, so ${rule.name} is about a state the model never reaches.`);
+      problems.push(
+        `${rule.witness} never fails, so ${rule.name} is about a state the model never reaches.`,
+      );
     }
     for (const breakFlags of rule.breakWith) {
-      if (runTlc(java, jar, model, { ...flags, ...breakFlags }, [rule.name]).violated === undefined) {
-        problems.push(`${rule.name} does not break with ${JSON.stringify(breakFlags)}, so it cannot fail.`);
+      if (
+        runTlc(java, jar, model, { ...flags, ...breakFlags }, [rule.name]).violated === undefined
+      ) {
+        problems.push(
+          `${rule.name} does not break with ${JSON.stringify(breakFlags)}, so it cannot fail.`,
+        );
       }
     }
   }
@@ -458,8 +487,9 @@ for (const model of MODELS) checkModel(model, java, jar);
 
 const printStale = (): void => {
   console.error(`STALE: covered code changed since sync commit ${coverage.syncCommit}:`);
-  for (const entry of changed) console.error(`  ${entry.file}: ${entry.needle.split("\n")[0]}  (models ${entry.models})`);
-  console.error("Re-read each one against the model. Then run with --confirm and put the new commit in SKILL.md.");
+  for (const entry of changed)
+    console.error(`  ${entry.file}: ${entry.needle.split("\n")[0]}  (models ${entry.models})`);
+  console.error("Re-read each one against the model, then run with --confirm.");
 };
 
 for (const problem of problems) console.error(`PROBLEM: ${problem}`);
@@ -483,7 +513,7 @@ if (confirm) {
       .status === 0;
   coverage.syncCommit = git("rev-parse", "--short=8", sameAsMain ? base : "HEAD");
   writeFileSync(coveragePath, `${JSON.stringify(coverage, null, 2)}\n`);
-  console.log(`Recorded fingerprints at ${coverage.syncCommit}. Put that commit on the "Sync commit" line in SKILL.md.`);
+  console.log(`Recorded fingerprints at ${coverage.syncCommit} in references/coverage.json.`);
   process.exit(0);
 }
 

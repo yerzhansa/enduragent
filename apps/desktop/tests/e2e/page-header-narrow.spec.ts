@@ -347,11 +347,11 @@ test.describe("One-row page headers in narrow windows", () => {
         const archiveMetrics = await inspectPageHeader(page);
         assertSingleRowHeader(archiveMetrics, "Past chats");
 
-        await nav.getByRole("button", { name: "Chat", exact: true }).click();
-        await expect(page.getByRole("heading", { level: 1, name: "Chat" })).toBeVisible();
+        await nav.getByRole("button", { name: "Coach", exact: true }).click();
+        await expect(page.getByRole("heading", { level: 1, name: "Coach" })).toBeVisible();
         await resizeTo(page, fixture, 760, 820);
         const chatMetrics = await inspectPageHeader(page);
-        assertSingleRowHeader(chatMetrics, "Chat");
+        assertSingleRowHeader(chatMetrics, "Coach");
       } finally {
         await close(scenario);
       }

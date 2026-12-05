@@ -319,7 +319,7 @@ const test = base.extend<{ desktop: Desktop }>({
   },
 });
 
-async function navigate(page: Page, name: "Chat" | "Settings") {
+async function navigate(page: Page, name: "Coach" | "Settings") {
   await page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name, exact: true })
@@ -386,7 +386,7 @@ test("Setup still saves a key after two catalog updates while the app stayed ope
   await publishCatalogRevision(athleteHome, bootRevision + 1);
   await navigate(page, "Settings");
   await expect(page.locator("#coach-provider-label")).toContainText("Anthropic");
-  await navigate(page, "Chat");
+  await navigate(page, "Coach");
 
   await publishCatalogRevision(athleteHome, bootRevision + 2);
   await navigate(page, "Settings");

@@ -425,8 +425,8 @@
         "planSteps": "Do którego etapu tworzenia nowego planu dochodzisz: cel, tydzień, limity lub wersja robocza",
         "planWeek": "Kiedy akceptujesz swój typowy tydzień i skąd on pochodzi: historia, preferencja, gotowy wzorzec lub sportowiec",
         "replies": "Dla każdej odpowiedzi trenera: dostawca i model, jej długość w tokenach, ile trwała i czy się zakończyła",
-        "steps": "Kiedy łączysz dostawcę AI lub intervals.icu, zaczynasz czat, tworzysz plan, zatwierdzasz lub odrzucasz zmiany treningów albo otwierasz Przegląd aktywności",
-        "telegram": "Gdy łączysz, parujesz lub usuwasz bota Telegram, i których poleceń bota używasz, nigdy tego, co wpisujesz po nich",
+        "steps": "Kiedy łączysz dostawcę AI lub intervals.icu, tworzysz plan, zatwierdzasz lub odrzucasz zmiany treningów albo otwierasz Przegląd aktywności",
+        "telegram": "Gdy łączysz, parujesz lub usuwasz bota Telegram, gdy zaczyna się czat z botem, i których poleceń bota używasz, nigdy tego, co wpisujesz po nich",
         "title": "Co wysyłamy"
       },
       "title": "Prywatność",
@@ -455,7 +455,6 @@
       "checking": "Sprawdzanie aktualizacji",
       "checkingAction": "Sprawdzanie…",
       "current": "{{product}} jest aktualny",
-      "danger": "Niebezpieczne działania",
       "downloadFailed": "Nie udało się pobrać aktualizacji. Spróbuj ponownie",
       "downloading": "Pobieranie aktualizacji {{version}}",
       "downloadingAction": "Pobieranie…",
@@ -465,8 +464,6 @@
       "downloadTimedOut": "Upłynął limit czasu pobierania aktualizacji. Zamknij i otwórz ponownie {{product}}, aby spróbować jeszcze raz.",
       "preparing": "Przygotowywanie aktualizacji {{version}}…",
       "preparingAction": "Przygotowywanie…",
-      "reset": "Zresetuj rozmowę",
-      "resetDetail": "Czyści widoczną rozmowę. Dane treningowe i zapisana pamięć trenera pozostają.",
       "restart": "Uruchom ponownie, aby zaktualizować do wersji {{version}}",
       "restartAction": "Uruchom ponownie, aby zaktualizować",
       "restarting": "Ponowne uruchamianie w celu instalacji wersji {{version}}",
@@ -709,7 +706,7 @@
         "action": "Rozłącz",
         "aria": "Rozłącz {{intervals}}",
         "busy": "Rozłączanie…",
-        "detail": "Dostęp {{product}} do {{intervals}} zostanie cofnięty, a logowanie zostanie usunięte z {{computer}}. Zsynchronizowane przejazdy i wcześniejsze rozmowy pozostaną na {{computer}}.",
+        "detail": "Dostęp {{product}} do {{intervals}} zostanie cofnięty, a logowanie zostanie usunięte z {{computer}}. Zsynchronizowane przejazdy i rozmowa z trenerem pozostaną na {{computer}}.",
         "title": "Rozłączyć {{intervals}}?"
       }
     },
@@ -1323,7 +1320,6 @@
   },
   "sidebar": {
     "navigation": "Nawigacja główna",
-    "newChat": "Nowa rozmowa",
     "sync": {
       "action": {
         "again": "Synchronizuj",
@@ -1393,7 +1389,7 @@
       "activityReview": "Przegląd aktywności",
       "archive": "Wcześniejsze rozmowy",
       "calendar": "Kalendarz",
-      "chat": "Czat",
+      "chat": "Trener",
       "settings": "Ustawienia"
     }
   },
@@ -1462,7 +1458,6 @@
     "commands": {
       "plan": "Zacznij tworzyć plan na czacie",
       "review": "Sprawdź ostatni trening",
-      "start": "Rozpocznij nową rozmowę",
       "status": "Sprawdź bieżące wytrenowanie, zmęczenie i formę",
       "sync": "Wymuś odświeżenie danych treningowych z {{intervals}}",
       "update": "Sprawdź i zainstaluj aktualizacje",
@@ -1515,14 +1510,6 @@
       "loadEarlier": "Wczytaj wcześniejsze wiadomości",
       "retry": "Ponów wczytywanie historii"
     },
-    "newConversation": {
-      "attachmentDraft": "Widoczna rozmowa i niewysłany załącznik w wersji roboczej zostaną usunięte. Twoje dane treningowe i zapisana pamięć trenera pozostaną.",
-      "base": "Widoczna rozmowa zostanie usunięta. Twoje dane treningowe i zapisana pamięć trenera pozostaną.",
-      "cancel": "Anuluj",
-      "confirm": "Rozpocznij nową rozmowę",
-      "hydrated": "Widoczna rozmowa i wcześniejsze wiadomości przywrócone na {{computer}} zostaną usunięte. Twoje dane treningowe i zapisana pamięć trenera pozostaną.",
-      "title": "Rozpocząć nową rozmowę?"
-    },
     "notice": {
       "attachmentFailure": "Nie udało się zaktualizować tego załącznika. Twoja wersja robocza wiadomości została zachowana.",
       "checkingTraining": "Sprawdzanie twoich danych treningowych…",
@@ -1537,11 +1524,6 @@
       "decisionSkipFailure": "Nie udało się pominąć tego pytania. Spróbuj ponownie.",
       "draftSaveFailure": "Nie udało się połączyć z coachem, więc wiadomość zostaje w polu.",
       "emptyResponse": "Trener zwrócił pustą odpowiedź. Spróbuj ponownie.",
-      "newConversationMemoryWarning": "Rozpoczęto nową rozmowę. Niektóre ostatnie szczegóły mogły nie zostać zapisane w pamięci trenera.",
-      "newConversationSuccess": "Rozpoczęto nową rozmowę.",
-      "newConversationUncertain": "Nie udało się potwierdzić rozpoczęcia nowej rozmowy. Widoczna rozmowa została zachowana.",
-      "newConversationNotStarted": "Nowa rozmowa nie została rozpoczęta. Twoja rozmowa się nie zmieniła.",
-      "checkNewConversation": "Sprawdź ponownie",
       "planCreationLoadFailure": "Nie udało się sprawdzić niedokończonego tworzenia planu. Połącz ponownie i spróbuj jeszcze raz.",
       "protocolFailure": "Nie udało się zweryfikować odpowiedzi trenera. Spróbuj ponownie.",
       "savedUnverified": "Zapisałem twoje informacje, ale nie udało mi się zweryfikować mojej odpowiedzi. Spróbuj ponownie.",
@@ -2127,7 +2109,7 @@
       "reviewChoices": "Przejrzyj opcje",
       "reviewDraft": "Przejrzyj wersję roboczą",
       "showContext": "Pokaż kontekst treningowy",
-      "title": "Czat"
+      "title": "Trener"
     }
   },
   "plan": {

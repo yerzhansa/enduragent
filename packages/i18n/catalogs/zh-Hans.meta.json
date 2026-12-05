@@ -228,10 +228,6 @@
       "sourceHash": "339e60c859aefbaf9ea1dfb219788641471dbbc3d426a1da0c348b4b68792179",
       "translatedBy": "model"
     },
-    "settings.application.danger": {
-      "sourceHash": "8412c070024304212e51bc25bcb0a14c2f01254f27e3cab14f5c611e88c4a5c0",
-      "translatedBy": "model"
-    },
     "settings.application.downloadFailed": {
       "sourceHash": "89389202680d5bf3f46759ea439267bddecb5eed95343a83dfe2da082aeaae52",
       "translatedBy": "model"
@@ -266,14 +262,6 @@
     },
     "settings.application.preparingAction": {
       "sourceHash": "5d1fa38bcf0d88ca03d187718fd6cf8ad128f288f66d402d331476a85774d08d",
-      "translatedBy": "model"
-    },
-    "settings.application.reset": {
-      "sourceHash": "5cde29ae224dcd6d04f2d4987a91af9eadb98997109cb58c9f791e6b6deb15d7",
-      "translatedBy": "model"
-    },
-    "settings.application.resetDetail": {
-      "sourceHash": "488c70e947da4d64d7c4f1ae61863ce2d0ebdfadda2aed545ade9f383dee47b1",
       "translatedBy": "model"
     },
     "settings.application.restart": {
@@ -2628,10 +2616,6 @@
       "sourceHash": "eb355944b92d10582856f8aea34b3e319ba465b8aa4c294973cf53f665399a2c",
       "translatedBy": "model"
     },
-    "sidebar.newChat": {
-      "sourceHash": "db18382a249e0206bc28514931d423b77d55dce180c1eb8e4bf35f861c9a50ec",
-      "translatedBy": "model"
-    },
     "sidebar.sync.action.again": {
       "sourceHash": "8d261a372fde1461cc4a5f53e938b337cfe335e2bd6d4e58d866ab97c5556052",
       "translatedBy": "model"
@@ -2785,7 +2769,7 @@
       "translatedBy": "model"
     },
     "sidebar.views.chat": {
-      "sourceHash": "460b3a7da007b7af9d35bca54181dc91382263b2bf133ca214871ca1fed1fc1c",
+      "sourceHash": "e6b7456c0995a1c64a21d9ad743167cdfad6950814236049a5805b5637e1e723",
       "translatedBy": "model"
     },
     "sidebar.views.settings": {
@@ -3028,10 +3012,6 @@
       "sourceHash": "bb77d7268da2a6c3f314a223452582ea7cc7b6b2937ac26ce4fb2c067d60e1d2",
       "translatedBy": "model"
     },
-    "chat.commands.start": {
-      "sourceHash": "0ffdb207588f838d5b5c0ff75f8eeb1db8fbeb7b76c7026b2374ac35e81ae0af",
-      "translatedBy": "model"
-    },
     "chat.commands.status": {
       "sourceHash": "cfc52f3d2563a4db30013be26573cd277f58c648c0d74937c1583c30da6bd431",
       "translatedBy": "model"
@@ -3192,30 +3172,6 @@
       "sourceHash": "5663075c859e969ca4d59bfd20c1836baa56076376983826ed88374892deeea6",
       "translatedBy": "model"
     },
-    "chat.newConversation.attachmentDraft": {
-      "sourceHash": "9dc772d325e7d2f29571b68a3c8485f4bce448bd391cc509a707da3b443a1cbb",
-      "translatedBy": "model"
-    },
-    "chat.newConversation.base": {
-      "sourceHash": "09bf5d37d32426aad11ab61245014a883324291c07253f88b29c049b1f625808",
-      "translatedBy": "model"
-    },
-    "chat.newConversation.cancel": {
-      "sourceHash": "19766ed6ccb2f4a32778eed80d1928d2c87a18d7c275ccb163ec6709d3eb2e27",
-      "translatedBy": "model"
-    },
-    "chat.newConversation.confirm": {
-      "sourceHash": "4787aa7e2d5ca6dabc2725a6ac5c29238724deea13232d969119ae510b1ab6f5",
-      "translatedBy": "model"
-    },
-    "chat.newConversation.hydrated": {
-      "sourceHash": "54e19e2b5847cfaa1bed6af65afeb0dec08d39cd6cbf47b1daaf9ddf12f27c71",
-      "translatedBy": "model"
-    },
-    "chat.newConversation.title": {
-      "sourceHash": "ba1e78b390c3386c332173454c9021d1da620c6d89fc4153a76ef0cc196b2c3e",
-      "translatedBy": "model"
-    },
     "chat.notice.attachmentFailure": {
       "sourceHash": "5b86119577b87e011940c119aeb2bf3ffdadbdce954025a7261db523ab944ba0",
       "translatedBy": "model"
@@ -3266,26 +3222,6 @@
     },
     "chat.notice.emptyResponse": {
       "sourceHash": "2f9e432fa9341aac70504ef47ada9797288d71b018e6456f3fbb53d27ebed4b2",
-      "translatedBy": "model"
-    },
-    "chat.notice.newConversationMemoryWarning": {
-      "sourceHash": "94984eb00d5b41b9c9b693841eeb0bb5ac63f88193bf1f2fc15623d74ccc7f98",
-      "translatedBy": "model"
-    },
-    "chat.notice.newConversationSuccess": {
-      "sourceHash": "079e9b6cb7140ac266acd0d08070e7e7105eda4a041499ad9b2935ffbd1b87c2",
-      "translatedBy": "model"
-    },
-    "chat.notice.newConversationUncertain": {
-      "sourceHash": "215fe82d0f11fd97b21219f0f5f2508fba24b9b9b1c9e854e7491dbdea38d9be",
-      "translatedBy": "model"
-    },
-    "chat.notice.newConversationNotStarted": {
-      "sourceHash": "7aad8b6bdeee86e677f2293d5cbe4b4c86ad3720d018a558bc327e48c9121831",
-      "translatedBy": "model"
-    },
-    "chat.notice.checkNewConversation": {
-      "sourceHash": "fb7099ad8e818d42eceefe0d97c824fd54ddb0eeef54c263ec72c77d39198ac9",
       "translatedBy": "model"
     },
     "chat.notice.protocolFailure": {
@@ -4989,7 +4925,7 @@
       "translatedBy": "model"
     },
     "chat.view.title": {
-      "sourceHash": "460b3a7da007b7af9d35bca54181dc91382263b2bf133ca214871ca1fed1fc1c",
+      "sourceHash": "e6b7456c0995a1c64a21d9ad743167cdfad6950814236049a5805b5637e1e723",
       "translatedBy": "model"
     },
     "settings.palette.detail": {
@@ -6845,7 +6781,7 @@
       "translatedBy": "model"
     },
     "settings.credentials.disconnect.detail": {
-      "sourceHash": "f65283be8538bd8974b6d78d9cd3ae68c9e677aa188da7071398104dc86725ef",
+      "sourceHash": "3f0167e98c16bc7c85ff43be011371aed7fd1b17f4e6e455cd00b5d1cb479a68",
       "translatedBy": "model"
     },
     "settings.credentials.disconnect.title": {
@@ -9629,7 +9565,7 @@
       "translatedBy": "model"
     },
     "settings.privacy.sent.steps": {
-      "sourceHash": "409955b996b1fff64332b69342d696da3d3d95326877d5623167a0ac163496d0",
+      "sourceHash": "328881fbcf15f67c997cb51875c2ef9041e3cdbb3d0e9f23bad8e4a0ea189c36",
       "translatedBy": "model"
     },
     "settings.privacy.sent.planSteps": {
@@ -9641,7 +9577,7 @@
       "translatedBy": "model"
     },
     "settings.privacy.sent.telegram": {
-      "sourceHash": "3f890e4503a7e9c5e58dd68c7cf6e2015d677dc0d9bb7f42d8b202c65a06769d",
+      "sourceHash": "4ffdf75c1cedb511bd900876ecd49e9fcc73cd04b18b04a19db3ca90e4d9305b",
       "translatedBy": "model"
     },
     "settings.privacy.sent.messages": {

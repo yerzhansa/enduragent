@@ -36,7 +36,6 @@ const TURN_ID = "turn-1";
 
 function controls(patch: Partial<ChatViewControls> = {}): ChatViewControls {
   return {
-    newConversationDisabled: true,
     workBlocked: false,
     hydration: { status: "ready", hasEarlier: false, revision: 1, change: "none" },
     ...patch,
@@ -87,7 +86,6 @@ describe("chat view adapter", () => {
     view.render(
       submitted(),
       controls({
-        newConversationDisabled: false,
         workBlocked: true,
         hydration: { status: "loading", hasEarlier: true, revision: 3, change: "prepend" },
       }),
@@ -158,12 +156,7 @@ describe("chat view adapter", () => {
       inputDisabled: true,
       composerPlaceholder: "Message your coach",
       composerStatus: null,
-      newConversationUnavailable: false,
-      newConversationCheck: "hidden",
-      resetPhase: "idle",
-      resetCount: 0,
       announcement: null,
-      hasHydratedHistory: false,
       hydrationStatus: "loading",
       hydrationHasEarlier: true,
       hydrationRevision: 3,
@@ -253,7 +246,6 @@ describe("chat view adapter", () => {
     expect(published.at(-1)).toMatchObject({
       sendDisabled: true,
       inputDisabled: false,
-      newConversationUnavailable: true,
       composerStatus: CHAT_SEND_CONNECTING_COPY,
     });
   });
@@ -1079,29 +1071,12 @@ describe("chat view adapter", () => {
 
     expect(published[0]).toMatchObject({
       workBlocked: false,
-      newConversationUnavailable: true,
       sendDisabled: false,
       inputDisabled: false,
       hydrationStatus: "idle",
       hydrationHasEarlier: false,
       hydrationRevision: 0,
       hydrationChange: "none",
-    });
-  });
-
-  it("fully blocks input while a session reset is being confirmed", () => {
-    const published: ChatSurfaceState[] = [];
-    const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
-
-    adapter.view.render({
-      ...EMPTY_CHAT_STATE,
-      session: { ...EMPTY_CHAT_STATE.session, resetPhase: "confirming" },
-    });
-
-    expect(published[0]).toMatchObject({
-      workBlocked: true,
-      sendDisabled: true,
-      inputDisabled: true,
     });
   });
 
@@ -1429,7 +1404,6 @@ describe("chat view adapter", () => {
     );
 
     const surface = published.at(-1);
-    expect(surface?.hasHydratedHistory).toBe(true);
     expect(surface?.messages.map((message) => [message.id, message.historical])).toEqual([
       ["history:athlete:persisted-1", true],
       ["history:coach:persisted-1", true],
@@ -1851,7 +1825,7 @@ describe("streaming fast path", () => {
     expect(coachText()).toBe("Ride **steady** on Tuesday.");
 
     state = reduceChatState(state, { type: "complete", requestKey: 1 });
-    send(state, controls({ newConversationDisabled: false }));
+    send(state, controls());
     expect(renders.transcript).toBe(afterFirstDelta + 1);
     expect(document.querySelector(".chat-message--coach strong")?.textContent).toBe("steady");
     expect(document.querySelector(".chat-message--coach")?.hasAttribute("aria-busy")).toBe(false);
@@ -1884,7 +1858,7 @@ describe("streaming fast path", () => {
     });
     send(state, controls());
     state = reduceChatState(state, { type: "complete", requestKey: 1 });
-    send(state, controls({ newConversationDisabled: false }));
+    send(state, controls());
 
     expect(document.querySelector(".chat-message--coach")).toBe(row);
     expect(coachText()).toBe("Easy spin.");

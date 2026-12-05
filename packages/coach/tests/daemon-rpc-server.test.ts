@@ -2902,8 +2902,6 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
       "answerCoachDecision",
       "skipCoachDecision",
       "resumeCoachDecision",
-      "resetSession",
-      "hasSession",
     ] as const;
     const paramsFor = (method: (typeof scopedMethods)[number], chatId: string) => {
       if (method === "chat") return { chatId, message: "hello" };
@@ -2943,8 +2941,6 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
     expect(answerCoachDecision).not.toHaveBeenCalled();
     expect(skipCoachDecision).not.toHaveBeenCalled();
     expect(resumeCoachDecision).not.toHaveBeenCalled();
-    expect(resetSession).not.toHaveBeenCalled();
-    expect(hasSession).not.toHaveBeenCalled();
 
     for (const method of scopedMethods) {
       id += 1;
@@ -2963,8 +2959,17 @@ describe.skipIf(!hasLoopback)("RPC authority boundaries", () => {
     expect(answerCoachDecision).toHaveBeenCalledOnce();
     expect(skipCoachDecision).toHaveBeenCalledOnce();
     expect(resumeCoachDecision).toHaveBeenCalledOnce();
-    expect(resetSession).toHaveBeenCalledOnce();
-    expect(hasSession).toHaveBeenCalledOnce();
+
+    for (const method of ["resetSession", "hasSession"] as const) {
+      id += 1;
+      client.ws.send(JSON.stringify({ jsonrpc: "2.0", id, method, params: { chatId: "desktop" } }));
+      expect(parseCoachRpcEnvelope(await client.frames.next())).toMatchObject({
+        id,
+        error: { code: -32601, message: "Method not found" },
+      });
+    }
+    expect(resetSession).not.toHaveBeenCalled();
+    expect(hasSession).not.toHaveBeenCalled();
 
     const planChatId = `plan:${"0".repeat(25)}1`;
     id += 1;

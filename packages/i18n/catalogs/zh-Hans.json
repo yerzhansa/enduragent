@@ -416,8 +416,8 @@
         "planSteps": "创建新计划时到达的步骤：目标、训练周、限制或草稿",
         "planWeek": "确认了平时的训练周，以及其来源：历史记录、之前保存的安排、基准周或自行设置",
         "replies": "每条教练回复的服务商和模型、以 token 计的长度、耗时，以及是否完成",
-        "steps": "何时连接 AI 服务商或 intervals.icu、开始聊天、制定计划、批准或拒绝训练更改，或打开活动回顾",
-        "telegram": "连接、配对或移除 Telegram 机器人时，以及你使用了哪些机器人命令，绝不包括命令后输入的内容",
+        "steps": "何时连接 AI 服务商或 intervals.icu、制定计划、批准或拒绝训练更改，或打开活动回顾",
+        "telegram": "连接、配对或移除 Telegram 机器人时，开始与机器人聊天时，以及你使用了哪些机器人命令，绝不包括命令后输入的内容",
         "title": "我们发送的内容"
       },
       "title": "隐私",
@@ -446,7 +446,6 @@
       "checking": "正在检查更新",
       "checkingAction": "正在检查…",
       "current": "{{product}} 已是最新版本",
-      "danger": "危险操作",
       "downloadFailed": "下载更新失败。请重试",
       "downloading": "正在下载更新 {{version}}",
       "downloadingAction": "正在下载…",
@@ -456,8 +455,6 @@
       "downloadTimedOut": "下载更新超时。请退出并重新打开 {{product}} 后重试。",
       "preparing": "正在准备更新 {{version}}…",
       "preparingAction": "正在准备…",
-      "reset": "重置对话",
-      "resetDetail": "清除当前显示的对话。训练数据和已保存的教练记忆会保留。",
       "restart": "重启以更新至 {{version}} 版",
       "restartAction": "重启并更新",
       "restarting": "正在重启以安装 {{version}} 版",
@@ -697,7 +694,7 @@
         "action": "断开连接",
         "aria": "断开 {{intervals}} 连接",
         "busy": "正在断开连接…",
-        "detail": "将撤销 {{product}} 在 {{intervals}} 上的访问权限，并从 {{computer}} 移除登录信息。已同步的骑行和历史聊天会保留在 {{computer}} 上。",
+        "detail": "将撤销 {{product}} 在 {{intervals}} 上的访问权限，并从 {{computer}} 移除登录信息。已同步的骑行和你与教练的对话会保留在 {{computer}} 上。",
         "title": "断开 {{intervals}} 连接？"
       }
     },
@@ -1305,7 +1302,6 @@
   },
   "sidebar": {
     "navigation": "主导航",
-    "newChat": "新聊天",
     "sync": {
       "action": {
         "again": "同步",
@@ -1363,7 +1359,7 @@
       "activityReview": "活动回顾",
       "archive": "历史聊天",
       "calendar": "日历",
-      "chat": "聊天",
+      "chat": "教练",
       "settings": "设置"
     }
   },
@@ -1432,7 +1428,6 @@
     "commands": {
       "plan": "在聊天中开始制定计划",
       "review": "回顾上次训练",
-      "start": "开始新对话",
       "status": "查看当前体能、疲劳和状态",
       "sync": "强制刷新来自 {{intervals}} 的训练数据",
       "update": "检查并安装更新",
@@ -1485,14 +1480,6 @@
       "loadEarlier": "加载更早的消息",
       "retry": "重试加载历史"
     },
-    "newConversation": {
-      "attachmentDraft": "当前显示的对话和未发送的附件草稿将被清除。训练数据和已保存的教练记忆会保留。",
-      "base": "当前显示的对话将被清除。训练数据和已保存的教练记忆会保留。",
-      "cancel": "取消",
-      "confirm": "开始新对话",
-      "hydrated": "当前显示的对话和在 {{computer}} 上恢复的早期消息将被清除。训练数据和已保存的教练记忆会保留。",
-      "title": "开始新对话？"
-    },
     "notice": {
       "attachmentFailure": "无法更新此附件。消息草稿已保留。",
       "checkingTraining": "正在检查训练数据…",
@@ -1507,11 +1494,6 @@
       "decisionSkipFailure": "无法跳过此问题。请重试。",
       "draftSaveFailure": "暂时联系不上教练，所以你的消息仍在输入框中。",
       "emptyResponse": "教练返回了空回复。请重试。",
-      "newConversationMemoryWarning": "已开始新对话。部分近期细节可能未保存到教练记忆。",
-      "newConversationSuccess": "已开始新对话。",
-      "newConversationUncertain": "无法确认是否已开始新对话。当前显示的对话已保留。",
-      "newConversationNotStarted": "新对话未开始。你的对话没有变化。",
-      "checkNewConversation": "重新检查",
       "planCreationLoadFailure": "无法检查尚未完成的计划创建。请重新连接后重试。",
       "protocolFailure": "无法验证教练回复。请重试。",
       "savedUnverified": "我保存了你的信息，但无法验证我的回复。请重试。",
@@ -2034,7 +2016,7 @@
       "reviewChoices": "审核选项",
       "reviewDraft": "审核草稿",
       "showContext": "显示训练背景",
-      "title": "聊天"
+      "title": "教练"
     }
   },
   "plan": {

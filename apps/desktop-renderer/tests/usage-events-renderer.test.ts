@@ -231,20 +231,11 @@ function tapHarness() {
 }
 
 describe("usage events from coach calls", () => {
-  it("counts conversations and messages without reading what they say", async () => {
+  it("counts messages without reading what they say, and never a conversation start", async () => {
     const test = tapHarness();
-    await test.call("hasSession", {}, { hasSession: false });
     await test.call("enqueueChatMessage", { text: "synthetic secret words" }, { accepted: true });
     await test.call("enqueueChatMessage", { text: "synthetic secret words" }, { accepted: true });
-    await test.call("resetSession", {}, {});
-    await test.call("enqueueChatMessage", { text: "synthetic secret words" }, { accepted: true });
-    expect(test.recorded).toEqual([
-      { name: "conversation_started" },
-      { name: "message_sent" },
-      { name: "message_sent" },
-      { name: "conversation_started" },
-      { name: "message_sent" },
-    ]);
+    expect(test.recorded).toEqual([{ name: "message_sent" }, { name: "message_sent" }]);
     expect(JSON.stringify(test.recorded)).not.toContain("synthetic secret words");
   });
 

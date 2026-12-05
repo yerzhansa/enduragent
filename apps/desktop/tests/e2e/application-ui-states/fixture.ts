@@ -347,7 +347,7 @@ export async function launchApplicationUiHarness(input: {
       `(() => {
         const shell = document.querySelector("[data-shell]");
         return shell?.getAttribute("data-shell") === "app" &&
-          document.querySelector("h1")?.textContent?.trim() === "Chat" &&
+          document.querySelector("h1")?.textContent?.trim() === "Coach" &&
           document.querySelector(".first-sync") === null;
       })()`,
       "Chat while the initial training sync runs",

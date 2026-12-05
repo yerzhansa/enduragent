@@ -98,7 +98,7 @@ describe("one-row desktop page header", () => {
 
     renderLocalized(<ChatView />);
 
-    const region = screen.getByRole("region", { name: "Chat" });
+    const region = screen.getByRole("region", { name: "Coach" });
     const subtitle = region.querySelector<HTMLElement>("[data-page-subtitle-text]");
     expect(subtitle).not.toBeNull();
     expect(subtitle).toHaveClass("block", "truncate", "@max-[7rem]/page-subtitle:sr-only");

@@ -27,7 +27,6 @@ export function tapUsageEvents(
   const originals = new WeakMap<DesktopCoachClient, DesktopCoachClient>();
   const workoutCounts = new Map<string, number>();
   const reachedSteps = new Set<string>();
-  let conversationEmpty = false;
 
   const reached = (planCreation: unknown): void => {
     const card = fields(planCreation);
@@ -74,15 +73,7 @@ export function tapUsageEvents(
     result: Fields | undefined,
   ): void => {
     switch (method) {
-      case "hasSession":
-        if (typeof result?.hasSession === "boolean") conversationEmpty = !result.hasSession;
-        return;
-      case "resetSession":
-        conversationEmpty = true;
-        return;
       case "enqueueChatMessage":
-        if (conversationEmpty) recorder.record({ name: "conversation_started" });
-        conversationEmpty = false;
         recorder.record({ name: "message_sent" });
         return;
       case "plan_creation.start":

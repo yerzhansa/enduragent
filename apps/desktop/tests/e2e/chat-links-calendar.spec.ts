@@ -464,7 +464,7 @@ test.describe("Open Calendar from Chat shows this week with no sheet left open",
         const card = await askAboutWorkout(scenario, plan);
         await card.getByRole("button", { name: "Open workout", exact: true }).click();
         await expect(scenario.page.locator("[data-workout-sheet]")).toBeVisible();
-        await sidebar(scenario, "Chat");
+        await sidebar(scenario, "Coach");
         await expect(scenario.page.locator(".chat-surface")).toBeVisible();
         await entry.open(scenario, plan);
         await expectCalendarOnThisWeek(scenario);
