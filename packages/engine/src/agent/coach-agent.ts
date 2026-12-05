@@ -910,12 +910,16 @@ export class CoachAgent {
         let flushedThisTurn = false;
         let { messages: history, lastMessageTime } = this.chatStore.load(chatId);
 
-        const { fresh, reason } = evaluateSessionFreshness({
-          lastMessageTime,
-          dailyResetHour: this.config.session.dailyResetHour,
-          idleMinutes: this.config.session.idleMinutes,
-          tz: this.tz,
-        });
+        const freshness: ReturnType<typeof evaluateSessionFreshness> =
+          chatId === "desktop"
+            ? { fresh: true }
+            : evaluateSessionFreshness({
+                lastMessageTime,
+                dailyResetHour: this.config.session.dailyResetHour,
+                idleMinutes: this.config.session.idleMinutes,
+                tz: this.tz,
+              });
+        const { fresh, reason } = freshness;
 
         const deferDaily = !fresh && reason === "daily" && shouldDeferDailyReset(lastMessageTime);
 
