@@ -125,7 +125,7 @@ beforeEach(() => {
     chat: EMPTY_CHAT_SURFACE,
     chatActions: { applyPlanChange, previewPlanChange } as unknown as ChatActions,
     coachCardActions: cardActions,
-    planSurface: { ...useEnduragentStore.getState().planSurface, value: planning },
+    planSurface: { status: "ready", value: planning },
     planChange: {
       open: true,
       textRouting: false,
@@ -222,9 +222,16 @@ describe("compact workout change", () => {
     expect(screen.queryByText(/intervals\.icu/u)).not.toBeInTheDocument();
     first.unmount();
 
-    show(change({ status: "applied", undo: { eligible: false }, resultRevisionNumber: 2 }), {
-      calendarConnected: false,
-    });
+    show(
+      change({
+        status: "applied",
+        undo: { eligible: false, reason: "not-newest" },
+        resultRevisionNumber: 2,
+      }),
+      {
+        calendarConnected: false,
+      },
+    );
     expect(screen.getByText("Approved · Saturday’s Long ride is 2 h 0 min")).toBeInTheDocument();
   });
 
@@ -265,8 +272,14 @@ describe("compact workout change rules", () => {
             workoutId: longRide.id,
             before: longRide,
             after: { ...longRide, minutes: 120 },
-            keptEdit: { kind: "duration", minutes: 90 },
-          } as PlanChangeModel["diff"][number],
+            keptEdit: {
+              planWorkoutId: longRide.id,
+              basis: "0".repeat(64),
+              edit: "shortened",
+              editedAt: null,
+              updated: false,
+            },
+          },
         ],
       }),
     ]) {

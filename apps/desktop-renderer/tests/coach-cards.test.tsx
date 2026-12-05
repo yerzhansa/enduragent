@@ -84,18 +84,13 @@ function publishTimeline(items: readonly TimelinePageItem[]): void {
   act(() => adapter.view.render(EMPTY_CHAT_STATE, controls));
 }
 
-function stubCardActions(): CoachCardActions & {
-  readonly answer: ReturnType<typeof vi.fn>;
-  readonly askCoach: ReturnType<typeof vi.fn>;
-  readonly openRide: ReturnType<typeof vi.fn>;
-  readonly notNow: ReturnType<typeof vi.fn>;
-} {
+function stubCardActions() {
   return {
-    answer: vi.fn(async () => true),
-    notNow: vi.fn(async () => true),
-    openRide: vi.fn(),
-    askCoach: vi.fn(),
-  };
+    answer: vi.fn<CoachCardActions["answer"]>(async () => true),
+    notNow: vi.fn<CoachCardActions["notNow"]>(async () => true),
+    openRide: vi.fn<CoachCardActions["openRide"]>(),
+    askCoach: vi.fn<CoachCardActions["askCoach"]>(),
+  } satisfies CoachCardActions;
 }
 
 function renderTimeline() {
@@ -117,7 +112,7 @@ beforeEach(() => {
     activeView: "chat",
     chat: EMPTY_CHAT_SURFACE,
     coachCardActions: actions,
-    planLibrary: { status: "ready", value: null },
+    planLibrary: { status: "unavailable", value: null },
   });
 });
 
