@@ -307,7 +307,11 @@ function JumpToDateContent(props: { readonly navigation: TimelineNavigation }): 
   const { previousMonth, nextMonth } = grid;
   return (
     <MonthGrid
-      title={planDate(`${grid.month}-01`, { month: "long", year: "numeric" })}
+      title={format.date(new Date(`${grid.month}-01T00:00:00.000Z`), {
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      })}
       weekdays={weekdayOrder(rendererPlatformProjection().firstDayOfWeek).map((day) =>
         text.weekday(day),
       )}

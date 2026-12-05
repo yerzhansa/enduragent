@@ -172,10 +172,19 @@ describe("coach timeline search and jump to a date", () => {
       "true",
     );
     expect(within(dialog).getByText("A dot marks a day with messages.")).toBeVisible();
+    const month = subject.listDays.mock.calls[0]?.[0].month ?? "";
+    expect(
+      within(dialog).getByText(
+        new Intl.DateTimeFormat("en-US", {
+          month: "long",
+          year: "numeric",
+          timeZone: "UTC",
+        }).format(new Date(`${month}-01T00:00:00.000Z`)),
+      ),
+    ).toBeVisible();
 
     await user.click(marked);
 
-    const month = subject.listDays.mock.calls[0]?.[0].month ?? "";
     expect(subject.loadTimelineWindow).toHaveBeenCalledWith({
       kind: "day",
       localDay: `${month}-05`,
