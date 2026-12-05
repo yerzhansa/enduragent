@@ -87,7 +87,8 @@ function run(overrides: Partial<CompactionRunContext> = {}): CompactionRunContex
   return {
     signal: new AbortController().signal,
     failuresFor: () => 0,
-    chargeModelCall: () => true,
+    modelCallsLeft: () => 12,
+    chargeModelCalls: () => undefined,
     ...overrides,
   };
 }
@@ -101,7 +102,7 @@ function job(
     run: run(),
     log,
     tailBudget: async () => TAIL_BUDGET,
-    flush: async () => undefined,
+    flush: async () => ({ steps: 1 }),
     summarize: async () => ({ text: "## Athlete Profile\n- summary", model: "stub-compact" }),
     ...overrides,
   };
@@ -127,7 +128,10 @@ describe("background compaction job", () => {
 
     const outcome = await runCompactionJob(
       job(port, {
-        flush: async (messages) => void flushed.push(messages),
+        flush: async (messages) => {
+          flushed.push(messages);
+          return { steps: 1 };
+        },
         summarize: async (entries) => {
           summarized.push([...entries]);
           return { text: "Summary of the first stretch.", model: "stub-compact" };
@@ -173,33 +177,30 @@ describe("background compaction job", () => {
   it("does not flush messages the watermark already covers", async () => {
     const port = conversation();
     port.flushedThroughSeq = 10;
-    const flush = vi.fn(async () => undefined);
+    const flush = vi.fn(async () => ({ steps: 1 }));
     await runCompactionJob(job(port, { flush }));
     expect(flush).not.toHaveBeenCalled();
     expect(port.committed).toHaveLength(1);
   });
 
-  it("three failed summaries commit a digest", async () => {
+  it("the third failed summary on a range commits a digest at once", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const port = conversation();
-    const summarize = vi.fn(async () => {
+    const summarize = vi.fn(async (_entries: readonly ContextEntry[]) => {
       throw new EpisodeSummaryFailedError("audit");
     });
     port.compaction.attach((context) => runCompactionJob(job(port, { run: context, summarize })));
     port.compaction.request();
     await vi.advanceTimersByTimeAsync(1);
     await vi.advanceTimersByTimeAsync(60_000);
-    await vi.advanceTimersByTimeAsync(600_000);
-    await vi.advanceTimersByTimeAsync(3_600_000);
-    expect(summarize).toHaveBeenCalledTimes(3);
+    expect(summarize).toHaveBeenCalledTimes(2);
     expect(port.committed).toEqual([]);
 
-    port.compaction.turnStarted();
-    port.compaction.turnEnded();
-    await vi.advanceTimersByTimeAsync(30_000);
+    await vi.advanceTimersByTimeAsync(600_000);
 
-    expect(summarize).toHaveBeenCalledTimes(3);
-    expect(port.committed).toHaveLength(1);
+    const firstRange = summarize.mock.calls.filter(([entries]) => entries[0]?.seq === 1);
+    expect(firstRange).toHaveLength(3);
+    expect(port.committed.length).toBeGreaterThanOrEqual(1);
     const [digest] = port.committed;
     expect(digest).toMatchObject({ firstSeq: 1, kind: "digest", model: null });
     expect(digest?.text).toContain("[1998-03-02]\n- Athlete: question 1\n- Athlete: question 2");
@@ -213,7 +214,7 @@ describe("background compaction job", () => {
     const flush = vi.fn(async () => undefined);
     const outcome = await runCompactionJob(
       job(port, {
-        run: run({ chargeModelCall: () => false }),
+        run: run({ modelCallsLeft: () => 0 }),
         flush,
         summarize: async () => {
           throw new MaintenanceBudgetExhaustedError();
@@ -249,5 +250,63 @@ describe("background compaction job", () => {
     expect(outcome).toEqual({ status: "aborted" });
     expect(port.committed).toEqual([]);
     expect(log.warn).not.toHaveBeenCalled();
+  });
+  it("never flushes a range again once an aborted flush has written to memory", async () => {
+    const port = conversation();
+    const controller = new AbortController();
+    const outcome = await runCompactionJob(
+      job(port, {
+        run: run({ signal: controller.signal }),
+        flush: async (_messages, options) => {
+          options?.onWrite?.();
+          controller.abort();
+          throw new Error("aborted");
+        },
+      }),
+    );
+    expect(outcome).toEqual({ status: "aborted" });
+    const [[, cut] = [0, 0]] = port.flushWindows;
+    expect(port.flushedThroughSeq).toBe(cut);
+
+    const flush = vi.fn(async () => ({ steps: 1 }));
+    await runCompactionJob(job(port, { flush }));
+    expect(flush).not.toHaveBeenCalled();
+    expect(port.committed).toHaveLength(1);
+  });
+
+  it("charges the day's budget for every provider call a flush makes", async () => {
+    const port = conversation();
+    const charged: number[] = [];
+    const flush = vi.fn(async () => ({ steps: 3 }));
+    await runCompactionJob(
+      job(port, {
+        run: run({ modelCallsLeft: () => 4, chargeModelCalls: (calls) => charged.push(calls) }),
+        flush,
+        summarize: async (_entries, _signal, chargeModelCall) => {
+          chargeModelCall();
+          return { text: "## Athlete Profile\n- summary", model: "stub-compact" };
+        },
+      }),
+    );
+    expect(flush).toHaveBeenCalledWith(expect.any(Array), expect.objectContaining({ maxSteps: 4 }));
+    expect(charged).toEqual([3, 1]);
+  });
+
+  it("charges an aborted flush for its finished steps and the call in flight", async () => {
+    const port = conversation();
+    const controller = new AbortController();
+    const charged: number[] = [];
+    await runCompactionJob(
+      job(port, {
+        run: run({ signal: controller.signal, chargeModelCalls: (calls) => charged.push(calls) }),
+        flush: async (_messages, options) => {
+          options?.onStepFinish?.();
+          options?.onStepFinish?.();
+          controller.abort();
+          throw new Error("aborted");
+        },
+      }),
+    );
+    expect(charged).toEqual([3]);
   });
 });
