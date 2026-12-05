@@ -3,6 +3,7 @@ import { digest, type CreationDraft } from "./creation-draft-builder.js";
 import { civilText } from "./creation-week-sessions.js";
 import { changeResult } from "./plan-change.js";
 import { workoutContent } from "./workout-steps.js";
+import { shortenedContent } from "./workout-shorten.js";
 
 type Workout = CreationDraft["weeks"][number]["workouts"][number];
 type Week = CreationDraft["weeks"][number];
@@ -39,8 +40,10 @@ function todayVersion(
     case "original":
       return structuredClone(original);
     case "date-duration": {
-      const { content: _steps, ...rest } = original;
-      const content = workoutContent(original.kind, change.minutes);
+      const { content: steps, ...rest } = original;
+      const content =
+        (steps === undefined ? undefined : shortenedContent(steps, change.minutes)) ??
+        workoutContent(original.kind, change.minutes);
       return { ...rest, minutes: change.minutes, ...(content === undefined ? {} : { content }) };
     }
     case "time-off":

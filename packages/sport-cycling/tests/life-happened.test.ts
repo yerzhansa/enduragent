@@ -7,6 +7,13 @@ import {
   shortensToday,
 } from "../src/life-happened.js";
 import { applyScheduleIntent, type SupportingEventRules } from "../src/plan-change.js";
+import {
+  workoutContent,
+  workoutLoad,
+  type WorkoutBlock,
+  type WorkoutContent,
+  type WorkoutStep,
+} from "../src/workout-steps.js";
 
 type Workout = CreationDraft["weeks"][number]["workouts"][number];
 
@@ -189,6 +196,133 @@ describe("Life happened today", () => {
       todayDateKey,
     }).after;
     expect(find(restored, "today")).toEqual(original);
+  });
+});
+
+function minutes(part: WorkoutStep["part"], length: number, percent: number): WorkoutStep {
+  return { part, seconds: length * 60, target: { kind: "steady", percent } };
+}
+
+function content(blocks: WorkoutBlock[]): WorkoutContent {
+  return {
+    version: 1,
+    zone: "sweet-spot",
+    load: workoutLoad(blocks),
+    why: "sustained-power",
+    blocks,
+  };
+}
+
+function withContent(draft: CreationDraft, id: string, steps: WorkoutContent): Workout {
+  const workout = find(draft, id)!;
+  workout.minutes = steps.blocks.reduce(
+    (sum, block) =>
+      sum +
+      (block.kind === "step"
+        ? block.step.seconds
+        : block.times * (block.steps[0].seconds + block.steps[1].seconds)) /
+        60,
+    0,
+  );
+  workout.content = steps;
+  return workout;
+}
+
+function shortened(draft: CreationDraft, original: Workout) {
+  return applyTodayChange({
+    draft,
+    original,
+    change: { kind: "date-duration", minutes: 45 },
+    todayDateKey,
+  });
+}
+
+const CLIMBING = content([
+  { kind: "step", step: minutes("warm-up", 10, 55) },
+  { kind: "repeat", times: 2, steps: [minutes("interval", 30, 91), minutes("recovery", 3, 50)] },
+  { kind: "step", step: minutes("cool-down", 14, 45) },
+]);
+
+describe("Only 45 min today", () => {
+  it("keeps a Climbing workout's two long sets and Undo restores it exactly", () => {
+    const draft = fixture();
+    const original = withContent(draft, "today", CLIMBING);
+    const snapshot = JSON.stringify(original);
+    const short = shortened(draft, original);
+    const blocks: WorkoutBlock[] = [
+      { kind: "step", step: minutes("warm-up", 5, 55) },
+      {
+        kind: "repeat",
+        times: 2,
+        steps: [minutes("interval", 14, 91), minutes("recovery", 3, 50)],
+      },
+      { kind: "step", step: minutes("cool-down", 6, 45) },
+    ];
+    expect(find(short.after, "today")).toEqual({
+      ...original,
+      minutes: 45,
+      content: { ...CLIMBING, load: workoutLoad(blocks), blocks },
+    });
+    const undone = applyTodayChange({
+      draft: short.after,
+      original: JSON.parse(snapshot),
+      change: { kind: "original" },
+      todayDateKey,
+    });
+    expect(JSON.stringify(find(undone.after, "today"))).toBe(snapshot);
+  });
+
+  it("keeps the standard three sets of a 60-minute hard ride", () => {
+    const draft = fixture();
+    const original = withContent(draft, "today", workoutContent("hard", 60)!);
+    const after = find(shortened(draft, original).after, "today")!;
+    expect(after.content?.blocks).toEqual([
+      {
+        kind: "step",
+        step: { ...minutes("warm-up", 7, 0), target: { kind: "range", low: 45, high: 65 } },
+      },
+      {
+        kind: "repeat",
+        times: 3,
+        steps: [
+          { ...minutes("interval", 7, 0), target: { kind: "range", low: 88, high: 94 } },
+          minutes("recovery", 3, 50),
+        ],
+      },
+      { kind: "step", step: minutes("cool-down", 8, 45) },
+    ]);
+  });
+
+  it("drops sets when their recoveries alone would not fit in 45 minutes", () => {
+    const draft = fixture();
+    const original = withContent(
+      draft,
+      "today",
+      content([
+        { kind: "step", step: minutes("warm-up", 10, 55) },
+        {
+          kind: "repeat",
+          times: 15,
+          steps: [minutes("interval", 1, 120), minutes("recovery", 3, 50)],
+        },
+        { kind: "step", step: minutes("cool-down", 10, 45) },
+      ]),
+    );
+    expect(find(shortened(draft, original).after, "today")?.content?.blocks).toEqual([
+      { kind: "step", step: minutes("warm-up", 6, 55) },
+      {
+        kind: "repeat",
+        times: 9,
+        steps: [minutes("interval", 1, 120), minutes("recovery", 3, 50)],
+      },
+      { kind: "step", step: minutes("cool-down", 3, 45) },
+    ]);
+  });
+
+  it("builds a standard 45-minute ride for a workout stored without steps", () => {
+    const draft = fixture();
+    const after = find(shortened(draft, find(draft, "today")!).after, "today");
+    expect(after?.content).toEqual(workoutContent("hard", 45));
   });
 });
 

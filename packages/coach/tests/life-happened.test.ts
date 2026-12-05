@@ -178,6 +178,39 @@ describe("Life happened on today's workout", () => {
     ]);
   });
 
+  it("keeps today's own sets at 45 min and Undo restores the stored workout exactly", async () => {
+    const test = await harness();
+    const sent = await sentToday(test);
+    const stored = async () =>
+      (await todayRows(test, sent.planId)).map((row) => JSON.parse(row.structureJson));
+    const shape = (workout: unknown) =>
+      z
+        .object({
+          minutes: z.number(),
+          content: z.object({
+            blocks: z.array(
+              z.union([
+                z.object({ kind: z.literal("step"), step: z.object({ part: z.string() }) }),
+                z.object({ kind: z.literal("repeat"), times: z.number() }),
+              ]),
+            ),
+          }),
+        })
+        .parse(workout);
+    const outline = (workout: unknown) =>
+      shape(workout).content.blocks.map((block) =>
+        block.kind === "step" ? block.step.part : `${block.times}x`,
+      );
+    const [original] = await stored();
+    expect(outline(original)).toEqual(["warm-up", "3x", "cool-down"]);
+    await tap(test, sent, "only-45-min");
+    const [short] = await stored();
+    expect(shape(short).minutes).toBe(45);
+    expect(outline(short)).toEqual(outline(original));
+    await tap(test, sent, "undo");
+    expect(JSON.stringify(await stored())).toBe(JSON.stringify([original]));
+  });
+
   it("makes today a rest day in a Fixed Plan and moves nothing to later days", async () => {
     const test = await harness();
     const sent = await sentToday(test);

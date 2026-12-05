@@ -162,7 +162,7 @@ function workoutSteps(blocks: readonly WorkoutBlock[]): WorkoutStep[] {
   );
 }
 
-function workoutLoad(blocks: readonly WorkoutBlock[]): number {
+export function workoutLoad(blocks: readonly WorkoutBlock[]): number {
   const weighted = workoutSteps(blocks).reduce(
     (sum, entry) => sum + entry.seconds * doubledPercent(entry.target) ** 2,
     0,
