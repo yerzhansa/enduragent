@@ -401,7 +401,7 @@ describe("past chats navigation", () => {
       newConversationUnavailable: false,
     });
 
-    await user.click(screen.getByRole("button", { name: "Chat" }));
+    await user.click(screen.getByRole("button", { name: "Coach" }));
     expect(useEnduragentStore.getState().activeView).toBe("chat");
   });
 });

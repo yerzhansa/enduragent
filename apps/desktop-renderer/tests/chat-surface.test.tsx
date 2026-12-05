@@ -669,7 +669,7 @@ describe("chat surface", () => {
       expect(actions.answerDecision).not.toHaveBeenCalled();
       expect(actions.skipDecision).not.toHaveBeenCalled();
 
-      await user.click(screen.getByRole("button", { name: "Chat" }));
+      await user.click(screen.getByRole("button", { name: "Coach" }));
       expect(useEnduragentStore.getState().activeView).toBe("chat");
 
       await user.keyboard("1");

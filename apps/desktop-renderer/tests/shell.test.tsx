@@ -225,7 +225,7 @@ describe("shell", () => {
     expect(await screen.findByRole("region", { name: "Settings" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "App palette" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Chat" }));
+    await user.click(screen.getByRole("button", { name: "Coach" }));
     await waitFor(() => {
       expect(screen.queryByRole("region", { name: "Settings" })).toBeNull();
     });
