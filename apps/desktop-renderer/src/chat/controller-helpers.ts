@@ -11,12 +11,11 @@ import {
   type PlanCreationAnswerSummary,
   type PlanCreationCardModel,
   type PlanCreationOpenQuestion,
-  type TimelinePageItem,
   type TurnRefusal,
 } from "@enduragent/coach-contract";
 import type { DesktopCoachClient } from "../coach-client";
 import { DESKTOP_CHAT_ID, type ChatAction } from "../turn-state";
-import type { TranscriptHydrationChange, TranscriptHydrationStatus } from "./hydration";
+import type { TimelineHydrationControls } from "./hydration";
 import type { ChatState } from "./message-state";
 
 export type ActivePlanKnowledge =
@@ -213,13 +212,7 @@ export interface ChatViewControls {
     } | null;
   };
   readonly appendDelta?: ChatAppendDelta;
-  readonly hydration?: {
-    readonly status: TranscriptHydrationStatus;
-    readonly hasEarlier: boolean;
-    readonly revision: number;
-    readonly change: TranscriptHydrationChange;
-    readonly items: readonly TimelinePageItem[];
-  };
+  readonly hydration?: TimelineHydrationControls;
   readonly migration?: ConversationMigrationView;
   readonly decision?: {
     readonly value: CoachDecisionReadModel | null;

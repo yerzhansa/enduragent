@@ -397,15 +397,15 @@
     "tools/shift-to-synthetic-epoch.ts": 3
   },
   "file-length": {
-    "apps/desktop-renderer/src/chat/controller.ts": 2660,
+    "apps/desktop-renderer/src/chat/controller.ts": 2658,
     "apps/desktop-renderer/src/onboarding/controller.ts": 1047,
     "apps/desktop-renderer/src/settings/telegram-controller.ts": 862,
     "apps/desktop/scripts/test-packaged-telegram.ts": 1742,
     "apps/desktop/src/main/credential-vault.ts": 1038,
-    "apps/desktop/src/main/index.ts": 1594,
+    "apps/desktop/src/main/index.ts": 1588,
     "apps/desktop/src/main/telegram-control.ts": 2166,
     "apps/desktop/src/main/telegram-credential-vault.ts": 1071,
-    "apps/desktop/src/preload/index.ts": 1613,
+    "apps/desktop/src/preload/index.ts": 1473,
     "packages/coach-contract/src/athlete-state.ts": 1031,
     "packages/coach-contract/src/rpc.ts": 1978,
     "packages/coach/src/composition.ts": 1766,
@@ -441,7 +441,6 @@
     "tools/snapshot-section-11.ts": 4
   },
   "no-empty": {
-    "apps/desktop-renderer/src/archive/controller.ts": 1,
     "apps/desktop-renderer/src/onboarding/completion.ts": 1,
     "apps/desktop/scripts/accept-residency.mjs": 10,
     "apps/desktop/scripts/build-keychain-binding.mjs": 1,
