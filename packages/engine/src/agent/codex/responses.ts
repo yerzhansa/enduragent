@@ -127,10 +127,7 @@ function convertMessagesToInput(messages: ModelMessage[]): unknown[] {
   const input: unknown[] = [];
 
   for (const [msgIndex, m] of messages.entries()) {
-    if (m.role === "system") {
-      // System travels via body.instructions, not input[].
-      continue;
-    }
+    if (m.role === "system") continue;
 
     if (m.role === "user") {
       input.push({
@@ -228,12 +225,21 @@ function clampReasoningEffort(modelId: string, effort: ReasoningEffort): string 
   return effort;
 }
 
+function instructionsOf(params: CodexResponsesParams): string | undefined {
+  const context = params.messages
+    .filter((message) => message.role === "system")
+    .map((message) => sanitizeSurrogates(extractText(message.content)))
+    .filter((text) => text !== "");
+  if (context.length === 0) return params.system;
+  return [...(params.system === undefined ? [] : [params.system]), ...context].join("\n\n");
+}
+
 async function buildRequestBody(params: CodexResponsesParams): Promise<Record<string, unknown>> {
   const body: Record<string, unknown> = {
     model: params.modelId,
     store: false,
     stream: true,
-    instructions: params.system,
+    instructions: instructionsOf(params),
     input: convertMessagesToInput(params.messages),
     text: { verbosity: params.textVerbosity ?? "medium" },
     include: ["reasoning.encrypted_content"],

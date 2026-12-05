@@ -217,6 +217,16 @@ export function conversationMessages(
   ];
 }
 
+export function withLeadingSystemMessage(
+  messages: readonly ModelMessage[],
+  system: ModelMessage | undefined,
+): ModelMessage[] {
+  if (system === undefined) return [...messages];
+  const lead = messages.findIndex((message) => message.role !== "system");
+  const at = lead === -1 ? messages.length : lead;
+  return [...messages.slice(0, at), system, ...messages.slice(at)];
+}
+
 export async function readConversationRequest(
   port: ConversationContextPort,
   historyBudget: number,

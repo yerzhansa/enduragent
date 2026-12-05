@@ -95,7 +95,11 @@ import {
   createCompactionRunner,
   withConversationRules,
 } from "./continuous-conversation.js";
-import { readConversationRequest, type ConversationContextPort } from "./conversation-context.js";
+import {
+  readConversationRequest,
+  withLeadingSystemMessage,
+  type ConversationContextPort,
+} from "./conversation-context.js";
 import {
   createTrainingContextCache,
   loadTrainingContextBlock,
@@ -958,12 +962,15 @@ export class CoachAgent {
           UNKNOWN_PROVENANCE,
         );
         let messages: ModelMessage[] = [
-          ...(summaryMsg ? [summaryMsg] : []),
-          ...(archiveMarkerMsg ? [archiveMarkerMsg] : []),
-          ...(attachmentContextMsg && !conversation ? [attachmentContextMsg] : []),
-          ...requeued,
-          ...kept,
-          ...(attachmentContextMsg && conversation ? [attachmentContextMsg] : []),
+          ...withLeadingSystemMessage(
+            [
+              ...(summaryMsg ? [summaryMsg] : []),
+              ...(archiveMarkerMsg ? [archiveMarkerMsg] : []),
+              ...requeued,
+              ...kept,
+            ],
+            attachmentContextMsg,
+          ),
           userTurnMessage,
         ];
 
