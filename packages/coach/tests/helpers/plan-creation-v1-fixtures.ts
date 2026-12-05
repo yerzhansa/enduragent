@@ -26,6 +26,7 @@ export const V1_FIXTURE_TODAY = "1998-01-05";
 export const V1_FIXTURE_NOW = Date.parse("1998-01-05T09:00:00.000Z");
 
 const Cell = z.union([z.string(), z.number(), z.null()]);
+type Row = Record<string, z.infer<typeof Cell>>;
 
 const V1FixtureSchema = z
   .object({
@@ -52,7 +53,7 @@ async function keyColumnsOf(store: Store, table: string): Promise<string[]> {
   return columns.filter((column) => Number(column.pk) > 0).map((column) => String(column.name));
 }
 
-async function landRow(store: Store, table: string, row: Record<string, unknown>): Promise<void> {
+async function landRow(store: Store, table: string, row: Row): Promise<void> {
   const columns = Object.keys(row);
   const keys = await keyColumnsOf(store, table);
   const where = keys.map((key) => `"${key}" = ?`).join(" AND ");
@@ -61,7 +62,7 @@ async function landRow(store: Store, table: string, row: Record<string, unknown>
       ? undefined
       : await store.get(
           `SELECT * FROM "${table}" WHERE ${where}`,
-          keys.map((key) => row[key]),
+          keys.map((key) => row[key] ?? null),
         );
   if (existing === undefined) {
     await store.run(
@@ -71,7 +72,7 @@ async function landRow(store: Store, table: string, row: Record<string, unknown>
   } else if (JSON.stringify(existing) !== JSON.stringify(row)) {
     await store.run(
       `UPDATE "${table}" SET ${columns.map((column) => `"${column}" = ?`).join(", ")} WHERE ${where}`,
-      [...Object.values(row), ...keys.map((key) => row[key])],
+      [...Object.values(row), ...keys.map((key) => row[key] ?? null)],
     );
   }
 }

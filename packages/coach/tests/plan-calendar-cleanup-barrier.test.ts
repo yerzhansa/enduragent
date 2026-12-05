@@ -100,7 +100,7 @@ async function harness(
       creation,
       {
         ...FITNESS_INPUTS,
-        week: { ...FIXED_WEEK, usableWeekdays: [1, 2, 3, 4, 5, 6, 7] },
+        week: { ...FIXED_WEEK, mode: "fixed", usableWeekdays: [1, 2, 3, 4, 5, 6, 7] },
         overrides: { start: String(today).replace(/^(\d{4})(\d{2})(\d{2})$/u, "$1-$2-$3") },
       },
       () => `barrier-${++sequence}`,
