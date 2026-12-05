@@ -117,6 +117,7 @@ describe("engine public export surface", () => {
       "validateWorkoutCreationDate",
       "warnOrphanSections",
       "withSessionLock",
+      "withToolResultsAdjacent",
       "wrapAthleteContextFence",
     ]);
     expect(timeoutTypeProof).toEqual({ ttftMs: 1, interChunkMs: 1 });
