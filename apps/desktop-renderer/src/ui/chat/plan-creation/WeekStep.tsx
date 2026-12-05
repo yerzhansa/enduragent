@@ -264,7 +264,7 @@ function PrefilledWeek(props: {
       {history !== null && history.weeks.some((item) => item.seconds > 0) ? (
         <HistoryBars history={history} text={props.text} />
       ) : null}
-      <div className="px-4 pt-1">
+      <div className="px-4 pt-1 pb-3">
         <WeekControls
           text={props.text}
           form={form}

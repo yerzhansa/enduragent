@@ -68,7 +68,7 @@ function AnotherEvent(props: {
         />
       </label>
       <div>
-        <Button type="submit" size="sm" disabled={props.disabled || !ready}>
+        <Button type="submit" size="xs" disabled={props.disabled || !ready}>
           {say("chat.planCreation.goal.useEvent")}
         </Button>
       </div>
