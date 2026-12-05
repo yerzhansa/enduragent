@@ -394,6 +394,44 @@ describe("usage events from coach calls", () => {
     ]);
   });
 
+  it("records a tap confirmed before a restart as Life happened, never as a workout change decision", async () => {
+    const before = tapHarness();
+    await before.call(
+      "plan.calendar",
+      { action: "life-happened", option: "tired-or-sick" },
+      { status: "life-happened-confirm", changeId: "r" },
+    );
+    expect(before.recorded).toEqual([]);
+    const after = tapHarness();
+    await after.call(
+      "plan.list",
+      {},
+      {
+        changes: [
+          {
+            changeId: "r",
+            diff: [{}],
+            intent: { kind: "life-happened", rule: { kind: "time-off", offersKeepEasy: true } },
+          },
+          {
+            changeId: "u",
+            diff: [{}],
+            intent: { kind: "life-happened", rule: { kind: "original" } },
+          },
+        ],
+      },
+    );
+    await after.call(
+      "plan.calendar",
+      { action: "approve-change", changeId: "r", choice: "replace-edits", shown: [] },
+      { status: "change-approved" },
+    );
+    await after.call("plan_change.apply", {}, { status: "cancelled", changeId: "u" });
+    expect(after.recorded).toEqual([
+      { name: "life_happened_applied", properties: { option: "tired-or-sick" } },
+    ]);
+  });
+
   it("records Keep it easy started and ended early next to the workout change decision", async () => {
     const test = tapHarness();
     await test.call(
