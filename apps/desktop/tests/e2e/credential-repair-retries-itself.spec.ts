@@ -399,7 +399,7 @@ test("an athlete who leaves Settings during the outage comes back to a reconcile
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
   await finishSetupWithAnthropicKey(page);
   await deleteAnthropicKeyDuringOutage(page, coach);
-  await navigation.getByRole("button", { name: "Chat", exact: true }).click();
+  await navigation.getByRole("button", { name: "Coach", exact: true }).click();
 
   await expect.poll(() => coach.outageOver, { timeout: OUTAGE_MS + 2_000 }).toBe(true);
   await expect

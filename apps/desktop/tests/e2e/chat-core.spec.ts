@@ -50,7 +50,7 @@ test("preserves a draft and an in-flight response across navigation", async ({ c
   const secondDelta = " Let comfort guide the exact number.";
   const finalText = `${firstDelta}${secondDelta}`;
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
-  const chatButton = navigation.getByRole("button", { name: "Chat", exact: true });
+  const chatButton = navigation.getByRole("button", { name: "Coach", exact: true });
   const pastChatsButton = navigation.getByRole("button", { name: "Past chats", exact: true });
   const transcript = page.getByRole("log", { name: "Coach conversation" });
   const composer = page.getByRole("combobox", { name: "Message your coach" });
@@ -60,7 +60,7 @@ test("preserves a draft and an in-flight response across navigation", async ({ c
   await expect(page.getByRole("heading", { name: "Past chats" })).toBeVisible();
   await expect(pastChatsButton).toHaveAttribute("aria-current", "page");
   await chatButton.click();
-  await expect(page.getByRole("heading", { name: "Chat" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Coach", exact: true })).toBeVisible();
   await expect(composer).toHaveValue(prompt);
 
   await page.getByRole("button", { name: "Send message" }).click();
@@ -80,7 +80,7 @@ test("preserves a draft and an in-flight response across navigation", async ({ c
   await expect(pastChatsButton).toHaveAttribute("aria-current", "page");
 
   await chatButton.click();
-  await expect(page.getByRole("heading", { name: "Chat" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Coach", exact: true })).toBeVisible();
   await expect(coachArticle.getByText(finalText, { exact: true })).toBeVisible();
   await expect(coachArticle).toHaveAttribute("data-delivery", "complete");
   await expect(transcript.getByText("Your message", { exact: true })).toHaveCount(1);

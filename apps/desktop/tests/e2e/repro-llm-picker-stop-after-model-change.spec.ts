@@ -241,7 +241,7 @@ async function dropRideFile(page: Page, path: string): Promise<void> {
   }
 }
 
-async function navigate(page: Page, name: "Chat" | "Settings") {
+async function navigate(page: Page, name: "Coach" | "Settings") {
   await page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name, exact: true })
@@ -294,7 +294,7 @@ test("Stop ends the reply at once after a Coach model change made while it strea
   await page.getByText(COACH_CHANGE_REFUSED).scrollIntoViewIfNeeded();
   await page.waitForTimeout(1_500);
 
-  await navigate(page, "Chat");
+  await navigate(page, "Coach");
   await page.getByRole("button", { name: "Stop responding" }).click();
   await expect(
     page.getByText(STOPPED),

@@ -71,10 +71,6 @@ function stubActions(): ChatActions {
     loadEarlier: vi.fn(),
     retryHydration: vi.fn(),
     retryDecision: vi.fn(),
-    openNewConversation: vi.fn(),
-    cancelNewConversation: vi.fn(),
-    confirmNewConversation: vi.fn(),
-    checkNewConversation: vi.fn(),
     retryFirstSync: vi.fn(),
     openOpenRouterCredits: vi.fn(),
     answerDecision: vi.fn(),
@@ -669,7 +665,7 @@ describe("chat surface", () => {
       expect(actions.answerDecision).not.toHaveBeenCalled();
       expect(actions.skipDecision).not.toHaveBeenCalled();
 
-      await user.click(screen.getByRole("button", { name: "Chat" }));
+      await user.click(screen.getByRole("button", { name: "Coach" }));
       expect(useEnduragentStore.getState().activeView).toBe("chat");
 
       await user.keyboard("1");
@@ -940,7 +936,7 @@ describe("chat surface", () => {
       const user = userEvent.setup();
       render(<Harness />);
 
-      expect(screen.getByRole("heading", { name: "Chat" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Coach" })).toBeInTheDocument();
       expect(screen.getByRole("complementary", { name: "Training context" })).toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: "Hide training context" }));
       expect(screen.queryByRole("complementary", { name: "Training context" })).toBeNull();
@@ -1172,7 +1168,6 @@ describe("chat surface", () => {
 
       await user.keyboard("st");
       expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
-        "/startStart a fresh session",
         "/statusCheck current fitness, fatigue, and form",
       ]);
 
@@ -1204,7 +1199,7 @@ describe("chat surface", () => {
       expect(input).not.toHaveAttribute("aria-activedescendant");
 
       await user.click(input);
-      await user.keyboard("/st");
+      await user.keyboard("/s");
 
       const listbox = screen.getByRole("listbox", { name: "Commands" });
       const options = screen.getAllByRole("option");
@@ -1232,7 +1227,7 @@ describe("chat surface", () => {
       render(<Harness />);
 
       await user.click(composer());
-      await user.keyboard("/st");
+      await user.keyboard("/s");
       expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
 
       await user.keyboard("{ArrowDown}");
@@ -1242,7 +1237,7 @@ describe("chat surface", () => {
       expect(screen.getAllByRole("option")[1]).toHaveAttribute("aria-selected", "true");
 
       await user.keyboard("{Enter}");
-      expect(composer()).toHaveValue("/status ");
+      expect(composer()).toHaveValue("/sync ");
       expect(screen.queryByRole("listbox")).toBeNull();
       expect(actions.submit).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(composer());
@@ -2692,114 +2687,13 @@ describe("chat surface", () => {
     });
   });
 
-  describe("new conversation dialog", () => {
-    it("walks the confirm flow and hands focus back to the composer", async () => {
-      const user = userEvent.setup();
-      render(<Shell onReady={() => {}} />);
-      expect(screen.queryByRole("dialog")).toBeNull();
-
-      setChat({ resetPhase: "confirming" });
-      const dialog = screen.getByRole("dialog");
-      await waitFor(() => {
-        expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" }));
-      });
-
-      await user.click(screen.getByRole("button", { name: "Start new conversation" }));
-      expect(actions.confirmNewConversation).toHaveBeenCalledTimes(1);
-
-      setChat({ resetPhase: "resetting" });
-      expect(dialog.getAttribute("aria-busy")).toBe("true");
-      expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
-      expect(screen.getByRole("button", { name: "Start new conversation" })).toBeDisabled();
-
-      composer().value = "leftover draft";
-      setChat({ resetPhase: "idle", resetCount: 1 });
-      expect(screen.queryByRole("dialog")).toBeNull();
-      expect(composer()).toHaveValue("");
-      expect(document.activeElement).toBe(composer());
-      await waitFor(() => {
-        expect(dialog).not.toBeInTheDocument();
-      });
-    });
-
-    it("cancels a pending draft save when reset succeeds", () => {
-      vi.useFakeTimers();
-      try {
-        render(<Harness />);
-        fireEvent.change(composer(), { target: { value: "pending reset draft" } });
-
-        setChat({ resetPhase: "confirming" });
-        setChat({ resetPhase: "resetting" });
-        setChat({ resetPhase: "idle", resetCount: 1 });
-        act(() => vi.advanceTimersByTime(300));
-
-        expect(composer()).toHaveValue("");
-        expect(actions.saveAttachmentDraftText).not.toHaveBeenCalled();
-      } finally {
-        vi.clearAllTimers();
-        vi.useRealTimers();
-      }
-    });
-
-    it("returns focus to the opener when the athlete cancels", async () => {
-      const user = userEvent.setup();
-      useEnduragentStore.setState({
-        chat: { ...EMPTY_CHAT_SURFACE, newConversationUnavailable: false },
-      });
-      render(<Shell onReady={() => {}} />);
-
-      setChat({ resetPhase: "confirming" });
-      await user.click(screen.getByRole("button", { name: "Cancel" }));
-      expect(actions.cancelNewConversation).toHaveBeenCalledTimes(1);
-
-      setChat({ resetPhase: "idle" });
-      await waitFor(() => {
-        expect(document.activeElement).toBe(screen.getByRole("button", { name: "New chat" }));
-      });
-    });
-
-    it("offers Check again only while the reset outcome is uncertain", async () => {
-      const user = userEvent.setup();
+  describe("chat announcement", () => {
+    it("announces feedback in the chat live region", () => {
       render(<Harness />);
-      const status = (): Element | null => document.querySelector(".new-conversation-status");
-      const uncertainCopy =
-        "We couldn’t confirm whether the new conversation started. Your visible conversation is preserved.";
-
-      setChat({ resetPhase: "uncertain", announcement: uncertainCopy });
-      expect(status()).toHaveTextContent(uncertainCopy);
-      expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
-
-      setChat({ newConversationCheck: "ready", announcement: "Thanks — we received your note." });
-      expect(status()).toHaveTextContent(uncertainCopy);
-      await user.click(screen.getByRole("button", { name: "Check again" }));
-      expect(actions.checkNewConversation).toHaveBeenCalledTimes(1);
-
-      setChat({ newConversationCheck: "busy" });
-      expect(screen.getByRole("button", { name: "Check again" })).toHaveAttribute(
-        "aria-disabled",
-        "true",
-      );
-
-      setChat({
-        resetPhase: "idle",
-        newConversationCheck: "hidden",
-        announcement: "The new conversation didn’t start. Your conversation is unchanged.",
-      });
-      expect(status()).toHaveTextContent(
-        "The new conversation didn’t start. Your conversation is unchanged.",
-      );
-      expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
-    });
-
-    it("names the restored history in the confirmation copy", () => {
-      render(<Harness />);
-      setChat({ resetPhase: "confirming" });
-      expect(screen.getByText(/Your visible conversation will be cleared\./u)).toBeInTheDocument();
-
-      setChat({ hasHydratedHistory: true });
-      expect(
-        screen.getByText(/earlier messages restored on this Mac will be cleared/u),
-      ).toBeInTheDocument();
+      setChat({ announcement: "Thanks — we received your note." });
+      const region = document.querySelector(".chat-announcement");
+      expect(region).toHaveAttribute("role", "status");
+      expect(region).toHaveTextContent("Thanks — we received your note.");
     });
   });
 
@@ -2953,7 +2847,7 @@ describe("chat surface", () => {
       const athleteCopy = athlete?.querySelector(".chat-message__text");
       expect(athleteCopy).toHaveClass("text-sm", "leading-5");
       expect(athleteCopy).not.toHaveClass("leading-[1.6]");
-      expect(screen.queryByText("Coach")).toBeNull();
+      expect(screen.queryByText("Coach", { selector: ".chat-message *" })).toBeNull();
       expect(screen.queryByText("You")).toBeNull();
     });
 
@@ -5123,7 +5017,7 @@ describe("chat surface", () => {
       const sources = await Promise.all(
         [
           "FirstSyncCard.tsx",
-          "NewConversationDialog.tsx",
+          "PlanCreationCards.tsx",
           "QueuedMessages.tsx",
           "SpendNotice.tsx",
           "TrainingContextPanel.tsx",

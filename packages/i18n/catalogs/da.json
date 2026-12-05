@@ -417,8 +417,8 @@
         "messages": "Hvor mange beskeder du sender, aldrig hvad der står i dem",
         "pages": "Når appen åbner, og hvilke sider du åbner",
         "replies": "For hvert svar fra træneren: udbyder og model, længden i tokens, hvor lang tid det tog, og om det blev færdigt",
-        "steps": "Når du forbinder en AI-udbyder eller intervals.icu, starter en chat, laver en træningsplan, godkender eller afviser træningsændringer eller åbner Aktivitetsgennemgang",
-        "telegram": "Når du forbinder, parrer eller fjerner en Telegram-bot, og hvilke botkommandoer du bruger, aldrig hvad du skriver efter dem",
+        "steps": "Når du forbinder en AI-udbyder eller intervals.icu, laver en træningsplan, godkender eller afviser træningsændringer eller åbner Aktivitetsgennemgang",
+        "telegram": "Når du forbinder, parrer eller fjerner en Telegram-bot, når en chat med den starter, og hvilke botkommandoer du bruger, aldrig hvad du skriver efter dem",
         "title": "Hvad vi sender"
       },
       "title": "Privatliv",
@@ -447,7 +447,6 @@
       "checking": "Søger efter opdateringer",
       "checkingAction": "Søger…",
       "current": "{{product}} er opdateret",
-      "danger": "Fare",
       "downloadFailed": "Opdateringen kunne ikke hentes. Prøv igen",
       "downloading": "Henter opdatering {{version}}",
       "downloadingAction": "Henter…",
@@ -457,8 +456,6 @@
       "downloadTimedOut": "Tidsgrænsen for at hente opdateringen blev overskredet. Luk og åbn {{product}} igen for at prøve igen.",
       "preparing": "Forbereder opdatering {{version}}…",
       "preparingAction": "Forbereder…",
-      "reset": "Nulstil samtale",
-      "resetDetail": "Rydder den synlige samtale. Træningsdata og trænerens gemte hukommelse bevares.",
       "restart": "Genstart for at opdatere til version {{version}}",
       "restartAction": "Genstart for at opdatere",
       "restarting": "Genstarter for at installere version {{version}}",
@@ -699,7 +696,7 @@
         "action": "Afbryd forbindelsen",
         "aria": "Afbryd forbindelsen til {{intervals}}",
         "busy": "Afbryder…",
-        "detail": "{{product}}s adgang tilbagekaldes på {{intervals}}, og login fjernes fra {{computer}}. Dine synkroniserede ture og tidligere chats bliver på {{computer}}.",
+        "detail": "{{product}}s adgang tilbagekaldes på {{intervals}}, og login fjernes fra {{computer}}. Dine synkroniserede ture og din samtale med træneren bliver på {{computer}}.",
         "title": "Afbryd forbindelsen til {{intervals}}?"
       }
     },
@@ -1309,7 +1306,6 @@
   },
   "sidebar": {
     "navigation": "Hovednavigation",
-    "newChat": "Ny chat",
     "sync": {
       "action": {
         "again": "Synkroniser",
@@ -1371,7 +1367,7 @@
       "activityReview": "Aktivitetsgennemgang",
       "archive": "Tidligere chats",
       "calendar": "Kalender",
-      "chat": "Chat",
+      "chat": "Træner",
       "settings": "Indstillinger"
     }
   },
@@ -1440,7 +1436,6 @@
     "commands": {
       "plan": "Start en træningsplan i Chat",
       "review": "Gennemgå din seneste træning",
-      "start": "Start en ny session",
       "status": "Se din aktuelle fitness, træthed og form",
       "sync": "Gennemtving opdatering af træningsdata fra {{intervals}}",
       "update": "Søg efter og installér opdateringer",
@@ -1494,14 +1489,6 @@
       "loadEarlier": "Indlæs tidligere beskeder",
       "retry": "Prøv at indlæse historikken igen"
     },
-    "newConversation": {
-      "attachmentDraft": "Din synlige samtale og din kladde med en vedhæftet fil, som ikke er sendt, bliver ryddet. Dine træningsdata og trænerens gemte hukommelse bliver bevaret.",
-      "base": "Din synlige samtale bliver ryddet. Dine træningsdata og trænerens gemte hukommelse bliver bevaret.",
-      "cancel": "Annuller",
-      "confirm": "Start en ny samtale",
-      "hydrated": "Din synlige samtale og de tidligere beskeder, der er gendannet på {{computer}}, bliver ryddet. Dine træningsdata og trænerens gemte hukommelse bliver bevaret.",
-      "title": "Start en ny samtale?"
-    },
     "notice": {
       "attachmentFailure": "Vi kunne ikke opdatere den vedhæftede fil. Din beskedkladde bliver bevaret.",
       "checkingTraining": "Kontrollerer dine træningsdata…",
@@ -1516,11 +1503,6 @@
       "decisionSkipFailure": "Vi kunne ikke springe dette spørgsmål over. Prøv igen.",
       "draftSaveFailure": "Kunne ikke nå coachen, så din besked er stadig i feltet.",
       "emptyResponse": "Træneren gav et tomt svar. Prøv igen.",
-      "newConversationMemoryWarning": "En ny samtale er startet. Nogle af de seneste detaljer er muligvis ikke gemt i trænerens hukommelse.",
-      "newConversationSuccess": "En ny samtale er startet.",
-      "newConversationUncertain": "Vi kunne ikke bekræfte, om den nye samtale blev startet. Din synlige samtale bliver bevaret.",
-      "newConversationNotStarted": "Den nye samtale blev ikke startet. Din samtale er uændret.",
-      "checkNewConversation": "Kontrollér igen",
       "planCreationLoadFailure": "Vi kunne ikke kontrollere, om der er en ufærdig oprettelse af en træningsplan. Opret forbindelse igen, og prøv igen.",
       "protocolFailure": "Trænerens svar kunne ikke bekræftes. Prøv igen.",
       "savedUnverified": "Jeg gemte dine oplysninger, men kunne ikke bekræfte mit svar. Prøv igen.",
@@ -1964,7 +1946,7 @@
       "reviewChoices": "Gennemgå valg",
       "reviewDraft": "Gennemgå udkast",
       "showContext": "Vis træningskontekst",
-      "title": "Chat"
+      "title": "Træner"
     }
   },
   "plan": {

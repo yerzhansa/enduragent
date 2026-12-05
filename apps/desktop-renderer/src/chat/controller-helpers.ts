@@ -15,7 +15,7 @@ import {
   type TurnRefusal,
 } from "@enduragent/coach-contract";
 import type { DesktopCoachClient } from "../coach-client";
-import { DESKTOP_CHAT_ID, type ChatAction, type NewConversationCheck } from "../turn-state";
+import { DESKTOP_CHAT_ID, type ChatAction } from "../turn-state";
 import type { TranscriptHydrationChange, TranscriptHydrationStatus } from "./hydration";
 import type { ChatState } from "./message-state";
 
@@ -56,13 +56,6 @@ export const CHAT_PLAN_CREATION_DISCARD_CONFLICT_COPY =
   "Plan Creation wasn’t discarded. Try again.";
 export const CHAT_PLAN_CREATION_DISCARD_MISSING_COPY =
   "There is no unfinished Plan Creation to discard.";
-export const NEW_CONVERSATION_SUCCESS_COPY = "New conversation started.";
-export const NEW_CONVERSATION_MEMORY_WARNING_COPY =
-  "New conversation started. Some recent details may not have been saved to coach memory.";
-export const NEW_CONVERSATION_UNCERTAIN_COPY =
-  "We couldn’t confirm whether the new conversation started. Your visible conversation is preserved.";
-export const NEW_CONVERSATION_NOT_STARTED_COPY =
-  "The new conversation didn’t start. Your conversation is unchanged.";
 export const FEEDBACK_USAGE_COPY = "Send /feedback followed by your note.";
 export const FEEDBACK_TOO_LONG_COPY =
   "Keep your note to 4000 characters or fewer. Nothing was sent.";
@@ -137,12 +130,11 @@ export function stillRefusedChoice(
 }
 
 export function idleBootProbes(): Record<
-  "decision" | "session" | "queue" | "attachments" | "planCreation",
+  "decision" | "queue" | "attachments" | "planCreation",
   BootProbeStatus
 > {
   return {
     decision: "idle",
-    session: "idle",
     queue: "idle",
     attachments: "idle",
     planCreation: "idle",
@@ -187,8 +179,6 @@ export interface PlanCreationDiscardEvent {
 }
 
 export interface ChatViewControls {
-  readonly newConversationDisabled: boolean;
-  readonly newConversationCheck?: NewConversationCheck;
   readonly workBlocked: boolean;
   readonly decisionLoading?: boolean;
   readonly decisionLoadError?: string | null;
@@ -292,10 +282,6 @@ export interface ChatController {
   loadEarlier(): Promise<void>;
   retryHydration(): Promise<void>;
   retryDecision(): Promise<void>;
-  openNewConversation(): boolean;
-  cancelNewConversation(): void;
-  confirmNewConversation(): Promise<void>;
-  checkNewConversation(): Promise<void>;
   answerDecision(decisionId: string, answer: CoachDecisionAnswer): Promise<void>;
   skipDecision(decisionId: string): Promise<void>;
   dispose(): void;

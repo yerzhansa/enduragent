@@ -107,7 +107,6 @@ function coachThatDropsItsFirstRun(planCreation: PlanCreationCardModel) {
     switch (method) {
       case "getChatAttachmentComposer":
       case "saveChatAttachmentDraftText":
-      case "clearChatAttachmentDraft":
         return emptyComposer;
       case "listPlanningRequests":
         return { deliveries: [], planCreation: null };
@@ -115,8 +114,6 @@ function coachThatDropsItsFirstRun(planCreation: PlanCreationCardModel) {
         return { status: "started", planCreation };
       case "getCoachDecision":
         return { decision: null };
-      case "hasSession":
-        return { hasSession: true };
       case "getChatQueue":
         if (offline) throw new CoachClientDisconnectedError(1006, "synthetic");
         return snapshot();

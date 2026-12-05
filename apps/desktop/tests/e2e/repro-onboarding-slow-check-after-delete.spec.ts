@@ -226,7 +226,7 @@ async function saveApiKey(page: Page, provider: "Anthropic" | "OpenRouter", key:
   await expect(panel).toHaveCount(0);
 }
 
-async function navigate(page: Page, name: "Chat" | "Settings") {
+async function navigate(page: Page, name: "Coach" | "Settings") {
   await page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name, exact: true })
@@ -248,7 +248,7 @@ test("keeps the athlete in the app when the setup check is slow after a key dele
   await navigate(page, "Settings");
   await expect(page.getByRole("heading", { name: "Setup", exact: true })).toBeVisible();
   await saveApiKey(page, "OpenRouter", OPENROUTER_KEY);
-  await navigate(page, "Chat");
+  await navigate(page, "Coach");
   await navigate(page, "Settings");
   await expect(page.getByRole("button", { name: "Delete the Anthropic credential" })).toBeVisible();
 
