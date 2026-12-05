@@ -148,7 +148,8 @@ export function PlanCreationDraftCards(props: {
   const title =
     draft.goal.kind === "event"
       ? draft.goal.name
-      : (draft.goal.outcome ?? say("chat.planCreation.improveFitness"));
+      : ((draft.goal.kind === "fitness" ? draft.goal.outcome : undefined) ??
+        say("chat.planCreation.improveFitness"));
   return (
     <section className="grid min-w-0 gap-4" aria-label={say("chat.planCreation.draftReview")}>
       {stale ? (
