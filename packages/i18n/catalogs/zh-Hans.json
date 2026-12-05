@@ -1721,6 +1721,7 @@
         "activated": "计划已在本地启用。",
         "activationFailed": "无法在本地保存启用结果。原计划未改变。",
         "activationUncertain": "无法确认启用结果。刷新后，日历将显示当前状态。",
+        "eventBeforeStart": "请选择不早于计划开始日期的赛事日期。",
         "planChanged": "计划已更改。请在日历中查看后再次确认。",
         "planReadFailed": "无法读取当前计划。启用前请打开日历进行刷新。",
         "readLibrary": "请在日历中查看计划后再次确认。",

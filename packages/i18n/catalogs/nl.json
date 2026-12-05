@@ -1739,6 +1739,7 @@
         "activated": "Trainingsschema lokaal geactiveerd.",
         "activationFailed": "De activering kon niet lokaal worden opgeslagen. Je vorige trainingsschema is ongewijzigd.",
         "activationUncertain": "Het resultaat van de activering kon niet worden bevestigd. Na het vernieuwen toont de Kalender de huidige status.",
+        "eventBeforeStart": "Kies een evenementdatum op of na de start van het trainingsschema.",
         "planChanged": "Het trainingsschema is gewijzigd. Bekijk het in de Kalender en bevestig opnieuw.",
         "planReadFailed": "Het huidige trainingsschema kon niet worden gelezen. Open de Kalender om het te vernieuwen voordat je activeert.",
         "readLibrary": "Bekijk je trainingsschema in de Kalender en bevestig opnieuw.",

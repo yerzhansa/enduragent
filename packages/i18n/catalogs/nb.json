@@ -1739,6 +1739,7 @@
         "activated": "Planen er aktivert lokalt.",
         "activationFailed": "Aktiveringen kunne ikke lagres lokalt. Den forrige planen din er uendret.",
         "activationUncertain": "Resultatet av aktiveringen kunne ikke bekreftes. Kalender viser gjeldende status etter oppdatering.",
+        "eventBeforeStart": "Velg en dato for arrangementet på eller etter planens start.",
         "planChanged": "Planen er endret. Sjekk den i Kalender og bekreft igjen.",
         "planReadFailed": "Den nåværende planen kunne ikke leses. Åpne Kalender for å oppdatere den før du aktiverer.",
         "readLibrary": "Sjekk planen din i Kalender og bekreft igjen.",

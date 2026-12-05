@@ -10023,6 +10023,10 @@
     "settings.privacy.usage.managedNoCheckIn": {
       "sourceHash": "23c398b3060c2ca27aae0686d1bd15f66a0bb28bf357fb9a0e15a043721383e5",
       "translatedBy": "model"
+    },
+    "chat.planCreation.feedback.eventBeforeStart": {
+      "sourceHash": "8a9f716bbc01026e470457d0c0822984e8182e1b19046f53749686ea9ed2e52c",
+      "translatedBy": "model"
     }
   }
 }

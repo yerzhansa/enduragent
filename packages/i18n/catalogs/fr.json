@@ -1739,6 +1739,7 @@
         "activated": "Plan activé localement.",
         "activationFailed": "L’activation n’a pas pu être enregistrée localement. Ton plan précédent est inchangé.",
         "activationUncertain": "Le résultat de l’activation n’a pas pu être confirmé. Le calendrier affichera l’état actuel après actualisation.",
+        "eventBeforeStart": "Choisis une date d’événement égale ou postérieure au début du plan.",
         "planChanged": "Le plan a changé. Vérifie-le dans le calendrier et confirme à nouveau.",
         "planReadFailed": "Le plan actuel n’a pas pu être lu. Ouvre le calendrier pour l’actualiser avant de l’activer.",
         "readLibrary": "Vérifie ton plan dans le calendrier et confirme à nouveau.",

@@ -1739,6 +1739,7 @@
         "activated": "Suunnitelma aktivoitu paikallisesti.",
         "activationFailed": "Aktivointia ei voitu tallentaa paikallisesti. Aiempi suunnitelmasi säilyy ennallaan.",
         "activationUncertain": "Aktivoinnin tulosta ei voitu vahvistaa. Kalenteri näyttää nykyisen tilan päivityksen jälkeen.",
+        "eventBeforeStart": "Valitse tapahtuman päivämäärä, joka on suunnitelman alkupäivänä tai sen jälkeen.",
         "planChanged": "Suunnitelma muuttui. Tarkista se kalenterista ja vahvista uudelleen.",
         "planReadFailed": "Nykyistä suunnitelmaa ei voitu lukea. Avaa kalenteri ja päivitä se ennen aktivointia.",
         "readLibrary": "Tarkista suunnitelmasi kalenterista ja vahvista uudelleen.",

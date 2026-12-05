@@ -1721,6 +1721,7 @@
         "activated": "計畫已在本機啟用。",
         "activationFailed": "無法在本機儲存啟用結果。原計畫未變更。",
         "activationUncertain": "無法確認啟用結果。重新整理後，行事曆將顯示目前狀態。",
+        "eventBeforeStart": "請選擇不早於計畫開始日期的賽事日期。",
         "planChanged": "計畫已變更。請在行事曆中檢視後再次確認。",
         "planReadFailed": "無法讀取目前計畫。啟用前請開啟行事曆重新整理。",
         "readLibrary": "請在行事曆中檢視計畫後再次確認。",

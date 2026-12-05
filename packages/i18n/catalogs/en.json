@@ -759,6 +759,7 @@
         "activated": "Plan activated locally.",
         "activationFailed": "Activation could not be saved locally. Your previous Plan is unchanged.",
         "activationUncertain": "The activation result could not be confirmed. The Calendar will show the current state after refresh.",
+        "eventBeforeStart": "Choose an event date on or after the Plan start.",
         "planChanged": "The Plan changed. Check it in the Calendar and confirm again.",
         "planReadFailed": "The current Plan could not be read. Open the Calendar to refresh it before activating.",
         "readLibrary": "Check your Plan in the Calendar and confirm again.",

@@ -1739,6 +1739,7 @@
         "activated": "Plano ativado localmente.",
         "activationFailed": "Não foi possível salvar a ativação localmente. Seu plano anterior permanece inalterado.",
         "activationUncertain": "Não foi possível confirmar o resultado da ativação. O Calendário mostrará o estado atual após a atualização.",
+        "eventBeforeStart": "Escolha uma data do evento igual ou posterior ao início do plano.",
         "planChanged": "O plano mudou. Confira no Calendário e confirme novamente.",
         "planReadFailed": "Não foi possível ler o plano atual. Abra o Calendário para atualizá-lo antes de ativar.",
         "readLibrary": "Confira seu plano no Calendário e confirme novamente.",

@@ -94,6 +94,7 @@ const GROUP_RIDE_GUIDANCE = "Ride with your group at the effort you confirmed";
 const BUILDER_ID = "cycling-creation-draft";
 const NO_FIT =
   "No Workouts fit anywhere in this Plan under your confirmed limits. Edit those limits to continue.";
+const EVENT_BEFORE_START = "Choose an event date on or after the Plan start.";
 
 type FixedRide = Extract<CreationLimitRule, { kind: "fixed-ride" }>;
 
@@ -245,7 +246,7 @@ function planSpan(goal: CreationBuildInput["goal"], start: string | null): PlanS
   if (start === null) return { kind: "no-workouts", explanation: NO_FIT };
   const startKey = dateKeyFromText(start);
   if (goal.kind === "event" && dateKeyFromText(goal.date) < startKey)
-    return { kind: "no-workouts", explanation: "Choose an event date on or after the Plan start." };
+    return { kind: "no-workouts", explanation: EVENT_BEFORE_START };
   const computedWeeks =
     goal.kind === "event"
       ? Math.ceil(inclusiveCivilDays(startKey, dateKeyFromText(goal.date)) / 7)

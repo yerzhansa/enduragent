@@ -135,6 +135,8 @@ export function chatFeedbackMessage(value: string): Message | null {
       return msg("chat.planChange.feedback.sourcesResumed");
     case "No Workouts fit anywhere in this Plan under your confirmed limits. Edit those limits to continue.":
       return msg("chat.planCreation.feedback.workoutsUnavailable");
+    case "Choose an event date on or after the Plan start.":
+      return msg("chat.planCreation.feedback.eventBeforeStart");
     case "The current Plan could not be read. Refresh the Plan library before activating.":
       return msg("chat.planCreation.feedback.planReadFailed");
     case "Read the Plan library and confirm again.":

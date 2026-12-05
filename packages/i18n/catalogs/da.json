@@ -1739,6 +1739,7 @@
         "activated": "Træningsplanen er aktiveret lokalt.",
         "activationFailed": "Aktiveringen kunne ikke gemmes lokalt. Din tidligere træningsplan er uændret.",
         "activationUncertain": "Resultatet af aktiveringen kunne ikke bekræftes. Kalender viser den aktuelle status efter genindlæsning.",
+        "eventBeforeStart": "Vælg en dato for begivenheden på eller efter træningsplanens start.",
         "planChanged": "Træningsplanen er ændret. Gennemse den i Kalender, og bekræft igen.",
         "planReadFailed": "Den aktuelle træningsplan kunne ikke læses. Åbn Kalender for at genindlæse den, før du aktiverer.",
         "readLibrary": "Gennemse din træningsplan i Kalender, og bekræft igen.",
