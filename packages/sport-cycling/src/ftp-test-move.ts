@@ -4,20 +4,16 @@ import {
   displaceNearestHard,
   isHardKind,
   nearestHard,
-  rulesFor,
   type CreationDraft,
-  type CreationDraftInput,
 } from "./creation-draft-builder.js";
+import { creationLimitsOf, rulesFor, type CreationLimitsOrAnswers } from "./creation-limits.js";
 import { raceWindowStartKey } from "./race-window.js";
 import { FTP_TEST_MINUTES } from "./workout-steps.js";
 
 type Workout = CreationDraft["weeks"][number]["workouts"][number];
 type Week = CreationDraft["weeks"][number];
 
-export type PlanDayRules = Pick<
-  CreationDraftInput["answers"],
-  "availability" | "restriction" | "commitments"
->;
+export type PlanDayRules = CreationLimitsOrAnswers;
 
 export interface ChangeDayLimit {
   readonly unavailable: boolean;
@@ -104,7 +100,8 @@ export function keepFtpTestsFit(input: {
   readonly todayDateKey: number;
   readonly completedWorkoutIds: ReadonlySet<string>;
 }): ReadonlyMap<string, FtpTestRemoval> {
-  const { after, rules, earlier, todayDateKey, completedWorkoutIds } = input;
+  const { after, earlier, todayDateKey, completedWorkoutIds } = input;
+  const rules = creationLimitsOf(input.rules);
   const { availability } = rules;
   const limits = combinedLimits([earlier, input.limits]);
   const removals = new Map<string, FtpTestRemoval>();

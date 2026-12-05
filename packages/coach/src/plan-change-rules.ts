@@ -1,17 +1,10 @@
 import type { PlanCreationDraft, StoredPlanChangeIntent } from "@enduragent/coach-contract";
+import type { CreationLimits } from "@enduragent/sport-cycling";
+import { draftLimitsOf } from "./draft-limits.js";
 
-export function supportingEventRules(draft: PlanCreationDraft) {
-  const answers = draft.answeredSummaries.map((summary) => summary.answer);
-  const availability = answers.find((answer) => answer.kind === "availability");
-  const restriction = answers.find((answer) => answer.kind === "restriction");
-  if (availability === undefined || restriction === undefined)
-    throw new Error("The Plan snapshot is missing confirmed training limits.");
-  const commitments = answers.find((answer) => answer.kind === "commitments");
-  return {
-    availability,
-    restriction: restriction.restriction,
-    commitments: commitments?.commitments ?? { kind: "none" as const },
-  };
+export function supportingEventRules(draft: PlanCreationDraft): CreationLimits {
+  const { availability, rules } = draftLimitsOf(draft);
+  return { availability, rules };
 }
 
 export function planChangeRules(
