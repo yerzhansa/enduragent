@@ -961,6 +961,7 @@ export async function createLocalCoachComposition(
       store: input.context.store,
       timezone: () => resolveUserTimezone(approvedConfig().session.timezone),
       now,
+      logger,
     });
     const buildBundle = async (
       config: Config,
@@ -1104,9 +1105,8 @@ export async function createLocalCoachComposition(
         },
         transcriptWriter: conversationStore,
         coachDecisions: conversationStore,
-        planningRead: {
-          getPlanningReadModel: () => planningReadService.getPlanningReadModel({}),
-        },
+        planningRead: { getPlanningReadModel: () => planningReadService.getPlanningReadModel({}) },
+        conversationSearch: timeline.conversationSearch,
         planCreation: desktop.planCreationPort(planCreationOperations, randomUUID),
         secrets: { resolve: resolveSecretRef },
         platform: {

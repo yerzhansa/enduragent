@@ -34,7 +34,7 @@ describe("migrator end-to-end over node:sqlite", () => {
 
   it("applies the full migration list and advances user_version to 46", async () => {
     await runMigrations(store, MIGRATIONS);
-    expect(await store.get("PRAGMA user_version")).toEqual({ user_version: 47 });
+    expect(await store.get("PRAGMA user_version")).toEqual({ user_version: 48 });
 
     const tables = await store.all("SELECT name FROM sqlite_master WHERE type='table'");
     const names = new Set(tables.map((r) => r.name as string));
@@ -54,7 +54,7 @@ describe("migrator end-to-end over node:sqlite", () => {
     expect(await store.get("PRAGMA journal_mode")).toEqual({ journal_mode: "wal" });
     expect(await store.get("PRAGMA foreign_keys")).toEqual({ foreign_keys: 1 });
     await runMigrations(store, MIGRATIONS);
-    expect(await store.get("PRAGMA user_version")).toEqual({ user_version: 47 });
+    expect(await store.get("PRAGMA user_version")).toEqual({ user_version: 48 });
   });
 
   it("upgrades the released Plan version 24 schema through the current schema", async () => {
@@ -66,12 +66,13 @@ describe("migrator end-to-end over node:sqlite", () => {
 
     await expect(runMigrations(store, MIGRATIONS)).resolves.toEqual({
       fromVersion: 24,
-      toVersion: 47,
+      toVersion: 48,
       applied: [
         25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
+        48,
       ],
     });
-    await expect(store.get("PRAGMA user_version")).resolves.toEqual({ user_version: 47 });
+    await expect(store.get("PRAGMA user_version")).resolves.toEqual({ user_version: 48 });
     await expect(
       store.all(
         "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('chat_attachment','planning_request','chat_plan_outbox') ORDER BY name",
@@ -110,11 +111,11 @@ describe("migrator end-to-end over node:sqlite", () => {
     expect(await dumpStore(store)).toBe(dump);
   });
 
-  it("upgrades a version-1-on-disk store to version 47", async () => {
+  it("upgrades a version-1-on-disk store to version 48", async () => {
     await runMigrations(store, [MIGRATIONS[0]!]);
     expect(await store.get("PRAGMA user_version")).toEqual({ user_version: 1 });
     await runMigrations(store, MIGRATIONS);
-    expect(await store.get("PRAGMA user_version")).toEqual({ user_version: 47 });
+    expect(await store.get("PRAGMA user_version")).toEqual({ user_version: 48 });
     expect(await store.get("SELECT singleton,ingest_version FROM ingest_metadata")).toEqual({
       singleton: 1,
       ingest_version: 0,
@@ -136,13 +137,13 @@ describe("migrator end-to-end over node:sqlite", () => {
     const result = await runMigrations(store, MIGRATIONS);
     expect(result).toEqual({
       fromVersion: 4,
-      toVersion: 47,
+      toVersion: 48,
       applied: [
         5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28,
-        29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
+        29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48,
       ],
     });
-    expect(await store.get("PRAGMA user_version")).toEqual({ user_version: 47 });
+    expect(await store.get("PRAGMA user_version")).toEqual({ user_version: 48 });
     expect(
       await store.get("SELECT revision_id,source_record_id FROM source_record_revision"),
     ).toEqual({
@@ -195,24 +196,24 @@ describe("migrator end-to-end over node:sqlite", () => {
     const result = await runMigrations(store, MIGRATIONS);
     expect(result).toEqual({
       fromVersion: 6,
-      toVersion: 47,
+      toVersion: 48,
       applied: [
         7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
-        31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
+        31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48,
       ],
     });
-    expect(await store.get("PRAGMA user_version")).toEqual({ user_version: 47 });
+    expect(await store.get("PRAGMA user_version")).toEqual({ user_version: 48 });
     expect(
       await store.get("SELECT name FROM sqlite_master WHERE type='table' AND name='sync_failure'"),
     ).toEqual({ name: "sync_failure" });
     await expect(runMigrations(store, MIGRATIONS)).resolves.toEqual({
-      fromVersion: 47,
-      toVersion: 47,
+      fromVersion: 48,
+      toVersion: 48,
       applied: [],
     });
   });
 
-  it("upgrades version 11 through 47 while preserving existing rows", async () => {
+  it("upgrades version 11 through 48 while preserving existing rows", async () => {
     await runMigrations(store, MIGRATIONS.slice(0, 11));
     await store.run("INSERT INTO repair_fixer_settings(fixer,enabled) VALUES(?,?)", [
       "chronoBridge",
@@ -221,10 +222,10 @@ describe("migrator end-to-end over node:sqlite", () => {
 
     await expect(runMigrations(store, MIGRATIONS)).resolves.toEqual({
       fromVersion: 11,
-      toVersion: 47,
+      toVersion: 48,
       applied: [
         12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34,
-        35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
+        35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48,
       ],
     });
     await expect(store.get("SELECT fixer,enabled FROM repair_fixer_settings")).resolves.toEqual({
@@ -234,7 +235,7 @@ describe("migrator end-to-end over node:sqlite", () => {
     await expect(store.get("SELECT count(*) AS count FROM repair_fixer_settings")).resolves.toEqual(
       { count: 1 },
     );
-    await expect(store.get("PRAGMA user_version")).resolves.toEqual({ user_version: 47 });
+    await expect(store.get("PRAGMA user_version")).resolves.toEqual({ user_version: 48 });
   });
 
   it("rolls back a failed migration 12 without partial Planning tables", async () => {
@@ -599,7 +600,7 @@ describe("migrator end-to-end over node:sqlite", () => {
     ).resolves.toBeUndefined();
   });
 
-  it("upgrades migration 28 through 47 without classifying legacy Planning rows", async () => {
+  it("upgrades migration 28 through 48 without classifying legacy Planning rows", async () => {
     await runMigrations(store, MIGRATIONS.slice(0, 28));
     const planId = `${"0".repeat(25)}A`;
     const workoutId = `${"0".repeat(25)}B`;
@@ -689,10 +690,10 @@ describe("migrator end-to-end over node:sqlite", () => {
 
     await expect(runMigrations(store, MIGRATIONS)).resolves.toEqual({
       fromVersion: 28,
-      toVersion: 47,
-      applied: [29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47],
+      toVersion: 48,
+      applied: [29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48],
     });
-    await expect(store.get("PRAGMA user_version")).resolves.toEqual({ user_version: 47 });
+    await expect(store.get("PRAGMA user_version")).resolves.toEqual({ user_version: 48 });
     await expect(
       Promise.all(legacyTables.map((table) => store.all(`SELECT * FROM ${table} ORDER BY 1`))),
     ).resolves.toEqual(rowsBefore);

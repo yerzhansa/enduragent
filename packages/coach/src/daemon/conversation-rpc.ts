@@ -51,6 +51,10 @@ export async function callConversationMethod(
       return required(operations.getTimelinePage)(
         registry.getTimelinePage.requestSchema.parse(params),
       );
+    case "getConversationHistory":
+      return required(operations.getConversationHistory)(
+        registry.getConversationHistory.requestSchema.parse(params),
+      );
     case "deleteConversationHistory":
       return required(operations.deleteConversationHistory)(
         registry.deleteConversationHistory.requestSchema.parse(params),
@@ -62,6 +66,14 @@ export async function callConversationMethod(
     case "retryConversationMigration":
       return required(operations.retryConversationMigration)(
         registry.retryConversationMigration.requestSchema.parse(params),
+      );
+    case "searchTimeline":
+      return required(operations.searchTimeline)(
+        registry.searchTimeline.requestSchema.parse(params),
+      );
+    case "listTimelineDays":
+      return required(operations.listTimelineDays)(
+        registry.listTimelineDays.requestSchema.parse(params),
       );
   }
 }

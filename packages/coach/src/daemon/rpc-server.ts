@@ -18,6 +18,7 @@ import {
   ClientHandshakeFrameSchema,
   COACH_RPC_METHOD_REGISTRY,
   AthleteHomeIdentitySchema,
+  COACH_TIMELINE_RPC_METHOD_NAMES,
   CoachOperationProgressNotificationEnvelopeSchema,
   CoachRpcRequestEnvelopeSchema,
   CoachTurnEventNotificationEnvelopeSchema,
@@ -529,10 +530,7 @@ const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
   "listArchivedConversations",
   "deleteArchivedConversation",
   "getArchivedTranscriptPage",
-  "getTimelinePage",
-  "deleteConversationHistory",
-  "getConversationMigration",
-  "retryConversationMigration",
+  ...COACH_TIMELINE_RPC_METHOD_NAMES,
   "getAthleteState",
   "getPlanningReadModel",
   "plan.list",
@@ -1284,9 +1282,12 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
           case "deleteArchivedConversation":
           case "getArchivedTranscriptPage":
           case "getTimelinePage":
+          case "getConversationHistory":
           case "deleteConversationHistory":
           case "getConversationMigration":
           case "retryConversationMigration":
+          case "searchTimeline":
+          case "listTimelineDays":
             try {
               result = await callConversationMethod(
                 registry.wireName,

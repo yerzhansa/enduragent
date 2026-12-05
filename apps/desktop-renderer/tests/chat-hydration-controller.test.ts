@@ -1,23 +1,28 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CoachClient, CoachClientCallOptions } from "@enduragent/coach-client";
-import type { TurnEvent } from "@enduragent/coach-contract";
+import type { GetTimelinePageRpcResult, TurnEvent } from "@enduragent/coach-contract";
 import { createChatController } from "../src/chat/controller";
-import type { TranscriptPage } from "../src/chat/hydration";
 import { CHAT_WORKING_COPY, type ChatState } from "../src/turn-state";
 
-function transcriptPage(turnId: string, nextCursor: string | null = null): TranscriptPage {
+function transcriptPage(turnId: string, reachedStart = true): GetTimelinePageRpcResult {
   return {
     schemaVersion: 1,
     status: "page",
-    turns: [
+    items: [
       {
-        turnId,
-        completedAt: "2001-01-01T00:00:00.000Z",
-        athleteText: `Athlete ${turnId}`,
-        coachText: `Coach ${turnId}`,
+        seq: 1,
+        localDay: "2001-01-01",
+        entry: {
+          kind: "turn",
+          turnId,
+          completedAt: "2001-01-01T00:00:00.000Z",
+          athleteText: `Athlete ${turnId}`,
+          coachText: `Coach ${turnId}`,
+        },
       },
     ],
-    nextCursor,
+    reachedStart,
+    reachedEnd: true,
   };
 }
 
@@ -137,10 +142,7 @@ function deliver(options: CoachClientCallOptions<"chat"> | undefined, event: Tur
 
 function subject(input: {
   readonly client: CoachClient;
-  readonly readTranscriptPage: (request: {
-    cursor: string | null;
-    limit: number;
-  }) => Promise<TranscriptPage>;
+  readonly readTimelinePage: () => Promise<GetTimelinePageRpcResult>;
   readonly canChat?: () => boolean;
 }) {
   const states: ChatState[] = [];
@@ -162,7 +164,7 @@ function subject(input: {
     },
     refreshTrainingContext: vi.fn(async () => {}),
     refreshSpend: vi.fn(async () => {}),
-    readTranscriptPage: input.readTranscriptPage,
+    readTimelinePage: input.readTimelinePage,
     canChat: input.canChat ?? (() => true),
   });
   return { controller, states, controls };
@@ -172,16 +174,16 @@ describe("chat controller transcript hydration", () => {
   it("defers transcript hydration until chat becomes available", async () => {
     let ready = false;
     const client = coachClient({});
-    const readTranscriptPage = vi.fn(async () => transcriptPage("turn-1"));
+    const readTimelinePage = vi.fn(async () => transcriptPage("turn-1"));
     const { controller, states } = subject({
       client,
-      readTranscriptPage,
+      readTimelinePage,
       canChat: () => ready,
     });
 
     await controller.start();
 
-    expect(readTranscriptPage).not.toHaveBeenCalled();
+    expect(readTimelinePage).not.toHaveBeenCalled();
     expect(client.call).not.toHaveBeenCalled();
     expect(states.at(-1)?.messages).toHaveLength(0);
 
@@ -189,7 +191,7 @@ describe("chat controller transcript hydration", () => {
     await controller.resume();
 
     await vi.waitFor(() => {
-      expect(readTranscriptPage).toHaveBeenCalledTimes(1);
+      expect(readTimelinePage).toHaveBeenCalledTimes(1);
       expect(states.at(-1)?.messages).toHaveLength(2);
     });
     expect(client.call).toHaveBeenCalledTimes(4);
@@ -213,7 +215,7 @@ describe("chat controller transcript hydration", () => {
     });
     const { controller, states } = subject({
       client,
-      readTranscriptPage: async () => transcriptPage("turn-1"),
+      readTimelinePage: async () => transcriptPage("turn-1"),
     });
 
     const readiness = controller.start();
@@ -228,7 +230,7 @@ describe("chat controller transcript hydration", () => {
   });
 
   it("sends after decision recovery without waiting for transcript hydration", async () => {
-    const hydration = deferred<TranscriptPage>();
+    const hydration = deferred<GetTimelinePageRpcResult>();
     const client = coachClient({
       chat: async (options) => {
         deliver(options, { type: "final-text", turnId: "turn-live", text: "Live coach" });
@@ -242,7 +244,7 @@ describe("chat controller transcript hydration", () => {
     });
     const { controller, states, controls } = subject({
       client,
-      readTranscriptPage: () => hydration.promise,
+      readTimelinePage: () => hydration.promise,
     });
     const starting = controller.start();
     await vi.waitFor(() => expect(controls.at(-1)?.decisionLoading).toBe(false));
@@ -259,17 +261,15 @@ describe("chat controller transcript hydration", () => {
   });
 
   it("keeps a live in-flight turn visible while a reset signal refreshes persisted history", async () => {
-    const recovery = deferred<TranscriptPage>();
+    const recovery = deferred<GetTimelinePageRpcResult>();
     const finishChat = deferred<void>();
-    const restart: TranscriptPage = {
+    const restart: GetTimelinePageRpcResult = {
       schemaVersion: 1,
       status: "restart-required",
-      turns: [],
-      nextCursor: null,
     };
-    const readTranscriptPage = vi
+    const readTimelinePage = vi
       .fn()
-      .mockResolvedValueOnce(transcriptPage("turn-old", "older"))
+      .mockResolvedValueOnce(transcriptPage("turn-old", false))
       .mockResolvedValueOnce(restart)
       .mockImplementationOnce(() => recovery.promise);
     const client = coachClient({
@@ -284,12 +284,12 @@ describe("chat controller transcript hydration", () => {
         return { text: "Live coach" };
       },
     });
-    const { controller, states } = subject({ client, readTranscriptPage });
+    const { controller, states } = subject({ client, readTimelinePage });
     await controller.start();
     const submission = controller.submit("Live athlete");
 
     const pagination = controller.loadEarlier();
-    await vi.waitFor(() => expect(readTranscriptPage).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() => expect(readTimelinePage).toHaveBeenCalledTimes(3));
 
     expect(states.at(-1)).toMatchObject({
       status: "streaming",
@@ -303,8 +303,9 @@ describe("chat controller transcript hydration", () => {
     recovery.resolve({
       schemaVersion: 1,
       status: "page",
-      turns: [],
-      nextCursor: null,
+      items: [],
+      reachedStart: true,
+      reachedEnd: true,
     });
     await pagination;
     finishChat.resolve();

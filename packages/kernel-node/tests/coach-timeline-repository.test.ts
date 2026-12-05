@@ -74,6 +74,42 @@ describe("coach timeline repository", () => {
     expect(await repository.readFirstVisibleOnOrAfterDay("1998-03-04")).toBeUndefined();
   });
 
+  it("counts the messages the athlete sees and the first day they were sent", async () => {
+    expect(await repository.readHistorySummary()).toEqual({ messages: 0, firstLocalDay: null });
+    const turn = (athleteText: string, coachText: string, extra: object = {}) =>
+      JSON.stringify({ kind: "turn-completed", athleteText, coachText, ...extra });
+    await repository.insertEntries([
+      draft("both", 700, { localDay: "1998-03-03", displayJson: turn("Hi", "Hello") }),
+      draft("coach-only", 800, { displayJson: turn("", "Morning check") }),
+      draft("attachment-only", 900, {
+        kind: "turn-interrupted",
+        displayJson: turn(" ", "", { attachments: [{ attachmentId: "a" }] }),
+      }),
+      draft("asked", 950, {
+        kind: "decision-requested",
+        displayJson: JSON.stringify({ athleteText: "Which?" }),
+      }),
+      draft("answered", 960, {
+        kind: "decision-answered",
+        displayJson: JSON.stringify({ decisionId: "d" }),
+      }),
+      draft("continued", 970, {
+        kind: "decision-continuation-completed",
+        displayJson: JSON.stringify({ coachText: "Done" }),
+      }),
+      draft("boundary", 100, {
+        kind: "legacy-boundary",
+        localDay: "1998-01-01",
+        displayJson: turn("x", "y"),
+      }),
+      draft("earliest", 500, { localDay: "1998-03-01", displayJson: turn("", " ") }),
+    ]);
+    expect(await repository.readHistorySummary()).toEqual({
+      messages: 6,
+      firstLocalDay: "1998-03-01",
+    });
+  });
+
   it("reads the model scope, terminal turn ids and newest decision", async () => {
     await repository.insertEntries([
       draft("old", 100, { modelJson: null, modelTokens: 0 }),

@@ -2,11 +2,12 @@ import type {
   CoachTimelineOperations,
   ConversationMigrationRpcResult,
 } from "@enduragent/coach-contract";
-import type { ConversationStorePort } from "@enduragent/core";
+import type { ConversationStorePort, SubsystemLogger } from "@enduragent/core";
 import {
   ConversationCompactionScheduler,
   isSessionLockHeld,
   withSessionLock,
+  type ConversationSearchPort,
 } from "@enduragent/engine";
 import { createCoachTimelineRepository, type CoachTimelineStore } from "@enduragent/kernel/store";
 import type { ConversationCleanups } from "../archived-conversation-delete.js";
@@ -26,6 +27,7 @@ import { localDayFormatter } from "./model-lines.js";
 import { TIMELINE_CHAT_ID } from "./records.js";
 import { SqliteConversationStore } from "./sqlite-conversation-store.js";
 import { readTimelinePage } from "./timeline-page.js";
+import { createTimelineSearch } from "./timeline-search.js";
 
 export type { ConversationCleanups } from "../archived-conversation-delete.js";
 
@@ -35,6 +37,7 @@ export interface CoachTimelineWiringInput extends ConversationCleanups {
   readonly store: CoachTimelineStore;
   readonly timezone: () => string;
   readonly now: () => number;
+  readonly logger: Pick<SubsystemLogger, "debug">;
   readonly onCompactionError?: (error: unknown) => void;
   readonly compactionDebounceMs?: number;
 }
@@ -47,6 +50,7 @@ export interface CoachTimelineWiring {
   readonly start: () => Promise<CoachTimelineMigrationState>;
   readonly stop: () => Promise<void>;
   readonly operations: CoachTimelineOperations;
+  readonly conversationSearch: ConversationSearchPort;
 }
 
 function migrationResult(state: CoachTimelineMigrationState): ConversationMigrationRpcResult {
@@ -71,6 +75,12 @@ export async function openCoachTimeline(
     timezone: input.timezone,
     now: input.now,
     compaction,
+  });
+  const search = createTimelineSearch({
+    store: input.store,
+    timeline: repository,
+    timezone: input.timezone,
+    now: input.now,
   });
   const lock = <T>(work: () => Promise<T>): Promise<T> => withSessionLock(TIMELINE_CHAT_ID, work);
   const migrationState = async () => migrationStateOf(await repository.readMigrations());
@@ -120,6 +130,7 @@ export async function openCoachTimeline(
       const state = await runImport();
       await resumePendingErasure(erasure);
       await removeExpiredLegacyFiles({ root: input.root, platform, repository, now: input.now });
+      input.logger.debug("coach_timeline_search_ready", { ...(await search.support()) });
       compaction.request();
       return state;
     },
@@ -129,9 +140,16 @@ export async function openCoachTimeline(
     },
     operations: {
       getTimelinePage: (request) => readTimelinePage(repository, request),
+      getConversationHistory: async () => ({
+        schemaVersion: 1,
+        ...(await repository.readHistorySummary()),
+      }),
       deleteConversationHistory: (request) => deleteConversationHistory(erasure, request.scope),
       getConversationMigration: async () => migrationResult(await migrationState()),
       retryConversationMigration: async () => migrationResult(await runImport()),
+      searchTimeline: search.searchTimeline,
+      listTimelineDays: search.listTimelineDays,
     },
+    conversationSearch: search.conversationSearch,
   };
 }

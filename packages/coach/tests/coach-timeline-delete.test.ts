@@ -101,6 +101,7 @@ async function prepare() {
     store,
     timezone: () => fixture.seed.timezone,
     now: () => NOW,
+    logger: { debug: () => {} },
     withChatStore: (work) => work(jsonl),
     planningCleanup: () => async (_chatId, target) => {
       if (target !== undefined) planningTargets.push(target);
