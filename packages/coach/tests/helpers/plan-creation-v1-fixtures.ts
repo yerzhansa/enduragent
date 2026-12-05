@@ -12,7 +12,7 @@ export const V1_ACTIVATED_FIXTURES = {
     "activated-flexible-week-with-an-unavailable-thursday-and-no-training",
 } as const;
 
-export const V1_UNFINISHED_FIXTURES = [
+const V1_UNFINISHED_FIXTURES = [
   "in-progress-fitness",
   "in-progress-pending-check",
   "in-review-event",
@@ -41,7 +41,7 @@ const V1FixtureSchema = z
   .strict();
 export type V1Fixture = z.infer<typeof V1FixtureSchema>;
 
-export function readV1Fixture(name: V1FixtureName): V1Fixture {
+function readV1Fixture(name: V1FixtureName): V1Fixture {
   const path = join(import.meta.dirname, "..", "fixtures", "plan-creation-v1", `${name}.json`);
   return V1FixtureSchema.parse(JSON.parse(readFileSync(path, "utf8")));
 }

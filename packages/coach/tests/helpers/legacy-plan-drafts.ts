@@ -12,7 +12,7 @@ import {
   V1_FIXTURE_NOW,
 } from "./plan-creation-v1-fixtures.js";
 
-export const LEGACY_TODAY = 19980105;
+const LEGACY_TODAY = 19980105;
 
 export type LegacyPlanScenario = keyof typeof V1_ACTIVATED_FIXTURES;
 export const LEGACY_PLAN_SCENARIOS = Object.keys(V1_ACTIVATED_FIXTURES) as LegacyPlanScenario[];

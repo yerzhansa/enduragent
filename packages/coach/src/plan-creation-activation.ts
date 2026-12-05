@@ -21,7 +21,7 @@ const FOCUS_LABELS: Readonly<Record<PlanCreationFocus, string>> = {
   general: "General fitness",
 };
 
-export function planGoalName(draft: PlanCreationCardDraft): string {
+function planGoalName(draft: PlanCreationCardDraft): string {
   switch (draft.goal.kind) {
     case "event":
       return draft.goal.name;

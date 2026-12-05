@@ -103,7 +103,6 @@ export interface PlanCreationFlow {
   blocksWork(): boolean;
   receive(next: PlanCreationCardModel | null): void;
   requestFocus(target: PlanCreationFocusTarget): void;
-  clearDiscardEvents(): void;
   start(): Promise<void>;
   set(input: PlanCreationSetInput): Promise<void>;
   quickChange(change: PlanCreationQuickChange): Promise<void>;
@@ -341,9 +340,6 @@ export function createPlanCreationFlow(deps: PlanCreationFlowDeps): PlanCreation
       loaded = true;
     },
     requestFocus,
-    clearDiscardEvents() {
-      discardEvents = [];
-    },
     async start() {
       if (!live() || busy() || !loaded || model !== null) return;
       actionBusy = true;

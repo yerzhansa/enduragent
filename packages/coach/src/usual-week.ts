@@ -24,7 +24,7 @@ export interface UsualWeekRide {
   readonly elapsedSeconds: number | null;
 }
 
-export interface UsualWeekPreference {
+interface UsualWeekPreference {
   readonly id: string;
   readonly value: unknown;
 }

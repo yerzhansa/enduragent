@@ -35,7 +35,7 @@ export interface ChipContext {
   readonly setOverrides: (overrides: PlanCreationOverrides) => void;
 }
 
-export function withoutKey(
+function withoutKey(
   overrides: PlanCreationOverrides,
   key: keyof PlanCreationOverrides,
 ): PlanCreationOverrides {

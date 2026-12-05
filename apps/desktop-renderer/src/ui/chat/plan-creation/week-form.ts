@@ -55,7 +55,7 @@ export function weekFromForm(
   };
 }
 
-export function sameWeekValues(left: PlanCreationWeek, right: PlanCreationWeek): boolean {
+function sameWeekValues(left: PlanCreationWeek, right: PlanCreationWeek): boolean {
   const days = (week: PlanCreationWeek): string =>
     week.mode === "fixed" ? [...week.usableWeekdays].sort().join(",") : "flexible";
   return (

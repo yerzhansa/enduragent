@@ -11,7 +11,7 @@ type AfterOperation = <Args extends unknown[], Result>(
   operation: (...args: Args) => Promise<Result>,
 ) => (...args: Args) => Promise<Result>;
 
-export const FIRST_DAY_OF_WEEK_ENV = "ENDURAGENT_FIRST_DAY_OF_WEEK";
+const FIRST_DAY_OF_WEEK_ENV = "ENDURAGENT_FIRST_DAY_OF_WEEK";
 
 export function firstDayOfWeekFrom(env: Readonly<Record<string, string | undefined>>): number {
   const day = Number(env[FIRST_DAY_OF_WEEK_ENV]);

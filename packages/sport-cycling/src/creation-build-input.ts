@@ -5,7 +5,7 @@ import type { PeriodizedWeek } from "./plan-builder.js";
 import type { CycleFocus } from "./schemas.js";
 
 export type CreationFocus = "raise-ftp" | "endurance" | "climbing" | "general";
-export type CreationBaseline = "regular" | "occasional" | "starting-again";
+type CreationBaseline = "regular" | "occasional" | "starting-again";
 
 export type CreationFtpChoice =
   | { readonly kind: "eftp" | "typed"; readonly watts: number }
@@ -30,8 +30,8 @@ export interface CreationBuildInput {
   readonly fingerprintSource: unknown;
 }
 
-export type PhaseBlock = "base" | "build" | "peak" | "taper";
-export type PhaseEmphasis =
+type PhaseBlock = "base" | "build" | "peak" | "taper";
+type PhaseEmphasis =
   | "base-building"
   | "aerobic-development"
   | "threshold"

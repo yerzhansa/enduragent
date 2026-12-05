@@ -34,7 +34,7 @@ export type PlanCreationBuild =
   | { readonly kind: "draft"; readonly draft: PlanCreationCardDraft }
   | { readonly kind: "no-workouts"; readonly explanation: string };
 
-export const planCreationDigest = (value: unknown): string =>
+const planCreationDigest = (value: unknown): string =>
   createHash("sha256").update(canonicalJson(value)).digest("hex");
 
 function builderWeek(week: PlanCreationWeek): CreationWeek {

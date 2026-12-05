@@ -15,7 +15,7 @@ export const PLAN_CREATION_CHANGE_TOOL_NAME = "change_plan_creation";
 const halfHours = (min: number, max: number) => z.number().min(min).max(max).multipleOf(0.5);
 const CivilDateSchema = z.iso.date();
 
-export const PlanCreationChangeSchema = z.discriminatedUnion("kind", [
+const PlanCreationChangeSchema = z.discriminatedUnion("kind", [
   z
     .object({
       kind: z.literal("week").describe("Change the usual week: only the fields the athlete named"),
