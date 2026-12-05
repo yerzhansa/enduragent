@@ -236,7 +236,7 @@ describe("settings privacy section", () => {
     const never = within(section).getByRole("heading", { name: "Never sent" }).parentElement;
     expect(within(sent as HTMLElement).getAllByRole("listitem")).toHaveLength(8);
     expect(sent).toHaveTextContent(
-      "When you connect, pair or remove a Telegram bot, and which bot commands you use, never what you type after them",
+      "When you connect, pair or remove a Telegram bot, when a chat with it starts, and which bot commands you use, never what you type after them",
     );
     expect(within(never as HTMLElement).getAllByRole("listitem")).toHaveLength(5);
     expect(never).toHaveTextContent("Your name or email. There is no Enduragent account.");

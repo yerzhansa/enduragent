@@ -140,7 +140,7 @@ async function expectTranscriptAtLatest(page: Page) {
 async function scrollTranscriptToTop(page: Page) {
   await page
     .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("button", { name: "Chat", exact: true })
+    .getByRole("button", { name: "Coach", exact: true })
     .click();
   await page.evaluate(() => {
     const host = document.querySelector("main.conversation");

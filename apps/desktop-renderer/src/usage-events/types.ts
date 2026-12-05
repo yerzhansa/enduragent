@@ -25,7 +25,6 @@ export type RendererUsageEvent = Extract<
       | "page_opened"
       | "provider_connected"
       | "intervals_connected"
-      | "conversation_started"
       | "message_sent"
       | "plan_created"
       | "change_set_decided"

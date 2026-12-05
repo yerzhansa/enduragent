@@ -137,7 +137,7 @@ test.describe("Sync age counts from the last sync, not the newest ride", () => {
         .click();
       await page
         .getByRole("navigation", { name: "Main navigation" })
-        .getByRole("button", { name: "Chat", exact: true })
+        .getByRole("button", { name: "Coach", exact: true })
         .click();
       await expect(page.locator("#plan-changes-notice")).toHaveText(pausedNotice);
       expect((await scenario.backend.library()).changesPaused).toEqual({
