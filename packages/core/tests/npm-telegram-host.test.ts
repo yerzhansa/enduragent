@@ -57,6 +57,7 @@ beforeEach(() => {
 afterEach(() => {
   rmSync(dataDir, { recursive: true, force: true });
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   vi.doUnmock("../src/updater.js");
   vi.doUnmock("../src/release-notes.js");
 });
@@ -165,6 +166,28 @@ describe("createNpmTelegramHost", () => {
     }));
     await expect(host.authorization.isAllowedSender({ senderId: "74" })).resolves.toBe(false);
     await expect(host.authorization.isAllowedSender({ senderId: "75" })).resolves.toBe(false);
+  });
+
+  it("allows the environment operator and open policy when no allowlist file exists", async () => {
+    vi.stubEnv("CYCLING_COACH_OPERATOR_ID", "73");
+    vi.stubEnv("CYCLING_COACH_DM_POLICY", "");
+    const { createNpmTelegramHost } = await import("../src/channels/npm-telegram-host.js");
+    const host = createNpmTelegramHost({
+      shutdown: vi.fn(async () => undefined),
+      language: createNpmCoachLanguage(dataDir),
+      binary: cyclingBinary,
+      confirmations: {
+        peek: () => undefined,
+        confirm: async () => ({ status: "none" as const }),
+        cancel: () => "none" as const,
+      },
+      dataDir,
+    });
+
+    await expect(host.authorization.isAllowedSender({ senderId: "73" })).resolves.toBe(true);
+    await expect(host.authorization.isAllowedSender({ senderId: "74" })).resolves.toBe(false);
+    vi.stubEnv("CYCLING_COACH_DM_POLICY", "open");
+    await expect(host.authorization.isAllowedSender({ senderId: "74" })).resolves.toBe(true);
   });
 
   it("exposes npm install only under npm self-update policy", async () => {

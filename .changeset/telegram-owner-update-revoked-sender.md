@@ -1,4 +1,6 @@
 ---
+"cycling-coach": patch
+"@enduragent/desktop": patch
 "@enduragent/core": patch
 "@enduragent/coach": patch
 "@enduragent/i18n": patch
