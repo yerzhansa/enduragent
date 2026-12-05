@@ -12,7 +12,7 @@ import {
   PlanChangePreviewResultSchema,
   PlanCreationDraftSchema,
   type PlanChangeIntent,
-  isAthletePlanChangeIntent,
+  isCalendarPlanChangeIntent,
   type PlanChangeRequest,
   type PlanChangeEventSource,
   type PlanChangeOperations,
@@ -26,6 +26,14 @@ import { readAppliedIntent, readStandingIntents } from "./plan-change-applied-in
 import { planChangeRules } from "./plan-change-rules.js";
 import { materializePlanChange } from "./plan-change-materialize.js";
 import { metadataChanged, readCompletedWorkoutIds } from "./plan-change-undo.js";
+import {
+  dayChanged,
+  isDayBound,
+  keepEasyEnded,
+  keepEasyRefusal,
+  restoresPlan,
+  todayPremise,
+} from "./plan-change-today.js";
 import { canonicalJson } from "@enduragent/kernel/archive";
 import {
   createPlanChangeRepository,
@@ -134,11 +142,6 @@ function choiceRejection(
     choice?.blocked.find((workout) => workout.workoutId === workoutId)?.reason ??
     "This Workout is no longer eligible."
   );
-}
-
-function civilDate(todayDateKey: number): string {
-  const text = String(todayDateKey);
-  return `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6, 8)}`;
 }
 
 async function eventNeedsSource(
@@ -351,7 +354,7 @@ export function createPlanChangeOperations(input: {
             newestApplied.resultRevisionNumber !== currentRevisionNumber ||
             previousSnapshotJson === null ||
             PlanChangeModelSchema.shape.intent.parse(newestApplied.intent).kind === "inverse" ||
-            isAthletePlanChangeIntent(
+            isCalendarPlanChangeIntent(
               PlanChangeModelSchema.shape.intent.parse(newestApplied.intent),
             ))
         )
@@ -369,6 +372,9 @@ export function createPlanChangeOperations(input: {
           );
           if (message !== null) return { status: "rejected", reason: "invalid-intent", message };
         }
+        const refusal = keepEasyRefusal(intent, standing, previewTodayDateKey);
+        if (refusal !== null)
+          return { status: "rejected", reason: "invalid-intent", explanation: refusal };
         const transformation = {
           draft,
           completedWorkoutIds,
@@ -423,7 +429,9 @@ export function createPlanChangeOperations(input: {
                   intent,
                   previousDraft: previousDraft ?? PlanCreationDraftSchema.parse(null),
                 })
-              : applyScheduleIntent({ ...transformation, intent, rules });
+              : intent.kind === "end-no-hard-training"
+                ? keepEasyEnded({ draft, intent, standing, completedWorkoutIds })
+                : applyScheduleIntent({ ...transformation, intent, rules });
         if (!("after" in transformed))
           return {
             status: "rejected",
@@ -441,13 +449,14 @@ export function createPlanChangeOperations(input: {
         if (intent.kind === "inverse" && diff.length === 0 && !metadataChanged(draft, after))
           return { status: "rejected", reason: "invalid-intent" };
         const correctsFtp = originalIntent?.kind === "ftp";
-        const window = correctsFtp
-          ? null
-          : planChangeRaceWindow({
-              goal: draft.goal,
-              diff,
-              todayDateKey: transformation.todayDateKey,
-            });
+        const window =
+          correctsFtp || restoresPlan(intent)
+            ? null
+            : planChangeRaceWindow({
+                goal: draft.goal,
+                diff,
+                todayDateKey: transformation.todayDateKey,
+              });
         if (window !== null) return { status: "rejected", reason: "race-window", window };
         return {
           afterSnapshotJson: canonicalJson(after),
@@ -485,16 +494,7 @@ export function createPlanChangeOperations(input: {
                       value: eventSource,
                     },
                   ]),
-              ...(intent.kind === "choose-workout"
-                ? [
-                    {
-                      id: "today",
-                      label: "Today",
-                      source: "Your local day",
-                      value: { date: civilDate(previewTodayDateKey) },
-                    },
-                  ]
-                : []),
+              ...(isDayBound(intent) ? [todayPremise(previewTodayDateKey)] : []),
               ...(correctsFtp
                 ? [
                     {
@@ -793,18 +793,9 @@ export function createPlanChangeOperations(input: {
             );
             if (current?.sourceRevision !== source.sourceRevision) return "event-source-changed";
           }
+          const changedDay = intent === null ? null : dayChanged(intent, premises, todayDateKey);
+          if (changedDay !== null) return changedDay;
           if (intent?.kind === "choose-workout") {
-            const today = z
-              .object({ date: z.iso.date() })
-              .strict()
-              .safeParse(premises.find((premise) => premise.id === "today")?.value);
-            if (!today.success || today.data.date !== civilDate(todayDateKey))
-              return {
-                status: "rejected",
-                reason: "day-changed",
-                message:
-                  "The day changed while this choice was open. Request a fresh choice for today; no date was assigned.",
-              };
             const message = choiceRejection(
               projectTodayChoice(
                 PlanCreationDraftSchema.parse(JSON.parse(snapshotJson)),
@@ -830,7 +821,10 @@ export function createPlanChangeOperations(input: {
               : null;
           if (original?.kind === "ftp") return null;
           const workouts = PlanChangeModelSchema.shape.diff.parse(diff);
-          if (planChangeRaceWindow({ goal: draft.goal, diff: workouts, todayDateKey }) !== null)
+          if (
+            !restoresPlan(intent) &&
+            planChangeRaceWindow({ goal: draft.goal, diff: workouts, todayDateKey }) !== null
+          )
             return "race-window";
           const changesEvents =
             intent?.kind === "supporting-event" || original?.kind === "supporting-event";

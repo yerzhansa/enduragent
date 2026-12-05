@@ -1,7 +1,7 @@
 import {
   PlanChangeModelSchema,
   PlanCreationDraftSchema,
-  isAthletePlanChangeIntent,
+  isCalendarPlanChangeIntent,
   type PlanChangeModel,
   type PlanCreationDraft,
 } from "@enduragent/coach-contract";
@@ -56,7 +56,7 @@ export async function projectPlanChanges(input: {
         undo = { eligible: false, reason: "not-newest" };
       else if (PlanChangeModelSchema.shape.intent.parse(change.intent).kind === "inverse")
         undo = { eligible: false, reason: "inverse" };
-      else if (isAthletePlanChangeIntent(PlanChangeModelSchema.shape.intent.parse(change.intent)))
+      else if (isCalendarPlanChangeIntent(PlanChangeModelSchema.shape.intent.parse(change.intent)))
         undo = { eligible: false, reason: "athlete-change" };
       else if (
         change.resultRevisionNumber !== context.currentRevisionNumber ||
