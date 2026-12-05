@@ -26,16 +26,10 @@ import {
   ChatStore,
   createChatStoreWithHooks,
   MAX_CHAT_SESSION_BYTES,
-  TURN_FAILURE_MARKER,
 } from "../src/agent/chat-store.js";
 import { WindowsPrivatePathPolicyError } from "../src/io/windows-private-path-policy.js";
 import { makeSummaryMessage } from "@enduragent/engine";
 
-// ESM module namespaces are non-configurable, so vi.spyOn cannot intercept a
-// named fs import. Mock the module up front: appendFileSync is a spy that
-// delegates to the real implementation (captured inside the factory so it is
-// not itself the mock) unless a test flips throwState.shouldThrow. vi.hoisted
-// makes the spy + flag available to the hoisted vi.mock factory.
 const { appendFileSyncSpy, throwState, fchmodThrowState } = vi.hoisted(() => ({
   appendFileSyncSpy: vi.fn(),
   throwState: { shouldThrow: null as (() => never) | null },
@@ -93,6 +87,10 @@ function durableArchivePath(chatId: string): string {
   );
 }
 
+function currentReset(): { resetId: string; boundaryAt: string } {
+  return { resetId: "e".repeat(64), boundaryAt: new Date().toISOString() };
+}
+
 function windowsSessionPath(chatId: string): string {
   const digest = createHash("sha256").update(chatId, "utf8").digest("hex");
   return join(sessionsDir, `${digest}.jsonl`);
@@ -131,16 +129,16 @@ describe("ChatStore — on-disk permissions", () => {
     expect(statSync(sessionsDir).mode & 0o777).toBe(0o700);
   });
 
-  it("appendMessage creates the session file with owner-only 0o600", () => {
+  it("appendTurn creates the session file with owner-only 0o600", () => {
     const store = new ChatStore(dataDir);
-    store.appendMessage("123", "user", "How was my HRV this week?");
+    store.appendTurn("123", "How was my HRV this week?", "Steady.", LINEAGE);
 
     expect(statSync(join(sessionsDir, "123.jsonl")).mode & 0o777).toBe(0o600);
   });
 
   it("overwriteHistory writes the session file with owner-only 0o600", () => {
     const store = new ChatStore(dataDir);
-    store.appendMessage("123", "user", "hello");
+    store.appendTurn("123", "hello", "hi", LINEAGE);
     store.overwriteHistory("123", [{ role: "assistant", content: "compacted" }]);
 
     expect(statSync(join(sessionsDir, "123.jsonl")).mode & 0o777).toBe(0o600);
@@ -151,7 +149,7 @@ describe("ChatStore — on-disk permissions", () => {
     chmodSync(sessionsDir, 0o755);
 
     const store = new ChatStore(dataDir);
-    store.appendMessage("123", "user", "hello");
+    store.appendTurn("123", "hello", "hi", LINEAGE);
 
     expect(lstatSync(sessionsDir).mode & 0o7777).toBe(0o700);
     expect(readFileSync(join(sessionsDir, "123.jsonl"), "utf8")).toContain("hello");
@@ -418,7 +416,7 @@ describe("ChatStore — Windows private paths", () => {
     expect(JSON.stringify(failure)).not.toContain(active);
   });
 
-  it("does not swallow a Windows sharing violation during archive rename", () => {
+  it("does not swallow a Windows sharing violation during session replacement rename", () => {
     const active = windowsSessionPath("rename-locked");
     const store = createChatStoreWithHooks(
       dataDir,
@@ -431,10 +429,13 @@ describe("ChatStore — Windows private paths", () => {
       { platform: "win32" },
     );
     store.appendTurn("rename-locked", "synthetic athlete", "synthetic coach", LINEAGE);
+    const before = readFileSync(active);
 
     let failure: unknown;
     try {
-      store.archiveAndReset("rename-locked");
+      store.overwriteHistory("rename-locked", [
+        { role: "assistant", content: "synthetic compacted" },
+      ]);
     } catch (error) {
       failure = error;
     }
@@ -445,7 +446,7 @@ describe("ChatStore — Windows private paths", () => {
     expect(failure).not.toHaveProperty("cause");
     expect(String(failure)).not.toContain(active);
     expect(JSON.stringify(failure)).not.toContain(active);
-    expect(existsSync(active)).toBe(true);
+    expect(readFileSync(active)).toEqual(before);
   });
 });
 
@@ -466,11 +467,10 @@ describe("ChatStore durable reset — private race-checked targets", () => {
     expect(lstatSync(archive).nlink).toBe(1);
   });
 
-  it("marks a flush-pending archive, serves it oldest first, and clears it on flush or delete", () => {
+  it("marks a flush-pending archive, serves it oldest first, and clears it on flush", () => {
     const store = new ChatStore(dataDir);
     const older = { resetId: "a".repeat(64), boundaryAt: "2026-07-21T01:02:03.000Z" };
-    const ref = (reset: typeof older) =>
-      `${reset.boundaryAt.replace(/:/g, "-")}.${reset.resetId}`;
+    const ref = (reset: typeof older) => `${reset.boundaryAt.replace(/:/g, "-")}.${reset.resetId}`;
     const marker = (reset: typeof older) =>
       join(sessionsDir, `pending.jsonl.flush-pending.${ref(reset)}`);
     store.appendTurn("pending", "synthetic older user", "synthetic older coach", LINEAGE);
@@ -499,11 +499,10 @@ describe("ChatStore durable reset — private race-checked targets", () => {
     expect(existsSync(marker(older))).toBe(false);
     expect(store.loadUnflushedResetArchive("pending")?.archiveRef).toBe(ref(DURABLE_RESET));
 
-    expect(
-      store.deleteResetArchive("pending", DURABLE_RESET.resetId, DURABLE_RESET.boundaryAt),
-    ).toBe(true);
+    store.markResetArchiveFlushed("pending", ref(DURABLE_RESET));
     expect(existsSync(marker(DURABLE_RESET))).toBe(false);
     expect(store.loadUnflushedResetArchive("pending")).toBeNull();
+    expect(listArchives("pending")).toHaveLength(3);
     expect(() => store.markResetArchiveFlushed("pending", "../escape")).toThrow(
       "Reset archive reference is invalid.",
     );
@@ -624,12 +623,12 @@ describe("ChatStore durable reset — private race-checked targets", () => {
   });
 });
 
-describe("ChatStore.archiveAndReset — archive retention", () => {
+describe("archiveAndResetDurably — archive retention", () => {
   it("archives the live session exactly once and clears it", () => {
     const store = new ChatStore(dataDir);
-    store.appendMessage("123", "user", "hello");
+    store.appendTurn("123", "hello", "hi", LINEAGE);
 
-    store.archiveAndReset("123");
+    archiveAndResetDurably(store, "123", currentReset());
 
     expect(store.hasSession("123")).toBe(false);
     expect(listArchives("123")).toHaveLength(1);
@@ -643,8 +642,8 @@ describe("ChatStore.archiveAndReset — archive retention", () => {
       return name;
     });
 
-    store.appendMessage("123", "user", "hello");
-    store.archiveAndReset("123");
+    store.appendTurn("123", "hello", "hi", LINEAGE);
+    archiveAndResetDurably(store, "123", currentReset());
 
     const archives = listArchives("123");
     expect(archives).toHaveLength(26);
@@ -656,21 +655,21 @@ describe("ChatStore.archiveAndReset — archive retention", () => {
   it("is a no-op when no live session exists", () => {
     const store = new ChatStore(dataDir);
 
-    store.archiveAndReset("123");
+    archiveAndResetDurably(store, "123", currentReset());
 
     expect(existsSync(join(sessionsDir, "123.jsonl"))).toBe(false);
     expect(listArchives("123")).toHaveLength(0);
   });
 });
 
-describe("ChatStore.archiveAndReset — opt-in age-based retention", () => {
+describe("archiveAndResetDurably — opt-in age-based retention", () => {
   it("deletes archives older than the horizon and keeps newer ones", () => {
     const store = new ChatStore(dataDir, 365);
     const old = plantArchive("123", new Date(Date.now() - 366 * MS_PER_DAY));
     const recent = plantArchive("123", new Date(Date.now() - 1 * MS_PER_DAY));
 
-    store.appendMessage("123", "user", "hello");
-    store.archiveAndReset("123");
+    store.appendTurn("123", "hello", "hi", LINEAGE);
+    archiveAndResetDurably(store, "123", currentReset());
 
     const archives = listArchives("123");
     expect(archives).not.toContain(old);
@@ -683,8 +682,8 @@ describe("ChatStore.archiveAndReset — opt-in age-based retention", () => {
     const odd = "123.jsonl.reset.not-a-timestamp";
     writeFileSync(join(sessionsDir, odd), "{}\n", "utf-8");
 
-    store.appendMessage("123", "user", "hello");
-    store.archiveAndReset("123");
+    store.appendTurn("123", "hello", "hi", LINEAGE);
+    archiveAndResetDurably(store, "123", currentReset());
 
     expect(listArchives("123")).toContain(odd);
   });
@@ -693,8 +692,8 @@ describe("ChatStore.archiveAndReset — opt-in age-based retention", () => {
     const store = new ChatStore(dataDir, 1);
     const otherOld = plantArchive("456", new Date(Date.now() - 400 * MS_PER_DAY));
 
-    store.appendMessage("123", "user", "hello");
-    store.archiveAndReset("123");
+    store.appendTurn("123", "hello", "hi", LINEAGE);
+    archiveAndResetDurably(store, "123", currentReset());
 
     expect(listArchives("456")).toContain(otherOld);
   });
@@ -703,8 +702,8 @@ describe("ChatStore.archiveAndReset — opt-in age-based retention", () => {
     const store = new ChatStore(dataDir);
     const ancient = plantArchive("123", new Date(Date.now() - 4000 * MS_PER_DAY));
 
-    store.appendMessage("123", "user", "hello");
-    store.archiveAndReset("123");
+    store.appendTurn("123", "hello", "hi", LINEAGE);
+    archiveAndResetDurably(store, "123", currentReset());
 
     expect(listArchives("123")).toContain(ancient);
   });
@@ -713,7 +712,7 @@ describe("ChatStore.archiveAndReset — opt-in age-based retention", () => {
 describe("ChatStore.archivePreCompact — pre-compaction archives", () => {
   it("copies the session file, leaving the original intact", () => {
     const store = new ChatStore(dataDir);
-    store.appendMessage("123", "user", "precious context");
+    store.appendTurn("123", "precious context", "noted", LINEAGE);
 
     store.archivePreCompact("123");
 
@@ -726,7 +725,7 @@ describe("ChatStore.archivePreCompact — pre-compaction archives", () => {
 
   it("writes the archive with owner-only 0o600", () => {
     const store = new ChatStore(dataDir);
-    store.appendMessage("123", "user", "precious context");
+    store.appendTurn("123", "precious context", "noted", LINEAGE);
 
     store.archivePreCompact("123");
 
@@ -747,7 +746,7 @@ describe("ChatStore.archivePreCompact — pre-compaction archives", () => {
     const store = new ChatStore(dataDir);
     const old = plantArchive("123", new Date(Date.now() - 40 * MS_PER_DAY), "precompact");
 
-    store.appendMessage("123", "user", "hello");
+    store.appendTurn("123", "hello", "hi", LINEAGE);
     store.archivePreCompact("123");
 
     expect(listPrecompactArchives("123")).toContain(old);
@@ -758,14 +757,14 @@ describe("ChatStore.archivePreCompact — pre-compaction archives", () => {
     const oldPrecompact = plantArchive("123", new Date(Date.now() - 40 * MS_PER_DAY), "precompact");
     const oldReset = plantArchive("123", new Date(Date.now() - 40 * MS_PER_DAY), "reset");
 
-    store.appendMessage("123", "user", "hello");
+    store.appendTurn("123", "hello", "hi", LINEAGE);
     store.archivePreCompact("123");
 
     expect(listPrecompactArchives("123")).not.toContain(oldPrecompact);
     expect(listPrecompactArchives("123")).toHaveLength(1);
     expect(listArchives("123")).toContain(oldReset);
 
-    store.archiveAndReset("123");
+    archiveAndResetDurably(store, "123", currentReset());
 
     expect(listArchives("123")).not.toContain(oldReset);
     expect(listPrecompactArchives("123")).toHaveLength(1);
@@ -779,8 +778,6 @@ describe("ChatStore.appendTurn — single-buffer atomic two-line append", () => 
 
     store.appendTurn("c1", "u", "a", LINEAGE);
 
-    // The ChatStore constructor's mkdir does not append, so the only append in
-    // this turn is appendTurn's single write.
     expect(appendFileSyncSpy).toHaveBeenCalledTimes(1);
     const buffer = appendFileSyncSpy.mock.calls[0][1] as string;
     expect(buffer).toContain('"role":"user"');
@@ -833,13 +830,6 @@ describe("ChatStore — empty assistant guard", () => {
     expect(assistants).toHaveLength(1);
     expect(assistants[0].content).toBe("real reply");
   });
-
-  it('appendMessage("assistant", "") writes nothing', () => {
-    const store = new ChatStore(dataDir);
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    store.appendMessage("g3", "assistant", "");
-    expect(assistantCount(store, "g3")).toBe(0);
-  });
 });
 
 describe("ChatStore.overwriteHistory — timestamp preservation", () => {
@@ -889,24 +879,5 @@ describe("ChatStore.overwriteHistory — timestamp preservation", () => {
     const before = Date.now();
     store.overwriteHistory("ts2", [{ role: "assistant", content: "totally new" }]);
     expect(Date.parse(rawLines("ts2")[0].ts)).toBeGreaterThanOrEqual(before);
-  });
-});
-
-describe("ChatStore.appendFailureMarker", () => {
-  it("appends a system failure marker after a durable user line", () => {
-    const store = new ChatStore(dataDir);
-    store.appendMessage("f1", "user", "remember I hate hills");
-    store.appendFailureMarker("f1");
-    const { messages } = store.load("f1");
-    expect(messages).toEqual([
-      { role: "user", content: "remember I hate hills" },
-      { role: "system", content: TURN_FAILURE_MARKER },
-    ]);
-  });
-
-  it("is a no-op when no session file exists", () => {
-    const store = new ChatStore(dataDir);
-    store.appendFailureMarker("ghost");
-    expect(existsSync(join(sessionsDir, "ghost.jsonl"))).toBe(false);
   });
 });

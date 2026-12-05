@@ -174,8 +174,10 @@ export function bootRenderer(): Disposer {
     refreshSpend: () => spendController.refresh(),
     refreshPlan: () => planController.refresh(true),
     readTimelinePage: (request) => window.enduragentAuth.getTimelinePage(request),
-    readConversationMigration: () => window.enduragentAuth.getConversationMigration(),
-    retryConversationMigration: () => window.enduragentAuth.retryConversationMigration(),
+    migration: {
+      read: () => window.enduragentAuth.getConversationMigration(),
+      retry: () => window.enduragentAuth.retryConversationMigration(),
+    },
     canChat: () => setupReady(store.getState()),
     nativeAttachments: {
       choose: () => window.enduragentAuth.chooseChatAttachments(),
@@ -284,6 +286,13 @@ export function bootRenderer(): Disposer {
     openOpenRouterCredits: () =>
       void window.enduragentAuth.openOpenRouterPage("credits").catch(() => false),
     loadEarlier: () => void chatController.loadEarlier(),
+    loadLater: () => void chatController.timeline.loadLater(),
+    loadTimelineWindow: (anchor) =>
+      void (anchor.kind === "latest"
+        ? chatController.timeline.reload()
+        : chatController.timeline.loadWindow(anchor)),
+    searchTimeline: (request) => window.enduragentAuth.searchTimeline(request),
+    listTimelineDays: (request) => window.enduragentAuth.listTimelineDays(request),
     retryHydration: () => void chatController.retryHydration(),
     retryMigration: () => void chatController.retryMigration(),
     retryDecision: () => void chatController.retryDecision(),

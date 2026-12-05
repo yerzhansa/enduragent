@@ -21,7 +21,6 @@ function fakeBundle(name: string, hold: Promise<void>): RuntimeBundle {
     await hold;
     return value;
   };
-  const page = { schemaVersion: 1, status: "page", turns: [], nextCursor: null, from: name };
   return {
     intentTranslator: { translateIntent: () => held(name) },
     coachText: { writeCoachText: () => held(name) },
@@ -36,10 +35,7 @@ function fakeBundle(name: string, hold: Promise<void>): RuntimeBundle {
       resumeCoachDecision: () => held({ from: name }),
       hasSession: () => held({ hasSession: name === "old" }),
     },
-    chatStore: {
-      readCurrentConversationPage: async () => page,
-      listArchivedConversations: async () => ({ conversations: [], from: name }),
-    },
+    chatStore: { from: name },
     timezone: "UTC",
   } as unknown as RuntimeBundle;
 }
@@ -119,30 +115,27 @@ describe("reconfigurable runtime bundle", () => {
       expect(commit).not.toHaveBeenCalled();
 
       const stop = runtime.engine.stopChat!({ chatId: "desktop", turnId: "turn-1" });
-      const transcript = runtime.getTranscriptPage({ cursor: null, limit: 25 });
-      const archive = runtime.listArchivedConversations({});
+      const store = runtime.withChatStore(async (chatStore) => chatStore);
       const queue = runtime.engine.getChatQueue!({ chatId: "desktop" });
       expect({
         stop: await settledSoon(stop),
-        transcript: await settledSoon(transcript),
-        archive: await settledSoon(archive),
+        store: await settledSoon(store),
         queue: await settledSoon(queue),
         turn: await settledSoon(running),
       }).toEqual({
         stop: "settled",
-        transcript: "settled",
-        archive: "settled",
+        store: "settled",
         queue: "settled",
         turn: "pending",
       });
       await expect(stop).resolves.toEqual({ stopped: true, from: "old" });
-      await expect(transcript).resolves.toMatchObject({ from: "old" });
+      await expect(store).resolves.toMatchObject({ from: "old" });
 
       turn.open();
       await running;
       await expect(runtime.replace(prepare, commit, "refuse")).resolves.toBe("replaced");
       expect(commit).toHaveBeenCalledOnce();
-      await expect(runtime.getTranscriptPage({ cursor: null, limit: 25 })).resolves.toMatchObject({
+      await expect(runtime.withChatStore(async (chatStore) => chatStore)).resolves.toMatchObject({
         from: "new",
       });
     },

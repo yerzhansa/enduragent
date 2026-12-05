@@ -30,7 +30,10 @@ describe("phrasebooks", () => {
   it("accepts known wire messages and preserves the fallback for unknown keys", async () => {
     expect(await messageFromWire({ key: "common.save" })).toEqual({ key: "common.save" });
     expect(
-      await messageFromWire({ key: "setup.import.fileCount", vars: { count: 2, formattedCount: "2" } }),
+      await messageFromWire({
+        key: "setup.import.fileCount",
+        vars: { count: 2, formattedCount: "2" },
+      }),
     ).toEqual({ key: "setup.import.fileCount", vars: { count: 2, formattedCount: "2" } });
     expect(await messageFromWire({ key: "common" })).toBeUndefined();
     expect(await messageFromWire({ key: "unknown.futureMessage" })).toBeUndefined();

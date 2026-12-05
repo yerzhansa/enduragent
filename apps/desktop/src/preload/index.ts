@@ -1,20 +1,9 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
-import type { ZodType } from "zod";
 import {
   AttachmentAdmissionReadModelSchema,
   CHAT_ATTACHMENT_LIMITS,
-  ConversationHistoryRpcResultSchema,
-  ConversationHistoryScopeSchema,
-  ConversationMigrationRpcResultSchema,
-  DeleteConversationHistoryRpcResultSchema,
   GetPlanningReadModelRpcResultSchema,
-  GetTimelinePageRpcParamsSchema,
-  GetTimelinePageRpcResultSchema,
-  ListTimelineDaysRpcParamsSchema,
-  ListTimelineDaysRpcResultSchema,
   PlatformAbsolutePathSchema,
-  SearchTimelineRpcParamsSchema,
-  SearchTimelineRpcResultSchema,
   type AttachmentAdmissionReadModel,
 } from "@enduragent/coach-contract";
 import { parseDesktopAppearance } from "../main/appearance.js";
@@ -32,13 +21,6 @@ import {
   DESKTOP_PLANNING_READ_CHANNEL,
   DESKTOP_OPEN_EXTERNAL_CHANNEL,
   DESKTOP_OPEN_SETTINGS_CHANNEL,
-  DESKTOP_CONVERSATION_HISTORY_CHANNEL,
-  DESKTOP_CONVERSATION_MIGRATION_CHANNEL,
-  DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL,
-  DESKTOP_RETRY_CONVERSATION_MIGRATION_CHANNEL,
-  DESKTOP_SEARCH_TIMELINE_CHANNEL,
-  DESKTOP_TIMELINE_DAYS_CHANNEL,
-  DESKTOP_TIMELINE_PAGE_CHANNEL,
   DESKTOP_TELEGRAM_ACKNOWLEDGE_GAP_WARNING_CHANNEL,
   DESKTOP_TELEGRAM_ADD_ALLOWED_SENDER_CHANNEL,
   DESKTOP_TELEGRAM_BEGIN_PAIRING_CHANNEL,
@@ -62,7 +44,15 @@ import { parseChatGptStatus } from "./chatgpt-status.js";
 import { createSettingsBridges } from "./settings-bridges.js";
 import { createUpdateBridge } from "./update-bridge.js";
 import { parseCredentialDeleteInput, parseDeleteResult } from "./credential-delete-result.js";
-import { exactKeys, record, RUNTIME_STATES, safeString, SLOTS } from "./shape.js";
+import {
+  exactKeys,
+  record,
+  requireZeroArguments,
+  RUNTIME_STATES,
+  safeString,
+  SLOTS,
+} from "./shape.js";
+import { createTimelineBridge } from "./timeline-bridge.js";
 import { parseUpdateState, type PreloadUpdateState } from "./update-state.js";
 
 const DESKTOP_CREDENTIAL_STATUS_CHANNEL = "enduragent:onboarding:credential-status";
@@ -269,12 +259,6 @@ function canonicalIsoTimestamp(value: unknown): value is string {
   } catch {
     return false;
   }
-}
-
-function parsedResult<T>(schema: ZodType<T>, value: unknown): T {
-  const parsed = schema.safeParse(value);
-  if (!parsed.success) throw new TypeError();
-  return parsed.data;
 }
 
 function normalizedSelectionText(value: unknown, maximumLength: number): string {
@@ -1045,10 +1029,6 @@ function attachmentAdmissionsOrNull(
   }
 }
 
-function requireZeroArguments(args: readonly unknown[]): void {
-  if (args.length !== 0) throw new TypeError();
-}
-
 async function invokeTelegramMutation(channel: string): Promise<unknown> {
   try {
     return parseTelegramMutationResult(await ipcRenderer.invoke(channel));
@@ -1191,60 +1171,7 @@ contextBridge.exposeInMainWorld(
         generation: input.generation,
       });
     },
-    getTimelinePage: async (input: unknown, ...args: unknown[]) => {
-      requireZeroArguments(args);
-      const request = parsedResult(GetTimelinePageRpcParamsSchema, input);
-      return parsedResult(
-        GetTimelinePageRpcResultSchema,
-        await ipcRenderer.invoke(DESKTOP_TIMELINE_PAGE_CHANNEL, request),
-      );
-    },
-    searchTimeline: async (input: unknown, ...args: unknown[]) => {
-      requireZeroArguments(args);
-      const request = parsedResult(SearchTimelineRpcParamsSchema, input);
-      return parsedResult(
-        SearchTimelineRpcResultSchema,
-        await ipcRenderer.invoke(DESKTOP_SEARCH_TIMELINE_CHANNEL, request),
-      );
-    },
-    listTimelineDays: async (input: unknown, ...args: unknown[]) => {
-      requireZeroArguments(args);
-      const request = parsedResult(ListTimelineDaysRpcParamsSchema, input);
-      return parsedResult(
-        ListTimelineDaysRpcResultSchema,
-        await ipcRenderer.invoke(DESKTOP_TIMELINE_DAYS_CHANNEL, request),
-      );
-    },
-    getConversationHistory: async (...args: unknown[]) => {
-      requireZeroArguments(args);
-      return parsedResult(
-        ConversationHistoryRpcResultSchema,
-        await ipcRenderer.invoke(DESKTOP_CONVERSATION_HISTORY_CHANNEL),
-      );
-    },
-    deleteConversationHistory: async (scope: unknown, ...args: unknown[]) => {
-      requireZeroArguments(args);
-      return parsedResult(
-        DeleteConversationHistoryRpcResultSchema,
-        await ipcRenderer.invoke(DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL, {
-          scope: parsedResult(ConversationHistoryScopeSchema, scope),
-        }),
-      );
-    },
-    getConversationMigration: async (...args: unknown[]) => {
-      requireZeroArguments(args);
-      return parsedResult(
-        ConversationMigrationRpcResultSchema,
-        await ipcRenderer.invoke(DESKTOP_CONVERSATION_MIGRATION_CHANNEL),
-      );
-    },
-    retryConversationMigration: async (...args: unknown[]) => {
-      requireZeroArguments(args);
-      return parsedResult(
-        ConversationMigrationRpcResultSchema,
-        await ipcRenderer.invoke(DESKTOP_RETRY_CONVERSATION_MIGRATION_CHANNEL),
-      );
-    },
+    ...createTimelineBridge(ipcRenderer),
     getPlanningReadModel: async () =>
       parsePlanningReadModel(await ipcRenderer.invoke(DESKTOP_PLANNING_READ_CHANNEL)),
     credentialStatuses: async () =>

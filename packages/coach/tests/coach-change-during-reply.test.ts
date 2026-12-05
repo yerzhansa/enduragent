@@ -387,7 +387,7 @@ describe("llm-picker G1b: daemon reads while a coach change waits", () => {
 
       const runtimeRead = await settlesWithin(lifecycle.operations.getRuntimeConfig({}), 2_000);
       const transcriptRead = await settlesWithin(
-        lifecycle.operations.getTranscriptPage({ cursor: null, limit: 25 }),
+        lifecycle.operations.getTimelinePage!({ anchor: { kind: "latest" }, limit: 25 }),
         2_000,
       );
 

@@ -1,9 +1,14 @@
 import { findTimelineSearchMatches } from "@enduragent/coach-contract";
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
 
 export interface SearchHighlight {
   readonly terms: readonly string[];
   readonly current: boolean;
+}
+
+export interface TimelineSearchMarks {
+  readonly terms: readonly string[];
+  readonly currentRowId: string | null;
 }
 
 const MARK_CLASS = "rounded-chip bg-brand-soft px-0.5 text-ink";
@@ -28,10 +33,16 @@ const BLOCKS = new Set([
   "H6",
 ]);
 
-export const SearchHighlightContext = createContext<SearchHighlight | null>(null);
+export const TimelineSearchMarksContext = createContext<TimelineSearchMarks | null>(null);
 
-export function useSearchHighlight(): SearchHighlight | null {
-  return useContext(SearchHighlightContext);
+export function useRowHighlight(rowId: string): SearchHighlight | null {
+  const marks = useContext(TimelineSearchMarksContext);
+  const terms = marks?.terms;
+  const current = marks?.currentRowId === rowId;
+  return useMemo(
+    () => (terms === undefined || terms.length === 0 ? null : { terms, current }),
+    [terms, current],
+  );
 }
 
 function markClass(highlight: SearchHighlight, index: number): string {

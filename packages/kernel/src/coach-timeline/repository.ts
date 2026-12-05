@@ -295,7 +295,7 @@ export function createCoachTimelineRepository(store: CoachTimelineStore): CoachT
 
     async readTerminalTurnIds() {
       const rows = await store.all(
-        "SELECT CASE kind WHEN 'turn' THEN id ELSE json_extract(display_json, '$.turnId') END AS turn_id FROM coach_timeline_entry WHERE kind IN ('turn', 'decision-requested')",
+        "SELECT json_extract(display_json, '$.turnId') AS turn_id FROM coach_timeline_entry WHERE kind IN ('turn', 'decision-requested')",
       );
       return rows.flatMap((row) => (typeof row.turn_id === "string" ? [row.turn_id] : []));
     },

@@ -311,4 +311,63 @@ describe("chat controller transcript hydration", () => {
     finishChat.resolve();
     await submission;
   });
+  it("clears live turns and the saved choice that Delete history removed", async () => {
+    const empty: GetTimelinePageRpcResult = {
+      schemaVersion: 1,
+      status: "page",
+      items: [],
+      reachedStart: true,
+      reachedEnd: true,
+    };
+    const answered = {
+      decisionId: "decision-1",
+      chatId: "desktop",
+      messageId: "message-1",
+      question: "Ride with the group?",
+      status: "answered" as const,
+      options: [
+        {
+          id: "keep",
+          label: "Keep the plan",
+          description: "Ride the session as written.",
+          recommended: true,
+          consequence: "The session stays as planned.",
+        },
+      ],
+      answer: { kind: "option" as const, optionId: "keep" },
+      consequence: "The session stays as planned.",
+      continuation: { status: "completed" as const, continuationId: "c-1", turnId: "turn-old" },
+    };
+    let erased = false;
+    const client = coachClient({
+      chat: async (options) => {
+        deliver(options, { type: "final-text", turnId: "turn-live", text: "Live coach" });
+        options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 1, result: { text: "Live coach" } });
+        return { text: "Live coach" };
+      },
+    });
+    const call = vi.mocked(client.call).getMockImplementation()!;
+    vi.mocked(client.call).mockImplementation((method, request, options) =>
+      method === "getCoachDecision"
+        ? (Promise.resolve({ decision: erased ? null : answered }) as never)
+        : call(method, request, options),
+    );
+    const { controller, states, controls } = subject({
+      client,
+      readTimelinePage: async () => empty,
+    });
+    await controller.start();
+    await expect(controller.submit("Live athlete")).resolves.toBe(true);
+    await vi.waitFor(() => {
+      expect(states.at(-1)?.status).toBe("idle");
+      expect(states.at(-1)?.messages).toHaveLength(2);
+    });
+    expect(controls.at(-1)?.decision?.value?.decisionId).toBe("decision-1");
+
+    erased = true;
+    await controller.historyErased();
+
+    expect(states.at(-1)?.messages).toEqual([]);
+    expect(controls.at(-1)?.decision?.value).toBeNull();
+  });
 });

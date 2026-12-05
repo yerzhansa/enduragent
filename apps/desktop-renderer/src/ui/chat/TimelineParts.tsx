@@ -34,7 +34,13 @@ export function TimelineDividerRow(props: {
         : divider.dateKey === addDays(todayDateKey, -1)
           ? say("chat.history.yesterday", { date })
           : date;
-    return <TimelineDivider variant="day" label={label} />;
+    return (
+      <TimelineDivider
+        variant="day"
+        label={label}
+        data-timeline-day={isoOfDateKey(divider.dateKey)}
+      />
+    );
   }
   const { week } = divider;
   const range =

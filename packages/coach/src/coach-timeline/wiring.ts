@@ -14,7 +14,7 @@ import {
   type ConversationSearchPort,
 } from "@enduragent/engine";
 import { createCoachTimelineRepository, type CoachTimelineStore } from "@enduragent/kernel/store";
-import type { ConversationCleanups } from "../archived-conversation-delete.js";
+import type { createPlanningRequestSourceCleanup } from "../planning-request-source-cleanup.js";
 import { routeConversationStore } from "./conversation-router.js";
 import {
   deleteConversationHistory,
@@ -33,9 +33,13 @@ import { SqliteConversationStore } from "./sqlite-conversation-store.js";
 import { readTimelinePage } from "./timeline-page.js";
 import { createTimelineSearch } from "./timeline-search.js";
 
-export type { ConversationCleanups } from "../archived-conversation-delete.js";
-
-export interface CoachTimelineWiringInput extends ConversationCleanups {
+export interface CoachTimelineWiringInput {
+  readonly withChatStore: <T>(work: (store: ConversationStorePort) => Promise<T>) => Promise<T>;
+  readonly planningCleanup: () => ReturnType<typeof createPlanningRequestSourceCleanup> | undefined;
+  readonly attachmentCleanup: (
+    conversationId: string,
+    attachmentIds: readonly string[],
+  ) => Promise<void>;
   readonly root: string;
   readonly platform: NodeJS.Platform | undefined;
   readonly store: CoachTimelineStore;

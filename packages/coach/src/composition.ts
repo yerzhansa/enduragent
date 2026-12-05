@@ -139,8 +139,7 @@ import {
   type StoreRuntimeOptions,
 } from "./store-runtime.js";
 import { createCoachOperations, type CoachOperationsDependencies } from "./operations.js";
-import { createArchivedConversationDelete } from "./archived-conversation-delete.js";
-import { openCoachTimeline, type ConversationCleanups } from "./coach-timeline/wiring.js";
+import { openCoachTimeline } from "./coach-timeline/wiring.js";
 import { createSpendMeterService, type SpendMeterService } from "./spend-meter.js";
 import { createTrainingExportService } from "./training-export.js";
 import { createPlanCalendarOperations, dateKeyOfMsIn } from "./plan-calendar-operations.js";
@@ -839,12 +838,6 @@ export async function createLocalCoachComposition(
       runExclusive: (work) => runtime.runExclusive(work),
       now,
       observe: observeAttachment,
-      beforeConversationCleanup: async (conversationId) => {
-        if (cleanupPlanningRequestSources === undefined) {
-          throw new Error("Planning request source cleanup is unavailable.");
-        }
-        await cleanupPlanningRequestSources(conversationId);
-      },
       onAdmitted: async (admitted) => {
         observeAttachment({
           operation: "admission",
@@ -949,13 +942,10 @@ export async function createLocalCoachComposition(
       calendarTimeZone: () => resolveUserTimezone(approvedConfig().session.timezone),
       droppedActivitiesSource: () => runtime.currentDroppedActivities(),
     });
-    const timelineCleanups: ConversationCleanups = {
+    const timeline = await openCoachTimeline({
       withChatStore: (work) => reconfigurable.withChatStore(work),
       planningCleanup: () => cleanupPlanningRequestSources,
       attachmentCleanup: (id, ids) => attachmentOperations.cleanupAttachments(id, ids),
-    };
-    const timeline = await openCoachTimeline({
-      ...timelineCleanups,
       root: input.home.root,
       platform: dependencies.platform,
       store: input.context.store,
@@ -1525,10 +1515,6 @@ export async function createLocalCoachComposition(
         intervalsCredentials: options.liveIntervals,
         historyNewestDate: () => referencePlan(approvedConfig()).window.newest,
         calendarTimeZone: () => resolveUserTimezone(approvedConfig().session.timezone),
-        readTranscriptPage: (request) => reconfigurable.getTranscriptPage(request),
-        readArchivedConversations: (request) => reconfigurable.listArchivedConversations(request),
-        readArchivedTranscriptPage: (request) => reconfigurable.getArchivedTranscriptPage(request),
-        deleteArchivedConversation: createArchivedConversationDelete(timelineCleanups),
         applyRuntimeConfig,
         verifyIntervalsCredential,
         intervalsVerificationPending,
