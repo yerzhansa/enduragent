@@ -700,7 +700,7 @@
         "action": "Katkaise yhteys",
         "aria": "Katkaise {{intervals}}-yhteys",
         "busy": "Katkaistaan…",
-        "detail": "{{product}}-sovelluksen käyttöoikeus perutaan palvelussa {{intervals}} ja kirjautuminen poistetaan tietokoneelta {{computer}}. Synkronoidut lenkkisi ja keskustelusi valmentajan kanssa säilyvät tietokoneella {{computer}}.",
+        "detail": "{{product}}-sovelluksen käyttöoikeus perutaan palvelussa {{intervals}} ja kirjautuminen poistetaan. Synkronoidut lenkkisi ja keskustelusi valmentajan kanssa säilyvät tietokoneella {{computer}}.",
         "title": "Katkaistaanko {{intervals}}-yhteys?"
       }
     },

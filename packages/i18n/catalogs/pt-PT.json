@@ -681,7 +681,7 @@
         "action": "Desligar",
         "aria": "Desligar {{intervals}}",
         "busy": "A desligar…",
-        "detail": "O acesso do {{product}} é revogado no {{intervals}} e a sessão é removida de {{computer}}. As tuas voltas sincronizadas e a tua conversa com o treinador mantêm-se em {{computer}}.",
+        "detail": "O acesso do {{product}} é revogado no {{intervals}} e a sessão é removida. As tuas voltas sincronizadas e a tua conversa com o treinador mantêm-se em {{computer}}.",
         "title": "Desligar {{intervals}}?"
       }
     },

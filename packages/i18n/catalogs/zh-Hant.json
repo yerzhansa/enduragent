@@ -696,7 +696,7 @@
         "action": "中斷連線",
         "aria": "中斷 {{intervals}} 連線",
         "busy": "正在中斷連線…",
-        "detail": "將撤銷 {{product}} 在 {{intervals}} 上的存取權，並從 {{computer}} 移除登入資訊。已同步的騎乘與你和教練的對話會保留在 {{computer}}。",
+        "detail": "將撤銷 {{product}} 在 {{intervals}} 上的存取權，並移除登入資訊。已同步的騎乘與你和教練的對話會保留在 {{computer}}。",
         "title": "要中斷 {{intervals}} 連線嗎？"
       }
     },

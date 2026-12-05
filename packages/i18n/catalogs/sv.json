@@ -700,7 +700,7 @@
         "action": "Koppla från",
         "aria": "Koppla från {{intervals}}",
         "busy": "Kopplar från…",
-        "detail": "{{product}}s åtkomst återkallas på {{intervals}} och inloggningen tas bort från {{computer}}. Dina synkroniserade cykelturer och ditt samtal med tränaren finns kvar på {{computer}}.",
+        "detail": "{{product}}s åtkomst återkallas på {{intervals}} och inloggningen tas bort. Dina synkroniserade cykelturer och ditt samtal med tränaren finns kvar på {{computer}}.",
         "title": "Koppla från {{intervals}}?"
       }
     },

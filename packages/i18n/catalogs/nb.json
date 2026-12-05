@@ -700,7 +700,7 @@
         "action": "Koble fra",
         "aria": "Koble fra {{intervals}}",
         "busy": "Kobler fra…",
-        "detail": "{{product}}s tilgang trekkes tilbake på {{intervals}}, og påloggingen fjernes fra {{computer}}. Synkroniserte turer og samtalen med treneren beholdes på {{computer}}.",
+        "detail": "{{product}}s tilgang trekkes tilbake på {{intervals}}, og påloggingen fjernes. Synkroniserte turer og samtalen med treneren beholdes på {{computer}}.",
         "title": "Koble fra {{intervals}}?"
       }
     },

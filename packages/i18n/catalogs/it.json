@@ -700,7 +700,7 @@
         "action": "Disconnetti",
         "aria": "Disconnetti {{intervals}}",
         "busy": "Disconnessione…",
-        "detail": "L’autorizzazione di {{product}} viene revocata su {{intervals}} e l’accesso viene rimosso da {{computer}}. Le uscite sincronizzate e la conversazione con il coach rimangono su {{computer}}.",
+        "detail": "L’autorizzazione di {{product}} viene revocata su {{intervals}} e l’accesso viene rimosso. Le uscite sincronizzate e la conversazione con il coach rimangono su {{computer}}.",
         "title": "Disconnettere {{intervals}}?"
       }
     },

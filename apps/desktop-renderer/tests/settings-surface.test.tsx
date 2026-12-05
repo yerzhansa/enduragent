@@ -2333,7 +2333,7 @@ describe("credential deletion", () => {
     expect(screen.getByText("Disconnect Intervals.icu?")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Enduragent’s access is revoked on Intervals.icu and the sign-in is removed from this Mac. Your synced rides and your conversation with the coach stay on this Mac.",
+        "Enduragent’s access is revoked on Intervals.icu and the sign-in is removed. Your synced rides and your conversation with the coach stay on this Mac.",
       ),
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Disconnect" }));
@@ -2632,7 +2632,7 @@ describe("disconnecting a sign-in Intervals.icu stopped accepting", () => {
     expect(screen.getByText("Disconnect Intervals.icu?")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Enduragent’s access is revoked on Intervals.icu and the sign-in is removed from this Mac. Your synced rides and your conversation with the coach stay on this Mac.",
+        "Enduragent’s access is revoked on Intervals.icu and the sign-in is removed. Your synced rides and your conversation with the coach stay on this Mac.",
       ),
     ).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus());

@@ -700,7 +700,7 @@
         "action": "Déconnecter",
         "aria": "Déconnecter {{intervals}}",
         "busy": "Déconnexion…",
-        "detail": "L’accès de {{product}} est révoqué sur {{intervals}} et la session est supprimée de {{computer}}. Tes sorties synchronisées et ta conversation avec le coach restent sur {{computer}}.",
+        "detail": "L’accès de {{product}} est révoqué sur {{intervals}} et la session est supprimée. Tes sorties synchronisées et ta conversation avec le coach restent sur {{computer}}.",
         "title": "Déconnecter {{intervals}} ?"
       }
     },

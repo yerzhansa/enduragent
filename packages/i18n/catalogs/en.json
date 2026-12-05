@@ -1931,7 +1931,7 @@
         "action": "Disconnect",
         "aria": "Disconnect {{intervals}}",
         "busy": "Disconnecting…",
-        "detail": "{{product}}’s access is revoked on {{intervals}} and the sign-in is removed from {{computer}}. Your synced rides and your conversation with the coach stay on {{computer}}.",
+        "detail": "{{product}}’s access is revoked on {{intervals}} and the sign-in is removed. Your synced rides and your conversation with the coach stay on {{computer}}.",
         "title": "Disconnect {{intervals}}?"
       },
       "feedback": {

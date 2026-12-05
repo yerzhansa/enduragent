@@ -700,7 +700,7 @@
         "action": "Desconectar",
         "aria": "Desconectar {{intervals}}",
         "busy": "Desconectando…",
-        "detail": "Se revoca el acceso de {{product}} en {{intervals}} y se elimina el inicio de sesión de {{computer}}. Tus salidas sincronizadas y tu conversación con el entrenador se conservan en {{computer}}.",
+        "detail": "Se revoca el acceso de {{product}} en {{intervals}} y se elimina el inicio de sesión. Tus salidas sincronizadas y tu conversación con el entrenador se conservan en {{computer}}.",
         "title": "¿Desconectar {{intervals}}?"
       }
     },

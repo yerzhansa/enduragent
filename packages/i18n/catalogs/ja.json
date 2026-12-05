@@ -696,7 +696,7 @@
         "action": "接続を解除",
         "aria": "{{intervals}}との接続を解除",
         "busy": "接続を解除しています…",
-        "detail": "{{intervals}}での{{product}}のアクセス権を取り消し、{{computer}}からサインイン情報を削除します。同期済みのライドとコーチとの会話は{{computer}}に残ります。",
+        "detail": "{{intervals}}での{{product}}のアクセス権を取り消し、サインイン情報を削除します。同期済みのライドとコーチとの会話は{{computer}}に残ります。",
         "title": "{{intervals}}との接続を解除しますか？"
       }
     },

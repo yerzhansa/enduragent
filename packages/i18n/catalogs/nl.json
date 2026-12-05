@@ -700,7 +700,7 @@
         "action": "Loskoppelen",
         "aria": "{{intervals}} loskoppelen",
         "busy": "Bezig met loskoppelen…",
-        "detail": "De toegang van {{product}} wordt ingetrokken op {{intervals}} en de aanmelding wordt verwijderd van {{computer}}. Je gesynchroniseerde ritten en je gesprek met de coach blijven op {{computer}}.",
+        "detail": "De toegang van {{product}} wordt ingetrokken op {{intervals}} en de aanmelding wordt verwijderd. Je gesynchroniseerde ritten en je gesprek met de coach blijven op {{computer}}.",
         "title": "{{intervals}} loskoppelen?"
       }
     },

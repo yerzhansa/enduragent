@@ -681,7 +681,7 @@
         "action": "Desconectar",
         "aria": "Desconectar {{intervals}}",
         "busy": "Desconectando…",
-        "detail": "O acesso do {{product}} é revogado no {{intervals}} e o login é removido de {{computer}}. Suas pedaladas sincronizadas e sua conversa com o treinador ficam em {{computer}}.",
+        "detail": "O acesso do {{product}} é revogado no {{intervals}} e o login é removido. Suas pedaladas sincronizadas e sua conversa com o treinador ficam em {{computer}}.",
         "title": "Desconectar {{intervals}}?"
       }
     },

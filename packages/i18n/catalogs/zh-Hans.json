@@ -696,7 +696,7 @@
         "action": "断开连接",
         "aria": "断开 {{intervals}} 连接",
         "busy": "正在断开连接…",
-        "detail": "将撤销 {{product}} 在 {{intervals}} 上的访问权限，并从 {{computer}} 移除登录信息。已同步的骑行和你与教练的对话会保留在 {{computer}} 上。",
+        "detail": "将撤销 {{product}} 在 {{intervals}} 上的访问权限，并移除登录信息。已同步的骑行和你与教练的对话会保留在 {{computer}} 上。",
         "title": "断开 {{intervals}} 连接？"
       }
     },

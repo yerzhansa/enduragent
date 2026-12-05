@@ -700,7 +700,7 @@
         "action": "Trennen",
         "aria": "{{intervals}} trennen",
         "busy": "Wird getrennt…",
-        "detail": "Der Zugriff von {{product}} auf {{intervals}} wird widerrufen und die Anmeldung wird von {{computer}} entfernt. Deine synchronisierten Fahrten und dein Gespräch mit dem Coach bleiben auf {{computer}}.",
+        "detail": "Der Zugriff von {{product}} auf {{intervals}} wird widerrufen und die Anmeldung wird entfernt. Deine synchronisierten Fahrten und dein Gespräch mit dem Coach bleiben auf {{computer}}.",
         "title": "{{intervals}} trennen?"
       }
     },

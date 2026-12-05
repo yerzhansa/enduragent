@@ -708,7 +708,7 @@
         "action": "Rozłącz",
         "aria": "Rozłącz {{intervals}}",
         "busy": "Rozłączanie…",
-        "detail": "Dostęp {{product}} do {{intervals}} zostanie cofnięty, a logowanie zostanie usunięte z {{computer}}. Zsynchronizowane przejazdy i rozmowa z trenerem pozostaną na {{computer}}.",
+        "detail": "Dostęp {{product}} do {{intervals}} zostanie cofnięty, a logowanie zostanie usunięte. Zsynchronizowane przejazdy i rozmowa z trenerem pozostaną na {{computer}}.",
         "title": "Rozłączyć {{intervals}}?"
       }
     },
