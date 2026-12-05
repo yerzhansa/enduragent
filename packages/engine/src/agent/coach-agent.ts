@@ -405,19 +405,19 @@ export class CoachAgent {
         gated
       );
     };
+    const readTool = (name: string, inner: Tool): Tool =>
+      this.observeToolProvenance(
+        name,
+        memoizeReadTool(
+          name,
+          capToolResult(markUntrustedResult(inner), { maxResultTokens }),
+          (options: unknown) => getTurnContext(options)?.readToolCache,
+        ),
+      );
     const sportTools = Object.fromEntries(
       registrations.map((r) => [
         r.name,
-        this.observeToolProvenance(
-          r.name,
-          memoizeReadTool(
-            r.name,
-            capToolResult(markUntrustedResult(this.wrapWriteTool(r.name, prepareTool(r))), {
-              maxResultTokens,
-            }),
-            (options: unknown) => getTurnContext(options)?.readToolCache,
-          ),
-        ),
+        readTool(r.name, this.wrapWriteTool(r.name, prepareTool(r))),
       ]),
     ) as ToolSet;
     const coachDecisions = ports.coachDecisions;
@@ -434,21 +434,16 @@ export class CoachAgent {
     this.planReferenceTool =
       ports.planningRead === undefined
         ? undefined
-        : this.observeToolProvenance(
+        : readTool(
             PLAN_REFERENCE_TOOL_NAME,
-            memoizeReadTool(
-              PLAN_REFERENCE_TOOL_NAME,
-              capToolResult(
-                markUntrustedResult(createPlanReferenceTool({ planning: ports.planningRead })),
-                { maxResultTokens },
-              ),
-              (options: unknown) => getTurnContext(options)?.readToolCache,
-            ),
+            createPlanReferenceTool({ planning: ports.planningRead }),
           );
     this.toolSets = assembleCoachToolSets({
       sportTools,
       decisionTool: this.decisionTool,
       planReferenceTool: this.planReferenceTool,
+      conversationSearch: ports.conversationSearch,
+      readTool,
       planCreation: ports.planCreation,
     });
     ports.onToolsAssembled?.(Object.freeze(Object.keys(this.toolSets.chat)));
