@@ -46,7 +46,7 @@
     "@enduragent/core": "workspace:*",
     "@enduragent/sport-cycling": "workspace:*",
     "@fontpkg/noto-sans-cjk-sc": "2.4.0",
-    "@types/node": "^25.6.0",
+    "@types/node": "^26.6.11",
     "tsup": "^8.4.0",
     "typescript": "^6.0.2",
     "vitest": "^4.1.11"

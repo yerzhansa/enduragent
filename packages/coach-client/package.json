@@ -22,7 +22,7 @@
     "@enduragent/coach-contract": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^25.6.0",
+    "@types/node": "^26.6.11",
     "@types/ws": "^8.18.2",
     "tsup": "^8.4.0",
     "typescript": "^6.0.2",
