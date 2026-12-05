@@ -118,17 +118,29 @@ describe("coach timeline repository", () => {
         displayJson: JSON.stringify({ decisionId: "decision-1", turnId: "turn-asking" }),
       }),
       draft("new", 300),
+      draft("decision-0:requested", 50, {
+        kind: "decision-requested",
+        displayJson: JSON.stringify({ decisionId: "decision-0", turnId: "turn-moved-later" }),
+        modelJson: null,
+        modelTokens: 0,
+        source: "migrated",
+      }),
     ]);
     expect((await repository.readModelEntries(0)).map((entry) => entry.id)).toEqual([
       "decision-1:requested",
       "new",
     ]);
     expect((await repository.readModelEntries(2)).map((entry) => entry.id)).toEqual(["new"]);
-    expect((await repository.readTerminalTurnIds()).sort()).toEqual(["new", "old", "turn-asking"]);
-    expect((await repository.readNewestOfKind("decision-requested", 1))?.id).toBe(
+    expect((await repository.readTerminalTurnIds()).sort()).toEqual([
+      "new",
+      "old",
+      "turn-asking",
+      "turn-moved-later",
+    ]);
+    expect((await repository.readNewestModelEntryOfKind("decision-requested", 1))?.id).toBe(
       "decision-1:requested",
     );
-    expect(await repository.readNewestOfKind("decision-requested", 3)).toBeUndefined();
+    expect(await repository.readNewestModelEntryOfKind("decision-requested", 3)).toBeUndefined();
   });
 
   it("reads the newest entry of a kind whose id starts with a prefix", async () => {
@@ -250,6 +262,47 @@ describe("coach timeline repository", () => {
       createdAtMs: 7,
     };
   }
+
+  it("restarts the episode chain at the new origin when an erase cuts through an episode", async () => {
+    await repository.insertEntries(
+      Array.from({ length: 9 }, (_, index) => draft(`e${index + 1}`, 100 * (index + 1))),
+    );
+    await repository.writeContextState({ originSeq: 1, flushedThroughSeq: 8, updatedAtMs: 1 });
+    expect(await repository.commitEpisode(episode(1, 3), 3)).toBe("committed");
+    expect(await repository.commitEpisode(episode(4, 6), 3)).toBe("committed");
+    expect(await repository.commitEpisode(episode(7, 8), 2)).toBe("committed");
+    const erasure = await repository.recordErasure({
+      beforeMs: 450,
+      scope: "older-than-90-days",
+      erasedAtMs: 9,
+    });
+
+    const result = await repository.transaction(() => repository.erase(erasure));
+
+    expect(result).toMatchObject({ deletedEntries: 4, deletedEpisodes: 3 });
+    expect(result.state?.originSeq).toBe(5);
+    expect(await repository.readNewestEpisodes(5)).toEqual([]);
+    expect(await repository.commitEpisode(episode(5, 6), 2)).toBe("committed");
+  });
+
+  it("keeps the episodes after an erase that ends exactly where one starts", async () => {
+    await repository.insertEntries(
+      Array.from({ length: 6 }, (_, index) => draft(`e${index + 1}`, 100 * (index + 1))),
+    );
+    await repository.writeContextState({ originSeq: 1, flushedThroughSeq: 6, updatedAtMs: 1 });
+    expect(await repository.commitEpisode(episode(1, 3), 3)).toBe("committed");
+    expect(await repository.commitEpisode(episode(4, 5), 2)).toBe("committed");
+    const erasure = await repository.recordErasure({
+      beforeMs: 350,
+      scope: "older-than-90-days",
+      erasedAtMs: 9,
+    });
+
+    const result = await repository.transaction(() => repository.erase(erasure));
+
+    expect(result).toMatchObject({ deletedEntries: 3, deletedEpisodes: 1 });
+    expect((await repository.readNewestEpisodes(5)).map((row) => row.firstSeq)).toEqual([4]);
+  });
 
   it("commits contiguous episodes once and refuses a gap, a repeat or a changed range", async () => {
     await repository.insertEntries([

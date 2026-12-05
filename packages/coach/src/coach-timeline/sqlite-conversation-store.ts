@@ -333,7 +333,10 @@ export class SqliteConversationStore {
   private async newestRequest() {
     const repository = this.options.repository;
     const state = await repository.readContextState();
-    const entry = await repository.readNewestOfKind("decision-requested", state?.originSeq ?? 1);
+    const entry = await repository.readNewestModelEntryOfKind(
+      "decision-requested",
+      state?.originSeq ?? 1,
+    );
     return entry === undefined
       ? undefined
       : recordOf<Extract<TranscriptDecisionRecord, { kind: "decision-requested" }>>(entry);

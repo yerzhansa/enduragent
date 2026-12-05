@@ -114,16 +114,19 @@ describe("conversation compaction scheduler", () => {
     expect(runs).toHaveLength(1);
   });
 
-  it("allows 12 maintenance model calls per local day", async () => {
+  it("allows 12 maintenance model calls per local day, counted per provider call", async () => {
     attach(async () => ({ status: "idle" }));
     scheduler.request();
     await vi.advanceTimersByTimeAsync(0);
     const context = runs[0]!.context;
-    const allowed = Array.from({ length: 14 }, () => context.chargeModelCall());
-    expect(allowed.filter(Boolean)).toHaveLength(MAINTENANCE_MODEL_CALLS_PER_DAY);
-    expect(allowed.slice(MAINTENANCE_MODEL_CALLS_PER_DAY)).toEqual([false, false]);
+    expect(context.modelCallsLeft()).toBe(MAINTENANCE_MODEL_CALLS_PER_DAY);
+    context.chargeModelCalls(5);
+    context.chargeModelCalls(1);
+    expect(context.modelCallsLeft()).toBe(6);
+    context.chargeModelCalls(9);
+    expect(context.modelCallsLeft()).toBe(0);
     day = "1998-03-03";
-    expect(context.chargeModelCall()).toBe(true);
+    expect(context.modelCallsLeft()).toBe(MAINTENANCE_MODEL_CALLS_PER_DAY);
   });
 
   it("counts the calls already spent on a day once, when the day starts", async () => {
@@ -142,9 +145,11 @@ describe("conversation compaction scheduler", () => {
     scheduler.request();
     await vi.advanceTimersByTimeAsync(0);
     const context = runs[0]!.context;
-    expect([context.chargeModelCall(), context.chargeModelCall()]).toEqual([true, false]);
+    expect(context.modelCallsLeft()).toBe(1);
+    context.chargeModelCalls(1);
+    expect(context.modelCallsLeft()).toBe(0);
     day = "1998-03-03";
-    expect(context.chargeModelCall()).toBe(true);
+    expect(context.modelCallsLeft()).toBe(MAINTENANCE_MODEL_CALLS_PER_DAY);
     expect(asked).toEqual(["1998-03-02", "1998-03-03"]);
   });
 

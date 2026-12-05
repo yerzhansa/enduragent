@@ -25,6 +25,7 @@ export * from "./planning-request.js";
 export * from "./language.js";
 export * from "./plan-creation.js";
 export * from "./plan-creation-answer.js";
+export * from "./plan-creation-input.js";
 export * from "./plan-change.js";
 export * from "./plan-change-intervals.js";
 export * from "./format-civil-date.js";

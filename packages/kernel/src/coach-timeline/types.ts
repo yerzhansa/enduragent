@@ -110,7 +110,7 @@ export interface CoachTimelineRepository {
   readEntry(id: string): Promise<CoachTimelineEntry | undefined>;
   readEntriesById(ids: readonly string[]): Promise<CoachTimelineEntry[]>;
   readPosition(seq: number): Promise<CoachTimelinePosition | undefined>;
-  readNewestOfKind(
+  readNewestModelEntryOfKind(
     kind: CoachTimelineEntryKind,
     fromSeq: number,
   ): Promise<CoachTimelineEntry | undefined>;

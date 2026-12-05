@@ -94,13 +94,15 @@ import {
   CONVERSATION_RULES,
   createCompactionRunner,
   withConversationRules,
+  withConversationTurn,
+  withLeadingSystemMessage,
 } from "./continuous-conversation.js";
 import { readConversationRequest, type ConversationContextPort } from "./conversation-context.js";
 import { withToolResultsAdjacent } from "./tool-result-order.js";
 import {
+  contextReadFailureReason,
   createTrainingContextCache,
   loadTrainingContextBlock,
-  TrainingContextTimeoutError,
 } from "./training-context.js";
 import { evaluateSessionFreshness, shouldDeferDailyReset } from "./session-freshness.js";
 import { LLM } from "../llm.js";
@@ -108,11 +110,7 @@ import { createIntentTranslator, type IntentTranslationPort } from "../intent-tr
 import { TurnUsageLedger, type TurnStatus } from "./turn-usage.js";
 import { createMemorySnapshot } from "../sport/memory-snapshot.js";
 import { resolveUserTimezone, appendCurrentTimeLine, todayInTZ } from "../sport/user-time.js";
-import {
-  ATHLETE_SNAPSHOT_FALLBACK,
-  AthleteSnapshotTimeoutError,
-  loadAthleteSnapshotBlock,
-} from "./athlete-snapshot.js";
+import { ATHLETE_SNAPSHOT_FALLBACK, loadAthleteSnapshotBlock } from "./athlete-snapshot.js";
 import { createTurnBudget, TurnBudgetExceededError, type TurnBudget } from "./turn-budget.js";
 import {
   TAINTED_BY_WRITES_MESSAGE,
@@ -513,11 +511,7 @@ export class CoachAgent {
       sportTypes: this.sport.intervalsActivityTypes,
       onError: (error: unknown) =>
         this.log.warn("athlete_snapshot_read_failed", error, {
-          reason:
-            error instanceof AthleteSnapshotTimeoutError ||
-            error instanceof TrainingContextTimeoutError
-              ? "timeout"
-              : "read",
+          reason: contextReadFailureReason(error),
         }),
     };
     const athleteSnapshot = continuous
@@ -545,6 +539,14 @@ export class CoachAgent {
       systemPrompt: continuous ? withConversationRules(systemPrompt) : systemPrompt,
       athleteSnapshot,
     };
+  }
+
+  private historyTokenBudget(systemPrompt: string): number {
+    return computeHistoryTokenBudget({
+      contextWindowTokens: this.config.models.chat.contextWindowTokens,
+      systemPrompt,
+      budgetRatio: this.config.session.historyTokenBudgetRatio,
+    });
   }
 
   private continuousConversation(chatId: string): ConversationContextPort | undefined {
@@ -733,8 +735,7 @@ export class CoachAgent {
     const book = await this.english;
     const turnId = requestedTurnId ?? this.ports.randomId();
     const conversation = this.continuousConversation(chatId);
-    conversation?.compaction.turnStarted();
-    return withSessionLock(chatId, async () => {
+    return withConversationTurn(conversation, chatId, async () => {
       const abortController = new AbortController();
       const activeTurn = { turnId, controller: abortController };
       this.activeChatTurns.set(chatId, activeTurn);
@@ -850,11 +851,7 @@ export class CoachAgent {
           athleteSnapshot === undefined ? EMPTY_PROVENANCE : UNKNOWN_PROVENANCE,
         );
 
-        const budget = computeHistoryTokenBudget({
-          contextWindowTokens: this.config.models.chat.contextWindowTokens,
-          systemPrompt,
-          budgetRatio: this.config.session.historyTokenBudgetRatio,
-        });
+        const budget = this.historyTokenBudget(systemPrompt);
         const { kept, dropped, previousSummary, previousSummaryProvenance } =
           conversation === undefined
             ? splitHistoryByBudget({ messages: history, tokenBudget: budget })
@@ -961,10 +958,7 @@ export class CoachAgent {
         let messages: ModelMessage[] = [
           ...(summaryMsg ? [summaryMsg] : []),
           ...(archiveMarkerMsg ? [archiveMarkerMsg] : []),
-          ...(attachmentContextMsg && !conversation ? [attachmentContextMsg] : []),
-          ...requeued,
-          ...kept,
-          ...(attachmentContextMsg && conversation ? [attachmentContextMsg] : []),
+          ...withLeadingSystemMessage([...requeued, ...kept], attachmentContextMsg),
           userTurnMessage,
         ];
 
@@ -1260,16 +1254,16 @@ export class CoachAgent {
               });
               return responseText;
             } catch (err) {
-              workoutSession?.fail();
-              if (err instanceof TurnBudgetExceededError) throw err;
-              const committedWrites = ctx.turnWrites;
-              if (committedWrites.writesCommitted > 0) {
+              if (err instanceof TurnBudgetExceededError || abortController.signal.aborted)
+                throw err;
+              workoutSession?.failAttempt();
+              if (ctx.turnWrites.writesCommitted > 0) {
                 const failure = this.classifyTurnFailure(err);
                 console.warn(
                   JSON.stringify({
                     event: "turn_failed_after_write",
-                    writesCommitted: committedWrites.writesCommitted,
-                    lastWriteSummary: committedWrites.lastWriteSummary,
+                    writesCommitted: ctx.turnWrites.writesCommitted,
+                    lastWriteSummary: ctx.turnWrites.lastWriteSummary,
                     error: (err instanceof Error ? err.message : String(err)).slice(0, 200),
                   }),
                 );
@@ -1480,7 +1474,7 @@ export class CoachAgent {
           this.turnUsage.discard(turnId);
         }
       }
-    }).finally(() => conversation?.compaction.turnEnded());
+    });
   }
 
   async commitDeferredPlanTurn(turn: DeferredPlanTurn): Promise<void> {
@@ -1590,7 +1584,8 @@ export class CoachAgent {
     request: AnswerCoachDecisionRpcParams,
     onEvent?: TurnEventHandler,
   ): Promise<AnswerCoachDecisionRpcResult> {
-    return withSessionLock(request.chatId, async () => {
+    const conversation = this.continuousConversation(request.chatId);
+    return withConversationTurn(conversation, request.chatId, async () => {
       const store = this.requireCoachDecisionStore();
       const current = await store.getDecision(request.chatId, request.decisionId);
       if (current === null) throw new Error("Decision was not found.");
@@ -1654,8 +1649,7 @@ export class CoachAgent {
     onEvent?: TurnEventHandler,
   ): Promise<ResumeCoachDecisionRpcResult> {
     const conversation = this.continuousConversation(request.chatId);
-    conversation?.compaction.turnStarted();
-    return withSessionLock(request.chatId, async () => {
+    return withConversationTurn(conversation, request.chatId, async () => {
       const current = await this.requireCoachDecisionStore().getDecision(
         request.chatId,
         request.decisionId,
@@ -1665,7 +1659,7 @@ export class CoachAgent {
       const alreadyCompleted = current.continuation.status === "completed";
       const decision = await this.continueCoachDecision(current, onEvent);
       return { decision, resumed: !alreadyCompleted };
-    }).finally(() => conversation?.compaction.turnEnded());
+    });
   }
 
   private notifyDecisionEvent(onEvent: TurnEventHandler | undefined, event: TurnEvent): void {
@@ -1784,7 +1778,11 @@ export class CoachAgent {
     const system =
       (await this.buildChatSystemPrompt(decision.chatId, context.language)).systemPrompt +
       `\n\n# Decision Continuation\n\n${decisionContinuationMessage(decision)}`;
-    const { messages: history } = await this.chatStore.load(decision.chatId);
+    const conversation = this.continuousConversation(decision.chatId);
+    const history =
+      conversation === undefined
+        ? (await this.chatStore.load(decision.chatId)).messages
+        : (await readConversationRequest(conversation, this.historyTokenBudget(system))).kept;
     const historyWithAthlete =
       athleteText === "" ||
       history.some((message) => message.role === "user" && messageText(message) === athleteText)

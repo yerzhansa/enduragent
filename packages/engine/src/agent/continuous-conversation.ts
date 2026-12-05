@@ -1,3 +1,4 @@
+import type { ModelMessage } from "ai";
 import type { LoggerPort, MemoryStorePort } from "../host-ports.js";
 import type { LLM } from "../llm.js";
 import type { MemorySectionSpec } from "../sport.js";
@@ -6,6 +7,7 @@ import type { CompactionRunner } from "./compaction-scheduler.js";
 import { conversationTailBudget, type ConversationContextPort } from "./conversation-context.js";
 import { summarizeEpisode } from "./episode-summary.js";
 import { runMemoryFlush } from "./memory-flush.js";
+import { withSessionLock } from "./session-lock.js";
 import { SYSTEM_PROMPT_CACHE_BOUNDARY } from "./system-prompt.js";
 
 export const CONVERSATION_RULES = `# One Continuous Conversation
@@ -18,6 +20,25 @@ export function withConversationRules(systemPrompt: string): string {
   const boundary = systemPrompt.indexOf(SYSTEM_PROMPT_CACHE_BOUNDARY);
   if (boundary === -1) return `${systemPrompt}${RULE_SEPARATOR}${CONVERSATION_RULES}`;
   return `${systemPrompt.slice(0, boundary)}${RULE_SEPARATOR}${CONVERSATION_RULES}${systemPrompt.slice(boundary)}`;
+}
+
+export function withConversationTurn<T>(
+  conversation: ConversationContextPort | undefined,
+  chatId: string,
+  work: () => Promise<T>,
+): Promise<T> {
+  conversation?.compaction.turnStarted();
+  return withSessionLock(chatId, work).finally(() => conversation?.compaction.turnEnded());
+}
+
+export function withLeadingSystemMessage(
+  messages: readonly ModelMessage[],
+  system: ModelMessage | undefined,
+): ModelMessage[] {
+  if (system === undefined) return [...messages];
+  const lead = messages.findIndex((message) => message.role !== "system");
+  const at = lead === -1 ? messages.length : lead;
+  return [...messages.slice(0, at), system, ...messages.slice(at)];
 }
 
 export interface CompactionRunnerInput {
@@ -46,15 +67,16 @@ export function createCompactionRunner(input: CompactionRunnerInput): Compaction
           systemPrompt: await input.systemPrompt(),
           budgetRatio: input.budgetRatio,
         }),
-      flush: async (messages, signal) => {
-        await runMemoryFlush({
+      flush: async (messages, options) => {
+        const outcome = await runMemoryFlush({
           llm: input.flushLlm,
           messages,
           memory: input.memory,
           memorySections: input.memorySections,
           tz: input.tz,
-          signal,
+          ...options,
         });
+        return { steps: outcome.steps };
       },
       summarize: async (entries, signal, chargeModelCall) => ({
         text: await summarizeEpisode({ llm: input.compactLlm, entries, signal, chargeModelCall }),
