@@ -1,4 +1,3 @@
-import { rmSync } from "node:fs";
 import type {
   ConversationHistoryScope,
   DeleteConversationHistoryRpcResult,
@@ -12,7 +11,7 @@ import type {
 } from "@enduragent/kernel/store";
 import type { PlanningRequestSourceCleanupTarget } from "../planning-request-source-cleanup.js";
 import type { CoachTimelineMigrationState } from "./importer.js";
-import { chatQueuePath, deleteLegacyDesktopFiles } from "./legacy-files.js";
+import { deleteLegacyDesktopFiles } from "./legacy-files.js";
 import { TIMELINE_CHAT_ID } from "./records.js";
 
 const ID_BATCH = 200;
@@ -29,6 +28,7 @@ export interface DeleteHistoryDependencies {
   readonly migrationState: () => Promise<CoachTimelineMigrationState>;
   readonly turnRunning: () => boolean;
   readonly queuedMessages: () => Promise<number>;
+  readonly removeChatQueueIfEmpty: () => Promise<void>;
   readonly withLock: <T>(work: () => Promise<T>) => Promise<T>;
   readonly cleanupPlanningSources: (target: PlanningRequestSourceCleanupTarget) => Promise<void>;
   readonly cleanupAttachments: (attachmentIds: readonly string[]) => Promise<void>;
@@ -118,7 +118,7 @@ export async function completeErasure(
     includeDate: includeNoteDate(erasure, deps.timezone()),
   });
   deleteLegacyDesktopFiles(deps.root, deps.platform);
-  if (erasure.scope === "everything") rmSync(chatQueuePath(deps.root), { force: true });
+  if (erasure.scope === "everything") await deps.removeChatQueueIfEmpty();
   const result = await deps.repository.transaction(() => deps.repository.erase(erasure));
   await deps.afterErase();
   return result.deletedEntries;
