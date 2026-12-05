@@ -15,6 +15,7 @@ export interface WorkoutPreparationSession {
   inspect(): Promise<WorkoutPreparationAttempt>;
   complete(input: { finishReason: GenerateResult["finishReason"]; budget: TurnBudget }): void;
   fail(): void;
+  failAttempt(): void;
   close(): Promise<void>;
 }
 
@@ -50,8 +51,8 @@ function attemptForPhase(phase: PreparationPhase): WorkoutPreparationAttempt {
     case "staged":
       return { kind: "prepared" };
     case "declined":
-      return { kind: "declined" };
     case "pre_stage_error":
+      return { kind: "declined" };
     case "tainted":
       return { kind: "failed" };
   }
@@ -101,13 +102,19 @@ export class WorkoutPreparationTurns {
       complete: ({ finishReason, budget }) => {
         budget.checkDeadline();
         if (turn.completion.kind !== "failed") {
+          const finished =
+            finishReason === "stop" ||
+            (finishReason === "tool-calls" && turn.phase.kind === "staged");
           turn.completion =
-            finishReason === "stop" && !signal.aborted
-              ? { kind: "completed", budget }
-              : { kind: "failed" };
+            finished && !signal.aborted ? { kind: "completed", budget } : { kind: "failed" };
         }
       },
       fail: () => {
+        turn.phase = { kind: "tainted" };
+        turn.completion = { kind: "failed" };
+      },
+      failAttempt: () => {
+        if (turn.phase.kind === "untouched" && !this.attemptedPreparation(turn, context)) return;
         turn.phase = { kind: "tainted" };
         turn.completion = { kind: "failed" };
       },

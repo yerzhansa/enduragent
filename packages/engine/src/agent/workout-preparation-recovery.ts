@@ -88,7 +88,7 @@ async function runAssessment<T extends string>(
       maxOutputTokens: WORKOUT_ASSESSMENT_MAX_OUTPUT_TOKENS,
       caller: "chat",
       turnId: input.turnId,
-      cacheKey: input.cacheKey,
+      cacheKey: `${input.cacheKey}:workout-assessment`,
       deadlineMs: input.budget.remainingMs(),
       signal: input.signal,
     });
@@ -132,6 +132,6 @@ export function workoutPreparationCorrectionMessages(
   return [
     ...messages,
     { role: "assistant", content: candidate },
-    { role: "system", content: CORRECTION_PROMPT },
+    { role: "user", content: CORRECTION_PROMPT },
   ];
 }
