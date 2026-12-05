@@ -450,7 +450,6 @@
     "apps/desktop-renderer/src/onboarding/completion.ts": 1,
     "apps/desktop/scripts/accept-residency.mjs": 10,
     "apps/desktop/scripts/build-keychain-binding.mjs": 1,
-    "apps/desktop/scripts/support/desktop-cdp.ts": 1,
     "apps/desktop/scripts/support/packaged-telegram/acceptance-deadline.ts": 1,
     "apps/desktop/scripts/support/packaged-telegram/process-safety.ts": 3,
     "apps/desktop/scripts/test-packaged-telegram.ts": 1,

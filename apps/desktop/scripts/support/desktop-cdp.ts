@@ -8,15 +8,39 @@ interface CdpResponse {
   readonly error?: { readonly message?: string };
 }
 
+const LATE_OUTPUT_AFTER_EXIT_MS = 100;
+
+export interface LaunchDiagnostics {
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly exitCode: number | null;
+  readonly signalCode: NodeJS.Signals | null;
+}
+
 export interface WaitForPageOptions {
   readonly timeoutMs?: number;
   readonly probeTimeoutMs?: number;
-  readonly readLaunchDiagnostics?: () => {
-    readonly stdout: string;
-    readonly stderr: string;
-    readonly exitCode: number | null;
-    readonly signalCode: NodeJS.Signals | null;
-  };
+  readonly readLaunchDiagnostics?: () => LaunchDiagnostics;
+}
+
+function launchFailure(
+  reason: string,
+  diagnostics: LaunchDiagnostics | undefined,
+  lastProbeError: unknown,
+): Error {
+  return new Error(
+    [
+      reason,
+      ...(diagnostics === undefined
+        ? []
+        : [
+            `Electron exit code: ${diagnostics.exitCode}; signal: ${diagnostics.signalCode}`,
+            `Electron stdout (last 4096 characters):\n${diagnostics.stdout.slice(-4096)}`,
+            `Electron stderr (last 4096 characters):\n${diagnostics.stderr.slice(-4096)}`,
+          ]),
+    ].join("\n"),
+    { cause: lastProbeError },
+  );
 }
 
 export function reservePort(): Promise<number> {
@@ -47,6 +71,7 @@ export async function waitForPage(port: number, options: WaitForPageOptions = {}
     throw new TypeError("desktop renderer wait timing is invalid");
   }
   const deadline = Date.now() + timeoutMs;
+  let lastProbeError: unknown;
   while (Date.now() < deadline) {
     try {
       const remaining = deadline - Date.now();
@@ -68,24 +93,27 @@ export async function waitForPage(port: number, options: WaitForPageOptions = {}
         );
         if (page !== undefined) return page.webSocketDebuggerUrl as string;
       }
-    } catch {}
+    } catch (error) {
+      lastProbeError = error;
+    }
+    const launch = options.readLaunchDiagnostics?.();
+    if (launch !== undefined && (launch.exitCode !== null || launch.signalCode !== null)) {
+      await new Promise((resolveDrain) => setTimeout(resolveDrain, LATE_OUTPUT_AFTER_EXIT_MS));
+      throw launchFailure(
+        "Electron exited before the desktop renderer was ready",
+        options.readLaunchDiagnostics?.(),
+        lastProbeError,
+      );
+    }
     const remaining = deadline - Date.now();
     if (remaining > 0) {
       await new Promise((resolveDelay) => setTimeout(resolveDelay, Math.min(25, remaining)));
     }
   }
-  const diagnostics = options.readLaunchDiagnostics?.();
-  throw new Error(
-    [
-      "timed out waiting for the desktop renderer",
-      ...(diagnostics === undefined
-        ? []
-        : [
-            `Electron exit code: ${diagnostics.exitCode}; signal: ${diagnostics.signalCode}`,
-            `Electron stdout (last 4096 characters):\n${diagnostics.stdout.slice(-4096)}`,
-            `Electron stderr (last 4096 characters):\n${diagnostics.stderr.slice(-4096)}`,
-          ]),
-    ].join("\n"),
+  throw launchFailure(
+    "timed out waiting for the desktop renderer",
+    options.readLaunchDiagnostics?.(),
+    lastProbeError,
   );
 }
 
