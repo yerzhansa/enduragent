@@ -31,13 +31,13 @@ import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
 import type { AuthoredIdentity } from "@enduragent/kernel-node/home";
 import { dateText, planCalendarStatus, plansWaitingForApprove } from "./plan-calendar-status.js";
 import {
-  projectPlanChanges,
   projectPendingChangeCheck,
   readPlanChangesPaused,
   projectTodayChoice,
   readClosedPlanOccupiesToday,
 } from "./plan-change-operations.js";
 import { markKeptEdits } from "./plan-change-kept-edits.js";
+import { projectPlanChanges } from "./plan-change-undo.js";
 
 export interface PlanLibraryOperations {
   "plan.list"(request: ListPlansParams): Promise<ListPlansResult>;
