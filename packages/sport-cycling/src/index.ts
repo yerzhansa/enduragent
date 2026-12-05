@@ -88,6 +88,13 @@ export type {
   CreationDraft,
   CreationDraftResult,
 } from "./creation-draft-builder.js";
+export type {
+  CreationBuildInput,
+  CreationFocus,
+  CreationFtpChoice,
+  CreationWeek,
+  WeekPhase,
+} from "./creation-build-input.js";
 
 export {
   limitsOfAnswers,
