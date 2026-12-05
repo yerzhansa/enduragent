@@ -102,7 +102,6 @@ function disconnectedQueueHarness(
     handshake: {} as CoachClient["handshake"],
     call: vi.fn((method, _request, options) => {
       if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-      if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
       if (method === "getChatQueue") {
         return disconnected
           ? (Promise.reject(new CoachClientDisconnectedError(1006, "lost")) as never)
@@ -157,7 +156,6 @@ describe("durable chat queue controller", () => {
           return run.promise as never;
         }
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
         if (method === "getChatQueue")
           return Promise.resolve({ schemaVersion: 1, revision: 0, items: [] }) as never;
         throw new TypeError(String(method));
@@ -252,7 +250,6 @@ describe("durable chat queue controller", () => {
           } as never;
         }
         if (method === "getCoachDecision") return { decision: null } as never;
-        if (method === "hasSession") return { hasSession: false } as never;
         if (method === "getChatQueue") return { schemaVersion: 1, revision, items: [] } as never;
         throw new TypeError(String(method));
       }),
@@ -292,7 +289,6 @@ describe("durable chat queue controller", () => {
       call: vi.fn(async (method, _request, options) => {
         calls.push(method);
         if (method === "getCoachDecision") return { decision: null } as never;
-        if (method === "hasSession") return { hasSession: false } as never;
         if (method === "getChatQueue") return restored as never;
         if (method === "runQueuedCommand") {
           const stream = options as CoachClientCallOptions<"chat">;
@@ -347,7 +343,6 @@ describe("durable chat queue controller", () => {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn(async (method, _request, options) => {
         if (method === "getCoachDecision") return { decision: null } as never;
-        if (method === "hasSession") return { hasSession: true } as never;
         if (method === "getChatQueue") return queued as never;
         if (method === "resumeChatQueue") {
           (options as CoachClientCallOptions<"chat">).onTerminalEnvelope?.({
@@ -378,7 +373,6 @@ describe("durable chat queue controller", () => {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn(async (method, request, options) => {
         if (method === "getCoachDecision") return { decision: null } as never;
-        if (method === "hasSession") return { hasSession: false } as never;
         if (method === "getChatQueue") {
           queueReads += 1;
           if (queueReads === 1) throw new Error("transient queue read failure");
@@ -447,7 +441,6 @@ describe("durable chat queue controller", () => {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn((method) => {
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: true }) as never;
         if (method === "getChatQueue") return Promise.resolve(queued) as never;
         if (method === "removeQueuedChatMessage") return removal.promise as never;
         throw new TypeError(String(method));
@@ -485,7 +478,6 @@ describe("durable chat queue controller", () => {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn(async (method) => {
         if (method === "getCoachDecision") return { decision: null } as never;
-        if (method === "hasSession") return { hasSession: true } as never;
         if (method === "getChatQueue") return queued as never;
         if (method === "removeQueuedChatMessage") throw new Error("storage unavailable");
         throw new TypeError(String(method));
@@ -533,7 +525,6 @@ describe("durable chat queue controller", () => {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn((method, _request, options) => {
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
         if (method === "getChatQueue")
           return Promise.resolve({ schemaVersion: 1, revision: 0, items: [] }) as never;
         if (method === "enqueueChatMessage") {
@@ -641,7 +632,6 @@ describe("durable chat queue controller", () => {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn((method, _request, callOptions) => {
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: true }) as never;
         if (method === "getChatQueue")
           return Promise.resolve({ schemaVersion: 1, revision: 1, items: [head] }) as never;
         if (method === "resumeChatQueue") {
@@ -1039,7 +1029,6 @@ describe("durable chat queue controller", () => {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn((method, _request, options) => {
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
         if (method === "getChatQueue") {
           return disconnected
             ? (Promise.reject(new CoachClientDisconnectedError(1006, "lost")) as never)
@@ -1208,7 +1197,6 @@ describe("durable chat queue controller", () => {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn((method, _request, options) => {
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
         if (method === "getChatQueue") {
           queueReads += 1;
           return Promise.resolve(
@@ -1334,7 +1322,6 @@ describe("durable chat queue controller", () => {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn((method, request, options) => {
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
         if (method === "getChatQueue") {
           return Promise.resolve({ schemaVersion: 1, revision: 0, items: [] }) as never;
         }

@@ -390,11 +390,7 @@ describe("desktop turn state", () => {
   it.each(["", " \n\t"])(
     "does not complete or expose a whitespace-only final text %j",
     (finalText) => {
-      const absent = reduceChatState(EMPTY_CHAT_STATE, {
-        type: "session-probe",
-        hasSession: false,
-      });
-      let state = reduceChatState(absent, {
+      let state = reduceChatState(EMPTY_CHAT_STATE, {
         type: "submit",
         requestKey: 1,
         occurredAtMs: 0,
@@ -412,7 +408,6 @@ describe("desktop turn state", () => {
       expect(state.activeTurn?.finalText).toBe(finalText);
       expect(state.messages.at(-1)?.text).toBe("");
       expect(reduceChatState(state, { type: "complete", requestKey: 1 })).toBe(state);
-      expect(state.session.presence).toBe("absent");
     },
   );
 
@@ -435,7 +430,6 @@ describe("desktop turn state", () => {
     });
     state = reduceChatState(state, { type: "complete", requestKey: 1 });
     expect(state.messages.at(-1)).toMatchObject({ text: "Hello.", delivery: "complete" });
-    expect(state.session.presence).toBe("present");
   });
 
   it("accepts optional start and retains safe contract error fields", () => {
@@ -764,64 +758,10 @@ describe("desktop turn state", () => {
     expect(discarded.messages).toEqual([earlier]);
   });
 
-  it("records probe presence without letting a stale absence erase proven server presence", () => {
-    const present = reduceChatState(EMPTY_CHAT_STATE, {
-      type: "session-probe",
-      hasSession: true,
-    });
-    expect(present.session.presence).toBe("present");
-
-    const absent = reduceChatState(EMPTY_CHAT_STATE, {
-      type: "session-probe",
-      hasSession: false,
-    });
-    expect(absent.session.presence).toBe("absent");
-
-    let completed = started();
-    completed = reduceChatState(completed, {
-      type: "event",
-      requestKey: 1,
-      event: { type: "final-text", turnId: "turn-1", text: "Done" },
-    });
-    completed = reduceChatState(completed, { type: "complete", requestKey: 1 });
-    const fenced = reduceChatState(completed, { type: "session-probe", hasSession: false });
-    expect(fenced).toBe(completed);
-    expect(fenced.session.presence).toBe("present");
-  });
-
-  it("promotes presence only for an exact successful completion", () => {
-    const absent = reduceChatState(EMPTY_CHAT_STATE, {
-      type: "session-probe",
-      hasSession: false,
-    });
-    let state = reduceChatState(absent, {
-      type: "submit",
-      requestKey: 4,
-      occurredAtMs: 0,
-      userMessage: "How should I train?",
-      userMessageId: "message-1",
-      assistantMessageId: "message-2",
-      includeUser: true,
-    });
-
-    expect(reduceChatState(state, { type: "complete", requestKey: 4 })).toBe(state);
-    state = reduceChatState(state, {
-      type: "event",
-      requestKey: 4,
-      event: { type: "final-text", turnId: "turn-4", text: "Train easy." },
-    });
-    expect(reduceChatState(state, { type: "complete", requestKey: 3 })).toBe(state);
-    expect(state.session.presence).toBe("absent");
-
-    const completed = reduceChatState(state, { type: "complete", requestKey: 4 });
-    expect(completed.session.presence).toBe("present");
-  });
-
   it("clears an announcement only when the next submit is accepted", () => {
     const announced = {
       ...EMPTY_CHAT_STATE,
       session: {
-        presence: "absent" as const,
         announcement: "Thanks — we received your note.",
       },
     };
@@ -836,7 +776,6 @@ describe("desktop turn state", () => {
     });
 
     expect(submitted.session).toEqual({
-      presence: "absent",
       announcement: null,
     });
 

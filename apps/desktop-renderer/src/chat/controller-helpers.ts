@@ -130,12 +130,11 @@ export function stillRefusedChoice(
 }
 
 export function idleBootProbes(): Record<
-  "decision" | "session" | "queue" | "attachments" | "planCreation",
+  "decision" | "queue" | "attachments" | "planCreation",
   BootProbeStatus
 > {
   return {
     decision: "idle",
-    session: "idle",
     queue: "idle",
     attachments: "idle",
     planCreation: "idle",

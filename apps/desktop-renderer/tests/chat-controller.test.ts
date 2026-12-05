@@ -342,7 +342,6 @@ function client(
     options: CoachClientCallOptions<"chat"> | undefined,
   ) => Promise<{ text: string }>,
   sessions: {
-    readonly hasSession?: (request: { chatId: string }) => Promise<{ hasSession: boolean }>;
     readonly stopChat?: (request: {
       chatId: string;
       turnId: string;
@@ -590,11 +589,6 @@ function client(
           requireRetry(group, turnId);
           throw error;
         },
-      ) as never;
-    }
-    if (method === "hasSession") {
-      return (sessions.hasSession ?? (async () => ({ hasSession: false })))(
-        request as { chatId: string },
       ) as never;
     }
     if (method === "stopChat") {
@@ -1440,7 +1434,6 @@ describe("chat controller", () => {
     await controller.submit("Original message ");
     expect(states.some((state) => state.messages.at(-1)?.text === "Hel")).toBe(true);
     expect(states.at(-1)?.messages.filter((message) => message.text === "Hello.")).toHaveLength(1);
-    expect(states.at(-1)?.session.presence).toBe("present");
     expect(vi.mocked(fake.call).mock.calls[0]?.slice(0, 2)).toEqual([
       "chat",
       { chatId: "desktop", message: "Original message " },
@@ -1699,7 +1692,6 @@ describe("chat controller", () => {
       expect(states.at(-1)).toMatchObject({
         status: "interrupted",
         progress: CHAT_EMPTY_RESPONSE_COPY,
-        session: { presence: "absent" },
       });
       expect(states.at(-1)?.messages).toMatchObject([
         { role: "athlete", text: "Help", delivery: "complete" },
@@ -3807,22 +3799,16 @@ describe("chat controller", () => {
     });
   });
 
-  it("starts one exact session probe and deduplicates repeated starts", async () => {
-    const fake = client(async () => ({ text: "unused" }), {
-      hasSession: async () => ({ hasSession: true }),
-    });
-    const { controller, states } = subject(fake);
+  it("deduplicates repeated starts", async () => {
+    const fake = client(async () => ({ text: "unused" }));
+    const { controller } = subject(fake);
 
     const first = controller.start();
     const duplicate = controller.start();
 
     expect(duplicate).toBe(first);
     await first;
-    expect(vi.mocked(fake.call).mock.calls).toEqual([
-      ["getCoachDecision", { chatId: "desktop" }],
-      ["hasSession", { chatId: "desktop" }],
-    ]);
-    expect(states.at(-1)?.session.presence).toBe("present");
+    expect(vi.mocked(fake.call).mock.calls).toEqual([["getCoachDecision", { chatId: "desktop" }]]);
   });
 
   it("does not project local content before durable admission succeeds", async () => {
@@ -3837,13 +3823,11 @@ describe("chat controller", () => {
     vi.mocked(provider.getClient).mockReturnValueOnce(clientGate);
 
     const submission = controller.submit("Keep this visible");
-    expect(states.at(-1)?.session.presence).toBe("absent");
     expect(states.at(-1)?.messages).toEqual([]);
 
     rejectClient(new Error("synthetic pre-client failure"));
     await expect(submission).rejects.toThrow("synthetic pre-client failure");
 
-    expect(states.at(-1)?.session.presence).toBe("absent");
     expect(states.at(-1)?.messages).toEqual([]);
     expect(vi.mocked(fake.call).mock.calls.filter(([method]) => method === "chat")).toEqual([]);
   });

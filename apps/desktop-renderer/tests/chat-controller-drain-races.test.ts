@@ -227,7 +227,6 @@ describe("BUG-02 & BUG-03: unified drain scheduling", () => {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn((method, _request, options) => {
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
         if (method === "listPlanningRequests") {
@@ -315,7 +314,6 @@ describe("BUG-02 & BUG-03: unified drain scheduling", () => {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn((method) => {
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
         if (method === "listPlanningRequests") {
@@ -370,7 +368,6 @@ describe("BUG-02 & BUG-03: unified drain scheduling", () => {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn((method, _request, options) => {
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: true }) as never;
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
         if (method === "listPlanningRequests") {
@@ -697,7 +694,6 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
     const counts = {
       decision: 0,
       queue: 0,
-      hasSession: 0,
       attachments: 0,
       hydration: 0,
       listPlanning: 0,
@@ -731,11 +727,6 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
           counts.queue += 1;
           return { schemaVersion: 1, revision: 0, items: [] } as never;
         }
-        if (method === "hasSession") {
-          counts.hasSession += 1;
-          if (counts.hasSession === 1) throw new Error("session probe offline");
-          return { hasSession: true } as never;
-        }
         if (method === "getChatAttachmentComposer") {
           counts.attachments += 1;
           if (counts.attachments === 1) throw new Error("attachments offline");
@@ -767,13 +758,11 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
         nextCursor: null,
       };
     });
-    const states: ChatState[] = [];
     const controls: ChatViewControls[] = [];
     const controller = createChatController({
       clients: makeProvider(client),
       view: {
-        render(state, next) {
-          states.push(structuredClone(state));
+        render(_state, next) {
           if (next !== undefined) controls.push(structuredClone(next));
         },
       },
@@ -783,7 +772,6 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
     });
 
     await controller.start();
-    expect(states.at(-1)?.session.presence).toBe("unknown");
     expect(controls.at(-1)?.hydration?.status).toBe("failed");
     expect(controls.at(-1)?.attachments?.value).toBeNull();
     expect(controls.at(-1)?.planCreationLoadError).toBe(
@@ -794,11 +782,9 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
 
     expect(counts.decision).toBe(1);
     expect(counts.queue).toBe(1);
-    expect(counts.hasSession).toBe(2);
     expect(counts.attachments).toBe(2);
     expect(counts.hydration).toBe(2);
     expect(counts.listPlanning).toBe(2);
-    expect(states.at(-1)?.session.presence).toBe("present");
     expect(controls.at(-1)?.hydration?.status).toBe("ready");
     expect(controls.at(-1)?.attachments?.value).toEqual(emptyComposer());
     expect(controls.at(-1)?.planCreationLoadError).toBeNull();
@@ -806,7 +792,6 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
     expect(controls.at(-1)?.sentHandoffMessageIds).toEqual(["msg-1"]);
 
     await controller.start();
-    expect(counts.hasSession).toBe(2);
     expect(counts.attachments).toBe(2);
     expect(counts.hydration).toBe(2);
     expect(counts.listPlanning).toBe(2);
@@ -829,10 +814,6 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
           if (attempt === 0) throw new Error("offline");
           return { schemaVersion: 1, revision: 0, items: [] } as never;
         }
-        if (method === "hasSession") {
-          if (attempt === 0) throw new Error("offline");
-          return { hasSession: true } as never;
-        }
         if (method === "getChatAttachmentComposer") {
           if (attempt === 0) throw new Error("offline");
           return emptyComposer() as never;
@@ -854,7 +835,6 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
         nextCursor: null,
       };
     });
-    const states: ChatState[] = [];
     const controls: ChatViewControls[] = [];
     const controller = createChatController({
       clients: makeProvider(client, async () => {
@@ -862,8 +842,7 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
         return client;
       }),
       view: {
-        render(state, next) {
-          states.push(structuredClone(state));
+        render(_state, next) {
           if (next !== undefined) controls.push(structuredClone(next));
         },
       },
@@ -873,7 +852,6 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
     });
 
     await controller.start();
-    expect(states.at(-1)?.session.presence).toBe("unknown");
     expect(controls.at(-1)?.hydration?.status).toBe("failed");
     expect(controls.at(-1)?.attachments?.value).toBeNull();
     expect(controls.at(-1)?.planCreation?.loaded).toBe(true);
@@ -881,13 +859,11 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
     calls.length = 0;
     await controller.retryDecision();
 
-    expect(states.at(-1)?.session.presence).toBe("present");
     expect(controls.at(-1)?.hydration?.status).toBe("ready");
     expect(controls.at(-1)?.attachments?.value).toEqual(emptyComposer());
     expect(controls.at(-1)?.decisionLoadError).toBeNull();
     expect(controls.at(-1)?.queueLoadError).toBeNull();
     expect(hydrationReads).toBe(2);
-    expect(calls).toContain("hasSession");
     expect(calls).toContain("getChatAttachmentComposer");
     expect(calls).not.toContain("resumePlanningRequests");
     expect(calls).not.toContain("listPlanningRequests");
@@ -952,7 +928,6 @@ describe("BUG-15: ghost bubble, preview epoch stomp, and Plan Creation disposed 
       handshake: {} as CoachClient["handshake"],
       call: vi.fn((method) => {
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
         if (method === "getChatQueue") {
           return Promise.resolve({ schemaVersion: 1, revision: 0, items: [] }) as never;
         }
@@ -1230,7 +1205,6 @@ describe("Recovery and drain race guards", () => {
             ],
           }) as never;
         }
-        if (method === "hasSession") return Promise.resolve({ hasSession: true }) as never;
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
         if (method === "getTranscriptPage") {
@@ -1315,7 +1289,6 @@ describe("Recovery and drain race guards", () => {
           return Promise.resolve({ schemaVersion: 1, revision: rev, items: currentItems }) as never;
         }
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
         if (method === "getTranscriptPage") {
@@ -1379,7 +1352,6 @@ describe("Recovery and drain race guards", () => {
           }) as never;
         }
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
         if (method === "getTranscriptPage") {
@@ -1438,7 +1410,6 @@ describe("a sent queued message leaves Queued messages", () => {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn((method, _request, callOptions) => {
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
         if (method === "listPlanningRequests") {
@@ -1587,7 +1558,6 @@ describe("a sent queued message leaves Queued messages", () => {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn((method, _request, callOptions) => {
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: true }) as never;
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
         if (method === "listPlanningRequests") {

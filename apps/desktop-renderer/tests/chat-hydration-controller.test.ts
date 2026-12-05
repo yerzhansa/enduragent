@@ -51,7 +51,6 @@ function emptyAttachmentComposer() {
 }
 
 function coachClient(input: {
-  readonly hasSession?: boolean;
   readonly chat?: (
     options: CoachClientCallOptions<"chat"> | undefined,
   ) => Promise<{ text: string }>;
@@ -70,9 +69,6 @@ function coachClient(input: {
   return {
     handshake: {} as CoachClient["handshake"],
     call: vi.fn((method, request, options) => {
-      if (method === "hasSession") {
-        return Promise.resolve({ hasSession: input.hasSession ?? false }) as never;
-      }
       if (method === "getCoachDecision") {
         return Promise.resolve({ decision: null }) as never;
       }
@@ -173,9 +169,9 @@ function subject(input: {
 }
 
 describe("chat controller transcript hydration", () => {
-  it("defers transcript and session hydration until chat becomes available", async () => {
+  it("defers transcript hydration until chat becomes available", async () => {
     let ready = false;
-    const client = coachClient({ hasSession: true });
+    const client = coachClient({});
     const readTranscriptPage = vi.fn(async () => transcriptPage("turn-1"));
     const { controller, states } = subject({
       client,
@@ -196,22 +192,18 @@ describe("chat controller transcript hydration", () => {
       expect(readTranscriptPage).toHaveBeenCalledTimes(1);
       expect(states.at(-1)?.messages).toHaveLength(2);
     });
-    expect(client.call).toHaveBeenCalledTimes(5);
-    expect(client.call).toHaveBeenCalledWith("hasSession", { chatId: "desktop" });
+    expect(client.call).toHaveBeenCalledTimes(4);
     expect(client.call).toHaveBeenCalledWith("getCoachDecision", { chatId: "desktop" });
     expect(client.call).toHaveBeenCalledWith("listPlanningRequests", { chatId: "desktop" });
     expect(client.call).not.toHaveBeenCalledWith("resumePlanningRequests", {});
   });
 
   it("renders the first persisted page alongside a still-pending live readiness probe", async () => {
-    const session = deferred<{ hasSession: boolean }>();
+    const attachments = deferred<ReturnType<typeof emptyAttachmentComposer>>();
     const client = coachClient({});
     vi.mocked(client.call).mockImplementation((method) => {
-      if (method === "hasSession") return session.promise as never;
       if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-      if (method === "getChatAttachmentComposer") {
-        return Promise.resolve(emptyAttachmentComposer()) as never;
-      }
+      if (method === "getChatAttachmentComposer") return attachments.promise as never;
       if (method === "getChatQueue")
         return Promise.resolve({ schemaVersion: 1, revision: 0, items: [] }) as never;
       if (method === "listPlanningRequests") {
@@ -231,7 +223,7 @@ describe("chat controller transcript hydration", () => {
       { id: "history:athlete:turn-1", historical: true },
       { id: "history:coach:turn-1", historical: true },
     ]);
-    session.resolve({ hasSession: true });
+    attachments.resolve(emptyAttachmentComposer());
     await readiness;
   });
 

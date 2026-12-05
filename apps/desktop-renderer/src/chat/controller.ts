@@ -985,19 +985,6 @@ export function createChatController(input: {
       ),
     );
 
-  const runSessionProbe = async (client?: DesktopCoachClient): Promise<void> => {
-    const probeEpoch = epoch;
-    try {
-      const activeClient = client ?? (await input.clients.getClient());
-      const result = await activeClient.call("hasSession", { chatId: DESKTOP_CHAT_ID });
-      if (disposed || epoch !== probeEpoch) return;
-      bootProbes.session = "succeeded";
-      reduce({ type: "session-probe", hasSession: result.hasSession });
-    } catch {
-      if (bootProbes.session !== "succeeded") bootProbes.session = "failed";
-    }
-  };
-
   const receiveAdmissions = (
     results: readonly AttachmentAdmissionReadModel[],
     generation = attachmentGeneration,
@@ -1427,9 +1414,6 @@ export function createChatController(input: {
         render();
       });
       tasks.push(loadTask);
-    }
-    if (bootProbes.session !== "succeeded") {
-      tasks.push(runSessionProbe());
     }
     if (bootProbes.queue !== "succeeded") {
       queueLoadTask = (async () => {
@@ -2579,7 +2563,6 @@ export function createChatController(input: {
           const [loaded] = await Promise.all([refreshDecision(client), refreshQueue(client)]);
           const recoveryTasks: Promise<unknown>[] = [];
           if (hydration.status === "failed") recoveryTasks.push(hydrator.retry());
-          if (bootProbes.session === "failed") recoveryTasks.push(runSessionProbe(client));
           if (bootProbes.attachments === "failed") {
             recoveryTasks.push(refreshAttachments(client, attachmentGeneration));
           }

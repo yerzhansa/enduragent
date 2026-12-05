@@ -14,10 +14,8 @@ export const CHAT_RESPONSE_STOPPED_COPY = "Response stopped. Your partial respon
 export const QUEUED_MESSAGE_SEPARATOR = "\n\n";
 
 export type ChatStatus = "idle" | "streaming" | "interrupted";
-export type SessionPresence = "unknown" | "absent" | "present";
 
 export interface ChatSessionState {
-  readonly presence: SessionPresence;
   readonly announcement: string | null;
 }
 
@@ -91,7 +89,6 @@ export const EMPTY_CHAT_STATE: ChatState = {
   progress: null,
   queued: [],
   session: {
-    presence: "unknown",
     announcement: null,
   },
 };
@@ -129,7 +126,6 @@ export type ChatAction =
   | { readonly type: "enqueue"; readonly id: string; readonly text: string }
   | { readonly type: "remove-queued"; readonly id: string }
   | { readonly type: "dequeue-group" }
-  | { readonly type: "session-probe"; readonly hasSession: boolean }
   | { readonly type: "announce"; readonly announcement: string | null };
 
 function current(state: ChatState, requestKey: number): ActiveTurn | null {
@@ -356,7 +352,6 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
         ...state,
         status: "idle",
         progress: null,
-        session: { ...state.session, presence: "present" },
         activeTurn: { ...active, error: null },
         messages: updateAssistant(state, active, active.finalText, "complete"),
       };
@@ -519,18 +514,6 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
     case "dequeue-group": {
       const group = nextDrainGroup(state);
       return group === null ? state : { ...state, queued: state.queued.slice(group.size) };
-    }
-    case "session-probe": {
-      if (!action.hasSession && state.session.presence === "present") {
-        return state;
-      }
-      return {
-        ...state,
-        session: {
-          ...state.session,
-          presence: action.hasSession ? "present" : "absent",
-        },
-      };
     }
     case "announce":
       return action.announcement === state.session.announcement

@@ -172,7 +172,6 @@ function subject(
       };
     }
     if (method === "stopChat") return { stopped: true };
-    if (method === "hasSession") return { hasSession: false };
     throw new TypeError(method);
   });
   const client: CoachClient = {
