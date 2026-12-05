@@ -38,6 +38,7 @@ import {
   MAX_RECORD_BYTES,
   occurredAtOf,
   TIMELINE_CHAT_ID,
+  turnEntryId,
   type TimelineContentRecord,
 } from "./records.js";
 
@@ -321,6 +322,14 @@ export class SqliteConversationStore {
     return decision;
   }
 
+  private async nextTurnEntryId(turnId: string): Promise<string> {
+    let attempt = 1;
+    while ((await this.options.repository.readEntry(turnEntryId(turnId, attempt))) !== undefined) {
+      attempt += 1;
+    }
+    return turnEntryId(turnId, attempt);
+  }
+
   private async insert(
     record: TimelineContentRecord,
     lines: readonly SessionLine[] | null,
@@ -336,7 +345,10 @@ export class SqliteConversationStore {
     await repository.transaction(async () => {
       const [seq] = await repository.insertEntries([
         {
-          id: entryIdOf(record),
+          id:
+            record.kind === "turn-completed" || record.kind === "turn-interrupted"
+              ? await this.nextTurnEntryId(record.turnId)
+              : entryIdOf(record),
           kind: entryKindOf(record),
           occurredAtMs,
           localDay: localDayFormatter(this.options.timezone())(occurredAtMs),

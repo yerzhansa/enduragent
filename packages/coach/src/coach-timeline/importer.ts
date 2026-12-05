@@ -89,17 +89,17 @@ async function verify(
     const entry = await repository.readEntry(ref);
     if (entry?.kind !== "legacy-boundary") throw new TimelineImportError("boundary_unresolved");
   }
-  const entries = await repository.readEntriesById(plan.turnRecords.map((record) => record.turnId));
+  const entries = await repository.readEntriesById(plan.turns.map((turn) => turn.id));
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
-  for (const record of plan.turnRecords) {
-    const entry = byId.get(record.turnId);
+  for (const turn of plan.turns) {
+    const entry = byId.get(turn.id);
     if (entry === undefined) throw new TimelineImportError("turn_missing");
-    if (turnHash(JSON.parse(entry.displayJson) as TranscriptTurnRecord) !== turnHash(record)) {
+    if (turnHash(JSON.parse(entry.displayJson) as TranscriptTurnRecord) !== turnHash(turn.record)) {
       throw new TimelineImportError("turn_hash_mismatch");
     }
   }
   const written = await repository.countEntriesOfKinds(["turn", "turn-interrupted"], "migrated");
-  if (written !== plan.turnRecords.length) throw new TimelineImportError("turn_count_mismatch");
+  if (written !== plan.turns.length) throw new TimelineImportError("turn_count_mismatch");
 }
 
 async function writePlan(input: CoachTimelineImportInput, plan: ImportPlan, modelScope: boolean) {
@@ -176,7 +176,7 @@ export async function importCoachTimeline(
         modelScope,
       });
       await writePlan(input, plan, modelScope);
-      await verify(input, plan, new Set(plan.turnRecords.map((record) => record.turnId)));
+      await verify(input, plan, new Set(plan.turns.map((turn) => turn.record.turnId)));
       await repository.recordMigration({
         ...base,
         status: "done",
