@@ -3,6 +3,7 @@ import type {
   MorningCheckWriterFacts,
   WeekReviewWriterFacts,
 } from "@enduragent/engine/coach-text-writer";
+import { ConversationCompactionScheduler } from "@enduragent/engine";
 import { encodeIcuCopy } from "@enduragent/engine/calendar";
 import {
   createPlanCalendarMirrorRepository,
@@ -76,6 +77,10 @@ export async function proactiveHarness(
   let rejected = false;
   const conversation = await SqliteConversationStore.open({
     repository: createCoachTimelineRepository(store),
+    compaction: new ConversationCompactionScheduler({
+      localDay: () => "1998-03-09",
+      onError: () => undefined,
+    }),
     timezone: () => TIMEZONE,
     now: () => now,
   });

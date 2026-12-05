@@ -1,32 +1,91 @@
 import { msg } from "@enduragent/i18n";
 import type {
+  ConversationMigrationRpcResult,
   GetTimelinePageRpcParams,
   GetTimelinePageRpcResult,
   TimelineAnchor,
   TimelinePageItem,
   TranscriptPageEntry,
 } from "@enduragent/coach-contract";
-import type { ChatTranscriptMessage } from "../turn-state";
+import type { ChatState, ChatTranscriptMessage } from "../turn-state";
+import type { ConversationMigrationView } from "./controller-helpers";
 
 export const TIMELINE_PAGE_LIMIT = 25;
 const MAX_NEWER_PAGES = 8;
 export const TRANSCRIPT_HYDRATION_FAILURE_COPY = msg("chat.history.failure");
 
 export type TranscriptHydrationStatus = "idle" | "loading" | "ready" | "failed";
-export type TranscriptHydrationChange = "none" | "initial" | "prepend" | "append" | "clear";
+export type TranscriptHydrationChange =
+  | "none"
+  | "initial"
+  | "prepend"
+  | "append"
+  | "window"
+  | "clear";
+export type TimelineWindowAnchor = Extract<TimelineAnchor, { readonly kind: "around" | "day" }>;
 
 export interface TranscriptHydrationSnapshot {
   readonly items: readonly TimelinePageItem[];
   readonly entries: readonly TranscriptPageEntry[];
   readonly reachedStart: boolean;
+  readonly reachedEnd: boolean;
   readonly status: TranscriptHydrationStatus;
   readonly revision: number;
   readonly change: TranscriptHydrationChange;
 }
 
+export type TimelinePageReader = (
+  request: GetTimelinePageRpcParams,
+) => Promise<GetTimelinePageRpcResult>;
+
+export interface TimelineHydrationControls {
+  readonly status: TranscriptHydrationStatus;
+  readonly hasEarlier: boolean;
+  readonly hasLater: boolean;
+  readonly revision: number;
+  readonly change: TranscriptHydrationChange;
+  readonly items: readonly TimelinePageItem[];
+}
+
+export function hydrationControls(
+  snapshot: TranscriptHydrationSnapshot,
+): TimelineHydrationControls {
+  const { status, revision, change, items } = snapshot;
+  return {
+    status,
+    hasEarlier: !snapshot.reachedStart,
+    hasLater: !snapshot.reachedEnd,
+    revision,
+    change,
+    items,
+  };
+}
+
+export function withHydratedMessages(
+  state: ChatState,
+  snapshot: TranscriptHydrationSnapshot,
+): ChatState {
+  return snapshot.entries.length === 0
+    ? state
+    : { ...state, messages: mergeHydratedMessages(state.messages, snapshot.entries) };
+}
+
+export function latestHydratedMessageId(
+  state: ChatState,
+  snapshot: TranscriptHydrationSnapshot,
+): string | null {
+  return (
+    mergeHydratedMessages(state.messages, snapshot.entries)
+      .filter((message) => message.role === "athlete" || message.text.length > 0)
+      .at(-1)?.id ?? null
+  );
+}
+
 export interface TranscriptHydrator {
   start(): Promise<void>;
   loadEarlier(): Promise<void>;
+  loadLater(): Promise<void>;
+  loadWindow(anchor: TimelineWindowAnchor): Promise<void>;
   loadNewer(): Promise<void>;
   retry(): Promise<void>;
   reload(): Promise<void>;
@@ -35,15 +94,23 @@ export interface TranscriptHydrator {
 
 interface PageRequest {
   readonly anchor: TimelineAnchor;
-  readonly mode: "initial" | "earlier" | "newer";
+  readonly mode: "initial" | "earlier" | "later" | "window" | "newer";
 }
 
 const LATEST: PageRequest = { anchor: { kind: "latest" }, mode: "initial" };
+const CHANGE_OF_MODE = {
+  initial: "initial",
+  earlier: "prepend",
+  later: "append",
+  window: "window",
+  newer: "append",
+} as const satisfies Record<PageRequest["mode"], TranscriptHydrationChange>;
 
 const EMPTY_HYDRATION: TranscriptHydrationSnapshot = Object.freeze({
   items: Object.freeze([]),
   entries: Object.freeze([]),
   reachedStart: false,
+  reachedEnd: true,
   status: "idle",
   revision: 0,
   change: "none",
@@ -152,7 +219,7 @@ export function mergeHydratedMessages(
 }
 
 export function createTranscriptHydrator(input: {
-  readonly readPage: (request: GetTimelinePageRpcParams) => Promise<GetTimelinePageRpcResult>;
+  readonly readPage: TimelinePageReader;
   readonly onChange: (snapshot: TranscriptHydrationSnapshot) => void;
 }): TranscriptHydrator {
   let snapshot = EMPTY_HYDRATION;
@@ -181,7 +248,8 @@ export function createTranscriptHydrator(input: {
     page: Extract<GetTimelinePageRpcResult, { readonly status: "page" }>,
     mode: PageRequest["mode"],
   ): void => {
-    const known = new Set(mode === "initial" ? [] : snapshot.items.map((item) => item.seq));
+    const replace = mode === "initial" || mode === "window";
+    const known = new Set(replace ? [] : snapshot.items.map((item) => item.seq));
     const incoming = page.items.filter((item) => {
       if (known.has(item.seq)) return false;
       known.add(item.seq);
@@ -194,6 +262,7 @@ export function createTranscriptHydrator(input: {
         {
           items: [...snapshot.items, ...incoming],
           reachedStart: snapshot.items.length === 0 ? page.reachedStart : snapshot.reachedStart,
+          reachedEnd: page.reachedEnd,
           status: "ready",
           change: "append",
         },
@@ -204,10 +273,15 @@ export function createTranscriptHydrator(input: {
     failedRequest = undefined;
     publish(
       {
-        items: mode === "initial" ? incoming : [...incoming, ...snapshot.items],
-        reachedStart: page.reachedStart,
+        items: replace
+          ? incoming
+          : mode === "later"
+            ? [...snapshot.items, ...incoming]
+            : [...incoming, ...snapshot.items],
+        reachedStart: mode === "later" ? snapshot.reachedStart : page.reachedStart,
+        reachedEnd: mode === "earlier" ? snapshot.reachedEnd : page.reachedEnd,
         status: "ready",
-        change: mode === "initial" ? "initial" : "prepend",
+        change: CHANGE_OF_MODE[mode],
       },
       true,
     );
@@ -236,7 +310,10 @@ export function createTranscriptHydrator(input: {
           applyPage(page, request.mode);
           return;
         }
-        publish({ items: [], reachedStart: false, status: "loading", change: "clear" }, true);
+        publish(
+          { items: [], reachedStart: false, reachedEnd: true, status: "loading", change: "clear" },
+          true,
+        );
         failureRequest = LATEST;
         const newest = await input.readPage({ anchor: LATEST.anchor, limit: TIMELINE_PAGE_LIMIT });
         if (!current()) return;
@@ -268,9 +345,24 @@ export function createTranscriptHydrator(input: {
       }
       return load({ anchor: { kind: "before", seq: oldest.seq }, mode: "earlier" });
     },
+    loadLater() {
+      const newest = snapshot.items.at(-1);
+      if (snapshot.status === "failed" || snapshot.reachedEnd || newest === undefined) {
+        return Promise.resolve();
+      }
+      return load({ anchor: { kind: "after", seq: newest.seq }, mode: "later" });
+    },
+    loadWindow(anchor) {
+      generation += 1;
+      task = undefined;
+      failedRequest = undefined;
+      return load({ anchor, mode: "window" });
+    },
     async loadNewer() {
+      const startGeneration = generation;
       for (let pages = 0; pages < MAX_NEWER_PAGES; pages += 1) {
         while (task !== undefined) await task;
+        if (generation !== startGeneration || (pages === 0 && !snapshot.reachedEnd)) return;
         const request = newerRequest();
         if (request === null || disposed) return;
         newerReachedEnd = true;
@@ -292,6 +384,52 @@ export function createTranscriptHydrator(input: {
       disposed = true;
       task = undefined;
       failedRequest = undefined;
+    },
+  };
+}
+
+export interface ConversationMigrationPort {
+  readonly read: () => Promise<ConversationMigrationRpcResult>;
+  readonly retry: () => Promise<ConversationMigrationRpcResult>;
+}
+
+export interface ConversationMigration {
+  view(): ConversationMigrationView;
+  load(): Promise<void>;
+  retry(): Promise<boolean>;
+}
+
+export function createConversationMigration(
+  port: ConversationMigrationPort | undefined,
+  onChange: () => unknown,
+): ConversationMigration {
+  let view: ConversationMigrationView = "ok";
+  let read = false;
+  const settle = (next: ConversationMigrationView): void => {
+    view = next;
+    onChange();
+  };
+  return {
+    view: () => view,
+    async load() {
+      if (read || port === undefined) return;
+      try {
+        const result = await port.read();
+        read = true;
+        settle(result.status === "failed" ? "failed" : "ok");
+      } catch {
+        read = false;
+      }
+    },
+    async retry() {
+      if (view !== "failed" || port === undefined) return false;
+      settle("retrying");
+      const moved = await port.retry().then(
+        (result) => result.status !== "failed",
+        () => false,
+      );
+      settle(moved ? "ok" : "failed");
+      return moved;
     },
   };
 }

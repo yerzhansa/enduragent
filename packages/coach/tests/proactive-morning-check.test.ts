@@ -1,5 +1,6 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { morningCheckCardId, type MorningCheckCard } from "@enduragent/coach-contract";
+import { ConversationCompactionScheduler } from "@enduragent/engine";
 import type { MorningCheckWriterFacts } from "@enduragent/engine/coach-text-writer";
 import { createPlanRepository, type PlanWorkoutRecord } from "@enduragent/kernel/planning";
 import { createCoachTimelineRepository, runMigrations } from "@enduragent/kernel/store";
@@ -63,6 +64,10 @@ async function harness(
   const timers: { run: () => void; dueAt: number }[] = [];
   const conversation = await SqliteConversationStore.open({
     repository: createCoachTimelineRepository(store),
+    compaction: new ConversationCompactionScheduler({
+      localDay: () => "1998-03-11",
+      onError: () => undefined,
+    }),
     timezone: () => TIMEZONE,
     now: () => now,
   });

@@ -1101,6 +1101,7 @@ describe("local coach composition", () => {
       "classifyFailure",
       "coachDecisions",
       "config",
+      "conversationSearch",
       "extractRetryAfterMs",
       "getAccessToken",
       "language",
@@ -1139,14 +1140,14 @@ describe("local coach composition", () => {
       timezone: "UTC",
       dailyCapUsd: 0.5,
     });
-    received!.ports.transcriptWriter.appendCompletedTurn({
+    await received!.ports.transcriptWriter.appendCompletedTurn({
       chatId: "other",
       turnId: "other-turn",
       completedAt: "1998-07-06T00:00:00.000Z",
       athleteText: "a",
       coachText: "b",
     });
-    received!.ports.transcriptWriter.appendCompletedTurn({
+    await received!.ports.transcriptWriter.appendCompletedTurn({
       chatId: "desktop",
       turnId: "desktop-turn",
       completedAt: "1998-07-06T00:00:01.000Z",
@@ -1154,28 +1155,12 @@ describe("local coach composition", () => {
       coachText: "d",
     });
     await expect(
-      lifecycle.operations.getTranscriptPage({ cursor: null, limit: 25 }),
+      lifecycle.operations.getTimelinePage!({ anchor: { kind: "latest" }, limit: 25 }),
     ).resolves.toMatchObject({
       status: "page",
-      turns: [{ turnId: "desktop-turn" }],
-      nextCursor: null,
-    });
-    await expect(lifecycle.operations.listArchivedConversations({})).resolves.toEqual({
-      schemaVersion: 1,
-      conversations: [],
-      truncated: false,
-    });
-    await expect(
-      lifecycle.operations.getArchivedTranscriptPage({
-        boundaryRef: "d".repeat(64),
-        cursor: null,
-        limit: 25,
-      }),
-    ).resolves.toEqual({
-      schemaVersion: 1,
-      status: "restart-required",
-      turns: [],
-      nextCursor: null,
+      items: [{ entry: { kind: "turn", turnId: "desktop-turn" } }],
+      reachedStart: true,
+      reachedEnd: true,
     });
     await lifecycle.close();
   });
@@ -1233,51 +1218,6 @@ describe("local coach composition", () => {
     });
     const resumed = await lifecycle.operations.listPlanningRequests?.({ chatId: "desktop" });
     expect(resumed?.planCreation?.creationId).toBe(opened?.planCreation?.creationId);
-    await lifecycle.close();
-  });
-
-  it("deletes one archived Desktop conversation through the application operation", async () => {
-    const home = await freshHome();
-    seedLegacyDesktopChat(home.root, [
-      { turnId: "turn-first", completedAt: "1998-07-06T00:00:01.000Z", reset: true },
-      { turnId: "turn-second", completedAt: "1998-07-06T00:00:02.000Z", reset: true },
-    ]);
-    const { lifecycle } = await composeWithCapturedEngineInput(home);
-    const archive = await lifecycle.operations.listArchivedConversations({});
-    const firstBoundary = await Promise.all(
-      archive.conversations.map(async (conversation) => ({
-        boundaryRef: conversation.boundaryRef,
-        page: await lifecycle.operations.getArchivedTranscriptPage({
-          boundaryRef: conversation.boundaryRef,
-          cursor: null,
-          limit: 25,
-        }),
-      })),
-    ).then((entries) =>
-      entries.find(({ page }) => page.turns.some((turn) => turn.turnId === "turn-first")),
-    );
-    if (firstBoundary === undefined) throw new Error("Expected the first archived conversation.");
-
-    await expect(
-      lifecycle.operations.deleteArchivedConversation({
-        boundaryRef: firstBoundary.boundaryRef,
-      }),
-    ).resolves.toEqual({ schemaVersion: 1, status: "deleted" });
-    await expect(
-      lifecycle.operations.deleteArchivedConversation({
-        boundaryRef: firstBoundary.boundaryRef,
-      }),
-    ).resolves.toEqual({ schemaVersion: 1, status: "not-found" });
-    await expect(lifecycle.operations.listArchivedConversations({})).resolves.toMatchObject({
-      conversations: [{ turnCount: 1 }],
-    });
-    await expect(
-      lifecycle.operations.getArchivedTranscriptPage({
-        boundaryRef: firstBoundary.boundaryRef,
-        cursor: null,
-        limit: 25,
-      }),
-    ).resolves.toMatchObject({ status: "restart-required", turns: [] });
     await lifecycle.close();
   });
 
@@ -3378,18 +3318,17 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
         chat: await storedChat(),
         timeline: await store.all("SELECT * FROM coach_timeline_entry ORDER BY seq"),
       });
-      const archive = await lifecycle.operations.listArchivedConversations({});
-      expect(archive.conversations).toHaveLength(1);
-      const boundaryRef = archive.conversations[0]?.boundaryRef;
-      if (boundaryRef === undefined) throw new TypeError("Archived Chat is unavailable");
-      const archivedPage = await lifecycle.operations.getArchivedTranscriptPage({
-        boundaryRef,
-        cursor: null,
+      const timelinePage = await lifecycle.operations.getTimelinePage!({
+        anchor: { kind: "latest" },
         limit: 25,
       });
-      const currentPage = await lifecycle.operations.getTranscriptPage({ cursor: null, limit: 25 });
-      expect(archivedPage.turns).toHaveLength(1);
-      expect(currentPage.turns).toHaveLength(2);
+      expect(
+        timelinePage.status === "page"
+          ? timelinePage.items.map(({ entry }) =>
+              entry.kind === "turn" ? entry.turnId : entry.kind,
+            )
+          : timelinePage.status,
+      ).toEqual(["archived-discard-turn", "current-discard-turn"]);
       const before = await unrelated();
       expect(before.plans).toHaveLength(2);
       expect(before.planningPlans.map((row) => row.status)).toEqual(["active", "closed"]);
@@ -3453,17 +3392,9 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
         listener: inertWriterProtocolListener,
       });
       expect(await unrelated()).toEqual(before);
-      expect(await lifecycle.operations.getTranscriptPage({ cursor: null, limit: 25 })).toEqual(
-        currentPage,
-      );
-      expect(await lifecycle.operations.listArchivedConversations({})).toEqual(archive);
       expect(
-        await lifecycle.operations.getArchivedTranscriptPage({
-          boundaryRef,
-          cursor: null,
-          limit: 25,
-        }),
-      ).toEqual(archivedPage);
+        await lifecycle.operations.getTimelinePage!({ anchor: { kind: "latest" }, limit: 25 }),
+      ).toEqual(timelinePage);
       expect(
         await lifecycle.operations.listPlanningRequests?.({ chatId: "desktop" }),
       ).toMatchObject({ planCreation: null });

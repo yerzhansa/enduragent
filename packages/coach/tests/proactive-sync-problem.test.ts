@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { rmSync } from "node:fs";
 import { syncProblemCardId } from "@enduragent/coach-contract";
+import { ConversationCompactionScheduler } from "@enduragent/engine";
 import { createCoachTimelineRepository } from "@enduragent/kernel/store";
 import { cardResolvedEntryId } from "../src/coach-timeline/card-records.js";
 import { createCoachCards } from "../src/coach-timeline/cards.js";
@@ -130,6 +131,10 @@ describe("a sync on the real store runtime", () => {
         const cards = createCoachCards({
           conversation: await SqliteConversationStore.open({
             repository: createCoachTimelineRepository(store),
+            compaction: new ConversationCompactionScheduler({
+              localDay: () => "1998-03-09",
+              onError: () => undefined,
+            }),
             timezone: () => "UTC",
             now: () => clock.now,
           }),

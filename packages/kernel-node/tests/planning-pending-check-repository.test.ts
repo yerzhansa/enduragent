@@ -495,7 +495,7 @@ VALUES (?,?,1,NULL,'migration',NULL,'{"weeks":[]}',?,?,'pending-check-test',?,0)
         {
           sink: createSqliteImportSink(destination),
           presence: { hasArtifact: async () => true },
-          targetUserVersion: 47,
+          targetUserVersion: 49,
           ...webCryptoExportEnv,
         },
         { container: built.container },

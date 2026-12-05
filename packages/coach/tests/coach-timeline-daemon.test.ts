@@ -14,7 +14,11 @@ import {
   LATEST_SCHEMA_VERSION,
   SCHEDULER_SCHEMA_VERSION,
 } from "@enduragent/kernel/reference/schemas";
-import { createPhysicalRequestLedger, runMigrations } from "@enduragent/kernel/store";
+import {
+  createCoachTimelineRepository,
+  createPhysicalRequestLedger,
+  runMigrations,
+} from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import type { AthleteHome } from "@enduragent/kernel-node/home";
 import { inertWriterProtocolListener } from "@enduragent/kernel-node/lock";
@@ -154,10 +158,19 @@ function stubProvider() {
     release = resolve;
   });
   let hold = false;
+  let searchQuery: string | undefined;
+  const searches: string[] = [];
   const decorator: ModelTransportDecorator = () => ({
     generate: async (request) => {
       if (request.options.caller === "chat") {
         chatRequests.push([...(request.options.messages ?? [])]);
+        const search = request.options.tools?.conversation_search?.execute;
+        if (searchQuery !== undefined && search !== undefined) {
+          const options = { toolCallId: "search", messages: [] };
+          const context = { ...options, experimental_context: request.options.context };
+          searches.push(JSON.stringify(await search({ query: searchQuery }, context)));
+          searchQuery = undefined;
+        }
         if (hold) {
           hold = false;
           markEntered();
@@ -187,11 +200,18 @@ function stubProvider() {
     holdNext: () => {
       hold = true;
     },
+    searchNext: (query: string) => {
+      searchQuery = query;
+    },
+    searches,
   };
 }
 
-async function compose(home: AthleteHome, decorator: ModelTransportDecorator) {
-  const store = openSqliteStorage(":memory:");
+async function compose(
+  home: AthleteHome,
+  decorator: ModelTransportDecorator,
+  store = openSqliteStorage(":memory:"),
+) {
   cleanups.push(() => store.close());
   await runMigrations(store, MIGRATIONS);
   const catalog = readAcceptedInstallationCatalog(home.root) ?? bundledAcceptedCatalog();
@@ -303,5 +323,68 @@ describe("desktop coach timeline in the daemon", () => {
       reachedStart: true,
       reachedEnd: true,
     });
+  }, 30_000);
+});
+
+describe("searching the desktop coach conversation", () => {
+  async function searchable() {
+    const home = migratedHome();
+    const provider = stubProvider();
+    const store = openSqliteStorage(":memory:");
+    const lifecycle = await compose(home, provider.decorator, store);
+    await lifecycle.engine.chat({
+      chatId: "desktop",
+      message: "My left knee aches after the climb.",
+    });
+    const coachSearch = async (query: string) => {
+      provider.searchNext(query);
+      await lifecycle.engine.chat({ chatId: "desktop", message: "Remind me." });
+      return provider.searches.at(-1) ?? "";
+    };
+    const athleteSearch = (query: string) =>
+      lifecycle.operations.searchTimeline!({ query, limit: 50 });
+    return { lifecycle, store, coachSearch, athleteSearch };
+  }
+
+  it("finds desktop words for the coach and the athlete, never another chat's", async () => {
+    const { lifecycle, coachSearch, athleteSearch } = await searchable();
+    await lifecycle.engine.chat({ chatId: "telegram:1", message: "The knee brace arrived." });
+
+    const knee = await coachSearch("knee");
+    expect(knee).toContain("My left knee aches after the climb.");
+    expect(knee).not.toContain("brace");
+    const slept = await coachSearch("slept badly");
+    expect(slept).toContain("Morning, slept badly.");
+    expect(slept).toMatch(/"day":"1998-03-\d\d"/u);
+
+    const found = await athleteSearch("slept bad");
+    if (found.status !== "results") throw new Error("expected results");
+    expect(found).toMatchObject({ total: 1, firstIndex: 0 });
+    const day = found.matches[0]?.localDay ?? "";
+    expect(day).toMatch(/^1998-03-\d\d$/u);
+    expect(await lifecycle.operations.listTimelineDays!({ month: "1998-03" })).toMatchObject({
+      days: expect.arrayContaining([day]),
+      firstDay: expect.stringMatching(/^1998-0[23]-\d\d$/u),
+    });
+  }, 30_000);
+
+  it("never returns what Delete history erased or has started to erase", async () => {
+    const { lifecycle, store, coachSearch, athleteSearch } = await searchable();
+    expect(await coachSearch("slept badly")).toContain("Morning, slept badly.");
+
+    expect(
+      await lifecycle.operations.deleteConversationHistory!({ scope: "older-than-90-days" }),
+    ).toMatchObject({ status: "deleted" });
+    expect(await coachSearch("slept badly")).not.toContain("slept");
+    expect(await athleteSearch("slept badly")).toMatchObject({ total: 0, matches: [] });
+    expect(await coachSearch("knee")).toContain("My left knee aches after the climb.");
+
+    await createCoachTimelineRepository(store).recordErasure({
+      beforeMs: Number.MAX_SAFE_INTEGER,
+      scope: "everything",
+      erasedAtMs: Date.now(),
+    });
+    expect(await coachSearch("knee")).not.toContain("knee");
+    expect(await athleteSearch("knee")).toMatchObject({ total: 0, matches: [] });
   }, 30_000);
 });

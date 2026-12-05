@@ -4,6 +4,7 @@ import {
   rideDebriefCardId,
   type PlanCalendarRpcParams,
 } from "@enduragent/coach-contract";
+import { ConversationCompactionScheduler } from "@enduragent/engine";
 import type { CoachTextFacts } from "@enduragent/engine/coach-text-writer";
 import {
   createPlanRepository,
@@ -74,6 +75,10 @@ async function harness(workouts: readonly PlanWorkoutRecord[] = [planWorkout(1, 
   };
   const conversation = await SqliteConversationStore.open({
     repository: createCoachTimelineRepository(store),
+    compaction: new ConversationCompactionScheduler({
+      localDay: () => "1998-01-14",
+      onError: () => undefined,
+    }),
     timezone: () => "UTC",
     now: () => NOW_MS,
   });

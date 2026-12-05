@@ -8,6 +8,7 @@ export * from "./engine.js";
 export * from "./rpc.js";
 export * from "./coach-card.js";
 export * from "./coach-timeline.js";
+export * from "./timeline-search-text.js";
 export * from "./spend.js";
 export * from "./self-test.js";
 export * from "./handshake.js";

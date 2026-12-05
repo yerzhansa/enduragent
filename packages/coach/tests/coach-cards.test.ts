@@ -4,6 +4,7 @@ import {
   morningCheckCardId,
   type MorningCheckCard,
 } from "@enduragent/coach-contract";
+import { ConversationCompactionScheduler } from "@enduragent/engine";
 import type { Row, SqlStore } from "@enduragent/kernel/store";
 import { createCoachTimelineRepository, runMigrations } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
@@ -58,6 +59,10 @@ async function harness(change?: Row) {
   });
   const conversation = await SqliteConversationStore.open({
     repository: createCoachTimelineRepository(store),
+    compaction: new ConversationCompactionScheduler({
+      localDay: () => "1998-03-11",
+      onError: () => undefined,
+    }),
     timezone: () => "UTC",
     now: () => NOW_MS,
   });
@@ -91,14 +96,6 @@ describe("coach cards in the timeline", () => {
           "[Card 11 Mar 06:40] The app showed the athlete a morning check for today's Sweet spot 3 x 12 (1 h 30 min): HRV 44 ms (-20% vs 28-day median), sleep 5 h 40 min, Form -8. It had no note from you.",
       },
     ]);
-  });
-
-  it("keeps cards out of the legacy transcript page", async () => {
-    const h = await harness();
-    await h.cards.post(morningCheckCardId("1998-03-11"), MORNING);
-
-    const page = await h.conversation.readCurrentConversationPage({ cursor: null, limit: 10 });
-    expect(page).toMatchObject({ status: "page", turns: [] });
   });
 
   it("answers Ride as planned once with a resolved entry, and refuses a day with no card", async () => {

@@ -4,7 +4,10 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ChatQueueSnapshot } from "@enduragent/coach-contract";
-import { createConversationStore, type ConversationStorePort } from "@enduragent/core";
+import type { ConversationStorePort } from "@enduragent/core";
+import { runMigrations, type MigratorStore, type SqlStore } from "@enduragent/kernel/store";
+import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
+import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   launchDesktopFixture,
@@ -12,6 +15,10 @@ import {
   type RunningDesktopFixture,
 } from "./helpers/desktop-fixture.js";
 import { createBaseFixtureScript } from "./helpers/base-fixture-script.js";
+import {
+  openDesktopConversation,
+  type DesktopConversation,
+} from "./helpers/desktop-conversation.js";
 
 const hasLoopback = await new Promise<boolean>((resolveAvailability) => {
   const server = createServer();
@@ -118,11 +125,16 @@ async function captureEvidence(fixture: RunningDesktopFixture, name: string): Pr
 class QueueRecoveryBackend {
   readonly calls: ScriptRequest[] = [];
   readonly script: DesktopFixtureScript;
-  private conversation: ConversationStorePort | undefined;
+  private store: (SqlStore & MigratorStore) | undefined;
+  private desktop: DesktopConversation | undefined;
   private failRemovalRead = false;
   private removalAttempts = 0;
+  private instant = Date.UTC(1998, 7, 24, 8);
 
-  constructor(private readonly conversationDir: string) {
+  constructor(
+    private readonly databasePath: string,
+    private readonly conversationDir: string,
+  ) {
     const base = createBaseFixtureScript();
     this.script = {
       onRequest: async (value) => {
@@ -139,16 +151,8 @@ class QueueRecoveryBackend {
         if (request.method === "listPlanningRequests") {
           return response({ deliveries: [], planCreation: null });
         }
-        if (request.method === "getTranscriptPage") {
-          const cursor = request.params.cursor;
-          const limit = request.params.limit;
-          if ((cursor !== null && typeof cursor !== "string") || typeof limit !== "number") {
-            throw new TypeError("invalid transcript page request");
-          }
-          return response(
-            this.requireConversation().readCurrentConversationPage(chatId, { cursor, limit }),
-          );
-        }
+        const timelineReply = await this.requireDesktop().answer(request);
+        if (timelineReply !== undefined) return timelineReply;
         if (request.method === "removeQueuedChatMessage") {
           const queuedMessageId = String(request.params.queuedMessageId);
           this.removalAttempts += 1;
@@ -166,7 +170,7 @@ class QueueRecoveryBackend {
           if (claimId !== recoveryClaimId) throw new TypeError("unexpected recovery claim");
           const conversation = this.requireConversation();
           conversation.retryChatQueueClaim(chatId, claimId, interruptedTurnId);
-          conversation.appendCompletedTurn({
+          await conversation.appendCompletedTurn({
             chatId,
             turnId: interruptedTurnId,
             completedAt: "1998-08-24T08:05:00.000Z",
@@ -191,7 +195,7 @@ class QueueRecoveryBackend {
           }
           const claimId = "claim-ordinary-recovery";
           conversation.claimChatQueue(chatId, claimId, ordinaryTurnId, [ordinaryQueuedMessageId]);
-          conversation.appendCompletedTurn({
+          await conversation.appendCompletedTurn({
             chatId,
             turnId: ordinaryTurnId,
             completedAt: "1998-08-24T08:10:00.000Z",
@@ -212,7 +216,7 @@ class QueueRecoveryBackend {
           const conversation = this.requireConversation();
           const claimId = "claim-command-recovery";
           conversation.claimChatQueue(chatId, claimId, commandTurnId, [commandQueuedMessageId]);
-          conversation.appendCompletedTurn({
+          await conversation.appendCompletedTurn({
             chatId,
             turnId: commandTurnId,
             completedAt: "1998-08-24T08:15:00.000Z",
@@ -232,18 +236,26 @@ class QueueRecoveryBackend {
 
   async open(): Promise<void> {
     await mkdir(this.conversationDir, { recursive: true, mode: 0o700 });
-    this.conversation = createConversationStore(this.conversationDir, 0, {
-      chatQueueHooks: {
-        afterFileRead: () => {
-          if (!this.failRemovalRead) return;
-          this.failRemovalRead = false;
-          throw new Error("synthetic durable queue removal failure");
+    const store = openSqliteStorage(this.databasePath);
+    await runMigrations(store, MIGRATIONS);
+    this.store = store;
+    this.desktop = await openDesktopConversation({
+      store,
+      root: this.conversationDir,
+      now: () => ++this.instant,
+      jsonl: {
+        chatQueueHooks: {
+          afterFileRead: () => {
+            if (!this.failRemovalRead) return;
+            this.failRemovalRead = false;
+            throw new Error("synthetic durable queue removal failure");
+          },
         },
       },
     });
   }
 
-  establishRecovery(): ChatQueueSnapshot {
+  async establishRecovery(): Promise<ChatQueueSnapshot> {
     const conversation = this.requireConversation();
     conversation.enqueueChatMessage(
       chatId,
@@ -278,7 +290,7 @@ class QueueRecoveryBackend {
     if (conversation.appendInterruptedTurn === undefined) {
       throw new TypeError("Interrupted transcript persistence is unavailable");
     }
-    conversation.appendInterruptedTurn({
+    await conversation.appendInterruptedTurn({
       chatId,
       turnId: interruptedTurnId,
       completedAt: "1998-08-24T08:00:00.000Z",
@@ -289,12 +301,15 @@ class QueueRecoveryBackend {
   }
 
   async reopen(): Promise<void> {
-    this.conversation = undefined;
+    await this.close();
     await this.open();
   }
 
-  close(): void {
-    this.conversation = undefined;
+  async close(): Promise<void> {
+    const store = this.store;
+    this.store = undefined;
+    this.desktop = undefined;
+    if (store !== undefined) await store.close();
   }
 
   snapshot(): ChatQueueSnapshot {
@@ -306,8 +321,12 @@ class QueueRecoveryBackend {
   }
 
   private requireConversation(): ConversationStorePort {
-    if (this.conversation === undefined) throw new TypeError("Conversation store is closed");
-    return this.conversation;
+    return this.requireDesktop().store;
+  }
+
+  private requireDesktop(): DesktopConversation {
+    if (this.desktop === undefined) throw new TypeError("Conversation store is closed");
+    return this.desktop;
   }
 }
 
@@ -383,7 +402,7 @@ async function readQueueSurface(fixture: RunningDesktopFixture) {
 
 afterEach(async () => {
   await Promise.all(fixtures.splice(0).map((fixture) => fixture.close()));
-  backends.splice(0).forEach((backend) => backend.close());
+  await Promise.all(backends.splice(0).map((backend) => backend.close()));
   await Promise.all(
     scratchPaths
       .splice(0)
@@ -399,7 +418,10 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
       async () => {
         const scratch = await mkdtemp(join(await realpath(tmpdir()), "chat-queue-relaunch-"));
         scratchPaths.push(scratch);
-        const backend = new QueueRecoveryBackend(join(scratch, "conversation"));
+        const backend = new QueueRecoveryBackend(
+          join(scratch, "queue.sqlite"),
+          join(scratch, "conversation"),
+        );
         backends.push(backend);
         await backend.open();
 
@@ -431,7 +453,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
 
         let seeded!: ChatQueueSnapshot;
         await fixture.relaunch(async () => {
-          seeded = backend.establishRecovery();
+          seeded = await backend.establishRecovery();
           await backend.reopen();
         });
         expect(seeded).toMatchObject({

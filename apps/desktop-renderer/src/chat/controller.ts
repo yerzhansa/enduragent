@@ -24,9 +24,6 @@ import {
   type PlanCreationAnswerInput,
   type PlanCreationAnswerSummary,
   type PlanCreationCardModel,
-  type ConversationMigrationRpcResult,
-  type GetTimelinePageRpcParams,
-  type GetTimelinePageRpcResult,
   type TurnEvent,
 } from "@enduragent/coach-contract";
 import {
@@ -71,7 +68,6 @@ import {
   type ActiveStopRequest,
   type ChatAppendDelta,
   type ChatController,
-  type ConversationMigrationView,
   type ChatQueueCall,
   type ChatRun,
   type ChatView,
@@ -99,8 +95,13 @@ import { reduceChatState } from "./message-state";
 import {
   createTranscriptHydrator,
   emptyTranscriptHydration,
-  mergeHydratedMessages,
+  latestHydratedMessageId,
   readEmptyTimeline,
+  createConversationMigration,
+  hydrationControls,
+  withHydratedMessages,
+  type ConversationMigrationPort,
+  type TimelinePageReader,
 } from "./hydration";
 import { COACH_RESPONSE_CODE_UNIT_LIMIT, COACH_TURN_EVENT_LIMIT } from "./limits";
 import { createAttachmentDraftSaver } from "./failed-draft-save";
@@ -117,11 +118,8 @@ export function createChatController(input: {
   readonly publishPlanChange?: (next: PlanChangeSurfaceState) => void;
   readonly refreshPlanLibrary?: () => Promise<void>;
   readonly openChat?: () => void;
-  readonly readTimelinePage?: (
-    request: GetTimelinePageRpcParams,
-  ) => Promise<GetTimelinePageRpcResult>;
-  readonly readConversationMigration?: () => Promise<ConversationMigrationRpcResult>;
-  readonly retryConversationMigration?: () => Promise<ConversationMigrationRpcResult>;
+  readonly readTimelinePage?: TimelinePageReader;
+  readonly migration?: ConversationMigrationPort;
   readonly canChat?: () => boolean;
   readonly initialQueueSnapshot?: ChatQueueSnapshot;
   readonly nativeAttachments?: {
@@ -138,8 +136,7 @@ export function createChatController(input: {
           snapshot: input.initialQueueSnapshot,
         });
   let hydration = emptyTranscriptHydration();
-  let migration: ConversationMigrationView = "ok";
-  let migrationRead = false;
+  const migration = createConversationMigration(input.migration, () => !disposed && render());
   let sequence = 0;
   let disposed = false;
   let activeTask: Promise<void> | undefined;
@@ -235,58 +232,47 @@ export function createChatController(input: {
   const render = (appendDelta?: ChatAppendDelta): void => {
     if (disposed) return;
     reportBestEffortSync("desktop-chat-view-render-failed", () => {
-      input.view.render(
-        hydration.entries.length === 0
-          ? state
-          : { ...state, messages: mergeHydratedMessages(state.messages, hydration.entries) },
-        {
-          workBlocked: !queueLoaded,
-          decisionLoading: !decisionLoaded,
-          decisionLoadError,
-          queueLoadError,
-          queueMutationError,
-          attachments: {
-            value: attachmentSurface,
-            admissions: attachmentAdmissions,
-            busy: attachmentBusyTokens.size > 0,
-            draftError: draftSaver?.error() ?? null,
-            error: attachmentError,
-          },
-          sentHandoffMessageIds,
-          planCreationLoadError,
-          planCreationLoading: planCreationLoadTask !== undefined,
-          planCreation: {
-            value: planCreation,
-            loaded: planCreationLoaded,
-            busy: planCreationBusy,
-            error: planCreationError,
-            paused: planCreationPaused,
-            editingKey: planCreationEditingKey,
-            focusRevision: planCreationFocusRevision,
-            discardConfirmationOpen: planCreationDiscardConfirmationOpen,
-            activateConfirmationOpen: planCreationActivateConfirmationOpen,
-            activePlanKnowledge,
-            discardEvents: planCreationDiscardEvents,
-            notice: planCreationNotice,
-            focusRequest: planCreationFocusRequest,
-          },
-          ...(appendDelta === undefined ? {} : { appendDelta }),
-          migration,
-          hydration: {
-            status: hydration.status,
-            hasEarlier: !hydration.reachedStart,
-            revision: hydration.revision,
-            change: hydration.change,
-            items: hydration.items,
-          },
-          decision: {
-            value: decision,
-            phase: decisionPhase,
-            answerLabel: decisionAnswerLabel,
-            error: decisionError,
-          },
+      input.view.render(withHydratedMessages(state, hydration), {
+        workBlocked: !queueLoaded,
+        decisionLoading: !decisionLoaded,
+        decisionLoadError,
+        queueLoadError,
+        queueMutationError,
+        attachments: {
+          value: attachmentSurface,
+          admissions: attachmentAdmissions,
+          busy: attachmentBusyTokens.size > 0,
+          draftError: draftSaver?.error() ?? null,
+          error: attachmentError,
         },
-      );
+        sentHandoffMessageIds,
+        planCreationLoadError,
+        planCreationLoading: planCreationLoadTask !== undefined,
+        planCreation: {
+          value: planCreation,
+          loaded: planCreationLoaded,
+          busy: planCreationBusy,
+          error: planCreationError,
+          paused: planCreationPaused,
+          editingKey: planCreationEditingKey,
+          focusRevision: planCreationFocusRevision,
+          discardConfirmationOpen: planCreationDiscardConfirmationOpen,
+          activateConfirmationOpen: planCreationActivateConfirmationOpen,
+          activePlanKnowledge,
+          discardEvents: planCreationDiscardEvents,
+          notice: planCreationNotice,
+          focusRequest: planCreationFocusRequest,
+        },
+        ...(appendDelta === undefined ? {} : { appendDelta }),
+        migration: migration.view(),
+        hydration: hydrationControls(hydration),
+        decision: {
+          value: decision,
+          phase: decisionPhase,
+          answerLabel: decisionAnswerLabel,
+          error: decisionError,
+        },
+      });
     });
     scheduleDrainIfEligible();
   };
@@ -938,10 +924,7 @@ export function createChatController(input: {
       if (!actionFocusRequested) planCreationFocusRevision += 1;
     }
   };
-  const latestMessageId = (): string | null =>
-    mergeHydratedMessages(state.messages, hydration.entries)
-      .filter((message) => message.role === "athlete" || message.text.length > 0)
-      .at(-1)?.id ?? null;
+  const latestMessageId = (): string | null => latestHydratedMessageId(state, hydration);
   const requestPlanCreationFocus = (
     target: "discard" | "activate" | "edit" | "start" | "change" | "composer",
   ): void => {
@@ -1394,22 +1377,7 @@ export function createChatController(input: {
     } else if (hydration.status === "failed") {
       tasks.push(hydrator.retry());
     }
-    if (!migrationRead && input.readConversationMigration !== undefined) {
-      const read = input.readConversationMigration;
-      tasks.push(
-        (async () => {
-          try {
-            const result = await read();
-            if (disposed) return;
-            migrationRead = true;
-            migration = result.status === "failed" ? "failed" : "ok";
-            render();
-          } catch {
-            migrationRead = false;
-          }
-        })(),
-      );
-    }
+    tasks.push(migration.load());
     if (bootProbes.decision !== "succeeded") {
       decisionLoaded = false;
       decisionLoadError = null;
@@ -2564,35 +2532,16 @@ export function createChatController(input: {
         },
       );
     },
-    loadEarlier() {
-      return hydrator.loadEarlier();
-    },
-    loadNewer() {
-      return hydrator.loadNewer();
-    },
-    retryHydration() {
-      return hydrator.retry();
-    },
+    loadEarlier: () => hydrator.loadEarlier(),
+    timeline: hydrator,
+    retryHydration: () => hydrator.retry(),
     async retryMigration() {
-      const retry = input.retryConversationMigration;
-      if (disposed || migration !== "failed" || retry === undefined) return;
-      migration = "retrying";
-      render();
-      let moved = false;
-      try {
-        moved = (await retry()).status !== "failed";
-      } catch {
-        moved = false;
-      }
-      if (disposed) return;
-      migration = moved ? "ok" : "failed";
-      render();
-      if (moved) await hydrator.reload();
+      if (await migration.retry()) await hydrator.reload();
     },
-    historyErased() {
-      if (disposed) return Promise.resolve();
-      state = reduceChatState(state, { type: "history-erased" });
-      return hydrator.reload();
+    async historyErased() {
+      if (!disposed) state = reduceChatState(state, { type: "history-erased" });
+      const reread = reportBestEffortAsync("desktop-chat-decision-reload-failed", refreshDecision);
+      await Promise.all([hydrator.reload(), reread]);
     },
     async retryDecision() {
       if (disposed || decisionLoadTask !== undefined) return decisionLoadTask;

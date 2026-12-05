@@ -8,13 +8,10 @@ import {
   PlanIntakePatchSchema,
   PlanReferenceSelectionSchema,
   type CoachDecisionReadModel,
+  type TranscriptPageEntry,
+  type TranscriptPageTurn,
 } from "@enduragent/coach-contract";
-import type {
-  TranscriptDecisionRecord,
-  TranscriptPageEntry,
-  TranscriptPageTurn,
-  TranscriptTurnRecord,
-} from "@enduragent/core";
+import type { TranscriptDecisionRecord, TranscriptTurnRecord } from "@enduragent/core";
 import type { CoachTimelineEntryKind } from "@enduragent/kernel/store";
 
 export const TIMELINE_CHAT_ID = "desktop";
@@ -168,11 +165,12 @@ export function decisionEntryId(
   return `decision:${decisionId}:${part}`;
 }
 
-export function entryIdOf(record: TimelineRecord): string {
+export function turnEntryId(turnId: string, attempt: number): string {
+  return attempt === 1 ? turnId : `${turnId}:attempt:${attempt}`;
+}
+
+export function entryIdOf(record: Exclude<TimelineRecord, TranscriptTurnRecord>): string {
   switch (record.kind) {
-    case "turn-completed":
-    case "turn-interrupted":
-      return record.turnId;
     case "conversation-boundary":
       return record.resetId;
     case "decision-requested":

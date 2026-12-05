@@ -56,7 +56,14 @@ export function publishTimeline(items: readonly TimelinePageItem[]): void {
   });
   const controls: ChatViewControls = {
     workBlocked: false,
-    hydration: { status: "ready", hasEarlier: false, revision: 1, change: "initial", items },
+    hydration: {
+      status: "ready",
+      hasEarlier: false,
+      hasLater: false,
+      revision: 1,
+      change: "initial",
+      items,
+    },
   };
   act(() => adapter.view.render(EMPTY_CHAT_STATE, controls));
 }

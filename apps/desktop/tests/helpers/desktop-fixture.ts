@@ -6,12 +6,19 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import {
+  AnswerCoachCardRpcResultSchema,
+  ConversationHistoryRpcResultSchema,
+  ConversationMigrationRpcResultSchema,
+  DeleteConversationHistoryRpcResultSchema,
   GetPlanningReadModelRpcResultSchema,
+  GetTimelinePageRpcResultSchema,
   ListPlansResultSchema,
+  ListTimelineDaysRpcResultSchema,
   PlanCloseResultSchema,
   PlanChangePreviewResultSchema,
   PlanChangeApplyRpcResultSchema,
   PlanCalendarRpcResultSchema,
+  SearchTimelineRpcResultSchema,
   type PlanCalendarRpcService,
 } from "@enduragent/coach-contract";
 import type {
@@ -416,7 +423,7 @@ export async function launchDesktopFixture(input: {
     },
   };
   const operations: CoachOperations &
-    Pick<CoachTimelineOperations, "getTimelinePage" | "answerCoachCard"> &
+    CoachTimelineOperations &
     PlanningReadOperations &
     PlanningRequestOperations &
     PlanCreationOperations &
@@ -437,35 +444,45 @@ export async function launchDesktopFixture(input: {
         ReturnType<NonNullable<CoachOperations["getSetupStatus"]>>
       >;
     },
-    async getTranscriptPage(request) {
-      return finalFrame(await invoke("getTranscriptPage", request)) as Awaited<
-        ReturnType<CoachOperations["getTranscriptPage"]>
-      >;
-    },
     async getTimelinePage(request) {
-      return finalFrame(await invoke("getTimelinePage", request)) as Awaited<
-        ReturnType<CoachTimelineOperations["getTimelinePage"]>
-      >;
+      return GetTimelinePageRpcResultSchema.parse(
+        finalFrame(await invoke("getTimelinePage", request)),
+      );
+    },
+    async getConversationHistory(request) {
+      return ConversationHistoryRpcResultSchema.parse(
+        finalFrame(await invoke("getConversationHistory", request)),
+      );
+    },
+    async deleteConversationHistory(request) {
+      return DeleteConversationHistoryRpcResultSchema.parse(
+        finalFrame(await invoke("deleteConversationHistory", request)),
+      );
+    },
+    async getConversationMigration(request) {
+      return ConversationMigrationRpcResultSchema.parse(
+        finalFrame(await invoke("getConversationMigration", request)),
+      );
+    },
+    async retryConversationMigration(request) {
+      return ConversationMigrationRpcResultSchema.parse(
+        finalFrame(await invoke("retryConversationMigration", request)),
+      );
+    },
+    async searchTimeline(request) {
+      return SearchTimelineRpcResultSchema.parse(
+        finalFrame(await invoke("searchTimeline", request)),
+      );
+    },
+    async listTimelineDays(request) {
+      return ListTimelineDaysRpcResultSchema.parse(
+        finalFrame(await invoke("listTimelineDays", request)),
+      );
     },
     async answerCoachCard(request) {
-      return finalFrame(await invoke("answerCoachCard", request)) as Awaited<
-        ReturnType<CoachTimelineOperations["answerCoachCard"]>
-      >;
-    },
-    async listArchivedConversations(request) {
-      return finalFrame(await invoke("listArchivedConversations", request)) as Awaited<
-        ReturnType<CoachOperations["listArchivedConversations"]>
-      >;
-    },
-    async getArchivedTranscriptPage(request) {
-      return finalFrame(await invoke("getArchivedTranscriptPage", request)) as Awaited<
-        ReturnType<CoachOperations["getArchivedTranscriptPage"]>
-      >;
-    },
-    async deleteArchivedConversation(request) {
-      return finalFrame(await invoke("deleteArchivedConversation", request)) as Awaited<
-        ReturnType<CoachOperations["deleteArchivedConversation"]>
-      >;
+      return AnswerCoachCardRpcResultSchema.parse(
+        finalFrame(await invoke("answerCoachCard", request)),
+      );
     },
     async configureRuntime(request) {
       return finalFrame(await invoke("configureRuntime", request)) as Awaited<

@@ -2,10 +2,19 @@ import type {
   CoachTimelineOperations,
   ConversationMigrationRpcResult,
 } from "@enduragent/coach-contract";
-import type { ConversationStorePort } from "@enduragent/core";
-import { isSessionLockHeld, withSessionLock } from "@enduragent/engine";
+import {
+  readUsageLedger,
+  type ConversationStorePort,
+  type SubsystemLogger,
+} from "@enduragent/core";
+import {
+  ConversationCompactionScheduler,
+  isSessionLockHeld,
+  withSessionLock,
+  type ConversationSearchPort,
+} from "@enduragent/engine";
 import { createCoachTimelineRepository, type CoachTimelineStore } from "@enduragent/kernel/store";
-import type { ConversationCleanups } from "../archived-conversation-delete.js";
+import type { createPlanningRequestSourceCleanup } from "../planning-request-source-cleanup.js";
 import { createCoachCards, type CoachCards } from "./cards.js";
 import { routeConversationStore } from "./conversation-router.js";
 import {
@@ -19,27 +28,52 @@ import {
   removeExpiredLegacyFiles,
   type CoachTimelineMigrationState,
 } from "./importer.js";
+import { localDayFormatter } from "./model-lines.js";
 import { TIMELINE_CHAT_ID } from "./records.js";
 import { SqliteConversationStore } from "./sqlite-conversation-store.js";
 import { readTimelinePage } from "./timeline-page.js";
+import { createTimelineSearch } from "./timeline-search.js";
 
-export type { ConversationCleanups } from "../archived-conversation-delete.js";
-
-export interface CoachTimelineWiringInput extends ConversationCleanups {
+export interface CoachTimelineWiringInput {
+  readonly withChatStore: <T>(work: (store: ConversationStorePort) => Promise<T>) => Promise<T>;
+  readonly planningCleanup: () => ReturnType<typeof createPlanningRequestSourceCleanup> | undefined;
+  readonly attachmentCleanup: (
+    conversationId: string,
+    attachmentIds: readonly string[],
+  ) => Promise<void>;
   readonly root: string;
   readonly platform: NodeJS.Platform | undefined;
   readonly store: CoachTimelineStore;
   readonly timezone: () => string;
   readonly now: () => number;
+  readonly logger: Pick<SubsystemLogger, "debug">;
+  readonly onCompactionError?: (error: unknown) => void;
+  readonly compactionDebounceMs?: number;
 }
 
 export interface CoachTimelineWiring {
   readonly conversation: SqliteConversationStore;
   readonly cards: CoachCards;
+  readonly compaction: ConversationCompactionScheduler;
   readonly terminalTurnIds: (chatId: string) => ReadonlySet<string> | undefined;
   readonly route: (jsonl: ConversationStorePort) => ConversationStorePort;
   readonly start: () => Promise<CoachTimelineMigrationState>;
+  readonly stop: () => Promise<void>;
   readonly operations: CoachTimelineOperations;
+  readonly conversationSearch: ConversationSearchPort;
+}
+
+const MAINTENANCE_CALLERS: ReadonlySet<string | undefined> = new Set(["compact", "flush"]);
+
+function maintenanceCallsOn(root: string, timezone: string, day: string): number {
+  const localDay = localDayFormatter(timezone);
+  return readUsageLedger(root).lines.filter(
+    (line) =>
+      line.kind === "generate" &&
+      MAINTENANCE_CALLERS.has(line.caller) &&
+      Number.isFinite(line.ts) &&
+      localDay(line.ts) === day,
+  ).length;
 }
 
 function migrationResult(state: CoachTimelineMigrationState): ConversationMigrationRpcResult {
@@ -53,8 +87,22 @@ export async function openCoachTimeline(
 ): Promise<CoachTimelineWiring> {
   const platform = input.platform ?? process.platform;
   const repository = createCoachTimelineRepository(input.store);
+  const compaction = new ConversationCompactionScheduler({
+    localDay: () => localDayFormatter(input.timezone())(input.now()),
+    modelCallsOn: (day) => maintenanceCallsOn(input.root, input.timezone(), day),
+    onError:
+      input.onCompactionError ?? ((error) => console.warn("conversation_compaction_failed", error)),
+    debounceMs: input.compactionDebounceMs,
+  });
   const conversation = await SqliteConversationStore.open({
     repository,
+    timezone: input.timezone,
+    now: input.now,
+    compaction,
+  });
+  const search = createTimelineSearch({
+    store: input.store,
+    timeline: repository,
     timezone: input.timezone,
     now: input.now,
   });
@@ -85,7 +133,10 @@ export async function openCoachTimeline(
     turnRunning: () => isSessionLockHeld(TIMELINE_CHAT_ID),
     queuedMessages: () =>
       input.withChatStore(async (store) => store.getChatQueue(TIMELINE_CHAT_ID).items.length),
-    withLock: lock,
+    withLock: (work) => {
+      compaction.preempt();
+      return lock(work);
+    },
     cleanupPlanningSources: async (target) => {
       const cleanup = input.planningCleanup();
       if (cleanup === undefined) throw new Error("Planning request source cleanup is unavailable.");
@@ -97,6 +148,7 @@ export async function openCoachTimeline(
   return {
     conversation,
     cards,
+    compaction,
     terminalTurnIds: (chatId) =>
       chatId === TIMELINE_CHAT_ID ? conversation.terminalTurnIdSet() : undefined,
     route: (jsonl) => routeConversationStore(jsonl, conversation),
@@ -104,7 +156,13 @@ export async function openCoachTimeline(
       const state = await runImport();
       await resumePendingErasure(erasure);
       await removeExpiredLegacyFiles({ root: input.root, platform, repository, now: input.now });
+      input.logger.debug("coach_timeline_search_ready", { ...(await search.support()) });
+      compaction.request();
       return state;
+    },
+    async stop() {
+      compaction.stop();
+      await compaction.settled();
     },
     operations: {
       getTimelinePage: (request) => readTimelinePage(repository, request),
@@ -116,6 +174,9 @@ export async function openCoachTimeline(
       getConversationMigration: async () => migrationResult(await migrationState()),
       retryConversationMigration: async () => migrationResult(await runImport()),
       answerCoachCard: (request) => cards.answer(request),
+      searchTimeline: search.searchTimeline,
+      listTimelineDays: search.listTimelineDays,
     },
+    conversationSearch: search.conversationSearch,
   };
 }
