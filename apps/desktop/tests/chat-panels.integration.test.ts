@@ -2402,7 +2402,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         onePage: document.querySelectorAll('section[aria-label="Settings"]').length === 1,
         hasEverySection:
           ["Coach", "Conversation and time", "Spending", "Preferences", "Application"].every(
-            (label) => document.querySelectorAll('section[aria-label="' + label + '"]').length === 1,
+            (label) => page.querySelectorAll('section[aria-label="' + label + '"]').length === 1,
           ) &&
           copy.includes("Coach route") &&
           !copy.includes("Training account") &&
