@@ -956,7 +956,7 @@ describe("engine durable chat queue", () => {
     expect(completeQueuedTurn).toHaveBeenCalledTimes(1);
   });
 
-  it("completes a claimed turn and keeps follow-ups when a stale-reset fires mid-turn", async () => {
+  it("completes a claimed turn, keeps follow-ups and keeps the old turns when the desktop crosses the reset hour", async () => {
     const generate = vi.fn(async (request: ModelTransportRequest) => {
       if (request.options.caller === "flush") return generated("Flushed");
       return generated("Fresh reply");
@@ -991,13 +991,13 @@ describe("engine durable chat queue", () => {
     if (engine.settle === undefined) throw new Error("engine.settle is unavailable");
     await engine.settle({ chatId: "desktop" });
 
-    expect(result.response?.text).toBe(
-      "Started a fresh session - earlier conversation is archived, and I still have your key details in memory.\n\nFresh reply",
-    );
+    expect(result.response?.text).toBe("Fresh reply");
     expect(result.snapshot.retryRequired).toBeUndefined();
     expect(result.snapshot.items.map((item) => item.text)).toEqual(["/review"]);
     expect(events.map((event) => event.type)).toEqual(["turn-start", "final-text"]);
     expect(ports.chatStore.load("desktop").messages).toMatchObject([
+      { role: "user", content: "Old question" },
+      { role: "assistant", content: "Old answer" },
       { role: "user", content: expect.stringContaining("Morning check-in") },
       { role: "assistant", content: "Fresh reply" },
     ]);
