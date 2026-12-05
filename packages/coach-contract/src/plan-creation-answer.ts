@@ -5,6 +5,7 @@ import {
   answerCheckResultSchema,
   pendingAnswerCheckSchema,
 } from "./answer-check.js";
+import { PlanCreationFtpChoiceSchema } from "./plan-creation-input.js";
 import {
   PlanCreationCivilDateSchema,
   PlanCreationPlanLengthWeeksSchema,
@@ -24,26 +25,6 @@ export const PLAN_CREATION_ANSWER_KEYS = [
   "restriction",
   "ftp",
 ] as const;
-
-export const PLAN_CREATION_TYPED_FTP_WATTS = { min: 50, max: 600 } as const;
-export const PlanCreationEstimateWattsSchema = z.number().int().min(1).max(9_999);
-export const PlanCreationFtpChoiceSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("eftp"), watts: PlanCreationEstimateWattsSchema }).strict(),
-  z.object({ kind: z.literal("test-first") }).strict(),
-  z
-    .object({
-      kind: z.literal("typed"),
-      watts: z
-        .number()
-        .int()
-        .min(PLAN_CREATION_TYPED_FTP_WATTS.min)
-        .max(PLAN_CREATION_TYPED_FTP_WATTS.max),
-    })
-    .strict(),
-  z.object({ kind: z.literal("by-feel") }).strict(),
-  z.object({ kind: z.literal("intervals-ftp") }).strict(),
-]);
-export type PlanCreationFtpChoice = z.infer<typeof PlanCreationFtpChoiceSchema>;
 
 const PlanCreationWeeklyHoursLimitSchema = z.number().positive().max(168);
 const PlanCreationLongestWorkoutHoursSchema = z.number().positive().max(24);

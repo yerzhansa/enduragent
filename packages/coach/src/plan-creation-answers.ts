@@ -6,7 +6,6 @@ import {
   PlanCreationDraftSchema,
   type PlanCreationAnswerInput,
   type PlanCreationAnswer,
-  type PlanCreationCommitmentRule,
   type PlanCreationPendingCommitment,
   type PlanCreationAnswerSummary,
   type PlanCreationCardModel,
@@ -19,6 +18,7 @@ import {
   type CreationDraftInput,
   type FtpTestPlacement,
 } from "@enduragent/sport-cycling";
+import { availabilityDetail, commitmentsDetail, restrictionDetail } from "./draft-limits.js";
 import {
   ftpQuestion,
   resolveFtpAnswer,
@@ -148,29 +148,6 @@ export function resolvePlanCreationAnswer(
     : answer;
 }
 
-const commitmentRuleDetail = (rule: PlanCreationCommitmentRule): string => {
-  const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-  if (rule.kind === "time-off") {
-    return `Off ${formatCivilDate(rule.start)} to ${formatCivilDate(rule.end)}`;
-  }
-  const day = days[rule.day - 1];
-  if (rule.kind === "weekday-duration") return `${day} · at most ${rule.minutes} min`;
-  if (rule.kind === "weekday-unavailable") return `${day} · unavailable`;
-  return `${day} · no hard training`;
-};
-
-const commitmentRulesDetail = (rules: readonly PlanCreationCommitmentRule[]): string => {
-  let detail = "";
-  for (const [index, rule] of rules.entries()) {
-    const next = [detail, commitmentRuleDetail(rule)].filter(Boolean).join("; ");
-    const remaining = rules.length - index - 1;
-    const suffix = remaining > 0 ? ` · and ${remaining} more` : "";
-    if (next.length + suffix.length > 2_000) return `${detail} · and ${rules.length - index} more`;
-    detail = next;
-  }
-  return detail;
-};
-
 const required = (
   flow: PlanCreationAnswerFlow,
   key: PlanCreationAnswerKey,
@@ -183,8 +160,6 @@ const requireGoal = (flow: PlanCreationAnswerFlow): PlanCreationGoal => {
 
 const eventDateOf = (snapshot: PlanCreationSnapshot, flow: PlanCreationAnswerFlow) =>
   goalEventDate(requireGoal(flow), snapshot.seed?.eventCandidates ?? []);
-
-const hours = (value: number): string => `${value} h`;
 
 const baselineDetail = (baseline: "regular" | "occasional" | "starting-again"): string => {
   if (baseline === "regular") return "Regular";
@@ -215,42 +190,6 @@ const successDetail = (answer: Extract<PlanCreationAnswer, { kind: "success" }>)
   if (answer.success.choice === "finish-fast") return "Finish fast";
   return "Race for a result";
 };
-
-export const availabilityDetail = (
-  answer: Extract<PlanCreationAnswer, { kind: "availability" }>,
-): string => {
-  const limits = `Up to ${hours(answer.weeklyHoursLimit)} a week, longest Workout ${hours(answer.longestWorkoutHours)}`;
-  if (answer.mode === "flexible") {
-    const poolSize = answer.weeklyHoursLimit <= 6 ? 3 : answer.weeklyHoursLimit <= 8 ? 4 : 5;
-    return `${limits}, ${poolSize} Workouts in the flexible pool`;
-  }
-  const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-  const weekdays = [...answer.usableWeekdays]
-    .sort((left, right) => left - right)
-    .map((weekday) => names[weekday - 1])
-    .join(", ");
-  return `${limits}, ${weekdays}`;
-};
-
-export const restrictionDetail = (
-  restriction: Extract<PlanCreationAnswer, { kind: "restriction" }>["restriction"],
-): string => {
-  if (restriction.kind === "none") return "No training restrictions";
-  const end =
-    restriction.endDate === undefined ? "" : ` until ${formatCivilDate(restriction.endDate)}`;
-  if (restriction.kind === "no-training") return `No training${end}`;
-  if (restriction.kind === "no-hard-training") return `No hard training${end}`;
-  return `Maximum Workout duration ${hours(restriction.hours)}${end}`;
-};
-
-export const commitmentsDetail = (
-  commitments: Extract<PlanCreationAnswer, { kind: "commitments" }>["commitments"],
-): string =>
-  commitments.kind === "none"
-    ? "No fixed commitments"
-    : commitments.rules.length === 0
-      ? commitments.text
-      : commitmentRulesDetail(commitments.rules);
 
 function answerSummary(
   snapshot: PlanCreationSnapshot,

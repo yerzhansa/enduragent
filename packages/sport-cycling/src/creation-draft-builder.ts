@@ -6,6 +6,7 @@ import {
   creationPeriodization,
   weekSessions,
 } from "./creation-week-sessions.js";
+import { limitsOfAnswers, rulesFor, type DayRule } from "./creation-limits.js";
 import { raceWindowStartKey } from "./race-window.js";
 import { FTP_TEST_MINUTES, workoutContent, type WorkoutContent } from "./workout-steps.js";
 import { canonicalJson } from "@enduragent/kernel/archive";
@@ -115,48 +116,9 @@ export function isHardKind(kind: DraftWorkout["kind"]): boolean {
   return kind === "hard" || kind === "ftp-test";
 }
 
-export { civilText };
+export { civilText, rulesFor };
 
-export function rulesFor(
-  answers: Pick<CreationDraftInput["answers"], "availability" | "restriction" | "commitments">,
-  key: number,
-) {
-  const restriction = answers.restriction;
-  const active =
-    restriction.kind !== "none" && (!restriction.endDate || civilText(key) <= restriction.endDate);
-  const date = civilText(key);
-  const weekday = weekdayForDateKey(key) || 7;
-  const rules =
-    answers.commitments.kind === "interpreted" && answers.commitments.status === "confirmed"
-      ? answers.commitments.rules
-      : [];
-  const unavailable = rules.some((rule) =>
-    rule.kind === "time-off"
-      ? date >= rule.start && date <= rule.end
-      : rule.kind === "weekday-unavailable" && rule.day === weekday,
-  );
-  const noHard = rules.some((rule) => rule.kind === "hard-weekday" && rule.day === weekday);
-  const weekdayLimit = rules.reduce(
-    (limit, rule) =>
-      rule.kind === "weekday-duration" && rule.day === weekday
-        ? Math.min(limit, rule.minutes)
-        : limit,
-    Infinity,
-  );
-  const hardReplacement: "easy" | "endurance" | null =
-    active && restriction.kind === "no-hard-training" ? "easy" : noHard ? "endurance" : null;
-  return {
-    unavailable: unavailable || (active && restriction.kind === "no-training"),
-    hardReplacement,
-    minutes: Math.floor(
-      Math.min(
-        answers.availability.longestWorkoutHours * 60,
-        active && restriction.kind === "max-duration" ? restriction.hours * 60 : Infinity,
-        weekdayLimit,
-      ),
-    ),
-  };
-}
+type DayRuleOf = (key: number) => DayRule;
 
 export function nearestHard(
   workouts: readonly DraftWorkout[],
@@ -208,6 +170,11 @@ export function pickedStart(picked: string, today: string, eventDate: string | n
 }
 
 export function creationStart(input: CreationDraftInput): string | null {
+  const limits = limitsOfAnswers(input.answers);
+  return startUnder(input, (key) => rulesFor(limits, key));
+}
+
+function startUnder(input: CreationDraftInput, dayRule: DayRuleOf): string | null {
   const { answers } = input;
   const { availability } = answers;
   const earliestKey = dateKeyFromText(
@@ -224,7 +191,7 @@ export function creationStart(input: CreationDraftInput): string | null {
     if (
       (availability.mode === "flexible" ||
         availability.usableWeekdays.includes(weekdayForDateKey(date) || 7)) &&
-      !rulesFor(answers, date).unavailable
+      !dayRule(date).unavailable
     ) {
       return civilText(
         answers.startTiming.kind === "earliest"
@@ -247,7 +214,9 @@ export function buildCreationDraft(input: CreationDraftInput): CreationDraftResu
 function draftWithTestBefore(input: CreationDraftInput, testBefore: number): CreationDraftResult {
   const { answers } = input;
   const { availability, goal } = answers;
-  const start = creationStart(input);
+  const limits = limitsOfAnswers(answers);
+  const dayRule: DayRuleOf = (key) => rulesFor(limits, key);
+  const start = startUnder(input, dayRule);
   if (start === null)
     return {
       kind: "no-workouts",
@@ -274,7 +243,6 @@ function draftWithTestBefore(input: CreationDraftInput, testBefore: number): Cre
   const raceDate = race?.date ?? null;
   const periods = creationPeriodization(answers, weekCount, raceDate !== null);
   const weeklyMinutes = Math.floor(availability.weeklyHoursLimit * 60);
-  const dayRule = (key: number) => rulesFor(answers, key);
   const weeks: DraftWeek[] = [];
   let testPending = answers.ftp?.kind === "test-first";
   for (let number = 1; number <= weekCount; number++) {
@@ -287,7 +255,7 @@ function draftWithTestBefore(input: CreationDraftInput, testBefore: number): Cre
       notes: [],
     };
     if (race !== null && race.date >= week.start && race.date <= week.end) {
-      const rule = rulesFor(answers, dateKeyFromText(race.date));
+      const rule = dayRule(dateKeyFromText(race.date));
       const minutes = Math.min(60, rule.minutes, weeklyMinutes);
       if (rule.unavailable || minutes <= 0)
         week.notes.push(`${race.name} has no training assigned under your confirmed limits.`);
@@ -315,7 +283,7 @@ function draftWithTestBefore(input: CreationDraftInput, testBefore: number): Cre
       ...(raceDate === null ? [] : [dateKeyFromText(raceDate)]),
     ];
     const testDay = testPending
-      ? ftpTestDay(week, answers, testBefore, weeklyMinutes, placed())
+      ? ftpTestDay(week, answers, dayRule, testBefore, weeklyMinutes, placed())
       : null;
     if (testDay !== null) {
       week.workouts.push(ftpTestWorkout(number, testDay, availability.mode === "flexible"));
@@ -325,7 +293,7 @@ function draftWithTestBefore(input: CreationDraftInput, testBefore: number): Cre
         weeks.at(-1)?.workouts ?? [],
         dayBefore,
         (workout) => workout.date === dayBefore,
-        (key) => rulesFor(answers, key).minutes,
+        (key) => dayRule(key).minutes,
       );
     }
     const sessions = weekSessions({
@@ -398,6 +366,7 @@ function recentRides(week: DraftWeek | undefined) {
 function ftpTestDay(
   week: DraftWeek,
   answers: CreationDraftInput["answers"],
+  dayRule: DayRuleOf,
   testBefore: number,
   weeklyMinutes: number,
   placed: readonly number[],
@@ -407,7 +376,7 @@ function ftpTestDay(
   if (reserved + FTP_TEST_MINUTES > weeklyMinutes) return null;
   const startKey = dateKeyFromText(week.start);
   const fits = (key: number) => {
-    const rule = rulesFor(answers, key);
+    const rule = dayRule(key);
     return (
       key < testBefore &&
       !rule.unavailable &&
