@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { ConversationCompactionScheduler } from "@enduragent/engine";
 import { createCoachTimelineRepository, runMigrations } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
@@ -76,6 +77,10 @@ async function prepare() {
     repository,
     timezone: () => fixture.seed.timezone,
     now: () => NOW,
+    compaction: new ConversationCompactionScheduler({
+      localDay: () => "1998-06-01",
+      onError: () => undefined,
+    }),
   });
   const failFirstImport = async () => {
     expect(

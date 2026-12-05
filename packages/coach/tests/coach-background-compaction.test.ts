@@ -145,7 +145,7 @@ describe("background compaction of the desktop conversation", () => {
     expect(provider.requests.indexOf(rerun!)).toBeGreaterThan(provider.requests.indexOf(chat!));
     const [episode] = await episodes(coach.repository);
     expect(episode?.text).toContain("EPISODE-AFTER-TURN");
-    const turn = await coach.repository.readNewestOfKind("turn", 1);
+    const turn = await coach.repository.readNewestModelEntryOfKind("turn", 1);
     expect(turn?.displayJson).toContain("Can we move Saturday's ride?");
     expect(episode!.lastSeq).toBeLessThan(turn!.seq);
     expect(JSON.stringify(rerun?.options.messages)).not.toContain("Can we move Saturday's ride?");
