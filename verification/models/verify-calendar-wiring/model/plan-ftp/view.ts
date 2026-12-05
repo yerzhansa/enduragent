@@ -1,35 +1,33 @@
-// View for /statechart: Plan creation FTP question refresh on sync and Edit answers.
+// View for /statechart: Plan creation FTP freshness across syncs, on the steps and the Draft's FTP chip.
 type Vars = Record<string, unknown>;
 
 const STAGE: Record<string, string> = {
-  none: "No Plan creation active",
-  "open-ftp": "FTP question is open",
-  "answered-other": "FTP answered; on a later step",
+  none: "No Plan creation open",
+  step: "Goal, Week or Limits step",
+  draft: "Draft with its FTP chip",
 };
 
-export const title = "Plan creation FTP question refresh on sync and Edit answers";
+const ftp = (shown: unknown, coach: unknown): string =>
+  shown === 0 ? "None" : shown === coach ? "Matches latest sync" : "Stale (pre-sync FTP)";
+
+export const title = "Plan creation FTP freshness on the steps and the Draft's FTP chip";
 
 export const state = (v: Vars) => ({
-  "Plan creation":
-    v.editingFtp === true
-      ? "Editing earlier FTP answer"
-      : (STAGE[String(v.pcStage)] ?? String(v.pcStage)),
+  "Plan creation": STAGE[String(v.stage)] ?? String(v.stage),
+  "FTP popover": v.popoverOpen === true ? "Open" : "Closed",
   "Coach FTP": v.coachFtp === 2 ? "Synced (new FTP)" : "Initial FTP",
-  "Shown FTP":
-    v.shownFtp === 0
-      ? "None"
-      : v.shownFtp === v.coachFtp
-        ? "Matches latest sync"
-        : "Stale (pre-sync FTP)",
+  "Card FTP": ftp(v.shownFtp, v.coachFtp),
+  "FTP chip": ftp(v.chipFtp, v.coachFtp),
   Refresh: v.loadInFlight === 0 ? "Idle" : "Reloading Plan creation",
 });
 
 const STEP: Record<string, string> = {
-  StartPlanCreationAtFtp: "Plan creation reaches the FTP question",
-  AnswerFtpQuestion: "you answer the FTP question and move on",
-  PressEditFtp: "you press Edit on your FTP answer",
-  CancelEditFtp: "you cancel editing the FTP answer",
-  SubmitEditedFtp: "you submit the edited FTP answer",
+  StartPlanCreation: "you start making a new Plan",
+  ReachDraft: "you finish the last step and the Draft shows",
+  OpenFtpChip: "you open the FTP chip",
+  CloseFtpChip: "you close the FTP chip",
+  PickFtpInPopover: "you pick an FTP in the chip's popover",
+  CloseCreation: "you discard or activate",
   SyncUpdatesFtp: "a sync finishes with a new FTP from intervals.icu",
   RefreshLoadResolves: "the Plan creation reload lands",
 };

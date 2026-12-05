@@ -1,13 +1,7 @@
-import { chatFeedbackMessage } from "./copy";
 import { usePhrasebook } from "@enduragent/i18n/react";
-import type {
-  PlanCreationAnswerInput,
-  PlanCreationCardModel,
-  PlanCreationPendingCheck,
-} from "@enduragent/coach-contract";
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
-import { Button } from "@enduragent/ui";
 import {
+  Button,
   Dialog,
   DialogClose,
   DialogContent,
@@ -16,14 +10,82 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@enduragent/ui";
-import { useEnduragentStore } from "../../state/store";
-import { PlanCreationQuestionCard } from "./PlanCreationQuestionCard";
-import { Card, CardContent } from "@enduragent/ui";
-import { PlanCreationDraftCards, PlanCreationCommitmentCard } from "./PlanCreationDraftCards";
-import { AnswerCheckCard } from "./AnswerCheckCard";
-import { commitmentSummaryId } from "./PlanCreationDraftCards";
-import { PlanCreationSummary } from "./PlanCreationSummary";
-import { Notice } from "./Notice";
+import { useEnduragentStore } from "../../../state/store";
+import { HeaderSubtitle } from "../../Page";
+import { chatFeedbackMessage } from "../copy";
+import { usePlanCreationText } from "./text";
+
+export function PlanCreationSubtitle(props: { readonly id?: string }): ReactElement | null {
+  const text = usePlanCreationText();
+  const { say, whole } = text;
+  const model = useEnduragentStore((state) => state.chat.planCreation);
+  const editing = useEnduragentStore((state) => state.chat.planCreationEditing);
+  const library = useEnduragentStore((state) => state.planLibrary.value);
+  if (model === null) return null;
+  const step = editing ?? model.step;
+  const title = text.goalName(model);
+  const status =
+    step === "draft"
+      ? say("chat.planCreation.draftReady")
+      : say("chat.planCreation.stepStatus", {
+          step: whole(step === "goal" ? 1 : step === "week" ? 2 : 3),
+        });
+  const activePlan =
+    library === null
+      ? ""
+      : library.active == null
+        ? say("chat.planCreation.noActivePlan")
+        : say("chat.planCreation.activePlanRunning", { name: library.active.name });
+  const eyebrow = say("chat.planCreation.title");
+  return (
+    <HeaderSubtitle
+      id={props.id}
+      textClassName="leading-4 text-ink-2"
+      title={`${eyebrow} · ${title} · ${status}${activePlan}`}
+    >
+      <span data-parity="progress.eyebrow">{eyebrow}</span>
+      {" · "}
+      <span data-parity="progress.title">{title}</span>
+      {" · "}
+      <span data-parity="progress.status">
+        {status}
+        {activePlan}
+      </span>
+    </HeaderSubtitle>
+  );
+}
+
+export function PlanCreationHeaderActions(): ReactElement | null {
+  const { say } = usePhrasebook();
+  const model = useEnduragentStore((state) => state.chat.planCreation);
+  const actions = useEnduragentStore((state) => state.chatActions);
+  const busy = useEnduragentStore((state) => state.chat.planCreationBusy);
+  const focusRequest = useEnduragentStore((state) => state.chat.planCreationFocusRequest);
+  const discardButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (focusRequest?.target === "discard") {
+      queueMicrotask(() => discardButton.current?.focus());
+    }
+  }, [focusRequest?.revision, focusRequest?.target]);
+  if (model === null) return null;
+  return (
+    <div className="flex shrink-0 flex-nowrap items-center gap-2" data-parity="progress.actions">
+      <Button
+        ref={discardButton}
+        type="button"
+        size="xs"
+        variant="destructive"
+        className="border-[color-mix(in_srgb,var(--danger)_52%,var(--line))] bg-transparent"
+        data-plan-creation-discard={model.creationId}
+        aria-haspopup="dialog"
+        disabled={busy || actions === null}
+        onClick={() => actions?.openPlanCreationDiscard()}
+      >
+        {say("chat.planCreation.discard")}
+      </Button>
+    </div>
+  );
+}
 
 export function PlanCreationDiscardDialog(): ReactElement {
   const { say } = usePhrasebook();
@@ -221,198 +283,6 @@ export function PlanCreationActivateDialog(): ReactElement | null {
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function pendingCheckAnswer(check: PlanCreationPendingCheck): PlanCreationAnswerInput {
-  const submission = check.submission;
-  switch (submission.field) {
-    case "commitments":
-      return { kind: "commitments", commitments: { kind: "interpreted", text: submission.text } };
-    case "success":
-      return { kind: "success", success: { kind: "authored", text: submission.text } };
-    case "event":
-      return {
-        kind: "goal",
-        goal: { kind: "event-manual", name: submission.text, date: submission.date },
-      };
-  }
-}
-
-function checkNeutralDefault(model: PlanCreationCardModel): string {
-  if (model.pendingCheck?.submission.field === "commitments") {
-    const answer = model.answeredSummaries.find(
-      (summary) => summary.answerKey === "commitments",
-    )?.answer;
-    return answer?.kind === "commitments" &&
-      answer.commitments.kind === "interpreted" &&
-      answer.commitments.status === "confirmed"
-      ? "keep my confirmed commitments"
-      : "nothing fixed";
-  }
-  const goal = model.answeredSummaries.find((summary) => summary.answerKey === "goal")?.answer;
-  return goal?.kind === "goal" && goal.goal.kind !== "fitness"
-    ? "finish comfortably"
-    : "train consistently";
-}
-
-export function PlanCreationDock(props: {
-  readonly onEditorOpenChange: (open: boolean) => void;
-}): ReactElement | null {
-  const model = useEnduragentStore((state) => state.chat.planCreation);
-  const loaded = useEnduragentStore((state) => state.chat.planCreationLoaded);
-  const busy = useEnduragentStore((state) => state.chat.planCreationBusy);
-  const error = useEnduragentStore((state) => state.chat.planCreationError);
-  const paused = useEnduragentStore((state) => state.chat.planCreationPaused);
-  const editingKey = useEnduragentStore((state) => state.chat.planCreationEditingKey);
-  const focusRevision = useEnduragentStore((state) => state.chat.planCreationFocusRevision);
-  const focusRequest = useEnduragentStore((state) => state.chat.planCreationFocusRequest);
-  const actions = useEnduragentStore((state) => state.chatActions);
-  useEffect(() => {
-    if (focusRequest?.target === "start") {
-      queueMicrotask(() => document.getElementById("message")?.focus());
-    }
-  }, [focusRequest?.revision, focusRequest?.target]);
-  if (!loaded) return null;
-  if (model === null) return null;
-  if (paused) return null;
-  if (editingKey === null && model.pendingCheck !== null) {
-    const check = model.pendingCheck;
-    return (
-      <section aria-label="Plan creation dock" data-plan-creation-dock>
-        <AnswerCheckCard
-          check={error === null ? check : { ...check, state: "error", message: error }}
-          neutralDefault={checkNeutralDefault(model)}
-          summaryId={commitmentSummaryId(model)}
-          disabled={busy || actions === null}
-          focusRevision={focusRevision}
-          onAction={(action) =>
-            actions?.answerPlanCreation({ kind: "check-action", checkId: check.checkId, action })
-          }
-          onEdit={() =>
-            actions?.editPlanCreation(
-              check.submission.field === "event" ? "goal" : check.submission.field,
-            )
-          }
-        />
-      </section>
-    );
-  }
-  if (editingKey === null && model.pendingCommitment !== null) {
-    return (
-      <section aria-label="Plan creation dock" data-plan-creation-dock>
-        <PlanCreationCommitmentCard model={model} />
-      </section>
-    );
-  }
-  if (editingKey === null && model.openQuestion === null) return null;
-  const editedSummary =
-    editingKey === null
-      ? null
-      : (model.answeredSummaries.find((summary) => summary.answerKey === editingKey) ?? null);
-  const question = editedSummary?.question ?? model.openQuestion;
-  if (question === null) return null;
-  return (
-    <section aria-label="Plan creation dock" data-plan-creation-dock>
-      <PlanCreationQuestionCard
-        key={`${model.creationId}:${model.version}:${editingKey ?? question.kind}`}
-        question={question}
-        currentAnswer={
-          model.pendingCheck !== null && editingKey !== null
-            ? pendingCheckAnswer(model.pendingCheck)
-            : question.kind === "commitments-question" && model.pendingCommitment !== null
-              ? {
-                  kind: "commitments",
-                  commitments: { kind: "interpreted", text: model.pendingCommitment.text },
-                }
-              : (editedSummary?.answer ?? null)
-        }
-        commitmentStatus={
-          model.pendingCheck?.submission.field === "commitments" &&
-          model.pendingCheck.state === "ready" &&
-          model.pendingCheck.result.outcome === "ask"
-            ? "clarify"
-            : model.pendingCommitment?.status
-        }
-        editing={editingKey !== null}
-        busy={busy}
-        error={error}
-        focusRevision={focusRevision}
-        onAnswer={(answer) => actions?.answerPlanCreation(answer)}
-        onLater={() => actions?.pausePlanCreation()}
-        onCancel={() => actions?.cancelPlanCreationEdit()}
-        onEditorOpenChange={props.onEditorOpenChange}
-      />
-    </section>
-  );
-}
-
-export function PlanCreationConversation(props: {
-  readonly model: PlanCreationCardModel | null;
-}): ReactElement | null {
-  const { say } = usePhrasebook();
-  if (props.model === null) return null;
-  return (
-    <section className="grid min-w-0 gap-4" aria-label={say("chat.planCreation.title")}>
-      <Notice inPlanCreation />
-      <PlanCreationConversationContent model={props.model} />
-    </section>
-  );
-}
-
-function PlanCreationConversationContent(props: {
-  readonly model: PlanCreationCardModel | null;
-}): ReactElement | null {
-  const { say } = usePhrasebook();
-  const [editVersion, setEditVersion] = useState<number | null>(null);
-  const editingKey = useEnduragentStore((state) => state.chat.planCreationEditingKey);
-  const actions = useEnduragentStore((state) => state.chatActions);
-  if (props.model === null) return null;
-  const model = props.model;
-  if (model.draft === null) return <PlanCreationSummary model={model} />;
-  if (editVersion === model.version && model.pendingCheck === null)
-    return (
-      <section
-        className="grid min-w-0 gap-inset"
-        aria-label={say("chat.planCreation.editAnswersLabel")}
-      >
-        <Card size="sm">
-          <CardContent className="grid gap-inset">
-            <p className="m-0 text-xs font-semibold uppercase tracking-wide text-ink-2">
-              {say("chat.planCreation.title")}
-            </p>
-            <h3 className="m-0 text-base leading-6 font-semibold">
-              {say("chat.planCreation.editAnswers")}
-            </h3>
-            <p className="m-0 text-sm text-ink-2">{say("chat.planCreation.editStale")}</p>
-            <div>
-              <Button
-                variant="outline"
-                className="border-line bg-surface"
-                onClick={() => {
-                  actions?.cancelPlanCreationEdit("edit");
-                  setEditVersion(null);
-                }}
-              >
-                {say("chat.planCreation.backToDraft")}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-        <PlanCreationSummary model={model} />
-      </section>
-    );
-  return (
-    <>
-      {editingKey !== null || model.openQuestion !== null ? (
-        <PlanCreationSummary model={model} />
-      ) : null}
-      <PlanCreationDraftCards
-        model={model}
-        draft={model.draft}
-        onEditAnswers={() => setEditVersion(model.version)}
-      />
-    </>
   );
 }
 

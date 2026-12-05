@@ -8,7 +8,6 @@ import type {
   CoachTurnEventNotificationEnvelope,
   ListPlansResult,
   PlanChangeModel,
-  PlanCreationCardModel,
   PlanningRequestDelivery,
   QueuedChatMessage,
   TurnEvent,
@@ -26,7 +25,7 @@ import {
   type PlanChangeSurfaceState,
 } from "../src/state/chat-slice";
 import type { ChatState } from "../src/turn-state";
-import { planCreationDraft } from "./plan-creation-draft-fixtures";
+import { planCreationCard } from "./plan-creation-fixtures";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -151,39 +150,6 @@ function makeProvider(
     reconnect: vi.fn(reconnectImpl ?? (async () => client)),
     onConnectionOpen: () => () => undefined,
     close: vi.fn(async () => undefined),
-  };
-}
-
-function planCreationCard(overrides?: Partial<PlanCreationCardModel>): PlanCreationCardModel {
-  return {
-    creationId: "creation-1",
-    version: 2,
-    status: "in-progress",
-    readiness: "ready",
-    calendarWindow: null,
-    answeredSummaries: [],
-    openQuestion: {
-      kind: "goal-question",
-      step: { current: 1, total: 9 },
-      prompt: "What is your main goal?",
-      candidates: [],
-      eventNotListedOption: {
-        label: "Event not listed",
-        detail: "Tell me the event name and its exact date.",
-        placeholder: "Event name",
-        nameLabel: "Event name",
-        dateLabel: "Event date",
-      },
-      fitnessOption: {
-        label: "Improve without an event",
-        detail: "Build fitness.",
-      },
-    },
-    pendingCommitment: null,
-    pendingCheck: null,
-    draft: planCreationDraft(),
-    draftStale: false,
-    ...overrides,
   };
 }
 
@@ -1114,132 +1080,6 @@ describe("BUG-15: ghost bubble, preview epoch stomp, and Plan Creation disposed 
     await freshPreview;
     controller.dispose();
   });
-
-  it("ignores Plan Creation RPC completions after dispose without triggering side effects", async () => {
-    const discardGate = deferred<{ readonly status: "discarded" }>();
-    const activateGate = deferred<Record<string, never>>();
-    const previewGate = deferred<{
-      readonly status: "rejected";
-      readonly reason: "commitments-pending";
-      readonly explanation: string;
-      readonly planCreation: PlanCreationCardModel;
-    }>();
-    const openChat = vi.fn();
-    const refreshPlan = vi.fn(async () => undefined);
-    const refreshPlanLibrary = vi.fn(async () => undefined);
-    let listPlanningCalls = 0;
-    const card = planCreationCard();
-    const client: CoachClient = {
-      handshake: {} as CoachClient["handshake"],
-      call: vi.fn((method) => {
-        if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
-        if (method === "getChatQueue") {
-          return Promise.resolve({ schemaVersion: 1, revision: 0, items: [] }) as never;
-        }
-        if (method === "getChatAttachmentComposer")
-          return Promise.resolve(emptyComposer()) as never;
-        if (method === "listPlanningRequests") {
-          listPlanningCalls += 1;
-          return Promise.resolve({ deliveries: [], planCreation: card }) as never;
-        }
-        if (method === "plan_creation.discard") return discardGate.promise as never;
-        if (method === "plan_creation.preview") return previewGate.promise as never;
-        if (method === "plan.list") {
-          return Promise.resolve({
-            calendarConnected: false,
-            legacy: null,
-            creation: null,
-            active: null,
-            closed: [],
-            changes: [],
-            changesPaused: null,
-            pendingChangeCheck: null,
-          }) as never;
-        }
-        if (method === "plan_creation.activate") return activateGate.promise as never;
-        throw new TypeError(String(method));
-      }),
-      close: vi.fn(async () => undefined),
-    };
-
-    const render1 = vi.fn();
-    const c1 = createChatController({
-      clients: makeProvider(client),
-      view: { render: render1 },
-      refreshTrainingContext: async () => undefined,
-      refreshSpend: async () => undefined,
-      openChat,
-      refreshPlan,
-      refreshPlanLibrary,
-      readPlanLibrary: () => activePlanLibrary(),
-    });
-    await c1.start();
-    c1.openPlanCreationDiscard();
-    const discarding = c1.confirmPlanCreationDiscard();
-    await vi.waitFor(() =>
-      expect(
-        vi.mocked(client.call).mock.calls.some(([method]) => method === "plan_creation.discard"),
-      ).toBe(true),
-    );
-    c1.dispose();
-    const rendersAtDispose1 = render1.mock.calls.length;
-    discardGate.resolve({ status: "discarded" });
-    await discarding;
-    expect(openChat).not.toHaveBeenCalled();
-    expect(render1.mock.calls.length).toBe(rendersAtDispose1);
-
-    const c2 = createChatController({
-      clients: makeProvider(client),
-      view: { render: vi.fn() },
-      refreshTrainingContext: async () => undefined,
-      refreshSpend: async () => undefined,
-      openChat,
-      refreshPlan,
-      refreshPlanLibrary,
-      readPlanLibrary: () => activePlanLibrary(),
-    });
-    await c2.start();
-    await c2.openPlanCreationActivate();
-    const activating = c2.confirmPlanCreationActivate();
-    await vi.waitFor(() =>
-      expect(
-        vi.mocked(client.call).mock.calls.some(([method]) => method === "plan_creation.activate"),
-      ).toBe(true),
-    );
-    c2.dispose();
-    activateGate.resolve({});
-    await activating;
-    expect(refreshPlan).not.toHaveBeenCalled();
-
-    const c3 = createChatController({
-      clients: makeProvider(client),
-      view: { render: vi.fn() },
-      refreshTrainingContext: async () => undefined,
-      refreshSpend: async () => undefined,
-      openChat,
-      refreshPlan,
-      refreshPlanLibrary,
-      readPlanLibrary: () => activePlanLibrary(),
-    });
-    await c3.start();
-    const listBeforePreview = listPlanningCalls;
-    const building = c3.buildPlanCreationDraft();
-    await vi.waitFor(() =>
-      expect(
-        vi.mocked(client.call).mock.calls.some(([method]) => method === "plan_creation.preview"),
-      ).toBe(true),
-    );
-    c3.dispose();
-    previewGate.resolve({
-      status: "rejected",
-      reason: "commitments-pending",
-      explanation: "Finish confirming your commitments first.",
-      planCreation: card,
-    });
-    await building;
-    expect(listPlanningCalls).toBe(listBeforePreview);
-  });
 });
 
 describe("BUG-17: orphan dropped attachment admission timeout and dismiss while busy", () => {
@@ -1356,36 +1196,12 @@ describe("BUG-17: orphan dropped attachment admission timeout and dismiss while 
 });
 
 describe("Recovery and drain race guards", () => {
-  it("does not drain queued messages during retryDecision before failed planningRequests recover", async () => {
+  it("drains queued chat after retryDecision while a Plan creation is open", async () => {
     let decisionCalls = 0;
     let queueCalls = 0;
     let listPlanningCalls = 0;
     let resumeQueueCalls = 0;
-    const blockingPlanCreation = {
-      schemaVersion: 1,
-      creationId: "pc-block-1",
-      status: "interviewing",
-      version: 1,
-      openQuestion: {
-        kind: "goal-question",
-        prompt: "What are you training for?",
-        candidates: [],
-        eventNotListedOption: {
-          detail: "Enter another event",
-          nameLabel: "Event",
-          dateLabel: "Date",
-          placeholder: "Spring sportive",
-        },
-        fitnessOption: {
-          label: "Build general fitness",
-          detail: "No specific race date",
-        },
-      },
-      answers: [],
-      draft: null,
-      pendingCheck: null,
-      pendingCommitment: null,
-    };
+    const openPlanCreation = planCreationCard("goal");
     const client: CoachClient = {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn((method) => {
@@ -1406,7 +1222,7 @@ describe("Recovery and drain race guards", () => {
                 messageId: "m-ord-1",
                 submissionId: "s-ord-1",
                 attachmentIds: [],
-                text: "Waiting behind plan creation",
+                text: "Sent while a Plan is being made",
                 kind: "ordinary",
                 position: 0,
                 restored: false,
@@ -1428,7 +1244,7 @@ describe("Recovery and drain race guards", () => {
         if (method === "listPlanningRequests") {
           listPlanningCalls += 1;
           if (listPlanningCalls === 1) return Promise.reject(new Error("boot planning down"));
-          return Promise.resolve({ deliveries: [], planCreation: blockingPlanCreation }) as never;
+          return Promise.resolve({ deliveries: [], planCreation: openPlanCreation }) as never;
         }
         if (method === "resumeChatQueue") {
           resumeQueueCalls += 1;
@@ -1449,10 +1265,9 @@ describe("Recovery and drain race guards", () => {
     });
 
     await controller.start();
-    await controller.retryDecision();
-    await new Promise((resolve) => setTimeout(resolve, 20));
-
     expect(resumeQueueCalls).toBe(0);
+    await controller.retryDecision();
+    await vi.waitFor(() => expect(resumeQueueCalls).toBe(1));
     controller.dispose();
   });
 

@@ -26,7 +26,32 @@ export function tapUsageEvents(
   const wrappers = new WeakMap<DesktopCoachClient, DesktopCoachClient>();
   const originals = new WeakMap<DesktopCoachClient, DesktopCoachClient>();
   const workoutCounts = new Map<string, number>();
+  const reachedSteps = new Set<string>();
   let conversationEmpty = false;
+
+  const reached = (planCreation: unknown): void => {
+    const card = fields(planCreation);
+    const creationId = card?.creationId;
+    const step = card?.step;
+    if (typeof creationId !== "string") return;
+    if (step !== "goal" && step !== "week" && step !== "limits" && step !== "draft") return;
+    const key = `${creationId}:${step}`;
+    if (reachedSteps.has(key)) return;
+    reachedSteps.add(key);
+    recorder.record({ name: "plan_creation_step_reached", properties: { step } });
+  };
+
+  const weekAccepted = (request: Fields | undefined): void => {
+    const source = fields(fields(request?.value)?.source)?.kind;
+    if (
+      source !== "history" &&
+      source !== "preference" &&
+      source !== "preset" &&
+      source !== "athlete"
+    )
+      return;
+    recorder.record({ name: "plan_creation_week_accepted", properties: { source } });
+  };
 
   const remember = (changes: readonly unknown[]): void => {
     for (const change of changes) {
@@ -60,8 +85,19 @@ export function tapUsageEvents(
         conversationEmpty = false;
         recorder.record({ name: "message_sent" });
         return;
+      case "plan_creation.start":
+        if (result?.outcome === "created") reached(result.planCreation);
+        return;
+      case "plan_creation.quick_change":
+        reached(result?.planCreation);
+        return;
+      case "plan_creation.set":
+        reached(result?.planCreation);
+        if (result?.status === "set" && request?.key === "week") weekAccepted(request);
+        return;
       case "plan_creation.activate":
-        recorder.record({ name: "plan_created" });
+        if (result?.status === "activated") recorder.record({ name: "plan_created" });
+        else reached(result?.planCreation);
         return;
       case "plan.list":
         if (Array.isArray(result?.changes)) remember(result.changes);
