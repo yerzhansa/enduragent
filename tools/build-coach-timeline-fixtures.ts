@@ -1,27 +1,26 @@
 import { createHash } from "node:crypto";
 import {
   appendFileSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ModelMessage } from "ai";
 import { ChatQueueStore } from "../packages/core/src/agent/chat-queue-store.js";
 import { ChatStore } from "../packages/core/src/agent/chat-store.js";
 import { ConversationStore } from "../packages/core/src/agent/conversation-store.js";
-import {
-  TranscriptStore,
-  type TranscriptPageResult,
-  type TranscriptPageTurn,
-} from "../packages/core/src/agent/transcript-store.js";
+import { TranscriptStore } from "../packages/core/src/agent/transcript-store.js";
 import { makeSummaryMessage } from "../packages/engine/src/agent/history-limit.js";
 import { appendCurrentTimeLine } from "../packages/engine/src/sport/user-time.js";
 import { canonicalJson } from "../packages/coach/src/coach-timeline/canonical-json.js";
 import type { ChatAttachmentReference } from "../packages/coach-contract/src/chat-attachment.js";
+import type { TranscriptPageTurn } from "../packages/coach-contract/src/transcript-page.js";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const COACH_TIMELINE_FIXTURE_DIR = resolve(
@@ -278,9 +277,19 @@ class HomeWriter {
   }
 
   deleteArchived(boundaryRef: string): void {
-    const manifest = this.store.inspectArchivedConversation(CHAT, boundaryRef);
-    if (manifest === null) throw new Error(`No archived conversation ${boundaryRef}.`);
-    this.store.finalizeArchivedConversationDeletion(CHAT, manifest);
+    const lines = readFileSync(this.transcriptPath(), "utf8").split("\n");
+    const boundary = lines.findIndex((line) => line.includes(`"resetId":"${boundaryRef}"`));
+    if (boundary < 0) throw new Error(`No archived conversation ${boundaryRef}.`);
+    const previous = lines
+      .slice(0, boundary)
+      .map((line) => line.includes('"kind":"conversation-boundary"'))
+      .lastIndexOf(true);
+    lines.splice(previous + 1, boundary - previous);
+    writeFileSync(this.transcriptPath(), lines.join("\n"));
+    const sessions = dirname(this.sessionPath());
+    for (const name of readdirSync(sessions)) {
+      if (name.endsWith(`.${boundaryRef}`)) rmSync(join(sessions, name));
+    }
   }
 
   compactSession(at: string, summary: string): void {
@@ -499,44 +508,6 @@ export const COACH_TIMELINE_FIXTURES: Readonly<Record<string, (home: string) => 
   "never-reset": buildNeverReset,
 };
 
-function readAllPages(read: (cursor: string | null) => TranscriptPageResult): TranscriptPageTurn[] {
-  const pages: TranscriptPageTurn[][] = [];
-  let cursor: string | null = null;
-  do {
-    const page = read(cursor);
-    if (page.status !== "page") throw new Error("Transcript reader asked for a restart.");
-    pages.unshift(page.turns);
-    cursor = page.nextCursor;
-  } while (cursor !== null);
-  return pages.flat();
-}
-
-export function readGoldenTurns(home: string, platform: FixturePlatform): GoldenTurn[] {
-  const transcripts = new TranscriptStore(home, { platform });
-  const archived = transcripts.listArchivedConversations(CHAT);
-  if (archived.truncated) throw new Error("Archived conversation list is truncated.");
-  const conversations = [...archived.conversations].sort((a, b) =>
-    a.boundaryAt.localeCompare(b.boundaryAt),
-  );
-  const turns: TranscriptPageTurn[] = [];
-  for (const conversation of conversations) {
-    turns.push(
-      ...readAllPages((cursor) =>
-        transcripts.readArchivedConversationPage(CHAT, conversation.boundaryRef, {
-          cursor,
-          limit: 50,
-        }),
-      ),
-    );
-  }
-  turns.push(
-    ...readAllPages((cursor) =>
-      transcripts.readCurrentConversationPage(CHAT, { cursor, limit: 50 }),
-    ),
-  );
-  return turns.map(goldenTurn);
-}
-
 export function readHiddenTurns(home: string, visible: readonly GoldenTurn[]): GoldenTurn[] {
   const seen = new Set(visible.map((turn) => turn.id));
   const hidden: GoldenTurn[] = [];
@@ -567,16 +538,45 @@ export function readHiddenTurns(home: string, visible: readonly GoldenTurn[]): G
   return hidden;
 }
 
+export const MAX_FIXTURE_PATH_LENGTH = 200;
+const LONGEST_KEPT_NAME = 160;
+const STORED_NAMES = "stored-names.json";
+
+function storeLongNames(fixtureDir: string, home: string): void {
+  const committed = join(COACH_TIMELINE_FIXTURE_DIR, basename(fixtureDir), "home");
+  const names: Record<string, string> = {};
+  for (const path of [...listHomeFiles(home).keys()].sort()) {
+    if (relative(REPO_ROOT, join(committed, path)).length <= LONGEST_KEPT_NAME) continue;
+    const stored = `${dirname(path)}/stored-${Object.keys(names).length + 1}`;
+    renameSync(join(home, path), join(home, stored));
+    names[stored] = path;
+  }
+  rmSync(join(fixtureDir, STORED_NAMES), { force: true });
+  if (Object.keys(names).length > 0) {
+    writeFileSync(join(fixtureDir, STORED_NAMES), `${JSON.stringify(names, null, 2)}\n`);
+  }
+}
+
 export function buildFixture(name: string, fixtureDir: string): void {
   const build = COACH_TIMELINE_FIXTURES[name];
   if (build === undefined) throw new Error(`Unknown fixture ${name}.`);
-  rmSync(fixtureDir, { recursive: true, force: true });
   const home = join(fixtureDir, "home");
+  rmSync(home, { recursive: true, force: true });
   const seed = build(home);
-  const turns = readGoldenTurns(home, seed.platform);
-  const golden: FixtureGolden = { fixture: name, turns, hiddenTurns: readHiddenTurns(home, turns) };
   writeFileSync(join(fixtureDir, "seed.json"), `${JSON.stringify(seed, null, 2)}\n`);
-  writeFileSync(join(fixtureDir, "golden.json"), `${JSON.stringify(golden, null, 2)}\n`);
+  storeLongNames(fixtureDir, home);
+}
+
+export function readFixtureHome(fixtureDir: string): Map<string, Buffer> {
+  const namesPath = join(fixtureDir, STORED_NAMES);
+  const names = existsSync(namesPath)
+    ? (JSON.parse(readFileSync(namesPath, "utf8")) as Record<string, string>)
+    : {};
+  const files = new Map<string, Buffer>();
+  for (const [path, bytes] of listHomeFiles(join(fixtureDir, "home"))) {
+    files.set(names[path] ?? path, bytes);
+  }
+  return files;
 }
 
 export function listHomeFiles(root: string, prefix = ""): Map<string, Buffer> {

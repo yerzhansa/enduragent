@@ -14,11 +14,11 @@ import { pageEntryOf, type TimelineContentRecord } from "./records.js";
 const ENCODER = new TextEncoder();
 const RESTART_REQUIRED = { schemaVersion: 1, status: "restart-required" } as const;
 
-export function byteLength(value: unknown): number {
+function byteLength(value: unknown): number {
   return ENCODER.encode(JSON.stringify(value)).byteLength;
 }
 
-export function fitByteBudget<T>(
+function fitByteBudget<T>(
   items: readonly T[],
   keep: "newest" | "oldest",
   measure: (selected: readonly T[]) => number,

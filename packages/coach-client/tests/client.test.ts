@@ -103,10 +103,6 @@ const rpcDeadlineCases = [
   ["resumeCoachDecision", { chatId: "chat-1", decisionId: "decision-1" }, 660_000],
   ["resetSession", { chatId: "chat-1" }, 660_000],
   ["hasSession", { chatId: "chat-1" }, 30_000],
-  ["getTranscriptPage", { cursor: null, limit: 25 }, 30_000],
-  ["listArchivedConversations", {}, 30_000],
-  ["deleteArchivedConversation", { boundaryRef: "a".repeat(64) }, 30_000],
-  ["getArchivedTranscriptPage", { boundaryRef: "a".repeat(64), cursor: null, limit: 25 }, 30_000],
   ["getTimelinePage", { anchor: { kind: "latest" }, limit: 25 }, 30_000],
   ["getConversationHistory", {}, 30_000],
   ["deleteConversationHistory", { scope: "older-than-90-days" }, 120_000],
@@ -933,27 +929,6 @@ describe("RPC receive and observers", () => {
         resumeCoachDecision: { decision: completedDecision, resumed: true },
         resetSession: { memoryFlushed: true },
         hasSession: { hasSession: true },
-        getTranscriptPage: {
-          schemaVersion: 1,
-          status: "page",
-          turns: [],
-          nextCursor: null,
-        },
-        listArchivedConversations: {
-          schemaVersion: 1,
-          conversations: [],
-          truncated: false,
-        },
-        deleteArchivedConversation: {
-          schemaVersion: 1,
-          status: "deleted",
-        },
-        getArchivedTranscriptPage: {
-          schemaVersion: 1,
-          status: "page",
-          turns: [],
-          nextCursor: null,
-        },
         getTimelinePage: {
           schemaVersion: 1,
           status: "page",
@@ -1207,34 +1182,14 @@ describe("RPC receive and observers", () => {
     await expect(
       client.call("resumeCoachDecision", { chatId: "chat-1", decisionId: "decision-1" }),
     ).resolves.toMatchObject({ decision: { status: "answered" }, resumed: true });
-    await expect(client.call("getTranscriptPage", { cursor: null, limit: 25 })).resolves.toEqual({
-      schemaVersion: 1,
-      status: "page",
-      turns: [],
-      nextCursor: null,
-    });
-    await expect(client.call("listArchivedConversations", {})).resolves.toEqual({
-      schemaVersion: 1,
-      conversations: [],
-      truncated: false,
-    });
     await expect(
-      client.call("deleteArchivedConversation", { boundaryRef: "a".repeat(64) }),
-    ).resolves.toEqual({
-      schemaVersion: 1,
-      status: "deleted",
-    });
-    await expect(
-      client.call("getArchivedTranscriptPage", {
-        boundaryRef: "a".repeat(64),
-        cursor: null,
-        limit: 25,
-      }),
+      client.call("getTimelinePage", { anchor: { kind: "latest" }, limit: 25 }),
     ).resolves.toEqual({
       schemaVersion: 1,
       status: "page",
-      turns: [],
-      nextCursor: null,
+      items: [],
+      reachedStart: true,
+      reachedEnd: true,
     });
     await expect(client.call("getAthleteState", {})).resolves.toMatchObject({ schemaVersion: "1" });
     await expect(
@@ -1258,7 +1213,7 @@ describe("RPC receive and observers", () => {
       llm: { provider: "anthropic", model: "synthetic-model" },
     });
     expect(received.map((value) => (value as { id: number }).id)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
     ]);
     expect(received.map((value) => (value as { method: string }).method)).toEqual([
       "chat",
@@ -1269,10 +1224,7 @@ describe("RPC receive and observers", () => {
       "answerCoachDecision",
       "skipCoachDecision",
       "resumeCoachDecision",
-      "getTranscriptPage",
-      "listArchivedConversations",
-      "deleteArchivedConversation",
-      "getArchivedTranscriptPage",
+      "getTimelinePage",
       "getAthleteState",
       "importFiles",
       "sync",
@@ -1288,7 +1240,7 @@ describe("RPC receive and observers", () => {
       value: "imperial",
       source: "cycling",
     });
-    expect(received.slice(-2).map((value) => (value as { id: number }).id)).toEqual([19, 20]);
+    expect(received.slice(-2).map((value) => (value as { id: number }).id)).toEqual([16, 17]);
     expect(received.slice(-2).map((value) => (value as { method: string }).method)).toEqual([
       "getUnitsPreference",
       "setUnitsPreference",
@@ -1362,7 +1314,7 @@ describe("RPC receive and observers", () => {
     await expect(client.call("setDailySpendCap", { dailyCapUsd: 0.75 })).resolves.toMatchObject({
       dailyCapUsd: 0.75,
     });
-    expect(received.slice(-2).map((value) => (value as { id: number }).id)).toEqual([39, 40]);
+    expect(received.slice(-2).map((value) => (value as { id: number }).id)).toEqual([36, 37]);
     expect(received.slice(-2).map((value) => (value as { method: string }).method)).toEqual([
       "getSpendSummary",
       "setDailySpendCap",
@@ -1371,7 +1323,7 @@ describe("RPC receive and observers", () => {
       client.call("verify_intervals_credential", { api_key: "placeholder" }),
     ).resolves.toEqual({ approval: "a".repeat(64) });
     expect(received.at(-1)).toMatchObject({
-      id: 41,
+      id: 38,
       method: "verify_intervals_credential",
       params: { api_key: "placeholder" },
     });

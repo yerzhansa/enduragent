@@ -174,8 +174,10 @@ export function bootRenderer(): Disposer {
     refreshSpend: () => spendController.refresh(),
     refreshPlan: () => planController.refresh(true),
     readTimelinePage: (request) => window.enduragentAuth.getTimelinePage(request),
-    readConversationMigration: () => window.enduragentAuth.getConversationMigration(),
-    retryConversationMigration: () => window.enduragentAuth.retryConversationMigration(),
+    migration: {
+      read: () => window.enduragentAuth.getConversationMigration(),
+      retry: () => window.enduragentAuth.retryConversationMigration(),
+    },
     canChat: () => setupReady(store.getState()),
     nativeAttachments: {
       choose: () => window.enduragentAuth.chooseChatAttachments(),

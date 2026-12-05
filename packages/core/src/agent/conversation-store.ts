@@ -11,19 +11,14 @@ import type {
 } from "@enduragent/engine";
 import { archiveAndResetDurably, ChatStore, type UnflushedResetArchive } from "./chat-store.js";
 import {
-  ArchivedConversationDeletionConflictError,
   TranscriptBoundaryTargetUnchangedError,
   TranscriptStore,
-  type ArchivedConversationDeletionManifest,
-  type ArchivedConversationList,
   type ResetIntentRecord,
   type TranscriptTurnRecord,
   type TranscriptDecisionAnsweredInput,
   type TranscriptDecisionContinuationCompletedInput,
   type TranscriptDecisionRequestedInput,
   type TranscriptDecisionSkippedInput,
-  type TranscriptPageRequest,
-  type TranscriptPageResult,
 } from "./transcript-store.js";
 import type { CoachDecisionReadModel, PlanIntakePatch } from "@enduragent/coach-contract";
 import type { ChatQueueSnapshot } from "@enduragent/coach-contract";
@@ -71,24 +66,6 @@ export interface ConversationStorePort extends ChatStorePort, TranscriptWriterPo
     decisionId: string,
   ): MaybePromise<PlanIntakePatch | null>;
   readCurrentConversation(chatId: string): MaybePromise<TranscriptTurnRecord[]>;
-  readCurrentConversationPage(
-    chatId: string,
-    request: TranscriptPageRequest,
-  ): MaybePromise<TranscriptPageResult>;
-  listArchivedConversations(chatId: string): ArchivedConversationList;
-  readArchivedConversationPage(
-    chatId: string,
-    boundaryRef: string,
-    request: TranscriptPageRequest,
-  ): TranscriptPageResult;
-  inspectArchivedConversation(
-    chatId: string,
-    boundaryRef: string,
-  ): ArchivedConversationDeletionManifest | null;
-  finalizeArchivedConversationDeletion(
-    chatId: string,
-    manifest: ArchivedConversationDeletionManifest,
-  ): boolean;
   reconcileChatQueue(chatId: string): ChatQueueSnapshot;
 }
 
@@ -233,40 +210,6 @@ export class ConversationStore implements ConversationStorePort {
   readCurrentConversation(chatId: string) {
     this.recoverBeforeAccess(chatId);
     return this.transcriptStore.readCurrentConversation(chatId);
-  }
-
-  readCurrentConversationPage(chatId: string, request: TranscriptPageRequest) {
-    return this.transcriptStore.readCurrentConversationPage(chatId, request);
-  }
-
-  listArchivedConversations(chatId: string) {
-    return this.transcriptStore.listArchivedConversations(chatId);
-  }
-
-  readArchivedConversationPage(
-    chatId: string,
-    boundaryRef: string,
-    request: TranscriptPageRequest,
-  ) {
-    return this.transcriptStore.readArchivedConversationPage(chatId, boundaryRef, request);
-  }
-
-  inspectArchivedConversation(chatId: string, boundaryRef: string) {
-    return this.transcriptStore.inspectArchivedConversation(chatId, boundaryRef);
-  }
-
-  finalizeArchivedConversationDeletion(
-    chatId: string,
-    manifest: ArchivedConversationDeletionManifest,
-  ): boolean {
-    this.recoverBeforeAccess(chatId);
-    const current = this.transcriptStore.inspectArchivedConversation(chatId, manifest.boundaryRef);
-    if (current === null) return false;
-    if (JSON.stringify(current) !== JSON.stringify(manifest)) {
-      throw new ArchivedConversationDeletionConflictError();
-    }
-    this.chatStore.deleteResetArchive(chatId, manifest.boundaryRef, manifest.boundaryAt);
-    return this.transcriptStore.finalizeArchivedConversationDeletion(chatId, manifest);
   }
 
   getChatQueue(chatId: string): ChatQueueSnapshot {

@@ -813,28 +813,6 @@ export function createChatAttachmentRepository(
       });
     },
 
-    async cleanupConversation(conversationId) {
-      return store.transaction(async () => {
-        const objects = (
-          await store.all(
-            `SELECT ${OBJECT_COLUMNS} FROM chat_attachment_object WHERE conversation_id=? ORDER BY created_at_ms,id`,
-            [conversationId],
-          )
-        ).map(mapObject);
-        await store.run("DELETE FROM chat_message_attachment WHERE conversation_id=?", [
-          conversationId,
-        ]);
-        await store.run("DELETE FROM chat_attachment_draft WHERE conversation_id=?", [
-          conversationId,
-        ]);
-        await store.run("DELETE FROM chat_attachment WHERE conversation_id=?", [conversationId]);
-        await store.run("DELETE FROM chat_attachment_object WHERE conversation_id=?", [
-          conversationId,
-        ]);
-        return objects;
-      });
-    },
-
     async hasObject(objectId) {
       return (
         (await store.get("SELECT 1 AS present FROM chat_attachment_object WHERE id=?", [

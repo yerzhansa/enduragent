@@ -1,15 +1,19 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   buildFixture,
   COACH_TIMELINE_FIXTURE_DIR,
   listHomeFiles,
-  readGoldenTurns,
+  MAX_FIXTURE_PATH_LENGTH,
   readHiddenTurns,
 } from "../../../tools/build-coach-timeline-fixtures.js";
-import { COACH_TIMELINE_FIXTURE_NAMES, copyFixtureHome } from "./helpers/coach-timeline-homes.js";
+import {
+  COACH_TIMELINE_FIXTURE_NAMES,
+  copyFixtureHome,
+  fixtureRunsHere,
+} from "./helpers/coach-timeline-homes.js";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -17,7 +21,7 @@ afterEach(() => {
 });
 
 describe("coach timeline fixture homes", () => {
-  it.each(COACH_TIMELINE_FIXTURE_NAMES)(
+  it.each(COACH_TIMELINE_FIXTURE_NAMES.filter(fixtureRunsHere))(
     "%s is exactly what the committed builder writes",
     (name) => {
       const out = mkdtempSync(join(tmpdir(), "coach-timeline-build-"));
@@ -25,6 +29,7 @@ describe("coach timeline fixture homes", () => {
       buildFixture(name, join(out, name));
       const built = listHomeFiles(join(out, name));
       const committed = listHomeFiles(join(COACH_TIMELINE_FIXTURE_DIR, name));
+      committed.delete("golden.json");
       expect([...built.keys()].sort()).toEqual([...committed.keys()].sort());
       for (const [path, bytes] of built)
         expect(committed.get(path)?.equals(bytes), path).toBe(true);
@@ -32,16 +37,25 @@ describe("coach timeline fixture homes", () => {
   );
 
   it.each(COACH_TIMELINE_FIXTURE_NAMES)(
-    "%s golden matches today's getTranscriptPage and getArchivedTranscriptPage",
+    "%s golden lists every transcript turn once, visible or hidden",
     (name) => {
       const fixture = copyFixtureHome(name);
       roots.push(fixture.root);
-      const turns = readGoldenTurns(fixture.home, fixture.seed.platform);
-      expect(turns).toEqual(fixture.golden.turns);
+      const turns = fixture.golden.turns;
       expect(readHiddenTurns(fixture.home, turns)).toEqual(fixture.golden.hiddenTurns);
       expect(new Set(turns.map((turn) => turn.id)).size).toBe(turns.length);
     },
   );
+
+  it("keeps every committed fixture path short enough for a Windows checkout", () => {
+    const repoRoot = resolve(import.meta.dirname, "../../..");
+    const fixtures = resolve(import.meta.dirname, "fixtures");
+    const tooLong = readdirSync(fixtures, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => relative(repoRoot, join(entry.parentPath, entry.name)).replaceAll("\\", "/"))
+      .filter((path) => path.length > MAX_FIXTURE_PATH_LENGTH);
+    expect(tooLong).toEqual([]);
+  });
 
   it("covers the shapes the importer has to move", () => {
     const three = copyFixtureHome("three-conversations");

@@ -1,12 +1,14 @@
 import { msg } from "@enduragent/i18n";
 import type {
+  ConversationMigrationRpcResult,
   GetTimelinePageRpcParams,
   GetTimelinePageRpcResult,
   TimelineAnchor,
   TimelinePageItem,
   TranscriptPageEntry,
 } from "@enduragent/coach-contract";
-import type { ChatTranscriptMessage } from "../turn-state";
+import type { ChatState, ChatTranscriptMessage } from "../turn-state";
+import type { ConversationMigrationView } from "./controller-helpers";
 
 export const TIMELINE_PAGE_LIMIT = 25;
 export const TRANSCRIPT_HYDRATION_FAILURE_COPY = msg("chat.history.failure");
@@ -29,6 +31,53 @@ export interface TranscriptHydrationSnapshot {
   readonly status: TranscriptHydrationStatus;
   readonly revision: number;
   readonly change: TranscriptHydrationChange;
+}
+
+export type TimelinePageReader = (
+  request: GetTimelinePageRpcParams,
+) => Promise<GetTimelinePageRpcResult>;
+
+export interface TimelineHydrationControls {
+  readonly status: TranscriptHydrationStatus;
+  readonly hasEarlier: boolean;
+  readonly hasLater: boolean;
+  readonly revision: number;
+  readonly change: TranscriptHydrationChange;
+  readonly items: readonly TimelinePageItem[];
+}
+
+export function hydrationControls(
+  snapshot: TranscriptHydrationSnapshot,
+): TimelineHydrationControls {
+  const { status, revision, change, items } = snapshot;
+  return {
+    status,
+    hasEarlier: !snapshot.reachedStart,
+    hasLater: !snapshot.reachedEnd,
+    revision,
+    change,
+    items,
+  };
+}
+
+export function withHydratedMessages(
+  state: ChatState,
+  snapshot: TranscriptHydrationSnapshot,
+): ChatState {
+  return snapshot.entries.length === 0
+    ? state
+    : { ...state, messages: mergeHydratedMessages(state.messages, snapshot.entries) };
+}
+
+export function latestHydratedMessageId(
+  state: ChatState,
+  snapshot: TranscriptHydrationSnapshot,
+): string | null {
+  return (
+    mergeHydratedMessages(state.messages, snapshot.entries)
+      .filter((message) => message.role === "athlete" || message.text.length > 0)
+      .at(-1)?.id ?? null
+  );
 }
 
 export interface TranscriptHydrator {
@@ -159,7 +208,7 @@ export function mergeHydratedMessages(
 }
 
 export function createTranscriptHydrator(input: {
-  readonly readPage: (request: GetTimelinePageRpcParams) => Promise<GetTimelinePageRpcResult>;
+  readonly readPage: TimelinePageReader;
   readonly onChange: (snapshot: TranscriptHydrationSnapshot) => void;
 }): TranscriptHydrator {
   let snapshot = EMPTY_HYDRATION;
@@ -288,6 +337,52 @@ export function createTranscriptHydrator(input: {
       disposed = true;
       task = undefined;
       failedRequest = undefined;
+    },
+  };
+}
+
+export interface ConversationMigrationPort {
+  readonly read: () => Promise<ConversationMigrationRpcResult>;
+  readonly retry: () => Promise<ConversationMigrationRpcResult>;
+}
+
+export interface ConversationMigration {
+  view(): ConversationMigrationView;
+  load(): Promise<void>;
+  retry(): Promise<boolean>;
+}
+
+export function createConversationMigration(
+  port: ConversationMigrationPort | undefined,
+  onChange: () => unknown,
+): ConversationMigration {
+  let view: ConversationMigrationView = "ok";
+  let read = false;
+  const settle = (next: ConversationMigrationView): void => {
+    view = next;
+    onChange();
+  };
+  return {
+    view: () => view,
+    async load() {
+      if (read || port === undefined) return;
+      try {
+        const result = await port.read();
+        read = true;
+        settle(result.status === "failed" ? "failed" : "ok");
+      } catch {
+        read = false;
+      }
+    },
+    async retry() {
+      if (view !== "failed" || port === undefined) return false;
+      settle("retrying");
+      const moved = await port.retry().then(
+        (result) => result.status !== "failed",
+        () => false,
+      );
+      settle(moved ? "ok" : "failed");
+      return moved;
     },
   };
 }
