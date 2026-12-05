@@ -7,6 +7,8 @@ import {
 import type { CatalogKey } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { useCalendarText } from "../../calendar/calendar-text";
+import { weekdayOrder } from "../../../calendar/dates";
+import { rendererPlatformProjection } from "../../../platform-copy";
 import { chatFeedbackMessage } from "../copy";
 import { usePlanDate } from "../../plan-date";
 import type { DayToggle } from "../../kit/DayToggles";
@@ -24,8 +26,6 @@ export const FOCUS_DETAILS: Readonly<Record<PlanCreationFocus, CatalogKey>> = {
   climbing: "chat.planCreation.focus.climbingDetail",
   general: "chat.planCreation.focus.generalDetail",
 };
-
-const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
 export function dateKey(value: string): number {
   return Number(value.replaceAll("-", ""));
@@ -58,7 +58,9 @@ export function usePlanCreationText() {
     calendar.names([...values].sort((left, right) => left - right).map(weekday));
   const shortDate = (value: string): string =>
     planDate(value, { weekday: "short", day: "numeric", month: "short" });
-  const dayToggles: readonly DayToggle[] = WEEKDAYS.map((value) => ({
+  const dayToggles: readonly DayToggle[] = weekdayOrder(
+    rendererPlatformProjection().firstDayOfWeek,
+  ).map((value) => ({
     value,
     short: planDate(sampleWeekday(value), { weekday: "narrow" }),
     long: planDate(sampleWeekday(value), { weekday: "long" }),

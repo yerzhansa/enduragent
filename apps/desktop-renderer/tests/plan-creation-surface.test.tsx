@@ -313,6 +313,42 @@ describe("plan creation usual week step", () => {
     });
   });
 
+  it("orders the ride days from the athlete's first day of the week", async () => {
+    const auth = Object.getOwnPropertyDescriptor(window, "enduragentAuth");
+    Object.defineProperty(window, "enduragentAuth", {
+      configurable: true,
+      value: {
+        ...window.enduragentAuth,
+        platform: { ...rendererPlatformProjection(), firstDayOfWeek: 7 },
+      },
+    });
+    try {
+      const empty = planCreationCard("week");
+      const user = show({
+        ...empty,
+        week: { ...empty.week, prefill: null, history: null, evidence: null },
+      });
+      await user.click(screen.getByRole("radio", { name: /Set my own/u }));
+      const own = screen.getByRole("group", { name: "Your own week" });
+      const days = within(own)
+        .getAllByRole("button")
+        .filter((button) => button.hasAttribute("aria-pressed"))
+        .map((button) => button.getAttribute("aria-label") ?? button.textContent);
+      expect(days).toEqual([
+        "Sunday",
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+      ]);
+    } finally {
+      if (auth === undefined) Reflect.deleteProperty(window, "enduragentAuth");
+      else Object.defineProperty(window, "enduragentAuth", auth);
+    }
+  });
+
   it("asks for ride days in a fixed week of your own, and not in a flexible one", async () => {
     const empty = planCreationCard("week");
     const user = show({
@@ -479,30 +515,40 @@ describe("plan creation Draft", () => {
     expect(within(draft).getByRole("button", { name: "Discard" })).toBeEnabled();
   });
 
-  it("shows the builder's no-workouts reason in the athlete's language", async () => {
-    const explanation =
-      "No Workouts fit anywhere in this Plan under your confirmed limits. Edit those limits to continue.";
-    const model = planCreationCard("draft", {
-      draft: null,
-      draftProblem: { reason: "no-workouts", explanation },
-      quickChanges: [],
-    });
-    setChat({
-      planCreation: model,
-      planCreationLoaded: true,
-      timeline: [{ kind: "plan-creation", model }],
-    });
-    const german = await createPhrasebook({ tag: "de", locale: "de-DE" });
-    renderPlain(
-      <LanguageProvider tag="de" locale="de-DE" phrasebook={german}>
-        <ChatView />
-      </LanguageProvider>,
-    );
-    const reason = german.say("chat.planCreation.feedback.workoutsUnavailable");
-    expect(reason).not.toBe(explanation);
-    expect(screen.getByText(reason)).toBeVisible();
-    expect(screen.queryByText(explanation)).toBeNull();
-  });
+  it.each([
+    [
+      "No Workouts fit anywhere in this Plan under your confirmed limits. Edit those limits to continue.",
+      "chat.planCreation.feedback.workoutsUnavailable",
+    ],
+    [
+      "Choose an event date on or after the Plan start.",
+      "chat.planCreation.feedback.eventBeforeStart",
+    ],
+  ] as const)(
+    "shows the builder's no-workouts reason %j in the athlete's language",
+    async (explanation, key) => {
+      const model = planCreationCard("draft", {
+        draft: null,
+        draftProblem: { reason: "no-workouts", explanation },
+        quickChanges: [],
+      });
+      setChat({
+        planCreation: model,
+        planCreationLoaded: true,
+        timeline: [{ kind: "plan-creation", model }],
+      });
+      const german = await createPhrasebook({ tag: "de", locale: "de-DE" });
+      renderPlain(
+        <LanguageProvider tag="de" locale="de-DE" phrasebook={german}>
+          <ChatView />
+        </LanguageProvider>,
+      );
+      const reason = german.say(key);
+      expect(reason).not.toBe(explanation);
+      expect(screen.getByText(reason)).toBeVisible();
+      expect(screen.queryByText(explanation)).toBeNull();
+    },
+  );
 
   it("returns to the Draft from a reopened step", async () => {
     const user = show(planCreationCard("draft"), { planCreationEditing: "week" });
