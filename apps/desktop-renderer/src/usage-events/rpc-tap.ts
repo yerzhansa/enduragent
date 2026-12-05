@@ -26,17 +26,25 @@ function isLifeHappenedOption(value: unknown): value is LifeHappenedOption {
   return LIFE_HAPPENED_OPTIONS.includes(value);
 }
 
-function workoutCount(change: unknown): readonly [string, number, string | undefined] | undefined {
+function workoutCount(change: unknown): readonly [string, number, Fields | undefined] | undefined {
   const record = fields(change);
   const changeId = record?.changeId;
   const diff = record?.diff;
   if (typeof changeId !== "string" || !Array.isArray(diff)) return undefined;
-  const kind = fields(record?.intent)?.kind;
-  return [
-    changeId,
-    Math.min(diff.length, MAX_WORKOUT_COUNT),
-    typeof kind === "string" ? kind : undefined,
-  ];
+  return [changeId, Math.min(diff.length, MAX_WORKOUT_COUNT), fields(record?.intent)];
+}
+
+function tapOfRule(rule: Fields | undefined): unknown {
+  switch (rule?.kind) {
+    case "date-duration":
+      return "only-45-min";
+    case "time-off":
+      return rule.offersKeepEasy === true ? "tired-or-sick" : "cant-ride";
+    case "original":
+      return "undo";
+    default:
+      return undefined;
+  }
 }
 
 function lifeHappened(option: unknown): RendererUsageEvent | undefined {
@@ -53,7 +61,7 @@ export function tapUsageEvents(
   const wrappers = new WeakMap<DesktopCoachClient, DesktopCoachClient>();
   const originals = new WeakMap<DesktopCoachClient, DesktopCoachClient>();
   const workoutCounts = new Map<string, number>();
-  const intentKinds = new Map<string, string>();
+  const intents = new Map<string, Fields>();
   const confirmedTaps = new Map<string, unknown>();
 
   const remember = (changes: readonly unknown[]): void => {
@@ -61,13 +69,23 @@ export function tapUsageEvents(
       const entry = workoutCount(change);
       if (entry === undefined) continue;
       workoutCounts.set(entry[0], entry[1]);
-      if (entry[2] !== undefined) intentKinds.set(entry[0], entry[2]);
+      if (entry[2] !== undefined) intents.set(entry[0], entry[2]);
     }
   };
 
+  const intentKind = (changeId: unknown): unknown =>
+    typeof changeId === "string" ? intents.get(changeId)?.kind : undefined;
+
+  const tapOf = (changeId: string): unknown =>
+    confirmedTaps.has(changeId)
+      ? confirmedTaps.get(changeId)
+      : intentKind(changeId) === "life-happened"
+        ? tapOfRule(fields(intents.get(changeId)?.rule))
+        : undefined;
+
   const keepItEasy = (changeId: unknown): void => {
-    const decision =
-      typeof changeId === "string" ? KEEP_IT_EASY[intentKinds.get(changeId) ?? ""] : undefined;
+    const kind = intentKind(changeId);
+    const decision = typeof kind === "string" ? KEEP_IT_EASY[kind] : undefined;
     if (decision !== undefined)
       recorder.record({ name: "keep_it_easy_decided", properties: { decision } });
   };
@@ -107,19 +125,23 @@ export function tapUsageEvents(
           recorder.record(decided(result.changeId, "approved"));
           keepItEasy(result.changeId);
         }
-        if (result?.status === "cancelled") recorder.record(decided(result.changeId, "rejected"));
+        if (result?.status === "cancelled" && intentKind(result.changeId) !== "life-happened")
+          recorder.record(decided(result.changeId, "rejected"));
         return;
       case "plan.calendar":
         if (request?.action === "life-happened") {
           if (result?.status === "life-happened-applied") record(lifeHappened(request.option));
-          if (result?.status === "life-happened-confirm" && typeof result.changeId === "string")
+          if (result?.status === "life-happened-confirm" && typeof result.changeId === "string") {
             confirmedTaps.set(result.changeId, request.option);
+            intents.set(result.changeId, { kind: "life-happened" });
+          }
           return;
         }
         if (request?.action === "approve-change" && result?.status === "change-approved") {
           const changeId = typeof request.changeId === "string" ? request.changeId : "";
-          if (confirmedTaps.has(changeId)) {
-            record(lifeHappened(confirmedTaps.get(changeId)));
+          const tap = tapOf(changeId);
+          if (tap !== undefined) {
+            record(lifeHappened(tap));
             return;
           }
           recorder.record(decided(request.changeId, "approved"));

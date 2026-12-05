@@ -337,6 +337,63 @@ describe("usage events from coach calls", () => {
     ]);
   });
 
+  it("records nothing when a confirmed tap is turned down with Not now", async () => {
+    const test = tapHarness();
+    await test.call(
+      "plan.calendar",
+      { action: "life-happened", option: "only-45-min" },
+      { status: "life-happened-confirm", changeId: "n" },
+    );
+    await test.call("plan_change.apply", {}, { status: "cancelled", changeId: "n" });
+    await test.call(
+      "plan.list",
+      {},
+      {
+        changes: [
+          {
+            changeId: "m",
+            diff: [{}],
+            intent: { kind: "life-happened", rule: { kind: "time-off", offersKeepEasy: false } },
+          },
+        ],
+      },
+    );
+    await test.call("plan_change.apply", {}, { status: "cancelled", changeId: "m" });
+    expect(test.recorded).toEqual([]);
+  });
+
+  it("takes a confirmed tap's option from the Plan library after a reload", async () => {
+    const test = tapHarness();
+    const intent = (rule: Record<string, unknown>) => ({ kind: "life-happened", rule });
+    await test.call(
+      "plan.list",
+      {},
+      {
+        changes: [
+          { changeId: "a", diff: [{}], intent: intent({ kind: "date-duration", minutes: 45 }) },
+          {
+            changeId: "b",
+            diff: [{}],
+            intent: intent({ kind: "time-off", offersKeepEasy: true }),
+          },
+          { changeId: "c", diff: [{}], intent: intent({ kind: "original" }) },
+        ],
+      },
+    );
+    for (const changeId of ["a", "b", "c"]) {
+      await test.call(
+        "plan.calendar",
+        { action: "approve-change", changeId },
+        { status: "change-approved" },
+      );
+    }
+    expect(test.recorded).toEqual([
+      { name: "life_happened_applied", properties: { option: "only-45-min" } },
+      { name: "life_happened_applied", properties: { option: "tired-or-sick" } },
+      { name: "life_happened_undone" },
+    ]);
+  });
+
   it("records Keep it easy started and ended early next to the workout change decision", async () => {
     const test = tapHarness();
     await test.call(
