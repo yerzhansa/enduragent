@@ -256,7 +256,7 @@ describe("usage events from coach calls", () => {
     await test.call(
       "plan_creation.start",
       {},
-      { status: "started", outcome: "resumed", planCreation: card("week") },
+      { status: "started", outcome: "resumed", planCreation: card("week", "creation-old") },
     );
     await test.call(
       "plan_creation.start",
@@ -308,6 +308,46 @@ describe("usage events from coach calls", () => {
       { name: "plan_creation_step_reached", properties: { step: "goal" } },
     ]);
     expect(JSON.stringify(test.recorded)).not.toContain("synthetic secret words");
+  });
+
+  it("does not count a step again after the app reopens on an unfinished Plan creation", async () => {
+    const test = tapHarness();
+    const card = (step: string, creationId = "creation-a") => ({ creationId, step });
+    await test.call("listPlanningRequests", {}, { deliveries: [], planCreation: card("draft") });
+    await test.call(
+      "plan_creation.set",
+      { key: "goal", value: { kind: "focus", focus: "endurance", weeks: 12 } },
+      { status: "set", planCreation: card("draft") },
+    );
+    await test.call(
+      "plan_creation.activate",
+      {},
+      { status: "draft-changed", planCreation: card("draft") },
+    );
+    await test.call(
+      "listPlanningRequests",
+      {},
+      { deliveries: [], planCreation: card("week", "creation-b") },
+    );
+    await test.call(
+      "plan_creation.set",
+      { key: "week", value: { source: { kind: "history" } } },
+      { status: "set", planCreation: card("limits", "creation-b") },
+    );
+    await test.call(
+      "plan_creation.start",
+      {},
+      { status: "started", outcome: "resumed", planCreation: card("limits", "creation-b") },
+    );
+    await test.call(
+      "plan_creation.set",
+      { key: "limits", value: { rules: [] } },
+      { status: "set", planCreation: card("limits", "creation-b") },
+    );
+    expect(test.recorded).toEqual([
+      { name: "plan_creation_step_reached", properties: { step: "limits" } },
+      { name: "plan_creation_week_accepted", properties: { source: "history" } },
+    ]);
   });
 
   it("records Plans made and workout changes approved or rejected with their size", async () => {

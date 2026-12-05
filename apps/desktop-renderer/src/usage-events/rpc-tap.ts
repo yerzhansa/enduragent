@@ -2,6 +2,7 @@ import type { DesktopCoachClient, DesktopCoachClientProvider } from "../coach-cl
 import type { RendererUsageEvent, UsageEventRecorder } from "./types";
 
 const MAX_WORKOUT_COUNT = 1000;
+const PLAN_CREATION_STEPS = ["goal", "week", "limits", "draft"] as const;
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -28,16 +29,27 @@ export function tapUsageEvents(
   const workoutCounts = new Map<string, number>();
   const reachedSteps = new Set<string>();
 
-  const reached = (planCreation: unknown): void => {
+  const stepOf = (planCreation: unknown) => {
     const card = fields(planCreation);
     const creationId = card?.creationId;
-    const step = card?.step;
-    if (typeof creationId !== "string") return;
-    if (step !== "goal" && step !== "week" && step !== "limits" && step !== "draft") return;
-    const key = `${creationId}:${step}`;
+    const step = PLAN_CREATION_STEPS.find((candidate) => candidate === card?.step);
+    return typeof creationId === "string" && step !== undefined ? { creationId, step } : undefined;
+  };
+
+  const reached = (planCreation: unknown): void => {
+    const current = stepOf(planCreation);
+    if (current === undefined) return;
+    const key = `${current.creationId}:${current.step}`;
     if (reachedSteps.has(key)) return;
     reachedSteps.add(key);
-    recorder.record({ name: "plan_creation_step_reached", properties: { step } });
+    recorder.record({ name: "plan_creation_step_reached", properties: { step: current.step } });
+  };
+
+  const alreadyReached = (planCreation: unknown): void => {
+    const current = stepOf(planCreation);
+    if (current === undefined) return;
+    for (const step of PLAN_CREATION_STEPS.slice(0, PLAN_CREATION_STEPS.indexOf(current.step) + 1))
+      reachedSteps.add(`${current.creationId}:${step}`);
   };
 
   const weekAccepted = (request: Fields | undefined): void => {
@@ -76,8 +88,12 @@ export function tapUsageEvents(
       case "enqueueChatMessage":
         recorder.record({ name: "message_sent" });
         return;
+      case "listPlanningRequests":
+        alreadyReached(result?.planCreation);
+        return;
       case "plan_creation.start":
         if (result?.outcome === "created") reached(result.planCreation);
+        else alreadyReached(result?.planCreation);
         return;
       case "plan_creation.quick_change":
         reached(result?.planCreation);
