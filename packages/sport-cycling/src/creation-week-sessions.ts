@@ -4,7 +4,7 @@ import {
   inclusiveCivilDays,
   weekdayForDateKey,
 } from "@enduragent/kernel/planning";
-import type { CreationBaseline, CreationFocus } from "./creation-build-input.js";
+import type { CreationFocus, CreationWeek } from "./creation-build-input.js";
 import type { CreationAvailability, DayRule } from "./creation-limits.js";
 import type { PeriodizationModel } from "./periodization.js";
 import { periodizedWeeks, type PeriodizedWeek } from "./plan-builder.js";
@@ -13,10 +13,6 @@ import type { CycleFocus } from "./schemas.js";
 import { workoutContent, type IntervalLength, type WorkoutContent } from "./workout-steps.js";
 
 type SessionKind = "hard" | "endurance" | "long" | "easy";
-interface CreationAnswers {
-  readonly availability: CreationAvailability;
-  readonly baseline: CreationBaseline;
-}
 
 export interface SessionWorkout {
   id: string;
@@ -115,20 +111,20 @@ export function civilText(key: number): string {
 }
 
 export function creationPeriodization(
-  answers: CreationAnswers,
+  week: CreationWeek,
   weekCount: number,
   raceInPlan: boolean,
   focus?: CreationFocus,
 ): PeriodizedWeek[] {
-  const hours = answers.availability.weeklyHoursLimit;
-  const experienceLevel = answers.baseline === "regular" ? "intermediate" : "beginner";
+  const hours = week.weeklyHoursLimit;
+  const experienceLevel = week.baseline === "regular" ? "intermediate" : "beginner";
   return periodizedWeeks(
     {
       experienceLevel,
       volumeTier: hours <= 6 ? "low" : hours <= 10 ? "medium" : "high",
       goalType: raceInPlan ? "race" : "general",
       ...(raceInPlan ? { raceType: "other" as const } : {}),
-      scheduleType: answers.availability.mode,
+      scheduleType: week.mode,
     },
     weekCount,
     focus === undefined || experienceLevel === "beginner" ? undefined : FOCUS_MODELS[focus],

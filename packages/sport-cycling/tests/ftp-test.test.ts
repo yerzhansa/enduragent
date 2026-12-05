@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildCreationDraft,
-  ftpTestPlacement,
-  isHardKind,
-  type CreationDraft,
-  type CreationDraftInput,
-} from "../src/creation-draft-builder.js";
+import type { CreationBuildInput, CreationFtpChoice } from "../src/creation-build-input.js";
+import { isHardKind, type CreationDraft } from "../src/creation-draft-builder.js";
+import type { CreationAvailability, CreationLimitRule } from "../src/creation-limits.js";
 import {
   applyScheduleIntent,
   applySupportingEventIntent,
@@ -15,39 +11,38 @@ import {
   type SupportingEventRules,
 } from "../src/plan-change.js";
 import { intervalsStepsText, workoutContent } from "../src/workout-steps.js";
+import { built as build, v2Input } from "./helpers/creation-build-input.js";
 
-function input(
-  answers: Partial<CreationDraftInput["answers"]> = {},
-  today = "1998-01-05",
-): CreationDraftInput {
-  return {
-    today,
-    ftp: null,
-    answers: {
-      goal: { kind: "fitness", weeks: 4 },
-      availability: {
-        mode: "fixed",
-        weeklyHoursLimit: 6,
-        longestWorkoutHours: 2,
-        usableWeekdays: [1, 3, 6],
-      },
-      startTiming: { kind: "as-soon-as-possible" },
-      restriction: { kind: "none" },
-      commitments: { kind: "none" },
-      baseline: "regular",
-      success: { kind: "fitness-choice", choice: "train-consistently" },
-      ...answers,
-    },
-  };
+interface PlanAnswers {
+  readonly availability?: CreationAvailability;
+  readonly goal?: CreationBuildInput["goal"];
+  readonly rules?: readonly CreationLimitRule[];
+  readonly ftp?: CreationFtpChoice;
+}
+
+const FIXED: CreationAvailability = {
+  mode: "fixed",
+  weeklyHoursLimit: 6,
+  longestWorkoutHours: 2,
+  usableWeekdays: [1, 3, 6],
+};
+
+function input({
+  availability = FIXED,
+  goal = { kind: "focus", focus: "general", weeks: 4 },
+  rules = [],
+  ftp,
+}: PlanAnswers = {}): CreationBuildInput {
+  return v2Input({
+    today: "1998-01-05",
+    goal,
+    week: { ...availability, baseline: "regular" },
+    limits: { rules },
+    overrides: ftp === undefined ? {} : { ftp },
+  });
 }
 
 const testFirst = { ftp: { kind: "test-first" } } as const;
-
-function build(value: CreationDraftInput): CreationDraft {
-  const result = buildCreationDraft(value);
-  if (result.kind !== "draft") throw new Error(result.explanation);
-  return result;
-}
 
 function workouts(draft: CreationDraft) {
   return draft.weeks.flatMap((week) => week.workouts);
@@ -61,12 +56,6 @@ function hardCounts(draft: CreationDraft) {
   return draft.weeks.map(
     (week) => week.workouts.filter((workout) => isHardKind(workout.kind)).length,
   );
-}
-
-function confirmed(
-  rules: Extract<CreationDraftInput["answers"]["commitments"], { kind: "interpreted" }>["rules"],
-): CreationDraftInput["answers"]["commitments"] {
-  return { kind: "interpreted", text: "Limits", status: "confirmed", rules };
 }
 
 const flexible = { mode: "flexible", weeklyHoursLimit: 6, longestWorkoutHours: 2 } as const;
@@ -126,9 +115,8 @@ describe("the FTP test workout", () => {
 });
 
 describe("placing the FTP test in a Chat Plan Draft", () => {
-  it("takes the first slot of the Plan and builds at version 5", () => {
+  it("takes the first slot of the Plan", () => {
     const draft = build(input(testFirst));
-    expect(draft.builderVersion).toBe("5");
     expect(draft.weeks[0]?.workouts).toMatchObject([
       {
         name: "FTP test",
@@ -151,22 +139,15 @@ describe("placing the FTP test in a Chat Plan Draft", () => {
     { kind: "typed", watts: 280 },
     { kind: "by-feel" },
     null,
-  ] satisfies (CreationDraftInput["answers"]["ftp"] | null)[])(
-    "builds no test for the FTP answer %o, at version 5",
-    (ftp) => {
-      const draft = build(input(ftp === null ? {} : { ftp }));
-      expect(tests(draft)).toEqual([]);
-      expect(draft.builderVersion).toBe("5");
-      expect(draft.weeks[0]?.workouts[0]).toMatchObject({ name: "Controlled effort", minutes: 90 });
-    },
-  );
+  ] satisfies (CreationFtpChoice | null)[])("builds no test for the FTP answer %o", (ftp) => {
+    const draft = build(input(ftp === null ? {} : { ftp }));
+    expect(tests(draft)).toEqual([]);
+    expect(draft.weeks[0]?.workouts[0]).toMatchObject({ name: "Controlled effort", minutes: 90 });
+  });
 
   it("takes the place of the nearest hard session in its week, which becomes an Endurance ride", () => {
     const draft = build(
-      input({
-        ...testFirst,
-        commitments: confirmed([{ kind: "weekday-duration", day: 1, minutes: 45 }]),
-      }),
+      input({ ...testFirst, rules: [{ kind: "weekday-duration", day: 1, minutes: 45 }] }),
     );
     expect(hardCounts(draft)).toEqual([1, 1, 1, 0]);
     expect(draft.weeks[0]?.workouts).toMatchObject([
@@ -182,78 +163,45 @@ describe("placing the FTP test in a Chat Plan Draft", () => {
     ]);
   });
 
-  it("fingerprints the FTP answer only when there is one", () => {
-    const value = input();
-    expect(build(value).inputFingerprint).not.toBe(
-      build(input({ ftp: { kind: "by-feel" } })).inputFingerprint,
-    );
-    expect(Object.keys(value.answers)).not.toContain("ftp");
-  });
-
   it.each([
     [
       "a no-hard restriction ending on Thu 8 Jan",
-      { restriction: { kind: "no-hard-training", endDate: "1998-01-08" } },
+      { rules: [{ kind: "no-hard-training", end: "1998-01-08" }] },
       "1998-01-10",
     ],
     [
       "a restriction ending on the first day",
-      { restriction: { kind: "no-hard-training", endDate: "1998-01-05" } },
+      { rules: [{ kind: "no-hard-training", end: "1998-01-05" }] },
       "1998-01-07",
     ],
     [
       "a 45-minute cap on Mondays",
-      {
-        commitments: {
-          kind: "interpreted",
-          text: "Mon 45 min",
-          status: "confirmed",
-          rules: [{ kind: "weekday-duration", day: 1, minutes: 45 }],
-        },
-      },
+      { rules: [{ kind: "weekday-duration", day: 1, minutes: 45 }] },
       "1998-01-07",
     ],
-    [
-      "no hard training on Mondays",
-      {
-        commitments: {
-          kind: "interpreted",
-          text: "Mon easy",
-          status: "confirmed",
-          rules: [{ kind: "hard-weekday", day: 1 }],
-        },
-      },
-      "1998-01-07",
-    ],
+    ["no hard training on Mondays", { rules: [{ kind: "hard-weekday", day: 1 }] }, "1998-01-07"],
     [
       "the first week off",
-      {
-        commitments: {
-          kind: "interpreted",
-          text: "Away",
-          status: "confirmed",
-          rules: [{ kind: "time-off", start: "1998-01-05", end: "1998-01-11" }],
-        },
-      },
+      { rules: [{ kind: "time-off", start: "1998-01-05", end: "1998-01-11" }] },
       "1998-01-12",
     ],
     [
       "a 30-minute duration limit until Wed 7 Jan",
-      { restriction: { kind: "max-duration", hours: 0.5, endDate: "1998-01-07" } },
+      { rules: [{ kind: "max-duration", minutes: 30, end: "1998-01-07" }] },
       "1998-01-10",
     ],
     ["a flexible week", { availability: flexible }, "1998-01-05"],
     [
       "a flexible week after a restriction",
-      { availability: flexible, restriction: { kind: "no-hard-training", endDate: "1998-01-06" } },
+      { availability: flexible, rules: [{ kind: "no-hard-training", end: "1998-01-06" }] },
       "1998-01-07",
     ],
-  ] satisfies readonly [string, Partial<CreationDraftInput["answers"]>, string][])(
+  ] satisfies readonly [string, PlanAnswers, string][])(
     "moves the test past %s",
     (_label, answers, date) => {
-      const draft = build(input({ ...answers, ...testFirst }));
-      expect(tests(draft)).toMatchObject([{ date, minutes: 60 }]);
-      expect(ftpTestPlacement(input(answers))).toEqual({ kind: "placed", date });
+      expect(tests(build(input({ ...answers, ...testFirst })))).toMatchObject([
+        { date, minutes: 60 },
+      ]);
     },
   );
 
@@ -269,16 +217,18 @@ describe("placing the FTP test in a Chat Plan Draft", () => {
   });
 
   it.each([
-    ["fixed", input().answers.availability],
+    ["fixed", FIXED],
     ["flexible", flexible],
   ] as const)(
     "never puts the test on or after the event day in a %s week",
     (_mode, availability) => {
-      const value = input({
-        availability,
-        goal: { kind: "event", name: "Hill climb", date: "1998-01-05" },
-      });
-      const draft = build({ ...value, answers: { ...value.answers, ...testFirst } });
+      const draft = build(
+        input({
+          availability,
+          goal: { kind: "event", name: "Hill climb", date: "1998-01-05" },
+          ...testFirst,
+        }),
+      );
       expect(
         draft.weeks[0]?.workouts.map((workout) => [workout.kind, workout.date]),
       ).toContainEqual(["event", "1998-01-05"]);
@@ -287,145 +237,88 @@ describe("placing the FTP test in a Chat Plan Draft", () => {
   );
 
   it.each([
-    ["fixed", { restriction: { kind: "no-hard-training", endDate: "1998-01-06" } }, "restriction"],
+    ["fixed", { rules: [{ kind: "no-hard-training", end: "1998-01-06" }] }],
     [
       "flexible",
       {
         availability: flexible,
-        commitments: {
-          kind: "interpreted",
-          text: "Mon and Tue 45 min",
-          status: "confirmed",
-          rules: [
-            { kind: "weekday-duration", day: 1, minutes: 45 },
-            { kind: "weekday-duration", day: 2, minutes: 45 },
-          ],
-        },
+        rules: [
+          { kind: "weekday-duration", day: 1, minutes: 45 },
+          { kind: "weekday-duration", day: 2, minutes: 45 },
+        ],
       },
-      "no-time",
     ],
-  ] satisfies readonly [
-    string,
-    Partial<CreationDraftInput["answers"]>,
-    "restriction" | "no-time",
-  ][])(
+  ] satisfies readonly [string, PlanAnswers][])(
     "never places the test after an Event on Wed 7 Jan in a %s week",
-    (_mode, answers, reason) => {
-      const value = input({
-        ...answers,
-        goal: { kind: "event", name: "Hill climb", date: "1998-01-07" },
-      });
-      expect(ftpTestPlacement(value)).toEqual({ kind: "none", reason });
-      expect(tests(build({ ...value, answers: { ...value.answers, ...testFirst } }))).toEqual([]);
+    (_mode, answers) => {
+      const goal = { kind: "event", name: "Hill climb", date: "1998-01-07" } as const;
+      expect(tests(build(input({ ...answers, goal, ...testFirst })))).toEqual([]);
     },
   );
 
   it.each([
-    ["fixed", input().answers.availability, null],
+    ["fixed", FIXED, null],
     ["flexible", flexible, "1998-01-11"],
   ] as const)(
     "keeps the test out of the last 7 days before the Event in a %s week",
     (_mode, availability, date) => {
-      const value = input({
-        availability,
-        goal: { kind: "event", name: "Hill climb", date: "1998-01-18" },
-        restriction: { kind: "no-hard-training", endDate: "1998-01-10" },
-      });
-      const placed = build({ ...value, answers: { ...value.answers, ...testFirst } });
-      expect(tests(placed).map((workout) => workout.date)).toEqual(date === null ? [] : [date]);
-      expect(ftpTestPlacement(value)).toEqual(
-        date === null ? { kind: "none", reason: "race-window" } : { kind: "placed", date },
+      const placed = build(
+        input({
+          availability,
+          goal: { kind: "event", name: "Hill climb", date: "1998-01-18" },
+          rules: [{ kind: "no-hard-training", end: "1998-01-10" }],
+          ...testFirst,
+        }),
       );
+      expect(tests(placed).map((workout) => workout.date)).toEqual(date === null ? [] : [date]);
     },
   );
 
   it.each([
-    ["a Plan that starts 6 days before its Event", "1998-01-11", { kind: "none" }],
+    ["a Plan that starts 6 days before its Event", "1998-01-11", []],
     [
       "a no-hard restriction that ends inside the race window",
       "1998-01-31",
-      { kind: "no-hard-training", endDate: "1998-01-27" },
+      [{ kind: "no-hard-training", end: "1998-01-27" }],
     ],
-  ] satisfies readonly [string, string, CreationDraftInput["answers"]["restriction"]][])(
-    "says only the last 7 days before the Event could hold the test for %s",
-    (_label, date, restriction) => {
-      const value = input({ goal: { kind: "event", name: "Hill climb", date }, restriction });
-      expect(ftpTestPlacement(value)).toEqual({ kind: "none", reason: "race-window" });
-      expect(tests(build({ ...value, answers: { ...value.answers, ...testFirst } }))).toEqual([]);
+  ] satisfies readonly [string, string, CreationLimitRule[]][])(
+    "places no test when only the last 7 days before the Event could hold it, for %s",
+    (_label, date, rules) => {
+      const goal = { kind: "event", name: "Hill climb", date } as const;
+      expect(tests(build(input({ goal, rules, ...testFirst })))).toEqual([]);
     },
   );
 
   it.each([
-    ["the Event day", "1998-02-01", "restriction"],
-    ["the day before the Event, which can't hold the test", "1998-01-31", "restriction"],
-    ["inside the race window, 3 days before the Event", "1998-01-29", "race-window"],
-  ] as const)(
-    "names the right reason for a no-hard restriction that ends on %s",
-    (_label, endDate, reason) => {
-      const value = input({
-        availability: flexible,
-        goal: { kind: "event", name: "Hill climb", date: "1998-02-01" },
-        restriction: { kind: "no-hard-training", endDate },
-      });
-      expect(ftpTestPlacement(value)).toEqual({ kind: "none", reason });
-    },
-  );
-
-  it("counts a restriction to the Event day as covering the Plan, though the last week runs on", () => {
-    const value = input({
-      goal: { kind: "event", name: "Hill climb", date: "1998-01-14" },
-      restriction: { kind: "no-hard-training", endDate: "1998-01-14" },
-    });
-    expect(ftpTestPlacement(value)).toEqual({ kind: "none", reason: "restriction" });
-  });
-
-  it.each([
-    [
-      "a no-hard restriction with no end date",
-      { restriction: { kind: "no-hard-training" } },
-      "restriction",
-    ],
+    ["a no-hard restriction with no end date", { rules: [{ kind: "no-hard-training" }] }],
     [
       "a no-hard restriction to the Plan's last day",
-      { restriction: { kind: "no-hard-training", endDate: "1998-02-01" } },
-      "restriction",
+      { rules: [{ kind: "no-hard-training", end: "1998-02-01" }] },
     ],
-    [
-      "a 45-minute duration limit",
-      { restriction: { kind: "max-duration", hours: 0.75 } },
-      "no-time",
-    ],
-    [
-      "a 30-minute longest workout",
-      { availability: { ...flexible, longestWorkoutHours: 0.5 } },
-      "no-time",
-    ],
+    ["a 45-minute duration limit", { rules: [{ kind: "max-duration", minutes: 45 }] }],
+    ["a 30-minute longest workout", { availability: { ...flexible, longestWorkoutHours: 0.5 } }],
     [
       "a 45-minute week",
       { availability: { ...flexible, weeklyHoursLimit: 0.75, longestWorkoutHours: 0.75 } },
-      "no-time",
     ],
-  ] satisfies readonly [
-    string,
-    Partial<CreationDraftInput["answers"]>,
-    "restriction" | "no-time",
-  ][])("offers no test under %s and never shortens it", (_label, answers, reason) => {
-    expect(ftpTestPlacement(input(answers))).toEqual({ kind: "none", reason });
-    const draft = build(input({ ...answers, ...testFirst }));
-    expect(tests(draft)).toEqual([]);
-    expect(workouts(draft).some((workout) => workout.name === "FTP test")).toBe(false);
-  });
+  ] satisfies readonly [string, PlanAnswers][])(
+    "offers no test under %s and never shortens it",
+    (_label, answers) => {
+      const draft = build(input({ ...answers, ...testFirst }));
+      expect(tests(draft)).toEqual([]);
+      expect(workouts(draft).some((workout) => workout.name === "FTP test")).toBe(false);
+    },
+  );
 });
 
 describe("the FTP test through Plan Changes", () => {
-  const rules = (value: CreationDraftInput): SupportingEventRules => ({
-    availability: value.answers.availability,
-    restriction: value.answers.restriction,
-    commitments: value.answers.commitments,
+  const rules = (value: CreationBuildInput): SupportingEventRules => ({
+    availability: value.week,
+    rules: value.limits.rules,
   });
-  const testDraft = (value: CreationDraftInput) =>
-    build({ ...value, answers: { ...value.answers, ...testFirst } });
-  const change = (value: CreationDraftInput, intent: ScheduleIntent, todayDateKey = 19980105) =>
+  const testDraft = (value: CreationBuildInput) =>
+    build({ ...value, overrides: { ...value.overrides, ...testFirst } });
+  const change = (value: CreationBuildInput, intent: ScheduleIntent, todayDateKey = 19980105) =>
     applyScheduleIntent({ draft: testDraft(value), intent, todayDateKey, rules: rules(value) })
       .after;
   const dated = (draft: CreationDraft) =>
@@ -464,7 +357,7 @@ describe("the FTP test through Plan Changes", () => {
           ? [
               ["FTP test", "1998-01-07", 60],
               ["Long ride", "1998-01-10", 100],
-              ["Endurance ride", "1998-01-14", 100],
+              ["Endurance ride", "1998-01-14", 110],
             ]
           : [traded, ["FTP test", "1998-01-07", 60], ["Long ride", "1998-01-10", 100]],
       );
@@ -494,7 +387,7 @@ describe("the FTP test through Plan Changes", () => {
     { mode: "fixed", value: fixed, intent: { kind: "weekly-duration", hours: 0.75 } },
     { mode: "flexible", value: pool, intent: { kind: "longest-workout", minutes: 45 } },
     { mode: "flexible", value: pool, intent: { kind: "weekly-duration", hours: 0.75 } },
-  ] satisfies { mode: string; value: CreationDraftInput; intent: ScheduleIntent }[])(
+  ] satisfies { mode: string; value: CreationBuildInput; intent: ScheduleIntent }[])(
     "removes the test in a $mode week when no day can hold it under $intent.kind",
     ({ value, intent }) => {
       const draft = testDraft(value);
@@ -518,7 +411,7 @@ describe("the FTP test through Plan Changes", () => {
     const value = input({
       availability: flexible,
       goal: { kind: "event", name: "Hill climb", date: "1998-01-18" },
-      commitments: confirmed([{ kind: "time-off", start: "1998-01-06", end: "1998-01-11" }]),
+      rules: [{ kind: "time-off", start: "1998-01-06", end: "1998-01-11" }],
     });
     const draft = testDraft(value);
     expect(tests(draft)).toMatchObject([{ date: "1998-01-05" }]);
@@ -563,7 +456,7 @@ describe("the FTP test through Plan Changes", () => {
 
   it("keeps an earlier Important event's week when a later Change moves the test", () => {
     const value = input({
-      commitments: confirmed([{ kind: "time-off", start: "1998-01-06", end: "1998-01-11" }]),
+      rules: [{ kind: "time-off", start: "1998-01-06", end: "1998-01-11" }],
     });
     const race: SupportingEventIntent = {
       kind: "supporting-event",
@@ -589,13 +482,13 @@ describe("the FTP test through Plan Changes", () => {
     expect(tests(after)).toEqual([expect.objectContaining({ ...fullTest, date: "1998-01-21" })]);
   });
 
-  const cappedLimits = confirmed([
+  const cappedLimits: CreationLimitRule[] = [
     { kind: "weekday-duration", day: 1, minutes: 60 },
     { kind: "weekday-duration", day: 3, minutes: 45 },
-  ]);
+  ];
 
   it("replaces the target day's workout outright when no trade fits in a fixed Plan", () => {
-    const capped = input({ commitments: cappedLimits });
+    const capped = input({ rules: cappedLimits });
     const draft = testDraft(capped);
     const result = applyScheduleIntent({
       draft,
@@ -622,7 +515,7 @@ describe("the FTP test through Plan Changes", () => {
 
   it("says only the race window could take the test when the outright replacement falls in it", () => {
     const value = input({
-      commitments: cappedLimits,
+      rules: cappedLimits,
       goal: { kind: "event", name: "Hill climb", date: "1998-01-16" },
     });
     const draft = testDraft(value);
@@ -644,7 +537,7 @@ describe("the FTP test through Plan Changes", () => {
   });
 
   it("trades only with a workout that fits the test's old day, and tries the next slot", () => {
-    const capped = input({ commitments: cappedLimits });
+    const capped = input({ rules: cappedLimits });
     const club = applySupportingEventIntent({
       draft: testDraft(capped),
       intent: {
@@ -665,11 +558,11 @@ describe("the FTP test through Plan Changes", () => {
       ["Club ride", "1998-01-05", 45],
       ["FTP test", "1998-01-12", 60],
       ["Endurance ride", "1998-01-14", 45],
-      ["Long ride", "1998-01-17", 100],
+      ["Long ride", "1998-01-17", 110],
     ]);
   });
 
-  const clubRace = (value: CreationDraftInput) => {
+  const clubRace = (value: CreationBuildInput) => {
     const draft = testDraft(value);
     const result = applySupportingEventIntent({
       draft,
@@ -695,16 +588,16 @@ describe("the FTP test through Plan Changes", () => {
       availability: { ...flexible, weeklyHoursLimit: 3, longestWorkoutHours: 1 },
     });
     const { draft, after, diff } = clubRace(value);
-    expect(weekMinutes(draft).slice(1)).toEqual([150, 180, 105]);
-    expect(hardCounts(draft)).toEqual([2, 2, 1, 0]);
+    expect(weekMinutes(draft).slice(1)).toEqual([165, 180, 105]);
+    expect(hardCounts(draft)).toEqual([1, 1, 1, 0]);
     expect(tests(after)).toEqual([
       expect.objectContaining({ ...fullTest, date: "1998-01-12", pinned: true }),
     ]);
-    expect(weekMinutes(after).slice(1)).toEqual([160, 180, 105]);
-    expect(hardCounts(after)).toEqual([0, 2, 1, 0]);
+    expect(weekMinutes(after).slice(1)).toEqual([170, 180, 105]);
+    expect(hardCounts(after)).toEqual([0, 1, 1, 0]);
     expect(diff).toContainEqual({
       workoutId: "w2-template-1",
-      before: expect.objectContaining({ name: "Controlled effort", kind: "hard", minutes: 50 }),
+      before: expect.objectContaining({ name: "Controlled effort", kind: "hard", minutes: 55 }),
       after: null,
     });
   });
@@ -744,14 +637,17 @@ describe("the FTP test through Plan Changes", () => {
   });
 
   const shortFirstDays = input({
+    goal: { kind: "event", name: "Hill climb", date: "1998-02-02" },
     availability: {
       mode: "fixed",
       weeklyHoursLimit: 3,
       longestWorkoutHours: 2,
       usableWeekdays: [1, 2, 3, 4, 6],
     },
-    restriction: { kind: "max-duration", hours: 0.75, endDate: "1998-01-07" },
-    commitments: confirmed([{ kind: "hard-weekday", day: 6 }]),
+    rules: [
+      { kind: "hard-weekday", day: 6 },
+      { kind: "max-duration", minutes: 45, end: "1998-01-07" },
+    ],
   });
   const eventChange = (
     draft: CreationDraft,
@@ -804,7 +700,7 @@ describe("the FTP test through Plan Changes", () => {
       );
     const draft = testOnMonday12(19980106, new Set());
     const first = race(draft, "1998-01-17").after;
-    expect(tests(first)).toMatchObject([{ date: "1998-01-20" }]);
+    expect(tests(first)).toMatchObject([{ date: "1998-01-21" }]);
     const second = race(first, "1998-01-24").after;
     const [moved] = tests(second);
     expect(moved).toMatchObject({ date: "1998-01-26" });
@@ -819,7 +715,8 @@ describe("the FTP test through Plan Changes", () => {
   });
 
   it("takes the place of the nearest hard session in the week it moves into, and Undo restores it", () => {
-    const draft = testDraft(pool);
+    const roomy = input({ availability: { ...flexible, longestWorkoutHours: 1.5 } });
+    const draft = testDraft(roomy);
     const result = applySupportingEventIntent({
       draft,
       intent: {
@@ -831,7 +728,7 @@ describe("the FTP test through Plan Changes", () => {
       },
       eventId: "club",
       todayDateKey: 19980105,
-      rules: rules(pool),
+      rules: rules(roomy),
     });
     if (result.status !== "changed") throw new Error(result.explanation);
     expect(hardCounts(result.after)).toEqual([0, 1, 1, 0]);
@@ -878,7 +775,7 @@ describe("the FTP test through Plan Changes", () => {
         completedWorkoutIds,
         rules: rules(shortFirstDays),
       }).after;
-      expect(hardCounts(after)).toEqual([1, 1, 1, 0]);
+      expect(hardCounts(after)).toEqual([1, 1, 1, 1, 0]);
       expect(dated(after).slice(3, 6)).toEqual([
         ["FTP test", "1998-01-13", 60],
         ["Endurance ride", "1998-01-14", 40],

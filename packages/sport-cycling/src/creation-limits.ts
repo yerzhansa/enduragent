@@ -1,5 +1,5 @@
 import { weekdayForDateKey } from "@enduragent/kernel/planning";
-import type { CreationDraftInput } from "./creation-draft-builder.js";
+import type { CommitmentRule } from "./commitments.js";
 import { civilText } from "./creation-week-sessions.js";
 
 export type CreationAvailability =
@@ -40,12 +40,28 @@ export interface CreationLimits {
   readonly rules: readonly CreationLimitRule[];
 }
 
-export type CreationLimitAnswers = Pick<
-  CreationDraftInput["answers"],
-  "availability" | "restriction" | "commitments"
->;
-
-export type CreationLimitsOrAnswers = CreationLimits | CreationLimitAnswers;
+export interface CreationLimitAnswers {
+  availability:
+    | {
+        mode: "fixed";
+        weeklyHoursLimit: number;
+        longestWorkoutHours: number;
+        usableWeekdays: readonly number[];
+      }
+    | { mode: "flexible"; weeklyHoursLimit: number; longestWorkoutHours: number };
+  restriction:
+    | { kind: "none" }
+    | { kind: "no-training" | "no-hard-training"; endDate?: string }
+    | { kind: "max-duration"; hours: number; endDate?: string };
+  commitments:
+    | { kind: "none" }
+    | {
+        kind: "interpreted";
+        text: string;
+        rules: readonly CommitmentRule[];
+        status: "confirmed" | "clarify";
+      };
+}
 
 export interface DayRule {
   readonly unavailable: boolean;
@@ -87,10 +103,6 @@ export function limitsOfAnswers(answers: CreationLimitAnswers): CreationLimits {
   };
 }
 
-export function creationLimitsOf(source: CreationLimitsOrAnswers): CreationLimits {
-  return "rules" in source ? source : limitsOfAnswers(source);
-}
-
 function activeOn(date: string, window: RestrictionWindow): boolean {
   return (
     (window.start === undefined || window.start <= date) &&
@@ -98,8 +110,8 @@ function activeOn(date: string, window: RestrictionWindow): boolean {
   );
 }
 
-export function rulesFor(source: CreationLimitsOrAnswers, key: number): DayRule {
-  const { availability, rules } = creationLimitsOf(source);
+export function rulesFor(limits: CreationLimits, key: number): DayRule {
+  const { availability, rules } = limits;
   const date = civilText(key);
   const weekday = weekdayForDateKey(key) || 7;
   let unavailable = false;
