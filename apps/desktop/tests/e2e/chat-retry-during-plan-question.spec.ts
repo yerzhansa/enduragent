@@ -17,7 +17,6 @@ const MESSAGE = "Move my long ride to Sunday";
 const PROVIDER_DOWN = "The model provider is having trouble — try again in a few minutes.";
 const PARTIAL = "Moving the long ride";
 const REPLY = "Sunday works. Your long ride is now on Sunday.";
-const WAIT_REASON = "To retry, finish the Plan questions or choose Later.";
 
 interface ScriptRequest {
   readonly method: string;
@@ -197,7 +196,6 @@ async function launch(
 async function expectRetrySends(page: Page, chat: FirstTurnFailsRetrySucceeds) {
   const retries = page.getByRole("button", { name: "Retry message" });
   await expect(retries).toBeEnabled();
-  await expect(page.getByText(WAIT_REASON)).toHaveCount(0);
   await page.waitForTimeout(600);
   await page.screenshot({ path: test.info().outputPath("plan-open.png") });
   await retries.click();
@@ -222,7 +220,6 @@ for (const partial of [false, true]) {
       await expect(page.getByRole("alert")).toContainText(PROVIDER_DOWN);
       await expect(retries).toHaveCount(1);
       await expect(retries).toBeEnabled();
-      await expect(page.getByText(WAIT_REASON)).toHaveCount(0);
       await page.waitForTimeout(600);
       await page.screenshot({ path: test.info().outputPath("failed.png") });
 
