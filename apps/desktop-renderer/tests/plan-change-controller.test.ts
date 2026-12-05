@@ -98,9 +98,7 @@ function harness(result: unknown, changes: PlanChangeModel[] = [change]) {
   const call = vi.fn(
     async (_method: string, _request: unknown, _options?: unknown): Promise<never> => {
       const response =
-        _method === "saveChatAttachmentDraftText" ||
-        _method === "getChatAttachmentComposer" ||
-        _method === "clearChatAttachmentDraft"
+        _method === "saveChatAttachmentDraftText" || _method === "getChatAttachmentComposer"
           ? emptyComposer
           : _method === "enqueueChatMessage"
             ? { schemaVersion: 1, revision: 1, items: [] }
@@ -323,73 +321,6 @@ describe("Plan Change controller", () => {
     expect(h.surface().open).toBe(true);
     h.controller.dispose();
   });
-
-  it.each([false, true])(
-    "routes ordinary text to the coach after New conversation clears Change with pending preview: %s",
-    async (pending) => {
-      const h = harness(
-        {
-          status: "rejected",
-          reason: "unsupported-request",
-          explanation: "Ask for one change at a time.",
-        },
-        pending ? [change] : [],
-      );
-      h.openChange();
-      await h.controller.submit("some change request");
-      expect(h.controller.openNewConversation()).toBe(true);
-      await h.controller.confirmNewConversation();
-      expect(h.surface()).toEqual(EMPTY_PLAN_CHANGE_SURFACE);
-      h.call.mockClear();
-      expect(await h.controller.submit("How is my fitness progressing?")).toBe(true);
-      expect(h.call).toHaveBeenCalledWith(
-        "enqueueChatMessage",
-        expect.objectContaining({ text: "How is my fitness progressing?" }),
-      );
-      expect(h.call.mock.calls.some(([method]) => method === "plan_change.preview")).toBe(false);
-      h.controller.dispose();
-    },
-  );
-
-  it.each(["resolve", "reject"] as const)(
-    "drops an in-flight preview after New conversation when it completes with %s",
-    async (completion) => {
-      const h = harness({ status: "previewed", change, version: 8 }, []);
-      h.openChange();
-      await h.controller.submit("my ftp is 220");
-      h.call.mockClear();
-      h.refresh.mockClear();
-      let complete = () => {};
-      const response = new Promise<never>((resolve, reject) => {
-        complete = () => {
-          if (completion === "resolve")
-            resolve({ status: "previewed", change, version: 8 } as never);
-          else reject(new Error("Preview response lost"));
-        };
-      });
-      h.call.mockImplementationOnce(() => response);
-      const preview = h.controller.previewPlanChange(PlanChangeIntentSchema.parse(change.intent));
-      await vi.waitFor(() =>
-        expect(h.call).toHaveBeenCalledWith(
-          "plan_change.preview",
-          expect.anything(),
-          expect.objectContaining({ onEvent: expect.any(Function) }),
-        ),
-      );
-      expect(h.controller.openNewConversation()).toBe(true);
-      await h.controller.confirmNewConversation();
-      expect(h.surface()).toEqual(EMPTY_PLAN_CHANGE_SURFACE);
-      complete();
-      await preview;
-      expect(h.surface()).toEqual(EMPTY_PLAN_CHANGE_SURFACE);
-      expect(h.refresh).not.toHaveBeenCalled();
-      h.call.mockClear();
-      await h.controller.submit("How is my fitness progressing?");
-      expect(h.call).toHaveBeenCalledWith("enqueueChatMessage", expect.anything());
-      expect(h.call.mock.calls.some(([method]) => method === "plan_change.preview")).toBe(false);
-      h.controller.dispose();
-    },
-  );
 
   it("previews with the summary version, refreshes, and focuses the preview", async () => {
     const h = harness({ status: "previewed", change, version: 8 }, []);

@@ -315,7 +315,7 @@ const test = base.extend<{ desktop: Desktop }>({
   },
 });
 
-async function navigate(page: Page, name: "Chat" | "Settings") {
+async function navigate(page: Page, name: "Coach" | "Settings") {
   await page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name, exact: true })
@@ -353,7 +353,7 @@ test("Review setup keeps the Coach section showing the active coach", async ({
   await finishSetupWithAnthropic(page);
 
   await navigate(page, "Settings");
-  const coach = page.locator('section[aria-label="Coach"]');
+  const coach = page.locator('section[aria-label="Settings"] section[aria-label="Coach"]');
   await expect(page.locator("#coach-provider-label")).toContainText("Anthropic");
 
   await page.locator("#coach-provider").click();

@@ -118,7 +118,7 @@ async function close(scenario: Scenario) {
   }
 }
 
-async function navigate(scenario: Scenario, destination: "Chat" | "Calendar") {
+async function navigate(scenario: Scenario, destination: "Coach" | "Calendar") {
   await scenario.page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name: destination, exact: true })
@@ -248,7 +248,7 @@ async function confirmReplacement(scenario: Scenario, connected = true) {
   await expect(
     scenario.page.getByText(/^Improve fitness · Training Week 1 of \d+$/u),
   ).toBeVisible();
-  await navigate(scenario, "Chat");
+  await navigate(scenario, "Coach");
 }
 
 test("opens the Calendar with the Approve sheet once a new Plan is activated in Chat", async ({
@@ -621,7 +621,7 @@ test("explains that disconnected calendar updates must wait", async ({ playwrigh
         name: /^Week 1 starts .* intervals\.icu is not connected$/u,
       }),
     ).toBeVisible();
-    await navigate(scenario, "Chat");
+    await navigate(scenario, "Coach");
     await replacementDraft(scenario);
     await confirmReplacement(scenario, false);
     await scenario.backend.calendarIdle();

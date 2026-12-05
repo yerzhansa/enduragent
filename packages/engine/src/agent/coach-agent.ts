@@ -921,7 +921,7 @@ export class CoachAgent {
 
         let archivedAt: string | undefined;
 
-        if (!fresh && !deferDaily) {
+        if (!fresh && !deferDaily && chatId !== "desktop") {
           const boundaryAt = new Date(this.ports.now()).toISOString();
           this.chatStore.resetConversation({
             chatId,
@@ -1369,16 +1369,16 @@ export class CoachAgent {
               });
               return responseText;
             } catch (err) {
-              workoutSession?.fail();
-              if (err instanceof TurnBudgetExceededError) throw err;
-              const committedWrites = ctx.turnWrites;
-              if (committedWrites.writesCommitted > 0) {
+              if (err instanceof TurnBudgetExceededError || abortController.signal.aborted)
+                throw err;
+              workoutSession?.failAttempt();
+              if (ctx.turnWrites.writesCommitted > 0) {
                 const failure = this.classifyTurnFailure(err);
                 console.warn(
                   JSON.stringify({
                     event: "turn_failed_after_write",
-                    writesCommitted: committedWrites.writesCommitted,
-                    lastWriteSummary: committedWrites.lastWriteSummary,
+                    writesCommitted: ctx.turnWrites.writesCommitted,
+                    lastWriteSummary: ctx.turnWrites.lastWriteSummary,
                     error: (err instanceof Error ? err.message : String(err)).slice(0, 200),
                   }),
                 );

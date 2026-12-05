@@ -93,7 +93,7 @@ test.describe("A workout kept from intervals.icu", () => {
       await scenario.backend.calendarRun();
       await scenario.page
         .getByRole("navigation", { name: "Main navigation" })
-        .getByRole("button", { name: "Chat", exact: true })
+        .getByRole("button", { name: "Coach", exact: true })
         .click();
       await openCalendar(scenario);
       await expect(day.getByRole("button")).toContainText("Changed in intervals.icu");

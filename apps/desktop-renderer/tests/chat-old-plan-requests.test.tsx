@@ -144,8 +144,6 @@ function undeliveredDelivery(messageId: string, state: UndeliveredState): Planni
 function launch(listPlanningRequests: () => Promise<PlanningRequestsRead> = readOldDeliveries) {
   const call = vi.fn().mockImplementation(async (method: string): Promise<unknown> => {
     switch (method) {
-      case "hasSession":
-        return { hasSession: true };
       case "getCoachDecision":
         return { decision: null };
       case "getChatQueue":

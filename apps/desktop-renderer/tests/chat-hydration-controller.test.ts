@@ -51,8 +51,6 @@ function emptyAttachmentComposer() {
 }
 
 function coachClient(input: {
-  readonly hasSession?: boolean;
-  readonly resetSession?: () => Promise<{ memoryFlushed: boolean }>;
   readonly chat?: (
     options: CoachClientCallOptions<"chat"> | undefined,
   ) => Promise<{ text: string }>;
@@ -71,19 +69,10 @@ function coachClient(input: {
   return {
     handshake: {} as CoachClient["handshake"],
     call: vi.fn((method, request, options) => {
-      if (method === "hasSession") {
-        return Promise.resolve({ hasSession: input.hasSession ?? false }) as never;
-      }
-      if (method === "resetSession") {
-        return (input.resetSession?.() ?? Promise.resolve({ memoryFlushed: true })) as never;
-      }
       if (method === "getCoachDecision") {
         return Promise.resolve({ decision: null }) as never;
       }
       if (method === "getChatAttachmentComposer") {
-        return Promise.resolve(emptyAttachmentComposer()) as never;
-      }
-      if (method === "clearChatAttachmentDraft") {
         return Promise.resolve(emptyAttachmentComposer()) as never;
       }
       if (method === "getChatQueue") {
@@ -180,9 +169,9 @@ function subject(input: {
 }
 
 describe("chat controller transcript hydration", () => {
-  it("defers transcript and session hydration until chat becomes available", async () => {
+  it("defers transcript hydration until chat becomes available", async () => {
     let ready = false;
-    const client = coachClient({ hasSession: true });
+    const client = coachClient({});
     const readTranscriptPage = vi.fn(async () => transcriptPage("turn-1"));
     const { controller, states } = subject({
       client,
@@ -203,22 +192,18 @@ describe("chat controller transcript hydration", () => {
       expect(readTranscriptPage).toHaveBeenCalledTimes(1);
       expect(states.at(-1)?.messages).toHaveLength(2);
     });
-    expect(client.call).toHaveBeenCalledTimes(5);
-    expect(client.call).toHaveBeenCalledWith("hasSession", { chatId: "desktop" });
+    expect(client.call).toHaveBeenCalledTimes(4);
     expect(client.call).toHaveBeenCalledWith("getCoachDecision", { chatId: "desktop" });
     expect(client.call).toHaveBeenCalledWith("listPlanningRequests", { chatId: "desktop" });
     expect(client.call).not.toHaveBeenCalledWith("resumePlanningRequests", {});
   });
 
   it("renders the first persisted page alongside a still-pending live readiness probe", async () => {
-    const session = deferred<{ hasSession: boolean }>();
+    const attachments = deferred<ReturnType<typeof emptyAttachmentComposer>>();
     const client = coachClient({});
     vi.mocked(client.call).mockImplementation((method) => {
-      if (method === "hasSession") return session.promise as never;
       if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-      if (method === "getChatAttachmentComposer") {
-        return Promise.resolve(emptyAttachmentComposer()) as never;
-      }
+      if (method === "getChatAttachmentComposer") return attachments.promise as never;
       if (method === "getChatQueue")
         return Promise.resolve({ schemaVersion: 1, revision: 0, items: [] }) as never;
       if (method === "listPlanningRequests") {
@@ -238,7 +223,7 @@ describe("chat controller transcript hydration", () => {
       { id: "history:athlete:turn-1", historical: true },
       { id: "history:coach:turn-1", historical: true },
     ]);
-    session.resolve({ hasSession: true });
+    attachments.resolve(emptyAttachmentComposer());
     await readiness;
   });
 
@@ -324,46 +309,5 @@ describe("chat controller transcript hydration", () => {
     await pagination;
     finishChat.resolve();
     await submission;
-  });
-
-  it("clears history-only state on success and rejects a stale in-flight page afterward", async () => {
-    const stale = deferred<TranscriptPage>();
-    const reset = deferred<{ memoryFlushed: boolean }>();
-    const client = coachClient({
-      hasSession: true,
-      resetSession: () => reset.promise,
-    });
-    const { controller, states } = subject({
-      client,
-      readTranscriptPage: () => stale.promise,
-    });
-    const starting = controller.start();
-    await vi.waitFor(() => expect(states.at(-1)?.session.presence).toBe("present"));
-
-    expect(controller.openNewConversation()).toBe(true);
-    const resetting = controller.confirmNewConversation();
-    reset.resolve({ memoryFlushed: true });
-    await resetting;
-    expect(states.at(-1)?.messages).toEqual([]);
-
-    stale.resolve(transcriptPage("turn-stale"));
-    await starting;
-    await vi.waitFor(() => expect(states.at(-1)?.messages).toEqual([]));
-  });
-
-  it("opens and clears a new conversation when persisted history is the only visible state", async () => {
-    const client = coachClient({ hasSession: false });
-    const { controller, states } = subject({
-      client,
-      readTranscriptPage: async () => transcriptPage("turn-persisted"),
-    });
-    await controller.start();
-    await vi.waitFor(() => expect(states.at(-1)?.messages).toHaveLength(2));
-
-    expect(controller.openNewConversation()).toBe(true);
-    await controller.confirmNewConversation();
-
-    expect(states.at(-1)?.messages).toEqual([]);
-    expect(states.at(-1)?.session.resetCount).toBe(1);
   });
 });

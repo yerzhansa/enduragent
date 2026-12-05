@@ -127,7 +127,6 @@ export const USAGE_EVENT_PAGE_CATALOG: Readonly<
   chat: {
     events: [
       "page_opened",
-      "conversation_started",
       "message_sent",
       "coach_reply_finished",
       "plan_created",

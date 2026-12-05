@@ -73,9 +73,6 @@ function makeScript(): DesktopFixtureScript {
       if (request.method === "getUnitsPreference") {
         return response({ value: "metric", source: "default" });
       }
-      if (request.method === "hasSession") {
-        return response({ hasSession: false });
-      }
       if (request.method === "getSpendSummary") {
         return response({
           schemaVersion: 1,

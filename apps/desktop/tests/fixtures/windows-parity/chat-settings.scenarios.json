@@ -110,27 +110,6 @@
       "test": "apps/desktop-renderer/tests/archive-controller.test.ts > retries the exact failed page request"
     },
     {
-      "id": "chat.new-conversation.cancel",
-      "surface": "chat",
-      "expected": "Cancelling the new-conversation confirmation preserves the conversation and restores focus to the opener.",
-      "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/chat-surface.test.tsx > new conversation dialog > returns focus to the opener when the athlete cancels"
-    },
-    {
-      "id": "chat.new-conversation.confirm",
-      "surface": "chat",
-      "expected": "Confirming a new conversation clears visible and restored conversation messages while retaining training data and saved coach memory.",
-      "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/chat-surface.test.tsx > new conversation dialog > walks the confirm flow and hands focus back to the composer"
-    },
-    {
-      "id": "chat.archive.on-reset",
-      "surface": "chat",
-      "expected": "A completed new-conversation reset archives the preceding conversation once so it is available from Past conversations.",
-      "automation": "deterministic",
-      "test": "packages/core/tests/conversation-store.test.ts > surfaces the pre-reset conversation as an archived read after a completed reset"
-    },
-    {
       "id": "chat.markdown.safe-subset",
       "surface": "chat",
       "expected": "Settled coach text renders the shipped finite Markdown subset while raw HTML and image syntax remain literal and cannot create network-capable elements.",
@@ -286,13 +265,6 @@
       "expected": "The application row reflects update state and invokes the available check, download, or restart action while other settings mutations hold it disabled.",
       "automation": "deterministic",
       "test": "apps/desktop-renderer/tests/settings-surface.test.tsx > runs the update action the state calls for"
-    },
-    {
-      "id": "settings.application.reset-conversation",
-      "surface": "settings",
-      "expected": "Reset conversation uses the same confirmation flow as Chat and clears conversation history without removing training data or saved coach memory.",
-      "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/chat-surface.test.tsx > new conversation dialog > walks the confirm flow and hands focus back to the composer"
     },
     {
       "id": "settings.windows.credential-wording",

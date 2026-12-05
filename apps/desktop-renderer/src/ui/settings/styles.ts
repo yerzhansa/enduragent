@@ -8,7 +8,6 @@ export const settingsStyles = {
   label: "settings-label flex min-w-0 flex-1 flex-col items-stretch",
   rowTitle: "settings-row-title text-sm font-semibold",
   rowDetail: "settings-row-detail mt-px text-[12.5px] text-ink-2",
-  dangerTitle: "text-danger!",
   actions: "flex flex-wrap justify-end gap-2 border-t border-line px-4 py-[13px]",
   control:
     "h-ctl w-full min-w-0 max-w-[260px] shrink-0 rounded-ctl border border-input bg-background px-ctl-px text-sm text-foreground shadow-elev-1 outline-none placeholder:text-ink-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20 disabled:opacity-64 aria-invalid:border-danger aria-invalid:ring-3 aria-invalid:ring-danger/20",

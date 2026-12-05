@@ -123,7 +123,7 @@ function navigation(page: Page): Locator {
   return page.getByRole("navigation", { name: "Main navigation" });
 }
 
-async function openPage(page: Page, name: "Chat" | "Past chats" | "Settings"): Promise<void> {
+async function openPage(page: Page, name: "Coach" | "Past chats" | "Settings"): Promise<void> {
   await navigation(page).getByRole("button", { name, exact: true }).click();
   await expect(page.getByRole("heading", { name, exact: true }).first()).toBeVisible();
 }
@@ -182,7 +182,7 @@ test.describe("usage notice after setup", () => {
     await expect(page.locator('[data-usage-notice="card"]')).toHaveCount(1);
     await expectClickable(noticeCard(page).getByRole("button", { name: "OK" }));
     await expect(privacySwitch(page)).toBeChecked();
-    await openPage(page, "Chat");
+    await openPage(page, "Coach");
     await expectNothingSent(page, recorder);
 
     const ok = card.getByRole("button", { name: "OK" });
@@ -207,7 +207,7 @@ test.describe("usage notice after setup", () => {
     coach.finish("Synthetic reply.");
     await expect
       .poll(() => recorder.bodies.map((body) => body.event).slice(4), { timeout: 10_000 })
-      .toEqual(["conversation_started", "message_sent"]);
+      .toEqual(["message_sent"]);
 
     for (const [index, body] of recorder.bodies.entries()) {
       expect(Object.keys(body).sort()).toEqual(BODY_KEYS);
@@ -228,7 +228,7 @@ test.describe("usage notice after setup", () => {
     const { page } = chatDesktop;
     const card = noticeCard(page);
     await openPage(page, "Past chats");
-    await openPage(page, "Chat");
+    await openPage(page, "Coach");
     const turnOff = card.getByRole("button", { name: "Turn off" });
     await expectClickable(turnOff);
     await turnOff.click();
@@ -248,7 +248,7 @@ test.describe("usage notice after setup", () => {
       "Off. Only a daily check-in is still sent: the app version, your OS and a random ID.",
     );
     await openPage(page, "Past chats");
-    await openPage(page, "Chat");
+    await openPage(page, "Coach");
     await expectNothingSent(page, recorder);
   });
 });
@@ -313,7 +313,7 @@ for (const [variable, value] of [
       await expect(page.locator("[data-usage-notice]")).toHaveCount(0);
 
       await openPage(page, "Past chats");
-      await openPage(page, "Chat");
+      await openPage(page, "Coach");
       await expectNothingSent(page, recorder);
     });
   });
