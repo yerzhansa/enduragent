@@ -30,6 +30,16 @@ export interface CopiedFixtureHome extends FixtureHome {
 
 const sha256 = (value: string): string => createHash("sha256").update(value).digest("hex");
 
+function readFixtureSeed(name: CoachTimelineFixtureName): FixtureSeed {
+  return JSON.parse(
+    readFileSync(join(COACH_TIMELINE_FIXTURE_DIR, name, "seed.json"), "utf8"),
+  ) as FixtureSeed;
+}
+
+export function fixtureRunsHere(name: CoachTimelineFixtureName): boolean {
+  return process.platform !== "win32" || readFixtureSeed(name).platform === "win32";
+}
+
 export function writeFixtureHome(name: CoachTimelineFixtureName, home: string): FixtureHome {
   const source = join(COACH_TIMELINE_FIXTURE_DIR, name);
   for (const [relative, bytes] of readFixtureHome(source)) {
@@ -45,7 +55,7 @@ export function writeFixtureHome(name: CoachTimelineFixtureName, home: string): 
     chmodSync(target, 0o600);
   }
   return {
-    seed: JSON.parse(readFileSync(join(source, "seed.json"), "utf8")) as FixtureSeed,
+    seed: readFixtureSeed(name),
     golden: JSON.parse(readFileSync(join(source, "golden.json"), "utf8")) as FixtureGolden,
   };
 }

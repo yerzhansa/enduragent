@@ -11,7 +11,11 @@ import { erasureCutoffMs } from "../src/coach-timeline/delete-history.js";
 import { chatQueuePath, listLegacyDesktopFiles } from "../src/coach-timeline/legacy-files.js";
 import { openCoachTimeline } from "../src/coach-timeline/wiring.js";
 import type { PlanningRequestSourceCleanupTarget } from "../src/planning-request-source-cleanup.js";
-import { copyFixtureHome, seedFixtureAttachments } from "./helpers/coach-timeline-homes.js";
+import {
+  copyFixtureHome,
+  fixtureRunsHere,
+  seedFixtureAttachments,
+} from "./helpers/coach-timeline-homes.js";
 
 const NOW = Date.parse("1998-06-05T12:00:00.000Z");
 const roots: string[] = [];
@@ -82,7 +86,7 @@ async function count(store: ReturnType<typeof openSqliteStorage>, table: string)
   return Number(row?.count);
 }
 
-describe("Delete history", () => {
+describe.runIf(fixtureRunsHere("three-conversations"))("Delete history", () => {
   it("removes entries, attachments, legacy files and summary blocks older than 90 days", async () => {
     const { fixture, store, timeline, planningTargets } = await prepare();
     const before = await timeline.operations.getTimelinePage({

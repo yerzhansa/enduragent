@@ -9,7 +9,11 @@ import {
   MAX_FIXTURE_PATH_LENGTH,
   readHiddenTurns,
 } from "../../../tools/build-coach-timeline-fixtures.js";
-import { COACH_TIMELINE_FIXTURE_NAMES, copyFixtureHome } from "./helpers/coach-timeline-homes.js";
+import {
+  COACH_TIMELINE_FIXTURE_NAMES,
+  copyFixtureHome,
+  fixtureRunsHere,
+} from "./helpers/coach-timeline-homes.js";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -17,7 +21,7 @@ afterEach(() => {
 });
 
 describe("coach timeline fixture homes", () => {
-  it.each(COACH_TIMELINE_FIXTURE_NAMES)(
+  it.each(COACH_TIMELINE_FIXTURE_NAMES.filter(fixtureRunsHere))(
     "%s is exactly what the committed builder writes",
     (name) => {
       const out = mkdtempSync(join(tmpdir(), "coach-timeline-build-"));
