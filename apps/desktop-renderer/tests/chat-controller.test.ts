@@ -2663,4 +2663,56 @@ describe("chat draft reconnect and stop retry", () => {
     expect(saveText).toHaveBeenCalledTimes(1);
     expect(controls.at(-1)?.attachments).toMatchObject({ draftError: null });
   });
+
+  it("clears the server draft when /plan opens a new connection after a failed draft save", async () => {
+    let failDraft = true;
+    const saveText = vi.fn(async (text: string) => {
+      if (failDraft) {
+        failDraft = false;
+        throw new CoachClientDisconnectedError(1006, "");
+      }
+      return {
+        ...emptyComposer(),
+        draft:
+          text.length === 0
+            ? null
+            : {
+                schemaVersion: 1 as const,
+                chatId: "desktop",
+                text,
+                state: "active" as const,
+                updatedAt: "1998-08-26T08:00:00.000Z",
+                attachments: [],
+              },
+      };
+    });
+    const card = planCreationCard("goal");
+    const fake = client(replies(), {
+      saveAttachmentDraftText: saveText,
+      startPlanCreation: async () => ({
+        status: "started",
+        outcome: "created",
+        planCreation: card,
+      }),
+    });
+    const { controller, provider, controls, openConnection } = subject(fake);
+    await controller.start();
+    controller.saveAttachmentDraftText("/plan");
+    await vi.waitFor(() =>
+      expect(controls.at(-1)?.attachments).toMatchObject({
+        draftError: CHAT_DRAFT_SAVE_FAILURE_COPY,
+      }),
+    );
+
+    vi.mocked(provider.getClient).mockImplementationOnce(async () => {
+      queueMicrotask(openConnection);
+      return fake;
+    });
+    await expect(controller.submit("/plan")).resolves.toBe(true);
+    await settleTimers();
+
+    expect(saveText.mock.calls.map(([text]) => text)).toEqual(["/plan", ""]);
+    expect(controls.at(-1)?.attachments).toMatchObject({ draftError: null });
+    expect(controls.at(-1)?.planCreation?.value).toEqual(card);
+  });
 });

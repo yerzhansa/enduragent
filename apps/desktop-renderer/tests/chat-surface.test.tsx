@@ -2388,7 +2388,7 @@ describe("chat surface", () => {
       const sources = await Promise.all(
         [
           "FirstSyncCard.tsx",
-          "PlanCreationCards.tsx",
+          "plan-creation/chrome.tsx",
           "QueuedMessages.tsx",
           "SpendNotice.tsx",
           "TrainingContextPanel.tsx",
