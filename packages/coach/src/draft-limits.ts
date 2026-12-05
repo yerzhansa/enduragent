@@ -63,7 +63,7 @@ export function draftLimitsOf(draft: PlanCreationDraft): DraftLimits {
 }
 
 const SnapshotInputFtpSchema = z.object({
-  input: z.object({ overrides: z.object({ ftp: z.unknown() }) }),
+  input: z.object({ overrides: z.object({ ftp: z.unknown().optional() }) }),
 });
 const SnapshotAnswersSchema = z.object({
   answeredSummaries: z.array(z.object({ answer: z.unknown() })),
