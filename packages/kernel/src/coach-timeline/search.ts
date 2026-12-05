@@ -23,6 +23,12 @@ export interface CoachTimelineSearchHit extends CoachTimelinePosition {
   readonly localDay: string;
 }
 
+export interface CoachTimelineSearchText {
+  readonly seq: number;
+  readonly localDay: string;
+  readonly displayJson: string;
+}
+
 export interface CoachTimelineSearchSupport {
   readonly sqliteVersion: string;
   readonly fts: boolean;
@@ -36,6 +42,7 @@ export interface CoachTimelineSearchRepository {
     window: CoachTimelineSearchWindow,
     limit: number,
   ): Promise<CoachTimelineSearchHit[]>;
+  readTexts(seqs: readonly number[]): Promise<CoachTimelineSearchText[]>;
   readDays(fromDay: string, beforeDay: string): Promise<string[]>;
   readFirstDay(): Promise<string | undefined>;
 }
@@ -122,7 +129,7 @@ export function createCoachTimelineSearchRepository(
         "SELECT sqlite_version() AS version, sqlite_compileoption_used('ENABLE_FTS5') AS fts5, EXISTS (SELECT 1 FROM sqlite_schema WHERE name = 'coach_timeline_fts') AS fts_table",
       );
       const version = row?.version;
-      if (typeof version !== "string") throw new CoachTimelineInvariantError("sqlite_version");
+      if (typeof version !== "string") return { sqliteVersion: "unknown", fts: false };
       return {
         sqliteVersion: version,
         fts:
@@ -161,6 +168,21 @@ export function createCoachTimelineSearchRepository(
       );
       const hits = rows.map(hitOf);
       return descending ? hits.reverse() : hits;
+    },
+
+    async readTexts(seqs) {
+      if (seqs.length === 0) return [];
+      const rows = await store.all(
+        `SELECT seq, local_day, display_json FROM coach_timeline_entry WHERE seq IN (${seqs.map(() => "?").join(", ")}) ORDER BY seq`,
+        seqs,
+      );
+      return rows.map((row) => {
+        const { local_day: localDay, display_json: displayJson } = row;
+        if (typeof localDay !== "string" || typeof displayJson !== "string") {
+          throw new CoachTimelineInvariantError("column_display_json");
+        }
+        return { seq: count(row, "seq"), localDay, displayJson };
+      });
     },
 
     async readDays(fromDay, beforeDay) {
