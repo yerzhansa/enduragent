@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   COACH_TIMELINE_FIXTURE_DIR,
-  listHomeFiles,
+  readFixtureHome,
   type FixtureGolden,
   type FixtureSeed,
 } from "../../../../tools/build-coach-timeline-fixtures.js";
@@ -27,7 +27,7 @@ export function copyFixtureHome(name: CoachTimelineFixtureName): CopiedFixtureHo
   const root = mkdtempSync(join(tmpdir(), `coach-timeline-${name}-`));
   const home = join(root, "home");
   mkdirSync(home, { mode: 0o700 });
-  for (const [relative, bytes] of listHomeFiles(join(source, "home"))) {
+  for (const [relative, bytes] of readFixtureHome(source)) {
     const parts = relative.split("/");
     let directory = home;
     for (const part of parts.slice(0, -1)) {

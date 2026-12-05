@@ -1,13 +1,15 @@
 import { createHash } from "node:crypto";
 import {
   appendFileSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ModelMessage } from "ai";
 import { ChatQueueStore } from "../packages/core/src/agent/chat-queue-store.js";
@@ -536,6 +538,25 @@ export function readHiddenTurns(home: string, visible: readonly GoldenTurn[]): G
   return hidden;
 }
 
+export const MAX_FIXTURE_PATH_LENGTH = 200;
+const LONGEST_KEPT_NAME = 160;
+const STORED_NAMES = "stored-names.json";
+
+function storeLongNames(fixtureDir: string, home: string): void {
+  const committed = join(COACH_TIMELINE_FIXTURE_DIR, basename(fixtureDir), "home");
+  const names: Record<string, string> = {};
+  for (const path of [...listHomeFiles(home).keys()].sort()) {
+    if (relative(REPO_ROOT, join(committed, path)).length <= LONGEST_KEPT_NAME) continue;
+    const stored = `${dirname(path)}/stored-${Object.keys(names).length + 1}`;
+    renameSync(join(home, path), join(home, stored));
+    names[stored] = path;
+  }
+  rmSync(join(fixtureDir, STORED_NAMES), { force: true });
+  if (Object.keys(names).length > 0) {
+    writeFileSync(join(fixtureDir, STORED_NAMES), `${JSON.stringify(names, null, 2)}\n`);
+  }
+}
+
 export function buildFixture(name: string, fixtureDir: string): void {
   const build = COACH_TIMELINE_FIXTURES[name];
   if (build === undefined) throw new Error(`Unknown fixture ${name}.`);
@@ -543,6 +564,19 @@ export function buildFixture(name: string, fixtureDir: string): void {
   rmSync(home, { recursive: true, force: true });
   const seed = build(home);
   writeFileSync(join(fixtureDir, "seed.json"), `${JSON.stringify(seed, null, 2)}\n`);
+  storeLongNames(fixtureDir, home);
+}
+
+export function readFixtureHome(fixtureDir: string): Map<string, Buffer> {
+  const namesPath = join(fixtureDir, STORED_NAMES);
+  const names = existsSync(namesPath)
+    ? (JSON.parse(readFileSync(namesPath, "utf8")) as Record<string, string>)
+    : {};
+  const files = new Map<string, Buffer>();
+  for (const [path, bytes] of listHomeFiles(join(fixtureDir, "home"))) {
+    files.set(names[path] ?? path, bytes);
+  }
+  return files;
 }
 
 export function listHomeFiles(root: string, prefix = ""): Map<string, Buffer> {

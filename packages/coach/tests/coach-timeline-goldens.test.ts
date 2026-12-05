@@ -1,11 +1,12 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   buildFixture,
   COACH_TIMELINE_FIXTURE_DIR,
   listHomeFiles,
+  MAX_FIXTURE_PATH_LENGTH,
   readHiddenTurns,
 } from "../../../tools/build-coach-timeline-fixtures.js";
 import { COACH_TIMELINE_FIXTURE_NAMES, copyFixtureHome } from "./helpers/coach-timeline-homes.js";
@@ -41,6 +42,16 @@ describe("coach timeline fixture homes", () => {
       expect(new Set(turns.map((turn) => turn.id)).size).toBe(turns.length);
     },
   );
+
+  it("keeps every committed fixture path short enough for a Windows checkout", () => {
+    const repoRoot = resolve(import.meta.dirname, "../../..");
+    const fixtures = resolve(import.meta.dirname, "fixtures");
+    const tooLong = readdirSync(fixtures, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => relative(repoRoot, join(entry.parentPath, entry.name)).replaceAll("\\", "/"))
+      .filter((path) => path.length > MAX_FIXTURE_PATH_LENGTH);
+    expect(tooLong).toEqual([]);
+  });
 
   it("covers the shapes the importer has to move", () => {
     const three = copyFixtureHome("three-conversations");
