@@ -95,7 +95,7 @@ import { reduceChatState } from "./message-state";
 import {
   createTranscriptHydrator,
   emptyTranscriptHydration,
-  mergeHydratedMessages,
+  latestHydratedMessageId,
   readEmptyTimeline,
   createConversationMigration,
   hydrationControls,
@@ -924,10 +924,7 @@ export function createChatController(input: {
       if (!actionFocusRequested) planCreationFocusRevision += 1;
     }
   };
-  const latestMessageId = (): string | null =>
-    mergeHydratedMessages(state.messages, hydration.entries)
-      .filter((message) => message.role === "athlete" || message.text.length > 0)
-      .at(-1)?.id ?? null;
+  const latestMessageId = (): string | null => latestHydratedMessageId(state, hydration);
   const requestPlanCreationFocus = (
     target: "discard" | "activate" | "edit" | "start" | "change" | "composer",
   ): void => {
@@ -2544,9 +2541,10 @@ export function createChatController(input: {
     async retryMigration() {
       if (await migration.retry()) await hydrator.reload();
     },
-    historyErased() {
+    async historyErased() {
       if (!disposed) state = reduceChatState(state, { type: "history-erased" });
-      return hydrator.reload();
+      const decision = reportBestEffortAsync("desktop-chat-decision-reload-failed", refreshDecision);
+      await Promise.all([hydrator.reload(), decision]);
     },
     async retryDecision() {
       if (disposed || decisionLoadTask !== undefined) return decisionLoadTask;

@@ -53,6 +53,17 @@ export function withHydratedMessages(
     : { ...state, messages: mergeHydratedMessages(state.messages, snapshot.entries) };
 }
 
+export function latestHydratedMessageId(
+  state: ChatState,
+  snapshot: TranscriptHydrationSnapshot,
+): string | null {
+  return (
+    mergeHydratedMessages(state.messages, snapshot.entries)
+      .filter((message) => message.role === "athlete" || message.text.length > 0)
+      .at(-1)?.id ?? null
+  );
+}
+
 export interface TranscriptHydrator {
   start(): Promise<void>;
   loadEarlier(): Promise<void>;
