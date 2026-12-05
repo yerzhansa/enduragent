@@ -1,5 +1,13 @@
 # @enduragent/coach-cli
 
+## 0.1.13
+
+### Patch Changes
+
+- Updated dependencies [196cd9e]
+  - @enduragent/coach-contract@0.4.3
+  - @enduragent/coach-client@0.1.13
+
 ## 0.1.12
 
 ### Patch Changes
