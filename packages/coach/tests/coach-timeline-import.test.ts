@@ -11,7 +11,8 @@ import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { listHomeFiles } from "../../../tools/build-coach-timeline-fixtures.js";
 import { canonicalJson } from "../src/coach-timeline/canonical-json.js";
-import { importCoachTimeline } from "../src/coach-timeline/importer.js";
+import { importCoachTimeline, removeExpiredLegacyFiles } from "../src/coach-timeline/importer.js";
+import { LEGACY_RETENTION_MS, listLegacyDesktopFiles } from "../src/coach-timeline/legacy-files.js";
 import { pageTurnOf } from "../src/coach-timeline/records.js";
 import { SqliteConversationStore } from "../src/coach-timeline/sqlite-conversation-store.js";
 import {
@@ -302,6 +303,25 @@ describe("coach timeline importer", () => {
       status: "empty",
     });
     expect(await repository.readMigrations()).toMatchObject([{ status: "empty" }]);
+  });
+
+  it("deletes the legacy desktop files 30 days after a verified move and not before", async () => {
+    const { fixture, store, repository } = await prepare("three-conversations");
+    await importCoachTimeline(importInput(fixture, store, repository));
+    const files = listLegacyDesktopFiles(fixture.home, fixture.seed.platform).all;
+    const expire = (now: number) =>
+      removeExpiredLegacyFiles({
+        root: fixture.home,
+        platform: fixture.seed.platform,
+        repository,
+        now: () => now,
+      });
+
+    expect(await expire(NOW + LEGACY_RETENTION_MS - 1)).toBe(0);
+    expect(listLegacyDesktopFiles(fixture.home, fixture.seed.platform).all).toEqual(files);
+    expect(await expire(NOW + LEGACY_RETENTION_MS)).toBe(files.length);
+    expect(files.length).toBe(6);
+    expect(listLegacyDesktopFiles(fixture.home, fixture.seed.platform).all).toEqual([]);
   });
 });
 
