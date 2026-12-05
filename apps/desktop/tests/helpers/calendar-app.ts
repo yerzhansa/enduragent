@@ -160,6 +160,17 @@ export async function openCalendar(scenario: Scenario) {
   await expect(scenario.page.locator('[data-calendar-state="ready"]')).toBeVisible();
 }
 
+export async function openWorkoutCard(page: Page, card: Locator) {
+  await card.click();
+  const details = page
+    .locator('[data-parity="life-happened-popover"]')
+    .getByRole("button", { name: "Workout details", exact: true });
+  const sheet = page.locator("[data-workout-sheet], [data-change-sheet]");
+  await expect(details.or(sheet).first()).toBeVisible();
+  if (await details.isVisible()) await details.click();
+  await expect(sheet.first()).toBeVisible();
+}
+
 export async function askCoachToChange(page: Page) {
   await page
     .getByRole("navigation", { name: "Main navigation" })
@@ -171,7 +182,7 @@ export async function askCoachToChange(page: Page) {
     .getByRole("button", { name: "Not now", exact: true })
     .click();
   await page.getByRole("button", { name: /^Week 1, /u }).click();
-  await page.locator("[data-workout-id]").first().click();
+  await openWorkoutCard(page, page.locator("[data-workout-id]").first());
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })
