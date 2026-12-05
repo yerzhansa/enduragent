@@ -87,12 +87,13 @@ export type {
   CreationDraft,
   CreationDraftResult,
 } from "./creation-draft-builder.js";
-export type {
-  CreationBuildInput,
-  CreationFocus,
-  CreationFtpChoice,
-  CreationWeek,
-  WeekPhase,
+export {
+  defaultStart,
+  type CreationBuildInput,
+  type CreationFocus,
+  type CreationFtpChoice,
+  type CreationWeek,
+  type WeekPhase,
 } from "./creation-build-input.js";
 
 export {

@@ -42,6 +42,7 @@ export interface WithLocalCoachInput<T> {
   readonly env: Record<string, string | undefined>;
   readonly home: AthleteHome;
   readonly preferredLanguages?: readonly string[];
+  readonly firstDayOfWeek?: number;
   readonly deferInitialRefresh?: boolean;
   readonly operation: (lifecycle: LocalCoachLifecycle) => Promise<T>;
 }
@@ -102,6 +103,7 @@ export async function withLocalCoach<T>(
             ...(input.preferredLanguages === undefined
               ? {}
               : { preferredLanguages: input.preferredLanguages }),
+            firstDayOfWeek: input.firstDayOfWeek,
             home: selectedHome,
             context,
             config: compositionConfig,

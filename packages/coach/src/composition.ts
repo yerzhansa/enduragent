@@ -78,11 +78,9 @@ import { createNodeCrypto, createNodeImportRuntime } from "@enduragent/kernel-no
 import {
   createLegacyPlanRepository,
   createLegacyPlanRowWriter,
-  readLegacyCurrentPlanSummary,
 } from "@enduragent/kernel-node/planning";
 import {
   createLegacyWriterFence,
-  createPlanCreationRepository,
   createPlanLifecycleRepository,
   createPlanningRequestRepository,
 } from "@enduragent/kernel/planning";
@@ -130,8 +128,7 @@ import { isIntervalsCredentialUsable } from "./intervals-credential-usable.js";
 import { createCoachEngineAdapter } from "./coach-engine-adapter.js";
 import { createPlanChangeOperations } from "./plan-change-operations.js";
 import { createPlanChangeEventSourceReader } from "./plan-change-event-source-reader.js";
-import { createGoalEventCandidateSource } from "./goal-event-candidate-source.js";
-import { createPlanCreationOperations } from "./plan-creation-operations.js";
+import { composePlanCreation, planCreationRpc } from "./plan-creation-composition.js";
 import {
   createStoreRuntime,
   type StoreRuntime,
@@ -181,6 +178,7 @@ export interface LocalCoachCompositionInput {
   readonly catalog: AcceptedModelCatalogRecord;
   readonly readCatalog: () => AcceptedModelCatalogRecord;
   readonly preferredLanguages?: readonly string[];
+  readonly firstDayOfWeek?: number;
   readonly deferInitialRefresh?: boolean;
 }
 
@@ -506,29 +504,20 @@ export async function createLocalCoachComposition(
   });
   let planningTranslator: IntentTranslationPort = { translateIntent: async () => null };
   let planningLanguage: (text: string) => Promise<string> = async () => "en";
-  const planCreationOperations = createPlanCreationOperations({
-    translator: {
-      translateIntent: (text, schema, context) =>
-        planningTranslator.translateIntent(text, schema, context),
-    },
-    language: (text) => planningLanguage(text),
+  const planCreationOperations = composePlanCreation({
     store: input.context.store,
-    repository: createPlanCreationRepository(input.context.store),
+    home: input.home,
     identity: planningIdentity,
-    crypto: globalThis.crypto,
-    eventCandidates: createGoalEventCandidateSource({ eventSources, today: planningToday }),
     eventSources,
+    translator: () => planningTranslator,
+    athleteId: () => approvedConfig().intervals.athleteId,
     calendarConnected,
-    ftp: { athleteId: () => approvedConfig().intervals.athleteId },
     intervalsConfigured,
-    legacyPlan: () =>
-      readLegacyCurrentPlanSummary({
-        home: input.home,
-        logger: { warn: () => logger.warn("legacy_plan_summary_skipped") },
-      }),
+    warnLegacyPlanSkipped: () => logger.warn("legacy_plan_summary_skipped"),
     today: planningToday,
     timezone: () => planningTimezone,
     now,
+    firstDay: input.firstDayOfWeek ?? 1,
   });
   const planningRepository = createLegacyPlanRepository(input.context.store);
   const legacyWriterFence = createLegacyWriterFence(input.context.store);
@@ -1570,7 +1559,6 @@ export async function createLocalCoachComposition(
       now,
       calendarConnected: async () => intervalsConfigured(),
     });
-    await planCreationOperations.ready();
     await planChangeOperations.ready();
     const intervalsClient = () => {
       const intervals = approvedConfig().intervals;
@@ -1735,11 +1723,7 @@ export async function createLocalCoachComposition(
         planChangeOperations["plan_change.apply"],
         calendarDeps,
       ),
-      "plan_creation.start": planCreationOperations["plan_creation.start"],
-      "plan_creation.answer": planCreationOperations["plan_creation.answer"],
-      "plan_creation.preview": planCreationOperations["plan_creation.preview"],
-      "plan_creation.discard": planCreationOperations["plan_creation.discard"],
-      "plan_creation.activate": kickAfter(planCreationOperations["plan_creation.activate"]),
+      ...planCreationRpc(planCreationOperations, kickAfter),
     } satisfies LocalCoachOperations;
     return {
       language: coachLanguage,

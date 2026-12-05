@@ -1,0 +1,168 @@
+{
+  "scenario": "in progress: fitness, 8 weeks, flexible week, commitment check waiting for confirmation",
+  "status": "in-progress",
+  "version": 6,
+  "creationId": "00000000000000000000000303",
+  "pendingCheck": "ready",
+  "tables": {
+    "source_record": [
+      {
+        "id": "7fb59fdd97c66a33bb0288bd417582040f2a010e1f78f4ac80bef82c0bd6781d",
+        "workout_key": null,
+        "session_key": null,
+        "source": "intervals-icu",
+        "external_id": "settings:[\n  77,\n  \"i1998\",\n  [\n    \"Ride\",\n    \"VirtualRide\",\n    \"GravelRide\"\n  ],\n  \"1998-01-01T08:00:00.000+00:00\"\n]",
+        "raw_sha256": "861f9ad3c5a0276871ecfe0358f491ed717dbc6ce3628125be7946dbca36fc06",
+        "quality_rank": 300,
+        "payload_json": "{\n  \"endpoint\": \"settings\",\n  \"landing\": {\n    \"athlete_id\": \"i1998\",\n    \"ftp\": null,\n    \"id\": 77,\n    \"indoor_ftp\": null,\n    \"types\": [\n      \"Ride\",\n      \"VirtualRide\",\n      \"GravelRide\"\n    ],\n    \"updated\": \"1998-01-01T08:00:00.000+00:00\"\n  },\n  \"schema_version\": 1\n}",
+        "artifact_key": "566037ee081899ac11e3bceaf029549a976b995a430baea50a8db6d255a8310e"
+      }
+    ],
+    "wellness": [
+      {
+        "id": "937edec0f6e44332c3106199d7fa91c40fd7d9bbade43d1c2574edaf183b1a66",
+        "date_key": 19980104,
+        "provenance": "sync",
+        "source": "intervals-icu",
+        "resting_hr": null,
+        "hrv": null,
+        "hrv_sdnn": null,
+        "sleep_s": null,
+        "sleep_score": null,
+        "weight_kg": null,
+        "soreness": null,
+        "fatigue": null,
+        "fields_json": "{\n  \"load\": {\n    \"fatigue\": null,\n    \"fatigueContribution\": null,\n    \"fitness\": null,\n    \"fitnessContribution\": null,\n    \"weeklyFitnessChange\": null\n  },\n  \"source\": \"intervals-icu\",\n  \"subjectiveFatigue\": null,\n  \"values\": {\n    \"id\": \"1998-01-04\",\n    \"sportInfo\": [\n      {\n        \"eftp\": 276,\n        \"pMax\": 900,\n        \"type\": \"Ride\",\n        \"wPrime\": 18000\n      }\n    ]\n  }\n}",
+        "device_id": null,
+        "hlc_physical_ms": null,
+        "hlc_counter": null
+      }
+    ],
+    "source_artifact": [
+      {
+        "artifact_key": "566037ee081899ac11e3bceaf029549a976b995a430baea50a8db6d255a8310e",
+        "source": "intervals-icu",
+        "lane": "settings",
+        "external_id": "settings:[\n  77,\n  \"i1998\",\n  [\n    \"Ride\",\n    \"VirtualRide\",\n    \"GravelRide\"\n  ],\n  \"1998-01-01T08:00:00.000+00:00\"\n]",
+        "artifact_kind": "snapshot",
+        "archive_address": "861f9ad3c5a0276871ecfe0358f491ed717dbc6ce3628125be7946dbca36fc06",
+        "archive_rel_path": "synthetic/settings/861f9ad3c5a0276871ecfe0358f491ed717dbc6ce3628125be7946dbca36fc06.json",
+        "archive_epoch_s": 883641600
+      }
+    ],
+    "source_record_revision": [
+      {
+        "revision_id": "7fb59fdd97c66a33bb0288bd417582040f2a010e1f78f4ac80bef82c0bd6781d",
+        "source_record_id": "7fb59fdd97c66a33bb0288bd417582040f2a010e1f78f4ac80bef82c0bd6781d",
+        "artifact_key": "566037ee081899ac11e3bceaf029549a976b995a430baea50a8db6d255a8310e",
+        "raw_sha256": "861f9ad3c5a0276871ecfe0358f491ed717dbc6ce3628125be7946dbca36fc06",
+        "quality_rank": 300,
+        "payload_json": "{\n  \"endpoint\": \"settings\",\n  \"landing\": {\n    \"athlete_id\": \"i1998\",\n    \"ftp\": null,\n    \"id\": 77,\n    \"indoor_ftp\": null,\n    \"types\": [\n      \"Ride\",\n      \"VirtualRide\",\n      \"GravelRide\"\n    ],\n    \"updated\": \"1998-01-01T08:00:00.000+00:00\"\n  },\n  \"schema_version\": 1\n}"
+      }
+    ],
+    "source_record_current": [
+      {
+        "source_record_id": "7fb59fdd97c66a33bb0288bd417582040f2a010e1f78f4ac80bef82c0bd6781d",
+        "revision_id": "7fb59fdd97c66a33bb0288bd417582040f2a010e1f78f4ac80bef82c0bd6781d"
+      }
+    ],
+    "plan_creation": [
+      {
+        "id": "00000000000000000000000303",
+        "status": "in-progress",
+        "version": 6,
+        "seed_json": "{\n  \"eventCandidates\": [\n    {\n      \"candidateId\": \"00000000000000000000000301\",\n      \"date\": \"1998-04-25\",\n      \"name\": \"Valley Gran Fondo\",\n      \"sourceLabel\": \"Intervals.icu event\"\n    }\n  ],\n  \"schemaVersion\": 1\n}",
+        "current_draft_revision_number": null,
+        "activated_plan_id": null,
+        "created_at_ms": 883990800000,
+        "updated_at_ms": 883990800000,
+        "terminal_at_ms": null,
+        "device_id": "legacy-creation-device",
+        "hlc_physical_ms": 883990800000,
+        "hlc_counter": 320,
+        "pending_check_json": "{\n  \"attempt\": 1,\n  \"checkId\": \"00000000000000000000000321\",\n  \"checkJson\": \"{\\n  \\\"attempt\\\": 1,\\n  \\\"checkId\\\": \\\"00000000000000000000000321\\\",\\n  \\\"commandId\\\": \\\"answer-319\\\",\\n  \\\"result\\\": {\\n    \\\"body\\\": \\\"Confirm the answer.\\\",\\n    \\\"outcome\\\": \\\"understood\\\",\\n    \\\"title\\\": \\\"Did I read this right?\\\",\\n    \\\"value\\\": [\\n      {\\n        \\\"day\\\": 4,\\n        \\\"kind\\\": \\\"weekday-unavailable\\\"\\n      }\\n    ]\\n  },\\n  \\\"schemaVersion\\\": 1,\\n  \\\"sourceVersion\\\": 6,\\n  \\\"state\\\": \\\"ready\\\",\\n  \\\"submission\\\": {\\n    \\\"field\\\": \\\"commitments\\\",\\n    \\\"text\\\": \\\"Thu unavailable\\\"\\n  }\\n}\",\n  \"commandId\": \"answer-319\",\n  \"owner\": {\n    \"creationId\": \"00000000000000000000000303\",\n    \"kind\": \"creation\",\n    \"sourceVersion\": 6\n  },\n  \"state\": \"ready\",\n  \"submissionJson\": \"{\\n  \\\"field\\\": \\\"commitments\\\",\\n  \\\"text\\\": \\\"Thu unavailable\\\"\\n}\"\n}"
+      }
+    ],
+    "plan_creation_answer": [
+      {
+        "id": "00000000000000000000000306",
+        "creation_id": "00000000000000000000000303",
+        "sequence": 1,
+        "creation_version": 2,
+        "answer_key": "goal",
+        "value_json": "{\n  \"answer\": {\n    \"goal\": {\n      \"kind\": \"fitness\"\n    },\n    \"kind\": \"goal\"\n  },\n  \"source\": {\n    \"kind\": \"athlete\"\n  }\n}",
+        "scope": "plan-creation",
+        "preference_id": null,
+        "confirmed_at_ms": 883990800000,
+        "device_id": "legacy-creation-device",
+        "hlc_physical_ms": 883990800000,
+        "hlc_counter": 305
+      },
+      {
+        "id": "00000000000000000000000309",
+        "creation_id": "00000000000000000000000303",
+        "sequence": 2,
+        "creation_version": 3,
+        "answer_key": "plan-length",
+        "value_json": "{\n  \"answer\": {\n    \"kind\": \"plan-length\",\n    \"weeks\": 8\n  },\n  \"source\": {\n    \"kind\": \"athlete\"\n  }\n}",
+        "scope": "plan-creation",
+        "preference_id": null,
+        "confirmed_at_ms": 883990800000,
+        "device_id": "legacy-creation-device",
+        "hlc_physical_ms": 883990800000,
+        "hlc_counter": 308
+      },
+      {
+        "id": "00000000000000000000000312",
+        "creation_id": "00000000000000000000000303",
+        "sequence": 3,
+        "creation_version": 4,
+        "answer_key": "schedule-mode",
+        "value_json": "{\n  \"answer\": {\n    \"kind\": \"schedule-mode\",\n    \"mode\": \"flexible\"\n  },\n  \"source\": {\n    \"kind\": \"athlete\"\n  }\n}",
+        "scope": "plan-creation",
+        "preference_id": null,
+        "confirmed_at_ms": 883990800000,
+        "device_id": "legacy-creation-device",
+        "hlc_physical_ms": 883990800000,
+        "hlc_counter": 311
+      },
+      {
+        "id": "00000000000000000000000315",
+        "creation_id": "00000000000000000000000303",
+        "sequence": 4,
+        "creation_version": 5,
+        "answer_key": "availability",
+        "value_json": "{\n  \"answer\": {\n    \"kind\": \"availability\",\n    \"longestWorkoutHours\": 2.5,\n    \"mode\": \"flexible\",\n    \"weeklyHoursLimit\": 7\n  },\n  \"source\": {\n    \"kind\": \"athlete\"\n  }\n}",
+        "scope": "plan-creation",
+        "preference_id": null,
+        "confirmed_at_ms": 883990800000,
+        "device_id": "legacy-creation-device",
+        "hlc_physical_ms": 883990800000,
+        "hlc_counter": 314
+      },
+      {
+        "id": "00000000000000000000000318",
+        "creation_id": "00000000000000000000000303",
+        "sequence": 5,
+        "creation_version": 6,
+        "answer_key": "start-timing",
+        "value_json": "{\n  \"answer\": {\n    \"kind\": \"start-timing\",\n    \"timing\": {\n      \"kind\": \"as-soon-as-possible\"\n    }\n  },\n  \"source\": {\n    \"kind\": \"athlete\"\n  }\n}",
+        "scope": "plan-creation",
+        "preference_id": null,
+        "confirmed_at_ms": 883990800000,
+        "device_id": "legacy-creation-device",
+        "hlc_physical_ms": 883990800000,
+        "hlc_counter": 317
+      }
+    ],
+    "planning_authority": [
+      {
+        "singleton": 1,
+        "chat_authority_since_ms": 883990800000,
+        "device_id": "legacy-creation-device",
+        "hlc_physical_ms": 883990800000,
+        "hlc_counter": 302
+      }
+    ]
+  }
+}
