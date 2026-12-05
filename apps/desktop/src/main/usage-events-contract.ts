@@ -33,6 +33,8 @@ export const RENDERER_USAGE_EVENTS: readonly UsageEventName[] = Object.freeze([
   "conversation_started",
   "message_sent",
   "plan_created",
+  "plan_creation_step_reached",
+  "plan_creation_week_accepted",
   "change_set_decided",
   "activity_review_opened",
   "telegram_bot_connected",

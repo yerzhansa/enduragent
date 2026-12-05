@@ -79,6 +79,12 @@ export const UsageEventPropertySchemas = {
     outcome: z.enum(["completed", "stopped", "failed"]),
   }),
   plan_created: NoProperties,
+  plan_creation_step_reached: z.strictObject({
+    step: z.enum(["goal", "week", "limits", "draft"]),
+  }),
+  plan_creation_week_accepted: z.strictObject({
+    source: z.enum(["history", "preference", "preset", "athlete"]),
+  }),
   change_set_decided: z.strictObject({
     decision: z.enum(["approved", "rejected"]),
     workout_count: boundedCount(1000),
@@ -101,6 +107,8 @@ export const USAGE_EVENT_SURFACE_ONLY: Readonly<
   Partial<Record<UsageEventName, readonly UsageEventSurface[]>>
 > = Object.freeze({
   page_opened: ["desktop"],
+  plan_creation_step_reached: ["desktop"],
+  plan_creation_week_accepted: ["desktop"],
   telegram_bot_connected: ["desktop"],
   telegram_paired: ["desktop", "telegram-desktop", "telegram-self-hosted"],
   telegram_disconnected: ["desktop"],
@@ -131,6 +139,8 @@ export const USAGE_EVENT_PAGE_CATALOG: Readonly<
       "message_sent",
       "coach_reply_finished",
       "plan_created",
+      "plan_creation_step_reached",
+      "plan_creation_week_accepted",
       "change_set_decided",
       "free_model_offered",
       "free_model_used",
