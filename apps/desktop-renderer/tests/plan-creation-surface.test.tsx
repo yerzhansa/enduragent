@@ -3,7 +3,9 @@ import type {
   PlanCreationCardModel,
   PlanCreationLimitRule,
 } from "@enduragent/coach-contract";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { createPhrasebook } from "@enduragent/i18n/messages";
+import { LanguageProvider } from "@enduragent/i18n/react";
+import { act, render as renderPlain, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlanCreationLimitsEditor } from "../src/chat/plan-creation-flow";
@@ -478,6 +480,31 @@ describe("plan creation Draft", () => {
     expect(draft).toHaveTextContent("Your limits leave no room to ride.");
     expect(within(draft).queryByRole("button", { name: "Activate Plan" })).toBeNull();
     expect(within(draft).getByRole("button", { name: "Discard" })).toBeEnabled();
+  });
+
+  it("shows the builder's no-workouts reason in the athlete's language", async () => {
+    const explanation =
+      "No Workouts fit anywhere in this Plan under your confirmed limits. Edit those limits to continue.";
+    const model = planCreationCard("draft", {
+      draft: null,
+      draftProblem: { reason: "no-workouts", explanation },
+      quickChanges: [],
+    });
+    setChat({
+      planCreation: model,
+      planCreationLoaded: true,
+      timeline: [{ kind: "plan-creation", model }],
+    });
+    const german = await createPhrasebook({ tag: "de", locale: "de-DE" });
+    renderPlain(
+      <LanguageProvider tag="de" locale="de-DE" phrasebook={german}>
+        <ChatView />
+      </LanguageProvider>,
+    );
+    const reason = german.say("chat.planCreation.feedback.workoutsUnavailable");
+    expect(reason).not.toBe(explanation);
+    expect(screen.getByText(reason)).toBeVisible();
+    expect(screen.queryByText(explanation)).toBeNull();
   });
 
   it("returns to the Draft from a reopened step", async () => {

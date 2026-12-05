@@ -199,7 +199,9 @@ export function DraftCard(props: {
         </h2>
         <p className="mt-0.5 mb-0 text-xs leading-4 text-ink-2">
           {draft === null
-            ? (problem?.explanation ?? null)
+            ? problem === null
+              ? null
+              : props.text.explain(problem.explanation)
             : builtFromIntervals(props.model)
               ? `${draftTotals(props.text, draft)} ${say("chat.planCreation.draft.builtFromIntervals")}`
               : draftTotals(props.text, draft)}

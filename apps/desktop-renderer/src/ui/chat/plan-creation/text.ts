@@ -7,6 +7,7 @@ import {
 import type { CatalogKey } from "@enduragent/i18n";
 import { usePhrasebook } from "@enduragent/i18n/react";
 import { useCalendarText } from "../../calendar/calendar-text";
+import { chatFeedbackMessage } from "../copy";
 import { usePlanDate } from "../../plan-date";
 import type { DayToggle } from "../../kit/DayToggles";
 
@@ -24,7 +25,7 @@ export const FOCUS_DETAILS: Readonly<Record<PlanCreationFocus, CatalogKey>> = {
   general: "chat.planCreation.focus.generalDetail",
 };
 
-export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
 export function dateKey(value: string): number {
   return Number(value.replaceAll("-", ""));
@@ -108,9 +109,14 @@ export function usePlanCreationText() {
           date: shortDate(candidate.date),
         });
   };
+  const explain = (value: string): string => {
+    const message = chatFeedbackMessage(value);
+    return message === null ? value : say(message);
+  };
   return {
     phrasebook,
     say,
+    explain,
     calendar,
     whole,
     hours,

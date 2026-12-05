@@ -51,7 +51,9 @@ export function LimitsDraftSummary(props: {
           </div>
         </>
       ) : (
-        <p className="mt-1 mb-0 text-xs leading-4 text-ink-2">{preview.explanation}</p>
+        <p className="mt-1 mb-0 text-xs leading-4 text-ink-2">
+          {props.text.explain(preview.explanation)}
+        </p>
       )}
     </article>
   );

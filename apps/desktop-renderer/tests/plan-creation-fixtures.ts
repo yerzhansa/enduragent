@@ -7,7 +7,7 @@ import {
   type PlanCreationWeek,
 } from "@enduragent/coach-contract";
 
-export const CREATION_ID = "01J00000000000000000000000";
+const CREATION_ID = "01J00000000000000000000000";
 export const CANDIDATE_ID = "01J0000000000000000000000A";
 export const SECOND_CANDIDATE_ID = "01J0000000000000000000000B";
 
@@ -20,7 +20,7 @@ export const HISTORY_WEEK: PlanCreationWeek = {
   source: { kind: "history", windowStart: "1998-10-19", windowEnd: "1998-11-29" },
 };
 
-export const HISTORY: PlanCreationHistory = {
+const HISTORY: PlanCreationHistory = {
   weeks: [
     { start: "1998-10-19", rides: 4, seconds: 21_960 },
     { start: "1998-10-26", rides: 4, seconds: 24_840 },
@@ -38,7 +38,7 @@ const PHASES = [
   { block: "build", emphasis: "threshold", easier: false },
 ] as const;
 
-export function planCreationDraft(
+function planCreationDraft(
   input: PlanCreationInput,
   overrides: Partial<PlanCreationCardDraft> = {},
 ): PlanCreationCardDraft {

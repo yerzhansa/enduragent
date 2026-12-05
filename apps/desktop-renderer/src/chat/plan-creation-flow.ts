@@ -38,7 +38,7 @@ export type PlanCreationFocusTarget =
   | "composer"
   | "step";
 
-export type PlanCreationLimitsPreview =
+type PlanCreationLimitsPreview =
   | { readonly kind: "draft"; readonly draft: PlanCreationCardDraft }
   | { readonly kind: "no-workouts"; readonly explanation: string };
 
@@ -69,14 +69,14 @@ export interface PlanCreationFlowSurface {
   } | null;
 }
 
-export const PLAN_CREATION_ACTIVATION_FAILED_COPY =
+const PLAN_CREATION_ACTIVATION_FAILED_COPY =
   "Activation could not be saved locally. Your previous Plan is unchanged.";
-export const PLAN_CREATION_ACTIVATION_UNCERTAIN_COPY =
+const PLAN_CREATION_ACTIVATION_UNCERTAIN_COPY =
   "The activation result could not be confirmed. The Plan library will show the current state after refresh.";
-export const PLAN_CREATION_PLAN_CHANGED_COPY =
+const PLAN_CREATION_PLAN_CHANGED_COPY =
   "The Plan changed. Read the Plan library and confirm again.";
-export const PLAN_CREATION_READ_LIBRARY_COPY = "Read the Plan library and confirm again.";
-export const PLAN_CREATION_PLAN_READ_FAILED_COPY =
+const PLAN_CREATION_READ_LIBRARY_COPY = "Read the Plan library and confirm again.";
+const PLAN_CREATION_PLAN_READ_FAILED_COPY =
   "The current Plan could not be read. Refresh the Plan library before activating.";
 export const PLAN_CREATION_ACTIVATED_COPY = "Plan activated locally.";
 
