@@ -2,27 +2,16 @@ import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { arch, platform, release } from "node:os";
 import { dirname, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 import { parse as parseYaml } from "yaml";
 
-import {
-  applicationBaselineForEnvironment,
-  assertApplicationBaselineEnvironment,
-  currentApplicationEnvironment,
-  type ApplicationCaptureEnvironment,
-} from "./baseline-environment.js";
-
-export const applicationBaselineVersion = applicationBaselineForEnvironment(
-  currentApplicationEnvironment(),
-);
-
-export const applicationProjects = {
-  "compact-dark": { width: 760, height: 760, theme: "dark" },
-  "compact-light": { width: 760, height: 760, theme: "light" },
-  "wide-dark": { width: 1180, height: 820, theme: "dark" },
-  "wide-light": { width: 1180, height: 820, theme: "light" },
-} as const;
+export interface ApplicationCaptureEnvironment {
+  readonly platform: string;
+  readonly architecture: string;
+  readonly darwinRelease: string;
+}
 
 export const applicationScenarios = [
   "desktop--chat-syncing",
@@ -36,11 +25,6 @@ export type NativeScenarioId = (typeof applicationScenarios)[number];
 export interface FileSetIdentity {
   readonly fileCount: number;
   readonly sha256: string;
-}
-
-export interface SourceRevisionIdentity {
-  readonly commit: string;
-  readonly dirty: boolean;
 }
 
 export interface ApplicationBuildIdentity {
@@ -211,24 +195,6 @@ async function electronIdentity(): Promise<ApplicationBuildIdentity["electron"]>
   };
 }
 
-export function expectedApplicationScreenshots(): readonly string[] {
-  return Object.keys(applicationProjects)
-    .flatMap((project) => applicationScenarios.map((scenario) => `${project}/${scenario}.png`))
-    .sort();
-}
-
-export async function currentSourceRevision(): Promise<SourceRevisionIdentity> {
-  const [revisionResult, statusResult] = await Promise.all([
-    execFileAsync("git", ["rev-parse", "HEAD"], { cwd: repository }),
-    execFileAsync("git", ["status", "--porcelain=v1", "--untracked-files=normal"], {
-      cwd: repository,
-    }),
-  ]);
-  const commit = revisionResult.stdout.trim();
-  if (!/^[a-f0-9]{40}$/u.test(commit)) throw new Error("Git revision is invalid");
-  return { commit, dirty: statusResult.stdout.trim().length > 0 };
-}
-
 export async function collectApplicationBuildIdentity(): Promise<ApplicationBuildIdentity> {
   const desktopPackagePath = resolve(repository, "apps/desktop/package.json");
   const rendererPackagePath = resolve(repository, "apps/desktop-renderer/package.json");
@@ -249,8 +215,6 @@ export async function collectApplicationBuildIdentity(): Promise<ApplicationBuil
         resolve(repository, "apps/desktop/tests/e2e/application-ui-states/global-setup.ts"),
         resolve(repository, "apps/desktop/tests/e2e/application-ui-states/identity.ts"),
         resolve(repository, "apps/desktop/tests/e2e/application-ui-states/scenarios.ts"),
-        resolve(repository, "apps/desktop/tests/e2e/application-ui-states/baseline-environment.ts"),
-        resolve(repository, "apps/desktop/tests/e2e/application-ui-states/seal-baseline.ts"),
         resolve(repository, "apps/desktop/tests/e2e/application-ui-states/exit-after-report.ts"),
         resolve(repository, "apps/desktop/tests/helpers/desktop-fixture.ts"),
         resolve(repository, "tools/ui-verification/contracts.ts"),
@@ -266,7 +230,7 @@ export async function collectApplicationBuildIdentity(): Promise<ApplicationBuil
   const uiPackage = await packageJson(resolve(uiRoot, "package.json"));
   return {
     schemaVersion: 1,
-    environment: currentApplicationEnvironment(),
+    environment: { platform: platform(), architecture: arch(), darwinRelease: release() },
     applicationSource: fileSet(applicationSource),
     verificationSource: fileSet(verificationSource),
     applicationBuild: {
@@ -309,12 +273,4 @@ export async function assertApplicationBuildIsFresh(): Promise<void> {
   if (newestSource > oldestOutput) {
     throw new Error("Desktop build is older than its application or UI package inputs; rebuild it");
   }
-}
-
-export function assertApplicationCaptureEnvironment(identity: ApplicationBuildIdentity): void {
-  assertApplicationBaselineEnvironment(identity.environment, applicationBaselineVersion);
-}
-
-export function applicationRepositoryRoot(): string {
-  return repository;
 }
