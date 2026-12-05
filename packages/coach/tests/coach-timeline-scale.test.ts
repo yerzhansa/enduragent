@@ -62,16 +62,14 @@ function writeSyntheticHome(home: string): { bytes: number; turns: number } {
       mode: 0o600,
     },
   );
-  const session = turns
-    .slice(-CURRENT_SEGMENT_TURNS)
-    .flatMap((turn) => [
-      JSON.stringify({
-        role: "user",
-        content: `${turn.athleteText}\nCurrent time: x`,
-        ts: turn.at,
-      }),
-      JSON.stringify({ role: "assistant", content: turn.coachText, ts: turn.at }),
-    ]);
+  const session = turns.slice(-CURRENT_SEGMENT_TURNS).flatMap((turn) => [
+    JSON.stringify({
+      role: "user",
+      content: `${turn.athleteText}\nCurrent time: x`,
+      ts: turn.at,
+    }),
+    JSON.stringify({ role: "assistant", content: turn.coachText, ts: turn.at }),
+  ]);
   writeFileSync(join(home, "sessions", "desktop.jsonl"), `${session.join("\n")}\n`, {
     mode: 0o600,
   });
