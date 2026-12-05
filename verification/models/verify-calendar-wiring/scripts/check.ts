@@ -1,16 +1,16 @@
 // Model-checks the renderer controller/store wiring for Calendar, Activity review,
 // and Plan creation against the live TypeScript code.
 //
-//   node .agents/skills/verify-calendar-wiring/scripts/check.ts
-//   node .agents/skills/verify-calendar-wiring/scripts/check.ts --model <name>
-//   node .agents/skills/verify-calendar-wiring/scripts/check.ts --trace <Rule>
-//   node .agents/skills/verify-calendar-wiring/scripts/check.ts --confirm
+//   node verification/models/verify-calendar-wiring/scripts/check.ts
+//   node verification/models/verify-calendar-wiring/scripts/check.ts --model <name>
+//   node verification/models/verify-calendar-wiring/scripts/check.ts --trace <Rule>
+//   node verification/models/verify-calendar-wiring/scripts/check.ts --confirm
 //
 // Exit 0: every rule matches what the code's extracted facts predict, every fixed
 //         variant holds, every witness and broken variant fails, and fingerprints match.
 // Exit 1: a regression, unexpected break/hold, broken witness/mutant, cfg drift, or TLC error.
 // Exit 2: Java or TLC is missing.
-// Exit 3: covered code changed since the sync commit (see SKILL.md).
+// Exit 3: covered code changed since the sync commit (see references/coverage.json).
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import {
@@ -416,12 +416,6 @@ try {
 }
 
 const problems: string[] = [];
-const skill = readFileSync(join(skillRoot, "SKILL.md"), "utf8");
-if (!options.confirm && coverage.syncCommit !== "" && !skill.includes(coverage.syncCommit)) {
-  problems.push(
-    `SKILL.md does not name the sync commit ${coverage.syncCommit} from references/coverage.json.`,
-  );
-}
 
 const selectedModels = MODELS.filter((model) => {
   if (options.model !== undefined && model.name !== options.model) return false;
@@ -574,9 +568,7 @@ const printStale = (): void => {
   for (const entry of changed) {
     console.error(`  ${entry.file}: ${entry.needle.split("\n")[0]}  (models ${entry.models})`);
   }
-  console.error(
-    "Re-read each changed function against its TLA+ model, then run with --confirm and update SKILL.md.",
-  );
+  console.error("Re-read each changed function against its TLA+ model, then run with --confirm.");
 };
 
 for (const problem of problems) console.error(`PROBLEM: ${problem}`);
@@ -604,7 +596,7 @@ if (options.confirm) {
     `${JSON.stringify({ syncCommit, fingerprints: currentFingerprints }, null, 2)}\n`,
   );
   console.log(
-    `Recorded ${COVERED.length} fingerprints at ${syncCommit}. Put that commit in SKILL.md.`,
+    `Recorded ${COVERED.length} fingerprints at ${syncCommit} in references/coverage.json.`,
   );
   process.exit(0);
 }
