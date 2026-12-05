@@ -9,7 +9,11 @@ import {
   loadTrainingContextFacts,
   type TrainingContextInput,
 } from "../src/agent/training-context.js";
-import type { AthleteDataReaderPort, PlanningReadPort } from "../src/host-ports.js";
+import type {
+  AthleteDataReaderPort,
+  PlannedWorkoutRow,
+  PlanningReadPort,
+} from "../src/host-ports.js";
 
 const TODAY = "1998-07-06";
 const CYCLING_TYPES = ["Ride", "VirtualRide"];
@@ -118,32 +122,16 @@ const activities = [
   }),
 ];
 
-const calendar = [
-  {
-    id: 2,
-    category: "WORKOUT",
-    startDateLocal: "1998-07-07T00:00:00",
-    name: "Endurance ride",
-    movingTime: 7_200,
-    icuTrainingLoad: 90,
-  },
-  {
-    id: 1,
-    category: "WORKOUT",
-    startDateLocal: "1998-07-06T00:00:00",
-    name: "Sweet spot 3x15",
-    movingTime: 4_500,
-    icuTrainingLoad: 75,
-  },
-  { id: 3, category: "NOTE", startDateLocal: "1998-07-08T00:00:00", name: "Travel" },
-  { id: 4, category: "RACE_A", startDateLocal: "1998-07-10T00:00:00", name: "Club race" },
-  {
-    id: 5,
-    category: "WORKOUT",
-    startDateLocal: "1998-07-13T00:00:00",
-    name: "Too far out",
-    movingTime: 3_600,
-  },
+const activityLoads = new Map([
+  ["s1", 72.6],
+  ["s3", 48],
+  ["s0", 60],
+]);
+
+const planWorkouts: PlannedWorkoutRow[] = [
+  { id: "pw-2", dateKey: 19_980_707, name: "Endurance ride", durationSeconds: 7_200 },
+  { id: "pw-1", dateKey: 19_980_706, name: "Sweet spot 3x15", durationSeconds: 4_500 },
+  { id: "pw-3", dateKey: 19_980_710, name: "Club race", durationSeconds: null },
 ];
 
 const readyPlan = (overrides: { name?: string; goal?: string } = {}): PlanningReadModel => ({
@@ -199,13 +187,17 @@ function fullReader(overrides: Partial<AthleteDataReaderPort> = {}): AthleteData
     getAthlete: async () => ({ ok: true, value: structuredClone(athlete) }),
     listWellness: async () => ({ ok: true, value: structuredClone(wellness) }),
     listActivities: async () => ({ ok: true, value: structuredClone(activities) }),
-    listCalendar: async () => ({ ok: true, value: structuredClone(calendar) }),
+    listActivityLoads: async () => new Map(activityLoads),
     ...overrides,
   });
 }
 
-const planning = (model: PlanningReadModel = readyPlan()): PlanningReadPort => ({
+const planning = (
+  model: PlanningReadModel = readyPlan(),
+  workouts: readonly PlannedWorkoutRow[] = planWorkouts,
+): PlanningReadPort => ({
   getPlanningReadModel: async () => structuredClone(model),
+  listPlanWorkouts: async () => structuredClone(workouts),
 });
 
 function input(overrides: Partial<TrainingContextInput> = {}): TrainingContextInput {
@@ -229,12 +221,13 @@ const FULL_BLOCK = [
   "Wellness 1998-07-06: Fitness 52 · Fatigue 60 · Form -8 · resting HR 45 bpm · HRV 66 · sleep 7h57",
   "Wellness direction (newest 3 days vs the 3 before): HRV up · sleep steady · resting HR down",
   "Completed activities (oldest first):",
-  "- 1998-06-23 · cycling · 1h30 · road",
-  "- 1998-07-04 · cycling · 1h00 · indoor_cycling",
+  "- 1998-06-23 · cycling · 1h30 · load 73 · road",
+  "- 1998-07-04 · cycling · 1h00 · load 48 · indoor_cycling",
   "- 1998-07-04 · running · 0h45",
   "Planned workouts (next 7 days):",
-  "- 1998-07-06 · Sweet spot 3x15 · 1h15 · load 75",
-  "- 1998-07-07 · Endurance ride · 2h00 · load 90",
+  "- 1998-07-06 · Sweet spot 3x15 · 1h15",
+  "- 1998-07-07 · Endurance ride · 2h00",
+  "- 1998-07-10 · Club race",
   GUIDANCE,
 ].join("\n");
 
@@ -243,8 +236,8 @@ describe("loadTrainingContextBlock", () => {
     expect(await loadTrainingContextBlock(input())).toBe(FULL_BLOCK);
   });
 
-  it("asks for the last 14 days of history and the next 7 days of the calendar", async () => {
-    const requested: Record<string, { start: string; end?: string }> = {};
+  it("asks for the last 14 days of history and the Plan's next 7 days", async () => {
+    const requested: Record<string, object> = {};
     await loadTrainingContextBlock(
       input({
         reader: fullReader({
@@ -256,18 +249,45 @@ describe("loadTrainingContextBlock", () => {
             requested.activities = range;
             return { ok: true, value: [] };
           },
-          listCalendar: async (range) => {
-            requested.calendar = range;
-            return { ok: true, value: [] };
+          listActivityLoads: async (range) => {
+            requested.loads = range;
+            return new Map();
           },
         }),
+        planning: {
+          getPlanningReadModel: async () => readyPlan(),
+          listPlanWorkouts: async (range) => {
+            requested.planned = range;
+            return [];
+          },
+        },
       }),
     );
     expect(requested).toEqual({
       wellness: { start: "1998-06-23", end: "1998-07-06" },
       activities: { start: "1998-06-23", end: "1998-07-06" },
-      calendar: { start: "1998-07-06", end: "1998-07-12" },
+      loads: { start: "1998-06-23", end: "1998-07-06" },
+      planned: { startDateKey: 19_980_706, endDateKey: 19_980_712 },
     });
+  });
+
+  it("keeps the activity lines without load when the load read fails", async () => {
+    const errors: unknown[] = [];
+    const failure = new Error("load read failed");
+    const block = await loadTrainingContextBlock(
+      input({
+        reader: fullReader({
+          listActivityLoads: async () => {
+            throw failure;
+          },
+        }),
+        onError: (error) => errors.push(error),
+      }),
+    );
+    expect(errors).toEqual([failure]);
+    expect(block).toContain(
+      "Completed activities (oldest first):\n- 1998-06-23 · cycling · 1h30 · road\n",
+    );
   });
 
   it("renders platform activity rows with their load and race type", async () => {
@@ -321,12 +341,19 @@ describe("loadTrainingContextBlock", () => {
         "",
         "Plan: Base build · Training Week 4 of 14 (1998-07-06 to 1998-07-12) · phase Base",
         "Goal: Finish a hilly century · target day 1998-09-20",
+        "Planned workouts (next 7 days):",
+        "- 1998-07-06 · Sweet spot 3x15 · 1h15",
+        "- 1998-07-07 · Endurance ride · 2h00",
+        "- 1998-07-10 · Club race",
         GUIDANCE,
       ].join("\n"),
     );
 
     const storeOnly = await loadTrainingContextBlock(
-      input({ reader: fullReader({ listCalendar: unavailable, getAthlete: unavailable }) }),
+      input({
+        reader: fullReader({ getAthlete: unavailable }),
+        planning: { getPlanningReadModel: async () => readyPlan() },
+      }),
     );
     expect(storeOnly).not.toContain("Planned workouts");
     expect(storeOnly).not.toContain("Profile:");
@@ -344,17 +371,15 @@ describe("loadTrainingContextBlock", () => {
   it("says none when the reads succeed with no activities or planned workouts", async () => {
     const block = await loadTrainingContextBlock(
       input({
-        planning: undefined,
-        reader: reader({
-          listActivities: async () => ({ ok: true, value: [] }),
-          listCalendar: async () => ({ ok: true, value: [] }),
-        }),
+        planning: planning(noPlan, []),
+        reader: reader({ listActivities: async () => ({ ok: true, value: [] }) }),
       }),
     );
     expect(block).toBe(
       [
         "# Training context (last 14 days, as of 1998-07-06)",
         "",
+        "Plan: none",
         "Completed activities (oldest first): none",
         "Planned workouts (next 7 days): none",
         GUIDANCE,
@@ -545,20 +570,19 @@ describe("loadTrainingContextBlock", () => {
     expect(dropped).toBeGreaterThan(0);
     expect(kept).toEqual(expectedLines.slice(dropped));
     expect(text).toContain(
-      `- 1998-07-07 · Endurance ride · 2h00 · load 90\n${dropped} lines left out to fit: oldest activities first, then furthest planned workouts.\n${GUIDANCE}`,
+      `- 1998-07-10 · Club race\n${dropped} lines left out to fit: oldest activities first, then furthest planned workouts.\n${GUIDANCE}`,
     );
   });
 
   it("drops the furthest planned workouts only after every activity line is gone", async () => {
-    const planned = Array.from({ length: 7 * 30 }, (_, index) => ({
-      id: index,
-      category: "WORKOUT",
-      startDateLocal: `1998-07-${String(6 + Math.floor(index / 30)).padStart(2, "0")}T${String(index % 24).padStart(2, "0")}:${String(index % 60).padStart(2, "0")}:00`,
+    const planned: PlannedWorkoutRow[] = Array.from({ length: 7 * 30 }, (_, index) => ({
+      id: `pw-${String(index).padStart(3, "0")}`,
+      dateKey: 19_980_706 + Math.floor(index / 30),
       name: `Planned workout ${String(index).padStart(3, "0")} ${"steady aerobic riding ".repeat(5)}`,
-      movingTime: 3_600,
+      durationSeconds: 3_600,
     }));
     const block = await loadTrainingContextBlock(
-      input({ reader: fullReader({ listCalendar: async () => ({ ok: true, value: planned }) }) }),
+      input({ planning: planning(readyPlan(), [...planned].reverse()) }),
     );
     const text = block ?? "";
     expect(text.length).toBeLessThanOrEqual(TRAINING_CONTEXT_MAX_CHARS);
@@ -567,16 +591,7 @@ describe("loadTrainingContextBlock", () => {
     expect(kept.length).toBeGreaterThan(0);
     expect(kept[0]).toMatch(/^- 1998-07-06 · Planned workout 000 /u);
     const numbers = kept.map((line) => Number(/Planned workout (\d{3})/u.exec(line)?.[1]));
-    const order = [...planned]
-      .sort((a, b) =>
-        a.startDateLocal < b.startDateLocal
-          ? -1
-          : a.startDateLocal > b.startDateLocal
-            ? 1
-            : a.id - b.id,
-      )
-      .map((row) => row.id);
-    expect(numbers).toEqual(order.slice(0, kept.length));
+    expect(numbers).toEqual(planned.slice(0, kept.length).map((_, index) => index));
     expect(text).toContain(`\n${3 + planned.length - kept.length} lines left out to fit:`);
   });
 
@@ -586,9 +601,10 @@ describe("loadTrainingContextBlock", () => {
       input({
         reader: fullReader({
           listActivities: async () => ({ ok: true, value: structuredClone(activities).reverse() }),
-          listCalendar: async () => ({ ok: true, value: structuredClone(calendar).reverse() }),
+          listActivityLoads: async () => new Map([...activityLoads].reverse()),
           listWellness: async () => ({ ok: true, value: structuredClone(wellness).reverse() }),
         }),
+        planning: planning(readyPlan(), [...planWorkouts].reverse()),
       }),
     );
     expect(second).toBe(first);
@@ -602,17 +618,18 @@ describe("loadTrainingContextBlock", () => {
       input({ reader: fullReader({ listActivities: async () => ({ ok: true, value: edited }) }) }),
     );
     expect(block).not.toBe(FULL_BLOCK);
-    expect(block).toContain("- 1998-06-23 · cycling · 2h00 · road\n");
+    expect(block).toContain("- 1998-06-23 · cycling · 2h00 · load 73 · road\n");
   });
 
   it("gives up on a slow read at the deadline and keeps the parts that arrived", async () => {
     const errors: unknown[] = [];
     const block = await loadTrainingContextBlock(
       input({
-        reader: fullReader({
-          listCalendar: () => new Promise(() => undefined),
-          getAthlete: () => new Promise(() => undefined),
-        }),
+        reader: fullReader({ getAthlete: () => new Promise(() => undefined) }),
+        planning: {
+          getPlanningReadModel: async () => readyPlan(),
+          listPlanWorkouts: () => new Promise(() => undefined),
+        },
         timeoutMs: 20,
         onError: (error) => errors.push(error),
       }),
@@ -661,7 +678,7 @@ describe("createTrainingContextCache", () => {
     expect(first).toEqual({ text: FULL_BLOCK, changed: true });
     expect(second).toEqual({ text: FULL_BLOCK, changed: false });
     expect(third.changed).toBe(true);
-    expect(third.text).toContain("- 1998-07-04 · cycling · 1h00 · virtual_activity\n");
+    expect(third.text).toContain("- 1998-07-04 · cycling · 1h00 · load 48 · virtual_activity\n");
   });
 
   it("treats a wellness row whose only change is an unused field as unchanged", async () => {

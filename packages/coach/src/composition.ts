@@ -160,7 +160,7 @@ import { createManagedWorkoutReader } from "@enduragent/sport-cycling/workout-im
 import { createPersistentOpenRouterModelMetadataCache } from "./openrouter-model-metadata-cache.js";
 import { createDocumentMediaAttachmentOperations } from "./document-media-attachment-operations.js";
 import { createAttachmentComposerOperations } from "./attachment-composer-operations.js";
-import { createPlanningReadService } from "./planning-read-service.js";
+import { coachPlanningRead, createPlanningReadService } from "./planning-read-service.js";
 import { createPlanningRequestDeliveryService } from "./planning-request-delivery.js";
 import { createPlanningRequestSourceCleanup } from "./planning-request-source-cleanup.js";
 import { sameHome } from "./same-home.js";
@@ -1105,7 +1105,7 @@ export async function createLocalCoachComposition(
         },
         transcriptWriter: conversationStore,
         coachDecisions: conversationStore,
-        planningRead: { getPlanningReadModel: () => planningReadService.getPlanningReadModel({}) },
+        planningRead: coachPlanningRead(planningReadService),
         conversationSearch: timeline.conversationSearch,
         planCreation: desktop.planCreationPort(planCreationOperations, randomUUID),
         secrets: { resolve: resolveSecretRef },

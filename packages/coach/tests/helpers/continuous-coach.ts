@@ -1,7 +1,12 @@
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createConversationStore } from "@enduragent/core";
+import {
+  createConversationStore,
+  createStoreAthleteDataReader,
+  readUsageLedger,
+  usageLedgerPort,
+} from "@enduragent/core";
 import {
   createCoachEngine,
   type AthleteDataReaderPort,
@@ -10,16 +15,21 @@ import {
 } from "@enduragent/engine";
 import type { GenerateResult } from "@enduragent/engine/sport";
 import {
+  createCanonicalActivityReader,
   createCoachTimelineRepository,
+  createTrainingHistoryReader,
   runMigrations,
   type CoachContextEpisode,
   type CoachTimelineRepository,
+  type MigratorStore,
+  type SqlStore,
 } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { cyclingSport } from "@enduragent/sport-cycling";
 import { baseAgentConfig } from "../../../engine/tests/helpers/base-agent-config.js";
 import { openCoachTimeline, type CoachTimelineWiring } from "../../src/coach-timeline/wiring.js";
+import { coachPlanningRead, createPlanningReadService } from "../../src/planning-read-service.js";
 
 export const DAY_MS = 86_400_000;
 export const FIRST_DAY_MS = Date.parse("1998-03-02T07:00:00.000Z");
@@ -100,7 +110,8 @@ export interface ContinuousCoach {
   readonly engine: ReturnType<typeof createCoachEngine>;
   readonly timeline: CoachTimelineWiring;
   readonly repository: CoachTimelineRepository;
-  readonly usage: UsageLedgerLine[];
+  readonly store: SqlStore & MigratorStore;
+  usage(): readonly UsageLedgerLine[];
   close(): Promise<void>;
 }
 
@@ -139,7 +150,12 @@ export async function openContinuousCoach(input: ContinuousCoachInput): Promise<
   });
   const ports = baseAgentConfig(input.root);
   const chatStore = timeline.route(jsonl);
-  const usage: UsageLedgerLine[] = [];
+  const storeReader = createStoreAthleteDataReader({
+    snapshot: () => undefined,
+    canonicalActivities: createCanonicalActivityReader(store),
+    trainingHistory: createTrainingHistoryReader(store),
+    clockNow: now,
+  });
   const engine = createCoachEngine({
     sport: cyclingSport,
     ports: {
@@ -150,11 +166,9 @@ export async function openContinuousCoach(input: ContinuousCoachInput): Promise<
       conversationSearch: timeline.conversationSearch,
       transcriptWriter: chatStore,
       coachDecisions: chatStore,
-      usage: { append: (line) => void usage.push(line) },
-      platform:
-        input.athleteData === undefined
-          ? ports.platform
-          : { ...ports.platform, athleteData: input.athleteData },
+      usage: usageLedgerPort(input.root),
+      planningRead: coachPlanningRead(createPlanningReadService({ store, timezone: "UTC", now })),
+      platform: { ...ports.platform, athleteData: input.athleteData ?? storeReader },
       modelTransportDecorator: () => ({ generate: (request) => input.provider.generate(request) }),
     },
   });
@@ -163,7 +177,8 @@ export async function openContinuousCoach(input: ContinuousCoachInput): Promise<
     engine,
     timeline,
     repository,
-    usage,
+    store,
+    usage: () => readUsageLedger(input.root).lines,
     async close() {
       await timeline.stop();
       await engine.settle?.();

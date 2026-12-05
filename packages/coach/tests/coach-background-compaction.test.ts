@@ -267,7 +267,7 @@ describe("background compaction of the desktop conversation", () => {
     await vi.waitFor(async () => expect(await episodes(coach.repository)).toHaveLength(1));
     await coach.timeline.compaction.settled();
 
-    expect(coach.usage.map((line) => [line.kind, line.caller, line.turnId])).toEqual([
+    expect(coach.usage().map((line) => [line.kind, line.caller, line.turnId])).toEqual([
       ["generate", "flush", undefined],
       ["generate", "compact", undefined],
     ]);

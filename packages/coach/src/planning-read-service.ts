@@ -11,6 +11,7 @@ import {
   type PlanWorkoutStep,
   type PlanWorkoutTarget,
 } from "@enduragent/coach-contract";
+import type { PlannedWorkoutRow, PlanningReadPort } from "@enduragent/engine";
 import {
   addCivilDays,
   createPlanRepository,
@@ -29,6 +30,10 @@ export interface PlanningReadService {
   getPlanningReadModel(
     request: GetPlanningReadModelRpcParams,
   ): Promise<GetPlanningReadModelRpcResult>;
+  listPlanWorkouts(range: {
+    readonly startDateKey: number;
+    readonly endDateKey: number;
+  }): Promise<readonly PlannedWorkoutRow[]>;
 }
 
 export interface PlanningReadServiceInput {
@@ -221,5 +226,28 @@ export function createPlanningReadService(input: PlanningReadServiceInput): Plan
         },
       });
     },
+    async listPlanWorkouts(range) {
+      const active = await input.store.get(
+        "SELECT plan_id FROM planning_plan WHERE status='active'",
+      );
+      if (typeof active?.plan_id !== "string") return [];
+      return (await plans.readWorkouts(active.plan_id))
+        .filter(
+          (workout) => workout.dateKey >= range.startDateKey && workout.dateKey <= range.endDateKey,
+        )
+        .map((workout) => ({
+          id: workout.id,
+          dateKey: workout.dateKey,
+          name: workout.name,
+          durationSeconds: workout.durationS,
+        }));
+    },
+  };
+}
+
+export function coachPlanningRead(service: PlanningReadService): PlanningReadPort {
+  return {
+    getPlanningReadModel: () => service.getPlanningReadModel({}),
+    listPlanWorkouts: (range) => service.listPlanWorkouts(range),
   };
 }

@@ -4,7 +4,7 @@ import {
   RowRejection,
   type ProducedLocalBundle,
 } from "@enduragent/kernel/reference/local-bundle";
-import type { CanonicalActivityReader } from "@enduragent/kernel/store";
+import type { CanonicalActivityReader, TrainingHistoryReader } from "@enduragent/kernel/store";
 import {
   PLANNING_EVENT_CATEGORIES,
   WellnessDaySchema,
@@ -272,6 +272,7 @@ export function createStoreAthleteDataReader(input: {
   snapshot: () => ProducedLocalBundle | undefined;
   wellnessLane?: () => LaneStanding | undefined;
   canonicalActivities?: CanonicalActivityReader;
+  trainingHistory?: Pick<TrainingHistoryReader, "readWindow">;
   clockNow?: () => number;
 }): AthleteDataReader {
   const clockNow = input.clockNow ?? Date.now;
@@ -317,6 +318,7 @@ export function createStoreAthleteDataReader(input: {
     return CANONICAL_READ_UNAVAILABLE;
   };
   const canonical = input.canonicalActivities;
+  const history = input.trainingHistory;
 
   return Object.freeze({
     async getAthlete() {
@@ -429,6 +431,18 @@ export function createStoreAthleteDataReader(input: {
         message: "Calendar reads are not available from the local training store.",
       };
     },
+    ...(history === undefined
+      ? {}
+      : {
+          async listActivityLoads(candidate: { start: string; end: string }) {
+            const { rows } = await history.readWindow(candidate);
+            return new Map(
+              rows.flatMap((row) =>
+                row.load.kind === "recorded" ? [[row.id, row.load.value] as const] : [],
+              ),
+            );
+          },
+        }),
     freshness() {
       const snapshot = input.snapshot();
       return snapshot === undefined ? undefined : freshnessFor(snapshot, clockNow());

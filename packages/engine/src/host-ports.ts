@@ -6,6 +6,7 @@ import type {
   ChatAttachmentReference,
   PlanningReadModel,
   PlanReferenceSelection,
+  PlanWorkoutReadModel,
   ChatQueueSnapshot,
   CoachDecisionAnswer,
   CoachDecisionContinuationLineage,
@@ -368,6 +369,7 @@ export interface AthleteDataReaderPort {
   getActivity(input: { id: string }): Promise<AthleteReadResult<unknown>>;
   getStreams(input: { id: string; keys: readonly string[] }): Promise<AthleteReadResult<unknown>>;
   listCalendar(input: { start: string; end?: string }): Promise<AthleteReadResult<unknown[]>>;
+  listActivityLoads?(input: { start: string; end: string }): Promise<ReadonlyMap<string, number>>;
   freshness(): StoredDataFreshness | undefined;
 }
 
@@ -511,8 +513,17 @@ export interface AthleteStateReaderPort {
   getAthleteState(): Promise<AthleteState>;
 }
 
+export type PlannedWorkoutRow = Pick<
+  PlanWorkoutReadModel,
+  "id" | "dateKey" | "name" | "durationSeconds"
+>;
+
 export interface PlanningReadPort {
   getPlanningReadModel(): Promise<PlanningReadModel>;
+  listPlanWorkouts?(range: {
+    readonly startDateKey: number;
+    readonly endDateKey: number;
+  }): Promise<readonly PlannedWorkoutRow[]>;
 }
 
 export type PlanCreationOpenResult =

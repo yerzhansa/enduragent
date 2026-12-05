@@ -84,6 +84,7 @@ export type {
   ModelTransportRequest,
   PlatformCalendarMutationsPort,
   PlatformClientPort,
+  PlannedWorkoutRow,
   PlanningReadPort,
   PlanCreationOpenResult,
   PlanCreationPort,

@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
 import type { PlanningReadModel } from "@enduragent/coach-contract";
 import type { WellnessDay } from "@enduragent/kernel/reference/schemas";
-import type { AthleteDataReaderPort, AthleteReadResult, PlanningReadPort } from "../host-ports.js";
+import type {
+  AthleteDataReaderPort,
+  AthleteReadResult,
+  PlannedWorkoutRow,
+  PlanningReadPort,
+} from "../host-ports.js";
 import { MS_PER_DAY, parseDateKeyMs } from "../sport/date-keys.js";
 import { projectWellness } from "../sport/list-projection.js";
 import { renderAthleteProfileLine, renderLatestWellnessLine } from "./athlete-snapshot.js";
@@ -62,11 +67,9 @@ export interface TrainingContextActivity {
 
 export interface TrainingContextPlannedWorkout {
   readonly day: string;
-  readonly startOrder: number;
   readonly id: string;
   readonly name: string;
   readonly seconds: number | null;
-  readonly load: number | null;
 }
 
 export interface TrainingContextFacts {
@@ -193,7 +196,11 @@ function rowId(row: Row): string {
   return typeof row.id === "string" || typeof row.id === "number" ? String(row.id) : "";
 }
 
-function activityFacts(rows: readonly unknown[], today: string): TrainingContextActivity[] {
+function activityFacts(
+  rows: readonly unknown[],
+  today: string,
+  loads: ReadonlyMap<string, number> | undefined,
+): TrainingContextActivity[] {
   const first = shiftDay(today, -(HISTORY_DAYS - 1));
   const facts: TrainingContextActivity[] = [];
   for (const row of rows) {
@@ -213,30 +220,26 @@ function activityFacts(rows: readonly unknown[], today: string): TrainingContext
         num(row.elapsedSeconds) ??
         num(row.elapsedTime) ??
         null,
-      load: num(row.icuTrainingLoad) ?? null,
+      load: num(row.icuTrainingLoad) ?? loads?.get(rowId(row)) ?? null,
       kind: kind === null || IGNORED_KINDS.has(kind) ? null : kind,
     });
   }
   return facts.sort(byDayThenStart);
 }
 
-function plannedFacts(rows: readonly unknown[], today: string): TrainingContextPlannedWorkout[] {
-  const last = shiftDay(today, PLANNED_DAYS - 1);
-  const facts: TrainingContextPlannedWorkout[] = [];
-  for (const row of rows) {
-    if (!isRecord(row) || row.category !== "WORKOUT") continue;
-    const day = rowDay(row);
-    if (day === undefined || day < today || day > last) continue;
-    facts.push({
-      day,
-      startOrder: startOrder(row),
-      id: rowId(row),
+function plannedFacts(rows: readonly PlannedWorkoutRow[]): TrainingContextPlannedWorkout[] {
+  return rows
+    .map((row) => ({
+      day: dateKeyDay(row.dateKey),
+      id: row.id,
       name: oneLine(row.name) ?? "Workout",
-      seconds: num(row.movingTime) ?? null,
-      load: num(row.icuTrainingLoad) ?? null,
-    });
-  }
-  return facts.sort(byDayThenStart);
+      seconds: row.durationSeconds,
+    }))
+    .sort((a, b) => compare(a.day, b.day) || compare(a.id, b.id));
+}
+
+function dayDateKey(day: string): number {
+  return Number(day.replaceAll("-", ""));
 }
 
 function wellnessFacts(days: readonly WellnessDay[], today: string): WellnessDay[] {
@@ -280,14 +283,23 @@ export async function loadTrainingContextFacts(
   const fromReader = <T>(read: (port: AthleteDataReaderPort) => Promise<T>) =>
     guarded(reader === undefined ? undefined : () => read(reader));
   const history = { start: shiftDay(today, -(HISTORY_DAYS - 1)), end: today };
+  const listLoads = reader?.listActivityLoads?.bind(reader);
+  const listPlanned = planning?.listPlanWorkouts?.bind(planning);
   try {
-    const [model, athlete, wellness, activities, calendar] = await Promise.all([
+    const [model, athlete, wellness, activities, loads, planned] = await Promise.all([
       guarded(planning === undefined ? undefined : () => planning.getPlanningReadModel()),
       fromReader((port) => port.getAthlete()),
       fromReader((port) => port.listWellness(history)),
       fromReader((port) => port.listActivities(history)),
-      fromReader((port) =>
-        port.listCalendar({ start: today, end: shiftDay(today, PLANNED_DAYS - 1) }),
+      guarded(listLoads === undefined ? undefined : () => listLoads(history)),
+      guarded(
+        listPlanned === undefined
+          ? undefined
+          : () =>
+              listPlanned({
+                startDateKey: dayDateKey(today),
+                endDateKey: dayDateKey(shiftDay(today, PLANNED_DAYS - 1)),
+              }),
       ),
     ]);
     return {
@@ -296,8 +308,8 @@ export async function loadTrainingContextFacts(
       profile: athlete?.ok ? renderAthleteProfileLine(athlete.value, input.sportTypes) : undefined,
       wellness: wellness?.ok ? wellnessFacts(wellness.value, today) : undefined,
       wellnessNotice: wellnessNotice(wellness),
-      activities: activities?.ok ? activityFacts(activities.value, today) : undefined,
-      planned: calendar?.ok ? plannedFacts(calendar.value, today) : undefined,
+      activities: activities?.ok ? activityFacts(activities.value, today, loads) : undefined,
+      planned: planned === undefined ? undefined : plannedFacts(planned),
     };
   } finally {
     clearTimeout(timer);
@@ -413,7 +425,6 @@ function activityLine(activity: TrainingContextActivity): string {
 function plannedLine(workout: TrainingContextPlannedWorkout): string {
   const parts = [workout.day, workout.name];
   if (workout.seconds !== null) parts.push(duration(workout.seconds));
-  if (workout.load !== null) parts.push(`load ${Math.round(workout.load)}`);
   return `- ${parts.join(" · ")}`;
 }
 
