@@ -8,7 +8,7 @@ import {
   startDesktopCrashReporter,
 } from "../src/main/crash-telemetry.js";
 
-type Listener = (...args: any[]) => void;
+type Listener = (...args: unknown[]) => void;
 
 function appPort() {
   const listeners = new Map<string, Listener[]>();
@@ -45,12 +45,10 @@ describe("desktop crash telemetry", () => {
     const log = vi.fn();
 
     installDesktopCrashTelemetry({ app: app.port, log });
-    app.emit(
-      "render-process-gone",
-      {},
-      webContents("enduragent://app/index.html", "Enduragent"),
-      { reason: "crashed", exitCode: 133 },
-    );
+    app.emit("render-process-gone", {}, webContents("enduragent://app/index.html", "Enduragent"), {
+      reason: "crashed",
+      exitCode: 133,
+    });
 
     expect(log).toHaveBeenCalledOnce();
     expect(log).toHaveBeenCalledWith(
@@ -63,12 +61,16 @@ describe("desktop crash telemetry", () => {
     const log = vi.fn();
 
     installDesktopCrashTelemetry({ app: app.port, log });
-    app.emit("child-process-gone", {}, {
-      type: "Utility",
-      reason: "oom",
-      exitCode: 9,
-      name: "enduragent desktop runtime",
-    });
+    app.emit(
+      "child-process-gone",
+      {},
+      {
+        type: "Utility",
+        reason: "oom",
+        exitCode: 9,
+        name: "enduragent desktop runtime",
+      },
+    );
 
     expect(log).toHaveBeenCalledWith(
       "desktop-child-process-gone type=Utility reason=oom exitCode=9 name=enduragent_desktop_runtime",
@@ -162,13 +164,21 @@ describe("desktop crash telemetry", () => {
 
   it("starts the crash reporter and the listeners before any window in the production entry", async () => {
     const source = await readFile(new URL("../src/main/index.ts", import.meta.url), "utf8");
+    const start = await readFile(
+      new URL("../src/main/crash-report-main.ts", import.meta.url),
+      "utf8",
+    );
     const userData = source.indexOf("bindWindowsUserData(app);");
-    const reporter = source.indexOf("startDesktopCrashReporter({ crashReporter });");
-    const telemetry = source.indexOf("installDesktopCrashTelemetry({ app });");
+    const telemetry = source.indexOf("const crashReports = startDesktopCrashReports();");
+    const startBody = start.slice(start.indexOf("export function startDesktopCrashReports()"));
+    const reporter = startBody.indexOf("startDesktopCrashReporter({ crashReporter });");
+    const listeners = startBody.indexOf("installDesktopCrashTelemetry({ app });");
 
+    expect(reporter).toBeGreaterThanOrEqual(0);
+    expect(listeners).toBeGreaterThan(reporter);
+    expect(listeners).toBeLessThan(startBody.indexOf("try {"));
     expect(userData).toBeGreaterThanOrEqual(0);
-    expect(reporter).toBeGreaterThan(userData);
-    expect(telemetry).toBeGreaterThan(reporter);
+    expect(telemetry).toBeGreaterThan(userData);
     expect(telemetry).toBeLessThan(source.indexOf("registerDesktopScheme();"));
     expect(telemetry).toBeLessThan(source.indexOf("app.requestSingleInstanceLock();"));
     expect(telemetry).toBeLessThan(source.indexOf("await app.whenReady();"));

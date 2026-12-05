@@ -50,6 +50,8 @@ export const PRIVACY_COPY = {
   where: msg("settings.privacy.where"),
   bot: msg("settings.privacy.bot"),
   more: msg("settings.privacy.more"),
+  crashTitle: msg("settings.privacy.crash.title"),
+  crashDetail: msg("settings.privacy.crash.detail"),
 } as const;
 
 export function privacyUsageManaged(variable: string): Message {

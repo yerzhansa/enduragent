@@ -368,6 +368,46 @@
     "continue": "Fortsett",
     "save": "Lagre"
   },
+  "crash": {
+    "next": {
+      "body_one": "Vil du sende en krasjrapport så vi kan rette det? Den inneholder ingen chattekst.",
+      "body_other": "Vil du sende krasjrapportene så vi kan rette det? De inneholder ingen chattekst.",
+      "dontSend": "Ikke send",
+      "failed": "Kunne ikke sende. Vi spør igjen neste gang.",
+      "native": "Selve appen stoppet, så rapporten inneholder bare det, appversjonen og operativsystemet ditt. Krasjfilen blir liggende på {{computer}}.",
+      "preview": "Hva den inneholder",
+      "send_one": "Send rapport",
+      "send_other": "Send {{count}} rapporter",
+      "sent_one": "Rapporten er sendt. Takk.",
+      "sent_other": "{{count}} rapporter er sendt. Takk.",
+      "title_one": "{{product}} lukket seg uventet sist gang",
+      "title_other": "{{product}} lukket seg uventet {{count}} ganger"
+    },
+    "page": {
+      "body": "Dette vinduet sluttet å fungere. Chattene og treningsdataene dine er fortsatt lagret på {{computer}}.",
+      "consent": "Ingenting sendes med mindre du klikker på «Send krasjrapport».",
+      "copy": "Kopier",
+      "failed": "Kunne ikke sende rapporten. Sjekk tilkoblingen og prøv igjen.",
+      "leftOut": "Ikke med i rapporten: feilmeldingen, chatteksten din, plan, turer eller nøkler og konsollogger. IP-adressen og posisjonen din lagres ikke.",
+      "paths": "Filbaner kortes ned til appens egne filer, så brukernavnet på datamaskinen din er ikke med.",
+      "preview": "Hva rapporten inneholder",
+      "report": "Send krasjrapport",
+      "restart": "Start {{product}} på nytt",
+      "retry": "Prøv igjen",
+      "sending": "Sender…",
+      "sent": "Rapport sendt",
+      "thanks": "Takk. Det hjelper oss å rette det.",
+      "title": "Noe gikk galt",
+      "version": "Versjon {{version}}",
+      "field": {
+        "appVersion": "Appversjon",
+        "errorType": "Feiltype",
+        "os": "Operativsystem",
+        "time": "Tidspunkt",
+        "where": "Hvor det skjedde"
+      }
+    }
+  },
   "language": {
     "chooseTitle": "Velg språket ditt",
     "continue": "Fortsett",
@@ -400,6 +440,10 @@
     "preferences": "Innstillinger",
     "privacy": {
       "bot": "Bryteren gjelder også Telegram-boten som denne appen kjører.",
+      "crash": {
+        "detail": "Sendes bare når du klikker på Send krasjrapport. Aldri av seg selv.",
+        "title": "Krasjrapporter"
+      },
       "more": "Hele listen på personvernsiden",
       "never": {
         "keys": "API-nøkler, påloggingstokener eller passord",

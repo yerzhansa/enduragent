@@ -368,6 +368,46 @@
     "continue": "Doorgaan",
     "save": "Opslaan"
   },
+  "crash": {
+    "next": {
+      "body_one": "Een crashrapport sturen om ons te helpen dit op te lossen? Er staat geen chattekst in.",
+      "body_other": "De crashrapporten sturen om ons te helpen dit op te lossen? Er staat geen chattekst in.",
+      "dontSend": "Niet sturen",
+      "failed": "Versturen mislukt. We vragen het de volgende keer opnieuw.",
+      "native": "De app zelf is gestopt, dus het rapport bevat alleen dat, de appversie en je besturingssysteem. Het crashbestand blijft op {{computer}}.",
+      "preview": "Wat erin staat",
+      "send_one": "Rapport sturen",
+      "send_other": "{{count}} rapporten sturen",
+      "sent_one": "Rapport verstuurd. Bedankt.",
+      "sent_other": "{{count}} rapporten verstuurd. Bedankt.",
+      "title_one": "{{product}} is de vorige keer onverwacht gesloten",
+      "title_other": "{{product}} is {{count}} keer onverwacht gesloten"
+    },
+    "page": {
+      "body": "Dit venster werkt niet meer. Je chats en trainingsgegevens staan nog steeds op {{computer}}.",
+      "consent": "Er wordt niets verstuurd tenzij je op “Crashrapport sturen” klikt.",
+      "copy": "Kopiëren",
+      "failed": "Het rapport kon niet worden verstuurd. Controleer je verbinding en probeer het opnieuw.",
+      "leftOut": "Niet in het rapport: de foutmelding, je chattekst, trainingsschema, ritten of sleutels, en consolelogs. Je IP-adres en locatie worden niet opgeslagen.",
+      "paths": "Bestandspaden worden ingekort tot de eigen bestanden van de app, dus de gebruikersnaam van je computer staat er niet in.",
+      "preview": "Wat er in het rapport staat",
+      "report": "Crashrapport sturen",
+      "restart": "{{product}} opnieuw starten",
+      "retry": "Opnieuw proberen",
+      "sending": "Versturen…",
+      "sent": "Rapport verstuurd",
+      "thanks": "Bedankt. Dit helpt ons om het op te lossen.",
+      "title": "Er is iets misgegaan",
+      "version": "Versie {{version}}",
+      "field": {
+        "appVersion": "Appversie",
+        "errorType": "Fouttype",
+        "os": "Besturingssysteem",
+        "time": "Tijd",
+        "where": "Waar het gebeurde"
+      }
+    }
+  },
   "language": {
     "chooseTitle": "Kies je taal",
     "continue": "Doorgaan",
@@ -400,6 +440,10 @@
     "preferences": "Voorkeuren",
     "privacy": {
       "bot": "De schakelaar geldt ook voor de Telegram-bot die deze app draait.",
+      "crash": {
+        "detail": "Alleen verstuurd als je op Crashrapport sturen klikt. Nooit vanzelf.",
+        "title": "Crashrapporten"
+      },
       "more": "Volledige lijst op de privacypagina",
       "never": {
         "keys": "API-sleutels, aanmeldtokens of wachtwoorden",

@@ -49,6 +49,7 @@
     "@enduragent/coach-contract": "workspace:*",
     "@enduragent/core": "workspace:*",
     "@enduragent/i18n": "workspace:*",
+    "@sentry/core": "11.16.0",
     "electron-updater": "6.8.9",
     "yaml": "^2.9.1"
   },

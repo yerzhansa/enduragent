@@ -368,6 +368,46 @@
     "continue": "Fortsätt",
     "save": "Spara"
   },
+  "crash": {
+    "next": {
+      "body_one": "Vill du skicka en kraschrapport så att vi kan åtgärda det? Den innehåller ingen chattext.",
+      "body_other": "Vill du skicka kraschrapporterna så att vi kan åtgärda det? De innehåller ingen chattext.",
+      "dontSend": "Skicka inte",
+      "failed": "Det gick inte att skicka. Vi frågar igen nästa gång.",
+      "native": "Själva appen slutade fungera, så rapporten innehåller bara det, appversionen och ditt operativsystem. Kraschfilen finns kvar på {{computer}}.",
+      "preview": "Vad den innehåller",
+      "send_one": "Skicka rapport",
+      "send_other": "Skicka {{count}} rapporter",
+      "sent_one": "Rapporten har skickats. Tack.",
+      "sent_other": "{{count}} rapporter har skickats. Tack.",
+      "title_one": "{{product}} stängdes oväntat förra gången",
+      "title_other": "{{product}} stängdes oväntat {{count}} gånger"
+    },
+    "page": {
+      "body": "Det här fönstret slutade fungera. Dina chattar och träningsdata finns fortfarande sparade på {{computer}}.",
+      "consent": "Inget skickas om du inte klickar på ”Skicka kraschrapport”.",
+      "copy": "Kopiera",
+      "failed": "Det gick inte att skicka rapporten. Kontrollera anslutningen och försök igen.",
+      "leftOut": "Inte med i rapporten: felmeddelandet, din chattext, plan, cykelturer eller nycklar och konsolloggar. Din IP-adress och plats sparas inte.",
+      "paths": "Filsökvägar kortas till appens egna filer, så din dators användarnamn finns inte med.",
+      "preview": "Vad rapporten innehåller",
+      "report": "Skicka kraschrapport",
+      "restart": "Starta om {{product}}",
+      "retry": "Försök igen",
+      "sending": "Skickar…",
+      "sent": "Rapport skickad",
+      "thanks": "Tack. Det hjälper oss att åtgärda det.",
+      "title": "Något gick fel",
+      "version": "Version {{version}}",
+      "field": {
+        "appVersion": "Appversion",
+        "errorType": "Feltyp",
+        "os": "Operativsystem",
+        "time": "Tid",
+        "where": "Var det hände"
+      }
+    }
+  },
   "language": {
     "chooseTitle": "Välj ditt språk",
     "continue": "Fortsätt",
@@ -400,6 +440,10 @@
     "preferences": "Inställningar",
     "privacy": {
       "bot": "Reglaget gäller även Telegram-boten som den här appen kör.",
+      "crash": {
+        "detail": "Skickas bara när du klickar på Skicka kraschrapport. Aldrig av sig själva.",
+        "title": "Kraschrapporter"
+      },
       "more": "Hela listan på integritetssidan",
       "never": {
         "keys": "API-nycklar, inloggningstoken eller lösenord",

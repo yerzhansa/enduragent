@@ -285,6 +285,7 @@ jobs:
           ENDURAGENT_STORE_IDENTITY_NAME: 00000Synthetic.EnduragentCi
           ENDURAGENT_STORE_PUBLISHER: CN=00000000-0000-0000-0000-000000000000
           ENDURAGENT_STORE_PUBLISHER_DISPLAY_NAME: Enduragent CI
+          ENDURAGENT_SENTRY_DSN: https://00000000000000000000000000000000@o0.ingest.us.sentry.io/0
         run: pnpm --filter @enduragent/desktop package:win-store
       - name: Check Microsoft Store package manifest
         shell: pwsh

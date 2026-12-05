@@ -49,6 +49,7 @@ import { createIntervalsSignInBridge } from "./intervals-bridge.js";
 import { createOpenRouterSignInBridge } from "./openrouter-bridge.js";
 import { parseChatGptStatus } from "./chatgpt-status.js";
 import { createSettingsBridges } from "./settings-bridges.js";
+import { createCrashReportBridge } from "./crash-report-bridge.js";
 import { createUpdateBridge } from "./update-bridge.js";
 import { parseCredentialDeleteInput, parseDeleteResult } from "./credential-delete-result.js";
 import { exactKeys, record, RUNTIME_STATES, safeString, SLOTS } from "./shape.js";
@@ -1529,19 +1530,9 @@ contextBridge.exposeInMainWorld(
         await ipcRenderer.invoke(DESKTOP_TRAINING_EXPORT_CHANNEL, request),
       );
     },
-    ...createUpdateBridge(ipcRenderer, parseUpdateState),
+    ...createUpdateBridge(ipcRenderer, parseUpdateState, updateListeners),
     ...createSettingsBridges(ipcRenderer),
-    onUpdateState: (listener: unknown) => {
-      if (typeof listener !== "function") throw new TypeError();
-      const typedListener = listener as (state: PreloadUpdateState) => void;
-      updateListeners.add(typedListener);
-      let active = true;
-      return (): void => {
-        if (!active) return;
-        active = false;
-        updateListeners.delete(typedListener);
-      };
-    },
+    ...createCrashReportBridge(ipcRenderer),
     onDroppedImportFiles: (listener: unknown) => {
       if (typeof listener !== "function" || dropDisposer !== undefined) throw new TypeError();
       const onDrop = (event: DragEvent): void => {

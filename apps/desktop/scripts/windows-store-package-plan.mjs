@@ -28,11 +28,16 @@ export const WINDOWS_STORE_IDENTITY_ENVIRONMENT = Object.freeze({
   publisher: "ENDURAGENT_STORE_PUBLISHER",
   publisherDisplayName: "ENDURAGENT_STORE_PUBLISHER_DISPLAY_NAME",
 });
+export const WINDOWS_STORE_CRASH_REPORT_DSN_ENVIRONMENT = "ENDURAGENT_SENTRY_DSN";
+// electron-vite bakes this variable into the main bundle; the app accepts only a US ingest DSN.
+const crashReportDsnPattern = /^https:\/\/[0-9a-f]{32}@o\d+\.ingest\.us\.sentry\.io\/\d+$/u;
+const crashReportDsnMessage = `${WINDOWS_STORE_CRASH_REPORT_DSN_ENVIRONMENT} must be the Sentry US ingest DSN of the desktop project`;
 
 const safeWindowsStorePackageMessages = new Set([
   `${WINDOWS_STORE_IDENTITY_ENVIRONMENT.identityName} must be the Package/Identity/Name from Partner Center`,
   `${WINDOWS_STORE_IDENTITY_ENVIRONMENT.publisher} must be the Package/Identity/Publisher from Partner Center`,
   `${WINDOWS_STORE_IDENTITY_ENVIRONMENT.publisherDisplayName} must be the Package/Properties/PublisherDisplayName from Partner Center`,
+  crashReportDsnMessage,
   "desktop package version is invalid",
   "desktop package manifest is invalid",
 ]);
@@ -75,6 +80,13 @@ export function readWindowsStoreIdentity(environment = process.env) {
   });
 }
 
+export function requireWindowsStoreCrashReportDsn(environment = process.env) {
+  const value = environment[WINDOWS_STORE_CRASH_REPORT_DSN_ENVIRONMENT];
+  if (typeof value !== "string" || !crashReportDsnPattern.test(value)) {
+    throw new TypeError(crashReportDsnMessage);
+  }
+}
+
 export function windowsStorePackageArtifactName(version) {
   return `${WINDOWS_PACKAGE_PRODUCT_NAME}-${requireWindowsDesktopVersion(version)}-${WINDOWS_STORE_PACKAGE_ARCH}.appx`;
 }
@@ -82,7 +94,9 @@ export function windowsStorePackageArtifactName(version) {
 export async function createWindowsStorePackagePlan(input = {}, dependencies = {}) {
   const desktopRoot = input.desktopRoot ?? canonicalDesktopRoot;
   if (!isAbsolute(desktopRoot)) throw new TypeError("desktop root must be absolute");
-  const identity = readWindowsStoreIdentity(input.environment ?? process.env);
+  const environment = input.environment ?? process.env;
+  const identity = readWindowsStoreIdentity(environment);
+  requireWindowsStoreCrashReportDsn(environment);
   const version = await readWindowsDesktopVersion(
     { desktopRoot },
     { readFile: dependencies.readFile },

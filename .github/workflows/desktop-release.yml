@@ -268,9 +268,19 @@ jobs:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          ENDURAGENT_SENTRY_DSN: ${{ secrets.ENDURAGENT_SENTRY_DSN }}
         run: |
           set -euo pipefail
           umask 077
+          if [ -z "${ENDURAGENT_SENTRY_DSN:-}" ]; then
+            echo "::error::Required crash report secret ENDURAGENT_SENTRY_DSN is unavailable"
+            exit 1
+          fi
+          if [[ ! "$ENDURAGENT_SENTRY_DSN" =~ ^https://[0-9a-f]{32}@o[0-9]+\.ingest\.us\.sentry\.io/[0-9]+$ ]]; then
+            echo "::error::ENDURAGENT_SENTRY_DSN is not a Sentry US ingest DSN"
+            exit 1
+          fi
+          echo "ENDURAGENT_SENTRY_DSN is set"
           for secret_name in CSC_LINK CSC_KEY_PASSWORD APPLE_API_KEY_ID APPLE_API_ISSUER APPLE_API_KEY_P8_BASE64; do
             if [ -z "${!secret_name:-}" ]; then
               echo "::error::Required desktop signing secret $secret_name is unavailable"
@@ -280,6 +290,10 @@ jobs:
           printf '%s' "$APPLE_API_KEY_P8_BASE64" | base64 -D > "$APPLE_API_KEY"
           chmod 600 "$APPLE_API_KEY"
           pnpm --filter @enduragent/desktop package:mac
+          if ! grep -rEq 'https://[0-9a-f]{32}@o[0-9]+\.ingest\.us\.sentry\.io/[0-9]+' apps/desktop/out/main; then
+            echo "::error::The macOS main bundle has no crash report DSN"
+            exit 1
+          fi
       - name: Bind candidate signing evidence
         id: signing-evidence
         run: |

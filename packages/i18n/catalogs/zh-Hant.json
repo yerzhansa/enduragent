@@ -365,6 +365,42 @@
     "continue": "繼續",
     "save": "儲存"
   },
+  "crash": {
+    "next": {
+      "body_other": "要傳送當機報告協助我們修正問題嗎？報告中不含聊天內容。",
+      "dontSend": "不傳送",
+      "failed": "無法傳送。下次會再詢問。",
+      "native": "停止運作的是應用程式本身，因此報告只包含這一點、應用程式版本和作業系統。當機檔案保留在 {{computer}} 上。",
+      "preview": "包含哪些內容",
+      "send_other": "傳送 {{count}} 份報告",
+      "sent_other": "已傳送 {{count}} 份報告。謝謝。",
+      "title_other": "{{product}} 意外關閉了 {{count}} 次"
+    },
+    "page": {
+      "body": "此視窗已停止運作。聊天記錄和訓練資料仍儲存在 {{computer}} 上。",
+      "consent": "除非按一下「傳送當機報告」，否則不會傳送任何內容。",
+      "copy": "複製",
+      "failed": "無法傳送報告。請檢查網路連線後再試一次。",
+      "leftOut": "報告中不包含：錯誤訊息、聊天內容、計畫、騎乘或金鑰，以及主控台記錄。不會儲存 IP 位址和位置。",
+      "paths": "檔案路徑只保留應用程式自身的檔案部分，因此不含電腦的使用者名稱。",
+      "preview": "報告包含的內容",
+      "report": "傳送當機報告",
+      "restart": "重新啟動 {{product}}",
+      "retry": "重試",
+      "sending": "正在傳送…",
+      "sent": "報告已傳送",
+      "thanks": "謝謝。這有助於我們修正問題。",
+      "title": "發生問題",
+      "version": "版本 {{version}}",
+      "field": {
+        "appVersion": "應用程式版本",
+        "errorType": "錯誤類型",
+        "os": "作業系統",
+        "time": "時間",
+        "where": "發生位置"
+      }
+    }
+  },
   "language": {
     "chooseTitle": "選擇語言",
     "continue": "繼續",
@@ -397,6 +433,10 @@
     "preferences": "偏好設定",
     "privacy": {
       "bot": "此開關也適用於此應用程式執行的 Telegram 機器人。",
+      "crash": {
+        "detail": "僅在點按「傳送當機報告」時傳送，絕不會自動傳送。",
+        "title": "當機報告"
+      },
       "more": "完整清單請見隱私權頁面",
       "never": {
         "keys": "API 金鑰、登入權杖或密碼",

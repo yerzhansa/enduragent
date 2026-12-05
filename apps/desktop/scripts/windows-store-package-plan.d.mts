@@ -86,7 +86,11 @@ export const WINDOWS_STORE_IDENTITY_ENVIRONMENT: {
   readonly publisher: "ENDURAGENT_STORE_PUBLISHER";
   readonly publisherDisplayName: "ENDURAGENT_STORE_PUBLISHER_DISPLAY_NAME";
 };
+export const WINDOWS_STORE_CRASH_REPORT_DSN_ENVIRONMENT: "ENDURAGENT_SENTRY_DSN";
 export function safeWindowsStorePackageMessage(error: unknown): string | undefined;
+export function requireWindowsStoreCrashReportDsn(
+  environment?: Readonly<Record<string, string | undefined>>,
+): void;
 export function readWindowsStoreIdentity(
   environment?: Readonly<Record<string, string | undefined>>,
 ): WindowsStoreIdentity;

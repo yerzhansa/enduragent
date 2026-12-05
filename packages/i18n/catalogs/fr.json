@@ -368,6 +368,46 @@
     "continue": "Continuer",
     "save": "Enregistrer"
   },
+  "crash": {
+    "next": {
+      "body_one": "Envoyer un rapport de plantage pour nous aider à corriger le problème ? Il ne contient aucun texte de conversation.",
+      "body_other": "Envoyer les rapports de plantage pour nous aider à corriger le problème ? Ils ne contiennent aucun texte de conversation.",
+      "dontSend": "Ne pas envoyer",
+      "failed": "Échec de l’envoi. Nous te redemanderons la prochaine fois.",
+      "native": "C’est l’application elle-même qui s’est arrêtée, donc le rapport contient seulement cette information, la version de l’application et ton système d’exploitation. Le fichier du plantage reste sur {{computer}}.",
+      "preview": "Ce qu’il contient",
+      "send_one": "Envoyer le rapport",
+      "send_other": "Envoyer {{count}} rapports",
+      "sent_one": "Rapport envoyé. Merci.",
+      "sent_other": "{{count}} rapports envoyés. Merci.",
+      "title_one": "{{product}} s’est fermé de façon inattendue la dernière fois",
+      "title_other": "{{product}} s’est fermé de façon inattendue {{count}} fois"
+    },
+    "page": {
+      "body": "Cette fenêtre a cessé de fonctionner. Tes conversations et tes données d’entraînement sont toujours enregistrées sur {{computer}}.",
+      "consent": "Rien n’est envoyé sauf si tu cliques sur « Envoyer le rapport de plantage ».",
+      "copy": "Copier",
+      "failed": "Impossible d’envoyer le rapport. Vérifie ta connexion et réessaie.",
+      "leftOut": "Absent du rapport : le message d’erreur, le texte de tes conversations, ton plan, tes sorties ou tes clés, et les journaux de la console. Ton adresse IP et ta localisation ne sont pas stockées.",
+      "paths": "Les chemins de fichiers sont réduits aux fichiers de l’application, donc le nom d’utilisateur de ton ordinateur n’y figure pas.",
+      "preview": "Contenu du rapport",
+      "report": "Envoyer le rapport de plantage",
+      "restart": "Redémarrer {{product}}",
+      "retry": "Réessayer",
+      "sending": "Envoi…",
+      "sent": "Rapport envoyé",
+      "thanks": "Merci. Cela nous aide à corriger le problème.",
+      "title": "Un problème est survenu",
+      "version": "Version {{version}}",
+      "field": {
+        "appVersion": "Version de l’application",
+        "errorType": "Type d’erreur",
+        "os": "Système d’exploitation",
+        "time": "Heure",
+        "where": "Où c’est arrivé"
+      }
+    }
+  },
   "language": {
     "chooseTitle": "Choisis ta langue",
     "continue": "Continuer",
@@ -400,6 +440,10 @@
     "preferences": "Préférences",
     "privacy": {
       "bot": "Ce réglage s’applique aussi au bot Telegram que cette application fait tourner.",
+      "crash": {
+        "detail": "Envoyés uniquement quand tu cliques sur Envoyer le rapport de plantage. Jamais automatiquement.",
+        "title": "Rapports de plantage"
+      },
       "more": "Liste complète sur la page de confidentialité",
       "never": {
         "keys": "Clés API, jetons de connexion ou mots de passe",

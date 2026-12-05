@@ -1,11 +1,13 @@
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
+import { resolveCrashReportDsn } from "../src/main/crash-report-sender.js";
 import {
   WINDOWS_PACKAGE_APP_ID,
   WINDOWS_PACKAGE_PRODUCT_NAME,
 } from "../scripts/windows-package-plan.mjs";
 import {
+  WINDOWS_STORE_CRASH_REPORT_DSN_ENVIRONMENT,
   WINDOWS_STORE_IDENTITY_ENVIRONMENT,
   WINDOWS_STORE_PACKAGE_APPLICATION_ID,
   WINDOWS_STORE_PACKAGE_ARCH,
@@ -15,6 +17,7 @@ import {
   WINDOWS_STORE_PACKAGE_TARGET,
   createWindowsStorePackagePlan,
   readWindowsStoreIdentity,
+  requireWindowsStoreCrashReportDsn,
   runWindowsStorePackage,
   safeWindowsStorePackageMessage,
   windowsStorePackageArtifactName,
@@ -29,10 +32,13 @@ const syntheticIdentity = Object.freeze({
   publisher: "CN=00000000-0000-0000-0000-000000000000",
   publisherDisplayName: "Synthetic Publisher",
 });
+const syntheticDsnKey = "0".repeat(32);
+const syntheticDsn = `https://${syntheticDsnKey}@o0.ingest.us.sentry.io/0`;
 const syntheticEnvironment = Object.freeze({
   [WINDOWS_STORE_IDENTITY_ENVIRONMENT.identityName]: syntheticIdentity.identityName,
   [WINDOWS_STORE_IDENTITY_ENVIRONMENT.publisher]: syntheticIdentity.publisher,
   [WINDOWS_STORE_IDENTITY_ENVIRONMENT.publisherDisplayName]: syntheticIdentity.publisherDisplayName,
+  [WINDOWS_STORE_CRASH_REPORT_DSN_ENVIRONMENT]: syntheticDsn,
 });
 const expectedArtifact = join(
   desktopRoot,
@@ -163,6 +169,67 @@ describe("Windows Store package plan", () => {
       createWindowsStorePackagePlan({ desktopRoot, environment }, { readFile }),
     ).rejects.toThrow(name);
     expect(readFile).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    undefined,
+    "",
+    ` ${syntheticDsn}`,
+    `http://${syntheticDsnKey}@o0.ingest.us.sentry.io/0`,
+    `https://${syntheticDsnKey}@o0.ingest.de.sentry.io/0`,
+    `https://${syntheticDsnKey}@o0.ingest.sentry.io/0`,
+    `https://${"A".repeat(32)}@o0.ingest.us.sentry.io/0`,
+    `http://${syntheticDsnKey}@127.0.0.1:9000/1`,
+  ])("refuses to package without a Sentry US crash-report DSN (%j)", async (value) => {
+    const environment = {
+      ...syntheticEnvironment,
+      [WINDOWS_STORE_CRASH_REPORT_DSN_ENVIRONMENT]: value,
+    };
+    const readFile = vi.fn(readSyntheticManifest);
+    let caught: unknown;
+    try {
+      requireWindowsStoreCrashReportDsn(environment);
+    } catch (error) {
+      caught = error;
+    }
+    const message = safeWindowsStorePackageMessage(caught);
+
+    expect(message).toBe(
+      "ENDURAGENT_SENTRY_DSN must be the Sentry US ingest DSN of the desktop project",
+    );
+    expect(message).not.toContain(syntheticDsnKey);
+    await expect(
+      createWindowsStorePackagePlan({ desktopRoot, environment }, { readFile }),
+    ).rejects.toThrow(WINDOWS_STORE_CRASH_REPORT_DSN_ENVIRONMENT);
+    expect(readFile).not.toHaveBeenCalled();
+  });
+
+  it("accepts exactly the DSNs the packaged app will offer crash reports for", () => {
+    const candidates = [
+      syntheticDsn,
+      `https://${"f".repeat(32)}@o4508123456789.ingest.us.sentry.io/4508123456789`,
+      `https://${syntheticDsnKey}@o0.ingest.de.sentry.io/0`,
+      `http://${syntheticDsnKey}@o0.ingest.us.sentry.io/0`,
+      `https://${syntheticDsnKey}@o0.ingest.us.sentry.io/0/`,
+    ];
+    for (const candidate of candidates) {
+      const appOffersCrashReports =
+        resolveCrashReportDsn({
+          app: { isPackaged: true },
+          hidden: false,
+          environment: {},
+          buildDsn: candidate,
+        }) !== undefined;
+      let storeAccepts = true;
+      try {
+        requireWindowsStoreCrashReportDsn({
+          [WINDOWS_STORE_CRASH_REPORT_DSN_ENVIRONMENT]: candidate,
+        });
+      } catch {
+        storeAccepts = false;
+      }
+      expect(storeAccepts, candidate).toBe(appOffersCrashReports);
+    }
   });
 
   it("keeps unknown failures out of the printed message", () => {

@@ -368,6 +368,46 @@
     "continue": "Fortsæt",
     "save": "Gem"
   },
+  "crash": {
+    "next": {
+      "body_one": "Vil du sende en nedbrudsrapport, så vi kan rette det? Den indeholder ingen chattekst.",
+      "body_other": "Vil du sende nedbrudsrapporterne, så vi kan rette det? De indeholder ingen chattekst.",
+      "dontSend": "Send ikke",
+      "failed": "Kunne ikke sende. Vi spørger igen næste gang.",
+      "native": "Selve appen stoppede, så rapporten indeholder kun det, appversionen og dit styresystem. Nedbrudsfilen bliver på {{computer}}.",
+      "preview": "Hvad den indeholder",
+      "send_one": "Send rapport",
+      "send_other": "Send {{count}} rapporter",
+      "sent_one": "Rapporten er sendt. Tak.",
+      "sent_other": "{{count}} rapporter er sendt. Tak.",
+      "title_one": "{{product}} lukkede uventet sidste gang",
+      "title_other": "{{product}} lukkede uventet {{count}} gange"
+    },
+    "page": {
+      "body": "Dette vindue holdt op med at virke. Dine chats og træningsdata er stadig gemt på {{computer}}.",
+      "consent": "Intet sendes, medmindre du klikker på “Send nedbrudsrapport”.",
+      "copy": "Kopiér",
+      "failed": "Rapporten kunne ikke sendes. Tjek din forbindelse, og prøv igen.",
+      "leftOut": "Ikke i rapporten: fejlmeddelelsen, din chattekst, træningsplan, ture eller nøgler og konsollogs. Din IP-adresse og placering gemmes ikke.",
+      "paths": "Filstier forkortes til appens egne filer, så din computers brugernavn er ikke med.",
+      "preview": "Hvad rapporten indeholder",
+      "report": "Send nedbrudsrapport",
+      "restart": "Genstart {{product}}",
+      "retry": "Prøv igen",
+      "sending": "Sender…",
+      "sent": "Rapport sendt",
+      "thanks": "Tak. Det hjælper os med at rette det.",
+      "title": "Noget gik galt",
+      "version": "Version {{version}}",
+      "field": {
+        "appVersion": "Appversion",
+        "errorType": "Fejltype",
+        "os": "Styresystem",
+        "time": "Tidspunkt",
+        "where": "Hvor det skete"
+      }
+    }
+  },
   "language": {
     "chooseTitle": "Vælg dit sprog",
     "continue": "Fortsæt",
@@ -400,6 +440,10 @@
     "preferences": "Præferencer",
     "privacy": {
       "bot": "Kontakten gælder også den Telegram-bot, som denne app kører.",
+      "crash": {
+        "detail": "Sendes kun, når du klikker på Send nedbrudsrapport. Aldrig af sig selv.",
+        "title": "Nedbrudsrapporter"
+      },
       "more": "Hele listen på privatlivssiden",
       "never": {
         "keys": "API-nøgler, login-tokens eller adgangskoder",

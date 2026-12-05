@@ -368,6 +368,46 @@
     "continue": "Continua",
     "save": "Salva"
   },
+  "crash": {
+    "next": {
+      "body_one": "Inviare un rapporto di arresto anomalo per aiutarci a risolvere il problema? Non contiene testo della chat.",
+      "body_other": "Inviare i rapporti di arresto anomalo per aiutarci a risolvere il problema? Non contengono testo della chat.",
+      "dontSend": "Non inviare",
+      "failed": "Invio non riuscito. Te lo chiederemo di nuovo la prossima volta.",
+      "native": "Si è arrestata l’app stessa, quindi il rapporto contiene solo questo, la versione dell’app e il tuo sistema operativo. Il file dell’arresto anomalo resta su {{computer}}.",
+      "preview": "Cosa contiene",
+      "send_one": "Invia rapporto",
+      "send_other": "Invia {{count}} rapporti",
+      "sent_one": "Rapporto inviato. Grazie.",
+      "sent_other": "{{count}} rapporti inviati. Grazie.",
+      "title_one": "L’ultima volta {{product}} si è chiuso in modo imprevisto",
+      "title_other": "{{product}} si è chiuso in modo imprevisto {{count}} volte"
+    },
+    "page": {
+      "body": "Questa finestra ha smesso di funzionare. Le tue chat e i tuoi dati di allenamento sono ancora salvati su {{computer}}.",
+      "consent": "Non viene inviato nulla finché non fai clic su «Invia rapporto di arresto anomalo».",
+      "copy": "Copia",
+      "failed": "Impossibile inviare il rapporto. Controlla la connessione e riprova.",
+      "leftOut": "Non incluso nel rapporto: il messaggio di errore, il testo delle tue chat, il piano, le uscite o le chiavi e i log della console. Il tuo indirizzo IP e la tua posizione non vengono memorizzati.",
+      "paths": "I percorsi dei file sono ridotti ai file dell’app, quindi il nome utente del tuo computer non è incluso.",
+      "preview": "Cosa contiene il rapporto",
+      "report": "Invia rapporto di arresto anomalo",
+      "restart": "Riavvia {{product}}",
+      "retry": "Riprova",
+      "sending": "Invio in corso…",
+      "sent": "Rapporto inviato",
+      "thanks": "Grazie. Ci aiuta a risolvere il problema.",
+      "title": "Si è verificato un problema",
+      "version": "Versione {{version}}",
+      "field": {
+        "appVersion": "Versione dell’app",
+        "errorType": "Tipo di errore",
+        "os": "Sistema operativo",
+        "time": "Ora",
+        "where": "Dove è successo"
+      }
+    }
+  },
   "language": {
     "chooseTitle": "Scegli la tua lingua",
     "continue": "Continua",
@@ -400,6 +440,10 @@
     "preferences": "Preferenze",
     "privacy": {
       "bot": "L’interruttore vale anche per il bot Telegram gestito da questa app.",
+      "crash": {
+        "detail": "Inviate solo quando fai clic su Invia rapporto di arresto anomalo. Mai in automatico.",
+        "title": "Segnalazioni di crash"
+      },
       "more": "Elenco completo nella pagina sulla privacy",
       "never": {
         "keys": "Chiavi API, token di accesso o password",

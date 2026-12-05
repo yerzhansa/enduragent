@@ -368,6 +368,46 @@
     "continue": "Continuar",
     "save": "Guardar"
   },
+  "crash": {
+    "next": {
+      "body_one": "¿Enviar un informe de fallo para ayudarnos a solucionarlo? No incluye texto del chat.",
+      "body_other": "¿Enviar los informes de fallo para ayudarnos a solucionarlo? No incluyen texto del chat.",
+      "dontSend": "No enviar",
+      "failed": "No se pudo enviar. Te lo volveremos a preguntar la próxima vez.",
+      "native": "Se detuvo la propia aplicación, así que el informe solo incluye eso, la versión de la aplicación y tu sistema operativo. El archivo del fallo se queda en {{computer}}.",
+      "preview": "Qué incluye",
+      "send_one": "Enviar informe",
+      "send_other": "Enviar {{count}} informes",
+      "sent_one": "Informe enviado. Gracias.",
+      "sent_other": "{{count}} informes enviados. Gracias.",
+      "title_one": "{{product}} se cerró inesperadamente la última vez",
+      "title_other": "{{product}} se cerró inesperadamente {{count}} veces"
+    },
+    "page": {
+      "body": "Esta ventana dejó de funcionar. Tus chats y datos de entrenamiento siguen guardados en {{computer}}.",
+      "consent": "No se envía nada a menos que hagas clic en «Enviar informe de fallo».",
+      "copy": "Copiar",
+      "failed": "No se pudo enviar el informe. Revisa tu conexión e inténtalo de nuevo.",
+      "leftOut": "No se incluye en el informe: el mensaje de error, el texto de tus chats, tu plan, tus salidas o claves, ni los registros de la consola. Tu dirección IP y tu ubicación no se guardan.",
+      "paths": "Las rutas de archivo se recortan a los archivos de la propia aplicación, así que el nombre de usuario de tu equipo no aparece.",
+      "preview": "Qué incluye el informe",
+      "report": "Enviar informe de fallo",
+      "restart": "Reiniciar {{product}}",
+      "retry": "Intentar de nuevo",
+      "sending": "Enviando…",
+      "sent": "Informe enviado",
+      "thanks": "Gracias. Nos ayuda a solucionarlo.",
+      "title": "Algo salió mal",
+      "version": "Versión {{version}}",
+      "field": {
+        "appVersion": "Versión de la aplicación",
+        "errorType": "Tipo de error",
+        "os": "Sistema operativo",
+        "time": "Hora",
+        "where": "Dónde ocurrió"
+      }
+    }
+  },
   "language": {
     "chooseTitle": "Elige tu idioma",
     "continue": "Continuar",
@@ -400,6 +440,10 @@
     "preferences": "Preferencias",
     "privacy": {
       "bot": "El interruptor también se aplica al bot de Telegram que ejecuta esta aplicación.",
+      "crash": {
+        "detail": "Solo se envían cuando haces clic en Enviar informe de fallo. Nunca por sí solos.",
+        "title": "Informes de fallos"
+      },
       "more": "Lista completa en la página de privacidad",
       "never": {
         "keys": "Claves de API, tokens de inicio de sesión o contraseñas",

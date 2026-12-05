@@ -368,6 +368,46 @@
     "continue": "Jatka",
     "save": "Tallenna"
   },
+  "crash": {
+    "next": {
+      "body_one": "Lähetetäänkö kaatumisraportti, jotta voimme korjata vian? Siinä ei ole keskustelujen tekstiä.",
+      "body_other": "Lähetetäänkö kaatumisraportit, jotta voimme korjata vian? Niissä ei ole keskustelujen tekstiä.",
+      "dontSend": "Älä lähetä",
+      "failed": "Lähetys epäonnistui. Kysymme uudelleen ensi kerralla.",
+      "native": "Itse sovellus pysähtyi, joten raportissa on vain tämä tieto, sovelluksen versio ja käyttöjärjestelmäsi. Kaatumistiedosto jää tietokoneelle {{computer}}.",
+      "preview": "Mitä siinä on",
+      "send_one": "Lähetä raportti",
+      "send_other": "Lähetä {{count}} raporttia",
+      "sent_one": "Raportti lähetetty. Kiitos.",
+      "sent_other": "{{count}} raporttia lähetetty. Kiitos.",
+      "title_one": "{{product}} sulkeutui odottamatta viime kerralla",
+      "title_other": "{{product}} sulkeutui odottamatta {{count}} kertaa"
+    },
+    "page": {
+      "body": "Tämä ikkuna lakkasi toimimasta. Keskustelusi ja harjoitustietosi ovat yhä tallessa tietokoneella {{computer}}.",
+      "consent": "Mitään ei lähetetä, ellet napsauta ”Lähetä kaatumisraportti” -painiketta.",
+      "copy": "Kopioi",
+      "failed": "Raporttia ei voitu lähettää. Tarkista yhteys ja yritä uudelleen.",
+      "leftOut": "Raportissa ei ole virheilmoitusta, keskustelujesi tekstiä, suunnitelmaa, lenkkejä, avaimia eikä konsolilokeja. IP-osoitettasi ja sijaintiasi ei tallenneta.",
+      "paths": "Tiedostopolut lyhennetään sovelluksen omiin tiedostoihin, joten tietokoneesi käyttäjänimi ei ole mukana.",
+      "preview": "Mitä raportissa on",
+      "report": "Lähetä kaatumisraportti",
+      "restart": "Käynnistä {{product}} uudelleen",
+      "retry": "Yritä uudelleen",
+      "sending": "Lähetetään…",
+      "sent": "Raportti lähetetty",
+      "thanks": "Kiitos. Se auttaa meitä korjaamaan tämän.",
+      "title": "Jokin meni vikaan",
+      "version": "Versio {{version}}",
+      "field": {
+        "appVersion": "Sovelluksen versio",
+        "errorType": "Virhetyyppi",
+        "os": "Käyttöjärjestelmä",
+        "time": "Aika",
+        "where": "Missä se tapahtui"
+      }
+    }
+  },
   "language": {
     "chooseTitle": "Valitse kielesi",
     "continue": "Jatka",
@@ -400,6 +440,10 @@
     "preferences": "Asetukset",
     "privacy": {
       "bot": "Kytkin koskee myös Telegram-bottia, jota tämä sovellus pyörittää.",
+      "crash": {
+        "detail": "Lähetetään vain, kun napsautat Lähetä kaatumisraportti. Ei koskaan itsestään.",
+        "title": "Kaatumisraportit"
+      },
       "more": "Koko luettelo tietosuojasivulla",
       "never": {
         "keys": "API-avaimet, kirjautumistunnisteet tai salasanat",

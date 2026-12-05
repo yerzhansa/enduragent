@@ -246,7 +246,7 @@ describe("settings privacy section", () => {
     expect(
       within(section).getByRole("link", { name: "Full list on the privacy page" }),
     ).toHaveAttribute("href", PRIVACY_URL);
-    expect(section).not.toHaveTextContent("Crash reports");
+    expect(section).toHaveTextContent("Crash reports");
 
     const toggle = within(section).getByRole("switch", { name: "Share usage data" });
     expect(toggle).toBeChecked();

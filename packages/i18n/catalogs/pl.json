@@ -374,6 +374,54 @@
     "continue": "Kontynuuj",
     "save": "Zapisz"
   },
+  "crash": {
+    "next": {
+      "body_one": "Wysłać raport o awarii, aby pomóc nam to naprawić? Nie zawiera tekstu czatu.",
+      "body_few": "Wysłać raporty o awarii, aby pomóc nam to naprawić? Nie zawierają tekstu czatu.",
+      "body_many": "Wysłać raporty o awarii, aby pomóc nam to naprawić? Nie zawierają tekstu czatu.",
+      "body_other": "Wysłać raporty o awarii, aby pomóc nam to naprawić? Nie zawierają tekstu czatu.",
+      "dontSend": "Nie wysyłaj",
+      "failed": "Nie udało się wysłać. Zapytamy ponownie następnym razem.",
+      "native": "Zatrzymała się sama aplikacja, więc raport zawiera tylko tę informację, wersję aplikacji i twój system operacyjny. Plik awarii zostaje na {{computer}}.",
+      "preview": "Co zawiera",
+      "send_one": "Wyślij raport",
+      "send_few": "Wyślij {{count}} raporty",
+      "send_many": "Wyślij {{count}} raportów",
+      "send_other": "Wyślij {{count}} raportu",
+      "sent_one": "Raport wysłany. Dziękujemy.",
+      "sent_few": "Wysłano {{count}} raporty. Dziękujemy.",
+      "sent_many": "Wysłano {{count}} raportów. Dziękujemy.",
+      "sent_other": "Wysłano {{count}} raportu. Dziękujemy.",
+      "title_one": "{{product}} ostatnio nieoczekiwanie się zamknął",
+      "title_few": "{{product}} nieoczekiwanie zamknął się {{count}} razy",
+      "title_many": "{{product}} nieoczekiwanie zamknął się {{count}} razy",
+      "title_other": "{{product}} nieoczekiwanie zamknął się {{count}} razy"
+    },
+    "page": {
+      "body": "To okno przestało działać. Twoje czaty i dane treningowe są nadal zapisane na {{computer}}.",
+      "consent": "Nic nie zostanie wysłane, dopóki nie klikniesz „Wyślij raport o awarii”.",
+      "copy": "Kopiuj",
+      "failed": "Nie udało się wysłać raportu. Sprawdź połączenie i spróbuj ponownie.",
+      "leftOut": "Poza raportem: komunikat o błędzie, tekst twoich czatów, plan, przejazdy lub klucze oraz logi konsoli. Twój adres IP i lokalizacja nie są zapisywane.",
+      "paths": "Ścieżki plików są skracane do własnych plików aplikacji, więc nazwa użytkownika twojego komputera się w nich nie pojawia.",
+      "preview": "Co zawiera raport",
+      "report": "Wyślij raport o awarii",
+      "restart": "Uruchom ponownie {{product}}",
+      "retry": "Spróbuj ponownie",
+      "sending": "Wysyłanie…",
+      "sent": "Raport wysłany",
+      "thanks": "Dziękujemy. To pomaga nam to naprawić.",
+      "title": "Coś poszło nie tak",
+      "version": "Wersja {{version}}",
+      "field": {
+        "appVersion": "Wersja aplikacji",
+        "errorType": "Typ błędu",
+        "os": "System operacyjny",
+        "time": "Czas",
+        "where": "Gdzie to się stało"
+      }
+    }
+  },
   "language": {
     "chooseTitle": "Wybierz swój język",
     "continue": "Kontynuuj",
@@ -406,6 +454,10 @@
     "preferences": "Preferencje",
     "privacy": {
       "bot": "Przełącznik obejmuje też bota Telegram uruchamianego przez tę aplikację.",
+      "crash": {
+        "detail": "Wysyłane tylko wtedy, gdy klikniesz Wyślij raport o awarii. Nigdy automatycznie.",
+        "title": "Raporty o awariach"
+      },
       "more": "Pełna lista na stronie o prywatności",
       "never": {
         "keys": "Klucze API, tokeny logowania lub hasła",
