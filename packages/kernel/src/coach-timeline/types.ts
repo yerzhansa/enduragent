@@ -104,8 +104,16 @@ export interface CoachTimelineRepository {
     fromSeq: number,
   ): Promise<CoachTimelineEntry | undefined>;
   readModelEntries(afterSeq: number): Promise<CoachTimelineEntry[]>;
+  readEntriesFrom(
+    fromSeq: number,
+    kinds: readonly CoachTimelineEntryKind[],
+  ): Promise<CoachTimelineEntry[]>;
   readTerminalTurnIds(): Promise<string[]>;
   countVisibleEntries(): Promise<number>;
+  countEntriesOfKinds(
+    kinds: readonly CoachTimelineEntryKind[],
+    source: CoachTimelineEntrySource,
+  ): Promise<number>;
   readVisibleBefore(
     position: CoachTimelinePosition | null,
     limit: number,

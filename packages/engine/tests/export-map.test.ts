@@ -69,9 +69,11 @@ describe("engine public export surface", () => {
       "createClaudeWorkingArea",
       "createCoachEngine",
       "dateKeySchema",
+      "decisionRequestInput",
       "demoteSummaryHeadings",
       "ensureClaudeCliReady",
       "ensureCodexAgentReady",
+      "estimateMessagesTokens",
       "extractAccountId",
       "formatCompactionNote",
       "getMessageProvenance",
@@ -81,6 +83,7 @@ describe("engine public export surface", () => {
       "isNonEmptyData",
       "isProviderAuthFailure",
       "isRacePlanWorkout",
+      "isSessionLockHeld",
       "isSourceProvenance",
       "isUntrustedEnvelope",
       "makeSummaryMessage",
@@ -111,6 +114,7 @@ describe("engine public export surface", () => {
       "validateListRange",
       "validateWorkoutCreationDate",
       "warnOrphanSections",
+      "withSessionLock",
       "wrapAthleteContextFence",
     ]);
     expect(timeoutTypeProof).toEqual({ ttftMs: 1, interChunkMs: 1 });

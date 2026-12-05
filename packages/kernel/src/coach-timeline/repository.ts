@@ -235,6 +235,14 @@ export function createCoachTimelineRepository(store: CoachTimelineStore): CoachT
       return readEntries("WHERE seq > ? AND model_json IS NOT NULL ORDER BY seq", [afterSeq]);
     },
 
+    async readEntriesFrom(fromSeq, kinds) {
+      if (kinds.length === 0) return [];
+      return readEntries(
+        `WHERE seq >= ? AND kind IN (${kinds.map(() => "?").join(", ")}) ORDER BY seq`,
+        [fromSeq, ...kinds],
+      );
+    },
+
     async readTerminalTurnIds() {
       const rows = await store.all(
         "SELECT CASE kind WHEN 'turn' THEN id ELSE json_extract(display_json, '$.turnId') END AS turn_id FROM coach_timeline_entry WHERE kind IN ('turn', 'decision-requested')",
@@ -246,6 +254,17 @@ export function createCoachTimelineRepository(store: CoachTimelineStore): CoachT
       const row = await store.get(
         "SELECT COUNT(*) AS count FROM coach_timeline_entry WHERE chat_id = ? AND kind <> 'legacy-boundary'",
         [COACH_TIMELINE_CHAT_ID],
+      );
+      return row === undefined ? 0 : integer(row, "count");
+    },
+
+    async countEntriesOfKinds(kinds, source) {
+      if (kinds.length === 0) return 0;
+      const row = await store.get(
+        `SELECT COUNT(*) AS count FROM coach_timeline_entry WHERE source = ? AND kind IN (${kinds
+          .map(() => "?")
+          .join(", ")})`,
+        [source, ...kinds],
       );
       return row === undefined ? 0 : integer(row, "count");
     },

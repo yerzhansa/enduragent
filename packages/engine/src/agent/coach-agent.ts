@@ -1,5 +1,6 @@
 import { WorkoutPreparationTurns, type WorkoutPreparationSession } from "./workout-preparation.js";
 import { resolveTurnReply } from "./workout-reply.js";
+import { committedWriteSummary, transcriptWriteFailureReason } from "./turn-write-outcomes.js";
 import { recoverStepExhaustedText } from "./step-limit-recovery.js";
 import { createPendingWorkoutTool } from "./pending-workout-tool.js";
 import { stepCountIs } from "ai";
@@ -35,7 +36,6 @@ import type {
   MemoryStorePort,
   ToolConfirmationPort,
   TranscriptCompletedTurnInput,
-  TranscriptInterruptedTurnInput,
 } from "../host-ports.js";
 import type { Sport, SportRuntimePorts } from "../sport.js";
 import { messageText } from "../sport/model-message.js";
@@ -224,24 +224,6 @@ interface TurnOutcome {
   compactions: number;
 }
 
-function transcriptWriteFailureReason(
-  error: unknown,
-): "record-too-large" | "storage-full" | "permission-denied" | "unsafe-target" | "write-failed" {
-  const code = (error as NodeJS.ErrnoException | undefined)?.code;
-  if (code === "TRANSCRIPT_RECORD_TOO_LARGE") return "record-too-large";
-  if (code === "ENOSPC") return "storage-full";
-  if (code === "EACCES" || code === "EPERM") return "permission-denied";
-  if (
-    code === "ELOOP" ||
-    code === "EISDIR" ||
-    code === "ENOTDIR" ||
-    code === "TRANSCRIPT_UNSAFE_TARGET"
-  ) {
-    return "unsafe-target";
-  }
-  return "write-failed";
-}
-
 function backoffWithSentinelError(
   err: unknown,
   opts: Omit<Parameters<typeof retryWithBackoff>[1], "attempts" | "shouldRetry">,
@@ -256,26 +238,6 @@ function backoffWithSentinelError(
     },
     { ...opts, attempts: 2, shouldRetry: () => true },
   );
-}
-
-function committedWriteSummary(name: string, result: unknown): string | undefined {
-  if (result === null || typeof result !== "object") return undefined;
-  const out = result as {
-    created?: unknown;
-    deleted?: unknown;
-    saved?: unknown;
-    recorded?: unknown;
-    updated?: unknown;
-  };
-  if (out.created === true) return "created a workout on the calendar";
-  if (out.deleted === true) return "deleted a scheduled workout";
-  if (out.updated === true && name === "intervals_update_workout") {
-    return "updated a scheduled workout";
-  }
-  if (out.saved === true && name === "memory_write") return "saved athlete memory";
-  if (out.recorded === true && name === "ledger_append") return "recorded an athlete event";
-  if (out.saved === true && name === "plan_save") return "saved the training plan";
-  return undefined;
 }
 
 export function gateMutatingTool(
@@ -800,28 +762,18 @@ export class CoachAgent {
     }
   }
 
-  private recordCompletedTurn(input: TranscriptCompletedTurnInput): void {
+  private async recordTurn(
+    operation: "turn-completed" | "turn-interrupted",
+    input: TranscriptCompletedTurnInput,
+  ): Promise<void> {
+    const writer = this.ports.transcriptWriter;
     try {
-      this.ports.transcriptWriter.appendCompletedTurn(input);
+      if (operation === "turn-completed") await writer.appendCompletedTurn(input);
+      else await writer.appendInterruptedTurn?.(input);
     } catch (error) {
       try {
         this.log.warn("transcript_record_failed", undefined, {
-          operation: "turn-completed",
-          reason: transcriptWriteFailureReason(error),
-        });
-      } catch {
-        return;
-      }
-    }
-  }
-
-  private recordInterruptedTurn(input: TranscriptInterruptedTurnInput): void {
-    try {
-      this.ports.transcriptWriter.appendInterruptedTurn?.(input);
-    } catch (error) {
-      try {
-        this.log.warn("transcript_record_failed", undefined, {
-          operation: "turn-interrupted",
+          operation,
           reason: transcriptWriteFailureReason(error),
         });
       } catch {
@@ -876,7 +828,7 @@ export class CoachAgent {
         workoutSession = chatId.startsWith("plan:")
           ? undefined
           : this.workoutPreparation?.begin(ctx, abortController.signal);
-        const existingDecision = this.ports.coachDecisions?.getDecision(chatId);
+        const existingDecision = await this.ports.coachDecisions?.getDecision(chatId);
         if (existingDecision?.status === "unanswered") {
           throw new Error(
             "Answer or skip the active Coach decision before sending another message.",
@@ -893,7 +845,7 @@ export class CoachAgent {
           (existingDecision?.status === "answered" &&
             existingDecision.continuation.status === "completed")
         ) {
-          this.repairCoachDecisionSession(existingDecision);
+          await this.repairCoachDecisionSession(existingDecision);
         }
         const turnStart = this.ports.now();
         this.turnUsage.begin(turnId, turn?.resumesTurn === true);
@@ -908,7 +860,7 @@ export class CoachAgent {
         let compactions = 0;
         const turnBudget = createTurnBudget(this.ports.now);
         let flushedThisTurn = false;
-        let { messages: history, lastMessageTime } = this.chatStore.load(chatId);
+        let { messages: history, lastMessageTime } = await this.chatStore.load(chatId);
 
         const { fresh, reason } = evaluateSessionFreshness({
           lastMessageTime,
@@ -981,7 +933,7 @@ export class CoachAgent {
 
         let summaryMsg: ModelMessage | undefined;
         let requeued: ModelMessage[] = [];
-        if (dropped.length > 0) {
+        if (dropped.length > 0 && this.chatStore.historyIsAppendOnly?.(chatId) !== true) {
           let trimFlushFailed = false;
           if (!flushedThisTurn) {
             flushedThisTurn = true;
@@ -1011,7 +963,7 @@ export class CoachAgent {
             requeued = unsummarized;
             const compacted = [summaryMsg, ...requeued, ...kept];
             this.chatStore.archivePreCompact(chatId, { flushPending: trimFlushFailed });
-            this.chatStore.overwriteHistory(chatId, compacted);
+            await this.chatStore.overwriteHistory(chatId, compacted);
             this.deferUnflushed(chatId, history, compacted.length);
           } catch (err) {
             this.log.warn("Dropped message summarization failed, retaining original messages", err);
@@ -1213,7 +1165,7 @@ export class CoachAgent {
                 const decision = ctx.decision.requested;
                 if (ctx.planIntake.patch !== null) onPlanIntake?.(ctx.planIntake.patch);
                 try {
-                  this.chatStore.persistDecisionContext({
+                  await this.chatStore.persistDecisionContext({
                     chatId,
                     decisionId: decision.decisionId,
                     athleteText: userMessage,
@@ -1311,7 +1263,13 @@ export class CoachAgent {
               let persistenceNote = "";
               if (!deferPlanTurn) {
                 try {
-                  this.chatStore.appendTurn(chatId, userMessageWithTime, effectiveText, lineage);
+                  await this.chatStore.appendTurn(
+                    chatId,
+                    userMessageWithTime,
+                    effectiveText,
+                    lineage,
+                    turnId,
+                  );
                 } catch (persistErr) {
                   console.warn("Session persistence failed; delivering reply unsaved", persistErr);
                   persistenceNote = noteForPersistenceFailure(persistErr, book);
@@ -1343,7 +1301,7 @@ export class CoachAgent {
                     : { planIntakePatch: ctx.planIntake.patch }),
                 });
               } else {
-                this.recordCompletedTurn({
+                await this.recordTurn("turn-completed", {
                   chatId,
                   turnId,
                   completedAt,
@@ -1395,7 +1353,7 @@ export class CoachAgent {
                     compactions,
                   }),
                 );
-                this.recordCompletedTurn({
+                await this.recordTurn("turn-completed", {
                   chatId,
                   turnId,
                   completedAt: new Date(this.ports.now()).toISOString(),
@@ -1534,18 +1492,24 @@ export class CoachAgent {
             );
             const templateHash = this.templateHashForChat(chatId, turnTools);
             try {
-              this.chatStore.appendTurn(chatId, userMessageWithTime, streamedText, {
-                templateHash,
-                assembledHash: computeAssembledHash(systemPrompt, providerMessages),
-                provider: this.config.models.chat.provider,
-                model: this.config.models.chat.model,
-                lineageVersion: promptLineageSchemaVersion(providerMessages),
-                provenance: ctx.provenance.value,
-              });
+              await this.chatStore.appendTurn(
+                chatId,
+                userMessageWithTime,
+                streamedText,
+                {
+                  templateHash,
+                  assembledHash: computeAssembledHash(systemPrompt, providerMessages),
+                  provider: this.config.models.chat.provider,
+                  model: this.config.models.chat.model,
+                  lineageVersion: promptLineageSchemaVersion(providerMessages),
+                  provenance: ctx.provenance.value,
+                },
+                turnId,
+              );
             } catch (persistErr) {
               console.warn("Interrupted session persistence failed", persistErr);
             }
-            this.recordInterruptedTurn({
+            await this.recordTurn("turn-interrupted", {
               chatId,
               turnId,
               completedAt: new Date(this.ports.now()).toISOString(),
@@ -1586,7 +1550,7 @@ export class CoachAgent {
     });
   }
 
-  commitDeferredPlanTurn(turn: DeferredPlanTurn): void {
+  async commitDeferredPlanTurn(turn: DeferredPlanTurn): Promise<void> {
     if (
       !turn.chatId.startsWith("plan:") ||
       turn.turnId.length === 0 ||
@@ -1596,8 +1560,13 @@ export class CoachAgent {
     ) {
       throw new TypeError("Deferred Plan turn is invalid.");
     }
-    this.chatStore.appendTurn(turn.chatId, turn.sentAthleteText, turn.coachText, turn.lineage);
-    this.recordCompletedTurn({
+    await this.chatStore.appendTurn(
+      turn.chatId,
+      turn.sentAthleteText,
+      turn.coachText,
+      turn.lineage,
+    );
+    await this.recordTurn("turn-completed", {
       chatId: turn.chatId,
       turnId: turn.turnId,
       completedAt: turn.completedAt,
@@ -1606,10 +1575,10 @@ export class CoachAgent {
     });
   }
 
-  replacePlanConversationHistory(
+  async replacePlanConversationHistory(
     chatId: string,
     turns: readonly { readonly athleteText: string; readonly coachText: string }[],
-  ): void {
+  ): Promise<void> {
     if (!chatId.startsWith("plan:")) throw new TypeError("Plan chat id is invalid.");
     const messages: ModelMessage[] = [];
     for (const turn of turns) {
@@ -1621,7 +1590,7 @@ export class CoachAgent {
         { role: "assistant", content: turn.coachText },
       );
     }
-    this.chatStore.overwriteHistory(chatId, messages);
+    await this.chatStore.overwriteHistory(chatId, messages);
     this.lastFlushMessageCount.delete(chatId);
   }
 
@@ -1681,7 +1650,7 @@ export class CoachAgent {
 
   async getCoachDecision(request: GetCoachDecisionRpcParams): Promise<GetCoachDecisionRpcResult> {
     const store = this.requireCoachDecisionStore();
-    return { decision: store.getDecision(request.chatId, request.decisionId) };
+    return { decision: await store.getDecision(request.chatId, request.decisionId) };
   }
 
   async answerCoachDecision(
@@ -1690,7 +1659,7 @@ export class CoachAgent {
   ): Promise<AnswerCoachDecisionRpcResult> {
     return withSessionLock(request.chatId, async () => {
       const store = this.requireCoachDecisionStore();
-      const current = store.getDecision(request.chatId, request.decisionId);
+      const current = await store.getDecision(request.chatId, request.decisionId);
       if (current === null) throw new Error("Decision was not found.");
       let answered: CoachDecisionReadModel;
       if (current.status === "answered") {
@@ -1701,7 +1670,7 @@ export class CoachAgent {
       } else {
         if (current.status !== "unanswered") throw new Error("Decision is already terminal.");
         const consequence = decisionConsequence(current, request.answer);
-        answered = store.answerDecision({
+        answered = await store.answerDecision({
           chatId: request.chatId,
           decisionId: request.decisionId,
           answer: request.answer,
@@ -1720,17 +1689,17 @@ export class CoachAgent {
   ): Promise<SkipCoachDecisionRpcResult> {
     return withSessionLock(request.chatId, async () => {
       const store = this.requireCoachDecisionStore();
-      const current = store.getDecision(request.chatId, request.decisionId);
+      const current = await store.getDecision(request.chatId, request.decisionId);
       if (current === null) throw new Error("Decision was not found.");
-      const decision = store.skipDecision({
+      const decision = await store.skipDecision({
         chatId: request.chatId,
         decisionId: request.decisionId,
         skippedAt: new Date(this.ports.now()).toISOString(),
       });
-      const athleteText = store.getDecisionAthleteText(request.chatId, request.decisionId);
+      const athleteText = await store.getDecisionAthleteText(request.chatId, request.decisionId);
       if (athleteText === null) throw new Error("Decision athlete context was not found.");
       try {
-        this.chatStore.persistDecisionContext({
+        await this.chatStore.persistDecisionContext({
           chatId: request.chatId,
           decisionId: request.decisionId,
           athleteText,
@@ -1752,7 +1721,7 @@ export class CoachAgent {
     onEvent?: TurnEventHandler,
   ): Promise<ResumeCoachDecisionRpcResult> {
     return withSessionLock(request.chatId, async () => {
-      const current = this.requireCoachDecisionStore().getDecision(
+      const current = await this.requireCoachDecisionStore().getDecision(
         request.chatId,
         request.decisionId,
       );
@@ -1779,11 +1748,11 @@ export class CoachAgent {
     return this.ports.coachDecisions;
   }
 
-  private repairCoachDecisionSession(decision: CoachDecisionReadModel): void {
+  private async repairCoachDecisionSession(decision: CoachDecisionReadModel): Promise<void> {
     if (decision.status !== "skipped" && decision.status !== "answered") return;
     if (decision.status === "answered" && decision.continuation.status !== "completed") return;
     const store = this.requireCoachDecisionStore();
-    const athleteText = store.getDecisionAthleteText(decision.chatId, decision.decisionId);
+    const athleteText = await store.getDecisionAthleteText(decision.chatId, decision.decisionId);
     if (athleteText === null) throw new Error("Decision athlete context was not found.");
     const result =
       decision.status === "skipped"
@@ -1801,7 +1770,7 @@ export class CoachAgent {
       decision.status === "answered" && decision.continuation.status === "completed"
         ? decision.continuation
         : undefined;
-    this.chatStore.persistDecisionContext({
+    await this.chatStore.persistDecisionContext({
       chatId: decision.chatId,
       decisionId: decision.decisionId,
       athleteText,
@@ -1831,7 +1800,7 @@ export class CoachAgent {
         turnId: decision.continuation.turnId,
         chatId: decision.chatId,
       });
-      this.repairCoachDecisionSession(decision);
+      await this.repairCoachDecisionSession(decision);
       this.notifyDecisionEvent(onEvent, {
         type: "final-text",
         turnId: decision.continuation.turnId,
@@ -1840,13 +1809,13 @@ export class CoachAgent {
       return decision;
     }
     const store = this.requireCoachDecisionStore();
-    const active = store.getDecision(decision.chatId);
+    const active = await store.getDecision(decision.chatId);
     if (active?.status === "unanswered" && active.decisionId !== decision.decisionId) {
       throw new Error("Another Coach decision is active.");
     }
     const turnId = this.ports.randomId();
     this.notifyDecisionEvent(onEvent, { type: "turn-start", turnId, chatId: decision.chatId });
-    const athleteText = store.getDecisionAthleteText(decision.chatId, decision.decisionId);
+    const athleteText = await store.getDecisionAthleteText(decision.chatId, decision.decisionId);
     if (athleteText === null) throw new Error("Decision athlete context was not found.");
     const latestAthleteText =
       decision.answer.kind === "custom" ? decision.answer.text : athleteText;
@@ -1880,7 +1849,7 @@ export class CoachAgent {
     const system =
       (await this.buildChatSystemPrompt(decision.chatId, context.language)).systemPrompt +
       `\n\n# Decision Continuation\n\n${decisionContinuationMessage(decision)}`;
-    const { messages: history } = this.chatStore.load(decision.chatId);
+    const { messages: history } = await this.chatStore.load(decision.chatId);
     const historyWithAthlete =
       athleteText === "" ||
       history.some((message) => message.role === "user" && messageText(message) === athleteText)
@@ -1964,10 +1933,10 @@ export class CoachAgent {
           if (coachText === "") throw new Error("Decision continuation returned no Coach text.");
           if (isPlan) assertPlanCoachReplyAuthority(coachText);
           const requestedPatch =
-            this.requireCoachDecisionStore().getDecisionPlanIntakePatch?.(
+            (await this.requireCoachDecisionStore().getDecisionPlanIntakePatch?.(
               decision.chatId,
               decision.decisionId,
-            ) ?? null;
+            )) ?? null;
           const combinedPatch =
             requestedPatch === null && context.planIntake.patch === null
               ? null
@@ -1992,7 +1961,7 @@ export class CoachAgent {
       );
     } catch (error) {
       if (!abortController.signal.aborted) throw error;
-      this.recordInterruptedTurn({
+      await this.recordTurn("turn-interrupted", {
         chatId: decision.chatId,
         turnId,
         completedAt: new Date(this.ports.now()).toISOString(),
@@ -2005,7 +1974,7 @@ export class CoachAgent {
         chatId: decision.chatId,
         text: streamedText,
       });
-      const interruptedDecision = this.requireCoachDecisionStore().getDecision(
+      const interruptedDecision = await this.requireCoachDecisionStore().getDecision(
         decision.chatId,
         decision.decisionId,
       );
@@ -2019,7 +1988,7 @@ export class CoachAgent {
     }
   }
 
-  private completeCoachDecisionContinuation(
+  private async completeCoachDecisionContinuation(
     decision: Extract<CoachDecisionReadModel, { status: "answered" }>,
     coachText: string,
     turnId: string,
@@ -2030,7 +1999,7 @@ export class CoachAgent {
       readonly planIntakePatch: PlanIntakePatch | null;
     },
     onEvent?: TurnEventHandler,
-  ): CoachDecisionReadModel {
+  ): Promise<CoachDecisionReadModel> {
     const store = this.requireCoachDecisionStore();
     const lineage: CoachDecisionContinuationLineage = {
       templateHash: lineageInput.templateHash,
@@ -2042,7 +2011,7 @@ export class CoachAgent {
         ? {}
         : { planIntakePatch: lineageInput.planIntakePatch }),
     };
-    const completed = store.completeDecisionContinuation({
+    const completed = await store.completeDecisionContinuation({
       chatId: decision.chatId,
       decisionId: decision.decisionId,
       continuationId: decision.continuation.continuationId,
@@ -2051,10 +2020,10 @@ export class CoachAgent {
       lineage,
       completedAt: new Date(this.ports.now()).toISOString(),
     });
-    const athleteText = store.getDecisionAthleteText(decision.chatId, decision.decisionId);
+    const athleteText = await store.getDecisionAthleteText(decision.chatId, decision.decisionId);
     if (athleteText === null) throw new Error("Decision athlete context was not found.");
     try {
-      this.chatStore.persistDecisionContext({
+      await this.chatStore.persistDecisionContext({
         chatId: decision.chatId,
         decisionId: decision.decisionId,
         athleteText,
@@ -2082,7 +2051,7 @@ export class CoachAgent {
 
   async resetSession(chatId: string): Promise<{ memoryFlushed: boolean }> {
     return withSessionLock(chatId, async () => {
-      const decision = this.ports.coachDecisions?.getDecision(chatId);
+      const decision = await this.ports.coachDecisions?.getDecision(chatId);
       if (decision?.status === "answered" && decision.continuation.status === "pending") {
         throw new Error("Resume the active Coach decision before starting a new conversation.");
       }
@@ -2090,7 +2059,7 @@ export class CoachAgent {
       let flushPending = false;
       let history: ModelMessage[] = [];
       try {
-        ({ messages: history } = this.chatStore.load(chatId));
+        ({ messages: history } = await this.chatStore.load(chatId));
       } catch (err) {
         sessionLoaded = false;
         this.log.warn("Pre-reset session load failed; archiving session anyway", err);

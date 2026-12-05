@@ -15,7 +15,6 @@ import {
   createConversationStore,
   createMissingPlatformCalendarMutations,
   extractRetryAfterMs,
-  type ConversationStorePort,
 } from "@enduragent/core";
 import {
   createCoachEngine,
@@ -32,6 +31,8 @@ import {
   type RunningDesktopFixture,
 } from "./helpers/desktop-fixture.js";
 import { createBaseFixtureScript } from "./helpers/base-fixture-script.js";
+
+type ConversationStorePort = ReturnType<typeof createConversationStore>;
 
 const hasLoopback = await new Promise<boolean>((resolveAvailability) => {
   const server = createServer();

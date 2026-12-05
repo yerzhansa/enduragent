@@ -348,7 +348,7 @@ describe("Plan coach authority", () => {
       planIntakePatch: { eventName: "Gran Fondo Almaty" },
     });
     agent.commitDeferredPlanTurn(deferred!);
-    expect(ports.chatStore.load(chatId).messages).toMatchObject([
+    expect((await ports.chatStore.load(chatId)).messages).toMatchObject([
       { role: "user", content: deferred!.sentAthleteText },
       { role: "assistant", content: "What is your weekly availability?" },
     ]);
