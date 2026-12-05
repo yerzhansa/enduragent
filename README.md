@@ -53,9 +53,10 @@ Free, MIT licensed, and there is no paid version with the good features in it.
 
 ### It reads your real numbers
 
-Paste your intervals.icu API key and it pulls your profile, FTP, zones and weight, your
-activities, and your power and heart-rate curves. Fitness, Fatigue, Form, Load and Intensity come
-from the rides you did.
+Sign in with intervals.icu in the desktop app (or add your intervals.icu API key in the terminal
+app or self-hosted bot) and it pulls your profile, FTP, zones and weight, your activities, and
+your power and heart-rate curves. Fitness, Fatigue, Form, Load and Intensity come from the rides
+you did.
 
 - Wellness too: HRV, resting heart rate and sleep, when you log them.
 - No platform account? Drop in `.fit`, `.tcx` or `.gpx` files — parsed on your device.
@@ -158,9 +159,8 @@ still end over the cap. It's a local estimate, not a billing control — set lim
 
 ## Your data stays on your device
 
-There is no Enduragent account, no server holding your training history, and no behavioral
-analytics in the product. Nowhere for us to look at your rides or conversations, because we did
-not build the place to look.
+There is no Enduragent account and no server holding your training history. Nowhere for us to look
+at your rides or conversations, because we did not build the place to look.
 
 **Files you can open.** Your athlete data lives under `~/.enduragent`: a local SQLite store, an
 archive of the raw data it read, plain-Markdown memory files, and your transcripts. Desktop also
@@ -173,7 +173,8 @@ Keychain. If secure storage is unavailable, the app refuses to save the key rath
 in the clear.
 
 **What does leave.** Your prompt and the training numbers in it go to the model provider you
-chose. Your intervals.icu key goes to intervals.icu. The self-hosted Telegram bot and official
+chose. Your intervals.icu sign-in (or API key in the terminal app and self-hosted bot) goes to
+intervals.icu. The self-hosted Telegram bot and official
 Desktop releases may contact `ping.enduragent.icu` at startup and on a daily timer, but at most
 once per installation in any 24 hours. The request contains the product, version, install channel,
 and a random installation UUID — no athlete data, messages, or credentials. Set
@@ -181,11 +182,12 @@ and a random installation UUID — no athlete data, messages, or credentials. Se
 it off. Manual commands never initiate telemetry; Desktop update checks remain separate and go
 to `https://updates.enduragent.icu/`.
 
-The terminal app and the self-hosted Telegram bot also send anonymous usage data to
-`events.enduragent.icu`: counts such as app opened, message sent and coach reply finished, with a
-random installation ID that is separate from the one above. Never chat text, your Plan, your rides
-or keys. Set `ENDURAGENT_TELEMETRY=0` or `DO_NOT_TRACK=1` to turn it off; it is always off on CI.
-Turning it off leaves the daily version check above running. What is sent:
+Official releases of the desktop app, terminal app and self-hosted Telegram bot also send
+anonymous usage data to `events.enduragent.icu`: counts such as pages opened, message sent and
+coach reply finished, with a random installation ID that is separate from the one above. Never
+chat text, your Plan, your rides or keys. Turn it off in the desktop app's Settings › Privacy, or
+set `ENDURAGENT_TELEMETRY=0` or `DO_NOT_TRACK=1`; it is always off on CI. Turning it off leaves
+the daily version check above running. What is sent:
 [enduragent.icu/privacy.html](https://enduragent.icu/privacy.html).
 
 Tracing is separate and off by default. Only when the coach starts with both `ENDURAGENT_OTEL=1`
