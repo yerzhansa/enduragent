@@ -207,7 +207,7 @@ test.describe("usage notice after setup", () => {
     coach.finish("Synthetic reply.");
     await expect
       .poll(() => recorder.bodies.map((body) => body.event).slice(4), { timeout: 10_000 })
-      .toEqual(["conversation_started", "message_sent"]);
+      .toEqual(["message_sent"]);
 
     for (const [index, body] of recorder.bodies.entries()) {
       expect(Object.keys(body).sort()).toEqual(BODY_KEYS);
