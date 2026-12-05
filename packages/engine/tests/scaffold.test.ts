@@ -132,6 +132,7 @@ describe("engine scaffold", () => {
       "validateWorkoutCreationDate",
       "warnOrphanSections",
       "withSessionLock",
+      "withToolResultsAdjacent",
       "wrapAthleteContextFence",
     ]);
   });
