@@ -88,10 +88,7 @@ describe("desktop timeline compaction wiring", () => {
     coach.timeline.compaction.request();
     await flushing.promise;
 
-    const deleting = coach.timeline.operations.deleteConversationHistory({
-      schemaVersion: 1,
-      scope: "everything",
-    });
+    const deleting = coach.timeline.operations.deleteConversationHistory({ scope: "everything" });
     await Promise.race([cleanupStarted.promise, new Promise((resolve) => setTimeout(resolve, 50))]);
     releaseFlush.fire();
     await expect(deleting).resolves.toMatchObject({ status: "deleted" });

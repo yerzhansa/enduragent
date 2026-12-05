@@ -211,7 +211,7 @@ describe("background compaction job", () => {
 
   it("writes a digest once the day's maintenance calls are spent", async () => {
     const port = conversation();
-    const flush = vi.fn(async () => undefined);
+    const flush = vi.fn(async () => ({ steps: 1 }));
     const outcome = await runCompactionJob(
       job(port, {
         run: run({ modelCallsLeft: () => 0 }),
