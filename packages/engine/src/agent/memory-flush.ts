@@ -35,6 +35,7 @@ export function shouldRunMemoryFlush(params: {
 }
 
 export const FLUSH_ZERO_WRITE_MIN_MESSAGES = 4;
+export const FLUSH_MAX_STEPS = 5;
 export const FLUSH_SHRINK_MIN_CHARS = 200;
 export const FLUSH_SHRINK_RATIO = 0.7;
 
@@ -43,6 +44,7 @@ export const MEMORY_SECTION_BUDGET_CHARS = 1500;
 export interface MemoryFlushOutcome {
   writes: number;
   ledgerAppends: number;
+  steps: number;
   finishReason: GenerateResult["finishReason"];
   usage: GenerateResult["usage"];
   shrunkSections: Array<{ section: string; beforeChars: number; afterChars: number }>;
@@ -177,6 +179,10 @@ export async function runMemoryFlush(params: {
   tz?: string;
   budget?: Pick<TurnBudget, "chargeGenerateCall">;
   turnId?: string;
+  signal?: AbortSignal;
+  maxSteps?: number;
+  onWrite?: () => void;
+  onStepFinish?: () => void;
 }): Promise<MemoryFlushOutcome> {
   if (params.memorySections.length === 0) {
     throw new Error(
@@ -202,6 +208,7 @@ export async function runMemoryFlush(params: {
         ),
       () => {
         writes++;
+        params.onWrite?.();
       },
     ),
     ledger_append: createLedgerAppendTool(
@@ -210,6 +217,7 @@ export async function runMemoryFlush(params: {
       () => conversationProvenance,
       () => {
         ledgerAppends++;
+        params.onWrite?.();
       },
     ),
   };
@@ -229,10 +237,12 @@ export async function runMemoryFlush(params: {
       },
     ],
     tools: flushTools,
-    stopWhen: stepCountIs(5),
-    maxSteps: 5,
+    stopWhen: stepCountIs(params.maxSteps ?? FLUSH_MAX_STEPS),
+    maxSteps: params.maxSteps ?? FLUSH_MAX_STEPS,
     caller: "flush",
     turnId: params.turnId,
+    signal: params.signal,
+    ...(params.onStepFinish === undefined ? {} : { onStepUsage: () => params.onStepFinish?.() }),
   });
 
   params.memory.reload();
@@ -274,6 +284,7 @@ export async function runMemoryFlush(params: {
   return {
     writes,
     ledgerAppends,
+    steps: result.steps ?? 1,
     finishReason: result.finishReason,
     usage: result.usage,
     shrunkSections,

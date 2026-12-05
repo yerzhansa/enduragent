@@ -8,7 +8,7 @@ import {
   type CreatePlanningRequestPayload,
   type PlanningRequestOperations,
 } from "@enduragent/coach-contract";
-import { createConversationStore, type ConversationStorePort } from "@enduragent/core";
+import type { ConversationStorePort } from "@enduragent/core";
 import {
   createPlanningRequestRepository,
   type PlanningRequestRepository,
@@ -47,6 +47,10 @@ import {
   type RunningDesktopFixture,
 } from "./helpers/desktop-fixture.js";
 import { createBaseFixtureScript } from "./helpers/base-fixture-script.js";
+import {
+  openDesktopConversation,
+  type DesktopConversation,
+} from "./helpers/desktop-conversation.js";
 
 const hasLoopback = await new Promise<boolean>((resolveAvailability) => {
   const server = createServer();
@@ -138,7 +142,7 @@ class RecoveryBackend {
   readonly calls: ScriptRequest[] = [];
   readonly script: DesktopFixtureScript;
   private store: (SqlStore & MigratorStore) | undefined;
-  private conversation: ConversationStorePort | undefined;
+  private desktop: DesktopConversation | undefined;
   private attachmentRepository: ChatAttachmentRepository | undefined;
   private attachmentOperations: ManagedChatAttachmentOperations | undefined;
   private workoutOperations: WorkoutAttachmentOperations | undefined;
@@ -164,26 +168,10 @@ class RecoveryBackend {
         if (request.method === "getChatQueue") {
           return response(this.requireConversation().getChatQueue(chatId));
         }
-        if (request.method === "getTranscriptPage") {
-          return response(
-            this.requireConversation().readCurrentConversationPage(chatId, {
-              cursor: request.params.cursor === null ? null : String(request.params.cursor),
-              limit: Number(request.params.limit),
-            }),
-          );
-        }
+        const timelineReply = await this.requireDesktop().answer(request);
+        if (timelineReply !== undefined) return timelineReply;
         if (request.method === "getCoachDecision") {
-          return response({ decision: this.requireConversation().getDecision(chatId) });
-        }
-        if (request.method === "getTranscriptPage") {
-          const cursor = request.params.cursor;
-          const limit = request.params.limit;
-          if ((cursor !== null && typeof cursor !== "string") || typeof limit !== "number") {
-            throw new TypeError("invalid transcript page request");
-          }
-          return response(
-            this.requireConversation().readCurrentConversationPage(chatId, { cursor, limit }),
-          );
+          return response({ decision: await this.requireConversation().getDecision(chatId) });
         }
         if (request.method === "getChatAttachmentComposer") {
           return response(await this.requireAttachmentComposer().read(chatId));
@@ -202,7 +190,11 @@ class RecoveryBackend {
     const store = openSqliteStorage(this.databasePath);
     await runMigrations(store, MIGRATIONS);
     this.store = store;
-    this.conversation = createConversationStore(this.conversationDir);
+    this.desktop = await openDesktopConversation({
+      store,
+      root: this.conversationDir,
+      now: () => this.instant,
+    });
     this.attachmentRepository = createChatAttachmentRepository(store);
     const objects = createManagedChatAttachmentStore({
       archiveDir: this.archiveDir,
@@ -290,28 +282,28 @@ class RecoveryBackend {
     if (conversation.appendInterruptedTurn === undefined) {
       throw new TypeError("interrupted transcript persistence is unavailable");
     }
-    conversation.appendInterruptedTurn({
+    await conversation.appendInterruptedTurn({
       chatId,
       turnId: "turn-chat-recovery",
       completedAt: "1998-08-24T07:57:00.000Z",
       athleteText: recoveredAthleteText,
       coachText: recoveredPartialText,
     });
-    conversation.appendCompletedTurn({
+    await conversation.appendCompletedTurn({
       chatId,
       turnId: "turn-chat-recovery",
       completedAt: "1998-08-24T07:58:00.000Z",
       athleteText: recoveredAthleteText,
       coachText: recoveredCoachText,
     });
-    conversation.appendCompletedTurn({
+    await conversation.appendCompletedTurn({
       chatId,
       turnId: "turn-chat-later",
       completedAt: "1998-08-24T07:59:00.000Z",
       athleteText: laterAthleteText,
       coachText: laterCoachText,
     });
-    conversation.appendDecisionRequested({
+    await conversation.appendDecisionRequested({
       turnId: "turn-decision-recovery",
       toolCallId: "tool-decision-recovery",
       athleteText: "Help me choose the next workout priority.",
@@ -377,8 +369,8 @@ class RecoveryBackend {
     const outbox = await this.requireOutbox().read(requestId);
     return {
       queue: this.requireConversation().getChatQueue(chatId),
-      decision: this.requireConversation().getDecision(chatId),
-      transcript: this.requireConversation().readCurrentConversation(chatId),
+      decision: await this.requireConversation().getDecision(chatId),
+      transcript: await this.requireConversation().readCurrentConversation(chatId),
       attachment,
       planningRequest,
       outbox,
@@ -392,8 +384,12 @@ class RecoveryBackend {
   }
 
   private requireConversation(): ConversationStorePort {
-    if (this.conversation === undefined) throw new TypeError("Conversation store is closed");
-    return this.conversation;
+    return this.requireDesktop().store;
+  }
+
+  private requireDesktop(): DesktopConversation {
+    if (this.desktop === undefined) throw new TypeError("Conversation store is closed");
+    return this.desktop;
   }
 
   private requireAttachmentOperations(): ManagedChatAttachmentOperations {
@@ -435,7 +431,7 @@ class RecoveryBackend {
   private async closeStore(): Promise<void> {
     const store = this.store;
     this.store = undefined;
-    this.conversation = undefined;
+    this.desktop = undefined;
     this.attachmentRepository = undefined;
     this.attachmentOperations = undefined;
     this.workoutOperations = undefined;

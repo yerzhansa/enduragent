@@ -59,6 +59,7 @@ const EXPECTED_FULL_TABLES = [
   "plan_week_delivery",
   "plan_cleanup_hold",
   "activity_review",
+  "activity_review_synced",
   "ride_file_read",
   "ride_file_lap",
   "ride_stream_check",
@@ -106,6 +107,16 @@ const EXPECTED_FULL_TABLES = [
   "training_history_backfill_checkpoint",
   "source_record_retirement",
   "parked_ride_review",
+  "coach_timeline_entry",
+  "coach_timeline_erasure",
+  "coach_timeline_fts",
+  "coach_timeline_fts_config",
+  "coach_timeline_fts_data",
+  "coach_timeline_fts_docsize",
+  "coach_timeline_fts_idx",
+  "coach_context_episode",
+  "coach_context_state",
+  "coach_timeline_migration",
 ];
 const MIGRATION_002 = `ALTER TABLE swim_length ADD COLUMN distance_m REAL;
 
@@ -261,6 +272,9 @@ describe("001_init migration", () => {
       { version: 44, name: "044_activity_review_reads" },
       { version: 45, name: "045_source_record_retirement" },
       { version: 46, name: "046_plan_cleanup_counts" },
+      { version: 47, name: "047_coach_timeline" },
+      { version: 48, name: "048_coach_timeline_fts" },
+      { version: 49, name: "049_activity_review_synced" },
     ]);
     expect(typeof MIGRATIONS[0].sql).toBe("string");
     expect(MIGRATIONS[0].sql).toContain("CREATE TABLE athlete");
@@ -352,7 +366,7 @@ describe("001_init migration", () => {
     expect(MIGRATIONS[2]!.sql).toBe(MIGRATION_003);
   });
 
-  it("applies all migrations with exactly ninety-seven tables and no foreign-key violations", () => {
+  it("applies all migrations with exactly one hundred and eight tables and no foreign-key violations", () => {
     db = openFull();
     const names = (
       db
@@ -362,7 +376,7 @@ describe("001_init migration", () => {
       .map((row) => row.name)
       .sort();
     expect(names).toEqual([...EXPECTED_FULL_TABLES].sort());
-    expect(names).toHaveLength(97);
+    expect(names).toHaveLength(108);
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   });
 
@@ -650,6 +664,10 @@ describe("001_init migration", () => {
         "training_history_backfill_checkpoint_no_update",
         "training_history_backfill_checkpoint_no_delete",
         "ride_file_lap_needs_file",
+        "coach_timeline_entry_no_update",
+        "coach_timeline_entry_fts_delete",
+        "coach_timeline_entry_fts_insert",
+        "coach_timeline_entry_guarded_delete",
       ]),
     );
 
@@ -1666,5 +1684,159 @@ describe("046_plan_cleanup_counts migration", () => {
       .get() as { sql: string };
     expect(table.sql).toContain("CHECK (removed_workouts IS NULL OR removed_workouts >= 0)");
     expect(table.sql).toContain("CHECK (kept_workouts IS NULL OR kept_workouts >= 0)");
+  });
+});
+
+describe("047_coach_timeline migration", () => {
+  const insertEntry = (target: DatabaseSync, id: string, occurredAtMs: number): void => {
+    target
+      .prepare(
+        "INSERT INTO coach_timeline_entry (id, chat_id, kind, occurred_at_ms, local_day, display_json, source) VALUES (?, 'desktop', 'turn', ?, '1998-03-02', '{}', 'live')",
+      )
+      .run(id, occurredAtMs);
+  };
+  const entryIds = (target: DatabaseSync): string[] =>
+    (
+      target.prepare("SELECT id FROM coach_timeline_entry ORDER BY seq").all() as Array<{
+        id: string;
+      }>
+    ).map((row) => row.id);
+
+  it("refuses every UPDATE of a timeline entry", () => {
+    db = openFull();
+    insertEntry(db, "turn-1", 1_000);
+    expect(() =>
+      db!.prepare("UPDATE coach_timeline_entry SET display_json = '[]' WHERE id = 'turn-1'").run(),
+    ).toThrow(/coach timeline is append-only/);
+    expect(() => db!.prepare("UPDATE coach_timeline_entry SET model_json = NULL").run()).toThrow(
+      /coach timeline is append-only/,
+    );
+    expect(
+      db.prepare("SELECT display_json FROM coach_timeline_entry WHERE id = 'turn-1'").get(),
+    ).toEqual({ display_json: "{}" });
+  });
+
+  it("refuses a DELETE that no erasure row covers and allows one that a row covers", () => {
+    db = openFull();
+    insertEntry(db, "old", 1_000);
+    insertEntry(db, "new", 5_000);
+    expect(() => db!.prepare("DELETE FROM coach_timeline_entry WHERE id = 'old'").run()).toThrow(
+      /delete only through Delete history/,
+    );
+    db.prepare(
+      "INSERT INTO coach_timeline_erasure (before_ms, through_seq, scope, erased_at_ms) VALUES (2000, 1, 'older-than-90-days', 9000)",
+    ).run();
+    expect(() => db!.prepare("DELETE FROM coach_timeline_entry WHERE id = 'new'").run()).toThrow(
+      /delete only through Delete history/,
+    );
+    insertEntry(db, "late", 1_500);
+    expect(() => db!.prepare("DELETE FROM coach_timeline_entry WHERE id = 'late'").run()).toThrow(
+      /delete only through Delete history/,
+    );
+    db.prepare("DELETE FROM coach_timeline_entry WHERE id = 'old'").run();
+    expect(entryIds(db)).toEqual(["new", "late"]);
+  });
+
+  it("keeps seq increasing after the newest entry is erased", () => {
+    db = openFull();
+    insertEntry(db, "first", 1_000);
+    db.prepare(
+      "INSERT INTO coach_timeline_erasure (before_ms, through_seq, scope, erased_at_ms) VALUES (2000, 1, 'everything', 9000)",
+    ).run();
+    db.prepare("DELETE FROM coach_timeline_entry").run();
+    insertEntry(db, "second", 3_000);
+    expect(db.prepare("SELECT seq FROM coach_timeline_entry").get()).toEqual({ seq: 2 });
+  });
+
+  it("checks chat id, kind, local day, source and episode text bounds", () => {
+    db = openFull();
+    const insert = (chatId: string, kind: string, localDay: string, source: string) =>
+      db!
+        .prepare(
+          "INSERT INTO coach_timeline_entry (id, chat_id, kind, occurred_at_ms, local_day, display_json, source) VALUES (?, ?, ?, 1, ?, '{}', ?)",
+        )
+        .run(`${chatId}-${kind}-${localDay}-${source}`, chatId, kind, localDay, source);
+    expect(() => insert("telegram:1", "turn", "1998-03-02", "live")).toThrow(/CHECK/);
+    expect(() => insert("desktop", "note", "1998-03-02", "live")).toThrow(/CHECK/);
+    expect(() => insert("desktop", "turn", "2 Mar 1998", "live")).toThrow(/CHECK/);
+    expect(() => insert("desktop", "turn", "1998-03-02", "imported")).toThrow(/CHECK/);
+    insert("desktop", "legacy-boundary", "1998-03-02", "migrated");
+    const episode = (text: string) =>
+      db!
+        .prepare(
+          "INSERT INTO coach_context_episode (chat_id, first_seq, last_seq, first_day, last_day, kind, text, text_tokens, tokens_before, prompt_version, created_at_ms) VALUES ('desktop', ?, 1, '1998-03-02', '1998-03-02', 'carried', ?, 1, 1, 1, 1)",
+        )
+        .run(text.length === 0 ? 0 : 1, text);
+    expect(() => episode("")).toThrow(/CHECK/);
+    expect(() => episode("x".repeat(4001))).toThrow(/CHECK/);
+    episode("A carried summary.");
+    expect(() => episode("A second episode at the same first_seq.")).toThrow(/UNIQUE/);
+  });
+
+  it("records migration attempts with one of three statuses and no content column", () => {
+    db = openFull();
+    const columns = (
+      db.prepare("SELECT name FROM pragma_table_info('coach_timeline_migration')").all() as Array<{
+        name: string;
+      }>
+    ).map((row) => row.name);
+    expect(columns).toEqual([
+      "id",
+      "status",
+      "source_sha256",
+      "source_bytes",
+      "turns_in_source",
+      "entries_written",
+      "failure_code",
+      "attempted_at_ms",
+    ]);
+    expect(() =>
+      db!
+        .prepare(
+          "INSERT INTO coach_timeline_migration (status, source_bytes, turns_in_source, entries_written, attempted_at_ms) VALUES ('running', 0, 0, 0, 1)",
+        )
+        .run(),
+    ).toThrow(/CHECK/);
+  });
+});
+
+describe("049_activity_review_synced migration", () => {
+  const RIDE = "b".repeat(64);
+  const kept = (trigger: string) =>
+    `INSERT INTO activity_review (activity_id,verdict_state,verdict_for,verdict_trigger,verdict_used_plan,verdict_used_note,verdict_text,verdict_started_at_ms,verdict_written_at_ms,replies,updated_at_ms,verdict_from,verdict_used_workout_note)
+VALUES ('${RIDE}','kept','no-workout','${trigger}',0,0,'Steady.',884000000000,884000001000,1,884000001000,'file',0)`;
+
+  it("keeps earlier reviews and accepts the synced trigger in both slots", () => {
+    db = openMigrated();
+    for (const migration of MIGRATIONS.slice(1).filter(({ version }) => version < 49))
+      db.exec(migration.sql);
+    expect(() => db?.exec(kept("synced"))).toThrow(/CHECK/);
+    db.exec(kept("opened"));
+
+    db.exec(MIGRATIONS.find(({ version }) => version === 49)?.sql ?? "");
+
+    expect(
+      db.prepare("SELECT verdict_trigger, verdict_text, verdict_from FROM activity_review").get(),
+    ).toEqual({ verdict_trigger: "opened", verdict_text: "Steady.", verdict_from: "file" });
+    db.exec("DELETE FROM activity_review");
+    db.exec(kept("synced"));
+    db.exec(
+      `UPDATE activity_review SET verdict_state='writing',verdict_text=NULL,verdict_written_at_ms=NULL,replies=2,earlier_text='Steady.',earlier_written_at_ms=884000001000,earlier_for='no-workout',earlier_trigger='synced',earlier_used_plan=0,earlier_used_note=0,earlier_replies=1`,
+    );
+    expect(() => db?.exec(kept("pushed").replace(RIDE, "c".repeat(64)))).toThrow(/CHECK/);
+  });
+
+  it("records one synced verdict per ride, keyed by its local day", () => {
+    db = openFull();
+    const record = (activityId: string, localDay: string) =>
+      db!
+        .prepare(
+          "INSERT INTO activity_review_synced (activity_id, local_day, started_at_ms) VALUES (?, ?, 884000000000)",
+        )
+        .run(activityId, localDay);
+    record(RIDE, "1998-01-05");
+    expect(() => record(RIDE, "1998-01-05")).toThrow(/UNIQUE/);
+    expect(() => record("c".repeat(64), "5 Jan 1998")).toThrow(/CHECK/);
+    expect(() => record("C".repeat(64), "1998-01-05")).toThrow(/CHECK/);
   });
 });

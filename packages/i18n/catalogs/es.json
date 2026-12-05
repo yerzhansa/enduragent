@@ -605,6 +605,32 @@
         "idleMinutes": "Introduce un número entero de minutos dentro del intervalo admitido, igual o mayor que 0.",
         "resetArchiveRetentionDays": "Introduce un número entero de días dentro del intervalo admitido, igual o mayor que 0.",
         "timezone": "Introduce una zona horaria IANA válida, como {{timezone}}."
+      },
+      "history": {
+        "title": "Historial de conversación",
+        "detail_one": "Guardado en este ordenador: {{messages}} mensaje desde el {{date}}. Lo que el entrenador guardó en la memoria se mantiene hasta que lo cambies.",
+        "detail_other": "Guardados en este ordenador: {{messages}} mensajes desde el {{date}}. Lo que el entrenador guardó en la memoria se mantiene hasta que lo cambies.",
+        "empty": "Aún no hay nada guardado en este ordenador. Lo que el entrenador guardó en la memoria se mantiene hasta que lo cambies.",
+        "loading": "Contando tus mensajes…",
+        "unavailable": "El historial de conversación no está disponible ahora mismo.",
+        "delete": "Eliminar historial…",
+        "busy": "Espera a que el entrenador termine",
+        "dialog": {
+          "title": "¿Eliminar el historial de conversación?",
+          "detail": "Los mensajes, las tarjetas, sus archivos adjuntos y los resúmenes que el entrenador hizo de ellos se eliminan de este ordenador y no se pueden recuperar. Tu plan, tus salidas y lo que el entrenador guardó en la memoria se conservan.",
+          "legend": "Eliminar",
+          "ninetyDays": "Con más de 90 días",
+          "oneYear": "Con más de 1 año",
+          "everything": "Todo",
+          "confirm": "Eliminar",
+          "deleting": "Eliminando…"
+        },
+        "result": {
+          "deleted": "Historial eliminado.",
+          "busy": "El entrenador sigue trabajando. Espera a que termine y vuelve a intentarlo.",
+          "migrationIncomplete": "Tus mensajes anteriores aún no se han trasladado a esta versión, así que por ahora solo se puede eliminar «Todo».",
+          "failed": "No se pudo eliminar el historial. Inténtalo de nuevo."
+        }
       }
     },
     "credentials": {
@@ -951,38 +977,6 @@
     },
     "title": "Ajustes"
   },
-  "archive": {
-    "athlete": "Tú",
-    "back": "Todos los chats anteriores",
-    "coach": "Entrenador",
-    "conversation": "Conversación anterior",
-    "delete": {
-      "action": "Eliminar conversación",
-      "description": "Esto elimina permanentemente esta conversación anterior y sus archivos adjuntos originales de este ordenador. Las actividades importadas y tu plan se conservan.",
-      "failure": "No se pudo completar la eliminación. Inténtalo de nuevo para terminarla.",
-      "title": "¿Eliminar esta conversación?"
-    },
-    "empty": "Aún no hay conversaciones anteriores. Al iniciar una nueva conversación, la anterior se guarda aquí.",
-    "emptyConversation": "Esta conversación no tiene mensajes legibles.",
-    "entryDetail": "{{turnCount}} · {{reason}}",
-    "entryLabel": "{{timestamp}} · {{turnCount}} · {{reason}}",
-    "listFailure": "Las conversaciones anteriores no están disponibles temporalmente.",
-    "loadEarlier": "Cargar mensajes anteriores",
-    "loading": "Cargando conversaciones anteriores…",
-    "pageFailure": "Esta conversación no está disponible temporalmente.",
-    "readOnly": "Las conversaciones anteriores son de solo lectura.",
-    "reason": {
-      "explicit": "Iniciaste una nueva conversación",
-      "stale": "Cerrada tras un periodo de inactividad"
-    },
-    "retry": "Intentar de nuevo",
-    "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}} {{timezone}}",
-    "title": "Chats anteriores",
-    "truncated": "Solo se muestran las conversaciones anteriores más recientes.",
-    "turnCount_one": "{{formattedCount}} mensaje",
-    "turnCount_other": "{{formattedCount}} mensajes",
-    "unavailable": "Esta conversación ya no está disponible."
-  },
   "setup": {
     "ai": {
       "advanced": "Avanzado",
@@ -1288,7 +1282,6 @@
     "checkingSetup": "Comprobando configuración…",
     "loading": {
       "activityReview": "Cargando revisión de actividades…",
-      "archive": "Cargando chats anteriores…",
       "calendar": "Cargando calendario…",
       "chat": "Cargando chat…",
       "settings": "Cargando ajustes…"
@@ -1365,7 +1358,6 @@
     },
     "views": {
       "activityReview": "Revisión de actividades",
-      "archive": "Chats anteriores",
       "calendar": "Calendario",
       "chat": "Entrenador",
       "settings": "Ajustes"
@@ -1485,9 +1477,29 @@
       "syncingTitle": "Sincronizando tu historial de entrenamiento…"
     },
     "history": {
-      "failure": "El historial de conversación no está disponible temporalmente.",
-      "loadEarlier": "Cargar mensajes anteriores",
-      "retry": "Reintentar cargar el historial"
+      "failure": "No se pudieron cargar los mensajes anteriores.",
+      "retry": "Intentar de nuevo",
+      "beforePlan": "Antes del plan",
+      "jumpToLatest": "Ir a lo más reciente",
+      "loading": "Cargando mensajes anteriores…",
+      "migrationFailed": "Tus mensajes anteriores no se pudieron trasladar a esta versión. Siguen en este ordenador.",
+      "migrationRetrying": "Trasladando tus mensajes anteriores…",
+      "noPlan": "Sin plan",
+      "start": "Inicio de tu conversación con tu entrenador",
+      "today": "Hoy · {{date}}",
+      "trainingWeek": "Semana de entrenamiento {{week}} · {{range}}",
+      "yesterday": "Ayer · {{date}}"
+    },
+    "jump": {
+      "failed": "No se pudo cargar este mes.",
+      "footer": "Un punto marca un día con mensajes.",
+      "loading": "Cargando días…",
+      "nextMonth": "Mes siguiente",
+      "open": "Ir a una fecha",
+      "previousMonth": "Mes anterior",
+      "today": "{{date}}, hoy",
+      "withMessages": "{{date}}, tiene mensajes",
+      "withMessagesToday": "{{date}}, tiene mensajes, hoy"
     },
     "notice": {
       "attachmentFailure": "No se pudo actualizar ese adjunto. Se conserva el borrador de tu mensaje.",
@@ -1866,6 +1878,18 @@
       "title": "Mensajes en cola",
       "waitingForRetry": "Se enviará cuando reintentes o descartes el mensaje anterior."
     },
+    "search": {
+      "count": "{{index}} de {{total}}",
+      "done": "Listo",
+      "failed": "No se pudo buscar",
+      "field": "Busca en tu conversación",
+      "next": "Resultado siguiente",
+      "none": "Sin resultados",
+      "open": "Buscar en la conversación",
+      "openHint": "Buscar ({{shortcut}})",
+      "placeholder": "Buscar",
+      "previous": "Resultado anterior"
+    },
     "slashPopup": {
       "choose": "elegir",
       "close": "cerrar",
@@ -1947,6 +1971,102 @@
       "reviewDraft": "Revisar borrador",
       "showContext": "Mostrar contexto de entrenamiento",
       "title": "Entrenador"
+    },
+    "card": {
+      "answerFailed": "No se pudo guardar tu respuesta. Inténtalo de nuevo.",
+      "duration": {
+        "hoursCompact": "{{hours}} h",
+        "hoursMinutes": "{{hours}} h {{minutes}} min",
+        "hoursMinutesCompact": "{{hours}} h {{minutes}}",
+        "minutes": "{{minutes}} min"
+      },
+      "rideDebrief": {
+        "eyebrow": "Resumen de la salida · {{time}}",
+        "untitled": "Salida",
+        "load": "Carga",
+        "intensity": "Intensidad",
+        "averagePower": "Potencia media",
+        "averageHeartRate": "FC media",
+        "open": "Abrir revisión de actividades"
+      },
+      "morningCheck": {
+        "eyebrow": "Revisión matutina · {{time}}",
+        "title": "{{workout}} hoy: {{duration}}",
+        "titleNoDuration": "{{workout}} hoy",
+        "hrv": "VFC",
+        "hrvValue": "{{ms}} ms · {{change}}",
+        "hrvMs": "{{ms}} ms",
+        "sleep": "Sueño",
+        "form": "Forma",
+        "restingHeartRate": "FC en reposo",
+        "fallback": "Así estás esta mañana.",
+        "rideAsPlanned": "Hacerla según lo previsto",
+        "makeItEasier": "Hacerla más suave",
+        "receipt": "Según lo previsto · {{workout}}, {{duration}}",
+        "receiptNoDuration": "Según lo previsto · {{workout}}",
+        "easierAsk": "¿Puedes hacer más suave {{workout}} de hoy?",
+        "easierSleepHrv": "He dormido {{sleep}} y mi VFC está un {{percent}} % por debajo de lo habitual.",
+        "easierSleep": "He dormido {{sleep}}.",
+        "easierHrv": "Mi VFC está un {{percent}} % por debajo de lo habitual.",
+        "collapsed": "Revisión matutina · {{day}}"
+      },
+      "workoutChange": {
+        "eyebrow": "Cambio de entrenamiento · necesita tu OK",
+        "title": "{{day}}: {{workout}} pasa a {{duration}}",
+        "row": "{{date}} · {{workout}}",
+        "difference": "{{before}} → {{after}}",
+        "intervals": "Se envía a intervals.icu cuando lo apruebes, para que llegue a tu ciclocomputador.",
+        "approve": "Aprobar",
+        "notNow": "Ahora no",
+        "approved": "Aprobado · {{workout}} del {{day}} dura {{duration}} en intervals.icu",
+        "approvedLocal": "Aprobado · {{workout}} del {{day}} dura {{duration}}",
+        "notApplied": "No aplicado · {{workout}} del {{day}} sigue en {{duration}}"
+      },
+      "dayWorkout": "{{day}} · {{workout}}",
+      "workoutCount": "{{done}} de {{counted}} hechos",
+      "workoutDuration": "{{workout}}, {{duration}}",
+      "missedWorkout": {
+        "eyebrow": "Entrenamiento no realizado · {{time}}",
+        "title": "Ayer: {{workouts}}",
+        "thisWeek": "Esta semana",
+        "next": "Próximo entrenamiento",
+        "body": "No se sincronizó ninguna salida para él. Elige qué hacer y el entrenador ajustará el resto de la semana.",
+        "bodyMany": "No se sincronizó ninguna salida para ellos. Elige qué hacer y el entrenador ajustará el resto de la semana.",
+        "moveIt": "Moverlo",
+        "dropIt": "Quitarlo",
+        "swapIt": "Cambiarlo",
+        "moveDraft": "¿Puedes mover {{workout}} de ayer a otro día de esta semana?",
+        "dropDraft": "Quitemos {{workout}} de ayer. ¿Hay que cambiar el resto de la semana?",
+        "swapDraft": "¿Puedes cambiar {{workout}} de ayer por algo que encaje mejor en esta semana?",
+        "collapsed": "Entrenamiento no realizado · {{day}}"
+      },
+      "weekReview": {
+        "eyebrow": "Repaso de la semana · {{time}}",
+        "workouts": "Entrenamientos",
+        "time": "Tiempo",
+        "timeValue": "{{done}} de {{planned}}",
+        "load": "Carga",
+        "form": "Forma",
+        "formValue": "{{first}} → {{last}}",
+        "nextWeek": "Semana siguiente",
+        "fallback": "Así ha ido tu semana.",
+        "openCalendar": "Abrir Calendario",
+        "askAboutNextWeek": "Preguntar por la semana siguiente",
+        "askDraft": "¿Cómo debería afrontar la semana siguiente?"
+      },
+      "syncProblem": {
+        "eyebrow": "Problema de sincronización · {{time}}",
+        "titleRejected": "intervals.icu ya no acepta tu inicio de sesión",
+        "titleNotSyncing": "intervals.icu no sincroniza desde el {{day}}",
+        "lastGoodSync": "Última sincronización correcta",
+        "lastGoodSyncValue": "{{day}}, {{time}}",
+        "waiting": "En espera",
+        "waitingValue": "Salidas nuevas, bienestar",
+        "body": "No llegan salidas nuevas ni datos de bienestar, así que los resúmenes de salidas y las revisiones matutinas también esperan.",
+        "signInAgain": "Volver a iniciar sesión",
+        "syncNow": "Sincronizar ahora",
+        "receipt": "intervals.icu vuelve a sincronizar · {{time}}"
+      }
     }
   },
   "plan": {

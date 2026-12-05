@@ -601,6 +601,31 @@
         "idleMinutes": "分数を0以上の安全に扱える整数で入力してください。",
         "resetArchiveRetentionDays": "日数を0以上の安全に扱える整数で入力してください。",
         "timezone": "{{timezone}}などの有効なIANAタイムゾーンを入力してください。"
+      },
+      "history": {
+        "title": "会話履歴",
+        "detail_other": "このコンピュータに{{date}}以降のメッセージ{{messages}}件を保存しています。コーチが記憶した内容は、変更するまで残ります。",
+        "empty": "このコンピュータにはまだ何も保存されていません。コーチが記憶した内容は、変更するまで残ります。",
+        "loading": "メッセージ数を確認中…",
+        "unavailable": "現在、会話履歴を利用できません。",
+        "delete": "履歴を削除…",
+        "busy": "コーチの応答が終わるまでお待ちください",
+        "dialog": {
+          "title": "会話履歴を削除しますか？",
+          "detail": "メッセージ、カード、その添付ファイル、およびそれらについてのコーチの要約は、このコンピュータから削除され、元に戻せません。プラン、ライド、コーチが記憶した内容は残ります。",
+          "legend": "削除",
+          "ninetyDays": "90日より前",
+          "oneYear": "1年より前",
+          "everything": "すべて",
+          "confirm": "削除",
+          "deleting": "削除中…"
+        },
+        "result": {
+          "deleted": "履歴を削除しました。",
+          "busy": "コーチがまだ処理中です。終わるまで待ってから、もう一度お試しください。",
+          "migrationIncomplete": "以前のメッセージはまだこのバージョンに移行されていないため、現在は「すべて」のみ削除できます。",
+          "failed": "履歴を削除できませんでした。もう一度お試しください。"
+        }
       }
     },
     "credentials": {
@@ -947,37 +972,6 @@
       }
     }
   },
-  "archive": {
-    "athlete": "あなた",
-    "back": "過去のチャット一覧",
-    "coach": "コーチ",
-    "conversation": "過去の会話",
-    "delete": {
-      "action": "会話を削除",
-      "description": "この過去の会話と元の添付ファイルを、このコンピュータから完全に削除します。インポートしたアクティビティとプランは残ります。",
-      "failure": "削除を完了できませんでした。もう一度お試しください。",
-      "title": "この会話を削除しますか？"
-    },
-    "empty": "過去の会話はまだありません。新しい会話を始めると、以前の会話がここに保存されます。",
-    "emptyConversation": "この会話には表示できるメッセージがありません。",
-    "entryDetail": "{{turnCount}} · {{reason}}",
-    "entryLabel": "{{timestamp}} · {{turnCount}} · {{reason}}",
-    "listFailure": "過去の会話を一時的に利用できません。",
-    "loadEarlier": "以前のメッセージを読み込む",
-    "loading": "過去の会話を読み込み中…",
-    "pageFailure": "この会話を一時的に利用できません。",
-    "readOnly": "過去の会話は閲覧専用です。",
-    "reason": {
-      "explicit": "新しい会話を開始しました",
-      "stale": "しばらく利用がなかったため終了しました"
-    },
-    "retry": "再試行",
-    "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}} {{timezone}}",
-    "title": "過去のチャット",
-    "truncated": "最近の過去の会話のみを表示しています。",
-    "turnCount_other": "{{formattedCount}}件のメッセージ",
-    "unavailable": "この会話は利用できなくなりました。"
-  },
   "setup": {
     "ai": {
       "advanced": "詳細設定",
@@ -1282,7 +1276,6 @@
     "checkingSetup": "セットアップを確認中…",
     "loading": {
       "activityReview": "アクティビティの確認を読み込み中…",
-      "archive": "過去のチャットを読み込み中…",
       "calendar": "カレンダーを読み込み中…",
       "chat": "チャットを読み込み中…",
       "settings": "設定を読み込み中…"
@@ -1355,7 +1348,6 @@
     },
     "views": {
       "activityReview": "アクティビティの確認",
-      "archive": "過去のチャット",
       "calendar": "カレンダー",
       "chat": "コーチ",
       "settings": "設定"
@@ -1475,9 +1467,29 @@
       "syncingTitle": "トレーニング履歴を同期中…"
     },
     "history": {
-      "failure": "会話履歴を一時的に利用できません。",
-      "loadEarlier": "以前のメッセージを読み込む",
-      "retry": "履歴を再読み込み"
+      "failure": "以前のメッセージを読み込めませんでした。",
+      "retry": "再試行",
+      "beforePlan": "プラン開始前",
+      "jumpToLatest": "最新のメッセージへ移動",
+      "loading": "以前のメッセージを読み込み中…",
+      "migrationFailed": "以前のメッセージをこのバージョンに移行できませんでした。メッセージはこのコンピュータに残っています。",
+      "migrationRetrying": "以前のメッセージを移行中…",
+      "noPlan": "プランなし",
+      "start": "コーチとの会話の始まり",
+      "today": "今日 · {{date}}",
+      "trainingWeek": "第{{week}}トレーニング週 · {{range}}",
+      "yesterday": "昨日 · {{date}}"
+    },
+    "jump": {
+      "failed": "この月を読み込めませんでした。",
+      "footer": "点はメッセージがある日を示します。",
+      "loading": "日付を読み込み中…",
+      "nextMonth": "次の月",
+      "open": "日付へ移動",
+      "previousMonth": "前の月",
+      "today": "{{date}}、今日",
+      "withMessages": "{{date}}、メッセージあり",
+      "withMessagesToday": "{{date}}、メッセージあり、今日"
     },
     "notice": {
       "attachmentFailure": "添付ファイルを更新できませんでした。メッセージの下書きは残っています。",
@@ -1850,6 +1862,18 @@
       "title": "送信待ちのメッセージ",
       "waitingForRetry": "前のメッセージを再試行するか破棄すると送信されます。"
     },
+    "search": {
+      "count": "{{index}}/{{total}}件",
+      "done": "完了",
+      "failed": "検索できませんでした",
+      "field": "会話を検索",
+      "next": "次の一致",
+      "none": "一致なし",
+      "open": "会話を検索",
+      "openHint": "検索（{{shortcut}}）",
+      "placeholder": "検索",
+      "previous": "前の一致"
+    },
     "slashPopup": {
       "choose": "選択",
       "close": "閉じる",
@@ -1930,6 +1954,102 @@
       "reviewDraft": "ドラフトを確認",
       "showContext": "トレーニング情報を表示",
       "title": "コーチ"
+    },
+    "card": {
+      "answerFailed": "回答を保存できませんでした。もう一度お試しください。",
+      "duration": {
+        "hoursCompact": "{{hours}}時間",
+        "hoursMinutes": "{{hours}}時間{{minutes}}分",
+        "hoursMinutesCompact": "{{hours}}時間{{minutes}}分",
+        "minutes": "{{minutes}}分"
+      },
+      "rideDebrief": {
+        "eyebrow": "ライドの振り返り · {{time}}",
+        "untitled": "ライド",
+        "load": "負荷",
+        "intensity": "強度",
+        "averagePower": "平均パワー",
+        "averageHeartRate": "平均心拍",
+        "open": "アクティビティの確認を開く"
+      },
+      "morningCheck": {
+        "eyebrow": "朝のチェック · {{time}}",
+        "title": "今日の{{workout}}: {{duration}}",
+        "titleNoDuration": "今日の{{workout}}",
+        "hrv": "HRV",
+        "hrvValue": "{{ms}} ms · {{change}}",
+        "hrvMs": "{{ms}} ms",
+        "sleep": "睡眠",
+        "form": "フォーム",
+        "restingHeartRate": "安静時心拍",
+        "fallback": "今朝のコンディションです。",
+        "rideAsPlanned": "予定どおり走る",
+        "makeItEasier": "軽くする",
+        "receipt": "予定どおり走ります · {{workout}}、{{duration}}",
+        "receiptNoDuration": "予定どおり走ります · {{workout}}",
+        "easierAsk": "今日の{{workout}}を軽くできますか?",
+        "easierSleepHrv": "睡眠は{{sleep}}で、HRVはいつもより{{percent}}%低いです。",
+        "easierSleep": "睡眠は{{sleep}}でした。",
+        "easierHrv": "HRVはいつもより{{percent}}%低いです。",
+        "collapsed": "朝のチェック · {{day}}"
+      },
+      "workoutChange": {
+        "eyebrow": "ワークアウトの変更 · 承認が必要",
+        "title": "{{day}}: {{workout}}が{{duration}}に",
+        "row": "{{date}} · {{workout}}",
+        "difference": "{{before}} → {{after}}",
+        "intervals": "承認するとintervals.icuに送られ、サイクルコンピューターに届きます。",
+        "approve": "承認",
+        "notNow": "今はしない",
+        "approved": "承認済み · {{day}}の{{workout}}はintervals.icuで{{duration}}です",
+        "approvedLocal": "承認済み · {{day}}の{{workout}}は{{duration}}です",
+        "notApplied": "適用されていません · {{day}}の{{workout}}は{{duration}}のままです"
+      },
+      "dayWorkout": "{{day}} · {{workout}}",
+      "workoutCount": "{{counted}}件中{{done}}件完了",
+      "workoutDuration": "{{workout}}、{{duration}}",
+      "missedWorkout": {
+        "eyebrow": "未実施のワークアウト · {{time}}",
+        "title": "昨日: {{workouts}}",
+        "thisWeek": "今週",
+        "next": "次のワークアウト",
+        "body": "このワークアウトのライドは同期されていません。どうするか選ぶと、コーチが今週の残りを調整します。",
+        "bodyMany": "これらのワークアウトのライドは同期されていません。どうするか選ぶと、コーチが今週の残りを調整します。",
+        "moveIt": "移動する",
+        "dropIt": "やめる",
+        "swapIt": "入れ替える",
+        "moveDraft": "昨日の{{workout}}を今週の別の日に移動できますか?",
+        "dropDraft": "昨日の{{workout}}はやめにしましょう。今週の残りを変える必要はありますか?",
+        "swapDraft": "昨日の{{workout}}を、今週にもっと合う内容に入れ替えられますか?",
+        "collapsed": "未実施のワークアウト · {{day}}"
+      },
+      "weekReview": {
+        "eyebrow": "週の振り返り · {{time}}",
+        "workouts": "ワークアウト",
+        "time": "時間",
+        "timeValue": "{{planned}}中{{done}}",
+        "load": "負荷",
+        "form": "フォーム",
+        "formValue": "{{first}} → {{last}}",
+        "nextWeek": "翌週",
+        "fallback": "今週の結果です。",
+        "openCalendar": "カレンダーを開く",
+        "askAboutNextWeek": "翌週について聞く",
+        "askDraft": "翌週はどう取り組めばいいですか?"
+      },
+      "syncProblem": {
+        "eyebrow": "同期の問題 · {{time}}",
+        "titleRejected": "intervals.icuがサインインを受け付けなくなりました",
+        "titleNotSyncing": "intervals.icuは{{day}}から同期していません",
+        "lastGoodSync": "最後に成功した同期",
+        "lastGoodSyncValue": "{{day}}、{{time}}",
+        "waiting": "待機中",
+        "waitingValue": "新しいライド、ウェルネス",
+        "body": "新しいライドとウェルネスのデータが届いていないため、ライドの振り返りと朝のチェックも待機しています。",
+        "signInAgain": "もう一度サインイン",
+        "syncNow": "今すぐ同期",
+        "receipt": "intervals.icuが再び同期しています · {{time}}"
+      }
     }
   },
   "plan": {

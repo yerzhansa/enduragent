@@ -73,10 +73,14 @@ interface AuthBridge {
   onOpenSettings(listener: unknown): () => void;
   getDaemonConnection(failedGeneration?: number): Promise<unknown>;
   initialSetupStatusSettled(input: unknown): Promise<unknown>;
-  getTranscriptPage(input: unknown): Promise<unknown>;
-  listArchivedConversations(): Promise<unknown>;
-  deleteArchivedConversation(boundaryRef: unknown): Promise<unknown>;
-  getArchivedTranscriptPage(input: unknown): Promise<unknown>;
+  getTimelinePage(input: unknown, ...args: unknown[]): Promise<unknown>;
+  searchTimeline(input: unknown, ...args: unknown[]): Promise<unknown>;
+  listTimelineDays(input: unknown, ...args: unknown[]): Promise<unknown>;
+  answerCoachCard(input: unknown, ...args: unknown[]): Promise<unknown>;
+  getConversationHistory(...args: unknown[]): Promise<unknown>;
+  deleteConversationHistory(scope: unknown, ...args: unknown[]): Promise<unknown>;
+  getConversationMigration(...args: unknown[]): Promise<unknown>;
+  retryConversationMigration(...args: unknown[]): Promise<unknown>;
   getPlanningReadModel(): Promise<unknown>;
   credentialStatuses(): Promise<unknown>;
   credentialRecoveryStatus(): Promise<unknown>;
@@ -141,22 +145,6 @@ interface AuthBridge {
   setStartAtLogin(enabled: unknown, ...args: unknown[]): Promise<unknown>;
   onUpdateState(listener: (state: unknown) => void): () => void;
   submitAthleteFeedback(input: unknown): Promise<unknown>;
-}
-
-function validTranscriptCursor(): string {
-  const bytes = Buffer.alloc(114);
-  bytes[0] = 1;
-  return bytes.toString("base64url");
-}
-
-const BOUNDARY_REF = "b".repeat(64);
-
-function validArchivedCursor(): string {
-  const bytes = Buffer.alloc(114);
-  bytes[0] = 2;
-  bytes[1] = 1;
-  bytes.fill(0xcd, 34, 66);
-  return bytes.toString("base64url");
 }
 
 const chatGptSelection = {
@@ -400,19 +388,21 @@ describe("desktop preload ChatGPT auth", () => {
         "claudeCliStatus",
         "credentialStatuses",
         "credentialRecoveryStatus",
-        "deleteArchivedConversation",
+        "deleteConversationHistory",
         "deleteCredential",
         "disableTelegram",
         "enableTelegram",
         "exportTrainingFile",
         "getUpdateState",
         "getDaemonConnection",
-        "getTranscriptPage",
+        "getTimelinePage",
+        "answerCoachCard",
+        "getConversationHistory",
+        "getConversationMigration",
         "getPlanningReadModel",
         "initialSetupStatusSettled",
-        "listArchivedConversations",
         "listTelegramAllowedSenders",
-        "getArchivedTranscriptPage",
+        "listTimelineDays",
         "llmConfiguration",
         "checkForUpdates",
         "onChatgptLoginProgress",
@@ -439,8 +429,10 @@ describe("desktop preload ChatGPT auth", () => {
         "reopenOpenRouterSignIn",
         "restartToUpdate",
         "resetAllCredentials",
+        "retryConversationMigration",
         "retryCredentialRecovery",
         "retryFailedCredentials",
+        "searchTimeline",
         "setAppearance",
         "setStartAtLogin",
         "signInWithIntervals",
@@ -1353,76 +1345,139 @@ describe("desktop preload ChatGPT auth", () => {
     });
   });
 
-  it("validates and copies strict bounded transcript pages", async () => {
-    const cursor = validTranscriptCursor();
+  it("validates and copies strict timeline pages", async () => {
     const response = {
       schemaVersion: 1,
       status: "page",
-      turns: [
+      items: [
         {
-          turnId: "turn-1",
-          completedAt: "1998-07-06T00:00:00.000Z",
-          athleteText: "a",
-          coachText: "b",
-          attachments: [
-            {
-              attachmentId: "attachment-1",
-              displayName: "training-notes.txt",
-              kind: "document",
-              extension: "txt",
-            },
-          ],
+          seq: 4,
+          localDay: "1998-07-06",
+          entry: {
+            kind: "turn",
+            turnId: "turn-1",
+            completedAt: "1998-07-06T00:00:00.000Z",
+            athleteText: "Show Tuesday",
+            coachText: "Tempo builder",
+            planReference: { kind: "workout_detail", planId: "plan-1", workoutId: "workout-1" },
+            attachments: [
+              {
+                attachmentId: "attachment-1",
+                displayName: "training-notes.txt",
+                kind: "document",
+                extension: "txt",
+              },
+            ],
+          },
         },
       ],
-      nextCursor: cursor,
+      reachedStart: false,
+      reachedEnd: true,
     };
     mocks.invoke.mockResolvedValueOnce(response);
 
-    const page = await bridge.getTranscriptPage({ cursor: null, limit: 25 });
+    const page = await bridge.getTimelinePage({ anchor: { kind: "before", seq: 9 }, limit: 25 });
 
     expect(page).toEqual(response);
     expect(page).not.toBe(response);
-    expect(mocks.invoke).toHaveBeenCalledWith("desktop:get-transcript-page", {
-      cursor: null,
+    expect(mocks.invoke).toHaveBeenCalledWith("desktop:get-timeline-page", {
+      anchor: { kind: "before", seq: 9 },
       limit: 25,
     });
+
+    mocks.invoke.mockResolvedValueOnce({ schemaVersion: 1, status: "restart-required" });
+    await expect(
+      bridge.getTimelinePage({ anchor: { kind: "latest" }, limit: 25 }),
+    ).resolves.toEqual({ schemaVersion: 1, status: "restart-required" });
   });
 
-  it("validates decision-aware transcript pages with typed Plan references", async () => {
-    const turn = {
-      turnId: "turn-1",
-      completedAt: "1998-07-06T00:00:00.000Z",
-      athleteText: "Show Tuesday",
-      coachText: "Tempo builder",
-      planReference: { kind: "workout_detail", planId: "plan-1", workoutId: "workout-1" },
+  it("validates coach search and month-day requests and copies their answers", async () => {
+    const found = {
+      schemaVersion: 1,
+      status: "results",
+      total: 2,
+      firstIndex: 0,
+      matches: [{ seq: 4, localDay: "1998-07-06" }],
     };
-    const response = {
-      schemaVersion: 2,
-      status: "page",
-      turns: [turn],
-      entries: [{ kind: "turn", ...turn }],
-      nextCursor: null,
-    };
-    mocks.invoke.mockResolvedValueOnce(response);
-
-    await expect(bridge.getTranscriptPage({ cursor: null, limit: 25 })).resolves.toEqual(response);
-
-    mocks.invoke.mockResolvedValueOnce({
-      ...response,
-      turns: [
-        { ...turn, planReference: { ...turn.planReference, markup: "<button>Apply</button>" } },
-      ],
-      entries: [
-        {
-          kind: "turn",
-          ...turn,
-          planReference: { ...turn.planReference, markup: "<button>Apply</button>" },
-        },
-      ],
+    mocks.invoke.mockResolvedValueOnce(found);
+    const result = await bridge.searchTimeline({ query: "knee", limit: 10 });
+    expect(result).toEqual(found);
+    expect(result).not.toBe(found);
+    expect(mocks.invoke).toHaveBeenCalledWith("desktop:search-timeline", {
+      query: "knee",
+      limit: 10,
     });
-    await expect(bridge.getTranscriptPage({ cursor: null, limit: 25 })).rejects.toBeInstanceOf(
+
+    const days = {
+      schemaVersion: 1,
+      month: "1998-07",
+      days: ["1998-07-06"],
+      firstDay: "1998-06-02",
+      today: "1998-07-18",
+    };
+    mocks.invoke.mockResolvedValueOnce(days);
+    await expect(bridge.listTimelineDays({ month: "1998-07" })).resolves.toEqual(days);
+    expect(mocks.invoke).toHaveBeenLastCalledWith("desktop:list-timeline-days", {
+      month: "1998-07",
+    });
+    mocks.invoke.mockClear();
+
+    const search = bridge.searchTimeline as (...input: unknown[]) => Promise<unknown>;
+    const listDays = bridge.listTimelineDays as (...input: unknown[]) => Promise<unknown>;
+    for (const call of [
+      () => search({ query: "", limit: 10 }),
+      () => search({ query: "knee", limit: 51 }),
+      () => search({ query: "knee", limit: 10, chatId: "telegram:1" }),
+      () => search({ query: "knee", limit: 10 }, {}),
+      () => listDays({ month: "1998-7" }),
+      () => listDays(null),
+    ]) {
+      await expect(call()).rejects.toBeInstanceOf(TypeError);
+    }
+    expect(mocks.invoke).not.toHaveBeenCalled();
+
+    mocks.invoke.mockResolvedValueOnce({ ...found, matches: [{ seq: 4, text: "knee" }] });
+    await expect(bridge.searchTimeline({ query: "knee", limit: 10 })).rejects.toBeInstanceOf(
       TypeError,
     );
+  });
+
+  it("sends one typed card answer and refuses free text before IPC", async () => {
+    const answered = {
+      schemaVersion: 1,
+      status: "answered",
+      item: {
+        seq: 5,
+        localDay: "1998-07-06",
+        entry: {
+          kind: "card-resolved",
+          recordedAt: "1998-07-06T07:00:00.000Z",
+          cardId: "card:morning-check:1998-07-06",
+          resolution: { answer: "ride-as-planned" },
+        },
+      },
+    };
+    mocks.invoke.mockResolvedValueOnce(answered);
+
+    await expect(
+      bridge.answerCoachCard({ answer: "ride-as-planned", localDay: "1998-07-06" }),
+    ).resolves.toEqual(answered);
+    expect(mocks.invoke).toHaveBeenCalledWith("desktop:answer-coach-card", {
+      answer: "ride-as-planned",
+      localDay: "1998-07-06",
+    });
+
+    mocks.invoke.mockClear();
+    for (const args of [
+      [{ answer: "ride-as-planned", localDay: "1998-07-06", text: "Easier please" }],
+      [{ answer: "make-it-easier", localDay: "1998-07-06" }],
+      [{ answer: "ride-as-planned", localDay: "1998-07-06" }, {}],
+    ]) {
+      await expect(
+        (bridge.answerCoachCard as (...input: unknown[]) => Promise<unknown>)(...args),
+      ).rejects.toBeInstanceOf(TypeError);
+    }
+    expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
   it("validates and copies the Planning-owned read model", async () => {
@@ -1442,212 +1497,164 @@ describe("desktop preload ChatGPT auth", () => {
     await expect(bridge.getPlanningReadModel()).rejects.toBeInstanceOf(TypeError);
   });
 
-  it("rejects malformed transcript requests before IPC and redacts malformed responses", async () => {
-    for (const request of [
-      null,
-      {},
-      { cursor: null, limit: 0 },
-      { cursor: null, limit: 51 },
-      { cursor: "a".repeat(152), limit: 10 },
-      { cursor: null, limit: 10, path: "/private/transcript" },
+  it("rejects malformed timeline requests before IPC and redacts malformed responses", async () => {
+    for (const args of [
+      [null],
+      [{}],
+      [{ cursor: null, limit: 25 }],
+      [{ anchor: { kind: "latest" }, limit: 0 }],
+      [{ anchor: { kind: "latest" }, limit: 51 }],
+      [{ anchor: { kind: "before", seq: -1 }, limit: 25 }],
+      [{ anchor: { kind: "latest" }, limit: 25, path: "/private/timeline" }],
+      [{ anchor: { kind: "latest" }, limit: 25 }, {}],
     ]) {
-      await expect(bridge.getTranscriptPage(request)).rejects.toBeInstanceOf(TypeError);
+      await expect(
+        (bridge.getTimelinePage as (...input: unknown[]) => Promise<unknown>)(...args),
+      ).rejects.toBeInstanceOf(TypeError);
     }
     expect(mocks.invoke).not.toHaveBeenCalled();
 
+    const turn = {
+      kind: "turn",
+      turnId: "turn-1",
+      completedAt: "1998-07-06T00:00:00.000Z",
+      athleteText: "a",
+      coachText: "b",
+    };
     for (const response of [
+      { schemaVersion: 1, status: "restart-required", items: [] },
       {
         schemaVersion: 1,
-        status: "restart-required",
-        turns: [],
-        nextCursor: validTranscriptCursor(),
+        status: "page",
+        items: [],
+        reachedStart: true,
+        reachedEnd: true,
+        timelinePath: "/private/timeline",
       },
       {
         schemaVersion: 1,
         status: "page",
-        turns: [],
-        nextCursor: null,
-        transcriptPath: "/private/transcript",
+        items: [{ seq: 1, localDay: "1998-07-06", entry: { ...turn, completedAt: "soon" } }],
+        reachedStart: true,
+        reachedEnd: true,
       },
       {
         schemaVersion: 1,
         status: "page",
-        turns: [
+        items: [
           {
-            turnId: "turn-1",
-            completedAt: "not-a-timestamp",
-            athleteText: "a",
-            coachText: "b",
-          },
-        ],
-        nextCursor: null,
-      },
-      {
-        schemaVersion: 1,
-        status: "page",
-        turns: [
-          {
-            turnId: "turn-1",
-            completedAt: "1998-07-06T00:00:00.000Z",
-            athleteText: "a",
-            coachText: "b",
-            attachments: [
-              {
-                attachmentId: "attachment-1",
-                displayName: "ride.fit",
-                kind: "activity",
-                extension: "fit",
-                sourcePath: "/private/ride.fit",
+            seq: 1,
+            localDay: "1998-07-06",
+            entry: {
+              ...turn,
+              planReference: {
+                kind: "workout_detail",
+                planId: "plan-1",
+                workoutId: "workout-1",
+                markup: "<button>Apply</button>",
               },
-            ],
+            },
           },
         ],
-        nextCursor: null,
-      },
-    ]) {
-      mocks.invoke.mockResolvedValueOnce(response);
-      await expect(bridge.getTranscriptPage({ cursor: null, limit: 10 })).rejects.toBeInstanceOf(
-        TypeError,
-      );
-    }
-  });
-
-  it("validates and copies archived conversation lists and archived pages", async () => {
-    const list = {
-      schemaVersion: 1,
-      conversations: [
-        {
-          boundaryRef: BOUNDARY_REF,
-          boundaryAt: "1998-07-06T00:00:00.000Z",
-          reason: "explicit-reset",
-          turnCount: 3,
-        },
-      ],
-      truncated: false,
-    };
-    const cursor = validArchivedCursor();
-    const archivedPage = {
-      schemaVersion: 1,
-      status: "page",
-      turns: [
-        {
-          turnId: "turn-1",
-          completedAt: "1998-07-06T00:00:00.000Z",
-          athleteText: "a",
-          coachText: "b",
-        },
-      ],
-      nextCursor: cursor,
-    };
-    mocks.invoke.mockResolvedValueOnce(list).mockResolvedValueOnce(archivedPage);
-
-    const listed = await bridge.listArchivedConversations();
-    expect(listed).toEqual(list);
-    expect(listed).not.toBe(list);
-    const paged = await bridge.getArchivedTranscriptPage({
-      boundaryRef: BOUNDARY_REF,
-      cursor,
-      limit: 25,
-    });
-    expect(paged).toEqual(archivedPage);
-    expect(mocks.invoke.mock.calls).toEqual([
-      ["desktop:list-archived-conversations"],
-      ["desktop:get-archived-transcript-page", { boundaryRef: BOUNDARY_REF, cursor, limit: 25 }],
-    ]);
-  });
-
-  it("rejects malformed archive requests before IPC and redacts malformed archive responses", async () => {
-    for (const request of [
-      null,
-      {},
-      { boundaryRef: BOUNDARY_REF, cursor: null, limit: 0 },
-      { boundaryRef: BOUNDARY_REF, cursor: null, limit: 51 },
-      { boundaryRef: BOUNDARY_REF.toUpperCase(), cursor: null, limit: 25 },
-      { boundaryRef: BOUNDARY_REF, cursor: validTranscriptCursor(), limit: 25 },
-      { cursor: null, limit: 25 },
-      { boundaryRef: BOUNDARY_REF, cursor: null, limit: 25, path: "/private/transcript" },
-    ]) {
-      await expect(bridge.getArchivedTranscriptPage(request)).rejects.toBeInstanceOf(TypeError);
-    }
-    expect(mocks.invoke).not.toHaveBeenCalled();
-
-    for (const response of [
-      { schemaVersion: 1, conversations: [], truncated: true },
-      {
-        schemaVersion: 1,
-        conversations: [
-          {
-            boundaryRef: BOUNDARY_REF,
-            boundaryAt: "1998-07-06T00:00:00.000Z",
-            reason: "idle-reset",
-            turnCount: 1,
-          },
-        ],
-        truncated: false,
+        reachedStart: true,
+        reachedEnd: true,
       },
       {
         schemaVersion: 1,
-        conversations: [
+        status: "page",
+        items: [
           {
-            boundaryRef: BOUNDARY_REF,
-            boundaryAt: "1998-07-06T00:00:00.000Z",
-            reason: "explicit-reset",
-            turnCount: 1,
+            seq: 1,
+            localDay: "1998-07-06",
+            entry: {
+              ...turn,
+              attachments: [
+                {
+                  attachmentId: "attachment-1",
+                  displayName: "ride.fit",
+                  kind: "activity",
+                  extension: "fit",
+                  sourcePath: "/private/ride.fit",
+                },
+              ],
+            },
           },
         ],
-        truncated: false,
-        transcriptPath: "/private/transcript",
+        reachedStart: true,
+        reachedEnd: true,
       },
     ]) {
       mocks.invoke.mockResolvedValueOnce(response);
-      await expect(bridge.listArchivedConversations()).rejects.toBeInstanceOf(TypeError);
+      await expect(
+        bridge.getTimelinePage({ anchor: { kind: "latest" }, limit: 10 }),
+      ).rejects.toBeInstanceOf(TypeError);
     }
+  });
 
+  it("validates conversation history counts, deletion, and the move status at both sides of IPC", async () => {
     mocks.invoke.mockResolvedValueOnce({
       schemaVersion: 1,
-      status: "page",
-      turns: [],
-      nextCursor: validTranscriptCursor(),
+      messages: 12,
+      firstLocalDay: "1998-03-01",
     });
-    await expect(
-      bridge.getArchivedTranscriptPage({ boundaryRef: BOUNDARY_REF, cursor: null, limit: 25 }),
-    ).rejects.toBeInstanceOf(TypeError);
-  });
-
-  it("validates archived conversation deletion at both sides of IPC", async () => {
-    const deleted = { schemaVersion: 1, status: "deleted" };
-    mocks.invoke.mockResolvedValueOnce(deleted);
-
-    const result = await bridge.deleteArchivedConversation(BOUNDARY_REF);
-    expect(result).toEqual(deleted);
-    expect(result).not.toBe(deleted);
-    expect(mocks.invoke).toHaveBeenCalledWith("desktop:delete-archived-conversation", {
-      boundaryRef: BOUNDARY_REF,
+    await expect(bridge.getConversationHistory()).resolves.toEqual({
+      schemaVersion: 1,
+      messages: 12,
+      firstLocalDay: "1998-03-01",
     });
+    expect(mocks.invoke).toHaveBeenLastCalledWith("desktop:get-conversation-history");
+
+    mocks.invoke.mockResolvedValueOnce({ schemaVersion: 1, status: "deleted", deletedEntries: 3 });
+    await expect(bridge.deleteConversationHistory("older-than-90-days")).resolves.toEqual({
+      schemaVersion: 1,
+      status: "deleted",
+      deletedEntries: 3,
+    });
+    expect(mocks.invoke).toHaveBeenLastCalledWith("desktop:delete-conversation-history", {
+      scope: "older-than-90-days",
+    });
+
+    mocks.invoke.mockResolvedValueOnce({ schemaVersion: 1, status: "failed", failureCode: "io" });
+    await expect(bridge.getConversationMigration()).resolves.toEqual({
+      schemaVersion: 1,
+      status: "failed",
+      failureCode: "io",
+    });
+    mocks.invoke.mockResolvedValueOnce({ schemaVersion: 1, status: "done" });
+    await expect(bridge.retryConversationMigration()).resolves.toEqual({
+      schemaVersion: 1,
+      status: "done",
+    });
+    expect(mocks.invoke).toHaveBeenLastCalledWith("desktop:retry-conversation-migration");
 
     mocks.invoke.mockClear();
-    for (const boundaryRef of [BOUNDARY_REF.toUpperCase(), "a".repeat(63), "z".repeat(64), null]) {
-      await expect(bridge.deleteArchivedConversation(boundaryRef)).rejects.toBeInstanceOf(
-        TypeError,
-      );
-    }
-    await expect(
-      (bridge.deleteArchivedConversation as (...args: unknown[]) => Promise<unknown>)(
-        BOUNDARY_REF,
-        "extra",
-      ),
-    ).rejects.toBeInstanceOf(TypeError);
+    await expect(bridge.deleteConversationHistory("older-than-a-week")).rejects.toBeInstanceOf(
+      TypeError,
+    );
+    await expect(bridge.deleteConversationHistory("everything", {})).rejects.toBeInstanceOf(
+      TypeError,
+    );
+    await expect(bridge.getConversationHistory({})).rejects.toBeInstanceOf(TypeError);
+    await expect(bridge.retryConversationMigration(true)).rejects.toBeInstanceOf(TypeError);
     expect(mocks.invoke).not.toHaveBeenCalled();
 
-    for (const response of [
-      { schemaVersion: 2, status: "deleted" },
-      { schemaVersion: 1, status: "missing" },
-      { schemaVersion: 1, status: "not-found", path: "/private/transcript" },
-    ]) {
+    for (const [call, response] of [
+      [
+        () => bridge.getConversationHistory(),
+        { schemaVersion: 1, messages: -1, firstLocalDay: null },
+      ],
+      [
+        () => bridge.getConversationHistory(),
+        { schemaVersion: 1, messages: 1, firstLocalDay: null, path: "/private" },
+      ],
+      [
+        () => bridge.deleteConversationHistory("everything"),
+        { schemaVersion: 1, status: "deleted" },
+      ],
+      [() => bridge.getConversationMigration(), { schemaVersion: 1, status: "failed" }],
+    ] as const) {
       mocks.invoke.mockResolvedValueOnce(response);
-      await expect(bridge.deleteArchivedConversation(BOUNDARY_REF)).rejects.toBeInstanceOf(
-        TypeError,
-      );
+      await expect(call()).rejects.toBeInstanceOf(TypeError);
     }
   });
 

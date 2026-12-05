@@ -1,0 +1,335 @@
+import type {
+  MissedWorkoutCard,
+  SyncProblemCard,
+  WeekReviewCard,
+} from "@enduragent/coach-contract";
+import { act, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_CHAT_SURFACE } from "../src/state/chat-slice";
+import { READY_ONBOARDING } from "../src/state/onboarding-slice";
+import { useEnduragentStore } from "../src/state/store";
+import {
+  cardItem,
+  publishTimeline,
+  renderTimeline,
+  resolvedItem,
+  stubCardActions,
+} from "./coach-cards-harness";
+
+const PLAN_ID = `${"0".repeat(25)}P`;
+
+function localIso(day: number, hour: number, minute = 0): string {
+  return new Date(1998, 2, day, hour, minute).toISOString();
+}
+
+const MISSED: MissedWorkoutCard = {
+  cardType: "missed-workout",
+  localDay: "1998-03-10",
+  workouts: [
+    { planWorkoutId: `${"0".repeat(24)}11`, name: "Threshold intervals", durationS: 4_500 },
+  ],
+  week: { done: 1, counted: 2 },
+  next: { localDay: "1998-03-12", name: "Tempo", durationS: 3_600 },
+  actions: ["move-it", "drop-it", "swap-it"],
+};
+
+const MISSED_ITEM = cardItem(
+  1,
+  "card:missed-workout:1998-03-10",
+  { ...MISSED },
+  {
+    localDay: "1998-03-11",
+    recordedAt: localIso(11, 7, 10),
+  },
+);
+
+const REVIEW: WeekReviewCard = {
+  cardType: "week-review",
+  planId: PLAN_ID,
+  week: 1,
+  startDay: "1998-03-09",
+  endDay: "1998-03-15",
+  facts: {
+    workouts: { done: 2, counted: 3 },
+    time: { doneS: 3_900, plannedS: 10_800 },
+    load: 104,
+    form: { first: -8, last: -14 },
+  },
+  nextWeek: {
+    startDay: "1998-03-16",
+    workouts: [
+      { localDay: "1998-03-17", name: "Threshold 4 × 8 min", durationS: 4_500 },
+      { localDay: "1998-03-21", name: "Long ride", durationS: 9_000 },
+    ],
+  },
+  body: "A solid week. Saturday’s long ride matters most next.",
+  actions: ["open-calendar", "ask-about-next-week"],
+};
+
+const REVIEW_ITEM = cardItem(
+  2,
+  `card:week-review:${PLAN_ID}:1`,
+  { ...REVIEW },
+  {
+    localDay: "1998-03-16",
+    recordedAt: localIso(16, 7, 5),
+  },
+);
+
+const PROBLEM: SyncProblemCard = {
+  cardType: "sync-problem",
+  cause: "sign-in-rejected",
+  lastGoodSyncAt: localIso(9, 6),
+};
+
+const PROBLEM_ID = "card:sync-problem:889430400000";
+
+function problemItem(card: SyncProblemCard) {
+  return cardItem(
+    3,
+    PROBLEM_ID,
+    { ...card },
+    {
+      localDay: "1998-03-11",
+      recordedAt: localIso(11, 8, 30),
+    },
+  );
+}
+
+let actions = stubCardActions();
+
+function liveSignIn(rejected: boolean): void {
+  useEnduragentStore.setState({
+    intervalsSignInRejected: rejected,
+    onboarding: {
+      ...READY_ONBOARDING,
+      wizard: {
+        ...READY_ONBOARDING.wizard,
+        credentialStatus: {
+          ...READY_ONBOARDING.wizard.credentialStatus,
+          "intervals-icu": "configured",
+        },
+      },
+    },
+  });
+}
+
+function factValue(card: HTMLElement, label: string): Element | null {
+  return within(card).getByText(label).nextElementSibling;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(1998, 2, 11, 9, 0));
+  actions = stubCardActions();
+  useEnduragentStore.setState({
+    activeView: "chat",
+    chat: EMPTY_CHAT_SURFACE,
+    coachCardActions: actions,
+    planLibrary: { status: "unavailable", value: null },
+  });
+  liveSignIn(false);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("the missed workout card", () => {
+  it("shows yesterday's workout, the week so far and the next workout, and each button fills a draft", async () => {
+    const user = userEvent.setup();
+    publishTimeline([MISSED_ITEM]);
+    renderTimeline();
+
+    const card = screen.getByRole("region", {
+      name: "Yesterday: Threshold intervals, 1 h 15 min",
+    });
+    expect(within(card).getByText("Missed workout · 7:10")).toBeInTheDocument();
+    expect(factValue(card, "This week")).toHaveTextContent("1 of 2 done");
+    expect(factValue(card, "Next workout")).toHaveTextContent("Thu · Tempo, 1 h 0 min");
+    expect(
+      within(card).getByText(
+        "No ride synced for it. Choose what to do, and the coach adjusts the rest of the week.",
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(within(card).getByRole("button", { name: "Move it" }));
+    await user.click(within(card).getByRole("button", { name: "Drop it" }));
+    await user.click(within(card).getByRole("button", { name: "Swap it" }));
+    expect(actions.askCoach.mock.calls).toEqual([
+      ["Can you move yesterday’s Threshold intervals to another day this week?"],
+      ["Let’s drop yesterday’s Threshold intervals. Does the rest of the week need to change?"],
+      ["Can you swap yesterday’s Threshold intervals for something that fits this week better?"],
+    ]);
+    expect(actions.answer).not.toHaveBeenCalled();
+  });
+
+  it("lists every workout missed yesterday and leaves out facts it has no value for", async () => {
+    const user = userEvent.setup();
+    publishTimeline([
+      cardItem(
+        1,
+        "card:missed-workout:1998-03-10",
+        {
+          ...MISSED,
+          workouts: [
+            ...MISSED.workouts,
+            { planWorkoutId: `${"0".repeat(24)}12`, name: "Core", durationS: null },
+          ],
+          week: null,
+          next: null,
+        },
+        { localDay: "1998-03-11", recordedAt: localIso(11, 7, 10) },
+      ),
+    ]);
+    renderTimeline();
+
+    const card = screen.getByRole("region", {
+      name: "Yesterday: Threshold intervals, 1 h 15 min · Core",
+    });
+    expect(within(card).queryByText("This week")).not.toBeInTheDocument();
+    expect(within(card).queryByText("Next workout")).not.toBeInTheDocument();
+    expect(within(card).getByText(/^No ride synced for them\./u)).toBeInTheDocument();
+    await user.click(within(card).getByRole("button", { name: "Move it" }));
+    expect(actions.askCoach).toHaveBeenCalledWith(
+      "Can you move yesterday’s Threshold intervals and Core to another day this week?",
+    );
+  });
+
+  it("collapses to one line once the day it was shown ends", () => {
+    vi.setSystemTime(new Date(1998, 2, 12, 0, 5));
+    publishTimeline([MISSED_ITEM]);
+    renderTimeline();
+
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    const line = screen.getByText("Missed workout · Tue 10 Mar");
+    expect(line.closest("[data-coach-card-receipt]")).toHaveAttribute(
+      "data-coach-card-receipt",
+      "missed-workout",
+    );
+    expect(screen.queryByRole("button", { name: "Move it" })).not.toBeInTheDocument();
+  });
+});
+
+describe("the week review card", () => {
+  it("shows the week's facts, next week's longest workouts and the coach's note", async () => {
+    vi.setSystemTime(new Date(1998, 2, 16, 9, 0));
+    const user = userEvent.setup();
+    publishTimeline([REVIEW_ITEM]);
+    renderTimeline();
+
+    const card = screen.getByRole("region", { name: "Training Week 1 · 9–15 Mar" });
+    expect(within(card).getByText("Week review · 7:05")).toBeInTheDocument();
+    for (const [label, value] of [
+      ["Workouts", "2 of 3 done"],
+      ["Time", "1 h 05 of 3 h"],
+      ["Load", "104"],
+      ["Form", "-8 → -14"],
+    ] as const) {
+      expect(factValue(card, label)).toHaveTextContent(value);
+    }
+    const nextWeek = within(card).getByRole("list", { name: "Next week" });
+    expect(
+      within(nextWeek)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Tue · Threshold 4 × 8 min1 h 15 min", "Sat · Long ride2 h 30 min"]);
+    expect(within(card).getByText(REVIEW.body ?? "")).toBeInTheDocument();
+
+    await user.click(within(card).getByRole("button", { name: "Open Calendar" }));
+    expect(actions.openCalendarWeek).toHaveBeenCalledWith(19980316);
+    await user.click(within(card).getByRole("button", { name: "Ask about next week" }));
+    expect(actions.askCoach).toHaveBeenCalledWith("How should I approach next week?");
+  });
+
+  it("shows the fixed line when the writer gave no note, and leaves out missing facts", () => {
+    vi.setSystemTime(new Date(1998, 2, 16, 9, 0));
+    publishTimeline([
+      cardItem(
+        2,
+        `card:week-review:${PLAN_ID}:1`,
+        {
+          ...REVIEW,
+          facts: { workouts: null, time: null, load: 104, form: null },
+          nextWeek: { startDay: "1998-03-16", workouts: [] },
+          body: null,
+        },
+        { localDay: "1998-03-16", recordedAt: localIso(16, 7, 5) },
+      ),
+    ]);
+    renderTimeline();
+
+    const card = screen.getByRole("region", { name: "Training Week 1 · 9–15 Mar" });
+    expect(within(card).getByText("Here’s how your week went.")).toBeInTheDocument();
+    expect(within(card).queryByText("Workouts")).not.toBeInTheDocument();
+    expect(within(card).queryByText("Form")).not.toBeInTheDocument();
+    expect(within(card).queryByRole("list", { name: "Next week" })).not.toBeInTheDocument();
+  });
+});
+
+describe("the sync problem card", () => {
+  it("asks the athlete to sign in again when intervals.icu rejected the sign-in", async () => {
+    const user = userEvent.setup();
+    publishTimeline([problemItem(PROBLEM)]);
+    renderTimeline();
+
+    const card = screen.getByRole("region", {
+      name: "intervals.icu stopped accepting your sign-in",
+    });
+    expect(within(card).getByText("Sync problem · 8:30")).toBeInTheDocument();
+    expect(factValue(card, "Last good sync")).toHaveTextContent("Mon 9 Mar, 6:00");
+    expect(factValue(card, "Waiting")).toHaveTextContent("New rides, wellness");
+    expect(
+      within(card).getByText(
+        "New rides and wellness aren’t arriving, so ride debriefs and morning checks wait too.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "Sync now" })).not.toBeInTheDocument();
+    await user.click(within(card).getByRole("button", { name: "Sign in again" }));
+    expect(actions.signInAgain).toHaveBeenCalledOnce();
+  });
+
+  it("offers Sync now for a plain failure and switches to Sign in again once the sign-in is rejected", async () => {
+    const user = userEvent.setup();
+    publishTimeline([problemItem({ ...PROBLEM, cause: "not-syncing" })]);
+    renderTimeline();
+
+    const card = screen.getByRole("region", {
+      name: "intervals.icu hasn’t synced since Mon 9 Mar",
+    });
+    await user.click(within(card).getByRole("button", { name: "Sync now" }));
+    expect(actions.syncNow).toHaveBeenCalledOnce();
+
+    act(() => liveSignIn(true));
+    const rejected = screen.getByRole("region", {
+      name: "intervals.icu stopped accepting your sign-in",
+    });
+    expect(within(rejected).getByRole("button", { name: "Sign in again" })).toBeEnabled();
+    expect(within(rejected).queryByRole("button", { name: "Sync now" })).not.toBeInTheDocument();
+  });
+
+  it("turns into its receipt, at the time of the good sync, once intervals.icu syncs again", () => {
+    publishTimeline([
+      problemItem(PROBLEM),
+      resolvedItem(
+        4,
+        PROBLEM_ID,
+        { answer: "synced-again" },
+        {
+          localDay: "1998-03-11",
+          recordedAt: localIso(11, 9, 14),
+        },
+      ),
+    ]);
+    renderTimeline();
+
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    const receipt = screen.getByText("intervals.icu is syncing again · 9:14");
+    expect(receipt.closest("[data-coach-card-receipt]")).toHaveAttribute(
+      "data-coach-card-receipt",
+      "sync-problem",
+    );
+    expect(screen.queryByRole("button", { name: "Sign in again" })).not.toBeInTheDocument();
+  });
+});

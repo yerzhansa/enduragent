@@ -15,6 +15,16 @@ import {
 import { describeLanguage, type LanguageResolution } from "@enduragent/i18n";
 import type { EngineHostPorts, LanguageResolverPort } from "./host-ports.js";
 import { LLM } from "./llm.js";
+import {
+  MORNING_CHECK_MAX_CHARS,
+  morningCheckPrompt,
+  type MorningCheckWriterFacts,
+} from "./morning-check-prompt.js";
+import {
+  WEEK_REVIEW_MAX_CHARS,
+  weekReviewPrompt,
+  type WeekReviewWriterFacts,
+} from "./week-review-prompt.js";
 import type { RidePlanDetail } from "./planning/planned-done.js";
 import type { LanguageModelPort } from "./sport.js";
 
@@ -147,9 +157,23 @@ export interface CoachTextPrompt {
   readonly prompt: string;
 }
 
+export type { MorningCheckFact, MorningCheckWriterFacts } from "./morning-check-prompt.js";
+export type { WeekReviewWorkout, WeekReviewWriterFacts } from "./week-review-prompt.js";
+
 export interface CoachTextWriterPort {
   writeCoachText(facts: CoachTextFacts, signal: AbortSignal): Promise<string>;
 }
+
+export interface MorningCheckWriterPort {
+  writeMorningCheck(facts: MorningCheckWriterFacts, signal: AbortSignal): Promise<string>;
+}
+
+export interface WeekReviewWriterPort {
+  writeWeekReview(facts: WeekReviewWriterFacts, signal: AbortSignal): Promise<string>;
+}
+
+export interface CoachWritersPort
+  extends CoachTextWriterPort, MorningCheckWriterPort, WeekReviewWriterPort {}
 
 export class CoachTextWriteError extends Error {
   readonly code: "no-text" | "too-long";
@@ -349,35 +373,53 @@ export function coachTextPrompt(
 export function createCoachTextWriter(input: {
   readonly model: LanguageModelPort;
   readonly language: LanguageResolverPort;
-}): CoachTextWriterPort {
+  readonly memory?: () => string;
+}): CoachWritersPort {
+  const write = async (
+    prompt: (language: LanguageResolution) => CoachTextPrompt,
+    maxChars: number,
+    signal: AbortSignal,
+  ): Promise<string> => {
+    const language = await input.language.resolveFor({
+      chatId: COACH_TEXT_CHAT_ID,
+      athleteText: "",
+    });
+    const result = await input.model.generate({
+      ...prompt(language),
+      caller: "coach-text",
+      maxSteps: 1,
+      deadlineMs: COACH_TEXT_DEADLINE_MS,
+      signal,
+    });
+    const text = result.text.trim();
+    if (result.toolCalls.length > 0 || result.finishReason !== "stop" || text.length === 0) {
+      throw new CoachTextWriteError("no-text");
+    }
+    if (text.length > maxChars) throw new CoachTextWriteError("too-long");
+    return text;
+  };
   return {
-    async writeCoachText(facts, signal) {
-      const language = await input.language.resolveFor({
-        chatId: COACH_TEXT_CHAT_ID,
-        athleteText: "",
-      });
-      const { system, prompt } = coachTextPrompt(facts, language);
-      const result = await input.model.generate({
-        system,
-        prompt,
-        caller: "coach-text",
-        maxSteps: 1,
-        deadlineMs: COACH_TEXT_DEADLINE_MS,
+    writeCoachText: (facts, signal) =>
+      write((language) => coachTextPrompt(facts, language), COACH_TEXT_MAX_CHARS, signal),
+    writeMorningCheck: (facts, signal) =>
+      write(
+        (language) => morningCheckPrompt(facts, input.memory?.() ?? "", language),
+        MORNING_CHECK_MAX_CHARS,
         signal,
-      });
-      const text = result.text.trim();
-      if (result.toolCalls.length > 0 || result.finishReason !== "stop" || text.length === 0) {
-        throw new CoachTextWriteError("no-text");
-      }
-      if (text.length > COACH_TEXT_MAX_CHARS) throw new CoachTextWriteError("too-long");
-      return text;
-    },
+      ),
+    writeWeekReview: (facts, signal) =>
+      write(
+        (language) => weekReviewPrompt(facts, input.memory?.() ?? "", language),
+        WEEK_REVIEW_MAX_CHARS,
+        signal,
+      ),
   };
 }
 
-export function createCoachTextModelWriter(ports: EngineHostPorts): CoachTextWriterPort {
+export function createCoachTextModelWriter(ports: EngineHostPorts): CoachWritersPort {
   return createCoachTextWriter({
     model: new LLM(ports.config, ports, ports.config.models.chat),
     language: ports.language,
+    memory: () => ports.memory.readMemory(),
   });
 }

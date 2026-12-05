@@ -708,7 +708,7 @@ for (const appearance of [
   });
 }
 
-test("preserves ordinary Chat and Past chats during creation", async ({ playwright }) => {
+test("preserves ordinary Chat and its saved history during creation", async ({ playwright }) => {
   const scenario = await launch(playwright, {
     width: 1180,
     height: 820,
@@ -732,14 +732,10 @@ test("preserves ordinary Chat and Past chats during creation", async ({ playwrig
     await expect(composer).toBeEnabled();
     await expect(composer).toHaveValue("Keep this ordinary Chat draft.");
     const creation = await scenario.backend.inspect();
-    await navigation.getByRole("button", { name: "Past chats", exact: true }).click();
-    await scenario.page.locator("button.archive-entry").click();
-    await expect(scenario.page.getByText(historyText, { exact: true }).last()).toBeVisible();
-    await expect(
-      scenario.page.getByRole("main", { name: "Past chats" }).getByRole("combobox"),
-    ).toHaveCount(0);
+    await navigation.getByRole("button", { name: "Calendar", exact: true }).click();
     await navigation.getByRole("button", { name: "Coach", exact: true }).click();
     expect(await scenario.backend.inspect()).toEqual(creation);
+    await expect(scenario.page.getByText(historyText, { exact: true })).toBeVisible();
     await expect(composer).toHaveValue("Keep this ordinary Chat draft.");
     await relaunch(scenario, playwright);
     await expect(scenario.page.getByText(historyText, { exact: true })).toBeVisible();

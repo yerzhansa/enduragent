@@ -605,6 +605,32 @@
         "idleMinutes": "Indtast et sikkert helt antal minutter, 0 eller mere.",
         "resetArchiveRetentionDays": "Indtast et sikkert helt antal dage, 0 eller mere.",
         "timezone": "Indtast en gyldig IANA-tidszone, f.eks. {{timezone}}."
+      },
+      "history": {
+        "title": "Samtalehistorik",
+        "detail_one": "Gemt på denne computer: {{messages}} besked siden {{date}}. Det, træneren har gemt i hukommelsen, bliver, indtil du ændrer det.",
+        "detail_other": "Gemt på denne computer: {{messages}} beskeder siden {{date}}. Det, træneren har gemt i hukommelsen, bliver, indtil du ændrer det.",
+        "empty": "Der er endnu ikke gemt noget på denne computer. Det, træneren har gemt i hukommelsen, bliver, indtil du ændrer det.",
+        "loading": "Tæller dine beskeder…",
+        "unavailable": "Samtalehistorikken er ikke tilgængelig lige nu.",
+        "delete": "Slet historik…",
+        "busy": "Vent, til træneren er færdig",
+        "dialog": {
+          "title": "Slet samtalehistorik?",
+          "detail": "Beskeder, kort, deres vedhæftede filer og trænerens opsummeringer af dem fjernes fra denne computer og kan ikke hentes tilbage. Din træningsplan, dine ture og det, træneren har gemt i hukommelsen, bliver.",
+          "legend": "Slet",
+          "ninetyDays": "Ældre end 90 dage",
+          "oneYear": "Ældre end 1 år",
+          "everything": "Alt",
+          "confirm": "Slet",
+          "deleting": "Sletter…"
+        },
+        "result": {
+          "deleted": "Historikken er slettet.",
+          "busy": "Træneren arbejder stadig. Vent, til den er færdig, og prøv derefter igen.",
+          "migrationIncomplete": "Dine tidligere beskeder er endnu ikke flyttet over i denne version, så lige nu kan kun »Alt« slettes.",
+          "failed": "Historikken kunne ikke slettes. Prøv igen."
+        }
       }
     },
     "credentials": {
@@ -951,38 +977,6 @@
     },
     "title": "Indstillinger"
   },
-  "archive": {
-    "athlete": "Du",
-    "back": "Alle tidligere chats",
-    "coach": "Træner",
-    "conversation": "Tidligere samtale",
-    "delete": {
-      "action": "Slet samtale",
-      "description": "Dette fjerner denne tidligere samtale og dens oprindelige vedhæftede filer permanent fra denne computer. Importerede aktiviteter og din træningsplan bliver bevaret.",
-      "failure": "Sletningen kunne ikke fuldføres. Prøv igen for at afslutte den.",
-      "title": "Slet denne samtale?"
-    },
-    "empty": "Ingen tidligere samtaler endnu. Når du starter en ny samtale, bliver den gamle gemt her.",
-    "emptyConversation": "Denne samtale har ingen læsbare beskeder.",
-    "entryDetail": "{{turnCount}} · {{reason}}",
-    "entryLabel": "{{timestamp}} · {{turnCount}} · {{reason}}",
-    "listFailure": "Tidligere samtaler er midlertidigt utilgængelige.",
-    "loadEarlier": "Indlæs tidligere beskeder",
-    "loading": "Indlæser tidligere samtaler…",
-    "pageFailure": "Denne samtale er midlertidigt utilgængelig.",
-    "readOnly": "Tidligere samtaler kan kun læses.",
-    "reason": {
-      "explicit": "Du startede en ny samtale",
-      "stale": "Lukket efter en pause"
-    },
-    "retry": "Prøv igen",
-    "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}} {{timezone}}",
-    "title": "Tidligere chats",
-    "truncated": "Kun de seneste tidligere samtaler vises.",
-    "turnCount_one": "{{formattedCount}} besked",
-    "turnCount_other": "{{formattedCount}} beskeder",
-    "unavailable": "Denne samtale er ikke længere tilgængelig."
-  },
   "setup": {
     "ai": {
       "advanced": "Avanceret",
@@ -1288,7 +1282,6 @@
     "checkingSetup": "Kontrollerer opsætning…",
     "loading": {
       "activityReview": "Indlæser aktivitetsgennemgang…",
-      "archive": "Indlæser tidligere chats…",
       "calendar": "Indlæser kalender…",
       "chat": "Indlæser chat…",
       "settings": "Indlæser indstillinger…"
@@ -1365,7 +1358,6 @@
     },
     "views": {
       "activityReview": "Aktivitetsgennemgang",
-      "archive": "Tidligere chats",
       "calendar": "Kalender",
       "chat": "Træner",
       "settings": "Indstillinger"
@@ -1485,9 +1477,29 @@
       "syncingTitle": "Synkroniserer din træningshistorik…"
     },
     "history": {
-      "failure": "Samtalehistorikken er midlertidigt utilgængelig.",
-      "loadEarlier": "Indlæs tidligere beskeder",
-      "retry": "Prøv at indlæse historikken igen"
+      "failure": "Tidligere beskeder kunne ikke indlæses.",
+      "retry": "Prøv igen",
+      "beforePlan": "Før træningsplanen",
+      "jumpToLatest": "Gå til nyeste",
+      "loading": "Indlæser tidligere beskeder…",
+      "migrationFailed": "Dine tidligere beskeder kunne ikke flyttes over i denne version. De er stadig på denne computer.",
+      "migrationRetrying": "Flytter dine tidligere beskeder…",
+      "noPlan": "Ingen træningsplan",
+      "start": "Starten på din samtale med din træner",
+      "today": "I dag · {{date}}",
+      "trainingWeek": "Træningsuge {{week}} · {{range}}",
+      "yesterday": "I går · {{date}}"
+    },
+    "jump": {
+      "failed": "Denne måned kunne ikke indlæses.",
+      "footer": "En prik markerer en dag med beskeder.",
+      "loading": "Indlæser dage…",
+      "nextMonth": "Næste måned",
+      "open": "Gå til en dato",
+      "previousMonth": "Forrige måned",
+      "today": "{{date}}, i dag",
+      "withMessages": "{{date}}, har beskeder",
+      "withMessagesToday": "{{date}}, har beskeder, i dag"
     },
     "notice": {
       "attachmentFailure": "Vi kunne ikke opdatere den vedhæftede fil. Din beskedkladde bliver bevaret.",
@@ -1866,6 +1878,18 @@
       "title": "Beskeder i kø",
       "waitingForRetry": "Sendes, når du prøver den tidligere besked igen eller kasserer den."
     },
+    "search": {
+      "count": "{{index}} af {{total}}",
+      "done": "Færdig",
+      "failed": "Kunne ikke søge",
+      "field": "Søg i din samtale",
+      "next": "Næste resultat",
+      "none": "Ingen resultater",
+      "open": "Søg i samtalen",
+      "openHint": "Søg ({{shortcut}})",
+      "placeholder": "Søg",
+      "previous": "Forrige resultat"
+    },
     "slashPopup": {
       "choose": "vælg",
       "close": "luk",
@@ -1947,6 +1971,102 @@
       "reviewDraft": "Gennemgå udkast",
       "showContext": "Vis træningskontekst",
       "title": "Træner"
+    },
+    "card": {
+      "answerFailed": "Dit svar kunne ikke gemmes. Prøv igen.",
+      "duration": {
+        "hoursCompact": "{{hours}} t",
+        "hoursMinutes": "{{hours}} t {{minutes}} min",
+        "hoursMinutesCompact": "{{hours}} t {{minutes}}",
+        "minutes": "{{minutes}} min"
+      },
+      "rideDebrief": {
+        "eyebrow": "Turopsummering · {{time}}",
+        "untitled": "Tur",
+        "load": "Belastning",
+        "intensity": "Intensitet",
+        "averagePower": "Gns. effekt",
+        "averageHeartRate": "Gns. puls",
+        "open": "Åbn aktivitetsgennemgang"
+      },
+      "morningCheck": {
+        "eyebrow": "Morgentjek · {{time}}",
+        "title": "{{workout}} i dag: {{duration}}",
+        "titleNoDuration": "{{workout}} i dag",
+        "hrv": "HRV",
+        "hrvValue": "{{ms}} ms · {{change}}",
+        "hrvMs": "{{ms}} ms",
+        "sleep": "Søvn",
+        "form": "Form",
+        "restingHeartRate": "Hvilepuls",
+        "fallback": "Sådan ser du ud her til morgen.",
+        "rideAsPlanned": "Kør som planlagt",
+        "makeItEasier": "Gør det lettere",
+        "receipt": "Kører som planlagt · {{workout}}, {{duration}}",
+        "receiptNoDuration": "Kører som planlagt · {{workout}}",
+        "easierAsk": "Kan du gøre dagens {{workout}} lettere?",
+        "easierSleepHrv": "Jeg sov {{sleep}}, og min HRV er {{percent}} % under det normale.",
+        "easierSleep": "Jeg sov {{sleep}}.",
+        "easierHrv": "Min HRV er {{percent}} % under det normale.",
+        "collapsed": "Morgentjek · {{day}}"
+      },
+      "workoutChange": {
+        "eyebrow": "Ændring af træning · kræver dit OK",
+        "title": "{{day}}: {{workout}} bliver {{duration}}",
+        "row": "{{date}} · {{workout}}",
+        "difference": "{{before}} → {{after}}",
+        "intervals": "Sendes til intervals.icu, når du godkender, så din cykelcomputer får den.",
+        "approve": "Godkend",
+        "notNow": "Ikke nu",
+        "approved": "Godkendt · {{workout}} {{day}} er {{duration}} på intervals.icu",
+        "approvedLocal": "Godkendt · {{workout}} {{day}} er {{duration}}",
+        "notApplied": "Ikke anvendt · {{workout}} {{day}} forbliver {{duration}}"
+      },
+      "dayWorkout": "{{day}} · {{workout}}",
+      "workoutCount": "{{done}} af {{counted}} gennemført",
+      "workoutDuration": "{{workout}}, {{duration}}",
+      "missedWorkout": {
+        "eyebrow": "Mistet træning · {{time}}",
+        "title": "I går: {{workouts}}",
+        "thisWeek": "Denne uge",
+        "next": "Næste træning",
+        "body": "Ingen tur er synkroniseret for den. Vælg, hvad du vil gøre, så tilpasser træneren resten af ugen.",
+        "bodyMany": "Ingen tur er synkroniseret for dem. Vælg, hvad du vil gøre, så tilpasser træneren resten af ugen.",
+        "moveIt": "Flyt den",
+        "dropIt": "Drop den",
+        "swapIt": "Byt den",
+        "moveDraft": "Kan du flytte gårsdagens {{workout}} til en anden dag i denne uge?",
+        "dropDraft": "Lad os droppe gårsdagens {{workout}}. Skal resten af ugen ændres?",
+        "swapDraft": "Kan du bytte gårsdagens {{workout}} ud med noget, der passer bedre ind i denne uge?",
+        "collapsed": "Mistet træning · {{day}}"
+      },
+      "weekReview": {
+        "eyebrow": "Ugeopsummering · {{time}}",
+        "workouts": "Træninger",
+        "time": "Tid",
+        "timeValue": "{{done}} af {{planned}}",
+        "load": "Belastning",
+        "form": "Form",
+        "formValue": "{{first}} → {{last}}",
+        "nextWeek": "Næste uge",
+        "fallback": "Sådan gik din uge.",
+        "openCalendar": "Åbn Kalender",
+        "askAboutNextWeek": "Spørg om næste uge",
+        "askDraft": "Hvordan skal jeg gribe næste uge an?"
+      },
+      "syncProblem": {
+        "eyebrow": "Synkroniseringsproblem · {{time}}",
+        "titleRejected": "intervals.icu accepterer ikke længere dit login",
+        "titleNotSyncing": "intervals.icu har ikke synkroniseret siden {{day}}",
+        "lastGoodSync": "Seneste vellykkede synkronisering",
+        "lastGoodSyncValue": "{{day}}, {{time}}",
+        "waiting": "Venter",
+        "waitingValue": "Nye ture, velvære",
+        "body": "Nye ture og velværedata kommer ikke ind, så turopsummeringer og morgentjek venter også.",
+        "signInAgain": "Log ind igen",
+        "syncNow": "Synkroniser nu",
+        "receipt": "intervals.icu synkroniserer igen · {{time}}"
+      }
     }
   },
   "plan": {

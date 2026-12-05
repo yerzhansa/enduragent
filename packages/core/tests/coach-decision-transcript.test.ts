@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { writeSync } from "node:fs";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -14,6 +15,14 @@ function makeDataDir(): string {
   const path = mkdtempSync(join(tmpdir(), "decision-transcript-"));
   roots.push(path);
   return path;
+}
+
+function transcriptKinds(dataDir: string, chatId: string): string[] {
+  const digest = createHash("sha256").update(chatId, "utf8").digest("hex");
+  return readFileSync(join(dataDir, "transcripts", `${digest}.jsonl`), "utf8")
+    .trimEnd()
+    .split("\n")
+    .map((line) => (JSON.parse(line) as { kind: string }).kind);
 }
 
 function unanswered(decisionId = "decision-1") {
@@ -48,7 +57,8 @@ afterEach(() => {
 
 describe("TranscriptStore coach decisions", () => {
   it("persists lifecycle entries in order and makes terminal writes idempotent", () => {
-    const store = new TranscriptStore(makeDataDir());
+    const dataDir = makeDataDir();
+    const store = new TranscriptStore(dataDir);
     const requested = {
       decision: unanswered(),
       turnId: "turn-decision",
@@ -176,32 +186,15 @@ describe("TranscriptStore coach decisions", () => {
       }),
     ).toThrow(/immutable/);
 
-    const page = store.readCurrentConversationPage("desktop", { cursor: null, limit: 10 });
-    expect(page.schemaVersion).toBe(2);
-    if (page.schemaVersion !== 2) throw new Error("Expected decision transcript page.");
-    expect(page.entries.map((entry) => entry.kind)).toEqual([
+    expect(transcriptKinds(dataDir, "desktop")).toEqual([
       "decision-requested",
       "decision-answered",
       "decision-continuation-completed",
     ]);
-    expect(page.entries.at(-1)).toMatchObject({
-      turnId: "turn-2",
-      coachText: "I kept tomorrow easy and protected the weekend.",
-      completedAt: "2026-08-24T00:04:00.000Z",
-    });
-
-    const bounded = store.readCurrentConversationPage("desktop", { cursor: null, limit: 1 });
-    expect(bounded.schemaVersion).toBe(2);
-    if (bounded.schemaVersion !== 2) throw new Error("Expected decision transcript page.");
-    expect(bounded.entries.map((entry) => entry.kind)).toEqual([
-      "decision-requested",
-      "decision-answered",
-      "decision-continuation-completed",
-    ]);
-    expect(bounded.nextCursor).toBeNull();
+    expect(new TranscriptStore(dataDir).getDecision("desktop", "decision-1")).toEqual(completed);
   });
 
-  it("abandons an unanswered decision before reset and exposes it in the archive", () => {
+  it("abandons an unanswered decision before the reset boundary", () => {
     const dataDir = makeDataDir();
     const store = new ConversationStore(
       new ChatStore(dataDir),
@@ -221,18 +214,10 @@ describe("TranscriptStore coach decisions", () => {
       reason: "explicit-reset",
     });
 
-    const page = store.readArchivedConversationPage("desktop", RESET_ID, {
-      cursor: null,
-      limit: 10,
-    });
-    expect(page.schemaVersion).toBe(2);
-    if (page.schemaVersion !== 2) throw new Error("Expected decision transcript page.");
-    expect(page.entries.map((entry) => entry.kind)).toEqual([
+    expect(transcriptKinds(dataDir, "desktop")).toEqual([
       "decision-requested",
       "decision-abandoned",
-    ]);
-    expect(store.listArchivedConversations("desktop").conversations).toMatchObject([
-      { boundaryRef: RESET_ID, turnCount: 1 },
+      "conversation-boundary",
     ]);
     expect(store.getDecision("desktop")).toBeNull();
   });
@@ -272,15 +257,10 @@ describe("TranscriptStore coach decisions", () => {
 
     const recovered = new ConversationStore(new ChatStore(dataDir), new TranscriptStore(dataDir));
     expect(recovered.getDecision("desktop")).toBeNull();
-    const page = recovered.readArchivedConversationPage("desktop", RESET_ID, {
-      cursor: null,
-      limit: 10,
-    });
-    expect(page.schemaVersion).toBe(2);
-    if (page.schemaVersion !== 2) throw new Error("Expected decision transcript page.");
-    expect(page.entries.map((entry) => entry.kind)).toEqual([
+    expect(transcriptKinds(dataDir, "desktop")).toEqual([
       "decision-requested",
       "decision-abandoned",
+      "conversation-boundary",
     ]);
   });
 });

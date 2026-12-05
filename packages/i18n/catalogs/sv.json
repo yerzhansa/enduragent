@@ -605,6 +605,32 @@
         "idleMinutes": "Ange ett säkert heltalsvärde för antal minuter, minst 0.",
         "resetArchiveRetentionDays": "Ange ett säkert heltalsvärde för antal dagar, minst 0.",
         "timezone": "Ange en giltig IANA-tidszon, till exempel {{timezone}}."
+      },
+      "history": {
+        "title": "Samtalshistorik",
+        "detail_one": "Sparat på den här datorn: {{messages}} meddelande sedan {{date}}. Det som tränaren har sparat i minnet finns kvar tills du ändrar det.",
+        "detail_other": "Sparat på den här datorn: {{messages}} meddelanden sedan {{date}}. Det som tränaren har sparat i minnet finns kvar tills du ändrar det.",
+        "empty": "Inget är sparat på den här datorn än. Det som tränaren har sparat i minnet finns kvar tills du ändrar det.",
+        "loading": "Räknar dina meddelanden…",
+        "unavailable": "Samtalshistoriken är inte tillgänglig just nu.",
+        "delete": "Ta bort historik…",
+        "busy": "Vänta tills tränaren är klar",
+        "dialog": {
+          "title": "Ta bort samtalshistoriken?",
+          "detail": "Meddelanden, kort, deras bilagor och tränarens sammanfattningar av dem tas bort från den här datorn och kan inte återställas. Din plan, dina cykelturer och det som tränaren har sparat i minnet finns kvar.",
+          "legend": "Ta bort",
+          "ninetyDays": "Äldre än 90 dagar",
+          "oneYear": "Äldre än 1 år",
+          "everything": "Allt",
+          "confirm": "Ta bort",
+          "deleting": "Tar bort…"
+        },
+        "result": {
+          "deleted": "Historiken har tagits bort.",
+          "busy": "Tränaren arbetar fortfarande. Vänta tills den är klar och försök sedan igen.",
+          "migrationIncomplete": "Dina tidigare meddelanden har inte flyttats till den här versionen än, så just nu kan bara ”Allt” tas bort.",
+          "failed": "Historiken kunde inte tas bort. Försök igen."
+        }
       }
     },
     "credentials": {
@@ -951,38 +977,6 @@
       }
     }
   },
-  "archive": {
-    "athlete": "Du",
-    "back": "Alla tidigare chattar",
-    "coach": "Tränare",
-    "conversation": "Tidigare samtal",
-    "delete": {
-      "action": "Ta bort samtal",
-      "description": "Det här tar permanent bort det tidigare samtalet och dess ursprungliga bilagor från den här datorn. Importerade aktiviteter och din plan finns kvar.",
-      "failure": "Borttagningen kunde inte slutföras. Försök igen för att slutföra den.",
-      "title": "Ta bort det här samtalet?"
-    },
-    "empty": "Inga tidigare samtal än. När du startar ett nytt samtal sparas det gamla här.",
-    "emptyConversation": "Det här samtalet har inga läsbara meddelanden.",
-    "entryDetail": "{{turnCount}} · {{reason}}",
-    "entryLabel": "{{timestamp}} · {{turnCount}} · {{reason}}",
-    "listFailure": "Tidigare samtal är tillfälligt otillgängliga.",
-    "loadEarlier": "Läs in äldre meddelanden",
-    "loading": "Läser in tidigare samtal…",
-    "pageFailure": "Det här samtalet är tillfälligt otillgängligt.",
-    "readOnly": "Tidigare samtal går bara att läsa.",
-    "reason": {
-      "explicit": "Du startade ett nytt samtal",
-      "stale": "Avslutades efter en paus"
-    },
-    "retry": "Försök igen",
-    "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}} {{timezone}}",
-    "title": "Tidigare chattar",
-    "truncated": "Endast de senaste tidigare samtalen visas.",
-    "turnCount_one": "{{formattedCount}} meddelande",
-    "turnCount_other": "{{formattedCount}} meddelanden",
-    "unavailable": "Det här samtalet är inte längre tillgängligt."
-  },
   "setup": {
     "ai": {
       "advanced": "Avancerat",
@@ -1288,7 +1282,6 @@
     "checkingSetup": "Kontrollerar konfigurationen…",
     "loading": {
       "activityReview": "Läser in aktivitetsgranskningen…",
-      "archive": "Läser in tidigare chattar…",
       "calendar": "Läser in kalendern…",
       "chat": "Läser in chatten…",
       "settings": "Läser in inställningar…"
@@ -1365,7 +1358,6 @@
     },
     "views": {
       "activityReview": "Aktivitetsgranskning",
-      "archive": "Tidigare chattar",
       "calendar": "Kalender",
       "chat": "Tränare",
       "settings": "Inställningar"
@@ -1485,9 +1477,29 @@
       "syncingTitle": "Synkroniserar din träningshistorik…"
     },
     "history": {
-      "failure": "Samtalshistoriken är tillfälligt otillgänglig.",
-      "loadEarlier": "Läs in tidigare meddelanden",
-      "retry": "Försök läsa in historiken igen"
+      "failure": "Tidigare meddelanden kunde inte läsas in.",
+      "retry": "Försök igen",
+      "beforePlan": "Före planen",
+      "jumpToLatest": "Gå till senaste",
+      "loading": "Läser in tidigare meddelanden…",
+      "migrationFailed": "Dina tidigare meddelanden kunde inte flyttas till den här versionen. De finns kvar på den här datorn.",
+      "migrationRetrying": "Flyttar dina tidigare meddelanden…",
+      "noPlan": "Ingen plan",
+      "start": "Början på ditt samtal med din tränare",
+      "today": "I dag · {{date}}",
+      "trainingWeek": "Träningsvecka {{week}} · {{range}}",
+      "yesterday": "I går · {{date}}"
+    },
+    "jump": {
+      "failed": "Den här månaden kunde inte läsas in.",
+      "footer": "En prick markerar en dag med meddelanden.",
+      "loading": "Läser in dagar…",
+      "nextMonth": "Nästa månad",
+      "open": "Gå till ett datum",
+      "previousMonth": "Föregående månad",
+      "today": "{{date}}, i dag",
+      "withMessages": "{{date}}, har meddelanden",
+      "withMessagesToday": "{{date}}, har meddelanden, i dag"
     },
     "notice": {
       "attachmentFailure": "Bilagan kunde inte uppdateras. Ditt meddelandeutkast finns kvar.",
@@ -1866,6 +1878,18 @@
       "title": "Köade meddelanden",
       "waitingForRetry": "Skickas när du försöker skicka det tidigare meddelandet igen eller kastar det."
     },
+    "search": {
+      "count": "{{index}} av {{total}}",
+      "done": "Klar",
+      "failed": "Det gick inte att söka",
+      "field": "Sök i ditt samtal",
+      "next": "Nästa träff",
+      "none": "Inga träffar",
+      "open": "Sök i samtalet",
+      "openHint": "Sök ({{shortcut}})",
+      "placeholder": "Sök",
+      "previous": "Föregående träff"
+    },
     "slashPopup": {
       "choose": "välj",
       "close": "stäng",
@@ -1947,6 +1971,102 @@
       "reviewDraft": "Granska utkast",
       "showContext": "Visa träningsunderlag",
       "title": "Tränare"
+    },
+    "card": {
+      "answerFailed": "Ditt svar kunde inte sparas. Försök igen.",
+      "duration": {
+        "hoursCompact": "{{hours}} h",
+        "hoursMinutes": "{{hours}} h {{minutes}} min",
+        "hoursMinutesCompact": "{{hours}} h {{minutes}}",
+        "minutes": "{{minutes}} min"
+      },
+      "rideDebrief": {
+        "eyebrow": "Turgenomgång · {{time}}",
+        "untitled": "Cykeltur",
+        "load": "Belastning",
+        "intensity": "Intensitet",
+        "averagePower": "Medeleffekt",
+        "averageHeartRate": "Medelpuls",
+        "open": "Öppna aktivitetsgranskning"
+      },
+      "morningCheck": {
+        "eyebrow": "Morgonkoll · {{time}}",
+        "title": "{{workout}} i dag: {{duration}}",
+        "titleNoDuration": "{{workout}} i dag",
+        "hrv": "HRV",
+        "hrvValue": "{{ms}} ms · {{change}}",
+        "hrvMs": "{{ms}} ms",
+        "sleep": "Sömn",
+        "form": "Form",
+        "restingHeartRate": "Vilopuls",
+        "fallback": "Så här ser du ut i morse.",
+        "rideAsPlanned": "Cykla som planerat",
+        "makeItEasier": "Gör det lättare",
+        "receipt": "Cyklar som planerat · {{workout}}, {{duration}}",
+        "receiptNoDuration": "Cyklar som planerat · {{workout}}",
+        "easierAsk": "Kan du göra dagens {{workout}} lättare?",
+        "easierSleepHrv": "Jag sov {{sleep}} och min HRV är {{percent}} % under det vanliga.",
+        "easierSleep": "Jag sov {{sleep}}.",
+        "easierHrv": "Min HRV är {{percent}} % under det vanliga.",
+        "collapsed": "Morgonkoll · {{day}}"
+      },
+      "workoutChange": {
+        "eyebrow": "Ändrat pass · behöver ditt OK",
+        "title": "{{day}}: {{workout}} blir {{duration}}",
+        "row": "{{date}} · {{workout}}",
+        "difference": "{{before}} → {{after}}",
+        "intervals": "Skickas till intervals.icu när du godkänner, så att din cykeldator får det.",
+        "approve": "Godkänn",
+        "notNow": "Inte nu",
+        "approved": "Godkänt · {{workout}} på {{day}} är {{duration}} på intervals.icu",
+        "approvedLocal": "Godkänt · {{workout}} på {{day}} är {{duration}}",
+        "notApplied": "Inte tillämpat · {{workout}} på {{day}} är kvar på {{duration}}"
+      },
+      "dayWorkout": "{{day}} · {{workout}}",
+      "workoutCount": "{{done}} av {{counted}} klara",
+      "workoutDuration": "{{workout}}, {{duration}}",
+      "missedWorkout": {
+        "eyebrow": "Missat pass · {{time}}",
+        "title": "I går: {{workouts}}",
+        "thisWeek": "Den här veckan",
+        "next": "Nästa pass",
+        "body": "Ingen tur har synkats för det. Välj vad du vill göra, så anpassar coachen resten av veckan.",
+        "bodyMany": "Inga turer har synkats för dem. Välj vad du vill göra, så anpassar coachen resten av veckan.",
+        "moveIt": "Flytta det",
+        "dropIt": "Stryk det",
+        "swapIt": "Byt ut det",
+        "moveDraft": "Kan du flytta gårdagens {{workout}} till en annan dag den här veckan?",
+        "dropDraft": "Vi stryker gårdagens {{workout}}. Behöver resten av veckan ändras?",
+        "swapDraft": "Kan du byta ut gårdagens {{workout}} mot något som passar den här veckan bättre?",
+        "collapsed": "Missat pass · {{day}}"
+      },
+      "weekReview": {
+        "eyebrow": "Veckosammanfattning · {{time}}",
+        "workouts": "Pass",
+        "time": "Tid",
+        "timeValue": "{{done}} av {{planned}}",
+        "load": "Belastning",
+        "form": "Form",
+        "formValue": "{{first}} → {{last}}",
+        "nextWeek": "Nästa vecka",
+        "fallback": "Så här gick din vecka.",
+        "openCalendar": "Öppna Kalender",
+        "askAboutNextWeek": "Fråga om nästa vecka",
+        "askDraft": "Hur ska jag lägga upp nästa vecka?"
+      },
+      "syncProblem": {
+        "eyebrow": "Synkproblem · {{time}}",
+        "titleRejected": "intervals.icu accepterar inte längre din inloggning",
+        "titleNotSyncing": "intervals.icu har inte synkat sedan {{day}}",
+        "lastGoodSync": "Senaste lyckade synk",
+        "lastGoodSyncValue": "{{day}}, {{time}}",
+        "waiting": "Väntar",
+        "waitingValue": "Nya turer, välmående",
+        "body": "Nya turer och välmåendedata kommer inte in, så turgenomgångar och morgonkollar väntar också.",
+        "signInAgain": "Logga in igen",
+        "syncNow": "Synkronisera nu",
+        "receipt": "intervals.icu synkar igen · {{time}}"
+      }
     }
   },
   "training": {

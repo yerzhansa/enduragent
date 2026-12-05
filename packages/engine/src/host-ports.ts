@@ -1,10 +1,12 @@
 import type { WorkoutPreparationPort } from "./workout-change-sets.js";
+import type { ConversationContextPort } from "./agent/conversation-context.js";
 import type {
   AttachmentCapabilitiesReadModel,
   AthleteState,
   ChatAttachmentReference,
   PlanningReadModel,
   PlanReferenceSelection,
+  PlanWorkoutReadModel,
   ChatQueueSnapshot,
   CoachDecisionAnswer,
   CoachDecisionContinuationLineage,
@@ -137,15 +139,19 @@ export interface ChatLineage {
   readonly provenance?: SourceProvenance;
 }
 
+export type MaybePromise<T> = T | Promise<T>;
+
 export interface ChatStorePort {
   hasSession(chatId: string): boolean;
-  load(chatId: string): { messages: ModelMessage[]; lastMessageTime: string | null };
+  readonly conversationContext?: ConversationContextPort;
+  load(chatId: string): MaybePromise<{ messages: ModelMessage[]; lastMessageTime: string | null }>;
   appendTurn(
     chatId: string,
     userContent: string,
     assistantContent: string,
     lineage: ChatLineage,
-  ): void;
+    turnId?: string,
+  ): MaybePromise<void>;
   persistDecisionContext(input: {
     readonly chatId: string;
     readonly decisionId: string;
@@ -155,8 +161,8 @@ export interface ChatStorePort {
     readonly coachText?: string;
     readonly continuationId?: string;
     readonly lineage?: ChatLineage;
-  }): void;
-  overwriteHistory(chatId: string, messages: ModelMessage[]): void;
+  }): MaybePromise<void>;
+  overwriteHistory(chatId: string, messages: ModelMessage[]): MaybePromise<void>;
   resetConversation(
     input: ConversationResetInput,
     options?: { readonly flushPending?: boolean },
@@ -269,8 +275,8 @@ export interface TranscriptCompletedTurnInput {
 export type TranscriptInterruptedTurnInput = TranscriptCompletedTurnInput;
 
 export interface TranscriptWriterPort {
-  appendCompletedTurn(input: TranscriptCompletedTurnInput): void;
-  appendInterruptedTurn?(input: TranscriptInterruptedTurnInput): void;
+  appendCompletedTurn(input: TranscriptCompletedTurnInput): MaybePromise<void>;
+  appendInterruptedTurn?(input: TranscriptInterruptedTurnInput): MaybePromise<void>;
 }
 
 export interface CoachDecisionStorePort {
@@ -281,7 +287,7 @@ export interface CoachDecisionStorePort {
     readonly athleteText: string;
     readonly requestedAt: string;
     readonly planIntakePatch?: PlanIntakePatch;
-  }): CoachDecisionReadModel;
+  }): MaybePromise<CoachDecisionReadModel>;
   answerDecision(input: {
     readonly chatId: string;
     readonly decisionId: string;
@@ -289,12 +295,12 @@ export interface CoachDecisionStorePort {
     readonly consequence: string;
     readonly continuationId: string;
     readonly answeredAt: string;
-  }): CoachDecisionReadModel;
+  }): MaybePromise<CoachDecisionReadModel>;
   skipDecision(input: {
     readonly chatId: string;
     readonly decisionId: string;
     readonly skippedAt: string;
-  }): CoachDecisionReadModel;
+  }): MaybePromise<CoachDecisionReadModel>;
   completeDecisionContinuation(input: {
     readonly chatId: string;
     readonly decisionId: string;
@@ -303,10 +309,13 @@ export interface CoachDecisionStorePort {
     readonly coachText: string;
     readonly lineage: CoachDecisionContinuationLineage;
     readonly completedAt: string;
-  }): CoachDecisionReadModel;
-  getDecision(chatId: string, decisionId?: string): CoachDecisionReadModel | null;
-  getDecisionAthleteText(chatId: string, decisionId: string): string | null;
-  getDecisionPlanIntakePatch?(chatId: string, decisionId: string): PlanIntakePatch | null;
+  }): MaybePromise<CoachDecisionReadModel>;
+  getDecision(chatId: string, decisionId?: string): MaybePromise<CoachDecisionReadModel | null>;
+  getDecisionAthleteText(chatId: string, decisionId: string): MaybePromise<string | null>;
+  getDecisionPlanIntakePatch?(
+    chatId: string,
+    decisionId: string,
+  ): MaybePromise<PlanIntakePatch | null>;
 }
 
 export type ExecSecretRef = {
@@ -360,6 +369,7 @@ export interface AthleteDataReaderPort {
   getActivity(input: { id: string }): Promise<AthleteReadResult<unknown>>;
   getStreams(input: { id: string; keys: readonly string[] }): Promise<AthleteReadResult<unknown>>;
   listCalendar(input: { start: string; end?: string }): Promise<AthleteReadResult<unknown[]>>;
+  listActivityLoads?(input: { start: string; end: string }): Promise<ReadonlyMap<string, number>>;
   freshness(): StoredDataFreshness | undefined;
 }
 
@@ -503,8 +513,17 @@ export interface AthleteStateReaderPort {
   getAthleteState(): Promise<AthleteState>;
 }
 
+export type PlannedWorkoutRow = Pick<
+  PlanWorkoutReadModel,
+  "id" | "dateKey" | "name" | "durationSeconds"
+>;
+
 export interface PlanningReadPort {
   getPlanningReadModel(): Promise<PlanningReadModel>;
+  listPlanWorkouts?(range: {
+    readonly startDateKey: number;
+    readonly endDateKey: number;
+  }): Promise<readonly PlannedWorkoutRow[]>;
 }
 
 export type PlanCreationOpenResult =
@@ -513,6 +532,26 @@ export type PlanCreationOpenResult =
 
 export interface PlanCreationPort {
   open(): Promise<PlanCreationOpenResult>;
+}
+
+export interface ConversationSearchRequest {
+  readonly query: string;
+  readonly from?: string;
+  readonly to?: string;
+  readonly limit: number;
+}
+
+export interface ConversationSearchSnippet {
+  readonly localDay: string;
+  readonly speaker: "athlete" | "coach";
+  readonly text: string;
+}
+
+export interface ConversationSearchPort {
+  search(request: ConversationSearchRequest): Promise<{
+    readonly snippets: readonly ConversationSearchSnippet[];
+    readonly more: boolean;
+  }>;
 }
 
 export interface ReferenceStateSnapshot {
@@ -543,6 +582,7 @@ export interface EngineHostPorts {
   readonly attachmentCapabilities?: AttachmentCapabilitiesPort;
   readonly planningRead?: PlanningReadPort;
   readonly planCreation?: PlanCreationPort;
+  readonly conversationSearch?: ConversationSearchPort;
   readonly transcriptWriter: TranscriptWriterPort;
   readonly coachDecisions?: CoachDecisionStorePort;
   readonly secrets: SecretsPort;

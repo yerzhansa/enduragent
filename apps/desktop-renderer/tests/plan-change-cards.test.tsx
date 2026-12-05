@@ -85,7 +85,12 @@ function stubActions(): ChatActions {
     retry: vi.fn(),
     discardRetry: vi.fn(),
     loadEarlier: vi.fn(),
+    loadLater: vi.fn(),
+    loadTimelineWindow: vi.fn(),
+    searchTimeline: vi.fn(),
+    listTimelineDays: vi.fn(),
     retryHydration: vi.fn(),
+    retryMigration: vi.fn(),
     retryDecision: vi.fn(),
     retryFirstSync: vi.fn(),
     openOpenRouterCredits: vi.fn(),
@@ -120,6 +125,8 @@ const workout: PlanChangeWorkout = {
   guidance: "Ride comfortably",
   power: null,
 };
+const nextWorkout: PlanChangeWorkout = { ...workout, id: "workout-two", date: "1998-09-16" };
+
 function change(patch: Partial<PlanChangeModel> = {}): PlanChangeModel {
   return {
     changeId: "change-pending",
@@ -128,7 +135,10 @@ function change(patch: Partial<PlanChangeModel> = {}): PlanChangeModel {
     status: "pending",
     title: "Limit Wednesday training",
     intent: { kind: "weekday-duration", day: 3, minutes: 30 },
-    diff: [{ workoutId: workout.id, before: workout, after: { ...workout, minutes: 30 } }],
+    diff: [
+      { workoutId: workout.id, before: workout, after: { ...workout, minutes: 30 } },
+      { workoutId: nextWorkout.id, before: nextWorkout, after: { ...nextWorkout, minutes: 30 } },
+    ],
     totals: {
       before: { plan: 1234, weeks: [{ number: 1, minutes: 321 }] },
       after: { plan: 1204, weeks: [{ number: 1, minutes: 291 }] },
@@ -815,24 +825,29 @@ describe("Plan Change cards", () => {
       hydration: {
         status: "ready",
         hasEarlier: false,
+        hasLater: false,
         revision: 1,
         change: "initial",
-        entries: [
+        items: [
           {
-            kind: "turn",
+            kind: "turn" as const,
             turnId: "before",
             completedAt: new Date(beforeTime).toISOString(),
             athleteText: "Earlier question",
             coachText: "Earlier coaching",
           },
           {
-            kind: "turn",
+            kind: "turn" as const,
             turnId: "later",
             completedAt: new Date(afterTime).toISOString(),
             athleteText: "Test the connection",
             coachText: "Test received. Everything is working.",
           },
-        ],
+        ].map((entry, index) => ({
+          seq: index + 1,
+          localDay: entry.completedAt.slice(0, 10),
+          entry,
+        })),
       },
     });
     setChanges([

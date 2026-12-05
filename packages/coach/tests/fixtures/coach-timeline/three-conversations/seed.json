@@ -1,0 +1,24 @@
+{
+  "platform": "darwin",
+  "timezone": "Europe/Madrid",
+  "attachments": [
+    {
+      "attachmentId": "att-a01",
+      "messageId": "turn-a01",
+      "displayName": "notes-1.txt",
+      "createdAt": "1998-03-02T07:10:00.000Z"
+    },
+    {
+      "attachmentId": "att-a02",
+      "messageId": "turn-a04",
+      "displayName": "notes-1.txt",
+      "createdAt": "1998-03-03T06:45:00.000Z"
+    },
+    {
+      "attachmentId": "att-a03",
+      "messageId": "turn-a04",
+      "displayName": "notes-2.txt",
+      "createdAt": "1998-03-03T06:45:00.000Z"
+    }
+  ]
+}
