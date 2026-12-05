@@ -195,7 +195,6 @@ function createScript(
   options: ChatDesktopScriptOptions,
   streamRequests: string[],
 ): DesktopFixtureScript {
-  let hasSession = false;
   let durableTrainingData = options.durableTrainingData;
   let queueRevision = 0;
   let queueItems: QueuedMessage[] = [];
@@ -223,7 +222,6 @@ function createScript(
       if (queued === undefined || queueItems.length !== 1) {
         throw new Error("Coach stream requires one queued prompt");
       }
-      hasSession = true;
       let finalText: string;
       try {
         finalText = await turn.run(queued.text, emitFrame);
@@ -317,7 +315,6 @@ function createScript(
         queueRevision += 1;
         return response(queueSnapshot());
       }
-      if (request.method === "hasSession") return response({ hasSession });
       if (request.method === "getCoachDecision") return response({ decision: null });
       if (request.method === "getTimelinePage") {
         return response({
@@ -333,12 +330,6 @@ function createScript(
       }
       if (request.method === "getConversationHistory") {
         return response({ schemaVersion: 1, messages: 0, firstLocalDay: null });
-      }
-      if (request.method === "resetSession") {
-        hasSession = false;
-        queueItems = [];
-        queueRevision += 1;
-        return response({ memoryFlushed: true });
       }
       if (request.method === "sync") {
         return response({
