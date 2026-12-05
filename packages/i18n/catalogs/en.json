@@ -459,7 +459,6 @@
       "feedback": "Send a note to the Enduragent authors",
       "plan": "Start a Plan in Chat",
       "review": "Review your last session",
-      "start": "Start a fresh session",
       "status": "Check current fitness, fatigue, and form",
       "sync": "Force-refresh training data from {{intervals}}",
       "update": "Check for and install updates",
@@ -512,19 +511,10 @@
       "loadEarlier": "Load earlier messages",
       "retry": "Retry history"
     },
-    "newConversation": {
-      "attachmentDraft": "Your visible conversation and unsent attachment draft will be cleared. Your training data and saved coach memory will remain.",
-      "base": "Your visible conversation will be cleared. Your training data and saved coach memory will remain.",
-      "cancel": "Cancel",
-      "confirm": "Start new conversation",
-      "hydrated": "Your visible conversation and the earlier messages restored on {{computer}} will be cleared. Your training data and saved coach memory will remain.",
-      "title": "Start a new conversation?"
-    },
     "notice": {
       "addCredits": "Add credits",
       "attachmentFailure": "We couldn’t update that attachment. Your message draft is preserved.",
       "checkingTraining": "Checking your training data…",
-      "checkNewConversation": "Check again",
       "choiceUnchanged": "No coaching choice was applied.",
       "connectionInterrupted": "Connection interrupted. Your partial response is preserved.",
       "creationDiscardConflict": "Plan Creation wasn’t discarded. Try again.",
@@ -542,10 +532,6 @@
       "feedbackSent": "Thanks — we received your note.",
       "feedbackTooLong": "Keep your note to 4000 characters or fewer. Nothing was sent.",
       "feedbackUsage": "Send /feedback followed by your note.",
-      "newConversationMemoryWarning": "New conversation started. Some recent details may not have been saved to coach memory.",
-      "newConversationNotStarted": "The new conversation didn’t start. Your conversation is unchanged.",
-      "newConversationSuccess": "New conversation started.",
-      "newConversationUncertain": "We couldn’t confirm whether the new conversation started. Your visible conversation is preserved.",
       "planCreationLoadFailure": "We couldn’t check for an unfinished Plan Creation. Reconnect and try again.",
       "protocolFailure": "The coaching response could not be verified. Please try again.",
       "questionSkipped": "Question skipped",
@@ -982,7 +968,7 @@
       "reviewChoices": "Review choices",
       "reviewDraft": "Review Draft",
       "showContext": "Show training context",
-      "title": "Chat"
+      "title": "Coach"
     }
   },
   "cli": {
@@ -1751,7 +1737,6 @@
       "checking": "Checking for updates",
       "checkingAction": "Checking…",
       "current": "{{product}} is up to date",
-      "danger": "Danger",
       "downloadFailed": "Update download failed. Try again",
       "downloading": "Downloading update {{version}}",
       "downloadingAction": "Downloading…",
@@ -1761,8 +1746,6 @@
       "downloadTimedOut": "Update download timed out. Quit and reopen {{product}} to try again.",
       "preparing": "Preparing update {{version}}…",
       "preparingAction": "Preparing…",
-      "reset": "Reset conversation",
-      "resetDetail": "Clears the visible conversation. Training data and saved coach memory remain.",
       "restart": "Restart to update to version {{version}}",
       "restartAction": "Restart to update",
       "restarting": "Restarting to install version {{version}}",
@@ -1940,7 +1923,7 @@
         "action": "Disconnect",
         "aria": "Disconnect {{intervals}}",
         "busy": "Disconnecting…",
-        "detail": "{{product}}’s access is revoked on {{intervals}} and the sign-in is removed from {{computer}}. Your synced rides and past chats stay on {{computer}}.",
+        "detail": "{{product}}’s access is revoked on {{intervals}} and the sign-in is removed from {{computer}}. Your synced rides and your conversation with the coach stay on {{computer}}.",
         "title": "Disconnect {{intervals}}?"
       },
       "feedback": {
@@ -2049,8 +2032,8 @@
         "messages": "How many messages you send, never what they say",
         "pages": "When the app opens, and which pages you open",
         "replies": "For each coach reply: the provider and model, its length in tokens, how long it took, and whether it finished",
-        "steps": "When you connect an AI provider or intervals.icu, start a chat, make a Plan, approve or reject workout changes, or open an Activity review",
-        "telegram": "When you connect, pair or remove a Telegram bot, and which bot commands you use, never what you type after them",
+        "steps": "When you connect an AI provider or intervals.icu, make a Plan, approve or reject workout changes, or open an Activity review",
+        "telegram": "When you connect, pair or remove a Telegram bot, when a chat with it starts, and which bot commands you use, never what you type after them",
         "title": "What we send"
       },
       "title": "Privacy",
@@ -2640,7 +2623,6 @@
   },
   "sidebar": {
     "navigation": "Main navigation",
-    "newChat": "New chat",
     "sync": {
       "action": {
         "again": "Sync",
@@ -2702,7 +2684,7 @@
       "activityReview": "Activity review",
       "archive": "Past chats",
       "calendar": "Calendar",
-      "chat": "Chat",
+      "chat": "Coach",
       "settings": "Settings"
     }
   },

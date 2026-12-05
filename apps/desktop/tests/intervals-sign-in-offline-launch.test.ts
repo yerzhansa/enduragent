@@ -146,8 +146,6 @@ async function startCoach(baseFetch: typeof globalThis.fetch): Promise<LocalCoac
         ({
           chat: async () => ({ text: "ok" }),
           getCoachDecision: async () => ({ decision: null }),
-          resetSession: async () => ({ memoryFlushed: true }),
-          hasSession: async () => ({ hasSession: false }),
         }) as never,
       createRepository: () => ({
         insertIfAbsent: async () => false,

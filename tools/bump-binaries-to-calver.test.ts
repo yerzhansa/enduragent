@@ -30,18 +30,18 @@ function isStandardSemVerGreater(candidate: string, occupied: string): boolean {
 }
 
 describe("CalVer parsing", () => {
-  it("accepts stable and historical versions but rejects malformed calendar versions", () => {
+  it("accepts calendar dates with optional same-day revisions and rejects malformed versions", () => {
     expect(parseCalVer("2026.7.2")).toMatchObject({
       year: 2026,
       month: 7,
       patch: 2,
-      legacyRevision: 0,
+      revision: 0,
     });
     expect(parseCalVer("2026.6.25-1")).toMatchObject({
       year: 2026,
       month: 6,
       patch: 25,
-      legacyRevision: 1,
+      revision: 1,
     });
     expect(parseCalVer("2026.13.0")).toBeNull();
     expect(parseCalVer("2026.07.0")).toBeNull();
@@ -60,17 +60,21 @@ describe("CalVer parsing", () => {
 });
 
 describe("nextCalVer", () => {
-  it("uses the current UTC calendar date and refuses a second release that day", () => {
+  it("uses the current UTC calendar date and increments same-day revisions with -N", () => {
     const now = new Date("2026-07-31T23:59:59.000Z");
-    const version = nextCalVer(["2026.7.2"], now);
+    const first = nextCalVer(["2026.7.2"], now);
+    const second = nextCalVer(["2026.7.2", first], now);
+    const third = nextCalVer(["2026.7.2", first, second], now);
+    const tenth = nextCalVer(["2026.7.31", "2026.7.31-1", "2026.7.31-9"], now);
 
-    expect(version).toBe("2026.7.31");
-    expect(version).not.toContain("-");
-    expect(() => nextCalVer(["2026.7.2", version], now)).toThrow(/does not follow/i);
+    expect(first).toBe("2026.7.31");
+    expect(second).toBe("2026.7.31-1");
+    expect(third).toBe("2026.7.31-2");
+    expect(tenth).toBe("2026.7.31-10");
   });
 
-  it("treats a historical suffix as occupancy and emits the next UTC date", () => {
-    const occupied = ["2026.6.25", "2026.6.25-1"];
+  it("moves to the next bare UTC date after same-day revisions", () => {
+    const occupied = ["2026.6.25", "2026.6.25-1", "2026.6.25-2"];
     const next = nextCalVer(occupied, new Date("2026-06-26T00:00:00.000Z"));
 
     expect(next).toBe("2026.6.26");
@@ -86,10 +90,22 @@ describe("nextCalVer", () => {
     expect(nextCalVer(["2026.7.2"], new Date("2026-08-01T00:30:00+05:00"))).toBe("2026.7.31");
   });
 
-  it("fails when the UTC date does not follow the highest occupied version", () => {
+  it("fails when the UTC date precedes the highest occupied version", () => {
     expect(() => nextCalVer(["2026.8.0"], new Date("2026-07-31T23:59:59.000Z"))).toThrow(
       /does not follow occupied version/i,
     );
+    expect(() => nextCalVer(["2026.7.31"], new Date("2026-07-30T23:59:59.000Z"))).toThrow(
+      /does not follow occupied version/i,
+    );
+  });
+
+  it("fails closed if the same-day revision would overflow", () => {
+    expect(() =>
+      nextCalVer(
+        [`2026.7.31-${Number.MAX_SAFE_INTEGER}`],
+        new Date("2026-07-31T12:00:00.000Z"),
+      ),
+    ).toThrow(/overflow/i);
   });
 });
 
@@ -114,6 +130,49 @@ describe("planBinaryVersionBump", () => {
     expect(plan.newVersion).toBe("2026.7.23");
     expect(JSON.parse(plan.packageJsonContents).version).toBe("2026.7.23");
     expect(plan.changelogContents).toContain("## 2026.7.23");
+  });
+
+  it("plans same-day -1 and -2 revisions and preserves earlier changelog headers", () => {
+    const secondSameDay = planBinaryVersionBump({
+      packageName: "cycling-coach",
+      packageJsonPath: "packages/cycling-coach/package.json",
+      changelogPath: "packages/cycling-coach/CHANGELOG.md",
+      packageJsonContents: JSON.stringify({ name: "cycling-coach", version: "2026.7.24" }),
+      committedPackageJsonContents: JSON.stringify({
+        name: "cycling-coach",
+        version: "2026.7.23",
+      }),
+      registryVersionsJson: '["2026.7.22","2026.7.23"]',
+      changelogContents: "# cycling-coach\n\n## 2026.7.24\n\nFix.\n\n## 2026.7.23\n\nEarlier.\n",
+      now: new Date("2026-07-23T15:00:00.000Z"),
+    });
+
+    expect(secondSameDay.newVersion).toBe("2026.7.23-1");
+    expect(JSON.parse(secondSameDay.packageJsonContents).version).toBe("2026.7.23-1");
+    expect(secondSameDay.changelogContents).toBe(
+      "# cycling-coach\n\n## 2026.7.23-1\n\nFix.\n\n## 2026.7.23\n\nEarlier.\n",
+    );
+
+    const thirdSameDay = planBinaryVersionBump({
+      packageName: "cycling-coach",
+      packageJsonPath: "packages/cycling-coach/package.json",
+      changelogPath: "packages/cycling-coach/CHANGELOG.md",
+      packageJsonContents: JSON.stringify({ name: "cycling-coach", version: "2026.7.23" }),
+      committedPackageJsonContents: JSON.stringify({
+        name: "cycling-coach",
+        version: "2026.7.23-1",
+      }),
+      registryVersionsJson: '["2026.7.23","2026.7.23-1"]',
+      changelogContents:
+        "# cycling-coach\n\n## 2026.7.23\n\nSecond fix.\n\n## 2026.7.23-1\n\nFix.\n\n## 2026.7.23\n\nEarlier.\n",
+      now: new Date("2026-07-23T18:00:00.000Z"),
+    });
+
+    expect(thirdSameDay.newVersion).toBe("2026.7.23-2");
+    expect(JSON.parse(thirdSameDay.packageJsonContents).version).toBe("2026.7.23-2");
+    expect(thirdSameDay.changelogContents).toBe(
+      "# cycling-coach\n\n## 2026.7.23-2\n\nSecond fix.\n\n## 2026.7.23-1\n\nFix.\n\n## 2026.7.23\n\nEarlier.\n",
+    );
   });
 
   it("rewrites only the first exact matching changelog header", () => {

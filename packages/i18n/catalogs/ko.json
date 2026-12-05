@@ -414,8 +414,8 @@
         "messages": "보낸 메시지 수(내용은 절대 보내지 않음)",
         "pages": "앱이 열릴 때와 어떤 페이지를 여는지",
         "replies": "코치 답변마다: 제공업체와 모델, 토큰 단위 길이, 걸린 시간, 완료 여부",
-        "steps": "AI 제공업체나 intervals.icu를 연결할 때, 채팅을 시작할 때, 계획을 만들 때, 운동 변경 사항을 승인하거나 거부할 때, 활동 검토를 열 때",
-        "telegram": "Telegram 봇을 연결, 페어링 또는 삭제할 때와 사용한 봇 명령어 종류(명령어 뒤에 입력한 내용은 절대 보내지 않음)",
+        "steps": "AI 제공업체나 intervals.icu를 연결할 때, 계획을 만들 때, 운동 변경 사항을 승인하거나 거부할 때, 활동 검토를 열 때",
+        "telegram": "Telegram 봇을 연결, 페어링 또는 삭제할 때, 봇과의 채팅이 시작될 때와 사용한 봇 명령어 종류(명령어 뒤에 입력한 내용은 절대 보내지 않음)",
         "title": "보내는 항목"
       },
       "title": "개인정보 보호",
@@ -444,7 +444,6 @@
       "checking": "업데이트 확인 중",
       "checkingAction": "확인 중…",
       "current": "{{product}}이(가) 최신 버전입니다",
-      "danger": "위험",
       "downloadFailed": "업데이트를 다운로드하지 못했습니다. 다시 시도하세요",
       "downloading": "업데이트 {{version}} 다운로드 중",
       "downloadingAction": "다운로드 중…",
@@ -454,8 +453,6 @@
       "downloadTimedOut": "업데이트 다운로드 시간이 초과되었습니다. {{product}}을(를) 종료하고 다시 열어 시도하세요.",
       "preparing": "업데이트 {{version}} 준비 중…",
       "preparingAction": "준비 중…",
-      "reset": "대화 초기화",
-      "resetDetail": "현재 표시된 대화를 지웁니다. 훈련 데이터와 저장된 코치 기억은 유지됩니다.",
       "restart": "버전 {{version}}(으)로 업데이트하려면 다시 시작하세요",
       "restartAction": "다시 시작하여 업데이트",
       "restarting": "버전 {{version}} 설치를 위해 다시 시작하는 중",
@@ -695,7 +692,7 @@
         "action": "연결 해제",
         "aria": "{{intervals}} 연결 해제",
         "busy": "연결 해제 중…",
-        "detail": "{{intervals}}에서 {{product}}의 접근 권한이 취소되고 {{computer}}에서 로그인 정보가 삭제됩니다. 동기화된 라이딩과 이전 채팅은 {{computer}}에 유지됩니다.",
+        "detail": "{{intervals}}에서 {{product}}의 접근 권한이 취소되고 {{computer}}에서 로그인 정보가 삭제됩니다. 동기화된 라이딩과 코치와의 대화는 {{computer}}에 유지됩니다.",
         "title": "{{intervals}} 연결을 해제할까요?"
       }
     },
@@ -1303,7 +1300,6 @@
   },
   "sidebar": {
     "navigation": "기본 탐색",
-    "newChat": "새 채팅",
     "sync": {
       "action": {
         "again": "동기화",
@@ -1361,7 +1357,7 @@
       "activityReview": "활동 검토",
       "archive": "이전 채팅",
       "calendar": "캘린더",
-      "chat": "채팅",
+      "chat": "코치",
       "settings": "설정"
     }
   },
@@ -1430,7 +1426,6 @@
     "commands": {
       "plan": "채팅에서 계획 시작",
       "review": "지난 세션 검토",
-      "start": "새 세션 시작",
       "status": "현재 체력, 피로도, 밸런스 확인",
       "sync": "{{intervals}}에서 훈련 데이터 강제 새로고침",
       "update": "업데이트 확인 및 설치",
@@ -1484,14 +1479,6 @@
       "loadEarlier": "이전 메시지 불러오기",
       "retry": "기록 다시 불러오기"
     },
-    "newConversation": {
-      "attachmentDraft": "화면의 대화와 전송하지 않은 첨부 초안이 지워집니다. 훈련 데이터와 저장된 코치 기억은 유지됩니다.",
-      "base": "화면의 대화가 지워집니다. 훈련 데이터와 저장된 코치 기억은 유지됩니다.",
-      "cancel": "취소",
-      "confirm": "새 대화 시작",
-      "hydrated": "화면의 대화와 {{computer}}에서 복원한 이전 메시지가 지워집니다. 훈련 데이터와 저장된 코치 기억은 유지됩니다.",
-      "title": "새 대화를 시작할까요?"
-    },
     "notice": {
       "attachmentFailure": "첨부 파일을 업데이트하지 못했습니다. 메시지 초안은 유지됩니다.",
       "checkingTraining": "훈련 데이터 확인 중…",
@@ -1506,11 +1493,6 @@
       "decisionSkipFailure": "이 질문을 건너뛰지 못했습니다. 다시 시도하세요.",
       "draftSaveFailure": "코치에게 연결하지 못해 메시지가 입력란에 그대로 있습니다.",
       "emptyResponse": "코치가 빈 답변을 반환했습니다. 다시 시도하세요.",
-      "newConversationMemoryWarning": "새 대화를 시작했습니다. 최근 내용 중 일부가 코치 기억에 저장되지 않았을 수 있습니다.",
-      "newConversationSuccess": "새 대화를 시작했습니다.",
-      "newConversationUncertain": "새 대화가 시작되었는지 확인하지 못했습니다. 화면의 대화는 유지됩니다.",
-      "newConversationNotStarted": "새 대화가 시작되지 않았습니다. 대화는 그대로입니다.",
-      "checkNewConversation": "다시 확인",
       "planCreationLoadFailure": "미완료 계획 생성을 확인하지 못했습니다. 다시 연결하고 시도하세요.",
       "protocolFailure": "코칭 답변을 검증하지 못했습니다. 다시 시도하세요.",
       "savedUnverified": "정보를 저장했지만 제 답변을 검증하지 못했습니다. 다시 시도하세요.",
@@ -1947,7 +1929,7 @@
       "reviewChoices": "선택 검토",
       "reviewDraft": "초안 검토",
       "showContext": "훈련 맥락 보기",
-      "title": "채팅"
+      "title": "코치"
     }
   },
   "plan": {

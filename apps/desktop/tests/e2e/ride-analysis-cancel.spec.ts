@@ -272,7 +272,7 @@ test("moving to another ride while its detail loads keeps the sync and the coach
     )
     .not.toContainText("Connection interrupted");
 
-  await navigation.getByRole("button", { name: "Chat", exact: true }).click();
+  await navigation.getByRole("button", { name: "Coach", exact: true }).click();
   await page.screenshot({ path: testInfo.outputPath("chat-after.png") });
   await expect
     .soft(
@@ -296,7 +296,7 @@ test("path B: a sync that finishes while a ride's detail and file load does not 
   coach.syncRelease.resolve();
   await expect(page.locator("[data-sync-chip]")).toHaveAttribute("data-status", "synced");
   await page.waitForTimeout(1_000);
-  await navigation.getByRole("button", { name: "Chat", exact: true }).click();
+  await navigation.getByRole("button", { name: "Coach", exact: true }).click();
   await page.screenshot({ path: testInfo.outputPath("bad-state.png") });
   await expect(
     page.locator("[data-chat-status]"),
@@ -314,7 +314,7 @@ test("control: with the detail left loading and nothing else happening, the sync
   await page.waitForTimeout(1_500);
 
   await expect(chip).toHaveAttribute("data-status", "syncing");
-  await navigation.getByRole("button", { name: "Chat", exact: true }).click();
+  await navigation.getByRole("button", { name: "Coach", exact: true }).click();
   await expect(page.locator("[data-chat-status]")).toHaveAttribute("data-chat-status", "streaming");
   coach.emitChat({ type: "final-text", turnId: "turn-repro", text: "Your ride looked steady." });
   coach.chatFinish.resolve("Your ride looked steady.");

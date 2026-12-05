@@ -44,7 +44,7 @@ async function connect(
       .getByRole("button", { name: colorScheme === "light" ? "Light" : "Dark", exact: true });
     await appearance.click();
     await expect(appearance).toHaveAttribute("aria-pressed", "true");
-    await navigation.getByRole("button", { name: "Chat", exact: true }).click();
+    await navigation.getByRole("button", { name: "Coach", exact: true }).click();
   }
   await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
   expect(await page.evaluate(() => localStorage.getItem("enduragent.ui.appearance"))).toBe(
@@ -236,7 +236,7 @@ async function showActivePlan(scenario: Scenario, name = "active-plan"): Promise
     scenario.page.getByText("Improve fitness · Training Week 1 of 4", { exact: true }),
   ).toBeVisible();
   await capture(scenario, name);
-  await navigation.getByRole("button", { name: "Chat", exact: true }).click();
+  await navigation.getByRole("button", { name: "Coach", exact: true }).click();
 }
 
 async function assertActivated(
@@ -314,7 +314,7 @@ async function assertActivated(
   });
   await scenario.page
     .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("button", { name: "Chat", exact: true })
+    .getByRole("button", { name: "Coach", exact: true })
     .click();
 }
 

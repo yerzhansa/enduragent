@@ -25,7 +25,6 @@ import { SlashPopup } from "./SlashPopup";
 
 export interface ComposerHandle {
   focus(): void;
-  reset(): void;
   replace(text: string): void;
   revealEnd(): void;
   sending(): string | null;
@@ -139,19 +138,6 @@ export function Composer(props: {
     () => ({
       focus() {
         textarea.current?.focus();
-      },
-      reset() {
-        draftSaveTimer.cancel();
-        const input = textarea.current;
-        if (input !== null) {
-          input.value = "";
-          input.focus();
-        }
-        latestDraft.current = "";
-        if (props.draftMemory !== undefined) props.draftMemory.current = "";
-        setDraft("");
-        setSelected(0);
-        setDismissed(false);
       },
       replace(text: string) {
         draftSaveTimer.cancel();

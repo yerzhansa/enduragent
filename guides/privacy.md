@@ -62,7 +62,7 @@ server derives your country from the IP address and then drops the IP.
 ### Desktop usage events
 
 An official Desktop release sends anonymous usage events once you have answered or closed its
-notice (at the bottom of setup, or above the Chat composer). Until then, the app keeps its own
+notice (at the bottom of setup, or above the Coach composer). Until then, the app keeps its own
 events in memory: it sends them once you answer, and drops them if you turn sharing off or close the
 app without answering. Coach replies and the Telegram bot's events from that time are not kept at
 all. Turn them off in Settings › Privacy › Share usage data, or set `ENDURAGENT_TELEMETRY=0` or
@@ -76,12 +76,12 @@ fields listed here:
 | Where | Events |
 | --- | --- |
 | Whole app | `app_opened`; `provider_connected` (which AI provider); `intervals_connected` |
-| Chat | `page_opened`; `conversation_started`; `message_sent` (a count, never the text); `coach_reply_finished` (provider, model, input and output tokens, duration, completed, stopped or failed); `plan_created`; `change_set_decided` (approved or rejected, number of workouts); `free_model_offered`; `free_model_used` |
+| Coach | `page_opened`; `message_sent` (a count, never the text); `coach_reply_finished` (provider, model, input and output tokens, duration, completed, stopped or failed); `plan_created`; `change_set_decided` (approved or rejected, number of workouts); `free_model_offered`; `free_model_used` |
 | Past chats | `page_opened` |
 | Calendar | `page_opened`; `plan_created`; `change_set_decided` |
 | Activity review | `page_opened`; `activity_review_opened` |
 | Settings | `page_opened`; `provider_connected`; `intervals_connected`; `telegram_bot_connected` (a Telegram bot token is saved); `telegram_paired` (the bot is paired with your Telegram account); `telegram_disconnected` (the bot is removed) |
-| Telegram bot the app runs | `app_opened`; `conversation_started`; `message_sent` (a count, never the text); `coach_reply_finished` (the same fields as in Chat); `telegram_command_used` (only `status`, `workout`, `plan`, `review`, `sync`, `feedback` or `other`) |
+| Telegram bot the app runs | `app_opened`; `conversation_started`; `message_sent` (a count, never the text); `coach_reply_finished` (the same fields as in Coach); `telegram_command_used` (only `status`, `workout`, `plan`, `review`, `sync`, `feedback` or `other`) |
 
 `telegram_command_used` never carries what follows the command, and any other command, such as
 `/start`, is sent as `other`. Events never contain what you or the coach write, your Plan, rides
