@@ -136,21 +136,23 @@ export async function harness(later?: Later) {
       .filter((event) => event.externalId?.includes(planId) === true)
       .map((event) => event.externalId)
       .sort();
-  const activate = async () => {
+  const activate = async (mode: "fixed" | "flexible" = "fixed") => {
     const start = await creation["plan_creation.start"]({ commandId: `start-${++sequence}` });
     if (start.status !== "started") throw new Error("Expected creation");
     let card = start.planCreation;
     const answers: PlanCreationAnswerInput[] = [
       { kind: "goal", goal: { kind: "fitness" } },
       { kind: "plan-length", weeks: 4 },
-      { kind: "schedule-mode", mode: "fixed" },
-      {
-        kind: "availability",
-        mode: "fixed",
-        weeklyHoursLimit: 8,
-        longestWorkoutHours: 3,
-        usableWeekdays: [1, 3, 5, 6],
-      },
+      { kind: "schedule-mode", mode },
+      mode === "fixed"
+        ? {
+            kind: "availability",
+            mode,
+            weeklyHoursLimit: 8,
+            longestWorkoutHours: 3,
+            usableWeekdays: [1, 3, 5, 6],
+          }
+        : { kind: "availability", mode, weeklyHoursLimit: 8, longestWorkoutHours: 3 },
       { kind: "start-timing", timing: { kind: "as-soon-as-possible" } },
       { kind: "commitments", commitments: { kind: "none" } },
       { kind: "baseline", baseline: "regular" },

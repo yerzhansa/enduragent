@@ -33,10 +33,14 @@ const PROVIDERS = new Set([
 ]);
 const REPLY_OUTCOMES = new Set(["completed", "stopped", "failed"]);
 const CHANGE_SET_DECISIONS = new Set(["approved", "rejected"]);
+// Life happened values from the desktop's ADR-0094.
+const LIFE_HAPPENED_OPTIONS = new Set(["only-45-min", "cant-ride", "tired-or-sick"]);
+const KEEP_IT_EASY_DECISIONS = new Set(["started", "ended-early"]);
 // Bot commands from the desktop's packages/core/src/channels/telegram-command-menu.ts.
 // Any other command counts as "other".
 const TELEGRAM_COMMANDS = new Set(["status", "workout", "plan", "review", "sync", "feedback", "other"]);
 const TELEGRAM_BOT_SURFACES = new Set(["telegram-desktop", "telegram-self-hosted"]);
+const DESKTOP_ONLY = new Set(["desktop"]);
 
 const BASE_KEYS = new Set(["event", "install_id", "surface", "app_version", "os", "properties"]);
 
@@ -72,6 +76,9 @@ const EVENTS = new Map([
     { properties: { decision: oneOf(CHANGE_SET_DECISIONS), workout_count: countUpTo(1000) } },
   ],
   ["activity_review_opened", { properties: {} }],
+  ["life_happened_applied", { surfaces: DESKTOP_ONLY, properties: { option: oneOf(LIFE_HAPPENED_OPTIONS) } }],
+  ["life_happened_undone", { surfaces: DESKTOP_ONLY, properties: {} }],
+  ["keep_it_easy_decided", { surfaces: DESKTOP_ONLY, properties: { decision: oneOf(KEEP_IT_EASY_DECISIONS) } }],
   ["free_model_offered", { properties: {} }],
   ["free_model_used", { properties: {} }],
   ["telegram_bot_connected", { surfaces: new Set(["desktop"]), properties: {} }],

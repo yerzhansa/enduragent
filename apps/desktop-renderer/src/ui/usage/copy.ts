@@ -71,6 +71,7 @@ export function privacyUsageOffNoCheckIn(variable: string): Message {
 export const PRIVACY_SENT: readonly Message[] = [
   msg("settings.privacy.sent.pages"),
   msg("settings.privacy.sent.steps"),
+  msg("settings.privacy.sent.lifeHappened"),
   msg("settings.privacy.sent.telegram"),
   msg("settings.privacy.sent.messages"),
   msg("settings.privacy.sent.replies"),

@@ -38,6 +38,7 @@ import { PlanDetailsSheet } from "./PlanDetailsSheet";
 import { dropDayFrom, firstDropDay, movePreview } from "../../calendar/move";
 import { detailsEnding } from "../../calendar/details-controller";
 import { FirstWeeksBanner, ReplaceWaitingBanner, WeekReadyBanner } from "./WeekReadyBanner";
+import { KeepingEasyBanner } from "./KeepingEasyBanner";
 import { SeasonStrip } from "./SeasonStrip";
 import { WorkoutSheet } from "./WorkoutSheet";
 import { useCalendarText } from "./calendar-text";
@@ -690,6 +691,7 @@ export function CalendarView(): ReactElement {
             <OldPlanCleanup read={state.read} />
             <ChangesBanner read={state.read} />
             <WeekReady read={state.read} clear={() => clearSheets("approve")} />
+            <KeepingEasyBanner read={state.read} />
             {state.read.plan === null ? (
               <NoPlanCard read={state.read} />
             ) : (

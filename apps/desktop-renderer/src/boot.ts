@@ -1,3 +1,4 @@
+import { mainChatLibrary, mainChatPendingChange } from "./calendar/life-happened";
 import { flushSync } from "react-dom";
 import { createArchiveController } from "./archive/controller";
 import { refreshOpenCalendarPage, refreshOpenFtpQuestion, startCalendarPages } from "./page-wiring";
@@ -162,7 +163,7 @@ export function bootRenderer(): Disposer {
   const chatController = createChatController({
     clients,
     view: chatAdapter.view,
-    readPlanLibrary: () => store.getState().planLibrary.value,
+    readPlanLibrary: () => mainChatLibrary(store.getState().planLibrary.value),
     readPlanChange: () => store.getState().planChange,
     publishPlanChange: (next) => store.getState().setPlanChange(next),
     refreshPlanLibrary: async () => {
@@ -209,11 +210,9 @@ export function bootRenderer(): Disposer {
   const disposePlanLibraryRefresh = subscribePlanLibraryRefresh(planController);
   let pendingChangePauseRequested = false;
   const disposePendingChangeRestore = store.subscribe((state, previousState) => {
-    const pending =
-      state.planLibrary.value?.changes.some((change) => change.status === "pending") ?? false;
+    const pending = state.planLibrary.value?.changes.some(mainChatPendingChange) ?? false;
     const hadPending =
-      previousState.planLibrary.value?.changes.some((change) => change.status === "pending") ??
-      false;
+      previousState.planLibrary.value?.changes.some(mainChatPendingChange) ?? false;
     if (!pending) pendingChangePauseRequested = false;
     else if (
       !hadPending ||

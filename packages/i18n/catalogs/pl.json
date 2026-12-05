@@ -425,7 +425,8 @@
         "replies": "Dla każdej odpowiedzi trenera: dostawca i model, jej długość w tokenach, ile trwała i czy się zakończyła",
         "steps": "Kiedy łączysz dostawcę AI lub intervals.icu, tworzysz plan, zatwierdzasz lub odrzucasz zmiany treningów albo otwierasz Przegląd aktywności",
         "telegram": "Gdy łączysz, parujesz lub usuwasz bota Telegram, gdy zaczyna się czat z botem, i których poleceń bota używasz, nigdy tego, co wpisujesz po nich",
-        "title": "Co wysyłamy"
+        "title": "Co wysyłamy",
+        "lifeHappened": "Kiedy używasz „Coś wypadło” przy dzisiejszym treningu (tylko 45 min, nie mogę jechać albo zmęczenie lub choroba), cofasz to albo włączasz lub wcześniej kończysz „Na spokojnie”; nigdy sam trening ani jego czas trwania"
       },
       "title": "Prywatność",
       "usage": {
@@ -1690,7 +1691,16 @@
       "workoutOption": "{{name}} · {{minutes}} min",
       "workoutPower": "{{date}} · {{minutes}} min · {{watts}} W",
       "workoutValue": "{{date}} · {{minutes}} min",
-      "ftpElsewhere": "Aby zmienić FTP, ustaw je w intervals.icu albo użyj Historii FTP w Przeglądzie aktywności."
+      "ftpElsewhere": "Aby zmienić FTP, ustaw je w intervals.icu albo użyj Historii FTP w Przeglądzie aktywności.",
+      "receipt": {
+        "feelBetter": "Czujesz się lepiej; ciężkie treningi wracają od {{date}}",
+        "keepEasy": "Na spokojnie do {{date}}; ciężkie treningi zmieniają się w spokojne przejazdy",
+        "keepEasyEnded": "„Na spokojnie” zakończone; ciężkie treningi wracają od {{date}}",
+        "pool": "Coś wypadło · {{date}}: trening wraca do puli tego tygodnia",
+        "rest": "Coś wypadło · {{date}} to teraz dzień odpoczynku",
+        "ride": "Coś wypadło · {{date}} to teraz jazda {{minutes}} min",
+        "undone": "Cofnięto „Coś wypadło” · {{date}} wraca do treningu z planu"
+      }
     },
     "planCreation": {
       "activate": "Aktywuj plan",
@@ -2481,6 +2491,92 @@
         "goal": "Wyścig · cel twojego planu",
         "important": "Wyścig · Ważne",
         "training": "Wyścig · Treningowe"
+      },
+      "lifeHappened": {
+        "banner": {
+          "body": "ciężkie treningi zmieniają się w spokojne przejazdy.",
+          "feelBetter": "Czuję się lepiej",
+          "lead": "Na spokojnie do {{date}}:"
+        },
+        "cantRide": {
+          "detail": "Dziś odpoczynek; nic nie przechodzi na kolejne dni.",
+          "label": "Dziś nie mogę jechać"
+        },
+        "card": {
+          "poolWas": "{{name}} wraca do puli",
+          "rest": "Dziś odpoczynek",
+          "restWas": "było: {{name}}, {{duration}}",
+          "rideWas": "{{duration}} · było: {{was}}",
+          "wasName": "było: {{name}}"
+        },
+        "confirm": {
+          "approve": "Zatwierdź",
+          "arrow": "→",
+          "eyebrow": "Zmiana treningu · wymaga twojej zgody",
+          "minutes": "{{minutes}} min",
+          "notNow": "Nie teraz",
+          "pool": "Pula tego tygodnia",
+          "replaces": "Zastępuje twoją zmianę w intervals.icu.",
+          "restDay": "Dzień odpoczynku",
+          "sends": "Trafia do intervals.icu po twoim zatwierdzeniu, więc twój licznik rowerowy go otrzyma.",
+          "workout": "{{name}}, {{duration}}"
+        },
+        "details": "Szczegóły treningu",
+        "editedLine": "Dzisiaj · zmieniony przez ciebie w intervals.icu.",
+        "editedTitle": {
+          "only45": "Dzisiaj: {{name}} skraca się do 45 min",
+          "pool": "Dzisiaj: {{name}} wraca do puli tego tygodnia",
+          "rest": "Dzisiaj: {{name}} zmienia się w dzień odpoczynku",
+          "undo": "Dzisiaj: powrót do {{name}}, {{duration}}"
+        },
+        "error": {
+          "changed": "Twój plan się zmienił. Sprawdź jeszcze raz dzisiejszy trening.",
+          "failed": "To się nie udało. Dzisiejszy trening się nie zmienił."
+        },
+        "eyebrow": "Coś wypadło?",
+        "feelBetter": {
+          "title": "Ciężkie treningi wracają"
+        },
+        "footnote": "Każda zmiana trafia od razu do intervals.icu i można ją cofnąć.",
+        "keepEasy": {
+          "endsSooner": "Kończy się wcześniej, gdy klikniesz „Czuję się lepiej”.",
+          "none": "Do tego czasu żaden ciężki trening się nie zmienia.",
+          "offer": "Na spokojnie, aż poczuję się lepiej",
+          "offerDetail": "Ciężkie treningi zmieniają się w spokojne przejazdy na maksymalnie 7 dni.",
+          "title": "Na spokojnie do {{date}}"
+        },
+        "mainSet": "{{duration}} przy {{target}}",
+        "only45": {
+          "label": "Dziś tylko 45 min",
+          "steady": "Ta sama równa jazda, skrócona do 45 min.",
+          "workout": "Ten sam trening, skrócony do 45 min."
+        },
+        "result": {
+          "pool": {
+            "plan": "Z powrotem w puli tego tygodnia.",
+            "sent": "Z powrotem w puli tego tygodnia i usunięty także z intervals.icu.",
+            "waiting": "Z powrotem w puli tego tygodnia; intervals.icu nie ma jeszcze tej zmiany."
+          },
+          "rest": {
+            "plan": "Dzisiaj jest teraz dzień odpoczynku w twoim planie.",
+            "sent": "Dzisiaj jest teraz dzień odpoczynku, także w intervals.icu.",
+            "waiting": "Dzisiaj jest teraz dzień odpoczynku; intervals.icu nie ma jeszcze tej zmiany."
+          },
+          "ride": {
+            "plan": "Dzisiejsza jazda trwa teraz {{minutes}} min w twoim planie.",
+            "sent": "Dzisiejsza jazda trwa teraz {{minutes}} min, także w intervals.icu.",
+            "waiting": "Dzisiejsza jazda trwa teraz {{minutes}} min; nie ma jej jeszcze w intervals.icu."
+          }
+        },
+        "tiredOrSick": {
+          "detail": "Dziś odpoczynek; kolejne dni możesz przejechać spokojnie.",
+          "label": "Zmęczenie lub choroba"
+        },
+        "title": "{{name}} · {{duration}}",
+        "today": "Dzisiaj",
+        "todayMain": "Dzisiaj · {{main}}",
+        "undo": "Cofnij",
+        "was": "Było: {{name}} · {{duration}}"
       }
     },
     "view": {

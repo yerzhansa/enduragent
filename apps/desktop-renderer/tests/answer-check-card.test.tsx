@@ -239,6 +239,38 @@ describe("AnswerCheckCard", () => {
     },
   );
 
+  it.each([
+    {
+      value: { kind: "no-hard-training", start: "1998-09-03", end: "1998-09-09" } as const,
+      expected: `Keep it easy · ${formatCivilDate("1998-09-03")} to ${formatCivilDate("1998-09-09")}`,
+    },
+    {
+      value: {
+        kind: "end-no-hard-training",
+        changeId: "01J0000000000000000000000A",
+        end: "1998-09-05",
+      } as const,
+      expected: "Hard workouts come back",
+    },
+  ])("names a $value.kind change in words", ({ value, expected }) => {
+    show({
+      ...metadata,
+      state: "ready",
+      submission: { field: "change", text: "keep it easy" },
+      result: {
+        outcome: "understood",
+        title: "Change your Plan?",
+        body: "Review this change before changing your Plan.",
+        value,
+      },
+    });
+    const table = screen.getByRole("table", { name: "Change" });
+    const row = within(table)
+      .getAllByRole("row")
+      .find((entry) => entry.textContent?.startsWith("I understood"));
+    expect(row === undefined ? null : within(row).getByRole("cell").textContent).toBe(expected);
+  });
+
   it("disables actions while the owner is saving", async () => {
     const { onAction, onEdit } = show(commitment, true);
     for (const button of screen.getAllByRole("button")) {

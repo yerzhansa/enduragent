@@ -67,6 +67,10 @@ function ruleText(rule: PlanCreationCommitmentRule | PlanChangeIntent): string {
       return "Undo the selected Plan change";
     case "supporting-event":
       return supportingEventText(rule);
+    case "no-hard-training":
+      return `Keep it easy · ${formatCivilDate(rule.start)} to ${formatCivilDate(rule.end)}`;
+    case "end-no-hard-training":
+      return "Hard workouts come back";
     default: {
       const exhaustive: never = rule;
       return exhaustive;
