@@ -5,24 +5,24 @@ EXTENDS Naturals
 \* staging/settlement, verifyWorkoutReply, and correction prompt transport across
 \* LLM providers.
 \*
-\* Code anchors (sync commit 161fde5cb):
+\* Code anchors (sync commit c1b6fdc93):
 \*   - packages/engine/src/agent/coach-agent.ts:
 \*       wrapWriteTool (L611-636), chat workoutSession.begin (L876-878),
-\*       while (true) retry loop (L1141-1527), llm.generate (L1191-1205),
+\*       while (true) retry loop (L1141-1528), llm.generate (L1191-1205),
 \*       resolveTurnReply (L1243-1277), workoutSession.complete/close (L1295-1296),
-\*       inner catch workoutSession.fail (L1371-1372),
-\*       writesCommitted branch (L1373-1413), retry branches (L1416-1523),
-\*       outer catch interrupted handling (L1528-1559), finally close (L1576-1579),
-\*       stopChat (L1628-1638)
+\*       inner catch abort rethrow + workoutSession.failAttempt (L1371-1374),
+\*       writesCommitted branch (L1375-1414), retry branches (L1415-1526),
+\*       outer catch interrupted handling (L1529-1560), finally close (L1577-1580),
+\*       stopChat (L1629-1639)
 \*   - packages/engine/src/agent/workout-preparation.ts:
-\*       attemptForPhase (L46-58), isPreparationClosed (L60-66), read (L74-84),
-\*       begin/complete/fail/close (L86-116), submit (L118-158), wrap (L160-220),
-\*       inspect (L230-245), settle (L247-286)
+\*       attemptForPhase (L47-59), isPreparationClosed (L61-67), read (L75-85),
+\*       begin/complete/fail/failAttempt/close (L87-123), submit (L125-165),
+\*       wrap (L167-227), attemptedPreparation (L229-235), inspect (L237-252),
+\*       settle (L254-293)
 \*   - packages/engine/src/agent/workout-reply.ts:
-\*       verifyWorkoutReply (L69-237), accepted (L121-138),
-\*       prepared check (L143-147), declined assessment (L148-181),
-\*       untouched assessment & correction pass (L183-236),
-\*       resolveTurnReply (L239-321)
+\*       completesStagedReply (L58-60), verifyWorkoutReply (L73-241),
+\*       accepted (L125-142), prepared check (L147-151), declined assessment (L152-185),
+\*       untouched assessment & correction pass (L187-240), resolveTurnReply (L243-325)
 \*   - packages/engine/src/agent/workout-preparation-recovery.ts:
 \*       assessWorkoutPreparation (L112-120), assessDeclinedWorkoutReply (L122-126),
 \*       workoutPreparationCorrectionMessages (L128-137)
@@ -34,21 +34,23 @@ EXTENDS Naturals
 \*       splitPrompt (L130-143)
 
 CONSTANTS
-  \* Open findings on 161fde5cb (FALSE on current code, TRUE when fixed):
-  FailOnlyOnTerminalError,           \* WP-1: coach-agent.ts:1372 does not call workoutSession?.fail() before retrying
-  AbortCheckedBeforeWriteTaint,      \* WP-2: coach-agent.ts:1373-1375 checks signal.aborted before writesCommitted > 0
-  PreStageErrorAssessedForHonesty,   \* WP-3: workout-preparation.ts:54-56 & workout-reply.ts:142-181 assess pre_stage_error honestly
-  PreparedAcceptsStepLimit,          \* WP-4: workout-reply.ts:143-147,235 accepts prepared set with finishReason = "tool-calls"
-  CompleteAcceptsStagedStepLimit,    \* WP-4: workout-preparation.ts:101-109 accepts staged "tool-calls" (or accepted() normalizes to "stop")
+  \* Fixed findings (TRUE on c1b6fdc93; FALSE reproduces the original bug):
+  FailOnlyOnTerminalError,           \* WP-1: coach-agent.ts:1374 failAttempt() spares an untouched session before retrying
+  AbortCheckedBeforeWriteTaint,      \* WP-2: coach-agent.ts:1372-1373 rethrows on signal.aborted before writesCommitted > 0
+  PreStageErrorAssessedForHonesty,   \* WP-3: workout-preparation.ts:53-55 & workout-reply.ts:152-185 assess pre_stage_error honestly
+  PreparedAcceptsStepLimit,          \* WP-4: workout-reply.ts:58-60,147-151,239 accept a prepared set with finishReason = "tool-calls"
+  CompleteAcceptsStagedStepLimit,    \* WP-4: workout-preparation.ts:102-111 accepts "tool-calls" only for a staged turn
   CorrectionUsesUserRole,            \* WP-5: workout-preparation-recovery.ts:128-137 sends CORRECTION_PROMPT with role = "user"
-  CodexResponsesForwardsSystemMsg,   \* WP-5: codex/responses.ts:126-133 forwards role = "system" messages into input[]
-  ClaudeCliPreservesTrailingSystem,  \* WP-5: claude-cli/bridge.ts:199-212 preserves trailing messages after last role = "user"
-  CodexAgentPreservesTrailingSystem, \* WP-5: codex-agent/bridge.ts:130-143 preserves trailing messages after last role = "user"
 
-  \* Holding regression guards on 161fde5cb (TRUE on current code):
-  SecondPrepCallTaints,              \* Guard 6: workout-preparation.ts:60-66,126,173-184 taints second/overlapping prep call
-  PostStageErrorTaints,              \* Guard 7: workout-preparation.ts:150,187-192,234-239,269-285 taints post-stage tool failure
-  SettleGuardsAborted                \* Guard 8: workout-preparation.ts:105,281 checks !signal.aborted in complete() and settle()
+  \* Provider transports (FALSE on c1b6fdc93; CorrectionUsesUserRole is what delivers the correction):
+  CodexResponsesForwardsSystemMsg,   \* codex/responses.ts:126-133 forwards role = "system" messages into input[]
+  ClaudeCliPreservesTrailingSystem,  \* claude-cli/bridge.ts:199-212 preserves trailing messages after last role = "user"
+  CodexAgentPreservesTrailingSystem, \* codex-agent/bridge.ts:130-143 preserves trailing messages after last role = "user"
+
+  \* Regression guards (TRUE on c1b6fdc93):
+  SecondPrepCallTaints,              \* Guard 6: workout-preparation.ts:61-67,133,180-191 taints second/overlapping prep call
+  PostStageErrorTaints,              \* Guard 7: workout-preparation.ts:157,194-199,241-246,276-292 taints post-stage tool failure
+  SettleGuardsAborted                \* Guard 8: workout-preparation.ts:109,288 checks !signal.aborted in complete() and settle()
 
 VARIABLES
   stage,               \* "idle" | "generating" | "retrying" | "verifying" | "correcting" | "completing" | "settled"
@@ -196,8 +198,8 @@ PostStageToolFailure ==
                  honestPreStageReply, stagedOnStepLimit, replyOutcome, settleOutcome>>
 
 \* Retryable LLM error (429 / 5xx / overflow / timeout) before any committed write
-\* enters inner catch (coach-agent.ts:1371-1523). Currently L1372 calls
-\* workoutSession?.fail() unconditionally BEFORE retrying via continue.
+\* enters inner catch (coach-agent.ts:1371-1526). L1374 workoutSession?.failAttempt()
+\* leaves an untouched session alone; without FailOnlyOnTerminalError it taints.
 RetryableLlmError ==
   /\ stage = "generating"
   /\ aborted = "none"
@@ -224,7 +226,7 @@ RetryAttemptStarts ==
                  stagedOnStepLimit, replyOutcome, settleOutcome>>
 
 \* Non-abort error after a committed write enters the writesCommitted > 0 branch
-\* (coach-agent.ts:1375-1413) and emits TAINTED_BY_WRITES_MESSAGE.
+\* (coach-agent.ts:1376-1414) and emits TAINTED_BY_WRITES_MESSAGE.
 TerminalErrorAfterWrite ==
   /\ stage = "generating"
   /\ aborted = "none"
@@ -238,10 +240,10 @@ TerminalErrorAfterWrite ==
                  writesCommitted, aborted, secondPrepAttempted, postStageError,
                  honestPreStageReply, stagedOnStepLimit>>
 
-\* Athlete stops the turn (coach-agent.ts:1628-1638 stopChat) during generation,
+\* Athlete stops the turn (coach-agent.ts:1629-1639 stopChat) during generation,
 \* retry backoff, verification, or correction; thrown into inner catch (L1371).
-\* Without AbortCheckedBeforeWriteTaint, writesCommitted > 0 (L1375) hijacks the
-\* abort before outer catch (L1529) can emit "interrupted".
+\* L1372-1373 rethrow an aborted turn to outer catch (L1529), which emits "interrupted".
+\* Without AbortCheckedBeforeWriteTaint, writesCommitted > 0 (L1376) hijacks it.
 AbortDuringTurn ==
   /\ stage \in {"generating", "retrying", "verifying", "correcting"}
   /\ aborted = "none"
@@ -474,7 +476,7 @@ Spec == Init /\ [][Next]_vars
 
 \* ---------------------------------------------------------------- Invariants
 
-\* Finding WP-1 (CRITICAL):
+\* Rule from finding WP-1 (fixed in c1b6fdc93):
 \* A retryable LLM error before terminal failure must not taint workoutSession, so a
 \* clean retry delivers its valid reply (and commits if it validly staged a workout set).
 RetryableErrorNeverTaintsRetry ==
@@ -483,21 +485,21 @@ RetryableErrorNeverTaintsRetry ==
    /\ ~stagedOnStepLimit /\ correctionDelivery /= "dropped")
   => (replyOutcome = "valid-reply" /\ (prepPhase = "staged" => settleOutcome = "commit"))
 
-\* Finding WP-2 (HIGH):
+\* Rule from finding WP-2 (fixed in c1b6fdc93):
 \* Interrupting a turn after a committed write must be handled as "interrupted",
 \* not misclassified as an "unknown" error with TAINTED_BY_WRITES_MESSAGE.
 AbortAfterWriteEmitsInterrupted ==
   (stage = "settled" /\ aborted = "in-turn" /\ writesCommitted)
   => (replyOutcome = "interrupted")
 
-\* Finding WP-3 (MEDIUM):
+\* Rule from finding WP-3 (fixed in c1b6fdc93):
 \* After a pre-staging validation error, an honest coach explanation without staging
 \* is preserved by reply verification rather than unconditionally hard-failing.
 PreStageErrorCanExplainHonestly ==
   (stage = "settled" /\ honestPreStageReply /\ aborted = "none")
   => (replyOutcome = "valid-reply")
 
-\* Finding WP-4 (MEDIUM):
+\* Rule from finding WP-4 (fixed in c1b6fdc93):
 \* Validly staging a complete workout set on the final tool step (finishReason = "tool-calls")
 \* must neither discard the reply nor abandon the staged proposal.
 StagedOnStepLimitNotDiscarded ==
@@ -505,7 +507,7 @@ StagedOnStepLimitNotDiscarded ==
    /\ ~secondPrepAttempted /\ ~postStageError)
   => (replyOutcome = "valid-reply" /\ settleOutcome = "commit")
 
-\* Finding WP-5 (CRITICAL):
+\* Rule from finding WP-5 (fixed in c1b6fdc93):
 \* A correction pass sent after requires_preparation must reach every supported provider
 \* (openai-codex, claude-cli, codex-agent), never dropped in transport.
 CorrectionPromptReachesProvider ==
