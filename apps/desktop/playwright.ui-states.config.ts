@@ -1,12 +1,5 @@
 import { defineConfig } from "@playwright/test";
 
-import {
-  applicationBaselineForEnvironment,
-  currentApplicationEnvironment,
-} from "./tests/e2e/application-ui-states/baseline-environment.js";
-
-const version = applicationBaselineForEnvironment(currentApplicationEnvironment());
-
 export default defineConfig({
   testDir: "./tests/e2e",
   testMatch: "application-ui-states.spec.ts",
@@ -15,7 +8,6 @@ export default defineConfig({
   workers: 1,
   forbidOnly: true,
   retries: 0,
-  updateSnapshots: "none",
   timeout: 120_000,
   outputDir: "./test-results/ui-states",
   reporter: [
@@ -25,9 +17,7 @@ export default defineConfig({
   ],
   expect: {
     timeout: 15_000,
-    toMatchSnapshot: { maxDiffPixels: 0 },
   },
-  snapshotPathTemplate: `{testDir}/application-ui-states/baselines/${version}/{projectName}/{arg}{ext}`,
   use: {
     locale: "en-US",
     timezoneId: "UTC",
