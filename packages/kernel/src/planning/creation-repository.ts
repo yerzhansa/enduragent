@@ -33,7 +33,8 @@ export const PlanCreationSeedV1Schema = z
             candidateId: z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/u),
             name: z.string().min(1).max(512),
             date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
-            sourceLabel: z.string().min(1).max(128),
+            sourceLabel: z.string().min(1).max(128).optional(),
+            priority: z.enum(["A", "B", "C"]).optional(),
           })
           .strict()
           .readonly(),
@@ -102,11 +103,8 @@ export interface RecordPlanCreationAnswerInput {
   readonly valueJson: string;
 }
 
-export interface RecordPlanCreationDraftInput {
-  readonly command: PlanCreationCommandStamp;
-  readonly creationId: string;
-  readonly expectedVersion: number;
-  readonly draftId: string;
+export interface PlanCreationDraftRevisionInput {
+  readonly id: string;
   readonly inputSnapshotJson: string;
   readonly inputFingerprint: string;
   readonly outputSnapshotJson: string;
@@ -140,8 +138,11 @@ export interface ActivatePlanCreationInput extends DiscardPlanCreationInput {
   readonly todayDateKey: number;
   readonly mirrorJobId: string;
   readonly revisionId: string;
-  readonly isDraftCurrent?: (snapshot: PlanCreationSnapshot) => boolean;
-  readonly materialize: (snapshot: PlanCreationSnapshot) => {
+  readonly draft: PlanCreationDraftRevisionInput;
+  readonly materialize: (
+    snapshot: PlanCreationSnapshot,
+    draftRevisionNumber: number,
+  ) => {
     readonly plan: PlanRecord;
     readonly workouts: readonly PlanWorkoutRecord[];
     readonly snapshotJson: string;
@@ -161,11 +162,6 @@ export interface PlanCreationRepository {
     snapshot: PlanCreationSnapshot;
   }>;
   recordAnswer(input: RecordPlanCreationAnswerInput): Promise<{
-    outcome: "recorded" | "replayed";
-    snapshot: PlanCreationSnapshot;
-  }>;
-  replayDraft(command: PlanCreationCommandStamp): Promise<PlanCreationSnapshot | undefined>;
-  recordDraft(input: RecordPlanCreationDraftInput): Promise<{
     outcome: "recorded" | "replayed";
     snapshot: PlanCreationSnapshot;
   }>;
@@ -286,15 +282,8 @@ export function createPlanCreationRepository(store: PlanCreationStore): PlanCrea
     const row = await store.get("SELECT * FROM plan_creation WHERE id=?", [parsed.data.creationId]);
     return row === undefined ? fail() : { ...(await readSnapshot(row)), pendingCheckJson: null };
   };
-  const replayDraft = async (command: PlanCreationCommandStamp) => {
-    const row = await hasReplay("plan_creation.preview", command);
-    if (row === undefined) return undefined;
-    const parsed = PlanCreationSnapshotSchema.safeParse(json(text(row, "result_json")));
-    return parsed.success ? parsed.data : fail();
-  };
   return {
     readUnfinished,
-    replayDraft,
     async start({ command, creationId, seed }) {
       return store.transaction(async () => {
         const prior = await replay("plan_creation.start", command);
@@ -393,68 +382,6 @@ WHERE id=? AND status IN ('in-progress','review') AND version=?`,
         return { outcome: "recorded", snapshot };
       });
     },
-    async recordDraft(input) {
-      const { command, creationId, expectedVersion } = input;
-      return store.transaction(async () => {
-        const prior = await replayDraft(command);
-        if (prior) return { outcome: "replayed", snapshot: prior };
-        const current = await readUnfinished();
-        if (current === undefined || current.id !== creationId)
-          throw new PlanCreationStoreError("no-unfinished-creation");
-        if (current.version !== expectedVersion) throw new PlanCreationStoreError("stale-version");
-        if (current.pendingCheckJson !== null) throw new PlanCreationStoreError("not-ready");
-        const parentRevisionNumber = current.currentDraft?.revisionNumber ?? null;
-        const revisionNumber = (parentRevisionNumber ?? 0) + 1;
-        await store.run(
-          `INSERT INTO plan_creation_draft_revision (
-id,creation_id,revision_number,parent_revision_number,input_version,input_snapshot_json,
-input_fingerprint,builder_id,builder_version,output_snapshot_json,activation_fingerprint,
-created_at_ms,device_id,hlc_physical_ms,hlc_counter
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [
-            input.draftId,
-            creationId,
-            revisionNumber,
-            parentRevisionNumber,
-            expectedVersion,
-            input.inputSnapshotJson,
-            input.inputFingerprint,
-            input.builderId,
-            input.builderVersion,
-            input.outputSnapshotJson,
-            input.activationFingerprint,
-            command.nowMs,
-            command.deviceId,
-            command.hlcPhysicalMs,
-            command.hlcCounter,
-          ],
-        );
-        await store.run(
-          `UPDATE plan_creation SET status='review',current_draft_revision_number=?,version=version+1,
-updated_at_ms=?,device_id=?,hlc_physical_ms=?,hlc_counter=?
-WHERE id=? AND status IN ('in-progress','review') AND version=?`,
-          [
-            revisionNumber,
-            command.nowMs,
-            command.deviceId,
-            command.hlcPhysicalMs,
-            command.hlcCounter,
-            creationId,
-            expectedVersion,
-          ],
-        );
-        const snapshot = await requireUnfinished();
-        if (
-          snapshot.id !== creationId ||
-          snapshot.version !== expectedVersion + 1 ||
-          snapshot.currentDraft?.revisionNumber !== revisionNumber ||
-          snapshot.status !== "review"
-        )
-          throw new PlanCreationStoreError("stale-version");
-        await recordCommand("plan_creation.preview", command, { creationId }, snapshot);
-        return { outcome: "recorded", snapshot };
-      });
-    },
     async activate({
       command,
       creationId,
@@ -464,7 +391,7 @@ WHERE id=? AND status IN ('in-progress','review') AND version=?`,
       todayDateKey,
       mirrorJobId,
       revisionId,
-      isDraftCurrent,
+      draft,
       materialize,
     }) {
       return store.transaction(async () => {
@@ -480,19 +407,13 @@ WHERE id=? AND status IN ('in-progress','review') AND version=?`,
           throw new PlanCreationStoreError("not-ready");
         if (current.version !== expectedVersion)
           throw new PlanCreationStoreError("version-conflict");
-        const revision = current.currentDraft;
-        if (
-          current.status !== "review" ||
-          current.pendingCheckJson !== null ||
-          revision === null ||
-          !(isDraftCurrent?.(current) ?? revision.inputVersion + 1 === current.version)
-        )
+        const built = ActivationDraftSchema.safeParse(json(draft.outputSnapshotJson));
+        if (!built.success || !built.data.weeks.some((week) => week.workouts.length > 0))
           throw new PlanCreationStoreError("not-ready");
-        const draft = ActivationDraftSchema.safeParse(json(revision.outputSnapshotJson));
-        if (!draft.success || !draft.data.weeks.some((week) => week.workouts.length > 0))
-          throw new PlanCreationStoreError("not-ready");
-        if (draft.data.outputFingerprint !== revision.activationFingerprint) return fail();
-        const { plan, workouts, snapshotJson } = materialize(current);
+        if (built.data.outputFingerprint !== draft.activationFingerprint) return fail();
+        const parentRevisionNumber = current.currentDraft?.revisionNumber ?? null;
+        const revisionNumber = (parentRevisionNumber ?? 0) + 1;
+        const { plan, workouts, snapshotJson } = materialize(current, revisionNumber);
         const snapshot = ActivationDraftSchema.safeParse(json(snapshotJson));
         if (!snapshot.success) return fail();
         validatePlanRecord(plan);
@@ -516,6 +437,30 @@ WHERE id=? AND status IN ('in-progress','review') AND version=?`,
           closedPlanId,
           activatedAt,
         });
+        await store.run(
+          `INSERT INTO plan_creation_draft_revision (
+id,creation_id,revision_number,parent_revision_number,input_version,input_snapshot_json,
+input_fingerprint,builder_id,builder_version,output_snapshot_json,activation_fingerprint,
+created_at_ms,device_id,hlc_physical_ms,hlc_counter
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            draft.id,
+            creationId,
+            revisionNumber,
+            parentRevisionNumber,
+            expectedVersion,
+            draft.inputSnapshotJson,
+            draft.inputFingerprint,
+            draft.builderId,
+            draft.builderVersion,
+            draft.outputSnapshotJson,
+            draft.activationFingerprint,
+            command.nowMs,
+            command.deviceId,
+            command.hlcPhysicalMs,
+            command.hlcCounter,
+          ],
+        );
         if (closedPlanId !== null) {
           await store.run(
             `UPDATE planning_plan SET status='closed',pending_check_json=NULL,close_reason='stopped',close_actor=?,closed_at_ms=?,
@@ -643,9 +588,11 @@ VALUES (?,?,1,NULL,'activation',?,?,?,?,?,?,?)`,
           ],
         );
         const updated = await store.get(
-          `UPDATE plan_creation SET status='activated',pending_check_json=NULL,activated_plan_id=?,terminal_at_ms=?,version=version+1,
-updated_at_ms=?,device_id=?,hlc_physical_ms=?,hlc_counter=? WHERE id=? AND status='review' AND version=? RETURNING version`,
+          `UPDATE plan_creation SET status='activated',pending_check_json=NULL,current_draft_revision_number=?,activated_plan_id=?,
+terminal_at_ms=?,version=version+1,updated_at_ms=?,device_id=?,hlc_physical_ms=?,hlc_counter=?
+WHERE id=? AND status IN ('in-progress','review') AND version=? RETURNING version`,
           [
+            revisionNumber,
             plan.id,
             command.nowMs,
             command.nowMs,

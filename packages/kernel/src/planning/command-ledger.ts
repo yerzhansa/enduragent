@@ -8,18 +8,11 @@ export type PlanCreationErrorCode =
   | "no-unfinished-creation"
   | "corrupt-record"
   | "version-conflict"
-  | "not-ready"
-  | "commitments-pending";
+  | "not-ready";
 
 export class PlanCreationStoreError extends Error {
   constructor(readonly code: PlanCreationErrorCode) {
-    super(
-      code === "not-ready"
-        ? "Build a current complete Draft and resolve pending answers before activation."
-        : code === "commitments-pending"
-          ? "Clarify or cancel the pending commitment correction."
-          : code,
-    );
+    super(code === "not-ready" ? "Set the goal and the usual week before activation." : code);
     this.name = "PlanCreationStoreError";
   }
 }
