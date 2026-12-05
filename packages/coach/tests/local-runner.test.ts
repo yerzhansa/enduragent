@@ -365,7 +365,6 @@ describe("local coach runner", () => {
           return "done";
         }),
         preferredLanguages: ["fr-BE", "en-US"],
-        firstDayOfWeek: 7,
         deferInitialRefresh: true,
       }),
     ).resolves.toEqual({ status: "completed", value: "done" });
@@ -374,7 +373,6 @@ describe("local coach runner", () => {
       expect.objectContaining({
         deferInitialRefresh: true,
         preferredLanguages: ["fr-BE", "en-US"],
-        firstDayOfWeek: 7,
       }),
     );
     expect(startInitialRefresh).toHaveBeenCalledOnce();

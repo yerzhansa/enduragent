@@ -2173,7 +2173,6 @@ async function runServeInvocation(input: {
   readonly starterCapability?: string;
   readonly runInput: RunEnduragentInput;
   readonly preferredLanguages?: readonly string[];
-  readonly firstDayOfWeek?: number;
   readonly home: AthleteHome;
   readonly appVersion: string;
   readonly dependencies: EnduragentDependencies;
@@ -2202,8 +2201,9 @@ async function runServeInvocation(input: {
         env: input.runInput.env,
         home: input.home,
         deferInitialRefresh: true,
-        preferredLanguages: input.preferredLanguages,
-        firstDayOfWeek: input.firstDayOfWeek,
+        ...(input.preferredLanguages === undefined
+          ? {}
+          : { preferredLanguages: input.preferredLanguages }),
         operation: async (lifecycle) =>
           successor === undefined
             ? runCoachServe({
@@ -2294,7 +2294,6 @@ async function runServeInvocation(input: {
 
 export interface RunAppSupervisedEnduragentInput {
   readonly preferredLanguages?: readonly string[];
-  readonly firstDayOfWeek?: number;
   readonly env: Record<string, string | undefined>;
   readonly terminal: CoachCliTerminal;
   readonly signal: AbortSignal;
@@ -2370,8 +2369,9 @@ export async function runAppSupervisedEnduragent(
     let readinessFailure: ReadinessFailureStatus | undefined;
     const exitCode = await runServeInvocation({
       invocationOwner: "app-supervised",
-      preferredLanguages: input.preferredLanguages,
-      firstDayOfWeek: input.firstDayOfWeek,
+      ...(input.preferredLanguages === undefined
+        ? {}
+        : { preferredLanguages: input.preferredLanguages }),
       ...(input.handoffCapability === undefined
         ? {}
         : { starterCapability: input.handoffCapability }),

@@ -148,6 +148,7 @@ async function run(): Promise<void> {
     const env: Record<string, string | undefined> = {
       ...process.env,
       ENDURAGENT_HOME: frame.homeRoot,
+      ENDURAGENT_FIRST_DAY_OF_WEEK: String(regionFirstDayFromArguments(process.argv)),
     };
     delete env.ENDURAGENT_DAEMON_OWNER;
     delete env.ENDURAGENT_HANDOFF_CAPABILITY;
@@ -168,7 +169,6 @@ async function run(): Promise<void> {
       signal: controller.signal,
       appVersion: frame.appVersion,
       preferredLanguages: frame.preferredLanguages,
-      firstDayOfWeek: regionFirstDayFromArguments(process.argv),
       ...(frame.handoffCapability === undefined
         ? {}
         : { handoffCapability: frame.handoffCapability }),

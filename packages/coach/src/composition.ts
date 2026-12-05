@@ -128,7 +128,11 @@ import { isIntervalsCredentialUsable } from "./intervals-credential-usable.js";
 import { createCoachEngineAdapter } from "./coach-engine-adapter.js";
 import { createPlanChangeOperations } from "./plan-change-operations.js";
 import { createPlanChangeEventSourceReader } from "./plan-change-event-source-reader.js";
-import { composePlanCreation, planCreationRpc } from "./plan-creation-composition.js";
+import {
+  composePlanCreation,
+  firstDayOfWeekFrom,
+  planCreationRpc,
+} from "./plan-creation-composition.js";
 import {
   createStoreRuntime,
   type StoreRuntime,
@@ -178,7 +182,6 @@ export interface LocalCoachCompositionInput {
   readonly catalog: AcceptedModelCatalogRecord;
   readonly readCatalog: () => AcceptedModelCatalogRecord;
   readonly preferredLanguages?: readonly string[];
-  readonly firstDayOfWeek?: number;
   readonly deferInitialRefresh?: boolean;
 }
 
@@ -517,7 +520,7 @@ export async function createLocalCoachComposition(
     today: planningToday,
     timezone: () => planningTimezone,
     now,
-    firstDay: input.firstDayOfWeek ?? 1,
+    firstDay: firstDayOfWeekFrom(input.env),
   });
   const planningRepository = createLegacyPlanRepository(input.context.store);
   const legacyWriterFence = createLegacyWriterFence(input.context.store);

@@ -2,7 +2,11 @@ import { EventEmitter } from "node:events";
 import { describe, expect, it, vi } from "vitest";
 
 const electron = vi.hoisted(() => ({
-  app: { getPreferredSystemLanguages: vi.fn(() => ["fr-BE", "en-US"]) },
+  app: {
+    getPreferredSystemLanguages: vi.fn(() => ["fr-BE", "en-US"]),
+    getLocaleCountryCode: () => "BE",
+  },
+  systemPreferences: { getUserDefault: () => ({}) },
   utilityProcess: { fork: vi.fn() },
 }));
 vi.mock("../../../apps/desktop/node_modules/electron/index.js", () => electron);
@@ -42,6 +46,11 @@ describe("desktop language startup", () => {
     child.emit("spawn");
     const daemon = await starting;
     expect(child.postMessage).toHaveBeenCalledWith(frame);
+    expect(electron.utilityProcess.fork).toHaveBeenCalledWith(
+      "/synthetic/daemon.js",
+      ["--enduragent-first-day=1"],
+      expect.objectContaining({ serviceName: "enduragent serve" }),
+    );
     child.emit("exit", 0);
     await expect(daemon.exited).resolves.toEqual({ exitCode: 0 });
   });

@@ -11,6 +11,13 @@ type AfterOperation = <Args extends unknown[], Result>(
   operation: (...args: Args) => Promise<Result>,
 ) => (...args: Args) => Promise<Result>;
 
+export const FIRST_DAY_OF_WEEK_ENV = "ENDURAGENT_FIRST_DAY_OF_WEEK";
+
+export function firstDayOfWeekFrom(env: Readonly<Record<string, string | undefined>>): number {
+  const day = Number(env[FIRST_DAY_OF_WEEK_ENV]);
+  return Number.isInteger(day) && day >= 1 && day <= 7 ? day : 1;
+}
+
 export function composePlanCreation(input: {
   readonly store: SqlStore & Pick<MigratorStore, "transaction">;
   readonly home: AthleteHome;
