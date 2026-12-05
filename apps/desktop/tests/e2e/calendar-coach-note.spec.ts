@@ -262,7 +262,7 @@ test.describe("The note for the coach", () => {
       await scenario.page.clock.setFixedTime(new Date(`${isoDay(nextDay)}T12:00:00Z`));
       await scenario.page
         .getByRole("navigation", { name: "Main navigation" })
-        .getByRole("button", { name: "Chat", exact: true })
+        .getByRole("button", { name: "Coach", exact: true })
         .click();
       await openCalendar(scenario);
 

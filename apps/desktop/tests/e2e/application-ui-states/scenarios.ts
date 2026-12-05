@@ -316,7 +316,7 @@ async function verifyChatSyncing(harness: ApplicationUiHarness, info: TestInfo):
       };
     `),
   ).toMatchObject({
-    heading: "Chat",
+    heading: "Coach",
     sync: expect.stringContaining("Syncing"),
   });
   expect(harness.backend.calls.map((call) => call.method)).toEqual(
@@ -403,7 +403,7 @@ async function verifyChatEmpty(harness: ApplicationUiHarness, info: TestInfo): P
       const shell = document.querySelector('[data-shell="app"][data-view="chat"]');
       const heading = document.querySelector("h1")?.textContent?.trim();
       const composer = document.querySelector("form") !== null;
-      if (shell === null || heading !== "Chat" || !composer) return false;
+      if (shell === null || heading !== "Coach" || !composer) return false;
       return {
         composer,
         firstSync: document.querySelector(".first-sync") !== null,
@@ -413,7 +413,7 @@ async function verifyChatEmpty(harness: ApplicationUiHarness, info: TestInfo): P
     })()`,
     "the empty chat after relaunch",
   );
-  expect(state).toEqual({ composer: true, firstSync: false, heading: "Chat", transcript: "" });
+  expect(state).toEqual({ composer: true, firstSync: false, heading: "Coach", transcript: "" });
   await capture(harness, "desktop--chat-empty", info);
 }
 

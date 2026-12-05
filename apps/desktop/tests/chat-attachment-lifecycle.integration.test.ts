@@ -1087,7 +1087,7 @@ async function switchModelAndReadBlockedDraft(fixture: RunningDesktopFixture) {
     if (!document.body.textContent?.includes("Coach settings saved.")) {
       throw new Error("coach route did not save");
     }
-    const chat = nav("Chat");
+    const chat = nav("Coach");
     if (!(chat instanceof HTMLButtonElement)) throw new Error("Chat navigation missing");
     chat.click();
     const blockedDeadline = Date.now() + 10000;

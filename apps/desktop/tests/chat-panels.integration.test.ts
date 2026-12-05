@@ -1292,7 +1292,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
     }>(`
       const navigation = document.querySelector('nav[aria-label="Main navigation"]');
       const chat = Array.from(navigation?.querySelectorAll("button") ?? []).find(
-        (entry) => entry.textContent?.trim() === "Chat",
+        (entry) => entry.textContent?.trim() === "Coach",
       );
       if (!(chat instanceof HTMLButtonElement)) throw new Error("Chat navigation missing");
       chat.click();
@@ -1901,7 +1901,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       };
     `);
     expect(readingRoom).toEqual({
-      heading: "Chat",
+      heading: "Coach",
       quickActionsAbsent: true,
       contextVisibleBefore: true,
       contextVisibleAfter: false,
@@ -2195,7 +2195,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         document.querySelectorAll('[role="group"][aria-label="Display units"] button'),
       ).find((entry) => entry.textContent === "Imperial");
       Array.from(document.querySelectorAll('nav[aria-label="Main navigation"] button'))
-        .find((entry) => entry.textContent.includes("Chat"))
+        .find((entry) => entry.textContent.includes("Coach"))
         .click();
       return {
         pressed: settled.getAttribute("aria-pressed"),
