@@ -1369,8 +1369,9 @@ export class CoachAgent {
               });
               return responseText;
             } catch (err) {
-              workoutSession?.fail();
-              if (err instanceof TurnBudgetExceededError) throw err;
+              if (err instanceof TurnBudgetExceededError || abortController.signal.aborted)
+                throw err;
+              workoutSession?.failAttempt();
               const committedWrites = ctx.turnWrites;
               if (committedWrites.writesCommitted > 0) {
                 const failure = this.classifyTurnFailure(err);

@@ -55,6 +55,10 @@ export interface ResolvedTurnReply {
   readonly recovered: RecoveredText;
 }
 
+function completesStagedReply(finishReason: FinishReason): boolean {
+  return finishReason === "stop" || finishReason === "tool-calls";
+}
+
 function correctionTools(tools: ToolSet, replayUnsafeToolNames: ReadonlySet<string>): ToolSet {
   return Object.fromEntries(
     Object.entries(tools).filter(
@@ -128,7 +132,7 @@ async function verifyWorkoutReply(input: {
     messages,
     tools,
     reply:
-      result.text.trim() === ""
+      result.text.trim() === "" || result.finishReason !== "stop"
         ? {
             text: book.say(WORKOUT_PREPARATION_PREPARED_MESSAGE),
             message: WORKOUT_PREPARATION_PREPARED_MESSAGE,
@@ -141,7 +145,7 @@ async function verifyWorkoutReply(input: {
   input.signal.throwIfAborted();
   if (attempt.kind === "failed") return failure();
   if (attempt.kind === "prepared") {
-    return input.result.finishReason === "stop"
+    return completesStagedReply(input.result.finishReason)
       ? accepted(input.result, input.messages, input.tools)
       : failure();
   }
@@ -232,7 +236,7 @@ async function verifyWorkoutReply(input: {
   input.signal.throwIfAborted();
   const recovered = await input.session.inspect();
   input.log.info("workout_preparation_recovery", { outcome: recovered.kind });
-  if (recovered.kind !== "prepared" || result.finishReason !== "stop") return failure();
+  if (recovered.kind !== "prepared" || !completesStagedReply(result.finishReason)) return failure();
   return accepted(result, messages, tools);
 }
 
