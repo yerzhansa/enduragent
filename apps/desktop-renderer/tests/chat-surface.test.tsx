@@ -2516,7 +2516,7 @@ describe("chat surface", () => {
       expect(column.firstElementChild).toBe(pinned);
       expect(column).not.toContainElement(context);
       expect(column.parentElement).toBe(context.parentElement);
-      expect(surface).toHaveClass("grid-rows-[52px_minmax(0,1fr)]");
+      expect(surface).toHaveClass("grid-rows-[52px_auto_minmax(0,1fr)]");
       expect(pinned.className).not.toMatch(/grid-cols/);
     });
 

@@ -16,7 +16,11 @@ import {
 } from "@enduragent/coach-contract";
 import type { DesktopCoachClient } from "../coach-client";
 import { DESKTOP_CHAT_ID, type ChatAction } from "../turn-state";
-import type { TranscriptHydrationChange, TranscriptHydrationStatus } from "./hydration";
+import type {
+  TranscriptHydrationChange,
+  TranscriptHydrationStatus,
+  TranscriptHydrator,
+} from "./hydration";
 import type { ChatState } from "./message-state";
 
 export type ActivePlanKnowledge =
@@ -216,6 +220,7 @@ export interface ChatViewControls {
   readonly hydration?: {
     readonly status: TranscriptHydrationStatus;
     readonly hasEarlier: boolean;
+    readonly hasLater: boolean;
     readonly revision: number;
     readonly change: TranscriptHydrationChange;
     readonly items: readonly TimelinePageItem[];
@@ -283,6 +288,7 @@ export interface ChatController {
   retry(): Promise<void>;
   discardRetry(): Promise<void>;
   loadEarlier(): Promise<void>;
+  readonly timeline: Pick<TranscriptHydrator, "loadLater" | "loadWindow" | "reload">;
   retryHydration(): Promise<void>;
   retryMigration(): Promise<void>;
   historyErased(): Promise<void>;

@@ -275,6 +275,7 @@ export function createChatController(input: {
           hydration: {
             status: hydration.status,
             hasEarlier: !hydration.reachedStart,
+            hasLater: !hydration.reachedEnd,
             revision: hydration.revision,
             change: hydration.change,
             items: hydration.items,
@@ -2564,12 +2565,9 @@ export function createChatController(input: {
         },
       );
     },
-    loadEarlier() {
-      return hydrator.loadEarlier();
-    },
-    retryHydration() {
-      return hydrator.retry();
-    },
+    loadEarlier: () => hydrator.loadEarlier(),
+    timeline: hydrator,
+    retryHydration: () => hydrator.retry(),
     async retryMigration() {
       const retry = input.retryConversationMigration;
       if (disposed || migration !== "failed" || retry === undefined) return;
