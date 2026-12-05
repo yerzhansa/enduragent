@@ -278,9 +278,11 @@ class HomeWriter {
     const lines = readFileSync(this.transcriptPath(), "utf8").split("\n");
     const boundary = lines.findIndex((line) => line.includes(`"resetId":"${boundaryRef}"`));
     if (boundary < 0) throw new Error(`No archived conversation ${boundaryRef}.`);
-    let start = boundary;
-    while (start > 0 && !lines[start - 1]!.includes('"kind":"conversation-boundary"')) start -= 1;
-    lines.splice(start, boundary - start + 1);
+    const previous = lines
+      .slice(0, boundary)
+      .map((line) => line.includes('"kind":"conversation-boundary"'))
+      .lastIndexOf(true);
+    lines.splice(previous + 1, boundary - previous);
     writeFileSync(this.transcriptPath(), lines.join("\n"));
     const sessions = dirname(this.sessionPath());
     for (const name of readdirSync(sessions)) {
