@@ -5,7 +5,8 @@ The full policy, covering both the website and the software, is at
 heartbeats made by the self-hosted bot and official Desktop releases.
 
 Your training data stays on your machine. There is no Enduragent account and no server of ours
-that holds your training history. The terminal app and the self-hosted Telegram bot send anonymous
+that holds your training history. The Desktop app keeps your conversation with the coach in its
+local database on this computer, and Settings › Conversation & time › Delete history removes it. The terminal app and the self-hosted Telegram bot send anonymous
 usage counts, such as app opened or message sent
 ([listed below](#terminal-app-and-self-hosted-bot-usage-events)), never message text, your Plan,
 your rides or keys; set `ENDURAGENT_TELEMETRY=0` or `DO_NOT_TRACK=1` to turn them off, and they
@@ -77,7 +78,6 @@ fields listed here:
 | --- | --- |
 | Whole app | `app_opened`; `provider_connected` (which AI provider); `intervals_connected` |
 | Coach | `page_opened`; `message_sent` (a count, never the text); `coach_reply_finished` (provider, model, input and output tokens, duration, completed, stopped or failed); `plan_created`; `change_set_decided` (approved or rejected, number of workouts); `free_model_offered`; `free_model_used` |
-| Past chats | `page_opened` |
 | Calendar | `page_opened`; `plan_created`; `change_set_decided` |
 | Activity review | `page_opened`; `activity_review_opened` |
 | Settings | `page_opened`; `provider_connected`; `intervals_connected`; `telegram_bot_connected` (a Telegram bot token is saved); `telegram_paired` (the bot is paired with your Telegram account); `telegram_disconnected` (the bot is removed) |
