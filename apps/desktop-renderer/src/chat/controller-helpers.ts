@@ -283,6 +283,7 @@ export interface ChatController {
   retry(): Promise<void>;
   discardRetry(): Promise<void>;
   loadEarlier(): Promise<void>;
+  loadNewer(): Promise<void>;
   retryHydration(): Promise<void>;
   retryMigration(): Promise<void>;
   historyErased(): Promise<void>;

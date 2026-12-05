@@ -21,6 +21,7 @@ import { createCalendarDetailsSlice, type CalendarDetailsSlice } from "./calenda
 import { createActivityReviewSlice, type ActivityReviewSlice } from "./activity-review-slice";
 import { createCalendarWorkoutSlice, type CalendarWorkoutSlice } from "./calendar-workout-slice";
 import { createChatSlice, type ChatSlice } from "./chat-slice";
+import { createCoachCardSlice, type CoachCardSlice } from "./coach-card-slice";
 import {
   createConversationHistorySlice,
   type ConversationHistorySlice,
@@ -37,6 +38,7 @@ import { createUsageSlice, type UsageSlice } from "./usage-slice";
 export interface EnduragentState
   extends
     ChatSlice,
+    CoachCardSlice,
     ConversationHistorySlice,
     CalendarSlice,
     CalendarApproveSlice,
@@ -77,6 +79,7 @@ function stamp(paletteId: string, appearance: Appearance): ResolvedTheme {
 
 export const useEnduragentStore = create<EnduragentState>((set, get, api) => ({
   ...createChatSlice(set, get, api),
+  ...createCoachCardSlice(set, get, api),
   ...createConversationHistorySlice(set, get, api),
   ...createCalendarSlice(set, get, api),
   ...createCalendarApproveSlice(set, get, api),

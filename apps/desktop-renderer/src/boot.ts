@@ -1,5 +1,10 @@
 import { flushSync } from "react-dom";
-import { refreshOpenCalendarPage, refreshOpenFtpQuestion, startCalendarPages } from "./page-wiring";
+import {
+  refreshOpenCalendarPage,
+  refreshOpenFtpQuestion,
+  startCalendarPages,
+  startCoachCards,
+} from "./page-wiring";
 import { createChatController } from "./chat/controller";
 import { createConversationHistoryController } from "./settings/conversation-history-controller";
 import { createDesktopCoachClientProvider } from "./coach-client";
@@ -128,6 +133,7 @@ export function bootRenderer(): Disposer {
       await Promise.all([trainingContextController.refresh(), planController.refresh()]);
       refreshOpenCalendarPage(store);
       refreshOpenFtpQuestion(store, () => chatController.refreshPlanCreation());
+      void chatController.loadNewer();
     },
     intervalsSignInSaved: () =>
       store.getState().onboarding.wizard.credentialStatus["intervals-icu"] === "configured",
@@ -240,6 +246,7 @@ export function bootRenderer(): Disposer {
     }
   });
   const disposeCalendar = startCalendarPages(store, clients);
+  const disposeCoachCards = startCoachCards(store, chatController);
   const firstSyncController = createFirstSyncController({
     coordinator: trainingSyncCoordinator,
     focusComposer,
@@ -490,6 +497,7 @@ export function bootRenderer(): Disposer {
     conversationHistory.dispose();
     disposePlanLibraryRefresh();
     disposePendingChangeRestore();
+    disposeCoachCards();
     disposeCalendar();
     store.getState().bindPlanLibraryActions(null);
     window.removeEventListener("enduragent-lifecycle", onLifecycle);

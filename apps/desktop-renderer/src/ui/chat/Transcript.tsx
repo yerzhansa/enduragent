@@ -25,6 +25,7 @@ import { CoachMessage } from "./CoachMessage";
 import { PlanReferenceCard } from "./PlanReferenceCard";
 import { StreamingMessage } from "./StreamingMessage";
 import { PlanCreationConversation, PlanCreationDiscardConsequence } from "./PlanCreationCards";
+import { CoachCard } from "./CoachCards";
 import { AddOpenRouterCreditsButton, RETRY_WAIT_COPY } from "./Notice";
 import { useWireMessageText } from "./use-wire-message-text";
 
@@ -257,6 +258,8 @@ export function transcriptItemKey(item: ChatTranscriptItemView): string {
       return `plan-creation:${item.model?.creationId ?? "active"}`;
     case "plan-creation-discard":
       return `plan-creation-discard:${item.eventId}`;
+    case "coach-card":
+      return `coach-card:${item.card.cardId}`;
     default: {
       const exhaustive: never = item;
       return exhaustive;
@@ -278,6 +281,8 @@ export function TranscriptItem(props: {
       return <PlanCreationConversation model={item.model} />;
     case "plan-creation-discard":
       return <PlanCreationDiscardConsequence eventId={item.eventId} />;
+    case "coach-card":
+      return <CoachCard view={item.card} />;
     default: {
       const exhaustive: never = item;
       return exhaustive;

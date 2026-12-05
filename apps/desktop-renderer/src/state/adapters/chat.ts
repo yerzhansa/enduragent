@@ -31,6 +31,7 @@ import {
 } from "../chat-stream";
 import { CHAT_RESPONSE_STOPPED_COPY, type ChatErrorView } from "../../turn-state";
 import { transcriptEntries } from "../../chat/hydration";
+import { coachCardViews } from "../../chat/coach-cards";
 
 type StreamAction =
   | { readonly kind: "append"; readonly messageId: string; readonly delta: string }
@@ -320,8 +321,13 @@ function historicalTimeline(
   >();
   const turnAttempts = new Map<string, number>();
   const timeline: ChatTranscriptItemView[] = [];
+  const cards = coachCardViews(items);
   for (const { entry, localDay } of items) {
-    if (entry.kind === "card" || entry.kind === "card-resolved") continue;
+    if (entry.kind === "card" || entry.kind === "card-resolved") {
+      const card = entry.kind === "card" ? cards.get(entry.cardId) : undefined;
+      if (card !== undefined) timeline.push({ kind: "coach-card", card });
+      continue;
+    }
     if (entry.kind === "turn") {
       if (live.sentTurnIds.has(entry.turnId)) continue;
       const attempt = (turnAttempts.get(entry.turnId) ?? 0) + 1;

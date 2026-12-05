@@ -20,7 +20,7 @@ function shownRideId(state: EnduragentState): string | null {
   );
 }
 
-function askCoach(store: typeof useEnduragentStore, draft: string): void {
+export function askCoach(store: typeof useEnduragentStore, draft: string): void {
   const state = store.getState();
   if (
     (state.planChange.textRouting || planChangePendingInLibrary(state.planLibrary.value)) &&

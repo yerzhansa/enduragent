@@ -12,6 +12,7 @@ import type {
   PlanChangeRequest,
   PlanChangePendingCheck,
 } from "@enduragent/coach-contract";
+import type { CoachCardView } from "../chat/coach-cards";
 import type { ActivePlanKnowledge, ConversationMigrationView } from "../chat/controller-helpers";
 import type { WireMessage } from "../chat/message-state";
 import type { StateCreator } from "zustand";
@@ -63,7 +64,8 @@ export type ChatTranscriptItemView =
   | { readonly kind: "message"; readonly message: ChatMessageView }
   | { readonly kind: "choice"; readonly choice: ChatChoiceView }
   | { readonly kind: "plan-creation"; readonly model: PlanCreationCardModel | null }
-  | { readonly kind: "plan-creation-discard"; readonly eventId: string };
+  | { readonly kind: "plan-creation-discard"; readonly eventId: string }
+  | { readonly kind: "coach-card"; readonly card: CoachCardView };
 
 export type ChatDecisionPhase = "idle" | "continuing" | "recovering";
 
@@ -406,6 +408,9 @@ export function sameChatTimeline(
     }
     if (item.kind === "plan-creation-discard" && other.kind === "plan-creation-discard") {
       return item.eventId === other.eventId;
+    }
+    if (item.kind === "coach-card" && other.kind === "coach-card") {
+      return JSON.stringify(item.card) === JSON.stringify(other.card);
     }
     return false;
   });

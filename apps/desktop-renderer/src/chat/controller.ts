@@ -2567,6 +2567,9 @@ export function createChatController(input: {
     loadEarlier() {
       return hydrator.loadEarlier();
     },
+    loadNewer() {
+      return hydrator.loadNewer();
+    },
     retryHydration() {
       return hydrator.retry();
     },
