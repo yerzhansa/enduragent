@@ -47,7 +47,14 @@ function timelineItems(entries: readonly TranscriptPageEntry[]): readonly Timeli
 function controls(patch: Partial<ChatViewControls> = {}): ChatViewControls {
   return {
     workBlocked: false,
-    hydration: { status: "ready", hasEarlier: false, revision: 1, change: "none", items: [] },
+    hydration: {
+      status: "ready",
+      hasEarlier: false,
+      hasLater: false,
+      revision: 1,
+      change: "none",
+      items: [],
+    },
     ...patch,
   };
 }
@@ -755,6 +762,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
           items: timelineItems([
@@ -924,6 +932,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
           items: timelineItems(entries),
@@ -1001,6 +1010,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
           items: timelineItems(entries),
@@ -1088,6 +1098,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
           items: timelineItems([
@@ -1177,6 +1188,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
           items: timelineItems([
@@ -1340,6 +1352,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 2,
           change: "initial",
           items: timelineItems([
@@ -1431,6 +1444,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 2,
           change: "initial",
           items: timelineItems(entries),
@@ -1508,6 +1522,7 @@ describe("chat view adapter", () => {
           hydration: {
             status: "ready",
             hasEarlier: false,
+            hasLater: false,
             revision: 2,
             change: "initial",
             items: timelineItems(entries),
@@ -1558,6 +1573,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 2,
           change: "initial",
           items: timelineItems(entries),
@@ -1873,6 +1889,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
           items: timelineItems([
@@ -1921,6 +1938,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
           items: timelineItems([
@@ -1980,6 +1998,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
           items: timelineItems([
@@ -2047,6 +2066,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
           items: timelineItems([
@@ -2087,6 +2107,7 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
           items: timelineItems([
@@ -2643,6 +2664,7 @@ describe("follow-latest anchoring", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 2,
           change: "initial",
           items: [],
