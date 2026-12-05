@@ -258,7 +258,7 @@ async function dropRideFile(page: Page, path: string): Promise<void> {
   }
 }
 
-async function navigate(page: Page, name: "Chat" | "Settings") {
+async function navigate(page: Page, name: "Coach" | "Settings") {
   await page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name, exact: true })
@@ -299,7 +299,7 @@ test("the coach keeps answering while a long ride import reads its files", async
   await page.waitForTimeout(1_500);
   await shot("01-import-running");
 
-  await navigate(page, "Chat");
+  await navigate(page, "Coach");
   const box = page.getByRole("combobox", { name: "Message your coach" });
   await box.click();
   await box.pressSequentially(QUESTION, { delay: 40 });

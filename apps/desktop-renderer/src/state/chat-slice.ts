@@ -17,12 +17,7 @@ import type { WireMessage } from "../chat/message-state";
 import type { StateCreator } from "zustand";
 import type { TranscriptHydrationChange, TranscriptHydrationStatus } from "../chat/hydration";
 import type { FirstSyncState } from "../first-sync";
-import type {
-  ChatStatus,
-  ChatTranscriptMessage,
-  NewConversationCheck,
-  SessionResetPhase,
-} from "../turn-state";
+import type { ChatStatus, ChatTranscriptMessage } from "../turn-state";
 import type { EnduragentState } from "./store";
 
 export interface ChatMessageView {
@@ -117,12 +112,7 @@ export interface ChatSurfaceState {
   readonly inputDisabled: boolean;
   readonly composerPlaceholder: string;
   readonly composerStatus: string | null;
-  readonly newConversationUnavailable: boolean;
-  readonly newConversationCheck: NewConversationCheck;
-  readonly resetPhase: SessionResetPhase;
-  readonly resetCount: number;
   readonly announcement: string | null;
-  readonly hasHydratedHistory: boolean;
   readonly hydrationStatus: TranscriptHydrationStatus;
   readonly hydrationHasEarlier: boolean;
   readonly hydrationRevision: number;
@@ -168,10 +158,6 @@ export interface ChatActions {
   loadEarlier(): void;
   retryHydration(): void;
   retryDecision(): void;
-  openNewConversation(): void;
-  cancelNewConversation(): void;
-  confirmNewConversation(): void;
-  checkNewConversation(): void;
   retryFirstSync(): void;
   answerDecision(decisionId: string, answer: CoachDecisionAnswer): void;
   skipDecision(decisionId: string): void;
@@ -220,12 +206,7 @@ export const EMPTY_CHAT_SURFACE: ChatSurfaceState = Object.freeze({
   inputDisabled: false,
   composerPlaceholder: "Message your coach",
   composerStatus: null,
-  newConversationUnavailable: true,
-  newConversationCheck: "hidden",
-  resetPhase: "idle",
-  resetCount: 0,
   announcement: null,
-  hasHydratedHistory: false,
   hydrationStatus: "idle",
   hydrationHasEarlier: false,
   hydrationRevision: 0,
@@ -466,12 +447,7 @@ export function sameChatSurface(left: ChatSurfaceState, right: ChatSurfaceState)
     left.inputDisabled === right.inputDisabled &&
     left.composerPlaceholder === right.composerPlaceholder &&
     left.composerStatus === right.composerStatus &&
-    left.newConversationUnavailable === right.newConversationUnavailable &&
-    left.newConversationCheck === right.newConversationCheck &&
-    left.resetPhase === right.resetPhase &&
-    left.resetCount === right.resetCount &&
     left.announcement === right.announcement &&
-    left.hasHydratedHistory === right.hasHydratedHistory &&
     left.hydrationStatus === right.hydrationStatus &&
     left.hydrationHasEarlier === right.hydrationHasEarlier &&
     left.hydrationRevision === right.hydrationRevision &&

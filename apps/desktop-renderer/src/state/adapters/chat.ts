@@ -523,14 +523,7 @@ export function createChatViewAdapter(input: {
         recovery,
       ),
     );
-    const workBlocked =
-      controls?.workBlocked ??
-      (state.session.resetPhase === "confirming" || state.session.resetPhase === "resetting");
-    const newConversationUnavailable =
-      controls?.newConversationDisabled ??
-      (state.session.presence !== "present" ||
-        state.session.resetPhase !== "idle" ||
-        state.status === "streaming");
+    const workBlocked = controls?.workBlocked ?? false;
     const claimed = new Set([
       ...(state.retryRequired?.queuedMessageIds ?? []),
       ...(state.status === "streaming" ? (state.activeTurn?.queuedMessageIds ?? []) : []),
@@ -697,12 +690,7 @@ export function createChatViewAdapter(input: {
         !planCreationHoldsChat
           ? CHAT_SEND_CONNECTING_COPY
           : null,
-      newConversationUnavailable: newConversationUnavailable || decisionUnavailable,
-      newConversationCheck: controls?.newConversationCheck ?? "hidden",
-      resetPhase: state.session.resetPhase,
-      resetCount: state.session.resetCount,
       announcement: state.session.announcement,
-      hasHydratedHistory: messages.some((message) => message.historical),
       hydrationStatus: hydration?.status ?? "idle",
       hydrationHasEarlier: hydration?.hasEarlier ?? false,
       hydrationRevision: hydration?.revision ?? 0,

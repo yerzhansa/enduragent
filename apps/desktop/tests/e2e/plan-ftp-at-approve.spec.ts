@@ -60,7 +60,7 @@ async function chooseEftpAndActivate(scenario: Scenario): Promise<void> {
   const page = scenario.page;
   await page
     .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("button", { name: "Chat", exact: true })
+    .getByRole("button", { name: "Coach", exact: true })
     .click();
   const question = page.locator('[data-parity="question.card"][data-question="ftp"]');
   await expect(question, "Plan creation never asks for an FTP").toBeVisible();

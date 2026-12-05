@@ -417,8 +417,8 @@
         "messages": "Kuinka monta viestiä lähetät, ei koskaan niiden sisältöä",
         "pages": "Kun sovellus avataan ja mitä sivuja avaat",
         "replies": "Jokaisesta valmentajan vastauksesta: palveluntarjoaja ja malli, pituus tokeneina, kuinka kauan se kesti ja valmistuiko se",
-        "steps": "Kun yhdistät tekoälyn palveluntarjoajan tai palvelun intervals.icu, aloitat keskustelun, teet suunnitelman, hyväksyt tai hylkäät harjoitusmuutoksia tai avaat Suoritusten tarkastelun",
-        "telegram": "Kun yhdistät, muodostat pariliitoksen tai poistat Telegram-botin, ja mitä botin komentoja käytät, ei koskaan sitä, mitä kirjoitat niiden perään",
+        "steps": "Kun yhdistät tekoälyn palveluntarjoajan tai palvelun intervals.icu, teet suunnitelman, hyväksyt tai hylkäät harjoitusmuutoksia tai avaat Suoritusten tarkastelun",
+        "telegram": "Kun yhdistät, muodostat pariliitoksen tai poistat Telegram-botin, kun keskustelu sen kanssa alkaa, ja mitä botin komentoja käytät, ei koskaan sitä, mitä kirjoitat niiden perään",
         "title": "Mitä lähetämme"
       },
       "title": "Tietosuoja",
@@ -447,7 +447,6 @@
       "checking": "Tarkistetaan päivityksiä",
       "checkingAction": "Tarkistetaan…",
       "current": "{{product}} on ajan tasalla",
-      "danger": "Vaara",
       "downloadFailed": "Päivityksen lataus epäonnistui. Yritä uudelleen",
       "downloading": "Ladataan päivitystä {{version}}",
       "downloadingAction": "Ladataan…",
@@ -457,8 +456,6 @@
       "downloadTimedOut": "Päivityksen lataus aikakatkaistiin. Sulje {{product}} ja avaa se uudelleen yrittääksesi uudelleen.",
       "preparing": "Valmistellaan päivitystä {{version}}…",
       "preparingAction": "Valmistellaan…",
-      "reset": "Nollaa keskustelu",
-      "resetDetail": "Tyhjentää näkyvän keskustelun. Harjoitustiedot ja valmentajan tallennettu muisti säilyvät.",
       "restart": "Käynnistä uudelleen päivittääksesi versioon {{version}}",
       "restartAction": "Käynnistä uudelleen ja päivitä",
       "restarting": "Käynnistetään uudelleen version {{version}} asentamiseksi",
@@ -699,7 +696,7 @@
         "action": "Katkaise yhteys",
         "aria": "Katkaise {{intervals}}-yhteys",
         "busy": "Katkaistaan…",
-        "detail": "{{product}}-sovelluksen käyttöoikeus perutaan palvelussa {{intervals}} ja kirjautuminen poistetaan tietokoneelta {{computer}}. Synkronoidut lenkkisi ja aiemmat keskustelusi säilyvät tietokoneella {{computer}}.",
+        "detail": "{{product}}-sovelluksen käyttöoikeus perutaan palvelussa {{intervals}} ja kirjautuminen poistetaan tietokoneelta {{computer}}. Synkronoidut lenkkisi ja keskustelusi valmentajan kanssa säilyvät tietokoneella {{computer}}.",
         "title": "Katkaistaanko {{intervals}}-yhteys?"
       }
     },
@@ -1309,7 +1306,6 @@
   },
   "sidebar": {
     "navigation": "Päänavigointi",
-    "newChat": "Uusi keskustelu",
     "sync": {
       "action": {
         "again": "Synkronoi",
@@ -1371,7 +1367,7 @@
       "activityReview": "Suoritusten tarkastelu",
       "archive": "Aiemmat keskustelut",
       "calendar": "Kalenteri",
-      "chat": "Keskustelu",
+      "chat": "Valmentaja",
       "settings": "Asetukset"
     }
   },
@@ -1440,7 +1436,6 @@
     "commands": {
       "plan": "Aloita suunnitelma keskustelussa",
       "review": "Tarkista viimeisin harjoituksesi",
-      "start": "Aloita uusi keskustelu",
       "status": "Tarkista nykyinen kunto, väsymys ja tuoreus",
       "sync": "Pakota harjoitustietojen päivitys palvelusta {{intervals}}",
       "update": "Tarkista ja asenna päivitykset",
@@ -1494,14 +1489,6 @@
       "loadEarlier": "Lataa aiemmat viestit",
       "retry": "Yritä historian latausta uudelleen"
     },
-    "newConversation": {
-      "attachmentDraft": "Näkyvä keskustelusi ja lähettämätön liiteluonnos tyhjennetään. Harjoitustietosi ja valmentajan tallennettu muisti säilyvät.",
-      "base": "Näkyvä keskustelusi tyhjennetään. Harjoitustietosi ja valmentajan tallennettu muisti säilyvät.",
-      "cancel": "Peruuta",
-      "confirm": "Aloita uusi keskustelu",
-      "hydrated": "Näkyvä keskustelusi ja tietokoneelle {{computer}} palautetut aiemmat viestit tyhjennetään. Harjoitustietosi ja valmentajan tallennettu muisti säilyvät.",
-      "title": "Aloitetaanko uusi keskustelu?"
-    },
     "notice": {
       "attachmentFailure": "Liitettä ei voitu päivittää. Viestiluonnoksesi säilyy.",
       "checkingTraining": "Tarkistetaan harjoitustietojasi…",
@@ -1516,11 +1503,6 @@
       "decisionSkipFailure": "Tätä kysymystä ei voitu ohittaa. Yritä uudelleen.",
       "draftSaveFailure": "Valmentajaan ei saatu yhteyttä, joten viestisi on yhä kentässä.",
       "emptyResponse": "Valmentaja palautti tyhjän vastauksen. Yritä uudelleen.",
-      "newConversationMemoryWarning": "Uusi keskustelu aloitettu. Joitakin viimeaikaisia tietoja ei ehkä tallennettu valmentajan muistiin.",
-      "newConversationSuccess": "Uusi keskustelu aloitettu.",
-      "newConversationUncertain": "Uuden keskustelun alkamista ei voitu vahvistaa. Näkyvä keskustelusi säilyy.",
-      "newConversationNotStarted": "Uutta keskustelua ei aloitettu. Keskustelusi on ennallaan.",
-      "checkNewConversation": "Tarkista uudelleen",
       "planCreationLoadFailure": "Keskeneräistä suunnitelman luontia ei voitu tarkistaa. Yhdistä uudelleen ja yritä uudelleen.",
       "protocolFailure": "Valmentajan vastausta ei voitu varmistaa. Yritä uudelleen.",
       "savedUnverified": "Tallensin tietosi, mutta en pystynyt varmistamaan vastaustani. Yritä uudelleen.",
@@ -1964,7 +1946,7 @@
       "reviewChoices": "Tarkista valinnat",
       "reviewDraft": "Tarkista luonnos",
       "showContext": "Näytä harjoittelun taustatiedot",
-      "title": "Keskustelu"
+      "title": "Valmentaja"
     }
   },
   "plan": {

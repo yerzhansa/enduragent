@@ -488,7 +488,7 @@ export const test = base.extend<ChatDesktopFixtures & ChatDesktopOptions>({
       await expect(shell).toHaveAttribute("data-onboarding", "settled", { timeout: 30_000 });
       if (durableTrainingData) {
         await expect(shell).toHaveAttribute("data-shell", "app");
-        await expect(page.getByRole("heading", { name: "Chat" })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Coach", exact: true })).toBeVisible();
         await expect(page.getByRole("combobox", { name: "Message your coach" })).toBeEnabled();
       } else {
         await expect(shell).toHaveAttribute("data-shell", "gate");

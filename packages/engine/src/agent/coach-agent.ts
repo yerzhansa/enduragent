@@ -873,7 +873,7 @@ export class CoachAgent {
 
         let archivedAt: string | undefined;
 
-        if (!fresh && !deferDaily) {
+        if (!fresh && !deferDaily && chatId !== "desktop") {
           const boundaryAt = new Date(this.ports.now()).toISOString();
           this.chatStore.resetConversation({
             chatId,
