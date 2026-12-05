@@ -1,53 +1,35 @@
 import { connectCoachClient, type CoachClient } from "@enduragent/coach-client";
 import {
-  DeleteArchivedConversationRpcParamsSchema,
-  DeleteArchivedConversationRpcResultSchema,
-  GetArchivedTranscriptPageRpcParamsSchema,
-  GetArchivedTranscriptPageRpcResultSchema,
-  GetTranscriptPageRpcParamsSchema,
-  GetTranscriptPageRpcResultSchema,
-  ListArchivedConversationsRpcParamsSchema,
-  ListArchivedConversationsRpcResultSchema,
-  type DeleteArchivedConversationRpcParams,
-  type DeleteArchivedConversationRpcResult,
-  type GetArchivedTranscriptPageRpcParams,
-  type GetArchivedTranscriptPageRpcResult,
-  type GetTranscriptPageRpcParams,
-  type GetTranscriptPageRpcResult,
-  type ListArchivedConversationsRpcParams,
-  type ListArchivedConversationsRpcResult,
+  ConversationHistoryRpcResultSchema,
+  ConversationMigrationRpcParamsSchema,
+  ConversationMigrationRpcResultSchema,
+  DeleteConversationHistoryRpcParamsSchema,
+  DeleteConversationHistoryRpcResultSchema,
+  GetTimelinePageRpcParamsSchema,
+  GetTimelinePageRpcResultSchema,
+  type CoachTimelineOperations,
 } from "@enduragent/coach-contract";
 import type { BrowserWindow, IpcMain, IpcMainInvokeEvent } from "electron";
 import type { ZodType } from "zod";
 import {
-  DESKTOP_ARCHIVED_CONVERSATIONS_CHANNEL,
-  DESKTOP_ARCHIVED_TRANSCRIPT_PAGE_CHANNEL,
-  DESKTOP_DELETE_ARCHIVED_CONVERSATION_CHANNEL,
-  DESKTOP_TRANSCRIPT_PAGE_CHANNEL,
+  DESKTOP_CONVERSATION_HISTORY_CHANNEL,
+  DESKTOP_CONVERSATION_MIGRATION_CHANNEL,
+  DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL,
+  DESKTOP_RETRY_CONVERSATION_MIGRATION_CHANNEL,
+  DESKTOP_TIMELINE_PAGE_CHANNEL,
 } from "./constants.js";
 import { isTrustedConnectionRequest } from "./security.js";
 
-export interface DesktopTranscriptReader {
-  getTranscriptPage(request: GetTranscriptPageRpcParams): Promise<GetTranscriptPageRpcResult>;
-  listArchivedConversations(
-    request: ListArchivedConversationsRpcParams,
-  ): Promise<ListArchivedConversationsRpcResult>;
-  deleteArchivedConversation(
-    request: DeleteArchivedConversationRpcParams,
-  ): Promise<DeleteArchivedConversationRpcResult>;
-  getArchivedTranscriptPage(
-    request: GetArchivedTranscriptPageRpcParams,
-  ): Promise<GetArchivedTranscriptPageRpcResult>;
-}
+export type DesktopTimelineClient = CoachTimelineOperations;
 
-export function createConnectionTranscriptReader(
+export function createConnectionTimelineClient(
   connection: Readonly<{
     url: `ws://127.0.0.1:${number}/rpc`;
     token: string;
     athleteHome: string;
   }>,
   connect: typeof connectCoachClient = connectCoachClient,
-): DesktopTranscriptReader {
+): DesktopTimelineClient {
   const call = async <T>(operation: (client: CoachClient) => Promise<T>): Promise<T> => {
     const client = await connect({
       url: connection.url,
@@ -61,108 +43,103 @@ export function createConnectionTranscriptReader(
     }
   };
   return {
-    getTranscriptPage(request) {
-      return call((client) => client.call("getTranscriptPage", request));
-    },
-    listArchivedConversations(request) {
-      return call((client) => client.call("listArchivedConversations", request));
-    },
-    deleteArchivedConversation(request) {
-      return call((client) => client.call("deleteArchivedConversation", request));
-    },
-    getArchivedTranscriptPage(request) {
-      return call((client) => client.call("getArchivedTranscriptPage", request));
-    },
+    getTimelinePage: (request) => call((client) => client.call("getTimelinePage", request)),
+    getConversationHistory: (request) =>
+      call((client) => client.call("getConversationHistory", request)),
+    deleteConversationHistory: (request) =>
+      call((client) => client.call("deleteConversationHistory", request)),
+    getConversationMigration: (request) =>
+      call((client) => client.call("getConversationMigration", request)),
+    retryConversationMigration: (request) =>
+      call((client) => client.call("retryConversationMigration", request)),
   };
 }
 
-function readHandler<Request, Result>(
+function timelineHandler<Request, Result>(
   currentWindow: () => BrowserWindow | undefined,
   requestSchema: ZodType<Request>,
   resultSchema: ZodType<Result>,
-  read: (request: Request) => Promise<Result>,
+  run: (request: Request) => Promise<Result>,
   expectedArguments: 0 | 1,
 ): (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<Result> {
   return async (event: IpcMainInvokeEvent, ...args: unknown[]) => {
     if (!isTrustedConnectionRequest(event, currentWindow())) {
-      throw new Error("untrusted desktop transcript request");
+      throw new Error("untrusted desktop timeline request");
     }
     const parsed =
       args.length === expectedArguments
         ? requestSchema.safeParse(expectedArguments === 0 ? {} : args[0])
         : undefined;
     if (parsed === undefined || !parsed.success) {
-      throw new TypeError("invalid desktop transcript request");
+      throw new TypeError("invalid desktop timeline request");
     }
     try {
-      return resultSchema.parse(await read(parsed.data));
+      return resultSchema.parse(await run(parsed.data));
     } catch {
-      throw new TypeError("desktop transcript unavailable");
+      throw new TypeError("desktop timeline unavailable");
     }
   };
 }
 
-export function installDesktopTranscriptIpc(input: {
+export function installDesktopTimelineIpc(input: {
   readonly ipcMain: Pick<IpcMain, "handle" | "removeHandler">;
   readonly currentWindow: () => BrowserWindow | undefined;
-  readonly readPage: (request: GetTranscriptPageRpcParams) => Promise<GetTranscriptPageRpcResult>;
-  readonly readArchivedConversations: (
-    request: ListArchivedConversationsRpcParams,
-  ) => Promise<ListArchivedConversationsRpcResult>;
-  readonly deleteArchivedConversation: (
-    request: DeleteArchivedConversationRpcParams,
-  ) => Promise<DeleteArchivedConversationRpcResult>;
-  readonly readArchivedPage: (
-    request: GetArchivedTranscriptPageRpcParams,
-  ) => Promise<GetArchivedTranscriptPageRpcResult>;
+  readonly run: <T>(operation: (client: DesktopTimelineClient) => Promise<T>) => Promise<T>;
 }): () => void {
-  const channels = [
-    DESKTOP_TRANSCRIPT_PAGE_CHANNEL,
-    DESKTOP_ARCHIVED_CONVERSATIONS_CHANNEL,
-    DESKTOP_DELETE_ARCHIVED_CONVERSATION_CHANNEL,
-    DESKTOP_ARCHIVED_TRANSCRIPT_PAGE_CHANNEL,
+  const handlers = [
+    [
+      DESKTOP_TIMELINE_PAGE_CHANNEL,
+      timelineHandler(
+        input.currentWindow,
+        GetTimelinePageRpcParamsSchema,
+        GetTimelinePageRpcResultSchema,
+        (request) => input.run((client) => client.getTimelinePage(request)),
+        1,
+      ),
+    ],
+    [
+      DESKTOP_CONVERSATION_HISTORY_CHANNEL,
+      timelineHandler(
+        input.currentWindow,
+        ConversationMigrationRpcParamsSchema,
+        ConversationHistoryRpcResultSchema,
+        (request) => input.run((client) => client.getConversationHistory(request)),
+        0,
+      ),
+    ],
+    [
+      DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL,
+      timelineHandler(
+        input.currentWindow,
+        DeleteConversationHistoryRpcParamsSchema,
+        DeleteConversationHistoryRpcResultSchema,
+        (request) => input.run((client) => client.deleteConversationHistory(request)),
+        1,
+      ),
+    ],
+    [
+      DESKTOP_CONVERSATION_MIGRATION_CHANNEL,
+      timelineHandler(
+        input.currentWindow,
+        ConversationMigrationRpcParamsSchema,
+        ConversationMigrationRpcResultSchema,
+        (request) => input.run((client) => client.getConversationMigration(request)),
+        0,
+      ),
+    ],
+    [
+      DESKTOP_RETRY_CONVERSATION_MIGRATION_CHANNEL,
+      timelineHandler(
+        input.currentWindow,
+        ConversationMigrationRpcParamsSchema,
+        ConversationMigrationRpcResultSchema,
+        (request) => input.run((client) => client.retryConversationMigration(request)),
+        0,
+      ),
+    ],
   ] as const;
-  input.ipcMain.handle(
-    DESKTOP_TRANSCRIPT_PAGE_CHANNEL,
-    readHandler(
-      input.currentWindow,
-      GetTranscriptPageRpcParamsSchema,
-      GetTranscriptPageRpcResultSchema,
-      input.readPage,
-      1,
-    ),
-  );
-  input.ipcMain.handle(
-    DESKTOP_ARCHIVED_CONVERSATIONS_CHANNEL,
-    readHandler(
-      input.currentWindow,
-      ListArchivedConversationsRpcParamsSchema,
-      ListArchivedConversationsRpcResultSchema,
-      input.readArchivedConversations,
-      0,
-    ),
-  );
-  input.ipcMain.handle(
-    DESKTOP_DELETE_ARCHIVED_CONVERSATION_CHANNEL,
-    readHandler(
-      input.currentWindow,
-      DeleteArchivedConversationRpcParamsSchema,
-      DeleteArchivedConversationRpcResultSchema,
-      input.deleteArchivedConversation,
-      1,
-    ),
-  );
-  input.ipcMain.handle(
-    DESKTOP_ARCHIVED_TRANSCRIPT_PAGE_CHANNEL,
-    readHandler(
-      input.currentWindow,
-      GetArchivedTranscriptPageRpcParamsSchema,
-      GetArchivedTranscriptPageRpcResultSchema,
-      input.readArchivedPage,
-      1,
-    ),
-  );
+  for (const [channel, handler] of handlers) input.ipcMain.handle(channel, handler);
   return () => {
-    for (const channel of channels) input.ipcMain.removeHandler(channel);
+    for (const [channel] of handlers) input.ipcMain.removeHandler(channel);
   };
 }

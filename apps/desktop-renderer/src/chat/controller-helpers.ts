@@ -11,7 +11,7 @@ import {
   type PlanCreationAnswerSummary,
   type PlanCreationCardModel,
   type PlanCreationOpenQuestion,
-  type TranscriptPageEntry,
+  type TimelinePageItem,
   type TurnRefusal,
 } from "@enduragent/coach-contract";
 import type { DesktopCoachClient } from "../coach-client";
@@ -218,8 +218,9 @@ export interface ChatViewControls {
     readonly hasEarlier: boolean;
     readonly revision: number;
     readonly change: TranscriptHydrationChange;
-    readonly entries?: readonly TranscriptPageEntry[];
+    readonly items: readonly TimelinePageItem[];
   };
+  readonly migration?: ConversationMigrationView;
   readonly decision?: {
     readonly value: CoachDecisionReadModel | null;
     readonly phase: "idle" | "continuing" | "recovering";
@@ -227,6 +228,8 @@ export interface ChatViewControls {
     readonly error: string | null;
   };
 }
+
+export type ConversationMigrationView = "ok" | "failed" | "retrying";
 
 export interface ChatView {
   render(state: ChatState, controls?: ChatViewControls): void;
@@ -281,6 +284,8 @@ export interface ChatController {
   discardRetry(): Promise<void>;
   loadEarlier(): Promise<void>;
   retryHydration(): Promise<void>;
+  retryMigration(): Promise<void>;
+  historyErased(): Promise<void>;
   retryDecision(): Promise<void>;
   answerDecision(decisionId: string, answer: CoachDecisionAnswer): Promise<void>;
   skipDecision(decisionId: string): Promise<void>;

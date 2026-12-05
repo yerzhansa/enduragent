@@ -8,14 +8,16 @@ vi.mock("electron", () => ({
 }));
 
 import {
-  createConnectionTranscriptReader,
-  installDesktopTranscriptIpc,
-} from "../src/main/transcript-ipc.js";
+  createConnectionTimelineClient,
+  installDesktopTimelineIpc,
+  type DesktopTimelineClient,
+} from "../src/main/timeline-ipc.js";
 import {
-  DESKTOP_ARCHIVED_CONVERSATIONS_CHANNEL,
-  DESKTOP_ARCHIVED_TRANSCRIPT_PAGE_CHANNEL,
-  DESKTOP_DELETE_ARCHIVED_CONVERSATION_CHANNEL,
-  DESKTOP_TRANSCRIPT_PAGE_CHANNEL,
+  DESKTOP_CONVERSATION_HISTORY_CHANNEL,
+  DESKTOP_CONVERSATION_MIGRATION_CHANNEL,
+  DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL,
+  DESKTOP_RETRY_CONVERSATION_MIGRATION_CHANNEL,
+  DESKTOP_TIMELINE_PAGE_CHANNEL,
 } from "../src/main/constants.js";
 import { createDesktopRendererUrl } from "../src/main/renderer-navigation.js";
 
@@ -26,41 +28,38 @@ type Handler = (event: unknown, ...args: unknown[]) => unknown;
 const page = {
   schemaVersion: 1 as const,
   status: "page" as const,
-  turns: [
+  items: [
     {
-      turnId: "turn-1",
-      completedAt: "1998-07-06T00:00:00.000Z",
-      athleteText: "a",
-      coachText: "b",
+      seq: 7,
+      localDay: "1998-07-06",
+      entry: {
+        kind: "turn" as const,
+        turnId: "turn-1",
+        completedAt: "1998-07-06T00:00:00.000Z",
+        athleteText: "a",
+        coachText: "b",
+      },
     },
   ],
-  nextCursor: null,
+  reachedStart: true,
+  reachedEnd: true,
 };
 
-const BOUNDARY_REF = "b".repeat(64);
+const history = { schemaVersion: 1 as const, messages: 2, firstLocalDay: "1998-07-06" };
+const migration = { schemaVersion: 1 as const, status: "done" as const };
+const deleted = { schemaVersion: 1 as const, status: "deleted" as const, deletedEntries: 3 };
 
-const conversations = {
-  schemaVersion: 1 as const,
-  conversations: [
-    {
-      boundaryRef: BOUNDARY_REF,
-      boundaryAt: "1998-07-06T00:00:00.000Z",
-      reason: "explicit-reset" as const,
-      turnCount: 1,
-    },
-  ],
-  truncated: false,
-};
+function fakeClient(): { [K in keyof DesktopTimelineClient]: ReturnType<typeof vi.fn> } {
+  return {
+    getTimelinePage: vi.fn(async () => page),
+    getConversationHistory: vi.fn(async () => history),
+    deleteConversationHistory: vi.fn(async () => deleted),
+    getConversationMigration: vi.fn(async () => migration),
+    retryConversationMigration: vi.fn(async () => migration),
+  };
+}
 
-function setup(
-  readPage = vi.fn(async () => page),
-  readArchivedConversations = vi.fn(async () => conversations),
-  readArchivedPage = vi.fn(async () => page),
-  deleteArchivedConversation = vi.fn(async () => ({
-    schemaVersion: 1 as const,
-    status: "deleted" as const,
-  })),
-) {
+function setup(client = fakeClient()) {
   const handlers = new Map<string, Handler>();
   const ipcMain = {
     handle: vi.fn((channel: string, handler: Handler) => handlers.set(channel, handler)),
@@ -69,91 +68,146 @@ function setup(
   const mainFrame = { url: RENDERER_URL };
   const webContents = { isDestroyed: () => false, mainFrame };
   const window = { isDestroyed: () => false, webContents };
-  const dispose = installDesktopTranscriptIpc({
+  const dispose = installDesktopTimelineIpc({
     ipcMain: ipcMain as never,
     currentWindow: () => window as never,
-    readPage,
-    readArchivedConversations,
-    deleteArchivedConversation,
-    readArchivedPage,
+    run: (operation) => operation(client as unknown as DesktopTimelineClient),
   });
   return {
+    client,
     dispose,
     handlers,
-    ipcMain,
-    readPage,
-    readArchivedConversations,
-    readArchivedPage,
-    deleteArchivedConversation,
     trusted: { sender: webContents, senderFrame: mainFrame },
+    handler: (channel: string) => handlers.get(channel)!,
   };
 }
 
 beforeEach(() => vi.clearAllMocks());
 
-describe("desktop transcript IPC", () => {
-  it("forwards one strict request from the trusted main frame and returns a parsed copy", async () => {
+describe("desktop timeline IPC", () => {
+  it("forwards one strict page request from the trusted main frame and returns a parsed copy", async () => {
     const subject = setup();
-    const handler = subject.handlers.get(DESKTOP_TRANSCRIPT_PAGE_CHANNEL)!;
-    const result = await handler(subject.trusted, { cursor: null, limit: 25 });
+    const request = { anchor: { kind: "before", seq: 7 }, limit: 25 };
+
+    const result = await subject.handler(DESKTOP_TIMELINE_PAGE_CHANNEL)(subject.trusted, request);
 
     expect(result).toEqual(page);
     expect(result).not.toBe(page);
-    expect(subject.readPage).toHaveBeenCalledWith({ cursor: null, limit: 25 });
+    expect(subject.client.getTimelinePage).toHaveBeenCalledWith(request);
   });
 
-  it("refuses untrusted and malformed requests before invoking the daemon reader", async () => {
+  it("forwards the history count, delete, and migration calls with their fixed requests", async () => {
     const subject = setup();
-    const handler = subject.handlers.get(DESKTOP_TRANSCRIPT_PAGE_CHANNEL)!;
-    await expect(
-      handler({ sender: {}, senderFrame: { url: RENDERER_URL } }, { cursor: null, limit: 25 }),
-    ).rejects.toThrow("untrusted desktop transcript request");
 
-    for (const args of [
-      [],
-      [{ cursor: null, limit: 0 }],
-      [{ cursor: null, limit: 51 }],
-      [{ cursor: null, limit: 25, chatId: "other" }],
-      [{ cursor: "a".repeat(152), limit: 25 }],
-      [{ cursor: null, limit: 25 }, { extra: true }],
-    ]) {
-      await expect(handler(subject.trusted, ...args)).rejects.toThrow(
-        "invalid desktop transcript request",
+    await expect(
+      subject.handler(DESKTOP_CONVERSATION_HISTORY_CHANNEL)(subject.trusted),
+    ).resolves.toEqual(history);
+    await expect(
+      subject.handler(DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL)(subject.trusted, {
+        scope: "older-than-90-days",
+      }),
+    ).resolves.toEqual(deleted);
+    await expect(
+      subject.handler(DESKTOP_CONVERSATION_MIGRATION_CHANNEL)(subject.trusted),
+    ).resolves.toEqual(migration);
+    await expect(
+      subject.handler(DESKTOP_RETRY_CONVERSATION_MIGRATION_CHANNEL)(subject.trusted),
+    ).resolves.toEqual(migration);
+
+    expect(subject.client.getConversationHistory).toHaveBeenCalledWith({});
+    expect(subject.client.deleteConversationHistory).toHaveBeenCalledWith({
+      scope: "older-than-90-days",
+    });
+    expect(subject.client.getConversationMigration).toHaveBeenCalledWith({});
+    expect(subject.client.retryConversationMigration).toHaveBeenCalledWith({});
+  });
+
+  it("refuses untrusted senders before invoking the daemon", async () => {
+    const subject = setup();
+    const untrusted = { sender: {}, senderFrame: { url: RENDERER_URL } };
+
+    for (const [channel, args] of [
+      [DESKTOP_TIMELINE_PAGE_CHANNEL, [{ anchor: { kind: "latest" }, limit: 25 }]],
+      [DESKTOP_CONVERSATION_HISTORY_CHANNEL, []],
+      [DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL, [{ scope: "everything" }]],
+      [DESKTOP_CONVERSATION_MIGRATION_CHANNEL, []],
+      [DESKTOP_RETRY_CONVERSATION_MIGRATION_CHANNEL, []],
+    ] as const) {
+      await expect(subject.handler(channel)(untrusted, ...args)).rejects.toThrow(
+        "untrusted desktop timeline request",
       );
     }
-    expect(subject.readPage).not.toHaveBeenCalled();
+    for (const call of Object.values(subject.client)) expect(call).not.toHaveBeenCalled();
+  });
+
+  it("refuses malformed requests and extra arguments before invoking the daemon", async () => {
+    const subject = setup();
+
+    for (const [channel, args] of [
+      [DESKTOP_TIMELINE_PAGE_CHANNEL, []],
+      [DESKTOP_TIMELINE_PAGE_CHANNEL, [{ anchor: { kind: "latest" }, limit: 0 }]],
+      [DESKTOP_TIMELINE_PAGE_CHANNEL, [{ anchor: { kind: "latest" }, limit: 51 }]],
+      [DESKTOP_TIMELINE_PAGE_CHANNEL, [{ anchor: { kind: "latest" }, limit: 25, chatId: "x" }]],
+      [DESKTOP_TIMELINE_PAGE_CHANNEL, [{ cursor: null, limit: 25 }]],
+      [DESKTOP_TIMELINE_PAGE_CHANNEL, [{ anchor: { kind: "latest" }, limit: 25 }, {}]],
+      [DESKTOP_CONVERSATION_HISTORY_CHANNEL, [{}]],
+      [DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL, []],
+      [DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL, [{ scope: "older-than-a-week" }]],
+      [DESKTOP_CONVERSATION_MIGRATION_CHANNEL, [{}]],
+      [DESKTOP_RETRY_CONVERSATION_MIGRATION_CHANNEL, [{ force: true }]],
+    ] as const) {
+      await expect(subject.handler(channel)(subject.trusted, ...args)).rejects.toThrow(
+        "invalid desktop timeline request",
+      );
+    }
+    for (const call of Object.values(subject.client)) expect(call).not.toHaveBeenCalled();
   });
 
   it("redacts deadline failures and malformed daemon responses", async () => {
-    const timeout = setup(
-      vi.fn(async () => {
-        throw new CoachClientCallTimeoutError("getTranscriptPage", 30_000);
+    const timeout = fakeClient();
+    timeout.getTimelinePage.mockRejectedValue(
+      new CoachClientCallTimeoutError("getTimelinePage", 30_000),
+    );
+    const slow = setup(timeout);
+    await expect(
+      slow.handler(DESKTOP_TIMELINE_PAGE_CHANNEL)(slow.trusted, {
+        anchor: { kind: "latest" },
+        limit: 25,
       }),
-    );
-    const timeoutHandler = timeout.handlers.get(DESKTOP_TRANSCRIPT_PAGE_CHANNEL)!;
-    await expect(timeoutHandler(timeout.trusted, { cursor: null, limit: 25 })).rejects.toThrow(
-      "desktop transcript unavailable",
-    );
+    ).rejects.toThrow("desktop timeline unavailable");
 
-    const malformed = setup(
-      vi.fn(async () => ({
-        ...page,
-        transcriptPath: "/synthetic/private/transcript",
-      })),
-    );
-    const malformedHandler = malformed.handlers.get(DESKTOP_TRANSCRIPT_PAGE_CHANNEL)!;
-    await expect(malformedHandler(malformed.trusted, { cursor: null, limit: 25 })).rejects.toThrow(
-      "desktop transcript unavailable",
-    );
+    const leaky = fakeClient();
+    leaky.getTimelinePage.mockResolvedValue({ ...page, timelinePath: "/synthetic/private" });
+    const malformed = setup(leaky);
+    await expect(
+      malformed.handler(DESKTOP_TIMELINE_PAGE_CHANNEL)(malformed.trusted, {
+        anchor: { kind: "latest" },
+        limit: 25,
+      }),
+    ).rejects.toThrow("desktop timeline unavailable");
   });
 
-  it("uses a terminal deadline-aware coach client and closes it after each read", async () => {
-    const client = {
-      call: vi.fn(async () => page),
-      close: vi.fn(async () => {}),
-    };
+  it("removes every handler it installed", () => {
+    const subject = setup();
+    expect([...subject.handlers.keys()].sort()).toEqual(
+      [
+        DESKTOP_CONVERSATION_HISTORY_CHANNEL,
+        DESKTOP_CONVERSATION_MIGRATION_CHANNEL,
+        DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL,
+        DESKTOP_RETRY_CONVERSATION_MIGRATION_CHANNEL,
+        DESKTOP_TIMELINE_PAGE_CHANNEL,
+      ].sort(),
+    );
+
+    subject.dispose();
+
+    expect(subject.handlers.size).toBe(0);
+  });
+
+  it("opens a deadline-aware coach client per call and closes it afterwards", async () => {
+    const client = { call: vi.fn(async () => page), close: vi.fn(async () => {}) };
     const connect = vi.fn(async () => client);
-    const reader = createConnectionTranscriptReader(
+    const timeline = createConnectionTimelineClient(
       {
         url: "ws://127.0.0.1:45001/rpc",
         token: "s".repeat(43),
@@ -162,9 +216,11 @@ describe("desktop transcript IPC", () => {
       connect as never,
     );
 
-    await expect(reader.getTranscriptPage({ cursor: null, limit: 25 })).resolves.toEqual(page);
-    expect(client.call).toHaveBeenCalledWith("getTranscriptPage", {
-      cursor: null,
+    await expect(
+      timeline.getTimelinePage({ anchor: { kind: "latest" }, limit: 25 }),
+    ).resolves.toEqual(page);
+    expect(client.call).toHaveBeenCalledWith("getTimelinePage", {
+      anchor: { kind: "latest" },
       limit: 25,
     });
     expect(client.close).toHaveBeenCalledOnce();
@@ -173,169 +229,5 @@ describe("desktop transcript IPC", () => {
       token: "s".repeat(43),
       expectedAthleteHome: "/synthetic/athlete",
     });
-  });
-
-  it("forwards archived list and archived page reads from the trusted main frame", async () => {
-    const subject = setup();
-    const listHandler = subject.handlers.get(DESKTOP_ARCHIVED_CONVERSATIONS_CHANNEL)!;
-    const pageHandler = subject.handlers.get(DESKTOP_ARCHIVED_TRANSCRIPT_PAGE_CHANNEL)!;
-
-    const listed = await listHandler(subject.trusted);
-    expect(listed).toEqual(conversations);
-    expect(listed).not.toBe(conversations);
-    expect(subject.readArchivedConversations).toHaveBeenCalledWith({});
-
-    const archived = await pageHandler(subject.trusted, {
-      boundaryRef: BOUNDARY_REF,
-      cursor: null,
-      limit: 25,
-    });
-    expect(archived).toEqual(page);
-    expect(subject.readArchivedPage).toHaveBeenCalledWith({
-      boundaryRef: BOUNDARY_REF,
-      cursor: null,
-      limit: 25,
-    });
-  });
-
-  it("refuses untrusted and malformed archive requests before invoking the daemon reader", async () => {
-    const subject = setup();
-    const listHandler = subject.handlers.get(DESKTOP_ARCHIVED_CONVERSATIONS_CHANNEL)!;
-    const pageHandler = subject.handlers.get(DESKTOP_ARCHIVED_TRANSCRIPT_PAGE_CHANNEL)!;
-    const untrusted = { sender: {}, senderFrame: { url: RENDERER_URL } };
-
-    await expect(listHandler(untrusted)).rejects.toThrow("untrusted desktop transcript request");
-    await expect(
-      pageHandler(untrusted, { boundaryRef: BOUNDARY_REF, cursor: null, limit: 25 }),
-    ).rejects.toThrow("untrusted desktop transcript request");
-    await expect(listHandler(subject.trusted, {})).rejects.toThrow(
-      "invalid desktop transcript request",
-    );
-    for (const args of [
-      [],
-      [{ boundaryRef: BOUNDARY_REF, cursor: null, limit: 0 }],
-      [{ boundaryRef: BOUNDARY_REF, cursor: null, limit: 51 }],
-      [{ boundaryRef: "z".repeat(64), cursor: null, limit: 25 }],
-      [{ boundaryRef: BOUNDARY_REF, cursor: "a".repeat(152), limit: 25 }],
-      [{ cursor: null, limit: 25 }],
-      [{ boundaryRef: BOUNDARY_REF, cursor: null, limit: 25 }, { extra: true }],
-    ]) {
-      await expect(pageHandler(subject.trusted, ...args)).rejects.toThrow(
-        "invalid desktop transcript request",
-      );
-    }
-    expect(subject.readArchivedConversations).not.toHaveBeenCalled();
-    expect(subject.readArchivedPage).not.toHaveBeenCalled();
-
-    const malformed = setup(
-      vi.fn(async () => page),
-      vi.fn(async () => ({ ...conversations, truncated: true })),
-      vi.fn(async () => ({ ...page, transcriptPath: "/synthetic/private/transcript" })),
-    );
-    await expect(
-      malformed.handlers.get(DESKTOP_ARCHIVED_CONVERSATIONS_CHANNEL)!(malformed.trusted),
-    ).rejects.toThrow("desktop transcript unavailable");
-    await expect(
-      malformed.handlers.get(DESKTOP_ARCHIVED_TRANSCRIPT_PAGE_CHANNEL)!(malformed.trusted, {
-        boundaryRef: BOUNDARY_REF,
-        cursor: null,
-        limit: 25,
-      }),
-    ).rejects.toThrow("desktop transcript unavailable");
-  });
-
-  it("deletes one strict archived conversation from the trusted main frame", async () => {
-    const subject = setup();
-    const handler = subject.handlers.get(DESKTOP_DELETE_ARCHIVED_CONVERSATION_CHANNEL)!;
-
-    await expect(handler(subject.trusted, { boundaryRef: BOUNDARY_REF })).resolves.toEqual({
-      schemaVersion: 1,
-      status: "deleted",
-    });
-    expect(subject.deleteArchivedConversation).toHaveBeenCalledWith({
-      boundaryRef: BOUNDARY_REF,
-    });
-
-    for (const args of [
-      [],
-      [{}],
-      [{ boundaryRef: BOUNDARY_REF.toUpperCase() }],
-      [{ boundaryRef: BOUNDARY_REF, extra: true }],
-      [{ boundaryRef: BOUNDARY_REF }, { extra: true }],
-    ]) {
-      await expect(handler(subject.trusted, ...args)).rejects.toThrow(
-        "invalid desktop transcript request",
-      );
-    }
-    await expect(
-      handler({ sender: {}, senderFrame: { url: RENDERER_URL } }, { boundaryRef: BOUNDARY_REF }),
-    ).rejects.toThrow("untrusted desktop transcript request");
-    expect(subject.deleteArchivedConversation).toHaveBeenCalledOnce();
-
-    const malformed = setup(
-      undefined,
-      undefined,
-      undefined,
-      vi.fn(async () => ({ schemaVersion: 1 as const, status: "missing" as never })),
-    );
-    await expect(
-      malformed.handlers.get(DESKTOP_DELETE_ARCHIVED_CONVERSATION_CHANNEL)!(malformed.trusted, {
-        boundaryRef: BOUNDARY_REF,
-      }),
-    ).rejects.toThrow("desktop transcript unavailable");
-  });
-
-  it("uses one deadline-aware client per archived read and closes it", async () => {
-    const client = {
-      call: vi.fn(async (method: string) => {
-        if (method === "listArchivedConversations") return conversations;
-        if (method === "deleteArchivedConversation") {
-          return { schemaVersion: 1 as const, status: "deleted" as const };
-        }
-        return page;
-      }),
-      close: vi.fn(async () => {}),
-    };
-    const connect = vi.fn(async () => client);
-    const reader = createConnectionTranscriptReader(
-      {
-        url: "ws://127.0.0.1:45001/rpc",
-        token: "s".repeat(43),
-        athleteHome: "/synthetic/athlete",
-      },
-      connect as never,
-    );
-
-    await expect(reader.listArchivedConversations({})).resolves.toEqual(conversations);
-    await expect(reader.deleteArchivedConversation({ boundaryRef: BOUNDARY_REF })).resolves.toEqual(
-      { schemaVersion: 1, status: "deleted" },
-    );
-    await expect(
-      reader.getArchivedTranscriptPage({ boundaryRef: BOUNDARY_REF, cursor: null, limit: 25 }),
-    ).resolves.toEqual(page);
-    expect(client.call).toHaveBeenNthCalledWith(1, "listArchivedConversations", {});
-    expect(client.call).toHaveBeenNthCalledWith(2, "deleteArchivedConversation", {
-      boundaryRef: BOUNDARY_REF,
-    });
-    expect(client.call).toHaveBeenNthCalledWith(3, "getArchivedTranscriptPage", {
-      boundaryRef: BOUNDARY_REF,
-      cursor: null,
-      limit: 25,
-    });
-    expect(client.close).toHaveBeenCalledTimes(3);
-  });
-
-  it("removes every transcript channel during shutdown", () => {
-    const subject = setup();
-    subject.dispose();
-    for (const channel of [
-      DESKTOP_TRANSCRIPT_PAGE_CHANNEL,
-      DESKTOP_ARCHIVED_CONVERSATIONS_CHANNEL,
-      DESKTOP_DELETE_ARCHIVED_CONVERSATION_CHANNEL,
-      DESKTOP_ARCHIVED_TRANSCRIPT_PAGE_CHANNEL,
-    ]) {
-      expect(subject.handlers.has(channel)).toBe(false);
-      expect(subject.ipcMain.removeHandler).toHaveBeenCalledWith(channel);
-    }
   });
 });

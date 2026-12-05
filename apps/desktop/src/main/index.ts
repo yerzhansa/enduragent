@@ -190,10 +190,10 @@ import {
 } from "./telegram-power.js";
 import { startDesktopTelegram } from "./telegram-startup.js";
 import {
-  createConnectionTranscriptReader,
-  installDesktopTranscriptIpc,
-  type DesktopTranscriptReader,
-} from "./transcript-ipc.js";
+  createConnectionTimelineClient,
+  installDesktopTimelineIpc,
+  type DesktopTimelineClient,
+} from "./timeline-ipc.js";
 import {
   createConnectionTrainingExporter,
   installDesktopTrainingExportIpc,
@@ -352,7 +352,7 @@ async function runDesktop(): Promise<void> {
   let quitRequested = false;
   let protocolInstalled = false;
   let connectionIpc: DesktopConnectionIpcController | undefined;
-  let disposeTranscriptIpc: (() => void) | undefined;
+  let disposeTimelineIpc: (() => void) | undefined;
   let disposePlanningReadIpc: (() => void) | undefined;
   let disposeChatAttachmentIpc: (() => void) | undefined;
   let disposeTrainingExportIpc: (() => void) | undefined;
@@ -448,8 +448,8 @@ async function runDesktop(): Promise<void> {
       controller.abort();
       connectionIpc?.dispose();
       connectionIpc = undefined;
-      disposeTranscriptIpc?.();
-      disposeTranscriptIpc = undefined;
+      disposeTimelineIpc?.();
+      disposeTimelineIpc = undefined;
       disposePlanningReadIpc?.();
       disposePlanningReadIpc = undefined;
       disposeChatAttachmentIpc?.();
@@ -667,7 +667,7 @@ async function runDesktop(): Promise<void> {
     type RuntimeBinding = {
       readonly authority: RuntimeConfigurationAuthority;
       readonly credentials: CredentialRuntimeApplication;
-      readonly transcript: DesktopTranscriptReader;
+      readonly timeline: DesktopTimelineClient;
       readonly planningRead: DesktopPlanningReader;
       readonly trainingExporter: DesktopTrainingExporter;
       readonly chatAttachments: DesktopChatAttachmentClient;
@@ -800,7 +800,7 @@ async function runDesktop(): Promise<void> {
       const authority = createConnectionRuntimeAuthority(boundConnection, connectCoachClient);
       return {
         authority,
-        transcript: createConnectionTranscriptReader(boundConnection),
+        timeline: createConnectionTimelineClient(boundConnection),
         planningRead: createConnectionPlanningReader(boundConnection),
         trainingExporter: createConnectionTrainingExporter(boundConnection),
         chatAttachments: createConnectionChatAttachmentClient(boundConnection),
@@ -847,13 +847,13 @@ async function runDesktop(): Promise<void> {
       currentBinding: () => activeRuntimeBinding,
       lifecycleSnapshot: () => daemonLifecycle?.snapshot(),
     });
-    const readActiveTranscript = async <T>(
-      read: (reader: DesktopTranscriptReader) => Promise<T>,
+    const runActiveTimeline = async <T>(
+      operation: (client: DesktopTimelineClient) => Promise<T>,
     ): Promise<T> => {
       const binding = activeRuntimeBinding;
       const lifecycleState = daemonLifecycle?.snapshot();
       if (binding === undefined || lifecycleState?.status !== "ready") throw new TypeError();
-      const value = await read(binding.transcript);
+      const value = await operation(binding.timeline);
       const currentLifecycleState = daemonLifecycle?.snapshot();
       if (
         activeRuntimeBinding !== binding ||
@@ -1308,16 +1308,10 @@ async function runDesktop(): Promise<void> {
       initialSetupStatusSettled: (generation) =>
         initialRefreshCoordinator.initialSetupStatusSettled(generation),
     });
-    disposeTranscriptIpc = installDesktopTranscriptIpc({
+    disposeTimelineIpc = installDesktopTimelineIpc({
       ipcMain,
       currentWindow: () => mainWindow.current() ?? undefined,
-      readPage: (request) => readActiveTranscript((reader) => reader.getTranscriptPage(request)),
-      readArchivedConversations: (request) =>
-        readActiveTranscript((reader) => reader.listArchivedConversations(request)),
-      deleteArchivedConversation: (request) =>
-        readActiveTranscript((reader) => reader.deleteArchivedConversation(request)),
-      readArchivedPage: (request) =>
-        readActiveTranscript((reader) => reader.getArchivedTranscriptPage(request)),
+      run: runActiveTimeline,
     });
     disposePlanningReadIpc = installDesktopPlanningReadIpc({
       ipcMain,

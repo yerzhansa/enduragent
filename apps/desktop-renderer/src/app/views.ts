@@ -1,15 +1,8 @@
 import { msg, type Message } from "@enduragent/i18n";
-import {
-  Activity,
-  Calendar,
-  History,
-  MessageSquare,
-  Settings,
-  type LucideIcon,
-} from "lucide-react";
+import { Activity, Calendar, MessageSquare, Settings, type LucideIcon } from "lucide-react";
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 
-export type ViewId = "chat" | "archive" | "calendar" | "activity-review" | "settings";
+export type ViewId = "chat" | "calendar" | "activity-review" | "settings";
 
 export const REACT_CHAT_REGION = "react-chat-region";
 
@@ -37,16 +30,6 @@ export const VIEWS: readonly ViewDefinition[] = Object.freeze([
     icon: MessageSquare,
     title: msg("sidebar.views.chat"),
     page: REACT_CHAT_REGION,
-  },
-  {
-    id: "archive",
-    label: msg("sidebar.views.archive"),
-    loading: msg("shell.loading.archive"),
-    icon: History,
-    title: msg("sidebar.views.archive"),
-    page: lazy(async () => ({
-      default: (await import("../ui/archive/ArchiveView")).ArchiveView,
-    })),
   },
   {
     id: "calendar",

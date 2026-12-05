@@ -7,17 +7,21 @@ interface EnduragentAuth {
     readonly generation: number;
   }>;
   initialSetupStatusSettled(input: { readonly generation: number }): Promise<void>;
-  getTranscriptPage(input: {
-    readonly cursor: string | null;
-    readonly limit: number;
-  }): Promise<DesktopTranscriptPage>;
-  listArchivedConversations(): Promise<DesktopArchivedConversationList>;
-  deleteArchivedConversation(boundaryRef: string): Promise<DesktopArchivedConversationDeleteResult>;
-  getArchivedTranscriptPage(input: {
-    readonly boundaryRef: string;
-    readonly cursor: string | null;
-    readonly limit: number;
-  }): Promise<DesktopTranscriptPage>;
+  getTimelinePage(
+    input: import("@enduragent/coach-contract").GetTimelinePageRpcParams,
+  ): Promise<import("@enduragent/coach-contract").GetTimelinePageRpcResult>;
+  getConversationHistory(): Promise<
+    import("@enduragent/coach-contract").ConversationHistoryRpcResult
+  >;
+  deleteConversationHistory(
+    scope: import("@enduragent/coach-contract").ConversationHistoryScope,
+  ): Promise<import("@enduragent/coach-contract").DeleteConversationHistoryRpcResult>;
+  getConversationMigration(): Promise<
+    import("@enduragent/coach-contract").ConversationMigrationRpcResult
+  >;
+  retryConversationMigration(): Promise<
+    import("@enduragent/coach-contract").ConversationMigrationRpcResult
+  >;
   getPlanningReadModel(): Promise<DesktopPlanningReadModel>;
   credentialStatuses(): Promise<readonly CredentialSlotStatus[]>;
   retryFailedCredentials(): Promise<readonly CredentialSlotStatus[]>;
@@ -170,46 +174,6 @@ interface EnduragentTrayStatus {
 interface EnduragentTray {
   onTelegramStatus(listener: (status: EnduragentTrayStatus) => void): () => void;
 }
-
-interface DesktopTranscriptTurn {
-  readonly turnId: string;
-  readonly completedAt: string;
-  readonly athleteText: string;
-  readonly coachText: string;
-  readonly attachments?: DesktopAttachmentReference[];
-}
-
-interface DesktopArchivedConversationSummary {
-  readonly boundaryRef: string;
-  readonly boundaryAt: string;
-  readonly reason: "explicit-reset" | "stale-reset";
-  readonly turnCount: number;
-}
-
-interface DesktopArchivedConversationList {
-  readonly schemaVersion: 1;
-  readonly conversations: readonly DesktopArchivedConversationSummary[];
-  readonly truncated: boolean;
-}
-
-interface DesktopArchivedConversationDeleteResult {
-  readonly schemaVersion: 1;
-  readonly status: "deleted" | "not-found";
-}
-
-type DesktopTranscriptPage =
-  | {
-      readonly schemaVersion: 1;
-      readonly status: "page";
-      readonly turns: readonly DesktopTranscriptTurn[];
-      readonly nextCursor: string | null;
-    }
-  | {
-      readonly schemaVersion: 1;
-      readonly status: "restart-required";
-      readonly turns: readonly [];
-      readonly nextCursor: null;
-    };
 
 interface DesktopUpdateDownloadProgress {
   readonly percent: number;

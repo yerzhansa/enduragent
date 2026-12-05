@@ -8,13 +8,13 @@ export const DESKTOP_DOCUMENT_REGISTRATION_CHANNEL =
   "desktop:register-document-navigation" as const;
 export const DESKTOP_INITIAL_SETUP_STATUS_SETTLED_CHANNEL =
   "desktop:initial-setup-status-settled" as const;
-export const DESKTOP_TRANSCRIPT_PAGE_CHANNEL = "desktop:get-transcript-page" as const;
-export const DESKTOP_ARCHIVED_CONVERSATIONS_CHANNEL =
-  "desktop:list-archived-conversations" as const;
-export const DESKTOP_DELETE_ARCHIVED_CONVERSATION_CHANNEL =
-  "desktop:delete-archived-conversation" as const;
-export const DESKTOP_ARCHIVED_TRANSCRIPT_PAGE_CHANNEL =
-  "desktop:get-archived-transcript-page" as const;
+export const DESKTOP_TIMELINE_PAGE_CHANNEL = "desktop:get-timeline-page" as const;
+export const DESKTOP_CONVERSATION_HISTORY_CHANNEL = "desktop:get-conversation-history" as const;
+export const DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL =
+  "desktop:delete-conversation-history" as const;
+export const DESKTOP_CONVERSATION_MIGRATION_CHANNEL = "desktop:get-conversation-migration" as const;
+export const DESKTOP_RETRY_CONVERSATION_MIGRATION_CHANNEL =
+  "desktop:retry-conversation-migration" as const;
 export const DESKTOP_PLANNING_READ_CHANNEL = "desktop:planning:read" as const;
 export const DESKTOP_TRAINING_EXPORT_CHANNEL = "desktop:training:export" as const;
 export const DESKTOP_CHAT_ATTACHMENT_PICK_CHANNEL = "desktop:chat-attachment:pick" as const;
