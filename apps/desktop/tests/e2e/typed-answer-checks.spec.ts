@@ -51,7 +51,7 @@ for (const appearance of [
           exact: true,
         })
         .click();
-      await navigation.getByRole("button", { name: "Chat", exact: true }).click();
+      await navigation.getByRole("button", { name: "Coach", exact: true }).click();
       const capture = async (name: string) => {
         const directory = join(scratch, "previews");
         await mkdir(directory, { recursive: true });

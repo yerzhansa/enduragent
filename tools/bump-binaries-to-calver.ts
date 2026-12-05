@@ -16,7 +16,7 @@ export interface CalVer {
   readonly year: number;
   readonly month: number;
   readonly patch: number;
-  readonly legacyRevision: number;
+  readonly revision: number;
 }
 
 const CALVER_PATTERN = /^([1-9]\d{3})\.([1-9]\d*)\.(0|[1-9]\d*)(?:-(0|[1-9]\d*))?$/;
@@ -29,11 +29,11 @@ export function parseCalVer(version: string): CalVer | null {
   const year = Number(match[1]);
   const month = Number(match[2]);
   const patch = Number(match[3]);
-  const legacyRevision = match[4] === undefined ? 0 : Number(match[4]);
-  if (month > 12 || !Number.isSafeInteger(patch) || !Number.isSafeInteger(legacyRevision)) {
+  const revision = match[4] === undefined ? 0 : Number(match[4]);
+  if (month > 12 || !Number.isSafeInteger(patch) || !Number.isSafeInteger(revision)) {
     return null;
   }
-  return { version, year, month, patch, legacyRevision };
+  return { version, year, month, patch, revision };
 }
 
 export function parseRegistryVersions(registryJson: string): string[] {
@@ -58,11 +58,16 @@ export function parseRegistryVersions(registryJson: string): string[] {
   });
 }
 
-function compareCalVer(left: CalVer, right: CalVer): number {
-  for (const key of ["year", "month", "patch", "legacyRevision"] as const) {
+function compareCalVerDate(left: CalVer, right: CalVer): number {
+  for (const key of ["year", "month", "patch"] as const) {
     if (left[key] !== right[key]) return left[key] - right[key];
   }
   return 0;
+}
+
+function compareCalVer(left: CalVer, right: CalVer): number {
+  const dateDiff = compareCalVerDate(left, right);
+  return dateDiff !== 0 ? dateDiff : left.revision - right.revision;
 }
 
 export function nextCalVer(occupiedVersions: readonly string[], now: Date): string {
@@ -87,10 +92,17 @@ export function nextCalVer(occupiedVersions: readonly string[], now: Date): stri
   const candidateVersion = `${year}.${month}.${day}`;
   const candidate = parseCalVer(candidateVersion);
   if (candidate === null) throw new Error("Current UTC date cannot be represented as CalVer");
-  if (compareCalVer(candidate, maximum) <= 0) {
+  const dateDiff = compareCalVerDate(candidate, maximum);
+  if (dateDiff < 0) {
     throw new Error(
       `Current UTC date ${candidateVersion} does not follow occupied version ${maximum.version}`,
     );
+  }
+  if (dateDiff === 0) {
+    if (maximum.revision === Number.MAX_SAFE_INTEGER) {
+      throw new Error(`CalVer same-day revision would overflow after ${maximum.version}`);
+    }
+    return `${candidateVersion}-${maximum.revision + 1}`;
   }
   return candidateVersion;
 }

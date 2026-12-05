@@ -45,7 +45,7 @@ async function connect(
       .getByRole("button", { name: colorScheme === "light" ? "Light" : "Dark", exact: true });
     await appearance.click();
     await expect(appearance).toHaveAttribute("aria-pressed", "true");
-    await navigation.getByRole("button", { name: "Chat", exact: true }).click();
+    await navigation.getByRole("button", { name: "Coach", exact: true }).click();
   }
   await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
   expect(await page.evaluate(() => localStorage.getItem("enduragent.ui.appearance"))).toBe(
@@ -738,7 +738,7 @@ test("preserves ordinary Chat and Past chats during creation", async ({ playwrig
     await expect(
       scenario.page.getByRole("main", { name: "Past chats" }).getByRole("combobox"),
     ).toHaveCount(0);
-    await navigation.getByRole("button", { name: "Chat", exact: true }).click();
+    await navigation.getByRole("button", { name: "Coach", exact: true }).click();
     expect(await scenario.backend.inspect()).toEqual(creation);
     await expect(composer).toHaveValue("Keep this ordinary Chat draft.");
     await relaunch(scenario, playwright);

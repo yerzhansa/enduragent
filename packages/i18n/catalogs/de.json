@@ -417,8 +417,8 @@
         "messages": "Wie viele Nachrichten du sendest, nie ihr Inhalt",
         "pages": "Wann die App geöffnet wird und welche Seiten du öffnest",
         "replies": "Für jede Antwort des Coaches: Anbieter und Modell, ihre Länge in Token, wie lange sie gedauert hat und ob sie fertig wurde",
-        "steps": "Wann du einen KI-Anbieter oder intervals.icu verbindest, einen Chat startest, einen Plan erstellst, Trainingsänderungen zustimmst oder sie ablehnst oder die Aktivitätsprüfung öffnest",
-        "telegram": "Wenn du einen Telegram-Bot verbindest, koppelst oder entfernst, und welche Bot-Befehle du nutzt, nie was du danach schreibst",
+        "steps": "Wann du einen KI-Anbieter oder intervals.icu verbindest, einen Plan erstellst, Trainingsänderungen zustimmst oder sie ablehnst oder die Aktivitätsprüfung öffnest",
+        "telegram": "Wenn du einen Telegram-Bot verbindest, koppelst oder entfernst, wenn ein Chat mit ihm beginnt, und welche Bot-Befehle du nutzt, nie was du danach schreibst",
         "title": "Was wir senden"
       },
       "title": "Datenschutz",
@@ -447,7 +447,6 @@
       "checking": "Es wird nach Updates gesucht",
       "checkingAction": "Wird geprüft…",
       "current": "{{product}} ist auf dem neuesten Stand",
-      "danger": "Gefahrenbereich",
       "downloadFailed": "Update-Download fehlgeschlagen. Versuche es erneut",
       "downloading": "Update {{version}} wird heruntergeladen",
       "downloadingAction": "Wird heruntergeladen…",
@@ -457,8 +456,6 @@
       "downloadTimedOut": "Zeitlimit beim Herunterladen des Updates überschritten. Beende {{product}} und öffne es erneut, um es noch einmal zu versuchen.",
       "preparing": "Update {{version}} wird vorbereitet…",
       "preparingAction": "Wird vorbereitet…",
-      "reset": "Gespräch zurücksetzen",
-      "resetDetail": "Leert das sichtbare Gespräch. Trainingsdaten und gespeicherte Erinnerungen des Coaches bleiben erhalten.",
       "restart": "Neu starten, um auf Version {{version}} zu aktualisieren",
       "restartAction": "Zum Aktualisieren neu starten",
       "restarting": "Neustart zur Installation von Version {{version}}",
@@ -699,7 +696,7 @@
         "action": "Trennen",
         "aria": "{{intervals}} trennen",
         "busy": "Wird getrennt…",
-        "detail": "Der Zugriff von {{product}} auf {{intervals}} wird widerrufen und die Anmeldung wird von {{computer}} entfernt. Deine synchronisierten Fahrten und bisherigen Chats bleiben auf {{computer}}.",
+        "detail": "Der Zugriff von {{product}} auf {{intervals}} wird widerrufen und die Anmeldung wird von {{computer}} entfernt. Deine synchronisierten Fahrten und dein Gespräch mit dem Coach bleiben auf {{computer}}.",
         "title": "{{intervals}} trennen?"
       }
     },
@@ -1309,7 +1306,6 @@
   },
   "sidebar": {
     "navigation": "Hauptnavigation",
-    "newChat": "Neuer Chat",
     "sync": {
       "action": {
         "again": "Synchronisieren",
@@ -1371,7 +1367,7 @@
       "activityReview": "Aktivitätsprüfung",
       "archive": "Bisherige Chats",
       "calendar": "Kalender",
-      "chat": "Chat",
+      "chat": "Coach",
       "settings": "Einstellungen"
     }
   },
@@ -1440,7 +1436,6 @@
     "commands": {
       "plan": "Einen Plan im Chat starten",
       "review": "Deine letzte Einheit besprechen",
-      "start": "Ein neues Gespräch starten",
       "status": "Aktuelle Fitness, Ermüdung und Form prüfen",
       "sync": "Trainingsdaten von {{intervals}} vollständig aktualisieren",
       "update": "Nach Updates suchen und sie installieren",
@@ -1494,14 +1489,6 @@
       "loadEarlier": "Frühere Nachrichten laden",
       "retry": "Verlauf erneut laden"
     },
-    "newConversation": {
-      "attachmentDraft": "Dein sichtbares Gespräch und der Entwurf mit ungesendeten Anhängen werden gelöscht. Deine Trainingsdaten und die gespeicherten Erinnerungen des Coaches bleiben erhalten.",
-      "base": "Dein sichtbares Gespräch wird gelöscht. Deine Trainingsdaten und die gespeicherten Erinnerungen des Coaches bleiben erhalten.",
-      "cancel": "Abbrechen",
-      "confirm": "Neues Gespräch starten",
-      "hydrated": "Dein sichtbares Gespräch und die auf {{computer}} wiederhergestellten früheren Nachrichten werden gelöscht. Deine Trainingsdaten und die gespeicherten Erinnerungen des Coaches bleiben erhalten.",
-      "title": "Neues Gespräch starten?"
-    },
     "notice": {
       "attachmentFailure": "Dieser Anhang konnte nicht aktualisiert werden. Dein Nachrichtenentwurf bleibt erhalten.",
       "checkingTraining": "Deine Trainingsdaten werden geprüft…",
@@ -1516,11 +1503,6 @@
       "decisionSkipFailure": "Diese Frage konnte nicht übersprungen werden. Bitte versuche es erneut.",
       "draftSaveFailure": "Der Coach war nicht erreichbar, daher bleibt deine Nachricht im Feld.",
       "emptyResponse": "Der Coach hat eine leere Antwort zurückgegeben. Bitte versuche es erneut.",
-      "newConversationMemoryWarning": "Neues Gespräch gestartet. Einige aktuelle Details wurden möglicherweise nicht in den Erinnerungen des Coaches gespeichert.",
-      "newConversationSuccess": "Neues Gespräch gestartet.",
-      "newConversationUncertain": "Es konnte nicht bestätigt werden, ob das neue Gespräch gestartet wurde. Dein sichtbares Gespräch bleibt erhalten.",
-      "newConversationNotStarted": "Das neue Gespräch wurde nicht gestartet. Dein Gespräch ist unverändert.",
-      "checkNewConversation": "Erneut prüfen",
       "planCreationLoadFailure": "Es konnte nicht nach einer unvollständigen Planerstellung gesucht werden. Verbinde dich erneut und versuche es noch einmal.",
       "protocolFailure": "Die Antwort des Coaches konnte nicht überprüft werden. Bitte versuche es erneut.",
       "savedUnverified": "Ich habe deine Informationen gespeichert, konnte meine Antwort aber nicht überprüfen. Bitte versuche es erneut.",
@@ -1964,7 +1946,7 @@
       "reviewChoices": "Auswahl prüfen",
       "reviewDraft": "Entwurf prüfen",
       "showContext": "Trainingskontext anzeigen",
-      "title": "Chat"
+      "title": "Coach"
     }
   },
   "plan": {

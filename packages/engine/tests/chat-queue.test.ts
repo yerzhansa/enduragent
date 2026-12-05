@@ -956,7 +956,7 @@ describe("engine durable chat queue", () => {
     expect(completeQueuedTurn).toHaveBeenCalledTimes(1);
   });
 
-  it("completes a claimed turn and keeps follow-ups when a stale-reset fires mid-turn", async () => {
+  it("completes a claimed turn, keeps follow-ups and keeps the old turns when the desktop crosses the reset hour", async () => {
     const generate = vi.fn(async (request: ModelTransportRequest) => {
       if (request.options.caller === "flush") return generated("Flushed");
       return generated("Fresh reply");
@@ -991,13 +991,51 @@ describe("engine durable chat queue", () => {
     if (engine.settle === undefined) throw new Error("engine.settle is unavailable");
     await engine.settle({ chatId: "desktop" });
 
+    expect(result.response?.text).toBe("Fresh reply");
+    expect(result.snapshot.retryRequired).toBeUndefined();
+    expect(result.snapshot.items.map((item) => item.text)).toEqual(["/review"]);
+    expect(events.map((event) => event.type)).toEqual(["turn-start", "final-text"]);
+    expect((await ports.chatStore.load("desktop")).messages).toMatchObject([
+      { role: "user", content: "Old question" },
+      { role: "assistant", content: "Old answer" },
+      { role: "user", content: expect.stringContaining("Morning check-in") },
+      { role: "assistant", content: "Fresh reply" },
+    ]);
+  });
+
+  it("completes a claimed turn and keeps follow-ups when a stale-reset fires mid-turn", async () => {
+    const generate = vi.fn(async (request: ModelTransportRequest) => {
+      if (request.options.caller === "flush") return generated("Flushed");
+      return generated("Fresh reply");
+    });
+    const { root, engine, ports } = setup(undefined, generate);
+    const chatId = "telegram:1";
+    const oldTs = "1998-01-01T00:00:00.000Z";
+    mkdirSync(join(root, "sessions"), { recursive: true });
+    writeFileSync(
+      join(root, "sessions", `${chatId}.jsonl`),
+      `${JSON.stringify({ role: "user", content: "Old question", ts: oldTs })}\n${JSON.stringify({
+        role: "assistant",
+        content: "Old answer",
+        ts: oldTs,
+      })}\n`,
+      { encoding: "utf8", mode: 0o600 },
+    );
+    await engine.enqueueChatMessage!({ chatId, submissionId: "s1", text: "Morning check-in" });
+    await engine.enqueueChatMessage!({ chatId, submissionId: "s2", text: "/review" });
+
+    const events: TurnEvent[] = [];
+    const result = await engine.resumeChatQueue!({ chatId }, (event) => events.push(event));
+    if (engine.settle === undefined) throw new Error("engine.settle is unavailable");
+    await engine.settle({ chatId });
+
     expect(result.response?.text).toBe(
       "Started a fresh session - earlier conversation is archived, and I still have your key details in memory.\n\nFresh reply",
     );
     expect(result.snapshot.retryRequired).toBeUndefined();
     expect(result.snapshot.items.map((item) => item.text)).toEqual(["/review"]);
     expect(events.map((event) => event.type)).toEqual(["turn-start", "final-text"]);
-    expect((await ports.chatStore.load("desktop")).messages).toMatchObject([
+    expect((await ports.chatStore.load(chatId)).messages).toMatchObject([
       { role: "user", content: expect.stringContaining("Morning check-in") },
       { role: "assistant", content: "Fresh reply" },
     ]);
