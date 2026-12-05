@@ -1,0 +1,127 @@
+import type { MigratorStore } from "../store/migrator.js";
+import type { SqlStore } from "../store/ports.js";
+
+export type CoachTimelineStore = SqlStore & Pick<MigratorStore, "transaction">;
+
+export const COACH_TIMELINE_CHAT_ID = "desktop";
+
+export const COACH_TIMELINE_ENTRY_KINDS = [
+  "turn",
+  "turn-interrupted",
+  "decision-requested",
+  "decision-answered",
+  "decision-skipped",
+  "decision-abandoned",
+  "decision-continuation-completed",
+  "card",
+  "card-resolved",
+  "legacy-boundary",
+] as const;
+export type CoachTimelineEntryKind = (typeof COACH_TIMELINE_ENTRY_KINDS)[number];
+
+export type CoachTimelineEntrySource = "live" | "migrated";
+
+export interface CoachTimelineEntryDraft {
+  readonly id: string;
+  readonly kind: CoachTimelineEntryKind;
+  readonly occurredAtMs: number;
+  readonly localDay: string;
+  readonly displayJson: string;
+  readonly modelJson: string | null;
+  readonly modelTokens: number;
+  readonly source: CoachTimelineEntrySource;
+}
+
+export interface CoachTimelineEntry extends CoachTimelineEntryDraft {
+  readonly seq: number;
+}
+
+export interface CoachTimelinePosition {
+  readonly seq: number;
+  readonly occurredAtMs: number;
+}
+
+export interface CoachContextState {
+  readonly originSeq: number;
+  readonly flushedThroughSeq: number;
+  readonly updatedAtMs: number;
+}
+
+export type CoachContextEpisodeKind = "summary" | "digest" | "carried";
+
+export interface CoachContextEpisodeDraft {
+  readonly firstSeq: number;
+  readonly lastSeq: number;
+  readonly firstDay: string;
+  readonly lastDay: string;
+  readonly kind: CoachContextEpisodeKind;
+  readonly text: string;
+  readonly textTokens: number;
+  readonly tokensBefore: number;
+  readonly model: string | null;
+  readonly promptVersion: number;
+  readonly createdAtMs: number;
+}
+
+export interface CoachContextEpisode extends CoachContextEpisodeDraft {
+  readonly id: number;
+}
+
+export type CoachTimelineMigrationStatus = "done" | "failed" | "empty";
+
+export interface CoachTimelineMigrationRecord {
+  readonly status: CoachTimelineMigrationStatus;
+  readonly sourceSha256: string | null;
+  readonly sourceBytes: number;
+  readonly turnsInSource: number;
+  readonly entriesWritten: number;
+  readonly failureCode: string | null;
+  readonly attemptedAtMs: number;
+}
+
+export type CoachTimelineErasureScope = "older-than-90-days" | "older-than-1-year" | "everything";
+
+export interface CoachTimelineErasure {
+  readonly beforeMs: number;
+  readonly scope: CoachTimelineErasureScope;
+  readonly erasedAtMs: number;
+}
+
+export interface CoachTimelineErasureResult {
+  readonly deletedEntries: number;
+  readonly deletedEpisodes: number;
+  readonly state: CoachContextState | undefined;
+}
+
+export interface CoachTimelineRepository {
+  transaction<T>(work: () => Promise<T>): Promise<T>;
+  insertEntries(drafts: readonly CoachTimelineEntryDraft[]): Promise<number[]>;
+  readEntry(id: string): Promise<CoachTimelineEntry | undefined>;
+  readEntriesById(ids: readonly string[]): Promise<CoachTimelineEntry[]>;
+  readPosition(seq: number): Promise<CoachTimelinePosition | undefined>;
+  readNewestOfKind(
+    kind: CoachTimelineEntryKind,
+    fromSeq: number,
+  ): Promise<CoachTimelineEntry | undefined>;
+  readModelEntries(afterSeq: number): Promise<CoachTimelineEntry[]>;
+  readTerminalTurnIds(): Promise<string[]>;
+  countVisibleEntries(): Promise<number>;
+  readVisibleBefore(
+    position: CoachTimelinePosition | null,
+    limit: number,
+  ): Promise<CoachTimelineEntry[]>;
+  readVisibleAfter(
+    position: CoachTimelinePosition,
+    limit: number,
+    inclusive?: boolean,
+  ): Promise<CoachTimelineEntry[]>;
+  readFirstVisibleOnOrAfterDay(localDay: string): Promise<CoachTimelinePosition | undefined>;
+  readEntriesBefore(beforeMs: number): Promise<CoachTimelineEntry[]>;
+  readContextState(): Promise<CoachContextState | undefined>;
+  writeContextState(state: CoachContextState): Promise<void>;
+  readNewestEpisode(): Promise<CoachContextEpisode | undefined>;
+  insertEpisode(draft: CoachContextEpisodeDraft): Promise<void>;
+  recordMigration(record: CoachTimelineMigrationRecord): Promise<void>;
+  readMigrations(): Promise<CoachTimelineMigrationRecord[]>;
+  erase(erasure: CoachTimelineErasure): Promise<CoachTimelineErasureResult>;
+}

@@ -1,0 +1,171 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  createCoachTimelineRepository,
+  runMigrations,
+  type CoachTimelineEntryDraft,
+  type CoachTimelineRepository,
+} from "@enduragent/kernel/store";
+import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
+import { openSqliteStorage } from "../src/sqlite/index.js";
+
+type Storage = ReturnType<typeof openSqliteStorage>;
+
+function draft(id: string, occurredAtMs: number, overrides: Partial<CoachTimelineEntryDraft> = {}) {
+  return {
+    id,
+    kind: "turn",
+    occurredAtMs,
+    localDay: "1998-03-02",
+    displayJson: JSON.stringify({ turnId: id }),
+    modelJson: JSON.stringify([{ role: "user", content: id }]),
+    modelTokens: 3,
+    source: "live",
+    ...overrides,
+  } satisfies CoachTimelineEntryDraft;
+}
+
+describe("coach timeline repository", () => {
+  let store: Storage;
+  let repository: CoachTimelineRepository;
+
+  beforeEach(async () => {
+    store = openSqliteStorage(":memory:");
+    await runMigrations(store, MIGRATIONS);
+    repository = createCoachTimelineRepository(store);
+  });
+
+  afterEach(async () => {
+    await store.close();
+  });
+
+  it("inserts entries in batches and returns their seqs in order", async () => {
+    const drafts = Array.from({ length: 130 }, (_, index) => draft(`turn-${index}`, 1_000 + index));
+    const seqs = await repository.transaction(() => repository.insertEntries(drafts));
+    expect(seqs).toEqual(Array.from({ length: 130 }, (_, index) => index + 1));
+    expect((await repository.readEntry("turn-129"))?.seq).toBe(130);
+    expect(
+      (await repository.readEntriesById(["turn-3", "turn-1"])).map((entry) => entry.id),
+    ).toEqual(["turn-1", "turn-3"]);
+  });
+
+  it("pages visible entries in display order and hides legacy boundaries", async () => {
+    await repository.insertEntries([
+      draft("late-seq-early-time", 500, { source: "migrated", modelJson: null, modelTokens: 0 }),
+      draft("boundary", 600, { kind: "legacy-boundary", modelJson: null, modelTokens: 0 }),
+      draft("a", 700),
+      draft("b", 700),
+      draft("c", 900, { localDay: "1998-03-03" }),
+    ]);
+    await repository.insertEntries([
+      draft("migrated-late", 650, { source: "migrated", modelJson: null, modelTokens: 0 }),
+    ]);
+    expect(await repository.countVisibleEntries()).toBe(5);
+    const latest = await repository.readVisibleBefore(null, 3);
+    expect(latest.map((entry) => entry.id)).toEqual(["a", "b", "c"]);
+    const older = await repository.readVisibleBefore(latest[0]!, 10);
+    expect(older.map((entry) => entry.id)).toEqual(["late-seq-early-time", "migrated-late"]);
+    const newer = await repository.readVisibleAfter(older[1]!, 2);
+    expect(newer.map((entry) => entry.id)).toEqual(["a", "b"]);
+    const day = await repository.readFirstVisibleOnOrAfterDay("1998-03-03");
+    expect(day?.seq).toBe(5);
+    expect((await repository.readVisibleAfter(day!, 5, true)).map((entry) => entry.id)).toEqual([
+      "c",
+    ]);
+    expect(await repository.readFirstVisibleOnOrAfterDay("1998-03-04")).toBeUndefined();
+  });
+
+  it("reads the model scope, terminal turn ids and newest decision", async () => {
+    await repository.insertEntries([
+      draft("old", 100, { modelJson: null, modelTokens: 0 }),
+      draft("decision-1:requested", 200, {
+        kind: "decision-requested",
+        displayJson: JSON.stringify({ decisionId: "decision-1", turnId: "turn-asking" }),
+      }),
+      draft("new", 300),
+    ]);
+    expect((await repository.readModelEntries(0)).map((entry) => entry.id)).toEqual([
+      "decision-1:requested",
+      "new",
+    ]);
+    expect((await repository.readModelEntries(2)).map((entry) => entry.id)).toEqual(["new"]);
+    expect((await repository.readTerminalTurnIds()).sort()).toEqual(["new", "old", "turn-asking"]);
+    expect((await repository.readNewestOfKind("decision-requested", 1))?.id).toBe(
+      "decision-1:requested",
+    );
+    expect(await repository.readNewestOfKind("decision-requested", 3)).toBeUndefined();
+  });
+
+  it("refuses an entry whose model tokens have no model content", async () => {
+    await expect(
+      repository.insertEntries([draft("bad", 1, { modelJson: null, modelTokens: 4 })]),
+    ).rejects.toThrow(/entry_model_tokens/);
+  });
+
+  it("erases a range, drops overlapping episodes and moves the context state", async () => {
+    await repository.insertEntries([
+      draft("e1", 100),
+      draft("e2", 200),
+      draft("e3", 300),
+      draft("e4", 400),
+    ]);
+    await repository.writeContextState({ originSeq: 1, flushedThroughSeq: 0, updatedAtMs: 1 });
+    await repository.insertEpisode({
+      firstSeq: 1,
+      lastSeq: 3,
+      firstDay: "1998-03-02",
+      lastDay: "1998-03-02",
+      kind: "carried",
+      text: "Earlier talk.",
+      textTokens: 4,
+      tokensBefore: 30,
+      model: null,
+      promptVersion: 1,
+      createdAtMs: 1,
+    });
+    const result = await repository.transaction(() =>
+      repository.erase({ beforeMs: 250, scope: "older-than-90-days", erasedAtMs: 9 }),
+    );
+    expect(result).toEqual({
+      deletedEntries: 2,
+      deletedEpisodes: 1,
+      state: { originSeq: 3, flushedThroughSeq: 2, updatedAtMs: 9 },
+    });
+    expect(await repository.readNewestEpisode()).toBeUndefined();
+    expect((await repository.readModelEntries(0)).map((entry) => entry.id)).toEqual(["e3", "e4"]);
+  });
+
+  it("moves the origin past every assigned seq when everything is erased", async () => {
+    await repository.insertEntries([draft("e1", 100), draft("e2", 200)]);
+    await repository.writeContextState({ originSeq: 1, flushedThroughSeq: 0, updatedAtMs: 1 });
+    const result = await repository.transaction(() =>
+      repository.erase({ beforeMs: 1_000, scope: "everything", erasedAtMs: 9 }),
+    );
+    expect(result.state).toEqual({ originSeq: 3, flushedThroughSeq: 2, updatedAtMs: 9 });
+    expect(await repository.countVisibleEntries()).toBe(0);
+    const [seq] = await repository.insertEntries([draft("e3", 2_000)]);
+    expect(seq).toBe(3);
+  });
+
+  it("records migration attempts without content", async () => {
+    await repository.recordMigration({
+      status: "failed",
+      sourceSha256: null,
+      sourceBytes: 10,
+      turnsInSource: 2,
+      entriesWritten: 0,
+      failureCode: "turn_hash_mismatch",
+      attemptedAtMs: 5,
+    });
+    expect(await repository.readMigrations()).toEqual([
+      {
+        status: "failed",
+        sourceSha256: null,
+        sourceBytes: 10,
+        turnsInSource: 2,
+        entriesWritten: 0,
+        failureCode: "turn_hash_mismatch",
+        attemptedAtMs: 5,
+      },
+    ]);
+  });
+});
