@@ -1,5 +1,13 @@
 # @enduragent/sport-cycling
 
+## 0.1.4
+
+### Patch Changes
+
+- Updated dependencies [129aee6]
+  - @enduragent/kernel@0.3.2
+  - @enduragent/engine@0.3.3
+
 ## 0.1.3
 
 ### Patch Changes
