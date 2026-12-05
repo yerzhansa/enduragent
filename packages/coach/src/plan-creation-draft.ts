@@ -68,15 +68,22 @@ export function buildPlanCreationDraft(
     },
     history: context.history,
   };
+  const ftp = intervalsFtpWatts(context.ftp);
+  const goalInput = inputs.goal;
+  const priority =
+    goalInput.kind === "event-candidate"
+      ? (seed?.eventCandidates.find((item) => item.candidateId === goalInput.candidateId)
+          ?.priority ?? null)
+      : null;
   const built = buildCreationDraft({
     goal,
     week: builderWeek(inputs.week),
     limits: { rules: inputs.limits.rules },
     overrides: input.overrides,
     today: context.today,
-    ftp: intervalsFtpWatts(context.ftp),
+    ftp,
     firstDay: context.firstDay,
-    fingerprintSource: input,
+    fingerprintSource: { input, goal, priority, ftp, firstDay: context.firstDay },
   });
   if (built.kind === "no-workouts") return built;
   const { inputFingerprint, outputFingerprint: _builder, ...output } = built;
