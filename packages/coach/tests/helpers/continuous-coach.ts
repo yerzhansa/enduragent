@@ -6,6 +6,7 @@ import {
   createStoreAthleteDataReader,
   readUsageLedger,
   usageLedgerPort,
+  type SubsystemLogger,
 } from "@enduragent/core";
 import {
   createCoachEngine,
@@ -124,6 +125,8 @@ export interface ContinuousCoachInput {
   readonly debounceMs?: number;
   readonly athleteData?: AthleteDataReaderPort;
   readonly chatAttachments?: ChatAttachmentTurnPort;
+  readonly logger?: Pick<SubsystemLogger, "debug" | "warn">;
+  readonly planningCleanup?: () => Promise<void>;
 }
 
 export function tempRoot(cleanups: (() => void | Promise<void>)[]): string {
@@ -145,9 +148,9 @@ export async function openContinuousCoach(input: ContinuousCoachInput): Promise<
     timezone: () => "UTC",
     now,
     compactionDebounceMs: input.debounceMs,
-    logger: { debug: () => undefined },
+    logger: input.logger ?? { debug: () => undefined, warn: () => undefined },
     withChatStore: (work) => work(jsonl),
-    planningCleanup: () => async () => undefined,
+    planningCleanup: () => input.planningCleanup ?? (async () => undefined),
     attachmentCleanup: async () => undefined,
   });
   const ports = baseAgentConfig(input.root);
