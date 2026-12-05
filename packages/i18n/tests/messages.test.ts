@@ -30,8 +30,11 @@ describe("phrasebooks", () => {
   it("accepts known wire messages and preserves the fallback for unknown keys", async () => {
     expect(await messageFromWire({ key: "common.save" })).toEqual({ key: "common.save" });
     expect(
-      await messageFromWire({ key: "archive.turnCount", vars: { count: 2, formattedCount: "2" } }),
-    ).toEqual({ key: "archive.turnCount", vars: { count: 2, formattedCount: "2" } });
+      await messageFromWire({
+        key: "setup.import.fileCount",
+        vars: { count: 2, formattedCount: "2" },
+      }),
+    ).toEqual({ key: "setup.import.fileCount", vars: { count: 2, formattedCount: "2" } });
     expect(await messageFromWire({ key: "common" })).toBeUndefined();
     expect(await messageFromWire({ key: "unknown.futureMessage" })).toBeUndefined();
     expect(await messageFromWire({ key: "__proto__.toString" })).toBeUndefined();
@@ -145,15 +148,15 @@ describe("plural selection", () => {
     const japanese = await createPhrasebook({ tag: "ja", locale: "ja-JP" });
     const english = await createPhrasebook({ tag: "en", locale: "en-GB" });
     const catalogs = await Promise.all([loadCatalog("pl"), loadCatalog("ja")]);
-    const key = "archive.turnCount";
-    const pl = catalogs[0].archive as Record<string, string>;
-    const ja = catalogs[1].archive as Record<string, string>;
+    const key = "setup.import.fileCount";
+    const pl = (catalogs[0].setup as Record<string, Record<string, string>>).import!;
+    const ja = (catalogs[1].setup as Record<string, Record<string, string>>).import!;
     const vars = (count: number) => ({ count, formattedCount: String(count) });
-    expect(english.say(key, vars(1))).toBe("1 message");
-    expect(english.say(key, vars(3))).toBe("3 messages");
-    expect(polish.say(key, vars(1))).toBe(pl.turnCount_one.replace("{{formattedCount}}", "1"));
-    expect(polish.say(key, vars(3))).toBe(pl.turnCount_few.replace("{{formattedCount}}", "3"));
-    expect(polish.say(key, vars(7))).toBe(pl.turnCount_many.replace("{{formattedCount}}", "7"));
-    expect(japanese.say(key, vars(1))).toBe(ja.turnCount_other.replace("{{formattedCount}}", "1"));
+    expect(english.say(key, vars(1))).toBe("1 ride file");
+    expect(english.say(key, vars(3))).toBe("3 ride files");
+    expect(polish.say(key, vars(1))).toBe(pl.fileCount_one!.replace("{{formattedCount}}", "1"));
+    expect(polish.say(key, vars(3))).toBe(pl.fileCount_few!.replace("{{formattedCount}}", "3"));
+    expect(polish.say(key, vars(7))).toBe(pl.fileCount_many!.replace("{{formattedCount}}", "7"));
+    expect(japanese.say(key, vars(1))).toBe(ja.fileCount_other!.replace("{{formattedCount}}", "1"));
   });
 });

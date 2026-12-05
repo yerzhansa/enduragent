@@ -1,21 +1,16 @@
 import type { ConfirmationGate, ConversationStorePort, Memory } from "@enduragent/core";
 import type { IntentTranslationPort } from "@enduragent/engine";
-import type { CoachTextWriterPort } from "@enduragent/engine/coach-text-writer";
 import type {
-  CoachEngine,
-  GetArchivedTranscriptPageRpcParams,
-  GetArchivedTranscriptPageRpcResult,
-  GetTranscriptPageRpcParams,
-  GetTranscriptPageRpcResult,
-  ListArchivedConversationsRpcParams,
-  ListArchivedConversationsRpcResult,
-} from "@enduragent/coach-contract";
+  CoachWritersPort,
+  MorningCheckWriterPort,
+} from "@enduragent/engine/coach-text-writer";
+import type { CoachEngine } from "@enduragent/coach-contract";
 import type { RideVerdictModel } from "./plan-calendar-review.js";
 import type { SpendMeterService } from "./spend-meter.js";
 
 export interface RuntimeBundle {
   readonly intentTranslator?: IntentTranslationPort;
-  readonly coachText?: CoachTextWriterPort;
+  readonly coachText?: CoachWritersPort;
   readonly engine: CoachEngine;
   readonly memory: Memory;
   readonly chatStore: ConversationStorePort;
@@ -35,19 +30,10 @@ export type RuntimeReplacement = "replaced" | "busy-replying";
 
 export function createReconfigurableRuntimeBundle(initial: RuntimeBundle): {
   readonly intentTranslator: IntentTranslationPort;
-  readonly coachText: RideVerdictModel;
+  readonly coachText: RideVerdictModel & MorningCheckWriterPort;
   readonly engine: CoachEngine;
   readonly spendMeter: SpendMeterService;
   readonly confirmations: Pick<ConfirmationGate, "peek" | "confirm" | "cancel">;
-  readonly getTranscriptPage: (
-    request: GetTranscriptPageRpcParams,
-  ) => Promise<GetTranscriptPageRpcResult>;
-  readonly listArchivedConversations: (
-    request: ListArchivedConversationsRpcParams,
-  ) => Promise<ListArchivedConversationsRpcResult>;
-  readonly getArchivedTranscriptPage: (
-    request: GetArchivedTranscriptPageRpcParams,
-  ) => Promise<GetArchivedTranscriptPageRpcResult>;
   readonly withChatStore: <T>(
     operation: (store: ConversationStorePort) => Promise<T>,
   ) => Promise<T>;
@@ -104,6 +90,11 @@ export function createReconfigurableRuntimeBundle(initial: RuntimeBundle): {
           if (bundle.coachText === undefined) throw new CoachTextUnavailableError();
           return bundle.coachText.writeCoachText(facts, signal);
         }),
+      writeMorningCheck: (facts, signal) =>
+        runTurn(async (bundle) => {
+          if (bundle.coachText === undefined) throw new CoachTextUnavailableError();
+          return bundle.coachText.writeMorningCheck(facts, signal);
+        }),
     },
     engine: {
       chat: (request, onEvent) => runTurn((bundle) => bundle.engine.chat(request, onEvent)),
@@ -153,14 +144,6 @@ export function createReconfigurableRuntimeBundle(initial: RuntimeBundle): {
       cancel: (chatId, nonce) =>
         pendingReplacements === 0 ? active.confirmations.cancel(chatId, nonce) : "none",
     },
-    getTranscriptPage: (request) =>
-      run(async (bundle) => bundle.chatStore.readCurrentConversationPage("desktop", request)),
-    listArchivedConversations: () =>
-      run(async (bundle) => bundle.chatStore.listArchivedConversations("desktop")),
-    getArchivedTranscriptPage: ({ boundaryRef, ...request }) =>
-      run(async (bundle) =>
-        bundle.chatStore.readArchivedConversationPage("desktop", boundaryRef, request),
-      ),
     withChatStore: (operation) => run((bundle) => operation(bundle.chatStore)),
     async replace(prepare, commit, whileReplying = "wait") {
       if (whileReplying === "refuse" && runningTurns > 0) return "busy-replying";

@@ -3,6 +3,7 @@ import type { ModelMessage } from "ai";
 import type {
   ChatLineage,
   ChatStorePort,
+  MaybePromise,
   ConversationResetInput,
   TranscriptCompletedTurnInput,
   TranscriptInterruptedTurnInput,
@@ -10,19 +11,14 @@ import type {
 } from "@enduragent/engine";
 import { archiveAndResetDurably, ChatStore, type UnflushedResetArchive } from "./chat-store.js";
 import {
-  ArchivedConversationDeletionConflictError,
   TranscriptBoundaryTargetUnchangedError,
   TranscriptStore,
-  type ArchivedConversationDeletionManifest,
-  type ArchivedConversationList,
   type ResetIntentRecord,
   type TranscriptTurnRecord,
   type TranscriptDecisionAnsweredInput,
   type TranscriptDecisionContinuationCompletedInput,
   type TranscriptDecisionRequestedInput,
   type TranscriptDecisionSkippedInput,
-  type TranscriptPageRequest,
-  type TranscriptPageResult,
 } from "./transcript-store.js";
 import type { CoachDecisionReadModel, PlanIntakePatch } from "@enduragent/coach-contract";
 import type { ChatQueueSnapshot } from "@enduragent/coach-contract";
@@ -55,44 +51,35 @@ export interface ConversationStorePort extends ChatStorePort, TranscriptWriterPo
     readonly turnId: string;
     readonly messageIds: readonly string[];
   } | null;
-  appendDecisionRequested(input: TranscriptDecisionRequestedInput): CoachDecisionReadModel;
-  answerDecision(input: TranscriptDecisionAnsweredInput): CoachDecisionReadModel;
-  skipDecision(input: TranscriptDecisionSkippedInput): CoachDecisionReadModel;
+  appendDecisionRequested(
+    input: TranscriptDecisionRequestedInput,
+  ): MaybePromise<CoachDecisionReadModel>;
+  answerDecision(input: TranscriptDecisionAnsweredInput): MaybePromise<CoachDecisionReadModel>;
+  skipDecision(input: TranscriptDecisionSkippedInput): MaybePromise<CoachDecisionReadModel>;
   completeDecisionContinuation(
     input: TranscriptDecisionContinuationCompletedInput,
-  ): CoachDecisionReadModel;
-  getDecision(chatId: string, decisionId?: string): CoachDecisionReadModel | null;
-  getDecisionAthleteText(chatId: string, decisionId: string): string | null;
-  getDecisionPlanIntakePatch(chatId: string, decisionId: string): PlanIntakePatch | null;
-  readCurrentConversation(chatId: string): TranscriptTurnRecord[];
-  readCurrentConversationPage(chatId: string, request: TranscriptPageRequest): TranscriptPageResult;
-  listArchivedConversations(chatId: string): ArchivedConversationList;
-  readArchivedConversationPage(
+  ): MaybePromise<CoachDecisionReadModel>;
+  getDecision(chatId: string, decisionId?: string): MaybePromise<CoachDecisionReadModel | null>;
+  getDecisionAthleteText(chatId: string, decisionId: string): MaybePromise<string | null>;
+  getDecisionPlanIntakePatch(
     chatId: string,
-    boundaryRef: string,
-    request: TranscriptPageRequest,
-  ): TranscriptPageResult;
-  inspectArchivedConversation(
-    chatId: string,
-    boundaryRef: string,
-  ): ArchivedConversationDeletionManifest | null;
-  finalizeArchivedConversationDeletion(
-    chatId: string,
-    manifest: ArchivedConversationDeletionManifest,
-  ): boolean;
+    decisionId: string,
+  ): MaybePromise<PlanIntakePatch | null>;
+  readCurrentConversation(chatId: string): MaybePromise<TranscriptTurnRecord[]>;
   reconcileChatQueue(chatId: string): ChatQueueSnapshot;
 }
 
 export interface ConversationStoreOptions {
   readonly platform?: NodeJS.Platform;
   readonly chatQueueHooks?: ChatQueueStoreHooks;
+  readonly terminalTurnIds?: (chatId: string) => ReadonlySet<string> | undefined;
 }
 
 export function createConversationStore(
   dataDir: string,
   resetArchiveRetentionDays = 0,
   options: ConversationStoreOptions = {},
-): ConversationStorePort {
+): ConversationStore {
   return ConversationStore.create(dataDir, resetArchiveRetentionDays, options);
 }
 
@@ -118,6 +105,7 @@ export class ConversationStore implements ConversationStorePort {
       new TranscriptStore(dataDir, { platform: options.platform }),
       undefined,
       new ChatQueueStore(dataDir, options.platform, options.chatQueueHooks),
+      options.terminalTurnIds,
     );
   }
 
@@ -126,6 +114,7 @@ export class ConversationStore implements ConversationStorePort {
     private readonly transcriptStore: TranscriptStore,
     private readonly createResetId: () => string = () => randomBytes(32).toString("hex"),
     private readonly chatQueueStore?: ChatQueueStore,
+    private readonly terminalTurnIdsOverride?: ConversationStoreOptions["terminalTurnIds"],
   ) {
     for (const intent of this.transcriptStore.listResetIntents()) {
       try {
@@ -223,40 +212,6 @@ export class ConversationStore implements ConversationStorePort {
     return this.transcriptStore.readCurrentConversation(chatId);
   }
 
-  readCurrentConversationPage(chatId: string, request: TranscriptPageRequest) {
-    return this.transcriptStore.readCurrentConversationPage(chatId, request);
-  }
-
-  listArchivedConversations(chatId: string) {
-    return this.transcriptStore.listArchivedConversations(chatId);
-  }
-
-  readArchivedConversationPage(
-    chatId: string,
-    boundaryRef: string,
-    request: TranscriptPageRequest,
-  ) {
-    return this.transcriptStore.readArchivedConversationPage(chatId, boundaryRef, request);
-  }
-
-  inspectArchivedConversation(chatId: string, boundaryRef: string) {
-    return this.transcriptStore.inspectArchivedConversation(chatId, boundaryRef);
-  }
-
-  finalizeArchivedConversationDeletion(
-    chatId: string,
-    manifest: ArchivedConversationDeletionManifest,
-  ): boolean {
-    this.recoverBeforeAccess(chatId);
-    const current = this.transcriptStore.inspectArchivedConversation(chatId, manifest.boundaryRef);
-    if (current === null) return false;
-    if (JSON.stringify(current) !== JSON.stringify(manifest)) {
-      throw new ArchivedConversationDeletionConflictError();
-    }
-    this.chatStore.deleteResetArchive(chatId, manifest.boundaryRef, manifest.boundaryAt);
-    return this.transcriptStore.finalizeArchivedConversationDeletion(chatId, manifest);
-  }
-
   getChatQueue(chatId: string): ChatQueueSnapshot {
     this.recoverBeforeAccess(chatId);
     return this.reconcileChatQueue(chatId);
@@ -330,14 +285,17 @@ export class ConversationStore implements ConversationStorePort {
   }
 
   reconcileChatQueue(chatId: string): ChatQueueSnapshot {
-    return this.queueStore().reconcile(chatId, this.transcriptStore.getTerminalTurnIds(chatId));
+    return this.queueStore().reconcile(chatId, this.terminalTurnIds(chatId));
   }
 
   getCompletedChatQueueClaim(chatId: string) {
     this.recoverBeforeAccess(chatId);
-    return this.queueStore().getCompletedClaim(
-      chatId,
-      this.transcriptStore.getTerminalTurnIds(chatId),
+    return this.queueStore().getCompletedClaim(chatId, this.terminalTurnIds(chatId));
+  }
+
+  private terminalTurnIds(chatId: string): ReadonlySet<string> {
+    return (
+      this.terminalTurnIdsOverride?.(chatId) ?? this.transcriptStore.getTerminalTurnIds(chatId)
     );
   }
 

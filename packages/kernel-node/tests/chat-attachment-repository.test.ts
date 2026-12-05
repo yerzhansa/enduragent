@@ -403,27 +403,4 @@ describe("chat attachment repository", () => {
       ],
     });
   });
-
-  it("cleans one Conversation idempotently while leaving other Conversations untouched", async () => {
-    const repository = createChatAttachmentRepository(store);
-    for (const [id, conversationId, digest] of [
-      ["object-a", "chat-a", "a".repeat(64)],
-      ["object-b", "chat-b", "b".repeat(64)],
-    ] as const) {
-      const object = objectRow(id, conversationId, digest);
-      await repository.reserveObject({ object, limits: LIMITS });
-      await repository.commitAdmission({
-        objectId: id,
-        attachment: attachmentRow(`attachment-${id}`, object),
-        draftUpdatedAtMs: 3,
-      });
-    }
-    await expect(repository.cleanupConversation("chat-a")).resolves.toMatchObject([
-      { id: "object-a" },
-    ]);
-    await expect(repository.cleanupConversation("chat-a")).resolves.toEqual([]);
-    await expect(repository.readObject("object-b")).resolves.toMatchObject({
-      conversation_id: "chat-b",
-    });
-  });
 });

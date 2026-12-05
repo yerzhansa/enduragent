@@ -84,30 +84,30 @@
     {
       "id": "chat.history.current-recovery",
       "surface": "chat",
-      "expected": "A current-conversation history failure replaces paging with clear unavailable copy and a retry action.",
+      "expected": "A failed earlier page replaces the loading row with clear copy and a Try again action that retries that page.",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/chat-surface.test.tsx > history controls > swaps to the failure copy and a retry control when history is unavailable"
+      "test": "apps/desktop-renderer/tests/chat-surface.test.tsx > hydration controls > swaps to the failure copy and a retry control when earlier messages fail"
     },
     {
-      "id": "chat.history.past-list",
+      "id": "chat.timeline.dividers",
       "surface": "chat",
-      "expected": "Past conversations load newest first, expose truncation when older entries are omitted, and recover a list failure through retry.",
+      "expected": "The Coach timeline shows saved messages in date order under day dividers and week dividers that count Training Weeks from the running Plan's start day, with Before the Plan and No Plan weeks around it.",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/archive-controller.test.ts > publishes the newest-first list and the truncation signal"
+      "test": "apps/desktop-renderer/tests/timeline-dividers.test.ts > timeline dividers > counts Training Weeks from the Plan's start day and names what lies before and after it"
     },
     {
-      "id": "chat.history.past-viewer",
+      "id": "chat.timeline.start",
       "surface": "chat",
-      "expected": "Opening a past conversation shows a read-only transcript with back navigation, no composer, and paged earlier messages.",
+      "expected": "Once every saved page is loaded, the timeline marks the start of the conversation with the first message's date.",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/archive-surface.test.tsx > renders a read-only transcript with back navigation and no composer"
+      "test": "apps/desktop-renderer/tests/chat-surface.test.tsx > hydration controls > marks the start of the conversation once every page is loaded"
     },
     {
-      "id": "chat.history.past-recovery",
-      "surface": "chat",
-      "expected": "A failed past-conversation page can retry the exact request, while a superseded archive is shown as unavailable without an invalid retry.",
+      "id": "chat.timeline.delete-history",
+      "surface": "settings",
+      "expected": "Delete history removes the chosen range, refuses while the coach is busy or the move is unfinished, and reloads the timeline and the message count afterwards.",
       "automation": "deterministic",
-      "test": "apps/desktop-renderer/tests/archive-controller.test.ts > retries the exact failed page request"
+      "test": "apps/desktop-renderer/tests/conversation-history-controller.test.ts > conversation history controller > reloads the timeline and recounts after a delete"
     },
     {
       "id": "chat.markdown.safe-subset",
@@ -206,7 +206,7 @@
     {
       "id": "settings.intervals.delete-only",
       "surface": "settings",
-      "expected": "A connected Intervals.icu account offers Delete rather than replacement, requires confirmation, and retains synced rides and past chats after deleting the saved connection.",
+      "expected": "A connected Intervals.icu account offers Delete rather than replacement, requires confirmation, and retains synced rides and conversation history after deleting the saved connection.",
       "automation": "deterministic",
       "test": "apps/desktop-renderer/tests/onboarding-setup-card.test.tsx > outlines AI changes in the gate and gives connected Intervals only Delete"
     },
@@ -227,7 +227,7 @@
     {
       "id": "settings.conversation.lifecycle",
       "surface": "settings",
-      "expected": "Conversation settings expose only timezone to the athlete, save a valid timezone on blur or Enter, and preserve hidden reset, retention, and history configuration through a timezone-only patch.",
+      "expected": "Conversation settings expose timezone and conversation history to the athlete, save a valid timezone on blur or Enter, and preserve hidden reset, retention, and history configuration through a timezone-only patch.",
       "automation": "deterministic",
       "test": "apps/desktop-renderer/tests/settings-surface.test.tsx > hides technical controls and saves a valid timezone when focus leaves the field"
     },

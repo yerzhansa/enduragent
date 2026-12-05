@@ -123,7 +123,7 @@ function navigation(page: Page): Locator {
   return page.getByRole("navigation", { name: "Main navigation" });
 }
 
-async function openPage(page: Page, name: "Coach" | "Past chats" | "Settings"): Promise<void> {
+async function openPage(page: Page, name: "Coach" | "Calendar" | "Settings"): Promise<void> {
   await navigation(page).getByRole("button", { name, exact: true }).click();
   await expect(page.getByRole("heading", { name, exact: true }).first()).toBeVisible();
 }
@@ -221,13 +221,37 @@ test.describe("usage notice after setup", () => {
     expect(JSON.stringify(recorder.bodies)).not.toContain("Synthetic reply.");
   });
 
+  test("ADR-0093: a first message sends message_sent and no conversation_started", async ({
+    chatDesktop,
+    recorder,
+  }) => {
+    const { page, coach } = chatDesktop;
+    const ok = noticeCard(page).getByRole("button", { name: "OK" });
+    await expectClickable(ok);
+    await ok.click();
+    await expect
+      .poll(() => recorder.bodies.map((body) => body.event), { timeout: 10_000 })
+      .toEqual(["app_opened", "page_opened"]);
+
+    const prompt = "First message to the coach.";
+    await page.getByRole("combobox", { name: "Message your coach" }).fill(prompt);
+    await page.getByRole("button", { name: "Send message" }).click();
+    await coach.waitForPrompt(prompt);
+    coach.emitText("First reply.");
+    coach.finish("First reply.");
+    await expect
+      .poll(() => recorder.bodies.map((body) => body.event).slice(2), { timeout: 10_000 })
+      .toEqual(["message_sent"]);
+    expect(recorder.bodies.map((body) => body.event)).not.toContain("conversation_started");
+  });
+
   test("drops everything held when the athlete turns it off, with Undo for 8 seconds", async ({
     chatDesktop,
     recorder,
   }) => {
     const { page } = chatDesktop;
     const card = noticeCard(page);
-    await openPage(page, "Past chats");
+    await openPage(page, "Calendar");
     await openPage(page, "Coach");
     const turnOff = card.getByRole("button", { name: "Turn off" });
     await expectClickable(turnOff);
@@ -247,7 +271,7 @@ test.describe("usage notice after setup", () => {
     await expect(page.locator("[data-settings-privacy]")).toContainText(
       "Off. Only a daily check-in is still sent: the app version, your OS and a random ID.",
     );
-    await openPage(page, "Past chats");
+    await openPage(page, "Calendar");
     await openPage(page, "Coach");
     await expectNothingSent(page, recorder);
   });
@@ -312,7 +336,7 @@ for (const [variable, value] of [
       await expect(toggle).not.toBeChecked();
       await expect(page.locator("[data-usage-notice]")).toHaveCount(0);
 
-      await openPage(page, "Past chats");
+      await openPage(page, "Calendar");
       await openPage(page, "Coach");
       await expectNothingSent(page, recorder);
     });

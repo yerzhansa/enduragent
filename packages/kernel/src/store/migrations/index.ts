@@ -44,6 +44,9 @@ import planReconciliationErrorReason043 from "./043_plan_reconciliation_error_re
 import activityReviewReads044 from "./044_activity_review_reads.sql";
 import sourceRecordRetirement045 from "./045_source_record_retirement.sql";
 import planCleanupCounts046 from "./046_plan_cleanup_counts.sql";
+import coachTimeline047 from "./047_coach_timeline.sql";
+import coachTimelineFts048 from "./048_coach_timeline_fts.sql";
+import activityReviewSynced049 from "./049_activity_review_synced.sql";
 
 export interface Migration {
   readonly version: number;
@@ -102,4 +105,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 44, name: "044_activity_review_reads", sql: activityReviewReads044 },
   { version: 45, name: "045_source_record_retirement", sql: sourceRecordRetirement045 },
   { version: 46, name: "046_plan_cleanup_counts", sql: planCleanupCounts046 },
+  { version: 47, name: "047_coach_timeline", sql: coachTimeline047 },
+  { version: 48, name: "048_coach_timeline_fts", sql: coachTimelineFts048 },
+  { version: 49, name: "049_activity_review_synced", sql: activityReviewSynced049 },
 ];

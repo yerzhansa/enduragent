@@ -5,6 +5,8 @@ import { mapActivityLanding } from "../../../../packages/sync-intervals-icu/src/
 import { fitFile } from "../../../../packages/coach/tests/helpers/fit-file.js";
 import { ScriptedAnswerChecker } from "./answer-check-translator.js";
 import {
+  AnswerCoachCardRpcParamsSchema,
+  GetTimelinePageRpcParamsSchema,
   ListPlansParamsSchema,
   PlanCloseRpcParamsSchema,
   PlanCreationDraftSchema,
@@ -42,14 +44,19 @@ import {
 import { seedPastFtpChange } from "./past-ftp-change.js";
 import { createFakeRideFiles, type FakeRideFile } from "./ride-file-fake.js";
 import { recordSuccessfulIntervalsSync } from "./intervals-sync.js";
-import type { PlanMirrorCalendarPort } from "@enduragent/engine";
+import { ConversationCompactionScheduler, type PlanMirrorCalendarPort } from "@enduragent/engine";
 import type { CalendarMirrorPort } from "@enduragent/engine/calendar";
 import { createCyclingPlanFtpAdapter } from "@enduragent/sport-cycling";
 import {
   createPlanCalendarDrain,
   type PlanCalendarDrain,
 } from "../../../../packages/coach/src/plan-calendar-drain.js";
-import { runMigrations, type MigratorStore, type SqlStore } from "@enduragent/kernel/store";
+import {
+  createCoachTimelineRepository,
+  runMigrations,
+  type MigratorStore,
+  type SqlStore,
+} from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import {
@@ -63,14 +70,19 @@ import { createPlanningReadService } from "../../../../packages/coach/src/planni
 import { createPlanChangeEventSourceReader } from "../../../../packages/coach/src/plan-change-event-source-reader.js";
 import { createGoalEventCandidateSource } from "../../../../packages/coach/src/goal-event-candidate-source.js";
 import type { RideVerdictModel } from "../../../../packages/coach/src/plan-calendar-review.js";
-import type { CoachTextFacts } from "@enduragent/engine/coach-text-writer";
+import type { CoachTextFacts, MorningCheckWriterFacts } from "@enduragent/engine/coach-text-writer";
+import {
+  createCoachCards,
+  type CoachCards,
+} from "../../../../packages/coach/src/coach-timeline/cards.js";
+import { SqliteConversationStore } from "../../../../packages/coach/src/coach-timeline/sqlite-conversation-store.js";
+import { readTimelinePage } from "../../../../packages/coach/src/coach-timeline/timeline-page.js";
+import { createMorningChecks } from "../../../../packages/coach/src/proactive-cards/morning-check.js";
 import { canonicalJson } from "@enduragent/kernel/archive";
 import type { DesktopFixtureScript } from "./desktop-fixture.js";
 import { createBaseFixtureScript } from "./base-fixture-script.js";
-import {
-  createPlanInspectionFixtureScript,
-  PLAN_INSPECTION_TURNS,
-} from "./plan-inspection-live.js";
+import { timelineItemsOf, timelinePageOf } from "./timeline-pages.js";
+import { createPlanInspectionFixtureScript } from "./plan-inspection-live.js";
 
 export interface IntervalsRideActivity extends Readonly<Record<string, unknown>> {
   readonly id: string;
@@ -134,14 +146,6 @@ const NO_CALENDAR: CalendarMirrorPort = {
 const fixtureId = (value: string) => `${"0".repeat(26 - value.length)}${value}`;
 const activePlanId = fixtureId("A");
 const closedPlanId = fixtureId("B");
-const pastChats = [
-  {
-    boundaryRef: "a".repeat(64),
-    boundaryAt: "1998-08-01T00:00:00.000Z",
-    reason: "explicit-reset" as const,
-    turnCount: 2,
-  },
-];
 
 export interface StoredPlanCreationAnswerRow {
   readonly sequence: number;
@@ -166,6 +170,9 @@ export class PlanCreationBackend {
   readonly oldPlanRequests: PlanningRequestDelivery[] = [];
   readonly verdictRequests: CoachTextFacts[] = [];
   readonly verdictReplies: string[] = [];
+  readonly morningCheckRequests: MorningCheckWriterFacts[] = [];
+  readonly morningCheckReplies: string[] = [];
+  readonly requestedMethods: string[] = [];
   private readonly verdicts: RideVerdictModel = {
     available: () => true,
     writeCoachText: async (facts) => {
@@ -174,6 +181,12 @@ export class PlanCreationBackend {
     },
   };
   private store: (SqlStore & MigratorStore) | undefined;
+  private timeline:
+    | {
+        readonly repository: ReturnType<typeof createCoachTimelineRepository>;
+        readonly cards: CoachCards;
+      }
+    | undefined;
   private repository: PlanCreationRepository | undefined;
   private host: PlanCreationHost | undefined;
   private changes: ReturnType<typeof createPlanChangeOperations> | undefined;
@@ -238,6 +251,7 @@ export class PlanCreationBackend {
       readonly keepsDraftText?: boolean;
       readonly syncKicksCalendar?: boolean;
       readonly turnStartDelayMs?: number;
+      readonly proactiveCards?: boolean;
     } = {},
   ) {
     const base = coexistence ? createPlanInspectionFixtureScript() : createBaseFixtureScript();
@@ -271,30 +285,24 @@ export class PlanCreationBackend {
       },
       onRequest: async (value) => {
         const request = value as ScriptRequest;
+        this.requestedMethods.push(request.method);
+        if (request.method === "getTimelinePage") {
+          return response(
+            await readTimelinePage(
+              this.requireTimeline().repository,
+              GetTimelinePageRpcParamsSchema.parse(request.params),
+            ),
+          );
+        }
+        if (request.method === "answerCoachCard") {
+          return response(
+            await this.requireTimeline().cards.answer(
+              AnswerCoachCardRpcParamsSchema.parse(request.params),
+            ),
+          );
+        }
         if (request.method.startsWith("plan_creation.")) this.creationRequests.push(request);
         if (request.method.startsWith("plan_change.")) this.creationRequests.push(request);
-        if (coexistence && request.method === "listArchivedConversations") {
-          return response({
-            schemaVersion: 1,
-            conversations: [
-              {
-                boundaryRef: "b".repeat(64),
-                boundaryAt: "1998-08-25T08:00:00.000Z",
-                reason: "explicit-reset",
-                turnCount: 2,
-              },
-            ],
-            truncated: false,
-          });
-        }
-        if (coexistence && request.method === "getArchivedTranscriptPage") {
-          return response({
-            schemaVersion: 1,
-            status: "page",
-            turns: PLAN_INSPECTION_TURNS,
-            nextCursor: null,
-          });
-        }
         if (coexistence && request.method === "getRuntimeConfig") {
           const frames = await base.onRequest(value);
           const config = JSON.parse(frames[0] ?? "null");
@@ -336,16 +344,8 @@ export class PlanCreationBackend {
           await delay(this.options.turnStartDelayMs ?? 0);
           return this.runScriptedCoach();
         }
-        if (!coexistence && request.method === "getTranscriptPage") {
-          return response({
-            schemaVersion: 1,
-            status: "page",
-            turns: this.transcript,
-            nextCursor: null,
-          });
-        }
-        if (request.method === "listArchivedConversations") {
-          return response({ schemaVersion: 1, conversations: pastChats, truncated: false });
+        if (!coexistence && request.method === "getTimelinePage") {
+          return response(timelinePageOf(timelineItemsOf(this.transcript), request.params));
         }
         if (request.method === "listPlanningRequests") {
           if (this.planningRequestsReadFails) {
@@ -400,6 +400,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
           this.syncs += 1;
           if (this.syncCapture !== null) await this.syncCapture(this.requireStore());
           if (this.options.syncKicksCalendar === true) void this.calendarDrain?.kick();
+          if (this.options.proactiveCards === true) await this.calendarOperations().afterSync();
           const empty = { total: 0, visible: 0, restrictions: [], other: 0 };
           return [
             JSON.stringify({ event: { phase: "started", completed: 0, total: 1 } }),
@@ -477,6 +478,25 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
   async open(): Promise<void> {
     this.store = openSqliteStorage(this.databasePath);
     await runMigrations(this.store, MIGRATIONS);
+    const timelineRepository = createCoachTimelineRepository(this.store);
+    const store = this.store;
+    this.timeline = {
+      repository: timelineRepository,
+      cards: createCoachCards({
+        conversation: await SqliteConversationStore.open({
+          repository: timelineRepository,
+          compaction: new ConversationCompactionScheduler({
+            localDay: () => "1998-01-01",
+            onError: () => undefined,
+          }),
+          timezone: () => "UTC",
+          now: () => this.instant,
+        }),
+        store,
+        timezone: () => "UTC",
+        now: () => this.instant,
+      }),
+    };
     this.repository = createPlanCreationRepository(this.store);
     const identity = {
       deviceId: async () => "fixture-device",
@@ -607,6 +627,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
         rideFile: this.rideFiles.port,
       },
       coachText: this.verdicts,
+      ...(this.options.proactiveCards === true ? { cards: this.requireTimeline().cards } : {}),
       ftp: { icu: this.icuFtp.port, athleteId: () => "i1998" },
       refreshFtp: () => this.syncFtp(),
       identity: {
@@ -621,6 +642,57 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
     });
     this.calendar = { store, operations };
     return operations;
+  }
+
+  private requireTimeline() {
+    if (this.timeline === undefined) throw new TypeError("Coach timeline is unavailable");
+    return this.timeline;
+  }
+
+  async considerMorningCheck(options: { readonly writerFails?: boolean } = {}): Promise<void> {
+    await createMorningChecks({
+      store: this.requireStore(),
+      cards: this.requireTimeline().cards,
+      coachText: {
+        available: () => options.writerFails !== true,
+        writeMorningCheck: async (facts) => {
+          this.morningCheckRequests.push(facts);
+          return this.morningCheckReplies.shift() ?? "Ride it as planned and keep it easy.";
+        },
+      },
+      todayDateKey: () => Number(this.civilDate.replaceAll("-", "")),
+      dateKeyOfMs: (ms: number) =>
+        Number(new Date(ms).toISOString().slice(0, 10).replaceAll("-", "")),
+      now: () => this.instant,
+      timezone: () => "UTC",
+    }).consider();
+  }
+
+  async seedWellness(
+    dateKey: number,
+    morning: {
+      readonly hrvMs?: number;
+      readonly sleepS?: number;
+      readonly restingHeartRateBpm?: number;
+      readonly fitness?: number;
+      readonly fatigue?: number;
+    },
+  ): Promise<void> {
+    await this.requireStore().run(
+      `INSERT INTO wellness (id, date_key, provenance, source, resting_hr, hrv, sleep_s, fields_json)
+       VALUES (?, ?, 'sync', 'intervals-icu', ?, ?, ?, ?)`,
+      [
+        `wellness-${dateKey}`,
+        dateKey,
+        morning.restingHeartRateBpm ?? null,
+        morning.hrvMs ?? null,
+        morning.sleepS ?? null,
+        JSON.stringify({
+          source: "intervals-icu",
+          load: { fitness: morning.fitness ?? null, fatigue: morning.fatigue ?? null },
+        }),
+      ],
+    );
   }
 
   private requireChanges(): ReturnType<typeof createPlanChangeOperations> {
@@ -765,6 +837,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
     this.calendarDrain = undefined;
     await this.store?.close();
     this.store = undefined;
+    this.timeline = undefined;
     this.repository = undefined;
     this.host = undefined;
     this.changes = undefined;
@@ -775,6 +848,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic note store failure'); END`
     this.calendarDrain = undefined;
     await this.store?.close();
     this.store = undefined;
+    this.timeline = undefined;
     this.repository = undefined;
     this.host = undefined;
     this.changes = undefined;

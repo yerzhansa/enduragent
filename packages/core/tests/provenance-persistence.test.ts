@@ -42,7 +42,7 @@ describe("chat history provenance metadata", () => {
     const dir = tempDir("cc-chat-provenance-");
     try {
       const store = new ChatStore(dir);
-      store.appendMessage("chat", "assistant", "Garmin answer.", {
+      store.appendTurn("chat", "Garmin question.", "Garmin answer.", {
         templateHash: "template",
         assembledHash: "assembled",
         provider: "test",
@@ -51,13 +51,13 @@ describe("chat history provenance metadata", () => {
         provenance: GARMIN,
       });
       const loaded = store.load("chat").messages;
-      expect(getMessageProvenance(loaded[0])).toEqual(GARMIN);
+      expect(getMessageProvenance(loaded[1])).toEqual(GARMIN);
 
       const summary = makeSummaryMessage("summary", GARMIN);
       store.overwriteHistory("chat", [summary, ...loaded]);
       const rewritten = store.load("chat").messages;
       expect(getMessageProvenance(rewritten[0])).toEqual(GARMIN);
-      expect(getMessageProvenance(rewritten[1])).toEqual(GARMIN);
+      expect(getMessageProvenance(rewritten[2])).toEqual(GARMIN);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -77,17 +77,17 @@ describe("chat history provenance metadata", () => {
         model: "test",
         lineageVersion: "1",
       };
-      store.appendMessage("chat", "assistant", "Same answer.", {
+      store.appendTurn("chat", "Same question.", "Same answer.", {
         ...lineage,
         provenance: first,
       });
-      store.appendMessage("chat", "assistant", "Same answer.", {
+      store.appendTurn("chat", "Same question.", "Same answer.", {
         ...lineage,
         provenance: retained,
       });
       const messages = store.load("chat").messages;
 
-      store.overwriteHistory("chat", [messages[1]]);
+      store.overwriteHistory("chat", [messages[3]]);
 
       expect(getMessageProvenance(store.load("chat").messages[0])).toEqual(retained);
     } finally {
@@ -765,11 +765,7 @@ describe("memory, daily-note, plan, and ledger digest binding", () => {
     try {
       const memory = new Memory(dir, "UTC");
       memory.appendDailyNote("Garmin note beyond the raw cap", "1998-05-09", GARMIN);
-      memory.appendDailyNote(
-        "x".repeat(19_900) + "\u0000".repeat(2_000),
-        "1998-05-10",
-        UNKNOWN,
-      );
+      memory.appendDailyNote("x".repeat(19_900) + "\u0000".repeat(2_000), "1998-05-10", UNKNOWN);
       const query = createMemoryQueryTool(memory, true);
 
       const result = await query.execute!({ from: "1998-05-09", to: "1998-05-10" }, {} as never);

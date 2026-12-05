@@ -17,6 +17,7 @@ import {
 import {
   ClientHandshakeFrameSchema,
   COACH_RPC_METHOD_REGISTRY,
+  COACH_TIMELINE_RPC_METHOD_NAMES,
   AthleteHomeIdentitySchema,
   CoachOperationProgressNotificationEnvelopeSchema,
   CoachRpcRequestEnvelopeSchema,
@@ -62,6 +63,7 @@ import {
 import { HANDOFF_CAPABILITY_BYTES, type MonotonicTimer } from "./upgrade-fence.js";
 import { serializeBoundaryError } from "./error-boundary.js";
 import { callPlanLibraryMethod, type PlanLibraryOperations } from "./plan-library-rpc.js";
+import { callConversationMethod, type ConversationRpcOperations } from "./conversation-rpc.js";
 import type { DesktopTelegramController } from "../desktop-telegram-controller.js";
 
 const AUTH_TIMEOUT_MS = 1_000;
@@ -305,7 +307,8 @@ export interface CoachRpcServerInput {
     PlanningRequestOperations &
     PlanCreationOperations &
     PlanChangeRpcOperations &
-    PlanLibraryOperations;
+    PlanLibraryOperations &
+    ConversationRpcOperations;
   readonly spend: SpendRpcHandlers;
   readonly selfTestOperations: CoachSelfTestOperations;
   readonly telegram: DesktopTelegramController;
@@ -523,10 +526,7 @@ const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
   "answerCoachDecision",
   "skipCoachDecision",
   "resumeCoachDecision",
-  "getTranscriptPage",
-  "listArchivedConversations",
-  "deleteArchivedConversation",
-  "getArchivedTranscriptPage",
+  ...COACH_TIMELINE_RPC_METHOD_NAMES,
   "getAthleteState",
   "getPlanningReadModel",
   "plan.list",
@@ -1273,45 +1273,17 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
               invocationFailure = { error };
             }
             break;
-          case "getTranscriptPage":
+          case "getTimelinePage":
+          case "getConversationHistory":
+          case "deleteConversationHistory":
+          case "getConversationMigration":
+          case "retryConversationMigration":
+          case "searchTimeline":
+          case "listTimelineDays":
+          case "answerCoachCard":
             try {
-              const request = COACH_RPC_METHOD_REGISTRY.getTranscriptPage.requestSchema.parse(
-                generic.data.params,
-              );
-              result = await input.operations.getTranscriptPage(request);
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "listArchivedConversations":
-            try {
-              const request =
-                COACH_RPC_METHOD_REGISTRY.listArchivedConversations.requestSchema.parse(
-                  generic.data.params,
-                );
-              result = await input.operations.listArchivedConversations(request);
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "deleteArchivedConversation":
-            try {
-              const request =
-                COACH_RPC_METHOD_REGISTRY.deleteArchivedConversation.requestSchema.parse(
-                  generic.data.params,
-                );
-              result = await input.operations.deleteArchivedConversation(request);
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "getArchivedTranscriptPage":
-            try {
-              const request =
-                COACH_RPC_METHOD_REGISTRY.getArchivedTranscriptPage.requestSchema.parse(
-                  generic.data.params,
-                );
-              result = await input.operations.getArchivedTranscriptPage(request);
+              const method = registry.wireName;
+              result = await callConversationMethod(method, generic.data.params, input.operations);
             } catch (error) {
               invocationFailure = { error };
             }

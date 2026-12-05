@@ -2,10 +2,7 @@ import { contextBridge, ipcRenderer, webUtils } from "electron";
 import {
   AttachmentAdmissionReadModelSchema,
   CHAT_ATTACHMENT_LIMITS,
-  DeleteArchivedConversationRpcResultSchema,
-  GetArchivedTranscriptPageRpcResultSchema,
   GetPlanningReadModelRpcResultSchema,
-  GetTranscriptPageRpcResultSchema,
   PlatformAbsolutePathSchema,
   type AttachmentAdmissionReadModel,
 } from "@enduragent/coach-contract";
@@ -24,10 +21,6 @@ import {
   DESKTOP_PLANNING_READ_CHANNEL,
   DESKTOP_OPEN_EXTERNAL_CHANNEL,
   DESKTOP_OPEN_SETTINGS_CHANNEL,
-  DESKTOP_ARCHIVED_CONVERSATIONS_CHANNEL,
-  DESKTOP_ARCHIVED_TRANSCRIPT_PAGE_CHANNEL,
-  DESKTOP_DELETE_ARCHIVED_CONVERSATION_CHANNEL,
-  DESKTOP_TRANSCRIPT_PAGE_CHANNEL,
   DESKTOP_TELEGRAM_ACKNOWLEDGE_GAP_WARNING_CHANNEL,
   DESKTOP_TELEGRAM_ADD_ALLOWED_SENDER_CHANNEL,
   DESKTOP_TELEGRAM_BEGIN_PAIRING_CHANNEL,
@@ -51,7 +44,15 @@ import { parseChatGptStatus } from "./chatgpt-status.js";
 import { createSettingsBridges } from "./settings-bridges.js";
 import { createUpdateBridge } from "./update-bridge.js";
 import { parseCredentialDeleteInput, parseDeleteResult } from "./credential-delete-result.js";
-import { exactKeys, record, RUNTIME_STATES, safeString, SLOTS } from "./shape.js";
+import {
+  exactKeys,
+  record,
+  requireZeroArguments,
+  RUNTIME_STATES,
+  safeString,
+  SLOTS,
+} from "./shape.js";
+import { createTimelineBridge } from "./timeline-bridge.js";
 import { parseUpdateState, type PreloadUpdateState } from "./update-state.js";
 
 const DESKTOP_CREDENTIAL_STATUS_CHANNEL = "enduragent:onboarding:credential-status";
@@ -176,16 +177,7 @@ const TELEGRAM_MUTATION_REFUSAL_REASONS = new Set([
   "control-unavailable",
   "invalid-state",
 ]);
-const TRANSCRIPT_PAGE_MAX_TURNS = 50;
-const TRANSCRIPT_PAGE_MAX_RESPONSE_BYTES = 266_240;
-const TRANSCRIPT_CURSOR_LENGTH = 152;
-const TRANSCRIPT_CURSOR_PATTERN = /^[A-Za-z0-9_-]{152}$/;
-const TRANSCRIPT_CURSOR_VERSION = 1;
-const ARCHIVED_TRANSCRIPT_CURSOR_VERSION = 2;
-const ARCHIVED_CONVERSATIONS_MAX_ENTRIES = 200;
 const BOUNDARY_REF_PATTERN = /^[a-f0-9]{64}$/;
-const BASE64URL_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-const textEncoder = new TextEncoder();
 
 function isCivilDate(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -260,110 +252,6 @@ function parseTrainingExportResult(value: unknown): unknown {
   throw new TypeError();
 }
 
-function decodedBase64Url(value: string): Uint8Array | null {
-  let accumulator = 0;
-  let bits = 0;
-  const decoded: number[] = [];
-  for (const character of value) {
-    const digit = BASE64URL_ALPHABET.indexOf(character);
-    if (digit < 0) return null;
-    accumulator = (accumulator << 6) | digit;
-    bits += 6;
-    if (bits >= 8) {
-      bits -= 8;
-      decoded.push((accumulator >> bits) & 0xff);
-      accumulator &= (1 << bits) - 1;
-    }
-  }
-  return bits === 0 ? Uint8Array.from(decoded) : null;
-}
-
-function safeCursorOffset(bytes: Uint8Array, offset: number): number | null {
-  let value = 0;
-  for (let index = offset; index < offset + 8; index += 1) {
-    const byte = bytes[index];
-    if (byte === undefined) return null;
-    value = value * 256 + byte;
-    if (!Number.isSafeInteger(value)) return null;
-  }
-  return value;
-}
-
-function cursorOfVersion(value: unknown, version: number, archived: boolean): value is string {
-  if (
-    typeof value !== "string" ||
-    value.length !== TRANSCRIPT_CURSOR_LENGTH ||
-    !TRANSCRIPT_CURSOR_PATTERN.test(value)
-  ) {
-    return false;
-  }
-  const bytes = decodedBase64Url(value);
-  if (bytes === null || bytes.length !== 114 || bytes[0] !== version) return false;
-  const fenceKind = bytes[1];
-  if (fenceKind !== 0 && fenceKind !== 1) return false;
-  if (archived && fenceKind !== 1) return false;
-  if (fenceKind === 0 && bytes.slice(34, 66).some((byte) => byte !== 0)) return false;
-  const snapshotEnd = safeCursorOffset(bytes, 98);
-  const before = safeCursorOffset(bytes, 106);
-  return snapshotEnd !== null && before !== null && before <= snapshotEnd;
-}
-
-function transcriptCursor(value: unknown): value is string {
-  return cursorOfVersion(value, TRANSCRIPT_CURSOR_VERSION, false);
-}
-
-function archivedTranscriptCursor(value: unknown): value is string {
-  return cursorOfVersion(value, ARCHIVED_TRANSCRIPT_CURSOR_VERSION, true);
-}
-
-function boundaryRef(value: unknown): value is string {
-  return typeof value === "string" && BOUNDARY_REF_PATTERN.test(value);
-}
-
-function boundedPageLimit(value: unknown): value is number {
-  return (
-    Number.isSafeInteger(value) &&
-    (value as number) >= 1 &&
-    (value as number) <= TRANSCRIPT_PAGE_MAX_TURNS
-  );
-}
-
-function parseTranscriptPageRequest(value: unknown): {
-  readonly cursor: string | null;
-  readonly limit: number;
-} {
-  if (
-    !record(value) ||
-    !exactKeys(value, ["cursor", "limit"]) ||
-    (value.cursor !== null && !transcriptCursor(value.cursor)) ||
-    !boundedPageLimit(value.limit)
-  ) {
-    throw new TypeError();
-  }
-  return { cursor: value.cursor as string | null, limit: value.limit };
-}
-
-function parseArchivedPageRequest(value: unknown): {
-  readonly boundaryRef: string;
-  readonly cursor: string | null;
-  readonly limit: number;
-} {
-  if (
-    !record(value) ||
-    !exactKeys(value, ["boundaryRef", "cursor", "limit"]) ||
-    !boundaryRef(value.boundaryRef) ||
-    (value.cursor !== null && !archivedTranscriptCursor(value.cursor)) ||
-    !boundedPageLimit(value.limit)
-  ) {
-    throw new TypeError();
-  }
-  return {
-    boundaryRef: value.boundaryRef,
-    cursor: value.cursor as string | null,
-    limit: value.limit,
-  };
-}
-
 function canonicalIsoTimestamp(value: unknown): value is string {
   if (typeof value !== "string") return false;
   try {
@@ -371,55 +259,6 @@ function canonicalIsoTimestamp(value: unknown): value is string {
   } catch {
     return false;
   }
-}
-
-function parseTranscriptPage(
-  value: unknown,
-  schema: typeof GetTranscriptPageRpcResultSchema | typeof GetArchivedTranscriptPageRpcResultSchema,
-): unknown {
-  if (textEncoder.encode(JSON.stringify(value)).byteLength > TRANSCRIPT_PAGE_MAX_RESPONSE_BYTES) {
-    throw new TypeError();
-  }
-  const parsed = schema.safeParse(value);
-  if (!parsed.success) throw new TypeError();
-  return parsed.data;
-}
-
-function parseArchivedConversations(value: unknown): unknown {
-  if (
-    !record(value) ||
-    !exactKeys(value, ["schemaVersion", "conversations", "truncated"]) ||
-    value.schemaVersion !== 1 ||
-    typeof value.truncated !== "boolean" ||
-    !Array.isArray(value.conversations) ||
-    value.conversations.length > ARCHIVED_CONVERSATIONS_MAX_ENTRIES ||
-    (value.truncated && value.conversations.length < ARCHIVED_CONVERSATIONS_MAX_ENTRIES)
-  ) {
-    throw new TypeError();
-  }
-  const conversations = value.conversations.map((entry) => {
-    if (
-      !record(entry) ||
-      !exactKeys(entry, ["boundaryRef", "boundaryAt", "reason", "turnCount"]) ||
-      !boundaryRef(entry.boundaryRef) ||
-      !canonicalIsoTimestamp(entry.boundaryAt) ||
-      (entry.reason !== "explicit-reset" && entry.reason !== "stale-reset") ||
-      !Number.isSafeInteger(entry.turnCount) ||
-      (entry.turnCount as number) < 0
-    ) {
-      throw new TypeError();
-    }
-    return {
-      boundaryRef: entry.boundaryRef,
-      boundaryAt: entry.boundaryAt,
-      reason: entry.reason,
-      turnCount: entry.turnCount as number,
-    };
-  });
-  if (new Set(conversations.map((entry) => entry.boundaryRef)).size !== conversations.length) {
-    throw new TypeError();
-  }
-  return { schemaVersion: 1, conversations, truncated: value.truncated };
 }
 
 function normalizedSelectionText(value: unknown, maximumLength: number): string {
@@ -1190,10 +1029,6 @@ function attachmentAdmissionsOrNull(
   }
 }
 
-function requireZeroArguments(args: readonly unknown[]): void {
-  if (args.length !== 0) throw new TypeError();
-}
-
 async function invokeTelegramMutation(channel: string): Promise<unknown> {
   try {
     return parseTelegramMutationResult(await ipcRenderer.invoke(channel));
@@ -1336,33 +1171,7 @@ contextBridge.exposeInMainWorld(
         generation: input.generation,
       });
     },
-    getTranscriptPage: async (input: unknown) => {
-      const request = parseTranscriptPageRequest(input);
-      return parseTranscriptPage(
-        await ipcRenderer.invoke(DESKTOP_TRANSCRIPT_PAGE_CHANNEL, request),
-        GetTranscriptPageRpcResultSchema,
-      );
-    },
-    listArchivedConversations: async () =>
-      parseArchivedConversations(await ipcRenderer.invoke(DESKTOP_ARCHIVED_CONVERSATIONS_CHANNEL)),
-    deleteArchivedConversation: async (value: unknown, ...args: unknown[]) => {
-      requireZeroArguments(args);
-      if (!boundaryRef(value)) throw new TypeError();
-      const result = DeleteArchivedConversationRpcResultSchema.safeParse(
-        await ipcRenderer.invoke(DESKTOP_DELETE_ARCHIVED_CONVERSATION_CHANNEL, {
-          boundaryRef: value,
-        }),
-      );
-      if (!result.success) throw new TypeError();
-      return result.data;
-    },
-    getArchivedTranscriptPage: async (input: unknown) => {
-      const request = parseArchivedPageRequest(input);
-      return parseTranscriptPage(
-        await ipcRenderer.invoke(DESKTOP_ARCHIVED_TRANSCRIPT_PAGE_CHANNEL, request),
-        GetArchivedTranscriptPageRpcResultSchema,
-      );
-    },
+    ...createTimelineBridge(ipcRenderer),
     getPlanningReadModel: async () =>
       parsePlanningReadModel(await ipcRenderer.invoke(DESKTOP_PLANNING_READ_CHANNEL)),
     credentialStatuses: async () =>

@@ -2,7 +2,7 @@ import {
   AthleteStateSchema,
   GetRuntimeConfigRpcResultSchema,
   GetSetupStatusRpcResultSchema,
-  GetTranscriptPageRpcResultSchema,
+  GetTimelinePageRpcResultSchema,
   ListPlanningRequestsRpcResultSchema,
   ChatAttachmentComposerReadModelSchema,
   TrainingHistoryPanelSchema,
@@ -322,13 +322,20 @@ describe("Plan inspection live fixture", () => {
 
   it("uses privacy-safe ordinary Main Chat turns", async () => {
     const script = createPlanInspectionFixtureScript();
-    const transcript = GetTranscriptPageRpcResultSchema.parse(
-      await result(script, "getTranscriptPage"),
+    const timeline = GetTimelinePageRpcResultSchema.parse(
+      await result(script, "getTimelinePage", { anchor: { kind: "latest" }, limit: 25 }),
     );
 
-    expect(transcript.status).toBe("page");
-    expect(transcript.turns).toEqual(PLAN_INSPECTION_TURNS);
-    expect(transcript.turns.every((turn) => turn.completedAt.startsWith("1998-"))).toBe(true);
+    expect(timeline).toMatchObject({ status: "page", reachedStart: true, reachedEnd: true });
+    const items = timeline.status === "page" ? timeline.items : [];
+    expect(items.map((item) => item.entry)).toEqual(
+      PLAN_INSPECTION_TURNS.map((turn) => ({ kind: "turn", ...turn })),
+    );
+    expect(
+      items.every(
+        (item) => item.entry.kind === "turn" && item.entry.completedAt.startsWith("1998-"),
+      ),
+    ).toBe(true);
   });
 
   it("provides completed setup and empty schema-valid Chat startup state", async () => {

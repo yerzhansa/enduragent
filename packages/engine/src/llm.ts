@@ -172,7 +172,7 @@ export class LLM {
     if (this.profile.provider === "openai-codex") {
       return codexGenerateText(
         {
-          ...opts,
+          ...withSystemMessagesInInstructions(opts),
           modelId: this.profile.model,
           profileName: this.config.llm.authProfile ?? "openai-codex",
           stepLimit: opts.maxSteps,
@@ -478,6 +478,19 @@ interface FinishedAiSdkStep {
 interface CallFailure {
   readonly error: unknown;
   readonly knownClass?: "timeout" | "aborted";
+}
+
+function withSystemMessagesInInstructions(opts: GenerateOpts): GenerateOpts {
+  const messages = opts.messages ?? [];
+  const context = messages.flatMap((message) =>
+    message.role === "system" && message.content !== "" ? [message.content] : [],
+  );
+  if (context.length === 0) return opts;
+  return {
+    ...opts,
+    system: [...(opts.system === undefined ? [] : [opts.system]), ...context].join("\n\n"),
+    messages: messages.filter((message) => message.role !== "system"),
+  };
 }
 
 function relabelCallFailure(
