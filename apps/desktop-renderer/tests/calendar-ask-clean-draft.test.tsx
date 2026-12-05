@@ -364,37 +364,6 @@ describe("Calendar workout card Ask with clean Plan-change draft", () => {
     test.dispose();
   });
 
-  it("discards the set-aside draft on New conversation instead of resurrecting it", async () => {
-    const test = started();
-    render(<ChatView />);
-    const user = userEvent.setup();
-
-    await user.type(composer(), "Draft from old conversation");
-    askFromWorkoutCard(CHANGE_DRAFT);
-    await waitFor(() => expect(composer()).toHaveValue(CHANGE_DRAFT), SETTLED);
-
-    act(() => {
-      store.setState({
-        chat: { ...store.getState().chat, resetPhase: "resetting" },
-      });
-    });
-    act(() => {
-      store.setState({
-        planChange: EMPTY_PLAN_CHANGE_SURFACE,
-        chat: {
-          ...store.getState().chat,
-          resetPhase: "idle",
-          resetCount: store.getState().chat.resetCount + 1,
-          attachments: surface(null),
-        },
-      });
-    });
-
-    await waitFor(() => expect(composer()).toHaveValue(""), SETTLED);
-    expect(screen.queryByText(SET_ASIDE_NOTICE)).toBeNull();
-    test.dispose();
-  });
-
   it("keeps one copy of each draft when Ask arrives while a coaching-choice editor is open", async () => {
     const test = started();
     render(<ChatView />);

@@ -87,10 +87,6 @@ function stubActions(): ChatActions {
     loadEarlier: vi.fn(),
     retryHydration: vi.fn(),
     retryDecision: vi.fn(),
-    openNewConversation: vi.fn(),
-    cancelNewConversation: vi.fn(),
-    confirmNewConversation: vi.fn(),
-    checkNewConversation: vi.fn(),
     retryFirstSync: vi.fn(),
     openOpenRouterCredits: vi.fn(),
     answerDecision: vi.fn(),
@@ -815,7 +811,6 @@ describe("Plan Change cards", () => {
     const afterTime = Date.parse("1998-09-01T10:00:00.000Z");
     let hydrated = EMPTY_CHAT_SURFACE;
     createChatViewAdapter({ publish: (next) => (hydrated = next) }).view.render(EMPTY_CHAT_STATE, {
-      newConversationDisabled: false,
       workBlocked: false,
       hydration: {
         status: "ready",

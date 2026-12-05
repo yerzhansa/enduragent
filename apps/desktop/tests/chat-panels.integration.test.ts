@@ -565,12 +565,6 @@ ${"nonwrapping".repeat(36)}
         archivedDeleted = true;
         return response({ schemaVersion: 1, status });
       }
-      if (request.method === "resetSession") {
-        hasSession = false;
-        queueItems = [];
-        queueRevision += 1;
-        return response({ memoryFlushed: true });
-      }
       if (request.method === "sync") {
         lastSynced = "2026-07-19T07:55:01.000Z";
         const partial = syncOutcome === "partial";
@@ -715,9 +709,6 @@ async function launch(input: {
           composerDisabled:
             composer instanceof HTMLTextAreaElement ? composer.disabled : null,
           rpc: document.documentElement.dataset.rpc ?? null,
-          newConversationDisabled:
-            document.querySelector("button.new-conversation-button")?.hasAttribute("disabled") ??
-            null,
           alerts: Array.from(document.querySelectorAll('[role="alert"]')).map((node) =>
             node.textContent?.trim(),
           ),
@@ -1301,7 +1292,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
     }>(`
       const navigation = document.querySelector('nav[aria-label="Main navigation"]');
       const chat = Array.from(navigation?.querySelectorAll("button") ?? []).find(
-        (entry) => entry.textContent?.trim() === "Chat",
+        (entry) => entry.textContent?.trim() === "Coach",
       );
       if (!(chat instanceof HTMLButtonElement)) throw new Error("Chat navigation missing");
       chat.click();
@@ -1423,7 +1414,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       const textarea = document.querySelector("#message");
       const submit = document.querySelector('.composer button[type="submit"]');
       const conversation = document.querySelector(".conversation");
-      const liveRegion = document.querySelector(".new-conversation-status");
+      const liveRegion = document.querySelector(".chat-announcement");
       const quickActions = [...document.querySelectorAll(".coaching-shortcut")];
       let quickActionClicks = 0;
       const recordQuickActionClick = () => {
@@ -1582,8 +1573,6 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       readonly settledSendEnabled: boolean;
       readonly settledDraftPreserved: boolean;
       readonly settledFocusPreserved: boolean;
-      readonly controlExercised: boolean;
-      readonly controlOnlyMutations: number;
       readonly heading: string;
       readonly strong: string;
       readonly hostileTextVisible: boolean;
@@ -1722,29 +1711,6 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       const partial = observed.find(
         (value) => value.includes("Hold   **ste") && !value.includes("ady**"),
       ) ?? "";
-      const opener = document.querySelector(".new-conversation-button");
-      const controlDeadline = Date.now() + 5000;
-      while (
-        (opener.disabled || opener.getAttribute("aria-disabled") === "true") &&
-        Date.now() < controlDeadline
-      ) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      const controlRecords = [];
-      const controlObserver = new MutationObserver((records) => controlRecords.push(...records));
-      controlObserver.observe(document.querySelector(".chat-messages"), {
-        attributes: true,
-        childList: true,
-        characterData: true,
-        subtree: true,
-      });
-      const controlExercised = !opener.disabled && opener.getAttribute("aria-disabled") !== "true";
-      if (controlExercised) {
-        opener.click();
-        document.querySelector(".new-conversation-dialog button")?.click();
-      }
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      controlObserver.disconnect();
       const coach = document.querySelector(".chat-message--coach");
       const link = coach?.querySelector("a");
       const syncChip = document.querySelector("[data-sync-chip]");
@@ -1771,8 +1737,6 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         settledSendEnabled,
         settledDraftPreserved,
         settledFocusPreserved,
-        controlExercised,
-        controlOnlyMutations: controlRecords.length,
         heading: coach?.querySelector("h2")?.textContent ?? "",
         strong: coach?.querySelector("strong")?.textContent ?? "",
         hostileTextVisible: coach?.textContent.includes("<script>globalThis.hostile = true</script>") ?? false,
@@ -1881,8 +1845,6 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       settledSendEnabled: true,
       settledDraftPreserved: true,
       settledFocusPreserved: true,
-      controlExercised: true,
-      controlOnlyMutations: 0,
       heading: "Today’s ride",
       strong: "steady",
       hostileTextVisible: true,
@@ -1899,13 +1861,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       },
       documentOverflow: false,
     });
-    expect(calls.filter((call) => call.method === "hasSession")).toEqual([
-      {
-        jsonrpc: "2.0",
-        method: "hasSession",
-        params: { chatId: "desktop" },
-      },
-    ]);
+    expect(calls.filter((call) => call.method === "hasSession")).toEqual([]);
     const readingRoom = await fixture.evaluate<{
       readonly heading: string | null;
       readonly quickActionsAbsent: boolean;
@@ -1945,7 +1901,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
       };
     `);
     expect(readingRoom).toEqual({
-      heading: "Chat",
+      heading: "Coach",
       quickActionsAbsent: true,
       contextVisibleBefore: true,
       contextVisibleAfter: false,
@@ -2045,66 +2001,6 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         };
       `),
     ).toEqual({ drawerClosed: true, triggerFocused: true });
-    const reset = await fixture.evaluate<{
-      readonly enabledBefore: boolean;
-      readonly dialogOpen: boolean;
-      readonly transcriptEmpty: boolean;
-      readonly composerValue: string;
-      readonly composerInputDisabled: boolean;
-      readonly resetDisabled: boolean;
-      readonly focused: string | null;
-      readonly transcriptClearBatches: number;
-    }>(`
-      const opener = document.querySelector(".new-conversation-button");
-      const textarea = document.querySelector("#message");
-      const readyDeadline = Date.now() + 5000;
-      while ((opener.disabled || opener.getAttribute("aria-disabled") === "true" || textarea.disabled) && Date.now() < readyDeadline) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      const enabledBefore = !opener.disabled && opener.getAttribute("aria-disabled") !== "true" && !textarea.disabled;
-      if (enabledBefore) opener.click();
-      const dialog = document.querySelector(".new-conversation-dialog");
-      const dialogOpen = dialog !== null;
-      const clearBatches = [];
-      const clearObserver = new MutationObserver((records) => {
-        if (records.some((record) => record.type === "childList")) clearBatches.push(records);
-      });
-      clearObserver.observe(document.querySelector(".chat-messages"), { childList: true });
-      if (dialogOpen) dialog.querySelector(".new-conversation-dialog__confirm").click();
-      const resetDeadline = Date.now() + 5000;
-      while (document.querySelector(".new-conversation-dialog") !== null && Date.now() < resetDeadline) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      clearObserver.disconnect();
-      return {
-        enabledBefore,
-        dialogOpen,
-        transcriptEmpty: document.querySelectorAll(".chat-message").length === 0,
-        composerValue: textarea.value,
-        composerInputDisabled: textarea.disabled,
-        resetDisabled: opener.disabled,
-        focused: document.activeElement?.id ?? null,
-        transcriptClearBatches: clearBatches.length,
-      };
-    `);
-    expect(reset).toEqual({
-      enabledBefore: true,
-      dialogOpen: true,
-      transcriptEmpty: true,
-      composerValue: "",
-      composerInputDisabled: false,
-      resetDisabled: true,
-      focused: "message",
-      transcriptClearBatches: 1,
-    });
-    expect(calls.filter((call) => call.method === "resetSession")).toEqual([
-      {
-        jsonrpc: "2.0",
-        method: "resetSession",
-        params: { chatId: "desktop" },
-      },
-    ]);
     await fixture.setViewport(760, 800);
     const syncCallsBefore = calls.length;
     const activityReview = await fixture.evaluate<{
@@ -2299,7 +2195,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         document.querySelectorAll('[role="group"][aria-label="Display units"] button'),
       ).find((entry) => entry.textContent === "Imperial");
       Array.from(document.querySelectorAll('nav[aria-label="Main navigation"] button'))
-        .find((entry) => entry.textContent.includes("Chat"))
+        .find((entry) => entry.textContent.includes("Coach"))
         .click();
       return {
         pressed: settled.getAttribute("aria-pressed"),
@@ -2506,7 +2402,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop chat pan
         onePage: document.querySelectorAll('section[aria-label="Settings"]').length === 1,
         hasEverySection:
           ["Coach", "Conversation and time", "Spending", "Preferences", "Application"].every(
-            (label) => document.querySelectorAll('section[aria-label="' + label + '"]').length === 1,
+            (label) => page.querySelectorAll('section[aria-label="' + label + '"]').length === 1,
           ) &&
           copy.includes("Coach route") &&
           !copy.includes("Training account") &&

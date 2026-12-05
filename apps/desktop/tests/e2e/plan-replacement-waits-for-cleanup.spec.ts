@@ -103,7 +103,7 @@ function stuckLine(count: number, time: string): string {
   return `Your new Plan isn’t on intervals.icu yet. ${count} workouts from your old Plan couldn’t be removed at ${time}: intervals.icu refused the change. Nothing from your new Plan was sent.`;
 }
 
-async function navigate(scenario: Scenario, destination: "Chat" | "Calendar") {
+async function navigate(scenario: Scenario, destination: "Coach" | "Calendar") {
   await scenario.page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name: destination, exact: true })
@@ -168,7 +168,7 @@ async function activePlanId(scenario: Scenario) {
 
 async function replace(scenario: Scenario): Promise<{ planId: string; draft: Draft }> {
   const before = await activePlanId(scenario);
-  await navigate(scenario, "Chat");
+  await navigate(scenario, "Coach");
   await scenario.page.locator("#message").fill("/plan");
   await scenario.page.locator("#message").press("Enter");
   await expect(
@@ -263,7 +263,7 @@ async function switchPages(scenario: Scenario) {
   for (let round = 0; round < 4; round += 1) {
     await navigate(scenario, "Calendar");
     await scenario.page.waitForTimeout(1_500);
-    await navigate(scenario, "Chat");
+    await navigate(scenario, "Coach");
     await scenario.page.waitForTimeout(1_500);
   }
   await scenario.backend.calendarIdle();

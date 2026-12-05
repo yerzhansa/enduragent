@@ -316,7 +316,7 @@ const test = base.extend<{ desktop: Desktop }>({
   },
 });
 
-async function navigate(page: Page, name: "Chat" | "Settings") {
+async function navigate(page: Page, name: "Coach" | "Settings") {
   await page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name, exact: true })
@@ -355,7 +355,7 @@ test("after a Coach switch to Anthropic, the Setup row shows Anthropic as the co
 
   await navigate(page, "Settings");
   await saveApiKey(page, "OpenRouter", OPENROUTER_KEY);
-  await navigate(page, "Chat");
+  await navigate(page, "Coach");
   await navigate(page, "Settings");
   await expect(page.locator("#coach-provider-label")).toContainText("OpenRouter");
   const aiRow = page.locator('[data-setup-row="ai"]');
@@ -370,7 +370,7 @@ test("after a Coach switch to Anthropic, the Setup row shows Anthropic as the co
     .poll(() => coach.llmRequests.map((request) => request.provider))
     .toEqual(["anthropic", "openrouter", "anthropic"]);
 
-  await navigate(page, "Chat");
+  await navigate(page, "Coach");
   await navigate(page, "Settings");
   await expect(page.locator("#coach-provider-label")).toContainText("Anthropic");
   await page.waitForTimeout(1_000);

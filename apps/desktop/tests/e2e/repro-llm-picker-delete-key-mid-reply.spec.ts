@@ -317,7 +317,7 @@ const test = base.extend<{ desktop: Desktop }>({
   },
 });
 
-async function navigate(page: Page, name: "Chat" | "Settings") {
+async function navigate(page: Page, name: "Coach" | "Settings") {
   await page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name, exact: true })

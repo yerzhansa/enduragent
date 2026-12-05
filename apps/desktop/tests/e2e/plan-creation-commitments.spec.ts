@@ -36,7 +36,7 @@ async function connect(
       .getByRole("group", { name: "Appearance", exact: true })
       .getByRole("button", { name: colorScheme === "light" ? "Light" : "Dark", exact: true })
       .click();
-    await navigation.getByRole("button", { name: "Chat", exact: true }).click();
+    await navigation.getByRole("button", { name: "Coach", exact: true }).click();
   }
   await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
   return { browser, page };

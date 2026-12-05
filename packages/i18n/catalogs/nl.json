@@ -417,8 +417,8 @@
         "messages": "Hoeveel berichten je verstuurt, nooit wat erin staat",
         "pages": "Wanneer de app opent en welke pagina's je opent",
         "replies": "Voor elk antwoord van de coach: de aanbieder en het model, de lengte in tokens, hoe lang het duurde en of het werd voltooid",
-        "steps": "Wanneer je een AI-aanbieder of intervals.icu koppelt, een chat start, een trainingsschema maakt, trainingswijzigingen goedkeurt of afwijst, of Activiteitencontrole opent",
-        "telegram": "Wanneer je een Telegram-bot verbindt, koppelt of verwijdert, en welke botopdrachten je gebruikt, nooit wat je erachter typt",
+        "steps": "Wanneer je een AI-aanbieder of intervals.icu koppelt, een trainingsschema maakt, trainingswijzigingen goedkeurt of afwijst, of Activiteitencontrole opent",
+        "telegram": "Wanneer je een Telegram-bot verbindt, koppelt of verwijdert, wanneer een chat met de bot begint, en welke botopdrachten je gebruikt, nooit wat je erachter typt",
         "title": "Wat we versturen"
       },
       "title": "Privacy",
@@ -447,7 +447,6 @@
       "checking": "Controleren op updates",
       "checkingAction": "Controleren…",
       "current": "{{product}} is up-to-date",
-      "danger": "Gevaar",
       "downloadFailed": "Update downloaden mislukt. Probeer het opnieuw",
       "downloading": "Update {{version}} downloaden",
       "downloadingAction": "Downloaden…",
@@ -457,8 +456,6 @@
       "downloadTimedOut": "Het downloaden van de update duurde te lang. Sluit {{product}} af en open het opnieuw om het nogmaals te proberen.",
       "preparing": "Update {{version}} voorbereiden…",
       "preparingAction": "Voorbereiden…",
-      "reset": "Gesprek opnieuw instellen",
-      "resetDetail": "Wist het zichtbare gesprek. Trainingsgegevens en het opgeslagen coachgeheugen blijven bewaard.",
       "restart": "Opnieuw opstarten om bij te werken naar versie {{version}}",
       "restartAction": "Opnieuw opstarten om bij te werken",
       "restarting": "Opnieuw opstarten om versie {{version}} te installeren",
@@ -699,7 +696,7 @@
         "action": "Loskoppelen",
         "aria": "{{intervals}} loskoppelen",
         "busy": "Bezig met loskoppelen…",
-        "detail": "De toegang van {{product}} wordt ingetrokken op {{intervals}} en de aanmelding wordt verwijderd van {{computer}}. Je gesynchroniseerde ritten en eerdere chats blijven op {{computer}}.",
+        "detail": "De toegang van {{product}} wordt ingetrokken op {{intervals}} en de aanmelding wordt verwijderd van {{computer}}. Je gesynchroniseerde ritten en je gesprek met de coach blijven op {{computer}}.",
         "title": "{{intervals}} loskoppelen?"
       }
     },
@@ -1309,7 +1306,6 @@
   },
   "sidebar": {
     "navigation": "Hoofdnavigatie",
-    "newChat": "Nieuwe chat",
     "sync": {
       "action": {
         "again": "Synchroniseren",
@@ -1371,7 +1367,7 @@
       "activityReview": "Activiteitencontrole",
       "archive": "Eerdere chats",
       "calendar": "Kalender",
-      "chat": "Chat",
+      "chat": "Coach",
       "settings": "Instellingen"
     }
   },
@@ -1440,7 +1436,6 @@
     "commands": {
       "plan": "Een trainingsschema starten in Chat",
       "review": "Je laatste training bekijken",
-      "start": "Een nieuwe sessie starten",
       "status": "Je huidige conditie, vermoeidheid en vorm bekijken",
       "sync": "Trainingsgegevens uit {{intervals}} geforceerd vernieuwen",
       "update": "Controleren op updates en deze installeren",
@@ -1494,14 +1489,6 @@
       "loadEarlier": "Eerdere berichten laden",
       "retry": "Geschiedenis opnieuw laden"
     },
-    "newConversation": {
-      "attachmentDraft": "Je zichtbare gesprek en je onverzonden concept met bijlage worden gewist. Je trainingsgegevens en het opgeslagen coachgeheugen blijven bewaard.",
-      "base": "Je zichtbare gesprek wordt gewist. Je trainingsgegevens en het opgeslagen coachgeheugen blijven bewaard.",
-      "cancel": "Annuleren",
-      "confirm": "Nieuw gesprek starten",
-      "hydrated": "Je zichtbare gesprek en de eerdere berichten die op {{computer}} zijn hersteld, worden gewist. Je trainingsgegevens en het opgeslagen coachgeheugen blijven bewaard.",
-      "title": "Een nieuw gesprek starten?"
-    },
     "notice": {
       "attachmentFailure": "Die bijlage kon niet worden bijgewerkt. Je conceptbericht blijft bewaard.",
       "checkingTraining": "Je trainingsgegevens controleren…",
@@ -1516,11 +1503,6 @@
       "decisionSkipFailure": "Deze vraag kon niet worden overgeslagen. Probeer het opnieuw.",
       "draftSaveFailure": "De coach was niet bereikbaar, dus je bericht blijft in het vak.",
       "emptyResponse": "De coach gaf een leeg antwoord. Probeer het opnieuw.",
-      "newConversationMemoryWarning": "Nieuw gesprek gestart. Sommige recente details zijn mogelijk niet opgeslagen in het coachgeheugen.",
-      "newConversationSuccess": "Nieuw gesprek gestart.",
-      "newConversationUncertain": "Er kon niet worden bevestigd of het nieuwe gesprek is gestart. Je zichtbare gesprek blijft bewaard.",
-      "newConversationNotStarted": "Het nieuwe gesprek is niet gestart. Je gesprek is ongewijzigd.",
-      "checkNewConversation": "Opnieuw controleren",
       "planCreationLoadFailure": "Er kon niet worden gecontroleerd op een onafgerond trainingsschema. Maak opnieuw verbinding en probeer het opnieuw.",
       "protocolFailure": "Het antwoord van de coach kon niet worden geverifieerd. Probeer het opnieuw.",
       "savedUnverified": "Ik heb je informatie opgeslagen, maar kon mijn antwoord niet verifiëren. Probeer het opnieuw.",
@@ -1964,7 +1946,7 @@
       "reviewChoices": "Keuzes bekijken",
       "reviewDraft": "Concept bekijken",
       "showContext": "Trainingscontext tonen",
-      "title": "Chat"
+      "title": "Coach"
     }
   },
   "plan": {

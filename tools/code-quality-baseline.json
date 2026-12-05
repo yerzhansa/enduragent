@@ -401,7 +401,7 @@
     "tools/shift-to-synthetic-epoch.ts": 3
   },
   "file-length": {
-    "apps/desktop-renderer/src/chat/controller.ts": 2925,
+    "apps/desktop-renderer/src/chat/controller.ts": 2660,
     "apps/desktop-renderer/src/onboarding/controller.ts": 1047,
     "apps/desktop-renderer/src/settings/telegram-controller.ts": 862,
     "apps/desktop/scripts/test-packaged-telegram.ts": 1742,
@@ -414,7 +414,7 @@
     "packages/coach-contract/src/rpc.ts": 2363,
     "packages/coach/src/composition.ts": 1781,
     "packages/coach/src/daemon/handshake.ts": 867,
-    "packages/coach/src/daemon/rpc-server.ts": 2113,
+    "packages/coach/src/daemon/rpc-server.ts": 2111,
     "packages/coach/src/desktop-telegram-controller.ts": 1060,
     "packages/coach/src/enduragent.ts": 2574,
     "packages/coach/src/plan-change-operations.ts": 963,
