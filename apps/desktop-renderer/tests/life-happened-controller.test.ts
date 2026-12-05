@@ -141,8 +141,7 @@ function harness(input: {
     return reply;
   });
   const preview = vi.fn(
-    async () =>
-      input.preview ?? { status: "previewed" as const, change: keepEasy, version: 4 },
+    async () => input.preview ?? { status: "previewed" as const, change: keepEasy, version: 4 },
   );
   const apply = vi.fn(
     async () =>
