@@ -15,6 +15,15 @@ const COMMAND_TIMEOUT_MS = 120_000;
 const CLEAN_EXIT_TIMEOUT_MS = 30_000;
 const LISTENER_TIMEOUT_MS = 500;
 const CLEANUP_GRACE_MS = 5_000;
+const OUTPUT_CLOSE_AFTER_EXIT_MS = 2_000;
+const DESKTOP_STARTUP_STAGE_PREFIX = "desktop-startup-stage ";
+const DESKTOP_STARTUP_REFUSAL_PREFIX = "desktop-startup-refusal ";
+const DESKTOP_DAEMON_OWNERSHIP_REFUSAL_PREFIX = "desktop-daemon-ownership-refusal ";
+const DESKTOP_STARTUP_FAILURE_PREFIXES = Object.freeze([
+  "desktop startup failed",
+  "App threw an error during load",
+]);
+const SAFE_STARTUP_WORD = /^(?=.{1,64}$)[a-z]+(?:-[a-z]+)*$/u;
 const SECURITY_SMOKE_STAGE_PREFIX = "DESKTOP_SECURITY_STAGE ";
 const SECURITY_SMOKE_PRIMARY_SECOND_INSTANCE = "DESKTOP_SECURITY_PRIMARY_SECOND_INSTANCE";
 const SECURITY_SMOKE_PRIMARY_SECOND_INSTANCE_FAILURE =
@@ -284,6 +293,76 @@ export function createSecuritySmokeStageObserver() {
   });
 }
 
+function safeStartupWord(value) {
+  return SAFE_STARTUP_WORD.test(value) ? value : "unknown";
+}
+
+export function createDesktopStartupObserver() {
+  let pending = "";
+  let lastStage = "none";
+  let refusal = "none";
+  let failureReported = false;
+  return Object.freeze({
+    write(chunk) {
+      pending += String(chunk);
+      const lines = pending.split(/\r?\n/u);
+      pending = lines.pop() ?? "";
+      for (const line of lines) {
+        if (line.startsWith(DESKTOP_STARTUP_STAGE_PREFIX)) {
+          lastStage = safeStartupWord(line.slice(DESKTOP_STARTUP_STAGE_PREFIX.length));
+        } else if (line.startsWith(DESKTOP_STARTUP_REFUSAL_PREFIX)) {
+          refusal = safeStartupWord(line.slice(DESKTOP_STARTUP_REFUSAL_PREFIX.length));
+        } else if (line.startsWith(DESKTOP_DAEMON_OWNERSHIP_REFUSAL_PREFIX)) {
+          const ownership = safeStartupWord(
+            line.slice(DESKTOP_DAEMON_OWNERSHIP_REFUSAL_PREFIX.length),
+          );
+          refusal = ownership === "unknown" ? ownership : `daemon-ownership-${ownership}`;
+        } else if (DESKTOP_STARTUP_FAILURE_PREFIXES.some((prefix) => line.startsWith(prefix))) {
+          failureReported = true;
+        }
+      }
+    },
+    describe: () =>
+      `last startup stage=${lastStage}; startup refusal=${refusal}; startup failure reported=${failureReported ? "yes" : "no"}`,
+  });
+}
+
+export function waitForPackagedApplicationReady(input) {
+  const state = input.state ?? "ready";
+  const startedAt = performance.now();
+  let timer;
+  const ready = new Promise((resolveReady, rejectReady) => {
+    timer = setTimeout(
+      () =>
+        rejectReady(
+          new Error(
+            `packaged Windows application was not ${state} within ${input.timeoutMs} ms; process still running; ${input.startup.describe()}`,
+          ),
+        ),
+      input.timeoutMs,
+    );
+    input.frame.then(resolveReady, rejectReady);
+    input.exited.then(async (result) => {
+      const elapsedMs = Math.round(performance.now() - startedAt);
+      clearTimeout(timer);
+      let outputCap;
+      await Promise.race([
+        input.outputClosed,
+        new Promise((resolveCap) => {
+          outputCap = setTimeout(resolveCap, OUTPUT_CLOSE_AFTER_EXIT_MS);
+        }),
+      ]);
+      clearTimeout(outputCap);
+      rejectReady(
+        new Error(
+          `packaged Windows application exited before it was ${state} after ${elapsedMs} ms; ${formatSafeProcessTerminal(result)}; ${input.startup.describe()}`,
+        ),
+      );
+    }, rejectReady);
+  });
+  return ready.finally(() => clearTimeout(timer));
+}
+
 export function createPrimarySecondInstanceObserver() {
   let pending = "";
   let acknowledged = false;
@@ -445,19 +524,16 @@ function launchApplication(executable, args, environment) {
   let stdout = "";
   let stderr = "";
   let pending = "";
-  let resolveReady;
-  let rejectReady;
+  let resolveFrame;
+  let rejectFrame;
   const stages = createSecuritySmokeStageObserver();
+  const startup = createDesktopStartupObserver();
   const primarySecondInstance = createPrimarySecondInstanceObserver();
   const primaryAcknowledgmentFailure = createPrimaryAcknowledgmentFailureObserver();
-  const ready = new Promise((resolvePromise, rejectPromise) => {
-    resolveReady = resolvePromise;
-    rejectReady = rejectPromise;
+  const frame = new Promise((resolvePromise, rejectPromise) => {
+    resolveFrame = resolvePromise;
+    rejectFrame = rejectPromise;
   });
-  const readyTimer = setTimeout(
-    () => rejectReady(new Error("packaged Windows application was not ready")),
-    APP_READY_TIMEOUT_MS,
-  );
   child.stdout.on("data", (chunk) => {
     const text = String(chunk);
     stages.write(text);
@@ -468,24 +544,34 @@ function launchApplication(executable, args, environment) {
     pending = lines.pop() ?? "";
     for (const line of lines) {
       if (!line.startsWith("DESKTOP_SECURITY_READY ")) continue;
-      clearTimeout(readyTimer);
       try {
-        resolveReady(JSON.parse(line.slice("DESKTOP_SECURITY_READY ".length)));
+        resolveFrame(JSON.parse(line.slice("DESKTOP_SECURITY_READY ".length)));
       } catch {
-        rejectReady(new Error("packaged Windows readiness frame was invalid"));
+        rejectFrame(new Error("packaged Windows readiness frame was invalid"));
       }
     }
   });
   child.stderr.on("data", (chunk) => {
     const text = String(chunk);
     primaryAcknowledgmentFailure.write(text);
+    startup.write(text);
     stderr += text;
   });
   const exited = observeProcessExit(child);
+  const outputClosed = new Promise((resolveClosed) => child.once("close", resolveClosed));
+  const ready = waitForPackagedApplicationReady({
+    frame,
+    exited,
+    outputClosed,
+    startup,
+    timeoutMs: APP_READY_TIMEOUT_MS,
+  });
   return {
     child,
     ready,
     exited,
+    outputClosed,
+    startup,
     stages,
     primarySecondInstance,
     primaryAcknowledgmentFailure,
@@ -725,10 +811,14 @@ export async function runWindowsPackagedSelfTest(input = {}) {
       `--desktop-security-control-pipe=${controlPipeName}`,
     ];
     running = launchApplication(executable, launchArguments, launchEnvironment);
-    const [readyValue, shutdownInput] = await Promise.all([
-      running.ready,
-      controlPipe.connection,
-    ]);
+    const [readyValue, shutdownInput] = await waitForPackagedApplicationReady({
+      frame: Promise.all([running.ready, controlPipe.connection]),
+      exited: running.exited,
+      outputClosed: running.outputClosed,
+      startup: running.startup,
+      timeoutMs: APP_READY_TIMEOUT_MS,
+      state: "connected to its control pipe",
+    });
     running.shutdownInput = shutdownInput;
     const ready = validateReadyFrame(readyValue);
     const token = (await readFile(join(security.configDirectory, "daemon.token"), "utf8")).trim();
