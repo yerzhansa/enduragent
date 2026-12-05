@@ -15,6 +15,7 @@ import {
   UTILITY_FORCE_EXIT_TIMEOUT_MS,
   UTILITY_SPAWN_TIMEOUT_MS,
 } from "./constants.js";
+import { systemFirstDayArgument } from "./system-first-day.js";
 import { isDesktopAppVersion, type UtilityTerminalFrame } from "../utility/protocol.js";
 
 export type { UtilityTerminalFrame } from "../utility/protocol.js";
@@ -280,7 +281,7 @@ export async function forkAppSupervisedDaemon(input: {
   if (!isAbsolute(input.utilityEntry) || !isUtilityStartFrame(start)) {
     throw new TypeError("utility paths must be absolute");
   }
-  const child = utilityProcess.fork(input.utilityEntry, [], {
+  const child = utilityProcess.fork(input.utilityEntry, [systemFirstDayArgument()], {
     serviceName: "enduragent serve",
     stdio: "ignore",
     env: createUtilityEnvironment(),

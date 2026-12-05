@@ -9,6 +9,7 @@ import {
   type AppSupervisedEnduragentResult,
 } from "@enduragent/coach/enduragent";
 import { UTILITY_TERMINAL_ACK_TIMEOUT_MS } from "../main/constants.js";
+import { regionFirstDayFromArguments } from "../main/region-week.js";
 import { createUtilityTerminalFrame, isDesktopAppVersion } from "./protocol.js";
 
 const parentPort = process.parentPort;
@@ -167,6 +168,7 @@ async function run(): Promise<void> {
       signal: controller.signal,
       appVersion: frame.appVersion,
       preferredLanguages: frame.preferredLanguages,
+      firstDayOfWeek: regionFirstDayFromArguments(process.argv),
       ...(frame.handoffCapability === undefined
         ? {}
         : { handoffCapability: frame.handoffCapability }),

@@ -573,6 +573,7 @@ describe("enduragent executable composition", () => {
         withLocalCoachCalls += 1;
         expect(input.home).toBe(preparedHome);
         expect(input.preferredLanguages).toEqual(["fr-BE", "en-US"]);
+        expect(input.firstDayOfWeek).toBe(7);
         return status === "not-configured" ? { status, configPath: privateConfigPath } : { status };
       };
       const privateConfigPath = join(home.configDir, "synthetic-private-profile-token");
@@ -584,6 +585,7 @@ describe("enduragent executable composition", () => {
           signal: new AbortController().signal,
           appVersion: "2026.8.0",
           preferredLanguages: ["fr-BE", "en-US"],
+          firstDayOfWeek: 7,
         },
         {
           resolveAthleteHome: () => home,
