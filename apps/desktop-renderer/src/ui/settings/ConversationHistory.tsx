@@ -60,7 +60,7 @@ function DeleteHistoryDialog(props: {
         data-delete-history-dialog=""
       >
         <DialogHeader className="gap-0">
-          <DialogTitle className="mt-0 mb-3.5 text-xl font-semibold">
+          <DialogTitle className="mt-0 mb-3.5 text-lg font-semibold">
             {say("settings.conversation.history.dialog.title")}
           </DialogTitle>
           <DialogDescription className="m-0 leading-5">
@@ -165,7 +165,7 @@ export function ConversationHistoryRow(): ReactElement {
         type="button"
         variant="outline"
         size="sm"
-        className="text-danger"
+        className="bg-surface text-danger"
         aria-describedby={detailId}
         disabled={busy || deleting}
         onClick={() => {
