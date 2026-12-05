@@ -331,59 +331,88 @@ function parseJsonObject(bytes: Buffer): Record<string, unknown> | null {
   return parsed as Record<string, unknown>;
 }
 
-function parseRecordBytes(bytes: Buffer): TranscriptRecord | null {
-  if (bytes.length + 1 > MAX_TRANSCRIPT_RECORD_BYTES) return null;
-  const value = parseJsonObject(bytes);
-  if (value === null || value.version !== TRANSCRIPT_SCHEMA_VERSION) return null;
-
-  if (value.kind === "turn-completed" || value.kind === "turn-interrupted") {
-    const keys = ["version", "kind", "chatId", "turnId", "completedAt", "athleteText", "coachText"];
-    const optionalKeys = [
-      ...(value.attachments === undefined ? [] : ["attachments"]),
-      ...(value.planReference === undefined ? [] : ["planReference"]),
-      ...(value.planHandoff === undefined ? [] : ["planHandoff"]),
-    ];
-    if (
-      !hasExactKeys(value, [...keys, ...optionalKeys]) ||
-      typeof value.chatId !== "string" ||
-      typeof value.turnId !== "string" ||
-      value.turnId.length === 0 ||
-      typeof value.completedAt !== "string" ||
-      !isIsoTimestamp(value.completedAt) ||
-      typeof value.athleteText !== "string" ||
-      typeof value.coachText !== "string" ||
-      (value.kind === "turn-interrupted" && value.planReference !== undefined) ||
-      (value.kind === "turn-interrupted" && value.planHandoff !== undefined) ||
-      (value.attachments !== undefined &&
-        !ChatAttachmentReferenceSchema.array().max(5).safeParse(value.attachments).success) ||
-      (value.planReference !== undefined &&
-        !PlanReferenceSelectionSchema.safeParse(value.planReference).success) ||
-      (value.planHandoff !== undefined &&
-        !PlanHandoffSuggestionSchema.safeParse(value.planHandoff).success)
-    ) {
-      return null;
-    }
-    return value as unknown as TranscriptTurnRecord;
+function isTurnRecord(
+  value: Record<string, unknown>,
+): value is Record<string, unknown> & TranscriptTurnRecord {
+  if (value.kind !== "turn-completed" && value.kind !== "turn-interrupted") return false;
+  const keys = ["version", "kind", "chatId", "turnId", "completedAt", "athleteText", "coachText"];
+  const optionalKeys = [
+    ...(value.attachments === undefined ? [] : ["attachments"]),
+    ...(value.planReference === undefined ? [] : ["planReference"]),
+    ...(value.planHandoff === undefined ? [] : ["planHandoff"]),
+  ];
+  if (
+    !hasExactKeys(value, [...keys, ...optionalKeys]) ||
+    typeof value.chatId !== "string" ||
+    typeof value.turnId !== "string" ||
+    value.turnId.length === 0 ||
+    typeof value.completedAt !== "string" ||
+    !isIsoTimestamp(value.completedAt) ||
+    typeof value.athleteText !== "string" ||
+    typeof value.coachText !== "string" ||
+    (value.kind === "turn-interrupted" && value.planReference !== undefined) ||
+    (value.kind === "turn-interrupted" && value.planHandoff !== undefined) ||
+    (value.attachments !== undefined &&
+      !ChatAttachmentReferenceSchema.array().max(5).safeParse(value.attachments).success) ||
+    (value.planReference !== undefined &&
+      !PlanReferenceSelectionSchema.safeParse(value.planReference).success) ||
+    (value.planHandoff !== undefined &&
+      !PlanHandoffSuggestionSchema.safeParse(value.planHandoff).success)
+  ) {
+    return false;
   }
+  return true;
+}
 
-  if (value.kind === "conversation-boundary") {
-    if (
-      !hasExactKeys(value, ["version", "kind", "resetId", "chatId", "boundaryAt", "reason"]) ||
-      typeof value.resetId !== "string" ||
-      !RESET_ID_PATTERN.test(value.resetId) ||
-      typeof value.chatId !== "string" ||
-      typeof value.boundaryAt !== "string" ||
-      !isIsoTimestamp(value.boundaryAt) ||
-      (value.reason !== "explicit-reset" && value.reason !== "stale-reset")
-    ) {
-      return null;
-    }
-    return value as unknown as TranscriptConversationBoundaryRecord;
+function isConversationBoundaryRecord(
+  value: Record<string, unknown>,
+): value is Record<string, unknown> & TranscriptConversationBoundaryRecord {
+  if (value.kind !== "conversation-boundary") return false;
+  if (
+    !hasExactKeys(value, ["version", "kind", "resetId", "chatId", "boundaryAt", "reason"]) ||
+    typeof value.resetId !== "string" ||
+    !RESET_ID_PATTERN.test(value.resetId) ||
+    typeof value.chatId !== "string" ||
+    typeof value.boundaryAt !== "string" ||
+    !isIsoTimestamp(value.boundaryAt) ||
+    (value.reason !== "explicit-reset" && value.reason !== "stale-reset")
+  ) {
+    return false;
   }
+  return true;
+}
 
-  if (value.kind === "decision-requested") {
-    if (
-      (!hasExactKeys(value, [
+function isDecisionRequestedRecord(
+  value: Record<string, unknown>,
+): value is Record<string, unknown> & TranscriptDecisionRequestedRecord {
+  if (value.kind !== "decision-requested") return false;
+  if (
+    (!hasExactKeys(value, [
+      "version",
+      "kind",
+      "chatId",
+      "decisionId",
+      "toolCallId",
+      "messageId",
+      "athleteText",
+      "question",
+      "options",
+      "requestedAt",
+    ]) &&
+      !hasExactKeys(value, [
+        "version",
+        "kind",
+        "chatId",
+        "turnId",
+        "decisionId",
+        "toolCallId",
+        "messageId",
+        "athleteText",
+        "question",
+        "options",
+        "requestedAt",
+      ]) &&
+      !hasExactKeys(value, [
         "version",
         "kind",
         "chatId",
@@ -394,161 +423,162 @@ function parseRecordBytes(bytes: Buffer): TranscriptRecord | null {
         "question",
         "options",
         "requestedAt",
+        "planIntakePatch",
       ]) &&
-        !hasExactKeys(value, [
-          "version",
-          "kind",
-          "chatId",
-          "turnId",
-          "decisionId",
-          "toolCallId",
-          "messageId",
-          "athleteText",
-          "question",
-          "options",
-          "requestedAt",
-        ]) &&
-        !hasExactKeys(value, [
-          "version",
-          "kind",
-          "chatId",
-          "decisionId",
-          "toolCallId",
-          "messageId",
-          "athleteText",
-          "question",
-          "options",
-          "requestedAt",
-          "planIntakePatch",
-        ]) &&
-        !hasExactKeys(value, [
-          "version",
-          "kind",
-          "chatId",
-          "turnId",
-          "decisionId",
-          "toolCallId",
-          "messageId",
-          "athleteText",
-          "question",
-          "options",
-          "requestedAt",
-          "planIntakePatch",
-        ])) ||
-      typeof value.chatId !== "string" ||
-      (value.turnId !== undefined &&
-        (typeof value.turnId !== "string" || value.turnId.length === 0)) ||
-      typeof value.decisionId !== "string" ||
-      value.decisionId.length === 0 ||
-      typeof value.toolCallId !== "string" ||
-      value.toolCallId.length === 0 ||
-      typeof value.messageId !== "string" ||
-      value.messageId.length === 0 ||
-      typeof value.athleteText !== "string" ||
-      typeof value.question !== "string" ||
-      !Array.isArray(value.options) ||
-      !isIsoTimestamp(String(value.requestedAt)) ||
-      (value.planIntakePatch !== undefined &&
-        !PlanIntakePatchSchema.safeParse(value.planIntakePatch).success) ||
-      !CoachDecisionReadModelSchema.safeParse({
-        status: "unanswered",
-        decisionId: value.decisionId,
-        chatId: value.chatId,
-        messageId: value.messageId,
-        question: value.question,
-        options: value.options,
-      }).success
-    ) {
-      return null;
-    }
-    return value as unknown as TranscriptDecisionRequestedRecord;
-  }
-
-  if (value.kind === "decision-answered") {
-    if (
       !hasExactKeys(value, [
         "version",
         "kind",
         "chatId",
+        "turnId",
         "decisionId",
-        "answer",
-        "consequence",
-        "continuationId",
-        "answeredAt",
-      ]) ||
-      typeof value.chatId !== "string" ||
-      typeof value.decisionId !== "string" ||
-      value.decisionId.length === 0 ||
-      !CoachDecisionAnswerSchema.safeParse(value.answer).success ||
-      typeof value.consequence !== "string" ||
-      value.consequence.length === 0 ||
-      value.consequence.length > 2_000 ||
-      typeof value.continuationId !== "string" ||
-      value.continuationId.length === 0 ||
-      typeof value.answeredAt !== "string" ||
-      !isIsoTimestamp(value.answeredAt)
-    ) {
-      return null;
-    }
-    return value as unknown as TranscriptDecisionAnsweredRecord;
+        "toolCallId",
+        "messageId",
+        "athleteText",
+        "question",
+        "options",
+        "requestedAt",
+        "planIntakePatch",
+      ])) ||
+    typeof value.chatId !== "string" ||
+    (value.turnId !== undefined &&
+      (typeof value.turnId !== "string" || value.turnId.length === 0)) ||
+    typeof value.decisionId !== "string" ||
+    value.decisionId.length === 0 ||
+    typeof value.toolCallId !== "string" ||
+    value.toolCallId.length === 0 ||
+    typeof value.messageId !== "string" ||
+    value.messageId.length === 0 ||
+    typeof value.athleteText !== "string" ||
+    typeof value.question !== "string" ||
+    !Array.isArray(value.options) ||
+    !isIsoTimestamp(String(value.requestedAt)) ||
+    (value.planIntakePatch !== undefined &&
+      !PlanIntakePatchSchema.safeParse(value.planIntakePatch).success) ||
+    !CoachDecisionReadModelSchema.safeParse({
+      status: "unanswered",
+      decisionId: value.decisionId,
+      chatId: value.chatId,
+      messageId: value.messageId,
+      question: value.question,
+      options: value.options,
+    }).success
+  ) {
+    return false;
   }
+  return true;
+}
 
-  if (value.kind === "decision-skipped") {
-    if (
-      !hasExactKeys(value, ["version", "kind", "chatId", "decisionId", "skippedAt"]) ||
-      typeof value.chatId !== "string" ||
-      typeof value.decisionId !== "string" ||
-      value.decisionId.length === 0 ||
-      typeof value.skippedAt !== "string" ||
-      !isIsoTimestamp(value.skippedAt)
-    )
-      return null;
-    return value as unknown as TranscriptDecisionSkippedRecord;
-  }
-
-  if (value.kind === "decision-abandoned") {
-    if (
-      !hasExactKeys(value, ["version", "kind", "chatId", "decisionId", "reason", "abandonedAt"]) ||
-      typeof value.chatId !== "string" ||
-      typeof value.decisionId !== "string" ||
-      value.decisionId.length === 0 ||
-      value.reason !== "new_conversation" ||
-      typeof value.abandonedAt !== "string" ||
-      !isIsoTimestamp(value.abandonedAt)
-    )
-      return null;
-    return value as unknown as TranscriptDecisionAbandonedRecord;
-  }
-
-  if (value.kind === "decision-continuation-completed") {
-    const keys = [
+function isDecisionAnsweredRecord(
+  value: Record<string, unknown>,
+): value is Record<string, unknown> & TranscriptDecisionAnsweredRecord {
+  if (value.kind !== "decision-answered") return false;
+  if (
+    !hasExactKeys(value, [
       "version",
       "kind",
       "chatId",
       "decisionId",
+      "answer",
+      "consequence",
       "continuationId",
-      "turnId",
-      "coachText",
-      "completedAt",
-    ];
-    if (
-      (!hasExactKeys(value, keys) && !hasExactKeys(value, [...keys, "lineage"])) ||
-      typeof value.chatId !== "string" ||
-      typeof value.decisionId !== "string" ||
-      value.decisionId.length === 0 ||
-      typeof value.continuationId !== "string" ||
-      value.continuationId.length === 0 ||
-      typeof value.turnId !== "string" ||
-      value.turnId.length === 0 ||
-      typeof value.coachText !== "string" ||
-      (Object.hasOwn(value, "lineage") && !isDecisionContinuationLineage(value.lineage)) ||
-      typeof value.completedAt !== "string" ||
-      !isIsoTimestamp(value.completedAt)
-    )
-      return null;
-    return value as unknown as TranscriptDecisionContinuationCompletedRecord;
+      "answeredAt",
+    ]) ||
+    typeof value.chatId !== "string" ||
+    typeof value.decisionId !== "string" ||
+    value.decisionId.length === 0 ||
+    !CoachDecisionAnswerSchema.safeParse(value.answer).success ||
+    typeof value.consequence !== "string" ||
+    value.consequence.length === 0 ||
+    value.consequence.length > 2_000 ||
+    typeof value.continuationId !== "string" ||
+    value.continuationId.length === 0 ||
+    typeof value.answeredAt !== "string" ||
+    !isIsoTimestamp(value.answeredAt)
+  ) {
+    return false;
   }
+  return true;
+}
 
+function isDecisionSkippedRecord(
+  value: Record<string, unknown>,
+): value is Record<string, unknown> & TranscriptDecisionSkippedRecord {
+  if (value.kind !== "decision-skipped") return false;
+  if (
+    !hasExactKeys(value, ["version", "kind", "chatId", "decisionId", "skippedAt"]) ||
+    typeof value.chatId !== "string" ||
+    typeof value.decisionId !== "string" ||
+    value.decisionId.length === 0 ||
+    typeof value.skippedAt !== "string" ||
+    !isIsoTimestamp(value.skippedAt)
+  )
+    return false;
+  return true;
+}
+
+function isDecisionAbandonedRecord(
+  value: Record<string, unknown>,
+): value is Record<string, unknown> & TranscriptDecisionAbandonedRecord {
+  if (value.kind !== "decision-abandoned") return false;
+  if (
+    !hasExactKeys(value, ["version", "kind", "chatId", "decisionId", "reason", "abandonedAt"]) ||
+    typeof value.chatId !== "string" ||
+    typeof value.decisionId !== "string" ||
+    value.decisionId.length === 0 ||
+    value.reason !== "new_conversation" ||
+    typeof value.abandonedAt !== "string" ||
+    !isIsoTimestamp(value.abandonedAt)
+  )
+    return false;
+  return true;
+}
+
+function isDecisionContinuationCompletedRecord(
+  value: Record<string, unknown>,
+): value is Record<string, unknown> & TranscriptDecisionContinuationCompletedRecord {
+  if (value.kind !== "decision-continuation-completed") return false;
+  const keys = [
+    "version",
+    "kind",
+    "chatId",
+    "decisionId",
+    "continuationId",
+    "turnId",
+    "coachText",
+    "completedAt",
+  ];
+  if (
+    (!hasExactKeys(value, keys) && !hasExactKeys(value, [...keys, "lineage"])) ||
+    typeof value.chatId !== "string" ||
+    typeof value.decisionId !== "string" ||
+    value.decisionId.length === 0 ||
+    typeof value.continuationId !== "string" ||
+    value.continuationId.length === 0 ||
+    typeof value.turnId !== "string" ||
+    value.turnId.length === 0 ||
+    typeof value.coachText !== "string" ||
+    (Object.hasOwn(value, "lineage") && !isDecisionContinuationLineage(value.lineage)) ||
+    typeof value.completedAt !== "string" ||
+    !isIsoTimestamp(value.completedAt)
+  )
+    return false;
+  return true;
+}
+
+function parseRecordBytes(bytes: Buffer): TranscriptRecord | null {
+  if (bytes.length + 1 > MAX_TRANSCRIPT_RECORD_BYTES) return null;
+  const value = parseJsonObject(bytes);
+  if (value === null || value.version !== TRANSCRIPT_SCHEMA_VERSION) return null;
+  if (
+    isTurnRecord(value) ||
+    isConversationBoundaryRecord(value) ||
+    isDecisionRequestedRecord(value) ||
+    isDecisionAnsweredRecord(value) ||
+    isDecisionSkippedRecord(value) ||
+    isDecisionAbandonedRecord(value) ||
+    isDecisionContinuationCompletedRecord(value)
+  )
+    return value;
   return null;
 }
 
@@ -861,6 +891,11 @@ export class TranscriptStore implements TranscriptWriterPort {
         : new Error(message);
   }
 
+  private windowsBinding(): WindowsPrivateDirectoryBinding {
+    if (this.windowsDirectoryBinding === undefined) throw this.unsafeTarget();
+    return this.windowsDirectoryBinding;
+  }
+
   private isPrivateFile(metadata: Stats, allowedLinks: 1 | 2 = 1): boolean {
     if (this.platform === "win32") {
       assertWindowsPrivateFileMetadata(metadata, allowedLinks);
@@ -971,7 +1006,7 @@ export class TranscriptStore implements TranscriptWriterPort {
       answeredAt: input.answeredAt,
     };
     this.appendRecord(input.chatId, serializeTranscriptRecord(record));
-    return this.getDecision(input.chatId, input.decisionId)!;
+    return this.requireDecision(input.chatId, input.decisionId);
   }
 
   skipDecision(input: TranscriptDecisionSkippedInput): CoachDecisionReadModel {
@@ -988,7 +1023,7 @@ export class TranscriptStore implements TranscriptWriterPort {
       skippedAt: input.skippedAt,
     };
     this.appendRecord(input.chatId, serializeTranscriptRecord(record));
-    return this.getDecision(input.chatId, input.decisionId)!;
+    return this.requireDecision(input.chatId, input.decisionId);
   }
 
   completeDecisionContinuation(
@@ -1032,7 +1067,7 @@ export class TranscriptStore implements TranscriptWriterPort {
       completedAt: input.completedAt,
     };
     this.appendRecord(input.chatId, serializeTranscriptRecord(record));
-    return this.getDecision(input.chatId, input.decisionId)!;
+    return this.requireDecision(input.chatId, input.decisionId);
   }
 
   abandonUnansweredDecisions(chatId: string, abandonedAt: string): CoachDecisionReadModel[] {
@@ -1051,7 +1086,7 @@ export class TranscriptStore implements TranscriptWriterPort {
       };
       this.appendRecord(chatId, serializeTranscriptRecord(record));
     }
-    return unanswered.map((decision) => this.getDecision(chatId, decision.decisionId)!);
+    return unanswered.map((decision) => this.requireDecision(chatId, decision.decisionId));
   }
 
   getDecision(chatId: string, decisionId?: string): CoachDecisionReadModel | null {
@@ -1059,6 +1094,12 @@ export class TranscriptStore implements TranscriptWriterPort {
     if (decisionId !== undefined) return decisions.get(decisionId) ?? null;
     const values = [...decisions.values()];
     return values.at(-1) ?? null;
+  }
+
+  private requireDecision(chatId: string, decisionId: string): CoachDecisionReadModel {
+    const decision = this.getDecision(chatId, decisionId);
+    if (decision === null) throw new Error("Decision was not found.");
+    return decision;
   }
 
   getDecisionAthleteText(chatId: string, decisionId: string): string | null {
@@ -1124,7 +1165,8 @@ export class TranscriptStore implements TranscriptWriterPort {
       let tempDescriptor: number | null = null;
       let linked = false;
       try {
-        tempDescriptor = this.openNewFile(directoryDescriptor, tempPath, 0, false);
+        const openedTemp = this.openNewFile(directoryDescriptor, tempPath, 0, false);
+        tempDescriptor = openedTemp;
         const bytes = Buffer.from(`${JSON.stringify(intent)}\n`, "utf8");
         this.writeComplete(tempDescriptor, bytes);
         this.syncFile(tempDescriptor);
@@ -1146,14 +1188,14 @@ export class TranscriptStore implements TranscriptWriterPort {
         }
         linked = true;
         if (this.platform === "win32") {
-          this.assertOpenedPathSafe(directoryDescriptor, tempDescriptor!, tempPath, 2);
+          this.assertOpenedPathSafe(directoryDescriptor, openedTemp, tempPath, 2);
           const target = lstatSync(targetPath);
-          const opened = fstatSync(tempDescriptor!);
+          const opened = fstatSync(openedTemp);
           if (!this.isPrivateFile(target, 2) || !sameIdentity(identity(target), identity(opened))) {
             throw this.unsafeTarget();
           }
           assertWindowsPrivateFileBinding(
-            this.windowsDirectoryBinding!,
+            this.windowsBinding(),
             targetPath,
             windowsPrivatePathIdentity(opened),
             2,
@@ -1169,18 +1211,23 @@ export class TranscriptStore implements TranscriptWriterPort {
         }
       } catch (error) {
         if (this.platform === "win32") {
+          const writeFailure = classifyWindowsPrivatePathFailure("content-write", error);
           if (tempDescriptor !== null) {
             try {
               closeSync(tempDescriptor);
-            } catch {}
+            } catch {
+              throw writeFailure;
+            }
           }
-          throw classifyWindowsPrivatePathFailure("content-write", error);
+          throw writeFailure;
         }
         if (tempDescriptor !== null) closeSync(tempDescriptor);
         try {
           if (linked) this.unlinkMatchingTemp(directoryDescriptor, tempPath, targetPath);
           else this.unlinkPrivateFileIfPresent(directoryDescriptor, tempPath, 1);
-        } catch {}
+        } catch {
+          throw error;
+        }
         throw error;
       }
     }, "content-write");
@@ -1447,7 +1494,7 @@ export class TranscriptStore implements TranscriptWriterPort {
       assertWindowsPrivateFileMetadata(beforeRead, allowedLinks);
       assertWindowsPrivateFileMetadata(afterRead, allowedLinks);
       const current = assertWindowsPrivateFileBinding(
-        this.windowsDirectoryBinding!,
+        this.windowsBinding(),
         path,
         windowsPrivatePathIdentity(afterRead),
         allowedLinks,
@@ -1632,7 +1679,7 @@ export class TranscriptStore implements TranscriptWriterPort {
       }
       if (this.platform === "win32") {
         assertWindowsPrivateFileBinding(
-          this.windowsDirectoryBinding!,
+          this.windowsBinding(),
           path,
           windowsPrivatePathIdentity(opened),
           allowedLinks,
@@ -1683,7 +1730,7 @@ export class TranscriptStore implements TranscriptWriterPort {
       }
       if (this.platform === "win32") {
         assertWindowsPrivateFileBinding(
-          this.windowsDirectoryBinding!,
+          this.windowsBinding(),
           path,
           windowsPrivatePathIdentity(opened),
         );
@@ -1720,7 +1767,7 @@ export class TranscriptStore implements TranscriptWriterPort {
     }
     if (this.platform === "win32") {
       assertWindowsPrivateFileBinding(
-        this.windowsDirectoryBinding!,
+        this.windowsBinding(),
         path,
         windowsPrivatePathIdentity(opened),
         allowedLinks,
@@ -1750,7 +1797,7 @@ export class TranscriptStore implements TranscriptWriterPort {
         before.ctimeMs === opened.ctimeMs;
       if (unchanged && this.platform === "win32") {
         assertWindowsPrivateFileBinding(
-          this.windowsDirectoryBinding!,
+          this.windowsBinding(),
           path,
           windowsPrivatePathIdentity(opened),
         );
@@ -1805,11 +1852,12 @@ export class TranscriptStore implements TranscriptWriterPort {
 
   private assertDirectoryStable(descriptor: DirectoryDescriptor): void {
     if (this.platform === "win32") {
-      assertWindowsPrivateDirectoryStable(this.windowsDirectoryBinding!);
+      assertWindowsPrivateDirectoryStable(this.windowsBinding());
       return;
     }
     const pathStats = lstatSync(this.transcriptsDir);
-    const openedStats = fstatSync(descriptor!);
+    if (descriptor === null) throw new UnsafeTranscriptTargetError();
+    const openedStats = fstatSync(descriptor);
     if (
       pathStats.isSymbolicLink() ||
       !pathStats.isDirectory() ||
@@ -1853,7 +1901,8 @@ export class TranscriptStore implements TranscriptWriterPort {
     if (this.platform === "win32") {
       if (classifyWindowsPrivatePathDurability("directory-sync").kind === "unavailable") return;
     }
-    (this.hooks.syncDirectory ?? fsyncSync)(descriptor!);
+    if (descriptor === null) throw this.unsafeTarget();
+    (this.hooks.syncDirectory ?? fsyncSync)(descriptor);
   }
 
   private writeComplete(descriptor: number, bytes: Buffer): void {
@@ -1947,7 +1996,7 @@ export class TranscriptStore implements TranscriptWriterPort {
         }
         if (this.platform === "win32") {
           assertWindowsPrivateFileBinding(
-            this.windowsDirectoryBinding!,
+            this.windowsBinding(),
             targetPath,
             windowsPrivatePathIdentity(targetStats),
             2,
@@ -1992,13 +2041,13 @@ export class TranscriptStore implements TranscriptWriterPort {
     }
     if (this.platform === "win32") {
       assertWindowsPrivateFileBinding(
-        this.windowsDirectoryBinding!,
+        this.windowsBinding(),
         tempPath,
         windowsPrivatePathIdentity(tempStats),
         2,
       );
       assertWindowsPrivateFileBinding(
-        this.windowsDirectoryBinding!,
+        this.windowsBinding(),
         targetPath,
         windowsPrivatePathIdentity(targetStats),
         2,
@@ -2026,7 +2075,7 @@ export class TranscriptStore implements TranscriptWriterPort {
     }
     if (this.platform === "win32") {
       assertWindowsPrivateFileBinding(
-        this.windowsDirectoryBinding!,
+        this.windowsBinding(),
         path,
         windowsPrivatePathIdentity(stats),
         links,
