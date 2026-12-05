@@ -988,6 +988,120 @@ describe("training sync coordinator after the window reconnects", () => {
     expect(provider.listening()).toBe(0);
     expect(replacement.callMock).not.toHaveBeenCalled();
   });
+
+  it("asks the coach again, quietly, once a connection opens after a quiet sync lost its connection", async () => {
+    const replacement = clientWith((options) => exactCall(options, published));
+    const provider = reopeningProvider({ current: dropped(), replacement });
+    const refreshTrainingContext = vi.fn(async () => {});
+    const coordinator = createTrainingSyncCoordinator({
+      clients: provider.clients,
+      refreshTrainingContext,
+    });
+    const states: TrainingSyncState[] = [];
+    coordinator.subscribe((state) => states.push(state));
+    await coordinator.request({ quiet: true });
+    expect(coordinator.getState()).toEqual({ status: "idle" });
+
+    provider.open();
+
+    await vi.waitFor(() =>
+      expect(coordinator.getState()).toMatchObject({
+        status: "succeeded",
+        operation: 2,
+        kind: "published",
+      }),
+    );
+    expect(replacement.callMock).toHaveBeenCalledTimes(1);
+    expect(refreshTrainingContext).toHaveBeenCalledTimes(1);
+    expect(states.map((state) => state.status)).toEqual([
+      "idle",
+      "queued",
+      "idle",
+      "queued",
+      "running",
+      "succeeded",
+    ]);
+
+    provider.open();
+    await settle();
+    expect(replacement.callMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the failure of a quiet sync's re-ask out of view", async () => {
+    const replacement = clientWith(async (options) => {
+      options.onNotificationEnvelope?.(envelope("started", 0));
+      options.onTerminalEnvelope?.(remoteTerminal());
+      throw new CoachRpcRemoteError(-32_000, "private daemon detail");
+    });
+    const provider = reopeningProvider({ current: dropped(), replacement });
+    const refreshTrainingContext = vi.fn(async () => {});
+    const coordinator = createTrainingSyncCoordinator({
+      clients: provider.clients,
+      refreshTrainingContext,
+    });
+    const states: TrainingSyncState[] = [];
+    coordinator.subscribe((state) => states.push(state));
+    await coordinator.request({ quiet: true });
+
+    provider.open();
+
+    await vi.waitFor(() =>
+      expect(states).toEqual([
+        { status: "idle" },
+        { status: "queued", operation: 1 },
+        { status: "idle" },
+        { status: "queued", operation: 2 },
+        { status: "running", operation: 2 },
+        { status: "idle" },
+      ]),
+    );
+    expect(replacement.callMock).toHaveBeenCalledTimes(1);
+    expect(refreshTrainingContext).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not ask the coach again when a connection opens after it answered a quiet sync with a failure", async () => {
+    const answered = clientWith(async (options) => {
+      options.onNotificationEnvelope?.(envelope("started", 0));
+      options.onTerminalEnvelope?.(remoteTerminal());
+      throw new CoachRpcRemoteError(-32_000, "private daemon detail");
+    });
+    const replacement = clientWith((options) => exactCall(options, published));
+    const provider = reopeningProvider({ current: answered, replacement });
+    const coordinator = createTrainingSyncCoordinator({
+      clients: provider.clients,
+      refreshTrainingContext: vi.fn(async () => {}),
+    });
+    await coordinator.request({ quiet: true });
+
+    provider.open();
+    await settle();
+
+    expect(answered.callMock).toHaveBeenCalledTimes(1);
+    expect(replacement.callMock).not.toHaveBeenCalled();
+    expect(coordinator.getState()).toEqual({ status: "idle" });
+  });
+
+  it("does not ask the coach again when Sync was pressed after a quiet sync lost its connection", async () => {
+    let reply: "dropped" | "published" = "dropped";
+    const client = clientWith(async (options) => {
+      if (reply === "dropped") throw new CoachClientDisconnectedError(1006, "synthetic");
+      return exactCall(options, published);
+    });
+    const provider = reopeningProvider({ current: client, replacement: client });
+    const coordinator = createTrainingSyncCoordinator({
+      clients: provider.clients,
+      refreshTrainingContext: vi.fn(async () => {}),
+    });
+    await coordinator.request({ quiet: true });
+    reply = "published";
+    await coordinator.request();
+    expect(coordinator.getState()).toMatchObject({ status: "succeeded", operation: 2 });
+
+    provider.open();
+    await settle();
+
+    expect(client.callMock).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("training sync coordinator when re-asks keep getting interrupted", () => {
@@ -1043,6 +1157,31 @@ describe("training sync coordinator when re-asks keep getting interrupted", () =
       kind: "indeterminate",
       retryable: true,
     });
+  });
+
+  it("keeps asking again, quietly and on the same waits, while a quiet sync keeps losing its connection", async () => {
+    const { coordinator, provider, syncs } = interruptedSyncs(["dropped", "published"]);
+    const states: TrainingSyncState[] = [];
+    coordinator.subscribe((state) => states.push(state));
+    await coordinator.request({ quiet: true });
+    expect(syncs()).toBe(1);
+
+    provider.open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(syncs()).toBe(2);
+    expect(coordinator.getState()).toEqual({ status: "idle" });
+
+    provider.open();
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(syncs()).toBe(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(syncs()).toBe(3);
+    expect(coordinator.getState()).toMatchObject({
+      status: "succeeded",
+      operation: 3,
+      kind: "published",
+    });
+    expect(states.filter((state) => state.status === "failed")).toEqual([]);
   });
 
   it("keeps one re-ask waiting however many connections open meanwhile", async () => {

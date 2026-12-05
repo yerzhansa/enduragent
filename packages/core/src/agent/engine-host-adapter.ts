@@ -32,6 +32,8 @@ import { createSubsystemLogger } from "../logging/index.js";
 import { Memory } from "../memory/store.js";
 import { resolveSecretRef } from "../secrets/resolve.js";
 import { usageLedgerPort } from "../usage-ledger-port.js";
+import { usagePortWithCoachReplies } from "../usage-events/coach-reply.js";
+import type { UsageEvent } from "@enduragent/coach-contract";
 import { makeChatClient } from "../reference/sync/intervals-client-factory.js";
 import { createConversationStore, type ConversationStorePort } from "./conversation-store.js";
 import {
@@ -49,6 +51,7 @@ export interface EngineHostAdapterOverrides {
   readonly modelTransportDecorator?: ModelTransportDecorator;
   readonly onToolsAssembled?: (names: readonly string[]) => void;
   readonly confirmations?: ConfirmationGate;
+  readonly onCoachReplyFinished?: (event: UsageEvent) => void;
 }
 
 export type EngineConfigProjectionOptions =
@@ -190,7 +193,11 @@ export function createEngineHostAdapter(
       secrets: { resolve: resolveSecretRef },
       platform: { legacyClient, athleteData, calendarMutations },
       logger: createSubsystemLogger("agent", config.dataDir),
-      usage: usageLedgerPort(config.dataDir),
+      usage: usagePortWithCoachReplies(
+        usageLedgerPort(config.dataDir),
+        engineConfig.models.chat,
+        overrides.onCoachReplyFinished,
+      ),
       stateReader: input.stateReader,
       readReferenceState,
       getAccessToken: getFreshToken,

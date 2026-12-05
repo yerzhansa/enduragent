@@ -6,6 +6,11 @@ import { Button } from "@enduragent/ui";
 import { useEnduragentStore } from "../../state/store";
 import { useWireMessageText } from "./use-wire-message-text";
 
+export const RETRY_WAIT_COPY = {
+  question: "chat.notice.retryAfterPlanQuestions",
+  correction: "chat.notice.retryAfterPlanCorrection",
+} as const;
+
 export function Notice(props: { readonly inPlanCreation?: boolean }): ReactElement | null {
   const { say } = usePhrasebook();
   const notice = useEnduragentStore((state) => state.chat.notice);
@@ -13,6 +18,7 @@ export function Notice(props: { readonly inPlanCreation?: boolean }): ReactEleme
   const tone = useEnduragentStore((state) => state.chat.noticeTone);
   const noticeRetry = useEnduragentStore((state) => state.chat.noticeRetry);
   const noticeAddCredits = useEnduragentStore((state) => state.chat.noticeAddCredits);
+  const retryWaitsForPlan = useEnduragentStore((state) => state.chat.retryWaitsForPlan);
   const spendSummary = useEnduragentStore((state) => state.settings.spend.summary);
   const message = notice === null ? null : chatFeedbackMessage(notice);
   const text = useWireMessageText(
@@ -25,6 +31,8 @@ export function Notice(props: { readonly inPlanCreation?: boolean }): ReactEleme
   const repeated = repeatsSpendBanner(notice, spendSummary);
   const quiet = repeated && !noticeRetry;
   const danger = tone === "danger" && !quiet;
+  const showText = (hasNoticeText && !repeated) || !noticeRetry;
+  const waitingFor = noticeRetry ? retryWaitsForPlan : null;
   return (
     <div
       className={`chat-notice ${quiet ? "sr-only" : "flex items-center justify-between gap-inset rounded-ctl p-row"} ${
@@ -37,10 +45,19 @@ export function Notice(props: { readonly inPlanCreation?: boolean }): ReactEleme
       hidden={!hasNoticeText && !noticeRetry}
     >
       {repeated && noticeRetry ? <span className="sr-only">{text}</span> : null}
-      {(hasNoticeText && !repeated) || !noticeRetry ? (
+      {showText || waitingFor !== null ? (
         <span className="flex min-w-0 items-center gap-inset">
           {danger ? <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" /> : null}
-          <span>{text}</span>
+          {waitingFor === null ? (
+            <span>{text}</span>
+          ) : (
+            <span className="grid">
+              {showText ? <span>{text}</span> : null}
+              <span className="text-xs leading-4 text-ink-2">
+                {say(RETRY_WAIT_COPY[waitingFor])}
+              </span>
+            </span>
+          )}
         </span>
       ) : null}
       {noticeAddCredits && hasNoticeText ? <AddOpenRouterCreditsButton /> : null}
@@ -115,7 +132,9 @@ function DiscardRetryButton(): ReactElement | null {
 export function RetryBar(): ReactElement {
   const { say } = usePhrasebook();
   const noticeRetry = useEnduragentStore((state) => state.chat.noticeRetry);
-  const workBlocked = useEnduragentStore((state) => state.chat.workBlocked);
+  const blocked = useEnduragentStore(
+    (state) => state.chat.workBlocked || state.chat.retryWaitsForPlan !== null,
+  );
   const actions = useEnduragentStore((state) => state.chatActions);
 
   return (
@@ -125,9 +144,9 @@ export function RetryBar(): ReactElement {
       variant="outline"
       size="xs"
       hidden={!noticeRetry}
-      disabled={workBlocked || actions === null}
+      disabled={blocked || actions === null}
       onClick={() => {
-        if (!noticeRetry || workBlocked) return;
+        if (!noticeRetry || blocked) return;
         actions?.retry();
       }}
     >

@@ -7,10 +7,7 @@ export interface PackagedSecondLaunchResult {
 
 export interface ProcessExitSource {
   once(event: "error", listener: (error: Error) => void): unknown;
-  once(
-    event: "exit",
-    listener: (code: number | null, signal: string | null) => void,
-  ): unknown;
+  once(event: "exit", listener: (code: number | null, signal: string | null) => void): unknown;
 }
 
 export interface ProcessExitResult {
@@ -21,6 +18,22 @@ export interface ProcessExitResult {
 export function observeProcessExit(child: ProcessExitSource): Promise<ProcessExitResult>;
 
 export function createWindowsSecurityControlPipeName(candidate: string): string;
+
+export interface DesktopStartupObserver {
+  write(chunk: unknown): void;
+  describe(): string;
+}
+
+export function createDesktopStartupObserver(): DesktopStartupObserver;
+
+export function waitForPackagedApplicationReady(input: {
+  readonly frame: Promise<unknown>;
+  readonly exited: Promise<ProcessExitResult>;
+  readonly outputClosed: Promise<unknown>;
+  readonly startup: DesktopStartupObserver;
+  readonly timeoutMs: number;
+  readonly state?: string;
+}): Promise<unknown>;
 
 export interface WindowsSecurityControlPipe {
   readonly connection: Promise<PackagedShutdownInput>;

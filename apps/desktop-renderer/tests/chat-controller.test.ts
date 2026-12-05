@@ -5122,8 +5122,18 @@ describe("typed Plan creation answer checks", () => {
   );
 });
 
+const FIRST_STOP_ANSWERS = [
+  {
+    outcome: "request failed",
+    answer: async (): Promise<{ stopped: boolean }> => {
+      throw new CoachRpcRemoteError(-32000, "Stop failed", null);
+    },
+  },
+  { outcome: "was refused", answer: async () => ({ stopped: false }) },
+];
+
 describe("chat draft reconnect and stop retry", () => {
-  it("sends Stop again when the athlete presses it after a stop request failed", async () => {
+  it.each(FIRST_STOP_ANSWERS)("sends Stop again after a stop $outcome", async ({ answer }) => {
     let firstOptions: CoachClientCallOptions<"chat"> | undefined;
     let finishFirst!: (value: { text: string }) => void;
     const firstResult = new Promise<{ text: string }>((resolve) => {
@@ -5140,7 +5150,7 @@ describe("chat draft reconnect and stop retry", () => {
       {
         stopChat: async () => {
           stopAttempts += 1;
-          if (stopAttempts === 1) throw new CoachRpcRemoteError(-32000, "Stop failed", null);
+          if (stopAttempts === 1) return answer();
           deliver(firstOptions, {
             type: "interrupted",
             turnId: "turn-1",
@@ -5164,9 +5174,12 @@ describe("chat draft reconnect and stop retry", () => {
     controller.stop();
     await vi.waitFor(() => expect(stopAttempts).toBe(1));
     await settleTimers();
+    expect(states.at(-1)?.status).toBe("streaming");
     controller.stop();
 
-    await vi.waitFor(() => expect(stopAttempts).toBe(2));
+    await vi.waitFor(() =>
+      expect(stopAttempts, "the second Stop press never reaches the coach").toBe(2),
+    );
     await submission;
     expect(states.at(-1)?.messages.at(-1)).toMatchObject({ delivery: "interrupted" });
   });

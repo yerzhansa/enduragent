@@ -5,6 +5,7 @@ import type { Context, MiddlewareFn } from "grammy";
 import type { ConfirmOutcome } from "../agent/confirmation-gate.js";
 import type { SnapshotOutput } from "../reference/sync/snapshot-debug.js";
 import type { WorkoutApprovalChannel } from "./workout-approval.js";
+import type { UsageEventRecorder } from "../usage-events/client.js";
 
 export interface TelegramConfirmationCapabilities {
   peek(request: {
@@ -81,7 +82,13 @@ export type TelegramReleaseCapabilities =
       updateNotice(): Promise<string | Message>;
     });
 
+export interface TelegramUsageCapabilities {
+  readonly recorder: UsageEventRecorder;
+  sharing(): boolean;
+}
+
 export interface TelegramHostCapabilities {
+  readonly usage?: TelegramUsageCapabilities;
   readonly workoutApprovals?: WorkoutApprovalChannel;
   readonly language: CoachLanguage;
   readonly access: TelegramAccessCapabilities;

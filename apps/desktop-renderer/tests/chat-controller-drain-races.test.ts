@@ -19,7 +19,12 @@ import {
   type ChatViewControls,
 } from "../src/chat/controller-helpers";
 import type { DesktopCoachClientProvider } from "../src/coach-client";
-import { EMPTY_PLAN_CHANGE_SURFACE, type PlanChangeSurfaceState } from "../src/state/chat-slice";
+import { createChatViewAdapter } from "../src/state/adapters/chat";
+import {
+  EMPTY_PLAN_CHANGE_SURFACE,
+  type ChatSurfaceState,
+  type PlanChangeSurfaceState,
+} from "../src/state/chat-slice";
 import type { ChatState } from "../src/turn-state";
 import { planCreationDraft } from "./plan-creation-draft-fixtures";
 
@@ -1670,6 +1675,253 @@ describe("Recovery and drain race guards", () => {
     await controller.resume();
     expect(sessionCalls).toBe(2);
     expect(states.at(-1)?.session.presence).toBe("present");
+    controller.dispose();
+  });
+});
+
+describe("a sent queued message leaves Queued messages", () => {
+  function sendingClient(options: {
+    readonly run: (runOptions: CoachClientCallOptions<"chat">) => Promise<ChatQueueRunResult>;
+    readonly queueAfterRun?: () => readonly QueuedChatMessage[];
+  }) {
+    const first = queueItem("queued-1", "First", 0);
+    const second = queueItem("queued-2", "Second", 1);
+    let enqueueCount = 0;
+    let runStarted = false;
+    const stops: string[] = [];
+    const client: CoachClient = {
+      handshake: {} as CoachClient["handshake"],
+      call: vi.fn((method, _request, callOptions) => {
+        if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
+        if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
+        if (method === "getChatAttachmentComposer")
+          return Promise.resolve(emptyComposer()) as never;
+        if (method === "listPlanningRequests") {
+          return Promise.resolve({ deliveries: [], planCreation: null }) as never;
+        }
+        if (method === "getChatQueue") {
+          return Promise.resolve({
+            schemaVersion: 1,
+            revision: runStarted ? 3 : 0,
+            items: runStarted ? (options.queueAfterRun?.() ?? []) : [],
+          }) as never;
+        }
+        if (method === "enqueueChatMessage") {
+          enqueueCount += 1;
+          return Promise.resolve(
+            enqueueCount === 1
+              ? { schemaVersion: 1, revision: 1, items: [first] }
+              : { schemaVersion: 1, revision: 2, items: [first, second] },
+          ) as never;
+        }
+        if (method === "resumeChatQueue") {
+          if (runStarted) return new Promise(() => undefined) as never;
+          runStarted = true;
+          return options.run(callOptions as CoachClientCallOptions<"chat">) as never;
+        }
+        if (method === "stopChat") {
+          stops.push((_request as { readonly turnId: string }).turnId);
+          return Promise.resolve({}) as never;
+        }
+        throw new TypeError(String(method));
+      }),
+      close: vi.fn(async () => undefined),
+    };
+    return { client, first, second, stops };
+  }
+
+  function chatSurface(client: CoachClient) {
+    const surfaces: ChatSurfaceState[] = [];
+    const states: ChatState[] = [];
+    const adapter = createChatViewAdapter({
+      bufferStreaming: false,
+      publish: (next) => surfaces.push(next),
+    });
+    const controller = createChatController({
+      clients: makeProvider(client),
+      view: {
+        render(state, controls) {
+          states.push(structuredClone(state));
+          adapter.view.render(state, controls);
+        },
+      },
+      refreshTrainingContext: async () => undefined,
+      refreshSpend: async () => undefined,
+    });
+    const queuedIds = () => surfaces.at(-1)?.queued.map((message) => message.id);
+    const athleteTexts = () =>
+      surfaces
+        .at(-1)
+        ?.messages.filter((message) => message.role === "athlete")
+        .map((message) => message.text);
+    return { controller, states, queuedIds, athleteTexts };
+  }
+
+  it("shows the sent message only in the conversation before the coach starts its turn", async () => {
+    const run = deferred<ChatQueueRunResult>();
+    let runOptions: CoachClientCallOptions<"chat"> | undefined;
+    const { client } = sendingClient({
+      run: (options) => {
+        runOptions = options;
+        return run.promise;
+      },
+    });
+    const { controller, states, queuedIds, athleteTexts } = chatSurface(client);
+    await controller.start();
+
+    await expect(controller.submit("First")).resolves.toBe(true);
+    await vi.waitFor(() => expect(runOptions).toBeDefined());
+
+    expect(states.at(-1)?.status).toBe("streaming");
+    expect(athleteTexts()).toEqual(["First"]);
+    expect(queuedIds(), "the sent message stayed in Queued messages").toEqual([]);
+
+    await expect(controller.submit("Second")).resolves.toBe(true);
+    expect(queuedIds(), "the next message left Queued messages too early").toEqual(["queued-2"]);
+
+    deliver("resumeChatQueue", runOptions, {
+      type: "turn-start",
+      turnId: "turn-1",
+      chatId: "desktop",
+    });
+    expect(queuedIds()).toEqual(["queued-2"]);
+    expect(athleteTexts()).toEqual(["First"]);
+    controller.dispose();
+  });
+
+  it("puts the message back in Queued messages when the coach refuses it", async () => {
+    const run = deferred<ChatQueueRunResult>();
+    const { client, first } = sendingClient({
+      run: () => run.promise,
+      queueAfterRun: () => [first],
+    });
+    const { controller, states, queuedIds, athleteTexts } = chatSurface(client);
+    await controller.start();
+
+    await expect(controller.submit("First")).resolves.toBe(true);
+    await vi.waitFor(() => expect(states.at(-1)?.status).toBe("streaming"));
+    expect(queuedIds()).toEqual([]);
+
+    run.resolve({
+      snapshot: { schemaVersion: 1, revision: 3, items: [first] },
+      refusal: { kind: "spend-cap-reached", dailyCapUsd: 0.5, knownSpendUsd: 0.62 },
+    });
+
+    await vi.waitFor(() => expect(states.at(-1)?.status).toBe("idle"));
+    expect(queuedIds(), "the refused message vanished from Queued messages").toEqual(["queued-1"]);
+    expect(athleteTexts()).toEqual([]);
+    controller.dispose();
+  });
+
+  it("puts the message back in Queued messages when the send fails before the coach starts", async () => {
+    const run = deferred<ChatQueueRunResult>();
+    const { client, first } = sendingClient({
+      run: () => run.promise,
+      queueAfterRun: () => [first],
+    });
+    const { controller, states, queuedIds, athleteTexts } = chatSurface(client);
+    await controller.start();
+
+    await expect(controller.submit("First")).resolves.toBe(true);
+    await vi.waitFor(() => expect(states.at(-1)?.status).toBe("streaming"));
+    expect(queuedIds()).toEqual([]);
+
+    run.reject(new Error("provider failure"));
+
+    await vi.waitFor(() => expect(states.at(-1)?.status).not.toBe("streaming"));
+    await vi.waitFor(() => expect(queuedIds()).toEqual(["queued-1"]));
+    expect(athleteTexts()).toEqual(["First"]);
+    controller.dispose();
+  });
+
+  it("shows a restored command it runs only in the conversation before the coach starts its turn", async () => {
+    const command = queueItem("cmd-1", "/review", 0, { kind: "slash-command", restored: true });
+    const run = deferred<ChatQueueRunResult>();
+    let runOptions: CoachClientCallOptions<"chat"> | undefined;
+    const client: CoachClient = {
+      handshake: {} as CoachClient["handshake"],
+      call: vi.fn((method, _request, callOptions) => {
+        if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
+        if (method === "hasSession") return Promise.resolve({ hasSession: true }) as never;
+        if (method === "getChatAttachmentComposer")
+          return Promise.resolve(emptyComposer()) as never;
+        if (method === "listPlanningRequests") {
+          return Promise.resolve({ deliveries: [], planCreation: null }) as never;
+        }
+        if (method === "getChatQueue") {
+          return Promise.resolve({ schemaVersion: 1, revision: 1, items: [command] }) as never;
+        }
+        if (method === "runQueuedCommand") {
+          runOptions = callOptions as CoachClientCallOptions<"chat">;
+          return run.promise as never;
+        }
+        throw new TypeError(String(method));
+      }),
+      close: vi.fn(async () => undefined),
+    };
+    const { controller, states, queuedIds, athleteTexts } = chatSurface(client);
+    await controller.start();
+    expect(queuedIds()).toEqual(["cmd-1"]);
+
+    void controller.runQueuedCommand("cmd-1");
+    await vi.waitFor(() => expect(runOptions).toBeDefined());
+
+    expect(states.at(-1)?.status).toBe("streaming");
+    expect(athleteTexts()).toEqual(["/review"]);
+    expect(queuedIds(), "the running command stayed in Queued messages").toEqual([]);
+    controller.dispose();
+  });
+
+  it("keeps a message stopped before the coach starts out of Queued messages", async () => {
+    const run = deferred<ChatQueueRunResult>();
+    let runOptions: CoachClientCallOptions<"chat"> | undefined;
+    const { client, first, stops } = sendingClient({
+      run: (options) => {
+        runOptions = options;
+        return run.promise;
+      },
+    });
+    const { controller, states, queuedIds, athleteTexts } = chatSurface(client);
+    await controller.start();
+
+    await expect(controller.submit("First")).resolves.toBe(true);
+    await vi.waitFor(() => expect(runOptions).toBeDefined());
+    controller.stop();
+
+    expect(states.at(-1)?.status).toBe("streaming");
+    expect(queuedIds(), "the stopping message came back to Queued messages").toEqual([]);
+
+    deliver("resumeChatQueue", runOptions, {
+      type: "turn-start",
+      turnId: "turn-1",
+      chatId: "desktop",
+    });
+    await vi.waitFor(() => expect(stops).toEqual(["turn-1"]));
+    deliver("resumeChatQueue", runOptions, {
+      type: "interrupted",
+      turnId: "turn-1",
+      chatId: "desktop",
+      text: "",
+    });
+    runOptions?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 1, result: {} });
+    run.resolve({
+      snapshot: {
+        schemaVersion: 1,
+        revision: 3,
+        items: [first],
+        retryRequired: {
+          claimId: "claim-1",
+          queuedMessageIds: ["queued-1"],
+          turnId: "turn-1",
+          status: "retry-required",
+        },
+      },
+      response: { text: "" },
+    });
+
+    await vi.waitFor(() => expect(states.at(-1)?.status).not.toBe("streaming"));
+    expect(queuedIds()).toEqual([]);
+    expect(athleteTexts()).toEqual(["First"]);
     controller.dispose();
   });
 });

@@ -531,7 +531,10 @@ export function createChatViewAdapter(input: {
       (state.session.presence !== "present" ||
         state.session.resetPhase !== "idle" ||
         state.status === "streaming");
-    const claimed = new Set(state.retryRequired?.queuedMessageIds ?? []);
+    const claimed = new Set([
+      ...(state.retryRequired?.queuedMessageIds ?? []),
+      ...(state.status === "streaming" ? (state.activeTurn?.queuedMessageIds ?? []) : []),
+    ]);
     const queued: readonly ChatQueuedView[] = state.queued
       .filter((message) => !claimed.has(message.id))
       .map((message) => ({
@@ -609,6 +612,7 @@ export function createChatViewAdapter(input: {
       (planCreation?.value?.pendingCommitment != null ||
         planCreation?.value?.pendingCheck != null) &&
       planCreationEditingKey === null;
+    const planCreationHoldsChat = planCreationBlocksWork || pendingCheckDocked;
     const decisionLoading = controls?.decisionLoading === true;
     const decisionLoadError = controls?.queueLoadError ?? controls?.decisionLoadError ?? null;
     const decisionUnavailable = decisionLoading || decisionLoadError !== null;
@@ -663,6 +667,11 @@ export function createChatViewAdapter(input: {
       noticeTone: discardFailure === null ? recovery.noticeTone : "danger",
       noticeRetry: recovery.noticeRetry,
       noticeAddCredits: recovery.noticeAddCredits,
+      retryWaitsForPlan: pendingCheckDocked
+        ? "correction"
+        : planCreationBlocksWork
+          ? "question"
+          : null,
       coachProgress:
         state.status === "streaming" && state.activeTurn?.error === null ? state.progress : null,
       interrupted: state.status === "interrupted" && !decisionBlocksWork && !planCreationBlocksWork,
@@ -672,9 +681,8 @@ export function createChatViewAdapter(input: {
         decisionBlocksWork ||
         decisionUnavailable ||
         attachmentUnavailable ||
-        planCreationBlocksWork ||
-        pendingCheckDocked,
-      inputDisabled: workBlocked || planCreationBlocksWork || pendingCheckDocked,
+        planCreationHoldsChat,
+      inputDisabled: workBlocked || planCreationHoldsChat,
       composerPlaceholder: pendingCheckDocked
         ? "Finish the correction above"
         : planCreationBlocksWork
@@ -686,8 +694,7 @@ export function createChatViewAdapter(input: {
         !workBlocked &&
         !decisionBlocksWork &&
         !attachmentUnavailable &&
-        !planCreationBlocksWork &&
-        !pendingCheckDocked
+        !planCreationHoldsChat
           ? CHAT_SEND_CONNECTING_COPY
           : null,
       newConversationUnavailable: newConversationUnavailable || decisionUnavailable,

@@ -834,6 +834,7 @@ describe("durable chat queue controller", () => {
   it("resumes a queue-origin turn when recovery still shows its exact unclaimed head", async () => {
     const head = ordinaryQueueItem(1, "First", 0);
     const recoveredMethods: string[] = [];
+    let atResume: ChatState | undefined;
     const recovered: CoachClient = {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn((method, _request, options) => {
@@ -842,6 +843,7 @@ describe("durable chat queue controller", () => {
           return Promise.resolve({ schemaVersion: 1, revision: 3, items: [head] }) as never;
         }
         if (method === "resumeChatQueue") {
+          atResume = states.at(-1);
           const resumeOptions = options as CoachClientCallOptions<"chat">;
           deliver("resumeChatQueue", resumeOptions, {
             type: "turn-start",
@@ -888,6 +890,12 @@ describe("durable chat queue controller", () => {
     expect(provider.reconnect).toHaveBeenCalledTimes(1);
     expect(recoveredMethods).toEqual(["getChatQueue", "resumeChatQueue"]);
     expect(recoveredMethods).not.toContain("chat");
+    expect(atResume?.status).toBe("streaming");
+    expect(atResume?.queued.map((item) => item.id)).toEqual(["queued-1"]);
+    expect(
+      atResume?.activeTurn?.queuedMessageIds,
+      "the reconnect retry does not mark its queued message as sent",
+    ).toEqual(["queued-1"]);
     expect(states.at(-1)?.queued).toEqual([]);
     expect(states.at(-1)?.messages.filter((message) => message.role === "athlete")).toHaveLength(1);
     expect(
