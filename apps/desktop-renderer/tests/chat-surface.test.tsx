@@ -2366,6 +2366,32 @@ describe("chat surface", () => {
     });
   });
 
+  describe("first sync status", () => {
+    it("does not add synchronization status to the conversation", () => {
+      render(<Harness />);
+      expect(document.querySelector(".first-sync")).toBeNull();
+
+      act(() => {
+        useEnduragentStore.setState({ firstSync: { status: "syncing" } });
+      });
+      expect(document.querySelector(".first-sync")).toBeNull();
+
+      act(() => {
+        useEnduragentStore.setState({
+          firstSync: { status: "failed", kind: "operation", retryable: true },
+        });
+      });
+      expect(document.querySelector(".first-sync")).toBeNull();
+
+      act(() => {
+        useEnduragentStore.setState({
+          firstSync: { status: "failed", kind: "protocol", retryable: false },
+        });
+      });
+      expect(document.querySelector(".first-sync")).toBeNull();
+    });
+  });
+
   describe("coach prose", () => {
     function message(patch: Partial<ChatMessageView> & { readonly id: string }): ChatMessageView {
       return {

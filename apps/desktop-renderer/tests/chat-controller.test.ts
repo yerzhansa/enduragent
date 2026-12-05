@@ -3,6 +3,7 @@ import {
   CoachClientCallAbortedError,
   CoachClientCallTimeoutError,
   CoachClientDisconnectedError,
+  CoachRpcRemoteError,
   CoachClientProtocolError,
   type CoachClient,
   type CoachClientCallOptions,
@@ -3244,7 +3245,68 @@ describe("Plan creation and feedback slash commands", () => {
   });
 });
 
-describe("composer draft saves across connections", () => {
+const FIRST_STOP_ANSWERS = [
+  {
+    outcome: "request failed",
+    answer: async (): Promise<{ stopped: boolean }> => {
+      throw new CoachRpcRemoteError(-32000, "Stop failed", null);
+    },
+  },
+  { outcome: "was refused", answer: async () => ({ stopped: false }) },
+];
+
+describe("chat draft reconnect and stop retry", () => {
+  it.each(FIRST_STOP_ANSWERS)("sends Stop again after a stop $outcome", async ({ answer }) => {
+    let firstOptions: CoachClientCallOptions<"chat"> | undefined;
+    let finishFirst!: (value: { text: string }) => void;
+    const firstResult = new Promise<{ text: string }>((resolve) => {
+      finishFirst = resolve;
+    });
+    let stopAttempts = 0;
+    const fake = client(
+      async (_request, options) => {
+        firstOptions = options;
+        deliver(options, { type: "turn-start", turnId: "turn-1", chatId: "desktop" });
+        deliver(options, { type: "text_delta", turnId: "turn-1", delta: "Partial response" });
+        return firstResult;
+      },
+      {
+        stopChat: async () => {
+          stopAttempts += 1;
+          if (stopAttempts === 1) return answer();
+          deliver(firstOptions, {
+            type: "interrupted",
+            turnId: "turn-1",
+            chatId: "desktop",
+            text: "Partial response",
+          });
+          firstOptions?.onTerminalEnvelope?.({
+            jsonrpc: "2.0",
+            id: 1,
+            result: { text: "Partial response" },
+          });
+          finishFirst({ text: "Partial response" });
+          return { stopped: true };
+        },
+      },
+    );
+    const { controller, states } = subject(fake);
+
+    const submission = controller.submit("Stop this");
+    await vi.waitFor(() => expect(states.at(-1)?.messages.at(-1)?.text).toBe("Partial response"));
+    controller.stop();
+    await vi.waitFor(() => expect(stopAttempts).toBe(1));
+    await settleTimers();
+    expect(states.at(-1)?.status).toBe("streaming");
+    controller.stop();
+
+    await vi.waitFor(() =>
+      expect(stopAttempts, "the second Stop press never reaches the coach").toBe(2),
+    );
+    await submission;
+    expect(states.at(-1)?.messages.at(-1)).toMatchObject({ delivery: "interrupted" });
+  });
+
   it("saves a draft again when a new connection opens after its save failed, then clears the error", async () => {
     let attempt = 0;
     const saveText = vi.fn(async (_text: string) => {
