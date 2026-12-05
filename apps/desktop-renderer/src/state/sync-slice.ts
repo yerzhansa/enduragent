@@ -19,9 +19,12 @@ export interface SyncSlice {
   readonly sync: ManualSyncViewState;
   readonly syncActions: SyncActions | null;
   readonly intervalsSignInRejected: boolean;
+  readonly intervalsSignInRequested: boolean;
   setSync: (next: ManualSyncViewState) => void;
   bindSyncActions: (actions: SyncActions | null) => void;
   setIntervalsSignInRejected: (rejected: boolean) => void;
+  requestIntervalsSignIn: () => void;
+  consumeIntervalsSignInRequest: () => void;
 }
 
 export function intervalsSignInNeedsRenewal(
@@ -33,10 +36,19 @@ export function intervalsSignInNeedsRenewal(
   );
 }
 
-export const createSyncSlice: StateCreator<EnduragentState, [], [], SyncSlice> = (set) => ({
+export function intervalsPastedKeyRetired(state: Pick<EnduragentState, "onboarding">): boolean {
+  const wizard = state.onboarding.wizard;
+  return (
+    wizard.credentialStatus["intervals-icu"] === "configured" &&
+    wizard.credentialRuntimeStatus["intervals-icu"] === "retired"
+  );
+}
+
+export const createSyncSlice: StateCreator<EnduragentState, [], [], SyncSlice> = (set, get) => ({
   sync: IDLE_MANUAL_SYNC,
   syncActions: null,
   intervalsSignInRejected: false,
+  intervalsSignInRequested: false,
   setSync(next) {
     set({ sync: next });
   },
@@ -45,5 +57,12 @@ export const createSyncSlice: StateCreator<EnduragentState, [], [], SyncSlice> =
   },
   setIntervalsSignInRejected(rejected) {
     set({ intervalsSignInRejected: rejected });
+  },
+  requestIntervalsSignIn() {
+    get().setActiveView("settings");
+    if (get().activeView === "settings") set({ intervalsSignInRequested: true });
+  },
+  consumeIntervalsSignInRequest() {
+    if (get().intervalsSignInRequested) set({ intervalsSignInRequested: false });
   },
 });

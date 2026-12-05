@@ -5,6 +5,7 @@ import {
   type CoachDecisionAnswer,
   type CoachDecisionReadModel,
   type PlanChangeIntent,
+  type PlanChangeIntervals,
   type PlanChangeRequest,
   type PlanCreationAnswerInput,
   type PlanCreationAnswerSummary,
@@ -267,6 +268,7 @@ export interface ChatController {
   retryPlanCreationLoad(): void;
   refreshPlanCreation(): void;
   requestPlanLibraryFocus(target: "change"): void;
+  openPlanCreation(): Promise<boolean>;
   startPlanCreation(): Promise<void>;
   answerPlanCreation(answer: PlanCreationAnswerInput): Promise<void>;
   buildPlanCreationDraft(): Promise<void>;
@@ -334,7 +336,8 @@ export function sendStopRequest(
 ): void {
   void (async () => {
     try {
-      await client.call("stopChat", { chatId: DESKTOP_CHAT_ID, turnId });
+      const { stopped } = await client.call("stopChat", { chatId: DESKTOP_CHAT_ID, turnId });
+      if (!stopped) onFailure();
     } catch {
       console.error("desktop-chat-stop-chat-failed");
       onFailure();
@@ -435,6 +438,37 @@ export function planChangeApplyRejectionCopy(reason: string): string {
     return "This preview is no longer pending. Training is unchanged.";
   }
   return "This Change could not be applied. Training and the pending preview are unchanged.";
+}
+
+const LIBRARY_REFRESHING_REJECTIONS: ReadonlySet<string> = new Set([
+  "stale-version",
+  "not-pending",
+  "race-window",
+  "ftp-sources-changed",
+  "event-source-changed",
+  "day-changed",
+  "not-eligible",
+]);
+
+export function planChangeRejectionRefreshesLibrary(reason: string): boolean {
+  return LIBRARY_REFRESHING_REJECTIONS.has(reason);
+}
+
+export function planChangeAppliedCopy(intervals: PlanChangeIntervals): string {
+  switch (intervals) {
+    case "written":
+      return "Change applied. intervals.icu has it now.";
+    case "written-later-weeks":
+      return "Change applied. intervals.icu has it for the weeks already sent; later weeks get it when they go out.";
+    case "later-weeks":
+      return "Change applied to your Plan. It goes to intervals.icu when its Training Week goes out.";
+    case "waiting":
+      return "Change applied to your Plan. It is not on intervals.icu yet.";
+    case "not-connected":
+      return "Change applied to your Plan. intervals.icu is not connected, so nothing was sent.";
+    case "unchanged":
+      return "Change applied to your Plan. Nothing on intervals.icu changed.";
+  }
 }
 
 export function planCreationBuildRejectionCopy(reason: string): string {

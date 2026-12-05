@@ -6,6 +6,7 @@ import type { EventInput, Result } from "intervals-icu-api";
 import type { PreparedChange } from "@enduragent/engine";
 import {
   openWorkoutChangeSets,
+  type WorkoutChangeSetDecision,
   type WorkoutChangeSets,
 } from "../src/workout-change-sets/service.js";
 import type { CalendarClient } from "../src/workout-change-sets/calendar.js";
@@ -104,11 +105,16 @@ function calendar() {
     },
   };
 }
-async function setup() {
+async function setup(onDecision?: (decision: WorkoutChangeSetDecision) => void) {
   const dataDir = await mkdtemp(join(tmpdir(), "workout-batch-"));
   roots.push(dataDir);
   const fake = calendar();
-  const service = await openWorkoutChangeSets({ dataDir, client: fake.client, timezone: "UTC" });
+  const service = await openWorkoutChangeSets({
+    dataDir,
+    client: fake.client,
+    timezone: "UTC",
+    onDecision,
+  });
   services.push(service);
   return { dataDir, fake, service };
 }
@@ -1770,5 +1776,46 @@ describe("durable workout change sets", () => {
     expect(outcome?.text).toContain("All reviewed changes are complete");
     expect(outcome?.text).toContain("Easy ride");
     expect(fake.writes).toHaveLength(1);
+  });
+});
+
+describe("workout change set decisions for usage events", () => {
+  it("reports an approval once with its workout count", async () => {
+    const decisions: WorkoutChangeSetDecision[] = [];
+    const { service } = await setup((decision) => decisions.push(decision));
+    const { control } = await prepare(service, [add, { ...add, name: "Second ride" }]);
+    expect((await approve(service, control.token)).kind).toBe("completed");
+    expect((await approve(service, control.token)).kind).toBe("invalid-action");
+    expect(decisions).toEqual([{ decision: "approved", workoutCount: 2 }]);
+  });
+
+  it("reports a rejection with its workout count", async () => {
+    const decisions: WorkoutChangeSetDecision[] = [];
+    const { service } = await setup((decision) => decisions.push(decision));
+    const { control } = await prepare(service, [add]);
+    const outcome = await service.resolve({
+      chatId: "chat",
+      language: "en",
+      action: { kind: "cancel", token: control.token },
+    });
+    expect(outcome.kind).toBe("canceled");
+    expect(decisions).toEqual([{ decision: "rejected", workoutCount: 1 }]);
+  });
+
+  it("does not count a retry of the remaining workouts as a second decision", async () => {
+    const decisions: WorkoutChangeSetDecision[] = [];
+    const { service, fake } = await setup((decision) => decisions.push(decision));
+    const { control } = await prepare(service, [add, { ...add, name: "Second ride" }]);
+    fake.fail("reject", 2);
+    expect((await approve(service, control.token)).kind).toBe("partial");
+    const retry = await service.review({ chatId: "chat", language: "en" });
+    if (!retry || retry.handle === null) throw new Error("Missing retry");
+    const retryControl = await service.acknowledgeDelivery({
+      chatId: "chat",
+      delivery: retry.handle,
+    });
+    if (!retryControl) throw new Error("Missing retry approval");
+    await approve(service, retryControl.token, "retry-remaining");
+    expect(decisions).toEqual([{ decision: "approved", workoutCount: 2 }]);
   });
 });

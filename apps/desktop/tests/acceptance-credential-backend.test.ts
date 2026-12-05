@@ -3,8 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  acceptanceCredentialBackendForApp,
   createAcceptanceKeychainTransport,
   resolveAcceptanceCredentialBackend,
+  seedAcceptanceCredentials,
 } from "../src/main/acceptance-credential-backend.js";
 
 const appPath = "/Applications/Enduragent Telegram Acceptance.app/Contents/Resources/app.asar";
@@ -127,6 +129,64 @@ describe("acceptance credential backend eligibility", () => {
         },
       }),
     ).toBeUndefined();
+  });
+});
+
+describe("acceptance legacy Intervals key seed", () => {
+  const LEGACY = "k".repeat(32);
+  const app = {
+    isPackaged: false,
+    getName: () => "Enduragent",
+    getAppPath: () => "/tmp/acceptance-app",
+    getPath: () => "/tmp/acceptance-user-data",
+  };
+
+  function backendFor(input: {
+    readonly hidden?: boolean;
+    readonly backend?: string;
+    readonly legacyKey?: string;
+  }) {
+    return acceptanceCredentialBackendForApp({
+      app,
+      hidden: input.hidden ?? true,
+      environment: {
+        ENDURAGENT_ACCEPTANCE_CREDENTIAL_BACKEND: input.backend ?? "memory",
+        ENDURAGENT_DISPOSABLE_SAFE_STORAGE_CONTEXT: "1",
+        ENDURAGENT_ACCEPTANCE_LEGACY_INTERVALS_KEY: input.legacyKey,
+      },
+    });
+  }
+
+  it("carries a pasted-key shaped value on a hidden memory backend", () => {
+    expect(backendFor({ legacyKey: LEGACY })?.legacyIntervalsKey).toBe(LEGACY);
+  });
+
+  it.each([
+    ["a visible window", { hidden: false, legacyKey: LEGACY }],
+    ["no acceptance backend", { backend: "none", legacyKey: LEGACY }],
+    ["no value", {}],
+    ["an empty value", { legacyKey: " " }],
+    ["a browser sign-in value", { legacyKey: "intervals-oauth:fixture-token" }],
+  ] as const)("carries nothing with %s", (_case, input) => {
+    expect(backendFor(input)?.legacyIntervalsKey).toBeUndefined();
+  });
+
+  it("stores the pasted key without applying it, and nothing without one", async () => {
+    const writeCredential = vi.fn(async () => ({
+      slot: "intervals-icu" as const,
+      status: "configured" as const,
+      runtimeReady: false,
+    }));
+
+    await seedAcceptanceCredentials(backendFor({}), { writeCredential });
+    await seedAcceptanceCredentials(undefined, { writeCredential });
+    expect(writeCredential).not.toHaveBeenCalled();
+
+    await seedAcceptanceCredentials(backendFor({ legacyKey: LEGACY }), { writeCredential });
+    expect(writeCredential).toHaveBeenCalledExactlyOnceWith(
+      { slot: "intervals-icu", value: LEGACY },
+      { activate: false },
+    );
   });
 });
 

@@ -1,5 +1,15 @@
 # @enduragent/sync-file-import
 
+## 0.0.9
+
+### Patch Changes
+
+- Updated dependencies [3913ace]
+- Updated dependencies [0b75ad8]
+- Updated dependencies [c5772a1]
+- Updated dependencies [3ee5d21]
+  - @enduragent/kernel@0.3.1
+
 ## 0.0.8
 
 ### Patch Changes

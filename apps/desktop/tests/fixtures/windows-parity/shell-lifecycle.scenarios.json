@@ -29,7 +29,7 @@
       "expected": "A losing Windows launch exits before desktop bootstrap, while its activation is relayed to restore, show, and focus the resident main window; early duplicate activations coalesce once.",
       "automation": "deterministic",
       "tests": [
-        "apps/desktop/tests/desktop-lifecycle.test.ts > restores, shows, and focuses the resident window for a second launch",
+        "apps/desktop/tests/main-window-reopen.test.ts > restores, shows, and focuses a live window without reloading its page",
         "apps/desktop/tests/desktop-lifecycle.test.ts > coalesces early Windows activation and presents every later second launch",
         "apps/desktop/tests/residency.test.ts > keeps the production failure adapter closed and gates the loser before bootstrap"
       ]

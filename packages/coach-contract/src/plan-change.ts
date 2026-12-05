@@ -5,6 +5,7 @@ import {
   answerCheckResultSchema,
   pendingAnswerCheckSchema,
 } from "./answer-check.js";
+import { PlanChangeIntervalsSchema } from "./plan-change-intervals.js";
 import { TrainingExportCivilDateSchema } from "./training-export.js";
 import {
   PlanCloseRpcParamsSchema,
@@ -489,10 +490,22 @@ export const PlanChangeApplyResultSchema = z.discriminatedUnion("status", [
 ]);
 export type PlanChangeApplyResult = z.infer<typeof PlanChangeApplyResultSchema>;
 
+const [AppliedSchema, CancelledSchema, RejectedSchema] = PlanChangeApplyResultSchema.options;
+export const PlanChangeApplyRpcResultSchema = z.discriminatedUnion("status", [
+  AppliedSchema.extend({ intervals: PlanChangeIntervalsSchema }).strict(),
+  CancelledSchema,
+  RejectedSchema,
+]);
+export type PlanChangeApplyRpcResult = z.infer<typeof PlanChangeApplyRpcResultSchema>;
+
 export interface PlanChangeOperations {
   "plan_change.preview"(
     request: PlanChangePreviewRpcParams,
     onEvent?: (event: PlanChangeCheckProgress) => void,
   ): Promise<PlanChangePreviewResult>;
   "plan_change.apply"(request: PlanChangeApplyRpcParams): Promise<PlanChangeApplyResult>;
+}
+
+export interface PlanChangeRpcOperations extends Pick<PlanChangeOperations, "plan_change.preview"> {
+  "plan_change.apply"(request: PlanChangeApplyRpcParams): Promise<PlanChangeApplyRpcResult>;
 }

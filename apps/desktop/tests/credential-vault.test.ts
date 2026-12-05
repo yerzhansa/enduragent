@@ -24,9 +24,11 @@ import {
   CREDENTIAL_FILE_MODE,
   CredentialRuntimeRefusal,
   createCredentialVault,
+  failAppliedCredentialRuntimeStates,
   markUnselectedModelCredentialsInactive,
   replaceCredentialRuntimeStates,
   type CredentialEncryptionPort,
+  type CredentialRuntimeStateMap,
   type CredentialVaultMutation,
   type StoredCredentialRead,
 } from "../src/main/credential-vault.js";
@@ -1446,7 +1448,10 @@ describe("desktop credential vault", () => {
       applyCredential: vi.fn(async () => {}),
       clearCredential: vi.fn(async () => "managed-by-environment" as const),
     });
-    await vault.writeCredential({ slot: "intervals-icu", value: randomUUID() });
+    await vault.writeCredential({
+      slot: "intervals-icu",
+      value: `intervals-oauth:${randomUUID()}`,
+    });
 
     await expect(vault.deleteCredential("intervals-icu")).resolves.toEqual({
       slot: "intervals-icu",
@@ -1746,6 +1751,145 @@ describe("desktop credential vault", () => {
     expect(applied).toContain("google");
   });
 
+  it("refuses to activate a pasted Intervals key without touching storage", async () => {
+    const root = await temporaryRoot();
+    const applyCredential = vi.fn(async () => {});
+    const vault = createCredentialVault({ root, encryption: encryption(), applyCredential });
+
+    for (const behavior of [undefined, { rollbackOnRuntimeRefusal: true }]) {
+      await expect(
+        vault.writeCredential({ slot: "intervals-icu", value: "synthetic-pasted-key" }, behavior),
+      ).resolves.toEqual({ slot: "intervals-icu", status: "refused", reason: "invalid-input" });
+    }
+    expect(applyCredential).not.toHaveBeenCalled();
+    await expect(lstat(root)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("keeps a stored pasted Intervals key retired across replay and retry", async () => {
+    const root = await temporaryRoot();
+    const encryptionPort = encryption();
+    const applyCredential = vi.fn(async () => {});
+    const reapplyCredential = vi.fn(async () => "active" as const);
+    const vault = createCredentialVault({
+      root,
+      encryption: encryptionPort,
+      applyCredential,
+      reapplyCredential,
+    });
+
+    await expect(
+      vault.writeCredential(
+        { slot: "intervals-icu", value: "synthetic-pasted-key" },
+        { activate: false },
+      ),
+    ).resolves.toEqual({ slot: "intervals-icu", status: "configured", runtimeReady: false });
+    const retired = { slot: "intervals-icu", state: "configured", runtimeState: "retired" };
+    await expect(vault.credentialStatuses()).resolves.toContainEqual(retired);
+
+    await vault.reapplyConfigured();
+    await vault.retryFailed();
+
+    expect(applyCredential).not.toHaveBeenCalled();
+    expect(reapplyCredential).not.toHaveBeenCalled();
+    await expect(vault.credentialStatuses()).resolves.toContainEqual(retired);
+    expect(encryptionPort.decryptString(await readFile(join(root, "intervals-icu.bin")))).toBe(
+      "synthetic-pasted-key",
+    );
+  });
+
+  it("keeps a pasted Intervals key retired when the Coach stops, and retry leaves it retired", async () => {
+    const root = await temporaryRoot();
+    const runtimeState: CredentialRuntimeStateMap = new Map();
+    const applyCredential = vi.fn(async () => {});
+    const vault = createCredentialVault({
+      root,
+      encryption: encryption(),
+      runtimeState,
+      applyCredential,
+    });
+    await vault.writeCredential({ slot: "anthropic", value: randomUUID() });
+    await vault.writeCredential(
+      { slot: "intervals-icu", value: "synthetic-pasted-key" },
+      { activate: false },
+    );
+
+    failAppliedCredentialRuntimeStates(runtimeState);
+
+    expect(runtimeState.get("anthropic")).toBe("failed");
+    expect(runtimeState.get("intervals-icu")).toBe("retired");
+
+    runtimeState.set("intervals-icu", "failed");
+    await vault.retryFailed();
+    await expect(vault.credentialStatuses()).resolves.toContainEqual({
+      slot: "intervals-icu",
+      state: "configured",
+      runtimeState: "retired",
+    });
+    expect(applyCredential).toHaveBeenCalledTimes(2);
+  });
+
+  it("replaces a retired pasted Intervals key when sign-in completes", async () => {
+    const root = await temporaryRoot();
+    const encryptionPort = encryption();
+    const applyCredential = vi.fn(async () => {});
+    const vault = createCredentialVault({ root, encryption: encryptionPort, applyCredential });
+    await vault.writeCredential(
+      { slot: "intervals-icu", value: "synthetic-pasted-key" },
+      { activate: false },
+    );
+
+    await expect(
+      vault.writeCredential(
+        { slot: "intervals-icu", value: "intervals-oauth:fixture-token" },
+        { rollbackOnRuntimeRefusal: true },
+      ),
+    ).resolves.toEqual({ slot: "intervals-icu", status: "configured", runtimeReady: true });
+
+    expect(applyCredential.mock.calls).toEqual([
+      ["intervals-icu", "intervals-oauth:fixture-token"],
+    ]);
+    expect(encryptionPort.decryptString(await readFile(join(root, "intervals-icu.bin")))).toBe(
+      "intervals-oauth:fixture-token",
+    );
+    await expect(vault.credentialStatuses()).resolves.toContainEqual({
+      slot: "intervals-icu",
+      state: "configured",
+      runtimeState: "active",
+    });
+  });
+
+  it("restores a retired pasted Intervals key when the runtime refuses the sign-in", async () => {
+    const root = await temporaryRoot();
+    const encryptionPort = encryption();
+    const vault = createCredentialVault({
+      root,
+      encryption: encryptionPort,
+      applyCredential: vi.fn(async () => {
+        throw new CredentialRuntimeRefusal("ownership-unavailable");
+      }),
+    });
+    await vault.writeCredential(
+      { slot: "intervals-icu", value: "synthetic-pasted-key" },
+      { activate: false },
+    );
+
+    await expect(
+      vault.writeCredential(
+        { slot: "intervals-icu", value: "intervals-oauth:fixture-token" },
+        { rollbackOnRuntimeRefusal: true },
+      ),
+    ).resolves.toMatchObject({ slot: "intervals-icu", status: "refused" });
+
+    expect(encryptionPort.decryptString(await readFile(join(root, "intervals-icu.bin")))).toBe(
+      "synthetic-pasted-key",
+    );
+    await expect(vault.credentialStatuses()).resolves.toContainEqual({
+      slot: "intervals-icu",
+      state: "configured",
+      runtimeState: "retired",
+    });
+  });
+
   it("keeps a legacy write stored when runtime returns a structured refusal", async () => {
     const root = await temporaryRoot();
     const encryptionPort = encryption();
@@ -1758,14 +1902,14 @@ describe("desktop credential vault", () => {
     });
 
     await expect(
-      vault.writeCredential({ slot: "intervals-icu", value: "synthetic-intervals-key" }),
+      vault.writeCredential({ slot: "intervals-icu", value: "intervals-oauth:synthetic-token" }),
     ).resolves.toEqual({
       slot: "intervals-icu",
       status: "configured",
       runtimeReady: false,
     });
     expect(encryptionPort.decryptString(await readFile(join(root, "intervals-icu.bin")))).toBe(
-      "synthetic-intervals-key",
+      "intervals-oauth:synthetic-token",
     );
     await expect(vault.credentialStatuses()).resolves.toContainEqual({
       slot: "intervals-icu",
@@ -1788,7 +1932,7 @@ describe("desktop credential vault", () => {
 
     await expect(
       vault.writeCredential(
-        { slot: "intervals-icu", value: "synthetic-intervals-key" },
+        { slot: "intervals-icu", value: "intervals-oauth:synthetic-token" },
         { verificationApproval: VERIFICATION_APPROVAL },
       ),
     ).resolves.toEqual({
@@ -1798,13 +1942,13 @@ describe("desktop credential vault", () => {
     });
     expect(applyCredential).toHaveBeenCalledWith(
       "intervals-icu",
-      "synthetic-intervals-key",
+      "intervals-oauth:synthetic-token",
       undefined,
       undefined,
       VERIFICATION_APPROVAL,
     );
     const persisted = await readFile(join(root, "intervals-icu.bin"));
-    expect(encryptionPort.decryptString(persisted)).toBe("synthetic-intervals-key");
+    expect(encryptionPort.decryptString(persisted)).toBe("intervals-oauth:synthetic-token");
     expect(persisted.includes(Buffer.from(VERIFICATION_APPROVAL))).toBe(false);
     expect(JSON.stringify(await vault.credentialStatuses())).not.toContain(VERIFICATION_APPROVAL);
 
@@ -1812,9 +1956,11 @@ describe("desktop credential vault", () => {
     await vault.reapplyConfigured();
 
     expect(applyCredential).not.toHaveBeenCalled();
-    expect(reapplyCredential).toHaveBeenCalledWith("intervals-icu", "synthetic-intervals-key", [
+    expect(reapplyCredential).toHaveBeenCalledWith(
       "intervals-icu",
-    ]);
+      "intervals-oauth:synthetic-token",
+      ["intervals-icu"],
+    );
     expect(JSON.stringify(reapplyCredential.mock.calls)).not.toContain(VERIFICATION_APPROVAL);
   });
 
@@ -1825,7 +1971,7 @@ describe("desktop credential vault", () => {
 
     await expect(
       vault.writeCredential(
-        { slot: "intervals-icu", value: "synthetic-intervals-key" },
+        { slot: "intervals-icu", value: "intervals-oauth:synthetic-token" },
         { rollbackOnRuntimeRefusal: true },
       ),
     ).resolves.toEqual({
@@ -1833,7 +1979,9 @@ describe("desktop credential vault", () => {
       status: "configured",
       runtimeReady: true,
     });
-    expect(applyCredential.mock.calls).toEqual([["intervals-icu", "synthetic-intervals-key"]]);
+    expect(applyCredential.mock.calls).toEqual([
+      ["intervals-icu", "intervals-oauth:synthetic-token"],
+    ]);
   });
 
   it("refuses approval data outside an explicit Intervals activation", async () => {
@@ -1849,7 +1997,7 @@ describe("desktop credential vault", () => {
     ).resolves.toEqual({ slot: "anthropic", status: "refused", reason: "invalid-input" });
     await expect(
       vault.writeCredential(
-        { slot: "intervals-icu", value: "synthetic-intervals-key" },
+        { slot: "intervals-icu", value: "intervals-oauth:synthetic-token" },
         { activate: false, verificationApproval: VERIFICATION_APPROVAL },
       ),
     ).resolves.toEqual({ slot: "intervals-icu", status: "refused", reason: "invalid-input" });

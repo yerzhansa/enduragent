@@ -37,7 +37,7 @@ import {
   type GetPlanningReadModelRpcResult,
   type PlanCreationCardModel,
   type PlanCreationOperations,
-  type PlanChangeOperations,
+  type PlanChangeRpcOperations,
   type PlanningReadOperations,
   type SpendSummary,
   type TelegramControlSnapshot,
@@ -119,7 +119,7 @@ const completedDecision = {
 const operations: CoachOperations &
   PlanningReadOperations &
   PlanCreationOperations &
-  PlanChangeOperations = {
+  PlanChangeRpcOperations = {
   ...planCreationOperationStubs,
   exportTrainingFile: async () => ({
     status: "exported",
@@ -2411,11 +2411,11 @@ describe.skipIf(!hasLoopback)("authenticated RPC projection", () => {
       closedAt: 904_953_600_000,
       cleanupJobId: "01J00000000000000000000002",
     }));
-    const previewPlanChange = vi.fn<PlanChangeOperations["plan_change.preview"]>(async () => ({
+    const previewPlanChange = vi.fn<PlanChangeRpcOperations["plan_change.preview"]>(async () => ({
       status: "rejected",
       reason: "no-active-plan",
     }));
-    const applyPlanChange = vi.fn<PlanChangeOperations["plan_change.apply"]>(async () => ({
+    const applyPlanChange = vi.fn<PlanChangeRpcOperations["plan_change.apply"]>(async () => ({
       status: "rejected",
       reason: "no-active-plan",
     }));

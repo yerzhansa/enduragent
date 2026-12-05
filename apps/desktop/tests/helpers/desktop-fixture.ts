@@ -10,7 +10,7 @@ import {
   ListPlansResultSchema,
   PlanCloseResultSchema,
   PlanChangePreviewResultSchema,
-  PlanChangeApplyResultSchema,
+  PlanChangeApplyRpcResultSchema,
   PlanCalendarRpcResultSchema,
   type PlanCalendarRpcService,
 } from "@enduragent/coach-contract";
@@ -20,7 +20,7 @@ import type {
   SpendOperations,
   OperationProgressEvent,
   PlanCreationOperations,
-  PlanChangeOperations,
+  PlanChangeRpcOperations,
   PlanningReadOperations,
   PlanningRequestOperations,
   TelegramControlSnapshot,
@@ -418,7 +418,7 @@ export async function launchDesktopFixture(input: {
     PlanningReadOperations &
     PlanningRequestOperations &
     PlanCreationOperations &
-    PlanChangeOperations &
+    PlanChangeRpcOperations &
     PlanCalendarRpcService = {
     async importFiles(request, onEvent) {
       const frames = await invoke("importFiles", request);
@@ -585,7 +585,7 @@ export async function launchDesktopFixture(input: {
       );
     },
     async "plan_change.apply"(request) {
-      return PlanChangeApplyResultSchema.parse(
+      return PlanChangeApplyRpcResultSchema.parse(
         finalFrame(await invoke("plan_change.apply", request)),
       );
     },

@@ -354,6 +354,10 @@
           "valueWatts_other": "{{part}} {{count}} vatios"
         },
         "noteLine": "La posición y el tiempo oficial no están en el archivo de la salida. Añádelos a tu nota si quieres que el entrenador los conozca."
+      },
+      "legacyKey": {
+        "body": "La sincronización está en pausa: las claves de API pegadas ya no funcionan. Inicia sesión con {{intervals}} para seguir sincronizando. Tus salidas y revisiones se quedan aquí.",
+        "signIn": "Iniciar sesión"
       }
     }
   },
@@ -394,6 +398,40 @@
       "unavailable": "Preferencia de idioma no disponible"
     },
     "preferences": "Preferencias",
+    "privacy": {
+      "bot": "El interruptor también se aplica al bot de Telegram que ejecuta esta aplicación.",
+      "more": "Lista completa en la página de privacidad",
+      "never": {
+        "keys": "Claves de API, tokens de inicio de sesión o contraseñas",
+        "messages": "Lo que tú o el entrenador escribís",
+        "name": "Tu nombre o tu correo electrónico. No existe ninguna cuenta de {{product}}.",
+        "plan": "Tu plan",
+        "title": "Nunca se envía",
+        "training": "Tus salidas, potencia, frecuencia cardiaca u otros datos de entrenamiento"
+      },
+      "sent": {
+        "checkIn": "Una vez al día, incluso con este interruptor desactivado: una señal con la versión de la aplicación, tu OS y un ID aleatorio",
+        "fields": "Con cada uno de estos datos: un ID de instalación aleatorio, la versión de la aplicación, tu OS y tu país",
+        "freeModel": "Cuándo se ofrece un modelo gratuito y cuándo se usa",
+        "ip": "Tu país se obtiene de tu dirección IP. Nuestro servidor la lee y luego borra la IP.",
+        "messages": "Cuántos mensajes envías, nunca lo que dicen",
+        "pages": "Cuándo se abre la aplicación y qué páginas abres",
+        "replies": "Por cada respuesta del entrenador: el proveedor y el modelo, su longitud en tokens, cuánto tardó y si terminó",
+        "steps": "Cuándo conectas un proveedor de IA o intervals.icu, inicias un chat, creas un plan, apruebas o rechazas cambios de entrenamientos, o abres Revisión de actividades",
+        "telegram": "Cuando conectas, vinculas o quitas un bot de Telegram, y qué comandos del bot usas, nunca lo que escribes después",
+        "title": "Qué enviamos"
+      },
+      "title": "Privacidad",
+      "usage": {
+        "managed": "Desactivado porque {{variable}} está definida en este ordenador. Solo se sigue enviando una señal diaria. Cámbialo fuera de {{product}}.",
+        "managedNoCheckIn": "Desactivado porque {{variable}} está definida en este ordenador. La señal diaria también está desactivada ({{checkInVariable}}). Cámbialo fuera de {{product}}.",
+        "off": "Desactivado. Solo se sigue enviando una señal diaria: la versión de la aplicación, tu OS y un ID aleatorio.",
+        "offNoCheckIn": "Desactivado. La señal diaria también está desactivada ({{variable}}).",
+        "on": "Recuentos anónimos que nos muestran qué mejorar.",
+        "title": "Compartir datos de uso"
+      },
+      "where": "Los datos pasan por nuestro servidor hasta PostHog, en EE. UU."
+    },
     "units": {
       "detail": "La distancia y la masa corporal siguen este ajuste. La relación potencia-peso en ciclismo se mantiene en W/kg.",
       "displayUnits": "Unidades de visualización",
@@ -1117,7 +1155,7 @@
       "trainingDataRequired": "Conecta {{intervalsLower}} o importa al menos un archivo de salida.",
       "unsafeBackend": "La aplicación no puede guardar esa clave de forma segura con el sistema de almacenamiento actual."
     },
-    "footerNote": "Todo se queda en {{computer}}.",
+    "footerNote": "Tus datos de entrenamiento se quedan en {{computer}}.",
     "heading": "Pon en marcha tu entrenador antes de chatear",
     "import": {
       "available": "Importación a la biblioteca local: {{imported}} importados. {{quarantined}} en cuarentena. El entrenador puede acceder a las actividades y a sus series de datos.",
@@ -1212,7 +1250,8 @@
         "missing": "Conecta o importa archivos de salidas.",
         "notWorking": "Sesión iniciada, pero aún no funciona",
         "rejected": "{{intervals}} ya no acepta el inicio de sesión. Vuelve a iniciar sesión para seguir sincronizando.",
-        "savedRides": "Salidas guardadas en {{computer}} · conecta para sincronizar las nuevas"
+        "savedRides": "Salidas guardadas en {{computer}} · conecta para sincronizar las nuevas",
+        "legacyKey": "Inicia sesión con {{intervals}} para seguir sincronizando. Tus salidas se quedan en {{computer}}."
       },
       "tooltip": {
         "body": "Un sitio de entrenamiento gratuito que ya contiene tus salidas. {{product}} las lee desde allí en lugar de comunicarse directamente con el proveedor de tu reloj o ciclocomputador. Necesitas una cuenta gratuita con tu reloj o ciclocomputador conectado; después, inicia sesión aquí.",
@@ -1223,7 +1262,29 @@
       },
       "waiting": "Esperando al navegador…",
       "waitingHint": "Termina en tu navegador. {{product}} continuará por sí solo cuando autorices el acceso.",
-      "signInAgain": "Volver a iniciar sesión"
+      "signInAgain": "Volver a iniciar sesión",
+      "signInShort": "Iniciar sesión",
+      "legacyTitle": "Inicia sesión para seguir sincronizando",
+      "legacyHint": "{{product}} ya no sincroniza con una clave de API pegada. Inicia sesión con {{intervals}} en su lugar. Tus salidas, planes, revisiones y notas se quedan en {{computer}}.",
+      "signInAgainTitle": "Volver a iniciar sesión en {{intervals}}",
+      "disclosure": {
+        "title": "Qué hace {{product}} con {{intervals}}",
+        "reads": "Lee tus salidas, datos de bienestar, calendario y ajustes deportivos, como el FTP y las zonas.",
+        "writes": "Solo escribe los entrenamientos que apruebas y un FTP que confirmas.",
+        "ai": "Envía los datos de entrenamiento que necesita una respuesta a la IA que hace funcionar tu entrenador, según las condiciones de ese servicio. {{product}} nunca usa tus datos para entrenar IA.",
+        "keeps": "Mantiene tus salidas en {{computer}}. Desconecta aquí cuando quieras o quita el acceso de {{product}} en tus ajustes de {{intervals}}.",
+        "privacy": "Política de privacidad"
+      }
+    },
+    "usage": {
+      "details": "Qué enviamos",
+      "later": "Puedes cambiarlo cuando quieras en Ajustes › Privacidad.",
+      "managed": "Los datos de uso están desactivados porque {{variable}} está definida en este ordenador.",
+      "notice": "{{product}} envía datos de uso anónimos, como qué páginas abres, para que podamos ver qué mejorar. Nunca envía tus mensajes, tu plan, tus salidas ni tus claves.",
+      "off": "Los datos de uso están desactivados. Solo se sigue enviando una señal diaria: la versión de la aplicación, tu OS y un ID aleatorio.",
+      "offNoCheckIn": "Los datos de uso están desactivados. La señal diaria también está desactivada ({{variable}}).",
+      "turnOff": "Desactivar",
+      "turnOn": "Volver a activar"
     }
   },
   "shell": {
@@ -1255,7 +1316,8 @@
         "now": "Sincronizar ahora",
         "retry": "Intentar de nuevo",
         "unavailable": "Sincronización no disponible",
-        "signInAgain": "Volver a iniciar sesión"
+        "signInAgain": "Volver a iniciar sesión",
+        "signIn": "Iniciar sesión"
       },
       "ariaLabel": "{{action}} · {{headline}}",
       "ariaLabelDetail": "{{action}} · {{headline}} · {{detail}}",
@@ -1266,7 +1328,8 @@
         "synced": "Datos de entrenamiento sincronizados",
         "syncing": "Sincronizando",
         "unavailable": "Datos de entrenamiento no disponibles",
-        "signInRejected": "{{intervals}} necesita que vuelvas a iniciar sesión"
+        "signInRejected": "{{intervals}} necesita que vuelvas a iniciar sesión",
+        "legacyKey": "Inicia sesión en {{intervals}} para seguir sincronizando"
       },
       "message": {
         "external": "{{message}}",
@@ -1466,6 +1529,8 @@
       "queueRemoveFailure": "No se pudo quitar ese mensaje guardado. Inténtalo de nuevo.",
       "responseFailure": "El entrenador no pudo responder. Inténtalo de nuevo.",
       "responseStopped": "Respuesta detenida. Se conserva la respuesta parcial.",
+      "retryAfterPlanCorrection": "Para reintentar, termina de revisar tu respuesta del plan.",
+      "retryAfterPlanQuestions": "Para reintentar, responde a las preguntas del plan o elige Más tarde.",
       "retryMessage": "Reintentar mensaje",
       "savedChoice": "Elección guardada",
       "working": "El entrenador está trabajando…",
@@ -1500,7 +1565,12 @@
       "evidence": "Datos de apoyo",
       "facts": "Hechos",
       "feedback": {
-        "applied": "Cambio aplicado localmente. El entrenamiento ya coincide con la vista previa confirmada.",
+        "appliedLaterWeeks": "Cambio aplicado a tu plan. Llegará a intervals.icu cuando se envíe su semana de entrenamiento.",
+        "appliedNotConnected": "Cambio aplicado a tu plan. intervals.icu no está conectado, así que no se envió nada.",
+        "appliedUnchanged": "Cambio aplicado a tu plan. No cambió nada en intervals.icu.",
+        "appliedWaiting": "Cambio aplicado a tu plan. Aún no está en intervals.icu.",
+        "appliedWritten": "Cambio aplicado. intervals.icu ya lo tiene.",
+        "appliedWrittenLaterWeeks": "Cambio aplicado. intervals.icu lo tiene para las semanas ya enviadas; las semanas posteriores lo recibirán cuando se envíen.",
         "applyFailed": "No se pudo aplicar este cambio. El entrenamiento y la vista previa pendiente no cambian.",
         "applyUncertain": "No se pudo confirmar el resultado del cambio. El Calendario mostrará el estado actual al actualizarse.",
         "cancelled": "Cambio cancelado. El entrenamiento no cambia; la vista previa permanece en el historial.",
@@ -1869,6 +1939,17 @@
       },
       "label": "Conversación con el entrenador",
       "request": "Solicitud de plan"
+    },
+    "usage": {
+      "body": "Como qué páginas abres, para que podamos ver qué mejorar. Nunca tus mensajes, tu plan, tus salidas ni tus claves.",
+      "details": "Qué enviamos",
+      "later": "Cámbialo cuando quieras en Ajustes › Privacidad.",
+      "off": "Los datos de uso están desactivados. Solo se sigue enviando una señal diaria: la versión de la aplicación, tu OS y un ID aleatorio.",
+      "offNoCheckIn": "Los datos de uso están desactivados. La señal diaria también está desactivada ({{variable}}).",
+      "ok": "Aceptar",
+      "title": "{{product}} ahora envía datos de uso anónimos",
+      "turnOff": "Desactivar",
+      "undo": "Deshacer"
     },
     "view": {
       "closeContext": "Cerrar",
@@ -2495,7 +2576,9 @@
       "unknownCommand": "Comando desconocido: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Uso: {{binaryName}} [command]\n\nComandos:\n  {{setup}}                     Asistente interactivo para crear el archivo de configuración\n  {{version}}                   Mostrar la versión actual\n  {{addSender}}       Autorizar un ID de usuario de {{telegram}} para interactuar con el bot\n  {{removeSender}}    Revocar un ID de usuario de {{telegram}} autorizado previamente\n  {{listSenders}}              Mostrar la lista de usuarios autorizados y las sesiones candidatas conocidas\n  (ninguno)                    Iniciar el agente de entrenamiento (modo {{telegram}} o CLI)\n\nOpciones:\n  {{help}}                    Mostrar esta ayuda",
       "usageUserid": "Uso: {{binaryName}} {{command}} <userId>",
-      "userId": "  ID de usuario: {{capturedId}}"
+      "userId": "  ID de usuario: {{capturedId}}",
+      "usageNotice": "{{displayName}} envía datos de uso anónimos. Nunca el texto del chat ni los datos de entrenamiento. Desactivar: {{telemetryVariable}} o {{doNotTrackVariable}}",
+      "usagePrivacy": "Datos de uso: anónimos, nunca el texto del chat ni los datos de entrenamiento. Desactivar: {{telemetryVariable}} o {{doNotTrackVariable}}. Qué enviamos: {{url}}"
     },
     "update": {
       "installing": "Instalando {{package}}...",
@@ -2724,7 +2807,14 @@
       "sent": "Gracias: hemos recibido tu nota.",
       "tooLong": "Deja tu nota en {{limit}} caracteres o menos. No se ha enviado nada.",
       "usage": "Envía /feedback seguido de tu nota. Ejemplo: /feedback la pantalla del plan es difícil de leer."
-    }
+    },
+    "usage": {
+      "on": "[usage] Los datos de uso anónimos están activados. No se envía texto de mensajes ni datos de entrenamiento. Desactivar: {{telemetryVariable}} o {{doNotTrackVariable}}",
+      "off": "[usage] Los datos de uso están desactivados ({{variable}}). La comprobación diaria de versión sigue activa.",
+      "offNoCheck": "[usage] Los datos de uso están desactivados ({{variable}}). La comprobación diaria de versión también está desactivada ({{checkVariable}}).",
+      "ci": "[usage] Los datos de uso están desactivados en CI."
+    },
+    "welcomeUsage": "Este bot envía datos de uso anónimos a {{product}}, como cuántos mensajes se envían. Nunca lo que escribes, tu plan ni tus salidas. Quien gestiona este bot puede desactivarlo."
   },
   "desktop": {
     "credentials": {

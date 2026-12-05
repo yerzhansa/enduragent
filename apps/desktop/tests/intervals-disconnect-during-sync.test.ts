@@ -27,7 +27,7 @@ import {
 } from "../src/main/credential-vault.js";
 
 const ATHLETE_ID = "synthetic-athlete";
-const API_KEY = "synthetic-intervals-key";
+const API_KEY = "intervals-oauth:synthetic-intervals-token";
 const NOW = Date.UTC(1900, 0, 1);
 const SCALED_DEADLINE_MS = 300;
 

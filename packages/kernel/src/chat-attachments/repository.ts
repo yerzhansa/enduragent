@@ -279,13 +279,10 @@ async function draftCapacity(
 export function createChatAttachmentRepository(
   store: TransactionalStore,
 ): ChatAttachmentRepository {
-  let reservationTail: Promise<void> = Promise.resolve();
+  let reservationTail: Promise<unknown> = Promise.resolve();
   const serializeReservation = <T>(work: () => Promise<T>): Promise<T> => {
-    const result = reservationTail.then(work, work);
-    reservationTail = result.then(
-      () => undefined,
-      () => undefined,
-    );
+    const result = reservationTail.then(work);
+    reservationTail = Promise.allSettled([result]);
     return result;
   };
   return {
@@ -419,7 +416,10 @@ export function createChatAttachmentRepository(
           "INSERT INTO chat_attachment_draft_ref(conversation_id,attachment_id,ordinal) VALUES (?,?,?)",
           [attachment.conversation_id, attachment.id, ordinal],
         );
-        return (await readDraft(store, attachment.conversation_id))!;
+        const draft = await readDraft(store, attachment.conversation_id);
+        if (draft === undefined)
+          throw new ChatAttachmentInvariantError("draft_missing", "attachment draft is missing");
+        return draft;
       });
     },
 
@@ -437,7 +437,7 @@ export function createChatAttachmentRepository(
           [failureCode, updatedAtMs, objectId],
         );
         await store.run(
-          `UPDATE chat_attachment SET status='failed',state_json=?,updated_at_ms=? WHERE object_id=?`,
+          `UPDATE chat_attachment SET status='failed',state_json=?,updated_at_ms=? WHERE object_id=? AND status NOT IN ('imported','sent')`,
           [JSON.stringify({ stage: "storage", failureCode }), updatedAtMs, objectId],
         );
       });

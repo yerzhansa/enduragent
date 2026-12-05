@@ -149,8 +149,8 @@ import {
   PlanChangePreviewResultSchema,
   PlanChangeCheckProgressSchema,
   PlanChangeApplyRpcParamsSchema,
-  PlanChangeApplyResultSchema,
-  type PlanChangeOperations,
+  PlanChangeApplyRpcResultSchema,
+  type PlanChangeRpcOperations,
 } from "./plan-change.js";
 
 export const JsonValueSchema = z.json();
@@ -1294,7 +1294,7 @@ export type CoachRpcService = CoachEngine &
   PlanningReadOperations &
   PlanningRequestOperations &
   PlanCreationOperations &
-  PlanChangeOperations &
+  PlanChangeRpcOperations &
   PlanCalendarRpcService &
   SpendOperations &
   CoachSelfTestOperations &
@@ -2332,7 +2332,7 @@ export const COACH_RPC_METHOD_REGISTRY = {
   "plan_change.apply": {
     wireName: "plan_change.apply",
     requestSchema: PlanChangeApplyRpcParamsSchema,
-    responseSchema: PlanChangeApplyResultSchema,
+    responseSchema: PlanChangeApplyRpcResultSchema,
     eventSchema: NoRpcEventSchema,
   },
 } as const satisfies CoachRpcMethodRegistryShape;

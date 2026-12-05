@@ -122,6 +122,7 @@ import {
   decisionRequestInput,
 } from "./coach-decision-tool.js";
 import { PLAN_REFERENCE_TOOL_NAME, createPlanReferenceTool } from "./plan-reference-tool.js";
+import { turnEndEvents } from "./plan-creation-tool.js";
 import { assembleCoachToolSets, toolSetForChat, type CoachToolSets } from "./coach-tool-sets.js";
 import { traceTurn } from "./turn-trace.js";
 import { attachNativeMediaToCurrentUserMessage } from "../native-media-message.js";
@@ -486,6 +487,7 @@ export class CoachAgent {
       sportTools,
       decisionTool: this.decisionTool,
       planReferenceTool: this.planReferenceTool,
+      planCreation: ports.planCreation,
     });
     ports.onToolsAssembled?.(Object.freeze(Object.keys(this.toolSets.chat)));
   }
@@ -1354,13 +1356,7 @@ export class CoachAgent {
                 });
               }
               if (ctx.planIntake.patch !== null) onPlanIntake?.(ctx.planIntake.patch);
-              if (ctx.planReference.selection !== null) {
-                emitEvent({
-                  type: "plan-reference",
-                  turnId,
-                  selection: ctx.planReference.selection,
-                });
-              }
+              for (const event of turnEndEvents(ctx, turnId)) emitEvent(event);
               if (workoutSession !== undefined) {
                 streamedText = responseText;
                 emitEvent({ type: "text_delta", turnId, delta: responseText });
@@ -2090,30 +2086,30 @@ export class CoachAgent {
       if (decision?.status === "answered" && decision.continuation.status === "pending") {
         throw new Error("Resume the active Coach decision before starting a new conversation.");
       }
-      let memoryFlushed = true;
+      let sessionLoaded = true;
+      let flushPending = false;
       let history: ModelMessage[] = [];
       try {
         ({ messages: history } = this.chatStore.load(chatId));
       } catch (err) {
-        memoryFlushed = false;
+        sessionLoaded = false;
         this.log.warn("Pre-reset session load failed; archiving session anyway", err);
       }
       if (history.length > 0) {
         try {
           await this.flushNewMessages(chatId, history, "explicit-reset");
         } catch (err) {
-          memoryFlushed = false;
+          flushPending = true;
           this.deferUnflushed(chatId, history, 0);
           this.log.warn("Pre-reset memory flush failed; archiving session anyway", err);
         }
       }
-      this.chatStore.resetConversation({
-        chatId,
-        boundaryAt: new Date(this.ports.now()).toISOString(),
-        reason: "explicit-reset",
-      });
+      this.chatStore.resetConversation(
+        { chatId, boundaryAt: new Date(this.ports.now()).toISOString(), reason: "explicit-reset" },
+        { flushPending },
+      );
       this.lastFlushMessageCount.delete(chatId);
-      return { memoryFlushed };
+      return { memoryFlushed: sessionLoaded && !flushPending };
     });
   }
 

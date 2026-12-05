@@ -116,7 +116,7 @@ function harness(reply: PlanCalendarRpcResult | Error, surface = EMPTY_PLAN_CHAN
 
 describe("approving a coach change over a kept intervals.icu edit", () => {
   it("sends the rows it showed, then refreshes the Plan and the Calendar on success", async () => {
-    const test = harness({ status: "change-approved" });
+    const test = harness({ status: "change-approved", intervals: "written" });
     await test.controller.approve("keep-edits");
     expect(test.call).toHaveBeenCalledExactlyOnceWith({
       action: "approve-change",
@@ -129,11 +129,21 @@ describe("approving a coach change over a kept intervals.icu edit", () => {
     expect(test.published[0]).toMatchObject({ busy: true, notice: null, error: null });
     expect(test.state()).toMatchObject({
       busy: false,
-      notice: "Change applied locally. Training now matches the confirmed preview.",
+      notice: "Change applied. intervals.icu has it now.",
       focusRequest: { target: "change", revision: 1 },
     });
     expect(test.libraryChanged).toHaveBeenCalledOnce();
     expect(test.calendarChanged).toHaveBeenCalledOnce();
+  });
+
+  it("says the approved change is not on intervals.icu yet while its write is still pending", async () => {
+    const test = harness({ status: "change-approved", intervals: "waiting" });
+    await test.controller.approve("keep-edits");
+    expect(test.state()).toMatchObject({
+      busy: false,
+      notice: "Change applied to your Plan. It is not on intervals.icu yet.",
+      focusRequest: { target: "change", revision: 1 },
+    });
   });
 
   it("refreshes the card and says so when the Change was updated since it was shown", async () => {
@@ -167,7 +177,7 @@ describe("approving a coach change over a kept intervals.icu edit", () => {
 
   it("ends Chat's Plan Change routing once the approve applies, as Chat's Apply does", async () => {
     const routing = { ...EMPTY_PLAN_CHANGE_SURFACE, open: true, textRouting: true, planId: PLAN };
-    const test = harness({ status: "change-approved" }, routing);
+    const test = harness({ status: "change-approved", intervals: "written" }, routing);
     await test.controller.approve("keep-edits");
     expect(test.state()).toMatchObject({ open: true, planId: PLAN, textRouting: false });
   });
@@ -188,7 +198,7 @@ describe("approving a coach change over a kept intervals.icu edit", () => {
 
   it("does nothing while another Plan Change action is busy", async () => {
     const test = harness(
-      { status: "change-approved" },
+      { status: "change-approved", intervals: "written" },
       { ...EMPTY_PLAN_CHANGE_SURFACE, busy: true },
     );
     await test.controller.approve("replace-edits");
