@@ -63,7 +63,7 @@ export const PlanCalendarLifeHappenedSchema = z
         now: PlanCalendarLifeHappenedNowSchema,
         intervals: PlanChangeIntervalsSchema,
         undo: z.boolean(),
-        keepEasy: KeepEasyWindowSchema.nullable(),
+        keepEasyOffer: KeepEasyWindowSchema.nullable(),
       })
       .strict()
       .nullable(),
@@ -78,3 +78,13 @@ export const PlanCalendarKeepingEasySchema = KeepEasyWindowSchema.extend({
   pendingChangeId: UlidSchema.nullable(),
 }).strict();
 export type PlanCalendarKeepingEasy = z.infer<typeof PlanCalendarKeepingEasySchema>;
+
+export const PlanCalendarWasPlannedSchema = z
+  .object({
+    dateKey: DateKeySchema,
+    planWorkoutId: UlidSchema.nullable(),
+    name: z.string().min(1).max(512),
+    durationS: SecondsSchema,
+  })
+  .strict();
+export type PlanCalendarWasPlanned = z.infer<typeof PlanCalendarWasPlannedSchema>;

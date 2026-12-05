@@ -74,6 +74,7 @@ export {
 } from "./plan-change.js";
 export { PLAN_CHANGE_RACE_WINDOW_DAYS } from "./race-window.js";
 export type {
+  LimitIntent,
   ScheduleIntent,
   ScheduleChangeDiff,
   ScheduleChangeTotals,
@@ -101,7 +102,6 @@ export {
   LIFE_HAPPENED_SHORT_MINUTES,
   applyTodayChange,
   keepEasyWindow,
-  keepEasyWindowValid,
   restoreAfterKeepEasy,
   shortensToday,
   type KeepEasyDiffRow,

@@ -3,7 +3,6 @@ import type { CreationDraft } from "../src/creation-draft-builder.js";
 import {
   applyTodayChange,
   keepEasyWindow,
-  keepEasyWindowValid,
   restoreAfterKeepEasy,
   shortensToday,
 } from "../src/life-happened.js";
@@ -196,15 +195,6 @@ describe("Life happened today", () => {
 describe("Keep it easy until I feel better", () => {
   it("covers tomorrow and the six days after it", () => {
     expect(keepEasyWindow(todayDateKey)).toEqual({ start: "1998-08-25", end: "1998-08-31" });
-    expect(keepEasyWindowValid({ start: "1998-08-25", end: "1998-08-31" }, todayDateKey)).toBe(
-      true,
-    );
-    expect(keepEasyWindowValid({ start: "1998-08-24", end: "1998-08-30" }, todayDateKey)).toBe(
-      false,
-    );
-    expect(keepEasyWindowValid({ start: "1998-08-25", end: "1998-09-01" }, todayDateKey)).toBe(
-      false,
-    );
   });
 
   it("turns only hard rides inside the window into easy rides", () => {

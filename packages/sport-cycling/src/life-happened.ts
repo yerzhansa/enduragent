@@ -1,4 +1,4 @@
-import { addCivilDays, dateKeyFromText } from "@enduragent/kernel/planning";
+import { addCivilDays } from "@enduragent/kernel/planning";
 import { digest, type CreationDraft } from "./creation-draft-builder.js";
 import { civilText } from "./creation-week-sessions.js";
 import { changeResult } from "./plan-change.js";
@@ -28,15 +28,6 @@ export function shortensToday(original: Pick<Workout, "kind" | "minutes">): bool
 export function keepEasyWindow(todayDateKey: number): { start: string; end: string } {
   const start = addCivilDays(todayDateKey, 1);
   return { start: civilText(start), end: civilText(addCivilDays(start, KEEP_EASY_DAYS - 1)) };
-}
-
-export function keepEasyWindowValid(
-  window: { readonly start: string; readonly end: string },
-  todayDateKey: number,
-): boolean {
-  const start = dateKeyFromText(window.start);
-  const end = dateKeyFromText(window.end);
-  return start > todayDateKey && start <= end && end <= addCivilDays(start, KEEP_EASY_DAYS - 1);
 }
 
 function todayVersion(

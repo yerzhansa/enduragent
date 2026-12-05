@@ -9,6 +9,7 @@ import {
   PlanCalendarLifeHappenedParamsSchema,
   PlanCalendarLifeHappenedResultSchemas,
   PlanCalendarLifeHappenedSchema,
+  PlanCalendarWasPlannedSchema,
 } from "./plan-calendar-life-happened.js";
 import { PlanCalendarRaceRoleSchema } from "./plan-calendar-race.js";
 import { PlanChangeIntervalsSchema } from "./plan-change-intervals.js";
@@ -353,6 +354,7 @@ export const PlanCalendarPlanSchema = z
     workouts: z.array(PlanCalendarWorkoutSchema).max(512),
     lifeHappened: PlanCalendarLifeHappenedSchema.nullable(),
     keepingEasy: PlanCalendarKeepingEasySchema.nullable(),
+    wasPlanned: z.array(PlanCalendarWasPlannedSchema).max(512),
   })
   .strict();
 export type PlanCalendarPlan = z.infer<typeof PlanCalendarPlanSchema>;
