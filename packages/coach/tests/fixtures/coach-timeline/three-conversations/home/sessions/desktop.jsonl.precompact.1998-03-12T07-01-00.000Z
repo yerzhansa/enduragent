@@ -1,0 +1,6 @@
+{"role":"user","content":"Morning, slept badly.\nCurrent time: Wednesday, March 11th, 1998 - 08:00 (Europe/Madrid) / 1998-03-11 07:00 UTC","ts":"1998-03-11T07:00:00.000Z"}
+{"role":"assistant","content":"Keep today easy then.","ts":"1998-03-11T07:00:00.000Z","templateHash":"fixture-template","assembledHash":"fixture-assembled","provider":"fixture-provider","model":"fixture-model","lineageVersion":"1"}
+{"role":"user","content":"Easy ride done, 45 minutes.\nCurrent time: Wednesday, March 11th, 1998 - 20:00 (Europe/Madrid) / 1998-03-11 19:00 UTC","ts":"1998-03-11T19:00:00.000Z"}
+{"role":"assistant","content":"Good call, that keeps the week on track.","ts":"1998-03-11T19:00:00.000Z","templateHash":"fixture-template","assembledHash":"fixture-assembled","provider":"fixture-provider","model":"fixture-model","lineageVersion":"1"}
+{"role":"user","content":"Feeling fresher today.\nCurrent time: Thursday, March 12th, 1998 - 08:00 (Europe/Madrid) / 1998-03-12 07:00 UTC","ts":"1998-03-12T07:00:00.000Z"}
+{"role":"assistant","content":"Then the planned endurance ride fits.","ts":"1998-03-12T07:00:00.000Z","templateHash":"fixture-template","assembledHash":"fixture-assembled","provider":"fixture-provider","model":"fixture-model","lineageVersion":"1"}

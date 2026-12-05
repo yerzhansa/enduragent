@@ -1,0 +1,26 @@
+{
+  "fixture": "deleted-past-chat-windows",
+  "turns": [
+    {
+      "id": "turn-w01",
+      "kind": "turn",
+      "sha256": "9ec845b120b5a720835c22e6178fe9371836f887b19e9751f66dcb24b16f3d9d"
+    },
+    {
+      "id": "turn-w02",
+      "kind": "turn",
+      "sha256": "9b62ce7e1c80c7818c50c567c300ce1d2e53c5220f595cd86f175eeda2431320"
+    },
+    {
+      "id": "turn-w04",
+      "kind": "turn",
+      "sha256": "109a84c62b26874e67892e1123d3a590048f2026837a59656bd748263d876e39"
+    },
+    {
+      "id": "turn-w05",
+      "kind": "turn",
+      "sha256": "7cc4cd357025961d560fa10688db5bad24dff0b4946f37f56baeb0d77cebcf85"
+    }
+  ],
+  "hiddenTurns": []
+}

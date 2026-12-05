@@ -7,8 +7,8 @@ import {
 } from "../src/index.js";
 
 describe("chat queue contract", () => {
-  it("ships protocol 41 and rejects a blank enqueue without attachments", () => {
-    expect(PROTOCOL_VERSION).toBe(41);
+  it("ships protocol 42 and rejects a blank enqueue without attachments", () => {
+    expect(PROTOCOL_VERSION).toBe(42);
     expect(() =>
       EnqueueChatMessageRequestSchema.parse({
         chatId: "desktop",

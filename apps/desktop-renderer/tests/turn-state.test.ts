@@ -893,4 +893,24 @@ describe("desktop message queue", () => {
     expect(held.status).toBe(status);
     expect(held.queued).toBe(state.queued);
   });
+  it("forgets finished turns after Delete history but keeps a running or failed turn", () => {
+    const streaming = started();
+    expect(reduceChatState(streaming, { type: "history-erased" })).toBe(streaming);
+
+    const finished: ChatState = { ...streaming, status: "idle" };
+    expect(reduceChatState(finished, { type: "history-erased" })).toMatchObject({
+      status: "idle",
+      activeTurn: null,
+      messages: [],
+    });
+
+    const failed: ChatState = {
+      ...finished,
+      activeTurn: {
+        ...finished.activeTurn!,
+        error: { kind: "unknown", athleteMessage: "The coach couldn’t answer." },
+      },
+    };
+    expect(reduceChatState(failed, { type: "history-erased" })).toBe(failed);
+  });
 });

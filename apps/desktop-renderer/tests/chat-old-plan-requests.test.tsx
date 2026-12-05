@@ -1,8 +1,11 @@
-import type { PlanningRequestDelivery } from "@enduragent/coach-contract";
+import type {
+  GetTimelinePageRpcResult,
+  PlanningRequestDelivery,
+  TranscriptPageEntry,
+} from "@enduragent/coach-contract";
 import { act, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createChatController } from "../src/chat/controller";
-import type { TranscriptPage } from "../src/chat/hydration";
 import { createChatViewAdapter } from "../src/state/adapters/chat";
 import { EMPTY_CHAT_SURFACE } from "../src/state/chat-slice";
 import { READY_ONBOARDING } from "../src/state/onboarding-slice";
@@ -57,40 +60,52 @@ function delivery(input: {
   };
 }
 
-const oldTranscript: TranscriptPage = {
+type TurnEntry = Extract<TranscriptPageEntry, { readonly kind: "turn" }>;
+
+const oldTurns: readonly TurnEntry[] = [
+  {
+    kind: "turn",
+    turnId: "turn-old-plain",
+    completedAt: "1998-03-02T09:00:00.000Z",
+    athleteText: "How did my week look?",
+    coachText: "A steady week with two easy rides.",
+  },
+  {
+    kind: "turn",
+    turnId: "turn-old-continued",
+    completedAt: "1998-03-02T09:10:00.000Z",
+    athleteText: "Can you build me a Plan for a spring race?",
+    coachText: "Let us set that up in Plan.",
+    planHandoff: {
+      kind: "plan_creation",
+      title: "Build a spring race Plan",
+      intent: "Build a Plan for a spring 1998 race.",
+    },
+  },
+  {
+    kind: "turn",
+    turnId: "turn-old-waiting",
+    completedAt: "1998-03-02T09:30:00.000Z",
+    athleteText: "Could Friday be lighter?",
+    coachText: "That change is best reviewed in Plan.",
+    planHandoff: {
+      kind: "plan_change",
+      title: "Review a lighter Friday",
+      intent: "Keep Friday easy and move the endurance ride to Saturday.",
+    },
+  },
+];
+
+const oldTranscript: GetTimelinePageRpcResult = {
   schemaVersion: 1,
   status: "page",
-  turns: [
-    {
-      turnId: "turn-old-plain",
-      completedAt: "1998-03-02T09:00:00.000Z",
-      athleteText: "How did my week look?",
-      coachText: "A steady week with two easy rides.",
-    },
-    {
-      turnId: "turn-old-continued",
-      completedAt: "1998-03-02T09:10:00.000Z",
-      athleteText: "Can you build me a Plan for a spring race?",
-      coachText: "Let us set that up in Plan.",
-      planHandoff: {
-        kind: "plan_creation",
-        title: "Build a spring race Plan",
-        intent: "Build a Plan for a spring 1998 race.",
-      },
-    },
-    {
-      turnId: "turn-old-waiting",
-      completedAt: "1998-03-02T09:30:00.000Z",
-      athleteText: "Could Friday be lighter?",
-      coachText: "That change is best reviewed in Plan.",
-      planHandoff: {
-        kind: "plan_change",
-        title: "Review a lighter Friday",
-        intent: "Keep Friday easy and move the endurance ride to Saturday.",
-      },
-    },
-  ],
-  nextCursor: null,
+  items: oldTurns.map((entry, index) => ({
+    seq: index + 1,
+    localDay: entry.completedAt.slice(0, 10),
+    entry,
+  })),
+  reachedStart: true,
+  reachedEnd: true,
 };
 
 const oldDeliveries: readonly PlanningRequestDelivery[] = [
@@ -187,7 +202,7 @@ function launch(listPlanningRequests: () => Promise<PlanningRequestsRead> = read
     view: adapter.view,
     refreshTrainingContext: vi.fn().mockResolvedValue(undefined),
     refreshSpend: vi.fn().mockResolvedValue(undefined),
-    readTranscriptPage: async () => oldTranscript,
+    readTimelinePage: async () => oldTranscript,
     canChat: () => true,
   });
   return { controller, call };
@@ -231,7 +246,11 @@ describe("an old transcript that holds Plan requests", () => {
     expect(screen.queryByRole("alert")).toBeNull();
 
     const rows = document.querySelectorAll(".chat-messages > *");
-    expect(rows).toHaveLength(6);
+    expect([...rows].flatMap((row) => row.getAttribute("data-variant") ?? [])).toEqual([
+      "week",
+      "day",
+    ]);
+    expect(rows).toHaveLength(8);
     for (const row of rows) expect(row.textContent?.trim()).not.toBe("");
 
     expect(call.mock.calls.map(([method]) => method)).not.toContain("resumePlanningRequests");

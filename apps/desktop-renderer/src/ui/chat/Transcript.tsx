@@ -22,12 +22,12 @@ import { Button } from "@enduragent/ui";
 import { useEnduragentStore } from "../../state/store";
 import { AthleteMessage } from "./AthleteMessage";
 import { CoachMessage } from "./CoachMessage";
-import { HistoryControls } from "./HistoryControls";
 import { PlanReferenceCard } from "./PlanReferenceCard";
 import { StreamingMessage } from "./StreamingMessage";
 import { PlanCreationConversation, PlanCreationDiscardConsequence } from "./PlanCreationCards";
 import { AddOpenRouterCreditsButton, RETRY_WAIT_COPY } from "./Notice";
 import { useWireMessageText } from "./use-wire-message-text";
+import { useRowHighlight } from "./search-marks";
 
 function PlanHandoffCard(props: { readonly suggestion: PlanHandoffSuggestion }): ReactElement {
   const { say } = usePhrasebook();
@@ -123,6 +123,7 @@ function MessageRow(props: {
   const retryWaitsForPlan = useEnduragentStore((state) => state.chat.retryWaitsForPlan);
   const streaming = message.role === "coach" && message.delivery === "streaming";
   const silent = message.historical || message.role === "athlete";
+  const highlight = useRowHighlight(message.id);
 
   const turn = (
     <ChatTurn
@@ -138,6 +139,7 @@ function MessageRow(props: {
           : undefined
       }
       data-message-id={message.id}
+      data-timeline-seq={message.seq}
       data-delivery={message.delivery}
       aria-live={silent ? "off" : undefined}
       aria-atomic={message.role === "coach" ? "true" : "false"}
@@ -176,14 +178,14 @@ function MessageRow(props: {
           {message.retry === true ? (
             <FailedAthleteLine message={message} />
           ) : message.text.length === 0 ? null : (
-            <AthleteMessage text={message.text} />
+            <AthleteMessage text={message.text} highlight={highlight} />
           )}
         </div>
       ) : streaming && props.bufferedStreaming && message.message === undefined ? (
         <StreamingMessage messageId={message.id} />
       ) : (
         <div className="min-w-0">
-          <CoachMessage text={message.text} message={message.message} />
+          <CoachMessage text={message.text} message={message.message} highlight={highlight} />
           {message.planReference === undefined ? null : (
             <PlanReferenceCard selection={message.planReference} />
           )}
@@ -289,7 +291,6 @@ export function TranscriptItem(props: {
 export function ConversationTranscript(props: {
   readonly messages: readonly ChatMessageView[];
   readonly timeline?: readonly ChatTranscriptItemView[];
-  readonly historyControls?: boolean;
   readonly bufferedStreaming?: boolean;
 }): ReactElement {
   const { say } = usePhrasebook();
@@ -309,7 +310,6 @@ export function ConversationTranscript(props: {
       aria-atomic="false"
       aria-label={say("chat.transcript.label")}
     >
-      {props.historyControls === false ? null : <HistoryControls />}
       <div className="chat-messages grid gap-7">
         {items.length === 0 ? null : (
           <div className="contents">
