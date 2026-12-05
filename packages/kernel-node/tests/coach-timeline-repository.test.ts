@@ -231,6 +231,47 @@ describe("coach timeline repository", () => {
     };
   }
 
+  it("restarts the episode chain at the new origin when an erase cuts through an episode", async () => {
+    await repository.insertEntries(
+      Array.from({ length: 9 }, (_, index) => draft(`e${index + 1}`, 100 * (index + 1))),
+    );
+    await repository.writeContextState({ originSeq: 1, flushedThroughSeq: 8, updatedAtMs: 1 });
+    expect(await repository.commitEpisode(episode(1, 3), 3)).toBe("committed");
+    expect(await repository.commitEpisode(episode(4, 6), 3)).toBe("committed");
+    expect(await repository.commitEpisode(episode(7, 8), 2)).toBe("committed");
+    const erasure = await repository.recordErasure({
+      beforeMs: 450,
+      scope: "older-than-90-days",
+      erasedAtMs: 9,
+    });
+
+    const result = await repository.transaction(() => repository.erase(erasure));
+
+    expect(result).toMatchObject({ deletedEntries: 4, deletedEpisodes: 3 });
+    expect(result.state?.originSeq).toBe(5);
+    expect(await repository.readNewestEpisodes(5)).toEqual([]);
+    expect(await repository.commitEpisode(episode(5, 6), 2)).toBe("committed");
+  });
+
+  it("keeps the episodes after an erase that ends exactly where one starts", async () => {
+    await repository.insertEntries(
+      Array.from({ length: 6 }, (_, index) => draft(`e${index + 1}`, 100 * (index + 1))),
+    );
+    await repository.writeContextState({ originSeq: 1, flushedThroughSeq: 6, updatedAtMs: 1 });
+    expect(await repository.commitEpisode(episode(1, 3), 3)).toBe("committed");
+    expect(await repository.commitEpisode(episode(4, 5), 2)).toBe("committed");
+    const erasure = await repository.recordErasure({
+      beforeMs: 350,
+      scope: "older-than-90-days",
+      erasedAtMs: 9,
+    });
+
+    const result = await repository.transaction(() => repository.erase(erasure));
+
+    expect(result).toMatchObject({ deletedEntries: 3, deletedEpisodes: 1 });
+    expect((await repository.readNewestEpisodes(5)).map((row) => row.firstSeq)).toEqual([4]);
+  });
+
   it("commits contiguous episodes once and refuses a gap, a repeat or a changed range", async () => {
     await repository.insertEntries([
       draft("e1", 100),
