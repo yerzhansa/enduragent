@@ -1,5 +1,21 @@
 # @enduragent/engine
 
+## 0.3.5
+
+### Patch Changes
+
+- 196cd9e: User-facing: Your conversation with the coach now keeps going from day to day. It no longer starts over each morning, so the coach still has yesterday's talk. New chat and Settings › Reset conversation are gone, and the Chat page is now called Coach.
+
+  ADR-0093 slice 1. The engine skips the stale-reset branch for chat id `desktop`; Telegram and the terminal app still reset daily. The daemon no longer lets the renderer call `resetSession` or `hasSession`. The renderer loses New chat, its dialog, Settings › Danger, the desktop `/start`, the session probe and every reset state. The desktop stops sending `conversation_started`; the Telegram bot the app runs still sends it, so the in-app privacy list now names it under the bot. Past chats stays and still lists conversations archived before this release.
+
+- 849c477: User-facing: Asking the coach to add or change calendar workouts fails less often. A brief connection hiccup, a workout set prepared at the very end of a long reply, or a workout the coach could not build and explains honestly no longer ends in a generic "couldn't prepare" message, and the coach's automatic second try now really prepares the missing workout. Pressing Stop right after the coach saved something now shows as a stopped reply instead of an error.
+
+  Fixes findings WP-1 to WP-5 from `verify-workout-preparation-turns`. A retryable LLM error taints the workout session only when preparation was attempted (`failAttempt()`). An aborted turn is rethrown before the tainted-by-writes branch. A pre-staging error goes through the declined-reply honesty check. A set staged with `finishReason: "tool-calls"` is accepted and committed. The correction prompt is sent as a `user` message so codex, claude-cli and codex-agent all receive it. Workout checks now use their own `cacheKey` (`<chat key>:workout-assessment`), so a claude-cli check no longer resumes or evicts the chat's pooled session. The TLC model now holds all eight rules as permanent guards.
+
+- Updated dependencies [196cd9e]
+  - @enduragent/coach-contract@0.4.3
+  - @enduragent/i18n@0.5.4
+
 ## 0.3.4
 
 ### Patch Changes
