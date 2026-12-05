@@ -2,7 +2,11 @@ import type {
   CoachTimelineOperations,
   ConversationMigrationRpcResult,
 } from "@enduragent/coach-contract";
-import type { ConversationStorePort, SubsystemLogger } from "@enduragent/core";
+import {
+  readUsageLedger,
+  type ConversationStorePort,
+  type SubsystemLogger,
+} from "@enduragent/core";
 import {
   ConversationCompactionScheduler,
   isSessionLockHeld,
@@ -53,6 +57,19 @@ export interface CoachTimelineWiring {
   readonly conversationSearch: ConversationSearchPort;
 }
 
+const MAINTENANCE_CALLERS: ReadonlySet<string | undefined> = new Set(["compact", "flush"]);
+
+function maintenanceCallsOn(root: string, timezone: string, day: string): number {
+  const localDay = localDayFormatter(timezone);
+  return readUsageLedger(root).lines.filter(
+    (line) =>
+      line.kind === "generate" &&
+      MAINTENANCE_CALLERS.has(line.caller) &&
+      Number.isFinite(line.ts) &&
+      localDay(line.ts) === day,
+  ).length;
+}
+
 function migrationResult(state: CoachTimelineMigrationState): ConversationMigrationRpcResult {
   return state.status === "failed"
     ? { schemaVersion: 1, status: "failed", failureCode: state.failureCode }
@@ -66,6 +83,7 @@ export async function openCoachTimeline(
   const repository = createCoachTimelineRepository(input.store);
   const compaction = new ConversationCompactionScheduler({
     localDay: () => localDayFormatter(input.timezone())(input.now()),
+    modelCallsOn: (day) => maintenanceCallsOn(input.root, input.timezone(), day),
     onError:
       input.onCompactionError ?? ((error) => console.warn("conversation_compaction_failed", error)),
     debounceMs: input.compactionDebounceMs,

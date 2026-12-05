@@ -26,6 +26,7 @@ export interface CompactionControl {
 
 export interface CompactionSchedulerOptions {
   readonly localDay: () => string;
+  readonly modelCallsOn?: (localDay: string) => number;
   readonly onError: (error: unknown) => void;
   readonly debounceMs?: number;
 }
@@ -137,7 +138,7 @@ export class ConversationCompactionScheduler implements CompactionControl {
 
   private chargeModelCall(): boolean {
     const day = this.options.localDay();
-    if (this.calls.day !== day) this.calls = { day, count: 0 };
+    if (this.calls.day !== day) this.calls = { day, count: this.options.modelCallsOn?.(day) ?? 0 };
     if (this.calls.count >= MAINTENANCE_MODEL_CALLS_PER_DAY) return false;
     this.calls = { day, count: this.calls.count + 1 };
     return true;

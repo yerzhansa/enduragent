@@ -126,6 +126,28 @@ describe("conversation compaction scheduler", () => {
     expect(context.chargeModelCall()).toBe(true);
   });
 
+  it("counts the calls already spent on a day once, when the day starts", async () => {
+    scheduler.stop();
+    const spent = new Map([["1998-03-02", 11]]);
+    const asked: string[] = [];
+    scheduler = new ConversationCompactionScheduler({
+      localDay: () => day,
+      modelCallsOn: (localDay) => {
+        asked.push(localDay);
+        return spent.get(localDay) ?? 0;
+      },
+      onError: vi.fn(),
+    });
+    attach(async () => ({ status: "idle" }));
+    scheduler.request();
+    await vi.advanceTimersByTimeAsync(0);
+    const context = runs[0]!.context;
+    expect([context.chargeModelCall(), context.chargeModelCall()]).toEqual([true, false]);
+    day = "1998-03-03";
+    expect(context.chargeModelCall()).toBe(true);
+    expect(asked).toEqual(["1998-03-02", "1998-03-03"]);
+  });
+
   it("never runs a job while a turn is in progress, and stops for good", async () => {
     attach(async () => ({ status: "idle" }));
     scheduler.turnStarted();

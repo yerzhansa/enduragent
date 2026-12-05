@@ -5,6 +5,7 @@ import type { AthleteDataReaderPort } from "@enduragent/engine";
 import { SYSTEM_PROMPT_CACHE_BOUNDARY } from "../../engine/src/agent/system-prompt.js";
 import {
   abortable,
+  DAY_MS,
   episodes,
   episodeText,
   FIRST_DAY_MS,
@@ -258,6 +259,66 @@ describe("background compaction of the desktop conversation", () => {
     expect(last?.role).toBe("user");
     expect(messageText(last?.content)).toMatch(/^Second question today\.\nCurrent time: /u);
   });
+
+  it("keeps the 12-call daily maintenance budget across a restart on the same local day", async () => {
+    const root = tempRoot(cleanups);
+    const storePath = join(root, "store.sqlite");
+    const clock: Clock = { ms: FIRST_DAY_MS };
+    const before = new StubProvider();
+    const first = await openContinuousCoach({
+      root,
+      storePath,
+      clock,
+      provider: before,
+      debounceMs: 0,
+    });
+    await seedTurns(first, clock, syntheticTurns(600, "early"), "early");
+    first.timeline.compaction.request();
+    await vi.waitFor(
+      async () =>
+        expect((await episodes(first.repository)).map((episode) => episode.kind)).toContain(
+          "digest",
+        ),
+      { timeout: 30_000 },
+    );
+    await first.timeline.compaction.settled();
+    expect(before.requests).toHaveLength(12);
+    await first.close();
+
+    const after = new StubProvider();
+    const second = await openContinuousCoach({
+      root,
+      storePath,
+      clock,
+      provider: after,
+      debounceMs: 0,
+    });
+    cleanups.push(() => second.close());
+    const committed = (await episodes(second.repository)).length;
+    await seedTurns(second, clock, syntheticTurns(80, "later"), "later");
+    second.timeline.compaction.request();
+    await vi.waitFor(
+      async () => expect((await episodes(second.repository)).length).toBeGreaterThan(committed),
+      { timeout: 10_000 },
+    );
+    await second.timeline.compaction.settled();
+    expect(after.requests).toEqual([]);
+    const sameDay = (await episodes(second.repository)).slice(committed);
+    expect(new Set(sameDay.map((episode) => episode.kind))).toEqual(new Set(["digest"]));
+
+    const beforeNextDay = (await episodes(second.repository)).length;
+    clock.ms = FIRST_DAY_MS + DAY_MS;
+    await seedTurns(second, clock, syntheticTurns(80, "next"), "next");
+    second.timeline.compaction.request();
+    await vi.waitFor(
+      async () =>
+        expect(
+          (await episodes(second.repository)).slice(beforeNextDay).map((episode) => episode.kind),
+        ).toContain("summary"),
+      { timeout: 10_000 },
+    );
+    expect(after.calls("compact").length).toBeGreaterThan(0);
+  }, 60_000);
 
   it("records the job's model calls under the flush and compact roles", async () => {
     const provider = new StubProvider();
