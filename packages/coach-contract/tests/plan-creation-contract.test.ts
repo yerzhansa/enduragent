@@ -366,14 +366,25 @@ describe("Plan creation commands", () => {
         { kind: "time-off", start: "1998-12-24", end: "1998-12-27" },
         { kind: "fixed-ride", day: 6, minutes: 120, effort: "easy" },
       ],
-      unread: true,
+      unmatched: ["the dentist"],
     };
     expect(PlanCreationReadLimitsRpcResultSchema.parse(read)).toEqual(read);
+    expect(
+      PlanCreationReadLimitsRpcResultSchema.parse({ ...read, unmatched: ["  the dentist  "] }),
+    ).toEqual(read);
+    expect(PlanCreationReadLimitsRpcResultSchema.parse({ ...read, unmatched: [] })).toEqual({
+      ...read,
+      unmatched: [],
+    });
     expect(PlanCreationReadLimitsRpcResultSchema.parse({ status: "failed" })).toEqual({
       status: "failed",
     });
     for (const forged of [
-      { ...read, unread: "the dentist" },
+      { ...read, unread: true },
+      { ...read, unmatched: "the dentist" },
+      { ...read, unmatched: [""] },
+      { ...read, unmatched: ["x".repeat(201)] },
+      { ...read, unmatched: Array(6).fill("the dentist") },
       { ...read, text: "Away Thursday" },
       { ...read, rules: [{ kind: "injury", note: "knee" }] },
       { status: "read", rules: [] },
