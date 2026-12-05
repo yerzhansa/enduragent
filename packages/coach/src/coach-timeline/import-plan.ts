@@ -16,6 +16,7 @@ import {
   foldDecision,
   occurredAtOf,
   parseTimelineRecord,
+  turnEntryId,
   type TimelineRecord,
 } from "./records.js";
 
@@ -34,9 +35,14 @@ export interface ParsedTranscript {
   readonly quarantined: number;
 }
 
+export interface ImportedTurn {
+  readonly id: string;
+  readonly record: TranscriptTurnRecord;
+}
+
 export interface ImportPlan {
   readonly drafts: CoachTimelineEntryDraft[];
-  readonly turnRecords: readonly TranscriptTurnRecord[];
+  readonly turns: readonly ImportedTurn[];
   readonly boundaryIds: ReadonlySet<string>;
   readonly originIndex: number;
   readonly flushedThroughIndex: number;
@@ -189,8 +195,18 @@ export function buildImportPlan(input: {
     : { matched: new Map<number, SessionLine[]>(), oldestMatched: null };
   const decisions = new Map<string, TranscriptDecisionRecord[]>();
   const ids = new Set<string>();
+  const attempts = new Map<string, number>();
+  const turns: ImportedTurn[] = [];
   const drafts = records.map((record, index): CoachTimelineEntryDraft => {
-    const id = entryIdOf(record);
+    let id: string;
+    if (isTurn(record)) {
+      const attempt = (attempts.get(record.turnId) ?? 0) + 1;
+      attempts.set(record.turnId, attempt);
+      id = turnEntryId(record.turnId, attempt);
+      turns.push({ id, record });
+    } else {
+      id = entryIdOf(record);
+    }
     if (ids.has(id)) throw new TimelineImportError("duplicate_entry_id");
     ids.add(id);
     let lines: SessionLine[] | null = null;
@@ -265,7 +281,7 @@ export function buildImportPlan(input: {
       : null;
   return {
     drafts,
-    turnRecords: records.filter(isTurn),
+    turns,
     boundaryIds: new Set(
       records.flatMap((record) =>
         record.kind === "conversation-boundary" ? [record.resetId] : [],

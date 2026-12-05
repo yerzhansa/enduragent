@@ -85,6 +85,10 @@ function stubActions(): ChatActions {
     retry: vi.fn(),
     discardRetry: vi.fn(),
     loadEarlier: vi.fn(),
+    loadLater: vi.fn(),
+    loadTimelineWindow: vi.fn(),
+    searchTimeline: vi.fn(),
+    listTimelineDays: vi.fn(),
     retryHydration: vi.fn(),
     retryMigration: vi.fn(),
     retryDecision: vi.fn(),
@@ -821,6 +825,7 @@ describe("Plan Change cards", () => {
       hydration: {
         status: "ready",
         hasEarlier: false,
+        hasLater: false,
         revision: 1,
         change: "initial",
         items: [

@@ -215,6 +215,65 @@ describe("coach timeline repository", () => {
     expect(seq).toBe(3);
   });
 
+  function episode(firstSeq: number, lastSeq: number) {
+    return {
+      firstSeq,
+      lastSeq,
+      firstDay: "1998-03-02",
+      lastDay: "1998-03-02",
+      kind: "summary" as const,
+      text: `Episode ${firstSeq}-${lastSeq}.`,
+      textTokens: 5,
+      tokensBefore: 40,
+      model: "stub-model",
+      promptVersion: 1,
+      createdAtMs: 7,
+    };
+  }
+
+  it("commits contiguous episodes once and refuses a gap, a repeat or a changed range", async () => {
+    await repository.insertEntries([
+      draft("e1", 100),
+      draft("e2", 200, { modelJson: null, modelTokens: 0 }),
+      draft("e3", 300),
+      draft("e4", 400),
+      draft("e5", 500),
+    ]);
+    await repository.writeContextState({ originSeq: 1, flushedThroughSeq: 0, updatedAtMs: 1 });
+    expect(await repository.commitEpisode(episode(2, 3), 1)).toBe("stale");
+    expect(await repository.commitEpisode(episode(1, 3), 3)).toBe("stale");
+    expect(await repository.commitEpisode(episode(1, 3), 2)).toBe("committed");
+    expect(await repository.commitEpisode(episode(1, 3), 2)).toBe("stale");
+    expect(await repository.commitEpisode(episode(5, 5), 1)).toBe("stale");
+    expect(await repository.commitEpisode(episode(4, 5), 2)).toBe("committed");
+    expect((await repository.readNewestEpisodes(5)).map((row) => row.firstSeq)).toEqual([4, 1]);
+    expect((await repository.readNewestEpisodes(1)).map((row) => row.firstSeq)).toEqual([4]);
+  });
+
+  it("reads every entry kind in a seq range", async () => {
+    await repository.insertEntries([
+      draft("e1", 100),
+      draft("b", 150, { kind: "legacy-boundary", modelJson: null, modelTokens: 0 }),
+      draft("e2", 200, { source: "migrated", modelJson: null, modelTokens: 0 }),
+      draft("e3", 300),
+    ]);
+    expect((await repository.readEntriesInRange(2, 3)).map((entry) => entry.id)).toEqual([
+      "b",
+      "e2",
+    ]);
+  });
+
+  it("only ever moves the flush watermark forward", async () => {
+    await repository.writeContextState({ originSeq: 4, flushedThroughSeq: 3, updatedAtMs: 1 });
+    await repository.advanceFlushWatermark(9, 20);
+    await repository.advanceFlushWatermark(6, 30);
+    expect(await repository.readContextState()).toEqual({
+      originSeq: 4,
+      flushedThroughSeq: 9,
+      updatedAtMs: 20,
+    });
+  });
+
   it("records migration attempts without content", async () => {
     await repository.recordMigration({
       status: "failed",

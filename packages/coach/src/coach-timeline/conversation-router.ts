@@ -10,7 +10,7 @@ export function routeConversationStore(jsonl: Port, timeline: SqliteConversation
   const isTimeline = (chatId: string): boolean => chatId === TIMELINE_CHAT_ID;
   const routed: Port = {
     hasSession: (chatId) => (isTimeline(chatId) ? timeline.hasSession() : jsonl.hasSession(chatId)),
-    historyIsAppendOnly: (chatId) => isTimeline(chatId),
+    conversationContext: timeline.context,
     load: (chatId) => (isTimeline(chatId) ? timeline.load() : jsonl.load(chatId)),
     appendTurn: (
       chatId: string,
@@ -68,17 +68,6 @@ export function routeConversationStore(jsonl: Port, timeline: SqliteConversation
       isTimeline(chatId)
         ? timeline.readCurrentConversation()
         : jsonl.readCurrentConversation(chatId),
-    readCurrentConversationPage: (chatId, request) =>
-      isTimeline(chatId)
-        ? timeline.readCurrentConversationPage(request)
-        : jsonl.readCurrentConversationPage(chatId, request),
-    listArchivedConversations: (chatId) => jsonl.listArchivedConversations(chatId),
-    readArchivedConversationPage: (chatId, boundaryRef, request) =>
-      jsonl.readArchivedConversationPage(chatId, boundaryRef, request),
-    inspectArchivedConversation: (chatId, boundaryRef) =>
-      jsonl.inspectArchivedConversation(chatId, boundaryRef),
-    finalizeArchivedConversationDeletion: (chatId, manifest) =>
-      jsonl.finalizeArchivedConversationDeletion(chatId, manifest),
     getChatQueue: (chatId) => jsonl.getChatQueue(chatId),
     enqueueChatMessage: (chatId, submissionId, text, queuedMessageId, messageId, attachmentIds) =>
       jsonl.enqueueChatMessage(

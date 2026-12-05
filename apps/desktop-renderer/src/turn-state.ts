@@ -524,9 +524,9 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
             session: { ...state.session, announcement: action.announcement },
           };
     case "history-erased":
-      return state.status === "idle" && state.activeTurn === null && state.messages.length > 0
-        ? { ...state, messages: [] }
-        : state;
+      return state.status !== "idle" || state.retryRequired != null || state.activeTurn?.error
+        ? state
+        : { ...state, progress: null, activeTurn: null, messages: [] };
     default:
       return assertNever(action);
   }

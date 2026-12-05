@@ -1,10 +1,12 @@
 import type { WorkoutPreparationPort } from "./workout-change-sets.js";
+import type { ConversationContextPort } from "./agent/conversation-context.js";
 import type {
   AttachmentCapabilitiesReadModel,
   AthleteState,
   ChatAttachmentReference,
   PlanningReadModel,
   PlanReferenceSelection,
+  PlanWorkoutReadModel,
   ChatQueueSnapshot,
   CoachDecisionAnswer,
   CoachDecisionContinuationLineage,
@@ -141,7 +143,7 @@ export type MaybePromise<T> = T | Promise<T>;
 
 export interface ChatStorePort {
   hasSession(chatId: string): boolean;
-  historyIsAppendOnly?(chatId: string): boolean;
+  readonly conversationContext?: ConversationContextPort;
   load(chatId: string): MaybePromise<{ messages: ModelMessage[]; lastMessageTime: string | null }>;
   appendTurn(
     chatId: string,
@@ -367,6 +369,7 @@ export interface AthleteDataReaderPort {
   getActivity(input: { id: string }): Promise<AthleteReadResult<unknown>>;
   getStreams(input: { id: string; keys: readonly string[] }): Promise<AthleteReadResult<unknown>>;
   listCalendar(input: { start: string; end?: string }): Promise<AthleteReadResult<unknown[]>>;
+  listActivityLoads?(input: { start: string; end: string }): Promise<ReadonlyMap<string, number>>;
   freshness(): StoredDataFreshness | undefined;
 }
 
@@ -510,8 +513,17 @@ export interface AthleteStateReaderPort {
   getAthleteState(): Promise<AthleteState>;
 }
 
+export type PlannedWorkoutRow = Pick<
+  PlanWorkoutReadModel,
+  "id" | "dateKey" | "name" | "durationSeconds"
+>;
+
 export interface PlanningReadPort {
   getPlanningReadModel(): Promise<PlanningReadModel>;
+  listPlanWorkouts?(range: {
+    readonly startDateKey: number;
+    readonly endDateKey: number;
+  }): Promise<readonly PlannedWorkoutRow[]>;
 }
 
 export type PlanCreationOpenResult =
@@ -520,6 +532,26 @@ export type PlanCreationOpenResult =
 
 export interface PlanCreationPort {
   open(): Promise<PlanCreationOpenResult>;
+}
+
+export interface ConversationSearchRequest {
+  readonly query: string;
+  readonly from?: string;
+  readonly to?: string;
+  readonly limit: number;
+}
+
+export interface ConversationSearchSnippet {
+  readonly localDay: string;
+  readonly speaker: "athlete" | "coach";
+  readonly text: string;
+}
+
+export interface ConversationSearchPort {
+  search(request: ConversationSearchRequest): Promise<{
+    readonly snippets: readonly ConversationSearchSnippet[];
+    readonly more: boolean;
+  }>;
 }
 
 export interface ReferenceStateSnapshot {
@@ -550,6 +582,7 @@ export interface EngineHostPorts {
   readonly attachmentCapabilities?: AttachmentCapabilitiesPort;
   readonly planningRead?: PlanningReadPort;
   readonly planCreation?: PlanCreationPort;
+  readonly conversationSearch?: ConversationSearchPort;
   readonly transcriptWriter: TranscriptWriterPort;
   readonly coachDecisions?: CoachDecisionStorePort;
   readonly secrets: SecretsPort;

@@ -177,6 +177,7 @@ export async function runMemoryFlush(params: {
   tz?: string;
   budget?: Pick<TurnBudget, "chargeGenerateCall">;
   turnId?: string;
+  signal?: AbortSignal;
 }): Promise<MemoryFlushOutcome> {
   if (params.memorySections.length === 0) {
     throw new Error(
@@ -233,6 +234,7 @@ export async function runMemoryFlush(params: {
     maxSteps: 5,
     caller: "flush",
     turnId: params.turnId,
+    signal: params.signal,
   });
 
   params.memory.reload();

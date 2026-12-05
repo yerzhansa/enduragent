@@ -3,7 +3,6 @@ import {
   CoachDecisionAnswerSchema,
   CoachDecisionContinuationLineageSchema,
   CoachDecisionReadModelSchema,
-  MAX_TRANSCRIPT_PAGE_RESPONSE_BYTES,
   type CoachDecisionReadModel,
   type PlanIntakePatch,
 } from "@enduragent/coach-contract";
@@ -13,20 +12,19 @@ import type {
   TranscriptDecisionRecord,
   TranscriptDecisionRequestedInput,
   TranscriptDecisionSkippedInput,
-  TranscriptPageRequest,
-  TranscriptPageResult,
   TranscriptTurnRecord,
 } from "@enduragent/core";
 import {
-  makeSummaryMessage,
-  UNKNOWN_PROVENANCE,
+  conversationMessages,
   type ChatLineage,
+  type CompactionControl,
+  type ConversationContextPort,
   type TranscriptCompletedTurnInput,
 } from "@enduragent/engine";
 import type { CoachTimelineEntry, CoachTimelineRepository } from "@enduragent/kernel/store";
+import { createConversationContextPort } from "./context-port.js";
 import {
   localDayFormatter,
-  messagesOf,
   modelColumns,
   turnModelLines,
   decisionModelLines,
@@ -40,9 +38,8 @@ import {
   foldDecision,
   MAX_RECORD_BYTES,
   occurredAtOf,
-  pageEntryOf,
-  pageTurnOf,
   TIMELINE_CHAT_ID,
+  turnEntryId,
   type TimelineContentRecord,
 } from "./records.js";
 import {
@@ -52,7 +49,6 @@ import {
   isCardRecord,
   type TimelineCardContentRecord,
 } from "./card-records.js";
-import { byteLength, fitByteBudget } from "./timeline-page.js";
 
 const DECISION_PARTS = ["requested", "answered", "skipped", "abandoned", "continuation"] as const;
 
@@ -60,6 +56,7 @@ export interface SqliteConversationStoreOptions {
   readonly repository: CoachTimelineRepository;
   readonly timezone: () => string;
   readonly now: () => number;
+  readonly compaction: CompactionControl;
 }
 
 class TimelineRecordTooLargeError extends Error {
@@ -77,30 +74,20 @@ function recordOf<T extends TimelineContentRecord>(entry: CoachTimelineEntry): T
   return JSON.parse(entry.displayJson) as T;
 }
 
-function transcriptPageOf(records: readonly TimelineContentRecord[]): TranscriptPageResult {
-  const turns = records.flatMap((record) =>
-    record.kind === "turn-completed" || record.kind === "turn-interrupted"
-      ? [pageTurnOf(record)]
-      : [],
-  );
-  if (turns.length === records.length) {
-    return { schemaVersion: 1, status: "page", turns, nextCursor: null };
-  }
-  return {
-    schemaVersion: 2,
-    status: "page",
-    turns,
-    entries: records.map(pageEntryOf),
-    nextCursor: null,
-  };
-}
-
 export class SqliteConversationStore {
   private terminalTurnIds = new Set<string>();
   private visibleEntries = 0;
   private pendingModel: { readonly turnId: string; readonly lines: SessionLine[] } | null = null;
+  readonly context: ConversationContextPort;
 
-  private constructor(private readonly options: SqliteConversationStoreOptions) {}
+  private constructor(private readonly options: SqliteConversationStoreOptions) {
+    this.context = createConversationContextPort({
+      repository: options.repository,
+      compaction: options.compaction,
+      getDecision: (decisionId) => this.getDecision(decisionId),
+      now: options.now,
+    });
+  }
 
   static async open(options: SqliteConversationStoreOptions): Promise<SqliteConversationStore> {
     const store = new SqliteConversationStore(options);
@@ -122,17 +109,11 @@ export class SqliteConversationStore {
   }
 
   async load(): Promise<{ messages: ModelMessage[]; lastMessageTime: string | null }> {
-    const repository = this.options.repository;
-    const state = await repository.readContextState();
-    if (state === undefined) return { messages: [], lastMessageTime: null };
-    const episode = await repository.readNewestEpisode();
-    const afterSeq = Math.max(state.originSeq - 1, episode?.lastSeq ?? 0);
-    const lines = (await repository.readModelEntries(afterSeq)).flatMap(
-      (entry) => JSON.parse(entry.modelJson ?? "[]") as SessionLine[],
-    );
-    const earlier =
-      episode === undefined ? [] : [makeSummaryMessage(episode.text, UNKNOWN_PROVENANCE)];
-    return { messages: [...earlier, ...messagesOf(lines)], lastMessageTime: null };
+    const snapshot = await this.context.read();
+    return {
+      messages: snapshot === undefined ? [] : conversationMessages(snapshot),
+      lastMessageTime: null,
+    };
   }
 
   appendTurn(
@@ -330,23 +311,6 @@ export class SqliteConversationStore {
     return entries.map((entry) => recordOf<TranscriptTurnRecord>(entry));
   }
 
-  async readCurrentConversationPage(request: TranscriptPageRequest): Promise<TranscriptPageResult> {
-    if (request.cursor !== null) {
-      return { schemaVersion: 1, status: "restart-required", turns: [], nextCursor: null };
-    }
-    const records = (await this.options.repository.readVisibleBefore(null, request.limit))
-      .filter((entry) => entry.kind !== "card" && entry.kind !== "card-resolved")
-      .map((entry) => recordOf<TimelineContentRecord>(entry));
-    return transcriptPageOf(
-      fitByteBudget(
-        records,
-        "newest",
-        (selected) => byteLength(transcriptPageOf(selected)),
-        MAX_TRANSCRIPT_PAGE_RESPONSE_BYTES,
-      ),
-    );
-  }
-
   async appendCardRecord(
     record: TimelineCardContentRecord,
     line: SessionLine,
@@ -384,6 +348,14 @@ export class SqliteConversationStore {
     return decision;
   }
 
+  private async nextTurnEntryId(turnId: string): Promise<string> {
+    let attempt = 1;
+    while ((await this.options.repository.readEntry(turnEntryId(turnId, attempt))) !== undefined) {
+      attempt += 1;
+    }
+    return turnEntryId(turnId, attempt);
+  }
+
   private async insert(
     record: TimelineContentRecord | TimelineCardContentRecord,
     lines: readonly SessionLine[] | null,
@@ -396,12 +368,16 @@ export class SqliteConversationStore {
     if (Buffer.byteLength(displayJson, "utf8") + 1 > MAX_RECORD_BYTES) {
       throw new TimelineRecordTooLargeError("Coach timeline record is too large.");
     }
-    const id = isCardRecord(record) ? cardEntryIdOf(record) : entryIdOf(record);
     const occurredAtMs = Date.parse(
       isCardRecord(record) ? cardOccurredAtOf(record) : occurredAtOf(record),
     );
     const repository = this.options.repository;
     const inserted = await repository.transaction(async () => {
+      const id = isCardRecord(record)
+        ? cardEntryIdOf(record)
+        : record.kind === "turn-completed" || record.kind === "turn-interrupted"
+          ? await this.nextTurnEntryId(record.turnId)
+          : entryIdOf(record);
       if (options.ifAbsent && (await repository.readEntry(id)) !== undefined) return false;
       const [seq] = await repository.insertEntries([
         {

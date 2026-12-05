@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createConversationStore } from "@enduragent/core";
@@ -11,7 +11,12 @@ import { erasureCutoffMs } from "../src/coach-timeline/delete-history.js";
 import { chatQueuePath, listLegacyDesktopFiles } from "../src/coach-timeline/legacy-files.js";
 import { openCoachTimeline } from "../src/coach-timeline/wiring.js";
 import type { PlanningRequestSourceCleanupTarget } from "../src/planning-request-source-cleanup.js";
-import { copyFixtureHome } from "./helpers/coach-timeline-homes.js";
+import {
+  copyFixtureHome,
+  fixtureRunsHere,
+  seedFixtureAttachments,
+  type CoachTimelineFixtureName,
+} from "./helpers/coach-timeline-homes.js";
 
 const NOW = Date.parse("1998-06-05T12:00:00.000Z");
 const roots: string[] = [];
@@ -26,60 +31,18 @@ function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-async function seedAttachments(
-  store: ReturnType<typeof openSqliteStorage>,
-  objectRoot: string,
-  attachments: readonly { attachmentId: string; messageId: string; createdAt: string }[],
-): Promise<void> {
-  const ordinals = new Map<string, number>();
-  for (const attachment of attachments) {
-    const at = Date.parse(attachment.createdAt);
-    const relativePath = `chat-attachments/${sha256("desktop")}/${attachment.attachmentId}`;
-    mkdirSync(join(objectRoot, "chat-attachments", sha256("desktop")), { recursive: true });
-    writeFileSync(join(objectRoot, relativePath), "abc");
-    await store.run(
-      "INSERT INTO chat_attachment_object (id, conversation_id, conversation_key, sha256, byte_size, relative_path, status, failure_code, created_at_ms, updated_at_ms) VALUES (?, 'desktop', ?, ?, 3, ?, 'durable', NULL, ?, ?)",
-      [
-        `obj-${attachment.attachmentId}`,
-        sha256("desktop"),
-        sha256(attachment.attachmentId),
-        relativePath,
-        at,
-        at,
-      ],
-    );
-    await store.run(
-      "INSERT INTO chat_attachment (id, schema_version, conversation_id, object_id, kind, display_name, media_type, extension, byte_size, sha256, status, state_json, message_id, created_at_ms, updated_at_ms) VALUES (?, 1, 'desktop', ?, 'document', 'notes.txt', 'text/plain', 'txt', 3, ?, 'sent', NULL, ?, ?, ?)",
-      [
-        attachment.attachmentId,
-        `obj-${attachment.attachmentId}`,
-        sha256(attachment.attachmentId),
-        attachment.messageId,
-        at,
-        at,
-      ],
-    );
-    const ordinal = ordinals.get(attachment.messageId) ?? 0;
-    ordinals.set(attachment.messageId, ordinal + 1);
-    await store.run(
-      "INSERT INTO chat_message_attachment (message_id, conversation_id, attachment_id, ordinal, created_at_ms) VALUES (?, 'desktop', ?, ?, ?)",
-      [attachment.messageId, attachment.attachmentId, ordinal, at],
-    );
-  }
-}
-
 function writeDailyNote(home: string, date: string, text: string): void {
   mkdirSync(join(home, "memory"), { recursive: true, mode: 0o700 });
   writeFileSync(join(home, "memory", `${date}.md`), text, { mode: 0o600 });
 }
 
-async function prepare() {
-  const fixture = copyFixtureHome("three-conversations");
+async function prepare(name: CoachTimelineFixtureName = "three-conversations") {
+  const fixture = copyFixtureHome(name);
   roots.push(fixture.root);
   const store = openSqliteStorage(":memory:");
   stores.push(store);
   await runMigrations(store, MIGRATIONS);
-  await seedAttachments(store, fixture.root, fixture.seed.attachments);
+  await seedFixtureAttachments(store, fixture.root, fixture.seed.attachments);
   writeDailyNote(
     fixture.home,
     "1998-03-02",
@@ -101,6 +64,7 @@ async function prepare() {
     store,
     timezone: () => fixture.seed.timezone,
     now: () => NOW,
+    logger: { debug: () => {} },
     withChatStore: (work) => work(jsonl),
     planningCleanup: () => async (_chatId, target) => {
       if (target !== undefined) planningTargets.push(target);
@@ -124,7 +88,7 @@ async function count(store: ReturnType<typeof openSqliteStorage>, table: string)
   return Number(row?.count);
 }
 
-describe("Delete history", () => {
+describe.runIf(fixtureRunsHere("three-conversations"))("Delete history", () => {
   it("removes entries, attachments, legacy files and summary blocks older than 90 days", async () => {
     const { fixture, store, timeline, planningTargets } = await prepare();
     const before = await timeline.operations.getTimelinePage({
@@ -244,6 +208,26 @@ describe("Delete history", () => {
 
     expect(await count(store, "coach_timeline_entry")).toBe(14);
     expect(listLegacyDesktopFiles(fixture.home, fixture.seed.platform).all).toEqual([]);
+  });
+});
+
+describe("Delete history on a Windows home", () => {
+  it("removes the hashed session file, its reset archive and the transcript with Everything", async () => {
+    const { fixture, store, timeline } = await prepare("deleted-past-chat-windows");
+    const digest = sha256("desktop");
+    const legacy = () =>
+      ["sessions", "transcripts"].flatMap((folder) =>
+        readdirSync(join(fixture.home, folder)).filter((name) => name.startsWith(digest)),
+      );
+    expect(fixture.seed.platform).toBe("win32");
+    expect(legacy().length).toBeGreaterThanOrEqual(3);
+
+    const result = await timeline.operations.deleteConversationHistory({ scope: "everything" });
+
+    expect(result).toMatchObject({ schemaVersion: 1, status: "deleted" });
+    expect(await count(store, "coach_timeline_entry")).toBe(0);
+    expect(listLegacyDesktopFiles(fixture.home, fixture.seed.platform).all).toEqual([]);
+    expect(legacy()).toEqual([]);
   });
 });
 

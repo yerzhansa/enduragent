@@ -11,12 +11,20 @@ import type {
   PlanChangeIntent,
   PlanChangeRequest,
   PlanChangePendingCheck,
+  ListTimelineDaysRpcParams,
+  ListTimelineDaysRpcResult,
+  SearchTimelineRpcParams,
+  SearchTimelineRpcResult,
 } from "@enduragent/coach-contract";
 import type { CoachCardView } from "../chat/coach-cards";
 import type { ActivePlanKnowledge, ConversationMigrationView } from "../chat/controller-helpers";
 import type { WireMessage } from "../chat/message-state";
 import type { StateCreator } from "zustand";
-import type { TranscriptHydrationChange, TranscriptHydrationStatus } from "../chat/hydration";
+import type {
+  TimelineWindowAnchor,
+  TranscriptHydrationChange,
+  TranscriptHydrationStatus,
+} from "../chat/hydration";
 import type { FirstSyncState } from "../first-sync";
 import type { ChatStatus, ChatTranscriptMessage } from "../turn-state";
 import type { EnduragentState } from "./store";
@@ -25,6 +33,7 @@ export interface ChatMessageView {
   readonly id: string;
   readonly occurredAtMs?: number;
   readonly localDay?: string;
+  readonly seq?: number;
   readonly turnId?: string;
   readonly decisionId?: string;
   readonly role: ChatTranscriptMessage["role"];
@@ -54,6 +63,7 @@ export interface ChatChoiceView {
   readonly id: string;
   readonly occurredAtMs?: number;
   readonly localDay?: string;
+  readonly seq?: number;
   readonly label: string;
   readonly consequence: string | null;
   readonly skipped: boolean;
@@ -119,6 +129,7 @@ export interface ChatSurfaceState {
   readonly announcement: string | null;
   readonly hydrationStatus: TranscriptHydrationStatus;
   readonly hydrationHasEarlier: boolean;
+  readonly hydrationHasLater: boolean;
   readonly hydrationRevision: number;
   readonly hydrationChange: TranscriptHydrationChange;
   readonly migration: ConversationMigrationView;
@@ -161,6 +172,10 @@ export interface ChatActions {
   discardRetry(): void;
   openOpenRouterCredits(): void;
   loadEarlier(): void;
+  loadLater(): void;
+  loadTimelineWindow(anchor: TimelineWindowAnchor | { readonly kind: "latest" }): void;
+  searchTimeline(request: SearchTimelineRpcParams): Promise<SearchTimelineRpcResult>;
+  listTimelineDays(request: ListTimelineDaysRpcParams): Promise<ListTimelineDaysRpcResult>;
   retryHydration(): void;
   retryMigration(): void;
   retryDecision(): void;
@@ -215,6 +230,7 @@ export const EMPTY_CHAT_SURFACE: ChatSurfaceState = Object.freeze({
   announcement: null,
   hydrationStatus: "idle",
   hydrationHasEarlier: false,
+  hydrationHasLater: false,
   hydrationRevision: 0,
   hydrationChange: "none",
   migration: "ok",
@@ -326,6 +342,7 @@ export function sameChatMessages(
       message.id === other.id &&
       message.occurredAtMs === other.occurredAtMs &&
       message.localDay === other.localDay &&
+      message.seq === other.seq &&
       message.turnId === other.turnId &&
       message.decisionId === other.decisionId &&
       message.role === other.role &&
@@ -397,6 +414,7 @@ export function sameChatTimeline(
         item.choice.id === other.choice.id &&
         item.choice.occurredAtMs === other.choice.occurredAtMs &&
         item.choice.localDay === other.choice.localDay &&
+        item.choice.seq === other.choice.seq &&
         item.choice.label === other.choice.label &&
         item.choice.consequence === other.choice.consequence &&
         item.choice.skipped === other.choice.skipped &&
@@ -462,6 +480,7 @@ export function sameChatSurface(left: ChatSurfaceState, right: ChatSurfaceState)
     left.announcement === right.announcement &&
     left.hydrationStatus === right.hydrationStatus &&
     left.hydrationHasEarlier === right.hydrationHasEarlier &&
+    left.hydrationHasLater === right.hydrationHasLater &&
     left.hydrationRevision === right.hydrationRevision &&
     left.hydrationChange === right.hydrationChange &&
     left.migration === right.migration &&

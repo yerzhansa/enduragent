@@ -18,6 +18,8 @@ import {
   DESKTOP_CONVERSATION_MIGRATION_CHANNEL,
   DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL,
   DESKTOP_RETRY_CONVERSATION_MIGRATION_CHANNEL,
+  DESKTOP_SEARCH_TIMELINE_CHANNEL,
+  DESKTOP_TIMELINE_DAYS_CHANNEL,
   DESKTOP_TIMELINE_PAGE_CHANNEL,
 } from "../src/main/constants.js";
 import { createDesktopRendererUrl } from "../src/main/renderer-navigation.js";
@@ -49,6 +51,20 @@ const page = {
 const history = { schemaVersion: 1 as const, messages: 2, firstLocalDay: "1998-07-06" };
 const migration = { schemaVersion: 1 as const, status: "done" as const };
 const deleted = { schemaVersion: 1 as const, status: "deleted" as const, deletedEntries: 3 };
+const found = {
+  schemaVersion: 1 as const,
+  status: "results" as const,
+  total: 2,
+  firstIndex: 1,
+  matches: [{ seq: 4, localDay: "1998-07-06" }],
+};
+const days = {
+  schemaVersion: 1 as const,
+  month: "1998-07",
+  days: ["1998-07-06"],
+  firstDay: "1998-06-02",
+  today: "1998-07-18",
+};
 const refused = { schemaVersion: 1 as const, status: "refused" as const, reason: "unknown-card" };
 
 function fakeClient(): { [K in keyof DesktopTimelineClient]: ReturnType<typeof vi.fn> } {
@@ -58,6 +74,8 @@ function fakeClient(): { [K in keyof DesktopTimelineClient]: ReturnType<typeof v
     deleteConversationHistory: vi.fn(async () => deleted),
     getConversationMigration: vi.fn(async () => migration),
     retryConversationMigration: vi.fn(async () => migration),
+    searchTimeline: vi.fn(async () => found),
+    listTimelineDays: vi.fn(async () => days),
     answerCoachCard: vi.fn(async () => refused),
   };
 }
@@ -135,6 +153,21 @@ describe("desktop timeline IPC", () => {
     });
   });
 
+  it("forwards search and month-day requests and returns parsed copies", async () => {
+    const subject = setup();
+    const search = { query: "long ride", limit: 50, cursor: { kind: "before", seq: 9 } };
+
+    const result = await subject.handler(DESKTOP_SEARCH_TIMELINE_CHANNEL)(subject.trusted, search);
+    expect(result).toEqual(found);
+    expect(result).not.toBe(found);
+    await expect(
+      subject.handler(DESKTOP_TIMELINE_DAYS_CHANNEL)(subject.trusted, { month: "1998-07" }),
+    ).resolves.toEqual(days);
+
+    expect(subject.client.searchTimeline).toHaveBeenCalledWith(search);
+    expect(subject.client.listTimelineDays).toHaveBeenCalledWith({ month: "1998-07" });
+  });
+
   it("refuses untrusted senders before invoking the daemon", async () => {
     const subject = setup();
     const untrusted = { sender: {}, senderFrame: { url: RENDERER_URL } };
@@ -145,6 +178,8 @@ describe("desktop timeline IPC", () => {
       [DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL, [{ scope: "everything" }]],
       [DESKTOP_CONVERSATION_MIGRATION_CHANNEL, []],
       [DESKTOP_RETRY_CONVERSATION_MIGRATION_CHANNEL, []],
+      [DESKTOP_SEARCH_TIMELINE_CHANNEL, [{ query: "knee", limit: 5 }]],
+      [DESKTOP_TIMELINE_DAYS_CHANNEL, [{ month: "1998-07" }]],
       [DESKTOP_ANSWER_COACH_CARD_CHANNEL, [{ answer: "not-now", changeId: "0".repeat(26) }]],
     ] as const) {
       await expect(subject.handler(channel)(untrusted, ...args)).rejects.toThrow(
@@ -169,6 +204,11 @@ describe("desktop timeline IPC", () => {
       [DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL, [{ scope: "older-than-a-week" }]],
       [DESKTOP_CONVERSATION_MIGRATION_CHANNEL, [{}]],
       [DESKTOP_RETRY_CONVERSATION_MIGRATION_CHANNEL, [{ force: true }]],
+      [DESKTOP_SEARCH_TIMELINE_CHANNEL, [{ query: "", limit: 5 }]],
+      [DESKTOP_SEARCH_TIMELINE_CHANNEL, [{ query: "knee", limit: 51 }]],
+      [DESKTOP_SEARCH_TIMELINE_CHANNEL, [{ query: "knee", limit: 5, chatId: "telegram:1" }]],
+      [DESKTOP_TIMELINE_DAYS_CHANNEL, [{ month: "1998-13" }]],
+      [DESKTOP_TIMELINE_DAYS_CHANNEL, []],
       [DESKTOP_ANSWER_COACH_CARD_CHANNEL, []],
       [DESKTOP_ANSWER_COACH_CARD_CHANNEL, [{ answer: "make-it-easier", localDay: "1998-07-06" }]],
       [DESKTOP_ANSWER_COACH_CARD_CHANNEL, [{ answer: "not-now", changeId: "change" }]],
@@ -213,6 +253,8 @@ describe("desktop timeline IPC", () => {
         DESKTOP_CONVERSATION_MIGRATION_CHANNEL,
         DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL,
         DESKTOP_RETRY_CONVERSATION_MIGRATION_CHANNEL,
+        DESKTOP_SEARCH_TIMELINE_CHANNEL,
+        DESKTOP_TIMELINE_DAYS_CHANNEL,
         DESKTOP_TIMELINE_PAGE_CHANNEL,
       ].sort(),
     );

@@ -38,23 +38,24 @@ export function refreshOpenCalendarPage(store: typeof useEnduragentStore): void 
 
 export function startCoachCards(
   store: typeof useEnduragentStore,
-  chat: Pick<ChatController, "loadNewer" | "applyPlanChange">,
+  chat: Pick<ChatController, "timeline" | "applyPlanChange">,
 ): () => void {
   store.getState().bindCoachCardActions(
     createCoachCardActions({
       answer: (request) => window.enduragentAuth.answerCoachCard(request),
-      refreshTimeline: () => chat.loadNewer(),
+      refreshTimeline: () => chat.timeline.loadNewer(),
       cancelPlanChange: () => chat.applyPlanChange("cancel"),
       openRide: (activityId) => store.getState().activityReviewActions?.openRide(activityId),
       askCoach: (draft) => askCoach(store, draft),
     }),
   );
   const stopPolling = startTimelineRefresh({
-    refresh: () => chat.loadNewer(),
+    refresh: () => chat.timeline.loadNewer(),
     chatOnScreen: () => store.getState().activeView === "chat",
   });
   const stopFollowing = store.subscribe((state, previous) => {
-    if (state.activeView === "chat" && previous.activeView !== "chat") void chat.loadNewer();
+    if (state.activeView === "chat" && previous.activeView !== "chat")
+      void chat.timeline.loadNewer();
   });
   return () => {
     stopFollowing();

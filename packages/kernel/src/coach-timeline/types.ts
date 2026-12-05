@@ -96,6 +96,8 @@ export interface CoachTimelineErasure extends CoachTimelineErasureDraft {
   readonly throughSeq: number;
 }
 
+export type CoachContextEpisodeCommit = "committed" | "stale";
+
 export interface CoachTimelineErasureResult {
   readonly deletedEntries: number;
   readonly deletedEpisodes: number;
@@ -138,7 +140,14 @@ export interface CoachTimelineRepository {
   readContextState(): Promise<CoachContextState | undefined>;
   writeContextState(state: CoachContextState): Promise<void>;
   readNewestEpisode(): Promise<CoachContextEpisode | undefined>;
+  readNewestEpisodes(limit: number): Promise<CoachContextEpisode[]>;
   insertEpisode(draft: CoachContextEpisodeDraft): Promise<void>;
+  readEntriesInRange(fromSeq: number, throughSeq: number): Promise<CoachTimelineEntry[]>;
+  advanceFlushWatermark(throughSeq: number, atMs: number): Promise<void>;
+  commitEpisode(
+    draft: CoachContextEpisodeDraft,
+    expectedModelEntries: number,
+  ): Promise<CoachContextEpisodeCommit>;
   recordMigration(record: CoachTimelineMigrationRecord): Promise<void>;
   readMigrations(): Promise<CoachTimelineMigrationRecord[]>;
   recordErasure(draft: CoachTimelineErasureDraft): Promise<CoachTimelineErasure>;

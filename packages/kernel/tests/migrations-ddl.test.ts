@@ -109,6 +109,11 @@ const EXPECTED_FULL_TABLES = [
   "parked_ride_review",
   "coach_timeline_entry",
   "coach_timeline_erasure",
+  "coach_timeline_fts",
+  "coach_timeline_fts_config",
+  "coach_timeline_fts_data",
+  "coach_timeline_fts_docsize",
+  "coach_timeline_fts_idx",
   "coach_context_episode",
   "coach_context_state",
   "coach_timeline_migration",
@@ -268,6 +273,7 @@ describe("001_init migration", () => {
       { version: 45, name: "045_source_record_retirement" },
       { version: 46, name: "046_plan_cleanup_counts" },
       { version: 47, name: "047_coach_timeline" },
+      { version: 48, name: "048_coach_timeline_fts" },
       { version: 49, name: "049_activity_review_synced" },
     ]);
     expect(typeof MIGRATIONS[0].sql).toBe("string");
@@ -360,7 +366,7 @@ describe("001_init migration", () => {
     expect(MIGRATIONS[2]!.sql).toBe(MIGRATION_003);
   });
 
-  it("applies all migrations with exactly one hundred and three tables and no foreign-key violations", () => {
+  it("applies all migrations with exactly one hundred and eight tables and no foreign-key violations", () => {
     db = openFull();
     const names = (
       db
@@ -370,7 +376,7 @@ describe("001_init migration", () => {
       .map((row) => row.name)
       .sort();
     expect(names).toEqual([...EXPECTED_FULL_TABLES].sort());
-    expect(names).toHaveLength(103);
+    expect(names).toHaveLength(108);
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   });
 
@@ -659,6 +665,8 @@ describe("001_init migration", () => {
         "training_history_backfill_checkpoint_no_delete",
         "ride_file_lap_needs_file",
         "coach_timeline_entry_no_update",
+        "coach_timeline_entry_fts_delete",
+        "coach_timeline_entry_fts_insert",
         "coach_timeline_entry_guarded_delete",
       ]),
     );

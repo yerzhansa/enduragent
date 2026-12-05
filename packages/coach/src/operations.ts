@@ -1,18 +1,10 @@
 import {
   ConfigureRuntimeRpcParamsSchema,
   ConfigureRuntimeRpcResultSchema,
-  DeleteArchivedConversationRpcParamsSchema,
-  DeleteArchivedConversationRpcResultSchema,
-  GetArchivedTranscriptPageRpcParamsSchema,
-  GetArchivedTranscriptPageRpcResultSchema,
   GetRuntimeConfigRpcParamsSchema,
   GetRuntimeConfigRpcResultSchema,
   GetSetupStatusRpcParamsSchema,
   GetSetupStatusRpcResultSchema,
-  GetTranscriptPageRpcParamsSchema,
-  GetTranscriptPageRpcResultSchema,
-  ListArchivedConversationsRpcParamsSchema,
-  ListArchivedConversationsRpcResultSchema,
   GetLanguagePreferenceRpcParamsSchema,
   GetUnitsPreferenceRpcParamsSchema,
   GetLanguagePreferenceRpcResultSchema,
@@ -31,18 +23,10 @@ import {
   type ConfigureRuntimeRpcParams,
   type ConfigureRuntimeRpcRefusalReason,
   type ConfigureRuntimeRpcResult,
-  type DeleteArchivedConversationRpcParams,
-  type DeleteArchivedConversationRpcResult,
-  type GetArchivedTranscriptPageRpcParams,
-  type GetArchivedTranscriptPageRpcResult,
   type GetRuntimeConfigRpcParams,
   type GetRuntimeConfigRpcResult,
   type GetSetupStatusRpcParams,
   type GetSetupStatusRpcResult,
-  type GetTranscriptPageRpcParams,
-  type GetTranscriptPageRpcResult,
-  type ListArchivedConversationsRpcParams,
-  type ListArchivedConversationsRpcResult,
   type GetLanguagePreferenceRpcParams,
   type GetUnitsPreferenceRpcParams,
   type GetLanguagePreferenceRpcResult,
@@ -99,18 +83,6 @@ export interface CreateCoachOperationsInput {
   readonly intervalsVerificationPending?: () => boolean;
   readonly historyNewestDate: () => string;
   readonly calendarTimeZone: () => string;
-  readonly readTranscriptPage?: (
-    request: GetTranscriptPageRpcParams,
-  ) => Promise<GetTranscriptPageRpcResult>;
-  readonly readArchivedConversations?: (
-    request: ListArchivedConversationsRpcParams,
-  ) => Promise<ListArchivedConversationsRpcResult>;
-  readonly readArchivedTranscriptPage?: (
-    request: GetArchivedTranscriptPageRpcParams,
-  ) => Promise<GetArchivedTranscriptPageRpcResult>;
-  readonly deleteArchivedConversation?: (
-    request: DeleteArchivedConversationRpcParams,
-  ) => Promise<DeleteArchivedConversationRpcResult>;
   readonly applyRuntimeConfig: (
     request: ConfigureRuntimeRpcParams,
     signal: AbortSignal,
@@ -335,48 +307,6 @@ export function createCoachOperations(
           durableTrainingData: present === 1,
         });
       });
-    },
-    getTranscriptPage(request: GetTranscriptPageRpcParams): Promise<GetTranscriptPageRpcResult> {
-      const parsedRequest = GetTranscriptPageRpcParamsSchema.parse(request);
-      if (input.readTranscriptPage === undefined) {
-        throw new TypeError("Transcript page read is unavailable.");
-      }
-      return input
-        .readTranscriptPage(parsedRequest)
-        .then((result) => GetTranscriptPageRpcResultSchema.parse(result));
-    },
-    listArchivedConversations(
-      request: ListArchivedConversationsRpcParams,
-    ): Promise<ListArchivedConversationsRpcResult> {
-      const parsedRequest = ListArchivedConversationsRpcParamsSchema.parse(request);
-      if (input.readArchivedConversations === undefined) {
-        throw new TypeError("Archived conversation read is unavailable.");
-      }
-      return input
-        .readArchivedConversations(parsedRequest)
-        .then((result) => ListArchivedConversationsRpcResultSchema.parse(result));
-    },
-    getArchivedTranscriptPage(
-      request: GetArchivedTranscriptPageRpcParams,
-    ): Promise<GetArchivedTranscriptPageRpcResult> {
-      const parsedRequest = GetArchivedTranscriptPageRpcParamsSchema.parse(request);
-      if (input.readArchivedTranscriptPage === undefined) {
-        throw new TypeError("Archived transcript page read is unavailable.");
-      }
-      return input
-        .readArchivedTranscriptPage(parsedRequest)
-        .then((result) => GetArchivedTranscriptPageRpcResultSchema.parse(result));
-    },
-    deleteArchivedConversation(
-      request: DeleteArchivedConversationRpcParams,
-    ): Promise<DeleteArchivedConversationRpcResult> {
-      const parsedRequest = DeleteArchivedConversationRpcParamsSchema.parse(request);
-      if (input.deleteArchivedConversation === undefined) {
-        throw new TypeError("Archived conversation deletion is unavailable.");
-      }
-      return input
-        .deleteArchivedConversation(parsedRequest)
-        .then((result) => DeleteArchivedConversationRpcResultSchema.parse(result));
     },
     configureRuntime(
       request: ConfigureRuntimeRpcParams,
