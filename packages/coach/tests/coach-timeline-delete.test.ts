@@ -11,7 +11,7 @@ import { erasureCutoffMs } from "../src/coach-timeline/delete-history.js";
 import { chatQueuePath, listLegacyDesktopFiles } from "../src/coach-timeline/legacy-files.js";
 import { openCoachTimeline } from "../src/coach-timeline/wiring.js";
 import type { PlanningRequestSourceCleanupTarget } from "../src/planning-request-source-cleanup.js";
-import { copyFixtureHome } from "./helpers/coach-timeline-homes.js";
+import { copyFixtureHome, seedFixtureAttachments } from "./helpers/coach-timeline-homes.js";
 
 const NOW = Date.parse("1998-06-05T12:00:00.000Z");
 const roots: string[] = [];
@@ -26,48 +26,6 @@ function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-async function seedAttachments(
-  store: ReturnType<typeof openSqliteStorage>,
-  objectRoot: string,
-  attachments: readonly { attachmentId: string; messageId: string; createdAt: string }[],
-): Promise<void> {
-  const ordinals = new Map<string, number>();
-  for (const attachment of attachments) {
-    const at = Date.parse(attachment.createdAt);
-    const relativePath = `chat-attachments/${sha256("desktop")}/${attachment.attachmentId}`;
-    mkdirSync(join(objectRoot, "chat-attachments", sha256("desktop")), { recursive: true });
-    writeFileSync(join(objectRoot, relativePath), "abc");
-    await store.run(
-      "INSERT INTO chat_attachment_object (id, conversation_id, conversation_key, sha256, byte_size, relative_path, status, failure_code, created_at_ms, updated_at_ms) VALUES (?, 'desktop', ?, ?, 3, ?, 'durable', NULL, ?, ?)",
-      [
-        `obj-${attachment.attachmentId}`,
-        sha256("desktop"),
-        sha256(attachment.attachmentId),
-        relativePath,
-        at,
-        at,
-      ],
-    );
-    await store.run(
-      "INSERT INTO chat_attachment (id, schema_version, conversation_id, object_id, kind, display_name, media_type, extension, byte_size, sha256, status, state_json, message_id, created_at_ms, updated_at_ms) VALUES (?, 1, 'desktop', ?, 'document', 'notes.txt', 'text/plain', 'txt', 3, ?, 'sent', NULL, ?, ?, ?)",
-      [
-        attachment.attachmentId,
-        `obj-${attachment.attachmentId}`,
-        sha256(attachment.attachmentId),
-        attachment.messageId,
-        at,
-        at,
-      ],
-    );
-    const ordinal = ordinals.get(attachment.messageId) ?? 0;
-    ordinals.set(attachment.messageId, ordinal + 1);
-    await store.run(
-      "INSERT INTO chat_message_attachment (message_id, conversation_id, attachment_id, ordinal, created_at_ms) VALUES (?, 'desktop', ?, ?, ?)",
-      [attachment.messageId, attachment.attachmentId, ordinal, at],
-    );
-  }
-}
-
 function writeDailyNote(home: string, date: string, text: string): void {
   mkdirSync(join(home, "memory"), { recursive: true, mode: 0o700 });
   writeFileSync(join(home, "memory", `${date}.md`), text, { mode: 0o600 });
@@ -79,7 +37,7 @@ async function prepare() {
   const store = openSqliteStorage(":memory:");
   stores.push(store);
   await runMigrations(store, MIGRATIONS);
-  await seedAttachments(store, fixture.root, fixture.seed.attachments);
+  await seedFixtureAttachments(store, fixture.root, fixture.seed.attachments);
   writeDailyNote(
     fixture.home,
     "1998-03-02",
