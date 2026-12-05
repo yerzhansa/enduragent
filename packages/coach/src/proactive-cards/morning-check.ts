@@ -42,7 +42,7 @@ export function localMinutesOf(ms: number, timezone: string): number {
 export interface MorningCheckDeps {
   readonly store: SqlStore & Pick<MigratorStore, "transaction">;
   readonly cards: CoachCards;
-  readonly writer: MorningCheckWriterPort & { available(): boolean };
+  readonly coachText: MorningCheckWriterPort & { available(): boolean };
   readonly todayDateKey: () => number;
   readonly dateKeyOfMs: (ms: number) => number;
   readonly now: () => number;
@@ -59,7 +59,7 @@ export function createMorningChecks(deps: MorningCheckDeps): MorningChecks {
   let running: Promise<void> = Promise.resolve();
 
   const write = async (facts: MorningCheckWriterFacts): Promise<string | null> => {
-    if (!deps.writer.available()) return null;
+    if (!deps.coachText.available()) return null;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const expired = new Promise<null>((resolve) => {
@@ -69,7 +69,10 @@ export function createMorningChecks(deps: MorningCheckDeps): MorningChecks {
       }, deps.writerDeadlineMs ?? COACH_TEXT_DEADLINE_MS);
     });
     try {
-      return await Promise.race([deps.writer.writeMorningCheck(facts, controller.signal), expired]);
+      return await Promise.race([
+        deps.coachText.writeMorningCheck(facts, controller.signal),
+        expired,
+      ]);
     } catch {
       deps.logger?.warn("morning_check_note_not_written");
       return null;

@@ -74,7 +74,11 @@ export function createRideDebriefs(deps: RideDebriefDeps): RideDebriefs {
     });
     const rides = [...read.rides]
       .filter((ride) => ride.match.kind !== "suggested" && recent(ride, today))
-      .sort((left, right) => right.startEpochSeconds - left.startEpochSeconds);
+      .sort(
+        (left, right) =>
+          right.startEpochSeconds - left.startEpochSeconds ||
+          left.activityId.localeCompare(right.activityId),
+      );
     for (const ride of rides) {
       if (await deps.cards.has(rideDebriefCardId(ride.activityId))) continue;
       const review = deps.review();

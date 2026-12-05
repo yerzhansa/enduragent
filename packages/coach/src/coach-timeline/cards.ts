@@ -48,7 +48,8 @@ async function notNowWorkout(
   const row = await store.get("SELECT status, diff_json FROM plan_change WHERE id=?", [changeId]);
   if (row === undefined || typeof row.diff_json !== "string") return "unknown";
   if (row.status === "preview" || row.status === "applied") return "open";
-  const diff = PlanChangeEnvelopeSchema.parse(JSON.parse(row.diff_json)).diff;
+  const envelope = PlanChangeEnvelopeSchema.safeParse(JSON.parse(row.diff_json));
+  const diff = envelope.success ? envelope.data.diff : [];
   const before = diff.length === 1 ? ChangedWorkoutSchema.safeParse(diff[0]?.before) : null;
   if (before?.success !== true) return "unknown";
   const date = /^\d{4}-\d{2}-\d{2}$/u.test(before.data.date ?? "") ? before.data.date : null;

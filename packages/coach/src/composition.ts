@@ -1618,7 +1618,6 @@ export async function createLocalCoachComposition(
     const calendarOperations = createPlanCalendarOperations(calendarDeps);
     const proactive = createProactiveCards({
       ...calendarDeps,
-      writer: reconfigurable.coachText,
       timezone: () => planningTimezone,
       rideDebriefsAfterSync: calendarOperations.afterSync,
       closing: () => closing,
