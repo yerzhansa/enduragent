@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { ModelMessage } from "ai";
 import { afterEach, describe, expect, it } from "vitest";
 import { createConversationStore } from "@enduragent/core";
 import { formatCompactionNote, withSessionLock } from "@enduragent/engine";
@@ -36,7 +37,11 @@ function writeDailyNote(home: string, date: string, text: string): void {
   writeFileSync(join(home, "memory", `${date}.md`), text, { mode: 0o600 });
 }
 
-async function prepare(name: CoachTimelineFixtureName = "three-conversations") {
+async function prepare(
+  name: CoachTimelineFixtureName = "three-conversations",
+  duringErase: () => void = () => undefined,
+  now = NOW,
+) {
   const fixture = copyFixtureHome(name);
   roots.push(fixture.root);
   const store = openSqliteStorage(":memory:");
@@ -63,11 +68,12 @@ async function prepare(name: CoachTimelineFixtureName = "three-conversations") {
     platform: fixture.seed.platform,
     store,
     timezone: () => fixture.seed.timezone,
-    now: () => NOW,
-    logger: { debug: () => {} },
+    now: () => now,
+    logger: { debug: () => {}, warn: () => {} },
     withChatStore: (work) => work(jsonl),
     planningCleanup: () => async (_chatId, target) => {
       if (target !== undefined) planningTargets.push(target);
+      duringErase();
     },
     attachmentCleanup: async (conversationId, attachmentIds) => {
       const objects = await attachments.prepareAttachmentCleanup({ conversationId, attachmentIds });
@@ -80,7 +86,77 @@ async function prepare(name: CoachTimelineFixtureName = "three-conversations") {
     },
   });
   expect(await timeline.start()).toEqual({ status: "done" });
-  return { fixture, store, timeline, planningTargets };
+  return { fixture, store, timeline, planningTargets, jsonl };
+}
+
+async function answerDecisionAcrossMidnight(
+  conversation: Awaited<ReturnType<typeof prepare>>["timeline"]["conversation"],
+): Promise<void> {
+  await conversation.appendDecisionRequested({
+    decision: {
+      status: "unanswered",
+      decisionId: "dec-late",
+      chatId: "desktop",
+      messageId: "dec-late-message",
+      question: "Ride long on Saturday or Sunday?",
+      options: [
+        {
+          id: "dec-late-sat",
+          label: "Saturday",
+          description: "Ride long on Saturday.",
+          recommended: true,
+          consequence: "The long ride moves to Saturday.",
+        },
+        {
+          id: "dec-late-sun",
+          label: "Sunday",
+          description: "Ride long on Sunday.",
+          recommended: false,
+          consequence: "The long ride moves to Sunday.",
+        },
+      ],
+    },
+    turnId: "turn-late-ask",
+    toolCallId: "dec-late-call",
+    athleteText: "Which day for the long ride?",
+    requestedAt: "1998-03-14T22:55:00.000Z",
+  });
+  await conversation.answerDecision({
+    chatId: "desktop",
+    decisionId: "dec-late",
+    answer: { kind: "option", optionId: "dec-late-sat" },
+    consequence: "The long ride moves to Saturday.",
+    continuationId: "dec-late-continuation",
+    answeredAt: "1998-03-15T06:00:00.000Z",
+  });
+  await conversation.completeDecisionContinuation({
+    chatId: "desktop",
+    decisionId: "dec-late",
+    continuationId: "dec-late-continuation",
+    turnId: "turn-late-reply",
+    coachText: "Saturday it is.",
+    lineage: {
+      templateHash: "template",
+      assembledHash: "assembled",
+      provider: "stub",
+      model: "stub-model",
+      lineageVersion: "1",
+    },
+    completedAt: "1998-03-15T06:01:00.000Z",
+  });
+}
+
+function orphanToolResults(messages: readonly ModelMessage[]): string[] {
+  const calls = new Set<string>();
+  const orphans: string[] = [];
+  for (const message of messages) {
+    if (!Array.isArray(message.content)) continue;
+    for (const part of message.content) {
+      if (part.type === "tool-call") calls.add(part.toolCallId);
+      if (part.type === "tool-result" && !calls.has(part.toolCallId)) orphans.push(part.toolCallId);
+    }
+  }
+  return orphans;
 }
 
 async function count(store: ReturnType<typeof openSqliteStorage>, table: string): Promise<number> {
@@ -195,6 +271,69 @@ describe.runIf(fixtureRunsHere("three-conversations"))("Delete history", () => {
       limit: 50,
     });
     expect(page.status === "page" ? page.items.length : -1).toBe(20);
+  });
+
+  it("keeps a message the athlete queues while Everything runs", async () => {
+    const { fixture, timeline, jsonl } = await prepare("three-conversations", () => {
+      jsonl.enqueueChatMessage("desktop", "submission-1", "Can I ride tomorrow?", "queued-1");
+    });
+
+    const result = await timeline.operations.deleteConversationHistory({ scope: "everything" });
+
+    expect(result).toMatchObject({ schemaVersion: 1, status: "deleted" });
+    expect(jsonl.getChatQueue("desktop").items.map((item) => item.text)).toEqual([
+      "Can I ride tomorrow?",
+    ]);
+    expect(existsSync(chatQueuePath(fixture.home))).toBe(true);
+  });
+
+  it("keeps a reply that starts while Everything runs", async () => {
+    let reply: Promise<void> | undefined;
+    const { timeline } = await prepare("three-conversations", () => {
+      reply = withSessionLock("desktop", () =>
+        timeline.conversation.appendTurnRecord("turn-completed", {
+          chatId: "desktop",
+          turnId: "turn-during-erase",
+          completedAt: new Date(NOW).toISOString(),
+          athleteText: "Can I ride tomorrow?",
+          coachText: "Yes, keep it easy.",
+        }),
+      );
+    });
+
+    const result = await timeline.operations.deleteConversationHistory({ scope: "everything" });
+    await reply;
+
+    expect(result).toMatchObject({ schemaVersion: 1, status: "deleted", deletedEntries: 22 });
+    const page = await timeline.operations.getTimelinePage({
+      anchor: { kind: "latest" },
+      limit: 50,
+    });
+    expect(page.status === "page" ? page.items.map((item) => item.entry) : []).toMatchObject([
+      { kind: "turn", turnId: "turn-during-erase" },
+    ]);
+  });
+
+  it("keeps a decision whole when the cut-off falls between its question and its answer", async () => {
+    const { timeline } = await prepare(
+      "three-conversations",
+      () => undefined,
+      Date.parse("1998-06-13T12:00:00.000Z"),
+    );
+    await answerDecisionAcrossMidnight(timeline.conversation);
+
+    const result = await timeline.operations.deleteConversationHistory({
+      scope: "older-than-90-days",
+    });
+
+    expect(result).toMatchObject({ schemaVersion: 1, status: "deleted" });
+    expect(await timeline.conversation.getDecision("dec-late")).toMatchObject({
+      status: "answered",
+      continuation: { status: "completed" },
+    });
+    const { messages } = await timeline.conversation.load();
+    expect(messages.length).toBeGreaterThan(0);
+    expect(orphanToolResults(messages)).toEqual([]);
   });
 
   it("resumes an erasure whose timeline delete never committed", async () => {

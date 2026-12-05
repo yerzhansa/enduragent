@@ -114,6 +114,13 @@ export function createConversationContextPort(input: ContextPortInput): Conversa
     ]).filter((message) => message.content !== "");
   };
 
+  const legacyFlushedThrough = async (): Promise<number> => {
+    const state = await repository.readContextState();
+    if (state === undefined) return 0;
+    const boundaries = await repository.readEntriesFrom(state.originSeq, ["legacy-boundary"]);
+    return boundaries.at(-1)?.seq ?? 0;
+  };
+
   return {
     chatId: TIMELINE_CHAT_ID,
     compaction: input.compaction,
@@ -142,8 +149,11 @@ export function createConversationContextPort(input: ContextPortInput): Conversa
     },
 
     async readFlushWindow(afterSeq, throughSeq) {
+      const flushedByLegacyChat = await legacyFlushedThrough();
       return withToolResultsAdjacent(
-        (await repository.readEntriesInRange(afterSeq + 1, throughSeq)).flatMap(flushMessages),
+        (await repository.readEntriesInRange(afterSeq + 1, throughSeq))
+          .filter((entry) => entry.source !== "migrated" || entry.seq > flushedByLegacyChat)
+          .flatMap(flushMessages),
       );
     },
 

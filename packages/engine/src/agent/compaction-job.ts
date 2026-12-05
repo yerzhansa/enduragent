@@ -16,12 +16,23 @@ import {
   EPISODE_PROMPT_VERSION,
   MaintenanceBudgetExhaustedError,
 } from "./episode-summary.js";
+import { FLUSH_MAX_STEPS } from "./memory-flush.js";
+
+export interface FlushOptions {
+  readonly signal: AbortSignal;
+  readonly maxSteps: number;
+  readonly onWrite: () => void;
+  readonly onStepFinish: () => void;
+}
 
 export interface CompactionJobInput {
   readonly port: ConversationContextPort;
   readonly run: CompactionRunContext;
   readonly tailBudget: () => Promise<number>;
-  readonly flush: (messages: ModelMessage[], signal: AbortSignal) => Promise<void>;
+  readonly flush: (
+    messages: ModelMessage[],
+    options: FlushOptions,
+  ) => Promise<{ readonly steps: number }>;
   readonly summarize: (
     entries: readonly ContextEntry[],
     signal: AbortSignal,
@@ -36,17 +47,44 @@ type Summary = {
   readonly model: string | null;
 };
 
+async function chargedFlush(
+  input: CompactionJobInput,
+  messages: ModelMessage[],
+  maxSteps: number,
+  onWrite: () => void,
+): Promise<void> {
+  let finished = 0;
+  let steps: number | undefined;
+  try {
+    ({ steps } = await input.flush(messages, {
+      signal: input.run.signal,
+      maxSteps,
+      onWrite,
+      onStepFinish: () => {
+        finished += 1;
+      },
+    }));
+  } finally {
+    input.run.chargeModelCalls(steps ?? finished + 1);
+  }
+}
+
 async function flushThrough(input: CompactionJobInput, flushedThroughSeq: number, cut: number) {
   const { port, run } = input;
   if (flushedThroughSeq >= cut) return;
+  let wrote = false;
   try {
     const messages = await port.readFlushWindow(flushedThroughSeq, cut);
     if (messages.length > 0) {
-      if (!run.chargeModelCall()) return;
-      await input.flush(messages, run.signal);
+      const maxSteps = Math.min(FLUSH_MAX_STEPS, run.modelCallsLeft());
+      if (maxSteps === 0) return;
+      await chargedFlush(input, messages, maxSteps, () => {
+        wrote = true;
+      });
     }
     await port.advanceFlushWatermark(cut);
   } catch (error) {
+    if (wrote) await port.advanceFlushWatermark(cut);
     if (run.signal.aborted) return;
     input.log.warn("conversation_flush_failed", error);
   }
@@ -56,18 +94,23 @@ async function summarizeRange(
   input: CompactionJobInput,
   range: CompactionRange,
 ): Promise<Summary | "failed" | "aborted"> {
+  const { run } = input;
   const digest: Summary = { kind: "digest", text: buildDigest(range.entries), model: null };
-  if (input.run.failuresFor(range.firstSeq) >= COMPACTION_MAX_FAILURES) return digest;
+  const failures = run.failuresFor(range.firstSeq);
+  if (failures >= COMPACTION_MAX_FAILURES) return digest;
+  const chargeModelCall = (): boolean => {
+    if (run.modelCallsLeft() < 1) return false;
+    run.chargeModelCalls(1);
+    return true;
+  };
   try {
-    const summary = await input.summarize(range.entries, input.run.signal, () =>
-      input.run.chargeModelCall(),
-    );
+    const summary = await input.summarize(range.entries, run.signal, chargeModelCall);
     return { kind: "summary", text: summary.text, model: summary.model };
   } catch (error) {
     if (error instanceof MaintenanceBudgetExhaustedError) return digest;
-    if (input.run.signal.aborted) return "aborted";
+    if (run.signal.aborted) return "aborted";
     input.log.warn("conversation_summary_failed", error, { firstSeq: range.firstSeq });
-    return "failed";
+    return failures + 1 >= COMPACTION_MAX_FAILURES ? digest : "failed";
   }
 }
 

@@ -320,6 +320,54 @@ describe("background compaction of the desktop conversation", () => {
     expect(after.calls("compact").length).toBeGreaterThan(0);
   }, 60_000);
 
+  it("spends the day's 12 maintenance calls per provider call, also after a restart", async () => {
+    const root = tempRoot(cleanups);
+    const storePath = join(root, "store.sqlite");
+    const clock: Clock = { ms: FIRST_DAY_MS };
+    const before = new StubProvider();
+    before.steps.flush = 5;
+    const first = await openContinuousCoach({
+      root,
+      storePath,
+      clock,
+      provider: before,
+      debounceMs: 0,
+    });
+    await seedTurns(first, clock, syntheticTurns(600, "early"), "early");
+    first.timeline.compaction.request();
+    await vi.waitFor(
+      async () =>
+        expect((await episodes(first.repository)).map((episode) => episode.kind)).toContain(
+          "digest",
+        ),
+      { timeout: 30_000 },
+    );
+    await first.timeline.compaction.settled();
+    const kinds = (await episodes(first.repository)).map((episode) => episode.kind);
+    expect(kinds.filter((kind) => kind === "summary")).toHaveLength(2);
+    expect(before.calls("flush").map((request) => request.options.maxSteps)).toEqual([5, 5]);
+    await first.close();
+
+    const after = new StubProvider();
+    const second = await openContinuousCoach({
+      root,
+      storePath,
+      clock,
+      provider: after,
+      debounceMs: 0,
+    });
+    cleanups.push(() => second.close());
+    const committed = (await episodes(second.repository)).length;
+    await seedTurns(second, clock, syntheticTurns(80, "later"), "later");
+    second.timeline.compaction.request();
+    await vi.waitFor(
+      async () => expect((await episodes(second.repository)).length).toBeGreaterThan(committed),
+      { timeout: 10_000 },
+    );
+    await second.timeline.compaction.settled();
+    expect(after.requests).toEqual([]);
+  }, 60_000);
+
   it("records the job's model calls under the flush and compact roles", async () => {
     const provider = new StubProvider();
     const { clock, coach } = await open(provider, { debounceMs: 0 });

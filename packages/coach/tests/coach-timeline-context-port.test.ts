@@ -54,6 +54,49 @@ async function open() {
   return { clock, coach };
 }
 
+function migratedTurn(turnId: string, athleteText: string, occurredAtMs: number) {
+  return {
+    id: `turn:${turnId}:1`,
+    kind: "turn" as const,
+    occurredAtMs,
+    localDay: "1998-02-01",
+    displayJson: JSON.stringify({
+      version: 1,
+      kind: "turn-completed",
+      chatId: "desktop",
+      turnId,
+      completedAt: new Date(occurredAtMs).toISOString(),
+      athleteText,
+      coachText: `Reply to ${athleteText}`,
+    }),
+    modelJson: null,
+    modelTokens: 0,
+    source: "migrated" as const,
+  };
+}
+
+function migratedBoundary(resetId: string, occurredAtMs: number) {
+  return {
+    id: `boundary:${resetId}`,
+    kind: "legacy-boundary" as const,
+    occurredAtMs,
+    localDay: "1998-02-01",
+    displayJson: JSON.stringify({
+      version: 1,
+      kind: "conversation-boundary",
+      chatId: "desktop",
+      resetId,
+      boundaryAt: new Date(occurredAtMs).toISOString(),
+      reason: "explicit-reset",
+    }),
+    modelJson: null,
+    modelTokens: 0,
+    source: "migrated" as const,
+  };
+}
+
+const LEGACY_DAY_MS = FIRST_DAY_MS - 30 * 86_400_000;
+
 describe("desktop conversation context port", () => {
   it("marks a decision pair as one unit that is settled only once it ends", async () => {
     const { clock, coach } = await open();
@@ -109,5 +152,45 @@ describe("desktop conversation context port", () => {
       "user",
       "assistant",
     ]);
+  });
+  it("never flushes migrated history again that the legacy chat already flushed", async () => {
+    const { clock, coach } = await open();
+    await seedTurns(coach, clock, syntheticTurns(1, "live", 100), "live");
+    await coach.repository.insertEntries([
+      migratedTurn("old-1", "Flushed before the reset.", LEGACY_DAY_MS),
+      migratedBoundary("reset-1", LEGACY_DAY_MS + 1_000),
+      migratedTurn("old-2", "Said after the last reset.", LEGACY_DAY_MS + 2_000),
+    ]);
+    await seedTurns(coach, clock, syntheticTurns(1, "later", 100), "later");
+
+    const window = await coach.timeline.conversation.context.readFlushWindow(0, 5);
+    const text = JSON.stringify(window);
+
+    expect(text).toContain("live question 0");
+    expect(text).toContain("Said after the last reset.");
+    expect(text).toContain("later question 0");
+    expect(text).not.toContain("Flushed before the reset.");
+  });
+
+  it("still flushes the import's unflushed span before the origin", async () => {
+    const { clock, coach } = await open();
+    await coach.repository.insertEntries([
+      migratedTurn("old-1", "Flushed before the first reset.", LEGACY_DAY_MS),
+      migratedBoundary("reset-1", LEGACY_DAY_MS + 1_000),
+      migratedTurn("old-2", "Waiting for a pending flush.", LEGACY_DAY_MS + 2_000),
+      migratedBoundary("reset-2", LEGACY_DAY_MS + 3_000),
+    ]);
+    await coach.repository.writeContextState({
+      originSeq: 5,
+      flushedThroughSeq: 2,
+      updatedAtMs: 1,
+    });
+    await seedTurns(coach, clock, syntheticTurns(1, "live", 100), "live");
+
+    const text = JSON.stringify(await coach.timeline.conversation.context.readFlushWindow(2, 5));
+
+    expect(text).toContain("Waiting for a pending flush.");
+    expect(text).toContain("live question 0");
+    expect(text).not.toContain("Flushed before the first reset.");
   });
 });

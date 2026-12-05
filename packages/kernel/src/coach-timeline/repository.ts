@@ -207,6 +207,27 @@ export function createCoachTimelineRepository(store: CoachTimelineStore): CoachT
     );
   };
 
+  const dropEpisodesAfterGap = async (originSeq: number): Promise<number> => {
+    const oldest = await store.get(
+      "SELECT MIN(first_seq) AS seq FROM coach_context_episode WHERE chat_id = ?",
+      [COACH_TIMELINE_CHAT_ID],
+    );
+    if (oldest === undefined || oldest.seq === null) return 0;
+    const gap = await store.get(
+      "SELECT COUNT(*) AS count FROM coach_timeline_entry WHERE seq >= ? AND seq < ? AND model_json IS NOT NULL",
+      [originSeq, integer(oldest, "seq")],
+    );
+    if (gap === undefined || integer(gap, "count") === 0) return 0;
+    const episodes = await store.get(
+      "SELECT COUNT(*) AS count FROM coach_context_episode WHERE chat_id = ?",
+      [COACH_TIMELINE_CHAT_ID],
+    );
+    await store.run("DELETE FROM coach_context_episode WHERE chat_id = ?", [
+      COACH_TIMELINE_CHAT_ID,
+    ]);
+    return episodes === undefined ? 0 : integer(episodes, "count");
+  };
+
   const insertEpisode = async (draft: CoachContextEpisodeDraft): Promise<void> => {
     await store.run(
       `INSERT INTO coach_context_episode (chat_id, first_seq, last_seq, first_day, last_day, kind, text, text_tokens, tokens_before, model, prompt_version, created_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -275,9 +296,12 @@ export function createCoachTimelineRepository(store: CoachTimelineStore): CoachT
         : { seq: integer(row, "seq"), occurredAtMs: integer(row, "occurred_at_ms") };
     },
 
-    async readNewestOfKind(kind, fromSeq) {
+    async readNewestModelEntryOfKind(kind, fromSeq) {
       return (
-        await readEntries("WHERE kind = ? AND seq >= ? ORDER BY seq DESC LIMIT 1", [kind, fromSeq])
+        await readEntries(
+          "WHERE kind = ? AND seq >= ? AND model_json IS NOT NULL ORDER BY seq DESC LIMIT 1",
+          [kind, fromSeq],
+        )
       )[0];
     },
 
@@ -506,7 +530,8 @@ export function createCoachTimelineRepository(store: CoachTimelineStore): CoachT
         updatedAtMs: erasure.erasedAtMs,
       };
       await writeContextState(state);
-      return { deletedEntries, deletedEpisodes, state };
+      const unchained = await dropEpisodesAfterGap(originSeq);
+      return { deletedEntries, deletedEpisodes: deletedEpisodes + unchained, state };
     },
   };
 }

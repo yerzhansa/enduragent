@@ -1,3 +1,4 @@
+import { rmSync } from "node:fs";
 import type {
   CoachTimelineOperations,
   ConversationMigrationRpcResult,
@@ -28,6 +29,7 @@ import {
   removeExpiredLegacyFiles,
   type CoachTimelineMigrationState,
 } from "./importer.js";
+import { chatQueuePath } from "./legacy-files.js";
 import { localDayFormatter } from "./model-lines.js";
 import { TIMELINE_CHAT_ID } from "./records.js";
 import { SqliteConversationStore } from "./sqlite-conversation-store.js";
@@ -46,8 +48,7 @@ export interface CoachTimelineWiringInput {
   readonly store: CoachTimelineStore;
   readonly timezone: () => string;
   readonly now: () => number;
-  readonly logger: Pick<SubsystemLogger, "debug">;
-  readonly onCompactionError?: (error: unknown) => void;
+  readonly logger: Pick<SubsystemLogger, "debug" | "warn">;
   readonly compactionDebounceMs?: number;
 }
 
@@ -67,13 +68,15 @@ const MAINTENANCE_CALLERS: ReadonlySet<string | undefined> = new Set(["compact",
 
 function maintenanceCallsOn(root: string, timezone: string, day: string): number {
   const localDay = localDayFormatter(timezone);
-  return readUsageLedger(root).lines.filter(
-    (line) =>
-      line.kind === "generate" &&
-      MAINTENANCE_CALLERS.has(line.caller) &&
-      Number.isFinite(line.ts) &&
-      localDay(line.ts) === day,
-  ).length;
+  return readUsageLedger(root)
+    .lines.filter(
+      (line) =>
+        line.kind === "generate" &&
+        MAINTENANCE_CALLERS.has(line.caller) &&
+        Number.isFinite(line.ts) &&
+        localDay(line.ts) === day,
+    )
+    .reduce((calls, line) => calls + Math.max(1, line.steps ?? 1), 0);
 }
 
 function migrationResult(state: CoachTimelineMigrationState): ConversationMigrationRpcResult {
@@ -90,8 +93,7 @@ export async function openCoachTimeline(
   const compaction = new ConversationCompactionScheduler({
     localDay: () => localDayFormatter(input.timezone())(input.now()),
     modelCallsOn: (day) => maintenanceCallsOn(input.root, input.timezone(), day),
-    onError:
-      input.onCompactionError ?? ((error) => console.warn("conversation_compaction_failed", error)),
+    onError: (error) => input.logger.warn("conversation_compaction_failed", error),
     debounceMs: input.compactionDebounceMs,
   });
   const conversation = await SqliteConversationStore.open({
@@ -133,9 +135,17 @@ export async function openCoachTimeline(
     turnRunning: () => isSessionLockHeld(TIMELINE_CHAT_ID),
     queuedMessages: () =>
       input.withChatStore(async (store) => store.getChatQueue(TIMELINE_CHAT_ID).items.length),
+    removeChatQueueIfEmpty: () =>
+      input.withChatStore(async (store) => {
+        if (store.getChatQueue(TIMELINE_CHAT_ID).items.length > 0) return;
+        rmSync(chatQueuePath(input.root), { force: true });
+      }),
     withLock: (work) => {
-      compaction.preempt();
-      return lock(work);
+      compaction.turnStarted();
+      return lock(async () => {
+        await compaction.settled();
+        return work();
+      }).finally(() => compaction.turnEnded());
     },
     cleanupPlanningSources: async (target) => {
       const cleanup = input.planningCleanup();

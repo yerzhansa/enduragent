@@ -6,10 +6,12 @@ import {
   createStoreAthleteDataReader,
   readUsageLedger,
   usageLedgerPort,
+  type SubsystemLogger,
 } from "@enduragent/core";
 import {
   createCoachEngine,
   type AthleteDataReaderPort,
+  type ChatAttachmentTurnPort,
   type ModelTransportRequest,
   type UsageLedgerLine,
 } from "@enduragent/engine";
@@ -53,12 +55,12 @@ export function episodeText(marker: string, paddingChars = 0): string {
   return paddingChars === 0 ? body : `${body}\n- ${"detail ".repeat(paddingChars / 7)}`;
 }
 
-function result(text: string): GenerateResult {
+function result(text: string, steps = 1): GenerateResult {
   return {
     text,
     finishReason: "stop",
     toolCalls: [],
-    steps: 1,
+    steps,
     usage: {
       inputTokens: 10,
       outputTokens: 10,
@@ -72,6 +74,7 @@ function result(text: string): GenerateResult {
 export class StubProvider {
   readonly requests: ModelTransportRequest[] = [];
   readonly answers: Partial<Record<string, StubAnswer>> = {};
+  readonly steps: Partial<Record<string, number>> = {};
   private episodes = 0;
   private inFlight = 0;
   maxInFlight = 0;
@@ -87,13 +90,17 @@ export class StubProvider {
     try {
       const caller = request.options.caller;
       const answer = caller === undefined ? undefined : this.answers[caller];
-      if (answer !== undefined) return result(await answer(request));
+      const steps = Math.min(
+        (caller === undefined ? undefined : this.steps[caller]) ?? 1,
+        request.options.maxSteps ?? Number.POSITIVE_INFINITY,
+      );
+      if (answer !== undefined) return result(await answer(request), steps);
       if (caller === "compact") {
         this.episodes += 1;
-        return result(episodeText(`EPISODE-${this.episodes}`));
+        return result(episodeText(`EPISODE-${this.episodes}`), steps);
       }
-      if (caller === "flush") return result("Nothing new to save.");
-      return result("A short synthetic coaching reply.");
+      if (caller === "flush") return result("Nothing new to save.", steps);
+      return result("A short synthetic coaching reply.", steps);
     } finally {
       this.inFlight -= 1;
     }
@@ -122,6 +129,9 @@ export interface ContinuousCoachInput {
   readonly provider: StubProvider;
   readonly debounceMs?: number;
   readonly athleteData?: AthleteDataReaderPort;
+  readonly chatAttachments?: ChatAttachmentTurnPort;
+  readonly logger?: Pick<SubsystemLogger, "debug" | "warn">;
+  readonly planningCleanup?: () => Promise<void>;
 }
 
 export function tempRoot(cleanups: (() => void | Promise<void>)[]): string {
@@ -143,9 +153,9 @@ export async function openContinuousCoach(input: ContinuousCoachInput): Promise<
     timezone: () => "UTC",
     now,
     compactionDebounceMs: input.debounceMs,
-    logger: { debug: () => undefined },
+    logger: input.logger ?? { debug: () => undefined, warn: () => undefined },
     withChatStore: (work) => work(jsonl),
-    planningCleanup: () => async () => undefined,
+    planningCleanup: () => input.planningCleanup ?? (async () => undefined),
     attachmentCleanup: async () => undefined,
   });
   const ports = baseAgentConfig(input.root);
@@ -170,6 +180,7 @@ export async function openContinuousCoach(input: ContinuousCoachInput): Promise<
       planningRead: coachPlanningRead(createPlanningReadService({ store, timezone: "UTC", now })),
       platform: { ...ports.platform, athleteData: input.athleteData ?? storeReader },
       modelTransportDecorator: () => ({ generate: (request) => input.provider.generate(request) }),
+      ...(input.chatAttachments === undefined ? {} : { chatAttachments: input.chatAttachments }),
     },
   });
   await timeline.start();
