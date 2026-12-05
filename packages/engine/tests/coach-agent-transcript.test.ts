@@ -277,7 +277,7 @@ describe("CoachAgent transcript recording", () => {
     ]);
   });
 
-  it("keeps Plan creation on the desktop Chat: a Telegram Plan request opens nothing", async () => {
+  it("keeps Plan creation on the desktop Coach page: a Telegram Plan request opens nothing", async () => {
     const open = vi.fn(async () => ({ status: "opened" as const, outcome: "created" as const }));
     const answers: unknown[] = [];
     const setup = harness({
@@ -291,7 +291,7 @@ describe("CoachAgent transcript recording", () => {
             { toolCallId: "tool-1", experimental_context: request.options.context },
           ),
         );
-        return result("Plans are made in Chat in the Enduragent desktop app.");
+        return result("Plans are made on the Coach page of the Enduragent desktop app.");
       },
     });
     const events: TurnEvent[] = [];
