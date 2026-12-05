@@ -50,9 +50,10 @@ test("takes an athlete with intervals.icu history from opening Plan creation to 
     const line = `Plan creation timing: Draft after ${(drafted / 1000).toFixed(1)} s, active Plan after ${(active / 1000).toFixed(1)} s (budget ${BUDGET_MS / 1000} s)`;
     console.log(line);
     await testInfo.attach("timing", { body: line, contentType: "text/plain" });
-    expect(active, "opening Plan creation to an active Plan takes at most 30 seconds").toBeLessThanOrEqual(
-      BUDGET_MS,
-    );
+    expect(
+      active,
+      "opening Plan creation to an active Plan takes at most 30 seconds",
+    ).toBeLessThanOrEqual(BUDGET_MS);
   } finally {
     await scenario.finish();
   }
