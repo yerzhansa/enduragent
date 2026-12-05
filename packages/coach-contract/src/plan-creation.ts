@@ -342,12 +342,17 @@ export const PlanCreationReadLimitsRpcParamsSchema = z
   .strict();
 export type PlanCreationReadLimitsRpcParams = z.infer<typeof PlanCreationReadLimitsRpcParamsSchema>;
 
+export const PLAN_CREATION_UNMATCHED_LIMITS = { fragments: 5, length: 200 } as const;
+export const PlanCreationUnmatchedLimitTextSchema = z
+  .array(z.string().trim().min(1).max(PLAN_CREATION_UNMATCHED_LIMITS.length))
+  .max(PLAN_CREATION_UNMATCHED_LIMITS.fragments);
+
 export const PlanCreationReadLimitsRpcResultSchema = z.discriminatedUnion("status", [
   z
     .object({
       status: z.literal("read"),
       rules: z.array(PlanCreationLimitRuleSchema).max(32),
-      unread: z.boolean(),
+      unmatched: PlanCreationUnmatchedLimitTextSchema,
     })
     .strict(),
   z.object({ status: z.literal("failed") }).strict(),
