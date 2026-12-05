@@ -6,7 +6,11 @@ import {
   PlanCreationPendingCheckSchema,
   PlanCreationPendingCommitmentSchema,
 } from "./plan-creation-answer.js";
-import { PlanCreationEstimateWattsSchema, PlanCreationInputSchema } from "./plan-creation-input.js";
+import {
+  PlanCreationEstimateWattsSchema,
+  PlanCreationFocusSchema,
+  PlanCreationInputSchema,
+} from "./plan-creation-input.js";
 import {
   PlanCreationCivilDateSchema,
   PlanCreationPlanLengthWeeksSchema,
@@ -411,6 +415,25 @@ export const SupportingEventSchema = z
   .strict();
 export type SupportingEvent = z.infer<typeof SupportingEventSchema>;
 
+export const PlanCreationDraftWeekPhaseSchema = z
+  .object({
+    block: z.enum(["base", "build", "peak", "taper"]),
+    emphasis: z.enum([
+      "base-building",
+      "aerobic-development",
+      "threshold",
+      "vo2max",
+      "race-prep",
+      "taper",
+      "recovery",
+      "maintenance",
+      "general-fitness",
+    ]),
+    easier: z.boolean(),
+  })
+  .strict();
+export type PlanCreationDraftWeekPhase = z.infer<typeof PlanCreationDraftWeekPhaseSchema>;
+
 export const PlanCreationDraftSchema = z
   .object({
     kind: z.literal("draft"),
@@ -431,6 +454,13 @@ export const PlanCreationDraftSchema = z
           date: PlanCreationCivilDateSchema,
         })
         .strict(),
+      z
+        .object({
+          kind: z.literal("focus"),
+          focus: PlanCreationFocusSchema,
+          weeks: z.number().int().min(4).max(24),
+        })
+        .strict(),
     ]),
     mode: z.enum(["fixed", "flexible"]),
     start: PlanCreationCivilDateSchema,
@@ -444,8 +474,9 @@ export const PlanCreationDraftSchema = z
             number: z.number().int().min(1).max(24),
             start: PlanCreationCivilDateSchema,
             end: PlanCreationCivilDateSchema,
-            workouts: z.array(PlanCreationDraftWorkoutSchema).max(6),
+            workouts: z.array(PlanCreationDraftWorkoutSchema).max(7),
             notes: z.array(z.string().min(1).max(2_000)).max(32),
+            phase: PlanCreationDraftWeekPhaseSchema.optional(),
           })
           .strict(),
       )
