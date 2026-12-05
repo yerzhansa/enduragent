@@ -105,6 +105,10 @@ export type { LogLine, LogLevel, SubsystemLogger, Subsystem } from "./logging/in
 
 export type { MemorySnapshot, MemoryStore, MemoryWriteSource } from "./memory.js";
 export { Memory, type MemoryOptions } from "./memory/store.js";
+export {
+  removeCompactionSummaries,
+  type CompactionCleanupOptions,
+} from "./memory/compaction-cleanup.js";
 export type { MemoryJournalEntry } from "./memory/journal.js";
 
 export type { EnvSecretRef, ExecSecretRef, SecretRef, SecretsResolver } from "./secrets/types.js";
