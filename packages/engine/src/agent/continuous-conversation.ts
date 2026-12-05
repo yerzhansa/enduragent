@@ -56,15 +56,16 @@ export function createCompactionRunner(input: CompactionRunnerInput): Compaction
           systemPrompt: await input.systemPrompt(),
           budgetRatio: input.budgetRatio,
         }),
-      flush: async (messages, signal) => {
-        await runMemoryFlush({
+      flush: async (messages, options) => {
+        const outcome = await runMemoryFlush({
           llm: input.flushLlm,
           messages,
           memory: input.memory,
           memorySections: input.memorySections,
           tz: input.tz,
-          signal,
+          ...options,
         });
+        return { steps: outcome.steps };
       },
       summarize: async (entries, signal, chargeModelCall) => ({
         text: await summarizeEpisode({ llm: input.compactLlm, entries, signal, chargeModelCall }),

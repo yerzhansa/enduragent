@@ -13,7 +13,8 @@ export type CompactionOutcome =
 export interface CompactionRunContext {
   readonly signal: AbortSignal;
   failuresFor(firstSeq: number): number;
-  chargeModelCall(): boolean;
+  modelCallsLeft(): number;
+  chargeModelCalls(calls: number): void;
 }
 
 export type CompactionRunner = (context: CompactionRunContext) => Promise<CompactionOutcome>;
@@ -114,7 +115,8 @@ export class ConversationCompactionScheduler implements CompactionControl {
       outcome = await runner({
         signal: controller.signal,
         failuresFor: (firstSeq) => this.failures.get(firstSeq) ?? 0,
-        chargeModelCall: () => this.chargeModelCall(),
+        modelCallsLeft: () => this.modelCallsLeft(),
+        chargeModelCalls: (calls) => this.chargeModelCalls(calls),
       });
     } catch (error) {
       this.options.onError(error);
@@ -132,11 +134,14 @@ export class ConversationCompactionScheduler implements CompactionControl {
     if (delay !== undefined && this.turns === 0) this.schedule(delay);
   }
 
-  private chargeModelCall(): boolean {
+  private modelCallsLeft(): number {
     const day = this.options.localDay();
     if (this.calls.day !== day) this.calls = { day, count: this.options.modelCallsOn?.(day) ?? 0 };
-    if (this.calls.count >= MAINTENANCE_MODEL_CALLS_PER_DAY) return false;
-    this.calls = { day, count: this.calls.count + 1 };
-    return true;
+    return Math.max(0, MAINTENANCE_MODEL_CALLS_PER_DAY - this.calls.count);
+  }
+
+  private chargeModelCalls(calls: number): void {
+    this.modelCallsLeft();
+    this.calls = { ...this.calls, count: this.calls.count + calls };
   }
 }

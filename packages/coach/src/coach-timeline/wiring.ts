@@ -64,13 +64,15 @@ const MAINTENANCE_CALLERS: ReadonlySet<string | undefined> = new Set(["compact",
 
 function maintenanceCallsOn(root: string, timezone: string, day: string): number {
   const localDay = localDayFormatter(timezone);
-  return readUsageLedger(root).lines.filter(
-    (line) =>
-      line.kind === "generate" &&
-      MAINTENANCE_CALLERS.has(line.caller) &&
-      Number.isFinite(line.ts) &&
-      localDay(line.ts) === day,
-  ).length;
+  return readUsageLedger(root)
+    .lines.filter(
+      (line) =>
+        line.kind === "generate" &&
+        MAINTENANCE_CALLERS.has(line.caller) &&
+        Number.isFinite(line.ts) &&
+        localDay(line.ts) === day,
+    )
+    .reduce((calls, line) => calls + Math.max(1, line.steps ?? 1), 0);
 }
 
 function migrationResult(state: CoachTimelineMigrationState): ConversationMigrationRpcResult {
