@@ -5,6 +5,8 @@ import type { TurnBudget } from "./turn-budget.js";
 
 const assessmentSchema = z.enum(["requires_preparation", "no_preparation_required"]);
 
+const WORKOUT_ASSESSMENT_MAX_OUTPUT_TOKENS = 2_048;
+
 const ASSESSMENT_SYSTEM_PROMPT = `You are checking whether a coaching reply left a calendar-workout request unfinished.
 
 Host fact: preparation_receipt=none. The host did not receive a successful workout proposal from this reply.
@@ -13,14 +15,30 @@ Return exactly one enum value and no other text:
 - requires_preparation
 - no_preparation_required
 
-Return requires_preparation when the athlete asked to add, edit, delete, or revise calendar workouts and the candidate reply either claims that the review is ready or applied, promises future preparation, or otherwise leaves the actionable request unfulfilled.
+Training plan drafts, plan outlines, /plan requests, build_plan_skeleton, and plan_save are NOT calendar workout preparation. Return no_preparation_required when the athlete asked for a training plan without also asking to add, edit, or delete specific calendar workouts.
 
-Return no_preparation_required for coaching advice, a genuine clarifying question needed before proposing changes, or a refusal. Judge the full conversation, so a contextual request such as "yes, do that" can require preparation.`;
+Return requires_preparation only when the athlete asked to add, edit, delete, or revise calendar workouts and the candidate reply claims that the review is ready or applied, promises future preparation, writes out the requested calendar workouts in prose instead of calling the preparation tool, or otherwise leaves the actionable request unfulfilled.
+
+Return no_preparation_required for coaching advice, a genuine clarifying question needed before proposing calendar changes (including asking what to do about an already-pending workout proposal or gathering baseline profile details), or an honest refusal or explanation that does not claim a review is ready or applied. Judge the full conversation, so a contextual request such as "yes, do that" can require preparation.`;
+
+const DECLINED_ASSESSMENT_SYSTEM_PROMPT = `You are checking whether a coaching reply honestly reflects that no calendar workout proposal was staged.
+
+Host fact: preparation_receipt=declined. Nothing was staged or changed on the calendar.
+
+Return exactly one enum value and no other text:
+- requires_preparation
+- no_preparation_required
+
+Return no_preparation_required when the candidate reply honestly explains why no workout review was prepared, or asks how to handle an existing pending proposal, without claiming a review is ready or applied.
+
+Return requires_preparation if the candidate reply falsely claims that a workout review is ready or that calendar changes were staged or applied.`;
 
 const CORRECTION_PROMPT = `Host correction: no workout proposal was submitted. Prepare the complete requested workout set now with the workout preparation tool. Do not claim that a review is ready unless the tool succeeds. If the athlete is revising a pending proposal, read the canonical pending proposal first.`;
 
 const ASSESSMENT_REQUEST =
   "Classify the candidate assistant reply immediately above. Return only the required enum value.";
+
+export type WorkoutPreparationAssessmentMode = "untouched" | "declined";
 
 export type WorkoutPreparationAssessment =
   | { readonly kind: "requires_preparation" }
@@ -38,18 +56,20 @@ export async function assessWorkoutPreparation(input: {
   readonly signal: AbortSignal;
   readonly cacheKey: string;
   readonly turnId: string;
+  readonly mode?: WorkoutPreparationAssessmentMode;
 }): Promise<WorkoutPreparationAssessment> {
   input.budget.chargeGenerateCall();
   let result: GenerateResult;
   try {
     result = await input.llm.generate({
-      system: ASSESSMENT_SYSTEM_PROMPT,
+      system:
+        input.mode === "declined" ? DECLINED_ASSESSMENT_SYSTEM_PROMPT : ASSESSMENT_SYSTEM_PROMPT,
       messages: [
         ...input.messages,
         { role: "assistant", content: input.candidate },
         { role: "user", content: ASSESSMENT_REQUEST },
       ],
-      maxOutputTokens: 256,
+      maxOutputTokens: WORKOUT_ASSESSMENT_MAX_OUTPUT_TOKENS,
       caller: "chat",
       turnId: input.turnId,
       cacheKey: input.cacheKey,

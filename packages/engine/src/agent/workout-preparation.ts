@@ -9,6 +9,8 @@ import type {
 } from "../workout-change-sets.js";
 import { getTurnContext, type TurnContext } from "./turn-context.js";
 
+const MAX_PRE_STAGE_PREPARATION_ATTEMPTS = 3;
+
 export interface WorkoutPreparationSession {
   inspect(): Promise<WorkoutPreparationAttempt>;
   complete(input: { finishReason: GenerateResult["finishReason"]; budget: TurnBudget }): void;
@@ -19,6 +21,7 @@ export interface WorkoutPreparationSession {
 export type WorkoutPreparationAttempt =
   | { readonly kind: "untouched" }
   | { readonly kind: "prepared" }
+  | { readonly kind: "declined" }
   | { readonly kind: "failed" };
 
 type PreparationTurn = {
@@ -26,7 +29,12 @@ type PreparationTurn = {
   completion: { kind: "pending" | "failed" } | { kind: "completed"; budget: TurnBudget };
   closed: boolean;
   settled: boolean;
-  submissions: number;
+  staged: boolean;
+  tainted: boolean;
+  inFlightPreparation: boolean;
+  preStageAttempts: number;
+  hadUnrelatedToolError: boolean;
+  failureCountAtStaging: number | null;
   submittedToHost: boolean;
   calls: Promise<unknown>[];
 };
@@ -51,7 +59,12 @@ export class WorkoutPreparationTurns {
       completion: { kind: "pending" },
       closed: false,
       settled: false,
-      submissions: 0,
+      staged: false,
+      tainted: false,
+      inFlightPreparation: false,
+      preStageAttempts: 0,
+      hadUnrelatedToolError: false,
+      failureCountAtStaging: null,
       submittedToHost: false,
       calls: [],
     };
@@ -68,6 +81,7 @@ export class WorkoutPreparationTurns {
         }
       },
       fail: () => {
+        turn.tainted = true;
         turn.attempt = { kind: "failed" };
         turn.completion = { kind: "failed" };
       },
@@ -82,13 +96,16 @@ export class WorkoutPreparationTurns {
       context === undefined ||
       turn === undefined ||
       turn.settled ||
+      turn.staged ||
+      turn.tainted ||
       turn.completion.kind === "failed"
     ) {
       return { kind: "refused", message: "Workout preparation is unavailable for this turn." };
     }
     if (preparation.kind === "incomplete") {
-      turn.attempt = { kind: "failed" };
+      turn.attempt = { kind: "declined" };
       turn.completion = { kind: "failed" };
+      turn.tainted = true;
     }
     turn.submittedToHost = true;
     const result = await this.port.prepare({
@@ -96,9 +113,17 @@ export class WorkoutPreparationTurns {
       turnId: context.turnId,
       preparation,
     });
-    if (result.kind === "prepared" && turn.attempt.kind !== "failed") {
+    if (preparation.kind === "incomplete") {
+      return result;
+    }
+    if (result.kind === "prepared" && !turn.tainted) {
+      turn.staged = true;
       turn.attempt = { kind: "prepared" };
-    } else if (result.kind !== "prepared") {
+      turn.failureCountAtStaging = context.toolExecution.failureCount;
+    } else if (result.kind === "refused" && !turn.tainted) {
+      turn.attempt = { kind: "declined" };
+    } else {
+      turn.tainted = true;
       turn.attempt = { kind: "failed" };
       turn.completion = { kind: "failed" };
     }
@@ -117,52 +142,91 @@ export class WorkoutPreparationTurns {
         if (turn === undefined || turn.closed) {
           return Promise.resolve({ error: "workout_turn_unavailable" });
         }
-        if (isPreparation && ++turn.submissions > 1) {
-          turn.attempt = { kind: "failed" };
-          turn.completion = { kind: "failed" };
-          return Promise.resolve({
-            kind: "refused",
-            message: "Submit the complete workout set once per turn.",
-          });
+        if (isPreparation) {
+          if (
+            turn.staged ||
+            turn.tainted ||
+            turn.inFlightPreparation ||
+            ++turn.preStageAttempts > MAX_PRE_STAGE_PREPARATION_ATTEMPTS
+          ) {
+            turn.tainted = true;
+            turn.attempt = { kind: "failed" };
+            turn.completion = { kind: "failed" };
+            return Promise.resolve({
+              kind: "refused",
+              message: "Submit the complete workout set once per turn.",
+            });
+          }
+          turn.inFlightPreparation = true;
         }
+        const recordToolError = (): void => {
+          if (turn.staged || turn.tainted) {
+            turn.tainted = true;
+            turn.attempt = { kind: "failed" };
+            turn.completion = { kind: "failed" };
+            return;
+          }
+          if (isPreparation) {
+            turn.attempt = { kind: "untouched" };
+          } else {
+            turn.hadUnrelatedToolError = true;
+          }
+        };
         const call = Promise.resolve()
           .then(() => execute(input, options))
           .then(
             (result) => {
               if (result !== null && typeof result === "object" && "error" in result) {
-                if (isPreparation || turn.attempt.kind !== "untouched") {
-                  turn.attempt = { kind: "failed" };
-                }
-                turn.completion = { kind: "failed" };
+                recordToolError();
               }
               return result;
             },
             (error: unknown) => {
-              if (isPreparation || turn.attempt.kind !== "untouched") {
-                turn.attempt = { kind: "failed" };
-              }
-              turn.completion = { kind: "failed" };
+              recordToolError();
               throw error;
             },
-          );
+          )
+          .finally(() => {
+            if (isPreparation) turn.inFlightPreparation = false;
+          });
         turn.calls.push(call);
         return call;
       },
     };
   }
 
+  private hasPostStagingFailure(turn: PreparationTurn, context: TurnContext): boolean {
+    return (
+      turn.staged &&
+      turn.failureCountAtStaging !== null &&
+      context.toolExecution.failureCount > turn.failureCountAtStaging
+    );
+  }
+
+  private attemptedPreparation(turn: PreparationTurn, context: TurnContext): boolean {
+    return (
+      turn.preStageAttempts > 0 ||
+      (this.preparationToolName !== undefined &&
+        context.toolExecution.failedTools.has(this.preparationToolName))
+    );
+  }
+
   private async inspect(context: TurnContext): Promise<WorkoutPreparationAttempt> {
     const turn = this.turns.get(context);
     if (turn === undefined) return { kind: "failed" };
     await Promise.allSettled(turn.calls);
-    const attemptedPreparation =
-      turn.submissions > 0 ||
-      (this.preparationToolName !== undefined &&
-        context.toolExecution.failedTools.has(this.preparationToolName));
+    if (this.hasPostStagingFailure(turn, context)) {
+      turn.tainted = true;
+      turn.attempt = { kind: "failed" };
+      turn.completion = { kind: "failed" };
+      return turn.attempt;
+    }
     if (
-      (context.toolExecution.failed && turn.attempt.kind !== "untouched") ||
-      (attemptedPreparation && turn.attempt.kind === "untouched")
+      !turn.staged &&
+      this.attemptedPreparation(turn, context) &&
+      turn.attempt.kind === "untouched"
     ) {
+      turn.tainted = true;
       turn.attempt = { kind: "failed" };
       turn.completion = { kind: "failed" };
     }
@@ -175,11 +239,8 @@ export class WorkoutPreparationTurns {
     turn.closed = true;
     await this.inspect(context);
     turn.settled = true;
-    const attemptedPreparation =
-      turn.submissions > 0 ||
-      (this.preparationToolName !== undefined &&
-        context.toolExecution.failedTools.has(this.preparationToolName));
-    if (attemptedPreparation && !turn.submittedToHost) {
+    if (!turn.staged && this.attemptedPreparation(turn, context) && !turn.submittedToHost) {
+      turn.tainted = true;
       turn.completion = { kind: "failed" };
       await this.port.prepare({
         chatId: context.chatId,
@@ -190,14 +251,20 @@ export class WorkoutPreparationTurns {
         },
       });
     }
+    const cleanOutcome = turn.staged
+      ? !this.hasPostStagingFailure(turn, context)
+      : !context.toolExecution.failed &&
+        !turn.hadUnrelatedToolError &&
+        turn.attempt.kind !== "declined";
     await this.port.settleTurn({
       chatId: context.chatId,
       turnId: context.turnId,
       outcome:
+        !turn.tainted &&
         turn.completion.kind === "completed" &&
         turn.completion.budget.remainingMs() > 0 &&
         !signal.aborted &&
-        !context.toolExecution.failed
+        cleanOutcome
           ? "commit"
           : "abandon",
     });

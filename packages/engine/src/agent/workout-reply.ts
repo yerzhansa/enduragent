@@ -144,6 +144,38 @@ async function verifyWorkoutReply(input: {
       ? accepted(input.result, input.messages, input.tools)
       : failure();
   }
+  if (attempt.kind === "declined") {
+    if (input.result.finishReason !== "stop" || input.result.text.trim() === "") {
+      return failure();
+    }
+    const assessment = await assessWorkoutPreparation({
+      llm: input.llm,
+      messages: input.messages,
+      candidate: input.result.text,
+      budget: input.budget,
+      signal: input.signal,
+      cacheKey: input.cacheKey,
+      turnId: input.context.turnId,
+      mode: "declined",
+    });
+    input.budget.checkDeadline();
+    input.signal.throwIfAborted();
+    input.log.info("workout_preparation_assessment", {
+      outcome: assessment.kind,
+      mode: "declined",
+    });
+    if (assessment.kind === "assessment_failed") return protocolFailure();
+    if (assessment.kind === "no_preparation_required") {
+      return {
+        kind: "verified",
+        result: input.result,
+        messages: input.messages,
+        tools: input.tools,
+        reply: { text: input.result.text, attributionBasis: "attempt" },
+      };
+    }
+    return failure();
+  }
 
   const assessment = await assessWorkoutPreparation({
     llm: input.llm,
