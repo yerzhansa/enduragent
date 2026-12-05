@@ -193,13 +193,10 @@ describe("Chat catalog rendering", () => {
           insert: "inserisci",
           close: "chiudi",
         },
-        commands: { start: "Inizia una nuova sessione", status: "Controlla la forma attuale" },
+        commands: { status: "Controlla la forma attuale" },
       },
     });
     const commands = await screen.findByRole("listbox", { name: "Comandi rapidi" });
-    expect(
-      within(commands).getByRole("option", { name: "/startInizia una nuova sessione" }),
-    ).toBeVisible();
     expect(
       within(commands).getByRole("option", { name: "/statusControlla la forma attuale" }),
     ).toBeVisible();

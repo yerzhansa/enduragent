@@ -1172,7 +1172,6 @@ describe("chat surface", () => {
 
       await user.keyboard("st");
       expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
-        "/startStart a fresh session",
         "/statusCheck current fitness, fatigue, and form",
       ]);
 
@@ -1204,7 +1203,7 @@ describe("chat surface", () => {
       expect(input).not.toHaveAttribute("aria-activedescendant");
 
       await user.click(input);
-      await user.keyboard("/st");
+      await user.keyboard("/s");
 
       const listbox = screen.getByRole("listbox", { name: "Commands" });
       const options = screen.getAllByRole("option");
@@ -1232,7 +1231,7 @@ describe("chat surface", () => {
       render(<Harness />);
 
       await user.click(composer());
-      await user.keyboard("/st");
+      await user.keyboard("/s");
       expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
 
       await user.keyboard("{ArrowDown}");
@@ -1242,7 +1241,7 @@ describe("chat surface", () => {
       expect(screen.getAllByRole("option")[1]).toHaveAttribute("aria-selected", "true");
 
       await user.keyboard("{Enter}");
-      expect(composer()).toHaveValue("/status ");
+      expect(composer()).toHaveValue("/sync ");
       expect(screen.queryByRole("listbox")).toBeNull();
       expect(actions.submit).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(composer());
