@@ -1948,9 +1948,7 @@
       "workout": {
         "repeat": "{{times}} × {{duration}} på {{target}}",
         "steady": "{{duration}} på {{target}}"
-      },
-      "workoutSummary": "{{name}} · {{minutes}} min · {{guidance}}",
-      "workoutSummaryNoGuidance": "{{name}} · {{minutes}} min"
+      }
     },
     "planReference": {
       "active": "Aktiv",

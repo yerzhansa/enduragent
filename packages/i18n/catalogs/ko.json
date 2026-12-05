@@ -1919,9 +1919,7 @@
       "workout": {
         "repeat": "{{target}}로 {{times}} × {{duration}}",
         "steady": "{{target}}로 {{duration}}"
-      },
-      "workoutSummary": "{{name}} · {{minutes}}분 · {{guidance}}",
-      "workoutSummaryNoGuidance": "{{name}} · {{minutes}}분"
+      }
     },
     "planReference": {
       "active": "활성",

@@ -1919,9 +1919,7 @@
       "workout": {
         "repeat": "以 {{target}} 骑 {{times}} × {{duration}}",
         "steady": "以 {{target}} 骑 {{duration}}"
-      },
-      "workoutSummary": "{{name}} · {{minutes}} 分钟 · {{guidance}}",
-      "workoutSummaryNoGuidance": "{{name}} · {{minutes}} 分钟"
+      }
     },
     "planReference": {
       "active": "已启用",

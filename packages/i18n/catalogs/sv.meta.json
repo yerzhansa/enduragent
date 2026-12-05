@@ -3972,10 +3972,6 @@
       "sourceHash": "f12abba5c1287dbdb3b5180877bbca1365632d0e2ed91fcbce08fa5824de8c82",
       "translatedBy": "model"
     },
-    "chat.planCreation.workoutSummary": {
-      "sourceHash": "76541eec4c40a1e87c79361da6e338cceaaa830813faf2b4bb46726f0621f088",
-      "translatedBy": "model"
-    },
     "chat.planCreation.chip.anyDays": {
       "sourceHash": "dcedaaba9acc6c9bfba74ba07311c79b650adb9e78f5104ebf0ea86763a2253e",
       "translatedBy": "model"
@@ -8794,10 +8790,6 @@
     },
     "chat.planChange.ftpElsewhere": {
       "sourceHash": "61fbc3ee6e5fd7a68d2f3b10f69f0e340433d177a5d1e1ea334b1d0afd8b7da9",
-      "translatedBy": "model"
-    },
-    "chat.planCreation.workoutSummaryNoGuidance": {
-      "sourceHash": "57c221ebd18f5409e984abc65b9684b8755ca3a844fdb7843d16732697d3a67c",
       "translatedBy": "model"
     },
     "plan.calendar.workout.byFeel": {

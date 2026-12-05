@@ -964,9 +964,7 @@
       "workout": {
         "repeat": "{{times}} × {{duration}} at {{target}}",
         "steady": "{{duration}} at {{target}}"
-      },
-      "workoutSummary": "{{name}} · {{minutes}} min · {{guidance}}",
-      "workoutSummaryNoGuidance": "{{name}} · {{minutes}} min"
+      }
     },
     "planReference": {
       "active": "Active",

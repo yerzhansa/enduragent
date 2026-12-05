@@ -2006,9 +2006,7 @@
       "workout": {
         "repeat": "{{times}} × {{duration}}, {{target}}",
         "steady": "{{duration}}, {{target}}"
-      },
-      "workoutSummary": "{{name}} · {{minutes}} min · {{guidance}}",
-      "workoutSummaryNoGuidance": "{{name}} · {{minutes}} min"
+      }
     },
     "planReference": {
       "active": "Aktywny",

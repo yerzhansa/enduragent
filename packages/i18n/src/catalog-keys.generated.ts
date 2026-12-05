@@ -858,8 +858,6 @@ export type CatalogKey =
   | "chat.planCreation.weeks.showFewer"
   | "chat.planCreation.workout.repeat"
   | "chat.planCreation.workout.steady"
-  | "chat.planCreation.workoutSummary"
-  | "chat.planCreation.workoutSummaryNoGuidance"
   | "chat.planReference.active"
   | "chat.planReference.currentPlan"
   | "chat.planReference.currentWeek"
