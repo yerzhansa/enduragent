@@ -421,7 +421,8 @@
         "replies": "Pour chaque réponse du coach : le fournisseur et le modèle, sa longueur en jetons, le temps qu’elle a pris et si elle s’est terminée",
         "steps": "Quand tu connectes un fournisseur d’IA ou intervals.icu, crées un plan, approuves ou refuses des modifications d’entraînements, ou ouvres la Revue des activités",
         "telegram": "Quand tu connectes, associes ou retires un bot Telegram, quand une discussion avec lui commence, et quelles commandes du bot tu utilises, jamais ce que tu tapes après",
-        "title": "Ce que nous envoyons"
+        "title": "Ce que nous envoyons",
+        "lifeHappened": "Quand tu utilises « Un imprévu » sur l’entraînement du jour (seulement 45 min, impossible de rouler, ou fatigue ou maladie), l’annules, ou lances ou arrêtes plus tôt « Rouler tranquille » ; jamais l’entraînement ni sa durée"
       },
       "title": "Confidentialité",
       "usage": {
@@ -1663,7 +1664,16 @@
       "workoutOption": "{{name}} · {{minutes}} min",
       "workoutPower": "{{date}} · {{minutes}} min · {{watts}} W",
       "workoutValue": "{{date}} · {{minutes}} min",
-      "ftpElsewhere": "Pour modifier ta FTP, définis-la dans intervals.icu ou utilise l’historique de la FTP dans Revue des activités."
+      "ftpElsewhere": "Pour modifier ta FTP, définis-la dans intervals.icu ou utilise l’historique de la FTP dans Revue des activités.",
+      "receipt": {
+        "feelBetter": "Tu vas mieux ; les entraînements intenses reviennent à partir du {{date}}",
+        "keepEasy": "Rouler tranquille jusqu’au {{date}} ; les entraînements intenses deviennent des sorties faciles",
+        "keepEasyEnded": "« Rouler tranquille » terminé ; les entraînements intenses reviennent à partir du {{date}}",
+        "pool": "Un imprévu · {{date}} : l’entraînement retourne dans la réserve de cette semaine",
+        "rest": "Un imprévu · le {{date}} est désormais un jour de repos",
+        "ride": "Un imprévu · le {{date}} est désormais une sortie de {{minutes}} min",
+        "undone": "Un imprévu annulé · le {{date}} reprend l’entraînement du plan"
+      }
     },
     "planCreation": {
       "activate": "Activer le plan",
@@ -2465,6 +2475,92 @@
         "goal": "Course · objectif de ton plan",
         "important": "Course · Important",
         "training": "Course · Entraînement"
+      },
+      "lifeHappened": {
+        "banner": {
+          "body": "les entraînements intenses deviennent des sorties faciles.",
+          "feelBetter": "Je vais mieux",
+          "lead": "Rouler tranquille jusqu’au {{date}} :"
+        },
+        "cantRide": {
+          "detail": "Repos aujourd’hui ; rien ne s’accumule sur les jours suivants.",
+          "label": "Impossible de rouler aujourd’hui"
+        },
+        "card": {
+          "poolWas": "{{name}} retourne dans la réserve",
+          "rest": "Repos aujourd’hui",
+          "restWas": "avant : {{name}}, {{duration}}",
+          "rideWas": "{{duration}} · avant : {{was}}",
+          "wasName": "avant : {{name}}"
+        },
+        "confirm": {
+          "approve": "Approuver",
+          "arrow": "→",
+          "eyebrow": "Modification d’entraînement · ton accord requis",
+          "minutes": "{{minutes}} min",
+          "notNow": "Pas maintenant",
+          "pool": "Réserve de cette semaine",
+          "replaces": "Remplace ta modification dans intervals.icu.",
+          "restDay": "Jour de repos",
+          "sends": "Part vers intervals.icu après ton accord, pour que ton compteur vélo le reçoive.",
+          "workout": "{{name}}, {{duration}}"
+        },
+        "details": "Détails de l’entraînement",
+        "editedLine": "Aujourd’hui · tu l’as modifié dans intervals.icu.",
+        "editedTitle": {
+          "only45": "Aujourd’hui : {{name}} passe à 45 min",
+          "pool": "Aujourd’hui : {{name}} retourne dans la réserve de cette semaine",
+          "rest": "Aujourd’hui : {{name}} devient un jour de repos",
+          "undo": "Aujourd’hui : retour à {{name}}, {{duration}}"
+        },
+        "error": {
+          "changed": "Ton plan a changé. Regarde à nouveau l’entraînement du jour.",
+          "failed": "Ça n’a pas abouti. L’entraînement du jour n’a pas changé."
+        },
+        "eyebrow": "Un imprévu ?",
+        "feelBetter": {
+          "title": "Les entraînements intenses reviennent"
+        },
+        "footnote": "Chaque modification part aussitôt vers intervals.icu et peut être annulée.",
+        "keepEasy": {
+          "endsSooner": "Ça se termine plus tôt quand tu cliques sur « Je vais mieux ».",
+          "none": "Aucun entraînement intense ne change d’ici là.",
+          "offer": "Rouler tranquille jusqu’à ce que j’aille mieux",
+          "offerDetail": "Les entraînements intenses deviennent des sorties faciles pendant 7 jours au maximum.",
+          "title": "Rouler tranquille jusqu’au {{date}}"
+        },
+        "mainSet": "{{duration}} à {{target}}",
+        "only45": {
+          "label": "Seulement 45 min aujourd’hui",
+          "steady": "Même sortie régulière, réduite à 45 min.",
+          "workout": "Même entraînement, réduit à 45 min."
+        },
+        "result": {
+          "pool": {
+            "plan": "De retour dans la réserve de cette semaine.",
+            "sent": "De retour dans la réserve de cette semaine, et retiré d’intervals.icu aussi.",
+            "waiting": "De retour dans la réserve de cette semaine ; intervals.icu n’a pas encore la modification."
+          },
+          "rest": {
+            "plan": "Aujourd’hui est désormais un jour de repos dans ton plan.",
+            "sent": "Aujourd’hui est désormais un jour de repos, dans intervals.icu aussi.",
+            "waiting": "Aujourd’hui est désormais un jour de repos ; intervals.icu n’a pas encore la modification."
+          },
+          "ride": {
+            "plan": "La sortie du jour dure désormais {{minutes}} min dans ton plan.",
+            "sent": "La sortie du jour dure désormais {{minutes}} min, dans intervals.icu aussi.",
+            "waiting": "La sortie du jour dure désormais {{minutes}} min ; ce n’est pas encore dans intervals.icu."
+          }
+        },
+        "tiredOrSick": {
+          "detail": "Repos aujourd’hui ; tu peux garder les jours suivants faciles.",
+          "label": "Fatigue ou maladie"
+        },
+        "title": "{{name}} · {{duration}}",
+        "today": "Aujourd’hui",
+        "todayMain": "Aujourd’hui · {{main}}",
+        "undo": "Annuler",
+        "was": "Avant : {{name}} · {{duration}}"
       }
     },
     "view": {

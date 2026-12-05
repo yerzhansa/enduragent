@@ -11,6 +11,7 @@ import { CoachDecisionPanel } from "./CoachDecisionPanel";
 import { CoachProgress } from "./Notice";
 import { HistoryControls } from "./HistoryControls";
 import { CurrentPlanChangeCards, PlanChangeCard, PlanChangeCheckDock } from "./PlanChangeCards";
+import { calendarChangeRows } from "./PlanChangeReceipts";
 import { TranscriptItem, transcriptItemKey } from "./Transcript";
 import {
   conversationProjectionKey,
@@ -96,6 +97,11 @@ export function ConversationTimeline(props: {
       });
     }
     for (const change of library.changes) {
+      const receipts = calendarChangeRows(change);
+      if (receipts !== null) {
+        projections.push(...receipts);
+        continue;
+      }
       projections.push({
         projection: { kind: "plan-change", id: change.changeId },
         value: <PlanChangeCard change={change} />,

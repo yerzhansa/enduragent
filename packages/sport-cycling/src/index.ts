@@ -68,6 +68,7 @@ export {
 } from "./plan-change.js";
 export { PLAN_CHANGE_RACE_WINDOW_DAYS } from "./race-window.js";
 export type {
+  LimitIntent,
   ScheduleIntent,
   ScheduleChangeDiff,
   ScheduleChangeTotals,
@@ -97,4 +98,14 @@ export {
   type CreationLimits,
 } from "./creation-limits.js";
 export { readTodayChoice, type TodayChoice } from "./today-choice.js";
+export {
+  KEEP_EASY_DAYS,
+  LIFE_HAPPENED_SHORT_MINUTES,
+  applyTodayChange,
+  keepEasyWindow,
+  restoreAfterKeepEasy,
+  shortensToday,
+  type KeepEasyDiffRow,
+  type TodayChange,
+} from "./life-happened.js";
 export type { CommitmentRule } from "./commitments.js";

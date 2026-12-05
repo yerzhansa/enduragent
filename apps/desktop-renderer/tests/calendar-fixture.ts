@@ -90,6 +90,9 @@ export function plan(
     sendsFromDateKey: startDateKey,
     weeks: [...weeks],
     workouts: [...workouts],
+    lifeHappened: null,
+    keepingEasy: null,
+    wasPlanned: [],
     ...extra,
   };
 }

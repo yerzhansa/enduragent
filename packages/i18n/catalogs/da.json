@@ -421,7 +421,8 @@
         "replies": "For hvert svar fra træneren: udbyder og model, længden i tokens, hvor lang tid det tog, og om det blev færdigt",
         "steps": "Når du forbinder en AI-udbyder eller intervals.icu, laver en træningsplan, godkender eller afviser træningsændringer eller åbner Aktivitetsgennemgang",
         "telegram": "Når du forbinder, parrer eller fjerner en Telegram-bot, når en chat med den starter, og hvilke botkommandoer du bruger, aldrig hvad du skriver efter dem",
-        "title": "Hvad vi sender"
+        "title": "Hvad vi sender",
+        "lifeHappened": "Når du bruger »Noget kom i vejen« på dagens træning (kun 45 min, kan ikke cykle, eller træt eller syg), fortryder det eller starter eller afslutter »Tag det roligt« tidligt; aldrig selve træningen eller dens varighed"
       },
       "title": "Privatliv",
       "usage": {
@@ -1663,7 +1664,16 @@
       "workoutOption": "{{name}} · {{minutes}} min",
       "workoutPower": "{{date}} · {{minutes}} min · {{watts}} W",
       "workoutValue": "{{date}} · {{minutes}} min",
-      "ftpElsewhere": "Hvis du vil ændre din FTP, så sæt den i intervals.icu, eller brug FTP-historik i Aktivitetsgennemgang."
+      "ftpElsewhere": "Hvis du vil ændre din FTP, så sæt den i intervals.icu, eller brug FTP-historik i Aktivitetsgennemgang.",
+      "receipt": {
+        "feelBetter": "Du har det bedre; hårde træningspas er tilbage fra {{date}}",
+        "keepEasy": "Tag det roligt til {{date}}; hårde træningspas bliver til rolige ture",
+        "keepEasyEnded": "»Tag det roligt« er slut; hårde træningspas er tilbage fra {{date}}",
+        "pool": "Noget kom i vejen · {{date}}: træningen er tilbage i denne uges pulje",
+        "rest": "Noget kom i vejen · {{date}} er nu en hviledag",
+        "ride": "Noget kom i vejen · {{date}} er nu en tur på {{minutes}} min",
+        "undone": "»Noget kom i vejen« fortrudt · {{date}} er tilbage til træningsplanens træning"
+      }
     },
     "planCreation": {
       "activate": "Aktivér træningsplan",
@@ -2465,6 +2475,92 @@
         "goal": "Konkurrence · målet for din træningsplan",
         "important": "Konkurrence · Vigtig",
         "training": "Konkurrence · Træning"
+      },
+      "lifeHappened": {
+        "banner": {
+          "body": "hårde træningspas bliver til rolige ture.",
+          "feelBetter": "Jeg har det bedre",
+          "lead": "Tag det roligt til {{date}}:"
+        },
+        "cantRide": {
+          "detail": "Hvil i dag; intet hober sig op på senere dage.",
+          "label": "Kan ikke cykle i dag"
+        },
+        "card": {
+          "poolWas": "{{name}} er tilbage i puljen",
+          "rest": "Hvil i dag",
+          "restWas": "var {{name}}, {{duration}}",
+          "rideWas": "{{duration}} · var {{was}}",
+          "wasName": "var {{name}}"
+        },
+        "confirm": {
+          "approve": "Godkend",
+          "arrow": "→",
+          "eyebrow": "Træningsændring · kræver dit OK",
+          "minutes": "{{minutes}} min",
+          "notNow": "Ikke nu",
+          "pool": "Denne uges pulje",
+          "replaces": "Erstatter din ændring i intervals.icu.",
+          "restDay": "Hviledag",
+          "sends": "Sendes til intervals.icu, når du godkender, så din cykelcomputer får den.",
+          "workout": "{{name}}, {{duration}}"
+        },
+        "details": "Træningsdetaljer",
+        "editedLine": "I dag · du redigerede den i intervals.icu.",
+        "editedTitle": {
+          "only45": "I dag: {{name}} bliver 45 min",
+          "pool": "I dag: {{name}} går tilbage til denne uges pulje",
+          "rest": "I dag: {{name}} bliver en hviledag",
+          "undo": "I dag: tilbage til {{name}}, {{duration}}"
+        },
+        "error": {
+          "changed": "Din træningsplan er ændret. Se dagens træning igen.",
+          "failed": "Det gik ikke igennem. Dagens træning er uændret."
+        },
+        "eyebrow": "Noget kom i vejen?",
+        "feelBetter": {
+          "title": "Hårde træningspas kommer tilbage"
+        },
+        "footnote": "Hver ændring sendes straks til intervals.icu og kan fortrydes.",
+        "keepEasy": {
+          "endsSooner": "Det slutter tidligere, når du klikker på »Jeg har det bedre«.",
+          "none": "Ingen hårde træningspas ændres indtil da.",
+          "offer": "Tag det roligt, til jeg har det bedre",
+          "offerDetail": "Hårde træningspas bliver til rolige ture i op til 7 dage.",
+          "title": "Tag det roligt til {{date}}"
+        },
+        "mainSet": "{{duration}} ved {{target}}",
+        "only45": {
+          "label": "Kun 45 min i dag",
+          "steady": "Samme jævne tur, kortet ned til 45 min.",
+          "workout": "Samme træning, kortet ned til 45 min."
+        },
+        "result": {
+          "pool": {
+            "plan": "Tilbage i denne uges pulje.",
+            "sent": "Tilbage i denne uges pulje og også fjernet fra intervals.icu.",
+            "waiting": "Tilbage i denne uges pulje; intervals.icu har ikke ændringen endnu."
+          },
+          "rest": {
+            "plan": "I dag er nu en hviledag i din træningsplan.",
+            "sent": "I dag er nu en hviledag, også på intervals.icu.",
+            "waiting": "I dag er nu en hviledag; intervals.icu har ikke ændringen endnu."
+          },
+          "ride": {
+            "plan": "Dagens tur er nu {{minutes}} min i din træningsplan.",
+            "sent": "Dagens tur er nu {{minutes}} min, også på intervals.icu.",
+            "waiting": "Dagens tur er nu {{minutes}} min; den er ikke på intervals.icu endnu."
+          }
+        },
+        "tiredOrSick": {
+          "detail": "Hvil i dag; du kan holde de næste dage rolige.",
+          "label": "Træt eller syg"
+        },
+        "title": "{{name}} · {{duration}}",
+        "today": "I dag",
+        "todayMain": "I dag · {{main}}",
+        "undo": "Fortryd",
+        "was": "Var {{name}} · {{duration}}"
       }
     },
     "view": {

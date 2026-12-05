@@ -418,7 +418,8 @@
         "replies": "每則教練回覆的服務供應商和模型、以 token 計的長度、花費的時間，以及是否完成",
         "steps": "何時連接 AI 服務供應商或 intervals.icu、建立計畫、核准或拒絕訓練變更，或開啟活動回顧",
         "telegram": "連接、配對或移除 Telegram 機器人時，開始與機器人聊天時，以及你使用了哪些機器人指令，絕不包括指令後輸入的內容",
-        "title": "我們傳送的內容"
+        "title": "我們傳送的內容",
+        "lifeHappened": "何時在今天的訓練課表上使用「臨時有事」（只有 45 分鐘、今天沒辦法騎、疲勞或生病）、復原它，或開始或提前結束「輕鬆騎」；絕不包括訓練課表或其時長"
       },
       "title": "隱私權",
       "usage": {
@@ -1650,7 +1651,16 @@
       "workoutOption": "{{name}} · {{minutes}} 分鐘",
       "workoutPower": "{{date}} · {{minutes}} 分鐘 · {{watts}} W",
       "workoutValue": "{{date}} · {{minutes}} 分鐘",
-      "ftpElsewhere": "若要變更 FTP，請在 intervals.icu 中設定，或使用「活動回顧」中的 FTP 歷史紀錄。"
+      "ftpElsewhere": "若要變更 FTP，請在 intervals.icu 中設定，或使用「活動回顧」中的 FTP 歷史紀錄。",
+      "receipt": {
+        "feelBetter": "你感覺好些了；高強度訓練課表從 {{date}} 起恢復",
+        "keepEasy": "輕鬆騎到 {{date}}；高強度訓練課表改為輕鬆騎乘",
+        "keepEasyEnded": "「輕鬆騎」已結束；高強度訓練課表從 {{date}} 起恢復",
+        "pool": "臨時有事 · {{date}}：該訓練課表已回到本週訓練池",
+        "rest": "臨時有事 · {{date}} 現在是休息日",
+        "ride": "臨時有事 · {{date}} 現在是 {{minutes}} 分鐘騎乘",
+        "undone": "已復原臨時有事 · {{date}} 還原為計畫中的訓練課表"
+      }
     },
     "planCreation": {
       "activate": "啟用計畫",
@@ -2392,6 +2402,92 @@
         "goal": "比賽 · 計畫目標",
         "important": "比賽 · 重要",
         "training": "比賽 · 訓練"
+      },
+      "lifeHappened": {
+        "banner": {
+          "body": "高強度訓練課表改為輕鬆騎乘。",
+          "feelBetter": "我感覺好些了",
+          "lead": "輕鬆騎到 {{date}}："
+        },
+        "cantRide": {
+          "detail": "今天休息；不會把訓練堆到之後幾天。",
+          "label": "今天沒辦法騎"
+        },
+        "card": {
+          "poolWas": "{{name}} 已回到訓練池",
+          "rest": "今天休息",
+          "restWas": "原為 {{name}}，{{duration}}",
+          "rideWas": "{{duration}} · 原為 {{was}}",
+          "wasName": "原為 {{name}}"
+        },
+        "confirm": {
+          "approve": "核准",
+          "arrow": "→",
+          "eyebrow": "訓練課表變更 · 需要你確認",
+          "minutes": "{{minutes}} 分鐘",
+          "notNow": "暫不",
+          "pool": "本週訓練池",
+          "replaces": "將取代你在 intervals.icu 中的編輯。",
+          "restDay": "休息日",
+          "sends": "核准後傳送到 intervals.icu，自行車碼表就能收到。",
+          "workout": "{{name}}，{{duration}}"
+        },
+        "details": "訓練課表詳細資料",
+        "editedLine": "今天 · 你在 intervals.icu 中編輯過。",
+        "editedTitle": {
+          "only45": "今天：{{name}} 改為 45 分鐘",
+          "pool": "今天：{{name}} 回到本週訓練池",
+          "rest": "今天：{{name}} 改為休息日",
+          "undo": "今天：還原為 {{name}}，{{duration}}"
+        },
+        "error": {
+          "changed": "你的計畫已變更。請重新查看今天的訓練課表。",
+          "failed": "操作未完成。今天的訓練課表沒有變動。"
+        },
+        "eyebrow": "臨時有事？",
+        "feelBetter": {
+          "title": "高強度訓練課表恢復"
+        },
+        "footnote": "每項變更都會立即傳送到 intervals.icu，並且可以復原。",
+        "keepEasy": {
+          "endsSooner": "按一下「我感覺好些了」即可提前結束。",
+          "none": "在此之前，高強度訓練課表不會變更。",
+          "offer": "輕鬆騎，直到我感覺好些",
+          "offerDetail": "最多 7 天內，高強度訓練課表改為輕鬆騎乘。",
+          "title": "輕鬆騎到 {{date}}"
+        },
+        "mainSet": "以 {{target}} 騎 {{duration}}",
+        "only45": {
+          "label": "今天只有 45 分鐘",
+          "steady": "同樣的穩定騎乘，縮短為 45 分鐘。",
+          "workout": "同樣的訓練課表，縮短為 45 分鐘。"
+        },
+        "result": {
+          "pool": {
+            "plan": "已回到本週訓練池。",
+            "sent": "已回到本週訓練池，也已從 intervals.icu 移除。",
+            "waiting": "已回到本週訓練池；intervals.icu 上還沒有此變更。"
+          },
+          "rest": {
+            "plan": "今天已在計畫中改為休息日。",
+            "sent": "今天已改為休息日，intervals.icu 上也已變更。",
+            "waiting": "今天已改為休息日；intervals.icu 上還沒有此變更。"
+          },
+          "ride": {
+            "plan": "今天的騎乘已在計畫中改為 {{minutes}} 分鐘。",
+            "sent": "今天的騎乘已改為 {{minutes}} 分鐘，intervals.icu 上也已變更。",
+            "waiting": "今天的騎乘已改為 {{minutes}} 分鐘；intervals.icu 上還沒有此變更。"
+          }
+        },
+        "tiredOrSick": {
+          "detail": "今天休息；之後幾天可以保持輕鬆。",
+          "label": "疲勞或生病"
+        },
+        "title": "{{name}} · {{duration}}",
+        "today": "今天",
+        "todayMain": "今天 · {{main}}",
+        "undo": "復原",
+        "was": "原為 {{name}} · {{duration}}"
       }
     },
     "view": {

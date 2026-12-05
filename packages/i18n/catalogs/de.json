@@ -421,7 +421,8 @@
         "replies": "Für jede Antwort des Coaches: Anbieter und Modell, ihre Länge in Token, wie lange sie gedauert hat und ob sie fertig wurde",
         "steps": "Wann du einen KI-Anbieter oder intervals.icu verbindest, einen Plan erstellst, Trainingsänderungen zustimmst oder sie ablehnst oder die Aktivitätsprüfung öffnest",
         "telegram": "Wenn du einen Telegram-Bot verbindest, koppelst oder entfernst, wenn ein Chat mit ihm beginnt, und welche Bot-Befehle du nutzt, nie was du danach schreibst",
-        "title": "Was wir senden"
+        "title": "Was wir senden",
+        "lifeHappened": "Wann du „Etwas dazwischengekommen“ beim heutigen Training nutzt (nur 45 min, kann nicht fahren oder müde oder krank), es rückgängig machst oder „Locker bleiben“ startest oder vorzeitig beendest; nie das Training oder seine Dauer"
       },
       "title": "Datenschutz",
       "usage": {
@@ -1663,7 +1664,16 @@
       "workoutOption": "{{name}} · {{minutes}} min",
       "workoutPower": "{{date}} · {{minutes}} min · {{watts}} W",
       "workoutValue": "{{date}} · {{minutes}} min",
-      "ftpElsewhere": "Um deine FTP zu ändern, lege sie in intervals.icu fest oder nutze den FTP-Verlauf in der Aktivitätsprüfung."
+      "ftpElsewhere": "Um deine FTP zu ändern, lege sie in intervals.icu fest oder nutze den FTP-Verlauf in der Aktivitätsprüfung.",
+      "receipt": {
+        "feelBetter": "Dir geht es besser; harte Trainings sind ab {{date}} zurück",
+        "keepEasy": "Locker bleiben bis {{date}}; harte Trainings werden zu lockeren Ausfahrten",
+        "keepEasyEnded": "„Locker bleiben“ beendet; harte Trainings sind ab {{date}} zurück",
+        "pool": "Etwas dazwischengekommen · {{date}}: Das Training ist zurück im Pool dieser Woche",
+        "rest": "Etwas dazwischengekommen · {{date}} ist jetzt ein Ruhetag",
+        "ride": "Etwas dazwischengekommen · {{date}} ist jetzt eine Ausfahrt von {{minutes}} min",
+        "undone": "„Etwas dazwischengekommen“ rückgängig gemacht · {{date}} hat wieder das Training aus dem Plan"
+      }
     },
     "planCreation": {
       "activate": "Plan aktivieren",
@@ -2465,6 +2475,92 @@
         "goal": "Rennen · Ziel deines Plans",
         "important": "Rennen · Wichtig",
         "training": "Rennen · Training"
+      },
+      "lifeHappened": {
+        "banner": {
+          "body": "harte Trainings werden zu lockeren Ausfahrten.",
+          "feelBetter": "Mir geht es besser",
+          "lead": "Locker bleiben bis {{date}}:"
+        },
+        "cantRide": {
+          "detail": "Heute ausruhen; nichts wird auf spätere Tage verschoben.",
+          "label": "Kann heute nicht fahren"
+        },
+        "card": {
+          "poolWas": "{{name}} ist zurück im Pool",
+          "rest": "Heute Ruhetag",
+          "restWas": "war {{name}}, {{duration}}",
+          "rideWas": "{{duration}} · war {{was}}",
+          "wasName": "war {{name}}"
+        },
+        "confirm": {
+          "approve": "Zustimmen",
+          "arrow": "→",
+          "eyebrow": "Trainingsänderung · braucht dein OK",
+          "minutes": "{{minutes}} min",
+          "notNow": "Nicht jetzt",
+          "pool": "Pool dieser Woche",
+          "replaces": "Ersetzt deine Änderung in intervals.icu.",
+          "restDay": "Ruhetag",
+          "sends": "Geht nach deiner Zustimmung an intervals.icu, damit dein Radcomputer es erhält.",
+          "workout": "{{name}}, {{duration}}"
+        },
+        "details": "Trainingsdetails",
+        "editedLine": "Heute · du hast es in intervals.icu bearbeitet.",
+        "editedTitle": {
+          "only45": "Heute: {{name}} wird auf 45 min gekürzt",
+          "pool": "Heute: {{name}} geht zurück in den Pool dieser Woche",
+          "rest": "Heute: {{name}} wird zum Ruhetag",
+          "undo": "Heute: zurück zu {{name}}, {{duration}}"
+        },
+        "error": {
+          "changed": "Dein Plan hat sich geändert. Sieh dir das heutige Training noch einmal an.",
+          "failed": "Das hat nicht geklappt. Das heutige Training ist unverändert."
+        },
+        "eyebrow": "Etwas dazwischengekommen?",
+        "feelBetter": {
+          "title": "Harte Trainings kommen zurück"
+        },
+        "footnote": "Jede Änderung geht sofort an intervals.icu und lässt sich rückgängig machen.",
+        "keepEasy": {
+          "endsSooner": "Es endet früher, wenn du auf „Mir geht es besser“ klickst.",
+          "none": "Bis dahin ändert sich kein hartes Training.",
+          "offer": "Locker bleiben, bis es mir besser geht",
+          "offerDetail": "Harte Trainings werden bis zu 7 Tage lang zu lockeren Ausfahrten.",
+          "title": "Locker bleiben bis {{date}}"
+        },
+        "mainSet": "{{duration}} bei {{target}}",
+        "only45": {
+          "label": "Heute nur 45 min",
+          "steady": "Dieselbe gleichmäßige Ausfahrt, gekürzt auf 45 min.",
+          "workout": "Dasselbe Training, gekürzt auf 45 min."
+        },
+        "result": {
+          "pool": {
+            "plan": "Zurück im Pool dieser Woche.",
+            "sent": "Zurück im Pool dieser Woche und auch aus intervals.icu entfernt.",
+            "waiting": "Zurück im Pool dieser Woche; intervals.icu hat die Änderung noch nicht."
+          },
+          "rest": {
+            "plan": "Heute ist jetzt ein Ruhetag in deinem Plan.",
+            "sent": "Heute ist jetzt ein Ruhetag, auch in intervals.icu.",
+            "waiting": "Heute ist jetzt ein Ruhetag; intervals.icu hat die Änderung noch nicht."
+          },
+          "ride": {
+            "plan": "Die heutige Ausfahrt dauert in deinem Plan jetzt {{minutes}} min.",
+            "sent": "Die heutige Ausfahrt dauert jetzt {{minutes}} min, auch in intervals.icu.",
+            "waiting": "Die heutige Ausfahrt dauert jetzt {{minutes}} min; in intervals.icu steht das noch nicht."
+          }
+        },
+        "tiredOrSick": {
+          "detail": "Heute ausruhen; die nächsten Tage kannst du locker halten.",
+          "label": "Müde oder krank"
+        },
+        "title": "{{name}} · {{duration}}",
+        "today": "Heute",
+        "todayMain": "Heute · {{main}}",
+        "undo": "Rückgängig machen",
+        "was": "War {{name}} · {{duration}}"
       }
     },
     "view": {

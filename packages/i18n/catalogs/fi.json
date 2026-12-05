@@ -421,7 +421,8 @@
         "replies": "Jokaisesta valmentajan vastauksesta: palveluntarjoaja ja malli, pituus tokeneina, kuinka kauan se kesti ja valmistuiko se",
         "steps": "Kun yhdistät tekoälyn palveluntarjoajan tai palvelun intervals.icu, teet suunnitelman, hyväksyt tai hylkäät harjoitusmuutoksia tai avaat Suoritusten tarkastelun",
         "telegram": "Kun yhdistät, muodostat pariliitoksen tai poistat Telegram-botin, kun keskustelu sen kanssa alkaa, ja mitä botin komentoja käytät, ei koskaan sitä, mitä kirjoitat niiden perään",
-        "title": "Mitä lähetämme"
+        "title": "Mitä lähetämme",
+        "lifeHappened": "Kun käytät toimintoa ”Elämä yllätti” tämän päivän harjoituksessa (vain 45 min, en pääse ajamaan, tai väsynyt tai sairas), kumoat sen tai aloitat ”Kevyesti”-jakson tai lopetat sen etuajassa; ei koskaan harjoitusta tai sen kestoa"
       },
       "title": "Tietosuoja",
       "usage": {
@@ -1663,7 +1664,16 @@
       "workoutOption": "{{name}} · {{minutes}} min",
       "workoutPower": "{{date}} · {{minutes}} min · {{watts}} W",
       "workoutValue": "{{date}} · {{minutes}} min",
-      "ftpElsewhere": "Jos haluat muuttaa FTP:täsi, aseta se intervals.icu-palvelussa tai käytä FTP-historiaa Suoritusten tarkastelu -näkymässä."
+      "ftpElsewhere": "Jos haluat muuttaa FTP:täsi, aseta se intervals.icu-palvelussa tai käytä FTP-historiaa Suoritusten tarkastelu -näkymässä.",
+      "receipt": {
+        "feelBetter": "Voit paremmin; kovat harjoitukset palaavat {{date}} alkaen",
+        "keepEasy": "Kevyesti {{date}} asti; kovat harjoitukset muuttuvat kevyiksi lenkeiksi",
+        "keepEasyEnded": "”Kevyesti” päättyi; kovat harjoitukset palaavat {{date}} alkaen",
+        "pool": "Elämä yllätti · {{date}}: harjoitus on taas tämän viikon poolissa",
+        "rest": "Elämä yllätti · {{date}} on nyt lepopäivä",
+        "ride": "Elämä yllätti · {{date}} on nyt {{minutes}} min lenkki",
+        "undone": "”Elämä yllätti” kumottu · {{date}} palaa suunnitelman harjoitukseen"
+      }
     },
     "planCreation": {
       "activate": "Aktivoi suunnitelma",
@@ -2465,6 +2475,92 @@
         "goal": "Kilpailu · suunnitelmasi tavoite",
         "important": "Kilpailu · Tärkeä",
         "training": "Kilpailu · Harjoittelu"
+      },
+      "lifeHappened": {
+        "banner": {
+          "body": "kovat harjoitukset muuttuvat kevyiksi lenkeiksi.",
+          "feelBetter": "Voin paremmin",
+          "lead": "Kevyesti {{date}} asti:"
+        },
+        "cantRide": {
+          "detail": "Lepää tänään; mitään ei kasaannu myöhemmille päiville.",
+          "label": "En pääse ajamaan tänään"
+        },
+        "card": {
+          "poolWas": "{{name}} on taas poolissa",
+          "rest": "Lepoa tänään",
+          "restWas": "oli {{name}}, {{duration}}",
+          "rideWas": "{{duration}} · oli {{was}}",
+          "wasName": "oli {{name}}"
+        },
+        "confirm": {
+          "approve": "Hyväksy",
+          "arrow": "→",
+          "eyebrow": "Harjoitusmuutos · tarvitsee hyväksyntäsi",
+          "minutes": "{{minutes}} min",
+          "notNow": "Ei nyt",
+          "pool": "Tämän viikon harjoituspooli",
+          "replaces": "Korvaa muokkauksesi intervals.icu-palvelussa.",
+          "restDay": "Lepopäivä",
+          "sends": "Menee intervals.icu-palveluun, kun hyväksyt, joten pyörätietokoneesi saa sen.",
+          "workout": "{{name}}, {{duration}}"
+        },
+        "details": "Harjoituksen tiedot",
+        "editedLine": "Tänään · muokkasit sitä intervals.icu-palvelussa.",
+        "editedTitle": {
+          "only45": "Tänään: {{name}} lyhenee 45 minuuttiin",
+          "pool": "Tänään: {{name}} palaa tämän viikon pooliin",
+          "rest": "Tänään: {{name}} muuttuu lepopäiväksi",
+          "undo": "Tänään: takaisin harjoitukseen {{name}}, {{duration}}"
+        },
+        "error": {
+          "changed": "Suunnitelmasi muuttui. Katso tämän päivän harjoitus uudelleen.",
+          "failed": "Se ei mennyt läpi. Tämän päivän harjoitus on ennallaan."
+        },
+        "eyebrow": "Elämä yllätti?",
+        "feelBetter": {
+          "title": "Kovat harjoitukset palaavat"
+        },
+        "footnote": "Jokainen muutos menee heti intervals.icu-palveluun, ja sen voi kumota.",
+        "keepEasy": {
+          "endsSooner": "Se päättyy aiemmin, kun napsautat ”Voin paremmin”.",
+          "none": "Kovat harjoitukset eivät muutu ennen sitä.",
+          "offer": "Kevyesti, kunnes voin paremmin",
+          "offerDetail": "Kovat harjoitukset muuttuvat kevyiksi lenkeiksi enintään 7 päiväksi.",
+          "title": "Kevyesti {{date}} asti"
+        },
+        "mainSet": "{{duration}} tasolla {{target}}",
+        "only45": {
+          "label": "Vain 45 min tänään",
+          "steady": "Sama tasainen lenkki lyhennettynä 45 minuuttiin.",
+          "workout": "Sama harjoitus lyhennettynä 45 minuuttiin."
+        },
+        "result": {
+          "pool": {
+            "plan": "Taas tämän viikon poolissa.",
+            "sent": "Taas tämän viikon poolissa, ja poistettu myös intervals.icu-palvelusta.",
+            "waiting": "Taas tämän viikon poolissa; intervals.icu-palvelussa muutosta ei vielä ole."
+          },
+          "rest": {
+            "plan": "Tänään on nyt lepopäivä suunnitelmassasi.",
+            "sent": "Tänään on nyt lepopäivä, myös intervals.icu-palvelussa.",
+            "waiting": "Tänään on nyt lepopäivä; intervals.icu-palvelussa muutosta ei vielä ole."
+          },
+          "ride": {
+            "plan": "Tämän päivän lenkki on nyt {{minutes}} min suunnitelmassasi.",
+            "sent": "Tämän päivän lenkki on nyt {{minutes}} min, myös intervals.icu-palvelussa.",
+            "waiting": "Tämän päivän lenkki on nyt {{minutes}} min; se ei ole vielä intervals.icu-palvelussa."
+          }
+        },
+        "tiredOrSick": {
+          "detail": "Lepää tänään; voit pitää seuraavat päivät kevyinä.",
+          "label": "Väsynyt tai sairas"
+        },
+        "title": "{{name}} · {{duration}}",
+        "today": "Tänään",
+        "todayMain": "Tänään · {{main}}",
+        "undo": "Kumoa",
+        "was": "Oli {{name}} · {{duration}}"
       }
     },
     "view": {

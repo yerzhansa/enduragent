@@ -1,3 +1,4 @@
+import { mainChatLibrary } from "./calendar/life-happened";
 import { flushSync } from "react-dom";
 import { createArchiveController } from "./archive/controller";
 import {
@@ -166,7 +167,7 @@ export function bootRenderer(): Disposer {
   const chatController = createChatController({
     clients,
     view: chatAdapter.view,
-    readPlanLibrary: () => store.getState().planLibrary.value,
+    readPlanLibrary: () => mainChatLibrary(store.getState().planLibrary.value),
     readPlanChange: () => store.getState().planChange,
     publishPlanChange: (next) => store.getState().setPlanChange(next),
     refreshPlanLibrary: async () => {

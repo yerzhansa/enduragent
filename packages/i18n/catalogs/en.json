@@ -652,6 +652,15 @@
       "planTotals": "Plan totals",
       "premiseLabel": "{{label}} · {{source}}",
       "readDifference": "Read this difference",
+      "receipt": {
+        "feelBetter": "You feel better; hard workouts are back from {{date}}",
+        "keepEasy": "Keep it easy until {{date}}; hard workouts are easy rides",
+        "keepEasyEnded": "Keep it easy ended; hard workouts are back from {{date}}",
+        "pool": "Life happened · {{date}}: the workout is back in this week's pool",
+        "rest": "Life happened · {{date}} is now a rest day",
+        "ride": "Life happened · {{date}} is now a {{minutes}} min ride",
+        "undone": "Life happened undone · {{date}} is back to the Plan's workout"
+      },
       "renamedDifference": "{{before}} → {{after}} · {{name}}",
       "restoreSummary": "Restore the previewed future training. Completed and past training stays unchanged.",
       "reviewNotice": "Review the exact changes before confirming.",
@@ -1649,6 +1658,92 @@
         "summaryNoneKept": "{{removed}}.",
         "title": "Plan ended"
       },
+      "lifeHappened": {
+        "banner": {
+          "body": "hard workouts are easy rides.",
+          "feelBetter": "I feel better",
+          "lead": "Keeping it easy until {{date}}:"
+        },
+        "cantRide": {
+          "detail": "Rest today; nothing piles onto later days.",
+          "label": "Can't ride today"
+        },
+        "card": {
+          "poolWas": "{{name}} is back in the pool",
+          "rest": "Rest today",
+          "restWas": "was {{name}}, {{duration}}",
+          "rideWas": "{{duration}} · was {{was}}",
+          "wasName": "was {{name}}"
+        },
+        "confirm": {
+          "approve": "Approve",
+          "arrow": "→",
+          "eyebrow": "Workout change · needs your OK",
+          "minutes": "{{minutes}} min",
+          "notNow": "Not now",
+          "pool": "This week's pool",
+          "replaces": "Replaces your intervals.icu edit.",
+          "restDay": "Rest day",
+          "sends": "Goes to intervals.icu after you approve, so your head unit gets it.",
+          "workout": "{{name}}, {{duration}}"
+        },
+        "details": "Workout details",
+        "editedLine": "Today · you edited it in intervals.icu.",
+        "editedTitle": {
+          "only45": "Today: {{name}} becomes 45 min",
+          "pool": "Today: {{name}} goes back to this week's pool",
+          "rest": "Today: {{name}} becomes a rest day",
+          "undo": "Today: back to {{name}}, {{duration}}"
+        },
+        "error": {
+          "changed": "Your Plan changed. Look at today's workout again.",
+          "failed": "That did not go through. Today's workout is unchanged."
+        },
+        "eyebrow": "Life happened?",
+        "feelBetter": {
+          "title": "Hard workouts come back"
+        },
+        "footnote": "Each change goes to intervals.icu at once, with Undo.",
+        "keepEasy": {
+          "endsSooner": "It ends sooner when you tap I feel better.",
+          "none": "No hard workouts change until then.",
+          "offer": "Keep it easy until I feel better",
+          "offerDetail": "Hard workouts become easy rides for up to 7 days.",
+          "title": "Keep it easy until {{date}}"
+        },
+        "mainSet": "{{duration}} at {{target}}",
+        "only45": {
+          "label": "Only 45 min today",
+          "steady": "Same steady ride, cut to 45 min.",
+          "workout": "Same workout, cut to 45 min."
+        },
+        "result": {
+          "pool": {
+            "plan": "Back in this week's pool.",
+            "sent": "Back in this week's pool, and off intervals.icu too.",
+            "waiting": "Back in this week's pool; intervals.icu does not have it yet."
+          },
+          "rest": {
+            "plan": "Today is now a rest day in your Plan.",
+            "sent": "Today is now a rest day, on intervals.icu too.",
+            "waiting": "Today is now a rest day; intervals.icu does not have it yet."
+          },
+          "ride": {
+            "plan": "Today's ride is now {{minutes}} min in your Plan.",
+            "sent": "Today's ride is now {{minutes}} min, on intervals.icu too.",
+            "waiting": "Today's ride is now {{minutes}} min; it is not on intervals.icu yet."
+          }
+        },
+        "tiredOrSick": {
+          "detail": "Rest today; you can keep the next days easy.",
+          "label": "Tired or sick"
+        },
+        "title": "{{name}} · {{duration}}",
+        "today": "Today",
+        "todayMain": "Today · {{main}}",
+        "undo": "Undo",
+        "was": "Was {{name}} · {{duration}}"
+      },
       "move": {
         "beingMoved": "{{name}}, being moved",
         "cancel": "Cancel",
@@ -2129,6 +2224,7 @@
         "fields": "With each one: a random install ID, the app version, your OS and your country",
         "freeModel": "When a free model is offered, and when it is used",
         "ip": "Your country comes from your IP address. Our server reads it, then deletes the IP.",
+        "lifeHappened": "When you use Life happened on today's workout (only 45 min, can't ride, or tired or sick), undo it, or start or end Keep it easy early; never the workout or its duration",
         "messages": "How many messages you send, never what they say",
         "pages": "When the app opens, and which pages you open",
         "planSteps": "The step of making a new Plan you reached: goal, week, limits, or draft",

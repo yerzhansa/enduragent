@@ -1,7 +1,7 @@
 import { createCyclingPlanFtpAdapter } from "@enduragent/sport-cycling";
 import { createHash } from "node:crypto";
 import { expect, onTestFinished, vi } from "vitest";
-import { PlanCreationDraftSchema } from "@enduragent/coach-contract";
+import { PlanCreationDraftSchema, type PlanCreationWeek } from "@enduragent/coach-contract";
 import { planMirrorExternalId } from "@enduragent/engine";
 import { trainingWeek } from "@enduragent/engine/calendar";
 import {
@@ -22,7 +22,7 @@ import { createPlanChangeOperations } from "../../src/plan-change-operations.js"
 import { createPlanCalendarOperations } from "../../src/plan-calendar-operations.js";
 import { createPlanCreationOperations } from "../../src/plan-creation-operations.js";
 import type { Later } from "./manual-timers.js";
-import { activatePlanCreation, FITNESS_INPUTS } from "./plan-creation-v2.js";
+import { activatePlanCreation, FITNESS_INPUTS, FIXED_WEEK } from "./plan-creation-v2.js";
 
 export async function harness(later?: Later) {
   const store = openSqliteStorage(":memory:");
@@ -137,8 +137,22 @@ export async function harness(later?: Later) {
       .filter((event) => event.externalId?.includes(planId) === true)
       .map((event) => event.externalId)
       .sort();
-  const activate = async () => {
-    const activated = await activatePlanCreation(creation, FITNESS_INPUTS, () => `h-${++sequence}`);
+  const activate = async (mode: "fixed" | "flexible" = "fixed", start?: string) => {
+    const week: PlanCreationWeek =
+      mode === "fixed"
+        ? FIXED_WEEK
+        : {
+            mode,
+            weeklyHoursLimit: 8,
+            longestWorkoutHours: 3,
+            baseline: "regular",
+            source: { kind: "athlete" },
+          };
+    const activated = await activatePlanCreation(
+      creation,
+      { ...FITNESS_INPUTS, week, ...(start === undefined ? {} : { overrides: { start } }) },
+      () => `h-${++sequence}`,
+    );
     return { ...activated.result, draft: activated.draft };
   };
   const previewWorkoutChange = async (

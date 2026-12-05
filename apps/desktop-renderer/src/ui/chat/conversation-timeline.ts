@@ -1,4 +1,5 @@
 import type { CoachDecisionReadModel, PlanChangeModel } from "@enduragent/coach-contract";
+import { mainChatPendingChange } from "../../calendar/life-happened";
 
 export type ConversationProjection =
   | { readonly kind: "plan-creation"; readonly id: string }
@@ -6,6 +7,7 @@ export type ConversationProjection =
   | { readonly kind: "coach-decision-availability" }
   | { readonly kind: "plan-change-current"; readonly id: string }
   | { readonly kind: "plan-change"; readonly id: string }
+  | { readonly kind: "plan-change-receipt"; readonly id: string }
   | { readonly kind: "plan-change-check"; readonly id: string }
   | { readonly kind: "coach-progress" };
 
@@ -95,7 +97,7 @@ export function orderConversationRows<Durable, Projection>(input: {
 
 export function pendingNavigations(input: {
   readonly planCreation: { readonly creationId: string; readonly hasDraft: boolean } | null;
-  readonly planChanges: readonly Pick<PlanChangeModel, "changeId" | "status">[];
+  readonly planChanges: readonly Pick<PlanChangeModel, "changeId" | "status" | "intent">[];
   readonly decision: Pick<CoachDecisionReadModel, "decisionId" | "status"> | null;
 }): readonly PendingNavigation[] {
   const pending: PendingNavigation[] = [];
@@ -105,7 +107,7 @@ export function pendingNavigations(input: {
       kind: "plan-creation",
     });
   }
-  const planChange = input.planChanges.find((change) => change.status === "pending");
+  const planChange = input.planChanges.find(mainChatPendingChange);
   if (planChange !== undefined) {
     pending.push({ key: `plan-change:${planChange.changeId}`, kind: "plan-change" });
   }

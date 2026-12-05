@@ -8,6 +8,7 @@ import { createChangeController } from "./change-controller";
 import { createCoachChangeController } from "./coach-change-controller";
 import { createCleanupController } from "./cleanup-controller";
 import { createDetailsController, detailsEnding } from "./details-controller";
+import { startLifeHappened } from "./life-happened-wiring";
 import { createMoveController } from "./move-controller";
 import { createCalendarController } from "./controller";
 import { createCalendarSettingsController } from "./settings-controller";
@@ -45,10 +46,12 @@ export function startCalendar(
       if (next.kind === "ready") {
         approve.observe(next.read, next.refresh);
         cleanup.observe(next.read, next.refresh);
+        lifeHappened.observe(next.read);
       }
       opener.observe(next);
     },
   });
+  const lifeHappened = startLifeHappened(store, clients, () => controller.refresh());
   const sendAgain = async () =>
     (await clients.getClient()).call("plan.calendar", { action: "send-again" });
   const later = (run: () => void) => {
@@ -315,6 +318,7 @@ export function startCalendar(
     approve.dispose();
     cleanup.dispose();
     note.dispose();
+    lifeHappened.dispose();
     store.getState().bindCalendarActions(null);
     store.getState().bindCalendarApproveActions(null);
     store.getState().bindCalendarCleanupActions(null);

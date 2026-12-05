@@ -10024,6 +10024,262 @@
       "sourceHash": "23c398b3060c2ca27aae0686d1bd15f66a0bb28bf357fb9a0e15a043721383e5",
       "translatedBy": "model"
     },
+    "chat.planChange.receipt.feelBetter": {
+      "sourceHash": "9f4bba3748d95f8f634a894148b29a223cb4936d637afe48bb5fd3f43b46172e",
+      "translatedBy": "model"
+    },
+    "chat.planChange.receipt.keepEasy": {
+      "sourceHash": "5329ebde4d59c66bfe8f055c378f30f0c245303bb3dcc8ae876ef55e7364db8f",
+      "translatedBy": "model"
+    },
+    "chat.planChange.receipt.keepEasyEnded": {
+      "sourceHash": "cd8786eea1a1bfbe6e1f4fd302b3a236cdc65b8d1fc02565e2d4796d77905f10",
+      "translatedBy": "model"
+    },
+    "chat.planChange.receipt.pool": {
+      "sourceHash": "28dd9455119e6022e830f24bcd8b83bda354acb4b9a6f048020462e03c810e21",
+      "translatedBy": "model"
+    },
+    "chat.planChange.receipt.rest": {
+      "sourceHash": "88f64b95ec0e2afc85249825ce04653f381ec12b07dd91c1568dd8a68f37d8c8",
+      "translatedBy": "model"
+    },
+    "chat.planChange.receipt.ride": {
+      "sourceHash": "53b7a503715a4b739e61ef387992372f1ee671a0e111b957164081c41c62aa60",
+      "translatedBy": "model"
+    },
+    "chat.planChange.receipt.undone": {
+      "sourceHash": "f73c38e7c05b4a05b4079114b5cea0b92789b569674d4eb7ca7958fd5131150d",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.banner.body": {
+      "sourceHash": "362a5ab832d50b266763dbe6921e42ff4ce323351bb3902546d972eb2ca28f3e",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.banner.feelBetter": {
+      "sourceHash": "fd9a7679dd16f3c756f470d311f92bdc4fe434b85a851e31711798816cc88192",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.banner.lead": {
+      "sourceHash": "3c1fa3799eb65e9b6b96e86f272fbd9ecd14ef5c740e11ee5caf70a7ffdeb5d8",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.cantRide.detail": {
+      "sourceHash": "ba714fc27e563e2b6cf4526fd96610e95c8f240d06e5ff027a43e3de3cec2a5f",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.cantRide.label": {
+      "sourceHash": "768d6ef496e5d24c8fb28509e1b05605122990c29706c12a7f857ac7cc56e5f8",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.card.poolWas": {
+      "sourceHash": "496c39f9488b2435f29c2d30f65db43f46a39a55e09ee233f40edd432b608077",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.card.rest": {
+      "sourceHash": "e8fe77345889c3b36cc8cbed13784d2c147cecbf7738d42a572569c1c81e1256",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.card.restWas": {
+      "sourceHash": "e588d91435fb9d707b82c5ffeb3f4366bd2d7f1a7d6ca4fc794d1f70eeb4c7dd",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.card.rideWas": {
+      "sourceHash": "91c012c88f07eec02c094ff46cdf6cf0ccfc1b316768b2790033ff5a3768d074",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.card.wasName": {
+      "sourceHash": "5f5bfe93802f4a5202eb169ec34e2e1c32683684b3b5ef9cf799db0e092482cf",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.confirm.approve": {
+      "sourceHash": "6007acbe30b2cd98703e83350ea665c06009fcd51f26dd73b309294235f45f21",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.confirm.arrow": {
+      "sourceHash": "161660030aa6c9e32470cc1c023dab32dc748d80b0e61882b368cb775d12638e",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.confirm.eyebrow": {
+      "sourceHash": "6b71303718e0978c732f6022d62ee2cc57be5767421de27c7a35b2893883be86",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.confirm.minutes": {
+      "sourceHash": "9eb5ba9710ffea0dca32d871b917a69b779b927d8d55bb50b89b1e858d94b009",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.confirm.notNow": {
+      "sourceHash": "a0e63d7c7125d29af84d6919af5550529be77c327324940c98c4b2cb13a99c8c",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.confirm.pool": {
+      "sourceHash": "31fccb4e926e2bd1750740123d376034c38ab1f07b0a93d26942e0995a470a96",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.confirm.replaces": {
+      "sourceHash": "3489da85d814f224b93f499e35989903008c79ff4d4b2c89d7d3042c098789e1",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.confirm.restDay": {
+      "sourceHash": "52efae684f6efbcd3d9d36bb2a8dfabcbce0314d7d618a1e84703c0197327ca5",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.confirm.sends": {
+      "sourceHash": "cd7c566bc8ba294558fa3c4a2a313b41c7a187e96d94e8c3d0465fcb49fec0a5",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.confirm.workout": {
+      "sourceHash": "224a512359a5269115fa814f7430cd02491366f5e2a669dcd492310bf0ae9963",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.details": {
+      "sourceHash": "ed036e00ba5a380dd6c03a982d4d7908e725f9ca19de3dbbc3598580ffe80f91",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.editedLine": {
+      "sourceHash": "ba86d24555b6cc101534ba29627aed5976f75a2c390232bfc48b3b0437d6a5c8",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.editedTitle.only45": {
+      "sourceHash": "6dc847c8408a0f62227af2cc43e0c89ed1d4cb38769364c7a9b032a8838dd680",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.editedTitle.pool": {
+      "sourceHash": "4b0727cb3d317c217121c5a26ff17e12573a2b0035e05f6f8c56d746b7be918d",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.editedTitle.rest": {
+      "sourceHash": "b972b50095dd16d3ce3629a11c2d27ac8916e8ab245d9f8552dcc100184685d1",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.editedTitle.undo": {
+      "sourceHash": "5788ffea977e1b596a447790597e793bf59463f072f9119a64e37afee6ddad0b",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.error.changed": {
+      "sourceHash": "27463b19f1e1596f5135fb59280b74bf994f1e1be1988714ce2384d26fc5d902",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.error.failed": {
+      "sourceHash": "70561b0ae44f4be06758538ff6c8573c219f18ab38a65a0002f1cb5a67e41719",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.eyebrow": {
+      "sourceHash": "ef06ad4f22578670031ec7a54624ea0387232067258809921fcbba3c36040e8a",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.feelBetter.title": {
+      "sourceHash": "792ea3c1d7113155f9a9e08dfa9eadc1719cffdaac0162a3509f6a953027ea62",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.footnote": {
+      "sourceHash": "1595529d9344d93a3000364a9477ae8a1fee4cd3b3c4070c6d7c164159e621d2",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.keepEasy.endsSooner": {
+      "sourceHash": "027d9ba7d5cd39d2ae032d6bd2fcdd298ec0d4c96a524add2453f9a46d207821",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.keepEasy.none": {
+      "sourceHash": "48b658659d25d8d43c303144578587aba938c51102709cbf4afd7538604574d1",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.keepEasy.offer": {
+      "sourceHash": "084a0c6de498d568d7df1be0ca3c0bb2504205344fff7c45b1335bead0f10b1a",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.keepEasy.offerDetail": {
+      "sourceHash": "bb0f27c3a61d5feadbabaa4fc84922019af2bbe455587fb553162861e774539e",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.keepEasy.title": {
+      "sourceHash": "8cbe908437bab538f6977a64564fa535bb7e5fd705a397daeadefa8b171315bd",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.mainSet": {
+      "sourceHash": "a39fe54998bbe4168598ad0800b1fb91074152e4a14b8a03af3a10c9217cb4de",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.only45.label": {
+      "sourceHash": "5cd47b154e360f167d7e4ee9b8b7b54d02ab377f89cdf0345c22156a1cb7e43b",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.only45.steady": {
+      "sourceHash": "f53a58fe3ca800ab0f17828fb26ee9dd61b2882aca615c7d7de597f9daf47770",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.only45.workout": {
+      "sourceHash": "205514fa8b77cf79ac5cd80277416c01fb798ece489aa11f921e1047c4cd0139",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.result.pool.plan": {
+      "sourceHash": "7e7fd1663284f4f30e59b33b8556abbef054d57da65573ab0c92c7cde25230a9",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.result.pool.sent": {
+      "sourceHash": "ac72c0c1ef7b1e05be1e3cf4b3f7e58e67794560a0eb362f0171a0aeb3383c35",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.result.pool.waiting": {
+      "sourceHash": "b5e15fefe3c0cc5c00f5e66fb33412b502d8bc1a30c8f1d23e87e075b5be75cc",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.result.rest.plan": {
+      "sourceHash": "755e017c2063a451f375856e27e9903ad47e03cd1fe96e71c08e43a2ed419cff",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.result.rest.sent": {
+      "sourceHash": "72925e6416251b1b3ddd69f49545e0bd5ccdf9a1a88ad600420b789719eae7f3",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.result.rest.waiting": {
+      "sourceHash": "4b0c7264be196ccec0b1c9177cbcb408251216bf87213ee69c73cf36c834d73a",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.result.ride.plan": {
+      "sourceHash": "04277918934c0beffc155632e3f91ea52e4d0d46978ebda37b799a784350278a",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.result.ride.sent": {
+      "sourceHash": "83e282080e7c61778c506b7165998db7606c2d96a37aca6e270b1c5b54afda0f",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.result.ride.waiting": {
+      "sourceHash": "e8b81e2e83340c6f0fda454e414af57e90da31179239a070463ef831a5d7e61a",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.tiredOrSick.detail": {
+      "sourceHash": "c60f04d07727e58c26718e75b3688c3bd3b69e25c28e820049a72020697deca5",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.tiredOrSick.label": {
+      "sourceHash": "07098685963335813ae230b58c1702f9e8bebe09d68bc1728b908aa5fb87c680",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.title": {
+      "sourceHash": "70d0c6709f50f0e7d5964243bd9994d982989b775f4cf99d5394dd2619a454d5",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.today": {
+      "sourceHash": "2b065c7c9ce466e5ebcad757987d5d660ee4c9ea708bc62c43444b53334738ba",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.todayMain": {
+      "sourceHash": "17e4e1bd3e59260e50289c0bb4b4c4e1f0722abbe4c325dee1194ab6a28ba95a",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.undo": {
+      "sourceHash": "a8283ade31856f71220db0e6f60a257c6889dc4dad0f275f66ad44b9ed9bf8d5",
+      "translatedBy": "model"
+    },
+    "plan.calendar.lifeHappened.was": {
+      "sourceHash": "fa312dd07efec8555cbed32b4e1f0396d0096d2a3576774b0c74e42bdd64ce29",
+      "translatedBy": "model"
+    },
+    "settings.privacy.sent.lifeHappened": {
+      "sourceHash": "1ad4af8810fd850e4373071381fd3064fbf08766b05996efe0e442d33b569054",
+      "translatedBy": "model"
+    },
     "chat.planCreation.feedback.eventBeforeStart": {
       "sourceHash": "8a9f716bbc01026e470457d0c0822984e8182e1b19046f53749686ea9ed2e52c",
       "translatedBy": "model"

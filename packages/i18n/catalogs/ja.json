@@ -418,7 +418,8 @@
         "replies": "コーチの返信ごとに、プロバイダーとモデル、トークン数での長さ、かかった時間、最後まで完了したかどうか",
         "steps": "AIプロバイダーやintervals.icuを接続したとき、プランを作成したとき、ワークアウトの変更を承認または却下したとき、アクティビティの確認を開いたとき",
         "telegram": "Telegramボットを接続、ペアリング、削除したとき、ボットとのチャットが始まったとき、および使用したボットコマンドの種類（コマンドの後に入力した内容は送信しません）",
-        "title": "送信する内容"
+        "title": "送信する内容",
+        "lifeHappened": "今日のワークアウトで「予定変更」（45分だけ、乗れない、疲れている・体調不良）を使ったとき、それを元に戻したとき、「軽めに」を開始したときや早めに終了したとき（ワークアウトの内容や時間は送信しません）"
       },
       "title": "プライバシー",
       "usage": {
@@ -1650,7 +1651,16 @@
       "workoutOption": "{{name}} · {{minutes}}分",
       "workoutPower": "{{date}} · {{minutes}}分 · {{watts}} W",
       "workoutValue": "{{date}} · {{minutes}}分",
-      "ftpElsewhere": "FTPを変更するには、intervals.icuで設定するか、アクティビティの確認のFTP履歴を使用してください。"
+      "ftpElsewhere": "FTPを変更するには、intervals.icuで設定するか、アクティビティの確認のFTP履歴を使用してください。",
+      "receipt": {
+        "feelBetter": "体調が戻ったため、{{date}}から高強度のワークアウトが戻ります",
+        "keepEasy": "{{date}}まで軽めに。高強度のワークアウトは軽めのライドになります",
+        "keepEasyEnded": "「軽めに」が終了しました。{{date}}から高強度のワークアウトが戻ります",
+        "pool": "予定変更 · {{date}}: ワークアウトは今週の候補に戻りました",
+        "rest": "予定変更 · {{date}}は休養日になりました",
+        "ride": "予定変更 · {{date}}は{{minutes}}分のライドになりました",
+        "undone": "予定変更を元に戻しました · {{date}}はプランのワークアウトに戻りました"
+      }
     },
     "planCreation": {
       "activate": "プランを有効にする",
@@ -2392,6 +2402,92 @@
         "goal": "レース · プランの目標",
         "important": "レース · 重要",
         "training": "レース · トレーニング"
+      },
+      "lifeHappened": {
+        "banner": {
+          "body": "高強度のワークアウトは軽めのライドになります。",
+          "feelBetter": "体調が戻りました",
+          "lead": "{{date}}まで軽めに:"
+        },
+        "cantRide": {
+          "detail": "今日は休養します。後の日に上乗せはしません。",
+          "label": "今日は乗れない"
+        },
+        "card": {
+          "poolWas": "{{name}}は候補に戻りました",
+          "rest": "今日は休養",
+          "restWas": "元は{{name}}、{{duration}}",
+          "rideWas": "{{duration}} · 元は{{was}}",
+          "wasName": "元は{{name}}"
+        },
+        "confirm": {
+          "approve": "承認",
+          "arrow": "→",
+          "eyebrow": "ワークアウトの変更 · 承認が必要です",
+          "minutes": "{{minutes}}分",
+          "notNow": "今はしない",
+          "pool": "今週の候補",
+          "replaces": "intervals.icuでの編集を置き換えます。",
+          "restDay": "休養日",
+          "sends": "承認後にintervals.icuへ送られ、サイクルコンピュータに届きます。",
+          "workout": "{{name}}、{{duration}}"
+        },
+        "details": "ワークアウトの詳細",
+        "editedLine": "今日 · intervals.icuで編集しました。",
+        "editedTitle": {
+          "only45": "今日: {{name}}が45分になります",
+          "pool": "今日: {{name}}は今週の候補に戻ります",
+          "rest": "今日: {{name}}が休養日になります",
+          "undo": "今日: {{name}}、{{duration}}に戻ります"
+        },
+        "error": {
+          "changed": "プランが変更されました。今日のワークアウトをもう一度確認してください。",
+          "failed": "処理できませんでした。今日のワークアウトは変更されていません。"
+        },
+        "eyebrow": "予定変更？",
+        "feelBetter": {
+          "title": "高強度のワークアウトが戻ります"
+        },
+        "footnote": "変更はそのつどすぐintervals.icuに送られ、元に戻すこともできます。",
+        "keepEasy": {
+          "endsSooner": "「体調が戻りました」をクリックすると早めに終了します。",
+          "none": "それまで高強度のワークアウトは変わりません。",
+          "offer": "体調が戻るまで軽めに",
+          "offerDetail": "高強度のワークアウトを最長7日間、軽めのライドにします。",
+          "title": "{{date}}まで軽めに"
+        },
+        "mainSet": "{{target}}で{{duration}}",
+        "only45": {
+          "label": "今日は45分だけ",
+          "steady": "同じ一定ペースのライドを45分に短縮します。",
+          "workout": "同じワークアウトを45分に短縮します。"
+        },
+        "result": {
+          "pool": {
+            "plan": "今週の候補に戻りました。",
+            "sent": "今週の候補に戻り、intervals.icuからも外れました。",
+            "waiting": "今週の候補に戻りました。intervals.icuにはまだ反映されていません。"
+          },
+          "rest": {
+            "plan": "今日はプランで休養日になりました。",
+            "sent": "今日は休養日になりました。intervals.icuにも反映済みです。",
+            "waiting": "今日は休養日になりました。intervals.icuにはまだ反映されていません。"
+          },
+          "ride": {
+            "plan": "今日のライドはプランで{{minutes}}分になりました。",
+            "sent": "今日のライドは{{minutes}}分になりました。intervals.icuにも反映済みです。",
+            "waiting": "今日のライドは{{minutes}}分になりました。intervals.icuにはまだ反映されていません。"
+          }
+        },
+        "tiredOrSick": {
+          "detail": "今日は休養します。この先数日を軽めにすることもできます。",
+          "label": "疲れている・体調不良"
+        },
+        "title": "{{name}} · {{duration}}",
+        "today": "今日",
+        "todayMain": "今日 · {{main}}",
+        "undo": "元に戻す",
+        "was": "元は{{name}} · {{duration}}"
       }
     },
     "view": {

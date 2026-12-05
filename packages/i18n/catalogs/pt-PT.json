@@ -719,7 +719,8 @@
         "replies": "Para cada resposta do treinador: o fornecedor e o modelo, o tamanho em tokens, quanto tempo demorou e se terminou",
         "steps": "Quando ligas um fornecedor de IA ou o intervals.icu, crias um plano, aprovas ou rejeitas alterações aos treinos, ou abres a Revisão de atividades",
         "telegram": "Quando ligas, emparelhas ou removes um bot do Telegram, quando começa uma conversa com ele, e que comandos do bot usas, nunca o que escreves a seguir",
-        "title": "O que enviamos"
+        "title": "O que enviamos",
+        "lifeHappened": "Quando usas «Um imprevisto» no treino de hoje (só 45 min, hoje não posso pedalar, ou cansaço ou doença), o anulas, ou inicias ou terminas mais cedo «Pedalar com calma»; nunca o treino nem a sua duração"
       },
       "title": "Privacidade",
       "usage": {
@@ -1663,7 +1664,16 @@
       "workoutOption": "{{name}} · {{minutes}} min",
       "workoutPower": "{{date}} · {{minutes}} min · {{watts}} W",
       "workoutValue": "{{date}} · {{minutes}} min",
-      "ftpElsewhere": "Para alterar o teu FTP, define-o no intervals.icu ou usa o Histórico de FTP em Revisão de atividades."
+      "ftpElsewhere": "Para alterar o teu FTP, define-o no intervals.icu ou usa o Histórico de FTP em Revisão de atividades.",
+      "receipt": {
+        "feelBetter": "Sentes-te melhor; os treinos intensos regressam a partir de {{date}}",
+        "keepEasy": "Pedalar com calma até {{date}}; os treinos intensos passam a voltas leves",
+        "keepEasyEnded": "«Pedalar com calma» terminou; os treinos intensos regressam a partir de {{date}}",
+        "pool": "Um imprevisto · {{date}}: o treino voltou à bolsa desta semana",
+        "rest": "Um imprevisto · {{date}} passou a dia de descanso",
+        "ride": "Um imprevisto · {{date}} passou a uma volta de {{minutes}} min",
+        "undone": "Um imprevisto anulado · {{date}} volta ao treino do plano"
+      }
     },
     "planCreation": {
       "activate": "Ativar plano",
@@ -2465,6 +2475,92 @@
         "goal": "Prova · objetivo do teu plano",
         "important": "Prova · Importante",
         "training": "Prova · Treino"
+      },
+      "lifeHappened": {
+        "banner": {
+          "body": "os treinos intensos passam a voltas leves.",
+          "feelBetter": "Sinto-me melhor",
+          "lead": "Pedalar com calma até {{date}}:"
+        },
+        "cantRide": {
+          "detail": "Descansa hoje; nada se acumula nos dias seguintes.",
+          "label": "Hoje não posso pedalar"
+        },
+        "card": {
+          "poolWas": "{{name}} voltou à bolsa",
+          "rest": "Descanso hoje",
+          "restWas": "era {{name}}, {{duration}}",
+          "rideWas": "{{duration}} · era {{was}}",
+          "wasName": "era {{name}}"
+        },
+        "confirm": {
+          "approve": "Aprovar",
+          "arrow": "→",
+          "eyebrow": "Alteração ao treino · precisa do teu OK",
+          "minutes": "{{minutes}} min",
+          "notNow": "Agora não",
+          "pool": "Bolsa desta semana",
+          "replaces": "Substitui a tua edição no intervals.icu.",
+          "restDay": "Dia de descanso",
+          "sends": "Vai para o intervals.icu depois de aprovares, para que o teu ciclocomputador o receba.",
+          "workout": "{{name}}, {{duration}}"
+        },
+        "details": "Detalhes do treino",
+        "editedLine": "Hoje · editaste-o no intervals.icu.",
+        "editedTitle": {
+          "only45": "Hoje: {{name}} passa a 45 min",
+          "pool": "Hoje: {{name}} volta à bolsa desta semana",
+          "rest": "Hoje: {{name}} passa a dia de descanso",
+          "undo": "Hoje: volta {{name}}, {{duration}}"
+        },
+        "error": {
+          "changed": "O teu plano mudou. Volta a ver o treino de hoje.",
+          "failed": "Não foi possível concluir. O treino de hoje não mudou."
+        },
+        "eyebrow": "Um imprevisto?",
+        "feelBetter": {
+          "title": "Os treinos intensos regressam"
+        },
+        "footnote": "Cada alteração vai logo para o intervals.icu e pode ser anulada.",
+        "keepEasy": {
+          "endsSooner": "Termina mais cedo quando clicas em «Sinto-me melhor».",
+          "none": "Nenhum treino intenso muda até lá.",
+          "offer": "Pedalar com calma até me sentir melhor",
+          "offerDetail": "Os treinos intensos passam a voltas leves durante até 7 dias.",
+          "title": "Pedalar com calma até {{date}}"
+        },
+        "mainSet": "{{duration}} a {{target}}",
+        "only45": {
+          "label": "Só 45 min hoje",
+          "steady": "A mesma volta constante, reduzida a 45 min.",
+          "workout": "O mesmo treino, reduzido a 45 min."
+        },
+        "result": {
+          "pool": {
+            "plan": "De volta à bolsa desta semana.",
+            "sent": "De volta à bolsa desta semana e retirado também do intervals.icu.",
+            "waiting": "De volta à bolsa desta semana; o intervals.icu ainda não tem a alteração."
+          },
+          "rest": {
+            "plan": "Hoje passou a ser dia de descanso no teu plano.",
+            "sent": "Hoje passou a ser dia de descanso, também no intervals.icu.",
+            "waiting": "Hoje passou a ser dia de descanso; o intervals.icu ainda não tem a alteração."
+          },
+          "ride": {
+            "plan": "A volta de hoje passou a ter {{minutes}} min no teu plano.",
+            "sent": "A volta de hoje passou a ter {{minutes}} min, também no intervals.icu.",
+            "waiting": "A volta de hoje passou a ter {{minutes}} min; ainda não está no intervals.icu."
+          }
+        },
+        "tiredOrSick": {
+          "detail": "Descansa hoje; podes manter os próximos dias leves.",
+          "label": "Cansaço ou doença"
+        },
+        "title": "{{name}} · {{duration}}",
+        "today": "Hoje",
+        "todayMain": "Hoje · {{main}}",
+        "undo": "Anular",
+        "was": "Era {{name}} · {{duration}}"
       }
     },
     "view": {

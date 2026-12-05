@@ -1,20 +1,17 @@
-import { rm, stat } from "node:fs/promises";
+import { readFile, rm, stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPackagePlan } from "./package-plan.mjs";
-import {
-  WINDOWS_PACKAGE_APP_ID,
-  WINDOWS_PACKAGE_PRODUCT_NAME,
-  readWindowsDesktopVersion,
-  requireWindowsDesktopVersion,
-} from "./windows-package-plan.mjs";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const canonicalDesktopRoot = resolve(scriptDirectory, "..");
+const stableVersionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u;
 const identityNamePattern = /^[A-Za-z0-9.-]{3,50}$/u;
 const publisherPattern = /^CN=[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}$/u;
 const publisherDisplayNamePattern = /^[^\p{Cc}&<>]{1,256}$/u;
 
+export const WINDOWS_PACKAGE_APP_ID = "icu.enduragent.desktop";
+export const WINDOWS_PACKAGE_PRODUCT_NAME = "Enduragent";
 export const WINDOWS_STORE_PACKAGE_OUTPUT_DIRECTORY = "dist/windows-store";
 export const WINDOWS_STORE_PACKAGE_PLATFORM = "win32";
 export const WINDOWS_STORE_PACKAGE_ARCH = "x64";
@@ -28,6 +25,33 @@ export const WINDOWS_STORE_IDENTITY_ENVIRONMENT = Object.freeze({
   publisher: "ENDURAGENT_STORE_PUBLISHER",
   publisherDisplayName: "ENDURAGENT_STORE_PUBLISHER_DISPLAY_NAME",
 });
+
+function exactObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+export function requireWindowsDesktopVersion(value) {
+  if (typeof value !== "string" || !stableVersionPattern.test(value)) {
+    throw new TypeError("desktop package version is invalid");
+  }
+  return value;
+}
+
+export async function readWindowsDesktopVersion(input = {}, dependencies = {}) {
+  const desktopRoot = input.desktopRoot ?? canonicalDesktopRoot;
+  if (!isAbsolute(desktopRoot)) throw new TypeError("desktop root must be absolute");
+  const read = dependencies.readFile ?? readFile;
+  let manifest;
+  try {
+    manifest = JSON.parse(await read(join(desktopRoot, "package.json"), "utf8"));
+  } catch {
+    throw new TypeError("desktop package manifest is invalid");
+  }
+  if (!exactObject(manifest) || !Object.hasOwn(manifest, "version")) {
+    throw new TypeError("desktop package manifest is invalid");
+  }
+  return requireWindowsDesktopVersion(manifest.version);
+}
 
 const safeWindowsStorePackageMessages = new Set([
   `${WINDOWS_STORE_IDENTITY_ENVIRONMENT.identityName} must be the Package/Identity/Name from Partner Center`,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LifeHappenedOptionSchema } from "./life-happened.js";
 import { LlmProviderSchema } from "./llm-provider.js";
 
 export const USAGE_EVENTS_ENDPOINT = "https://events.enduragent.icu/v1/events" as const;
@@ -89,6 +90,9 @@ export const UsageEventPropertySchemas = {
     decision: z.enum(["approved", "rejected"]),
     workout_count: boundedCount(1000),
   }),
+  life_happened_applied: z.strictObject({ option: LifeHappenedOptionSchema }),
+  life_happened_undone: NoProperties,
+  keep_it_easy_decided: z.strictObject({ decision: z.enum(["started", "ended-early"]) }),
   activity_review_opened: NoProperties,
   free_model_offered: NoProperties,
   free_model_used: NoProperties,
@@ -109,6 +113,9 @@ export const USAGE_EVENT_SURFACE_ONLY: Readonly<
   page_opened: ["desktop"],
   plan_creation_step_reached: ["desktop"],
   plan_creation_week_accepted: ["desktop"],
+  life_happened_applied: ["desktop"],
+  life_happened_undone: ["desktop"],
+  keep_it_easy_decided: ["desktop"],
   telegram_bot_connected: ["desktop"],
   telegram_paired: ["desktop", "telegram-desktop", "telegram-self-hosted"],
   telegram_disconnected: ["desktop"],
@@ -146,7 +153,16 @@ export const USAGE_EVENT_PAGE_CATALOG: Readonly<
     ],
   },
   archive: { events: ["page_opened"] },
-  calendar: { events: ["page_opened", "plan_created", "change_set_decided"] },
+  calendar: {
+    events: [
+      "page_opened",
+      "plan_created",
+      "change_set_decided",
+      "life_happened_applied",
+      "life_happened_undone",
+      "keep_it_easy_decided",
+    ],
+  },
   "activity-review": { events: ["page_opened", "activity_review_opened"] },
   settings: {
     events: [
