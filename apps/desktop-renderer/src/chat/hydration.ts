@@ -53,9 +53,6 @@ export interface TranscriptHydrator {
   start(): Promise<void>;
   loadEarlier(): Promise<void>;
   retry(): Promise<void>;
-  beginReset(): void;
-  resetSucceeded(page?: Extract<TranscriptPage, { readonly status: "page" }>): void;
-  resetFailed(): void;
   dispose(): void;
 }
 
@@ -205,11 +202,8 @@ export function createTranscriptHydrator(input: {
 }): TranscriptHydrator {
   let snapshot = EMPTY_HYDRATION;
   let disposed = false;
-  let resetPending = false;
-  let epoch = 0;
   let task: Promise<void> | undefined;
   let failedRequest: FailedRequest | undefined;
-  let interruptedRequest: FailedRequest | undefined;
 
   const publish = (next: TranscriptHydrationSnapshot): void => {
     snapshot = next;
@@ -246,11 +240,10 @@ export function createTranscriptHydrator(input: {
     });
   };
   const load = (request: FailedRequest, recoverRestart: boolean): Promise<void> => {
-    if (disposed || resetPending) return Promise.resolve();
+    if (disposed) return Promise.resolve();
     if (task !== undefined) return task;
-    const requestEpoch = epoch;
     publish({ ...snapshot, status: "loading", change: "none" });
-    const current = (): boolean => !disposed && !resetPending && epoch === requestEpoch;
+    const current = (): boolean => !disposed;
     const pending = (async () => {
       let failureRequest = request;
       try {
@@ -311,62 +304,10 @@ export function createTranscriptHydrator(input: {
       const request = failedRequest;
       return request === undefined ? Promise.resolve() : load(request, true);
     },
-    beginReset() {
-      if (disposed || resetPending) return;
-      resetPending = true;
-      epoch += 1;
-      const empty = snapshot.turns.length === 0 && snapshot.entries.length === 0;
-      interruptedRequest =
-        snapshot.status === "loading"
-          ? (failedRequest ?? {
-              cursor: empty ? null : snapshot.nextCursor,
-              mode: empty ? "initial" : "earlier",
-            })
-          : undefined;
-      task = undefined;
-      if (snapshot.status === "loading") {
-        publish({
-          ...snapshot,
-          status: empty ? "idle" : "ready",
-          change: "none",
-        });
-      }
-    },
-    resetSucceeded(page) {
-      if (disposed) return;
-      resetPending = false;
-      epoch += 1;
-      failedRequest = undefined;
-      interruptedRequest = undefined;
-      task = undefined;
-      publish({
-        turns: [],
-        entries: [],
-        nextCursor: null,
-        status: "ready",
-        revision: snapshot.revision + 1,
-        change: "clear",
-      });
-      if (page !== undefined) applyPage(page, "initial");
-    },
-    resetFailed() {
-      if (disposed) return;
-      resetPending = false;
-      epoch += 1;
-      task = undefined;
-      if (interruptedRequest !== undefined) {
-        failedRequest = interruptedRequest;
-        interruptedRequest = undefined;
-        publish({ ...snapshot, status: "failed", change: "none" });
-      }
-    },
     dispose() {
       disposed = true;
-      resetPending = false;
-      epoch += 1;
       task = undefined;
       failedRequest = undefined;
-      interruptedRequest = undefined;
     },
   };
 }

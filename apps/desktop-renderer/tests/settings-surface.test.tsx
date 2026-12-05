@@ -3733,7 +3733,7 @@ describe("settings catalog", () => {
           title: "Conversazioni di prova",
           ariaLabel: "Conversazioni e orari di prova",
         },
-        application: { title: "Applicazione di prova", reset: "Azzera conversazione di prova" },
+        application: { title: "Applicazione di prova" },
         palette: { app: "Tavolozza di prova" },
         spend: { title: "Spesa di prova", cap: { aria: "Limite giornaliero di prova" } },
       },
@@ -3743,7 +3743,7 @@ describe("settings catalog", () => {
     expect(screen.getByRole("region", { name: "Allenatore di prova" })).toBeVisible();
     expect(screen.getByText("Caricamento allenatore di prova…")).toBeVisible();
     expect(screen.getByRole("region", { name: "Conversazioni e orari di prova" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Azzera conversazione di prova" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Applicazione di prova" })).toBeVisible();
     expect(screen.getByRole("group", { name: "Tavolozza di prova" })).toBeVisible();
     expect(screen.getByRole("progressbar", { name: "Limite giornaliero di prova" })).toBeVisible();
   });

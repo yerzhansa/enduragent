@@ -130,8 +130,6 @@ export function ApplicationSection(): ReactElement {
   const update = useEnduragentStore((store) => store.settings.update);
   const mutating = useEnduragentStore((store) => settingsMutationActive(store.settings));
   const ports = useEnduragentStore((store) => store.settingsPorts);
-  const chatActions = useEnduragentStore((store) => store.chatActions);
-  const setActiveView = useEnduragentStore((store) => store.setActiveView);
   const copy = updateCopy(update.state, phrasebook);
   const updateBusy =
     mutating ||
@@ -212,29 +210,6 @@ export function ApplicationSection(): ReactElement {
             </div>
           </div>
         )}
-      </section>
-      <h2 className={styles.heading}>{say("settings.application.danger")}</h2>
-      <section className={styles.group} aria-label={say("settings.application.danger")}>
-        <div className={styles.row}>
-          <div className={styles.label}>
-            <div className={`${styles.rowTitle} ${styles.dangerTitle}`}>
-              {say("settings.application.reset")}
-            </div>
-            <div className={styles.rowDetail}>{say("settings.application.resetDetail")}</div>
-          </div>
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            disabled={chatActions === null || mutating}
-            onClick={() => {
-              setActiveView("chat");
-              chatActions?.openNewConversation();
-            }}
-          >
-            {say("settings.application.reset")}
-          </Button>
-        </div>
       </section>
     </>
   );

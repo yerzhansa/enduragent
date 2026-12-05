@@ -13,7 +13,6 @@ export interface AttachmentDraftSaver {
   revision(): number;
   pendingTask(): Promise<void>;
   save(text: string): void;
-  clear(): void;
   clearThrough(revision: number): void;
   dispose(): void;
 }
@@ -99,9 +98,6 @@ export function createAttachmentDraftSaver(input: {
     revision: () => textRevision,
     pendingTask: () => saveTask,
     save: (text) => enqueueSave(text),
-    clear: () => {
-      failed = undefined;
-    },
     clearThrough: (revision) => {
       if ((failed?.revision ?? Infinity) <= revision) failed = undefined;
     },

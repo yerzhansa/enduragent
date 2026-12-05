@@ -42,10 +42,6 @@ import {
   CHAT_PROTOCOL_FAILURE_COPY,
   CHAT_QUEUE_REMOVE_FAILURE_COPY,
   CHAT_RESPONSE_STOPPED_COPY,
-  NEW_CONVERSATION_MEMORY_WARNING_COPY,
-  NEW_CONVERSATION_NOT_STARTED_COPY,
-  NEW_CONVERSATION_SUCCESS_COPY,
-  NEW_CONVERSATION_UNCERTAIN_COPY,
   FEEDBACK_FAILED_COPY,
   FEEDBACK_SENT_COPY,
   FEEDBACK_TOO_LONG_COPY,
@@ -347,7 +343,6 @@ function client(
   ) => Promise<{ text: string }>,
   sessions: {
     readonly hasSession?: (request: { chatId: string }) => Promise<{ hasSession: boolean }>;
-    readonly resetSession?: (request: { chatId: string }) => Promise<{ memoryFlushed: boolean }>;
     readonly stopChat?: (request: {
       chatId: string;
       turnId: string;
@@ -357,7 +352,6 @@ function client(
     readonly mutateAttachment?: (
       method: "removeChatAttachment" | "retryChatAttachment" | "selectChatAttachmentWorkout",
     ) => Promise<ChatAttachmentComposerReadModel>;
-    readonly clearAttachmentDraft?: () => Promise<ChatAttachmentComposerReadModel>;
     readonly getChatQueue?: () => Promise<ChatQueueSnapshot>;
     readonly discardQueuedTurn?: () => Promise<ChatQueueSnapshot>;
     readonly enqueueChatMessage?: (request: {
@@ -485,16 +479,13 @@ function client(
     if (
       method === "removeChatAttachment" ||
       method === "retryChatAttachment" ||
-      method === "selectChatAttachmentWorkout" ||
-      method === "clearChatAttachmentDraft"
+      method === "selectChatAttachmentWorkout"
     ) {
       hideQueueCall();
       return (
-        method === "clearChatAttachmentDraft" && sessions.clearAttachmentDraft !== undefined
-          ? sessions.clearAttachmentDraft()
-          : method !== "clearChatAttachmentDraft" && sessions.mutateAttachment !== undefined
-            ? sessions.mutateAttachment(method)
-            : Promise.resolve(emptyComposer())
+        sessions.mutateAttachment !== undefined
+          ? sessions.mutateAttachment(method)
+          : Promise.resolve(emptyComposer())
       ) as never;
     }
     if (method === "getChatQueue") {
@@ -603,11 +594,6 @@ function client(
     }
     if (method === "hasSession") {
       return (sessions.hasSession ?? (async () => ({ hasSession: false })))(
-        request as { chatId: string },
-      ) as never;
-    }
-    if (method === "resetSession") {
-      return (sessions.resetSession ?? (async () => ({ memoryFlushed: true })))(
         request as { chatId: string },
       ) as never;
     }
@@ -788,7 +774,7 @@ async function settleTimers(): Promise<void> {
 }
 
 describe("chat controller", () => {
-  it("keeps submit, reset, and queued drain inert while setup is not ready", async () => {
+  it("keeps submit and queued drain inert while setup is not ready", async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -806,7 +792,6 @@ describe("chat controller", () => {
 
     await controller.submit("Blocked");
     expect(chatMessages(fake)).toEqual([]);
-    expect(controller.openNewConversation()).toBe(false);
 
     ready = true;
     const first = controller.submit("Allowed");
@@ -819,7 +804,6 @@ describe("chat controller", () => {
     expect(chatMessages(fake)).toEqual(["Allowed\n\nQueued"]);
     await vi.waitFor(() => expect(states.at(-1)?.queued).toEqual([]));
     expect(states.at(-1)?.queued).toEqual([]);
-    expect(controller.openNewConversation()).toBe(false);
   });
 
   it("resumes a readiness-blocked queue exactly once", async () => {
@@ -1133,7 +1117,6 @@ describe("chat controller", () => {
     });
     await controller.retry();
     expect(chatMessages(fake)).toEqual(["Stop this", "Send me next"]);
-    expect(controller.openNewConversation()).toBe(true);
   });
 
   it("drops a failed message on Discard, even after a failed retry, and never sends it again", async () => {
@@ -1155,8 +1138,6 @@ describe("chat controller", () => {
     expect(states.at(-1)?.retryRequired?.claimId).toBe("claim-1");
     await controller.retryQueuedTurn("claim-1");
     expect(states.at(-1)?.retryRequired?.claimId).toBe("claim-1");
-    expect(controller.openNewConversation()).toBe(true);
-    controller.cancelNewConversation();
 
     await controller.discardRetry();
     expect(states.at(-1)).toMatchObject({
@@ -1885,7 +1866,6 @@ describe("chat controller", () => {
     const duplicate = controller.retryQueuedTurn("claim-1");
     expect(latestState.progress).toBe(CHAT_WORKING_COPY);
     expect(latestState.messages.filter((message) => message.role === "athlete")).toHaveLength(1);
-    expect(controller.openNewConversation()).toBe(false);
     release();
     await Promise.all([submission, retry, duplicate]);
     expect(provider.reconnect).not.toHaveBeenCalled();
@@ -2008,85 +1988,6 @@ describe("chat controller", () => {
         },
       },
     });
-  });
-
-  it("opens reset confirmation for an attachment-only draft", async () => {
-    const fake = client(replies(), { composer: async () => imageComposer(true) });
-    const { controller, states } = subject(fake);
-    await controller.start();
-
-    expect(states.at(-1)?.messages).toEqual([]);
-    expect(controller.openNewConversation()).toBe(true);
-    expect(states.at(-1)?.session.resetPhase).toBe("confirming");
-  });
-
-  it("keeps reset behind an in-flight attachment mutation", async () => {
-    const surface = imageComposer(true);
-    const cleared = { ...surface, draft: null };
-    let resolveMutation!: (value: ChatAttachmentComposerReadModel) => void;
-    const mutation = new Promise<ChatAttachmentComposerReadModel>((resolve) => {
-      resolveMutation = resolve;
-    });
-    const fake = client(replies(), {
-      composer: async () => surface,
-      mutateAttachment: async () => mutation,
-      resetSession: async () => ({ memoryFlushed: true }),
-      clearAttachmentDraft: async () => cleared,
-    });
-    const { controller, controls } = subject(fake);
-    await controller.start();
-
-    controller.removeAttachment("attachment-image");
-    await vi.waitFor(() => expect(controls.at(-1)?.attachments?.busy).toBe(true));
-    expect(controller.openNewConversation()).toBe(false);
-
-    resolveMutation(surface);
-    await vi.waitFor(() => expect(controls.at(-1)?.attachments?.busy).toBe(false));
-    expect(controller.openNewConversation()).toBe(true);
-    await controller.confirmNewConversation();
-
-    expect(controls.at(-1)?.attachments?.value).toEqual(cleared);
-  });
-
-  it("keeps a settled drop refresh from restoring the draft after reset", async () => {
-    const surface = imageComposer(true);
-    const cleared = { ...surface, draft: null };
-    let composerReads = 0;
-    let resolveStaleRefresh!: (value: ChatAttachmentComposerReadModel) => void;
-    const staleRefresh = new Promise<ChatAttachmentComposerReadModel>((resolve) => {
-      resolveStaleRefresh = resolve;
-    });
-    const fake = client(replies(), {
-      composer: () => {
-        composerReads += 1;
-        return composerReads === 1 ? Promise.resolve(surface) : staleRefresh;
-      },
-      resetSession: async () => ({ memoryFlushed: true }),
-      clearAttachmentDraft: async () => cleared,
-    });
-    const { controller, controls } = subject(fake);
-    await controller.start();
-
-    expect(controller.beginDroppedAttachmentAdmission("drop-1")).toBe(true);
-    expect(controller.openNewConversation()).toBe(false);
-    controller.settleDroppedAttachmentAdmission("drop-1", [
-      {
-        selectionId: "selection-drop-1",
-        displayName: "recovery-note.jpg",
-        status: "accepted",
-        attachmentId: "attachment-image",
-      },
-    ]);
-    await vi.waitFor(() => expect(composerReads).toBe(2));
-    expect(controller.openNewConversation()).toBe(true);
-    expect(controller.beginDroppedAttachmentAdmission("drop-2")).toBe(false);
-
-    await controller.confirmNewConversation();
-    resolveStaleRefresh(surface);
-    await staleRefresh;
-    await Promise.resolve();
-
-    expect(controls.at(-1)?.attachments?.value).toEqual(cleared);
   });
 
   it("keeps an older composer read from replacing a newer one", async () => {
@@ -3924,32 +3825,9 @@ describe("chat controller", () => {
     expect(states.at(-1)?.session.presence).toBe("present");
   });
 
-  it("keeps reset unavailable after an absent probe and exposes no probe failure", async () => {
-    const absent = client(async () => ({ text: "unused" }));
-    const first = subject(absent);
-    await first.controller.start();
-    expect(first.states.at(-1)?.session.presence).toBe("absent");
-    expect(first.controls.at(-1)?.newConversationDisabled).toBe(true);
-    expect(first.controller.openNewConversation()).toBe(false);
-    expect(first.provider.reconnect).not.toHaveBeenCalled();
-
-    const failed = client(async () => ({ text: "unused" }), {
-      hasSession: async () => Promise.reject(new Error("private probe detail")),
-    });
-    const second = subject(failed);
-    await second.controller.start();
-    expect(second.states.at(-1)?.session).toEqual(EMPTY_CHAT_STATE.session);
-    expect(second.provider.reconnect).not.toHaveBeenCalled();
-    expect(
-      vi
-        .mocked(failed.call)
-        .mock.calls.filter(([method]) => method !== "hasSession" && method !== "getCoachDecision"),
-    ).toEqual([]);
-  });
-
   it("does not project local content before durable admission succeeds", async () => {
     const fake = client(async () => ({ text: "unused" }));
-    const { controller, provider, states, controls } = subject(fake);
+    const { controller, provider, states } = subject(fake);
     await controller.start();
 
     let rejectClient!: (reason?: unknown) => void;
@@ -3961,697 +3839,13 @@ describe("chat controller", () => {
     const submission = controller.submit("Keep this visible");
     expect(states.at(-1)?.session.presence).toBe("absent");
     expect(states.at(-1)?.messages).toEqual([]);
-    expect(controls.at(-1)?.newConversationDisabled).toBe(true);
-    expect(controller.openNewConversation()).toBe(false);
 
     rejectClient(new Error("synthetic pre-client failure"));
     await expect(submission).rejects.toThrow("synthetic pre-client failure");
 
     expect(states.at(-1)?.session.presence).toBe("absent");
     expect(states.at(-1)?.messages).toEqual([]);
-    expect(controls.at(-1)?.newConversationDisabled).toBe(true);
-    expect(controller.openNewConversation()).toBe(false);
-    expect(states.at(-1)?.session).toMatchObject({ presence: "absent", resetPhase: "idle" });
     expect(vi.mocked(fake.call).mock.calls.filter(([method]) => method === "chat")).toEqual([]);
-    expect(vi.mocked(fake.call).mock.calls.filter(([method]) => method === "resetSession")).toEqual(
-      [],
-    );
-  });
-
-  it("ignores a delayed false probe after a locally completed chat", async () => {
-    let resolveProbe!: (value: { hasSession: boolean }) => void;
-    const probe = new Promise<{ hasSession: boolean }>((resolve) => {
-      resolveProbe = resolve;
-    });
-    const fake = client(
-      async (_request, options) => {
-        deliver(options, { type: "final-text", turnId: "turn-1", text: "Done" });
-        options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 1, result: { text: "Done" } });
-        return { text: "Done" };
-      },
-      { hasSession: async () => probe },
-    );
-    const { controller, states, controls } = subject(fake);
-
-    const starting = controller.start();
-    await vi.waitFor(() => expect(controls.at(-1)?.decisionLoading).toBe(false));
-    await controller.submit("Continue");
-    resolveProbe({ hasSession: false });
-    await starting;
-
-    expect(states.at(-1)?.session.presence).toBe("present");
-    expect(controller.openNewConversation()).toBe(true);
-  });
-
-  it("ignores a delayed true probe after a successful reset", async () => {
-    let resolveProbe!: (value: { hasSession: boolean }) => void;
-    const probe = new Promise<{ hasSession: boolean }>((resolve) => {
-      resolveProbe = resolve;
-    });
-    const fake = client(
-      async (_request, options) => {
-        deliver(options, { type: "final-text", turnId: "turn-1", text: "Done" });
-        options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 1, result: { text: "Done" } });
-        return { text: "Done" };
-      },
-      {
-        hasSession: async () => probe,
-        resetSession: async () => ({ memoryFlushed: true }),
-      },
-    );
-    const { controller, states, controls } = subject(fake);
-
-    const starting = controller.start();
-    await vi.waitFor(() => expect(controls.at(-1)?.decisionLoading).toBe(false));
-    await controller.submit("Continue");
-    expect(controller.openNewConversation()).toBe(true);
-    await controller.confirmNewConversation();
-    resolveProbe({ hasSession: true });
-    await starting;
-
-    expect(states.at(-1)?.session.presence).toBe("absent");
-    expect(states.at(-1)?.messages).toEqual([]);
-    expect(controller.openNewConversation()).toBe(false);
-  });
-
-  it("rejects confirmation while chat streaming or terminal refresh is active", async () => {
-    let releaseChat!: () => void;
-    const chatGate = new Promise<void>((resolve) => {
-      releaseChat = resolve;
-    });
-    let releaseRefresh!: () => void;
-    const refreshGate = new Promise<void>((resolve) => {
-      releaseRefresh = resolve;
-    });
-    const fake = client(async (_request, options) => {
-      await chatGate;
-      deliver(options, { type: "final-text", turnId: "turn-1", text: "Done" });
-      options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 1, result: { text: "Done" } });
-      return { text: "Done" };
-    });
-    const { controller, refresh } = subject(fake, fake, () => refreshGate);
-
-    const submission = controller.submit("Continue");
-    await Promise.resolve();
-    expect(controller.openNewConversation()).toBe(false);
-    releaseChat();
-    while (refresh.mock.calls.length === 0) await Promise.resolve();
-    expect(controller.openNewConversation()).toBe(false);
-    releaseRefresh();
-    await submission;
-    expect(controller.openNewConversation()).toBe(true);
-  });
-
-  it("keeps reset unavailable until every accepted chat cleanup settles", async () => {
-    let releaseRefresh!: () => void;
-    const refreshGate = new Promise<void>((resolve) => {
-      releaseRefresh = resolve;
-    });
-    const fake = client(async (_request, options) => {
-      deliver(options, { type: "final-text", turnId: "turn-1", text: "Done" });
-      options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 1, result: { text: "Done" } });
-      return { text: "Done" };
-    });
-    const { controller, provider, states, controls, refresh } = subject(
-      fake,
-      fake,
-      () => refreshGate,
-    );
-
-    const chatA = controller.submit("Chat A");
-    while (refresh.mock.calls.length === 0) await Promise.resolve();
-    expect(states.at(-1)?.status).toBe("idle");
-
-    vi.mocked(provider.getClient).mockRejectedValueOnce(new Error("synthetic admission failure"));
-    const chatB = controller.submit("Chat B");
-    await expect(chatB).rejects.toThrow("synthetic admission failure");
-
-    expect(refresh).toHaveBeenCalledTimes(1);
-    expect(controls.at(-1)?.newConversationDisabled).toBe(true);
-    expect(controller.openNewConversation()).toBe(false);
-    expect(vi.mocked(fake.call).mock.calls.filter(([method]) => method === "resetSession")).toEqual(
-      [],
-    );
-
-    releaseRefresh();
-    await chatA;
-
-    await vi.waitFor(() => expect(controls.at(-1)?.newConversationDisabled).toBe(false));
-    expect(controller.openNewConversation()).toBe(true);
-    expect(vi.mocked(fake.call).mock.calls.filter(([method]) => method === "resetSession")).toEqual(
-      [],
-    );
-  });
-
-  it("keeps New chat open while a durable retry waits, then confirmation blocks submit and retry", async () => {
-    let attempt = 0;
-    const fake = client(async (_request, options) => {
-      attempt += 1;
-      if (attempt === 1) {
-        deliver(options, { type: "text_delta", turnId: "turn-1", delta: "Partial" });
-        throw new CoachClientDisconnectedError(1006, "synthetic");
-      }
-      deliver(options, { type: "final-text", turnId: "turn-2", text: "Recovered" });
-      options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 2, result: { text: "Recovered" } });
-      return { text: "Recovered" };
-    });
-    const { controller, states } = subject(fake);
-    await controller.submit("Original");
-    expect(states.at(-1)?.retryRequired?.claimId).toBe("claim-1");
-    expect(controller.openNewConversation()).toBe(true);
-    vi.mocked(fake.call).mockClear();
-
-    await Promise.all([
-      controller.submit("Blocked"),
-      controller.retryInterrupted(),
-      controller.retryQueuedTurn("claim-1"),
-      controller.discardRetry(),
-    ]);
-    expect(fake.call).not.toHaveBeenCalled();
-
-    controller.cancelNewConversation();
-    expect(controller.openNewConversation()).toBe(true);
-    controller.cancelNewConversation();
-    expect(vi.mocked(fake.call).mock.calls.filter(([method]) => method === "resetSession")).toEqual(
-      [],
-    );
-  });
-
-  it.each([
-    [true, NEW_CONVERSATION_SUCCESS_COPY],
-    [false, NEW_CONVERSATION_MEMORY_WARNING_COPY],
-  ] as const)(
-    "clears only after reset success when memoryFlushed is %s",
-    async (memoryFlushed, announcement) => {
-      let settleReset!: (value: { memoryFlushed: boolean }) => void;
-      const resetGate = new Promise<{ memoryFlushed: boolean }>((resolve) => {
-        settleReset = resolve;
-      });
-      const fake = client(
-        async (_request, options) => {
-          deliver(options, { type: "final-text", turnId: "turn-1", text: "Done" });
-          options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 1, result: { text: "Done" } });
-          return { text: "Done" };
-        },
-        { resetSession: async () => resetGate },
-      );
-      const { controller, states, refreshSpend } = subject(fake);
-      await controller.submit("Original");
-      const transcript = states.at(-1)?.messages;
-      refreshSpend.mockClear();
-      expect(controller.openNewConversation()).toBe(true);
-
-      const first = controller.confirmNewConversation();
-      const duplicate = controller.confirmNewConversation();
-      expect(duplicate).toBe(first);
-      await Promise.resolve();
-      expect(
-        vi.mocked(fake.call).mock.calls.filter(([method]) => method === "resetSession"),
-      ).toEqual([["resetSession", { chatId: "desktop" }]]);
-      expect(states.at(-1)?.messages).toEqual(transcript);
-      expect(states.at(-1)?.session.resetPhase).toBe("resetting");
-
-      settleReset({ memoryFlushed });
-      await first;
-      expect(states.at(-1)).toMatchObject({
-        status: "idle",
-        messages: [],
-        activeTurn: null,
-        progress: null,
-        session: {
-          presence: "absent",
-          resetPhase: "idle",
-          announcement,
-        },
-      });
-      expect(refreshSpend).toHaveBeenCalledTimes(1);
-    },
-  );
-
-  it.each([
-    new Error("private reset detail"),
-    new CoachClientCallTimeoutError("resetSession", 660_000),
-    new CoachClientDisconnectedError(1006, "synthetic"),
-    new CoachClientProtocolError(),
-  ])("settles a reset that never started after $name without resending it", async (failure) => {
-    const fake = client(
-      async (_request, options) => {
-        deliver(options, { type: "turn-start", turnId: "turn-1", chatId: "desktop" });
-        deliver(options, { type: "final-text", turnId: "turn-1", text: "Done" });
-        options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 1, result: { text: "Done" } });
-        return { text: "Done" };
-      },
-      {
-        hasSession: async () => ({ hasSession: true }),
-        resetSession: async () => Promise.reject(failure),
-      },
-    );
-    const { controller, states } = subject(
-      fake,
-      fake,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      async () => ({
-        schemaVersion: 1,
-        status: "page",
-        turns: [
-          {
-            turnId: "turn-1",
-            completedAt: "1998-08-25T08:00:00.000Z",
-            athleteText: "Original",
-            coachText: "Done",
-          },
-        ],
-        nextCursor: null,
-      }),
-    );
-    await controller.submit("Original");
-    const before = structuredClone(states.at(-1)!);
-    expect(controller.openNewConversation()).toBe(true);
-    await controller.confirmNewConversation();
-
-    expect(states.at(-1)).toMatchObject({
-      status: before.status,
-      messages: before.messages,
-      session: {
-        resetPhase: "idle",
-        announcement: NEW_CONVERSATION_NOT_STARTED_COPY,
-      },
-    });
-    expect(controller.openNewConversation()).toBe(true);
-    expect(
-      vi.mocked(fake.call).mock.calls.filter(([method]) => method === "resetSession"),
-    ).toHaveLength(1);
-  });
-
-  it("finishes a reset that landed before its reply failed", async () => {
-    let turns: Extract<TranscriptPage, { readonly status: "page" }>["turns"] = [
-      {
-        turnId: "turn-old",
-        completedAt: "1998-08-25T08:00:00.000Z",
-        athleteText: "Earlier question",
-        coachText: "Earlier answer",
-      },
-    ];
-    const clearAttachmentDraft = vi.fn(async () => emptyComposer());
-    const fake = client(replies(), {
-      resetSession: async () => {
-        turns = [];
-        throw new CoachClientDisconnectedError(1006, "synthetic");
-      },
-      clearAttachmentDraft,
-    });
-    const { controller, states, controls } = subject(
-      fake,
-      fake,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      async () => ({ schemaVersion: 1, status: "page", turns, nextCursor: null }),
-    );
-    await controller.start();
-    expect(states.at(-1)?.messages.map((message) => message.text)).toEqual([
-      "Earlier question",
-      "Earlier answer",
-    ]);
-    expect(controller.openNewConversation()).toBe(true);
-    await controller.confirmNewConversation();
-
-    expect(states.at(-1)).toMatchObject({
-      messages: [],
-      session: {
-        presence: "absent",
-        resetPhase: "idle",
-        resetCount: 1,
-        announcement: NEW_CONVERSATION_MEMORY_WARNING_COPY,
-      },
-    });
-    expect(controls.at(-1)?.newConversationCheck).toBe("hidden");
-    expect(clearAttachmentDraft).toHaveBeenCalledOnce();
-    expect(
-      vi.mocked(fake.call).mock.calls.filter(([method]) => method === "resetSession"),
-    ).toHaveLength(1);
-  });
-
-  it("lets Check again finish a landed reset whose draft clear failed", async () => {
-    const surface = imageComposer(true);
-    let clearFails = true;
-    const clearAttachmentDraft = vi.fn(async () => {
-      if (clearFails) throw new Error("private attachment clear failure");
-      return emptyComposer();
-    });
-    const fake = client(replies(), {
-      composer: async () => surface,
-      resetSession: async () => ({ memoryFlushed: true }),
-      clearAttachmentDraft,
-    });
-    const { controller, states, controls } = subject(fake);
-    await controller.start();
-    await controller.submit("Original");
-    const beforeMessages = structuredClone(states.at(-1)?.messages);
-    expect(controller.openNewConversation()).toBe(true);
-
-    await controller.confirmNewConversation();
-
-    expect(states.at(-1)).toMatchObject({
-      messages: beforeMessages,
-      session: {
-        presence: "present",
-        resetPhase: "uncertain",
-        announcement: NEW_CONVERSATION_UNCERTAIN_COPY,
-      },
-    });
-    expect(controls.at(-1)?.attachments?.value).toEqual(surface);
-    expect(controls.at(-1)?.newConversationCheck).toBe("ready");
-    expect(controller.openNewConversation()).toBe(false);
-
-    clearFails = false;
-    await controller.checkNewConversation();
-
-    expect(states.at(-1)).toMatchObject({
-      messages: [],
-      session: {
-        resetPhase: "idle",
-        resetCount: 1,
-        announcement: NEW_CONVERSATION_MEMORY_WARNING_COPY,
-      },
-    });
-    expect(controls.at(-1)?.attachments?.value).toEqual(emptyComposer());
-    expect(controls.at(-1)?.newConversationCheck).toBe("hidden");
-    expect(
-      vi.mocked(fake.call).mock.calls.filter(([method]) => method === "resetSession"),
-    ).toHaveLength(1);
-  });
-
-  it("keeps what the athlete sent and typed while uncertain when Check again lands", async () => {
-    let checkFails = true;
-    let turns: Extract<TranscriptPage, { readonly status: "page" }>["turns"] = [];
-    const clearAttachmentDraft = vi.fn(async () => emptyComposer());
-    const fake = client(
-      async (request, options) => {
-        const turnId = request.message === "Original" ? "turn-1" : "turn-2";
-        deliver(options, { type: "turn-start", turnId, chatId: "desktop" });
-        deliver(options, { type: "final-text", turnId, text: `Reply to ${request.message}` });
-        options?.onTerminalEnvelope?.({
-          jsonrpc: "2.0",
-          id: 1,
-          result: { text: `Reply to ${request.message}` },
-        });
-        turns = [
-          ...turns,
-          {
-            turnId,
-            completedAt: "1998-08-25T08:00:00.000Z",
-            athleteText: request.message,
-            coachText: `Reply to ${request.message}`,
-          },
-        ];
-        return { text: `Reply to ${request.message}` };
-      },
-      {
-        hasSession: async () => {
-          if (checkFails) throw new Error("private blocked read");
-          return { hasSession: true };
-        },
-        resetSession: async () => {
-          turns = [];
-          throw new CoachClientDisconnectedError(1006, "synthetic");
-        },
-        clearAttachmentDraft,
-      },
-    );
-    const { controller, states, controls } = subject(
-      fake,
-      fake,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      async () => ({ schemaVersion: 1, status: "page", turns, nextCursor: null }),
-    );
-    await controller.start();
-    await controller.submit("Original");
-    expect(controller.openNewConversation()).toBe(true);
-    await controller.confirmNewConversation();
-    expect(states.at(-1)?.session.resetPhase).toBe("uncertain");
-    expect(controls.at(-1)?.newConversationCheck).toBe("ready");
-
-    await controller.submit("After the failure");
-    controller.saveAttachmentDraftText("Words typed after the failure");
-    await vi.waitFor(() => expect(controls.at(-1)?.newConversationCheck).toBe("ready"));
-    checkFails = false;
-    await controller.checkNewConversation();
-
-    expect(states.at(-1)?.session).toMatchObject({
-      resetPhase: "idle",
-      resetCount: 0,
-      announcement: NEW_CONVERSATION_MEMORY_WARNING_COPY,
-    });
-    expect(states.at(-1)?.messages.map((message) => message.text)).toEqual([
-      "After the failure",
-      "Reply to After the failure",
-    ]);
-    expect(clearAttachmentDraft).not.toHaveBeenCalled();
-    expect(
-      vi.mocked(fake.call).mock.calls.filter(([method]) => method === "resetSession"),
-    ).toHaveLength(1);
-  });
-
-  it("reports a reset that never started when history had not loaded yet", async () => {
-    const oldTurn = {
-      turnId: "turn-old",
-      completedAt: "1998-08-25T08:00:00.000Z",
-      athleteText: "Earlier question",
-      coachText: "Earlier answer",
-    };
-    let historyFails = true;
-    const fake = client(replies(), {
-      hasSession: async () => ({ hasSession: true }),
-      resetSession: async () => Promise.reject(new Error("private reset detail")),
-    });
-    const { controller, states } = subject(
-      fake,
-      fake,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      async () => {
-        if (historyFails) throw new Error("private history failure");
-        return { schemaVersion: 1, status: "page", turns: [oldTurn], nextCursor: null };
-      },
-    );
-    await controller.start();
-    expect(controller.openNewConversation()).toBe(true);
-    historyFails = false;
-
-    await controller.confirmNewConversation();
-
-    expect(states.at(-1)?.session).toMatchObject({
-      resetPhase: "idle",
-      resetCount: 0,
-      announcement: NEW_CONVERSATION_NOT_STARTED_COPY,
-    });
-  });
-
-  it("stays uncertain when the newest page no longer reaches what was showing", async () => {
-    let page: Extract<TranscriptPage, { readonly status: "page" }> = {
-      schemaVersion: 1,
-      status: "page",
-      turns: [
-        {
-          turnId: "turn-old",
-          completedAt: "1998-08-25T08:00:00.000Z",
-          athleteText: "Earlier question",
-          coachText: "Earlier answer",
-        },
-      ],
-      nextCursor: null,
-    };
-    const fake = client(replies(), {
-      resetSession: async () => {
-        page = {
-          schemaVersion: 1,
-          status: "page",
-          turns: [
-            {
-              turnId: "turn-newer",
-              completedAt: "1998-08-25T09:00:00.000Z",
-              athleteText: "Newer question",
-              coachText: "Newer answer",
-            },
-          ],
-          nextCursor: "older",
-        };
-        throw new Error("private reset detail");
-      },
-    });
-    const { controller, states, controls } = subject(
-      fake,
-      fake,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      async () => page,
-    );
-    await controller.start();
-    expect(controller.openNewConversation()).toBe(true);
-
-    await controller.confirmNewConversation();
-
-    expect(states.at(-1)?.session.resetPhase).toBe("uncertain");
-    expect(states.at(-1)?.messages.map((message) => message.text)).toEqual([
-      "Earlier question",
-      "Earlier answer",
-    ]);
-    expect(controls.at(-1)?.newConversationCheck).toBe("ready");
-  });
-
-  it("runs one Check again at a time and ignores its result after dispose", async () => {
-    let settleCheck!: (value: { hasSession: boolean }) => void;
-    let gateChecks = false;
-    const fake = client(replies(), {
-      hasSession: async () => {
-        if (!gateChecks) throw new Error("private blocked read");
-        return new Promise<{ hasSession: boolean }>((resolve) => {
-          settleCheck = resolve;
-        });
-      },
-      resetSession: async () => Promise.reject(new Error("private reset detail")),
-    });
-    const { controller, states, controls } = subject(fake);
-    await controller.submit("Original");
-    expect(controller.openNewConversation()).toBe(true);
-    await controller.confirmNewConversation();
-    expect(controls.at(-1)?.newConversationCheck).toBe("ready");
-    gateChecks = true;
-    vi.mocked(fake.call).mockClear();
-
-    const first = controller.checkNewConversation();
-    const second = controller.checkNewConversation();
-    await Promise.resolve();
-
-    expect(second).toBe(first);
-    expect(controls.at(-1)?.newConversationCheck).toBe("busy");
-    expect(controls.at(-1)?.workBlocked).toBe(true);
-    expect(
-      vi.mocked(fake.call).mock.calls.filter(([method]) => method === "hasSession"),
-    ).toHaveLength(1);
-    const renders = states.length;
-    controller.dispose();
-    settleCheck({ hasSession: false });
-    await first;
-
-    expect(states).toHaveLength(renders);
-    expect(vi.mocked(fake.call).mock.calls.filter(([method]) => method === "resetSession")).toEqual(
-      [],
-    );
-  });
-
-  it("starts a New chat over an unresolved durable retry and never sends the stale message", async () => {
-    const fake = client(async (_request, options) => {
-      deliver(options, { type: "text_delta", turnId: "turn-1", delta: "Partial" });
-      throw new CoachClientDisconnectedError(1006, "synthetic");
-    });
-    const { controller, states } = subject(fake);
-    await controller.submit("Original");
-    expect(states.at(-1)?.retryRequired?.claimId).toBe("claim-1");
-    expect(controller.openNewConversation()).toBe(true);
-
-    await controller.confirmNewConversation();
-    expect(states.at(-1)).toMatchObject({
-      status: "idle",
-      messages: [],
-      queued: [],
-      retryRequired: null,
-      session: { resetPhase: "idle" },
-    });
-    vi.mocked(fake.call).mockClear();
-    await Promise.all([controller.retry(), controller.retryQueuedTurn("claim-1")]);
-
-    expect(chatMessages(fake)).toEqual([]);
-  });
-
-  it("holds one reset pending while repeated confirm, submit, and retry dispatch no chat", async () => {
-    let settleReset!: (value: { memoryFlushed: boolean }) => void;
-    const resetGate = new Promise<{ memoryFlushed: boolean }>((resolve) => {
-      settleReset = resolve;
-    });
-    const fake = client(replies(), { resetSession: async () => resetGate });
-    const { controller } = subject(fake);
-    await controller.submit("Original");
-    expect(controller.openNewConversation()).toBe(true);
-    vi.mocked(fake.call).mockClear();
-
-    const reset = controller.confirmNewConversation();
-    const duplicate = controller.confirmNewConversation();
-    await Promise.all([controller.submit("Blocked"), controller.retryInterrupted()]);
-    await Promise.resolve();
-
-    expect(duplicate).toBe(reset);
-    expect(vi.mocked(fake.call).mock.calls).toEqual([["resetSession", { chatId: "desktop" }]]);
-    settleReset({ memoryFlushed: true });
-    await reset;
-    expect(vi.mocked(fake.call).mock.calls.filter(([method]) => method === "chat")).toEqual([]);
-  });
-
-  it("fences late probe and reset settlements after dispose without refreshing spend", async () => {
-    let settleProbe!: (value: { hasSession: boolean }) => void;
-    let settleReset!: (value: { memoryFlushed: boolean }) => void;
-    const probeGate = new Promise<{ hasSession: boolean }>((resolve) => {
-      settleProbe = resolve;
-    });
-    const resetGate = new Promise<{ memoryFlushed: boolean }>((resolve) => {
-      settleReset = resolve;
-    });
-    const fake = client(
-      async (_request, options) => {
-        deliver(options, { type: "final-text", turnId: "turn-1", text: "Done" });
-        options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 1, result: { text: "Done" } });
-        return { text: "Done" };
-      },
-      {
-        hasSession: async () => probeGate,
-        resetSession: async () => resetGate,
-      },
-    );
-    const { controller, states, controls, refreshSpend } = subject(fake);
-    const starting = controller.start();
-    await vi.waitFor(() => expect(controls.at(-1)?.decisionLoading).toBe(false));
-    await controller.submit("Original");
-    expect(controller.openNewConversation()).toBe(true);
-    refreshSpend.mockClear();
-    const resetting = controller.confirmNewConversation();
-    await Promise.resolve();
-    const renderCount = states.length;
-    controller.dispose();
-
-    settleProbe({ hasSession: true });
-    settleReset({ memoryFlushed: true });
-    await Promise.all([starting, resetting]);
-
-    expect(states).toHaveLength(renderCount);
-    expect(refreshSpend).not.toHaveBeenCalled();
-    expect(
-      vi.mocked(fake.call).mock.calls.filter(([method]) => method === "hasSession"),
-    ).toHaveLength(1);
-    expect(
-      vi.mocked(fake.call).mock.calls.filter(([method]) => method === "resetSession"),
-    ).toHaveLength(1);
   });
 });
 
@@ -5332,33 +4526,6 @@ describe("chat draft reconnect and stop retry", () => {
     expect(controls.at(-1)?.attachments).toMatchObject({ draftError: null });
   });
 
-  it("forgets a failed draft save when a new conversation clears the draft", async () => {
-    const saveText = vi.fn(async (_text: string) => {
-      throw new CoachClientDisconnectedError(1006, "");
-    });
-    const fake = client(replies(), {
-      saveAttachmentDraftText: saveText,
-      resetSession: async () => ({ memoryFlushed: true }),
-    });
-    const { controller, controls, openConnection } = subject(fake);
-    await controller.start();
-    await controller.submit("Earlier question");
-    controller.saveAttachmentDraftText("Old question");
-    await vi.waitFor(() =>
-      expect(controls.at(-1)?.attachments).toMatchObject({
-        draftError: CHAT_DRAFT_SAVE_FAILURE_COPY,
-      }),
-    );
-
-    expect(controller.openNewConversation()).toBe(true);
-    await controller.confirmNewConversation();
-    openConnection();
-    await settleTimers();
-
-    expect(saveText).toHaveBeenCalledTimes(1);
-    expect(controls.at(-1)?.attachments).toMatchObject({ draftError: null });
-  });
-
   it("does not retry a failed draft save when a new connection opens mid-submit", async () => {
     let failDraft = true;
     const saveText = vi.fn(async (_text: string) => {
@@ -5451,48 +4618,5 @@ describe("chat draft reconnect and stop retry", () => {
 
     expect(saveText.mock.calls.map(([text]) => text)).toEqual(["/plan", ""]);
     expect(controls.at(-1)?.attachments).toMatchObject({ draftError: null });
-  });
-
-  it("does not retry a pre-reset failed draft while a New Conversation check is uncertain", async () => {
-    let checkFails = false;
-    const clearAttachmentDraft = vi.fn(async () => emptyComposer());
-    const saveText = vi.fn(async (_text: string) => {
-      throw new CoachClientDisconnectedError(1006, "");
-    });
-    const fake = client(replies(), {
-      saveAttachmentDraftText: saveText,
-      clearAttachmentDraft,
-      resetSession: async () => {
-        checkFails = true;
-        throw new CoachClientDisconnectedError(1006, "");
-      },
-      hasSession: async () => {
-        if (checkFails) throw new CoachClientDisconnectedError(1006, "");
-        return { hasSession: false };
-      },
-    });
-    const { controller, states, controls, openConnection } = subject(fake);
-    await controller.start();
-    await controller.submit("Earlier question");
-    controller.saveAttachmentDraftText("Pre-reset draft");
-    await vi.waitFor(() =>
-      expect(controls.at(-1)?.attachments).toMatchObject({
-        draftError: CHAT_DRAFT_SAVE_FAILURE_COPY,
-      }),
-    );
-
-    expect(controller.openNewConversation()).toBe(true);
-    await controller.confirmNewConversation();
-    await vi.waitFor(() => expect(states.at(-1)?.session.resetPhase).toBe("uncertain"));
-
-    openConnection();
-    await settleTimers();
-    expect(saveText).toHaveBeenCalledTimes(1);
-
-    checkFails = false;
-    await controller.checkNewConversation();
-    expect(states.at(-1)?.session.resetPhase).toBe("idle");
-    expect(clearAttachmentDraft).toHaveBeenCalledTimes(1);
-    controller.dispose();
   });
 });

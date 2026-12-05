@@ -50,10 +50,6 @@ import {
   liftedSpendRefusal,
   savedChoicePending,
   stillRefusedChoice,
-  NEW_CONVERSATION_MEMORY_WARNING_COPY,
-  NEW_CONVERSATION_NOT_STARTED_COPY,
-  NEW_CONVERSATION_SUCCESS_COPY,
-  NEW_CONVERSATION_UNCERTAIN_COPY,
   PLAN_CHANGE_TEXT_LENGTH_COPY,
   clearPlanCreationPause,
   planChangeAppliedCopy,
@@ -81,11 +77,6 @@ import {
   unansweredDrainAction,
   unfinishedDecision,
 } from "./controller-helpers";
-import {
-  newConversationEvidence,
-  readResetOutcome,
-  type NewConversationEvidence,
-} from "./new-conversation";
 import { previewPlanChange, applyPlanChange } from "./plan-change-rpc";
 import {
   EMPTY_PLAN_CHANGE_SURFACE,
@@ -97,10 +88,8 @@ import type { DesktopCoachClient, DesktopCoachClientProvider } from "../coach-cl
 import {
   DESKTOP_CHAT_ID,
   EMPTY_CHAT_STATE,
-  hasClearableConversation,
   nextDrainGroup,
   type ChatSentAttachment,
-  type NewConversationCheck,
 } from "../turn-state";
 import { reduceChatState } from "./message-state";
 import {
@@ -147,19 +136,12 @@ export function createChatController(input: {
   let hydration = emptyTranscriptHydration();
   let sequence = 0;
   let disposed = false;
-  let hydrationRenderSuppressed = false;
   let activeTask: Promise<void> | undefined;
-  const outstandingChatTasks = new Set<Promise<void>>();
   let queuedRetry: QueuedRetry | undefined;
   let interruptedQueueOrigin: InterruptedQueueOrigin | undefined;
   let retryClient: DesktopCoachClient | undefined;
   let probeTask: Promise<void> | undefined;
   let queueLoadTask: Promise<void> | undefined;
-  let resetTask: Promise<void> | undefined;
-  let resetEvidence: NewConversationEvidence | null = null;
-  let newConversationCheck:
-    | { readonly trigger: "automatic" | "athlete"; readonly task: Promise<void> }
-    | undefined;
   let activeStopRequest: ActiveStopRequest | undefined;
   let retryReconnect = true;
   let decision: CoachDecisionReadModel | null = null;
@@ -233,10 +215,6 @@ export function createChatController(input: {
   const loadPlanCreationBestEffort = (): Promise<void> =>
     reportBestEffortAsync("desktop-chat-load-plan-creation-failed", () => loadPlanCreation());
   const now = input.now ?? Date.now;
-  const resetBlocksWork = (): boolean =>
-    state.session.resetPhase === "confirming" ||
-    state.session.resetPhase === "resetting" ||
-    (state.session.resetPhase === "uncertain" && newConversationCheck !== undefined);
   const decisionBlocksWork = (): boolean =>
     !decisionLoaded || decision?.status === "unanswered" || savedChoicePending(decision);
   const planCreationBlocksWork = (): boolean =>
@@ -248,35 +226,6 @@ export function createChatController(input: {
     (!planCreationPaused &&
       planCreation !== null &&
       (planCreationEditingKey !== null || planCreation.openQuestion !== null));
-  const decisionBlocksReset = (): boolean => !decisionLoaded || savedChoicePending(decision);
-  const chatWorkInFlight = (): boolean =>
-    state.status === "streaming" ||
-    activeTask !== undefined ||
-    decisionActionTask !== undefined ||
-    outstandingChatTasks.size > 0 ||
-    attachmentWriteTokens.size > 0 ||
-    queueMutationCount > 0 ||
-    queuedRetry !== undefined;
-  const canOpenNewConversation = (): boolean =>
-    canChat() &&
-    queueLoaded &&
-    !disposed &&
-    (hasClearableConversation(state) ||
-      hydration.turns.length > 0 ||
-      hydration.entries.length > 0 ||
-      attachmentSurface?.draft != null) &&
-    state.session.resetPhase === "idle" &&
-    !chatWorkInFlight() &&
-    !decisionBlocksReset() &&
-    resetTask === undefined;
-  const newConversationCheckControl = (): NewConversationCheck => {
-    if (state.session.resetPhase !== "uncertain" || newConversationCheck?.trigger === "automatic") {
-      return "hidden";
-    }
-    return canChat() && newConversationCheck === undefined && !chatWorkInFlight()
-      ? "ready"
-      : "busy";
-  };
   const render = (appendDelta?: ChatAppendDelta): void => {
     if (disposed) return;
     reportBestEffortSync("desktop-chat-view-render-failed", () => {
@@ -288,9 +237,7 @@ export function createChatController(input: {
               messages: mergeHydratedMessages(hydration.turns, state.messages, hydration.entries),
             },
         {
-          newConversationDisabled: !canOpenNewConversation(),
-          newConversationCheck: newConversationCheckControl(),
-          workBlocked: resetBlocksWork() || !queueLoaded,
+          workBlocked: !queueLoaded,
           decisionLoading: !decisionLoaded,
           decisionLoadError,
           queueLoadError,
@@ -347,7 +294,7 @@ export function createChatController(input: {
   const beginAttachmentWrite = (
     busy: boolean,
   ): { readonly token: number; readonly generation: number } | null => {
-    if (disposed || resetBlocksWork()) return null;
+    if (disposed) return null;
     const token = ++attachmentOperationSequence;
     claimAttachmentSurface();
     attachmentWriteTokens.add(token);
@@ -402,7 +349,6 @@ export function createChatController(input: {
     disposed ||
     !queueLoaded ||
     queueMutationCount > 0 ||
-    resetBlocksWork() ||
     decisionBlocksWork() ||
     planCreationBlocksWork();
   const mutateQueue = async (
@@ -428,113 +374,9 @@ export function createChatController(input: {
     readPage,
     onChange(next) {
       hydration = next;
-      if (!hydrationRenderSuppressed) render();
+      render();
     },
   });
-  const updateReset = (
-    hydrate: () => void,
-    action: Parameters<typeof reduceChatState>[1],
-  ): void => {
-    hydrationRenderSuppressed = true;
-    try {
-      hydrate();
-      state = reduceChatState(state, action);
-    } finally {
-      hydrationRenderSuppressed = false;
-    }
-    render();
-  };
-  const finishNewConversation = (
-    nextAttachmentSurface: ChatAttachmentComposerReadModel | null,
-    action: Extract<
-      Parameters<typeof reduceChatState>[1],
-      { readonly type: "reset-succeeded" | "reset-checked" }
-    >,
-    page?: Extract<TranscriptPage, { readonly status: "page" }>,
-  ): void => {
-    resetEvidence = null;
-    attachmentSurface = nextAttachmentSurface;
-    attachmentAdmissions = [];
-    clearDroppedAttachmentAdmissions();
-    draftSaver.clear();
-    attachmentError = null;
-    stalledDrainHeadId = null;
-    sequence += 1;
-    retryClient = undefined;
-    queuedRetry = undefined;
-    interruptedQueueOrigin = undefined;
-    decision = null;
-    decisionLoaded = true;
-    decisionLoadError = null;
-    decisionPhase = "idle";
-    decisionAnswerLabel = null;
-    decisionError = null;
-    attachmentSummaries.clear();
-    planCreationDiscardEvents = [];
-    implicitPlanChangeRouting = false;
-    input.publishPlanChange?.(EMPTY_PLAN_CHANGE_SURFACE);
-    updateReset(() => hydrator.resetSucceeded(page), action);
-  };
-  const settleNewConversation = async (
-    before: NewConversationEvidence,
-    current: () => boolean,
-  ): Promise<void> => {
-    try {
-      const client = await input.clients.getClient();
-      const reading = await readResetOutcome(client, readPage, before, () => state.messages);
-      if (!current() || reading.outcome === "unknown") return;
-      if (reading.outcome === "not-started") {
-        resetEvidence = null;
-        reduce({
-          type: "reset-checked",
-          outcome: "not-started",
-          announcement: NEW_CONVERSATION_NOT_STARTED_COPY,
-        });
-        return;
-      }
-      const keepDraft = attachmentOperationSequence !== before.draftWrites;
-      await draftSaver.pendingTask();
-      if (!current()) return;
-      const nextAttachmentSurface = keepDraft
-        ? attachmentSurface
-        : await client.call("clearChatAttachmentDraft", { chatId: DESKTOP_CHAT_ID });
-      if (!current()) return;
-      finishNewConversation(
-        nextAttachmentSurface,
-        {
-          type: "reset-checked",
-          outcome: "landed",
-          announcement: NEW_CONVERSATION_MEMORY_WARNING_COPY,
-          keepDraft,
-        },
-        reading.page,
-      );
-      applyQueueSnapshot(reading.queue);
-    } catch {
-      return;
-    }
-  };
-  const runNewConversationCheck = (trigger: "automatic" | "athlete"): Promise<void> => {
-    if (newConversationCheck !== undefined) return newConversationCheck.task;
-    const before = resetEvidence;
-    if (disposed || before === null || state.session.resetPhase !== "uncertain") {
-      return Promise.resolve();
-    }
-    const checkAttachmentGeneration = ++attachmentGeneration;
-    claimAttachmentSurface();
-    const task: Promise<void> = settleNewConversation(
-      before,
-      () =>
-        attachmentGenerationIsCurrent(checkAttachmentGeneration) &&
-        state.session.resetPhase === "uncertain",
-    ).finally(() => {
-      if (newConversationCheck?.task === task) newConversationCheck = undefined;
-      render();
-    });
-    newConversationCheck = { trigger, task };
-    render();
-    return task;
-  };
 
   const run = (
     userMessage: string,
@@ -900,15 +742,13 @@ export function createChatController(input: {
             input.refreshTrainingContext(),
           );
         }
-        const released = outstandingChatTasks.delete(task);
         if (activeTask === task) {
           activeTask = undefined;
         }
-        if (released) render();
+        render();
       }
     })();
     activeTask = task;
-    outstandingChatTasks.add(task);
     render();
     return { task, allowInterruptedDrain: () => allowInterruptedDrain };
   };
@@ -1223,7 +1063,7 @@ export function createChatController(input: {
     answer: CoachDecisionAnswer | undefined,
   ): Promise<void> => {
     if (decisionActionTask !== undefined) return decisionActionTask;
-    if (disposed || resetBlocksWork() || state.status === "streaming") return Promise.resolve();
+    if (disposed || state.status === "streaming") return Promise.resolve();
     const requestKey = Number(nextId("request").slice("request-".length));
     const userMessageId = nextId("message");
     const assistantMessageId = nextId("message");
@@ -1498,8 +1338,6 @@ export function createChatController(input: {
       !canChat() ||
       !queueLoaded ||
       disposed ||
-      resetBlocksWork() ||
-      resetTask !== undefined ||
       decisionBlocksWork() ||
       planCreationBlocksWork() ||
       planCreationBusy ||
@@ -1656,7 +1494,7 @@ export function createChatController(input: {
     claimSurface: claimAttachmentSurface,
     generationIsCurrent: attachmentGenerationIsCurrent,
     surfaceIsCurrent: attachmentSurfaceIsCurrent,
-    canRetryOnReconnect: () => activeSubmits === 0 && state.session.resetPhase === "idle",
+    canRetryOnReconnect: () => activeSubmits === 0,
     onSurfaceSaved: (surface) => {
       attachmentSurface = surface;
     },
@@ -2013,7 +1851,7 @@ export function createChatController(input: {
       });
     },
     async refreshAttachments() {
-      if (disposed || resetBlocksWork()) return;
+      if (disposed) return;
       const generation = attachmentGeneration;
       await refreshAttachments(undefined, generation);
     },
@@ -2047,7 +1885,7 @@ export function createChatController(input: {
         await waitForPlanCreationLoad();
         const feedback = parseFeedbackCommand(message);
         if (feedback.kind !== "other") {
-          if (disposed || resetBlocksWork() || attachmentIds.length !== 0) {
+          if (disposed || attachmentIds.length !== 0) {
             return Promise.resolve(false);
           }
           if (feedback.kind === "usage") {
@@ -2107,7 +1945,6 @@ export function createChatController(input: {
           (!/\S/u.test(message) && attachmentIds.length === 0) ||
           (/^\s*\//u.test(message) && attachmentIds.length > 0) ||
           disposed ||
-          resetBlocksWork() ||
           decisionBlocksWork() ||
           planCreationBlocksWork()
         ) {
@@ -2202,7 +2039,7 @@ export function createChatController(input: {
       return runNativeAttachmentAction(input.nativeAttachments?.paste);
     },
     receiveAttachmentAdmissions(results) {
-      if (disposed || resetBlocksWork()) return;
+      if (disposed) return;
       if (results.length === 0) {
         if (attachmentAdmissions.length === 0 && attachmentError === null) return;
         attachmentAdmissions = [];
@@ -2244,8 +2081,7 @@ export function createChatController(input: {
     },
     async openPlanCreation() {
       await Promise.all([queueLoadTask, decisionLoadTask]);
-      if (disposed || !canChat() || !queueLoaded || resetBlocksWork() || decisionBlocksWork())
-        return false;
+      if (disposed || !canChat() || !queueLoaded || decisionBlocksWork()) return false;
       if (!planCreationLoaded) await (planCreationLoadTask ?? runPlanCreationLoad());
       if (planCreation === null) await controller.startPlanCreation();
       else if (planCreationPaused) controller.continuePlanCreation();
@@ -2625,7 +2461,7 @@ export function createChatController(input: {
       activeStopRequest?.request();
     },
     removeQueued(id) {
-      if (disposed || resetBlocksWork()) return;
+      if (disposed) return;
       void mutateQueue((client) =>
         client.call("removeQueuedChatMessage", { chatId: DESKTOP_CHAT_ID, queuedMessageId: id }),
       );
@@ -2665,7 +2501,6 @@ export function createChatController(input: {
         state.status !== "interrupted" ||
         state.retryRequired != null ||
         state.activeTurn === null ||
-        resetBlocksWork() ||
         planCreationBlocksWork()
       ) {
         return activeTask ?? Promise.resolve();
@@ -2711,7 +2546,7 @@ export function createChatController(input: {
     },
     async discardRetry() {
       const claim = state.retryRequired;
-      if (disposed || claim == null || resetBlocksWork() || queueMutationCount > 0) return;
+      if (disposed || claim == null || queueMutationCount > 0) return;
       if (state.status === "streaming") return;
       await mutateQueue(
         (client) =>
@@ -2774,91 +2609,9 @@ export function createChatController(input: {
         render();
       });
     },
-    openNewConversation() {
-      if (!canChat()) return false;
-      if (!canOpenNewConversation()) return false;
-      epoch += 1;
-      state = reduceChatState(state, {
-        type: "open-new-conversation",
-        hasHydratedHistory: hydration.turns.length > 0 || hydration.entries.length > 0,
-        hasAttachmentDraft: attachmentSurface?.draft != null,
-      });
-      render();
-      return true;
-    },
-    cancelNewConversation() {
-      if (!canChat() || disposed || state.session.resetPhase !== "confirming") return;
-      reduce({ type: "cancel-new-conversation" });
-    },
-    confirmNewConversation() {
-      if (resetTask !== undefined) return resetTask;
-      if (!canChat() || disposed || state.session.resetPhase !== "confirming") {
-        return Promise.resolve();
-      }
-      resetEvidence = newConversationEvidence(
-        hydration,
-        state,
-        decision?.decisionId,
-        attachmentOperationSequence,
-      );
-      updateReset(() => hydrator.beginReset(), { type: "begin-reset" });
-      const resetEpoch = ++epoch;
-      const resetAttachmentGeneration = ++attachmentGeneration;
-      const resetIsCurrent = (): boolean =>
-        epoch === resetEpoch && attachmentGenerationIsCurrent(resetAttachmentGeneration);
-      claimAttachmentSurface();
-      const task = (async () => {
-        try {
-          if (attachmentWriteTokens.size > 0) await waitForAttachmentWrites();
-          if (!resetIsCurrent()) return;
-          const client = await input.clients.getClient();
-          const result = await client.call("resetSession", { chatId: DESKTOP_CHAT_ID });
-          if (!resetIsCurrent()) return;
-          await draftSaver.pendingTask();
-          if (!resetIsCurrent()) return;
-          const clearedAttachmentSurface = await client.call("clearChatAttachmentDraft", {
-            chatId: DESKTOP_CHAT_ID,
-          });
-          if (!resetIsCurrent()) return;
-          finishNewConversation(clearedAttachmentSurface, {
-            type: "reset-succeeded",
-            announcement: result.memoryFlushed
-              ? NEW_CONVERSATION_SUCCESS_COPY
-              : NEW_CONVERSATION_MEMORY_WARNING_COPY,
-          });
-        } catch {
-          if (!resetIsCurrent()) return;
-          updateReset(() => hydrator.resetFailed(), {
-            type: "reset-failed",
-            announcement: NEW_CONVERSATION_UNCERTAIN_COPY,
-          });
-          await runNewConversationCheck("automatic");
-        } finally {
-          if (!disposed && epoch === resetEpoch) {
-            void reportBestEffortAsync("desktop-chat-refresh-spend-failed", () =>
-              input.refreshSpend(),
-            );
-          }
-        }
-      })();
-      resetTask = task;
-      void task.finally(() => {
-        if (resetTask === task) {
-          resetTask = undefined;
-          render();
-        }
-      });
-      return task;
-    },
-    checkNewConversation() {
-      return newConversationCheckControl() === "ready"
-        ? runNewConversationCheck("athlete")
-        : (newConversationCheck?.task ?? Promise.resolve());
-    },
     answerDecision(decisionId, answer) {
       if (
         disposed ||
-        resetBlocksWork() ||
         state.status === "streaming" ||
         decisionActionTask !== undefined ||
         decision?.status !== "unanswered" ||
@@ -2871,7 +2624,6 @@ export function createChatController(input: {
     skipDecision(decisionId) {
       if (
         disposed ||
-        resetBlocksWork() ||
         state.status === "streaming" ||
         decisionActionTask !== undefined ||
         decision?.status !== "unanswered" ||

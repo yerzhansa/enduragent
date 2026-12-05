@@ -66,10 +66,6 @@ function chatActions(): ChatActions {
     discardRetry: vi.fn(),
     loadEarlier: vi.fn(),
     retryHydration: vi.fn(),
-    openNewConversation: vi.fn(),
-    cancelNewConversation: vi.fn(),
-    confirmNewConversation: vi.fn(),
-    checkNewConversation: vi.fn(),
     retryFirstSync: vi.fn(),
     openOpenRouterCredits: vi.fn(),
     answerDecision: vi.fn(),
@@ -132,7 +128,7 @@ beforeEach(() => {
     runtimeReady: true,
     archive: EMPTY_ARCHIVE_SURFACE,
     archiveActions: null,
-    chat: { ...EMPTY_CHAT_SURFACE, newConversationUnavailable: false },
+    chat: EMPTY_CHAT_SURFACE,
     chatActions: chatActions(),
     onboarding: READY_ONBOARDING,
     onboardingActions: null,
@@ -396,10 +392,7 @@ describe("past chats navigation", () => {
     expect(useEnduragentStore.getState().activeView).toBe("archive");
     expect(document.querySelector('[data-view="archive"]')).not.toBeNull();
     expect(document.querySelector("textarea#message")).not.toBeNull();
-    expect(useEnduragentStore.getState().chat).toEqual({
-      ...EMPTY_CHAT_SURFACE,
-      newConversationUnavailable: false,
-    });
+    expect(useEnduragentStore.getState().chat).toEqual(EMPTY_CHAT_SURFACE);
 
     await user.click(screen.getByRole("button", { name: "Coach" }));
     expect(useEnduragentStore.getState().activeView).toBe("chat");

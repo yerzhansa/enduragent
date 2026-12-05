@@ -81,10 +81,6 @@ function stubActions(): ChatActions {
     discardRetry: vi.fn(),
     loadEarlier: vi.fn(),
     retryHydration: vi.fn(),
-    openNewConversation: vi.fn(),
-    cancelNewConversation: vi.fn(),
-    confirmNewConversation: vi.fn(),
-    checkNewConversation: vi.fn(),
     retryFirstSync: vi.fn(),
     openOpenRouterCredits: vi.fn(),
     answerDecision: vi.fn(),
@@ -128,7 +124,7 @@ describe("shell", () => {
     useEnduragentStore.setState({
       activeView: "chat",
       runtimeReady: true,
-      chat: { ...EMPTY_CHAT_SURFACE, newConversationUnavailable: false },
+      chat: EMPTY_CHAT_SURFACE,
       chatActions: stubActions(),
       training: EMPTY_TRAINING_SURFACE,
       sync: IDLE_MANUAL_SYNC,
@@ -170,7 +166,6 @@ describe("shell", () => {
     await renderWithLanguage(<Shell onReady={() => {}} />);
 
     expect(screen.getByText("Enduragent")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "New chat" })).toBeEnabled();
     expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeInTheDocument();
     expect(screen.getByLabelText("Coaching conversation")).toBeInTheDocument();
     expect(document.querySelector("div.thread")).not.toBeNull();
@@ -375,7 +370,6 @@ describe("shell", () => {
     expect(document.querySelector('[data-shell="unknown"]')).not.toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent("Checking setup…");
     expect(document.querySelector("[data-setup-host]")).toBeNull();
-    expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
     expect(document.querySelector("textarea#message")).toBeNull();
   });
 
@@ -390,7 +384,6 @@ describe("shell", () => {
     expect(document.querySelector('[data-shell="app"]')).not.toBeNull();
     expect(document.querySelector('[data-setup-host="gate"]')).toBeNull();
     expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "New chat" })).toBeEnabled();
     expect(screen.getByLabelText("Message your coach")).toBeEnabled();
   });
 
@@ -403,7 +396,6 @@ describe("shell", () => {
     expect(document.querySelector('[data-shell="app"]')).not.toBeNull();
     expect(document.querySelector('[data-setup-host="gate"]')).toBeNull();
     expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "New chat" })).toBeEnabled();
     expect(screen.getByLabelText("Message your coach")).toBeEnabled();
   });
 
@@ -424,7 +416,6 @@ describe("shell", () => {
     expect(screen.getByRole("button", { name: "Retry setup status" })).toBeEnabled();
     expect(document.querySelector("[data-setup-readiness]")).toBeNull();
     expect(screen.queryByRole("navigation", { name: "Main navigation" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
     expect(document.querySelector("textarea#message")).toBeNull();
   });
 
@@ -442,7 +433,6 @@ describe("shell", () => {
     expect(screen.queryByLabelText("Coaching conversation")).toBeNull();
     expect(document.querySelector("div.thread")).toBeNull();
     expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
     expect(document.querySelector("textarea#message")).toBeNull();
   });
 
@@ -665,46 +655,6 @@ describe("shell", () => {
     await waitFor(() => {
       expect(document.querySelector('[data-onboarding="settled"]')).not.toBeNull();
     });
-  });
-
-  it("disables the new chat button until the chat controller is bound", async () => {
-    useEnduragentStore.setState({ chatActions: null });
-    await renderWithLanguage(<Shell onReady={() => {}} />);
-
-    expect(screen.getByRole("button", { name: "New chat" })).toBeDisabled();
-  });
-
-  it("routes the new chat button at the controller's new-conversation flow", async () => {
-    const user = userEvent.setup();
-    const actions = stubActions();
-    useEnduragentStore.setState({ chatActions: actions, activeView: "settings" });
-    await renderWithLanguage(<Shell onReady={() => {}} />);
-
-    await user.click(screen.getByRole("button", { name: "New chat" }));
-
-    expect(actions.openNewConversation).toHaveBeenCalledTimes(1);
-    expect(useEnduragentStore.getState().activeView).toBe("chat");
-  });
-
-  it("keeps the new chat button focusable while a reset outcome is uncertain", async () => {
-    const user = userEvent.setup();
-    const actions = stubActions();
-    useEnduragentStore.setState({
-      chatActions: actions,
-      chat: {
-        ...EMPTY_CHAT_SURFACE,
-        newConversationUnavailable: true,
-        resetPhase: "uncertain",
-      },
-    });
-    await renderWithLanguage(<Shell onReady={() => {}} />);
-
-    const opener = screen.getByRole("button", { name: "New chat" });
-    expect(opener).toBeEnabled();
-    expect(opener).toHaveAttribute("aria-disabled", "true");
-
-    await user.click(opener);
-    expect(actions.openNewConversation).not.toHaveBeenCalled();
   });
 });
 

@@ -52,7 +52,6 @@ function emptyAttachmentComposer() {
 
 function coachClient(input: {
   readonly hasSession?: boolean;
-  readonly resetSession?: () => Promise<{ memoryFlushed: boolean }>;
   readonly chat?: (
     options: CoachClientCallOptions<"chat"> | undefined,
   ) => Promise<{ text: string }>;
@@ -74,16 +73,10 @@ function coachClient(input: {
       if (method === "hasSession") {
         return Promise.resolve({ hasSession: input.hasSession ?? false }) as never;
       }
-      if (method === "resetSession") {
-        return (input.resetSession?.() ?? Promise.resolve({ memoryFlushed: true })) as never;
-      }
       if (method === "getCoachDecision") {
         return Promise.resolve({ decision: null }) as never;
       }
       if (method === "getChatAttachmentComposer") {
-        return Promise.resolve(emptyAttachmentComposer()) as never;
-      }
-      if (method === "clearChatAttachmentDraft") {
         return Promise.resolve(emptyAttachmentComposer()) as never;
       }
       if (method === "getChatQueue") {
@@ -324,46 +317,5 @@ describe("chat controller transcript hydration", () => {
     await pagination;
     finishChat.resolve();
     await submission;
-  });
-
-  it("clears history-only state on success and rejects a stale in-flight page afterward", async () => {
-    const stale = deferred<TranscriptPage>();
-    const reset = deferred<{ memoryFlushed: boolean }>();
-    const client = coachClient({
-      hasSession: true,
-      resetSession: () => reset.promise,
-    });
-    const { controller, states } = subject({
-      client,
-      readTranscriptPage: () => stale.promise,
-    });
-    const starting = controller.start();
-    await vi.waitFor(() => expect(states.at(-1)?.session.presence).toBe("present"));
-
-    expect(controller.openNewConversation()).toBe(true);
-    const resetting = controller.confirmNewConversation();
-    reset.resolve({ memoryFlushed: true });
-    await resetting;
-    expect(states.at(-1)?.messages).toEqual([]);
-
-    stale.resolve(transcriptPage("turn-stale"));
-    await starting;
-    await vi.waitFor(() => expect(states.at(-1)?.messages).toEqual([]));
-  });
-
-  it("opens and clears a new conversation when persisted history is the only visible state", async () => {
-    const client = coachClient({ hasSession: false });
-    const { controller, states } = subject({
-      client,
-      readTranscriptPage: async () => transcriptPage("turn-persisted"),
-    });
-    await controller.start();
-    await vi.waitFor(() => expect(states.at(-1)?.messages).toHaveLength(2));
-
-    expect(controller.openNewConversation()).toBe(true);
-    await controller.confirmNewConversation();
-
-    expect(states.at(-1)?.messages).toEqual([]);
-    expect(states.at(-1)?.session.resetCount).toBe(1);
   });
 });

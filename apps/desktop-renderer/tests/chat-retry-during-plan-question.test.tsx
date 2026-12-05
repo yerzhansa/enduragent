@@ -107,7 +107,6 @@ function coachThatDropsItsFirstRun(planCreation: PlanCreationCardModel) {
     switch (method) {
       case "getChatAttachmentComposer":
       case "saveChatAttachmentDraftText":
-      case "clearChatAttachmentDraft":
         return emptyComposer;
       case "listPlanningRequests":
         return { deliveries: [], planCreation: null };

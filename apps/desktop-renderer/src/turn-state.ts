@@ -15,13 +15,9 @@ export const QUEUED_MESSAGE_SEPARATOR = "\n\n";
 
 export type ChatStatus = "idle" | "streaming" | "interrupted";
 export type SessionPresence = "unknown" | "absent" | "present";
-export type SessionResetPhase = "idle" | "confirming" | "resetting" | "uncertain";
-export type NewConversationCheck = "hidden" | "ready" | "busy";
 
 export interface ChatSessionState {
   readonly presence: SessionPresence;
-  readonly resetPhase: SessionResetPhase;
-  readonly resetCount: number;
   readonly announcement: string | null;
 }
 
@@ -96,8 +92,6 @@ export const EMPTY_CHAT_STATE: ChatState = {
   queued: [],
   session: {
     presence: "unknown",
-    resetPhase: "idle",
-    resetCount: 0,
     announcement: null,
   },
 };
@@ -136,26 +130,6 @@ export type ChatAction =
   | { readonly type: "remove-queued"; readonly id: string }
   | { readonly type: "dequeue-group" }
   | { readonly type: "session-probe"; readonly hasSession: boolean }
-  | {
-      readonly type: "open-new-conversation";
-      readonly hasHydratedHistory?: boolean;
-      readonly hasAttachmentDraft?: boolean;
-    }
-  | { readonly type: "cancel-new-conversation" }
-  | { readonly type: "begin-reset" }
-  | { readonly type: "reset-succeeded"; readonly announcement: string }
-  | { readonly type: "reset-failed"; readonly announcement: string }
-  | {
-      readonly type: "reset-checked";
-      readonly outcome: "landed";
-      readonly announcement: string;
-      readonly keepDraft: boolean;
-    }
-  | {
-      readonly type: "reset-checked";
-      readonly outcome: "not-started";
-      readonly announcement: string;
-    }
   | { readonly type: "announce"; readonly announcement: string | null };
 
 function current(state: ChatState, requestKey: number): ActiveTurn | null {
@@ -201,32 +175,6 @@ export function nextDrainGroup(state: ChatState): ChatDrainGroup | null {
     attachmentIds: [
       ...new Set(state.queued.slice(0, size).flatMap((message) => message.attachmentIds ?? [])),
     ],
-  };
-}
-
-export function hasClearableConversation(state: ChatState): boolean {
-  return (
-    state.session.presence === "present" ||
-    state.queued.length > 0 ||
-    state.messages.some((message) => message.role === "athlete" || /\S/u.test(message.text))
-  );
-}
-
-function startedConversation(state: ChatState, announcement: string, keepDraft = false): ChatState {
-  return {
-    status: "idle",
-    messages: [],
-    activeTurn: null,
-    progress: null,
-    queued: [],
-    ...(state.activeQueueClaimIds === undefined ? {} : { activeQueueClaimIds: [] }),
-    ...(state.retryRequired === undefined ? {} : { retryRequired: null }),
-    session: {
-      presence: "absent",
-      resetPhase: "idle",
-      resetCount: keepDraft ? state.session.resetCount : state.session.resetCount + 1,
-      announcement,
-    },
   };
 }
 
@@ -573,7 +521,6 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
       return group === null ? state : { ...state, queued: state.queued.slice(group.size) };
     }
     case "session-probe": {
-      if (state.session.resetPhase !== "idle") return state;
       if (!action.hasSession && state.session.presence === "present") {
         return state;
       }
@@ -585,54 +532,6 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
         },
       };
     }
-    case "open-new-conversation":
-      return (!action.hasHydratedHistory &&
-        !action.hasAttachmentDraft &&
-        !hasClearableConversation(state)) ||
-        state.session.resetPhase !== "idle" ||
-        state.status === "streaming"
-        ? state
-        : {
-            ...state,
-            session: { ...state.session, resetPhase: "confirming" },
-          };
-    case "cancel-new-conversation":
-      return state.session.resetPhase !== "confirming"
-        ? state
-        : {
-            ...state,
-            session: { ...state.session, resetPhase: "idle" },
-          };
-    case "begin-reset":
-      return state.session.resetPhase !== "confirming"
-        ? state
-        : {
-            ...state,
-            session: { ...state.session, resetPhase: "resetting" },
-          };
-    case "reset-succeeded":
-      return state.session.resetPhase !== "resetting"
-        ? state
-        : startedConversation(state, action.announcement);
-    case "reset-failed":
-      return state.session.resetPhase !== "resetting"
-        ? state
-        : {
-            ...state,
-            session: {
-              ...state.session,
-              resetPhase: "uncertain",
-              announcement: action.announcement,
-            },
-          };
-    case "reset-checked":
-      if (state.session.resetPhase !== "uncertain") return state;
-      return action.outcome === "landed"
-        ? startedConversation(state, action.announcement, action.keepDraft)
-        : {
-            ...state,
-            session: { ...state.session, resetPhase: "idle", announcement: action.announcement },
-          };
     case "announce":
       return action.announcement === state.session.announcement
         ? state

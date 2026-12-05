@@ -11,7 +11,6 @@ import { ChatView } from "../src/ui/chat/ChatView";
 import { Composer, type ComposerHandle } from "../src/ui/chat/Composer";
 import { FirstSyncCard } from "../src/ui/chat/FirstSyncCard";
 import { HistoryControls } from "../src/ui/chat/HistoryControls";
-import { NewConversationDialog } from "../src/ui/chat/NewConversationDialog";
 import { QueuedMessages } from "../src/ui/chat/QueuedMessages";
 import { SlashPopup } from "../src/ui/chat/SlashPopup";
 import { Transcript } from "../src/ui/chat/Transcript";
@@ -147,24 +146,6 @@ describe("Chat catalog rendering", () => {
     });
     expect(screen.getByText("La cronologia non è disponibile.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Ricarica cronologia" })).toBeVisible();
-  });
-
-  it("renders new conversation confirmation from the supplied Italian catalog", async () => {
-    useEnduragentStore.setState({ chat: { ...EMPTY_CHAT_SURFACE, resetPhase: "confirming" } });
-    await renderWithCatalog(<NewConversationDialog onComposerReset={() => undefined} />, {
-      chat: {
-        newConversation: {
-          title: "Nuova conversazione?",
-          base: "La conversazione attuale verrà archiviata.",
-          cancel: "Annulla richiesta",
-          confirm: "Inizia conversazione",
-        },
-      },
-    });
-    const dialog = await screen.findByRole("dialog", { name: "Nuova conversazione?" });
-    expect(dialog).toHaveAccessibleDescription("La conversazione attuale verrà archiviata.");
-    expect(within(dialog).getByRole("button", { name: "Annulla richiesta" })).toBeVisible();
-    expect(within(dialog).getByRole("button", { name: "Inizia conversazione" })).toBeVisible();
   });
 
   it("renders composer labels and its placeholder from the supplied Italian catalog", async () => {
