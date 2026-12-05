@@ -12,13 +12,14 @@ export interface FlowScenario extends Scenario {
 export async function launchFlow(
   playwright: Playwright,
   testInfo: TestInfo,
-  prepare: (backend: PlanCreationBackend) => Promise<void> = async () => undefined,
+  prepare: (backend: PlanCreationBackend, databasePath: string) => Promise<void> = async () =>
+    undefined,
   extraEnv?: Readonly<Record<string, string>>,
 ): Promise<FlowScenario> {
   const scenario = await launch(
     playwright,
-    async (backend) => {
-      await prepare(backend);
+    async (backend, _calendar, databasePath) => {
+      await prepare(backend, databasePath);
       return TODAY;
     },
     "light",
