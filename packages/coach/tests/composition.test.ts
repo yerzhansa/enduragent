@@ -18,6 +18,7 @@ import {
 } from "@enduragent/coach-contract";
 import {
   RefreshTokenReusedError,
+  createConversationStore,
   engineConfigFromConfig,
   bundledAcceptedCatalog,
   readAcceptedInstallationCatalog,
@@ -699,6 +700,37 @@ async function writeExpiredOAuthProfile(home: AthleteHome): Promise<void> {
   );
 }
 
+function seedLegacyDesktopChat(
+  root: string,
+  turns: readonly { turnId: string; completedAt: string; reset: boolean }[],
+): void {
+  const legacy = createConversationStore(root, 0);
+  const lineage = {
+    templateHash: "template",
+    assembledHash: "assembled",
+    provider: "synthetic",
+    model: "synthetic",
+    lineageVersion: "1",
+  };
+  for (const { turnId, completedAt, reset } of turns) {
+    legacy.appendTurn("desktop", turnId, `coach-${turnId}`, lineage);
+    legacy.appendCompletedTurn({
+      chatId: "desktop",
+      turnId,
+      completedAt,
+      athleteText: turnId,
+      coachText: `coach-${turnId}`,
+    });
+    if (reset) {
+      legacy.resetConversation({
+        chatId: "desktop",
+        boundaryAt: new Date(Date.parse(completedAt) + 1).toISOString(),
+        reason: "explicit-reset",
+      });
+    }
+  }
+}
+
 async function composeWithCapturedEngineInput(home: AthleteHome, now = 1_000) {
   let engineInput: CreateCoachEngineInput | undefined;
   const lifecycle = await compose(home, {
@@ -1206,31 +1238,11 @@ describe("local coach composition", () => {
 
   it("deletes one archived Desktop conversation through the application operation", async () => {
     const home = await freshHome();
-    const { engineInput, lifecycle } = await composeWithCapturedEngineInput(home);
-    const lineage = {
-      templateHash: "template",
-      assembledHash: "assembled",
-      provider: "synthetic",
-      model: "synthetic",
-      lineageVersion: "1",
-    };
-    const seedArchivedTurn = (turnId: string, boundaryAt: string): void => {
-      engineInput.ports.chatStore.appendTurn("desktop", turnId, `coach-${turnId}`, lineage);
-      engineInput.ports.transcriptWriter.appendCompletedTurn({
-        chatId: "desktop",
-        turnId,
-        completedAt: boundaryAt,
-        athleteText: turnId,
-        coachText: `coach-${turnId}`,
-      });
-      engineInput.ports.chatStore.resetConversation({
-        chatId: "desktop",
-        boundaryAt,
-        reason: "explicit-reset",
-      });
-    };
-    seedArchivedTurn("turn-first", "1998-07-06T00:00:01.000Z");
-    seedArchivedTurn("turn-second", "1998-07-06T00:00:02.000Z");
+    seedLegacyDesktopChat(home.root, [
+      { turnId: "turn-first", completedAt: "1998-07-06T00:00:01.000Z", reset: true },
+      { turnId: "turn-second", completedAt: "1998-07-06T00:00:02.000Z", reset: true },
+    ]);
+    const { lifecycle } = await composeWithCapturedEngineInput(home);
     const archive = await lifecycle.operations.listArchivedConversations({});
     const firstBoundary = await Promise.all(
       archive.conversations.map(async (conversation) => ({
@@ -3327,6 +3339,18 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
       },
       now: () => instant,
     };
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      for (const [turnId, completedAt, reset] of [
+        ["archived-discard-turn", "1998-07-06T00:00:00.000Z", true],
+        ["current-discard-turn", "1998-07-13T00:00:00.000Z", false],
+      ] as const) {
+        vi.setSystemTime(completedAt);
+        seedLegacyDesktopChat(home.root, [{ turnId, completedAt, reset }]);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
     let lifecycle = await compose(home, dependencies, {
       home,
       store,
@@ -3334,38 +3358,6 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     });
     try {
       if (engineInput === undefined) throw new TypeError("Production Chat ports are unavailable");
-      const lineage = {
-        templateHash: "template",
-        assembledHash: "assembled",
-        provider: "synthetic",
-        model: "synthetic",
-        lineageVersion: "1",
-      };
-      vi.useFakeTimers({ toFake: ["Date"] });
-      try {
-        for (const [turnId, completedAt] of [
-          ["archived-discard-turn", "1998-07-06T00:00:00.000Z"],
-          ["current-discard-turn", "1998-07-13T00:00:00.000Z"],
-        ] as const) {
-          vi.setSystemTime(completedAt);
-          engineInput.ports.chatStore.appendTurn("desktop", turnId, `coach-${turnId}`, lineage);
-          engineInput.ports.transcriptWriter.appendCompletedTurn({
-            chatId: "desktop",
-            turnId,
-            completedAt,
-            athleteText: turnId,
-            coachText: `coach-${turnId}`,
-          });
-          if (turnId === "archived-discard-turn")
-            engineInput.ports.chatStore.resetConversation({
-              chatId: "desktop",
-              boundaryAt: "1998-07-06T00:00:01.000Z",
-              reason: "explicit-reset",
-            });
-        }
-      } finally {
-        vi.useRealTimers();
-      }
       const storedChat = async () => {
         const result: Record<string, string> = {};
         for (const directory of ["sessions", "transcripts"]) {
@@ -3384,6 +3376,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
         preferences: await store.all("SELECT * FROM athlete_preference ORDER BY id"),
         restrictions: await store.all("SELECT * FROM training_restriction ORDER BY id"),
         chat: await storedChat(),
+        timeline: await store.all("SELECT * FROM coach_timeline_entry ORDER BY seq"),
       });
       const archive = await lifecycle.operations.listArchivedConversations({});
       expect(archive.conversations).toHaveLength(1);
@@ -3396,7 +3389,7 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
       });
       const currentPage = await lifecycle.operations.getTranscriptPage({ cursor: null, limit: 25 });
       expect(archivedPage.turns).toHaveLength(1);
-      expect(currentPage.turns).toHaveLength(1);
+      expect(currentPage.turns).toHaveLength(2);
       const before = await unrelated();
       expect(before.plans).toHaveLength(2);
       expect(before.planningPlans.map((row) => row.status)).toEqual(["active", "closed"]);
@@ -4148,9 +4141,9 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
     expect(
       (
         received[1]!.ports.chatStore as unknown as {
-          readonly chatStore: { readonly resetArchiveRetentionDays: number };
+          readonly legacy: { readonly chatStore: { readonly resetArchiveRetentionDays: number } };
         }
-      ).chatStore.resetArchiveRetentionDays,
+      ).legacy.chatStore.resetArchiveRetentionDays,
     ).toBe(9);
     await expect(lifecycle.operations.getRuntimeConfig({})).resolves.toMatchObject({
       schemaVersion: 3,

@@ -8,7 +8,7 @@ type Port = ConversationStorePort;
 
 export function routeConversationStore(jsonl: Port, timeline: SqliteConversationStore): Port {
   const isTimeline = (chatId: string): boolean => chatId === TIMELINE_CHAT_ID;
-  return {
+  const routed: Port = {
     hasSession: (chatId) => (isTimeline(chatId) ? timeline.hasSession() : jsonl.hasSession(chatId)),
     historyIsAppendOnly: (chatId) => isTimeline(chatId),
     load: (chatId) => (isTimeline(chatId) ? timeline.load() : jsonl.load(chatId)),
@@ -102,4 +102,5 @@ export function routeConversationStore(jsonl: Port, timeline: SqliteConversation
     getCompletedChatQueueClaim: (chatId) => jsonl.getCompletedChatQueueClaim(chatId),
     reconcileChatQueue: (chatId) => jsonl.reconcileChatQueue(chatId),
   };
+  return Object.assign(routed, { legacy: jsonl });
 }

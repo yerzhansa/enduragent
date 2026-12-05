@@ -1263,6 +1263,16 @@ describe("coach request and event projection", () => {
         turns: [],
         nextCursor: null,
       }),
+      getTimelinePage: async () => ({
+        schemaVersion: 1,
+        status: "page",
+        items: [],
+        reachedStart: true,
+        reachedEnd: true,
+      }),
+      deleteConversationHistory: async () => ({ schemaVersion: 1, status: "busy" }),
+      getConversationMigration: async () => ({ schemaVersion: 1, status: "done" }),
+      retryConversationMigration: async () => ({ schemaVersion: 1, status: "done" }),
       getAthleteState: async () =>
         AthleteStateSchema.parse({
           schemaVersion: "1",

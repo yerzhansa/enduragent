@@ -6,6 +6,7 @@ export * from "./turn-event.js";
 export * from "./athlete-state.js";
 export * from "./engine.js";
 export * from "./rpc.js";
+export * from "./coach-timeline.js";
 export * from "./spend.js";
 export * from "./self-test.js";
 export * from "./handshake.js";

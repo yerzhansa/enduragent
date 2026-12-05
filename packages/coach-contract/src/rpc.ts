@@ -5,6 +5,13 @@ import { LanguageTagSchema } from "./language.js";
 import { AthleteStateSchema } from "./athlete-state.js";
 import { isActiveIanaZone } from "./time-zone.js";
 import {
+  coachTimelineRpcRegistry,
+  ConversationMigrationRpcParamsSchema,
+  DeleteConversationHistoryRpcParamsSchema,
+  GetTimelinePageRpcParamsSchema,
+  type CoachTimelineOperations,
+} from "./coach-timeline.js";
+import {
   ChatRequestSchema,
   ChatResponseSchema,
   HasSessionRequestSchema,
@@ -22,13 +29,16 @@ import {
   PlanCalendarRpcResultSchema,
   type PlanCalendarRpcService,
 } from "./plan-calendar.js";
-import { PlanHandoffSuggestionSchema, PlanReferenceSelectionSchema } from "./plan-chat-card.js";
+import {
+  canonicalTranscriptTimestamp,
+  TranscriptPageEntrySchema,
+  TranscriptPageTurnSchema,
+} from "./transcript-page.js";
 import {
   AdmitPastedChatAttachmentRequestSchema,
   AdmitChatAttachmentRequestSchema,
   AttachmentAdmissionReadModelSchema,
   ChatAttachmentComposerReadModelSchema,
-  ChatAttachmentReferenceSchema,
   ChatAttachmentMutationRequestSchema,
   ClearChatAttachmentDraftRequestSchema,
   GetChatAttachmentComposerRequestSchema,
@@ -53,9 +63,6 @@ import {
   ResumeCoachDecisionRpcResultSchema,
   SkipCoachDecisionRpcParamsSchema,
   SkipCoachDecisionRpcResultSchema,
-  CoachDecisionAnswerSchema,
-  CoachDecisionContinuationLineageSchema,
-  CoachDecisionReadModelSchema,
   type AnswerCoachDecisionRpcParams,
   type AnswerCoachDecisionRpcResult,
   type GetCoachDecisionRpcParams,
@@ -271,6 +278,10 @@ export const COACH_RPC_METHOD_NAMES = [
   "listArchivedConversations",
   "deleteArchivedConversation",
   "getArchivedTranscriptPage",
+  "getTimelinePage",
+  "deleteConversationHistory",
+  "getConversationMigration",
+  "retryConversationMigration",
   "getAthleteState",
   "getPlanningReadModel",
   "plan.list",
@@ -332,6 +343,13 @@ export const ChatRpcParamsSchema = ChatRequestSchema.superRefine((value, context
   }
 });
 export type ChatRpcParams = z.infer<typeof ChatRpcParamsSchema>;
+
+export {
+  TranscriptPageEntrySchema,
+  TranscriptPageTurnSchema,
+  type TranscriptPageEntry,
+  type TranscriptPageTurn,
+} from "./transcript-page.js";
 
 export const EmptyRpcParamsSchema = z.object({}).strict();
 export type EmptyRpcParams = z.infer<typeof EmptyRpcParamsSchema>;
@@ -427,108 +445,6 @@ export const GetArchivedTranscriptPageRpcParamsSchema = z
 export type GetArchivedTranscriptPageRpcParams = z.infer<
   typeof GetArchivedTranscriptPageRpcParamsSchema
 >;
-
-function canonicalTranscriptTimestamp(value: string): boolean {
-  try {
-    return new Date(value).toISOString() === value;
-  } catch {
-    return false;
-  }
-}
-
-export const TranscriptPageTurnSchema = z
-  .object({
-    turnId: z.string().min(1),
-    completedAt: z.string().refine(canonicalTranscriptTimestamp),
-    athleteText: z.string(),
-    coachText: z.string(),
-    delivery: z.literal("interrupted").optional(),
-    attachments: z.array(ChatAttachmentReferenceSchema).max(5).optional(),
-    planReference: PlanReferenceSelectionSchema.optional(),
-    planHandoff: PlanHandoffSuggestionSchema.optional(),
-  })
-  .strict()
-  .superRefine((value, context) => {
-    if (
-      value.delivery === "interrupted" &&
-      (value.planReference !== undefined || value.planHandoff !== undefined)
-    ) {
-      context.addIssue({
-        code: "custom",
-        path: ["planHandoff"],
-        message: "interrupted turns cannot carry Plan metadata",
-      });
-    }
-  });
-export type TranscriptPageTurn = z.infer<typeof TranscriptPageTurnSchema>;
-
-export const TranscriptPageEntrySchema = z.discriminatedUnion("kind", [
-  TranscriptPageTurnSchema.extend({ kind: z.literal("turn") }).strict(),
-  z
-    .object({
-      kind: z.literal("decision-requested"),
-      recordedAt: z.string().refine(canonicalTranscriptTimestamp),
-      athleteText: z.string(),
-      decision: CoachDecisionReadModelSchema,
-    })
-    .strict()
-    .superRefine((value, context) => {
-      if (value.decision.status !== "unanswered") {
-        context.addIssue({
-          code: "custom",
-          path: ["decision", "status"],
-          message: "decision request entry requires an unanswered decision",
-        });
-      }
-    }),
-  z
-    .object({
-      kind: z.literal("decision-answered"),
-      recordedAt: z.string().refine(canonicalTranscriptTimestamp),
-      decisionId: z.string().min(1),
-      answer: CoachDecisionAnswerSchema,
-      consequence: z.string().min(1).max(2_000),
-      continuationId: z.string().min(1),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("decision-skipped"),
-      recordedAt: z.string().refine(canonicalTranscriptTimestamp),
-      decisionId: z.string().min(1),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("decision-abandoned"),
-      recordedAt: z.string().refine(canonicalTranscriptTimestamp),
-      decisionId: z.string().min(1),
-      reason: z.literal("new_conversation"),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("decision-continuation-completed"),
-      recordedAt: z.string().refine(canonicalTranscriptTimestamp),
-      completedAt: z.string().refine(canonicalTranscriptTimestamp),
-      decisionId: z.string().min(1),
-      continuationId: z.string().min(1),
-      turnId: z.string().min(1),
-      coachText: z.string(),
-      lineage: CoachDecisionContinuationLineageSchema.optional(),
-    })
-    .strict()
-    .superRefine((value, context) => {
-      if (value.recordedAt !== value.completedAt) {
-        context.addIssue({
-          code: "custom",
-          path: ["completedAt"],
-          message: "continuation completion timestamps must match",
-        });
-      }
-    }),
-]);
-export type TranscriptPageEntry = z.infer<typeof TranscriptPageEntrySchema>;
 
 function transcriptPageResultSchema(cursorSchema: z.ZodType<string, string>) {
   return z
@@ -1291,6 +1207,7 @@ export interface TelegramControlOperations {
 
 export type CoachRpcService = CoachEngine &
   CoachOperations &
+  CoachTimelineOperations &
   PlanningReadOperations &
   PlanningRequestOperations &
   PlanCreationOperations &
@@ -1477,6 +1394,10 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
       params: GetArchivedTranscriptPageRpcParamsSchema,
     })
     .strict(),
+  requestEnvelope("getTimelinePage", GetTimelinePageRpcParamsSchema),
+  requestEnvelope("deleteConversationHistory", DeleteConversationHistoryRpcParamsSchema),
+  requestEnvelope("getConversationMigration", ConversationMigrationRpcParamsSchema),
+  requestEnvelope("retryConversationMigration", ConversationMigrationRpcParamsSchema),
   requestEnvelope("getAthleteState", EmptyRpcParamsSchema),
   requestEnvelope("getPlanningReadModel", GetPlanningReadModelRpcParamsSchema),
   requestEnvelope("plan.list", ListPlansParamsSchema),
@@ -2065,6 +1986,7 @@ export const COACH_RPC_METHOD_REGISTRY = {
     responseSchema: GetArchivedTranscriptPageRpcResultSchema,
     eventSchema: NoRpcEventSchema,
   },
+  ...coachTimelineRpcRegistry(NoRpcEventSchema),
   getAthleteState: {
     wireName: "getAthleteState",
     requestSchema: EmptyRpcParamsSchema,
