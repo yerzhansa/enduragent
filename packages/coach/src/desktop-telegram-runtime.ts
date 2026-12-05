@@ -5,6 +5,7 @@ import {
   createTelegramBot,
   escapeHtmlText,
   loadAllowedSendersFromFile,
+  senderIsAllowed,
   type DesktopHostedBotUsage,
   type SubsystemLogger,
   type TelegramHostCapabilities,
@@ -102,6 +103,8 @@ function createDesktopTelegramHost(
     authorization: {
       isPrimaryOperator: async ({ senderId }) =>
         loadAllowedSenders(dataDir).primaryOperator === senderId,
+      isAllowedSender: async ({ senderId }) =>
+        senderIsAllowed(loadAllowedSenders(dataDir), senderId),
     },
     release: {
       updatePolicy: "desktop-owned",

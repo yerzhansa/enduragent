@@ -2551,6 +2551,7 @@
       "instruction": "Send {{whatsnew}} for at se ændringerne, eller {{update}} for at installere.",
       "latest": "Du bruger den nyeste version ({{version}}).",
       "managedInstruction": "Send {{whatsnew}} for at se ændringerne. {{notice}}",
+      "operatorOnly": "Kun bottens ejer kan installere opdateringer.",
       "prepareFailed": "Kunne ikke forberede opdateringen sikkert lige nu. Prøv {{command}} igen om lidt."
     },
     "welcome": "Velkommen til {{product}}!\n\nJeg er din AI-cykeltræner. Jeg kan lave træningsplaner, foreslå træning og følge din fitness med data fra {{service}}.\n\nKommandoer:\n{{plan}} — Lav en træningsplan\n{{workout}} — Se dagens træning\n{{status}} — Se din aktuelle fitness, træthed og form\n{{review}} — Gennemgå din seneste træning\n{{feedback}} — Send en note til forfatterne af Enduragent\n{{sync}} — Gennemtving opdatering af træningsdata fra {{service}}\n{{version}} — Vis den aktuelle version\n{{whatsnew}} — Se ændringer i den nyeste version\n{{update}} — {{updateDescription}}\n\nEller skriv bare til mig om din træning!",

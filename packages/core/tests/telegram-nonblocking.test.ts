@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cyclingBinary } from "./helpers/cycling-binary-fixture.js";
+import { defaultPairingState, saveAllowedSenders } from "../src/channels/allowed-senders.js";
 
 const grammyFake = vi.hoisted(() => ({
   bot: undefined as ((token: string) => unknown) | undefined,
@@ -100,7 +101,14 @@ async function buildBot(opts?: { reference?: StubReference }): Promise<BuildBotR
     import("../src/channels/telegram.js"),
     import("../src/channels/npm-telegram-host.js"),
   ]);
+  saveAllowedSenders(dataDir, () => ({
+    ...defaultPairingState(),
+    dmPolicy: "allowlist",
+    allowFrom: ["777"],
+    primaryOperator: "777",
+  }));
   const host = createNpmTelegramHost({
+    shutdown: vi.fn(async () => undefined),
     language: createNpmCoachLanguage(dataDir),
     binary: cyclingBinary,
     confirmations: {
@@ -136,6 +144,7 @@ function getMessageText(bot: FakeBot) {
 
 interface FakeCtx {
   chat: { id: number };
+  from: { id: number };
   match: string;
   message: { text: string };
   reply: ReturnType<typeof vi.fn>;
@@ -145,6 +154,7 @@ interface FakeCtx {
 function makeCtx(overrides?: Partial<FakeCtx>): FakeCtx {
   return {
     chat: { id: 777 },
+    from: { id: 777 },
     match: "",
     message: { text: "hi" },
     reply: vi.fn(async () => undefined),
@@ -252,9 +262,6 @@ describe("non-blocking dispatch", () => {
     const ctxB = makeCtx({ chat: { id: 333 }, message: { text: "second" } });
     agent.hasSession.mockResolvedValue({ hasSession: true });
 
-    // Advance past the coalesce window between sends so each message is its
-    // own turn (fragments inside the window are a single coalesced turn —
-    // covered in telegram-coalescing.test.ts).
     vi.useFakeTimers();
     try {
       await getMessageText(bot)(ctxA);
@@ -274,10 +281,6 @@ describe("non-blocking dispatch", () => {
       expect.objectContaining({ chatId: "telegram:333", message: "second" }),
       expect.any(Function),
     );
-    // The synchronous handler prologue captures each message before dispatching,
-    // so the two turns must reach agent.chat in send order. A future change that
-    // awaited anything before capturing the text (reordering the prologue) would
-    // let "second" jump ahead and fail this.
     expect(chatOrder).toEqual(["first", "second"]);
   });
 });

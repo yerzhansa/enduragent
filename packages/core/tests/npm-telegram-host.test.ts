@@ -66,6 +66,7 @@ describe("createNpmTelegramHost", () => {
     const { createNpmTelegramHost } = await import("../src/channels/npm-telegram-host.js");
     const language = createNpmCoachLanguage(dataDir);
     const host = createNpmTelegramHost({
+      shutdown: vi.fn(async () => undefined),
       language,
       binary: cyclingBinary,
       confirmations: {
@@ -100,6 +101,7 @@ describe("createNpmTelegramHost", () => {
     };
     const { createNpmTelegramHost } = await import("../src/channels/npm-telegram-host.js");
     const host = createNpmTelegramHost({
+      shutdown: vi.fn(async () => undefined),
       language: createNpmCoachLanguage(dataDir),
       binary: cyclingBinary,
       confirmations,
@@ -143,6 +145,7 @@ describe("createNpmTelegramHost", () => {
     }));
     const { createNpmTelegramHost } = await import("../src/channels/npm-telegram-host.js");
     const host = createNpmTelegramHost({
+      shutdown: vi.fn(async () => undefined),
       language: createNpmCoachLanguage(dataDir),
       binary: cyclingBinary,
       confirmations: {
@@ -151,7 +154,6 @@ describe("createNpmTelegramHost", () => {
         cancel: () => "none" as const,
       },
       dataDir,
-      shutdown: vi.fn(async () => undefined),
     });
 
     await expect(host.authorization.isAllowedSender({ senderId: "74" })).resolves.toBe(true);
@@ -201,6 +203,7 @@ describe("createNpmTelegramHost", () => {
     managed = true;
     const { createNpmTelegramHost } = await import("../src/channels/npm-telegram-host.js");
     const host = createNpmTelegramHost({
+      shutdown: vi.fn(async () => undefined),
       language: createNpmCoachLanguage(dataDir),
       binary: cyclingBinary,
       confirmations: {

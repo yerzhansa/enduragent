@@ -153,6 +153,7 @@ async function createTestTelegramBot(
     webhookPolicy,
     engine: agent as never,
     host: createNpmTelegramHost({
+      shutdown: vi.fn(async () => undefined),
       language: createNpmCoachLanguage(dataDir),
       binary: cyclingBinary,
       confirmations: confirmations as never,
@@ -287,11 +288,18 @@ describe("createTelegramBot — Garmin attribution carriage", () => {
       confirmations: { peek: vi.fn(), confirm: vi.fn(), cancel: vi.fn() },
     };
     vi.spyOn(console, "error").mockImplementation(() => {});
+    saveAllowedSenders(dataDir, () => ({
+      ...defaultPairingState(),
+      dmPolicy: "allowlist",
+      allowFrom: ["73"],
+      primaryOperator: "73",
+    }));
 
     const handle = await createTestTelegramBot(agent);
     const replies: string[] = [];
     const ctx = {
       chat: { id: 73 },
+      from: { id: 73 },
       message: { text: "/status", message_id: 10 },
       reply: vi.fn(async (text: string) => {
         replies.push(text);
@@ -526,7 +534,6 @@ describe("notifyUpdate — broadcast filtering (L3)", () => {
 
 describe("createTelegramBot — startup diagnostic + no security broadcast", () => {
   it("REGRESSION (CRITICAL): startup with no allowed-senders.json does NOT call bot.api.sendMessage", async () => {
-    // Mock grammy.Bot so we can spy on sendMessage and avoid network calls.
     const sendMessage = vi.fn(async () => undefined);
     const middleware: unknown[] = [];
     const use = vi.fn((handler: unknown) => {
@@ -559,6 +566,7 @@ describe("createTelegramBot — startup diagnostic + no security broadcast", () 
       import("../src/channels/npm-telegram-host.js"),
     ]);
     const host = createNpmTelegramHost({
+      shutdown: vi.fn(async () => undefined),
       language: createNpmCoachLanguage(dataDir),
       binary: cyclingBinary,
       confirmations: agent.confirmations,
@@ -572,14 +580,10 @@ describe("createTelegramBot — startup diagnostic + no security broadcast", () 
       dataDir,
     });
 
-    // No bot.api.sendMessage anywhere in createTelegramBot — security info goes
-    // to stderr only (the operator-constraint).
     expect(sendMessage).not.toHaveBeenCalled();
-    // The root ledger wrapper is first; authentication is the first functional gate.
     expect(middleware[0]).not.toBe(host.access.middleware);
     expect(middleware[1]).toBe(host.access.middleware);
     expect(on).toHaveBeenCalledWith("callback_query:data", expect.any(Function));
-    // Diagnostic stderr logging fired.
     expect(errSpy).toHaveBeenCalledWith(
       expect.stringMatching(/\[security\] Telegram allowlist: pairing mode/),
     );

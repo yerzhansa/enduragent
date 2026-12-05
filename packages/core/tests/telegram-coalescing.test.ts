@@ -106,7 +106,10 @@ async function buildBot(
       confirm: vi.fn(),
       cancel: vi.fn(),
     },
-    authorization: { isPrimaryOperator: vi.fn(async () => false) },
+    authorization: {
+      isPrimaryOperator: vi.fn(async () => false),
+      isAllowedSender: vi.fn(async () => true),
+    },
     ...(operations === undefined ? {} : { operations }),
     ...(invocations === undefined ? {} : { invocations }),
     release: {
@@ -165,6 +168,7 @@ function getHandlerTrackingMiddleware(bot: FakeBot) {
 
 interface FakeCtx {
   chat: { id: number };
+  from: { id: number };
   match: string;
   message: { text: string; message_id?: number };
   reply: ReturnType<typeof vi.fn>;
@@ -175,6 +179,7 @@ interface FakeCtx {
 function makeCtx(overrides?: Partial<FakeCtx>): FakeCtx {
   return {
     chat: { id: 777 },
+    from: { id: 777 },
     match: "",
     message: { text: "hi" },
     reply: vi.fn(async () => undefined),
@@ -216,8 +221,6 @@ describe("inbound coalescing (fake timers)", () => {
       expect.any(Function),
     );
 
-    // The flushed answer threads to the LAST fragment's message id, on the
-    // last fragment's reply context.
     const htmlCall = ctxC.reply.mock.calls.find(
       (c: unknown[]) => (c[1] as { parse_mode?: string } | undefined)?.parse_mode === "HTML",
     );
@@ -237,7 +240,6 @@ describe("inbound coalescing (fake timers)", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     await handler(makeCtx({ message: { text: "c" } }));
 
-    // 100ms short of the window after the last fragment: still buffered.
     await vi.advanceTimersByTimeAsync(CHAT_COALESCE_MS - 100);
     expect(engine.chat).not.toHaveBeenCalled();
 
@@ -320,8 +322,6 @@ describe("inbound coalescing (fake timers)", () => {
       expect.any(Function),
     );
 
-    // The flush cleared the debounce timer: the window elapsing later must not
-    // double-dispatch the same buffered text.
     await vi.advanceTimersByTimeAsync(CHAT_COALESCE_MS * 2);
     expect(engine.chat).toHaveBeenCalledTimes(1);
   });
@@ -427,7 +427,6 @@ describe("inbound coalescing (fake timers)", () => {
     await getMessageText(bot)(makeCtx({ message: { text: "about to shut down" } }));
     expect(engine.chat).not.toHaveBeenCalled();
 
-    // No timer advance: the drain itself must flush, then await the turn.
     await drainPending();
     expect(engine.chat).toHaveBeenCalledTimes(1);
     expect(engine.chat).toHaveBeenCalledWith(
@@ -533,7 +532,6 @@ describe("inbound coalescing (fake timers)", () => {
     await vi.advanceTimersByTimeAsync(CHAT_COALESCE_MS);
     await drainPending();
     expect(engine.chat).toHaveBeenCalledTimes(1);
-    // The heartbeat runs on the LAST fragment's rebound context.
     expect(ctxC.replyWithChatAction.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
@@ -559,8 +557,6 @@ describe("inbound coalescing (fake timers)", () => {
     await handler(makeCtx({ message: { text: "/unknowncmd" } }));
     await vi.advanceTimersByTimeAsync(0);
 
-    // The slash turn dispatched immediately — no window wait, no coalescing
-    // with the pending free-form fragment.
     expect(engine.chat).toHaveBeenCalledTimes(1);
     expect(engine.chat).toHaveBeenCalledWith(
       expect.objectContaining({

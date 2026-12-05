@@ -143,7 +143,7 @@ async function buildBot(env: NodeJS.ProcessEnv = {}, operations?: TelegramOperat
       }),
     },
     confirmations,
-    authorization: { isPrimaryOperator: async () => true },
+    authorization: { isPrimaryOperator: async () => true, isAllowedSender: async () => true },
     ...(operations === undefined ? {} : { operations }),
     release: {
       updatePolicy: "desktop-owned",

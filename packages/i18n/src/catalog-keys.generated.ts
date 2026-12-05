@@ -2413,6 +2413,7 @@ export type CatalogKey =
   | "telegram.update.instruction"
   | "telegram.update.latest"
   | "telegram.update.managedInstruction"
+  | "telegram.update.operatorOnly"
   | "telegram.update.prepareFailed"
   | "telegram.usage.ci"
   | "telegram.usage.off"
