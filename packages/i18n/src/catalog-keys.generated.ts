@@ -640,6 +640,7 @@ export type CatalogKey =
   | "chat.planCreation.chip.previousMonth"
   | "chat.planCreation.chip.startDay"
   | "chat.planCreation.chip.startDetail"
+  | "chat.planCreation.chip.startDetailWeek"
   | "chat.planCreation.chip.startTitle"
   | "chat.planCreation.chip.starts"
   | "chat.planCreation.chip.watts"

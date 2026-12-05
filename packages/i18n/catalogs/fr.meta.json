@@ -8088,6 +8088,10 @@
       "sourceHash": "52232819ceaa576a1a60a47a1166ba9146225dea78ed158818a552232caffd40",
       "translatedBy": "model"
     },
+    "chat.planCreation.chip.startDetailWeek": {
+      "sourceHash": "22c8be02f6fc9c555c73faa3937c74ad3d41f5d6ae3c1a2f81eb42727026a611",
+      "translatedBy": "model"
+    },
     "chat.planCreation.chip.starts": {
       "sourceHash": "e39e259278008ba8009ed504455358554cc302ebd1c1a6d7c4093b31652cf60a",
       "translatedBy": "model"

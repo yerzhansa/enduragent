@@ -736,6 +736,7 @@
         "previousMonth": "Previous month",
         "startDay": "{{date}}, start",
         "startDetail": "The next Monday, the first day of your week.",
+        "startDetailWeek": "The first day of your next week.",
         "starts": "Starts {{date}}",
         "startTitle": "Start date",
         "watts": "{{watts}} W"

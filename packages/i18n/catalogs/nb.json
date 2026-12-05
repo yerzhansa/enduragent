@@ -1720,6 +1720,7 @@
         "previousMonth": "Forrige måned",
         "startDay": "{{date}}, start",
         "startDetail": "Neste mandag, den første dagen i uken din.",
+        "startDetailWeek": "Den første dagen i neste uke.",
         "starts": "Starter {{date}}",
         "startTitle": "Startdato",
         "watts": "{{watts}} W"

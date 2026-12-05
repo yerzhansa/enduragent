@@ -1720,6 +1720,7 @@
         "previousMonth": "Vorige maand",
         "startDay": "{{date}}, start",
         "startDetail": "De eerstvolgende maandag, de eerste dag van je week.",
+        "startDetailWeek": "De eerste dag van je volgende week.",
         "starts": "Vanaf {{date}}",
         "startTitle": "Startdatum",
         "watts": "{{watts}} W"

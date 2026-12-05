@@ -1720,6 +1720,7 @@
         "previousMonth": "Föregående månad",
         "startDay": "{{date}}, start",
         "startDetail": "Nästa måndag, den första dagen i din vecka.",
+        "startDetailWeek": "Den första dagen i din nästa vecka.",
         "starts": "Börjar {{date}}",
         "startTitle": "Startdatum",
         "watts": "{{watts}} W"

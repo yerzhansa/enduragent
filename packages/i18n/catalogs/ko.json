@@ -1707,6 +1707,7 @@
         "previousMonth": "이전 달",
         "startDay": "{{date}}, 시작일",
         "startDetail": "다음 월요일, 한 주의 첫날입니다.",
+        "startDetailWeek": "다음 주의 첫날입니다.",
         "starts": "{{date}} 시작",
         "startTitle": "시작일",
         "watts": "{{watts}} W"

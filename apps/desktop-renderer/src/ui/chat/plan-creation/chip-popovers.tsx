@@ -7,6 +7,8 @@ import {
   type PlanCreationWeek,
 } from "@enduragent/coach-contract";
 import { useState, type ReactElement, type ReactNode } from "react";
+import { weekdayOrder } from "../../../calendar/dates";
+import { rendererPlatformProjection } from "../../../platform-copy";
 import { RadioRow } from "../../kit/RadioRow";
 import { DayToggles } from "../../kit/DayToggles";
 import { MonthGrid } from "../../kit/MonthGrid";
@@ -107,6 +109,7 @@ export function StartPopover(props: { readonly ctx: ChipContext }): ReactElement
   const todayMonth = now.getFullYear() * 12 + now.getMonth();
   const shown = month.year * 12 + month.month;
   const eventDate = ctx.draft.goal.kind === "event" ? ctx.draft.goal.date : null;
+  const firstDay = rendererPlatformProjection().firstDayOfWeek;
   const shift = (delta: number): void => {
     const next = shown + delta;
     setMonth({ year: Math.floor(next / 12), month: next % 12 });
@@ -114,7 +117,11 @@ export function StartPopover(props: { readonly ctx: ChipContext }): ReactElement
   return (
     <>
       <p className="m-0 text-xs leading-4 text-ink-2">
-        {say("chat.planCreation.chip.startDetail")}
+        {say(
+          firstDay === 1
+            ? "chat.planCreation.chip.startDetail"
+            : "chat.planCreation.chip.startDetailWeek",
+        )}
       </p>
       <MonthGrid
         year={month.year}
@@ -124,8 +131,10 @@ export function StartPopover(props: { readonly ctx: ChipContext }): ReactElement
           year: "numeric",
           timeZone: "UTC",
         })}
-        weekdayLabels={dayToggles.map((day) => day.short)}
-        firstWeekday={1}
+        weekdayLabels={weekdayOrder(firstDay).map(
+          (day) => dayToggles.find((toggle) => toggle.value === day)?.short ?? "",
+        )}
+        firstWeekday={firstDay}
         selected={selected}
         isDisabled={(date) => date < today || (eventDate !== null && date >= eventDate)}
         dayLabel={(date, chosen) =>

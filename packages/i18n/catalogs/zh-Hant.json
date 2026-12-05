@@ -1707,6 +1707,7 @@
         "previousMonth": "上個月",
         "startDay": "{{date}}，開始日",
         "startDetail": "下一個週一，即一週的第一天。",
+        "startDetailWeek": "下一週的第一天。",
         "starts": "{{date}} 開始",
         "startTitle": "開始日期",
         "watts": "{{watts}} W"

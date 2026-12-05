@@ -1707,6 +1707,7 @@
         "previousMonth": "前月",
         "startDay": "{{date}}（開始日）",
         "startDetail": "次の月曜日（週の初日）です。",
+        "startDetailWeek": "次の週の初日です。",
         "starts": "{{date}}開始",
         "startTitle": "開始日",
         "watts": "{{watts}} W"

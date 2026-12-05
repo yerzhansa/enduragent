@@ -16,6 +16,7 @@ import {
 } from "../src/state/chat-slice";
 import { resetChatStream } from "../src/state/chat-stream";
 import { CLOSED_ONBOARDING, READY_ONBOARDING } from "../src/state/onboarding-slice";
+import { rendererPlatformProjection } from "../src/platform-copy";
 import { useEnduragentStore } from "../src/state/store";
 import { EMPTY_TRAINING_SURFACE } from "../src/state/training-slice";
 import { ChatView } from "../src/ui/chat/ChatView";
@@ -596,6 +597,32 @@ describe("plan creation Draft chips", () => {
       key: "overrides",
       value: { start: "1998-12-14" },
     });
+  });
+
+  it("starts the month and its words on the athlete's first day of the week", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(1998, 11, 1, 12));
+    const auth = Object.getOwnPropertyDescriptor(window, "enduragentAuth");
+    Object.defineProperty(window, "enduragentAuth", {
+      configurable: true,
+      value: {
+        ...window.enduragentAuth,
+        platform: { ...rendererPlatformProjection(), firstDayOfWeek: 7 },
+      },
+    });
+    try {
+      const user = show(planCreationCard("draft"));
+      const popover = await openChip(user, /^Starts /u);
+      expect(popover).toHaveTextContent("The first day of your next week.");
+      expect(popover).not.toHaveTextContent("The next Monday");
+      const month = within(popover).getByRole("group", { name: "December 1998" });
+      const cells = Array.from(month.children);
+      expect(cells.slice(0, 2).map((cell) => cell.textContent)).toEqual(["S", "M"]);
+      expect(cells.slice(7).findIndex((cell) => cell.textContent === "1")).toBe(2);
+    } finally {
+      if (auth === undefined) Reflect.deleteProperty(window, "enduragentAuth");
+      else Object.defineProperty(window, "enduragentAuth", auth);
+    }
   });
 
   it("moves the start to another day before the event and back to the default", async () => {

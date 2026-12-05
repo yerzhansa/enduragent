@@ -1720,6 +1720,7 @@
         "previousMonth": "Edellinen kuukausi",
         "startDay": "{{date}}, aloitus",
         "startDetail": "Seuraava maanantai, viikkosi ensimmäinen päivä.",
+        "startDetailWeek": "Seuraavan viikkosi ensimmäinen päivä.",
         "starts": "Alkaa {{date}}",
         "startTitle": "Aloituspäivä",
         "watts": "{{watts}} W"
