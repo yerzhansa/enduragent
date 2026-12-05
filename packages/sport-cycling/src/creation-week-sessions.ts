@@ -4,7 +4,8 @@ import {
   inclusiveCivilDays,
   weekdayForDateKey,
 } from "@enduragent/kernel/planning";
-import type { CreationDraftInput, rulesFor } from "./creation-draft-builder.js";
+import type { CreationDraftInput } from "./creation-draft-builder.js";
+import type { DayRule } from "./creation-limits.js";
 import { periodizedWeeks, type PeriodizedWeek } from "./plan-builder.js";
 import { raceWindowStartKey } from "./race-window.js";
 import type { CycleFocus } from "./schemas.js";
@@ -12,7 +13,6 @@ import { workoutContent, type WorkoutContent } from "./workout-steps.js";
 
 type SessionKind = "hard" | "endurance" | "long" | "easy";
 type CreationAnswers = Pick<CreationDraftInput["answers"], "availability" | "baseline">;
-type DayRule = ReturnType<typeof rulesFor>;
 
 export interface SessionWorkout {
   id: string;

@@ -1,10 +1,17 @@
 import type { GenerateResult, LanguageModelPort } from "../src/sport.js";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { splitPrompt as claudeCliSplitPrompt } from "../src/agent/claude-cli/bridge.js";
+import { codexResponses } from "../src/agent/codex/responses.js";
+import { splitPrompt as codexAgentSplitPrompt } from "../src/agent/codex-agent/bridge.js";
 import {
   assessDeclinedWorkoutReply,
   assessWorkoutPreparation,
   workoutPreparationCorrectionMessages,
 } from "../src/agent/workout-preparation-recovery.js";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const usage: GenerateResult["usage"] = {
   inputTokens: 0,
@@ -55,7 +62,6 @@ describe("workout preparation assessment", () => {
       expect.objectContaining({
         caller: "chat",
         turnId: "turn-assessment",
-        cacheKey: "chat-key",
         deadlineMs: 12_345,
         maxOutputTokens: 2_048,
         messages: [
@@ -246,8 +252,92 @@ it("appends the rejected reply and host correction to the original conversation"
     { role: "assistant", content: "The review is ready." },
   ]);
   expect(corrected[2]).toMatchObject({
-    role: "system",
+    role: "user",
     content: expect.stringContaining("no workout proposal was submitted"),
   });
   expect(JSON.stringify(corrected[2])).toContain("read the canonical pending proposal first");
+});
+
+it("keeps one check session per chat apart from the chat's own session", async () => {
+  const generate = vi.fn<LanguageModelPort["generate"]>(async () =>
+    result("no_preparation_required"),
+  );
+  const check = (cacheKey: string) =>
+    assessWorkoutPreparation({
+      llm: { generate },
+      messages: [{ role: "user", content: "How should tomorrow's ride feel?" }],
+      candidate: "Keep it easy.",
+      budget: budget(),
+      signal: new AbortController().signal,
+      cacheKey,
+      turnId: "turn-check",
+    });
+  const declinedCheck = (cacheKey: string) =>
+    assessDeclinedWorkoutReply({
+      llm: { generate },
+      messages: [{ role: "user", content: "Add an easy ride tomorrow" }],
+      candidate: "Nothing was added.",
+      budget: budget(),
+      signal: new AbortController().signal,
+      cacheKey,
+      turnId: "turn-check",
+    });
+
+  await check("chat-key");
+  await check("chat-key");
+  await declinedCheck("chat-key");
+  await check("other-chat-key");
+
+  const keys = generate.mock.calls.map(([options]) => options.cacheKey);
+  expect(keys[0]).toEqual(expect.any(String));
+  expect(keys[0]).not.toBe("chat-key");
+  expect(keys[1]).toBe(keys[0]);
+  expect(keys[2]).toBe(keys[0]);
+  expect(keys[3]).not.toBe(keys[0]);
+  expect(keys[3]).not.toBe("other-chat-key");
+});
+
+describe("host correction transport", () => {
+  const corrected = workoutPreparationCorrectionMessages(
+    [{ role: "user", content: "Add an easy ride tomorrow." }],
+    "The review is ready.",
+  );
+
+  it.each([
+    ["claude-cli", claudeCliSplitPrompt],
+    ["codex-agent", codexAgentSplitPrompt],
+  ])("sends the correction as the live %s prompt", (_provider, splitPrompt) => {
+    expect(splitPrompt({ messages: corrected }).live).toContain(
+      "no workout proposal was submitted",
+    );
+  });
+
+  it("sends the correction in the openai-codex request input", async () => {
+    const header = Buffer.from(JSON.stringify({ alg: "none" })).toString("base64url");
+    const payload = Buffer.from(
+      JSON.stringify({ "https://api.openai.com/auth": { chatgpt_account_id: "acct_test" } }),
+    ).toString("base64url");
+    const events = [
+      { type: "response.created", response: { id: "resp_1" } },
+      { type: "response.completed", response: { id: "resp_1", status: "completed" } },
+    ];
+    const body = `${events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("")}data: [DONE]\n\n`;
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } }),
+      );
+
+    await codexResponses({
+      modelId: "gpt-5.4",
+      system: "coach",
+      messages: corrected,
+      accessToken: `${header}.${payload}.sig`,
+    });
+
+    const [, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    expect(JSON.stringify(JSON.parse(init.body as string).input)).toContain(
+      "no workout proposal was submitted",
+    );
+  });
 });

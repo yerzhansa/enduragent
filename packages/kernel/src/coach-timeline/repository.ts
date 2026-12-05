@@ -254,9 +254,12 @@ export function createCoachTimelineRepository(store: CoachTimelineStore): CoachT
         : { seq: integer(row, "seq"), occurredAtMs: integer(row, "occurred_at_ms") };
     },
 
-    async readNewestOfKind(kind, fromSeq) {
+    async readNewestModelEntryOfKind(kind, fromSeq) {
       return (
-        await readEntries("WHERE kind = ? AND seq >= ? ORDER BY seq DESC LIMIT 1", [kind, fromSeq])
+        await readEntries(
+          "WHERE kind = ? AND seq >= ? AND model_json IS NOT NULL ORDER BY seq DESC LIMIT 1",
+          [kind, fromSeq],
+        )
       )[0];
     },
 

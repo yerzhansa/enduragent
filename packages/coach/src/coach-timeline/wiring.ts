@@ -1,3 +1,4 @@
+import { rmSync } from "node:fs";
 import type {
   CoachTimelineOperations,
   ConversationMigrationRpcResult,
@@ -22,6 +23,7 @@ import {
   removeExpiredLegacyFiles,
   type CoachTimelineMigrationState,
 } from "./importer.js";
+import { chatQueuePath } from "./legacy-files.js";
 import { TIMELINE_CHAT_ID } from "./records.js";
 import { SqliteConversationStore } from "./sqlite-conversation-store.js";
 import { readTimelinePage } from "./timeline-page.js";
@@ -99,6 +101,11 @@ export async function openCoachTimeline(
     turnRunning: () => isSessionLockHeld(TIMELINE_CHAT_ID),
     queuedMessages: () =>
       input.withChatStore(async (store) => store.getChatQueue(TIMELINE_CHAT_ID).items.length),
+    removeChatQueueIfEmpty: () =>
+      input.withChatStore(async (store) => {
+        if (store.getChatQueue(TIMELINE_CHAT_ID).items.length > 0) return;
+        rmSync(chatQueuePath(input.root), { force: true });
+      }),
     withLock: lock,
     cleanupPlanningSources: async (target) => {
       const cleanup = input.planningCleanup();
