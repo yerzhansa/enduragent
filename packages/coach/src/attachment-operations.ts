@@ -94,6 +94,10 @@ export function createManagedChatAttachmentOperations(
 ): ManagedChatAttachmentOperations {
   const now = input.now ?? Date.now;
   const randomId = input.randomId ?? randomUUID;
+  const observeFailure =
+    (operation: AttachmentObservation["operation"], kind: AttachmentObservation["kind"]) =>
+    (): void =>
+      input.observe?.({ operation, kind, result: "failed" });
 
   const operations: ManagedChatAttachmentOperations = {
     async admit(request) {
@@ -169,7 +173,7 @@ export function createManagedChatAttachmentOperations(
                   : "storage_write_failed",
                 now(),
               )
-              .catch(() => {});
+              .catch(observeFailure("cleanup", source.kind));
             if (error instanceof ManagedAttachmentSourceError) {
               return rejected(request, source.displayName, error.reason);
             }
@@ -210,8 +214,10 @@ export function createManagedChatAttachmentOperations(
           if (reservation.kind === "reserved") {
             await input.repository
               .failObject(object.id, "metadata_commit_failed", now())
-              .catch(() => {});
-            await input.objects.removeObject(object.relative_path).catch(() => {});
+              .catch(observeFailure("cleanup", source.kind));
+            await input.objects
+              .removeObject(object.relative_path)
+              .catch(observeFailure("cleanup", source.kind));
           }
           return AttachmentAdmissionReadModelSchema.parse({
             selectionId: request.selectionId,
@@ -223,7 +229,9 @@ export function createManagedChatAttachmentOperations(
         }
         const durableObject = await input.repository.readObject(object.id);
         if (durableObject !== undefined) {
-          await input.onAdmitted?.({ attachment, object: durableObject }).catch(() => {});
+          await input
+            .onAdmitted?.({ attachment, object: durableObject })
+            .catch(observeFailure("preprocess", source.kind));
         }
         return AttachmentAdmissionReadModelSchema.parse({
           selectionId: request.selectionId,
@@ -265,7 +273,9 @@ export function createManagedChatAttachmentOperations(
         };
         return await operations.admit(request);
       } finally {
-        await input.objects.removeStagedSource(staged.sourcePath).catch(() => {});
+        await input.objects
+          .removeStagedSource(staged.sourcePath)
+          .catch(observeFailure("cleanup", "unknown"));
       }
     },
 
