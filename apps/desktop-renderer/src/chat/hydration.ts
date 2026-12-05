@@ -55,6 +55,14 @@ export function emptyTranscriptHydration(): TranscriptHydrationSnapshot {
   return EMPTY_HYDRATION;
 }
 
+export function transcriptEntries(
+  items: readonly TimelinePageItem[],
+): readonly TranscriptPageEntry[] {
+  return items.flatMap(({ entry }) =>
+    entry.kind === "card" || entry.kind === "card-resolved" ? [] : [entry],
+  );
+}
+
 export function mergeHydratedMessages(
   liveMessages: readonly ChatTranscriptMessage[],
   entries: readonly TranscriptPageEntry[],
@@ -157,8 +165,7 @@ export function createTranscriptHydrator(input: {
   ): void => {
     snapshot = {
       ...next,
-      entries:
-        next.items === snapshot.items ? snapshot.entries : next.items.map((item) => item.entry),
+      entries: next.items === snapshot.items ? snapshot.entries : transcriptEntries(next.items),
       revision: snapshot.revision + (advance ? 1 : 0),
     };
     input.onChange(snapshot);

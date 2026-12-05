@@ -1,5 +1,7 @@
 import { connectCoachClient, type CoachClient } from "@enduragent/coach-client";
 import {
+  AnswerCoachCardRpcParamsSchema,
+  AnswerCoachCardRpcResultSchema,
   ConversationHistoryRpcResultSchema,
   ConversationMigrationRpcParamsSchema,
   ConversationMigrationRpcResultSchema,
@@ -12,6 +14,7 @@ import {
 import type { BrowserWindow, IpcMain, IpcMainInvokeEvent } from "electron";
 import type { ZodType } from "zod";
 import {
+  DESKTOP_ANSWER_COACH_CARD_CHANNEL,
   DESKTOP_CONVERSATION_HISTORY_CHANNEL,
   DESKTOP_CONVERSATION_MIGRATION_CHANNEL,
   DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL,
@@ -52,6 +55,7 @@ export function createConnectionTimelineClient(
       call((client) => client.call("getConversationMigration", request)),
     retryConversationMigration: (request) =>
       call((client) => client.call("retryConversationMigration", request)),
+    answerCoachCard: (request) => call((client) => client.call("answerCoachCard", request)),
   };
 }
 
@@ -135,6 +139,16 @@ export function installDesktopTimelineIpc(input: {
         ConversationMigrationRpcResultSchema,
         (request) => input.run((client) => client.retryConversationMigration(request)),
         0,
+      ),
+    ],
+    [
+      DESKTOP_ANSWER_COACH_CARD_CHANNEL,
+      timelineHandler(
+        input.currentWindow,
+        AnswerCoachCardRpcParamsSchema,
+        AnswerCoachCardRpcResultSchema,
+        (request) => input.run((client) => client.answerCoachCard(request)),
+        1,
       ),
     ],
   ] as const;

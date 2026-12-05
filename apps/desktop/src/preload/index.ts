@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import type { ZodType } from "zod";
 import {
+  AnswerCoachCardRpcParamsSchema,
+  AnswerCoachCardRpcResultSchema,
   AttachmentAdmissionReadModelSchema,
   CHAT_ATTACHMENT_LIMITS,
   ConversationHistoryRpcResultSchema,
@@ -17,6 +19,7 @@ import { parseDesktopAppearance } from "../main/appearance.js";
 import { desktopPlatformProjection } from "../main/platform-copy.js";
 import { desktopRendererNavigationToken } from "../main/renderer-navigation.js";
 import {
+  DESKTOP_ANSWER_COACH_CARD_CHANNEL,
   DESKTOP_APPEARANCE_CHANNEL,
   DESKTOP_CONNECTION_CHANNEL,
   DESKTOP_CHAT_ATTACHMENT_DROP_CHANNEL,
@@ -1191,6 +1194,14 @@ contextBridge.exposeInMainWorld(
       return parsedResult(
         GetTimelinePageRpcResultSchema,
         await ipcRenderer.invoke(DESKTOP_TIMELINE_PAGE_CHANNEL, request),
+      );
+    },
+    answerCoachCard: async (input: unknown, ...args: unknown[]) => {
+      requireZeroArguments(args);
+      const request = parsedResult(AnswerCoachCardRpcParamsSchema, input);
+      return parsedResult(
+        AnswerCoachCardRpcResultSchema,
+        await ipcRenderer.invoke(DESKTOP_ANSWER_COACH_CARD_CHANNEL, request),
       );
     },
     getConversationHistory: async (...args: unknown[]) => {

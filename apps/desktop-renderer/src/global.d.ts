@@ -10,6 +10,9 @@ interface EnduragentAuth {
   getTimelinePage(
     input: import("@enduragent/coach-contract").GetTimelinePageRpcParams,
   ): Promise<import("@enduragent/coach-contract").GetTimelinePageRpcResult>;
+  answerCoachCard(
+    input: import("@enduragent/coach-contract").AnswerCoachCardRpcParams,
+  ): Promise<import("@enduragent/coach-contract").AnswerCoachCardRpcResult>;
   getConversationHistory(): Promise<
     import("@enduragent/coach-contract").ConversationHistoryRpcResult
   >;
