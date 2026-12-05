@@ -11,11 +11,11 @@ Always inspect TLC results and traces with the pstack `/statechart` skill. When 
 
 ## When to run this skill
 
-Run this skill whenever a change touches any file listed in the **Coverage & Sync Record** below. Before editing, check `git log 161fde5cb..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
+Run this skill whenever a change touches any file listed in the **Coverage & Sync Record** below. Before editing, check `git log 4eb77c61e..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
 
 ## Coverage & Sync Record
 
-**Last confirmed sync commit:** `161fde5cb`
+**Last confirmed sync commit:** `4eb77c61e`
 
 | Model | Scope | Covered Files & Functions |
 | --- | --- | --- |
@@ -43,14 +43,14 @@ node verification/models/verify-workout-change-sets/scripts/check.ts --confirm
 ```
 
 Exit codes:
-- `0`: live code facts match committed `.cfg` files, holding guards hold, documented open findings break for their known causes and hold when fixed, all witnesses and broken mutants fail as expected, and fingerprints match `161fde5cb`.
+- `0`: live code facts match committed `.cfg` files, holding guards hold, documented open findings break for their known causes and hold when fixed, all witnesses and broken mutants fail as expected, and fingerprints match `4eb77c61e`.
 - `1`: a regression on a holding guard, unexpected hold/break, broken witness or mutant, `.cfg` drift, or TLC error.
 - `2`: Java or TLC (`tla2tools@1.7.4`) is missing (auto-cached in `~/.cache/enduragent-verify/` on first run; override via `JAVA` and `TLA2TOOLS`).
-- `3`: a covered function changed since `161fde5cb` (re-read the code, update the model/facts, and re-confirm).
+- `3`: a covered function changed since `4eb77c61e` (re-read the code, update the model/facts, and re-confirm).
 
 ## Rules checked (plain English)
 
-### Open baseline findings (confirmed breaking on `161fde5cb`; hold when fixed)
+### Open baseline findings (confirmed breaking on `4eb77c61e`; hold when fixed)
 
 Do **not** weaken an invariant to make a finding disappear. Fix the product code, verify `scripts/facts.ts` flips the corresponding flag to `true`, update the model's `.cfg`, and remove `finding` from `breaksWhen` so the rule becomes a permanent regression guard.
 

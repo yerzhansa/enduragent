@@ -1,5 +1,5 @@
 {
-  "syncCommit": "161fde5cb",
+  "syncCommit": "4eb77c61e",
   "fingerprints": {
     "packages/core/src/channels/telegram.ts :: function createSecuredBot(": "48d28f0d9c29",
     "packages/core/src/channels/telegram.ts :: const dispatch =": "d732309a1af3",
@@ -7,15 +7,15 @@
     "packages/core/src/channels/telegram.ts :: const waitForSnapshot =": "5859b73ce4ce",
     "packages/core/src/channels/telegram.ts :: const captureDrain =": "3bfeac941a04",
     "packages/core/src/channels/telegram.ts :: const stopPolling =": "c0e800435551",
-    "packages/core/src/channels/telegram.ts :: function runTurn(": "0145100b3ae7",
-    "packages/core/src/channels/telegram.ts :: function flushBufferedChat(": "a2cfd370fd16",
-    "packages/core/src/channels/telegram.ts :: function bufferChatMessage(": "5693bee89d3c",
+    "packages/core/src/channels/telegram.ts :: function runTurn(": "143077302601",
+    "packages/core/src/channels/telegram.ts :: function flushBufferedChat(": "31257a626cdb",
+    "packages/core/src/channels/telegram.ts :: function bufferChatMessage(": "e0d2374d9343",
     "packages/core/src/channels/telegram.ts :: bot.use(async (ctx, next) =>": "60074f63615d",
     "packages/core/src/channels/telegram.ts :: bot.use(dispatchNewUpdates(": "735b9426b76c",
     "packages/core/src/channels/telegram.ts :: bot.command(\"start\",": "d28cf6a4d06c",
     "packages/core/src/channels/telegram.ts :: bot.command(\"sync\",": "584f32a586d0",
-    "packages/core/src/channels/telegram.ts :: bot.command(\"update\",": "7c7186e77869",
-    "packages/core/src/channels/telegram.ts :: void stopPolling()": "593812a61663",
+    "packages/core/src/channels/telegram.ts :: bot.command(\"update\",": "5c33fb633f23",
+    "packages/core/src/channels/telegram.ts :: void stopPolling()": "852ec9a26872",
     "packages/core/src/channels/telegram.ts :: bot.on(\"callback_query:data\", #1": "af03dbe0081c",
     "packages/core/src/channels/telegram.ts :: bot.on(\"callback_query:data\", #2": "fe8e32ab5519",
     "packages/core/src/channels/telegram.ts :: bot.on(\"callback_query:data\", #3": "0c59f6c24537",
@@ -29,9 +29,9 @@
     "packages/core/src/channels/telegram-update-offsets.ts :: shouldDispatch(": "5b5bb69d78f7",
     "packages/core/src/channels/telegram-update-offsets.ts :: recordSelfUpdate(": "ca1cab867fcf",
     "packages/core/src/channels/telegram-command-usage.ts :: export function dispatchNewUpdates(": "10d2ea8cb994",
-    "packages/core/src/channels/npm-telegram-host.ts :: export function createNpmTelegramHost(": "9a5765a0aecd",
-    "packages/core/src/updater.ts :: export function selfUpdate(": "05a06c229601",
+    "packages/core/src/channels/npm-telegram-host.ts :: export function createNpmTelegramHost(": "ad50d1b7b9d0",
+    "packages/core/src/updater.ts :: export function selfUpdate(": "32dd8d7d0dda",
     "packages/core/src/run-binary.ts :: export function makeBotShutdown(": "3e0003fb3270",
-    "packages/core/src/run-binary.ts :: if (config.telegram.botToken) {": "1240c40edd2b"
+    "packages/core/src/run-binary.ts :: if (config.telegram.botToken) {": "bf533d0c86ca"
   }
 }
