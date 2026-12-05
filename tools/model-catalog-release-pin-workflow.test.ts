@@ -81,6 +81,9 @@ describe("model catalog release pin workflow wiring", () => {
     }
     expect(script(job(windows, "resolve-release"))).not.toContain("models:release-pin prepare");
     expect(script(job(windows, "build-windows-store"))).not.toContain("models:release-pin prepare");
+    expect(script(job(windows, "publish-store-artifact"))).not.toContain(
+      "models:release-pin prepare",
+    );
   });
 
   it("builds coach-contract after install and before any release-pin invocation", () => {
@@ -105,6 +108,7 @@ describe("model catalog release pin workflow wiring", () => {
       job(desktop, "verify-macos-envelope"),
       job(windows, "resolve-release"),
       job(windows, "build-windows-store"),
+      job(windows, "publish-store-artifact"),
     ]) {
       expect(script(source)).not.toContain("pnpm -r build");
     }
@@ -170,21 +174,25 @@ describe("model catalog release pin workflow wiring", () => {
   it("materializes the pinned catalog into the Windows Store package and extracts app.asar to prove it", () => {
     const resolveJob = job(windows, "resolve-release");
     const buildJob = job(windows, "build-windows-store");
+    const publishJob = job(windows, "publish-store-artifact");
     const resolveRun = script(resolveJob);
     const buildRun = script(buildJob);
+    const publishRun = script(publishJob);
     expect(resolveRun).toContain("models:release-pin read");
     expect(buildRun).toContain("models:release-pin materialize");
     expect(buildRun).toContain("package:win-store");
-    expect(buildRun).toContain("app/resources/app.asar");
-    expect(buildRun).toContain("models:release-pin extract --kind windows-unpacked");
-    expect(buildRun).toContain("trap 'rm -rf \"$LAYOUT_UNIX\"' EXIT");
     expect(buildRun.indexOf("models:release-pin materialize")).toBeLessThan(
       buildRun.indexOf("package:win-store"),
     );
-    expect(buildRun.indexOf("package:win-store")).toBeLessThan(
-      buildRun.indexOf("models:release-pin extract --kind windows-unpacked"),
+    expect(dependencies(publishJob)).toContain("build-windows-store");
+    expect(publishRun).toContain("app/resources/app.asar");
+    expect(publishRun).toContain("models:release-pin extract --kind windows-unpacked");
+    expect(publishRun).toContain("trap 'rm -rf \"$LAYOUT\"' EXIT");
+    expect(publishRun.indexOf(CONTRACT_BUILD)).toBeLessThan(
+      publishRun.indexOf("models:release-pin extract --kind windows-unpacked"),
     );
     expect(buildRun).not.toMatch(/7z|7-Zip|powershell\.exe/i);
+    expect(publishRun).not.toMatch(/7z|7-Zip|powershell\.exe/i);
   });
 
   it("splits image prepare from push and still publishes both GHCR names", () => {
