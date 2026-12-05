@@ -398,6 +398,40 @@
       "unavailable": "Spracheinstellung nicht verfügbar"
     },
     "preferences": "Einstellungen",
+    "privacy": {
+      "bot": "Der Schalter gilt auch für den Telegram-Bot, den diese App betreibt.",
+      "more": "Vollständige Liste auf der Datenschutzseite",
+      "never": {
+        "keys": "API-Schlüssel, Anmelde-Token oder Passwörter",
+        "messages": "Was du oder der Coach schreibt",
+        "name": "Dein Name oder deine E-Mail-Adresse. Es gibt kein {{product}}-Konto.",
+        "plan": "Dein Plan",
+        "title": "Wird nie gesendet",
+        "training": "Deine Fahrten, Leistung, Herzfrequenz oder andere Trainingsdaten"
+      },
+      "sent": {
+        "checkIn": "Einmal am Tag, auch wenn dieser Schalter aus ist: eine Statusmeldung mit der App-Version, deinem OS und einer zufälligen ID",
+        "fields": "Jeweils dazu: eine zufällige Installations-ID, die App-Version, dein OS und dein Land",
+        "freeModel": "Wann ein kostenloses Modell angeboten wird und wann es genutzt wird",
+        "ip": "Dein Land ergibt sich aus deiner IP-Adresse. Unser Server liest sie und löscht die IP danach.",
+        "messages": "Wie viele Nachrichten du sendest, nie ihr Inhalt",
+        "pages": "Wann die App geöffnet wird und welche Seiten du öffnest",
+        "replies": "Für jede Antwort des Coaches: Anbieter und Modell, ihre Länge in Token, wie lange sie gedauert hat und ob sie fertig wurde",
+        "steps": "Wann du einen KI-Anbieter oder intervals.icu verbindest, einen Chat startest, einen Plan erstellst, Trainingsänderungen zustimmst oder sie ablehnst oder die Aktivitätsprüfung öffnest",
+        "telegram": "Wenn du einen Telegram-Bot verbindest, koppelst oder entfernst, und welche Bot-Befehle du nutzt, nie was du danach schreibst",
+        "title": "Was wir senden"
+      },
+      "title": "Datenschutz",
+      "usage": {
+        "managed": "Aus, weil auf diesem Computer {{variable}} gesetzt ist. Nur eine tägliche Statusmeldung wird noch gesendet. Ändere das außerhalb von {{product}}.",
+        "managedNoCheckIn": "Aus, weil auf diesem Computer {{variable}} gesetzt ist. Die tägliche Statusmeldung ist ebenfalls aus ({{checkInVariable}}). Ändere das außerhalb von {{product}}.",
+        "off": "Aus. Nur eine tägliche Statusmeldung wird noch gesendet: die App-Version, dein OS und eine zufällige ID.",
+        "offNoCheckIn": "Aus. Die tägliche Statusmeldung ist ebenfalls aus ({{variable}}).",
+        "on": "Anonyme Zahlen, die uns zeigen, was wir verbessern können.",
+        "title": "Nutzungsdaten teilen"
+      },
+      "where": "Die Daten gehen über unseren Server an PostHog in den USA."
+    },
     "units": {
       "detail": "Distanz und Körpergewicht richten sich nach dieser Einstellung. Das Leistungsgewicht beim Radfahren bleibt in W/kg.",
       "displayUnits": "Anzeigeeinheiten",
@@ -1121,7 +1155,7 @@
       "trainingDataRequired": "Verbinde {{intervalsLower}} oder importiere mindestens eine Fahrtdatei.",
       "unsafeBackend": "Die App kann diesen Schlüssel mit dem aktuellen Speichersystem nicht sicher speichern."
     },
-    "footerNote": "Alles bleibt auf {{computer}}.",
+    "footerNote": "Deine Trainingsdaten bleiben auf {{computer}}.",
     "heading": "Richte deinen Coach ein, bevor du chatten kannst",
     "import": {
       "available": "Import in die lokale Bibliothek: {{imported}} importiert. {{quarantined}} in Quarantäne. Der Coach kann auf Aktivitäten und Messreihen zugreifen.",
@@ -1241,6 +1275,16 @@
         "keeps": "Behält deine Fahrten auf {{computer}}. Trenne die Verbindung hier jederzeit oder entferne den Zugriff von {{product}} in deinen {{intervals}}-Einstellungen.",
         "privacy": "Datenschutzerklärung"
       }
+    },
+    "usage": {
+      "details": "Was wir senden",
+      "later": "Du kannst das jederzeit unter Einstellungen › Datenschutz ändern.",
+      "managed": "Nutzungsdaten sind aus, weil auf diesem Computer {{variable}} gesetzt ist.",
+      "notice": "{{product}} sendet anonyme Nutzungsdaten, zum Beispiel welche Seiten du öffnest, damit wir sehen, was wir verbessern können. Es sendet nie deine Nachrichten, deinen Plan, deine Fahrten oder deine Schlüssel.",
+      "off": "Nutzungsdaten sind aus. Nur eine tägliche Statusmeldung wird noch gesendet: die App-Version, dein OS und eine zufällige ID.",
+      "offNoCheckIn": "Nutzungsdaten sind aus. Die tägliche Statusmeldung ist ebenfalls aus ({{variable}}).",
+      "turnOff": "Ausschalten",
+      "turnOn": "Wieder einschalten"
     }
   },
   "shell": {
@@ -1485,6 +1529,8 @@
       "queueRemoveFailure": "Diese gespeicherte Nachricht konnte nicht entfernt werden. Versuche es erneut.",
       "responseFailure": "Der Coach konnte nicht antworten. Bitte versuche es erneut.",
       "responseStopped": "Antwort gestoppt. Die bisherige Antwort bleibt erhalten.",
+      "retryAfterPlanCorrection": "Um es erneut zu versuchen, schließe zuerst die Prüfung deiner Planantwort ab.",
+      "retryAfterPlanQuestions": "Um es erneut zu versuchen, beantworte die Planfragen oder wähle Später.",
       "retryMessage": "Nachricht erneut senden",
       "savedChoice": "Gespeicherte Auswahl",
       "working": "Der Coach arbeitet…",
@@ -1893,6 +1939,17 @@
       },
       "label": "Gespräch mit dem Coach",
       "request": "Plananfrage"
+    },
+    "usage": {
+      "body": "Zum Beispiel, welche Seiten du öffnest, damit wir sehen, was wir verbessern können. Nie deine Nachrichten, deinen Plan, deine Fahrten oder deine Schlüssel.",
+      "details": "Was wir senden",
+      "later": "Ändere das jederzeit unter Einstellungen › Datenschutz.",
+      "off": "Nutzungsdaten sind aus. Nur eine tägliche Statusmeldung wird noch gesendet: die App-Version, dein OS und eine zufällige ID.",
+      "offNoCheckIn": "Nutzungsdaten sind aus. Die tägliche Statusmeldung ist ebenfalls aus ({{variable}}).",
+      "ok": "OK",
+      "title": "{{product}} sendet jetzt anonyme Nutzungsdaten",
+      "turnOff": "Ausschalten",
+      "undo": "Rückgängig machen"
     },
     "view": {
       "closeContext": "Schließen",
@@ -2519,7 +2576,9 @@
       "unknownCommand": "Unbekannter Befehl: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Verwendung: {{binaryName}} [command]\n\nBefehle:\n  {{setup}}                     Interaktiver Assistent zum Erstellen der Konfigurationsdatei\n  {{version}}                   Aktuelle Version anzeigen\n  {{addSender}}       Eine {{telegram}}-Nutzer-ID für die Interaktion mit dem Bot autorisieren\n  {{removeSender}}    Die Autorisierung einer {{telegram}}-Nutzer-ID widerrufen\n  {{listSenders}}              Aktuelle Freigabeliste und bekannte mögliche Sitzungen anzeigen\n  (keiner)                  Coaching-Agent starten ({{telegram}}- oder CLI-Modus)\n\nOptionen:\n  {{help}}                    Diese Hilfe anzeigen",
       "usageUserid": "Verwendung: {{binaryName}} {{command}} <userId>",
-      "userId": "  Nutzer-ID:   {{capturedId}}"
+      "userId": "  Nutzer-ID:   {{capturedId}}",
+      "usageNotice": "{{displayName}} sendet anonyme Nutzungsdaten. Niemals Chat-Text oder Trainingsdaten. Aus: {{telemetryVariable}} oder {{doNotTrackVariable}}",
+      "usagePrivacy": "Nutzungsdaten: anonym, niemals Chat-Text oder Trainingsdaten. Aus: {{telemetryVariable}} oder {{doNotTrackVariable}}. Was wir senden: {{url}}"
     },
     "update": {
       "installing": "{{package}} wird installiert...",
@@ -2748,7 +2807,14 @@
       "sent": "Danke — wir haben deine Notiz erhalten.",
       "tooLong": "Halte deine Notiz auf {{limit}} Zeichen oder weniger. Es wurde nichts gesendet.",
       "usage": "Schick /feedback gefolgt von deiner Notiz. Beispiel: /feedback der Plan-Bildschirm ist schwer zu lesen."
-    }
+    },
+    "usage": {
+      "on": "[usage] Anonyme Nutzungsdaten sind an. Es werden kein Nachrichtentext und keine Trainingsdaten gesendet. Aus: {{telemetryVariable}} oder {{doNotTrackVariable}}",
+      "off": "[usage] Nutzungsdaten sind aus ({{variable}}). Die tägliche Versionsprüfung läuft weiter.",
+      "offNoCheck": "[usage] Nutzungsdaten sind aus ({{variable}}). Die tägliche Versionsprüfung ist ebenfalls aus ({{checkVariable}}).",
+      "ci": "[usage] Nutzungsdaten sind auf CI aus."
+    },
+    "welcomeUsage": "Dieser Bot sendet anonyme Nutzungsdaten an {{product}}, zum Beispiel wie viele Nachrichten gesendet werden. Niemals, was du schreibst, deinen Plan oder deine Fahrten. Wer diesen Bot betreibt, kann das ausschalten."
   },
   "desktop": {
     "credentials": {

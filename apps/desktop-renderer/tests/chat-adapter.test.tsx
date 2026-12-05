@@ -149,6 +149,7 @@ describe("chat view adapter", () => {
       noticeTone: "neutral",
       noticeRetry: false,
       noticeAddCredits: false,
+      retryWaitsForPlan: null,
       coachProgress: CHAT_WORKING_COPY,
       interrupted: false,
       workBlocked: true,
@@ -506,17 +507,20 @@ describe("chat view adapter", () => {
     expect(published.at(-1)).toMatchObject({
       sendDisabled: true,
       inputDisabled: true,
+      retryWaitsForPlan: "correction",
       composerPlaceholder: "Finish the correction above",
     });
     adapter.view.render(EMPTY_CHAT_STATE, controls({ planCreation: planCreation("commitments") }));
     expect(published.at(-1)).toMatchObject({
       sendDisabled: true,
       inputDisabled: true,
+      retryWaitsForPlan: "question",
       composerPlaceholder: "Finish the Plan question above",
     });
     adapter.view.render(EMPTY_CHAT_STATE, controls({ planCreation: planCreation(null, true) }));
     expect(published.at(-1)).toMatchObject({
       inputDisabled: false,
+      retryWaitsForPlan: null,
       composerPlaceholder: "Message your coach",
     });
   });

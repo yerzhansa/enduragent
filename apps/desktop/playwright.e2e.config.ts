@@ -4,6 +4,7 @@ export default defineConfig({
   testDir: "./tests/e2e",
   testIgnore: ["**/previews/**", "**/application-ui-states.spec.ts"],
   outputDir: "./test-results/e2e",
+  globalSetup: "./tests/e2e/install-electron-before-workers.ts",
   fullyParallel: false,
   workers: process.env.CI ? 2 : 1,
   forbidOnly: Boolean(process.env.CI),

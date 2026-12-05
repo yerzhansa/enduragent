@@ -123,10 +123,13 @@ export const FLAGS: readonly FlagFact[] = [
   {
     name: "QuietRereads",
     says: "a quiet sync that a dropped connection cut off is asked again, quietly, when the provider opens a new connection",
-    read: (s) =>
-      /\binterruptedQuietly\b/.test(
-        s.code(s.block(SYNC, "export function createTrainingSyncCoordinator(")),
-      ),
+    read: (s) => {
+      const coordinator = s.code(s.block(SYNC, "export function createTrainingSyncCoordinator("));
+      return (
+        /quietRun\s*=\s*\{\s*status:\s*"interrupted"\s*\}/.test(coordinator) &&
+        /begin\(\s*true,\s*quietRun\.status\s*===\s*"interrupted"\s*\)/.test(coordinator)
+      );
+    },
   },
 ];
 
@@ -672,7 +675,7 @@ export const COVERED: readonly Covered[] = [
   { file: TIMEOUTS, needle: '"plan.calendar":', kind: "statement", models: "AnalysisTimesOut (30 s)" },
   { file: TIMEOUTS, needle: "configureRuntime:", kind: "statement", models: "MainClientTimesOut (30 s)" },
   { file: PROVIDER, needle: "export function createDesktopCoachClientProvider(", kind: "block", models: "ProviderReconnects; LatchTo onTerminal" },
-  { file: SYNC, needle: "export function createTrainingSyncCoordinator(", kind: "block", models: "AthletePressesSync; WindowSettlesRejectedSync; WindowStartsRefresh; WindowPublishesSyncResult; WindowRereadsSyncState; Shown; RereadOnOpen; SkippedIsFailure" },
+  { file: SYNC, needle: "export function createTrainingSyncCoordinator(", kind: "block", models: "AthletePressesSync; WindowSettlesRejectedSync; WindowStartsRefresh; WindowPublishesSyncResult; WindowRereadsSyncState; Shown; RereadOnOpen; SkippedIsFailure; QuietRereads" },
   { file: BOOT, needle: "refreshTrainingContext: async () =>", kind: "block", models: "WindowStartsRefresh (the Training and Plan refresh)" },
   { file: BOOT, needle: "refreshQuietly: () =>", kind: "statement", models: "AthleteConfirmsFtp (request({ quiet: true }))" },
   { file: REVIEW_WIRING, needle: "written: () => {", kind: "block", models: "AthleteConfirmsFtp (a quiet sync after the FTP write)" },
@@ -704,8 +707,9 @@ export const COVERED: readonly Covered[] = [
   { file: RETRY, needle: "async observe(slot, reapply) {", kind: "block", models: "ApplyStoredSignIn; RetryFires (an offline or busy-replying refusal schedules a retry)" },
   { file: RUNTIME, needle: "reapplyStoredCredential(slot, value, storedCredentialSlots) {", kind: "block", models: "ApplyStoredSignIn" },
   { file: RUNTIME, needle: "async clearCredential(credential) {", kind: "block", models: "AthleteDisconnects; MainClientTimesOut" },
-  { file: VAULT, needle: "const reapplyConfigured = async", kind: "block", models: "LaunchReappliesSignIn" },
-  { file: VAULT, needle: "const retryFailed = async", kind: "block", models: "AthleteRetriesSavedKeys; RetryFires" },
+  { file: VAULT, needle: "const replay = async (", kind: "block", models: "LaunchReappliesSignIn; AthleteRetriesSavedKeys; RetryFires (a pasted intervals.icu API key is marked retired and never applied)" },
+  { file: VAULT, needle: "const reapplyConfigured = (", kind: "statement", models: "LaunchReappliesSignIn (every stored slot)" },
+  { file: VAULT, needle: "const retryFailed = (", kind: "statement", models: "AthleteRetriesSavedKeys; RetryFires (failed slots only)" },
   { file: VAULT, needle: "if (shouldClearRuntime) {", kind: "block", models: "MainClientTimesOut; MainFinishesDisconnect" },
   { file: VAULT, needle: "if (beforeRemove !== undefined) {", kind: "block", models: "MainFinishesDisconnect (revoke before removal, removed-unrevoked offline)" },
   { file: MAIN, needle: "await vault.reapplyConfigured();", kind: "statement", models: "LaunchReappliesSignIn" },

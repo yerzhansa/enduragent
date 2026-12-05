@@ -318,8 +318,8 @@ WindowRereadsSyncState ==
 \* indeterminate error (disconnected, aborted, timed out) publishes
 \* failed/indeterminate: "Connection interrupted. ... won't retry it
 \* automatically." The coordinator sets needsReconnect and nothing else.
-\* For a quiet sync publish() shows quietRun.before instead, so
-\* interrupted() is false and the 413 re-ask does not see it.
+\* For a quiet sync publish() shows quietRun.before instead and marks the
+\* quiet run interrupted, so the 426 re-ask asks again quietly.
 WindowSettlesRejectedSync ==
     /\ syncCall = "rejected"
     /\ syncCall' = "none"

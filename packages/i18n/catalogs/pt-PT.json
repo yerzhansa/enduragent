@@ -699,6 +699,40 @@
       "title": "Paleta"
     },
     "preferences": "Preferências",
+    "privacy": {
+      "bot": "O interruptor também abrange o bot do Telegram que esta aplicação executa.",
+      "more": "Lista completa na página de privacidade",
+      "never": {
+        "keys": "Chaves de API, tokens de sessão ou palavras-passe",
+        "messages": "O que tu ou o treinador escrevem",
+        "name": "O teu nome ou email. Não existe nenhuma conta do {{product}}.",
+        "plan": "O teu plano",
+        "title": "Nunca enviado",
+        "training": "As tuas voltas, potência, frequência cardíaca ou outros dados de treino"
+      },
+      "sent": {
+        "checkIn": "Uma vez por dia, mesmo com este interruptor desligado: um sinal com a versão da aplicação, o teu OS e um ID aleatório",
+        "fields": "Com cada um deles: um ID de instalação aleatório, a versão da aplicação, o teu OS e o teu país",
+        "freeModel": "Quando é oferecido um modelo gratuito e quando é usado",
+        "ip": "O teu país vem do teu endereço IP. O nosso servidor lê-o e depois apaga o IP.",
+        "messages": "Quantas mensagens envias, nunca o que dizem",
+        "pages": "Quando a aplicação abre e que páginas abres",
+        "replies": "Para cada resposta do treinador: o fornecedor e o modelo, o tamanho em tokens, quanto tempo demorou e se terminou",
+        "steps": "Quando ligas um fornecedor de IA ou o intervals.icu, inicias uma conversa, crias um plano, aprovas ou rejeitas alterações aos treinos, ou abres a Revisão de atividades",
+        "telegram": "Quando ligas, emparelhas ou removes um bot do Telegram, e que comandos do bot usas, nunca o que escreves a seguir",
+        "title": "O que enviamos"
+      },
+      "title": "Privacidade",
+      "usage": {
+        "managed": "Desligado porque {{variable}} está definida neste computador. Só continua a ser enviado um sinal diário. Altera isto fora do {{product}}.",
+        "managedNoCheckIn": "Desligado porque {{variable}} está definida neste computador. O sinal diário também está desligado ({{checkInVariable}}). Altera isto fora do {{product}}.",
+        "off": "Desligado. Só continua a ser enviado um sinal diário: a versão da aplicação, o teu OS e um ID aleatório.",
+        "offNoCheckIn": "Desligado. O sinal diário também está desligado ({{variable}}).",
+        "on": "Contagens anónimas que nos mostram o que melhorar.",
+        "title": "Partilhar dados de utilização"
+      },
+      "where": "Os dados passam pelo nosso servidor até ao PostHog, nos EUA."
+    },
     "saving": "A guardar…",
     "spend": {
       "amount": "${{amount}}",
@@ -1121,7 +1155,7 @@
       "trainingDataRequired": "Liga {{intervalsLower}} ou importa pelo menos um ficheiro de volta.",
       "unsafeBackend": "A aplicação não consegue guardar essa chave em segurança com o sistema de armazenamento atual."
     },
-    "footerNote": "Tudo fica em {{computer}}.",
+    "footerNote": "Os teus dados de treino ficam em {{computer}}.",
     "heading": "Põe o teu treinador a funcionar antes de conversares",
     "import": {
       "available": "Importação da biblioteca local: {{imported}} importados. {{quarantined}} em quarentena. O treinador tem acesso às atividades e séries de dados.",
@@ -1241,6 +1275,16 @@
         "keeps": "Mantém as tuas voltas em {{computer}}. Desliga aqui quando quiseres ou remove o acesso do {{product}} nas definições do {{intervals}}.",
         "privacy": "Política de privacidade"
       }
+    },
+    "usage": {
+      "details": "O que enviamos",
+      "later": "Podes alterar isto a qualquer momento em Definições › Privacidade.",
+      "managed": "Os dados de utilização estão desligados porque {{variable}} está definida neste computador.",
+      "notice": "O {{product}} envia dados de utilização anónimos, como as páginas que abres, para percebermos o que melhorar. Nunca envia as tuas mensagens, o teu plano, as tuas voltas nem as tuas chaves.",
+      "off": "Os dados de utilização estão desligados. Só continua a ser enviado um sinal diário: a versão da aplicação, o teu OS e um ID aleatório.",
+      "offNoCheckIn": "Os dados de utilização estão desligados. O sinal diário também está desligado ({{variable}}).",
+      "turnOff": "Desligar",
+      "turnOn": "Voltar a ligar"
     }
   },
   "shell": {
@@ -1485,6 +1529,8 @@
       "queueRemoveFailure": "Não foi possível remover essa mensagem guardada. Tenta novamente.",
       "responseFailure": "O treinador não conseguiu responder. Tenta novamente.",
       "responseStopped": "Resposta interrompida. A resposta parcial mantém-se.",
+      "retryAfterPlanCorrection": "Para tentar de novo, termina de rever a tua resposta do Plano.",
+      "retryAfterPlanQuestions": "Para tentar de novo, conclui as perguntas do Plano ou escolhe Mais tarde.",
       "retryMessage": "Tentar enviar a mensagem novamente",
       "savedChoice": "Escolha guardada",
       "working": "O treinador está a trabalhar…",
@@ -1893,6 +1939,17 @@
       },
       "label": "Conversa com o treinador",
       "request": "Pedido ao Plano"
+    },
+    "usage": {
+      "body": "Como as páginas que abres, para percebermos o que melhorar. Nunca as tuas mensagens, o teu plano, as tuas voltas nem as tuas chaves.",
+      "details": "O que enviamos",
+      "later": "Altera isto a qualquer momento em Definições › Privacidade.",
+      "off": "Os dados de utilização estão desligados. Só continua a ser enviado um sinal diário: a versão da aplicação, o teu OS e um ID aleatório.",
+      "offNoCheckIn": "Os dados de utilização estão desligados. O sinal diário também está desligado ({{variable}}).",
+      "ok": "OK",
+      "title": "O {{product}} agora envia dados de utilização anónimos",
+      "turnOff": "Desligar",
+      "undo": "Anular"
     },
     "view": {
       "closeContext": "Fechar",
@@ -2519,7 +2576,9 @@
       "unknownCommand": "Comando desconhecido: {{command}}\n",
       "usageCommandCommandsSetupInteractiveWizard": "Utilização: {{binaryName}} [command]\n\nComandos:\n  {{setup}}                     Assistente interativo para criar o ficheiro de configuração\n  {{version}}                   Mostrar a versão atual\n  {{addSender}}       Autorizar um ID de utilizador do {{telegram}} a interagir com o bot\n  {{removeSender}}    Revogar a autorização de um ID de utilizador do {{telegram}}\n  {{listSenders}}              Mostrar a lista de permissões atual e as sessões candidatas conhecidas\n  (nenhum)                    Iniciar o agente de treino (modo {{telegram}} ou CLI)\n\nOpções:\n  {{help}}                    Mostrar esta mensagem de ajuda",
       "usageUserid": "Utilização: {{binaryName}} {{command}} <userId>",
-      "userId": "  ID de utilizador:      {{capturedId}}"
+      "userId": "  ID de utilizador:      {{capturedId}}",
+      "usageNotice": "{{displayName}} envia dados de utilização anónimos. Nunca o texto do chat nem dados de treino. Desativar: {{telemetryVariable}} ou {{doNotTrackVariable}}",
+      "usagePrivacy": "Dados de utilização: anónimos, nunca o texto do chat nem dados de treino. Desativar: {{telemetryVariable}} ou {{doNotTrackVariable}}. O que enviamos: {{url}}"
     },
     "update": {
       "installing": "A instalar {{package}}...",
@@ -2748,7 +2807,14 @@
       "sent": "Obrigado — recebemos a tua nota.",
       "tooLong": "Mantém a nota em {{limit}} caracteres ou menos. Nada foi enviado.",
       "usage": "Envia /feedback seguido da tua nota. Exemplo: /feedback o ecrã do plano é difícil de ler."
-    }
+    },
+    "usage": {
+      "on": "[usage] Os dados de utilização anónimos estão ativados. Não é enviado texto de mensagens nem dados de treino. Desativar: {{telemetryVariable}} ou {{doNotTrackVariable}}",
+      "off": "[usage] Os dados de utilização estão desativados ({{variable}}). A verificação diária da versão continua ativa.",
+      "offNoCheck": "[usage] Os dados de utilização estão desativados ({{variable}}). A verificação diária da versão também está desativada ({{checkVariable}}).",
+      "ci": "[usage] Os dados de utilização estão desativados na CI."
+    },
+    "welcomeUsage": "Este bot envia dados de utilização anónimos para {{product}}, como o número de mensagens enviadas. Nunca o que escreves, o teu plano ou os teus treinos. Quem gere este bot pode desativá-los."
   },
   "desktop": {
     "credentials": {

@@ -24,6 +24,7 @@ import type {
   SkipCoachDecisionRpcParams,
   SkipCoachDecisionRpcResult,
   TurnEvent,
+  UsageEvent,
 } from "@enduragent/coach-contract";
 import type { AthleteDataReader, PlatformCalendarMutations } from "../athlete-data.js";
 import type { Config } from "../config.js";
@@ -41,6 +42,7 @@ export type LegacyAgentOverrides = {
   readonly calendarMutations?: PlatformCalendarMutations;
   readonly modelTransportDecorator?: ModelTransportDecorator;
   readonly onToolsAssembled?: (names: readonly string[]) => void;
+  readonly onCoachReplyFinished?: (event: UsageEvent) => void;
 } & (
   | { readonly catalog: AcceptedModelCatalogRecord }
   | { readonly models: EngineResolvedModelProfiles }

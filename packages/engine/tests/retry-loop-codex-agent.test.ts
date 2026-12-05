@@ -7,6 +7,7 @@ import { cyclingSport } from "@enduragent/sport-cycling";
 
 import { classifyFailure } from "../../core/src/agent/token-utils.js";
 import { CoachAgent } from "../src/agent/coach-agent.js";
+import { INTER_NOTIFICATION_STALL_MS } from "../src/agent/codex-agent/bridge.js";
 import type { EngineHostPorts } from "../src/host-ports.js";
 import type { Sport } from "../src/sport.js";
 import { baseAgentConfig } from "./helpers/base-agent-config.js";
@@ -266,6 +267,7 @@ describe("retry loop on the codex-agent path", () => {
     "classifies a notification stall as a timeout and interrupts the turn",
     async () => {
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const stallTimers = trackStallTimers();
       try {
         const agent = await setupAgent(["stall"]);
         let finished = false;
@@ -275,9 +277,9 @@ describe("retry loop on the codex-agent path", () => {
         });
 
         for (let attempt = 0; attempt < 4 && !finished; attempt++) {
-          if (!(await waitForTurnStart(agent.codex, READINESS_SPAWNS + attempt, () => finished)))
+          if (!(await waitForArmedStallTimer(agent.codex, stallTimers, attempt, () => finished)))
             break;
-          await vi.advanceTimersByTimeAsync(121_000);
+          await vi.advanceTimersByTimeAsync(INTER_NOTIFICATION_STALL_MS + 1_000);
         }
 
         const outcome = await settled;
@@ -288,6 +290,7 @@ describe("retry loop on the codex-agent path", () => {
         const frames = await agent.codex.readFramesIn(READINESS_SPAWNS);
         expect(frames.some((frame) => frame.method === "turn/interrupt")).toBe(true);
       } finally {
+        stallTimers.restore();
         vi.useRealTimers();
       }
     },
@@ -295,16 +298,64 @@ describe("retry loop on the codex-agent path", () => {
   );
 });
 
-async function waitForTurnStart(
+interface StallTimers {
+  armed(): number;
+  restore(): void;
+}
+
+function trackStallTimers(): StallTimers {
+  const armed = new Set<unknown>();
+  const fakeSetTimeout = globalThis.setTimeout;
+  const fakeClearTimeout = globalThis.clearTimeout;
+  globalThis.setTimeout = ((
+    handler: (...args: unknown[]) => void,
+    delay?: number,
+    ...args: unknown[]
+  ) => {
+    if (delay !== INTER_NOTIFICATION_STALL_MS) return fakeSetTimeout(handler, delay, ...args);
+    const id = fakeSetTimeout(
+      (...handlerArgs: unknown[]) => {
+        armed.delete(id);
+        handler(...handlerArgs);
+      },
+      delay,
+      ...args,
+    );
+    armed.add(id);
+    return id;
+  }) as typeof setTimeout;
+  globalThis.clearTimeout = ((id: Parameters<typeof clearTimeout>[0]) => {
+    armed.delete(id);
+    fakeClearTimeout(id);
+  }) as typeof clearTimeout;
+  return {
+    armed: () => armed.size,
+    restore: () => {
+      globalThis.setTimeout = fakeSetTimeout;
+      globalThis.clearTimeout = fakeClearTimeout;
+    },
+  };
+}
+
+async function waitForArmedStallTimer(
   codex: FakeCodex,
-  index: number,
+  stallTimers: StallTimers,
+  attempt: number,
   finished: () => boolean,
 ): Promise<boolean> {
   for (let poll = 0; poll < 500; poll++) {
     if (finished()) return false;
-    const frames = await codex.readFramesIn(index).catch(() => []);
-    if (frames.some((frame) => frame.method === "turn/start")) return true;
+    if (stallTimers.armed() > 0) return true;
     await sleep(20);
   }
-  throw new Error(`fake codex spawn ${index} never received turn/start`);
+  const spawn = READINESS_SPAWNS + attempt;
+  const frames = await codex.readFramesIn(spawn).catch(() => []);
+  throw new Error(
+    [
+      `attempt ${attempt} never armed the codex stall timer`,
+      `fake codex spawns: ${await codex.spawnCount()}`,
+      `spawn ${spawn} received turn/start: ${frames.some((frame) => frame.method === "turn/start")}`,
+      `pending fake timers: ${vi.getTimerCount()}`,
+    ].join("; "),
+  );
 }

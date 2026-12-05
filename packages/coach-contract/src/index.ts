@@ -33,3 +33,4 @@ export * from "./plan-calendar-ride-detail.js";
 export * from "./plan-calendar-race.js";
 export * from "./plan-workout-guidance.js";
 export * from "./plan-workout-content.js";
+export * from "./usage-events.js";
