@@ -118,17 +118,29 @@ describe("coach timeline repository", () => {
         displayJson: JSON.stringify({ decisionId: "decision-1", turnId: "turn-asking" }),
       }),
       draft("new", 300),
+      draft("decision-0:requested", 50, {
+        kind: "decision-requested",
+        displayJson: JSON.stringify({ decisionId: "decision-0", turnId: "turn-moved-later" }),
+        modelJson: null,
+        modelTokens: 0,
+        source: "migrated",
+      }),
     ]);
     expect((await repository.readModelEntries(0)).map((entry) => entry.id)).toEqual([
       "decision-1:requested",
       "new",
     ]);
     expect((await repository.readModelEntries(2)).map((entry) => entry.id)).toEqual(["new"]);
-    expect((await repository.readTerminalTurnIds()).sort()).toEqual(["new", "old", "turn-asking"]);
-    expect((await repository.readNewestOfKind("decision-requested", 1))?.id).toBe(
+    expect((await repository.readTerminalTurnIds()).sort()).toEqual([
+      "new",
+      "old",
+      "turn-asking",
+      "turn-moved-later",
+    ]);
+    expect((await repository.readNewestModelEntryOfKind("decision-requested", 1))?.id).toBe(
       "decision-1:requested",
     );
-    expect(await repository.readNewestOfKind("decision-requested", 3)).toBeUndefined();
+    expect(await repository.readNewestModelEntryOfKind("decision-requested", 3)).toBeUndefined();
   });
 
   it("refuses an entry whose model tokens have no model content", async () => {

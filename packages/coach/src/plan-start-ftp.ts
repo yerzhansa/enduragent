@@ -1,8 +1,4 @@
-import {
-  PlanCreationFtpChoiceSchema,
-  type PlanCalendarStartFtp,
-  type PlanCalendarStartFtpFailure,
-} from "@enduragent/coach-contract";
+import type { PlanCalendarStartFtp, PlanCalendarStartFtpFailure } from "@enduragent/coach-contract";
 import {
   readWeekDelivery,
   writeIfUnchanged,
@@ -11,6 +7,7 @@ import {
 import { createPlanCalendarMirrorRepository } from "@enduragent/kernel/planning";
 import type { SqlStore } from "@enduragent/kernel/store";
 import { z } from "zod";
+import { snapshotFtpChoiceOf } from "./draft-limits.js";
 import {
   icuFailureKind,
   signInMayNotChangeSettings,
@@ -41,8 +38,6 @@ export interface PlanStartFtpAttempt {
   readonly record: () => Promise<void>;
 }
 
-const RevisionSchema = z.object({ answeredSummaries: z.array(z.object({ answer: z.unknown() })) });
-const FtpAnswerSchema = z.object({ kind: z.literal("ftp"), ftp: PlanCreationFtpChoiceSchema });
 const OutcomeRowSchema = z.discriminatedUnion("outcome", [
   z.object({
     outcome: z.enum(["attempted", "written", "icu-has"]),
@@ -52,16 +47,12 @@ const OutcomeRowSchema = z.discriminatedUnion("outcome", [
 ]);
 
 export function startChoiceOf(snapshot: unknown): PlanStartFtpChoice | null {
-  const revision = RevisionSchema.safeParse(snapshot);
-  const answer = (revision.success ? revision.data.answeredSummaries : []).flatMap((summary) => {
-    const parsed = FtpAnswerSchema.safeParse(summary.answer);
-    return parsed.success ? [parsed.data] : [];
-  })[0];
-  switch (answer?.ftp.kind) {
+  const choice = snapshotFtpChoiceOf(snapshot);
+  switch (choice?.kind) {
     case "eftp":
-      return { watts: answer.ftp.watts, basis: "plan-estimate" };
+      return { watts: choice.watts, basis: "plan-estimate" };
     case "typed":
-      return { watts: answer.ftp.watts, basis: "plan-typed" };
+      return { watts: choice.watts, basis: "plan-typed" };
     default:
       return null;
   }

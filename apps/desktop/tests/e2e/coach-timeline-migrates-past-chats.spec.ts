@@ -72,11 +72,22 @@ test("past chats move into one coach timeline with only the current segment in c
       nodes.map((node) => `${node.getAttribute("data-variant")}: ${node.textContent ?? ""}`),
     );
   await testInfo.attach("separators", { body: separators.join("\n"), contentType: "text/plain" });
+  const firstDay = await page.evaluate(
+    () =>
+      (window as unknown as { enduragentAuth: { platform: { firstDayOfWeek: number } } })
+        .enduragentAuth.platform.firstDayOfWeek,
+  );
+  const regionWeeks: Record<number, readonly [string, string]> = {
+    1: ["2–8 Mar", "9–15 Mar"],
+    7: ["1–7 Mar", "8–14 Mar"],
+  };
+  const weeks = regionWeeks[firstDay];
+  expect(weeks, `region weeks starting on weekday ${firstDay} have expected labels`).toBeDefined();
   expect(separators).toEqual([
-    "week: 2–8 MarNo Plan",
+    `week: ${weeks?.[0]}No Plan`,
     "day: Mon 2 Mar 1998",
     "day: Tue 3 Mar 1998",
-    "week: 9–15 MarNo Plan",
+    `week: ${weeks?.[1]}No Plan`,
     "day: Tue 10 Mar 1998",
     "day: Wed 11 Mar 1998",
     "day: Thu 12 Mar 1998",

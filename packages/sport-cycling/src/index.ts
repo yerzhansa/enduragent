@@ -88,5 +88,12 @@ export type {
   CreationDraftResult,
 } from "./creation-draft-builder.js";
 
+export {
+  limitsOfAnswers,
+  type CreationAvailability,
+  type CreationLimitAnswers,
+  type CreationLimitRule,
+  type CreationLimits,
+} from "./creation-limits.js";
 export { readTodayChoice, type TodayChoice } from "./today-choice.js";
 export type { CommitmentRule } from "./commitments.js";
