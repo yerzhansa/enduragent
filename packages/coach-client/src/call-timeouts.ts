@@ -32,6 +32,7 @@ export const COACH_RPC_CALL_TIMEOUT_MS: Record<CoachRpcMethodName, number> = {
   deleteArchivedConversation: 30_000,
   getArchivedTranscriptPage: 30_000,
   getTimelinePage: 30_000,
+  getConversationHistory: 30_000,
   deleteConversationHistory: 120_000,
   getConversationMigration: 30_000,
   retryConversationMigration: 11 * 60_000,

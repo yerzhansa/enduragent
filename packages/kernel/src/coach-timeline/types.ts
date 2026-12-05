@@ -36,6 +36,10 @@ export interface CoachTimelineEntry extends CoachTimelineEntryDraft {
   readonly seq: number;
 }
 
+export interface CoachTimelineHistorySummary {
+  readonly messages: number;
+  readonly firstLocalDay: string | null;
+}
 export interface CoachTimelinePosition {
   readonly seq: number;
   readonly occurredAtMs: number;
@@ -115,6 +119,7 @@ export interface CoachTimelineRepository {
   ): Promise<CoachTimelineEntry[]>;
   readTerminalTurnIds(): Promise<string[]>;
   countVisibleEntries(): Promise<number>;
+  readHistorySummary(): Promise<CoachTimelineHistorySummary>;
   countEntriesOfKinds(
     kinds: readonly CoachTimelineEntryKind[],
     source: CoachTimelineEntrySource,
