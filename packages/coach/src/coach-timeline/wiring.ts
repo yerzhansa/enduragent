@@ -35,7 +35,7 @@ export interface CoachTimelineWiringInput extends ConversationCleanups {
   readonly store: CoachTimelineStore;
   readonly timezone: () => string;
   readonly now: () => number;
-  readonly logger: Pick<SubsystemLogger, "info">;
+  readonly logger: Pick<SubsystemLogger, "debug">;
 }
 
 export interface CoachTimelineWiring {
@@ -113,7 +113,7 @@ export async function openCoachTimeline(
       const state = await runImport();
       await resumePendingErasure(erasure);
       await removeExpiredLegacyFiles({ root: input.root, platform, repository, now: input.now });
-      input.logger.info("coach_timeline_search_ready", { ...(await search.support()) });
+      input.logger.debug("coach_timeline_search_ready", { ...(await search.support()) });
       return state;
     },
     operations: {
