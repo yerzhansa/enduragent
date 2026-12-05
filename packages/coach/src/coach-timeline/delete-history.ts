@@ -5,6 +5,7 @@ import type {
 import { removeCompactionSummaries } from "@enduragent/core";
 import { dayStartInTZ, todayInTZ } from "@enduragent/engine/sport";
 import type {
+  CoachTimelineEntry,
   CoachTimelineErasure,
   CoachTimelineRepository,
   SqlStore,
@@ -12,9 +13,15 @@ import type {
 import type { PlanningRequestSourceCleanupTarget } from "../planning-request-source-cleanup.js";
 import type { CoachTimelineMigrationState } from "./importer.js";
 import { deleteLegacyDesktopFiles } from "./legacy-files.js";
-import { TIMELINE_CHAT_ID } from "./records.js";
+import { decisionEntryId, TIMELINE_CHAT_ID } from "./records.js";
 
 const ID_BATCH = 200;
+const DECISION_SETTLING_KINDS = [
+  "decision-answered",
+  "decision-skipped",
+  "decision-abandoned",
+  "decision-continuation-completed",
+] as const;
 const BUSY = { schemaVersion: 1, status: "busy" } as const;
 const MIGRATION_INCOMPLETE = { schemaVersion: 1, status: "migration-incomplete" } as const;
 
@@ -53,6 +60,27 @@ export function erasureCutoffMs(
 ): number {
   if (scope === "everything") return Number.MAX_SAFE_INTEGER;
   return dayStartInTZ(shiftDay(todayInTZ(timezone, new Date(nowMs)), scope), timezone);
+}
+
+function decisionIdOf(entry: CoachTimelineEntry): string {
+  return (JSON.parse(entry.displayJson) as { readonly decisionId: string }).decisionId;
+}
+
+async function cutBeforeSplitDecisions(
+  repository: CoachTimelineRepository,
+  cutoffMs: number,
+): Promise<number> {
+  const settling = await repository.readEntriesFrom(1, DECISION_SETTLING_KINDS);
+  let cut = cutoffMs;
+  for (;;) {
+    const kept = settling.filter((entry) => entry.occurredAtMs >= cut);
+    const requests = await repository.readEntriesById(
+      kept.map((entry) => decisionEntryId(decisionIdOf(entry), "requested")),
+    );
+    const split = requests.filter((request) => request.occurredAtMs < cut);
+    if (split.length === 0) return cut;
+    cut = Math.min(...split.map((request) => request.occurredAtMs));
+  }
 }
 
 function chunks<T>(items: readonly T[]): T[][] {
@@ -137,7 +165,10 @@ export async function deleteConversationHistory(
     if ((await deps.queuedMessages()) > 0) return BUSY;
     const nowMs = deps.now();
     const erasure = await deps.repository.recordErasure({
-      beforeMs: erasureCutoffMs(scope, nowMs, deps.timezone()),
+      beforeMs: await cutBeforeSplitDecisions(
+        deps.repository,
+        erasureCutoffMs(scope, nowMs, deps.timezone()),
+      ),
       scope,
       erasedAtMs: nowMs,
     });
