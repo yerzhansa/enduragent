@@ -414,7 +414,7 @@
     "packages/coach-contract/src/rpc.ts": 2363,
     "packages/coach/src/composition.ts": 1781,
     "packages/coach/src/daemon/handshake.ts": 867,
-    "packages/coach/src/daemon/rpc-server.ts": 2113,
+    "packages/coach/src/daemon/rpc-server.ts": 2111,
     "packages/coach/src/desktop-telegram-controller.ts": 1060,
     "packages/coach/src/enduragent.ts": 2574,
     "packages/coach/src/plan-change-operations.ts": 963,
