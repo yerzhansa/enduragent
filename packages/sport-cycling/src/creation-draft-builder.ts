@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import type { CommitmentRule } from "./commitments.js";
 import {
   defaultStart,
   draftFtp,
@@ -16,7 +15,6 @@ import {
   weekSessions,
 } from "./creation-week-sessions.js";
 import {
-  limitsOfAnswers,
   rulesFor,
   type CreationAvailability,
   type CreationLimitRule,
@@ -38,45 +36,6 @@ import {
   inclusiveCivilDays,
   weekdayForDateKey,
 } from "@enduragent/kernel/planning";
-
-export interface CreationDraftInput {
-  answers: {
-    goal:
-      | { kind: "fitness"; outcome?: string; weeks: 4 | 8 | 12 | 16 }
-      | { kind: "event"; name: string; date: string };
-    availability:
-      | {
-          mode: "fixed";
-          weeklyHoursLimit: number;
-          longestWorkoutHours: number;
-          usableWeekdays: readonly number[];
-        }
-      | { mode: "flexible"; weeklyHoursLimit: number; longestWorkoutHours: number };
-    startTiming: { kind: "as-soon-as-possible" } | { kind: "earliest"; date: string };
-    restriction:
-      | { kind: "none" }
-      | { kind: "no-training" | "no-hard-training"; endDate?: string }
-      | { kind: "max-duration"; hours: number; endDate?: string };
-    commitments:
-      | { kind: "none" }
-      | {
-          kind: "interpreted";
-          text: string;
-          rules: readonly CommitmentRule[];
-          status: "confirmed" | "clarify";
-        };
-    baseline: "regular" | "occasional" | "starting-again";
-    success:
-      | { kind: "fitness-choice"; choice: "train-consistently" | "climb-stronger" | "ride-farther" }
-      | { kind: "event-finish"; choice: "finish-comfortably" | "finish-fast" | "race-for-result" }
-      | { kind: "authored"; text: string };
-    ftp?:
-      | { kind: "eftp" | "typed"; watts: number }
-      | { kind: "test-first" | "by-feel" | "intervals-ftp" };
-  };
-  today: string;
-  ftp: number | null;
-}
 
 export interface SupportingEvent {
   id: string;
@@ -111,7 +70,7 @@ interface DraftWeek {
 export interface CreationDraft {
   kind: "draft";
   supportingEvents?: SupportingEvent[];
-  goal: CreationDraftInput["answers"]["goal"] | CreationBuildInput["goal"];
+  goal: { kind: "fitness"; outcome?: string; weeks: 4 | 8 | 12 | 16 } | CreationBuildInput["goal"];
   mode: "fixed" | "flexible";
   start: string;
   end: string;
@@ -130,10 +89,6 @@ export interface CreationDraft {
 type NoWorkouts = { kind: "no-workouts"; explanation: string };
 export type CreationDraftResult = CreationDraft | NoWorkouts;
 
-export type FtpTestPlacement =
-  | { readonly kind: "placed"; readonly date: string }
-  | { readonly kind: "none"; readonly reason: "restriction" | "race-window" | "no-time" };
-
 const guidance = "Use comfortable perceived effort or your known heart-rate guidance";
 const GROUP_RIDE_GUIDANCE = "Ride with your group at the effort you confirmed";
 const BUILDER_ID = "cycling-creation-draft";
@@ -143,7 +98,7 @@ const NO_FIT =
 type FixedRide = Extract<CreationLimitRule, { kind: "fixed-ride" }>;
 
 interface StartFrom {
-  readonly earliest: string | null;
+  readonly earliest: string;
   readonly today: string;
   readonly eventDate: string | null;
   readonly availability: CreationAvailability;
@@ -178,8 +133,6 @@ interface DraftBody {
 export function isHardKind(kind: DraftWorkout["kind"]): boolean {
   return kind === "hard" || kind === "ftp-test";
 }
-
-export { civilText, rulesFor };
 
 type DayRuleOf = (key: number) => DayRule;
 
@@ -232,25 +185,9 @@ export function pickedStart(picked: string, today: string, eventDate: string | n
   return eventDate !== null && moved > eventDate ? today : moved;
 }
 
-export function creationStart(input: CreationDraftInput): string | null {
-  return startUnder(legacyStartFrom(input), limitsOfAnswers(input.answers));
-}
-
-function legacyStartFrom(input: CreationDraftInput): StartFrom {
-  const { answers } = input;
-  return {
-    earliest: answers.startTiming.kind === "earliest" ? answers.startTiming.date : null,
-    today: input.today,
-    eventDate: answers.goal.kind === "event" ? answers.goal.date : null,
-    availability: answers.availability,
-  };
-}
-
 function startUnder(from: StartFrom, limits: CreationLimits): string | null {
   const { availability } = from;
-  const earliestKey = dateKeyFromText(
-    from.earliest === null ? from.today : pickedStart(from.earliest, from.today, from.eventDate),
-  );
+  const earliestKey = dateKeyFromText(pickedStart(from.earliest, from.today, from.eventDate));
   for (let offset = 0; offset < 370; offset++) {
     const date = addCivilDays(earliestKey, offset);
     if (
@@ -258,47 +195,13 @@ function startUnder(from: StartFrom, limits: CreationLimits): string | null {
         availability.usableWeekdays.includes(weekdayForDateKey(date) || 7)) &&
       !rulesFor(limits, date).unavailable
     ) {
-      return civilText(
-        from.earliest === null ? date : addCivilDays(earliestKey, Math.floor(offset / 7) * 7),
-      );
+      return civilText(addCivilDays(earliestKey, Math.floor(offset / 7) * 7));
     }
   }
   return null;
 }
 
-export function buildCreationDraft(
-  input: CreationDraftInput | CreationBuildInput,
-): CreationDraftResult {
-  if (!("answers" in input)) return draftFromInput(input);
-  const { goal } = input.answers;
-  return legacyDraft(
-    input,
-    goal.kind === "event" ? raceWindowStartKey(goal.date) : Number.POSITIVE_INFINITY,
-  );
-}
-
-function legacyDraft(input: CreationDraftInput, testBefore: number): CreationDraftResult {
-  const { answers } = input;
-  const limits = limitsOfAnswers(answers);
-  const span = planSpan(answers.goal, startUnder(legacyStartFrom(input), limits));
-  if (span.kind !== "span") return span;
-  const body = draftBody({
-    span,
-    periods: creationPeriodization(answers, span.weekCount, span.race !== null),
-    limits,
-    testFirst: answers.ftp?.kind === "test-first",
-    testBefore,
-  });
-  if (body.kind !== "body") return body;
-  return sealed(
-    span,
-    { goal: answers.goal, mode: answers.availability.mode, ftp: null, builderVersion: "5" },
-    body,
-    digest(input),
-  );
-}
-
-function draftFromInput(input: CreationBuildInput): CreationDraftResult {
+export function buildCreationDraft(input: CreationBuildInput): CreationDraftResult {
   const { goal, week, overrides } = input;
   const limits: CreationLimits = { availability: week, rules: input.limits.rules };
   const eventDate = goal.kind === "event" ? goal.date : null;
@@ -309,12 +212,7 @@ function draftFromInput(input: CreationBuildInput): CreationDraftResult {
   );
   if (span.kind !== "span") return span;
   const focus = goal.kind === "focus" ? goal.focus : undefined;
-  const periods = creationPeriodization(
-    { availability: week, baseline: week.baseline },
-    span.weekCount,
-    span.race !== null,
-    focus,
-  );
+  const periods = creationPeriodization(week, span.weekCount, span.race !== null, focus);
   const body = draftBody({
     span,
     periods,
@@ -343,7 +241,7 @@ function draftFromInput(input: CreationBuildInput): CreationDraftResult {
   );
 }
 
-function planSpan(goal: CreationDraft["goal"], start: string | null): PlanSpan | NoWorkouts {
+function planSpan(goal: CreationBuildInput["goal"], start: string | null): PlanSpan | NoWorkouts {
   if (start === null) return { kind: "no-workouts", explanation: NO_FIT };
   const startKey = dateKeyFromText(start);
   if (goal.kind === "event" && dateKeyFromText(goal.date) < startKey)
@@ -610,36 +508,4 @@ function ftpTestWorkout(number: number, key: number, pinned: boolean): DraftWork
     guidance,
     ...(content === undefined ? {} : { content }),
   };
-}
-
-function placedTestDate(built: CreationDraftResult): string | null {
-  return built.kind === "draft"
-    ? (built.weeks.flatMap((week) => week.workouts).find((workout) => workout.kind === "ftp-test")
-        ?.date ?? null)
-    : null;
-}
-
-export function ftpTestPlacement(input: CreationDraftInput): FtpTestPlacement {
-  const { goal, restriction } = input.answers;
-  const testFirst: CreationDraftInput = {
-    ...input,
-    answers: { ...input.answers, ftp: { kind: "test-first" } },
-  };
-  const built = buildCreationDraft(testFirst);
-  const date = placedTestDate(built);
-  if (date !== null) return { kind: "placed", date };
-  const coversPlan =
-    restriction.kind === "no-hard-training" &&
-    (restriction.endDate === undefined ||
-      (built.kind === "draft" &&
-        restriction.endDate >=
-          (goal.kind === "event" && goal.date <= built.end
-            ? civilText(addCivilDays(dateKeyFromText(goal.date), -1))
-            : built.end)));
-  if (coversPlan) return { kind: "none", reason: "restriction" };
-  const beforeEvent =
-    goal.kind === "event"
-      ? placedTestDate(legacyDraft(testFirst, dateKeyFromText(goal.date)))
-      : null;
-  return { kind: "none", reason: beforeEvent === null ? "no-time" : "race-window" };
 }
