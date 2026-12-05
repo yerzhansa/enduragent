@@ -126,7 +126,8 @@ export type ChatAction =
   | { readonly type: "enqueue"; readonly id: string; readonly text: string }
   | { readonly type: "remove-queued"; readonly id: string }
   | { readonly type: "dequeue-group" }
-  | { readonly type: "announce"; readonly announcement: string | null };
+  | { readonly type: "announce"; readonly announcement: string | null }
+  | { readonly type: "history-erased" };
 
 function current(state: ChatState, requestKey: number): ActiveTurn | null {
   return state.activeTurn?.requestKey === requestKey ? state.activeTurn : null;
@@ -522,6 +523,10 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
             ...state,
             session: { ...state.session, announcement: action.announcement },
           };
+    case "history-erased":
+      return state.status !== "idle" || state.retryRequired != null || state.activeTurn?.error
+        ? state
+        : { ...state, progress: null, activeTurn: null, messages: [] };
     default:
       return assertNever(action);
   }

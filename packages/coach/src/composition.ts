@@ -139,6 +139,7 @@ import {
   type StoreRuntimeOptions,
 } from "./store-runtime.js";
 import { createCoachOperations, type CoachOperationsDependencies } from "./operations.js";
+import { openCoachTimeline } from "./coach-timeline/wiring.js";
 import { createSpendMeterService, type SpendMeterService } from "./spend-meter.js";
 import { createTrainingExportService } from "./training-export.js";
 import { createPlanCalendarOperations, dateKeyOfMsIn } from "./plan-calendar-operations.js";
@@ -158,7 +159,7 @@ import { createManagedWorkoutReader } from "@enduragent/sport-cycling/workout-im
 import { createPersistentOpenRouterModelMetadataCache } from "./openrouter-model-metadata-cache.js";
 import { createDocumentMediaAttachmentOperations } from "./document-media-attachment-operations.js";
 import { createAttachmentComposerOperations } from "./attachment-composer-operations.js";
-import { createPlanningReadService } from "./planning-read-service.js";
+import { coachPlanningRead, createPlanningReadService } from "./planning-read-service.js";
 import { createPlanningRequestDeliveryService } from "./planning-request-delivery.js";
 import { createPlanningRequestSourceCleanup } from "./planning-request-source-cleanup.js";
 import { sameHome } from "./same-home.js";
@@ -837,12 +838,6 @@ export async function createLocalCoachComposition(
       runExclusive: (work) => runtime.runExclusive(work),
       now,
       observe: observeAttachment,
-      beforeConversationCleanup: async (conversationId) => {
-        if (cleanupPlanningRequestSources === undefined) {
-          throw new Error("Planning request source cleanup is unavailable.");
-        }
-        await cleanupPlanningRequestSources(conversationId);
-      },
       onAdmitted: async (admitted) => {
         observeAttachment({
           operation: "admission",
@@ -902,9 +897,7 @@ export async function createLocalCoachComposition(
     );
     const resolveAttachmentCapabilities = () => {
       const projected = currentEngineConfig;
-      if (projected === undefined) {
-        throw new Error("runtime bundle has not started");
-      }
+      if (projected === undefined) throw new Error("runtime bundle has not started");
       return createAttachmentCapabilityResolver({
         openRouterCache: openRouterModelMetadata,
         metadataMaxAgeMs: CHAT_ATTACHMENT_LIMITS.capabilityMetadataMaxAgeMs,
@@ -949,6 +942,17 @@ export async function createLocalCoachComposition(
       calendarTimeZone: () => resolveUserTimezone(approvedConfig().session.timezone),
       droppedActivitiesSource: () => runtime.currentDroppedActivities(),
     });
+    const timeline = await openCoachTimeline({
+      withChatStore: (work) => reconfigurable.withChatStore(work),
+      planningCleanup: () => cleanupPlanningRequestSources,
+      attachmentCleanup: (id, ids) => attachmentOperations.cleanupAttachments(id, ids),
+      root: input.home.root,
+      platform: dependencies.platform,
+      store: input.context.store,
+      timezone: () => resolveUserTimezone(approvedConfig().session.timezone),
+      now,
+      logger,
+    });
     const buildBundle = async (
       config: Config,
       catalog: AcceptedModelCatalogRecord = catalogForRebuild(),
@@ -968,10 +972,11 @@ export async function createLocalCoachComposition(
         ...desktop.legacyPlanGates(legacyWriterFence),
       });
       await memory.refreshPlanReadGate?.();
-      const conversationStore = createConversationStore(
-        input.home.root,
-        config.session.resetArchiveRetentionDays,
-        { platform: dependencies.platform },
+      const conversationStore = timeline.route(
+        createConversationStore(input.home.root, config.session.resetArchiveRetentionDays, {
+          platform: dependencies.platform,
+          terminalTurnIds: timeline.terminalTurnIds,
+        }),
       );
       const planningReadService = createPlanningReadService({
         store: input.context.store,
@@ -1090,9 +1095,8 @@ export async function createLocalCoachComposition(
         },
         transcriptWriter: conversationStore,
         coachDecisions: conversationStore,
-        planningRead: {
-          getPlanningReadModel: () => planningReadService.getPlanningReadModel({}),
-        },
+        planningRead: coachPlanningRead(planningReadService),
+        conversationSearch: timeline.conversationSearch,
         planCreation: desktop.planCreationPort(planCreationOperations, randomUUID),
         secrets: { resolve: resolveSecretRef },
         platform: {
@@ -1511,29 +1515,6 @@ export async function createLocalCoachComposition(
         intervalsCredentials: options.liveIntervals,
         historyNewestDate: () => referencePlan(approvedConfig()).window.newest,
         calendarTimeZone: () => resolveUserTimezone(approvedConfig().session.timezone),
-        readTranscriptPage: (request) => reconfigurable.getTranscriptPage(request),
-        readArchivedConversations: (request) => reconfigurable.listArchivedConversations(request),
-        readArchivedTranscriptPage: (request) => reconfigurable.getArchivedTranscriptPage(request),
-        deleteArchivedConversation: ({ boundaryRef }) =>
-          reconfigurable.withChatStore(async (chatStore) => {
-            const manifest = chatStore.inspectArchivedConversation("desktop", boundaryRef);
-            if (manifest === null) {
-              return { schemaVersion: 1, status: "not-found" };
-            }
-            if (cleanupPlanningRequestSources === undefined) {
-              throw new Error("Planning request source cleanup is unavailable.");
-            }
-            await cleanupPlanningRequestSources("desktop", {
-              messageIds: manifest.turnIds,
-              attachmentIds: manifest.attachmentIds,
-            });
-            await attachmentOperations.cleanupAttachments("desktop", manifest.attachmentIds);
-            const deleted = chatStore.finalizeArchivedConversationDeletion("desktop", manifest);
-            return {
-              schemaVersion: 1,
-              status: deleted ? "deleted" : "not-found",
-            };
-          }),
         applyRuntimeConfig,
         verifyIntervalsCredential,
         intervalsVerificationPending,
@@ -1635,8 +1616,10 @@ export async function createLocalCoachComposition(
       requests: planningRequestRepository,
       readPlanCreationCard: planCreationOperations.readCard,
     });
+    await timeline.start();
     const operations = {
       ...coachOperations,
+      ...timeline.operations,
       admitChatAttachment: async (request) => {
         const startedAt = now();
         const result = await attachmentOperations.admit(request);
@@ -1765,6 +1748,7 @@ export async function createLocalCoachComposition(
           await attempt(() => dependencies.closeHostAdapters?.());
           await attempt(() => reference.scheduler.stop());
           await attempt(() => drain.close());
+          await attempt(() => timeline.stop());
           await attempt(async () => reconfigurable.engine.settle?.());
           await attempt(() => runtime.close());
           await Promise.allSettled([initialRefreshPromise]);

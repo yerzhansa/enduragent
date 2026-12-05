@@ -1,0 +1,4 @@
+{"role":"user","content":"Hello coach.\nCurrent time: Monday, January 4th, 1999 - 08:00 (Europe/Madrid) / 1999-01-04 07:00 UTC","ts":"1999-01-04T07:00:00.000Z"}
+{"role":"assistant","content":"Hello, tell me about your riding.","ts":"1999-01-04T07:00:00.000Z","templateHash":"fixture-template","assembledHash":"fixture-assembled","provider":"fixture-provider","model":"fixture-model","lineageVersion":"1"}
+{"role":"user","content":"Three rides a week, mostly hills.\nCurrent time: Monday, January 4th, 1999 - 08:05 (Europe/Madrid) / 1999-01-04 07:05 UTC","ts":"1999-01-04T07:05:00.000Z"}
+{"role":"assistant","content":"Good base. We will add one long ride.","ts":"1999-01-04T07:05:00.000Z","templateHash":"fixture-template","assembledHash":"fixture-assembled","provider":"fixture-provider","model":"fixture-model","lineageVersion":"1"}

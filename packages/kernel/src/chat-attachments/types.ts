@@ -176,7 +176,6 @@ export interface ChatAttachmentRepository {
     readonly attachmentIds: readonly string[];
     readonly removedObjectIds: readonly string[];
   }): Promise<void>;
-  cleanupConversation(conversationId: string): Promise<readonly ChatAttachmentObjectRow[]>;
   hasObject(objectId: string): Promise<boolean>;
   deleteFailedObject(objectId: string): Promise<void>;
 }

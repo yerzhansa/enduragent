@@ -264,7 +264,7 @@ describe("trim-path compaction guard", () => {
     expect(await agent.chat("trim-partial", "hello")).toBe("final-reply");
 
     expect(summaries).toBeGreaterThan(1);
-    const request = JSON.stringify(complete.mock.calls.at(-1)?.[0].messages);
+    const request = JSON.stringify(complete.mock.calls.at(-1)?.[0]);
     expect(request).toContain("Goal: finish the mountain ride.");
     expect(request).toContain("Correction: no Tuesday training.");
     expect(request).toContain("Protect the knee.");
@@ -318,7 +318,7 @@ describe("trim-path compaction guard", () => {
 
     expect(requests).toBe(2);
     expect(summaries).toBeGreaterThan(1);
-    const request = JSON.stringify(complete.mock.calls.at(-1)?.[0].messages);
+    const request = JSON.stringify(complete.mock.calls.at(-1)?.[0]);
     expect(request).toContain("Goal: finish the mountain ride.");
     expect(request).toContain("Correction: no Tuesday training.");
     expect(request).toContain("Protect the knee.");

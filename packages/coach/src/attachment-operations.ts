@@ -44,7 +44,6 @@ export interface ManagedChatAttachmentOperations {
   retryDraftAttachment(conversationId: string, attachmentId: string): Promise<void>;
   clearDraft(conversationId: string): Promise<void>;
   cleanupAttachments(conversationId: string, attachmentIds: readonly string[]): Promise<void>;
-  cleanupConversation(conversationId: string): Promise<void>;
   reconcile(): Promise<void>;
 }
 
@@ -58,7 +57,6 @@ export interface ManagedChatAttachmentOperationsInput {
     readonly attachment: ChatAttachmentRow;
     readonly object: ChatAttachmentObjectRow;
   }) => Promise<void>;
-  readonly beforeConversationCleanup?: (conversationId: string) => Promise<void>;
   readonly observe?: (input: AttachmentObservation) => void;
 }
 
@@ -96,6 +94,10 @@ export function createManagedChatAttachmentOperations(
 ): ManagedChatAttachmentOperations {
   const now = input.now ?? Date.now;
   const randomId = input.randomId ?? randomUUID;
+  const observeFailure =
+    (operation: AttachmentObservation["operation"], kind: AttachmentObservation["kind"]) =>
+    (): void =>
+      input.observe?.({ operation, kind, result: "failed" });
 
   const operations: ManagedChatAttachmentOperations = {
     async admit(request) {
@@ -171,7 +173,7 @@ export function createManagedChatAttachmentOperations(
                   : "storage_write_failed",
                 now(),
               )
-              .catch(() => {});
+              .catch(observeFailure("cleanup", source.kind));
             if (error instanceof ManagedAttachmentSourceError) {
               return rejected(request, source.displayName, error.reason);
             }
@@ -212,8 +214,10 @@ export function createManagedChatAttachmentOperations(
           if (reservation.kind === "reserved") {
             await input.repository
               .failObject(object.id, "metadata_commit_failed", now())
-              .catch(() => {});
-            await input.objects.removeObject(object.relative_path).catch(() => {});
+              .catch(observeFailure("cleanup", source.kind));
+            await input.objects
+              .removeObject(object.relative_path)
+              .catch(observeFailure("cleanup", source.kind));
           }
           return AttachmentAdmissionReadModelSchema.parse({
             selectionId: request.selectionId,
@@ -225,7 +229,9 @@ export function createManagedChatAttachmentOperations(
         }
         const durableObject = await input.repository.readObject(object.id);
         if (durableObject !== undefined) {
-          await input.onAdmitted?.({ attachment, object: durableObject }).catch(() => {});
+          await input
+            .onAdmitted?.({ attachment, object: durableObject })
+            .catch(observeFailure("preprocess", source.kind));
         }
         return AttachmentAdmissionReadModelSchema.parse({
           selectionId: request.selectionId,
@@ -267,7 +273,9 @@ export function createManagedChatAttachmentOperations(
         };
         return await operations.admit(request);
       } finally {
-        await input.objects.removeStagedSource(staged.sourcePath).catch(() => {});
+        await input.objects
+          .removeStagedSource(staged.sourcePath)
+          .catch(observeFailure("cleanup", "unknown"));
       }
     },
 
@@ -361,33 +369,6 @@ export function createManagedChatAttachmentOperations(
             removedObjectIds: objects.map((object) => object.id),
           });
           return attachmentIds.length;
-        });
-        input.observe?.({
-          operation: "cleanup",
-          kind: "unknown",
-          result: "succeeded",
-          count,
-          durationMs: now() - startedAt,
-        });
-      } catch (error) {
-        input.observe?.({
-          operation: "cleanup",
-          kind: "unknown",
-          result: "failed",
-          durationMs: now() - startedAt,
-        });
-        throw error;
-      }
-    },
-
-    async cleanupConversation(conversationId) {
-      const startedAt = now();
-      try {
-        const count = await input.runExclusive(async () => {
-          await input.beforeConversationCleanup?.(conversationId);
-          const objects = await input.repository.cleanupConversation(conversationId);
-          for (const object of objects) await input.objects.removeObject(object.relative_path);
-          return objects.length;
         });
         input.observe?.({
           operation: "cleanup",

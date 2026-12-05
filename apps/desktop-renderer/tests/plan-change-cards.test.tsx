@@ -85,7 +85,12 @@ function stubActions(): ChatActions {
     retry: vi.fn(),
     discardRetry: vi.fn(),
     loadEarlier: vi.fn(),
+    loadLater: vi.fn(),
+    loadTimelineWindow: vi.fn(),
+    searchTimeline: vi.fn(),
+    listTimelineDays: vi.fn(),
     retryHydration: vi.fn(),
+    retryMigration: vi.fn(),
     retryDecision: vi.fn(),
     retryFirstSync: vi.fn(),
     openOpenRouterCredits: vi.fn(),
@@ -815,24 +820,29 @@ describe("Plan Change cards", () => {
       hydration: {
         status: "ready",
         hasEarlier: false,
+        hasLater: false,
         revision: 1,
         change: "initial",
-        entries: [
+        items: [
           {
-            kind: "turn",
+            kind: "turn" as const,
             turnId: "before",
             completedAt: new Date(beforeTime).toISOString(),
             athleteText: "Earlier question",
             coachText: "Earlier coaching",
           },
           {
-            kind: "turn",
+            kind: "turn" as const,
             turnId: "later",
             completedAt: new Date(afterTime).toISOString(),
             athleteText: "Test the connection",
             coachText: "Test received. Everything is working.",
           },
-        ],
+        ].map((entry, index) => ({
+          seq: index + 1,
+          localDay: entry.completedAt.slice(0, 10),
+          entry,
+        })),
       },
     });
     setChanges([

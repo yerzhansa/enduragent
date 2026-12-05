@@ -14,6 +14,7 @@ import { resolveUserTimezone } from "@enduragent/engine/sport";
 import {
   createCanonicalActivityReader,
   createPhysicalRequestLedger,
+  createTrainingHistoryReader,
   type CanonicalActivityReader,
   type PhysicalRequestCounts,
   type PhysicalRequestLedger,
@@ -216,6 +217,10 @@ export class StoreRuntime {
         return report === undefined ? undefined : laneStanding(report.wellness);
       },
       canonicalActivities: this.canonicalActivities,
+      trainingHistory: {
+        readWindow: (input) =>
+          createTrainingHistoryReader(this.canonicalActivityAccess().store).readWindow(input),
+      },
       clockNow: () => this.dependencies.now().getTime(),
     });
   }

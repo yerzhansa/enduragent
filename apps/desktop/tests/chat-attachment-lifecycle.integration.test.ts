@@ -13,7 +13,6 @@ import {
 import {
   Memory,
   classifyFailure,
-  createConversationStore,
   createMissingPlatformCalendarMutations,
   extractRetryAfterMs,
   type ConversationStorePort,
@@ -69,6 +68,10 @@ import {
   type RunningDesktopFixture,
 } from "./helpers/desktop-fixture.js";
 import { createBaseFixtureScript } from "./helpers/base-fixture-script.js";
+import {
+  openDesktopConversation,
+  type DesktopConversation,
+} from "./helpers/desktop-conversation.js";
 
 const hasLoopback = await new Promise<boolean>((resolveAvailability) => {
   const server = createServer();
@@ -153,7 +156,7 @@ class AttachmentLifecycleBackend {
   coachCalls = 0;
   flushCalls = 0;
   private store: (SqlStore & MigratorStore) | undefined;
-  private conversation: ConversationStorePort | undefined;
+  private desktop: DesktopConversation | undefined;
   private repository: ChatAttachmentRepository | undefined;
   private attachments: ManagedChatAttachmentOperations | undefined;
   private activities: ActivityAttachmentOperations | undefined;
@@ -249,16 +252,8 @@ class AttachmentLifecycleBackend {
             }),
           );
         }
-        if (request.method === "getTranscriptPage") {
-          const cursor = request.params.cursor;
-          const limit = request.params.limit;
-          if ((cursor !== null && typeof cursor !== "string") || typeof limit !== "number") {
-            throw new TypeError("invalid transcript page request");
-          }
-          return response(
-            this.requireConversation().readCurrentConversationPage(chatId, { cursor, limit }),
-          );
-        }
+        const timelineReply = await this.requireDesktop().answer(request);
+        if (timelineReply !== undefined) return timelineReply;
         if (request.method === "getChatAttachmentComposer") {
           return response(await this.requireComposer().read(String(request.params.chatId)));
         }
@@ -324,8 +319,11 @@ class AttachmentLifecycleBackend {
     const store = openSqliteStorage(this.databasePath);
     await runMigrations(store, MIGRATIONS);
     this.store = store;
-    const conversation = createConversationStore(this.conversationDir);
-    this.conversation = conversation;
+    this.desktop = await openDesktopConversation({
+      store,
+      root: this.conversationDir,
+      now: () => this.instant,
+    });
     const repository = createChatAttachmentRepository(store);
     this.repository = repository;
     const objects = createManagedChatAttachmentStore({
@@ -547,14 +545,9 @@ class AttachmentLifecycleBackend {
         ? undefined
         : await this.requireRepository().readAttachment(this.activityAttachmentId);
     const draft = (await this.requireComposer().read(chatId)).draft;
-    const transcript = this.requireConversation().readCurrentConversationPage(chatId, {
-      cursor: null,
-      limit: 25,
-    });
-    const transcriptTurns =
-      "entries" in transcript
-        ? transcript.entries.filter((entry) => entry.kind === "turn")
-        : transcript.turns;
+    const transcriptTurns = (await this.requireDesktop().latestEntries()).flatMap((entry) =>
+      entry.kind === "turn" ? [entry] : [],
+    );
     const queueOperation = this.requireEngine().getChatQueue;
     if (queueOperation === undefined) throw new TypeError("queue read is unavailable");
     const queue = await queueOperation({ chatId });
@@ -717,8 +710,12 @@ class AttachmentLifecycleBackend {
   }
 
   private requireConversation(): ConversationStorePort {
-    if (this.conversation === undefined) throw new TypeError("conversation store is closed");
-    return this.conversation;
+    return this.requireDesktop().store;
+  }
+
+  private requireDesktop(): DesktopConversation {
+    if (this.desktop === undefined) throw new TypeError("conversation store is closed");
+    return this.desktop;
   }
 
   private requireRepository(): ChatAttachmentRepository {
@@ -754,7 +751,7 @@ class AttachmentLifecycleBackend {
   private async closeStore(): Promise<void> {
     const store = this.store;
     this.store = undefined;
-    this.conversation = undefined;
+    this.desktop = undefined;
     this.repository = undefined;
     this.attachments = undefined;
     this.activities = undefined;

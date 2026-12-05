@@ -195,7 +195,6 @@ function createScript(
   options: ChatDesktopScriptOptions,
   streamRequests: string[],
 ): DesktopFixtureScript {
-  let hasSession = false;
   let durableTrainingData = options.durableTrainingData;
   let queueRevision = 0;
   let queueItems: QueuedMessage[] = [];
@@ -223,7 +222,6 @@ function createScript(
       if (queued === undefined || queueItems.length !== 1) {
         throw new Error("Coach stream requires one queued prompt");
       }
-      hasSession = true;
       let finalText: string;
       try {
         finalText = await turn.run(queued.text, emitFrame);
@@ -317,25 +315,21 @@ function createScript(
         queueRevision += 1;
         return response(queueSnapshot());
       }
-      if (request.method === "hasSession") return response({ hasSession });
       if (request.method === "getCoachDecision") return response({ decision: null });
-      if (request.method === "getTranscriptPage") {
-        return response({ schemaVersion: 1, status: "page", turns: [], nextCursor: null });
+      if (request.method === "getTimelinePage") {
+        return response({
+          schemaVersion: 1,
+          status: "page",
+          items: [],
+          reachedStart: true,
+          reachedEnd: true,
+        });
       }
-      if (request.method === "listArchivedConversations") {
-        return response({ schemaVersion: 1, conversations: [], truncated: false });
+      if (request.method === "getConversationMigration") {
+        return response({ schemaVersion: 1, status: "empty" });
       }
-      if (request.method === "getArchivedTranscriptPage") {
-        return response({ schemaVersion: 1, status: "page", turns: [], nextCursor: null });
-      }
-      if (request.method === "deleteArchivedConversation") {
-        return response({ schemaVersion: 1, status: "not-found" });
-      }
-      if (request.method === "resetSession") {
-        hasSession = false;
-        queueItems = [];
-        queueRevision += 1;
-        return response({ memoryFlushed: true });
+      if (request.method === "getConversationHistory") {
+        return response({ schemaVersion: 1, messages: 0, firstLocalDay: null });
       }
       if (request.method === "sync") {
         return response({
