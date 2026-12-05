@@ -67,7 +67,10 @@ async function buildStartHandler(resetSession: ReturnType<typeof vi.fn>) {
       confirm: vi.fn(),
       cancel: vi.fn(),
     },
-    authorization: { isPrimaryOperator: vi.fn(async () => false) },
+    authorization: {
+      isPrimaryOperator: vi.fn(async () => false),
+      isAllowedSender: vi.fn(async () => true),
+    },
     release: {
       updatePolicy: "desktop-owned" as const,
       updateDescription: "Check for updates",

@@ -42,11 +42,6 @@ export function isStableCalVer(value: unknown): value is string {
   return Number.isSafeInteger(patch) && patch >= 0;
 }
 
-/**
- * Parse stable `YYYY.M.P` CalVer into a comparable tuple. The optional fourth
- * element exists only for compatibility with installed historical `-N`
- * releases, where a suffix was ordered after its unsuffixed base.
- */
 function calverParts(v: string): [number, number, number, number] | null {
   if (v.length > MAX_CALVER_LENGTH) return null;
   const match = COMPATIBLE_CALVER_PATTERN.exec(v);
@@ -59,15 +54,6 @@ function calverParts(v: string): [number, number, number, number] | null {
   return [year, month, patch, suffix];
 }
 
-/**
- * True only when `latest` is strictly newer than `current` in CalVer order.
- *
- * String inequality (the original implementation) misfires when the running
- * bot is *ahead* of npm — e.g. a Railway deploy from `main` self-reports the
- * just-bumped 2026.5.4 while npm is still at 2026.5.1 from the prior
- * publish. `!==` says "different" → broadcast → users get a "downgrade as
- * upgrade" notification on every restart.
- */
 export function isUpdateAvailable(latest: string, current: string): boolean {
   const l = calverParts(latest);
   const c = calverParts(current);
@@ -141,22 +127,31 @@ function isDevOrTest(): boolean {
   return process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test";
 }
 
-/** Random anonymous ID, created once and persisted in the data dir. */
-export function getInstanceId(dataDir: string): string {
-  const path = join(dataDir, INSTANCE_ID_FILE);
+function readInstanceId(path: string): string | null {
   try {
     const existing = readFileSync(path, "utf-8").trim();
-    if (/^[0-9a-f-]{36}$/.test(existing)) return existing;
+    return /^[0-9a-f-]{36}$/.test(existing) ? existing : null;
   } catch {
-    // fall through — create it
+    return null;
   }
-  const id = randomUUID();
+}
+
+function persistInstanceId(dataDir: string, path: string, id: string): boolean {
   try {
     mkdirSync(dataDir, { recursive: true });
     writeFileSync(path, id);
+    return true;
   } catch {
-    // Non-critical — an unpersisted ID still identifies this process run
+    return false;
   }
+}
+
+export function getInstanceId(dataDir: string): string {
+  const path = join(dataDir, INSTANCE_ID_FILE);
+  const existing = readInstanceId(path);
+  if (existing !== null) return existing;
+  const id = randomUUID();
+  persistInstanceId(dataDir, path, id);
   return id;
 }
 
@@ -297,11 +292,6 @@ export function __resetVersionCheckStateForTesting(): void {
   activeUpdateChecks.clear();
 }
 
-/**
- * `version` originates from a registry response and is interpolated into a
- * shell command, so anything outside npm's version charset falls back to the
- * `latest` dist-tag instead of reaching the shell.
- */
 function updateTarget(version?: string): string {
   return version && /^[0-9A-Za-z.-]+$/.test(version) ? version : "latest";
 }
@@ -313,7 +303,6 @@ export function buildSelfUpdateCommand(binaryName: string, version?: string): st
 export function selfUpdate(binaryName: string, version?: string): void {
   console.log(say("cli.update.installing", { package: `${binaryName}@${updateTarget(version)}` }));
   execSync(buildSelfUpdateCommand(binaryName, version), { stdio: "inherit" });
-  process.exit(0);
 }
 
 export function getKnownTelegramChatIds(dataDir: string): string[] {
@@ -330,11 +319,12 @@ export function getLastNotifiedVersion(dataDir: string): string | null {
   }
 }
 
-export function setLastNotifiedVersion(dataDir: string, version: string): void {
+export function setLastNotifiedVersion(dataDir: string, version: string): boolean {
   try {
     mkdirSync(dataDir, { recursive: true });
     writeFileSync(join(dataDir, NOTIFIED_VERSION_FILE), version);
+    return true;
   } catch {
-    // Non-critical — don't crash the bot
+    return false;
   }
 }

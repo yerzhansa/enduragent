@@ -320,6 +320,7 @@ export type {
   TelegramReleaseCapabilities,
   TelegramUsageCapabilities,
 } from "./channels/telegram-host.js";
+export { senderIsAllowed } from "./channels/telegram-host.js";
 
 export {
   CONFIG_DIR,

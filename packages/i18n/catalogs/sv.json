@@ -2778,6 +2778,7 @@
       "instruction": "Skicka {{whatsnew}} för att se vad som ändrats, {{update}} för att installera.",
       "latest": "Du använder den senaste versionen ({{version}}).",
       "managedInstruction": "Skicka {{whatsnew}} för att se vad som ändrats. {{notice}}",
+      "operatorOnly": "Bara botens ägare kan installera uppdateringar.",
       "prepareFailed": "Kunde inte förbereda uppdateringen på ett säkert sätt just nu. Prova {{command}} igen om en liten stund."
     },
     "welcome": "Välkommen till {{product}}!\n\nJag är din AI-cykeltränare. Jag kan skapa träningsplaner, föreslå träningspass och följa din kondition med data från {{service}}.\n\nKommandon:\n{{plan}} — Skapa en träningsplan\n{{workout}} — Hämta dagens träningspass\n{{status}} — Kontrollera aktuell kondition, trötthet och form\n{{review}} — Gå igenom ditt senaste träningspass\n{{feedback}} — Skicka en anteckning till Enduragents författare\n{{sync}} — Tvinga uppdatering av träningsdata från {{service}}\n{{version}} — Visa aktuell version\n{{whatsnew}} — Se vad som ändrats i den senaste versionen\n{{update}} — {{updateDescription}}\n\nDu kan också bara prata med mig om din träning!",

@@ -5,6 +5,7 @@ import type { UsageEvent } from "@enduragent/coach-contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createNpmCoachLanguage } from "../src/language-preference.js";
 import { cyclingBinary } from "./helpers/cycling-binary-fixture.js";
+import { defaultPairingState, saveAllowedSenders } from "../src/channels/allowed-senders.js";
 
 const grammyFake = vi.hoisted(() => ({
   bot: undefined as ((token: string) => unknown) | undefined,
@@ -66,8 +67,15 @@ async function buildBot(sharing: boolean) {
   const confirmations = { peek: vi.fn(() => undefined), confirm: vi.fn(), cancel: vi.fn() };
   const { createTelegramBot } = await import("../src/channels/telegram.js");
   const { createNpmTelegramHost } = await import("../src/channels/npm-telegram-host.js");
+  saveAllowedSenders(dataDir, () => ({
+    ...defaultPairingState(),
+    dmPolicy: "allowlist",
+    allowFrom: ["777"],
+    primaryOperator: "777",
+  }));
   const host = {
     ...createNpmTelegramHost({
+      shutdown: async () => undefined,
       language: createNpmCoachLanguage(dataDir),
       binary: cyclingBinary,
       confirmations: confirmations as never,
@@ -97,6 +105,7 @@ async function buildBot(sharing: boolean) {
 function ctx(text = "how was my ride?") {
   return {
     chat: { id: 777 },
+    from: { id: 777 },
     match: "",
     message: { text },
     reply: vi.fn(async (_text: string) => undefined),
