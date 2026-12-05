@@ -95,16 +95,13 @@ import {
   createCompactionRunner,
   withConversationRules,
   withConversationTurn,
-} from "./continuous-conversation.js";
-import {
-  readConversationRequest,
   withLeadingSystemMessage,
-  type ConversationContextPort,
-} from "./conversation-context.js";
+} from "./continuous-conversation.js";
+import { readConversationRequest, type ConversationContextPort } from "./conversation-context.js";
 import {
+  contextReadFailureReason,
   createTrainingContextCache,
   loadTrainingContextBlock,
-  TrainingContextTimeoutError,
 } from "./training-context.js";
 import { evaluateSessionFreshness, shouldDeferDailyReset } from "./session-freshness.js";
 import { LLM } from "../llm.js";
@@ -112,11 +109,7 @@ import { createIntentTranslator, type IntentTranslationPort } from "../intent-tr
 import { TurnUsageLedger, type TurnStatus } from "./turn-usage.js";
 import { createMemorySnapshot } from "../sport/memory-snapshot.js";
 import { resolveUserTimezone, appendCurrentTimeLine, todayInTZ } from "../sport/user-time.js";
-import {
-  ATHLETE_SNAPSHOT_FALLBACK,
-  AthleteSnapshotTimeoutError,
-  loadAthleteSnapshotBlock,
-} from "./athlete-snapshot.js";
+import { ATHLETE_SNAPSHOT_FALLBACK, loadAthleteSnapshotBlock } from "./athlete-snapshot.js";
 import { createTurnBudget, TurnBudgetExceededError, type TurnBudget } from "./turn-budget.js";
 import {
   TAINTED_BY_WRITES_MESSAGE,
@@ -517,11 +510,7 @@ export class CoachAgent {
       sportTypes: this.sport.intervalsActivityTypes,
       onError: (error: unknown) =>
         this.log.warn("athlete_snapshot_read_failed", error, {
-          reason:
-            error instanceof AthleteSnapshotTimeoutError ||
-            error instanceof TrainingContextTimeoutError
-              ? "timeout"
-              : "read",
+          reason: contextReadFailureReason(error),
         }),
     };
     const athleteSnapshot = continuous
@@ -549,6 +538,14 @@ export class CoachAgent {
       systemPrompt: continuous ? withConversationRules(systemPrompt) : systemPrompt,
       athleteSnapshot,
     };
+  }
+
+  private historyTokenBudget(systemPrompt: string): number {
+    return computeHistoryTokenBudget({
+      contextWindowTokens: this.config.models.chat.contextWindowTokens,
+      systemPrompt,
+      budgetRatio: this.config.session.historyTokenBudgetRatio,
+    });
   }
 
   private continuousConversation(chatId: string): ConversationContextPort | undefined {
@@ -853,11 +850,7 @@ export class CoachAgent {
           athleteSnapshot === undefined ? EMPTY_PROVENANCE : UNKNOWN_PROVENANCE,
         );
 
-        const budget = computeHistoryTokenBudget({
-          contextWindowTokens: this.config.models.chat.contextWindowTokens,
-          systemPrompt,
-          budgetRatio: this.config.session.historyTokenBudgetRatio,
-        });
+        const budget = this.historyTokenBudget(systemPrompt);
         const { kept, dropped, previousSummary, previousSummaryProvenance } =
           conversation === undefined
             ? splitHistoryByBudget({ messages: history, tokenBudget: budget })
@@ -962,15 +955,9 @@ export class CoachAgent {
           UNKNOWN_PROVENANCE,
         );
         let messages: ModelMessage[] = [
-          ...withLeadingSystemMessage(
-            [
-              ...(summaryMsg ? [summaryMsg] : []),
-              ...(archiveMarkerMsg ? [archiveMarkerMsg] : []),
-              ...requeued,
-              ...kept,
-            ],
-            attachmentContextMsg,
-          ),
+          ...(summaryMsg ? [summaryMsg] : []),
+          ...(archiveMarkerMsg ? [archiveMarkerMsg] : []),
+          ...withLeadingSystemMessage([...requeued, ...kept], attachmentContextMsg),
           userTurnMessage,
         ];
 
@@ -1794,16 +1781,7 @@ export class CoachAgent {
     const history =
       conversation === undefined
         ? (await this.chatStore.load(decision.chatId)).messages
-        : (
-            await readConversationRequest(
-              conversation,
-              computeHistoryTokenBudget({
-                contextWindowTokens: this.config.models.chat.contextWindowTokens,
-                systemPrompt: system,
-                budgetRatio: this.config.session.historyTokenBudgetRatio,
-              }),
-            )
-          ).kept;
+        : (await readConversationRequest(conversation, this.historyTokenBudget(system))).kept;
     const historyWithAthlete =
       athleteText === "" ||
       history.some((message) => message.role === "user" && messageText(message) === athleteText)

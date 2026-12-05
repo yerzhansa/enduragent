@@ -420,7 +420,7 @@
     "packages/core/src/setup.ts": 1365,
     "packages/engine/src/agent/claude-cli/session.ts": 850,
     "packages/engine/src/agent/claude-cli/working-area.ts": 829,
-    "packages/engine/src/agent/coach-agent.ts": 2022,
+    "packages/engine/src/agent/coach-agent.ts": 2020,
     "packages/kernel-node/src/service/launchd-plist.ts": 803,
     "packages/kernel/src/chat-attachments/repository.ts": 832,
     "packages/kernel/src/ingest/dedup.ts": 842,

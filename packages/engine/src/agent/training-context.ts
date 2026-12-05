@@ -9,7 +9,11 @@ import type {
 } from "../host-ports.js";
 import { MS_PER_DAY, parseDateKeyMs } from "../sport/date-keys.js";
 import { projectWellness } from "../sport/list-projection.js";
-import { renderAthleteProfileLine, renderLatestWellnessLine } from "./athlete-snapshot.js";
+import {
+  AthleteSnapshotTimeoutError,
+  renderAthleteProfileLine,
+  renderLatestWellnessLine,
+} from "./athlete-snapshot.js";
 
 export const TRAINING_CONTEXT_MAX_CHARS = 6_000;
 export const TRAINING_CONTEXT_TIMEOUT_MS = 5_000;
@@ -497,6 +501,13 @@ export function createTrainingContextCache(): TrainingContextCache {
       return { text: last.text, changed: true };
     },
   };
+}
+
+export function contextReadFailureReason(error: unknown): "timeout" | "read" {
+  return error instanceof AthleteSnapshotTimeoutError ||
+    error instanceof TrainingContextTimeoutError
+    ? "timeout"
+    : "read";
 }
 
 export async function loadTrainingContextBlock(

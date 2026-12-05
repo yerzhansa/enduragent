@@ -1,3 +1,4 @@
+import type { ModelMessage } from "ai";
 import type { LoggerPort, MemoryStorePort } from "../host-ports.js";
 import type { LLM } from "../llm.js";
 import type { MemorySectionSpec } from "../sport.js";
@@ -28,6 +29,16 @@ export function withConversationTurn<T>(
 ): Promise<T> {
   conversation?.compaction.turnStarted();
   return withSessionLock(chatId, work).finally(() => conversation?.compaction.turnEnded());
+}
+
+export function withLeadingSystemMessage(
+  messages: readonly ModelMessage[],
+  system: ModelMessage | undefined,
+): ModelMessage[] {
+  if (system === undefined) return [...messages];
+  const lead = messages.findIndex((message) => message.role !== "system");
+  const at = lead === -1 ? messages.length : lead;
+  return [...messages.slice(0, at), system, ...messages.slice(at)];
 }
 
 export interface CompactionRunnerInput {
