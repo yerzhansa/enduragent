@@ -56,7 +56,7 @@ describe("workout preparation assessment", () => {
         turnId: "turn-assessment",
         cacheKey: "chat-key",
         deadlineMs: 12_345,
-        maxOutputTokens: 256,
+        maxOutputTokens: 2_048,
         messages: [
           ...messages,
           { role: "assistant", content: "I'll prepare that for you." },
@@ -74,6 +74,48 @@ describe("workout preparation assessment", () => {
     expect(options?.onTextDelta).toBeUndefined();
     expect(options?.system).toContain("preparation_receipt=none");
     expect(options?.system).toContain("leaves the actionable request unfulfilled");
+    expect(options?.system).toContain("build_plan_skeleton");
+    expect(options?.system).toContain("plan_save");
+    expect(options?.system).toContain("/plan");
+  });
+
+  it("verifies declined replies with a dedicated receipt prompt and full output budget", async () => {
+    const generate = vi
+      .fn<LanguageModelPort["generate"]>()
+      .mockResolvedValueOnce(result("no_preparation_required"))
+      .mockResolvedValueOnce(result("requires_preparation"));
+
+    await expect(
+      assessWorkoutPreparation({
+        llm: { generate },
+        messages: [{ role: "user", content: "Add an easy ride tomorrow" }],
+        candidate: "You already have a pending proposal. Should I revise or replace it?",
+        budget: budget(),
+        signal: new AbortController().signal,
+        cacheKey: "chat-key",
+        turnId: "turn-declined",
+        mode: "declined",
+      }),
+    ).resolves.toEqual({ kind: "no_preparation_required" });
+
+    await expect(
+      assessWorkoutPreparation({
+        llm: { generate },
+        messages: [{ role: "user", content: "Add an easy ride tomorrow" }],
+        candidate: "Your workout review is ready.",
+        budget: budget(),
+        signal: new AbortController().signal,
+        cacheKey: "chat-key",
+        turnId: "turn-declined",
+        mode: "declined",
+      }),
+    ).resolves.toEqual({ kind: "requires_preparation" });
+
+    const options = generate.mock.calls[0]?.[0];
+    expect(options?.maxOutputTokens).toBe(2_048);
+    expect(options?.tools).toBeUndefined();
+    expect(options?.system).toContain("preparation_receipt=declined");
+    expect(options?.system).not.toContain("preparation_receipt=none");
   });
 
   it.each([
