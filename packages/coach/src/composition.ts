@@ -6,6 +6,7 @@ import {
   createLanguagePreferenceService,
 } from "./language-preference.js";
 import { createPlanCalendarDrain } from "./plan-calendar-drain.js";
+import { applyReportingIntervals } from "./plan-change-sending.js";
 import { createAccessTokenReader, credential } from "./oauth-access-token.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -14,7 +15,7 @@ import { performance } from "node:perf_hooks";
 import { parse as parseYaml, stringify as toYaml } from "yaml";
 import {
   ConfirmationGate,
-  usageLedgerPort,
+  turnRecordingUsageLedgerPort,
   acceptModelCatalogSnapshot,
   assignPersistedLlmBackgroundModels,
   bootstrapReference,
@@ -145,7 +146,8 @@ import type { LocalCoachOperations } from "./composition-operations.js";
 import { createPlanMirrorCalendarAdapter } from "./planning-calendar.js";
 import { createOneFtpAnchorResolver } from "./one-ftp-anchor.js";
 import { createOneFtpPlanAdapter } from "./one-ftp-plan.js";
-import { OneFtpMemory, oneFtpCyclingSport } from "./one-ftp-coach.js";
+import * as desktop from "./desktop-plan-creation-rules.js";
+import { OneFtpMemory } from "./one-ftp-coach.js";
 import { createOneFtpWiring } from "./one-ftp-wiring.js";
 import { serializeBoundaryError } from "./daemon/error-boundary.js";
 import { createManagedChatAttachmentOperations } from "./attachment-operations.js";
@@ -963,14 +965,7 @@ export async function createLocalCoachComposition(
       const memory = new OneFtpMemory(input.home.root, timezone, {
         platform: dependencies.platform,
         persistPlan,
-        planReadGate: async () =>
-          (await legacyWriterFence.read()).chatAuthoritySinceMs !== null
-            ? "This Plan is managed in the Enduragent desktop app. Change it in Chat there."
-            : null,
-        planWriteGate: async () =>
-          (await legacyWriterFence.fenced())
-            ? "This Plan is managed in the Enduragent desktop app. Change it in Chat there."
-            : null,
+        ...desktop.legacyPlanGates(legacyWriterFence),
       });
       await memory.refreshPlanReadGate?.();
       const conversationStore = createConversationStore(
@@ -1098,6 +1093,7 @@ export async function createLocalCoachComposition(
         planningRead: {
           getPlanningReadModel: () => planningReadService.getPlanningReadModel({}),
         },
+        planCreation: desktop.planCreationPort(planCreationOperations, randomUUID),
         secrets: { resolve: resolveSecretRef },
         platform: {
           legacyClient,
@@ -1108,7 +1104,7 @@ export async function createLocalCoachComposition(
               : createPlatformCalendarMutations(legacyClient),
         },
         logger,
-        usage: usageLedgerPort(input.home.root),
+        usage: turnRecordingUsageLedgerPort(input.home.root, projectedConfig.models.chat),
         stateReader,
         readReferenceState: () => readReferenceState(input.home.root),
         getAccessToken,
@@ -1126,7 +1122,7 @@ export async function createLocalCoachComposition(
             chatId !== "desktop" && chatId !== "cli" && !chatId.startsWith("cli:"),
         }),
       };
-      const engineInput = { sport: oneFtpCyclingSport, ports } satisfies CreateCoachEngineInput;
+      const engineInput = { sport: desktop.desktopSport, ports } satisfies CreateCoachEngineInput;
       const backend = (dependencies.createBackend ?? createCoachEngine)(engineInput);
       const spendMeter = createSpendMeterService({
         dataDir: input.home.root,
@@ -1735,7 +1731,10 @@ export async function createLocalCoachComposition(
       "plan.close": kickAfter(planCreationOperations["plan.close"]),
       "plan.calendar": createPlanCalendarOperations(calendarDeps)["plan.calendar"],
       ...planChangeOperations,
-      "plan_change.apply": kickAfter(planChangeOperations["plan_change.apply"]),
+      "plan_change.apply": applyReportingIntervals(
+        planChangeOperations["plan_change.apply"],
+        calendarDeps,
+      ),
       "plan_creation.start": planCreationOperations["plan_creation.start"],
       "plan_creation.answer": planCreationOperations["plan_creation.answer"],
       "plan_creation.preview": planCreationOperations["plan_creation.preview"],

@@ -44,6 +44,7 @@ import {
   sourceActionIsAbove,
   type PendingNavigation,
 } from "./conversation-timeline";
+import { UsageNoticeCard } from "../usage/UsageNoticeCard";
 
 const COMPACT_CHAT_WIDTH = 900;
 
@@ -637,6 +638,7 @@ export function ChatView(): ReactElement {
             </div>
             <div className="composer-shell grid max-h-full min-h-0 grid-rows-[minmax(0,1fr)_auto] rounded-card border border-line-2 bg-surface shadow-elev-2 transition-[border-color,box-shadow] duration-120 motion-reduce:transition-none focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20">
               <div className="composer-adjacent min-h-0 overflow-y-auto border-b border-line [scrollbar-width:none] overscroll-contain empty:hidden">
+                <UsageNoticeCard placement="composer" />
                 <AttachmentPanel />
                 <QueuedMessages />
               </div>

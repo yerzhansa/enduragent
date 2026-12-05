@@ -1,6 +1,6 @@
 import type {
   CoachOperations,
-  PlanChangeOperations,
+  PlanChangeRpcOperations,
   PlanCreationOperations,
   PlanningReadOperations,
   PlanningRequestOperations,
@@ -11,5 +11,5 @@ export type LocalCoachOperations = CoachOperations &
   PlanningReadOperations &
   PlanningRequestOperations &
   PlanCreationOperations &
-  PlanChangeOperations &
+  PlanChangeRpcOperations &
   PlanCalendarOperations;

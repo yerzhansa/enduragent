@@ -49,6 +49,7 @@ function chatActions(): ChatActions {
     answerPlanCreation: vi.fn(),
     pausePlanCreation: vi.fn(),
     continuePlanCreation: vi.fn(),
+    openPlanCreation: vi.fn(),
     editPlanCreation: vi.fn(),
     cancelPlanCreationEdit: vi.fn(),
     openPlanCreationDiscard: vi.fn(),

@@ -12,9 +12,15 @@ import {
   wrapFetchWithSignal,
 } from "../src/reference/sync/intervals-client-factory.js";
 import { encodeIntervalsOAuthCredential } from "../src/intervals-credential.js";
+import {
+  INTERVALS_DEFAULT_RATE_LIMIT_BACKOFF_MS,
+  INTERVALS_MAX_RATE_LIMIT_BACKOFF_MS,
+  resetIntervalsRetryAfterForTests,
+} from "../src/intervals-rate-limit.js";
 
 beforeEach(() => {
   resetSharedRequestBucketForTests();
+  resetIntervalsRetryAfterForTests();
 });
 
 afterEach(() => {
@@ -548,5 +554,155 @@ describe("IntervalsClient auth for each credential kind", () => {
     });
     await client.athlete.get();
     expect(seen).toEqual([expected]);
+  });
+});
+
+describe("Retry-After gate shared by every intervals.icu client", () => {
+  const CREDENTIAL = encodeIntervalsOAuthCredential("fixture-rate-limit-token");
+  const OTHER_CREDENTIAL = encodeIntervalsOAuthCredential("fixture-other-token");
+  const START = Date.UTC(1998, 7, 20, 12);
+
+  function rateLimitedOnce(retryAfter: string | undefined) {
+    let calls = 0;
+    const fetch = vi.fn(async () => {
+      calls += 1;
+      return calls === 1
+        ? new Response("slow down", {
+            status: 429,
+            headers: retryAfter === undefined ? {} : { "Retry-After": retryAfter },
+          })
+        : Response.json([]);
+    });
+    return fetch;
+  }
+
+  async function listEvents(client: IntervalsClient) {
+    return await client.events.list({ oldest: "1998-08-01", newest: "1998-08-31" });
+  }
+
+  it.each([
+    ["seconds", "120", 120_000],
+    ["HTTP-date", new Date(START + 90_000).toUTCString(), 90_000],
+  ])(
+    "holds the next chat request until a %s Retry-After passes",
+    async (_form, retryAfter, waitMs) => {
+      vi.useFakeTimers({ toFake: ["Date", "performance"] });
+      vi.setSystemTime(START);
+      const network = rateLimitedOnce(retryAfter);
+      const client = makeChatClient({
+        apiKey: CREDENTIAL,
+        athleteId: "i1",
+        fetch: network as unknown as typeof globalThis.fetch,
+      });
+
+      expect((await listEvents(client)).ok).toBe(false);
+      vi.advanceTimersByTime(waitMs - 1_000);
+      expect((await listEvents(client)).ok).toBe(false);
+      expect(network).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(1_000);
+      expect((await listEvents(client)).ok).toBe(true);
+      expect(network).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("answers a held sync request with the remaining Retry-After and no network call", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "performance"] });
+    vi.setSystemTime(START);
+    const network = rateLimitedOnce(new Date(START + 60_000).toUTCString());
+    const http = makeIntervalsHttpFactory({
+      apiKey: CREDENTIAL,
+      baseFetch: network as unknown as typeof globalThis.fetch,
+    })({ outer: new AbortController().signal, perRequestTimeoutMs: 30_000 });
+    const request = {
+      method: "GET" as const,
+      url: "https://intervals.icu/api/v1/athlete/i1",
+      headers: {},
+    };
+
+    expect((await http.fetch(request)).status).toBe(429);
+    vi.advanceTimersByTime(15_000);
+    const held = await http.fetch(request);
+
+    expect(held.status).toBe(429);
+    expect(held.headers["retry-after"]).toBe("45");
+    expect(network).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds every client of the same credential but not another credential", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "performance"] });
+    vi.setSystemTime(START);
+    const network = rateLimitedOnce("30");
+    const fetch = network as unknown as typeof globalThis.fetch;
+    const chat = makeChatClient({ apiKey: CREDENTIAL, athleteId: "i1", fetch });
+    const tool = makeAbortableClient({
+      apiKey: CREDENTIAL,
+      athleteId: "i1",
+      signal: new AbortController().signal,
+      perRequestMs: 30_000,
+      baseFetch: fetch,
+    });
+    const other = makeChatClient({ apiKey: OTHER_CREDENTIAL, athleteId: "i2", fetch });
+
+    expect((await listEvents(chat)).ok).toBe(false);
+    expect((await listEvents(tool)).ok).toBe(false);
+    expect(network).toHaveBeenCalledTimes(1);
+    expect((await listEvents(other)).ok).toBe(true);
+    expect(network).toHaveBeenCalledTimes(2);
+  });
+
+  it("backs off briefly after a 429 without a usable Retry-After", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "performance"] });
+    vi.setSystemTime(START);
+    const network = rateLimitedOnce(undefined);
+    const client = makeChatClient({
+      apiKey: CREDENTIAL,
+      athleteId: "i1",
+      fetch: network as unknown as typeof globalThis.fetch,
+    });
+
+    expect((await listEvents(client)).ok).toBe(false);
+    expect((await listEvents(client)).ok).toBe(false);
+    expect(network).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(INTERVALS_DEFAULT_RATE_LIMIT_BACKOFF_MS);
+    expect((await listEvents(client)).ok).toBe(true);
+  });
+
+  it.each([
+    ["seconds", () => "86400"],
+    ["HTTP-date", () => new Date(START + 2 * 86_400_000).toUTCString()],
+  ])("waits at most an hour for a longer %s Retry-After", async (_form, retryAfter) => {
+    vi.useFakeTimers({ toFake: ["Date", "performance"] });
+    vi.setSystemTime(START);
+    const network = rateLimitedOnce(retryAfter());
+    const client = makeChatClient({
+      apiKey: CREDENTIAL,
+      athleteId: "i1",
+      fetch: network as unknown as typeof globalThis.fetch,
+    });
+
+    expect((await listEvents(client)).ok).toBe(false);
+    vi.advanceTimersByTime(INTERVALS_MAX_RATE_LIMIT_BACKOFF_MS - 1_000);
+    expect((await listEvents(client)).ok).toBe(false);
+    expect(network).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(1_000);
+    expect((await listEvents(client)).ok).toBe(true);
+    expect(network).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores a Retry-After date already in the past", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "performance"] });
+    vi.setSystemTime(START);
+    const network = rateLimitedOnce(new Date(START - 60_000).toUTCString());
+    const client = makeChatClient({
+      apiKey: CREDENTIAL,
+      athleteId: "i1",
+      fetch: network as unknown as typeof globalThis.fetch,
+    });
+
+    expect((await listEvents(client)).ok).toBe(false);
+    expect((await listEvents(client)).ok).toBe(true);
+    expect(network).toHaveBeenCalledTimes(2);
   });
 });

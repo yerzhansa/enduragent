@@ -1,5 +1,52 @@
 # @enduragent/core
 
+## 0.3.3
+
+### Patch Changes
+
+- d376ad6: User-facing: Before you sign in to intervals.icu, the app now says what it reads, what it writes, what it sends to the AI that powers your coach, and how to disconnect, with a link to the privacy policy.
+  User-facing: The desktop app no longer syncs with a pasted intervals.icu API key. Sign in with intervals.icu once to keep syncing; your rides, Plans, reviews and notes stay on your computer.
+
+  Desktop retires stored intervals.icu values that are not `intervals-oauth:` sign-ins: the credential vault keeps them stored with a new `retired` runtime state, never applies them to the Coach on launch, replay or retry, and refuses to activate one; the generic credential write IPC refuses a pasted key for the `intervals-icu` slot. Completing the browser sign-in replaces the stored value. The CLI and Telegram bot `config.yaml` and `INTERVALS_API_KEY` paths are unchanged.
+
+  Every "Sign in" and "Sign in again" entry point (Settings row, sidebar sync chip, Activity review notice, FTP and Approve notices) now opens the Settings sign-in panel, which shows the disclosure above the Sign in button, instead of starting the browser sign-in directly. The sidebar chip and Activity review show a calm pasted-key notice in place of the sync failure.
+
+  Every intervals.icu client built by `@enduragent/core` (sync, abortable reference reads and chat tools) now shares a per-credential Retry-After gate: after a 429, requests for that credential get a local 429 with the remaining wait until the Retry-After (seconds or HTTP date, 10 seconds when absent, at most one hour) passes. The CLI and Telegram bot use the same clients, so they wait out a Retry-After too.
+
+- 7932c09: User-facing: If your AI model was failing when you started a new conversation, the coach now still saves what you told it to its memory once the model works again, even after a restart or a change of AI model.
+
+  When the memory save before an explicit reset fails, `resetSession` now passes `{ flushPending: true }` to `resetConversation`, which writes the same `.flush-pending.<archive>` marker the automatic stale reset already writes. The next turn's existing recovery flush reads that marker, so the save survives a new `CoachAgent` (app restart or Settings change). A reset whose save succeeded writes no marker.
+
+- Updated dependencies [d376ad6]
+- Updated dependencies [7932c09]
+  - @enduragent/i18n@0.5.2
+  - @enduragent/engine@0.3.2
+
+## 0.3.2
+
+### Patch Changes
+
+- 3fde261: User-facing: Signing in to intervals.icu with the browser now lets the app change your FTP, so Set on FTP history and the first Approve of a Plan can set it. If you signed in before this version, the app says intervals.icu did not let it change your FTP and offers Sign in again, instead of saying intervals.icu did not answer or is not connected.
+
+  The browser sign-in asked intervals.icu for `SETTINGS:READ`, so every `PUT /athlete/{id}/sport-settings/{id}` from One FTP and from the Plan's start FTP came back 403. `INTERVALS_OAUTH_SCOPE` in `@enduragent/core` now asks for `SETTINGS:WRITE` and is the only scope the desktop sends, acceptance sign-ins included. A contract test lists every non-GET intervals.icu call in the source with the scope it needs and fails when a new one appears or the scope does not grant it. The sport-settings port reports its credential kind; a 403 on the FTP write with a browser sign-in is the new `not-allowed` outcome on `ftp.confirm` and the new `not-allowed` start-FTP failure on Approve. An API key keeps `unavailable` and `signed-out`. The FTP history notice shows a Sign in again button and the Approve sheet shows Sign in again instead of Retry; both open Settings and start the same browser sign-in as the sidebar. The test fakes for intervals.icu sport settings now refuse a write the grant does not allow.
+
+- 1840641: The reference sync's one `events.list` call now reaches `FUTURE_RACE_WINDOW_DAYS` (365) days ahead instead of 28. `planned_workouts` keeps `WORKOUT` rows to the next 28 days as before and `RACE_A`/`RACE_B`/`RACE_C` rows to the next 365, so the synced-race source behind Plan goal candidates and Supporting Event sources holds races a Plan can build toward. The sync makes no extra request; the events response can be larger. The Plan-goal changeset carries the athlete-facing note.
+- Updated dependencies [7113262]
+- Updated dependencies [18a737a]
+- Updated dependencies [9d9f7b3]
+- Updated dependencies [3fde261]
+- Updated dependencies [3913ace]
+- Updated dependencies [be94a06]
+- Updated dependencies [0b75ad8]
+- Updated dependencies [c5772a1]
+- Updated dependencies [3ee5d21]
+- Updated dependencies [8df328b]
+- Updated dependencies [2fe68e5]
+  - @enduragent/engine@0.3.1
+  - @enduragent/i18n@0.5.1
+  - @enduragent/coach-contract@0.4.1
+  - @enduragent/kernel@0.3.1
+
 ## 0.3.1
 
 ### Patch Changes

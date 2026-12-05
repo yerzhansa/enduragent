@@ -346,7 +346,10 @@ export class ConversationStore implements ConversationStorePort {
     return this.chatQueueStore;
   }
 
-  resetConversation(input: ConversationResetInput): void {
+  resetConversation(
+    input: ConversationResetInput,
+    options?: { readonly flushPending?: boolean },
+  ): void {
     this.recoverBeforeAccess(input.chatId);
     const intent: ResetIntentRecord = {
       version: 1,
@@ -385,7 +388,7 @@ export class ConversationStore implements ConversationStorePort {
     }
 
     try {
-      this.finishReset(intent);
+      this.finishReset(intent, options?.flushPending === true);
       this.blockedChats.delete(intent.chatId);
     } catch (error) {
       this.blockedChats.set(intent.chatId, error);
@@ -393,20 +396,16 @@ export class ConversationStore implements ConversationStorePort {
     }
   }
 
-  private finishReset(intent: ResetIntentRecord): void {
-    this.archiveDurably(intent);
+  private finishReset(intent: ResetIntentRecord, flushPending = false): void {
+    archiveAndResetDurably(this.chatStore, intent.chatId, {
+      resetId: intent.resetId,
+      boundaryAt: intent.boundaryAt,
+      flushPending: flushPending || intent.reason === "stale-reset",
+    });
     if (intent.reason === "explicit-reset") {
       this.chatQueueStore?.clear(intent.chatId);
     }
     this.transcriptStore.removeResetIntent(intent);
-  }
-
-  private archiveDurably(intent: ResetIntentRecord): void {
-    archiveAndResetDurably(this.chatStore, intent.chatId, {
-      resetId: intent.resetId,
-      boundaryAt: intent.boundaryAt,
-      flushPending: intent.reason === "stale-reset",
-    });
   }
 
   loadUnflushedResetArchive(chatId: string): UnflushedResetArchive | null {

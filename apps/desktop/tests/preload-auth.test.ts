@@ -388,6 +388,7 @@ describe("desktop preload ChatGPT auth", () => {
         "addTelegramAllowedSender",
         "beginTelegramPairing",
         "cancelTelegramPairing",
+        "changeUsageEvents",
         "cancelChatgptLogin",
         "cancelIntervalsSignIn",
         "cancelOpenRouterSignIn",
@@ -428,6 +429,8 @@ describe("desktop preload ChatGPT auth", () => {
         "pasteTelegramTokenFromClipboard",
         "platform",
         "readStartAtLogin",
+        "readUsageEvents",
+        "recordUsageEvent",
         "reconcileTelegram",
         "removeTelegram",
         "removeTelegramAllowedSender",
@@ -727,6 +730,17 @@ describe("desktop preload ChatGPT auth", () => {
       ).rejects.toBeInstanceOf(TypeError);
     }
     expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
+  it("copies a retired pasted Intervals.icu key kept after a refused sign-in", async () => {
+    const result = {
+      outcome: "refused",
+      reason: "runtime-unavailable",
+      current: { slot: "intervals-icu", state: "configured", runtimeState: "retired" },
+    };
+    mocks.invoke.mockResolvedValueOnce(result);
+
+    await expect(bridge.signInWithIntervals()).resolves.toEqual(result);
   });
 
   it("accepts an applied Intervals.icu sign-in without an athlete name", async () => {
@@ -1954,7 +1968,7 @@ describe("desktop preload ChatGPT auth", () => {
       { slot: "minimax", state: "missing", runtimeState: null },
       { slot: "kimi", state: "missing", runtimeState: null },
       { slot: "zai", state: "missing", runtimeState: null },
-      { slot: "intervals-icu", state: "missing", runtimeState: null },
+      { slot: "intervals-icu", state: "configured", runtimeState: "retired" },
     ];
     mocks.invoke.mockResolvedValueOnce(statuses).mockResolvedValueOnce(statuses);
 

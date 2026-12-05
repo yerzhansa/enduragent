@@ -56,11 +56,16 @@ describe("repro onboarding G13b: sidebar Sign in again while Setup is busy", () 
     await user.click(signInAgain);
 
     const clickedThrough = useEnduragentStore.getState().activeView === "settings";
-    const started = bridge.signInWithIntervals.mock.calls.length > 0;
+    const panelOpened = document.querySelector('[data-setup-panel="training"]') !== null;
     expect({
       openedSettings: clickedThrough,
-      signInStarted: started,
-    }).toEqual({ openedSettings: clickedThrough, signInStarted: clickedThrough });
+      panelOpened,
+      signInStarted: bridge.signInWithIntervals.mock.calls.length > 0,
+    }).toEqual({
+      openedSettings: clickedThrough,
+      panelOpened: clickedThrough,
+      signInStarted: false,
+    });
     wizard.controller.dispose();
   });
   async function mountIdleSetup() {
@@ -82,14 +87,18 @@ describe("repro onboarding G13b: sidebar Sign in again while Setup is busy", () 
     return { bridge, wizard, signInAgain };
   }
 
-  it("opens Settings and starts the sign-in when nothing blocks Setup", async () => {
+  it("opens the Settings sign-in panel, disclosure first, when nothing blocks Setup", async () => {
     const { bridge, wizard, signInAgain } = await mountIdleSetup();
     expect(signInAgain.disabled).toBe(false);
     await userEvent.setup().click(signInAgain);
+    await waitFor(() => {
+      expect(document.querySelector('[data-setup-panel="training"]')).not.toBeNull();
+    });
     expect({
       openedSettings: useEnduragentStore.getState().activeView === "settings",
+      disclosureShown: document.querySelector("[data-intervals-disclosure]") !== null,
       signInStarted: bridge.signInWithIntervals.mock.calls.length > 0,
-    }).toEqual({ openedSettings: true, signInStarted: true });
+    }).toEqual({ openedSettings: true, disclosureShown: true, signInStarted: false });
     wizard.controller.dispose();
   });
 

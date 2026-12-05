@@ -13,7 +13,7 @@ const CHATGPT_SUBSCRIPTION_PROVIDER = KEYLESS_LLM_PROVIDERS[0];
 const CLAUDE_CLI_PROVIDER = KEYLESS_LLM_PROVIDERS[1];
 
 export type CredentialState = "missing" | "configured" | "re-prompt";
-export type CredentialRuntimeState = "active" | "stored-inactive" | "failed";
+export type CredentialRuntimeState = "active" | "stored-inactive" | "failed" | "retired";
 
 export interface CredentialSlotStatus {
   readonly slot: DesktopCredentialSlot;

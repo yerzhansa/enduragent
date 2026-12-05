@@ -51,7 +51,11 @@ function syncActions(): SyncActions {
 
 function show(
   sync: ManualSyncViewState,
-  options: { readonly read?: ActivityReviewRead; readonly signInRejected?: boolean } = {},
+  options: {
+    readonly read?: ActivityReviewRead;
+    readonly signInRejected?: boolean;
+    readonly pastedKey?: boolean;
+  } = {},
 ): SyncActions {
   const actions = syncActions();
   act(() => {
@@ -75,6 +79,10 @@ function show(
           credentialStatus: {
             ...READY_ONBOARDING.wizard.credentialStatus,
             "intervals-icu": "configured",
+          },
+          credentialRuntimeStatus: {
+            ...READY_ONBOARDING.wizard.credentialRuntimeStatus,
+            "intervals-icu": options.pastedKey === true ? "retired" : "active",
           },
         },
       },
@@ -100,6 +108,8 @@ afterEach(() => {
       sync: IDLE_MANUAL_SYNC,
       syncActions: null,
       intervalsSignInRejected: false,
+      intervalsSignInRequested: false,
+      activeView: "chat",
       onboarding: READY_ONBOARDING,
     });
   });
@@ -155,5 +165,55 @@ describe("Sync failed on Activity review", () => {
     show(FAILED, { read: rides([], null) });
     view.rerender(<ActivityReviewView />);
     expect(screen.queryByText(/did not answer/u)).toBeNull();
+  });
+});
+
+describe("pasted API key notice on Activity review", () => {
+  const NOTICE =
+    "Sync is paused: pasted API keys no longer work. Sign in with Intervals.icu to keep syncing. Your rides and reviews stay here.";
+  const NOT_IN_USE = {
+    ...toManualSyncViewState({
+      status: "failed",
+      operation: 1,
+      kind: "not-in-use",
+      retryable: true,
+    }),
+    failedAtMs: FAILED_AT,
+  };
+
+  function notice(): HTMLElement | null {
+    return document.querySelector<HTMLElement>("[data-pasted-key-notice]");
+  }
+
+  it("replaces Sync failed with a calm notice above the kept rides", async () => {
+    const user = userEvent.setup();
+    const actions = show(NOT_IN_USE, { pastedKey: true });
+    render(<ActivityReviewView />);
+    const shown = notice();
+    if (shown === null) throw new TypeError("no pasted key notice");
+    expect(shown).toHaveAttribute("role", "status");
+    expect(shown).toHaveTextContent(NOTICE);
+    expect(shown).toHaveClass("border-line", "bg-surface");
+    expect(document.querySelector("[data-sync-failed]")).toBeNull();
+    expect(screen.queryByText(/did not answer/u)).toBeNull();
+    const list = screen.getByRole("navigation", { name: "Activities" });
+    expect(shown.compareDocumentPosition(list)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByRole("heading", { name: "Café ride", level: 2 })).toBeInTheDocument();
+
+    await user.click(within(shown).getByRole("button", { name: "Sign in" }));
+
+    expect(useEnduragentStore.getState().activeView).toBe("settings");
+    expect(useEnduragentStore.getState().intervalsSignInRequested).toBe(true);
+    expect(actions.request).not.toHaveBeenCalled();
+  });
+
+  it("shows above the empty list too, and not once sign-in replaces the key", () => {
+    show(IDLE_MANUAL_SYNC, { read: rides([], null), pastedKey: true });
+    const view = render(<ActivityReviewView />);
+    expect(notice()).toHaveTextContent(NOTICE);
+
+    show(IDLE_MANUAL_SYNC, { read: rides([], null) });
+    view.rerender(<ActivityReviewView />);
+    expect(notice()).toBeNull();
   });
 });

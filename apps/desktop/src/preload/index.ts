@@ -48,7 +48,7 @@ import {
 import { createIntervalsSignInBridge } from "./intervals-bridge.js";
 import { createOpenRouterSignInBridge } from "./openrouter-bridge.js";
 import { parseChatGptStatus } from "./chatgpt-status.js";
-import { createStartAtLoginBridge } from "./start-at-login-bridge.js";
+import { createSettingsBridges } from "./settings-bridges.js";
 import { createUpdateBridge } from "./update-bridge.js";
 import { parseCredentialDeleteInput, parseDeleteResult } from "./credential-delete-result.js";
 import { exactKeys, record, RUNTIME_STATES, safeString, SLOTS } from "./shape.js";
@@ -1530,7 +1530,7 @@ contextBridge.exposeInMainWorld(
       );
     },
     ...createUpdateBridge(ipcRenderer, parseUpdateState),
-    ...createStartAtLoginBridge(ipcRenderer),
+    ...createSettingsBridges(ipcRenderer),
     onUpdateState: (listener: unknown) => {
       if (typeof listener !== "function") throw new TypeError();
       const typedListener = listener as (state: PreloadUpdateState) => void;

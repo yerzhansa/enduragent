@@ -36,7 +36,7 @@ import {
   type CoachOperations,
   type PlanningReadOperations,
   type PlanCreationOperations,
-  type PlanChangeOperations,
+  type PlanChangeRpcOperations,
   type PlanningRequestOperations,
   type CoachRpcMethodName,
   type CoachSelfTestOperations,
@@ -304,7 +304,7 @@ export interface CoachRpcServerInput {
     PlanningReadOperations &
     PlanningRequestOperations &
     PlanCreationOperations &
-    PlanChangeOperations &
+    PlanChangeRpcOperations &
     PlanLibraryOperations;
   readonly spend: SpendRpcHandlers;
   readonly selfTestOperations: CoachSelfTestOperations;

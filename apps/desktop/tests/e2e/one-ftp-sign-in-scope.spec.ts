@@ -5,14 +5,17 @@ import { expect, test, type Page } from "@playwright/test";
 import { addCivilDays } from "@enduragent/kernel/planning";
 import { close, isoDay, launch, rideKey, snap, type Scenario } from "../helpers/calendar-app.js";
 import { SETTINGS_READ_ONLY_GRANT, type FakeIcuGrant } from "../helpers/icu-ftp-fake.js";
+import { approveIntervalsSignIn, IntervalsRuntime } from "../helpers/intervals-runtime-fake.js";
 import { INTERVALS_OAUTH_SCOPE } from "../../../../packages/core/src/auth/intervals-oauth.js";
 
 const TODAY = 19980301;
+const SYNTHETIC_SIGN_IN = `intervals-oauth:${"r".repeat(43)}`;
 
 async function launchWithProposal(
   playwright: Parameters<typeof launch>[0],
   grant: FakeIcuGrant,
   authorizeLog: string,
+  runtime?: IntervalsRuntime,
 ): Promise<Scenario> {
   return launch(
     playwright,
@@ -50,7 +53,10 @@ async function launchWithProposal(
       return isoDay(TODAY);
     },
     "light",
-    { extraEnv: { ENDURAGENT_ACCEPTANCE_INTERVALS_AUTHORIZE_LOG: authorizeLog } },
+    {
+      extraEnv: { ENDURAGENT_ACCEPTANCE_INTERVALS_AUTHORIZE_LOG: authorizeLog },
+      ...(runtime === undefined ? {} : { wrapScript: runtime.wrap.bind(runtime) }),
+    },
   );
 }
 
@@ -86,6 +92,23 @@ async function authorizeScopes(log: string): Promise<string[]> {
     .map((line) => new URL(line).searchParams.get("scope") ?? "");
 }
 
+async function storeWorkingSignIn(page: Page): Promise<void> {
+  const written = await page.evaluate(
+    (value) => window.enduragentAuth.writeCredential({ slot: "intervals-icu", value }),
+    SYNTHETIC_SIGN_IN,
+  );
+  expect(written).toMatchObject({ slot: "intervals-icu", status: "configured" });
+  const statuses = await page.evaluate(() => window.enduragentAuth.credentialStatuses());
+  expect(statuses.find((entry) => entry.slot === "intervals-icu")).toMatchObject({
+    state: "configured",
+    runtimeState: "active",
+  });
+  await page.reload();
+  await expect(page.locator("[data-shell]")).toHaveAttribute("data-onboarding", "settled", {
+    timeout: 30_000,
+  });
+}
+
 async function startedSignIn(page: Page, log: string): Promise<void> {
   await expect(
     page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", {
@@ -93,6 +116,12 @@ async function startedSignIn(page: Page, log: string): Promise<void> {
       exact: true,
     }),
   ).toHaveAttribute("aria-current", "page");
+  const signInPanel = page.locator('[data-setup-panel="training"]');
+  await expect(signInPanel.locator("[data-intervals-disclosure]")).toBeVisible();
+  expect(await authorizeScopes(log), "the disclosure comes before the browser opens").toEqual([]);
+  await signInPanel
+    .getByRole("button", { name: "Sign in with Intervals.icu", exact: true })
+    .click();
   await expect.poll(() => authorizeScopes(log)).toEqual([INTERVALS_OAUTH_SCOPE]);
   expect((await authorizeScopes(log))[0]?.split(",")).toContain("SETTINGS:WRITE");
   await expect(page.getByText("Waiting for browser…").first()).toBeVisible();
@@ -131,6 +160,44 @@ test.describe("One FTP with a browser sign-in", () => {
       await notice.getByRole("button", { name: "Sign in again", exact: true }).click();
       await startedSignIn(page, authorizeLog);
       await snap(scenario, "scope-ftp-sign-in-again");
+    } finally {
+      await close(scenario);
+    }
+  });
+
+  test("asks a working sign-in that may only read settings to sign in again, with the disclosure first", async ({
+    playwright,
+  }) => {
+    test.setTimeout(150_000);
+    const runtime = new IntervalsRuntime();
+    const scenario = await launchWithProposal(
+      playwright,
+      SETTINGS_READ_ONLY_GRANT,
+      authorizeLog,
+      runtime,
+    );
+    try {
+      const page = scenario.page;
+      await storeWorkingSignIn(page);
+      expect(runtime.configuredWith).toEqual(["oauth"]);
+      const sheet = await confirmProposal(scenario);
+      const notice = sheet.getByRole("alert");
+      await expect(notice).toContainText("Sign in again to allow it.");
+      await notice.getByRole("button", { name: "Sign in again", exact: true }).click();
+
+      const trainingRow = page.locator('[data-setup-row="training"]');
+      await expect(trainingRow).toHaveAttribute("data-state", "ready");
+      const signInPanel = page.locator('[data-setup-panel="training"]');
+      await expect(
+        signInPanel.getByRole("heading", { name: "Sign in to Intervals.icu again" }),
+      ).toBeFocused();
+      await snap(scenario, "scope-ftp-working-sign-in-again");
+      await startedSignIn(page, authorizeLog);
+
+      await approveIntervalsSignIn(authorizeLog);
+      await expect(signInPanel).toHaveCount(0, { timeout: 30_000 });
+      await expect(trainingRow).toHaveAttribute("data-state", "ready");
+      expect(runtime.configuredWith).toEqual(["oauth", "oauth"]);
     } finally {
       await close(scenario);
     }

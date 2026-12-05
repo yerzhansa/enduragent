@@ -73,12 +73,17 @@ function useSubtitle(read: PlanCalendarRead | null): string | undefined {
 function NoPlanCard(props: { readonly read: PlanCalendarRead }): ReactElement {
   const { say } = usePhrasebook();
   const setActiveView = useEnduragentStore((state) => state.setActiveView);
+  const chatActions = useEnduragentStore((state) => state.chatActions);
+  const start = (): void => {
+    setActiveView("chat");
+    chatActions?.openPlanCreation();
+  };
   return (
     <section className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-line bg-surface px-5 py-4.5">
       <div className="flex max-w-xl flex-col gap-1">
         <NoPlanText ended={props.read.endedPlan} />
       </div>
-      <Button type="button" onClick={() => setActiveView("chat")}>
+      <Button type="button" onClick={start}>
         {say("plan.calendar.noPlan.start")}
       </Button>
     </section>

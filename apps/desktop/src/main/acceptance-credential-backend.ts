@@ -2,6 +2,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { access, readFile, unlink, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
+import { intervalsCredentialKind } from "@enduragent/core";
+import type { CredentialVault } from "./credential-vault.js";
 import {
   KEYCHAIN_KEY_BYTES,
   KEYCHAIN_TEAM_IDENTIFIER,
@@ -22,7 +24,7 @@ export type AcceptanceCredentialBackend = (
   | Readonly<{ kind: "memory"; key: Buffer }>
   | Readonly<{ kind: "file"; keyPath: string }>
 ) &
-  Readonly<{ lockMarkerPath?: string }>;
+  Readonly<{ lockMarkerPath?: string; legacyIntervalsKey?: string }>;
 
 function matchesIdentity(value: unknown, digest: string): boolean {
   return (
@@ -88,7 +90,7 @@ export function acceptanceCredentialBackendForApp(input: {
   readonly environment: Readonly<Record<string, string | undefined>>;
 }): AcceptanceCredentialBackend | undefined {
   const { app, environment } = input;
-  return resolveAcceptanceCredentialBackend({
+  const backend = resolveAcceptanceCredentialBackend({
     isPackaged: app.isPackaged,
     hidden: input.hidden,
     backend: environment.ENDURAGENT_ACCEPTANCE_CREDENTIAL_BACKEND,
@@ -99,6 +101,22 @@ export function acceptanceCredentialBackendForApp(input: {
       environment.CI === "true" || environment.ENDURAGENT_DISPOSABLE_SAFE_STORAGE_CONTEXT === "1",
     lockMarkerPath: environment.ENDURAGENT_ACCEPTANCE_KEYCHAIN_LOCK_FILE,
   });
+  const legacyIntervalsKey = environment.ENDURAGENT_ACCEPTANCE_LEGACY_INTERVALS_KEY?.trim() ?? "";
+  return backend?.kind === "memory" &&
+    input.hidden &&
+    legacyIntervalsKey.length > 0 &&
+    intervalsCredentialKind(legacyIntervalsKey) === "api-key"
+    ? { ...backend, legacyIntervalsKey }
+    : backend;
+}
+
+export async function seedAcceptanceCredentials(
+  backend: AcceptanceCredentialBackend | undefined,
+  vault: Pick<CredentialVault, "writeCredential">,
+): Promise<void> {
+  const value = backend?.legacyIntervalsKey;
+  if (value === undefined) return;
+  await vault.writeCredential({ slot: "intervals-icu", value }, { activate: false });
 }
 
 function eligibleBackend(

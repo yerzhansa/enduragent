@@ -2,7 +2,13 @@ import { createTestCoachLanguage } from "./language-fixture.js";
 import { describe, expect, it, vi } from "vitest";
 import type { CoachEngine } from "@enduragent/coach-contract";
 import { createPhrasebook } from "@enduragent/i18n/messages";
-import type { CreateTelegramChannelInput, TelegramChannelRuntime } from "@enduragent/core";
+import type {
+  CreateTelegramChannelInput,
+  DesktopHostedBotUsage,
+  SubsystemLogger,
+  TelegramChannelRuntime,
+} from "@enduragent/core";
+import { msg } from "@enduragent/i18n";
 import { createDesktopTelegramRuntimeFactory } from "../src/desktop-telegram-runtime.js";
 import type { InvocationCoordinator } from "../src/daemon/invocation-coordinator.js";
 import type { LocalCoachLifecycle } from "../src/local-runner.js";
@@ -10,6 +16,26 @@ import type { LocalCoachLifecycle } from "../src/local-runner.js";
 interface Deferred<T> {
   readonly promise: Promise<T>;
   resolve(value: T): void;
+}
+
+function fakeUsage(sharing: boolean) {
+  const record = vi.fn();
+  const usage: DesktopHostedBotUsage = {
+    recorder: { record },
+    sharing: () => sharing,
+    usageLine: () =>
+      sharing
+        ? msg("telegram.usage.on", {
+            telemetryVariable: "ENDURAGENT_TELEMETRY=0",
+            doNotTrackVariable: "DO_NOT_TRACK=1",
+          })
+        : msg("telegram.usage.off", { variable: "Settings › Privacy" }),
+    settled: async () => undefined,
+    close: () => undefined,
+  };
+  const info = vi.fn();
+  const logger: SubsystemLogger = { debug: vi.fn(), info, warn: vi.fn(), error: vi.fn() };
+  return { usage, logger, record, info };
 }
 
 function deferred<T>(): Deferred<T> {
@@ -75,11 +101,14 @@ describe("Desktop Telegram runtime projection", () => {
       reserve,
     } as unknown as InvocationCoordinator;
 
+    const usage = fakeUsage(false);
     const runtimeFactory = createDesktopTelegramRuntimeFactory(
       { lifecycle, invocations, appVersion: "1.2.3" },
       {
         createBot,
         createAccessMiddleware,
+        usage: usage.usage,
+        logger: usage.logger,
         loadAllowedSenders: loadAllowedSenders as unknown as NonNullable<
           Parameters<typeof createDesktopTelegramRuntimeFactory>[1]
         >["loadAllowedSenders"],
@@ -194,10 +223,17 @@ describe("Desktop Telegram runtime projection", () => {
     say.mockRestore();
     await expect(projected.host.release.version()).resolves.toBe("Cycling Coach Desktop v1.2.3");
 
+    expect(projected.host.usage?.sharing()).toBe(false);
     projected.onStart?.();
     projected.onPollingSuccess?.();
     projected.onPollingFailure?.();
     expect(onStarted).toHaveBeenCalledOnce();
+    expect(usage.record).toHaveBeenCalledWith({ name: "app_opened" });
+    await vi.waitFor(() =>
+      expect(usage.info).toHaveBeenCalledWith("usage_notice", {
+        line: "[usage] Usage data is off (Settings › Privacy). The daily version check still runs.",
+      }),
+    );
     expect(onPollingSuccess).toHaveBeenCalledOnce();
     expect(onPollingFailure).toHaveBeenCalledOnce();
   });
@@ -244,6 +280,8 @@ describe("Desktop Telegram runtime projection", () => {
       },
       {
         createBot,
+        usage: fakeUsage(true).usage,
+        logger: fakeUsage(true).logger,
         createAccessMiddleware: vi.fn(() => middleware),
         loadAllowedSenders: vi.fn(() => ({
           version: 1 as const,

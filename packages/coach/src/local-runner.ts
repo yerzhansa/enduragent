@@ -3,7 +3,7 @@ import { engineConfigFromConfig, openModelCatalog, type ConfirmationGate } from 
 import type {
   CoachEngine,
   CoachOperations,
-  PlanChangeOperations,
+  PlanChangeRpcOperations,
   PlanCreationOperations,
   PlanningReadOperations,
   PlanningRequestOperations,
@@ -26,7 +26,7 @@ export interface LocalCoachLifecycle {
     PlanningReadOperations &
     PlanningRequestOperations &
     PlanCreationOperations &
-    PlanChangeOperations;
+    PlanChangeRpcOperations;
   readonly spendMeter: SpendMeterService;
   readonly confirmations: Pick<ConfirmationGate, "peek" | "confirm" | "cancel">;
   readonly listener: WriterProtocolListener;

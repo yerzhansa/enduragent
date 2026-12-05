@@ -99,11 +99,10 @@ describe("resetSession runs under the per-chat session lock", () => {
     release();
     await Promise.all([turn, reset]);
 
-    expect(resetSpy).toHaveBeenCalledWith({
-      chatId: "c1",
-      boundaryAt: "1970-01-01T00:00:00.000Z",
-      reason: "explicit-reset",
-    });
+    expect(resetSpy).toHaveBeenCalledWith(
+      { chatId: "c1", boundaryAt: "1970-01-01T00:00:00.000Z", reason: "explicit-reset" },
+      { flushPending: false },
+    );
     expect(resetSpy.mock.invocationCallOrder[0]).toBeGreaterThan(
       complete.mock.invocationCallOrder[0],
     );
@@ -119,11 +118,10 @@ describe("resetSession runs under the per-chat session lock", () => {
     expect(complete).toHaveBeenCalledTimes(1);
 
     await expect(agent.resetSession("c2")).resolves.toEqual({ memoryFlushed: true });
-    expect(resetSpy).toHaveBeenCalledWith({
-      chatId: "c2",
-      boundaryAt: "1970-01-01T00:00:00.000Z",
-      reason: "explicit-reset",
-    });
+    expect(resetSpy).toHaveBeenCalledWith(
+      { chatId: "c2", boundaryAt: "1970-01-01T00:00:00.000Z", reason: "explicit-reset" },
+      { flushPending: false },
+    );
 
     release();
     await turn;

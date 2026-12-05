@@ -1656,7 +1656,7 @@ describe("chat controller", () => {
     await vi.waitFor(() => expect(fake.call).toHaveBeenCalledTimes(1));
   });
 
-  it("reconciles a safe final after an error while retaining the subdued notice", async () => {
+  it("reconciles a safe final after an error and clears the error once the reply completes", async () => {
     const fake = client(async (_request, options) => {
       deliver(options, { type: "text_delta", turnId: "turn-1", delta: "Draft" });
       deliver(options, errorEvent());
@@ -1666,8 +1666,11 @@ describe("chat controller", () => {
     });
     const { controller, states } = subject(fake);
     await controller.submit("Help");
+    expect(
+      states.some((state) => state.activeTurn?.error?.athleteMessage === "Safe athlete message"),
+    ).toBe(true);
     expect(states.at(-1)?.messages.at(-1)?.text).toBe("Safe fallback");
-    expect(states.at(-1)?.activeTurn?.error?.athleteMessage).toBe("Safe athlete message");
+    expect(states.at(-1)).toMatchObject({ status: "idle", activeTurn: { error: null } });
   });
 
   it.each(["missing", "mismatch"])(
@@ -4735,6 +4738,104 @@ describe("Plan creation and feedback slash commands", () => {
     controller.dispose();
   });
 
+  function opensPlanCreation(
+    open: () => void,
+  ): (
+    request: { chatId: string; message: string },
+    options: CoachClientCallOptions<"chat"> | undefined,
+  ) => Promise<{ text: string }> {
+    return async (_request, options) => {
+      open();
+      const text = "Plan creation is open, and its first question is waiting.";
+      deliver(options, { type: "plan-creation-opened", turnId: "turn-1" });
+      deliver(options, { type: "final-text", turnId: "turn-1", text });
+      options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 1, result: { text } });
+      return { text };
+    };
+  }
+
+  it("shows the Plan creation the coach opened from plain words, without starting another", async () => {
+    let unfinished: PlanCreationCardModel | null = null;
+    const start =
+      vi.fn<(request: PlanCreationStartRpcParams) => Promise<PlanCreationStartRpcResult>>();
+    const fake = client(
+      opensPlanCreation(() => {
+        unfinished = creation;
+      }),
+      {
+        listPlanningRequests: async () => ({ deliveries: [], planCreation: unfinished }),
+        startPlanCreation: start,
+      },
+    );
+    const { controller, controls } = subject(fake);
+    await controller.start();
+    expect(controls.at(-1)?.planCreation?.value ?? null).toBeNull();
+
+    await controller.submit("Can you make me a plan for a hilly 100 km ride?");
+
+    await vi.waitFor(() =>
+      expect(controls.at(-1)?.planCreation).toMatchObject({ value: creation, paused: false }),
+    );
+    expect(start).not.toHaveBeenCalled();
+    expect(chatMessages(fake)).toEqual(["Can you make me a plan for a hilly 100 km ride?"]);
+    controller.dispose();
+  });
+
+  it("brings a paused Plan question back when the coach opens Plan creation from plain words", async () => {
+    const start =
+      vi.fn<(request: PlanCreationStartRpcParams) => Promise<PlanCreationStartRpcResult>>();
+    const fake = client(
+      opensPlanCreation(() => undefined),
+      {
+        listPlanningRequests: async () => ({ deliveries: [], planCreation: creation }),
+        startPlanCreation: start,
+      },
+    );
+    const { controller, controls } = subject(fake);
+    await controller.start();
+    controller.pausePlanCreation();
+    expect(controls.at(-1)?.planCreation?.paused).toBe(true);
+
+    await controller.submit("Let's build a new plan");
+
+    await vi.waitFor(() =>
+      expect(controls.at(-1)?.planCreation).toMatchObject({ value: creation, paused: false }),
+    );
+    expect(start).not.toHaveBeenCalled();
+    controller.dispose();
+  });
+
+  it("opens Plan creation for the Calendar button even before Chat finished loading it", async () => {
+    let releaseLoad = (): void => undefined;
+    const loaded = new Promise<void>((resolve) => {
+      releaseLoad = resolve;
+    });
+    const start = vi.fn(async (): Promise<PlanCreationStartRpcResult> => ({
+      status: "started",
+      outcome: "created",
+      planCreation: creation,
+    }));
+    const fake = client(replies(), {
+      listPlanningRequests: async () => {
+        await loaded;
+        return { deliveries: [], planCreation: null };
+      },
+      startPlanCreation: start,
+    });
+    const { controller, controls } = subject(fake);
+    const starting = controller.start();
+    const opening = controller.openPlanCreation();
+    releaseLoad();
+    await starting;
+
+    await expect(opening).resolves.toBe(true);
+
+    expect(start).toHaveBeenCalledOnce();
+    expect(controls.at(-1)?.planCreation).toMatchObject({ value: creation, paused: false });
+    expect(chatMessages(fake)).toEqual([]);
+    controller.dispose();
+  });
+
   it("sends /feedback to the mailbox without calling the coach", async () => {
     const mailbox = vi.fn(async () => ({ ok: true as const }));
     const request = vi.fn(async () => ({ status: 204 }));
@@ -5021,8 +5122,18 @@ describe("typed Plan creation answer checks", () => {
   );
 });
 
+const FIRST_STOP_ANSWERS = [
+  {
+    outcome: "request failed",
+    answer: async (): Promise<{ stopped: boolean }> => {
+      throw new CoachRpcRemoteError(-32000, "Stop failed", null);
+    },
+  },
+  { outcome: "was refused", answer: async () => ({ stopped: false }) },
+];
+
 describe("chat draft reconnect and stop retry", () => {
-  it("sends Stop again when the athlete presses it after a stop request failed", async () => {
+  it.each(FIRST_STOP_ANSWERS)("sends Stop again after a stop $outcome", async ({ answer }) => {
     let firstOptions: CoachClientCallOptions<"chat"> | undefined;
     let finishFirst!: (value: { text: string }) => void;
     const firstResult = new Promise<{ text: string }>((resolve) => {
@@ -5039,7 +5150,7 @@ describe("chat draft reconnect and stop retry", () => {
       {
         stopChat: async () => {
           stopAttempts += 1;
-          if (stopAttempts === 1) throw new CoachRpcRemoteError(-32000, "Stop failed", null);
+          if (stopAttempts === 1) return answer();
           deliver(firstOptions, {
             type: "interrupted",
             turnId: "turn-1",
@@ -5063,9 +5174,12 @@ describe("chat draft reconnect and stop retry", () => {
     controller.stop();
     await vi.waitFor(() => expect(stopAttempts).toBe(1));
     await settleTimers();
+    expect(states.at(-1)?.status).toBe("streaming");
     controller.stop();
 
-    await vi.waitFor(() => expect(stopAttempts).toBe(2));
+    await vi.waitFor(() =>
+      expect(stopAttempts, "the second Stop press never reaches the coach").toBe(2),
+    );
     await submission;
     expect(states.at(-1)?.messages.at(-1)).toMatchObject({ delivery: "interrupted" });
   });

@@ -2,7 +2,7 @@ import { createPhrasebook, type Catalog, type Phrasebook } from "@enduragent/i18
 import type { CatalogKey, Message } from "@enduragent/i18n";
 import { LanguageProvider } from "@enduragent/i18n/react";
 import { render, waitFor, type RenderResult } from "@testing-library/react";
-import type { ReactElement, ReactNode } from "react";
+import { useEffect, type ReactElement, type ReactNode } from "react";
 import { expect } from "vitest";
 import { rendererLocale, resolvedLanguageTag } from "../src/language";
 import { useEnduragentStore } from "../src/state/store";
@@ -16,9 +16,28 @@ function TestLanguageProvider({ children }: { readonly children: ReactNode }): R
   );
 }
 
+function PassiveEffectsFlushed({ onFlushed }: { readonly onFlushed: () => void }): null {
+  useEffect(onFlushed, [onFlushed]);
+  return null;
+}
+
 export async function renderWithLanguage(element: ReactElement): Promise<RenderResult> {
-  const view = render(element, { wrapper: TestLanguageProvider });
-  await waitFor(() => expect(view.container.firstChild).not.toBeNull());
+  let passiveEffectsFlushed = false;
+  const markFlushed = (): void => {
+    passiveEffectsFlushed = true;
+  };
+  const view = render(element, {
+    wrapper: ({ children }) => (
+      <TestLanguageProvider>
+        {children}
+        <PassiveEffectsFlushed onFlushed={markFlushed} />
+      </TestLanguageProvider>
+    ),
+  });
+  await waitFor(() => {
+    expect(view.container.firstChild).not.toBeNull();
+    expect(passiveEffectsFlushed).toBe(true);
+  });
   return view;
 }
 

@@ -194,7 +194,7 @@ for (const appearance of appearances) {
       await capture(scenario, "reducing-preview");
       await changeCard.getByRole("button", { name: "Apply to Plan", exact: true }).click();
       await expect(scenario.page.locator("#plan-changes-notice")).toHaveText(
-        "Change applied locally. Training now matches the confirmed preview.",
+        "Change applied to your Plan. intervals.icu is not connected, so nothing was sent.",
       );
       await expect(changeCard.getByText("Applied", { exact: true })).toBeVisible();
       const applied = (await scenario.backend.library()).changes.find(

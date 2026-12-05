@@ -123,8 +123,18 @@ export function chatFeedbackMessage(value: string): Message | null {
       return msg("chat.planChange.feedback.previewStale");
     case "This Change could not be applied. Training and the pending preview are unchanged.":
       return msg("chat.planChange.feedback.applyFailed");
-    case "Change applied locally. Training now matches the confirmed preview.":
-      return msg("chat.planChange.feedback.applied");
+    case "Change applied. intervals.icu has it now.":
+      return msg("chat.planChange.feedback.appliedWritten");
+    case "Change applied. intervals.icu has it for the weeks already sent; later weeks get it when they go out.":
+      return msg("chat.planChange.feedback.appliedWrittenLaterWeeks");
+    case "Change applied to your Plan. It goes to intervals.icu when its Training Week goes out.":
+      return msg("chat.planChange.feedback.appliedLaterWeeks");
+    case "Change applied to your Plan. It is not on intervals.icu yet.":
+      return msg("chat.planChange.feedback.appliedWaiting");
+    case "Change applied to your Plan. intervals.icu is not connected, so nothing was sent.":
+      return msg("chat.planChange.feedback.appliedNotConnected");
+    case "Change applied to your Plan. Nothing on intervals.icu changed.":
+      return msg("chat.planChange.feedback.appliedUnchanged");
     case "Change cancelled. Training is unchanged; the preview remains in history.":
       return msg("chat.planChange.feedback.cancelled");
     case "The Change result could not be confirmed. The Plan library will show the current state after refresh.":
