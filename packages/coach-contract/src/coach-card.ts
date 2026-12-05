@@ -68,9 +68,78 @@ export const MorningCheckCardSchema = z
   .strict();
 export type MorningCheckCard = z.infer<typeof MorningCheckCardSchema>;
 
+const WorkoutCountSchema = z
+  .object({ done: z.number().int().min(0).max(500), counted: z.number().int().min(0).max(500) })
+  .strict();
+
+export const CoachCardDayWorkoutSchema = z
+  .object({ localDay: LocalDaySchema, name: NameSchema, durationS: SecondsSchema.nullable() })
+  .strict();
+export type CoachCardDayWorkout = z.infer<typeof CoachCardDayWorkoutSchema>;
+
+export const MissedWorkoutCardSchema = z
+  .object({
+    cardType: z.literal("missed-workout"),
+    localDay: LocalDaySchema,
+    workouts: z.array(CoachCardWorkoutSchema).min(1).max(8),
+    week: WorkoutCountSchema.nullable(),
+    next: CoachCardDayWorkoutSchema.nullable(),
+    actions: z.tuple([z.literal("move-it"), z.literal("drop-it"), z.literal("swap-it")]),
+  })
+  .strict();
+export type MissedWorkoutCard = z.infer<typeof MissedWorkoutCardSchema>;
+
+export const WeekReviewFactsSchema = z
+  .object({
+    workouts: WorkoutCountSchema.nullable(),
+    time: z.object({ doneS: SecondsSchema, plannedS: SecondsSchema }).strict().nullable(),
+    load: z.number().int().min(0).max(100_000).nullable(),
+    form: z
+      .object({
+        first: z.number().int().min(-500).max(500),
+        last: z.number().int().min(-500).max(500),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export type WeekReviewFacts = z.infer<typeof WeekReviewFactsSchema>;
+
+export const WeekReviewCardSchema = z
+  .object({
+    cardType: z.literal("week-review"),
+    planId: UlidSchema,
+    week: z.number().int().min(1).max(520),
+    startDay: LocalDaySchema,
+    endDay: LocalDaySchema,
+    facts: WeekReviewFactsSchema,
+    nextWeek: z
+      .object({
+        startDay: LocalDaySchema,
+        workouts: z.array(CoachCardDayWorkoutSchema).max(3),
+      })
+      .strict(),
+    body: z.string().min(1).max(1_500).nullable(),
+    actions: z.tuple([z.literal("open-calendar"), z.literal("ask-about-next-week")]),
+  })
+  .strict();
+export type WeekReviewCard = z.infer<typeof WeekReviewCardSchema>;
+
+export const SyncProblemCardSchema = z
+  .object({
+    cardType: z.literal("sync-problem"),
+    cause: z.enum(["sign-in-rejected", "not-syncing"]),
+    lastGoodSyncAt: Iso.nullable(),
+  })
+  .strict();
+export type SyncProblemCard = z.infer<typeof SyncProblemCardSchema>;
+
 export const KnownCoachCardSchema = z.discriminatedUnion("cardType", [
   RideDebriefCardSchema,
   MorningCheckCardSchema,
+  MissedWorkoutCardSchema,
+  WeekReviewCardSchema,
+  SyncProblemCardSchema,
 ]);
 export type KnownCoachCard = z.infer<typeof KnownCoachCardSchema>;
 
@@ -92,6 +161,7 @@ export const KnownCoachCardResolutionSchema = z.discriminatedUnion("answer", [
       workout: PlanChangeWorkoutBeforeSchema,
     })
     .strict(),
+  z.object({ answer: z.literal("synced-again") }).strict(),
 ]);
 export type KnownCoachCardResolution = z.infer<typeof KnownCoachCardResolutionSchema>;
 
@@ -121,6 +191,20 @@ export function rideDebriefCardId(activityId: string): string {
 
 export function morningCheckCardId(localDay: string): string {
   return `card:morning-check:${localDay}`;
+}
+
+export function missedWorkoutCardId(localDay: string): string {
+  return `card:missed-workout:${localDay}`;
+}
+
+export function weekReviewCardId(planId: string, week: number): string {
+  return `card:week-review:${planId}:${week}`;
+}
+
+export const SYNC_PROBLEM_CARD_PREFIX = "card:sync-problem:";
+
+export function syncProblemCardId(firstFailureMs: number): string {
+  return `${SYNC_PROBLEM_CARD_PREFIX}${firstFailureMs}`;
 }
 
 export function planChangeCardId(changeId: string): string {

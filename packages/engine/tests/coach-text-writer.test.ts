@@ -15,6 +15,11 @@ import {
   morningCheckPrompt,
   type MorningCheckWriterFacts,
 } from "../src/morning-check-prompt.js";
+import {
+  WEEK_REVIEW_MAX_CHARS,
+  weekReviewPrompt,
+  type WeekReviewWriterFacts,
+} from "../src/week-review-prompt.js";
 import type { RidePlanDetail } from "../src/planning/planned-done.js";
 
 type StepsDetail = Extract<RidePlanDetail, { kind: "steps" }>;
@@ -691,5 +696,61 @@ describe("the coach's morning check writer", () => {
     await expect(
       writer.writeMorningCheck(morning, new AbortController().signal),
     ).rejects.toMatchObject({ code: "too-long" });
+  });
+});
+
+describe("the coach's week review writer", () => {
+  const week: WeekReviewWriterFacts = {
+    week: 1,
+    startDate: "1998-03-09",
+    endDate: "1998-03-15",
+    facts: {
+      workoutsDone: 2,
+      workoutsCounted: 3,
+      riddenS: 7_080,
+      plannedS: 10_800,
+      load: 104,
+      formFirstDay: -8,
+      formLastDay: null,
+    },
+    workouts: [
+      { date: "1998-03-10", name: "Threshold intervals", durationS: 4_500, outcome: "missed" },
+      { date: "1998-03-12", name: "Tempo", durationS: 3_600, outcome: "done-as-planned" },
+    ],
+    nextWeek: [{ date: "1998-03-21", name: "Long endurance", durationS: 10_800 }],
+  };
+
+  it("sends the week's facts, its workouts, next week and the athlete's memory as data on the coach-text lane", async () => {
+    const model = createFakeLLM(["  Good week. Saturday's long ride matters most next.  "]);
+    const writer = createCoachTextWriter({
+      model,
+      language: language("de"),
+      memory: () => "Rides long on Saturdays.",
+    });
+
+    await expect(writer.writeWeekReview(week, new AbortController().signal)).resolves.toBe(
+      "Good week. Saturday's long ride matters most next.",
+    );
+    const sent = model.capturedOpts[0];
+    expect(sent).toMatchObject({ caller: "coach-text", maxSteps: 1 });
+    expect(JSON.parse(String(sent?.prompt))).toEqual({
+      ...week,
+      athleteMemory: "Rides long on Saturdays.",
+    });
+    expect(sent?.system).toContain("Write in German (Deutsch)");
+    expect(sent?.system).toContain("A null value is missing: never mention it or guess it.");
+    expect(sent?.system).toContain("Never change the Plan");
+  });
+
+  it("says when nothing is saved about the athlete, and refuses a note over 1,500 characters", async () => {
+    const empty = weekReviewPrompt(week, "", english);
+    expect(empty.system).toContain("You have saved nothing about the athlete yet.");
+    const writer = createCoachTextWriter({
+      model: createFakeLLM(["x".repeat(WEEK_REVIEW_MAX_CHARS + 1)]),
+      language: language(),
+    });
+    await expect(writer.writeWeekReview(week, new AbortController().signal)).rejects.toMatchObject({
+      code: "too-long",
+    });
   });
 });

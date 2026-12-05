@@ -20,6 +20,11 @@ import {
   morningCheckPrompt,
   type MorningCheckWriterFacts,
 } from "./morning-check-prompt.js";
+import {
+  WEEK_REVIEW_MAX_CHARS,
+  weekReviewPrompt,
+  type WeekReviewWriterFacts,
+} from "./week-review-prompt.js";
 import type { RidePlanDetail } from "./planning/planned-done.js";
 import type { LanguageModelPort } from "./sport.js";
 
@@ -153,6 +158,7 @@ export interface CoachTextPrompt {
 }
 
 export type { MorningCheckFact, MorningCheckWriterFacts } from "./morning-check-prompt.js";
+export type { WeekReviewWorkout, WeekReviewWriterFacts } from "./week-review-prompt.js";
 
 export interface CoachTextWriterPort {
   writeCoachText(facts: CoachTextFacts, signal: AbortSignal): Promise<string>;
@@ -162,7 +168,12 @@ export interface MorningCheckWriterPort {
   writeMorningCheck(facts: MorningCheckWriterFacts, signal: AbortSignal): Promise<string>;
 }
 
-export interface CoachWritersPort extends CoachTextWriterPort, MorningCheckWriterPort {}
+export interface WeekReviewWriterPort {
+  writeWeekReview(facts: WeekReviewWriterFacts, signal: AbortSignal): Promise<string>;
+}
+
+export interface CoachWritersPort
+  extends CoachTextWriterPort, MorningCheckWriterPort, WeekReviewWriterPort {}
 
 export class CoachTextWriteError extends Error {
   readonly code: "no-text" | "too-long";
@@ -394,6 +405,12 @@ export function createCoachTextWriter(input: {
       write(
         (language) => morningCheckPrompt(facts, input.memory?.() ?? "", language),
         MORNING_CHECK_MAX_CHARS,
+        signal,
+      ),
+    writeWeekReview: (facts, signal) =>
+      write(
+        (language) => weekReviewPrompt(facts, input.memory?.() ?? "", language),
+        WEEK_REVIEW_MAX_CHARS,
         signal,
       ),
   };

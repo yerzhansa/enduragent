@@ -74,7 +74,17 @@ async function harness(
   const proactive = createProactiveCards({
     store,
     cards,
-    coachText: { available: () => options.available ?? true, writeMorningCheck },
+    identity: {
+      deviceId: async () => "morning-check-device",
+      newUlid: () => `${"0".repeat(25)}U`,
+      hlcStamp: () => ({ physicalMs: now, counter: 0 }),
+    },
+    coachText: {
+      available: () => options.available ?? true,
+      writeMorningCheck,
+      writeWeekReview: async () => "unused",
+    },
+    credentialRejected: () => false,
     todayDateKey: () => dateKeyOfMs(now),
     dateKeyOfMs,
     now: () => now,
@@ -160,7 +170,10 @@ async function harness(
       now = at(localTime);
     },
     async sync() {
-      await proactive.afterSync(async () => undefined)();
+      await proactive.afterSync(
+        async () => undefined,
+        () => true,
+      )();
       await proactive.settled();
     },
     async launch() {

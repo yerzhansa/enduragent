@@ -1,12 +1,12 @@
 import { morningCheckCardId, type CoachCardWorkout } from "@enduragent/coach-contract";
-import {
-  COACH_TEXT_DEADLINE_MS,
-  type MorningCheckWriterFacts,
-  type MorningCheckWriterPort,
+import type {
+  MorningCheckWriterFacts,
+  MorningCheckWriterPort,
 } from "@enduragent/engine/coach-text-writer";
 import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
 import type { CoachCards } from "../coach-timeline/cards.js";
 import { isoOf } from "../plan-calendar-read.js";
+import { writeCardNote } from "./note-writer.js";
 import {
   morningFacts,
   readRecentLoad,
@@ -58,28 +58,16 @@ export interface MorningChecks {
 export function createMorningChecks(deps: MorningCheckDeps): MorningChecks {
   let running: Promise<void> = Promise.resolve();
 
-  const write = async (facts: MorningCheckWriterFacts): Promise<string | null> => {
-    if (!deps.coachText.available()) return null;
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const expired = new Promise<null>((resolve) => {
-      timer = setTimeout(() => {
-        controller.abort();
-        resolve(null);
-      }, deps.writerDeadlineMs ?? COACH_TEXT_DEADLINE_MS);
-    });
-    try {
-      return await Promise.race([
-        deps.coachText.writeMorningCheck(facts, controller.signal),
-        expired,
-      ]);
-    } catch {
-      deps.logger?.warn("morning_check_note_not_written");
-      return null;
-    } finally {
-      clearTimeout(timer);
-    }
-  };
+  const write = (facts: MorningCheckWriterFacts): Promise<string | null> =>
+    writeCardNote(
+      {
+        available: () => deps.coachText.available(),
+        ...(deps.writerDeadlineMs === undefined ? {} : { deadlineMs: deps.writerDeadlineMs }),
+        ...(deps.logger === undefined ? {} : { logger: deps.logger }),
+      },
+      "morning_check_note_not_written",
+      (signal) => deps.coachText.writeMorningCheck(facts, signal),
+    );
 
   const post = async (today: number, workout: CoachCardWorkout): Promise<void> => {
     const mornings = await readWellnessMornings(deps.store, today);
