@@ -220,7 +220,7 @@ async function saveApiKey(page: Page, provider: "Anthropic" | "OpenRouter", key:
   await expect(panel).toHaveCount(0);
 }
 
-async function navigate(page: Page, name: "Chat" | "Settings") {
+async function navigate(page: Page, name: "Coach" | "Settings") {
   await page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name, exact: true })
@@ -243,7 +243,7 @@ test("keeps a working coach out of the Setup gate after a Coach switch and a key
   await expect(page.getByRole("heading", { name: "Setup", exact: true })).toBeVisible();
   await saveApiKey(page, "OpenRouter", OPENROUTER_KEY);
 
-  await navigate(page, "Chat");
+  await navigate(page, "Coach");
   await navigate(page, "Settings");
   await expect(page.locator("#coach-provider-label")).toContainText("OpenRouter");
 
@@ -255,7 +255,7 @@ test("keeps a working coach out of the Setup gate after a Coach switch and a key
     .toEqual(["anthropic", "openrouter", "anthropic"]);
   await expect(shell).toHaveAttribute("data-shell", "app");
 
-  await navigate(page, "Chat");
+  await navigate(page, "Coach");
   await navigate(page, "Settings");
   await page.getByRole("button", { name: "Delete the OpenRouter credential" }).click();
   await page.getByRole("button", { name: "Confirm deletion of the OpenRouter credential" }).click();

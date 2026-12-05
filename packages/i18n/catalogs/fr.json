@@ -417,8 +417,8 @@
         "messages": "Combien de messages tu envoies, jamais leur contenu",
         "pages": "Quand l’application s’ouvre, et quelles pages tu ouvres",
         "replies": "Pour chaque réponse du coach : le fournisseur et le modèle, sa longueur en jetons, le temps qu’elle a pris et si elle s’est terminée",
-        "steps": "Quand tu connectes un fournisseur d’IA ou intervals.icu, démarres une discussion, crées un plan, approuves ou refuses des modifications d’entraînements, ou ouvres la Revue des activités",
-        "telegram": "Quand tu connectes, associes ou retires un bot Telegram, et quelles commandes du bot tu utilises, jamais ce que tu tapes après",
+        "steps": "Quand tu connectes un fournisseur d’IA ou intervals.icu, crées un plan, approuves ou refuses des modifications d’entraînements, ou ouvres la Revue des activités",
+        "telegram": "Quand tu connectes, associes ou retires un bot Telegram, quand une discussion avec lui commence, et quelles commandes du bot tu utilises, jamais ce que tu tapes après",
         "title": "Ce que nous envoyons"
       },
       "title": "Confidentialité",
@@ -447,7 +447,6 @@
       "checking": "Recherche de mises à jour",
       "checkingAction": "Recherche…",
       "current": "{{product}} est à jour",
-      "danger": "Danger",
       "downloadFailed": "Le téléchargement de la mise à jour a échoué. Réessaie",
       "downloading": "Téléchargement de la mise à jour {{version}}",
       "downloadingAction": "Téléchargement…",
@@ -457,8 +456,6 @@
       "downloadTimedOut": "Le téléchargement de la mise à jour a expiré. Quitte et rouvre {{product}} pour réessayer.",
       "preparing": "Préparation de la mise à jour {{version}}…",
       "preparingAction": "Préparation…",
-      "reset": "Réinitialiser la conversation",
-      "resetDetail": "Efface la conversation visible. Les données d’entraînement et la mémoire enregistrée du coach sont conservées.",
       "restart": "Redémarrer pour installer la version {{version}}",
       "restartAction": "Redémarrer pour mettre à jour",
       "restarting": "Redémarrage pour installer la version {{version}}",
@@ -699,7 +696,7 @@
         "action": "Déconnecter",
         "aria": "Déconnecter {{intervals}}",
         "busy": "Déconnexion…",
-        "detail": "L’accès de {{product}} est révoqué sur {{intervals}} et la session est supprimée de {{computer}}. Tes sorties synchronisées et tes conversations passées restent sur {{computer}}.",
+        "detail": "L’accès de {{product}} est révoqué sur {{intervals}} et la session est supprimée de {{computer}}. Tes sorties synchronisées et ta conversation avec le coach restent sur {{computer}}.",
         "title": "Déconnecter {{intervals}} ?"
       }
     },
@@ -1309,7 +1306,6 @@
   },
   "sidebar": {
     "navigation": "Navigation principale",
-    "newChat": "Nouvelle discussion",
     "sync": {
       "action": {
         "again": "Synchroniser",
@@ -1371,7 +1367,7 @@
       "activityReview": "Revue des activités",
       "archive": "Conversations passées",
       "calendar": "Calendrier",
-      "chat": "Discussion",
+      "chat": "Coach",
       "settings": "Paramètres"
     }
   },
@@ -1440,7 +1436,6 @@
     "commands": {
       "plan": "Commencer un plan dans la conversation",
       "review": "Faire le bilan de ta dernière séance",
-      "start": "Commencer une nouvelle session",
       "status": "Vérifier ta condition physique, ta fatigue et ta forme actuelles",
       "sync": "Forcer l’actualisation des données d’entraînement depuis {{intervals}}",
       "update": "Rechercher et installer les mises à jour",
@@ -1494,14 +1489,6 @@
       "loadEarlier": "Charger les messages précédents",
       "retry": "Réessayer de charger l’historique"
     },
-    "newConversation": {
-      "attachmentDraft": "Ta conversation visible et ton brouillon de pièces jointes non envoyé seront effacés. Tes données d’entraînement et la mémoire enregistrée du coach seront conservées.",
-      "base": "Ta conversation visible sera effacée. Tes données d’entraînement et la mémoire enregistrée du coach seront conservées.",
-      "cancel": "Annuler",
-      "confirm": "Commencer une nouvelle conversation",
-      "hydrated": "Ta conversation visible et les messages précédents restaurés sur {{computer}} seront effacés. Tes données d’entraînement et la mémoire enregistrée du coach seront conservées.",
-      "title": "Commencer une nouvelle conversation ?"
-    },
     "notice": {
       "attachmentFailure": "Cette pièce jointe n’a pas pu être mise à jour. Ton brouillon de message est conservé.",
       "checkingTraining": "Vérification de tes données d’entraînement…",
@@ -1516,11 +1503,6 @@
       "decisionSkipFailure": "Impossible de passer cette question. Réessaie.",
       "draftSaveFailure": "Impossible de joindre le coach, donc ton message reste dans le champ.",
       "emptyResponse": "Le coach a renvoyé une réponse vide. Réessaie.",
-      "newConversationMemoryWarning": "Nouvelle conversation commencée. Certains détails récents n’ont peut-être pas été enregistrés dans la mémoire du coach.",
-      "newConversationSuccess": "Nouvelle conversation commencée.",
-      "newConversationUncertain": "Impossible de confirmer si la nouvelle conversation a commencé. Ta conversation visible est conservée.",
-      "newConversationNotStarted": "La nouvelle conversation n’a pas commencé. Ta conversation est inchangée.",
-      "checkNewConversation": "Vérifier à nouveau",
       "planCreationLoadFailure": "Impossible de vérifier s’il y a une création de plan inachevée. Reconnecte et réessaie.",
       "protocolFailure": "La réponse du coach n’a pas pu être vérifiée. Réessaie.",
       "savedUnverified": "J’ai enregistré tes informations, mais je n’ai pas pu vérifier ma réponse. Réessaie.",
@@ -1964,7 +1946,7 @@
       "reviewChoices": "Examiner les choix",
       "reviewDraft": "Examiner le brouillon",
       "showContext": "Afficher le contexte d’entraînement",
-      "title": "Conversation"
+      "title": "Coach"
     }
   },
   "plan": {

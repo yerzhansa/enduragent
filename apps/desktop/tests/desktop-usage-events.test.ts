@@ -312,7 +312,6 @@ describe("desktop usage events contract", () => {
       page_opened: true,
       provider_connected: true,
       intervals_connected: true,
-      conversation_started: true,
       message_sent: true,
       plan_created: true,
       change_set_decided: true,

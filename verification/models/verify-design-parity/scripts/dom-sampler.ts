@@ -44,7 +44,6 @@ export interface DesignBoardSample {
 
 export const DEFAULT_DESIGN_SELECTORS: Readonly<Record<string, string>> = {
   sidebar: ".side",
-  sidebarNewChatBtn: ".newchat",
   sidebarNavItem: ".nav:not(.on)",
   sidebarNavActive: ".nav.on",
   sidebarFooter: ".foot",
@@ -331,7 +330,6 @@ export function sampleLiveDocument(
 
   const candidates: Record<string, Element | null> = {
     sidebar,
-    sidebarNewChatBtn: q(".new-conversation-button"),
     sidebarNavItem: navIdle,
     sidebarNavActive: navActive,
     sidebarFooter: sidebar?.querySelector(":scope > div:last-child") ?? null,

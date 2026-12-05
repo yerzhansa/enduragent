@@ -526,8 +526,6 @@ const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
   "answerCoachDecision",
   "skipCoachDecision",
   "resumeCoachDecision",
-  "resetSession",
-  "hasSession",
   "getTranscriptPage",
   "listArchivedConversations",
   "deleteArchivedConversation",

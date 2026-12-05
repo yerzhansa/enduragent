@@ -54,10 +54,6 @@ function stubActions(): ChatActions {
     discardRetry: vi.fn(),
     loadEarlier: vi.fn(),
     retryHydration: vi.fn(),
-    openNewConversation: vi.fn(),
-    cancelNewConversation: vi.fn(),
-    confirmNewConversation: vi.fn(),
-    checkNewConversation: vi.fn(),
     retryFirstSync: vi.fn(),
     openOpenRouterCredits: vi.fn(),
     answerDecision: vi.fn(),
@@ -111,7 +107,7 @@ function noDroppedActivities() {
 beforeEach(() => {
   useEnduragentStore.setState({
     activeView: "chat",
-    chat: { ...EMPTY_CHAT_SURFACE, newConversationUnavailable: false },
+    chat: EMPTY_CHAT_SURFACE,
     chatActions: stubActions(),
     training: EMPTY_TRAINING_SURFACE,
     sync: IDLE_MANUAL_SYNC,
@@ -694,7 +690,7 @@ describe("sidebar setup gating", () => {
     render(<Sidebar />);
 
     expect(screen.queryByRole("button", { name: "Setup" })).toBeNull();
-    expect(screen.getByRole("button", { name: "New chat" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Calendar" }));
     expect(useEnduragentStore.getState().activeView).toBe("calendar");
@@ -708,7 +704,6 @@ it("reads navigation and accessible labels from the selected language catalog", 
   });
   await renderWithCatalog(<Sidebar />, {
     sidebar: {
-      newChat: "Nuova chat",
       navigation: "Navigazione principale",
       views: { archive: "Chat passate" },
       sync: {
@@ -718,7 +713,6 @@ it("reads navigation and accessible labels from the selected language catalog", 
     },
   });
   expect(screen.getByRole("navigation", { name: "Navigazione principale" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Nuova chat" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Chat passate" })).toBeInTheDocument();
   expect(screen.getByText("Caricamento allenamenti")).toBeInTheDocument();
   expect(screen.getByText("Sincronizza ora")).toBeInTheDocument();

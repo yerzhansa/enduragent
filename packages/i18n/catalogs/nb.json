@@ -417,8 +417,8 @@
         "messages": "Hvor mange meldinger du sender, aldri hva de sier",
         "pages": "Når appen åpnes, og hvilke sider du åpner",
         "replies": "For hvert svar fra treneren: leverandør og modell, lengden i tokener, hvor lang tid det tok, og om det ble fullført",
-        "steps": "Når du kobler til en KI-leverandør eller intervals.icu, starter en chat, lager en plan, godkjenner eller avviser treningsendringer eller åpner Aktivitetsgjennomgang",
-        "telegram": "Når du kobler til, kobler sammen eller fjerner en Telegram-bot, og hvilke botkommandoer du bruker, aldri hva du skriver etter dem",
+        "steps": "Når du kobler til en KI-leverandør eller intervals.icu, lager en plan, godkjenner eller avviser treningsendringer eller åpner Aktivitetsgjennomgang",
+        "telegram": "Når du kobler til, kobler sammen eller fjerner en Telegram-bot, når en chat med den starter, og hvilke botkommandoer du bruker, aldri hva du skriver etter dem",
         "title": "Hva vi sender"
       },
       "title": "Personvern",
@@ -447,7 +447,6 @@
       "checking": "Ser etter oppdateringer",
       "checkingAction": "Sjekker…",
       "current": "{{product}} er oppdatert",
-      "danger": "Fare",
       "downloadFailed": "Kunne ikke laste ned oppdateringen. Prøv igjen",
       "downloading": "Laster ned oppdatering {{version}}",
       "downloadingAction": "Laster ned…",
@@ -457,8 +456,6 @@
       "downloadTimedOut": "Nedlastingen av oppdateringen tok for lang tid. Avslutt og åpne {{product}} igjen for å prøve på nytt.",
       "preparing": "Forbereder oppdatering {{version}}…",
       "preparingAction": "Forbereder…",
-      "reset": "Nullstill samtalen",
-      "resetDetail": "Tømmer den synlige samtalen. Treningsdata og trenerens lagrede hukommelse beholdes.",
       "restart": "Start på nytt for å oppdatere til versjon {{version}}",
       "restartAction": "Start på nytt for å oppdatere",
       "restarting": "Starter på nytt for å installere versjon {{version}}",
@@ -699,7 +696,7 @@
         "action": "Koble fra",
         "aria": "Koble fra {{intervals}}",
         "busy": "Kobler fra…",
-        "detail": "{{product}}s tilgang trekkes tilbake på {{intervals}}, og påloggingen fjernes fra {{computer}}. Synkroniserte turer og tidligere samtaler beholdes på {{computer}}.",
+        "detail": "{{product}}s tilgang trekkes tilbake på {{intervals}}, og påloggingen fjernes fra {{computer}}. Synkroniserte turer og samtalen med treneren beholdes på {{computer}}.",
         "title": "Koble fra {{intervals}}?"
       }
     },
@@ -1309,7 +1306,6 @@
   },
   "sidebar": {
     "navigation": "Hovednavigasjon",
-    "newChat": "Ny chat",
     "sync": {
       "action": {
         "again": "Synkroniser",
@@ -1371,7 +1367,7 @@
       "activityReview": "Aktivitetsgjennomgang",
       "archive": "Tidligere samtaler",
       "calendar": "Kalender",
-      "chat": "Chat",
+      "chat": "Trener",
       "settings": "Innstillinger"
     }
   },
@@ -1440,7 +1436,6 @@
     "commands": {
       "plan": "Start en plan i chatten",
       "review": "Se gjennom den siste samtalen din",
-      "start": "Start en ny samtale",
       "status": "Sjekk nåværende kondisjon, tretthet og form",
       "sync": "Tving oppdatering av treningsdata fra {{intervals}}",
       "update": "Se etter og installer oppdateringer",
@@ -1494,14 +1489,6 @@
       "loadEarlier": "Last inn tidligere meldinger",
       "retry": "Prøv å laste inn historikken igjen"
     },
-    "newConversation": {
-      "attachmentDraft": "Den synlige samtalen og utkastet med vedlegg som ikke er sendt, tømmes. Treningsdata og trenerens lagrede hukommelse beholdes.",
-      "base": "Den synlige samtalen tømmes. Treningsdata og trenerens lagrede hukommelse beholdes.",
-      "cancel": "Avbryt",
-      "confirm": "Start ny samtale",
-      "hydrated": "Den synlige samtalen og de tidligere meldingene som ble gjenopprettet på {{computer}}, tømmes. Treningsdata og trenerens lagrede hukommelse beholdes.",
-      "title": "Starte en ny samtale?"
-    },
     "notice": {
       "attachmentFailure": "Vi kunne ikke oppdatere vedlegget. Meldingsutkastet ditt er bevart.",
       "checkingTraining": "Sjekker treningsdataene dine…",
@@ -1516,11 +1503,6 @@
       "decisionSkipFailure": "Vi kunne ikke hoppe over dette spørsmålet. Prøv igjen.",
       "draftSaveFailure": "Nådde ikke coachen, så meldingen din ligger fortsatt i feltet.",
       "emptyResponse": "Treneren ga et tomt svar. Prøv igjen.",
-      "newConversationMemoryWarning": "Ny samtale startet. Enkelte nylige detaljer er kanskje ikke lagret i trenerens hukommelse.",
-      "newConversationSuccess": "Ny samtale startet.",
-      "newConversationUncertain": "Vi kunne ikke bekrefte om den nye samtalen startet. Den synlige samtalen er bevart.",
-      "newConversationNotStarted": "Den nye samtalen startet ikke. Samtalen din er uendret.",
-      "checkNewConversation": "Sjekk igjen",
       "planCreationLoadFailure": "Vi kunne ikke se etter en uferdig planoppretting. Koble til på nytt og prøv igjen.",
       "protocolFailure": "Trenerens svar kunne ikke bekreftes. Prøv igjen.",
       "savedUnverified": "Jeg lagret informasjonen din, men kunne ikke bekrefte svaret mitt. Prøv igjen.",
@@ -1964,7 +1946,7 @@
       "reviewChoices": "Gå gjennom valg",
       "reviewDraft": "Gå gjennom utkast",
       "showContext": "Vis treningskontekst",
-      "title": "Chat"
+      "title": "Trener"
     }
   },
   "plan": {
