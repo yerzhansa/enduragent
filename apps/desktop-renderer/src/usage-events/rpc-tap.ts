@@ -28,6 +28,7 @@ export function tapUsageEvents(
   const originals = new WeakMap<DesktopCoachClient, DesktopCoachClient>();
   const workoutCounts = new Map<string, number>();
   const reachedSteps = new Set<string>();
+  let openedCreationRead = false;
 
   const stepOf = (planCreation: unknown) => {
     const card = fields(planCreation);
@@ -89,7 +90,10 @@ export function tapUsageEvents(
         recorder.record({ name: "message_sent" });
         return;
       case "listPlanningRequests":
-        alreadyReached(result?.planCreation);
+        if (result === undefined) return;
+        if (openedCreationRead) reached(result.planCreation);
+        else alreadyReached(result.planCreation);
+        openedCreationRead = true;
         return;
       case "plan_creation.start":
         if (result?.outcome === "created") reached(result.planCreation);

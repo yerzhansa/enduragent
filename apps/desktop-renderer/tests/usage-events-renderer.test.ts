@@ -324,29 +324,55 @@ describe("usage events from coach calls", () => {
       {},
       { status: "draft-changed", planCreation: card("draft") },
     );
-    await test.call(
+    expect(test.recorded).toEqual([]);
+
+    const reopened = tapHarness();
+    await reopened.call(
       "listPlanningRequests",
       {},
       { deliveries: [], planCreation: card("week", "creation-b") },
     );
-    await test.call(
+    await reopened.call(
       "plan_creation.set",
       { key: "week", value: { source: { kind: "history" } } },
       { status: "set", planCreation: card("limits", "creation-b") },
     );
-    await test.call(
+    await reopened.call(
       "plan_creation.start",
       {},
       { status: "started", outcome: "resumed", planCreation: card("limits", "creation-b") },
     );
-    await test.call(
+    await reopened.call(
       "plan_creation.set",
       { key: "limits", value: { rules: [] } },
       { status: "set", planCreation: card("limits", "creation-b") },
     );
-    expect(test.recorded).toEqual([
+    await reopened.call(
+      "listPlanningRequests",
+      {},
+      { deliveries: [], planCreation: card("limits", "creation-b") },
+    );
+    expect(reopened.recorded).toEqual([
       { name: "plan_creation_step_reached", properties: { step: "limits" } },
       { name: "plan_creation_week_accepted", properties: { source: "history" } },
+    ]);
+  });
+
+  it("counts the Goal step of a Plan creation the coach opens after the app has started", async () => {
+    const test = tapHarness();
+    await test.call("listPlanningRequests", {}, { deliveries: [], planCreation: null });
+    await test.call(
+      "listPlanningRequests",
+      {},
+      { deliveries: [], planCreation: { creationId: "creation-c", step: "goal" } },
+    );
+    await test.call(
+      "listPlanningRequests",
+      {},
+      { deliveries: [], planCreation: { creationId: "creation-c", step: "goal" } },
+    );
+    expect(test.recorded).toEqual([
+      { name: "plan_creation_step_reached", properties: { step: "goal" } },
     ]);
   });
 
