@@ -109,7 +109,7 @@ const RULES: Readonly<Record<keyof typeof MODELS, readonly (readonly [string, st
     ],
     [
       "KeptEditReplacedOnlyWhenFlagged",
-      "life-happened: asks first when today's workout was edited in intervals.icu",
+      "life-happened: asks first before replacing an edit the athlete kept",
     ],
   ],
   outcome: [

@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { RIDE_FILE_SUMMARY } from "./helpers/intervals-activity-record.js";
 import { lifeHappenedToday } from "../src/life-happened-today.js";
-import { harness } from "./helpers/calendar-drain-harness.js";
+import { choose, harness } from "./helpers/calendar-drain-harness.js";
 
 type Harness = Awaited<ReturnType<typeof harness>>;
 
@@ -320,6 +320,45 @@ describe("Life happened on today's workout", () => {
       status: "refused",
       reason: "life-happened-unavailable",
     });
+  });
+
+  it("asks first before replacing an edit the athlete kept, then writes once on approval", async () => {
+    const test = await harness();
+    const sent = await sentToday(test);
+    test.calendar.editByAthlete(sent.event.id, { durationS: 5_400 });
+    await test.drain.kick();
+    const card = { planId: sent.planId, planWorkoutId: sent.planWorkoutId };
+    expect(await choose(test, "keep-change", card)).toEqual({
+      status: "change-resolved",
+      outcome: "kept",
+    });
+    await test.drain.kick();
+    expect(writes(test).updates).toEqual([]);
+    expect((await read(test)).lifeHappened?.confirm).toBe(true);
+    const before = await version(test, sent.planId);
+    expect(await tap(test, sent, "only-45-min")).toMatchObject({
+      status: "life-happened-confirm",
+    });
+    await test.drain.kick();
+    expect(writes(test).updates).toEqual([]);
+    const pending = (await listed(test)).find((change) => change.status === "pending");
+    expect(
+      await test.calendarOperations["plan.calendar"]({
+        action: "approve-change",
+        planId: sent.planId,
+        changeId: pending?.changeId ?? "",
+        expectedVersion: before,
+        choice: "replace-edits",
+        shown: (pending?.diff ?? []).flatMap((row) =>
+          row.keptEdit === undefined
+            ? []
+            : [{ planWorkoutId: row.keptEdit.planWorkoutId, basis: row.keptEdit.basis }],
+        ),
+      }),
+    ).toMatchObject({ status: "change-approved" });
+    await test.drain.kick();
+    expect(writes(test).updates).toEqual([sent.event.id]);
+    expect(test.calendar.events.find((entry) => entry.id === sent.event.id)?.durationS).toBe(2700);
   });
 
   it("asks first when today's workout was edited in intervals.icu, then writes over that version", async () => {
