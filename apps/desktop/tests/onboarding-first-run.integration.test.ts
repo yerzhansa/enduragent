@@ -1,6 +1,7 @@
 import { createServer } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import { activityReviewReply, reviewRideId } from "./helpers/activity-review-fake.js";
+import { EMPTY_TIMELINE_PAGE } from "./helpers/timeline-pages.js";
 import {
   launchDesktopFixture,
   type DesktopFixtureScript,
@@ -203,9 +204,7 @@ function makeScript(): DesktopFixtureScript {
         });
       }
       if (request.method === "plan.calendar") return response(activityReviewReply(request.params));
-      if (request.method === "getTranscriptPage") {
-        return response({ schemaVersion: 1, status: "page", turns: [], nextCursor: null });
-      }
+      if (request.method === "getTimelinePage") return response(EMPTY_TIMELINE_PAGE);
       if (request.method === "getUnitsPreference") {
         return response({ value: "metric", source: "default" });
       }
