@@ -414,8 +414,8 @@
         "messages": "傳送了多少則訊息，絕不包括訊息內容",
         "pages": "應用程式何時開啟，以及開啟了哪些頁面",
         "replies": "每則教練回覆的服務供應商和模型、以 token 計的長度、花費的時間，以及是否完成",
-        "steps": "何時連接 AI 服務供應商或 intervals.icu、開始聊天、建立計畫、核准或拒絕訓練變更，或開啟活動回顧",
-        "telegram": "連接、配對或移除 Telegram 機器人時，以及你使用了哪些機器人指令，絕不包括指令後輸入的內容",
+        "steps": "何時連接 AI 服務供應商或 intervals.icu、建立計畫、核准或拒絕訓練變更，或開啟活動回顧",
+        "telegram": "連接、配對或移除 Telegram 機器人時，開始與機器人聊天時，以及你使用了哪些機器人指令，絕不包括指令後輸入的內容",
         "title": "我們傳送的內容"
       },
       "title": "隱私權",
@@ -444,7 +444,6 @@
       "checking": "正在檢查更新",
       "checkingAction": "正在檢查…",
       "current": "{{product}} 已是最新版本",
-      "danger": "危險操作",
       "downloadFailed": "下載更新失敗。請重試",
       "downloading": "正在下載更新 {{version}}",
       "downloadingAction": "正在下載…",
@@ -454,8 +453,6 @@
       "downloadTimedOut": "下載更新逾時。請結束並重新開啟 {{product}} 後重試。",
       "preparing": "正在準備更新 {{version}}…",
       "preparingAction": "正在準備…",
-      "reset": "重設對話",
-      "resetDetail": "清除目前顯示的對話。訓練資料與已儲存的教練記憶會保留。",
       "restart": "重新啟動以更新至 {{version}} 版",
       "restartAction": "重新啟動並更新",
       "restarting": "正在重新啟動以安裝 {{version}} 版",
@@ -695,7 +692,7 @@
         "action": "中斷連線",
         "aria": "中斷 {{intervals}} 連線",
         "busy": "正在中斷連線…",
-        "detail": "將撤銷 {{product}} 在 {{intervals}} 上的存取權，並從 {{computer}} 移除登入資訊。已同步的騎乘與過往聊天會保留在 {{computer}}。",
+        "detail": "將撤銷 {{product}} 在 {{intervals}} 上的存取權，並從 {{computer}} 移除登入資訊。已同步的騎乘與你和教練的對話會保留在 {{computer}}。",
         "title": "要中斷 {{intervals}} 連線嗎？"
       }
     },
@@ -1303,7 +1300,6 @@
   },
   "sidebar": {
     "navigation": "主要導覽",
-    "newChat": "新聊天",
     "sync": {
       "action": {
         "again": "同步",
@@ -1361,7 +1357,7 @@
       "activityReview": "活動回顧",
       "archive": "過往聊天",
       "calendar": "行事曆",
-      "chat": "聊天",
+      "chat": "教練",
       "settings": "設定"
     }
   },
@@ -1430,7 +1426,6 @@
     "commands": {
       "plan": "在聊天中開始制定計畫",
       "review": "回顧上次訓練",
-      "start": "開始新對話",
       "status": "查看目前體能、疲勞與狀態",
       "sync": "強制重新整理來自 {{intervals}} 的訓練資料",
       "update": "檢查並安裝更新",
@@ -1484,14 +1479,6 @@
       "loadEarlier": "載入更早的訊息",
       "retry": "重試載入記錄"
     },
-    "newConversation": {
-      "attachmentDraft": "目前顯示的對話與未傳送的附件草稿將被清除。訓練資料與已儲存的教練記憶會保留。",
-      "base": "目前顯示的對話將被清除。訓練資料與已儲存的教練記憶會保留。",
-      "cancel": "取消",
-      "confirm": "開始新對話",
-      "hydrated": "目前顯示的對話與在 {{computer}} 上還原的早期訊息將被清除。訓練資料與已儲存的教練記憶會保留。",
-      "title": "要開始新對話嗎？"
-    },
     "notice": {
       "attachmentFailure": "無法更新此附件。訊息草稿已保留。",
       "checkingTraining": "正在檢查訓練資料…",
@@ -1506,11 +1493,6 @@
       "decisionSkipFailure": "無法略過此問題。請重試。",
       "draftSaveFailure": "暫時聯繫不上教練，所以你的訊息仍在輸入框中。",
       "emptyResponse": "教練回傳了空白回覆。請重試。",
-      "newConversationMemoryWarning": "已開始新對話。部分近期細節可能未儲存至教練記憶。",
-      "newConversationSuccess": "已開始新對話。",
-      "newConversationUncertain": "無法確認是否已開始新對話。目前顯示的對話已保留。",
-      "newConversationNotStarted": "新對話未開始。你的對話沒有變更。",
-      "checkNewConversation": "再次檢查",
       "planCreationLoadFailure": "無法檢查尚未完成的計畫建立。請重新連線後重試。",
       "protocolFailure": "無法驗證教練回覆。請重試。",
       "savedUnverified": "我已儲存你的資訊，但無法驗證我的回覆。請重試。",

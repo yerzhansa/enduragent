@@ -417,8 +417,8 @@
         "messages": "Hur många meddelanden du skickar, aldrig vad de innehåller",
         "pages": "När appen öppnas och vilka sidor du öppnar",
         "replies": "För varje svar från tränaren: leverantör och modell, längden i token, hur lång tid det tog och om det blev klart",
-        "steps": "När du ansluter en AI-leverantör eller intervals.icu, startar en chatt, skapar en plan, godkänner eller avvisar träningsändringar eller öppnar Aktivitetsgranskning",
-        "telegram": "När du ansluter, parkopplar eller tar bort en Telegram-bot, och vilka botkommandon du använder, aldrig vad du skriver efter dem",
+        "steps": "När du ansluter en AI-leverantör eller intervals.icu, skapar en plan, godkänner eller avvisar träningsändringar eller öppnar Aktivitetsgranskning",
+        "telegram": "När du ansluter, parkopplar eller tar bort en Telegram-bot, när en chatt med den startar, och vilka botkommandon du använder, aldrig vad du skriver efter dem",
         "title": "Vad vi skickar"
       },
       "title": "Integritet",
@@ -447,7 +447,6 @@
       "checking": "Söker efter uppdateringar",
       "checkingAction": "Söker…",
       "current": "{{product}} är uppdaterat",
-      "danger": "Riskfyllda åtgärder",
       "downloadFailed": "Uppdateringen kunde inte hämtas. Försök igen",
       "downloading": "Hämtar uppdatering {{version}}",
       "downloadingAction": "Hämtar…",
@@ -457,8 +456,6 @@
       "downloadTimedOut": "Tidsgränsen för hämtningen av uppdateringen överskreds. Avsluta och öppna {{product}} igen för att försöka på nytt.",
       "preparing": "Förbereder uppdatering {{version}}…",
       "preparingAction": "Förbereder…",
-      "reset": "Återställ samtal",
-      "resetDetail": "Rensar det synliga samtalet. Träningsdata och tränarens sparade minne finns kvar.",
       "restart": "Starta om för att uppdatera till version {{version}}",
       "restartAction": "Starta om och uppdatera",
       "restarting": "Startar om för att installera version {{version}}",
@@ -699,7 +696,7 @@
         "action": "Koppla från",
         "aria": "Koppla från {{intervals}}",
         "busy": "Kopplar från…",
-        "detail": "{{product}}s åtkomst återkallas på {{intervals}} och inloggningen tas bort från {{computer}}. Dina synkroniserade cykelturer och tidigare chattar finns kvar på {{computer}}.",
+        "detail": "{{product}}s åtkomst återkallas på {{intervals}} och inloggningen tas bort från {{computer}}. Dina synkroniserade cykelturer och ditt samtal med tränaren finns kvar på {{computer}}.",
         "title": "Koppla från {{intervals}}?"
       }
     },
@@ -1309,7 +1306,6 @@
   },
   "sidebar": {
     "navigation": "Huvudnavigering",
-    "newChat": "Ny chatt",
     "sync": {
       "action": {
         "again": "Synkronisera",
@@ -1371,7 +1367,7 @@
       "activityReview": "Aktivitetsgranskning",
       "archive": "Tidigare chattar",
       "calendar": "Kalender",
-      "chat": "Chatt",
+      "chat": "Tränare",
       "settings": "Inställningar"
     }
   },
@@ -1440,7 +1436,6 @@
     "commands": {
       "plan": "Börja skapa en plan i Chatten",
       "review": "Granska ditt senaste träningspass",
-      "start": "Starta en ny session",
       "status": "Kontrollera aktuell kondition, trötthet och form",
       "sync": "Hämta nya träningsdata från {{intervals}}",
       "update": "Sök efter och installera uppdateringar",
@@ -1494,14 +1489,6 @@
       "loadEarlier": "Läs in tidigare meddelanden",
       "retry": "Försök läsa in historiken igen"
     },
-    "newConversation": {
-      "attachmentDraft": "Ditt synliga samtal och ditt oskickade utkast med bilagor rensas. Dina träningsdata och tränarens sparade minne finns kvar.",
-      "base": "Ditt synliga samtal rensas. Dina träningsdata och tränarens sparade minne finns kvar.",
-      "cancel": "Avbryt",
-      "confirm": "Starta nytt samtal",
-      "hydrated": "Ditt synliga samtal och de tidigare meddelanden som återställdes på {{computer}} rensas. Dina träningsdata och tränarens sparade minne finns kvar.",
-      "title": "Starta ett nytt samtal?"
-    },
     "notice": {
       "attachmentFailure": "Bilagan kunde inte uppdateras. Ditt meddelandeutkast finns kvar.",
       "checkingTraining": "Kontrollerar dina träningsdata…",
@@ -1516,11 +1503,6 @@
       "decisionSkipFailure": "Frågan kunde inte hoppas över. Försök igen.",
       "draftSaveFailure": "Kunde inte nå coachen, så ditt meddelande ligger kvar i fältet.",
       "emptyResponse": "Tränaren gav ett tomt svar. Försök igen.",
-      "newConversationMemoryWarning": "Ett nytt samtal har startats. Vissa nya uppgifter kanske inte har sparats i tränarens minne.",
-      "newConversationSuccess": "Ett nytt samtal har startats.",
-      "newConversationUncertain": "Det gick inte att bekräfta om det nya samtalet startades. Ditt synliga samtal finns kvar.",
-      "newConversationNotStarted": "Det nya samtalet startades inte. Ditt samtal är oförändrat.",
-      "checkNewConversation": "Kontrollera igen",
       "planCreationLoadFailure": "Det gick inte att kontrollera om det finns en påbörjad plan. Anslut på nytt och försök igen.",
       "protocolFailure": "Tränarens svar kunde inte verifieras. Försök igen.",
       "savedUnverified": "Jag sparade din information, men kunde inte verifiera mitt svar. Försök igen.",
