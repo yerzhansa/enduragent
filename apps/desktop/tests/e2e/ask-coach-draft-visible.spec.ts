@@ -151,6 +151,24 @@ async function scrollTranscriptToTop(page: Page) {
   await expect(page.getByText(/^Earlier answer 8\./u)).not.toBeInViewport();
 }
 
+async function watchSentTextShownTwice(page: Page, text: string): Promise<() => Promise<boolean>> {
+  await page.evaluate((sent) => {
+    const probe = window as unknown as { sentTextShownTwice?: boolean };
+    probe.sentTextShownTwice = false;
+    const shownIn = (selector: string) =>
+      [...document.querySelectorAll(selector)].some((node) => node.textContent?.includes(sent));
+    new MutationObserver(() => {
+      if (shownIn(".chat-message__text") && shownIn(".chat-queue__text")) {
+        probe.sentTextShownTwice = true;
+      }
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }, text);
+  return () =>
+    page.evaluate(
+      () => (window as unknown as { sentTextShownTwice?: boolean }).sentTextShownTwice === true,
+    );
+}
+
 async function recorded(scenario: Scenario, testInfo: TestInfo, run: () => Promise<void>) {
   const context = scenario.browser.contexts()[0];
   if (context === undefined) throw new TypeError("Playwright did not find the Electron context");
@@ -290,7 +308,7 @@ test.describe("Ask the coach after another button made the Chat draft", () => {
         return isoDay(monday);
       },
       "light",
-      { keepsDraftText: true },
+      { keepsDraftText: true, turnStartDelayMs: 1_000 },
     );
     try {
       await recorded(scenario, testInfo, async () => {
@@ -325,9 +343,22 @@ test.describe("Ask the coach after another button made the Chat draft", () => {
           scenario.backend.creationRequests.filter(
             (request) => request.method === "plan_change.preview",
           ).length;
+        const shownTwice = await watchSentTextShownTwice(page, question);
         await page.getByRole("button", { name: "Send message", exact: true }).click();
-        await expect(page.getByText(question)).toBeVisible();
+        const conversation = page.getByRole("log", { name: "Coach conversation" });
+        await expect(conversation.getByText(question)).toBeVisible();
+        await snap(scenario, "ask-coach-ride-question-sent");
+        await expect(composer, "the composer kept the sent ride question").toHaveValue("");
         await expect.poll(() => scenario.backend.chatSubmissions).toBeGreaterThanOrEqual(1);
+        await expect(conversation.getByText(question)).toHaveCount(1);
+        await expect(
+          page.getByRole("region", { name: /^Queued messages, /u }),
+          "the sent ride question stayed in Queued messages",
+        ).toHaveCount(0);
+        expect(
+          await shownTwice(),
+          "the sent ride question showed in the conversation and in Queued messages at once",
+        ).toBe(false);
         expect(previews(), "the ride question went into a Plan-change request").toBe(0);
       });
     } finally {

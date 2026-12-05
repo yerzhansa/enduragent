@@ -558,6 +558,7 @@ export function createChatController(input: {
       assistantMessageId,
       includeUser,
       attachments,
+      queuedMessageIds: (queueCall ?? reconnectQueueOrigin)?.queuedMessageIds,
     });
     let callStarted = false;
     let task!: Promise<void>;
@@ -922,15 +923,18 @@ export function createChatController(input: {
     return chatRun.task.then(() => drain(chatRun.allowInterruptedDrain()));
   };
 
+  const queuedAttachments = (ids: readonly string[]): ChatSentAttachment[] =>
+    ids
+      .flatMap((id) => state.queued.find((message) => message.id === id)?.attachmentIds ?? [])
+      .map((id) => attachmentSummaries.get(id))
+      .filter((attachment): attachment is ChatSentAttachment => attachment !== undefined);
+
   const dispatchQueue = (
     userMessage: string,
     queueCall: ChatQueueCall,
     includeUser = true,
   ): Promise<void> => {
-    const attachments = queueCall.queuedMessageIds
-      .flatMap((id) => state.queued.find((message) => message.id === id)?.attachmentIds ?? [])
-      .map((id) => attachmentSummaries.get(id))
-      .filter((attachment): attachment is ChatSentAttachment => attachment !== undefined);
+    const attachments = queuedAttachments(queueCall.queuedMessageIds);
     const chatRun = run(userMessage, includeUser, false, queueCall, attachments);
     return chatRun.task.then(() => drain(chatRun.allowInterruptedDrain()));
   };
@@ -1529,16 +1533,12 @@ export function createChatController(input: {
           const group = nextDrainGroup(state);
           if (group === null) return;
           const queuedIds = state.queued.slice(0, group.size).map((item) => item.id);
-          const attachments = queuedIds
-            .flatMap((id) => state.queued.find((message) => message.id === id)?.attachmentIds ?? [])
-            .map((id) => attachmentSummaries.get(id))
-            .filter((attachment): attachment is ChatSentAttachment => attachment !== undefined);
           const chatRun = run(
             group.text,
             true,
             false,
             { method: "resumeChatQueue", queuedMessageIds: queuedIds },
-            attachments,
+            queuedAttachments(queuedIds),
           );
           await chatRun.task;
           allow = chatRun.allowInterruptedDrain();

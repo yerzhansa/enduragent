@@ -31,6 +31,27 @@ function queued(state: ChatState, ...texts: readonly string[]): ChatState {
 }
 
 describe("desktop turn state", () => {
+  it("keeps the queue ids a send carries on its active turn, and none for a send without them", () => {
+    const send = (queuedMessageIds?: readonly string[]) =>
+      reduceChatState(EMPTY_CHAT_STATE, {
+        type: "submit",
+        requestKey: 1,
+        occurredAtMs: 0,
+        userMessage: "How should I train?",
+        userMessageId: "message-1",
+        assistantMessageId: "message-2",
+        includeUser: true,
+        ...(queuedMessageIds === undefined ? {} : { queuedMessageIds }),
+      });
+
+    expect(send(["queued-1", "queued-2"]).activeTurn?.queuedMessageIds).toEqual([
+      "queued-1",
+      "queued-2",
+    ]);
+    expect(send([]).activeTurn).not.toHaveProperty("queuedMessageIds");
+    expect(send().activeTurn).not.toHaveProperty("queuedMessageIds");
+  });
+
   it("keeps an active durable claim hidden across newer queue snapshots", () => {
     const item = (id: string, position: number) => ({
       queuedMessageId: id,
