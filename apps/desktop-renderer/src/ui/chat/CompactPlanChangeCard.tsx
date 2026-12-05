@@ -24,6 +24,8 @@ export function CompactPlanChangeCard(props: {
   readonly actions: ChatActions | null;
   readonly busy: boolean;
   readonly paused: boolean;
+  readonly pausedReason: string | undefined;
+  readonly calendarConnected: boolean;
   readonly headingRef: Ref<HTMLHeadingElement>;
 }): ReactElement | null {
   const text = useCardText();
@@ -33,11 +35,9 @@ export function CompactPlanChangeCard(props: {
   const answeredHere = useRef(false);
   const { change, compact } = props;
   const day = text.weekday(compact.dateKey);
-  const onIntervals = inThisTrainingWeekOrNext(
-    runningPlan(planning),
-    localTodayDateKey(),
-    compact.dateKey,
-  );
+  const onIntervals =
+    props.calendarConnected &&
+    inThisTrainingWeekOrNext(runningPlan(planning), localTodayDateKey(), compact.dateKey);
   if (change.status === "applied") {
     const values = { day, workout: compact.name, duration: text.minutes(compact.afterMinutes) };
     return (
@@ -52,6 +52,7 @@ export function CompactPlanChangeCard(props: {
             variant="ghost"
             size="sm"
             disabled={props.paused || props.busy || props.actions === null}
+            aria-describedby={props.pausedReason}
             onClick={() =>
               props.actions?.previewPlanChange({ kind: "inverse", changeId: change.changeId })
             }
@@ -86,6 +87,7 @@ export function CompactPlanChangeCard(props: {
       })}
       headingRef={props.headingRef}
       pendingNavigationKey={navigationKey}
+      actionsDescribedBy={props.paused ? props.pausedReason : undefined}
       body={onIntervals ? text.say("chat.card.workoutChange.intervals") : undefined}
       actions={[
         {

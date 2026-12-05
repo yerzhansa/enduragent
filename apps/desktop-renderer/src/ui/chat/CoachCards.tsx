@@ -15,6 +15,7 @@ export function CoachCardShell(props: {
   readonly body?: ReactNode;
   readonly bodyClamped?: boolean;
   readonly actions: readonly CardAction[];
+  readonly actionsDescribedBy?: string;
   readonly error?: string | null;
   readonly headingRef?: Ref<HTMLHeadingElement>;
   readonly pendingNavigationKey?: string;
@@ -51,6 +52,9 @@ export function CoachCardShell(props: {
       <ActionRow
         actions={props.actions}
         data-pending-navigation-source={props.pendingNavigationKey}
+        {...(props.actionsDescribedBy === undefined
+          ? {}
+          : { role: "group", "aria-describedby": props.actionsDescribedBy })}
       />
       {props.error ? (
         <p role="alert" className="m-0 text-xs text-danger">

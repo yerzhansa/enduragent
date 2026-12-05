@@ -78,7 +78,10 @@ const planning: PlanningReadModel = {
   },
 } as unknown as PlanningReadModel;
 
-function library(changes: readonly PlanChangeModel[]): ListPlansResult {
+function library(
+  changes: readonly PlanChangeModel[],
+  patch: Partial<ListPlansResult> = {},
+): ListPlansResult {
   return {
     calendarConnected: true,
     legacy: null,
@@ -88,6 +91,7 @@ function library(changes: readonly PlanChangeModel[]): ListPlansResult {
     pendingChangeCheck: null,
     changesPaused: null,
     changes: [...changes],
+    ...patch,
   };
 }
 
@@ -95,9 +99,11 @@ let applyPlanChange = vi.fn();
 let previewPlanChange = vi.fn();
 let notNow = vi.fn(async () => true);
 
-function show(model: PlanChangeModel) {
+function show(model: PlanChangeModel, patch: Partial<ListPlansResult> = {}) {
   act(() =>
-    useEnduragentStore.setState({ planLibrary: { status: "ready", value: library([model]) } }),
+    useEnduragentStore.setState({
+      planLibrary: { status: "ready", value: library([model], patch) },
+    }),
   );
   return renderLocalized(<PlanChangeCard change={model} />, "en-GB");
 }
@@ -209,6 +215,32 @@ describe("compact workout change", () => {
       screen.getByRole("region", { name: "Saturday: Long ride becomes 2 h 0 min" }),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Goes to intervals\.icu/u)).not.toBeInTheDocument();
+  });
+
+  it("says nothing about intervals.icu when the calendar is not connected", () => {
+    const first = show(change(), { calendarConnected: false });
+    expect(screen.queryByText(/intervals\.icu/u)).not.toBeInTheDocument();
+    first.unmount();
+
+    show(change({ status: "applied", undo: { eligible: false }, resultRevisionNumber: 2 }), {
+      calendarConnected: false,
+    });
+    expect(screen.getByText("Approved · Saturday’s Long ride is 2 h 0 min")).toBeInTheDocument();
+  });
+
+  it("points paused Approve and Undo at the paused notice", () => {
+    const paused = { changesPaused: { reason: "sync-stale", lastSuccessfulSyncAtMs: 0 } } as const;
+    const first = show(change(), paused);
+    expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
+    expect(screen.getByRole("group")).toHaveAttribute("aria-describedby", "plan-changes-notice");
+    first.unmount();
+
+    show(change({ status: "applied", undo: { eligible: true }, resultRevisionNumber: 2 }), paused);
+    expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Undo" })).toHaveAttribute(
+      "aria-describedby",
+      "plan-changes-notice",
+    );
   });
 });
 

@@ -581,6 +581,8 @@ export function PlanChangeCard(props: { readonly change: PlanChangeModel }): Rea
         actions={actions}
         busy={state.busy || checkPending}
         paused={paused}
+        pausedReason={pausedReason}
+        calendarConnected={library.calendarConnected}
         headingRef={previewHeading}
       />
     );

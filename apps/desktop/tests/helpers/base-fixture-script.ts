@@ -54,6 +54,15 @@ export function createBaseFixtureScript(
       if (method === "getTranscriptPage") {
         return response({ schemaVersion: 1, status: "page", turns: [], nextCursor: null });
       }
+      if (method === "getTimelinePage") {
+        return response({
+          schemaVersion: 1,
+          status: "page",
+          items: [],
+          reachedStart: true,
+          reachedEnd: true,
+        });
+      }
       if (method === "getSpendSummary") {
         return response({
           schemaVersion: 1,

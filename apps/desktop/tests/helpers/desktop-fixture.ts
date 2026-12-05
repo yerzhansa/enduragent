@@ -17,6 +17,7 @@ import {
 import type {
   CoachEngine,
   CoachOperations,
+  CoachTimelineOperations,
   SpendOperations,
   OperationProgressEvent,
   PlanCreationOperations,
@@ -415,6 +416,7 @@ export async function launchDesktopFixture(input: {
     },
   };
   const operations: CoachOperations &
+    Pick<CoachTimelineOperations, "getTimelinePage" | "answerCoachCard"> &
     PlanningReadOperations &
     PlanningRequestOperations &
     PlanCreationOperations &
@@ -438,6 +440,16 @@ export async function launchDesktopFixture(input: {
     async getTranscriptPage(request) {
       return finalFrame(await invoke("getTranscriptPage", request)) as Awaited<
         ReturnType<CoachOperations["getTranscriptPage"]>
+      >;
+    },
+    async getTimelinePage(request) {
+      return finalFrame(await invoke("getTimelinePage", request)) as Awaited<
+        ReturnType<CoachTimelineOperations["getTimelinePage"]>
+      >;
+    },
+    async answerCoachCard(request) {
+      return finalFrame(await invoke("answerCoachCard", request)) as Awaited<
+        ReturnType<CoachTimelineOperations["answerCoachCard"]>
       >;
     },
     async listArchivedConversations(request) {
