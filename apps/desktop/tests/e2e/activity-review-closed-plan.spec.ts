@@ -107,7 +107,7 @@ test.describe("Activity review after a Plan ends", () => {
         "Is this Local cycling event? Confirm",
       );
       await expect(page.getByText(/· no Plan$/u)).toBeHidden();
-      const card = page.getByRole("region", { name: "Plan Workout match" });
+      const card = page.getByRole("region", { name: "Planned workout match" });
       await expect(card).toContainText("Local cycling event?");
       await expect(card.getByRole("button", { name: "Yes, it is" })).toBeEnabled();
       await expect(card.getByRole("button", { name: "No, it was something else" })).toBeEnabled();
@@ -129,7 +129,7 @@ test.describe("Activity review after a Plan ends", () => {
       await expect(earlierRow).toContainText("Done as planned");
       await earlierRow.click();
       await expect(page.locator(`[data-ride-detail="${rideKey(4)}"]`)).toContainText(
-        "Plan Workout · confirmed by you",
+        "planned workout · confirmed by you",
       );
       await expect(page.getByRole("button", { name: "Show in calendar" })).toBeHidden();
       await snap(scenario, "closed-plan-ride-light");
@@ -185,7 +185,7 @@ test.describe("Activity review after a Plan ends", () => {
       await expect(row, "the event day's long ride is not suggested").toContainText(
         "Is this Synthetic criterium? Confirm",
       );
-      const card = page.getByRole("region", { name: "Plan Workout match" });
+      const card = page.getByRole("region", { name: "Planned workout match" });
       await expect(card).toContainText("Synthetic criterium?");
       await expect(card.getByRole("button", { name: "Yes, it is" })).toBeEnabled();
       await snap(scenario, "race-day-suggestion-light");

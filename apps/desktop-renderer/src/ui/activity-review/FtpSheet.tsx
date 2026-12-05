@@ -1,5 +1,5 @@
 import { usePhrasebook } from "@enduragent/i18n/react";
-import { Button, cn } from "@enduragent/ui";
+import { Button, cn, InfoTooltip } from "@enduragent/ui";
 import { useEffect, useRef, type ReactElement, type RefObject } from "react";
 import type { FtpPanelState } from "../../activity-review/ftp-controller";
 import { focusFtpOpener } from "../../activity-review/ftp-opener";
@@ -94,7 +94,17 @@ function Body(props: {
         current={read.current?.watts ?? null}
         focusRef={notice}
       />
-      <p className="m-0 text-xs text-ink-2">{say("activity.review.ftp.closing")}</p>
+      <p className="m-0 text-xs text-ink-2">
+        {say("activity.review.ftp.closing")}{" "}
+        <span className="-my-1 inline-flex align-middle">
+          <InfoTooltip
+            label={say("activity.review.ftp.closingInfoLabel")}
+            title={say("activity.review.ftp.closingInfoLabel")}
+          >
+            {say("activity.review.ftp.closingInfo")}
+          </InfoTooltip>
+        </span>
+      </p>
     </>
   );
 }

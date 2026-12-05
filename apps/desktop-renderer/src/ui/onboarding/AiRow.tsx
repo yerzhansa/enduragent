@@ -11,7 +11,7 @@ import { Menu } from "@base-ui/react/menu";
 import { isKeylessProvider } from "@enduragent/coach-contract";
 import { Check } from "lucide-react";
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { Button, buttonVariants, cn } from "@enduragent/ui";
+import { Button, buttonVariants, cn, InfoTooltip } from "@enduragent/ui";
 import {
   DESKTOP_CREDENTIAL_SLOTS,
   ONBOARDING_LLM_PROVIDER_LABELS,
@@ -61,7 +61,6 @@ import {
   SETUP_ROW_CHECKING_SUBTITLE,
 } from "./copy";
 import { CredentialField } from "./CredentialField";
-import { InfoTip } from "./InfoTip";
 import { OpenRouterPanel, openRouterPanelState } from "./OpenRouterPanel";
 import {
   CredentialDeleteButton,
@@ -380,11 +379,9 @@ export function AiRow(props: {
         subtitle={say(copy.subtitle)}
         announce={panel === null ? "" : say(AI_PANEL_ANNOUNCEMENTS[panel])}
         info={
-          <InfoTip
-            label={say(AI_ROW_TOOLTIP.label)}
-            lead={say(AI_ROW_TOOLTIP.lead)}
-            body={say(AI_ROW_TOOLTIP.body)}
-          />
+          <InfoTooltip label={say(AI_ROW_TOOLTIP.label)} title={say(AI_ROW_TOOLTIP.lead)}>
+            {say(AI_ROW_TOOLTIP.body)}
+          </InfoTooltip>
         }
         trailing={
           !statusKnown ? null : (
