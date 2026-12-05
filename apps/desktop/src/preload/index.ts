@@ -10,7 +10,11 @@ import {
   GetPlanningReadModelRpcResultSchema,
   GetTimelinePageRpcParamsSchema,
   GetTimelinePageRpcResultSchema,
+  ListTimelineDaysRpcParamsSchema,
+  ListTimelineDaysRpcResultSchema,
   PlatformAbsolutePathSchema,
+  SearchTimelineRpcParamsSchema,
+  SearchTimelineRpcResultSchema,
   type AttachmentAdmissionReadModel,
 } from "@enduragent/coach-contract";
 import { parseDesktopAppearance } from "../main/appearance.js";
@@ -32,6 +36,8 @@ import {
   DESKTOP_CONVERSATION_MIGRATION_CHANNEL,
   DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL,
   DESKTOP_RETRY_CONVERSATION_MIGRATION_CHANNEL,
+  DESKTOP_SEARCH_TIMELINE_CHANNEL,
+  DESKTOP_TIMELINE_DAYS_CHANNEL,
   DESKTOP_TIMELINE_PAGE_CHANNEL,
   DESKTOP_TELEGRAM_ACKNOWLEDGE_GAP_WARNING_CHANNEL,
   DESKTOP_TELEGRAM_ADD_ALLOWED_SENDER_CHANNEL,
@@ -1191,6 +1197,22 @@ contextBridge.exposeInMainWorld(
       return parsedResult(
         GetTimelinePageRpcResultSchema,
         await ipcRenderer.invoke(DESKTOP_TIMELINE_PAGE_CHANNEL, request),
+      );
+    },
+    searchTimeline: async (input: unknown, ...args: unknown[]) => {
+      requireZeroArguments(args);
+      const request = parsedResult(SearchTimelineRpcParamsSchema, input);
+      return parsedResult(
+        SearchTimelineRpcResultSchema,
+        await ipcRenderer.invoke(DESKTOP_SEARCH_TIMELINE_CHANNEL, request),
+      );
+    },
+    listTimelineDays: async (input: unknown, ...args: unknown[]) => {
+      requireZeroArguments(args);
+      const request = parsedResult(ListTimelineDaysRpcParamsSchema, input);
+      return parsedResult(
+        ListTimelineDaysRpcResultSchema,
+        await ipcRenderer.invoke(DESKTOP_TIMELINE_DAYS_CHANNEL, request),
       );
     },
     getConversationHistory: async (...args: unknown[]) => {

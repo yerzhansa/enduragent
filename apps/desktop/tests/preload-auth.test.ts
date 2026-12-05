@@ -74,6 +74,8 @@ interface AuthBridge {
   getDaemonConnection(failedGeneration?: number): Promise<unknown>;
   initialSetupStatusSettled(input: unknown): Promise<unknown>;
   getTimelinePage(input: unknown, ...args: unknown[]): Promise<unknown>;
+  searchTimeline(input: unknown, ...args: unknown[]): Promise<unknown>;
+  listTimelineDays(input: unknown, ...args: unknown[]): Promise<unknown>;
   getConversationHistory(...args: unknown[]): Promise<unknown>;
   deleteConversationHistory(scope: unknown, ...args: unknown[]): Promise<unknown>;
   getConversationMigration(...args: unknown[]): Promise<unknown>;
@@ -398,6 +400,7 @@ describe("desktop preload ChatGPT auth", () => {
         "getPlanningReadModel",
         "initialSetupStatusSettled",
         "listTelegramAllowedSenders",
+        "listTimelineDays",
         "llmConfiguration",
         "checkForUpdates",
         "onChatgptLoginProgress",
@@ -427,6 +430,7 @@ describe("desktop preload ChatGPT auth", () => {
         "retryConversationMigration",
         "retryCredentialRecovery",
         "retryFailedCredentials",
+        "searchTimeline",
         "setAppearance",
         "setStartAtLogin",
         "signInWithIntervals",
@@ -1383,6 +1387,57 @@ describe("desktop preload ChatGPT auth", () => {
     await expect(
       bridge.getTimelinePage({ anchor: { kind: "latest" }, limit: 25 }),
     ).resolves.toEqual({ schemaVersion: 1, status: "restart-required" });
+  });
+
+  it("validates coach search and month-day requests and copies their answers", async () => {
+    const found = {
+      schemaVersion: 1,
+      status: "results",
+      total: 2,
+      firstIndex: 0,
+      matches: [{ seq: 4, localDay: "1998-07-06" }],
+    };
+    mocks.invoke.mockResolvedValueOnce(found);
+    const result = await bridge.searchTimeline({ query: "knee", limit: 10 });
+    expect(result).toEqual(found);
+    expect(result).not.toBe(found);
+    expect(mocks.invoke).toHaveBeenCalledWith("desktop:search-timeline", {
+      query: "knee",
+      limit: 10,
+    });
+
+    const days = {
+      schemaVersion: 1,
+      month: "1998-07",
+      days: ["1998-07-06"],
+      firstDay: "1998-06-02",
+      today: "1998-07-18",
+    };
+    mocks.invoke.mockResolvedValueOnce(days);
+    await expect(bridge.listTimelineDays({ month: "1998-07" })).resolves.toEqual(days);
+    expect(mocks.invoke).toHaveBeenLastCalledWith("desktop:list-timeline-days", {
+      month: "1998-07",
+    });
+    mocks.invoke.mockClear();
+
+    const search = bridge.searchTimeline as (...input: unknown[]) => Promise<unknown>;
+    const listDays = bridge.listTimelineDays as (...input: unknown[]) => Promise<unknown>;
+    for (const call of [
+      () => search({ query: "", limit: 10 }),
+      () => search({ query: "knee", limit: 51 }),
+      () => search({ query: "knee", limit: 10, chatId: "telegram:1" }),
+      () => search({ query: "knee", limit: 10 }, {}),
+      () => listDays({ month: "1998-7" }),
+      () => listDays(null),
+    ]) {
+      await expect(call()).rejects.toBeInstanceOf(TypeError);
+    }
+    expect(mocks.invoke).not.toHaveBeenCalled();
+
+    mocks.invoke.mockResolvedValueOnce({ ...found, matches: [{ seq: 4, text: "knee" }] });
+    await expect(bridge.searchTimeline({ query: "knee", limit: 10 })).rejects.toBeInstanceOf(
+      TypeError,
+    );
   });
 
   it("validates and copies the Planning-owned read model", async () => {
