@@ -4,6 +4,12 @@ import {
   PlanCalendarFtpReadSchema,
   PlanCalendarRideFtpSchema,
 } from "./plan-calendar-ftp.js";
+import {
+  PlanCalendarKeepingEasySchema,
+  PlanCalendarLifeHappenedParamsSchema,
+  PlanCalendarLifeHappenedResultSchemas,
+  PlanCalendarLifeHappenedSchema,
+} from "./plan-calendar-life-happened.js";
 import { PlanCalendarRaceRoleSchema } from "./plan-calendar-race.js";
 import { PlanChangeIntervalsSchema } from "./plan-change-intervals.js";
 import {
@@ -205,6 +211,7 @@ export const PlanCalendarRpcParamsSchema = z.discriminatedUnion("action", [
       swap: z.boolean(),
     })
     .strict(),
+  PlanCalendarLifeHappenedParamsSchema,
 ]);
 export type PlanCalendarRpcParams = z.infer<typeof PlanCalendarRpcParamsSchema>;
 
@@ -221,6 +228,7 @@ export const PlanCalendarRefusalSchema = z.enum([
   "match-changed",
   "review-changed",
   "workout-not-found",
+  "life-happened-unavailable",
 ]);
 export type PlanCalendarRefusal = z.infer<typeof PlanCalendarRefusalSchema>;
 
@@ -343,6 +351,8 @@ export const PlanCalendarPlanSchema = z
     sendsFromDateKey: DateKeySchema,
     weeks: z.array(PlanCalendarWeekSchema).max(52),
     workouts: z.array(PlanCalendarWorkoutSchema).max(512),
+    lifeHappened: PlanCalendarLifeHappenedSchema.nullable(),
+    keepingEasy: PlanCalendarKeepingEasySchema.nullable(),
   })
   .strict();
 export type PlanCalendarPlan = z.infer<typeof PlanCalendarPlanSchema>;
@@ -672,6 +682,7 @@ export const PlanCalendarRpcResultSchema = z.discriminatedUnion("status", [
     .strict(),
   z.object({ status: z.literal("change-approved"), intervals: PlanChangeIntervalsSchema }).strict(),
   z.object({ status: z.literal("change-updated") }).strict(),
+  ...PlanCalendarLifeHappenedResultSchemas,
   z
     .object({
       status: z.literal("change-resolved"),
