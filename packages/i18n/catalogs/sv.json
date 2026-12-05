@@ -419,7 +419,8 @@
         "replies": "För varje svar från tränaren: leverantör och modell, längden i token, hur lång tid det tog och om det blev klart",
         "steps": "När du ansluter en AI-leverantör eller intervals.icu, skapar en plan, godkänner eller avvisar träningsändringar eller öppnar Aktivitetsgranskning",
         "telegram": "När du ansluter, parkopplar eller tar bort en Telegram-bot, när en chatt med den startar, och vilka botkommandon du använder, aldrig vad du skriver efter dem",
-        "title": "Vad vi skickar"
+        "title": "Vad vi skickar",
+        "lifeHappened": "När du använder ”Något kom emellan” på dagens träningspass (bara 45 min, kan inte cykla, eller trött eller sjuk), ångrar det eller startar eller avslutar ”Ta det lugnt” i förtid; aldrig själva träningspasset eller dess längd"
       },
       "title": "Integritet",
       "usage": {
@@ -1664,7 +1665,16 @@
       "workoutOption": "{{name}} · {{minutes}} min",
       "workoutPower": "{{date}} · {{minutes}} min · {{watts}} W",
       "workoutValue": "{{date}} · {{minutes}} min",
-      "ftpElsewhere": "Om du vill ändra din FTP ställer du in den i intervals.icu eller använder FTP-historik i Aktivitetsgranskning."
+      "ftpElsewhere": "Om du vill ändra din FTP ställer du in den i intervals.icu eller använder FTP-historik i Aktivitetsgranskning.",
+      "receipt": {
+        "feelBetter": "Du mår bättre; hårda träningspass är tillbaka från {{date}}",
+        "keepEasy": "Ta det lugnt till {{date}}; hårda träningspass blir lugna cykelturer",
+        "keepEasyEnded": "”Ta det lugnt” har avslutats; hårda träningspass är tillbaka från {{date}}",
+        "pool": "Något kom emellan · {{date}}: träningspasset är tillbaka i veckans pool",
+        "rest": "Något kom emellan · {{date}} är nu en vilodag",
+        "ride": "Något kom emellan · {{date}} är nu en cykeltur på {{minutes}} min",
+        "undone": "”Något kom emellan” ångrat · {{date}} har planens träningspass igen"
+      }
     },
     "planCreation": {
       "activate": "Aktivera planen",
@@ -2393,6 +2403,92 @@
         "goal": "Tävling · målet för din plan",
         "important": "Tävling · Viktigt",
         "training": "Tävling · Träning"
+      },
+      "lifeHappened": {
+        "banner": {
+          "body": "hårda träningspass blir lugna cykelturer.",
+          "feelBetter": "Jag mår bättre",
+          "lead": "Ta det lugnt till {{date}}:"
+        },
+        "cantRide": {
+          "detail": "Vila idag; inget läggs på senare dagar.",
+          "label": "Kan inte cykla idag"
+        },
+        "card": {
+          "poolWas": "{{name}} är tillbaka i poolen",
+          "rest": "Vila idag",
+          "restWas": "var {{name}}, {{duration}}",
+          "rideWas": "{{duration}} · var {{was}}",
+          "wasName": "var {{name}}"
+        },
+        "confirm": {
+          "approve": "Godkänn",
+          "arrow": "→",
+          "eyebrow": "Ändrat träningspass · behöver ditt OK",
+          "minutes": "{{minutes}} min",
+          "notNow": "Inte nu",
+          "pool": "Veckans pool",
+          "replaces": "Ersätter din ändring i intervals.icu.",
+          "restDay": "Vilodag",
+          "sends": "Skickas till intervals.icu när du godkänner, så att din cykeldator får det.",
+          "workout": "{{name}}, {{duration}}"
+        },
+        "details": "Detaljer om träningspasset",
+        "editedLine": "Idag · du ändrade det i intervals.icu.",
+        "editedTitle": {
+          "only45": "Idag: {{name}} blir 45 min",
+          "pool": "Idag: {{name}} går tillbaka till veckans pool",
+          "rest": "Idag: {{name}} blir en vilodag",
+          "undo": "Idag: tillbaka till {{name}}, {{duration}}"
+        },
+        "error": {
+          "changed": "Din plan har ändrats. Titta på dagens träningspass igen.",
+          "failed": "Det gick inte igenom. Dagens träningspass är oförändrat."
+        },
+        "eyebrow": "Något kom emellan?",
+        "feelBetter": {
+          "title": "Hårda träningspass kommer tillbaka"
+        },
+        "footnote": "Varje ändring skickas direkt till intervals.icu och kan ångras.",
+        "keepEasy": {
+          "endsSooner": "Det slutar tidigare när du klickar på ”Jag mår bättre”.",
+          "none": "Inga hårda träningspass ändras förrän dess.",
+          "offer": "Ta det lugnt tills jag mår bättre",
+          "offerDetail": "Hårda träningspass blir lugna cykelturer i upp till 7 dagar.",
+          "title": "Ta det lugnt till {{date}}"
+        },
+        "mainSet": "{{duration}} på {{target}}",
+        "only45": {
+          "label": "Bara 45 min idag",
+          "steady": "Samma jämna cykeltur, kortad till 45 min.",
+          "workout": "Samma träningspass, kortat till 45 min."
+        },
+        "result": {
+          "pool": {
+            "plan": "Tillbaka i veckans pool.",
+            "sent": "Tillbaka i veckans pool och borttaget från intervals.icu också.",
+            "waiting": "Tillbaka i veckans pool; intervals.icu har inte ändringen än."
+          },
+          "rest": {
+            "plan": "Idag är nu en vilodag i din plan.",
+            "sent": "Idag är nu en vilodag, även i intervals.icu.",
+            "waiting": "Idag är nu en vilodag; intervals.icu har inte ändringen än."
+          },
+          "ride": {
+            "plan": "Dagens cykeltur är nu {{minutes}} min i din plan.",
+            "sent": "Dagens cykeltur är nu {{minutes}} min, även i intervals.icu.",
+            "waiting": "Dagens cykeltur är nu {{minutes}} min; den finns inte i intervals.icu än."
+          }
+        },
+        "tiredOrSick": {
+          "detail": "Vila idag; du kan hålla de kommande dagarna lugna.",
+          "label": "Trött eller sjuk"
+        },
+        "title": "{{name}} · {{duration}}",
+        "today": "Idag",
+        "todayMain": "Idag · {{main}}",
+        "undo": "Ångra",
+        "was": "Var {{name}} · {{duration}}"
       }
     },
     "view": {
