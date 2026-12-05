@@ -5,6 +5,7 @@ import {
   isoDay,
   launch,
   openCalendar,
+  openWorkoutCard,
   relaunch,
   rideKey,
   snap,
@@ -44,7 +45,7 @@ test("sends the ride question to Chat, not into a Plan change left pending befor
       minutes: 30,
     });
     await openCalendar(scenario);
-    await scenario.page.locator("[data-workout-id]").first().click();
+    await openWorkoutCard(scenario.page, scenario.page.locator("[data-workout-id]").first());
     await scenario.page
       .getByRole("dialog")
       .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })

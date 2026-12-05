@@ -717,7 +717,8 @@
         "replies": "Para cada resposta do treinador: o provedor e o modelo, o tamanho em tokens, quanto tempo levou e se foi concluída",
         "steps": "Quando você conecta um provedor de IA ou o intervals.icu, cria um plano, aprova ou rejeita alterações nos treinos ou abre a Revisão de atividades",
         "telegram": "Quando você conecta, pareia ou remove um bot do Telegram, quando começa um chat com ele, e quais comandos do bot você usa, nunca o que digita depois deles",
-        "title": "O que enviamos"
+        "title": "O que enviamos",
+        "lifeHappened": "Quando você usa “Imprevisto” no treino de hoje (só 45 min, não posso pedalar hoje ou cansaço ou doença), desfaz isso ou inicia ou encerra antes “Pedalar leve”; nunca o treino nem a duração dele"
       },
       "title": "Privacidade",
       "usage": {
@@ -1664,7 +1665,16 @@
       "workoutOption": "{{name}} · {{minutes}} min",
       "workoutPower": "{{date}} · {{minutes}} min · {{watts}} W",
       "workoutValue": "{{date}} · {{minutes}} min",
-      "ftpElsewhere": "Para alterar seu FTP, defina o valor no intervals.icu ou use o Histórico de FTP em Revisão de atividades."
+      "ftpElsewhere": "Para alterar seu FTP, defina o valor no intervals.icu ou use o Histórico de FTP em Revisão de atividades.",
+      "receipt": {
+        "feelBetter": "Você está se sentindo melhor; os treinos intensos voltam a partir de {{date}}",
+        "keepEasy": "Pedalar leve até {{date}}; os treinos intensos viram pedaladas leves",
+        "keepEasyEnded": "“Pedalar leve” terminou; os treinos intensos voltam a partir de {{date}}",
+        "pool": "Imprevisto · {{date}}: o treino voltou ao banco de treinos desta semana",
+        "rest": "Imprevisto · {{date}} agora é dia de descanso",
+        "ride": "Imprevisto · {{date}} agora é uma pedalada de {{minutes}} min",
+        "undone": "Imprevisto desfeito · {{date}} voltou ao treino do plano"
+      }
     },
     "planCreation": {
       "activate": "Ativar plano",
@@ -2363,6 +2373,92 @@
         "goal": "Prova · objetivo do seu plano",
         "important": "Prova · Importante",
         "training": "Prova · Treino"
+      },
+      "lifeHappened": {
+        "banner": {
+          "body": "os treinos intensos viram pedaladas leves.",
+          "feelBetter": "Me sinto melhor",
+          "lead": "Pedalar leve até {{date}}:"
+        },
+        "cantRide": {
+          "detail": "Descanse hoje; nada se acumula nos próximos dias.",
+          "label": "Não posso pedalar hoje"
+        },
+        "card": {
+          "poolWas": "{{name}} voltou ao banco de treinos",
+          "rest": "Descanso hoje",
+          "restWas": "era {{name}}, {{duration}}",
+          "rideWas": "{{duration}} · era {{was}}",
+          "wasName": "era {{name}}"
+        },
+        "confirm": {
+          "approve": "Aprovar",
+          "arrow": "→",
+          "eyebrow": "Alteração no treino · precisa do seu OK",
+          "minutes": "{{minutes}} min",
+          "notNow": "Agora não",
+          "pool": "Banco de treinos desta semana",
+          "replaces": "Substitui sua edição no intervals.icu.",
+          "restDay": "Dia de descanso",
+          "sends": "Vai para o intervals.icu depois que você aprovar, para que seu ciclocomputador o receba.",
+          "workout": "{{name}}, {{duration}}"
+        },
+        "details": "Detalhes do treino",
+        "editedLine": "Hoje · você editou no intervals.icu.",
+        "editedTitle": {
+          "only45": "Hoje: {{name}} passa a ter 45 min",
+          "pool": "Hoje: {{name}} volta ao banco de treinos desta semana",
+          "rest": "Hoje: {{name}} vira dia de descanso",
+          "undo": "Hoje: volta {{name}}, {{duration}}"
+        },
+        "error": {
+          "changed": "Seu plano mudou. Veja o treino de hoje de novo.",
+          "failed": "Não deu certo. O treino de hoje não mudou."
+        },
+        "eyebrow": "Imprevisto?",
+        "feelBetter": {
+          "title": "Os treinos intensos voltam"
+        },
+        "footnote": "Cada alteração vai para o intervals.icu na hora e pode ser desfeita.",
+        "keepEasy": {
+          "endsSooner": "Termina antes quando você clica em “Me sinto melhor”.",
+          "none": "Nenhum treino intenso muda até lá.",
+          "offer": "Pedalar leve até eu me sentir melhor",
+          "offerDetail": "Os treinos intensos viram pedaladas leves por até 7 dias.",
+          "title": "Pedalar leve até {{date}}"
+        },
+        "mainSet": "{{duration}} a {{target}}",
+        "only45": {
+          "label": "Só 45 min hoje",
+          "steady": "A mesma pedalada constante, reduzida para 45 min.",
+          "workout": "O mesmo treino, reduzido para 45 min."
+        },
+        "result": {
+          "pool": {
+            "plan": "De volta ao banco de treinos desta semana.",
+            "sent": "De volta ao banco de treinos desta semana e fora do intervals.icu também.",
+            "waiting": "De volta ao banco de treinos desta semana; o intervals.icu ainda não tem a alteração."
+          },
+          "rest": {
+            "plan": "Hoje agora é dia de descanso no seu plano.",
+            "sent": "Hoje agora é dia de descanso, no intervals.icu também.",
+            "waiting": "Hoje agora é dia de descanso; o intervals.icu ainda não tem a alteração."
+          },
+          "ride": {
+            "plan": "A pedalada de hoje agora tem {{minutes}} min no seu plano.",
+            "sent": "A pedalada de hoje agora tem {{minutes}} min, no intervals.icu também.",
+            "waiting": "A pedalada de hoje agora tem {{minutes}} min; ainda não está no intervals.icu."
+          }
+        },
+        "tiredOrSick": {
+          "detail": "Descanse hoje; você pode manter os próximos dias leves.",
+          "label": "Cansaço ou doença"
+        },
+        "title": "{{name}} · {{duration}}",
+        "today": "Hoje",
+        "todayMain": "Hoje · {{main}}",
+        "undo": "Desfazer",
+        "was": "Era {{name}} · {{duration}}"
       }
     },
     "view": {
