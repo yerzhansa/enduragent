@@ -71,6 +71,7 @@ export const PlanCreationWeekSourceSchema = z.discriminatedUnion("kind", [
 export type PlanCreationWeekSource = z.infer<typeof PlanCreationWeekSourceSchema>;
 
 export const PlanCreationBaselineSchema = z.enum(["regular", "occasional", "starting-again"]);
+export type PlanCreationBaseline = z.infer<typeof PlanCreationBaselineSchema>;
 
 const halfHours = (min: number, max: number) => z.number().min(min).max(max).multipleOf(0.5);
 const usualWeekFields = {
