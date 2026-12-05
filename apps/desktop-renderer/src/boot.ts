@@ -1,11 +1,10 @@
 import { flushSync } from "react-dom";
-import { createArchiveController } from "./archive/controller";
 import { refreshOpenCalendarPage, refreshOpenFtpQuestion, startCalendarPages } from "./page-wiring";
 import { createChatController } from "./chat/controller";
+import { createConversationHistoryController } from "./settings/conversation-history-controller";
 import { createDesktopCoachClientProvider } from "./coach-client";
 import { createFirstSyncController } from "./first-sync";
 import { createIntervalsSignInHealth } from "./intervals-sign-in-health";
-import { createArchiveViewAdapter } from "./state/adapters/archive";
 import { createChatViewAdapter } from "./state/adapters/chat";
 import { createFirstSyncViewAdapter } from "./state/adapters/first-sync";
 import { createOnboardingViewAdapter } from "./state/adapters/onboarding";
@@ -174,7 +173,9 @@ export function bootRenderer(): Disposer {
     },
     refreshSpend: () => spendController.refresh(),
     refreshPlan: () => planController.refresh(true),
-    readTranscriptPage: (request) => window.enduragentAuth.getTranscriptPage(request),
+    readTimelinePage: (request) => window.enduragentAuth.getTimelinePage(request),
+    readConversationMigration: () => window.enduragentAuth.getConversationMigration(),
+    retryConversationMigration: () => window.enduragentAuth.retryConversationMigration(),
     canChat: () => setupReady(store.getState()),
     nativeAttachments: {
       choose: () => window.enduragentAuth.chooseChatAttachments(),
@@ -186,6 +187,18 @@ export function bootRenderer(): Disposer {
     if (!setupReady(previousState) && setupReady(state)) void chatController.resume();
   });
   const disposeSpendCapResume = resumeChatWhenCapLifts(store, () => chatController.capLifted());
+  const conversationHistory = createConversationHistoryController({
+    read: () => window.enduragentAuth.getConversationHistory(),
+    erase: (scope) => window.enduragentAuth.deleteConversationHistory(scope),
+    afterErase: () => chatController.historyErased(),
+    publish: (next) => store.getState().setConversationHistory(next),
+  });
+  store.getState().bindConversationHistoryActions(conversationHistory);
+  const disposeHistoryRefresh = store.subscribe((state, previousState) => {
+    if (state.activeView === "settings" && previousState.activeView !== "settings") {
+      conversationHistory.refresh();
+    }
+  });
   function openPlanChangeInChat(): void {
     chatController.requestPlanLibraryFocus("change");
     chatController.pausePlanCreation();
@@ -226,27 +239,6 @@ export function bootRenderer(): Disposer {
       chatController.pausePlanCreation();
     }
   });
-  const archiveAdapter = createArchiveViewAdapter({
-    publish: (next) => store.getState().setArchive(next),
-  });
-  const archiveController = createArchiveController({
-    listConversations: () => window.enduragentAuth.listArchivedConversations(),
-    readPage: (request) => window.enduragentAuth.getArchivedTranscriptPage(request),
-    deleteConversation: (boundaryRef) =>
-      window.enduragentAuth.deleteArchivedConversation(boundaryRef),
-    view: archiveAdapter.view,
-  });
-  store.getState().bindArchiveActions({
-    refresh: () => void archiveController.refresh(),
-    open: (boundaryRef) => void archiveController.open(boundaryRef),
-    close: () => archiveController.close(),
-    loadEarlier: () => void archiveController.loadEarlier(),
-    retry: () => void archiveController.retry(),
-    requestDeletion: (boundaryRef) => archiveController.requestDeletion(boundaryRef),
-    cancelDeletion: () => archiveController.cancelDeletion(),
-    confirmDeletion: () => void archiveController.confirmDeletion(),
-  });
-
   const disposeCalendar = startCalendarPages(store, clients);
   const firstSyncController = createFirstSyncController({
     coordinator: trainingSyncCoordinator,
@@ -293,6 +285,7 @@ export function bootRenderer(): Disposer {
       void window.enduragentAuth.openOpenRouterPage("credits").catch(() => false),
     loadEarlier: () => void chatController.loadEarlier(),
     retryHydration: () => void chatController.retryHydration(),
+    retryMigration: () => void chatController.retryMigration(),
     retryDecision: () => void chatController.retryDecision(),
     retryFirstSync: () => void firstSyncController.retry(),
     answerDecision: (decisionId, answer) => void chatController.answerDecision(decisionId, answer),
@@ -484,7 +477,6 @@ export function bootRenderer(): Disposer {
     if (disposed) return;
     disposed = true;
     store.getState().bindChatActions(null);
-    store.getState().bindArchiveActions(null);
     store.getState().bindSettingsPorts(null);
     store.getState().bindSyncActions(null);
     store.getState().bindRideImportActions(null);
@@ -493,6 +485,9 @@ export function bootRenderer(): Disposer {
     usageEvents.dispose();
     disposeSetupReadiness();
     disposeSpendCapResume();
+    disposeHistoryRefresh();
+    store.getState().bindConversationHistoryActions(null);
+    conversationHistory.dispose();
     disposePlanLibraryRefresh();
     disposePendingChangeRestore();
     disposeCalendar();
@@ -516,7 +511,6 @@ export function bootRenderer(): Disposer {
     trainingSyncCoordinator.dispose();
     disposeSignInHealth();
     chatController.dispose();
-    archiveController.dispose();
     spendController.dispose();
     languageSettingsController.dispose();
     trainingContextController.dispose();

@@ -51,6 +51,10 @@ export async function callConversationMethod(
       return required(operations.getTimelinePage)(
         registry.getTimelinePage.requestSchema.parse(params),
       );
+    case "getConversationHistory":
+      return required(operations.getConversationHistory)(
+        registry.getConversationHistory.requestSchema.parse(params),
+      );
     case "deleteConversationHistory":
       return required(operations.deleteConversationHistory)(
         registry.deleteConversationHistory.requestSchema.parse(params),

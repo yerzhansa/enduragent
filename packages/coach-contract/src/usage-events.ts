@@ -23,7 +23,6 @@ export type UsageEventOs = z.infer<typeof UsageEventOsSchema>;
 
 export const USAGE_EVENT_PAGES = [
   "chat",
-  "archive",
   "calendar",
   "activity-review",
   "settings",
@@ -135,7 +134,6 @@ export const USAGE_EVENT_PAGE_CATALOG: Readonly<
       "free_model_used",
     ],
   },
-  archive: { events: ["page_opened"] },
   calendar: { events: ["page_opened", "plan_created", "change_set_decided"] },
   "activity-review": { events: ["page_opened", "activity_review_opened"] },
   settings: {

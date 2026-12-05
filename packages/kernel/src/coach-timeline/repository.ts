@@ -149,6 +149,20 @@ function entryParams(draft: CoachTimelineEntryDraft): SqlValue[] {
   ];
 }
 
+const HAS_TEXT = (field: string): string =>
+  `(trim(COALESCE(json_extract(display_json, '$.${field}'), '')) <> '')`;
+
+const HISTORY_SUMMARY_SQL = `SELECT COALESCE(SUM(CASE
+  WHEN kind IN ('turn', 'turn-interrupted') THEN
+    (${HAS_TEXT("athleteText")} OR COALESCE(json_array_length(display_json, '$.attachments'), 0) > 0)
+    + ${HAS_TEXT("coachText")}
+  WHEN kind = 'decision-requested' THEN ${HAS_TEXT("athleteText")}
+  WHEN kind = 'decision-continuation-completed' THEN ${HAS_TEXT("coachText")}
+  ELSE 0 END), 0) AS messages,
+  (SELECT local_day FROM coach_timeline_entry WHERE chat_id = ? AND kind <> 'legacy-boundary'
+    ORDER BY occurred_at_ms, seq LIMIT 1) AS first_local_day
+  FROM coach_timeline_entry WHERE chat_id = ? AND kind <> 'legacy-boundary'`;
+
 export function createCoachTimelineRepository(store: CoachTimelineStore): CoachTimelineRepository {
   const readEntries = async (where: string, params: readonly SqlValue[]) =>
     (await store.all(`SELECT ${ENTRY_COLUMNS} FROM coach_timeline_entry ${where}`, params)).map(
@@ -271,6 +285,18 @@ export function createCoachTimelineRepository(store: CoachTimelineStore): CoachT
         [COACH_TIMELINE_CHAT_ID],
       );
       return row === undefined ? 0 : integer(row, "count");
+    },
+
+    async readHistorySummary() {
+      const row = await store.get(HISTORY_SUMMARY_SQL, [
+        COACH_TIMELINE_CHAT_ID,
+        COACH_TIMELINE_CHAT_ID,
+      ]);
+      const firstLocalDay = row?.first_local_day;
+      return {
+        messages: row === undefined ? 0 : integer(row, "messages"),
+        firstLocalDay: typeof firstLocalDay === "string" ? firstLocalDay : null,
+      };
     },
 
     async countEntriesOfKinds(kinds, source) {

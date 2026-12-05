@@ -1380,6 +1380,7 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
     })
     .strict(),
   requestEnvelope("getTimelinePage", GetTimelinePageRpcParamsSchema),
+  requestEnvelope("getConversationHistory", ConversationMigrationRpcParamsSchema),
   requestEnvelope("deleteConversationHistory", DeleteConversationHistoryRpcParamsSchema),
   requestEnvelope("getConversationMigration", ConversationMigrationRpcParamsSchema),
   requestEnvelope("retryConversationMigration", ConversationMigrationRpcParamsSchema),

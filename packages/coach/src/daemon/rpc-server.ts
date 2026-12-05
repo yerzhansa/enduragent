@@ -1282,6 +1282,7 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
           case "deleteArchivedConversation":
           case "getArchivedTranscriptPage":
           case "getTimelinePage":
+          case "getConversationHistory":
           case "deleteConversationHistory":
           case "getConversationMigration":
           case "retryConversationMigration":

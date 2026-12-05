@@ -115,6 +115,15 @@ export const ConversationMigrationRpcResultSchema = z.union([
 ]);
 export type ConversationMigrationRpcResult = z.infer<typeof ConversationMigrationRpcResultSchema>;
 
+export const ConversationHistoryRpcResultSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    messages: z.number().int().min(0),
+    firstLocalDay: TimelineLocalDaySchema.nullable(),
+  })
+  .strict();
+export type ConversationHistoryRpcResult = z.infer<typeof ConversationHistoryRpcResultSchema>;
+
 export const AnswerCoachCardRpcResultSchema = z.discriminatedUnion("status", [
   z
     .object({
@@ -135,6 +144,7 @@ export type AnswerCoachCardRpcResult = z.infer<typeof AnswerCoachCardRpcResultSc
 
 export const COACH_TIMELINE_RPC_METHOD_NAMES = [
   "getTimelinePage",
+  "getConversationHistory",
   "deleteConversationHistory",
   "getConversationMigration",
   "retryConversationMigration",
@@ -143,6 +153,9 @@ export const COACH_TIMELINE_RPC_METHOD_NAMES = [
 
 export interface CoachTimelineOperations {
   getTimelinePage(request: GetTimelinePageRpcParams): Promise<GetTimelinePageRpcResult>;
+  getConversationHistory(
+    request: ConversationMigrationRpcParams,
+  ): Promise<ConversationHistoryRpcResult>;
   deleteConversationHistory(
     request: DeleteConversationHistoryRpcParams,
   ): Promise<DeleteConversationHistoryRpcResult>;
@@ -161,6 +174,12 @@ export function coachTimelineRpcRegistry<Event extends z.ZodType>(eventSchema: E
       wireName: "getTimelinePage",
       requestSchema: GetTimelinePageRpcParamsSchema,
       responseSchema: GetTimelinePageRpcResultSchema,
+      eventSchema,
+    },
+    getConversationHistory: {
+      wireName: "getConversationHistory",
+      requestSchema: ConversationMigrationRpcParamsSchema,
+      responseSchema: ConversationHistoryRpcResultSchema,
       eventSchema,
     },
     deleteConversationHistory: {
