@@ -936,7 +936,7 @@ describe("chat surface", () => {
       const user = userEvent.setup();
       render(<Harness />);
 
-      expect(screen.getByRole("heading", { name: "Chat" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Coach" })).toBeInTheDocument();
       expect(screen.getByRole("complementary", { name: "Training context" })).toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: "Hide training context" }));
       expect(screen.queryByRole("complementary", { name: "Training context" })).toBeNull();
@@ -2847,7 +2847,7 @@ describe("chat surface", () => {
       const athleteCopy = athlete?.querySelector(".chat-message__text");
       expect(athleteCopy).toHaveClass("text-sm", "leading-5");
       expect(athleteCopy).not.toHaveClass("leading-[1.6]");
-      expect(screen.queryByText("Coach")).toBeNull();
+      expect(screen.queryByText("Coach", { selector: ".chat-message *" })).toBeNull();
       expect(screen.queryByText("You")).toBeNull();
     });
 
