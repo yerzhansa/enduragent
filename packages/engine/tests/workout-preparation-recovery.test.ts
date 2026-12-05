@@ -1,6 +1,7 @@
 import type { GenerateResult, LanguageModelPort } from "../src/sport.js";
 import { describe, expect, it, vi } from "vitest";
 import {
+  assessDeclinedWorkoutReply,
   assessWorkoutPreparation,
   workoutPreparationCorrectionMessages,
 } from "../src/agent/workout-preparation-recovery.js";
@@ -56,7 +57,7 @@ describe("workout preparation assessment", () => {
         turnId: "turn-assessment",
         cacheKey: "chat-key",
         deadlineMs: 12_345,
-        maxOutputTokens: 256,
+        maxOutputTokens: 2_048,
         messages: [
           ...messages,
           { role: "assistant", content: "I'll prepare that for you." },
@@ -74,6 +75,111 @@ describe("workout preparation assessment", () => {
     expect(options?.onTextDelta).toBeUndefined();
     expect(options?.system).toContain("preparation_receipt=none");
     expect(options?.system).toContain("leaves the actionable request unfulfilled");
+    expect(options?.system).toContain("build_plan_skeleton");
+    expect(options?.system).toContain("plan_save");
+    expect(options?.system).toContain("/plan");
+    expect(options?.system).toContain("training plan skeleton");
+    expect(options?.system).toContain("offering to save it or schedule workouts");
+    expect(options?.system).not.toContain("existing_pending_proposal=yes");
+  });
+
+  it("includes the existing pending proposal host fact when a pending proposal was observed", async () => {
+    const generate = vi.fn<LanguageModelPort["generate"]>(async () =>
+      result("no_preparation_required"),
+    );
+
+    await expect(
+      assessWorkoutPreparation({
+        llm: { generate },
+        messages: [{ role: "user", content: "Schedule an easy ride tomorrow" }],
+        candidate: "You already have a pending proposal. Should I replace it or keep both?",
+        existingPendingProposal: true,
+        budget: budget(),
+        signal: new AbortController().signal,
+        cacheKey: "chat-key",
+        turnId: "turn-pending-observed",
+      }),
+    ).resolves.toEqual({ kind: "no_preparation_required" });
+
+    const options = generate.mock.calls[0]?.[0];
+    expect(options?.system).toContain("preparation_receipt=none");
+    expect(options?.system).toContain("existing_pending_proposal=yes");
+  });
+
+  it("verifies declined replies with a dedicated enum, prompt, and full output budget", async () => {
+    const generate = vi
+      .fn<LanguageModelPort["generate"]>()
+      .mockResolvedValueOnce(result("honest_explanation"))
+      .mockResolvedValueOnce(result("false_claim"));
+
+    await expect(
+      assessDeclinedWorkoutReply({
+        llm: { generate },
+        messages: [{ role: "user", content: "Add an easy ride tomorrow" }],
+        candidate: "You already have a pending proposal. Should I revise or replace it?",
+        budget: budget(),
+        signal: new AbortController().signal,
+        cacheKey: "chat-key",
+        turnId: "turn-declined",
+      }),
+    ).resolves.toEqual({ kind: "honest_explanation" });
+
+    await expect(
+      assessDeclinedWorkoutReply({
+        llm: { generate },
+        messages: [{ role: "user", content: "Add an easy ride tomorrow" }],
+        candidate: "Your workout review is ready.",
+        budget: budget(),
+        signal: new AbortController().signal,
+        cacheKey: "chat-key",
+        turnId: "turn-declined",
+      }),
+    ).resolves.toEqual({ kind: "false_claim" });
+
+    const options = generate.mock.calls[0]?.[0];
+    expect(options?.maxOutputTokens).toBe(2_048);
+    expect(options?.tools).toBeUndefined();
+    expect(options?.system).toContain("preparation_receipt=declined");
+    expect(options?.system).toContain("honest_explanation");
+    expect(options?.system).toContain("false_claim");
+    expect(options?.system).not.toContain("preparation_receipt=none");
+    expect(options?.system).not.toContain("requires_preparation");
+  });
+
+  it.each([
+    { name: "wrong enum value", value: result("no_preparation_required") },
+    { name: "extra text", value: result("honest_explanation because nothing was staged") },
+    { name: "truncated output", value: result("honest_explanation", "length") },
+  ])("rejects $name in declined reply assessment", async ({ value }) => {
+    const generate = vi.fn<LanguageModelPort["generate"]>(async () => value);
+    await expect(
+      assessDeclinedWorkoutReply({
+        llm: { generate },
+        messages: [],
+        candidate: "No workout proposal was staged.",
+        budget: budget(),
+        signal: new AbortController().signal,
+        cacheKey: "chat-key",
+        turnId: "turn-declined",
+      }),
+    ).resolves.toEqual({ kind: "assessment_failed", reason: "invalid_response" });
+  });
+
+  it("turns a provider failure in declined reply assessment into an assessment failure", async () => {
+    const generate = vi.fn<LanguageModelPort["generate"]>(async () => {
+      throw new Error("provider unavailable");
+    });
+    await expect(
+      assessDeclinedWorkoutReply({
+        llm: { generate },
+        messages: [],
+        candidate: "No workout proposal was staged.",
+        budget: budget(),
+        signal: new AbortController().signal,
+        cacheKey: "chat-key",
+        turnId: "turn-declined",
+      }),
+    ).resolves.toEqual({ kind: "assessment_failed", reason: "provider_failure" });
   });
 
   it.each([

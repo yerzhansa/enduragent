@@ -166,7 +166,6 @@
     "packages/engine/src/agent/token-utils.ts": 19,
     "packages/engine/src/agent/tool-result-cap.ts": 2,
     "packages/engine/src/agent/turn-budget.ts": 4,
-    "packages/engine/src/agent/turn-context.ts": 19,
     "packages/engine/src/native-media-message.ts": 2,
     "packages/engine/src/sport/date-keys.ts": 3,
     "packages/engine/src/sport/event-guards.ts": 3,

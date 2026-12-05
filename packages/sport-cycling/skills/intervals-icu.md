@@ -71,8 +71,9 @@ Peak power at standard durations reveals athlete strengths:
 
 ## Calendar / Events
 
-### Pushing Workouts — use `intervals_create_workout`
+### Pushing Workouts — use `prepare_workout_changes` when available, otherwise `intervals_create_workout`
 
+- When `prepare_workout_changes` is available, wrap each cycling addition as `{ "kind": "add-cycling", "date": "YYYY-MM-DD", "workout": { ... } }` inside `preparation` (with `kind: "complete"`, `"revise"`, or `"replace"`). Otherwise call `intervals_create_workout` directly with `{ "date": "YYYY-MM-DD", "workout": { ... } }`.
 - Ramps **require** `power.low` and `power.high` (the ramp bounds).
 - Prefer `percent_ftp` for every serialized target — the head unit resolves a percent
   unambiguously. A bare zone integer resolves against the athlete's **configured** bands
@@ -86,6 +87,7 @@ Peak power at standard durations reveals athlete strengths:
 
 ```json
 {
+  "kind": "add-cycling",
   "date": "2026-04-18",
   "workout": {
     "name": "Sweet Spot 3x15",
@@ -101,6 +103,7 @@ Peak power at standard durations reveals athlete strengths:
   }
 }
 ```
+(Omit `"kind": "add-cycling"` when calling `intervals_create_workout` directly.)
 
 ### Athlete-facing narrative goes in chat, not the workout
 
@@ -110,9 +113,7 @@ reads coaching in chat; the head unit reads steps from intervals.icu.
 
 ### On validation errors
 
-If the tool returns `{ error: "invalid_workout", details: <msg> }`, the structured input failed
-validation (e.g. ramp missing low/high, zone outside 1–7, power range inverted). Read the message,
-fix the offending step, and retry.
+If `prepare_workout_changes` rejects or fails validation before staging, or `intervals_create_workout` returns `{ error: "invalid_workout", details: <msg> }`, the structured input failed validation (e.g. ramp missing low/high, zone outside 1–7, power range inverted). Read the error message, fix the offending step, and retry once.
 
 ### Auto-Sync
 Workouts pushed to intervals.icu calendar automatically sync to:
