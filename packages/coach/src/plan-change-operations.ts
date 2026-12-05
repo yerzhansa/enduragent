@@ -1,8 +1,4 @@
-import {
-  availabilityDetail,
-  commitmentsDetail,
-  restrictionDetail,
-} from "./plan-creation-answers.js";
+import { confirmedLimitsText, draftLimitsIfConfirmed } from "./draft-limits.js";
 import {
   PlanChangeModelSchema,
   PlanChangePendingCheckSchema,
@@ -29,7 +25,7 @@ import {
   type PlanChangesPaused,
 } from "@enduragent/coach-contract";
 import { readAppliedIntent, readStandingIntents } from "./plan-change-applied-intent.js";
-import { planChangeRules, supportingEventRules } from "./plan-change-rules.js";
+import { planChangeRules } from "./plan-change-rules.js";
 import { draftIdOf, materializePlanChange } from "./plan-change-materialize.js";
 import { canonicalJson } from "@enduragent/kernel/archive";
 import {
@@ -144,16 +140,14 @@ export function projectTodayChoice(
   timezone = "UTC",
 ) {
   if (draft.mode !== "flexible") return null;
-  const answers = draft.answeredSummaries.map((summary) => summary.answer);
-  const availability = answers.find((answer) => answer.kind === "availability");
-  const restriction = answers.find((answer) => answer.kind === "restriction");
-  if (availability === undefined || restriction === undefined) return null;
+  const limits = draftLimitsIfConfirmed(draft);
+  if (limits === null) return null;
   const choice = readTodayChoice({
     draft,
     todayDateKey,
     occupiedByClosedPlan,
     completedWorkoutIds,
-    answers: supportingEventRules(draft),
+    answers: limits,
   });
   return choice === null ? null : { ...choice, dayStartMs: dayStartInTZ(choice.date, timezone) };
 }
@@ -591,16 +585,7 @@ export function createPlanChangeOperations(input: {
                 id: "confirmed-limits",
                 label: "Confirmed Plan limits",
                 source: "Your confirmed answers",
-                value: draft.answeredSummaries
-                  .flatMap(({ answer }) => {
-                    if (answer.kind === "availability") return [availabilityDetail(answer)];
-                    if (answer.kind === "restriction")
-                      return [restrictionDetail(answer.restriction)];
-                    if (answer.kind === "commitments")
-                      return [commitmentsDetail(answer.commitments)];
-                    return [];
-                  })
-                  .join(" · "),
+                value: confirmedLimitsText(draft),
               },
               ...(intent.kind === "inverse" && newestApplied !== null
                 ? [

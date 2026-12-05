@@ -1,12 +1,12 @@
 import { z } from "zod";
 import {
   PLAN_CREATION_ANSWER_KEYS,
-  PlanCreationEstimateWattsSchema,
   PlanCreationAnswerInputSchema,
   PlanCreationAnswerSchema,
   PlanCreationPendingCheckSchema,
   PlanCreationPendingCommitmentSchema,
 } from "./plan-creation-answer.js";
+import { PlanCreationEstimateWattsSchema, PlanCreationInputSchema } from "./plan-creation-input.js";
 import {
   PlanCreationCivilDateSchema,
   PlanCreationPlanLengthWeeksSchema,
@@ -414,6 +414,7 @@ export type SupportingEvent = z.infer<typeof SupportingEventSchema>;
 export const PlanCreationDraftSchema = z
   .object({
     kind: z.literal("draft"),
+    input: PlanCreationInputSchema.optional(),
     answeredSummaries: z.array(PlanCreationAnswerSummarySchema).max(16),
     goal: z.discriminatedUnion("kind", [
       z
