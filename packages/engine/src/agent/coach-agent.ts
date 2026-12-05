@@ -94,6 +94,7 @@ import {
   CONVERSATION_RULES,
   createCompactionRunner,
   withConversationRules,
+  withConversationTurn,
 } from "./continuous-conversation.js";
 import {
   readConversationRequest,
@@ -736,8 +737,7 @@ export class CoachAgent {
     const book = await this.english;
     const turnId = requestedTurnId ?? this.ports.randomId();
     const conversation = this.continuousConversation(chatId);
-    conversation?.compaction.turnStarted();
-    return withSessionLock(chatId, async () => {
+    return withConversationTurn(conversation, chatId, async () => {
       const abortController = new AbortController();
       const activeTurn = { turnId, controller: abortController };
       this.activeChatTurns.set(chatId, activeTurn);
@@ -1486,7 +1486,7 @@ export class CoachAgent {
           this.turnUsage.discard(turnId);
         }
       }
-    }).finally(() => conversation?.compaction.turnEnded());
+    });
   }
 
   async commitDeferredPlanTurn(turn: DeferredPlanTurn): Promise<void> {
@@ -1596,7 +1596,8 @@ export class CoachAgent {
     request: AnswerCoachDecisionRpcParams,
     onEvent?: TurnEventHandler,
   ): Promise<AnswerCoachDecisionRpcResult> {
-    return withSessionLock(request.chatId, async () => {
+    const conversation = this.continuousConversation(request.chatId);
+    return withConversationTurn(conversation, request.chatId, async () => {
       const store = this.requireCoachDecisionStore();
       const current = await store.getDecision(request.chatId, request.decisionId);
       if (current === null) throw new Error("Decision was not found.");
@@ -1660,8 +1661,7 @@ export class CoachAgent {
     onEvent?: TurnEventHandler,
   ): Promise<ResumeCoachDecisionRpcResult> {
     const conversation = this.continuousConversation(request.chatId);
-    conversation?.compaction.turnStarted();
-    return withSessionLock(request.chatId, async () => {
+    return withConversationTurn(conversation, request.chatId, async () => {
       const current = await this.requireCoachDecisionStore().getDecision(
         request.chatId,
         request.decisionId,
@@ -1671,7 +1671,7 @@ export class CoachAgent {
       const alreadyCompleted = current.continuation.status === "completed";
       const decision = await this.continueCoachDecision(current, onEvent);
       return { decision, resumed: !alreadyCompleted };
-    }).finally(() => conversation?.compaction.turnEnded());
+    });
   }
 
   private notifyDecisionEvent(onEvent: TurnEventHandler | undefined, event: TurnEvent): void {
@@ -1790,7 +1790,20 @@ export class CoachAgent {
     const system =
       (await this.buildChatSystemPrompt(decision.chatId, context.language)).systemPrompt +
       `\n\n# Decision Continuation\n\n${decisionContinuationMessage(decision)}`;
-    const { messages: history } = await this.chatStore.load(decision.chatId);
+    const conversation = this.continuousConversation(decision.chatId);
+    const history =
+      conversation === undefined
+        ? (await this.chatStore.load(decision.chatId)).messages
+        : (
+            await readConversationRequest(
+              conversation,
+              computeHistoryTokenBudget({
+                contextWindowTokens: this.config.models.chat.contextWindowTokens,
+                systemPrompt: system,
+                budgetRatio: this.config.session.historyTokenBudgetRatio,
+              }),
+            )
+          ).kept;
     const historyWithAthlete =
       athleteText === "" ||
       history.some((message) => message.role === "user" && messageText(message) === athleteText)

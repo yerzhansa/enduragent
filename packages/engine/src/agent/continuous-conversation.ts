@@ -6,6 +6,7 @@ import type { CompactionRunner } from "./compaction-scheduler.js";
 import { conversationTailBudget, type ConversationContextPort } from "./conversation-context.js";
 import { summarizeEpisode } from "./episode-summary.js";
 import { runMemoryFlush } from "./memory-flush.js";
+import { withSessionLock } from "./session-lock.js";
 import { SYSTEM_PROMPT_CACHE_BOUNDARY } from "./system-prompt.js";
 
 export const CONVERSATION_RULES = `# One Continuous Conversation
@@ -18,6 +19,15 @@ export function withConversationRules(systemPrompt: string): string {
   const boundary = systemPrompt.indexOf(SYSTEM_PROMPT_CACHE_BOUNDARY);
   if (boundary === -1) return `${systemPrompt}${RULE_SEPARATOR}${CONVERSATION_RULES}`;
   return `${systemPrompt.slice(0, boundary)}${RULE_SEPARATOR}${CONVERSATION_RULES}${systemPrompt.slice(boundary)}`;
+}
+
+export function withConversationTurn<T>(
+  conversation: ConversationContextPort | undefined,
+  chatId: string,
+  work: () => Promise<T>,
+): Promise<T> {
+  conversation?.compaction.turnStarted();
+  return withSessionLock(chatId, work).finally(() => conversation?.compaction.turnEnded());
 }
 
 export interface CompactionRunnerInput {
