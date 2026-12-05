@@ -1952,7 +1952,9 @@
     "card": {
       "answerFailed": "No se pudo guardar tu respuesta. Inténtalo de nuevo.",
       "duration": {
+        "hoursCompact": "{{hours}} h",
         "hoursMinutes": "{{hours}} h {{minutes}} min",
+        "hoursMinutesCompact": "{{hours}} h {{minutes}}",
         "minutes": "{{minutes}} min"
       },
       "rideDebrief": {

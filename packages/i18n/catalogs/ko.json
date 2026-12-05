@@ -1935,7 +1935,9 @@
     "card": {
       "answerFailed": "답변을 저장하지 못했습니다. 다시 시도하세요.",
       "duration": {
+        "hoursCompact": "{{hours}}시간",
         "hoursMinutes": "{{hours}}시간 {{minutes}}분",
+        "hoursMinutesCompact": "{{hours}}시간 {{minutes}}분",
         "minutes": "{{minutes}}분"
       },
       "rideDebrief": {

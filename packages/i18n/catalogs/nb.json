@@ -1952,7 +1952,9 @@
     "card": {
       "answerFailed": "Svaret ditt kunne ikke lagres. Prøv igjen.",
       "duration": {
+        "hoursCompact": "{{hours}} t",
         "hoursMinutes": "{{hours}} t {{minutes}} min",
+        "hoursMinutesCompact": "{{hours}} t {{minutes}}",
         "minutes": "{{minutes}} min"
       },
       "rideDebrief": {

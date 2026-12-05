@@ -411,7 +411,9 @@
       "answerFailed": "Couldn’t save your answer. Try again.",
       "dayWorkout": "{{day}} · {{workout}}",
       "duration": {
+        "hoursCompact": "{{hours}} h",
         "hoursMinutes": "{{hours}} h {{minutes}} min",
+        "hoursMinutesCompact": "{{hours}} h {{minutes}}",
         "minutes": "{{minutes}} min"
       },
       "missedWorkout": {

@@ -10031,6 +10031,14 @@
     "chat.card.syncProblem.receipt": {
       "sourceHash": "e13677a7f5c72c7296b00a255fbbc7b887fb927a5c53f44c1f675cec836f52ae",
       "translatedBy": "model"
+    },
+    "chat.card.duration.hoursCompact": {
+      "sourceHash": "d5e470cca1e2c3baea30dab4e7f7a3102c9b75514deca45e54b2e6e05985c1dc",
+      "translatedBy": "model"
+    },
+    "chat.card.duration.hoursMinutesCompact": {
+      "sourceHash": "5206cb88d4a10b31b252a1af50cfcc9c357434946aa46825c8ab49343b2c53f5",
+      "translatedBy": "model"
     }
   }
 }

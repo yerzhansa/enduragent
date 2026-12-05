@@ -1952,7 +1952,9 @@
     "card": {
       "answerFailed": "Dit svar kunne ikke gemmes. Prøv igen.",
       "duration": {
+        "hoursCompact": "{{hours}} t",
         "hoursMinutes": "{{hours}} t {{minutes}} min",
+        "hoursMinutesCompact": "{{hours}} t {{minutes}}",
         "minutes": "{{minutes}} min"
       },
       "rideDebrief": {

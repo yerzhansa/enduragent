@@ -1935,7 +1935,9 @@
     "card": {
       "answerFailed": "無法儲存你的回答。請再試一次。",
       "duration": {
+        "hoursCompact": "{{hours}} 小時",
         "hoursMinutes": "{{hours}} 小時 {{minutes}} 分鐘",
+        "hoursMinutesCompact": "{{hours}} 小時 {{minutes}} 分",
         "minutes": "{{minutes}} 分鐘"
       },
       "rideDebrief": {

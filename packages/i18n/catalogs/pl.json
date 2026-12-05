@@ -1986,7 +1986,9 @@
     "card": {
       "answerFailed": "Nie udało się zapisać odpowiedzi. Spróbuj ponownie.",
       "duration": {
+        "hoursCompact": "{{hours}} godz.",
         "hoursMinutes": "{{hours}} godz. {{minutes}} min",
+        "hoursMinutesCompact": "{{hours}} godz. {{minutes}}",
         "minutes": "{{minutes}} min"
       },
       "rideDebrief": {

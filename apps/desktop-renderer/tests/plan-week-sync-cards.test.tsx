@@ -52,7 +52,7 @@ const REVIEW: WeekReviewCard = {
   endDay: "1998-03-15",
   facts: {
     workouts: { done: 2, counted: 3 },
-    time: { doneS: 7_080, plannedS: 10_800 },
+    time: { doneS: 3_900, plannedS: 10_800 },
     load: 104,
     form: { first: -8, last: -14 },
   },
@@ -223,7 +223,7 @@ describe("the week review card", () => {
     expect(within(card).getByText("Week review · 7:05")).toBeInTheDocument();
     for (const [label, value] of [
       ["Workouts", "2 of 3 done"],
-      ["Time", "1 h 58 min of 3 h 0 min"],
+      ["Time", "1 h 05 of 3 h"],
       ["Load", "104"],
       ["Form", "-8 → -14"],
     ] as const) {

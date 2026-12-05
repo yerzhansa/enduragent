@@ -1935,7 +1935,9 @@
     "card": {
       "answerFailed": "回答を保存できませんでした。もう一度お試しください。",
       "duration": {
+        "hoursCompact": "{{hours}}時間",
         "hoursMinutes": "{{hours}}時間{{minutes}}分",
+        "hoursMinutesCompact": "{{hours}}時間{{minutes}}分",
         "minutes": "{{minutes}}分"
       },
       "rideDebrief": {

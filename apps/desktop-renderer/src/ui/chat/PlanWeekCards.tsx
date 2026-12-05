@@ -185,8 +185,8 @@ export function WeekReview(props: {
             facts.time === null
               ? null
               : text.say("chat.card.weekReview.timeValue", {
-                  done: text.duration(facts.time.doneS),
-                  planned: text.duration(facts.time.plannedS),
+                  done: text.compactDuration(facts.time.doneS),
+                  planned: text.compactDuration(facts.time.plannedS),
                 }),
         },
         {

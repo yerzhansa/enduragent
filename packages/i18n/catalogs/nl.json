@@ -1952,7 +1952,9 @@
     "card": {
       "answerFailed": "Je antwoord kon niet worden opgeslagen. Probeer het opnieuw.",
       "duration": {
+        "hoursCompact": "{{hours}} u",
         "hoursMinutes": "{{hours}} u {{minutes}} min",
+        "hoursMinutesCompact": "{{hours}} u {{minutes}}",
         "minutes": "{{minutes}} min"
       },
       "rideDebrief": {
