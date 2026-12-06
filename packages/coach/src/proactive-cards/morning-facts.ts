@@ -27,7 +27,7 @@ function finite(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-function formOf(fieldsJson: unknown): number | null {
+export function formOf(fieldsJson: unknown): number | null {
   if (typeof fieldsJson !== "string") return null;
   let fields: unknown;
   try {

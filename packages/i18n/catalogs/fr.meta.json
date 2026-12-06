@@ -10184,6 +10184,174 @@
       "sourceHash": "6b55e3e1ba675020fef9299210e6fdb6d07782f4beb6492045704d0929966da4",
       "translatedBy": "model"
     },
+    "chat.card.dayWorkout": {
+      "sourceHash": "395b6de95c296fc67409f9329918cde76da7eb59aa627eb76905f182c2648338",
+      "translatedBy": "model"
+    },
+    "chat.card.workoutCount": {
+      "sourceHash": "adec20bc66b26832242220fc2e3be818b7ec0590daead5f6288539816f2dedbf",
+      "translatedBy": "model"
+    },
+    "chat.card.workoutDuration": {
+      "sourceHash": "fac89f680da747923235f18d613aeae6bba8f1f919a36765d0beec199918f248",
+      "translatedBy": "model"
+    },
+    "chat.card.morningCheck.collapsed": {
+      "sourceHash": "ed4db7cf076fe1de5964554628f736430e20b8b6687f968871f99c33bd9d3d96",
+      "translatedBy": "model"
+    },
+    "chat.card.missedWorkout.eyebrow": {
+      "sourceHash": "2942225e601996e7354ca18a4f3fb853e1d05dd2a7ea45db8ee5e19c5d3844d4",
+      "translatedBy": "model"
+    },
+    "chat.card.missedWorkout.title": {
+      "sourceHash": "9f3c1e5130a0ee660c37cf47884c930e1a26b48de95f78ddfa5fa2744aa55331",
+      "translatedBy": "model"
+    },
+    "chat.card.missedWorkout.thisWeek": {
+      "sourceHash": "8c4eef5ab2532515ef24a662db70f6e5b8063c7f924342b2a463f763f1091634",
+      "translatedBy": "model"
+    },
+    "chat.card.missedWorkout.next": {
+      "sourceHash": "3e9c21c4fae10b5ffab03333a606646d90d3dce671029ee15137eff7099a9656",
+      "translatedBy": "model"
+    },
+    "chat.card.missedWorkout.body": {
+      "sourceHash": "094ca78d0f1f4632d19135a69c9c1c8a3279b9be5cc821ae141124c1fd2376ee",
+      "translatedBy": "model"
+    },
+    "chat.card.missedWorkout.bodyMany": {
+      "sourceHash": "e5fe49db5f90290d26bb91b65b5069749d9e28951cc9a3af4b0abbca5841d7a0",
+      "translatedBy": "model"
+    },
+    "chat.card.missedWorkout.moveIt": {
+      "sourceHash": "71ae3bd4880719bc1543fcdd1636f5f82c24b3114cabe849f96ded0957dec7ec",
+      "translatedBy": "model"
+    },
+    "chat.card.missedWorkout.dropIt": {
+      "sourceHash": "3c4017e352a458aedf2dacdc26086cd68572398c56b7e9191ba2242dee63a41a",
+      "translatedBy": "model"
+    },
+    "chat.card.missedWorkout.swapIt": {
+      "sourceHash": "1c1395f35d39d14b31c022667d5cfacfe7f1f814ccb67eec58cb4da4b9824645",
+      "translatedBy": "model"
+    },
+    "chat.card.missedWorkout.moveDraft": {
+      "sourceHash": "ad788181c0d2654b99fcbf4d9c70a6bd03e452619e7b11c2f67d0b78e923a4e5",
+      "translatedBy": "model"
+    },
+    "chat.card.missedWorkout.dropDraft": {
+      "sourceHash": "41f670bfaf4d06297b3c2f1e7a3aedbd83f37fcd7778f9d367fc08269761c3e3",
+      "translatedBy": "model"
+    },
+    "chat.card.missedWorkout.swapDraft": {
+      "sourceHash": "cd04fa49ea5fa7722a600b1c35eff46663d4ca8ecc42b9c7ef33c8d5c9fd327a",
+      "translatedBy": "model"
+    },
+    "chat.card.missedWorkout.collapsed": {
+      "sourceHash": "a42676037402718a0b8c08dd486785514bda0c22aff7675ef8d2a8137c9eea63",
+      "translatedBy": "model"
+    },
+    "chat.card.weekReview.eyebrow": {
+      "sourceHash": "7c84582fd9e48cf65f526218dbed974a7e2b42c5967ccb693c6e554012b49b12",
+      "translatedBy": "model"
+    },
+    "chat.card.weekReview.workouts": {
+      "sourceHash": "f6de4281c89a0ba2385c52e8c4633d5bc2368bf3228a0eb12314be71719b7553",
+      "translatedBy": "model"
+    },
+    "chat.card.weekReview.time": {
+      "sourceHash": "33b93476cf597a3330653b66a658983d892ac264b5d6029a2dc642b9b1f30870",
+      "translatedBy": "model"
+    },
+    "chat.card.weekReview.timeValue": {
+      "sourceHash": "3dd6d16cc8adf0ad104ca4e2801a700724486854a7e2a7f0f9684d59fac3fdc6",
+      "translatedBy": "model"
+    },
+    "chat.card.weekReview.load": {
+      "sourceHash": "8a6bdb6b18da586fe7f2acbd8f1055533f2cd97a3681b3652bcd712224df45c3",
+      "translatedBy": "model"
+    },
+    "chat.card.weekReview.form": {
+      "sourceHash": "2e0e960ab3204127b1dce399c9984c81f52a79f4d85cb0c3afddcfcfe8a2b48c",
+      "translatedBy": "model"
+    },
+    "chat.card.weekReview.formValue": {
+      "sourceHash": "2f9178e02e1cb588c60c204a8f99802aebe227670aed9425ac9a77e419ff2ec9",
+      "translatedBy": "model"
+    },
+    "chat.card.weekReview.nextWeek": {
+      "sourceHash": "21fbde19cfb095cd5dda1546c79bed02c800dff515e58b716f7231aa0ad74f1e",
+      "translatedBy": "model"
+    },
+    "chat.card.weekReview.fallback": {
+      "sourceHash": "a0fbe1320ac990752151a3572bc9e742a00c0ba417cd15f30c0576501430957a",
+      "translatedBy": "model"
+    },
+    "chat.card.weekReview.openCalendar": {
+      "sourceHash": "35cdec8709fb1e0e2503839e35e0a20a8814db0ed14402b63c6c9a851b8e63a4",
+      "translatedBy": "model"
+    },
+    "chat.card.weekReview.askAboutNextWeek": {
+      "sourceHash": "92641ad99edf87d0177711670ed3700a7e11c605491e8f2265fd9ad01bfa830f",
+      "translatedBy": "model"
+    },
+    "chat.card.weekReview.askDraft": {
+      "sourceHash": "4141ffac8b0c42177e070946e450cb5b3b6398811ff20a2a2961e17a7dcab633",
+      "translatedBy": "model"
+    },
+    "chat.card.syncProblem.eyebrow": {
+      "sourceHash": "71e58aa3d012fe062b1e718331a6892e0721061a93d3c214739316231e1d3576",
+      "translatedBy": "model"
+    },
+    "chat.card.syncProblem.titleRejected": {
+      "sourceHash": "02da43277c63ff88a5a38f4c3007bfb519f142c5eb517f9808ac14b2b9eb7889",
+      "translatedBy": "model"
+    },
+    "chat.card.syncProblem.titleNotSyncing": {
+      "sourceHash": "3c95a97f05e65e60ced4b6e0565f936403ab91bc2bf97cb06985f033303b295c",
+      "translatedBy": "model"
+    },
+    "chat.card.syncProblem.lastGoodSync": {
+      "sourceHash": "bbb614485b05e54820d4cf9d7a99adb079eb83c6ba1d4ba964a201eb604305c0",
+      "translatedBy": "model"
+    },
+    "chat.card.syncProblem.lastGoodSyncValue": {
+      "sourceHash": "af9afc288b39361ecfd513f66ffd0b2f36a27d2bf3f647ecd0f46039ff18cd7c",
+      "translatedBy": "model"
+    },
+    "chat.card.syncProblem.waiting": {
+      "sourceHash": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "translatedBy": "model"
+    },
+    "chat.card.syncProblem.waitingValue": {
+      "sourceHash": "45405595f4334c375528d91bba6edc12260bb3414e1d86b7971f57cb143b58f4",
+      "translatedBy": "model"
+    },
+    "chat.card.syncProblem.body": {
+      "sourceHash": "d2a423c3261734b660d2676d6f6a1fb56d0e18bb5854a97a47d22e641d52fdd6",
+      "translatedBy": "model"
+    },
+    "chat.card.syncProblem.signInAgain": {
+      "sourceHash": "51fbe1dc8a7319b7974fb540f157a3ea3edaa985b8f1d970cec9406a20122dc2",
+      "translatedBy": "model"
+    },
+    "chat.card.syncProblem.syncNow": {
+      "sourceHash": "885e8f48bd70af10c21ee1046c5762dae06945145bf5c95885648e4ac308c0bf",
+      "translatedBy": "model"
+    },
+    "chat.card.syncProblem.receipt": {
+      "sourceHash": "e13677a7f5c72c7296b00a255fbbc7b887fb927a5c53f44c1f675cec836f52ae",
+      "translatedBy": "model"
+    },
+    "chat.card.duration.hoursCompact": {
+      "sourceHash": "d5e470cca1e2c3baea30dab4e7f7a3102c9b75514deca45e54b2e6e05985c1dc",
+      "translatedBy": "model"
+    },
+    "chat.card.duration.hoursMinutesCompact": {
+      "sourceHash": "5206cb88d4a10b31b252a1af50cfcc9c357434946aa46825c8ab49343b2c53f5",
+      "translatedBy": "model"
+    },
     "chat.search.open": {
       "sourceHash": "42c60071a9546a4a8e15a97ec5037957203d4a0e35e23cbc52664fc7bb189f61",
       "translatedBy": "model"

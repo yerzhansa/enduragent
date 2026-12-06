@@ -1,10 +1,15 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { morningCheckCardId, type MorningCheckCard } from "@enduragent/coach-contract";
+import {
+  morningCheckCardId,
+  syncProblemCardId,
+  type MorningCheckCard,
+} from "@enduragent/coach-contract";
 import { runMigrations } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
+import { createSyncProblems } from "../src/proactive-cards/sync-problem.js";
 import { copyFixtureHome } from "./helpers/coach-timeline-homes.js";
 import {
   FIRST_DAY_MS,
@@ -256,5 +261,36 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic migration failure'); END`);
 
     expect(landedDuringErase).toBe(false);
     expect(await coach.timeline.cards.has(cardId)).toBe(true);
+  });
+
+  it("Delete history leaves no sync-problem receipt for a card it erased", async () => {
+    let syncedAgain: () => Promise<void> = async () => undefined;
+    let syncing: Promise<void> = Promise.resolve();
+    const { clock, coach } = await open(new StubProvider(), {
+      planningCleanup: async () => {
+        syncing = syncedAgain();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      },
+    });
+    await coach.timeline.cards.post(syncProblemCardId(clock.ms), {
+      cardType: "sync-problem",
+      cause: "not-syncing",
+      lastGoodSyncAt: null,
+    });
+    const problems = createSyncProblems({
+      store: coach.store,
+      cards: coach.timeline.cards,
+      credentialRejected: () => false,
+    });
+    syncedAgain = () => problems.succeeded();
+
+    await expect(
+      coach.timeline.operations.deleteConversationHistory({ scope: "everything" }),
+    ).resolves.toMatchObject({ status: "deleted" });
+    await syncing;
+
+    expect(
+      await coach.timeline.operations.getTimelinePage({ anchor: { kind: "latest" }, limit: 50 }),
+    ).toMatchObject({ status: "page", items: [] });
   });
 });

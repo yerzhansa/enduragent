@@ -12,6 +12,9 @@ export function createCoachCardActions(input: {
   readonly cancelPlanChange: () => Promise<void>;
   readonly openRide: (activityId: string) => void;
   readonly askCoach: (draft: string) => void;
+  readonly openCalendarWeek: (dateKey: number) => void;
+  readonly signInAgain: () => void;
+  readonly syncNow: () => void;
 }): CoachCardActions {
   const answer = async (request: AnswerCoachCardRpcParams): Promise<boolean> => {
     let answered = false;
@@ -31,6 +34,9 @@ export function createCoachCardActions(input: {
     },
     openRide: (activityId) => input.openRide(activityId),
     askCoach: (draft) => input.askCoach(draft),
+    openCalendarWeek: (dateKey) => input.openCalendarWeek(dateKey),
+    signInAgain: () => input.signInAgain(),
+    syncNow: () => input.syncNow(),
   };
 }
 

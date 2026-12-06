@@ -21,6 +21,8 @@ import { itemOf } from "./timeline-page.js";
 export interface CoachCards {
   has(cardId: string): Promise<boolean>;
   post(cardId: string, card: KnownCoachCard): Promise<void>;
+  openCard(idPrefix: string): Promise<string | null>;
+  resolve(cardId: string, resolution: KnownCoachCardResolution): Promise<void>;
   answer(request: AnswerCoachCardRpcParams): Promise<AnswerCoachCardRpcResult>;
 }
 
@@ -109,6 +111,17 @@ export function createCoachCards(input: CoachCardsInput): CoachCards {
         card,
       };
       await conversation.appendCardRecord(record, cardModelLine(card, atMs, input.timezone()));
+    },
+    async openCard(idPrefix) {
+      const newest = await conversation.readNewestCardEntry(idPrefix);
+      if (newest === undefined) return null;
+      return (await conversation.readCardEntry(cardResolvedEntryId(newest.id))) === undefined
+        ? newest.id
+        : null;
+    },
+    async resolve(cardId, resolution) {
+      if ((await conversation.readCardEntry(cardId)) === undefined) return;
+      if ((await answered(cardId)) === null) await resolve(cardId, resolution);
     },
     async answer(request) {
       if (request.answer === "ride-as-planned") {

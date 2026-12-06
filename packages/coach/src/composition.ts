@@ -5,7 +5,7 @@ import {
   asLanguagePreferenceStore,
   createLanguagePreferenceService,
 } from "./language-preference.js";
-import { createPlanCalendarDrain } from "./plan-calendar-drain.js";
+import { createPlanCalendarDrain, kickDrainAfter } from "./plan-calendar-drain.js";
 import { applyReportingIntervals } from "./plan-change-sending.js";
 import { createAccessTokenReader, credential } from "./oauth-access-token.js";
 import { randomUUID } from "node:crypto";
@@ -29,6 +29,7 @@ import {
   deleteStoredProfile,
   engineConfigFromConfig,
   extractRetryAfterMs,
+  isIntervalsCredentialRejected,
   isKeylessProvider,
   loadStoredProfileSnapshot,
   makeChatClient,
@@ -138,6 +139,7 @@ import {
   type StoreRuntime,
   type StoreRuntimeDependencies,
   type StoreRuntimeOptions,
+  type StoreWindowResult,
 } from "./store-runtime.js";
 import { createCoachOperations, type CoachOperationsDependencies } from "./operations.js";
 import { openCoachTimeline } from "./coach-timeline/wiring.js";
@@ -1584,23 +1586,18 @@ export async function createLocalCoachComposition(
       drainIdle: () => drain.idle(),
     };
     const drain = createPlanCalendarDrain(calendarDeps);
-    const kickAfter =
-      <Args extends unknown[], Result>(operation: (...args: Args) => Promise<Result>) =>
-      async (...args: Args): Promise<Result> => {
-        const result = await operation(...args);
-        if (!closing) void drain.kick();
-        return result;
-      };
+    const kickAfter = kickDrainAfter(drain, () => closing);
     const calendarOperations = createPlanCalendarOperations(calendarDeps);
     const proactive = createProactiveCards({
       ...calendarDeps,
       timezone: () => planningTimezone,
+      credentialRejected: () => isIntervalsCredentialRejected(approvedConfig().intervals.apiKey),
       rideDebriefsAfterSync: calendarOperations.afterSync,
       enabled: input.deferInitialRefresh === true,
       closing: () => closing,
     });
-    const afterSync = <Args extends unknown[], Result>(run: (...args: Args) => Promise<Result>) =>
-      kickAfter(proactive.afterSync(oneFtp.afterSync(run)));
+    const afterSync = <A extends unknown[]>(run: (...args: A) => Promise<StoreWindowResult>) =>
+      kickAfter(proactive.afterSync(oneFtp.afterSync(run), (window) => window.legacySucceeded));
     runtime.runWindow = afterSync(runtime.runWindow.bind(runtime));
     runtime.runWindowAfter = afterSync(runtime.runWindowAfter.bind(runtime));
     const planningRequestRepository = createPlanningRequestRepository(

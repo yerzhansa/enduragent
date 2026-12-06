@@ -119,6 +119,9 @@ beforeEach(() => {
     notNow,
     openRide: vi.fn(),
     askCoach: vi.fn(),
+    openCalendarWeek: vi.fn(),
+    signInAgain: vi.fn(),
+    syncNow: vi.fn(),
   };
   useEnduragentStore.setState({
     activeView: "chat",
