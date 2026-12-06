@@ -23,7 +23,9 @@ export type TapFlag =
   | "TapConfirmRefusedOnceRidden"
   | "ReplaceAndUndoNeedFreeToday"
   | "UndoStartsFromFirstTap"
-  | "TapChecksExpectedVersion";
+  | "TapChecksExpectedVersion"
+  | "EpisodeEndsOnceRidden"
+  | "EpisodeEndsOnceTodayTaken";
 
 export type KeepEasyFlag =
   | "KeepEasyRefusedWhileRunning"
@@ -310,9 +312,9 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "TapConfirmRefusedOnceRidden",
-        says: "plan-change-kept-edits.ts approveChange() looks at today's rides (rodeToday, readLifeHappenedToday or readWindow) before it applies a Life happened confirm",
+        says: "plan-change-kept-edits.ts approveChange() looks at the tap day's rides (rodeOn, rodeToday, readLifeHappenedToday or readWindow) before it applies a Life happened confirm",
         read: (s) =>
-          /rodeToday|readLifeHappenedToday\(|readWindow\(/.test(
+          /rodeOn\(|rodeToday|readLifeHappenedToday\(|readWindow\(/.test(
             s.code(s.block(KEPT_EDITS, "export async function approveChange(")),
           ),
       },
@@ -346,6 +348,25 @@ export const MODELS: readonly ModelSpec[] = [
           /if\s*\(\s*active\.version\s*!==\s*request\.expectedVersion\s*\)\s*return\s*\{\s*kind:\s*"done",\s*result:\s*UPDATED\s*\}/.test(
             s.code(s.block(TAP, TAP_INSIDE)),
           ),
+      },
+      {
+        name: "EpisodeEndsOnceRidden",
+        says: "life-happened-today.ts lifeHappenedToday() returns null once today's ride synced, before it looks for a standing episode, so no Life happened section stays on today",
+        read: (s) => {
+          const body = todayBody(s);
+          const episode = body.indexOf("standingEpisode(");
+          return episode >= 0 && /if\s*\(\s*input\.rodeToday\s*\)\s*return\s+null\b/.test(body.slice(0, episode));
+        },
+      },
+      {
+        name: "EpisodeEndsOnceTodayTaken",
+        says: "life-happened-today.ts lifeHappenedToday() returns null in a standing episode once another workout sits on today, before it builds the episode's view",
+        read: (s) => {
+          const episode = s.code(s.block(TODAY, EPISODE));
+          const taken = episode.search(/input\.draft\.weeks\s*\.some\(/);
+          const view = episode.indexOf("return {");
+          return taken >= 0 && view > taken && /\)\s*return\s+null\b/.test(episode.slice(taken, view));
+        },
       },
     ],
     rules: [
@@ -488,6 +509,42 @@ export const MODELS: readonly ModelSpec[] = [
         ],
         breakWith: [{ TapChecksExpectedVersion: false }],
         witness: "WitnessStaleTap",
+      },
+      {
+        name: "LifeHappenedEndsOnceRidden",
+        says: "Once a ride for today synced, today shows no Life happened section (no options, pressed option, result line or Undo), whether or not a tap stands.",
+        harm: "After the athlete rode, today's popover still shows Life happened with the tap's pressed option and result line, against ADR-0094.",
+        breaksWhen: [
+          {
+            when: (f) => !f.EpisodeEndsOnceRidden,
+            fixedWith: { EpisodeEndsOnceRidden: true },
+            finding: "LH-8",
+            because: "life-happened-today.ts lifeHappenedToday() keeps a standing episode's view after today's ride synced",
+          },
+          {
+            when: (f) => !f.NoOptionsOnceRidden,
+            fixedWith: { NoOptionsOnceRidden: true },
+            finding: "LH-6",
+            because: "life-happened-today.ts lifeHappenedToday() offers every option once today's ride synced before any tap",
+          },
+        ],
+        breakWith: [{ EpisodeEndsOnceRidden: false }, { NoOptionsOnceRidden: false }],
+        witness: "WitnessRideAfterTap",
+      },
+      {
+        name: "LifeHappenedEndsOnceTodayTaken",
+        says: "Once another Plan workout sits on today after a tap, today shows no Life happened section for that tap (no pressed option, result line or Undo).",
+        harm: "In a Flexible Plan, today's popover keeps saying what the tap did to a workout that is no longer on today, beside the workout the athlete chose.",
+        breaksWhen: [
+          {
+            when: (f) => !f.EpisodeEndsOnceTodayTaken,
+            fixedWith: { EpisodeEndsOnceTodayTaken: true },
+            finding: "LH-7",
+            because: "life-happened-today.ts lifeHappenedToday() keeps a standing episode's view, with its result line, once another workout sits on today",
+          },
+        ],
+        breakWith: [{ EpisodeEndsOnceTodayTaken: false }],
+        witness: "WitnessChoiceAfterTap",
       },
     ],
     steps: {

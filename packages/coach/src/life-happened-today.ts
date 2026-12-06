@@ -84,18 +84,22 @@ export function lifeHappenedToday(input: {
   readonly completedWorkoutIds: ReadonlySet<string>;
   readonly rodeToday: boolean;
 }): LifeHappenedToday | null {
+  if (input.rodeToday) return null;
   const episode = standingEpisode(input.changes, input.date);
   if (episode !== null) {
     const { original, applied } = episode;
     if (input.completedWorkoutIds.has(original.id)) return null;
-    const open = !input.rodeToday;
+    const taken = input.draft.weeks.some((week) =>
+      week.workouts.some((workout) => workout.date === input.date && workout.id !== original.id),
+    );
+    if (taken) return null;
     return {
       date: input.date,
       draft: input.draft,
       original,
       applied,
-      options: open ? offered(original).filter((candidate) => candidate !== applied.option) : [],
-      undo: open,
+      options: offered(original).filter((candidate) => candidate !== applied.option),
+      undo: true,
     };
   }
   const original = input.draft.weeks
@@ -132,6 +136,11 @@ export async function readActiveDraft(
   return draft.success ? { version: z.number().int().parse(row.version), draft: draft.data } : null;
 }
 
+export async function rodeOn(store: SqlStore, date: string): Promise<boolean> {
+  const rides = await createTrainingHistoryReader(store).readWindow({ start: date, end: date });
+  return rides.rows.length > 0;
+}
+
 export async function readLifeHappenedToday(
   store: SqlStore,
   planId: string,
@@ -139,12 +148,11 @@ export async function readLifeHappenedToday(
   todayDateKey: number,
 ): Promise<LifeHappenedToday | null> {
   const date = civilOf(todayDateKey);
-  const rides = await createTrainingHistoryReader(store).readWindow({ start: date, end: date });
   return lifeHappenedToday({
     draft,
     date,
     changes: await readLifeHappenedChanges(store, planId),
     completedWorkoutIds: await readCompletedWorkoutIds(store, planId),
-    rodeToday: rides.rows.length > 0,
+    rodeToday: await rodeOn(store, date),
   });
 }
