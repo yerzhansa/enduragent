@@ -1837,12 +1837,11 @@ export function createChatController(input: {
     async openPlanCreation() {
       await Promise.all([queueLoadTask, decisionLoadTask]);
       if (disposed || !canChat() || !queueLoaded || decisionBlocksWork()) return false;
+      if (planCreationFlow.blocksWork() || pendingChangeCheck() !== null) return false;
       if (!planCreationFlow.loaded()) await (planCreationLoadTask ?? runPlanCreationLoad());
       if (planCreationFlow.model() === null) await planCreationFlow.start();
-      else {
-        planCreationFlow.requestFocus("step");
-        render();
-      }
+      else planCreationFlow.requestFocus("step");
+      render();
       return !disposed && planCreationFlow.model() !== null;
     },
     startPlanCreation: () => (decisionBlocksWork() ? Promise.resolve() : planCreationFlow.start()),
