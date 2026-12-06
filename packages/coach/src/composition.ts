@@ -947,6 +947,7 @@ export async function createLocalCoachComposition(
     const timeline = await openCoachTimeline({
       withChatStore: (work) => reconfigurable.withChatStore(work),
       planningCleanup: () => cleanupPlanningRequestSources,
+      onMigrated: () => proactive.start(),
       attachmentCleanup: (id, ids) => attachmentOperations.cleanupAttachments(id, ids),
       root: input.home.root,
       platform: dependencies.platform,
@@ -1629,15 +1630,10 @@ export async function createLocalCoachComposition(
       requests: planningRequestRepository,
       readPlanCreationCard: planCreationOperations.readCard,
     });
-    if ((await timeline.start()).status !== "failed") proactive.start();
+    await timeline.start();
     const operations = {
       ...coachOperations,
       ...timeline.operations,
-      retryConversationMigration: async (request) => {
-        const result = await timeline.operations.retryConversationMigration(request);
-        if (result.status !== "failed") proactive.start();
-        return result;
-      },
       ...observedAttachmentAdmission(attachmentOperations, observeAttachment, now),
       getChatAttachmentComposer: (request) => attachmentComposerOperations.read(request.chatId),
       saveChatAttachmentDraftText: (request) =>

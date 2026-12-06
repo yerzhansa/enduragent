@@ -39,6 +39,7 @@ import { createTimelineSearch } from "./timeline-search.js";
 export interface CoachTimelineWiringInput {
   readonly withChatStore: <T>(work: (store: ConversationStorePort) => Promise<T>) => Promise<T>;
   readonly planningCleanup: () => ReturnType<typeof createPlanningRequestSourceCleanup> | undefined;
+  readonly onMigrated?: () => void;
   readonly attachmentCleanup: (
     conversationId: string,
     attachmentIds: readonly string[],
@@ -108,6 +109,10 @@ function createWriteHold() {
   };
 }
 
+function isMigrated(state: CoachTimelineMigrationState): boolean {
+  return state.status === "done" || state.status === "empty";
+}
+
 function migrationResult(state: CoachTimelineMigrationState): ConversationMigrationRpcResult {
   return state.status === "failed"
     ? { schemaVersion: 1, status: "failed", failureCode: state.failureCode }
@@ -145,10 +150,7 @@ export async function openCoachTimeline(
     has: coachCards.has,
     post: (cardId, card) =>
       cardWrites.write(async () => {
-        const migration = await migrationState();
-        if (migration.status === "done" || migration.status === "empty") {
-          await coachCards.post(cardId, card);
-        }
+        if (isMigrated(await migrationState())) await coachCards.post(cardId, card);
       }),
     answer: (request) => cardWrites.write(() => coachCards.answer(request)),
   };
@@ -163,6 +165,7 @@ export async function openCoachTimeline(
         now: input.now,
       });
       await conversation.refresh();
+      if (isMigrated(state)) input.onMigrated?.();
       return state;
     });
   const erasure: DeleteHistoryDependencies = {
