@@ -91,6 +91,52 @@ async function listed(test: Harness) {
   return (await test.creation["plan.list"]({})).changes;
 }
 
+async function pendingKinds(test: Harness) {
+  return (await listed(test))
+    .filter((change) => change.status === "pending")
+    .map((change) => change.intent.kind);
+}
+
+async function propose(test: Harness, planId: string, intent: PlanChangeIntent) {
+  const result = await test.changes["plan_change.preview"]({
+    commandId: `main-chat-${intent.kind}-${await version(test, planId)}`,
+    planId,
+    expectedVersion: await version(test, planId),
+    intent,
+  });
+  if (result.status !== "previewed") throw new Error(`Expected a ${intent.kind} preview`);
+  return result.change;
+}
+
+async function notNow(test: Harness, planId: string, changeId: string) {
+  return test.changes["plan_change.apply"]({
+    commandId: `not-now-${changeId}`,
+    planId,
+    changeId,
+    expectedVersion: await version(test, planId),
+    decision: "cancel",
+  });
+}
+
+function aroundNextTransaction(
+  test: Harness,
+  hooks: { readonly before?: () => Promise<unknown>; readonly after?: () => Promise<unknown> },
+) {
+  const original = test.store.transaction.bind(test.store);
+  let armed = true;
+  test.store.transaction = async <T>(work: () => Promise<T>): Promise<T> => {
+    if (!armed) return original(work);
+    armed = false;
+    await hooks.before?.();
+    const result = await original(work);
+    await hooks.after?.();
+    return result;
+  };
+}
+
+const WEEKLY = { kind: "weekly-duration", hours: 4 } as const;
+const NO_HARD_WEDNESDAY = { kind: "hard-weekday", day: 3 } as const;
+
 async function rideToday(test: Harness) {
   const start = Date.parse("1998-09-02T07:00:00Z") / 1000;
   const key = "c".repeat(64);
@@ -395,6 +441,65 @@ describe("Life happened on today's workout", () => {
     expect(writes(test).updates).toEqual([sent.event.id]);
     expect(test.calendar.events.find((entry) => entry.id === sent.event.id)?.durationS).toBe(2700);
     expect((await read(test)).lifeHappened?.applied).toMatchObject({ option: "only-45-min" });
+  });
+});
+
+describe("a Life happened tap beside Main Chat's pending change", () => {
+  it("keeps Main Chat's change when today's workout was edited in intervals.icu", async () => {
+    const test = await harness();
+    const sent = await sentToday(test);
+    test.calendar.editByAthlete(sent.event.id, { durationS: 5_400 });
+    await test.drain.kick();
+    await propose(test, sent.planId, WEEKLY);
+    const before = await version(test, sent.planId);
+    const result = await tap(test, sent, "only-45-min");
+    expect(await pendingKinds(test)).toEqual(["weekly-duration"]);
+    expect(result).toEqual({ status: "refused", reason: "plan-change-refused" });
+    expect(await version(test, sent.planId)).toBe(before);
+  });
+
+  it("proposes Main Chat's change again after an applied tap", async () => {
+    const test = await harness();
+    const sent = await sentToday(test);
+    await propose(test, sent.planId, WEEKLY);
+    expect(await tap(test, sent, "only-45-min")).toMatchObject({
+      status: "life-happened-applied",
+    });
+    expect(await pendingKinds(test)).toEqual(["weekly-duration"]);
+  });
+
+  it("does not bring back a change the athlete said Not now to while the tap ran", async () => {
+    const test = await harness();
+    const sent = await sentToday(test);
+    const proposal = await propose(test, sent.planId, WEEKLY);
+    aroundNextTransaction(test, {
+      before: () => notNow(test, sent.planId, proposal.changeId),
+    });
+    expect(await tap(test, sent, "only-45-min")).toMatchObject({
+      status: "life-happened-applied",
+    });
+    expect(await pendingKinds(test)).toEqual([]);
+  });
+
+  it("keeps a change Main Chat proposed while the tap ran", async () => {
+    const test = await harness();
+    const sent = await sentToday(test);
+    aroundNextTransaction(test, { before: () => propose(test, sent.planId, WEEKLY) });
+    expect(await tap(test, sent, "only-45-min")).toMatchObject({
+      status: "life-happened-applied",
+    });
+    expect(await pendingKinds(test)).toEqual(["weekly-duration"]);
+  });
+
+  it("does not replace a change Main Chat proposed right after the tap with the older one", async () => {
+    const test = await harness();
+    const sent = await sentToday(test);
+    await propose(test, sent.planId, WEEKLY);
+    aroundNextTransaction(test, { after: () => propose(test, sent.planId, NO_HARD_WEDNESDAY) });
+    expect(await tap(test, sent, "only-45-min")).toMatchObject({
+      status: "life-happened-applied",
+    });
+    expect(await pendingKinds(test)).toEqual(["hard-weekday"]);
   });
 });
 

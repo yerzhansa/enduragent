@@ -226,6 +226,16 @@ describe("the Life happened controller", () => {
     expect(failed.refresh).toHaveBeenCalledOnce();
   });
 
+  it("says a tap did not go through when Main Chat's change keeps it from a confirm", async () => {
+    const test = harness({
+      read: read(),
+      call: { status: "refused", reason: "plan-change-refused" },
+    });
+    test.controller.open("today");
+    await test.controller.tap("only-45-min");
+    expect(test.last()).toEqual({ open: "today", busy: false, error: "failed" });
+  });
+
   it("ignores a second tap while one is in flight", async () => {
     const test = harness({ read: read() });
     const first = test.controller.tap("only-45-min");
