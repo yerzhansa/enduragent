@@ -734,6 +734,7 @@ async function runBinaryWithLanguage(
             const { language, source: languageSource } = await coachLanguage.resolveFor({
               athleteText: input,
             });
+            if (replClosed) return;
             let fixedMessage: Promise<Message | undefined> | undefined;
             usageEvents.client.record({ name: "message_sent" });
             const response = await engine.chat(
