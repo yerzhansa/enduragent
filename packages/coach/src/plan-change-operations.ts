@@ -182,8 +182,7 @@ export async function projectPendingChangeCheck(
   const stored = PlanningPendingCheckSchema.parse(
     JSON.parse(z.string().parse(row.pending_check_json)),
   );
-  if (stored.owner.kind !== "change" || stored.owner.planId !== planId)
-    throw new PlanCreationStoreError("corrupt-record");
+  if (stored.owner.planId !== planId) throw new PlanCreationStoreError("corrupt-record");
   return PlanChangePendingCheckSchema.parse(JSON.parse(stored.checkJson));
 }
 
@@ -258,7 +257,6 @@ export function createPlanChangeOperations(input: {
   const ready = (): Promise<void> =>
     (recovery ??= (async () => {
       for (const { check, command } of await checks.listPendingCommands()) {
-        if (check.owner.kind !== "change") continue;
         const wire = PlanChangePendingCheckSchema.parse(JSON.parse(check.checkJson));
         const failed = PlanChangePendingCheckSchema.parse({
           ...wire,

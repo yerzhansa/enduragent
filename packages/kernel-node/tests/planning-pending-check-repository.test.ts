@@ -28,8 +28,7 @@ const stamp = (commandId: string, offset = 1): PlanCreationCommandStamp => ({
   hlcPhysicalMs: nowMs + offset,
   hlcCounter: 0,
 });
-const owner: PlanningCheckOwner = { kind: "creation", creationId, sourceVersion: 1 };
-const changeOwner: PlanningCheckOwner = {
+const owner: PlanningCheckOwner = {
   kind: "change",
   planId,
   sourceVersion: 1,
@@ -59,11 +58,6 @@ describe("durable planning checks", () => {
     store = openSqliteStorage(":memory:");
     await runMigrations(store, MIGRATIONS);
     checks = createPlanningPendingCheckRepository(store);
-    await createPlanCreationRepository(store).start({
-      command: stamp("start", 0),
-      creationId,
-      seed: { schemaVersion: 1, eventCandidates: [] },
-    });
   });
   afterEach(async () => store.close());
   const settle = (check = ready()) =>
@@ -131,15 +125,16 @@ VALUES (?,?,1,NULL,'migration',NULL,'{"weeks":[]}',?,?,'pending-check-test',?,0)
       }),
     });
 
-  it("admits once, preserves confirmed answers, and replays the exact saved response", async () => {
+  it("admits once, leaves the Plan unchanged, and replays the exact saved response", async () => {
+    await makePlan();
     const [first, duplicate] = await Promise.all([
       checks.admit({ command: stamp("check"), check: busy() }),
       checks.admit({ command: stamp("check"), check: busy() }),
     ]);
     expect(first.status).toBe("admitted");
     expect(duplicate).toEqual({ status: "pending", check: busy() });
-    expect(await store.all("SELECT * FROM plan_creation_answer")).toEqual([]);
-    expect((await createPlanCreationRepository(store).readUnfinished())?.version).toBe(1);
+    expect(await store.all("SELECT id FROM plan_change")).toEqual([]);
+    expect(await store.get("SELECT version FROM planning_plan")).toEqual({ version: 1 });
     expect(await settle()).toEqual({ status: "stored", resultJson: readyResult });
     await checks.resolve({
       owner,
@@ -156,6 +151,7 @@ VALUES (?,?,1,NULL,'migration',NULL,'{"weeks":[]}',?,?,'pending-check-test',?,0)
   });
 
   it("rejects command collisions and owner changes before admission", async () => {
+    await makePlan();
     await checks.admit({ command: stamp("check"), check: busy() });
     await expect(
       checks.admit({
@@ -175,6 +171,7 @@ VALUES (?,?,1,NULL,'migration',NULL,'{"weeks":[]}',?,?,'pending-check-test',?,0)
   });
 
   it("rejects replacement while busy and permits deliberate retry after error", async () => {
+    await makePlan();
     await checks.admit({ command: stamp("check"), check: busy() });
     const retry = { ...busy(owner, "retry"), attempt: 2 };
     await expect(
@@ -190,33 +187,8 @@ VALUES (?,?,1,NULL,'migration',NULL,'{"weeks":[]}',?,?,'pending-check-test',?,0)
     });
   });
 
-  it("confirms an answer and clears the check atomically without nested transactions", async () => {
-    await checks.admit({ command: stamp("check"), check: busy() });
-    await settle();
-    const effect = vi.fn(
-      async (transactionStore: Parameters<typeof createPlanCreationRepository>[0]) => {
-        const result = await createPlanCreationRepository(transactionStore).recordAnswer({
-          command: stamp("confirm-inner", 4),
-          creationId,
-          expectedVersion: 1,
-          answerId: id("6"),
-          answerKey: "success",
-          valueJson: '{"kind":"success","success":{"kind":"authored","text":"Ride comfortably"}}',
-        });
-        return JSON.stringify(result);
-      },
-    );
-    const input = { owner, command: stamp("confirm", 4), checkId: "check", effect };
-    const result = await checks.resolve(input);
-    expect(JSON.parse(result)).toMatchObject({
-      snapshot: { version: 2, pendingCheckJson: null, answers: [{ answerKey: "success" }] },
-    });
-    expect(await checks.resolve(input)).toBe(result);
-    expect(effect).toHaveBeenCalledTimes(1);
-    expect(await checks.read(owner)).toBeNull();
-  });
-
-  it("rolls back the confirmed answer and clear when the result cannot be recorded", async () => {
+  it("rolls back the confirmed preview and clear when the result cannot be recorded", async () => {
+    await makePlan();
     await checks.admit({ command: stamp("check"), check: busy() });
     await settle();
     await expect(
@@ -225,20 +197,13 @@ VALUES (?,?,1,NULL,'migration',NULL,'{"weeks":[]}',?,?,'pending-check-test',?,0)
         command: stamp("confirm", 4),
         checkId: "check",
         effect: async (transactionStore) => {
-          await createPlanCreationRepository(transactionStore).recordAnswer({
-            command: stamp("inner", 4),
-            creationId,
-            expectedVersion: 1,
-            answerId: id("6"),
-            answerKey: "success",
-            valueJson: "{}",
-          });
+          expect((await preview(transactionStore, "inner")).status).toBe("previewed");
           return "invalid json";
         },
       }),
     ).rejects.toThrow();
     expect(await checks.read(owner)).toEqual(ready());
-    expect(await store.all("SELECT * FROM plan_creation_answer")).toEqual([]);
+    expect(await store.all("SELECT id FROM plan_change")).toEqual([]);
     expect(
       await store.all(
         "SELECT command_id FROM planning_command WHERE command_id IN ('confirm','inner')",
@@ -246,44 +211,8 @@ VALUES (?,?,1,NULL,'migration',NULL,'{"weeks":[]}',?,?,'pending-check-test',?,0)
     ).toEqual([]);
   });
 
-  it("does not settle against a stale creation version", async () => {
-    await checks.admit({ command: stamp("check"), check: busy() });
-    await createPlanCreationRepository(store).recordAnswer({
-      command: stamp("different-answer", 3),
-      creationId,
-      expectedVersion: 1,
-      answerId: id("6"),
-      answerKey: "goal",
-      valueJson: "{}",
-    });
-    expect(await settle()).toEqual({ status: "stale", resultJson: staleResult });
-    expect(await checks.read(owner)).toBeNull();
-    expect(await checks.admit({ command: stamp("check"), check: busy() })).toEqual({
-      status: "replayed",
-      resultJson: staleResult,
-    });
-  });
-
-  it("recovers interrupted commands after discard without updating a terminal owner", async () => {
-    await checks.admit({ command: stamp("check"), check: busy() });
-    await createPlanCreationRepository(store).discard({
-      command: stamp("discard", 3),
-      creationId,
-      expectedVersion: 1,
-    });
-    const before = await store.get("SELECT * FROM plan_creation");
-    expect(await checks.listLive()).toEqual([]);
-    const pending = await checks.listPendingCommands();
-    expect(pending).toEqual([{ check: busy(), command: stamp("check") }]);
-    expect(await settle({ ...busy(), state: "error", checkJson: '{"state":"error"}' })).toEqual({
-      status: "stale",
-      resultJson: staleResult,
-    });
-    expect(await store.get("SELECT * FROM plan_creation")).toEqual(before);
-    expect(await checks.listPendingCommands()).toEqual([]);
-  });
-
   it("restores an interrupted live check as an error and keeps the response replayable", async () => {
+    await makePlan();
     await checks.admit({ command: stamp("check"), check: busy() });
     checks = createPlanningPendingCheckRepository(store);
     const [pending] = await checks.listPendingCommands();
@@ -301,50 +230,34 @@ VALUES (?,?,1,NULL,'migration',NULL,'{"weeks":[]}',?,?,'pending-check-test',?,0)
     expect(await checks.listLive()).toEqual([error]);
   });
 
-  it("keeps old answer replay free of a newer mutable check", async () => {
-    const input = {
-      command: stamp("answer"),
-      creationId,
-      expectedVersion: 1,
-      answerId: id("6"),
-      answerKey: "success",
-      valueJson: "{}",
-    };
-    const creation = createPlanCreationRepository(store);
-    await creation.recordAnswer(input);
-    await checks.admit({ command: stamp("check", 2), check: busy({ ...owner, sourceVersion: 2 }) });
-    expect((await creation.recordAnswer(input)).snapshot.pendingCheckJson).toBeNull();
-    expect((await creation.readUnfinished())?.pendingCheckJson).not.toBeNull();
-  });
-
   it("rejects stale Plan Change sequence even when the Plan version did not advance", async () => {
     await makePlan();
-    await checks.admit({ command: stamp("check"), check: busy(changeOwner) });
+    await checks.admit({ command: stamp("check"), check: busy() });
     expect((await preview()).status).toBe("previewed");
-    expect(await checks.read(changeOwner)).toBeNull();
-    expect(await settle(ready(busy(changeOwner)))).toEqual({
+    expect(await checks.read(owner)).toBeNull();
+    expect(await settle(ready(busy()))).toEqual({
       status: "stale",
       resultJson: staleResult,
     });
-    expect(await checks.read(changeOwner)).toBeNull();
+    expect(await checks.read(owner)).toBeNull();
     await expect(
-      checks.admit({ command: stamp("new"), check: busy(changeOwner, "new") }),
+      checks.admit({ command: stamp("new"), check: busy(owner, "new") }),
     ).rejects.toMatchObject({ code: "stale-version" });
   });
 
   it("confirms a Plan Change preview atomically and skips check commands when projecting changes", async () => {
     await makePlan();
-    await checks.admit({ command: stamp("check"), check: busy(changeOwner) });
-    await settle(ready(busy(changeOwner)));
-    const result = await checks.resolve({
-      owner: changeOwner,
-      command: stamp("confirm", 3),
-      checkId: "check",
-      effect: async (transactionStore) =>
-        JSON.stringify(await preview(transactionStore, "preview-inner")),
-    });
+    await checks.admit({ command: stamp("check"), check: busy() });
+    await settle(ready(busy()));
+    const effect = vi.fn(async (transactionStore: PlanCreationStore) =>
+      JSON.stringify(await preview(transactionStore, "preview-inner")),
+    );
+    const input = { owner, command: stamp("confirm", 3), checkId: "check", effect };
+    const result = await checks.resolve(input);
     expect(JSON.parse(result)).toMatchObject({ status: "previewed" });
-    expect(await checks.read(changeOwner)).toBeNull();
+    expect(await checks.resolve(input)).toBe(result);
+    expect(effect).toHaveBeenCalledTimes(1);
+    expect(await checks.read(owner)).toBeNull();
     expect(
       await createPlanChangeRepository(store, {
         newId: () => id("8"),
@@ -356,7 +269,7 @@ VALUES (?,?,1,NULL,'migration',NULL,'{"weeks":[]}',?,?,'pending-check-test',?,0)
   it("clears a pending check when a structured preview is cancelled", async () => {
     await makePlan();
     await preview();
-    const pendingOwner = { ...changeOwner, sourceChangeSequence: 1 };
+    const pendingOwner = { ...owner, sourceChangeSequence: 1 };
     await checks.admit({ command: stamp("check", 4), check: busy(pendingOwner) });
     const result = await createPlanChangeRepository(store, {
       newId: () => id("8"),
@@ -378,20 +291,20 @@ VALUES (?,?,1,NULL,'migration',NULL,'{"weeks":[]}',?,?,'pending-check-test',?,0)
 
   it("replays a check after newer preview context changes its captured sequence", async () => {
     await makePlan();
-    await checks.admit({ command: stamp("check"), check: busy(changeOwner) });
-    await settle(ready(busy(changeOwner)));
+    await checks.admit({ command: stamp("check"), check: busy() });
+    await settle(ready(busy()));
     await preview();
     expect(
       await checks.admit({
         command: stamp("check"),
-        check: busy({ ...changeOwner, sourceChangeSequence: 1 }),
+        check: busy({ ...owner, sourceChangeSequence: 1 }),
       }),
     ).toEqual({ status: "replayed", resultJson: readyResult });
   });
 
-  it("clears a check when the active Plan closes", async () => {
+  it("clears a check when the active Plan closes and settles its interrupted command as stale", async () => {
     await makePlan();
-    await checks.admit({ command: stamp("check"), check: busy(changeOwner) });
+    await checks.admit({ command: stamp("check"), check: busy() });
     const result = await createPlanLifecycleRepository(store, { newId: () => id("8") }).close({
       command: stamp("close", 3),
       planId,
@@ -401,33 +314,39 @@ VALUES (?,?,1,NULL,'migration',NULL,'{"weeks":[]}',?,?,'pending-check-test',?,0)
       cleanupJobId: id("8"),
     });
     expect(result.status).toBe("closed");
-    expect(await store.get("SELECT status,pending_check_json FROM planning_plan")).toEqual({
-      status: "closed",
-      pending_check_json: null,
-    });
-    expect(await settle(ready(busy(changeOwner)))).toEqual({
+    const closed = await store.get("SELECT * FROM planning_plan");
+    expect(closed).toMatchObject({ status: "closed", pending_check_json: null });
+    expect(await checks.listLive()).toEqual([]);
+    expect(await checks.listPendingCommands()).toEqual([
+      { check: busy(), command: stamp("check") },
+    ]);
+    expect(await settle(ready(busy()))).toEqual({
       status: "stale",
       resultJson: staleResult,
     });
+    expect(await store.get("SELECT * FROM planning_plan")).toEqual(closed);
+    expect(await checks.listPendingCommands()).toEqual([]);
   });
 
-  it("rejects invalid pending JSON and terminal owners retaining a check", async () => {
+  it("rejects invalid pending JSON and closed Plans retaining a check", async () => {
+    await makePlan();
     for (const value of ["{", "[]", '"text"', "null"]) {
       await expect(
-        store.run("UPDATE plan_creation SET pending_check_json=?", [value]),
+        store.run("UPDATE planning_plan SET pending_check_json=?", [value]),
       ).rejects.toThrow();
     }
     await checks.admit({ command: stamp("check"), check: busy() });
     await expect(
-      store.run("UPDATE plan_creation SET status='discarded',terminal_at_ms=?,version=version+1", [
-        nowMs + 3,
-      ]),
-    ).rejects.toThrow();
+      store.run(
+        "UPDATE planning_plan SET status='closed',close_reason='stopped',close_actor='athlete',closed_at_ms=?,updated_at_ms=?,version=version+1",
+        [nowMs + 3, nowMs + 3],
+      ),
+    ).rejects.toThrow(/pending_check_json/);
   });
 
   it("clears pending checks when an active Plan expires", async () => {
     await makePlan();
-    await checks.admit({ command: stamp("check"), check: busy(changeOwner) });
+    await checks.admit({ command: stamp("check"), check: busy() });
     await createPlanLifecycleRepository(store, { newId: () => id("8") }).completeExpired({
       todayDateKey: 19980108,
       nowMs: nowMs + 4,
@@ -440,10 +359,6 @@ VALUES (?,?,1,NULL,'migration',NULL,'{"weeks":[]}',?,?,'pending-check-test',?,0)
   it("round-trips busy owner state and command replay through export/import", async () => {
     await makePlan();
     await checks.admit({ command: stamp("check"), check: busy() });
-    await checks.admit({
-      command: stamp("change-check"),
-      check: busy(changeOwner, "change-check"),
-    });
     const destination = openSqliteStorage(":memory:");
     try {
       await runMigrations(destination, MIGRATIONS);
@@ -468,8 +383,10 @@ VALUES (?,?,1,NULL,'migration',NULL,'{"weeks":[]}',?,?,'pending-check-test',?,0)
         { container: built.container },
       );
       const restored = createPlanningPendingCheckRepository(destination);
-      expect(await restored.listLive()).toEqual(await checks.listLive());
-      expect(await restored.listPendingCommands()).toEqual(await checks.listPendingCommands());
+      expect(await restored.listLive()).toEqual([busy()]);
+      expect(await restored.listPendingCommands()).toEqual([
+        { check: busy(), command: stamp("check") },
+      ]);
       await restored.settle({
         command: stamp("check", 2),
         check: ready(),
@@ -483,5 +400,43 @@ VALUES (?,?,1,NULL,'migration',NULL,'{"weeks":[]}',?,?,'pending-check-test',?,0)
     } finally {
       await destination.close();
     }
+  });
+
+  it("ignores a creation check left by the retired ten-question Plan creation", async () => {
+    await makePlan();
+    const creations = createPlanCreationRepository(store);
+    await creations.start({
+      command: stamp("start", 0),
+      creationId,
+      seed: { schemaVersion: 1, eventCandidates: [] },
+    });
+    const legacyOwner = { kind: "creation", creationId, sourceVersion: 1 };
+    const legacy = { ...busy(owner, "legacy"), owner: legacyOwner };
+    await store.run("UPDATE plan_creation SET pending_check_json=?", [JSON.stringify(legacy)]);
+    await store.run(
+      `INSERT INTO planning_command (command_name,command_id,request_digest,status,aggregate_refs_json,version,created_at_ms,updated_at_ms,device_id,hlc_physical_ms,hlc_counter)
+VALUES ('plan_creation.answer','legacy',?,'pending',?,1,?,?,'pending-check-test',?,0)`,
+      [
+        "a".repeat(64),
+        JSON.stringify({ check: true, creationId, owner: legacyOwner, pending: legacy }),
+        nowMs,
+        nowMs,
+        nowMs,
+      ],
+    );
+    await checks.admit({ command: stamp("check"), check: busy() });
+    expect(await checks.listLive()).toEqual([busy()]);
+    expect(await checks.listPendingCommands()).toEqual([
+      { check: busy(), command: stamp("check") },
+    ]);
+    const answered = await creations.recordAnswer({
+      command: stamp("answer", 2),
+      creationId,
+      expectedVersion: 1,
+      answerId: id("6"),
+      answerKey: "goal",
+      valueJson: "{}",
+    });
+    expect(answered.snapshot.pendingCheckJson).toBeNull();
   });
 });

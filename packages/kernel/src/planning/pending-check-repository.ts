@@ -4,23 +4,14 @@ import { fail, PlanCreationStoreError } from "./command-ledger.js";
 import type { PlanCreationCommandStamp } from "./command-ledger.js";
 import type { PlanCreationStore } from "./creation-repository.js";
 
-export const PlanningCheckOwnerSchema = z.discriminatedUnion("kind", [
-  z
-    .object({
-      kind: z.literal("creation"),
-      creationId: z.string().min(1),
-      sourceVersion: z.number().int().positive(),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal("change"),
-      planId: z.string().min(1),
-      sourceVersion: z.number().int().positive(),
-      sourceChangeSequence: z.number().int().nonnegative(),
-    })
-    .strict(),
-]);
+export const PlanningCheckOwnerSchema = z
+  .object({
+    kind: z.literal("change"),
+    planId: z.string().min(1),
+    sourceVersion: z.number().int().positive(),
+    sourceChangeSequence: z.number().int().nonnegative(),
+  })
+  .strict();
 export type PlanningCheckOwner = z.infer<typeof PlanningCheckOwnerSchema>;
 const ObjectJsonSchema = z.string().refine((value) => {
   try {
@@ -69,7 +60,6 @@ export interface PlanningPendingCheckRepository {
   listPendingCommands(): Promise<
     readonly { readonly check: PlanningPendingCheck; readonly command: PlanCreationCommandStamp }[]
   >;
-  readCommand(owner: PlanningCheckOwner, commandId: string): Promise<PlanCreationCommandStamp>;
   admit(input: AdmitPlanningCheckInput): Promise<PlanningCheckAdmission>;
   settle(input: SettlePlanningCheckInput): Promise<{
     readonly status: "stored" | "stale" | "replayed";
@@ -94,31 +84,15 @@ const OwnerRowSchema = z.object({
   pending_check_json: z.string().nullable(),
 });
 const parseCheck = (value: string) => PlanningPendingCheckSchema.parse(JSON.parse(value));
-const location = (owner: PlanningCheckOwner) =>
-  owner.kind === "creation"
-    ? {
-        table: "plan_creation",
-        key: "id",
-        id: owner.creationId,
-        live: "status IN ('in-progress','review')",
-        name: "plan_creation.answer",
-      }
-    : {
-        table: "planning_plan",
-        key: "plan_id",
-        id: owner.planId,
-        live: "status='active'",
-        name: "plan_change.preview",
-      };
+const COMMAND_NAME = "plan_change.preview";
 
 export function createPlanningPendingCheckRepository(
   store: PlanCreationStore,
 ): PlanningPendingCheckRepository {
   const readLiveOwner = async (owner: PlanningCheckOwner) => {
-    const { table, key, id, live } = location(owner);
     const row = await store.get(
-      `SELECT version,pending_check_json FROM ${table} WHERE ${key}=? AND ${live}`,
-      [id],
+      "SELECT version,pending_check_json FROM planning_plan WHERE plan_id=? AND status='active'",
+      [owner.planId],
     );
     return row === undefined ? null : OwnerRowSchema.parse(row);
   };
@@ -129,28 +103,25 @@ export function createPlanningPendingCheckRepository(
   const current = async (owner: PlanningCheckOwner) => {
     const row = await readLiveOwner(owner);
     if (row === null || row.version !== owner.sourceVersion) return false;
-    if (owner.kind === "change") {
-      const { sequence } = z
-        .object({ sequence: z.number().int().nonnegative() })
-        .parse(
-          await store.get(
-            "SELECT COALESCE(SUM(version),0) AS sequence FROM plan_change WHERE plan_id=?",
-            [owner.planId],
-          ),
-        );
-      if (sequence !== owner.sourceChangeSequence) return false;
-    }
-    return true;
+    const { sequence } = z
+      .object({ sequence: z.number().int().nonnegative() })
+      .parse(
+        await store.get(
+          "SELECT COALESCE(SUM(version),0) AS sequence FROM plan_change WHERE plan_id=?",
+          [owner.planId],
+        ),
+      );
+    return sequence === owner.sourceChangeSequence;
   };
-  const commandRow = async (owner: PlanningCheckOwner, commandId: string) => {
+  const commandRow = async (commandId: string) => {
     const row = await store.get(
       "SELECT * FROM planning_command WHERE command_name=? AND command_id=?",
-      [location(owner).name, commandId],
+      [COMMAND_NAME, commandId],
     );
     return row === undefined ? null : CommandRowSchema.parse(row);
   };
   const replay = async (owner: PlanningCheckOwner, command: PlanCreationCommandStamp) => {
-    const row = await commandRow(owner, command.commandId);
+    const row = await commandRow(command.commandId);
     if (row === null) return null;
     const refs = z
       .object({ check: z.literal(true), owner: PlanningCheckOwnerSchema })
@@ -158,8 +129,7 @@ export function createPlanningPendingCheckRepository(
     if (
       row.request_digest !== command.requestDigest ||
       !refs.success ||
-      refs.data.owner.kind !== owner.kind ||
-      location(refs.data.owner).id !== location(owner).id
+      refs.data.owner.planId !== owner.planId
     )
       throw new PlanCreationStoreError("command-conflict");
     if (row.status === "failed") return fail();
@@ -170,18 +140,16 @@ export function createPlanningPendingCheckRepository(
     command: PlanCreationCommandStamp,
     check: PlanningPendingCheck,
   ) => {
-    const refs =
-      owner.kind === "creation" ? { creationId: owner.creationId } : { planId: owner.planId };
     await store.run(
       `INSERT INTO planning_command (
 command_name,command_id,request_digest,status,aggregate_refs_json,result_json,error_code,error_json,
 version,created_at_ms,updated_at_ms,device_id,hlc_physical_ms,hlc_counter
 ) VALUES (?, ?, ?, 'pending', ?, NULL, NULL, NULL, 1, ?, ?, ?, ?, ?)`,
       [
-        location(owner).name,
+        COMMAND_NAME,
         command.commandId,
         command.requestDigest,
-        canonicalJson({ ...refs, check: true, owner, pending: check }),
+        canonicalJson({ planId: owner.planId, check: true, owner, pending: check }),
         command.nowMs,
         command.nowMs,
         command.deviceId,
@@ -190,11 +158,7 @@ version,created_at_ms,updated_at_ms,device_id,hlc_physical_ms,hlc_counter
       ],
     );
   };
-  const finishCommand = async (
-    owner: PlanningCheckOwner,
-    command: PlanCreationCommandStamp,
-    resultJson: string,
-  ) => {
+  const finishCommand = async (command: PlanCreationCommandStamp, resultJson: string) => {
     ObjectJsonSchema.parse(resultJson);
     await store.run(
       `UPDATE planning_command SET status='succeeded',version=version+1,result_json=?,
@@ -207,7 +171,7 @@ hlc_physical_ms=MAX(hlc_physical_ms,?) WHERE command_name=? AND command_id=? AND
         command.hlcPhysicalMs,
         command.hlcCounter,
         command.hlcPhysicalMs,
-        location(owner).name,
+        COMMAND_NAME,
         command.commandId,
         command.requestDigest,
       ],
@@ -218,11 +182,10 @@ hlc_physical_ms=MAX(hlc_physical_ms,?) WHERE command_name=? AND command_id=? AND
     check: PlanningPendingCheck | null,
     command: PlanCreationCommandStamp,
   ) => {
-    const { table, key, id, live } = location(owner);
     await store.run(
-      `UPDATE ${table} SET pending_check_json=?,updated_at_ms=MAX(updated_at_ms,?),device_id=?,
+      `UPDATE planning_plan SET pending_check_json=?,updated_at_ms=MAX(updated_at_ms,?),device_id=?,
 hlc_counter=CASE WHEN hlc_physical_ms>? THEN hlc_counter ELSE MAX(hlc_counter,?) END,
-hlc_physical_ms=MAX(hlc_physical_ms,?) WHERE ${key}=? AND ${live}`,
+hlc_physical_ms=MAX(hlc_physical_ms,?) WHERE plan_id=? AND status='active'`,
       [
         check === null ? null : canonicalJson(check),
         command.nowMs,
@@ -230,7 +193,7 @@ hlc_physical_ms=MAX(hlc_physical_ms,?) WHERE ${key}=? AND ${live}`,
         command.hlcPhysicalMs,
         command.hlcCounter,
         command.hlcPhysicalMs,
-        id,
+        owner.planId,
       ],
     );
   };
@@ -247,14 +210,15 @@ hlc_physical_ms=MAX(hlc_physical_ms,?) WHERE ${key}=? AND ${live}`,
   return {
     read,
     async listLive() {
-      const rows =
-        await store.all(`SELECT pending_check_json FROM plan_creation WHERE status IN ('in-progress','review') AND pending_check_json IS NOT NULL
-UNION ALL SELECT pending_check_json FROM planning_plan WHERE status='active' AND pending_check_json IS NOT NULL`);
+      const rows = await store.all(
+        "SELECT pending_check_json FROM planning_plan WHERE status='active' AND pending_check_json IS NOT NULL",
+      );
       return rows.map((row) => parseCheck(z.string().parse(row.pending_check_json)));
     },
     async listPendingCommands() {
       const rows = await store.all(
-        "SELECT * FROM planning_command WHERE status='pending' AND json_extract(aggregate_refs_json,'$.check')=1",
+        "SELECT * FROM planning_command WHERE command_name=? AND status='pending' AND json_extract(aggregate_refs_json,'$.check')=1",
+        [COMMAND_NAME],
       );
       return rows.map((raw) => {
         const row = CommandRowSchema.parse(raw);
@@ -273,18 +237,6 @@ UNION ALL SELECT pending_check_json FROM planning_plan WHERE status='active' AND
           },
         };
       });
-    },
-    async readCommand(owner, commandId) {
-      const row = await commandRow(owner, commandId);
-      if (row === null) return fail();
-      return {
-        commandId: row.command_id,
-        requestDigest: row.request_digest,
-        nowMs: row.updated_at_ms,
-        deviceId: row.device_id,
-        hlcPhysicalMs: row.hlc_physical_ms,
-        hlcCounter: row.hlc_counter,
-      };
     },
     async admit(input) {
       const check = PlanningPendingCheckSchema.parse(input.check);
@@ -333,7 +285,7 @@ UNION ALL SELECT pending_check_json FROM planning_plan WHERE status='active' AND
         if (valid) await writeCheck(owner, check, input.command);
         else if (existing?.checkId === check.checkId && existing.commandId === check.commandId)
           await writeCheck(owner, null, input.command);
-        await finishCommand(owner, input.command, resultJson);
+        await finishCommand(input.command, resultJson);
         return { status: valid ? "stored" : "stale", resultJson };
       });
     },
@@ -356,7 +308,7 @@ UNION ALL SELECT pending_check_json FROM planning_plan WHERE status='active' AND
         await admitCommand(input.owner, input.command, check);
         await writeCheck(input.owner, null, input.command);
         const resultJson = await input.effect(scopedStore, check);
-        await finishCommand(input.owner, input.command, resultJson);
+        await finishCommand(input.command, resultJson);
         return resultJson;
       });
     },
