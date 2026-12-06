@@ -1496,6 +1496,17 @@
       "trainingWeek": "Träningsvecka {{week}} · {{range}}",
       "yesterday": "I går · {{date}}"
     },
+    "jump": {
+      "failed": "Den här månaden kunde inte läsas in.",
+      "footer": "En prick markerar en dag med meddelanden.",
+      "loading": "Läser in dagar…",
+      "nextMonth": "Nästa månad",
+      "open": "Gå till ett datum",
+      "previousMonth": "Föregående månad",
+      "today": "{{date}}, i dag",
+      "withMessages": "{{date}}, har meddelanden",
+      "withMessagesToday": "{{date}}, har meddelanden, i dag"
+    },
     "notice": {
       "attachmentFailure": "Bilagan kunde inte uppdateras. Ditt meddelandeutkast finns kvar.",
       "checkingTraining": "Kontrollerar dina träningsdata…",
@@ -1982,6 +1993,18 @@
       "run": "Kör kommando",
       "title": "Köade meddelanden",
       "waitingForRetry": "Skickas när du försöker skicka det tidigare meddelandet igen eller kastar det."
+    },
+    "search": {
+      "count": "{{index}} av {{total}}",
+      "done": "Klar",
+      "failed": "Det gick inte att söka",
+      "field": "Sök i ditt samtal",
+      "next": "Nästa träff",
+      "none": "Inga träffar",
+      "open": "Sök i samtalet",
+      "openHint": "Sök ({{shortcut}})",
+      "placeholder": "Sök",
+      "previous": "Föregående träff"
     },
     "slashPopup": {
       "choose": "välj",

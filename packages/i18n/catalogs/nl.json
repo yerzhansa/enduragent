@@ -1496,6 +1496,17 @@
       "trainingWeek": "Trainingsweek {{week}} · {{range}}",
       "yesterday": "Gisteren · {{date}}"
     },
+    "jump": {
+      "failed": "Deze maand kon niet worden geladen.",
+      "footer": "Een stip markeert een dag met berichten.",
+      "loading": "Dagen laden…",
+      "nextMonth": "Volgende maand",
+      "open": "Naar een datum gaan",
+      "previousMonth": "Vorige maand",
+      "today": "{{date}}, vandaag",
+      "withMessages": "{{date}}, heeft berichten",
+      "withMessagesToday": "{{date}}, heeft berichten, vandaag"
+    },
     "notice": {
       "attachmentFailure": "Die bijlage kon niet worden bijgewerkt. Je conceptbericht blijft bewaard.",
       "checkingTraining": "Je trainingsgegevens controleren…",
@@ -1982,6 +1993,18 @@
       "run": "Opdracht uitvoeren",
       "title": "Berichten in de wachtrij",
       "waitingForRetry": "Wordt verzonden nadat je het vorige bericht opnieuw probeert of verwerpt."
+    },
+    "search": {
+      "count": "{{index}} van {{total}}",
+      "done": "Klaar",
+      "failed": "Zoeken is mislukt",
+      "field": "Doorzoek je gesprek",
+      "next": "Volgend resultaat",
+      "none": "Geen resultaten",
+      "open": "Gesprek doorzoeken",
+      "openHint": "Zoeken ({{shortcut}})",
+      "placeholder": "Zoeken",
+      "previous": "Vorig resultaat"
     },
     "slashPopup": {
       "choose": "kiezen",
