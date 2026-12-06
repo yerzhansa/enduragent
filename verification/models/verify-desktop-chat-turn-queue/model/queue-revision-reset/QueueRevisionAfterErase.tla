@@ -13,10 +13,14 @@
  *       complete each commit revision + 1
  *   apps/desktop-renderer/src/chat/controller.ts
  *     - submit(): applyQueueSnapshot(acknowledged) after enqueueChatMessage
- *     - historyErased(): history-erased reducer, refreshDecision, hydrator.reload()
+ *     - historyErased(): history-erased reducer (before any await), refreshDecision,
+ *       hydrator.reload()
  *   apps/desktop-renderer/src/turn-state.ts
  *     - "queue-snapshot": drops revision < queueRevision, except revision 0 while idle
  *       with no active claims
+ *     - "history-erased": for an idle chat, drops queueRevision, so the next snapshot is
+ *       accepted whatever its revision (modeled as rendererRevision = the daemon's new
+ *       revision, which is 0 after Delete everything)
  *
  * The renderer drains only what state.queued shows, so a dropped enqueue snapshot leaves
  * the athlete's message queued in the daemon and never sent.
@@ -26,7 +30,7 @@ EXTENDS Naturals
 CONSTANTS
   QueueSnapshotDropsOlderRevisionWhileIdle, \* Holding (TRUE in current code): the reducer's stale filter
   EraseKeepsQueueRevision,                  \* Finding TQ-7 cause (FALSE in current code)
-  RendererResyncsQueueAfterErase            \* Finding TQ-7 cause (FALSE in current code)
+  RendererResyncsQueueAfterErase            \* Holding, fixed TQ-7 (TRUE in current code)
 
 MaxRevision == 6
 
@@ -37,7 +41,7 @@ VARIABLES
   rendererQueued,     \* BOOLEAN: state.queued shows it, so drain() will send it
   erased,             \* BOOLEAN: Delete everything has run
   didSendAfterErase,  \* witness: a message sent after an erase reached the coach
-  messageHidden       \* TQ-7 violated: an accepted message never reached state.queued
+  messageHidden       \* holding rule (fixed TQ-7) violated: an accepted message never reached state.queued
 
 vars == <<daemonRevision, rendererRevision, daemonQueued, rendererQueued, erased,
           didSendAfterErase, messageHidden>>
@@ -93,7 +97,8 @@ DrainQueuedMessage ==
 
 \* Delete everything. queuedMessages() > 0 returns BUSY, so it runs with an empty queue.
 \* removeChatQueueIfEmpty() deletes the queue file; the next read starts again at revision 0.
-\* boot.ts afterErase -> historyErased() reloads the timeline and the decision.
+\* boot.ts afterErase -> historyErased() runs the history-erased reducer, which forgets
+\* queueRevision when RendererResyncsQueueAfterErase, then reloads the timeline and decision.
 EraseEverything ==
   /\ ~daemonQueued
   /\ LET next == IF EraseKeepsQueueRevision THEN daemonRevision ELSE 0
@@ -109,7 +114,7 @@ Next ==
 
 Spec == Init /\ [][Next]_vars
 
-\* --- Finding invariants ---
+\* --- Holding invariants ---
 AcceptedMessageAlwaysReachesRenderer == ~messageHidden
 
 \* --- Witness invariants ---

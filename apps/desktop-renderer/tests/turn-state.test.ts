@@ -911,6 +911,32 @@ describe("desktop message queue", () => {
         error: { kind: "unknown", athleteMessage: "The coach couldn’t answer." },
       },
     };
-    expect(reduceChatState(failed, { type: "history-erased" })).toBe(failed);
+    const { queueRevision: _failedQueueRevision, ...failedKept } = failed;
+    expect(reduceChatState(failed, { type: "history-erased" })).toEqual(failedKept);
+  });
+
+  it("forgets the queue revision after Delete history so a restarted queue is accepted", () => {
+    const idle: ChatState = { ...started(), status: "idle", queueRevision: 3 };
+    const erased = reduceChatState(idle, { type: "history-erased" });
+    expect(erased.queueRevision).toBeUndefined();
+
+    const restarted = reduceChatState(erased, {
+      type: "queue-snapshot",
+      snapshot: {
+        schemaVersion: 1,
+        revision: 1,
+        items: [
+          {
+            queuedMessageId: "queued-1",
+            submissionId: "submission-1",
+            text: "After the erase",
+            kind: "ordinary",
+            position: 0,
+            restored: false,
+          },
+        ],
+      },
+    });
+    expect(restarted).toMatchObject({ queueRevision: 1, queued: [{ id: "queued-1" }] });
   });
 });
