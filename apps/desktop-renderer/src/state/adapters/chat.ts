@@ -321,7 +321,7 @@ function historicalTimeline(
   >();
   const turnAttempts = new Map<string, number>();
   const timeline: ChatTranscriptItemView[] = [];
-  for (const { entry, localDay } of items) {
+  for (const { entry, localDay, seq } of items) {
     if (entry.kind === "turn") {
       if (live.sentTurnIds.has(entry.turnId)) continue;
       const attempt = (turnAttempts.get(entry.turnId) ?? 0) + 1;
@@ -337,6 +337,7 @@ function historicalTimeline(
             id: historyAthleteId(entry.turnId),
             occurredAtMs: Date.parse(entry.completedAt),
             localDay,
+            seq,
             turnId: entry.turnId,
             role: "athlete",
             delivery: "complete",
@@ -357,6 +358,7 @@ function historicalTimeline(
               : `history:coach:${entry.turnId}:attempt:${attempt}`,
           occurredAtMs: Date.parse(entry.completedAt),
           localDay,
+          seq,
           turnId: entry.turnId,
           role: "coach",
           delivery: entry.delivery ?? "complete",
@@ -380,6 +382,7 @@ function historicalTimeline(
             id: `history:decision-athlete:${entry.decision.decisionId}`,
             occurredAtMs: Date.parse(entry.recordedAt),
             localDay,
+            seq,
             role: "athlete",
             delivery: "complete",
             historical: true,
@@ -400,6 +403,7 @@ function historicalTimeline(
           id: entry.decisionId,
           occurredAtMs: Date.parse(entry.recordedAt),
           localDay,
+          seq,
           label: "Question skipped",
           consequence: "No coaching choice was applied.",
           skipped: true,
@@ -424,6 +428,7 @@ function historicalTimeline(
             id: entry.decisionId,
             occurredAtMs: Date.parse(savedAnswer.recordedAt),
             localDay,
+            seq,
             label,
             consequence: answer.kind === "custom" ? null : savedAnswer.consequence,
             skipped: false,
@@ -438,6 +443,7 @@ function historicalTimeline(
           id: `history:decision-coach:${entry.continuationId}`,
           occurredAtMs: Date.parse(entry.completedAt),
           localDay,
+          seq,
           turnId: entry.turnId,
           role: "coach",
           delivery: "complete",
@@ -511,12 +517,22 @@ export function createChatViewAdapter(input: {
     const visible = state.messages.filter(
       (message) => message.role === "athlete" || message.text.length > 0,
     );
+    const turnSeqs = new Map(
+      (hydration?.items ?? []).flatMap(({ entry, seq }) =>
+        entry.kind === "turn" ? [[entry.turnId, seq] as const] : [],
+      ),
+    );
+    const seqOf = (turnId: string | undefined): { readonly seq?: number } => {
+      const seq = turnId === undefined ? undefined : turnSeqs.get(turnId);
+      return seq === undefined ? {} : { seq };
+    };
     const messages: readonly ChatMessageView[] = visible.map((message) =>
       stampRecoveredMessage(
         {
           id: message.id,
           ...(message.occurredAtMs === undefined ? {} : { occurredAtMs: message.occurredAtMs }),
           ...(message.turnId === undefined ? {} : { turnId: message.turnId }),
+          ...seqOf(message.turnId),
           ...(message.decisionId === undefined ? {} : { decisionId: message.decisionId }),
           role: message.role,
           delivery: message.delivery,
@@ -688,6 +704,7 @@ export function createChatViewAdapter(input: {
       announcement: state.session.announcement,
       hydrationStatus: hydration?.status ?? "idle",
       hydrationHasEarlier: hydration?.hasEarlier ?? false,
+      hydrationHasLater: hydration?.hasLater ?? false,
       hydrationRevision: hydration?.revision ?? 0,
       hydrationChange: hydration?.change ?? "none",
       migration: controls?.migration ?? "ok",

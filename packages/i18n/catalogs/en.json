@@ -491,6 +491,17 @@
       "trainingWeek": "Training Week {{week}} · {{range}}",
       "yesterday": "Yesterday · {{date}}"
     },
+    "jump": {
+      "failed": "Couldn’t load this month.",
+      "footer": "A dot marks a day with messages.",
+      "loading": "Loading days…",
+      "nextMonth": "Next month",
+      "open": "Jump to a date",
+      "previousMonth": "Previous month",
+      "today": "{{date}}, today",
+      "withMessages": "{{date}}, has messages",
+      "withMessagesToday": "{{date}}, has messages, today"
+    },
     "notice": {
       "addCredits": "Add credits",
       "attachmentFailure": "We couldn’t update that attachment. Your message draft is preserved.",
@@ -977,6 +988,18 @@
       "run": "Run command",
       "title": "Queued messages",
       "waitingForRetry": "Sends after you retry or discard the earlier message."
+    },
+    "search": {
+      "count": "{{index}} of {{total}}",
+      "done": "Done",
+      "failed": "Couldn’t search",
+      "field": "Search your conversation",
+      "next": "Next match",
+      "none": "No matches",
+      "open": "Search conversation",
+      "openHint": "Search ({{shortcut}})",
+      "placeholder": "Search",
+      "previous": "Previous match"
     },
     "slashPopup": {
       "choose": "choose",

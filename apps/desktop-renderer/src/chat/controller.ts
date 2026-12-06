@@ -1962,12 +1962,9 @@ export function createChatController(input: {
         },
       );
     },
-    loadEarlier() {
-      return hydrator.loadEarlier();
-    },
-    retryHydration() {
-      return hydrator.retry();
-    },
+    loadEarlier: () => hydrator.loadEarlier(),
+    timeline: hydrator,
+    retryHydration: () => hydrator.retry(),
     async retryMigration() {
       if (await migration.retry()) await hydrator.reload();
     },

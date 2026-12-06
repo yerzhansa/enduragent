@@ -1075,6 +1075,7 @@ describe("local coach composition", () => {
       "classifyFailure",
       "coachDecisions",
       "config",
+      "conversationSearch",
       "extractRetryAfterMs",
       "getAccessToken",
       "language",

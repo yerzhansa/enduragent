@@ -1486,6 +1486,17 @@
       "trainingWeek": "훈련 {{week}}주차 · {{range}}",
       "yesterday": "어제 · {{date}}"
     },
+    "jump": {
+      "failed": "이번 달을 불러오지 못했습니다.",
+      "footer": "점은 메시지가 있는 날을 표시합니다.",
+      "loading": "날짜 불러오는 중…",
+      "nextMonth": "다음 달",
+      "open": "날짜로 이동",
+      "previousMonth": "이전 달",
+      "today": "{{date}}, 오늘",
+      "withMessages": "{{date}}, 메시지 있음",
+      "withMessagesToday": "{{date}}, 메시지 있음, 오늘"
+    },
     "notice": {
       "attachmentFailure": "첨부 파일을 업데이트하지 못했습니다. 메시지 초안은 유지됩니다.",
       "checkingTraining": "훈련 데이터 확인 중…",
@@ -1952,6 +1963,18 @@
       "run": "명령 실행",
       "title": "대기 중인 메시지",
       "waitingForRetry": "이전 메시지를 재시도하거나 버리면 전송됩니다."
+    },
+    "search": {
+      "count": "{{total}}개 중 {{index}}",
+      "done": "완료",
+      "failed": "검색하지 못했습니다",
+      "field": "대화 검색",
+      "next": "다음 결과",
+      "none": "일치하는 항목 없음",
+      "open": "대화 검색",
+      "openHint": "검색({{shortcut}})",
+      "placeholder": "검색",
+      "previous": "이전 결과"
     },
     "slashPopup": {
       "choose": "선택",

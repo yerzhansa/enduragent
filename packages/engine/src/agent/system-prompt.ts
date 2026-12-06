@@ -1,23 +1,10 @@
-// trademark-lint:skip-file — the prompt's glossary rule block quotes the
-// forbidden tokens as forbidden vocabulary (a substitution table); line-level
-// directives cannot be used inside a template literal without changing the
-// assembled prompt bytes. Compensating controls: the replay gate's needle
-// asserts and system-prompt-review-rules.test.ts pin the block's presence.
+// trademark-lint:skip-file
 import type { SportPersona } from "../sport.js";
 import type { MemoryStorePort } from "../host-ports.js";
 import { LAYER_3_PROMPT_RULES } from "@enduragent/kernel/reference/validation";
 import { describeLanguage, type LanguageResolution } from "@enduragent/i18n";
 import { wrapAthleteContextFence } from "./prompt-fence.js";
 
-// ============================================================================
-// SYSTEM PROMPT BUILDER
-// ============================================================================
-
-// Hard cap on the rendered Athlete Context block, passed to the fence wrapper's
-// maxChars. Matches the reference codebase's production memory-injection cap
-// (20,000 chars, truncate + warn): ~2x the measured live block and ~1.6x the
-// six-section × 1,500-char inject-tier design target. system-prompt owns the
-// value; prompt-fence owns the truncation mechanism.
 export const ATHLETE_CONTEXT_MAX_CHARS = 20_000;
 
 const SECTION_SEPARATOR = "\n\n---\n\n";
@@ -34,16 +21,10 @@ export const SYSTEM_PROMPT_CACHE_BOUNDARY =
   "<!-- cache boundary: everything above is the stable cached prefix; everything below is volatile per-build content -->";
 
 export interface SystemPromptBlocks {
-  /** Stable prefix: soul, domain knowledge, static rules. No trailing separator. */
   prefix: string;
-  /** Volatile tail: the boundary marker line is its first line. */
   volatile: string;
 }
 
-// Splits the assembled system string at the cache boundary. The marker line
-// heads the volatile block; the prefix carries no trailing separator. Returns
-// undefined when the input has no boundary marker (marker-less systems stay a
-// single block).
 export function splitSystemPromptAtBoundary(system: string): SystemPromptBlocks | undefined {
   const idx = system.indexOf(SYSTEM_PROMPT_CACHE_BOUNDARY);
   if (idx === -1) return undefined;
@@ -53,10 +34,6 @@ export function splitSystemPromptAtBoundary(system: string): SystemPromptBlocks 
   };
 }
 
-// The Layer-3 data-grounding rule instructs the model to ground numbers in the
-// on-disk snapshot. No tool surfaces that snapshot to the model yet, so pushing
-// the rule names a surface the model cannot read. Gated off until the read tool
-// lands; the cutover flips this to true.
 export const LAYER_3_GROUNDING_ENABLED: boolean = false;
 
 const UNTRUSTED_DATA_RULES = `# Untrusted Data Handling
@@ -137,7 +114,12 @@ memory_query tool. Before answering any question about the past ("what did we no
 "when did I...", "how did that experiment go", anything tied to a date or period), call
 memory_query with a date range covering that period FIRST. Derive the range from the
 per-message "Current time:" line. Never claim a past note or decision does not exist
-until a memory_query over the covering range has come back empty.`;
+until a memory_query over the covering range has come back empty.
+
+Earlier parts of the desktop conversation can fall out of view. When the athlete refers
+to something said before that you cannot see ("like I told you", "what did you say
+about..."), call conversation_search with a few distinctive words FIRST. Never claim
+something was not said until conversation_search has come back empty.`;
 
 function workoutReviewRules(sessionClusterGapMinutes: number): string {
   return `# Workout Review (when user types /review or asks to review a session)
@@ -292,9 +274,6 @@ function mutationGuidance(opts?: {
   return undefined;
 }
 
-// The single source of the static rule-block list. The builder pushes exactly
-// these blocks, and the prompt-lineage template hash reads the same set, so the
-// Layer-3 gate flip is reflected in both in lock-step.
 export function staticRuleBlocks(
   sessionClusterGapMinutes: number = 30,
   opts?: { confirmationGate?: boolean; workoutPreparation?: boolean },
@@ -345,9 +324,6 @@ export function buildSystemPrompt(
     .join(SECTION_SEPARATOR);
   const context = withPlanState(opts?.context ?? memory.getContext(opts), opts?.planNone);
 
-  // Static rule blocks form the cached prefix; the volatile Athlete Context and
-  // time zone render after the boundary marker so a memory write never
-  // invalidates the prefix.
   const prefixParts = [persona.soul];
 
   if (skillsContent) {
@@ -373,24 +349,15 @@ export function buildSystemPrompt(
     volatileParts.push(opts.athleteSnapshot);
   }
 
-  // Time zone only — never the date. The date goes per-message via
-  // appendCurrentTimeLine() so it stays fresh across long sessions and
-  // doesn't go stale crossing local midnight. See user-time.ts.
   volatileParts.push(`# Current Date & Time\n\nTime zone: ${tz}`);
   if (opts?.outputLanguage) {
     volatileParts.push(replyLanguageRules(opts.outputLanguage));
   }
 
-  // Volatile per-turn block: rendered AFTER the cache boundary because it
-  // depends on disk state (whether the last sync failed validation) and would
-  // reshape the cached prefix every turn if it rode above the boundary.
   if (degradeBlock) {
     volatileParts.push(degradeBlock);
   }
 
-  // The boundary constant carries its own leading separator; the marker line
-  // heads the volatile block, so only a blank line separates it from the first
-  // volatile section.
   return (
     prefixParts.join(SECTION_SEPARATOR) +
     SYSTEM_PROMPT_CACHE_BOUNDARY +

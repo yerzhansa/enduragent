@@ -124,6 +124,23 @@ describe("readTimelinePage", () => {
     ).toEqual([3]);
   });
 
+  it("opens the window around an entry, filling from the other side near either end", async () => {
+    const repository = await repositoryWith(
+      [1, 2, 3, 4, 5, 6].map((index) => turn(index, "1998-03-02")),
+    );
+    const around = async (seq: number, limit: number) =>
+      readTimelinePage(repository, { anchor: { kind: "around", seq }, limit });
+
+    const middle = await around(3, 4);
+    expect(seqs(middle)).toEqual([1, 2, 3, 4]);
+    expect(middle).toMatchObject({ reachedStart: true, reachedEnd: false });
+    expect(seqs(await around(4, 2))).toEqual([3, 4]);
+    expect(seqs(await around(6, 4))).toEqual([3, 4, 5, 6]);
+    expect(seqs(await around(1, 4))).toEqual([1, 2, 3, 4]);
+    expect(seqs(await around(5, 1))).toEqual([5]);
+    expect(await around(9, 4)).toEqual({ schemaVersion: 1, status: "restart-required" });
+  });
+
   it("asks the renderer to restart when the anchor was erased", async () => {
     const repository = await repositoryWith([turn(1, "1998-03-02")]);
     expect(
@@ -151,5 +168,12 @@ describe("readTimelinePage", () => {
     });
     expect(seqs(forward)).toEqual([1, 2]);
     expect(forward).toMatchObject({ reachedStart: true, reachedEnd: false });
+
+    const around = await readTimelinePage(repository, {
+      anchor: { kind: "around", seq: 3 },
+      limit: 3,
+    });
+    expect(seqs(around)).toEqual([2, 3]);
+    expect(around).toMatchObject({ reachedStart: false, reachedEnd: true });
   });
 });
