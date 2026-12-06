@@ -2976,6 +2976,7 @@
       "instruction": "Katso muutokset lähettämällä {{whatsnew}} tai asenna lähettämällä {{update}}.",
       "latest": "Käytössäsi on uusin versio ({{version}}).",
       "managedInstruction": "Katso muutokset lähettämällä {{whatsnew}}. {{notice}}",
+      "operatorOnly": "Vain botin omistaja voi asentaa päivityksiä.",
       "prepareFailed": "Päivitystä ei voitu juuri nyt valmistella turvallisesti. Yritä komentoa {{command}} hetken kuluttua uudelleen."
     },
     "welcome": "Tervetuloa käyttämään sovellusta {{product}}!\n\nOlen tekoälyyn perustuva pyöräilyvalmentajasi. Voin laatia harjoitussuunnitelmia, ehdottaa harjoituksia ja seurata kuntoasi palvelun {{service}} tietojen avulla.\n\nKomennot:\n{{plan}}: Luo harjoitussuunnitelma\n{{workout}}: Hae tämän päivän harjoitus\n{{status}}: Tarkista nykyinen kunto, väsymys ja tuoreus\n{{review}}: Tarkista viimeisin harjoituksesi\n{{feedback}}: Lähetä viesti Enduragentin tekijöille\n{{sync}}: Pakota harjoitustietojen päivitys palvelusta {{service}}\n{{version}}: Näytä nykyinen versio\n{{whatsnew}}: Katso uusimman version muutokset\n{{update}}: {{updateDescription}}\n\nVoit myös vain jutella kanssani harjoittelustasi!",

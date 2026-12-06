@@ -6344,6 +6344,10 @@
       "sourceHash": "03a0505882e1e40a693226a6950ac04e0eb74813c5d800120f55ad07bf489df7",
       "translatedBy": "model"
     },
+    "telegram.update.operatorOnly": {
+      "sourceHash": "d29c30b45ca369d1abc28cb0a0abaff81e8c791a2c8beddf4ad5ca04b28b299c",
+      "translatedBy": "model"
+    },
     "telegram.update.prepareFailed": {
       "sourceHash": "8f63bdc28ed73a62569883a2d1e59de2448e9fb5d634e827b7c73f03391e75cf",
       "translatedBy": "model"

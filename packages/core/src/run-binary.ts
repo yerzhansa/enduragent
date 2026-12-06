@@ -602,6 +602,7 @@ async function runBinaryWithLanguage(
           workoutApprovals,
           dataDir: config.dataDir,
           reference: reference.services,
+          shutdown: () => shutdownTelegram(),
         }),
         usage: usageEvents.telegram,
       },
@@ -635,9 +636,12 @@ async function runBinaryWithLanguage(
       markCleanShutdown,
       exit: (code) => process.exit(code),
     });
-    const onSignal = function onSignal(): void {
+    const shutdownTelegram = (): Promise<void> => {
       shuttingDown = true;
-      void shutdownBot();
+      return shutdownBot();
+    };
+    const onSignal = function onSignal(): void {
+      void shutdownTelegram();
     };
     process.once("SIGTERM", onSignal);
     process.once("SIGINT", onSignal);

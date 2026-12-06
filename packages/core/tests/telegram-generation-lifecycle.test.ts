@@ -29,6 +29,11 @@ vi.mock("grammy", () => ({
 }));
 
 type Middleware = (ctx: unknown, next: () => Promise<void>) => Promise<void>;
+interface FakeUpdateContext {
+  readonly message?: { readonly text?: string; readonly [field: string]: unknown };
+  readonly [field: string]: unknown;
+}
+type UpdateHandler = (ctx: FakeUpdateContext) => Promise<void>;
 type ApiCall = (
   method: string,
   payload: Record<string, unknown>,
@@ -67,9 +72,11 @@ function createComposingBot(
 ) {
   const middleware: Middleware[] = [];
   const transformers: Transformer[] = [];
-  const commands = new Map<string, (ctx: any) => Promise<void>>();
-  const events = new Map<string, (ctx: any) => Promise<void>>();
-  let errorHandler: ((error: { error: unknown; ctx: any }) => Promise<void>) | undefined;
+  const commands = new Map<string, UpdateHandler>();
+  const events = new Map<string, UpdateHandler>();
+  let errorHandler:
+    | ((error: { error: unknown; ctx: FakeUpdateContext }) => Promise<void>)
+    | undefined;
   const rawApi = vi.fn<ApiCall>(options.rawApi ?? (async () => ({ ok: true, result: true })));
   const callApi: ApiCall = (method, payload, signal) => {
     const composed = transformers.reduce<ApiCall>(
@@ -90,19 +97,21 @@ function createComposingBot(
     },
     use: (handler: Middleware) => middleware.push(handler),
     callbackQuery: vi.fn(),
-    command: vi.fn((name: string, handler: (ctx: any) => Promise<void>) => {
+    command: vi.fn((name: string, handler: UpdateHandler) => {
       commands.set(name, handler);
     }),
-    on: vi.fn((name: string, handler: (ctx: any) => Promise<void>) => {
+    on: vi.fn((name: string, handler: UpdateHandler) => {
       events.set(name, handler);
     }),
-    catch: vi.fn((handler: (error: { error: unknown; ctx: any }) => Promise<void>) => {
-      errorHandler = handler;
-    }),
+    catch: vi.fn(
+      (handler: (error: { error: unknown; ctx: FakeUpdateContext }) => Promise<void>) => {
+        errorHandler = handler;
+      },
+    ),
     start: vi.fn(() => options.start?.(callApi) ?? Promise.resolve()),
     stop: vi.fn(() => options.stop?.(callApi) ?? Promise.resolve()),
     isRunning: vi.fn(() => options.isRunning?.() ?? true),
-    dispatch: (ctx: any) => {
+    dispatch: (ctx: FakeUpdateContext) => {
       const command = /^\/([^\s]+)/.exec(ctx.message?.text ?? "")?.[1];
       const terminal =
         command !== undefined && commands.has(command)
@@ -732,6 +741,7 @@ describe("Telegram polling generation release", () => {
     vi.useFakeTimers();
     const installed = deferred<void>();
     const install = vi.fn(async () => installed.resolve());
+    const shutdown = vi.fn(async () => undefined);
     const generationWork = deferred<unknown>();
     const bot = createComposingBot({
       rawApi: (method, payload) =>
@@ -764,6 +774,11 @@ describe("Telegram polling generation release", () => {
             updateAvailable: true,
           })),
           install,
+          shutdown,
+        },
+        authorization: {
+          isPrimaryOperator: vi.fn(async () => true),
+          isAllowedSender: vi.fn(async () => true),
         },
       },
     });
@@ -795,6 +810,7 @@ describe("Telegram polling generation release", () => {
     await sending;
     await installed.promise;
     expect(install).toHaveBeenCalledWith("2026.5.10");
+    await waitUntil(() => shutdown.mock.calls.length === 1);
     await runtime.drainPending();
   });
 
@@ -814,6 +830,7 @@ describe("Telegram polling generation release", () => {
       };
     });
     const install = vi.fn(async () => undefined);
+    const shutdown = vi.fn(async () => undefined);
     const bot = createComposingBot({
       stop: async () => {
         throw new Error("private stop failure");
@@ -844,6 +861,11 @@ describe("Telegram polling generation release", () => {
             updateAvailable: true,
           })),
           install,
+          shutdown,
+        },
+        authorization: {
+          isPrimaryOperator: vi.fn(async () => true),
+          isAllowedSender: vi.fn(async () => true),
         },
       },
     });
@@ -856,10 +878,12 @@ describe("Telegram polling generation release", () => {
     };
 
     await expect(bot.dispatch(ctx)).resolves.toBeUndefined();
-    await waitUntil(() => logError.mock.calls.length === 1);
+    await waitUntil(() => shutdown.mock.calls.length === 1);
 
+    expect(logError).toHaveBeenCalledOnce();
     expect(bot.stop).toHaveBeenCalledOnce();
     expect(install).not.toHaveBeenCalled();
+    expect(ctx.reply).toHaveBeenLastCalledWith(expect.stringContaining("Update failed."));
     expect(logError).toHaveBeenCalledWith("self_update_failed", undefined, {
       chatId: "telegram:12345",
     });
@@ -934,7 +958,10 @@ function makeRuntimeInput(): CreateTelegramChannelInput {
         confirm: vi.fn(),
         cancel: vi.fn(),
       },
-      authorization: { isPrimaryOperator: vi.fn(async () => false) },
+      authorization: {
+        isPrimaryOperator: vi.fn(async () => false),
+        isAllowedSender: vi.fn(async () => true),
+      },
       release: {
         updatePolicy: "desktop-owned" as const,
         updateDescription: "Check in Desktop",

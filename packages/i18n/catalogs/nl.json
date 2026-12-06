@@ -2749,6 +2749,7 @@
       "instruction": "Stuur {{whatsnew}} om de wijzigingen te bekijken, {{update}} om te installeren.",
       "latest": "Je gebruikt de nieuwste versie ({{version}}).",
       "managedInstruction": "Stuur {{whatsnew}} om de wijzigingen te bekijken. {{notice}}",
+      "operatorOnly": "Alleen de eigenaar van de bot kan updates installeren.",
       "prepareFailed": "De update kon zojuist niet veilig worden voorbereid. Probeer {{command}} zo opnieuw."
     },
     "welcome": "Welkom bij {{product}}!\n\nIk ben je AI-fietscoach. Ik kan trainingsschema's maken, trainingen voorstellen en je conditie volgen met gegevens van {{service}}.\n\nOpdrachten:\n{{plan}} : Een trainingsschema maken\n{{workout}} : De training van vandaag ophalen\n{{status}} : Je huidige conditie, vermoeidheid en vorm bekijken\n{{review}} : Je laatste training bekijken\n{{feedback}} : Stuur een bericht naar de auteurs van Enduragent\n{{sync}} : Trainingsgegevens uit {{service}} geforceerd vernieuwen\n{{version}} : Huidige versie tonen\n{{whatsnew}} : Bekijk wat er in de nieuwste versie is veranderd\n{{update}} : {{updateDescription}}\n\nJe kunt ook gewoon met me praten over je training!",

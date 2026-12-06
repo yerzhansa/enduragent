@@ -3036,6 +3036,7 @@
       "instruction": "Send {{whatsnew}} to see what changed, {{update}} to install.",
       "latest": "You're on the latest version ({{version}}).",
       "managedInstruction": "Send {{whatsnew}} to see what changed. {{notice}}",
+      "operatorOnly": "Only the bot owner can install updates.",
       "prepareFailed": "Couldn't safely prepare the update just now. Please try {{command}} again in a moment."
     },
     "usage": {
