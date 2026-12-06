@@ -247,6 +247,34 @@ describe("fetchLiveBundle", () => {
     expect(streamCalls).toEqual(["1"]);
   });
 
+  it("stops fetching streams at a rate limit and keeps the streams fetched before it", async () => {
+    const { client, streamCalls } = fakeClient({
+      activities: [
+        camelActivity({ id: 1, startDateLocal: daysAgo(1) }),
+        camelActivity({ id: 2, startDateLocal: daysAgo(2) }),
+        camelActivity({ id: 3, startDateLocal: daysAgo(3) }),
+      ],
+      streamFor: (id) =>
+        id === "2"
+          ? { ok: false, error: { kind: "RateLimit", status: 429, retryAfterMs: 5_000, body: {} } }
+          : STREAM_OK,
+    });
+
+    const res = await fetchLiveBundle({
+      client,
+      signal: new AbortController().signal,
+      now: NOW,
+      calendarTimeZone: "UTC",
+      throttleMs: 0,
+      log: () => {},
+    });
+
+    expect(streamCalls).toEqual(["1", "2"]);
+    expect(Object.keys(res.bundle.streams ?? {})).toEqual(["1"]);
+    expect(res.recentActivities).toHaveLength(3);
+    expect(res.fetchErrors).toBeUndefined();
+  });
+
   it.each([
     { kind: "Forbidden", status: 403 },
     { kind: "NotFound", status: 404 },

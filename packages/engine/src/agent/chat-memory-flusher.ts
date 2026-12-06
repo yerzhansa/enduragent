@@ -1,8 +1,9 @@
 import type { ModelMessage } from "ai";
-import type { LoggerPort, MemoryStorePort } from "../host-ports.js";
+import type { ChatStorePort, LoggerPort, MemoryStorePort } from "../host-ports.js";
 import type { LLM } from "../llm.js";
 import type { MemorySectionSpec } from "../sport.js";
 import {
+  archiveMessagesAfter,
   FLUSH_ZERO_WRITE_MIN_MESSAGES,
   runMemoryFlush,
   type MemoryFlushOutcome,
@@ -36,6 +37,10 @@ export interface ChatMemoryFlusherDeps {
 export class ChatMemoryFlusher {
   private readonly lastFlushMessageCount = new Map<string, number>();
   private readonly pendingFlushMessages = new Map<string, ModelMessage[]>();
+  private readonly flushedTurnLines = new Map<
+    string,
+    { readonly turnId: string; readonly messageCount: number }
+  >();
 
   constructor(private readonly deps: ChatMemoryFlusherDeps) {}
 
@@ -49,6 +54,40 @@ export class ChatMemoryFlusher {
 
   forget(chatId: string): void {
     this.lastFlushMessageCount.delete(chatId);
+    this.flushedTurnLines.delete(chatId);
+  }
+
+  markTurnPersisted(chatId: string, turnId: string): void {
+    const flushed = this.flushedTurnLines.get(chatId);
+    this.flushedTurnLines.delete(chatId);
+    if (flushed?.turnId === turnId) this.lastFlushMessageCount.set(chatId, flushed.messageCount);
+  }
+
+  recoverResetArchive(
+    chatId: string,
+    turnId: string,
+    store: Pick<ChatStorePort, "loadUnflushedResetArchive" | "markResetArchiveFlushed">,
+  ): boolean {
+    const unflushed = store.loadUnflushedResetArchive(chatId);
+    const ramPending = this.pendingMessages(chatId);
+    if (unflushed !== null || ramPending.length > 0) {
+      const markDiskFlushed = (): void => {
+        if (unflushed !== null) store.markResetArchiveFlushed(chatId, unflushed.archiveRef);
+      };
+      if (unflushed !== null && unflushed.messages.length === 0 && ramPending.length === 0) {
+        markDiskFlushed();
+        return false;
+      }
+      this.queueFlush(
+        chatId,
+        archiveMessagesAfter(ramPending, unflushed?.messages ?? []),
+        "stale-reset",
+        turnId,
+        markDiskFlushed,
+      );
+      return true;
+    }
+    return false;
   }
 
   async flushMemory(
@@ -121,7 +160,13 @@ export class ChatMemoryFlusher {
       return;
     }
     await this.flushMemory(window, trigger, scope);
-    this.markFlushed(chatId, history.length + currentTurn.length);
+    this.markFlushed(chatId, history.length);
+    if (currentTurn.length > 0 && scope.turnId !== undefined) {
+      this.flushedTurnLines.set(chatId, {
+        turnId: scope.turnId,
+        messageCount: history.length + currentTurn.length,
+      });
+    }
   }
 
   queueFlush(

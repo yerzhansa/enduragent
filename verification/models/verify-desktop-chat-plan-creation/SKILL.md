@@ -11,11 +11,11 @@ Always inspect TLC results and traces with the pstack `/statechart` skill. When 
 
 ## When to run this skill
 
-Run this skill whenever a change touches any file in the **Coverage & Sync Record** below. Before editing, check `git log 57b97da77..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
+Run this skill whenever a change touches any file in the **Coverage & Sync Record** below. Before editing, check `git log ab3c2f955..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
 
 ## Coverage & Sync Record
 
-**Last confirmed sync commit:** `57b97da77`
+**Last confirmed sync commit:** `ab3c2f955`
 
 | Model | Scope | Covered Files & Functions |
 | --- | --- | --- |
@@ -37,11 +37,11 @@ node verification/models/verify-desktop-chat-plan-creation/scripts/check.ts --tr
 node verification/models/verify-desktop-chat-plan-creation/scripts/check.ts --confirm
 ```
 
-Exit codes: `0` OK, `1` regression or drift, `2` Java/TLC missing, `3` covered code changed since `57b97da77`.
+Exit codes: `0` OK, `1` regression or drift, `2` Java/TLC missing, `3` covered code changed since `ab3c2f955`.
 
 ## Rules checked (plain English)
 
-### Open findings at `57b97da77`
+### Open findings at `ab3c2f955`
 
 | Finding | Rule | Plain-English Property | Harm |
 | --- | --- | --- | --- |

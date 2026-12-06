@@ -3,7 +3,6 @@ import { createHash, randomUUID } from "node:crypto";
 import {
   chmodSync,
   closeSync,
-  createReadStream,
   existsSync,
   fsyncSync,
   linkSync,
@@ -38,7 +37,7 @@ import {
   writeWindowsFileDurably,
   type AllowedSendersStorageContext,
 } from "./allowed-senders-files.js";
-import { enumerateTelegramSessions } from "./telegram-sessions.js";
+import { readKnownSessions, type SessionCandidate } from "./telegram-sessions.js";
 
 export type DmPolicy = "pairing" | "allowlist" | "open";
 
@@ -1213,42 +1212,6 @@ export function addSender(
   );
 }
 
-interface SessionCandidate {
-  chatId: string;
-  lineCount: number;
-  mtime: number;
-  lastModified: string;
-}
-
-async function countLines(path: string): Promise<number> {
-  let n = 0;
-  let lastByte = -1;
-  try {
-    for await (const buf of createReadStream(path) as AsyncIterable<Buffer>) {
-      for (let i = 0; i < buf.length; i++) {
-        if (buf[i] === 0x0a) n++;
-        lastByte = buf[i];
-      }
-    }
-  } catch {
-    return 0;
-  }
-  if (lastByte !== -1 && lastByte !== 0x0a) n++;
-  return n;
-}
-
-export async function readKnownSessions(dataDir: string): Promise<SessionCandidate[]> {
-  const sessions = enumerateTelegramSessions(dataDir);
-  return Promise.all(
-    sessions.map(async (s) => ({
-      chatId: s.chatId,
-      lineCount: await countLines(s.path),
-      mtime: s.mtimeMs,
-      lastModified: new Date(s.mtimeMs).toISOString(),
-    })),
-  );
-}
-
 export async function listSenders(
   dataDir: string,
   options: AllowedSendersStorageOptions = {},
@@ -1256,10 +1219,8 @@ export async function listSenders(
   senders: AllowedSenders;
   sessionCandidates: SessionCandidate[];
 }> {
-  return {
-    senders: loadAllowedSenders(dataDir, options),
-    sessionCandidates: await readKnownSessions(dataDir),
-  };
+  const senders = loadAllowedSenders(dataDir, options);
+  return { senders, sessionCandidates: await readKnownSessions(dataDir, { ...options, senders }) };
 }
 
 export function removeSender(

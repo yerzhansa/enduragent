@@ -1,19 +1,16 @@
-import type {
-  MorningCheckCard,
-  RideDebriefCard,
-  TimelinePageItem,
-} from "@enduragent/coach-contract";
-import { act, screen, within } from "@testing-library/react";
+import type { MorningCheckCard, RideDebriefCard } from "@enduragent/coach-contract";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ChatViewControls } from "../src/chat/controller-helpers";
-import { createChatViewAdapter } from "../src/state/adapters/chat";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_CHAT_SURFACE } from "../src/state/chat-slice";
-import type { CoachCardActions } from "../src/state/coach-card-slice";
 import { useEnduragentStore } from "../src/state/store";
-import { EMPTY_CHAT_STATE } from "../src/turn-state";
-import { ConversationTimeline } from "../src/ui/chat/ConversationTimeline";
-import { renderLocalized } from "./language-harness";
+import {
+  cardItem,
+  publishTimeline,
+  renderTimeline,
+  resolvedItem,
+  stubCardActions,
+} from "./coach-cards-harness";
 
 const ACTIVITY_ID = "a".repeat(64);
 const WORKOUT_ID = `${"0".repeat(24)}11`;
@@ -41,78 +38,22 @@ const MORNING: MorningCheckCard = {
   actions: ["ride-as-planned", "make-it-easier"],
 };
 
-function cardItem(seq: number, cardId: string, card: Record<string, unknown>): TimelinePageItem {
-  return {
-    seq,
-    localDay: "1998-03-12",
-    entry: { kind: "card", recordedAt: `1998-03-12T0${seq}:00:00.000Z`, cardId, card },
-  };
-}
-
-function resolvedItem(seq: number, cardId: string, resolution: Record<string, unknown>) {
-  return {
-    seq,
-    localDay: "1998-03-12",
-    entry: {
-      kind: "card-resolved" as const,
-      recordedAt: `1998-03-12T0${seq}:00:00.000Z`,
-      cardId,
-      resolution,
-    },
-  };
-}
-
 const RIDE_ITEM = cardItem(1, `card:ride-debrief:${ACTIVITY_ID}`, { ...RIDE });
 const MORNING_ITEM = cardItem(2, "card:morning-check:1998-03-12", { ...MORNING });
-const UNKNOWN_ITEM = cardItem(3, "card:week-review:plan:2", {
-  cardType: "week-review",
-  title: "Synthetic week review",
+const UNKNOWN_ITEM = cardItem(3, "card:race-week-brief:1998-03-12", {
+  cardType: "race-week-brief",
+  title: "Synthetic race week brief",
 });
 const ANSWERED_ITEM = resolvedItem(4, "card:morning-check:1998-03-12", {
   answer: "ride-as-planned",
   workout: MORNING.workout,
 });
 
-function publishTimeline(items: readonly TimelinePageItem[]): void {
-  const adapter = createChatViewAdapter({
-    publish: (next) => useEnduragentStore.getState().setChatSurface(next),
-  });
-  const controls: ChatViewControls = {
-    workBlocked: false,
-    hydration: {
-      status: "ready",
-      hasEarlier: false,
-      hasLater: false,
-      revision: 1,
-      change: "initial",
-      items,
-    },
-  };
-  act(() => adapter.view.render(EMPTY_CHAT_STATE, controls));
-}
-
-function stubCardActions() {
-  return {
-    answer: vi.fn<CoachCardActions["answer"]>(async () => true),
-    notNow: vi.fn<CoachCardActions["notNow"]>(async () => true),
-    openRide: vi.fn<CoachCardActions["openRide"]>(),
-    askCoach: vi.fn<CoachCardActions["askCoach"]>(),
-  } satisfies CoachCardActions;
-}
-
-function renderTimeline() {
-  return renderLocalized(
-    <ConversationTimeline
-      onDecisionEditorOpenChange={() => {}}
-      onPlanChangeEditorOpenChange={() => {}}
-    />,
-    "en-GB",
-  );
-}
-
 let actions = stubCardActions();
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(1998, 2, 12, 9, 0));
   actions = stubCardActions();
   useEnduragentStore.setState({
     activeView: "chat",
@@ -120,6 +61,10 @@ beforeEach(() => {
     coachCardActions: actions,
     planLibrary: { status: "unavailable", value: null },
   });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("coach cards in the Coach timeline", () => {
@@ -155,7 +100,7 @@ describe("coach cards in the Coach timeline", () => {
     expect(within(morning).getByRole("button", { name: "Ride as planned" })).toBeEnabled();
     expect(within(morning).getByRole("button", { name: "Make it easier" })).toBeEnabled();
 
-    expect(screen.queryByText("Synthetic week review")).not.toBeInTheDocument();
+    expect(screen.queryByText("Synthetic race week brief")).not.toBeInTheDocument();
     expect(document.querySelectorAll("[data-coach-card]")).toHaveLength(2);
   });
 
@@ -188,6 +133,19 @@ describe("coach cards in the Coach timeline", () => {
       "morning-check",
     );
     expect(screen.queryByRole("button", { name: "Ride as planned" })).not.toBeInTheDocument();
+  });
+
+  it("collapses an unanswered morning check to one line once its day ends", () => {
+    vi.setSystemTime(new Date(1998, 2, 13, 0, 5));
+    publishTimeline([MORNING_ITEM]);
+    renderTimeline();
+
+    expect(
+      screen.queryByRole("region", { name: "Long ride today: 1 h 40 min" }),
+    ).not.toBeInTheDocument();
+    const line = screen.getByText("Morning check · Thu 12 Mar");
+    expect(line.closest("[data-coach-card-receipt]")).toHaveAttribute("data-tone", "neutral");
+    expect(line.closest("[data-coach-card-receipt]")).not.toHaveAttribute("role");
   });
 
   it("runs each card button as a typed command with no message sent", async () => {

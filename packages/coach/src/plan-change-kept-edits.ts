@@ -1,4 +1,5 @@
 import {
+  LifeHappenedIntentSchema,
   PlanChangeIntentSchema,
   PlanCreationDraftSchema,
   StoredPlanChangeIntentSchema,
@@ -25,10 +26,12 @@ import {
   createPlanChangeRepository,
   PlanChangeEnvelopeSchema,
   type PlanChangeEnvelope,
+  type PlanCreationStore,
   type PlanIcuCopyRecord,
 } from "@enduragent/kernel/planning";
 import type { SqlStore } from "@enduragent/kernel/store";
 import { z } from "zod";
+import { rodeOn } from "./life-happened-today.js";
 import type { PlanCalendarChangeDeps } from "./plan-calendar-changes.js";
 import {
   planChangeIntervals,
@@ -43,6 +46,7 @@ type DiffRow = { readonly workoutId: string; readonly after: unknown };
 type ApproveRequest = Extract<PlanCalendarRpcParams, { action: "approve-change" }>;
 
 export interface ReproposeRequest {
+  readonly store?: PlanCreationStore;
   readonly planId: string;
   readonly expectedVersion: number;
   readonly intent: PlanChangeIntent;
@@ -95,7 +99,13 @@ export function isLifeHappened(intent: unknown): boolean {
 }
 
 function reproposable(intent: PlanChangeIntent): boolean {
-  return intent.kind !== "inverse" && intent.kind !== "choose-workout" && intent.kind !== "ftp";
+  return (
+    intent.kind !== "inverse" &&
+    intent.kind !== "choose-workout" &&
+    intent.kind !== "ftp" &&
+    intent.kind !== "no-hard-training" &&
+    intent.kind !== "end-no-hard-training"
+  );
 }
 
 export async function keptRows(
@@ -457,6 +467,8 @@ export async function approveChange(
   );
   if (active.version !== request.expectedVersion || row === undefined) return UPDATED;
   const envelope = PlanChangeEnvelopeSchema.parse(JSON.parse(z.string().parse(row.diff_json)));
+  const tapDate = LifeHappenedIntentSchema.safeParse(envelope.intent).data?.date;
+  if (tapDate !== undefined && (await rodeOn(deps.store, tapDate))) return UPDATED;
   const { afterSnapshotJson } = z
     .object({ afterSnapshotJson: z.string() })
     .parse(JSON.parse(z.string().parse(row.reconciliation_effect_json)));

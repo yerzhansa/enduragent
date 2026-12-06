@@ -19,6 +19,10 @@ function isHeadless(): boolean {
   return false;
 }
 
+function warnBrowserNotOpened(): void {
+  log.warn("Could not open a browser. Copy the URL above into your browser to sign in.");
+}
+
 function openUrl(url: string): void {
   const opener =
     process.platform === "darwin" ? "open" : process.platform === "win32" ? "start" : "xdg-open";
@@ -28,10 +32,29 @@ function openUrl(url: string): void {
       stdio: "ignore",
       shell: process.platform === "win32",
     });
+    child.on("error", warnBrowserNotOpened);
     child.unref();
   } catch {
-    // Fall through — the URL is also printed for manual paste.
+    warnBrowserNotOpened();
   }
+}
+
+function signInInstructions(headless: boolean, callbackAvailable: boolean): string {
+  if (headless) {
+    return [
+      "Headless environment detected.",
+      "Open this URL in a browser on your LOCAL machine,",
+      "complete sign-in, then paste the redirect URL back here.",
+    ].join("\n");
+  }
+  if (!callbackAvailable) {
+    return [
+      "A browser will open for OpenAI sign-in. If it doesn't open, copy the URL below.",
+      "This terminal can't receive the sign-in automatically,",
+      "so after you sign in, paste the redirect URL from the browser's address bar here.",
+    ].join("\n");
+  }
+  return "A browser will open for OpenAI sign-in.\nIf it doesn't open, copy the URL below:";
 }
 
 async function promptForCode(message: string, signal: AbortSignal): Promise<string> {
@@ -47,34 +70,20 @@ async function promptForCode(message: string, signal: AbortSignal): Promise<stri
 
 export async function runCodexLogin(): Promise<OAuthCredential> {
   const headless = isHeadless();
+  let browserCallbackAvailable = true;
 
   const creds = await loginCodex({
     originator: "cycling-coach",
-    onAuth: ({ url }) => {
-      if (headless) {
-        note(
-          [
-            "Headless environment detected.",
-            "Open this URL in a browser on your LOCAL machine,",
-            "complete sign-in, then paste the redirect URL back here.",
-          ].join("\n"),
-          "OpenAI Codex OAuth",
-        );
-      } else {
-        note(
-          "A browser will open for OpenAI sign-in.\nIf it doesn't open, copy the URL below:",
-          "OpenAI Codex OAuth",
-        );
-      }
-      // Print the URL outside the boxed note so long links are not hard-wrapped
-      // with whitespace/newlines inserted by the box renderer.
+    onAuth: ({ url, callbackAvailable }) => {
+      browserCallbackAvailable = callbackAvailable !== false;
+      note(signInInstructions(headless, browserCallbackAvailable), "OpenAI Codex OAuth");
       console.log(url);
       if (!headless) openUrl(url);
     },
     onPrompt: async (prompt) => await promptForCode(prompt.message, prompt.signal),
     onProgress: (phase) => log.info(OAUTH_PROGRESS_COPY[phase]),
     onManualCodeInput: async (signal) => {
-      if (!headless) {
+      if (!headless && browserCallbackAvailable) {
         await delay(LOCAL_CALLBACK_FALLBACK_MS, undefined, { signal });
       }
       return await promptForCode("Paste the authorization code (or full redirect URL)", signal);

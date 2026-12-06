@@ -79,7 +79,17 @@ async function harness(
   const proactive = createProactiveCards({
     store,
     cards,
-    coachText: { available: () => options.available ?? true, writeMorningCheck },
+    identity: {
+      deviceId: async () => "morning-check-device",
+      newUlid: () => `${"0".repeat(25)}U`,
+      hlcStamp: () => ({ physicalMs: now, counter: 0 }),
+    },
+    coachText: {
+      available: () => options.available ?? true,
+      writeMorningCheck,
+      writeWeekReview: async () => "unused",
+    },
+    credentialRejected: () => false,
     todayDateKey: () => dateKeyOfMs(now),
     dateKeyOfMs,
     now: () => now,
@@ -166,7 +176,10 @@ async function harness(
     },
     async sync() {
       proactive.start();
-      await proactive.afterSync(async () => undefined)();
+      await proactive.afterSync(
+        async () => undefined,
+        () => true,
+      )();
       await proactive.settled();
     },
     async launch() {
@@ -267,7 +280,10 @@ describe("when the morning check posts", () => {
   it("posts nothing and asks the writer nothing for a sync before the cards start", async () => {
     const h = await harness({ startsAt: at("10:30") });
     await h.wellness(TODAY, ARRIVED);
-    await h.proactive.afterSync(async () => undefined)();
+    await h.proactive.afterSync(
+      async () => undefined,
+      () => true,
+    )();
     await h.proactive.settled();
 
     expect(await h.cardCount()).toBe(0);

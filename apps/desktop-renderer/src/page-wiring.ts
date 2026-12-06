@@ -41,6 +41,13 @@ export function startCoachCards(
       cancelPlanChange: () => chat.applyPlanChange("cancel"),
       openRide: (activityId) => store.getState().activityReviewActions?.openRide(activityId),
       askCoach: (draft) => askCoach(store, draft),
+      openCalendarWeek: (dateKey) => {
+        store.getState().setActiveView("calendar");
+        if (store.getState().activeView === "calendar")
+          store.getState().calendarActions?.showWeekOf(dateKey);
+      },
+      signInAgain: () => store.getState().requestIntervalsSignIn(),
+      syncNow: () => store.getState().syncActions?.request("pointer"),
     }),
   );
   const stopPolling = startTimelineRefresh({

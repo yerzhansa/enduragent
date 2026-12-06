@@ -679,6 +679,7 @@ async function runBinaryWithLanguage(
     usageEvents.announceCli((notice) => console.error(say(notice)));
     console.log(say("cli.startup.cliModeTypeYourMessage", { displayName: binary.displayName }));
     const { createInterface } = await import("node:readline");
+    const { markCleanShutdown } = await import("./process-guard.js");
     const rl = createInterface({
       input: process.stdin,
       output: process.stdout,
@@ -695,59 +696,72 @@ async function runBinaryWithLanguage(
             },
           });
 
+    let replClosed = false;
+    const promptIfOpen = (): void => {
+      if (!replClosed) rl.prompt();
+    };
     rl.on("close", () => {
+      replClosed = true;
       void closeRuntime()
         .finally(() => modelCatalog.shutdown())
+        .then(() => markCleanShutdown({ dataDir: config.dataDir }))
         .finally(() => process.exit(0));
     });
 
     await terminalWorkoutApproval?.present(true);
     rl.prompt();
+    let lineQueue: Promise<void> = Promise.resolve();
     rl.on(
       "line",
-      AsyncLocalStorage.bind(async (line: string) => {
-        const input = line.trim();
-        if (!input) {
-          rl.prompt();
-          return;
-        }
-        if (input === "/quit" || input === "/exit") {
-          rl.close();
-          return;
-        }
-
-        try {
-          if (await terminalWorkoutApproval?.handle(input)) {
+      AsyncLocalStorage.bind((line: string) => {
+        lineQueue = lineQueue.then(async () => {
+          if (replClosed) return;
+          const input = line.trim();
+          if (!input) {
             rl.prompt();
             return;
           }
-          const { language, source: languageSource } = await coachLanguage.resolveFor({
-            athleteText: input,
-          });
-          let fixedMessage: Promise<Message | undefined> | undefined;
-          usageEvents.client.record({ name: "message_sent" });
-          const response = await engine.chat(
-            {
-              chatId: "cli",
-              message: input,
-              turn: { language, languageSource },
-            },
-            (event) => {
-              if (event.type === "final-text") {
-                fixedMessage =
-                  event.message === undefined ? undefined : messageFromWire(event.message);
-              }
-            },
-          );
-          const message = await fixedMessage;
-          console.log("\n" + (message === undefined ? response.text : say(message)) + "\n");
-          await _promptProposalConfirm(rl, engine);
-          await terminalWorkoutApproval?.present();
-        } catch (err) {
-          console.error(say("cli.startup.errorDetail"), err);
-          console.log("\n" + formatCliReply(err) + "\n");
-        }
-        rl.prompt();
+          if (input === "/quit" || input === "/exit") {
+            rl.close();
+            return;
+          }
+
+          try {
+            if (await terminalWorkoutApproval?.handle(input)) {
+              promptIfOpen();
+              return;
+            }
+            const { language, source: languageSource } = await coachLanguage.resolveFor({
+              athleteText: input,
+            });
+            if (replClosed) return;
+            let fixedMessage: Promise<Message | undefined> | undefined;
+            usageEvents.client.record({ name: "message_sent" });
+            const response = await engine.chat(
+              {
+                chatId: "cli",
+                message: input,
+                turn: { language, languageSource },
+              },
+              (event) => {
+                if (event.type === "final-text") {
+                  fixedMessage =
+                    event.message === undefined ? undefined : messageFromWire(event.message);
+                }
+              },
+            );
+            const message = await fixedMessage;
+            console.log("\n" + (message === undefined ? response.text : say(message)) + "\n");
+            if (replClosed) return;
+            await _promptProposalConfirm(rl, engine);
+            await terminalWorkoutApproval?.present();
+          } catch (err) {
+            console.error(say("cli.startup.errorDetail"), err);
+            console.log("\n" + formatCliReply(err) + "\n");
+          }
+          promptIfOpen();
+        });
+        return lineQueue;
       }),
     );
   }

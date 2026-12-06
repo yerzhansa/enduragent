@@ -20,5 +20,9 @@ export function isSessionLockHeld(chatId: string): boolean {
 }
 
 export async function drainSessionLocks(): Promise<void> {
-  await Promise.all(tails.values());
+  let drained: Promise<unknown>[];
+  do {
+    drained = [...tails.values()];
+    await Promise.all(drained);
+  } while ([...tails.values()].some((tail, index) => tail !== drained[index]));
 }

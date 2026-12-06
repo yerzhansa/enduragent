@@ -6,7 +6,7 @@ import { inThisTrainingWeekOrNext, type CompactWorkoutChange } from "../../chat/
 import type { RunningPlan } from "../../chat/timeline-dividers";
 import type { ChatActions } from "../../state/chat-slice";
 import { useEnduragentStore } from "../../state/store";
-import { CardReceipt, CoachCardShell } from "./CoachCards";
+import { CardReceipt, CoachCardShell } from "./coach-card-shell";
 import { useCardText } from "./card-text";
 
 function runningPlan(model: PlanningReadModel | null): RunningPlan | null {
