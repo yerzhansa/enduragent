@@ -530,6 +530,26 @@ export interface PlanCreationPort {
   change(change: PlanCreationChange): Promise<PlanCreationChangeResult>;
 }
 
+export interface ConversationSearchRequest {
+  readonly query: string;
+  readonly from?: string;
+  readonly to?: string;
+  readonly limit: number;
+}
+
+export interface ConversationSearchSnippet {
+  readonly localDay: string;
+  readonly speaker: "athlete" | "coach";
+  readonly text: string;
+}
+
+export interface ConversationSearchPort {
+  search(request: ConversationSearchRequest): Promise<{
+    readonly snippets: readonly ConversationSearchSnippet[];
+    readonly more: boolean;
+  }>;
+}
+
 export interface ReferenceStateSnapshot {
   readonly errorState: {
     readonly mitigation?: string;
@@ -558,6 +578,7 @@ export interface EngineHostPorts {
   readonly attachmentCapabilities?: AttachmentCapabilitiesPort;
   readonly planningRead?: PlanningReadPort;
   readonly planCreation?: PlanCreationPort;
+  readonly conversationSearch?: ConversationSearchPort;
   readonly transcriptWriter: TranscriptWriterPort;
   readonly coachDecisions?: CoachDecisionStorePort;
   readonly secrets: SecretsPort;

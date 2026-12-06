@@ -1496,6 +1496,17 @@
       "trainingWeek": "Semana de entrenamiento {{week}} · {{range}}",
       "yesterday": "Ayer · {{date}}"
     },
+    "jump": {
+      "failed": "No se pudo cargar este mes.",
+      "footer": "Un punto marca un día con mensajes.",
+      "loading": "Cargando días…",
+      "nextMonth": "Mes siguiente",
+      "open": "Ir a una fecha",
+      "previousMonth": "Mes anterior",
+      "today": "{{date}}, hoy",
+      "withMessages": "{{date}}, tiene mensajes",
+      "withMessagesToday": "{{date}}, tiene mensajes, hoy"
+    },
     "notice": {
       "attachmentFailure": "No se pudo actualizar ese adjunto. Se conserva el borrador de tu mensaje.",
       "checkingTraining": "Comprobando tus datos de entrenamiento…",
@@ -1982,6 +1993,18 @@
       "run": "Ejecutar comando",
       "title": "Mensajes en cola",
       "waitingForRetry": "Se enviará cuando reintentes o descartes el mensaje anterior."
+    },
+    "search": {
+      "count": "{{index}} de {{total}}",
+      "done": "Listo",
+      "failed": "No se pudo buscar",
+      "field": "Busca en tu conversación",
+      "next": "Resultado siguiente",
+      "none": "Sin resultados",
+      "open": "Buscar en la conversación",
+      "openHint": "Buscar ({{shortcut}})",
+      "placeholder": "Buscar",
+      "previous": "Resultado anterior"
     },
     "slashPopup": {
       "choose": "elegir",
