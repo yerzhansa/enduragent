@@ -174,6 +174,7 @@ export interface ChatStorePort {
   markResetArchiveFlushed(chatId: string, archiveRef: string): void;
   archivePreCompact(chatId: string, options?: { readonly flushPending?: boolean }): void;
   getChatQueue?(chatId: string): ChatQueueSnapshot;
+  reconcileChatQueue?(chatId: string): ChatQueueSnapshot;
   enqueueChatMessage?(
     chatId: string,
     submissionId: string,

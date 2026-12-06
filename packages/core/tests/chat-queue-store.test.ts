@@ -346,7 +346,7 @@ describe("ChatQueueStore", () => {
     });
 
     const recovered = createConversationStore(root);
-    expect(recovered.getChatQueue("desktop")).toMatchObject({ items: [] });
+    expect(recovered.reconcileChatQueue("desktop")).toMatchObject({ items: [] });
     expect(recovered.getDecision("desktop")).toMatchObject({
       decisionId: "decision-1",
       status: "unanswered",
@@ -454,9 +454,34 @@ describe("ChatQueueStore", () => {
     );
 
     expect(recoveredTranscript.readResetIntent("desktop")).toBeNull();
-    expect(recovered.getChatQueue("desktop")).toMatchObject({
+    expect(recovered.reconcileChatQueue("desktop")).toMatchObject({
       items: [{ queuedMessageId: "message-1", text: "Queued before crash" }],
       retryRequired: { claimId: "claim-1", turnId: "turn-1" },
+    });
+  });
+
+  it("reads the queue without settling a claim a running turn still owns", () => {
+    const root = mkdtempSync(join(tmpdir(), "chat-queue-live-claim-read-"));
+    roots.push(root);
+    let terminal: ReadonlySet<string> = new Set();
+    const conversations = createConversationStore(root, 0, { terminalTurnIds: () => terminal });
+    const queued = conversations.enqueueChatMessage(
+      "desktop",
+      "submission-1",
+      "Can I ride tomorrow?",
+      "message-1",
+    );
+    const claimed = conversations.claimChatQueue("desktop", "claim-1", "turn-1", [
+      queued.items[0]!.queuedMessageId,
+    ]);
+
+    expect(conversations.getChatQueue("desktop")).toEqual(claimed);
+    terminal = new Set(["turn-1"]);
+    expect(conversations.getChatQueue("desktop")).toEqual(claimed);
+
+    expect(conversations.completeChatQueueClaim("desktop", "claim-1")).toMatchObject({
+      revision: claimed.revision + 1,
+      items: [],
     });
   });
 });

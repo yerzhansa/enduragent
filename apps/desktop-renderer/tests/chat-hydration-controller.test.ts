@@ -59,8 +59,10 @@ function coachClient(input: {
   readonly chat?: (
     options: CoachClientCallOptions<"chat"> | undefined,
   ) => Promise<{ text: string }>;
+  readonly queue?: { revision: number };
 }): CoachClient {
-  let revision = 0;
+  const queue = input.queue ?? { revision: 0 };
+  let queuedCount = 0;
   let queued:
     | {
         queuedMessageId: string;
@@ -83,7 +85,7 @@ function coachClient(input: {
       if (method === "getChatQueue") {
         return Promise.resolve({
           schemaVersion: 1,
-          revision,
+          revision: queue.revision,
           items: queued === undefined ? [] : [queued],
         }) as never;
       }
@@ -92,16 +94,21 @@ function coachClient(input: {
       }
       if (method === "enqueueChatMessage") {
         const value = request as { submissionId: string; text: string };
-        revision += 1;
+        queue.revision += 1;
+        queuedCount += 1;
         queued = {
-          queuedMessageId: `queued-${revision}`,
+          queuedMessageId: `queued-${queuedCount}`,
           submissionId: value.submissionId,
           text: value.text,
           kind: "ordinary",
           position: 0,
           restored: false,
         };
-        return Promise.resolve({ schemaVersion: 1, revision, items: [queued] }) as never;
+        return Promise.resolve({
+          schemaVersion: 1,
+          revision: queue.revision,
+          items: [queued],
+        }) as never;
       }
       if (method === "resumeChatQueue" && input.chat !== undefined) {
         const queueOptions = {
@@ -109,9 +116,9 @@ function coachClient(input: {
           requestMethod: "resumeChatQueue" as const,
         };
         return input.chat(queueOptions).then((response) => {
-          revision += 1;
+          queue.revision += 1;
           queued = undefined;
-          return { snapshot: { schemaVersion: 1, revision, items: [] }, response };
+          return { snapshot: { schemaVersion: 1, revision: queue.revision, items: [] }, response };
         }) as never;
       }
       if (method === "chat" && input.chat !== undefined) {
@@ -369,5 +376,44 @@ describe("chat controller transcript hydration", () => {
 
     expect(states.at(-1)?.messages).toEqual([]);
     expect(controls.at(-1)?.decision?.value).toBeNull();
+  });
+
+  it("sends the first message after Delete everything restarts the daemon queue revision", async () => {
+    const empty: GetTimelinePageRpcResult = {
+      schemaVersion: 1,
+      status: "page",
+      items: [],
+      reachedStart: true,
+      reachedEnd: true,
+    };
+    const queue = { revision: 0 };
+    const sent: string[] = [];
+    const client = coachClient({
+      queue,
+      chat: async (options) => {
+        const turnId = `turn-${sent.length + 1}`;
+        sent.push(turnId);
+        deliver(options, { type: "final-text", turnId, text: `Coach ${turnId}` });
+        options?.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 1, result: { text: "Coach" } });
+        return { text: `Coach ${turnId}` };
+      },
+    });
+    const { controller, states } = subject({ client, readTimelinePage: async () => empty });
+    await controller.start();
+    await expect(controller.submit("Before the erase")).resolves.toBe(true);
+    await vi.waitFor(() => expect(states.at(-1)?.status).toBe("idle"));
+    expect(sent).toEqual(["turn-1"]);
+
+    queue.revision = 0;
+    await controller.historyErased();
+    await expect(controller.submit("After the erase")).resolves.toBe(true);
+
+    await vi.waitFor(() => expect(sent).toEqual(["turn-1", "turn-2"]));
+    await vi.waitFor(() =>
+      expect(states.at(-1)?.messages).toMatchObject([
+        { role: "athlete", text: "After the erase" },
+        { role: "coach", text: "Coach turn-2" },
+      ]),
+    );
   });
 });
