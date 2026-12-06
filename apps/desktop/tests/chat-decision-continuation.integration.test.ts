@@ -656,13 +656,26 @@ async function readResumedAfterErase(fixture: RunningDesktopFixture) {
     );
     if (!(coach instanceof HTMLButtonElement)) throw new Error("Coach navigation missing");
     coach.click();
+    // The saved-choice card leaves its busy state on the render after the reply.
+    const busyRecoveryCount = () =>
+      [...document.querySelectorAll(".conversation section")].filter(
+        (section) =>
+          section.textContent?.includes(choice) && section.getAttribute("aria-busy") === "true",
+      ).length;
     const deadline = Date.now() + 10000;
     while (Date.now() < deadline) {
       const send = document.querySelector('button[aria-label="Send message"]');
       const reply = [...document.querySelectorAll(".chat-message--coach")].find((row) =>
         row.textContent?.includes(completed),
       );
-      if (reply instanceof HTMLElement && send instanceof HTMLButtonElement && !send.disabled) break;
+      if (
+        reply instanceof HTMLElement &&
+        send instanceof HTMLButtonElement &&
+        !send.disabled &&
+        busyRecoveryCount() === 0
+      ) {
+        break;
+      }
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     const send = document.querySelector('button[aria-label="Send message"]');
@@ -674,10 +687,7 @@ async function readResumedAfterErase(fixture: RunningDesktopFixture) {
       decisionRetryCount: [...document.querySelectorAll("button")].filter(
         (button) => !button.hidden && button.textContent?.trim() === "Try again",
       ).length,
-      busyRecoveryCount: [...document.querySelectorAll(".conversation section")].filter(
-        (section) =>
-          section.textContent?.includes(choice) && section.getAttribute("aria-busy") === "true",
-      ).length,
+      busyRecoveryCount: busyRecoveryCount(),
       sendDisabled: !(send instanceof HTMLButtonElement) || send.disabled,
     };
   `);
