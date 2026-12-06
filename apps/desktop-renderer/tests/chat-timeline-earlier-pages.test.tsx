@@ -35,7 +35,13 @@ function page(
   seqs: readonly number[],
   reachedStart: boolean,
 ): Extract<GetTimelinePageRpcResult, { readonly status: "page" }> {
-  return { schemaVersion: 1, status: "page", items: seqs.map(turn), reachedStart, reachedEnd: true };
+  return {
+    schemaVersion: 1,
+    status: "page",
+    items: seqs.map(turn),
+    reachedStart,
+    reachedEnd: true,
+  };
 }
 
 function deferred<T>() {
@@ -73,7 +79,9 @@ function stubActions(): ChatActions {
   });
 }
 
-function bootChat(readTimelinePage: (request: GetTimelinePageRpcParams) => Promise<GetTimelinePageRpcResult>) {
+function bootChat(
+  readTimelinePage: (request: GetTimelinePageRpcParams) => Promise<GetTimelinePageRpcResult>,
+) {
   const client = idleCoachClient();
   const adapter = createChatViewAdapter({
     publish: (next) =>
@@ -114,12 +122,12 @@ function conversation(): HTMLElement {
 const shown = (layout: { scrollHeight: number; clientHeight: number }) => {
   const restore = [
     vi.spyOn(HTMLElement.prototype, "offsetParent", "get").mockReturnValue(document.body),
-    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(
-      () => layout.scrollHeight,
-    ),
-    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(
-      () => layout.clientHeight,
-    ),
+    vi
+      .spyOn(HTMLElement.prototype, "scrollHeight", "get")
+      .mockImplementation(() => layout.scrollHeight),
+    vi
+      .spyOn(HTMLElement.prototype, "clientHeight", "get")
+      .mockImplementation(() => layout.clientHeight),
   ];
   return () => restore.forEach((spy) => spy.mockRestore());
 };
