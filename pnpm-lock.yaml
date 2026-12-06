@@ -605,8 +605,8 @@ importers:
         specifier: workspace:*
         version: link:../coach-contract
       i18next:
-        specifier: ^26.3.4
-        version: 26.7.2(typescript@6.0.3)
+        specifier: ^27.2.10
+        version: 27.2.10(typescript@6.0.3)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -4254,8 +4254,9 @@ packages:
       typescript:
         optional: true
 
-  i18next@26.7.2:
-    resolution: {integrity: sha512-RsOY3BeaCDdkk52NeJSFAXELQ2rQXBO/tOub6L8ue2ICPfR/FRDWDOfEDg4xMPd1SqO5goVYQ6i72qWEUB/PPw==}
+  i18next@27.2.10:
+    resolution: {integrity: sha512-v2hQPOZ4yvfhK5CNyXevVjneTX85rDxgTKSV96tftmp89yrF1MEFIDV0i6jYKEnzR3lnWDe62HktDFy6624/UQ==}
+    engines: {node: '>=22'}
     peerDependencies:
       typescript: ^5 || ^6 || ^7
     peerDependenciesMeta:
@@ -9653,7 +9654,7 @@ snapshots:
     optionalDependencies:
       typescript: 5.9.3
 
-  i18next@26.7.2(typescript@6.0.3):
+  i18next@27.2.10(typescript@6.0.3):
     optionalDependencies:
       typescript: 6.0.3
 
