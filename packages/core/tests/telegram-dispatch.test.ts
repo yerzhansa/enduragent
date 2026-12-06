@@ -83,6 +83,7 @@ interface StubAgent {
     peek: ReturnType<typeof vi.fn>;
     confirm: ReturnType<typeof vi.fn>;
     cancel: ReturnType<typeof vi.fn>;
+    clear: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -132,6 +133,7 @@ async function buildBot(opts?: {
       peek: vi.fn(() => undefined),
       confirm: vi.fn(),
       cancel: vi.fn(),
+      clear: vi.fn(),
     },
   };
 
@@ -292,6 +294,7 @@ function chartApprovals(document: WorkoutReviewDocument): WorkoutApprovalChannel
       kind: "completed",
       text: "Saved.",
     })),
+    discard: vi.fn<WorkoutApprovalChannel["discard"]>(async () => {}),
   };
 }
 
@@ -519,6 +522,60 @@ describe("confirmation callbacks", () => {
     });
   });
 
+  it("offers only a cancel button for a workout result that cannot be approved", async () => {
+    const token = "synthetic_dismissal_123456";
+    const approvals: WorkoutApprovalChannel = {
+      review: vi.fn<WorkoutApprovalChannel["review"]>(async () => ({
+        handle: "blocked-1",
+        text: "The calendar could not be verified.",
+        presentation: { kind: "text" },
+      })),
+      acknowledgeDelivery: vi.fn<WorkoutApprovalChannel["acknowledgeDelivery"]>(async () => ({
+        token,
+        kind: "dismiss",
+        prompt: "Cancel the remaining changes?",
+      })),
+      resolve: vi.fn<WorkoutApprovalChannel["resolve"]>(async () => ({
+        kind: "canceled",
+        text: "The remaining changes were canceled.",
+      })),
+      discard: vi.fn<WorkoutApprovalChannel["discard"]>(async () => {}),
+    };
+    const { bot, agent, drainPending } = await buildBot({ workoutApprovals: approvals });
+    agent.chat.mockResolvedValue({ text: "Here is where things stand." });
+    const ctx = makeCtx();
+    await getCommand(bot, "plan")(ctx);
+    await drainPending();
+    expect(ctx.reply).toHaveBeenLastCalledWith("Cancel the remaining changes?", {
+      reply_markup: {
+        inline_keyboard: [[{ text: "Cancel", callback_data: `wc:cancel:${token}` }]],
+      },
+    });
+  });
+
+  it("discards old workout and tool approvals once /start resets the conversation", async () => {
+    const approvals = chartApprovals(chartDocument());
+    const { bot, agent } = await buildBot({ workoutApprovals: approvals });
+    agent.resetSession.mockResolvedValue({ memoryFlushed: true });
+    await getCommand(bot, "start")(makeCtx());
+    expect(approvals.discard).toHaveBeenCalledWith({ chatId: "telegram:777" });
+    expect(agent.confirmations.clear).toHaveBeenCalledWith("telegram:777");
+    expect(vi.mocked(approvals.discard).mock.invocationCallOrder[0]).toBeGreaterThan(
+      agent.resetSession.mock.invocationCallOrder[0] ?? Infinity,
+    );
+  });
+
+  it("keeps workout and tool approvals when /start cannot reset the conversation", async () => {
+    const approvals = chartApprovals(chartDocument());
+    const { bot, agent } = await buildBot({ workoutApprovals: approvals });
+    agent.resetSession.mockRejectedValue(new Error("Session store unavailable"));
+    const ctx = makeCtx();
+    await getCommand(bot, "start")(ctx);
+    expect(approvals.discard).not.toHaveBeenCalled();
+    expect(agent.confirmations.clear).not.toHaveBeenCalled();
+    expect(String(ctx.reply.mock.calls.at(-1)?.[0])).toContain("Something went wrong resetting");
+  });
+
   it("delivers every workout review chunk before enabling one approval", async () => {
     const token = "synthetic_approval_123456";
     const reviewText = Array.from(
@@ -527,6 +584,7 @@ describe("confirmation callbacks", () => {
     ).join("\n");
     const ctx = makeCtx();
     const approvals: WorkoutApprovalChannel = {
+      discard: vi.fn(async () => {}),
       review: vi.fn<WorkoutApprovalChannel["review"]>(async () => ({
         handle: "review-1",
         text: reviewText,
@@ -693,6 +751,7 @@ describe("confirmation callbacks", () => {
     const escaped = "&lt;b&gt;ride&lt;/b&gt; **easy** [target](https://example.com)";
     const token = "synthetic_approval_123456";
     const approvals: WorkoutApprovalChannel = {
+      discard: vi.fn(async () => {}),
       review: vi.fn<WorkoutApprovalChannel["review"]>(async () => ({
         handle: "review-1",
         text,
@@ -719,6 +778,7 @@ describe("confirmation callbacks", () => {
 
   it("keeps workout approval inactive when a review chunk cannot be delivered", async () => {
     const approvals: WorkoutApprovalChannel = {
+      discard: vi.fn(async () => {}),
       review: vi.fn<WorkoutApprovalChannel["review"]>(async () => ({
         handle: "review-1",
         text: "Workout review",
@@ -747,6 +807,7 @@ describe("confirmation callbacks", () => {
     const token = "synthetic_approval_123456";
     const ctx = callbackCtx(`wc:approve:${token}`);
     const approvals: WorkoutApprovalChannel = {
+      discard: vi.fn(async () => {}),
       review: vi.fn(async () => null),
       acknowledgeDelivery: vi.fn<WorkoutApprovalChannel["acknowledgeDelivery"]>(async () => null),
       resolve: vi.fn<WorkoutApprovalChannel["resolve"]>(async () => {
@@ -868,6 +929,7 @@ describe("confirmation callbacks", () => {
 
   it("logs a failed keyboard cleanup on a workout approval tap and still delivers the outcome", async () => {
     const approvals: WorkoutApprovalChannel = {
+      discard: vi.fn(async () => {}),
       review: vi.fn(async () => null),
       acknowledgeDelivery: vi.fn<WorkoutApprovalChannel["acknowledgeDelivery"]>(async () => null),
       resolve: vi.fn<WorkoutApprovalChannel["resolve"]>(async () => ({
@@ -1089,6 +1151,7 @@ describe("retry transformer / classified errors / delivery split", () => {
     async (handle) => {
       const token = "synthetic_approval_123456";
       const approvals: WorkoutApprovalChannel = {
+        discard: vi.fn(async () => {}),
         review: vi.fn<WorkoutApprovalChannel["review"]>(async () => ({
           handle,
           text: "Saved workout content",
@@ -1137,6 +1200,7 @@ describe("retry transformer / classified errors / delivery split", () => {
 
   it("reports missing resend content when neither an answer nor a workout review exists", async () => {
     const approvals: WorkoutApprovalChannel = {
+      discard: vi.fn(async () => {}),
       review: vi.fn(async () => null),
       acknowledgeDelivery: vi.fn<WorkoutApprovalChannel["acknowledgeDelivery"]>(async () => null),
       resolve: vi.fn<WorkoutApprovalChannel["resolve"]>(async () => ({
@@ -1156,6 +1220,7 @@ describe("retry transformer / classified errors / delivery split", () => {
 
   it("reports a failed durable review resend without missing guidance or approval controls", async () => {
     const approvals: WorkoutApprovalChannel = {
+      discard: vi.fn(async () => {}),
       review: vi.fn<WorkoutApprovalChannel["review"]>(async () => ({
         handle: "review-1",
         text: "Saved workout content",

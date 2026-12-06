@@ -2982,8 +2982,10 @@
   "workouts": {
     "approval": {
       "applyPrompt": "Anvend alle gennemgåede ændringer?",
+      "dismissPrompt": "Annuller de resterende ændringer?",
       "retryPrompt": "Prøv de resterende ændringer igen?",
       "retryRemaining": "Prøv de resterende igen",
+      "terminalDismissPrompt": "Skriv {{cancel}} for at annullere eller en besked til coachen.",
       "terminalPrompt": "Skriv {{action}} for at anvende disse ændringer, {{cancel}} for at annullere eller en besked for at ændre forslaget."
     },
     "outcome": {
@@ -2997,7 +2999,7 @@
       "noAdditional": "Ingen yderligere ændringer blev anvendt.",
       "noChanges": "Ingen ændringer blev anvendt.",
       "pastProtected": "Tidligere træninger er beskyttet.",
-      "recoveredDeleteAbsent": "Træningen {{label}} mangler i intervals.icu, men svaret på sletningen blev ikke gemt. Dette er ikke en bekræftet sletning fra coachen. Nye forsøg er stadig deaktiveret.",
+      "recoveredDeleteAbsent": "Træningen {{label}} mangler i intervals.icu, men svaret på sletningen blev ikke gemt. Dette er ikke en bekræftet sletning fra coachen. Gennemgå det resterende arbejde, før du prøver igen.",
       "recoveredObserved": "Den ønskede træning findes, men det oprindelige svar blev ikke gemt. Gennemgå det resterende arbejde, før du prøver igen.",
       "recoveredStopped": "Udførelsen stoppede før det næste gemte forsøg. Gennemgå de resterende ændringer.",
       "recoveredUncertain": "Et svar fra kalenderen blev ikke gemt. Nye forsøg er deaktiveret, mens resultatet er usikkert. Det gemte resultat bliver kontrolleret ved genstart.",

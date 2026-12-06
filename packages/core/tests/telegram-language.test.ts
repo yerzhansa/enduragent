@@ -123,6 +123,7 @@ async function buildBot(env: NodeJS.ProcessEnv = {}, operations?: TelegramOperat
       status: "none",
     })),
     cancel: vi.fn<TelegramHostCapabilities["confirmations"]["cancel"]>(async () => "canceled"),
+    clear: vi.fn<TelegramHostCapabilities["confirmations"]["clear"]>(async () => {}),
   };
   const host: TelegramHostCapabilities = {
     language,

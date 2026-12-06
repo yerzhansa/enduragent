@@ -2982,8 +2982,10 @@
   "workouts": {
     "approval": {
       "applyPrompt": "Aplicar todas as alterações revisadas?",
+      "dismissPrompt": "Cancelar as alterações restantes?",
       "retryPrompt": "Tentar novamente as alterações restantes?",
       "retryRemaining": "Tentar os restantes novamente",
+      "terminalDismissPrompt": "Digite {{cancel}} para cancelar ou uma mensagem para o treinador.",
       "terminalPrompt": "Digite {{action}} para aplicar estas alterações, {{cancel}} para cancelar ou uma mensagem para modificar a proposta."
     },
     "outcome": {
@@ -2997,7 +2999,7 @@
       "noAdditional": "Nenhuma alteração adicional foi aplicada.",
       "noChanges": "Nenhuma alteração foi aplicada.",
       "pastProtected": "Os treinos passados estão protegidos.",
-      "recoveredDeleteAbsent": "O treino {{label}} está ausente do intervals.icu, mas a resposta à exclusão não foi registrada. Não é uma exclusão confirmada pelo treinador. Uma nova tentativa continua desativada.",
+      "recoveredDeleteAbsent": "O treino {{label}} está ausente do intervals.icu, mas a resposta à exclusão não foi registrada. Não é uma exclusão confirmada pelo treinador. Revise o trabalho restante antes de tentar novamente.",
       "recoveredObserved": "O treino desejado está presente, mas a resposta original não foi registrada. Revise o trabalho restante antes de tentar novamente.",
       "recoveredStopped": "A execução parou antes da próxima tentativa salva. Revise as alterações restantes.",
       "recoveredUncertain": "Uma resposta do calendário não foi registrada. Uma nova tentativa está desativada enquanto o resultado for incerto. O resultado salvo será verificado ao reiniciar.",

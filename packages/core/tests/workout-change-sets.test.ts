@@ -1459,7 +1459,7 @@ describe("durable workout change sets", () => {
       expect(fake.writes).toHaveLength(1);
       const restoredReview = await reopened.review({ chatId: "chat", language: "en" });
       if (failure === "lost") expect(restoredReview).toBeNull();
-      else expect(restoredReview?.handle).toBeNull();
+      else expect(restoredReview?.text).toContain("Retry is disabled");
       const next = await reopened.preparation.prepare({
         chatId: "chat",
         turnId: "new",
@@ -1475,15 +1475,9 @@ describe("durable workout change sets", () => {
     expect((await approve(service, control.token)).kind).toBe("uncertain");
     expect(fake.events.has(101)).toBe(false);
     await service.recover();
-    expect(
-      (
-        await service.preparation.prepare({
-          chatId: "chat",
-          turnId: "new",
-          preparation: { kind: "complete", changes: [add] },
-        })
-      ).kind,
-    ).toBe("refused");
+    const outcome = await service.review({ chatId: "chat", language: "en", redisplay: true });
+    expect(outcome?.text).toContain("(desired state observed; response not received)");
+    expect(outcome?.text).not.toContain("(confirmed)");
     expect(fake.writes).toHaveLength(1);
   });
   it("restores a pending token after restart and blocks a second writer", async () => {
@@ -1594,7 +1588,12 @@ describe("durable workout change sets", () => {
     };
     expect((await approve(service, control.token)).kind).toBe("blocked");
     expect(fake.writes).toEqual([]);
-    expect((await service.review({ chatId: "chat", language: "en" }))?.handle).toBeNull();
+    const notice = await service.review({ chatId: "chat", language: "en" });
+    if (!notice?.handle) throw new Error("Missing blocked notice");
+    const dismiss = await service.acknowledgeDelivery({ chatId: "chat", delivery: notice.handle });
+    expect(dismiss?.kind).toBe("dismiss");
+    expect((await approve(service, dismiss?.token ?? "")).kind).toBe("invalid-action");
+    expect(fake.writes).toEqual([]);
   });
   it("recovers the durable pre-write image after remote acceptance without repeating creation", async () => {
     const { service, fake, dataDir } = await setup();
@@ -1818,4 +1817,265 @@ describe("workout change set decisions for usage events", () => {
     await approve(service, retryControl.token, "retry-remaining");
     expect(decisions).toEqual([{ decision: "approved", workoutCount: 2 }]);
   });
+});
+
+async function savedRecord(dataDir: string) {
+  const root = join(dataDir, "workout-change-sets");
+  const accountDir = (await readdir(root)).find((entry) => entry !== "writer.lock");
+  if (!accountDir) throw new Error("Missing account directory");
+  const file = (await readdir(join(root, accountDir))).find((entry) => entry.endsWith(".json"));
+  if (!file) throw new Error("Missing saved change set");
+  const path = join(root, accountDir, file);
+  const record = JSON.parse(await readFile(path, "utf8")) as {
+    state: { kind: string; finished: unknown[] };
+  };
+  return { path, record };
+}
+async function cancel(service: WorkoutChangeSets, token: string) {
+  return service.resolve({ chatId: "chat", language: "en", action: { kind: "cancel", token } });
+}
+async function prepareComplete(service: WorkoutChangeSets, turnId: string) {
+  return service.preparation.prepare({
+    chatId: "chat",
+    turnId,
+    preparation: { kind: "complete", changes: [add] },
+  });
+}
+
+describe("workout change set recovery and escape paths", () => {
+  it("records an absent delete as observed after a lost response and frees the chat", async () => {
+    const { service, fake } = await setup();
+    const { control } = await prepare(service, [{ kind: "delete", eventId: 101 }]);
+    fake.fail("lost");
+    expect((await approve(service, control.token)).kind).toBe("uncertain");
+    expect(fake.events.has(101)).toBe(false);
+    await service.recover();
+    const outcome = await service.review({ chatId: "chat", language: "en", redisplay: true });
+    expect(outcome?.text).toContain("desired state observed; response not received");
+    expect(outcome?.text).toContain("All reviewed changes are complete");
+    expect((await prepareComplete(service, "new")).kind).toBe("prepared");
+    expect(fake.writes).toHaveLength(1);
+  });
+
+  it("offers the remaining work for retry after an absent delete is observed", async () => {
+    const { service, fake } = await setup();
+    const { control } = await prepare(service, [
+      { kind: "delete", eventId: 101 },
+      { ...add, name: "Second ride" },
+    ]);
+    fake.fail("lost");
+    expect((await approve(service, control.token)).kind).toBe("uncertain");
+    await service.recover();
+    const review = await service.review({ chatId: "chat", language: "en" });
+    if (!review || review.handle === null) throw new Error("Missing retry review");
+    expect(review.text).toContain("Review remaining work before retrying");
+    const retry = await service.acknowledgeDelivery({ chatId: "chat", delivery: review.handle });
+    expect(retry?.kind).toBe("retry");
+    expect((await approve(service, retry?.token ?? "", "retry-remaining")).kind).toBe("completed");
+    expect(fake.writes.map((write) => write.kind)).toEqual(["delete", "add"]);
+  });
+
+  it("offers only cancel for an unverifiable write and frees the chat once canceled", async () => {
+    const { service, fake, dataDir } = await setup();
+    const { control } = await prepare(service, [add]);
+    fake.fail("absent");
+    expect((await approve(service, control.token)).kind).toBe("uncertain");
+    await service.close();
+    const reopened = await openWorkoutChangeSets({ dataDir, client: fake.client, timezone: "UTC" });
+    services.push(reopened);
+    const review = await reopened.review({ chatId: "chat", language: "en" });
+    if (!review || review.handle === null) throw new Error("Missing uncertain notice");
+    expect(review.text).toContain("Retry is disabled");
+    const dismiss = await reopened.acknowledgeDelivery({ chatId: "chat", delivery: review.handle });
+    if (!dismiss) throw new Error("Missing cancel control");
+    expect(dismiss.kind).toBe("dismiss");
+    expect(await reopened.review({ chatId: "chat", language: "en" })).toBeNull();
+    expect((await approve(reopened, dismiss.token)).kind).toBe("invalid-action");
+    expect((await prepareComplete(reopened, "blocked-turn")).kind).toBe("refused");
+    expect((await cancel(reopened, dismiss.token)).kind).toBe("canceled");
+    expect((await cancel(reopened, dismiss.token)).kind).toBe("invalid-action");
+    expect((await prepareComplete(reopened, "fresh-turn")).kind).toBe("prepared");
+    expect(fake.writes).toHaveLength(1);
+  });
+
+  it("shows a blocked result once and offers only cancel", async () => {
+    const { service, fake } = await setup();
+    const { control } = await prepare(service, [add, { kind: "delete", eventId: 101 }]);
+    fake.events.delete(101);
+    expect((await approve(service, control.token)).kind).toBe("blocked");
+    const deliver = vi.fn(async () => {});
+    const controls = vi.fn(async (_control: unknown) => {});
+    const present = (redisplay = false) =>
+      deliverWorkoutReview({
+        approvals: service,
+        chatId: "chat",
+        language: "en",
+        redisplay,
+        deliver,
+        controls,
+      });
+    expect(await present()).toBe(true);
+    expect(await present()).toBe(false);
+    expect(await present()).toBe(false);
+    expect(deliver).toHaveBeenCalledOnce();
+    expect(controls).toHaveBeenCalledOnce();
+    const dismiss = controls.mock.calls[0]?.[0] as { kind: string; token: string };
+    expect(dismiss.kind).toBe("dismiss");
+    expect((await approve(service, dismiss.token)).kind).toBe("invalid-action");
+    expect((await cancel(service, dismiss.token)).kind).toBe("canceled");
+    expect(await present()).toBe(false);
+    expect(fake.writes).toEqual([]);
+  });
+
+  it("renews the cancel control when a blocked result is shown again", async () => {
+    const { service, fake } = await setup();
+    const { control } = await prepare(service, [add, { kind: "delete", eventId: 101 }]);
+    fake.events.delete(101);
+    expect((await approve(service, control.token)).kind).toBe("blocked");
+    const first = await service.review({ chatId: "chat", language: "en" });
+    if (!first?.handle) throw new Error("Missing blocked notice");
+    const stale = await service.acknowledgeDelivery({ chatId: "chat", delivery: first.handle });
+    const again = await service.review({ chatId: "chat", language: "en", redisplay: true });
+    if (!again?.handle || !stale) throw new Error("Missing redisplayed notice");
+    const renewed = await service.acknowledgeDelivery({ chatId: "chat", delivery: again.handle });
+    if (!renewed) throw new Error("Missing renewed cancel control");
+    expect((await cancel(service, stale.token)).kind).toBe("invalid-action");
+    expect((await cancel(service, renewed.token)).kind).toBe("canceled");
+    expect(fake.writes).toEqual([]);
+  });
+
+  it.each(["abandoned", "interrupted by a restart"] as const)(
+    "keeps the previous proposal and its control when a revision is %s",
+    async (ending) => {
+      const { service, fake, dataDir } = await setup();
+      const { control } = await prepare(service, [add, { ...add, name: "Second ride" }]);
+      const before = await pendingSet(service);
+      const first = before.changes[0];
+      if (!first) throw new Error("Missing first workout");
+      expect(
+        await service.preparation.prepare({
+          chatId: "chat",
+          turnId: "revision",
+          preparation: {
+            kind: "revise",
+            base: before.reference,
+            replacements: [{ id: first.id, change: { ...add, name: "Revised ride" } }],
+          },
+        }),
+      ).toMatchObject({ kind: "prepared" });
+      let current = service;
+      if (ending === "abandoned") {
+        await service.preparation.settleTurn({
+          chatId: "chat",
+          turnId: "revision",
+          outcome: "abandon",
+        });
+      } else {
+        await service.close();
+        current = await openWorkoutChangeSets({ dataDir, client: fake.client, timezone: "UTC" });
+        services.push(current);
+      }
+      expect(await pendingSet(current)).toEqual(before);
+      expect(await current.review({ chatId: "chat", language: "en" })).toBeNull();
+      expect((await approve(current, control.token)).kind).toBe("completed");
+      expect(fake.writes.map((write) => write.input?.name)).toEqual(["Easy ride", "Second ride"]);
+    },
+  );
+
+  it("starts a new set without receipts from an abandoned partial set", async () => {
+    const { service, fake, dataDir } = await setup();
+    const { control } = await prepare(service, [add, { ...add, name: "Second ride" }]);
+    fake.fail("reject", 2);
+    expect((await approve(service, control.token)).kind).toBe("partial");
+    const partial = await pendingSet(service);
+    expect(partial.completedCount).toBe(1);
+    await service.close();
+    const saved = await savedRecord(dataDir);
+    await writeFile(
+      saved.path,
+      JSON.stringify({
+        ...saved.record,
+        state: { kind: "abandoned", finished: saved.record.state.finished, delivery: null },
+      }),
+    );
+    const reopened = await openWorkoutChangeSets({ dataDir, client: fake.client, timezone: "UTC" });
+    services.push(reopened);
+    const fresh = await prepare(reopened, [{ ...add, name: "Fresh ride" }], "fresh-turn");
+    expect(fresh.review.text).not.toContain("Already completed");
+    const pending = await pendingSet(reopened);
+    expect(pending.completedCount).toBe(0);
+    expect(pending.reference.setId).not.toBe(partial.reference.setId);
+  });
+
+  it("completes a set that stopped between its final write and the completed record", async () => {
+    const { service, fake, dataDir } = await setup();
+    const { control } = await prepare(service, [add]);
+    expect((await approve(service, control.token)).kind).toBe("completed");
+    await service.close();
+    const saved = await savedRecord(dataDir);
+    await writeFile(
+      saved.path,
+      JSON.stringify({
+        ...saved.record,
+        state: {
+          kind: "preflighting",
+          pending: [],
+          finished: saved.record.state.finished,
+          context: [],
+          notice: { kind: "none" },
+        },
+      }),
+    );
+    const reopened = await openWorkoutChangeSets({ dataDir, client: fake.client, timezone: "UTC" });
+    services.push(reopened);
+    expect(await reopened.review({ chatId: "chat", language: "en" })).toBeNull();
+    const outcome = await reopened.review({ chatId: "chat", language: "en", redisplay: true });
+    expect(outcome?.text).toContain("All reviewed changes are complete");
+    expect(await reopened.preparation.readPending({ chatId: "chat" })).toEqual({ kind: "none" });
+    expect(fake.writes).toHaveLength(1);
+  });
+
+  it("keeps a partial retry in retry mode after the calendar changed before the retry", async () => {
+    const decisions: WorkoutChangeSetDecision[] = [];
+    const { service, fake } = await setup((decision) => decisions.push(decision));
+    const { control } = await prepare(service, [add, { kind: "delete", eventId: 101 }]);
+    fake.fail("reject", 2);
+    expect((await approve(service, control.token)).kind).toBe("partial");
+    fake.events.set(101, { ...base, movingTime: 5400 });
+    const review = await service.review({ chatId: "chat", language: "en" });
+    if (!review?.handle) throw new Error("Missing retry review");
+    const retry = await service.acknowledgeDelivery({ chatId: "chat", delivery: review.handle });
+    if (!retry) throw new Error("Missing retry control");
+    expect((await approve(service, retry.token, "retry-remaining")).kind).toBe("refresh-required");
+    const refreshed = await service.review({ chatId: "chat", language: "en" });
+    if (!refreshed?.handle) throw new Error("Missing refreshed review");
+    const next = await service.acknowledgeDelivery({ chatId: "chat", delivery: refreshed.handle });
+    if (!next) throw new Error("Missing refreshed control");
+    expect(next.kind).toBe("retry");
+    expect((await approve(service, next.token, "retry-remaining")).kind).toBe("completed");
+    expect(decisions).toEqual([{ decision: "approved", workoutCount: 2 }]);
+  });
+
+  it.each(["awaiting approval", "blocked"] as const)(
+    "discards a proposal that is %s when the conversation starts over",
+    async (stage) => {
+      const decisions: WorkoutChangeSetDecision[] = [];
+      const { service, fake } = await setup((decision) => decisions.push(decision));
+      const { control } = await prepare(service, [add, { kind: "delete", eventId: 101 }]);
+      if (stage === "blocked") {
+        fake.events.delete(101);
+        expect((await approve(service, control.token)).kind).toBe("blocked");
+      }
+      await service.discard({ chatId: "chat" });
+      await service.discard({ chatId: "chat" });
+      expect(await service.preparation.readPending({ chatId: "chat" })).toEqual({ kind: "none" });
+      expect(await service.review({ chatId: "chat", language: "en" })).toBeNull();
+      expect((await approve(service, control.token)).kind).toBe("invalid-action");
+      expect((await prepareComplete(service, "new-conversation")).kind).toBe("prepared");
+      expect(fake.writes).toEqual([]);
+      expect(decisions).toEqual(
+        stage === "blocked" ? [{ decision: "approved", workoutCount: 2 }] : [],
+      );
+    },
+  );
 });

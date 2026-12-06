@@ -2982,8 +2982,10 @@
   "workouts": {
     "approval": {
       "applyPrompt": "Appliquer toutes les modifications vérifiées ?",
+      "dismissPrompt": "Annuler les modifications restantes ?",
       "retryPrompt": "Réessayer les modifications restantes ?",
       "retryRemaining": "Réessayer les changements restants",
+      "terminalDismissPrompt": "Saisis {{cancel}} pour annuler ou un message pour le coach.",
       "terminalPrompt": "Saisissez {{action}} pour appliquer ces modifications, {{cancel}} pour annuler ou un message pour modifier la proposition."
     },
     "outcome": {
@@ -2997,7 +2999,7 @@
       "noAdditional": "Aucune modification supplémentaire n’a été appliquée.",
       "noChanges": "Aucune modification n’a été appliquée.",
       "pastProtected": "Les entraînements passés sont protégés.",
-      "recoveredDeleteAbsent": "L’entraînement {{label}} est absent d’intervals.icu, mais la réponse à la suppression n’a pas été enregistrée. Ce n’est pas une suppression confirmée du coach. Une nouvelle tentative reste désactivée.",
+      "recoveredDeleteAbsent": "L’entraînement {{label}} est absent d’intervals.icu, mais la réponse à la suppression n’a pas été enregistrée. Ce n’est pas une suppression confirmée du coach. Vérifiez le travail restant avant de réessayer.",
       "recoveredObserved": "L’entraînement souhaité est présent, mais la réponse initiale n’a pas été enregistrée. Vérifiez le travail restant avant de réessayer.",
       "recoveredStopped": "L’exécution s’est arrêtée avant la prochaine tentative enregistrée. Vérifiez les modifications restantes.",
       "recoveredUncertain": "Une réponse du calendrier n’a pas été enregistrée. Une nouvelle tentative est désactivée tant que le résultat reste incertain. Le résultat enregistré sera vérifié au redémarrage.",

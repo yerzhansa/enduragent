@@ -2982,8 +2982,10 @@
   "workouts": {
     "approval": {
       "applyPrompt": "Tillämpa alla granskade ändringar?",
+      "dismissPrompt": "Avbryta de återstående ändringarna?",
       "retryPrompt": "Försöka återstående ändringar igen?",
       "retryRemaining": "Försök återstående igen",
+      "terminalDismissPrompt": "Skriv {{cancel}} för att avbryta eller ett meddelande till coachen.",
       "terminalPrompt": "Skriv {{action}} för att tillämpa dessa ändringar, {{cancel}} för att avbryta eller ett meddelande för att ändra förslaget."
     },
     "outcome": {
@@ -2997,7 +2999,7 @@
       "noAdditional": "Inga ytterligare ändringar tillämpades.",
       "noChanges": "Inga ändringar tillämpades.",
       "pastProtected": "Tidigare träningspass är skyddade.",
-      "recoveredDeleteAbsent": "Träningspasset {{label}} saknas i intervals.icu, men svaret på borttagningen sparades inte. Detta är inte en bekräftad borttagning av coachen. Nya försök är fortfarande inaktiverade.",
+      "recoveredDeleteAbsent": "Träningspasset {{label}} saknas i intervals.icu, men svaret på borttagningen sparades inte. Detta är inte en bekräftad borttagning av coachen. Granska återstående arbete innan du försöker igen.",
       "recoveredObserved": "Det önskade träningspasset finns, men det ursprungliga svaret sparades inte. Granska återstående arbete innan du försöker igen.",
       "recoveredStopped": "Körningen stoppades före nästa sparade försök. Granska de återstående ändringarna.",
       "recoveredUncertain": "Ett kalendersvar sparades inte. Nya försök är inaktiverade så länge resultatet är osäkert. Det sparade resultatet kontrolleras vid omstart.",

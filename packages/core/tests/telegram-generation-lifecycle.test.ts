@@ -957,6 +957,7 @@ function makeRuntimeInput(): CreateTelegramChannelInput {
         peek: vi.fn(async () => undefined),
         confirm: vi.fn(),
         cancel: vi.fn(),
+        clear: vi.fn(async () => {}),
       },
       authorization: {
         isPrimaryOperator: vi.fn(async () => false),

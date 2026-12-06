@@ -2982,8 +2982,10 @@
   "workouts": {
     "approval": {
       "applyPrompt": "¿Aplicar todos los cambios revisados?",
+      "dismissPrompt": "¿Cancelar los cambios pendientes?",
       "retryPrompt": "¿Reintentar los cambios pendientes?",
       "retryRemaining": "Reintentar pendientes",
+      "terminalDismissPrompt": "Escribe {{cancel}} para cancelar o un mensaje para el entrenador.",
       "terminalPrompt": "Escribe {{action}} para aplicar estos cambios, {{cancel}} para cancelar o un mensaje para modificar la propuesta."
     },
     "outcome": {
@@ -2997,7 +2999,7 @@
       "noAdditional": "No se aplicó ningún cambio adicional.",
       "noChanges": "No se aplicó ningún cambio.",
       "pastProtected": "Los entrenamientos pasados están protegidos.",
-      "recoveredDeleteAbsent": "El entrenamiento {{label}} no está en intervals.icu, pero no se registró la respuesta a la eliminación. No es una eliminación confirmada del entrenador. El reintento sigue desactivado.",
+      "recoveredDeleteAbsent": "El entrenamiento {{label}} no está en intervals.icu, pero no se registró la respuesta a la eliminación. No es una eliminación confirmada del entrenador. Revisa el trabajo pendiente antes de reintentar.",
       "recoveredObserved": "El entrenamiento deseado está presente, pero no se registró la respuesta original. Revisa el trabajo pendiente antes de reintentar.",
       "recoveredStopped": "La ejecución se detuvo antes del siguiente intento guardado. Revisa los cambios pendientes.",
       "recoveredUncertain": "No se registró una respuesta del calendario. El reintento está desactivado mientras el resultado sea incierto. El resultado guardado se comprobará al reiniciar.",

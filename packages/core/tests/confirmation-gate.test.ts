@@ -193,6 +193,20 @@ describe("ConfirmationGate", () => {
     expect(gate.cancel("chat", nonce)).toBe("canceled");
     expect(gate.cancel("chat", nonce)).toBe("none");
   });
+
+  it("clears one chat's proposal so its old button runs nothing", async () => {
+    const gate = new ConfirmationGate();
+    const run = vi.fn(async () => true);
+    gate.propose("chat", "summary", run);
+    gate.propose("other chat", "other summary", run);
+    const stale = gate.peek("chat")!;
+    gate.clear("chat");
+    gate.clear("chat");
+    expect(gate.peek("chat")).toBeUndefined();
+    expect(await gate.confirm("chat", stale.nonce)).toEqual({ status: "none" });
+    expect(gate.peek("other chat")?.summary).toBe("other summary");
+    expect(run).not.toHaveBeenCalled();
+  });
 });
 
 describe("gateMutatingTool", () => {
@@ -380,6 +394,17 @@ describe("proposal summarizers and guard reuse", () => {
       block: { error: "NotFound", status: 404, message: "missing" },
     });
   });
+
+  it.each(["intervals_delete_workout", "intervals_update_workout"] as const)(
+    "blocks %s when the fetched event has no start date",
+    async (tool) => {
+      const fake = fakeIntervals(event({ startDateLocal: undefined }));
+      const summarize = createProposalSummarizers({ intervals: fake.client, tz: "UTC" })[tool]!;
+      await expect(summarize({ eventId: 42, changes: { name: "Renamed" } })).resolves.toEqual({
+        block: { error: "invalid_event" },
+      });
+    },
+  );
 
   it("re-fetches and re-guards when a confirmed delete runs", async () => {
     const fake = fakeIntervals();

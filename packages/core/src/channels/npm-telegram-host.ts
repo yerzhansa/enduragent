@@ -29,7 +29,7 @@ export interface CreateNpmTelegramHostInput {
   readonly workoutApprovals?: WorkoutApprovalChannel;
   readonly language: CoachLanguage;
   readonly binary: BinaryConfig;
-  readonly confirmations: Pick<ConfirmationGate, "peek" | "confirm" | "cancel">;
+  readonly confirmations: Pick<ConfirmationGate, "peek" | "confirm" | "cancel" | "clear">;
   readonly dataDir: string;
   readonly reference?: Pick<ReferenceServices, "loadLatest" | "runSync">;
   readonly shutdown: () => Promise<void>;
@@ -118,6 +118,7 @@ export function createNpmTelegramHost(input: CreateNpmTelegramHostInput): Telegr
       confirm: ({ chatId, nonce, phrasebook }) =>
         input.confirmations.confirm(chatId, nonce, phrasebook),
       cancel: async ({ chatId, nonce }) => input.confirmations.cancel(chatId, nonce),
+      clear: async ({ chatId }) => input.confirmations.clear(chatId),
     },
     ...(reference === undefined
       ? {}

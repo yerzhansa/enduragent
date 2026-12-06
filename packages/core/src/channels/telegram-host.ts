@@ -22,6 +22,7 @@ export interface TelegramConfirmationCapabilities {
     readonly chatId: string;
     readonly nonce: string;
   }): Promise<"canceled" | "mismatch" | "none">;
+  clear(request: { readonly chatId: string }): Promise<void>;
 }
 
 export interface TelegramOperationsCapabilities {

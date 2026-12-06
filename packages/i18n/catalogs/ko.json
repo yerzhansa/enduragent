@@ -2911,8 +2911,10 @@
   "workouts": {
     "approval": {
       "applyPrompt": "검토한 모든 변경 사항을 적용할까요?",
+      "dismissPrompt": "남은 변경 사항을 취소할까요?",
       "retryPrompt": "남은 변경 사항을 다시 시도할까요?",
       "retryRemaining": "남은 변경 다시 시도",
+      "terminalDismissPrompt": "취소하려면 {{cancel}}을 입력하세요. 코치에게 메시지를 보낼 수도 있습니다.",
       "terminalPrompt": "변경 사항을 적용하려면 {{action}}, 취소하려면 {{cancel}}을 입력하세요. 제안을 수정하려면 메시지를 보내세요."
     },
     "outcome": {
@@ -2926,7 +2928,7 @@
       "noAdditional": "추가 변경 사항이 적용되지 않았습니다.",
       "noChanges": "변경 사항이 적용되지 않았습니다.",
       "pastProtected": "과거 운동은 보호됩니다.",
-      "recoveredDeleteAbsent": "intervals.icu에 운동 {{label}}이(가) 없지만 삭제 응답이 기록되지 않았습니다. 코치의 삭제가 확인된 것은 아닙니다. 재시도는 계속 비활성화됩니다.",
+      "recoveredDeleteAbsent": "intervals.icu에 운동 {{label}}이(가) 없지만 삭제 응답이 기록되지 않았습니다. 코치의 삭제가 확인된 것은 아닙니다. 재시도하기 전에 남은 작업을 검토하세요.",
       "recoveredObserved": "원하는 운동이 있지만 원래 응답이 기록되지 않았습니다. 재시도하기 전에 남은 작업을 검토하세요.",
       "recoveredStopped": "다음에 저장된 시도 전에 실행이 중단되었습니다. 남은 변경 사항을 검토하세요.",
       "recoveredUncertain": "캘린더 응답이 기록되지 않았습니다. 결과가 불확실한 동안에는 재시도할 수 없습니다. 저장된 결과는 재시작 시 확인됩니다.",

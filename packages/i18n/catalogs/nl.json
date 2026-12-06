@@ -2982,8 +2982,10 @@
   "workouts": {
     "approval": {
       "applyPrompt": "Alle gecontroleerde wijzigingen toepassen?",
+      "dismissPrompt": "Resterende wijzigingen annuleren?",
       "retryPrompt": "Resterende wijzigingen opnieuw proberen?",
       "retryRemaining": "Resterende opnieuw proberen",
+      "terminalDismissPrompt": "Typ {{cancel}} om te annuleren of een bericht voor de coach.",
       "terminalPrompt": "Typ {{action}} om deze wijzigingen toe te passen, {{cancel}} om te annuleren of een bericht om het voorstel aan te passen."
     },
     "outcome": {
@@ -2997,7 +2999,7 @@
       "noAdditional": "Er zijn geen extra wijzigingen toegepast.",
       "noChanges": "Er zijn geen wijzigingen toegepast.",
       "pastProtected": "Trainingen uit het verleden zijn beschermd.",
-      "recoveredDeleteAbsent": "De training {{label}} ontbreekt in intervals.icu, maar het antwoord op de verwijdering is niet opgeslagen. Dit is geen bevestigde verwijdering door de coach. Opnieuw proberen blijft uitgeschakeld.",
+      "recoveredDeleteAbsent": "De training {{label}} ontbreekt in intervals.icu, maar het antwoord op de verwijdering is niet opgeslagen. Dit is geen bevestigde verwijdering door de coach. Controleer het resterende werk voordat je opnieuw probeert.",
       "recoveredObserved": "De gewenste training is aanwezig, maar het oorspronkelijke antwoord is niet opgeslagen. Controleer het resterende werk voordat je opnieuw probeert.",
       "recoveredStopped": "De uitvoering stopte vóór de volgende opgeslagen poging. Controleer de resterende wijzigingen.",
       "recoveredUncertain": "Een antwoord van de kalender is niet opgeslagen. Opnieuw proberen is uitgeschakeld zolang het resultaat onzeker is. Het opgeslagen resultaat wordt bij het herstarten gecontroleerd.",

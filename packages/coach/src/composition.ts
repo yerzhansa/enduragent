@@ -168,7 +168,7 @@ export interface LocalCoachComposition {
   readonly engine: CoachEngine;
   readonly operations: LocalCoachOperations;
   readonly spendMeter: SpendMeterService;
-  readonly confirmations: Pick<ConfirmationGate, "peek" | "confirm" | "cancel">;
+  readonly confirmations: Pick<ConfirmationGate, "peek" | "confirm" | "cancel" | "clear">;
   startInitialRefresh(): Promise<void>;
   close(): Promise<void>;
 }

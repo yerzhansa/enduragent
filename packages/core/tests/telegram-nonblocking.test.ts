@@ -115,6 +115,7 @@ async function buildBot(opts?: { reference?: StubReference }): Promise<BuildBotR
       peek: vi.fn(),
       confirm: vi.fn(),
       cancel: vi.fn(),
+      clear: vi.fn(),
     },
     dataDir,
     ...(opts?.reference === undefined ? {} : { reference: opts.reference as never }),

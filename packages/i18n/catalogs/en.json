@@ -2982,8 +2982,10 @@
   "workouts": {
     "approval": {
       "applyPrompt": "Apply all reviewed changes?",
+      "dismissPrompt": "Cancel the remaining changes?",
       "retryPrompt": "Retry remaining changes?",
       "retryRemaining": "Retry remaining",
+      "terminalDismissPrompt": "Type {{cancel}} to cancel, or a message for the coach.",
       "terminalPrompt": "Type {{action}} to apply these changes, {{cancel}} to cancel, or a message to revise the proposal."
     },
     "outcome": {
@@ -2997,7 +2999,7 @@
       "noAdditional": "No additional changes were applied.",
       "noChanges": "No changes were applied.",
       "pastProtected": "Past workouts are protected.",
-      "recoveredDeleteAbsent": "The workout {{label}} is absent from intervals.icu, but the delete response was not recorded. This is not a confirmed coach deletion. Retry remains disabled.",
+      "recoveredDeleteAbsent": "The workout {{label}} is absent from intervals.icu, but the delete response was not recorded. This is not a confirmed coach deletion. Review remaining work before retrying.",
       "recoveredObserved": "The desired workout is present, but the original response was not recorded. Review remaining work before retrying.",
       "recoveredStopped": "Execution stopped before the next saved attempt. Review the remaining changes.",
       "recoveredUncertain": "A calendar response was not recorded. Retry is disabled while the result is uncertain. The saved result will be checked on restart.",

@@ -42,7 +42,7 @@ export interface ReviewDelivery {
 }
 export interface ArmedControl {
   readonly token: string;
-  readonly kind: "approval" | "retry";
+  readonly kind: "approval" | "retry" | "dismiss";
   readonly prompt: string;
 }
 export type Action = {
@@ -77,6 +77,7 @@ export interface WorkoutChangeSets {
     readonly action: Action;
     readonly language: string;
   }): Promise<Outcome>;
+  discard(input: { readonly chatId: string }): Promise<void>;
   recover(): Promise<void>;
   close(): Promise<void>;
 }
@@ -115,6 +116,19 @@ export async function openWorkoutChangeSets(input: {
     const next = { ...record, state };
     await store.save(next);
     return next;
+  }
+  function rollback(
+    record: Record,
+    state: Extract<Record["state"], { kind: "staged" | "incomplete" }>,
+  ): Record {
+    const settledTurns = [...record.settledTurns, state.turnId];
+    return state.prior === undefined
+      ? {
+          ...record,
+          settledTurns,
+          state: { kind: "abandoned", finished: state.finished, delivery: randomUUID() },
+        }
+      : { ...record, settledTurns, revision: state.prior.revision, state: state.prior.state };
   }
   function future(date: string): void {
     if (date < today(input.timezone))
@@ -199,6 +213,8 @@ export async function openWorkoutChangeSets(input: {
           attempting: change,
           attemptId,
           notice,
+          delivery: randomUUID(),
+          tokenDigest: null,
         });
         return {
           kind: "uncertain",
@@ -239,22 +255,26 @@ export async function openWorkoutChangeSets(input: {
     for (const record of store.records.values()) {
       const state = record.state;
       if (state.kind === "staged" || state.kind === "incomplete") {
-        await save(
-          { ...record, settledTurns: [...record.settledTurns, state.turnId] },
-          { kind: "abandoned", finished: state.finished, delivery: randomUUID() },
-        );
+        await store.save(rollback(record, state));
       } else if (state.kind === "preflighting") {
-        await save(record, {
-          ...state,
-          kind: "retry-ready",
-          delivery: randomUUID(),
-          notice: { kind: "recoveredStopped" },
-        });
+        await save(
+          record,
+          state.pending.length === 0
+            ? { kind: "completed", finished: state.finished }
+            : {
+                ...state,
+                kind: "retry-ready",
+                delivery: randomUUID(),
+                notice: { kind: "recoveredStopped" },
+              },
+        );
       } else if (state.kind === "executing" || state.kind === "uncertain") {
         const uncertain = {
           ...state,
           kind: "uncertain" as const,
           notice: { kind: "recoveredUncertain" as const },
+          delivery: randomUUID(),
+          tokenDigest: null,
         };
         await save(record, uncertain);
         const change = state.attempting;
@@ -283,11 +303,7 @@ export async function openWorkoutChangeSets(input: {
           }
           if (change.kind === "delete") {
             const observed = await input.client.events.get(change.reviewed.eventId);
-            if (!observed.ok && observed.error.kind === "NotFound")
-              await save(record, {
-                ...uncertain,
-                notice: { kind: "recoveredDeleteAbsent", change },
-              });
+            if (!observed.ok && observed.error.kind === "NotFound") found = change.reviewed.eventId;
           }
           if (found !== undefined) {
             const finished = [
@@ -303,7 +319,10 @@ export async function openWorkoutChangeSets(input: {
                     pending: state.pending,
                     finished,
                     context: state.context,
-                    notice: { kind: "recoveredObserved" },
+                    notice:
+                      change.kind === "delete"
+                        ? { kind: "recoveredDeleteAbsent", change }
+                        : { kind: "recoveredObserved" },
                     delivery: randomUUID(),
                   },
             );
@@ -390,6 +409,7 @@ export async function openWorkoutChangeSets(input: {
               kind: "incomplete",
               turnId: request.turnId,
               finished: previous.state.finished,
+              prior: previous.state.prior,
             });
             return {
               kind: "incomplete",
@@ -432,11 +452,9 @@ export async function openWorkoutChangeSets(input: {
                   "A proposal is already pending. Read it and use a targeted revision or explicit whole-set replacement.",
               };
             }
-            const retain =
-              previous !== undefined &&
-              previous.state.kind !== "completed" &&
-              previous.state.kind !== "canceled";
-            const finished = retain ? previous.state.finished : [];
+            const retain = previous !== undefined && active !== undefined;
+            const finished = retain ? active.finished : [];
+            const prior = retain ? { revision: previous.revision, state: active } : undefined;
             const record: Record = {
               version: 1,
               account,
@@ -444,7 +462,7 @@ export async function openWorkoutChangeSets(input: {
               setId: retain ? previous.setId : randomUUID(),
               revision: (previous?.revision ?? 0) + 1,
               settledTurns: previous?.settledTurns ?? [],
-              state: { kind: "incomplete", turnId: request.turnId, finished },
+              state: { kind: "incomplete", turnId: request.turnId, finished, prior },
             };
             if (preparation.kind === "incomplete") {
               await store.save(record);
@@ -464,6 +482,7 @@ export async function openWorkoutChangeSets(input: {
               finished,
               context,
               notice: prepared.notice,
+              prior,
             });
             return { kind: "prepared", changeCount: prepared.pending.length };
           } catch (error) {
@@ -486,20 +505,19 @@ export async function openWorkoutChangeSets(input: {
             state.turnId !== request.turnId
           )
             return;
-          const next = { ...record, settledTurns: [...record.settledTurns, request.turnId] };
-          await save(
-            next,
-            state.kind === "staged" && request.outcome === "commit"
-              ? {
-                  kind: "review-ready",
-                  pending: state.pending,
-                  finished: state.finished,
-                  context: state.context,
-                  notice: state.notice,
-                  delivery: randomUUID(),
-                }
-              : { kind: "abandoned", finished: state.finished, delivery: randomUUID() },
-          );
+          if (state.kind === "staged" && request.outcome === "commit")
+            await save(
+              { ...record, settledTurns: [...record.settledTurns, request.turnId] },
+              {
+                kind: "review-ready",
+                pending: state.pending,
+                finished: state.finished,
+                context: state.context,
+                notice: state.notice,
+                delivery: randomUUID(),
+              },
+            );
+          else await store.save(rollback(record, state));
         }),
     },
     review: (request) =>
@@ -514,12 +532,17 @@ export async function openWorkoutChangeSets(input: {
             text: `${successes(state.finished, book)}${book.say(state.kind === "completed" ? "workouts.outcome.complete" : "workouts.outcome.canceled")}`,
             presentation: { kind: "text" },
           };
-        if (state.kind === "uncertain" || state.kind === "blocked")
+        if (state.kind === "uncertain" || state.kind === "blocked") {
+          if (state.delivery === null && !request.redisplay) return null;
+          const delivery = state.delivery ?? randomUUID();
+          if (state.delivery === null)
+            await save(record, { ...state, delivery, tokenDigest: null });
           return {
-            handle: null,
+            handle: delivery,
             text: `${successes(state.finished, book)}${renderNotice(state.notice, book)}`,
             presentation: { kind: "text" },
           };
+        }
         if (state.kind === "abandoned") {
           if (state.delivery === null && !request.redisplay) return null;
           return {
@@ -560,6 +583,14 @@ export async function openWorkoutChangeSets(input: {
           return null;
         }
         if (
+          (record?.state.kind === "blocked" || record?.state.kind === "uncertain") &&
+          record.state.delivery === request.delivery
+        ) {
+          const token = randomBytes(24).toString("base64url");
+          await save(record, { ...record.state, delivery: null, tokenDigest: digest(token) });
+          return { token, kind: "dismiss", prompt: book.say("workouts.approval.dismissPrompt") };
+        }
+        if (
           !record ||
           (record.state.kind !== "review-ready" && record.state.kind !== "retry-ready") ||
           record.state.delivery !== request.delivery
@@ -590,6 +621,17 @@ export async function openWorkoutChangeSets(input: {
       serial(async () => {
         const book = await workoutPhrasebook(request.language);
         const record = store.records.get(request.chatId);
+        if (
+          (record?.state.kind === "blocked" || record?.state.kind === "uncertain") &&
+          record.state.tokenDigest === digest(request.action.token) &&
+          request.action.kind === "cancel"
+        ) {
+          await save(record, { kind: "canceled", finished: record.state.finished });
+          return {
+            kind: "canceled",
+            text: `${successes(record.state.finished, book)}${book.say("workouts.outcome.canceled")}`,
+          };
+        }
         if (
           !record ||
           record.state.kind !== "awaiting-approval" ||
@@ -651,6 +693,8 @@ export async function openWorkoutChangeSets(input: {
             finished: state.finished,
             context: state.context,
             notice,
+            delivery: randomUUID(),
+            tokenDigest: null,
           });
           return {
             kind: "blocked",
@@ -660,7 +704,11 @@ export async function openWorkoutChangeSets(input: {
         if (checked.changed) {
           await save(
             { ...claimed, revision: claimed.revision + 1 },
-            { kind: "review-ready", ...checked.payload, delivery: randomUUID() },
+            {
+              kind: state.mode === "retry" ? "retry-ready" : "review-ready",
+              ...checked.payload,
+              delivery: randomUUID(),
+            },
           );
           return {
             kind: "refresh-required",
@@ -668,6 +716,18 @@ export async function openWorkoutChangeSets(input: {
           };
         }
         return execute(claimed, checked.payload, book);
+      }),
+    discard: (request) =>
+      serial(async () => {
+        const record = store.records.get(request.chatId);
+        if (
+          record !== undefined &&
+          (record.state.kind === "review-ready" ||
+            record.state.kind === "retry-ready" ||
+            record.state.kind === "awaiting-approval" ||
+            record.state.kind === "blocked")
+        )
+          await save(record, { kind: "canceled", finished: record.state.finished });
       }),
     recover: () => serial(recoverRecords),
     async close() {

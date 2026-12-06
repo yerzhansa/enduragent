@@ -87,6 +87,7 @@ function createDesktopTelegramHost(
       confirm: ({ chatId, nonce, phrasebook }) =>
         input.lifecycle.confirmations.confirm(chatId, nonce, phrasebook),
       cancel: async ({ chatId, nonce }) => input.lifecycle.confirmations.cancel(chatId, nonce),
+      clear: async ({ chatId }) => input.lifecycle.confirmations.clear(chatId),
     },
     invocations: {
       reserve: (chatId) => input.invocations.reserve({ key: chatId }),

@@ -3124,8 +3124,10 @@
   "workouts": {
     "approval": {
       "applyPrompt": "Zastosować wszystkie sprawdzone zmiany?",
+      "dismissPrompt": "Anulować pozostałe zmiany?",
       "retryPrompt": "Ponowić pozostałe zmiany?",
       "retryRemaining": "Ponów pozostałe",
+      "terminalDismissPrompt": "Wpisz {{cancel}}, aby anulować, lub wiadomość do trenera.",
       "terminalPrompt": "Wpisz {{action}}, aby zastosować zmiany, {{cancel}}, aby anulować, lub wiadomość, aby zmodyfikować propozycję."
     },
     "outcome": {
@@ -3139,7 +3141,7 @@
       "noAdditional": "Nie zastosowano żadnych dodatkowych zmian.",
       "noChanges": "Nie zastosowano żadnych zmian.",
       "pastProtected": "Minione treningi są chronione.",
-      "recoveredDeleteAbsent": "Treningu {{label}} nie ma w intervals.icu, ale odpowiedź na usunięcie nie została zapisana. To nie jest potwierdzone usunięcie przez trenera. Ponawianie pozostaje wyłączone.",
+      "recoveredDeleteAbsent": "Treningu {{label}} nie ma w intervals.icu, ale odpowiedź na usunięcie nie została zapisana. To nie jest potwierdzone usunięcie przez trenera. Sprawdź pozostałą pracę przed ponowieniem.",
       "recoveredObserved": "Żądany trening jest obecny, ale pierwotna odpowiedź nie została zapisana. Sprawdź pozostałą pracę przed ponowieniem.",
       "recoveredStopped": "Wykonywanie zatrzymało się przed kolejną zapisaną próbą. Sprawdź pozostałe zmiany.",
       "recoveredUncertain": "Odpowiedź kalendarza nie została zapisana. Ponawianie jest wyłączone, dopóki wynik pozostaje niepewny. Zapisany wynik zostanie sprawdzony po ponownym uruchomieniu.",

@@ -130,7 +130,7 @@ async function createTestTelegramBot(
     readonly resetSession: unknown;
     readonly hasSession: unknown;
     readonly getAthleteState: unknown;
-    readonly confirmations?: { peek: unknown; confirm: unknown; cancel: unknown };
+    readonly confirmations?: { peek: unknown; confirm: unknown; cancel: unknown; clear: unknown };
   },
   reference?: object,
   webhookPolicy: "delete-before-polling" | "preserve" = "delete-before-polling",
@@ -147,6 +147,7 @@ async function createTestTelegramBot(
     peek: vi.fn(),
     confirm: vi.fn(),
     cancel: vi.fn(),
+    clear: vi.fn(),
   };
   return createTelegramBot({
     token: "FAKE_TOKEN",
@@ -285,7 +286,7 @@ describe("createTelegramBot — Garmin attribution carriage", () => {
       resetSession: vi.fn(),
       hasSession: vi.fn(async () => ({ hasSession: true })),
       getAthleteState: vi.fn(),
-      confirmations: { peek: vi.fn(), confirm: vi.fn(), cancel: vi.fn() },
+      confirmations: { peek: vi.fn(), confirm: vi.fn(), cancel: vi.fn(), clear: vi.fn() },
     };
     vi.spyOn(console, "error").mockImplementation(() => {});
     saveAllowedSenders(dataDir, () => ({
@@ -331,7 +332,7 @@ describe("createTelegramBot — Garmin attribution carriage", () => {
       resetSession: vi.fn(),
       hasSession: vi.fn(),
       getAthleteState: vi.fn(),
-      confirmations: { peek: vi.fn(), confirm: vi.fn(), cancel: vi.fn() },
+      confirmations: { peek: vi.fn(), confirm: vi.fn(), cancel: vi.fn(), clear: vi.fn() },
     };
     const reference = {
       runSync: vi.fn(),
@@ -558,7 +559,7 @@ describe("createTelegramBot — startup diagnostic + no security broadcast", () 
       resetSession: vi.fn(),
       hasSession: vi.fn(),
       getAthleteState: vi.fn(),
-      confirmations: { peek: vi.fn(), confirm: vi.fn(), cancel: vi.fn() },
+      confirmations: { peek: vi.fn(), confirm: vi.fn(), cancel: vi.fn(), clear: vi.fn() },
     };
 
     const [{ createTelegramBot }, { createNpmTelegramHost }] = await Promise.all([
