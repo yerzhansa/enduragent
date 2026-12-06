@@ -143,6 +143,26 @@ describe("coach timeline repository", () => {
     expect(await repository.readNewestModelEntryOfKind("decision-requested", 3)).toBeUndefined();
   });
 
+  it("reads the newest entry of a kind whose id starts with a prefix", async () => {
+    const card = (id: string, kind: "card" | "card-resolved" = "card") =>
+      draft(id, 1_000, { kind, displayJson: "{}", modelJson: null, modelTokens: 0 });
+    await repository.insertEntries([
+      card("card:sync-problem:100"),
+      card("card:sync-problem:100:resolved", "card-resolved"),
+      card("card:sync-problem:200"),
+      card("card:sync-problemx:300"),
+      card("card:sync-problem;400"),
+    ]);
+    expect((await repository.readNewestWithIdPrefix("card", "card:sync-problem:"))?.id).toBe(
+      "card:sync-problem:200",
+    );
+    expect(
+      (await repository.readNewestWithIdPrefix("card-resolved", "card:sync-problem:"))?.id,
+    ).toBe("card:sync-problem:100:resolved");
+    expect(await repository.readNewestWithIdPrefix("card", "card:week-review:")).toBeUndefined();
+    await expect(repository.readNewestWithIdPrefix("card", "")).rejects.toThrow("id_prefix");
+  });
+
   it("refuses an entry whose model tokens have no model content", async () => {
     await expect(
       repository.insertEntries([draft("bad", 1, { modelJson: null, modelTokens: 4 })]),
@@ -225,6 +245,106 @@ describe("coach timeline repository", () => {
     expect(await repository.countVisibleEntries()).toBe(0);
     const [seq] = await repository.insertEntries([draft("e3", 2_000)]);
     expect(seq).toBe(3);
+  });
+
+  function episode(firstSeq: number, lastSeq: number) {
+    return {
+      firstSeq,
+      lastSeq,
+      firstDay: "1998-03-02",
+      lastDay: "1998-03-02",
+      kind: "summary" as const,
+      text: `Episode ${firstSeq}-${lastSeq}.`,
+      textTokens: 5,
+      tokensBefore: 40,
+      model: "stub-model",
+      promptVersion: 1,
+      createdAtMs: 7,
+    };
+  }
+
+  it("restarts the episode chain at the new origin when an erase cuts through an episode", async () => {
+    await repository.insertEntries(
+      Array.from({ length: 9 }, (_, index) => draft(`e${index + 1}`, 100 * (index + 1))),
+    );
+    await repository.writeContextState({ originSeq: 1, flushedThroughSeq: 8, updatedAtMs: 1 });
+    expect(await repository.commitEpisode(episode(1, 3), 3)).toBe("committed");
+    expect(await repository.commitEpisode(episode(4, 6), 3)).toBe("committed");
+    expect(await repository.commitEpisode(episode(7, 8), 2)).toBe("committed");
+    const erasure = await repository.recordErasure({
+      beforeMs: 450,
+      scope: "older-than-90-days",
+      erasedAtMs: 9,
+    });
+
+    const result = await repository.transaction(() => repository.erase(erasure));
+
+    expect(result).toMatchObject({ deletedEntries: 4, deletedEpisodes: 3 });
+    expect(result.state?.originSeq).toBe(5);
+    expect(await repository.readNewestEpisodes(5)).toEqual([]);
+    expect(await repository.commitEpisode(episode(5, 6), 2)).toBe("committed");
+  });
+
+  it("keeps the episodes after an erase that ends exactly where one starts", async () => {
+    await repository.insertEntries(
+      Array.from({ length: 6 }, (_, index) => draft(`e${index + 1}`, 100 * (index + 1))),
+    );
+    await repository.writeContextState({ originSeq: 1, flushedThroughSeq: 6, updatedAtMs: 1 });
+    expect(await repository.commitEpisode(episode(1, 3), 3)).toBe("committed");
+    expect(await repository.commitEpisode(episode(4, 5), 2)).toBe("committed");
+    const erasure = await repository.recordErasure({
+      beforeMs: 350,
+      scope: "older-than-90-days",
+      erasedAtMs: 9,
+    });
+
+    const result = await repository.transaction(() => repository.erase(erasure));
+
+    expect(result).toMatchObject({ deletedEntries: 3, deletedEpisodes: 1 });
+    expect((await repository.readNewestEpisodes(5)).map((row) => row.firstSeq)).toEqual([4]);
+  });
+
+  it("commits contiguous episodes once and refuses a gap, a repeat or a changed range", async () => {
+    await repository.insertEntries([
+      draft("e1", 100),
+      draft("e2", 200, { modelJson: null, modelTokens: 0 }),
+      draft("e3", 300),
+      draft("e4", 400),
+      draft("e5", 500),
+    ]);
+    await repository.writeContextState({ originSeq: 1, flushedThroughSeq: 0, updatedAtMs: 1 });
+    expect(await repository.commitEpisode(episode(2, 3), 1)).toBe("stale");
+    expect(await repository.commitEpisode(episode(1, 3), 3)).toBe("stale");
+    expect(await repository.commitEpisode(episode(1, 3), 2)).toBe("committed");
+    expect(await repository.commitEpisode(episode(1, 3), 2)).toBe("stale");
+    expect(await repository.commitEpisode(episode(5, 5), 1)).toBe("stale");
+    expect(await repository.commitEpisode(episode(4, 5), 2)).toBe("committed");
+    expect((await repository.readNewestEpisodes(5)).map((row) => row.firstSeq)).toEqual([4, 1]);
+    expect((await repository.readNewestEpisodes(1)).map((row) => row.firstSeq)).toEqual([4]);
+  });
+
+  it("reads every entry kind in a seq range", async () => {
+    await repository.insertEntries([
+      draft("e1", 100),
+      draft("b", 150, { kind: "legacy-boundary", modelJson: null, modelTokens: 0 }),
+      draft("e2", 200, { source: "migrated", modelJson: null, modelTokens: 0 }),
+      draft("e3", 300),
+    ]);
+    expect((await repository.readEntriesInRange(2, 3)).map((entry) => entry.id)).toEqual([
+      "b",
+      "e2",
+    ]);
+  });
+
+  it("only ever moves the flush watermark forward", async () => {
+    await repository.writeContextState({ originSeq: 4, flushedThroughSeq: 3, updatedAtMs: 1 });
+    await repository.advanceFlushWatermark(9, 20);
+    await repository.advanceFlushWatermark(6, 30);
+    expect(await repository.readContextState()).toEqual({
+      originSeq: 4,
+      flushedThroughSeq: 9,
+      updatedAtMs: 20,
+    });
   });
 
   it("records migration attempts without content", async () => {

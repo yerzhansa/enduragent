@@ -10,6 +10,7 @@ import {
 } from "@enduragent/kernel/planning";
 import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
 import { todayInTZ } from "@enduragent/engine/sport";
+import type { CoachCards } from "./coach-timeline/cards.js";
 import { changeDetail, keepChange, putBackChange } from "./plan-calendar-changes.js";
 import { approveChange } from "./plan-change-kept-edits.js";
 import { lifeHappenedTap } from "./life-happened-tap.js";
@@ -33,6 +34,7 @@ import { readStartFtp } from "./plan-start-ftp.js";
 import { NO_RIDE_FILE, type RideFilePort } from "./ride-file-icu.js";
 import { rideFileLaps } from "./ride-file-laps.js";
 import { rideFileStreams } from "./ride-file-streams.js";
+import { createRideDebriefs } from "./proactive-cards/ride-debrief.js";
 import { settledWithin } from "./settled-within.js";
 
 const SEND_AGAIN_WAIT_MS = 20_000;
@@ -69,11 +71,12 @@ export function createPlanCalendarOperations(
     readonly changed: () => Promise<void>;
     readonly drainIdle: () => Promise<void>;
     readonly coachText?: RideVerdictModel;
+    readonly cards?: CoachCards;
     readonly logger?: { warn(event: string): void };
     readonly ftp?: PlanCalendarFtpParts;
     readonly refreshFtp?: () => Promise<void>;
   },
-): PlanCalendarOperations {
+): PlanCalendarOperations & { afterSync(): Promise<void> } {
   const mirror = createPlanCalendarMirrorRepository(deps.store);
   const athleteId = () => deps.ftp?.athleteId() ?? null;
   const rideFtp = createRideFtpReader({
@@ -95,10 +98,22 @@ export function createPlanCalendarOperations(
   const file = deps.calendar.rideFile ?? NO_RIDE_FILE;
   const laps = rideFileLaps({ store: deps.store, file, now: deps.now, logger: deps.logger });
   const streams = rideFileStreams({ store: deps.store, file, now: deps.now });
-  const review = createPlanCalendarReview({ ...deps, rideFtp, laps, streams });
+  const cards = deps.cards;
+  const debriefs =
+    cards === undefined
+      ? undefined
+      : createRideDebriefs({ ...deps, rideFtp, cards, review: () => review });
+  const review = createPlanCalendarReview({
+    ...deps,
+    rideFtp,
+    laps,
+    streams,
+    ...(debriefs === undefined ? {} : { verdictKept: debriefs.posted }),
+  });
   const describer = () =>
     readPlanWorkoutDescriber({ store: deps.store, athleteId: ftp.athleteId() });
   return {
+    afterSync: async () => debriefs?.afterSync(),
     async "plan.calendar"(raw) {
       const request = PlanCalendarRpcParamsSchema.parse(raw);
       switch (request.action) {

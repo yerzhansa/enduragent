@@ -1,5 +1,7 @@
 import type { IpcRenderer } from "electron";
 import {
+  AnswerCoachCardRpcParamsSchema,
+  AnswerCoachCardRpcResultSchema,
   ConversationHistoryRpcResultSchema,
   ConversationHistoryScopeSchema,
   ConversationMigrationRpcResultSchema,
@@ -12,6 +14,7 @@ import {
   SearchTimelineRpcResultSchema,
 } from "@enduragent/coach-contract";
 import {
+  DESKTOP_ANSWER_COACH_CARD_CHANNEL,
   DESKTOP_CONVERSATION_HISTORY_CHANNEL,
   DESKTOP_CONVERSATION_MIGRATION_CHANNEL,
   DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL,
@@ -46,6 +49,14 @@ export function createTimelineBridge(ipcRenderer: Pick<IpcRenderer, "invoke">) {
       return parsedResult(
         ListTimelineDaysRpcResultSchema,
         await ipcRenderer.invoke(DESKTOP_TIMELINE_DAYS_CHANNEL, request),
+      );
+    },
+    answerCoachCard: async (input: unknown, ...args: unknown[]) => {
+      requireZeroArguments(args);
+      const request = parsedResult(AnswerCoachCardRpcParamsSchema, input);
+      return parsedResult(
+        AnswerCoachCardRpcResultSchema,
+        await ipcRenderer.invoke(DESKTOP_ANSWER_COACH_CARD_CHANNEL, request),
       );
     },
     getConversationHistory: async (...args: unknown[]) => {

@@ -16,6 +16,9 @@ interface EnduragentAuth {
   listTimelineDays(
     input: import("@enduragent/coach-contract").ListTimelineDaysRpcParams,
   ): Promise<import("@enduragent/coach-contract").ListTimelineDaysRpcResult>;
+  answerCoachCard(
+    input: import("@enduragent/coach-contract").AnswerCoachCardRpcParams,
+  ): Promise<import("@enduragent/coach-contract").AnswerCoachCardRpcResult>;
   getConversationHistory(): Promise<
     import("@enduragent/coach-contract").ConversationHistoryRpcResult
   >;

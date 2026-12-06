@@ -2087,6 +2087,102 @@
       "reviewDraft": "Tarkista luonnos",
       "showContext": "Näytä harjoittelun taustatiedot",
       "title": "Valmentaja"
+    },
+    "card": {
+      "answerFailed": "Vastaustasi ei voitu tallentaa. Yritä uudelleen.",
+      "duration": {
+        "hoursCompact": "{{hours}} h",
+        "hoursMinutes": "{{hours}} h {{minutes}} min",
+        "hoursMinutesCompact": "{{hours}} h {{minutes}}",
+        "minutes": "{{minutes}} min"
+      },
+      "rideDebrief": {
+        "eyebrow": "Lenkin yhteenveto · {{time}}",
+        "untitled": "Lenkki",
+        "load": "Kuorma",
+        "intensity": "Intensiteetti",
+        "averagePower": "Keskiteho",
+        "averageHeartRate": "Keskisyke",
+        "open": "Avaa suoritusten tarkastelu"
+      },
+      "morningCheck": {
+        "eyebrow": "Aamutarkistus · {{time}}",
+        "title": "{{workout}} tänään: {{duration}}",
+        "titleNoDuration": "{{workout}} tänään",
+        "hrv": "HRV",
+        "hrvValue": "{{ms}} ms · {{change}}",
+        "hrvMs": "{{ms}} ms",
+        "sleep": "Uni",
+        "form": "Kunto",
+        "restingHeartRate": "Leposyke",
+        "fallback": "Tältä näytät tänä aamuna.",
+        "rideAsPlanned": "Aja suunnitellusti",
+        "makeItEasier": "Kevennä",
+        "receipt": "Ajetaan suunnitellusti · {{workout}}, {{duration}}",
+        "receiptNoDuration": "Ajetaan suunnitellusti · {{workout}}",
+        "easierAsk": "Voitko keventää tämänpäiväistä harjoitusta {{workout}}?",
+        "easierSleepHrv": "Nukuin {{sleep}}, ja HRV:ni on {{percent}} % tavallista alempi.",
+        "easierSleep": "Nukuin {{sleep}}.",
+        "easierHrv": "HRV:ni on {{percent}} % tavallista alempi.",
+        "collapsed": "Aamutarkistus · {{day}}"
+      },
+      "workoutChange": {
+        "eyebrow": "Harjoitusmuutos · tarvitsee hyväksyntäsi",
+        "title": "{{day}}: {{workout}} on nyt {{duration}}",
+        "row": "{{date}} · {{workout}}",
+        "difference": "{{before}} → {{after}}",
+        "intervals": "Menee intervals.icu-palveluun, kun hyväksyt, joten pyörätietokoneesi saa sen.",
+        "approve": "Hyväksy",
+        "notNow": "Ei nyt",
+        "approved": "Hyväksytty · {{workout}} ({{day}}) on {{duration}} intervals.icu-palvelussa",
+        "approvedLocal": "Hyväksytty · {{workout}} ({{day}}) on {{duration}}",
+        "notApplied": "Ei otettu käyttöön · {{workout}} ({{day}}) pysyy {{duration}}"
+      },
+      "dayWorkout": "{{day}} · {{workout}}",
+      "workoutCount": "{{done}}/{{counted}} tehty",
+      "workoutDuration": "{{workout}}, {{duration}}",
+      "missedWorkout": {
+        "eyebrow": "Väliin jäänyt harjoitus · {{time}}",
+        "title": "Eilen: {{workouts}}",
+        "thisWeek": "Tämä viikko",
+        "next": "Seuraava harjoitus",
+        "body": "Sille ei synkronoitu lenkkiä. Valitse, mitä teet, niin valmentaja sovittaa loppuviikon.",
+        "bodyMany": "Niille ei synkronoitu lenkkejä. Valitse, mitä teet, niin valmentaja sovittaa loppuviikon.",
+        "moveIt": "Siirrä",
+        "dropIt": "Jätä pois",
+        "swapIt": "Vaihda",
+        "moveDraft": "Voitko siirtää eilisen harjoituksen {{workout}} toiselle päivälle tällä viikolla?",
+        "dropDraft": "Jätetään eilinen harjoitus {{workout}} pois. Pitääkö loppuviikkoa muuttaa?",
+        "swapDraft": "Voitko vaihtaa eilisen harjoituksen {{workout}} johonkin, joka sopii tälle viikolle paremmin?",
+        "collapsed": "Väliin jäänyt harjoitus · {{day}}"
+      },
+      "weekReview": {
+        "eyebrow": "Viikkokatsaus · {{time}}",
+        "workouts": "Harjoitukset",
+        "time": "Aika",
+        "timeValue": "{{done}}/{{planned}}",
+        "load": "Kuorma",
+        "form": "Kunto",
+        "formValue": "{{first}} → {{last}}",
+        "nextWeek": "Seuraava viikko",
+        "fallback": "Tältä viikkosi näytti.",
+        "openCalendar": "Avaa kalenteri",
+        "askAboutNextWeek": "Kysy seuraavasta viikosta",
+        "askDraft": "Miten minun kannattaa lähestyä seuraavaa viikkoa?"
+      },
+      "syncProblem": {
+        "eyebrow": "Synkronointiongelma · {{time}}",
+        "titleRejected": "intervals.icu ei enää hyväksy kirjautumistasi",
+        "titleNotSyncing": "intervals.icu ei ole synkronoinut {{day}} jälkeen",
+        "lastGoodSync": "Viimeisin onnistunut synkronointi",
+        "lastGoodSyncValue": "{{day}}, {{time}}",
+        "waiting": "Odottaa",
+        "waitingValue": "Uudet lenkit, hyvinvointi",
+        "body": "Uusia lenkkejä ja hyvinvointitietoja ei tule, joten lenkkien yhteenvedot ja aamutarkistukset odottavat myös.",
+        "signInAgain": "Kirjaudu uudelleen",
+        "syncNow": "Synkronoi nyt",
+        "receipt": "intervals.icu synkronoi taas · {{time}}"
+      }
     }
   },
   "plan": {

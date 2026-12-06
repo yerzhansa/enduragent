@@ -48,6 +48,7 @@ describe("engine scaffold", () => {
       "ClaudeCliConfigError",
       "ClaudeWorkingAreaError",
       "CodexAgentConfigError",
+      "ConversationCompactionScheduler",
       "DATE_KEY_RE",
       "EMPTY_PROVENANCE",
       "FENCE_TOKEN_REPLACEMENT",
@@ -80,6 +81,7 @@ describe("engine scaffold", () => {
       "codexAgentCacheReadSavingsUsd",
       "codexIdentityLine",
       "contentDigest",
+      "conversationMessages",
       "createAttachmentCapabilityResolver",
       "createClaudeWorkingArea",
       "createCoachEngine",
@@ -130,6 +132,7 @@ describe("engine scaffold", () => {
       "validateWorkoutCreationDate",
       "warnOrphanSections",
       "withSessionLock",
+      "withToolResultsAdjacent",
       "wrapAthleteContextFence",
     ]);
   });

@@ -4,8 +4,8 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createRequire } from "node:module";
 import {
+  AnswerCoachCardRpcResultSchema,
   ConversationHistoryRpcResultSchema,
   ConversationMigrationRpcResultSchema,
   DeleteConversationHistoryRpcResultSchema,
@@ -42,6 +42,7 @@ import { DESKTOP_RENDERER_URL } from "../../src/main/constants.js";
 import { BACKGROUND_AT_LOGIN_PREFERENCE_DIRECTORY_NAME } from "../../src/main/login-item.js";
 import { SESSION_TIMEZONE_PIN_FILE_NAME } from "../../src/main/session-timezone-contract.js";
 import { desktopFixtureLaunchArgs } from "./desktop-fixture-launch-args.js";
+import { resolveElectronBinary } from "../../scripts/electron-binary.js";
 
 export interface DesktopFixtureScript {
   readonly onRequest: (request: unknown) => readonly string[] | Promise<readonly string[]>;
@@ -93,7 +94,6 @@ interface ScriptRequest {
   readonly params: unknown;
 }
 
-const require = createRequire(import.meta.url);
 const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const DESKTOP_FIXTURE_LAUNCH_TIMEOUT_MS = 45_000;
 const disabledTelegramSnapshot: TelegramControlSnapshot = {
@@ -478,6 +478,11 @@ export async function launchDesktopFixture(input: {
         finalFrame(await invoke("listTimelineDays", request)),
       );
     },
+    async answerCoachCard(request) {
+      return AnswerCoachCardRpcResultSchema.parse(
+        finalFrame(await invoke("answerCoachCard", request)),
+      );
+    },
     async configureRuntime(request) {
       return finalFrame(await invoke("configureRuntime", request)) as Awaited<
         ReturnType<CoachOperations["configureRuntime"]>
@@ -695,7 +700,7 @@ export async function launchDesktopFixture(input: {
   });
   const executable =
     input.applicationBundle === undefined
-      ? (input.executable ?? (require("electron") as string))
+      ? (input.executable ?? resolveElectronBinary())
       : "/usr/bin/open";
   const applicationArgs =
     input.applicationBundle === undefined

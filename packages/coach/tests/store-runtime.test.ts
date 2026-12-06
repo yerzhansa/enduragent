@@ -8,10 +8,13 @@ import {
 } from "@enduragent/core";
 import type { ReferenceCaptureManifest } from "@enduragent/kernel/reference/capture";
 import type { ProducedLocalBundle } from "@enduragent/kernel/reference/local-bundle";
-import type { SqlReadStore } from "@enduragent/kernel/store";
+import { runMigrations, type SqlReadStore } from "@enduragent/kernel/store";
+import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
+import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import type { CaptureReport, LaneReport, RowDrop } from "@enduragent/sync-intervals-icu";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ReferenceCaptureRunError, ReplacedCaptureNotReplayableError } from "../src/capture.js";
+import { seedSession } from "./helpers/training-seed.js";
 import {
   createStoreRuntime,
   STORE_REFRESH_INTERVAL_MS,
@@ -183,6 +186,31 @@ describe("StoreRuntime read-only store", () => {
       runtime.athleteData.listActivities({ start: "1998-07-01", end: "1998-07-18" }),
     ).resolves.toMatchObject({ ok: false, error: "store_read_unavailable" });
     expect(openReadonlyStore).not.toHaveBeenCalled();
+  });
+
+  it("lists each stored ride's recorded load by activity id", async () => {
+    const store = openSqliteStorage(":memory:");
+    await runMigrations(store, MIGRATIONS);
+    await seedSession(store, "a".repeat(64), 19_980_716, 55.4);
+    await seedSession(store, "b".repeat(64), 19_980_717, null);
+    await seedSession(store, "c".repeat(64), 19_980_717, null, "running");
+    const { runtime } = await makeRuntime(config, undefined, store);
+
+    const listed = await runtime.athleteData.listActivities({
+      start: "1998-07-01",
+      end: "1998-07-18",
+    });
+    const loads = await runtime.athleteData.listActivityLoads?.({
+      start: "1998-07-01",
+      end: "1998-07-18",
+    });
+
+    expect(listed.ok && listed.value.map((row) => (row as { id: string }).id).sort()).toEqual([
+      "a".repeat(64),
+      "b".repeat(64),
+      "c".repeat(64),
+    ]);
+    expect(loads).toEqual(new Map([["a".repeat(64), 55.4]]));
   });
 });
 

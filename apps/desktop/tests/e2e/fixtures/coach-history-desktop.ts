@@ -2,14 +2,13 @@ import { createHash } from "node:crypto";
 import { copyFile, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
 import { desktopFixtureLaunchArgs } from "../../helpers/desktop-fixture-launch-args.js";
 import { recordScreencast } from "../../helpers/screencast.js";
+import { resolveElectronBinary } from "../../../scripts/electron-binary.js";
 
-const require = createRequire(import.meta.url);
 const desktopRoot = resolve(import.meta.dirname, "../../..");
 const repoRoot = resolve(desktopRoot, "../..");
 const RIDE = join(repoRoot, "packages/kernel-node/tests/fixtures/ingest/fallback-cycling.gpx");
@@ -226,7 +225,7 @@ export const test = base.extend<{ coachHistory: CoachHistoryDesktop } & CoachHis
     let stopScreencast: ((path: string) => Promise<void>) | undefined;
     try {
       application = await playwright._electron.launch({
-        executablePath: require("electron") as string,
+        executablePath: resolveElectronBinary(),
         args: [desktopRoot, ...desktopFixtureLaunchArgs(process.platform, process.env.CI)],
         cwd: desktopRoot,
         env: isolatedEnvironment(athleteHome, userData),

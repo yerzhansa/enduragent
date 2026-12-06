@@ -1,4 +1,10 @@
 import { z } from "zod";
+import {
+  AnswerCoachCardRpcParamsSchema,
+  TimelineCardEntrySchema,
+  TimelineCardResolvedEntrySchema,
+  type AnswerCoachCardRpcParams,
+} from "./coach-card.js";
 import { TranscriptPageEntrySchema } from "./transcript-page.js";
 import { TIMELINE_SEARCH_QUERY_MAX_CHARS } from "./timeline-search-text.js";
 
@@ -28,11 +34,18 @@ export const GetTimelinePageRpcParamsSchema = z
   .strict();
 export type GetTimelinePageRpcParams = z.infer<typeof GetTimelinePageRpcParamsSchema>;
 
+export const TimelinePageEntrySchema = z.discriminatedUnion("kind", [
+  ...TranscriptPageEntrySchema.options,
+  TimelineCardEntrySchema,
+  TimelineCardResolvedEntrySchema,
+]);
+export type TimelinePageEntry = z.infer<typeof TimelinePageEntrySchema>;
+
 export const TimelinePageItemSchema = z
   .object({
     seq: TimelineSeqSchema,
     localDay: TimelineLocalDaySchema,
-    entry: TranscriptPageEntrySchema,
+    entry: TimelinePageEntrySchema,
   })
   .strict();
 export type TimelinePageItem = z.infer<typeof TimelinePageItemSchema>;
@@ -167,6 +180,24 @@ export const ConversationHistoryRpcResultSchema = z
   .strict();
 export type ConversationHistoryRpcResult = z.infer<typeof ConversationHistoryRpcResultSchema>;
 
+export const AnswerCoachCardRpcResultSchema = z.discriminatedUnion("status", [
+  z
+    .object({
+      schemaVersion: z.literal(1),
+      status: z.literal("answered"),
+      item: TimelinePageItemSchema,
+    })
+    .strict(),
+  z
+    .object({
+      schemaVersion: z.literal(1),
+      status: z.literal("refused"),
+      reason: z.enum(["unknown-card", "change-not-closed"]),
+    })
+    .strict(),
+]);
+export type AnswerCoachCardRpcResult = z.infer<typeof AnswerCoachCardRpcResultSchema>;
+
 export const COACH_TIMELINE_RPC_METHOD_NAMES = [
   "getTimelinePage",
   "getConversationHistory",
@@ -175,6 +206,7 @@ export const COACH_TIMELINE_RPC_METHOD_NAMES = [
   "retryConversationMigration",
   "searchTimeline",
   "listTimelineDays",
+  "answerCoachCard",
 ] as const;
 
 export interface CoachTimelineOperations {
@@ -193,6 +225,7 @@ export interface CoachTimelineOperations {
   ): Promise<ConversationMigrationRpcResult>;
   searchTimeline(request: SearchTimelineRpcParams): Promise<SearchTimelineRpcResult>;
   listTimelineDays(request: ListTimelineDaysRpcParams): Promise<ListTimelineDaysRpcResult>;
+  answerCoachCard(request: AnswerCoachCardRpcParams): Promise<AnswerCoachCardRpcResult>;
 }
 
 export function coachTimelineRpcRegistry<Event extends z.ZodType>(eventSchema: Event) {
@@ -237,6 +270,12 @@ export function coachTimelineRpcRegistry<Event extends z.ZodType>(eventSchema: E
       wireName: "listTimelineDays",
       requestSchema: ListTimelineDaysRpcParamsSchema,
       responseSchema: ListTimelineDaysRpcResultSchema,
+      eventSchema,
+    },
+    answerCoachCard: {
+      wireName: "answerCoachCard",
+      requestSchema: AnswerCoachCardRpcParamsSchema,
+      responseSchema: AnswerCoachCardRpcResultSchema,
       eventSchema,
     },
   } as const;

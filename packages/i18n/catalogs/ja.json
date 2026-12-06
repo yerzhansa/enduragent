@@ -2056,6 +2056,102 @@
       "reviewDraft": "ドラフトを確認",
       "showContext": "トレーニング情報を表示",
       "title": "コーチ"
+    },
+    "card": {
+      "answerFailed": "回答を保存できませんでした。もう一度お試しください。",
+      "duration": {
+        "hoursCompact": "{{hours}}時間",
+        "hoursMinutes": "{{hours}}時間{{minutes}}分",
+        "hoursMinutesCompact": "{{hours}}時間{{minutes}}分",
+        "minutes": "{{minutes}}分"
+      },
+      "rideDebrief": {
+        "eyebrow": "ライドの振り返り · {{time}}",
+        "untitled": "ライド",
+        "load": "負荷",
+        "intensity": "強度",
+        "averagePower": "平均パワー",
+        "averageHeartRate": "平均心拍",
+        "open": "アクティビティの確認を開く"
+      },
+      "morningCheck": {
+        "eyebrow": "朝のチェック · {{time}}",
+        "title": "今日の{{workout}}: {{duration}}",
+        "titleNoDuration": "今日の{{workout}}",
+        "hrv": "HRV",
+        "hrvValue": "{{ms}} ms · {{change}}",
+        "hrvMs": "{{ms}} ms",
+        "sleep": "睡眠",
+        "form": "フォーム",
+        "restingHeartRate": "安静時心拍",
+        "fallback": "今朝のコンディションです。",
+        "rideAsPlanned": "予定どおり走る",
+        "makeItEasier": "軽くする",
+        "receipt": "予定どおり走ります · {{workout}}、{{duration}}",
+        "receiptNoDuration": "予定どおり走ります · {{workout}}",
+        "easierAsk": "今日の{{workout}}を軽くできますか?",
+        "easierSleepHrv": "睡眠は{{sleep}}で、HRVはいつもより{{percent}}%低いです。",
+        "easierSleep": "睡眠は{{sleep}}でした。",
+        "easierHrv": "HRVはいつもより{{percent}}%低いです。",
+        "collapsed": "朝のチェック · {{day}}"
+      },
+      "workoutChange": {
+        "eyebrow": "ワークアウトの変更 · 承認が必要",
+        "title": "{{day}}: {{workout}}が{{duration}}に",
+        "row": "{{date}} · {{workout}}",
+        "difference": "{{before}} → {{after}}",
+        "intervals": "承認するとintervals.icuに送られ、サイクルコンピューターに届きます。",
+        "approve": "承認",
+        "notNow": "今はしない",
+        "approved": "承認済み · {{day}}の{{workout}}はintervals.icuで{{duration}}です",
+        "approvedLocal": "承認済み · {{day}}の{{workout}}は{{duration}}です",
+        "notApplied": "適用されていません · {{day}}の{{workout}}は{{duration}}のままです"
+      },
+      "dayWorkout": "{{day}} · {{workout}}",
+      "workoutCount": "{{counted}}件中{{done}}件完了",
+      "workoutDuration": "{{workout}}、{{duration}}",
+      "missedWorkout": {
+        "eyebrow": "未実施のワークアウト · {{time}}",
+        "title": "昨日: {{workouts}}",
+        "thisWeek": "今週",
+        "next": "次のワークアウト",
+        "body": "このワークアウトのライドは同期されていません。どうするか選ぶと、コーチが今週の残りを調整します。",
+        "bodyMany": "これらのワークアウトのライドは同期されていません。どうするか選ぶと、コーチが今週の残りを調整します。",
+        "moveIt": "移動する",
+        "dropIt": "やめる",
+        "swapIt": "入れ替える",
+        "moveDraft": "昨日の{{workout}}を今週の別の日に移動できますか?",
+        "dropDraft": "昨日の{{workout}}はやめにしましょう。今週の残りを変える必要はありますか?",
+        "swapDraft": "昨日の{{workout}}を、今週にもっと合う内容に入れ替えられますか?",
+        "collapsed": "未実施のワークアウト · {{day}}"
+      },
+      "weekReview": {
+        "eyebrow": "週の振り返り · {{time}}",
+        "workouts": "ワークアウト",
+        "time": "時間",
+        "timeValue": "{{planned}}中{{done}}",
+        "load": "負荷",
+        "form": "フォーム",
+        "formValue": "{{first}} → {{last}}",
+        "nextWeek": "翌週",
+        "fallback": "今週の結果です。",
+        "openCalendar": "カレンダーを開く",
+        "askAboutNextWeek": "翌週について聞く",
+        "askDraft": "翌週はどう取り組めばいいですか?"
+      },
+      "syncProblem": {
+        "eyebrow": "同期の問題 · {{time}}",
+        "titleRejected": "intervals.icuがサインインを受け付けなくなりました",
+        "titleNotSyncing": "intervals.icuは{{day}}から同期していません",
+        "lastGoodSync": "最後に成功した同期",
+        "lastGoodSyncValue": "{{day}}、{{time}}",
+        "waiting": "待機中",
+        "waitingValue": "新しいライド、ウェルネス",
+        "body": "新しいライドとウェルネスのデータが届いていないため、ライドの振り返りと朝のチェックも待機しています。",
+        "signInAgain": "もう一度サインイン",
+        "syncNow": "今すぐ同期",
+        "receipt": "intervals.icuが再び同期しています · {{time}}"
+      }
     }
   },
   "plan": {

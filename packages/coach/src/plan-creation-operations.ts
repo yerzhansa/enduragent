@@ -16,7 +16,6 @@ import {
   type PlanChangeEventSource,
   type PlanCreationCardModel,
   type PlanCreationOperations,
-  type PlanCreationRacePriority,
   type PlanCreationSetRpcResult,
 } from "@enduragent/coach-contract";
 import { canonicalJson } from "@enduragent/kernel/archive";
@@ -32,6 +31,7 @@ import {
 import type { MigratorStore, SqlStore } from "@enduragent/kernel/store";
 import type { AuthoredIdentity } from "@enduragent/kernel-node/home";
 import { z } from "zod";
+import { withSyncedRaces, type GoalEventCandidateSource } from "./goal-event-candidate-source.js";
 import { planCreationActivation } from "./plan-creation-activation.js";
 import { planCreationCard, type PlanCreationCardContext } from "./plan-creation-card.js";
 import { buildPlanCreationDraft } from "./plan-creation-draft.js";
@@ -56,12 +56,6 @@ import {
 } from "./plan-library-operations.js";
 import { dateText } from "./plan-calendar-status.js";
 import { createUsualWeekSource, usualWeekWindow, type UsualWeekSource } from "./usual-week.js";
-
-export interface GoalEventCandidateSource {
-  read(): Promise<
-    readonly { name: string; date: string; priority: PlanCreationRacePriority | null }[]
-  >;
-}
 
 export interface PlanCreationHost extends PlanCreationOperations, PlanLibraryOperations {
   readCard(): Promise<PlanCreationCardModel | null>;
@@ -148,7 +142,7 @@ export function createPlanCreationOperations(input: {
   const readContext = async (): Promise<PlanCreationCardContext> => {
     const day = today();
     const weekStart = firstDay();
-    const [facts, week, window] = await Promise.all([
+    const [facts, week, window, races] = await Promise.all([
       ftpFacts?.read(),
       usualWeek.read(weekStart).catch(() => ({
         window: usualWeekWindow(day, weekStart),
@@ -156,6 +150,7 @@ export function createPlanCreationOperations(input: {
         history: null,
       })),
       calendarWindow(),
+      (async () => input.eventCandidates.read())().catch(() => []),
     ]);
     return {
       today: day,
@@ -164,6 +159,7 @@ export function createPlanCreationOperations(input: {
       history: week.history,
       usualWeek: week,
       calendarWindow: window,
+      races,
     };
   };
   const project = async (snapshot: PlanCreationSnapshot) =>
@@ -212,16 +208,17 @@ export function createPlanCreationOperations(input: {
     snapshot: PlanCreationSnapshot,
     context: PlanCreationCardContext,
   ): boolean => {
+    const seed = withSyncedRaces(snapshot.seed, context.races);
     switch (value.key) {
       case "goal":
         return (
-          resolveGoal(value.value, snapshot.seed) !== null &&
+          resolveGoal(value.value, seed) !== null &&
           (value.value.kind !== "event-manual" || value.value.date >= context.today)
         );
       case "overrides": {
         const { start, ftp } = value.value;
         const stored = readPlanCreationInputs(snapshot);
-        const eventDate = goalEventDate(stored.goal, snapshot.seed);
+        const eventDate = goalEventDate(stored.goal, seed);
         return (
           (start === undefined ||
             (start >= context.today && (eventDate === null || start <= eventDate))) &&
@@ -308,6 +305,7 @@ export function createPlanCreationOperations(input: {
           current === undefined && prior === undefined
             ? (await input.eventCandidates.read()).slice(0, 10).map((candidate) => ({
                 candidateId: input.identity.newUlid(),
+                ...(candidate.providerId === undefined ? {} : { providerId: candidate.providerId }),
                 name: candidate.name,
                 date: candidate.date,
                 ...(candidate.priority === null ? {} : { priority: candidate.priority }),
@@ -349,7 +347,7 @@ export function createPlanCreationOperations(input: {
           parsed.change,
           { goal, week: week.value, limits, overrides },
           draft,
-          goalEventDate(goal, snapshot.seed),
+          goalEventDate(goal, withSyncedRaces(snapshot.seed, context.races)),
         );
       });
     },
@@ -379,7 +377,7 @@ export function createPlanCreationOperations(input: {
                 limits: parsed.limits ?? stored.limits ?? { rules: [] },
                 overrides: stored.overrides,
               },
-              current.snapshot.seed,
+              withSyncedRaces(current.snapshot.seed, context.races),
               context,
             );
       if (build === null)
