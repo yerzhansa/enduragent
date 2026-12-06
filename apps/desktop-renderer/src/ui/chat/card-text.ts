@@ -5,6 +5,7 @@ import { usePlanDate } from "../plan-date";
 export interface CardText {
   readonly say: Phrasebook["say"];
   duration(seconds: number): string;
+  compactDuration(seconds: number): string;
   minutes(minutes: number): string;
   distance(metres: number): string;
   clock(ms: number): string;
@@ -15,7 +16,13 @@ export interface CardText {
   signed(value: number): string;
   signedPercent(value: number): string;
   weekday(dateKey: number): string;
+  shortWeekday(dateKey: number): string;
   weekdayDayMonth(dateKey: number): string;
+  list(values: readonly string[]): string;
+}
+
+export function dateKeyOf(localDay: string): number {
+  return Number(localDay.replaceAll("-", ""));
 }
 
 function civilDay(dateKey: number): string {
@@ -38,9 +45,21 @@ export function useCardText(): CardText {
           minutes: integer(rounded % 60),
         });
   };
+  const compactMinutes = (total: number): string => {
+    const rounded = Math.max(0, Math.round(total));
+    const hours = Math.floor(rounded / 60);
+    if (hours === 0) return say("chat.card.duration.minutes", { minutes: integer(rounded) });
+    return rounded % 60 === 0
+      ? say("chat.card.duration.hoursCompact", { hours: integer(hours) })
+      : say("chat.card.duration.hoursMinutesCompact", {
+          hours: integer(hours),
+          minutes: format.number(rounded % 60, { minimumIntegerDigits: 2 }),
+        });
+  };
   return {
     say,
     duration: (seconds) => minutes(seconds / 60),
+    compactDuration: (seconds) => compactMinutes(seconds / 60),
     minutes,
     distance: (metres) =>
       say("activity.review.stats.kilometres", {
@@ -61,7 +80,9 @@ export function useCardText(): CardText {
         maximumFractionDigits: 0,
       }),
     weekday: (dateKey) => planDate(civilDay(dateKey), { weekday: "long" }),
+    shortWeekday: (dateKey) => planDate(civilDay(dateKey), { weekday: "short" }),
     weekdayDayMonth: (dateKey) =>
       planDate(civilDay(dateKey), { weekday: "short", day: "numeric", month: "short" }),
+    list: (values) => format.list(values, { type: "conjunction" }),
   };
 }

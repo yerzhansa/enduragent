@@ -147,10 +147,12 @@ export async function openCoachTimeline(
   const cardWrites = createWriteHold();
   const cards: CoachCards = {
     has: coachCards.has,
+    openCard: coachCards.openCard,
     post: (cardId, card) =>
       cardWrites.write(async () => {
         if (isMigrated(await migrationState())) await coachCards.post(cardId, card);
       }),
+    resolve: (cardId, resolution) => cardWrites.write(() => coachCards.resolve(cardId, resolution)),
     answer: (request) => cardWrites.write(() => coachCards.answer(request)),
   };
   const lockPausingWriters = <T>(work: () => Promise<T>): Promise<T> => {
