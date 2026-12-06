@@ -3,6 +3,7 @@ import {
   COACH_TIMELINE_CHAT_ID,
   COACH_TIMELINE_ENTRY_KINDS,
   type CoachContextEpisode,
+  type CoachContextEpisodeCommit,
   type CoachContextEpisodeDraft,
   type CoachContextEpisodeKind,
   type CoachContextState,
@@ -206,6 +207,47 @@ export function createCoachTimelineRepository(store: CoachTimelineStore): CoachT
     );
   };
 
+  const dropEpisodesAfterGap = async (originSeq: number): Promise<number> => {
+    const oldest = await store.get(
+      "SELECT MIN(first_seq) AS seq FROM coach_context_episode WHERE chat_id = ?",
+      [COACH_TIMELINE_CHAT_ID],
+    );
+    if (oldest === undefined || oldest.seq === null) return 0;
+    const gap = await store.get(
+      "SELECT COUNT(*) AS count FROM coach_timeline_entry WHERE seq >= ? AND seq < ? AND model_json IS NOT NULL",
+      [originSeq, integer(oldest, "seq")],
+    );
+    if (gap === undefined || integer(gap, "count") === 0) return 0;
+    const episodes = await store.get(
+      "SELECT COUNT(*) AS count FROM coach_context_episode WHERE chat_id = ?",
+      [COACH_TIMELINE_CHAT_ID],
+    );
+    await store.run("DELETE FROM coach_context_episode WHERE chat_id = ?", [
+      COACH_TIMELINE_CHAT_ID,
+    ]);
+    return episodes === undefined ? 0 : integer(episodes, "count");
+  };
+
+  const insertEpisode = async (draft: CoachContextEpisodeDraft): Promise<void> => {
+    await store.run(
+      `INSERT INTO coach_context_episode (chat_id, first_seq, last_seq, first_day, last_day, kind, text, text_tokens, tokens_before, model, prompt_version, created_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        COACH_TIMELINE_CHAT_ID,
+        draft.firstSeq,
+        draft.lastSeq,
+        draft.firstDay,
+        draft.lastDay,
+        draft.kind,
+        draft.text,
+        draft.textTokens,
+        draft.tokensBefore,
+        draft.model,
+        draft.promptVersion,
+        draft.createdAtMs,
+      ],
+    );
+  };
+
   return {
     transaction: (work) => store.transaction(work),
 
@@ -362,24 +404,54 @@ export function createCoachTimelineRepository(store: CoachTimelineStore): CoachT
       return row === undefined ? undefined : episodeOf(row);
     },
 
-    async insertEpisode(draft: CoachContextEpisodeDraft) {
+    async readNewestEpisodes(limit) {
+      return (
+        await store.all(
+          `SELECT ${EPISODE_COLUMNS} FROM coach_context_episode WHERE chat_id = ? ORDER BY last_seq DESC LIMIT ?`,
+          [COACH_TIMELINE_CHAT_ID, limit],
+        )
+      ).map(episodeOf);
+    },
+
+    insertEpisode,
+
+    async readEntriesInRange(fromSeq, throughSeq) {
+      return readEntries("WHERE seq >= ? AND seq <= ? ORDER BY seq", [fromSeq, throughSeq]);
+    },
+
+    async advanceFlushWatermark(throughSeq, atMs) {
+      if (!Number.isSafeInteger(throughSeq) || throughSeq < 0 || !Number.isSafeInteger(atMs)) {
+        throw new CoachTimelineInvariantError("context_state");
+      }
       await store.run(
-        `INSERT INTO coach_context_episode (chat_id, first_seq, last_seq, first_day, last_day, kind, text, text_tokens, tokens_before, model, prompt_version, created_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          COACH_TIMELINE_CHAT_ID,
-          draft.firstSeq,
-          draft.lastSeq,
-          draft.firstDay,
-          draft.lastDay,
-          draft.kind,
-          draft.text,
-          draft.textTokens,
-          draft.tokensBefore,
-          draft.model,
-          draft.promptVersion,
-          draft.createdAtMs,
-        ],
+        "UPDATE coach_context_state SET flushed_through_seq = ?, updated_at_ms = ? WHERE chat_id = ? AND flushed_through_seq < ?",
+        [throughSeq, atMs, COACH_TIMELINE_CHAT_ID, throughSeq],
       );
+    },
+
+    async commitEpisode(draft, expectedModelEntries): Promise<CoachContextEpisodeCommit> {
+      return store.transaction(async () => {
+        const state = await readContextState();
+        if (state === undefined) return "stale";
+        const newest = await store.get(
+          "SELECT MAX(last_seq) AS seq FROM coach_context_episode WHERE chat_id = ?",
+          [COACH_TIMELINE_CHAT_ID],
+        );
+        const expectedFirstSeq =
+          newest === undefined || newest.seq === null
+            ? state.originSeq
+            : integer(newest, "seq") + 1;
+        if (draft.firstSeq !== expectedFirstSeq) return "stale";
+        const counted = await store.get(
+          "SELECT COUNT(*) AS count FROM coach_timeline_entry WHERE seq >= ? AND seq <= ? AND model_json IS NOT NULL",
+          [draft.firstSeq, draft.lastSeq],
+        );
+        if ((counted === undefined ? 0 : integer(counted, "count")) !== expectedModelEntries) {
+          return "stale";
+        }
+        await insertEpisode(draft);
+        return "committed";
+      });
     },
 
     async recordMigration(record) {
@@ -465,7 +537,8 @@ export function createCoachTimelineRepository(store: CoachTimelineStore): CoachT
         updatedAtMs: erasure.erasedAtMs,
       };
       await writeContextState(state);
-      return { deletedEntries, deletedEpisodes, state };
+      const unchained = await dropEpisodesAfterGap(originSeq);
+      return { deletedEntries, deletedEpisodes: deletedEpisodes + unchained, state };
     },
   };
 }

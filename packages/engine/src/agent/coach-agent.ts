@@ -88,24 +88,28 @@ import {
 } from "./token-utils.js";
 import { summarizeInStages, summarizeDroppedMessages } from "./compaction.js";
 import { persistCompactionSummary } from "./compaction-note.js";
+import { shouldRunMemoryFlush } from "./memory-flush.js";
+import { ChatMemoryFlusher } from "./chat-memory-flusher.js";
 import {
-  archiveMessagesAfter,
-  runMemoryFlush,
-  FLUSH_ZERO_WRITE_MIN_MESSAGES,
-  shouldRunMemoryFlush,
-} from "./memory-flush.js";
-import type { FlushScope, MemoryFlushOutcome, MemoryFlushTrigger } from "./memory-flush.js";
+  CONVERSATION_RULES,
+  createCompactionRunner,
+  withConversationRules,
+  withConversationTurn,
+  withLeadingSystemMessage,
+} from "./continuous-conversation.js";
+import { readConversationRequest, type ConversationContextPort } from "./conversation-context.js";
+import {
+  contextReadFailureReason,
+  createTrainingContextCache,
+  loadTrainingContextBlock,
+} from "./training-context.js";
 import { evaluateSessionFreshness, shouldDeferDailyReset } from "./session-freshness.js";
 import { LLM } from "../llm.js";
 import { createIntentTranslator, type IntentTranslationPort } from "../intent-translation.js";
 import { TurnUsageLedger, type TurnStatus } from "./turn-usage.js";
 import { createMemorySnapshot } from "../sport/memory-snapshot.js";
 import { resolveUserTimezone, appendCurrentTimeLine, todayInTZ } from "../sport/user-time.js";
-import {
-  ATHLETE_SNAPSHOT_FALLBACK,
-  AthleteSnapshotTimeoutError,
-  loadAthleteSnapshotBlock,
-} from "./athlete-snapshot.js";
+import { ATHLETE_SNAPSHOT_FALLBACK, loadAthleteSnapshotBlock } from "./athlete-snapshot.js";
 import { createTurnBudget, TurnBudgetExceededError, type TurnBudget } from "./turn-budget.js";
 import {
   TAINTED_BY_WRITES_MESSAGE,
@@ -150,7 +154,6 @@ const RATE_LIMIT_FALLBACK_BASE_MS = 5_000;
 const RATE_LIMIT_FALLBACK_MULTIPLIER = 2;
 const RATE_LIMIT_FALLBACK_MAX_MS = 30_000;
 const RATE_LIMIT_MAX_WAIT_MS = 120_000;
-const MAX_FLUSH_ATTEMPTS = 2;
 
 const REPLAY_UNSAFE_TOOL_NAMES = new Set([
   "intervals_create_strength_workout",
@@ -292,8 +295,8 @@ export class CoachAgent {
   private readonly planReferenceTool: Tool | undefined;
   private tz: string;
   private readonly excludedSectionNames: readonly string[];
-  private lastFlushMessageCount = new Map<string, number>();
-  private pendingFlushMessages = new Map<string, ModelMessage[]>();
+  private readonly flusher: ChatMemoryFlusher;
+  private readonly trainingContext = createTrainingContextCache();
   private readonly confirmationGate: boolean;
   private readonly workoutPreparation: WorkoutPreparationTurns | undefined;
   private readonly activeChatTurns = new Map<
@@ -331,6 +334,31 @@ export class CoachAgent {
     this.memory = ports.memory;
     this.chatStore = ports.chatStore;
     this.log = ports.logger;
+    const memorySections = getEffectiveSections(sport);
+    this.flusher = new ChatMemoryFlusher({
+      llm: this.flushLlm,
+      memory: this.memory,
+      memorySections,
+      tz: this.tz,
+      log: this.log,
+    });
+    const conversation = ports.chatStore.conversationContext;
+    conversation?.compaction.attach(
+      createCompactionRunner({
+        port: conversation,
+        flushLlm: this.flushLlm,
+        compactLlm: this.compactLlm,
+        compactModel: config.models.compact.model,
+        memory: this.memory,
+        memorySections,
+        tz: this.tz,
+        log: this.log,
+        contextWindowTokens: config.models.chat.contextWindowTokens,
+        budgetRatio: config.session.historyTokenBudgetRatio,
+        systemPrompt: async () =>
+          (await this.buildChatSystemPrompt(conversation.chatId, undefined)).systemPrompt,
+      }),
+    );
 
     const runtimePorts: SportRuntimePorts = {
       llm: this.llm,
@@ -475,15 +503,23 @@ export class CoachAgent {
       );
       return { systemPrompt, athleteSnapshot: undefined };
     }
-    const athleteSnapshot = await loadAthleteSnapshotBlock({
+    const continuous = this.continuousConversation(chatId) !== undefined;
+    const read = {
       reader: this.ports.platform.athleteData,
       today: todayInTZ(this.tz, new Date(this.ports.now())),
       sportTypes: this.sport.intervalsActivityTypes,
-      onError: (error) =>
+      onError: (error: unknown) =>
         this.log.warn("athlete_snapshot_read_failed", error, {
-          reason: error instanceof AthleteSnapshotTimeoutError ? "timeout" : "read",
+          reason: contextReadFailureReason(error),
         }),
-    });
+    };
+    const athleteSnapshot = continuous
+      ? await loadTrainingContextBlock({
+          ...read,
+          planning: this.ports.planningRead,
+          cache: this.trainingContext,
+        })
+      : await loadAthleteSnapshotBlock(read);
     const systemPrompt = buildSystemPrompt(
       this.sport,
       this.memory,
@@ -498,7 +534,23 @@ export class CoachAgent {
         planNone,
       },
     );
-    return { systemPrompt, athleteSnapshot };
+    return {
+      systemPrompt: continuous ? withConversationRules(systemPrompt) : systemPrompt,
+      athleteSnapshot,
+    };
+  }
+
+  private historyTokenBudget(systemPrompt: string): number {
+    return computeHistoryTokenBudget({
+      contextWindowTokens: this.config.models.chat.contextWindowTokens,
+      systemPrompt,
+      budgetRatio: this.config.session.historyTokenBudgetRatio,
+    });
+  }
+
+  private continuousConversation(chatId: string): ConversationContextPort | undefined {
+    const conversation = this.chatStore.conversationContext;
+    return conversation?.chatId === chatId ? conversation : undefined;
   }
 
   private templateHashForChat(chatId: string, tools: ToolSet): string {
@@ -507,10 +559,13 @@ export class CoachAgent {
       skills: chatId.startsWith("plan:") ? {} : this.sport.skills,
       ruleBlocks: chatId.startsWith("plan:")
         ? planCoachRuleBlocks()
-        : staticRuleBlocks(this.sport.sessionClusterGapMinutes, {
-            confirmationGate: this.confirmationGate,
-            workoutPreparation: this.workoutPreparation !== undefined,
-          }),
+        : [
+            ...staticRuleBlocks(this.sport.sessionClusterGapMinutes, {
+              confirmationGate: this.confirmationGate,
+              workoutPreparation: this.workoutPreparation !== undefined,
+            }),
+            ...(this.continuousConversation(chatId) === undefined ? [] : [CONVERSATION_RULES]),
+          ],
       toolSchemas: tools,
       model: this.config.models.chat.model,
     });
@@ -602,119 +657,9 @@ export class CoachAgent {
     );
   }
 
-  private async flushMemory(
-    messages: ModelMessage[],
-    trigger: MemoryFlushTrigger,
-    scope: FlushScope = {},
-  ): Promise<MemoryFlushOutcome> {
-    let lastError: unknown;
-    for (let attempt = 1; attempt <= MAX_FLUSH_ATTEMPTS; attempt++) {
-      try {
-        return await runMemoryFlush({
-          llm: this.flushLlm,
-          messages,
-          memory: this.memory,
-          memorySections: getEffectiveSections(this.sport),
-          tz: this.tz,
-          budget: scope.budget,
-          turnId: scope.turnId,
-        });
-      } catch (err) {
-        lastError = err;
-        console.warn(
-          JSON.stringify({
-            event: "memory_flush_failed",
-            trigger,
-            attempt,
-            maxAttempts: MAX_FLUSH_ATTEMPTS,
-            error: (err instanceof Error ? err.message : String(err)).slice(0, 200),
-          }),
-        );
-      }
-    }
-    throw lastError;
-  }
-
-  private unflushedMessages(chatId: string, history: ModelMessage[]): ModelMessage[] {
-    return history.slice(this.lastFlushMessageCount.get(chatId) ?? 0);
-  }
-
-  private markFlushed(chatId: string, messageCount: number): void {
-    this.pendingFlushMessages.delete(chatId);
-    this.lastFlushMessageCount.set(chatId, messageCount);
-  }
-
-  private deferUnflushed(chatId: string, history: ModelMessage[], messageCount: number): void {
-    const unflushed = this.unflushedMessages(chatId, history);
-    if (unflushed.length > 0) {
-      this.pendingFlushMessages.set(chatId, [
-        ...(this.pendingFlushMessages.get(chatId) ?? []),
-        ...unflushed,
-      ]);
-    }
-    this.lastFlushMessageCount.set(chatId, messageCount);
-  }
-
-  private async flushNewMessages(
-    chatId: string,
-    history: ModelMessage[],
-    trigger: MemoryFlushTrigger,
-    scope: FlushScope = {},
-    currentTurn: ModelMessage[] = [],
-  ): Promise<void> {
-    const window = [
-      ...(this.pendingFlushMessages.get(chatId) ?? []),
-      ...this.unflushedMessages(chatId, history),
-      ...currentTurn,
-    ];
-    if (window.length === 0) {
-      this.log.info("memory_flush_skipped", { trigger, reason: "no_new_messages" });
-      return;
-    }
-    await this.flushMemory(window, trigger, scope);
-    this.markFlushed(chatId, history.length);
-  }
-
   settle(chatId?: string): Promise<void> {
     if (chatId === undefined) return drainSessionLocks();
     return withSessionLock(chatId, async () => undefined);
-  }
-
-  private queueFlush(
-    chatId: string,
-    messages: ModelMessage[],
-    trigger: "stale-reset" | "soft-threshold",
-    turnId: string,
-    onFlushed?: () => void,
-  ): void {
-    void withSessionLock(chatId, async () => {
-      const window = [...(this.pendingFlushMessages.get(chatId) ?? []), ...messages];
-      if (window.length === 0) {
-        this.log.info("memory_flush_skipped", { trigger, reason: "no_new_messages" });
-        onFlushed?.();
-        return;
-      }
-      try {
-        const outcome = await this.flushMemory(window, trigger, { turnId });
-        const zeroWrite =
-          outcome.writes === 0 &&
-          outcome.ledgerAppends === 0 &&
-          window.length >= FLUSH_ZERO_WRITE_MIN_MESSAGES;
-        if (zeroWrite && trigger === "stale-reset") {
-          console.warn(
-            JSON.stringify({
-              event: "memory_flush_zero_write_retry",
-              messageCount: window.length,
-            }),
-          );
-          await this.flushMemory(window, trigger, { turnId });
-        }
-        this.pendingFlushMessages.delete(chatId);
-        onFlushed?.();
-      } catch (err) {
-        this.log.warn(`Queued ${trigger} memory flush failed`, err);
-      }
-    });
   }
 
   private compactionParams(budget: Pick<TurnBudget, "chargeGenerateCall">, turnId: string) {
@@ -788,7 +733,8 @@ export class CoachAgent {
   ): Promise<string> {
     const book = await this.english;
     const turnId = requestedTurnId ?? this.ports.randomId();
-    return withSessionLock(chatId, async () => {
+    const conversation = this.continuousConversation(chatId);
+    return withConversationTurn(conversation, chatId, async () => {
       const abortController = new AbortController();
       const activeTurn = { turnId, controller: abortController };
       this.activeChatTurns.set(chatId, activeTurn);
@@ -842,8 +788,7 @@ export class CoachAgent {
         emitEvent({ type: "turn-start", turnId, chatId });
         let compactions = 0;
         const turnBudget = createTurnBudget(this.ports.now);
-        let flushedThisTurn = false;
-        let userTurnFlushed = false;
+        let flushHandled = conversation !== undefined;
         let { messages: history, lastMessageTime } = await this.chatStore.load(chatId);
 
         const { fresh, reason } = evaluateSessionFreshness({
@@ -864,33 +809,16 @@ export class CoachAgent {
             boundaryAt,
             reason: "stale-reset",
           });
-          this.lastFlushMessageCount.delete(chatId);
+          this.flusher.forget(chatId);
           history = [];
           archivedAt = boundaryAt;
         }
 
-        let recoveryFlushQueued = false;
-        const unflushed = this.chatStore.loadUnflushedResetArchive(chatId);
-        const ramPending = this.pendingFlushMessages.get(chatId) ?? [];
-        if (unflushed !== null || ramPending.length > 0) {
-          const markDiskFlushed = (): void => {
-            if (unflushed !== null) {
-              this.chatStore.markResetArchiveFlushed(chatId, unflushed.archiveRef);
-            }
-          };
-          if (unflushed !== null && unflushed.messages.length === 0 && ramPending.length === 0) {
-            markDiskFlushed();
-          } else {
-            recoveryFlushQueued = true;
-            this.queueFlush(
-              chatId,
-              archiveMessagesAfter(ramPending, unflushed?.messages ?? []),
-              "stale-reset",
-              turnId,
-              markDiskFlushed,
-            );
-          }
-        }
+        const recoveryFlushQueued = this.flusher.recoverResetArchive(
+          chatId,
+          turnId,
+          this.chatStore,
+        );
 
         const { systemPrompt, athleteSnapshot } = await this.buildChatSystemPrompt(
           chatId,
@@ -905,24 +833,23 @@ export class CoachAgent {
           athleteSnapshot === undefined ? EMPTY_PROVENANCE : UNKNOWN_PROVENANCE,
         );
 
-        const budget = computeHistoryTokenBudget({
-          contextWindowTokens: this.config.models.chat.contextWindowTokens,
-          systemPrompt,
-          budgetRatio: this.config.session.historyTokenBudgetRatio,
-        });
-        const { kept, dropped, previousSummary, previousSummaryProvenance } = splitHistoryByBudget({
-          messages: history,
-          tokenBudget: budget,
-        });
+        const budget = this.historyTokenBudget(systemPrompt);
+        const { kept, dropped, previousSummary, previousSummaryProvenance } =
+          conversation === undefined
+            ? splitHistoryByBudget({ messages: history, tokenBudget: budget })
+            : await readConversationRequest(conversation, budget);
 
         let summaryMsg: ModelMessage | undefined;
         let requeued: ModelMessage[] = [];
-        if (dropped.length > 0 && this.chatStore.historyIsAppendOnly?.(chatId) !== true) {
+        if (dropped.length > 0) {
           let trimFlushFailed = false;
-          if (!flushedThisTurn) {
-            flushedThisTurn = true;
+          if (!flushHandled) {
+            flushHandled = true;
             try {
-              await this.flushNewMessages(chatId, history, "trim", { budget: turnBudget, turnId });
+              await this.flusher.flushNewMessages(chatId, history, "trim", {
+                budget: turnBudget,
+                turnId,
+              });
             } catch (err) {
               trimFlushFailed = true;
               this.log.warn(
@@ -948,7 +875,7 @@ export class CoachAgent {
             const compacted = [summaryMsg, ...requeued, ...kept];
             this.chatStore.archivePreCompact(chatId, { flushPending: trimFlushFailed });
             await this.chatStore.overwriteHistory(chatId, compacted);
-            this.deferUnflushed(chatId, history, compacted.length);
+            this.flusher.deferUnflushed(chatId, history, compacted.length);
           } catch (err) {
             this.log.warn("Dropped message summarization failed, retaining original messages", err);
             requeued = dropped;
@@ -971,18 +898,18 @@ export class CoachAgent {
           shouldRunMemoryFlush({
             estimatedTokens: estimateMessagesTokens(history),
             tokenBudget: budget,
-            lastFlushMessageCount: this.lastFlushMessageCount.get(chatId) ?? 0,
+            lastFlushMessageCount: this.flusher.flushedMessageCount(chatId),
             currentMessageCount: history.length,
           })
         ) {
-          if (!flushedThisTurn && !recoveryFlushQueued) {
-            flushedThisTurn = true;
-            this.queueFlush(
+          if (!flushHandled && !recoveryFlushQueued) {
+            flushHandled = true;
+            this.flusher.queueFlush(
               chatId,
-              this.unflushedMessages(chatId, history),
+              this.flusher.unflushedMessages(chatId, history),
               "soft-threshold",
               turnId,
-              () => this.markFlushed(chatId, history.length),
+              () => this.flusher.markFlushed(chatId, history.length),
             );
           }
         }
@@ -1013,9 +940,7 @@ export class CoachAgent {
         let messages: ModelMessage[] = [
           ...(summaryMsg ? [summaryMsg] : []),
           ...(archiveMarkerMsg ? [archiveMarkerMsg] : []),
-          ...(attachmentContextMsg ? [attachmentContextMsg] : []),
-          ...requeued,
-          ...kept,
+          ...withLeadingSystemMessage([...requeued, ...kept], attachmentContextMsg),
           userTurnMessage,
         ];
 
@@ -1064,7 +989,7 @@ export class CoachAgent {
             );
           }
           messages = compacted.messages;
-          if (compacted.summary && compacted.summaryProvenance) {
+          if (compacted.summary && compacted.summaryProvenance && !conversation) {
             this.persistSummaryToDailyNote(compacted.summary, compacted.summaryProvenance);
           }
           compactions++;
@@ -1086,17 +1011,16 @@ export class CoachAgent {
                 contextWindowTokens: this.config.models.chat.contextWindowTokens,
               })
             ) {
-              if (!flushedThisTurn) {
-                flushedThisTurn = true;
+              if (!flushHandled) {
+                flushHandled = true;
                 try {
-                  await this.flushNewMessages(
+                  await this.flusher.flushNewMessages(
                     chatId,
                     history,
                     "pre-compaction",
                     { budget: turnBudget, turnId },
                     [userTurnMessage],
                   );
-                  userTurnFlushed = true;
                 } catch (err) {
                   this.log.warn("In-turn memory flush failed; compacting without flush", err);
                 }
@@ -1255,7 +1179,7 @@ export class CoachAgent {
                     lineage,
                     turnId,
                   );
-                  if (userTurnFlushed) this.lastFlushMessageCount.set(chatId, history.length + 1);
+                  this.flusher.markTurnPersisted(chatId, turnId);
                 } catch (persistErr) {
                   console.warn("Session persistence failed; delivering reply unsaved", persistErr);
                   persistenceNote = noteForPersistenceFailure(persistErr, book);
@@ -1360,17 +1284,16 @@ export class CoachAgent {
               if (failure === "overflow" && overflowAttempts < MAX_OVERFLOW_ATTEMPTS) {
                 overflowAttempts++;
                 try {
-                  if (!flushedThisTurn) {
-                    flushedThisTurn = true;
+                  if (!flushHandled) {
+                    flushHandled = true;
                     try {
-                      await this.flushNewMessages(
+                      await this.flusher.flushNewMessages(
                         chatId,
                         history,
                         "overflow-recovery",
                         { budget: turnBudget, turnId },
                         [userTurnMessage],
                       );
-                      userTurnFlushed = true;
                     } catch (flushErr) {
                       this.log.warn(
                         "In-turn memory flush failed; compacting without flush",
@@ -1493,7 +1416,7 @@ export class CoachAgent {
                 },
                 turnId,
               );
-              if (userTurnFlushed) this.lastFlushMessageCount.set(chatId, history.length + 1);
+              this.flusher.markTurnPersisted(chatId, turnId);
             } catch (persistErr) {
               console.warn("Interrupted session persistence failed", persistErr);
             }
@@ -1579,7 +1502,7 @@ export class CoachAgent {
       );
     }
     await this.chatStore.overwriteHistory(chatId, messages);
-    this.lastFlushMessageCount.delete(chatId);
+    this.flusher.forget(chatId);
   }
 
   stopChat(chatId: string, turnId: string): boolean {
@@ -1645,7 +1568,8 @@ export class CoachAgent {
     request: AnswerCoachDecisionRpcParams,
     onEvent?: TurnEventHandler,
   ): Promise<AnswerCoachDecisionRpcResult> {
-    return withSessionLock(request.chatId, async () => {
+    const conversation = this.continuousConversation(request.chatId);
+    return withConversationTurn(conversation, request.chatId, async () => {
       const store = this.requireCoachDecisionStore();
       const current = await store.getDecision(request.chatId, request.decisionId);
       if (current === null) throw new Error("Decision was not found.");
@@ -1708,7 +1632,8 @@ export class CoachAgent {
     request: ResumeCoachDecisionRpcParams,
     onEvent?: TurnEventHandler,
   ): Promise<ResumeCoachDecisionRpcResult> {
-    return withSessionLock(request.chatId, async () => {
+    const conversation = this.continuousConversation(request.chatId);
+    return withConversationTurn(conversation, request.chatId, async () => {
       const current = await this.requireCoachDecisionStore().getDecision(
         request.chatId,
         request.decisionId,
@@ -1837,7 +1762,11 @@ export class CoachAgent {
     const system =
       (await this.buildChatSystemPrompt(decision.chatId, context.language)).systemPrompt +
       `\n\n# Decision Continuation\n\n${decisionContinuationMessage(decision)}`;
-    const { messages: history } = await this.chatStore.load(decision.chatId);
+    const conversation = this.continuousConversation(decision.chatId);
+    const history =
+      conversation === undefined
+        ? (await this.chatStore.load(decision.chatId)).messages
+        : (await readConversationRequest(conversation, this.historyTokenBudget(system))).kept;
     const historyWithAthlete =
       athleteText === "" ||
       history.some((message) => message.role === "user" && messageText(message) === athleteText)
@@ -2054,10 +1983,10 @@ export class CoachAgent {
       }
       if (history.length > 0) {
         try {
-          await this.flushNewMessages(chatId, history, "explicit-reset");
+          await this.flusher.flushNewMessages(chatId, history, "explicit-reset");
         } catch (err) {
           flushPending = true;
-          this.deferUnflushed(chatId, history, 0);
+          this.flusher.deferUnflushed(chatId, history, 0);
           this.log.warn("Pre-reset memory flush failed; archiving session anyway", err);
         }
       }
@@ -2065,7 +1994,7 @@ export class CoachAgent {
         { chatId, boundaryAt: new Date(this.ports.now()).toISOString(), reason: "explicit-reset" },
         { flushPending },
       );
-      this.lastFlushMessageCount.delete(chatId);
+      this.flusher.forget(chatId);
       return { memoryFlushed: sessionLoaded && !flushPending };
     });
   }

@@ -89,6 +89,7 @@ export const SESSION_LOCK = "packages/engine/src/agent/session-lock.ts";
 export const COACH_AGENT = "packages/engine/src/agent/coach-agent.ts";
 export const CONVERSATION_STORE = "packages/core/src/agent/conversation-store.ts";
 export const MEMORY_FLUSH = "packages/engine/src/agent/memory-flush.ts";
+export const CHAT_MEMORY_FLUSHER = "packages/engine/src/agent/chat-memory-flusher.ts";
 
 export const MODELS: readonly ModelSpec[] = [
   {
@@ -163,10 +164,10 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "RecoveryFlushMergesRamAndDisk",
-        says: "coach-agent.ts recovery queueFlush passes disk unflushed.messages even when ramPending is non-empty",
+        says: "chat-memory-flusher.ts recoverResetArchive() queueFlush passes disk unflushed.messages even when ramPending is non-empty",
         read: (s) => {
           const body = s.code(
-            s.block(COACH_AGENT, "if (unflushed !== null || ramPending.length > 0) {"),
+            s.block(CHAT_MEMORY_FLUSHER, "if (unflushed !== null || ramPending.length > 0) {"),
           );
           return (
             !/\bramPending\.length\s*>\s*0\s*\?\s*\[\s*\]/.test(body) &&
@@ -176,9 +177,9 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "PreCompactionFlushBoundsCountToHistory",
-        says: "coach-agent.ts pre-compaction flushNewMessages does not advance lastFlushMessageCount past persisted history.length before appendTurn succeeds",
+        says: "chat-memory-flusher.ts flushNewMessages (called by coach-agent.ts pre-compaction) does not advance lastFlushMessageCount past persisted history.length before appendTurn succeeds",
         read: (s) => {
-          const flushNew = s.code(s.block(COACH_AGENT, "private async flushNewMessages("));
+          const flushNew = s.code(s.block(CHAT_MEMORY_FLUSHER, "async flushNewMessages("));
           const preCompact = s.code(s.block(COACH_AGENT, "if (\n              shouldCompact({"));
           return (
             !/\bmarkFlushed\(\s*chatId\s*,\s*history\.length\s*\+\s*currentTurn\.length\s*\)/.test(
@@ -282,13 +283,13 @@ export const MODELS: readonly ModelSpec[] = [
             when: (f) => !f.RecoveryFlushMergesRamAndDisk,
             fixedWith: { RecoveryFlushMergesRamAndDisk: true },
             because:
-              "coach-agent.ts passes [] instead of unflushed.messages when ramPending.length > 0, then markDiskFlushed() deletes the unflushed disk archive marker",
+              "chat-memory-flusher.ts recovery passes [] instead of unflushed.messages when ramPending.length > 0, then markDiskFlushed() deletes the unflushed disk archive marker",
           },
           {
             when: (f) => !f.PreCompactionFlushBoundsCountToHistory,
             fixedWith: { PreCompactionFlushBoundsCountToHistory: true },
             because:
-              "coach-agent.ts flushNewMessages marks history.length + currentTurn.length flushed before appendTurn succeeds, over-advancing lastFlushMessageCount if the turn fails",
+              "chat-memory-flusher.ts flushNewMessages marks history.length + currentTurn.length flushed before appendTurn succeeds, over-advancing lastFlushMessageCount if the turn fails",
           },
           {
             when: (f) => !f.RecoverIntentPreservesFlushPending,
@@ -599,9 +600,21 @@ export const COVERED: readonly Covered[] = [
     models: "CliReplSchedulerMemory: CliCloseStarts, TurnFinishes, QueuedFlushFinishes",
   },
   {
-    file: COACH_AGENT,
+    file: CHAT_MEMORY_FLUSHER,
     kind: "block",
-    needle: "private async flushNewMessages(",
+    needle: "async flushNewMessages(",
+    models: "CliReplSchedulerMemory: PreCompactionTurnFails",
+  },
+  {
+    file: CHAT_MEMORY_FLUSHER,
+    kind: "block",
+    needle: "markTurnPersisted(chatId: string, turnId: string): void {",
+    models: "CliReplSchedulerMemory: PreCompactionTurnFails",
+  },
+  {
+    file: COACH_AGENT,
+    kind: "call",
+    needle: "this.flusher.markTurnPersisted(",
     models: "CliReplSchedulerMemory: PreCompactionTurnFails",
   },
   {
@@ -611,15 +624,21 @@ export const COVERED: readonly Covered[] = [
     models: "CliReplSchedulerMemory: CliCloseStarts",
   },
   {
-    file: COACH_AGENT,
+    file: CHAT_MEMORY_FLUSHER,
     kind: "block",
-    needle: "private queueFlush(",
+    needle: "  queueFlush(\n",
     models: "CliReplSchedulerMemory: TurnQueuesFlush, RecoveryFlushRuns, QueuedFlushFinishes",
   },
   {
-    file: COACH_AGENT,
+    file: CHAT_MEMORY_FLUSHER,
     kind: "block",
-    needle: "if (unflushed !== null || ramPending.length > 0) {",
+    needle: "recoverResetArchive(\n",
+    models: "CliReplSchedulerMemory: RecoveryFlushRuns",
+  },
+  {
+    file: COACH_AGENT,
+    kind: "call",
+    needle: "this.flusher.recoverResetArchive(",
     models: "CliReplSchedulerMemory: RecoveryFlushRuns",
   },
   {

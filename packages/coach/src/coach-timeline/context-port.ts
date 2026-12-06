@@ -1,0 +1,178 @@
+import type { ModelMessage } from "ai";
+import type { CoachDecisionReadModel, PlanReferenceSelection } from "@enduragent/coach-contract";
+import type { TranscriptDecisionRecord, TranscriptTurnRecord } from "@enduragent/core";
+import type {
+  CompactionControl,
+  ContextEntry,
+  ContextEntryFacts,
+  ContextEntryKind,
+  ConversationContextPort,
+} from "@enduragent/engine";
+import type {
+  CoachTimelineEntry,
+  CoachTimelineEntryKind,
+  CoachTimelineRepository,
+} from "@enduragent/kernel/store";
+import { messagesOf, type SessionLine } from "./model-lines.js";
+import { TIMELINE_CHAT_ID } from "./records.js";
+
+const EPISODES_READ = 16;
+
+export interface ContextPortInput {
+  readonly repository: CoachTimelineRepository;
+  readonly compaction: CompactionControl;
+  readonly getDecision: (decisionId: string) => Promise<CoachDecisionReadModel | null>;
+  readonly now: () => number;
+}
+
+const KINDS: Readonly<Record<CoachTimelineEntryKind, ContextEntryKind>> = {
+  turn: "turn",
+  "turn-interrupted": "turn",
+  "decision-requested": "decision-requested",
+  "decision-answered": "decision-settled",
+  "decision-skipped": "decision-settled",
+  "decision-abandoned": "decision-settled",
+  "decision-continuation-completed": "decision-settled",
+  card: "card",
+  "card-resolved": "card",
+  "legacy-boundary": "other",
+};
+
+function planReferenceText(reference: PlanReferenceSelection): string {
+  if (reference.kind === "current_week") return `looked at Training Week ${reference.weekNumber}`;
+  if (reference.kind === "workout_detail") return "looked at a Plan workout";
+  return "looked at the Plan summary";
+}
+
+function decisionOutcome(decision: CoachDecisionReadModel | null): string {
+  if (decision === null || decision.status === "unanswered") return "still open";
+  if (decision.status === "skipped") return "skipped";
+  if (decision.status === "abandoned") return "not answered";
+  const answer = decision.answer;
+  const chosen =
+    answer.kind === "custom"
+      ? `answered in their own words: "${answer.text.slice(0, 160)}"`
+      : `answered "${decision.options.find((option) => option.id === answer.optionId)?.label ?? answer.optionId}"`;
+  return decision.continuation.status === "pending" ? `${chosen}, reply pending` : chosen;
+}
+
+function isSettled(decision: CoachDecisionReadModel | null): boolean {
+  if (decision === null || decision.status === "unanswered") return false;
+  return decision.status !== "answered" || decision.continuation.status === "completed";
+}
+
+function modelLines(entry: CoachTimelineEntry): SessionLine[] {
+  return entry.modelJson === null ? [] : (JSON.parse(entry.modelJson) as SessionLine[]);
+}
+
+export function createConversationContextPort(input: ContextPortInput): ConversationContextPort {
+  const { repository } = input;
+
+  const project = async (entry: CoachTimelineEntry): Promise<ContextEntry> => {
+    const kind = KINDS[entry.kind];
+    const base = {
+      seq: entry.seq,
+      kind,
+      localDay: entry.localDay,
+      tokens: entry.modelTokens,
+      messages: messagesOf(modelLines(entry)),
+    };
+    if (kind === "turn") {
+      const record = JSON.parse(entry.displayJson) as TranscriptTurnRecord;
+      const facts: ContextEntryFacts = {
+        athleteText: record.athleteText,
+        ...(record.planReference === undefined
+          ? {}
+          : { planReference: planReferenceText(record.planReference) }),
+      };
+      return { ...base, facts };
+    }
+    if (kind !== "decision-requested" && kind !== "decision-settled") return { ...base, facts: {} };
+    const record = JSON.parse(entry.displayJson) as TranscriptDecisionRecord;
+    if (record.kind !== "decision-requested") {
+      return { ...base, decision: { id: record.decisionId, settled: true }, facts: {} };
+    }
+    const decision = await input.getDecision(record.decisionId);
+    return {
+      ...base,
+      decision: { id: record.decisionId, settled: isSettled(decision) },
+      facts: {
+        athleteText: record.athleteText,
+        decision: `${record.question} (${decisionOutcome(decision)})`,
+      },
+    };
+  };
+
+  const flushMessages = (entry: CoachTimelineEntry): ModelMessage[] => {
+    if (entry.modelJson !== null) return messagesOf(modelLines(entry));
+    if (entry.kind !== "turn" && entry.kind !== "turn-interrupted") return [];
+    const record = JSON.parse(entry.displayJson) as TranscriptTurnRecord;
+    return messagesOf([
+      { role: "user", content: record.athleteText, ts: record.completedAt },
+      { role: "assistant", content: record.coachText, ts: record.completedAt },
+    ]).filter((message) => message.content !== "");
+  };
+
+  const legacyFlushedThrough = async (): Promise<number> => {
+    const state = await repository.readContextState();
+    if (state === undefined) return 0;
+    const boundaries = await repository.readEntriesFrom(state.originSeq, ["legacy-boundary"]);
+    return boundaries.at(-1)?.seq ?? 0;
+  };
+
+  return {
+    chatId: TIMELINE_CHAT_ID,
+    compaction: input.compaction,
+
+    async read() {
+      const state = await repository.readContextState();
+      if (state === undefined) return undefined;
+      const episodes = (await repository.readNewestEpisodes(EPISODES_READ)).reverse();
+      const newest = episodes[episodes.length - 1];
+      const afterSeq = Math.max(state.originSeq - 1, newest?.lastSeq ?? 0);
+      const tail: ContextEntry[] = [];
+      for (const entry of await repository.readModelEntries(afterSeq))
+        tail.push(await project(entry));
+      return {
+        originSeq: state.originSeq,
+        flushedThroughSeq: state.flushedThroughSeq,
+        episodes: episodes.map((episode) => ({
+          firstSeq: episode.firstSeq,
+          lastSeq: episode.lastSeq,
+          firstDay: episode.firstDay,
+          lastDay: episode.lastDay,
+          text: episode.text,
+        })),
+        tail,
+      };
+    },
+
+    async readFlushWindow(afterSeq, throughSeq) {
+      const flushedByLegacyChat = await legacyFlushedThrough();
+      return (await repository.readEntriesInRange(afterSeq + 1, throughSeq))
+        .filter((entry) => entry.source !== "migrated" || entry.seq > flushedByLegacyChat)
+        .flatMap(flushMessages);
+    },
+
+    advanceFlushWatermark: (throughSeq) =>
+      repository.advanceFlushWatermark(throughSeq, input.now()),
+
+    commitEpisode: (draft) =>
+      repository.commitEpisode(
+        {
+          firstSeq: draft.firstSeq,
+          lastSeq: draft.lastSeq,
+          firstDay: draft.firstDay,
+          lastDay: draft.lastDay,
+          kind: draft.kind,
+          text: draft.text,
+          textTokens: draft.textTokens,
+          tokensBefore: draft.tokensBefore,
+          model: draft.model,
+          promptVersion: draft.promptVersion,
+          createdAtMs: input.now(),
+        },
+        draft.modelEntries,
+      ),
+  };
+}

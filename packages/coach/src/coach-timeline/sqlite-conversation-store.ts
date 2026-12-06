@@ -15,15 +15,16 @@ import type {
   TranscriptTurnRecord,
 } from "@enduragent/core";
 import {
-  makeSummaryMessage,
-  UNKNOWN_PROVENANCE,
+  conversationMessages,
   type ChatLineage,
+  type CompactionControl,
+  type ConversationContextPort,
   type TranscriptCompletedTurnInput,
 } from "@enduragent/engine";
 import type { CoachTimelineEntry, CoachTimelineRepository } from "@enduragent/kernel/store";
+import { createConversationContextPort } from "./context-port.js";
 import {
   localDayFormatter,
-  messagesOf,
   modelColumns,
   turnModelLines,
   decisionModelLines,
@@ -48,6 +49,7 @@ export interface SqliteConversationStoreOptions {
   readonly repository: CoachTimelineRepository;
   readonly timezone: () => string;
   readonly now: () => number;
+  readonly compaction: CompactionControl;
 }
 
 class TimelineRecordTooLargeError extends Error {
@@ -69,8 +71,16 @@ export class SqliteConversationStore {
   private terminalTurnIds = new Set<string>();
   private visibleEntries = 0;
   private pendingModel: { readonly turnId: string; readonly lines: SessionLine[] } | null = null;
+  readonly context: ConversationContextPort;
 
-  private constructor(private readonly options: SqliteConversationStoreOptions) {}
+  private constructor(private readonly options: SqliteConversationStoreOptions) {
+    this.context = createConversationContextPort({
+      repository: options.repository,
+      compaction: options.compaction,
+      getDecision: (decisionId) => this.getDecision(decisionId),
+      now: options.now,
+    });
+  }
 
   static async open(options: SqliteConversationStoreOptions): Promise<SqliteConversationStore> {
     const store = new SqliteConversationStore(options);
@@ -92,17 +102,11 @@ export class SqliteConversationStore {
   }
 
   async load(): Promise<{ messages: ModelMessage[]; lastMessageTime: string | null }> {
-    const repository = this.options.repository;
-    const state = await repository.readContextState();
-    if (state === undefined) return { messages: [], lastMessageTime: null };
-    const episode = await repository.readNewestEpisode();
-    const afterSeq = Math.max(state.originSeq - 1, episode?.lastSeq ?? 0);
-    const lines = (await repository.readModelEntries(afterSeq)).flatMap(
-      (entry) => JSON.parse(entry.modelJson ?? "[]") as SessionLine[],
-    );
-    const earlier =
-      episode === undefined ? [] : [makeSummaryMessage(episode.text, UNKNOWN_PROVENANCE)];
-    return { messages: [...earlier, ...messagesOf(lines)], lastMessageTime: null };
+    const snapshot = await this.context.read();
+    return {
+      messages: snapshot === undefined ? [] : conversationMessages(snapshot),
+      lastMessageTime: null,
+    };
   }
 
   appendTurn(
