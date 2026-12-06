@@ -135,11 +135,15 @@ function renderEndpointError(error: unknown): string {
   );
 }
 
+function isRateLimit(error: unknown): error is { readonly kind: "RateLimit" } {
+  return (
+    typeof error === "object" && error !== null && "kind" in error && error.kind === "RateLimit"
+  );
+}
+
 function throwIfRateLimited(endpoint: string, result: FetchResult<unknown>): void {
-  if (result.ok) return;
+  if (result.ok || !isRateLimit(result.error)) return;
   const error = result.error;
-  if (typeof error !== "object" || error === null || !("kind" in error)) return;
-  if (error.kind !== "RateLimit") return;
   const retryAfterMs =
     "retryAfterMs" in error &&
     typeof error.retryAfterMs === "number" &&
@@ -376,6 +380,12 @@ async function fetchStreams(
     if (!result.ok) {
       if (isRefusedSignIn(result.error)) {
         throw new Error(`activities.getStreams failed: ${renderEndpointError(result.error)}`);
+      }
+      if (isRateLimit(result.error)) {
+        log(
+          `Reference: intervals.icu rate-limited the streams fetch; keeping ${Object.keys(out).length} of ${candidates.length} activity streams`,
+        );
+        break;
       }
       log(`Reference: streams fetch failed for an activity: ${renderEndpointError(result.error)}`);
       continue;
