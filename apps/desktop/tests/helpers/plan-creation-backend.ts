@@ -742,7 +742,13 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic close ledger failure'); END`);
       rideDebriefsAfterSync: () => this.calendarOperations().afterSync(),
       enabled: true,
       closing: () => false,
+      scheduler: {
+        nowEpochMs: () => this.instant,
+        setTimeout: (() => ({ unref: () => undefined })) as unknown as typeof setTimeout,
+        clearTimeout: () => undefined,
+      },
     });
+    cards.start();
     this.proactive = { store, cards };
     return cards;
   }
