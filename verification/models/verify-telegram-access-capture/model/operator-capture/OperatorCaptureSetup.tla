@@ -5,7 +5,7 @@ EXTENDS Naturals
 \* the main Telegram bot in runBinary, and setup.ts secret commit/cleanup
 \* across overwrite decline and post-commit capture cancellation/errors.
 \*
-\* Code anchors (sync commit 43feffb3a):
+\* Code anchors (sync commit 9227e874b):
 \*   - packages/core/src/channels/operator-capture.ts:
 \*       captureAndPersistOperator, skipCaptureOnInterrupt
 \*   - packages/core/src/run-binary.ts:

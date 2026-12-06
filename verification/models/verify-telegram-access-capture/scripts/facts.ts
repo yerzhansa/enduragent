@@ -82,6 +82,7 @@ export interface ModelSpec {
 }
 
 export const ALLOWED_SENDERS = "packages/core/src/channels/allowed-senders.ts";
+export const ALLOWED_SENDERS_FILES = "packages/core/src/channels/allowed-senders-files.ts";
 export const TELEGRAM_ACCESS = "packages/core/src/channels/telegram-access.ts";
 export const OPERATOR_CAPTURE = "packages/core/src/channels/operator-capture.ts";
 export const RUN_BINARY = "packages/core/src/run-binary.ts";
@@ -95,8 +96,9 @@ function configuredDataDirMatchesRuntime(s: Source): boolean {
   const helper = s.code(s.block(CONFIG, "export function configuredDataDir("));
   const loadConfig = s.code(s.block(CONFIG, "export function loadConfigFromYaml("));
   return (
-    /\btypeof\s+yaml\.data_dir\s*===\s*"string"\s*\?\s*yaml\.data_dir\s*:\s*CONFIG_DIR\b/.test(helper) &&
-    /\bdataDir\s*:\s*Object\.hasOwn\s*\(\s*yaml\s*,\s*"data_dir"\s*\)/.test(loadConfig)
+    /\btypeof\s+yaml\.data_dir\s*===\s*"string"\s*\?\s*yaml\.data_dir\s*:\s*CONFIG_DIR\b/.test(
+      helper,
+    ) && /\bdataDir\s*:\s*Object\.hasOwn\s*\(\s*yaml\s*,\s*"data_dir"\s*\)/.test(loadConfig)
   );
 }
 
@@ -134,13 +136,18 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "LockStaleUnlinkChecksOwner",
-        says: "only the process holding the exclusive reclaim claim named after the exact stale lock content unlinks lockPath, after re-reading that content",
+        says: "only the process holding the exclusive reclaim claim named after the exact stale lock content, published whole by linking a written temp, unlinks lockPath after re-reading that content",
         read: (s) => {
           const acquire = s.code(s.block(ALLOWED_SENDERS, "function acquireLockfile("));
           const reclaim = s.code(s.block(ALLOWED_SENDERS, "function reclaimStaleLockfile("));
           const claim = s.code(s.block(ALLOWED_SENDERS, "function writeExclusiveClaim("));
+          const writeIdx = claim.search(/\bwriteClaimFile\s*\(\s*tempPath\s*,/);
+          const linkIdx = claim.search(/\blinkSync\s*\(\s*tempPath\s*,\s*path\s*\)/);
           const claimIsExclusive =
-            /\bO_EXCL\b/.test(claim) && /"EEXIST"\s*\)\s*return\s+false\b/.test(claim);
+            writeIdx !== -1 &&
+            linkIdx > writeIdx &&
+            /"EEXIST"\s*\)\s*return\s+false\b/.test(claim) &&
+            !/\b(?:openSync|writeFileSync)\s*\(\s*path\b/.test(claim);
           const claimNamedByContent =
             /\blet\s+target\s*=\s*stale\b/.test(reclaim) &&
             /\.update\s*\(\s*target\s*\)/.test(reclaim);
@@ -578,8 +585,12 @@ export const MODELS: readonly ModelSpec[] = [
             s.block(OPERATOR_CAPTURE, "export async function captureAndPersistOperator("),
           );
           const hasFireAndForgetStop = /\bvoid\s+bot\.stop\s*\(\s*\)/.test(body);
-          const stopCatches = /\btry\s*\{\s*await\s+bot\.stop\s*\(\s*\)\s*;?\s*\}\s*catch\b/.test(body);
-          const startCatches = /\btry\s*\{\s*await\s+bot\.start\s*\([\s\S]*?\}\s*catch\b/.test(body);
+          const stopCatches = /\btry\s*\{\s*await\s+bot\.stop\s*\(\s*\)\s*;?\s*\}\s*catch\b/.test(
+            body,
+          );
+          const startCatches = /\btry\s*\{\s*await\s+bot\.start\s*\([\s\S]*?\}\s*catch\b/.test(
+            body,
+          );
           const startIdx = body.search(/\bawait\s+bot\.start\s*\(/);
           const settleIdx = body.search(/\bawait\s+stopPolling\s*\(\s*\)/);
           const confirmIdx = body.search(/\bopts\.confirm\s*\(/);
@@ -698,13 +709,11 @@ export const MODELS: readonly ModelSpec[] = [
         "Operator sees pairing code printed early and sends it while drop_pending_updates is running",
       CaptureDropPendingCompletes:
         "drop_pending_updates completes and capture bot starts long polling (onStart)",
-      CaptureReceivesCode:
-        "Capture middleware matches pairingCode and triggers bot.stop()",
+      CaptureReceivesCode: "Capture middleware matches pairingCode and triggers bot.stop()",
       CaptureTimeoutFires:
         "Capture timeout or Ctrl+C skip ends the capture window and calls bot.stop()",
       CaptureStopSettlesOk: "Capture bot polling settles cleanly",
-      CaptureStopOrStartRejects:
-        "Capture bot.stop() or detached bot.start() rejects with an error",
+      CaptureStopOrStartRejects: "Capture bot.stop() or detached bot.start() rejects with an error",
       CaptureConfirmOutcome:
         "Operator confirmation prompt (makeReadlineConfirm / Clack confirm) finishes",
       MainBotStartsPolling:
@@ -715,8 +724,7 @@ export const MODELS: readonly ModelSpec[] = [
         "Setup aborts before writing config.yaml and cleans up uncommitted secrets",
       SetupDeclineOverwrite:
         "Operator declines overwriting existing config.yaml (!ok branch in _runWizardCore)",
-      SetupCommitConfig:
-        "setup.ts writes config.yaml and enters runOperatorCaptureStep",
+      SetupCommitConfig: "setup.ts writes config.yaml and enters runOperatorCaptureStep",
       SetupCaptureStepCompletes:
         "runOperatorCaptureStep finishes normally and setup completes outro()",
       SetupCaptureStepErrorOrCancel:
@@ -755,6 +763,12 @@ export const COVERED: readonly Covered[] = [
     file: ALLOWED_SENDERS,
     kind: "block",
     needle: "function writeExclusiveClaim(",
+    models: "allowlist-store",
+  },
+  {
+    file: ALLOWED_SENDERS_FILES,
+    kind: "block",
+    needle: "export function writeClaimFile(",
     models: "allowlist-store",
   },
   {

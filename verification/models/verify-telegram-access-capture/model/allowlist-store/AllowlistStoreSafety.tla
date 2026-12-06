@@ -6,7 +6,7 @@ EXTENDS Naturals
 \* createAuthMiddleware fail-closed behavior, and buffered/in-flight turn
 \* revocation checks.
 \*
-\* Code anchors (sync commit 43feffb3a):
+\* Code anchors (sync commit 9227e874b):
 \*   - packages/core/src/channels/allowed-senders.ts:
 \*       accessFenceActive, markAccessFenceUncertain, loadAllowedSendersWithSource,
 \*       inspectLockClaim, writeExclusiveClaim, reclaimStaleLockfile,
@@ -15,6 +15,8 @@ EXTENDS Naturals
 \*       commitAllowedSendersLocked, loadAllowedSendersForRecovery,
 \*       mutateAllowedSenders, resetDesktopAllowedSenders,
 \*       bindDesktopTelegramAccess, addSender, removeSender
+\*   - packages/core/src/channels/allowed-senders-files.ts:
+\*       writeClaimFile
 \*   - packages/core/src/config.ts:
 \*       configuredDataDir
 \*   - packages/core/src/channels/telegram-access.ts:
