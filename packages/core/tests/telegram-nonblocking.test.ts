@@ -320,7 +320,15 @@ describe("non-blocking dispatch", () => {
         events.push("sync-started");
         await g.promise;
         events.push("sync-finished");
-        return { kind: "ran", lastSyncAt: "1998-05-09T14:23:00.000Z", refreshed: ["latest"] };
+        return {
+          kind: "ran",
+          lastSyncAt: "1998-05-09T14:23:00.000Z",
+          refreshed: ["latest"],
+          droppedActivities: {
+            overall: { total: 0, visible: 0, restrictions: [], other: 0 },
+            recent7Days: { total: 0, visible: 0, restrictions: [], other: 0 },
+          },
+        };
       }),
       loadLatest: vi.fn(),
     };

@@ -30,13 +30,14 @@ import { deliverTelegramWorkoutReview, workoutControlButtons } from "./telegram-
 import { startTypingHeartbeat, TYPING_HEARTBEAT_MS } from "./telegram-typing.js";
 import { createRateLimitRetryingBot } from "./telegram-transport.js";
 import { sendLongMessage } from "./telegram-html.js";
+import { TelegramResendCache } from "./telegram-resend-cache.js";
+import { createEngineStartQueue } from "./telegram-engine-starts.js";
+import { confirmationKeyboard } from "./telegram-confirmation-keyboard.js";
 
 export { chunkHtml, markdownToTelegramHtml, sendLongMessage } from "./telegram-html.js";
 
 export const CHAT_COALESCE_MS = 1_500;
 
-const RESEND_TTL_MS = 30 * 60_000;
-const RESEND_MAX_ENTRIES = 1000;
 const RESEND_KEYWORD = "resend";
 
 const DELIVERY_FAILURE_HINT = msg("telegram.error.delivery", {
@@ -84,7 +85,8 @@ function createSecuredBot(opts: {
       if (method !== "getUpdates") return previous(method, payload, signal);
       try {
         const result = await previous(method, payload, signal);
-        opts.onPollingSuccess?.();
+        if (result.ok) opts.onPollingSuccess?.();
+        else opts.onPollingFailure?.();
         return result;
       } catch (error) {
         opts.onPollingFailure?.();
@@ -97,7 +99,11 @@ function createSecuredBot(opts: {
     opts.ledger.track(() => previous(method, payload, signal)),
   );
 
-  bot.use((_ctx, next) => opts.ledger.trackUpdate(() => Promise.resolve().then(next)));
+  bot.use((_ctx, next) =>
+    opts.ledger.currentScope().sealed
+      ? Promise.resolve()
+      : opts.ledger.trackUpdate(() => Promise.resolve().then(next)),
+  );
   bot.use(opts.access.middleware);
 
   return {
@@ -207,53 +213,9 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
 
   const offsets = new TelegramUpdateOffsetStore(dataDir, input.token);
 
-  const resendCache = new Map<string, { answer: string; expires: number }>();
-  const writeResend = (chatId: string, answer: string): void => {
-    const now = Date.now();
-    for (const [key, entry] of resendCache) {
-      if (entry.expires <= now) resendCache.delete(key);
-    }
-    resendCache.delete(chatId);
-    resendCache.set(chatId, { answer, expires: now + RESEND_TTL_MS });
-    while (resendCache.size > RESEND_MAX_ENTRIES) {
-      const oldest = resendCache.keys().next().value;
-      if (oldest === undefined) break;
-      resendCache.delete(oldest);
-    }
-  };
-  const readResend = (chatId: string): string | undefined => {
-    const entry = resendCache.get(chatId);
-    if (!entry) return undefined;
-    if (entry.expires <= Date.now()) {
-      resendCache.delete(chatId);
-      return undefined;
-    }
-    return entry.answer;
-  };
-
-  const engineStartTails = new Map<string, Promise<void>>();
-  const enqueueEngineStart = <T>(
-    chatId: string,
-    begin: () => { readonly result: Promise<T> } | Promise<{ readonly result: Promise<T> }>,
-  ): Promise<T> => {
-    const predecessor = engineStartTails.get(chatId);
-    let started: Promise<{ readonly result: Promise<T> }>;
-    if (predecessor === undefined) {
-      try {
-        started = Promise.resolve(begin());
-      } catch (error) {
-        started = Promise.reject(error);
-      }
-    } else {
-      started = predecessor.then(begin);
-    }
-    const tail = Promise.allSettled([started]).then(() => undefined);
-    engineStartTails.set(chatId, tail);
-    void tail.then(() => {
-      if (engineStartTails.get(chatId) === tail) engineStartTails.delete(chatId);
-    });
-    return started.then(({ result }) => result);
-  };
+  const resendCache = new TelegramResendCache();
+  const enqueueEngineStart = createEngineStartQueue();
+  const inFlightWorkoutChats = new Set<string>();
   const removeKeyboard = async (
     ctx: { readonly editMessageReplyMarkup: () => Promise<unknown> },
     chatId: string,
@@ -321,14 +283,19 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
     return { wait: () => waitForSnapshot(snapshot) };
   };
 
+  let inFlightStop: Promise<void> | undefined;
   const stopPolling = (): Promise<void> =>
-    ledger.stopCurrentGeneration(async () => {
-      try {
-        await bot.stop();
-      } catch (error) {
-        if (bot.isRunning()) throw error;
-      }
-    });
+    (inFlightStop ??= ledger
+      .stopCurrentGeneration(async () => {
+        try {
+          await bot.stop();
+        } catch (error) {
+          if (bot.isRunning()) throw error;
+        }
+      })
+      .finally(() => {
+        inFlightStop = undefined;
+      }));
 
   const drainPending = async (): Promise<void> => {
     while (true) {
@@ -389,16 +356,18 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
       let response: string | undefined;
       try {
         response = await opts.reservation.run(async () => {
-          if (!(await host.authorization.isAllowedSender({ senderId }))) return undefined;
-          if (opts.greetingChatId !== undefined) {
-            await ensureGreeting(
-              { chat: { id: opts.greetingChatId }, reply: opts.ctx.reply },
-              phrasebook,
-            );
-          }
           let fixedMessage: { key: string; vars?: Record<string, string | number> } | undefined;
           const request = { chatId: opts.chatId, message: opts.message };
           const chatResponse = await enqueueEngineStart(opts.chatId, async () => {
+            if (!(await host.authorization.isAllowedSender({ senderId }))) {
+              return { result: Promise.resolve(undefined) };
+            }
+            if (opts.greetingChatId !== undefined) {
+              await ensureGreeting(
+                { chat: { id: opts.greetingChatId }, reply: opts.ctx.reply },
+                phrasebook,
+              );
+            }
             const turn = await host.operations?.resolveTurnContext();
             const { language, source: languageSource } = await host.language.resolveFor({
               chatId: opts.chatId,
@@ -421,6 +390,7 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
               ),
             };
           });
+          if (chatResponse === undefined) return undefined;
           const wireMessage = chatResponse.message ?? fixedMessage;
           const message =
             wireMessage === undefined ? undefined : await messageFromWire(wireMessage);
@@ -444,29 +414,11 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
         });
         return;
       }
-      writeResend(opts.chatId, response);
+      resendCache.write(opts.chatId, response);
       try {
         await sendLongMessage(opts.ctx, response, opts.replyToMessageId);
         await presentWorkoutReview(opts.ctx, opts.chatId, phrasebook);
-        const proposal = await host.confirmations.peek({ chatId: opts.chatId, phrasebook });
-        if (proposal !== undefined) {
-          await opts.ctx.reply(proposal.summary, {
-            reply_markup: {
-              inline_keyboard: [
-                [
-                  {
-                    text: phrasebook.say(msg("telegram.confirmation.confirm")),
-                    callback_data: `cg:y:${proposal.nonce}`,
-                  },
-                  {
-                    text: phrasebook.say(msg("telegram.confirmation.cancel")),
-                    callback_data: `cg:n:${proposal.nonce}`,
-                  },
-                ],
-              ],
-            },
-          });
-        }
+        await presentConfirmation(opts.ctx, opts.chatId, phrasebook);
       } catch (err) {
         log.error("delivery_failed", err, { command: opts.command, chatId: opts.chatId });
         await opts.ctx.reply(phrasebook.say(DELIVERY_FAILURE_HINT));
@@ -502,29 +454,44 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
     });
   }
 
+  async function presentConfirmation(
+    ctx: { reply: (text: string, options?: Record<string, unknown>) => Promise<unknown> },
+    chatId: string,
+    phrasebook: Phrasebook,
+  ): Promise<boolean> {
+    const proposal = await host.confirmations.peek({ chatId, phrasebook });
+    if (proposal === undefined) return false;
+    await ctx.reply(proposal.summary, {
+      reply_markup: confirmationKeyboard(proposal.nonce, phrasebook),
+    });
+    return true;
+  }
+
   function flushBufferedChat(chatId: number): void {
     const buf = chatBuffers.get(chatId);
     if (buf === undefined) return;
     chatBuffers.delete(chatId);
     clearTimeout(buf.timer);
-    runTurn({
-      ctx: {
-        reply: buf.reply,
-        replyWithPhoto: buf.replyWithPhoto,
-        replyWithChatAction: buf.replyWithChatAction,
-        from: buf.from,
-      },
-      phrasebook: buf.phrasebook,
-      command: "chat",
-      chatId: `telegram:${chatId}`,
-      message: buf.fragments.join("\n"),
-      athleteText: buf.athleteText,
-      genericReply: msg("telegram.error.transport"),
-      reservation: buf.reservation,
-      senderId: buf.senderId,
-      greetingChatId: host.invocations === undefined ? undefined : chatId,
-      replyToMessageId: buf.replyToMessageId,
-    });
+    ledger.runInScope(buf.scope, () =>
+      runTurn({
+        ctx: {
+          reply: buf.reply,
+          replyWithPhoto: buf.replyWithPhoto,
+          replyWithChatAction: buf.replyWithChatAction,
+          from: buf.from,
+        },
+        phrasebook: buf.phrasebook,
+        command: "chat",
+        chatId: `telegram:${chatId}`,
+        message: buf.fragments.join("\n"),
+        athleteText: buf.athleteText,
+        genericReply: msg("telegram.error.transport"),
+        reservation: buf.reservation,
+        senderId: buf.senderId,
+        greetingChatId: host.invocations === undefined ? undefined : chatId,
+        replyToMessageId: buf.replyToMessageId,
+      }),
+    );
   }
 
   async function ensureGreeting(
@@ -607,14 +574,14 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
     });
   }
 
+  bot.use(dispatchNewUpdates(offsets, host.usage));
+
   bot.use(async (ctx, next) => {
     if (ctx.chat !== undefined && ctx.message?.text?.startsWith("/") === true) {
       flushBufferedChat(ctx.chat.id);
     }
     await next();
   });
-
-  bot.use(dispatchNewUpdates(offsets, host.usage));
 
   bot.command("language", async (ctx) => {
     const phrasebook = await phrasebookForContext(ctx);
@@ -637,29 +604,33 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
   bot.command("start", async (ctx) => {
     const phrasebook = await phrasebookForContext(ctx);
     greeted.add(ctx.chat.id);
-    let memoryFlushed = true;
     const chatId = `telegram:${ctx.chat.id}`;
     const reservation = reserveInvocation(chatId);
-    try {
-      ({ memoryFlushed } = await reservation.run(async () => {
-        const reset = await enqueueEngineStart(chatId, () => ({
-          result: engine.resetSession({ chatId }),
-        }));
-        await host.workoutApprovals?.discard({ chatId });
-        await host.confirmations.clear({ chatId });
-        return reset;
-      }));
-      resendCache.delete(chatId);
-      host.usage?.recorder.record({ name: "conversation_started" });
-    } catch (err) {
-      log.error("command_failed", err, { command: "start", chatId });
-      await ctx.reply(phrasebook.say(msg("telegram.session.resetFailed", { command: "/start" })));
-      return;
-    }
-    const welcomeMessage = welcomeFor(phrasebook);
-    await ctx.reply(
-      memoryFlushed ? welcomeMessage : `${welcomeMessage}\n\n${phrasebook.say(RESET_CAVEAT_NOTE)}`,
-    );
+    dispatch(async () => {
+      let memoryFlushed: boolean;
+      try {
+        ({ memoryFlushed } = await reservation.run(() =>
+          enqueueEngineStart(chatId, async () => {
+            const reset = await engine.resetSession({ chatId });
+            await host.workoutApprovals?.discard({ chatId });
+            await host.confirmations.clear({ chatId });
+            return { result: Promise.resolve(reset) };
+          }),
+        ));
+        resendCache.forget(chatId);
+        host.usage?.recorder.record({ name: "conversation_started" });
+      } catch (err) {
+        log.error("command_failed", err, { command: "start", chatId });
+        await ctx.reply(phrasebook.say(msg("telegram.session.resetFailed", { command: "/start" })));
+        return;
+      }
+      const welcomeMessage = welcomeFor(phrasebook);
+      await ctx.reply(
+        memoryFlushed
+          ? welcomeMessage
+          : `${welcomeMessage}\n\n${phrasebook.say(RESET_CAVEAT_NOTE)}`,
+      );
+    });
   });
 
   bot.command("plan", async (ctx) => {
@@ -731,13 +702,15 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
       await acknowledgeBeforeInvocation(reservation, () =>
         ctx.reply(phrasebook.say(msg("telegram.sync.working", { service: "intervals.icu" }))),
       );
-      try {
-        const result = await reservation.run(() => operations.sync({ chatId, phrasebook }));
-        await ctx.reply(result.text);
-      } catch (err) {
-        log.error("command_failed", err, { command: "sync", chatId });
-        await ctx.reply(phrasebook.say(msg("telegram.sync.failed")));
-      }
+      dispatch(async () => {
+        try {
+          const result = await reservation.run(() => operations.sync({ chatId, phrasebook }));
+          await ctx.reply(result.text);
+        } catch (err) {
+          log.error("command_failed", err, { command: "sync", chatId });
+          await ctx.reply(phrasebook.say(msg("telegram.sync.failed")));
+        }
+      });
     });
   }
 
@@ -964,29 +937,33 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
       await ctx.answerCallbackQuery();
       return;
     }
-    const state = await host.language.set(value);
-    const selectedBook = await phrasebookForContext(ctx);
-    if (ctx.chat !== undefined)
-      await registerChatMenu(ctx.chat.id, selectedBook, state.value === null);
+    let answer: { text?: string } = {};
     try {
-      await ctx.editMessageReplyMarkup({ reply_markup: languageKeyboard(state, selectedBook) });
-    } catch (error) {
-      if (
-        !(error instanceof GrammyError) ||
-        !error.description.includes("message is not modified")
-      ) {
-        throw error;
+      const state = await host.language.set(value);
+      const selectedBook = await phrasebookForContext(ctx);
+      if (state.origin === "environment") {
+        answer = {
+          text: selectedBook.say(
+            msg("telegram.language.environmentWins", { variable: "ENDURAGENT_LANGUAGE" }),
+          ),
+        };
+      }
+      if (ctx.chat !== undefined)
+        await registerChatMenu(ctx.chat.id, selectedBook, state.value === null);
+      try {
+        await ctx.editMessageReplyMarkup({ reply_markup: languageKeyboard(state, selectedBook) });
+      } catch (error) {
+        if (
+          !(error instanceof GrammyError) ||
+          !error.description.includes("message is not modified")
+        ) {
+          throw error;
+        }
       }
     } finally {
-      await ctx.answerCallbackQuery(
-        state.origin === "environment"
-          ? {
-              text: selectedBook.say(
-                msg("telegram.language.environmentWins", { variable: "ENDURAGENT_LANGUAGE" }),
-              ),
-            }
-          : {},
-      );
+      await ctx
+        .answerCallbackQuery(answer)
+        .catch((error: unknown) => log.warn("language_callback_answer_failed", error, {}));
     }
   });
 
@@ -1002,20 +979,32 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
       return;
     }
     const chatId = `telegram:${ctx.chat.id}`;
+    if (inFlightWorkoutChats.has(chatId)) {
+      await ctx.answerCallbackQuery();
+      return;
+    }
     const phrasebook = await phrasebookForContext(ctx);
     const reservation = reserveInvocation(chatId);
     await acknowledgeBeforeInvocation(reservation, () => ctx.answerCallbackQuery());
+    inFlightWorkoutChats.add(chatId);
     dispatch(async () => {
-      const outcome = await reservation.run(() =>
-        approvals.resolve({
-          chatId,
-          action,
-          language: phrasebook.tag,
-        }),
-      );
-      await removeKeyboard(ctx, chatId);
-      await sendLongMessage(ctx, outcome.text, undefined, "plain");
-      await presentWorkoutReview(ctx, chatId, phrasebook);
+      try {
+        const outcome = await reservation.run(() =>
+          approvals.resolve({
+            chatId,
+            action,
+            language: phrasebook.tag,
+          }),
+        );
+        await removeKeyboard(ctx, chatId);
+        await sendLongMessage(ctx, outcome.text, undefined, "plain");
+        await presentWorkoutReview(ctx, chatId, phrasebook);
+      } catch (err) {
+        log.error("command_failed", err, { command: "workout_approval", chatId });
+        await ctx.reply(phrasebook.say(GENERIC_TRANSPORT_APOLOGY));
+      } finally {
+        inFlightWorkoutChats.delete(chatId);
+      }
     });
   });
 
@@ -1033,17 +1022,22 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
     const choice = match[1];
     const nonce = match[2] ?? "";
     dispatch(async () => {
-      const reply = await reservation.run(async () => {
-        if (choice === "n") {
-          const outcome = await host.confirmations.cancel({ chatId, nonce });
-          return outcome === "canceled"
-            ? phrasebook.say(msg("telegram.confirmation.canceled"))
-            : phrasebook.say(msg("telegram.confirmation.expired"));
-        }
-        const outcome = await host.confirmations.confirm({ chatId, nonce, phrasebook });
-        return phrasebook.say(formatConfirmOutcome(outcome));
-      });
-      await ctx.reply(reply);
+      try {
+        const reply = await reservation.run(async () => {
+          if (choice === "n") {
+            const outcome = await host.confirmations.cancel({ chatId, nonce });
+            return outcome === "canceled"
+              ? phrasebook.say(msg("telegram.confirmation.canceled"))
+              : phrasebook.say(msg("telegram.confirmation.expired"));
+          }
+          const outcome = await host.confirmations.confirm({ chatId, nonce, phrasebook });
+          return phrasebook.say(formatConfirmOutcome(outcome));
+        });
+        await ctx.reply(reply);
+      } catch (err) {
+        log.error("command_failed", err, { command: "confirmation", chatId });
+        await ctx.reply(phrasebook.say(GENERIC_TRANSPORT_APOLOGY));
+      }
     });
   });
 
@@ -1053,12 +1047,14 @@ export function createTelegramBot(input: CreateTelegramChannelInput): TelegramCh
     const text = ctx.message.text;
 
     if (text.trim().toLowerCase() === RESEND_KEYWORD) {
-      const cached = readResend(chatId);
+      flushBufferedChat(ctx.chat.id);
+      const cached = resendCache.read(chatId);
       dispatch(async () => {
         try {
           if (cached !== undefined) await sendLongMessage(ctx, cached);
-          const delivered = await presentWorkoutReview(ctx, chatId, phrasebook, true);
-          if (cached === undefined && !delivered)
+          const reviewed = await presentWorkoutReview(ctx, chatId, phrasebook, true);
+          const confirming = await presentConfirmation(ctx, chatId, phrasebook);
+          if (cached === undefined && !reviewed && !confirming)
             await ctx.reply(phrasebook.say(msg("telegram.resend.missing")));
         } catch (err) {
           log.error("delivery_failed", err, { command: "resend", chatId });

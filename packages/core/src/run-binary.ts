@@ -350,34 +350,42 @@ interface BotShutdownDeps {
 export function makeBotShutdown(deps: BotShutdownDeps): () => Promise<void> {
   const log = deps.log ?? ((line: string) => writeSync(1, `${line}\n`));
   const drainTimeoutMs = deps.drainTimeoutMs ?? SHUTDOWN_DRAIN_TIMEOUT_MS;
+  const reportError = (err: unknown): void =>
+    console.error(
+      say("cli.startup.shutdownEncounteredAnError", {
+        value1: JSON.stringify(serializeError(err)),
+      }),
+    );
   let shuttingDown = false;
   return AsyncLocalStorage.bind(async function shutdownBot(): Promise<void> {
     if (shuttingDown) return;
     shuttingDown = true;
     log(say("cli.startup.shuttingDownFinishingInFlightMessages"));
+    let stoppedCleanly = false;
     try {
-      await deps.stop();
-      const snapshot = deps.captureDrain?.();
-      const drain = snapshot === undefined ? deps.drainPending : () => snapshot.wait();
-      if (drain === undefined)
-        throw new TypeError(
-          say("cli.startup.telegramShutdownDrainIsUnavailable", { telegram: "Telegram" }),
-        );
-      await Promise.race([
-        drain(),
-        new Promise<void>((resolve) => setTimeout(resolve, drainTimeoutMs).unref?.()),
-      ]);
+      try {
+        await deps.stop();
+        const snapshot = deps.captureDrain?.();
+        const drain = snapshot === undefined ? deps.drainPending : () => snapshot.wait();
+        if (drain === undefined)
+          throw new TypeError(
+            say("cli.startup.telegramShutdownDrainIsUnavailable", { telegram: "Telegram" }),
+          );
+        await Promise.race([
+          drain(),
+          new Promise<void>((resolve) => setTimeout(resolve, drainTimeoutMs).unref?.()),
+        ]);
+        stoppedCleanly = true;
+      } catch (err) {
+        reportError(err);
+      }
       await deps.stopTimer?.();
       await deps.closeReference?.();
       await deps.closePrepared?.();
       await deps.shutdownCatalog?.();
-      deps.markCleanShutdown({ dataDir: deps.dataDir });
+      if (stoppedCleanly) deps.markCleanShutdown({ dataDir: deps.dataDir });
     } catch (err) {
-      console.error(
-        say("cli.startup.shutdownEncounteredAnError", {
-          value1: JSON.stringify(serializeError(err)),
-        }),
-      );
+      reportError(err);
     } finally {
       deps.exit(0);
     }

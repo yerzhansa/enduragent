@@ -1045,7 +1045,7 @@ describe("confirmation callbacks", () => {
 
   it("inherits update-offset dedupe so a duplicate callback resolves once", async () => {
     const { bot } = await buildBot();
-    const dedupe = bot.use.mock.calls.at(-1)?.[0] as
+    const dedupe = bot.use.mock.calls[2]?.[0] as
       | ((ctx: unknown, next: () => Promise<void>) => Promise<void>)
       | undefined;
     expect(dedupe).toBeDefined();
