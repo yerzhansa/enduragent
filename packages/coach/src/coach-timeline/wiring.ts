@@ -79,6 +79,35 @@ function maintenanceCallsOn(root: string, timezone: string, day: string): number
     .reduce((calls, line) => calls + Math.max(1, line.steps ?? 1), 0);
 }
 
+function createWriteHold() {
+  let holds = 0;
+  let resume = () => {};
+  let resumed = Promise.resolve();
+  const writing = new Set<Promise<unknown>>();
+  return {
+    async write<T>(work: () => Promise<T>): Promise<T> {
+      while (holds > 0) await resumed;
+      const pending = work();
+      writing.add(pending);
+      try {
+        return await pending;
+      } finally {
+        writing.delete(pending);
+      }
+    },
+    hold() {
+      if (holds++ > 0) return;
+      resumed = new Promise((resolve) => {
+        resume = resolve;
+      });
+    },
+    release() {
+      if (--holds === 0) resume();
+    },
+    settled: () => Promise.allSettled(writing),
+  };
+}
+
 function migrationResult(state: CoachTimelineMigrationState): ConversationMigrationRpcResult {
   return state.status === "failed"
     ? { schemaVersion: 1, status: "failed", failureCode: state.failureCode }
@@ -111,14 +140,17 @@ export async function openCoachTimeline(
   const lock = <T>(work: () => Promise<T>): Promise<T> => withSessionLock(TIMELINE_CHAT_ID, work);
   const migrationState = async () => migrationStateOf(await repository.readMigrations());
   const coachCards = createCoachCards({ ...input, conversation });
+  const cardWrites = createWriteHold();
   const cards: CoachCards = {
-    ...coachCards,
-    async post(cardId, card) {
-      const migration = await migrationState();
-      if (migration.status === "done" || migration.status === "empty") {
-        await coachCards.post(cardId, card);
-      }
-    },
+    has: coachCards.has,
+    post: (cardId, card) =>
+      cardWrites.write(async () => {
+        const migration = await migrationState();
+        if (migration.status === "done" || migration.status === "empty") {
+          await coachCards.post(cardId, card);
+        }
+      }),
+    answer: (request) => cardWrites.write(() => coachCards.answer(request)),
   };
   const runImport = () =>
     lock(async () => {
@@ -151,10 +183,14 @@ export async function openCoachTimeline(
       }),
     withLock: (work) => {
       compaction.turnStarted();
+      cardWrites.hold();
       return lock(async () => {
-        await compaction.settled();
+        await Promise.all([compaction.settled(), cardWrites.settled()]);
         return work();
-      }).finally(() => compaction.turnEnded());
+      }).finally(() => {
+        compaction.turnEnded();
+        cardWrites.release();
+      });
     },
     cleanupPlanningSources: async (target) => {
       const cleanup = input.planningCleanup();
