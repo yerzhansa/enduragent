@@ -11,7 +11,7 @@ Always read every TLC result with the **`/statechart`** skill. When an invariant
 
 ## Coverage & Sync Record
 
-**Last confirmed sync commit:** `4009c0b00`
+**Last confirmed sync commit:** `a530e56b5`
 
 | Model | Scope | Covered Files & Functions |
 | --- | --- | --- |
@@ -38,11 +38,11 @@ Exit codes:
 - `0`: every holding rule passes, every open finding breaks for its documented cause and holds when fixed, every witness and broken mutant fails, `.cfg` matches live code, and fingerprints match `references/coverage.json`.
 - `1`: a regression on a holding guard, unexpected hold/break, broken witness or mutant, `.cfg` drift, or TLC error.
 - `2`: Java 11+ or TLC `1.7.4` is unavailable (set `JAVA` or `TLA2TOOLS` to override auto-discovery).
-- `3`: covered code changed since sync commit `4009c0b00` (re-audit models against the changed functions, then run `--confirm`).
+- `3`: covered code changed since sync commit `a530e56b5` (re-audit models against the changed functions, then run `--confirm`).
 
 ## Properties checked (plain English)
 
-| Rule | Model | Status at `4009c0b00` | Plain-English Promise | Harm if Broken |
+| Rule | Model | Status at `a530e56b5` | Plain-English Promise | Harm if Broken |
 | --- | --- | --- | --- | --- |
 | `CleanCliExitClearsCrashBreadcrumb` | `cli-runtime` | **Holds (Guard, fixed `CLI-1`)** | Exiting the CLI REPL cleanly (`/quit`, `/exit`, or EOF `rl.close()`) deletes `last-run.json` via `markCleanShutdown`. | Next boot falsely logs `previous_run_unclean`, masking real crashes. |
 | `ReplSerializesInputLines` | `cli-runtime` | **Holds (Guard, fixed `CLI-2`)** | While a CLI REPL line is executing (`engine.chat` or workout approval), a second input line cannot start concurrently. | Multi-line paste or typing ahead races approval prompts, `engine.chat`, `rl.question`, and `rl.prompt()`. |
@@ -79,6 +79,6 @@ When covered code changes intentionally (or when bringing the skill back in line
 ## Scope, bounds, and exclusions
 
 - **Bounds checked:**
-  - `CliReplSchedulerMemory` (**1,577** distinct states on current code at `4009c0b00`, where every finding is fixed; **2,793** before the `CLI-1`, `CLI-2`, `CLI-3`, `CLI-5` and `CLI-7` fixes): 1 full CLI lifecycle (`boot -> repl -> closing/crashing -> exited/crashed -> rebooted`), up to 2 REPL input lines, 1 scheduled tick + 1 re-entrant `start()` attempt, 1 turn lock `P1` + 1 chained `queueFlush` `P2`, 1 RAM-vs-disk recovery flush cycle, 1 pre-compaction turn failure, and 1 interrupted explicit-reset intent.
-  - `OAuthIntervalsGuards` (**1,078** distinct states on current code at `4009c0b00`, where every finding is fixed; **1,408** before the `CLI-4` and `CLI-6` fixes): 2 concurrent OS processes (`p1`, `p2`) competing over token generations `1..3` on `auth-profiles.json`, 1 in-flight `403` probe racing 1 newer `401`, and 2 concurrent requests returning `429` with long vs short `Retry-After` windows plus 1 subsequent call during backoff.
+  - `CliReplSchedulerMemory` (**1,577** distinct states on current code at `a530e56b5`, where every finding is fixed; **2,793** before the `CLI-1`, `CLI-2`, `CLI-3`, `CLI-5` and `CLI-7` fixes): 1 full CLI lifecycle (`boot -> repl -> closing/crashing -> exited/crashed -> rebooted`), up to 2 REPL input lines, 1 scheduled tick + 1 re-entrant `start()` attempt, 1 turn lock `P1` + 1 chained `queueFlush` `P2`, 1 RAM-vs-disk recovery flush cycle, 1 pre-compaction turn failure, and 1 interrupted explicit-reset intent.
+  - `OAuthIntervalsGuards` (**1,078** distinct states on current code at `a530e56b5`, where every finding is fixed; **1,408** before the `CLI-4` and `CLI-6` fixes): 2 concurrent OS processes (`p1`, `p2`) competing over token generations `1..3` on `auth-profiles.json`, 1 in-flight `403` probe racing 1 newer `401`, and 2 concurrent requests returning `429` with long vs short `Retry-After` windows plus 1 subsequent call during backoff.
 - **Not covered by these models:** Telegram bot mode (`makeBotShutdown` / `startNpmTelegramPolling`), LLM tool execution/streaming retries inside `CoachAgent`, cryptographic hashing or file-permission modes (`0o600`), wall-clock timer jitter, Windows-specific private path errors, and multi-chat concurrent session-lock contention beyond 1 chat ID.
