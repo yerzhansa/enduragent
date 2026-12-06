@@ -31,16 +31,22 @@ async function read(test: Harness) {
   return result.plan;
 }
 
+async function sentOn(test: Harness, planId: string, dateKey: number) {
+  const event = test.calendar.events.find((entry) => entry.dateKey === dateKey);
+  const row = (await test.plans.readWorkouts(planId)).find((entry) => entry.dateKey === dateKey);
+  if (event === undefined || row === undefined)
+    throw new Error(`Expected ${dateKey}'s workout sent`);
+  const workoutId = z.object({ id: z.string() }).loose().parse(JSON.parse(row.structureJson)).id;
+  return { planId, event, planWorkoutId: row.id, workoutId };
+}
+
 async function sentToday(test: Harness) {
   const { planId } = await test.activate("fixed", START);
   await test.approve(planId);
   await test.drain.kick();
-  const event = test.calendar.events.find((entry) => entry.dateKey === TODAY);
-  const row = (await test.plans.readWorkouts(planId)).find((entry) => entry.dateKey === TODAY);
-  if (event === undefined || row === undefined) throw new Error("Expected today's workout sent");
-  const workoutId = z.object({ id: z.string() }).loose().parse(JSON.parse(row.structureJson)).id;
+  const sent = await sentOn(test, planId, TODAY);
   test.calendar.creates.length = 0;
-  return { planId, event, planWorkoutId: row.id, workoutId };
+  return sent;
 }
 
 async function tap(
@@ -500,6 +506,59 @@ describe("a Life happened tap beside Main Chat's pending change", () => {
       status: "life-happened-applied",
     });
     expect(await pendingKinds(test)).toEqual(["hard-weekday"]);
+  });
+});
+
+describe("the Keep it easy and I feel better confirms beside a tap", () => {
+  it("withdraws the Keep it easy confirm when Undo takes back Tired or sick", async () => {
+    const test = await harness();
+    const sent = await sentToday(test);
+    await tap(test, sent, "tired-or-sick");
+    await propose(test, sent.planId, { kind: "no-hard-training", ...KEEP_EASY });
+    expect(await pendingKinds(test)).toEqual(["no-hard-training"]);
+    expect(await tap(test, sent, "undo")).toMatchObject({ status: "life-happened-applied" });
+    expect(await pendingKinds(test)).toEqual([]);
+    expect((await read(test)).lifeHappened).toMatchObject({ applied: null, pendingChangeId: null });
+  });
+
+  it("withdraws the Keep it easy confirm when another option replaces Tired or sick", async () => {
+    const test = await harness();
+    const sent = await sentToday(test);
+    await tap(test, sent, "tired-or-sick");
+    await propose(test, sent.planId, { kind: "no-hard-training", ...KEEP_EASY });
+    expect(await tap(test, sent, "only-45-min")).toMatchObject({
+      status: "life-happened-applied",
+    });
+    expect(await pendingKinds(test)).toEqual([]);
+    expect((await read(test)).lifeHappened).toMatchObject({
+      applied: { option: "only-45-min" },
+      pendingChangeId: null,
+    });
+  });
+
+  it("asks before a tap over an intervals.icu edit while I feel better waits for its OK", async () => {
+    const test = await harness();
+    const sent = await sentToday(test);
+    await tap(test, sent, "tired-or-sick");
+    expect(
+      await changeOf(test, sent.planId, { kind: "no-hard-training", ...KEEP_EASY }),
+    ).toMatchObject({ status: "applied" });
+    test.advanceDay();
+    test.advanceDay();
+    const friday = await sentOn(test, sent.planId, 19980904);
+    test.calendar.editByAthlete(friday.event.id, { durationS: 4_800 });
+    await test.drain.kick();
+    const running = (await read(test)).keepingEasy;
+    if (running === null) throw new Error("Expected Keep it easy to run");
+    await propose(test, sent.planId, {
+      kind: "end-no-hard-training",
+      changeId: running.changeId,
+      end: "1998-09-04",
+    });
+    expect(await tap(test, friday, "only-45-min")).toMatchObject({
+      status: "life-happened-confirm",
+    });
+    expect(await pendingKinds(test)).toEqual(["life-happened"]);
   });
 });
 
