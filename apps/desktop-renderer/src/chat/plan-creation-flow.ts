@@ -277,6 +277,7 @@ export function createPlanCreationFlow(deps: PlanCreationFlowDeps): PlanCreation
           install(result.planCreation, command.kind === "set" ? command.input.key : undefined);
         } else {
           if (result.planCreation !== null) install(result.planCreation);
+          queued.length = 0;
           error = CHAT_PLAN_CREATION_FAILURE_COPY;
         }
       } catch {
