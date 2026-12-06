@@ -1,12 +1,13 @@
 import type { ModelMessage } from "ai";
 import type { CoachDecisionReadModel, PlanReferenceSelection } from "@enduragent/coach-contract";
 import type { TranscriptDecisionRecord, TranscriptTurnRecord } from "@enduragent/core";
-import type {
-  CompactionControl,
-  ContextEntry,
-  ContextEntryFacts,
-  ContextEntryKind,
-  ConversationContextPort,
+import {
+  withToolResultsAdjacent,
+  type CompactionControl,
+  type ContextEntry,
+  type ContextEntryFacts,
+  type ContextEntryKind,
+  type ConversationContextPort,
 } from "@enduragent/engine";
 import type {
   CoachTimelineEntry,
@@ -149,9 +150,11 @@ export function createConversationContextPort(input: ContextPortInput): Conversa
 
     async readFlushWindow(afterSeq, throughSeq) {
       const flushedByLegacyChat = await legacyFlushedThrough();
-      return (await repository.readEntriesInRange(afterSeq + 1, throughSeq))
-        .filter((entry) => entry.source !== "migrated" || entry.seq > flushedByLegacyChat)
-        .flatMap(flushMessages);
+      return withToolResultsAdjacent(
+        (await repository.readEntriesInRange(afterSeq + 1, throughSeq))
+          .filter((entry) => entry.source !== "migrated" || entry.seq > flushedByLegacyChat)
+          .flatMap(flushMessages),
+      );
     },
 
     advanceFlushWatermark: (throughSeq) =>

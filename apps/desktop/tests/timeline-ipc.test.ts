@@ -13,6 +13,7 @@ import {
   type DesktopTimelineClient,
 } from "../src/main/timeline-ipc.js";
 import {
+  DESKTOP_ANSWER_COACH_CARD_CHANNEL,
   DESKTOP_CONVERSATION_HISTORY_CHANNEL,
   DESKTOP_CONVERSATION_MIGRATION_CHANNEL,
   DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL,
@@ -64,6 +65,7 @@ const days = {
   firstDay: "1998-06-02",
   today: "1998-07-18",
 };
+const refused = { schemaVersion: 1 as const, status: "refused" as const, reason: "unknown-card" };
 
 function fakeClient(): { [K in keyof DesktopTimelineClient]: ReturnType<typeof vi.fn> } {
   return {
@@ -74,6 +76,7 @@ function fakeClient(): { [K in keyof DesktopTimelineClient]: ReturnType<typeof v
     retryConversationMigration: vi.fn(async () => migration),
     searchTimeline: vi.fn(async () => found),
     listTimelineDays: vi.fn(async () => days),
+    answerCoachCard: vi.fn(async () => refused),
   };
 }
 
@@ -131,6 +134,12 @@ describe("desktop timeline IPC", () => {
     await expect(
       subject.handler(DESKTOP_RETRY_CONVERSATION_MIGRATION_CHANNEL)(subject.trusted),
     ).resolves.toEqual(migration);
+    await expect(
+      subject.handler(DESKTOP_ANSWER_COACH_CARD_CHANNEL)(subject.trusted, {
+        answer: "ride-as-planned",
+        localDay: "1998-07-06",
+      }),
+    ).resolves.toEqual(refused);
 
     expect(subject.client.getConversationHistory).toHaveBeenCalledWith({});
     expect(subject.client.deleteConversationHistory).toHaveBeenCalledWith({
@@ -138,6 +147,10 @@ describe("desktop timeline IPC", () => {
     });
     expect(subject.client.getConversationMigration).toHaveBeenCalledWith({});
     expect(subject.client.retryConversationMigration).toHaveBeenCalledWith({});
+    expect(subject.client.answerCoachCard).toHaveBeenCalledWith({
+      answer: "ride-as-planned",
+      localDay: "1998-07-06",
+    });
   });
 
   it("forwards search and month-day requests and returns parsed copies", async () => {
@@ -167,6 +180,7 @@ describe("desktop timeline IPC", () => {
       [DESKTOP_RETRY_CONVERSATION_MIGRATION_CHANNEL, []],
       [DESKTOP_SEARCH_TIMELINE_CHANNEL, [{ query: "knee", limit: 5 }]],
       [DESKTOP_TIMELINE_DAYS_CHANNEL, [{ month: "1998-07" }]],
+      [DESKTOP_ANSWER_COACH_CARD_CHANNEL, [{ answer: "not-now", changeId: "0".repeat(26) }]],
     ] as const) {
       await expect(subject.handler(channel)(untrusted, ...args)).rejects.toThrow(
         "untrusted desktop timeline request",
@@ -195,6 +209,9 @@ describe("desktop timeline IPC", () => {
       [DESKTOP_SEARCH_TIMELINE_CHANNEL, [{ query: "knee", limit: 5, chatId: "telegram:1" }]],
       [DESKTOP_TIMELINE_DAYS_CHANNEL, [{ month: "1998-13" }]],
       [DESKTOP_TIMELINE_DAYS_CHANNEL, []],
+      [DESKTOP_ANSWER_COACH_CARD_CHANNEL, []],
+      [DESKTOP_ANSWER_COACH_CARD_CHANNEL, [{ answer: "make-it-easier", localDay: "1998-07-06" }]],
+      [DESKTOP_ANSWER_COACH_CARD_CHANNEL, [{ answer: "not-now", changeId: "change" }]],
     ] as const) {
       await expect(subject.handler(channel)(subject.trusted, ...args)).rejects.toThrow(
         "invalid desktop timeline request",
@@ -231,6 +248,7 @@ describe("desktop timeline IPC", () => {
     const subject = setup();
     expect([...subject.handlers.keys()].sort()).toEqual(
       [
+        DESKTOP_ANSWER_COACH_CARD_CHANNEL,
         DESKTOP_CONVERSATION_HISTORY_CHANNEL,
         DESKTOP_CONVERSATION_MIGRATION_CHANNEL,
         DESKTOP_DELETE_CONVERSATION_HISTORY_CHANNEL,

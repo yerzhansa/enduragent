@@ -2056,6 +2056,54 @@
       "reviewDraft": "審核草稿",
       "showContext": "顯示訓練背景",
       "title": "教練"
+    },
+    "card": {
+      "answerFailed": "無法儲存你的回答。請再試一次。",
+      "duration": {
+        "hoursMinutes": "{{hours}} 小時 {{minutes}} 分鐘",
+        "minutes": "{{minutes}} 分鐘"
+      },
+      "rideDebrief": {
+        "eyebrow": "騎乘回顧 · {{time}}",
+        "untitled": "騎乘",
+        "load": "負荷",
+        "intensity": "強度",
+        "averagePower": "平均功率",
+        "averageHeartRate": "平均心率",
+        "open": "開啟活動回顧"
+      },
+      "morningCheck": {
+        "eyebrow": "晨間檢查 · {{time}}",
+        "title": "今天的{{workout}}：{{duration}}",
+        "titleNoDuration": "今天的{{workout}}",
+        "hrv": "HRV",
+        "hrvValue": "{{ms}} ms · {{change}}",
+        "hrvMs": "{{ms}} ms",
+        "sleep": "睡眠",
+        "form": "狀態",
+        "restingHeartRate": "靜止心率",
+        "fallback": "這是你今早的狀態。",
+        "rideAsPlanned": "按計畫騎",
+        "makeItEasier": "調輕一些",
+        "receipt": "按計畫騎乘 · {{workout}}，{{duration}}",
+        "receiptNoDuration": "按計畫騎乘 · {{workout}}",
+        "easierAsk": "可以把今天的{{workout}}調輕一些嗎？",
+        "easierSleepHrv": "我睡了{{sleep}}，HRV 比平常低 {{percent}}%。",
+        "easierSleep": "我睡了{{sleep}}。",
+        "easierHrv": "我的 HRV 比平常低 {{percent}}%。"
+      },
+      "workoutChange": {
+        "eyebrow": "訓練調整 · 需要你確認",
+        "title": "{{day}}：{{workout}}改為 {{duration}}",
+        "row": "{{date}} · {{workout}}",
+        "difference": "{{before}} → {{after}}",
+        "intervals": "核准後會傳送到 intervals.icu，你的碼表就能收到。",
+        "approve": "核准",
+        "notNow": "暫不",
+        "approved": "已核准 · {{day}}的{{workout}}在 intervals.icu 上為 {{duration}}",
+        "approvedLocal": "已核准 · {{day}}的{{workout}}為 {{duration}}",
+        "notApplied": "未套用 · {{day}}的{{workout}}仍為 {{duration}}"
+      }
     }
   },
   "plan": {

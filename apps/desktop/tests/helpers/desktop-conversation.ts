@@ -1,6 +1,6 @@
 import {
   COACH_TIMELINE_RPC_METHOD_NAMES,
-  type TranscriptPageEntry,
+  type TimelinePageEntry,
 } from "@enduragent/coach-contract";
 import {
   createConversationStore,
@@ -24,7 +24,7 @@ export interface DesktopConversation {
     readonly method: string;
     readonly params: unknown;
   }): Promise<readonly string[] | undefined>;
-  latestEntries(): Promise<readonly TranscriptPageEntry[]>;
+  latestEntries(): Promise<readonly TimelinePageEntry[]>;
 }
 
 const TIMELINE_METHODS: ReadonlySet<string> = new Set(COACH_TIMELINE_RPC_METHOD_NAMES);

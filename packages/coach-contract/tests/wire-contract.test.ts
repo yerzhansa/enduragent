@@ -1049,6 +1049,11 @@ describe("coach request and event projection", () => {
         firstDay: null,
         today: "1998-03-02",
       }),
+      answerCoachCard: async () => ({
+        schemaVersion: 1,
+        status: "refused",
+        reason: "unknown-card",
+      }),
       getAthleteState: async () =>
         AthleteStateSchema.parse({
           schemaVersion: "1",

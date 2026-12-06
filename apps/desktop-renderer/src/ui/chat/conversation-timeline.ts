@@ -9,6 +9,7 @@ export type ConversationProjection =
   | { readonly kind: "plan-change"; readonly id: string }
   | { readonly kind: "plan-change-receipt"; readonly id: string }
   | { readonly kind: "plan-change-check"; readonly id: string }
+  | { readonly kind: "coach-card"; readonly id: string }
   | { readonly kind: "coach-progress" };
 
 export interface PendingNavigation {

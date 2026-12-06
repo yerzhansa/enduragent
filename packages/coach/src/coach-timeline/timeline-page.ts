@@ -9,6 +9,7 @@ import type {
   CoachTimelinePosition,
   CoachTimelineRepository,
 } from "@enduragent/kernel/store";
+import { cardPageEntryOf, isCardRecord, type TimelineCardContentRecord } from "./card-records.js";
 import { pageEntryOf, type TimelineContentRecord } from "./records.js";
 
 const ENCODER = new TextEncoder();
@@ -37,11 +38,12 @@ function fitByteBudget<T>(
   return selected;
 }
 
-function itemOf(entry: CoachTimelineEntry): TimelinePageItem {
+export function itemOf(entry: CoachTimelineEntry): TimelinePageItem {
+  const record = JSON.parse(entry.displayJson) as TimelineContentRecord | TimelineCardContentRecord;
   return {
     seq: entry.seq,
     localDay: entry.localDay,
-    entry: pageEntryOf(JSON.parse(entry.displayJson) as TimelineContentRecord),
+    entry: isCardRecord(record) ? cardPageEntryOf(record) : pageEntryOf(record),
   };
 }
 

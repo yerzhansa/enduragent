@@ -6,7 +6,7 @@ const UlidSchema = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/u);
 const TimeSchema = z.number().int().nonnegative();
 const FlagSchema = z.union([z.literal(0), z.literal(1)]);
 const MatchKindSchema = z.enum(["no-workout", "workout"]);
-const TriggerSchema = z.enum(["opened", "matched", "asked"]);
+const TriggerSchema = z.enum(["opened", "matched", "asked", "synced"]);
 const FromSchema = z.enum(["summary", "file", "laps"]);
 
 export const ACTIVITY_REVIEW_NOTE_MAX = 2_000;
@@ -16,7 +16,7 @@ export type ActivityReviewMatch =
   | { readonly kind: "no-workout" }
   | { readonly kind: "workout"; readonly planWorkoutId: string };
 
-export type ActivityReviewTrigger = "opened" | "matched" | "asked";
+export type ActivityReviewTrigger = "opened" | "matched" | "asked" | "synced";
 
 export type ActivityReviewFailure = "model" | "interrupted";
 
@@ -70,6 +70,8 @@ export interface ActivityReviewRecord {
 export interface ActivityReviewRepository {
   read(activityId: string): Promise<ActivityReviewRecord | undefined>;
   save(record: ActivityReviewRecord, nowMs: number): Promise<void>;
+  countSyncedOn(localDay: string): Promise<number>;
+  recordSynced(activityId: string, localDay: string, startedAtMs: number): Promise<void>;
 }
 
 const RowSchema = z.object({
@@ -262,6 +264,23 @@ ON CONFLICT(activity_id) DO UPDATE SET
 ${UPDATES},
 updated_at_ms=MAX(activity_review.updated_at_ms,excluded.updated_at_ms)`,
         valuesOf(record, nowMs),
+      );
+    },
+    async countSyncedOn(localDay) {
+      const row = await store.get(
+        "SELECT count(*) AS synced FROM activity_review_synced WHERE local_day=?",
+        [localDay],
+      );
+      return z
+        .number()
+        .int()
+        .nonnegative()
+        .parse(row?.synced ?? 0);
+    },
+    async recordSynced(activityId, localDay, startedAtMs) {
+      await store.run(
+        "INSERT INTO activity_review_synced (activity_id, local_day, started_at_ms) VALUES (?, ?, ?) ON CONFLICT(activity_id) DO NOTHING",
+        [ActivityIdSchema.parse(activityId), localDay, TimeSchema.parse(startedAtMs)],
       );
     },
   };

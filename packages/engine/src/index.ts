@@ -579,6 +579,7 @@ export { makeSummaryMessage, splitHistoryByBudget, SUMMARY_PREFIX } from "./agen
 export { ConversationCompactionScheduler } from "./agent/compaction-scheduler.js";
 export type { CompactionControl } from "./agent/compaction-scheduler.js";
 export { conversationMessages } from "./agent/conversation-context.js";
+export { withToolResultsAdjacent } from "./agent/tool-result-order.js";
 export type {
   ContextEntry,
   ContextEntryFacts,

@@ -2087,6 +2087,54 @@
       "reviewDraft": "Gå gjennom utkast",
       "showContext": "Vis treningskontekst",
       "title": "Trener"
+    },
+    "card": {
+      "answerFailed": "Svaret ditt kunne ikke lagres. Prøv igjen.",
+      "duration": {
+        "hoursMinutes": "{{hours}} t {{minutes}} min",
+        "minutes": "{{minutes}} min"
+      },
+      "rideDebrief": {
+        "eyebrow": "Turoppsummering · {{time}}",
+        "untitled": "Tur",
+        "load": "Belastning",
+        "intensity": "Intensitet",
+        "averagePower": "Snittwatt",
+        "averageHeartRate": "Snittpuls",
+        "open": "Åpne aktivitetsgjennomgang"
+      },
+      "morningCheck": {
+        "eyebrow": "Morgensjekk · {{time}}",
+        "title": "{{workout}} i dag: {{duration}}",
+        "titleNoDuration": "{{workout}} i dag",
+        "hrv": "HRV",
+        "hrvValue": "{{ms}} ms · {{change}}",
+        "hrvMs": "{{ms}} ms",
+        "sleep": "Søvn",
+        "form": "Form",
+        "restingHeartRate": "Hvilepuls",
+        "fallback": "Slik ser du ut i dag morges.",
+        "rideAsPlanned": "Sykle som planlagt",
+        "makeItEasier": "Gjør den lettere",
+        "receipt": "Sykler som planlagt · {{workout}}, {{duration}}",
+        "receiptNoDuration": "Sykler som planlagt · {{workout}}",
+        "easierAsk": "Kan du gjøre dagens {{workout}} lettere?",
+        "easierSleepHrv": "Jeg sov {{sleep}}, og HRV-en min er {{percent}} % under det vanlige.",
+        "easierSleep": "Jeg sov {{sleep}}.",
+        "easierHrv": "HRV-en min er {{percent}} % under det vanlige."
+      },
+      "workoutChange": {
+        "eyebrow": "Endret økt · trenger ditt OK",
+        "title": "{{day}}: {{workout}} blir {{duration}}",
+        "row": "{{date}} · {{workout}}",
+        "difference": "{{before}} → {{after}}",
+        "intervals": "Sendes til intervals.icu når du godkjenner, så sykkelcomputeren din får den.",
+        "approve": "Godkjenn",
+        "notNow": "Ikke nå",
+        "approved": "Godkjent · {{workout}} {{day}} er {{duration}} på intervals.icu",
+        "approvedLocal": "Godkjent · {{workout}} {{day}} er {{duration}}",
+        "notApplied": "Ikke brukt · {{workout}} {{day}} er fortsatt {{duration}}"
+      }
     }
   },
   "plan": {

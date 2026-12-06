@@ -2087,6 +2087,54 @@
       "reviewDraft": "Granska utkast",
       "showContext": "Visa träningsunderlag",
       "title": "Tränare"
+    },
+    "card": {
+      "answerFailed": "Ditt svar kunde inte sparas. Försök igen.",
+      "duration": {
+        "hoursMinutes": "{{hours}} h {{minutes}} min",
+        "minutes": "{{minutes}} min"
+      },
+      "rideDebrief": {
+        "eyebrow": "Turgenomgång · {{time}}",
+        "untitled": "Cykeltur",
+        "load": "Belastning",
+        "intensity": "Intensitet",
+        "averagePower": "Medeleffekt",
+        "averageHeartRate": "Medelpuls",
+        "open": "Öppna aktivitetsgranskning"
+      },
+      "morningCheck": {
+        "eyebrow": "Morgonkoll · {{time}}",
+        "title": "{{workout}} i dag: {{duration}}",
+        "titleNoDuration": "{{workout}} i dag",
+        "hrv": "HRV",
+        "hrvValue": "{{ms}} ms · {{change}}",
+        "hrvMs": "{{ms}} ms",
+        "sleep": "Sömn",
+        "form": "Form",
+        "restingHeartRate": "Vilopuls",
+        "fallback": "Så här ser du ut i morse.",
+        "rideAsPlanned": "Cykla som planerat",
+        "makeItEasier": "Gör det lättare",
+        "receipt": "Cyklar som planerat · {{workout}}, {{duration}}",
+        "receiptNoDuration": "Cyklar som planerat · {{workout}}",
+        "easierAsk": "Kan du göra dagens {{workout}} lättare?",
+        "easierSleepHrv": "Jag sov {{sleep}} och min HRV är {{percent}} % under det vanliga.",
+        "easierSleep": "Jag sov {{sleep}}.",
+        "easierHrv": "Min HRV är {{percent}} % under det vanliga."
+      },
+      "workoutChange": {
+        "eyebrow": "Ändrat pass · behöver ditt OK",
+        "title": "{{day}}: {{workout}} blir {{duration}}",
+        "row": "{{date}} · {{workout}}",
+        "difference": "{{before}} → {{after}}",
+        "intervals": "Skickas till intervals.icu när du godkänner, så att din cykeldator får det.",
+        "approve": "Godkänn",
+        "notNow": "Inte nu",
+        "approved": "Godkänt · {{workout}} på {{day}} är {{duration}} på intervals.icu",
+        "approvedLocal": "Godkänt · {{workout}} på {{day}} är {{duration}}",
+        "notApplied": "Inte tillämpat · {{workout}} på {{day}} är kvar på {{duration}}"
+      }
     }
   },
   "training": {

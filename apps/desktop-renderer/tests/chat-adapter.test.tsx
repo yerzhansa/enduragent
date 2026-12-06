@@ -652,6 +652,7 @@ describe("chat view adapter", () => {
         if (item.kind === "choice") return "choice";
         if (item.kind === "plan-creation") return "plan-creation";
         if (item.kind === "plan-creation-discard") return "plan-creation-discard";
+        if (item.kind === "coach-card") return "coach-card";
         return item.message.role === "athlete" ? "athlete" : item.message.delivery;
       }),
     ).toEqual(["athlete", "interrupted", "choice", "complete"]);

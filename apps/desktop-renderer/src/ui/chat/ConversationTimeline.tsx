@@ -40,6 +40,8 @@ function transcriptItemOccurredAtMs(item: ChatTranscriptItemView): number | null
       return item.model === null ? null : conversationUlidTime(item.model.creationId);
     case "plan-creation-discard":
       return null;
+    case "coach-card":
+      return item.card.occurredAtMs;
     default: {
       const exhaustive: never = item;
       return exhaustive;
@@ -50,6 +52,7 @@ function transcriptItemOccurredAtMs(item: ChatTranscriptItemView): number | null
 function itemLocalDay(item: ChatTranscriptItemView): string | undefined {
   if (item.kind === "message") return item.message.localDay;
   if (item.kind === "choice") return item.choice.localDay;
+  if (item.kind === "coach-card") return item.card.localDay;
   return undefined;
 }
 
@@ -74,6 +77,14 @@ function runningPlan(model: PlanningReadModel | null): RunningPlan | null {
 function restoredCardProjection(
   item: ChatTranscriptItemView,
 ): ConversationProjectionRow<ReactElement> | null {
+  if (item.kind === "coach-card") {
+    return {
+      projection: { kind: "coach-card", id: item.card.cardId },
+      value: <TranscriptItem item={item} bufferedStreaming />,
+      occurredAtMs: item.card.occurredAtMs,
+      pinned: true,
+    };
+  }
   if (item.kind !== "plan-creation" || item.model === null) return null;
   const occurredAtMs = conversationUlidTime(item.model.creationId);
   if (occurredAtMs === null) return null;

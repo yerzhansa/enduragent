@@ -144,6 +144,8 @@ import { openCoachTimeline } from "./coach-timeline/wiring.js";
 import { createSpendMeterService, type SpendMeterService } from "./spend-meter.js";
 import { createTrainingExportService } from "./training-export.js";
 import { createPlanCalendarOperations, dateKeyOfMsIn } from "./plan-calendar-operations.js";
+import { createProactiveCards } from "./proactive-cards/wiring.js";
+import { observedAttachmentAdmission } from "./attachment-admission-observed.js";
 import type { LocalCoachOperations } from "./composition-operations.js";
 import { createPlanMirrorCalendarAdapter } from "./planning-calendar.js";
 import { createOneFtpAnchorResolver } from "./one-ftp-anchor.js";
@@ -937,6 +939,7 @@ export async function createLocalCoachComposition(
     const timeline = await openCoachTimeline({
       withChatStore: (work) => reconfigurable.withChatStore(work),
       planningCleanup: () => cleanupPlanningRequestSources,
+      onMigrated: () => proactive.start(),
       attachmentCleanup: (id, ids) => attachmentOperations.cleanupAttachments(id, ids),
       root: input.home.root,
       platform: dependencies.platform,
@@ -1574,6 +1577,7 @@ export async function createLocalCoachComposition(
       identity: planningIdentity,
       logger,
       coachText: reconfigurable.coachText,
+      cards: timeline.cards,
       ftp: oneFtp.parts,
       refreshFtp: () => coachOperations.sync({}).then(() => undefined),
       changed: () => (closing ? Promise.resolve() : drain.kick().then(() => drain.idle())),
@@ -1587,8 +1591,18 @@ export async function createLocalCoachComposition(
         if (!closing) void drain.kick();
         return result;
       };
-    runtime.runWindow = kickAfter(oneFtp.afterSync(runtime.runWindow.bind(runtime)));
-    runtime.runWindowAfter = kickAfter(oneFtp.afterSync(runtime.runWindowAfter.bind(runtime)));
+    const calendarOperations = createPlanCalendarOperations(calendarDeps);
+    const proactive = createProactiveCards({
+      ...calendarDeps,
+      timezone: () => planningTimezone,
+      rideDebriefsAfterSync: calendarOperations.afterSync,
+      enabled: input.deferInitialRefresh === true,
+      closing: () => closing,
+    });
+    const afterSync = <Args extends unknown[], Result>(run: (...args: Args) => Promise<Result>) =>
+      kickAfter(proactive.afterSync(oneFtp.afterSync(run)));
+    runtime.runWindow = afterSync(runtime.runWindow.bind(runtime));
+    runtime.runWindowAfter = afterSync(runtime.runWindowAfter.bind(runtime));
     const planningRequestRepository = createPlanningRequestRepository(
       input.context.store,
       analysisCrypto,
@@ -1611,74 +1625,7 @@ export async function createLocalCoachComposition(
     const operations = {
       ...coachOperations,
       ...timeline.operations,
-      admitChatAttachment: async (request) => {
-        const startedAt = now();
-        const result = await attachmentOperations.admit(request);
-        if (result.status !== "accepted") {
-          observeAttachment({
-            operation: "admission",
-            kind: "unknown",
-            result:
-              result.status === "rejected"
-                ? result.reason
-                : result.status === "storage_failed"
-                  ? result.failureCode
-                  : "failed",
-            durationMs: now() - startedAt,
-            count: 1,
-          });
-        }
-        return result;
-      },
-      admitPastedChatAttachment: async (request) => {
-        const startedAt = now();
-        const bytes = Buffer.from(request.dataBase64, "base64");
-        if (
-          bytes.byteLength === 0 ||
-          bytes.toString("base64") !== request.dataBase64 ||
-          bytes.byteLength > CHAT_ATTACHMENT_LIMITS.imageBytes
-        ) {
-          observeAttachment({
-            operation: "admission",
-            kind: "unknown",
-            result: "validation_failed",
-            byteSize: bytes.byteLength,
-            durationMs: now() - startedAt,
-            count: 1,
-          });
-          return {
-            selectionId: request.selectionId,
-            displayName: request.displayName,
-            status: "rejected" as const,
-            reason:
-              bytes.byteLength > CHAT_ATTACHMENT_LIMITS.imageBytes
-                ? ("file_too_large" as const)
-                : ("validation_failed" as const),
-          };
-        }
-        const result = await attachmentOperations.admitPasted({
-          chatId: request.chatId,
-          selectionId: request.selectionId,
-          displayName: request.displayName,
-          bytes,
-        });
-        if (result.status !== "accepted") {
-          observeAttachment({
-            operation: "admission",
-            kind: "image",
-            result:
-              result.status === "rejected"
-                ? result.reason
-                : result.status === "storage_failed"
-                  ? result.failureCode
-                  : "failed",
-            byteSize: bytes.byteLength,
-            durationMs: now() - startedAt,
-            count: 1,
-          });
-        }
-        return result;
-      },
+      ...observedAttachmentAdmission(attachmentOperations, observeAttachment, now),
       getChatAttachmentComposer: (request) => attachmentComposerOperations.read(request.chatId),
       saveChatAttachmentDraftText: (request) =>
         attachmentComposerOperations.saveText(request.chatId, request.text),
@@ -1703,7 +1650,7 @@ export async function createLocalCoachComposition(
       ...planningRequestOperations,
       "plan.list": planCreationOperations["plan.list"],
       "plan.close": kickAfter(planCreationOperations["plan.close"]),
-      "plan.calendar": createPlanCalendarOperations(calendarDeps)["plan.calendar"],
+      "plan.calendar": calendarOperations["plan.calendar"],
       ...planChangeOperations,
       "plan_change.apply": applyReportingIntervals(
         planChangeOperations["plan_change.apply"],
@@ -1735,6 +1682,7 @@ export async function createLocalCoachComposition(
           await attempt(() => dependencies.closeHostAdapters?.());
           await attempt(() => reference.scheduler.stop());
           await attempt(() => drain.close());
+          await attempt(() => proactive.close());
           await attempt(() => timeline.stop());
           await attempt(async () => reconfigurable.engine.settle?.());
           await attempt(() => runtime.close());
