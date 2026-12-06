@@ -353,3 +353,143 @@ describe("setup wizard — operator capture integration (Phase 5)", () => {
     expect(reloaded.primaryOperator).toBe("33333"); // updated to new operator
   });
 });
+
+describe("setup wizard — operator capture target and window", () => {
+  it("ACC-2: captures the operator into the configured data_dir the bot reads", async () => {
+    const botDataDir = join(tempHome, "bot-data");
+    seedConfig({
+      data_dir: botDataDir,
+      llm: { provider: "anthropic", model: "claude-sonnet-4-6", api_key: "sk-ant-keep" },
+      telegram: { bot_token: "tg-keep" },
+    });
+    saveAllowedSenders(botDataDir, () => ({
+      ...defaultPairingState(),
+      dmPolicy: "allowlist",
+      allowFrom: ["11111"],
+      primaryOperator: "11111",
+    }));
+    vi.doMock("@clack/prompts", () =>
+      scriptedPrompts({
+        selects: ["anthropic", "claude-sonnet-4-6", "plain"],
+        passwords: ["", "", ""],
+        texts: ["", ""],
+        confirms: [true, true], // update config, re-capture the existing operator
+      }),
+    );
+    const captureFn = mockOperatorCapture({ status: "timeout" });
+
+    const { runSetup } = await import("../src/setup.js");
+    await runSetup(cyclingBinary);
+
+    expect(captureFn).toHaveBeenCalledWith(expect.objectContaining({ dataDir: botDataDir }));
+  });
+
+  it("states the configured capture window", async () => {
+    vi.stubEnv("CYCLING_COACH_SETUP_CAPTURE_TIMEOUT_MS", "90000");
+    const prompts = scriptedPrompts({
+      selects: ["anthropic", "claude-sonnet-4-6", "plain"],
+      passwords: ["sk-ant-fresh", "", "BOT-TOKEN-1234"],
+      texts: ["", "i42"],
+      confirms: [true],
+    });
+    vi.doMock("@clack/prompts", () => prompts);
+    const captureFn = mockOperatorCapture({ status: "timeout" });
+
+    const { runSetup } = await import("../src/setup.js");
+    await runSetup(cyclingBinary);
+
+    expect(captureFn).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 90_000 }));
+    const shown = prompts.log.info.mock.calls.map((c) => String(c[0])).join("\n");
+    expect(shown).toContain("within 90 seconds");
+  });
+});
+
+describe("setup wizard — secrets created this run (ACC-5)", () => {
+  class ExitCalled extends Error {
+    constructor(readonly code: number | undefined) {
+      super(`process.exit(${code})`);
+    }
+  }
+
+  function useKeychain(): { keychainItemDelete: ReturnType<typeof vi.fn> } {
+    vi.doMock("../src/secrets/backends/detect.js", () => ({
+      detectBackends: vi.fn(async () => ({
+        op: { state: "unavailable", reason: "not-on-path" },
+        keychain: { available: true },
+      })),
+    }));
+    const keychainItemDelete = vi.fn(async () => ({ deleted: true }));
+    vi.doMock("../src/secrets/backends/keychain.js", () => ({
+      keychainLoginPath: vi.fn(async () => "/tmp/login.keychain-db"),
+      keychainItemExists: vi.fn(async () => false),
+      keychainItemUpsert: vi.fn(async () => undefined),
+      keychainItemDelete,
+      keychainSecretRef: vi.fn((field: string, path: string) => ({
+        source: "exec",
+        command: "/usr/bin/security",
+        args: ["find-generic-password", "-w", "-s", "cycling-coach", "-a", field, path],
+      })),
+      KeychainUnsafeValueError: class extends Error {},
+    }));
+    return { keychainItemDelete };
+  }
+
+  function seedPlainConfig(): void {
+    seedConfig({
+      llm: { provider: "anthropic", model: "claude-sonnet-4-6", api_key: "sk-ant-keep" },
+      telegram: { bot_token: "tg-keep" },
+    });
+  }
+
+  // A new LLM key goes to the keychain; the plain Telegram token is kept, so capture runs.
+  const keychainAnswers = {
+    selects: ["anthropic", "claude-sonnet-4-6", "keychain", "keep"],
+    passwords: ["sk-ant-new", "", ""],
+    texts: ["", ""],
+  };
+
+  afterEach(() => {
+    vi.doUnmock("../src/secrets/backends/keychain.js");
+  });
+
+  it("an error during operator capture never deletes a secret config.yaml now uses", async () => {
+    seedPlainConfig();
+    const { keychainItemDelete } = useKeychain();
+    vi.doMock("@clack/prompts", () =>
+      scriptedPrompts({ ...keychainAnswers, confirms: [true, true] }),
+    );
+    vi.doMock("../src/channels/operator-capture.js", () => ({
+      captureAndPersistOperator: vi.fn(async () => {
+        throw new Error("network down");
+      }),
+    }));
+    vi.spyOn(process, "exit").mockImplementation(((code?: number) => {
+      throw new ExitCalled(code);
+    }) as typeof process.exit);
+    vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+
+    const { runSetup } = await import("../src/setup.js");
+    await expect(runSetup(cyclingBinary)).rejects.toBeInstanceOf(ExitCalled);
+
+    expect(readFileSync(CONFIG(), "utf8")).toContain("llm_api_key");
+    expect(keychainItemDelete).not.toHaveBeenCalled();
+  });
+
+  it("declining the config overwrite lists the new secrets to delete", async () => {
+    seedPlainConfig();
+    const beforeBytes = readFileSync(CONFIG());
+    useKeychain();
+    vi.doMock("@clack/prompts", () => scriptedPrompts({ ...keychainAnswers, confirms: [false] }));
+    mockOperatorCapture({ status: "timeout" });
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+
+    const { runSetup } = await import("../src/setup.js");
+    await runSetup(cyclingBinary);
+
+    expect(readFileSync(CONFIG())).toEqual(beforeBytes);
+    const printed = stderr.mock.calls.map((c) => String(c[0])).join("");
+    expect(printed).toContain(
+      'security delete-generic-password -s cycling-coach -a "llm_api_key" "/tmp/login.keychain-db"',
+    );
+  });
+});

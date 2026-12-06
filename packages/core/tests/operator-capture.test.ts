@@ -43,6 +43,12 @@ function makeFakeBot(opts: {
   getMe: () => Promise<{ is_bot: boolean; username?: string }>;
   /** when bot.start() is called, the test can decide to fire an update or never resolve */
   onStart?: (bot: FakeBot) => void;
+  /** resolves when grammY finishes drop_pending_updates and calls the start options' onStart */
+  pendingUpdatesDropped?: Promise<void>;
+  /** grammY's bot.stop(): ends polling, then confirms the update offset */
+  stop?: (endPolling: () => void) => Promise<void>;
+  /** grammY's bot.start() rejecting on its own, for example with 409 Conflict */
+  startFailure?: Error;
 }): FakeBot {
   let middleware: ((ctx: unknown, next: () => Promise<void>) => Promise<void>) | undefined;
   let stopResolver: (() => void) | undefined;
@@ -52,13 +58,21 @@ function makeFakeBot(opts: {
       middleware = mw;
     }),
     start: vi.fn(
-      () =>
-        new Promise<void>((res) => {
+      (options?: { onStart?: () => void | Promise<void> }) =>
+        new Promise<void>((res, rej) => {
           stopResolver = res;
-          opts.onStart?.(bot);
+          if (opts.startFailure !== undefined) {
+            rej(opts.startFailure);
+            return;
+          }
+          void (opts.pendingUpdatesDropped ?? Promise.resolve()).then(async () => {
+            await options?.onStart?.();
+            opts.onStart?.(bot);
+          });
         }),
     ),
     stop: vi.fn(async () => {
+      if (opts.stop !== undefined) return opts.stop(() => stopResolver?.());
       stopResolver?.();
     }),
     fireUpdate: async (ctx) => {
@@ -503,5 +517,151 @@ describe("captureAndPersistOperator — write-failed mapping (T2)", () => {
       log: pairing.log,
     });
     expect(result.status).toBe("lockfile-contention");
+  });
+});
+
+describe("captureAndPersistOperator — polling handoff (ACC-4)", () => {
+  it("prints the pairing code only after Telegram drops pending updates", async () => {
+    const pairing = pairingLog();
+    let dropPending!: () => void;
+    const pendingUpdatesDropped = new Promise<void>((res) => (dropPending = res));
+    let codeVisibleBeforeDrop = true;
+    const bot = makeFakeBot({
+      getMe: async () => ({ is_bot: true, username: "testbot" }),
+      pendingUpdatesDropped,
+      onStart: async (b) => {
+        await b.fireUpdate({
+          chat: { type: "private", id: 12345 },
+          from: { id: 12345, username: "alice", first_name: "Alice" },
+          message: { text: pairing.code() },
+        });
+      },
+    });
+    nextBots.push(bot);
+    const captureAndPersistOperator = await importHelper();
+    const capture = captureAndPersistOperator({
+      botToken: "FAKE",
+      binary: cyclingBinary,
+      dataDir,
+      confirm: async () => true,
+      log: pairing.log,
+    });
+    await vi.waitFor(() => expect(bot.start).toHaveBeenCalled());
+    try {
+      pairing.code();
+    } catch {
+      codeVisibleBeforeDrop = false;
+    }
+    dropPending();
+
+    expect(codeVisibleBeforeDrop).toBe(false);
+    expect((await capture).status).toBe("captured");
+  });
+
+  it("returns only after polling has fully stopped", async () => {
+    const events: string[] = [];
+    let finishStop!: () => void;
+    const bot = makeFakeBot({
+      getMe: async () => ({ is_bot: true, username: "testbot" }),
+      stop: (endPolling) =>
+        new Promise<void>((res) => {
+          finishStop = () => {
+            events.push("polling stopped");
+            endPolling();
+            res();
+          };
+        }),
+    });
+    nextBots.push(bot);
+    const captureAndPersistOperator = await importHelper();
+    const capture = captureAndPersistOperator({
+      botToken: "FAKE",
+      binary: cyclingBinary,
+      dataDir,
+      timeoutMs: 20,
+      confirm: async () => true,
+    }).then((result) => {
+      events.push("capture returned");
+      return result;
+    });
+    await vi.waitFor(() => expect(bot.stop).toHaveBeenCalled());
+    await new Promise((res) => setTimeout(res, 30));
+    finishStop();
+
+    expect((await capture).status).toBe("timeout");
+    expect(events).toEqual(["polling stopped", "capture returned"]);
+  });
+
+  it("a failing stop leaves no unhandled rejection", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      const bot = makeFakeBot({
+        getMe: async () => ({ is_bot: true, username: "testbot" }),
+        stop: async (endPolling) => {
+          endPolling();
+          throw new Error("final getUpdates failed");
+        },
+      });
+      // A vi.fn records each returned promise's outcome, which marks a rejection handled.
+      bot.stop = bot.stop.getMockImplementation()! as typeof bot.stop;
+      nextBots.push(bot);
+      const captureAndPersistOperator = await importHelper();
+      const result = await captureAndPersistOperator({
+        botToken: "FAKE",
+        binary: cyclingBinary,
+        dataDir,
+        timeoutMs: 20,
+        confirm: async () => true,
+      });
+      await new Promise((res) => setTimeout(res, 20));
+
+      expect(result.status).toBe("timeout");
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
+  it("a polling failure such as 409 Conflict is reported instead of a timeout", async () => {
+    const bot = makeFakeBot({
+      getMe: async () => ({ is_bot: true, username: "testbot" }),
+      startFailure: new Error("Call to 'getUpdates' failed! (409: Conflict)"),
+    });
+    nextBots.push(bot);
+    const captureAndPersistOperator = await importHelper();
+    const result = await captureAndPersistOperator({
+      botToken: "FAKE",
+      binary: cyclingBinary,
+      dataDir,
+      timeoutMs: 5_000,
+      confirm: async () => true,
+    });
+
+    expect(result.status).toBe("polling-failed");
+    expect(result.reason).toContain("409");
+  });
+
+  it("an aborted capture stops polling and reports it as skipped", async () => {
+    const bot = makeFakeBot({
+      getMe: async () => ({ is_bot: true, username: "testbot" }),
+    });
+    nextBots.push(bot);
+    const skip = new AbortController();
+    const captureAndPersistOperator = await importHelper();
+    const capture = captureAndPersistOperator({
+      botToken: "FAKE",
+      binary: cyclingBinary,
+      dataDir,
+      timeoutMs: 500,
+      confirm: async () => true,
+      signal: skip.signal,
+    } as Parameters<typeof captureAndPersistOperator>[0]);
+    await vi.waitFor(() => expect(bot.start).toHaveBeenCalled());
+    skip.abort();
+
+    expect((await capture).status).toBe("skipped");
+    expect(bot.stop).toHaveBeenCalled();
   });
 });
