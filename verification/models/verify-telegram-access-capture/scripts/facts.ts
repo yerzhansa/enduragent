@@ -82,11 +82,25 @@ export interface ModelSpec {
 }
 
 export const ALLOWED_SENDERS = "packages/core/src/channels/allowed-senders.ts";
+export const ALLOWED_SENDERS_FILES = "packages/core/src/channels/allowed-senders-files.ts";
 export const TELEGRAM_ACCESS = "packages/core/src/channels/telegram-access.ts";
 export const OPERATOR_CAPTURE = "packages/core/src/channels/operator-capture.ts";
 export const RUN_BINARY = "packages/core/src/run-binary.ts";
 export const SETUP = "packages/core/src/setup.ts";
+export const CONFIG = "packages/core/src/config.ts";
 export const TELEGRAM = "packages/core/src/channels/telegram.ts";
+
+// The CLI and setup resolve their allowlist directory the way loadConfig resolves the
+// running bot's dataDir: data_dir from config.yaml when set, else CONFIG_DIR.
+function configuredDataDirMatchesRuntime(s: Source): boolean {
+  const helper = s.code(s.block(CONFIG, "export function configuredDataDir("));
+  const loadConfig = s.code(s.block(CONFIG, "export function loadConfigFromYaml("));
+  return (
+    /\btypeof\s+yaml\.data_dir\s*===\s*"string"\s*\?\s*yaml\.data_dir\s*:\s*CONFIG_DIR\b/.test(
+      helper,
+    ) && /\bdataDir\s*:\s*Object\.hasOwn\s*\(\s*yaml\s*,\s*"data_dir"\s*\)/.test(loadConfig)
+  );
+}
 
 const TURN_AUTH_RECHECK_RE =
   /\b(?:host\.access\.(?!middleware\b)\w+|host\.authorization\.\w+|loadAllowedSenders|evaluateAccess|isAllowed|isSenderAllowed|checkAccess)\s*\(/;
@@ -99,86 +113,113 @@ export const MODELS: readonly ModelSpec[] = [
     flags: [
       {
         name: "LockEnoentTriggersUnlink",
-        says: "lockfileIsStale/windowsLockfileIsStale treats ENOENT as stale and acquireLockfile blindly calls unlinkSync(lockPath)",
+        says: "a lock claim that vanished before inspection leads acquireLockfile to unlink lockPath instead of retrying the link",
         read: (s) => {
-          const stalePosix = s.code(s.block(ALLOWED_SENDERS, "function lockfileIsStale("));
-          const staleWin = s.code(s.block(ALLOWED_SENDERS, "function windowsLockfileIsStale("));
+          const inspect = s.code(s.block(ALLOWED_SENDERS, "function inspectLockClaim("));
           const acquire = s.code(s.block(ALLOWED_SENDERS, "function acquireLockfile("));
-          const posixEnoentStale =
-            /code\s*===\s*"ENOENT"/.test(stalePosix) && /\breturn\b[^;]*ENOENT/.test(stalePosix);
-          const winMissingStale = /\bif\s*\(\s*raw\s*===\s*null\s*\)\s*return\s+true\b/.test(
-            staleWin,
+          const posixMissingIsMissing =
+            /code\s*===\s*"ENOENT"\s*\?\s*\{\s*state:\s*"missing"\s*\}/.test(inspect);
+          const winMissingIsMissing =
+            /\bif\s*\(\s*content\s*===\s*null\s*\)\s*return\s*\{\s*state:\s*"missing"\s*\}/.test(
+              inspect,
+            );
+          const missingRetriesLink =
+            /\bif\s*\(\s*holder\.state\s*===\s*"missing"\s*\)\s*continue\b/.test(acquire);
+          const acquireUnlinksLock = /\bunlinkSync\s*\(\s*lockPath\s*\)/.test(acquire);
+          return !(
+            posixMissingIsMissing &&
+            winMissingIsMissing &&
+            missingRetriesLink &&
+            !acquireUnlinksLock
           );
-          const unlinksOnStale = /\bif\s*\(\s*stale\s*\)[\s\S]*?\bunlinkSync\s*\(\s*lockPath\s*\)/.test(
-            acquire,
-          );
-          return (posixEnoentStale || winMissingStale) && unlinksOnStale;
         },
       },
       {
         name: "LockStaleUnlinkChecksOwner",
-        says: "acquireLockfile verifies stale lock identity atomically before unlinking rather than blind unlinkSync(lockPath)",
+        says: "only the process holding the exclusive reclaim claim named after the exact stale lock content, published whole by linking a written temp, unlinks lockPath after re-reading that content",
         read: (s) => {
           const acquire = s.code(s.block(ALLOWED_SENDERS, "function acquireLockfile("));
-          const blindUnlink =
-            /\bif\s*\(\s*stale\s*\)\s*\{\s*try\s*\{\s*unlinkSync\s*\(\s*lockPath\s*\)/.test(
-              acquire,
-            );
-          return !blindUnlink;
+          const reclaim = s.code(s.block(ALLOWED_SENDERS, "function reclaimStaleLockfile("));
+          const claim = s.code(s.block(ALLOWED_SENDERS, "function writeExclusiveClaim("));
+          const writeIdx = claim.search(/\bwriteClaimFile\s*\(\s*tempPath\s*,/);
+          const linkIdx = claim.search(/\blinkSync\s*\(\s*tempPath\s*,\s*path\s*\)/);
+          const claimIsExclusive =
+            writeIdx !== -1 &&
+            linkIdx > writeIdx &&
+            /"EEXIST"\s*\)\s*return\s+false\b/.test(claim) &&
+            !/\b(?:openSync|writeFileSync)\s*\(\s*path\b/.test(claim);
+          const claimNamedByContent =
+            /\blet\s+target\s*=\s*stale\b/.test(reclaim) &&
+            /\.update\s*\(\s*target\s*\)/.test(reclaim);
+          const claimIdx = reclaim.search(/\bif\s*\(\s*!writeExclusiveClaim\s*\(\s*claimPath\b/);
+          const recheckIdx = reclaim.search(/\.content\s*===\s*stale\b/);
+          const unlinkIdx = reclaim.search(/\bunlinkSync\s*\(\s*lockPath\s*\)/);
+          return (
+            /\breclaimStaleLockfile\s*\(/.test(acquire) &&
+            !/\bunlinkSync\s*\(\s*lockPath\s*\)/.test(acquire) &&
+            claimIsExclusive &&
+            claimNamedByContent &&
+            claimIdx !== -1 &&
+            recheckIdx > claimIdx &&
+            unlinkIdx > recheckIdx
+          );
         },
       },
       {
         name: "CliAllowlistUsesConfigDataDir",
-        says: "runAllowlistCommand targets config.dataDir rather than hardcoding CONFIG_DIR",
+        says: "runAllowlistCommand resolves configuredDataDir() and points every allowlist read and write at it",
         read: (s) => {
           const body = s.code(s.block(RUN_BINARY, "async function runAllowlistCommand("));
           return (
-            !/\bloadAllowedSenders\s*\(\s*CONFIG_DIR\b/.test(body) &&
-            !/\bfn\s*\(\s*CONFIG_DIR\b/.test(body) &&
-            !/\blistSenders\s*\(\s*CONFIG_DIR\b/.test(body)
+            /\bconst\s+dataDir\s*=\s*configuredDataDir\s*\(\s*\)/.test(body) &&
+            !/\bCONFIG_DIR\b/.test(body) &&
+            /\bloadAllowedSenders\s*\(\s*dataDir\s*\)/.test(body) &&
+            /\bfn\s*\(\s*dataDir\s*,/.test(body) &&
+            /\blistSenders\s*\(\s*dataDir\s*\)/.test(body) &&
+            configuredDataDirMatchesRuntime(s)
           );
         },
       },
       {
         name: "SetupCaptureUsesConfigDataDir",
-        says: "setup.ts runOperatorCaptureStep targets config.dataDir rather than hardcoding CONFIG_DIR",
+        says: "setup.ts runOperatorCaptureStep resolves configuredDataDir() for both the existing-allowlist read and the capture",
         read: (s) => {
           const body = s.code(s.block(SETUP, "async function runOperatorCaptureStep("));
           return (
-            !/\bloadAllowedSenders\s*\(\s*CONFIG_DIR\b/.test(body) &&
-            !/\bdataDir\s*:\s*CONFIG_DIR\b/.test(body)
+            /\bconst\s+dataDir\s*=\s*configuredDataDir\s*\(\s*\)/.test(body) &&
+            !/\bCONFIG_DIR\b/.test(body) &&
+            /\bloadAllowedSenders\s*\(\s*dataDir\s*\)/.test(body) &&
+            /\bcaptureAndPersistOperator\s*\(\s*\{[^}]*\bdataDir\s*[,}]/.test(body) &&
+            configuredDataDirMatchesRuntime(s)
           );
         },
       },
       {
         name: "FenceMarksUncertainAfterWrite",
-        says: "publishAccessFenceLocked marks uncertainAccessFences only after writeFileDurably succeeds",
+        says: "publishAccessFenceLocked marks the in-memory fence uncertain, and only after writeFileDurably wrote the marker",
         read: (s) => {
           const body = s.code(s.block(ALLOWED_SENDERS, "function publishAccessFenceLocked("));
-          const addIdx = body.search(/\buncertainAccessFences\.add\s*\(/);
+          const markIdx = body.search(
+            /\b(?:uncertainAccessFences\.(?:add|set)|markAccessFenceUncertain)\s*\(/,
+          );
           const writeIdx = body.search(/\bwriteFileDurably\s*\(/);
-          if (writeIdx === -1) return false;
-          if (addIdx === -1) return true;
-          return addIdx > writeIdx;
+          return writeIdx !== -1 && markIdx > writeIdx;
         },
       },
       {
         name: "ExternalRecoveryClearsInMemoryFence",
-        says: "accessFenceActive / loadAllowedSendersWithSource clears uncertainAccessFences after external recovery",
+        says: "accessFenceActive clears this process's uncertain fence once the marker is gone and the allowlist it left behind was replaced",
         read: (s) => {
           const fenceFn = s.code(s.block(ALLOWED_SENDERS, "function accessFenceActive("));
-          const loadFn = s.code(
-            s.block(ALLOWED_SENDERS, "export function loadAllowedSendersWithSource("),
-          );
-          return (
-            /\buncertainAccessFences\.delete\s*\(/.test(fenceFn) ||
-            /\buncertainAccessFences\.delete\s*\(/.test(loadFn)
-          );
+          const markerIdx = fenceFn.lastIndexOf("pathExistsOrIsUninspectable(markerPath)");
+          const compareIdx = fenceFn.search(/\bsameAllowedSendersFileIdentity\s*\(/);
+          const clearIdx = fenceFn.search(/\buncertainAccessFences\.delete\s*\(/);
+          return markerIdx !== -1 && compareIdx > markerIdx && clearIdx > compareIdx;
         },
       },
       {
         name: "RecoveryToleratesCorruptAndFenced",
-        says: "resetDesktopAllowedSenders/bindDesktopTelegramAccess catch corrupt loadFromFile and addSender can recover a pending fence",
+        says: "resetDesktopAllowedSenders, bindDesktopTelegramAccess and fence recovery read through loadAllowedSendersForRecovery, which treats a corrupt file as absent, and addSender recovers a pending fence",
         read: (s) => {
           const resetFn = s.code(
             s.block(ALLOWED_SENDERS, "export function resetDesktopAllowedSenders("),
@@ -186,16 +227,29 @@ export const MODELS: readonly ModelSpec[] = [
           const bindFn = s.code(
             s.block(ALLOWED_SENDERS, "export function bindDesktopTelegramAccess("),
           );
+          const mutateFn = s.code(s.block(ALLOWED_SENDERS, "function mutateAllowedSenders<"));
           const addFn = s.code(s.block(ALLOWED_SENDERS, "export function addSender("));
-          const resetGuardsCorrupt =
-            !/\brecoveryState\s*\(\s*loadFromFile\s*\(/.test(resetFn) ||
-            /\btry\s*\{[\s\S]*?loadFromFile/.test(resetFn);
-          const bindGuardsCorrupt =
-            /\btry\s*\{[\s\S]*?loadFromFile/.test(bindFn) || !/\bloadFromFile\s*\(/.test(bindFn);
+          const loader = s.code(
+            s.block(ALLOWED_SENDERS, "function loadAllowedSendersForRecovery("),
+          );
+          const loaderToleratesCorrupt =
+            /\btry\s*\{\s*return\s+loadFromFile\s*\(/.test(loader) &&
+            /\bcategory\s*===\s*"corruption"\s*\)\s*\{?\s*return\s+null\b/.test(loader);
+          const readsForRecovery = (body: string) =>
+            /\bloadAllowedSendersForRecovery\s*\(/.test(body) && !/\bloadFromFile\s*\(/.test(body);
+          const mutateRecoversThroughLoader =
+            /\brecoveryState\s*\(\s*loadAllowedSendersForRecovery\s*\(/.test(mutateFn);
           const addCanRecoverFence =
-            /\bmutateAllowedSenders\s*\([\s\S]*?,\s*true\b/.test(addFn) ||
-            !/\bsaveAllowedSenders\s*\(/.test(addFn);
-          return resetGuardsCorrupt && bindGuardsCorrupt && addCanRecoverFence;
+            /\bmutateAllowedSenders\s*\([\s\S]*,\s*true\s*,\s*options\s*,?\s*\)\s*;?\s*\}\s*$/.test(
+              addFn,
+            ) && !/\bsaveAllowedSenders\s*\(/.test(addFn);
+          return (
+            loaderToleratesCorrupt &&
+            readsForRecovery(resetFn) &&
+            readsForRecovery(bindFn) &&
+            mutateRecoversThroughLoader &&
+            addCanRecoverFence
+          );
         },
       },
       {
@@ -223,18 +277,28 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "RemoveSenderSkipsWriteWhenNoFile",
-        says: "removeSender does not return defaultPairingState() to write an empty file when !current",
+        says: "removeSender returns the absent state unchanged and mutateAllowedSenders writes nothing for an unchanged or null result",
         read: (s) => {
           const body = s.code(s.block(ALLOWED_SENDERS, "export function removeSender("));
-          return !/\bif\s*\(\s*!current\s*\)\s*return\s+defaultPairingState\s*\(\s*\)/.test(body);
+          const mutateFn = s.code(s.block(ALLOWED_SENDERS, "function mutateAllowedSenders<"));
+          return (
+            /\bif\s*\(\s*!current\b[^\n{;]*\)\s*return\s+current\s*;/.test(body) &&
+            !/\bdefaultPairingState\s*\(/.test(body) &&
+            /\bif\s*\(\s*next\s*===\s*current\s*\|\|\s*next\s*===\s*null\s*\)\s*return\s+next\s*;/.test(
+              mutateFn,
+            )
+          );
         },
       },
       {
         name: "RemoveSenderGuardsOptionalAddedAt",
-        says: "removeSender guards optional current.addedAt with a fallback before destructuring",
+        says: "removeSender guards optional current.addedAt with ?? {} before destructuring",
         read: (s) => {
           const body = s.code(s.block(ALLOWED_SENDERS, "export function removeSender("));
-          return !/=\s*current\.addedAt\s*;/.test(body);
+          return (
+            /=\s*current\.addedAt\s*\?\?\s*\{\s*\}\s*;/.test(body) &&
+            !/=\s*current\.addedAt\s*;/.test(body)
+          );
         },
       },
       {
@@ -304,14 +368,12 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => f.LockEnoentTriggersUnlink,
             fixedWith: { LockEnoentTriggersUnlink: false },
-            finding: "ACC-1",
             because:
               "lockfileIsStale treats ENOENT as stale and acquireLockfile blindly calls unlinkSync(lockPath), destroying a newly acquired live lock",
           },
           {
             when: (f) => !f.LockStaleUnlinkChecksOwner,
             fixedWith: { LockStaleUnlinkChecksOwner: true },
-            finding: "ACC-1",
             because:
               "acquireLockfile unlinks lockPath without verifying stale lock ownership atomically, allowing a second reclaimer to delete a live lock",
           },
@@ -330,14 +392,12 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.CliAllowlistUsesConfigDataDir,
             fixedWith: { CliAllowlistUsesConfigDataDir: true },
-            finding: "ACC-2",
             because:
               "run-binary.ts runAllowlistCommand hardcodes CONFIG_DIR instead of resolving config.dataDir",
           },
           {
             when: (f) => !f.SetupCaptureUsesConfigDataDir,
             fixedWith: { SetupCaptureUsesConfigDataDir: true },
-            finding: "ACC-2",
             because:
               "setup.ts runOperatorCaptureStep hardcodes CONFIG_DIR instead of resolving config.dataDir",
           },
@@ -356,21 +416,18 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.FenceMarksUncertainAfterWrite,
             fixedWith: { FenceMarksUncertainAfterWrite: true },
-            finding: "ACC-3",
             because:
               "publishAccessFenceLocked adds dataDir to uncertainAccessFences before writeFileDurably succeeds",
           },
           {
             when: (f) => !f.ExternalRecoveryClearsInMemoryFence,
             fixedWith: { ExternalRecoveryClearsInMemoryFence: true },
-            finding: "ACC-3",
             because:
               "accessFenceActive never clears uncertainAccessFences after an external process recovers .telegram-access-reset",
           },
           {
             when: (f) => !f.RecoveryToleratesCorruptAndFenced,
             fixedWith: { RecoveryToleratesCorruptAndFenced: true },
-            finding: "ACC-3",
             because:
               "resetDesktopAllowedSenders/bindDesktopTelegramAccess fail on corrupt loadFromFile and CLI addSender refuses to recover a pending fence",
           },
@@ -426,14 +483,12 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.RemoveSenderSkipsWriteWhenNoFile,
             fixedWith: { RemoveSenderSkipsWriteWhenNoFile: true },
-            finding: "ACC-7",
             because:
               "allowed-senders.ts removeSender returns defaultPairingState() when !current, committing an empty pairing file that overrides CYCLING_COACH_OPERATOR_ID",
           },
           {
             when: (f) => !f.RemoveSenderGuardsOptionalAddedAt,
             fixedWith: { RemoveSenderGuardsOptionalAddedAt: true },
-            finding: "ACC-7",
             because:
               "allowed-senders.ts removeSender destructures current.addedAt without ?? {} even though validateSchema marks addedAt optional",
           },
@@ -478,10 +533,11 @@ export const MODELS: readonly ModelSpec[] = [
     steps: {
       SeedDeadLock: "A crashed process leaves a dead-PID .allowed-senders.lock file",
       LockLinkAttempt: "Process attempts linkSync(tempPath, lockPath) (acquireLockfile attempt 0)",
-      LockCheckStale: "Blocked process checks lockfileIsStale after EEXIST",
+      LockCheckStale: "Blocked process inspects the lock with inspectLockClaim after EEXIST",
       LockUnlinkAfterEnoent:
-        "lockfileIsStale treated ENOENT as stale; acquireLockfile blindly calls unlinkSync(lockPath)",
-      LockUnlinkStale: "acquireLockfile unlinks stale lockPath",
+        "A lock released before inspection is treated as stale and acquireLockfile unlinks lockPath",
+      LockUnlinkStale:
+        "reclaimStaleLockfile takes the exclusive reclaim claim for the dead lock and unlinks lockPath only if it still holds that content",
       LockRetryLink: "Process retries linkSync(tempPath, lockPath) (acquireLockfile attempt 1)",
       LockRelease: "Process exits withAllowedSendersLock and calls releaseLockfile",
       CliMutateAllowlist:
@@ -529,9 +585,25 @@ export const MODELS: readonly ModelSpec[] = [
             s.block(OPERATOR_CAPTURE, "export async function captureAndPersistOperator("),
           );
           const hasFireAndForgetStop = /\bvoid\s+bot\.stop\s*\(\s*\)/.test(body);
-          const awaitsStop = /\bawait\s+bot\.stop\s*\(\s*\)/.test(body);
-          const racesRawStart = /\bPromise\.race\s*\(\s*\[\s*bot\.start\s*\(/.test(body);
-          return !hasFireAndForgetStop && awaitsStop && !racesRawStart;
+          const stopCatches = /\btry\s*\{\s*await\s+bot\.stop\s*\(\s*\)\s*;?\s*\}\s*catch\b/.test(
+            body,
+          );
+          const startCatches = /\btry\s*\{\s*await\s+bot\.start\s*\([\s\S]*?\}\s*catch\b/.test(
+            body,
+          );
+          const startIdx = body.search(/\bawait\s+bot\.start\s*\(/);
+          const settleIdx = body.search(/\bawait\s+stopPolling\s*\(\s*\)/);
+          const confirmIdx = body.search(/\bopts\.confirm\s*\(/);
+          const racesRawStart = /\bPromise\.race\s*\(/.test(body);
+          return (
+            !hasFireAndForgetStop &&
+            stopCatches &&
+            startCatches &&
+            !racesRawStart &&
+            startIdx !== -1 &&
+            settleIdx > startIdx &&
+            confirmIdx > settleIdx
+          );
         },
       },
       {
@@ -541,10 +613,15 @@ export const MODELS: readonly ModelSpec[] = [
           const body = s.code(
             s.block(OPERATOR_CAPTURE, "export async function captureAndPersistOperator("),
           );
-          const codeIdx = body.search(/telegram\.capture\.code/);
+          const onStart = /\bonStart\s*:\s*\(\s*\)\s*=>\s*\{([\s\S]*?)\}\s*,?\s*\}\s*\)/.exec(body);
           const startIdx = body.search(/\bbot\.start\s*\(/);
-          const hasOnStart = /\bonStart\s*:/.test(body);
-          return codeIdx !== -1 && startIdx !== -1 && codeIdx > startIdx && hasOnStart;
+          const codeIdx = body.search(/telegram\.capture\.code/);
+          return (
+            onStart !== null &&
+            /telegram\.capture\.code/.test(onStart[1]!) &&
+            startIdx !== -1 &&
+            codeIdx > startIdx
+          );
         },
       },
       {
@@ -584,14 +661,12 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.CaptureAwaitsBotStopCleanly,
             fixedWith: { CaptureAwaitsBotStopCleanly: true },
-            finding: "ACC-4",
             because:
               "operator-capture.ts calls fire-and-forget void bot.stop() and resolves Promise.race before polling stops or catches rejections",
           },
           {
             when: (f) => !f.CapturePrintsCodeAfterDropPending,
             fixedWith: { CapturePrintsCodeAfterDropPending: true },
-            finding: "ACC-4",
             because:
               "operator-capture.ts prints telegram.capture.code before bot.start({ drop_pending_updates: true }) completes onStart",
           },
@@ -610,14 +685,12 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.SetupClearsCreatedAfterCommit,
             fixedWith: { SetupClearsCreatedAfterCommit: true },
-            finding: "ACC-5",
             because:
               "setup.ts _runWizardCore never clears ctx.createdThisRun after committing config.yaml before calling runOperatorCaptureStep",
           },
           {
             when: (f) => !f.SetupCleansUpOnDeclineOverwrite,
             fixedWith: { SetupCleansUpOnDeclineOverwrite: true },
-            finding: "ACC-5",
             because:
               "setup.ts _runWizardCore returns on !ok overwrite confirmation without calling _guardedCleanup or _printOrphanCleanup",
           },
@@ -636,13 +709,11 @@ export const MODELS: readonly ModelSpec[] = [
         "Operator sees pairing code printed early and sends it while drop_pending_updates is running",
       CaptureDropPendingCompletes:
         "drop_pending_updates completes and capture bot starts long polling (onStart)",
-      CaptureReceivesCode:
-        "Capture middleware matches pairingCode and triggers bot.stop()",
+      CaptureReceivesCode: "Capture middleware matches pairingCode and triggers bot.stop()",
       CaptureTimeoutFires:
-        "Capture timeout fires, triggers bot.stop(), and races against bot.start()",
+        "Capture timeout or Ctrl+C skip ends the capture window and calls bot.stop()",
       CaptureStopSettlesOk: "Capture bot polling settles cleanly",
-      CaptureStopOrStartRejects:
-        "Capture bot.stop() or detached bot.start() rejects with an error",
+      CaptureStopOrStartRejects: "Capture bot.stop() or detached bot.start() rejects with an error",
       CaptureConfirmOutcome:
         "Operator confirmation prompt (makeReadlineConfirm / Clack confirm) finishes",
       MainBotStartsPolling:
@@ -653,8 +724,7 @@ export const MODELS: readonly ModelSpec[] = [
         "Setup aborts before writing config.yaml and cleans up uncommitted secrets",
       SetupDeclineOverwrite:
         "Operator declines overwriting existing config.yaml (!ok branch in _runWizardCore)",
-      SetupCommitConfig:
-        "setup.ts writes config.yaml and enters runOperatorCaptureStep",
+      SetupCommitConfig: "setup.ts writes config.yaml and enters runOperatorCaptureStep",
       SetupCaptureStepCompletes:
         "runOperatorCaptureStep finishes normally and setup completes outro()",
       SetupCaptureStepErrorOrCancel:
@@ -680,13 +750,31 @@ export const COVERED: readonly Covered[] = [
   {
     file: ALLOWED_SENDERS,
     kind: "block",
-    needle: "function lockfileIsStale(",
+    needle: "function markAccessFenceUncertain(",
     models: "allowlist-store",
   },
   {
     file: ALLOWED_SENDERS,
     kind: "block",
-    needle: "function windowsLockfileIsStale(",
+    needle: "function inspectLockClaim(",
+    models: "allowlist-store",
+  },
+  {
+    file: ALLOWED_SENDERS,
+    kind: "block",
+    needle: "function writeExclusiveClaim(",
+    models: "allowlist-store",
+  },
+  {
+    file: ALLOWED_SENDERS_FILES,
+    kind: "block",
+    needle: "export function writeClaimFile(",
+    models: "allowlist-store",
+  },
+  {
+    file: ALLOWED_SENDERS,
+    kind: "block",
+    needle: "function reclaimStaleLockfile(",
     models: "allowlist-store",
   },
   {
@@ -728,7 +816,13 @@ export const COVERED: readonly Covered[] = [
   {
     file: ALLOWED_SENDERS,
     kind: "block",
-    needle: "function mutateAllowedSenders(",
+    needle: "function loadAllowedSendersForRecovery(",
+    models: "allowlist-store",
+  },
+  {
+    file: ALLOWED_SENDERS,
+    kind: "block",
+    needle: "function mutateAllowedSenders<",
     models: "allowlist-store",
   },
   {
@@ -793,6 +887,13 @@ export const COVERED: readonly Covered[] = [
     needle: "if (config.telegram.botToken) {",
     models: "allowlist-store, operator-capture",
   },
+  // allowlist-store: config.ts
+  {
+    file: CONFIG,
+    kind: "block",
+    needle: "export function configuredDataDir(",
+    models: "allowlist-store",
+  },
   // allowlist-store + operator-capture: setup.ts
   {
     file: SETUP,
@@ -819,6 +920,12 @@ export const COVERED: readonly Covered[] = [
     models: "operator-capture",
   },
   // operator-capture: operator-capture.ts
+  {
+    file: OPERATOR_CAPTURE,
+    kind: "block",
+    needle: "export function skipCaptureOnInterrupt(",
+    models: "operator-capture",
+  },
   {
     file: OPERATOR_CAPTURE,
     kind: "block",

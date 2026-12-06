@@ -63,6 +63,10 @@ export function readConfigYaml(): Record<string, unknown> {
   return readConfigYamlFrom(CONFIG_DIR);
 }
 
+export function configuredDataDir(yaml: Record<string, unknown> = readConfigYaml()): string {
+  return typeof yaml.data_dir === "string" ? yaml.data_dir : CONFIG_DIR;
+}
+
 type RuntimeEnvironment = Readonly<Record<string, string | undefined>>;
 
 function envFrom(environment: RuntimeEnvironment, key: string): string | undefined {

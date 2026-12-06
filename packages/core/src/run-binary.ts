@@ -11,7 +11,7 @@ import { join } from "node:path";
 import type { Sport } from "./sport.js";
 import { type BinaryConfig, binaryEnvVar } from "./binary.js";
 import type { Memory } from "./memory/store.js";
-import { CONFIG_DIR, envInt, readConfigYaml, type Config } from "./config.js";
+import { configuredDataDir, envInt, type Config } from "./config.js";
 import { isKeylessProvider } from "./runtime-config.js";
 import type { AthleteDataReader, PlatformCalendarMutations } from "./athlete-data.js";
 import type { ReferenceRuntime } from "./reference/runtime.js";
@@ -88,7 +88,7 @@ interface MakeReadlineConfirmOpts {
   timeoutMs: number;
   createInterface?: (opts: { input: NodeJS.ReadableStream; output: NodeJS.WritableStream }) => {
     question(prompt: string, cb: (answer: string) => void): void;
-    on(event: "SIGINT", cb: () => void): unknown;
+    on(event: "SIGINT" | "close", cb: () => void): unknown;
     close(): void;
   };
   log?: (line: string) => void;
@@ -169,6 +169,10 @@ export function makeReadlineConfirm(
         clearTimeout(timer);
         finish(false);
       });
+      rl.on("close", () => {
+        clearTimeout(timer);
+        finish(false);
+      });
 
       rl.question(
         say("cli.startup.saveThisAsThePrimaryOperator", { answers: "y/N" }),
@@ -186,11 +190,17 @@ async function runStartupCapture(
   binary: BinaryConfig,
   dataDir: string,
 ): Promise<void> {
+  const captureTimeoutMs =
+    envInt(binaryEnvVar(binary.binaryName, "SETUP_CAPTURE_TIMEOUT_MS")) ?? 60_000;
+  const confirmTimeoutMs =
+    envInt(binaryEnvVar(binary.binaryName, "CAPTURE_CONFIRM_TIMEOUT_MS")) ?? 300_000;
   console.log(
     say("cli.startup.hasNoAllowedSendersConfigured", { displayName: binary.displayName }) +
       say("cli.startup.sendYourBotThePairingCode", {
         telegram: "Telegram",
-        seconds: cliPhrasebook().format.number(60, { useGrouping: false }),
+        seconds: cliPhrasebook().format.number(Math.round(captureTimeoutMs / 1000), {
+          useGrouping: false,
+        }),
       }) +
       say("cli.startup.pressCtrlCToSkipYou", {
         binaryName: binary.binaryName,
@@ -198,19 +208,23 @@ async function runStartupCapture(
         interruptKey: "Ctrl+C",
       }),
   );
-  const { captureAndPersistOperator } = await import("./channels/operator-capture.js");
-  const captureTimeoutMs =
-    envInt(binaryEnvVar(binary.binaryName, "SETUP_CAPTURE_TIMEOUT_MS")) ?? 60_000;
-  const confirmTimeoutMs =
-    envInt(binaryEnvVar(binary.binaryName, "CAPTURE_CONFIRM_TIMEOUT_MS")) ?? 300_000;
-  const result = await captureAndPersistOperator({
-    botToken,
-    binary,
-    dataDir,
-    phrasebook: cliPhrasebook(),
-    timeoutMs: captureTimeoutMs,
-    confirm: makeReadlineConfirm({ timeoutMs: confirmTimeoutMs }),
-  });
+  const { captureAndPersistOperator, skipCaptureOnInterrupt } =
+    await import("./channels/operator-capture.js");
+  const interrupt = skipCaptureOnInterrupt();
+  let result: Awaited<ReturnType<typeof captureAndPersistOperator>>;
+  try {
+    result = await captureAndPersistOperator({
+      botToken,
+      binary,
+      dataDir,
+      phrasebook: cliPhrasebook(),
+      timeoutMs: captureTimeoutMs,
+      signal: interrupt.signal,
+      confirm: makeReadlineConfirm({ timeoutMs: confirmTimeoutMs }),
+    });
+  } finally {
+    interrupt.release();
+  }
   if (result.status === "captured") {
     console.log(
       say("cli.startup.operatorRegisteredIdStartingBot", { capturedId: String(result.capturedId) }),
@@ -254,6 +268,7 @@ async function runAllowlistCommand(
     console.error(say("cli.startup.error", { msg: msg }));
     return process.exit(1);
   };
+  const dataDir = configuredDataDir();
 
   if (command === "add-sender" || command === "remove-sender") {
     const { fn } = MUTATORS[command];
@@ -266,8 +281,8 @@ async function runAllowlistCommand(
     }
     let paired = false;
     try {
-      paired = command === "add-sender" && !loadAllowedSenders(CONFIG_DIR).allowFrom.includes(id);
-      fn(CONFIG_DIR, id);
+      paired = command === "add-sender" && !loadAllowedSenders(dataDir).allowFrom.includes(id);
+      fn(dataDir, id);
     } catch (err) {
       reportError(err);
     }
@@ -278,13 +293,13 @@ async function runAllowlistCommand(
           : msg("cli.startup.senderRemoved", { id }),
       ),
     );
-    if (paired) await recordCliPairing(binary, CONFIG_DIR);
+    if (paired) await recordCliPairing(binary, dataDir);
     process.exit(0);
   }
 
   let result: Awaited<ReturnType<typeof listSenders>>;
   try {
-    result = await listSenders(CONFIG_DIR);
+    result = await listSenders(dataDir);
   } catch (err) {
     return reportError(err);
   }
@@ -413,9 +428,7 @@ export async function runBinary(
   binary: BinaryConfig,
   hooks: RunBinaryHooks = {},
 ): Promise<void> {
-  const previous = readConfigYaml();
-  const dataDir = typeof previous.data_dir === "string" ? previous.data_dir : CONFIG_DIR;
-  const language = createNpmCoachLanguage(dataDir);
+  const language = createNpmCoachLanguage(configuredDataDir());
   const phrasebook = await language.phrasebookFor({});
   await withCliPhrasebook(phrasebook, () => runBinaryWithLanguage(sport, binary, hooks, language));
 }
