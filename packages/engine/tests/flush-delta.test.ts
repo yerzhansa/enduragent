@@ -40,12 +40,17 @@ beforeEach(() => {
 afterEach(() => {
   process.env.HOME = origHome;
   rmSync(tempHome, { recursive: true, force: true });
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
 type Call = { system?: string; messages: unknown };
 
-async function setupAgent(complete: ReturnType<typeof vi.fn>, contextWindowTokens: number) {
+async function setupAgent(
+  complete: ReturnType<typeof vi.fn>,
+  contextWindowTokens: number,
+  idleMinutes = 0,
+) {
   vi.doMock("../src/agent/codex/responses.js", () => ({
     codexResponses: complete,
   }));
@@ -64,7 +69,11 @@ async function setupAgent(complete: ReturnType<typeof vi.fn>, contextWindowToken
   const ports = baseAgentConfig(dataDir);
   return new CoachAgent(cyclingSport as unknown as Sport, {
     ...ports,
-    config: withTestModelProfiles({ ...ports.config, contextWindowTokens }),
+    config: withTestModelProfiles({
+      ...ports.config,
+      contextWindowTokens,
+      session: { ...ports.config.session, idleMinutes },
+    }),
   });
 }
 
@@ -225,6 +234,62 @@ describe("memory flush sends only what changed since the last successful flush",
     expect(await second.chat("trim-restart", "again")).toBe("again-reply");
     await drain("trim-restart");
     expect(flushCalls(recovered).some((flush) => flush.includes("TRIM-0 "))).toBe(true);
+  });
+
+  it("a stale reset after a failed trim flush still flushes the turns written since compaction", async () => {
+    let flushAttempts = 0;
+    const complete = vi.fn(async (params: Call) => {
+      const sys = params.system ?? "";
+      if (sys.includes(FLUSH_MARKER)) {
+        flushAttempts++;
+        if (flushAttempts <= 2) throw new Error("boom");
+        return mkAssistant("facts noted");
+      }
+      if (sys.includes(COMPACTION_MARKER)) return mkAssistant(FIVE_SECTION_SUMMARY);
+      return mkAssistant("trim-reply");
+    });
+    const agent = await setupAgent(complete, 120_000, 1);
+    seedSession("trim-stale", markedLines("TRIM", 30));
+
+    expect(await agent.chat("trim-stale", "hello-before-reset")).toBe("trim-reply");
+    expect(complete.mock.calls.filter(isCompaction)).toHaveLength(1);
+    expect(flushCalls(complete).some((flush) => flush.includes("hello-before-reset"))).toBe(false);
+
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 2 * 60_000 });
+    expect(await agent.chat("trim-stale", "after-idle")).toContain("trim-reply");
+    await drain("trim-stale");
+
+    const recovery = flushCalls(complete).at(-1) ?? "";
+    expect(recovery).toContain("TRIM-29 ");
+    expect(recovery).toContain("hello-before-reset");
+  });
+
+  it("an in-turn flush for a turn that then fails never skips the next saved athlete line", async () => {
+    let mainTurns = 0;
+    const complete = vi.fn(async (params: Call) => {
+      const sys = params.system ?? "";
+      if (sys.includes(FLUSH_MARKER)) return mkAssistant("facts noted");
+      if (sys.includes(COMPACTION_MARKER)) return mkAssistant(FIVE_SECTION_SUMMARY);
+      mainTurns++;
+      if (mainTurns === 1) {
+        throw new Error("Request exceeds the maximum context length of 272000 tokens");
+      }
+      if (mainTurns === 2) throw new Error("main turn unavailable");
+      return mkAssistant("recovered");
+    });
+    const agent = await setupAgent(complete, 80_000);
+    await expect(agent.chat("overflow-failed", "lost-line-xyz")).rejects.toThrow();
+    await drain("overflow-failed");
+    expect(flushCalls(complete)).toHaveLength(1);
+    expect(flushCalls(complete)[0]).toContain("lost-line-xyz");
+
+    expect(await agent.chat("overflow-failed", "saved-line-xyz")).toBe("recovered");
+    await expect(agent.resetSession("overflow-failed")).resolves.toEqual({
+      memoryFlushed: true,
+    });
+    const lastFlush = flushCalls(complete).at(-1) ?? "";
+    expect(lastFlush).toContain("saved-line-xyz");
+    expect(lastFlush).toContain("recovered");
   });
 
   it("an overflow-recovery flush does not resend the in-progress user line on the next flush", async () => {

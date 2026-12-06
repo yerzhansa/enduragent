@@ -88,6 +88,7 @@ export const AUTH_PROFILES = "packages/core/src/auth/profiles.ts";
 export const SESSION_LOCK = "packages/engine/src/agent/session-lock.ts";
 export const COACH_AGENT = "packages/engine/src/agent/coach-agent.ts";
 export const CONVERSATION_STORE = "packages/core/src/agent/conversation-store.ts";
+export const MEMORY_FLUSH = "packages/engine/src/agent/memory-flush.ts";
 
 export const MODELS: readonly ModelSpec[] = [
   {
@@ -226,7 +227,6 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.CliCloseMarksCleanShutdown,
             fixedWith: { CliCloseMarksCleanShutdown: true },
-            finding: "CLI-1",
             because:
               "run-binary.ts CLI rl.on('close') and closeRuntime never call markCleanShutdown({ dataDir: config.dataDir })",
           },
@@ -242,7 +242,6 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.ReplSerializesLines,
             fixedWith: { ReplSerializesLines: true },
-            finding: "CLI-2",
             because:
               "run-binary.ts CLI rl.on('line') runs an unserialized async callback without pausing readline or queuing lines",
           },
@@ -258,14 +257,12 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.SchedulerDelaysOnMissingState,
             fixedWith: { SchedulerDelaysOnMissingState: true },
-            finding: "CLI-3",
             because:
               "scheduler.ts start() sets this.nextDelay = 0 when .scheduler.json is absent after a failed initial sync",
           },
           {
             when: (f) => !f.SchedulerStartGuardsRunning,
             fixedWith: { SchedulerStartGuardsRunning: true },
-            finding: "CLI-3",
             because:
               "scheduler.ts start() only checks this.timerHandle !== null while scheduleNext() sets timerHandle = null before awaiting runSync",
           },
@@ -284,21 +281,18 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.RecoveryFlushMergesRamAndDisk,
             fixedWith: { RecoveryFlushMergesRamAndDisk: true },
-            finding: "CLI-5",
             because:
               "coach-agent.ts passes [] instead of unflushed.messages when ramPending.length > 0, then markDiskFlushed() deletes the unflushed disk archive marker",
           },
           {
             when: (f) => !f.PreCompactionFlushBoundsCountToHistory,
             fixedWith: { PreCompactionFlushBoundsCountToHistory: true },
-            finding: "CLI-5",
             because:
               "coach-agent.ts flushNewMessages marks history.length + currentTurn.length flushed before appendTurn succeeds, over-advancing lastFlushMessageCount if the turn fails",
           },
           {
             when: (f) => !f.RecoverIntentPreservesFlushPending,
             fixedWith: { RecoverIntentPreservesFlushPending: true },
-            finding: "CLI-5",
             because:
               "conversation-store.ts recoverIntent() calls finishReset(intent) without preserving flushPending from an interrupted explicit reset",
           },
@@ -330,7 +324,6 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.DrainLoopsUntilLocksSettle,
             fixedWith: { DrainLoopsUntilLocksSettle: true },
-            finding: "CLI-7",
             because:
               "session-lock.ts drainSessionLocks() executes a single Promise.all(locks.values()) snapshot and misses follow-up promises chained onto locks while awaiting",
           },
@@ -458,7 +451,6 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.ReauthChecksDiskSnapshot,
             fixedWith: { ReauthChecksDiskSnapshot: true },
-            finding: "CLI-4",
             because:
               "profiles.ts refreshWithReauthConfirmation() reloads onDisk after reauth but unconditionally calls refreshCodexToken(onDisk.profile.refresh) without checking whether onDisk already changed",
           },
@@ -474,14 +466,12 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.ProbeGuardedAgainstNewer401,
             fixedWith: { ProbeGuardedAgainstNewer401: true },
-            finding: "CLI-6",
             because:
               "intervals-credential-health.ts applyProbe() unconditionally calls clearRejected(key) on 2xx without checking whether a newer 401 arrived after the probe started",
           },
           {
             when: (f) => !f.RateLimitBackoffMonotonic,
             fixedWith: { RateLimitBackoffMonotonic: true },
-            finding: "CLI-6",
             because:
               "intervals-rate-limit.ts respectIntervalsRetryAfter() overwrites blockedUntil.set(key, ...) without taking Math.max against any longer active window",
           },
@@ -630,6 +620,12 @@ export const COVERED: readonly Covered[] = [
     file: COACH_AGENT,
     kind: "block",
     needle: "if (unflushed !== null || ramPending.length > 0) {",
+    models: "CliReplSchedulerMemory: RecoveryFlushRuns",
+  },
+  {
+    file: MEMORY_FLUSH,
+    kind: "block",
+    needle: "export function archiveMessagesAfter(",
     models: "CliReplSchedulerMemory: RecoveryFlushRuns",
   },
   {

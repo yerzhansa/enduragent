@@ -89,11 +89,12 @@ import {
 import { summarizeInStages, summarizeDroppedMessages } from "./compaction.js";
 import { persistCompactionSummary } from "./compaction-note.js";
 import {
+  archiveMessagesAfter,
   runMemoryFlush,
   FLUSH_ZERO_WRITE_MIN_MESSAGES,
   shouldRunMemoryFlush,
 } from "./memory-flush.js";
-import type { MemoryFlushOutcome } from "./memory-flush.js";
+import type { FlushScope, MemoryFlushOutcome, MemoryFlushTrigger } from "./memory-flush.js";
 import { evaluateSessionFreshness, shouldDeferDailyReset } from "./session-freshness.js";
 import { LLM } from "../llm.js";
 import { createIntentTranslator, type IntentTranslationPort } from "../intent-translation.js";
@@ -197,19 +198,6 @@ function noteForPersistenceFailure(err: unknown, book: Phrasebook): string {
 
 export function __resetPersistenceNoticeState(): void {
   persistenceNoticeShown = false;
-}
-
-type MemoryFlushTrigger =
-  | "stale-reset"
-  | "explicit-reset"
-  | "trim"
-  | "pre-compaction"
-  | "overflow-recovery"
-  | "soft-threshold";
-
-interface FlushScope {
-  readonly budget?: Pick<TurnBudget, "chargeGenerateCall">;
-  readonly turnId?: string;
 }
 
 interface TurnOutcome {
@@ -727,7 +715,7 @@ export class CoachAgent {
       return;
     }
     await this.flushMemory(window, trigger, scope);
-    this.markFlushed(chatId, history.length + currentTurn.length);
+    this.markFlushed(chatId, history.length);
   }
 
   settle(chatId?: string): Promise<void> {
@@ -908,6 +896,7 @@ export class CoachAgent {
         let compactions = 0;
         const turnBudget = createTurnBudget(this.ports.now);
         let flushedThisTurn = false;
+        let userTurnFlushed = false;
         let { messages: history, lastMessageTime } = this.chatStore.load(chatId);
 
         const { fresh, reason } = evaluateSessionFreshness({
@@ -948,7 +937,7 @@ export class CoachAgent {
             recoveryFlushQueued = true;
             this.queueFlush(
               chatId,
-              ramPending.length > 0 ? [] : (unflushed?.messages ?? []),
+              archiveMessagesAfter(ramPending, unflushed?.messages ?? []),
               "stale-reset",
               turnId,
               markDiskFlushed,
@@ -1160,6 +1149,7 @@ export class CoachAgent {
                     { budget: turnBudget, turnId },
                     [userTurnMessage],
                   );
+                  userTurnFlushed = true;
                 } catch (err) {
                   this.log.warn("In-turn memory flush failed; compacting without flush", err);
                 }
@@ -1312,6 +1302,7 @@ export class CoachAgent {
               if (!deferPlanTurn) {
                 try {
                   this.chatStore.appendTurn(chatId, userMessageWithTime, effectiveText, lineage);
+                  if (userTurnFlushed) this.lastFlushMessageCount.set(chatId, history.length + 1);
                 } catch (persistErr) {
                   console.warn("Session persistence failed; delivering reply unsaved", persistErr);
                   persistenceNote = noteForPersistenceFailure(persistErr, book);
@@ -1426,6 +1417,7 @@ export class CoachAgent {
                         { budget: turnBudget, turnId },
                         [userTurnMessage],
                       );
+                      userTurnFlushed = true;
                     } catch (flushErr) {
                       this.log.warn(
                         "In-turn memory flush failed; compacting without flush",
@@ -1542,6 +1534,7 @@ export class CoachAgent {
                 lineageVersion: promptLineageSchemaVersion(providerMessages),
                 provenance: ctx.provenance.value,
               });
+              if (userTurnFlushed) this.lastFlushMessageCount.set(chatId, history.length + 1);
             } catch (persistErr) {
               console.warn("Interrupted session persistence failed", persistErr);
             }

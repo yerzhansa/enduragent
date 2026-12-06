@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { refreshCodexToken } from "../agent/codex/oauth.js";
+import { refreshCodexToken, type CodexCredentials } from "../agent/codex/oauth.js";
 import {
   compareAndSaveStoredProfile,
   loadStoredProfileSnapshot,
@@ -14,10 +14,6 @@ export { RefreshTokenReusedError } from "./refresh-token-reused-error.js";
 
 import { CONFIG_DIR } from "../config.js";
 
-// ============================================================================
-// TYPES
-// ============================================================================
-
 export interface OAuthCredential extends StoredProfile {
   type: "oauth";
   access: string;
@@ -26,10 +22,6 @@ export interface OAuthCredential extends StoredProfile {
   accountId?: string;
   email?: string;
 }
-
-// ============================================================================
-// STORAGE
-// ============================================================================
 
 const PROFILES_FILE = join(CONFIG_DIR, "auth-profiles.json");
 
@@ -84,10 +76,6 @@ export function saveProfile(name: string, cred: OAuthCredential): void {
   recoverAndSaveStoredProfile(PROFILES_FILE, name, cred);
 }
 
-// ============================================================================
-// REFRESH
-// ============================================================================
-
 const REFRESH_RETRY_DELAY_MS = 2_000;
 
 function delay(ms: number, signal?: AbortSignal): Promise<void> {
@@ -106,13 +94,22 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+type RefreshOutcome =
+  | {
+      readonly kind: "rotated";
+      readonly refreshed: CodexCredentials;
+      readonly requestSnapshot: OAuthProfileSnapshot;
+    }
+  | { readonly kind: "superseded"; readonly access: string };
+
 async function refreshWithReauthConfirmation(
   name: string,
   initial: OAuthProfileSnapshot,
   signal?: AbortSignal,
-) {
+): Promise<RefreshOutcome> {
   try {
     return {
+      kind: "rotated",
       refreshed: await refreshCodexToken(initial.profile.refresh, signal),
       requestSnapshot: initial,
     };
@@ -123,8 +120,12 @@ async function refreshWithReauthConfirmation(
     await delay(REFRESH_RETRY_DELAY_MS, signal);
     const onDisk = loadOAuthProfileSnapshot(name);
     if (onDisk === null) throw missingProfile(name);
+    if (onDisk.profile.access !== initial.profile.access) {
+      return { kind: "superseded", access: onDisk.profile.access };
+    }
     try {
       return {
+        kind: "rotated",
         refreshed: await refreshCodexToken(onDisk.profile.refresh, signal),
         requestSnapshot: onDisk,
       };
@@ -176,7 +177,9 @@ async function getFreshTokenExclusive(
     throw new Error(`Refresh not implemented for profile "${name}"`);
   }
 
-  const { refreshed, requestSnapshot } = await refreshWithReauthConfirmation(name, initial, signal);
+  const outcome = await refreshWithReauthConfirmation(name, initial, signal);
+  if (outcome.kind === "superseded") return outcome.access;
+  const { refreshed, requestSnapshot } = outcome;
 
   const next: OAuthCredential = {
     ...requestSnapshot.profile,
