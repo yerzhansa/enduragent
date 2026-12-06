@@ -6,12 +6,12 @@ import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { z } from "zod";
 import { binaryEnvVar } from "./binary.js";
 import {
   enumerateTelegramSessions,
   type TelegramSessionLookup,
 } from "./channels/telegram-sessions.js";
-import { z } from "zod";
 import { atomicWriteFileSync } from "./io/atomic-write-file-sync.js";
 import { withInterprocessFileLockSync } from "./io/interprocess-file-lock-sync.js";
 import { safeReadJson } from "./io/safe-read-json.js";
