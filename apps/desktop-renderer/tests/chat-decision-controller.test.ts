@@ -515,10 +515,12 @@ describe("Coach decision controller", () => {
       continuation: { continuationId: "continuation-1", status: "pending" },
     };
     const resumes: string[] = [];
+    const replying = deferred<void>();
     const { controller, controls } = subject(pending, async (method, options) => {
       resumes.push(method);
       if (resumes.length === 1) throw new Error("connection lost");
       emit(options, method, { type: "turn-start", turnId: "turn-2", chatId: "desktop" }, 2);
+      await replying.promise;
       emit(
         options,
         method,
@@ -539,6 +541,14 @@ describe("Coach decision controller", () => {
     await controller.historyErased();
 
     await vi.waitFor(() => expect(resumes).toEqual(["resumeCoachDecision", "resumeCoachDecision"]));
+    expect(
+      controls.at(-1)?.decision,
+      "the erase returns while the coach is still replying",
+    ).toMatchObject({
+      phase: "recovering",
+      error: null,
+    });
+    replying.resolve();
     await vi.waitFor(() =>
       expect(controls.at(-1)?.decision).toMatchObject({
         phase: "idle",
@@ -589,7 +599,7 @@ describe("Coach decision controller", () => {
     settling.resolve();
     await erasing;
 
-    expect(resumes).toEqual(["resumeCoachDecision", "resumeCoachDecision"]);
+    await vi.waitFor(() => expect(resumes).toEqual(["resumeCoachDecision", "resumeCoachDecision"]));
     await vi.waitFor(() =>
       expect(controls.at(-1)?.decision).toMatchObject({ phase: "idle", error: null }),
     );

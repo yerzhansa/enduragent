@@ -374,7 +374,7 @@
     "tools/shift-to-synthetic-epoch.ts": 3
   },
   "file-length": {
-    "apps/desktop-renderer/src/chat/controller.ts": 2082,
+    "apps/desktop-renderer/src/chat/controller.ts": 2078,
     "apps/desktop-renderer/src/onboarding/controller.ts": 1047,
     "apps/desktop-renderer/src/settings/telegram-controller.ts": 862,
     "apps/desktop/scripts/test-packaged-telegram.ts": 1742,

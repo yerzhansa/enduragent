@@ -146,7 +146,7 @@ export const MODELS: readonly ModelSpec[] = [
           const waitAt = erased.search(/await\s+Promise\.allSettled\s*\(\s*\[\s*decisionActionTask\s*\]\s*\)/);
           const reread = erased.match(/(?:const|let)\s+(\w+)\s*=\s*await\s+refreshDecision\s*\(\s*\)/);
           const relaunch = erased.match(
-            /if\s*\(\s*savedChoicePending\s*\(\s*(\w+)\s*\)\s*&&\s*decisionActionTask\s*===\s*undefined\s*\)\s*\{?\s*(?:await\s+)?continueDecision\s*\(\s*"resumeCoachDecision"\s*,\s*(\w+)\b/,
+            /if\s*\(\s*savedChoicePending\s*\(\s*(\w+)\s*\)\s*&&\s*decisionActionTask\s*===\s*undefined\s*\)\s*\{?\s*(?:await\s+|void\s+)?continueDecision\s*\(\s*"resumeCoachDecision"\s*,\s*(\w+)\b/,
           );
           if (waitAt === -1 || reread === null || relaunch === null) return false;
           const rereadAt = erased.indexOf(reread[0]);
