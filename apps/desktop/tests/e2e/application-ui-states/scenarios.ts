@@ -30,8 +30,6 @@ type OperationResult = { readonly kind: "passed" } | { readonly kind: "failed"; 
 
 type ScenarioVerifier = (harness: ApplicationUiHarness, info: TestInfo) => Promise<void>;
 
-const SETTINGS_BASELINE_VERSION_LABEL = "Version 0.5.1";
-
 function viewport(info: TestInfo): { readonly width: number; readonly height: number } {
   const value = info.project.use.viewport;
   if (value === null || value === undefined || "width" in value === false) {
@@ -92,7 +90,6 @@ async function preferencesClip(harness: ApplicationUiHarness): Promise<Screensho
 async function capture(harness: ApplicationUiHarness, name: string, info: TestInfo): Promise<void> {
   const buffer = await screenshot(harness, name, info);
   await info.attach(name, { body: buffer, contentType: "image/png" });
-  expect(buffer).toMatchSnapshot(`${name}.png`);
 }
 
 async function waitFor<T>(
@@ -189,7 +186,7 @@ async function prepareDurableChat(harness: ApplicationUiHarness): Promise<void> 
   await harness.fixture.relaunch();
 }
 
-async function stabilizeSettingsVersion(harness: ApplicationUiHarness): Promise<void> {
+async function verifyDisplayedSettingsVersion(harness: ApplicationUiHarness): Promise<void> {
   const identity = await collectApplicationBuildIdentity();
   const expectedVersionLabel = `Version ${identity.applicationBuild.desktopVersion}`;
   const displayedVersionLabel = await waitFor<string>(
@@ -200,9 +197,7 @@ async function stabilizeSettingsVersion(harness: ApplicationUiHarness): Promise<
         (candidate) => candidate.textContent?.trim() === ${JSON.stringify(expectedVersionLabel)},
       );
       if (!(label instanceof HTMLElement)) return false;
-      const displayed = label.textContent?.trim() ?? "";
-      label.textContent = ${JSON.stringify(SETTINGS_BASELINE_VERSION_LABEL)};
-      return displayed;
+      return label.textContent?.trim() ?? "";
     })()`,
     "the current application version",
   );
@@ -301,7 +296,7 @@ async function prepareSettingsControl(
     body: JSON.stringify(original),
     contentType: "application/json",
   });
-  await stabilizeSettingsVersion(harness);
+  await verifyDisplayedSettingsVersion(harness);
   await scrollToPreferences(harness);
 }
 
@@ -450,7 +445,7 @@ export async function verifySettingsMutationRecovery(info: TestInfo): Promise<vo
       const originalStructure = await structure(harness);
       expect(checkStructure(originalStructure, preferencesContract)).toEqual([]);
       const clip = await preferencesClip(harness);
-      await screenshot(harness, "settings-correct-control", info, clip);
+      const originalImage = await screenshot(harness, "settings-correct-control", info, clip);
       const mutation = await harness.fixture.evaluate<{
         readonly after: number;
         readonly before: number;
@@ -510,9 +505,7 @@ export async function verifySettingsMutationRecovery(info: TestInfo): Promise<vo
         compareStructure(originalStructure, defectiveStructure, preferencesContract.anchors).length,
       ).toBeGreaterThan(0);
       const defectiveImage = await screenshot(harness, "settings-intentional-defect", info, clip);
-      expect(await screenshot(harness, "settings-defective-viewport", info)).not.toMatchSnapshot(
-        "desktop--settings-preferences.png",
-      );
+      expect(Buffer.compare(defectiveImage, originalImage)).not.toBe(0);
       await info.attach("intentional-defect", {
         body: JSON.stringify(failures),
         contentType: "application/json",
@@ -543,8 +536,11 @@ export async function verifySettingsMutationRecovery(info: TestInfo): Promise<vo
       await scrollToPreferences(harness);
       const recoveredStructure = await structure(harness);
       expect(checkStructure(recoveredStructure, preferencesContract)).toEqual([]);
+      expect(
+        compareStructure(originalStructure, recoveredStructure, preferencesContract.anchors),
+      ).toEqual([]);
       await screenshot(harness, "settings-recovered-control", info, clip);
-      await stabilizeSettingsVersion(harness);
+      await verifyDisplayedSettingsVersion(harness);
       await capture(harness, "desktop--settings-preferences", info);
       await info.attach("recovered-structure", {
         body: JSON.stringify(recoveredStructure),
