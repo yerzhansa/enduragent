@@ -1,5 +1,5 @@
 {
-  "syncCommit": "eff22df3c",
+  "syncCommit": "3a80f750e",
   "fingerprints": {
     "packages/coach/src/coach-timeline/wiring.ts :: function createWriteHold() {": "e40781c8a1b3",
     "packages/coach/src/coach-timeline/wiring.ts :: const writeOnceMoved = <T>(": "5dd210fc9c80",
@@ -20,7 +20,7 @@
     "packages/coach/src/coach-timeline/cards.ts :: async answer(request) {": "32d31866aa0b",
     "packages/coach/src/coach-timeline/sqlite-conversation-store.ts :: private async insert(": "0ebf86bea7d3",
     "packages/kernel/src/coach-timeline/repository.ts :: async recordErasure(": "764000800344",
-    "packages/kernel/src/coach-timeline/repository.ts :: async erase(erasure: CoachTimelineErasure)": "732c2baa77e4",
+    "packages/kernel/src/coach-timeline/repository.ts :: async erase(erasure: CoachTimelineErasure)": "43f813595e68",
     "packages/kernel/src/coach-timeline/repository.ts :: async advanceFlushWatermark(": "7c46a758fa21",
     "packages/kernel-node/src/sqlite/database.ts :: async transaction(fn) {": "f7c7130e8a5d",
     "packages/engine/src/agent/compaction-scheduler.ts :: turnStarted(): void {": "d2a290476960",
