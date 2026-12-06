@@ -144,6 +144,17 @@ describe("intervals.icu credential health", () => {
     expect(isIntervalsCredentialRejected(SIGNED_IN)).toBe(false);
   });
 
+  it("counts a credential as checked when a probe after a 403 accepts it, not when the probe gets no answer", async () => {
+    const accepting = forbiddenWithProbe(200);
+    await trackIntervalsCredentialHealth(SIGNED_IN, accepting.fetch)(OUT_OF_SCOPE_URL);
+    const offline = forbiddenWithProbe("offline");
+    await trackIntervalsCredentialHealth(OTHER_SIGNED_IN, offline.fetch)(OUT_OF_SCOPE_URL);
+    await settleProbes();
+    expect([accepting.probes(), offline.probes()]).toEqual([1, 1]);
+    expect(isIntervalsCredentialChecked(SIGNED_IN)).toBe(true);
+    expect(isIntervalsCredentialChecked(OTHER_SIGNED_IN)).toBe(false);
+  });
+
   it("returns the 403 at once and marks the credential when the background probe gets 401", async () => {
     let releaseProbe!: () => void;
     const probeGate = new Promise<void>((resolve) => {

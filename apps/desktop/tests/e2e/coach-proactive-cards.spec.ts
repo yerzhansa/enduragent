@@ -127,6 +127,24 @@ async function syncNow(scenario: Scenario): Promise<void> {
   await expect.poll(() => scenario.backend.syncs).toBeGreaterThan(syncs);
 }
 
+async function syncNowAndRereadSignIn(scenario: Scenario): Promise<void> {
+  const methods = scenario.backend.requestedMethods;
+  const from = methods.length;
+  await syncNow(scenario);
+  await expect
+    .poll(() => {
+      const since = methods.slice(from);
+      return since.indexOf("getRuntimeConfig", since.indexOf("sync") + 1) !== -1;
+    })
+    .toBe(true);
+  await scenario.page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+}
+
 interface TrainingWeeks {
   readonly planId: string;
   readonly start: number;
@@ -559,7 +577,7 @@ test.describe("Coach proactive cards", () => {
       await shot(scenario, "sync-problem-rejected-light", rejected);
 
       scenario.backend.credentialRejected = false;
-      await syncNow(scenario);
+      await syncNowAndRereadSignIn(scenario);
       await expect(
         rejected.getByRole("button", { name: "Sign in again", exact: true }),
         "a failed sync with no answer for the sign-in says nothing about it",
