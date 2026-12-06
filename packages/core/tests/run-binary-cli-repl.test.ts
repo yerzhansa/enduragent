@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { z } from "zod";
 import type { CoachEngine } from "@enduragent/coach-contract";
 import type { Config } from "../src/config.js";
+import type { RunBinaryHooks } from "../src/run-binary.js";
 import type { Sport } from "../src/sport.js";
 import { cyclingBinary } from "./helpers/cycling-binary-fixture.js";
 
@@ -18,6 +19,17 @@ const sport: Sport = {
   intervalsActivityTypes: ["Ride"],
   athleteProfileSchema: z.object({}),
   tools: () => [],
+};
+
+const preparingSport: Sport = {
+  ...sport,
+  workoutPreparation: {
+    version: "aggregate-v1",
+    replacesTools: [],
+    createTool: () => {
+      throw new Error("The engine is replaced in this test.");
+    },
+  },
 };
 
 type ChatReply = Awaited<ReturnType<CoachEngine["chat"]>>;
@@ -36,6 +48,7 @@ describe("runBinary CLI REPL", { timeout: 15_000 }, () => {
   let sendLine: ((line: string) => Promise<void>) | undefined;
   let closeRepl: (() => void) | undefined;
   let replClosed: boolean;
+  let intervals: Config["intervals"];
   let exit: MockInstance<typeof process.exit>;
   const prompt = vi.fn(() => {
     if (replClosed) throw new Error("readline was closed");
@@ -56,6 +69,7 @@ describe("runBinary CLI REPL", { timeout: 15_000 }, () => {
     sendLine = undefined;
     closeRepl = undefined;
     replClosed = false;
+    intervals = { apiKey: "", athleteId: "0" };
     dataDir = mkdtempSync(join(tmpdir(), "enduragent-cli-repl-"));
     originalArgv = process.argv;
     process.argv = ["node", "cycling-coach"];
@@ -87,7 +101,7 @@ describe("runBinary CLI REPL", { timeout: 15_000 }, () => {
       readConfigYaml: () => ({}),
       configuredDataDir: () => dataDir,
       envInt: () => undefined,
-      loadConfig: () => config,
+      loadConfig: () => ({ ...config, intervals }),
       resolveConfigSecrets: async (value: Config) => value,
     }));
     vi.doMock("../src/process-guard.js", async () => {
@@ -133,14 +147,28 @@ describe("runBinary CLI REPL", { timeout: 15_000 }, () => {
     rmSync(dataDir, { recursive: true, force: true });
   });
 
-  async function start() {
+  async function start(hooks: RunBinaryHooks = {}, coachSport: Sport = sport) {
     const { runBinary } = await import("../src/run-binary.js");
-    await runBinary(sport, cyclingBinary);
+    await runBinary(coachSport, cyclingBinary, hooks);
     if (sendLine === undefined || closeRepl === undefined) {
       throw new Error("CLI startup did not install its line and close handlers");
     }
     return { sendLine, closeRepl };
   }
+
+  it("starts and answers while intervals.icu is unreachable", async () => {
+    intervals = { apiKey: "synthetic-intervals-key", athleteId: "i000000" };
+    const intervalsRequests = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new TypeError("synthetic intervals.icu outage"));
+
+    const cli = await start({ workoutChangeSets: "aggregate-v1" }, preparingSport);
+    await cli.sendLine("how was my week?");
+
+    expect(intervalsRequests).toHaveBeenCalled();
+    expect(chat.mock.calls.map(([input]) => input.message)).toEqual(["how was my week?"]);
+    expect(exit).not.toHaveBeenCalled();
+  });
 
   it("runs a second typed line only after the first turn finishes", async () => {
     const cli = await start();
