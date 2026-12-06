@@ -286,7 +286,7 @@ export class PlanCreationBackend {
       onRequest: async (value) => {
         const request = value as ScriptRequest;
         this.requestedMethods.push(request.method);
-        if (request.method === "getTimelinePage") {
+        if (this.options.proactiveCards === true && request.method === "getTimelinePage") {
           return response(
             await readTimelinePage(
               this.requireTimeline().repository,
