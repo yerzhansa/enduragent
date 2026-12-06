@@ -16,6 +16,7 @@ export type RendererFlag =
 export type DaemonFlag =
   | "GetChatQueueAcquiresQueueAuthority"
   | "EnqueueHoldsQueueAuthorityAcrossAttachmentAcceptance"
+  | "EraseQueueReadSerializedWithRunQueue"
   | "RunQueueRefusesWhileDecisionPending"
   | "DiscardQueuedTurnAcquiresQueueAuthority";
 
@@ -75,6 +76,8 @@ const ENGINE = "packages/engine/src/index.ts";
 const RPC_SERVER = "packages/coach/src/daemon/rpc-server.ts";
 const CONVERSATION_STORE = "packages/core/src/agent/conversation-store.ts";
 const CHAT_QUEUE_STORE = "packages/core/src/agent/chat-queue-store.ts";
+const TIMELINE_WIRING = "packages/coach/src/coach-timeline/wiring.ts";
+const DELETE_HISTORY = "packages/coach/src/coach-timeline/delete-history.ts";
 
 const hasActiveTaskGuard = (code: string): boolean =>
   /\bactiveTask\s*!==\s*undefined|\bactiveTask\s*!=\s*null/.test(code);
@@ -97,6 +100,11 @@ export const COVERED: readonly Covered[] = [
   { file: CONVERSATION_STORE, kind: "block", needle: "getChatQueue(chatId: string): ChatQueueSnapshot {", models: "daemon-queue-authority" },
   { file: CONVERSATION_STORE, kind: "block", needle: "reconcileChatQueue(chatId: string): ChatQueueSnapshot {", models: "daemon-queue-authority" },
   { file: CHAT_QUEUE_STORE, kind: "block", needle: "reconcile(chatId: string, completedTurnIds: ReadonlySet<string>): ChatQueueSnapshot {", models: "daemon-queue-authority" },
+  { file: TIMELINE_WIRING, kind: "statement", needle: "turnRunning: () =>", models: "daemon-queue-authority" },
+  { file: TIMELINE_WIRING, kind: "statement", needle: "queuedMessages: () =>", models: "daemon-queue-authority" },
+  { file: TIMELINE_WIRING, kind: "statement", needle: "removeChatQueueIfEmpty: () =>", models: "daemon-queue-authority" },
+  { file: TIMELINE_WIRING, kind: "block", needle: "const lockPausingWriters = <T>(", models: "daemon-queue-authority" },
+  { file: DELETE_HISTORY, kind: "block", needle: "export async function deleteConversationHistory(", models: "daemon-queue-authority" },
 ];
 
 export const MODELS: readonly ModelSpec[] = [
@@ -283,6 +291,24 @@ export const MODELS: readonly ModelSpec[] = [
         },
       },
       {
+        name: "EraseQueueReadSerializedWithRunQueue",
+        says: "packages/coach/src/coach-timeline/wiring.ts erase queuedMessages()/removeChatQueueIfEmpty() read the queue under withQueueAuthority or without ConversationStore.getChatQueue()'s reconcile",
+        read: (s) => {
+          const storeGet = s.code(
+            s.block(CONVERSATION_STORE, "getChatQueue(chatId: string): ChatQueueSnapshot {"),
+          );
+          const getReconciles = /reconcileChatQueue\s*\(/.test(storeGet);
+          return [
+            s.code(s.statement(TIMELINE_WIRING, "queuedMessages: () =>")),
+            s.code(s.statement(TIMELINE_WIRING, "removeChatQueueIfEmpty: () =>")),
+          ].every(
+            (read) =>
+              /withQueueAuthority\s*\(/.test(read) ||
+              !(getReconciles && /\.getChatQueue\s*\(/.test(read)),
+          );
+        },
+      },
+      {
         name: "EnqueueHoldsQueueAuthorityAcrossAttachmentAcceptance",
         says: "packages/engine/src/index.ts enqueueChatMessage() holds withQueueAuthority across ChatQueueStore enqueue and acceptQueuedMessage (or accepts attachments before writing the queue item)",
         read: (s) => {
@@ -295,14 +321,17 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "RunQueueRefusesWhileDecisionPending",
-        says: "packages/engine/src/index.ts runQueue() refuses to claim or retry queued turns while a coach decision is unanswered or has a pending continuation",
+        says: "packages/engine/src/index.ts runQueue() awaits getDecision(chatId) and refuses, before claimChatQueue/retryChatQueueClaim, while a coach decision is unanswered or has a pending continuation",
         read: (s) => {
           const fn = s.code(s.block(ENGINE, "const runQueue = ("));
-          return (
-            /coachDecisions\?\.getDecision\s*\(\s*chatId\s*\)/.test(fn) &&
-            /pendingDecision\?\.status\s*===\s*"unanswered"/.test(fn) &&
-            /continuation\.status\s*===\s*"pending"/.test(fn)
+          const read = fn.search(
+            /const\s+pendingDecision\s*=\s*await\s+input\.ports\.coachDecisions\?\.getDecision\s*\(\s*chatId\s*\)/,
           );
+          const refuse = fn.search(
+            /if\s*\(\s*pendingDecision\?\.status\s*===\s*"unanswered"\s*\|\|\s*\(\s*pendingDecision\?\.status\s*===\s*"answered"\s*&&\s*pendingDecision\.continuation\.status\s*===\s*"pending"\s*\)\s*\)\s*\{\s*return\b/,
+          );
+          const claims = [fn.indexOf("\"claimChatQueue\""), fn.indexOf("\"retryChatQueueClaim\"")];
+          return read !== -1 && refuse > read && claims.every((at) => at > refuse);
         },
       },
       {
@@ -346,7 +375,7 @@ export const MODELS: readonly ModelSpec[] = [
       {
         name: "GetChatQueueNeverCorruptsLiveClaim",
         says: "Calling getChatQueue while a live runQueue turn is executing never reconciles the active in-flight claim into retry-required on disk.",
-        harm: "Any concurrent getChatQueue RPC (reconnect, second tab, or refresh) rewrites an in-flight turn's durable claim to retry-required while the agent is still running.",
+        harm: "Any concurrent getChatQueue RPC (reconnect, second tab, or refresh) or a Settings history erase rewrites an in-flight turn's durable claim to retry-required while the agent is still running.",
         breaksWhen: [
           {
             when: (f) => !f.GetChatQueueAcquiresQueueAuthority,
@@ -355,8 +384,18 @@ export const MODELS: readonly ModelSpec[] = [
             because:
               "packages/engine/src/index.ts getChatQueue() bypasses withQueueAuthority and queueRuns, and rpc-server.ts sets invocationKey = undefined for queue RPCs.",
           },
+          {
+            when: (f) => !f.EraseQueueReadSerializedWithRunQueue,
+            fixedWith: { EraseQueueReadSerializedWithRunQueue: true },
+            finding: "TQ-6",
+            because:
+              "coach-timeline/wiring.ts queuedMessages() calls store.getChatQueue(), which reconciles, outside withQueueAuthority; deleteConversationHistory() only skips it while a turn holds the session lock.",
+          },
         ],
-        breakWith: [{ GetChatQueueAcquiresQueueAuthority: false }],
+        breakWith: [
+          { GetChatQueueAcquiresQueueAuthority: false, EraseQueueReadSerializedWithRunQueue: true },
+          { GetChatQueueAcquiresQueueAuthority: true, EraseQueueReadSerializedWithRunQueue: false },
+        ],
         witness: "WitnessReconcileCrashedClaim",
       },
       {
@@ -385,9 +424,11 @@ export const MODELS: readonly ModelSpec[] = [
       RunQueueClaimHead: "runQueue claims queue head under withQueueAuthority",
       RunQueueEnterRetryAuthority: "runQueue enters withQueueAuthority to retry a recovery claim",
       RunQueuePromoteRetryToClaimed: "runQueue flips recovery claim back to claimed",
+      RunQueueTurnTakesSessionLock: "runQueue finishes attachment preparation and agent.chat() takes the session lock",
       RunQueueCompletes: "runQueue completes and deletes claim",
       DaemonCrashMidRun: "Daemon crashes mid-run leaving an orphaned claim on disk",
       GetChatQueueReconcile: "getChatQueue runs ChatQueueStore.reconcile()",
+      EraseReadsChatQueue: "Athlete erases conversation history; queuedMessages() runs store.getChatQueue() -> reconcile()",
       DiscardQueuedTurn: "discardQueuedTurn deletes recovery claim",
     },
   },

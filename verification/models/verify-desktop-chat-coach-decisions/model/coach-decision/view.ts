@@ -1,11 +1,12 @@
 // View for /statechart: Desktop Chat Coach Decision lifecycle and spend-cap/retry recovery.
 type Vars = Record<string, unknown>;
 
-export const title = "Desktop Chat Coach Decision lifecycle, stop/retry recovery, and spend-cap resume";
+export const title = "Desktop Chat Coach Decision lifecycle, stop/retry recovery, spend-cap resume, and history erase";
 
 export const state = (v: Vars) => {
   if (v.deadlockedOnRetry === true) return "Permanent spinner deadlock (no Retry button)";
   if (v.capLiftResumeDropped === true) return "Spend cap lifted but resume dropped";
+  if (v.strandedAfterErase === true) return "History erase stranded the saved choice (spinner, no Retry)";
   if (v.forgotPersistedDecision === true) return "Client wiped decision (daemon still holds it)";
   if (v.danglingStoppedTurn === true) return "Stopped continuation left dangling interrupted turn";
   if (v.answeredWhileBusy === true) return "Answered while streaming or busy";
@@ -66,6 +67,7 @@ const STEP: Record<string, string> = {
   ActionTaskFinallyFinishes: "finally finishes and clears decisionActionTask",
   RetryDecisionClicked: "athlete clicks Retry Decision",
   CapLiftedTriggered: "spend cap is lifted (capLifted())",
+  HistoryErasedRefresh: "athlete erases older history; historyErased() re-reads the decision",
 };
 
 export const step = (action: string) => STEP[action] ?? action;

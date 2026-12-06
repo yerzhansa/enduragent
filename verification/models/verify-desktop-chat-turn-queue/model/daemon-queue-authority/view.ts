@@ -48,6 +48,8 @@ const STEP: Record<string, string> = {
   RunQueueCompletes: "runQueue completes and deletes claim",
   DaemonCrashMidRun: "daemon crashes mid-turn leaving orphaned claim",
   GetChatQueueReconcile: "getChatQueue runs ChatQueueStore.reconcile()",
+  EraseReadsChatQueue: "history erase reads the queue through store.getChatQueue() -> reconcile()",
+  RunQueueTurnTakesSessionLock: "agent.chat() takes the session lock for the claimed turn",
   DiscardQueuedTurn: "discardQueuedTurn deletes recovery claim",
 };
 

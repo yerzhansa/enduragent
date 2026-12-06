@@ -18,7 +18,8 @@ export type HydrationFlag =
   | "HydratorClearsTaskBeforePublishingReady"
   | "HydratorGuardsConcurrentLoad"
   | "RestartRequiredClearsAndLimitsRetry"
-  | "HydratorChecksDisposedBeforePublish";
+  | "HydratorChecksDisposedBeforePublish"
+  | "HydratorChecksGenerationBeforePublish";
 
 export type FlagName = AttachmentsFlag | HydrationFlag;
 export type FlagMap = Record<string, boolean>;
@@ -87,8 +88,23 @@ export const COVERED: readonly Covered[] = [
   { file: ATTACHMENT_PANEL, kind: "block", needle: "function AttachmentCard(", models: "attachments-draft" },
   { file: ATTACHMENT_PANEL, kind: "block", needle: "function AdmissionFailure(", models: "attachments-draft" },
   { file: COMPOSER, kind: "block", needle: "const recordDraft = (", models: "attachments-draft" },
+  { file: HYDRATION, kind: "statement", needle: "const LATEST: PageRequest =", models: "transcript-hydration" },
   { file: HYDRATION, kind: "block", needle: "const load = (", models: "transcript-hydration" },
+  { file: HYDRATION, kind: "block", needle: "loadWindow(anchor) {", models: "transcript-hydration" },
+  { file: HYDRATION, kind: "block", needle: "reload() {", models: "transcript-hydration" },
+  { file: HYDRATION, kind: "block", needle: "dispose() {", models: "transcript-hydration" },
 ];
+
+// load()'s staleness check: const current = (): boolean => <body>;
+const currentCheck = (load: string): string =>
+  /const\s+current\s*=\s*\(\)\s*(?::\s*boolean\s*)?=>\s*([^;]+);/.exec(load)?.[1] ?? "";
+
+// load() re-checks current() after every await readPage() and before failing.
+const rechecksAfterEveryRead = (load: string): boolean =>
+  (load.match(/await\s+input\.readPage\s*\(/g)?.length ?? 0) >= 2 &&
+  (load.match(/if\s*\(\s*!current\s*\(\)\s*\)\s*return/g)?.length ?? 0) >=
+    (load.match(/await\s+input\.readPage\s*\(/g)?.length ?? 0) &&
+  /catch\s*\{\s*if\s*\(\s*current\s*\(\)\s*(?:&&[^)]*\)[^)]*)?\)\s*fail\s*\(/.test(load);
 
 export const MODELS: readonly ModelSpec[] = [
   {
@@ -275,25 +291,54 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "RestartRequiredClearsAndLimitsRetry",
-        says: 'hydration.ts load() clears turns/entries on restart-required, retries once with cursor: null, and fails if newest.status === "restart-required"',
+        says: 'hydration.ts load() publishes an empty "clear" snapshot on restart-required, reads the LATEST page (mode "initial") once, and fails with LATEST if that read is restart-required too',
         read: (s) => {
           const fn = s.code(s.block(HYDRATION, "const load = ("));
+          const latest = s.code(s.statement(HYDRATION, "const LATEST: PageRequest ="));
           return (
-            /change:\s*"clear"/.test(fn) &&
-            /newest\.status\s*===\s*"restart-required"/.test(fn) &&
-            /fail\s*\(\s*\{\s*cursor:\s*null\s*,\s*mode:\s*"initial"\s*\}\s*\)/.test(fn)
+            /anchor:\s*\{\s*kind:\s*"latest"\s*\}/.test(latest) &&
+            /mode:\s*"initial"/.test(latest) &&
+            /publish\s*\(\s*\{\s*items:\s*\[\s*\][^}]*change:\s*"clear"\s*\}/.test(fn) &&
+            (fn.match(/await\s+input\.readPage\s*\(/g)?.length ?? 0) === 2 &&
+            /await\s+input\.readPage\s*\(\s*\{\s*anchor:\s*LATEST\.anchor\b/.test(fn) &&
+            /if\s*\(\s*newest\.status\s*===\s*"restart-required"\s*\)\s*\{\s*fail\s*\(\s*LATEST\s*\)\s*;\s*return\s*;?\s*\}/.test(
+              fn,
+            )
           );
         },
       },
       {
         name: "HydratorChecksDisposedBeforePublish",
-        says: "hydration.ts load() checks disposed/current() before starting and after every await readPage() before publishing or failing",
+        says: "hydration.ts load() returns early when disposed, current() includes !disposed, and load() re-checks current() after every await readPage() before publishing or failing",
         read: (s) => {
           const fn = s.code(s.block(HYDRATION, "const load = ("));
+          const dispose = s.code(s.block(HYDRATION, "dispose() {"));
           return (
             /if\s*\(\s*disposed\s*\)\s*return/.test(fn) &&
-            (fn.match(/if\s*\(\s*!current\s*\(\)\s*\)\s*return/g)?.length ?? 0) >= 2 &&
-            /if\s*\(\s*current\s*\(\)\s*\)\s*fail/.test(fn)
+            /disposed\s*=\s*true/.test(dispose) &&
+            /!disposed\b/.test(currentCheck(fn)) &&
+            rechecksAfterEveryRead(fn)
+          );
+        },
+      },
+      {
+        name: "HydratorChecksGenerationBeforePublish",
+        says: "hydration.ts reload() and loadWindow() bump generation before clearing task, load() captures loadGeneration, and current() requires loadGeneration === generation after every await readPage()",
+        read: (s) => {
+          const fn = s.code(s.block(HYDRATION, "const load = ("));
+          const supersedes = [
+            s.code(s.block(HYDRATION, "reload() {")),
+            s.code(s.block(HYDRATION, "loadWindow(anchor) {")),
+          ];
+          return (
+            /const\s+loadGeneration\s*=\s*generation\s*;/.test(fn) &&
+            /\bloadGeneration\s*===\s*generation\b/.test(currentCheck(fn)) &&
+            rechecksAfterEveryRead(fn) &&
+            supersedes.every((body) => {
+              const bump = body.search(/generation\s*\+=\s*1|\+\+\s*generation|generation\s*\+\+/);
+              const clear = body.indexOf("task = undefined");
+              return bump !== -1 && (clear === -1 || bump < clear);
+            })
           );
         },
       },
@@ -301,8 +346,8 @@ export const MODELS: readonly ModelSpec[] = [
     rules: [
       {
         name: "AtMostOneHydrationRequestInFlight",
-        says: "At most one readPage() transcript request runs at a time in the hydrator.",
-        harm: "Concurrent readPage calls interleave pages out of order and corrupt nextCursor.",
+        says: "At most one current readPage() request runs at a time; reload() and loadWindow() may leave a superseded one pending.",
+        harm: "Concurrent current readPage calls interleave pages out of order and corrupt the loaded window.",
         breaksWhen: [
           {
             when: (f) => !f.HydratorGuardsConcurrentLoad,
@@ -315,7 +360,7 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "RestartRequiredNeverLoopsOrKeepsStaleTurns",
-        says: "A restart-required transcript page clears stale turns and performs at most one cursor=null recovery read before failing.",
+        says: "A restart-required timeline page clears stale items and performs at most one LATEST recovery read before failing.",
         harm: "Stale turns from before a conversation reset stay visible or recovery loops infinitely.",
         breaksWhen: [
           {
@@ -342,9 +387,24 @@ export const MODELS: readonly ModelSpec[] = [
         witness: "WitnessDisposeSafely",
       },
       {
+        name: "SupersededLoadNeverPublishes",
+        says: "A readPage() superseded by reload() or loadWindow() never publishes a snapshot when it settles.",
+        harm: "An older page lands on top of the jump-to-date window or the reloaded latest page and shows the wrong part of the conversation.",
+        breaksWhen: [
+          {
+            when: (f) => !f.HydratorChecksGenerationBeforePublish,
+            fixedWith: { HydratorChecksGenerationBeforePublish: true },
+            because:
+              "hydration.ts no longer bumps generation in reload()/loadWindow() or no longer checks loadGeneration === generation after await readPage().",
+          },
+        ],
+        breakWith: [{ HydratorChecksGenerationBeforePublish: false }],
+        witness: "WitnessSupersedeSafely",
+      },
+      {
         name: "SyncLoadEarlierOnReadyStartsNextPage",
         says: "Calling loadEarlier() synchronously when status transitions to ready (e.g. inside flushSync onChange) starts fetching the next page instead of returning the finished task.",
-        harm: "Because task = undefined runs in pending.finally() after synchronous applyPage() -> onChange(), a synchronous loadEarlier() hits task !== undefined and silently drops page 2.",
+        harm: "Because task = undefined runs in pending.finally() after synchronous applyPage() -> onChange(), a synchronous loadEarlier() hits task !== undefined and silently drops the earlier page.",
         breaksWhen: [
           {
             when: (f) => !f.HydratorClearsTaskBeforePublishingReady,
@@ -361,14 +421,16 @@ export const MODELS: readonly ModelSpec[] = [
     steps: {
       Initial: "Initial idle hydrator",
       StartInitialLoad: "hydrator.start() begins initial transcript readPage",
-      ConcurrentLoadAttempt: "Concurrent loadEarlier()/retry() invoked while loading",
-      ReadPageResolvesWithMore: "readPage resolves with page + nextCursor and publishes ready",
+      ConcurrentLoadAttempt: "Concurrent loadEarlier()/loadLater()/loadNewer()/retry() invoked while loading",
+      ReadPageResolvesWithMore: "readPage resolves with a page that has earlier entries and publishes ready",
       FinallyClearsTask: "pending.finally() microtask clears task = undefined",
       LoadEarlierFromReady: "Scroll/UI calls loadEarlier() upon status === 'ready'",
-      ReadPageRestartRequired: "readPage returns restart-required; clears turns and starts cursor=null recovery",
-      RestartRecoveryResolvesPage: "cursor=null recovery readPage returns newest page",
-      RestartRecoverySecondRestart: "cursor=null recovery readPage returns restart-required again",
+      ReadPageRestartRequired: "readPage returns restart-required; clears items and starts the LATEST recovery read",
+      RestartRecoveryResolvesPage: "LATEST recovery readPage returns the newest page",
+      RestartRecoverySecondRestart: "LATEST recovery readPage returns restart-required again",
       DisposeHydrator: "hydrator.dispose() runs while readPage is in flight",
+      SupersedeLoad: "reload() or loadWindow() bumps generation and starts a new readPage while one is in flight",
+      SupersededReadPageSettles: "The superseded readPage settles",
     },
   },
 ];
