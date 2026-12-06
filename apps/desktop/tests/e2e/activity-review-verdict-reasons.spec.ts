@@ -267,7 +267,7 @@ test.describe("The coach's verdict offers Write again only with a reason", () =>
       const label = (await other.textContent()) ?? "";
       const name = label.split(" · ")[1] ?? "";
       await other.click();
-      await expect(page.getByText(/Plan Workout · confirmed by you/u)).toBeVisible({
+      await expect(page.getByText(/planned workout · confirmed by you/u)).toBeVisible({
         timeout: 15_000,
       });
       await expect(verdict).toContainText(name, { timeout: 15_000 });

@@ -83,7 +83,7 @@ describe("a race in Activity review", () => {
     expect(
       screen.getByText("Matched to Sunday’s Event · paired in intervals.icu"),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Plan Workout · (confirmed|paired)/u)).toBeNull();
+    expect(screen.queryByText(/planned workout · (confirmed|paired)/u)).toBeNull();
   });
 
   it("gives the list's outcome as race for a confirmed event", () => {

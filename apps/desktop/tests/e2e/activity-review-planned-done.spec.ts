@@ -595,7 +595,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(detail(scenario)).toContainText("Planned steps and your power, lined up by lap");
       await expect(detail(scenario)).toContainText("1:50 short");
       await expect(detail(scenario)).toContainText(
-        "Steps line up with the laps in your file, so a long warm-up or a stop at a light does not shift the reps.",
+        "Steps line up with your laps, so a long warm-up or a stop doesn’t shift the reps.",
       );
       await expect(detail(scenario)).toContainText("Targets use FTP 268 W from intervals.icu.");
       const facts = page.locator('dl[aria-label="Ride facts"]');
@@ -730,7 +730,7 @@ for (const theme of ["light", "dark"] as const) {
       await expectLengthOnly(
         scenario,
         "1h 14m · Load 92",
-        "This ride has no power, and intervals.icu has no heart-rate zones for it, so only its length is compared.",
+        "With no power and no heart-rate zones in intervals.icu, only this ride’s length is compared.",
       );
       await snap(scenario, `planned-vs-done-11-no-heart-rate-zones-${theme}`);
 

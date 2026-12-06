@@ -154,7 +154,7 @@ test.describe("The coach's verdict reads the ride's file, steps and notes", () =
         timeout: 15_000,
       });
       await expect(waiting).toContainText(
-        "Your bike computer or training app has not sent the file to intervals.icu yet, or intervals.icu is still processing it. The review starts by itself when the file arrives.",
+        "The review starts by itself once intervals.icu has the ride file.",
       );
       await expect(waiting.locator('[aria-live="polite"]')).toHaveText("Last checked 10:22 AM.");
       expect(scenario.backend.rideFiles.streamRequests).toEqual([ride.external]);
