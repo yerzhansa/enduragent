@@ -557,8 +557,7 @@
     "packages/kernel-node/src/chat-attachments/managed-store.ts": 5,
     "packages/kernel-node/src/chat-attachments/media-reader-worker.ts": 3,
     "packages/kernel-node/src/lock/acquire.ts": 1,
-    "packages/kernel-node/src/store/authored-identity.ts": 1,
-    "tools/extract-bundled-model-catalog.ts": 1
+    "packages/kernel-node/src/store/authored-identity.ts": 1
   },
   "typescript/ban-ts-comment": {
     "packages/kernel-node/src/chat-attachments/document-reader-worker.ts": 1,

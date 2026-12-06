@@ -79,6 +79,15 @@ describe("Windows Store release workflow contract", () => {
       "build-windows-store",
       "smoke-windows-store",
     ]);
+    const proveIndex =
+      publish?.steps.findIndex(
+        (step) => step.name === "Prove bundled catalog from the Store package",
+      ) ?? -1;
+    const uploadIndex =
+      publish?.steps.findIndex((step) => step.name === "Upload verified Store release bundle") ??
+      -1;
+    expect(proveIndex).toBeGreaterThan(-1);
+    expect(uploadIndex).toBeGreaterThan(proveIndex);
     const assembleStep = publish?.steps.find(
       (step) => step.name === "Assemble verified Store release bundle",
     );
