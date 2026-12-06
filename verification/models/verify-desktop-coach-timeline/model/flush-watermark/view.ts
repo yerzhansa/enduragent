@@ -3,11 +3,27 @@ type Vars = Record<string, any>;
 
 export const title = "Memory flush watermark: compaction flushes, aborts, Delete history and restarts";
 
+const NEEDS_FLUSH = new Set(["pending", "migratedCur", "model"]);
+const truthy = (value: unknown): boolean => value === true || value === "TRUE";
+
+const memory = (v: Vars): string => {
+  const flushed = Number(v.db.flushed);
+  const unread = Object.entries(v.db.ent as Record<string, Vars>).filter(
+    ([seq, entry]) => NEEDS_FLUSH.has(entry.kind) && !truthy(v.db.mem[seq].seen),
+  );
+  if (unread.some(([seq]) => Number(seq) <= flushed)) return "a turn passed over by the watermark";
+  const ahead = Object.entries(v.db.mem as Record<string, Vars>).some(
+    ([seq, mem]) => mem.wrote !== "no" && Number(seq) > flushed && NEEDS_FLUSH.has(v.db.ent[seq].kind),
+  );
+  if (ahead) return "memory written past the watermark";
+  return unread.length > 0 ? "turns waiting for a flush" : "memory up to date";
+};
+
 export const state = (v: Vars) => {
   if (v.run.job === "flushing") return "Flush running, nothing written yet";
   if (v.run.job === "wrote") return "Flush wrote memory, watermark not moved yet";
   if (v.run.job === "summarizing") return "Summarizing the range";
-  return v.run.turn === "running" ? "Coach replying" : "Idle";
+  return `${v.run.turn === "running" ? "Coach replying" : "Idle"}, ${memory(v)}`;
 };
 
 export const group = (v: Vars) => {
@@ -23,8 +39,8 @@ export const colors = {
   exposed: "orange",
 };
 
-const STEP: Record<string, string | null> = {
-  BudgetChanges: null,
+const STEP: Record<string, string> = {
+  BudgetChanges: "the daily budget runs out or renews",
   Restart: "the daemon is killed and starts again",
   JobStarts: "compaction reads what to flush",
   FlushWrites: "the flush saves its first memory line",

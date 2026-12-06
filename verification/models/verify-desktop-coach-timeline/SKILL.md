@@ -9,7 +9,9 @@ ADR-0093 ("The desktop keeps one continuous conversation with the coach") moves 
 
 The tool is TLC (`tla2tools` 1.7.4), because the question is whether async steps can happen in a bad order. `check.ts` downloads TLC and checks its SHA-256. It needs only Java 11+ and Node 24.
 
-Read every result with the pstack `/statechart` skill. For a broken rule it shows TLC's shortest path in plain words. For a passing model it draws how the timeline moves between states. Give it the model's `.tla`, its `.cfg` and its `view.ts`.
+Read every result with the pstack `/statechart` skill. For a broken rule it shows TLC's shortest path in plain words. For a passing model it draws how the timeline moves between states. Give it the model's `.tla`, a config and the model's `view.ts`.
+
+Both models are larger than the chart budget of `/statechart`, so it draws only the paths to broken rules. The committed `.cfg` lists only the holding rules. To read the open findings, copy it to a scratch folder and add the rule names under `INVARIANTS`. `/statechart` checks rules only up to a state bound after the first break, so `check.ts` remains the authority on which rules hold.
 
 - **Sync commit:** `6330ca8ee`
 - **Models:**
@@ -78,7 +80,7 @@ These rules also have code guards. With the finding's fix applied, the check bre
 4. The card source resolves the card. Its receipt is written after `through_seq`.
 5. The daemon restarts. `start()` runs `finishUnfinishedErasure`, which erases the card (seq at or below `through_seq`) and keeps the receipt.
 
-If the athlete taps Delete again instead of restarting, the new erasure covers the receipt too. So the orphan stays only when the old erasure is finished by a restart or by Try again. The same window lets a compaction job flush, to memory, turns that are waiting to be erased (`CompactionPausedWhileErasing`). That adds little harm, since earlier flushes may already hold that text. Found in the model only.
+If the athlete taps Delete again instead of restarting, the new erasure covers the receipt too. So the orphan stays only when the old erasure is finished by a restart or by Try again. The same window lets a compaction job flush, to memory, turns that are waiting to be erased (`CompactionPausedWhileErasing`). That adds little harm, since earlier flushes may already hold that text. A throwaway test of the real `openCoachTimeline` reproduced the orphan. A planning cleanup threw during Delete everything, which left the erasure with `through_seq` 23. Ride as planned then wrote the receipt at seq 24. The next `start()` erased the card and kept the receipt.
 
 **TL-2.** `cutBeforeSplitDecisions` moves the cut-off earlier only to keep a decision whole. A card is split the same way: posted before the cut-off day, then resolved or answered after it, as with a sync-problem card that stays open across that day. `older-than-90-days` erases the card and keeps the `card-resolved` entry with its `model_json`. The coach still reads the answer, but the chat never shows it, because the renderer draws a receipt only through its card. A throwaway test of the real `openCoachTimeline` reproduced it: the card at seq 23 was erased and its receipt at seq 24 was kept.
 
