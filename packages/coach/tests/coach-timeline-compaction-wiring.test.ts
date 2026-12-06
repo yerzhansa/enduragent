@@ -221,4 +221,40 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic migration failure'); END`);
     expect(landedDuringErase).toBe(false);
     expect(await coach.timeline.cards.has(cardId)).toBe(true);
   });
+
+  it("Try again holds a card that arrives while it finishes an interrupted erase", async () => {
+    const cardId = morningCheckCardId(MORNING.localDay);
+    let interrupting = false;
+    let postCard: () => Promise<void> = async () => undefined;
+    let hasCard: () => Promise<boolean> = async () => false;
+    let posting: Promise<void> = Promise.resolve();
+    let landedDuringErase: boolean | undefined;
+    const { clock, coach } = await open(new StubProvider(), {
+      planningCleanup: async () => {
+        if (interrupting) {
+          interrupting = false;
+          throw new Error("erase interrupted");
+        }
+        posting = postCard();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        landedDuringErase = await hasCard();
+      },
+    });
+    postCard = () => coach.timeline.cards.post(cardId, MORNING);
+    hasCard = () => coach.timeline.cards.has(cardId);
+    await seedTurns(coach, clock, syntheticTurns(3, "early"), "early");
+    interrupting = true;
+    await expect(
+      coach.timeline.operations.deleteConversationHistory({ scope: "everything" }),
+    ).rejects.toThrow("erase interrupted");
+
+    await expect(coach.timeline.operations.retryConversationMigration({})).resolves.toEqual({
+      schemaVersion: 1,
+      status: "empty",
+    });
+    await posting;
+
+    expect(landedDuringErase).toBe(false);
+    expect(await coach.timeline.cards.has(cardId)).toBe(true);
+  });
 });
