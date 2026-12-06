@@ -465,9 +465,9 @@ describe("the race-day match", () => {
       ),
     ]);
     render(<ActivityReviewView />);
-    const card = screen.getByRole("region", { name: "Plan Workout match" });
+    const card = screen.getByRole("region", { name: "Planned workout match" });
     expect(card).toHaveTextContent("Is this Sunday’s Local cycling event?");
-    expect(card).toHaveTextContent(`Plan Workout · Sun 16 · Event${NAME}Race day`);
+    expect(card).toHaveTextContent(`Planned workout · Sun 16 · Event${NAME}Race day`);
     expect(card).not.toHaveTextContent("1h 0m");
   });
 

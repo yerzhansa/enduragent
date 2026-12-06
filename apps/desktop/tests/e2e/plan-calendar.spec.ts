@@ -212,10 +212,10 @@ async function confirmReplacement(scenario: Scenario, connected = true) {
   );
   await scenario.page.getByRole("button", { name: "Activate Plan", exact: true }).click();
   const dialog = scenario.page.getByRole("dialog", { name: "Close and activate?", exact: true });
-  await expect(dialog).toContainText("Today’s calendar Workout stays. The new Plan activates now.");
+  await expect(dialog).toContainText("closes and the new Plan starts now; today’s workout stays.");
   await expect(dialog).toContainText(
     connected
-      ? "Nothing changes on intervals.icu until you approve. The Calendar opens next with one Change Set: the old Plan’s workouts from tomorrow on come off, then the new Plan’s first two Training Weeks go on."
+      ? "Nothing changes on intervals.icu until you approve the calendar changes on the next screen."
       : "Calendar updates wait until intervals.icu is connected.",
   );
   await dialog.getByRole("button", { name: "Activate new Plan", exact: true }).click();
@@ -289,7 +289,7 @@ test("keeps the old Plan on intervals.icu until the Replace is approved, then ta
     await expect
       .soft(dialog)
       .toContainText(
-        "Nothing changes on intervals.icu until you approve. The Calendar opens next with one Change Set: the old Plan’s workouts from tomorrow on come off, then the new Plan’s first two Training Weeks go on.",
+        "Nothing changes on intervals.icu until you approve the calendar changes on the next screen.",
       );
     await dialog.getByRole("button", { name: "Activate new Plan", exact: true }).click();
     const sheet = scenario.page.locator("[data-approve-sheet]");
@@ -299,7 +299,7 @@ test("keeps the old Plan on intervals.icu until the Replace is approved, then ta
       .toBeVisible();
     await expect
       .soft(sheet)
-      .toContainText("Workout Change Set · your new Plan replaces Local cycling event");
+      .toContainText("Calendar changes · your new Plan replaces Local cycling event");
     await expect
       .soft(
         scenario.page
