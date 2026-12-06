@@ -1,5 +1,5 @@
 {
-  "syncCommit": "e159824a2",
+  "syncCommit": "6330ca8ee",
   "fingerprints": {
     "apps/desktop-renderer/src/chat/plan-creation-flow.ts :: const previewLimits = async (): Promise<void> => {": "a88c642dbf92",
     "apps/desktop-renderer/src/chat/plan-creation-flow.ts :: const install = (": "d9746000cffa",

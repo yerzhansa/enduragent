@@ -1,10 +1,11 @@
 // Source facts, model specifications, rules, witnesses, and covered code anchors
-// for Desktop Chat turn streaming, renderer queue drain/recovery, and daemon queue authority.
+// for Desktop Chat turn streaming, renderer queue drain/recovery, daemon queue authority,
+// and the chat queue revision across Delete everything.
 //
 // Every flag is extracted from live TypeScript code (with comments stripped),
 // never from prose or comments.
 
-export type ModelName = "renderer-turn-queue" | "daemon-queue-authority";
+export type ModelName = "renderer-turn-queue" | "daemon-queue-authority" | "queue-revision-reset";
 
 export type RendererFlag =
   | "RetryInterruptedChecksDecisionMutationAndRetryRequired"
@@ -17,9 +18,15 @@ export type DaemonFlag =
   | "GetChatQueueAcquiresQueueAuthority"
   | "EnqueueHoldsQueueAuthorityAcrossAttachmentAcceptance"
   | "RunQueueRefusesWhileDecisionPending"
-  | "DiscardQueuedTurnAcquiresQueueAuthority";
+  | "DiscardQueuedTurnAcquiresQueueAuthority"
+  | "EraseHistoryLeavesLiveQueueClaimAlone";
 
-export type FlagName = RendererFlag | DaemonFlag;
+export type ResetFlag =
+  | "QueueSnapshotDropsOlderRevisionWhileIdle"
+  | "EraseKeepsQueueRevision"
+  | "RendererResyncsQueueAfterErase";
+
+export type FlagName = RendererFlag | DaemonFlag | ResetFlag;
 export type FlagMap = Record<string, boolean>;
 
 export interface Source {
@@ -75,6 +82,11 @@ const ENGINE = "packages/engine/src/index.ts";
 const RPC_SERVER = "packages/coach/src/daemon/rpc-server.ts";
 const CONVERSATION_STORE = "packages/core/src/agent/conversation-store.ts";
 const CHAT_QUEUE_STORE = "packages/core/src/agent/chat-queue-store.ts";
+const TIMELINE_WIRING = "packages/coach/src/coach-timeline/wiring.ts";
+const DELETE_HISTORY = "packages/coach/src/coach-timeline/delete-history.ts";
+const CONVERSATION_ROUTER = "packages/coach/src/coach-timeline/conversation-router.ts";
+const LEGACY_FILES = "packages/coach/src/coach-timeline/legacy-files.ts";
+const HISTORY_SLICE = "apps/desktop-renderer/src/state/conversation-history-slice.ts";
 
 const hasActiveTaskGuard = (code: string): boolean =>
   /\bactiveTask\s*!==\s*undefined|\bactiveTask\s*!=\s*null/.test(code);
@@ -87,7 +99,7 @@ export const COVERED: readonly Covered[] = [
   { file: CONTROLLER, kind: "block", needle: "retryQueuedTurn(claimId) {", models: "renderer-turn-queue" },
   { file: CONTROLLER, kind: "block", needle: "retryInterrupted() {", models: "renderer-turn-queue" },
   { file: CONTROLLER, kind: "block", needle: "async discardRetry() {", models: "renderer-turn-queue" },
-  { file: TURN_STATE, kind: "block", needle: 'case "queue-snapshot": {', models: "renderer-turn-queue" },
+  { file: TURN_STATE, kind: "block", needle: 'case "queue-snapshot": {', models: "renderer-turn-queue, queue-revision-reset" },
   { file: ENGINE, kind: "block", needle: "const snapshot = async (chatId: string)", models: "daemon-queue-authority" },
   { file: ENGINE, kind: "block", needle: "const runQueue = (", models: "daemon-queue-authority" },
   { file: ENGINE, kind: "block", needle: "enqueueChatMessage: async (request) => {", models: "daemon-queue-authority" },
@@ -97,6 +109,19 @@ export const COVERED: readonly Covered[] = [
   { file: CONVERSATION_STORE, kind: "block", needle: "getChatQueue(chatId: string): ChatQueueSnapshot {", models: "daemon-queue-authority" },
   { file: CONVERSATION_STORE, kind: "block", needle: "reconcileChatQueue(chatId: string): ChatQueueSnapshot {", models: "daemon-queue-authority" },
   { file: CHAT_QUEUE_STORE, kind: "block", needle: "reconcile(chatId: string, completedTurnIds: ReadonlySet<string>): ChatQueueSnapshot {", models: "daemon-queue-authority" },
+  { file: CHAT_QUEUE_STORE, kind: "block", needle: "complete(chatId: string, claimId: string): ChatQueueSnapshot {", models: "daemon-queue-authority" },
+  { file: TIMELINE_WIRING, kind: "statement", needle: "queuedMessages: () =>", models: "daemon-queue-authority" },
+  { file: TIMELINE_WIRING, kind: "block", needle: "const lockPausingWriters = <T>(", models: "daemon-queue-authority" },
+  { file: DELETE_HISTORY, kind: "block", needle: "export async function deleteConversationHistory(", models: "daemon-queue-authority" },
+  { file: CONVERSATION_ROUTER, kind: "statement", needle: "getChatQueue: (chatId) =>", models: "daemon-queue-authority" },
+  { file: HISTORY_SLICE, kind: "block", needle: "export function conversationTurnBusy(", models: "daemon-queue-authority" },
+  { file: TIMELINE_WIRING, kind: "statement", needle: "removeChatQueueIfEmpty: () =>", models: "queue-revision-reset" },
+  { file: DELETE_HISTORY, kind: "block", needle: "export async function completeErasure(", models: "queue-revision-reset" },
+  { file: LEGACY_FILES, kind: "block", needle: "export function chatQueuePath(", models: "queue-revision-reset" },
+  { file: CHAT_QUEUE_STORE, kind: "block", needle: "private read(chatId: string): StoredQueue {", models: "queue-revision-reset" },
+  { file: CHAT_QUEUE_STORE, kind: "block", needle: "function emptyQueue(): StoredQueue {", models: "queue-revision-reset" },
+  { file: CONTROLLER, kind: "block", needle: "async historyErased() {", models: "queue-revision-reset" },
+  { file: TURN_STATE, kind: "statement", needle: 'case "history-erased":', models: "queue-revision-reset" },
 ];
 
 export const MODELS: readonly ModelSpec[] = [
@@ -313,6 +338,22 @@ export const MODELS: readonly ModelSpec[] = [
           return /withQueueAuthority\s*\(\s*request\.chatId/.test(stmt);
         },
       },
+      {
+        name: "EraseHistoryLeavesLiveQueueClaimAlone",
+        says: "delete-history.ts deleteConversationHistory() either runs under the engine queue authority, or its queuedMessages() BUSY check reads the queue without ChatQueueStore.reconcile(); FALSE while wiring.ts queuedMessages calls getChatQueue() (which reconciles) under lockPausingWriters (session lock only)",
+        read: (s) => {
+          const queued = s.code(s.statement(TIMELINE_WIRING, "queuedMessages: () =>"));
+          const lock = s.code(s.block(TIMELINE_WIRING, "const lockPausingWriters = <T>("));
+          const erase = s.code(s.block(DELETE_HISTORY, "export async function deleteConversationHistory("));
+          const getQueue = s.code(s.block(CONVERSATION_STORE, "getChatQueue(chatId: string): ChatQueueSnapshot {"));
+          const reconciles =
+            /\.reconcileChatQueue\s*\(/.test(queued) ||
+            (/\.getChatQueue\s*\(/.test(queued) && /reconcileChatQueue\s*\(/.test(getQueue));
+          const busyCheckReconciles = /deps\.queuedMessages\s*\(\s*\)/.test(erase) && reconciles;
+          const underQueueAuthority = /queueAuthority|QueueAuthority|queueRuns/.test(lock + erase);
+          return underQueueAuthority || !busyCheckReconciles;
+        },
+      },
     ],
     rules: [
       {
@@ -345,7 +386,7 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "GetChatQueueNeverCorruptsLiveClaim",
-        says: "Calling getChatQueue while a live runQueue turn is executing never reconciles the active in-flight claim into retry-required on disk.",
+        says: "Calling getChatQueue while a live runQueue turn is executing never reconciles the active in-flight claim on disk (into retry-required before the reply, or completed early after it).",
         harm: "Any concurrent getChatQueue RPC (reconnect, second tab, or refresh) rewrites an in-flight turn's durable claim to retry-required while the agent is still running.",
         breaksWhen: [
           {
@@ -375,6 +416,22 @@ export const MODELS: readonly ModelSpec[] = [
         breakWith: [{ EnqueueHoldsQueueAuthorityAcrossAttachmentAcceptance: false }],
         witness: "WitnessCleanComplete",
       },
+      {
+        name: "EraseHistoryNeverCorruptsLiveClaim",
+        says: "Deleting conversation history never reconciles the claim of a live runQueue turn, before or after the reply.",
+        harm: "Before the reply, the live claim turns retry-required, so any queue read shows Retry and Discard for a reply still running; after the reply, Delete everything completes the claim early and the finished turn ends in an error. Latent in the shipped app: Settings disables Delete history while conversationTurnBusy() is true, and the renderer stays busy until resumeChatQueue returns.",
+        breaksWhen: [
+          {
+            when: (f) => !f.EraseHistoryLeavesLiveQueueClaimAlone,
+            fixedWith: { EraseHistoryLeavesLiveQueueClaimAlone: true },
+            finding: "TQ-6",
+            because:
+              "delete-history.ts checks queuedMessages() under the session lock only; wiring.ts queuedMessages calls getChatQueue(), which runs ChatQueueStore.reconcile() outside withQueueAuthority while runQueue is between claim and session lock, or between turn-completed and completeChatQueueClaim.",
+          },
+        ],
+        breakWith: [{ EraseHistoryLeavesLiveQueueClaimAlone: false }],
+        witness: "WitnessCleanErase",
+      },
     ],
     steps: {
       Initial: "Initial empty daemon queue",
@@ -389,6 +446,81 @@ export const MODELS: readonly ModelSpec[] = [
       DaemonCrashMidRun: "Daemon crashes mid-run leaving an orphaned claim on disk",
       GetChatQueueReconcile: "getChatQueue runs ChatQueueStore.reconcile()",
       DiscardQueuedTurn: "discardQueuedTurn deletes recovery claim",
+      RunQueueTakesSessionLock: "agent.chat takes the session lock (withConversationTurn)",
+      RunQueueTurnRecorded: "agent.chat records turn-completed and releases the session lock",
+      RunQueueClaimVanished: "completeChatQueueClaim throws because the claim is gone; requireChatQueueRetry throws too",
+      EraseHistory: "Delete history: under the session lock, queuedMessages() calls getChatQueue(), which reconciles the claim",
+    },
+  },
+  {
+    name: "queue-revision-reset",
+    dir: "queue-revision-reset",
+    module: "QueueRevisionAfterErase",
+    flags: [
+      {
+        name: "QueueSnapshotDropsOlderRevisionWhileIdle",
+        says: "turn-state.ts queue-snapshot reducer returns state unchanged for a snapshot older than state.queueRevision, and its only exception is a revision-0 snapshot",
+        read: (s) => {
+          const block = s.code(s.block(TURN_STATE, 'case "queue-snapshot": {'));
+          const stale = block.match(/const\s+staleRevision\s*=([\s\S]*?);/)?.[1] ?? "";
+          return (
+            /action\.snapshot\.revision\s*<\s*state\.queueRevision/.test(stale) &&
+            /action\.snapshot\.revision\s*===\s*0\b/.test(stale) &&
+            /if\s*\(\s*staleRevision\s*\)\s*return\s+state/.test(block)
+          );
+        },
+      },
+      {
+        name: "EraseKeepsQueueRevision",
+        says: "Delete everything keeps the daemon queue revision; FALSE while completeErasure() calls removeChatQueueIfEmpty(), wiring.ts removes the queue file with rmSync(chatQueuePath(...)), and ChatQueueStore.read() turns a missing file into emptyQueue() at revision 0",
+        read: (s) => {
+          const complete = s.code(s.block(DELETE_HISTORY, "export async function completeErasure("));
+          const remove = s.code(s.statement(TIMELINE_WIRING, "removeChatQueueIfEmpty: () =>"));
+          const read = s.code(s.block(CHAT_QUEUE_STORE, "private read(chatId: string): StoredQueue {"));
+          const empty = s.code(s.block(CHAT_QUEUE_STORE, "function emptyQueue(): StoredQueue {"));
+          const removesFile =
+            /removeChatQueueIfEmpty\s*\(\s*\)/.test(complete) && /rmSync\s*\(\s*chatQueuePath\s*\(/.test(remove);
+          const missingFileIsRevisionZero =
+            /ENOENT/.test(read) && /return\s+emptyQueue\s*\(\s*\)/.test(read) && /revision:\s*0\b/.test(empty);
+          return !(removesFile && missingFileIsRevisionZero);
+        },
+      },
+      {
+        name: "RendererResyncsQueueAfterErase",
+        says: "controller.ts historyErased() refreshes the queue (refreshQueue / getChatQueue), or the history-erased reducer resets queueRevision",
+        read: (s) => {
+          const erased = s.code(s.block(CONTROLLER, "async historyErased() {"));
+          const reducer = s.code(s.statement(TURN_STATE, 'case "history-erased":'));
+          return /refreshQueue\s*\(|getChatQueue/.test(erased) || /queueRevision\s*:/.test(reducer);
+        },
+      },
+    ],
+    rules: [
+      {
+        name: "AcceptedMessageAlwaysReachesRenderer",
+        says: "A message the daemon accepted into the chat queue always shows in the renderer's queue, so drain() sends it, including the first message after Delete everything.",
+        harm: "After Delete everything, the athlete's next message leaves the composer but does not show as queued and is not sent to the coach until the app restarts, or until later messages push the daemon revision past the old one.",
+        breaksWhen: [
+          {
+            when: (f) =>
+              f.QueueSnapshotDropsOlderRevisionWhileIdle && !f.EraseKeepsQueueRevision && !f.RendererResyncsQueueAfterErase,
+            fixedWith: { RendererResyncsQueueAfterErase: true },
+            finding: "TQ-7",
+            because:
+              "Delete everything removes the queue file, so the daemon revision restarts at 0, but historyErased() never refreshes the queue; the next enqueue acknowledgement (revision 1) is older than the renderer's queueRevision and the queue-snapshot reducer drops it.",
+          },
+        ],
+        breakWith: [
+          { QueueSnapshotDropsOlderRevisionWhileIdle: true, EraseKeepsQueueRevision: false, RendererResyncsQueueAfterErase: false },
+        ],
+        witness: "WitnessSendAfterErase",
+      },
+    ],
+    steps: {
+      Initial: "Idle chat, queue revision 0",
+      SendMessage: "Athlete sends a message; enqueueChatMessage commits revision + 1 and the renderer applies the acknowledgement",
+      DrainQueuedMessage: "drain() runs the queued message; claim and complete commit revision + 2",
+      EraseEverything: "Delete everything removes the queue file (revision restarts at 0); historyErased() reloads timeline and decision only",
     },
   },
 ];

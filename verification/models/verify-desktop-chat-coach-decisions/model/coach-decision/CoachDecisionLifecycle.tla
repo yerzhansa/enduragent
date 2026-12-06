@@ -8,6 +8,10 @@
  *     - run() (requestedDecision protocolFault branch)
  *     - continueDecision() (interruptedText branch, decisionActionTask guard, finally)
  *     - retryDecision(), capLifted(), answerDecision(), skipDecision()
+ *     - historyErased() -> refreshDecision() after the athlete erases conversation history
+ *   packages/coach/src/coach-timeline/delete-history.ts
+ *     - deleteConversationHistory(): refuses only while a turn holds the session lock or
+ *       messages are queued; "older-than-90-days" / "older-than-1-year" keep a recent decision
  *   apps/desktop-renderer/src/ui/chat/CoachDecisionPanel.tsx
  *     - busy spinner without Retry button when error === null
  *   packages/engine/src/agent/coach-agent.ts
@@ -20,6 +24,7 @@ CONSTANTS
   RetryDecisionCoordinatesWithActionTask,     \* Finding CD-2 (FALSE in current code)
   ProtocolFaultKeepsOrRefreshesPersistedDecision, \* Finding CD-3 (FALSE in current code)
   CapLiftedCoordinatesWithActionTask,         \* Finding CD-4 (FALSE in current code)
+  HistoryErasedRelaunchesSavedChoice,         \* Finding CD-5 (FALSE in current code)
   ClientGuardsAnswerAndSkipWhileBusy,         \* Holding guard 1 (TRUE in current code)
   DaemonRejectsMutatingSavedAnswer            \* Holding guard 2 (TRUE in current code)
 
@@ -38,6 +43,8 @@ VARIABLES
   deadlockedOnRetry,       \* BOOLEAN: CD-2 violated (phase=recovering, error=none, actionTask dropped)
   forgotPersistedDecision, \* BOOLEAN: CD-3 violated (daemon has unanswered decision, client reset to none)
   capLiftResumeDropped,    \* BOOLEAN: CD-4 violated (capLifted returned dying actionTask without resuming)
+  didEraseWithSavedChoice, \* BOOLEAN: witness: history erased while a saved choice is pending
+  strandedAfterErase,      \* BOOLEAN: CD-5 violated (historyErased cleared the error without relaunching)
   answeredWhileBusy,       \* BOOLEAN: holding guard 1 violated
   mutatedSavedAnswer       \* BOOLEAN: holding guard 2 violated
 
@@ -46,6 +53,7 @@ vars == <<
   chatStreaming, actionTaskInFlight, didCleanComplete, didCleanRetryResume,
   didCleanCapLiftResume, danglingStoppedTurn, deadlockedOnRetry,
   forgotPersistedDecision, capLiftResumeDropped,
+  didEraseWithSavedChoice, strandedAfterErase,
   answeredWhileBusy, mutatedSavedAnswer
 >>
 
@@ -64,6 +72,8 @@ TypeOK ==
   /\ deadlockedOnRetry \in BOOLEAN
   /\ forgotPersistedDecision \in BOOLEAN
   /\ capLiftResumeDropped \in BOOLEAN
+  /\ didEraseWithSavedChoice \in BOOLEAN
+  /\ strandedAfterErase \in BOOLEAN
   /\ answeredWhileBusy \in BOOLEAN
   /\ mutatedSavedAnswer \in BOOLEAN
 
@@ -82,6 +92,8 @@ Init ==
   /\ deadlockedOnRetry = FALSE
   /\ forgotPersistedDecision = FALSE
   /\ capLiftResumeDropped = FALSE
+  /\ didEraseWithSavedChoice = FALSE
+  /\ strandedAfterErase = FALSE
   /\ answeredWhileBusy = FALSE
   /\ mutatedSavedAnswer = FALSE
 
@@ -96,7 +108,8 @@ CoachRequestsDecisionClean ==
   /\ UNCHANGED <<savedAnswer, chatStreaming, actionTaskInFlight,
                  didCleanComplete, didCleanRetryResume, didCleanCapLiftResume,
                  danglingStoppedTurn, deadlockedOnRetry, forgotPersistedDecision,
-                 capLiftResumeDropped, answeredWhileBusy, mutatedSavedAnswer>>
+                 capLiftResumeDropped, answeredWhileBusy, mutatedSavedAnswer,
+                 didEraseWithSavedChoice, strandedAfterErase>>
 
 \* CD-3: Daemon persists decision-requested, then protocol fault hits run() before terminal envelope
 CoachRequestsDecisionProtocolFault ==
@@ -113,7 +126,8 @@ CoachRequestsDecisionProtocolFault ==
   /\ UNCHANGED <<savedAnswer, chatStreaming, actionTaskInFlight,
                  didCleanComplete, didCleanRetryResume, didCleanCapLiftResume,
                  danglingStoppedTurn, deadlockedOnRetry,
-                 capLiftResumeDropped, answeredWhileBusy, mutatedSavedAnswer>>
+                 capLiftResumeDropped, answeredWhileBusy, mutatedSavedAnswer,
+                 didEraseWithSavedChoice, strandedAfterErase>>
 
 \* Athlete answers unanswered decision with optA (continueDecision("answerCoachDecision"))
 AnswerDecisionOptA ==
@@ -130,7 +144,8 @@ AnswerDecisionOptA ==
   /\ answeredWhileBusy' = (answeredWhileBusy \/ chatStreaming \/ actionTaskInFlight)
   /\ UNCHANGED <<didCleanComplete, didCleanRetryResume, didCleanCapLiftResume,
                  danglingStoppedTurn, deadlockedOnRetry, forgotPersistedDecision,
-                 capLiftResumeDropped, mutatedSavedAnswer>>
+                 capLiftResumeDropped, mutatedSavedAnswer,
+                 didEraseWithSavedChoice, strandedAfterErase>>
 
 \* Concurrent UI attempt to answer while a chat turn is streaming (tests holding guard 1)
 StartBackgroundChatStream ==
@@ -142,7 +157,8 @@ StartBackgroundChatStream ==
                  actionTaskInFlight, didCleanComplete, didCleanRetryResume,
                  didCleanCapLiftResume, danglingStoppedTurn, deadlockedOnRetry,
                  forgotPersistedDecision, capLiftResumeDropped,
-                 answeredWhileBusy, mutatedSavedAnswer>>
+                 answeredWhileBusy, mutatedSavedAnswer,
+                 didEraseWithSavedChoice, strandedAfterErase>>
 
 EndBackgroundChatStream ==
   /\ clientDecision = "unanswered"
@@ -153,7 +169,8 @@ EndBackgroundChatStream ==
                  actionTaskInFlight, didCleanComplete, didCleanRetryResume,
                  didCleanCapLiftResume, danglingStoppedTurn, deadlockedOnRetry,
                  forgotPersistedDecision, capLiftResumeDropped,
-                 answeredWhileBusy, mutatedSavedAnswer>>
+                 answeredWhileBusy, mutatedSavedAnswer,
+                 didEraseWithSavedChoice, strandedAfterErase>>
 
 \* Attempt to re-answer an already answered decision with a different option optB (holding guard 2)
 AttemptMutateSavedAnswer ==
@@ -165,7 +182,8 @@ AttemptMutateSavedAnswer ==
   /\ UNCHANGED <<daemonDecision, clientDecision, decisionPhase, decisionError,
                  chatStreaming, actionTaskInFlight, didCleanComplete, didCleanRetryResume,
                  didCleanCapLiftResume, danglingStoppedTurn, deadlockedOnRetry,
-                 forgotPersistedDecision, capLiftResumeDropped, answeredWhileBusy>>
+                 forgotPersistedDecision, capLiftResumeDropped, answeredWhileBusy,
+                 didEraseWithSavedChoice, strandedAfterErase>>
 
 \* Continuation completes cleanly and enters finally
 ContinuationCompletesEnterFinally ==
@@ -180,7 +198,8 @@ ContinuationCompletesEnterFinally ==
   /\ didCleanComplete' = TRUE
   /\ UNCHANGED <<savedAnswer, actionTaskInFlight, didCleanRetryResume, didCleanCapLiftResume,
                  danglingStoppedTurn, deadlockedOnRetry, forgotPersistedDecision,
-                 capLiftResumeDropped, answeredWhileBusy, mutatedSavedAnswer>>
+                 capLiftResumeDropped, answeredWhileBusy, mutatedSavedAnswer,
+                 didEraseWithSavedChoice, strandedAfterErase>>
 
 \* CD-1: Athlete stops continuation mid-stream (interruptedText !== undefined); enters finally
 StopDecisionContinuationEnterFinally ==
@@ -195,7 +214,8 @@ StopDecisionContinuationEnterFinally ==
   /\ UNCHANGED <<daemonDecision, clientDecision, savedAnswer, actionTaskInFlight,
                  didCleanComplete, didCleanRetryResume, didCleanCapLiftResume,
                  deadlockedOnRetry, forgotPersistedDecision,
-                 capLiftResumeDropped, answeredWhileBusy, mutatedSavedAnswer>>
+                 capLiftResumeDropped, answeredWhileBusy, mutatedSavedAnswer,
+                 didEraseWithSavedChoice, strandedAfterErase>>
 
 \* Continuation fails with transport/network error (enters finally with decisionError = "failure")
 ContinuationFailsEnterFinally ==
@@ -208,7 +228,8 @@ ContinuationFailsEnterFinally ==
   /\ UNCHANGED <<daemonDecision, clientDecision, savedAnswer, actionTaskInFlight,
                  didCleanComplete, didCleanRetryResume, didCleanCapLiftResume,
                  danglingStoppedTurn, deadlockedOnRetry, forgotPersistedDecision,
-                 capLiftResumeDropped, answeredWhileBusy, mutatedSavedAnswer>>
+                 capLiftResumeDropped, answeredWhileBusy, mutatedSavedAnswer,
+                 didEraseWithSavedChoice, strandedAfterErase>>
 
 \* Continuation refused by spend cap (enters finally with decisionError = "spend_refusal")
 ContinuationRefusedSpendCapEnterFinally ==
@@ -221,7 +242,8 @@ ContinuationRefusedSpendCapEnterFinally ==
   /\ UNCHANGED <<daemonDecision, clientDecision, savedAnswer, actionTaskInFlight,
                  didCleanComplete, didCleanRetryResume, didCleanCapLiftResume,
                  danglingStoppedTurn, deadlockedOnRetry, forgotPersistedDecision,
-                 capLiftResumeDropped, answeredWhileBusy, mutatedSavedAnswer>>
+                 capLiftResumeDropped, answeredWhileBusy, mutatedSavedAnswer,
+                 didEraseWithSavedChoice, strandedAfterErase>>
 
 \* finally { await refreshTrainingContext() } finishes and clears decisionActionTask = undefined
 ActionTaskFinallyFinishes ==
@@ -231,7 +253,8 @@ ActionTaskFinallyFinishes ==
   /\ UNCHANGED <<daemonDecision, clientDecision, savedAnswer, decisionPhase, decisionError,
                  chatStreaming, didCleanComplete, didCleanRetryResume, didCleanCapLiftResume,
                  danglingStoppedTurn, deadlockedOnRetry, forgotPersistedDecision,
-                 capLiftResumeDropped, answeredWhileBusy, mutatedSavedAnswer>>
+                 capLiftResumeDropped, answeredWhileBusy, mutatedSavedAnswer,
+                 didEraseWithSavedChoice, strandedAfterErase>>
 
 \* CD-2: Athlete clicks Retry Decision when decisionError = "failure"
 \* If actionTaskInFlight is still TRUE (in finally), refreshDecision() clears decisionError = "none"
@@ -255,7 +278,8 @@ RetryDecisionClicked ==
   /\ UNCHANGED <<daemonDecision, clientDecision, savedAnswer,
                  didCleanComplete, didCleanCapLiftResume, danglingStoppedTurn,
                  forgotPersistedDecision, capLiftResumeDropped,
-                 answeredWhileBusy, mutatedSavedAnswer>>
+                 answeredWhileBusy, mutatedSavedAnswer,
+                 didEraseWithSavedChoice, strandedAfterErase>>
 
 \* CD-4: Spend cap is lifted while decisionError = "spend_refusal"
 \* If actionTaskInFlight is still TRUE (in finally), capLifted() clears decisionError = "none"
@@ -279,7 +303,32 @@ CapLiftedTriggered ==
   /\ UNCHANGED <<daemonDecision, clientDecision, savedAnswer,
                  didCleanComplete, didCleanRetryResume, danglingStoppedTurn,
                  deadlockedOnRetry, forgotPersistedDecision,
-                 answeredWhileBusy, mutatedSavedAnswer>>
+                 answeredWhileBusy, mutatedSavedAnswer,
+                 didEraseWithSavedChoice, strandedAfterErase>>
+
+\* CD-5: The athlete erases conversation history in Settings while a saved choice is pending.
+\* The daemon allows it (no turn holds the session lock, nothing queued) and a time-scoped erase
+\* keeps the recent decision. historyErased() calls refreshDecision(), which sets
+\* decisionPhase = "recovering" and decisionError = null, and never calls continueDecision().
+\* With the error gone CoachDecisionPanel shows a busy card with no Retry, and Chat stays locked.
+HistoryErasedRefresh ==
+  /\ clientDecision = "answered_pending"
+  /\ daemonDecision = "answered_pending"
+  /\ ~chatStreaming
+  /\ (HistoryErasedRelaunchesSavedChoice => ~actionTaskInFlight)
+  /\ didEraseWithSavedChoice' = TRUE
+  /\ decisionPhase' = "recovering"
+  /\ decisionError' = "none"
+  /\ IF HistoryErasedRelaunchesSavedChoice
+       THEN /\ chatStreaming' = TRUE
+            /\ actionTaskInFlight' = TRUE
+            /\ UNCHANGED strandedAfterErase
+       ELSE /\ strandedAfterErase' = TRUE
+            /\ UNCHANGED <<chatStreaming, actionTaskInFlight>>
+  /\ UNCHANGED <<daemonDecision, clientDecision, savedAnswer,
+                 didCleanComplete, didCleanRetryResume, didCleanCapLiftResume,
+                 danglingStoppedTurn, deadlockedOnRetry, forgotPersistedDecision,
+                 capLiftResumeDropped, answeredWhileBusy, mutatedSavedAnswer>>
 
 Next ==
   \/ CoachRequestsDecisionClean
@@ -295,6 +344,7 @@ Next ==
   \/ ActionTaskFinallyFinishes
   \/ RetryDecisionClicked
   \/ CapLiftedTriggered
+  \/ HistoryErasedRefresh
 
 Spec == Init /\ [][Next]_vars
 
@@ -307,10 +357,12 @@ StoppedDecisionContinuationLeavesNoDanglingTurn == ~danglingStoppedTurn
 RetryDecisionNeverDeadlocksSpinner == ~deadlockedOnRetry
 ClientNeverForgetsPersistedDaemonDecision == ~forgotPersistedDecision
 CapLiftedAlwaysResumesRefusedDecision == ~capLiftResumeDropped
+HistoryEraseNeverStrandsSavedChoice == ~strandedAfterErase
 
 \* --- Witness invariants ---
 WitnessCleanComplete == ~didCleanComplete
 WitnessCleanRetryResume == ~didCleanRetryResume
 WitnessCleanCapLiftResume == ~didCleanCapLiftResume
+WitnessEraseWithSavedChoice == ~didEraseWithSavedChoice
 WitnessUnansweredDecision == ~(clientDecision = "unanswered" /\ daemonDecision = "unanswered")
 =============================================================================
