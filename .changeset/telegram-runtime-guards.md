@@ -5,8 +5,9 @@
 "@enduragent/coach": patch
 ---
 
-User-facing: In the Telegram bot, /start and /sync no longer hold up your other messages and button taps while they run, and a message you sent just before /start is answered before the new conversation begins.
-User-facing: If approving a workout change or confirming an action from a Telegram button fails, the bot now tells you, and tapping a workout button twice no longer applies the change twice. Buttons from before /start do nothing, even if you tap them while /start is still running.
+User-facing: While /sync talks to intervals.icu, the Telegram bot keeps answering your other messages and buttons.
+User-facing: A message you send just before /start still gets its answer first. Messages you send while /start is running go to the new conversation, and buttons from before /start do nothing, even if you tap them while it is still running.
+User-facing: If approving a workout change or confirming an action from a Telegram button fails, the bot now tells you, and tapping a workout button twice no longer applies the change twice.
 User-facing: Typing resend in Telegram now also re-sends a confirmation you have not answered yet.
 User-facing: Messages that reach the bot while it is stopping are no longer lost. Telegram sends them again when the bot starts.
 User-facing: The desktop app no longer shows the Telegram bot as working while Telegram is refusing its requests.
