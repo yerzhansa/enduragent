@@ -270,12 +270,23 @@ export const MODELS: readonly ModelSpec[] = [
     flags: [
       {
         name: "HydratorClearsTaskBeforePublishingReady",
-        says: "hydration.ts load() clears task = undefined before applyPage() synchronously invokes onChange(ready), rather than only in pending.finally()",
+        says: "hydration.ts load() frees task through release() (which clears task only while it is still this load's pending) right before every final publish: before applyPage(page), before the restart-recovery result (fail(LATEST) or applyPage(newest)), and before fail() in the catch; it keeps task through the intermediate restart-required clear publish, and pending.finally(release) covers loads that never publish",
         read: (s) => {
           const fn = s.code(s.block(HYDRATION, "const load = ("));
-          const clearIdx = fn.indexOf("task = undefined");
-          const applyIdx = fn.indexOf("applyPage(");
-          return clearIdx !== -1 && applyIdx !== -1 && clearIdx < applyIdx;
+          const release = fn.match(/const\s+release\s*=\s*\(\)\s*:\s*void\s*=>\s*\{([\s\S]*?)\};/)?.[1] ?? "";
+          const releasesOwnTask =
+            /if\s*\(\s*task\s*!==\s*pending\s*\)\s*return\s*;/.test(release) &&
+            /\btask\s*=\s*undefined\s*;/.test(release);
+          const beforePage = /release\s*\(\s*\)\s*;\s*applyPage\s*\(\s*page\s*,\s*request\.mode\s*\)/.test(fn);
+          const holdsThroughClear =
+            /applyPage\s*\(\s*page\s*,\s*request\.mode\s*\)\s*;\s*return\s*;\s*\}\s*publish\s*\(\s*\{[^}]*change:\s*"clear"/.test(fn);
+          const beforeRecovery =
+            /release\s*\(\s*\)\s*;\s*if\s*\(\s*newest\.status\s*===\s*"restart-required"\s*\)\s*\{\s*fail\s*\(\s*LATEST\s*\)\s*;\s*return\s*;?\s*\}\s*applyPage\s*\(\s*newest\s*,/.test(
+              fn,
+            );
+          const beforeFailure = /catch\s*\{\s*release\s*\(\s*\)\s*;[^}]*fail\s*\(\s*failureRequest\s*\)/.test(fn);
+          const settles = /pending\.finally\s*\(\s*release\s*\)/.test(fn);
+          return releasesOwnTask && beforePage && holdsThroughClear && beforeRecovery && beforeFailure && settles;
         },
       },
       {
@@ -341,30 +352,24 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "HydratorKeepsAthleteLoadsOutOfBackgroundPoll",
-        says: "An athlete loadEarlier() never resolves on the quiet loadNewer() poll's task: FALSE while load() coalesces every request onto task, quiet \"newer\" loads hold that task without publishing (and publish nothing when no entries arrive), loadEarlier() calls load() directly, and something runs loadNewer() in the background (page-wiring.ts: opening the Coach page, the 15 s timer, a coach-card answer; boot.ts: each training sync)",
+        says: "hydration.ts load() marks the quiet \"newer\" poll's task (polling = quiet right after task = pending, cleared by release()), and loadEarlier() waits while the poll holds task (while (task !== undefined && polling) await task), drops the request if reload()/loadWindow() changed the generation meanwhile, and only then reads the page before the oldest loaded entry",
         read: (s) => {
           const fn = s.code(s.block(HYDRATION, "const load = ("));
-          const apply = s.code(s.block(HYDRATION, "const applyPage = ("));
           const earlier = s.code(s.block(HYDRATION, "loadEarlier() {"));
-          const wiring = s.code(s.block(PAGE_WIRING, "export function startCoachCards("));
-          const sync = s.code(s.call(BOOT, "createTrainingSyncCoordinator("));
-          const coalescesEverything = /if\s*\(\s*task(?:\s*!==?\s*undefined)?\s*\)\s*return\s+task\s*;/.test(fn);
-          const quietPollHoldsTask =
+          const release = fn.match(/const\s+release\s*=\s*\(\)\s*:\s*void\s*=>\s*\{([\s\S]*?)\};/)?.[1] ?? "";
+          const marksPoll =
             /const\s+quiet\s*=\s*request\.mode\s*===\s*"newer"/.test(fn) &&
-            /if\s*\(\s*!quiet\s*\)\s*publish\s*\(/.test(fn) &&
-            /\btask\s*=\s*pending\s*;/.test(fn) &&
-            !/if\s*\([^)]*quiet[^)]*\)\s*task\s*=/.test(fn);
-          const emptyPollPublishesNothing = /if\s*\(\s*incoming\.length\s*===\s*0\s*\)\s*return\s*;/.test(apply);
-          const earlierGoesStraightToLoad =
-            /return\s+load\s*\(\s*\{\s*anchor:\s*\{\s*kind:\s*"before"/.test(earlier) &&
-            !/\btask\b|\bawait\b/.test(earlier);
-          const pollRuns = /\.loadNewer\s*\(\s*\)/.test(wiring) || /\.loadNewer\s*\(\s*\)/.test(sync);
-          return !(
-            coalescesEverything &&
-            quietPollHoldsTask &&
-            emptyPollPublishesNothing &&
-            earlierGoesStraightToLoad &&
-            pollRuns
+            /\btask\s*=\s*pending\s*;\s*polling\s*=\s*quiet\s*;/.test(fn) &&
+            /\bpolling\s*=\s*false\s*;/.test(release);
+          const wait = earlier.search(/while\s*\(\s*task\s*!==\s*undefined\s*&&\s*polling\s*\)\s*await\s+task\s*;/);
+          const generationCheck = earlier.search(/generation\s*!==\s*startGeneration/);
+          const read = earlier.search(/return\s+load\s*\(\s*\{\s*anchor:\s*\{\s*kind:\s*"before"/);
+          return (
+            marksPoll &&
+            /const\s+startGeneration\s*=\s*generation\s*;/.test(earlier) &&
+            wait !== -1 &&
+            generationCheck > wait &&
+            read > generationCheck
           );
         },
       },
@@ -429,14 +434,13 @@ export const MODELS: readonly ModelSpec[] = [
       {
         name: "SyncLoadEarlierOnReadyStartsNextPage",
         says: "Calling loadEarlier() synchronously when status transitions to ready (e.g. inside flushSync onChange) starts fetching the next page instead of returning the finished task.",
-        harm: "Because task = undefined runs in pending.finally() after synchronous applyPage() -> onChange(), a synchronous loadEarlier() hits task !== undefined and silently drops page 2.",
+        harm: "A first page shorter than the view keeps showing Loading earlier: the loadEarlier() that ChatView's fill effect makes inside flushSync's onChange(ready) gets the finished task back and page 2 is never read.",
         breaksWhen: [
           {
             when: (f) => !f.HydratorClearsTaskBeforePublishingReady,
             fixedWith: { HydratorClearsTaskBeforePublishingReady: true },
-            finding: "AH-4",
             because:
-              "hydration.ts load() clears task = undefined in pending.finally() AFTER applyPage() synchronously invokes onChange(ready).",
+              "hydration.ts load() no longer frees task before applyPage()/fail() publish, so a loadEarlier() made inside onChange(ready) gets the finished task back (AH-4).",
           },
         ],
         breakWith: [{ HydratorClearsTaskBeforePublishingReady: false }],
@@ -450,9 +454,8 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.HydratorKeepsAthleteLoadsOutOfBackgroundPoll,
             fixedWith: { HydratorKeepsAthleteLoadsOutOfBackgroundPoll: true },
-            finding: "AH-5",
             because:
-              "hydration.ts load() returns the quiet loadNewer() poll's task to loadEarlier(); the poll publishes nothing when no entries arrive, so no revision change re-runs ChatView's loadEarlier effect.",
+              "hydration.ts loadEarlier() no longer waits for the quiet loadNewer() poll, so it gets the poll's task back and an empty poll publishes nothing to retry it (AH-5).",
           },
         ],
         breakWith: [{ HydratorKeepsAthleteLoadsOutOfBackgroundPoll: false }],
