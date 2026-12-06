@@ -531,6 +531,36 @@ describe("ConversationStore reset transaction recovery", () => {
     expect(fileSyncs).toBe(2);
   });
 
+  it("keeps an unflushed explicit reset flush-pending when recovery finishes the archive", () => {
+    const dataDir = makeDataDir();
+    let fileSyncs = 0;
+    const chat = createChatStoreWithHooks(dataDir, 0, {
+      syncFile: (descriptor) => {
+        fileSyncs += 1;
+        if (fileSyncs === 1) throw new Error("synthetic archive failure");
+        fsyncSync(descriptor);
+      },
+    });
+    const transcript = new TranscriptStore(dataDir);
+    const store = new ConversationStore(chat, transcript, () => RESET_ID);
+    const chatId = "unflushed-explicit";
+    seedSession(chat, chatId);
+
+    expect(() =>
+      store.resetConversation(
+        { chatId, boundaryAt: "2026-07-22T01:02:03.000Z", reason: "explicit-reset" },
+        { flushPending: true },
+      ),
+    ).toThrow(platformError("synthetic archive failure"));
+    expect(transcript.readResetIntent(chatId)).not.toBeNull();
+
+    const recovered = new ConversationStore(chat, transcript);
+    expect(transcript.readResetIntent(chatId)).toBeNull();
+    expect(
+      recovered.loadUnflushedResetArchive(chatId)?.messages.map((message) => message.content),
+    ).toEqual(["athlete", "coach"]);
+  });
+
   it("never cleans an intent when a valid but duplicate reset boundary is present", () => {
     const dataDir = makeDataDir();
     const chatId = "duplicate-boundary";
