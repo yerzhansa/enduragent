@@ -62,7 +62,10 @@ describe("Telegram sessions written under Windows file names", () => {
   it("sends the update notice to an allowed sender's Windows session", async () => {
     addSender(dataDir, "12345", windows);
     writeWindowsTelegramTurn("12345");
-    const sendMessage = vi.fn(async () => undefined);
+    const sentTo: string[] = [];
+    const sendMessage = vi.fn(async (chatId: string) => {
+      sentTo.push(chatId);
+    });
 
     await notifyNpmTelegramUpdate(
       { sendMessage },
@@ -79,6 +82,6 @@ describe("Telegram sessions written under Windows file names", () => {
       },
     );
 
-    expect(sendMessage.mock.calls.map(([chatId]) => chatId)).toEqual(["12345"]);
+    expect(sentTo).toEqual(["12345"]);
   });
 });
