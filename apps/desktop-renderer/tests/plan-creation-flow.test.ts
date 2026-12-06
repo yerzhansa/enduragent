@@ -330,6 +330,32 @@ describe("plan creation flow", () => {
     expect(test.refreshPlan).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ["is cleared", null],
+    [
+      "loses its workouts",
+      planCreationCard("draft", {
+        version: 4,
+        draft: null,
+        draftProblem: { reason: "no-workouts", explanation: "Your limits leave no room." },
+        quickChanges: [],
+      }),
+    ],
+  ])("does not open activation when the card %s while the Plan library is read", async (_, next) => {
+    const list = deferred<unknown>();
+    const test = harness({ "plan.list": () => list.promise });
+    test.flow.receive(planCreationCard("draft"));
+    const opening = test.flow.openActivate();
+    await vi.waitFor(() => expect(test.sent("plan.list")).toHaveLength(1));
+
+    test.flow.receive(next);
+    list.resolve({ active: null });
+    await opening;
+
+    expect(test.flow.surface()).toMatchObject({ activateConfirmationOpen: false, busy: false });
+    expect(test.flow.blocksWork()).toBe(false);
+  });
+
   it("does not open activation for a Draft with no workouts", async () => {
     const card = planCreationCard("draft", {
       draft: null,
