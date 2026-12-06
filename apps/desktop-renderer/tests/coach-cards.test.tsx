@@ -104,7 +104,6 @@ function renderTimeline() {
   return renderLocalized(
     <ConversationTimeline
       onDecisionEditorOpenChange={() => {}}
-      onPlanCreationEditorOpenChange={() => {}}
       onPlanChangeEditorOpenChange={() => {}}
     />,
     "en-GB",
