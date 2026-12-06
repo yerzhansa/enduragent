@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { ConversationCompactionScheduler } from "@enduragent/engine";
 import { createCoachTimelineRepository, runMigrations } from "@enduragent/kernel/store";
 import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
@@ -60,11 +61,19 @@ const expectedAttempts = [
   { coachText: "Start with an easy hour, then add hills.", delivery: "complete" },
 ];
 
+function idleCompaction(): ConversationCompactionScheduler {
+  return new ConversationCompactionScheduler({
+    localDay: () => "1998-06-01",
+    onError: () => undefined,
+  });
+}
+
 describe("a retried turn on the coach timeline", () => {
   it("keeps every live attempt and marks the turn finished once it completes", async () => {
     const { repository } = await openRepository();
     const conversation = await SqliteConversationStore.open({
       repository,
+      compaction: idleCompaction(),
       timezone: () => "Europe/Madrid",
       now: () => NOW,
     });
@@ -82,6 +91,7 @@ describe("a retried turn on the coach timeline", () => {
     expect(await latestTurns(repository)).toEqual(expectedAttempts);
     const reopened = await SqliteConversationStore.open({
       repository,
+      compaction: idleCompaction(),
       timezone: () => "Europe/Madrid",
       now: () => NOW,
     });
@@ -126,6 +136,7 @@ describe("a retried turn on the coach timeline", () => {
     expect(await latestTurns(repository)).toEqual(expectedAttempts);
     const conversation = await SqliteConversationStore.open({
       repository,
+      compaction: idleCompaction(),
       timezone: () => fixture.seed.timezone,
       now: () => NOW,
     });

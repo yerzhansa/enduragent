@@ -84,6 +84,7 @@ export type {
   ModelTransportRequest,
   PlatformCalendarMutationsPort,
   PlatformClientPort,
+  PlannedWorkoutRow,
   PlanningReadPort,
   PlanCreationChangeResult,
   PlanCreationOpenResult,
@@ -575,6 +576,18 @@ export {
   type WorkoutMatchIdentity,
 } from "./planning/workout-match.js";
 export { makeSummaryMessage, splitHistoryByBudget, SUMMARY_PREFIX } from "./agent/history-limit.js";
+export { ConversationCompactionScheduler } from "./agent/compaction-scheduler.js";
+export type { CompactionControl } from "./agent/compaction-scheduler.js";
+export { conversationMessages } from "./agent/conversation-context.js";
+export type {
+  ContextEntry,
+  ContextEntryFacts,
+  ContextEntryKind,
+  ContextEpisode,
+  ConversationContextPort,
+  ConversationContextSnapshot,
+  EpisodeDraft,
+} from "./agent/conversation-context.js";
 export { isSessionLockHeld, withSessionLock } from "./agent/session-lock.js";
 export { estimateMessagesTokens } from "./agent/token-utils.js";
 export { decisionRequestInput } from "./agent/coach-decision-tool.js";
