@@ -1,5 +1,6 @@
 import { rmSync } from "node:fs";
 import type {
+  AnswerCoachCardRpcResult,
   CoachTimelineOperations,
   ConversationMigrationRpcResult,
 } from "@enduragent/coach-contract";
@@ -109,6 +110,12 @@ function createWriteHold() {
   };
 }
 
+const CARD_NOT_MOVED: AnswerCoachCardRpcResult = {
+  schemaVersion: 1,
+  status: "refused",
+  reason: "unknown-card",
+};
+
 function isMigrated(state: CoachTimelineMigrationState): boolean {
   return state.status === "done" || state.status === "empty";
 }
@@ -145,15 +152,15 @@ export async function openCoachTimeline(
   const migrationState = async () => migrationStateOf(await repository.readMigrations());
   const coachCards = createCoachCards({ ...input, conversation });
   const cardWrites = createWriteHold();
+  const writeOnceMoved = <T>(work: () => Promise<T>, otherwise: T): Promise<T> =>
+    cardWrites.write(async () => (isMigrated(await migrationState()) ? work() : otherwise));
   const cards: CoachCards = {
     has: coachCards.has,
     openCard: coachCards.openCard,
-    post: (cardId, card) =>
-      cardWrites.write(async () => {
-        if (isMigrated(await migrationState())) await coachCards.post(cardId, card);
-      }),
-    resolve: (cardId, resolution) => cardWrites.write(() => coachCards.resolve(cardId, resolution)),
-    answer: (request) => cardWrites.write(() => coachCards.answer(request)),
+    post: (cardId, card) => writeOnceMoved(() => coachCards.post(cardId, card), undefined),
+    resolve: (cardId, resolution) =>
+      writeOnceMoved(() => coachCards.resolve(cardId, resolution), undefined),
+    answer: (request) => writeOnceMoved(() => coachCards.answer(request), CARD_NOT_MOVED),
   };
   const lockPausingWriters = <T>(work: () => Promise<T>): Promise<T> => {
     compaction.turnStarted();
