@@ -421,7 +421,7 @@ async function expectEverythingDeleted(
     reachedEnd: true,
   });
   expect(listLegacyDesktopFiles(fixture.home, fixture.seed.platform).all).toEqual([]);
-  expect(await timeline.operations.getConversationMigration()).toEqual({
+  expect(await timeline.operations.getConversationMigration({})).toEqual({
     schemaVersion: 1,
     status: "empty",
   });
@@ -444,7 +444,7 @@ describe.runIf(fixtureRunsHere("three-conversations"))(
     it("keeps the old history deleted when the athlete taps Try again", async () => {
       const { fixture, first } = await cutShortEverythingAfterFailedMove(false);
 
-      expect(await first.timeline.operations.retryConversationMigration()).toEqual({
+      expect(await first.timeline.operations.retryConversationMigration({})).toEqual({
         schemaVersion: 1,
         status: "empty",
       });
