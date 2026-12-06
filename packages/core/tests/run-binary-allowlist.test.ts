@@ -178,7 +178,6 @@ describe("makeReadlineConfirm — end of input", () => {
 
 describe("makeReadlineConfirm — parsing matrix (T4)", () => {
   it.each([
-    // [input, expected]
     ["", false],
     ["y", true],
     ["Y", true],
@@ -204,10 +203,6 @@ describe("makeReadlineConfirm — parsing matrix (T4)", () => {
 });
 
 describe("startup-capture predicate (T3)", () => {
-  // We exercise the predicate by mocking loadAllowedSenders to control its output.
-  // The real wiring is verified by the integration sweep — these tests guard the
-  // T3 invariants (env-var case rejection, no-token skip, file-already-set skip).
-
   function setupBaseMocks(opts: {
     isTTY: boolean;
     botToken: string;
@@ -241,7 +236,6 @@ describe("startup-capture predicate (T3)", () => {
       captureAndPersistOperator: captureFn,
     }));
 
-    // Stub config + LLM dispatch + agent so we can run the bot-start path.
     vi.doMock("../src/config.js", async () => {
       const real = await vi.importActual<typeof import("../src/config.js")>("../src/config.js");
       return {
@@ -256,7 +250,6 @@ describe("startup-capture predicate (T3)", () => {
         resolveConfigSecrets: async (c: unknown) => c,
       };
     });
-    // Skip CoachAgent construction (relies on pi-ai) — replace with a stub.
     vi.doMock("../src/agent/coach-agent.js", () => ({
       CoachAgent: class {
         confirmations = {
@@ -282,7 +275,6 @@ describe("startup-capture predicate (T3)", () => {
         }
       },
     }));
-    // Stub the telegram bot construction so we don't actually try to start polling.
     const notifyNpmUpdateFn = vi.fn(async () => undefined);
     vi.doMock("../src/channels/telegram.js", () => ({
       createTelegramBot: vi.fn(() => ({
@@ -493,9 +485,7 @@ describe("startup-capture predicate (T3)", () => {
     const { runBinary } = await import("../src/run-binary.js");
     await runBinary(stubSport as never, cyclingBinary);
     expect(captureFn).toHaveBeenCalledTimes(1);
-    expect(startSpy).toHaveBeenCalledTimes(1); // bot started despite getme-failed
-    // Normal startup no longer drops pending updates (offline messages survive a
-    // restart); the update-offset guard dedupes replays instead.
+    expect(startSpy).toHaveBeenCalledTimes(1);
     expect(startSpy).toHaveBeenCalledWith();
   });
 

@@ -169,7 +169,6 @@ export function makeReadlineConfirm(
         clearTimeout(timer);
         finish(false);
       });
-      // Input ended (Ctrl+D or a closed pipe), so no answer can arrive.
       rl.on("close", () => {
         clearTimeout(timer);
         finish(false);
@@ -211,7 +210,6 @@ async function runStartupCapture(
   );
   const { captureAndPersistOperator, skipCaptureOnInterrupt } =
     await import("./channels/operator-capture.js");
-  // Ctrl+C skips the capture as the prompt above promises; the bot then starts in pairing mode.
   const interrupt = skipCaptureOnInterrupt();
   let result: Awaited<ReturnType<typeof captureAndPersistOperator>>;
   try {

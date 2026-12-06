@@ -28,9 +28,6 @@ vi.mock("grammy", () => ({
   GrammyError: grammyFake.GrammyError,
 }));
 
-// ─── Fake grammy Bot factory ─────────────────────────────────────────────────
-// Each test sets up its desired bot behavior by pushing onto these queues.
-
 interface FakeBot {
   api: { getMe: ReturnType<typeof vi.fn> };
   use: ReturnType<typeof vi.fn>;
@@ -41,13 +38,9 @@ interface FakeBot {
 
 function makeFakeBot(opts: {
   getMe: () => Promise<{ is_bot: boolean; username?: string }>;
-  /** when bot.start() is called, the test can decide to fire an update or never resolve */
   onStart?: (bot: FakeBot) => void;
-  /** resolves when grammY finishes drop_pending_updates and calls the start options' onStart */
   pendingUpdatesDropped?: Promise<void>;
-  /** grammY's bot.stop(): ends polling, then confirms the update offset */
   stop?: (endPolling: () => void) => Promise<void>;
-  /** grammY's bot.start() rejecting on its own, for example with 409 Conflict */
   startFailure?: Error;
 }): FakeBot {
   let middleware: ((ctx: unknown, next: () => Promise<void>) => Promise<void>) | undefined;
@@ -113,8 +106,6 @@ async function importHelper() {
   return (await import("../src/channels/operator-capture.js")).captureAndPersistOperator;
 }
 
-// The pairing code is generated inside the helper and only surfaced via log();
-// tests read it back from the logged lines to echo it in fake updates.
 function pairingLog() {
   const lines: string[] = [];
   return {
@@ -249,7 +240,6 @@ describe("captureAndPersistOperator — capture flow", () => {
   it("timeout → status 'timeout', no file written", async () => {
     const bot = makeFakeBot({
       getMe: async () => ({ is_bot: true, username: "testbot" }),
-      // onStart absent → bot.start() never resolves; only the timer wakes it.
     });
     nextBots.push(bot);
     const captureAndPersistOperator = await importHelper();
@@ -271,7 +261,7 @@ describe("captureAndPersistOperator — capture flow", () => {
       onStart: async (b) => {
         await b.fireUpdate({
           chat: { type: "private", id: 0 },
-          from: { id: 0, username: "x", first_name: "x" }, // id=0 violates regex
+          from: { id: 0, username: "x", first_name: "x" },
           message: { text: pairing.code() },
         });
       },
@@ -286,7 +276,6 @@ describe("captureAndPersistOperator — capture flow", () => {
       confirm: async () => true,
       log: pairing.log,
     });
-    // Either the bad id is rejected at capture (timeout) or surfaced as getme-failed.
     expect(["getme-failed", "timeout"]).toContain(result.status);
     expect(existsSync(join(dataDir, "allowed-senders.json"))).toBe(false);
   });
@@ -296,8 +285,6 @@ describe("captureAndPersistOperator — capture flow", () => {
     const bot = makeFakeBot({
       getMe: async () => ({ is_bot: true, username: "testbot" }),
       onStart: async (b) => {
-        // Group-chat update fires but capture should ignore it even with the
-        // right code; capture window then expires.
         await b.fireUpdate({
           chat: { type: "group", id: -1234 },
           from: { id: 12345, username: "alice", first_name: "Alice" },
@@ -361,7 +348,7 @@ describe("captureAndPersistOperator — pairing code gate", () => {
         await b.fireUpdate({
           chat: { type: "private", id: 12345 },
           from: { id: 12345, username: "alice", first_name: "Alice" },
-          message: { text: `  ${pairing.code()}  ` }, // surrounding whitespace is trimmed
+          message: { text: `  ${pairing.code()}  ` },
         });
       },
     });
@@ -438,7 +425,7 @@ describe("captureAndPersistOperator — re-capture preserves allowFrom (S11)", (
     const reloaded = loadAllowedSenders(dataDir);
     expect(reloaded.allowFrom.sort()).toEqual(["11111", "22222", "33333"]);
     expect(reloaded.primaryOperator).toBe("33333");
-    expect(reloaded.capturedAt).not.toBe("2026-01-01T00:00:00.000Z"); // refreshed
+    expect(reloaded.capturedAt).not.toBe("2026-01-01T00:00:00.000Z");
   });
 });
 
@@ -605,7 +592,6 @@ describe("captureAndPersistOperator — polling handoff (ACC-4)", () => {
           throw new Error("final getUpdates failed");
         },
       });
-      // A vi.fn records each returned promise's outcome, which marks a rejection handled.
       bot.stop = bot.stop.getMockImplementation()! as typeof bot.stop;
       nextBots.push(bot);
       const captureAndPersistOperator = await importHelper();
@@ -642,6 +628,33 @@ describe("captureAndPersistOperator — polling handoff (ACC-4)", () => {
 
     expect(result.status).toBe("polling-failed");
     expect(result.reason).toContain("409");
+  });
+
+  it("polling that ends without a code reports the failed final stop", async () => {
+    let stops = 0;
+    const bot = makeFakeBot({
+      getMe: async () => ({ is_bot: true, username: "testbot" }),
+      onStart: (started) => {
+        void started.stop();
+      },
+      stop: async (endPolling) => {
+        endPolling();
+        stops += 1;
+        if (stops > 1) throw new Error("final getUpdates failed");
+      },
+    });
+    nextBots.push(bot);
+    const captureAndPersistOperator = await importHelper();
+    const result = await captureAndPersistOperator({
+      botToken: "FAKE",
+      binary: cyclingBinary,
+      dataDir,
+      timeoutMs: 5_000,
+      confirm: async () => true,
+    });
+
+    expect(result.status).toBe("polling-failed");
+    expect(result.reason).toBe("final getUpdates failed");
   });
 
   it("an aborted capture stops polling and reports it as skipped", async () => {

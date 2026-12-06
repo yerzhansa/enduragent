@@ -63,7 +63,6 @@ export function readConfigYaml(): Record<string, unknown> {
   return readConfigYamlFrom(CONFIG_DIR);
 }
 
-/** Where the running bot keeps its state, including the Telegram allowlist. */
 export function configuredDataDir(yaml: Record<string, unknown> = readConfigYaml()): string {
   return typeof yaml.data_dir === "string" ? yaml.data_dir : CONFIG_DIR;
 }

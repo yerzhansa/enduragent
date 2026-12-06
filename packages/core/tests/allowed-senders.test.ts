@@ -252,7 +252,7 @@ describe("loadAllowedSenders — CYCLING_COACH_OPERATOR_ID env-var", () => {
     process.env.CYCLING_COACH_OPERATOR_ID = "";
     const result = loadAllowedSenders(dataDir);
     expect(result).toEqual(defaultPairingState());
-    expect(errSpy).not.toHaveBeenCalled(); // empty is "unset", no warn
+    expect(errSpy).not.toHaveBeenCalled();
     errSpy.mockRestore();
   });
 
@@ -396,7 +396,6 @@ describe("loadAllowedSenders — schema validation", () => {
     const result = loadAllowedSenders(dataDir);
     expect(result.dmPolicy).toBe("allowlist");
     expect(result.allowFrom).toEqual(["12345", "67890"]);
-    // Per-dropped-item warning expected for each of: "abc", "0", null, "1"
     expect(errSpy.mock.calls.length).toBeGreaterThanOrEqual(4);
     errSpy.mockRestore();
   });
@@ -424,7 +423,6 @@ describe("loadAllowedSenders — schema validation", () => {
         primaryOperator: "12345",
         capturedAt: null,
         addedAt: {},
-        // Hypothetical future fields:
         lastUsedAt: { "12345": "2026-05-09T10:00:00.000Z" },
         provenance: "wizard",
       }),
@@ -549,7 +547,7 @@ describe("addSender / removeSender — validation and lifecycle", () => {
     addSender(dataDir, "67890");
     const result = loadAllowedSenders(dataDir);
     expect(result.allowFrom).toEqual(["12345", "67890"]);
-    expect(result.primaryOperator).toBe("12345"); // first sender stays primary
+    expect(result.primaryOperator).toBe("12345");
   });
 
   it("removeSender on non-allowlisted id is a no-op (does not throw)", () => {
@@ -1217,10 +1215,8 @@ describe("saveAllowedSenders — PID lockfile", () => {
 
   it("contention with live PID + fresh timestamp → LockfileContentionError", async () => {
     const { LockfileContentionError } = await import("../src/channels/allowed-senders.js");
-    // Plant a lockfile claiming THIS process owns it (this process IS alive).
     writeFileSync(lockPath(), `${process.pid}\n${new Date().toISOString()}`);
     expect(() => addSender(dataDir, "12345")).toThrow(LockfileContentionError);
-    // Cleanup so afterEach doesn't fail
     rmSync(lockPath(), { force: true });
   });
 
@@ -1295,7 +1291,6 @@ describe("saveAllowedSenders — PID lockfile", () => {
   });
 
   it("stale lockfile (dead PID, old timestamp) is reclaimed", () => {
-    // PID 999999 is almost certainly not alive; old timestamp regardless ensures reclaim.
     const oldTs = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     writeFileSync(lockPath(), `999999\n${oldTs}`);
     addSender(dataDir, "12345");
@@ -1375,6 +1370,27 @@ describe("saveAllowedSenders — PID lockfile", () => {
     ).toEqual([]);
   });
 
+  it("ACC-1: a reclaim claim is never visible before its owner is written down", () => {
+    const dead = `999999\n${new Date(Date.now() - 60_000).toISOString()}\ndead-owner`;
+    writeFileSync(lockPath(), dead, { mode: 0o600 });
+    const claimsVisibleMidWrite: string[] = [];
+    traceDurability();
+    durabilityFs.beforeEvent = (event) => {
+      if (event !== "fsync:file") return;
+      claimsVisibleMidWrite.push(
+        ...readdirSync(dataDir).filter(
+          (entry) => entry.includes(".reclaim.") && !entry.includes(".tmp."),
+        ),
+      );
+    };
+
+    addSender(dataDir, "12345");
+
+    durabilityFs.beforeEvent = null;
+    expect(claimsVisibleMidWrite).toEqual([]);
+    expect(loadAllowedSenders(dataDir).allowFrom).toEqual(["12345"]);
+  });
+
   it("malformed lockfile is treated as contention and preserved", () => {
     const malformed = "this is not a valid lockfile";
     writeFileSync(lockPath(), malformed);
@@ -1387,8 +1403,6 @@ describe("saveAllowedSenders — PID lockfile", () => {
   });
 
   it("T1 (CRITICAL): concurrent addSender preserves both writes (transformer pattern)", async () => {
-    // In a single process this is serial via the sync save loop; the test guards
-    // against any future refactor that re-introduces load-then-save-outside-lock.
     await Promise.all([
       Promise.resolve().then(() => addSender(dataDir, "11111")),
       Promise.resolve().then(() => addSender(dataDir, "22222")),
@@ -1450,9 +1464,7 @@ describe("listSenders / readKnownSessions", () => {
 describe("loadAllowedSenders — mtime cache", () => {
   it("re-uses parsed state when mtime is unchanged (cache hit)", () => {
     addSender(dataDir, "12345");
-    // First call populates / refreshes the cache.
     const first = loadAllowedSenders(dataDir);
-    // Spy on JSON.parse to detect cache hits.
     const parseSpy = vi.spyOn(JSON, "parse");
     const second = loadAllowedSenders(dataDir);
     const third = loadAllowedSenders(dataDir);

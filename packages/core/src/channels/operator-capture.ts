@@ -44,13 +44,11 @@ export interface CaptureOpts {
   binary: BinaryConfig;
   dataDir: string;
   timeoutMs?: number;
-  /** Aborting ends the capture window early, reported as "skipped". */
   signal?: AbortSignal;
   confirm: (info: ConfirmInfo) => Promise<boolean>;
   log?: (line: string) => void;
 }
 
-/** Ctrl+C ends the capture window early, reported as "skipped", until release() runs. */
 export function skipCaptureOnInterrupt(): { readonly signal: AbortSignal; release(): void } {
   const skip = new AbortController();
   const onInterrupt = () => skip.abort();
@@ -90,12 +88,14 @@ export async function captureAndPersistOperator(opts: CaptureOpts): Promise<Capt
 
   let capturedFrom: CapturedFrom | undefined;
   let stopping: Promise<void> | undefined;
-  // grammY's stop() confirms the update offset with one last getUpdates call, which can fail.
+  let stopError: unknown;
   const stopPolling = () =>
     (stopping ??= (async () => {
       try {
         await bot.stop();
-      } catch {}
+      } catch (error) {
+        stopError = error;
+      }
     })());
 
   bot.use(async (ctx) => {
@@ -125,7 +125,6 @@ export async function captureAndPersistOperator(opts: CaptureOpts): Promise<Capt
   try {
     await bot.start({
       drop_pending_updates: true,
-      // Telegram has dropped the pending updates by now, so a code sent from here on is kept.
       onStart: () => {
         log(
           book.say(
@@ -141,17 +140,17 @@ export async function captureAndPersistOperator(opts: CaptureOpts): Promise<Capt
     clearTimeout(timeoutHandle);
     opts.signal?.removeEventListener("abort", onAbort);
   }
-  // The main bot may poll the same token next; Telegram answers 409 while this poll is open.
   await stopPolling();
 
   if (!capturedFrom) {
     if (stopReason !== undefined) return { status: stopReason, botUsername };
+    const failure = pollingError ?? stopError;
     return {
       status: "polling-failed",
       botUsername,
-      ...(pollingError === undefined
+      ...(failure === undefined
         ? {}
-        : { reason: pollingError instanceof Error ? pollingError.message : String(pollingError) }),
+        : { reason: failure instanceof Error ? failure.message : String(failure) }),
     };
   }
 

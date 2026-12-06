@@ -5,48 +5,46 @@ import {
   closeSync,
   createReadStream,
   existsSync,
-  fstatSync,
-  ftruncateSync,
   fsyncSync,
   linkSync,
   lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
-  readSync,
   renameSync,
   statSync,
   unlinkSync,
   writeFileSync,
-  type Stats,
 } from "node:fs";
 import { constants as fsConstants } from "node:fs";
 import { dirname, join } from "node:path";
-import { TextDecoder } from "node:util";
 import { z } from "zod";
 import {
   WindowsPrivatePathPolicyError,
   assertWindowsPrivateDirectoryStable,
   assertWindowsPrivateFileBinding,
   assertWindowsPrivateFileMetadata,
-  assertWindowsPrivatePathRead,
   bindWindowsPrivateDirectory,
   classifyWindowsPrivatePathDurability,
   classifyWindowsPrivatePathFailure,
-  sameWindowsPrivatePathIdentity,
   windowsPrivatePathIdentity,
-  type WindowsPrivateDirectoryBinding,
   type WindowsPrivatePathIdentity,
   type WindowsPrivatePathPolicyStage,
 } from "../io/windows-private-path-policy.js";
+import {
+  attemptCleanup,
+  readWindowsAllowedSendersFile,
+  writeClaimFile,
+  writeWindowsFileDurably,
+  type AllowedSendersStorageContext,
+} from "./allowed-senders-files.js";
 import { enumerateTelegramSessions } from "./telegram-sessions.js";
 
 export type DmPolicy = "pairing" | "allowlist" | "open";
 
 export const ALLOWED_SENDERS_FILE = "allowed-senders.json";
-export const MAX_ALLOWED_SENDERS_FILE_BYTES = 1_048_576;
+export { MAX_ALLOWED_SENDERS_FILE_BYTES } from "./allowed-senders-files.js";
 const ACCESS_RESET_MARKER = ".telegram-access-reset";
-const STRICT_UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
 
 export interface AllowedSendersStorageOptions {
   readonly platform?: NodeJS.Platform;
@@ -74,11 +72,6 @@ export function defaultPairingState(): AllowedSenders {
   };
 }
 
-/**
- * Telegram user-ids: positive integer with at least 2 digits, no leading zero.
- * Telegram never assigns 0 or single-digit IDs; the regex rejects malformed
- * env-var fragments and bare 0 while staying length-agnostic on the high end.
- */
 export const SENDER_ID_RE = /^[1-9]\d+$/;
 const OPERATOR_ID_ENV = "CYCLING_COACH_OPERATOR_ID";
 const DM_POLICY_ENV = "CYCLING_COACH_DM_POLICY";
@@ -107,11 +100,6 @@ function loadFromEnv(): AllowedSenders | null {
   };
 }
 
-// Zod accepts file shapes that originated from older revisions or hand-edits:
-// strings/numbers in `allowFrom` are coerced to strings, invalid items are
-// dropped (with a stderr warning per item), unknown top-level fields pass
-// through for forward-compat. `dmPolicy: "open"` is rejected here on purpose —
-// it can only be set via the CYCLING_COACH_DM_POLICY env var.
 const senderIdSchema = z
   .union([z.string(), z.number()])
   .transform((v) => String(v))
@@ -165,104 +153,6 @@ function validateSchema(
   return result.data as AllowedSenders;
 }
 
-function readWindowsAllowedSendersFile(dataDir: string, path: string): string | null {
-  let descriptor: number | undefined;
-  let contents: Buffer | undefined;
-  try {
-    const directory = bindWindowsPrivateDirectory(dirname(dataDir), dataDir);
-    let beforeOpen;
-    try {
-      beforeOpen = lstatSync(path);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        assertWindowsPrivateDirectoryStable(directory);
-        return null;
-      }
-      throw error;
-    }
-    assertWindowsPrivateFileMetadata(beforeOpen);
-    assertWindowsPrivatePathRead({
-      bounded:
-        Number.isSafeInteger(beforeOpen.size) && beforeOpen.size <= MAX_ALLOWED_SENDERS_FILE_BYTES,
-      identityStable: true,
-      contentValid: true,
-      authenticatedHomeBinding: true,
-    });
-    const expectedIdentity = windowsPrivatePathIdentity(beforeOpen);
-    assertWindowsPrivateFileBinding(directory, path, expectedIdentity);
-    descriptor = openSync(path, fsConstants.O_RDONLY);
-    const opened = fstatSync(descriptor);
-    assertWindowsPrivateFileMetadata(opened);
-    assertWindowsPrivatePathRead({
-      bounded: Number.isSafeInteger(opened.size) && opened.size <= MAX_ALLOWED_SENDERS_FILE_BYTES,
-      identityStable: sameWindowsPrivatePathIdentity(
-        expectedIdentity,
-        windowsPrivatePathIdentity(opened),
-      ),
-      contentValid: true,
-      authenticatedHomeBinding: true,
-    });
-    assertWindowsPrivateFileBinding(directory, path, windowsPrivatePathIdentity(opened));
-    contents = Buffer.allocUnsafe(opened.size);
-    let offset = 0;
-    while (offset < contents.length) {
-      const bytesRead = readSync(descriptor, contents, offset, contents.length - offset, offset);
-      if (bytesRead <= 0) {
-        throw new WindowsPrivatePathPolicyError("read-check", "corruption");
-      }
-      offset += bytesRead;
-    }
-    const probe = Buffer.allocUnsafe(1);
-    const extraBytes = readSync(descriptor, probe, 0, probe.length, offset);
-    probe.fill(0);
-    const afterRead = fstatSync(descriptor);
-    assertWindowsPrivateFileMetadata(afterRead);
-    const current = assertWindowsPrivateFileBinding(
-      directory,
-      path,
-      windowsPrivatePathIdentity(afterRead),
-    );
-    assertWindowsPrivatePathRead({
-      bounded: true,
-      identityStable:
-        sameWindowsPrivatePathIdentity(expectedIdentity, windowsPrivatePathIdentity(opened)) &&
-        sameWindowsPrivatePathIdentity(
-          windowsPrivatePathIdentity(opened),
-          windowsPrivatePathIdentity(afterRead),
-        ) &&
-        opened.size === afterRead.size &&
-        opened.size === current.size &&
-        opened.mtimeMs === afterRead.mtimeMs &&
-        opened.mtimeMs === current.mtimeMs &&
-        opened.ctimeMs === afterRead.ctimeMs &&
-        opened.ctimeMs === current.ctimeMs,
-      contentValid: offset === opened.size && extraBytes === 0,
-      authenticatedHomeBinding: true,
-    });
-    assertWindowsPrivateDirectoryStable(directory);
-    closeSync(descriptor);
-    descriptor = undefined;
-    let result: string;
-    try {
-      result = STRICT_UTF8_DECODER.decode(contents);
-    } catch {
-      throw new WindowsPrivatePathPolicyError("read-check", "corruption");
-    }
-    contents.fill(0);
-    contents = undefined;
-    return result;
-  } catch (error) {
-    throw classifyWindowsPrivatePathFailure("read-check", error);
-  } finally {
-    contents?.fill(0);
-    if (descriptor !== undefined) {
-      try {
-        closeSync(descriptor);
-      } catch {}
-    }
-  }
-}
-
 function loadFromFile(dataDir: string, platform: NodeJS.Platform): AllowedSenders | null {
   const path = join(dataDir, ALLOWED_SENDERS_FILE);
   let raw: string;
@@ -304,11 +194,6 @@ function loadFromFile(dataDir: string, platform: NodeJS.Platform): AllowedSender
   return validated;
 }
 
-// Cache parsed AllowedSenders by file identity. The auth middleware calls
-// loadAllowedSenders on every inbound message; caching avoids re-running JSON
-// parse + zod validation when the file hasn't changed. saveAllowedSenders
-// invalidates this cache after committing a write. Note: cache is keyed by
-// dataDir so a single process serving multiple homes still works.
 interface AllowedSendersFileIdentity {
   dev: bigint;
   ino: bigint;
@@ -320,8 +205,6 @@ const fileCache = new Map<
   string,
   { identity: AllowedSendersFileIdentity; value: AllowedSenders }
 >();
-// A fence this process could not prove settled, keyed by dataDir, with the
-// allowlist identity it left behind (null when that file was absent).
 const uncertainAccessFences = new Map<string, AllowedSendersFileIdentity | null | "unreadable">();
 
 function allowedSendersFileIdentity(path: string): AllowedSendersFileIdentity {
@@ -382,8 +265,6 @@ function accessFenceActive(dataDir: string, platform: NodeJS.Platform): boolean 
     }
   }
   if (pathExistsOrIsUninspectable(markerPath)) return true;
-  // Another process finished the recovery once the marker is gone and the
-  // allowlist this process left behind has been replaced.
   const leftBehind = uncertainAccessFences.get(dataDir) ?? null;
   const current = currentAllowedSendersFileIdentity(dataDir);
   if (leftBehind === "unreadable" || current === "unreadable") return true;
@@ -442,10 +323,6 @@ export function loadAllowedSendersWithSource(
           : { state: defaultPairingState(), source: "default-pairing" };
       })();
 
-  // CYCLING_COACH_DM_POLICY=open is env-var-only (cannot be set via file). The
-  // override preserves base.allowFrom so notifyUpdate's filter still has the
-  // operator's friends list to broadcast to. Source flips to "env" since the
-  // override is what determined the effective policy.
   if (process.env[DM_POLICY_ENV] === "open") {
     return { state: { ...baseAndSource.state, dmPolicy: "open" }, source: "env" };
   }
@@ -504,10 +381,6 @@ export type RemoveSecondarySenderResult =
       reason: "primary-removal" | "inconsistent-state";
     };
 
-// ─── PID lockfile ────────────────────────────────────────────────────────────
-// Serialize cross-process writes to allowed-senders.json. Lockfile lives at
-// <dataDir>/.allowed-senders.lock. Locks owned by a dead PID are reclaimed.
-
 const LOCK_FILE = ".allowed-senders.lock";
 
 export class LockfileContentionError extends Error {
@@ -554,8 +427,6 @@ function isProcessAlive(pid: number): boolean {
     process.kill(pid, 0);
     return true;
   } catch (err) {
-    // Only ESRCH proves the process is gone. Permission and I/O failures must
-    // preserve the lock because they do not prove its owner is dead.
     return (err as NodeJS.ErrnoException).code !== "ESRCH";
   }
 }
@@ -587,8 +458,6 @@ type LockClaimObservation =
   | { readonly state: "live" }
   | { readonly state: "stale"; readonly content: string };
 
-// A claim that is gone by the time it is read was released by its owner, so
-// the caller retries the link rather than deleting whoever claims next.
 function inspectLockClaim(
   dataDir: string,
   path: string,
@@ -616,87 +485,33 @@ interface LockfileOwnership {
   windowsIdentity?: WindowsPrivatePathIdentity;
 }
 
-interface AllowedSendersStorageContext {
-  readonly platform: NodeJS.Platform;
-  readonly windowsDirectory?: WindowsPrivateDirectoryBinding;
-}
-
-function assertWindowsIdentity(expected: WindowsPrivatePathIdentity, metadata: Stats): void {
-  if (!sameWindowsPrivatePathIdentity(expected, windowsPrivatePathIdentity(metadata))) {
-    throw new WindowsPrivatePathPolicyError("binding-check", "corruption");
-  }
-}
-
 function writeExclusiveClaim(
   path: string,
   content: string,
   context: AllowedSendersStorageContext,
 ): boolean {
-  let descriptor: number | undefined;
-  let stage: WindowsPrivatePathPolicyStage = "content-write";
+  const tempPath = `${path}.tmp.${randomUUID()}`;
+  writeClaimFile(tempPath, content, context);
   try {
-    try {
-      descriptor = openSync(
-        path,
-        fsConstants.O_CREAT |
-          fsConstants.O_EXCL |
-          fsConstants.O_WRONLY |
-          (context.platform === "win32" ? 0 : fsConstants.O_NOFOLLOW),
-        0o600,
-      );
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
-      throw error;
-    }
-  } catch (error) {
-    throw context.platform === "win32" ? classifyWindowsPrivatePathFailure(stage, error) : error;
-  }
-  try {
-    let windowsIdentity: WindowsPrivatePathIdentity | undefined;
+    linkSync(tempPath, path);
     if (context.platform === "win32") {
-      const opened = fstatSync(descriptor);
-      assertWindowsPrivateFileMetadata(opened);
-      windowsIdentity = windowsPrivatePathIdentity(opened);
-      assertWindowsPrivateFileBinding(context.windowsDirectory!, path, windowsIdentity);
+      const linked = lstatSync(tempPath);
+      assertWindowsPrivateFileMetadata(linked, 2);
+      const identity = windowsPrivatePathIdentity(linked);
+      assertWindowsPrivateFileBinding(context.windowsDirectory, tempPath, identity, 2);
+      assertWindowsPrivateFileBinding(context.windowsDirectory, path, identity, 2);
     }
-    writeFileSync(descriptor, content, "utf8");
-    if (context.platform === "win32") {
-      const written = fstatSync(descriptor);
-      assertWindowsPrivateFileMetadata(written);
-      assertWindowsIdentity(windowsIdentity!, written);
-      assertWindowsPrivateFileBinding(context.windowsDirectory!, path, windowsIdentity!);
-    }
-    stage = "file-flush";
-    fsyncSync(descriptor);
-    if (context.platform === "win32") {
-      const flushed = fstatSync(descriptor);
-      assertWindowsPrivateFileMetadata(flushed);
-      assertWindowsIdentity(windowsIdentity!, flushed);
-      assertWindowsPrivateFileBinding(context.windowsDirectory!, path, windowsIdentity!);
-      assertWindowsPrivateDirectoryStable(context.windowsDirectory!);
-    }
-    closeSync(descriptor);
-    descriptor = undefined;
     return true;
   } catch (error) {
-    if (descriptor !== undefined) {
-      try {
-        closeSync(descriptor);
-      } catch {}
-    }
-    try {
-      unlinkSync(path);
-    } catch {}
-    throw context.platform === "win32" ? classifyWindowsPrivatePathFailure(stage, error) : error;
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
+    throw context.platform === "win32" ? classifyWindowsPrivatePathFailure("rename", error) : error;
+  } finally {
+    removeLockfileClaim(tempPath, context);
   }
 }
 
 const MAX_RECLAIM_HANDOFFS = 4;
 
-// Only the process that creates the reclaim claim named after the exact stale
-// lock content may delete that lock, so two reclaimers of one dead owner can
-// never delete each other's fresh lock. A reclaim claim whose own owner died
-// is taken over the same way, one level up.
 function reclaimStaleLockfile(
   dataDir: string,
   lockPath: string,
@@ -721,7 +536,7 @@ function reclaimStaleLockfile(
         try {
           unlinkSync(lockPath);
           if (context.platform === "win32") {
-            assertWindowsPrivateDirectoryStable(context.windowsDirectory!);
+            assertWindowsPrivateDirectoryStable(context.windowsDirectory);
           }
         } catch (error) {
           if (context.platform === "win32" && (error as NodeJS.ErrnoException).code !== "ENOENT") {
@@ -753,9 +568,7 @@ function acquireLockfile(
   const token = randomUUID();
   const content = `${process.pid}\n${new Date().toISOString()}\n${token}`;
   const tempPath = `${lockPath}.tmp.${token}`;
-  if (!writeExclusiveClaim(tempPath, content, context)) {
-    throw lockAcquisitionFailed(lockPath, context);
-  }
+  writeClaimFile(tempPath, content, context);
   let windowsIdentity: WindowsPrivatePathIdentity | undefined;
   try {
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -765,8 +578,8 @@ function acquireLockfile(
           const linked = lstatSync(tempPath);
           assertWindowsPrivateFileMetadata(linked, 2);
           windowsIdentity = windowsPrivatePathIdentity(linked);
-          assertWindowsPrivateFileBinding(context.windowsDirectory!, tempPath, windowsIdentity, 2);
-          assertWindowsPrivateFileBinding(context.windowsDirectory!, lockPath, windowsIdentity, 2);
+          assertWindowsPrivateFileBinding(context.windowsDirectory, tempPath, windowsIdentity, 2);
+          assertWindowsPrivateFileBinding(context.windowsDirectory, lockPath, windowsIdentity, 2);
         }
         return { path: lockPath, content, windowsIdentity };
       } catch (err) {
@@ -794,7 +607,7 @@ function acquireLockfile(
   } finally {
     removeLockfileClaim(tempPath, context);
     if (context.platform === "win32" && windowsIdentity !== undefined) {
-      assertWindowsPrivateFileBinding(context.windowsDirectory!, lockPath, windowsIdentity);
+      assertWindowsPrivateFileBinding(context.windowsDirectory, lockPath, windowsIdentity);
     }
   }
 }
@@ -816,55 +629,44 @@ function releaseLockfile(
   if (context.platform === "win32") {
     let stage: WindowsPrivatePathPolicyStage = "read-check";
     try {
+      const identity = ownership.windowsIdentity;
+      if (identity === undefined) {
+        throw new WindowsPrivatePathPolicyError("binding-check", "corruption");
+      }
       const metadata = lstatSync(ownership.path);
       assertWindowsPrivateFileMetadata(metadata);
-      assertWindowsPrivateFileBinding(
-        context.windowsDirectory!,
-        ownership.path,
-        ownership.windowsIdentity!,
-      );
-      const observed = readWindowsAllowedSendersFile(
-        context.windowsDirectory!.path,
-        ownership.path,
-      );
+      assertWindowsPrivateFileBinding(context.windowsDirectory, ownership.path, identity);
+      const observed = readWindowsAllowedSendersFile(context.windowsDirectory.path, ownership.path);
       if (observed === null || observed !== ownership.content) {
         throw new WindowsPrivatePathPolicyError("read-check", "corruption");
       }
-      assertWindowsPrivateFileBinding(
-        context.windowsDirectory!,
-        ownership.path,
-        ownership.windowsIdentity!,
-      );
+      assertWindowsPrivateFileBinding(context.windowsDirectory, ownership.path, identity);
       stage = "rename";
       unlinkSync(ownership.path);
-      assertWindowsPrivateDirectoryStable(context.windowsDirectory!);
+      assertWindowsPrivateDirectoryStable(context.windowsDirectory);
       return;
     } catch (error) {
       throw classifyWindowsPrivatePathFailure(stage, error);
     }
   }
+  let observed: string;
   try {
-    if (readFileSync(ownership.path, "utf8") !== ownership.content) return;
-    unlinkSync(ownership.path);
+    observed = readFileSync(ownership.path, "utf8");
   } catch {
-    // Already gone or never created — nothing to do.
+    return;
   }
+  if (observed === ownership.content) attemptCleanup(() => unlinkSync(ownership.path));
 }
 
-function secureDataDir(
-  dataDir: string,
-  platform: NodeJS.Platform,
-): WindowsPrivateDirectoryBinding | undefined {
+function secureDataDir(dataDir: string, platform: NodeJS.Platform): AllowedSendersStorageContext {
   if (platform === "win32") {
     try {
       mkdirSync(dataDir, { recursive: true, mode: 0o700 });
-      return bindWindowsPrivateDirectory(dirname(dataDir), dataDir);
+      return { platform, windowsDirectory: bindWindowsPrivateDirectory(dirname(dataDir), dataDir) };
     } catch (error) {
       throw classifyWindowsPrivatePathFailure("entry-check", error);
     }
   }
-  // mkdirSync with `mode` is a no-op on existing dirs, so explicit chmod is the
-  // only path that tightens upgrade installs that pre-date this enforcement.
   if (existsSync(dataDir)) {
     const mode = statSync(dataDir).mode & 0o777;
     if (mode !== 0o700) {
@@ -880,7 +682,7 @@ function secureDataDir(
   } else {
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   }
-  return undefined;
+  return { platform };
 }
 
 export function ensureDataDirSecure(
@@ -892,7 +694,7 @@ export function ensureDataDirSecure(
 
 function syncDirectory(dataDir: string, context: AllowedSendersStorageContext): void {
   if (context.platform === "win32") {
-    assertWindowsPrivateDirectoryStable(context.windowsDirectory!);
+    assertWindowsPrivateDirectoryStable(context.windowsDirectory);
     if (classifyWindowsPrivatePathDurability("directory-sync").kind === "unavailable") return;
   }
   const descriptor = openSync(
@@ -906,76 +708,14 @@ function syncDirectory(dataDir: string, context: AllowedSendersStorageContext): 
   }
 }
 
-function writeWindowsFileDurably(
-  path: string,
-  contents: string,
-  directory: WindowsPrivateDirectoryBinding,
-): WindowsPrivatePathIdentity {
-  let descriptor: number | undefined;
-  let identity: WindowsPrivatePathIdentity | undefined;
-  let stage: WindowsPrivatePathPolicyStage = "content-write";
-  try {
-    assertWindowsPrivateDirectoryStable(directory);
-    let beforeOpen;
-    try {
-      beforeOpen = lstatSync(path);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    }
-    if (beforeOpen === undefined) {
-      descriptor = openSync(
-        path,
-        fsConstants.O_CREAT | fsConstants.O_EXCL | fsConstants.O_WRONLY,
-        0o600,
-      );
-      const opened = fstatSync(descriptor);
-      assertWindowsPrivateFileMetadata(opened);
-      identity = windowsPrivatePathIdentity(opened);
-    } else {
-      assertWindowsPrivateFileMetadata(beforeOpen);
-      identity = windowsPrivatePathIdentity(beforeOpen);
-      assertWindowsPrivateFileBinding(directory, path, identity);
-      descriptor = openSync(path, fsConstants.O_WRONLY);
-      const opened = fstatSync(descriptor);
-      assertWindowsPrivateFileMetadata(opened);
-      assertWindowsIdentity(identity, opened);
-      assertWindowsPrivateFileBinding(directory, path, identity);
-      ftruncateSync(descriptor, 0);
-    }
-    assertWindowsPrivateFileBinding(directory, path, identity);
-    writeFileSync(descriptor, contents, "utf8");
-    const written = fstatSync(descriptor);
-    assertWindowsPrivateFileMetadata(written);
-    assertWindowsIdentity(identity, written);
-    assertWindowsPrivateFileBinding(directory, path, identity);
-    stage = "file-flush";
-    fsyncSync(descriptor);
-    const flushed = fstatSync(descriptor);
-    assertWindowsPrivateFileMetadata(flushed);
-    assertWindowsIdentity(identity, flushed);
-    assertWindowsPrivateFileBinding(directory, path, identity);
-    assertWindowsPrivateDirectoryStable(directory);
-    closeSync(descriptor);
-    descriptor = undefined;
-    return identity;
-  } catch (error) {
-    throw classifyWindowsPrivatePathFailure(stage, error);
-  } finally {
-    if (descriptor !== undefined) {
-      try {
-        closeSync(descriptor);
-      } catch {}
-    }
-  }
-}
-
 function writeFileDurably(
   path: string,
   contents: string,
   context: AllowedSendersStorageContext,
-): WindowsPrivatePathIdentity | undefined {
+): void {
   if (context.platform === "win32") {
-    return writeWindowsFileDurably(path, contents, context.windowsDirectory!);
+    writeWindowsFileDurably(path, contents, context.windowsDirectory);
+    return;
   }
   const descriptor = openSync(
     path,
@@ -988,7 +728,6 @@ function writeFileDurably(
   } finally {
     closeSync(descriptor);
   }
-  return undefined;
 }
 
 function withAllowedSendersLock<T>(
@@ -996,8 +735,7 @@ function withAllowedSendersLock<T>(
   operation: (context: AllowedSendersStorageContext) => T,
   options: AllowedSendersStorageOptions,
 ): T {
-  const platform = options.platform ?? process.platform;
-  const context = { platform, windowsDirectory: secureDataDir(dataDir, platform) };
+  const context = secureDataDir(dataDir, options.platform ?? process.platform);
   const ownership = acquireLockfile(dataDir, context);
   try {
     return operation(context);
@@ -1028,10 +766,10 @@ function removeAccessFenceLocked(dataDir: string, context: AllowedSendersStorage
         writeFileDurably(markerPath, "reset\n", context);
         syncDirectory(dataDir, context);
       } else {
-        try {
+        attemptCleanup(() => {
           writeFileDurably(markerPath, "reset\n", context);
           syncDirectory(dataDir, context);
-        } catch {}
+        });
       }
     }
     throw context.platform === "win32" ? classifyWindowsPrivatePathFailure("rename", error) : error;
@@ -1054,20 +792,23 @@ function replaceAllowedSendersLocked(
 ): void {
   const path = join(dataDir, ALLOWED_SENDERS_FILE);
   const tmp = `${path}.tmp`;
+  const contents = JSON.stringify(next, null, 2);
   let renamed = false;
   try {
-    const windowsIdentity = writeFileDurably(tmp, JSON.stringify(next, null, 2), context);
-    renameSync(tmp, path);
-    renamed = true;
     if (context.platform === "win32") {
-      assertWindowsPrivateFileBinding(context.windowsDirectory!, path, windowsIdentity!);
-      assertWindowsPrivateDirectoryStable(context.windowsDirectory!);
+      const windowsIdentity = writeWindowsFileDurably(tmp, contents, context.windowsDirectory);
+      renameSync(tmp, path);
+      renamed = true;
+      assertWindowsPrivateFileBinding(context.windowsDirectory, path, windowsIdentity);
+      assertWindowsPrivateDirectoryStable(context.windowsDirectory);
+    } else {
+      writeFileDurably(tmp, contents, context);
+      renameSync(tmp, path);
+      renamed = true;
     }
     syncDirectory(dataDir, context);
   } catch (error) {
-    try {
-      unlinkSync(tmp);
-    } catch {}
+    attemptCleanup(() => unlinkSync(tmp));
     if (context.platform === "win32") {
       throw classifyWindowsPrivatePathFailure(renamed ? "binding-check" : "rename", error);
     }
@@ -1106,7 +847,6 @@ function recoveryState(current: AllowedSenders | null): AllowedSenders {
   };
 }
 
-// Recovery replaces whatever is on disk, so an unreadable allowlist must not block it.
 function loadAllowedSendersForRecovery(
   dataDir: string,
   platform: NodeJS.Platform,
@@ -1121,7 +861,6 @@ function loadAllowedSendersForRecovery(
   }
 }
 
-// A transform that returns `current` unchanged, including null, writes nothing.
 function mutateAllowedSenders<Next extends AllowedSenders | null>(
   dataDir: string,
   transform: (current: AllowedSenders | null) => Next,
@@ -1456,7 +1195,6 @@ export function addSender(
     (current) => {
       const base = current ?? defaultPairingState();
       if (base.allowFrom.includes(senderId)) {
-        // Idempotent — keep dmPolicy "allowlist" if it isn't already.
         if (base.dmPolicy === "pairing") {
           return { ...base, dmPolicy: "allowlist" };
         }
@@ -1495,7 +1233,6 @@ async function countLines(path: string): Promise<number> {
   } catch {
     return 0;
   }
-  // Trailing content without a final newline still counts as one line.
   if (lastByte !== -1 && lastByte !== 0x0a) n++;
   return n;
 }
