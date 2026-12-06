@@ -151,6 +151,35 @@ describe("plan creation flow", () => {
     });
   });
 
+  it("drops queued answers once the coach rejects an earlier one and keeps its failure", async () => {
+    const first = deferred<unknown>();
+    const test = harness({
+      "plan_creation.set": () => first.promise,
+      "plan_creation.quick_change": () => ({
+        status: "set",
+        planCreation: planCreationCard("draft", { version: 10 }),
+      }),
+    });
+    test.flow.receive(planCreationCard("draft", { version: 4 }));
+    const saving = test.flow.set({ key: "week", value: HISTORY_WEEK });
+    await vi.waitFor(() => expect(test.sent("plan_creation.set")).toHaveLength(1));
+    void test.flow.quickChange("one-less-hard-day");
+
+    first.resolve({
+      status: "rejected",
+      reason: "stale-version",
+      planCreation: planCreationCard("draft", { version: 9 }),
+    });
+    await saving;
+
+    expect(test.sent("plan_creation.quick_change")).toEqual([]);
+    expect(test.flow.surface()).toMatchObject({
+      value: { version: 9 },
+      busy: false,
+      error: CHAT_PLAN_CREATION_FAILURE_COPY,
+    });
+  });
+
   it("sends a quick change against the Draft's version", async () => {
     const test = harness({
       "plan_creation.quick_change": () => ({
