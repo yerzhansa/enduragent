@@ -1,5 +1,5 @@
 {
-  "syncCommit": "57b97da77",
+  "syncCommit": "6330ca8ee",
   "fingerprints": {
     "apps/desktop-renderer/src/chat/controller.ts :: const refreshAttachments = async (": "3fbc47b2bc09",
     "apps/desktop-renderer/src/chat/controller.ts :: const runNativeAttachmentAction = async (": "c75535a9fda3",
@@ -11,6 +11,14 @@
     "apps/desktop-renderer/src/ui/chat/AttachmentPanel.tsx :: function AttachmentCard(": "33068b333bda",
     "apps/desktop-renderer/src/ui/chat/AttachmentPanel.tsx :: function AdmissionFailure(": "814c429134b7",
     "apps/desktop-renderer/src/ui/chat/Composer.tsx :: const recordDraft = (": "3cc1d8309d13",
-    "apps/desktop-renderer/src/chat/hydration.ts :: const load = (": "eca3f1396c5b"
+    "apps/desktop-renderer/src/chat/hydration.ts :: const load = (": "9a6fe53655d1",
+    "apps/desktop-renderer/src/chat/hydration.ts :: const applyPage = (": "d456d8ac5d5d",
+    "apps/desktop-renderer/src/chat/hydration.ts :: const LATEST": "13e0c4219037",
+    "apps/desktop-renderer/src/chat/hydration.ts :: loadEarlier() {": "66c531056b72",
+    "apps/desktop-renderer/src/chat/hydration.ts :: loadWindow(anchor) {": "a24cfed88685",
+    "apps/desktop-renderer/src/chat/hydration.ts :: async loadNewer() {": "dbf344a0c20b",
+    "apps/desktop-renderer/src/chat/hydration.ts :: reload() {": "b26bfec0edba",
+    "apps/desktop-renderer/src/chat/hydration.ts :: dispose() {": "d551e977df04",
+    "apps/desktop-renderer/src/page-wiring.ts :: export function startCoachCards(": "a58b24c18594"
   }
 }

@@ -7,7 +7,8 @@ description: Formally verifies Desktop Chat Coach Decision lifecycle — request
 
 Models the implicit state machine governing Coach Decisions across the desktop chat controller, `CoachDecisionPanel`, and daemon `CoachAgent`.
 
-- **Sync commit:** `57b97da77`
+- **Sync commit:** `6330ca8ee`
+  - Re-synced on 2026-12-06 after ADR-0093. The only covered change since `57b97da77` is in `answerCoachDecision()`: `withSessionLock` became `withConversationTurn` (the same session lock, plus compaction hooks) and `getDecision` is now awaited inside it. The read-check-write still runs under the session lock, so the model is unchanged.
 - **Model:**
   - `coach-decision` ([CoachDecisionLifecycle.tla](model/coach-decision/CoachDecisionLifecycle.tla)) — decision persistence on protocol fault, stopping continuation, Retry vs `decisionActionTask` `finally` race, `capLifted()` resume race, UI busy guards, and daemon answer immutability.
 
@@ -32,7 +33,7 @@ Optional flags:
 | `coach-decision` | `AnswerBlockedWhileStreamingOrBusy` | `answerDecision()` and `skipDecision()` refuse while streaming or while a decision action task is in flight. |
 | `coach-decision` | `DecisionAnswerNeverMutatesOnceSaved` | Daemon `answerCoachDecision()` rejects conflicting answers once a decision is answered. |
 
-### Open findings at `57b97da77`
+### Open findings at `6330ca8ee`
 
 | ID | Model | Rule | Summary |
 | --- | --- | --- | --- |
@@ -45,5 +46,6 @@ Optional flags:
 
 - Models one active Coach Decision at a time with two answer options (`optA`, `optB`) in `DESKTOP_CHAT_ID`.
 - Excludes custom free-text validation, keyboard shortcuts, and conversation-reset abandonment (`decision-abandoned`).
+- Not covered since ADR-0093: Settings > Delete history. `deleteConversationHistory()` erases decision entries from the timeline, and the renderer's `historyErased()` then runs `refreshDecision()`, which sets `decisionError = null` and resets `decisionPhase`. The model has no action for this path, so a decision action still in its `finally` while history is erased is unchecked.
 - To visualize user flows or bug traces from this spec, use `/statechart`.
 - When covered product code changes or findings are fixed, use `/maintain-formal-verification-skill` to keep the model, code facts, and `references/coverage.json` in sync.
