@@ -222,7 +222,7 @@ export const MODELS: readonly ModelSpec[] = [
       TryActivateEmptyDraft: "Athlete tries to activate a zero-workout draft",
       BeginOpenActivate: "Athlete clicks Activate (calling plan.list)",
       BackgroundSyncReceivesNull: "Background refresh receives null while plan.list is in flight",
-      FinishOpenActivate: "plan.list resolves and opens the Activate dialog",
+      FinishOpenActivate: "plan.list resolves and openActivate() opens the Activate dialog unless the fix sees the card cleared or its draft gone",
       ServerDraftDriftsBeforeConfirm: "Server draft outputFingerprint drifts before confirm",
       ConfirmActivate: "Athlete confirms activation in the dialog",
       OpenAndConfirmDiscard: "Athlete discards the unfinished Plan Creation",
@@ -279,7 +279,7 @@ export const MODELS: readonly ModelSpec[] = [
       {
         name: "StaleReadLimitsNeverCorruptsFreshEditor",
         says: "An in-flight plan_creation.read_limits response from an earlier Limits editor session never injects rules or errors into a newly opened Limits editor.",
-        harm: "Leaving Limits (Change Goal) and returning while read_limits is in flight causes the old response to mutate the new editor because readLimits() only checks limits !== null with no token.",
+        harm: "Leaving Limits (Change Goal) and returning, or a background refresh that installs a card which replaces the Limits editor, while read_limits is in flight lets the old response mutate the new editor when readLimits() only checks limits !== null with no token.",
         breaksWhen: [
           {
             when: (f) => !f.ReadLimitsUsesCancellationToken,
@@ -340,6 +340,7 @@ export const MODELS: readonly ModelSpec[] = [
       StartReadLimits: "Athlete submits typed limit text to plan_creation.read_limits",
       SwitchToGoalStep: "Athlete clicks Change Goal while read_limits or command drain is active",
       ReturnToLimitsStep: "Athlete returns to the Limits step (fresh editor generation 2)",
+      BackgroundRefreshReplacesEditor: "Background refresh installs a card that replaces the Limits editor (a new creation, or the card leaves and comes back)",
       ReadLimitsResolves: "In-flight read_limits RPC resolves",
       PreviewLimitsResolves: "In-flight plan_creation.preview RPC resolves",
       EnqueueTwoCommands: "Athlete queues two Plan Creation mutations",

@@ -106,6 +106,18 @@ ReturnToLimitsStep ==
       unsafeEditOrDiscard, rejectHappened, stalePreviewReturned, staleReadReturned
      >>
 
+BackgroundRefreshReplacesEditor ==
+  /\ step = "limits"
+  /\ editorGen = 1
+  /\ editorGen' = 2
+  /\ reading' = FALSE
+  /\ previewToken' = IF previewToken < 2 THEN previewToken + 1 ELSE previewToken
+  /\ UNCHANGED <<
+      step, readGen, previewReqToken, queuedLen, draining, cmdError,
+      cmdSucceededAfterReject, staleReadApplied, stalePreviewApplied,
+      unsafeEditOrDiscard, rejectHappened, stalePreviewReturned, staleReadReturned
+     >>
+
 ReadLimitsResolves ==
   /\ readGen > 0
   /\ readGen' = 0
@@ -188,6 +200,7 @@ Next ==
   \/ StartReadLimits
   \/ SwitchToGoalStep
   \/ ReturnToLimitsStep
+  \/ BackgroundRefreshReplacesEditor
   \/ ReadLimitsResolves
   \/ PreviewLimitsResolves
   \/ EnqueueTwoCommands
