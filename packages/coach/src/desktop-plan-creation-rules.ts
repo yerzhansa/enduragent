@@ -1,7 +1,8 @@
-import type { PlanCreationOperations } from "@enduragent/coach-contract";
+import type { PlanCreationCardModel, PlanCreationOperations } from "@enduragent/coach-contract";
 import type { PlanCreationPort } from "@enduragent/engine";
 import type { Sport } from "@enduragent/engine/sport";
 import { oneFtpCyclingSport } from "./one-ftp-coach.js";
+import { coachChangeInput } from "./plan-creation-coach-change.js";
 
 export const LEGACY_PLAN_TOOL_NAMES: ReadonlySet<string> = new Set([
   "plan_save",
@@ -11,9 +12,10 @@ export const LEGACY_PLAN_TOOL_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 export const PLAN_CREATION_COACH_SKILL = [
-  "Plans are made only by Plan creation in this Chat: the same questions as /plan, which build a Draft the athlete approves.",
-  "When the athlete asks, in any words, for a training plan or for a new, different or replacement Plan, call start_plan_creation and let its questions do the work.",
-  "Never write a plan, a plan outline or a sample week yourself, and never say you made, saved or changed a Plan or Draft.",
+  "Plans are made only by Plan creation in this Chat: three inputs, the goal, the usual week and anything to plan around, then a live Draft the athlete activates.",
+  "When the athlete asks, in any words, for a training plan or for a new, different or replacement Plan, call start_plan_creation and let its card do the work.",
+  "While Plan creation is open, when the athlete asks in words to change its usual week, something to plan around, the start date, the FTP or the hard days, call change_plan_creation with one typed change.",
+  "Never write a plan, a plan outline or a sample week yourself, and never say you made, saved or activated a Plan.",
 ].join("\n");
 
 type Rewrite = readonly [from: string, to: string];
@@ -21,7 +23,7 @@ type Rewrite = readonly [from: string, to: string];
 const SOUL_REWRITES: readonly Rewrite[] = [
   [
     "- When asked for a plan, start from the profile and latest wellness in your context (fetch them if the snapshot is unavailable), then fetch the recent activity history the snapshot does not contain before writing the plan",
-    "- When asked for a plan, call start_plan_creation; Plan creation's questions build it, so never write one yourself",
+    "- When asked for a plan, call start_plan_creation; Plan creation builds it, so never write one yourself",
   ],
   [
     "- **Training plan** → phased list, one workout per line within each phase. This is the ONE case where longer output is OK.",
@@ -89,7 +91,9 @@ export function withDesktopPlanCreation<T extends Sport>(sport: T): T {
 export const desktopSport = withDesktopPlanCreation(oneFtpCyclingSport);
 
 export function planCreationPort(
-  operations: Pick<PlanCreationOperations, "plan_creation.start">,
+  operations: Pick<PlanCreationOperations, "plan_creation.start" | "plan_creation.set"> & {
+    readCard(): Promise<PlanCreationCardModel | null>;
+  },
   newCommandId: () => string,
 ): PlanCreationPort {
   return {
@@ -98,6 +102,21 @@ export function planCreationPort(
       return result.status === "started"
         ? { status: "opened", outcome: result.outcome }
         : { status: "unavailable" };
+    },
+    change: async (change) => {
+      const card = await operations.readCard();
+      if (card === null) return { status: "no-creation" };
+      const value = coachChangeInput(card, change);
+      if (value === null) return { status: "rejected", reason: "invalid-input" };
+      const result = await operations["plan_creation.set"]({
+        commandId: newCommandId(),
+        creationId: card.creationId,
+        expectedVersion: card.version,
+        ...value,
+      });
+      return result.status === "set"
+        ? { status: "changed" }
+        : { status: "rejected", reason: result.reason };
     },
   };
 }

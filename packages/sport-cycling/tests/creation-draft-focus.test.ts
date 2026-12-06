@@ -1,11 +1,7 @@
 import { canonicalJson } from "@enduragent/kernel/archive";
 import { describe, expect, it } from "vitest";
 import type { CreationFocus } from "../src/creation-build-input.js";
-import {
-  buildCreationDraft,
-  type CreationDraft,
-  type CreationDraftInput,
-} from "../src/creation-draft-builder.js";
+import type { CreationDraft } from "../src/creation-draft-builder.js";
 import {
   BOARD_WEEK,
   allWorkouts,
@@ -173,33 +169,5 @@ describe("Focus changes the build", () => {
       expect(intervalMinutes(workout)[0]).toBeGreaterThan(intervalMinutes(general[index])[0]);
       expect(workout.content?.zone).toBe(general[index].content?.zone);
     });
-  });
-
-  it("keeps today's model and layout for an event Plan", () => {
-    const legacy: CreationDraftInput = {
-      today: "1998-12-05",
-      ftp: null,
-      answers: {
-        goal: BOARD_EVENT,
-        availability: {
-          mode: "fixed",
-          weeklyHoursLimit: 7,
-          longestWorkoutHours: 3,
-          usableWeekdays: [2, 4, 6, 7],
-        },
-        startTiming: { kind: "earliest", date: "1998-12-07" },
-        restriction: { kind: "none" },
-        commitments: { kind: "none" },
-        baseline: "regular",
-        success: { kind: "event-finish", choice: "finish-comfortably" },
-      },
-    };
-    const v1 = buildCreationDraft(legacy);
-    const v2 = built(v2Input({ goal: BOARD_EVENT }));
-    expect(v1.kind === "draft" && v1.weeks).toEqual(
-      v2.weeks.map(({ phase: _phase, ...week }) => week),
-    );
-    expect(v1.kind === "draft" && v1.builderVersion).toBe("5");
-    expect(v2.builderVersion).toBe("6");
   });
 });

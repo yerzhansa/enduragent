@@ -132,13 +132,15 @@ import {
   PlanCloseResultSchema,
   PlanCreationActivateRpcParamsSchema,
   PlanCreationActivateRpcResultSchema,
-  PlanCreationAnswerRpcParamsSchema,
-  PlanCreationAnswerRpcResultSchema,
+  PlanCreationQuickChangeRpcParamsSchema,
+  PlanCreationReadLimitsRpcParamsSchema,
+  PlanCreationReadLimitsRpcResultSchema,
+  PlanCreationSetRpcParamsSchema,
+  PlanCreationSetRpcResultSchema,
   PlanCreationPreviewRpcParamsSchema,
   PlanCreationPreviewRpcResultSchema,
   PlanCreationDiscardRpcParamsSchema,
   PlanCreationDiscardRpcResultSchema,
-  PlanCreationCheckProgressSchema,
   PlanCreationStartRpcParamsSchema,
   PlanCreationStartRpcResultSchema,
   type PlanCreationOperations,
@@ -310,7 +312,9 @@ export const COACH_RPC_METHOD_NAMES = [
   "selfTest",
   "listPlanningRequests",
   "plan_creation.start",
-  "plan_creation.answer",
+  "plan_creation.set",
+  "plan_creation.quick_change",
+  "plan_creation.read_limits",
   "plan_creation.preview",
   "plan_creation.discard",
   "plan_creation.activate",
@@ -1739,46 +1743,13 @@ export const CoachRpcRequestEnvelopeSchema = z.discriminatedUnion("method", [
       params: ListPlanningRequestsRpcParamsSchema,
     })
     .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("plan_creation.start"),
-      params: PlanCreationStartRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("plan_creation.answer"),
-      params: PlanCreationAnswerRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("plan_creation.preview"),
-      params: PlanCreationPreviewRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("plan_creation.discard"),
-      params: PlanCreationDiscardRpcParamsSchema,
-    })
-    .strict(),
-  z
-    .object({
-      jsonrpc: z.literal("2.0"),
-      id: JsonRpcIdSchema,
-      method: z.literal("plan_creation.activate"),
-      params: PlanCreationActivateRpcParamsSchema,
-    })
-    .strict(),
+  requestEnvelope("plan_creation.start", PlanCreationStartRpcParamsSchema),
+  requestEnvelope("plan_creation.set", PlanCreationSetRpcParamsSchema),
+  requestEnvelope("plan_creation.quick_change", PlanCreationQuickChangeRpcParamsSchema),
+  requestEnvelope("plan_creation.read_limits", PlanCreationReadLimitsRpcParamsSchema),
+  requestEnvelope("plan_creation.preview", PlanCreationPreviewRpcParamsSchema),
+  requestEnvelope("plan_creation.discard", PlanCreationDiscardRpcParamsSchema),
+  requestEnvelope("plan_creation.activate", PlanCreationActivateRpcParamsSchema),
   z
     .object({
       jsonrpc: z.literal("2.0"),
@@ -1844,13 +1815,6 @@ export const CoachOperationProgressNotificationEnvelopeSchema = z
           requestId: JsonRpcIdSchema,
           requestMethod: z.enum(["importFiles", "sync", "selfTest"]),
           event: OperationProgressEventSchema,
-        })
-        .strict(),
-      z
-        .object({
-          requestId: JsonRpcIdSchema,
-          requestMethod: z.literal("plan_creation.answer"),
-          event: PlanCreationCheckProgressSchema,
         })
         .strict(),
       z
@@ -2299,11 +2263,23 @@ export const COACH_RPC_METHOD_REGISTRY = {
     responseSchema: PlanCreationStartRpcResultSchema,
     eventSchema: NoRpcEventSchema,
   },
-  "plan_creation.answer": {
-    wireName: "plan_creation.answer",
-    requestSchema: PlanCreationAnswerRpcParamsSchema,
-    responseSchema: PlanCreationAnswerRpcResultSchema,
-    eventSchema: PlanCreationCheckProgressSchema,
+  "plan_creation.set": {
+    wireName: "plan_creation.set",
+    requestSchema: PlanCreationSetRpcParamsSchema,
+    responseSchema: PlanCreationSetRpcResultSchema,
+    eventSchema: NoRpcEventSchema,
+  },
+  "plan_creation.quick_change": {
+    wireName: "plan_creation.quick_change",
+    requestSchema: PlanCreationQuickChangeRpcParamsSchema,
+    responseSchema: PlanCreationSetRpcResultSchema,
+    eventSchema: NoRpcEventSchema,
+  },
+  "plan_creation.read_limits": {
+    wireName: "plan_creation.read_limits",
+    requestSchema: PlanCreationReadLimitsRpcParamsSchema,
+    responseSchema: PlanCreationReadLimitsRpcResultSchema,
+    eventSchema: NoRpcEventSchema,
   },
   "plan_creation.preview": {
     wireName: "plan_creation.preview",
@@ -2352,7 +2328,7 @@ export type CoachRpcNotification<K extends CoachRpcMethodName> = K extends
   | "answerCoachDecision"
   | "resumeCoachDecision"
   ? CoachTurnEventNotificationEnvelope
-  : K extends "importFiles" | "sync" | "selfTest" | "plan_creation.answer" | "plan_change.preview"
+  : K extends "importFiles" | "sync" | "selfTest" | "plan_change.preview"
     ? Omit<CoachOperationProgressNotificationEnvelope, "params"> & {
         params: {
           requestId: CoachOperationProgressNotificationEnvelope["params"]["requestId"];

@@ -14,6 +14,7 @@ type Harness = Awaited<ReturnType<typeof harness>>;
 
 const TODAY = 19980902;
 const KEEP_EASY = { start: "1998-09-03", end: "1998-09-09" };
+const START = "1998-09-02";
 
 async function version(test: Harness, planId: string): Promise<number> {
   const plan = await test.store.get("SELECT version FROM planning_plan WHERE plan_id=?", [planId]);
@@ -31,7 +32,7 @@ async function read(test: Harness) {
 }
 
 async function sentToday(test: Harness) {
-  const { planId } = await test.activate();
+  const { planId } = await test.activate("fixed", START);
   await test.approve(planId);
   await test.drain.kick();
   const event = test.calendar.events.find((entry) => entry.dateKey === TODAY);
@@ -267,7 +268,7 @@ describe("Life happened on today's workout", () => {
 
   it("sends today's ride back to this week's pool in a Flexible Plan and Undo brings it back", async () => {
     const test = await harness();
-    const { planId } = await test.activate("flexible");
+    const { planId } = await test.activate("flexible", START);
     await test.approve(planId);
     const choice = (await test.creation["plan.list"]({})).active?.todayChoice?.eligible[0];
     if (choice === undefined) throw new Error("Expected a pool workout to choose");
@@ -419,7 +420,7 @@ describe("Keep it easy until I feel better", () => {
     expect(await hardDays(test, sent.planId)).toEqual([
       "19980904 Endurance ride",
       "19980905 Long ride",
-      "19980907 Easy ride",
+      "19980907 Endurance ride",
       "19980909 Easy ride",
     ]);
     const plan = await read(test);
@@ -431,7 +432,6 @@ describe("Keep it easy until I feel better", () => {
     expect(plan.lifeHappened?.applied?.keepEasyOffer).toBeNull();
     expect(plan.wasPlanned.map((entry) => `${entry.dateKey} ${entry.name}`)).toEqual([
       "19980902 Controlled effort",
-      "19980907 Controlled effort",
       "19980909 Controlled effort",
     ]);
   });
@@ -464,7 +464,7 @@ describe("Keep it easy until I feel better", () => {
     expect(await hardDays(test, sent.planId)).toEqual([
       "19980904 Endurance ride",
       "19980905 Long ride",
-      "19980907 Easy ride",
+      "19980907 Endurance ride",
       "19980909 Controlled effort",
     ]);
     expect((await read(test)).keepingEasy).toBeNull();
@@ -498,7 +498,7 @@ describe("which Life happened options today's workout gets", () => {
     patch: Partial<{ kind: "event" | "ftp-test" | "endurance"; minutes: number }>,
   ) {
     const test = await harness();
-    const { draft } = await test.activate();
+    const { draft } = await test.activate("fixed", START);
     if (draft === null) throw new Error("Expected a Draft");
     const today = draft.weeks
       .flatMap((week) => week.workouts)

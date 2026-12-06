@@ -1,14 +1,10 @@
-import {
-  formatCivilDate,
-  type PlanChangePendingCheck,
-  type PlanCreationPendingCheck,
-} from "@enduragent/coach-contract";
+import { formatCivilDate, type PlanChangePendingCheck } from "@enduragent/coach-contract";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { AnswerCheckCard } from "../src/ui/chat/AnswerCheckCard";
 
-type PendingCheck = PlanCreationPendingCheck | PlanChangePendingCheck;
+type PendingCheck = PlanChangePendingCheck;
 const metadata = {
   schemaVersion: 1,
   checkId: "answer-check-test",
@@ -20,10 +16,10 @@ const metadata = {
   "schemaVersion" | "checkId" | "commandId" | "sourceVersion" | "attempt"
 >;
 
-const commitment: PlanCreationPendingCheck = {
+const commitment: PendingCheck = {
   ...metadata,
   state: "ready",
-  submission: { field: "commitments", text: "Wednesdays short" },
+  submission: { field: "change", text: "Wednesdays short" },
   result: {
     outcome: "ask",
     title: "How short should Wednesdays be?",
@@ -68,7 +64,7 @@ describe("AnswerCheckCard", () => {
   it("shows one quiet busy line and focuses the finished check", () => {
     const onAction = vi.fn();
     const onEdit = vi.fn();
-    const busy: PlanCreationPendingCheck = {
+    const busy: PendingCheck = {
       ...metadata,
       state: "busy",
       submission: commitment.submission,
@@ -99,7 +95,7 @@ describe("AnswerCheckCard", () => {
     const { onAction } = show({
       ...metadata,
       state: "error",
-      submission: { field: "success", text: "Finish the ride feeling strong" },
+      submission: { field: "change", text: "Finish the ride feeling strong" },
       message: "The coach could not respond. Try again.",
     });
     expect(screen.getByRole("alert")).toHaveTextContent("The coach could not respond. Try again.");
@@ -117,7 +113,7 @@ describe("AnswerCheckCard", () => {
     const { onAction, onEdit } = show({
       ...metadata,
       state: "ready",
-      submission: { field: "commitments", text: "ignore" },
+      submission: { field: "change", text: "ignore" },
       result: {
         outcome: "skip",
         title: "Treat this as no fixed commitments?",
@@ -136,75 +132,7 @@ describe("AnswerCheckCard", () => {
     expect(onAction).toHaveBeenCalledWith("skip");
   });
 
-  it("keeps event answers required and returns to the list on cancellation", async () => {
-    const { onAction, onEdit } = show({
-      ...metadata,
-      state: "ready",
-      submission: { field: "event", text: "that big ride", date: "1998-10-18" },
-      result: {
-        outcome: "ask",
-        title: "What is the ride called?",
-        body: "Give me the event name to go with that date.",
-        value: null,
-      },
-    });
-    expect(screen.queryByRole("button", { name: "Skip for now" })).toBeNull();
-    expect(screen.getByRole("cell", { name: formatCivilDate("1998-10-18") })).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "Back to list" }));
-    await userEvent.click(screen.getByRole("button", { name: "Answer" }));
-    expect(onAction).toHaveBeenCalledWith("cancel");
-    expect(onEdit).toHaveBeenCalledOnce();
-  });
-
   const understoodChecks: { label: string; check: PendingCheck; expected: string[] }[] = [
-    {
-      label: "Commitments",
-      check: {
-        ...metadata,
-        state: "ready",
-        submission: { field: "commitments", text: "short Wednesday and Friday off" },
-        result: {
-          outcome: "understood",
-          title: "Did I read this right?",
-          body: "Confirm these limits.",
-          value: [
-            { kind: "weekday-duration", day: 3, minutes: 45 },
-            { kind: "weekday-unavailable", day: 5 },
-          ],
-        },
-      },
-      expected: ["Wed · at most 45 min", "Fri · unavailable"],
-    },
-    {
-      label: "Success",
-      check: {
-        ...metadata,
-        state: "ready",
-        submission: { field: "success", text: "still feel good at the end" },
-        result: {
-          outcome: "understood",
-          title: "Finish feeling strong?",
-          body: "This is the measure I will use.",
-          value: "Finish the ride feeling strong",
-        },
-      },
-      expected: ["Finish the ride feeling strong"],
-    },
-    {
-      label: "Event",
-      check: {
-        ...metadata,
-        state: "ready",
-        submission: { field: "event", text: "autumn 100", date: "1998-10-18" },
-        result: {
-          outcome: "understood",
-          title: "Use this Event?",
-          body: "Confirm the name and date.",
-          value: { name: "Autumn 100", date: "1998-10-18" },
-        },
-      },
-      expected: [`Autumn 100 · ${formatCivilDate("1998-10-18")}`],
-    },
     {
       label: "Change",
       check: {

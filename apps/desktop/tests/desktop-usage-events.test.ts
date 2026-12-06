@@ -314,6 +314,8 @@ describe("desktop usage events contract", () => {
       intervals_connected: true,
       message_sent: true,
       plan_created: true,
+      plan_creation_step_reached: true,
+      plan_creation_week_accepted: true,
       change_set_decided: true,
       life_happened_applied: true,
       life_happened_undone: true,

@@ -34,18 +34,27 @@ const draft = {
   weeks: [{ workouts: [datedWorkout, poolWorkout] }, { workouts: [] }],
 };
 
-const activationInput = (key = "1") => {
+const activationInput = (key = "1", output: object = draft) => {
   const command = stamp(`activate-${key}`, Number(key) * 10 + 2);
   const planId = id(`1${key}`);
   return {
     command,
     incumbent: null,
     creationId: id(key),
-    expectedVersion: 2,
+    expectedVersion: 1,
     activatedAt: "1998-01-01",
     todayDateKey: 19980101,
     mirrorJobId: id(`5${key}`),
     revisionId: id(`2${key}`),
+    draft: {
+      id: id(`4${key}`),
+      inputSnapshotJson: "{}",
+      inputFingerprint: "e".repeat(64),
+      outputSnapshotJson: JSON.stringify(output),
+      builderId: "cycling",
+      builderVersion: "1",
+      activationFingerprint: fingerprint,
+    },
     materialize: () => ({
       plan: {
         id: planId,
@@ -102,22 +111,6 @@ describe("Plan lifecycle repository", () => {
       creationId: id(key),
       seed: { schemaVersion: 1, eventCandidates: [] },
     });
-  const review = async (key = "1", output = draft) => {
-    await start(key);
-    await repository.recordDraft({
-      command: stamp(`preview-${key}`, Number(key) * 10 + 1),
-      creationId: id(key),
-      expectedVersion: 1,
-      draftId: id(`4${key}`),
-      inputSnapshotJson: "{}",
-      inputFingerprint: "e".repeat(64),
-      outputSnapshotJson: JSON.stringify(output),
-      builderId: "cycling",
-      builderVersion: "1",
-      activationFingerprint: fingerprint,
-    });
-  };
-
   const closeInput = () => ({
     command: stamp("close-1", 50),
     planId: id("11"),
@@ -127,7 +120,7 @@ describe("Plan lifecycle repository", () => {
     cleanupJobId: id("91"),
   });
   const activate = async () => {
-    await review();
+    await start();
     await repository.activate(activationInput());
   };
   const preview = () =>
@@ -252,7 +245,7 @@ describe("Plan lifecycle repository", () => {
     let before = await dumpStore(store);
     await expect(lifecycle.close(closeInput())).resolves.toEqual(result);
     expect(await dumpStore(store)).toBe(before);
-    await review("2");
+    await start("2");
     await repository.activate(activationInput("2"));
     before = await dumpStore(store);
     await expect(lifecycle.close({ ...closeInput(), closedAtMs: nowMs + 100 })).resolves.toEqual(
@@ -298,7 +291,7 @@ describe("Plan lifecycle repository", () => {
 
   it("releases the held cleanup of the Plan it replaced when the waiting Plan is ended", async () => {
     await activate();
-    await review("2");
+    await start("2");
     await repository.activate({
       ...activationInput("2"),
       incumbent: { planId: id("11"), version: 1 },
@@ -352,7 +345,7 @@ describe("Plan lifecycle repository", () => {
 
   it("keeps the replaced Plan's choice when the waiting Plan's End is the command it was saved for", async () => {
     await activate();
-    await review("2");
+    await start("2");
     await repository.activate({
       ...activationInput("2"),
       incumbent: { planId: id("11"), version: 1 },
@@ -449,8 +442,8 @@ describe("Plan lifecycle repository", () => {
           workouts: index === 0 ? [datedWorkout, poolWorkout] : [],
         })),
       };
-      await review("1", snapshot);
-      const input = activationInput();
+      await start();
+      const input = activationInput("1", snapshot);
       await repository.activate({
         ...input,
         materialize: () => {

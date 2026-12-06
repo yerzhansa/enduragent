@@ -32,6 +32,8 @@ export const RENDERER_USAGE_EVENTS: readonly UsageEventName[] = Object.freeze([
   "intervals_connected",
   "message_sent",
   "plan_created",
+  "plan_creation_step_reached",
+  "plan_creation_week_accepted",
   "change_set_decided",
   "life_happened_applied",
   "life_happened_undone",
