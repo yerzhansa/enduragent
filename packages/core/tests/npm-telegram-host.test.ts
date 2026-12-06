@@ -4,14 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultPairingState, saveAllowedSenders } from "../src/channels/allowed-senders.js";
+import type { UpdateNotice } from "../src/updater.js";
 import { cyclingBinary } from "./helpers/cycling-binary-fixture.js";
 
 let dataDir: string;
 let managed = false;
 const install = vi.fn();
 const getKnownTelegramChatIds = vi.fn((): string[] => []);
-const getLastNotifiedVersion = vi.fn((): string | null => null);
-const setLastNotifiedVersion = vi.fn();
+const readUpdateNotice = vi.fn((): UpdateNotice | null => null);
+const recordUpdateNotice = vi.fn();
 const checkForUpdate = vi.fn(async () => ({
   current: "2026.8.1",
   latest: "2026.8.2",
@@ -29,9 +30,9 @@ beforeEach(() => {
   install.mockReset();
   getKnownTelegramChatIds.mockReset();
   getKnownTelegramChatIds.mockReturnValue([]);
-  getLastNotifiedVersion.mockReset();
-  getLastNotifiedVersion.mockReturnValue(null);
-  setLastNotifiedVersion.mockReset();
+  readUpdateNotice.mockReset();
+  readUpdateNotice.mockReturnValue(null);
+  recordUpdateNotice.mockReset();
   checkForUpdate.mockClear();
   checkForUpdateWithDailyTelemetry.mockClear();
   vi.resetModules();
@@ -43,10 +44,10 @@ beforeEach(() => {
       checkForUpdateWithDailyTelemetry,
       getCurrentVersion: vi.fn(() => "2026.8.1"),
       getKnownTelegramChatIds,
-      getLastNotifiedVersion,
       isManagedDeploy: vi.fn(() => managed),
+      readUpdateNotice,
+      recordUpdateNotice,
       selfUpdate: install,
-      setLastNotifiedVersion,
     };
   });
   vi.doMock("../src/release-notes.js", () => ({
@@ -251,7 +252,7 @@ describe("createNpmTelegramHost", () => {
     expect(typeof notice === "string" ? notice : book.say(notice)).toContain("container image");
   });
 
-  it("records a notified version exactly once when one configured destination succeeds", async () => {
+  it("records only the chats that received the notice when one destination fails", async () => {
     saveAllowedSenders(dataDir, () => ({
       ...defaultPairingState(),
       dmPolicy: "allowlist",
@@ -274,11 +275,14 @@ describe("createNpmTelegramHost", () => {
     expect(checkForUpdateWithDailyTelemetry).toHaveBeenCalledWith("cycling-coach", dataDir);
     expect(checkForUpdate).not.toHaveBeenCalled();
     expect(sendMessage.mock.calls.map(([chatId]) => chatId)).toEqual(["73", "74"]);
-    expect(setLastNotifiedVersion).toHaveBeenCalledOnce();
-    expect(setLastNotifiedVersion).toHaveBeenCalledWith(dataDir, "2026.8.2");
+    expect(recordUpdateNotice).toHaveBeenCalledOnce();
+    expect(recordUpdateNotice).toHaveBeenCalledWith(dataDir, {
+      version: "2026.8.2",
+      notifiedChatIds: ["74"],
+    });
   });
 
-  it("does not record a notified version when every configured destination fails", async () => {
+  it("records no chat when every configured destination fails", async () => {
     saveAllowedSenders(dataDir, () => ({
       ...defaultPairingState(),
       dmPolicy: "allowlist",
@@ -299,6 +303,6 @@ describe("createNpmTelegramHost", () => {
     );
 
     expect(sendMessage).toHaveBeenCalledTimes(2);
-    expect(setLastNotifiedVersion).not.toHaveBeenCalled();
+    expect(recordUpdateNotice).not.toHaveBeenCalled();
   });
 });

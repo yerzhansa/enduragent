@@ -162,6 +162,7 @@ describe("wrapFetchWithSignal", () => {
 describe("shared request bucket", () => {
   it("two chat clients share one process-wide bucket (burst 30, refill 10 req/s)", async () => {
     vi.useFakeTimers();
+    resetSharedRequestBucketForTests();
     mockAbortSignalTimeout();
 
     const stubA = stub500();
@@ -218,6 +219,24 @@ describe("shared request bucket", () => {
     controller.abort();
     await expect(queued).rejects.toThrow();
     expect(base).toHaveBeenCalledTimes(30);
+  });
+
+  it("keeps refilling after the wall clock jumps backward", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "performance", "setTimeout", "clearTimeout"] });
+    resetSharedRequestBucketForTests();
+    const base = vi.fn(async () => new Response("ok"));
+    const wrapped = wrapFetchWithSharedBucket(base as unknown as typeof globalThis.fetch);
+    await Promise.all(Array.from({ length: 30 }, () => wrapped("https://example.test/")));
+
+    vi.setSystemTime(Date.now() - 60 * 60_000);
+    let sent = false;
+    void wrapped("https://example.test/").then(() => {
+      sent = true;
+    });
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    expect(sent).toBe(true);
+    expect(base).toHaveBeenCalledTimes(31);
   });
 
   it("rejects immediately when the signal is already aborted", async () => {

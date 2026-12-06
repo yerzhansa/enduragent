@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { LanguageTag } from "@enduragent/coach-contract";
 import { describeLanguage } from "@enduragent/i18n";
 import { createPhrasebook } from "@enduragent/i18n/messages";
+import { syncRaces } from "../helpers/plan-creation-sources.js";
 import { draftCard, launchFlow, stepCard } from "../helpers/plan-creation-flow.js";
 
 const WIDTH = 760;
@@ -247,6 +248,152 @@ for (const tag of ["en", "pl"] as const) {
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await expectReachable(page.locator("#message"), "the composer");
+    } finally {
+      await scenario.finish();
+    }
+  });
+}
+
+for (const tag of ["en", "pl"] as const) {
+  test(`fits the race list, flexible week, Limits states, empty Draft and FTP alert in a ${WIDTH} px window, in ${tag}`, async ({
+    playwright,
+  }, testInfo) => {
+    test.setTimeout(240_000);
+    const scenario = await launchFlow(playwright, testInfo, async (backend) => {
+      await backend.syncFtp();
+      await backend.landIcuEstimates([19980104], 276);
+      syncRaces(backend, [
+        {
+          id: 51,
+          name: "Valley Gran Fondo",
+          start_date_local: "1998-04-19T08:00:00",
+          category: "RACE_A",
+        },
+        {
+          id: 52,
+          name: "Spring Classic",
+          start_date_local: "1998-03-01T09:00:00",
+          category: "RACE_B",
+        },
+        {
+          id: 53,
+          name: "Winter Crit",
+          start_date_local: "1998-02-01T10:00:00",
+          category: "RACE_C",
+        },
+      ]);
+    });
+    try {
+      const { page, backend } = scenario;
+      await scenario.fixture.setViewport(WIDTH, HEIGHT);
+      expect(await page.evaluate(() => window.innerWidth)).toBe(WIDTH);
+      const say = (await speak(page, tag)).say;
+      await page
+        .getByRole("navigation", { name: say("sidebar.navigation") })
+        .getByRole("button", { name: say("sidebar.views.chat"), exact: true })
+        .click();
+      await page.locator("#message").fill("/plan");
+      await page.locator("#message").press("Enter");
+
+      const goal = stepCard(page, "goal");
+      await expect(goal.locator('[data-parity="goal.race"]')).toHaveCount(3);
+      await expectFits(goal, "the Goal step with an A, a B and a C race");
+      await snap(page, `goal-races-${tag}`);
+      await backend.seedUsualWeekHistory();
+      await goal
+        .getByRole("button", {
+          name: new RegExp(`^${say("chat.planCreation.focus.general")}`, "u"),
+        })
+        .click();
+
+      const week = stepCard(page, "week");
+      const flexible = week.getByRole("checkbox", { name: say("chat.planCreation.week.flexible") });
+      await flexible.check();
+      await expect(week.locator('[data-parity="week.days"]')).toHaveCount(0);
+      await expectFits(week, "the Week step set to flexible");
+      await snap(page, `week-flexible-${tag}`);
+      await flexible.uncheck();
+      await week
+        .getByRole("button", { name: say("chat.planCreation.week.looksRight"), exact: true })
+        .click();
+
+      const limits = stepCard(page, "limits");
+      const field = limits.getByLabel(say("chat.planCreation.limits.field"));
+      backend.checker.understandLimits("No riding at all for now", {
+        rules: [{ kind: "no-training" }],
+        unmatched: [],
+      });
+      backend.checker.failures = 1;
+      await field.fill("No riding at all for now");
+      await field.press("Enter");
+      await expect(limits.getByRole("alert")).toBeVisible();
+      await expectFits(limits, "the Limits step with a read failure");
+      await snap(page, `limits-read-failed-${tag}`);
+      await limits
+        .getByRole("button", { name: say("chat.planCreation.limits.add"), exact: true })
+        .click();
+      await expect(limits.getByRole("listitem")).toHaveCount(1);
+      const summary = page.locator('[data-parity="limits.draft-summary"]');
+      await expect(summary).toContainText(say("chat.planCreation.feedback.workoutsUnavailable"));
+      await expectFits(summary, "the Limits summary with no workouts");
+      await limits
+        .getByRole("button", { name: say("chat.planCreation.continue"), exact: true })
+        .click();
+
+      const draft = draftCard(page);
+      await expect(draft.getByRole("heading", { level: 2 })).toHaveText(
+        say("chat.planCreation.draft.noWorkoutsTitle"),
+      );
+      await expectFits(draft, "a Draft with no workouts");
+      await snap(page, `draft-no-workouts-${tag}`);
+
+      await page
+        .locator('[data-parity="draft.answer.limits"]')
+        .getByRole("button", { name: say("chat.planCreation.rows.change"), exact: true })
+        .click();
+      await limits.locator('[data-parity="limits.chip"]').getByRole("button").click();
+      const restrictions =
+        "Sore knee, no hard efforts until 20 January, no riding 24 to 27 January, and rides up to 90 minutes";
+      backend.checker.understandLimits(restrictions, {
+        rules: [
+          { kind: "no-hard-training", end: "1998-01-20" },
+          { kind: "no-training", start: "1998-01-24", end: "1998-01-27" },
+          { kind: "max-duration", minutes: 90 },
+        ],
+        unmatched: [],
+      });
+      await field.fill(restrictions);
+      await field.press("Enter");
+      await expect(limits.getByRole("listitem")).toHaveCount(3);
+      await expectFits(limits, "the Limits step with three Training Restrictions");
+      await snap(page, `limits-restrictions-${tag}`);
+      await limits
+        .getByRole("button", { name: say("chat.planCreation.continue"), exact: true })
+        .click();
+
+      await expect(
+        draft.getByRole("group", { name: say("chat.planCreation.chip.group") }),
+      ).toBeVisible();
+      await draft.locator('[data-parity="draft.chip.ftp"]').click();
+      const popover = page.getByRole("dialog");
+      await popover.getByRole("radio", { name: say("chat.planCreation.chip.ftpTyped") }).click();
+      const watts = popover.getByRole("textbox", { name: say("chat.planCreation.chip.ftpWatts") });
+      await watts.fill("40");
+      await watts.press("Enter");
+      await expect(popover.getByRole("alert")).toBeVisible();
+      await expectFits(popover, "the FTP popover with its alert");
+      await snap(page, `draft-ftp-alert-${tag}`);
+      await page.keyboard.press("Escape");
+      await expect(popover).toHaveCount(0);
+
+      await draft
+        .getByRole("button", {
+          name: say("chat.planCreation.weeks.showAll", { count: 8, weeks: "8" }),
+        })
+        .click();
+      await expect(draft.locator('[data-parity="draft.week"]')).toHaveCount(8);
+      await expectFits(draft, "the Draft with every week shown");
+      await snap(page, `draft-all-weeks-${tag}`);
     } finally {
       await scenario.finish();
     }

@@ -67,8 +67,7 @@ async function probe(
 function applyProbe(key: string, outcome: ProbeOutcome): void {
   if (outcome === "rejected") {
     markRejected(key);
-  } else if (outcome === "accepted") {
-    clearRejected(key);
+  } else if (outcome === "accepted" && !rejectedCredentials.has(key)) {
     probeCooldownUntil.set(key, Date.now() + INTERVALS_CREDENTIAL_PROBE_COOLDOWN_MS);
   }
 }

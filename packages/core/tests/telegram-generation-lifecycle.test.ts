@@ -898,7 +898,7 @@ describe("Telegram polling generation release", () => {
       allowFrom: ["12345"],
       primaryOperator: "12345",
     }));
-    const setLastNotifiedVersion = vi.fn();
+    const recordUpdateNotice = vi.fn();
     vi.doMock("../src/updater.js", async () => {
       const real = await vi.importActual<typeof import("../src/updater.js")>("../src/updater.js");
       return {
@@ -909,8 +909,8 @@ describe("Telegram polling generation release", () => {
           updateAvailable: true,
         })),
         getKnownTelegramChatIds: vi.fn(() => ["12345"]),
-        getLastNotifiedVersion: vi.fn(() => null),
-        setLastNotifiedVersion,
+        readUpdateNotice: vi.fn(() => null),
+        recordUpdateNotice,
       };
     });
     const bot = createComposingBot();
@@ -930,7 +930,7 @@ describe("Telegram polling generation release", () => {
     await notifyNpmTelegramUpdate(runtime, dataDir, cyclingBinary, createNpmCoachLanguage(dataDir));
 
     expect(bot.rawApi).toHaveBeenCalledTimes(apiCallsBeforeNotification);
-    expect(setLastNotifiedVersion).not.toHaveBeenCalled();
+    expect(recordUpdateNotice).not.toHaveBeenCalled();
     await runtime.captureDrain().wait();
   });
 

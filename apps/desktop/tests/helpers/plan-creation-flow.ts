@@ -15,6 +15,7 @@ export async function launchFlow(
   prepare: (backend: PlanCreationBackend, databasePath: string) => Promise<void> = async () =>
     undefined,
   extraEnv?: Readonly<Record<string, string>>,
+  options: Omit<NonNullable<Parameters<typeof launch>[3]>, "extraEnv"> = {},
 ): Promise<FlowScenario> {
   const scenario = await launch(
     playwright,
@@ -23,7 +24,7 @@ export async function launchFlow(
       return TODAY;
     },
     "light",
-    extraEnv === undefined ? {} : { extraEnv },
+    extraEnv === undefined ? options : { ...options, extraEnv },
   );
   const stopVideo = await recordScreencast(scenario.page.context(), scenario.page, {
     testInfo: { retry: testInfo.retry },

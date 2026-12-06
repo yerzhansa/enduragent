@@ -34,6 +34,16 @@ export function shouldRunMemoryFlush(params: {
   return params.estimatedTokens > params.tokenBudget * SOFT_THRESHOLD_RATIO;
 }
 
+export function archiveMessagesAfter(
+  pending: readonly ModelMessage[],
+  archive: readonly ModelMessage[],
+): ModelMessage[] {
+  const last = pending.at(-1);
+  if (last === undefined) return [...archive];
+  const lastKey = JSON.stringify(last);
+  return archive.slice(archive.findIndex((message) => JSON.stringify(message) === lastKey) + 1);
+}
+
 export const FLUSH_ZERO_WRITE_MIN_MESSAGES = 4;
 export const FLUSH_MAX_STEPS = 5;
 export const FLUSH_SHRINK_MIN_CHARS = 200;

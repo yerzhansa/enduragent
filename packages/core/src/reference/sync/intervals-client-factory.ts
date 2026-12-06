@@ -20,11 +20,11 @@ const BUCKET_CAPACITY = 30;
 const BUCKET_REFILL_PER_SECOND = 10;
 
 let bucketTokens = BUCKET_CAPACITY;
-let bucketLastRefillMs = Date.now();
+let bucketLastRefillMs = performance.now();
 
 export function resetSharedRequestBucketForTests(): void {
   bucketTokens = BUCKET_CAPACITY;
-  bucketLastRefillMs = Date.now();
+  bucketLastRefillMs = performance.now();
 }
 
 function abortReason(signal: AbortSignal | null | undefined): unknown {
@@ -48,7 +48,7 @@ function abortableDelay(ms: number, signal: AbortSignal | null | undefined): Pro
 async function acquireRequestToken(signal: AbortSignal | null | undefined): Promise<void> {
   for (;;) {
     if (signal?.aborted) throw abortReason(signal);
-    const now = Date.now();
+    const now = performance.now();
     const elapsedMs = now - bucketLastRefillMs;
     if (elapsedMs > 0) {
       bucketTokens = Math.min(

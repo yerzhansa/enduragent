@@ -270,6 +270,13 @@ describe("plan creation usual week step", () => {
     expect(actions.setPlanCreation).toHaveBeenCalledWith({ key: "week", value: HISTORY_WEEK });
   });
 
+  it("names a longest ride under an hour in minutes", () => {
+    const model = planCreationCard("week");
+    const history = { ...model.week.history!, longestRideSeconds: 2_700 };
+    show({ ...model, week: { ...model.week, history } });
+    expect(screen.getByText("Your longest ride in those weeks was 45 min.")).toBeVisible();
+  });
+
   it("marks a changed week as the athlete's and hides ride days when they change", async () => {
     const user = show(planCreationCard("week"));
     const hours = screen.getByRole("group", { name: "Hours a week" });
@@ -440,6 +447,21 @@ describe("plan creation limits step", () => {
     expect(actions.confirmPlanCreationLimits).toHaveBeenCalledOnce();
   });
 
+  it("names a limit under an hour in minutes in its chip", () => {
+    const rules: PlanCreationLimitRule[] = [
+      { kind: "max-duration", minutes: 45 },
+      { kind: "weekday-duration", day: 3, minutes: 45 },
+      { kind: "max-duration", minutes: 90 },
+    ];
+    show(planCreationCard("limits"), { planCreationLimits: editor({ rules }) });
+    const list = screen.getByRole("list", { name: "Limits in this Plan" });
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((chip) => chip.textContent),
+    ).toEqual(["Rides up to 45 min", "Up to 45 min every Wed", "Rides up to 1 h 30"]);
+  });
+
   it("says when typed limits could not be read", () => {
     show(planCreationCard("limits"), { planCreationLimits: editor({ readFailed: true }) });
     expect(screen.getByRole("alert")).toHaveTextContent(
@@ -487,6 +509,17 @@ describe("plan creation Draft", () => {
     await user.click(within(draft).getByRole("button", { name: "Discard" }));
     expect(actions.openPlanCreationDiscard).toHaveBeenCalledOnce();
     expect(composer()).toBeEnabled();
+  });
+
+  it("names a limit under an hour in minutes in its answers", () => {
+    const rules: PlanCreationLimitRule[] = [
+      { kind: "weekday-duration", day: 3, minutes: 45 },
+      { kind: "max-duration", minutes: 90, end: "1998-12-20" },
+    ];
+    show(planCreationCard("draft", { limits: { rules } }));
+    expect(screen.getByRole("article", { name: "Your answers" })).toHaveTextContent(
+      "Up to 45 min every Wed and Rides up to 1 h 30 until Sun 20 Dec",
+    );
   });
 
   it("offers Add for limits when none were given", async () => {

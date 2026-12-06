@@ -148,6 +148,7 @@ export function createPlanCreationFlow(deps: PlanCreationFlowDeps): PlanCreation
   let editing: PlanCreationEditableStep | null = null;
   let limits: PlanCreationLimitsEditor | null = null;
   let previewToken = 0;
+  let limitsToken = 0;
   let draftChanged = false;
   let confirmation: "discard" | "activate" | null = null;
   let activePlanKnowledge: ActivePlanKnowledge = { kind: "unknown" };
@@ -199,6 +200,7 @@ export function createPlanCreationFlow(deps: PlanCreationFlowDeps): PlanCreation
       return;
     }
     if (limits !== null) return;
+    limitsToken += 1;
     limits = {
       rules: model.limits?.rules ?? [],
       unmatched: [],
@@ -214,6 +216,7 @@ export function createPlanCreationFlow(deps: PlanCreationFlowDeps): PlanCreation
     settledKey?: PlanCreationSetInput["key"],
   ) => {
     const previous = model;
+    startCommandId = null;
     if (next === null) {
       model = null;
       editing = null;
@@ -275,6 +278,7 @@ export function createPlanCreationFlow(deps: PlanCreationFlowDeps): PlanCreation
           install(result.planCreation, command.kind === "set" ? command.input.key : undefined);
         } else {
           if (result.planCreation !== null) install(result.planCreation);
+          queued.length = 0;
           error = CHAT_PLAN_CREATION_FAILURE_COPY;
         }
       } catch {
@@ -372,7 +376,8 @@ export function createPlanCreationFlow(deps: PlanCreationFlowDeps): PlanCreation
     set: (input) => enqueue({ kind: "set", input }),
     quickChange: (change) => enqueue({ kind: "quick-change", change }),
     edit(step) {
-      if (!live() || model === null || confirmation !== null) return;
+      if (!live() || busy() || model === null || confirmation !== null || limits?.reading === true)
+        return;
       editing = step;
       limits = null;
       previewToken += 1;
@@ -382,13 +387,14 @@ export function createPlanCreationFlow(deps: PlanCreationFlowDeps): PlanCreation
     },
     async readLimits(text) {
       if (!live() || limits === null || limits.reading || !/\S/u.test(text)) return;
+      const token = limitsToken;
       limits = { ...limits, reading: true, readFailed: false };
       deps.render();
       try {
         const result = await (
           await deps.getClient()
         ).call("plan_creation.read_limits", { text: text.trim() });
-        if (!live() || limits === null) return;
+        if (!live() || limits === null || limitsToken !== token) return;
         if (result.status === "read") {
           const added = result.rules.filter(
             (rule) => !limits?.rules.some((existing) => sameRule(existing, rule)),
@@ -404,7 +410,7 @@ export function createPlanCreationFlow(deps: PlanCreationFlowDeps): PlanCreation
           limits = { ...limits, reading: false, readFailed: true };
         }
       } catch {
-        if (!live() || limits === null) return;
+        if (!live() || limits === null || limitsToken !== token) return;
         limits = { ...limits, reading: false, readFailed: true };
       }
       deps.render();
@@ -423,7 +429,15 @@ export function createPlanCreationFlow(deps: PlanCreationFlowDeps): PlanCreation
       });
     },
     openDiscard() {
-      if (!live() || busy() || !loaded || model === null || confirmation !== null) return;
+      if (
+        !live() ||
+        busy() ||
+        !loaded ||
+        model === null ||
+        confirmation !== null ||
+        limits?.reading === true
+      )
+        return;
       confirmation = "discard";
       error = null;
       notice = null;
@@ -500,7 +514,9 @@ export function createPlanCreationFlow(deps: PlanCreationFlowDeps): PlanCreation
         if (!live() || activePlanKnowledge !== knowledge) return;
         activePlanKnowledge =
           active === null ? { kind: "none" } : { kind: "active", name: active.name };
-        confirmation = "activate";
+        if (model?.draft?.weeks.some((week) => week.workouts.length > 0) === true) {
+          confirmation = "activate";
+        }
       } catch {
         if (!live() || activePlanKnowledge !== knowledge) return;
         error = PLAN_CREATION_PLAN_READ_FAILED_COPY;

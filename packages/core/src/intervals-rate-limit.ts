@@ -46,7 +46,10 @@ export function respectIntervalsRetryAfter(
       if (waitMs > 0) {
         blockedUntil.set(
           key,
-          performance.now() + Math.min(waitMs, INTERVALS_MAX_RATE_LIMIT_BACKOFF_MS),
+          Math.max(
+            blockedUntil.get(key) ?? 0,
+            performance.now() + Math.min(waitMs, INTERVALS_MAX_RATE_LIMIT_BACKOFF_MS),
+          ),
         );
       }
     }

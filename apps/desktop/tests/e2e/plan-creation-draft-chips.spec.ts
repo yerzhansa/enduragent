@@ -96,7 +96,11 @@ test.describe("Plan creation's Draft chips", () => {
 
       popover = await openChip(page, /^Longest 3 h/u);
       await popover.getByRole("button", { name: "Shorter", exact: true }).click();
-      await expect(draftChip(page, /^Longest 3 h/u)).toHaveCount(0);
+      await expect(draftChip(page, /^Longest 2 h 30$/u)).toBeVisible();
+      await expect(draftChip(page, /^Longest 3 h$/u), "the old longest ride is gone").toHaveCount(
+        0,
+      );
+      await expect(draftChip(page, /./u), "the Draft keeps all five chips").toHaveCount(5);
       expect((await card(scenario)).week.value).toMatchObject({ longestWorkoutHours: 2.5 });
       await undo(popover, "Back to 3 h");
       await expect(draftChip(page, /^Longest 3 h/u)).toBeVisible();

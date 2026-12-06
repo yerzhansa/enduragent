@@ -1,5 +1,4 @@
 import {
-  PlanCreationDraftSchema,
   lifeHappenedRule,
   type LifeHappenedIntent,
   type LifeHappenedRule,
@@ -34,6 +33,10 @@ const UNAVAILABLE: PlanCalendarRpcResult = {
   reason: "life-happened-unavailable",
 };
 const UPDATED: PlanCalendarRpcResult = { status: "change-updated" };
+const MAIN_CHAT_PENDING: PlanCalendarRpcResult = {
+  status: "refused",
+  reason: "plan-change-refused",
+};
 
 type Inside =
   | { readonly kind: "done"; readonly result: PlanCalendarRpcResult }
@@ -85,6 +88,16 @@ async function tapInside(
     workoutId: today.original.id,
     rule: lifeHappenedRule(request.option),
   };
+  const changed = applyTodayChange({
+    draft: active.draft,
+    original: today.original,
+    change: todayChange(intent.rule),
+    todayDateKey,
+  });
+  if (changed.diff.length === 0) return { kind: "done", result: UNAVAILABLE };
+  const coach = await pendingCoachChange(store, request.planId);
+  const confirm = (await keptRows(store, request.planId, changed.diff, true)).length > 0;
+  if (confirm && coach !== null) return { kind: "done", result: MAIN_CHAT_PENDING };
   const repository = createPlanChangeRepository(store, {
     newId: () => deps.identity.newUlid(),
     sha256,
@@ -101,7 +114,6 @@ async function tapInside(
       hlcCounter: clock.counter,
     };
   };
-  let diff: ReturnType<typeof applyTodayChange>["diff"] = [];
   const previewCommand = await stamp("preview");
   const preview = await repository.preview({
     command: previewCommand,
@@ -109,34 +121,23 @@ async function tapInside(
     expectedVersion: active.version,
     nowMs: previewCommand.nowMs,
     changeId: deps.identity.newUlid(),
-    build({ snapshotJson }) {
-      const changed = applyTodayChange({
-        draft: PlanCreationDraftSchema.parse(JSON.parse(snapshotJson)),
-        original: today.original,
-        change: todayChange(intent.rule),
-        todayDateKey,
-      });
-      if (changed.diff.length === 0) return { status: "rejected", reason: "invalid-intent" };
-      diff = changed.diff;
-      return {
-        afterSnapshotJson: canonicalJson(changed.after),
-        envelope: PlanChangeEnvelopeSchema.parse({
-          title: lifeHappenedTitles[request.option],
-          intent,
-          diff: changed.diff,
-          totals: changed.totals,
-          supersedes: null,
-          premises: [todayPremise(todayDateKey)],
-          confidence: "Your choice for today.",
-        }),
-      };
-    },
+    build: () => ({
+      afterSnapshotJson: canonicalJson(changed.after),
+      envelope: PlanChangeEnvelopeSchema.parse({
+        title: lifeHappenedTitles[request.option],
+        intent,
+        diff: changed.diff,
+        totals: changed.totals,
+        supersedes: null,
+        premises: [todayPremise(todayDateKey)],
+        confidence: "Your choice for today.",
+      }),
+    }),
   });
   if (preview.status !== "previewed")
     return { kind: "done", result: preview.reason === "stale-version" ? UPDATED : UNAVAILABLE };
   const { changeId } = preview.change;
-  if ((await keptRows(store, request.planId, diff, true)).length > 0)
-    return { kind: "done", result: { status: "life-happened-confirm", changeId } };
+  if (confirm) return { kind: "done", result: { status: "life-happened-confirm", changeId } };
   const applyCommand = await stamp("apply");
   const applied = await repository.apply({
     command: applyCommand,
@@ -161,6 +162,14 @@ async function tapInside(
       }),
   });
   if (applied.status !== "applied") return { kind: "done", result: UNAVAILABLE };
+  if (coach !== null)
+    await deps.changes.repropose({
+      store,
+      planId: request.planId,
+      expectedVersion: applied.version,
+      intent: coach.intent,
+      premises: coach.premises.filter((premise) => premise.id === "request"),
+    });
   return { kind: "applied", changeId, version: applied.version };
 }
 
@@ -171,16 +180,8 @@ export async function lifeHappenedTap(
   const sinceMs = deps.now();
   const todayDateKey = deps.todayDateKey();
   const before = await planWorkoutIds(deps.store, request.planId);
-  const coach = await pendingCoachChange(deps.store, request.planId);
   const inside = await deps.store.transaction(() => tapInside(deps, request, todayDateKey));
   if (inside.kind === "done") return inside.result;
-  if (coach !== null)
-    await deps.changes.repropose({
-      planId: request.planId,
-      expectedVersion: inside.version,
-      intent: coach.intent,
-      premises: coach.premises.filter((premise) => premise.id === "request"),
-    });
   const change = { planId: request.planId, changeId: inside.changeId, sinceMs, before };
   return {
     status: "life-happened-applied",

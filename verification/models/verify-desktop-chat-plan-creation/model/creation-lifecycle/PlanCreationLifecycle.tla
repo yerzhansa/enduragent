@@ -200,12 +200,10 @@ BackgroundSyncReceivesNull ==
   /\ uiFingerprint' = 0
   /\ confirmation' = "none"
   /\ discardedOnce' = TRUE
-  /\ openActivateInFlight' =
-       IF InstallNullInvalidatesOpenActivate THEN FALSE ELSE openActivateInFlight
   /\ startCmdCached' =
        IF StartClearsCommandIdOnReceiveOrDiscard THEN FALSE ELSE startCmdCached
   /\ UNCHANGED <<
-      serverFingerprint, startCmdReplayed, changeCheckPending,
+      serverFingerprint, openActivateInFlight, startCmdReplayed, changeCheckPending,
       zombieResurrected, ghostActivateOpened, slashPlanBypassedLock,
       emptyDraftActivated, driftedDraftActivated, emptyActivateTried,
       driftActivateTried, slashPlanTried
@@ -214,8 +212,10 @@ BackgroundSyncReceivesNull ==
 FinishOpenActivate ==
   /\ openActivateInFlight
   /\ openActivateInFlight' = FALSE
-  /\ confirmation' = "activate"
-  /\ ghostActivateOpened' = (uiModel = "none" \/ uiDraft /= "valid")
+  /\ IF InstallNullInvalidatesOpenActivate /\ (uiModel = "none" \/ uiDraft /= "valid")
+     THEN UNCHANGED << confirmation, ghostActivateOpened >>
+     ELSE /\ confirmation' = "activate"
+          /\ ghostActivateOpened' = (uiModel = "none" \/ uiDraft /= "valid")
   /\ UNCHANGED <<
       serverStatus, serverDraft, serverFingerprint, uiModel, uiDraft,
       uiFingerprint, startCmdCached, startCmdReplayed, changeCheckPending,

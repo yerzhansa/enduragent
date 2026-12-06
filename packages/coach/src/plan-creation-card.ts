@@ -11,6 +11,7 @@ import {
   type PlanCreationSnapshot,
 } from "@enduragent/kernel/planning";
 import { defaultStart } from "@enduragent/sport-cycling";
+import { withSyncedRaces, type SyncedRace } from "./goal-event-candidate-source.js";
 import { buildPlanCreationDraft, type PlanCreationBuildContext } from "./plan-creation-draft.js";
 import {
   goalEventDate,
@@ -24,6 +25,7 @@ import { weekEvidenceOf, type UsualWeek } from "./usual-week.js";
 export interface PlanCreationCardContext extends PlanCreationBuildContext {
   readonly usualWeek: UsualWeek;
   readonly calendarWindow: PlanCreationCardModel["calendarWindow"];
+  readonly races: readonly SyncedRace[];
 }
 
 function planWeeksTo(date: string, today: string, firstDay: number): number {
@@ -54,7 +56,7 @@ export function planCreationCard(
 ): PlanCreationCardModel {
   if (snapshot.status !== "in-progress" && snapshot.status !== "review")
     throw new TypeError("Only an unfinished Plan creation has a card.");
-  const { seed } = snapshot;
+  const seed = withSyncedRaces(snapshot.seed, context.races);
   const goal = resolveGoal(stored.goal, seed) === null ? null : stored.goal;
   const { week, limits, overrides } = stored;
   const eventDate = goalEventDate(goal, seed);
