@@ -1,3 +1,4 @@
+import { WorkoutChangeError } from "./error.js";
 import type { WorkoutChangeSets } from "./service.js";
 
 type Connection =
@@ -8,11 +9,12 @@ type Connection =
 
 export async function openWorkoutChangeSetsWhenReachable(
   open: () => Promise<WorkoutChangeSets>,
-  onUnavailable: (error: unknown) => void,
+  onUnavailable: (error: WorkoutChangeError) => void,
 ): Promise<WorkoutChangeSets> {
   try {
     return await open();
   } catch (error) {
+    if (!(error instanceof WorkoutChangeError) || error.reason !== "cannotVerify") throw error;
     onUnavailable(error);
     return reconnectingWorkoutChangeSets(open);
   }
@@ -21,17 +23,25 @@ export async function openWorkoutChangeSetsWhenReachable(
 function reconnectingWorkoutChangeSets(open: () => Promise<WorkoutChangeSets>): WorkoutChangeSets {
   let connection: Connection = { kind: "unavailable" };
   const discarded = new Set<string>();
+  const redisplayed = new Set<string>();
+
+  async function applyDiscards(service: WorkoutChangeSets): Promise<void> {
+    for (const chatId of discarded) {
+      await service.discard({ chatId });
+      discarded.delete(chatId);
+    }
+  }
 
   async function adopt(service: WorkoutChangeSets): Promise<WorkoutChangeSets> {
+    await applyDiscards(service).catch(async (error: unknown) => {
+      await service.close();
+      throw error;
+    });
     if (connection.kind === "closed") {
       await service.close();
       throw new Error("Workout approval service is closed.");
     }
     connection = { kind: "connected", service };
-    for (const chatId of discarded) {
-      await service.discard({ chatId });
-      discarded.delete(chatId);
-    }
     return service;
   }
 
@@ -58,13 +68,31 @@ function reconnectingWorkoutChangeSets(open: () => Promise<WorkoutChangeSets>): 
       readPending: async (request) => (await connect()).preparation.readPending(request),
       prepare: async (request) => {
         const service = connected();
-        if (service === undefined && request.preparation.kind === "incomplete")
+        if (service !== undefined) return service.preparation.prepare(request);
+        if (request.preparation.kind === "incomplete")
           return { kind: "incomplete", message: request.preparation.reason };
-        return (service ?? (await connect())).preparation.prepare(request);
+        return connect().then(
+          (reconnected) => reconnected.preparation.prepare(request),
+          (error: unknown) => ({
+            kind: "refused" as const,
+            message:
+              error instanceof Error
+                ? error.message
+                : "The complete proposal could not be verified.",
+          }),
+        );
       },
       settleTurn: async (request) => connected()?.preparation.settleTurn(request),
     },
-    review: async (request) => (await connected()?.review(request)) ?? null,
+    async review(request) {
+      const service = connected();
+      if (service === undefined) {
+        if (request.redisplay === true) redisplayed.add(request.chatId);
+        return null;
+      }
+      const redisplay = redisplayed.delete(request.chatId) || request.redisplay === true;
+      return service.review({ ...request, redisplay });
+    },
     acknowledgeDelivery: async (request) =>
       (await connected()?.acknowledgeDelivery(request)) ?? null,
     resolve: async (request) => (await connect()).resolve(request),

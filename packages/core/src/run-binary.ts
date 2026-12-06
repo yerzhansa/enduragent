@@ -553,7 +553,7 @@ async function runBinaryWithLanguage(
             createSubsystemLogger("workout-approvals", config.dataDir).warn(
               "workout_approvals_unavailable_at_start",
               error,
-              {},
+              { reason: error.reason },
             ),
         )
       : undefined;

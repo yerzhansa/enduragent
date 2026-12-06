@@ -115,6 +115,22 @@ describe("workout change sets when intervals.icu is unreachable at start", () =>
     expect(service).toBe(opened);
   });
 
+  it("still refuses to start while another process holds the approval store", async () => {
+    const dataDir = await dataDirectory();
+    const fake = calendar();
+    const holder = await openWorkoutChangeSets({ dataDir, client: fake.client, timezone: "UTC" });
+    services.push(holder);
+    const unavailable = vi.fn();
+
+    await expect(
+      openWorkoutChangeSetsWhenReachable(
+        () => openWorkoutChangeSets({ dataDir, client: fake.client, timezone: "UTC" }),
+        unavailable,
+      ),
+    ).rejects.toThrow("writer lock");
+    expect(unavailable).not.toHaveBeenCalled();
+  });
+
   it("starts while intervals.icu is down and connects on the first use after it returns", async () => {
     const dataDir = await dataDirectory();
     const fake = calendar();
@@ -161,6 +177,42 @@ describe("workout change sets when intervals.icu is unreachable at start", () =>
 
     expect(fake.accountChecks()).toBe(checksAtStart);
     expect(opens).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a complete proposal while intervals.icu is still down", async () => {
+    const dataDir = await dataDirectory();
+    const fake = calendar();
+    fake.goOffline();
+    const { service } = await start(dataDir, fake);
+
+    await expect(
+      service.preparation.prepare({
+        chatId: "chat",
+        turnId: "turn-down",
+        preparation: { kind: "complete", changes: [add] },
+      }),
+    ).resolves.toEqual({ kind: "refused", message: "The calendar account cannot be verified." });
+  });
+
+  it("shows a review that was waiting for approval before the restart once it reconnects", async () => {
+    const dataDir = await dataDirectory();
+    const fake = calendar();
+    const before = await openWorkoutChangeSets({ dataDir, client: fake.client, timezone: "UTC" });
+    await stageReview(before, "turn-before-restart");
+    const shown = await before.review({ chatId: "chat", language: "en" });
+    await before.acknowledgeDelivery({ chatId: "chat", delivery: shown!.handle!, language: "en" });
+    await before.close();
+    fake.goOffline();
+    const { service } = await start(dataDir, fake);
+
+    await expect(
+      service.review({ chatId: "chat", language: "en", redisplay: true }),
+    ).resolves.toBeNull();
+    fake.comeBack();
+    await service.preparation.readPending({ chatId: "chat" });
+
+    const review = await service.review({ chatId: "chat", language: "en" });
+    expect(review?.text).toContain("Easy ride");
   });
 
   it("applies a /start discard made during the outage once it reconnects", async () => {
