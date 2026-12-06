@@ -88,7 +88,10 @@ export function lifeHappenedToday(input: {
   if (episode !== null) {
     const { original, applied } = episode;
     if (input.completedWorkoutIds.has(original.id)) return null;
-    const open = !input.rodeToday;
+    const taken = input.draft.weeks.some((week) =>
+      week.workouts.some((workout) => workout.date === input.date && workout.id !== original.id),
+    );
+    const open = !input.rodeToday && !taken;
     return {
       date: input.date,
       draft: input.draft,
