@@ -5,11 +5,12 @@
  *
  * Mirrors:
  *   packages/engine/src/index.ts
- *     - snapshot(), runQueue(), enqueueChatMessage(), getChatQueue(), discardQueuedTurn()
+ *     - snapshot() -> reconcileChatQueue(), runQueue(), enqueueChatMessage(), getChatQueue(),
+ *       discardQueuedTurn()
  *   packages/coach/src/daemon/rpc-server.ts
  *     - invocationKey assignment for queue vs decision RPCs
  *   packages/core/src/agent/conversation-store.ts
- *     - getChatQueue() -> reconcileChatQueue()
+ *     - getChatQueue() only reads the queue; reconcileChatQueue() reconciles it
  *   packages/core/src/agent/chat-queue-store.ts
  *     - reconcile(): a claim whose turn is terminal is completed; a "claimed" claim
  *       whose turn is not terminal becomes retry-required
@@ -34,7 +35,7 @@ CONSTANTS
   EnqueueHoldsQueueAuthorityAcrossAttachmentAcceptance, \* Finding TQ-5 (FALSE in current code)
   RunQueueRefusesWhileDecisionPending,                  \* Holding guard (TRUE in current code)
   DiscardQueuedTurnAcquiresQueueAuthority,              \* Holding guard (TRUE in current code)
-  EraseHistoryLeavesLiveQueueClaimAlone                 \* Finding TQ-6 (FALSE in current code)
+  EraseHistoryLeavesLiveQueueClaimAlone                 \* Holding guard, fixed TQ-6 (TRUE in current code)
 
 VARIABLES
   queueItem,                    \* "none" | "unaccepted" | "accepted"
@@ -46,12 +47,12 @@ VARIABLES
   didReconcileCrashedClaim,     \* BOOLEAN: witness for legitimate crash reconciliation
   didCleanDiscard,              \* BOOLEAN: witness for legitimate discardQueuedTurn
   didCleanComplete,             \* BOOLEAN: witness for legitimate run completion
-  didCleanErase,                \* BOOLEAN: witness for an erase that settles a crashed run's claim
+  didCleanErase,                \* BOOLEAN: witness for an erase after a crashed run's claim was settled
   corruptedLiveClaim,           \* BOOLEAN: TQ-4 violated
   claimedUnacceptedItem,        \* BOOLEAN: TQ-5 violated
   claimedDuringPendingDecision, \* BOOLEAN: holding guard 1 violated
   discardRacedLiveRun,          \* BOOLEAN: holding guard 2 violated
-  eraseCorruptedLiveClaim       \* BOOLEAN: TQ-6 violated
+  eraseCorruptedLiveClaim       \* BOOLEAN: holding guard 3 (fixed TQ-6) violated
 
 vars == <<
   queueItem, claimStatus, claimTurnTerminal, activeRunInFlight, turnPhase, pendingDecision,
@@ -264,18 +265,31 @@ DiscardQueuedTurn ==
 
 \* Settings > Delete everything (or a dated scope). turnRunning() returns BUSY while the
 \* session lock is held, and withLock waits for it, so the erase runs only outside "locked".
-\* Under the lock, queuedMessages() -> getChatQueue() reconciles the claim; then the erase
-\* returns BUSY if items remain, or erases (removeChatQueueIfEmpty) when the queue is empty.
+\* Under the lock, queuedMessages() reads the queue; the erase returns BUSY while an item is
+\* queued (a claimed item stays queued until completeChatQueueClaim), or erases
+\* (removeChatQueueIfEmpty) when the queue is empty.
+\*   EraseHistoryLeavesLiveQueueClaimAlone = TRUE: getChatQueue() only reads, so a BUSY erase
+\*     changes nothing (a stutter step, left out) and an erase runs only on an empty queue.
+\*     A crashed run's claim is settled first by the getChatQueue RPC (GetChatQueueReconcile).
+\*   FALSE (TQ-6 before the fix): getChatQueue() reconciled the claim first, settling or
+\*     failing a live run's claim outside withQueueAuthority.
 EraseHistory ==
   /\ turnPhase # "locked"
-  /\ (EraseHistoryLeavesLiveQueueClaimAlone => ~activeRunInFlight)
-  /\ claimStatus' = ReconciledClaim
-  /\ queueItem' = ReconciledItem
-  /\ claimTurnTerminal' = (claimTurnTerminal /\ ReconciledClaim # "none")
-  /\ eraseCorruptedLiveClaim' = (eraseCorruptedLiveClaim \/ (activeRunInFlight /\ ReconcileChangesClaim))
-  /\ didReconcileCrashedClaim' = (didReconcileCrashedClaim \/ (~activeRunInFlight /\ ReconcileChangesClaim))
-  /\ didCleanErase' = (didCleanErase \/
-                        (~activeRunInFlight /\ ReconcileChangesClaim /\ ReconciledItem = "none"))
+  /\ IF EraseHistoryLeavesLiveQueueClaimAlone
+       THEN /\ queueItem = "none"
+            /\ claimStatus = "none"
+            /\ didCleanErase' = (didCleanErase \/ didReconcileCrashedClaim)
+            /\ UNCHANGED <<queueItem, claimStatus, claimTurnTerminal, eraseCorruptedLiveClaim,
+                           didReconcileCrashedClaim>>
+       ELSE /\ claimStatus' = ReconciledClaim
+            /\ queueItem' = ReconciledItem
+            /\ claimTurnTerminal' = (claimTurnTerminal /\ ReconciledClaim # "none")
+            /\ eraseCorruptedLiveClaim' =
+                 (eraseCorruptedLiveClaim \/ (activeRunInFlight /\ ReconcileChangesClaim))
+            /\ didReconcileCrashedClaim' =
+                 (didReconcileCrashedClaim \/ (~activeRunInFlight /\ ReconcileChangesClaim))
+            /\ didCleanErase' = (didCleanErase \/
+                                 (~activeRunInFlight /\ ReconcileChangesClaim /\ ReconciledItem = "none"))
   /\ UNCHANGED <<activeRunInFlight, turnPhase, pendingDecision, didCleanDiscard,
                  didCleanComplete, corruptedLiveClaim, claimedUnacceptedItem,
                  claimedDuringPendingDecision, discardRacedLiveRun>>
@@ -302,11 +316,11 @@ Spec == Init /\ [][Next]_vars
 \* --- Holding invariants ---
 PendingDecisionPreventsNewQueueClaim == ~claimedDuringPendingDecision
 DiscardNeverRacesActiveClaim == ~discardRacedLiveRun
+EraseHistoryNeverCorruptsLiveClaim == ~eraseCorruptedLiveClaim
 
 \* --- Finding invariants ---
 GetChatQueueNeverCorruptsLiveClaim == ~corruptedLiveClaim
 EnqueueNeverExposesUnacceptedAttachmentsToClaim == ~claimedUnacceptedItem
-EraseHistoryNeverCorruptsLiveClaim == ~eraseCorruptedLiveClaim
 
 \* --- Witness invariants ---
 WitnessCleanComplete == ~didCleanComplete

@@ -258,7 +258,7 @@ describe("background compaction job", () => {
       job(port, {
         run: run({ signal: controller.signal }),
         flush: async (_messages, options) => {
-          options?.onWrite?.();
+          await options?.beforeWrite?.();
           controller.abort();
           throw new Error("aborted");
         },
@@ -272,6 +272,79 @@ describe("background compaction job", () => {
     await runCompactionJob(job(port, { flush }));
     expect(flush).not.toHaveBeenCalled();
     expect(port.committed).toHaveLength(1);
+  });
+
+  it("moves the watermark to the cut before the flush's first memory write lands", async () => {
+    const port = conversation();
+    const atFirstWrite: number[] = [];
+    await runCompactionJob(
+      job(port, {
+        flush: async (_messages, options) => {
+          await options.beforeWrite();
+          atFirstWrite.push(port.flushedThroughSeq);
+          await options.beforeWrite();
+          return { steps: 1 };
+        },
+      }),
+    );
+    const [[, cut] = [0, 0]] = port.flushWindows;
+    expect(atFirstWrite).toEqual([cut]);
+  });
+
+  it("keeps the window for the next flush when the watermark refused and the flush then failed", async () => {
+    const port = conversation();
+    const advance = port.advanceFlushWatermark.bind(port);
+    let refusals = 1;
+    port.advanceFlushWatermark = async (throughSeq) => {
+      if (refusals-- > 0) throw new Error("database is locked");
+      await advance(throughSeq);
+    };
+    const controller = new AbortController();
+    const outcome = await runCompactionJob(
+      job(port, {
+        run: run({ signal: controller.signal }),
+        flush: async (_messages, options) => {
+          await options.beforeWrite().catch(() => undefined);
+          controller.abort();
+          throw new Error("aborted");
+        },
+      }),
+    );
+    expect(outcome).toEqual({ status: "aborted" });
+    expect(port.flushedThroughSeq).toBe(0);
+
+    const flush = vi.fn(async () => ({ steps: 1 }));
+    await runCompactionJob(job(port, { flush }));
+    expect(flush).toHaveBeenCalledOnce();
+  });
+
+  it("asks again for the watermark after a refusal, so a later memory write can land", async () => {
+    const port = conversation();
+    const advance = port.advanceFlushWatermark.bind(port);
+    let refusals = 1;
+    port.advanceFlushWatermark = async (throughSeq) => {
+      if (refusals-- > 0) throw new Error("database is locked");
+      await advance(throughSeq);
+    };
+    const refused: PromiseSettledResult<void>[] = [];
+    let atRetry = -1;
+    await runCompactionJob(
+      job(port, {
+        flush: async (_messages, options) => {
+          refused.push(
+            ...(await Promise.allSettled([options.beforeWrite(), options.beforeWrite()])),
+          );
+          await options.beforeWrite();
+          atRetry = port.flushedThroughSeq;
+          return { steps: 1 };
+        },
+      }),
+    );
+    const [[, cut] = [0, 0]] = port.flushWindows;
+    expect({ refused: refused.map((result) => result.status), atRetry }).toEqual({
+      refused: ["rejected", "rejected"],
+      atRetry: cut,
+    });
   });
 
   it("charges the day's budget for every provider call a flush makes", async () => {

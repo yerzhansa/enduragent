@@ -133,6 +133,7 @@ function createFlushMemoryWriteTool(
   memory: MemoryStorePort,
   sections: readonly MemorySectionSpec[],
   provenanceFor: (section: string) => SourceProvenance,
+  beforeWrite: () => Promise<void>,
   onWrite: () => void,
 ) {
   const sectionNames = sections.map((s) => s.name) as [string, ...string[]];
@@ -147,6 +148,7 @@ function createFlushMemoryWriteTool(
       }),
     ),
     execute: async (input: { section: string; content: string }) => {
+      await beforeWrite();
       memory.writeSection(input.section, input.content, "flush", provenanceFor(input.section));
       onWrite();
       return { saved: true };
@@ -191,7 +193,7 @@ export async function runMemoryFlush(params: {
   turnId?: string;
   signal?: AbortSignal;
   maxSteps?: number;
-  onWrite?: () => void;
+  beforeWrite?: () => Promise<void>;
   onStepFinish?: () => void;
 }): Promise<MemoryFlushOutcome> {
   if (params.memorySections.length === 0) {
@@ -204,6 +206,7 @@ export async function runMemoryFlush(params: {
   let ledgerAppends = 0;
   const currentMemory = renderCurrentMemory(params.memory);
   const conversationProvenance = provenanceOfMessages(params.messages);
+  const beforeWrite = async (): Promise<void> => params.beforeWrite?.();
   const beforeChars = new Map(
     params.memorySections.map((s) => [s.name, (params.memory.readSection(s.name) ?? "").length]),
   );
@@ -216,9 +219,9 @@ export async function runMemoryFlush(params: {
           conversationProvenance,
           params.memory.provenanceForSection?.(section) ?? EMPTY_PROVENANCE,
         ),
+      beforeWrite,
       () => {
         writes++;
-        params.onWrite?.();
       },
     ),
     ledger_append: createLedgerAppendTool(
@@ -227,8 +230,8 @@ export async function runMemoryFlush(params: {
       () => conversationProvenance,
       () => {
         ledgerAppends++;
-        params.onWrite?.();
       },
+      beforeWrite,
     ),
   };
 

@@ -207,7 +207,7 @@ describe("a sync on the real store runtime", () => {
           now: () => clock.now,
           timezone: () => "UTC",
           credentialRejected: () => false,
-          rideDebriefsAfterSync: async () => undefined,
+          rideDebriefs: { afterSync: async () => undefined, postKept: async () => undefined },
           enabled: true,
           closing: () => false,
         });

@@ -14,6 +14,8 @@ import { realCoachAppTest, sendToCoach } from "../helpers/real-coach-app.js";
 const TIMEZONE = "Europe/Madrid";
 const QUESTION = "Is today a rest day?";
 const REPLY = "Yes, rest today and ride tomorrow.";
+const AFTER_ERASE = "Can I ride long on Sunday?";
+const AFTER_ERASE_REPLY = "Yes, keep the first hour easy.";
 const OLD_LINE = "Here are my notes from the weekend rides.";
 const CURRENT_LINE = "The upload failed halfway.";
 const ATTACHMENTS = ["att-a01", "att-a02", "att-a03"] as const;
@@ -22,7 +24,8 @@ const today = new Intl.DateTimeFormat("en-CA", { timeZone: TIMEZONE }).format(ne
 
 const test = realCoachAppTest({
   timezone: TIMEZONE,
-  reply: (body) => (body.includes(QUESTION) ? REPLY : "null"),
+  reply: (body) =>
+    body.includes(AFTER_ERASE) ? AFTER_ERASE_REPLY : body.includes(QUESTION) ? REPLY : "null",
   prepareHome: async (athleteHome) => {
     await seedThreeConversations(athleteHome);
     await writeDailyNote(
@@ -79,7 +82,7 @@ async function openCoach(page: Page): Promise<void> {
   await expect(page.getByRole("combobox", { name: "Message your coach" })).toBeVisible();
 }
 
-test("Delete history removes old entries, their files and summaries, then everything", async ({
+test("Delete history removes old entries, their files and summaries, then everything, and the next message still reaches the coach", async ({
   app,
 }, testInfo) => {
   test.setTimeout(240_000);
@@ -151,4 +154,12 @@ test("Delete history removes old entries, their files and summaries, then everyt
   await openCoach(page);
   await expect(conversation.locator("[data-message-id]"), "the timeline is empty").toHaveCount(0);
   await shot("05-everything-timeline");
+
+  await sendToCoach(page, AFTER_ERASE);
+  await expect(
+    conversation.getByText(AFTER_ERASE_REPLY),
+    "the first message after Delete everything is sent and answered",
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(conversation.getByText(AFTER_ERASE)).toBeVisible();
+  await shot("06-first-message-after-everything");
 });

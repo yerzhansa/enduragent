@@ -121,7 +121,7 @@ export const COVERED: readonly Covered[] = [
   { file: CHAT_QUEUE_STORE, kind: "block", needle: "private read(chatId: string): StoredQueue {", models: "queue-revision-reset" },
   { file: CHAT_QUEUE_STORE, kind: "block", needle: "function emptyQueue(): StoredQueue {", models: "queue-revision-reset" },
   { file: CONTROLLER, kind: "block", needle: "async historyErased() {", models: "queue-revision-reset" },
-  { file: TURN_STATE, kind: "statement", needle: 'case "history-erased":', models: "queue-revision-reset" },
+  { file: TURN_STATE, kind: "block", needle: 'case "history-erased": {', models: "queue-revision-reset" },
 ];
 
 export const MODELS: readonly ModelSpec[] = [
@@ -340,18 +340,23 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "EraseHistoryLeavesLiveQueueClaimAlone",
-        says: "delete-history.ts deleteConversationHistory() either runs under the engine queue authority, or its queuedMessages() BUSY check reads the queue without ChatQueueStore.reconcile(); FALSE while wiring.ts queuedMessages calls getChatQueue() (which reconciles) under lockPausingWriters (session lock only)",
+        says: "delete-history.ts deleteConversationHistory() runs under the engine queue authority, or its queuedMessages() BUSY check reads the queue without reconciling it: wiring.ts queuedMessages calls getChatQueue(), conversation-store.ts getChatQueue() only returns queueStore().get(chatId), and the engine's snapshot() reconciles through reconcileChatQueue() instead",
         read: (s) => {
           const queued = s.code(s.statement(TIMELINE_WIRING, "queuedMessages: () =>"));
           const lock = s.code(s.block(TIMELINE_WIRING, "const lockPausingWriters = <T>("));
           const erase = s.code(s.block(DELETE_HISTORY, "export async function deleteConversationHistory("));
           const getQueue = s.code(s.block(CONVERSATION_STORE, "getChatQueue(chatId: string): ChatQueueSnapshot {"));
-          const reconciles =
-            /\.reconcileChatQueue\s*\(/.test(queued) ||
-            (/\.getChatQueue\s*\(/.test(queued) && /reconcileChatQueue\s*\(/.test(getQueue));
-          const busyCheckReconciles = /deps\.queuedMessages\s*\(\s*\)/.test(erase) && reconciles;
+          const snap = s.code(s.block(ENGINE, "const snapshot = async (chatId: string)"));
           const underQueueAuthority = /queueAuthority|QueueAuthority|queueRuns/.test(lock + erase);
-          return underQueueAuthority || !busyCheckReconciles;
+          const busyCheckReadsQueue =
+            /deps\.queuedMessages\s*\(\s*\)/.test(erase) &&
+            /\.getChatQueue\s*\(/.test(queued) &&
+            !/reconcile/i.test(queued);
+          const storeReadOnly =
+            !/reconcile/i.test(getQueue) &&
+            /return\s+this\.queueStore\s*\(\s*\)\s*\.get\s*\(\s*chatId\s*\)/.test(getQueue);
+          const engineReconciles = /queuePort\s*\(\s*"reconcileChatQueue"\s*\)/.test(snap);
+          return underQueueAuthority || (busyCheckReadsQueue && storeReadOnly && engineReconciles);
         },
       },
     ],
@@ -424,9 +429,8 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.EraseHistoryLeavesLiveQueueClaimAlone,
             fixedWith: { EraseHistoryLeavesLiveQueueClaimAlone: true },
-            finding: "TQ-6",
             because:
-              "delete-history.ts checks queuedMessages() under the session lock only; wiring.ts queuedMessages calls getChatQueue(), which runs ChatQueueStore.reconcile() outside withQueueAuthority while runQueue is between claim and session lock, or between turn-completed and completeChatQueueClaim.",
+              "the Delete history BUSY check reconciles the queue again: wiring.ts queuedMessages() or conversation-store.ts getChatQueue() runs ChatQueueStore.reconcile() outside withQueueAuthority while runQueue is between claim and session lock, or between turn-completed and completeChatQueueClaim (fixed TQ-6).",
           },
         ],
         breakWith: [{ EraseHistoryLeavesLiveQueueClaimAlone: false }],
@@ -449,7 +453,7 @@ export const MODELS: readonly ModelSpec[] = [
       RunQueueTakesSessionLock: "agent.chat takes the session lock (withConversationTurn)",
       RunQueueTurnRecorded: "agent.chat records turn-completed and releases the session lock",
       RunQueueClaimVanished: "completeChatQueueClaim throws because the claim is gone; requireChatQueueRetry throws too",
-      EraseHistory: "Delete history: under the session lock, queuedMessages() calls getChatQueue(), which reconciles the claim",
+      EraseHistory: "Delete history: under the session lock, queuedMessages() reads the queue (reconciling it first while getChatQueue() reconciles); BUSY while an item is queued",
     },
   },
   {
@@ -487,11 +491,22 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "RendererResyncsQueueAfterErase",
-        says: "controller.ts historyErased() refreshes the queue (refreshQueue / getChatQueue), or the history-erased reducer resets queueRevision",
+        says: "controller.ts historyErased() runs the history-erased reducer before its first await, and that reducer case drops queueRevision before any return, whatever the chat status (const { queueRevision: _, ...kept } = state first, then returns only kept-based states), so the next queue snapshot is accepted whatever its revision",
         read: (s) => {
           const erased = s.code(s.block(CONTROLLER, "async historyErased() {"));
-          const reducer = s.code(s.statement(TURN_STATE, 'case "history-erased":'));
-          return /refreshQueue\s*\(|getChatQueue/.test(erased) || /queueRevision\s*:/.test(reducer);
+          const reducer = s.code(s.block(TURN_STATE, 'case "history-erased": {'));
+          const dispatchAt = erased.search(/reduceChatState\s*\(\s*state\s*,\s*\{\s*type:\s*"history-erased"\s*\}\s*\)/);
+          const firstAwait = erased.search(/\bawait\b/);
+          const dispatchesFirst = dispatchAt !== -1 && (firstAwait === -1 || dispatchAt < firstAwait);
+          const drop = reducer.match(/const\s*\{\s*queueRevision\s*:\s*\w+\s*,\s*\.\.\.(\w+)\s*\}\s*=\s*state\s*;/);
+          if (!dispatchesFirst || drop === null) return false;
+          const before = reducer.slice(0, reducer.indexOf(drop[0]));
+          const after = reducer.slice(reducer.indexOf(drop[0]) + drop[0].length);
+          return (
+            !/\breturn\b/.test(before) &&
+            !/\.\.\.state\b|return\s+state\s*;|queueRevision/.test(after) &&
+            new RegExp(`\\b${drop[1]}\\b`).test(after)
+          );
         },
       },
     ],
@@ -505,9 +520,8 @@ export const MODELS: readonly ModelSpec[] = [
             when: (f) =>
               f.QueueSnapshotDropsOlderRevisionWhileIdle && !f.EraseKeepsQueueRevision && !f.RendererResyncsQueueAfterErase,
             fixedWith: { RendererResyncsQueueAfterErase: true },
-            finding: "TQ-7",
             because:
-              "Delete everything removes the queue file, so the daemon revision restarts at 0, but historyErased() never refreshes the queue; the next enqueue acknowledgement (revision 1) is older than the renderer's queueRevision and the queue-snapshot reducer drops it.",
+              "Delete everything removes the queue file, so the daemon revision restarts at 0, but the history-erased reducer keeps queueRevision (or historyErased() awaits before running it); the next enqueue acknowledgement (revision 1) is older than the renderer's queueRevision and the queue-snapshot reducer drops it (fixed TQ-7).",
           },
         ],
         breakWith: [
@@ -520,7 +534,7 @@ export const MODELS: readonly ModelSpec[] = [
       Initial: "Idle chat, queue revision 0",
       SendMessage: "Athlete sends a message; enqueueChatMessage commits revision + 1 and the renderer applies the acknowledgement",
       DrainQueuedMessage: "drain() runs the queued message; claim and complete commit revision + 2",
-      EraseEverything: "Delete everything removes the queue file (revision restarts at 0); historyErased() reloads timeline and decision only",
+      EraseEverything: "Delete everything removes the queue file (revision restarts at 0); historyErased() runs the history-erased reducer, then reloads timeline and decision",
     },
   },
 ];

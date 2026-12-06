@@ -214,7 +214,7 @@ export class ConversationStore implements ConversationStorePort {
 
   getChatQueue(chatId: string): ChatQueueSnapshot {
     this.recoverBeforeAccess(chatId);
-    return this.reconcileChatQueue(chatId);
+    return this.queueStore().get(chatId);
   }
 
   enqueueChatMessage(
@@ -285,6 +285,7 @@ export class ConversationStore implements ConversationStorePort {
   }
 
   reconcileChatQueue(chatId: string): ChatQueueSnapshot {
+    this.recoverBeforeAccess(chatId);
     return this.queueStore().reconcile(chatId, this.terminalTurnIds(chatId));
   }
 

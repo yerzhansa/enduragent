@@ -523,10 +523,12 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
             ...state,
             session: { ...state.session, announcement: action.announcement },
           };
-    case "history-erased":
+    case "history-erased": {
+      const { queueRevision: _erasedQueueRevision, ...kept } = state;
       return state.status !== "idle" || state.retryRequired != null || state.activeTurn?.error
-        ? state
-        : { ...state, progress: null, activeTurn: null, messages: [] };
+        ? kept
+        : { ...kept, progress: null, activeTurn: null, messages: [] };
+    }
     default:
       return assertNever(action);
   }
