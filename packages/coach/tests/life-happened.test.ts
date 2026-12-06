@@ -347,6 +347,35 @@ describe("Life happened on today's workout", () => {
     expect((await todayRows(test, planId)).map((row) => row.name)).toEqual([choice.name]);
   });
 
+  it("closes Undo and the options once another pool workout is chosen for today", async () => {
+    const test = await harness();
+    const { planId } = await test.activate("flexible", START);
+    await test.approve(planId);
+    const eligible = async () =>
+      (await test.creation["plan.list"]({})).active?.todayChoice?.eligible ?? [];
+    const [first] = await eligible();
+    if (first === undefined) throw new Error("Expected a pool workout to choose");
+    await changeOf(test, planId, { kind: "choose-workout", workoutId: first.workoutId });
+    const sent = { planId, workoutId: first.workoutId };
+    expect(await tap(test, sent, "cant-ride")).toMatchObject({
+      status: "life-happened-applied",
+    });
+    const second = (await eligible()).find((entry) => entry.workoutId !== first.workoutId);
+    if (second === undefined) throw new Error("Expected another pool workout");
+    expect(
+      await changeOf(test, planId, { kind: "choose-workout", workoutId: second.workoutId }),
+    ).toMatchObject({ status: "applied" });
+    expect(await tap(test, sent, "undo")).toEqual({
+      status: "refused",
+      reason: "life-happened-unavailable",
+    });
+    expect((await todayRows(test, planId)).map((row) => row.name)).toEqual([second.name]);
+    expect((await read(test)).lifeHappened).toMatchObject({
+      applied: { option: "cant-ride", undo: false },
+      options: [],
+    });
+  });
+
   it("refuses a workout that is not today's Plan workout", async () => {
     const test = await harness();
     const sent = await sentToday(test);
