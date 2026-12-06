@@ -635,7 +635,7 @@ describe("captureAndPersistOperator — polling handoff (ACC-4)", () => {
     const bot = makeFakeBot({
       getMe: async () => ({ is_bot: true, username: "testbot" }),
       onStart: (started) => {
-        void started.stop();
+        void (started.stop as () => Promise<void>)();
       },
       stop: async (endPolling) => {
         endPolling();
