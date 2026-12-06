@@ -11,11 +11,11 @@ Always inspect TLC results and traces with the pstack `/statechart` skill. When 
 
 ## When to run this skill
 
-Run this skill whenever a change touches any file in the **Coverage & Sync Record** below. Before editing, check `git log 57b97da77..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
+Run this skill whenever a change touches any file in the **Coverage & Sync Record** below. Before editing, check `git log 969fa646d..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
 
 ## Coverage & Sync Record
 
-**Last confirmed sync commit:** `57b97da77`
+**Last confirmed sync commit:** `969fa646d`
 
 | Model | Scope | Covered Files & Functions |
 | --- | --- | --- |
@@ -38,14 +38,14 @@ node verification/models/verify-desktop-chat-plan-changes/scripts/check.ts --con
 ```
 
 Exit codes:
-- `0`: live code facts match committed `.cfg` files, all holding guards pass, all open findings reproduce their counterexamples and hold in the fixed variant, all witnesses and broken mutants fail as expected, and fingerprints match `57b97da77`.
+- `0`: live code facts match committed `.cfg` files, all holding guards pass, all open findings reproduce their counterexamples and hold in the fixed variant, all witnesses and broken mutants fail as expected, and fingerprints match `969fa646d`.
 - `1`: a regression on a holding guard, unexpected hold/break, broken witness or mutant, `.cfg` drift, or TLC error.
 - `2`: Java or TLC (`tla2tools@1.7.4`) is missing (auto-cached in `~/.cache/enduragent-verify/`).
-- `3`: a covered function changed since `57b97da77` (re-read the code, update the model/facts, and re-confirm).
+- `3`: a covered function changed since `969fa646d` (re-read the code, update the model/facts, and re-confirm).
 
 ## Rules checked (plain English)
 
-### Open findings at `57b97da77`
+### Open findings at `969fa646d`
 
 | Finding | Rule | Plain-English Property | Harm |
 | --- | --- | --- | --- |
