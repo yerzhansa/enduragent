@@ -196,14 +196,28 @@ describe("claude-cli onboarding lane", () => {
   });
 
   it.each([
-    { state: "not-logged-in" },
-    { state: "api-key-token" },
-    { state: "absent-binary" },
-    { state: "disabled" },
-    { state: "working-area-unavailable" },
-  ] as const satisfies ReadonlyArray<{ readonly state: ClaudeCliState }>)(
+    {
+      state: "not-logged-in",
+      detail:
+        "Claude Code CLI is not signed in. In a terminal, run claude and sign in with your Claude subscription.",
+    },
+    {
+      state: "api-key-token",
+      detail:
+        "Claude Code CLI uses an API key, not a subscription. Sign in with your subscription in claude, or allow API key billing in your configuration.",
+    },
+    { state: "absent-binary", detail: claudeCliPresentation("absent-binary").detail },
+    { state: "disabled", detail: claudeCliPresentation("disabled").detail },
+    {
+      state: "working-area-unavailable",
+      detail: claudeCliPresentation("working-area-unavailable").detail,
+    },
+  ] as const satisfies ReadonlyArray<{
+    readonly state: ClaudeCliState;
+    readonly detail: string | null;
+  }>)(
     "keeps the selected lane recoverable and explains $state in place",
-    async ({ state }) => {
+    async ({ state, detail }) => {
       const user = userEvent.setup();
       const bridge = claudeBridge({ state });
       const wizard = await openLane(bridge);
@@ -213,7 +227,7 @@ describe("claude-cli onboarding lane", () => {
       await openLaneMenu(user);
 
       expect(laneItem()).not.toBeNull();
-      expect(claudeCliNoteText()).toBe(claudeCliPresentation(state).detail);
+      expect(claudeCliNoteText()).toBe(detail);
       if (state === "working-area-unavailable") {
         expect(claudeCliNoteText()).toBe(
           "Enduragent could not prepare Claude's private working area. Restart Enduragent, then choose Check again.",

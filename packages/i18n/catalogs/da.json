@@ -34,30 +34,30 @@
         "averagePower": "Gennemsnit {{power}}",
         "cancel": "Annuller",
         "change": "Skift",
-        "confirmed": "Hører til træningen {{weekday}} i træningsplanen · bekræftet af dig",
-        "extra": "Ingen træning i træningsplanen hører til denne tur, så den tæller som ekstra.",
+        "confirmed": "Hører til den planlagte træning {{weekday}} · bekræftet af dig",
+        "extra": "Ingen planlagt træning hører til denne tur, så den tæller som ekstra.",
         "failed": "Appen svarede ikke, så intet blev ændret. Prøv igen.",
-        "label": "Kobling til træning i træningsplanen",
+        "label": "Kobling til planlagt træning",
         "no": "Nej, det var noget andet",
         "noPlan": "Ingen træningsplan, så der er intet planlagt at sammenligne med.",
         "otherDay": "Det var en anden dags træning",
-        "paired": "Hører til træningen {{weekday}} i træningsplanen · koblet i intervals.icu",
+        "paired": "Hører til den planlagte træning {{weekday}} · koblet i intervals.icu",
         "pickItem": "{{day}} · {{name}}",
         "pickItemLength": "{{day}} · {{name}} · {{duration}}",
-        "pickNone": "Ingen anden træning i træningsplanen inden for tre dage af denne tur er ledig.",
-        "pickTitle": "Hvilken træning i træningsplanen var det?",
-        "planWorkout": "Træning i træningsplanen · {{day}}",
+        "pickNone": "Ingen anden planlagt træning inden for tre dage af denne tur er ledig.",
+        "pickTitle": "Hvilken planlagt træning var det?",
+        "planWorkout": "Planlagt træning · {{day}}",
         "question": "Er det {{name}} fra {{weekday}}?",
         "refused": "Koblingen for denne tur blev ændret i mellemtiden. Listen viser nu den nyeste.",
         "rideFacts": "{{distance}}, gennemsnit {{power}}",
         "rideTitle": "{{name}}, {{duration}}",
         "saving": "Gemmer dit svar…",
         "thisRide": "Denne tur",
-        "waiting": "Indtil du svarer, tæller denne tur ikke med i træningsplanen, og kalenderen viser {{weekday}} som afventende i stedet for gennemført eller ikke gennemført.",
+        "waiting": "Indtil du svarer, tæller denne tur ikke med, og kalenderen viser {{weekday}} som afventende.",
         "yes": "Ja, det er den",
         "confirmedEvent": "Hører til begivenheden {{weekday}} · bekræftet af dig",
         "pairedEvent": "Hører til begivenheden {{weekday}} · koblet i intervals.icu",
-        "planWorkoutEvent": "Træning i træningsplanen · {{day}} · Begivenhed"
+        "planWorkoutEvent": "Planlagt træning · {{day}} · Begivenhed"
       },
       "note": {
         "failed": "Noten kunne ikke gemmes. Prøv igen.",
@@ -78,7 +78,7 @@
         },
         "chart": {
           "captionByTime": "Ikke justeret efter omgange, så et stop eller en lang opvarmning forskyder linjen.",
-          "captionLaps": "Trinnene følger omgangene i din fil, så en lang opvarmning eller et stop ved et lyskryds forskyder ikke gentagelserne. For en tur uden effekt viser diagrammet i stedet din puls i forhold til de planlagte zoner.",
+          "captionLaps": "Trinnene følger dine omgange, så en lang opvarmning eller et stop forskyder ikke gentagelserne.",
           "label": "Diagram: planlagte trin skraveret, gennemført effekt som en linje.",
           "legend": "Skraveret: planlagt · linje: gennemført",
           "long": "+{{time}}",
@@ -111,7 +111,7 @@
         "line": {
           "failed": "Omgangene i din fil kunne ikke læses, så kun hele turen sammenlignes.",
           "lapsDontMatch": "Dine omgange passer ikke til de planlagte trin, så kun hele turen sammenlignes.",
-          "noHeartRateZones": "Denne tur har ingen effekt, og intervals.icu har ingen pulszoner for den, så kun dens varighed sammenlignes.",
+          "noHeartRateZones": "Uden effekt og uden pulszoner i intervals.icu sammenlignes kun turens varighed.",
           "noLaps": "Der blev ikke fundet nogen omgange i din fil, så kun hele turen sammenlignes.",
           "noPowerOrHeartRate": "Denne tur har hverken effekt eller puls, så kun dens varighed sammenlignes.",
           "noPowerOverTime": "intervals.icu har turens gennemsnitlige effekt, men ikke effekten over tid, så kun dens varighed sammenlignes.",
@@ -163,7 +163,7 @@
         "afterAnswer": "Træneren skriver sin vurdering, når du har svaret: ét svar med din egen model.",
         "failed": "Træneren kunne ikke skrive sin vurdering denne gang, så intet blev gemt.",
         "failedKeepsEarlier": "Træneren kunne ikke skrive en ny vurdering denne gang, så den tidligere bliver stående.",
-        "noFile": "Denne tur har kun en tid og en distance, uden effekt eller puls fra en fil, så træneren skriver ingen vurdering af den.",
+        "noFile": "Denne tur har ingen fil med effekt eller puls, så træneren skriver ingen vurdering.",
         "noModel": "Træneren skriver sin vurdering med din egen model, og der er ikke sat nogen op endnu. Vælg en i Indstillinger, og åbn så denne tur igen.",
         "reason": {
           "fileArrived": "Skrevet, før denne turs fil ankom.",
@@ -203,7 +203,7 @@
         "zone4Up": "Zone 4 og derover · {{time}}"
       },
       "waiting": {
-        "body": "Din cykelcomputer eller træningsapp har ikke sendt filen til intervals.icu endnu, eller også behandler intervals.icu den stadig. Gennemgangen starter af sig selv, når filen ankommer.",
+        "body": "Gennemgangen starter af sig selv, når intervals.icu har filen fra turen.",
         "checkNow": "Tjek nu",
         "lastChecked": "Sidst tjekket kl. {{time}}.",
         "lastCheckedOn": "Sidst tjekket {{date}} kl. {{time}}.",
@@ -218,7 +218,7 @@
         "chartStep": "{{watts}} W fra {{date}}",
         "chartWatts": "{{watts}} W",
         "close": "Luk",
-        "closing": "Der er én FTP: den i intervals.icu. Hvis du ændrer den dér, læser appen den ved næste synkronisering og tilføjer en linje her; der er intet at vælge. En separat indendørs-FTP, der er sat i intervals.icu, vises for indendørsture og ændres aldrig af appen.",
+        "closing": "Din FTP ligger i intervals.icu. Ændr den dér, så vises den her efter næste synkronisering.",
         "confirm": {
           "cancel": "Annuller",
           "changed": "intervals.icu viser nu {{watts}} W.",
@@ -277,19 +277,19 @@
         "open": "FTP-historik",
         "outdoorUses": "Udendørsture bruger {{watts}} W.",
         "proposal": {
-          "driftAboveBody": "eFTP har vist {{range}} siden {{date}}, 3 % eller mere over {{ftp}} W. Træneren foreslår {{watts}} W, lige under dit laveste estimat på 14 dage ({{lowest}} W). En enkelt tur starter aldrig et forslag; det gør kun en planlagt FTP-test eller 14 dage som disse.",
-          "driftAboveLapsed": "eFTP fra intervals.icu lå 3 % eller mere over {{ftp}} W i 14 dage. Træneren foreslår {{watts}} W. En enkelt tur starter aldrig et forslag; det gør kun en planlagt FTP-test eller 14 dage som disse.",
-          "driftAboveLapsedRide": "eFTP fra intervals.icu lå 3 % eller mere over {{ftp}} W i 14 dage. {{ride}} Træneren foreslår {{watts}} W. En enkelt tur starter aldrig et forslag; det gør kun en planlagt FTP-test eller 14 dage som disse.",
-          "driftAboveRideBody": "eFTP har vist {{range}} siden {{date}}, 3 % eller mere over {{ftp}} W. {{ride}} Træneren foreslår {{watts}} W, lige under dit laveste estimat på 14 dage ({{lowest}} W). En enkelt tur starter aldrig et forslag; det gør kun en planlagt FTP-test eller 14 dage som disse.",
+          "driftAboveBody": "eFTP har vist {{range}} siden {{date}}, 3 % eller mere over {{ftp}} W. Træneren foreslår {{watts}} W, lige under dit laveste estimat ({{lowest}} W).",
+          "driftAboveLapsed": "eFTP fra intervals.icu lå 3 % eller mere over {{ftp}} W i 14 dage. Træneren foreslår {{watts}} W.",
+          "driftAboveLapsedRide": "eFTP fra intervals.icu lå 3 % eller mere over {{ftp}} W i 14 dage. {{ride}} Træneren foreslår {{watts}} W.",
+          "driftAboveRideBody": "eFTP har vist {{range}} siden {{date}}, 3 % eller mere over {{ftp}} W. {{ride}} Træneren foreslår {{watts}} W, lige under dit laveste estimat ({{lowest}} W).",
           "driftAboveTitle": "Estimatet fra intervals.icu har ligget over din FTP i 14 dage",
-          "driftBelowBody": "eFTP har vist {{range}} siden {{date}}, 3 % eller mere under {{ftp}} W. Træneren foreslår {{watts}} W, lige under dit laveste estimat på 14 dage ({{lowest}} W). En enkelt tur starter aldrig et forslag; det gør kun en planlagt FTP-test eller 14 dage som disse.",
-          "driftBelowLapsed": "eFTP fra intervals.icu lå 3 % eller mere under {{ftp}} W i 14 dage. Træneren foreslår {{watts}} W. En enkelt tur starter aldrig et forslag; det gør kun en planlagt FTP-test eller 14 dage som disse.",
-          "driftBelowLapsedRide": "eFTP fra intervals.icu lå 3 % eller mere under {{ftp}} W i 14 dage. {{ride}} Træneren foreslår {{watts}} W. En enkelt tur starter aldrig et forslag; det gør kun en planlagt FTP-test eller 14 dage som disse.",
-          "driftBelowRideBody": "eFTP har vist {{range}} siden {{date}}, 3 % eller mere under {{ftp}} W. {{ride}} Træneren foreslår {{watts}} W, lige under dit laveste estimat på 14 dage ({{lowest}} W). En enkelt tur starter aldrig et forslag; det gør kun en planlagt FTP-test eller 14 dage som disse.",
+          "driftBelowBody": "eFTP har vist {{range}} siden {{date}}, 3 % eller mere under {{ftp}} W. Træneren foreslår {{watts}} W, lige under dit laveste estimat ({{lowest}} W).",
+          "driftBelowLapsed": "eFTP fra intervals.icu lå 3 % eller mere under {{ftp}} W i 14 dage. Træneren foreslår {{watts}} W.",
+          "driftBelowLapsedRide": "eFTP fra intervals.icu lå 3 % eller mere under {{ftp}} W i 14 dage. {{ride}} Træneren foreslår {{watts}} W.",
+          "driftBelowRideBody": "eFTP har vist {{range}} siden {{date}}, 3 % eller mere under {{ftp}} W. {{ride}} Træneren foreslår {{watts}} W, lige under dit laveste estimat ({{lowest}} W).",
           "driftBelowTitle": "Estimatet fra intervals.icu har ligget under din FTP i 14 dage",
-          "effectDown": "»Brug {{watts}} W« skriver værdien i dine intervals.icu-indstillinger efter én bekræftelse mere. Alle målværdier, også dem der allerede ligger der, falder af sig selv med ca. {{percent}} %. Det gælder fra i dag: tidligere ture og tidligere gennemgange beholder den FTP, de brugte. Efter »Behold« venter træneren 4 uger med at foreslå ud fra estimatet igen; en planlagt FTP-test besvares altid.",
-          "effectNoFtp": "»Brug {{watts}} W« skriver værdien i dine intervals.icu-indstillinger efter én bekræftelse mere. Det gælder fra i dag: tidligere ture og tidligere gennemgange beholder den FTP, de brugte. Efter »Behold« venter træneren 4 uger med at foreslå ud fra estimatet igen; en planlagt FTP-test besvares altid.",
-          "effectUp": "»Brug {{watts}} W« skriver værdien i dine intervals.icu-indstillinger efter én bekræftelse mere. Alle målværdier, også dem der allerede ligger der, stiger af sig selv med ca. {{percent}} %. Det gælder fra i dag: tidligere ture og tidligere gennemgange beholder den FTP, de brugte. Efter »Behold« venter træneren 4 uger med at foreslå ud fra estimatet igen; en planlagt FTP-test besvares altid.",
+          "effectDown": "Alle målværdier i dine træninger falder ca. {{percent}} % fra i dag. Tidligere ture og gennemgange beholder deres FTP.",
+          "effectNoFtp": "Den nye FTP gælder fra i dag. Tidligere ture og gennemgange beholder deres FTP.",
+          "effectUp": "Alle målværdier i dine træninger stiger ca. {{percent}} % fra i dag. Tidligere ture og gennemgange beholder deres FTP.",
           "keep": "Behold {{watts}} W",
           "keepNone": "Ikke nu",
           "label": "Trænerens FTP-forslag",
@@ -300,11 +300,13 @@
           "rideHeld": "I {{workout}} {{date}} holdt du {{range}}.",
           "rideHeldLevel": "I {{workout}} {{date}} holdt du {{range}} med stabil puls.",
           "tag": "Foreslået af træneren · {{date}}",
-          "testBestBody": "I din planlagte 20-minutterstest {{date}} holdt du {{best}} W i de bedste 20 minutter. Træneren foreslår {{watts}} W, 95 % af det. En enkelt tur starter aldrig et forslag; det gør kun en planlagt FTP-test eller 14 dage med estimatet fra intervals.icu.",
-          "testBody": "Din planlagte 20-minutterstest {{date}} sætter din FTP til {{watts}} W, 95 % af de bedste 20 minutter. En enkelt tur starter aldrig et forslag; det gør kun en planlagt FTP-test eller 14 dage med estimatet fra intervals.icu.",
+          "testBestBody": "I din planlagte 20-minutterstest {{date}} holdt du {{best}} W i de bedste 20 minutter. Træneren foreslår {{watts}} W, 95 % af det.",
+          "testBody": "Din planlagte 20-minutterstest {{date}} sætter din FTP til {{watts}} W, 95 % af de bedste 20 minutter.",
           "testRequest": "Vil du tilføje en 20-minutters FTP-test til min træningsplan, så vi kan tjekke min FTP?",
           "testTitle": "Din 20-minutterstest peger på {{watts}} W",
-          "use": "Brug {{watts}} W fra i dag"
+          "use": "Brug {{watts}} W fra i dag",
+          "whyInfo": "Kun en planlagt FTP-test eller 14 dage med estimatet fra intervals.icu starter et forslag. Efter »Behold« venter træneren 4 uger, medmindre du tester.",
+          "whyInfoLabel": "Hvornår træneren foreslår en FTP"
         },
         "sourceCoach": "sat i intervals.icu {{date}} ud fra trænerens forslag",
         "sourceFromIntervals": "fra intervals.icu",
@@ -312,7 +314,9 @@
         "sourcePlan": "sat i intervals.icu {{date}}, da du godkendte din træningsplan",
         "sourceYou": "sat af dig i intervals.icu {{date}}",
         "title": "FTP",
-        "unavailable": "Din FTP kunne ikke læses. Luk dette, og prøv igen."
+        "unavailable": "Din FTP kunne ikke læses. Luk dette, og prøv igen.",
+        "closingInfo": "En indendørs-FTP, der er sat i intervals.icu, gælder for indendørsture, og appen ændrer den aldrig.",
+        "closingInfoLabel": "Om indendørs-FTP"
       },
       "next": {
         "askPlan": "Bed træneren om en træningsplan",
@@ -356,7 +360,7 @@
         "noteLine": "Placering og officiel tid er ikke med i turens fil. Tilføj dem i din note, hvis du vil have, at træneren skal kende dem."
       },
       "legacyKey": {
-        "body": "Synkroniseringen er sat på pause: indsatte API-nøgler virker ikke længere. Log ind med {{intervals}} for at blive ved med at synkronisere. Dine ture og gennemgange bliver her.",
+        "body": "Indsatte API-nøgler virker ikke længere. Log ind med {{intervals}} for at blive ved med at synkronisere; dine ture og gennemgange bliver her.",
         "signIn": "Log ind"
       }
     }
@@ -543,7 +547,7 @@
       },
       "retiredModel": "{{model}} (ikke længere på listen)",
       "retiredNotice": "{{model}} er ikke længere på modellisten. Din træner bruger den fortsat, indtil du skifter.",
-      "retiredNoticeNoReplacement": "{{model}} er ikke længere på modellisten. Din træner bruger den fortsat, indtil du skifter. Vælg en anden model, når du er klar.",
+      "retiredNoticeNoReplacement": "{{model}} er ikke længere på modellisten. Din træner bruger den fortsat, indtil du vælger en anden.",
       "retry": "Prøv igen",
       "reviewSetup": "Gennemgå opsætning",
       "route": "Trænerrute",
@@ -554,7 +558,7 @@
       "title": "Træner",
       "unavailable": "Trænerindstillingerne er utilgængelige lige nu. Prøv igen.",
       "unsaved": "Ikke gemt",
-      "unsupported": "{{codex}}-agenten understøttes ikke på {{operatingSystem}}. Vælg et {{claude}}-abonnement eller en udbyder med API-nøgle. Dine adgangsoplysninger, atletdata, samtaler og andre indstillinger forbliver uændrede.",
+      "unsupported": "{{codex}}-agenten understøttes ikke på {{operatingSystem}}. Vælg et {{claude}}-abonnement eller en udbyder med API-nøgle; dine data bevares.",
       "validation": {
         "modelControlCharacters": "Modelnavne må ikke indeholde kontroltegn.",
         "modelRequired": "Indtast et modelnavn.",
@@ -620,7 +624,7 @@
         "busy": "Vent, til træneren er færdig",
         "dialog": {
           "title": "Slet samtalehistorik?",
-          "detail": "Beskeder, kort, deres vedhæftede filer og trænerens opsummeringer af dem fjernes fra denne computer og kan ikke hentes tilbage. Din træningsplan, dine ture og det, træneren har gemt i hukommelsen, bliver.",
+          "detail": "Beskeder, kort, vedhæftede filer og trænerens opsummeringer slettes permanent fra denne computer. Din træningsplan, dine ture og det, træneren har gemt i hukommelsen, bliver.",
           "legend": "Slet",
           "ninetyDays": "Ældre end 90 dage",
           "oneYear": "Ældre end 1 år",
@@ -646,8 +650,8 @@
         "aria": "Slet adgangsoplysningerne til {{provider}}",
         "confirmAria": "Bekræft sletning af adgangsoplysningerne til {{provider}}",
         "credential": "Slet adgangsoplysninger",
-        "detail": "Dette fjerner dem kun fra {{computer}}. {{product}} holder op med at bruge dem, hvis de er aktive. Din konto hos udbyderen er uændret.",
-        "openrouterDetail": "Dette fjerner dem kun fra {{computer}}. {{product}} holder op med at bruge dem, hvis de er aktive. Nøglen virker fortsat hos {{openrouter}}, indtil du sletter den dér.",
+        "detail": "Dette fjerner dem kun fra {{computer}}, og {{product}} holder op med at bruge dem. Din konto hos udbyderen er uændret.",
+        "openrouterDetail": "Dette fjerner dem kun fra {{computer}}, og {{product}} holder op med at bruge dem. Nøglen virker hos {{openrouter}}, indtil du sletter den dér.",
         "title": "Slet adgangsoplysningerne til {{provider}}?"
       },
       "feedback": {
@@ -660,10 +664,10 @@
           "keyUnverified": "Adgangsoplysningerne blev bevaret, fordi den sikre lagring ikke kunne bekræfte krypteringsnøglen.",
           "managed": "Disse adgangsoplysninger administreres uden for Indstillinger og kan ikke slettes her.",
           "notStored": "Disse adgangsoplysninger er ikke længere gemt. Genindlæs for at opdatere listen.",
-          "reconcileFailed": "De gemte og aktive adgangsoplysningers tilstand kunne ikke afstemmes. Opret forbindelse igen, og genindlæs, før du prøver igen.",
+          "reconcileFailed": "Appen kunne ikke bekræfte, hvilke adgangsoplysninger der er gemt og aktive. Opret forbindelse igen, genindlæs, og prøv så igen.",
           "reconnecting": "Adgangsoplysningerne blev ikke slettet. Opretter forbindelse til træneren igen…",
           "refreshFailed": "Adgangsoplysninger slettet lokalt. Den aktuelle status kunne ikke opdateres.",
-          "retained": "Adgangsoplysningerne er stadig gemt. Ingen sletning blev fuldført. Prøv igen.",
+          "retained": "Adgangsoplysningerne er stadig gemt, fordi sletningen ikke blev fuldført. Prøv igen.",
           "setupRefreshFailed": "Adgangsoplysninger slettet lokalt, men opsætningens status kunne ikke opdateres. Genindlæs adgangsoplysningernes status.",
           "stopFailed": "Træneren kunne ikke stoppe med at bruge disse adgangsoplysninger på en sikker måde. De blev ikke slettet.",
           "unverified": "Sletningen af adgangsoplysninger kunne ikke bekræftes, fordi den sikre lagring ikke kunne kontrolleres. Genstart {{product}}, og genindlæs, før du prøver igen."
@@ -687,7 +691,7 @@
         },
         "unavailable": "Gemte adgangsoplysninger er utilgængelige. Opret forbindelse igen, og genindlæs.",
         "disconnect": {
-          "apiKeyRemoved": "Forbindelsen er afbrudt. API-nøglen er fjernet fra {{computer}}. Den virker fortsat på {{intervals}}, indtil du sletter den der.",
+          "apiKeyRemoved": "Forbindelsen er afbrudt, og API-nøglen er fjernet fra {{computer}}. Den virker på {{intervals}}, indtil du sletter den der.",
           "cancelled": "Afbrydelse annulleret.",
           "cleanupPending": "Oprydning i sikker lagring forsøges igen.",
           "confirm": "Bekræft, at forbindelsen til {{intervals}} skal afbrydes.",
@@ -709,7 +713,7 @@
       "repairRequired": "Status for gemte adgangsoplysninger skal genindlæses, før opsætningen kan fortsætte.",
       "reset": {
         "confirm": "Fjern alle adgangsoplysninger",
-        "detail": "Dette fjerner alle gemte AI-adgangsoplysninger, {{chatgpt}}-profiler, {{intervals}}-nøgler, {{telegram}}-tokens og den fælles krypteringsnøgle fra {{computer}}. Konti og importerede data forbliver uændrede.",
+        "detail": "Dette fjerner alle gemte AI-adgangsoplysninger, {{chatgpt}}-profiler, {{intervals}}-nøgler og {{telegram}}-tokens fra {{computer}}. Konti og importerede data bevares.",
         "title": "Fjern alle adgangsoplysninger?"
       },
       "retry": "Prøv igen",
@@ -725,7 +729,7 @@
         "action": "Afbryd forbindelsen",
         "aria": "Afbryd forbindelsen til {{intervals}}",
         "busy": "Afbryder…",
-        "detail": "{{product}}s adgang tilbagekaldes på {{intervals}}, og login fjernes fra {{computer}}. Dine synkroniserede ture og din samtale med træneren bliver på {{computer}}.",
+        "detail": "{{product}}s adgang tilbagekaldes på {{intervals}}, og login fjernes. Dine synkroniserede ture og din samtale med træneren bliver på {{computer}}.",
         "title": "Afbryd forbindelsen til {{intervals}}?"
       }
     },
@@ -800,8 +804,8 @@
     },
     "telegram": {
       "attention": {
-        "conflict": "En anden app eller installation henter opdateringer fra denne bot. Stop det dér, og vælg derefter Kontrollér igen. Forskellige bots kan stadig køre samtidig.",
-        "credentialUnavailable": "Det gemte bottoken kunne ikke læses fra sikker lagring. Luk og åbn {{product}} igen, og vælg derefter Kontrollér igen. Hvis det stadig ikke kan læses, skal du slette denne forbindelse og forbinde en ny bot.",
+        "conflict": "En anden app bruger allerede denne bot. Stop det dér, og vælg derefter Kontrollér igen.",
+        "credentialUnavailable": "Det gemte bottoken kan ikke læses. Luk og åbn {{product}} igen, og vælg Kontrollér igen, eller slet botten, og forbind den igen.",
         "daemonUnavailable": "Den lokale trænertjeneste er utilgængelig. Hold {{product}} åben, og vælg derefter Kontrollér igen.",
         "drainRequired": "Et svar i {{telegram}} er stadig ved at blive afsluttet. Vent et øjeblik, og prøv igen.",
         "encryption": "Sikker lagring af tokens er utilgængelig. Luk og åbn {{product}} igen, {{recoveryAction}}, og vælg derefter Kontrollér igen.",
@@ -813,7 +817,7 @@
         "storageFailed": "De krypterede adgangsoplysninger til botten kunne ikke gemmes. Kontrollér adgang til den lokale disk, og prøv igen.",
         "storageUncertain": "Indstillingerne for {{telegram}} er muligvis ikke gemt fuldstændigt. Lad {{telegram}} være uændret, og vælg Kontrollér igen, før du prøver en anden handling.",
         "transferRequired": "Denne bot tilhører en anden installation eller hostet udgave af {{product}}. Slet forbindelsen dér, og forbind den derefter her igen med et kopieret token.",
-        "unsafeBackend": "Der er ingen sikker lagring af adgangsoplysninger tilgængelig, så {{product}} afviste at tilgå det gemte bottoken uden kryptering. Luk og åbn {{product}} igen, og vælg derefter Kontrollér igen."
+        "unsafeBackend": "{{product}} læser ikke bottokenet uden sikker lagring. Luk og åbn {{product}} igen, og vælg derefter Kontrollér igen."
       },
       "availability": "{{telegram}} virker kun, mens {{product}} og den lokale trænertjeneste kører, og {{computer}} er vågen og online.",
       "channel": {
@@ -835,7 +839,7 @@
         "detail": "Dette slår botten fra og sletter dens krypterede token og tilladte brugeres adgang fra {{computer}}. {{telegram}}-botten og dens chat bliver i {{telegram}}.",
         "title": "Slet @{{botUsername}} fra {{computer}}?"
       },
-      "detail": "En særskilt bot anbefales. Den opretter et nyt @username og en ny {{telegram}}-chat. Synlig historik fra en tidligere bot flyttes ikke med. Atlethukommelse, træningsdata og planer deles.",
+      "detail": "En særskilt bot er bedst; den deler din atlethukommelse, dine træningsdata og træningsplaner. Chathistorik fra en tidligere bot flyttes ikke med.",
       "disable": "Slå fra",
       "enable": "Slå til",
       "feedback": {
@@ -845,21 +849,21 @@
           "changeUncertain": "Ændringen i {{telegram}} kan være startet, men {{product}} kunne ikke bekræfte, om den blev fuldført. Genstart {{product}}, og kontrollér denne indstilling, før du prøver igen.",
           "clipboardClearFailed": "Udklipsholderen kunne ikke ryddes, så det kopierede token blev ikke brugt. Den aktuelle {{telegram}}-bot er uændret.",
           "clipboardUnavailable": "Udklipsholderen kunne ikke læses. Intet {{telegram}}-token blev brugt.",
-          "connectUncertain": "Forbindelsen til {{telegram}} kan være startet, men {{product}} kunne ikke bekræfte, om den blev fuldført. Genstart {{product}}, og kontrollér {{telegram}}, før du prøver igen.",
+          "connectUncertain": "{{product}} kunne ikke bekræfte forbindelsen til {{telegram}}. Genstart {{product}}, og kontrollér {{telegram}}, før du prøver igen.",
           "invalidToken": "{{telegram}} afviste det kopierede token. Den aktuelle {{telegram}}-bot er uændret.",
           "invalidTokenFormat": "Udklipsholderen indeholder ikke et gyldigt {{telegram}}-bottoken. Den aktuelle {{telegram}}-bot er uændret.",
           "pairing": "Parringen kunne ikke starte. Kontrollér forbindelsen til botten, og prøv igen.",
           "pairingUncertain": "Den primære {{telegram}}-bruger kan være gemt, men {{product}} kunne ikke kontrollere lagringen. Genstart {{product}}, og kontrollér {{telegram}}, før du parrer igen.",
           "pasteToken": "Bottokenet kunne ikke bekræftes eller gemmes. Kopiér et nyt token fra {{botFather}}, og prøv igen.",
-          "removeStorageUnverified": "Sletningen af forbindelsen til {{telegram}} kunne ikke bekræftes, fordi den sikre lagring ikke kunne kontrolleres. Genstart {{product}}, og kontrollér {{telegram}}, før du prøver igen.",
+          "removeStorageUnverified": "{{product}} kunne ikke bekræfte, at forbindelsen til {{telegram}} blev slettet. Genstart {{product}}, og kontrollér {{telegram}}, før du prøver igen.",
           "removeUncertain": "Sletningen af forbindelsen til {{telegram}} er muligvis ikke fuldført. Genstart {{product}}, og kontrollér, om botten stadig er forbundet, før du prøver igen.",
           "senders": "Listen over tilladte brugere kunne ikke ændres. Kontrollér bruger-ID'et, og prøv igen.",
           "storageFailed": "Det kopierede token kunne ikke gemmes. Den aktuelle {{telegram}}-bot er uændret.",
           "tokenNotApplied": "Det kopierede token blev ikke anvendt. Den aktuelle {{telegram}}-bot er uændret.",
-          "tokenStorageUnverified": "Det kopierede token blev ikke anvendt, fordi den sikre lagring ikke kunne kontrolleres. Den aktuelle {{telegram}}-bot er uændret. Genstart {{product}}, og kontrollér {{telegram}}, før du prøver igen.",
-          "unsafeAccess": "Der er ingen sikker lagring af adgangsoplysninger tilgængelig, så {{product}} afviste at tilgå det gemte bottoken uden kryptering. Luk og åbn {{product}} igen, og vælg derefter Kontrollér igen.",
-          "unsafeToken": "Der er ingen sikker lagring af adgangsoplysninger tilgængelig, så {{product}} afviste at gemme bottokenet uden kryptering. Luk og åbn {{product}} igen, kopiér bottokenet igen, og prøv igen.",
-          "unsafeTokenUnchanged": "Den aktuelle {{telegram}}-bot er uændret, fordi der ikke er sikker lagring af adgangsoplysninger tilgængelig. {{product}} afviste at gemme det kopierede token uden kryptering. Luk og åbn {{product}} igen, kopiér bottokenet igen, og prøv igen.",
+          "tokenStorageUnverified": "Det kopierede token blev ikke gemt; din {{telegram}}-bot er uændret. Genstart {{product}}, og kontrollér {{telegram}}, før du prøver igen.",
+          "unsafeAccess": "{{product}} læser ikke bottokenet uden sikker lagring. Luk og åbn {{product}} igen, og vælg derefter Kontrollér igen.",
+          "unsafeToken": "{{product}} gemmer ikke bottokenet uden sikker lagring. Luk og åbn {{product}} igen, kopiér tokenet igen, og prøv igen.",
+          "unsafeTokenUnchanged": "Uden sikker lagring blev tokenet ikke gemt; din {{telegram}}-bot er uændret. Luk og åbn {{product}} igen, og kopiér derefter tokenet igen.",
           "validationUnavailable": "{{telegram}} kunne ikke bekræfte det kopierede token lige nu. Den aktuelle {{telegram}}-bot er uændret.",
           "webhook": "Webhooken kunne ikke fjernes. Kontrollér internetforbindelsen, og prøv igen.",
           "webhookRemovalRequired": "Botten fra det kopierede token bruger stadig en webhook. Fjern webhooken, slet derefter den aktuelle forbindelse, og forbind denne bot."
@@ -889,7 +893,7 @@
         "platform": {
           "encryptionAccess": "Sikker lagring af tokens er utilgængelig. Luk og åbn {{product}} igen, {{recoveryAction}}, og vælg derefter Kontrollér igen.",
           "encryptionSave": "Sikker lagring af tokens er utilgængelig. Luk og åbn {{product}} igen, {{recoveryAction}}, kopiér bottokenet igen, og prøv igen.",
-          "encryptionUnchanged": "Den aktuelle {{telegram}}-bot er uændret, fordi sikker lagring af tokens er utilgængelig. Luk og åbn {{product}} igen, {{recoveryAction}}, kopiér bottokenet igen, og prøv igen.",
+          "encryptionUnchanged": "Sikker lagring er utilgængelig, så din {{telegram}}-bot er uændret. Luk og åbn {{product}} igen, {{recoveryAction}}, og kopiér derefter tokenet igen.",
           "offline": "{{telegram}} er offline. {{product}} bliver ved med at prøve, mens {{computer}} er vågen og online.",
           "removed": "Forbindelsen til {{telegram}} er slettet fra {{computer}}.",
           "suspended": "Hentning af {{telegram}}-opdateringer er sat på pause, mens {{computer}} er i dvale.",
@@ -898,7 +902,7 @@
         },
         "sender": {
           "added": "{{telegram}}-bruger tilføjet.",
-          "daemonUncertain": "Listen over tilladte brugere kan være ændret, men {{product}} mistede bekræftelsen fra den lokale trænertjeneste. Genstart {{product}}, og kontrollér listen, før du prøver igen.",
+          "daemonUncertain": "Listen over tilladte brugere kan være ændret, men {{product}} kunne ikke bekræfte det. Genstart {{product}}, og kontrollér listen.",
           "removed": "{{telegram}}-bruger fjernet.",
           "storageUncertain": "Listen over tilladte brugere kan være ændret, men {{product}} kunne ikke kontrollere lagringen. Genstart {{product}}, og kontrollér listen, før du prøver igen."
         },
@@ -954,7 +958,7 @@
         "remove": "Fjern",
         "removeAria": "Fjern {{telegram}}-bruger {{senderId}}",
         "removeConfirm": "Fjern bruger",
-        "removeDetail": "Denne bruger mister adgang til din træner og dine delte atletdata, indtil du tilføjer vedkommende igen med afsender-ID {{senderId}}.",
+        "removeDetail": "Denne bruger mister adgang til din træner og dine atletdata, indtil du tilføjer afsender-ID {{senderId}} igen.",
         "removeTitle": "Fjern {{telegram}}-bruger {{senderId}}?",
         "validation": "Indtast et numerisk {{telegram}}-bruger-ID med mindst to cifre."
       },
@@ -1016,10 +1020,10 @@
         "recheck": "Kontrollér igen",
         "statusDetail": {
           "absentBinary": "{{claudeCode}}-CLI'en blev ikke fundet, eller den installerede version er for gammel. Installér eller opdatér den, og vælg derefter Kontrollér igen.",
-          "apiKeyToken": "{{claudeCode}}-CLI'en er godkendt med en API-nøgle eller et token, ikke et abonnement. Log ind med dit abonnement i {{command}}, eller slå afregning via API-nøgle til i din konfiguration.",
+          "apiKeyToken": "{{claudeCode}}-CLI'en bruger en API-nøgle, ikke et abonnement. Log ind med dit abonnement i {{command}}, eller tillad afregning via API-nøgle i din konfiguration.",
           "checking": "Kontrollerer login til {{claudeCode}}-CLI'en på {{computer}}…",
           "disabled": "Muligheden for {{claude}}-abonnement er slået fra på {{computer}}. Vælg en anden udbyder.",
-          "notLoggedIn": "{{claudeCode}}-CLI'en er ikke logget ind. Åbn en terminal, kør {{command}}, og log ind med dit {{claude}}-abonnement. {{product}} logger aldrig ind for dig.",
+          "notLoggedIn": "{{claudeCode}}-CLI'en er ikke logget ind. Kør {{command}} i en terminal, og log ind med dit {{claude}}-abonnement.",
           "workingAreaUnavailable": "{{product}} kunne ikke klargøre det private arbejdsområde til {{claude}}. Genstart {{product}}, og vælg derefter Kontrollér igen."
         }
       },
@@ -1074,7 +1078,7 @@
       "provider": "Udbyder",
       "retiredModel": "{{model}} (ikke længere på listen)",
       "retiredNotice": "{{model}} er ikke længere på modellisten. Din træner bruger den fortsat, indtil du skifter.",
-      "retiredNoticeNoReplacement": "{{model}} er ikke længere på modellisten. Din træner bruger den fortsat, indtil du skifter. Vælg en anden model, når du er klar.",
+      "retiredNoticeNoReplacement": "{{model}} er ikke længere på modellisten. Din træner bruger den fortsat, indtil du vælger en anden.",
       "saveLabel": "Gem API-nøgle",
       "subtitle": "Påkrævet. {{product}} inkluderer ikke en",
       "switchModel": "Skift til {{model}}",
@@ -1152,13 +1156,13 @@
     "footerNote": "Dine træningsdata bliver på {{computer}}.",
     "heading": "Få din træner i gang, før du kan chatte",
     "import": {
-      "available": "Import til lokalt bibliotek: {{imported}} importeret. {{quarantined}} sat i karantæne. Træneren har adgang til aktiviteter og dataserier.",
+      "available": "{{imported}} importeret og {{quarantined}} lagt til side. Træneren kan bruge dine ture.",
       "choosing": "Venter på valg af turfiler…",
-      "failed": "Import til lokalt bibliotek mislykkedes. {{imported}} importeret. {{quarantined}} sat i karantæne. Ingen nye turfiler er tilgængelige for træneren.",
+      "failed": "Importen mislykkedes: {{imported}} importeret og {{quarantined}} lagt til side. Ingen nye ture når frem til træneren.",
       "fileCount_one": "{{formattedCount}} turfil",
       "fileCount_other": "{{formattedCount}} turfiler",
       "importing": "Importerer turfiler…",
-      "unavailable": "Import til lokalt bibliotek: {{imported}} importeret. {{quarantined}} sat i karantæne. Trænerens adgang til aktiviteter og dataserier er midlertidigt utilgængelig. Prøv importen igen.",
+      "unavailable": "{{imported}} importeret og {{quarantined}} lagt til side, men træneren kan ikke bruge dem endnu. Prøv importen igen.",
       "unconfirmed": "Import til lokalt bibliotek mislykkedes. Resultatet kunne ikke bekræftes. Kontrollér biblioteket, før du prøver igen."
     },
     "openrouter": {
@@ -1167,7 +1171,7 @@
         "heading": "Log ind med en kode",
         "hint": "Brug dette, når browseren ikke kan sende login tilbage til {{product}}.",
         "newCode": "Hent en ny kode",
-        "noCode": "Din udklipsholder indeholder ikke en {{openrouter}}-kode. Kopiér koden fra browseren, og vælg derefter Brug kopieret kode igen. Dette login forbliver åbent.",
+        "noCode": "Din udklipsholder indeholder ikke en {{openrouter}}-kode. Kopiér koden fra browseren, og vælg derefter Brug kopieret kode igen.",
         "open": "Åbn loginsiden",
         "status": "En kode virker én gang og udløber efter 10 minutter.",
         "step1": "Vælg Åbn loginsiden, og giv derefter adgang i din browser.",
@@ -1179,13 +1183,13 @@
       "enterCode": "Indtast en kode i stedet",
       "failed": {
         "notFinished": "Login blev ikke gennemført i browseren. Prøv igen, når du er klar.",
-        "notSaved": "{{openrouter}} oprettede en nøgle, men {{computer}} kunne ikke gemme den. Prøv igen. Den ubrugte nøgle bliver hos {{openrouter}}, indtil du sletter den dér.",
+        "notSaved": "{{openrouter}} oprettede en nøgle, men {{computer}} kunne ikke gemme den. Prøv igen; den ubrugte nøgle bliver hos {{openrouter}}, indtil du sletter den.",
         "openKeys": "Åbn mine nøgler hos {{openrouter}}",
         "savedHint": "Nøglen er gemt på {{computer}}.",
         "savedNotActive": "Logget ind, men træneren kunne ikke starte. Prøv igen uden at logge ind igen.",
         "unreachable": "{{openrouter}} svarede ikke, så intet blev gemt. Prøv igen om et minut."
       },
-      "hint": "Åbner {{openrouter}} i din browser. Giv adgang dér, så bliver nøglen, der oprettes, på {{computer}}. Godkendelsessiden viser denne app som localhost.",
+      "hint": "Åbner {{openrouter}} i din browser; nøglen, du godkender, bliver på {{computer}}. Godkendelsessiden viser denne app som localhost.",
       "noCredits": {
         "addCredits": "Tilføj kreditter",
         "hint": "Der er aldrig købt kreditter på denne {{openrouter}}-konto. Træneren skal bruge kreditter for at svare, normalt få cent pr. samtale.",
@@ -1248,7 +1252,7 @@
         "legacyKey": "Log ind med {{intervals}} for at blive ved med at synkronisere. Dine ture bliver på {{computer}}."
       },
       "tooltip": {
-        "body": "En gratis træningsside, der allerede har dine ture. {{product}} læser dem derfra i stedet for at kontakte producenten af dit ur eller din cykelcomputer direkte. Du skal bruge en gratis konto med dit ur eller din cykelcomputer tilknyttet og derefter logge ind her.",
+        "body": "En gratis træningsside, der samler ture fra dit ur eller din cykelcomputer. Opret en konto der, forbind din enhed, og log derefter ind her.",
         "label": "Om {{intervals}}"
       },
       "trigger": {
@@ -1259,7 +1263,7 @@
       "signInAgain": "Log ind igen",
       "signInShort": "Log ind",
       "legacyTitle": "Log ind for at blive ved med at synkronisere",
-      "legacyHint": "{{product}} synkroniserer ikke længere med en indsat API-nøgle. Log ind med {{intervals}} i stedet. Dine ture, træningsplaner, gennemgange og noter bliver på {{computer}}.",
+      "legacyHint": "{{product}} synkroniserer ikke længere med en indsat API-nøgle. Log ind med {{intervals}}; dine ture, træningsplaner, gennemgange og noter bevares.",
       "signInAgainTitle": "Log ind på {{intervals}} igen",
       "disclosure": {
         "title": "Hvad {{product}} gør med {{intervals}}",
@@ -1326,9 +1330,9 @@
       "message": {
         "external": "{{message}}",
         "indeterminate": "Forbindelsen blev afbrudt. {{product}} kontrollerer synkroniseringen igen, når forbindelsen er genoprettet.",
-        "noChange": "Lokal behandling af træningsdata fuldført.",
-        "noChangeRestricted_one": "Lokal behandling af træningsdata fuldført. {{source}} tillader ikke, at tredjeparts-AI-værktøjer bruger data fra API’en, så én aktivitet er ikke med.",
-        "noChangeRestricted_other": "Lokal behandling af træningsdata fuldført. {{source}} tillader ikke, at tredjeparts-AI-værktøjer bruger data fra API’en, så {{formattedCount}} aktiviteter er ikke med.",
+        "noChange": "Synkroniseringen er færdig.",
+        "noChangeRestricted_one": "Synkroniseringen er færdig. {{source}} tillader ikke, at tredjeparts-AI-værktøjer bruger data fra API’en, så én aktivitet er ikke med.",
+        "noChangeRestricted_other": "Synkroniseringen er færdig. {{source}} tillader ikke, at tredjeparts-AI-værktøjer bruger data fra API’en, så {{formattedCount}} aktiviteter er ikke med.",
         "operationFailure": "Vi kunne ikke fuldføre kontrollen af træningsdata. Dine eksisterende data er stadig tilgængelige.",
         "partial": "Behandling af træningsdata delvist fuldført. Prøv igen for at afslutte.",
         "protocol": "{{product}} kunne ikke bekræfte resultatet af synkroniseringen. Luk og åbn {{product}} igen.",
@@ -1552,9 +1556,9 @@
       },
       "difference": "{{before}} → {{after}}",
       "draftSetAside": "Din tidligere kladde kommer tilbage efter denne ændring.",
-      "events": "Supplerende begivenheder",
-      "eventsAfter": "Supplerende begivenheder efter ændringen",
-      "eventsBefore": "Supplerende begivenheder før ændringen",
+      "events": "Andre konkurrencer",
+      "eventsAfter": "Andre konkurrencer efter ændringen",
+      "eventsBefore": "Andre konkurrencer før ændringen",
       "eventValue": "{{name}} · {{date}} · {{role}}",
       "evidence": "Grundlag",
       "facts": "Fakta",
@@ -1586,7 +1590,7 @@
         "sourcesPaused": "Ændringer af træningsplanen er sat på pause, fordi de synkroniserede træningsdata er over 24 timer gamle. Opdatér forbindelsen, og bed derefter om en ny forhåndsvisning.",
         "sourcesResumed": "Kilderne er tilgængelige igen. Bed om en ny forhåndsvisning, før du anvender ændringen.",
         "superseded": "Denne forhåndsvisning erstatter \"{{title}}\". Træning er uændret, indtil du bekræfter.",
-        "supportingEventRequired": "Vælg en supplerende begivenhed, der allerede er accepteret i denne træningsplan.",
+        "supportingEventRequired": "Vælg en konkurrence, der allerede er accepteret i denne træningsplan.",
         "undoIneligible": "Den seneste ændring kan ikke længere fortrydes.",
         "weekdayRequired": "Vælg den ugedag, der skal ændres.",
         "weeklyDurationPositive": "Angiv en ugentlig varighed over nul.",
@@ -1885,7 +1889,7 @@
         "startAWeekLater": "Start en uge senere",
         "title": "Hurtige ændringer"
       },
-      "replaceDetail": "{{name}} afsluttes. Dagens træning i kalenderen bliver bevaret. Den nye træningsplan bliver aktiv nu.",
+      "replaceDetail": "{{name}} afsluttes, og den nye træningsplan starter nu; dagens træning bliver.",
       "replaceTitle": "Afslut og aktivér?",
       "rows": {
         "add": "Tilføj",
@@ -1900,7 +1904,7 @@
       "stepPrefix": "Trin {{step}} af 3: ",
       "stepStatus": "Trin {{step}} af 3.",
       "syncToday": "Intet sendes til intervals.icu, før du godkender. Derefter åbner Kalender med dine første to træningsuger.",
-      "syncTomorrow": "Intet ændres i intervals.icu, før du godkender. Derefter åbner Kalender med ét sæt af ændringer: den gamle træningsplans træninger fra i morgen fjernes, og derefter tilføjes den nye træningsplans første to træningsuger.",
+      "syncTomorrow": "Intet ændres i intervals.icu, før du godkender kalenderændringerne på næste skærm.",
       "syncWait": "Kalenderopdateringer afventer, at {{service}} er forbundet.",
       "title": "Oprettelse af træningsplan",
       "week": {
@@ -2144,10 +2148,10 @@
         "approve": "Godkend",
         "approveCount_one": "Godkend {{count}} træning",
         "approveCount_other": "Godkend {{count}} træninger",
-        "body_one": "{{count}} træning føjes til din intervals.icu-kalender. Intet af det, der allerede ligger der, ændres eller slettes. Din cykelcomputer henter den fra intervals.icu.",
-        "body_other": "{{count}} træninger føjes til din intervals.icu-kalender. Intet af det, der allerede ligger der, ændres eller slettes. Din cykelcomputer henter hver enkelt fra intervals.icu.",
-        "captionFirst": "Sæt af træningsændringer · fra din nye træningsplan",
-        "captionWeek": "Sæt af træningsændringer · næste træningsuge",
+        "body_one": "Føjer {{count}} træning til din intervals.icu-kalender og ændrer intet af det, der allerede ligger der.",
+        "body_other": "Føjer {{count}} træninger til din intervals.icu-kalender og ændrer intet af det, der allerede ligger der.",
+        "captionFirst": "Kalenderændringer · fra din nye træningsplan",
+        "captionWeek": "Kalenderændringer · næste træningsuge",
         "connect": "Forbind intervals.icu",
         "dayRange": "{{first}}–{{last}}",
         "failed": "Sendt: {{sent}} af {{total}}. Mislykkedes: {{days}}, fordi intervals.icu ikke svarede.",
@@ -2159,14 +2163,14 @@
           "icuHas": "intervals.icu har nu en FTP: {{watts}} W. Dine træninger bruger den, så appen sætter ikke {{chosen}} W.",
           "icuHasSame": "intervals.icu har allerede din FTP på {{watts}} W, så appen behøver ikke at sætte den.",
           "noRide": "intervals.icu har ikke længere cykelindstillinger. Tilføj sportsgrenen »Ride« i dine sportsindstillinger, og prøv så igen.",
-          "notAllowed": "Din FTP blev ikke sat: intervals.icu lod ikke appen ændre den. Log ind igen for at tillade det. Intet er sendt endnu.",
+          "notAllowed": "intervals.icu lod ikke appen sætte din FTP, så intet blev sendt. Log ind igen for at tillade det.",
           "sets": "Sætter din FTP i intervals.icu til {{watts}} W"
         },
-        "loginBody": "Senere uger sendes kun, mens appen kører; et lukket vindue er fint. Slå dette til, så de sendes til tiden. Det er den samme kontakt som i Indstillinger.",
+        "loginBody": "Senere uger sendes kun, mens appen kører, også med vinduet lukket. Slå dette til, så de sendes til tiden.",
         "loginTitle": "Start Enduragent ved login",
         "notConnected": "intervals.icu er ikke forbundet. Træningsplanen er gemt, og disse træninger venter her, markeret med »kun i træningsplanen«.",
         "notNow": "Ikke nu",
-        "refused": "Dette sæt af ændringer er forældet. Kalenderen viser nu den nyeste træningsplan.",
+        "refused": "Disse kalenderændringer er forældede. Kalenderen viser nu den nyeste træningsplan.",
         "replace": {
           "approve": "Godkend: {{off}} fjernes, {{on}} tilføjes",
           "bannerDetail_one": "{{count}} træning fra {{old}} ligger der stadig, så din cykelcomputer viser den gamle træningsplan.",
@@ -2178,7 +2182,7 @@
           "bodyOn_other": "Når de er væk, tilføjes {{count}} træninger fra din nye træningsplan. Din cykelcomputer henter hver ny træning fra intervals.icu.",
           "bodyOnAfterOne_one": "Når den er væk, tilføjes {{count}} træning fra din nye træningsplan. Din cykelcomputer henter den fra intervals.icu.",
           "bodyOnAfterOne_other": "Når den er væk, tilføjes {{count}} træninger fra din nye træningsplan. Din cykelcomputer henter hver ny træning fra intervals.icu.",
-          "caption": "Sæt af træningsændringer · din nye træningsplan erstatter {{old}}",
+          "caption": "Kalenderændringer · din nye træningsplan erstatter {{old}}",
           "checking_one": "Tjekker, at den er væk…",
           "checking_other": "Tjekker, at de er væk…",
           "offHeader_one": "Fjernes · {{old}} · {{count}} træning",
@@ -2186,7 +2190,7 @@
           "onHeader": "Tilføjes · din nye træningsplan",
           "removeChanges_one": "Fjern også den, du har ændret",
           "removeChanges_other": "Fjern også de {{count}}, du har ændret",
-          "removeFailed": "Fjernet: {{done}} af {{total}}. Mislykkedes: {{days}}, fordi intervals.icu ikke svarede. Intet fra din nye træningsplan er sendt endnu.",
+          "removeFailed": "{{done}} af {{total}} fjernet; {{days}} mislykkedes, fordi intervals.icu ikke svarede. Intet fra din nye træningsplan er sendt endnu.",
           "removing_one": "Fjerner {{count}} træning fra intervals.icu…",
           "removing_other": "Fjerner {{count}} træninger fra intervals.icu…",
           "staysChanged": "{{name}} · ændret af dig i intervals.icu",
@@ -2287,7 +2291,7 @@
         "endRemoves_one": "Fjerner {{count}} træning fra i morgen.",
         "endRemoves_other": "Fjerner {{count}} træninger fra i morgen.",
         "endRemovesNone": "Intet fjernes fra intervals.icu.",
-        "endSectionBody": "Stopper træningsplanen i dag. Næste trin viser de træninger, den fjerner fra i morgen; dagens træning og tidligere træninger bliver. Træninger, du har ændret i intervals.icu, bliver som dine egne, medmindre du vælger at fjerne dem.",
+        "endSectionBody": "Stopper træningsplanen i dag; du ser, hvilke træninger der fjernes, før noget ændres.",
         "endSectionTitle": "Afslut træningsplan",
         "endTitle": "Afslut træningsplanen?",
         "endToday": "Dagens {{name}} bliver i intervals.icu.",
@@ -2306,7 +2310,7 @@
         "progressTitle": "Fremskridt",
         "raceLabel": "Konkurrence",
         "replaceAction": "Erstat træningsplan",
-        "replaceBody": "Laver en ny træningsplan sammen med træneren. Det, der ændres i intervals.icu, får du som ét sæt af ændringer, før noget skrives. Når du har godkendt, fjernes og tjekkes den gamle træningsplans træninger fra i morgen først, og derefter sendes den nye træningsplans første to uger.",
+        "replaceBody": "Lav en ny træningsplan med træneren, og godkend derefter dens kalenderændringer.",
         "replaceTitle": "Erstat træningsplan",
         "title": "Detaljer om træningsplanen",
         "unavailable": "Detaljerne om træningsplanen kunne ikke læses. Prøv igen.",
@@ -2314,7 +2318,11 @@
         "weeksDone_other": "{{done}} af {{count}} træningsuger gennemført.",
         "workoutsDone_one": "{{done}} af {{count}} træning gennemført, som planlagt eller anderledes. Ikke gennemført: {{missed}}. Skal bekræftes: {{toConfirm}}.",
         "workoutsDone_other": "{{done}} af {{count}} træninger gennemført, som planlagt eller anderledes. Ikke gennemført: {{missed}}. Skal bekræftes: {{toConfirm}}.",
-        "endsLabel": "Slut"
+        "endsLabel": "Slut",
+        "endInfo": "Dagens træning og tidligere træninger bliver. Træninger, du har ændret i intervals.icu, bliver, medmindre du fjerner dem.",
+        "endInfoLabel": "Hvad der bliver, når en træningsplan afsluttes",
+        "replaceInfo": "Når du har godkendt, fjernes den gamle træningsplans træninger fra i morgen først. Derefter tilføjes den nye træningsplans første to uger.",
+        "replaceInfoLabel": "Sådan fungerer det at erstatte en træningsplan"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2363,7 +2371,7 @@
       },
       "next": "Næste uge",
       "noPlan": {
-        "body": "En træningsplan lægger træninger på disse dage og i din intervals.icu-kalender, hvor din cykelcomputer henter dem. Træneren laver den sammen med dig i Chat, og intet sendes, før du godkender den.",
+        "body": "Lav en træningsplan med træneren i Chat; når den er godkendt, sendes dens træninger til din cykelcomputer via intervals.icu.",
         "start": "Start en træningsplan i Chat",
         "title": "Ingen træningsplan endnu"
       },
@@ -2518,7 +2526,7 @@
         "percentRange": "{{low}}–{{high}} %",
         "planOnly": "Kun i træningsplanen, ikke sendt endnu",
         "planOnlyGoesOut": "Kun i træningsplanen, sendes {{date}}",
-        "planWorkout": "Træning i træningsplanen",
+        "planWorkout": "Planlagt træning",
         "repeat": "{{times}} × {{duration}}",
         "repeatDetail": "Intervaller, {{duration}} roligt efter hvert",
         "steps": "Trin",
@@ -3091,17 +3099,17 @@
       "workoutArchive": "Træningsarkiv"
     },
     "lifecycle": {
-      "contentionContent": "En anden {{product}}-proces kører allerede eller er gået i stå. Afslut den proces, og åbn derefter {{product}} igen. Hvis du ikke kan finde den, så log ud og ind igen.",
+      "contentionContent": "En anden {{product}}-proces kører eller er gået i stå. Afslut den, og åbn {{product}} igen, eller log ud og ind igen.",
       "contentionTitle": "{{product}} kunne ikke oprette forbindelse til sin baggrundstjeneste",
       "malformedContent": "Ret eller erstat den ugyldige fil {{configFile}}, og åbn derefter {{product}} igen.",
       "malformedTitle": "{{product}} kunne ikke bruge sin konfiguration",
       "notConfiguredContent": "Konfigurationsfilen mangler. Kør opsætningen af {{product}}, eller gendan {{configFile}}, og åbn derefter {{product}} igen.",
       "notConfiguredTitle": "{{product}} er ikke sat op",
-      "restartExhaustedContent": "Baggrundstjenesten stoppede gentagne gange, og {{product}} kunne ikke genstarte den. Afslut {{product}}, og åbn det igen. Hvis det ikke hjælper, så log ud og ind igen.",
+      "restartExhaustedContent": "Baggrundstjenesten blev ved med at stoppe, og {{product}} kunne ikke genstarte den. Afslut {{product}}, og åbn det igen, eller log ud og ind igen.",
       "restartExhaustedTitle": "Baggrundstjenesten til {{product}} stoppede",
-      "unavailableContent": "Baggrundstjenesten kunne ikke starte, eller dens gemte forbindelsestilstand kunne ikke læses. Afslut {{product}}, og åbn det igen. Hvis problemet fortsætter, så {{restartComputer}}, før du prøver igen.",
+      "unavailableContent": "Baggrundstjenesten kunne ikke starte. Afslut {{product}}, og åbn det igen; hvis det ikke hjælper, så {{restartComputer}}, og prøv igen.",
       "unavailableTitle": "{{product}} kunne ikke starte sin baggrundstjeneste",
-      "unexpectedContent": "{{product}} stødte på et uventet problem under opstart. Afslut {{product}}, og prøv igen. Hvis det bliver ved med at ske, så log ud og ind igen, før du åbner det igen.",
+      "unexpectedContent": "{{product}} stødte på et problem under opstart. Afslut {{product}}, og prøv igen, eller log ud og ind igen, hvis det bliver ved med at ske.",
       "unexpectedTitle": "{{product}} kunne ikke åbne",
       "unreadableContent": "Kontrollér, at {{configFile}} er en fil, der kan læses, og at dens mappe er tilgængelig. Åbn derefter {{product}} igen.",
       "unreadableTitle": "{{product}} kunne ikke læse sin konfiguration",

@@ -583,7 +583,7 @@ export function ChatView(): ReactElement {
             })}
           </div>
           <main
-            className="conversation row-start-2 overflow-auto [scrollbar-width:none] pt-[calc(var(--inset)*4)] pb-row [overflow-anchor:none] max-md:pt-5.5"
+            className="conversation relative row-start-2 overflow-auto [scrollbar-width:none] pt-[calc(var(--inset)*4)] pb-row [overflow-anchor:none] max-md:pt-5.5"
             aria-label={say("chat.view.conversation")}
             data-chat-status={status}
             ref={conversation}

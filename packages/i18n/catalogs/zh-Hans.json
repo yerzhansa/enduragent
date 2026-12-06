@@ -53,7 +53,7 @@
         "rideTitle": "{{name}}，{{duration}}",
         "saving": "正在保存你的回答…",
         "thisRide": "此骑行",
-        "waiting": "在你回答之前，此骑行不计入计划，日历会将{{weekday}}显示为等待中，而不是已完成或未完成。",
+        "waiting": "在你回答之前，此骑行不计入，日历会将{{weekday}}显示为等待中。",
         "yes": "是的",
         "confirmedEvent": "已匹配{{weekday}}的赛事 · 由你确认",
         "pairedEvent": "已匹配{{weekday}}的赛事 · 已在 intervals.icu 中配对",
@@ -78,7 +78,7 @@
         },
         "chart": {
           "captionByTime": "未按计圈对齐，因此停车或较长的热身会让曲线偏移。",
-          "captionLaps": "步骤会与文件中的计圈对齐，因此较长的热身或等红灯停车不会让各组偏移。没有功率的骑行会改为显示心率与计划区间的对比。",
+          "captionLaps": "步骤会与你的计圈对齐，因此较长的热身或中途停车不会让各组偏移。",
           "label": "图表：计划步骤以阴影显示，实际功率以曲线显示。",
           "legend": "阴影：计划 · 曲线：实际",
           "long": "+{{time}}",
@@ -111,7 +111,7 @@
         "line": {
           "failed": "无法读取文件中的计圈，因此只比较全程骑行。",
           "lapsDontMatch": "你的计圈与计划步骤不一致，因此只比较全程骑行。",
-          "noHeartRateZones": "这次骑行没有功率数据，intervals.icu 也没有它的心率区间，因此只比较时长。",
+          "noHeartRateZones": "没有功率数据，intervals.icu 中也没有心率区间，因此这次骑行只比较时长。",
           "noLaps": "文件中找不到计圈，因此只比较全程骑行。",
           "noPowerOrHeartRate": "这次骑行没有功率和心率数据，因此只比较时长。",
           "noPowerOverTime": "intervals.icu 有这次骑行的平均功率，但没有随时间变化的功率，因此只比较时长。",
@@ -163,7 +163,7 @@
         "afterAnswer": "你回答后，教练会撰写点评：使用你自己的模型回复一次。",
         "failed": "教练这次未能写出点评，因此未保存任何内容。",
         "failedKeepsEarlier": "教练这次未能写出新的点评，因此保留之前的点评。",
-        "noFile": "此骑行只有时间和距离，没有来自文件的功率或心率，因此教练不会为其撰写点评。",
+        "noFile": "此骑行没有包含功率或心率的文件，因此教练不会撰写点评。",
         "noModel": "教练使用你自己的模型撰写点评，但尚未设置模型。请在设置中选择一个，然后重新打开此骑行。",
         "reason": {
           "fileArrived": "撰写于此骑行的文件送达之前。",
@@ -203,7 +203,7 @@
         "zone4Up": "区间 4 及以上 · {{time}}"
       },
       "waiting": {
-        "body": "码表或训练应用尚未将文件发送到 intervals.icu，或 intervals.icu 仍在处理该文件。文件送达后，回顾会自动开始。",
+        "body": "intervals.icu 收到骑行文件后，回顾会自动开始。",
         "checkNow": "立即检查",
         "lastChecked": "上次检查于 {{time}}。",
         "lastCheckedOn": "上次检查于 {{date}} {{time}}。",
@@ -218,7 +218,7 @@
         "chartStep": "自 {{date}} 起 {{watts}} W",
         "chartWatts": "{{watts}} W",
         "close": "关闭",
-        "closing": "FTP 只有一个，就是 intervals.icu 中的那个。如果你在那里更改，应用会在下次同步时读取，并在这里添加一行；无需做任何选择。在 intervals.icu 中单独设置的室内 FTP 会在室内骑行中显示，应用绝不会更改它。",
+        "closing": "你的 FTP 保存在 intervals.icu 中。在那里更改后，下次同步时会显示在这里。",
         "confirm": {
           "cancel": "取消",
           "changed": "intervals.icu 现在显示为 {{watts}} W。",
@@ -276,19 +276,19 @@
         "open": "FTP 历史",
         "outdoorUses": "户外骑行使用 {{watts}} W。",
         "proposal": {
-          "driftAboveBody": "自 {{date}} 以来，eFTP 一直为 {{range}}，比 {{ftp}} W 高出 3% 或更多。教练建议 {{watts}} W，略低于 14 天内的最低估算值（{{lowest}} W）。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
-          "driftAboveLapsed": "intervals.icu 的 eFTP 连续 14 天比 {{ftp}} W 高出 3% 或更多。教练建议 {{watts}} W。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
-          "driftAboveLapsedRide": "intervals.icu 的 eFTP 连续 14 天比 {{ftp}} W 高出 3% 或更多。{{ride}}教练建议 {{watts}} W。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
-          "driftAboveRideBody": "自 {{date}} 以来，eFTP 一直为 {{range}}，比 {{ftp}} W 高出 3% 或更多。{{ride}}教练建议 {{watts}} W，略低于 14 天内的最低估算值（{{lowest}} W）。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
+          "driftAboveBody": "自 {{date}} 以来，eFTP 一直为 {{range}}，比 {{ftp}} W 高出 3% 或更多。教练建议 {{watts}} W，略低于你的最低估算值（{{lowest}} W）。",
+          "driftAboveLapsed": "intervals.icu 的 eFTP 连续 14 天比 {{ftp}} W 高出 3% 或更多。教练建议 {{watts}} W。",
+          "driftAboveLapsedRide": "intervals.icu 的 eFTP 连续 14 天比 {{ftp}} W 高出 3% 或更多。{{ride}}教练建议 {{watts}} W。",
+          "driftAboveRideBody": "自 {{date}} 以来，eFTP 一直为 {{range}}，比 {{ftp}} W 高出 3% 或更多。{{ride}}教练建议 {{watts}} W，略低于你的最低估算值（{{lowest}} W）。",
           "driftAboveTitle": "intervals.icu 的估算值已连续 14 天高于你的 FTP",
-          "driftBelowBody": "自 {{date}} 以来，eFTP 一直为 {{range}}，比 {{ftp}} W 低 3% 或更多。教练建议 {{watts}} W，略低于 14 天内的最低估算值（{{lowest}} W）。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
-          "driftBelowLapsed": "intervals.icu 的 eFTP 连续 14 天比 {{ftp}} W 低 3% 或更多。教练建议 {{watts}} W。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
-          "driftBelowLapsedRide": "intervals.icu 的 eFTP 连续 14 天比 {{ftp}} W 低 3% 或更多。{{ride}}教练建议 {{watts}} W。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
-          "driftBelowRideBody": "自 {{date}} 以来，eFTP 一直为 {{range}}，比 {{ftp}} W 低 3% 或更多。{{ride}}教练建议 {{watts}} W，略低于 14 天内的最低估算值（{{lowest}} W）。单次骑行绝不会触发建议；只有计划中的 FTP 测试或连续 14 天这样的情况才会触发。",
+          "driftBelowBody": "自 {{date}} 以来，eFTP 一直为 {{range}}，比 {{ftp}} W 低 3% 或更多。教练建议 {{watts}} W，略低于你的最低估算值（{{lowest}} W）。",
+          "driftBelowLapsed": "intervals.icu 的 eFTP 连续 14 天比 {{ftp}} W 低 3% 或更多。教练建议 {{watts}} W。",
+          "driftBelowLapsedRide": "intervals.icu 的 eFTP 连续 14 天比 {{ftp}} W 低 3% 或更多。{{ride}}教练建议 {{watts}} W。",
+          "driftBelowRideBody": "自 {{date}} 以来，eFTP 一直为 {{range}}，比 {{ftp}} W 低 3% 或更多。{{ride}}教练建议 {{watts}} W，略低于你的最低估算值（{{lowest}} W）。",
           "driftBelowTitle": "intervals.icu 的估算值已连续 14 天低于你的 FTP",
-          "effectDown": "选择“使用 {{watts}} W”后，再确认一次即可写入 intervals.icu 设置。所有目标（包括已有的）都会自动降低约 {{percent}}%。从今天起生效：过去的骑行和过去的回顾保留当时使用的 FTP。选择“保留”后，教练会等待 4 周才再次根据估算值提出建议；计划中的 FTP 测试则始终会得到回应。",
-          "effectNoFtp": "选择“使用 {{watts}} W”后，再确认一次即可写入 intervals.icu 设置。从今天起生效：过去的骑行和过去的回顾保留当时使用的 FTP。选择“保留”后，教练会等待 4 周才再次根据估算值提出建议；计划中的 FTP 测试则始终会得到回应。",
-          "effectUp": "选择“使用 {{watts}} W”后，再确认一次即可写入 intervals.icu 设置。所有目标（包括已有的）都会自动提高约 {{percent}}%。从今天起生效：过去的骑行和过去的回顾保留当时使用的 FTP。选择“保留”后，教练会等待 4 周才再次根据估算值提出建议；计划中的 FTP 测试则始终会得到回应。",
+          "effectDown": "从今天起，每次训练课程的目标都会降低约 {{percent}}%。过去的骑行和回顾保留原来的 FTP。",
+          "effectNoFtp": "新的 FTP 从今天起生效。过去的骑行和回顾保留原来的 FTP。",
+          "effectUp": "从今天起，每次训练课程的目标都会提高约 {{percent}}%。过去的骑行和回顾保留原来的 FTP。",
           "keep": "保留 {{watts}} W",
           "keepNone": "暂不",
           "label": "教练的 FTP 建议",
@@ -299,11 +299,13 @@
           "rideHeld": "在 {{date}} 的 {{workout}} 中保持了 {{range}}。",
           "rideHeldLevel": "在 {{date}} 的 {{workout}} 中保持了 {{range}}，且心率平稳。",
           "tag": "教练建议 · {{date}}",
-          "testBestBody": "在 {{date}} 计划的 20 分钟测试中，你最好的 20 分钟保持了 {{best}} W。教练建议 {{watts}} W，即其 95%。单次骑行绝不会触发建议；只有计划中的 FTP 测试或 14 天的 intervals.icu 估算值才会触发。",
-          "testBody": "根据 {{date}} 计划的 20 分钟测试，你的 FTP 为 {{watts}} W，即最好 20 分钟的 95%。单次骑行绝不会触发建议；只有计划中的 FTP 测试或 14 天的 intervals.icu 估算值才会触发。",
+          "testBestBody": "在 {{date}} 计划的 20 分钟测试中，你最好的 20 分钟保持了 {{best}} W。教练建议 {{watts}} W，即其 95%。",
+          "testBody": "根据 {{date}} 计划的 20 分钟测试，你的 FTP 为 {{watts}} W，即最好 20 分钟的 95%。",
           "testRequest": "请在我的计划中加入一次 20 分钟 FTP 测试，以便检查我的 FTP。",
           "testTitle": "20 分钟测试结果为 {{watts}} W",
-          "use": "从今天起使用 {{watts}} W"
+          "use": "从今天起使用 {{watts}} W",
+          "whyInfo": "只有计划中的 FTP 测试或 14 天的 intervals.icu 估算值才会触发建议。选择“保留”后，除非你进行测试，教练会等待 4 周。",
+          "whyInfoLabel": "教练何时建议 FTP"
         },
         "sourceCoach": "于 {{date}} 根据教练的建议在 intervals.icu 中设置",
         "sourceFromIntervals": "来自 intervals.icu",
@@ -311,7 +313,9 @@
         "sourcePlan": "于 {{date}} 批准计划时在 intervals.icu 中设置",
         "sourceYou": "由你于 {{date}} 在 intervals.icu 中设置",
         "title": "FTP",
-        "unavailable": "无法读取 FTP。请关闭后重试。"
+        "unavailable": "无法读取 FTP。请关闭后重试。",
+        "closingInfo": "在 intervals.icu 中设置的室内 FTP 适用于室内骑行，应用绝不会更改它。",
+        "closingInfoLabel": "关于室内 FTP"
       },
       "next": {
         "askPlan": "请教练制定计划",
@@ -353,7 +357,7 @@
         "noteLine": "骑行文件中没有名次和官方成绩。如果希望教练了解，请把它们添加到备注中。"
       },
       "legacyKey": {
-        "body": "同步已暂停：粘贴的 API 密钥已无法使用。请使用 {{intervals}} 登录以继续同步。你的骑行和回顾仍保留在此处。",
+        "body": "粘贴的 API 密钥已无法使用。请使用 {{intervals}} 登录以继续同步；你的骑行和回顾仍保留在此处。",
         "signIn": "登录"
       }
     }
@@ -539,7 +543,7 @@
       },
       "retiredModel": "{{model}}（已不在列表中）",
       "retiredNotice": "{{model}} 已不在模型列表中。切换前，教练会继续使用该模型。",
-      "retiredNoticeNoReplacement": "{{model}} 已不在模型列表中。切换前，教练会继续使用该模型。准备好后请选择其他模型。",
+      "retiredNoticeNoReplacement": "{{model}} 已不在模型列表中。在你选择其他模型之前，教练会继续使用它。",
       "retry": "重试",
       "reviewSetup": "查看初始设置",
       "route": "教练配置",
@@ -550,7 +554,7 @@
       "title": "教练",
       "unavailable": "教练设置暂时不可用。请重试。",
       "unsaved": "未保存",
-      "unsupported": "{{operatingSystem}} 不支持 {{codex}} 智能体。请选择 {{claude}} 订阅或使用 API 密钥的服务商。凭据、运动员数据、对话及其他设置保持不变。",
+      "unsupported": "{{operatingSystem}} 不支持 {{codex}} 智能体。请选择 {{claude}} 订阅或使用 API 密钥的服务商；你的数据会保留。",
       "validation": {
         "modelControlCharacters": "模型名称不能包含控制字符。",
         "modelRequired": "请输入模型名称。",
@@ -615,7 +619,7 @@
         "busy": "请等待教练完成",
         "dialog": {
           "title": "删除对话历史？",
-          "detail": "消息、卡片、相关附件以及教练对它们的摘要会从此电脑删除，且无法恢复。你的计划、骑行和教练记住的内容会保留。",
+          "detail": "消息、卡片、附件和教练的摘要会从此电脑永久删除。你的计划、骑行和教练记住的内容会保留。",
           "legend": "删除",
           "ninetyDays": "超过 90 天的内容",
           "oneYear": "超过 1 年的内容",
@@ -641,8 +645,8 @@
         "aria": "删除 {{provider}} 凭据",
         "confirmAria": "确认删除 {{provider}} 凭据",
         "credential": "删除凭据",
-        "detail": "仅从 {{computer}} 删除此凭据。如果正在使用，{{product}} 将停止使用。服务商账号保持不变。",
-        "openrouterDetail": "仅从 {{computer}} 删除此凭据。如果正在使用，{{product}} 将停止使用。在 {{openrouter}} 上删除该密钥之前，它仍可继续使用。",
+        "detail": "这只会从 {{computer}} 删除它，{{product}} 将停止使用它。服务商账号保持不变。",
+        "openrouterDetail": "这只会从 {{computer}} 删除它，{{product}} 将停止使用它。在 {{openrouter}} 上删除该密钥之前，它仍然有效。",
         "title": "删除 {{provider}} 凭据？"
       },
       "feedback": {
@@ -655,10 +659,10 @@
           "keyUnverified": "安全存储无法确认此凭据的加密密钥，因此已保留凭据。",
           "managed": "此凭据由设置之外的方式管理，无法在此删除。",
           "notStored": "此凭据已不再存储。请重新加载以刷新列表。",
-          "reconcileFailed": "无法使已保存凭据与当前使用的凭据状态保持一致。请重新连接并加载后重试。",
+          "reconcileFailed": "应用无法确认哪个凭据已保存并正在使用。请重新连接并重新加载，然后重试。",
           "reconnecting": "凭据未删除。正在重新连接教练…",
           "refreshFailed": "凭据已在本地删除。无法刷新当前凭据状态。",
-          "retained": "凭据仍在存储中，未完成删除。请重试。",
+          "retained": "删除未完成，因此凭据仍处于保存状态。请重试。",
           "setupRefreshFailed": "凭据已在本地删除，但无法刷新初始设置的就绪状态。请重新加载凭据状态。",
           "stopFailed": "教练无法安全地停止使用此凭据，因此未删除。",
           "unverified": "无法验证安全存储，因此无法确认凭据是否已删除。请重启 {{product}} 并重新加载后重试。"
@@ -682,7 +686,7 @@
         },
         "unavailable": "已保存的凭据不可用。请重新连接并加载。",
         "disconnect": {
-          "apiKeyRemoved": "已断开连接。已从 {{computer}} 移除 API 密钥。在 {{intervals}} 上删除之前，它仍可继续使用。",
+          "apiKeyRemoved": "已断开连接，并已从 {{computer}} 移除 API 密钥。在 {{intervals}} 上删除之前，它仍然有效。",
           "cancelled": "已取消断开连接。",
           "cleanupPending": "将重试清理安全存储。",
           "confirm": "请确认断开 {{intervals}} 连接。",
@@ -704,7 +708,7 @@
       "repairRequired": "请先重新加载已保存的凭据状态，再继续初始设置。",
       "reset": {
         "confirm": "移除所有凭据",
-        "detail": "这会从 {{computer}} 移除所有已保存的 AI 凭据、{{chatgpt}} 个人资料、{{intervals}} 密钥、{{telegram}} 令牌及共用加密密钥。账号和已导入的数据保持不变。",
+        "detail": "这会从 {{computer}} 移除所有已保存的 AI 凭据、{{chatgpt}} 个人资料、{{intervals}} 密钥和 {{telegram}} 令牌。账号和已导入的数据会保留。",
         "title": "移除所有凭据？"
       },
       "retry": "重试",
@@ -720,7 +724,7 @@
         "action": "断开连接",
         "aria": "断开 {{intervals}} 连接",
         "busy": "正在断开连接…",
-        "detail": "将撤销 {{product}} 在 {{intervals}} 上的访问权限，并从 {{computer}} 移除登录信息。已同步的骑行和你与教练的对话会保留在 {{computer}} 上。",
+        "detail": "将撤销 {{product}} 在 {{intervals}} 上的访问权限，并移除登录信息。已同步的骑行和你与教练的对话会保留在 {{computer}} 上。",
         "title": "断开 {{intervals}} 连接？"
       }
     },
@@ -795,8 +799,8 @@
     },
     "telegram": {
       "attention": {
-        "conflict": "其他应用或部署正在轮询此机器人。请先在该处停止，再选择“重新检查”。不同机器人仍可同时运行。",
-        "credentialUnavailable": "无法从安全存储读取已保存的机器人令牌。请退出并重新打开 {{product}}，然后选择“重新检查”。如果仍无法读取，请删除此连接后连接新机器人。",
+        "conflict": "其他应用已在使用此机器人。请先在那里停止，再选择“重新检查”。",
+        "credentialUnavailable": "无法读取已保存的机器人令牌。请退出并重新打开 {{product}}，然后选择“重新检查”；或者删除机器人后重新连接。",
         "daemonUnavailable": "本地教练服务不可用。请保持 {{product}} 打开，然后选择“重新检查”。",
         "drainRequired": "一条 {{telegram}} 回复尚未完成。请稍等后重试。",
         "encryption": "令牌安全存储不可用。请退出并重新打开 {{product}}，{{recoveryAction}}，然后选择“重新检查”。",
@@ -808,7 +812,7 @@
         "storageFailed": "无法保存加密的机器人凭据。请检查本地磁盘访问权限后重试。",
         "storageUncertain": "{{telegram}} 设置可能未完整保存。请保持 {{telegram}} 不变，先选择“重新检查”，再尝试其他操作。",
         "transferRequired": "此机器人属于另一个 {{product}} 安装实例或托管部署。请先在该处删除连接，再使用复制的令牌在此重新连接。",
-        "unsafeBackend": "没有可用的安全凭据存储后端，因此 {{product}} 拒绝在未加密的情况下访问已保存的机器人令牌。请退出并重新打开 {{product}}，然后选择“重新检查”。"
+        "unsafeBackend": "没有安全存储时，{{product}} 不会读取机器人令牌。请退出并重新打开 {{product}}，然后选择“重新检查”。"
       },
       "availability": "仅当 {{product}} 及其本地教练服务运行，且 {{computer}} 保持唤醒并联网时，{{telegram}} 才能使用。",
       "channel": {
@@ -830,7 +834,7 @@
         "detail": "这会关闭机器人，并从 {{computer}} 删除其加密令牌及已授权用户的访问权限。{{telegram}} 机器人及其聊天会保留在 {{telegram}} 中。",
         "title": "从 {{computer}} 删除 @{{botUsername}}？"
       },
-      "detail": "建议使用专用机器人。它会创建新的 @username 和 {{telegram}} 聊天；原机器人的可见历史记录不会迁移。运动员记忆、训练数据和计划会共享。",
+      "detail": "最好使用专用机器人；它会共享你的运动员记忆、训练数据和计划。原机器人的聊天记录不会迁移。",
       "disable": "关闭",
       "enable": "开启",
       "feedback": {
@@ -840,21 +844,21 @@
           "changeUncertain": "{{telegram}} 更改可能已开始，但 {{product}} 无法确认是否完成。请重启 {{product}} 并检查此设置后重试。",
           "clipboardClearFailed": "无法清空剪贴板，因此未使用复制的令牌。当前 {{telegram}} 机器人保持不变。",
           "clipboardUnavailable": "无法读取剪贴板。未使用任何 {{telegram}} 令牌。",
-          "connectUncertain": "{{telegram}} 连接可能已开始，但 {{product}} 无法确认是否完成。请重启 {{product}} 并检查 {{telegram}} 后重试。",
+          "connectUncertain": "{{product}} 无法确认 {{telegram}} 连接。请重启 {{product}} 并检查 {{telegram}} 后重试。",
           "invalidToken": "{{telegram}} 拒绝了复制的令牌。当前 {{telegram}} 机器人保持不变。",
           "invalidTokenFormat": "剪贴板中没有有效的 {{telegram}} 机器人令牌。当前 {{telegram}} 机器人保持不变。",
           "pairing": "无法开始配对。请检查机器人连接后重试。",
           "pairingUncertain": "主要 {{telegram}} 用户可能已保存，但 {{product}} 无法验证存储。请重启 {{product}} 并检查 {{telegram}} 后重新配对。",
           "pasteToken": "无法验证或保存机器人令牌。请从 {{botFather}} 复制新令牌后重试。",
-          "removeStorageUnverified": "无法验证安全存储，因此无法确认 {{telegram}} 连接是否已删除。请重启 {{product}} 并检查 {{telegram}} 后重试。",
+          "removeStorageUnverified": "{{product}} 无法确认 {{telegram}} 连接是否已删除。请重启 {{product}} 并检查 {{telegram}} 后重试。",
           "removeUncertain": "{{telegram}} 连接可能尚未删除完成。请重启 {{product}} 并检查机器人是否仍连接后重试。",
           "senders": "无法更改已授权用户列表。请检查用户 ID 后重试。",
           "storageFailed": "无法存储复制的令牌。当前 {{telegram}} 机器人保持不变。",
           "tokenNotApplied": "复制的令牌未生效。当前 {{telegram}} 机器人保持不变。",
-          "tokenStorageUnverified": "无法验证安全存储，因此复制的令牌未生效。当前 {{telegram}} 机器人保持不变。请重启 {{product}} 并检查 {{telegram}} 后重试。",
-          "unsafeAccess": "没有可用的安全凭据存储后端，因此 {{product}} 拒绝在未加密的情况下访问已保存的机器人令牌。请退出并重新打开 {{product}}，然后选择“重新检查”。",
-          "unsafeToken": "没有可用的安全凭据存储后端，因此 {{product}} 拒绝在未加密的情况下保存机器人令牌。请退出并重新打开 {{product}}，重新复制机器人令牌后重试。",
-          "unsafeTokenUnchanged": "没有可用的安全凭据存储后端，因此当前 {{telegram}} 机器人保持不变。{{product}} 拒绝在未加密的情况下保存复制的令牌。请退出并重新打开 {{product}}，重新复制机器人令牌后重试。",
+          "tokenStorageUnverified": "复制的令牌未保存；你的 {{telegram}} 机器人保持不变。请重启 {{product}} 并检查 {{telegram}} 后重试。",
+          "unsafeAccess": "没有安全存储时，{{product}} 不会读取机器人令牌。请退出并重新打开 {{product}}，然后选择“重新检查”。",
+          "unsafeToken": "没有安全存储时，{{product}} 不会保存机器人令牌。请退出并重新打开 {{product}}，重新复制令牌后重试。",
+          "unsafeTokenUnchanged": "没有安全存储，令牌未保存；你的 {{telegram}} 机器人保持不变。请退出并重新打开 {{product}}，然后重新复制令牌。",
           "validationUnavailable": "{{telegram}} 暂时无法验证复制的令牌。当前 {{telegram}} 机器人保持不变。",
           "webhook": "无法移除 webhook。请检查网络连接后重试。",
           "webhookRemovalRequired": "复制令牌所对应的机器人仍在使用 webhook。请先移除 webhook，再删除当前连接并连接此机器人。"
@@ -884,7 +888,7 @@
         "platform": {
           "encryptionAccess": "令牌安全存储不可用。请退出并重新打开 {{product}}，{{recoveryAction}}，然后选择“重新检查”。",
           "encryptionSave": "令牌安全存储不可用。请退出并重新打开 {{product}}，{{recoveryAction}}，重新复制机器人令牌后重试。",
-          "encryptionUnchanged": "令牌安全存储不可用，因此当前 {{telegram}} 机器人保持不变。请退出并重新打开 {{product}}，{{recoveryAction}}，重新复制机器人令牌后重试。",
+          "encryptionUnchanged": "安全存储不可用，因此你的 {{telegram}} 机器人保持不变。请退出并重新打开 {{product}}，{{recoveryAction}}，然后重新复制令牌。",
           "offline": "{{telegram}} 已离线。只要 {{computer}} 保持唤醒并联网，{{product}} 就会继续尝试。",
           "removed": "已从 {{computer}} 删除 {{telegram}} 连接。",
           "suspended": "{{computer}} 休眠期间，{{telegram}} 轮询已暂停。",
@@ -893,7 +897,7 @@
         },
         "sender": {
           "added": "已添加 {{telegram}} 用户。",
-          "daemonUncertain": "已授权用户列表可能已更改，但 {{product}} 未收到本地教练服务的确认。请重启 {{product}} 并检查列表后重试。",
+          "daemonUncertain": "已授权用户列表可能已更改，但 {{product}} 无法确认。请重启 {{product}} 并检查列表。",
           "removed": "已移除 {{telegram}} 用户。",
           "storageUncertain": "已授权用户列表可能已更改，但 {{product}} 无法验证存储。请重启 {{product}} 并检查列表后重试。"
         },
@@ -949,7 +953,7 @@
         "remove": "移除",
         "removeAria": "移除 {{telegram}} 用户 {{senderId}}",
         "removeConfirm": "移除用户",
-        "removeDetail": "此用户将无法访问教练和共享的运动员数据，直到您通过发送者 ID {{senderId}} 将其重新添加。",
+        "removeDetail": "在你重新添加发送者 ID {{senderId}} 之前，此用户将无法访问你的教练和运动员数据。",
         "removeTitle": "移除 {{telegram}} 用户 {{senderId}}？",
         "validation": "请输入至少两位数字的 {{telegram}} 用户 ID。"
       },
@@ -1011,10 +1015,10 @@
         "recheck": "重新检查",
         "statusDetail": {
           "absentBinary": "未找到 {{claudeCode}} CLI，或已安装的版本过旧。请安装或更新后选择“重新检查”。",
-          "apiKeyToken": "{{claudeCode}} CLI 使用 API 密钥或令牌进行身份验证，而非订阅。请在 {{command}} 中使用订阅登录，或在配置中选择启用 API 密钥计费。",
+          "apiKeyToken": "{{claudeCode}} CLI 使用的是 API 密钥，而非订阅。请在 {{command}} 中使用订阅登录，或在配置中允许 API 密钥计费。",
           "checking": "正在检查 {{computer}} 上的 {{claudeCode}} CLI 登录状态…",
           "disabled": "{{computer}} 上的 {{claude}} 订阅选项已关闭。请选择其他服务商。",
-          "notLoggedIn": "{{claudeCode}} CLI 尚未登录。请打开终端，运行 {{command}}，并使用 {{claude}} 订阅登录。{{product}} 不会代为登录。",
+          "notLoggedIn": "{{claudeCode}} CLI 尚未登录。请在终端中运行 {{command}}，并使用 {{claude}} 订阅登录。",
           "workingAreaUnavailable": "{{product}} 无法准备 {{claude}} 的私有工作区。请重启 {{product}}，然后选择“重新检查”。"
         }
       },
@@ -1069,7 +1073,7 @@
       "provider": "服务商",
       "retiredModel": "{{model}}（已不在列表中）",
       "retiredNotice": "{{model}} 已不在模型列表中。切换前，教练会继续使用该模型。",
-      "retiredNoticeNoReplacement": "{{model}} 已不在模型列表中。切换前，教练会继续使用该模型。准备好后请选择其他模型。",
+      "retiredNoticeNoReplacement": "{{model}} 已不在模型列表中。在你选择其他模型之前，教练会继续使用它。",
       "saveLabel": "保存 API 密钥",
       "subtitle": "必需 · {{product}} 不包含 AI",
       "switchModel": "切换到 {{model}}",
@@ -1147,12 +1151,12 @@
     "footerNote": "你的训练数据会保留在 {{computer}} 上。",
     "heading": "请先启用教练，再开始聊天",
     "import": {
-      "available": "本地资料库导入：已导入 {{imported}} 项，已隔离 {{quarantined}} 项。教练可以访问活动及其数据流。",
+      "available": "已导入 {{imported}}，另有 {{quarantined}} 被搁置。教练可以使用你的骑行记录。",
       "choosing": "正在等待选择骑行文件…",
-      "failed": "本地资料库导入失败。已导入 {{imported}} 项，已隔离 {{quarantined}} 项。没有新的骑行文件可供教练使用。",
+      "failed": "导入失败：已导入 {{imported}}，另有 {{quarantined}} 被搁置。没有新的骑行会提供给教练。",
       "fileCount_other": "{{formattedCount}} 个骑行文件",
       "importing": "正在导入骑行文件…",
-      "unavailable": "本地资料库导入：已导入 {{imported}} 项，已隔离 {{quarantined}} 项。教练暂时无法访问活动及其数据流，请重试导入。",
+      "unavailable": "已导入 {{imported}}，另有 {{quarantined}} 被搁置，但教练暂时还无法使用。请重试导入。",
       "unconfirmed": "本地资料库导入失败。无法确认结果，请检查资料库后重试。"
     },
     "openrouter": {
@@ -1161,7 +1165,7 @@
         "heading": "使用授权码登录",
         "hint": "当浏览器无法将登录结果交回 {{product}} 时，请使用此方式。",
         "newCode": "获取新授权码",
-        "noCode": "剪贴板中没有 {{openrouter}} 授权码。请从浏览器复制授权码，然后再次选择“使用已复制的授权码”。此登录流程会保持打开。",
+        "noCode": "剪贴板中没有 {{openrouter}} 授权码。请从浏览器复制授权码，然后再次选择“使用已复制的授权码”。",
         "open": "打开登录页面",
         "status": "授权码只能使用一次，10 分钟后过期。",
         "step1": "选择“打开登录页面”，然后在浏览器中授权。",
@@ -1173,13 +1177,13 @@
       "enterCode": "改为输入授权码",
       "failed": {
         "notFinished": "未在浏览器中完成登录。准备好后请重试。",
-        "notSaved": "{{openrouter}} 已创建密钥，但 {{computer}} 无法保存该密钥。请重试。在 {{openrouter}} 上删除之前，未使用的密钥会一直保留在那里。",
+        "notSaved": "{{openrouter}} 已创建密钥，但 {{computer}} 无法保存。请重试；在你删除之前，未使用的密钥会一直保留在 {{openrouter}} 上。",
         "openKeys": "在 {{openrouter}} 上打开我的密钥",
         "savedHint": "密钥已保存在 {{computer}} 上。",
         "savedNotActive": "已登录，但无法启动教练。可直接重试，无需重新登录。",
         "unreachable": "{{openrouter}} 没有响应，因此未保存任何内容。请一分钟后重试。"
       },
-      "hint": "将在浏览器中打开 {{openrouter}}。在该页面授权后，生成的密钥会保留在 {{computer}} 上。授权页面会将此应用显示为 localhost。",
+      "hint": "将在浏览器中打开 {{openrouter}}；你授权的密钥会保留在 {{computer}} 上。授权页面会将此应用显示为 localhost。",
       "noCredits": {
         "addCredits": "添加额度",
         "hint": "此 {{openrouter}} 账号从未购买过额度。教练需要额度才能回复，通常每次对话花费几美分。",
@@ -1242,7 +1246,7 @@
         "legacyKey": "请使用 {{intervals}} 登录以继续同步。你的骑行仍保留在 {{computer}} 上。"
       },
       "tooltip": {
-        "body": "这是一个存有骑行记录的免费训练网站。{{product}} 从该网站读取记录，无需直接连接手表或码表厂商。需要一个已连接手表或码表的免费账号，然后在此登录。",
+        "body": "一个免费训练网站，会收集你的手表或码表中的骑行记录。请在那里创建账号并连接你的设备，然后在此登录。",
         "label": "关于 {{intervals}}"
       },
       "trigger": {
@@ -1253,7 +1257,7 @@
       "signInAgain": "重新登录",
       "signInShort": "登录",
       "legacyTitle": "登录以继续同步",
-      "legacyHint": "{{product}} 不再使用粘贴的 API 密钥同步。请改用 {{intervals}} 登录。你的骑行、计划、回顾和备注仍保留在 {{computer}} 上。",
+      "legacyHint": "{{product}} 不再使用粘贴的 API 密钥同步。请使用 {{intervals}} 登录；你的骑行、计划、回顾和备注都会保留。",
       "signInAgainTitle": "重新登录 {{intervals}}",
       "disclosure": {
         "title": "{{product}} 会如何使用 {{intervals}}",
@@ -1320,8 +1324,8 @@
       "message": {
         "external": "{{message}}",
         "indeterminate": "连接中断。重新连接后，{{product}} 会再次检查同步。",
-        "noChange": "本地训练数据处理已完成。",
-        "noChangeRestricted_other": "本地训练数据处理已完成。{{source}} 不允许第三方 AI 工具使用其 API 数据，因此 {{formattedCount}} 项活动未包含在内。",
+        "noChange": "同步已完成。",
+        "noChangeRestricted_other": "同步已完成。{{source}} 不允许第三方 AI 工具使用其 API 数据，因此 {{formattedCount}} 项活动未包含在内。",
         "operationFailure": "无法完成训练数据检查。现有数据仍可使用。",
         "partial": "训练数据已完成部分处理。请重试以完成。",
         "protocol": "{{product}} 无法验证同步结果。请退出并重新打开 {{product}}。",
@@ -1542,9 +1546,9 @@
       },
       "difference": "{{before}} → {{after}}",
       "draftSetAside": "此更改完成后，你之前的草稿会恢复。",
-      "events": "辅助赛事",
-      "eventsAfter": "更改后的辅助赛事",
-      "eventsBefore": "更改前的辅助赛事",
+      "events": "其他比赛",
+      "eventsAfter": "更改后的其他比赛",
+      "eventsBefore": "更改前的其他比赛",
       "eventValue": "{{name}} · {{date}} · {{role}}",
       "evidence": "依据",
       "facts": "事实",
@@ -1576,7 +1580,7 @@
         "sourcesPaused": "同步的训练数据已超过 24 小时未更新，计划更改已暂停。请刷新连接后重新请求预览。",
         "sourcesResumed": "来源已恢复可用。应用前请重新请求预览。",
         "superseded": "此预览已替代“{{title}}”。确认前，训练保持不变。",
-        "supportingEventRequired": "请选择此计划中已接受的辅助赛事。",
+        "supportingEventRequired": "请选择此计划中已接受的比赛。",
         "undoIneligible": "最近一次更改已无法撤销。",
         "weekdayRequired": "请选择要更改的是星期几。",
         "weeklyDurationPositive": "请输入大于零的每周时长。",
@@ -1859,7 +1863,7 @@
         "startAWeekLater": "推迟一周开始",
         "title": "快速调整"
       },
-      "replaceDetail": "{{name}} 将结束。今日日历中的训练课程会保留。新计划将立即启用。",
+      "replaceDetail": "{{name}} 将结束，新计划立即开始；今天的训练课程会保留。",
       "replaceTitle": "结束原计划并启用新计划？",
       "rows": {
         "add": "添加",
@@ -1874,7 +1878,7 @@
       "stepPrefix": "第 {{step}} 步，共 3 步：",
       "stepStatus": "第 {{step}} 步，共 3 步。",
       "syncToday": "批准之前，不会向 intervals.icu 发送任何内容。接下来会打开日历，显示前两个训练周。",
-      "syncTomorrow": "批准之前，intervals.icu 上不会有任何变化。接下来会打开日历，显示一个变更集：先移除旧计划从明天起的训练课程，再添加新计划的前两个训练周。",
+      "syncTomorrow": "在下一个界面批准日历变更之前，intervals.icu 上不会有任何变化。",
       "syncWait": "连接 {{service}} 后才会更新日历。",
       "title": "创建计划",
       "week": {
@@ -2112,9 +2116,9 @@
       "approve": {
         "approve": "批准",
         "approveCount_other": "批准 {{count}} 次训练课程",
-        "body_other": "将有 {{count}} 次训练课程添加到 intervals.icu 日历中。已有内容不会被更改或删除。码表会从 intervals.icu 下载每次训练课程。",
-        "captionFirst": "训练课程变更集 · 来自新计划",
-        "captionWeek": "训练课程变更集 · 下一个训练周",
+        "body_other": "将 {{count}} 次训练课程添加到 intervals.icu 日历，不会更改已有内容。",
+        "captionFirst": "日历变更 · 来自新计划",
+        "captionWeek": "日历变更 · 下一个训练周",
         "connect": "连接 intervals.icu",
         "dayRange": "{{first}}–{{last}}",
         "failed": "已发送 {{sent}}/{{total}}。发送失败：{{days}}，intervals.icu 没有响应。",
@@ -2126,14 +2130,14 @@
           "icuHas": "intervals.icu 现已有 FTP：{{watts}} W。训练课程会使用此值，因此应用不会设置 {{chosen}} W。",
           "icuHasSame": "intervals.icu 已有你的 FTP：{{watts}} W，因此应用无需设置。",
           "noRide": "intervals.icu 中已没有骑行设置。请在运动设置中添加“Ride”，然后重试。",
-          "notAllowed": "未能设置 FTP：intervals.icu 不允许应用更改它。请重新登录以允许此操作。尚未发送任何内容。",
+          "notAllowed": "intervals.icu 不允许应用设置你的 FTP，因此未发送任何内容。请重新登录以允许此操作。",
           "sets": "将 intervals.icu 中的 FTP 设置为 {{watts}} W"
         },
-        "loginBody": "后续训练周只会在应用运行时发送；关闭窗口没有关系。开启此选项，确保按时发送。它与设置中的开关相同。",
+        "loginBody": "后续训练周只会在应用运行时发送，关闭窗口也没关系。开启此选项，确保按时发送。",
         "loginTitle": "登录时启动 Enduragent",
         "notConnected": "intervals.icu 未连接。计划已保存，这些训练课程会标记为“仅在计划中”并在此等待。",
         "notNow": "暂不",
-        "refused": "此变更集已过期。日历现在显示的是最新计划。",
+        "refused": "这些日历变更已过期。日历现在显示的是最新计划。",
         "replace": {
           "approve": "批准（移除 {{off}} 次，添加 {{on}} 次）",
           "bannerDetail_other": "{{old}} 中仍有 {{count}} 次训练课程，因此码表显示的是旧计划。",
@@ -2141,12 +2145,12 @@
           "bodyOff_other": "从明天起，{{old}} 中的 {{count}} 次训练课程会被移除。",
           "bodyOn_other": "移除完成后，会添加新计划中的 {{count}} 次训练课程。码表会从 intervals.icu 下载每次新的训练课程。",
           "bodyOnAfterOne_other": "移除完成后，会添加新计划中的 {{count}} 次训练课程。码表会从 intervals.icu 下载每次新的训练课程。",
-          "caption": "训练课程变更集 · 新计划将替换 {{old}}",
+          "caption": "日历变更 · 新计划将替换 {{old}}",
           "checking_other": "正在确认是否已移除…",
           "offHeader_other": "移除 · {{old}} · {{count}} 次训练课程",
           "onHeader": "添加 · 新计划",
           "removeChanges_other": "也移除你更改过的这 {{count}} 次",
-          "removeFailed": "已移除 {{done}}/{{total}}。移除失败：{{days}}，intervals.icu 没有响应。新计划尚未发送任何内容。",
+          "removeFailed": "已移除 {{done}}/{{total}}；由于 intervals.icu 没有响应，{{days}} 移除失败。新计划尚未发送任何内容。",
           "removing_other": "正在从 intervals.icu 移除 {{count}} 次训练课程…",
           "staysChanged": "{{name}} · 你在 intervals.icu 中更改过",
           "staysHeader": "保留在 intervals.icu 上",
@@ -2229,7 +2233,7 @@
         "endRemoveChanges_other": "也删除这 {{count}} 次",
         "endRemoves_other": "从明天起删除 {{count}} 次训练课程。",
         "endRemovesNone": "不会从 intervals.icu 中删除任何内容。",
-        "endSectionBody": "今天停止计划。下一步会列出从明天起删除的训练课程；今天和过去的训练课程会保留。你在 intervals.icu 中更改的训练课程会保留为你自己的，除非你选择删除它们。",
+        "endSectionBody": "今天停止计划；在做出任何更改之前，你会看到将删除哪些训练课程。",
         "endSectionTitle": "结束计划",
         "endTitle": "要结束计划吗？",
         "endToday": "今天的 {{name}} 会保留在 intervals.icu 中。",
@@ -2247,13 +2251,17 @@
         "progressTitle": "进度",
         "raceLabel": "比赛",
         "replaceAction": "替换计划",
-        "replaceBody": "与教练一起制定新计划。intervals.icu 中的变更会在写入前作为一个变更集交给你确认。批准后，会先移除并确认旧计划从明天起的训练课程，再发送新计划的前两周。",
+        "replaceBody": "与教练一起制定新计划，然后批准其日历变更。",
         "replaceTitle": "替换计划",
         "title": "计划详情",
         "unavailable": "无法读取计划详情。请重试。",
         "weeksDone_other": "已完成 {{done}}/{{count}} 个训练周。",
         "workoutsDone_other": "已完成 {{done}}/{{count}} 次训练课程（按计划或有所不同），未完成 {{missed}} 次，待确认 {{toConfirm}} 次。",
-        "endsLabel": "结束日期"
+        "endsLabel": "结束日期",
+        "endInfo": "今天和过去的训练课程会保留。你在 intervals.icu 中更改的训练课程也会保留，除非你删除它们。",
+        "endInfoLabel": "结束计划后保留的内容",
+        "replaceInfo": "批准后，会先移除旧计划从明天起的训练课程，然后添加新计划的前两周。",
+        "replaceInfoLabel": "替换计划的方式"
       },
       "distance": {
         "kilometres": "{{kilometres}} km"
@@ -2297,7 +2305,7 @@
       },
       "next": "下周",
       "noPlan": {
-        "body": "计划会把训练课程安排到这些日期和 intervals.icu 日历中，码表会从那里获取。教练会在聊天中与你一起制定计划，批准之前不会发送任何内容。",
+        "body": "在聊天中与教练一起制定计划；批准后，训练课程会通过 intervals.icu 同步到你的码表。",
         "start": "在聊天中开始制定计划",
         "title": "还没有计划"
       },
@@ -3006,17 +3014,17 @@
       "workoutArchive": "训练课程压缩包"
     },
     "lifecycle": {
-      "contentionContent": "另一个 {{product}} 进程已在运行或已卡住。请退出该进程，再重新打开 {{product}}。如果找不到该进程，请注销后重新登录。",
+      "contentionContent": "另一个 {{product}} 进程正在运行或已卡住。请退出该进程并重新打开 {{product}}，或注销后重新登录。",
       "contentionTitle": "{{product}} 无法连接到后台服务",
       "malformedContent": "请修正或替换无效的 {{configFile}} 文件，再重新打开 {{product}}。",
       "malformedTitle": "{{product}} 无法使用配置",
       "notConfiguredContent": "缺少配置文件。请运行 {{product}} 初始设置或恢复 {{configFile}}，再重新打开 {{product}}。",
       "notConfiguredTitle": "{{product}} 尚未配置",
-      "restartExhaustedContent": "后台服务多次停止，{{product}} 无法将其重启。请退出并重新打开 {{product}}。如果仍未解决，请注销后重新登录。",
+      "restartExhaustedContent": "后台服务不断停止，{{product}} 无法将其重启。请退出并重新打开 {{product}}，或注销后重新登录。",
       "restartExhaustedTitle": "{{product}} 的后台服务已停止",
-      "unavailableContent": "无法启动后台服务，或无法读取已保存的连接状态。请退出并重新打开 {{product}}。如果问题仍然存在，请先{{restartComputer}}，再重试。",
+      "unavailableContent": "无法启动后台服务。请退出并重新打开 {{product}}；如果仍不行，请先{{restartComputer}}，再重试。",
       "unavailableTitle": "{{product}} 无法启动后台服务",
-      "unexpectedContent": "{{product}} 启动时遇到了意外问题。请退出 {{product}} 后重试。如果问题反复出现，请注销并重新登录，再重新打开应用。",
+      "unexpectedContent": "{{product}} 启动时遇到问题。请退出后重试；如果问题反复出现，请注销后重新登录。",
       "unexpectedTitle": "{{product}} 无法打开",
       "unreadableContent": "请确认 {{configFile}} 是可读取的文件，且其所在文件夹可以访问，再重新打开 {{product}}。",
       "unreadableTitle": "{{product}} 无法读取配置",
