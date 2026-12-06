@@ -559,6 +559,32 @@ describe("Coach decision controller", () => {
     await expect(controller.submit("Thanks, and Thursday?")).resolves.toBe(true);
   });
 
+  it("finishes Delete history only after the Coach page shows the erased decision when no choice is running", async () => {
+    let erased = false;
+    const erasedRead = deferred<CoachDecisionReadModel | null>();
+    const { controller, controls } = subject(unanswered(), undefined, () =>
+      erased ? erasedRead.promise : Promise.resolve(unanswered()),
+    );
+    await controller.start();
+    await vi.waitFor(() =>
+      expect(controls.at(-1)?.decision?.value).toMatchObject({
+        decisionId: unanswered().decisionId,
+      }),
+    );
+
+    erased = true;
+    let finished = false;
+    const erasing = controller.historyErased().then(() => {
+      finished = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(finished, "Delete history finishes before the erased decision is read").toBe(false);
+
+    erasedRead.resolve(null);
+    await erasing;
+    expect(controls.at(-1)?.decision?.value).toBeNull();
+  });
+
   it("waits for a failed continuation to finish before continuing the saved choice after Delete history", async () => {
     const pending: CoachDecisionReadModel = {
       ...unanswered(),
