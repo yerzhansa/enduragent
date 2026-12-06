@@ -11,11 +11,11 @@ Always inspect TLC results and traces with the pstack `/statechart` skill. When 
 
 ## When to run this skill
 
-Run this skill whenever a change touches any file listed in the **Coverage & Sync Record** below. Before editing, check `git log 9d5631a8a..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
+Run this skill whenever a change touches any file listed in the **Coverage & Sync Record** below. Before editing, check `git log c403b97dd..HEAD -- <covered-files>` (or run `check.ts`, which exits `3` if any fingerprinted anchor changed since the sync commit).
 
 ## Coverage & Sync Record
 
-**Last confirmed sync commit:** `9d5631a8a`
+**Last confirmed sync commit:** `c403b97dd`
 
 | Model | Scope | Covered Files & Functions |
 | --- | --- | --- |
@@ -43,10 +43,10 @@ node verification/models/verify-workout-change-sets/scripts/check.ts --confirm
 ```
 
 Exit codes:
-- `0`: live code facts match committed `.cfg` files, all ten rules hold as regression guards (no open findings), all witnesses and broken mutants fail as expected, and fingerprints match `9d5631a8a`.
+- `0`: live code facts match committed `.cfg` files, all ten rules hold as regression guards (no open findings), all witnesses and broken mutants fail as expected, and fingerprints match `c403b97dd`.
 - `1`: a regression on a holding guard, unexpected hold/break, broken witness or mutant, `.cfg` drift, or TLC error.
 - `2`: Java or TLC (`tla2tools@1.7.4`) is missing (auto-cached in `~/.cache/enduragent-verify/` on first run; override via `JAVA` and `TLA2TOOLS`).
-- `3`: a covered function changed since `9d5631a8a` (re-read the code, update the model/facts, and re-confirm).
+- `3`: a covered function changed since `c403b97dd` (re-read the code, update the model/facts, and re-confirm).
 
 ## Rules checked (plain English)
 

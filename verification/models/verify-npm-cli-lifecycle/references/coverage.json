@@ -1,10 +1,10 @@
 {
-  "syncCommit": "9d5631a8a",
+  "syncCommit": "c403b97dd",
   "fingerprints": {
     "packages/core/src/run-binary.ts :: installCrashHandlers({": "5522c28f6543",
     "packages/core/src/run-binary.ts :: logBootLine({": "eeddb7fd68bd",
     "packages/core/src/run-binary.ts :: const closeRuntime = AsyncLocalStorage.bind(": "4ccf29a1032e",
-    "packages/core/src/run-binary.ts :: else {\n    usageEvents.announceCli": "27f44e66c75f",
+    "packages/core/src/run-binary.ts :: else {\n    usageEvents.announceCli": "9f68f25a79d7",
     "packages/core/src/process-guard.ts :: export function installCrashHandlers(": "0f7e649d5daa",
     "packages/core/src/process-guard.ts :: export function logBootLine(": "c1444758ba3b",
     "packages/core/src/process-guard.ts :: export function markCleanShutdown(": "af606f6f18ea",
