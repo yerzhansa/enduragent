@@ -107,10 +107,11 @@ async function refreshWithReauthConfirmation(
   initial: OAuthProfileSnapshot,
   signal?: AbortSignal,
 ): Promise<RefreshOutcome> {
+  signal?.throwIfAborted();
   try {
     return {
       kind: "rotated",
-      refreshed: await refreshCodexToken(initial.profile.refresh, signal),
+      refreshed: await refreshCodexToken(initial.profile.refresh),
       requestSnapshot: initial,
     };
   } catch (err) {
@@ -126,7 +127,7 @@ async function refreshWithReauthConfirmation(
     try {
       return {
         kind: "rotated",
-        refreshed: await refreshCodexToken(onDisk.profile.refresh, signal),
+        refreshed: await refreshCodexToken(onDisk.profile.refresh),
         requestSnapshot: onDisk,
       };
     } catch (retryErr) {
