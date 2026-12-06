@@ -1,5 +1,145 @@
 # @enduragent/desktop
 
+## 0.11.0
+
+### Minor Changes
+
+- a2e63fb: User-facing: Making a new Plan now takes three steps and shows the Plan as you go.
+
+  ADR-0094 slice 3. The Coach page's Plan creation card asks for a Goal, your usual week and anything to plan around, then shows a live Draft with chips for start date, hours, ride days, longest ride and FTP, quick changes, Discard and Activate Plan. The composer stays open during Plan creation. Two new usage events, `plan_creation_step_reached` and `plan_creation_week_accepted`, are listed on the privacy page and in `guides/privacy.md`; `plan_created` is counted only when a Plan is activated.
+
+### Patch Changes
+
+- fb17709: User-facing: On the Calendar, Plan details now sits to the left of the week arrows and Today, so the previous-week, Today and next-week buttons stay together at every window size.
+
+  `CalendarView` renders the date stepper as one group and, when a Plan is active, puts the Plan details button before it with a divider, instead of between Today and the next-week arrow.
+
+- da9ccd8: User-facing: The coach keeps up with long conversations without slowing your replies. Older parts of the chat are summarized in the background while you are away, so a long conversation never makes you wait, and the coach can still recall what you said weeks ago. Each reply also sees your last 14 days of training, with each ride's load, and your Plan's workouts for the next 7 days.
+
+  ADR-0093 slice 4. A per-daemon background job compacts the desktop conversation into dated episodes (`coach_context_episode`), keeps the 6 newest turns word for word, flushes memory first and stores the flush watermark in SQLite. A new athlete message aborts the job, which runs again after the reply. After three failed summaries it writes a digest with no model call, and it makes at most 12 model calls a day, counted from the usage ledger so a restart does not reset the count. The training block lists the active Plan's workouts for the next 7 days, the same ones the Calendar shows, and each stored ride's load. Telegram and the terminal app keep their turn-time trim.
+
+- 5f34b2b: User-facing: The coach now tells you on the Coach page when you missed yesterday's workout, with buttons to move, drop or swap it. On the first day of a new Training Week, a week review shows last week's workouts, time, load and form with a short note and next week's main workouts. If intervals.icu stops syncing or stops accepting your sign-in, a card says so and offers Sync now or Sign in again, and it turns into a one-line note once syncing works again.
+
+  ADR-0093 slice 5b. After each sync the daemon posts the sync-problem card or its `synced-again` receipt, then the week review (written by the new week-review prompt, with a plain fallback) and the missed-workout card. Morning checks and missed-workout cards left unanswered collapse to one line once their day ends.
+
+- 697d52b: User-facing: The coach now speaks first on the Coach page. After a ride syncs, a ride debrief shows its load, power and heart rate with a short note and a button to open the Activity review. On a day with a planned workout, a morning check shows your HRV, sleep, form and resting heart rate: Ride as planned answers it, and Make it easier puts a request in the message box for you to send. A change to one workout now shows as a short card with Approve and Not now, and each answered card shrinks to a one-line note.
+
+  ADR-0093 slice 5a. The daemon posts `card` entries to the SQLite timeline (migration 049 records synced ride verdicts, at most three a day) and the new `answerCoachCard` call resolves them without a model turn. The renderer reads new entries after each sync, after each answer, on opening the Coach page and every 15 seconds while it is open.
+
+- 11e4f88: User-facing: You can search your whole conversation with the coach. Press ⌘F (Ctrl+F on Windows) or the search button on the Coach page, type a few words, and move between matches with Enter or the arrows; each match is highlighted where it was said, however far back. The calendar button next to it jumps to any day you talked with your coach. The coach can now look up what you said earlier too.
+
+  ADR-0093 slice 3. Migration 048 adds a contentless FTS5 index of the desktop timeline, filled in the same transaction as each entry and backfilled once; erased entries are never returned. New daemon calls `searchTimeline` and `listTimelineDays` reach the renderer through main and preload. The renderer can load a window around a match or a day and load newer pages below it. The engine gains a read-only `conversation_search` tool for the desktop chat; it answers "unavailable" in other chats.
+
+- d0bda49: User-facing: The Coach page now holds your whole conversation in one timeline. Scroll up to reach your first message, with a divider for each day and each Training Week. Past chats is gone: your earlier conversations now sit in the same timeline. Settings › Conversation & time shows how many messages are kept on this computer and lets you delete history older than 90 days, older than a year, or all of it.
+
+  ADR-0093 slice 2. The renderer reads `getTimelinePage` from the daemon's SQLite timeline and loads earlier pages as the athlete scrolls up. The new `getConversationHistory` call counts the saved messages for Settings. The archive calls, the Past chats page and its `archive` usage event are removed.
+
+- e97f0df: User-facing: Life happened on today's workout is steadier. An action no longer closes or puts its error on a popover you opened while it ran. A tap no longer drops, brings back or replaces a change you are discussing in Main Chat, and Keep it easy no longer comes back after Undo. Once today's ride syncs, Life happened is over for today: no options, result line or Undo. In a Flexible Plan, choosing another workout for today ends Life happened for the earlier tap, so Undo can no longer put a second workout on today.
+
+  Fixes LH-1 to LH-8 from the `verify-calendar-life-happened` skill. The renderer's `run()` ends on the popover it started from and I feel better waits while a Today action runs. A tap reads and proposes Main Chat's change again inside its own transaction, and refuses with `plan-change-refused` when it would need the intervals.icu confirm while Main Chat's change is pending. `reproposable()` leaves out Keep it easy and I feel better. A ride for today ends Life happened for today, with or without a tap, and refuses an approved tap confirm; another Plan workout on today after a tap ends it too.
+
+- b7f362c: User-facing: Today's workout on the Calendar has Life happened: cut it to 45 minutes, skip it, or say you are tired or sick and keep the next days easy until you feel better. Each change goes to intervals.icu at once and has one-tap Undo, and Main Chat shows a one-line receipt for it.
+
+  ADR-0094 slice 4. Tapping today's Active Plan workout opens the Life happened popover (Workout details opens the sheet the card opened before). A tap applies through the `plan.calendar` `life-happened` action; a workout edited in intervals.icu asks first and approves with replace-edits. Keep it easy and I feel better go through `plan_change.preview` and `plan_change.apply`. New usage events `life_happened_applied`, `life_happened_undone` and `keep_it_easy_decided` are listed in Settings › Privacy and in the privacy guide.
+
+- 5036e4e: User-facing: When another app is already using the port that ChatGPT sign-in returns to, setup now asks you right away to paste the address from your browser instead of waiting two minutes first.
+  User-facing: If setup cannot open a browser for ChatGPT sign-in, it tells you to copy the sign-in link instead of closing.
+  User-facing: If the Telegram bot could not send you a new-version notice, it tries again at the next daily check, and chats that already got the notice do not get it twice.
+  User-facing: On Windows, the Telegram bot now finds your allowed chats, so they get new-version notices and list-senders shows their conversations.
+  User-facing: Your coach now learns when your intervals.icu data has gone stale, even when nothing new arrived since the last sync.
+  User-facing: After your computer's clock jumps back, for example after sleep, requests to intervals.icu no longer stall until the clock catches up.
+
+  `runCodexLogin` keeps the `callbackAvailable` flag from `onAuth` and skips the 120 s callback wait when port 1455 could not be bound, and the browser opener handles both a synchronous spawn failure and the child's async `'error'` with a `log.warn`. `notifyNpmTelegramUpdate` stores the notified chat ids per version in `update-notice.json`, written after each delivery, and still honours an old `last-notified-version` stamp for that version. `enumerateTelegramSessions` takes the platform and the known senders, and on win32 looks up the `sha256("telegram:<id>")` file names `ChatStore` writes; session line counting moved from `allowed-senders.ts` to `telegram-sessions.ts`. `fetchStreams` stops at the first `RateLimit` result and keeps the streams it already has. The run-sync skip-write compares metadata other than `last_updated` too. The shared intervals.icu request bucket measures time with `performance.now()`.
+
+- 07365c8: User-facing: Leaving the terminal coach with /quit, /exit or Ctrl+D no longer makes its next start report a crash.
+  User-facing: Lines you type or paste while the terminal coach is still answering now wait their turn and run in order, and nothing more runs after you quit.
+  User-facing: If the first sync with intervals.icu fails when the coach starts, it now waits before trying again instead of retrying at once.
+  User-facing: When two copies of the coach refresh your ChatGPT sign-in at the same moment, the second now uses the fresh sign-in instead of asking you to sign in again.
+  User-facing: The coach no longer loses notes from a conversation that was reset or shortened, and quitting while it answers now gives it time to finish saving its notes.
+  User-facing: An intervals.icu sign-in that intervals.icu just refused is no longer marked as working again by an older check, and after too many requests the coach waits the full time intervals.icu asks for.
+
+  Fixes CLI-1 to CLI-7 from `verify-npm-cli-lifecycle`, whose nine rules now all hold as permanent guards. The CLI `close` handler calls `markCleanShutdown` after `closeRuntime` and the catalog shutdown, and `rl.on("line")` chains each line on `lineQueue`, dropping queued lines and prompts once readline closes. `Scheduler.start()` latches `started` and waits `intervalMs` when `.scheduler.json` is missing or already due. `refreshWithReauthConfirmation` adopts a disk token another process rotated. Recovery flushes RAM plus the archive tail after RAM's last message (`archiveMessagesAfter`), `flushNewMessages` marks only persisted history and advances past the user line after `appendTurn`, and `recoverIntent` finishes as flush-pending. `applyProbe` keeps a newer 401, 429 windows take `Math.max`, and `drainSessionLocks` loops until no new tail is chained.
+
+- 196cd9e: User-facing: Your conversation with the coach now keeps going from day to day. It no longer starts over each morning, so the coach still has yesterday's talk. New chat and Settings › Reset conversation are gone, and the Chat page is now called Coach.
+
+  ADR-0093 slice 1. The engine skips the stale-reset branch for chat id `desktop`; Telegram and the terminal app still reset daily. The daemon no longer lets the renderer call `resetSession` or `hasSession`. The renderer loses New chat, its dialog, Settings › Danger, the desktop `/start`, the session probe and every reset state. The desktop stops sending `conversation_started`; the Telegram bot the app runs still sends it, so the in-app privacy list now names it under the bot. Past chats stays and still lists conversations archived before this release.
+
+- f3f5d91: User-facing: Plan creation no longer leaves a stuck Activate dialog, mixes up your limits when the card changes while they are read, keeps saving answers after the coach rejects one, or brings back a Plan you discarded. You can't change a step or discard while your typed limits are being read, and /plan does nothing while a Plan creation dialog or a Plan change check is open.
+
+  Fixes all six findings of `verify-desktop-chat-plan-creation`. `openActivate()` re-checks the draft after `plan.list`, `readLimits()` drops a reply for a replaced Limits editor, `drainCommands()` clears the queue on a rejected command, `install()` forgets a lost `startCommandId`, `edit()` and `openDiscard()` refuse while a write or a limits read is in flight, and `openPlanCreation()` refuses while `planCreationFlow.blocksWork()` or `pendingChangeCheck()` is set.
+
+- 827a43b: User-facing: Plan creation now shows a ride-time limit under an hour in minutes, like 45 min, instead of 0 h 45. A longest ride under an hour from your intervals.icu history reads the same way.
+
+  Plan creation's `hours()` text helper returns the shared `chat.card.duration.minutes` message below 60 minutes. Limit chips, the Draft's Limits answer and the usual week's history lines all use it; no catalog changes.
+
+- b3ac851: User-facing: If a race you picked moves in intervals.icu before you finish your Plan, the Draft now uses the new date and says it changed.
+
+  Fixes local issue 472. Reading the Plan creation card now matches each stored race to the synced race with the same intervals.icu id and takes its current name, date and priority, so the Draft rebuilds and `plan_creation.activate` returns `draft-changed` for a moved race. New creations store the intervals.icu id with each race; races without one, and races intervals.icu no longer lists, keep their stored values.
+
+- cde53f8: User-facing: If your config.yaml sets data_dir, the add-sender, remove-sender and list-senders commands and setup now use that folder, the one the running Telegram bot reads, so removing someone really ends their access.
+  User-facing: Two commands that change the bot's allowed senders at the same moment can no longer undo each other's change.
+  User-facing: A failed save of the allowed senders no longer locks everyone out of the Telegram bot until it restarts, and add-sender now finishes an interrupted reset instead of refusing.
+  User-facing: The desktop app can reset or reconnect its Telegram bot even when the saved list of allowed senders is damaged.
+  User-facing: remove-sender no longer locks out an owner you set through an environment variable when no sender list is saved yet, and no longer fails on an older sender list.
+  User-facing: When the bot asks for your pairing code, it now shows the code only once Telegram is ready for it, so a code you send right away is no longer lost, and the bot no longer trips over its own pairing step when it starts.
+  User-facing: Pressing Ctrl+C while the bot waits for your pairing code now skips pairing and starts the bot, as the prompt says, and the prompt shows the real waiting time. Closing the input at the "save this as the owner?" question now answers no at once instead of waiting five minutes.
+  User-facing: If setup fails or you press Ctrl+C after it saved your settings, it no longer offers to delete keys in 1Password or Keychain that your settings now use. If you choose not to overwrite your settings, setup lists the new keys it created so you can delete them.
+
+  Fixes ACC-1, ACC-2, ACC-3, ACC-4, ACC-5 and ACC-7 from the `verify-telegram-access-capture` TLA+ models, whose nine rules now all hold as permanent guards. A lock that vanishes before inspection is retried, and only the holder of an exclusive reclaim claim named after the exact stale lock content may unlink it. Claims are written to a temp and linked into place, so a crash never leaves an empty claim behind. The in-memory access fence is marked after the marker is written and lifts once another process replaced the allowlist and removed the marker. Recovery reads treat a corrupt file as absent, and `addSender` recovers a pending fence. The CLI and setup resolve `configuredDataDir()`. `captureAndPersistOperator` prints the code in `onStart`, awaits a caught `bot.stop()`, and reports `skipped` and `polling-failed`. Setup clears `ctx.createdThisRun` once `config.yaml` is committed.
+
+- aa79180: User-facing: In the Telegram bot, only the bot owner can run /update now. Anyone else is told that only the owner can install updates.
+  User-facing: If /update fails to install, the bot now tells you and gives you the command to run yourself, then shuts down cleanly instead of going silent. A successful update also shuts the bot down cleanly.
+  User-facing: If you remove someone from the bot's allowed senders, they no longer get replies to messages they sent just before you removed them.
+
+  Fixes TG-1 and ACC-6 from the verify-telegram-runtime and verify-telegram-access-capture TLA+ models, which now guard both. `/update` checks `isPrimaryOperator`, and its install chain ends in a new `release.shutdown()` host seam wired to `makeBotShutdown`; `selfUpdate()` no longer calls `process.exit(0)`. `runTurn` re-reads the allowlist through a new `authorization.isAllowedSender` before `engine.chat`, before an error reply and before delivering the answer.
+
+- 57b97da: User-facing: While /sync talks to intervals.icu, the Telegram bot keeps answering your other messages and buttons.
+  User-facing: A message you send just before /start still gets its answer first. Messages you send while /start is running go to the new conversation, and buttons from before /start do nothing, even if you tap them while it is still running.
+  User-facing: If approving a workout change or confirming an action from a Telegram button fails, the bot now tells you, and tapping a workout button twice no longer applies the change twice.
+  User-facing: Typing resend in Telegram now also re-sends a confirmation you have not answered yet.
+  User-facing: Messages that reach the bot while it is stopping are no longer lost. Telegram sends them again when the bot starts.
+  User-facing: The desktop app no longer shows the Telegram bot as working while Telegram is refusing its requests.
+  User-facing: When you connect a Telegram bot, the app stops waiting after 15 seconds if Telegram does not answer, and a mistyped bot token is reported as invalid.
+  User-facing: If the bot cannot save your language choice, the language button no longer keeps spinning, and choosing Automatic always brings back the command menu in your language.
+
+  Fixes TG-2 to TG-7 from `verify-telegram-runtime`, whose eleven rules now all hold as permanent guards. `getUpdates` health checks `result.ok`; a sealed generation drops the rest of grammY's batch before `dispatchNewUpdates`; offsets run before the slash flush; `flushBufferedChat` runs in `buf.scope`; `stopPolling` shares one in-flight stop and `stopCurrentGeneration` marks stopped inside tracked work; `release()` keeps `#current`; `makeBotShutdown` runs cleanup after a failed stop. `/start` and `/sync` run in `dispatch()`, `/start` holds the engine-start slot through reset, discard and clear, and `wc:`/`cg:` taps queue behind it. `runTurn` claims its engine-start slot before the sender check.
+
+- 5eb46b2: User-facing: Helper text across the desktop app is now one short, plain sentence. Extra detail, such as what happens when you replace or end a Plan, sits behind an ⓘ button you can hover, click, or reach with the keyboard.
+
+  User-facing: The Telegram color palette in Settings is now called Sky Blue. Its colors and your choice stay the same.
+
+  Rewrites 86 desktop strings and adds 8 ⓘ strings in all 17 catalogs, and moves to `@enduragent/ui` 0.4.0, whose `InfoTooltip` replaces the onboarding-only `InfoTip`. `pnpm check:ui-copy` now runs in `pnpm check` and fails a desktop string with more than two sentences, more than 160 characters, a sentence over 18 words, or an engineering word such as "Change Set". The rules are in `guides/ui-copy-standard.md`.
+
+- 7a187e0: User-facing: When a workout change cannot be checked or is blocked, the coach now shows it once with a Cancel button, instead of repeating the error after every message and refusing new workout changes until a restart.
+  User-facing: If the coach fails while revising a workout proposal you already had, your earlier proposal stays as it was, and a new set of workouts no longer lists changes from an earlier set that was dropped.
+  User-facing: Sending /start in Telegram now clears old workout proposals and confirmation buttons, so tapping a button from the old conversation does nothing.
+  User-facing: In the terminal, answering the coach with "yes" or "no" no longer approves or cancels calendar changes. Type approve, retry or cancel instead.
+  User-facing: If a workout delete went through but its reply was lost, the coach now sees after a restart that the workout is gone and lets you carry on. A restart right after the last workout was saved no longer offers an empty retry.
+
+  Fixes WCS-1, WCS-2, WCS-3, WCS-4, WCS-5, WCS-6 and WCS-8 from `verify-workout-change-sets`, whose ten rules now all hold as permanent guards. Blocked and uncertain records get a delivery handle and a cancel-only `dismiss` control. Staged revisions keep the prior active proposal and `rollback()` restores it on abandon or restart. A fresh set retains receipts only from an active proposal. Recovery completes a `preflighting` record with nothing pending, records an absent delete as `observed-desired-state`, and preflight drift during a retry stays `retry-ready`. Telegram `/start` calls `WorkoutChangeSets.discard()` and the new `ConfirmationGate.clear()` after a successful reset. Terminal approval drops bare y/yes/n/no and clears a stale control.
+
+- Updated dependencies [da9ccd8]
+- Updated dependencies [5f34b2b]
+- Updated dependencies [697d52b]
+- Updated dependencies [11e4f88]
+- Updated dependencies [d0bda49]
+- Updated dependencies [e97f0df]
+- Updated dependencies [b7f362c]
+- Updated dependencies [5036e4e]
+- Updated dependencies [07365c8]
+- Updated dependencies [196cd9e]
+- Updated dependencies [b3ac851]
+- Updated dependencies [cde53f8]
+- Updated dependencies [aa79180]
+- Updated dependencies [57b97da]
+- Updated dependencies [5eb46b2]
+- Updated dependencies [7a187e0]
+  - @enduragent/coach@0.3.5
+  - @enduragent/core@0.3.6
+  - @enduragent/coach-contract@0.4.3
+  - @enduragent/i18n@0.5.4
+  - @enduragent/coach-client@0.1.13
+
 ## 0.10.1
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "cycling-coach",
-  "version": "2026.12.5-1",
+  "version": "2026.12.6",
   "description": "AI cycling coaching agent — BYOK + intervals.icu + Telegram",
   "type": "module",
   "main": "dist/index.js",
