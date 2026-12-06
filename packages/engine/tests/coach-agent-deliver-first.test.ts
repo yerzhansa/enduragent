@@ -166,19 +166,11 @@ describe("coach-agent deliver-first persistence", () => {
 
     expect(reply).toBe(`${POST_RESET_NOTICE}\n\n${"here is the answer"}`);
 
-    const archiveMarkers = complete.mock.calls.flatMap((call) => {
-      const params = call[0] as { messages?: Array<{ role: string; content: unknown }> };
-      return Array.isArray(params.messages)
-        ? params.messages
-            .filter(
-              (m): m is { role: string; content: string } =>
-                m.role === "system" &&
-                typeof m.content === "string" &&
-                m.content.includes("Previous session archived at"),
-            )
-            .map((m) => m.content)
-        : [];
-    });
+    const archiveMarkers = complete.mock.calls.flatMap((call) =>
+      String((call[0] as { system?: string }).system ?? "")
+        .split("\n\n")
+        .filter((part) => part.startsWith("Previous session archived at")),
+    );
     expect(archiveMarkers).toHaveLength(1);
     expect(archiveMarkers[0]).not.toMatch(/disclose/i);
 

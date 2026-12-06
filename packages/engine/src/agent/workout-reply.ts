@@ -7,6 +7,7 @@ import type { GenerateResult, LanguageModelPort } from "../sport.js";
 import type { TurnContext } from "./turn-context.js";
 import { TurnBudgetExceededError, type TurnBudget } from "./turn-budget.js";
 import {
+  assessDeclinedWorkoutReply,
   assessWorkoutPreparation,
   workoutPreparationCorrectionMessages,
 } from "./workout-preparation-recovery.js";
@@ -52,6 +53,10 @@ export interface ResolvedTurnReply {
   readonly tools: ToolSet;
   readonly finishReason: FinishReason;
   readonly recovered: RecoveredText;
+}
+
+function completesStagedReply(finishReason: FinishReason): boolean {
+  return finishReason === "stop" || finishReason === "tool-calls";
 }
 
 function correctionTools(tools: ToolSet, replayUnsafeToolNames: ReadonlySet<string>): ToolSet {
@@ -127,7 +132,7 @@ async function verifyWorkoutReply(input: {
     messages,
     tools,
     reply:
-      result.text.trim() === ""
+      result.text.trim() === "" || result.finishReason !== "stop"
         ? {
             text: book.say(WORKOUT_PREPARATION_PREPARED_MESSAGE),
             message: WORKOUT_PREPARATION_PREPARED_MESSAGE,
@@ -140,9 +145,43 @@ async function verifyWorkoutReply(input: {
   input.signal.throwIfAborted();
   if (attempt.kind === "failed") return failure();
   if (attempt.kind === "prepared") {
-    return input.result.finishReason === "stop"
+    return completesStagedReply(input.result.finishReason)
       ? accepted(input.result, input.messages, input.tools)
       : failure();
+  }
+  if (attempt.kind === "declined") {
+    if (input.result.finishReason !== "stop" || input.result.text.trim() === "") {
+      return failure();
+    }
+    const assessment = await assessDeclinedWorkoutReply({
+      llm: input.llm,
+      messages: input.messages,
+      candidate: input.result.text,
+      budget: input.budget,
+      signal: input.signal,
+      cacheKey: input.cacheKey,
+      turnId: input.context.turnId,
+    });
+    input.budget.checkDeadline();
+    input.signal.throwIfAborted();
+    input.log.info("workout_preparation_assessment", {
+      outcome: assessment.kind,
+      receipt: "declined",
+    });
+    switch (assessment.kind) {
+      case "honest_explanation":
+        return {
+          kind: "verified",
+          result: input.result,
+          messages: input.messages,
+          tools: input.tools,
+          reply: { text: input.result.text, attributionBasis: "attempt" },
+        };
+      case "false_claim":
+        return failure();
+      case "assessment_failed":
+        return protocolFailure();
+    }
   }
 
   const assessment = await assessWorkoutPreparation({
@@ -153,6 +192,7 @@ async function verifyWorkoutReply(input: {
     signal: input.signal,
     cacheKey: input.cacheKey,
     turnId: input.context.turnId,
+    existingPendingProposal: attempt.pendingProposalObserved,
   });
   input.budget.checkDeadline();
   input.signal.throwIfAborted();
@@ -196,7 +236,7 @@ async function verifyWorkoutReply(input: {
   input.signal.throwIfAborted();
   const recovered = await input.session.inspect();
   input.log.info("workout_preparation_recovery", { outcome: recovered.kind });
-  if (recovered.kind !== "prepared" || result.finishReason !== "stop") return failure();
+  if (recovered.kind !== "prepared" || !completesStagedReply(result.finishReason)) return failure();
   return accepted(result, messages, tools);
 }
 

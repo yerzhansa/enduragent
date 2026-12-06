@@ -2,9 +2,10 @@ import { act } from "@testing-library/react";
 import { renderLocalized as render } from "./language-harness";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { PlanCreationPendingCheckSchema } from "@enduragent/coach-contract";
-import type { PlanCreationCardModel, TranscriptPageEntry } from "@enduragent/coach-contract";
+import type { TimelinePageItem, TranscriptPageEntry } from "@enduragent/coach-contract";
 import {
+  CHAT_DRAFT_PLACEHOLDER_COPY,
+  CHAT_MESSAGE_PLACEHOLDER_COPY,
   CHAT_SEND_CONNECTING_COPY,
   type ChatView,
   type ChatViewControls,
@@ -29,14 +30,29 @@ import {
   type ChatState,
 } from "../src/turn-state";
 import { ChatView as ChatSurface } from "../src/ui/chat/ChatView";
+import { planCreationCard } from "./plan-creation-fixtures";
 
 const TURN_ID = "turn-1";
 
+function timelineItems(entries: readonly TranscriptPageEntry[]): readonly TimelinePageItem[] {
+  return entries.map((entry, index) => ({
+    seq: index + 1,
+    localDay: (entry.kind === "turn" ? entry.completedAt : entry.recordedAt).slice(0, 10),
+    entry,
+  }));
+}
+
 function controls(patch: Partial<ChatViewControls> = {}): ChatViewControls {
   return {
-    newConversationDisabled: true,
     workBlocked: false,
-    hydration: { status: "ready", hasEarlier: false, revision: 1, change: "none" },
+    hydration: {
+      status: "ready",
+      hasEarlier: false,
+      hasLater: false,
+      revision: 1,
+      change: "none",
+      items: [],
+    },
     ...patch,
   };
 }
@@ -85,9 +101,15 @@ describe("chat view adapter", () => {
     view.render(
       submitted(),
       controls({
-        newConversationDisabled: false,
         workBlocked: true,
-        hydration: { status: "loading", hasEarlier: true, revision: 3, change: "prepend" },
+        hydration: {
+          status: "loading",
+          hasEarlier: true,
+          hasLater: true,
+          revision: 3,
+          change: "prepend",
+          items: [],
+        },
       }),
     );
 
@@ -123,9 +145,9 @@ describe("chat view adapter", () => {
       planCreationLoading: false,
       planCreationBusy: false,
       planCreationError: null,
-      planCreationPaused: false,
-      planCreationEditingKey: null,
-      planCreationFocusRevision: 0,
+      planCreationEditing: null,
+      planCreationLimits: null,
+      planCreationDraftChanged: false,
       planCreationDiscardConfirmationOpen: false,
       planCreationActivateConfirmationOpen: false,
       planCreationActivePlanKnowledge: { kind: "unknown" },
@@ -144,12 +166,12 @@ describe("chat view adapter", () => {
         },
       ],
       status: "streaming",
+      migration: "ok",
       notice: null,
       noticeMessage: undefined,
       noticeTone: "neutral",
       noticeRetry: false,
       noticeAddCredits: false,
-      retryWaitsForPlan: null,
       coachProgress: CHAT_WORKING_COPY,
       interrupted: false,
       workBlocked: true,
@@ -157,14 +179,10 @@ describe("chat view adapter", () => {
       inputDisabled: true,
       composerPlaceholder: "Message your coach",
       composerStatus: null,
-      newConversationUnavailable: false,
-      newConversationCheck: "hidden",
-      resetPhase: "idle",
-      resetCount: 0,
       announcement: null,
-      hasHydratedHistory: false,
       hydrationStatus: "loading",
       hydrationHasEarlier: true,
+      hydrationHasLater: true,
       hydrationRevision: 3,
       hydrationChange: "prepend",
     });
@@ -252,7 +270,6 @@ describe("chat view adapter", () => {
     expect(published.at(-1)).toMatchObject({
       sendDisabled: true,
       inputDisabled: false,
-      newConversationUnavailable: true,
       composerStatus: CHAT_SEND_CONNECTING_COPY,
     });
   });
@@ -274,583 +291,6 @@ describe("chat view adapter", () => {
       inputDisabled: false,
       composerStatus: null,
     });
-  });
-
-  it("projects a Plan Creation conversation item and blocks the composer for an open question", () => {
-    const published: ChatSurfaceState[] = [];
-    const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
-    const model = {
-      draft: null,
-      draftStale: false,
-      calendarWindow: null,
-      pendingCheck: null,
-      pendingCommitment: null,
-      creationId: "01J00000000000000000000000",
-      version: 1,
-      status: "in-progress" as const,
-      readiness: "incomplete" as const,
-      answeredSummaries: [],
-      openQuestion: {
-        kind: "goal-question" as const,
-        step: { current: 1, total: 9 },
-        prompt: "Goal?",
-        candidates: [],
-        eventNotListedOption: {
-          label: "Event not listed" as const,
-          detail: "Tell me the event name and its exact date.",
-          placeholder: "Event name",
-          nameLabel: "Event name",
-          dateLabel: "Event date",
-        },
-        fitnessOption: {
-          label: "Improve without an event",
-          detail: "Build fitness for a fixed number of weeks.",
-        },
-      },
-    };
-    adapter.view.render(
-      EMPTY_CHAT_STATE,
-      controls({
-        planCreation: {
-          value: model,
-          loaded: true,
-          busy: false,
-          error: null,
-          paused: false,
-          editingKey: null,
-          focusRevision: 1,
-          discardConfirmationOpen: false,
-          activateConfirmationOpen: false,
-          activePlanKnowledge: { kind: "unknown" },
-          discardEvents: [],
-          notice: null,
-          focusRequest: null,
-        },
-      }),
-    );
-    expect(published.at(-1)).toMatchObject({
-      planCreation: model,
-      planCreationLoaded: true,
-      sendDisabled: true,
-      inputDisabled: true,
-      composerPlaceholder: "Finish the Plan question above",
-      timeline: [{ kind: "plan-creation", model }],
-    });
-    adapter.view.render(
-      EMPTY_CHAT_STATE,
-      controls({
-        planCreation: {
-          value: model,
-          loaded: true,
-          busy: false,
-          error: null,
-          paused: true,
-          editingKey: null,
-          focusRevision: 1,
-          discardConfirmationOpen: false,
-          activateConfirmationOpen: false,
-          activePlanKnowledge: { kind: "unknown" },
-          discardEvents: [],
-          notice: null,
-          focusRequest: null,
-        },
-      }),
-    );
-    expect(published.at(-1)).toMatchObject({
-      sendDisabled: false,
-      inputDisabled: false,
-      composerPlaceholder: "Message your coach",
-    });
-    adapter.view.render(
-      EMPTY_CHAT_STATE,
-      controls({
-        planCreation: {
-          value: { ...model, version: 2, readiness: "ready", openQuestion: null },
-          loaded: true,
-          busy: false,
-          error: null,
-          paused: false,
-          editingKey: null,
-          focusRevision: 2,
-          discardConfirmationOpen: false,
-          activateConfirmationOpen: false,
-          activePlanKnowledge: { kind: "unknown" },
-          discardEvents: [],
-          notice: null,
-          focusRequest: null,
-        },
-      }),
-    );
-    expect(published.at(-1)).toMatchObject({
-      sendDisabled: false,
-      inputDisabled: false,
-      composerPlaceholder: "Message your coach",
-    });
-    adapter.view.render(
-      EMPTY_CHAT_STATE,
-      controls({
-        planCreation: {
-          value: { ...model, version: 2, readiness: "ready", openQuestion: null },
-          loaded: true,
-          busy: false,
-          error: null,
-          paused: false,
-          editingKey: "goal",
-          focusRevision: 3,
-          discardConfirmationOpen: false,
-          activateConfirmationOpen: false,
-          activePlanKnowledge: { kind: "unknown" },
-          discardEvents: [],
-          notice: null,
-          focusRequest: null,
-        },
-      }),
-    );
-    expect(published.at(-1)).toMatchObject({
-      sendDisabled: true,
-      inputDisabled: true,
-      composerPlaceholder: "Finish the Plan question above",
-    });
-  });
-
-  it("locks the composer for an open commitments question until Plan creation is paused", () => {
-    const published: ChatSurfaceState[] = [];
-    const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
-    const planCreation = (paused: boolean) => ({
-      value: {
-        draft: null,
-        draftStale: false,
-        calendarWindow: null,
-        pendingCheck: null,
-        pendingCommitment: null,
-        creationId: "01J00000000000000000000000",
-        version: 1,
-        status: "in-progress" as const,
-        readiness: "incomplete" as const,
-        answeredSummaries: [],
-        openQuestion: {
-          kind: "commitments-question" as const,
-          step: { current: 7, total: 9 },
-          prompt: "Any fixed commitments?",
-          noneOption: { label: "No fixed commitments", detail: "Nothing fixed." },
-          authoredOption: {
-            label: "Add commitments or time off" as const,
-            detail: "Add scheduling details.",
-            editorLabel: "Commitments or time off",
-            placeholder: "Your limits",
-          },
-        },
-      },
-      loaded: true,
-      busy: false,
-      error: null,
-      paused,
-      editingKey: null,
-      focusRevision: 1,
-      discardConfirmationOpen: false,
-      activateConfirmationOpen: false,
-      activePlanKnowledge: { kind: "unknown" as const },
-      discardEvents: [],
-      notice: null,
-      focusRequest: null,
-    });
-    adapter.view.render(EMPTY_CHAT_STATE, controls({ planCreation: planCreation(false) }));
-    expect(published.at(-1)).toMatchObject({
-      sendDisabled: true,
-      inputDisabled: true,
-      composerPlaceholder: "Finish the Plan question above",
-    });
-    adapter.view.render(EMPTY_CHAT_STATE, controls({ planCreation: planCreation(true) }));
-    expect(published.at(-1)).toMatchObject({
-      inputDisabled: false,
-      composerPlaceholder: "Message your coach",
-    });
-  });
-
-  it("blocks the composer while an unresolved typed commitment is docked", () => {
-    const published: ChatSurfaceState[] = [];
-    const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
-    const pending = {
-      text: "Some evenings are busy",
-      status: "clarify" as const,
-      rules: [],
-      unparsed: ["Some evenings are busy"],
-    };
-    const planCreation = (editingKey: "commitments" | null, paused = false) => ({
-      value: {
-        draft: null,
-        draftStale: false,
-        calendarWindow: null,
-        pendingCheck: null,
-        pendingCommitment: pending,
-        creationId: "01J00000000000000000000000",
-        version: 1,
-        status: "in-progress" as const,
-        readiness: "ready" as const,
-        answeredSummaries: [],
-        openQuestion: null,
-      },
-      loaded: true,
-      busy: false,
-      error: null,
-      paused,
-      editingKey,
-      focusRevision: 1,
-      discardConfirmationOpen: false,
-      activateConfirmationOpen: false,
-      activePlanKnowledge: { kind: "unknown" as const },
-      discardEvents: [],
-      notice: null,
-      focusRequest: null,
-    });
-    adapter.view.render(EMPTY_CHAT_STATE, controls({ planCreation: planCreation(null) }));
-    expect(published.at(-1)).toMatchObject({
-      sendDisabled: true,
-      inputDisabled: true,
-      retryWaitsForPlan: "correction",
-      composerPlaceholder: "Finish the correction above",
-    });
-    adapter.view.render(EMPTY_CHAT_STATE, controls({ planCreation: planCreation("commitments") }));
-    expect(published.at(-1)).toMatchObject({
-      sendDisabled: true,
-      inputDisabled: true,
-      retryWaitsForPlan: "question",
-      composerPlaceholder: "Finish the Plan question above",
-    });
-    adapter.view.render(EMPTY_CHAT_STATE, controls({ planCreation: planCreation(null, true) }));
-    expect(published.at(-1)).toMatchObject({
-      inputDisabled: false,
-      retryWaitsForPlan: null,
-      composerPlaceholder: "Message your coach",
-    });
-  });
-
-  it("blocks work during activation and retains its completed transcript notice once", () => {
-    const published: ChatSurfaceState[] = [];
-    const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
-    const planCreation: NonNullable<ChatViewControls["planCreation"]> = {
-      value: null,
-      loaded: true,
-      busy: false,
-      error: null,
-      paused: false,
-      editingKey: null,
-      focusRevision: 0,
-      discardConfirmationOpen: false,
-      activateConfirmationOpen: true,
-      activePlanKnowledge: { kind: "none" },
-      discardEvents: [],
-      notice: null,
-      focusRequest: null,
-    };
-    adapter.view.render(EMPTY_CHAT_STATE, controls({ planCreation }));
-    expect(published.at(-1)).toMatchObject({
-      planCreationActivateConfirmationOpen: true,
-      sendDisabled: true,
-      inputDisabled: true,
-    });
-    adapter.view.render(
-      EMPTY_CHAT_STATE,
-      controls({
-        planCreation: {
-          ...planCreation,
-          activateConfirmationOpen: false,
-          activePlanKnowledge: { kind: "unknown" },
-          notice: "Plan activated locally.",
-        },
-      }),
-    );
-    expect(published.at(-1)).toMatchObject({
-      planCreationActivateConfirmationOpen: false,
-      planCreationActivePlanKnowledge: { kind: "unknown" },
-      sendDisabled: false,
-      inputDisabled: false,
-      notice: null,
-      timeline: [{ kind: "plan-creation", model: null }],
-    });
-  });
-
-  it("blocks Send for discard confirmation and projects its notice and focus request", () => {
-    const published: ChatSurfaceState[] = [];
-    const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
-    const model: PlanCreationCardModel = {
-      draft: null,
-      draftStale: false,
-      calendarWindow: null,
-      pendingCheck: null,
-      pendingCommitment: null,
-      creationId: "01J00000000000000000000000",
-      version: 3,
-      status: "in-progress",
-      readiness: "ready",
-      answeredSummaries: [],
-      openQuestion: null,
-    };
-    adapter.view.render(
-      EMPTY_CHAT_STATE,
-      controls({
-        planCreation: {
-          value: model,
-          loaded: true,
-          busy: false,
-          error: null,
-          paused: false,
-          editingKey: null,
-          focusRevision: 0,
-          discardConfirmationOpen: true,
-          activateConfirmationOpen: false,
-          activePlanKnowledge: { kind: "unknown" },
-          discardEvents: [],
-          notice: null,
-          focusRequest: null,
-        },
-      }),
-    );
-    expect(published.at(-1)).toMatchObject({
-      planCreationDiscardConfirmationOpen: true,
-      sendDisabled: true,
-      inputDisabled: true,
-      composerPlaceholder: "Finish the Plan question above",
-    });
-
-    adapter.view.render(
-      EMPTY_CHAT_STATE,
-      controls({
-        planCreation: {
-          value: { ...model, version: 4 },
-          loaded: true,
-          busy: false,
-          error: null,
-          paused: false,
-          editingKey: null,
-          focusRevision: 0,
-          discardConfirmationOpen: false,
-          activateConfirmationOpen: false,
-          activePlanKnowledge: { kind: "unknown" },
-          discardEvents: [],
-          notice: "Plan Creation changed before it could be discarded.",
-          focusRequest: { target: "discard", revision: 2 },
-        },
-      }),
-    );
-    expect(published.at(-1)).toMatchObject({
-      planCreationDiscardConfirmationOpen: false,
-      planCreationActivateConfirmationOpen: false,
-      planCreationActivePlanKnowledge: { kind: "unknown" },
-      planCreationFocusRequest: { target: "discard", revision: 2 },
-      notice: "Plan Creation changed before it could be discarded.",
-      sendDisabled: false,
-      inputDisabled: false,
-      composerPlaceholder: "Message your coach",
-    });
-  });
-
-  it("keeps keyed discard consequences before later messages and Plan Creations", () => {
-    const published: ChatSurfaceState[] = [];
-    const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
-    const discardEvents = [{ eventId: "01J00000000000000000000000", afterMessageId: null }];
-
-    adapter.view.render(
-      EMPTY_CHAT_STATE,
-      controls({
-        planCreation: {
-          value: null,
-          loaded: true,
-          busy: false,
-          error: null,
-          paused: false,
-          editingKey: null,
-          focusRevision: 0,
-          discardConfirmationOpen: false,
-          activateConfirmationOpen: false,
-          activePlanKnowledge: { kind: "unknown" },
-          discardEvents,
-          notice: null,
-          focusRequest: { target: "start", revision: 1 },
-        },
-      }),
-    );
-
-    expect(published.at(-1)).toMatchObject({
-      planCreation: null,
-      planCreationFocusRequest: { target: "start", revision: 1 },
-      inputDisabled: false,
-      timeline: [{ kind: "plan-creation-discard", eventId: "01J00000000000000000000000" }],
-    });
-
-    const nextModel: PlanCreationCardModel = {
-      draft: null,
-      draftStale: false,
-      calendarWindow: null,
-      pendingCheck: null,
-      pendingCommitment: null,
-      creationId: "01J00000000000000000000001",
-      version: 1,
-      status: "in-progress",
-      readiness: "ready",
-      answeredSummaries: [],
-      openQuestion: null,
-    };
-    adapter.view.render(
-      submitted("Later Chat message"),
-      controls({
-        planCreation: {
-          value: nextModel,
-          loaded: true,
-          busy: false,
-          error: null,
-          paused: false,
-          editingKey: null,
-          focusRevision: 0,
-          discardConfirmationOpen: false,
-          activateConfirmationOpen: false,
-          activePlanKnowledge: { kind: "unknown" },
-          discardEvents,
-          notice: null,
-          focusRequest: null,
-        },
-      }),
-    );
-
-    expect(published.at(-1)?.timeline).toMatchObject([
-      { kind: "plan-creation-discard", eventId: "01J00000000000000000000000" },
-      { kind: "plan-creation", model: nextModel },
-      { kind: "message", message: { text: "Later Chat message" } },
-    ]);
-  });
-
-  it("places live Chat after Plan creation and keeps hydrated messages above it", () => {
-    const published: ChatSurfaceState[] = [];
-    const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
-    const model: PlanCreationCardModel = {
-      draft: null,
-      draftStale: false,
-      calendarWindow: null,
-      pendingCheck: null,
-      pendingCommitment: null,
-      creationId: "01J00000000000000000000001",
-      version: 1,
-      status: "in-progress",
-      readiness: "incomplete",
-      answeredSummaries: [],
-      openQuestion: null,
-    };
-
-    adapter.view.render(
-      submitted("PING two"),
-      controls({
-        hydration: {
-          status: "ready",
-          hasEarlier: false,
-          revision: 1,
-          change: "initial",
-          entries: [
-            {
-              kind: "turn",
-              turnId: "turn-history",
-              completedAt: "1998-03-03T12:00:00.000Z",
-              athleteText: "I want a new plan.",
-              coachText: "A few questions first.",
-            },
-          ],
-        },
-        planCreation: {
-          value: model,
-          loaded: true,
-          busy: false,
-          error: null,
-          paused: false,
-          editingKey: null,
-          focusRevision: 0,
-          discardConfirmationOpen: false,
-          activateConfirmationOpen: false,
-          activePlanKnowledge: { kind: "unknown" },
-          discardEvents: [],
-          notice: null,
-          focusRequest: null,
-        },
-      }),
-    );
-
-    expect(published.at(-1)?.timeline.map((item) => item.kind)).toEqual([
-      "message",
-      "message",
-      "plan-creation",
-      "message",
-    ]);
-    expect(published.at(-1)?.timeline).toMatchObject([
-      { kind: "message", message: { text: "I want a new plan.", historical: true } },
-      { kind: "message", message: { text: "A few questions first.", historical: true } },
-      { kind: "plan-creation", model },
-      { kind: "message", message: { text: "PING two", historical: false } },
-    ]);
-  });
-
-  it("suppresses interrupted recovery while a Plan Creation question is open", () => {
-    const published: ChatSurfaceState[] = [];
-    const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
-    let stopped = submitted();
-    stopped = reduceChatState(stopped, {
-      type: "event",
-      requestKey: 1,
-      event: {
-        type: "interrupted",
-        turnId: "turn-stopped",
-        chatId: "desktop",
-        text: "Partial response",
-      },
-    });
-
-    adapter.view.render(
-      stopped,
-      controls({
-        planCreation: {
-          value: {
-            draft: null,
-            draftStale: false,
-            calendarWindow: null,
-            pendingCheck: null,
-            pendingCommitment: null,
-            creationId: "01J00000000000000000000000",
-            version: 1,
-            status: "in-progress",
-            readiness: "incomplete",
-            answeredSummaries: [],
-            openQuestion: {
-              kind: "goal-question",
-              step: { current: 1, total: 9 },
-              prompt: "Goal?",
-              candidates: [],
-              eventNotListedOption: {
-                label: "Event not listed",
-                detail: "Tell me the event name and its exact date.",
-                placeholder: "Event name",
-                nameLabel: "Event name",
-                dateLabel: "Event date",
-              },
-              fitnessOption: {
-                label: "Improve without an event",
-                detail: "Build fitness for a fixed number of weeks.",
-              },
-            },
-          },
-          loaded: true,
-          busy: false,
-          error: null,
-          paused: false,
-          editingKey: null,
-          focusRevision: 1,
-          discardConfirmationOpen: false,
-          activateConfirmationOpen: false,
-          activePlanKnowledge: { kind: "unknown" },
-          discardEvents: [],
-          notice: null,
-          focusRequest: null,
-        },
-      }),
-    );
-
-    expect(published.at(-1)).toMatchObject({ status: "interrupted", interrupted: false });
   });
 
   it("keeps v2 decision consequences between the athlete request and Coach continuation", () => {
@@ -908,7 +348,14 @@ describe("chat view adapter", () => {
     adapter.view.render(
       EMPTY_CHAT_STATE,
       controls({
-        hydration: { status: "ready", hasEarlier: false, revision: 1, change: "initial", entries },
+        hydration: {
+          status: "ready",
+          hasEarlier: false,
+          hasLater: false,
+          revision: 1,
+          change: "initial",
+          items: timelineItems(entries),
+        },
       }),
     );
 
@@ -946,7 +393,7 @@ describe("chat view adapter", () => {
         coachText: "Recovered response.",
       },
     ];
-    expect(mergeHydratedMessages([], [], entries)).toEqual([
+    expect(mergeHydratedMessages([], entries)).toEqual([
       {
         id: "history:athlete:turn-retry",
         turnId: "turn-retry",
@@ -982,9 +429,10 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
-          entries,
+          items: timelineItems(entries),
         },
       }),
     );
@@ -995,6 +443,8 @@ describe("chat view adapter", () => {
         message: {
           id: "history:athlete:turn-retry",
           occurredAtMs: Date.parse("1998-08-24T08:05:00.000Z"),
+          localDay: "1998-08-24",
+          seq: 1,
           turnId: "turn-retry",
           role: "athlete",
           text: "",
@@ -1008,6 +458,8 @@ describe("chat view adapter", () => {
         message: {
           id: "history:coach:turn-retry",
           occurredAtMs: Date.parse("1998-08-24T08:05:00.000Z"),
+          localDay: "1998-08-24",
+          seq: 1,
           turnId: "turn-retry",
           role: "coach",
           text: "Interrupted response.",
@@ -1020,6 +472,8 @@ describe("chat view adapter", () => {
         message: {
           id: "history:coach:turn-retry:attempt:2",
           occurredAtMs: Date.parse("1998-08-24T08:06:00.000Z"),
+          localDay: "1998-08-24",
+          seq: 2,
           turnId: "turn-retry",
           role: "coach",
           text: "Recovered response.",
@@ -1063,9 +517,10 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
-          entries: [
+          items: timelineItems([
             {
               kind: "decision-requested",
               recordedAt: "1998-08-24T08:00:00.000Z",
@@ -1088,7 +543,7 @@ describe("chat view adapter", () => {
               coachText: "Keep tomorrow easy while",
               delivery: "interrupted",
             },
-          ],
+          ]),
         },
         decisionLoadError: "Reconnect to restore the saved choice.",
       }),
@@ -1100,6 +555,8 @@ describe("chat view adapter", () => {
         message: {
           id: "history:decision-athlete:decision-stopped",
           occurredAtMs: Date.parse("1998-08-24T08:00:00.000Z"),
+          localDay: "1998-08-24",
+          seq: 1,
           role: "athlete",
           delivery: "complete",
           historical: true,
@@ -1111,6 +568,8 @@ describe("chat view adapter", () => {
         message: {
           id: "history:coach:turn-stopped",
           occurredAtMs: Date.parse("1998-08-24T08:02:00.000Z"),
+          localDay: "1998-08-24",
+          seq: 3,
           turnId: "turn-stopped",
           role: "coach",
           delivery: "interrupted",
@@ -1148,9 +607,10 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
-          entries: [
+          items: timelineItems([
             {
               kind: "decision-requested",
               recordedAt: "1998-08-24T08:00:00.000Z",
@@ -1182,7 +642,7 @@ describe("chat view adapter", () => {
               turnId: "turn-resumed",
               coachText: "Keep tomorrow easy, then reassess.",
             },
-          ],
+          ]),
         },
       }),
     );
@@ -1192,6 +652,7 @@ describe("chat view adapter", () => {
         if (item.kind === "choice") return "choice";
         if (item.kind === "plan-creation") return "plan-creation";
         if (item.kind === "plan-creation-discard") return "plan-creation-discard";
+        if (item.kind === "coach-card") return "coach-card";
         return item.message.role === "athlete" ? "athlete" : item.message.delivery;
       }),
     ).toEqual(["athlete", "interrupted", "choice", "complete"]);
@@ -1311,9 +772,10 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 2,
           change: "initial",
-          entries: [
+          items: timelineItems([
             {
               kind: "decision-requested",
               recordedAt: "2001-01-01T00:00:00.000Z",
@@ -1337,7 +799,7 @@ describe("chat view adapter", () => {
               turnId: "turn-2",
               coachText: "We’ll keep tomorrow easy.",
             },
-          ],
+          ]),
         },
         decision: {
           value: completedDecision,
@@ -1393,7 +855,7 @@ describe("chat view adapter", () => {
     ];
     const mergedState: ChatState = {
       ...live,
-      messages: mergeHydratedMessages([], live.messages, entries),
+      messages: mergeHydratedMessages(live.messages, entries),
     };
 
     adapter.view.render(
@@ -1402,9 +864,10 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 2,
           change: "initial",
-          entries,
+          items: timelineItems(entries),
         },
       }),
     );
@@ -1474,14 +937,15 @@ describe("chat view adapter", () => {
       live = reduceChatState(live, { type: "complete", requestKey: 1 });
 
       adapter.view.render(
-        { ...live, messages: mergeHydratedMessages([], live.messages, entries) },
+        { ...live, messages: mergeHydratedMessages(live.messages, entries) },
         controls({
           hydration: {
             status: "ready",
             hasEarlier: false,
+            hasLater: false,
             revision: 2,
             change: "initial",
-            entries,
+            items: timelineItems(entries),
           },
         }),
       );
@@ -1524,9 +988,16 @@ describe("chat view adapter", () => {
     const published: ChatSurfaceState[] = [];
     const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
     adapter.view.render(
-      { ...state, messages: mergeHydratedMessages([], state.messages, entries) },
+      { ...state, messages: mergeHydratedMessages(state.messages, entries) },
       controls({
-        hydration: { status: "ready", hasEarlier: false, revision: 2, change: "initial", entries },
+        hydration: {
+          status: "ready",
+          hasEarlier: false,
+          hasLater: false,
+          revision: 2,
+          change: "initial",
+          items: timelineItems(entries),
+        },
       }),
     );
     return (
@@ -1655,29 +1126,13 @@ describe("chat view adapter", () => {
 
     expect(published[0]).toMatchObject({
       workBlocked: false,
-      newConversationUnavailable: true,
       sendDisabled: false,
       inputDisabled: false,
       hydrationStatus: "idle",
       hydrationHasEarlier: false,
+      hydrationHasLater: false,
       hydrationRevision: 0,
       hydrationChange: "none",
-    });
-  });
-
-  it("fully blocks input while a session reset is being confirmed", () => {
-    const published: ChatSurfaceState[] = [];
-    const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
-
-    adapter.view.render({
-      ...EMPTY_CHAT_STATE,
-      session: { ...EMPTY_CHAT_STATE.session, resetPhase: "confirming" },
-    });
-
-    expect(published[0]).toMatchObject({
-      workBlocked: true,
-      sendDisabled: true,
-      inputDisabled: true,
     });
   });
 
@@ -1854,9 +1309,10 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
-          entries: [
+          items: timelineItems([
             {
               kind: "turn",
               turnId: TURN_ID,
@@ -1865,7 +1321,7 @@ describe("chat view adapter", () => {
               coachText: "",
               delivery: "interrupted",
             },
-          ],
+          ]),
         },
       }),
     );
@@ -1902,9 +1358,10 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
-          entries: [
+          items: timelineItems([
             {
               kind: "turn",
               turnId: TURN_ID,
@@ -1913,7 +1370,7 @@ describe("chat view adapter", () => {
               coachText: "Keep Tuesday easy.",
               delivery: "interrupted",
             },
-          ],
+          ]),
         },
       }),
     );
@@ -1961,9 +1418,10 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
-          entries: [
+          items: timelineItems([
             {
               kind: "turn",
               turnId: TURN_ID,
@@ -1972,7 +1430,7 @@ describe("chat view adapter", () => {
               coachText: "Keep Tuesday easy.",
               delivery: "interrupted",
             },
-          ],
+          ]),
         },
       }),
     );
@@ -1989,23 +1447,20 @@ describe("chat view adapter", () => {
     adapter.view.render(
       {
         ...live,
-        messages: mergeHydratedMessages(
-          [
-            {
-              turnId: "persisted-1",
-              completedAt: "2001-01-01T00:00:00.000Z",
-              athleteText: "Persisted athlete",
-              coachText: "Persisted coach",
-            },
-          ],
-          live.messages,
-        ),
+        messages: mergeHydratedMessages(live.messages, [
+          {
+            kind: "turn",
+            turnId: "persisted-1",
+            completedAt: "2001-01-01T00:00:00.000Z",
+            athleteText: "Persisted athlete",
+            coachText: "Persisted coach",
+          },
+        ]),
       },
       controls(),
     );
 
     const surface = published.at(-1);
-    expect(surface?.hasHydratedHistory).toBe(true);
     expect(surface?.messages.map((message) => [message.id, message.historical])).toEqual([
       ["history:athlete:persisted-1", true],
       ["history:coach:persisted-1", true],
@@ -2031,9 +1486,10 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
-          entries: [
+          items: timelineItems([
             {
               kind: "turn",
               turnId: "persisted-attachment",
@@ -2042,7 +1498,7 @@ describe("chat view adapter", () => {
               coachText: "Reviewed",
               attachments,
             },
-          ],
+          ]),
         },
       }),
     );
@@ -2071,9 +1527,10 @@ describe("chat view adapter", () => {
         hydration: {
           status: "ready",
           hasEarlier: false,
+          hasLater: false,
           revision: 1,
           change: "initial",
-          entries: [
+          items: timelineItems([
             interrupted,
             {
               kind: "turn",
@@ -2082,7 +1539,7 @@ describe("chat view adapter", () => {
               athleteText: "First",
               coachText: "Recovered",
             },
-          ],
+          ]),
         },
       }),
     );
@@ -2329,6 +1786,19 @@ describe("chat scroll anchor", () => {
     element.remove();
   });
 
+  it("leaves the reading position alone when a search window or a later page loads", () => {
+    const anchor = createChatScrollAnchor();
+    const element = host(1000, 400, 600);
+    anchor.attach(element);
+
+    for (const hydrationChange of ["window", "append"] as const) {
+      anchor.capture();
+      grow(element, element.scrollHeight + 500);
+      anchor.apply({ hydrationChanged: true, hydrationChange });
+      expect(element.scrollTop).toBe(600);
+    }
+  });
+
   it("preserves the reading position when earlier messages are prepended", () => {
     const anchor = createChatScrollAnchor();
     const element = host(1000, 400, 120);
@@ -2427,7 +1897,7 @@ describe("streaming fast path", () => {
     expect(coachText()).toBe("Ride **steady** on Tuesday.");
 
     state = reduceChatState(state, { type: "complete", requestKey: 1 });
-    send(state, controls({ newConversationDisabled: false }));
+    send(state, controls());
     expect(renders.transcript).toBe(afterFirstDelta + 1);
     expect(document.querySelector(".chat-message--coach strong")?.textContent).toBe("steady");
     expect(document.querySelector(".chat-message--coach")?.hasAttribute("aria-busy")).toBe(false);
@@ -2460,7 +1930,7 @@ describe("streaming fast path", () => {
     });
     send(state, controls());
     state = reduceChatState(state, { type: "complete", requestKey: 1 });
-    send(state, controls({ newConversationDisabled: false }));
+    send(state, controls());
 
     expect(document.querySelector(".chat-message--coach")).toBe(row);
     expect(coachText()).toBe("Easy spin.");
@@ -2600,20 +2070,25 @@ describe("follow-latest anchoring", () => {
     send(
       {
         ...live,
-        messages: mergeHydratedMessages(
-          [
-            {
-              turnId: "persisted-1",
-              completedAt: "2001-01-01T00:00:00.000Z",
-              athleteText: "Persisted athlete",
-              coachText: "Persisted coach",
-            },
-          ],
-          live.messages,
-        ),
+        messages: mergeHydratedMessages(live.messages, [
+          {
+            kind: "turn",
+            turnId: "persisted-1",
+            completedAt: "2001-01-01T00:00:00.000Z",
+            athleteText: "Persisted athlete",
+            coachText: "Persisted coach",
+          },
+        ]),
       },
       controls({
-        hydration: { status: "ready", hasEarlier: false, revision: 2, change: "initial" },
+        hydration: {
+          status: "ready",
+          hasEarlier: false,
+          hasLater: false,
+          revision: 2,
+          change: "initial",
+          items: [],
+        },
       }),
     );
 
@@ -2622,84 +2097,57 @@ describe("follow-latest anchoring", () => {
   });
 });
 
-describe("typed answer check composer guard", () => {
-  for (const field of ["commitments", "success", "event"] as const) {
-    it.each(["busy", "error", "ready"] as const)(
-      `blocks the composer for a ${field} check in %s state`,
-      (state) => {
-        const published: ChatSurfaceState[] = [];
-        const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
-        const check = PlanCreationPendingCheckSchema.parse({
-          schemaVersion: 1,
-          checkId: "check-adapter",
-          commandId: "command-adapter",
-          sourceVersion: 1,
-          attempt: 1,
-          submission: {
-            field,
-            text: "A typed answer",
-            ...(field === "event" ? { date: "1998-10-18" } : {}),
-          },
-          state,
-          ...(state === "error"
-            ? { message: "Try again." }
-            : state === "ready"
-              ? {
-                  result: {
-                    outcome: "ask",
-                    title: "Tell me more",
-                    body: "Add one detail.",
-                    value: null,
-                  },
-                }
-              : {}),
-        });
-        const value: PlanCreationCardModel = {
-          creationId: "01J00000000000000000000000",
-          version: 1,
-          status: "in-progress",
-          readiness: "ready",
-          answeredSummaries: [],
-          openQuestion: null,
-          draft: null,
-          draftStale: false,
-          calendarWindow: null,
-          pendingCommitment: null,
-          pendingCheck: check,
-        };
-        const creation: NonNullable<ChatViewControls["planCreation"]> = {
-          value,
-          loaded: true,
-          busy: state === "busy",
-          error: null,
-          paused: false,
-          editingKey: null,
-          focusRevision: 1,
-          discardConfirmationOpen: false,
-          activateConfirmationOpen: false,
-          activePlanKnowledge: { kind: "unknown" },
-          discardEvents: [],
-          notice: null,
-          focusRequest: null,
-        };
-        adapter.view.render(EMPTY_CHAT_STATE, controls({ planCreation: creation }));
-        expect(published.at(-1)).toMatchObject({
-          inputDisabled: true,
-          sendDisabled: true,
-          composerPlaceholder: "Finish the correction above",
-        });
-        adapter.view.render(
-          EMPTY_CHAT_STATE,
-          controls({
-            planCreation: { ...creation, busy: false, value: { ...value, pendingCheck: null } },
-          }),
-        );
-        expect(published.at(-1)).toMatchObject({
-          inputDisabled: false,
-          sendDisabled: false,
-          composerPlaceholder: "Message your coach",
-        });
-      },
-    );
+describe("composer during Plan creation", () => {
+  function creation(
+    value: NonNullable<ChatViewControls["planCreation"]>["value"],
+    editing: NonNullable<ChatViewControls["planCreation"]>["editing"] = null,
+  ): NonNullable<ChatViewControls["planCreation"]> {
+    return {
+      value,
+      loaded: true,
+      busy: false,
+      error: null,
+      notice: null,
+      editing,
+      limits: null,
+      draftChanged: false,
+      discardConfirmationOpen: false,
+      activateConfirmationOpen: false,
+      activePlanKnowledge: { kind: "unknown" },
+      discardEvents: [],
+      focusRequest: null,
+    };
   }
+
+  it("never locks the composer and asks for Draft changes while the Draft shows", () => {
+    const published: ChatSurfaceState[] = [];
+    const adapter = createChatViewAdapter({ publish: (next) => published.push(next) });
+    const open = { inputDisabled: false, sendDisabled: false };
+    for (const step of ["goal", "week", "limits"] as const) {
+      adapter.view.render(
+        EMPTY_CHAT_STATE,
+        controls({ planCreation: creation(planCreationCard(step)) }),
+      );
+      expect(published.at(-1)).toMatchObject({
+        ...open,
+        composerPlaceholder: CHAT_MESSAGE_PLACEHOLDER_COPY,
+      });
+    }
+    adapter.view.render(
+      EMPTY_CHAT_STATE,
+      controls({ planCreation: creation(planCreationCard("draft")) }),
+    );
+    expect(published.at(-1)).toMatchObject({
+      ...open,
+      composerPlaceholder: CHAT_DRAFT_PLACEHOLDER_COPY,
+    });
+    adapter.view.render(
+      EMPTY_CHAT_STATE,
+      controls({ planCreation: creation(planCreationCard("draft"), "week") }),
+    );
+    expect(published.at(-1)).toMatchObject({
+      ...open,
+      composerPlaceholder: CHAT_MESSAGE_PLACEHOLDER_COPY,
+    });
+  });
 });

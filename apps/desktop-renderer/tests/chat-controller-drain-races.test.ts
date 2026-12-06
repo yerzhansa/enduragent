@@ -8,7 +8,6 @@ import type {
   CoachTurnEventNotificationEnvelope,
   ListPlansResult,
   PlanChangeModel,
-  PlanCreationCardModel,
   PlanningRequestDelivery,
   QueuedChatMessage,
   TurnEvent,
@@ -26,7 +25,7 @@ import {
   type PlanChangeSurfaceState,
 } from "../src/state/chat-slice";
 import type { ChatState } from "../src/turn-state";
-import { planCreationDraft } from "./plan-creation-draft-fixtures";
+import { planCreationCard } from "./plan-creation-fixtures";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -154,39 +153,6 @@ function makeProvider(
   };
 }
 
-function planCreationCard(overrides?: Partial<PlanCreationCardModel>): PlanCreationCardModel {
-  return {
-    creationId: "creation-1",
-    version: 2,
-    status: "in-progress",
-    readiness: "ready",
-    calendarWindow: null,
-    answeredSummaries: [],
-    openQuestion: {
-      kind: "goal-question",
-      step: { current: 1, total: 9 },
-      prompt: "What is your main goal?",
-      candidates: [],
-      eventNotListedOption: {
-        label: "Event not listed",
-        detail: "Tell me the event name and its exact date.",
-        placeholder: "Event name",
-        nameLabel: "Event name",
-        dateLabel: "Event date",
-      },
-      fitnessOption: {
-        label: "Improve without an event",
-        detail: "Build fitness.",
-      },
-    },
-    pendingCommitment: null,
-    pendingCheck: null,
-    draft: planCreationDraft(),
-    draftStale: false,
-    ...overrides,
-  };
-}
-
 function activePlanLibrary(changes: PlanChangeModel[] = []): ListPlansResult {
   return {
     calendarConnected: false,
@@ -227,7 +193,6 @@ describe("BUG-02 & BUG-03: unified drain scheduling", () => {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn((method, _request, options) => {
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
         if (method === "listPlanningRequests") {
@@ -315,7 +280,6 @@ describe("BUG-02 & BUG-03: unified drain scheduling", () => {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn((method) => {
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
         if (method === "listPlanningRequests") {
@@ -370,7 +334,6 @@ describe("BUG-02 & BUG-03: unified drain scheduling", () => {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn((method, _request, options) => {
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: true }) as never;
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
         if (method === "listPlanningRequests") {
@@ -435,126 +398,6 @@ describe("BUG-02 & BUG-03: unified drain scheduling", () => {
       expect.objectContaining({
         role: "coach",
         text: "Drained after remove",
-        delivery: "complete",
-      }),
-    );
-    controller.dispose();
-  });
-
-  it("drains ordinary queued work after cancelNewConversation unblocks chat", async () => {
-    const ordinary = queueItem("queued-1", "Waiting message", 0);
-    let resumeCount = 0;
-    const client: CoachClient = {
-      handshake: {} as CoachClient["handshake"],
-      call: vi.fn((method, _request, options) => {
-        if (method === "resumeChatQueue") {
-          resumeCount += 1;
-          const runOptions = options as CoachClientCallOptions<"chat">;
-          deliver("resumeChatQueue", runOptions, {
-            type: "turn-start",
-            turnId: "turn-1",
-            chatId: "desktop",
-          });
-          deliver("resumeChatQueue", runOptions, {
-            type: "final-text",
-            turnId: "turn-1",
-            text: "Drained after cancel",
-          });
-          runOptions.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 1, result: {} });
-          return Promise.resolve({
-            snapshot: { schemaVersion: 1, revision: 2, items: [] },
-            response: { text: "Drained after cancel" },
-          }) as never;
-        }
-        throw new TypeError(String(method));
-      }),
-      close: vi.fn(async () => undefined),
-    };
-    const states: ChatState[] = [];
-    const controller = createChatController({
-      clients: makeProvider(client),
-      view: {
-        render(state) {
-          states.push(structuredClone(state));
-        },
-      },
-      refreshTrainingContext: async () => undefined,
-      refreshSpend: async () => undefined,
-      initialQueueSnapshot: { schemaVersion: 1, revision: 1, items: [ordinary] },
-    });
-
-    expect(controller.openNewConversation()).toBe(true);
-    expect(resumeCount).toBe(0);
-
-    controller.cancelNewConversation();
-
-    await vi.waitFor(() => expect(resumeCount).toBe(1));
-    await vi.waitFor(() => expect(states.at(-1)?.queued).toEqual([]));
-    expect(states.at(-1)?.messages).toContainEqual(
-      expect.objectContaining({
-        role: "coach",
-        text: "Drained after cancel",
-        delivery: "complete",
-      }),
-    );
-    controller.dispose();
-  });
-
-  it("drains ordinary queued work after reset-failed transitions resetPhase to uncertain", async () => {
-    const ordinary = queueItem("queued-1", "Waiting after failed reset", 0);
-    let resumeCount = 0;
-    const client: CoachClient = {
-      handshake: {} as CoachClient["handshake"],
-      call: vi.fn((method, _request, options) => {
-        if (method === "resetSession") {
-          return Promise.reject(new Error("reset timed out")) as never;
-        }
-        if (method === "resumeChatQueue") {
-          resumeCount += 1;
-          const runOptions = options as CoachClientCallOptions<"chat">;
-          deliver("resumeChatQueue", runOptions, {
-            type: "turn-start",
-            turnId: "turn-1",
-            chatId: "desktop",
-          });
-          deliver("resumeChatQueue", runOptions, {
-            type: "final-text",
-            turnId: "turn-1",
-            text: "Drained after reset failure",
-          });
-          runOptions.onTerminalEnvelope?.({ jsonrpc: "2.0", id: 1, result: {} });
-          return Promise.resolve({
-            snapshot: { schemaVersion: 1, revision: 2, items: [] },
-            response: { text: "Drained after reset failure" },
-          }) as never;
-        }
-        throw new TypeError(String(method));
-      }),
-      close: vi.fn(async () => undefined),
-    };
-    const states: ChatState[] = [];
-    const controller = createChatController({
-      clients: makeProvider(client),
-      view: {
-        render(state) {
-          states.push(structuredClone(state));
-        },
-      },
-      refreshTrainingContext: async () => undefined,
-      refreshSpend: async () => undefined,
-      initialQueueSnapshot: { schemaVersion: 1, revision: 1, items: [ordinary] },
-    });
-
-    expect(controller.openNewConversation()).toBe(true);
-    await controller.confirmNewConversation();
-
-    expect(states.at(-1)?.session.resetPhase).toBe("uncertain");
-    await vi.waitFor(() => expect(resumeCount).toBe(1));
-    await vi.waitFor(() => expect(states.at(-1)?.queued).toEqual([]));
-    expect(states.at(-1)?.messages).toContainEqual(
-      expect.objectContaining({
-        role: "coach",
-        text: "Drained after reset failure",
         delivery: "complete",
       }),
     );
@@ -817,7 +660,6 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
     const counts = {
       decision: 0,
       queue: 0,
-      hasSession: 0,
       attachments: 0,
       hydration: 0,
       listPlanning: 0,
@@ -851,11 +693,6 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
           counts.queue += 1;
           return { schemaVersion: 1, revision: 0, items: [] } as never;
         }
-        if (method === "hasSession") {
-          counts.hasSession += 1;
-          if (counts.hasSession === 1) throw new Error("session probe offline");
-          return { hasSession: true } as never;
-        }
         if (method === "getChatAttachmentComposer") {
           counts.attachments += 1;
           if (counts.attachments === 1) throw new Error("attachments offline");
@@ -870,40 +707,43 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
       }),
       close: vi.fn(async () => undefined),
     };
-    const readTranscriptPage = vi.fn(async () => {
+    const readTimelinePage = vi.fn(async () => {
       counts.hydration += 1;
       if (counts.hydration === 1) throw new Error("hydration offline");
       return {
         schemaVersion: 1 as const,
         status: "page" as const,
-        turns: [
+        items: [
           {
-            turnId: "turn-hist-1",
-            completedAt: "1998-08-24T08:00:00.000Z",
-            athleteText: "Earlier message",
-            coachText: "Earlier reply",
+            seq: 1,
+            localDay: "1998-08-24",
+            entry: {
+              kind: "turn" as const,
+              turnId: "turn-hist-1",
+              completedAt: "1998-08-24T08:00:00.000Z",
+              athleteText: "Earlier message",
+              coachText: "Earlier reply",
+            },
           },
         ],
-        nextCursor: null,
+        reachedStart: true,
+        reachedEnd: true,
       };
     });
-    const states: ChatState[] = [];
     const controls: ChatViewControls[] = [];
     const controller = createChatController({
       clients: makeProvider(client),
       view: {
-        render(state, next) {
-          states.push(structuredClone(state));
+        render(_state, next) {
           if (next !== undefined) controls.push(structuredClone(next));
         },
       },
       refreshTrainingContext: async () => undefined,
       refreshSpend: async () => undefined,
-      readTranscriptPage,
+      readTimelinePage,
     });
 
     await controller.start();
-    expect(states.at(-1)?.session.presence).toBe("unknown");
     expect(controls.at(-1)?.hydration?.status).toBe("failed");
     expect(controls.at(-1)?.attachments?.value).toBeNull();
     expect(controls.at(-1)?.planCreationLoadError).toBe(
@@ -914,11 +754,9 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
 
     expect(counts.decision).toBe(1);
     expect(counts.queue).toBe(1);
-    expect(counts.hasSession).toBe(2);
     expect(counts.attachments).toBe(2);
     expect(counts.hydration).toBe(2);
     expect(counts.listPlanning).toBe(2);
-    expect(states.at(-1)?.session.presence).toBe("present");
     expect(controls.at(-1)?.hydration?.status).toBe("ready");
     expect(controls.at(-1)?.attachments?.value).toEqual(emptyComposer());
     expect(controls.at(-1)?.planCreationLoadError).toBeNull();
@@ -926,7 +764,6 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
     expect(controls.at(-1)?.sentHandoffMessageIds).toEqual(["msg-1"]);
 
     await controller.start();
-    expect(counts.hasSession).toBe(2);
     expect(counts.attachments).toBe(2);
     expect(counts.hydration).toBe(2);
     expect(counts.listPlanning).toBe(2);
@@ -949,10 +786,6 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
           if (attempt === 0) throw new Error("offline");
           return { schemaVersion: 1, revision: 0, items: [] } as never;
         }
-        if (method === "hasSession") {
-          if (attempt === 0) throw new Error("offline");
-          return { hasSession: true } as never;
-        }
         if (method === "getChatAttachmentComposer") {
           if (attempt === 0) throw new Error("offline");
           return emptyComposer() as never;
@@ -964,17 +797,17 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
       }),
       close: vi.fn(async () => undefined),
     };
-    const readTranscriptPage = vi.fn(async () => {
+    const readTimelinePage = vi.fn(async () => {
       hydrationReads += 1;
       if (attempt === 0) throw new Error("offline");
       return {
         schemaVersion: 1 as const,
         status: "page" as const,
-        turns: [],
-        nextCursor: null,
+        items: [],
+        reachedStart: true,
+        reachedEnd: true,
       };
     });
-    const states: ChatState[] = [];
     const controls: ChatViewControls[] = [];
     const controller = createChatController({
       clients: makeProvider(client, async () => {
@@ -982,18 +815,16 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
         return client;
       }),
       view: {
-        render(state, next) {
-          states.push(structuredClone(state));
+        render(_state, next) {
           if (next !== undefined) controls.push(structuredClone(next));
         },
       },
       refreshTrainingContext: async () => undefined,
       refreshSpend: async () => undefined,
-      readTranscriptPage,
+      readTimelinePage,
     });
 
     await controller.start();
-    expect(states.at(-1)?.session.presence).toBe("unknown");
     expect(controls.at(-1)?.hydration?.status).toBe("failed");
     expect(controls.at(-1)?.attachments?.value).toBeNull();
     expect(controls.at(-1)?.planCreation?.loaded).toBe(true);
@@ -1001,13 +832,11 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
     calls.length = 0;
     await controller.retryDecision();
 
-    expect(states.at(-1)?.session.presence).toBe("present");
     expect(controls.at(-1)?.hydration?.status).toBe("ready");
     expect(controls.at(-1)?.attachments?.value).toEqual(emptyComposer());
     expect(controls.at(-1)?.decisionLoadError).toBeNull();
     expect(controls.at(-1)?.queueLoadError).toBeNull();
     expect(hydrationReads).toBe(2);
-    expect(calls).toContain("hasSession");
     expect(calls).toContain("getChatAttachmentComposer");
     expect(calls).not.toContain("resumePlanningRequests");
     expect(calls).not.toContain("listPlanningRequests");
@@ -1053,193 +882,6 @@ describe("BUG-15: ghost bubble, preview epoch stomp, and Plan Creation disposed 
     expect(call).not.toHaveBeenCalled();
     controller.dispose();
   });
-
-  it("does not stomp a newer preview's busy state when a stale preview from an earlier epoch settles", async () => {
-    let surface: PlanChangeSurfaceState = EMPTY_PLAN_CHANGE_SURFACE;
-    const library = activePlanLibrary();
-    const firstStale = deferred<never>();
-    const secondPreview = deferred<never>();
-    let previewCalls = 0;
-    const client: CoachClient = {
-      handshake: {} as CoachClient["handshake"],
-      call: vi.fn((method) => {
-        if (method === "plan_change.preview") {
-          previewCalls += 1;
-          return previewCalls === 1 ? firstStale.promise : secondPreview.promise;
-        }
-        if (method === "resetSession") return Promise.resolve({ memoryFlushed: true }) as never;
-        if (method === "clearChatAttachmentDraft") return Promise.resolve(emptyComposer()) as never;
-        throw new TypeError(String(method));
-      }),
-      close: vi.fn(async () => undefined),
-    };
-    const controller = createChatController({
-      clients: makeProvider(client),
-      view: { render: vi.fn() },
-      refreshTrainingContext: async () => undefined,
-      refreshSpend: async () => undefined,
-      initialQueueSnapshot: {
-        schemaVersion: 1,
-        revision: 1,
-        items: [queueItem("cmd-1", "/review", 0, { kind: "slash-command", restored: true })],
-      },
-      readPlanLibrary: () => library,
-      readPlanChange: () => surface,
-      publishPlanChange: (next) => {
-        surface = next;
-      },
-      refreshPlanLibrary: async () => undefined,
-    });
-
-    surface = { ...surface, open: true, textRouting: true, planId: library.active?.planId ?? null };
-    const stalePreview = controller.previewPlanChange({ kind: "ftp", watts: 250 });
-    await vi.waitFor(() => expect(previewCalls).toBe(1));
-    expect(surface.busy).toBe(true);
-
-    expect(controller.openNewConversation()).toBe(true);
-    await controller.confirmNewConversation();
-    expect(surface.busy).toBe(false);
-
-    surface = { ...surface, open: true, textRouting: true, planId: library.active?.planId ?? null };
-    const freshPreview = controller.previewPlanChange({ kind: "ftp", watts: 260 });
-    await vi.waitFor(() => expect(previewCalls).toBe(2));
-    expect(surface.busy).toBe(true);
-
-    firstStale.reject(new Error("stale failure"));
-    await stalePreview;
-
-    expect(surface.busy).toBe(true);
-
-    secondPreview.reject(new Error("cleanup"));
-    await freshPreview;
-    controller.dispose();
-  });
-
-  it("ignores Plan Creation RPC completions after dispose without triggering side effects", async () => {
-    const discardGate = deferred<{ readonly status: "discarded" }>();
-    const activateGate = deferred<Record<string, never>>();
-    const previewGate = deferred<{
-      readonly status: "rejected";
-      readonly reason: "commitments-pending";
-      readonly explanation: string;
-      readonly planCreation: PlanCreationCardModel;
-    }>();
-    const openChat = vi.fn();
-    const refreshPlan = vi.fn(async () => undefined);
-    const refreshPlanLibrary = vi.fn(async () => undefined);
-    let listPlanningCalls = 0;
-    const card = planCreationCard();
-    const client: CoachClient = {
-      handshake: {} as CoachClient["handshake"],
-      call: vi.fn((method) => {
-        if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
-        if (method === "getChatQueue") {
-          return Promise.resolve({ schemaVersion: 1, revision: 0, items: [] }) as never;
-        }
-        if (method === "getChatAttachmentComposer")
-          return Promise.resolve(emptyComposer()) as never;
-        if (method === "listPlanningRequests") {
-          listPlanningCalls += 1;
-          return Promise.resolve({ deliveries: [], planCreation: card }) as never;
-        }
-        if (method === "plan_creation.discard") return discardGate.promise as never;
-        if (method === "plan_creation.preview") return previewGate.promise as never;
-        if (method === "plan.list") {
-          return Promise.resolve({
-            calendarConnected: false,
-            legacy: null,
-            creation: null,
-            active: null,
-            closed: [],
-            changes: [],
-            changesPaused: null,
-            pendingChangeCheck: null,
-          }) as never;
-        }
-        if (method === "plan_creation.activate") return activateGate.promise as never;
-        throw new TypeError(String(method));
-      }),
-      close: vi.fn(async () => undefined),
-    };
-
-    const render1 = vi.fn();
-    const c1 = createChatController({
-      clients: makeProvider(client),
-      view: { render: render1 },
-      refreshTrainingContext: async () => undefined,
-      refreshSpend: async () => undefined,
-      openChat,
-      refreshPlan,
-      refreshPlanLibrary,
-      readPlanLibrary: () => activePlanLibrary(),
-    });
-    await c1.start();
-    c1.openPlanCreationDiscard();
-    const discarding = c1.confirmPlanCreationDiscard();
-    await vi.waitFor(() =>
-      expect(
-        vi.mocked(client.call).mock.calls.some(([method]) => method === "plan_creation.discard"),
-      ).toBe(true),
-    );
-    c1.dispose();
-    const rendersAtDispose1 = render1.mock.calls.length;
-    discardGate.resolve({ status: "discarded" });
-    await discarding;
-    expect(openChat).not.toHaveBeenCalled();
-    expect(render1.mock.calls.length).toBe(rendersAtDispose1);
-
-    const c2 = createChatController({
-      clients: makeProvider(client),
-      view: { render: vi.fn() },
-      refreshTrainingContext: async () => undefined,
-      refreshSpend: async () => undefined,
-      openChat,
-      refreshPlan,
-      refreshPlanLibrary,
-      readPlanLibrary: () => activePlanLibrary(),
-    });
-    await c2.start();
-    await c2.openPlanCreationActivate();
-    const activating = c2.confirmPlanCreationActivate();
-    await vi.waitFor(() =>
-      expect(
-        vi.mocked(client.call).mock.calls.some(([method]) => method === "plan_creation.activate"),
-      ).toBe(true),
-    );
-    c2.dispose();
-    activateGate.resolve({});
-    await activating;
-    expect(refreshPlan).not.toHaveBeenCalled();
-
-    const c3 = createChatController({
-      clients: makeProvider(client),
-      view: { render: vi.fn() },
-      refreshTrainingContext: async () => undefined,
-      refreshSpend: async () => undefined,
-      openChat,
-      refreshPlan,
-      refreshPlanLibrary,
-      readPlanLibrary: () => activePlanLibrary(),
-    });
-    await c3.start();
-    const listBeforePreview = listPlanningCalls;
-    const building = c3.buildPlanCreationDraft();
-    await vi.waitFor(() =>
-      expect(
-        vi.mocked(client.call).mock.calls.some(([method]) => method === "plan_creation.preview"),
-      ).toBe(true),
-    );
-    c3.dispose();
-    previewGate.resolve({
-      status: "rejected",
-      reason: "commitments-pending",
-      explanation: "Finish confirming your commitments first.",
-      planCreation: card,
-    });
-    await building;
-    expect(listPlanningCalls).toBe(listBeforePreview);
-  });
 });
 
 describe("BUG-17: orphan dropped attachment admission timeout and dismiss while busy", () => {
@@ -1273,13 +915,10 @@ describe("BUG-17: orphan dropped attachment admission timeout and dismiss while 
 
     expect(controller.beginDroppedAttachmentAdmission("orphan-1")).toBe(true);
     expect(controls.at(-1)?.attachments?.busy).toBe(true);
-    expect(controller.openNewConversation()).toBe(false);
 
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(controls.at(-1)?.attachments?.busy).toBe(false);
-    expect(controller.openNewConversation()).toBe(true);
-    controller.cancelNewConversation();
 
     controller.settleDroppedAttachmentAdmission("orphan-1", []);
     expect(controls.at(-1)?.attachments?.busy).toBe(false);
@@ -1356,36 +995,12 @@ describe("BUG-17: orphan dropped attachment admission timeout and dismiss while 
 });
 
 describe("Recovery and drain race guards", () => {
-  it("does not drain queued messages during retryDecision before failed planningRequests recover", async () => {
+  it("drains queued chat after retryDecision while a Plan creation is open", async () => {
     let decisionCalls = 0;
     let queueCalls = 0;
     let listPlanningCalls = 0;
     let resumeQueueCalls = 0;
-    const blockingPlanCreation = {
-      schemaVersion: 1,
-      creationId: "pc-block-1",
-      status: "interviewing",
-      version: 1,
-      openQuestion: {
-        kind: "goal-question",
-        prompt: "What are you training for?",
-        candidates: [],
-        eventNotListedOption: {
-          detail: "Enter another event",
-          nameLabel: "Event",
-          dateLabel: "Date",
-          placeholder: "Spring sportive",
-        },
-        fitnessOption: {
-          label: "Build general fitness",
-          detail: "No specific race date",
-        },
-      },
-      answers: [],
-      draft: null,
-      pendingCheck: null,
-      pendingCommitment: null,
-    };
+    const openPlanCreation = planCreationCard("goal");
     const client: CoachClient = {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn((method) => {
@@ -1406,7 +1021,7 @@ describe("Recovery and drain race guards", () => {
                 messageId: "m-ord-1",
                 submissionId: "s-ord-1",
                 attachmentIds: [],
-                text: "Waiting behind plan creation",
+                text: "Sent while a Plan is being made",
                 kind: "ordinary",
                 position: 0,
                 restored: false,
@@ -1414,21 +1029,12 @@ describe("Recovery and drain race guards", () => {
             ],
           }) as never;
         }
-        if (method === "hasSession") return Promise.resolve({ hasSession: true }) as never;
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
-        if (method === "getTranscriptPage") {
-          return Promise.resolve({
-            schemaVersion: 1,
-            status: "page",
-            turns: [],
-            nextCursor: null,
-          }) as never;
-        }
         if (method === "listPlanningRequests") {
           listPlanningCalls += 1;
           if (listPlanningCalls === 1) return Promise.reject(new Error("boot planning down"));
-          return Promise.resolve({ deliveries: [], planCreation: blockingPlanCreation }) as never;
+          return Promise.resolve({ deliveries: [], planCreation: openPlanCreation }) as never;
         }
         if (method === "resumeChatQueue") {
           resumeQueueCalls += 1;
@@ -1449,10 +1055,9 @@ describe("Recovery and drain race guards", () => {
     });
 
     await controller.start();
-    await controller.retryDecision();
-    await new Promise((resolve) => setTimeout(resolve, 20));
-
     expect(resumeQueueCalls).toBe(0);
+    await controller.retryDecision();
+    await vi.waitFor(() => expect(resumeQueueCalls).toBe(1));
     controller.dispose();
   });
 
@@ -1499,17 +1104,8 @@ describe("Recovery and drain race guards", () => {
           return Promise.resolve({ schemaVersion: 1, revision: rev, items: currentItems }) as never;
         }
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
-        if (method === "getTranscriptPage") {
-          return Promise.resolve({
-            schemaVersion: 1,
-            status: "page",
-            turns: [],
-            nextCursor: null,
-          }) as never;
-        }
         if (method === "listPlanningRequests") {
           return Promise.resolve({ deliveries: [], planCreation: null }) as never;
         }
@@ -1563,17 +1159,8 @@ describe("Recovery and drain race guards", () => {
           }) as never;
         }
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
-        if (method === "getTranscriptPage") {
-          return Promise.resolve({
-            schemaVersion: 1,
-            status: "page",
-            turns: [],
-            nextCursor: null,
-          }) as never;
-        }
         if (method === "listPlanningRequests") {
           return Promise.resolve({ deliveries: [], planCreation: null }) as never;
         }
@@ -1606,77 +1193,6 @@ describe("Recovery and drain race guards", () => {
     await vi.waitFor(() => expect(resumeCalls).toBe(2));
     controller.dispose();
   });
-
-  it("retries hasSession on resume when an earlier session probe resolved in a stale epoch", async () => {
-    let releaseFirstSession!: (value: { readonly hasSession: boolean }) => void;
-    const firstSession = new Promise<{ readonly hasSession: boolean }>((resolve) => {
-      releaseFirstSession = resolve;
-    });
-    let sessionCalls = 0;
-    const client: CoachClient = {
-      handshake: {} as CoachClient["handshake"],
-      call: vi.fn((method) => {
-        if (method === "hasSession") {
-          sessionCalls += 1;
-          if (sessionCalls === 1) return firstSession as never;
-          return Promise.resolve({ hasSession: true }) as never;
-        }
-        if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "getChatQueue") {
-          return Promise.resolve({ schemaVersion: 1, revision: 0, items: [] }) as never;
-        }
-        if (method === "getChatAttachmentComposer")
-          return Promise.resolve(emptyComposer()) as never;
-        if (method === "listPlanningRequests") {
-          return Promise.resolve({ deliveries: [], planCreation: null }) as never;
-        }
-        throw new TypeError(String(method));
-      }),
-      close: vi.fn(async () => undefined),
-    };
-    const states: ChatState[] = [];
-    let newConversationDisabled = true;
-    const controller = createChatController({
-      clients: makeProvider(client),
-      readTranscriptPage: async () => ({
-        schemaVersion: 1,
-        status: "page",
-        turns: [
-          {
-            turnId: "t-old-1",
-            completedAt: "1998-08-24T08:00:00.000Z",
-            athleteText: "Earlier ride",
-            coachText: "Good spin.",
-          },
-        ],
-        nextCursor: null,
-      }),
-      view: {
-        render: (next, meta) => {
-          states.push(structuredClone(next));
-          newConversationDisabled = meta?.newConversationDisabled ?? true;
-        },
-      },
-      refreshTrainingContext: async () => undefined,
-      refreshSpend: async () => undefined,
-    });
-
-    const started = controller.start();
-    await vi.waitFor(() => {
-      expect(sessionCalls).toBe(1);
-      expect(newConversationDisabled).toBe(false);
-    });
-    expect(controller.openNewConversation()).toBe(true);
-    controller.cancelNewConversation();
-    releaseFirstSession({ hasSession: true });
-    await started;
-
-    expect(states.at(-1)?.session.presence).toBe("unknown");
-    await controller.resume();
-    expect(sessionCalls).toBe(2);
-    expect(states.at(-1)?.session.presence).toBe("present");
-    controller.dispose();
-  });
 });
 
 describe("a sent queued message leaves Queued messages", () => {
@@ -1693,7 +1209,6 @@ describe("a sent queued message leaves Queued messages", () => {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn((method, _request, callOptions) => {
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: false }) as never;
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
         if (method === "listPlanningRequests") {
@@ -1842,7 +1357,6 @@ describe("a sent queued message leaves Queued messages", () => {
       handshake: {} as CoachClient["handshake"],
       call: vi.fn((method, _request, callOptions) => {
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
-        if (method === "hasSession") return Promise.resolve({ hasSession: true }) as never;
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
         if (method === "listPlanningRequests") {

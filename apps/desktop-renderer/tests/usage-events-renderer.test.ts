@@ -231,20 +231,11 @@ function tapHarness() {
 }
 
 describe("usage events from coach calls", () => {
-  it("counts conversations and messages without reading what they say", async () => {
+  it("counts messages without reading what they say, and never a conversation start", async () => {
     const test = tapHarness();
-    await test.call("hasSession", {}, { hasSession: false });
     await test.call("enqueueChatMessage", { text: "synthetic secret words" }, { accepted: true });
     await test.call("enqueueChatMessage", { text: "synthetic secret words" }, { accepted: true });
-    await test.call("resetSession", {}, {});
-    await test.call("enqueueChatMessage", { text: "synthetic secret words" }, { accepted: true });
-    expect(test.recorded).toEqual([
-      { name: "conversation_started" },
-      { name: "message_sent" },
-      { name: "message_sent" },
-      { name: "conversation_started" },
-      { name: "message_sent" },
-    ]);
+    expect(test.recorded).toEqual([{ name: "message_sent" }, { name: "message_sent" }]);
     expect(JSON.stringify(test.recorded)).not.toContain("synthetic secret words");
   });
 
@@ -259,9 +250,140 @@ describe("usage events from coach calls", () => {
     expect(test.recorded).toEqual([]);
   });
 
+  it("records each Plan creation step once and where an accepted week came from", async () => {
+    const test = tapHarness();
+    const card = (step: string, creationId = "creation-a") => ({ creationId, step });
+    await test.call(
+      "plan_creation.start",
+      {},
+      { status: "started", outcome: "resumed", planCreation: card("week", "creation-old") },
+    );
+    await test.call(
+      "plan_creation.start",
+      {},
+      { status: "started", outcome: "created", planCreation: card("goal") },
+    );
+    await test.call(
+      "plan_creation.set",
+      { key: "goal", value: { kind: "focus", focus: "climbing", weeks: 8 } },
+      { status: "set", planCreation: card("week") },
+    );
+    await test.call(
+      "plan_creation.set",
+      { key: "week", value: { source: { kind: "history" }, notes: "synthetic secret words" } },
+      { status: "set", planCreation: card("limits") },
+    );
+    await test.call(
+      "plan_creation.set",
+      { key: "week", value: { source: { kind: "athlete" } } },
+      { status: "rejected", reason: "stale-version", planCreation: card("limits") },
+    );
+    await test.call(
+      "plan_creation.set",
+      { key: "limits", value: { rules: [] } },
+      { status: "set", planCreation: card("draft") },
+    );
+    await test.call(
+      "plan_creation.set",
+      { key: "week", value: { source: { kind: "preset" } } },
+      { status: "set", planCreation: card("draft") },
+    );
+    await test.call(
+      "plan_creation.quick_change",
+      { change: "start-a-week-later" },
+      { status: "set", planCreation: card("draft") },
+    );
+    await test.call(
+      "plan_creation.start",
+      {},
+      { status: "started", outcome: "created", planCreation: card("goal", "creation-b") },
+    );
+    expect(test.recorded).toEqual([
+      { name: "plan_creation_step_reached", properties: { step: "goal" } },
+      { name: "plan_creation_step_reached", properties: { step: "week" } },
+      { name: "plan_creation_step_reached", properties: { step: "limits" } },
+      { name: "plan_creation_week_accepted", properties: { source: "history" } },
+      { name: "plan_creation_step_reached", properties: { step: "draft" } },
+      { name: "plan_creation_week_accepted", properties: { source: "preset" } },
+      { name: "plan_creation_step_reached", properties: { step: "goal" } },
+    ]);
+    expect(JSON.stringify(test.recorded)).not.toContain("synthetic secret words");
+  });
+
+  it("does not count a step again after the app reopens on an unfinished Plan creation", async () => {
+    const test = tapHarness();
+    const card = (step: string, creationId = "creation-a") => ({ creationId, step });
+    await test.call("listPlanningRequests", {}, { deliveries: [], planCreation: card("draft") });
+    await test.call(
+      "plan_creation.set",
+      { key: "goal", value: { kind: "focus", focus: "endurance", weeks: 12 } },
+      { status: "set", planCreation: card("draft") },
+    );
+    await test.call(
+      "plan_creation.activate",
+      {},
+      { status: "draft-changed", planCreation: card("draft") },
+    );
+    expect(test.recorded).toEqual([]);
+
+    const reopened = tapHarness();
+    await reopened.call(
+      "listPlanningRequests",
+      {},
+      { deliveries: [], planCreation: card("week", "creation-b") },
+    );
+    await reopened.call(
+      "plan_creation.set",
+      { key: "week", value: { source: { kind: "history" } } },
+      { status: "set", planCreation: card("limits", "creation-b") },
+    );
+    await reopened.call(
+      "plan_creation.start",
+      {},
+      { status: "started", outcome: "resumed", planCreation: card("limits", "creation-b") },
+    );
+    await reopened.call(
+      "plan_creation.set",
+      { key: "limits", value: { rules: [] } },
+      { status: "set", planCreation: card("limits", "creation-b") },
+    );
+    await reopened.call(
+      "listPlanningRequests",
+      {},
+      { deliveries: [], planCreation: card("limits", "creation-b") },
+    );
+    expect(reopened.recorded).toEqual([
+      { name: "plan_creation_step_reached", properties: { step: "limits" } },
+      { name: "plan_creation_week_accepted", properties: { source: "history" } },
+    ]);
+  });
+
+  it("counts the Goal step of a Plan creation the coach opens after the app has started", async () => {
+    const test = tapHarness();
+    await test.call("listPlanningRequests", {}, { deliveries: [], planCreation: null });
+    await test.call(
+      "listPlanningRequests",
+      {},
+      { deliveries: [], planCreation: { creationId: "creation-c", step: "goal" } },
+    );
+    await test.call(
+      "listPlanningRequests",
+      {},
+      { deliveries: [], planCreation: { creationId: "creation-c", step: "goal" } },
+    );
+    expect(test.recorded).toEqual([
+      { name: "plan_creation_step_reached", properties: { step: "goal" } },
+    ]);
+  });
+
   it("records Plans made and workout changes approved or rejected with their size", async () => {
     const test = tapHarness();
-    await test.call("plan_creation.activate", {}, { planId: "p" });
+    await test.call("plan_creation.activate", {}, { status: "activated", planId: "p" });
+    await test.call(
+      "plan_creation.activate",
+      {},
+      { status: "rejected", reason: "not-ready", planCreation: null },
+    );
     await test.call(
       "plan.list",
       {},
@@ -296,6 +418,173 @@ describe("usage events from coach calls", () => {
       { name: "change_set_decided", properties: { decision: "rejected", workout_count: 1 } },
       { name: "change_set_decided", properties: { decision: "approved", workout_count: 2 } },
       { name: "change_set_decided", properties: { decision: "approved", workout_count: 0 } },
+    ]);
+  });
+
+  it("records each Life happened tap and Undo, never as a workout change decision", async () => {
+    const test = tapHarness();
+    const tap = (option: string) => ({
+      action: "life-happened",
+      planId: "p",
+      expectedVersion: 2,
+      workoutId: "w",
+      option,
+    });
+    const applied = {
+      status: "life-happened-applied",
+      changeId: "t",
+      version: 3,
+      intervals: "written",
+    };
+    await test.call("plan.calendar", tap("only-45-min"), applied);
+    await test.call("plan.calendar", tap("tired-or-sick"), applied);
+    await test.call("plan.calendar", tap("undo"), applied);
+    await test.call("plan.calendar", tap("cant-ride"), {
+      status: "refused",
+      reason: "life-happened-unavailable",
+    });
+    expect(test.recorded).toEqual([
+      { name: "life_happened_applied", properties: { option: "only-45-min" } },
+      { name: "life_happened_applied", properties: { option: "tired-or-sick" } },
+      { name: "life_happened_undone" },
+    ]);
+  });
+
+  it("records a tap confirmed over an intervals.icu edit once it is approved", async () => {
+    const test = tapHarness();
+    await test.call(
+      "plan.calendar",
+      { action: "life-happened", option: "cant-ride" },
+      { status: "life-happened-confirm", changeId: "f" },
+    );
+    expect(test.recorded).toEqual([]);
+    await test.call(
+      "plan.calendar",
+      { action: "approve-change", changeId: "f" },
+      { status: "change-approved" },
+    );
+    expect(test.recorded).toEqual([
+      { name: "life_happened_applied", properties: { option: "cant-ride" } },
+    ]);
+  });
+
+  it("records nothing when a confirmed tap is turned down with Not now", async () => {
+    const test = tapHarness();
+    await test.call(
+      "plan.calendar",
+      { action: "life-happened", option: "only-45-min" },
+      { status: "life-happened-confirm", changeId: "n" },
+    );
+    await test.call("plan_change.apply", {}, { status: "cancelled", changeId: "n" });
+    await test.call(
+      "plan.list",
+      {},
+      {
+        changes: [
+          {
+            changeId: "m",
+            diff: [{}],
+            intent: { kind: "life-happened", rule: { kind: "time-off", offersKeepEasy: false } },
+          },
+        ],
+      },
+    );
+    await test.call("plan_change.apply", {}, { status: "cancelled", changeId: "m" });
+    expect(test.recorded).toEqual([]);
+  });
+
+  it("takes a confirmed tap's option from the Plan library after a reload", async () => {
+    const test = tapHarness();
+    const intent = (rule: Record<string, unknown>) => ({ kind: "life-happened", rule });
+    await test.call(
+      "plan.list",
+      {},
+      {
+        changes: [
+          { changeId: "a", diff: [{}], intent: intent({ kind: "date-duration", minutes: 45 }) },
+          {
+            changeId: "b",
+            diff: [{}],
+            intent: intent({ kind: "time-off", offersKeepEasy: true }),
+          },
+          { changeId: "c", diff: [{}], intent: intent({ kind: "original" }) },
+        ],
+      },
+    );
+    for (const changeId of ["a", "b", "c"]) {
+      await test.call(
+        "plan.calendar",
+        { action: "approve-change", changeId },
+        { status: "change-approved" },
+      );
+    }
+    expect(test.recorded).toEqual([
+      { name: "life_happened_applied", properties: { option: "only-45-min" } },
+      { name: "life_happened_applied", properties: { option: "tired-or-sick" } },
+      { name: "life_happened_undone" },
+    ]);
+  });
+
+  it("records a tap confirmed before a restart as Life happened, never as a workout change decision", async () => {
+    const before = tapHarness();
+    await before.call(
+      "plan.calendar",
+      { action: "life-happened", option: "tired-or-sick" },
+      { status: "life-happened-confirm", changeId: "r" },
+    );
+    expect(before.recorded).toEqual([]);
+    const after = tapHarness();
+    await after.call(
+      "plan.list",
+      {},
+      {
+        changes: [
+          {
+            changeId: "r",
+            diff: [{}],
+            intent: { kind: "life-happened", rule: { kind: "time-off", offersKeepEasy: true } },
+          },
+          {
+            changeId: "u",
+            diff: [{}],
+            intent: { kind: "life-happened", rule: { kind: "original" } },
+          },
+        ],
+      },
+    );
+    await after.call(
+      "plan.calendar",
+      { action: "approve-change", changeId: "r", choice: "replace-edits", shown: [] },
+      { status: "change-approved" },
+    );
+    await after.call("plan_change.apply", {}, { status: "cancelled", changeId: "u" });
+    expect(after.recorded).toEqual([
+      { name: "life_happened_applied", properties: { option: "tired-or-sick" } },
+    ]);
+  });
+
+  it("records Keep it easy started and ended early next to the workout change decision", async () => {
+    const test = tapHarness();
+    await test.call(
+      "plan_change.preview",
+      {},
+      {
+        status: "previewed",
+        change: { changeId: "k", diff: [{}, {}], intent: { kind: "no-hard-training" } },
+      },
+    );
+    await test.call("plan_change.apply", {}, { status: "applied", changeId: "k" });
+    await test.call(
+      "plan.list",
+      {},
+      { changes: [{ changeId: "e", diff: [{}], intent: { kind: "end-no-hard-training" } }] },
+    );
+    await test.call("plan_change.apply", {}, { status: "applied", changeId: "e" });
+    expect(test.recorded).toEqual([
+      { name: "change_set_decided", properties: { decision: "approved", workout_count: 2 } },
+      { name: "keep_it_easy_decided", properties: { decision: "started" } },
+      { name: "change_set_decided", properties: { decision: "approved", workout_count: 1 } },
+      { name: "keep_it_easy_decided", properties: { decision: "ended-early" } },
     ]);
   });
 

@@ -215,7 +215,7 @@ test.describe("A coach change over a workout kept from intervals.icu", () => {
       await keepInCalendar(scenario, kept);
       await scenario.page
         .getByRole("navigation", { name: "Main navigation" })
-        .getByRole("button", { name: "Chat", exact: true })
+        .getByRole("button", { name: "Coach", exact: true })
         .click();
       const card = pendingCard(scenario);
       await expect(card.getByText("Updated: replaces your intervals.icu edit")).toBeVisible();

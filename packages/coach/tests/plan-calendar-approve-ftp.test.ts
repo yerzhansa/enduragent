@@ -3,8 +3,8 @@ import {
   PlanCalendarRpcResultSchema,
   type PlanCalendarRpcParams,
   type PlanChangeIntent,
-  type PlanCreationAnswerInput,
   type PlanCreationCardModel,
+  type PlanCreationFtpChoice,
 } from "@enduragent/coach-contract";
 import { createPlanCreationRepository } from "@enduragent/kernel/planning";
 import { runMigrations } from "@enduragent/kernel/store";
@@ -27,28 +27,28 @@ import { createPlanCalendarDrain } from "../src/plan-calendar-drain.js";
 import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
 import { createPlanCreationOperations } from "../src/plan-creation-operations.js";
 import { NO_PLAN_CHANGES } from "./helpers/no-plan-changes.js";
+import {
+  activatePlanCreationCard,
+  FITNESS_INPUTS,
+  FIXED_WEEK,
+  fillPlanCreation,
+  type PlanCreationTestInputs,
+} from "./helpers/plan-creation-v2.js";
 
 const TODAY = 19980105;
 const NOW = Date.parse("1998-01-05T09:00:00.000Z");
 const SETTINGS = { id: 77, ftp: null, indoorFtp: null, updated: "1998-01-01T08:00:00.000+00:00" };
 const STEPS = /^(?:Warmup\n)?- \d+m /mu;
-const answers: readonly PlanCreationAnswerInput[] = [
-  { kind: "goal", goal: { kind: "fitness" } },
-  { kind: "plan-length", weeks: 4 },
-  { kind: "schedule-mode", mode: "fixed" },
-  {
-    kind: "availability",
+const INPUTS: PlanCreationTestInputs = {
+  ...FITNESS_INPUTS,
+  week: {
+    ...FIXED_WEEK,
     mode: "fixed",
     weeklyHoursLimit: 6,
     longestWorkoutHours: 2,
     usableWeekdays: [1, 3, 6],
   },
-  { kind: "start-timing", timing: { kind: "as-soon-as-possible" } },
-  { kind: "commitments", commitments: { kind: "none" } },
-  { kind: "baseline", baseline: "regular" },
-  { kind: "success", success: { kind: "fitness-choice", choice: "climb-stronger" } },
-  { kind: "restriction", restriction: { kind: "none" } },
-];
+};
 
 interface HarnessOptions {
   readonly estimate?: number;
@@ -176,40 +176,12 @@ async function harness(options: HarnessOptions = {}) {
   };
   const call = async (request: PlanCalendarRpcParams) =>
     PlanCalendarRpcResultSchema.parse(await operations["plan.calendar"](request));
-  const draft = async (ftp: PlanCreationAnswerInput | null) => {
-    const started = await host["plan_creation.start"]({ commandId: `start-${++sequence}` });
-    if (started.status !== "started") throw new Error("Expected a creation");
-    let card: PlanCreationCardModel = started.planCreation;
-    for (const answer of ftp === null ? answers : [...answers, ftp]) {
-      const result = await host["plan_creation.answer"]({
-        commandId: `answer-${++sequence}`,
-        creationId: card.creationId,
-        expectedVersion: card.version,
-        answer,
-      });
-      if (result.status !== "answered") throw new Error(`Rejected ${answer.kind}`);
-      card = result.planCreation;
-    }
-    const preview = await host["plan_creation.preview"]({
-      commandId: `preview-${++sequence}`,
-      creationId: card.creationId,
-      expectedVersion: card.version,
-    });
-    if (preview.status !== "previewed") throw new Error("Expected a Draft");
-    return preview.planCreation;
-  };
-  const activateDraft = async (card: PlanCreationCardModel) => {
-    const active = (await host["plan.list"]({})).active;
-    const activated = await host["plan_creation.activate"]({
-      commandId: `activate-${++sequence}`,
-      incumbent: active == null ? null : { planId: active.planId, version: active.version },
-      creationId: card.creationId,
-      expectedVersion: card.version,
-    });
-    if (activated.planId === null) throw new Error("Expected an active Plan");
-    return activated.planId;
-  };
-  const activate = async (ftp: PlanCreationAnswerInput) => activateDraft(await draft(ftp));
+  const nextId = () => `creation-${++sequence}`;
+  const draft = (ftp: PlanCreationFtpChoice) =>
+    fillPlanCreation(host, { ...INPUTS, overrides: { ftp } }, nextId);
+  const activateDraft = async (card: PlanCreationCardModel) =>
+    (await activatePlanCreationCard(host, card, nextId)).planId;
+  const activate = async (ftp: PlanCreationFtpChoice) => activateDraft(await draft(ftp));
   const approve = async (planId: string, ftp?: "set" | "skip") => {
     const result = await call({
       action: "approve-weeks",
@@ -260,8 +232,8 @@ async function harness(options: HarnessOptions = {}) {
   };
 }
 
-const eftp: PlanCreationAnswerInput = { kind: "ftp", ftp: { kind: "eftp", watts: 276 } };
-const typed: PlanCreationAnswerInput = { kind: "ftp", ftp: { kind: "typed", watts: 250 } };
+const eftp: PlanCreationFtpChoice = { kind: "eftp", watts: 276 };
+const typed: PlanCreationFtpChoice = { kind: "typed", watts: 250 };
 
 type Harness = Awaited<ReturnType<typeof harness>>;
 
@@ -799,7 +771,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic crash'); END`);
 
   it("has no FTP block when the Plan was built by feel", async () => {
     const test = await harness();
-    const planId = await test.activate({ kind: "ftp", ftp: { kind: "by-feel" } });
+    const planId = await test.activate({ kind: "by-feel" });
 
     expect((await test.read()).startFtp).toBeNull();
     expect(await test.approve(planId)).toEqual({ status: "approved", weeks: [1, 2] });

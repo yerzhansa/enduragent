@@ -14,13 +14,8 @@ interface Usage {
 }
 
 const BASELINE: readonly Usage[] = [
-  { file: "ui/archive/ArchiveView.tsx", className: "font-[var(--f-prose)]" },
-  { file: "ui/archive/ArchiveView.tsx", className: "leading-[1.5]" },
-  { file: "ui/archive/ArchiveView.tsx", className: "leading-[1.6]" },
-  { file: "ui/archive/ArchiveView.tsx", className: "tracking-[0.002em]" },
   { file: "ui/calendar/TrainingExportControls.tsx", className: "leading-[1.45]" },
   { file: "ui/chat/FirstSyncCard.tsx", className: "tracking-[0.08em]" },
-  { file: "ui/chat/NewConversationDialog.tsx", className: "leading-[1.5]" },
   { file: "ui/chat/SlashPopup.tsx", className: "rounded-[4px]" },
   { file: "ui/chat/SlashPopup.tsx", className: "tracking-[0.07em]" },
   { file: "ui/chat/TrainingContextPanel.tsx", className: "tracking-[0.06em]" },

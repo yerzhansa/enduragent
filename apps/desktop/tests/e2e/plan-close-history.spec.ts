@@ -43,7 +43,7 @@ async function connect(
       .getByRole("button", { name: colorScheme === "light" ? "Light" : "Dark", exact: true });
     await appearance.click();
     await expect(appearance).toHaveAttribute("aria-pressed", "true");
-    await navigation.getByRole("button", { name: "Chat", exact: true }).click();
+    await navigation.getByRole("button", { name: "Coach", exact: true }).click();
   }
   await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
   expect(await page.evaluate(() => localStorage.getItem("enduragent.ui.appearance"))).toBe(
@@ -247,7 +247,7 @@ for (const appearance of [
       await expect(sheet).toBeHidden();
       await scenario.page
         .getByRole("navigation", { name: "Main navigation" })
-        .getByRole("button", { name: "Chat", exact: true })
+        .getByRole("button", { name: "Coach", exact: true })
         .click();
       sheet = await openDetails(scenario);
       scenario.backend.failNextClose();
@@ -304,7 +304,7 @@ for (const appearance of [
       const activeWeek = scenario.page.getByText(/^Active endurance Plan · Training Week 4 of 4/u);
       await expect(activeWeek).toBeVisible();
       expect(await scenario.backend.inspectActivation()).toEqual(stale);
-      await navigation.getByRole("button", { name: "Chat", exact: true }).click();
+      await navigation.getByRole("button", { name: "Coach", exact: true }).click();
       scenario.backend.setCivilDate("1998-01-29");
       await navigation.getByRole("button", { name: "Calendar", exact: true }).click();
       await expect

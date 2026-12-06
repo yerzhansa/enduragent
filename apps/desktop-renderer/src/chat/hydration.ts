@@ -1,116 +1,140 @@
 import { msg } from "@enduragent/i18n";
-import type { TranscriptPageEntry } from "@enduragent/coach-contract";
-import type { ChatTranscriptMessage } from "../turn-state";
+import type {
+  ConversationMigrationRpcResult,
+  GetTimelinePageRpcParams,
+  GetTimelinePageRpcResult,
+  TimelineAnchor,
+  TimelinePageItem,
+  TranscriptPageEntry,
+} from "@enduragent/coach-contract";
+import type { ChatState, ChatTranscriptMessage } from "../turn-state";
+import type { ConversationMigrationView } from "./controller-helpers";
 
-export const TRANSCRIPT_HYDRATION_PAGE_LIMIT = 25;
+export const TIMELINE_PAGE_LIMIT = 25;
+const MAX_NEWER_PAGES = 8;
 export const TRANSCRIPT_HYDRATION_FAILURE_COPY = msg("chat.history.failure");
 
-export interface TranscriptTurn {
-  readonly turnId: string;
-  readonly completedAt: string;
-  readonly athleteText: string;
-  readonly coachText: string;
-  readonly delivery?: "interrupted";
-  readonly attachments?: Extract<TranscriptPageEntry, { readonly kind: "turn" }>["attachments"];
-  readonly planReference?: Extract<TranscriptPageEntry, { readonly kind: "turn" }>["planReference"];
-  readonly planHandoff?: Extract<TranscriptPageEntry, { readonly kind: "turn" }>["planHandoff"];
-}
-
-export type TranscriptPage =
-  | {
-      readonly schemaVersion: 1;
-      readonly status: "page";
-      readonly turns: readonly TranscriptTurn[];
-      readonly nextCursor: string | null;
-    }
-  | {
-      readonly schemaVersion: 1;
-      readonly status: "restart-required";
-      readonly turns: readonly [];
-      readonly nextCursor: null;
-    }
-  | {
-      readonly schemaVersion: 2;
-      readonly status: "page";
-      readonly turns: readonly TranscriptTurn[];
-      readonly entries: readonly TranscriptPageEntry[];
-      readonly nextCursor: string | null;
-    };
-
 export type TranscriptHydrationStatus = "idle" | "loading" | "ready" | "failed";
-export type TranscriptHydrationChange = "none" | "initial" | "prepend" | "clear";
+export type TranscriptHydrationChange =
+  | "none"
+  | "initial"
+  | "prepend"
+  | "append"
+  | "window"
+  | "clear";
+export type TimelineWindowAnchor = Extract<TimelineAnchor, { readonly kind: "around" | "day" }>;
 
 export interface TranscriptHydrationSnapshot {
-  readonly turns: readonly TranscriptTurn[];
+  readonly items: readonly TimelinePageItem[];
   readonly entries: readonly TranscriptPageEntry[];
-  readonly nextCursor: string | null;
+  readonly reachedStart: boolean;
+  readonly reachedEnd: boolean;
   readonly status: TranscriptHydrationStatus;
   readonly revision: number;
   readonly change: TranscriptHydrationChange;
 }
 
+export type TimelinePageReader = (
+  request: GetTimelinePageRpcParams,
+) => Promise<GetTimelinePageRpcResult>;
+
+export interface TimelineHydrationControls {
+  readonly status: TranscriptHydrationStatus;
+  readonly hasEarlier: boolean;
+  readonly hasLater: boolean;
+  readonly revision: number;
+  readonly change: TranscriptHydrationChange;
+  readonly items: readonly TimelinePageItem[];
+}
+
+export function hydrationControls(
+  snapshot: TranscriptHydrationSnapshot,
+): TimelineHydrationControls {
+  const { status, revision, change, items } = snapshot;
+  return {
+    status,
+    hasEarlier: !snapshot.reachedStart,
+    hasLater: !snapshot.reachedEnd,
+    revision,
+    change,
+    items,
+  };
+}
+
+export function withHydratedMessages(
+  state: ChatState,
+  snapshot: TranscriptHydrationSnapshot,
+): ChatState {
+  return snapshot.entries.length === 0
+    ? state
+    : { ...state, messages: mergeHydratedMessages(state.messages, snapshot.entries) };
+}
+
+export function latestHydratedMessageId(
+  state: ChatState,
+  snapshot: TranscriptHydrationSnapshot,
+): string | null {
+  return (
+    mergeHydratedMessages(state.messages, snapshot.entries)
+      .filter((message) => message.role === "athlete" || message.text.length > 0)
+      .at(-1)?.id ?? null
+  );
+}
+
 export interface TranscriptHydrator {
   start(): Promise<void>;
   loadEarlier(): Promise<void>;
+  loadLater(): Promise<void>;
+  loadWindow(anchor: TimelineWindowAnchor): Promise<void>;
+  loadNewer(): Promise<void>;
   retry(): Promise<void>;
-  beginReset(): void;
-  resetSucceeded(page?: Extract<TranscriptPage, { readonly status: "page" }>): void;
-  resetFailed(): void;
+  reload(): Promise<void>;
   dispose(): void;
 }
 
-interface FailedRequest {
-  readonly cursor: string | null;
-  readonly mode: "initial" | "earlier";
+interface PageRequest {
+  readonly anchor: TimelineAnchor;
+  readonly mode: "initial" | "earlier" | "later" | "window" | "newer";
 }
 
+const LATEST: PageRequest = { anchor: { kind: "latest" }, mode: "initial" };
+const CHANGE_OF_MODE = {
+  initial: "initial",
+  earlier: "prepend",
+  later: "append",
+  window: "window",
+  newer: "append",
+} as const satisfies Record<PageRequest["mode"], TranscriptHydrationChange>;
+
 const EMPTY_HYDRATION: TranscriptHydrationSnapshot = Object.freeze({
-  turns: Object.freeze([]),
+  items: Object.freeze([]),
   entries: Object.freeze([]),
-  nextCursor: null,
+  reachedStart: false,
+  reachedEnd: true,
   status: "idle",
   revision: 0,
   change: "none",
 });
 
-export async function readEmptyTranscript(): Promise<TranscriptPage> {
-  return { schemaVersion: 1, status: "page", turns: [], nextCursor: null };
+export async function readEmptyTimeline(): Promise<GetTimelinePageRpcResult> {
+  return { schemaVersion: 1, status: "page", items: [], reachedStart: true, reachedEnd: true };
 }
 
 export function emptyTranscriptHydration(): TranscriptHydrationSnapshot {
   return EMPTY_HYDRATION;
 }
 
-function uniqueTurns(
-  incoming: readonly TranscriptTurn[],
-  existing: readonly TranscriptTurn[] = [],
-): readonly TranscriptTurn[] {
-  const seen = new Set(existing.map((turn) => JSON.stringify(turn)));
-  return incoming.filter((turn) => {
-    const key = JSON.stringify(turn);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
-function uniqueEntries(
-  incoming: readonly TranscriptPageEntry[],
-  existing: readonly TranscriptPageEntry[] = [],
+export function transcriptEntries(
+  items: readonly TimelinePageItem[],
 ): readonly TranscriptPageEntry[] {
-  const seen = new Set(existing.map((entry) => JSON.stringify(entry)));
-  return incoming.filter((entry) => {
-    const key = JSON.stringify(entry);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  return items.flatMap(({ entry }) =>
+    entry.kind === "card" || entry.kind === "card-resolved" ? [] : [entry],
+  );
 }
 
 export function mergeHydratedMessages(
-  turns: readonly TranscriptTurn[],
   liveMessages: readonly ChatTranscriptMessage[],
-  entries: readonly TranscriptPageEntry[] = [],
+  entries: readonly TranscriptPageEntry[],
 ): readonly ChatTranscriptMessage[] {
   const liveTurnIds = new Set(
     liveMessages.flatMap((message) => (message.turnId === undefined ? [] : [message.turnId])),
@@ -120,10 +144,8 @@ export function mergeHydratedMessages(
       message.decisionId === undefined ? [] : [message.decisionId],
     ),
   );
-  const projectedEntries: readonly TranscriptPageEntry[] =
-    entries.length > 0 ? entries : turns.map((turn) => ({ kind: "turn", ...turn }));
   const turnAttempts = new Map<string, number>();
-  const history = projectedEntries.flatMap((entry): readonly ChatTranscriptMessage[] => {
+  const history = entries.flatMap((entry): readonly ChatTranscriptMessage[] => {
     if (entry.kind === "turn") {
       if (liveTurnIds.has(entry.turnId)) return [];
       const attempt = (turnAttempts.get(entry.turnId) ?? 0) + 1;
@@ -197,97 +219,111 @@ export function mergeHydratedMessages(
 }
 
 export function createTranscriptHydrator(input: {
-  readonly readPage: (request: {
-    readonly cursor: string | null;
-    readonly limit: number;
-  }) => Promise<TranscriptPage>;
+  readonly readPage: TimelinePageReader;
   readonly onChange: (snapshot: TranscriptHydrationSnapshot) => void;
 }): TranscriptHydrator {
   let snapshot = EMPTY_HYDRATION;
   let disposed = false;
-  let resetPending = false;
-  let epoch = 0;
+  let generation = 0;
   let task: Promise<void> | undefined;
-  let failedRequest: FailedRequest | undefined;
-  let interruptedRequest: FailedRequest | undefined;
+  let failedRequest: PageRequest | undefined;
+  let newerReachedEnd = true;
 
-  const publish = (next: TranscriptHydrationSnapshot): void => {
-    snapshot = next;
+  const publish = (
+    next: Omit<TranscriptHydrationSnapshot, "entries" | "revision">,
+    advance: boolean,
+  ): void => {
+    snapshot = {
+      ...next,
+      entries: next.items === snapshot.items ? snapshot.entries : transcriptEntries(next.items),
+      revision: snapshot.revision + (advance ? 1 : 0),
+    };
     input.onChange(snapshot);
   };
-  const fail = (request: FailedRequest): void => {
+  const fail = (request: PageRequest): void => {
     failedRequest = request;
-    publish({ ...snapshot, status: "failed", change: "none" });
+    publish({ ...snapshot, status: "failed", change: "none" }, false);
   };
   const applyPage = (
-    page: Extract<TranscriptPage, { readonly status: "page" }>,
-    mode: FailedRequest["mode"],
+    page: Extract<GetTimelinePageRpcResult, { readonly status: "page" }>,
+    mode: PageRequest["mode"],
   ): void => {
-    const turns =
-      mode === "initial"
-        ? uniqueTurns(page.turns)
-        : [...uniqueTurns(page.turns, snapshot.turns), ...snapshot.turns];
-    const pageEntries: readonly TranscriptPageEntry[] =
-      page.schemaVersion === 2
-        ? page.entries
-        : page.turns.map((turn) => ({ kind: "turn", ...turn }));
-    const entries =
-      mode === "initial"
-        ? uniqueEntries(pageEntries)
-        : [...uniqueEntries(pageEntries, snapshot.entries), ...snapshot.entries];
-    failedRequest = undefined;
-    publish({
-      turns,
-      entries,
-      nextCursor: page.nextCursor,
-      status: "ready",
-      revision: snapshot.revision + 1,
-      change: mode === "initial" ? "initial" : "prepend",
+    const replace = mode === "initial" || mode === "window";
+    const known = new Set(replace ? [] : snapshot.items.map((item) => item.seq));
+    const incoming = page.items.filter((item) => {
+      if (known.has(item.seq)) return false;
+      known.add(item.seq);
+      return true;
     });
+    if (mode === "newer") {
+      newerReachedEnd = page.reachedEnd || incoming.length === 0;
+      if (incoming.length === 0) return;
+      publish(
+        {
+          items: [...snapshot.items, ...incoming],
+          reachedStart: snapshot.items.length === 0 ? page.reachedStart : snapshot.reachedStart,
+          reachedEnd: page.reachedEnd,
+          status: "ready",
+          change: "append",
+        },
+        true,
+      );
+      return;
+    }
+    failedRequest = undefined;
+    publish(
+      {
+        items: replace
+          ? incoming
+          : mode === "later"
+            ? [...snapshot.items, ...incoming]
+            : [...incoming, ...snapshot.items],
+        reachedStart: mode === "later" ? snapshot.reachedStart : page.reachedStart,
+        reachedEnd: mode === "earlier" ? snapshot.reachedEnd : page.reachedEnd,
+        status: "ready",
+        change: CHANGE_OF_MODE[mode],
+      },
+      true,
+    );
   };
-  const load = (request: FailedRequest, recoverRestart: boolean): Promise<void> => {
-    if (disposed || resetPending) return Promise.resolve();
+  const newerRequest = (): PageRequest | null => {
+    if (snapshot.status !== "ready") return null;
+    const newest = snapshot.items.at(-1);
+    return {
+      anchor: newest === undefined ? LATEST.anchor : { kind: "after", seq: newest.seq },
+      mode: "newer",
+    };
+  };
+  const load = (request: PageRequest): Promise<void> => {
+    if (disposed) return Promise.resolve();
     if (task !== undefined) return task;
-    const requestEpoch = epoch;
-    publish({ ...snapshot, status: "loading", change: "none" });
-    const current = (): boolean => !disposed && !resetPending && epoch === requestEpoch;
+    const loadGeneration = generation;
+    const quiet = request.mode === "newer";
+    if (!quiet) publish({ ...snapshot, status: "loading", change: "none" }, false);
+    const current = (): boolean => !disposed && loadGeneration === generation;
     const pending = (async () => {
       let failureRequest = request;
       try {
-        const page = await input.readPage({
-          cursor: request.cursor,
-          limit: TRANSCRIPT_HYDRATION_PAGE_LIMIT,
-        });
+        const page = await input.readPage({ anchor: request.anchor, limit: TIMELINE_PAGE_LIMIT });
         if (!current()) return;
         if (page.status === "page") {
           applyPage(page, request.mode);
           return;
         }
-        publish({
-          turns: [],
-          entries: [],
-          nextCursor: null,
-          status: "loading",
-          revision: snapshot.revision + 1,
-          change: "clear",
-        });
-        if (!recoverRestart) {
-          fail({ cursor: null, mode: "initial" });
-          return;
-        }
-        failureRequest = { cursor: null, mode: "initial" };
-        const newest = await input.readPage({
-          cursor: null,
-          limit: TRANSCRIPT_HYDRATION_PAGE_LIMIT,
-        });
+        publish(
+          { items: [], reachedStart: false, reachedEnd: true, status: "loading", change: "clear" },
+          true,
+        );
+        failureRequest = LATEST;
+        const newest = await input.readPage({ anchor: LATEST.anchor, limit: TIMELINE_PAGE_LIMIT });
         if (!current()) return;
         if (newest.status === "restart-required") {
-          fail({ cursor: null, mode: "initial" });
+          fail(LATEST);
           return;
         }
         applyPage(newest, "initial");
       } catch {
-        if (current()) fail(failureRequest);
+        if (current() && !(quiet && failureRequest === request)) fail(failureRequest);
       }
     })();
     task = pending;
@@ -300,73 +336,100 @@ export function createTranscriptHydrator(input: {
   return {
     start() {
       if (snapshot.status !== "idle") return task ?? Promise.resolve();
-      return load({ cursor: null, mode: "initial" }, true);
+      return load(LATEST);
     },
     loadEarlier() {
-      if (snapshot.status === "failed") return Promise.resolve();
-      const cursor = snapshot.nextCursor;
-      return cursor === null ? Promise.resolve() : load({ cursor, mode: "earlier" }, true);
+      const oldest = snapshot.items[0];
+      if (snapshot.status === "failed" || snapshot.reachedStart || oldest === undefined) {
+        return Promise.resolve();
+      }
+      return load({ anchor: { kind: "before", seq: oldest.seq }, mode: "earlier" });
+    },
+    loadLater() {
+      const newest = snapshot.items.at(-1);
+      if (snapshot.status === "failed" || snapshot.reachedEnd || newest === undefined) {
+        return Promise.resolve();
+      }
+      return load({ anchor: { kind: "after", seq: newest.seq }, mode: "later" });
+    },
+    loadWindow(anchor) {
+      generation += 1;
+      task = undefined;
+      failedRequest = undefined;
+      return load({ anchor, mode: "window" });
+    },
+    async loadNewer() {
+      const startGeneration = generation;
+      for (let pages = 0; pages < MAX_NEWER_PAGES; pages += 1) {
+        while (task !== undefined) await task;
+        if (generation !== startGeneration || (pages === 0 && !snapshot.reachedEnd)) return;
+        const request = newerRequest();
+        if (request === null || disposed) return;
+        newerReachedEnd = true;
+        await load(request);
+        if (newerReachedEnd) return;
+      }
     },
     retry() {
       const request = failedRequest;
-      return request === undefined ? Promise.resolve() : load(request, true);
+      return request === undefined ? Promise.resolve() : load(request);
     },
-    beginReset() {
-      if (disposed || resetPending) return;
-      resetPending = true;
-      epoch += 1;
-      const empty = snapshot.turns.length === 0 && snapshot.entries.length === 0;
-      interruptedRequest =
-        snapshot.status === "loading"
-          ? (failedRequest ?? {
-              cursor: empty ? null : snapshot.nextCursor,
-              mode: empty ? "initial" : "earlier",
-            })
-          : undefined;
+    reload() {
+      generation += 1;
       task = undefined;
-      if (snapshot.status === "loading") {
-        publish({
-          ...snapshot,
-          status: empty ? "idle" : "ready",
-          change: "none",
-        });
-      }
-    },
-    resetSucceeded(page) {
-      if (disposed) return;
-      resetPending = false;
-      epoch += 1;
       failedRequest = undefined;
-      interruptedRequest = undefined;
-      task = undefined;
-      publish({
-        turns: [],
-        entries: [],
-        nextCursor: null,
-        status: "ready",
-        revision: snapshot.revision + 1,
-        change: "clear",
-      });
-      if (page !== undefined) applyPage(page, "initial");
-    },
-    resetFailed() {
-      if (disposed) return;
-      resetPending = false;
-      epoch += 1;
-      task = undefined;
-      if (interruptedRequest !== undefined) {
-        failedRequest = interruptedRequest;
-        interruptedRequest = undefined;
-        publish({ ...snapshot, status: "failed", change: "none" });
-      }
+      return load(LATEST);
     },
     dispose() {
       disposed = true;
-      resetPending = false;
-      epoch += 1;
       task = undefined;
       failedRequest = undefined;
-      interruptedRequest = undefined;
+    },
+  };
+}
+
+export interface ConversationMigrationPort {
+  readonly read: () => Promise<ConversationMigrationRpcResult>;
+  readonly retry: () => Promise<ConversationMigrationRpcResult>;
+}
+
+export interface ConversationMigration {
+  view(): ConversationMigrationView;
+  load(): Promise<void>;
+  retry(): Promise<boolean>;
+}
+
+export function createConversationMigration(
+  port: ConversationMigrationPort | undefined,
+  onChange: () => unknown,
+): ConversationMigration {
+  let view: ConversationMigrationView = "ok";
+  let read = false;
+  const settle = (next: ConversationMigrationView): void => {
+    view = next;
+    onChange();
+  };
+  return {
+    view: () => view,
+    async load() {
+      if (read || port === undefined) return;
+      try {
+        const result = await port.read();
+        read = true;
+        settle(result.status === "failed" ? "failed" : "ok");
+      } catch {
+        read = false;
+      }
+    },
+    async retry() {
+      if (view !== "failed" || port === undefined) return false;
+      settle("retrying");
+      const moved = await port.retry().then(
+        (result) => result.status !== "failed",
+        () => false,
+      );
+      settle(moved ? "ok" : "failed");
+      return moved;
     },
   };
 }

@@ -1,5 +1,12 @@
 # @enduragent/desktop
 
+## 0.10.1
+
+### Patch Changes
+
+- @enduragent/coach@0.3.4
+- @enduragent/core@0.3.5
+
 ## 0.10.0
 
 ### Minor Changes

@@ -46,6 +46,7 @@ import { settledWithin } from "./settled-within.js";
 export const LAPS_WAIT_MS = 30_000;
 export const VERDICT_JOB_MS = COACH_TEXT_DEADLINE_MS + 15_000;
 export const VERDICT_LEASE_MS = LAPS_WAIT_MS + VERDICT_JOB_MS + 15_000;
+export const SYNCED_VERDICTS_PER_DAY = 3;
 
 export interface RideVerdictModel extends CoachTextWriterPort {
   available(): boolean;
@@ -55,6 +56,7 @@ export interface PlanCalendarReviewDeps extends RidePlanDetailDeps {
   readonly streams: RideFileStreams;
   readonly now: () => number;
   readonly coachText?: RideVerdictModel;
+  readonly verdictKept?: (activityId: string) => Promise<void>;
   readonly logger?: { warn(event: string): void };
 }
 
@@ -396,10 +398,10 @@ export function createPlanCalendarReview(deps: PlanCalendarReviewDeps) {
       return true;
     });
 
-  const finish = async (job: Job, written: VerdictFacts, text: string | null): Promise<void> => {
-    await deps.store.transaction(async () => {
+  const finish = async (job: Job, written: VerdictFacts, text: string | null): Promise<boolean> =>
+    deps.store.transaction(async () => {
       const writing = await writingFor(job);
-      if (writing === null) return;
+      if (writing === null) return false;
       const { record, verdict } = writing;
       const event: CoachTextEvent =
         text === null
@@ -424,8 +426,8 @@ export function createPlanCalendarReview(deps: PlanCalendarReviewDeps) {
             },
         now,
       );
+      return step.text.kind === "kept" && text !== null;
     });
-  };
 
   const afterLaps = async (job: Job): Promise<VerdictFacts | null> => {
     if (!job.waitForLaps) return job.written;
@@ -467,7 +469,10 @@ export function createPlanCalendarReview(deps: PlanCalendarReviewDeps) {
     } finally {
       clearTimeout(timer);
     }
-    await finish(job, written, text);
+    if (!(await finish(job, written, text))) return;
+    await deps
+      .verdictKept?.(job.activityId)
+      .catch(() => deps.logger?.warn("ride_debrief_not_posted"));
   };
 
   const start = (job: Job | null): void => {
@@ -492,6 +497,7 @@ export function createPlanCalendarReview(deps: PlanCalendarReviewDeps) {
     event: (basis: CoachTextBasis) => CoachTextEvent,
     trigger: ActivityReviewTrigger,
     expected: PlanCalendarVerdictExpected | null,
+    syncedOn?: string,
   ): Promise<PlanCalendarRpcResult> => {
     let job: Job | null = null;
     const result = await inTransaction(async (downloads): Promise<PlanCalendarRpcResult> => {
@@ -510,7 +516,13 @@ export function createPlanCalendarReview(deps: PlanCalendarReviewDeps) {
       }
       const basis = basisOf(context);
       const stepped = coachTextStep(textOf(record, context), event(basis));
-      if (stepped.effect.kind !== "write") return reviewView(record, context, deps.coachText);
+      if (
+        stepped.effect.kind !== "write" ||
+        (syncedOn !== undefined &&
+          (await reviews.countSyncedOn(syncedOn)) >= SYNCED_VERDICTS_PER_DAY)
+      ) {
+        return reviewView(record, context, deps.coachText);
+      }
       const writtenFor: CoachTextMatch = stepped.effect.for;
       const noteAfterRide = trigger === "asked" ? (record.note?.text ?? null) : null;
       const written = await verdictFactsOf(deps.store, context, noteAfterRide);
@@ -524,6 +536,7 @@ export function createPlanCalendarReview(deps: PlanCalendarReviewDeps) {
       };
       if (waitForLaps) live.waiting.set(activityId, writing);
       else await reviews.save(writing, deps.now());
+      if (syncedOn !== undefined) await reviews.recordSynced(activityId, syncedOn, startedAtMs);
       job = { activityId, startedAtMs, for: writtenFor, written, noteAfterRide, waitForLaps };
       return reviewView(writing, context, deps.coachText);
     });
@@ -567,6 +580,9 @@ export function createPlanCalendarReview(deps: PlanCalendarReviewDeps) {
         request.event === "opens" ? "opened" : "asked",
         request.expected,
       );
+    },
+    synced(activityId: string, today: string): Promise<PlanCalendarRpcResult> {
+      return step(activityId, (basis) => ({ type: "ride-synced", basis }), "synced", null, today);
     },
     matchDecided(activityId: string): Promise<PlanCalendarRpcResult> {
       return step(

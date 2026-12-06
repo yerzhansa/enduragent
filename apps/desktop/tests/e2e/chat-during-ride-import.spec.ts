@@ -13,15 +13,14 @@ import {
 } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
 import { desktopFixtureLaunchArgs } from "../helpers/desktop-fixture-launch-args.js";
 import { recordScreencast } from "../helpers/screencast.js";
+import { resolveElectronBinary } from "../../scripts/electron-binary.js";
 
-const require = createRequire(import.meta.url);
 const execFileAsync = promisify(execFile);
 const desktopRoot = resolve(import.meta.dirname, "../..");
 const repoRoot = resolve(desktopRoot, "../..");
@@ -205,7 +204,7 @@ const test = base.extend<{ desktop: Desktop }>({
     let stopScreencast: ((path: string) => Promise<void>) | undefined;
     try {
       application = await playwright._electron.launch({
-        executablePath: require("electron") as string,
+        executablePath: resolveElectronBinary(),
         args: [desktopRoot, ...desktopFixtureLaunchArgs(process.platform, process.env.CI)],
         cwd: desktopRoot,
         env: isolatedEnvironment(athleteHome, userData),
@@ -258,7 +257,7 @@ async function dropRideFile(page: Page, path: string): Promise<void> {
   }
 }
 
-async function navigate(page: Page, name: "Chat" | "Settings") {
+async function navigate(page: Page, name: "Coach" | "Settings") {
   await page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name, exact: true })
@@ -299,7 +298,7 @@ test("the coach keeps answering while a long ride import reads its files", async
   await page.waitForTimeout(1_500);
   await shot("01-import-running");
 
-  await navigate(page, "Chat");
+  await navigate(page, "Coach");
   const box = page.getByRole("combobox", { name: "Message your coach" });
   await box.click();
   await box.pressSequentially(QUESTION, { delay: 40 });
@@ -327,7 +326,7 @@ test("the coach keeps answering while a long ride import reads its files", async
   await navigate(page, "Settings");
   await expect(
     page.getByText(
-      "Local library import: 1 ride file imported. 0 ride files quarantined. Coaching access to activities and streams is available.",
+      "1 ride file imported and 0 ride files set aside. The coach can use your rides.",
     ),
     "the ride import finishes once its file has arrived",
   ).toBeVisible({ timeout: 30_000 });

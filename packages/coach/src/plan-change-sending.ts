@@ -38,6 +38,11 @@ export interface PlanChangeSendingDeps {
   readonly sendWaitMs?: number;
 }
 
+export type PlanChangeVerdictDeps = Pick<
+  PlanChangeSendingDeps,
+  "store" | "calendarConnected" | "todayDateKey" | "ftp"
+>;
+
 interface Tally {
   written: number;
   later: number;
@@ -122,7 +127,7 @@ export async function planWorkoutIds(
 }
 
 async function sentVerdict(
-  deps: PlanChangeSendingDeps,
+  deps: PlanChangeVerdictDeps,
   change: SentChange,
 ): Promise<PlanChangeIntervals> {
   const plan = await createLegacyPlanRepository(deps.store).read(change.planId);
@@ -164,6 +169,18 @@ async function sentVerdict(
   return verdict(tally);
 }
 
+export async function planChangeIntervalsNow(
+  deps: PlanChangeVerdictDeps,
+  change: SentChange,
+): Promise<PlanChangeIntervals> {
+  if (!deps.calendarConnected()) return "not-connected";
+  try {
+    return await sentVerdict(deps, change);
+  } catch {
+    return "waiting";
+  }
+}
+
 export async function planChangeIntervals(
   deps: PlanChangeSendingDeps,
   change: SentChange,
@@ -171,10 +188,10 @@ export async function planChangeIntervals(
   if (!deps.calendarConnected()) return "not-connected";
   try {
     await settledWithin(deps.changed, deps.sendWaitMs ?? PLAN_CHANGE_SEND_WAIT_MS);
-    return await sentVerdict(deps, change);
   } catch {
     return "waiting";
   }
+  return planChangeIntervalsNow(deps, change);
 }
 
 export function applyReportingIntervals(

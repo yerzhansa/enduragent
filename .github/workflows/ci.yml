@@ -276,10 +276,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build Desktop dependencies
         run: pnpm --filter "@enduragent/desktop^..." build
-      - name: Build and verify unsigned x64 NSIS package
-        run: pnpm --filter @enduragent/desktop package:win
-      - name: Install, test, and uninstall unsigned x64 NSIS package
-        run: pnpm --filter @enduragent/desktop test:windows-installed-self-test --github-hosted --signature-policy unsigned-private
       - name: Build unsigned x64 Microsoft Store package
         env:
           ENDURAGENT_STORE_IDENTITY_NAME: 00000Synthetic.EnduragentCi
@@ -323,6 +319,38 @@ jobs:
           path: apps/desktop/dist/windows-store/*.appx
           if-no-files-found: error
           retention-days: 3
+      - name: Register Microsoft Store package
+        id: register
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & { $ProgressPreference = 'Ignore'; Import-Module Appx -UseWindowsPowerShell 3>$null }
+          $packages = @(Get-ChildItem -LiteralPath apps/desktop/dist/windows-store -Filter *.appx)
+          if ($packages.Count -ne 1) { throw 'expected exactly one Store package' }
+          $layout = Join-Path $env:RUNNER_TEMP 'windows-store-layout'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::ExtractToDirectory($packages[0].FullName, $layout)
+          $unlock = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+          New-Item -Path $unlock -Force | Out-Null
+          Set-ItemProperty -Path $unlock -Name AllowDevelopmentWithoutDevLicense -Value 1 -Type DWord
+          Add-AppxPackage -Register (Join-Path $layout 'AppxManifest.xml')
+          $package = Get-AppxPackage -Name '00000Synthetic.EnduragentCi'
+          if ($null -eq $package -or "$($package.Status)" -ne 'Ok') { throw 'Store package did not register' }
+          $executable = Join-Path $package.InstallLocation 'app\Enduragent.exe'
+          if (-not (Test-Path -LiteralPath $executable)) { throw 'Store package executable is missing' }
+          "executable=$executable" >> $env:GITHUB_OUTPUT
+          Write-Output "Registered $($package.PackageFullName) on Windows build $([Environment]::OSVersion.Version.Build)"
+      - name: Run packaged self-test from the Store package
+        shell: pwsh
+        env:
+          ENDURAGENT_STORE_EXECUTABLE: ${{ steps.register.outputs.executable }}
+        run: node apps/desktop/scripts/verify-windows-packaged-self-test.mjs --executable $env:ENDURAGENT_STORE_EXECUTABLE
+      - name: Remove Microsoft Store package
+        if: always()
+        shell: pwsh
+        run: |
+          & { $ProgressPreference = 'Ignore'; Import-Module Appx -UseWindowsPowerShell 3>$null }
+          Get-AppxPackage -Name '00000Synthetic.EnduragentCi' | Remove-AppxPackage
 
   windows-store-package-before-windows-11:
     needs: windows-desktop-package

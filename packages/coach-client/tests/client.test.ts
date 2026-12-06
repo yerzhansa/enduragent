@@ -3,9 +3,7 @@ import { WebSocketServer, type WebSocket as ServerWebSocket } from "ws";
 import {
   COACH_RPC_METHOD_REGISTRY,
   PLAN_CHANGE_TRANSLATION_BUDGET_MS,
-  PlanCreationCheckProgressSchema,
   PlanChangeCheckProgressSchema,
-  type PlanCreationCheckProgress,
   type PlanChangeCheckProgress,
   PROTOCOL_VERSION,
   createAcceptedServerHandshakeFrame,
@@ -103,10 +101,14 @@ const rpcDeadlineCases = [
   ["resumeCoachDecision", { chatId: "chat-1", decisionId: "decision-1" }, 660_000],
   ["resetSession", { chatId: "chat-1" }, 660_000],
   ["hasSession", { chatId: "chat-1" }, 30_000],
-  ["getTranscriptPage", { cursor: null, limit: 25 }, 30_000],
-  ["listArchivedConversations", {}, 30_000],
-  ["deleteArchivedConversation", { boundaryRef: "a".repeat(64) }, 30_000],
-  ["getArchivedTranscriptPage", { boundaryRef: "a".repeat(64), cursor: null, limit: 25 }, 30_000],
+  ["getTimelinePage", { anchor: { kind: "latest" }, limit: 25 }, 30_000],
+  ["getConversationHistory", {}, 30_000],
+  ["deleteConversationHistory", { scope: "older-than-90-days" }, 120_000],
+  ["getConversationMigration", {}, 30_000],
+  ["retryConversationMigration", {}, 660_000],
+  ["searchTimeline", { query: "long ride", limit: 50 }, 30_000],
+  ["listTimelineDays", { month: "1998-03" }, 30_000],
+  ["answerCoachCard", { answer: "ride-as-planned", localDay: "1998-03-11" }, 30_000],
   ["getAthleteState", {}, 30_000],
   ["getPlanningReadModel", {}, 30_000],
   ["plan.list", {}, 30_000],
@@ -181,19 +183,30 @@ const rpcDeadlineCases = [
   ["listPlanningRequests", { chatId: "chat-1" }, 30_000],
   ["plan_creation.start", { commandId: "plan-start" }, 30_000],
   [
-    "plan_creation.answer",
+    "plan_creation.set",
     {
-      commandId: "plan-answer",
+      commandId: "plan-set",
       creationId: "00000000000000000000000000",
       expectedVersion: 1,
-      answer: { kind: "goal", goal: { kind: "fitness", outcome: "Build power" } },
+      key: "goal",
+      value: { kind: "focus", focus: "general", weeks: 8 },
     },
-    45_000,
+    30_000,
   ],
+  [
+    "plan_creation.quick_change",
+    {
+      commandId: "plan-quick-change",
+      creationId: "00000000000000000000000000",
+      expectedVersion: 1,
+      change: "one-less-hard-day",
+    },
+    30_000,
+  ],
+  ["plan_creation.read_limits", { text: "No rides on Thursdays" }, 45_000],
   [
     "plan_creation.preview",
     {
-      commandId: "plan-preview",
       creationId: "00000000000000000000000000",
       expectedVersion: 1,
     },
@@ -215,6 +228,7 @@ const rpcDeadlineCases = [
       incumbent: null,
       creationId: "00000000000000000000000000",
       expectedVersion: 1,
+      outputFingerprint: "a".repeat(64),
     },
     30_000,
   ],
@@ -926,27 +940,32 @@ describe("RPC receive and observers", () => {
         resumeCoachDecision: { decision: completedDecision, resumed: true },
         resetSession: { memoryFlushed: true },
         hasSession: { hasSession: true },
-        getTranscriptPage: {
+        getTimelinePage: {
           schemaVersion: 1,
           status: "page",
-          turns: [],
-          nextCursor: null,
+          items: [],
+          reachedStart: true,
+          reachedEnd: true,
         },
-        listArchivedConversations: {
+        getConversationHistory: { schemaVersion: 1, messages: 0, firstLocalDay: null },
+        deleteConversationHistory: { schemaVersion: 1, status: "busy" },
+        getConversationMigration: { schemaVersion: 1, status: "done" },
+        retryConversationMigration: { schemaVersion: 1, status: "done" },
+        searchTimeline: {
           schemaVersion: 1,
-          conversations: [],
-          truncated: false,
+          status: "results",
+          total: 0,
+          firstIndex: 0,
+          matches: [],
         },
-        deleteArchivedConversation: {
+        listTimelineDays: {
           schemaVersion: 1,
-          status: "deleted",
+          month: "1998-03",
+          days: [],
+          firstDay: null,
+          today: "1998-03-02",
         },
-        getArchivedTranscriptPage: {
-          schemaVersion: 1,
-          status: "page",
-          turns: [],
-          nextCursor: null,
-        },
+        answerCoachCard: { schemaVersion: 1, status: "refused", reason: "unknown-card" },
         getAthleteState: {
           schemaVersion: "1",
           lastUpdated: "2020-01-01T00:00:00.000Z",
@@ -1121,18 +1140,21 @@ describe("RPC receive and observers", () => {
         },
         listPlanningRequests: { deliveries: [], planCreation: null },
         "plan_creation.start": { status: "rejected", reason: "command-conflict" },
-        "plan_creation.answer": {
+        "plan_creation.set": {
           status: "rejected",
           reason: "no-unfinished-creation",
           planCreation: null,
         },
-        "plan_creation.preview": {
+        "plan_creation.quick_change": {
           status: "rejected",
-          reason: "not-ready",
+          reason: "stale-version",
           planCreation: null,
         },
+        "plan_creation.read_limits": { status: "failed" },
+        "plan_creation.preview": { status: "rejected", reason: "not-ready" },
         "plan_creation.discard": { status: "discarded" },
         "plan_creation.activate": {
+          status: "activated",
           creationId: "01J00000000000000000000000",
           planId: "01J00000000000000000000001",
           closedPlanId: null,
@@ -1175,34 +1197,14 @@ describe("RPC receive and observers", () => {
     await expect(
       client.call("resumeCoachDecision", { chatId: "chat-1", decisionId: "decision-1" }),
     ).resolves.toMatchObject({ decision: { status: "answered" }, resumed: true });
-    await expect(client.call("getTranscriptPage", { cursor: null, limit: 25 })).resolves.toEqual({
-      schemaVersion: 1,
-      status: "page",
-      turns: [],
-      nextCursor: null,
-    });
-    await expect(client.call("listArchivedConversations", {})).resolves.toEqual({
-      schemaVersion: 1,
-      conversations: [],
-      truncated: false,
-    });
     await expect(
-      client.call("deleteArchivedConversation", { boundaryRef: "a".repeat(64) }),
-    ).resolves.toEqual({
-      schemaVersion: 1,
-      status: "deleted",
-    });
-    await expect(
-      client.call("getArchivedTranscriptPage", {
-        boundaryRef: "a".repeat(64),
-        cursor: null,
-        limit: 25,
-      }),
+      client.call("getTimelinePage", { anchor: { kind: "latest" }, limit: 25 }),
     ).resolves.toEqual({
       schemaVersion: 1,
       status: "page",
-      turns: [],
-      nextCursor: null,
+      items: [],
+      reachedStart: true,
+      reachedEnd: true,
     });
     await expect(client.call("getAthleteState", {})).resolves.toMatchObject({ schemaVersion: "1" });
     await expect(
@@ -1226,7 +1228,7 @@ describe("RPC receive and observers", () => {
       llm: { provider: "anthropic", model: "synthetic-model" },
     });
     expect(received.map((value) => (value as { id: number }).id)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
     ]);
     expect(received.map((value) => (value as { method: string }).method)).toEqual([
       "chat",
@@ -1237,10 +1239,7 @@ describe("RPC receive and observers", () => {
       "answerCoachDecision",
       "skipCoachDecision",
       "resumeCoachDecision",
-      "getTranscriptPage",
-      "listArchivedConversations",
-      "deleteArchivedConversation",
-      "getArchivedTranscriptPage",
+      "getTimelinePage",
       "getAthleteState",
       "importFiles",
       "sync",
@@ -1256,7 +1255,7 @@ describe("RPC receive and observers", () => {
       value: "imperial",
       source: "cycling",
     });
-    expect(received.slice(-2).map((value) => (value as { id: number }).id)).toEqual([19, 20]);
+    expect(received.slice(-2).map((value) => (value as { id: number }).id)).toEqual([16, 17]);
     expect(received.slice(-2).map((value) => (value as { method: string }).method)).toEqual([
       "getUnitsPreference",
       "setUnitsPreference",
@@ -1330,7 +1329,7 @@ describe("RPC receive and observers", () => {
     await expect(client.call("setDailySpendCap", { dailyCapUsd: 0.75 })).resolves.toMatchObject({
       dailyCapUsd: 0.75,
     });
-    expect(received.slice(-2).map((value) => (value as { id: number }).id)).toEqual([39, 40]);
+    expect(received.slice(-2).map((value) => (value as { id: number }).id)).toEqual([36, 37]);
     expect(received.slice(-2).map((value) => (value as { method: string }).method)).toEqual([
       "getSpendSummary",
       "setDailySpendCap",
@@ -1339,7 +1338,7 @@ describe("RPC receive and observers", () => {
       client.call("verify_intervals_credential", { api_key: "placeholder" }),
     ).resolves.toEqual({ approval: "a".repeat(64) });
     expect(received.at(-1)).toMatchObject({
-      id: 41,
+      id: 38,
       method: "verify_intervals_credential",
       params: { api_key: "placeholder" },
     });
@@ -2449,128 +2448,77 @@ describe("public observer types", () => {
 });
 
 describe("typed answer-check progress", () => {
-  const creationId = "00000000000000000000000001";
+  const planId = "00000000000000000000000001";
   const metadata = {
     schemaVersion: 1,
     checkId: "check-1",
-    commandId: "answer-1",
+    commandId: "change-1",
     sourceVersion: 2,
     attempt: 1,
   };
-  const creationParams = {
-    commandId: "answer-1",
-    creationId,
-    expectedVersion: 2,
-    answer: {
-      kind: "check-submit",
-      submission: { field: "commitments", text: "Wednesdays at most 30 minutes" },
-    },
-  } as const;
-  const creationEvent = PlanCreationCheckProgressSchema.parse({
-    type: "answer-check",
-    planCreation: {
-      creationId,
-      version: 2,
-      status: "in-progress",
-      draft: null,
-      draftStale: false,
-      calendarWindow: null,
-      pendingCommitment: null,
-      pendingCheck: { ...metadata, state: "busy", submission: creationParams.answer.submission },
-      readiness: "incomplete",
-      answeredSummaries: [],
-      openQuestion: null,
-    },
-  });
   const changeParams = {
     commandId: "change-1",
-    planId: creationId,
+    planId,
     expectedVersion: 2,
     request: { kind: "text", text: "Shorten the long ride to 30 minutes" },
   } as const;
+  const submission = { field: "change", text: changeParams.request.text } as const;
   const changeEvent = PlanChangeCheckProgressSchema.parse({
     type: "answer-check",
-    planId: creationId,
+    planId,
+    pendingCheck: { ...metadata, state: "busy", submission },
+  });
+  const secondEvent = PlanChangeCheckProgressSchema.parse({
+    ...changeEvent,
     pendingCheck: {
       ...metadata,
-      commandId: "change-1",
+      commandId: "change-2",
+      checkId: "check-2",
       state: "busy",
-      submission: { field: "change", text: changeParams.request.text },
+      submission,
     },
   });
+  const syncEvent = { phase: "started", completed: 0, total: 1 };
 
   it("routes concurrent checks only to the callback for their request id and method", async () => {
     const { socket, connecting } = acceptedSocket();
     const client = await connecting;
     socket.sendHook = () => {};
-    const firstEvents: PlanCreationCheckProgress[] = [];
-    const secondEvents: PlanCreationCheckProgress[] = [];
-    const changeEvents: PlanChangeCheckProgress[] = [];
-    const first = client.call("plan_creation.answer", creationParams, {
-      onNotificationEnvelope: (envelope) => {
-        expectTypeOf(envelope.params.requestMethod).toEqualTypeOf<"plan_creation.answer">();
-        expectTypeOf(envelope.params.event).toEqualTypeOf<PlanCreationCheckProgress>();
-      },
-      onEvent: (event) => {
-        expectTypeOf(event).toEqualTypeOf<PlanCreationCheckProgress>();
-        firstEvents.push(event);
-      },
-    });
-    const second = client.call(
-      "plan_creation.answer",
-      { ...creationParams, commandId: "answer-2" },
-      { onEvent: (event) => secondEvents.push(event) },
-    );
-    const change = client.call("plan_change.preview", changeParams, {
+    const firstEvents: PlanChangeCheckProgress[] = [];
+    const secondEvents: PlanChangeCheckProgress[] = [];
+    const first = client.call("plan_change.preview", changeParams, {
       onNotificationEnvelope: (envelope) => {
         expectTypeOf(envelope.params.requestMethod).toEqualTypeOf<"plan_change.preview">();
         expectTypeOf(envelope.params.event).toEqualTypeOf<PlanChangeCheckProgress>();
       },
       onEvent: (event) => {
         expectTypeOf(event).toEqualTypeOf<PlanChangeCheckProgress>();
-        changeEvents.push(event);
+        firstEvents.push(event);
       },
     });
-    const secondEvent = PlanCreationCheckProgressSchema.parse({
-      ...creationEvent,
-      planCreation: {
-        ...creationEvent.planCreation,
-        pendingCheck: {
-          ...metadata,
-          commandId: "answer-2",
-          checkId: "check-2",
-          state: "busy",
-          submission: creationParams.answer.submission,
-        },
-      },
-    });
+    const second = client.call(
+      "plan_change.preview",
+      { ...changeParams, commandId: "change-2" },
+      { onEvent: (event) => secondEvents.push(event) },
+    );
     for (const params of [
-      { requestId: 3, requestMethod: "plan_change.preview", event: changeEvent },
-      { requestId: 2, requestMethod: "plan_creation.answer", event: secondEvent },
-      { requestId: 1, requestMethod: "plan_creation.answer", event: creationEvent },
+      { requestId: 2, requestMethod: "plan_change.preview", event: secondEvent },
+      { requestId: 1, requestMethod: "plan_change.preview", event: changeEvent },
     ])
       socket.emitMessage(
         JSON.stringify({ jsonrpc: "2.0", method: "coach.operationProgress", params }),
       );
-    expect(firstEvents).toEqual([creationEvent]);
+    expect(firstEvents).toEqual([changeEvent]);
     expect(secondEvents).toEqual([secondEvent]);
-    expect(changeEvents).toEqual([changeEvent]);
     for (const id of [1, 2])
       socket.emitMessage(
         JSON.stringify({
           jsonrpc: "2.0",
           id,
-          result: { status: "rejected", reason: "no-unfinished-creation", planCreation: null },
+          result: { status: "checked", planId, pendingCheck: null },
         }),
       );
-    socket.emitMessage(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: 3,
-        result: { status: "checked", planId: creationId, pendingCheck: null },
-      }),
-    );
-    await Promise.all([first, second, change]);
+    await Promise.all([first, second]);
     expect(socket.closeCalls).toEqual([]);
     socket.closeSynchronously = true;
     await client.close();
@@ -2580,39 +2528,42 @@ describe("typed answer-check progress", () => {
     {
       name: "unknown request",
       requestId: 999,
-      requestMethod: "plan_creation.answer",
-      event: creationEvent,
+      requestMethod: "plan_change.preview",
+      event: changeEvent,
     },
     {
       name: "wrong request method",
       requestId: 1,
-      requestMethod: "plan_change.preview",
+      requestMethod: "sync",
+      event: syncEvent,
+    },
+    {
+      name: "removed Plan creation answer method",
+      requestId: 1,
+      requestMethod: "plan_creation.answer",
       event: changeEvent,
     },
     {
       name: "wrong event shape",
       requestId: 1,
-      requestMethod: "plan_creation.answer",
-      event: changeEvent,
+      requestMethod: "plan_change.preview",
+      event: syncEvent,
     },
     {
       name: "invalid field value",
       requestId: 1,
-      requestMethod: "plan_creation.answer",
+      requestMethod: "plan_change.preview",
       event: {
-        ...creationEvent,
-        planCreation: {
-          ...creationEvent.planCreation,
-          pendingCheck: {
-            ...metadata,
-            state: "ready",
-            submission: creationParams.answer.submission,
-            result: {
-              outcome: "understood",
-              title: "Confirm",
-              body: "Please confirm this answer.",
-              value: "Finish comfortably",
-            },
+        ...changeEvent,
+        pendingCheck: {
+          ...metadata,
+          state: "ready",
+          submission,
+          result: {
+            outcome: "understood",
+            title: "Confirm",
+            body: "Please confirm this change.",
+            value: "Shorter",
           },
         },
       },
@@ -2624,7 +2575,7 @@ describe("typed answer-check progress", () => {
     const events = vi.fn();
     const envelopes = vi.fn();
     const pending = client
-      .call("plan_creation.answer", creationParams, {
+      .call("plan_change.preview", changeParams, {
         onEvent: events,
         onNotificationEnvelope: envelopes,
       })
@@ -2645,15 +2596,15 @@ describe("typed answer-check progress", () => {
     socket.sendHook = () => {};
     const order: string[] = [];
     const pending = client
-      .call("plan_creation.answer", creationParams, {
-        onEvent: (event) => order.push(event.planCreation.pendingCheck?.state ?? "none"),
+      .call("plan_change.preview", changeParams, {
+        onEvent: (event) => order.push(event.pendingCheck.state),
       })
       .then(() => order.push("result"));
     socket.emitMessage(
       JSON.stringify({
         jsonrpc: "2.0",
         method: "coach.operationProgress",
-        params: { requestId: 1, requestMethod: "plan_creation.answer", event: creationEvent },
+        params: { requestId: 1, requestMethod: "plan_change.preview", event: changeEvent },
       }),
     );
     await vi.advanceTimersByTimeAsync(PLAN_CHANGE_TRANSLATION_BUDGET_MS);
@@ -2664,19 +2615,17 @@ describe("typed answer-check progress", () => {
         jsonrpc: "2.0",
         id: 1,
         result: {
-          status: "answered",
-          planCreation: {
-            ...creationEvent.planCreation,
-            pendingCheck: {
-              ...metadata,
-              state: "ready",
-              submission: creationParams.answer.submission,
-              result: {
-                outcome: "ask",
-                title: "How long?",
-                body: "Tell me the maximum length of a Wednesday ride.",
-                value: null,
-              },
+          status: "checked",
+          planId,
+          pendingCheck: {
+            ...metadata,
+            state: "ready",
+            submission,
+            result: {
+              outcome: "ask",
+              title: "How long?",
+              body: "Tell me the maximum length of the long ride.",
+              value: null,
             },
           },
         },

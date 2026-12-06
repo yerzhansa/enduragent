@@ -1,110 +1,71 @@
-name: Desktop Windows release
+name: Desktop Windows Store release
+run-name: Desktop Windows Store release ${{ inputs.version }} via ${{ github.run_id }}.${{ github.run_attempt }}
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: Frozen desktop SemVer already published for macOS
+        description: Frozen desktop SemVer already published on GitHub Releases
         required: true
         type: string
-      dry_run:
-        description: Verify only; never add the evidence asset
-        type: boolean
-        default: true
-      authenticode:
-        description: Authenticode verification mode
-        type: choice
-        options:
-          - pending-w19
-          - verify
-        default: pending-w19
-      publisher_dn:
-        description: Exact Authenticode publisher distinguished name
-        required: false
-        type: string
-        default: ""
 
-permissions: { contents: read }
+permissions:
+  actions: read
+  contents: read
 
 concurrency:
   group: desktop-windows-release
   cancel-in-progress: false
 
 jobs:
-  verify-windows-envelope:
-    runs-on: windows-latest
-    timeout-minutes: 45
+  resolve-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
-      contents: write
       actions: read
-    defaults:
-      run:
-        shell: bash
+      contents: read
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
+      commit: ${{ steps.release.outputs.commit }}
+      now_iso: ${{ steps.release.outputs.now_iso }}
+      catalog_release_group_id: ${{ steps.release.outputs.catalog_release_group_id }}
+      catalog_revision: ${{ steps.release.outputs.catalog_revision }}
+      catalog_digest: ${{ steps.release.outputs.catalog_digest }}
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: pnpm
-      - name: Install dependencies
-        run: |
-          set -euo pipefail
-          pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @enduragent/coach-contract build
-      - name: Resolve release
+      - name: Resolve published desktop release and catalog pin
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          trap 'echo "::error::Failed to resolve Windows release"' ERR
           if ! printf '%s' "$VERSION" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
             echo '::error::Desktop version must be stable SemVer'
             exit 1
           fi
-          if ! RELEASE=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/enduragent-desktop@$VERSION"); then
-            echo '::error::Desktop release does not exist'
+          TAG="enduragent-desktop@$VERSION"
+          if ! RELEASE=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG"); then
+            echo "::error::Desktop release $TAG does not exist"
             exit 1
           fi
           if [ "$(printf '%s' "$RELEASE" | jq -r '.draft')" != 'false' ] || \
              [ "$(printf '%s' "$RELEASE" | jq -r '.prerelease')" != 'false' ]; then
-            echo '::error::Desktop release must be published and not prerelease'
+            echo "::error::Desktop release $TAG must be published and not prerelease"
             exit 1
           fi
-          EXPECTED=$(printf '%s\n' \
-            "Enduragent-$VERSION-x64.exe" \
-            "Enduragent-$VERSION-x64.exe.blockmap" \
-            latest.yml | LC_ALL=C sort)
-          ACTUAL=$(printf '%s' "$RELEASE" | jq -r --arg version "$VERSION" \
-            '.assets[].name | select(. == "Enduragent-\($version)-x64.exe" or . == "Enduragent-\($version)-x64.exe.blockmap" or . == "latest.yml")' | LC_ALL=C sort)
-          if [ "$ACTUAL" != "$EXPECTED" ]; then
-            echo '::error::Windows release assets are incomplete'
-            exit 1
-          fi
-          LATEST_TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" | jq -er '.tag_name')
-          if [ "$LATEST_TAG" != "enduragent-desktop@$VERSION" ]; then
-            echo '::error::Desktop release is not the latest release'
-            exit 1
-          fi
-          RELEASE_ID=$(printf '%s' "$RELEASE" | jq -er '.id')
-          echo "release_id=$RELEASE_ID" >> "$GITHUB_OUTPUT"
-          WINDOWS_ASSETS=$(printf '%s' "$RELEASE" | jq -ceS --arg version "$VERSION" '
-            [.assets[]
-              | select(.name == "Enduragent-\($version)-x64.exe" or .name == "Enduragent-\($version)-x64.exe.blockmap" or .name == "latest.yml")
-              | {id, name, state, size, digest}]
-            | sort_by(.name)
-            | if length == 3 and all(.[];
-                (.id | (type == "number" and . > 0)) and
-                .state == "uploaded" and
-                (.size | (type == "number" and . > 0)) and
-                (.digest | type == "string" and test("^sha256:[0-9a-f]{64}$")))
-              then . else error("Windows release asset identity is invalid") end')
-          echo "windows_assets=$WINDOWS_ASSETS" >> "$GITHUB_OUTPUT"
-          REF=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/enduragent-desktop@$VERSION")
+          REF=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG")
           OBJECT_TYPE=$(printf '%s' "$REF" | jq -er '.object.type')
           OBJECT_SHA=$(printf '%s' "$REF" | jq -er '.object.sha')
           if [ "$OBJECT_TYPE" = 'tag' ]; then
@@ -117,154 +78,382 @@ jobs:
             echo '::error::Desktop release tag is unresolvable'
             exit 1
           fi
-          echo "commit=$OBJECT_SHA" >> "$GITHUB_OUTPUT"
-      - name: Refuse to mark assets while Authenticode is pending
-        if: ${{ inputs.dry_run == false && inputs.authenticode != 'verify' }}
-        run: |
-          echo '::error::Authenticode verification is not enabled; refusing to record verification evidence'
-          exit 1
-      - name: Download Windows assets
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
-          WORK="$(cygpath -u "$RUNNER_TEMP")/windows-release"
-          mkdir -p "$WORK"
-          gh release download "enduragent-desktop@$VERSION" \
-            --repo "$GITHUB_REPOSITORY" \
-            --dir "$WORK" \
-            --pattern "Enduragent-$VERSION-x64.exe" \
-            --pattern "Enduragent-$VERSION-x64.exe.blockmap" \
-            --pattern latest.yml
-          test "$(ls -1 "$WORK" | LC_ALL=C sort)" = "$(printf '%s\n' "Enduragent-$VERSION-x64.exe" "Enduragent-$VERSION-x64.exe.blockmap" latest.yml | LC_ALL=C sort)"
-      - name: Prove bundled catalog from the installed package
-        id: catalog
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SOURCE_COMMIT: ${{ steps.release.outputs.commit }}
-          VERSION: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
+          git fetch --no-tags origin "$OBJECT_SHA"
+          MANIFEST_VERSION=$(git show "$OBJECT_SHA:apps/desktop/package.json" | jq -er '.version')
+          if [ "$MANIFEST_VERSION" != "$VERSION" ]; then
+            echo "::error::apps/desktop/package.json at $OBJECT_SHA says $MANIFEST_VERSION, expected $VERSION"
+            exit 1
+          fi
+          git show "$OBJECT_SHA:apps/desktop/CHANGELOG.md" > "$RUNNER_TEMP/CHANGELOG.md"
+          if ! grep -Fqx "## $VERSION" "$RUNNER_TEMP/CHANGELOG.md"; then
+            echo "::error::apps/desktop/CHANGELOG.md at $OBJECT_SHA has no ## $VERSION section"
+            exit 1
+          fi
           NOW_ISO=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at)
           test -n "$NOW_ISO"
-          PIN=$(pnpm --silent models:release-pin read --source-commit "$SOURCE_COMMIT" --now-iso "$NOW_ISO")
+          PIN=$(pnpm --silent models:release-pin read --source-commit "$OBJECT_SHA" --now-iso "$NOW_ISO")
           CATALOG_RELEASE_GROUP_ID=$(printf '%s' "$PIN" | jq -er '.catalog.releaseGroupId')
           CATALOG_REVISION=$(printf '%s' "$PIN" | jq -er '.catalog.revision')
           CATALOG_DIGEST=$(printf '%s' "$PIN" | jq -er '.catalog.digest')
-          WORK="$(cygpath -u "$RUNNER_TEMP")/windows-release"
-          INSTALLER="$WORK/Enduragent-$VERSION-x64.exe"
-          test -f "$INSTALLER"
-          INSTALL_ROOT=""
-          uninstall() {
-            if [ -n "${INSTALL_ROOT:-}" ]; then
-              ROOT_UNIX=$(cygpath -u "$INSTALL_ROOT")
-              if [ -f "$ROOT_UNIX/Uninstall Enduragent.exe" ]; then
-                "$ROOT_UNIX/Uninstall Enduragent.exe" /currentuser /S || true
-              fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "commit=$OBJECT_SHA" >> "$GITHUB_OUTPUT"
+          echo "now_iso=$NOW_ISO" >> "$GITHUB_OUTPUT"
+          echo "catalog_release_group_id=$CATALOG_RELEASE_GROUP_ID" >> "$GITHUB_OUTPUT"
+          echo "catalog_revision=$CATALOG_REVISION" >> "$GITHUB_OUTPUT"
+          echo "catalog_digest=$CATALOG_DIGEST" >> "$GITHUB_OUTPUT"
+
+  build-windows-store:
+    needs: resolve-release
+    runs-on: windows-latest
+    timeout-minutes: 45
+    environment: desktop-windows-store
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      artifact_name: ${{ steps.artifact-meta.outputs.artifact_name }}
+      artifact_id: ${{ steps.artifact-meta.outputs.artifact_id }}
+      artifact_digest: ${{ steps.artifact-meta.outputs.artifact_digest }}
+      appx_name: ${{ steps.verify.outputs.appx_name }}
+      appx_sha256: ${{ steps.verify.outputs.appx_sha256 }}
+      appx_size: ${{ steps.verify.outputs.appx_size }}
+      identity_name: ${{ steps.verify.outputs.identity_name }}
+      publisher: ${{ steps.verify.outputs.publisher }}
+      publisher_display_name: ${{ steps.verify.outputs.publisher_display_name }}
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ needs.resolve-release.outputs.commit }}
+          persist-credentials: false
+      - name: Bind release source
+        shell: bash
+        env:
+          RELEASE_COMMIT: ${{ needs.resolve-release.outputs.commit }}
+          VERSION: ${{ needs.resolve-release.outputs.version }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT"
+          test "$(jq -er '.version' apps/desktop/package.json)" = "$VERSION"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @enduragent/coach-contract build
+      - name: Materialize release catalog
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_COMMIT: ${{ needs.resolve-release.outputs.commit }}
+          NOW_ISO: ${{ needs.resolve-release.outputs.now_iso }}
+        run: |
+          set -euo pipefail
+          test -n "$NOW_ISO"
+          pnpm --silent models:release-pin read --source-commit "$SOURCE_COMMIT" --now-iso "$NOW_ISO"
+          pnpm --silent models:release-pin materialize --source-commit "$SOURCE_COMMIT" --now-iso "$NOW_ISO" --workspace "$GITHUB_WORKSPACE"
+      - name: Build Desktop dependencies
+        shell: bash
+        run: pnpm --filter "@enduragent/desktop^..." build
+      - name: Build unsigned x64 Microsoft Store package
+        shell: bash
+        env:
+          ENDURAGENT_STORE_IDENTITY_NAME: ${{ vars.ENDURAGENT_STORE_IDENTITY_NAME }}
+          ENDURAGENT_STORE_PUBLISHER: ${{ vars.ENDURAGENT_STORE_PUBLISHER }}
+          ENDURAGENT_STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.ENDURAGENT_STORE_PUBLISHER_DISPLAY_NAME }}
+          ENDURAGENT_SENTRY_DSN: ${{ secrets.ENDURAGENT_SENTRY_DSN }}
+        run: |
+          set -euo pipefail
+          for var_name in ENDURAGENT_STORE_IDENTITY_NAME ENDURAGENT_STORE_PUBLISHER ENDURAGENT_STORE_PUBLISHER_DISPLAY_NAME; do
+            if [ -z "${!var_name:-}" ]; then
+              echo "::error::Required desktop-windows-store variable $var_name is unavailable"
+              exit 1
             fi
-          }
-          trap uninstall EXIT
-          "$INSTALLER" /S
-          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
-            CANDIDATE=$(pwsh.exe -NoProfile -Command "try { [string](Get-ItemProperty -LiteralPath 'HKCU:\Software\80611707-2ddf-50e5-b3ec-95f38ab4a6fa' -ErrorAction Stop).InstallLocation } catch { '' }" | tr -d '\r')
-            if [ -n "$CANDIDATE" ]; then
-              CANDIDATE_UNIX=$(cygpath -u "$CANDIDATE")
-              if [ -f "$CANDIDATE_UNIX/resources/app.asar" ]; then
-                INSTALL_ROOT=$CANDIDATE
-                break
-              fi
-            fi
-            sleep 2
           done
-          test -n "$INSTALL_ROOT"
-          ROOT_UNIX=$(cygpath -u "$INSTALL_ROOT")
-          pnpm --silent models:release-pin extract --kind windows-unpacked --path "$ROOT_UNIX" \
+          pnpm --filter @enduragent/desktop package:win-store
+      - name: Check Microsoft Store package manifest
+        id: verify
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.resolve-release.outputs.version }}
+          ENDURAGENT_STORE_IDENTITY_NAME: ${{ vars.ENDURAGENT_STORE_IDENTITY_NAME }}
+          ENDURAGENT_STORE_PUBLISHER: ${{ vars.ENDURAGENT_STORE_PUBLISHER }}
+          ENDURAGENT_STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.ENDURAGENT_STORE_PUBLISHER_DISPLAY_NAME }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $packages = @(Get-ChildItem -LiteralPath apps/desktop/dist/windows-store -Filter *.appx)
+          if ($packages.Count -ne 1) { throw 'expected exactly one Store package' }
+          $appx = $packages[0]
+          $expectedName = "Enduragent-$($env:VERSION)-x64.appx"
+          if ($appx.Name -cne $expectedName) { throw "expected $expectedName, got $($appx.Name)" }
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($appx.FullName)
+          try {
+            if ($zip.Entries.FullName -contains 'AppxSignature.p7x') { throw 'Store package must be unsigned' }
+            $reader = [System.IO.StreamReader]::new($zip.GetEntry('AppxManifest.xml').Open())
+            try { [xml]$manifest = $reader.ReadToEnd() } finally { $reader.Dispose() }
+          } finally { $zip.Dispose() }
+          $identity = $manifest.DocumentElement['Identity']
+          if ($identity.GetAttribute('Name') -cne $env:ENDURAGENT_STORE_IDENTITY_NAME) { throw 'Store identity name mismatch' }
+          if ($identity.GetAttribute('Publisher') -cne $env:ENDURAGENT_STORE_PUBLISHER) { throw 'Store publisher mismatch' }
+          if ($identity.GetAttribute('Version') -cne "$($env:VERSION).0") { throw 'Store package version mismatch' }
+          if ($identity.GetAttribute('ProcessorArchitecture') -cne 'x64') { throw 'Store package must be x64' }
+          if ($manifest.DocumentElement['Properties']['PublisherDisplayName'].InnerText -cne $env:ENDURAGENT_STORE_PUBLISHER_DISPLAY_NAME) { throw 'Store publisher display name mismatch' }
+          $languages = @($manifest.DocumentElement['Resources'].ChildNodes | Where-Object { $_.NodeType -eq 'Element' } | ForEach-Object { $_.GetAttribute('Language') })
+          if (($languages -join ',') -cne 'en-US') { throw 'Store package must declare only en-US' }
+          $family = $manifest.DocumentElement['Dependencies']['TargetDeviceFamily']
+          if ($family.GetAttribute('Name') -cne 'Windows.Desktop' -or $family.GetAttribute('MinVersion') -cne '10.0.19041.0' -or $family.GetAttribute('MaxVersionTested') -cne '10.0.26100.0') { throw 'Store package device family mismatch' }
+          $applications = @($manifest.DocumentElement['Applications'].ChildNodes | Where-Object { $_.NodeType -eq 'Element' })
+          if ($applications.Count -ne 1 -or $applications[0].GetAttribute('Id') -cne 'Enduragent') { throw 'Store application id mismatch' }
+          $capabilities = @($manifest.DocumentElement['Capabilities'].ChildNodes | Where-Object { $_.NodeType -eq 'Element' } | ForEach-Object { $_.GetAttribute('Name') })
+          if (($capabilities -join ',') -cne 'runFullTrust') { throw 'Store package must declare only runFullTrust' }
+          if ($manifest.OuterXml -match 'windows\.startupTask') { throw 'Store package must not declare a startup task' }
+          $hash = (Get-FileHash -LiteralPath $appx.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "appx_name=$($appx.Name)" >> $env:GITHUB_OUTPUT
+          "appx_sha256=$hash" >> $env:GITHUB_OUTPUT
+          "appx_size=$($appx.Length)" >> $env:GITHUB_OUTPUT
+          "identity_name=$($env:ENDURAGENT_STORE_IDENTITY_NAME)" >> $env:GITHUB_OUTPUT
+          "publisher=$($env:ENDURAGENT_STORE_PUBLISHER)" >> $env:GITHUB_OUTPUT
+          "publisher_display_name=$($env:ENDURAGENT_STORE_PUBLISHER_DISPLAY_NAME)" >> $env:GITHUB_OUTPUT
+          Write-Output "Store package manifest checked: $($appx.Name) sha256=$hash"
+      - name: Upload candidate Store package
+        id: candidate-artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-store-candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: apps/desktop/dist/windows-store/Enduragent-${{ needs.resolve-release.outputs.version }}-x64.appx
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - name: Record candidate artifact evidence
+        id: artifact-meta
+        shell: bash
+        env:
+          ARTIFACT_ID: ${{ steps.candidate-artifact.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.candidate-artifact.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          DIGEST="${ARTIFACT_DIGEST#sha256:}"
+          printf '%s' "$ARTIFACT_ID" | grep -Eq '^[1-9][0-9]*$'
+          printf '%s' "$DIGEST" | grep -Eq '^[0-9a-f]{64}$'
+          echo "artifact_name=windows-store-candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          echo "artifact_id=$ARTIFACT_ID" >> "$GITHUB_OUTPUT"
+          echo "artifact_digest=$DIGEST" >> "$GITHUB_OUTPUT"
+
+  smoke-windows-store:
+    needs: [resolve-release, build-windows-store]
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - windows-latest
+          - windows-2022
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          ref: ${{ needs.resolve-release.outputs.commit }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the coach CLI the packaged self-test calls
+        run: pnpm --filter "@enduragent/coach..." build
+      - name: Download candidate Store package
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          artifact-ids: ${{ needs.build-windows-store.outputs.artifact_id }}
+          path: ${{ runner.temp }}/windows-store-package
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.run_id }}
+          digest-mismatch: error
+      - name: Register Microsoft Store package
+        id: register
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.resolve-release.outputs.version }}
+          APPX_NAME: ${{ needs.build-windows-store.outputs.appx_name }}
+          APPX_SHA256: ${{ needs.build-windows-store.outputs.appx_sha256 }}
+          IDENTITY_NAME: ${{ needs.build-windows-store.outputs.identity_name }}
+          RUNNER_LABEL: ${{ matrix.runner }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & { $ProgressPreference = 'Ignore'; Import-Module Appx -UseWindowsPowerShell 3>$null }
+          $build = [Environment]::OSVersion.Version.Build
+          if ($env:RUNNER_LABEL -eq 'windows-2022' -and $build -ge 22000) {
+            throw "expected a Windows build below 22000 on windows-2022, got $build"
+          }
+          $appx = Join-Path (Join-Path $env:RUNNER_TEMP 'windows-store-package') $env:APPX_NAME
+          if (-not (Test-Path -LiteralPath $appx)) { throw "missing candidate package $appx" }
+          $actualHash = (Get-FileHash -LiteralPath $appx -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualHash -cne $env:APPX_SHA256) {
+            throw "candidate package SHA-256 mismatch: expected $($env:APPX_SHA256), got $actualHash"
+          }
+          $layout = Join-Path $env:RUNNER_TEMP 'windows-store-layout'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::ExtractToDirectory($appx, $layout)
+          $unlock = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+          New-Item -Path $unlock -Force | Out-Null
+          Set-ItemProperty -Path $unlock -Name AllowDevelopmentWithoutDevLicense -Value 1 -Type DWord
+          Add-AppxPackage -Register (Join-Path $layout 'AppxManifest.xml')
+          $package = Get-AppxPackage -Name $env:IDENTITY_NAME
+          if ($null -eq $package -or "$($package.Status)" -ne 'Ok') { throw 'Store package did not register' }
+          if ("$($package.Version)" -ne "$($env:VERSION).0") {
+            throw "Registered version $($package.Version), expected $($env:VERSION).0"
+          }
+          $executable = Join-Path $package.InstallLocation 'app\Enduragent.exe'
+          if (-not (Test-Path -LiteralPath $executable)) { throw 'Store package executable is missing' }
+          "executable=$executable" >> $env:GITHUB_OUTPUT
+          Write-Output "Registered $($package.PackageFullName) on Windows build $build"
+      - name: Run packaged self-test from the Store package
+        shell: pwsh
+        env:
+          ENDURAGENT_STORE_EXECUTABLE: ${{ steps.register.outputs.executable }}
+        run: node apps/desktop/scripts/verify-windows-packaged-self-test.mjs --executable $env:ENDURAGENT_STORE_EXECUTABLE
+      - name: Remove Microsoft Store package
+        if: always()
+        shell: pwsh
+        env:
+          IDENTITY_NAME: ${{ needs.build-windows-store.outputs.identity_name }}
+        run: |
+          & { $ProgressPreference = 'Ignore'; Import-Module Appx -UseWindowsPowerShell 3>$null }
+          Get-AppxPackage -Name $env:IDENTITY_NAME | Remove-AppxPackage
+
+  publish-store-artifact:
+    needs: [resolve-release, build-windows-store, smoke-windows-store]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @enduragent/coach-contract build
+      - name: Download verified Store package
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          artifact-ids: ${{ needs.build-windows-store.outputs.artifact_id }}
+          path: ${{ runner.temp }}/windows-store-release
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.run_id }}
+          digest-mismatch: error
+      - name: Prove bundled catalog from the Store package
+        shell: bash
+        env:
+          APPX_NAME: ${{ needs.build-windows-store.outputs.appx_name }}
+          APPX_SHA256: ${{ needs.build-windows-store.outputs.appx_sha256 }}
+          NOW_ISO: ${{ needs.resolve-release.outputs.now_iso }}
+          CATALOG_RELEASE_GROUP_ID: ${{ needs.resolve-release.outputs.catalog_release_group_id }}
+          CATALOG_REVISION: ${{ needs.resolve-release.outputs.catalog_revision }}
+          CATALOG_DIGEST: ${{ needs.resolve-release.outputs.catalog_digest }}
+        run: |
+          set -euo pipefail
+          APPX="$RUNNER_TEMP/windows-store-release/$APPX_NAME"
+          test -f "$APPX"
+          ACTUAL_SHA256=$(shasum -a 256 "$APPX" | awk '{print $1}')
+          test "$ACTUAL_SHA256" = "$APPX_SHA256"
+          LAYOUT="$RUNNER_TEMP/windows-store-catalog-check"
+          trap 'rm -rf "$LAYOUT"' EXIT
+          rm -rf "$LAYOUT"
+          mkdir -p "$LAYOUT"
+          unzip -q "$APPX" app/resources/app.asar -d "$LAYOUT"
+          test -f "$LAYOUT/app/resources/app.asar"
+          pnpm --silent models:release-pin extract --kind windows-unpacked --path "$LAYOUT/app" \
             --now-iso "$NOW_ISO" \
             --expected-release-group-id "$CATALOG_RELEASE_GROUP_ID" \
             --expected-revision "$CATALOG_REVISION" \
             --expected-digest "$CATALOG_DIGEST"
-          RELEASE_CATALOG=$(jq -nc --arg releaseGroupId "$CATALOG_RELEASE_GROUP_ID" --argjson revision "$CATALOG_REVISION" --arg digest "$CATALOG_DIGEST" '{releaseGroupId:$releaseGroupId,revision:$revision,digest:$digest}')
-          echo "release_catalog=$RELEASE_CATALOG" >> "$GITHUB_OUTPUT"
-      - name: Verify Windows release envelope
-        id: verify
+      - name: Assemble verified Store release bundle
+        shell: bash
         env:
-          VERSION: ${{ inputs.version }}
-          AUTHENTICODE: ${{ inputs.authenticode }}
-          PUBLISHER_DN: ${{ inputs.publisher_dn }}
-          COMMIT: ${{ steps.release.outputs.commit }}
+          VERSION: ${{ needs.resolve-release.outputs.version }}
+          TAG: ${{ needs.resolve-release.outputs.tag }}
+          COMMIT: ${{ needs.resolve-release.outputs.commit }}
+          APPX_NAME: ${{ needs.build-windows-store.outputs.appx_name }}
+          APPX_SHA256: ${{ needs.build-windows-store.outputs.appx_sha256 }}
+          APPX_SIZE: ${{ needs.build-windows-store.outputs.appx_size }}
+          IDENTITY_NAME: ${{ needs.build-windows-store.outputs.identity_name }}
+          PUBLISHER: ${{ needs.build-windows-store.outputs.publisher }}
+          PUBLISHER_DISPLAY_NAME: ${{ needs.build-windows-store.outputs.publisher_display_name }}
+          CATALOG_RELEASE_GROUP_ID: ${{ needs.resolve-release.outputs.catalog_release_group_id }}
+          CATALOG_REVISION: ${{ needs.resolve-release.outputs.catalog_revision }}
+          CATALOG_DIGEST: ${{ needs.resolve-release.outputs.catalog_digest }}
         run: |
           set -euo pipefail
-          WORK="$(cygpath -u "$RUNNER_TEMP")/windows-release"
-          WORK_WIN="$(cygpath -w "$WORK")"
-          if [ "$AUTHENTICODE" = 'verify' ]; then
-            if [ -z "$PUBLISHER_DN" ] || [ "$PUBLISHER_DN" = 'CN=ENDURAGENT PUBLISHER DN PLACEHOLDER, O=PLACEHOLDER' ]; then
-              echo '::error::publisher_dn is required'
-              exit 1
-            fi
-            node apps/desktop/scripts/verify-windows-release.mjs "$WORK_WIN" --version "$VERSION" --commit "$COMMIT" --authenticode verify --publisher-dn "$PUBLISHER_DN" | tee "$WORK/../verify.out"
-          else
-            node apps/desktop/scripts/verify-windows-release.mjs "$WORK_WIN" --version "$VERSION" --commit "$COMMIT" --authenticode pending-w19 | tee "$WORK/../verify.out"
-          fi
-          VERIFIED_FILES=$(sed -n 's/^Windows release evidence files //p' "$WORK/../verify.out" | tail -n 1)
-          printf '%s' "$VERIFIED_FILES" | jq -e --arg version "$VERSION" '
-            length == 3 and
-            ([.[].name] | sort) == (["Enduragent-\($version)-x64.exe", "Enduragent-\($version)-x64.exe.blockmap", "latest.yml"] | sort) and
-            all(.[];
-              (keys | sort) == (["name", "sha256", "size"] | sort) and
-              (.size | (type == "number" and . > 0)) and
-              (.sha256 | type == "string" and test("^[0-9a-f]{64}$")))' > /dev/null
-          echo "verified_files=$VERIFIED_FILES" >> "$GITHUB_OUTPUT"
-          echo "authenticode=$AUTHENTICODE" >> "$GITHUB_OUTPUT"
-      - name: Record Windows verification evidence
-        if: ${{ inputs.dry_run == false && inputs.authenticode == 'verify' && steps.verify.outcome == 'success' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-          COMMIT: ${{ steps.release.outputs.commit }}
-          RELEASE_ID: ${{ steps.release.outputs.release_id }}
-          RELEASE_ASSETS: ${{ steps.release.outputs.windows_assets }}
-          PUBLISHER_DN: ${{ inputs.publisher_dn }}
-          VERIFIED_FILES: ${{ steps.verify.outputs.verified_files }}
-          RELEASE_CATALOG: ${{ steps.catalog.outputs.release_catalog }}
-        run: |
-          set -euo pipefail
-          TEMP="$(cygpath -u "$RUNNER_TEMP")/windows-evidence"
-          mkdir -p "$TEMP"
-          TAG="enduragent-desktop@$VERSION"
-          EVIDENCE="Enduragent-$VERSION-x64-verification.json"
-          PUBLISHER_SHA256=$(printf '%s' "$PUBLISHER_DN" | sha256sum | awk '{print $1}')
-          FILES=$(jq -cenS --argjson verified "$VERIFIED_FILES" --argjson release "$RELEASE_ASSETS" '
-            [$verified[] as $verifiedFile
-              | $release[]
-              | select(.name == $verifiedFile.name)
-              | select(.state == "uploaded")
-              | select(.size == $verifiedFile.size)
-              | select(.digest == ("sha256:" + $verifiedFile.sha256))
-              | {id, name, size, sha256: $verifiedFile.sha256}]
-            | sort_by(.name)
-            | if length == 3 then . else error("Verified files do not match the resolved release assets") end')
-          INSTALLER_SHA256=$(printf '%s' "$FILES" | jq -er --arg name "Enduragent-$VERSION-x64.exe" '.[] | select(.name == $name) | .sha256')
-          jq -nS \
-            --arg tag "$TAG" \
-            --arg version "$VERSION" \
-            --arg commit "$COMMIT" \
-            --argjson catalog "$RELEASE_CATALOG" \
-            --arg installerSha256 "$INSTALLER_SHA256" \
-            --arg publisherDnSha256 "$PUBLISHER_SHA256" \
-            --argjson files "$FILES" \
-            '{schemaVersion: 3, tag: $tag, version: $version, commit: $commit, catalog: $catalog, arch: "x64", authenticode: "verified", installerSha256: $installerSha256, publisherDnSha256: $publisherDnSha256, files: $files}' \
-            > "$TEMP/$EVIDENCE"
-          node apps/desktop/scripts/upload-windows-verification-evidence.mjs \
+          BUNDLE="$RUNNER_TEMP/windows-store-release"
+          APPX="$BUNDLE/$APPX_NAME"
+          test -f "$APPX"
+          ACTUAL_SHA256=$(shasum -a 256 "$APPX" | awk '{print $1}')
+          test "$ACTUAL_SHA256" = "$APPX_SHA256"
+          git fetch --no-tags origin "$COMMIT"
+          git show "$COMMIT:apps/desktop/CHANGELOG.md" > "$RUNNER_TEMP/CHANGELOG.md"
+          pnpm exec tsx tools/windows-store-release-notes.ts \
             --version "$VERSION" \
-            --repository "$GITHUB_REPOSITORY" \
-            --release-id "$RELEASE_ID" \
-            --commit "$COMMIT" \
-            --evidence "$TEMP/$EVIDENCE"
-      - name: Dry run summary
-        if: ${{ inputs.dry_run == true }}
-        env:
-          VERSION: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
-          echo "::notice::dry_run=true; release enduragent-desktop@$VERSION was verified; no evidence asset was recorded"
+            --changelog "$RUNNER_TEMP/CHANGELOG.md" \
+            --output "$BUNDLE/whats-new.txt"
+          printf '%s  %s\n' "$APPX_SHA256" "$APPX_NAME" > "$BUNDLE/SHA256SUMS.txt"
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          jq -nS \
+            --arg version "$VERSION" \
+            --arg tag "$TAG" \
+            --arg commit "$COMMIT" \
+            --arg appx "$APPX_NAME" \
+            --arg sha256 "$APPX_SHA256" \
+            --argjson size "$APPX_SIZE" \
+            --arg identityName "$IDENTITY_NAME" \
+            --arg publisher "$PUBLISHER" \
+            --arg publisherDisplayName "$PUBLISHER_DISPLAY_NAME" \
+            --arg releaseGroupId "$CATALOG_RELEASE_GROUP_ID" \
+            --argjson revision "$CATALOG_REVISION" \
+            --arg digest "$CATALOG_DIGEST" \
+            --arg runId "$GITHUB_RUN_ID" \
+            --arg runAttempt "$GITHUB_RUN_ATTEMPT" \
+            --arg runUrl "$RUN_URL" \
+            '{schemaVersion: 1, version: $version, tag: $tag, commit: $commit, appx: $appx, sha256: $sha256, size: $size, identity: {name: $identityName, publisher: $publisher, publisherDisplayName: $publisherDisplayName}, catalog: {releaseGroupId: $releaseGroupId, revision: $revision, digest: $digest}, smokeRunners: ["windows-latest", "windows-2022"], runId: $runId, runAttempt: $runAttempt, runUrl: $runUrl}' \
+            > "$BUNDLE/manifest.json"
+          {
+            echo "## Enduragent Desktop $VERSION — Windows Store package"
+            echo ""
+            echo "- **Package:** \`$APPX_NAME\` (\`$APPX_SIZE\` bytes)"
+            echo "- **SHA-256:** \`$APPX_SHA256\`"
+            echo "- **Commit:** \`$COMMIT\` (\`$TAG\`)"
+            echo "- **Identity:** \`$IDENTITY_NAME\` / \`$PUBLISHER\` / \`$PUBLISHER_DISPLAY_NAME\`"
+            echo "- **Self-tests passed on:** \`windows-latest\`, \`windows-2022\`"
+            echo ""
+            echo "### Download"
+            echo '```bash'
+            echo "gh run download $GITHUB_RUN_ID --repo $GITHUB_REPOSITORY -n windows-store-release-$VERSION -D ~/Downloads/windows-store-$VERSION"
+            echo '```'
+            echo ""
+            echo "### Draft What's new"
+            echo '```text'
+            cat "$BUNDLE/whats-new.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload verified Store release bundle
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-store-release-${{ needs.resolve-release.outputs.version }}
+          path: ${{ runner.temp }}/windows-store-release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90

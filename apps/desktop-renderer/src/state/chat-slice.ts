@@ -1,33 +1,45 @@
+import { mainChatPendingChange } from "../calendar/life-happened";
 import type {
   AttachmentAdmissionReadModel,
   ChatAttachmentComposerReadModel,
   ChatQueueRecoveryClaim,
   CoachDecisionAnswer,
   CoachDecisionReadModel,
-  PlanCreationAnswerInput,
-  PlanCreationAnswerSummary,
   PlanCreationCardModel,
+  PlanCreationQuickChange,
   ListPlansResult,
   PlanChangeIntent,
   PlanChangeRequest,
   PlanChangePendingCheck,
+  ListTimelineDaysRpcParams,
+  ListTimelineDaysRpcResult,
+  SearchTimelineRpcParams,
+  SearchTimelineRpcResult,
 } from "@enduragent/coach-contract";
-import type { ActivePlanKnowledge } from "../chat/controller-helpers";
+import type { CoachCardView } from "../chat/coach-cards";
+import type { ActivePlanKnowledge, ConversationMigrationView } from "../chat/controller-helpers";
+import type {
+  PlanCreationEditableStep,
+  PlanCreationFocusTarget,
+  PlanCreationLimitsEditor,
+  PlanCreationSetInput,
+} from "../chat/plan-creation-flow";
 import type { WireMessage } from "../chat/message-state";
 import type { StateCreator } from "zustand";
-import type { TranscriptHydrationChange, TranscriptHydrationStatus } from "../chat/hydration";
-import type { FirstSyncState } from "../first-sync";
 import type {
-  ChatStatus,
-  ChatTranscriptMessage,
-  NewConversationCheck,
-  SessionResetPhase,
-} from "../turn-state";
+  TimelineWindowAnchor,
+  TranscriptHydrationChange,
+  TranscriptHydrationStatus,
+} from "../chat/hydration";
+import type { FirstSyncState } from "../first-sync";
+import type { ChatStatus, ChatTranscriptMessage } from "../turn-state";
 import type { EnduragentState } from "./store";
 
 export interface ChatMessageView {
   readonly id: string;
   readonly occurredAtMs?: number;
+  readonly localDay?: string;
+  readonly seq?: number;
   readonly turnId?: string;
   readonly decisionId?: string;
   readonly role: ChatTranscriptMessage["role"];
@@ -56,6 +68,8 @@ export interface ChatQueuedView {
 export interface ChatChoiceView {
   readonly id: string;
   readonly occurredAtMs?: number;
+  readonly localDay?: string;
+  readonly seq?: number;
   readonly label: string;
   readonly consequence: string | null;
   readonly skipped: boolean;
@@ -66,7 +80,8 @@ export type ChatTranscriptItemView =
   | { readonly kind: "message"; readonly message: ChatMessageView }
   | { readonly kind: "choice"; readonly choice: ChatChoiceView }
   | { readonly kind: "plan-creation"; readonly model: PlanCreationCardModel | null }
-  | { readonly kind: "plan-creation-discard"; readonly eventId: string };
+  | { readonly kind: "plan-creation-discard"; readonly eventId: string }
+  | { readonly kind: "coach-card"; readonly card: CoachCardView };
 
 export type ChatDecisionPhase = "idle" | "continuing" | "recovering";
 
@@ -92,14 +107,14 @@ export interface ChatSurfaceState {
   readonly planCreationLoading: boolean;
   readonly planCreationBusy: boolean;
   readonly planCreationError: string | null;
-  readonly planCreationPaused: boolean;
-  readonly planCreationEditingKey: PlanCreationAnswerSummary["answerKey"] | null;
-  readonly planCreationFocusRevision: number;
+  readonly planCreationEditing: PlanCreationEditableStep | null;
+  readonly planCreationLimits: PlanCreationLimitsEditor | null;
+  readonly planCreationDraftChanged: boolean;
   readonly planCreationDiscardConfirmationOpen: boolean;
   readonly planCreationActivateConfirmationOpen: boolean;
   readonly planCreationActivePlanKnowledge: ActivePlanKnowledge;
   readonly planCreationFocusRequest: {
-    readonly target: "discard" | "activate" | "start" | "change" | "edit" | "composer";
+    readonly target: PlanCreationFocusTarget;
     readonly revision: number;
   } | null;
   readonly timeline: readonly ChatTranscriptItemView[];
@@ -109,7 +124,6 @@ export interface ChatSurfaceState {
   readonly noticeTone: "danger" | "neutral";
   readonly noticeRetry: boolean;
   readonly noticeAddCredits: boolean;
-  readonly retryWaitsForPlan: "question" | "correction" | null;
   readonly coachProgress: string | null;
   readonly interrupted: boolean;
   readonly workBlocked: boolean;
@@ -117,16 +131,13 @@ export interface ChatSurfaceState {
   readonly inputDisabled: boolean;
   readonly composerPlaceholder: string;
   readonly composerStatus: string | null;
-  readonly newConversationUnavailable: boolean;
-  readonly newConversationCheck: NewConversationCheck;
-  readonly resetPhase: SessionResetPhase;
-  readonly resetCount: number;
   readonly announcement: string | null;
-  readonly hasHydratedHistory: boolean;
   readonly hydrationStatus: TranscriptHydrationStatus;
   readonly hydrationHasEarlier: boolean;
+  readonly hydrationHasLater: boolean;
   readonly hydrationRevision: number;
   readonly hydrationChange: TranscriptHydrationChange;
+  readonly migration: ConversationMigrationView;
 }
 
 export interface ChatActions {
@@ -146,12 +157,12 @@ export interface ChatActions {
   retryPlanCreationLoad(): void;
   openPlanCreation(): void;
   startPlanCreation(): void;
-  answerPlanCreation(answer: PlanCreationAnswerInput): void;
-  buildPlanCreationDraft(): void;
-  pausePlanCreation(): void;
-  continuePlanCreation(): void;
-  editPlanCreation(answerKey: PlanCreationAnswerSummary["answerKey"]): void;
-  cancelPlanCreationEdit(returnFocus?: "edit"): void;
+  setPlanCreation(input: PlanCreationSetInput): void;
+  quickChangePlanCreation(change: PlanCreationQuickChange): void;
+  editPlanCreationStep(step: PlanCreationEditableStep | null): void;
+  readPlanCreationLimits(text: string): void;
+  removePlanCreationLimit(index: number): void;
+  confirmPlanCreationLimits(): void;
   openPlanCreationDiscard(): void;
   cancelPlanCreationDiscard(): void;
   confirmPlanCreationDiscard(): void;
@@ -166,12 +177,13 @@ export interface ChatActions {
   discardRetry(): void;
   openOpenRouterCredits(): void;
   loadEarlier(): void;
+  loadLater(): void;
+  loadTimelineWindow(anchor: TimelineWindowAnchor | { readonly kind: "latest" }): void;
+  searchTimeline(request: SearchTimelineRpcParams): Promise<SearchTimelineRpcResult>;
+  listTimelineDays(request: ListTimelineDaysRpcParams): Promise<ListTimelineDaysRpcResult>;
   retryHydration(): void;
+  retryMigration(): void;
   retryDecision(): void;
-  openNewConversation(): void;
-  cancelNewConversation(): void;
-  confirmNewConversation(): void;
-  checkNewConversation(): void;
   retryFirstSync(): void;
   answerDecision(decisionId: string, answer: CoachDecisionAnswer): void;
   skipDecision(decisionId: string): void;
@@ -199,9 +211,9 @@ export const EMPTY_CHAT_SURFACE: ChatSurfaceState = Object.freeze({
   planCreationLoading: false,
   planCreationBusy: false,
   planCreationError: null,
-  planCreationPaused: false,
-  planCreationEditingKey: null,
-  planCreationFocusRevision: 0,
+  planCreationEditing: null,
+  planCreationLimits: null,
+  planCreationDraftChanged: false,
   planCreationDiscardConfirmationOpen: false,
   planCreationActivateConfirmationOpen: false,
   planCreationActivePlanKnowledge: { kind: "unknown" } satisfies ActivePlanKnowledge,
@@ -212,7 +224,6 @@ export const EMPTY_CHAT_SURFACE: ChatSurfaceState = Object.freeze({
   noticeTone: "neutral",
   noticeRetry: false,
   noticeAddCredits: false,
-  retryWaitsForPlan: null,
   coachProgress: null,
   interrupted: false,
   workBlocked: false,
@@ -220,16 +231,13 @@ export const EMPTY_CHAT_SURFACE: ChatSurfaceState = Object.freeze({
   inputDisabled: false,
   composerPlaceholder: "Message your coach",
   composerStatus: null,
-  newConversationUnavailable: true,
-  newConversationCheck: "hidden",
-  resetPhase: "idle",
-  resetCount: 0,
   announcement: null,
-  hasHydratedHistory: false,
   hydrationStatus: "idle",
   hydrationHasEarlier: false,
+  hydrationHasLater: false,
   hydrationRevision: 0,
   hydrationChange: "none",
+  migration: "ok",
 });
 
 export const IDLE_FIRST_SYNC: FirstSyncState = Object.freeze({ status: "idle" });
@@ -281,7 +289,7 @@ export function planChangeOpenForActivePlan(
 }
 
 export function planChangePendingInLibrary(library: ListPlansResult | null): boolean {
-  return library?.changes.some((change) => change.status === "pending") ?? false;
+  return library?.changes.some(mainChatPendingChange) ?? false;
 }
 
 export function planChangeCardsAllowed(
@@ -337,6 +345,8 @@ export function sameChatMessages(
       other !== undefined &&
       message.id === other.id &&
       message.occurredAtMs === other.occurredAtMs &&
+      message.localDay === other.localDay &&
+      message.seq === other.seq &&
       message.turnId === other.turnId &&
       message.decisionId === other.decisionId &&
       message.role === other.role &&
@@ -407,6 +417,8 @@ export function sameChatTimeline(
       return (
         item.choice.id === other.choice.id &&
         item.choice.occurredAtMs === other.choice.occurredAtMs &&
+        item.choice.localDay === other.choice.localDay &&
+        item.choice.seq === other.choice.seq &&
         item.choice.label === other.choice.label &&
         item.choice.consequence === other.choice.consequence &&
         item.choice.skipped === other.choice.skipped &&
@@ -418,6 +430,9 @@ export function sameChatTimeline(
     }
     if (item.kind === "plan-creation-discard" && other.kind === "plan-creation-discard") {
       return item.eventId === other.eventId;
+    }
+    if (item.kind === "coach-card" && other.kind === "coach-card") {
+      return JSON.stringify(item.card) === JSON.stringify(other.card);
     }
     return false;
   });
@@ -452,30 +467,26 @@ export function sameChatSurface(left: ChatSurfaceState, right: ChatSurfaceState)
     left.planCreationLoading === right.planCreationLoading &&
     left.planCreationBusy === right.planCreationBusy &&
     left.planCreationError === right.planCreationError &&
-    left.planCreationPaused === right.planCreationPaused &&
-    left.planCreationEditingKey === right.planCreationEditingKey &&
-    left.planCreationFocusRevision === right.planCreationFocusRevision &&
+    left.planCreationEditing === right.planCreationEditing &&
+    left.planCreationLimits === right.planCreationLimits &&
+    left.planCreationDraftChanged === right.planCreationDraftChanged &&
     left.planCreationDiscardConfirmationOpen === right.planCreationDiscardConfirmationOpen &&
     left.planCreationActivateConfirmationOpen === right.planCreationActivateConfirmationOpen &&
     left.planCreationActivePlanKnowledge === right.planCreationActivePlanKnowledge &&
     left.planCreationFocusRequest?.target === right.planCreationFocusRequest?.target &&
     left.planCreationFocusRequest?.revision === right.planCreationFocusRequest?.revision &&
     left.workBlocked === right.workBlocked &&
-    left.retryWaitsForPlan === right.retryWaitsForPlan &&
     left.sendDisabled === right.sendDisabled &&
     left.inputDisabled === right.inputDisabled &&
     left.composerPlaceholder === right.composerPlaceholder &&
     left.composerStatus === right.composerStatus &&
-    left.newConversationUnavailable === right.newConversationUnavailable &&
-    left.newConversationCheck === right.newConversationCheck &&
-    left.resetPhase === right.resetPhase &&
-    left.resetCount === right.resetCount &&
     left.announcement === right.announcement &&
-    left.hasHydratedHistory === right.hasHydratedHistory &&
     left.hydrationStatus === right.hydrationStatus &&
     left.hydrationHasEarlier === right.hydrationHasEarlier &&
+    left.hydrationHasLater === right.hydrationHasLater &&
     left.hydrationRevision === right.hydrationRevision &&
     left.hydrationChange === right.hydrationChange &&
+    left.migration === right.migration &&
     sameChatQueued(left.queued, right.queued) &&
     sameChatTimeline(left.timeline, right.timeline) &&
     sameChatMessages(left.messages, right.messages)

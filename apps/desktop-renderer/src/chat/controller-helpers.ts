@@ -1,5 +1,4 @@
 import {
-  PLAN_CREATION_ANSWER_KEYS,
   type AttachmentAdmissionReadModel,
   type ChatAttachmentComposerReadModel,
   type CoachDecisionAnswer,
@@ -7,17 +6,18 @@ import {
   type PlanChangeIntent,
   type PlanChangeIntervals,
   type PlanChangeRequest,
-  type PlanCreationAnswerInput,
-  type PlanCreationAnswerSummary,
-  type PlanCreationCardModel,
-  type PlanCreationOpenQuestion,
-  type TranscriptPageEntry,
+  type PlanCreationQuickChange,
   type TurnRefusal,
 } from "@enduragent/coach-contract";
 import type { DesktopCoachClient } from "../coach-client";
-import { DESKTOP_CHAT_ID, type ChatAction, type NewConversationCheck } from "../turn-state";
-import type { TranscriptHydrationChange, TranscriptHydrationStatus } from "./hydration";
+import { DESKTOP_CHAT_ID, type ChatAction } from "../turn-state";
+import type { TimelineHydrationControls, TranscriptHydrator } from "./hydration";
 import type { ChatState } from "./message-state";
+import type {
+  PlanCreationEditableStep,
+  PlanCreationFlowSurface,
+  PlanCreationSetInput,
+} from "./plan-creation-flow";
 
 export type ActivePlanKnowledge =
   | { readonly kind: "unknown" }
@@ -47,6 +47,8 @@ export const CHAT_ATTACHMENT_FAILURE_COPY =
 export const CHAT_DRAFT_SAVE_FAILURE_COPY =
   "Couldn’t reach the coach, so your message is still in the box.";
 export const CHAT_SEND_CONNECTING_COPY = "Chat is still connecting, so Send isn’t ready yet.";
+export const CHAT_MESSAGE_PLACEHOLDER_COPY = "Message your coach";
+export const CHAT_DRAFT_PLACEHOLDER_COPY = "Ask your coach to change this Draft";
 export const CHAT_PLAN_CREATION_LOAD_FAILURE_COPY =
   "We couldn’t check for an unfinished Plan Creation. Reconnect and try again.";
 export const CHAT_PLAN_CREATION_FAILURE_COPY = "Plan Creation couldn’t save that. Try again.";
@@ -56,13 +58,6 @@ export const CHAT_PLAN_CREATION_DISCARD_CONFLICT_COPY =
   "Plan Creation wasn’t discarded. Try again.";
 export const CHAT_PLAN_CREATION_DISCARD_MISSING_COPY =
   "There is no unfinished Plan Creation to discard.";
-export const NEW_CONVERSATION_SUCCESS_COPY = "New conversation started.";
-export const NEW_CONVERSATION_MEMORY_WARNING_COPY =
-  "New conversation started. Some recent details may not have been saved to coach memory.";
-export const NEW_CONVERSATION_UNCERTAIN_COPY =
-  "We couldn’t confirm whether the new conversation started. Your visible conversation is preserved.";
-export const NEW_CONVERSATION_NOT_STARTED_COPY =
-  "The new conversation didn’t start. Your conversation is unchanged.";
 export const FEEDBACK_USAGE_COPY = "Send /feedback followed by your note.";
 export const FEEDBACK_TOO_LONG_COPY =
   "Keep your note to 4000 characters or fewer. Nothing was sent.";
@@ -137,12 +132,11 @@ export function stillRefusedChoice(
 }
 
 export function idleBootProbes(): Record<
-  "decision" | "session" | "queue" | "attachments" | "planCreation",
+  "decision" | "queue" | "attachments" | "planCreation",
   BootProbeStatus
 > {
   return {
     decision: "idle",
-    session: "idle",
     queue: "idle",
     attachments: "idle",
     planCreation: "idle",
@@ -187,8 +181,6 @@ export interface PlanCreationDiscardEvent {
 }
 
 export interface ChatViewControls {
-  readonly newConversationDisabled: boolean;
-  readonly newConversationCheck?: NewConversationCheck;
   readonly workBlocked: boolean;
   readonly decisionLoading?: boolean;
   readonly decisionLoadError?: string | null;
@@ -204,32 +196,10 @@ export interface ChatViewControls {
   readonly sentHandoffMessageIds?: readonly string[] | null;
   readonly planCreationLoadError?: string | null;
   readonly planCreationLoading?: boolean;
-  readonly planCreation?: {
-    readonly value: PlanCreationCardModel | null;
-    readonly loaded: boolean;
-    readonly busy: boolean;
-    readonly error: string | null;
-    readonly paused: boolean;
-    readonly editingKey: PlanCreationAnswerSummary["answerKey"] | null;
-    readonly focusRevision: number;
-    readonly discardConfirmationOpen: boolean;
-    readonly activateConfirmationOpen: boolean;
-    readonly activePlanKnowledge: ActivePlanKnowledge;
-    readonly discardEvents: readonly PlanCreationDiscardEvent[];
-    readonly notice: string | null;
-    readonly focusRequest: {
-      readonly target: "discard" | "activate" | "edit" | "start" | "change" | "composer";
-      readonly revision: number;
-    } | null;
-  };
+  readonly planCreation?: PlanCreationFlowSurface;
   readonly appendDelta?: ChatAppendDelta;
-  readonly hydration?: {
-    readonly status: TranscriptHydrationStatus;
-    readonly hasEarlier: boolean;
-    readonly revision: number;
-    readonly change: TranscriptHydrationChange;
-    readonly entries?: readonly TranscriptPageEntry[];
-  };
+  readonly hydration?: TimelineHydrationControls;
+  readonly migration?: ConversationMigrationView;
   readonly decision?: {
     readonly value: CoachDecisionReadModel | null;
     readonly phase: "idle" | "continuing" | "recovering";
@@ -237,6 +207,8 @@ export interface ChatViewControls {
     readonly error: string | null;
   };
 }
+
+export type ConversationMigrationView = "ok" | "failed" | "retrying";
 
 export interface ChatView {
   render(state: ChatState, controls?: ChatViewControls): void;
@@ -270,12 +242,12 @@ export interface ChatController {
   requestPlanLibraryFocus(target: "change"): void;
   openPlanCreation(): Promise<boolean>;
   startPlanCreation(): Promise<void>;
-  answerPlanCreation(answer: PlanCreationAnswerInput): Promise<void>;
-  buildPlanCreationDraft(): Promise<void>;
-  pausePlanCreation(): void;
-  continuePlanCreation(): void;
-  editPlanCreation(answerKey: PlanCreationAnswerSummary["answerKey"]): void;
-  cancelPlanCreationEdit(returnFocus?: "edit"): void;
+  setPlanCreation(input: PlanCreationSetInput): Promise<void>;
+  quickChangePlanCreation(change: PlanCreationQuickChange): Promise<void>;
+  editPlanCreationStep(step: PlanCreationEditableStep | null): void;
+  readPlanCreationLimits(text: string): Promise<void>;
+  removePlanCreationLimit(index: number): void;
+  confirmPlanCreationLimits(): Promise<void>;
   openPlanCreationDiscard(): void;
   cancelPlanCreationDiscard(): void;
   confirmPlanCreationDiscard(): Promise<void>;
@@ -290,22 +262,14 @@ export interface ChatController {
   retry(): Promise<void>;
   discardRetry(): Promise<void>;
   loadEarlier(): Promise<void>;
+  readonly timeline: Pick<TranscriptHydrator, "loadLater" | "loadWindow" | "loadNewer" | "reload">;
   retryHydration(): Promise<void>;
+  retryMigration(): Promise<void>;
+  historyErased(): Promise<void>;
   retryDecision(): Promise<void>;
-  openNewConversation(): boolean;
-  cancelNewConversation(): void;
-  confirmNewConversation(): Promise<void>;
-  checkNewConversation(): Promise<void>;
   answerDecision(decisionId: string, answer: CoachDecisionAnswer): Promise<void>;
   skipDecision(decisionId: string): Promise<void>;
   dispose(): void;
-}
-
-const PLAN_CREATION_PAUSE_STORAGE_KEY = "enduragent.plan-creation.pause";
-
-export interface PlanCreationPauseIdentity {
-  readonly creationId: string;
-  readonly answerKey: PlanCreationAnswerSummary["answerKey"];
 }
 
 export function reportBestEffortSync(event: string, operation: () => void): void {
@@ -343,53 +307,6 @@ export function sendStopRequest(
       onFailure();
     }
   })();
-}
-
-function pauseStorage(): Storage | undefined {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
-export function readPlanCreationPause(): PlanCreationPauseIdentity | null {
-  try {
-    const value = pauseStorage()?.getItem(PLAN_CREATION_PAUSE_STORAGE_KEY);
-    if (value === undefined || value === null) return null;
-    const parsed = JSON.parse(value) as Record<string, unknown>;
-    if (
-      typeof parsed.creationId !== "string" ||
-      typeof parsed.answerKey !== "string" ||
-      !(PLAN_CREATION_ANSWER_KEYS as readonly string[]).includes(parsed.answerKey)
-    ) {
-      return null;
-    }
-    return {
-      creationId: parsed.creationId,
-      answerKey: parsed.answerKey as PlanCreationAnswerSummary["answerKey"],
-    };
-  } catch {
-    return null;
-  }
-}
-
-export function writePlanCreationPause(identity: PlanCreationPauseIdentity): void {
-  reportBestEffortSync("desktop-chat-pause-storage-write-failed", () => {
-    pauseStorage()?.setItem(PLAN_CREATION_PAUSE_STORAGE_KEY, JSON.stringify(identity));
-  });
-}
-
-export function clearPlanCreationPause(): void {
-  reportBestEffortSync("desktop-chat-pause-storage-clear-failed", () => {
-    pauseStorage()?.removeItem(PLAN_CREATION_PAUSE_STORAGE_KEY);
-  });
-}
-
-export function planCreationQuestionKey(
-  question: PlanCreationOpenQuestion,
-): PlanCreationAnswerSummary["answerKey"] {
-  return question.kind.replace(/-question$/u, "") as PlanCreationAnswerSummary["answerKey"];
 }
 
 export function planChangeParameterCopy(
@@ -469,15 +386,6 @@ export function planChangeAppliedCopy(intervals: PlanChangeIntervals): string {
     case "unchanged":
       return "Change applied to your Plan. Nothing on intervals.icu changed.";
   }
-}
-
-export function planCreationBuildRejectionCopy(reason: string): string {
-  if (reason === "no-workouts") {
-    return "No Workouts fit anywhere in this Plan under your confirmed limits. Edit those limits to continue.";
-  }
-  if (reason === "not-ready") return "Answer the remaining question before building.";
-  if (reason === "stale-version") return "The answers changed. Start a fresh build.";
-  return "Build failed. Your answers and last complete Draft are preserved.";
 }
 
 export function planCreationDiscardNoticeCopy(

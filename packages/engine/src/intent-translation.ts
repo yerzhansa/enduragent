@@ -5,7 +5,7 @@ import type { LanguageModelPort, GenerateResult } from "./sport.js";
 export interface IntentTranslationContext {
   readonly candidates: readonly `candidate-${number}`[];
   readonly events: readonly `event-${number}`[];
-  readonly field?: "commitments" | "success" | "event" | "change";
+  readonly field?: "change" | "limits";
   readonly expectations?: string;
   readonly today?: string;
   readonly language?: string;
@@ -56,14 +56,19 @@ export function createIntentTranslator(model: LanguageModelPort): IntentTranslat
           ? [
               "Report combined when more than one change is requested, and unsupported when no allowed change expresses the request.",
             ]
-          : [
-              "Check the typed answer for context.field against context.expectations.",
-              "Return understood only when the entire answer supplies a usable cleaned value. The athlete must confirm it before it is saved or acted on.",
-              "Return ask when the answer is unclear, incomplete, unsupported, or requests multiple changes that cannot be represented together.",
-              "Return skip only when the athlete asks to omit the answer and the schema permits skip. Otherwise ask for an answer.",
-              "Provide a short coach-voice title and one paragraph in body. Put the cleaned value in the schema's value field; use null for ask or skip when the schema requires it.",
-              "Never invent missing dates, weekdays, durations, limits, goals, or event names. Use context.today only to resolve an unambiguous relative date.",
-            ]),
+          : context.field === "limits"
+            ? [
+                "Read the text into the schema's rules as context.expectations describes.",
+                "Never invent missing dates, weekdays, durations, or efforts. Use context.today only to resolve an unambiguous relative date.",
+              ]
+            : [
+                "Check the typed answer for context.field against context.expectations.",
+                "Return understood only when the entire answer supplies a usable cleaned value. The athlete must confirm it before it is saved or acted on.",
+                "Return ask when the answer is unclear, incomplete, unsupported, or requests multiple changes that cannot be represented together.",
+                "Return skip only when the athlete asks to omit the answer and the schema permits skip. Otherwise ask for an answer.",
+                "Provide a short coach-voice title and one paragraph in body. Put the cleaned value in the schema's value field; use null for ask or skip when the schema requires it.",
+                "Never invent missing dates, weekdays, durations, limits, goals, or event names. Use context.today only to resolve an unambiguous relative date.",
+              ]),
         ...(context.language === undefined
           ? []
           : [

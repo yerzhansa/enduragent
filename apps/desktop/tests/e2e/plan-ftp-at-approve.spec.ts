@@ -24,7 +24,7 @@ interface Watch {
   writesAtFirstSend: number | null;
 }
 
-async function launchWithFtpQuestion(
+async function launchWithEstimatedFtp(
   playwright: Parameters<typeof launch>[0],
   watch: Watch,
   extraEnv?: Readonly<Record<string, string>>,
@@ -41,10 +41,16 @@ async function launchWithFtpQuestion(
         movingS: 3_000,
         distanceM: 24_000,
       });
-      await backend.seedTrainingCreation(undefined, undefined, undefined, "ask");
+      const card = await backend.seedTrainingCreation();
+      expect(card.ftp).toEqual({ kind: "estimate", watts: 276 });
+      const draft = await backend.previewCreation(card);
+      expect(draft.ftp).toBe(276);
+      expect(draft.input.overrides.ftp).toEqual({ kind: "eftp", watts: 276 });
       calendar.beforeWrite = () => {
         watch.writesAtFirstSend ??= backend.icuFtp.writes.length;
       };
+      expect(await backend.activateCreation(card, draft)).toMatchObject({ status: "activated" });
+      await backend.calendarIdle();
       return isoDay(MONDAY);
     },
     "light",
@@ -56,35 +62,9 @@ function sheet(page: Page) {
   return page.locator("[data-approve-sheet]");
 }
 
-async function chooseEftpAndActivate(scenario: Scenario): Promise<void> {
-  const page = scenario.page;
-  await page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("button", { name: "Chat", exact: true })
-    .click();
-  const question = page.locator('[data-parity="question.card"][data-question="ftp"]');
-  await expect(question, "Plan creation never asks for an FTP").toBeVisible();
-  await expect(
-    question.getByRole("heading", { name: "Set your FTP before the Plan is built" }),
-  ).toBeVisible();
-  const eftp = question.locator('[data-parity="choice.row"][data-answer="eftp"]');
-  await expect(eftp).toContainText("Use 276 W as my FTP");
-  await snap(scenario, "1-ftp-question");
-  await eftp.click();
-  await page.getByRole("button", { name: "Build Draft", exact: true }).click();
-  const inputs = page.getByRole("table", { name: "Draft inputs" });
-  await expect(inputs).toContainText("276 W, set in intervals.icu when you approve");
-  await page.getByText("How this Plan was built", { exact: true }).click();
-  await expect(page.getByRole("table", { name: "How this Plan was built" })).toContainText(
-    "Targets as % of FTP 276 W.",
-  );
-  await snap(scenario, "5-draft-will-be-set");
-  await page.getByRole("button", { name: "Activate Plan", exact: true }).click();
-  await page
-    .getByRole("dialog", { name: "Activate Plan?", exact: true })
-    .getByRole("button", { name: "Activate Plan", exact: true })
-    .click();
-  await expect(sheet(page)).toBeVisible({ timeout: 30_000 });
+async function openApproveSheet(scenario: Scenario): Promise<void> {
+  await openCalendar(scenario);
+  await expect(sheet(scenario.page)).toBeVisible({ timeout: 30_000 });
 }
 
 function onIntervals(scenario: Scenario) {
@@ -92,18 +72,18 @@ function onIntervals(scenario: Scenario) {
 }
 
 test.describe("The FTP chosen in Plan creation, set at the first Approve", () => {
-  test("asks for the FTP, shows it will be set, writes it at Approve, then sends the weeks with steps", async ({
+  test("builds the Plan on the estimate, shows it will be set, writes it at Approve, then sends the weeks with steps", async ({
     playwright,
   }, testInfo) => {
     test.setTimeout(180_000);
     const watch: Watch = { writesAtFirstSend: null };
-    const scenario = await launchWithFtpQuestion(playwright, watch);
+    const scenario = await launchWithEstimatedFtp(playwright, watch);
     const stopVideo = await recordScreencast(scenario.page.context(), scenario.page, {
       testInfo: { retry: testInfo.retry },
     });
     try {
       const page = scenario.page;
-      await chooseEftpAndActivate(scenario);
+      await openApproveSheet(scenario);
       const block = sheet(page).locator("[data-approve-ftp]");
       await expect(block).toContainText("Your FTP");
       await expect(block).toContainText("Sets your FTP in intervals.icu to 276 W");
@@ -173,10 +153,10 @@ test.describe("The FTP chosen in Plan creation, set at the first Approve", () =>
   }) => {
     test.setTimeout(180_000);
     const watch: Watch = { writesAtFirstSend: null };
-    const scenario = await launchWithFtpQuestion(playwright, watch);
+    const scenario = await launchWithEstimatedFtp(playwright, watch);
     try {
       const page = scenario.page;
-      await chooseEftpAndActivate(scenario);
+      await openApproveSheet(scenario);
       scenario.backend.icuFtp.failWrites = 2;
       const approve = sheet(page).getByRole("button", { name: /^Approve \d+ workouts$/u });
       await approve.click();
@@ -218,12 +198,12 @@ test.describe("The FTP chosen in Plan creation, set at the first Approve", () =>
     const directory = await mkdtemp(join(tmpdir(), "approve-ftp-scope-"));
     const authorizeLog = join(directory, "intervals-authorize.log");
     const watch: Watch = { writesAtFirstSend: null };
-    const scenario = await launchWithFtpQuestion(playwright, watch, {
+    const scenario = await launchWithEstimatedFtp(playwright, watch, {
       ENDURAGENT_ACCEPTANCE_INTERVALS_AUTHORIZE_LOG: authorizeLog,
     });
     try {
       const page = scenario.page;
-      await chooseEftpAndActivate(scenario);
+      await openApproveSheet(scenario);
       scenario.backend.icuFtp.grant = SETTINGS_READ_ONLY_GRANT;
       await sheet(page)
         .getByRole("button", { name: /^Approve \d+ workouts$/u })
@@ -232,7 +212,7 @@ test.describe("The FTP chosen in Plan creation, set at the first Approve", () =>
       await expect(failed).toBeVisible();
       await snap(scenario, "scope-approve-refused");
       await expect(failed).toHaveText(
-        "Your FTP was not set: intervals.icu did not let the app change it. Sign in again to allow it. Nothing was sent yet.",
+        "intervals.icu did not let the app set your FTP, so nothing was sent. Sign in again to allow it.",
       );
       await expect(sheet(page).getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
       await expect(
@@ -284,10 +264,10 @@ test.describe("The FTP chosen in Plan creation, set at the first Approve", () =>
   }) => {
     test.setTimeout(180_000);
     const watch: Watch = { writesAtFirstSend: null };
-    const scenario = await launchWithFtpQuestion(playwright, watch);
+    const scenario = await launchWithEstimatedFtp(playwright, watch);
     try {
       const page = scenario.page;
-      await chooseEftpAndActivate(scenario);
+      await openApproveSheet(scenario);
       scenario.backend.icuFtp.failWrites = 1;
       await sheet(page)
         .getByRole("button", { name: /^Approve \d+ workouts$/u })
@@ -315,10 +295,10 @@ test.describe("The FTP chosen in Plan creation, set at the first Approve", () =>
   }) => {
     test.setTimeout(180_000);
     const watch: Watch = { writesAtFirstSend: null };
-    const scenario = await launchWithFtpQuestion(playwright, watch);
+    const scenario = await launchWithEstimatedFtp(playwright, watch);
     try {
       const page = scenario.page;
-      await chooseEftpAndActivate(scenario);
+      await openApproveSheet(scenario);
       await sheet(page).getByRole("button", { name: "Not now", exact: true }).click();
       scenario.backend.icuFtp.settings = {
         ...scenario.backend.icuFtp.settings,

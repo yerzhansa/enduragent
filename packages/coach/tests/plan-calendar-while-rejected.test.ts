@@ -3,11 +3,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  EMPTY_DROPPED_ACTIVITIES,
-  type CoachEngine,
-  type PlanCreationAnswerInput,
-} from "@enduragent/coach-contract";
+import { EMPTY_DROPPED_ACTIVITIES, type CoachEngine } from "@enduragent/coach-contract";
 import {
   bundledAcceptedCatalog,
   recordIntervalsCredentialResponse,
@@ -29,6 +25,7 @@ import {
 } from "../src/composition.js";
 import type { CoachStoreWriterContext } from "../src/runtime.js";
 import { recordSuccessfulIntervalsSync } from "../../../apps/desktop/tests/helpers/intervals-sync.js";
+import { activatePlanCreation, FITNESS_INPUTS, FIXED_WEEK } from "./helpers/plan-creation-v2.js";
 
 const roots: string[] = [];
 const stores: CoachStoreWriterContext["store"][] = [];
@@ -228,50 +225,16 @@ async function planCalendarFixture(
   if (created?.type !== "return") throw new Error("Expected the plan calendar drain.");
   const list = lifecycle.operations["plan.list"];
   if (list === undefined) throw new Error("Expected plan.list");
-  const started = await lifecycle.operations["plan_creation.start"]({ commandId: "start" });
-  if (started.status !== "started") throw new Error("Expected Plan Creation");
-  let card = started.planCreation;
-  const answers: PlanCreationAnswerInput[] = [
-    { kind: "goal", goal: { kind: "fitness" } },
-    { kind: "plan-length", weeks: 4 },
-    { kind: "schedule-mode", mode: "fixed" },
+  let sequence = 0;
+  const activated = await activatePlanCreation(
+    lifecycle.operations,
     {
-      kind: "availability",
-      mode: "fixed",
-      weeklyHoursLimit: 8,
-      longestWorkoutHours: 3,
-      usableWeekdays: [1, 2, 3, 4, 5, 6, 7],
+      ...FITNESS_INPUTS,
+      week: { ...FIXED_WEEK, mode: "fixed", usableWeekdays: [1, 2, 3, 4, 5, 6, 7] },
+      overrides: { start: "1998-09-02", ftp: { kind: "by-feel" } },
     },
-    { kind: "start-timing", timing: { kind: "as-soon-as-possible" } },
-    { kind: "commitments", commitments: { kind: "none" } },
-    { kind: "baseline", baseline: "regular" },
-    { kind: "success", success: { kind: "fitness-choice", choice: "climb-stronger" } },
-    { kind: "restriction", restriction: { kind: "none" } },
-    { kind: "ftp", ftp: { kind: "by-feel" } },
-  ];
-  for (const [index, answer] of answers.entries()) {
-    const result = await lifecycle.operations["plan_creation.answer"]({
-      commandId: `answer-${index}`,
-      creationId: card.creationId,
-      expectedVersion: card.version,
-      answer,
-    });
-    if (result.status !== "answered") throw new Error("Expected answer");
-    card = result.planCreation;
-  }
-  const draft = await lifecycle.operations["plan_creation.preview"]({
-    commandId: "draft",
-    creationId: card.creationId,
-    expectedVersion: card.version,
-  });
-  if (draft.status !== "previewed") throw new Error("Expected Draft");
-  const activated = await lifecycle.operations["plan_creation.activate"]({
-    commandId: "activate",
-    creationId: card.creationId,
-    expectedVersion: draft.planCreation.version,
-    incumbent: null,
-  });
-  if (activated.planId === null) throw new Error("Expected active Plan");
+    () => `rejected-${++sequence}`,
+  );
   const approved = await lifecycle.operations["plan.calendar"]({
     action: "approve-weeks",
     planId: activated.planId,

@@ -47,8 +47,11 @@ test.describe("Replace Plan after an unsent Ask the coach to change your Plan", 
         .locator("[data-plan-details]")
         .getByRole("button", { name: "Replace Plan", exact: true })
         .click();
-      const question = page.locator('[data-parity="question.card"][data-question="goal"]');
-      await expect(question).toContainText("Plan creation · question 1 of 10");
+      await expect
+        .poll(async () => (await scenario.backend.card())?.step ?? null, {
+          message: "Replace Plan did not open a Plan creation at the goal step",
+        })
+        .toBe("goal");
       await snap(scenario, "replace-change-draft-after-replace");
       await expect(changeBar, "Replace Plan left the composer in Plan Change mode").toHaveCount(0);
       await expect(
@@ -58,13 +61,6 @@ test.describe("Replace Plan after an unsent Ask the coach to change your Plan", 
       await expect(composer, "Replace Plan did not bring back the earlier draft").toHaveValue(
         EARLIER_DRAFT,
       );
-      await expect(page.getByRole("button", { name: "Send message", exact: true })).toBeDisabled();
-      await expect(
-        question.locator('[data-parity="question.title"]'),
-        "leaving Plan Change mode took focus away from intake question 1",
-      ).toBeFocused();
-
-      await question.getByRole("button", { name: "Later", exact: true }).click();
       await expect(composer).toBeEnabled();
       await page.getByRole("button", { name: "Send message", exact: true }).click();
       await expect
@@ -78,18 +74,6 @@ test.describe("Replace Plan after an unsent Ask the coach to change your Plan", 
         requests("plan_change.preview"),
         "Send after Replace asked for a Plan Change on the Plan being replaced",
       ).toBe(0);
-
-      await page.getByRole("button", { name: "Continue", exact: true }).click();
-      await expect(question).toBeVisible();
-      const answersBefore = requests("plan_creation.answer");
-      await question.locator('[data-parity="choice.row"][data-answer="fitness"]').click();
-      await expect(
-        page.locator('[data-parity="question.card"]').filter({ hasText: "question 2 of 10" }),
-        "answering intake question 1 did not move Plan creation on",
-      ).toBeVisible();
-      expect(requests("plan_creation.answer")).toBe(answersBefore + 1);
-      expect(requests("plan_change.preview")).toBe(0);
-      await snap(scenario, "replace-change-draft-question-2");
     } finally {
       await close(scenario);
     }

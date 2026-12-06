@@ -5,6 +5,7 @@ import {
   isoDay,
   launch,
   openCalendar,
+  openWorkoutCard,
   rideKey,
   snap,
   type Scenario,
@@ -140,7 +141,7 @@ async function expectTranscriptAtLatest(page: Page) {
 async function scrollTranscriptToTop(page: Page) {
   await page
     .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("button", { name: "Chat", exact: true })
+    .getByRole("button", { name: "Coach", exact: true })
     .click();
   await page.evaluate(() => {
     const host = document.querySelector("main.conversation");
@@ -319,7 +320,7 @@ test.describe("Ask the coach after another button made the Chat draft", () => {
         await composer.fill(earlierDraft);
 
         await openCalendar(scenario);
-        await page.locator("[data-workout-id]").first().click();
+        await openWorkoutCard(page, page.locator("[data-workout-id]").first());
         await page
           .getByRole("dialog")
           .getByRole("button", { name: "Ask the coach to change your Plan", exact: true })

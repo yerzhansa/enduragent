@@ -105,6 +105,10 @@ export type { LogLine, LogLevel, SubsystemLogger, Subsystem } from "./logging/in
 
 export type { MemorySnapshot, MemoryStore, MemoryWriteSource } from "./memory.js";
 export { Memory, type MemoryOptions } from "./memory/store.js";
+export {
+  removeCompactionSummaries,
+  type CompactionCleanupOptions,
+} from "./memory/compaction-cleanup.js";
 export type { MemoryJournalEntry } from "./memory/journal.js";
 
 export type { EnvSecretRef, ExecSecretRef, SecretRef, SecretsResolver } from "./secrets/types.js";
@@ -160,21 +164,10 @@ export {
   type ConversationStorePort,
 } from "./agent/conversation-store.js";
 export {
-  MAX_ARCHIVED_CONVERSATION_ENTRIES,
-  MAX_TRANSCRIPT_PAGE_RESPONSE_BYTES,
-  MAX_TRANSCRIPT_PAGE_TURNS,
   MAX_TRANSCRIPT_RECORD_BYTES,
-  ArchivedConversationDeletionConflictError,
   UnsafeTranscriptTargetError,
 } from "./agent/transcript-store.js";
 export type {
-  ArchivedConversationDeletionManifest,
-  ArchivedConversationList,
-  ArchivedConversationSummary,
-  TranscriptPageRequest,
-  TranscriptPageResult,
-  TranscriptPageEntry,
-  TranscriptPageTurn,
   TranscriptInterruptedTurnRecord,
   TranscriptTurnRecord,
   TranscriptDecisionAnsweredInput,
@@ -320,6 +313,7 @@ export type {
   TelegramReleaseCapabilities,
   TelegramUsageCapabilities,
 } from "./channels/telegram-host.js";
+export { senderIsAllowed } from "./channels/telegram-host.js";
 
 export {
   CONFIG_DIR,
@@ -442,15 +436,15 @@ export {
   getCurrentVersion,
   getInstanceId,
   getKnownTelegramChatIds,
-  getLastNotifiedVersion,
   isManagedDeploy,
   isStableCalVer,
   isUpdateAvailable,
   MANAGED_DEPLOY_UPDATE_NOTICE,
+  readUpdateNotice,
+  recordUpdateNotice,
   selfUpdate,
-  setLastNotifiedVersion,
 } from "./updater.js";
-export type { UpdateInfo } from "./updater.js";
+export type { UpdateInfo, UpdateNotice } from "./updater.js";
 
 export { fetchLatestReleaseNotes } from "./release-notes.js";
 export type {

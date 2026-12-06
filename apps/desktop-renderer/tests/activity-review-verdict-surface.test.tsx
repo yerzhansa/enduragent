@@ -315,7 +315,7 @@ describe("the coach's verdict on Activity review", () => {
     expect(screen.queryByRole("region", { name: "Coach’s verdict" })).toBeNull();
     const card = screen.getByRole("region", { name: "Waiting for this ride’s file" });
     expect(card).toHaveTextContent(
-      "Your bike computer or training app has not sent the file to intervals.icu yet, or intervals.icu is still processing it. The review starts by itself when the file arrives.",
+      "The review starts by itself once intervals.icu has the ride file.",
     );
     const checked = card.querySelector('[aria-live="polite"]');
     expect(checked).toHaveTextContent("");
@@ -459,7 +459,7 @@ describe("the coach's verdict on Activity review", () => {
     show(reviewed({ verdict: { state: "not-written" }, replies: 0, blocked: "no-file" }));
     view.rerender(<ActivityReviewView />);
     expect(verdict()).toHaveTextContent(
-      "This ride has only a time and a distance, with no power or heart rate from a file, so the coach writes no verdict for it.",
+      "This ride has no file with power or heart rate, so the coach writes no verdict.",
     );
     expect(within(verdict()).queryByRole("button")).toBeNull();
   });

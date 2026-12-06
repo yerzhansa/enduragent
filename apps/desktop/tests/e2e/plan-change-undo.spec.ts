@@ -53,7 +53,7 @@ async function connect(
       .getByRole("button", { name: colorScheme === "light" ? "Light" : "Dark", exact: true });
     await appearance.click();
     await expect(appearance).toHaveAttribute("aria-pressed", "true");
-    await navigation.getByRole("button", { name: "Chat", exact: true }).click();
+    await navigation.getByRole("button", { name: "Coach", exact: true }).click();
   }
   await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
   expect(await page.evaluate(() => localStorage.getItem("enduragent.ui.appearance"))).toBe(
@@ -277,7 +277,7 @@ async function previewUndo(scenario: Scenario, applied: PlanChangeModel) {
   });
   expect(inverse.diff).toHaveLength(4);
   expect(inverse.diff.map((row) => row.before?.minutes)).toEqual([30, 30, 30, 30]);
-  expect(inverse.diff.map((row) => row.after?.minutes)).toEqual([100, 100, 120, 70]);
+  expect(inverse.diff.map((row) => row.after?.minutes)).toEqual([100, 110, 120, 70]);
   for (const row of inverse.diff) expect(row.after?.id).toBe(row.before?.id);
   return { inverse, commandId: params.commandId };
 }

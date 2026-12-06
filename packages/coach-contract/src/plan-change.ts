@@ -5,6 +5,7 @@ import {
   answerCheckResultSchema,
   pendingAnswerCheckSchema,
 } from "./answer-check.js";
+import { LifeHappenedIntentSchema, PlanChangeReceiptSchema } from "./life-happened.js";
 import { PlanChangeIntervalsSchema } from "./plan-change-intervals.js";
 import { TrainingExportCivilDateSchema } from "./training-export.js";
 import {
@@ -222,6 +223,26 @@ export const PlanChangeIntentSchema = z.discriminatedUnion("kind", [
     .strict(),
   z
     .object({
+      kind: z
+        .literal("no-hard-training")
+        .describe("Make every hard workout in a short window an easy ride of the same length"),
+      start: TrainingExportCivilDateSchema.describe("First day of the window, YYYY-MM-DD"),
+      end: TrainingExportCivilDateSchema.describe("Last day of the window, YYYY-MM-DD"),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z
+        .literal("end-no-hard-training")
+        .describe("End an applied no hard training window early"),
+      changeId: PlanCloseRpcParamsSchema.shape.planId.describe(
+        "Identifier of the applied no hard training change",
+      ),
+      end: TrainingExportCivilDateSchema.describe("Last day the window still holds, YYYY-MM-DD"),
+    })
+    .strict(),
+  z
+    .object({
       kind: z.literal("inverse").describe("Undo a previously applied plan change"),
       changeId: PlanCloseRpcParamsSchema.shape.planId.describe(
         "Identifier of the applied plan change to undo",
@@ -258,6 +279,7 @@ export type AthletePlanChangeIntent = z.infer<typeof AthletePlanChangeIntentSche
 export const StoredPlanChangeIntentSchema = z.union([
   PlanChangeIntentSchema,
   AthletePlanChangeIntentSchema,
+  LifeHappenedIntentSchema,
 ]);
 export type StoredPlanChangeIntent = z.infer<typeof StoredPlanChangeIntentSchema>;
 
@@ -265,6 +287,10 @@ export function isAthletePlanChangeIntent(
   intent: StoredPlanChangeIntent,
 ): intent is AthletePlanChangeIntent {
   return AthletePlanChangeIntentSchema.safeParse(intent).success;
+}
+
+export function isCalendarPlanChangeIntent(intent: StoredPlanChangeIntent): boolean {
+  return isAthletePlanChangeIntent(intent) || intent.kind === "life-happened";
 }
 
 export const PlanChangeCheckResultSchema = answerCheckResultSchema(PlanChangeIntentSchema);
@@ -357,6 +383,7 @@ export const PlanChangeModelSchema = z
       ])
       .nullable(),
     confidence: z.string(),
+    receipt: PlanChangeReceiptSchema.optional(),
     premises: z.array(
       z
         .object({

@@ -38,6 +38,7 @@ import { PlanDetailsSheet } from "./PlanDetailsSheet";
 import { dropDayFrom, firstDropDay, movePreview } from "../../calendar/move";
 import { detailsEnding } from "../../calendar/details-controller";
 import { FirstWeeksBanner, ReplaceWaitingBanner, WeekReadyBanner } from "./WeekReadyBanner";
+import { KeepingEasyBanner } from "./KeepingEasyBanner";
 import { SeasonStrip } from "./SeasonStrip";
 import { WorkoutSheet } from "./WorkoutSheet";
 import { useCalendarText } from "./calendar-text";
@@ -603,7 +604,7 @@ export function CalendarView(): ReactElement {
         : change.planWorkoutId;
   const subtitle = useSubtitle(read);
   const firstDay = rendererPlatformProjection().firstDayOfWeek;
-  const navigation = (
+  const stepper = (
     <div className="flex shrink-0 flex-nowrap items-center gap-2">
       <Button
         type="button"
@@ -627,19 +628,6 @@ export function CalendarView(): ReactElement {
       >
         {say("plan.calendar.today")}
       </Button>
-      {read === null || read.plan === null ? null : (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={locked}
-          onClick={() => {
-            const planId = read.plan?.planId;
-            if (planId !== undefined && clearSheets("details")) detailsActions?.open(planId);
-          }}
-        >
-          {say("plan.calendar.details.open")}
-        </Button>
-      )}
       <Button
         type="button"
         variant="outline"
@@ -654,6 +642,26 @@ export function CalendarView(): ReactElement {
       </Button>
     </div>
   );
+  const navigation =
+    read === null || read.plan === null ? (
+      stepper
+    ) : (
+      <div className="flex shrink-0 flex-nowrap items-center gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={locked}
+          onClick={() => {
+            const planId = read.plan?.planId;
+            if (planId !== undefined && clearSheets("details")) detailsActions?.open(planId);
+          }}
+        >
+          {say("plan.calendar.details.open")}
+        </Button>
+        <span aria-hidden="true" className="h-5 w-px shrink-0 bg-line" />
+        {stepper}
+      </div>
+    );
   return (
     <Page
       title={say("sidebar.views.calendar")}
@@ -690,6 +698,7 @@ export function CalendarView(): ReactElement {
             <OldPlanCleanup read={state.read} />
             <ChangesBanner read={state.read} />
             <WeekReady read={state.read} clear={() => clearSheets("approve")} />
+            <KeepingEasyBanner read={state.read} />
             {state.read.plan === null ? (
               <NoPlanCard read={state.read} />
             ) : (

@@ -6,7 +6,6 @@ export interface SlashCommand {
 }
 
 export const SLASH_COMMANDS: readonly SlashCommand[] = Object.freeze([
-  Object.freeze({ command: "/start", description: msg("chat.commands.start") }),
   Object.freeze({ command: "/plan", description: msg("chat.commands.plan") }),
   Object.freeze({ command: "/workout", description: msg("chat.commands.workout") }),
   Object.freeze({ command: "/status", description: msg("chat.commands.status") }),

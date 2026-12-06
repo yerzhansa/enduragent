@@ -1,7 +1,14 @@
+import {
+  LifeHappenedRuleSchema,
+  LifeHappenedTapSchema,
+  lifeHappenedOption,
+  lifeHappenedRule,
+} from "@enduragent/coach-contract";
 import type { DesktopCoachClient, DesktopCoachClientProvider } from "../coach-client";
 import type { RendererUsageEvent, UsageEventRecorder } from "./types";
 
 const MAX_WORKOUT_COUNT = 1000;
+const PLAN_CREATION_STEPS = ["goal", "week", "limits", "draft"] as const;
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -11,12 +18,31 @@ function fields(value: unknown): Fields | undefined {
     : undefined;
 }
 
-function workoutCount(change: unknown): readonly [string, number] | undefined {
+const KEEP_IT_EASY: Readonly<Record<string, "started" | "ended-early">> = {
+  "no-hard-training": "started",
+  "end-no-hard-training": "ended-early",
+};
+
+function workoutCount(change: unknown): readonly [string, number, Fields | undefined] | undefined {
   const record = fields(change);
   const changeId = record?.changeId;
   const diff = record?.diff;
   if (typeof changeId !== "string" || !Array.isArray(diff)) return undefined;
-  return [changeId, Math.min(diff.length, MAX_WORKOUT_COUNT)];
+  return [changeId, Math.min(diff.length, MAX_WORKOUT_COUNT), fields(record?.intent)];
+}
+
+function lifeHappened(rule: unknown): RendererUsageEvent | undefined {
+  const parsed = LifeHappenedRuleSchema.safeParse(rule);
+  if (!parsed.success) return undefined;
+  const option = lifeHappenedOption(parsed.data);
+  return option === null
+    ? { name: "life_happened_undone" }
+    : { name: "life_happened_applied", properties: { option } };
+}
+
+function tapRule(option: unknown): unknown {
+  const tap = LifeHappenedTapSchema.safeParse(option);
+  return tap.success ? lifeHappenedRule(tap.data) : undefined;
 }
 
 export function tapUsageEvents(
@@ -26,13 +52,67 @@ export function tapUsageEvents(
   const wrappers = new WeakMap<DesktopCoachClient, DesktopCoachClient>();
   const originals = new WeakMap<DesktopCoachClient, DesktopCoachClient>();
   const workoutCounts = new Map<string, number>();
-  let conversationEmpty = false;
+  const reachedSteps = new Set<string>();
+  let openedCreationRead = false;
+
+  const stepOf = (planCreation: unknown) => {
+    const card = fields(planCreation);
+    const creationId = card?.creationId;
+    const step = PLAN_CREATION_STEPS.find((candidate) => candidate === card?.step);
+    return typeof creationId === "string" && step !== undefined ? { creationId, step } : undefined;
+  };
+
+  const reached = (planCreation: unknown): void => {
+    const current = stepOf(planCreation);
+    if (current === undefined) return;
+    const key = `${current.creationId}:${current.step}`;
+    if (reachedSteps.has(key)) return;
+    reachedSteps.add(key);
+    recorder.record({ name: "plan_creation_step_reached", properties: { step: current.step } });
+  };
+
+  const alreadyReached = (planCreation: unknown): void => {
+    const current = stepOf(planCreation);
+    if (current === undefined) return;
+    for (const step of PLAN_CREATION_STEPS.slice(0, PLAN_CREATION_STEPS.indexOf(current.step) + 1))
+      reachedSteps.add(`${current.creationId}:${step}`);
+  };
+
+  const weekAccepted = (request: Fields | undefined): void => {
+    const source = fields(fields(request?.value)?.source)?.kind;
+    if (
+      source !== "history" &&
+      source !== "preference" &&
+      source !== "preset" &&
+      source !== "athlete"
+    )
+      return;
+    recorder.record({ name: "plan_creation_week_accepted", properties: { source } });
+  };
+
+  const intents = new Map<string, Fields>();
 
   const remember = (changes: readonly unknown[]): void => {
     for (const change of changes) {
       const entry = workoutCount(change);
-      if (entry !== undefined) workoutCounts.set(entry[0], entry[1]);
+      if (entry === undefined) continue;
+      workoutCounts.set(entry[0], entry[1]);
+      if (entry[2] !== undefined) intents.set(entry[0], entry[2]);
     }
+  };
+
+  const intentKind = (changeId: unknown): unknown =>
+    typeof changeId === "string" ? intents.get(changeId)?.kind : undefined;
+
+  const keepItEasy = (changeId: unknown): void => {
+    const kind = intentKind(changeId);
+    const decision = typeof kind === "string" ? KEEP_IT_EASY[kind] : undefined;
+    if (decision !== undefined)
+      recorder.record({ name: "keep_it_easy_decided", properties: { decision } });
+  };
+
+  const record = (event: RendererUsageEvent | undefined): void => {
+    if (event !== undefined) recorder.record(event);
   };
 
   const decided = (changeId: unknown, decision: "approved" | "rejected"): RendererUsageEvent => ({
@@ -49,19 +129,29 @@ export function tapUsageEvents(
     result: Fields | undefined,
   ): void => {
     switch (method) {
-      case "hasSession":
-        if (typeof result?.hasSession === "boolean") conversationEmpty = !result.hasSession;
-        return;
-      case "resetSession":
-        conversationEmpty = true;
-        return;
       case "enqueueChatMessage":
-        if (conversationEmpty) recorder.record({ name: "conversation_started" });
-        conversationEmpty = false;
         recorder.record({ name: "message_sent" });
         return;
+      case "listPlanningRequests":
+        if (result === undefined) return;
+        if (openedCreationRead) reached(result.planCreation);
+        else alreadyReached(result.planCreation);
+        openedCreationRead = true;
+        return;
+      case "plan_creation.start":
+        if (result?.outcome === "created") reached(result.planCreation);
+        else alreadyReached(result?.planCreation);
+        return;
+      case "plan_creation.quick_change":
+        reached(result?.planCreation);
+        return;
+      case "plan_creation.set":
+        reached(result?.planCreation);
+        if (result?.status === "set" && request?.key === "week") weekAccepted(request);
+        return;
       case "plan_creation.activate":
-        recorder.record({ name: "plan_created" });
+        if (result?.status === "activated") recorder.record({ name: "plan_created" });
+        else reached(result?.planCreation);
         return;
       case "plan.list":
         if (Array.isArray(result?.changes)) remember(result.changes);
@@ -70,12 +160,31 @@ export function tapUsageEvents(
         if (result?.status === "previewed") remember([result.change]);
         return;
       case "plan_change.apply":
-        if (result?.status === "applied") recorder.record(decided(result.changeId, "approved"));
-        if (result?.status === "cancelled") recorder.record(decided(result.changeId, "rejected"));
+        if (result?.status === "applied") {
+          recorder.record(decided(result.changeId, "approved"));
+          keepItEasy(result.changeId);
+        }
+        if (result?.status === "cancelled" && intentKind(result.changeId) !== "life-happened")
+          recorder.record(decided(result.changeId, "rejected"));
         return;
       case "plan.calendar":
+        if (request?.action === "life-happened") {
+          if (result?.status === "life-happened-applied")
+            record(lifeHappened(tapRule(request.option)));
+          if (result?.status === "life-happened-confirm" && typeof result.changeId === "string")
+            intents.set(result.changeId, {
+              kind: "life-happened",
+              rule: tapRule(request.option),
+            });
+          return;
+        }
         if (request?.action === "approve-change" && result?.status === "change-approved") {
+          if (intentKind(request.changeId) === "life-happened") {
+            record(lifeHappened(intents.get(String(request.changeId))?.rule));
+            return;
+          }
           recorder.record(decided(request.changeId, "approved"));
+          keepItEasy(request.changeId);
         }
         return;
     }

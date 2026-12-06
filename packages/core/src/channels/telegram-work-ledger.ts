@@ -99,14 +99,11 @@ export class TelegramWorkLedger {
 
   stopCurrentGeneration<T>(operation: () => Promise<T>): Promise<T> {
     const scope = this.sealCurrentGeneration();
-    const result = this.track(operation, scope);
-    void result.then(
-      () => {
-        scope.stopped = true;
-      },
-      () => undefined,
-    );
-    return result;
+    return this.track(async () => {
+      const result = await operation();
+      scope.stopped = true;
+      return result;
+    }, scope);
   }
 
   captureSealedGenerations(): TelegramWorkLedgerSnapshot {
@@ -127,7 +124,12 @@ export class TelegramWorkLedger {
       wait: () => waitForGenerations(generations),
       release: () => {
         for (const generation of generations) {
-          if (generation.sealed && generation.stopped && generation.work.size === 0) {
+          if (
+            generation !== this.#current &&
+            generation.sealed &&
+            generation.stopped &&
+            generation.work.size === 0
+          ) {
             this.#generations.delete(generation);
           }
         }

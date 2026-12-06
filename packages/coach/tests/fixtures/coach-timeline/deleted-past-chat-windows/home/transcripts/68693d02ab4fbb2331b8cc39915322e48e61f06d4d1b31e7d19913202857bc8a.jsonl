@@ -1,0 +1,5 @@
+{"version":1,"kind":"turn-completed","chatId":"desktop","turnId":"turn-w01","completedAt":"1998-05-04T07:00:00.000Z","athleteText":"First week of base training.","coachText":"Keep every ride conversational this week."}
+{"version":1,"kind":"turn-completed","chatId":"desktop","turnId":"turn-w02","completedAt":"1998-05-04T19:00:00.000Z","athleteText":"Done, all easy.","coachText":"Perfect."}
+{"version":1,"kind":"conversation-boundary","resetId":"d1affbba5a592e4c7bbe9811db7517966040e26f163b6eb060cab1e603232141","chatId":"desktop","boundaryAt":"1998-05-05T20:00:00.000Z","reason":"explicit-reset"}
+{"version":1,"kind":"turn-completed","chatId":"desktop","turnId":"turn-w04","completedAt":"1998-05-07T07:00:00.000Z","athleteText":"New week, new goals.","coachText":"Let's set the goals for May."}
+{"version":1,"kind":"turn-completed","chatId":"desktop","turnId":"turn-w05","completedAt":"1998-05-07T07:30:00.000Z","athleteText":"Goal is the club race on 30 May.","coachText":"Then we build towards 30 May."}

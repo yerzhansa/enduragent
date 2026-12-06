@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createPlanCleanupHoldRepository,
   createPlanCreationRepository,
@@ -35,18 +35,28 @@ const draft = {
 const activationInput = (
   key = "1",
   incumbent: Parameters<PlanCreationRepository["activate"]>[0]["incumbent"] = null,
+  output: object = draft,
 ) => {
   const command = stamp(`activate-${key}`, Number(key) * 10 + 2);
   const planId = id(`1${key}`);
   return {
     command,
     creationId: id(key),
-    expectedVersion: 2,
+    expectedVersion: 1,
     incumbent,
     activatedAt: "1998-01-01",
     todayDateKey: 19980101,
     mirrorJobId: id(`5${key}`),
     revisionId: id(`2${key}`),
+    draft: {
+      id: id(`4${key}`),
+      inputSnapshotJson: "{}",
+      inputFingerprint: "e".repeat(64),
+      outputSnapshotJson: JSON.stringify(output),
+      builderId: "cycling",
+      builderVersion: "1",
+      activationFingerprint: fingerprint,
+    },
     materialize: () => ({
       plan: {
         id: planId,
@@ -101,24 +111,8 @@ describe("Plan Creation activation repository", () => {
       creationId: id(key),
       seed: { schemaVersion: 1, eventCandidates: [] },
     });
-  const review = async (key = "1", output = draft) => {
-    await start(key);
-    await repository.recordDraft({
-      command: stamp(`preview-${key}`, Number(key) * 10 + 1),
-      creationId: id(key),
-      expectedVersion: 1,
-      draftId: id(`4${key}`),
-      inputSnapshotJson: "{}",
-      inputFingerprint: "e".repeat(64),
-      outputSnapshotJson: JSON.stringify(output),
-      builderId: "cycling",
-      builderVersion: "1",
-      activationFingerprint: fingerprint,
-    });
-  };
-
-  it("activates a reviewed Draft and retains undated Workouts only in its immutable revision", async () => {
-    await review();
+  it("activates an in-progress creation with its Draft and retains undated Workouts only in its immutable revision", async () => {
+    await start();
     const input = activationInput();
     await expect(repository.activate(input)).resolves.toEqual({
       creationId: id("1"),
@@ -132,18 +126,36 @@ describe("Plan Creation activation repository", () => {
       snapshot: {
         id: id("1"),
         status: "activated",
-        version: 3,
+        version: 2,
         currentDraft: { revisionNumber: 1 },
       },
     });
     expect(
-      await store.get("SELECT status,version,activated_plan_id,terminal_at_ms FROM plan_creation"),
+      await store.get(
+        "SELECT status,version,current_draft_revision_number,activated_plan_id,terminal_at_ms FROM plan_creation",
+      ),
     ).toEqual({
       status: "activated",
-      version: 3,
+      version: 2,
+      current_draft_revision_number: 1,
       activated_plan_id: id("11"),
       terminal_at_ms: input.command.nowMs,
     });
+    expect(
+      await store.all(
+        "SELECT id,revision_number,parent_revision_number,input_version,output_snapshot_json,activation_fingerprint,created_at_ms FROM plan_creation_draft_revision",
+      ),
+    ).toEqual([
+      {
+        id: id("41"),
+        revision_number: 1,
+        parent_revision_number: null,
+        input_version: 1,
+        output_snapshot_json: JSON.stringify(draft),
+        activation_fingerprint: fingerprint,
+        created_at_ms: input.command.nowMs,
+      },
+    ]);
     expect(
       await store.get(
         "SELECT status,version,current_revision_number,activated_at_ms FROM planning_plan",
@@ -206,12 +218,12 @@ describe("Plan Creation activation repository", () => {
   });
 
   it("closes both incumbent rows and replays the original result after another activation", async () => {
-    await review();
+    await start();
     const first = await repository.activate(activationInput());
     await store.run("UPDATE planning_plan SET pending_check_json='{}' WHERE plan_id=?", [
       first.planId,
     ]);
-    await review("2");
+    await start("2");
     const second = await repository.activate(
       activationInput("2", { planId: id("11"), version: 1 }),
     );
@@ -290,9 +302,9 @@ describe("Plan Creation activation repository", () => {
   it.each(["version", "closed", "different", "unexpected"])(
     "rejects a changed incumbent when it is %s without changing stored rows",
     async (change) => {
-      await review();
+      await start();
       const first = await repository.activate(activationInput());
-      await review("2");
+      await start("2");
       if (change === "version")
         await store.run("UPDATE planning_plan SET version=version+1 WHERE plan_id=?", [
           first.planId,
@@ -323,9 +335,9 @@ describe("Plan Creation activation repository", () => {
   );
 
   it("uses civil-day windows and keeps cleanup nonempty after the incumbent's final day", async () => {
-    await review();
+    await start();
     await repository.activate(activationInput());
-    await review("2");
+    await start("2");
     await repository.activate({
       ...activationInput("2", { planId: id("11"), version: 1 }),
       activatedAt: "1998-01-31",
@@ -348,11 +360,11 @@ describe("Plan Creation activation repository", () => {
   });
 
   it("points an older held cleanup at the newest replacement when a waiting Plan is replaced", async () => {
-    await review();
+    await start();
     await repository.activate(activationInput());
-    await review("2");
+    await start("2");
     await repository.activate(activationInput("2", { planId: id("11"), version: 1 }));
-    await review("3");
+    await start("3");
     await repository.activate(activationInput("3", { planId: id("12"), version: 1 }));
     expect(
       await store.all(
@@ -368,9 +380,9 @@ describe("Plan Creation activation repository", () => {
   });
 
   it("drops a stale End choice when the drain releases a hold whose replacement no longer waits", async () => {
-    await review();
+    await start();
     await repository.activate(activationInput());
-    await review("2");
+    await start("2");
     await repository.activate(activationInput("2", { planId: id("11"), version: 1 }));
     await store.run("UPDATE plan_week_delivery SET close_choice_json=? WHERE plan_id=?", [
       JSON.stringify({ kind: "remove-them", ticked: [], commandId: "an-unconfirmed-end" }),
@@ -401,16 +413,16 @@ describe("Plan Creation activation repository", () => {
   });
 
   it("leaves a released hold aimed at the Plan it was released for when that Plan is replaced", async () => {
-    await review();
+    await start();
     await repository.activate(activationInput());
-    await review("2");
+    await start("2");
     await repository.activate(activationInput("2", { planId: id("11"), version: 1 }));
     await createPlanCleanupHoldRepository(store).release(id("12"), {
       closedOnDateKey: 19980101,
       nowMs: nowMs + 25,
       newId: () => id("62"),
     });
-    await review("3");
+    await start("3");
     await repository.activate(activationInput("3", { planId: id("12"), version: 1 }));
     expect(
       await store.all(
@@ -422,35 +434,88 @@ describe("Plan Creation activation repository", () => {
     ]);
   });
 
-  it.each(["missing", "stale", "version", "empty", "fingerprint"])(
+  it("activates a creation in review with the next Draft revision and leaves the earlier one unchanged", async () => {
+    await start();
+    await store.run(
+      `INSERT INTO plan_creation_draft_revision (
+id,creation_id,revision_number,parent_revision_number,input_version,input_snapshot_json,
+input_fingerprint,builder_id,builder_version,output_snapshot_json,activation_fingerprint,
+created_at_ms,device_id,hlc_physical_ms,hlc_counter
+) VALUES (?,?,1,NULL,1,'{}',?,'cycling','1',?,?,?,'test-device-1998',?,0)`,
+      [
+        id("71"),
+        id("1"),
+        "e".repeat(64),
+        JSON.stringify(draft),
+        fingerprint,
+        nowMs + 11,
+        nowMs + 11,
+      ],
+    );
+    await store.run(
+      "UPDATE plan_creation SET status='review',current_draft_revision_number=1,version=2,updated_at_ms=? WHERE id=?",
+      [nowMs + 11, id("1")],
+    );
+    await repository.recordAnswer({
+      command: stamp("edited-answer", 11),
+      creationId: id("1"),
+      expectedVersion: 2,
+      answerId: id("8"),
+      answerKey: "success",
+      valueJson: "{}",
+    });
+    await expect(repository.readUnfinished()).resolves.toMatchObject({
+      status: "review",
+      version: 3,
+      currentDraft: { revisionNumber: 1, inputVersion: 1 },
+    });
+    const [earlier] = await store.all("SELECT * FROM plan_creation_draft_revision");
+    const input = activationInput();
+    const materialize = vi.fn(input.materialize);
+    await repository.activate({ ...input, expectedVersion: 3, materialize });
+    expect(materialize).toHaveBeenCalledWith(
+      expect.objectContaining({ id: id("1"), status: "review", version: 3 }),
+      2,
+    );
+    expect(
+      await store.all("SELECT * FROM plan_creation_draft_revision ORDER BY revision_number"),
+    ).toEqual([
+      earlier,
+      expect.objectContaining({
+        id: id("41"),
+        revision_number: 2,
+        parent_revision_number: 1,
+        input_version: 3,
+      }),
+    ]);
+    expect(
+      await store.get("SELECT status,version,current_draft_revision_number FROM plan_creation"),
+    ).toEqual({ status: "activated", version: 4, current_draft_revision_number: 2 });
+    await expect(
+      store.run("UPDATE plan_creation_draft_revision SET builder_version='2'"),
+    ).rejects.toThrow();
+    await expect(store.run("DELETE FROM plan_creation_draft_revision")).rejects.toThrow();
+  });
+
+  it.each(["version", "empty", "fingerprint"])(
     "rejects %s Draft admission without changing any stored row",
     async (kind) => {
-      await review();
+      await start();
       await repository.activate(activationInput());
-      if (kind === "missing") await start("2");
-      else
-        await review(
-          "2",
-          kind === "empty"
-            ? { ...draft, weeks: [{ workouts: [] }] }
-            : kind === "fingerprint"
-              ? { ...draft, outputFingerprint: "d".repeat(64) }
-              : draft,
-        );
-      if (kind === "stale")
-        await repository.recordAnswer({
-          command: stamp("edited-answer", 23),
-          creationId: id("2"),
-          expectedVersion: 2,
-          answerId: id("8"),
-          answerKey: "success",
-          valueJson: "{}",
-        });
+      await start("2");
       const before = await dumpStore(store);
       await expect(
         repository.activate({
-          ...activationInput("2", { planId: id("11"), version: 1 }),
-          expectedVersion: kind === "stale" ? 3 : kind === "missing" || kind === "version" ? 1 : 2,
+          ...activationInput(
+            "2",
+            { planId: id("11"), version: 1 },
+            kind === "empty"
+              ? { ...draft, weeks: [{ workouts: [] }] }
+              : kind === "fingerprint"
+                ? { ...draft, outputFingerprint: "d".repeat(64) }
+                : draft,
+          ),
+          expectedVersion: kind === "version" ? 2 : 1,
         }),
       ).rejects.toMatchObject({
         code:
@@ -473,9 +538,9 @@ describe("Plan Creation activation repository", () => {
   });
 
   it("rolls back incumbent closure and every new row when the activation ledger fails", async () => {
-    await review();
+    await start();
     await repository.activate(activationInput());
-    await review("2");
+    await start("2");
     const before = await dumpStore(store);
     let closureObserved = false;
     const failing = createPlanCreationRepository({
@@ -493,6 +558,12 @@ describe("Plan Creation activation repository", () => {
           expect(await store.get("SELECT status FROM plan_creation WHERE id=?", [id("2")])).toEqual(
             { status: "activated" },
           );
+          expect(
+            await store.get(
+              "SELECT revision_number FROM plan_creation_draft_revision WHERE creation_id=?",
+              [id("2")],
+            ),
+          ).toEqual({ revision_number: 1 });
           expect(
             await store.all(
               "SELECT id,plan_id,kind,status FROM plan_reconciliation_job WHERE id IN (?,?) ORDER BY id",

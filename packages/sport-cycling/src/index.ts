@@ -50,13 +50,7 @@ export {
   projectPowerCurveDelta,
 } from "./reference/index.js";
 
-export {
-  buildCreationDraft,
-  creationStart,
-  ftpTestPlacement,
-  pickedStart,
-  type FtpTestPlacement,
-} from "./creation-draft-builder.js";
+export { buildCreationDraft, pickedStart } from "./creation-draft-builder.js";
 export {
   COOL_DOWN_PERCENT,
   POWER_RANGE,
@@ -74,6 +68,7 @@ export {
 } from "./plan-change.js";
 export { PLAN_CHANGE_RACE_WINDOW_DAYS } from "./race-window.js";
 export type {
+  LimitIntent,
   ScheduleIntent,
   ScheduleChangeDiff,
   ScheduleChangeTotals,
@@ -83,10 +78,34 @@ export type {
 } from "./plan-change.js";
 export type {
   SupportingEvent,
-  CreationDraftInput,
   CreationDraft,
   CreationDraftResult,
 } from "./creation-draft-builder.js";
+export {
+  defaultStart,
+  type CreationBuildInput,
+  type CreationFocus,
+  type CreationFtpChoice,
+  type CreationWeek,
+  type WeekPhase,
+} from "./creation-build-input.js";
 
+export {
+  limitsOfAnswers,
+  type CreationAvailability,
+  type CreationLimitAnswers,
+  type CreationLimitRule,
+  type CreationLimits,
+} from "./creation-limits.js";
 export { readTodayChoice, type TodayChoice } from "./today-choice.js";
+export {
+  KEEP_EASY_DAYS,
+  LIFE_HAPPENED_SHORT_MINUTES,
+  applyTodayChange,
+  keepEasyWindow,
+  restoreAfterKeepEasy,
+  shortensToday,
+  type KeepEasyDiffRow,
+  type TodayChange,
+} from "./life-happened.js";
 export type { CommitmentRule } from "./commitments.js";

@@ -382,9 +382,7 @@ function script(calls: ScriptRequest[], initial: "reached" | "complete", live?: 
           },
         });
       }
-      if (request.method === "hasSession") return response({ hasSession: false });
       if (request.method === "getCoachDecision") return response({ decision: null });
-      if (request.method === "resetSession") return response({ memoryFlushed: true });
       if (request.method === "importFiles") {
         return response({
           schemaVersion: 2,
@@ -447,7 +445,7 @@ function script(calls: ScriptRequest[], initial: "reached" | "complete", live?: 
 
 const NAVIGATE = `
   const readySelector = (label) =>
-    label === "Chat"
+    label === "Coach"
       ? '[data-view="chat"] main[aria-label="Coaching conversation"]'
       : '[data-view="' + label.toLowerCase() + '"] section[aria-label="' + label + '"]';
   const navigate = async (label) => {
@@ -616,7 +614,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop spend me
         disclosure: spending.textContent,
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       };
-      await navigate("Chat");
+      await navigate("Coach");
       const textarea = document.querySelector("#message");
       const submit = textarea.closest("form").querySelector('button[type="submit"]');
       const warning = document.querySelector("#spend-cap-warning").textContent;
@@ -688,6 +686,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop spend me
     expect(state.bridgeKeys).toEqual([
       "acknowledgeTelegramGapWarning",
       "addTelegramAllowedSender",
+      "answerCoachCard",
       "applyLlmSelection",
       "beginTelegramPairing",
       "cancelChatgptLogin",
@@ -704,19 +703,20 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop spend me
       "claudeCliStatus",
       "credentialRecoveryStatus",
       "credentialStatuses",
-      "deleteArchivedConversation",
+      "deleteConversationHistory",
       "deleteCredential",
       "disableTelegram",
       "enableTelegram",
       "exportTrainingFile",
-      "getArchivedTranscriptPage",
+      "getConversationHistory",
+      "getConversationMigration",
       "getDaemonConnection",
       "getPlanningReadModel",
-      "getTranscriptPage",
+      "getTimelinePage",
       "getUpdateState",
       "initialSetupStatusSettled",
-      "listArchivedConversations",
       "listTelegramAllowedSenders",
+      "listTimelineDays",
       "llmConfiguration",
       "onChatgptLoginProgress",
       "onDroppedChatAttachments",
@@ -742,8 +742,10 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop spend me
       "reopenOpenRouterSignIn",
       "resetAllCredentials",
       "restartToUpdate",
+      "retryConversationMigration",
       "retryCredentialRecovery",
       "retryFailedCredentials",
+      "searchTimeline",
       "setAppearance",
       "setStartAtLogin",
       "signInWithIntervals",
@@ -830,7 +832,7 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)("desktop spend me
       while (document.querySelector("[data-spend-meter]").dataset.capStatus !== "unknown" && Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
-        await navigate("Chat");
+        await navigate("Coach");
         const current = await openSpending("$0.60+ / $0.75");
       return {
         amount: current.querySelector("strong").textContent,

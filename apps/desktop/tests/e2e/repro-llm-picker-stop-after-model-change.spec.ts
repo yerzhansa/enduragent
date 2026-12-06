@@ -1,14 +1,13 @@
 import { copyFile, cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
 import { desktopFixtureLaunchArgs } from "../helpers/desktop-fixture-launch-args.js";
 import { recordScreencast } from "../helpers/screencast.js";
+import { resolveElectronBinary } from "../../scripts/electron-binary.js";
 
-const require = createRequire(import.meta.url);
 const desktopRoot = resolve(import.meta.dirname, "../..");
 const repoRoot = resolve(desktopRoot, "../..");
 const RIDE_FIXTURE = join(
@@ -188,7 +187,7 @@ const test = base.extend<{ desktop: Desktop }>({
     let stopScreencast: ((path: string) => Promise<void>) | undefined;
     try {
       application = await playwright._electron.launch({
-        executablePath: require("electron") as string,
+        executablePath: resolveElectronBinary(),
         args: [desktopRoot, ...desktopFixtureLaunchArgs(process.platform, process.env.CI)],
         cwd: desktopRoot,
         env: isolatedEnvironment(athleteHome, userData),
@@ -241,7 +240,7 @@ async function dropRideFile(page: Page, path: string): Promise<void> {
   }
 }
 
-async function navigate(page: Page, name: "Chat" | "Settings") {
+async function navigate(page: Page, name: "Coach" | "Settings") {
   await page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name, exact: true })
@@ -294,7 +293,7 @@ test("Stop ends the reply at once after a Coach model change made while it strea
   await page.getByText(COACH_CHANGE_REFUSED).scrollIntoViewIfNeeded();
   await page.waitForTimeout(1_500);
 
-  await navigate(page, "Chat");
+  await navigate(page, "Coach");
   await page.getByRole("button", { name: "Stop responding" }).click();
   await expect(
     page.getByText(STOPPED),

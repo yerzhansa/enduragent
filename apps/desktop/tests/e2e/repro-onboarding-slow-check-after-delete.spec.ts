@@ -70,11 +70,18 @@ class ScriptedCoach {
           return response({ hasSession: false });
         case "getCoachDecision":
           return response({ decision: null });
-        case "getTranscriptPage":
-        case "getArchivedTranscriptPage":
-          return response({ schemaVersion: 1, status: "page", turns: [], nextCursor: null });
-        case "listArchivedConversations":
-          return response({ schemaVersion: 1, conversations: [], truncated: false });
+        case "getTimelinePage":
+          return response({
+            schemaVersion: 1,
+            status: "page",
+            items: [],
+            reachedStart: true,
+            reachedEnd: true,
+          });
+        case "getConversationMigration":
+          return response({ schemaVersion: 1, status: "empty" });
+        case "getConversationHistory":
+          return response({ schemaVersion: 1, messages: 0, firstLocalDay: null });
         case "resumePlanningRequests":
           return response({ deliveries: [] });
         case "listPlanningRequests":
@@ -226,7 +233,7 @@ async function saveApiKey(page: Page, provider: "Anthropic" | "OpenRouter", key:
   await expect(panel).toHaveCount(0);
 }
 
-async function navigate(page: Page, name: "Chat" | "Settings") {
+async function navigate(page: Page, name: "Coach" | "Settings") {
   await page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("button", { name, exact: true })
@@ -248,7 +255,7 @@ test("keeps the athlete in the app when the setup check is slow after a key dele
   await navigate(page, "Settings");
   await expect(page.getByRole("heading", { name: "Setup", exact: true })).toBeVisible();
   await saveApiKey(page, "OpenRouter", OPENROUTER_KEY);
-  await navigate(page, "Chat");
+  await navigate(page, "Coach");
   await navigate(page, "Settings");
   await expect(page.getByRole("button", { name: "Delete the Anthropic credential" })).toBeVisible();
 

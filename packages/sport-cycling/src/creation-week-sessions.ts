@@ -4,15 +4,15 @@ import {
   inclusiveCivilDays,
   weekdayForDateKey,
 } from "@enduragent/kernel/planning";
-import type { CreationDraftInput, rulesFor } from "./creation-draft-builder.js";
+import type { CreationFocus, CreationWeek } from "./creation-build-input.js";
+import type { CreationAvailability, DayRule } from "./creation-limits.js";
+import type { PeriodizationModel } from "./periodization.js";
 import { periodizedWeeks, type PeriodizedWeek } from "./plan-builder.js";
 import { raceWindowStartKey } from "./race-window.js";
 import type { CycleFocus } from "./schemas.js";
-import { workoutContent, type WorkoutContent } from "./workout-steps.js";
+import { workoutContent, type IntervalLength, type WorkoutContent } from "./workout-steps.js";
 
 type SessionKind = "hard" | "endurance" | "long" | "easy";
-type CreationAnswers = Pick<CreationDraftInput["answers"], "availability" | "baseline">;
-type DayRule = ReturnType<typeof rulesFor>;
 
 export interface SessionWorkout {
   id: string;
@@ -39,7 +39,7 @@ export interface RecentRides {
 }
 
 export interface WeekSessionsInput {
-  readonly answers: CreationAnswers;
+  readonly availability: CreationAvailability;
   readonly number: number;
   readonly startKey: number;
   readonly period: PeriodizedWeek;
@@ -49,6 +49,9 @@ export interface WeekSessionsInput {
   readonly recent: RecentRides;
   readonly guidance: string;
   readonly dayRule: (key: number) => DayRule;
+  readonly longRideLoad?: number;
+  readonly maxHardSessions?: number;
+  readonly intervals?: IntervalLength;
 }
 
 export interface WeekSessions {
@@ -91,6 +94,12 @@ const HARD_SESSION_MINUTES = 90;
 const LONG_RIDE_SHARE = 0.5;
 const LAST_HARD_DAYS_BEFORE_RACE = 2;
 const INTENSE_FOCUS: ReadonlySet<CycleFocus> = new Set(["threshold", "vo2max", "race_prep"]);
+const FOCUS_MODELS: Readonly<Record<CreationFocus, PeriodizationModel>> = {
+  "raise-ftp": "block",
+  endurance: "polarized",
+  climbing: "pyramidal",
+  general: "pyramidal",
+};
 
 export function calendarWeekHasRoom(placed: readonly number[], key: number): boolean {
   return calendarRoom(placed).get(calendarWeek(key)) !== 0;
@@ -102,21 +111,30 @@ export function civilText(key: number): string {
 }
 
 export function creationPeriodization(
-  answers: CreationAnswers,
+  week: CreationWeek,
   weekCount: number,
   raceInPlan: boolean,
+  focus?: CreationFocus,
 ): PeriodizedWeek[] {
-  const hours = answers.availability.weeklyHoursLimit;
+  const hours = week.weeklyHoursLimit;
+  const experienceLevel = week.baseline === "regular" ? "intermediate" : "beginner";
   return periodizedWeeks(
     {
-      experienceLevel: answers.baseline === "regular" ? "intermediate" : "beginner",
+      experienceLevel,
       volumeTier: hours <= 6 ? "low" : hours <= 10 ? "medium" : "high",
       goalType: raceInPlan ? "race" : "general",
       ...(raceInPlan ? { raceType: "other" as const } : {}),
-      scheduleType: answers.availability.mode,
+      scheduleType: week.mode,
     },
     weekCount,
+    focus === undefined || experienceLevel === "beginner" ? undefined : FOCUS_MODELS[focus],
   );
+}
+
+export function hardReplacementNote(replacement: "easy" | "endurance"): string {
+  return replacement === "easy"
+    ? "Hard training replaced with an easy ride under the confirmed restriction."
+    : "Hard training replaced with an endurance ride under your confirmed limits.";
 }
 
 function flexiblePoolSize(weeklyHoursLimit: number): number {
@@ -204,15 +222,18 @@ function otherSessionCount(free: number, slots: number, budget: number): number 
   return Math.max(0, Math.min(free, slots, Math.floor(budget / SHORTEST_SESSION_MINUTES)));
 }
 
-function hardSessionCount(focus: CycleFocus, sessions: number, reserved: ReservedTime): number {
-  const reservedHard = reserved.hardDays.length;
+function hardSessionCount(input: WeekSessionsInput, sessions: number): number {
+  const reservedHard = input.reserved.hardDays.length;
   const total = sessions + reservedHard;
-  const wanted = wantedHardSessions(focus);
+  const wanted = Math.min(
+    wantedHardSessions(input.period.focus),
+    input.maxHardSessions ?? Number.POSITIVE_INFINITY,
+  );
   return Math.max(0, Math.min(wanted, Math.max(1, total - 1), total) - reservedHard);
 }
 
 function weeklyBudget(input: WeekSessionsInput): number {
-  const { weeklyHoursLimit } = input.answers.availability;
+  const { weeklyHoursLimit } = input.availability;
   return Math.floor(weeklyHoursLimit * 60 * input.period.load) - input.reserved.minutes;
 }
 
@@ -287,8 +308,12 @@ function pickLongDay(days: readonly Day[]): Day | undefined {
     );
 }
 
+function longRideLoad(input: WeekSessionsInput): number {
+  return input.longRideLoad ?? input.period.load;
+}
+
 function fixedShape(input: WeekSessionsInput, days: readonly Day[]): WeekShape {
-  const { availability } = input.answers;
+  const { availability } = input;
   const budget = weeklyBudget(input);
   const room = calendarRoom(input.placed);
   const usable =
@@ -303,7 +328,7 @@ function fixedShape(input: WeekSessionsInput, days: readonly Day[]): WeekShape {
   const long =
     candidate === undefined
       ? 0
-      : longRideMinutes(candidate.cap, longest, input.period.load, budget);
+      : longRideMinutes(candidate.cap, longest, longRideLoad(input), budget);
   const longDay = long > 0 ? candidate : undefined;
   if (longDay !== undefined) takeRoom(room, longDay);
   const race = raceIndex(input);
@@ -322,7 +347,7 @@ function fixedShape(input: WeekSessionsInput, days: readonly Day[]): WeekShape {
   );
   const hard = pickHardDays(
     others,
-    hardSessionCount(input.period.focus, others.length, input.reserved),
+    hardSessionCount(input, others.length),
     {
       hard: [...reservedHard, ...input.recent.hardDays.map((key) => dayIndex(input, key))],
       long: [
@@ -355,7 +380,7 @@ function fixedShape(input: WeekSessionsInput, days: readonly Day[]): WeekShape {
 }
 
 function flexibleShape(input: WeekSessionsInput, days: readonly Day[]): WeekShape {
-  const { availability } = input.answers;
+  const { availability } = input;
   const budget = weeklyBudget(input);
   if (days.length === 0) return { sessions: [], budget };
   const tapering =
@@ -371,11 +396,12 @@ function flexibleShape(input: WeekSessionsInput, days: readonly Day[]): WeekShap
   const pool =
     Math.min(flexiblePoolSize(availability.weeklyHoursLimit), MOST_RIDES_A_WEEK) -
     input.reserved.workouts;
-  const long = tapering || pool <= 0 ? 0 : longRideMinutes(cap, longest, input.period.load, budget);
+  const long =
+    tapering || pool <= 0 ? 0 : longRideMinutes(cap, longest, longRideLoad(input), budget);
   const slots = pool - (long > 0 ? 1 : 0);
   const count = otherSessionCount(days.length - (long > 0 ? 1 : 0), slots, budget - long);
   const hard = days.some((day) => canRideHard(day, input.raceDate))
-    ? hardSessionCount(input.period.focus, count, input.reserved)
+    ? hardSessionCount(input, count)
     : 0;
   const rest: SessionKind = tapering ? "easy" : "endurance";
   const kinds: SessionKind[] = [
@@ -422,7 +448,7 @@ function fill(caps: readonly number[], budget: number): { minutes: number; cappe
 }
 
 export function weekSessions(input: WeekSessionsInput): WeekSessions {
-  const { availability } = input.answers;
+  const { availability } = input;
   const days = weekDays(input);
   const shape =
     availability.mode === "fixed" ? fixedShape(input, days) : flexibleShape(input, days);
@@ -442,17 +468,13 @@ export function weekSessions(input: WeekSessionsInput): WeekSessions {
     const kind = session.kind === "hard" ? (session.replacement ?? "hard") : session.kind;
     const name = NAMES[kind];
     if (session.kind === "hard" && session.replacement !== null)
-      notes.push(
-        session.replacement === "easy"
-          ? "Hard training replaced with an easy ride under the confirmed restriction."
-          : "Hard training replaced with an endurance ride under your confirmed limits.",
-      );
+      notes.push(hardReplacementNote(session.replacement));
     const ruleBound =
       session.limitedBy < longest &&
       minutes === session.limitedBy &&
-      (share === undefined ? minutes < floorToFive(longest * input.period.load) : share.capped);
+      (share === undefined ? minutes < floorToFive(longest * longRideLoad(input)) : share.capped);
     if (ruleBound) notes.push(`${name} limited to ${minutes} minutes by your confirmed limits.`);
-    const content = workoutContent(kind, minutes);
+    const content = workoutContent(kind, minutes, input.intervals);
     workouts.push({
       id: `w${input.number}-template-${workouts.length + 1}`,
       name,

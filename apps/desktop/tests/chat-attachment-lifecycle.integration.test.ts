@@ -13,7 +13,6 @@ import {
 import {
   Memory,
   classifyFailure,
-  createConversationStore,
   createMissingPlatformCalendarMutations,
   extractRetryAfterMs,
   type ConversationStorePort,
@@ -69,6 +68,10 @@ import {
   type RunningDesktopFixture,
 } from "./helpers/desktop-fixture.js";
 import { createBaseFixtureScript } from "./helpers/base-fixture-script.js";
+import {
+  openDesktopConversation,
+  type DesktopConversation,
+} from "./helpers/desktop-conversation.js";
 
 const hasLoopback = await new Promise<boolean>((resolveAvailability) => {
   const server = createServer();
@@ -152,9 +155,8 @@ class AttachmentLifecycleBackend {
   readonly script: DesktopFixtureScript;
   coachCalls = 0;
   flushCalls = 0;
-  clearCalls = 0;
   private store: (SqlStore & MigratorStore) | undefined;
-  private conversation: ConversationStorePort | undefined;
+  private desktop: DesktopConversation | undefined;
   private repository: ChatAttachmentRepository | undefined;
   private attachments: ManagedChatAttachmentOperations | undefined;
   private activities: ActivityAttachmentOperations | undefined;
@@ -165,7 +167,6 @@ class AttachmentLifecycleBackend {
   private engine: CoachEngine | undefined;
   private activeModel = "gpt-5.6-sol";
   private runtimeProvider: "codex-agent" | "openai" = "codex-agent";
-  private failingClears = 0;
   private instant = Date.UTC(1998, 7, 24, 8);
   private engineIdSequence = 0;
   private attachmentIdSequence = 0;
@@ -244,11 +245,6 @@ class AttachmentLifecycleBackend {
         if (request.method === "hasSession") {
           return response(await this.requireEngine().hasSession({ chatId }));
         }
-        if (request.method === "resetSession") {
-          return response(
-            await this.requireEngine().resetSession({ chatId: String(request.params.chatId) }),
-          );
-        }
         if (request.method === "getCoachDecision") {
           return response(
             await this.requireEngine().getCoachDecision({
@@ -256,16 +252,8 @@ class AttachmentLifecycleBackend {
             }),
           );
         }
-        if (request.method === "getTranscriptPage") {
-          const cursor = request.params.cursor;
-          const limit = request.params.limit;
-          if ((cursor !== null && typeof cursor !== "string") || typeof limit !== "number") {
-            throw new TypeError("invalid transcript page request");
-          }
-          return response(
-            this.requireConversation().readCurrentConversationPage(chatId, { cursor, limit }),
-          );
-        }
+        const timelineReply = await this.requireDesktop().answer(request);
+        if (timelineReply !== undefined) return timelineReply;
         if (request.method === "getChatAttachmentComposer") {
           return response(await this.requireComposer().read(String(request.params.chatId)));
         }
@@ -303,11 +291,6 @@ class AttachmentLifecycleBackend {
           );
         }
         if (request.method === "clearChatAttachmentDraft") {
-          this.clearCalls += 1;
-          if (this.failingClears > 0) {
-            this.failingClears -= 1;
-            throw new Error("synthetic draft clear uncertainty");
-          }
           return response(await this.requireComposer().clear(String(request.params.chatId)));
         }
         if (request.method === "configureRuntime") {
@@ -336,8 +319,11 @@ class AttachmentLifecycleBackend {
     const store = openSqliteStorage(this.databasePath);
     await runMigrations(store, MIGRATIONS);
     this.store = store;
-    const conversation = createConversationStore(this.conversationDir);
-    this.conversation = conversation;
+    this.desktop = await openDesktopConversation({
+      store,
+      root: this.conversationDir,
+      now: () => this.instant,
+    });
     const repository = createChatAttachmentRepository(store);
     this.repository = repository;
     const objects = createManagedChatAttachmentStore({
@@ -536,16 +522,8 @@ class AttachmentLifecycleBackend {
     await this.requireAttachments().saveDraftText(chatId, imageDraftText);
   }
 
-  failDraftClears(count: number): void {
-    this.failingClears = count;
-  }
-
   exposeProviderSettings(): void {
     this.runtimeProvider = "openai";
-  }
-
-  restoreKeylessStartup(): void {
-    this.runtimeProvider = "codex-agent";
   }
 
   async reopen(): Promise<void> {
@@ -567,14 +545,9 @@ class AttachmentLifecycleBackend {
         ? undefined
         : await this.requireRepository().readAttachment(this.activityAttachmentId);
     const draft = (await this.requireComposer().read(chatId)).draft;
-    const transcript = this.requireConversation().readCurrentConversationPage(chatId, {
-      cursor: null,
-      limit: 25,
-    });
-    const transcriptTurns =
-      "entries" in transcript
-        ? transcript.entries.filter((entry) => entry.kind === "turn")
-        : transcript.turns;
+    const transcriptTurns = (await this.requireDesktop().latestEntries()).flatMap((entry) =>
+      entry.kind === "turn" ? [entry] : [],
+    );
     const queueOperation = this.requireEngine().getChatQueue;
     if (queueOperation === undefined) throw new TypeError("queue read is unavailable");
     const queue = await queueOperation({ chatId });
@@ -604,7 +577,6 @@ class AttachmentLifecycleBackend {
       queue: { count: queue.items.length, retryRequired: queue.retryRequired !== undefined },
       coachCalls: this.coachCalls,
       flushCalls: this.flushCalls,
-      clearCalls: this.clearCalls,
       activeModel: this.activeModel,
     };
   }
@@ -738,8 +710,12 @@ class AttachmentLifecycleBackend {
   }
 
   private requireConversation(): ConversationStorePort {
-    if (this.conversation === undefined) throw new TypeError("conversation store is closed");
-    return this.conversation;
+    return this.requireDesktop().store;
+  }
+
+  private requireDesktop(): DesktopConversation {
+    if (this.desktop === undefined) throw new TypeError("conversation store is closed");
+    return this.desktop;
   }
 
   private requireRepository(): ChatAttachmentRepository {
@@ -775,7 +751,7 @@ class AttachmentLifecycleBackend {
   private async closeStore(): Promise<void> {
     const store = this.store;
     this.store = undefined;
-    this.conversation = undefined;
+    this.desktop = undefined;
     this.repository = undefined;
     this.attachments = undefined;
     this.activities = undefined;
@@ -1108,7 +1084,7 @@ async function switchModelAndReadBlockedDraft(fixture: RunningDesktopFixture) {
     if (!document.body.textContent?.includes("Coach settings saved.")) {
       throw new Error("coach route did not save");
     }
-    const chat = nav("Chat");
+    const chat = nav("Coach");
     if (!(chat instanceof HTMLButtonElement)) throw new Error("Chat navigation missing");
     chat.click();
     const blockedDeadline = Date.now() + 10000;
@@ -1128,171 +1104,6 @@ async function switchModelAndReadBlockedDraft(fixture: RunningDesktopFixture) {
       blocked: attachment.textContent?.includes("This model can’t view this file") === true,
       settingsActionCount: [...attachment.querySelectorAll("button")].filter(
         (button) => button.textContent?.trim() === "Open Settings",
-      ).length,
-      draft: composer.value,
-    };
-  `);
-}
-
-async function resetAndReadUncertain(fixture: RunningDesktopFixture) {
-  return fixture.evaluate<{
-    readonly uncertaintyVisible: boolean;
-    readonly activityTranscriptCount: number;
-    readonly imageCount: number;
-    readonly draft: string;
-    readonly newChatAriaDisabled: string | null;
-    readonly checkAgainEnabled: boolean;
-  }>(`
-    const activityName = ${JSON.stringify(activityName)};
-    const imageName = ${JSON.stringify(imageName)};
-    const uncertainty = "We couldn’t confirm whether the new conversation started. Your visible conversation is preserved.";
-    const actionDeadline = Date.now() + 10000;
-    let newChat;
-    while (Date.now() < actionDeadline) {
-      newChat = [...document.querySelectorAll("button")].find(
-        (button) => button.textContent?.trim() === "New chat",
-      );
-      if (
-        newChat instanceof HTMLButtonElement &&
-        !newChat.disabled &&
-        newChat.getAttribute("aria-disabled") !== "true"
-      ) break;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    if (
-      !(newChat instanceof HTMLButtonElement) ||
-      newChat.disabled ||
-      newChat.getAttribute("aria-disabled") === "true"
-    ) throw new Error("New chat action unavailable");
-    newChat.click();
-    const dialogDeadline = Date.now() + 10000;
-    let confirm;
-    while (Date.now() < dialogDeadline) {
-      confirm = [...document.querySelectorAll("button")].find(
-        (button) => button.textContent?.trim() === "Start new conversation",
-      );
-      if (confirm instanceof HTMLButtonElement) break;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    if (!(confirm instanceof HTMLButtonElement)) throw new Error("reset confirmation missing");
-    confirm.click();
-    const checkAgain = () =>
-      [...document.querySelectorAll("button")].find(
-        (button) => button.textContent?.trim() === "Check again",
-      );
-    const resetDeadline = Date.now() + 20000;
-    while (
-      !(checkAgain() instanceof HTMLButtonElement && !checkAgain().disabled) &&
-      Date.now() < resetDeadline
-    ) {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    const composer = document.querySelector("textarea#message");
-    const currentNewChat = [...document.querySelectorAll("button")].find(
-      (button) => button.textContent?.trim() === "New chat",
-    );
-    if (!(composer instanceof HTMLTextAreaElement)) throw new Error("composer missing");
-    if (!(currentNewChat instanceof HTMLButtonElement)) throw new Error("New chat action missing");
-    return {
-      uncertaintyVisible: document.body.textContent?.includes(uncertainty) === true,
-      activityTranscriptCount: [...document.querySelectorAll("article.chat-message--athlete")].filter(
-        (row) => row.textContent?.includes(activityName),
-      ).length,
-      imageCount: document.querySelectorAll(
-        'section[aria-label="' + imageName + ' attachment"]',
-      ).length,
-      draft: composer.value,
-      newChatAriaDisabled: currentNewChat.getAttribute("aria-disabled"),
-      checkAgainEnabled: checkAgain() instanceof HTMLButtonElement && !checkAgain().disabled,
-    };
-  `);
-}
-
-async function readDraftAfterUncertainRelaunch(fixture: RunningDesktopFixture) {
-  return fixture.evaluate<{
-    readonly activityTranscriptCount: number;
-    readonly imageCount: number;
-    readonly draft: string;
-  }>(`
-    const activityName = ${JSON.stringify(activityName)};
-    const imageName = ${JSON.stringify(imageName)};
-    const draftText = ${JSON.stringify(imageDraftText)};
-    const deadline = Date.now() + 10000;
-    let composer;
-    while (Date.now() < deadline) {
-      composer = document.querySelector("textarea#message");
-      if (composer instanceof HTMLTextAreaElement && composer.value === draftText) break;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    if (!(composer instanceof HTMLTextAreaElement)) throw new Error("composer missing");
-    return {
-      activityTranscriptCount: [...document.querySelectorAll("article.chat-message--athlete")].filter(
-        (row) => row.textContent?.includes(activityName),
-      ).length,
-      imageCount: document.querySelectorAll(
-        'section[aria-label="' + imageName + ' attachment"]',
-      ).length,
-      draft: composer.value,
-    };
-  `);
-}
-
-async function confirmResetSuccess(fixture: RunningDesktopFixture) {
-  return fixture.evaluate<{
-    readonly successVisible: boolean;
-    readonly imageCount: number;
-    readonly draft: string;
-  }>(`
-    const imageName = ${JSON.stringify(imageName)};
-    const success = "New conversation started.";
-    const actionDeadline = Date.now() + 10000;
-    let newChat;
-    while (Date.now() < actionDeadline) {
-      newChat = [...document.querySelectorAll("button")].find(
-        (button) => button.textContent?.trim() === "New chat",
-      );
-      if (
-        newChat instanceof HTMLButtonElement &&
-        !newChat.disabled &&
-        newChat.getAttribute("aria-disabled") !== "true"
-      ) break;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    if (
-      !(newChat instanceof HTMLButtonElement) ||
-      newChat.disabled ||
-      newChat.getAttribute("aria-disabled") === "true"
-    ) throw new Error("New chat action unavailable");
-    newChat.click();
-    const dialogDeadline = Date.now() + 10000;
-    let confirm;
-    while (Date.now() < dialogDeadline) {
-      confirm = [...document.querySelectorAll("button")].find(
-        (button) => button.textContent?.trim() === "Start new conversation",
-      );
-      if (confirm instanceof HTMLButtonElement) break;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    if (!(confirm instanceof HTMLButtonElement)) throw new Error("reset confirmation missing");
-    confirm.click();
-    const resetDeadline = Date.now() + 20000;
-    while (Date.now() < resetDeadline) {
-      const composer = document.querySelector("textarea#message");
-      const image = document.querySelector('section[aria-label="' + imageName + ' attachment"]');
-      if (
-        composer instanceof HTMLTextAreaElement &&
-        composer.value === "" &&
-        image === null &&
-        document.body.textContent?.includes(success)
-      ) break;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    const composer = document.querySelector("textarea#message");
-    if (!(composer instanceof HTMLTextAreaElement)) throw new Error("composer missing");
-    return {
-      successVisible: document.body.textContent?.includes(success) === true,
-      imageCount: document.querySelectorAll(
-        'section[aria-label="' + imageName + ' attachment"]',
       ).length,
       draft: composer.value,
     };
@@ -1322,7 +1133,7 @@ afterEach(async () => {
 describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
   "Chat attachment production lifecycle",
   () => {
-    it("preserves one canonical import, retry summaries, incompatible drafts, and reset certainty", async () => {
+    it("preserves one canonical import, retry summaries and incompatible drafts", async () => {
       if (qaEvidenceDir !== undefined) {
         await mkdir(qaEvidenceDir, { recursive: true, mode: 0o700 });
         if ((await readdir(qaEvidenceDir)).length > 0) {
@@ -1449,51 +1260,6 @@ describe.skipIf(process.platform !== "darwin" || !hasLoopback)(
         training: { count: 1, sport: "cycling", localDateKey: 19980704 },
       });
       await captureQaEvidence(fixture, "06-incompatible-model-blocked");
-
-      backend.failDraftClears(2);
-      expect(await resetAndReadUncertain(fixture)).toEqual({
-        uncertaintyVisible: true,
-        activityTranscriptCount: 1,
-        imageCount: 1,
-        draft: imageDraftText,
-        newChatAriaDisabled: "true",
-        checkAgainEnabled: true,
-      });
-      expect(await backend.snapshot()).toMatchObject({
-        draft: {
-          text: imageDraftText,
-          attachments: [{ name: imageName, status: "blocked" }],
-        },
-        transcript: [],
-        training: { count: 1, sport: "cycling", localDateKey: 19980704 },
-        activityStatus: "sent",
-        clearCalls: 2,
-      });
-      await captureQaEvidence(fixture, "07-reset-uncertainty-preserved");
-
-      backend.restoreKeylessStartup();
-      await fixture.relaunch(() => backend.reopen());
-      expect(await readDraftAfterUncertainRelaunch(fixture)).toEqual({
-        activityTranscriptCount: 0,
-        imageCount: 1,
-        draft: imageDraftText,
-      });
-      await captureQaEvidence(fixture, "08-post-uncertainty-relaunch");
-      expect(await confirmResetSuccess(fixture)).toEqual({
-        successVisible: true,
-        imageCount: 0,
-        draft: "",
-      });
-      expect(await backend.snapshot()).toMatchObject({
-        training: { count: 1, sport: "cycling", localDateKey: 19980704 },
-        activityStatus: "sent",
-        draft: null,
-        transcript: [],
-        queue: { count: 0, retryRequired: false },
-        coachCalls: 2,
-        clearCalls: 3,
-      });
-      await captureQaEvidence(fixture, "09-reset-success-cleared");
 
       expect(await fixture.close()).toEqual({ livePids: [], listenerCount: 0 });
       fixtures.splice(fixtures.indexOf(fixture), 1);

@@ -26,7 +26,11 @@ const directNames = [
   "intervals_delete_workout",
 ];
 const proposal: Preparation = { kind: "complete", changes: [{ kind: "delete", eventId: 101 }] };
-const inputSchema = z.object({ fail: z.boolean().optional(), incomplete: z.boolean().optional() });
+const inputSchema = z.object({
+  fail: z.boolean().optional(),
+  incomplete: z.boolean().optional(),
+  replace: z.boolean().optional(),
+});
 
 function fixture(
   input: {
@@ -104,10 +108,16 @@ function fixture(
                 inputSchema,
                 execute: async (args, options) => {
                   if (args.fail) throw new Error("Invalid entire proposal");
-                  return submit(
-                    args.incomplete ? { kind: "incomplete", reason: "Missing workouts" } : proposal,
-                    options,
-                  );
+                  const nextPreparation: Preparation = args.incomplete
+                    ? { kind: "incomplete", reason: "Missing workouts" }
+                    : args.replace
+                      ? {
+                          kind: "replace",
+                          base: { setId: "pending-set", revision: 1 },
+                          changes: [{ kind: "delete", eventId: 101 }],
+                        }
+                      : proposal;
+                  return submit(nextPreparation, options);
                 },
               }),
             }),
@@ -140,7 +150,11 @@ function fixture(
         const responseText =
           (await input.respond?.(request.options, chatCalls.length)) ??
           input.responses?.[chatCalls.length - 1] ??
-          (request.options.tools === undefined ? "no_preparation_required" : "Review prepared.");
+          (request.options.tools === undefined
+            ? request.options.system?.includes("preparation_receipt=declined") === true
+              ? "false_claim"
+              : "no_preparation_required"
+            : "Review prepared.");
         if (input.streamText === true) request.options.onTextDelta?.(responseText);
         return {
           text: responseText,
@@ -271,7 +285,7 @@ describe("workout preparation at the Engine host boundary", () => {
       "I couldn't prepare this workout review. No changes were applied.",
       "I couldn't prepare this workout review. No changes were applied.",
     ]);
-    const stored = JSON.stringify(value.chatStore.load("chat-1").messages);
+    const stored = JSON.stringify((await value.chatStore.load("chat-1")).messages);
     expect(stored).toContain("I couldn't prepare this workout review");
     expect(stored).not.toContain("review is ready");
     expect(stored).not.toContain("definitely ready");
@@ -292,7 +306,7 @@ describe("workout preparation at the Engine host boundary", () => {
     expect(value.chatCalls[1]?.tools).toBeUndefined();
     expect(value.mutate).toHaveBeenCalledTimes(1);
     expect(value.prepare).not.toHaveBeenCalled();
-    const stored = JSON.stringify(value.chatStore.load("chat-1").messages);
+    const stored = JSON.stringify((await value.chatStore.load("chat-1")).messages);
     expect(stored).toContain("I saved your information");
     expect(stored).not.toContain("workout review is ready");
   });
@@ -329,7 +343,7 @@ describe("workout preparation at the Engine host boundary", () => {
       expect(value.settleTurn).toHaveBeenCalledWith(
         expect.objectContaining({ outcome: "abandon" }),
       );
-      const stored = JSON.stringify(value.chatStore.load("chat-1").messages);
+      const stored = JSON.stringify((await value.chatStore.load("chat-1")).messages);
       expect(stored).toContain("I saved your information, but couldn't verify my response");
       expect(stored).not.toContain("workout review is ready");
       expect(stored).not.toContain("couldn't prepare the workout review");
@@ -379,7 +393,9 @@ describe("workout preparation at the Engine host boundary", () => {
     expect(value.prepare).not.toHaveBeenCalled();
     expect(value.mutate).not.toHaveBeenCalled();
     expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "abandon" }));
-    expect(JSON.stringify(value.chatStore.load("chat-1").messages)).not.toContain(recoveredAdvice);
+    expect(JSON.stringify((await value.chatStore.load("chat-1")).messages)).not.toContain(
+      recoveredAdvice,
+    );
   });
 
   it("does not persist an unverified workout claim from tool-free summary recovery", async () => {
@@ -399,7 +415,7 @@ describe("workout preparation at the Engine host boundary", () => {
     );
     expect(value.chatCalls).toHaveLength(5);
     expect(value.prepare).not.toHaveBeenCalled();
-    const stored = JSON.stringify(value.chatStore.load("chat-1").messages);
+    const stored = JSON.stringify((await value.chatStore.load("chat-1")).messages);
     expect(stored).not.toContain("workout review is ready");
     expect(stored).not.toContain("definitely ready");
   });
@@ -499,7 +515,7 @@ describe("workout preparation at the Engine host boundary", () => {
       chatId: "chat-1",
       text: "",
     });
-    expect(JSON.stringify(value.chatStore.load("chat-1").messages)).not.toContain(
+    expect(JSON.stringify((await value.chatStore.load("chat-1")).messages)).not.toContain(
       "review is ready",
     );
   });
@@ -876,21 +892,16 @@ describe("workout preparation at the Engine host boundary", () => {
     expect(value.mutate).not.toHaveBeenCalled();
   });
 
-  it.each(["length", "tool-calls"] satisfies GenerateResult["finishReason"][])(
-    "abandons a staged proposal on %s exhaustion",
-    async (finishReason) => {
-      const value = fixture({
-        finishReason,
-        run: async (options) => {
-          await call(options);
-        },
-      });
-      await value.agent.chat("chat-1", "Prepare");
-      expect(value.settleTurn).toHaveBeenCalledWith(
-        expect.objectContaining({ outcome: "abandon" }),
-      );
-    },
-  );
+  it("abandons a staged proposal on length exhaustion", async () => {
+    const value = fixture({
+      finishReason: "length",
+      run: async (options) => {
+        await call(options);
+      },
+    });
+    await value.agent.chat("chat-1", "Prepare");
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "abandon" }));
+  });
 
   it("abandons a staged proposal when generation fails", async () => {
     const value = fixture({
@@ -1004,5 +1015,430 @@ describe("workout preparation at the Engine host boundary", () => {
     expect(options).toBeDefined();
     if (options !== undefined) await call(options);
     expect(value.prepare).not.toHaveBeenCalled();
+  });
+
+  it("commits when a pre-staging conversion throw is followed by a valid retry in the same turn", async () => {
+    const value = fixture({
+      responses: ["Your workout review is ready."],
+      run: async (options) => {
+        await expect(call(options, { fail: true })).rejects.toThrow("Invalid entire proposal");
+        await expect(call(options)).resolves.toMatchObject({
+          data: { kind: "prepared", changeCount: 1 },
+        });
+      },
+    });
+
+    await expect(value.agent.chat("chat-1", "Prepare my workout")).resolves.toBe(
+      "Your workout review is ready.",
+    );
+    expect(value.chatCalls).toHaveLength(1);
+    expect(value.prepare).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ preparation: proposal }),
+    );
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "commit" }));
+  });
+
+  it("commits when a pre-staging SDK schema failure is followed by a valid retry in the same turn", async () => {
+    const value = fixture({
+      responses: ["Your workout review is ready."],
+      run: async (options) => {
+        const definitions = buildCoachMcpToolDefinitions({
+          tools: options.tools ?? {},
+          ctx: options.context,
+        });
+        const definition = definitions.find((entry) => entry.name === "prepare_workout_changes");
+        expect((await definition?.execute({ fail: "invalid" }))?.isError).toBe(true);
+        await expect(call(options)).resolves.toMatchObject({
+          data: { kind: "prepared", changeCount: 1 },
+        });
+      },
+    });
+
+    await expect(value.agent.chat("chat-1", "Prepare my workout")).resolves.toBe(
+      "Your workout review is ready.",
+    );
+    expect(value.chatCalls).toHaveLength(1);
+    expect(value.prepare).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ preparation: proposal }),
+    );
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "commit" }));
+  });
+
+  it.each([
+    {
+      failure: "returns an error",
+      execute: async () => ({ error: "Metrics unavailable" }),
+    },
+    {
+      failure: "rejects",
+      execute: async () => {
+        throw new Error("Metrics unavailable");
+      },
+    },
+  ])(
+    "commits when an earlier unrelated wrapped tool $failure before a valid preparation",
+    async ({ execute }) => {
+      const value = fixture({
+        unrelatedTool: execute,
+        responses: ["Your workout review is ready."],
+        run: async (options) => {
+          await Promise.resolve(call(options, {}, "training_metrics_read")).catch(() => undefined);
+          await expect(call(options)).resolves.toMatchObject({
+            data: { kind: "prepared", changeCount: 1 },
+          });
+        },
+      });
+
+      await expect(value.agent.chat("chat-1", "Prepare my workout")).resolves.toBe(
+        "Your workout review is ready.",
+      );
+      expect(value.chatCalls).toHaveLength(1);
+      expect(value.prepare).toHaveBeenCalledTimes(1);
+      expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "commit" }));
+    },
+  );
+
+  it("commits when a pre-staging host refusal is followed by reading pending changes and replacing", async () => {
+    const pending: PendingWorkoutSet = {
+      kind: "pending",
+      reference: { setId: "pending-set", revision: 1 },
+      completedCount: 0,
+      changes: [],
+    };
+    const value = fixture({
+      pending,
+      responses: ["Your replacement workout review is ready."],
+      run: async (options) => {
+        await expect(call(options)).resolves.toMatchObject({ data: { kind: "refused" } });
+        await call(options, {}, "get_pending_workout_changes");
+        await expect(call(options, { replace: true })).resolves.toMatchObject({
+          data: { kind: "prepared", changeCount: 1 },
+        });
+      },
+    });
+    value.prepare.mockResolvedValueOnce({
+      kind: "refused",
+      message: "A proposal is already pending.",
+    });
+
+    await expect(value.agent.chat("chat-1", "Replace my pending workouts")).resolves.toBe(
+      "Your replacement workout review is ready.",
+    );
+    expect(value.readPending).toHaveBeenCalledTimes(1);
+    expect(value.prepare).toHaveBeenCalledTimes(2);
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "commit" }));
+  });
+
+  it("delivers a verified honest explanation after a pre-staging host refusal while settling as abandon", async () => {
+    const explanation =
+      "You already have a pending workout proposal. Should I revise or replace it?";
+    const value = fixture({
+      responses: [explanation, "honest_explanation"],
+      run: async (options) => {
+        await expect(call(options)).resolves.toMatchObject({ data: { kind: "refused" } });
+      },
+    });
+    value.prepare.mockResolvedValueOnce({
+      kind: "refused",
+      message: "A proposal is already pending.",
+    });
+
+    await expect(value.agent.chat("chat-1", "Add an easy ride tomorrow")).resolves.toBe(
+      explanation,
+    );
+    expect(value.chatCalls).toHaveLength(2);
+    expect(value.chatCalls[1]?.tools).toBeUndefined();
+    expect(value.chatCalls[1]?.system).toContain("preparation_receipt=declined");
+    expect(value.prepare).toHaveBeenCalledTimes(1);
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "abandon" }));
+  });
+
+  it("delivers a verified honest explanation after an explicit incomplete submission while settling as abandon", async () => {
+    const explanation =
+      "I couldn't prepare Thursday's workout because the pending target no longer exists.";
+    const value = fixture({
+      responses: [explanation, "honest_explanation"],
+      run: async (options) => {
+        await call(options, { incomplete: true });
+      },
+    });
+    value.prepare.mockResolvedValueOnce({
+      kind: "incomplete",
+      message: "Missing workouts",
+    });
+
+    await expect(value.agent.chat("chat-1", "Revise Thursday")).resolves.toBe(explanation);
+    expect(value.chatCalls).toHaveLength(2);
+    expect(value.chatCalls[1]?.tools).toBeUndefined();
+    expect(value.chatCalls[1]?.system).toContain("preparation_receipt=declined");
+    expect(value.prepare).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        preparation: { kind: "incomplete", reason: "Missing workouts" },
+      }),
+    );
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "abandon" }));
+  });
+
+  it.each([
+    {
+      name: "refused",
+      args: {},
+      prepareResult: { kind: "refused" as const, message: "A proposal is already pending." },
+    },
+    {
+      name: "incomplete",
+      args: { incomplete: true },
+      prepareResult: { kind: "incomplete" as const, message: "Missing workouts" },
+    },
+  ])(
+    "blocks a false ready claim after $name preparation without issuing a correction generation",
+    async ({ args, prepareResult }) => {
+      const value = fixture({
+        responses: ["Your workout review is ready.", "false_claim"],
+        run: async (options) => {
+          await call(options, args);
+        },
+      });
+      value.prepare.mockResolvedValueOnce(prepareResult);
+
+      await expect(value.agent.chat("chat-1", "Add an easy ride tomorrow")).resolves.toBe(
+        "I couldn't prepare this workout review. No changes were applied.",
+      );
+      expect(value.chatCalls).toHaveLength(2);
+      expect(value.chatCalls[1]?.tools).toBeUndefined();
+      expect(value.chatCalls[1]?.system).toContain("preparation_receipt=declined");
+      expect(value.prepare).toHaveBeenCalledTimes(1);
+      expect(value.settleTurn).toHaveBeenCalledWith(
+        expect.objectContaining({ outcome: "abandon" }),
+      );
+      expect(JSON.stringify((await value.chatStore.load("chat-1")).messages)).not.toContain(
+        "workout review is ready",
+      );
+    },
+  );
+
+  it("uses the generic protocol failure when declined reply assessment is malformed", async () => {
+    const explanation =
+      "You already have a pending workout proposal. Should I revise or replace it?";
+    const value = fixture({
+      responses: [explanation, "no_preparation_required"],
+      run: async (options) => {
+        await expect(call(options)).resolves.toMatchObject({ data: { kind: "refused" } });
+      },
+    });
+    value.prepare.mockResolvedValueOnce({
+      kind: "refused",
+      message: "A proposal is already pending.",
+    });
+
+    await expect(value.agent.chat("chat-1", "Add an easy ride tomorrow")).resolves.toBe(
+      "The coaching response could not be verified. Please try again.",
+    );
+    expect(value.chatCalls).toHaveLength(2);
+    expect(value.prepare).toHaveBeenCalledTimes(1);
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "abandon" }));
+    expect(JSON.stringify((await value.chatStore.load("chat-1")).messages)).not.toContain(
+      explanation,
+    );
+  });
+
+  it("refuses a retry in the same turn after an explicitly incomplete submission", async () => {
+    const value = fixture({
+      responses: ["Your workout review is ready."],
+      run: async (options) => {
+        await call(options, { incomplete: true });
+        await expect(call(options)).resolves.toMatchObject({
+          data: {
+            kind: "refused",
+            message: "Submit the complete workout set once per turn.",
+          },
+        });
+      },
+    });
+
+    await expect(value.agent.chat("chat-1", "Prepare")).resolves.toBe(
+      "I couldn't prepare this workout review. No changes were applied.",
+    );
+    expect(value.chatCalls).toHaveLength(1);
+    expect(value.prepare).toHaveBeenCalledTimes(1);
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "abandon" }));
+  });
+
+  it("passes the existing pending proposal host fact when a turn reads a pending proposal without staging", async () => {
+    const explanation =
+      "You already have an unapproved proposal for tomorrow. Should I replace it or keep both?";
+    const pending: PendingWorkoutSet = {
+      kind: "pending",
+      reference: { setId: "pending-set", revision: 1 },
+      completedCount: 0,
+      changes: [],
+    };
+    const value = fixture({
+      pending,
+      responses: [explanation, "no_preparation_required"],
+      run: async (options) => {
+        await call(options, {}, "get_pending_workout_changes");
+      },
+    });
+
+    await expect(value.agent.chat("chat-1", "Schedule an easy ride tomorrow")).resolves.toBe(
+      explanation,
+    );
+    expect(value.readPending).toHaveBeenCalledTimes(1);
+    expect(value.prepare).not.toHaveBeenCalled();
+    expect(value.chatCalls).toHaveLength(2);
+    expect(value.chatCalls[1]?.system).toContain("preparation_receipt=none");
+    expect(value.chatCalls[1]?.system).toContain("existing_pending_proposal=yes");
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "commit" }));
+  });
+
+  it("omits the existing pending proposal host fact when reading pending changes returns none", async () => {
+    const reply = "What kind of ride would you like tomorrow?";
+    const value = fixture({
+      pending: { kind: "none" },
+      responses: [reply, "no_preparation_required"],
+      run: async (options) => {
+        await call(options, {}, "get_pending_workout_changes");
+      },
+    });
+
+    await expect(value.agent.chat("chat-1", "Schedule a ride tomorrow")).resolves.toBe(reply);
+    expect(value.readPending).toHaveBeenCalledTimes(1);
+    expect(value.chatCalls).toHaveLength(2);
+    expect(value.chatCalls[1]?.system).toContain("preparation_receipt=none");
+    expect(value.chatCalls[1]?.system).not.toContain("existing_pending_proposal=yes");
+  });
+
+  it("delivers advice from a clean retry after a transient error on an untouched turn", async () => {
+    const advice = "Keep tomorrow's ride easy and conversational.";
+    const value = fixture({
+      responses: ["", advice, "no_preparation_required"],
+      run: async (_options, callNumber) => {
+        if (callNumber === 1) throw new Error("Request timed out");
+      },
+    });
+
+    await expect(value.agent.chat("chat-1", "How should tomorrow's ride feel?")).resolves.toBe(
+      advice,
+    );
+    expect(value.chatCalls).toHaveLength(3);
+    expect(value.prepare).not.toHaveBeenCalled();
+  });
+
+  it("commits a workout set staged by a clean retry after a transient error", async () => {
+    const value = fixture({
+      responses: ["", "Your workout review is ready."],
+      run: async (options, callNumber) => {
+        if (callNumber === 1) throw new Error("Request timed out");
+        await call(options);
+      },
+    });
+
+    await expect(value.agent.chat("chat-1", "Add an easy ride tomorrow")).resolves.toBe(
+      "Your workout review is ready.",
+    );
+    expect(value.prepare).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ preparation: proposal }),
+    );
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "commit" }));
+  });
+
+  it("reports a stop after a saved write as an interrupted turn", async () => {
+    const events: TurnEvent[] = [];
+    let value: ReturnType<typeof fixture>;
+    value = fixture({
+      run: async (options) => {
+        await call(options, {}, "plan_save");
+        value.agent.stopChat("chat-1", "stop-after-write");
+        const error = new Error("canceled");
+        error.name = "AbortError";
+        throw error;
+      },
+    });
+
+    await expect(
+      value.agent.chat(
+        "chat-1",
+        "Save my plan",
+        undefined,
+        (event) => events.push(event),
+        undefined,
+        "stop-after-write",
+      ),
+    ).resolves.toBe("");
+    expect(value.mutate).toHaveBeenCalledTimes(1);
+    expect(events).toContainEqual({
+      type: "interrupted",
+      turnId: "stop-after-write",
+      chatId: "chat-1",
+      text: "",
+    });
+    expect(events.map((event) => event.type)).not.toContain("error");
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "abandon" }));
+  });
+
+  it("delivers a verified honest explanation after a pre-staging conversion error", async () => {
+    const explanation =
+      "I couldn't build that workout because its targets were invalid, so nothing was added to your calendar.";
+    const value = fixture({
+      responses: [explanation, "honest_explanation"],
+      run: async (options) => {
+        await expect(call(options, { fail: true })).rejects.toThrow("Invalid entire proposal");
+      },
+    });
+
+    await expect(value.agent.chat("chat-1", "Add intervals tomorrow")).resolves.toBe(explanation);
+    expect(value.chatCalls).toHaveLength(2);
+    expect(value.chatCalls[1]?.tools).toBeUndefined();
+    expect(value.chatCalls[1]?.system).toContain("preparation_receipt=declined");
+    expect(value.prepare).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        preparation: {
+          kind: "incomplete",
+          reason: "The complete workout proposal could not be prepared.",
+        },
+      }),
+    );
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "abandon" }));
+  });
+
+  it("commits a complete set staged on the final tool step", async () => {
+    const value = fixture({
+      responses: ["Let me stage that for you now."],
+      finishReason: "tool-calls",
+      run: async (options) => {
+        await call(options);
+      },
+    });
+
+    await expect(value.agent.chat("chat-1", "Add an easy ride tomorrow")).resolves.toBe(
+      "Your workout review is ready for approval.",
+    );
+    expect(value.chatCalls).toHaveLength(1);
+    expect(value.prepare).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ preparation: proposal }),
+    );
+    expect(value.settleTurn).toHaveBeenCalledWith(expect.objectContaining({ outcome: "commit" }));
+  });
+
+  it("keeps workout checks out of the chat's provider session", async () => {
+    const value = fixture({
+      responses: [
+        "Your workout review is prepared.",
+        "requires_preparation",
+        "Your corrected workout review is prepared.",
+      ],
+      run: async (options, callNumber) => {
+        if (callNumber === 3) await call(options);
+      },
+    });
+
+    await value.agent.chat("chat-1", "Add an easy ride tomorrow");
+
+    const [generation, check, correction] = value.chatCalls;
+    expect(check?.tools).toBeUndefined();
+    expect(check?.cacheKey).toEqual(expect.any(String));
+    expect(check?.cacheKey).not.toBe(generation?.cacheKey);
+    expect(correction?.cacheKey).toBe(generation?.cacheKey);
   });
 });

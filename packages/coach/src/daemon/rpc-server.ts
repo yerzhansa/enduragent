@@ -17,6 +17,7 @@ import {
 import {
   ClientHandshakeFrameSchema,
   COACH_RPC_METHOD_REGISTRY,
+  COACH_TIMELINE_RPC_METHOD_NAMES,
   AthleteHomeIdentitySchema,
   CoachOperationProgressNotificationEnvelopeSchema,
   CoachRpcRequestEnvelopeSchema,
@@ -62,6 +63,7 @@ import {
 import { HANDOFF_CAPABILITY_BYTES, type MonotonicTimer } from "./upgrade-fence.js";
 import { serializeBoundaryError } from "./error-boundary.js";
 import { callPlanLibraryMethod, type PlanLibraryOperations } from "./plan-library-rpc.js";
+import { callConversationMethod, type ConversationRpcOperations } from "./conversation-rpc.js";
 import type { DesktopTelegramController } from "../desktop-telegram-controller.js";
 
 const AUTH_TIMEOUT_MS = 1_000;
@@ -305,7 +307,8 @@ export interface CoachRpcServerInput {
     PlanningRequestOperations &
     PlanCreationOperations &
     PlanChangeRpcOperations &
-    PlanLibraryOperations;
+    PlanLibraryOperations &
+    ConversationRpcOperations;
   readonly spend: SpendRpcHandlers;
   readonly selfTestOperations: CoachSelfTestOperations;
   readonly telegram: DesktopTelegramController;
@@ -523,12 +526,7 @@ const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
   "answerCoachDecision",
   "skipCoachDecision",
   "resumeCoachDecision",
-  "resetSession",
-  "hasSession",
-  "getTranscriptPage",
-  "listArchivedConversations",
-  "deleteArchivedConversation",
-  "getArchivedTranscriptPage",
+  ...COACH_TIMELINE_RPC_METHOD_NAMES,
   "getAthleteState",
   "getPlanningReadModel",
   "plan.list",
@@ -550,7 +548,9 @@ const RENDERER_RPC_METHODS = new Set<CoachRpcMethodName>([
   "selfTest",
   "listPlanningRequests",
   "plan_creation.start",
-  "plan_creation.answer",
+  "plan_creation.set",
+  "plan_creation.quick_change",
+  "plan_creation.read_limits",
   "plan_creation.preview",
   "plan_creation.discard",
   "plan_creation.activate",
@@ -1275,45 +1275,17 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
               invocationFailure = { error };
             }
             break;
-          case "getTranscriptPage":
+          case "getTimelinePage":
+          case "getConversationHistory":
+          case "deleteConversationHistory":
+          case "getConversationMigration":
+          case "retryConversationMigration":
+          case "searchTimeline":
+          case "listTimelineDays":
+          case "answerCoachCard":
             try {
-              const request = COACH_RPC_METHOD_REGISTRY.getTranscriptPage.requestSchema.parse(
-                generic.data.params,
-              );
-              result = await input.operations.getTranscriptPage(request);
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "listArchivedConversations":
-            try {
-              const request =
-                COACH_RPC_METHOD_REGISTRY.listArchivedConversations.requestSchema.parse(
-                  generic.data.params,
-                );
-              result = await input.operations.listArchivedConversations(request);
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "deleteArchivedConversation":
-            try {
-              const request =
-                COACH_RPC_METHOD_REGISTRY.deleteArchivedConversation.requestSchema.parse(
-                  generic.data.params,
-                );
-              result = await input.operations.deleteArchivedConversation(request);
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "getArchivedTranscriptPage":
-            try {
-              const request =
-                COACH_RPC_METHOD_REGISTRY.getArchivedTranscriptPage.requestSchema.parse(
-                  generic.data.params,
-                );
-              result = await input.operations.getArchivedTranscriptPage(request);
+              const method = registry.wireName;
+              result = await callConversationMethod(method, generic.data.params, input.operations);
             } catch (error) {
               invocationFailure = { error };
             }
@@ -1803,61 +1775,15 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
             }
             break;
           case "plan_creation.start":
-            try {
-              result = await input.operations["plan_creation.start"](
-                COACH_RPC_METHOD_REGISTRY["plan_creation.start"].requestSchema.parse(
-                  generic.data.params,
-                ),
-              );
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
-          case "plan_creation.answer":
-            try {
-              result = await input.operations["plan_creation.answer"](
-                COACH_RPC_METHOD_REGISTRY["plan_creation.answer"].requestSchema.parse(
-                  generic.data.params,
-                ),
-                (event) => {
-                  if (eventFailure !== undefined) return;
-                  try {
-                    const notification = CoachOperationProgressNotificationEnvelopeSchema.parse({
-                      jsonrpc: "2.0",
-                      method: "coach.operationProgress",
-                      params: {
-                        requestId: generic.data.id,
-                        requestMethod: "plan_creation.answer",
-                        event,
-                      },
-                    });
-                    void enqueueSerialized(state, serializeCoachRpcEnvelope(notification));
-                  } catch (error) {
-                    eventFailure = { error };
-                  }
-                },
-              );
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
+          case "plan_creation.set":
+          case "plan_creation.quick_change":
+          case "plan_creation.read_limits":
           case "plan_creation.preview":
-            try {
-              result = await input.operations["plan_creation.preview"](
-                COACH_RPC_METHOD_REGISTRY["plan_creation.preview"].requestSchema.parse(
-                  generic.data.params,
-                ),
-              );
-            } catch (error) {
-              invocationFailure = { error };
-            }
-            break;
           case "plan_creation.discard":
             try {
-              result = await input.operations["plan_creation.discard"](
-                COACH_RPC_METHOD_REGISTRY["plan_creation.discard"].requestSchema.parse(
-                  generic.data.params,
-                ),
+              const method = registry.wireName;
+              result = await input.operations[method](
+                COACH_RPC_METHOD_REGISTRY[method].requestSchema.parse(generic.data.params) as never,
               );
             } catch (error) {
               invocationFailure = { error };
@@ -1874,7 +1800,6 @@ export function createCoachRpcServer(input: CoachRpcServerInput): CoachRpcServer
               if (
                 error instanceof PlanCreationStoreError &&
                 (error.code === "not-ready" ||
-                  error.code === "commitments-pending" ||
                   error.code === "version-conflict" ||
                   error.code === "command-conflict")
               ) {

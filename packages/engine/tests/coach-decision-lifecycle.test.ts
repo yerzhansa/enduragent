@@ -81,7 +81,9 @@ function setup(language?: EngineHostPorts["language"]) {
       ...(language === undefined ? {} : { language }),
       transcriptWriter: {
         appendCompletedTurn: () => undefined,
-        appendInterruptedTurn: (turn) => interrupted.push(turn),
+        appendInterruptedTurn: (turn) => {
+          interrupted.push(turn);
+        },
       },
       randomId: () => ids.shift() ?? "unused",
       modelTransportDecorator: () => ({ generate }),
@@ -286,7 +288,7 @@ describe("coach decision lifecycle", () => {
     await engine.resumeCoachDecision({ chatId: "chat-3", decisionId: "decision-1" });
 
     expect(generate).toHaveBeenCalledTimes(1);
-    expect(chatStore.load("chat-3").messages.map((message) => message.role)).toEqual([
+    expect((await chatStore.load("chat-3")).messages.map((message) => message.role)).toEqual([
       "user",
       "assistant",
       "tool",

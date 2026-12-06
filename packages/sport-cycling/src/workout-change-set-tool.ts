@@ -17,6 +17,7 @@ import {
 
 const dateSchema = dateKeySchema.refine(isRealDateKey, "Use a real calendar date.");
 const titleSchema = z.string().trim().min(1).max(120);
+const platformStructureSchema = z.record(z.string(), z.json());
 const editPatchSchema = z
   .strictObject({
     date: dateSchema.optional(),
@@ -24,7 +25,7 @@ const editPatchSchema = z
     durationSeconds: z.number().int().positive().optional(),
     description: z.string().max(4000).optional(),
     trainingLoad: z.number().nonnegative().optional(),
-    structure: z.record(z.string(), z.json()).optional(),
+    structure: z.looseObject({}).optional(),
   })
   .refine((patch) => Object.values(patch).some((value) => value !== undefined), {
     message: "At least one workout field must change.",
@@ -169,8 +170,17 @@ function prepareChange(change: z.infer<typeof changeSchema>): PreparedChange {
     }
     case "edit": {
       const structure = change.patch.structure;
-      if (structure === undefined || !looksLikeAuthoredStructure(structure))
-        return { kind: "edit", eventId: change.eventId, patch: change.patch };
+      if (structure === undefined) {
+        const { structure: _structure, ...patch } = change.patch;
+        return { kind: "edit", eventId: change.eventId, patch };
+      }
+      if (!looksLikeAuthoredStructure(structure)) {
+        return {
+          kind: "edit",
+          eventId: change.eventId,
+          patch: { ...change.patch, structure: platformStructureSchema.parse(structure) },
+        };
+      }
       const reviewStructure = intervalsWorkoutStepsSchema.parse(structure);
       const serialized = serializeIntervalsWorkoutSteps(reviewStructure);
       if (!Number.isSafeInteger(serialized.movingTime) || serialized.movingTime <= 0) {
@@ -236,8 +246,9 @@ export const cyclingWorkoutPreparation: WorkoutPreparationCapability = {
   ],
   createTool(submit) {
     const description =
-      "Prepare the entire requested set of calendar additions, edits, and deletions for one athlete review. " +
-      "Submit exactly once per turn, including single workouts. This does not write to the calendar. " +
+      "Prepare the entire requested set of calendar additions, edits, and deletions for one athlete review; replaces intervals_create_workout, intervals_create_strength_workout, intervals_update_workout, and intervals_delete_workout. " +
+      "Stage one successful submission per turn, including single workouts; this does not write to the calendar. " +
+      "If a pre-staging submission fails validation or is refused (e.g. invalid steps or an existing pending proposal), fix the input or read get_pending_workout_changes and retry once, or explain the blocker honestly without claiming a review is ready. " +
       "Use incomplete with a reason when any requested change cannot be prepared; never submit a partial set. " +
       "For pending proposal changes, first read get_pending_workout_changes. Use revise with its base reference and selected item replacements; all other pending items are preserved exactly. " +
       "Preserve unspecified fields in selected items. Keep each item's action kind and existing calendar event ID; use replace for an explicitly requested whole-set replacement. " +

@@ -4,19 +4,26 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createRequire } from "node:module";
 import {
+  AnswerCoachCardRpcResultSchema,
+  ConversationHistoryRpcResultSchema,
+  ConversationMigrationRpcResultSchema,
+  DeleteConversationHistoryRpcResultSchema,
   GetPlanningReadModelRpcResultSchema,
+  GetTimelinePageRpcResultSchema,
   ListPlansResultSchema,
+  ListTimelineDaysRpcResultSchema,
   PlanCloseResultSchema,
   PlanChangePreviewResultSchema,
   PlanChangeApplyRpcResultSchema,
   PlanCalendarRpcResultSchema,
+  SearchTimelineRpcResultSchema,
   type PlanCalendarRpcService,
 } from "@enduragent/coach-contract";
 import type {
   CoachEngine,
   CoachOperations,
+  CoachTimelineOperations,
   SpendOperations,
   OperationProgressEvent,
   PlanCreationOperations,
@@ -35,6 +42,7 @@ import { DESKTOP_RENDERER_URL } from "../../src/main/constants.js";
 import { BACKGROUND_AT_LOGIN_PREFERENCE_DIRECTORY_NAME } from "../../src/main/login-item.js";
 import { SESSION_TIMEZONE_PIN_FILE_NAME } from "../../src/main/session-timezone-contract.js";
 import { desktopFixtureLaunchArgs } from "./desktop-fixture-launch-args.js";
+import { resolveElectronBinary } from "../../scripts/electron-binary.js";
 
 export interface DesktopFixtureScript {
   readonly onRequest: (request: unknown) => readonly string[] | Promise<readonly string[]>;
@@ -86,7 +94,6 @@ interface ScriptRequest {
   readonly params: unknown;
 }
 
-const require = createRequire(import.meta.url);
 const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const DESKTOP_FIXTURE_LAUNCH_TIMEOUT_MS = 45_000;
 const disabledTelegramSnapshot: TelegramControlSnapshot = {
@@ -415,6 +422,7 @@ export async function launchDesktopFixture(input: {
     },
   };
   const operations: CoachOperations &
+    CoachTimelineOperations &
     PlanningReadOperations &
     PlanningRequestOperations &
     PlanCreationOperations &
@@ -435,25 +443,45 @@ export async function launchDesktopFixture(input: {
         ReturnType<NonNullable<CoachOperations["getSetupStatus"]>>
       >;
     },
-    async getTranscriptPage(request) {
-      return finalFrame(await invoke("getTranscriptPage", request)) as Awaited<
-        ReturnType<CoachOperations["getTranscriptPage"]>
-      >;
+    async getTimelinePage(request) {
+      return GetTimelinePageRpcResultSchema.parse(
+        finalFrame(await invoke("getTimelinePage", request)),
+      );
     },
-    async listArchivedConversations(request) {
-      return finalFrame(await invoke("listArchivedConversations", request)) as Awaited<
-        ReturnType<CoachOperations["listArchivedConversations"]>
-      >;
+    async getConversationHistory(request) {
+      return ConversationHistoryRpcResultSchema.parse(
+        finalFrame(await invoke("getConversationHistory", request)),
+      );
     },
-    async getArchivedTranscriptPage(request) {
-      return finalFrame(await invoke("getArchivedTranscriptPage", request)) as Awaited<
-        ReturnType<CoachOperations["getArchivedTranscriptPage"]>
-      >;
+    async deleteConversationHistory(request) {
+      return DeleteConversationHistoryRpcResultSchema.parse(
+        finalFrame(await invoke("deleteConversationHistory", request)),
+      );
     },
-    async deleteArchivedConversation(request) {
-      return finalFrame(await invoke("deleteArchivedConversation", request)) as Awaited<
-        ReturnType<CoachOperations["deleteArchivedConversation"]>
-      >;
+    async getConversationMigration(request) {
+      return ConversationMigrationRpcResultSchema.parse(
+        finalFrame(await invoke("getConversationMigration", request)),
+      );
+    },
+    async retryConversationMigration(request) {
+      return ConversationMigrationRpcResultSchema.parse(
+        finalFrame(await invoke("retryConversationMigration", request)),
+      );
+    },
+    async searchTimeline(request) {
+      return SearchTimelineRpcResultSchema.parse(
+        finalFrame(await invoke("searchTimeline", request)),
+      );
+    },
+    async listTimelineDays(request) {
+      return ListTimelineDaysRpcResultSchema.parse(
+        finalFrame(await invoke("listTimelineDays", request)),
+      );
+    },
+    async answerCoachCard(request) {
+      return AnswerCoachCardRpcResultSchema.parse(
+        finalFrame(await invoke("answerCoachCard", request)),
+      );
     },
     async configureRuntime(request) {
       return finalFrame(await invoke("configureRuntime", request)) as Awaited<
@@ -600,14 +628,20 @@ export async function launchDesktopFixture(input: {
         ReturnType<PlanCreationOperations["plan_creation.start"]>
       >;
     },
-    async "plan_creation.answer"(request, onEvent) {
-      return (await scriptedStream(
-        input.script,
-        "plan_creation.answer",
-        request,
-        onEvent,
-        0,
-      )) as Awaited<ReturnType<PlanCreationOperations["plan_creation.answer"]>>;
+    async "plan_creation.set"(request) {
+      return finalFrame(await invoke("plan_creation.set", request)) as Awaited<
+        ReturnType<PlanCreationOperations["plan_creation.set"]>
+      >;
+    },
+    async "plan_creation.quick_change"(request) {
+      return finalFrame(await invoke("plan_creation.quick_change", request)) as Awaited<
+        ReturnType<PlanCreationOperations["plan_creation.quick_change"]>
+      >;
+    },
+    async "plan_creation.read_limits"(request) {
+      return finalFrame(await invoke("plan_creation.read_limits", request)) as Awaited<
+        ReturnType<PlanCreationOperations["plan_creation.read_limits"]>
+      >;
     },
     async "plan_creation.preview"(request) {
       return finalFrame(await invoke("plan_creation.preview", request)) as Awaited<
@@ -666,7 +700,7 @@ export async function launchDesktopFixture(input: {
   });
   const executable =
     input.applicationBundle === undefined
-      ? (input.executable ?? (require("electron") as string))
+      ? (input.executable ?? resolveElectronBinary())
       : "/usr/bin/open";
   const applicationArgs =
     input.applicationBundle === undefined

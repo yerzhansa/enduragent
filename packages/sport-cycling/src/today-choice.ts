@@ -1,9 +1,5 @@
-import {
-  isHardKind,
-  rulesFor,
-  type CreationDraft,
-  type CreationDraftInput,
-} from "./creation-draft-builder.js";
+import { isHardKind, type CreationDraft } from "./creation-draft-builder.js";
+import { rulesFor, type CreationLimits } from "./creation-limits.js";
 
 type Workout = CreationDraft["weeks"][number]["workouts"][number];
 
@@ -17,7 +13,7 @@ export interface TodayChoice {
 export function readTodayChoice(input: {
   draft: CreationDraft;
   todayDateKey: number;
-  answers: Pick<CreationDraftInput["answers"], "availability" | "restriction" | "commitments">;
+  answers: CreationLimits;
   completedWorkoutIds?: ReadonlySet<string>;
   occupiedByClosedPlan?: boolean;
 }): TodayChoice | null {

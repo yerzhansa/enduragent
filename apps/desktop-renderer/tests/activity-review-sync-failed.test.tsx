@@ -170,7 +170,7 @@ describe("Sync failed on Activity review", () => {
 
 describe("pasted API key notice on Activity review", () => {
   const NOTICE =
-    "Sync is paused: pasted API keys no longer work. Sign in with Intervals.icu to keep syncing. Your rides and reviews stay here.";
+    "Pasted API keys no longer work. Sign in with Intervals.icu to keep syncing; your rides and reviews stay here.";
   const NOT_IN_USE = {
     ...toManualSyncViewState({
       status: "failed",

@@ -280,12 +280,12 @@ test.describe("The race page", () => {
     try {
       if (race === undefined) throw new TypeError("No race was seeded");
       await openActivityReview(scenario);
-      const card = scenario.page.getByRole("region", { name: "Plan Workout match" });
+      const card = scenario.page.getByRole("region", { name: "Planned workout match" });
       const weekday = writtenDay(race.dateKey, { weekday: "long" });
       await expect(card).toContainText(`Is this ${weekday}’s ${race.name}?`);
       const day = writtenDay(race.dateKey, { weekday: "short", day: "numeric" }).replace(",", "");
       await expect(card, "the race-day match card shows the placeholder length").toContainText(
-        `Plan Workout · ${day} · Event${race.name}Race day`,
+        `Planned workout · ${day} · Event${race.name}Race day`,
         { ignoreCase: true },
       );
       await expect(card).not.toContainText("1h 0m");

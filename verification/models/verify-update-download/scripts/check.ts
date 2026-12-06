@@ -1,16 +1,16 @@
 // Model-checks the desktop auto-update and download state machines against
 // the current TypeScript source files with TLC 1.7.4.
 //
-//   node .agents/skills/verify-update-download/scripts/check.ts
-//   node .agents/skills/verify-update-download/scripts/check.ts --trace <Rule>
-//   node .agents/skills/verify-update-download/scripts/check.ts --keep <Dir>
-//   node .agents/skills/verify-update-download/scripts/check.ts --confirm
+//   node verification/models/verify-update-download/scripts/check.ts
+//   node verification/models/verify-update-download/scripts/check.ts --trace <Rule>
+//   node verification/models/verify-update-download/scripts/check.ts --keep <Dir>
+//   node verification/models/verify-update-download/scripts/check.ts --confirm
 //
 // Exit 0: every rule matches the code's extracted facts and all fixed/control checks pass.
 // Exit 1: a guarded rule broke, an open finding unexpectedly held, all-fixed broke,
 //         a witness or mutant did not fail, or TLC hit a model error.
 // Exit 2: Java or TLC is missing.
-// Exit 3: covered code changed since the sync commit (see SKILL.md).
+// Exit 3: covered code changed since the sync commit (see references/coverage.json).
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -396,12 +396,6 @@ try {
 }
 
 const problems: string[] = [];
-const skill = readFileSync(join(skillRoot, "SKILL.md"), "utf8");
-if (!options.confirm && !skill.includes(coverage.syncCommit)) {
-  problems.push(
-    `SKILL.md does not name the sync commit ${coverage.syncCommit} from references/coverage.json.`,
-  );
-}
 const committedCfg = readFileSync(join(modelDir, "UpdateDownload.cfg"), "utf8");
 const cfgDrift = FLAGS.filter(
   (flag) => !committedCfg.includes(`${flag.name} = ${flags[flag.name] ? "TRUE" : "FALSE"}`),
@@ -620,9 +614,7 @@ if (options.confirm) {
       .status === 0;
   coverage.syncCommit = git("rev-parse", "--short=8", sameAsMain ? base : "HEAD");
   writeFileSync(coveragePath, `${JSON.stringify(coverage, null, 2)}\n`);
-  console.log(
-    `Recorded fingerprints at ${coverage.syncCommit}. Update SKILL.md sync commit if changed.`,
-  );
+  console.log(`Recorded fingerprints at ${coverage.syncCommit} in references/coverage.json.`);
   process.exit(0);
 }
 
