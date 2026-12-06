@@ -375,6 +375,45 @@ describe("Life happened on today's workout", () => {
     });
   });
 
+  it("offers nothing once a ride for today synced before any tap", async () => {
+    const test = await harness();
+    const sent = await sentToday(test);
+    await rideToday(test);
+    expect((await read(test)).lifeHappened).toBeNull();
+    expect(await tap(test, sent, "cant-ride")).toEqual({
+      status: "refused",
+      reason: "life-happened-unavailable",
+    });
+    expect((await todayRows(test, sent.planId)).map((row) => row.durationS)).toEqual([5100]);
+  });
+
+  it("refuses a tap's intervals.icu confirm approved after today's ride synced", async () => {
+    const test = await harness();
+    const sent = await sentToday(test);
+    test.calendar.editByAthlete(sent.event.id, { durationS: 5_400 });
+    await test.drain.kick();
+    const before = await version(test, sent.planId);
+    expect(await tap(test, sent, "cant-ride")).toMatchObject({ status: "life-happened-confirm" });
+    const pending = (await listed(test)).find((change) => change.status === "pending");
+    await rideToday(test);
+    expect(
+      await test.calendarOperations["plan.calendar"]({
+        action: "approve-change",
+        planId: sent.planId,
+        changeId: pending?.changeId ?? "",
+        expectedVersion: before,
+        choice: "replace-edits",
+        shown: (pending?.diff ?? []).flatMap((row) =>
+          row.keptEdit === undefined
+            ? []
+            : [{ planWorkoutId: row.keptEdit.planWorkoutId, basis: row.keptEdit.basis }],
+        ),
+      }),
+    ).toEqual({ status: "change-updated" });
+    expect(await version(test, sent.planId)).toBe(before);
+    expect((await todayRows(test, sent.planId)).map((row) => row.durationS)).toEqual([5100]);
+  });
+
   it("asks first before replacing an edit the athlete kept, then writes once on approval", async () => {
     const test = await harness();
     const sent = await sentToday(test);
