@@ -226,6 +226,7 @@ export function createTranscriptHydrator(input: {
   let disposed = false;
   let generation = 0;
   let task: Promise<void> | undefined;
+  let polling = false;
   let failedRequest: PageRequest | undefined;
   let newerReachedEnd = true;
 
@@ -301,12 +302,19 @@ export function createTranscriptHydrator(input: {
     const quiet = request.mode === "newer";
     if (!quiet) publish({ ...snapshot, status: "loading", change: "none" }, false);
     const current = (): boolean => !disposed && loadGeneration === generation;
-    const pending = (async () => {
+    let pending: Promise<void> | undefined;
+    const release = (): void => {
+      if (task !== pending) return;
+      task = undefined;
+      polling = false;
+    };
+    pending = (async () => {
       let failureRequest = request;
       try {
         const page = await input.readPage({ anchor: request.anchor, limit: TIMELINE_PAGE_LIMIT });
         if (!current()) return;
         if (page.status === "page") {
+          release();
           applyPage(page, request.mode);
           return;
         }
@@ -317,19 +325,20 @@ export function createTranscriptHydrator(input: {
         failureRequest = LATEST;
         const newest = await input.readPage({ anchor: LATEST.anchor, limit: TIMELINE_PAGE_LIMIT });
         if (!current()) return;
+        release();
         if (newest.status === "restart-required") {
           fail(LATEST);
           return;
         }
         applyPage(newest, "initial");
       } catch {
+        release();
         if (current() && !(quiet && failureRequest === request)) fail(failureRequest);
       }
     })();
     task = pending;
-    void pending.finally(() => {
-      if (task === pending) task = undefined;
-    });
+    polling = quiet;
+    void pending.finally(release);
     return pending;
   };
 
@@ -338,10 +347,17 @@ export function createTranscriptHydrator(input: {
       if (snapshot.status !== "idle") return task ?? Promise.resolve();
       return load(LATEST);
     },
-    loadEarlier() {
+    async loadEarlier() {
+      const startGeneration = generation;
+      while (task !== undefined && polling) await task;
       const oldest = snapshot.items[0];
-      if (snapshot.status === "failed" || snapshot.reachedStart || oldest === undefined) {
-        return Promise.resolve();
+      if (
+        generation !== startGeneration ||
+        snapshot.status === "failed" ||
+        snapshot.reachedStart ||
+        oldest === undefined
+      ) {
+        return;
       }
       return load({ anchor: { kind: "before", seq: oldest.seq }, mode: "earlier" });
     },

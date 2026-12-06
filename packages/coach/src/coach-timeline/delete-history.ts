@@ -66,20 +66,27 @@ function decisionIdOf(entry: CoachTimelineEntry): string {
   return (JSON.parse(entry.displayJson) as { readonly decisionId: string }).decisionId;
 }
 
-async function cutBeforeSplitDecisions(
+function cardIdOf(entry: CoachTimelineEntry): string {
+  return (JSON.parse(entry.displayJson) as { readonly cardId: string }).cardId;
+}
+
+async function cutBeforeSplitPairs(
   repository: CoachTimelineRepository,
   cutoffMs: number,
 ): Promise<number> {
   const settling = await repository.readEntriesFrom(1, DECISION_SETTLING_KINDS);
+  const receipts = await repository.readEntriesFrom(1, ["card-resolved"]);
   let cut = cutoffMs;
   for (;;) {
-    const kept = settling.filter((entry) => entry.occurredAtMs >= cut);
-    const requests = await repository.readEntriesById(
-      kept.map((entry) => decisionEntryId(decisionIdOf(entry), "requested")),
-    );
-    const split = requests.filter((request) => request.occurredAtMs < cut);
+    const kept = (entries: readonly CoachTimelineEntry[]) =>
+      entries.filter((entry) => entry.occurredAtMs >= cut);
+    const openers = await repository.readEntriesById([
+      ...kept(settling).map((entry) => decisionEntryId(decisionIdOf(entry), "requested")),
+      ...kept(receipts).map(cardIdOf),
+    ]);
+    const split = openers.filter((opener) => opener.occurredAtMs < cut);
     if (split.length === 0) return cut;
-    cut = Math.min(...split.map((request) => request.occurredAtMs));
+    cut = Math.min(...split.map((opener) => opener.occurredAtMs));
   }
 }
 
@@ -163,9 +170,10 @@ export async function deleteConversationHistory(
   if (deps.turnRunning()) return BUSY;
   return deps.withLock(async () => {
     if ((await deps.queuedMessages()) > 0) return BUSY;
+    await finishUnfinishedErasure(deps);
     const nowMs = deps.now();
     const erasure = await deps.repository.recordErasure({
-      beforeMs: await cutBeforeSplitDecisions(
+      beforeMs: await cutBeforeSplitPairs(
         deps.repository,
         erasureCutoffMs(scope, nowMs, deps.timezone()),
       ),
@@ -177,8 +185,8 @@ export async function deleteConversationHistory(
   });
 }
 
-async function unfinishedErasure(
-  deps: DeleteHistoryDependencies,
+export async function unfinishedErasure(
+  deps: Pick<DeleteHistoryDependencies, "repository" | "root" | "platform">,
 ): Promise<CoachTimelineErasure | undefined> {
   const pending = await deps.repository.readPendingErasure();
   if (pending !== undefined) return pending;

@@ -128,6 +128,7 @@ export interface ContinuousCoachInput {
   readonly clock: Clock;
   readonly provider: StubProvider;
   readonly debounceMs?: number;
+  readonly eraseRetryMs?: number;
   readonly athleteData?: AthleteDataReaderPort;
   readonly chatAttachments?: ChatAttachmentTurnPort;
   readonly logger?: Pick<SubsystemLogger, "debug" | "warn">;
@@ -153,6 +154,7 @@ export async function openContinuousCoach(input: ContinuousCoachInput): Promise<
     timezone: () => "UTC",
     now,
     compactionDebounceMs: input.debounceMs,
+    eraseRetryMs: input.eraseRetryMs,
     logger: input.logger ?? { debug: () => undefined, warn: () => undefined },
     withChatStore: (work) => work(jsonl),
     planningCleanup: () => input.planningCleanup ?? (async () => undefined),

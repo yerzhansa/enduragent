@@ -48,7 +48,7 @@ function deferred(): { readonly promise: Promise<void>; readonly fire: () => voi
 
 async function open(
   provider: StubProvider,
-  options: Pick<ContinuousCoachInput, "logger" | "planningCleanup"> = {},
+  options: Pick<ContinuousCoachInput, "logger" | "planningCleanup" | "debounceMs"> = {},
 ) {
   const root = tempRoot(cleanups);
   const clock: Clock = { ms: FIRST_DAY_MS };
@@ -118,30 +118,15 @@ describe("desktop timeline compaction wiring", () => {
     expect(provider.calls("compact")).toHaveLength(0);
   });
 
-  it("Try again finishes an interrupted erase only after a running job stops", async () => {
+  it("Try again finishes an interrupted erase with no compaction job in between", async () => {
     const provider = new StubProvider();
-    const flushing = deferred();
-    const releaseFlush = deferred();
-    const cleanupStarted = deferred();
-    const order: string[] = [];
-    provider.answers.flush = async () => {
-      flushing.fire();
-      await releaseFlush.promise;
-      order.push("flush finished");
-      return "Nothing new to save.";
-    };
     let interrupting = false;
-    let compactionRequested: () => void = () => undefined;
     const { clock, coach } = await open(provider, {
+      debounceMs: 0,
       planningCleanup: async () => {
-        if (interrupting) {
-          interrupting = false;
-          throw new Error("erase interrupted");
-        }
-        order.push("cleanup started");
-        cleanupStarted.fire();
-        compactionRequested();
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        if (!interrupting) return;
+        interrupting = false;
+        throw new Error("erase interrupted");
       },
     });
     await seedTurns(coach, clock, syntheticTurns(80, "early"), "early");
@@ -149,17 +134,16 @@ describe("desktop timeline compaction wiring", () => {
     await expect(
       coach.timeline.operations.deleteConversationHistory({ scope: "everything" }),
     ).rejects.toThrow("erase interrupted");
-    compactionRequested = () => coach.timeline.compaction.request();
     coach.timeline.compaction.request();
-    await flushing.promise;
+    await new Promise((resolve) => setTimeout(resolve, 50));
 
-    const retrying = coach.timeline.operations.retryConversationMigration({});
-    await Promise.race([cleanupStarted.promise, new Promise((resolve) => setTimeout(resolve, 50))]);
-    releaseFlush.fire();
-    await expect(retrying).resolves.toEqual({ schemaVersion: 1, status: "empty" });
+    await expect(coach.timeline.operations.retryConversationMigration({})).resolves.toEqual({
+      schemaVersion: 1,
+      status: "empty",
+    });
+    await coach.timeline.compaction.settled();
 
-    expect(order).toEqual(["flush finished", "cleanup started"]);
-    expect(provider.calls("flush")).toHaveLength(1);
+    expect(provider.calls("flush")).toHaveLength(0);
     expect(provider.calls("compact")).toHaveLength(0);
     expect(
       await coach.timeline.operations.getTimelinePage({ anchor: { kind: "latest" }, limit: 50 }),
@@ -216,7 +200,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic migration failure'); END`);
       },
     });
     postCard = () => coach.timeline.cards.post(cardId, MORNING);
-    hasCard = () => coach.timeline.cards.has(cardId);
+    hasCard = async () => (await coach.repository.readEntriesById([cardId])).length > 0;
 
     await expect(
       coach.timeline.operations.deleteConversationHistory({ scope: "everything" }),
@@ -246,7 +230,7 @@ BEGIN SELECT RAISE(ABORT, 'Synthetic migration failure'); END`);
       },
     });
     postCard = () => coach.timeline.cards.post(cardId, MORNING);
-    hasCard = () => coach.timeline.cards.has(cardId);
+    hasCard = async () => (await coach.repository.readEntriesById([cardId])).length > 0;
     await seedTurns(coach, clock, syntheticTurns(3, "early"), "early");
     interrupting = true;
     await expect(

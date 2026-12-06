@@ -16,9 +16,10 @@ import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
 import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
 import { createMemoryPlanCalendar } from "../../../apps/desktop/tests/helpers/plan-calendar-fake.js";
 import { createFakeRideFiles } from "../../../apps/desktop/tests/helpers/ride-file-fake.js";
-import { createCoachCards } from "../src/coach-timeline/cards.js";
+import { createCoachCards, type CoachCards } from "../src/coach-timeline/cards.js";
 import { SqliteConversationStore } from "../src/coach-timeline/sqlite-conversation-store.js";
 import { createPlanCalendarOperations } from "../src/plan-calendar-operations.js";
+import { createProactiveCards } from "../src/proactive-cards/wiring.js";
 import type { RideVerdictModel } from "../src/plan-calendar-review.js";
 import { reviewRideExternal, seedReviewRide } from "./helpers/review-ride.js";
 import { NO_PLAN_CHANGES } from "./helpers/no-plan-changes.js";
@@ -59,7 +60,10 @@ interface Pending {
   reject(error: Error): void;
 }
 
-async function harness(workouts: readonly PlanWorkoutRecord[] = [planWorkout(1, MONDAY)]) {
+async function harness(
+  workouts: readonly PlanWorkoutRecord[] = [planWorkout(1, MONDAY)],
+  options: { readonly refusePosts?: boolean } = {},
+) {
   const store = openSqliteStorage(":memory:");
   await runMigrations(store, MIGRATIONS);
   onTestFinished(async () => {
@@ -82,7 +86,21 @@ async function harness(workouts: readonly PlanWorkoutRecord[] = [planWorkout(1, 
     timezone: () => "UTC",
     now: () => NOW_MS,
   });
-  const cards = createCoachCards({ conversation, store, timezone: () => "UTC", now: () => NOW_MS });
+  const timelineCards = createCoachCards({
+    conversation,
+    store,
+    timezone: () => "UTC",
+    now: () => NOW_MS,
+  });
+  let refusing = options.refusePosts === true;
+  const refusedPosts: string[] = [];
+  const cards: CoachCards = {
+    ...timelineCards,
+    post: async (cardId, card) => {
+      if (!refusing) return timelineCards.post(cardId, card);
+      refusedPosts.push(cardId);
+    },
+  };
   let sequence = 500;
   const rideFiles = createFakeRideFiles();
   const operations = createPlanCalendarOperations({
@@ -143,11 +161,16 @@ async function harness(workouts: readonly PlanWorkoutRecord[] = [planWorkout(1, 
     store,
     pending,
     cards,
+    refusedPosts,
+    acceptPosts: () => {
+      refusing = false;
+    },
     rideFiles,
     call,
     verdictOf,
     cardEntries,
     afterSync: () => operations.afterSync(),
+    postKept: () => operations.postKept(),
     ride: (index: number, dateKey: number, dated = false) =>
       seedReviewRide(store, rideKey(index), dateKey, { watts: 181, heartRate: 142, dated }),
     match: (index: number, planWorkout: number, dateKey: number, decision: "suggested") =>
@@ -176,6 +199,39 @@ type Harness = Awaited<ReturnType<typeof harness>>;
 
 async function posted(h: Harness, index: number): Promise<boolean> {
   return h.cards.has(rideDebriefCardId(rideKey(index)));
+}
+
+async function startProactiveCards(h: Awaited<ReturnType<typeof harness>>): Promise<void> {
+  const proactive = createProactiveCards({
+    store: h.store,
+    cards: h.cards,
+    identity: {
+      deviceId: async () => "debrief-test-device",
+      newUlid: () => `${"0".repeat(25)}U`,
+      hlcStamp: () => ({ physicalMs: NOW_MS, counter: 0 }),
+    },
+    coachText: {
+      available: () => false,
+      writeMorningCheck: async () => "unused",
+      writeWeekReview: async () => "unused",
+    },
+    credentialRejected: () => false,
+    todayDateKey: () => TODAY,
+    dateKeyOfMs: () => TODAY,
+    now: () => NOW_MS,
+    timezone: () => "UTC",
+    rideDebriefs: { afterSync: async () => undefined, postKept: () => h.postKept() },
+    enabled: true,
+    closing: () => false,
+    scheduler: {
+      nowEpochMs: () => NOW_MS,
+      setTimeout: (() => ({ unref: () => undefined })) as unknown as typeof setTimeout,
+      clearTimeout: () => undefined,
+    },
+  });
+  onTestFinished(() => proactive.close());
+  proactive.start();
+  await proactive.settled();
 }
 
 describe("the ride debrief card", () => {
@@ -298,6 +354,53 @@ describe("the ride debrief card", () => {
       { activity_id: rideKey(2), local_day: "1998-01-14" },
       { activity_id: rideKey(3), local_day: "1998-01-14" },
     ]);
+  });
+
+  it("posts a kept debrief whose card was refused once a later sync runs, without writing the verdict again (G1)", async () => {
+    const h = await harness(undefined, { refusePosts: true });
+    await h.ride(1, TODAY);
+    await h.afterSync();
+    await vi.waitFor(() => expect(h.pending).toHaveLength(1));
+    h.pending[0]?.resolve("Steady from start to finish.");
+    await vi.waitFor(() => expect(h.refusedPosts).toEqual([rideDebriefCardId(rideKey(1))]));
+    expect(await h.verdictOf(rideKey(1))).toBe("kept");
+
+    h.acceptPosts();
+    await h.afterSync();
+
+    expect({ writes: h.pending.length, posted: await posted(h, 1) }).toEqual({
+      writes: 1,
+      posted: true,
+    });
+  });
+
+  it("posts a kept debrief the move held back as soon as proactive cards start (G1)", async () => {
+    const h = await harness(undefined, { refusePosts: true });
+    await h.ride(1, TODAY);
+    await h.afterSync();
+    await vi.waitFor(() => expect(h.pending).toHaveLength(1));
+    h.pending[0]?.resolve("Steady from start to finish.");
+    await vi.waitFor(() => expect(h.refusedPosts).toEqual([rideDebriefCardId(rideKey(1))]));
+
+    h.acceptPosts();
+    await startProactiveCards(h);
+
+    expect({ writes: h.pending.length, posted: await posted(h, 1) }).toEqual({
+      writes: 1,
+      posted: true,
+    });
+  });
+
+  it("writes no verdict when proactive cards start, for a ride that has none yet (G1)", async () => {
+    const h = await harness();
+    await h.ride(1, TODAY);
+
+    await startProactiveCards(h);
+
+    expect({ writes: h.pending.length, posted: await posted(h, 1) }).toEqual({
+      writes: 0,
+      posted: false,
+    });
   });
 
   it("posts no card when the verdict fails, and a later sync does not try again", async () => {

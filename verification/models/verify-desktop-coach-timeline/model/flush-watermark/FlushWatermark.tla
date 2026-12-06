@@ -1,0 +1,375 @@
+---------------------------- MODULE FlushWatermark ----------------------------
+(*
+ * ADR-0093 memory flush watermark (coach_context_state.flushed_through_seq):
+ * the background compaction job's memory flush, interleaved with a live turn
+ * that aborts it, provider errors, the daily maintenance budget, Delete
+ * history, and daemon restarts at any step.
+ *
+ * One step is the synchronous code between two awaits. A memory write is the
+ * memory_write or ledger_append tool inside runMemoryFlush; the flush can make
+ * more model calls after its first write.
+ *
+ * Mirrors:
+ *   packages/engine/src/agent/compaction-job.ts
+ *     runCompactionJob, flushThrough, chargedFlush, summarizeRange
+ *   packages/engine/src/agent/memory-flush.ts
+ *     runMemoryFlush (onWrite inside the write tools)
+ *   packages/engine/src/agent/compaction-scheduler.ts
+ *     turnStarted (abort), fire (no job while a turn runs)
+ *   packages/engine/src/agent/coach-agent.ts
+ *     flushHandled = conversation !== undefined (no in-RAM flush for the desktop)
+ *   packages/engine/src/agent/chat-memory-flusher.ts
+ *     ChatMemoryFlusher (the in-RAM flusher the desktop must not use)
+ *   packages/coach/src/coach-timeline/conversation-router.ts
+ *     loadUnflushedResetArchive returns null for "desktop"
+ *   packages/coach/src/coach-timeline/context-port.ts
+ *     read, readFlushWindow (legacyFlushedThrough), advanceFlushWatermark
+ *   packages/coach/src/coach-timeline/import-plan.ts
+ *     flushedThroughIndex (the flush-pending segment)
+ *   packages/kernel/src/coach-timeline/repository.ts
+ *     advanceFlushWatermark (only forward), erase (raises the watermark)
+ *
+ * Variables are records: db survives a restart, run does not, bad has one flag
+ * per rule, saw one flag per witness.
+ *
+ * Two starting timelines, both from the move into SQLite:
+ *   "firstTry": the move worked at the first start. seq 1 is the old segment
+ *     whose reset flush never ran (.flush-pending), seq 2 its legacy boundary,
+ *     seq 3 the current segment (model_json, origin). The watermark is 0.
+ *   "retryAfterLive": the move failed, a live turn was written (seq 1, origin),
+ *     then Try again appended the legacy history after it without model lines:
+ *     seq 2 an old segment the legacy chat flushed, seq 3 its boundary, seq 4
+ *     the legacy current segment, which no flush has seen. The watermark is 0.
+ * Live turns append model entries after these.
+ *)
+EXTENDS Naturals, FiniteSets
+
+CONSTANTS
+  FailedFlushAfterWriteAdvancesWatermark,  \* Holding guard (TRUE in current code)
+  FlushFailureWithoutWriteKeepsWatermark,  \* Holding guard (TRUE in current code)
+  ExhaustedBudgetKeepsWatermark,           \* Holding guard (TRUE in current code)
+  FlushWindowStartsAtWatermark,            \* Holding guard (TRUE in current code)
+  FlushWindowSkipsLegacyFlushed,           \* Holding guard (TRUE in current code)
+  DesktopTurnsSkipInRamFlusher,            \* Holding guard (TRUE in current code)
+  WatermarkMovesAtFirstWrite,              \* Fixed TL-3 guard (TRUE in current code)
+  EraseKeepsUnflushedWindow                \* Finding TL-4 (FALSE in current code)
+
+MaxSeq == 6
+Seqs == 1..MaxSeq
+MaxTurns == 2
+MaxRestarts == 1
+MaxTime == MaxSeq + 5
+
+\* Entry kinds. "pending", "legacyDone" and "migratedCur" are migrated entries
+\* with model_json = NULL; "model" has model_json.
+Kinds == {"none", "pending", "legacyDone", "boundary", "migratedCur", "model", "erased"}
+NeedsFlush == {"pending", "migratedCur", "model"}
+
+Max(a, b) == IF a >= b THEN a ELSE b
+MaxOf(S) == CHOOSE x \in S : \A y \in S : y <= x
+MinOf(S) == CHOOSE x \in S : \A y \in S : x <= y
+
+VARIABLES db, run, bad, saw
+
+vars == <<db, run, bad, saw>>
+
+FreshRun == [
+  job |-> "idle",      \* "idle" | "flushing" | "wrote" | "summarizing"
+  lo |-> 0,            \* window is (lo, cut]
+  cut |-> 0,
+  aborted |-> FALSE,
+  turn |-> "idle",     \* "idle" | "running"
+  ramFlushed |-> FALSE]
+
+Entry(kind, migrated, time) == [kind |-> kind, migrated |-> migrated, time |-> time]
+Empty == Entry("none", FALSE, 0)
+
+FirstTry ==
+  [s \in Seqs |-> CASE s = 1 -> Entry("pending", TRUE, 1)
+                    [] s = 2 -> Entry("boundary", TRUE, 2)
+                    [] s = 3 -> Entry("model", TRUE, 3)
+                    [] OTHER -> Empty]
+
+RetryAfterLive ==
+  [s \in Seqs |-> CASE s = 1 -> Entry("model", FALSE, 4)
+                    [] s = 2 -> Entry("legacyDone", TRUE, 1)
+                    [] s = 3 -> Entry("boundary", TRUE, 2)
+                    [] s = 4 -> Entry("migratedCur", TRUE, 3)
+                    [] OTHER -> Empty]
+
+\* Memory state of each entry: how flushes took it to memory.
+\*   wrote: "no"
+\*        | "yes"  a flush wrote memory for it, and nothing lost that fact
+\*        | "lost" a flush wrote memory for it, then the daemon died before the
+\*                 watermark passed it, so the timeline cannot tell
+\*   seen:  a flush has read it and finished or written (so the watermark may pass it)
+Mem(wrote, seen) == [wrote |-> wrote, seen |-> seen]
+
+TypeOK ==
+  /\ \A s \in Seqs : /\ db.ent[s].kind \in Kinds
+                     /\ db.ent[s].migrated \in BOOLEAN
+                     /\ db.ent[s].time \in 0..MaxTime
+                     /\ db.mem[s].wrote \in {"no", "yes", "lost"}
+                     /\ db.mem[s].seen \in BOOLEAN
+  /\ db.top \in 0..MaxSeq
+  /\ db.origin \in 1..(MaxSeq + 1)
+  /\ db.flushed \in 0..MaxSeq
+  /\ db.episodeLast \in 0..MaxSeq
+  /\ db.budget \in BOOLEAN
+  /\ db.turns \in 0..MaxTurns
+  /\ db.restarts \in 0..MaxRestarts
+  /\ db.deletes \in 0..1
+  /\ run.job \in {"idle", "flushing", "wrote", "summarizing"}
+  /\ run.lo \in 0..MaxSeq
+  /\ run.cut \in 0..MaxSeq
+  /\ run.aborted \in BOOLEAN
+  /\ run.turn \in {"idle", "running"}
+  /\ run.ramFlushed \in BOOLEAN
+
+----------------------------------------------------------------------------
+
+\* context-port read(): afterSeq = max(originSeq - 1, newest episode lastSeq).
+TailStart == Max(db.origin - 1, db.episodeLast)
+
+\* legacyFlushedThrough(): the newest legacy-boundary at or after origin_seq.
+LegacyFlushedThrough ==
+  LET bs == {s \in Seqs : s >= db.origin /\ db.ent[s].kind = "boundary"}
+  IN IF bs = {} THEN 0 ELSE MaxOf(bs)
+
+\* readFlushWindow(afterSeq, throughSeq) -> flushMessages: entries that give messages.
+InWindow(s, lo, cut) ==
+  /\ lo < s
+  /\ s <= cut
+  /\ db.ent[s].kind \in {"pending", "legacyDone", "migratedCur", "model"}
+  /\ (~db.ent[s].migrated \/ s > LegacyFlushedThrough \/ ~FlushWindowSkipsLegacyFlushed)
+
+Window(lo, cut) == {s \in Seqs : InWindow(s, lo, cut)}
+
+\* One flush run writes memory over the window.
+WriteMemory(win) ==
+  [s \in Seqs |-> IF s \in win THEN Mem("yes", TRUE) ELSE db.mem[s]]
+DoubleWithin(win) == \E s \in win : db.mem[s].wrote = "yes"
+DoubleAcross(win) == \E s \in win : db.mem[s].wrote = "lost"
+
+\* A flush that returned without writing has still read the window.
+ReadMemory(win) ==
+  [s \in Seqs |-> IF s \in win THEN [db.mem[s] EXCEPT !.seen = TRUE] ELSE db.mem[s]]
+
+----------------------------------------------------------------------------
+
+Init ==
+  /\ \E start \in {FirstTry, RetryAfterLive} :
+       db = [ent |-> start,
+             mem |-> [s \in Seqs |-> IF start[s].kind = "legacyDone"
+                                       THEN Mem("yes", TRUE) ELSE Mem("no", FALSE)],
+             top |-> IF start = FirstTry THEN 3 ELSE 4,
+             origin |-> IF start = FirstTry THEN 3 ELSE 1,
+             flushed |-> 0,
+             episodeLast |-> 0,
+             budget |-> TRUE,
+             turns |-> 0,
+             restarts |-> 0,
+             deletes |-> 0]
+  /\ run = FreshRun
+  /\ bad = [doubleWithinRun |-> FALSE, doubleAcrossRestart |-> FALSE]
+  /\ saw = [flushedPendingSegment |-> FALSE,
+            flushedAfterRestart |-> FALSE,
+            skippedLegacyFlushed |-> FALSE]
+
+\* The daily budget of 12 maintenance calls runs out, or a new day starts.
+BudgetChanges ==
+  /\ db' = [db EXCEPT !.budget = ~@]
+  /\ UNCHANGED <<run, bad, saw>>
+
+\* The daemon dies at any step; only db survives. A write that neither the
+\* watermark nor, for a migrated entry, the legacy chat's boundary covers is now
+\* unknown to the timeline.
+Restart ==
+  /\ db.restarts < MaxRestarts
+  /\ db' = [db EXCEPT !.restarts = @ + 1,
+                      !.mem = [s \in Seqs |-> IF @[s].wrote = "yes"
+                                                /\ s > db.flushed
+                                                /\ (~db.ent[s].migrated \/ s > LegacyFlushedThrough)
+                                                THEN [@[s] EXCEPT !.wrote = "lost"]
+                                                ELSE @[s]]]
+  /\ run' = FreshRun
+  /\ UNCHANGED <<bad, saw>>
+
+----------------------------------------------------------------------------
+(* runCompactionJob *)
+
+\* read(); tailBudget(); chooseCompactionRange(); flushThrough(): readFlushWindow,
+\* then advance at once (empty window), stop (no budget left), or flush.
+JobStarts ==
+  /\ run.job = "idle"
+  /\ run.turn = "idle"
+  /\ \E cut \in Seqs :
+       /\ db.ent[cut].kind = "model"
+       /\ cut > TailStart
+       /\ LET lo == IF FlushWindowStartsAtWatermark THEN db.flushed ELSE TailStart
+              win == Window(lo, cut)
+          IN \/ /\ lo >= cut
+                /\ run' = [run EXCEPT !.job = "summarizing", !.lo = lo, !.cut = cut,
+                                      !.aborted = FALSE]
+                /\ UNCHANGED db
+             \/ /\ lo < cut
+                /\ win = {}
+                /\ db' = [db EXCEPT !.flushed = Max(@, cut)]
+                /\ run' = [run EXCEPT !.job = "summarizing", !.lo = lo, !.cut = cut,
+                                      !.aborted = FALSE]
+             \/ /\ lo < cut
+                /\ win # {}
+                /\ ~db.budget
+                /\ db' = IF ExhaustedBudgetKeepsWatermark THEN db
+                         ELSE [db EXCEPT !.flushed = Max(@, cut)]
+                /\ run' = [run EXCEPT !.job = "summarizing", !.lo = lo, !.cut = cut,
+                                      !.aborted = FALSE]
+             \/ /\ lo < cut
+                /\ win # {}
+                /\ db.budget
+                /\ run' = [run EXCEPT !.job = "flushing", !.lo = lo, !.cut = cut,
+                                      !.aborted = FALSE]
+                /\ UNCHANGED db
+  /\ UNCHANGED <<bad, saw>>
+
+\* The first memory_write or ledger_append of this flush.
+FlushWrites ==
+  /\ run.job = "flushing"
+  /\ LET win == Window(run.lo, run.cut)
+     IN /\ db' = [db EXCEPT !.mem = WriteMemory(win),
+                            !.flushed = IF WatermarkMovesAtFirstWrite
+                                          THEN Max(@, run.cut) ELSE @]
+        /\ bad' = [bad EXCEPT !.doubleWithinRun = @ \/ DoubleWithin(win),
+                              !.doubleAcrossRestart = @ \/ DoubleAcross(win)]
+        /\ saw' = [saw EXCEPT
+                     !.flushedPendingSegment = @ \/ \E s \in win : db.ent[s].kind = "pending",
+                     !.flushedAfterRestart = @ \/ db.restarts > 0,
+                     !.skippedLegacyFlushed = @ \/ \E s \in Seqs :
+                                                   /\ run.lo < s /\ s <= run.cut
+                                                   /\ db.ent[s].kind = "legacyDone"
+                                                   /\ s \notin win]
+  /\ run' = [run EXCEPT !.job = "wrote"]
+
+\* runMemoryFlush returns; flushThrough advances the watermark to the cut;
+\* runCompactionJob stops if the signal was aborted meanwhile.
+FlushReturns ==
+  /\ run.job \in {"flushing", "wrote"}
+  /\ db' = [db EXCEPT !.flushed = Max(@, run.cut),
+                      !.mem = IF run.job = "wrote" THEN @ ELSE ReadMemory(Window(run.lo, run.cut))]
+  /\ run' = [run EXCEPT !.job = IF run.aborted THEN "idle" ELSE "summarizing"]
+  /\ UNCHANGED <<bad, saw>>
+
+\* runMemoryFlush throws: a provider error, or the abort from a new athlete
+\* message. catch: if (wrote) advance; if (signal.aborted) return.
+FlushThrows ==
+  /\ run.job \in {"flushing", "wrote"}
+  /\ LET advance == IF run.job = "wrote"
+                      THEN FailedFlushAfterWriteAdvancesWatermark
+                      ELSE ~FlushFailureWithoutWriteKeepsWatermark
+     IN db' = IF advance THEN [db EXCEPT !.flushed = Max(@, run.cut)] ELSE db
+  /\ run' = [run EXCEPT !.job = IF run.aborted THEN "idle" ELSE "summarizing"]
+  /\ UNCHANGED <<bad, saw>>
+
+\* summarizeRange and commitEpisode, or the summary fails, is aborted or is stale.
+JobEnds ==
+  /\ run.job = "summarizing"
+  /\ \/ /\ ~run.aborted
+        /\ db' = [db EXCEPT !.episodeLast = Max(@, run.cut)]
+     \/ UNCHANGED db
+  /\ run' = [run EXCEPT !.job = "idle"]
+  /\ UNCHANGED <<bad, saw>>
+
+----------------------------------------------------------------------------
+(* A live turn: compaction.turnStarted() aborts the job; no job fires meanwhile. *)
+
+TurnStarts ==
+  /\ run.turn = "idle"
+  /\ db.turns < MaxTurns
+  /\ db.top < MaxSeq
+  /\ run' = [run EXCEPT !.turn = "running", !.aborted = @ \/ run.job # "idle"]
+  /\ UNCHANGED <<db, bad, saw>>
+
+\* coach-agent soft-threshold flush through ChatMemoryFlusher (never for the
+\* desktop while flushHandled starts true): it flushes the loaded history and
+\* leaves flushed_through_seq alone.
+TurnFlushesInRam ==
+  /\ run.turn = "running"
+  /\ ~DesktopTurnsSkipInRamFlusher
+  /\ ~run.ramFlushed
+  /\ LET win == {s \in Seqs : s > TailStart /\ db.ent[s].kind = "model"}
+     IN /\ win # {}
+        /\ db' = [db EXCEPT !.mem = WriteMemory(win)]
+        /\ bad' = [bad EXCEPT !.doubleWithinRun = @ \/ DoubleWithin(win),
+                              !.doubleAcrossRestart = @ \/ DoubleAcross(win)]
+  /\ run' = [run EXCEPT !.ramFlushed = TRUE]
+  /\ UNCHANGED saw
+
+TurnCommits ==
+  /\ run.turn = "running"
+  /\ db' = [db EXCEPT !.ent[db.top + 1] = Entry("model", FALSE, 5 + db.top),
+                      !.top = @ + 1,
+                      !.turns = @ + 1]
+  /\ run' = [run EXCEPT !.turn = "idle"]
+  /\ UNCHANGED <<bad, saw>>
+
+----------------------------------------------------------------------------
+(* Delete history: waits for the job to settle, then repository.erase. *)
+
+DeleteHistory ==
+  /\ db.deletes = 0
+  /\ run.job = "idle"
+  /\ run.turn = "idle"
+  /\ \E cutTime \in 0..(MaxTime + 1) :
+       LET gone == {s \in Seqs : db.ent[s].kind \notin {"none", "erased"}
+                                 /\ db.ent[s].time < cutTime}
+           ent2 == [s \in Seqs |-> IF s \in gone THEN [db.ent[s] EXCEPT !.kind = "erased"]
+                                   ELSE db.ent[s]]
+           models == {s \in Seqs : s >= db.origin /\ ent2[s].kind = "model"}
+           origin2 == IF models = {} THEN Max(db.origin, db.top + 1) ELSE MinOf(models)
+           kept == {s \in Seqs : db.flushed < s /\ s < origin2 /\ ent2[s].kind \in NeedsFlush}
+           raised == IF EraseKeepsUnflushedWindow /\ kept # {}
+                       THEN MinOf(kept) - 1
+                       ELSE origin2 - 1
+       IN db' = [db EXCEPT !.ent = ent2,
+                           !.origin = origin2,
+                           !.flushed = Max(@, raised),
+                           !.episodeLast = IF \E s \in gone : s <= db.episodeLast THEN 0 ELSE @,
+                           !.deletes = 1]
+  /\ UNCHANGED <<run, bad, saw>>
+
+----------------------------------------------------------------------------
+
+Next ==
+  \/ BudgetChanges
+  \/ Restart
+  \/ JobStarts
+  \/ FlushWrites
+  \/ FlushReturns
+  \/ FlushThrows
+  \/ JobEnds
+  \/ TurnStarts
+  \/ TurnFlushesInRam
+  \/ TurnCommits
+  \/ DeleteHistory
+
+Spec == Init /\ [][Next]_vars
+
+----------------------------------------------------------------------------
+(* Rules *)
+
+\* (4) Within one daemon run, no entry is written to memory by two flushes.
+NoDoubleFlush == ~bad.doubleWithinRun
+
+\* (4) A restart never makes a flush write memory again for entries a flush already wrote for.
+NoDoubleFlushAcrossRestart == ~bad.doubleAcrossRestart
+
+\* (4) The watermark never passes an entry that still needs a flush and no flush has read.
+NoSkippedTurn ==
+  \A s \in Seqs : (s <= db.flushed /\ db.ent[s].kind \in NeedsFlush) => db.mem[s].seen
+
+(* Witnesses: each must be violated, or its rule may be vacuous. *)
+WitnessLegacyFlushedSkipped == ~saw.skippedLegacyFlushed
+WitnessFlushAfterRestart == ~saw.flushedAfterRestart
+WitnessPendingSegmentFlushed == ~saw.flushedPendingSegment
+
+=============================================================================
