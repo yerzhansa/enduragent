@@ -5,7 +5,6 @@ import type {
   PlanChangeModel,
   PlanChangePendingCheck,
   PlanChangeWorkout,
-  PlanCreationCardModel,
 } from "@enduragent/coach-contract";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -65,13 +64,13 @@ function stubActions(): ChatActions {
     selectAttachmentWorkout: vi.fn(),
     retryPlanCreationLoad: vi.fn(),
     startPlanCreation: vi.fn(),
-    buildPlanCreationDraft: vi.fn(),
-    answerPlanCreation: vi.fn(),
-    pausePlanCreation: vi.fn(),
-    continuePlanCreation: vi.fn(),
+    setPlanCreation: vi.fn(),
+    quickChangePlanCreation: vi.fn(),
+    editPlanCreationStep: vi.fn(),
+    readPlanCreationLimits: vi.fn(),
+    removePlanCreationLimit: vi.fn(),
+    confirmPlanCreationLimits: vi.fn(),
     openPlanCreation: vi.fn(),
-    editPlanCreation: vi.fn(),
-    cancelPlanCreationEdit: vi.fn(),
     openPlanCreationDiscard: vi.fn(),
     cancelPlanCreationDiscard: vi.fn(),
     confirmPlanCreationDiscard: vi.fn(),
@@ -619,63 +618,6 @@ describe("Plan Change cards", () => {
     });
     useEnduragentStore.getState().setPlanLibrary({ status: "ready", value });
     expect(useEnduragentStore.getState().planChange.notice).toBeNull();
-  });
-
-  it("restores pending Changes in Chat alongside separate creation and an enabled composer", async () => {
-    const creation: PlanCreationCardModel = {
-      creationId: "separate-creation",
-      version: 1,
-      status: "in-progress",
-      readiness: "incomplete",
-      draft: null,
-      draftStale: false,
-      calendarWindow: null,
-      pendingCheck: null,
-      pendingCommitment: null,
-      answeredSummaries: [],
-      openQuestion: null,
-    };
-    useEnduragentStore.setState({
-      runtimeReady: true,
-      onboarding: READY_ONBOARDING,
-      chat: {
-        ...EMPTY_CHAT_SURFACE,
-        planCreation: creation,
-        planCreationLoaded: true,
-        planCreationPaused: true,
-        timeline: [{ kind: "plan-creation", model: creation }],
-      },
-      planLibrary: {
-        status: "ready",
-        value: {
-          calendarConnected: false,
-          legacy: null,
-          active,
-          creation,
-          closed: [],
-          pendingChangeCheck: null,
-          changesPaused: null,
-          changes: [
-            change({ changeId: "change-history", title: "Earlier Change", status: "applied" }),
-            change(),
-          ],
-        },
-      },
-    });
-    patchChange({ open: false, planId: null });
-    render(<ChatView />);
-    expect(document.querySelector('[data-conversation-projection^="plan-change:"]')).toBeVisible();
-    expect(document.querySelector(".thread")).toHaveClass("grid", "gap-7");
-    expect(document.querySelector(".composer-wrap")).not.toHaveClass("pt-7");
-    expect(screen.getByRole("button", { name: "Discard" })).toBeVisible();
-    expect(screen.getByText("Paused", { exact: true })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Limit Wednesday training" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Earlier Change" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Open Calendar" })).toBeVisible();
-    const composer = screen.getByRole("combobox", { name: "Message your coach" });
-    expect(composer).toBeEnabled();
-    await userEvent.type(composer, "How should I pace tomorrow?");
-    expect(composer).toHaveValue("How should I pace tomorrow?");
   });
 
   it("does not replay a fulfilled Change focus request on library refresh", async () => {

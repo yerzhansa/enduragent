@@ -1,3 +1,4 @@
+import { mainChatPendingChange } from "../calendar/life-happened";
 import type { ListPlansResult, PlanningReadModel } from "@enduragent/coach-contract";
 import type { StateCreator } from "zustand";
 import type { EnduragentState } from "./store";
@@ -37,7 +38,7 @@ export const createPlanSlice: StateCreator<EnduragentState, [], [], PlanSlice> =
       const surfaceOpen =
         activePlanId !== undefined &&
         ((state.planChange.open && state.planChange.planId === activePlanId) ||
-          value.value.changes.some((change) => change.status === "pending"));
+          value.value.changes.some(mainChatPendingChange));
       if (!surfaceOpen) return { planLibrary: value };
       if (value.value.changesPaused !== null) {
         return {

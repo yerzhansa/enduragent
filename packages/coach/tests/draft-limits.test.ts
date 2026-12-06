@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   PlanCreationDraftSchema,
-  type PlanCreationAnswerSummary,
   type PlanCreationDraft,
   type PlanCreationInput,
 } from "@enduragent/coach-contract";
@@ -15,23 +14,23 @@ import {
 import { projectTodayChoice } from "../src/plan-change-operations.js";
 import { planChangeRules, supportingEventRules } from "../src/plan-change-rules.js";
 import { startChoiceOf } from "../src/plan-start-ftp.js";
-import { activateLegacyPlan, LEGACY_ANSWER_SETS } from "./helpers/legacy-plan-drafts.js";
+import { LEGACY_PLAN_SCENARIOS, loadLegacyPlan } from "./helpers/legacy-plan-drafts.js";
 
 const DAYS = [19980105, 19980107, 19980108, 19980110, 19980114, 19980117, 19980124, 19980131];
 
 async function legacyDraft(name: string): Promise<PlanCreationDraft> {
-  const answers = LEGACY_ANSWER_SETS[name];
-  if (answers === undefined) throw new Error(`No answer set ${name}`);
-  return (await activateLegacyPlan(answers)).draft;
+  const scenario = LEGACY_PLAN_SCENARIOS.find((entry) => entry === name);
+  if (scenario === undefined) throw new Error(`No legacy Plan ${name}`);
+  return (await loadLegacyPlan(scenario)).draft;
 }
 
 function replaceAnswer(
   draft: PlanCreationDraft,
-  answer: PlanCreationAnswerSummary["answer"],
+  answer: { readonly kind: string; readonly [field: string]: unknown },
 ): PlanCreationDraft {
   return {
     ...draft,
-    answeredSummaries: draft.answeredSummaries.map((summary) =>
+    answeredSummaries: (draft.answeredSummaries ?? []).map((summary) =>
       summary.answerKey === answer.kind ? { ...summary, answer } : summary,
     ),
   };
@@ -122,7 +121,7 @@ describe("a legacy Draft's confirmed limits", () => {
     for (const missing of ["availability", "restriction"]) {
       const partial = {
         ...draft,
-        answeredSummaries: draft.answeredSummaries.filter(
+        answeredSummaries: (draft.answeredSummaries ?? []).filter(
           (summary) => summary.answerKey !== missing,
         ),
       };

@@ -567,7 +567,13 @@ async function readLoadFailure(fixture: RunningDesktopFixture) {
       partialRow = [...document.querySelectorAll(".chat-message--coach")].find(
         (row) => row.textContent?.includes(partial),
       );
-      if (reconnect instanceof HTMLButtonElement && partialRow instanceof HTMLElement) break;
+      const typing = document.querySelector("textarea#message");
+      if (
+        reconnect instanceof HTMLButtonElement &&
+        partialRow instanceof HTMLElement &&
+        typing instanceof HTMLTextAreaElement &&
+        !typing.disabled
+      ) break;
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     if (!(reconnect instanceof HTMLButtonElement)) throw new Error("Reconnect action missing");

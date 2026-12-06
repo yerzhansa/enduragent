@@ -4,6 +4,8 @@ import type {
   TranscriptPageEntry,
 } from "@enduragent/coach-contract";
 import {
+  CHAT_DRAFT_PLACEHOLDER_COPY,
+  CHAT_MESSAGE_PLACEHOLDER_COPY,
   CHAT_SEND_CONNECTING_COPY,
   type ChatView,
   type ChatViewControls,
@@ -602,20 +604,9 @@ export function createChatViewAdapter(input: {
       planCreationItems,
     );
     const timeline = stampRecoveredTimeline(conversationItems, recovery);
-    const planCreationPaused = planCreation?.paused ?? false;
-    const planCreationEditingKey = planCreation?.editingKey ?? null;
     const planCreationBlocksWork =
       planCreation?.discardConfirmationOpen === true ||
-      planCreation?.activateConfirmationOpen === true ||
-      (!planCreationPaused &&
-        planCreation?.value != null &&
-        (planCreationEditingKey !== null || planCreation.value.openQuestion !== null));
-    const pendingCheckDocked =
-      !planCreationPaused &&
-      (planCreation?.value?.pendingCommitment != null ||
-        planCreation?.value?.pendingCheck != null) &&
-      planCreationEditingKey === null;
-    const planCreationHoldsChat = planCreationBlocksWork || pendingCheckDocked;
+      planCreation?.activateConfirmationOpen === true;
     const decisionLoading = controls?.decisionLoading === true;
     const decisionLoadError = controls?.queueLoadError ?? controls?.decisionLoadError ?? null;
     const decisionUnavailable = decisionLoading || decisionLoadError !== null;
@@ -655,9 +646,9 @@ export function createChatViewAdapter(input: {
       planCreationLoading: controls?.planCreationLoading ?? false,
       planCreationBusy: planCreation?.busy ?? false,
       planCreationError: planCreation?.error ?? null,
-      planCreationPaused,
-      planCreationEditingKey,
-      planCreationFocusRevision: planCreation?.focusRevision ?? 0,
+      planCreationEditing: planCreation?.editing ?? null,
+      planCreationLimits: planCreation?.limits ?? null,
+      planCreationDraftChanged: planCreation?.draftChanged ?? false,
       planCreationDiscardConfirmationOpen: planCreation?.discardConfirmationOpen ?? false,
       planCreationActivateConfirmationOpen: planCreation?.activateConfirmationOpen ?? false,
       planCreationActivePlanKnowledge:
@@ -670,11 +661,6 @@ export function createChatViewAdapter(input: {
       noticeTone: discardFailure === null ? recovery.noticeTone : "danger",
       noticeRetry: recovery.noticeRetry,
       noticeAddCredits: recovery.noticeAddCredits,
-      retryWaitsForPlan: pendingCheckDocked
-        ? "correction"
-        : planCreationBlocksWork
-          ? "question"
-          : null,
       coachProgress:
         state.status === "streaming" && state.activeTurn?.error === null ? state.progress : null,
       interrupted: state.status === "interrupted" && !decisionBlocksWork && !planCreationBlocksWork,
@@ -684,20 +670,19 @@ export function createChatViewAdapter(input: {
         decisionBlocksWork ||
         decisionUnavailable ||
         attachmentUnavailable ||
-        planCreationHoldsChat,
-      inputDisabled: workBlocked || planCreationHoldsChat,
-      composerPlaceholder: pendingCheckDocked
-        ? "Finish the correction above"
-        : planCreationBlocksWork
-          ? "Finish the Plan question above"
-          : "Message your coach",
+        planCreationBlocksWork,
+      inputDisabled: workBlocked,
+      composerPlaceholder:
+        planCreation?.value?.draft != null && planCreation.editing === null
+          ? CHAT_DRAFT_PLACEHOLDER_COPY
+          : CHAT_MESSAGE_PLACEHOLDER_COPY,
       composerStatus:
         decisionLoading &&
         decisionLoadError === null &&
         !workBlocked &&
         !decisionBlocksWork &&
         !attachmentUnavailable &&
-        !planCreationHoldsChat
+        !planCreationBlocksWork
           ? CHAT_SEND_CONNECTING_COPY
           : null,
       announcement: state.session.announcement,

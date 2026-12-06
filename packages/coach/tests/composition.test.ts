@@ -14,7 +14,6 @@ import {
   type AthleteState,
   type CoachEngine,
   type ModelCatalogSnapshot,
-  type PlanCreationAnswerInput,
 } from "@enduragent/coach-contract";
 import {
   RefreshTokenReusedError,
@@ -65,6 +64,8 @@ import { INTERVALS_CREDENTIAL_APPROVAL_TTL_MS } from "../src/intervals-credentia
 import { checkHomeReadiness } from "../src/readiness.js";
 import type { CoachStoreWriterContext } from "../src/runtime.js";
 import { seedReviewRide } from "./helpers/review-ride.js";
+import type { PlanCreationInputValue } from "../src/plan-creation-input.js";
+import { activatePlanCreation, FITNESS_GOAL } from "./helpers/plan-creation-v2.js";
 
 const roots: string[] = [];
 const stores: CoachStoreWriterContext["store"][] = [];
@@ -522,51 +523,24 @@ async function planCalendarFixture(credentials: {
   if (created?.type !== "return") throw new Error("Expected the plan calendar drain.");
   const list = lifecycle.operations["plan.list"];
   if (list === undefined) throw new Error("Expected plan.list");
-  const started = await lifecycle.operations["plan_creation.start"]({ commandId: "start" });
-  if (started.status !== "started") throw new Error("Expected Plan Creation");
-  let card = started.planCreation;
-  const answers: PlanCreationAnswerInput[] = [
-    { kind: "goal", goal: { kind: "fitness" } },
-    { kind: "plan-length", weeks: 4 },
-    { kind: "schedule-mode", mode: "fixed" },
+  let command = 0;
+  const { planId } = await activatePlanCreation(
+    lifecycle.operations,
     {
-      kind: "availability",
-      mode: "fixed",
-      weeklyHoursLimit: 8,
-      longestWorkoutHours: 3,
-      usableWeekdays: [1, 2, 3, 4, 5, 6, 7],
+      goal: FITNESS_GOAL,
+      week: {
+        mode: "fixed",
+        usableWeekdays: [1, 2, 3, 4, 5, 6, 7],
+        weeklyHoursLimit: 8,
+        longestWorkoutHours: 3,
+        baseline: "regular",
+        source: { kind: "athlete" },
+      },
+      limits: { rules: [] },
+      overrides: { start: "1998-09-02", ftp: { kind: "by-feel" } },
     },
-    { kind: "start-timing", timing: { kind: "as-soon-as-possible" } },
-    { kind: "commitments", commitments: { kind: "none" } },
-    { kind: "baseline", baseline: "regular" },
-    { kind: "success", success: { kind: "fitness-choice", choice: "climb-stronger" } },
-    { kind: "restriction", restriction: { kind: "none" } },
-    { kind: "ftp", ftp: { kind: "by-feel" } },
-  ];
-  for (const [index, answer] of answers.entries()) {
-    const result = await lifecycle.operations["plan_creation.answer"]({
-      commandId: `answer-${index}`,
-      creationId: card.creationId,
-      expectedVersion: card.version,
-      answer,
-    });
-    if (result.status !== "answered") throw new Error("Expected answer");
-    card = result.planCreation;
-  }
-  const draft = await lifecycle.operations["plan_creation.preview"]({
-    commandId: "draft",
-    creationId: card.creationId,
-    expectedVersion: card.version,
-  });
-  if (draft.status !== "previewed") throw new Error("Expected Draft");
-  const activated = await lifecycle.operations["plan_creation.activate"]({
-    commandId: "activate",
-    creationId: card.creationId,
-    expectedVersion: draft.planCreation.version,
-    incumbent: null,
-  });
-  const planId = activated.planId;
-  if (planId === null) throw new Error("Expected active Plan");
+    () => `creation-${++command}`,
+  );
   const approve = async () => {
     await expect(
       lifecycle.operations["plan.calendar"]({
@@ -1207,10 +1181,7 @@ describe("local coach composition", () => {
       outcome: "created",
     });
     const opened = await lifecycle.operations.listPlanningRequests?.({ chatId: "desktop" });
-    expect(opened?.planCreation).toMatchObject({
-      version: 1,
-      openQuestion: { kind: "goal-question" },
-    });
+    expect(opened?.planCreation).toMatchObject({ version: 1, step: "goal", goal: null });
     await expect(received.ports.planCreation?.open()).resolves.toEqual({
       status: "opened",
       outcome: "resumed",
@@ -2875,7 +2846,7 @@ describe("local coach composition", () => {
   });
 
   it.each(["fitness", "event-manual"] as const)(
-    "composes Plan Creation %s answers without derived evidence and restores the persisted result",
+    "composes Plan Creation %s inputs without derived evidence and restores the persisted result",
     async (goalKind) => {
       const home = await freshHome();
       await mkdir(home.storeDir, { recursive: true });
@@ -2908,41 +2879,11 @@ describe("local coach composition", () => {
         createBackend: () => backend(),
         now: () => Date.UTC(1998, 6, 13, 12),
       };
-      let lifecycle = await compose(
+      let lifecycle = await compose(home, dependencies, {
         home,
-        {
-          ...dependencies,
-          createBackend: () => ({
-            ...backend(),
-            async translateIntent(text, schema, context) {
-              if (context.field === "event") {
-                return schema.parse({
-                  outcome: "understood",
-                  title: "Did I read this right?",
-                  body: "Confirm the answer I understood.",
-                  value: { name: text, date: "1998-11-08" },
-                });
-              }
-              return schema.parse({
-                outcome: "understood",
-                title: "Did I read this right?",
-                body: "Confirm the answer I understood.",
-                value: text,
-              });
-            },
-          }),
-        },
-        {
-          home,
-          store,
-          listener: inertWriterProtocolListener,
-        },
-        undefined,
-        {
-          ...config(home),
-          llm: { provider: "anthropic", model: "synthetic", apiKey: "synthetic-key" },
-        },
-      );
+        store,
+        listener: inertWriterProtocolListener,
+      });
       try {
         expect(
           await lifecycle.operations.listPlanningRequests?.({ chatId: "desktop" }),
@@ -2956,74 +2897,52 @@ describe("local coach composition", () => {
         let card = started.planCreation;
         expect(card).toMatchObject({
           version: 1,
-          readiness: "incomplete",
-          openQuestion: { kind: "goal-question", candidates: [] },
+          status: "in-progress",
+          step: "goal",
+          candidates: [],
+          week: { value: null, prefill: null, history: null, evidence: null },
+          ftp: { kind: "none", reason: "not-connected" },
+          draft: null,
         });
-        const answers: readonly PlanCreationAnswerInput[] = [
+        const inputs: readonly PlanCreationInputValue[] = [
           {
-            kind: "goal",
-            goal:
+            key: "goal",
+            value:
               goalKind === "fitness"
-                ? { kind: "fitness" }
+                ? { kind: "focus", focus: "climbing", weeks: 8 }
                 : { kind: "event-manual", name: "Autumn ride", date: "1998-11-08" },
           },
-          ...(goalKind === "fitness" ? [{ kind: "plan-length", weeks: 8 } as const] : []),
-          { kind: "schedule-mode", mode: "fixed" },
           {
-            kind: "availability",
-            mode: "fixed",
-            weeklyHoursLimit: 8,
-            longestWorkoutHours: 3,
-            usableWeekdays: [2, 4, 6],
+            key: "week",
+            value: {
+              mode: "fixed",
+              usableWeekdays: [2, 4, 6],
+              weeklyHoursLimit: 8,
+              longestWorkoutHours: 3,
+              baseline: "regular",
+              source: { kind: "athlete" },
+            },
           },
-          { kind: "start-timing", timing: { kind: "as-soon-as-possible" } },
-          { kind: "commitments", commitments: { kind: "none" } },
-          { kind: "baseline", baseline: "regular" },
-          {
-            kind: "success",
-            success:
-              goalKind === "fitness"
-                ? { kind: "fitness-choice", choice: "climb-stronger" }
-                : { kind: "event-finish", choice: "finish-comfortably" },
-          },
-          { kind: "restriction", restriction: { kind: "no-hard-training", endDate: "1998-11-01" } },
-          { kind: "ftp", ftp: { kind: "by-feel" } },
+          { key: "limits", value: { rules: [{ kind: "no-hard-training", end: "1998-11-01" }] } },
+          { key: "overrides", value: { ftp: { kind: "by-feel" } } },
         ];
-        for (const [index, answer] of answers.entries()) {
-          expect(card.openQuestion?.kind).toBe(`${answer.kind}-question`);
-          const request = {
-            commandId: `creation-answer-${index}`,
+        const steps = ["week", "limits", "draft", "draft"];
+        for (const [index, input] of inputs.entries()) {
+          const result = await lifecycle.operations["plan_creation.set"]({
+            commandId: `creation-set-${index}`,
             creationId: card.creationId,
             expectedVersion: card.version,
-            answer,
-          };
-          const result = await lifecycle.operations["plan_creation.answer"](request);
-          if (result.status !== "answered")
-            throw new TypeError(`Plan Creation rejected ${answer.kind}.`);
+            ...input,
+          });
+          if (result.status !== "set") throw new TypeError(`Plan Creation rejected ${input.key}.`);
           card = result.planCreation;
-          if (card.pendingCheck !== null) {
-            const confirmed = await lifecycle.operations["plan_creation.answer"]({
-              commandId: `creation-answer-${index}-confirm`,
-              creationId: card.creationId,
-              expectedVersion: card.version,
-              answer: {
-                kind: "check-action",
-                checkId: card.pendingCheck.checkId,
-                action: "confirm",
-              },
-            });
-            if (confirmed.status !== "answered")
-              throw new TypeError(`Plan Creation rejected ${answer.kind} confirmation.`);
-            card = confirmed.planCreation;
-          }
-          expect(card.version).toBe(index + 2);
-          if (answer.kind === "commitments") {
-            expect(card.openQuestion?.kind).toBe("baseline-question");
+          expect(card).toMatchObject({ version: index + 2, step: steps[index] });
+          if (input.key === "week") {
             const before = await store.all("SELECT * FROM plan_creation_answer ORDER BY sequence");
             const commands = await store.all(
               "SELECT * FROM planning_command ORDER BY command_name,command_id",
             );
-            expect(before.some((row) => row.answer_key === "baseline")).toBe(false);
+            expect(before.some((row) => row.answer_key === "limits")).toBe(false);
             for (let read = 0; read < 2; read += 1) {
               expect(
                 await lifecycle.operations.listPlanningRequests?.({ chatId: "desktop" }),
@@ -3038,59 +2957,49 @@ describe("local coach composition", () => {
           }
         }
         expect(card).toMatchObject({
-          readiness: "ready",
-          openQuestion: null,
-          version: answers.length + 1,
+          status: "in-progress",
+          step: "draft",
+          version: inputs.length + 1,
+          goal: inputs[0]?.value,
+          week: { value: inputs[1]?.value },
+          limits: inputs[2]?.value,
+          overrides: inputs[3]?.value,
+          draftProblem: null,
         });
-        expect(card.answeredSummaries.map((summary) => summary.answerKey)).toEqual(
-          answers.map((answer) => answer.kind),
-        );
+        expect(card.draft).not.toBeNull();
         const rows = await store.all("SELECT * FROM plan_creation_answer ORDER BY sequence");
-        expect(rows).toHaveLength(answers.length);
+        expect(rows).toHaveLength(inputs.length);
         for (const [index, row] of rows.entries()) {
           expect(row).toMatchObject({
             sequence: index + 1,
             creation_version: index + 2,
-            answer_key: answers[index]?.kind,
+            answer_key: inputs[index]?.key,
             scope: "plan-creation",
             preference_id: null,
           });
           expect(JSON.parse(String(row.value_json))).toEqual({
-            answer: answers[index],
-            source: { kind: "athlete" },
+            version: 2,
+            value: inputs[index]?.value,
           });
         }
-        const previewed = await lifecycle.operations["plan_creation.preview"]({
-          commandId: "creation-preview",
-          creationId: card.creationId,
-          expectedVersion: card.version,
-        });
-        if (previewed.status !== "previewed") throw new TypeError("Plan Draft did not build.");
-        card = previewed.planCreation;
-        expect(card).toMatchObject({
-          status: "review",
-          readiness: "ready",
-          version: answers.length + 2,
-          draftStale: false,
-          pendingCommitment: null,
-        });
-        expect(card.draft).not.toBeNull();
-        expect(await store.all("SELECT * FROM plan_creation_draft_revision")).toHaveLength(1);
         const commands = await store.all(
           "SELECT * FROM planning_command ORDER BY command_name,command_id",
         );
-        expect(commands).toHaveLength(answers.length + 2 + (goalKind === "event-manual" ? 2 : 0));
+        await expect(
+          lifecycle.operations["plan_creation.preview"]({
+            creationId: card.creationId,
+            expectedVersion: card.version,
+          }),
+        ).resolves.toEqual({ status: "previewed", draft: card.draft });
+        expect(await store.all("SELECT * FROM plan_creation_draft_revision")).toEqual([]);
+        expect(
+          await store.all("SELECT * FROM planning_command ORDER BY command_name,command_id"),
+        ).toEqual(commands);
+        expect(commands).toHaveLength(inputs.length + 1);
         for (const command of commands) expect(command.status).toBe("succeeded");
-        for (const [index] of answers.entries()) {
-          const command =
-            commands.find((row) => row.command_id === `creation-answer-${index}-confirm`) ??
-            commands.find((row) => row.command_id === `creation-answer-${index}`);
-          const recorded = JSON.parse(String(command?.result_json)) as {
-            creationId?: string;
-            version?: number;
-            planCreation?: { creationId: string; version: number };
-          };
-          expect(recorded.planCreation ?? recorded).toMatchObject({
+        for (const [index] of inputs.entries()) {
+          const command = commands.find((row) => row.command_id === `creation-set-${index}`);
+          expect(JSON.parse(String(command?.result_json))).toMatchObject({
             creationId: card.creationId,
             version: index + 2,
           });
@@ -3339,13 +3248,14 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
         commandId: "discard-start",
       });
       if (started.status !== "started") throw new TypeError("Plan Creation did not start");
-      const answered = await lifecycle.operations["plan_creation.answer"]({
+      const answered = await lifecycle.operations["plan_creation.set"]({
         commandId: "discard-goal",
         creationId: started.planCreation.creationId,
         expectedVersion: 1,
-        answer: { kind: "goal", goal: { kind: "fitness" } },
+        key: "goal",
+        value: FITNESS_GOAL,
       });
-      if (answered.status !== "answered") throw new TypeError("Goal was not accepted");
+      if (answered.status !== "set") throw new TypeError("Goal was not accepted");
       const request = {
         commandId: "discard-confirm",
         creationId: answered.planCreation.creationId,
@@ -3479,50 +3389,24 @@ VALUES ('0000000000000000000000000E','no-hard-training','active',1,19980713,1998
         { ...initial, llm: { ...initial.llm, apiKey: configured ? "synthetic-key" : "" } },
       );
       try {
-        const started = await lifecycle.operations["plan_creation.start"]({ commandId: "start" });
-        if (started.status !== "started") throw new Error("Expected Plan Creation");
-        let card = started.planCreation;
-        const answers: PlanCreationAnswerInput[] = [
-          { kind: "goal", goal: { kind: "fitness" } },
-          { kind: "plan-length", weeks: 4 },
-          { kind: "schedule-mode", mode: "fixed" },
+        let command = 0;
+        const activated = await activatePlanCreation(
+          lifecycle.operations,
           {
-            kind: "availability",
-            mode: "fixed",
-            weeklyHoursLimit: 8,
-            longestWorkoutHours: 3,
-            usableWeekdays: [2, 4, 6],
+            goal: FITNESS_GOAL,
+            week: {
+              mode: "fixed",
+              usableWeekdays: [2, 4, 6],
+              weeklyHoursLimit: 8,
+              longestWorkoutHours: 3,
+              baseline: "regular",
+              source: { kind: "athlete" },
+            },
+            limits: { rules: [] },
+            overrides: { start: "1998-09-02", ftp: { kind: "by-feel" } },
           },
-          { kind: "start-timing", timing: { kind: "as-soon-as-possible" } },
-          { kind: "commitments", commitments: { kind: "none" } },
-          { kind: "baseline", baseline: "regular" },
-          { kind: "success", success: { kind: "fitness-choice", choice: "climb-stronger" } },
-          { kind: "restriction", restriction: { kind: "none" } },
-          { kind: "ftp", ftp: { kind: "by-feel" } },
-        ];
-        for (const [index, answer] of answers.entries()) {
-          const result = await lifecycle.operations["plan_creation.answer"]({
-            commandId: `answer-${index}`,
-            creationId: card.creationId,
-            expectedVersion: card.version,
-            answer,
-          });
-          if (result.status !== "answered") throw new Error("Expected answer");
-          card = result.planCreation;
-        }
-        const draft = await lifecycle.operations["plan_creation.preview"]({
-          commandId: "draft",
-          creationId: card.creationId,
-          expectedVersion: card.version,
-        });
-        if (draft.status !== "previewed") throw new Error("Expected Draft");
-        const activated = await lifecycle.operations["plan_creation.activate"]({
-          commandId: "activate",
-          creationId: card.creationId,
-          expectedVersion: draft.planCreation.version,
-          incumbent: null,
-        });
-        if (activated.planId === null) throw new Error("Expected active Plan");
+          () => `creation-${++command}`,
+        );
         const request = {
           commandId: "text-preview",
           planId: activated.planId,

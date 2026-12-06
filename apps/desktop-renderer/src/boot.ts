@@ -1,5 +1,10 @@
+import { mainChatLibrary } from "./calendar/life-happened";
 import { flushSync } from "react-dom";
-import { refreshOpenCalendarPage, refreshOpenFtpQuestion, startCalendarPages } from "./page-wiring";
+import {
+  refreshOpenCalendarPage,
+  refreshPlanCreationAfterSync,
+  startCalendarPages,
+} from "./page-wiring";
 import { createChatController } from "./chat/controller";
 import { createConversationHistoryController } from "./settings/conversation-history-controller";
 import { createDesktopCoachClientProvider } from "./coach-client";
@@ -127,7 +132,7 @@ export function bootRenderer(): Disposer {
     refreshTrainingContext: async () => {
       await Promise.all([trainingContextController.refresh(), planController.refresh()]);
       refreshOpenCalendarPage(store);
-      refreshOpenFtpQuestion(store, () => chatController.refreshPlanCreation());
+      refreshPlanCreationAfterSync(store, () => chatController.refreshPlanCreation());
     },
     intervalsSignInSaved: () =>
       store.getState().onboarding.wizard.credentialStatus["intervals-icu"] === "configured",
@@ -161,7 +166,7 @@ export function bootRenderer(): Disposer {
   const chatController = createChatController({
     clients,
     view: chatAdapter.view,
-    readPlanLibrary: () => store.getState().planLibrary.value,
+    readPlanLibrary: () => mainChatLibrary(store.getState().planLibrary.value),
     readPlanChange: () => store.getState().planChange,
     publishPlanChange: (next) => store.getState().setPlanChange(next),
     refreshPlanLibrary: async () => {
@@ -203,7 +208,6 @@ export function bootRenderer(): Disposer {
   });
   function openPlanChangeInChat(): void {
     chatController.requestPlanLibraryFocus("change");
-    chatController.pausePlanCreation();
     const state = store.getState();
     const planId = state.planLibrary.value?.active?.planId ?? null;
     state.setPlanChange({
@@ -222,25 +226,6 @@ export function bootRenderer(): Disposer {
     },
   });
   const disposePlanLibraryRefresh = subscribePlanLibraryRefresh(planController);
-  let pendingChangePauseRequested = false;
-  const disposePendingChangeRestore = store.subscribe((state, previousState) => {
-    const pending =
-      state.planLibrary.value?.changes.some((change) => change.status === "pending") ?? false;
-    const hadPending =
-      previousState.planLibrary.value?.changes.some((change) => change.status === "pending") ??
-      false;
-    if (!pending) pendingChangePauseRequested = false;
-    else if (
-      !hadPending ||
-      (!previousState.chat.planCreationLoaded && state.chat.planCreationLoaded)
-    ) {
-      pendingChangePauseRequested = true;
-    }
-    if (pendingChangePauseRequested && !state.chat.planCreationBusy) {
-      pendingChangePauseRequested = false;
-      chatController.pausePlanCreation();
-    }
-  });
   const disposeCalendar = startCalendarPages(store, clients);
   const firstSyncController = createFirstSyncController({
     coordinator: trainingSyncCoordinator,
@@ -265,12 +250,12 @@ export function bootRenderer(): Disposer {
     retryPlanCreationLoad: () => chatController.retryPlanCreationLoad(),
     openPlanCreation: () => void chatController.openPlanCreation(),
     startPlanCreation: () => void chatController.startPlanCreation(),
-    answerPlanCreation: (answer) => void chatController.answerPlanCreation(answer),
-    buildPlanCreationDraft: () => void chatController.buildPlanCreationDraft(),
-    pausePlanCreation: () => chatController.pausePlanCreation(),
-    continuePlanCreation: () => chatController.continuePlanCreation(),
-    editPlanCreation: (answerKey) => chatController.editPlanCreation(answerKey),
-    cancelPlanCreationEdit: (returnFocus) => chatController.cancelPlanCreationEdit(returnFocus),
+    setPlanCreation: (setInput) => void chatController.setPlanCreation(setInput),
+    quickChangePlanCreation: (change) => void chatController.quickChangePlanCreation(change),
+    editPlanCreationStep: (step) => chatController.editPlanCreationStep(step),
+    readPlanCreationLimits: (text) => void chatController.readPlanCreationLimits(text),
+    removePlanCreationLimit: (index) => chatController.removePlanCreationLimit(index),
+    confirmPlanCreationLimits: () => void chatController.confirmPlanCreationLimits(),
     openPlanCreationDiscard: () => chatController.openPlanCreationDiscard(),
     cancelPlanCreationDiscard: () => chatController.cancelPlanCreationDiscard(),
     confirmPlanCreationDiscard: () => void chatController.confirmPlanCreationDiscard(),
@@ -491,7 +476,6 @@ export function bootRenderer(): Disposer {
     store.getState().bindConversationHistoryActions(null);
     conversationHistory.dispose();
     disposePlanLibraryRefresh();
-    disposePendingChangeRestore();
     disposeCalendar();
     store.getState().bindPlanLibraryActions(null);
     window.removeEventListener("enduragent-lifecycle", onLifecycle);

@@ -162,16 +162,18 @@ describe("conversation row order", () => {
   });
 });
 
+const WEEKLY = { kind: "weekly-duration", hours: 6 } as const;
+
 describe("pending navigation", () => {
   it("includes only unresolved Draft, Plan Change, and Coach choice states", () => {
     expect(
       pendingNavigations({
         planCreation: { creationId: "creation-a", hasDraft: true },
         planChanges: [
-          { changeId: "change-a", status: "pending" },
-          { changeId: "change-b", status: "cancelled" },
-          { changeId: "change-c", status: "superseded" },
-          { changeId: "change-d", status: "applied" },
+          { changeId: "change-a", status: "pending", intent: WEEKLY },
+          { changeId: "change-b", status: "cancelled", intent: WEEKLY },
+          { changeId: "change-c", status: "superseded", intent: WEEKLY },
+          { changeId: "change-d", status: "applied", intent: WEEKLY },
         ],
         decision: { decisionId: "decision-a", status: "unanswered" },
       }).map((item) => item.key),
@@ -180,8 +182,24 @@ describe("pending navigation", () => {
     expect(
       pendingNavigations({
         planCreation: { creationId: "creation-a", hasDraft: false },
-        planChanges: [{ changeId: "change-a", status: "stale" }],
+        planChanges: [{ changeId: "change-a", status: "stale", intent: WEEKLY }],
         decision: { decisionId: "decision-a", status: "answered" },
+      }),
+    ).toEqual([]);
+  });
+
+  it("leaves a Calendar confirm out of Main Chat's pending navigation", () => {
+    expect(
+      pendingNavigations({
+        planCreation: null,
+        planChanges: [
+          {
+            changeId: "change-a",
+            status: "pending",
+            intent: { kind: "no-hard-training", start: "1998-01-08", end: "1998-01-14" },
+          },
+        ],
+        decision: null,
       }),
     ).toEqual([]);
   });

@@ -375,6 +375,21 @@ export function icuCopyChangeApproved(copy: IcuCopy, mark: ChangeSetMark): IcuCo
   return copy;
 }
 
+export function icuCopyEditReplaced(copy: IcuCopy): IcuCopy {
+  if (copy.kind !== "changed-in-icu") return icuCopyChangeApproved(copy, "replaces-your-edit");
+  if (copy.shown.kind === "absent") return ICU_COPY_NOT_SENT;
+  return {
+    kind: "on-icu",
+    baseline: {
+      eventId: copy.shown.eventId,
+      dateKey: copy.shown.dateKey,
+      planFingerprint: UNKNOWN_PLAN_FINGERPRINT,
+      readBack: copy.shown.version,
+      owner: "plan",
+    },
+  };
+}
+
 function ownedByAthlete(copy: IcuCopy): boolean {
   if (copy.kind === "not-sent") return copy.owner === "athlete-edit";
   return (

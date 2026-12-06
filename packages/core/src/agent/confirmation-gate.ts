@@ -1,6 +1,7 @@
 import { msg, type Message, type CoachLanguage } from "@enduragent/i18n";
 import { createPhrasebook, type Phrasebook } from "@enduragent/i18n/messages";
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import type { ToolConfirmationPort } from "@enduragent/engine";
 import type { IntervalsClient } from "../intervals.js";
 import {
@@ -19,6 +20,22 @@ export const GATED_TOOL_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 export const PROPOSAL_TTL_MS = 10 * 60_000;
+
+const camelCasedEventSchema = z.object({
+  id: z.number(),
+  startDateLocal: z.string(),
+  name: z.string().nullish(),
+  movingTime: z.number().nullish(),
+  icuTrainingLoad: z.number().nullish(),
+  category: z.string().nullish(),
+  tags: z.array(z.string()).nullish(),
+  externalId: z.string().nullish(),
+});
+
+function parseCamelCasedEvent(value: unknown): IntervalsEventRuntime | undefined {
+  const parsed = camelCasedEventSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
 
 export interface PendingProposal {
   nonce: string;
@@ -127,6 +144,10 @@ export class ConfirmationGate {
     this.proposals.delete(chatId);
     return "canceled";
   }
+
+  clear(chatId: string): void {
+    this.proposals.delete(chatId);
+  }
 }
 
 export type Summarized =
@@ -206,7 +227,8 @@ export function createProposalSummarizers(opts: {
       if (typeof eventId !== "number") return { block: { error: "invalid_event_id" } };
       const fetched = await opts.intervals.events.get(eventId);
       if (!fetched.ok) return { block: toTypedError(fetched.error) };
-      const event = fetched.value as unknown as IntervalsEventRuntime;
+      const event = parseCamelCasedEvent(fetched.value);
+      if (event === undefined) return { block: { error: "invalid_event" } };
       const refusal = guardDeletableEvent(event, opts.tz, eventId);
       if (refusal !== undefined) return { block: refusal };
       const date = event.startDateLocal.slice(0, 10);
@@ -229,7 +251,8 @@ export function createProposalSummarizers(opts: {
       const date = stringField(changes, "date");
       const fetched = await opts.intervals.events.get(eventId);
       if (!fetched.ok) return { block: toTypedError(fetched.error) };
-      const event = fetched.value as unknown as IntervalsEventRuntime;
+      const event = parseCamelCasedEvent(fetched.value);
+      if (event === undefined) return { block: { error: "invalid_event" } };
       const refusal = guardUpdatableEvent(event, opts.tz, eventId, date);
       if (refusal !== undefined) return { block: refusal };
       return contextualSummary(book, (book) => {

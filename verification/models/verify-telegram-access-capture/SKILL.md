@@ -7,7 +7,7 @@ description: Model-check Telegram access control, allowlist resolution, two-phas
 
 This skill formally verifies the security-critical state machines governing Telegram access control and onboarding across `packages/core`: multi-process PID lockfile acquisition, the two-phase `.telegram-access-reset` access fence, CLI/setup/runtime allowlist directory resolution, `removeSender` edge cases, `createAuthMiddleware` fail-closed handling, buffered/in-flight turn revocation, `captureAndPersistOperator` polling handoff to the main bot, and `setup.ts` secret commit/cleanup.
 
-Sync commit: `161fde5cb`. Every model action, code fact, and function fingerprint in `references/coverage.json` was last confirmed at that commit.
+Sync commit: `4eb77c61e`. Every model action, code fact, and function fingerprint in `references/coverage.json` was last confirmed at that commit.
 
 ## When to run it
 
@@ -16,7 +16,7 @@ Run the check before and after changing any file in the coverage record below. I
 To check git history for covered files since the sync commit:
 
 ```bash
-git log --oneline 161fde5cb..HEAD -- packages/core/src/channels/allowed-senders.ts packages/core/src/channels/telegram-access.ts packages/core/src/channels/operator-capture.ts packages/core/src/run-binary.ts packages/core/src/setup.ts packages/core/src/channels/telegram.ts
+git log --oneline 4eb77c61e..HEAD -- packages/core/src/channels/allowed-senders.ts packages/core/src/channels/telegram-access.ts packages/core/src/channels/operator-capture.ts packages/core/src/run-binary.ts packages/core/src/setup.ts packages/core/src/channels/telegram.ts
 ```
 
 ## Run
@@ -55,32 +55,35 @@ Never weaken an invariant to make a run pass. Findings in current code stay repo
 
 ### 1. Allowlist store, lockfile, access fence, auth middleware & turn revocation (`model/allowlist-store/AllowlistStoreSafety.tla`)
 
-| Rule | Plain promise | Harm when broken | Status at `161fde5cb` |
+| Rule | Plain promise | Harm when broken | Status at `4eb77c61e` |
 | --- | --- | --- | --- |
 | `LockfileGuaranteesMutualExclusion` | Two concurrent processes never enter `withAllowedSendersLock`'s critical section simultaneously. | Concurrent writers delete each other's live `.allowed-senders.lock`, allowing overlapping writes that corrupt allowlist state or drop revocations. | **BREAKS (`ACC-1`, CRITICAL)** |
 | `CliAndRuntimeShareAllowlistDir` | CLI `add-sender`/`remove-sender`/`list-senders` and `setup` operator capture target the same `config.dataDir` that the running Telegram bot reads. | With a custom `data_dir` in `config.yaml`, `remove-sender` mutates `CONFIG_DIR` and prints success while the running bot keeps serving the revoked sender. | **BREAKS (`ACC-2`, CRITICAL)** |
 | `FenceOnlyActivatesAfterDurableWriteAndRecovers` | Failing before `.telegram-access-reset` is durably written never poisons `uncertainAccessFences`, external recovery clears the in-memory fence, and reset/recovery works on corrupt or fenced stores. | A pre-write error permanently locks out all Telegram users in memory; external recovery fails to unblock a live process; corrupt or fenced stores resist reset or CLI recovery. | **BREAKS (`ACC-3`, HIGH)** |
-| `RevokedSenderReceivesNoBufferedTurn` | Once a sender is removed from the allowlist, no previously buffered or in-flight turn executes `engine.chat` or delivers replies to the revoked sender. | A revoked sender's buffered message still runs the LLM and receives private coaching replies after revocation. | **BREAKS (`ACC-6`, HIGH)** |
+| `RevokedSenderReceivesNoBufferedTurn` | Once a sender is removed from the allowlist, no previously buffered or in-flight turn executes `engine.chat` or delivers replies to the revoked sender. | A revoked sender's buffered message still runs the LLM and receives private coaching replies after revocation. | **Holds (guard; `ACC-6` fixed)** |
 | `RemoveSenderNeverLocksOutEnvOperator` | Running `remove-sender` with no `allowed-senders.json` never writes an empty pairing file overriding `CYCLING_COACH_OPERATOR_ID`, and files omitting optional `addedAt` do not throw. | Env-configured deployments silently lock out the operator after `remove-sender`, and valid files without `addedAt` crash `removeSender` with `TypeError`. | **BREAKS (`ACC-7`, HIGH)** |
 | `AuthMiddlewareFailsClosed` | If loading the allowlist or evaluating access throws inside `createAuthMiddleware`, the update is dropped and `next()` is never invoked. | A storage or parsing error during auth would fail open and let unauthorized senders reach bot handlers. | Holds |
 | `AccessFenceBeatsEnvOpenPolicy` | While an access fence is active, `loadAllowedSendersWithSource` returns empty pairing state even if `CYCLING_COACH_DM_POLICY=open` or `CYCLING_COACH_OPERATOR_ID` is set. | Environment variables would bypass an active `.telegram-access-reset` fence and authorize senders during an uncertain access reset. | Holds |
 
 ### 2. Operator capture polling handoff & setup secret lifecycle (`model/operator-capture/OperatorCaptureSetup.tla`)
 
-| Rule | Plain promise | Harm when broken | Status at `161fde5cb` |
+| Rule | Plain promise | Harm when broken | Status at `4eb77c61e` |
 | --- | --- | --- | --- |
 | `CaptureStopsCleanlyBeforeMainBot` | `captureAndPersistOperator` awaits `bot.stop()` cleanly (catching errors) before returning to `runBinary`, and prints the pairing code only after `drop_pending_updates` completes. | Capture timeout returns while polling is still stopping (causing `409 Conflict` with the main bot and unhandled promise rejections), and printing the code early lets `drop_pending_updates` discard an eager user's pairing code. | **BREAKS (`ACC-4`, CRITICAL)** |
 | `SetupNeverDeletesCommittedSecrets` | Once `setup.ts` commits `config.yaml`, `ctx.createdThisRun` is cleared so errors or cancel during `runOperatorCaptureStep` never delete live secrets; declining overwrite cleans up newly created secrets. | A cancel or error during operator capture prompts `_guardedCleanup` to delete live 1Password/Keychain secrets referenced by `config.yaml`; declining overwrite leaks newly created backend items. | **BREAKS (`ACC-5`, HIGH)** |
 
-## Open findings at `161fde5cb`
+## Open findings at `4eb77c61e`
 
 - **`ACC-1` (CRITICAL, `LockfileGuaranteesMutualExclusion`)**: In `packages/core/src/channels/allowed-senders.ts`, `lockfileIsStale` returns `true` on `ENOENT` (`windowsLockfileIsStale` returns `true` on `null`), and `acquireLockfile` calls blind `unlinkSync(lockPath)` inside `if (stale)`. When P1 releases its lock and re-acquires while P2 is between `ENOENT` and `unlinkSync`, or when two reclaimers inspect a dead-PID lock concurrently, the second process unlinks the live lockfile and enters the critical section simultaneously.
 - **`ACC-2` (CRITICAL, `CliAndRuntimeShareAllowlistDir`)**: `packages/core/src/run-binary.ts` (`runAllowlistCommand`) and `packages/core/src/setup.ts` (`runOperatorCaptureStep`) hardcode `CONFIG_DIR` instead of resolving `config.dataDir`, causing allowlist split-brain and revocation bypass whenever `config.yaml` configures `data_dir`.
 - **`ACC-3` (HIGH, `FenceOnlyActivatesAfterDurableWriteAndRecovers`)**: In `packages/core/src/channels/allowed-senders.ts`, `publishAccessFenceLocked` calls `uncertainAccessFences.add(dataDir)` before `writeFileDurably`, `accessFenceActive` never clears `uncertainAccessFences` after external recovery removes `.telegram-access-reset`, `resetDesktopAllowedSenders`/`bindDesktopTelegramAccess` let `loadFromFile` throw unguarded on corrupt files, and CLI `addSender` calls `saveAllowedSenders` (`recoverPendingFence = false`) so it cannot recover a fenced store.
 - **`ACC-4` (CRITICAL, `CaptureStopsCleanlyBeforeMainBot`)**: In `packages/core/src/channels/operator-capture.ts`, `captureAndPersistOperator` prints the pairing code before `bot.start({ drop_pending_updates: true })` completes `onStart`, calls unawaited `void bot.stop()`, and resolves `Promise.race` on timeout before polling stops or rejections are caught, racing the main bot in `run-binary.ts` (`409 Conflict` / unhandled rejection).
 - **`ACC-5` (HIGH, `SetupNeverDeletesCommittedSecrets`)**: In `packages/core/src/setup.ts`, `_runWizardCore` never clears `ctx.createdThisRun` after committing `config.yaml` before calling `runOperatorCaptureStep`, so cancel/SIGINT or errors invoke `_printOrphanCleanup` / `_guardedCleanup` on live secrets; and the `!ok` overwrite-decline branch returns without cleaning up newly created backend secrets.
-- **`ACC-6` (HIGH, `RevokedSenderReceivesNoBufferedTurn`)**: In `packages/core/src/channels/telegram.ts`, neither `flushBufferedChat` nor `runTurn` re-checks sender authorization before running `engine.chat` or before delivering `sendLongMessage`/`ctx.reply`.
 - **`ACC-7` (HIGH, `RemoveSenderNeverLocksOutEnvOperator`)**: In `packages/core/src/channels/allowed-senders.ts`, `removeSender` returns `defaultPairingState()` when `!current` (writing an empty pairing file that shadows `CYCLING_COACH_OPERATOR_ID`) and destructures `current.addedAt` without `?? {}` even though `validateSchema` treats `addedAt` as optional.
+
+## Fixed findings
+
+- **`ACC-6` (HIGH, `RevokedSenderReceivesNoBufferedTurn`), fixed in `4eb77c61e`**: `runTurn` in `packages/core/src/channels/telegram.ts` (the path every `flushBufferedChat` and slash-command turn takes) now calls `host.authorization.isAllowedSender({ senderId })`, which re-reads `allowed-senders.json`, first inside the reservation before `engine.chat`, then before an error reply, and again before `sendLongMessage`. A turn with no sender id is dropped. Both `finding: "ACC-6"` keys are gone from `scripts/facts.ts`, so removing either re-check fails this check as a regression.
 
 ## Read a result with `/statechart`
 
@@ -117,8 +120,8 @@ Every model action and its fingerprinted source anchor in `references/coverage.j
 
 Bounds checked by `scripts/check.ts` (full run finishes in ~21 s):
 
-- `allowlist-store`: 2 concurrent processes (`p1`, `p2`) plus a dead-PID seed for `.allowed-senders.lock`; 3 boot environment policies (`none`, `operator`, `open`); 1 sender identity with allowlist file states (`absent`, `allowed`, `empty_pairing`, `no_added_at`, `corrupt`), `.telegram-access-reset` disk/memory fence, and 1 buffered/in-flight turn lifecycle (778 distinct states on current code `161fde5cb`; 392 distinct states on the all-fixed variant).
-- `operator-capture`: Both callers of `captureAndPersistOperator` (`run-binary` startup capture + main bot boot, and `setup` secret collection + commit/decline + `runOperatorCaptureStep`), 1 newly created uncommitted backend secret (`preExistedBeforeWizard = false`), and 1 pairing code / timeout / stop settlement lifecycle (69 distinct states on current code `161fde5cb`; 26 distinct states on the all-fixed variant).
+- `allowlist-store`: 2 concurrent processes (`p1`, `p2`) plus a dead-PID seed for `.allowed-senders.lock`; 3 boot environment policies (`none`, `operator`, `open`); 1 sender identity with allowlist file states (`absent`, `allowed`, `empty_pairing`, `no_added_at`, `corrupt`), `.telegram-access-reset` disk/memory fence, and 1 buffered/in-flight turn lifecycle (472 distinct states on current code `4eb77c61e`; 392 distinct states on the all-fixed variant).
+- `operator-capture`: Both callers of `captureAndPersistOperator` (`run-binary` startup capture + main bot boot, and `setup` secret collection + commit/decline + `runOperatorCaptureStep`), 1 newly created uncommitted backend secret (`preExistedBeforeWizard = false`), and 1 pairing code / timeout / stop settlement lifecycle (69 distinct states on current code `4eb77c61e`; 26 distinct states on the all-fixed variant).
 
 Assumptions:
 

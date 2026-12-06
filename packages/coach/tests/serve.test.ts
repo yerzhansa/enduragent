@@ -192,6 +192,7 @@ function harness(
       peek: vi.fn(),
       confirm: vi.fn(),
       cancel: vi.fn(),
+      clear: vi.fn(),
     },
     listener,
     startInitialRefresh,

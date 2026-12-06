@@ -1,4 +1,6 @@
 import { InputFile } from "grammy";
+import { msg } from "@enduragent/i18n";
+import type { Phrasebook } from "@enduragent/i18n/messages";
 import { escapeHtmlText } from "./html-escape.js";
 import { canRenderWorkoutChartText, renderWorkoutChart } from "./workout-chart.js";
 import type {
@@ -6,6 +8,7 @@ import type {
   WorkoutCardContent,
   WorkoutReviewDocument,
 } from "../workout-change-sets/presentation.js";
+import type { ArmedControl } from "../workout-change-sets/service.js";
 
 const TELEGRAM_PHOTO_CAPTION_LIMIT = 1024;
 const TELEGRAM_MESSAGE_LIMIT = 4096;
@@ -99,4 +102,25 @@ export async function deliverTelegramWorkoutReview(
     }
   }
   if (document.context !== "") await sendText(document.context);
+}
+
+export function workoutControlButtons(
+  control: ArmedControl,
+  phrasebook: Phrasebook,
+): { readonly text: string; readonly callback_data: string }[] {
+  const cancel = {
+    text: phrasebook.say(msg("telegram.confirmation.cancel")),
+    callback_data: `wc:cancel:${control.token}`,
+  };
+  if (control.kind === "dismiss") return [cancel];
+  const retry = control.kind === "retry";
+  return [
+    {
+      text: phrasebook.say(
+        msg(retry ? "workouts.approval.retryRemaining" : "telegram.confirmation.confirm"),
+      ),
+      callback_data: `wc:${retry ? "retry" : "approve"}:${control.token}`,
+    },
+    cancel,
+  ];
 }

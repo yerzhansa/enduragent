@@ -82,6 +82,7 @@ export type {
   PlatformCalendarMutationsPort,
   PlatformClientPort,
   PlanningReadPort,
+  PlanCreationChangeResult,
   PlanCreationOpenResult,
   PlanCreationPort,
   ReferenceStateSnapshot,
@@ -100,6 +101,7 @@ export type {
 } from "./host-ports.js";
 
 export { isFailedCallWithoutKnownUsage } from "./agent/turn-usage.js";
+export type { PlanCreationChange } from "./agent/plan-creation-tool.js";
 
 export interface CreateCoachEngineInput {
   readonly sport: Sport;

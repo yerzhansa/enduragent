@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { projectTodayChoice } from "../src/plan-change-operations.js";
 import { startChoiceOf } from "../src/plan-start-ftp.js";
-import { activateLegacyPlan, LEGACY_ANSWER_SETS } from "./helpers/legacy-plan-drafts.js";
+import { LEGACY_PLAN_SCENARIOS, loadLegacyPlan } from "./helpers/legacy-plan-drafts.js";
 
 const DAYS = [
   19980105, 19980106, 19980107, 19980108, 19980110, 19980114, 19980117, 19980121, 19980124,
@@ -165,13 +165,13 @@ const CAPTURED_ON_0E37FEAED: Readonly<Record<string, unknown>> = {
 
 describe("an active Plan activated from v1 answers", () => {
   it("covers every captured answer set", () => {
-    expect(Object.keys(CAPTURED_ON_0E37FEAED)).toEqual(Object.keys(LEGACY_ANSWER_SETS));
+    expect(Object.keys(CAPTURED_ON_0E37FEAED)).toEqual(LEGACY_PLAN_SCENARIOS);
   });
 
-  it.each(Object.entries(LEGACY_ANSWER_SETS))(
+  it.each(LEGACY_PLAN_SCENARIOS)(
     "keeps %s reading its confirmed limits as base 0e37feaed did",
-    async (name, answers) => {
-      const plan = await activateLegacyPlan(answers);
+    async (name) => {
+      const plan = await loadLegacyPlan(name);
       const today = Object.fromEntries(
         DAYS.map((day) => {
           const choice = projectTodayChoice(plan.draft, day, false);
