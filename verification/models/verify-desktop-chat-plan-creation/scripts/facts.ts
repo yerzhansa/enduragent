@@ -93,26 +93,32 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "StartClearsCommandIdOnReceiveOrDiscard",
-        says: "plan-creation-flow.ts clears startCommandId on receive/install/discard or server projectAt() refuses to coerce terminal creations to in-progress",
+        says: "plan-creation-flow.ts install() clears startCommandId whenever a creation arrives or leaves, or plan_creation.start checks a replayed creation for a finished status before it projects it",
         read: (s) => {
           const install = s.code(s.block(FLOW, "const install = ("));
-          const discard = s.code(s.block(FLOW, "async confirmDiscard() {"));
-          const projectAt = s.code(s.statement(CREATION_OPS, "const projectAt = async (snapshot: PlanCreationSnapshot, version: number) =>"));
-          const clientClears = /startCommandId\s*=\s*null/.test(install) || /startCommandId\s*=\s*null/.test(discard);
-          const serverBlocksTerminal = !/status:\s*snapshot\.status\s*===\s*"review"\s*\?\s*"review"\s*:\s*"in-progress"/.test(projectAt);
-          return clientClears || serverBlocksTerminal;
+          const start = s.code(s.block(CREATION_OPS, 'async "plan_creation.start"(request) {'));
+          const installClears = /startCommandId\s*=\s*null/.test(install);
+          const startHandlesFinishedReplay =
+            /snapshot\.status\s*(?:===|!==)\s*"(?:activated|discarded|closed)"/.test(start);
+          return installClears || startHandlesFinishedReplay;
         },
       },
       {
         name: "SlashPlanChecksCreationBlocksWorkAndCheck",
-        says: "chat/controller.ts submit() /plan branch and openPlanCreation() refuse while planCreationFlow.blocksWork() or a Plan Change Answer Check is pending",
+        says: "chat/controller.ts openPlanCreation() refuses while planCreationFlow.blocksWork() or a Plan Change Answer Check is pending, and submit() reaches /plan only through openPlanCreation() or after both checks",
         read: (s) => {
           const submit = s.code(s.block(CHAT_CONTROLLER, "async submit(message, attachmentIds = []) {"));
           const open = s.code(s.block(CHAT_CONTROLLER, "async openPlanCreation() {"));
+          const openChecksBoth =
+            /planCreationFlow\.blocksWork\(\)/.test(open) && /pendingChangeCheck\(\)/.test(open);
           const slashIdx = submit.indexOf('"/plan"');
-          const blocksIdx = submit.indexOf("planCreationFlow.blocksWork()");
-          const openChecksBlocks = /planCreationFlow\.blocksWork\(\)/.test(open) && /pendingChangeCheck\(\)/.test(open);
-          return (slashIdx !== -1 && blocksIdx !== -1 && blocksIdx < slashIdx) || openChecksBlocks;
+          if (slashIdx === -1) return false;
+          const before = submit.slice(0, slashIdx);
+          const slashBranch = submit.slice(slashIdx, submit.indexOf("return true", slashIdx));
+          const submitChecksBothFirst =
+            before.includes("planCreationFlow.blocksWork()") && before.includes("pendingChangeCheck()");
+          const slashUsesOpen = /openPlanCreation\(\)/.test(slashBranch);
+          return openChecksBoth && (slashUsesOpen || submitChecksBothFirst);
         },
       },
       {
