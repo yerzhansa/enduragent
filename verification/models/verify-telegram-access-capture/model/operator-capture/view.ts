@@ -44,7 +44,7 @@ const STEP: Record<string, string> = {
   UserSendsCodeBeforeDropDone: "operator sends pairing code immediately while drop_pending_updates is running",
   CaptureDropPendingCompletes: "drop_pending_updates completes and polling starts",
   CaptureReceivesCode: "capture middleware receives the pairing code and calls bot.stop()",
-  CaptureTimeoutFires: "capture timeout fires and calls bot.stop()",
+  CaptureTimeoutFires: "capture timeout or Ctrl+C skip calls bot.stop()",
   CaptureStopSettlesOk: "capture bot polling stops cleanly",
   CaptureStopOrStartRejects: "capture bot.stop() or detached bot.start() rejects",
   CaptureConfirmOutcome: "operator confirm prompt finishes and capture returns",

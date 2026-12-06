@@ -42,9 +42,9 @@ export const state = (v: Vars) => ({
 const STEP: Record<string, string> = {
   SeedDeadLock: "a crashed process leaves a dead-PID .allowed-senders.lock file",
   LockLinkAttempt: "a process attempts linkSync to acquire .allowed-senders.lock",
-  LockCheckStale: "the blocked process checks lockfileIsStale after EEXIST",
-  LockUnlinkAfterEnoent: "ENOENT is treated as stale and acquireLockfile blindly unlinks lockPath",
-  LockUnlinkStale: "acquireLockfile unlinks the stale lockfile",
+  LockCheckStale: "the blocked process inspects the lock with inspectLockClaim after EEXIST",
+  LockUnlinkAfterEnoent: "a lock released before inspection is treated as stale and unlinked",
+  LockUnlinkStale: "the reclaim-claim holder unlinks the lock only if it still holds the dead content",
   LockRetryLink: "acquireLockfile retries linkSync on attempt 1",
   LockRelease: "a process finishes withAllowedSendersLock and releases the lockfile",
   CliMutateAllowlist: "CLI add-sender/remove-sender writes allowlist under custom data_dir",
