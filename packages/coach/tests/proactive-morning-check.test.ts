@@ -97,7 +97,7 @@ async function harness(
     ...(options.writerDeadlineMs === undefined
       ? {}
       : { writerDeadlineMs: options.writerDeadlineMs }),
-    rideDebriefsAfterSync: async () => undefined,
+    rideDebriefs: { afterSync: async () => undefined, postKept: async () => undefined },
     enabled: options.enabled ?? true,
     closing: () => false,
     scheduler: {

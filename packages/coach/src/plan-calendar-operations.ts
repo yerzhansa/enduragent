@@ -76,7 +76,7 @@ export function createPlanCalendarOperations(
     readonly ftp?: PlanCalendarFtpParts;
     readonly refreshFtp?: () => Promise<void>;
   },
-): PlanCalendarOperations & { afterSync(): Promise<void> } {
+): PlanCalendarOperations & { afterSync(): Promise<void>; postKept(): Promise<void> } {
   const mirror = createPlanCalendarMirrorRepository(deps.store);
   const athleteId = () => deps.ftp?.athleteId() ?? null;
   const rideFtp = createRideFtpReader({
@@ -114,6 +114,7 @@ export function createPlanCalendarOperations(
     readPlanWorkoutDescriber({ store: deps.store, athleteId: ftp.athleteId() });
   return {
     afterSync: async () => debriefs?.afterSync(),
+    postKept: async () => debriefs?.postKept(),
     async "plan.calendar"(raw) {
       const request = PlanCalendarRpcParamsSchema.parse(raw);
       switch (request.action) {

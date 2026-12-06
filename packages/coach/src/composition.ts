@@ -1592,7 +1592,7 @@ export async function createLocalCoachComposition(
       ...calendarDeps,
       timezone: () => planningTimezone,
       credentialRejected: () => isIntervalsCredentialRejected(approvedConfig().intervals.apiKey),
-      rideDebriefsAfterSync: calendarOperations.afterSync,
+      rideDebriefs: calendarOperations,
       enabled: input.deferInitialRefresh === true,
       closing: () => closing,
     });
@@ -1679,8 +1679,8 @@ export async function createLocalCoachComposition(
           await attempt(() => dependencies.closeHostAdapters?.());
           await attempt(() => reference.scheduler.stop());
           await attempt(() => drain.close());
-          await attempt(() => proactive.close());
           await attempt(() => timeline.stop());
+          await attempt(() => proactive.close());
           await attempt(async () => reconfigurable.engine.settle?.());
           await attempt(() => runtime.close());
           await Promise.allSettled([initialRefreshPromise]);

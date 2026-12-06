@@ -570,7 +570,6 @@
     "packages/core/src/memory/provenance-metadata.ts": 11,
     "packages/core/src/memory/store.ts": 2,
     "packages/engine/src/agent/claude-cli/session.ts": 2,
-    "packages/engine/src/sport/memory-tools.ts": 1,
     "packages/engine/src/sport/user-time.ts": 3,
     "packages/kernel-node/src/chat-attachments/document-reader.ts": 1,
     "packages/kernel-node/src/chat-attachments/managed-store.ts": 3,

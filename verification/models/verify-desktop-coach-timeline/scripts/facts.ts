@@ -111,6 +111,9 @@ const REVIEW = "packages/coach/src/plan-calendar-review.ts";
 
 const WRITE_ONCE_MOVED = "const writeOnceMoved = <T>(";
 const LOCK_PAUSING = "const lockPausingWriters = <T>(";
+const RESUME_WRITERS = "const resumeWriters = (pauses: number) =>";
+const CUT = "async function cutBeforeSplitPairs(";
+const FLUSH_BEFORE_WRITE = "const beforeWrite = async (): Promise<void> =>";
 const ERASE = "async erase(erasure: CoachTimelineErasure)";
 
 const writeOnceMovedChecksMove = (s: Source): boolean =>
@@ -132,30 +135,59 @@ const cardsOpCallsWriteOnceMoved = (s: Source, op: "post" | "resolve"): boolean 
   writeOnceMovedChecksMove(s) &&
   new RegExp(`\\b${op}\\s*:\\s*\\([^)]*\\)\\s*=>\\s*writeOnceMoved\\s*\\(`).test(cardsObject(s));
 
+const afterLock = (s: Source): string => {
+  const fn = lockPausing(s);
+  const at = fn.search(/\}\s*\)\s*\.finally\s*\(/);
+  return at === -1 ? "" : fn.slice(at);
+};
+
+const resumeWritersReleasesBoth = (s: Source): boolean => {
+  const resume = s.code(s.statement(WIRING, RESUME_WRITERS));
+  return /compaction\.turnEnded\s*\(\s*\)/.test(resume) && /cardWrites\.release\s*\(\s*\)/.test(resume);
+};
+
 const flushThrough = (s: Source): string =>
   s.code(s.block(JOB, "async function flushThrough("));
 
 const flushCatch = (s: Source): string => {
   const fn = flushThrough(s);
-  const at = fn.search(/catch\s*\(/);
+  const at = fn.search(/\}\s*catch\s*\(/);
   return at === -1 ? "" : fn.slice(at);
 };
 
 const flushTry = (s: Source): string => {
   const fn = flushThrough(s);
-  const at = fn.search(/catch\s*\(/);
+  const at = fn.search(/\}\s*catch\s*\(/);
   return at === -1 ? fn : fn.slice(0, at);
+};
+
+const beforeWriteReachesTools = (s: Source): boolean => {
+  const tools = s.code(s.block(MEMORY_FLUSH, "const flushTools = {"));
+  const passedOn = s.code(s.statement(MEMORY_FLUSH, FLUSH_BEFORE_WRITE));
+  const sectionTool = s.code(s.block(MEMORY_FLUSH, "function createFlushMemoryWriteTool("));
+  const ledgerTool = s.code(s.block(MEMORY_TOOLS, "export function createLedgerAppendTool("));
+  const options = s.code(s.statement(CONTINUOUS, "flush: async (messages, options) =>"));
+  const forwarded = s.code(s.call(JOB, "input.flush("));
+  return (
+    /\bbeforeWrite\s*(,|\}|:\s*beforeWrite\b)/.test(forwarded) &&
+    /runMemoryFlush\s*\(\s*\{[^}]*\.\.\.options/.test(options) &&
+    /=>\s*params\.beforeWrite\?\.\(\s*\)/.test(passedOn) &&
+    /memory_write\s*:[\s\S]*\bbeforeWrite\s*,[\s\S]*ledger_append\s*:[\s\S]*\bbeforeWrite\s*,/.test(tools) &&
+    /await\s+beforeWrite\s*\(\s*\)\s*;\s*memory\.writeSection\s*\(/.test(sectionTool) &&
+    /await\s+beforeAppend\?\.\s*\(\s*\)\s*;\s*const\s+recorded\s*=\s*memory\.appendEvent\s*\(/.test(ledgerTool)
+  );
 };
 
 export const COVERED: readonly Covered[] = [
   { file: WIRING, kind: "block", needle: "function createWriteHold() {", models: "timeline-writers" },
   { file: WIRING, kind: "statement", needle: WRITE_ONCE_MOVED, models: "timeline-writers" },
   { file: WIRING, kind: "block", needle: "const cards: CoachCards = {", models: "timeline-writers" },
+  { file: WIRING, kind: "statement", needle: RESUME_WRITERS, models: "timeline-writers" },
   { file: WIRING, kind: "statement", needle: LOCK_PAUSING, models: "timeline-writers" },
   { file: WIRING, kind: "block", needle: "const runImport = async () => {", models: "timeline-writers" },
   { file: WIRING, kind: "block", needle: "async start() {", models: "timeline-writers" },
-  { file: WIRING, kind: "block", needle: "async stop() {", models: "flush-watermark" },
-  { file: DELETE, kind: "block", needle: "async function cutBeforeSplitDecisions(", models: "timeline-writers" },
+  { file: WIRING, kind: "block", needle: "async function stop(): Promise<void> {", models: "flush-watermark" },
+  { file: DELETE, kind: "block", needle: CUT, models: "timeline-writers" },
   { file: DELETE, kind: "block", needle: "async function completeErasure(", models: "timeline-writers" },
   { file: DELETE, kind: "block", needle: "export async function deleteConversationHistory(", models: "timeline-writers" },
   { file: DELETE, kind: "block", needle: "async function unfinishedErasure(", models: "timeline-writers" },
@@ -175,6 +207,7 @@ export const COVERED: readonly Covered[] = [
   { file: JOB, kind: "block", needle: "async function flushThrough(", models: "flush-watermark" },
   { file: JOB, kind: "block", needle: "export async function runCompactionJob(", models: "flush-watermark" },
   { file: MEMORY_FLUSH, kind: "block", needle: "function createFlushMemoryWriteTool(", models: "flush-watermark" },
+  { file: MEMORY_FLUSH, kind: "statement", needle: FLUSH_BEFORE_WRITE, models: "flush-watermark" },
   { file: CONTEXT_PORT, kind: "block", needle: "async read() {", models: "flush-watermark" },
   { file: CONTEXT_PORT, kind: "statement", needle: "const legacyFlushedThrough = async", models: "flush-watermark" },
   { file: CONTEXT_PORT, kind: "block", needle: "async readFlushWindow(afterSeq, throughSeq) {", models: "flush-watermark" },
@@ -197,7 +230,7 @@ export const COVERED: readonly Covered[] = [
   { file: MEMORY_TOOLS, kind: "block", needle: "export function createLedgerAppendTool(", models: "flush-watermark" },
   { file: PROACTIVE, kind: "statement", needle: "const queue = (", models: "timeline-writers" },
   { file: SYNC_PROBLEM, kind: "block", needle: "export function createSyncProblems(", models: "timeline-writers" },
-  { file: RIDE_DEBRIEF, kind: "block", needle: "async posted(activityId) {", models: "timeline-writers" },
+  { file: RIDE_DEBRIEF, kind: "block", needle: "export function createRideDebriefs(", models: "timeline-writers" },
   { file: REVIEW, kind: "call", needle: ".verdictKept?.(", models: "timeline-writers" },
 ];
 
@@ -272,12 +305,12 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "PauseHoldsCardWrites",
-        says: "wiring.ts lockPausingWriters calls cardWrites.hold(), and createWriteHold's write() waits while holds > 0",
+        says: "wiring.ts lockPausingWriters calls cardWrites.hold(), and createWriteHold's write() waits while holds > 0 and refuses a write still held when the hold closes",
         read: (s) => {
           const hold = s.code(s.block(WIRING, "function createWriteHold() {"));
           return (
             /cardWrites\.hold\s*\(\s*\)/.test(lockPausing(s)) &&
-            /while\s*\(\s*holds\s*>\s*0\s*\)\s*await\s+resumed/.test(hold)
+            /while\s*\(\s*holds\s*>\s*0\s*&&\s*!closed\s*\)\s*await\s+resumed\s*;\s*if\s*\(\s*holds\s*>\s*0\s*\)\s*return\s+refused/.test(hold)
           );
         },
       },
@@ -340,19 +373,31 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "FailedEraseKeepsWritersPaused",
-        says: "an erase that throws keeps card writes and compaction paused until it finishes (current code: lockPausingWriters ends the pause in a finally with no catch, so this is false)",
+        says: "wiring.ts lockPausingWriters checks unfinishedErasure(erasure) in the finally inside the session lock, so an erase step that throws is still checked, and its .finally keeps the pause (and retries) while an erasure is unfinished",
         read: (s) => {
-          const fn = lockPausing(s);
-          return !(/\.finally\s*\(|\bfinally\s*\{/.test(fn) && !/\.catch\s*\(|\bcatch\s*[({]/.test(fn));
+          const lock = insideSessionLock(s);
+          const release = afterLock(s);
+          return (
+            release !== "" &&
+            /finally\s*\{\s*erasing\s*=\s*await\s+unfinishedErasure\s*\(\s*erasure\s*\)/.test(lock.slice(0, lock.length - release.length)) &&
+            /\.finally\s*\(\s*\(\)\s*=>\s*\{\s*if\s*\(\s*erasing\s*\)\s*\{[^}]*\breturn\s*;\s*\}\s*resumeWriters\s*\(/.test(release) &&
+            !/cardWrites\.release\s*\(|compaction\.turnEnded\s*\(/.test(release) &&
+            resumeWritersReleasesBoth(s)
+          );
         },
       },
       {
         name: "EraseKeepsCardsWithReceipts",
-        says: "a narrower Delete history keeps a card whose receipt it keeps (current code: cutBeforeSplitDecisions widens the cut-off only for decision kinds, so this is false)",
+        says: "delete-history.ts cutBeforeSplitPairs moves an older-than cut-off back to the card of any card-resolved receipt it keeps",
         read: (s) => {
-          const cut = s.code(s.block(DELETE, "async function cutBeforeSplitDecisions("));
-          const kinds = s.code(s.statement(DELETE, "const DECISION_SETTLING_KINDS = ["));
-          return /"card-resolved"|cardResolvedEntryId|CARD_RESOLVED/.test(cut + kinds);
+          const cut = s.code(s.block(DELETE, CUT));
+          const remove = s.code(s.block(DELETE, "export async function deleteConversationHistory("));
+          return (
+            /readEntriesFrom\s*\(\s*1\s*,\s*\[\s*"card-resolved"\s*\]\s*\)/.test(cut) &&
+            /kept\s*\(\s*receipts\s*\)\.map\s*\(\s*cardIdOf\s*\)/.test(cut) &&
+            /cut\s*=\s*Math\.min\s*\(/.test(cut) &&
+            /beforeMs\s*:\s*await\s+cutBeforeSplitPairs\s*\(/.test(remove)
+          );
         },
       },
     ],
@@ -429,9 +474,8 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.FailedEraseKeepsWritersPaused,
             fixedWith: { FailedEraseKeepsWritersPaused: true },
-            finding: "TL-1",
             because:
-              "an erase step that throws after recordErasure (a cleanup, or rmSync in deleteLegacyDesktopFiles) rejects inside lockPausingWriters, whose .finally releases card writes while the erasure is unfinished.",
+              "lockPausingWriters' .finally releases card writes even when an erase step threw after recordErasure, so writes land while the erasure is unfinished (TL-1).",
           },
           {
             when: (f) => !f.PauseHoldsCardWrites || !f.PauseWaitsForRunningCardWrites,
@@ -439,7 +483,11 @@ export const MODELS: readonly ModelSpec[] = [
             because: "lockPausingWriters no longer holds new card writes or waits for running ones.",
           },
         ],
-        breakWith: [{ PauseHoldsCardWrites: false }, { PauseWaitsForRunningCardWrites: false }],
+        breakWith: [
+          { FailedEraseKeepsWritersPaused: false },
+          { PauseHoldsCardWrites: false },
+          { PauseWaitsForRunningCardWrites: false },
+        ],
         witness: "WitnessCardWriteAfterErasure",
       },
       {
@@ -450,16 +498,14 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.EraseKeepsCardsWithReceipts,
             fixedWith: { EraseKeepsCardsWithReceipts: true },
-            finding: "TL-2",
             because:
-              "cutBeforeSplitDecisions widens an older-than cut-off only for decisions, so a card posted before the cut-off is erased and its receipt after the cut-off is kept.",
+              "the older-than cut-off no longer moves back to the card of a kept card-resolved receipt, so the card is erased and its receipt kept (TL-2).",
           },
           {
             when: (f) => !f.FailedEraseKeepsWritersPaused,
             fixedWith: { FailedEraseKeepsWritersPaused: true },
-            finding: "TL-1",
             because:
-              "after a failed Delete everything a resolve writes a receipt past through_seq; a restart then finishes the erasure, which erases the card and keeps the receipt.",
+              "a failed Delete everything releases card writes, so a resolve writes a receipt past through_seq and a restart erases the card but keeps the receipt (TL-1).",
           },
           {
             when: (f) => !f.ResolveNeedsPostedCard || !f.PauseHoldsCardWrites || !f.PauseWaitsForRunningCardWrites,
@@ -468,6 +514,8 @@ export const MODELS: readonly ModelSpec[] = [
           },
         ],
         breakWith: [
+          { EraseKeepsCardsWithReceipts: false },
+          { FailedEraseKeepsWritersPaused: false },
           { ResolveNeedsPostedCard: false },
           { PauseHoldsCardWrites: false },
           { PauseWaitsForRunningCardWrites: false },
@@ -482,9 +530,8 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.FailedEraseKeepsWritersPaused,
             fixedWith: { FailedEraseKeepsWritersPaused: true },
-            finding: "TL-1",
             because:
-              "the same failed erase calls compaction.turnEnded() in lockPausingWriters' .finally, so the next scheduled job runs over the entries still waiting to be erased.",
+              "a failed erase calls compaction.turnEnded() in lockPausingWriters' .finally, so the next scheduled job runs over the entries still waiting to be erased (TL-1).",
           },
           {
             when: (f) => !f.PauseStopsCompaction || !f.PauseWaitsForRunningCompaction,
@@ -492,7 +539,11 @@ export const MODELS: readonly ModelSpec[] = [
             because: "lockPausingWriters no longer stops compaction or waits for the running job.",
           },
         ],
-        breakWith: [{ PauseStopsCompaction: false }, { PauseWaitsForRunningCompaction: false }],
+        breakWith: [
+          { FailedEraseKeepsWritersPaused: false },
+          { PauseStopsCompaction: false },
+          { PauseWaitsForRunningCompaction: false },
+        ],
         witness: "WitnessDeleteDuringCompaction",
       },
       {
@@ -550,23 +601,11 @@ export const MODELS: readonly ModelSpec[] = [
     flags: [
       {
         name: "FailedFlushAfterWriteAdvancesWatermark",
-        says: "compaction-job.ts flushThrough's catch advances the watermark to the cut when the flush wrote anything; every memory_write and recorded ledger_append sets wrote, through runMemoryFlush, continuous-conversation and chargedFlush",
-        read: (s) => {
-          const tools = s.code(s.block(MEMORY_FLUSH, "const flushTools = {"));
-          const sectionTool = s.code(s.block(MEMORY_FLUSH, "function createFlushMemoryWriteTool("));
-          const ledgerTool = s.code(s.block(MEMORY_TOOLS, "export function createLedgerAppendTool("));
-          const options = s.code(s.statement(CONTINUOUS, "flush: async (messages, options) =>"));
-          const forwarded = s.code(s.call(JOB, "input.flush("));
-          return (
-            /if\s*\(\s*wrote\s*\)\s*await\s+port\.advanceFlushWatermark\s*\(\s*cut\s*\)/.test(flushCatch(s)) &&
-            /chargedFlush\s*\(\s*input\s*,\s*messages\s*,\s*maxSteps\s*,\s*\(\)\s*=>\s*\{\s*wrote\s*=\s*true\s*;?\s*\}/.test(flushTry(s)) &&
-            /\bonWrite\s*(,|\}|:\s*onWrite\b)/.test(forwarded) &&
-            /runMemoryFlush\s*\(\s*\{[^}]*\.\.\.options/.test(options) &&
-            /memory_write\s*:[\s\S]*params\.onWrite\?\.\(\)[\s\S]*ledger_append\s*:[\s\S]*params\.onWrite\?\.\(\)/.test(tools) &&
-            /writeSection\s*\([^;]*;\s*onWrite\s*\(\s*\)/.test(sectionTool) &&
-            /appendEvent\s*\([\s\S]*onAppend\?\.\(\s*\)/.test(ledgerTool)
-          );
-        },
+        says: "compaction-job.ts flushThrough's catch advances the watermark to the cut when the flush wrote anything; memory_write and ledger_append set wrote before they write, through the beforeWrite that chargedFlush, continuous-conversation and runMemoryFlush pass on",
+        read: (s) =>
+          /if\s*\(\s*wrote\s*\)\s*await\s+port\.advanceFlushWatermark\s*\(\s*cut\s*\)/.test(flushCatch(s)) &&
+          /chargedFlush\s*\(\s*input\s*,\s*messages\s*,\s*maxSteps\s*,\s*\(\)\s*=>\s*\{\s*wrote\s*=\s*true\s*;/.test(flushTry(s)) &&
+          beforeWriteReachesTools(s),
       },
       {
         name: "FlushFailureWithoutWriteKeepsWatermark",
@@ -619,20 +658,28 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "WatermarkMovesAtFirstWrite",
-        says: "the flush's first memory write advances the watermark (current code: it advances only after runMemoryFlush returns or throws, so this is false)",
+        says: "compaction-job.ts passes chargedFlush a beforeWrite that advances the watermark to the cut, continuous-conversation and runMemoryFlush pass it on, and memory_write and ledger_append await it before they write",
         read: (s) => {
           const body = flushTry(s);
           const at = body.indexOf("chargedFlush(");
-          return at !== -1 && /=>\s*\{[^}]*advanceFlushWatermark/.test(body.slice(at));
+          return (
+            at !== -1 &&
+            /^chargedFlush\s*\(\s*input\s*,\s*messages\s*,\s*maxSteps\s*,\s*\(\)\s*=>\s*\{[^}]*\badvancing\s*\?\?=\s*port\.advanceFlushWatermark\s*\(\s*cut\s*\)[\s\S]*?\breturn\s+advancing\s*;\s*\}\s*\)/.test(body.slice(at)) &&
+            beforeWriteReachesTools(s)
+          );
         },
       },
       {
         name: "EraseKeepsUnflushedWindow",
-        says: "Delete history keeps the watermark below migrated entries that still wait for a flush (current code: erase raises it to origin_seq - 1, so this is false)",
-        read: (s) =>
-          ![...s.code(s.block(REPOSITORY, ERASE)).matchAll(/flushedThroughSeq\s*:\s*Math\.max\s*\(([^()]*)\)/g)].some(
-            (match) => /\boriginSeq\s*-\s*1\b/.test(match[1]!),
-          ),
+        says: "repository.ts erase() raises flushed_through_seq only to just below the first kept entry in (flushed_through_seq, origin_seq) that a flush reads",
+        read: (s) => {
+          const fn = s.code(s.block(REPOSITORY, ERASE));
+          return (
+            /MIN\(seq\)[^"]*WHERE\s+seq\s*>\s*\?\s+AND\s+seq\s*<\s*\?\s+AND\s+\(model_json IS NOT NULL OR kind IN \('turn', 'turn-interrupted'\)\)/.test(fn) &&
+            /\[\s*current\.flushedThroughSeq\s*,\s*originSeq\s*\]/.test(fn) &&
+            /flushedThroughSeq\s*:\s*Math\.max\s*\(\s*current\.flushedThroughSeq\s*,\s*flushableThroughSeq\s*\)/.test(fn)
+          );
+        },
       },
     ],
     rules: [
@@ -643,7 +690,7 @@ export const MODELS: readonly ModelSpec[] = [
         breaksWhen: [
           {
             when: (f) =>
-              !f.FailedFlushAfterWriteAdvancesWatermark ||
+              (!f.FailedFlushAfterWriteAdvancesWatermark && !f.WatermarkMovesAtFirstWrite) ||
               !f.FlushWindowSkipsLegacyFlushed ||
               !f.DesktopTurnsSkipInRamFlusher,
             fixedWith: {
@@ -656,7 +703,7 @@ export const MODELS: readonly ModelSpec[] = [
           },
         ],
         breakWith: [
-          { FailedFlushAfterWriteAdvancesWatermark: false },
+          { FailedFlushAfterWriteAdvancesWatermark: false, WatermarkMovesAtFirstWrite: false },
           { FlushWindowSkipsLegacyFlushed: false },
           { DesktopTurnsSkipInRamFlusher: false },
         ],
@@ -670,12 +717,11 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.WatermarkMovesAtFirstWrite,
             fixedWith: { WatermarkMovesAtFirstWrite: true },
-            finding: "TL-3",
             because:
-              "flushThrough advances flushed_through_seq only after runMemoryFlush returns or throws; the memory_write and ledger_append tools write earlier, and a kill in between leaves the watermark behind.",
+              "the memory_write or ledger_append tools write before flushThrough advances flushed_through_seq, so a kill in between leaves the watermark behind (TL-3).",
           },
         ],
-        breakWith: [],
+        breakWith: [{ WatermarkMovesAtFirstWrite: false }],
         witness: "WitnessFlushAfterRestart",
       },
       {

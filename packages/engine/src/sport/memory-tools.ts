@@ -93,6 +93,7 @@ export function createLedgerAppendTool(
   source: LedgerEventSource,
   provenance?: () => SourceProvenance,
   onAppend?: () => void,
+  beforeAppend?: () => Promise<void>,
 ) {
   return tool({
     description:
@@ -113,6 +114,7 @@ export function createLedgerAppendTool(
       }),
     ),
     execute: async (input: { date: string; kind: LedgerEventKind; text: string }) => {
+      await beforeAppend?.();
       const recorded = memory.appendEvent({ ...input, source }, provenance?.());
       if (!recorded) return { recorded: false, duplicate: true };
       onAppend?.();
@@ -236,7 +238,7 @@ export function createMemoryQueryTool(memory: MemoryStorePort, bindProvenance: b
       const sections = [...byDate.keys()]
         .sort()
         .reverse()
-        .map((d) => `## ${d}\n${byDate.get(d)!.join("\n")}`);
+        .map((d) => `## ${d}\n${(byDate.get(d) ?? []).join("\n")}`);
       const result = [header, ...sections].join("\n\n");
       const truncated = result.length > MEMORY_QUERY_MAX_RESULT_CHARS;
       const visibleResult = truncated
