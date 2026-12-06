@@ -46,6 +46,7 @@ export function usePlanCreationText() {
   const hours = (value: number): string => {
     const minutes = Math.round(value * 60);
     const rest = minutes % 60;
+    if (minutes < 60) return say("chat.card.duration.minutes", { minutes: whole(minutes) });
     return rest === 0
       ? say("chat.planCreation.hours", { hours: whole(minutes / 60) })
       : say("chat.planCreation.hoursMinutes", {
