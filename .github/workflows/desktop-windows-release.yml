@@ -268,7 +268,7 @@ jobs:
       - name: Build the coach CLI the packaged self-test calls
         run: pnpm --filter "@enduragent/coach..." build
       - name: Download candidate Store package
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           artifact-ids: ${{ needs.build-windows-store.outputs.artifact_id }}
           path: ${{ runner.temp }}/windows-store-package
@@ -348,7 +348,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @enduragent/coach-contract build
       - name: Download verified Store package
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           artifact-ids: ${{ needs.build-windows-store.outputs.artifact_id }}
           path: ${{ runner.temp }}/windows-store-release
