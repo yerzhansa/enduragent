@@ -881,7 +881,7 @@ describe("Intervals.icu sign-in panel", () => {
         expect(trigger).toHaveAttribute("aria-expanded", "true");
         expect(screen.getByRole("heading", { name: "Sign in to keep syncing" })).toHaveFocus();
         expect(trainingPanel()).toHaveTextContent(
-          "Enduragent no longer syncs with a pasted API key. Sign in with Intervals.icu instead. Your rides, Plans, reviews and notes stay on this Mac.",
+          "Enduragent no longer syncs with a pasted API key. Sign in with Intervals.icu; your rides, Plans, reviews and notes stay.",
         );
         expect(trainingPanel().querySelector("[data-intervals-disclosure]")).not.toBeNull();
         expect(buttonNames()).toEqual(["Cancel", SIGN_IN, "Import ride files instead"]);

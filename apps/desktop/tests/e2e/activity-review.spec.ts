@@ -56,16 +56,14 @@ test.describe("Activity review", () => {
         .locator(`[data-ride-id="${rideKey(1)}"]`);
       await expect(row).toContainText("Synthetic road ride");
       await expect(row).toContainText(`Is this ${workoutName}? Confirm`);
-      const card = page.getByRole("region", { name: "Plan Workout match" });
+      const card = page.getByRole("region", { name: "Planned workout match" });
       await expect(card).toContainText(`${workoutName}?`);
-      await expect(card).toContainText(
-        "Until you answer, this ride does not count toward the Plan",
-      );
+      await expect(card).toContainText("Until you answer, this ride doesn’t count");
       await snap(scenario, "activity-review-match-light");
       await card.getByRole("button", { name: "Yes, it is" }).click();
       await expect(row).toContainText(/Done as planned|Done differently/u, { timeout: 15_000 });
       await expect(card).toBeHidden();
-      await expect(page.getByText(/Plan Workout · confirmed by you/u)).toBeVisible();
+      await expect(page.getByText(/planned workout · confirmed by you/u)).toBeVisible();
       await snap(scenario, "activity-review-confirmed-light");
       await page.getByRole("button", { name: "Show in calendar" }).click();
       await expect(page.locator('[data-calendar-state="ready"]')).toBeVisible();

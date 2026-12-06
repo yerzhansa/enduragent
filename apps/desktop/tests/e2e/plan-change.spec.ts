@@ -380,8 +380,8 @@ async function assertPreview(scenario: Scenario, change: ChangeCase) {
   const facts = pending.getByRole("table", { name: "Facts", exact: true });
   await expect(facts.getByRole("rowheader")).toHaveText([
     "Main Goal",
-    "Supporting Events before",
-    "Supporting Events after",
+    "Other races before",
+    "Other races after",
     "Confidence",
   ]);
   await expect(facts.getByRole("cell")).toHaveText(["General fitness", "None", "None", confidence]);

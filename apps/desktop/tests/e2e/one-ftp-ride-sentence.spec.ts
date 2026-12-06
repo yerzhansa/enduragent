@@ -178,7 +178,7 @@ for (const theme of THEMES) {
       expect(workoutName).not.toBe("");
       const reason = card.locator("p").first();
       await expect(reason).toContainText(
-        `, 3% or more above 282 W. ${workoutName} on ${date} held 274 to 279 W with heart rate level. The coach proposes 288 W, just under your lowest estimate in 14 days (291 W).`,
+        `, 3% or more above 282 W. ${workoutName} on ${date} held 274 to 279 W with heart rate level. The coach proposes 288 W, just under your lowest estimate (291 W).`,
       );
       await expect(reason).toHaveText(/^eFTP has read 291 W since /u);
       const seen = await page.evaluate(() => Reflect.get(window, "ftpReasonsSeen"));

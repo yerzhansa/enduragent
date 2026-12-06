@@ -346,7 +346,7 @@ describe("the workout card on the Calendar", () => {
     render(<CalendarView />);
     await user.click(gridCard(workoutId(1)));
     const card = screen.getByRole("dialog", { name: "Long endurance" });
-    expect(card).toHaveTextContent("Wed 14 Jan · Today · Plan Workout");
+    expect(card).toHaveTextContent("Wed 14 Jan · Today · Planned workout");
     expect(card.textContent?.replaceAll(" ", " ")).toContain("2h 30m");
     expect(card.querySelector('[data-workout-copy="on-intervals"]')).toHaveTextContent(
       "On intervals.icu",

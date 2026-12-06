@@ -159,7 +159,9 @@ describe("the Approve sheet", () => {
     const sheet = screen.getByRole("complementary", {
       name: "Send the first two Training Weeks to intervals.icu?",
     });
-    expect(sheet).toHaveTextContent("4 workouts are added to your intervals.icu calendar.");
+    expect(sheet).toHaveTextContent(
+      "Adds 4 workouts to your intervals.icu calendar and changes nothing already there.",
+    );
     expect(sheet).toHaveTextContent("Week 1 · 5–11 Jan");
     expect(sheet).toHaveTextContent("Week 2 · 12–18 Jan · 2 workouts");
     expect(document.querySelectorAll("[data-highlighted]")).toHaveLength(4);
@@ -223,7 +225,7 @@ describe("the Replace Approve sheet", () => {
     const sheet = screen.getByRole("complementary", {
       name: "Switch intervals.icu to your new Plan?",
     });
-    expect(sheet).toHaveTextContent("Workout Change Set · your new Plan replaces Old base");
+    expect(sheet).toHaveTextContent("Calendar changes · your new Plan replaces Old base");
     expect(
       within(sheet).getByText("2 workouts from Old base come off, from tomorrow on."),
     ).toBeVisible();
@@ -309,7 +311,7 @@ describe("the Replace Approve sheet", () => {
     });
     render(<CalendarView />);
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "1 of 2 came off. Thu 8 failed: intervals.icu did not answer. Nothing from your new Plan was sent yet.",
+      "1 of 2 came off; Thu 8 failed because intervals.icu did not answer. Nothing from your new Plan was sent yet.",
     );
     const sheet = screen.getByRole("complementary");
     expect(within(sheet).getByText("Comes off · Old base · 1 workout")).toBeVisible();
@@ -353,7 +355,7 @@ describe("the Replace Approve sheet", () => {
     const sheet = screen.getByRole("complementary", {
       name: "Send the first two Training Weeks to intervals.icu?",
     });
-    expect(sheet).toHaveTextContent("Nothing already there is changed or deleted.");
+    expect(sheet).toHaveTextContent("changes nothing already there.");
     expect(sheet).not.toHaveTextContent(/\b0 workouts|0 off/u);
     expect(within(sheet).queryByText(/^Comes off/u)).toBeNull();
     expect(sheet).toHaveTextContent("My own ride · changed by you in intervals.icu");
@@ -383,7 +385,7 @@ describe("the Replace Approve sheet", () => {
     const sheet = screen.getByRole("complementary", {
       name: "Send the first two Training Weeks to intervals.icu?",
     });
-    expect(sheet).toHaveTextContent("Nothing already there is changed or deleted.");
+    expect(sheet).toHaveTextContent("changes nothing already there.");
     expect(within(sheet).getByRole("button", { name: "Approve 4 workouts" })).toBeEnabled();
   });
 });
@@ -612,7 +614,7 @@ describe("the Approve sheet with the FTP chosen in Plan creation", () => {
       render(<CalendarView />);
       const sheet = screen.getByRole("complementary");
       expect(text(sheet.querySelector("[data-approve-ftp-failed]"))).toBe(
-        "Your FTP was not set: intervals.icu did not let the app change it. Sign in again to allow it. Nothing was sent yet.",
+        "intervals.icu did not let the app set your FTP, so nothing was sent. Sign in again to allow it.",
       );
       expect(
         within(sheet)
