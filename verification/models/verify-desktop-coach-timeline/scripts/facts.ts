@@ -9,7 +9,8 @@ export type ModelName = "timeline-writers" | "flush-watermark";
 
 export type WritersFlag =
   | "CardAnswerWaitsForMove"
-  | "CardPostResolveWaitForMove"
+  | "CardPostWaitsForMove"
+  | "CardResolveWaitsForMove"
   | "CardSourcesStartAfterMove"
   | "OperationsPublishedAfterStartupMove"
   | "ImportFinishesErasureFirst"
@@ -100,6 +101,9 @@ const FLUSHER = "packages/engine/src/agent/chat-memory-flusher.ts";
 const AGENT = "packages/engine/src/agent/coach-agent.ts";
 const COMPOSITION = "packages/coach/src/composition.ts";
 const PROACTIVE = "packages/coach/src/proactive-cards/wiring.ts";
+const PLAN_CALENDAR = "packages/coach/src/plan-calendar-operations.ts";
+const SESSION_LOCK = "packages/engine/src/agent/session-lock.ts";
+const CONTINUOUS = "packages/engine/src/agent/continuous-conversation.ts";
 
 const WRITE_ONCE_MOVED = "const writeOnceMoved = <T>(";
 const LOCK_PAUSING = "const lockPausingWriters = <T>(";
@@ -120,10 +124,9 @@ const insideSessionLock = (s: Source): string => {
   return at === -1 ? "" : fn.slice(at);
 };
 
-const finallyPart = (text: string): string => {
-  const at = text.search(/\.finally\s*\(|finally\s*\{/);
-  return at === -1 ? "" : text.slice(at);
-};
+const cardsOpCallsWriteOnceMoved = (s: Source, op: "post" | "resolve"): boolean =>
+  writeOnceMovedChecksMove(s) &&
+  new RegExp(`\\b${op}\\s*:\\s*\\([^)]*\\)\\s*=>\\s*writeOnceMoved\\s*\\(`).test(cardsObject(s));
 
 const flushThrough = (s: Source): string =>
   s.code(s.block(JOB, "async function flushThrough("));
@@ -177,6 +180,15 @@ export const COVERED: readonly Covered[] = [
   { file: COMPOSITION, kind: "statement", needle: "onMigrated: () =>", models: "timeline-writers" },
   { file: COMPOSITION, kind: "statement", needle: "await timeline.start()", models: "timeline-writers" },
   { file: PROACTIVE, kind: "block", needle: "start() {", models: "timeline-writers" },
+  { file: WIRING, kind: "block", needle: "function isMigrated(", models: "timeline-writers" },
+  { file: IMPORTER, kind: "block", needle: "export function migrationStateOf(", models: "timeline-writers" },
+  { file: IMPORTER, kind: "block", needle: "async function writePlan(", models: "timeline-writers, flush-watermark" },
+  { file: REPOSITORY, kind: "block", needle: "async readPendingErasure() {", models: "timeline-writers" },
+  { file: SESSION_LOCK, kind: "block", needle: "export async function withSessionLock<T>(", models: "timeline-writers" },
+  { file: SESSION_LOCK, kind: "block", needle: "export function isSessionLockHeld(", models: "timeline-writers" },
+  { file: PLAN_CALENDAR, kind: "statement", needle: "createRideDebriefs({", models: "timeline-writers" },
+  { file: MEMORY_FLUSH, kind: "block", needle: "const flushTools = {", models: "flush-watermark" },
+  { file: CONTINUOUS, kind: "statement", needle: "flush: async (messages, options) =>", models: "flush-watermark" },
 ];
 
 export const MODELS: readonly ModelSpec[] = [
@@ -193,16 +205,14 @@ export const MODELS: readonly ModelSpec[] = [
           /answer\s*:\s*\(request\)\s*=>\s*writeOnceMoved\s*\(/.test(cardsObject(s)),
       },
       {
-        name: "CardPostResolveWaitForMove",
-        says: "wiring.ts cards.post and cards.resolve go through writeOnceMoved, which runs the work only when isMigrated(await migrationState())",
-        read: (s) => {
-          const cards = cardsObject(s);
-          return (
-            writeOnceMovedChecksMove(s) &&
-            /post\s*:\s*\(cardId,\s*card\)\s*=>\s*writeOnceMoved\s*\(/.test(cards) &&
-            /resolve\s*:\s*\(cardId,\s*resolution\)\s*=>\s*writeOnceMoved\s*\(/.test(cards)
-          );
-        },
+        name: "CardPostWaitsForMove",
+        says: "wiring.ts cards.post goes through writeOnceMoved, which runs the work only when isMigrated(await migrationState())",
+        read: (s) => cardsOpCallsWriteOnceMoved(s, "post"),
+      },
+      {
+        name: "CardResolveWaitsForMove",
+        says: "wiring.ts cards.resolve goes through writeOnceMoved, which runs the work only when isMigrated(await migrationState())",
+        read: (s) => cardsOpCallsWriteOnceMoved(s, "resolve"),
       },
       {
         name: "CardSourcesStartAfterMove",
@@ -229,11 +239,11 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "ImportFinishesErasureFirst",
-        says: "wiring.ts runImport awaits finishUnfinishedErasure(erasure) inside lockPausingWriters before importCoachTimeline",
+        says: "wiring.ts runImport awaits finishUnfinishedErasure(erasure) as its own statement (a throw stops the import) inside lockPausingWriters before importCoachTimeline",
         read: (s) => {
           const fn = s.code(s.block(WIRING, "const runImport = async () => {"));
           const lock = fn.indexOf("lockPausingWriters(");
-          const finish = fn.indexOf("await finishUnfinishedErasure(erasure)");
+          const finish = fn.search(/await\s+finishUnfinishedErasure\s*\(\s*erasure\s*\)\s*;/);
           const move = fn.indexOf("importCoachTimeline(");
           return lock !== -1 && finish > lock && move > finish;
         },
@@ -305,30 +315,34 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "ErasureBoundedBySeq",
-        says: "repository.ts erase() deletes only entries with seq <= erasure.throughSeq (the newest seq when the erasure row was written)",
+        says: "repository.ts erase() deletes entries and episodes only under range and bounds, which require seq <= erasure.throughSeq (the newest seq when the erasure row was written)",
         read: (s) => {
           const fn = s.code(s.block(REPOSITORY, ERASE));
           return (
             /const\s+range\s*=\s*"entry\.seq\s*<=\s*\?\s+AND\s+entry\.occurred_at_ms\s*<\s*\?"/.test(fn) &&
-            /const\s+bounds\s*=\s*\[\s*erasure\.throughSeq\s*,\s*erasure\.beforeMs\s*\]/.test(fn)
+            /const\s+bounds\s*=\s*\[\s*erasure\.throughSeq\s*,\s*erasure\.beforeMs\s*\]/.test(fn) &&
+            /store\.run\s*\(\s*`DELETE FROM coach_timeline_entry AS entry WHERE \$\{range\}`\s*,\s*bounds\s*\)/.test(fn) &&
+            /const\s+overlapping\s*=\s*`[^`]*WHERE \$\{range\} AND/.test(fn) &&
+            /store\.run\s*\(\s*`DELETE FROM coach_context_episode WHERE \$\{overlapping\}`\s*,\s*bounds\s*\)/.test(fn) &&
+            (fn.match(/DELETE FROM/g) ?? []).length === 2
           );
         },
       },
       {
         name: "FailedEraseKeepsWritersPaused",
-        says: "an erase that throws keeps card writes and compaction paused until it finishes (current code: lockPausingWriters releases both in .finally, so this is false)",
+        says: "an erase that throws keeps card writes and compaction paused until it finishes (current code: lockPausingWriters ends the pause in a finally with no catch, so this is false)",
         read: (s) => {
-          const release = finallyPart(lockPausing(s));
-          return !(/cardWrites\.release\s*\(\s*\)/.test(release) && /compaction\.turnEnded\s*\(\s*\)/.test(release));
+          const fn = lockPausing(s);
+          return !(/\.finally\s*\(|\bfinally\s*\{/.test(fn) && !/\.catch\s*\(|\bcatch\s*[({]/.test(fn));
         },
       },
       {
         name: "EraseKeepsCardsWithReceipts",
-        says: "a narrower Delete history keeps a card whose receipt it keeps (current code: cutBeforeSplitDecisions widens the cut-off only for decisions, so this is false)",
+        says: "a narrower Delete history keeps a card whose receipt it keeps (current code: cutBeforeSplitDecisions widens the cut-off only for decision kinds, so this is false)",
         read: (s) => {
           const cut = s.code(s.block(DELETE, "async function cutBeforeSplitDecisions("));
-          const erase = s.code(s.block(REPOSITORY, ERASE));
-          return /card-resolved|cardResolvedEntryId|CARD_RESOLVED/.test(cut + erase);
+          const kinds = s.code(s.statement(DELETE, "const DECISION_SETTLING_KINDS = ["));
+          return /"card-resolved"|cardResolvedEntryId|CARD_RESOLVED/.test(cut + kinds);
         },
       },
     ],
@@ -344,14 +358,20 @@ export const MODELS: readonly ModelSpec[] = [
             because: "cards.answer no longer waits for a finished move (writeOnceMoved).",
           },
           {
-            when: (f) => !f.CardPostResolveWaitForMove && !f.CardSourcesStartAfterMove,
-            fixedWith: { CardPostResolveWaitForMove: true },
-            because: "cards.post and resolve no longer wait for a finished move, and card sources start before it.",
+            when: (f) => !f.CardPostWaitsForMove,
+            fixedWith: { CardPostWaitsForMove: true },
+            because: "cards.post no longer waits for a finished move, and the plan-calendar RPCs post ride debriefs right after a failed move.",
+          },
+          {
+            when: (f) => !f.CardResolveWaitsForMove && !f.CardSourcesStartAfterMove && !f.ResolveNeedsPostedCard,
+            fixedWith: { CardResolveWaitsForMove: true },
+            because: "cards.resolve no longer waits for a finished move, card sources start before it, and resolve no longer needs a posted card.",
           },
         ],
         breakWith: [
           { CardAnswerWaitsForMove: false },
-          { CardPostResolveWaitForMove: false, CardSourcesStartAfterMove: false },
+          { CardPostWaitsForMove: false },
+          { CardResolveWaitsForMove: false, CardSourcesStartAfterMove: false, ResolveNeedsPostedCard: false },
         ],
         witness: "WitnessCardRefusedBeforeMove",
       },
@@ -520,8 +540,17 @@ export const MODELS: readonly ModelSpec[] = [
     flags: [
       {
         name: "FailedFlushAfterWriteAdvancesWatermark",
-        says: "compaction-job.ts flushThrough's catch advances the watermark to the cut when the flush wrote anything",
-        read: (s) => /if\s*\(\s*wrote\s*\)\s*await\s+port\.advanceFlushWatermark\s*\(\s*cut\s*\)/.test(flushCatch(s)),
+        says: "compaction-job.ts flushThrough's catch advances the watermark to the cut when the flush wrote anything; wrote is set by every memory_write and ledger_append",
+        read: (s) => {
+          const tools = s.code(s.block(MEMORY_FLUSH, "const flushTools = {"));
+          const options = s.code(s.statement(CONTINUOUS, "flush: async (messages, options) =>"));
+          return (
+            /if\s*\(\s*wrote\s*\)\s*await\s+port\.advanceFlushWatermark\s*\(\s*cut\s*\)/.test(flushCatch(s)) &&
+            /chargedFlush\s*\(\s*input\s*,\s*messages\s*,\s*maxSteps\s*,\s*\(\)\s*=>\s*\{\s*wrote\s*=\s*true\s*;?\s*\}/.test(flushTry(s)) &&
+            /memory_write\s*:[\s\S]*params\.onWrite\?\.\(\)[\s\S]*ledger_append\s*:[\s\S]*params\.onWrite\?\.\(\)/.test(tools) &&
+            /runMemoryFlush\s*\(\s*\{[^}]*\.\.\.options/.test(options)
+          );
+        },
       },
       {
         name: "FlushFailureWithoutWriteKeepsWatermark",
@@ -585,8 +614,8 @@ export const MODELS: readonly ModelSpec[] = [
         name: "EraseKeepsUnflushedWindow",
         says: "Delete history keeps the watermark below migrated entries that still wait for a flush (current code: erase raises it to origin_seq - 1, so this is false)",
         read: (s) =>
-          !/flushedThroughSeq\s*:\s*Math\.max\s*\(\s*current\.flushedThroughSeq\s*,\s*originSeq\s*-\s*1\s*\)/.test(
-            s.code(s.block(REPOSITORY, ERASE)),
+          ![...s.code(s.block(REPOSITORY, ERASE)).matchAll(/flushedThroughSeq\s*:\s*Math\.max\s*\(([^()]*)\)/g)].some(
+            (match) => /\boriginSeq\s*-\s*1\b/.test(match[1]!),
           ),
       },
     ],
@@ -594,7 +623,7 @@ export const MODELS: readonly ModelSpec[] = [
       {
         name: "NoDoubleFlush",
         says: "No flush writes memory for an entry that an earlier flush already wrote for, unless that write was lost to a daemon kill.",
-        harm: "Memory sections are rewritten from the same turns and dated ledger lines are appended twice.",
+        harm: "Memory sections are rewritten from the same turns, and dated ledger lines can be appended twice.",
         breaksWhen: [
           {
             when: (f) =>
@@ -620,7 +649,7 @@ export const MODELS: readonly ModelSpec[] = [
       {
         name: "NoDoubleFlushAcrossRestart",
         says: "A daemon kill during a flush never makes the next flush write memory again for the turns that flush already wrote for.",
-        harm: "After a crash or force quit mid-flush, the window is flushed again and its dated ledger lines are appended twice.",
+        harm: "After a crash or force quit mid-flush, the window is flushed again, and its dated ledger lines can be appended twice.",
         breaksWhen: [
           {
             when: (f) => !f.WatermarkMovesAtFirstWrite,

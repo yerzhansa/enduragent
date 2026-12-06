@@ -309,6 +309,7 @@ function parseValue(text: string): TlaValue {
         if (tokens[at] === ",") at += 1;
       }
       at += 1;
+      if (token === "{" && items.every((item) => typeof item === "string")) return `{${items.join(", ")}}`;
       return items;
     }
     return token ?? "";
@@ -462,8 +463,22 @@ for (const model of selectedModels) {
   const cfgDrift = model.flags
     .filter((flag) => !committedCfg.includes(`${flag.name} = ${flags[flag.name] ? "TRUE" : "FALSE"}`))
     .map((flag) => flag.name);
-  if (cfgDrift.length > 0) {
-    problems.push(`model/${model.dir}/${model.module}.cfg disagrees with the code on ${cfgDrift.join(", ")}.`);
+  const findingOf = new Map(
+    model.rules.flatMap((rule) =>
+      rule.breaksWhen.flatMap((cause) =>
+        cause.finding === undefined ? [] : Object.keys(cause.fixedWith).map((flag) => [flag, cause.finding!] as const),
+      ),
+    ),
+  );
+  const guardDrift = cfgDrift.filter((flag) => !findingOf.has(flag));
+  if (guardDrift.length > 0) {
+    problems.push(`model/${model.dir}/${model.module}.cfg disagrees with the code on ${guardDrift.join(", ")}.`);
+  }
+  for (const flag of cfgDrift.filter((entry) => findingOf.has(entry))) {
+    problems.push(
+      `${flag} now reads ${flags[flag]}, so the code no longer has the shape of finding ${findingOf.get(flag)}. ` +
+        "That can be a fix or only a rewording: reproduce the finding as SKILL.md says before you change the .cfg.",
+    );
   }
 }
 

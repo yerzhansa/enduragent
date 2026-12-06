@@ -53,7 +53,8 @@ EXTENDS Naturals
 
 CONSTANTS
   CardAnswerWaitsForMove,                  \* Holding guard (TRUE in current code)
-  CardPostResolveWaitForMove,              \* Holding guard (TRUE in current code)
+  CardPostWaitsForMove,                    \* Holding guard (TRUE in current code)
+  CardResolveWaitsForMove,                 \* Holding guard (TRUE in current code)
   CardSourcesStartAfterMove,               \* Holding guard (TRUE in current code)
   OperationsPublishedAfterStartupMove,     \* Holding guard (TRUE in current code)
   ImportFinishesErasureFirst,              \* Holding guard (TRUE in current code)
@@ -426,10 +427,13 @@ TurnCommits ==
 ----------------------------------------------------------------------------
 (* Card writes: cards.post / resolve / answer -> writeOnceMoved -> cardWrites.write. *)
 
+\* post: proactive card sources (after onMigrated) or the plan-calendar RPCs,
+\* which post ride debriefs (plan-calendar-operations.ts, createRideDebriefs).
+\* resolve: only the sync-problem source, queued behind proactive.start().
 CardWriteAsked(op) ==
   /\ run.up # "down"
   /\ run.cw = "idle"
-  /\ CASE op = "post" -> run.started /\ db.ent["card"].st = "none"
+  /\ CASE op = "post" -> (run.started \/ run.rpcUp) /\ db.ent["card"].st = "none"
        [] op = "resolve" -> run.started /\ db.ent["receipt"].st = "none"
        [] op = "answerRide" -> run.rpcUp /\ db.ent["receipt"].st = "none"
        [] op = "answerNotNow" -> run.rpcUp /\ db.ent["notNow"].st = "none"
@@ -446,9 +450,9 @@ CardWriteEnters ==
 \* writeOnceMoved: isMigrated(await migrationState()) ? work() : otherwise.
 CardChecksMove ==
   /\ run.cw = "checkMove"
-  /\ LET gated == IF run.cwOp \in {"answerRide", "answerNotNow"}
-                    THEN CardAnswerWaitsForMove
-                    ELSE CardPostResolveWaitForMove
+  /\ LET gated == CASE run.cwOp = "post" -> CardPostWaitsForMove
+                      [] run.cwOp = "resolve" -> CardResolveWaitsForMove
+                      [] OTHER -> CardAnswerWaitsForMove
          refused == gated /\ db.migration # "done"
      IN /\ run' = [run EXCEPT !.cw = IF refused THEN "idle"
                                      ELSE IF run.cwOp \in {"resolve", "answerRide"}

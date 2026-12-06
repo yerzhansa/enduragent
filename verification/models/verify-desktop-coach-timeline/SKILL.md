@@ -1,6 +1,6 @@
 ---
 name: verify-desktop-coach-timeline
-description: Formally verifies the desktop Coach timeline in SQLite (ADR-0093) with TLC, against the live TypeScript code. It covers the startup move and Try again, Delete history, live turns, proactive card posts, resolves and answers, background compaction and its memory flush watermark, all interleaved and crashed. Use when changing packages/coach/src/coach-timeline/ (wiring, delete-history, importer, import-plan, cards, sqlite-conversation-store, context-port, conversation-router), packages/kernel/src/coach-timeline/repository.ts, packages/engine/src/agent/ (compaction-job, compaction-scheduler, memory-flush, chat-memory-flusher, coach-agent flushHandled), proactive card start-up, or the timeline start in packages/coach/src/composition.ts.
+description: Formally verifies the desktop Coach timeline in SQLite (ADR-0093) with TLC, against the live TypeScript code. It covers the startup move and Try again, Delete history, live turns, proactive card posts, resolves and answers, background compaction and its memory flush watermark, all interleaved and crashed. Use when changing packages/coach/src/coach-timeline/ (wiring, delete-history, importer, import-plan, cards, sqlite-conversation-store, context-port, conversation-router), packages/kernel/src/coach-timeline/repository.ts, packages/engine/src/agent/ (compaction-job, compaction-scheduler, memory-flush, continuous-conversation, chat-memory-flusher, session-lock, coach-agent flushHandled), proactive card start-up, ride debriefs in plan-calendar-operations.ts, or the timeline start in packages/coach/src/composition.ts.
 ---
 
 # Verify the desktop Coach timeline
@@ -32,7 +32,7 @@ node verification/models/verify-desktop-coach-timeline/scripts/check.ts
 - `--trace <Rule>`: the shortest counterexample, with the fields each step changes.
 - `--confirm`: check everything, then record the fingerprints and sync commit in `references/coverage.json`.
 
-A full run takes about a minute. Exit codes: `0` everything agrees, `1` a problem (see below), `2` no Java or TLC, `3` STALE.
+A full run takes about a minute. Exit codes: `0` everything agrees, `1` a problem (see below), `2` no Java or TLC, `3` STALE. A problem wins over STALE: a run with both exits `1` and lists the changed functions after the problems.
 
 ## Read the result
 
@@ -43,6 +43,7 @@ A full run takes about a minute. Exit codes: `0` everything agrees, `1` a proble
 | `BREAKS (REGRESSION: …)` and `PROBLEM` | A guard the code had is gone. | A real bug: restore the guard, or show why the rule no longer matters. |
 | `holds (UNEXPECTED …)` | A finding's cause is still in the code, but the rule held. | The model no longer matches the code. Fix the model. |
 | `BREAKS (UNEXPECTED: no known cause)` | A rule broke with every code guard in place. | Run `--trace`. If each step is real code, it is a new finding. If a step cannot happen in the code, fix the model. |
+| `PROBLEM: <flag> now reads true, so the code no longer has the shape of finding TL-n` | The code a finding's flag reads changed. A fix flips the flag, and so can a rewording. | Reproduce the finding against the real code, as its section below describes. If it is gone, follow [When a change is intended](#when-a-change-is-intended). If it is still there, fix the reader in `scripts/facts.ts`. |
 | `STALE` | A covered function changed since the sync commit, or an anchor is gone. | Re-read the change against the model (below). |
 
 To tell a real bug from a modeling error, walk the `--trace` steps against the code. Each step names a function in the code, and each step is the code between two awaits. If every step can happen in that order, it is a real bug. If one cannot, the model is wrong.
@@ -53,13 +54,13 @@ To tell a real bug from a modeling error, walk the `--trace` steps against the c
 
 | Model | Rule | What it guarantees | Code guards (each break is caught) |
 | --- | --- | --- | --- |
-| `timeline-writers` | `CardsNeverStartContextBeforeMove` | (1) No card, receipt or Not now writes the first `coach_context_state` row before the move is done. | `CardAnswerWaitsForMove`; `CardPostResolveWaitForMove` with `CardSourcesStartAfterMove` |
+| `timeline-writers` | `CardsNeverStartContextBeforeMove` | (1) No card, receipt or Not now writes the first `coach_context_state` row before the move is done. | `CardAnswerWaitsForMove`; `CardPostWaitsForMove`; `CardResolveWaitsForMove` with `CardSourcesStartAfterMove` and `ResolveNeedsPostedCard` |
 | `timeline-writers` | `LiveTurnsWaitForStartupMove` | (1) No live turn writes the first row before the first startup move attempt ends. | `OperationsPublishedAfterStartupMove` |
 | `timeline-writers` | `ErasureFinishesBeforeImport` | (2) An unfinished Delete history finishes before any import, at startup and on Try again. | `ImportFinishesErasureFirst`, `LeftoverLegacyFilesMeanUnfinishedErasure` |
 | `timeline-writers` | `ErasureKeepsLaterEntries` | (3) An erasure, even one finished after a restart, never deletes an entry written after its erasure row. | `ErasureBoundedBySeq` |
 | `flush-watermark` | `NoDoubleFlush` | (4) No flush writes memory again for turns an earlier flush wrote for, after an abort, a provider error, a Try again after live turns, or a live turn. | `FailedFlushAfterWriteAdvancesWatermark`, `FlushWindowSkipsLegacyFlushed`, `DesktopTurnsSkipInRamFlusher` |
 
-`CardPostResolveWaitForMove` and `CardSourcesStartAfterMove` back each other up. Breaking either one alone leaves the rule holding, so the check breaks them together. That proves the pair matters, not each one alone.
+`cards.post` has two callers: the proactive card sources, and the plan-calendar RPCs that post ride debriefs (`createRideDebriefs` in `plan-calendar-operations.ts`). The RPCs run right after a failed move, so `CardPostWaitsForMove` alone guards post. `cards.resolve` has one caller, the sync-problem source, which starts only after the move, and resolve needs a posted card. So `CardResolveWaitsForMove`, `CardSourcesStartAfterMove` and `ResolveNeedsPostedCard` back each other up. Breaking one or two of them leaves the rule holding, so the check breaks all three together. That proves the three matter together, not each one alone.
 
 ### Open findings at `6330ca8ee`
 
@@ -80,18 +81,18 @@ These rules also have code guards. With the finding's fix applied, the check bre
 4. The card source resolves the card. Its receipt is written after `through_seq`.
 5. The daemon restarts. `start()` runs `finishUnfinishedErasure`, which erases the card (seq at or below `through_seq`) and keeps the receipt.
 
-If the athlete taps Delete again instead of restarting, the new erasure covers the receipt too. So the orphan stays only when the old erasure is finished by a restart or by Try again. The same window lets a compaction job flush, to memory, turns that are waiting to be erased (`CompactionPausedWhileErasing`). That adds little harm, since earlier flushes may already hold that text. A throwaway test of the real `openCoachTimeline` reproduced the orphan. A planning cleanup threw during Delete everything, which left the erasure with `through_seq` 23. Ride as planned then wrote the receipt at seq 24. The next `start()` erased the card and kept the receipt.
+Try again opens the same window: `finishUnfinishedErasure` throws inside `runImport`, and the same `.finally` resumes the writers. If the athlete taps Delete again instead of restarting, the new erasure covers the receipt too. So the orphan stays only when the old erasure is finished by a restart or by Try again. The same window lets a compaction job flush, to memory, turns that are waiting to be erased (`CompactionPausedWhileErasing`). That adds little harm, since earlier flushes may already hold that text. A throwaway test of the real `openCoachTimeline` reproduced the orphan. A planning cleanup threw during Delete everything, which left the erasure with `through_seq` 23. Ride as planned then wrote the receipt at seq 24. The next `start()` erased the card and kept the receipt.
 
 **TL-2.** `cutBeforeSplitDecisions` moves the cut-off earlier only to keep a decision whole. A card is split the same way: posted before the cut-off day, then resolved or answered after it, as with a sync-problem card that stays open across that day. `older-than-90-days` erases the card and keeps the `card-resolved` entry with its `model_json`. The coach still reads the answer, but the chat never shows it, because the renderer draws a receipt only through its card. A throwaway test of the real `openCoachTimeline` reproduced it: the card at seq 23 was erased and its receipt at seq 24 was kept.
 
-**TL-3.** `flushThrough` advances the watermark only after `runMemoryFlush` returns, or in its `catch` when something was written. The `memory_write` and `ledger_append` tools write earlier, and the flush can make more model calls after that. A normal quit is safe: `timeline.stop()` aborts the job and waits, and the `catch` advances. A hard kill (crash, force quit, power loss) between the first write and the return leaves the watermark behind. The next job then flushes the same turns again and appends their dated ledger lines twice. ADR-0093 names exactly this duplication as the reason to advance after any write. Moving the watermark at the first write closes the window, but the flush's later writes can then be lost on a kill. The code already accepts that loss on its error path. In the model, one step stands for the flush's first write and marks the whole window as written, so the fixed variant proves only that the window is not flushed twice. Found in the model only.
+**TL-3.** `flushThrough` advances the watermark only after `runMemoryFlush` returns, or in its `catch` when something was written. The `memory_write` and `ledger_append` tools write earlier, and the flush can make more model calls after that. A normal quit is safe: `timeline.stop()` aborts the job and waits, and the `catch` advances. A hard kill (crash, force quit, power loss) between the first write and the return leaves the watermark behind. The next job then flushes the same turns again and can append their dated ledger lines twice (`appendEvent` drops only exact duplicates). ADR-0093 names exactly this duplication as the reason to advance after any write. Moving the watermark at the first write closes the window, but the flush's later writes can then be lost on a kill. The code already accepts that loss on its error path. In the model, one step stands for the flush's first write and marks the whole window as written, so the fixed variant proves only that the window is not flushed twice. Found in the model only.
 
-**TL-4.** When the move finds a `.flush-pending.*` reset, it sets `flushed_through_seq` just before that segment, which lies below `origin_seq`, so the first compaction job flushes it. That job runs only when the tail outgrows its budget, so the wait can be days. Any Delete history in that time calls `repository.erase`, which sets `flushed_through_seq` to at least `origin_seq - 1`, even if it erases nothing. The flush-pending segment survives, but no flush will ever read it, so its facts never reach memory. ADR-0093 states both rules ("raised to at least `origin_seq − 1`" in Delete history, and the flush-pending watermark for the move) and does not reconcile them. A throwaway test of the real repository reproduced it: an erase that deleted nothing moved the watermark from 0 to 2 while the segment's entry at seq 1 remained.
+**TL-4.** When the move finds a `.flush-pending.*` reset, it sets `flushed_through_seq` just before that segment, which lies below `origin_seq`, so the first compaction job flushes it. That job runs only when the tail outgrows its budget, so the wait can be days. A Delete history in that time that keeps the segment, such as an older-than one that erases nothing, still calls `repository.erase`. That sets `flushed_through_seq` to at least `origin_seq - 1`. The segment survives, but no flush will ever read it, so its facts never reach memory. ADR-0093 states both rules ("raised to at least `origin_seq − 1`" in Delete history, and the flush-pending watermark for the move) and does not reconcile them. A throwaway test of the real repository reproduced it: an erase that deleted nothing moved the watermark from 0 to 2 while the segment's entry at seq 1 remained.
 
 ## When a change is intended
 
 1. Read the changed code against the steps of the model it touches. Each action's comment names the function it mirrors.
-2. If the behavior changed, change the `.tla`, then the flags in `scripts/facts.ts`, then the committed `.cfg` values. When a fix lands, its finding flag reads `true`, and the cause in `breaksWhen` stops firing.
+2. If the behavior changed, change the `.tla`, then the flags in `scripts/facts.ts`, then the committed `.cfg` values. A finding flag reads `false` while the code still has the finding's shape. When that shape is gone, the flag reads `true` and the check stops with a `PROBLEM` until the `.cfg` agrees. A rewording flips it too, so first reproduce the finding against the real code. Set the flag to `TRUE` in the `.cfg` only when the reproduction no longer fails. Then the cause in `breaksWhen` stops firing.
 3. Run the check until it reports no `PROBLEM`. Then run `--confirm`.
 4. Move the sync commit in this file (the line at the top and the findings heading) to the commit that `--confirm` printed. Do this only after you have confirmed that the models describe the code at that commit. Update the findings table.
 
@@ -99,10 +100,10 @@ If the athlete taps Delete again instead of restarting, the new erasure covers t
 
 `scripts/facts.ts` (`COVERED`) lists every fingerprinted function. These are the files:
 
-- `packages/coach/src/coach-timeline/`: `wiring.ts` (`createWriteHold`, `writeOnceMoved`, `cards`, `lockPausingWriters`, `runImport`, `start`, `stop`), `delete-history.ts`, `importer.ts`, `import-plan.ts` (`flushedThroughIndex`), `cards.ts` (`resolve`, `answer`), `sqlite-conversation-store.ts` (`insert`), `context-port.ts`, `conversation-router.ts` (`loadUnflushedResetArchive`)
-- `packages/kernel/src/coach-timeline/repository.ts` (`recordErasure`, `erase`, `advanceFlushWatermark`), `packages/kernel-node/src/sqlite/database.ts` (`transaction`)
-- `packages/engine/src/agent/`: `compaction-scheduler.ts`, `compaction-job.ts`, `memory-flush.ts`, `chat-memory-flusher.ts`, `coach-agent.ts` (`flushHandled`)
-- `packages/coach/src/composition.ts` (`onMigrated`, `await timeline.start()`), `packages/coach/src/proactive-cards/wiring.ts` (`start`)
+- `packages/coach/src/coach-timeline/`: `wiring.ts` (`createWriteHold`, `writeOnceMoved`, `isMigrated`, `cards`, `lockPausingWriters`, `runImport`, `start`, `stop`), `delete-history.ts`, `importer.ts` (`importCoachTimeline`, `migrationStateOf`, `writePlan`), `import-plan.ts` (`flushedThroughIndex`), `cards.ts` (`resolve`, `answer`), `sqlite-conversation-store.ts` (`insert`), `context-port.ts`, `conversation-router.ts` (`loadUnflushedResetArchive`)
+- `packages/kernel/src/coach-timeline/repository.ts` (`recordErasure`, `readPendingErasure`, `erase`, `advanceFlushWatermark`), `packages/kernel-node/src/sqlite/database.ts` (`transaction`)
+- `packages/engine/src/agent/`: `compaction-scheduler.ts`, `compaction-job.ts`, `memory-flush.ts` (`createFlushMemoryWriteTool`, `flushTools`), `continuous-conversation.ts` (`flush`), `chat-memory-flusher.ts`, `coach-agent.ts` (`flushHandled`), `session-lock.ts`
+- `packages/coach/src/composition.ts` (`onMigrated`, `await timeline.start()`), `packages/coach/src/proactive-cards/wiring.ts` (`start`), `packages/coach/src/plan-calendar-operations.ts` (`createRideDebriefs`)
 
 ## Scope and bounds
 
@@ -122,7 +123,8 @@ If the athlete taps Delete again instead of restarting, the new erasure covers t
   - episode chaining beyond the watermark;
   - summary and digest content;
   - other chats (Telegram, CLI) and their in-RAM flusher;
+  - decision writers (decision requested and settled entries). TL-1's window may let them land mid-erase as well; that is not checked;
   - the renderer.
-- **Liveness, not checked:** if `finishUnfinishedErasure` throws at startup, `timeline.start()` rejects and the daemon stays down until the next launch.
+- **Liveness, not checked:** if `finishUnfinishedErasure` throws at startup, `timeline.start()` rejects and the daemon stays down until the next launch. `importCoachTimeline` does the same when reading or parsing the legacy transcript throws, because that happens before its `try`.
 
 To bring this skill back in line after changes that did not recheck it, use `/maintain-formal-verification-skill`.
