@@ -1,0 +1,307 @@
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { ModelMessage } from "ai";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_DROPPED_ACTIVITIES } from "@enduragent/coach-contract";
+import {
+  bundledAcceptedCatalog,
+  readAcceptedInstallationCatalog,
+  type Config,
+} from "@enduragent/core";
+import type { ModelTransportDecorator } from "@enduragent/engine";
+import {
+  LATEST_SCHEMA_VERSION,
+  SCHEDULER_SCHEMA_VERSION,
+} from "@enduragent/kernel/reference/schemas";
+import { createPhysicalRequestLedger, runMigrations } from "@enduragent/kernel/store";
+import { MIGRATIONS } from "@enduragent/kernel/store/migrations";
+import type { AthleteHome } from "@enduragent/kernel-node/home";
+import { inertWriterProtocolListener } from "@enduragent/kernel-node/lock";
+import { openSqliteStorage } from "@enduragent/kernel-node/sqlite";
+import { createLocalCoachComposition, type LocalStoreRuntime } from "../src/composition.js";
+import type { CoachStoreWriterContext } from "../src/runtime.js";
+import { copyFixtureHome } from "./helpers/coach-timeline-homes.js";
+
+const ENV_KEYS = [
+  "ANTHROPIC_API_KEY",
+  "OPENAI_API_KEY",
+  "LLM_API_KEY",
+  "LLM_PROVIDER",
+  "LLM_MODEL",
+  "LLM_BASE_URL",
+  "INTERVALS_API_KEY",
+  "TELEGRAM_BOT_TOKEN",
+  "COACH_TZ",
+  "ENDURAGENT_CLAUDE_CLI_DISABLED",
+  "CLAUDE_CLI_PATH",
+  "CODEX_CLI_PATH",
+] as const;
+
+const cleanups: (() => Promise<void> | void)[] = [];
+
+function storeRuntime(): LocalStoreRuntime {
+  const ledger = createPhysicalRequestLedger({ storeLimit: 64, legacyLimit: 15, totalLimit: 79 });
+  let admission = Promise.resolve();
+  const runExclusive: LocalStoreRuntime["runExclusive"] = (work) => {
+    const run = () => work(new AbortController().signal);
+    const task = admission.then(run, run);
+    admission = Promise.allSettled([task]).then(() => undefined);
+    return task;
+  };
+  const runWindow = async () => ({
+    published: true,
+    counts: ledger.snapshot(),
+    legacySucceeded: true,
+    droppedActivities: EMPTY_DROPPED_ACTIVITIES,
+  });
+  const missing = async () => ({ ok: false, error: "not_found", message: "synthetic" });
+  const empty = async () => ({ ok: true, value: [] });
+  return {
+    athleteData: {
+      getAthlete: missing,
+      listWellness: empty,
+      listActivities: empty,
+      getActivity: missing,
+      getStreams: missing,
+      listCalendar: empty,
+      freshness: () => undefined,
+    },
+    currentDroppedActivities: () => EMPTY_DROPPED_ACTIVITIES,
+    attemptLedgerForRun: () => ledger,
+    runWindow,
+    async runWindowAfter(work) {
+      await work(new AbortController().signal, globalThis.fetch);
+      return runWindow();
+    },
+    runExclusive,
+    runOutsideWindow: runExclusive,
+    async runActivityWrite(work) {
+      return { value: await runExclusive(work), activityReadAvailable: true };
+    },
+    abortActiveWindow: () => () => {},
+    startScheduler() {},
+    async close() {},
+  } as LocalStoreRuntime;
+}
+
+function migratedHome(): AthleteHome {
+  const fixture = copyFixtureHome("three-conversations");
+  cleanups.push(() => rmSync(fixture.root, { recursive: true, force: true }));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "coach-timeline-daemon-")));
+  cleanups.push(() => rmSync(root, { recursive: true, force: true }));
+  cpSync(fixture.home, root, { recursive: true });
+  mkdirSync(join(root, "data"), { recursive: true });
+  mkdirSync(join(root, "config"), { recursive: true });
+  writeFileSync(
+    join(root, "data", "latest.json"),
+    JSON.stringify({
+      metadata: {
+        schema_version: LATEST_SCHEMA_VERSION,
+        last_updated: "1998-07-18T00:00:00.000Z",
+        freshness: "fresh",
+      },
+      athlete_profile: { name: "Synthetic Athlete" },
+      current_status: { summary: "current" },
+      derived_metrics: { eftp: 260 },
+      recent_activities: [],
+      planned_workouts: [],
+      wellness_data: {},
+    }),
+  );
+  writeFileSync(
+    join(root, "data", ".scheduler.json"),
+    JSON.stringify({
+      schema_version: SCHEDULER_SCHEMA_VERSION,
+      last_sync_at: "1998-07-18T00:00:00.000Z",
+      next_sync_at: "1998-07-18T01:00:00.000Z",
+    }),
+  );
+  return {
+    root,
+    storeDir: join(root, "store"),
+    archiveDir: join(root, "archive"),
+    configDir: join(root, "config"),
+  };
+}
+
+function config(home: AthleteHome): Config {
+  return {
+    dataSource: "store",
+    llm: { provider: "anthropic", model: "claude-sonnet-5", apiKey: "synthetic-anthropic-key" },
+    intervals: { apiKey: "", athleteId: "synthetic" },
+    telegram: { botToken: "" },
+    session: {
+      historyTokenBudgetRatio: 0.3,
+      idleMinutes: 0,
+      dailyResetHour: 4,
+      resetArchiveRetentionDays: 0,
+      timezone: "Europe/Madrid",
+    },
+    contextWindowTokens: 200_000,
+    dataDir: home.root,
+  };
+}
+
+function stubProvider() {
+  const chatRequests: ModelMessage[][] = [];
+  let markEntered!: () => void;
+  const entered = new Promise<void>((resolve) => {
+    markEntered = resolve;
+  });
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let hold = false;
+  const decorator: ModelTransportDecorator = () => ({
+    generate: async (request) => {
+      if (request.options.caller === "chat") {
+        chatRequests.push([...(request.options.messages ?? [])]);
+        if (hold) {
+          hold = false;
+          markEntered();
+          await released;
+        }
+      }
+      return {
+        text: "A short synthetic coaching reply.",
+        toolCalls: [],
+        finishReason: "stop" as const,
+        usage: {
+          inputTokens: 10,
+          outputTokens: 10,
+          totalTokens: 20,
+          inputTokenDetails: { noCacheTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0 },
+          outputTokenDetails: { textTokens: 10, reasoningTokens: 0 },
+        },
+        steps: 1,
+      };
+    },
+  });
+  return {
+    decorator,
+    chatRequests,
+    entered,
+    release,
+    holdNext: () => {
+      hold = true;
+    },
+  };
+}
+
+async function compose(home: AthleteHome, decorator: ModelTransportDecorator) {
+  const store = openSqliteStorage(":memory:");
+  cleanups.push(() => store.close());
+  await runMigrations(store, MIGRATIONS);
+  const catalog = readAcceptedInstallationCatalog(home.root) ?? bundledAcceptedCatalog();
+  const lifecycle = await createLocalCoachComposition(
+    {
+      env: { ENDURAGENT_HOME: home.root },
+      home,
+      context: { home, listener: inertWriterProtocolListener, store } as CoachStoreWriterContext,
+      config: config(home),
+      catalog,
+      readCatalog: () => readAcceptedInstallationCatalog(home.root) ?? catalog,
+    },
+    {
+      assertRuntimeAthleteOwner: async () => {},
+      bootstrap: async () => ({
+        scheduler: { stop() {} },
+        async runScheduledOnce() {
+          return { kind: "skipped", reason: "cooldown" } as never;
+        },
+      }),
+      createRuntime: () => storeRuntime(),
+      createRepository: () => ({
+        insertIfAbsent: async () => false,
+        readCurrent: async () => undefined,
+      }),
+      createResolver: () => ({
+        resolve: async () => ({ kind: "missing", refusal: "missing-cycling-ftp-anchor" }),
+      }),
+      modelTransportDecorator: decorator,
+    },
+  );
+  cleanups.push(() => lifecycle.close());
+  return lifecycle;
+}
+
+beforeEach(() => {
+  for (const key of ENV_KEYS) vi.stubEnv(key, undefined);
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    throw new Error(`network disabled: ${String(input instanceof Request ? input.url : input)}`);
+  });
+});
+
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+});
+
+describe("desktop coach timeline in the daemon", () => {
+  it("moves a three-conversation home and sends the model only the current conversation", async () => {
+    const home = migratedHome();
+    const provider = stubProvider();
+    const lifecycle = await compose(home, provider.decorator);
+
+    expect(await lifecycle.operations.getConversationMigration!({})).toEqual({
+      schemaVersion: 1,
+      status: "done",
+    });
+    await lifecycle.engine.chat({ chatId: "desktop", message: "How did my week go?" });
+
+    const sent = JSON.stringify(provider.chatRequests.at(-1));
+    expect(sent).toContain("The athlete slept badly on 11 Mar");
+    expect(sent).toContain("Feeling fresher today.");
+    expect(sent).toContain("The upload failed halfway.");
+    expect(sent).toContain("How did my week go?");
+    expect(sent).not.toContain("Morning, slept badly.");
+    expect(sent).not.toContain("Back from the training camp.");
+    expect(sent).not.toContain("Here are my notes from the weekend rides.");
+    const page = await lifecycle.operations.getTimelinePage!({
+      anchor: { kind: "latest" },
+      limit: 50,
+    });
+    if (page.status !== "page") throw new Error("expected a page");
+    expect(page.items).toHaveLength(21);
+    expect(page.items.at(-1)?.entry).toMatchObject({
+      kind: "turn",
+      coachText: "A short synthetic coaching reply.",
+    });
+  }, 30_000);
+
+  it("refuses Delete history while a desktop reply runs and deletes once it ends", async () => {
+    const home = migratedHome();
+    const provider = stubProvider();
+    const lifecycle = await compose(home, provider.decorator);
+    provider.holdNext();
+    const reply = lifecycle.engine
+      .chat({ chatId: "desktop", message: "Plan my weekend." })
+      .catch((error: unknown) => error);
+    await provider.entered;
+
+    expect(await lifecycle.operations.deleteConversationHistory!({ scope: "everything" })).toEqual({
+      schemaVersion: 1,
+      status: "busy",
+    });
+
+    provider.release();
+    await reply;
+    expect(await lifecycle.operations.deleteConversationHistory!({ scope: "everything" })).toEqual({
+      schemaVersion: 1,
+      status: "deleted",
+      deletedEntries: 23,
+    });
+    expect(
+      await lifecycle.operations.getTimelinePage!({ anchor: { kind: "latest" }, limit: 50 }),
+    ).toEqual({
+      schemaVersion: 1,
+      status: "page",
+      items: [],
+      reachedStart: true,
+      reachedEnd: true,
+    });
+  }, 30_000);
+});

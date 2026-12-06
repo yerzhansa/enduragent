@@ -608,6 +608,31 @@
         "idleMinutes": "请输入 0 或更大的整数分钟数，且不得超出安全范围。",
         "resetArchiveRetentionDays": "请输入 0 或更大的整数天数，且不得超出安全范围。",
         "timezone": "请输入有效的 IANA 时区，例如 {{timezone}}。"
+      },
+      "history": {
+        "title": "对话历史",
+        "detail_other": "此电脑上保存了自 {{date}} 起的 {{messages}} 条消息。教练记住的内容会一直保留，直到你更改。",
+        "empty": "此电脑上还没有保存任何内容。教练记住的内容会一直保留，直到你更改。",
+        "loading": "正在统计你的消息…",
+        "unavailable": "对话历史暂时不可用。",
+        "delete": "删除历史…",
+        "busy": "请等待教练完成",
+        "dialog": {
+          "title": "删除对话历史？",
+          "detail": "消息、卡片、附件和教练的摘要会从此电脑永久删除。你的计划、骑行和教练记住的内容会保留。",
+          "legend": "删除",
+          "ninetyDays": "超过 90 天的内容",
+          "oneYear": "超过 1 年的内容",
+          "everything": "全部",
+          "confirm": "删除",
+          "deleting": "正在删除…"
+        },
+        "result": {
+          "deleted": "历史已删除。",
+          "busy": "教练仍在处理中。请等待完成后重试。",
+          "migrationIncomplete": "之前的消息尚未迁移到此版本，因此目前只能删除“全部”。",
+          "failed": "无法删除历史。请重试。"
+        }
       }
     },
     "credentials": {
@@ -954,37 +979,6 @@
     },
     "title": "设置"
   },
-  "archive": {
-    "athlete": "您",
-    "back": "所有历史聊天",
-    "coach": "教练",
-    "conversation": "历史对话",
-    "delete": {
-      "action": "删除对话",
-      "description": "这会从此电脑永久删除这段历史对话及其原始附件。已导入的活动和计划会保留。",
-      "failure": "未能完成删除。请重试以完成删除。",
-      "title": "删除这段对话？"
-    },
-    "empty": "暂无历史对话。开始新对话后，原对话会保留在这里。",
-    "emptyConversation": "这段对话没有可读取的消息。",
-    "entryDetail": "{{turnCount}} · {{reason}}",
-    "entryLabel": "{{timestamp}} · {{turnCount}} · {{reason}}",
-    "listFailure": "历史对话暂时不可用。",
-    "loadEarlier": "加载更早的消息",
-    "loading": "正在加载历史对话…",
-    "pageFailure": "这段对话暂时不可用。",
-    "readOnly": "历史对话仅供查看。",
-    "reason": {
-      "explicit": "您开始了新对话",
-      "stale": "因一段时间未使用而关闭"
-    },
-    "retry": "重试",
-    "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}} {{timezone}}",
-    "title": "历史聊天",
-    "truncated": "仅列出最近的历史对话。",
-    "turnCount_other": "{{formattedCount}} 条消息",
-    "unavailable": "这段对话已不可用。"
-  },
   "setup": {
     "ai": {
       "advanced": "高级",
@@ -1289,7 +1283,6 @@
     "checkingSetup": "正在检查初始设置…",
     "loading": {
       "activityReview": "正在加载活动回顾…",
-      "archive": "正在加载历史聊天…",
       "calendar": "正在加载日历…",
       "chat": "正在加载聊天…",
       "settings": "正在加载设置…"
@@ -1362,7 +1355,6 @@
     },
     "views": {
       "activityReview": "活动回顾",
-      "archive": "历史聊天",
       "calendar": "日历",
       "chat": "教练",
       "settings": "设置"
@@ -1481,9 +1473,18 @@
       "syncingTitle": "正在同步训练历史…"
     },
     "history": {
-      "failure": "暂时无法查看对话历史。",
-      "loadEarlier": "加载更早的消息",
-      "retry": "重试加载历史"
+      "failure": "无法加载更早的消息。",
+      "retry": "重试",
+      "beforePlan": "计划开始前",
+      "jumpToLatest": "跳到最新消息",
+      "loading": "正在加载更早的消息…",
+      "migrationFailed": "无法将之前的消息迁移到此版本。这些消息仍保存在此电脑上。",
+      "migrationRetrying": "正在迁移之前的消息…",
+      "noPlan": "无计划",
+      "start": "你与教练对话的开始",
+      "today": "今天 · {{date}}",
+      "trainingWeek": "第 {{week}} 训练周 · {{range}}",
+      "yesterday": "昨天 · {{date}}"
     },
     "notice": {
       "attachmentFailure": "无法更新此附件。消息草稿已保留。",

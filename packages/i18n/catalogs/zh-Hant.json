@@ -608,6 +608,31 @@
         "idleMinutes": "請輸入安全範圍內大於或等於 0 的整數分鐘數。",
         "resetArchiveRetentionDays": "請輸入安全範圍內大於或等於 0 的整數天數。",
         "timezone": "請輸入有效的 IANA 時區，例如 {{timezone}}。"
+      },
+      "history": {
+        "title": "對話記錄",
+        "detail_other": "此電腦上保存了自 {{date}} 起的 {{messages}} 則訊息。教練記住的內容會一直保留，直到你變更。",
+        "empty": "此電腦上還沒有保存任何內容。教練記住的內容會一直保留，直到你變更。",
+        "loading": "正在統計你的訊息…",
+        "unavailable": "對話記錄暫時無法使用。",
+        "delete": "刪除記錄…",
+        "busy": "請等待教練完成",
+        "dialog": {
+          "title": "要刪除對話記錄嗎？",
+          "detail": "訊息、卡片、附件和教練的摘要會從此電腦永久刪除。你的計畫、騎乘和教練記住的內容會保留。",
+          "legend": "刪除",
+          "ninetyDays": "超過 90 天的內容",
+          "oneYear": "超過 1 年的內容",
+          "everything": "全部",
+          "confirm": "刪除",
+          "deleting": "正在刪除…"
+        },
+        "result": {
+          "deleted": "記錄已刪除。",
+          "busy": "教練仍在處理中。請等待完成後重試。",
+          "migrationIncomplete": "先前的訊息尚未移轉到此版本，因此目前只能刪除「全部」。",
+          "failed": "無法刪除記錄。請重試。"
+        }
       }
     },
     "credentials": {
@@ -954,37 +979,6 @@
       }
     }
   },
-  "archive": {
-    "athlete": "您",
-    "back": "所有過往聊天",
-    "coach": "教練",
-    "conversation": "過往對話",
-    "delete": {
-      "action": "刪除對話",
-      "description": "這會從此電腦永久移除此過往對話及其原始附件。已匯入的活動與計畫會保留。",
-      "failure": "未能完成刪除。請重試以完成刪除。",
-      "title": "要刪除此對話嗎？"
-    },
-    "empty": "尚無過往對話。開始新對話後，舊對話會保留在這裡。",
-    "emptyConversation": "此對話沒有可讀取的訊息。",
-    "entryDetail": "{{turnCount}} · {{reason}}",
-    "entryLabel": "{{timestamp}} · {{turnCount}} · {{reason}}",
-    "listFailure": "暫時無法使用過往對話。",
-    "loadEarlier": "載入更早的訊息",
-    "loading": "正在載入過往對話…",
-    "pageFailure": "暫時無法使用此對話。",
-    "readOnly": "過往對話僅供唯讀。",
-    "reason": {
-      "explicit": "您已開始新對話",
-      "stale": "閒置一段時間後關閉"
-    },
-    "retry": "重試",
-    "timestamp": "{{year}}-{{month}}-{{day}} {{hour}}:{{minute}} {{timezone}}",
-    "title": "過往聊天",
-    "truncated": "僅列出最近的過往對話。",
-    "turnCount_other": "{{formattedCount}} 則訊息",
-    "unavailable": "此對話已無法使用。"
-  },
   "setup": {
     "ai": {
       "advanced": "進階",
@@ -1289,7 +1283,6 @@
     "checkingSetup": "正在檢查初始設定…",
     "loading": {
       "activityReview": "正在載入活動回顧…",
-      "archive": "正在載入過往聊天…",
       "calendar": "正在載入行事曆…",
       "chat": "正在載入聊天…",
       "settings": "正在載入設定…"
@@ -1362,7 +1355,6 @@
     },
     "views": {
       "activityReview": "活動回顧",
-      "archive": "過往聊天",
       "calendar": "行事曆",
       "chat": "教練",
       "settings": "設定"
@@ -1481,9 +1473,18 @@
       "syncingTitle": "正在同步訓練記錄…"
     },
     "history": {
-      "failure": "暫時無法檢視對話記錄。",
-      "loadEarlier": "載入更早的訊息",
-      "retry": "重試載入記錄"
+      "failure": "無法載入更早的訊息。",
+      "retry": "重試",
+      "beforePlan": "計畫開始前",
+      "jumpToLatest": "跳至最新訊息",
+      "loading": "正在載入更早的訊息…",
+      "migrationFailed": "無法將先前的訊息移轉到此版本。這些訊息仍保存在此電腦上。",
+      "migrationRetrying": "正在移轉先前的訊息…",
+      "noPlan": "無計畫",
+      "start": "你與教練對話的開始",
+      "today": "今天 · {{date}}",
+      "trainingWeek": "第 {{week}} 訓練週 · {{range}}",
+      "yesterday": "昨天 · {{date}}"
     },
     "notice": {
       "attachmentFailure": "無法更新此附件。訊息草稿已保留。",

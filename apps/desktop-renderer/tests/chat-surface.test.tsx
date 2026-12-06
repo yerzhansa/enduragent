@@ -63,6 +63,7 @@ function stubActions(): ChatActions {
     discardRetry: vi.fn(),
     loadEarlier: vi.fn(),
     retryHydration: vi.fn(),
+    retryMigration: vi.fn(),
     retryDecision: vi.fn(),
     retryFirstSync: vi.fn(),
     openOpenRouterCredits: vi.fn(),
@@ -2162,54 +2163,65 @@ describe("chat surface", () => {
   });
 
   describe("hydration controls", () => {
-    it("offers load-earlier only while earlier pages remain", async () => {
-      const user = userEvent.setup();
+    it("shows the loading row while earlier pages remain", () => {
       render(<Harness />);
-      const load = document.querySelector(".chat-history-load");
-      const controls = document.querySelector(".chat-history-controls");
-      if (!(load instanceof HTMLButtonElement) || !(controls instanceof HTMLElement)) {
-        throw new TypeError("history controls missing");
-      }
-
-      expect(controls.hidden).toBe(true);
-      expect(load.hidden).toBe(true);
+      const history = document.querySelector('[data-timeline-status="history"]');
+      if (!(history instanceof HTMLElement)) throw new TypeError("history status missing");
+      expect(history.hidden).toBe(true);
 
       setChat({ hydrationHasEarlier: true, hydrationStatus: "ready" });
-      expect(controls.hidden).toBe(false);
-      expect(load.hidden).toBe(false);
-      await user.click(load);
-      expect(actions.loadEarlier).toHaveBeenCalledTimes(1);
-
-      setChat({ hydrationStatus: "loading" });
-      expect(load).toBeDisabled();
-
-      setChat({ hydrationStatus: "ready", workBlocked: true });
-      expect(load).toBeDisabled();
+      expect(history.hidden).toBe(false);
+      expect(history).toHaveAttribute("data-state", "loading");
+      expect(history).toHaveTextContent("Loading earlier messages…");
     });
 
-    it("swaps to the failure copy and a retry control when history is unavailable", async () => {
+    it("swaps to the failure copy and a retry control when earlier messages fail", async () => {
       const user = userEvent.setup();
       render(<Harness />);
       setChat({ hydrationHasEarlier: true, hydrationStatus: "failed" });
 
-      const load = document.querySelector(".chat-history-load");
-      const failure = document.querySelector(".chat-history-failure");
-      const retry = document.querySelector(".chat-history-retry");
-      if (
-        !(load instanceof HTMLButtonElement) ||
-        !(failure instanceof HTMLElement) ||
-        !(retry instanceof HTMLButtonElement)
-      ) {
-        throw new TypeError("history controls missing");
-      }
+      const history = document.querySelector('[data-timeline-status="history"]');
+      if (!(history instanceof HTMLElement)) throw new TypeError("history status missing");
+      expect(history).toHaveAttribute("data-state", "failed");
+      expect(history).toHaveTextContent("Couldn’t load earlier messages.");
 
-      expect(load.hidden).toBe(true);
-      expect(failure.hidden).toBe(false);
-      expect(failure.textContent).toBe("Conversation history is temporarily unavailable.");
-      expect(retry.hidden).toBe(false);
-
-      await user.click(retry);
+      await user.click(within(history).getByRole("button", { name: "Try again" }));
       expect(actions.retryHydration).toHaveBeenCalledTimes(1);
+    });
+
+    it("marks the start of the conversation once every page is loaded", () => {
+      const first: ChatMessageView = {
+        id: "first",
+        role: "athlete",
+        delivery: "complete",
+        historical: true,
+        text: "First message",
+        localDay: "1998-03-02",
+      };
+      render(<Harness />);
+      setChat({
+        hydrationHasEarlier: false,
+        hydrationStatus: "ready",
+        messages: [first],
+        timeline: [{ kind: "message", message: first }],
+      });
+      const history = document.querySelector('[data-timeline-status="history"]');
+      if (!(history instanceof HTMLElement)) throw new TypeError("history status missing");
+      expect(history).toHaveAttribute("data-state", "start");
+      expect(history).toHaveTextContent("Start of your conversation with your coach");
+    });
+
+    it("offers Try again on the migration notice", async () => {
+      const user = userEvent.setup();
+      render(<Harness />);
+      setChat({ migration: "failed" });
+      const notice = document.querySelector('[data-timeline-status="migration"]');
+      if (!(notice instanceof HTMLElement)) throw new TypeError("migration notice missing");
+      expect(notice).toHaveTextContent(
+        "Your earlier messages couldn’t be moved into this version.",
+      );
+      await user.click(within(notice).getByRole("button", { name: "Try again" }));
+      expect(actions.retryMigration).toHaveBeenCalledTimes(1);
     });
 
     it("auto-loads earlier pages when the transcript is scrolled to the top", () => {
@@ -2368,7 +2380,7 @@ describe("chat surface", () => {
           "ChatView.tsx",
           "CoachMessage.tsx",
           "Composer.tsx",
-          "HistoryControls.tsx",
+          "TimelineParts.tsx",
           "Notice.tsx",
           "SlashPopup.tsx",
           "StreamingMessage.tsx",

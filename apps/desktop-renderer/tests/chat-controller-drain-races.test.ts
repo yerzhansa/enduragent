@@ -707,21 +707,27 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
       }),
       close: vi.fn(async () => undefined),
     };
-    const readTranscriptPage = vi.fn(async () => {
+    const readTimelinePage = vi.fn(async () => {
       counts.hydration += 1;
       if (counts.hydration === 1) throw new Error("hydration offline");
       return {
         schemaVersion: 1 as const,
         status: "page" as const,
-        turns: [
+        items: [
           {
-            turnId: "turn-hist-1",
-            completedAt: "1998-08-24T08:00:00.000Z",
-            athleteText: "Earlier message",
-            coachText: "Earlier reply",
+            seq: 1,
+            localDay: "1998-08-24",
+            entry: {
+              kind: "turn" as const,
+              turnId: "turn-hist-1",
+              completedAt: "1998-08-24T08:00:00.000Z",
+              athleteText: "Earlier message",
+              coachText: "Earlier reply",
+            },
           },
         ],
-        nextCursor: null,
+        reachedStart: true,
+        reachedEnd: true,
       };
     });
     const controls: ChatViewControls[] = [];
@@ -734,7 +740,7 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
       },
       refreshTrainingContext: async () => undefined,
       refreshSpend: async () => undefined,
-      readTranscriptPage,
+      readTimelinePage,
     });
 
     await controller.start();
@@ -791,14 +797,15 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
       }),
       close: vi.fn(async () => undefined),
     };
-    const readTranscriptPage = vi.fn(async () => {
+    const readTimelinePage = vi.fn(async () => {
       hydrationReads += 1;
       if (attempt === 0) throw new Error("offline");
       return {
         schemaVersion: 1 as const,
         status: "page" as const,
-        turns: [],
-        nextCursor: null,
+        items: [],
+        reachedStart: true,
+        reachedEnd: true,
       };
     });
     const controls: ChatViewControls[] = [];
@@ -814,7 +821,7 @@ describe("BUG-14: boot probe recovery without duplicating succeeded probes", () 
       },
       refreshTrainingContext: async () => undefined,
       refreshSpend: async () => undefined,
-      readTranscriptPage,
+      readTimelinePage,
     });
 
     await controller.start();
@@ -1024,14 +1031,6 @@ describe("Recovery and drain race guards", () => {
         }
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
-        if (method === "getTranscriptPage") {
-          return Promise.resolve({
-            schemaVersion: 1,
-            status: "page",
-            turns: [],
-            nextCursor: null,
-          }) as never;
-        }
         if (method === "listPlanningRequests") {
           listPlanningCalls += 1;
           if (listPlanningCalls === 1) return Promise.reject(new Error("boot planning down"));
@@ -1107,14 +1106,6 @@ describe("Recovery and drain race guards", () => {
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
-        if (method === "getTranscriptPage") {
-          return Promise.resolve({
-            schemaVersion: 1,
-            status: "page",
-            turns: [],
-            nextCursor: null,
-          }) as never;
-        }
         if (method === "listPlanningRequests") {
           return Promise.resolve({ deliveries: [], planCreation: null }) as never;
         }
@@ -1170,14 +1161,6 @@ describe("Recovery and drain race guards", () => {
         if (method === "getCoachDecision") return Promise.resolve({ decision: null }) as never;
         if (method === "getChatAttachmentComposer")
           return Promise.resolve(emptyComposer()) as never;
-        if (method === "getTranscriptPage") {
-          return Promise.resolve({
-            schemaVersion: 1,
-            status: "page",
-            turns: [],
-            nextCursor: null,
-          }) as never;
-        }
         if (method === "listPlanningRequests") {
           return Promise.resolve({ deliveries: [], planCreation: null }) as never;
         }

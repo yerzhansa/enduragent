@@ -1,0 +1,57 @@
+{
+  "fixture": "three-conversations",
+  "turns": [
+    {
+      "id": "turn-a01",
+      "kind": "turn",
+      "sha256": "364d0692cd15333018338bdb9a45d78bab2d7166759c7a744c408adb88f2f09a"
+    },
+    {
+      "id": "turn-a04",
+      "kind": "turn",
+      "sha256": "a4aa4bda0a1b9c9fb5092fb4f55e931336afa8902033012a37c6b34d4c5cbc47"
+    },
+    {
+      "id": "turn-c01",
+      "kind": "turn",
+      "sha256": "0cfdd8992eb4d34f0384e9d718bd5c6f4a72c41b3e409e4b69e89009231a2d83"
+    },
+    {
+      "id": "turn-c02",
+      "kind": "turn",
+      "sha256": "6d21cbddc814ec971cf579d9bdbfa8e6aaaafc8753133c093684a5269adb081b"
+    },
+    {
+      "id": "turn-c03",
+      "kind": "turn",
+      "sha256": "388285aaf147c92c3f9ba0ea9776d986ddb00d52d8b84693dbcfe086698ec83c"
+    },
+    {
+      "id": "turn-c04",
+      "kind": "turn",
+      "sha256": "31284ea50cbb7b1412823f55b6991930105685bef6b8d62c0144ab6d289c85f7"
+    },
+    {
+      "id": "turn-c05",
+      "kind": "turn-interrupted",
+      "sha256": "78ae49a3faf4845b2e1ddbfe31dd280610491959901b315f38e6ba7a20e3d89b"
+    },
+    {
+      "id": "turn-c08",
+      "kind": "turn",
+      "sha256": "3d7b4378a753a8cf60239f8a2dd8f84af7810b6d076d94517ad1d80412abe6e5"
+    }
+  ],
+  "hiddenTurns": [
+    {
+      "id": "turn-b01",
+      "kind": "turn",
+      "sha256": "f42cd8fbb726f42069f524e6c9d5b24b583814b7e6f13d661579f8c045037071"
+    },
+    {
+      "id": "turn-b02",
+      "kind": "turn-interrupted",
+      "sha256": "d55b555bb717d35c8867b244609345b9a23dd78ad70767dd9af7b6c2578e1202"
+    }
+  ]
+}

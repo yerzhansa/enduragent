@@ -7,12 +7,11 @@ import {
   type PlanChangeIntervals,
   type PlanChangeRequest,
   type PlanCreationQuickChange,
-  type TranscriptPageEntry,
   type TurnRefusal,
 } from "@enduragent/coach-contract";
 import type { DesktopCoachClient } from "../coach-client";
 import { DESKTOP_CHAT_ID, type ChatAction } from "../turn-state";
-import type { TranscriptHydrationChange, TranscriptHydrationStatus } from "./hydration";
+import type { TimelineHydrationControls } from "./hydration";
 import type { ChatState } from "./message-state";
 import type {
   PlanCreationEditableStep,
@@ -199,13 +198,8 @@ export interface ChatViewControls {
   readonly planCreationLoading?: boolean;
   readonly planCreation?: PlanCreationFlowSurface;
   readonly appendDelta?: ChatAppendDelta;
-  readonly hydration?: {
-    readonly status: TranscriptHydrationStatus;
-    readonly hasEarlier: boolean;
-    readonly revision: number;
-    readonly change: TranscriptHydrationChange;
-    readonly entries?: readonly TranscriptPageEntry[];
-  };
+  readonly hydration?: TimelineHydrationControls;
+  readonly migration?: ConversationMigrationView;
   readonly decision?: {
     readonly value: CoachDecisionReadModel | null;
     readonly phase: "idle" | "continuing" | "recovering";
@@ -213,6 +207,8 @@ export interface ChatViewControls {
     readonly error: string | null;
   };
 }
+
+export type ConversationMigrationView = "ok" | "failed" | "retrying";
 
 export interface ChatView {
   render(state: ChatState, controls?: ChatViewControls): void;
@@ -267,6 +263,8 @@ export interface ChatController {
   discardRetry(): Promise<void>;
   loadEarlier(): Promise<void>;
   retryHydration(): Promise<void>;
+  retryMigration(): Promise<void>;
+  historyErased(): Promise<void>;
   retryDecision(): Promise<void>;
   answerDecision(decisionId: string, answer: CoachDecisionAnswer): Promise<void>;
   skipDecision(decisionId: string): Promise<void>;

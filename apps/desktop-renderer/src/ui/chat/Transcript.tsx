@@ -22,7 +22,6 @@ import { Button } from "@enduragent/ui";
 import { useEnduragentStore } from "../../state/store";
 import { AthleteMessage } from "./AthleteMessage";
 import { CoachMessage } from "./CoachMessage";
-import { HistoryControls } from "./HistoryControls";
 import { PlanReferenceCard } from "./PlanReferenceCard";
 import { StreamingMessage } from "./StreamingMessage";
 import { PlanCreationDiscardConsequence } from "./plan-creation/chrome";
@@ -280,7 +279,6 @@ export function TranscriptItem(props: {
 export function ConversationTranscript(props: {
   readonly messages: readonly ChatMessageView[];
   readonly timeline?: readonly ChatTranscriptItemView[];
-  readonly historyControls?: boolean;
   readonly bufferedStreaming?: boolean;
 }): ReactElement {
   const { say } = usePhrasebook();
@@ -300,7 +298,6 @@ export function ConversationTranscript(props: {
       aria-atomic="false"
       aria-label={say("chat.transcript.label")}
     >
-      {props.historyControls === false ? null : <HistoryControls />}
       <div className="chat-messages grid gap-7">
         {items.length === 0 ? null : (
           <div className="contents">

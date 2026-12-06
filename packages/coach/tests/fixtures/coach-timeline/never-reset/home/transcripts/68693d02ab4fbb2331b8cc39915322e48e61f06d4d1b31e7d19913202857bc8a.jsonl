@@ -1,0 +1,2 @@
+{"version":1,"kind":"turn-completed","chatId":"desktop","turnId":"turn-n01","completedAt":"1999-01-04T07:00:00.000Z","athleteText":"Hello coach.","coachText":"Hello, tell me about your riding."}
+{"version":1,"kind":"turn-completed","chatId":"desktop","turnId":"turn-n02","completedAt":"1999-01-04T07:05:00.000Z","athleteText":"Three rides a week, mostly hills.","coachText":"Good base. We will add one long ride."}

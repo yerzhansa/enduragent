@@ -82,9 +82,13 @@ import { reduceChatState } from "./message-state";
 import {
   createTranscriptHydrator,
   emptyTranscriptHydration,
-  mergeHydratedMessages,
-  readEmptyTranscript,
-  type TranscriptPage,
+  latestHydratedMessageId,
+  readEmptyTimeline,
+  createConversationMigration,
+  hydrationControls,
+  withHydratedMessages,
+  type ConversationMigrationPort,
+  type TimelinePageReader,
 } from "./hydration";
 import { COACH_RESPONSE_CODE_UNIT_LIMIT, COACH_TURN_EVENT_LIMIT } from "./limits";
 import { createAttachmentDraftSaver } from "./failed-draft-save";
@@ -101,10 +105,8 @@ export function createChatController(input: {
   readonly publishPlanChange?: (next: PlanChangeSurfaceState) => void;
   readonly refreshPlanLibrary?: () => Promise<void>;
   readonly openChat?: () => void;
-  readonly readTranscriptPage?: (request: {
-    readonly cursor: string | null;
-    readonly limit: number;
-  }) => Promise<TranscriptPage>;
+  readonly readTimelinePage?: TimelinePageReader;
+  readonly migration?: ConversationMigrationPort;
   readonly canChat?: () => boolean;
   readonly initialQueueSnapshot?: ChatQueueSnapshot;
   readonly nativeAttachments?: {
@@ -121,6 +123,7 @@ export function createChatController(input: {
           snapshot: input.initialQueueSnapshot,
         });
   let hydration = emptyTranscriptHydration();
+  const migration = createConversationMigration(input.migration, () => !disposed && render());
   let sequence = 0;
   let disposed = false;
   let activeTask: Promise<void> | undefined;
@@ -195,46 +198,33 @@ export function createChatController(input: {
   const render = (appendDelta?: ChatAppendDelta): void => {
     if (disposed) return;
     reportBestEffortSync("desktop-chat-view-render-failed", () => {
-      input.view.render(
-        hydration.turns.length === 0 && hydration.entries.length === 0
-          ? state
-          : {
-              ...state,
-              messages: mergeHydratedMessages(hydration.turns, state.messages, hydration.entries),
-            },
-        {
-          workBlocked: !queueLoaded,
-          decisionLoading: !decisionLoaded,
-          decisionLoadError,
-          queueLoadError,
-          queueMutationError,
-          attachments: {
-            value: attachmentSurface,
-            admissions: attachmentAdmissions,
-            busy: attachmentBusyTokens.size > 0,
-            draftError: draftSaver?.error() ?? null,
-            error: attachmentError,
-          },
-          sentHandoffMessageIds,
-          planCreationLoadError,
-          planCreationLoading: planCreationLoadTask !== undefined,
-          planCreation: planCreationFlow.surface(),
-          ...(appendDelta === undefined ? {} : { appendDelta }),
-          hydration: {
-            status: hydration.status,
-            hasEarlier: hydration.nextCursor !== null,
-            revision: hydration.revision,
-            change: hydration.change,
-            entries: hydration.entries,
-          },
-          decision: {
-            value: decision,
-            phase: decisionPhase,
-            answerLabel: decisionAnswerLabel,
-            error: decisionError,
-          },
+      input.view.render(withHydratedMessages(state, hydration), {
+        workBlocked: !queueLoaded,
+        decisionLoading: !decisionLoaded,
+        decisionLoadError,
+        queueLoadError,
+        queueMutationError,
+        attachments: {
+          value: attachmentSurface,
+          admissions: attachmentAdmissions,
+          busy: attachmentBusyTokens.size > 0,
+          draftError: draftSaver?.error() ?? null,
+          error: attachmentError,
         },
-      );
+        sentHandoffMessageIds,
+        planCreationLoadError,
+        planCreationLoading: planCreationLoadTask !== undefined,
+        planCreation: planCreationFlow.surface(),
+        ...(appendDelta === undefined ? {} : { appendDelta }),
+        migration: migration.view(),
+        hydration: hydrationControls(hydration),
+        decision: {
+          value: decision,
+          phase: decisionPhase,
+          answerLabel: decisionAnswerLabel,
+          error: decisionError,
+        },
+      });
     });
     scheduleDrainIfEligible();
   };
@@ -296,7 +286,7 @@ export function createChatController(input: {
     }
     render();
   };
-  const readPage = input.readTranscriptPage ?? readEmptyTranscript;
+  const readPage = input.readTimelinePage ?? readEmptyTimeline;
   const queueRunBlocked = (): boolean =>
     disposed ||
     !queueLoaded ||
@@ -823,10 +813,7 @@ export function createChatController(input: {
     render();
   };
 
-  const latestMessageId = (): string | null =>
-    mergeHydratedMessages(hydration.turns, state.messages, hydration.entries)
-      .filter((message) => message.role === "athlete" || message.text.length > 0)
-      .at(-1)?.id ?? null;
+  const latestMessageId = (): string | null => latestHydratedMessageId(state, hydration);
   const trackPlanCreationLoad = (task: Promise<void>): Promise<void> => {
     planCreationLoadTask = task;
     render();
@@ -1266,6 +1253,7 @@ export function createChatController(input: {
     } else if (hydration.status === "failed") {
       tasks.push(hydrator.retry());
     }
+    tasks.push(migration.load());
     if (bootProbes.decision !== "succeeded") {
       decisionLoaded = false;
       decisionLoadError = null;
@@ -1979,6 +1967,14 @@ export function createChatController(input: {
     },
     retryHydration() {
       return hydrator.retry();
+    },
+    async retryMigration() {
+      if (await migration.retry()) await hydrator.reload();
+    },
+    async historyErased() {
+      if (!disposed) state = reduceChatState(state, { type: "history-erased" });
+      const reread = reportBestEffortAsync("desktop-chat-decision-reload-failed", refreshDecision);
+      await Promise.all([hydrator.reload(), reread]);
     },
     async retryDecision() {
       if (disposed || decisionLoadTask !== undefined) return decisionLoadTask;

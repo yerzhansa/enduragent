@@ -12,7 +12,7 @@ import type {
   PlanChangeRequest,
   PlanChangePendingCheck,
 } from "@enduragent/coach-contract";
-import type { ActivePlanKnowledge } from "../chat/controller-helpers";
+import type { ActivePlanKnowledge, ConversationMigrationView } from "../chat/controller-helpers";
 import type {
   PlanCreationEditableStep,
   PlanCreationFocusTarget,
@@ -29,6 +29,7 @@ import type { EnduragentState } from "./store";
 export interface ChatMessageView {
   readonly id: string;
   readonly occurredAtMs?: number;
+  readonly localDay?: string;
   readonly turnId?: string;
   readonly decisionId?: string;
   readonly role: ChatTranscriptMessage["role"];
@@ -57,6 +58,7 @@ export interface ChatQueuedView {
 export interface ChatChoiceView {
   readonly id: string;
   readonly occurredAtMs?: number;
+  readonly localDay?: string;
   readonly label: string;
   readonly consequence: string | null;
   readonly skipped: boolean;
@@ -122,6 +124,7 @@ export interface ChatSurfaceState {
   readonly hydrationHasEarlier: boolean;
   readonly hydrationRevision: number;
   readonly hydrationChange: TranscriptHydrationChange;
+  readonly migration: ConversationMigrationView;
 }
 
 export interface ChatActions {
@@ -162,6 +165,7 @@ export interface ChatActions {
   openOpenRouterCredits(): void;
   loadEarlier(): void;
   retryHydration(): void;
+  retryMigration(): void;
   retryDecision(): void;
   retryFirstSync(): void;
   answerDecision(decisionId: string, answer: CoachDecisionAnswer): void;
@@ -215,6 +219,7 @@ export const EMPTY_CHAT_SURFACE: ChatSurfaceState = Object.freeze({
   hydrationHasEarlier: false,
   hydrationRevision: 0,
   hydrationChange: "none",
+  migration: "ok",
 });
 
 export const IDLE_FIRST_SYNC: FirstSyncState = Object.freeze({ status: "idle" });
@@ -322,6 +327,7 @@ export function sameChatMessages(
       other !== undefined &&
       message.id === other.id &&
       message.occurredAtMs === other.occurredAtMs &&
+      message.localDay === other.localDay &&
       message.turnId === other.turnId &&
       message.decisionId === other.decisionId &&
       message.role === other.role &&
@@ -392,6 +398,7 @@ export function sameChatTimeline(
       return (
         item.choice.id === other.choice.id &&
         item.choice.occurredAtMs === other.choice.occurredAtMs &&
+        item.choice.localDay === other.choice.localDay &&
         item.choice.label === other.choice.label &&
         item.choice.consequence === other.choice.consequence &&
         item.choice.skipped === other.choice.skipped &&
@@ -455,6 +462,7 @@ export function sameChatSurface(left: ChatSurfaceState, right: ChatSurfaceState)
     left.hydrationHasEarlier === right.hydrationHasEarlier &&
     left.hydrationRevision === right.hydrationRevision &&
     left.hydrationChange === right.hydrationChange &&
+    left.migration === right.migration &&
     sameChatQueued(left.queued, right.queued) &&
     sameChatTimeline(left.timeline, right.timeline) &&
     sameChatMessages(left.messages, right.messages)

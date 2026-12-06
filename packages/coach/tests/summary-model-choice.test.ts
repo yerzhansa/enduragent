@@ -289,7 +289,7 @@ async function chatUntilCompaction(
 ) {
   for (let turn = 1; turn <= 12; turn += 1) {
     await lifecycle.engine.chat({
-      chatId: "desktop",
+      chatId: "cli",
       message: `Turn ${turn}: ${"How did my ride feel compared with last week? ".repeat(200)}`,
     });
     if (seen.some((request) => request.caller === "compact")) return;
