@@ -10,7 +10,7 @@ import type { createPlanningRequestSourceCleanup } from "../planning-request-sou
 import { routeConversationStore } from "./conversation-router.js";
 import {
   deleteConversationHistory,
-  resumePendingErasure,
+  finishUnfinishedErasure,
   type DeleteHistoryDependencies,
 } from "./delete-history.js";
 import {
@@ -64,19 +64,6 @@ export async function openCoachTimeline(
   });
   const lock = <T>(work: () => Promise<T>): Promise<T> => withSessionLock(TIMELINE_CHAT_ID, work);
   const migrationState = async () => migrationStateOf(await repository.readMigrations());
-  const runImport = () =>
-    lock(async () => {
-      const state = await importCoachTimeline({
-        root: input.root,
-        platform,
-        repository,
-        store: input.store,
-        timezone: input.timezone(),
-        now: input.now,
-      });
-      await conversation.refresh();
-      return state;
-    });
   const erasure: DeleteHistoryDependencies = {
     root: input.root,
     platform,
@@ -102,6 +89,20 @@ export async function openCoachTimeline(
     cleanupAttachments: (attachmentIds) => input.attachmentCleanup(TIMELINE_CHAT_ID, attachmentIds),
     afterErase: () => conversation.refresh(),
   };
+  const runImport = () =>
+    lock(async () => {
+      await finishUnfinishedErasure(erasure);
+      const state = await importCoachTimeline({
+        root: input.root,
+        platform,
+        repository,
+        store: input.store,
+        timezone: input.timezone(),
+        now: input.now,
+      });
+      await conversation.refresh();
+      return state;
+    });
   return {
     conversation,
     terminalTurnIds: (chatId) =>
@@ -109,7 +110,6 @@ export async function openCoachTimeline(
     route: (jsonl) => routeConversationStore(jsonl, conversation),
     async start() {
       const state = await runImport();
-      await resumePendingErasure(erasure);
       await removeExpiredLegacyFiles({ root: input.root, platform, repository, now: input.now });
       return state;
     },
