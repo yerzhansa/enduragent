@@ -260,8 +260,8 @@ describe("memory flush sends only what changed since the last successful flush",
     await drain("trim-stale");
 
     const recovery = flushCalls(complete).at(-1) ?? "";
-    expect(recovery).toContain("TRIM-29 ");
-    expect(recovery).toContain("hello-before-reset");
+    expect(recovery.split("TRIM-29 ")).toHaveLength(2);
+    expect(recovery.split("hello-before-reset")).toHaveLength(2);
   });
 
   it("an in-turn flush for a turn that then fails never skips the next saved athlete line", async () => {
