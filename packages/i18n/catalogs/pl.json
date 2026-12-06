@@ -2149,6 +2149,54 @@
       "reviewDraft": "Przejrzyj wersję roboczą",
       "showContext": "Pokaż kontekst treningowy",
       "title": "Trener"
+    },
+    "card": {
+      "answerFailed": "Nie udało się zapisać odpowiedzi. Spróbuj ponownie.",
+      "duration": {
+        "hoursMinutes": "{{hours}} godz. {{minutes}} min",
+        "minutes": "{{minutes}} min"
+      },
+      "rideDebrief": {
+        "eyebrow": "Podsumowanie przejazdu · {{time}}",
+        "untitled": "Przejazd",
+        "load": "Obciążenie",
+        "intensity": "Intensywność",
+        "averagePower": "Śr. moc",
+        "averageHeartRate": "Śr. tętno",
+        "open": "Otwórz przegląd aktywności"
+      },
+      "morningCheck": {
+        "eyebrow": "Poranna kontrola · {{time}}",
+        "title": "{{workout}} dziś: {{duration}}",
+        "titleNoDuration": "{{workout}} dziś",
+        "hrv": "HRV",
+        "hrvValue": "{{ms}} ms · {{change}}",
+        "hrvMs": "{{ms}} ms",
+        "sleep": "Sen",
+        "form": "Forma",
+        "restingHeartRate": "Tętno spocz.",
+        "fallback": "Tak wyglądasz dziś rano.",
+        "rideAsPlanned": "Jedź zgodnie z planem",
+        "makeItEasier": "Zrób lżej",
+        "receipt": "Zgodnie z planem · {{workout}}, {{duration}}",
+        "receiptNoDuration": "Zgodnie z planem · {{workout}}",
+        "easierAsk": "Czy możesz zrobić dzisiejszy trening {{workout}} lżejszym?",
+        "easierSleepHrv": "Spałem {{sleep}}, a moje HRV jest o {{percent}}% niższe niż zwykle.",
+        "easierSleep": "Spałem {{sleep}}.",
+        "easierHrv": "Moje HRV jest o {{percent}}% niższe niż zwykle."
+      },
+      "workoutChange": {
+        "eyebrow": "Zmiana treningu · wymaga Twojej zgody",
+        "title": "{{day}}: {{workout}} trwa teraz {{duration}}",
+        "row": "{{date}} · {{workout}}",
+        "difference": "{{before}} → {{after}}",
+        "intervals": "Trafi do intervals.icu po Twojej akceptacji, więc licznik rowerowy go dostanie.",
+        "approve": "Zatwierdź",
+        "notNow": "Nie teraz",
+        "approved": "Zatwierdzono · {{workout}} ({{day}}) trwa {{duration}} w intervals.icu",
+        "approvedLocal": "Zatwierdzono · {{workout}} ({{day}}) trwa {{duration}}",
+        "notApplied": "Nie zastosowano · {{workout}} ({{day}}) nadal trwa {{duration}}"
+      }
     }
   },
   "plan": {

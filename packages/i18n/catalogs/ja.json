@@ -2056,6 +2056,54 @@
       "reviewDraft": "ドラフトを確認",
       "showContext": "トレーニング情報を表示",
       "title": "コーチ"
+    },
+    "card": {
+      "answerFailed": "回答を保存できませんでした。もう一度お試しください。",
+      "duration": {
+        "hoursMinutes": "{{hours}}時間{{minutes}}分",
+        "minutes": "{{minutes}}分"
+      },
+      "rideDebrief": {
+        "eyebrow": "ライドの振り返り · {{time}}",
+        "untitled": "ライド",
+        "load": "負荷",
+        "intensity": "強度",
+        "averagePower": "平均パワー",
+        "averageHeartRate": "平均心拍",
+        "open": "アクティビティの確認を開く"
+      },
+      "morningCheck": {
+        "eyebrow": "朝のチェック · {{time}}",
+        "title": "今日の{{workout}}: {{duration}}",
+        "titleNoDuration": "今日の{{workout}}",
+        "hrv": "HRV",
+        "hrvValue": "{{ms}} ms · {{change}}",
+        "hrvMs": "{{ms}} ms",
+        "sleep": "睡眠",
+        "form": "フォーム",
+        "restingHeartRate": "安静時心拍",
+        "fallback": "今朝のコンディションです。",
+        "rideAsPlanned": "予定どおり走る",
+        "makeItEasier": "軽くする",
+        "receipt": "予定どおり走ります · {{workout}}、{{duration}}",
+        "receiptNoDuration": "予定どおり走ります · {{workout}}",
+        "easierAsk": "今日の{{workout}}を軽くできますか?",
+        "easierSleepHrv": "睡眠は{{sleep}}で、HRVはいつもより{{percent}}%低いです。",
+        "easierSleep": "睡眠は{{sleep}}でした。",
+        "easierHrv": "HRVはいつもより{{percent}}%低いです。"
+      },
+      "workoutChange": {
+        "eyebrow": "ワークアウトの変更 · 承認が必要",
+        "title": "{{day}}: {{workout}}が{{duration}}に",
+        "row": "{{date}} · {{workout}}",
+        "difference": "{{before}} → {{after}}",
+        "intervals": "承認するとintervals.icuに送られ、サイクルコンピューターに届きます。",
+        "approve": "承認",
+        "notNow": "今はしない",
+        "approved": "承認済み · {{day}}の{{workout}}はintervals.icuで{{duration}}です",
+        "approvedLocal": "承認済み · {{day}}の{{workout}}は{{duration}}です",
+        "notApplied": "適用されていません · {{day}}の{{workout}}は{{duration}}のままです"
+      }
     }
   },
   "plan": {

@@ -2087,6 +2087,54 @@
       "reviewDraft": "Concept bekijken",
       "showContext": "Trainingscontext tonen",
       "title": "Coach"
+    },
+    "card": {
+      "answerFailed": "Je antwoord kon niet worden opgeslagen. Probeer het opnieuw.",
+      "duration": {
+        "hoursMinutes": "{{hours}} u {{minutes}} min",
+        "minutes": "{{minutes}} min"
+      },
+      "rideDebrief": {
+        "eyebrow": "Ritverslag · {{time}}",
+        "untitled": "Rit",
+        "load": "Belasting",
+        "intensity": "Intensiteit",
+        "averagePower": "Gem. vermogen",
+        "averageHeartRate": "Gem. hartslag",
+        "open": "Activiteitencontrole openen"
+      },
+      "morningCheck": {
+        "eyebrow": "Ochtendcheck · {{time}}",
+        "title": "{{workout}} vandaag: {{duration}}",
+        "titleNoDuration": "{{workout}} vandaag",
+        "hrv": "HRV",
+        "hrvValue": "{{ms}} ms · {{change}}",
+        "hrvMs": "{{ms}} ms",
+        "sleep": "Slaap",
+        "form": "Vorm",
+        "restingHeartRate": "Rusthartslag",
+        "fallback": "Zo sta je er vanochtend voor.",
+        "rideAsPlanned": "Rijden zoals gepland",
+        "makeItEasier": "Maak het lichter",
+        "receipt": "Rijden zoals gepland · {{workout}}, {{duration}}",
+        "receiptNoDuration": "Rijden zoals gepland · {{workout}}",
+        "easierAsk": "Kun je {{workout}} van vandaag lichter maken?",
+        "easierSleepHrv": "Ik heb {{sleep}} geslapen en mijn HRV ligt {{percent}}% onder normaal.",
+        "easierSleep": "Ik heb {{sleep}} geslapen.",
+        "easierHrv": "Mijn HRV ligt {{percent}}% onder normaal."
+      },
+      "workoutChange": {
+        "eyebrow": "Trainingswijziging · jouw OK nodig",
+        "title": "{{day}}: {{workout}} wordt {{duration}}",
+        "row": "{{date}} · {{workout}}",
+        "difference": "{{before}} → {{after}}",
+        "intervals": "Gaat naar intervals.icu zodra je goedkeurt, zodat je fietscomputer hem krijgt.",
+        "approve": "Goedkeuren",
+        "notNow": "Niet nu",
+        "approved": "Goedgekeurd · {{workout}} op {{day}} duurt {{duration}} op intervals.icu",
+        "approvedLocal": "Goedgekeurd · {{workout}} op {{day}} duurt {{duration}}",
+        "notApplied": "Niet toegepast · {{workout}} op {{day}} blijft {{duration}}"
+      }
     }
   },
   "plan": {

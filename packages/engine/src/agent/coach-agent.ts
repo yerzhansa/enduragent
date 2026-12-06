@@ -98,6 +98,7 @@ import {
   withLeadingSystemMessage,
 } from "./continuous-conversation.js";
 import { readConversationRequest, type ConversationContextPort } from "./conversation-context.js";
+import { withToolResultsAdjacent } from "./tool-result-order.js";
 import {
   contextReadFailureReason,
   createTrainingContextCache,
@@ -1788,7 +1789,6 @@ export class CoachAgent {
         ? history
         : [...history, { role: "user", content: athleteText } as ModelMessage];
     const toolCallId = `decision-${decision.decisionId}`;
-    const toolInput = decisionRequestInput(decision);
     const toolResult = RequestUserDecisionResultSchema.parse({
       status: "answered",
       decisionId: decision.decisionId,
@@ -1806,7 +1806,7 @@ export class CoachAgent {
             part.toolName === COACH_DECISION_TOOL_NAME,
         ),
     );
-    const messages = [
+    const messages = withToolResultsAdjacent([
       ...historyWithAthlete,
       ...(hasDecisionCall
         ? []
@@ -1818,7 +1818,7 @@ export class CoachAgent {
                   type: "tool-call",
                   toolCallId,
                   toolName: COACH_DECISION_TOOL_NAME,
-                  input: toolInput,
+                  input: decisionRequestInput(decision),
                 },
               ],
             },
@@ -1834,7 +1834,7 @@ export class CoachAgent {
           },
         ],
       },
-    ] as ModelMessage[];
+    ] as ModelMessage[]);
     const abortController = new AbortController();
     let streamedText = "";
     const activeTurn = { turnId, controller: abortController };

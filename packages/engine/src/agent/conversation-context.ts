@@ -6,6 +6,7 @@ import {
   estimateTokens,
   MIN_PROMPT_BUDGET_TOKENS,
 } from "./token-utils.js";
+import { withToolResultsAdjacent } from "./tool-result-order.js";
 
 export const EPISODE_TOKEN_BUDGET = 3_000;
 export const KEEP_NEWEST_TURNS = 6;
@@ -211,10 +212,10 @@ export function conversationMessages(
   tailBudget = Number.POSITIVE_INFINITY,
 ): ModelMessage[] {
   const earlier = earlierConversationMessage(snapshot.episodes);
-  return [
+  return withToolResultsAdjacent([
     ...(earlier === undefined ? [] : [earlier]),
     ...fitTail(snapshot.tail, tailBudget).flatMap((entry) => entry.messages),
-  ];
+  ]);
 }
 
 export async function readConversationRequest(

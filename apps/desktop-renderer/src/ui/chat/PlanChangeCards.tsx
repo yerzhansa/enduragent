@@ -29,6 +29,8 @@ import { AnswerCheckCard } from "./AnswerCheckCard";
 import { PendingChangeActions } from "./PendingChangeActions";
 import { KeptEditLines, KeptEditMark } from "./KeptEdit";
 import { supportingEventDifference } from "../../plan/supporting-events";
+import { compactWorkoutChange } from "../../chat/compact-change";
+import { CompactPlanChangeCard } from "./CompactPlanChangeCard";
 
 const days: readonly CatalogKey[] = [
   "chat.planChange.day.mon",
@@ -567,6 +569,24 @@ export function PlanChangeCard(props: { readonly change: PlanChangeModel }): Rea
     setSource(null);
   }, [activePlanId]);
   if (library?.active == null) return null;
+  const compact = compactWorkoutChange(change);
+  if (
+    compact !== null &&
+    (pending || change.status === "applied" || change.status === "cancelled")
+  ) {
+    return (
+      <CompactPlanChangeCard
+        change={change}
+        compact={compact}
+        actions={actions}
+        busy={state.busy || checkPending}
+        paused={paused}
+        pausedReason={pausedReason}
+        calendarConnected={library.calendarConnected}
+        headingRef={previewHeading}
+      />
+    );
+  }
   const openSource = (difference: boolean, button: HTMLButtonElement): void => {
     sourceOpener.current = button;
     setSource({ change, difference });

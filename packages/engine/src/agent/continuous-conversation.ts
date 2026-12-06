@@ -12,7 +12,7 @@ import { SYSTEM_PROMPT_CACHE_BOUNDARY } from "./system-prompt.js";
 
 export const CONVERSATION_RULES = `# One Continuous Conversation
 
-This is one continuous conversation with the athlete. It never resets and never starts over. Earlier parts of it appear as dated summaries in a system message that starts "[Earlier in this conversation]"; the newest messages follow word for word. When the athlete refers to something older that those summaries and messages do not cover, call conversation_search before answering. Never mention sessions, resets, summaries or context limits to the athlete.`;
+This is one continuous conversation with the athlete. It never resets and never starts over. Earlier parts of it appear as dated summaries in a system message that starts "[Earlier in this conversation]"; the newest messages follow word for word. When the athlete refers to something older that those summaries and messages do not cover, call conversation_search before answering. Lines that start "[Card" are cards the app posted to the athlete, not the athlete's own words. Never mention sessions, resets, summaries or context limits to the athlete.`;
 
 const RULE_SEPARATOR = "\n\n---\n\n";
 

@@ -108,6 +108,7 @@ const rpcDeadlineCases = [
   ["retryConversationMigration", {}, 660_000],
   ["searchTimeline", { query: "long ride", limit: 50 }, 30_000],
   ["listTimelineDays", { month: "1998-03" }, 30_000],
+  ["answerCoachCard", { answer: "ride-as-planned", localDay: "1998-03-11" }, 30_000],
   ["getAthleteState", {}, 30_000],
   ["getPlanningReadModel", {}, 30_000],
   ["plan.list", {}, 30_000],
@@ -964,6 +965,7 @@ describe("RPC receive and observers", () => {
           firstDay: null,
           today: "1998-03-02",
         },
+        answerCoachCard: { schemaVersion: 1, status: "refused", reason: "unknown-card" },
         getAthleteState: {
           schemaVersion: "1",
           lastUpdated: "2020-01-01T00:00:00.000Z",

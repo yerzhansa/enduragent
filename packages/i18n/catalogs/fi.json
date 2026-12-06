@@ -2087,6 +2087,54 @@
       "reviewDraft": "Tarkista luonnos",
       "showContext": "Näytä harjoittelun taustatiedot",
       "title": "Valmentaja"
+    },
+    "card": {
+      "answerFailed": "Vastaustasi ei voitu tallentaa. Yritä uudelleen.",
+      "duration": {
+        "hoursMinutes": "{{hours}} h {{minutes}} min",
+        "minutes": "{{minutes}} min"
+      },
+      "rideDebrief": {
+        "eyebrow": "Lenkin yhteenveto · {{time}}",
+        "untitled": "Lenkki",
+        "load": "Kuorma",
+        "intensity": "Intensiteetti",
+        "averagePower": "Keskiteho",
+        "averageHeartRate": "Keskisyke",
+        "open": "Avaa suoritusten tarkastelu"
+      },
+      "morningCheck": {
+        "eyebrow": "Aamutarkistus · {{time}}",
+        "title": "{{workout}} tänään: {{duration}}",
+        "titleNoDuration": "{{workout}} tänään",
+        "hrv": "HRV",
+        "hrvValue": "{{ms}} ms · {{change}}",
+        "hrvMs": "{{ms}} ms",
+        "sleep": "Uni",
+        "form": "Kunto",
+        "restingHeartRate": "Leposyke",
+        "fallback": "Tältä näytät tänä aamuna.",
+        "rideAsPlanned": "Aja suunnitellusti",
+        "makeItEasier": "Kevennä",
+        "receipt": "Ajetaan suunnitellusti · {{workout}}, {{duration}}",
+        "receiptNoDuration": "Ajetaan suunnitellusti · {{workout}}",
+        "easierAsk": "Voitko keventää tämänpäiväistä harjoitusta {{workout}}?",
+        "easierSleepHrv": "Nukuin {{sleep}}, ja HRV:ni on {{percent}} % tavallista alempi.",
+        "easierSleep": "Nukuin {{sleep}}.",
+        "easierHrv": "HRV:ni on {{percent}} % tavallista alempi."
+      },
+      "workoutChange": {
+        "eyebrow": "Harjoitusmuutos · tarvitsee hyväksyntäsi",
+        "title": "{{day}}: {{workout}} on nyt {{duration}}",
+        "row": "{{date}} · {{workout}}",
+        "difference": "{{before}} → {{after}}",
+        "intervals": "Menee intervals.icu-palveluun, kun hyväksyt, joten pyörätietokoneesi saa sen.",
+        "approve": "Hyväksy",
+        "notNow": "Ei nyt",
+        "approved": "Hyväksytty · {{workout}} ({{day}}) on {{duration}} intervals.icu-palvelussa",
+        "approvedLocal": "Hyväksytty · {{workout}} ({{day}}) on {{duration}}",
+        "notApplied": "Ei otettu käyttöön · {{workout}} ({{day}}) pysyy {{duration}}"
+      }
     }
   },
   "plan": {

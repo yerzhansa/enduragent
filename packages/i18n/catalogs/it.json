@@ -2087,6 +2087,54 @@
       "reviewDraft": "Rivedi bozza",
       "showContext": "Mostra contesto di allenamento",
       "title": "Coach"
+    },
+    "card": {
+      "answerFailed": "Non è stato possibile salvare la tua risposta. Riprova.",
+      "duration": {
+        "hoursMinutes": "{{hours}} h {{minutes}} min",
+        "minutes": "{{minutes}} min"
+      },
+      "rideDebrief": {
+        "eyebrow": "Resoconto uscita · {{time}}",
+        "untitled": "Uscita",
+        "load": "Carico",
+        "intensity": "Intensità",
+        "averagePower": "Potenza media",
+        "averageHeartRate": "FC media",
+        "open": "Apri revisione attività"
+      },
+      "morningCheck": {
+        "eyebrow": "Controllo del mattino · {{time}}",
+        "title": "{{workout}} oggi: {{duration}}",
+        "titleNoDuration": "{{workout}} oggi",
+        "hrv": "HRV",
+        "hrvValue": "{{ms}} ms · {{change}}",
+        "hrvMs": "{{ms}} ms",
+        "sleep": "Sonno",
+        "form": "Forma",
+        "restingHeartRate": "FC a riposo",
+        "fallback": "Ecco come stai stamattina.",
+        "rideAsPlanned": "Pedala come previsto",
+        "makeItEasier": "Rendilo più facile",
+        "receipt": "Come previsto · {{workout}}, {{duration}}",
+        "receiptNoDuration": "Come previsto · {{workout}}",
+        "easierAsk": "Puoi rendere più facile {{workout}} di oggi?",
+        "easierSleepHrv": "Ho dormito {{sleep}} e la mia HRV è del {{percent}}% sotto il solito.",
+        "easierSleep": "Ho dormito {{sleep}}.",
+        "easierHrv": "La mia HRV è del {{percent}}% sotto il solito."
+      },
+      "workoutChange": {
+        "eyebrow": "Modifica allenamento · serve il tuo OK",
+        "title": "{{day}}: {{workout}} diventa {{duration}}",
+        "row": "{{date}} · {{workout}}",
+        "difference": "{{before}} → {{after}}",
+        "intervals": "Va su intervals.icu dopo la tua approvazione, così arriva al tuo ciclocomputer.",
+        "approve": "Approva",
+        "notNow": "Non ora",
+        "approved": "Approvato · {{workout}} di {{day}} dura {{duration}} su intervals.icu",
+        "approvedLocal": "Approvato · {{workout}} di {{day}} dura {{duration}}",
+        "notApplied": "Non applicato · {{workout}} di {{day}} resta di {{duration}}"
+      }
     }
   },
   "plan": {
