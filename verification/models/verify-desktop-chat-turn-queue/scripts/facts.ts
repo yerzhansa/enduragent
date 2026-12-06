@@ -491,7 +491,7 @@ export const MODELS: readonly ModelSpec[] = [
       },
       {
         name: "RendererResyncsQueueAfterErase",
-        says: "controller.ts historyErased() runs the history-erased reducer before its first await, and that reducer case drops queueRevision (const { queueRevision: _, ...kept } = state, then returns only kept-based states), so the next queue snapshot is accepted whatever its revision",
+        says: "controller.ts historyErased() runs the history-erased reducer before its first await, and that reducer case drops queueRevision before any return, whatever the chat status (const { queueRevision: _, ...kept } = state first, then returns only kept-based states), so the next queue snapshot is accepted whatever its revision",
         read: (s) => {
           const erased = s.code(s.block(CONTROLLER, "async historyErased() {"));
           const reducer = s.code(s.block(TURN_STATE, 'case "history-erased": {'));
@@ -500,8 +500,10 @@ export const MODELS: readonly ModelSpec[] = [
           const dispatchesFirst = dispatchAt !== -1 && (firstAwait === -1 || dispatchAt < firstAwait);
           const drop = reducer.match(/const\s*\{\s*queueRevision\s*:\s*\w+\s*,\s*\.\.\.(\w+)\s*\}\s*=\s*state\s*;/);
           if (!dispatchesFirst || drop === null) return false;
+          const before = reducer.slice(0, reducer.indexOf(drop[0]));
           const after = reducer.slice(reducer.indexOf(drop[0]) + drop[0].length);
           return (
+            !/\breturn\b/.test(before) &&
             !/\.\.\.state\b|return\s+state\s*;|queueRevision/.test(after) &&
             new RegExp(`\\b${drop[1]}\\b`).test(after)
           );

@@ -524,9 +524,8 @@ export function reduceChatState(state: ChatState, action: ChatAction): ChatState
             session: { ...state.session, announcement: action.announcement },
           };
     case "history-erased": {
-      if (state.status !== "idle" || state.retryRequired != null) return state;
       const { queueRevision: _erasedQueueRevision, ...kept } = state;
-      return state.activeTurn?.error
+      return state.status !== "idle" || state.retryRequired != null || state.activeTurn?.error
         ? kept
         : { ...kept, progress: null, activeTurn: null, messages: [] };
     }

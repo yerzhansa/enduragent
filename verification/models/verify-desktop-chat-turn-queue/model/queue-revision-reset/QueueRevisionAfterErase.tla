@@ -18,7 +18,7 @@
  *   apps/desktop-renderer/src/turn-state.ts
  *     - "queue-snapshot": drops revision < queueRevision, except revision 0 while idle
  *       with no active claims
- *     - "history-erased": for an idle chat, drops queueRevision, so the next snapshot is
+ *     - "history-erased": drops queueRevision first, whatever the chat status, so the next snapshot is
  *       accepted whatever its revision (modeled as rendererRevision = the daemon's new
  *       revision, which is 0 after Delete everything)
  *
