@@ -1,6 +1,6 @@
 ---
 name: verify-desktop-coach-timeline
-description: Formally verifies the desktop Coach timeline in SQLite (ADR-0093) with TLC, against the live TypeScript code. It covers the startup move and Try again, Delete history, live turns, proactive card posts, resolves and answers, background compaction and its memory flush watermark, all interleaved and crashed. Use when changing packages/coach/src/coach-timeline/ (wiring, delete-history, importer, import-plan, cards, sqlite-conversation-store, context-port, conversation-router), packages/kernel/src/coach-timeline/repository.ts, packages/engine/src/agent/ (compaction-job, compaction-scheduler, memory-flush, continuous-conversation, chat-memory-flusher, session-lock, coach-agent flushHandled), proactive card start-up, ride debriefs in plan-calendar-operations.ts, or the timeline start in packages/coach/src/composition.ts.
+description: Formally verifies the desktop Coach timeline in SQLite (ADR-0093) with TLC, against the live TypeScript code. It covers the startup move and Try again, Delete history, live turns, proactive card posts, resolves and answers, background compaction and its memory flush watermark, all interleaved and crashed. Use when changing packages/coach/src/coach-timeline/ (wiring, delete-history, importer, import-plan, cards, sqlite-conversation-store, context-port, conversation-router), packages/kernel/src/coach-timeline/repository.ts, packages/engine/src/agent/ (compaction-job, compaction-scheduler, memory-flush, continuous-conversation, chat-memory-flusher, session-lock, coach-agent flushHandled), proactive card start-up and callers (proactive-cards/wiring, sync-problem, ride-debrief), ride debriefs in plan-calendar-operations.ts and plan-calendar-review.ts, the ledger_append tool in packages/engine/src/sport/memory-tools.ts, or the timeline start in packages/coach/src/composition.ts.
 ---
 
 # Verify the desktop Coach timeline
@@ -32,7 +32,7 @@ node verification/models/verify-desktop-coach-timeline/scripts/check.ts
 - `--trace <Rule>`: the shortest counterexample, with the fields each step changes.
 - `--confirm`: check everything, then record the fingerprints and sync commit in `references/coverage.json`.
 
-A full run takes about a minute. Exit codes: `0` everything agrees, `1` a problem (see below), `2` no Java or TLC, `3` STALE. A problem wins over STALE: a run with both exits `1` and lists the changed functions after the problems.
+A full run takes about a minute. Exit codes: `0` everything agrees, `1` a problem (see below), `2` no Java or TLC, `3` STALE. A problem wins over a changed fingerprint: a run with both exits `1` and lists the changed functions after the problems. A lost anchor exits `3` at once, before any problem is checked.
 
 ## Read the result
 
@@ -43,7 +43,7 @@ A full run takes about a minute. Exit codes: `0` everything agrees, `1` a proble
 | `BREAKS (REGRESSION: …)` and `PROBLEM` | A guard the code had is gone. | A real bug: restore the guard, or show why the rule no longer matters. |
 | `holds (UNEXPECTED …)` | A finding's cause is still in the code, but the rule held. | The model no longer matches the code. Fix the model. |
 | `BREAKS (UNEXPECTED: no known cause)` | A rule broke with every code guard in place. | Run `--trace`. If each step is real code, it is a new finding. If a step cannot happen in the code, fix the model. |
-| `PROBLEM: <flag> now reads true, so the code no longer has the shape of finding TL-n` | The code a finding's flag reads changed. A fix flips the flag, and so can a rewording. | Reproduce the finding against the real code, as its section below describes. If it is gone, follow [When a change is intended](#when-a-change-is-intended). If it is still there, fix the reader in `scripts/facts.ts`. |
+| `PROBLEM: <flag> now reads true, so the code no longer has the shape of finding TL-n` | The code a finding's flag reads changed. A fix flips the flag, and so can a rewording. (`reads false … again` is the reverse: a recorded fix is gone.) | Reproduce the finding against the real code, as its section below describes. If it is gone, follow [When a change is intended](#when-a-change-is-intended). If it is still there, fix the reader in `scripts/facts.ts`. |
 | `STALE` | A covered function changed since the sync commit, or an anchor is gone. | Re-read the change against the model (below). |
 
 To tell a real bug from a modeling error, walk the `--trace` steps against the code. Each step names a function in the code, and each step is the code between two awaits. If every step can happen in that order, it is a real bug. If one cannot, the model is wrong.
@@ -102,8 +102,8 @@ Try again opens the same window: `finishUnfinishedErasure` throws inside `runImp
 
 - `packages/coach/src/coach-timeline/`: `wiring.ts` (`createWriteHold`, `writeOnceMoved`, `isMigrated`, `cards`, `lockPausingWriters`, `runImport`, `start`, `stop`), `delete-history.ts`, `importer.ts` (`importCoachTimeline`, `migrationStateOf`, `writePlan`), `import-plan.ts` (`flushedThroughIndex`), `cards.ts` (`resolve`, `answer`), `sqlite-conversation-store.ts` (`insert`), `context-port.ts`, `conversation-router.ts` (`loadUnflushedResetArchive`)
 - `packages/kernel/src/coach-timeline/repository.ts` (`recordErasure`, `readPendingErasure`, `erase`, `advanceFlushWatermark`), `packages/kernel-node/src/sqlite/database.ts` (`transaction`)
-- `packages/engine/src/agent/`: `compaction-scheduler.ts`, `compaction-job.ts`, `memory-flush.ts` (`createFlushMemoryWriteTool`, `flushTools`), `continuous-conversation.ts` (`flush`), `chat-memory-flusher.ts`, `coach-agent.ts` (`flushHandled`), `session-lock.ts`
-- `packages/coach/src/composition.ts` (`onMigrated`, `await timeline.start()`), `packages/coach/src/proactive-cards/wiring.ts` (`start`), `packages/coach/src/plan-calendar-operations.ts` (`createRideDebriefs`)
+- `packages/engine/src/agent/`: `compaction-scheduler.ts`, `compaction-job.ts` (`chargedFlush`, `flushThrough`, `runCompactionJob`), `memory-flush.ts` (`createFlushMemoryWriteTool`, `flushTools`), `continuous-conversation.ts` (`flush`), `chat-memory-flusher.ts`, `coach-agent.ts` (`flushHandled`), `session-lock.ts`; `packages/engine/src/sport/memory-tools.ts` (`createLedgerAppendTool`)
+- `packages/coach/src/composition.ts` (`onMigrated`, `await timeline.start()`), `packages/coach/src/proactive-cards/wiring.ts` (`queue`, `start`), `proactive-cards/sync-problem.ts`, `proactive-cards/ride-debrief.ts` (`posted`), `packages/coach/src/plan-calendar-operations.ts` (`createRideDebriefs`), `plan-calendar-review.ts` (`verdictKept`)
 
 ## Scope and bounds
 

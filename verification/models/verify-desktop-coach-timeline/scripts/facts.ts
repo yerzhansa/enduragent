@@ -104,6 +104,10 @@ const PROACTIVE = "packages/coach/src/proactive-cards/wiring.ts";
 const PLAN_CALENDAR = "packages/coach/src/plan-calendar-operations.ts";
 const SESSION_LOCK = "packages/engine/src/agent/session-lock.ts";
 const CONTINUOUS = "packages/engine/src/agent/continuous-conversation.ts";
+const MEMORY_TOOLS = "packages/engine/src/sport/memory-tools.ts";
+const SYNC_PROBLEM = "packages/coach/src/proactive-cards/sync-problem.ts";
+const RIDE_DEBRIEF = "packages/coach/src/proactive-cards/ride-debrief.ts";
+const REVIEW = "packages/coach/src/plan-calendar-review.ts";
 
 const WRITE_ONCE_MOVED = "const writeOnceMoved = <T>(";
 const LOCK_PAUSING = "const lockPausingWriters = <T>(";
@@ -189,6 +193,12 @@ export const COVERED: readonly Covered[] = [
   { file: PLAN_CALENDAR, kind: "statement", needle: "createRideDebriefs({", models: "timeline-writers" },
   { file: MEMORY_FLUSH, kind: "block", needle: "const flushTools = {", models: "flush-watermark" },
   { file: CONTINUOUS, kind: "statement", needle: "flush: async (messages, options) =>", models: "flush-watermark" },
+  { file: JOB, kind: "block", needle: "async function chargedFlush(", models: "flush-watermark" },
+  { file: MEMORY_TOOLS, kind: "block", needle: "export function createLedgerAppendTool(", models: "flush-watermark" },
+  { file: PROACTIVE, kind: "statement", needle: "const queue = (", models: "timeline-writers" },
+  { file: SYNC_PROBLEM, kind: "block", needle: "export function createSyncProblems(", models: "timeline-writers" },
+  { file: RIDE_DEBRIEF, kind: "block", needle: "async posted(activityId) {", models: "timeline-writers" },
+  { file: REVIEW, kind: "call", needle: ".verdictKept?.(", models: "timeline-writers" },
 ];
 
 export const MODELS: readonly ModelSpec[] = [
@@ -245,7 +255,7 @@ export const MODELS: readonly ModelSpec[] = [
           const lock = fn.indexOf("lockPausingWriters(");
           const finish = fn.search(/await\s+finishUnfinishedErasure\s*\(\s*erasure\s*\)\s*;/);
           const move = fn.indexOf("importCoachTimeline(");
-          return lock !== -1 && finish > lock && move > finish;
+          return lock !== -1 && finish > lock && move > finish && !/\bcatch\b/.test(fn.slice(lock, move));
         },
       },
       {
@@ -397,7 +407,7 @@ export const MODELS: readonly ModelSpec[] = [
           {
             when: (f) => !f.ImportFinishesErasureFirst,
             fixedWith: { ImportFinishesErasureFirst: true },
-            because: "runImport no longer calls finishUnfinishedErasure before importCoachTimeline.",
+            because: "runImport no longer finishes an unfinished erasure before importCoachTimeline, or goes on to import after that finish throws.",
           },
           {
             when: (f) => !f.LeftoverLegacyFilesMeanUnfinishedErasure,
@@ -540,15 +550,21 @@ export const MODELS: readonly ModelSpec[] = [
     flags: [
       {
         name: "FailedFlushAfterWriteAdvancesWatermark",
-        says: "compaction-job.ts flushThrough's catch advances the watermark to the cut when the flush wrote anything; wrote is set by every memory_write and ledger_append",
+        says: "compaction-job.ts flushThrough's catch advances the watermark to the cut when the flush wrote anything; every memory_write and recorded ledger_append sets wrote, through runMemoryFlush, continuous-conversation and chargedFlush",
         read: (s) => {
           const tools = s.code(s.block(MEMORY_FLUSH, "const flushTools = {"));
+          const sectionTool = s.code(s.block(MEMORY_FLUSH, "function createFlushMemoryWriteTool("));
+          const ledgerTool = s.code(s.block(MEMORY_TOOLS, "export function createLedgerAppendTool("));
           const options = s.code(s.statement(CONTINUOUS, "flush: async (messages, options) =>"));
+          const forwarded = s.code(s.call(JOB, "input.flush("));
           return (
             /if\s*\(\s*wrote\s*\)\s*await\s+port\.advanceFlushWatermark\s*\(\s*cut\s*\)/.test(flushCatch(s)) &&
             /chargedFlush\s*\(\s*input\s*,\s*messages\s*,\s*maxSteps\s*,\s*\(\)\s*=>\s*\{\s*wrote\s*=\s*true\s*;?\s*\}/.test(flushTry(s)) &&
+            /\bonWrite\s*(,|\}|:\s*onWrite\b)/.test(forwarded) &&
+            /runMemoryFlush\s*\(\s*\{[^}]*\.\.\.options/.test(options) &&
             /memory_write\s*:[\s\S]*params\.onWrite\?\.\(\)[\s\S]*ledger_append\s*:[\s\S]*params\.onWrite\?\.\(\)/.test(tools) &&
-            /runMemoryFlush\s*\(\s*\{[^}]*\.\.\.options/.test(options)
+            /writeSection\s*\([^;]*;\s*onWrite\s*\(\s*\)/.test(sectionTool) &&
+            /appendEvent\s*\([\s\S]*onAppend\?\.\(\s*\)/.test(ledgerTool)
           );
         },
       },

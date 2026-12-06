@@ -45,6 +45,12 @@
     "packages/engine/src/agent/session-lock.ts :: export function isSessionLockHeld(": "10d05b0f771a",
     "packages/coach/src/plan-calendar-operations.ts :: createRideDebriefs({": "aa644ecd8a01",
     "packages/engine/src/agent/memory-flush.ts :: const flushTools = {": "f5b40a4cb946",
-    "packages/engine/src/agent/continuous-conversation.ts :: flush: async (messages, options) =>": "1ac3d99d60bf"
+    "packages/engine/src/agent/continuous-conversation.ts :: flush: async (messages, options) =>": "1ac3d99d60bf",
+    "packages/engine/src/agent/compaction-job.ts :: async function chargedFlush(": "dcf59bdfb00b",
+    "packages/engine/src/sport/memory-tools.ts :: export function createLedgerAppendTool(": "dda52ab3e132",
+    "packages/coach/src/proactive-cards/wiring.ts :: const queue = (": "4bba8b21d892",
+    "packages/coach/src/proactive-cards/sync-problem.ts :: export function createSyncProblems(": "b8365f0263cc",
+    "packages/coach/src/proactive-cards/ride-debrief.ts :: async posted(activityId) {": "a5fa599cb5ad",
+    "packages/coach/src/plan-calendar-review.ts :: .verdictKept?.(": "e3c86e147c3a"
   }
 }

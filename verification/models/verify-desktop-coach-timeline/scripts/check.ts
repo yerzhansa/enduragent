@@ -476,8 +476,11 @@ for (const model of selectedModels) {
   }
   for (const flag of cfgDrift.filter((entry) => findingOf.has(entry))) {
     problems.push(
-      `${flag} now reads ${flags[flag]}, so the code no longer has the shape of finding ${findingOf.get(flag)}. ` +
-        "That can be a fix or only a rewording: reproduce the finding as SKILL.md says before you change the .cfg.",
+      flags[flag]
+        ? `${flag} now reads true, so the code no longer has the shape of finding ${findingOf.get(flag)}. ` +
+            "That can be a fix or only a rewording: reproduce the finding as SKILL.md says before you change the .cfg."
+        : `${flag} now reads false, so the code has the shape of finding ${findingOf.get(flag)} again. ` +
+            "Restore the fix, or reproduce the finding and set the .cfg back to FALSE.",
     );
   }
 }
