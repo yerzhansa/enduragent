@@ -1,5 +1,5 @@
 {
-  "syncCommit": "4009c0b00",
+  "syncCommit": "a530e56b5",
   "fingerprints": {
     "packages/core/src/run-binary.ts :: installCrashHandlers({": "5522c28f6543",
     "packages/core/src/run-binary.ts :: logBootLine({": "eeddb7fd68bd",
@@ -27,7 +27,7 @@
     "packages/core/src/agent/conversation-store.ts :: resetConversation(": "a8e06084a521",
     "packages/core/src/agent/conversation-store.ts :: private finishReset(": "8e050cf6e6a2",
     "packages/core/src/agent/conversation-store.ts :: private recoverIntent(": "fe2363cccf63",
-    "packages/core/src/auth/profiles.ts :: async function refreshWithReauthConfirmation(": "883fc618608f",
+    "packages/core/src/auth/profiles.ts :: async function refreshWithReauthConfirmation(": "aea780e55b56",
     "packages/core/src/auth/profiles.ts :: export async function getFreshToken(": "16f6178c3ba0",
     "packages/core/src/auth/profiles.ts :: async function getFreshTokenExclusive(": "051422c9069d",
     "packages/core/src/intervals-credential-health.ts :: function markRejected(": "a1a4ba689d10",
