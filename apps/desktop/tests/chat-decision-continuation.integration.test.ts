@@ -628,11 +628,15 @@ async function deleteOlderHistory(fixture: RunningDesktopFixture) {
         ),
       "History deleted status",
     );
+    const dialogShown = () =>
+      [...document.querySelectorAll('[role="dialog"]')].some((element) =>
+        element.textContent?.includes("Delete conversation history?"),
+      );
+    // The dialog keeps its element through a short exit animation after it closes.
+    const closed = await wait(() => !dialogShown(), "closed dialog").catch(() => false);
     return {
       result: status.textContent?.trim() ?? "",
-      dialogOpen: [...document.querySelectorAll('[role="dialog"]')].some((element) =>
-        element.textContent?.includes("Delete conversation history?"),
-      ),
+      dialogOpen: !closed,
     };
   `);
 }
